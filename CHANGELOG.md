@@ -56,6 +56,8 @@ part above `### Details`.
 
 ### Fixed
 
+- Codex starts with Smithy’s isolated configuration on current CLI versions.
+
 - `/model` lists Codex and Grok models from their local CLIs and explains how to enter a model ID manually when discovery fails.
 - Antigravity’s mode fallback appears in `/log` instead of in the agent’s answer.
 
