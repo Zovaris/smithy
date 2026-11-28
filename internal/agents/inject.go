@@ -17,6 +17,7 @@ import (
 // MCPServer is one stdio MCP server given to a driven CLI.
 type MCPServer struct {
 	Command string
+	URL     string
 	Args    []string
 	Env     map[string]string
 }
@@ -134,6 +135,10 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 		}
 		for _, name := range sortedKeys(k.MCP) {
 			s := k.MCP[name]
+			if s.URL != "" {
+				fmt.Fprintf(&b, "\n[mcp_servers.%s]\nurl = %s\n", name, tomlQuote(s.URL))
+				continue
+			}
 			fmt.Fprintf(&b, "\n[mcp_servers.%s]\ncommand = %s\nargs = [%s]\n", name, tomlQuote(s.Command), quoteList(s.Args))
 			if len(s.Env) > 0 {
 				fmt.Fprintf(&b, "\n[mcp_servers.%s.env]\n", name)
@@ -202,6 +207,14 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 func mcpJSON(servers map[string]MCPServer, opencode bool) map[string]any {
 	out := map[string]any{}
 	for name, s := range servers {
+		if s.URL != "" {
+			if opencode {
+				out[name] = map[string]any{"type": "remote", "url": s.URL, "enabled": true}
+			} else {
+				out[name] = map[string]any{"type": "http", "url": s.URL}
+			}
+			continue
+		}
 		env := s.Env
 		if env == nil {
 			env = map[string]string{}
@@ -358,6 +371,29 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 		return nil, nil
 	}
 	useMCP, skillNames := KitChoice()
+	var external map[string]config.MCPServer
+	if !o.ReadOnly && (Kind(cli) == "claude" || Kind(cli) == "codex") {
+		var err error
+		external, err = config.MCPServers()
+		if err != nil {
+			return nil, err
+		}
+	}
+	settings, err := filepath.Abs(config.UserFile())
+	if err != nil {
+		return nil, err
+	}
+	servers := make(map[string]MCPServer)
+	for name, server := range external {
+		if server.Enabled {
+			if server.URL != "" {
+				servers[name] = MCPServer{URL: server.URL}
+				continue
+			}
+			args := append(slices.Clone(KitMCP[1:]), "--external", name)
+			servers[name] = MCPServer{Command: KitMCP[0], Args: args, Env: map[string]string{"SMITHY_CONFIG": settings}}
+		}
+	}
 	var dirs []string
 	for _, n := range skillNames {
 		if p, ok := skills.FindSkill(n); ok {
@@ -368,14 +404,14 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 	if KitGuard != nil && Kind(cli) == "claude" {
 		guard = KitGuard(KitMCP[0])
 	}
-	if !useMCP && len(dirs) == 0 && guard == "" {
+	if !useMCP && len(servers) == 0 && len(dirs) == 0 && guard == "" {
 		return nil, nil
 	}
 	args := slices.Clone(KitMCP[1:])
 	if o.ReadOnly {
 		args = append(args, "--readonly")
 	}
-	env := map[string]string{}
+	env := map[string]string{"SMITHY_CONFIG": settings}
 	if batch, id := cardOf(o.Log, o.Cwd); batch != "" {
 		env["SMITHY_MCP_CARD"] = batch + "/" + id
 	}
@@ -396,9 +432,9 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 		}
 		dir = d
 	}
-	k := Kit{Skills: dirs}
+	k := Kit{Skills: dirs, MCP: servers}
 	if useMCP {
-		k.MCP = map[string]MCPServer{"smithy": {Command: KitMCP[0], Args: args, Env: env}}
+		k.MCP["smithy"] = MCPServer{Command: KitMCP[0], Args: args, Env: env}
 	}
 	k.Settings = guard
 	in, err := Inject(cli, k, dir, PoolGetenv(o, getenv))

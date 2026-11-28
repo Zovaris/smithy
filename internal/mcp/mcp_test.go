@@ -369,3 +369,18 @@ func TestAskPassesMulti(t *testing.T) {
 		}
 	}
 }
+
+func TestDisabledToolIsHiddenAndCannotBeCalled(t *testing.T) {
+	s := &Server{Tools: []Tool{{Name: "disabled", Schema: Object(nil), Call: func(context.Context, Args) (string, error) {
+		t.Error("disabled tool executed")
+		return "", nil
+	}}}, Allowed: func(string) bool { return false }}
+	var out strings.Builder
+	in := strings.NewReader("{\"id\":1,\"method\":\"tools/list\"}\n{\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"disabled\"}}\n")
+	if err := s.Serve(context.Background(), in, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"tools":[]`) || !strings.Contains(out.String(), `"code":-32602`) {
+		t.Fatal(out.String())
+	}
+}

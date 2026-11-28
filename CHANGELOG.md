@@ -21,6 +21,8 @@ part above `### Details`.
 
 ### New
 
+- `/tools` toggles individual Smithy MCP tools. `/mcps` manages external stdio and HTTPS servers for Codex and Claude Code.
+
 - Open child and parent conversations from the chat sidebar, or open any known session with `/sessions <id>`.
 
 - The new-session `/model` picker groups every ready agent in one searchable list.
@@ -107,6 +109,8 @@ part above `### Details`.
 - `smithy tui` is gone: run `smithy stats`. The `tui.reduce_motion` setting is now `ui.reduce_motion`; a saved `tui.reduce_motion` still works.
 
 ### Details
+
+- MCP tool settings apply to both listing and dispatch. External servers are added disabled and loaded from user configuration for supported CLI runs.
 
 - The chat sidebar links recorded parent and child sessions and shows their state.
 

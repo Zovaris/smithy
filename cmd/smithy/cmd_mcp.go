@@ -12,6 +12,7 @@ import (
 	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/auth"
 	"github.com/Zovaris/smithy/internal/board"
+	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/daemon"
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/guard"
@@ -45,7 +46,10 @@ func init() {
 			return a, nil
 		}}
 	}
-	register("mcp", harnessSummary["mcp"], mcpUsage, "--readonly", func(args []string) int {
+	register("mcp", harnessSummary["mcp"], mcpUsage, "--readonly --external=", func(args []string) int {
+		if len(args) == 2 && args[0] == "--external" {
+			return runExternalMCP(args[1])
+		}
 		ro := len(args) == 1 && args[0] == "--readonly"
 		if len(args) > 0 && !ro {
 			fmt.Fprintln(os.Stderr, mcpUsage)
@@ -92,7 +96,7 @@ func init() {
 				return busAdapter{&api.BusClient{C: a.C, Key: key}}, nil
 			})...)
 		}
-		s := &mcp.Server{Name: "smithy", Version: version, Tools: tools}
+		s := &mcp.Server{Name: "smithy", Version: version, Tools: tools, Allowed: config.MCPToolAllowed}
 		if err := s.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "smithy mcp:", err)
 			return 1

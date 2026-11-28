@@ -346,3 +346,52 @@ func TestRunKitKeepsTheGuardWithMCPOff(t *testing.T) {
 		t.Fatalf("guard settings without the mcp server: %v", in.Args)
 	}
 }
+
+func TestRunKitInjectsEnabledExternalMCP(t *testing.T) {
+	old := KitMCP
+	t.Cleanup(func() { KitMCP = old })
+	KitMCP = []string{"/bin/smithy", "mcp"}
+	home := t.TempDir()
+	cfg := filepath.Join(home, "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	t.Setenv("HOME", home)
+	if err := config.Set(cfg, "kit.mcp", "false"); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct {
+		name   string
+		server config.MCPServer
+		enable bool
+	}{
+		{"library", config.MCPServer{Argv: []string{"node", "/tmp/server.js"}}, true},
+		{"docs", config.MCPServer{URL: "https://example.com/mcp"}, true},
+		{"off", config.MCPServer{Argv: []string{"node"}}, false},
+	} {
+		if err := config.ChangeMCPServer(x.name, "add", x.server); err != nil {
+			t.Fatal(err)
+		}
+		if err := config.ChangeMCPServer(x.name, "enable", config.MCPServer{Enabled: x.enable}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in, err := RunKit("codex", Options{Cwd: home}, os.Getenv)
+	if err != nil || in == nil {
+		t.Fatalf("kit: %v, %v", in, err)
+	}
+	defer in.Remove()
+	raw, err := os.ReadFile(filepath.Join(in.Temp, "codex-home", "config.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"[mcp_servers.library]", `args = ["mcp", "--external", "library"]`, "[mcp_servers.docs]", `url = "https://example.com/mcp"`} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("missing %q in %s", want, raw)
+		}
+	}
+	if strings.Contains(string(raw), "[mcp_servers.smithy]") || strings.Contains(string(raw), "[mcp_servers.off]") {
+		t.Fatalf("disabled server injected: %s", raw)
+	}
+	if in, err := RunKit("codex", Options{Cwd: home, ReadOnly: true}, os.Getenv); in != nil || err != nil {
+		t.Fatalf("readonly picked up external MCPs: %v, %v", in, err)
+	}
+}
