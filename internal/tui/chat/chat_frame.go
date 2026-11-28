@@ -581,9 +581,13 @@ func (m chatView) spinRow(w int) string {
 	if !since.IsZero() {
 		right = append(right, fmt.Sprintf("%.1fs", time.Since(since).Seconds()))
 	}
-	mark := t.Spinner(m.frame)
+	frame := m.frame
+	if m.still {
+		frame = 0
+	}
+	mark := t.Spinner(frame)
 	if t.G.Unicode {
-		mark = [...]string{"·", "∙", "•", "∙"}[(m.frame/2)%4]
+		mark = [...]string{"⠴", "⠦", "⠖", "⠲"}[(frame/2)%4]
 	}
 	return m.spreadLane(w, t.Fg(t.Warn).Render(mark), m.railMark(false), t.Warn, t.Fg(t.Muted).Render(what), t.Fg(t.Dim).Render(strings.Join(right, "  ")), nil)
 }
