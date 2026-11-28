@@ -47,3 +47,31 @@ func TestMCPPanelsManageToolsAndServers(t *testing.T) {
 		t.Fatalf("changes: %+v\n%s", cfg.changes, screen(m))
 	}
 }
+
+func (f *fakeMCPSettings) ExternalMCPTools(context.Context, string) (api.MCPState, error) {
+	return api.MCPState{AllTools: true, Tools: []api.MCPEntry{{Name: "keep", Enabled: true}, {Name: "block", Enabled: true}}}, nil
+}
+
+func TestMCPExternalToolSelectionPersistsExplicitChoices(t *testing.T) {
+	m := newChatTest(0)
+	cfg := &fakeMCPSettings{}
+	m.cfg = cfg
+	m = cpress(typeIn(m, "/mcps add test /usr/bin/true"), ckey("enter"))
+	m = cpress(m, ckey("t"))
+	m = cpress(m, ckey("down"))
+	m = cpress(m, ckey("enter"))
+	m = cpress(m, ckey("n"))
+	m = cpress(m, ckey("a"))
+	if len(cfg.changes) != 4 {
+		t.Fatalf("changes = %+v", cfg.changes)
+	}
+	if c := cfg.changes[1]; c.Action != "tools" || c.Name != "test" || !slices.Equal(c.Tools, []string{"keep"}) {
+		t.Fatalf("expected one selected tool: %+v", c)
+	}
+	if cfg.changes[2].Tools == nil || len(cfg.changes[2].Tools) != 0 || cfg.changes[3].Tools != nil {
+		t.Fatalf("none must preserve empty list and all must clear the list: %+v", cfg.changes[2:])
+	}
+	if !strings.Contains(screen(m), "All tools, including newly discovered tools") {
+		t.Fatal(screen(m))
+	}
+}

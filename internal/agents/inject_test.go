@@ -395,3 +395,23 @@ func TestRunKitInjectsEnabledExternalMCP(t *testing.T) {
 		t.Fatalf("readonly picked up external MCPs: %v, %v", in, err)
 	}
 }
+
+func TestCodexExternalMCPAllowlist(t *testing.T) {
+	dir := t.TempDir()
+	k := Kit{MCP: map[string]MCPServer{
+		"local":  {Command: "/bin/smithy", Tools: []string{"selected"}},
+		"remote": {URL: "https://example.com/mcp", Tools: []string{"other"}},
+	}}
+	if _, err := Inject("codex", k, dir, os.Getenv); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "codex-home", "config.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`enabled_tools = ["selected"]`, `enabled_tools = ["other"]`} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("missing %s:\n%s", want, raw)
+		}
+	}
+}

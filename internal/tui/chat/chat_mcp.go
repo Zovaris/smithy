@@ -4,6 +4,7 @@ package chat
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -17,13 +18,19 @@ type mcpSettingsAPI interface {
 	ChangeMCP(context.Context, api.MCPChange) (api.MCPState, error)
 }
 
+type externalMCPAPI interface {
+	ExternalMCPTools(context.Context, string) (api.MCPState, error)
+}
+
 type mcpPanel struct {
-	servers bool
-	sel     int
-	request int
-	busy    bool
-	state   api.MCPState
-	note    string
+	servers   bool
+	external  string
+	transport string
+	sel       int
+	request   int
+	busy      bool
+	state     api.MCPState
+	note      string
 }
 
 type mcpSettingsMsg struct {
@@ -83,7 +90,7 @@ func (m *chatView) loadMCP(change api.MCPChange) tea.Cmd {
 }
 
 func (m mcpPanel) entries() []api.MCPEntry {
-	if m.servers {
+	if m.servers && m.external == "" {
 		return m.state.Servers
 	}
 	return m.state.Tools
@@ -93,14 +100,39 @@ func (m chatView) mcpKey(k string) (chatView, tea.Cmd) {
 	entries := m.mcp.entries()
 	switch k {
 	case "esc":
+		if m.mcp.external != "" {
+			return m.mcpCommand(true, "")
+		}
 		m.overlay = overlayNone
 	case "up":
 		m.mcp.sel = wrapStep(m.mcp.sel, -1, len(entries))
 	case "down":
 		m.mcp.sel = wrapStep(m.mcp.sel, 1, len(entries))
+	case "t":
+		if m.mcp.servers && m.mcp.external == "" && !m.mcp.busy && m.mcp.sel < len(entries) {
+			row := entries[m.mcp.sel]
+			m.mcp.external, m.mcp.transport, m.mcp.sel, m.mcp.state = row.Name, row.Transport, 0, api.MCPState{}
+			cmd := m.loadExternalMCP(nil, false)
+			return m, cmd
+		}
+	case "n":
+		if m.mcp.external != "" && !m.mcp.busy {
+			cmd := m.loadExternalMCP([]string{}, true)
+			return m, cmd
+		}
 	case "enter", "space":
 		if !m.mcp.busy && m.mcp.sel < len(entries) {
 			row := entries[m.mcp.sel]
+			if m.mcp.external != "" {
+				names := []string{}
+				for i, tool := range entries {
+					if tool.Enabled != (i == m.mcp.sel) {
+						names = append(names, tool.Name)
+					}
+				}
+				cmd := m.loadExternalMCP(names, true)
+				return m, cmd
+			}
 			kind := "tool"
 			if m.mcp.servers {
 				kind = "server"
@@ -109,6 +141,13 @@ func (m chatView) mcpKey(k string) (chatView, tea.Cmd) {
 			return m, cmd
 		}
 	case "a", "x":
+		if m.mcp.external != "" {
+			if k == "a" && !m.mcp.busy {
+				cmd := m.loadExternalMCP(nil, true)
+				return m, cmd
+			}
+			break
+		}
 		if m.mcp.servers && !m.mcp.busy {
 			line := "/mcps add "
 			if k == "x" {
@@ -124,11 +163,46 @@ func (m chatView) mcpKey(k string) (chatView, tea.Cmd) {
 		}
 	case "ctrl+r":
 		if !m.mcp.busy {
+			if m.mcp.external != "" {
+				cmd := m.loadExternalMCP(nil, false)
+				return m, cmd
+			}
 			cmd := m.loadMCP(api.MCPChange{})
 			return m, cmd
 		}
 	}
 	return m, nil
+}
+
+func (m *chatView) loadExternalMCP(names []string, save bool) tea.Cmd {
+	reader, ok := m.cfg.(externalMCPAPI)
+	if !ok {
+		m.mcp.note = "External tool selection needs a newer daemon"
+		return nil
+	}
+	client := m.cfg.(mcpSettingsAPI)
+	m.mcp.request++
+	m.mcp.busy, m.mcp.note = true, ""
+	id, server, state := m.mcp.request, m.mcp.external, m.mcp.state
+	return func() tea.Msg {
+		ctx, cancel := daemonCtx()
+		defer cancel()
+		msg := mcpSettingsMsg{request: id}
+		if !save {
+			msg.state, msg.err = reader.ExternalMCPTools(ctx, server)
+			return msg
+		}
+		_, msg.err = client.ChangeMCP(ctx, api.MCPChange{Kind: "server", Action: "tools", Name: server, Tools: names})
+		if msg.err == nil {
+			state.AllTools = names == nil
+			state.Tools = slices.Clone(state.Tools)
+			for i := range state.Tools {
+				state.Tools[i].Enabled = state.AllTools || slices.Contains(names, state.Tools[i].Name)
+			}
+			msg.state = state
+		}
+		return msg
+	}
 }
 
 func (m chatView) mcpBox(screen []string, w, h int) []string {
@@ -139,7 +213,21 @@ func (m chatView) mcpBox(screen []string, w, h int) []string {
 	foot := "  " + keyHints(t, "↑↓", "move", "enter", "toggle", "ctrl+r", "refresh", "esc", "close")
 	if m.mcp.servers {
 		title = "External MCP servers · Codex and Claude Code"
-		foot = "  " + keyHints(t, "↑↓", "move", "enter", "toggle", "a", "add", "x", "remove", "esc", "close")
+		foot = "  " + keyHints(t, "↑↓", "move", "enter", "toggle", "t", "tools", "a", "add", "x", "remove")
+	}
+	if m.mcp.external != "" {
+		title = m.mcp.external + " · Tools for Codex"
+		if m.mcp.transport == "stdio" {
+			title += " and Claude Code"
+		}
+		foot = "  " + keyHints(t, "↑↓", "move", "enter", "toggle", "a", "all", "n", "none", "esc", "back")
+		mode := "Selected tools only"
+		if m.mcp.state.AllTools {
+			mode = "All tools, including newly discovered tools"
+		}
+		if !m.mcp.busy && m.mcp.note == "" {
+			rows = append(rows, boxItem{group: mode})
+		}
 	}
 	for _, entry := range m.mcp.entries() {
 		state := "off"
@@ -153,7 +241,7 @@ func (m chatView) mcpBox(screen []string, w, h int) []string {
 		rows = append(rows, boxItem{label: kit.Clean(m.mcp.note), static: true})
 	case m.mcp.busy:
 		rows = append(rows, boxItem{label: "Loading…", static: true})
-	case m.mcp.servers && len(rows) == 0:
+	case m.mcp.servers && m.mcp.external == "" && len(rows) == 0:
 		rows = append(rows, boxItem{label: "No external servers configured", static: true})
 	}
 	return m.overBox(screen, m.floatBox(bw, bh, title, "", rows, m.mcp.sel, foot), w)

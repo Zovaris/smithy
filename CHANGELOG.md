@@ -21,6 +21,8 @@ part above `### Details`.
 
 ### New
 
+- In `/mcps`, press `t` to allow individual external tools in Codex and local MCP tools in Claude Code, allow all tools, or turn them all off.
+
 - `/tools` toggles individual Smithy MCP tools. `/mcps` manages external stdio and HTTPS servers for Codex and Claude Code.
 
 - Open child and parent conversations from the chat sidebar, or open any known session with `/sessions <id>`.
