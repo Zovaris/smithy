@@ -26,6 +26,8 @@ var slashCommands = []slashCommand{
 	{"agent", "[name]", "the agent new sessions start with"},
 	{"model", "[name]", "the model the open session runs, else new sessions; tab lists other agents"},
 	{"effort", "[off|low|medium]", "reasoning effort: the open session's, else the next session's (agent.effort)"},
+	{"tools", "", "enable or disable individual Smithy MCP tools"},
+	{"mcps", "[add|remove]", "manage external MCP servers"},
 	{"skills", "", "skills and MCP injected into every session"},
 	{"config", "[filter]", "every setting in one place: grouped, searchable, ←→ changes a value"},
 	{"theme", "[steel|frost|plum|moss|dune|dusk|rose]", "the color theme this TUI and the web share (ui.theme)"},

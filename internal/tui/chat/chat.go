@@ -109,13 +109,14 @@ type chatView struct {
 	// decide posts an answer to /v1/decisions and returns a chatDecidedMsg.
 	decide func(id, answer string) tea.Cmd
 
-	setup        setupAPI            // the daemon's setup endpoints; nil: none
-	cfg          settingsAPI         // the daemon's settings endpoints; nil: none
-	board        boardAPI            // the daemon's task endpoints; nil: none
-	boardSt      boardView           // the open /board
-	flows        workflowAPI         // the daemon's workflow endpoints; nil: none
-	flowSt       workflowsView       // the open /workflows
-	opener       func(string) error  // opens a URL; nil: the default browser
+	setup        setupAPI           // the daemon's setup endpoints; nil: none
+	cfg          settingsAPI        // the daemon's settings endpoints; nil: none
+	board        boardAPI           // the daemon's task endpoints; nil: none
+	boardSt      boardView          // the open /board
+	flows        workflowAPI        // the daemon's workflow endpoints; nil: none
+	flowSt       workflowsView      // the open /workflows
+	opener       func(string) error // opens a URL; nil: the default browser
+	mcp          mcpPanel
 	queue        queuePanel          // /queue state
 	queues       map[string][]string // messages typed during a session's turn, sent in order when it ends
 	qEdit        bool                // the input holds a queued message taken back with up
@@ -621,6 +622,17 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case usageMsg:
 		m.usage = &msg.r
 		return m, nil
+	case mcpSettingsMsg:
+		if m.overlay == overlayMCP && msg.request == m.mcp.request {
+			m.mcp.busy = false
+			if msg.err != nil {
+				m.mcp.note = msg.err.Error()
+			} else {
+				m.mcp.state = msg.state
+				m.mcp.sel = min(m.mcp.sel, max(len(m.mcp.entries())-1, 0))
+			}
+		}
+		return m, nil
 	case settingsDoneMsg:
 		if msg.tend != nil {
 			m.tendMode, m.tendPRs = msg.tend.Mode, len(msg.tend.PRs)
@@ -1094,6 +1106,8 @@ func (m chatView) View() tea.View {
 		out = m.askBox(out, w, m.height)
 	case overlayConfig:
 		out = m.configBox(out, w, m.height)
+	case overlayMCP:
+		out = m.mcpBox(out, w, m.height)
 	case overlayQueue:
 		out = m.queueBox(out, w, m.height)
 	case overlayUsage:

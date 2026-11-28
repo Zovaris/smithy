@@ -47,6 +47,7 @@ const (
 	overlayBoard     // /board: the task files by status
 	overlayWorkflows // /workflows and /schedules
 	overlayConfig    // /config: every setting, grouped and searchable
+	overlayMCP       // /tools and /mcps
 	overlayQueue     // /queue: pending messages
 	overlayUsage     // /usage: tokens and spend
 )
@@ -348,6 +349,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 	name, arg, _ := strings.Cut(strings.TrimPrefix(line, "/"), " ")
 	arg = strings.TrimSpace(arg)
 	switch name {
+	case "tools", "mcps":
+		return m.mcpCommand(name == "mcps", arg)
 	case "mode":
 		next := (m.mode + 1) % 3
 		for c := modeMinimal; c <= modeVerbose; c++ {
@@ -548,6 +551,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.askKey(msg)
 	case overlayConfig:
 		return m.configKey(msg)
+	case overlayMCP:
+		return m.mcpKey(k)
 	case overlayQueue:
 		return m.queueKey(msg)
 	case overlayUsage:
