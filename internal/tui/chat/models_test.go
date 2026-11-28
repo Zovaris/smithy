@@ -13,14 +13,18 @@ import (
 
 type fakeModels struct {
 	*fakeSetup
-	asked   []string
-	refresh int
+	asked    []string
+	refresh  int
+	catalogs map[string][]models.Model
 }
 
 func (f *fakeModels) Models(_ context.Context, agent string, refresh bool) (models.List, error) {
 	f.asked = append(f.asked, agent)
 	if refresh {
 		f.refresh++
+	}
+	if f.catalogs != nil {
+		return models.List{Agent: agent, Models: f.catalogs[agent]}, nil
 	}
 	p := 1.5
 	return models.List{Agent: agent, Source: "test", Models: []models.Model{
@@ -50,7 +54,7 @@ func TestModelListFromTheAgent(t *testing.T) {
 			t.Fatalf("model list lacks %q:\n%s", want, out)
 		}
 	}
-	if len(f.asked) != 1 || f.asked[0] != "claude" {
+	if len(f.asked) == 0 || f.asked[0] != "claude" {
 		t.Fatalf("asked %v", f.asked)
 	}
 	sendKey(typeIn(m, "beam"), ckey("enter"))
@@ -84,7 +88,7 @@ func TestModelListRefresh(t *testing.T) {
 	m2, cmd := m.modelCommand("")
 	m = run(m2.(chatView), cmd)
 	sendKey(m, tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl})
-	if f.refresh != 1 {
+	if f.refresh != len(m.modelAgents) {
 		t.Fatalf("ctrl+r refreshes: %d", f.refresh)
 	}
 }
@@ -103,7 +107,7 @@ func TestModelPickerExplainsCatalogFailureAndAcceptsManualID(t *testing.T) {
 	f, m := modelsScene()
 	m.width = 112
 	m.askModel("grok")
-	m = sendKey(m, modelsLoadedMsg{agent: "grok", l: models.List{Error: "probe failed"}})
+	m = sendKey(m, modelsLoadedMsg{request: m.modelRequest, agent: "grok", l: models.List{Error: "probe failed"}})
 	out := screen(m)
 	for _, want := range []string{"Type a model ID", "Could not load models", "probe failed"} {
 		if !strings.Contains(out, want) {
