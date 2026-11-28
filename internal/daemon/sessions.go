@@ -608,6 +608,10 @@ func (e *emitter) Text(t string) {
 	}
 }
 
+func (e *emitter) Diagnostic(line string) {
+	_, _ = e.sv.Append("log", "", map[string]string{"line": proof.Redact(line)})
+}
+
 func (e *emitter) Tool(t ToolEvent) {
 	t.Args = json.RawMessage(proof.Redact(string(t.Args)))
 	t.Output = proof.Redact(t.Output)

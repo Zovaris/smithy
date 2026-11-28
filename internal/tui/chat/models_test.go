@@ -98,3 +98,23 @@ func TestCtrlLEnterOpensModelsForCLI(t *testing.T) {
 	}
 	_ = f
 }
+
+func TestModelPickerExplainsCatalogFailureAndAcceptsManualID(t *testing.T) {
+	f, m := modelsScene()
+	m.width = 112
+	m.askModel("grok")
+	m = sendKey(m, modelsLoadedMsg{agent: "grok", l: models.List{Error: "probe failed"}})
+	out := screen(m)
+	for _, want := range []string{"Type a model ID", "Could not load models", "probe failed"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "0 models from") {
+		t.Fatalf("misleading catalog status:\n%s", out)
+	}
+	sendKey(typeIn(m, "my-model"), ckey("enter"))
+	if got := f.set[len(f.set)-1]; got != "grok|my-model" {
+		t.Fatalf("manual model: %q", got)
+	}
+}

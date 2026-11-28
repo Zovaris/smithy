@@ -208,6 +208,7 @@ func (r *cliRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	var off int64
+	var agyWarningSeen bool
 	follow := func(all bool) {
 		f, err := os.Open(log)
 		if err != nil {
@@ -226,6 +227,13 @@ func (r *cliRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 		var keep []byte
 		for _, l := range bytes.SplitAfter(b, []byte("\n")) {
 			if cs != nil && cs.line(l, e) || oc != nil && oc.line(l, e) {
+				continue
+			}
+			if r.agent == "agy" && isAgyModeWarning(string(l)) {
+				if diagnostic, ok := e.(interface{ Diagnostic(string) }); ok && !agyWarningSeen {
+					diagnostic.Diagnostic(strings.TrimSpace(string(l)))
+				}
+				agyWarningSeen = true
 				continue
 			}
 			if !bytes.HasPrefix(l, []byte(`{"type":`)) {
@@ -278,6 +286,15 @@ loop:
 	if oc != nil {
 		reply = oc.reply()
 	}
+	if r.agent == "agy" && agyWarningSeen {
+		var clean strings.Builder
+		for line := range strings.SplitAfterSeq(reply, "\n") {
+			if !isAgyModeWarning(line) {
+				clean.WriteString(line)
+			}
+		}
+		reply = clean.String()
+	}
 	if ctx.Err() != nil {
 		return reply, ctx.Err()
 	}
@@ -289,6 +306,10 @@ loop:
 		return reply, turnError(errOut.b.String(), streamErr, werr)
 	}
 	return reply, nil
+}
+
+func isAgyModeWarning(line string) bool {
+	return strings.TrimSpace(line) == "warning: --mode auto is not available for this account; continuing in the default mode."
 }
 
 // turnError is a failed turn's one-line cause: the agent's own error event, else the last line

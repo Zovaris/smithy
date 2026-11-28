@@ -53,6 +53,7 @@ type Deps struct {
 	Now         func() time.Time
 	Output      func(ctx context.Context, argv ...string) ([]byte, error)
 	ACP         func(ctx context.Context, argv []string) (acp.ModelList, error)
+	Codex       func(ctx context.Context) ([]Model, error)
 	Get         func(ctx context.Context, url string, h http.Header) ([]byte, error)
 	Key         func(service string) string
 	ClaudeModel func() string
@@ -104,7 +105,27 @@ func Discover(ctx context.Context, d Deps, agent string) (List, error) {
 		}
 		return l, nil
 	}
+	if agent == "codex" && d.Codex != nil {
+		l.Source = "codex app-server"
+		ms, err := d.Codex(ctx)
+		if err == nil && len(ms) > 0 {
+			l.Models = ms
+		}
+		return l, err
+	}
 	var errs []error
+	if agent == "grok" {
+		out, err := d.Output(ctx, "grok", "models")
+		if err == nil {
+			l.Models = grokModels(string(out))
+			if len(l.Models) > 0 {
+				l.Source = "grok models"
+				return l, nil
+			}
+			err = errors.New("grok models returned no models")
+		}
+		errs = append(errs, err)
+	}
 	if argv, ok := agents.ACPCLIs[agent]; ok {
 		ml, err := d.ACP(ctx, argv)
 		if err == nil && len(ml.Models) > 0 {
@@ -115,7 +136,9 @@ func Discover(ctx context.Context, d Deps, agent string) (List, error) {
 			l.Models = defaultFirst(l.Models)
 			return l, nil
 		}
-		errs = append(errs, err)
+		if err != nil {
+			errs = append(errs, err)
+		}
 	}
 	if argv, ok := listCmd[agent]; ok {
 		out, err := d.Output(ctx, argv...)
@@ -135,6 +158,25 @@ func Discover(ctx context.Context, d Deps, agent string) (List, error) {
 	}
 	l.Source = agent + " has no list command"
 	return l, nil
+}
+
+func grokModels(out string) []Model {
+	_, list, ok := strings.Cut(out, "Available models:")
+	if !ok {
+		return nil
+	}
+	var ms []Model
+	for line := range strings.SplitSeq(list, "\n") {
+		mark, id, _ := strings.Cut(strings.TrimSpace(line), " ")
+		if mark != "*" && mark != "-" {
+			continue
+		}
+		id = strings.TrimSuffix(id, " (default)")
+		if id != "" && !strings.ContainsAny(id, " \t") {
+			ms = append(ms, Model{ID: id, Default: mark == "*"})
+		}
+	}
+	return defaultFirst(ms)
 }
 
 func defaultFirst(ms []Model) []Model {
@@ -264,7 +306,7 @@ func Get(ctx context.Context, d Deps, agent string, refresh bool) List {
 	if validAgent.MatchString(agent) {
 		if b, err := os.ReadFile(cacheFile(d, agent)); err == nil && json.Unmarshal(b, &cached) == nil && cached.Agent == agent {
 			have = true
-			if !refresh && d.Now().Sub(cached.Fetched) < MaxAge && d.Now().Sub(cached.Fetched) >= 0 {
+			if !refresh && (len(cached.Models) > 0 || (agent != "codex" && agent != "grok")) && d.Now().Sub(cached.Fetched) < MaxAge && d.Now().Sub(cached.Fetched) >= 0 {
 				return cached
 			}
 		}

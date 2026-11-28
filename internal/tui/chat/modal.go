@@ -122,8 +122,17 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 	if m.modelList == nil {
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "asking " + m.modelFor + " for its models…", static: true})
 	} else {
-		count = fmt.Sprintf("%d models from %s", len(m.modelList.Models), m.modelList.Source)
+		if n := len(m.modelList.Models); n > 0 {
+			count = fmt.Sprintf("%d models", n)
+		} else {
+			items = append(items, boxItem{label: "Type a model ID to select it manually.", static: true})
+		}
 		if e := m.modelList.Error; e != "" {
+			if len(m.modelList.Models) == 0 {
+				e = "Could not load models · " + e
+			} else {
+				e = "Could not refresh models · " + e
+			}
 			items = append(items, boxItem{glyph: t.G.Wait, color: t.Warn, label: e, static: true})
 		}
 	}
@@ -138,7 +147,7 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 	if m.welcome == welcomeModel {
 		foot = "  " + keyHints(t, "↑↓", "move", "enter", "save", "/", "type a command", "esc", "skip")
 	}
-	return m.overBox(screen, m.floatBox(bw, bh, m.modelIn, "Model for "+m.modelFor+" · type to filter", items, m.modelSel, foot), w)
+	return m.overBox(screen, m.floatBox(bw, bh, m.modelIn, "Model for "+m.modelFor+" · search or enter an ID", items, m.modelSel, foot), w)
 }
 
 // skillsBox is /skills: what goes into every session, then what each harness has installed.
