@@ -109,31 +109,33 @@ type chatView struct {
 	// decide posts an answer to /v1/decisions and returns a chatDecidedMsg.
 	decide func(id, answer string) tea.Cmd
 
-	setup     setupAPI            // the daemon's setup endpoints; nil: none
-	cfg       settingsAPI         // the daemon's settings endpoints; nil: none
-	board     boardAPI            // the daemon's task endpoints; nil: none
-	boardSt   boardView           // the open /board
-	flows     workflowAPI         // the daemon's workflow endpoints; nil: none
-	flowSt    workflowsView       // the open /workflows
-	opener    func(string) error  // opens a URL; nil: the default browser
-	queue     queuePanel          // /queue state
-	queues    map[string][]string // messages typed during a session's turn, sent in order when it ends
-	qEdit     bool                // the input holds a queued message taken back with up
-	stopAsked bool                // ctrl+c interrupted this turn; a second one quits
-	selecting bool                // ctrl+s: the mouse goes to the terminal so text can be selected
-	infoBack  chatOverlay         // where esc on the info panel goes back to
-	setupSt   *api.Setup          // last GET /v1/setup
-	setupSel  int
-	setupStep setupStep
-	setupNote string // a fix, an error or install output shown in the open overlay
-	modelFor  string
-	modelIn   string       // the filter typed over the model list
-	modelSel  int          // the selected row of modelRows
-	modelList *models.List // what the agent reported; nil while it loads
-	modelSess string
-	effortSel int
-	card      askCard
-	themeSel  int
+	setup        setupAPI            // the daemon's setup endpoints; nil: none
+	cfg          settingsAPI         // the daemon's settings endpoints; nil: none
+	board        boardAPI            // the daemon's task endpoints; nil: none
+	boardSt      boardView           // the open /board
+	flows        workflowAPI         // the daemon's workflow endpoints; nil: none
+	flowSt       workflowsView       // the open /workflows
+	opener       func(string) error  // opens a URL; nil: the default browser
+	queue        queuePanel          // /queue state
+	queues       map[string][]string // messages typed during a session's turn, sent in order when it ends
+	qEdit        bool                // the input holds a queued message taken back with up
+	stopAsked    bool                // ctrl+c interrupted this turn; a second one quits
+	selecting    bool                // ctrl+s: the mouse goes to the terminal so text can be selected
+	infoBack     chatOverlay         // where esc on the info panel goes back to
+	setupSt      *api.Setup          // last GET /v1/setup
+	setupSel     int
+	setupStep    setupStep
+	setupNote    string // a fix, an error or install output shown in the open overlay
+	modelFor     string
+	modelIn      string // the filter typed over the model list
+	modelSel     int    // the selected row of modelRows
+	modelAgents  []string
+	modelLists   map[string]models.List
+	modelRequest int
+	modelSess    string
+	effortSel    int
+	card         askCard
+	themeSel     int
 
 	welcome      welcomeStep
 	welcomeAgent string

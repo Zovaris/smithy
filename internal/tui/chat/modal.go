@@ -94,15 +94,24 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 	if m.welcome == welcomeModel {
 		step = "2/4  "
 	}
-	items := []boxItem{{group: step + "Model for " + m.modelFor + " · " + scope}}
+	title := "Model for " + m.modelFor
+	if len(m.modelAgents) > 1 {
+		title = "Models"
+	}
+	items := []boxItem{{group: step + title + " · " + scope}}
 	list := m.modelRows()
+	last := ""
 	for _, r := range list {
+		if len(m.modelAgents) > 1 && r.agent != last {
+			items = append(items, boxItem{group: "Model for " + r.agent})
+			last = r.agent
+		}
 		it := boxItem{glyph: t.G.Dot, color: t.Muted, label: r.m.ID}
 		switch {
 		case r.other:
-			it.label, it.hint = "Other: "+r.m.ID, "use this name as typed"
+			it.label, it.hint = "Other: "+r.m.ID, "use this ID with "+r.agent
 		case r.m.ID == "":
-			it.label, it.hint = "agent default", "whatever "+m.modelFor+" starts with"
+			it.label, it.hint = "agent default", "whatever "+r.agent+" starts with"
 		default:
 			var parts []string
 			if r.m.Name != "" && r.m.Name != r.m.ID {
@@ -116,38 +125,48 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 				it.key, it.color = t.G.On+" default", t.Accent
 			}
 		}
+		if len(m.modelAgents) > 1 {
+			if it.key == "" {
+				it.key = r.agent
+			} else {
+				it.key = r.agent + " · " + it.key
+			}
+		}
 		items = append(items, it)
 	}
-	count := ""
-	if m.modelList == nil {
-		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "asking " + m.modelFor + " for its models…", static: true})
-	} else {
-		if n := len(m.modelList.Models); n > 0 {
-			count = fmt.Sprintf("%d models", n)
-		} else {
-			items = append(items, boxItem{label: "Type a model ID to select it manually.", static: true})
+	if len(list) == 0 && strings.TrimSpace(m.modelIn) != "" {
+		items = append(items, boxItem{label: "No matching models", static: true})
+	}
+	for _, agent := range m.modelAgents {
+		if !modelMatches(agent, strings.Fields(strings.ToLower(m.modelIn))) {
+			continue
 		}
-		if e := m.modelList.Error; e != "" {
-			if len(m.modelList.Models) == 0 {
-				e = "Could not load models · " + e
-			} else {
-				e = "Could not refresh models · " + e
+		l, loaded := m.modelLists[agent]
+		label := ""
+		switch {
+		case !loaded:
+			label = "Loading models for " + agent + "…"
+		case l.Error != "":
+			label = "Could not load models for " + agent + " · " + kit.Clean(l.Error)
+			if len(l.Models) > 0 {
+				label = "Could not refresh models for " + agent + " · " + kit.Clean(l.Error)
 			}
-			items = append(items, boxItem{glyph: t.G.Wait, color: t.Warn, label: e, static: true})
+		case len(l.Models) == 0 && len(m.modelAgents) == 1:
+			label = "Type a model ID to select it manually."
 		}
+		if label != "" {
+			items = append(items, boxItem{label: label, static: true})
+		}
+	}
+	if len(m.modelAgents) == 1 && len(m.modelLists[m.modelFor].Models) == 0 && m.modelLists[m.modelFor].Error != "" && m.modelIn == "" {
+		items = append(items, boxItem{label: "Type a model ID to select it manually.", static: true})
 	}
 	items = append(items, m.noteItems()...)
-	if count != "" {
-		items[0].group += " · " + count
-	}
-	foot := "  " + keyHints(t, "↑↓", "move", "enter", "save", "tab", "next agent", "ctrl+r", "ask again", "esc", "cancel")
-	if m.modelSess != "" {
-		foot = "  " + keyHints(t, "↑↓", "move", "enter", "save", "ctrl+r", "ask again", "esc", "cancel")
-	}
+	foot := "  " + keyHints(t, "↑↓", "move", "enter", "save", "ctrl+r", "refresh", "esc", "cancel")
 	if m.welcome == welcomeModel {
 		foot = "  " + keyHints(t, "↑↓", "move", "enter", "save", "/", "type a command", "esc", "skip")
 	}
-	return m.overBox(screen, m.floatBox(bw, bh, m.modelIn, "Model for "+m.modelFor+" · search or enter an ID", items, m.modelSel, foot), w)
+	return m.overBox(screen, m.floatBox(bw, bh, m.modelIn, title+" · search or enter an ID", items, m.modelSel, foot), w)
 }
 
 // skillsBox is /skills: what goes into every session, then what each harness has installed.

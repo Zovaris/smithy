@@ -28,9 +28,10 @@ type modelsAPI interface {
 }
 
 type modelsLoadedMsg struct {
-	agent string
-	l     models.List
-	err   error
+	request int
+	agent   string
+	l       models.List
+	err     error
 }
 
 type setupStep int
@@ -174,15 +175,27 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 		m.popModels = &msg.l
 		return m, nil, true
 	case modelsLoadedMsg:
-		if msg.agent != m.modelFor {
+		if msg.request != m.modelRequest || !slices.Contains(m.modelAgents, msg.agent) {
 			return m, nil, true
 		}
+		rows := m.modelRows()
 		l := msg.l
 		if msg.err != nil {
 			l.Error = msg.err.Error()
 		}
-		m.modelList = &l
-		m.modelSel = m.currentModelRow()
+		m.modelLists[msg.agent] = l
+		next := m.modelRows()
+		if m.modelIn == "" && m.modelSel == 0 && msg.agent == m.modelFor {
+			m.modelSel = m.currentModelRow()
+		} else if m.modelSel < len(rows) {
+			selected := rows[m.modelSel]
+			if i := slices.IndexFunc(next, func(row modelRow) bool {
+				return row.agent == selected.agent && row.m.ID == selected.m.ID && row.other == selected.other
+			}); i >= 0 {
+				m.modelSel = i
+			}
+		}
+		m.modelSel = min(m.modelSel, max(len(next)-1, 0))
 		return m, nil, true
 	case skillsInstalledMsg:
 		out := strings.TrimSpace(msg.out)
@@ -220,69 +233,87 @@ func (m *chatView) openPicker(o chatOverlay) {
 // askModel opens the model list for agent (a CLI, or api:<provider> whose model is required)
 // and fetches what the agent reports.
 func (m *chatView) askModel(agent string) tea.Cmd {
-	m.overlay, m.setupStep, m.modelFor, m.modelIn, m.setupNote, m.modelSel, m.modelList = overlayPicker, stepModel, agent, "", "", 0, nil
+	return m.openModels(agent, []string{agent})
+}
+
+func (m *chatView) openModels(agent string, names []string) tea.Cmd {
+	m.overlay, m.setupStep, m.modelFor, m.modelIn, m.setupNote, m.modelSel = overlayPicker, stepModel, agent, "", "", 0
 	m.modelSess = ""
+	m.modelAgents = names
+	m.modelLists = make(map[string]models.List)
 	return m.loadModels(false)
 }
 
-func (m chatView) loadModels(refresh bool) tea.Cmd {
+func (m *chatView) loadModels(refresh bool) tea.Cmd {
+	m.modelRequest++
 	api, ok := m.setup.(modelsAPI)
 	if !ok {
 		return nil
 	}
-	agent := m.modelFor
-	return func() tea.Msg {
-		ctx, cancel := daemonCtx()
-		defer cancel()
-		l, err := api.Models(ctx, agent, refresh)
-		return modelsLoadedMsg{agent: agent, l: l, err: err}
+	request := m.modelRequest
+	cmds := make([]tea.Cmd, 0, len(m.modelAgents))
+	for _, agent := range m.modelAgents {
+		cmds = append(cmds, func() tea.Msg {
+			ctx, cancel := daemonCtx()
+			defer cancel()
+			l, err := api.Models(ctx, agent, refresh)
+			return modelsLoadedMsg{request: request, agent: agent, l: l, err: err}
+		})
 	}
+	return tea.Batch(cmds...)
 }
 
-// modelRow is one line of the model list: the agent's default (id ""), a reported model, or
-// Other (the typed filter as a name).
 type modelRow struct {
+	agent string
 	m     models.Model
 	other bool
 }
 
-// modelRows are the rows the filter keeps: the agent default first (a CLI, no filter), the
-// reported models whose id or name holds the filter, and Other when the filter names none exactly.
 func (m chatView) modelRows() []modelRow {
-	f := strings.ToLower(strings.TrimSpace(m.modelIn))
+	query := strings.ToLower(strings.TrimSpace(m.modelIn))
+	terms := strings.Fields(query)
 	var rows []modelRow
-	if f == "" && !strings.HasPrefix(m.modelFor, "api:") {
-		rows = append(rows, modelRow{})
-	}
 	exact := false
-	if m.modelList != nil {
-		for _, x := range m.modelList.Models {
-			if strings.Contains(strings.ToLower(x.ID), f) || strings.Contains(strings.ToLower(x.Name), f) {
-				rows = append(rows, modelRow{m: x})
-				exact = exact || strings.EqualFold(x.ID, f)
+	for _, agent := range m.modelAgents {
+		if !strings.HasPrefix(agent, "api:") && modelMatches(agent+" agent default", terms) {
+			rows = append(rows, modelRow{agent: agent})
+		}
+		for _, x := range m.modelLists[agent].Models {
+			if modelMatches(agent+" "+x.ID+" "+x.Name, terms) {
+				rows = append(rows, modelRow{agent: agent, m: x})
+				exact = exact || strings.EqualFold(x.ID, query)
 			}
 		}
 	}
-	if f != "" && !exact {
-		rows = append(rows, modelRow{m: models.Model{ID: strings.TrimSpace(m.modelIn)}, other: true})
+	if len(terms) == 1 && !exact && (len(m.modelAgents) == 1 || len(rows) == 0) {
+		rows = append(rows, modelRow{agent: m.modelFor, m: models.Model{ID: strings.TrimSpace(m.modelIn)}, other: true})
 	}
 	return rows
 }
 
-// currentModelRow is the row of the agent's saved model, else 0.
-func (m chatView) currentModelRow() int {
-	if m.setupSt == nil {
-		return 0
+func modelMatches(candidate string, terms []string) bool {
+	candidate = strings.ToLower(candidate)
+	for _, term := range terms {
+		if !strings.Contains(candidate, term) {
+			return false
+		}
 	}
-	d := m.setupSt.Default
-	cur := d.Model
-	if strings.HasPrefix(m.modelFor, "api:") {
-		_, cur, _ = strings.Cut(d.Agent, "/")
-	} else if d.Agent != m.modelFor {
-		return 0
+	return true
+}
+
+func (m chatView) currentModelRow() int {
+	var agent, model string
+	if m.setupSt != nil {
+		agent, model = m.setupSt.Default.Agent, m.setupSt.Default.Model
+	}
+	if strings.HasPrefix(agent, "api:") {
+		agent, model, _ = strings.Cut(agent, "/")
+	}
+	if s := m.sessionByID(m.modelSess); s != nil {
+		agent, model = s.agent, s.model
 	}
 	for i, r := range m.modelRows() {
-		if cur != "" && r.m.ID == cur {
+		if r.agent == agent && r.m.ID == model {
 			return i
 		}
 	}
@@ -362,15 +393,21 @@ func (m chatView) modelCommand(arg string) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	cur := m.setupSt.Default.Agent
-	if p, ok := strings.CutPrefix(cur, "api:"); ok {
-		prov, _, _ := strings.Cut(p, "/")
-		if arg == "" {
-			return m, m.askModel("api:" + prov)
-		}
-		return m, m.saveDefault("api:"+prov+"/"+arg, "")
+	if strings.HasPrefix(cur, "api:") {
+		cur, _, _ = strings.Cut(cur, "/")
 	}
 	if arg == "" {
-		return m, m.askModel(cur)
+		names := []string{cur}
+		for _, a := range m.setupSt.Agents {
+			if a.Ready && a.Name != cur {
+				names = append(names, a.Name)
+			}
+		}
+		cmd := m.openModels(cur, names)
+		return m, cmd
+	}
+	if strings.HasPrefix(cur, "api:") {
+		return m, m.saveDefault(cur+"/"+arg, "")
 	}
 	return m, m.saveDefault(cur, arg)
 }
@@ -436,14 +473,8 @@ func (m chatView) modelKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "down":
 		m.modelSel = wrapStep(m.modelSel, 1, len(rows))
 	case "ctrl+r":
-		m.modelList = nil
-		return m, m.loadModels(true)
-	case "tab":
-		if m.modelSess == "" {
-			if next := m.nextReadyAgent(m.modelFor); next != "" {
-				return m, m.askModel(next)
-			}
-		}
+		cmd := m.loadModels(true)
+		return m, cmd
 	case "backspace":
 		if r := []rune(m.modelIn); len(r) > 0 {
 			m.modelIn, m.modelSel = string(r[:len(r)-1]), 0
@@ -455,7 +486,8 @@ func (m chatView) modelKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
-		mod := rows[m.modelSel].m.ID
+		row := rows[m.modelSel]
+		mod := row.m.ID
 		if m.modelSess != "" {
 			eff := ""
 			if s := m.sessionByID(m.modelSess); s != nil {
@@ -464,12 +496,12 @@ func (m chatView) modelKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.overlay = overlayNone
 			return m, m.setSessionModel(m.modelSess, mod, eff)
 		}
-		if strings.HasPrefix(m.modelFor, "api:") {
-			return m, m.saveDefault(m.modelFor+"/"+mod, "")
+		if strings.HasPrefix(row.agent, "api:") {
+			return m, m.saveDefault(row.agent+"/"+mod, "")
 		}
-		return m, m.saveDefault(m.modelFor, mod)
+		return m, m.saveDefault(row.agent, mod)
 	default:
-		if msg.Text != "" && msg.Text != " " {
+		if msg.Text != "" {
 			m.modelIn, m.modelSel = m.modelIn+msg.Text, 0
 		}
 	}

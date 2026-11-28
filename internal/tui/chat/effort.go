@@ -37,29 +37,6 @@ func (m *chatView) sessionByID(id string) *chatSession {
 	return nil
 }
 
-func (m chatView) nextReadyAgent(cur string) string {
-	if m.setupSt == nil {
-		return ""
-	}
-	var ready []string
-	at := -1
-	for _, a := range m.setupSt.Agents {
-		if a.Ready {
-			if a.Name == cur {
-				at = len(ready)
-			}
-			ready = append(ready, a.Name)
-		}
-	}
-	if len(ready) < 2 && at >= 0 {
-		return ""
-	}
-	if len(ready) == 0 {
-		return ""
-	}
-	return ready[(at+1)%len(ready)]
-}
-
 func (m chatView) setSessionModel(id, model, effort string) tea.Cmd {
 	api, ok := m.sess.(sessionModelAPI)
 	if !ok {

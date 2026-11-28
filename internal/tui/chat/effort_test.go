@@ -10,6 +10,7 @@ import (
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/daemon"
+	"github.com/Zovaris/smithy/internal/models"
 )
 
 type fakeSessModel struct {
@@ -57,27 +58,23 @@ func TestModelInASessionSetsThatSession(t *testing.T) {
 	}
 }
 
-func TestModelTabListsTheOtherAgents(t *testing.T) {
+func TestModelSearchListsTheOtherAgents(t *testing.T) {
 	f, _, m := sessionScene()
 	m.current = ""
+	f.catalogs = map[string][]models.Model{
+		"claude":   {{ID: "sonnet"}},
+		"opencode": {{ID: "opencode/beam-free", Name: "Beam Free"}},
+	}
 	m2, cmd := m.modelCommand("")
 	m = run(m2.(chatView), cmd)
-	m = sendKey(m, ckey("tab"))
-	if m.modelFor == "claude" {
-		t.Fatalf("tab moves to the next ready agent")
+	m = typeIn(m, "opencode beam")
+	out := screen(m)
+	if !strings.Contains(out, "Model for opencode") || !strings.Contains(out, "opencode/beam-free") || strings.Contains(out, "next agent") {
+		t.Fatalf("search across agents:\n%s", out)
 	}
-	for m.modelFor != "opencode" {
-		m = sendKey(m, ckey("tab"))
-		if m.modelFor == "claude" {
-			t.Fatalf("tab never reached opencode")
-		}
-	}
-	if !strings.Contains(screen(m), "Model for opencode") || !strings.Contains(screen(m), "opencode/big-pickle") {
-		t.Fatalf("opencode's models are listed:\n%s", screen(m))
-	}
-	sendKey(typeIn(m, "beam"), ckey("enter"))
-	if f.set[len(f.set)-1] != "opencode|opencode/beam-free" {
-		t.Fatalf("picking an opencode model makes opencode the default with it: %v", f.set)
+	sendKey(m, ckey("enter"))
+	if len(f.set) == 0 || f.set[len(f.set)-1] != "opencode|opencode/beam-free" {
+		t.Fatalf("selecting a model saves its agent: %v", f.set)
 	}
 }
 
