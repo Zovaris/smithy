@@ -99,7 +99,7 @@ func turnFooter(agent, model string, took time.Duration, tps float64, sep string
 	}
 	parts = append(parts, fmt.Sprintf("%.1fs", took.Seconds()))
 	if tps >= 1 {
-		parts = append(parts, fmt.Sprintf("%.0f tok/s", tps))
+		parts = append(parts, fmt.Sprintf("~%.0f tok/s avg", tps))
 	}
 	return strings.Join(parts, sep)
 }
@@ -152,7 +152,7 @@ func (m chatView) sideOn() bool {
 		return false
 	}
 	s, _ := m.session()
-	return len(m.pulse()) > 0 || m.ctx[m.current] > 0 || s.links != nil || len(s.prs) > 0 || len(m.queues[m.current]) > 0
+	return len(m.pulse()) > 0 || m.ctx[m.current] > 0 || s.links != nil || len(s.prs) > 0 || len(m.queues[m.current]) > 0 || (m.current != "" && (s.parent != "" || slices.ContainsFunc(m.sessions, func(session chatSession) bool { return session.parent == m.current })))
 }
 
 // tw is the transcript's width: the screen less the sidebar when it shows.
@@ -295,7 +295,33 @@ func (m chatView) sideRows() (rows, urls []string) {
 	head := func(n string) string { return t.Fg(t.Accent).Bold(true).Render(n) }
 	two := func(l, r string) string { return spread(l, r, iw) }
 	turns := m.pulse()
-	rows = []string{head("pulse")}
+	if m.current != "" {
+		var related []chatSession
+		for _, session := range m.sessions {
+			if session.id == s.parent || session.parent == m.current {
+				related = append(related, session)
+			}
+		}
+		if len(related) > 0 {
+			rows = append(rows, head("sessions"))
+			urls = append(urls, "")
+			for _, session := range related {
+				id := session.id
+				title := session.title
+				if title == "" {
+					title = id
+				}
+				glyph, accent := m.sessionGlyph(session.state)
+				if id == s.parent {
+					title = "Parent: " + title
+				}
+				rows = append(rows, t.Fg(accent).Render(glyph)+" "+txt.Render(kit.Short(kit.Clean(title), iw-2)))
+				urls = append(urls, "session:"+id)
+			}
+			rows = append(rows, "")
+		}
+	}
+	rows = append(rows, head("pulse"))
 	if len(turns) > 0 {
 		if vals := turns[max(len(turns)-iw, 0):]; len(vals) > 1 {
 			rows = append(rows, t.Fg(t.Accent).Render(kit.Sparkline(vals, len(vals), t.G.Ticks)))
@@ -345,7 +371,8 @@ func (m chatView) sideRows() (rows, urls []string) {
 	lr, lu := m.sideLinks(s, iw)
 	if len(lu) > 0 && !(len(lr) == 1 && lu[0] == "" && strings.Contains(ansi.Strip(lr[0]), "no PRs")) {
 		rows = append(rows, "", head("links"))
-		urls = append(make([]string, len(rows)), lu...)
+		urls = append(urls, make([]string, len(rows)-len(urls))...)
+		urls = append(urls, lu...)
 		rows = append(rows, lr...)
 	}
 	return rows, urls

@@ -22,7 +22,7 @@ type slashCommand struct{ name, args, desc string }
 
 var slashCommands = []slashCommand{
 	{"new", "", "start a new session; your next message opens it"},
-	{"sessions", "", "agents and sessions: open one, stop it, see what waits on you"},
+	{"sessions", "[id]", "agents and sessions: open one by ID, or browse what waits on you"},
 	{"agent", "[name]", "the agent new sessions start with"},
 	{"model", "[name]", "the model the open session runs, else new sessions; tab lists other agents"},
 	{"effort", "[off|low|medium]", "reasoning effort: the open session's, else the next session's (agent.effort)"},

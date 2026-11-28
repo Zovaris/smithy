@@ -44,7 +44,7 @@ func TestContextLabel(t *testing.T) {
 
 func TestTurnFooter(t *testing.T) {
 	got := turnFooter("claude", "haiku", 12300*time.Millisecond, 41.6, " · ")
-	if got != "claude · haiku · 12.3s · 42 tok/s" {
+	if got != "claude · haiku · 12.3s · ~42 tok/s avg" {
 		t.Fatalf("got %q", got)
 	}
 	if got := turnFooter("claude", "", 2*time.Second, 0, " · "); got != "claude · 2.0s" {
@@ -191,5 +191,31 @@ func TestSidebarShowsLiveLinks(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Fatalf("sidebar lacks %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestSidebarOpensChildAndParentSessions(t *testing.T) {
+	m := newChatTest(0)
+	m.width, m.height = 150, 30
+	m.sessions = []chatSession{
+		{id: "s-parent", title: "Parent", state: "running"},
+		{id: "s-child", parent: "s-parent", title: "Worker", state: "done"},
+	}
+	m.open("s-parent")
+	if !strings.Contains(screen(m), "Worker") {
+		t.Fatalf("child missing from the parent sidebar:\n%s", screen(m))
+	}
+	for y, row := range strings.Split(screen(m), "\n") {
+		if strings.Contains(row, "Worker") {
+			m = cpress(m, tea.MouseClickMsg(tea.Mouse{X: m.sideX() + 2, Y: y, Button: tea.MouseLeft}))
+			break
+		}
+	}
+	if m.current != "s-child" || !strings.Contains(screen(m), "Parent") {
+		t.Fatalf("opened %q, sidebar =\n%s", m.current, screen(m))
+	}
+	n, _ := m.command("/sessions s-parent")
+	if got := n.(chatView).current; got != "s-parent" {
+		t.Fatalf("open by ID: %q", got)
 	}
 }

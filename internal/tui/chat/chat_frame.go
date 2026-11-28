@@ -576,7 +576,7 @@ func (m chatView) spinRow(w int) string {
 	}
 	var right []string
 	if r := m.tokRate(m.current); r > 0 {
-		right = append(right, fmt.Sprintf("%.0f tok/s", r))
+		right = append(right, fmt.Sprintf("~%.0f tok/s avg", r))
 	}
 	if !since.IsZero() {
 		right = append(right, fmt.Sprintf("%.1fs", time.Since(since).Seconds()))

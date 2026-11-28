@@ -21,6 +21,8 @@ part above `### Details`.
 
 ### New
 
+- Open child and parent conversations from the chat sidebar, or open any known session with `/sessions <id>`.
+
 - The new-session `/model` picker groups every ready agent in one searchable list.
 
 - Open `/queue` or click the queued-message count to reorder, edit, delete or clear pending messages in the current session.
@@ -57,6 +59,8 @@ part above `### Details`.
 - Workflows get a `code` step: a few lines of JavaScript shape earlier steps' output (filter, map, pick) in the same sandbox as code mode, and later steps use the result. `smithy workflow example` adds `stale-prs`, which uses one.
 
 ### Fixed
+
+- The TUI labels estimated tokens per second as an average over the turn.
 
 - Codex chat can start in folders outside a Git repository while preserving Codex project trust.
 - The working indicator uses a shorter version of the header’s rotating dots.
@@ -103,6 +107,8 @@ part above `### Details`.
 - `smithy tui` is gone: run `smithy stats`. The `tui.reduce_motion` setting is now `ui.reduce_motion`; a saved `tui.reduce_motion` still works.
 
 ### Details
+
+- The chat sidebar links recorded parent and child sessions and shows their state.
 
 - The TUI loads model catalogs concurrently and keeps each row attached to its agent. Codex chat skips the Git directory requirement while leaving project trust checks enabled.
 
