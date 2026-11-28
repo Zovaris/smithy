@@ -563,8 +563,6 @@ func (m chatView) totalCost() float64 {
 	return c
 }
 
-// spinRow is the transcript's last row while the open session works: a small four-cell
-// pulse, what the session does now, and on the right the live tok/s and the turn's time.
 func (m chatView) spinRow(w int) string {
 	t := m.th
 	what, since := "working", time.Time{}
@@ -583,7 +581,11 @@ func (m chatView) spinRow(w int) string {
 	if !since.IsZero() {
 		right = append(right, fmt.Sprintf("%.1fs", time.Since(since).Seconds()))
 	}
-	return m.spreadLane(w, t.Fg(t.Warn).Render(t.Spinner(m.frame)), m.railMark(false), t.Warn, t.Fg(t.Muted).Render(what), t.Fg(t.Dim).Render(strings.Join(right, "  ")), nil)
+	mark := t.Spinner(m.frame)
+	if t.G.Unicode {
+		mark = [...]string{"·", "∙", "•", "∙"}[(m.frame/2)%4]
+	}
+	return m.spreadLane(w, t.Fg(t.Warn).Render(mark), m.railMark(false), t.Warn, t.Fg(t.Muted).Render(what), t.Fg(t.Dim).Render(strings.Join(right, "  ")), nil)
 }
 
 // fill lays s on st's background w cells wide, cut to fit. Unlike Style.Width it keeps the

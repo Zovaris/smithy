@@ -79,7 +79,7 @@ func TestInjectCodex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(in.Args, []string{"--profile", "smithy"}) || !reflect.DeepEqual(in.Unsupported, []string{"settings"}) {
+	if len(in.Args) != 0 || !reflect.DeepEqual(in.Unsupported, []string{"settings"}) {
 		t.Fatalf("%+v", in)
 	}
 	home := filepath.Join(dir, "codex-home")
@@ -87,7 +87,10 @@ func TestInjectCodex(t *testing.T) {
 		t.Fatalf("env %q", in.Env)
 	}
 	b, _ := os.ReadFile(filepath.Join(home, "config.toml"))
-	for _, w := range []string{"[profiles.smithy]", `developer_instructions = "be brief"`, "[mcp_servers.smithy]", `command = "/bin/smithy"`, `args = ["mcp"]`, "[mcp_servers.smithy.env]", `A = "1"`} {
+	if strings.Contains(string(b), "profile =") || strings.Contains(string(b), "[profiles.") {
+		t.Fatalf("isolated config should load without a legacy profile:\n%s", b)
+	}
+	for _, w := range []string{`developer_instructions = "be brief"`, "[mcp_servers.smithy]", `command = "/bin/smithy"`, `args = ["mcp"]`, "[mcp_servers.smithy.env]", `A = "1"`} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("config.toml lacks %q:\n%s", w, b)
 		}

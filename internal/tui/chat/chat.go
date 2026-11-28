@@ -116,6 +116,7 @@ type chatView struct {
 	flows     workflowAPI         // the daemon's workflow endpoints; nil: none
 	flowSt    workflowsView       // the open /workflows
 	opener    func(string) error  // opens a URL; nil: the default browser
+	queue     queuePanel          // /queue state
 	queues    map[string][]string // messages typed during a session's turn, sent in order when it ends
 	qEdit     bool                // the input holds a queued message taken back with up
 	stopAsked bool                // ctrl+c interrupted this turn; a second one quits
@@ -671,6 +672,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.splash = m.splash[1:]
 		return m, splashTick()
+	case tea.PasteMsg:
+		if m.overlay == overlayQueue {
+			return m.queueInput(msg)
+		}
 	case tea.MouseClickMsg:
 		return m.click(msg)
 	case tea.MouseWheelMsg:
@@ -718,8 +723,12 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.images = nil
 				return m, nil
 			}
-			if m.input.Value() != "" {
+			if m.input.Value() != "" || m.qEdit {
 				m.input.SetValue("")
+				if m.qEdit {
+					m.qEdit = false
+					return m, m.drain()
+				}
 				return m, nil
 			}
 			if m.focus >= 0 {
@@ -750,6 +759,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.input.SetValue("")
 			m.popSel = 0
+			if t == "" && len(m.images) == 0 && m.qEdit {
+				m.qEdit = false
+				return m, m.drain()
+			}
 			if t == "" && len(m.images) == 0 && len(m.pending) > 0 {
 				m.openAsk()
 				return m, nil
@@ -849,7 +862,9 @@ func (m chatView) rows() int {
 	if m.refined() != "" {
 		n -= 2
 	}
-	n -= len(m.queueRows(max(m.width, 20)))
+	if len(m.queues[m.current]) > 0 {
+		n--
+	}
 	return max(n, 1)
 }
 
@@ -1077,6 +1092,8 @@ func (m chatView) View() tea.View {
 		out = m.askBox(out, w, m.height)
 	case overlayConfig:
 		out = m.configBox(out, w, m.height)
+	case overlayQueue:
+		out = m.queueBox(out, w, m.height)
 	case overlayUsage:
 		out = m.usageBox(out, w, m.height)
 	case overlayBoard:
@@ -1161,15 +1178,14 @@ func (m chatView) composer(w int) []string {
 	return append(out, m.composerQueue(w)...)
 }
 
-// composerQueue is the queued messages listed under the input band.
 func (m chatView) composerQueue(w int) []string {
 	_, tx, right := m.grid(w)
-	var out []string
-	p := strings.Repeat(" ", tx-1)
-	for _, r := range m.queueRows(right - tx + 1) {
-		out = append(out, p+r)
+	if len(m.queues[m.current]) == 0 {
+		return nil
 	}
-	return out
+	label := m.queueLabel(w)
+	style := m.th.Fg(m.th.Warn)
+	return []string{strings.Repeat(" ", tx-1) + fill(on(m.th.Raised), right-tx+1, "  "+style.Render(label))}
 }
 
 func (m chatView) metaChips() string {

@@ -596,3 +596,29 @@ func TestWorkingSessionKeepsDaemonUp(t *testing.T) {
 		t.Error("a stopped session still counts as work")
 	}
 }
+
+type diagnosticEmit struct {
+	streamEmit
+	diagnostics []string
+}
+
+func (e *diagnosticEmit) Diagnostic(s string) { e.diagnostics = append(e.diagnostics, s) }
+
+func TestAgyModeWarningIsADiagnostic(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script stand-in")
+	}
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "fake")
+	warning := "warning: --mode auto is not available for this account; continuing in the default mode."
+	script := "#!/bin/sh\nwhile [ \"$1\" != --log ]; do shift; done\nprintf '%s\\n' '" + warning + "' 'Hello.' > \"$2\"\n"
+	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	e := &diagnosticEmit{}
+	r := &cliRunner{exe: exe, agent: "agy", dir: dir, sdir: dir}
+	reply, err := r.Turn(context.Background(), "hi", nil, e)
+	if err != nil || reply != "Hello.\n" || strings.Join(e.texts, "") != reply || strings.Join(e.diagnostics, "") != warning {
+		t.Fatalf("reply %q, streamed %q, diagnostics %v, err %v", reply, e.texts, e.diagnostics, err)
+	}
+}

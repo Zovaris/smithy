@@ -55,7 +55,7 @@ func (m chatView) send(text string) (chatView, tea.Cmd) {
 	}
 	if m.current != "" && (m.busy(m.current) || len(m.queues[m.current]) > 0) {
 		m.enqueue(m.current, text)
-		return m, nil
+		return m, m.drain()
 	}
 	m.qEdit = false
 	api, dir, id := m.sess, m.dir, m.current
@@ -112,6 +112,9 @@ func (m *chatView) open(id string) {
 	}
 	if m.current != "" || len(m.msgs) > 0 {
 		m.convs[m.current] = m.msgs
+	}
+	if m.overlay == overlayQueue {
+		m.overlay, m.queue = overlayNone, queuePanel{}
 	}
 	m.current, m.msgs, m.offset, m.focus = id, m.convs[id], 0, -1
 	m.proj = projectPick{}

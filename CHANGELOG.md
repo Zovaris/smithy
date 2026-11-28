@@ -21,6 +21,8 @@ part above `### Details`.
 
 ### New
 
+- Open `/queue` or click the queued-message count to reorder, edit, delete or clear pending messages in the current session.
+
 - /config: enter on a setting with fixed values (enums, booleans, themes, agents) opens an inline picker, comma lists such as notify.kinds open checkboxes and free text gets an inline field; nothing goes through `/set` any more. Advanced settings sit under topic headings with labels that read on their own, and `f` fills the screen with a detail pane.
 - TUI: every list wraps from the last row to the first and back; the footer's `ctrl+k palette` and mode chips, the header's tend and state chips and the composer's agent, model and effort chips act on a click.
 - `/config` opens every setting in one modal: grouped, filtered as you type, ←→ changes a value, with what the focused setting does and its default.
@@ -54,6 +56,14 @@ part above `### Details`.
 
 ### Fixed
 
+- Codex starts with Smithy’s isolated configuration on current CLI versions.
+
+- `/model` lists Codex and Grok models from their local CLIs and explains how to enter a model ID manually when discovery fails.
+- Antigravity’s mode fallback appears in `/log` instead of in the agent’s answer.
+
+- The chat’s working indicator pulses at text height.
+
+- An opencode turn that stops on its free usage limit now says so ("Free usage limit reached... retry in ~9h 41m") instead of "smithy agent: exit status 1", and the account counts as limited.
 - opencode sessions work again with agent.effort set: an agent without an effort flag ignores the setting quietly, a failed turn shows the agent's own error (such as a usage limit) instead of the first stderr line, and the error no longer reads "smithy agent: smithy agent:".
 
 - TUI: the sidebar ends on the input band's last row instead of running to the footer.
@@ -89,6 +99,11 @@ part above `### Details`.
 
 ### Details
 
+- Model discovery uses Codex app-server `model/list` and Grok’s native `models` command, with ACP as a Grok fallback.
+
+- TUI: the queue panel holds the active session’s pending sends until it closes, and the working lane uses a compact pulse.
+
+- opencode `--format json` error events: the stream parser appends `retryAfterMs` as "retry in ~Xh Ym" to `error.message`; `pool.Detect` reads the JSON event (not only the plain "Error:" line) and uses `retryAfterMs` as the reset.
 - TUI: the / popup loses its accent bar; modals open and close without the entrance spring (the web keeps its motion); headings carry no rules.
 - TUI: the demo commands `/ask`, `/answer` and `/welcome` are gone (`smithy welcome` still walks the first run), and so is `/prompt` (the web settings show the prompt file); `notify.style` is an enum of emoji and plain.
 - The daemon runs opencode with `--format json` (`AGENT_ARGS`) and reads it like claude's stream (`opencode_stream.go`): text parts, finished tool calls as `session_tool` events, step tokens and cost as usage; the reply is the text parts. The TUI adopts streamed parts as the agent's answer when the final message matches them.

@@ -47,6 +47,7 @@ const (
 	overlayBoard     // /board: the task files by status
 	overlayWorkflows // /workflows and /schedules
 	overlayConfig    // /config: every setting, grouped and searchable
+	overlayQueue     // /queue: pending messages
 	overlayUsage     // /usage: tokens and spend
 )
 
@@ -396,6 +397,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.detach()
 	case "board", "tasks":
 		return m.openBoard(arg)
+	case "queue":
+		return m.openQueue(), nil
 	case "links":
 		return m.linksCommand(arg)
 	case "workflows", "workflow":
@@ -533,6 +536,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.askKey(msg)
 	case overlayConfig:
 		return m.configKey(msg)
+	case overlayQueue:
+		return m.queueKey(msg)
 	case overlayUsage:
 		return m.usageKey(msg)
 	case overlayAgents:
@@ -973,6 +978,8 @@ func (m chatView) chipClick(x, y int) (tea.Model, tea.Cmd, bool) {
 		return n, cmd, true
 	}
 	switch {
+	case y == len(lines)-3 && len(m.queues[m.current]) > 0 && hit(m.queueLabel(m.tw())):
+		return run("/queue")
 	case y == len(lines)-1 && hit(" ctrl+k palette "):
 		return m, m.openPalette(""), true
 	case y == len(lines)-1 && hit(" "+m.mode.String()+" "):

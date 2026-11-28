@@ -129,7 +129,6 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 			}
 		}
 		var b strings.Builder
-		b.WriteString("profile = \"smithy\"\n\n[profiles.smithy]\n")
 		if has["system-prompt"] {
 			fmt.Fprintf(&b, "developer_instructions = %s\n", tomlQuote(k.SystemPrompt))
 		}
@@ -155,7 +154,6 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 				return in, err
 			}
 		}
-		in.Args = []string{"--profile", "smithy"}
 		in.Env = []string{"CODEX_HOME=" + home}
 		unsupported("settings")
 	case "opencode":
