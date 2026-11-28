@@ -19,6 +19,7 @@ type MCPServer struct {
 	Command string
 	URL     string
 	Args    []string
+	Tools   []string
 	Env     map[string]string
 }
 
@@ -137,9 +138,12 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 			s := k.MCP[name]
 			if s.URL != "" {
 				fmt.Fprintf(&b, "\n[mcp_servers.%s]\nurl = %s\n", name, tomlQuote(s.URL))
-				continue
+			} else {
+				fmt.Fprintf(&b, "\n[mcp_servers.%s]\ncommand = %s\nargs = [%s]\n", name, tomlQuote(s.Command), quoteList(s.Args))
 			}
-			fmt.Fprintf(&b, "\n[mcp_servers.%s]\ncommand = %s\nargs = [%s]\n", name, tomlQuote(s.Command), quoteList(s.Args))
+			if s.Tools != nil {
+				fmt.Fprintf(&b, "enabled_tools = [%s]\n", quoteList(s.Tools))
+			}
 			if len(s.Env) > 0 {
 				fmt.Fprintf(&b, "\n[mcp_servers.%s.env]\n", name)
 				for _, key := range sortedKeys(s.Env) {
@@ -385,13 +389,13 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 	}
 	servers := make(map[string]MCPServer)
 	for name, server := range external {
-		if server.Enabled {
+		if server.Enabled && (server.Tools == nil || (len(server.Tools) > 0 && (Kind(cli) == "codex" || server.URL == ""))) {
 			if server.URL != "" {
-				servers[name] = MCPServer{URL: server.URL}
+				servers[name] = MCPServer{URL: server.URL, Tools: server.Tools}
 				continue
 			}
 			args := append(slices.Clone(KitMCP[1:]), "--external", name)
-			servers[name] = MCPServer{Command: KitMCP[0], Args: args, Env: map[string]string{"SMITHY_CONFIG": settings}}
+			servers[name] = MCPServer{Command: KitMCP[0], Args: args, Tools: server.Tools, Env: map[string]string{"SMITHY_CONFIG": settings}}
 		}
 	}
 	var dirs []string

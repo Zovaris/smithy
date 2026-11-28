@@ -339,6 +339,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/setup/skills/install", sv.installSkills)
 	mux.HandleFunc("GET /v1/agents/{id}/models", sv.agentModels)
 	mux.HandleFunc("GET /v1/bench", sv.benchRuns)
+	mux.HandleFunc("GET /v1/mcp/{name}/tools", sv.externalMCPTools)
 	mux.HandleFunc("GET /v1/mcp", sv.listMCPSettings)
 	mux.HandleFunc("PUT /v1/mcp", sv.changeMCP)
 	mux.HandleFunc("GET /v1/settings", sv.listSettings)

@@ -3,32 +3,54 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
 
 	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/mcp"
 )
 
 func runExternalMCP(name string) int {
 	servers, err := config.MCPServers()
 	server, ok := servers[name]
-	if err != nil || !ok || !server.Enabled || len(server.Argv) == 0 {
+	if err != nil || !ok || !server.Enabled || len(server.Argv) == 0 || (server.Tools != nil && len(server.Tools) == 0) {
 		fmt.Fprintln(os.Stderr, "smithy mcp: external server unavailable:", name)
 		return 1
 	}
-	cmd := exec.Command(server.Argv[0], server.Argv[1:]...)
-	cmd.Dir = filepath.Dir(config.UserFile())
-	cmd.Env = []string{}
-	for _, key := range []string{"HOME", "PATH", "USERPROFILE", "SystemRoot", "APPDATA", "LOCALAPPDATA", "LANG", "LC_ALL", "TMPDIR", "TEMP"} {
-		if value, ok := os.LookupEnv(key); ok {
-			cmd.Env = append(cmd.Env, key+"="+value)
+	cmd := mcp.ExternalCommand(context.Background(), server)
+	cmd.Stderr = os.Stderr
+	var errRun error
+	if server.Tools == nil {
+		cmd.Stdin, cmd.Stdout = os.Stdin, os.Stdout
+		errRun = cmd.Run()
+	} else {
+		in, err := cmd.StdinPipe()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "smithy mcp:", err)
+			return 1
+		}
+		defer in.Close()
+		out, err := cmd.StdoutPipe()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "smithy mcp:", err)
+			return 1
+		}
+		defer out.Close()
+		if err := cmd.Start(); err != nil {
+			fmt.Fprintln(os.Stderr, "smithy mcp:", err)
+			return 1
+		}
+		errRun = mcp.FilterExternalTools(os.Stdin, os.Stdout, in, out, server.Tools)
+		if errRun != nil {
+			_ = cmd.Process.Kill()
+		}
+		if err := cmd.Wait(); errRun == nil {
+			errRun = err
 		}
 	}
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if err := cmd.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "smithy mcp:", err)
+	if errRun != nil {
+		fmt.Fprintln(os.Stderr, "smithy mcp:", errRun)
 		return 1
 	}
 	return 0

@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strconv"
@@ -46,13 +47,14 @@ func (sv *Server) changeMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var change api.MCPChange
-	if !readBody(w, r, &change, "an MCP change") {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10)).Decode(&change); err != nil {
+		writeJSON(w, 400, map[string]string{"error": "invalid MCP settings request"})
 		return
 	}
 	var err error
 	switch {
 	case change.Kind == "server":
-		err = config.ChangeMCPServer(change.Name, change.Action, config.MCPServer{Argv: change.Argv, URL: change.URL, Enabled: change.Enabled})
+		err = config.ChangeMCPServer(change.Name, change.Action, config.MCPServer{Argv: change.Argv, URL: change.URL, Tools: change.Tools, Enabled: change.Enabled})
 	case change.Kind == "tool" && change.Action == "enable" && slices.Contains(mcp.BuiltinNames(), change.Name):
 		err = config.Set(config.UserFile(), "mcp.tools."+change.Name, strconv.FormatBool(change.Enabled))
 	default:
@@ -64,4 +66,30 @@ func (sv *Server) changeMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeMCPSettings(w)
+}
+
+func (sv *Server) externalMCPTools(w http.ResponseWriter, r *http.Request) {
+	if !settingsGuard(w, r) {
+		return
+	}
+	servers, err := config.MCPServers()
+	if err != nil {
+		writeJSON(w, 500, map[string]string{"error": text.Clean(err.Error())})
+		return
+	}
+	server, ok := servers[r.PathValue("name")]
+	if !ok || !server.Enabled {
+		writeJSON(w, 400, map[string]string{"error": "Enable this MCP server before loading its tools"})
+		return
+	}
+	names, err := mcp.ExternalTools(r.Context(), server)
+	if err != nil {
+		writeJSON(w, 502, map[string]string{"error": text.Clean(err.Error())})
+		return
+	}
+	out := api.MCPState{AllTools: server.Tools == nil}
+	for _, name := range names {
+		out.Tools = append(out.Tools, api.MCPEntry{Name: name, Enabled: out.AllTools || slices.Contains(server.Tools, name)})
+	}
+	writeJSON(w, 200, out)
 }

@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -15,6 +16,7 @@ var mcpName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 type MCPServer struct {
 	Argv    []string `json:"argv,omitempty"`
 	URL     string   `json:"url,omitempty"`
+	Tools   []string `json:"tools"`
 	Enabled bool     `json:"enabled"`
 }
 
@@ -35,7 +37,22 @@ func MCPServers() (map[string]MCPServer, error) {
 	return servers, nil
 }
 
+func validateMCPTools(tools []string) error {
+	if len(tools) > 500 {
+		return errors.New("too many selected MCP tools")
+	}
+	for _, tool := range tools {
+		if tool == "" || len(tool) > 256 || strings.ContainsAny(tool, "\x00\r\n") {
+			return errors.New("invalid MCP tool name")
+		}
+	}
+	return nil
+}
+
 func validateMCPServer(name string, server MCPServer) error {
+	if err := validateMCPTools(server.Tools); err != nil {
+		return err
+	}
 	if !mcpName.MatchString(name) || strings.EqualFold(name, "smithy") {
 		return errors.New("use a server name with letters, numbers, dashes, or underscores (smithy is reserved)")
 	}
@@ -88,6 +105,16 @@ func ChangeMCPServer(name, action string, input MCPServer) error {
 				return fmt.Errorf("MCP server %s not found", name)
 			}
 			server.Enabled = input.Enabled
+			servers[name] = server
+		case "tools":
+			if !exists {
+				return fmt.Errorf("MCP server %s not found", name)
+			}
+			if err := validateMCPTools(input.Tools); err != nil {
+				return err
+			}
+			slices.Sort(input.Tools)
+			server.Tools = slices.Compact(input.Tools)
 			servers[name] = server
 		case "remove":
 			if !exists {
