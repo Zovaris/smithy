@@ -361,6 +361,14 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		m.ver++
 		*m.at = anchor{}
 	case "agents", "sessions":
+		if arg != "" {
+			if m.sessionByID(arg) != nil {
+				m.open(arg)
+			} else {
+				m.status("session not found: " + kit.Clean(arg))
+			}
+			return m, nil
+		}
 		m.overlay, m.agentSel = overlayAgents, max(m.listedAt(m.current), 0)
 	case "new":
 		m.newSession()
@@ -499,6 +507,10 @@ func (m chatView) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	case m.sideOn() && msg.X >= m.sideX() && msg.Y >= head && msg.Y < head+m.rows():
 		_, urls := m.sideRows()
 		if r := msg.Y - head - 1; r >= 0 && r < len(urls) && urls[r] != "" {
+			if id, ok := strings.CutPrefix(urls[r], "session:"); ok {
+				m.open(id)
+				return m, nil
+			}
 			if msg.X >= m.sideX()+m.sideW()-4 {
 				return m.removeLink(urls[r])
 			}
