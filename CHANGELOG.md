@@ -21,6 +21,8 @@ part above `### Details`.
 
 ### New
 
+- The new-session `/model` picker groups every ready agent in one searchable list.
+
 - Open `/queue` or click the queued-message count to reorder, edit, delete or clear pending messages in the current session.
 
 - /config: enter on a setting with fixed values (enums, booleans, themes, agents) opens an inline picker, comma lists such as notify.kinds open checkboxes and free text gets an inline field; nothing goes through `/set` any more. Advanced settings sit under topic headings with labels that read on their own, and `f` fills the screen with a detail pane.
@@ -55,6 +57,9 @@ part above `### Details`.
 - Workflows get a `code` step: a few lines of JavaScript shape earlier steps' output (filter, map, pick) in the same sandbox as code mode, and later steps use the result. `smithy workflow example` adds `stale-prs`, which uses one.
 
 ### Fixed
+
+- Codex chat can start in folders outside a Git repository while preserving Codex project trust.
+- The working indicator uses a shorter version of the header’s rotating dots.
 
 - Codex starts with Smithy’s isolated configuration on current CLI versions.
 
@@ -98,6 +103,8 @@ part above `### Details`.
 - `smithy tui` is gone: run `smithy stats`. The `tui.reduce_motion` setting is now `ui.reduce_motion`; a saved `tui.reduce_motion` still works.
 
 ### Details
+
+- The TUI loads model catalogs concurrently and keeps each row attached to its agent. Codex chat skips the Git directory requirement while leaving project trust checks enabled.
 
 - Model discovery uses Codex app-server `model/list` and Grok’s native `models` command, with ACP as a Grok fallback.
 

@@ -170,6 +170,10 @@ func (r *cliRunner) env() []string {
 	if r.busKey != "" {
 		env = append(env, "SMITHY_SESSION="+r.busID, "SMITHY_SESSION_KEY="+r.busKey)
 	}
+	if r.agent == "codex" {
+		args := strings.TrimSpace("--skip-git-repo-check " + os.Getenv("AGENT_ARGS"))
+		env = append(env, "AGENT_ARGS="+args)
+	}
 	if r.agent == "opencode" {
 		env = append(env, "AGENT_ARGS=--format json")
 	}
