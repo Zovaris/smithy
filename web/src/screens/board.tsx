@@ -46,7 +46,7 @@ export default function Board() {
   const cur: TaskList | undefined = board.lists.find((l) => l.dir === list);
   const pname = projects.find((p) => p.dir === board.project)?.name ?? board.project.split("/").pop();
   return (
-    <section class="page wide" aria-label="Board">
+    <section class="page" aria-label="Board">
       <header>
         <h2>Board</h2>
         <p>

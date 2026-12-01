@@ -8,9 +8,8 @@ body {
   font: 14px/1.6 var(--sph-font-sans); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
 }
-/* One content width: chat, new session and every page share --w-content; only the Board, whose
-   columns need the room, takes --w-wide. */
-:root { --w-content: 960px; --w-wide: 1280px; }
+/* One content width: chat, new session and every page, the Board included, share --w-content. */
+:root { --w-content: 960px; }
 h1, h2, h3, h4, p, pre, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -266,7 +265,6 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .tbl td { padding: 8px 12px; border-top: 1px solid var(--t-line); vertical-align: top; }
 .scrollx { overflow-x: auto; }
 .out { font: 12px/1.6 var(--sph-font-mono); background: var(--t-raised); border-radius: 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.page.wide { max-width: var(--w-wide); }
 .card.pad { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .seg-row { display: flex; flex-wrap: wrap; gap: 12px; }
 

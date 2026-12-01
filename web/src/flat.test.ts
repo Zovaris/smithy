@@ -30,6 +30,13 @@ describe("flat design", () => {
     expect(px(rule(":root"), "--w-content")).toBeGreaterThanOrEqual(880);
     for (const sel of [".conv", ".composer", ".hello", ".page", ".empty"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("max-width: var(--w-content)")]);
   });
+  it("gives the Board the same width, its columns scrolling sideways inside it", () => {
+    expect(app).not.toMatch(/--w-wide|\.page\.wide/);
+    const board = readFileSync(new URL("./screens/board.tsx", import.meta.url), "utf8");
+    expect(board).toContain('<section class="page" aria-label="Board">');
+    const tb = readFileSync(new URL("../node_modules/@zovaris/sephiro/dist/css/task-board.css", import.meta.url), "utf8");
+    expect(tb).toMatch(/\.sph-task-board\{[^}]*overflow-x:auto/);
+  });
   it("leaves the empty palette's highlight to Sephiro (Zovaris/Sephiro#37)", () => {
     const pal = readFileSync(new URL("../node_modules/@zovaris/sephiro/dist/css/command-palette.css", import.meta.url), "utf8");
     expect(pal).toMatch(/\.sph-palette__indicator\{[^}]*opacity:0/);

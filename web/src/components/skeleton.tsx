@@ -21,5 +21,5 @@ export function Skeleton({ shape, label, page = true }: { shape: Shape; label: s
       {Array.from({ length: k.rows * (k.cols || 1) + k.fields }, () => <i><b /><b /></i>)}
     </div>
   );
-  return page ? <section class={"page" + (shape === "board" ? " wide" : "")}><i class="skel-h" />{body}</section> : body;
+  return page ? <section class="page"><i class="skel-h" />{body}</section> : body;
 }

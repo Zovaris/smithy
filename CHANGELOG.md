@@ -150,7 +150,7 @@ part above `### Details`.
 
 - web: pages that are still loading show a skeleton shaped like the page after 150ms instead of "Reading the …" text; it shimmers only when motion is allowed.
 - web: the sidebar lists the pages right under New session; only the session list scrolls, the pages and footer stay put.
-- web: one content width (`--w-content`, 960px) for chat and every page; only the Board is wider (`--w-wide`, 1280px).
+- web: one content width (`--w-content`, 960px) for chat and every page, the Board included; its columns scroll sideways when they do not fit.
 - web: chat avatars show the harness's mark (Claude, Codex, opencode, Antigravity, Copilot, Grok, Cursor) in monochrome `currentColor`, loaded as a lazy chunk; other harnesses keep the two-letter badge. Sources and licenses in `docs/design/web.md`.
 - daemon: agy's "--mode auto is not available" warning (also colored or glued to the reply) leaves the reply and becomes a `session_notice` event, a muted line in the web and TUI chat; that session's later turns run agy without `--mode auto` (`AGENT_AGY_MODE=default`).
 - web: the Tend panel header is an Off · Watch · Fix control that sets `tend.daemon` (each with a plain tooltip); the empty state reads "No open PRs to tend."
