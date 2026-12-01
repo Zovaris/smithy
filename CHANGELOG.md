@@ -21,7 +21,8 @@ part above `### Details`.
 
 ### New
 
-- `/compact` summarizes older context in the current session. You can also turn on automatic compaction in `/config`. The full conversation stays available.
+- `/compact` summarizes older context in the current session. Turn on automatic compaction in `/config` to summarize at 90% of the model’s context window by default. The full conversation stays available.
+- `/context` shows model window, usage, and estimated context breakdown where available. Turn on the context breakdown in the chat sidebar settings to keep it visible.
 
 - Explicit ACP runs can use Smithy MCP tools and enabled external servers. Claude Code can filter tools from HTTPS servers that work without sign-in.
 
@@ -67,6 +68,8 @@ part above `### Details`.
 - Workflows get a `code` step: a few lines of JavaScript shape earlier steps' output (filter, map, pick) in the same sandbox as code mode, and later steps use the result. `smithy workflow example` adds `stale-prs`, which uses one.
 
 ### Fixed
+
+- Codex chat shows the final reply and keeps CLI diagnostics out of the conversation. Previously recorded Codex logs are cleaned on replay.
 
 - The TUI labels estimated tokens per second as an average over the turn.
 

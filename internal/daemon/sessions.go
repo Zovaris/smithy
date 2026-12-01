@@ -109,6 +109,7 @@ type live struct {
 	compaction       compactionRecord
 	compactRequested bool
 	compactWake      chan struct{}
+	context          *ContextReport
 }
 
 var (
@@ -175,6 +176,7 @@ func (sv *Server) applySession(e store.Event) {
 		var c struct{ Model, Effort string }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &c) == nil {
 			l.s.Model, l.s.Effort, l.s.Updated = c.Model, c.Effort, e.Time
+			l.context = nil
 		}
 	case KindSessionGoal:
 		if l := sv.sessions[e.Session]; l != nil {
@@ -188,6 +190,9 @@ func (sv *Server) applySession(e store.Event) {
 	case KindSessionMessage:
 		var m struct{ Role, Text string }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &m) == nil {
+			if l.s.Agent == "codex" && m.Role == "agent" {
+				m.Text = codexLegacyReply(m.Text)
+			}
 			l.history = append(l.history, Exchange{m.Role, m.Text})
 			l.s.Updated = e.Time
 		}
@@ -207,6 +212,11 @@ func (sv *Server) applySession(e store.Event) {
 		sv.applyLinks(e)
 	case KindSessionMail:
 		sv.applyMailLocked(e)
+	case KindSessionContext:
+		var report ContextReport
+		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &report) == nil {
+			l.context = &report
+		}
 	case KindSessionUsage:
 		var u usage.Usage
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &u) == nil {
@@ -488,6 +498,7 @@ func (sv *Server) SetSessionModel(id, model, effort string) (Session, error) {
 		return Session{}, err
 	}
 	l.s.Model, l.s.Effort = model, effort
+	l.context = nil
 	if l.runner != nil && !l.stopped {
 		l.stopped = true
 		l.cancel()
@@ -613,6 +624,16 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 		}
 		sv.mu.Unlock()
 	}
+	sv.mu.Lock()
+	report := sessionContext(l.s, sv.effectiveHistoryLocked(l))
+	if api, ok := r.(*apiRunner); ok {
+		api.describeContext(&report)
+	}
+	if e.contextTokens > 0 {
+		report.Used, report.Estimated = e.contextTokens, false
+	}
+	sv.writeContextLocked(l, report)
+	sv.mu.Unlock()
 	sv.emitDiff(id, l.s.Dir)
 	switch {
 	case ctx.Err() != nil:
@@ -629,8 +650,9 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 }
 
 type emitter struct {
-	sv *Server
-	id string
+	sv            *Server
+	id            string
+	contextTokens int64
 }
 
 func (e *emitter) Text(t string) {
@@ -659,6 +681,9 @@ func (e *emitter) Tool(t ToolEvent) {
 }
 
 func (e *emitter) Usage(u usage.Usage) {
+	if input := u.Input + u.CacheRead + u.CacheWrite; input > 0 {
+		e.contextTokens = input + u.Output
+	}
 	sv := e.sv
 	sv.mu.Lock()
 	if _, err := sv.appendLocked(KindSessionUsage, e.id, u); err != nil {

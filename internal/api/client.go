@@ -18,6 +18,7 @@ import (
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/models"
 	"github.com/Zovaris/smithy/internal/store"
+	"github.com/Zovaris/smithy/internal/usage"
 	"github.com/Zovaris/smithy/internal/workflow"
 )
 
@@ -560,6 +561,13 @@ func (c *Client) Tend(ctx context.Context) (TendList, error) {
 func (c *Client) Usage(ctx context.Context, session string) (events.Report, error) {
 	var out events.Report
 	err := c.call(ctx, "GET", "/v1/usage?session="+url.QueryEscape(session), nil, &out)
+	return out, err
+}
+
+// Context is GET /v1/sessions/{id}/context: the latest known prompt use and estimate.
+func (c *Client) Context(ctx context.Context, session string) (usage.ContextReport, error) {
+	var out usage.ContextReport
+	err := c.call(ctx, "GET", "/v1/sessions/"+url.PathEscape(session)+"/context", nil, &out)
 	return out, err
 }
 

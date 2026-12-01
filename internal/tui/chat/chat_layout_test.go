@@ -74,7 +74,7 @@ func TestSidebarWideOnlyAndToggles(t *testing.T) {
 	m.ctx = map[string]int64{"s1": 29400}
 	m.cost = map[string]float64{"s1": 0.12}
 	out := screen(m)
-	for _, want := range []string{"heat", "29.4K", "15%", "$0.12"} {
+	for _, want := range []string{"context", "29.4K", "15%", "$0.12"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("sidebar lacks %q:\n%s", want, out)
 		}
