@@ -40,7 +40,7 @@ type opencodePart struct {
 	Cost   float64 `json:"cost"`
 	Tokens struct {
 		Input, Output, Reasoning int64
-		Cache                    struct{ Read, Write int64 }
+		Cache                    *struct{ Read, Write int64 }
 	} `json:"tokens"`
 }
 
@@ -101,7 +101,11 @@ func (o *opencodeStream) line(l []byte, e Emit) bool {
 		}
 		e.Tool(t)
 	case "step_finish":
-		u := usage.Usage{Input: p.Tokens.Input, Output: p.Tokens.Output + p.Tokens.Reasoning, CacheRead: p.Tokens.Cache.Read, CacheWrite: p.Tokens.Cache.Write}
+		u := usage.Usage{Input: p.Tokens.Input, Output: p.Tokens.Output + p.Tokens.Reasoning}
+		if c := p.Tokens.Cache; c != nil {
+			u.CacheRead, u.CacheWrite, u.CacheReadKnown = c.Read, c.Write, true
+		}
+		u.Context = u.Input + u.CacheRead + u.CacheWrite
 		if p.Cost > 0 {
 			c := p.Cost
 			u.CostUSD = &c

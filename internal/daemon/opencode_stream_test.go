@@ -97,3 +97,20 @@ func TestOpencodeTurnWithAnErrorEventFailsWithItsMessage(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestOpencodeStreamContextAndKnownZeroCache(t *testing.T) {
+	o, r := &opencodeStream{}, &streamEmit{}
+	o.line([]byte(`{"type":"step_finish","part":{"tokens":{"input":9471,"output":76,"reasoning":0,"cache":{"read":0,"write":0}}}}`), r)
+	if rate, ok := o.usage.CacheHitRate(); !ok || rate != 0 {
+		t.Fatalf("a reported 0 cache read is 0%%, not unknown: %+v", o.usage)
+	}
+	o.line([]byte(`{"type":"step_finish","part":{"tokens":{"input":448,"output":49,"reasoning":0,"cache":{"read":10240,"write":0}}}}`), r)
+	if o.usage.Context != 448+10240 || o.usage.Input != 9471+448 {
+		t.Fatalf("context is the last step's prompt, totals the sum: %+v", o.usage)
+	}
+	o2 := &opencodeStream{}
+	o2.line([]byte(`{"type":"step_finish","part":{"tokens":{"input":10,"output":1}}}`), r)
+	if _, ok := o2.usage.CacheHitRate(); ok {
+		t.Fatalf("no cache field is unknown: %+v", o2.usage)
+	}
+}

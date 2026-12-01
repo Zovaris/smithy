@@ -21,6 +21,7 @@ import (
 
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/apiloop"
+	"github.com/Zovaris/smithy/internal/limits"
 	"github.com/Zovaris/smithy/internal/proc"
 	"github.com/Zovaris/smithy/internal/text"
 	"github.com/Zovaris/smithy/internal/usage"
@@ -263,7 +264,7 @@ func (r *cliRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 	prompt, log := base+".prompt.md", base+".log"
 	limit := MaxTranscript
 	if r.agent == "codex" {
-		limit = max(codexMaxTranscript, int(usage.ContextWindow(r.model))*4)
+		limit = max(codexMaxTranscript, int(limits.Context("codex", r.model))*4)
 	}
 	if err := os.WriteFile(prompt, []byte(withSystem(r.agent, false, cliPrompt(history, msg, limit))), 0o600); err != nil {
 		return "", err

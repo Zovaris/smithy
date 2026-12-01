@@ -90,6 +90,9 @@ func TestRunFeedsToolResultsBackAndSumsUsage(t *testing.T) {
 	if err != nil || res.Usage.Input != 12 || res.Turns != 2 {
 		t.Fatalf("res=%+v err=%v", res, err)
 	}
+	if res.Usage.Context != 7 {
+		t.Fatalf("context %d, want the last call's prompt", res.Usage.Context)
+	}
 	if strings.Join(r.tools, ",") != "echo:pong,rm:boom" {
 		t.Fatalf("tools %v", r.tools)
 	}

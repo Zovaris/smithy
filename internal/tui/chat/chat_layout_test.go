@@ -4,6 +4,7 @@ package chat
 
 import (
 	"encoding/json"
+	"github.com/Zovaris/smithy/internal/limits"
 	"strings"
 	"testing"
 	"time"
@@ -55,6 +56,7 @@ func TestTabStripShowsSessionsAndPlus(t *testing.T) {
 }
 
 func TestSidebarWideOnlyAndToggles(t *testing.T) {
+	limits.Fake(t, limits.TestCatalog)
 	m := layoutView(140)
 	m.ctx = map[string]int64{"s1": 29400}
 	m.cost = map[string]float64{"s1": 0.12}

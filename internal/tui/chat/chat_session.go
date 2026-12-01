@@ -322,7 +322,10 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			if m.ctx == nil {
 				m.ctx = map[string]int64{}
 			}
-			m.ctx[id] = u.Input + u.CacheRead + u.CacheWrite + u.Output
+			m.ctx[id] = u.Context
+			if u.Context == 0 {
+				m.ctx[id] = u.Input + u.CacheRead + u.CacheWrite
+			}
 		}
 		if u.CostUSD != nil {
 			if m.cost == nil {

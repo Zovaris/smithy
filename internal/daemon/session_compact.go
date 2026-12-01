@@ -13,8 +13,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/limits"
 	"github.com/Zovaris/smithy/internal/text"
-	"github.com/Zovaris/smithy/internal/usage"
 )
 
 type compactionRecord struct {
@@ -185,10 +185,10 @@ func compactInChunks(ctx context.Context, c interface {
 	budget := compactChunkBudget
 	switch r := c.(type) {
 	case *apiRunner:
-		budget = max(budget, min(256<<10, int(usage.ContextWindow(r.chat.Model))*3/4))
+		budget = max(budget, min(256<<10, int(limits.Context(r.chat.Name, r.chat.Model))*3/4))
 	case *cliRunner:
 		if r.agent == "codex" {
-			budget = max(budget, min(256<<10, int(usage.ContextWindow(r.model))*3/4))
+			budget = max(budget, min(256<<10, int(limits.Context("codex", r.model))*3/4))
 		}
 	}
 	limit := budget - compactMaxSummary - exchangeBytes([]Exchange{{Role: "summary"}})

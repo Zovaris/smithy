@@ -4,6 +4,7 @@ package chat
 
 import (
 	"context"
+	"github.com/Zovaris/smithy/internal/limits"
 	"strings"
 	"testing"
 
@@ -44,6 +45,7 @@ func modelsScene() (*fakeModels, chatView) {
 }
 
 func TestModelListFromTheAgent(t *testing.T) {
+	limits.Fake(t, limits.TestCatalog)
 	f, m := modelsScene()
 
 	m2, cmd := m.modelCommand("")

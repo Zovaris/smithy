@@ -692,8 +692,10 @@ func (e *emitter) Usage(u usage.Usage) {
 	sv := e.sv
 	sv.mu.Lock()
 	e.turnUsage = e.turnUsage.Add(u)
-	if input := u.Input + u.CacheRead + u.CacheWrite; input > 0 {
-		e.contextTokens = input + u.Output
+	if u.Context > 0 {
+		e.contextTokens = u.Context
+	} else if input := u.Input + u.CacheRead + u.CacheWrite; input > 0 {
+		e.contextTokens = input
 	}
 	if _, err := sv.appendLocked(KindSessionUsage, e.id, u); err != nil {
 		sv.mu.Unlock()

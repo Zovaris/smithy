@@ -205,8 +205,8 @@ func TestCatalogContextWindow(t *testing.T) {
 	if !ok || l.Window("provider/gpt-6-luna") != 312345 {
 		t.Fatalf("provider capacity missing from cache: %+v", l)
 	}
-	if got := l.Window("gpt-6-luna"); got != 272000 {
-		t.Fatalf("known model fallback = %d", got)
+	if got := l.Window("gpt-6-luna"); got != 0 {
+		t.Fatalf("model in no source and no cached catalog = %d, want unknown", got)
 	}
 	if got := l.Window("unknown-model"); got != 0 {
 		t.Fatalf("unknown capacity = %d", got)

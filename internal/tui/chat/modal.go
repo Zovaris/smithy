@@ -108,7 +108,7 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 		}
 		it := boxItem{glyph: t.G.Dot, color: t.Muted, label: r.m.ID}
 		window := "window unknown"
-		if capacity := r.m.Window(); capacity > 0 {
+		if capacity := r.m.Window(r.agent); capacity > 0 {
 			window = kTokUp(capacity) + " window"
 		}
 		switch {

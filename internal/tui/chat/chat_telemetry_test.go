@@ -8,11 +8,13 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/internal/daemon"
+	"github.com/Zovaris/smithy/internal/limits"
 	"github.com/Zovaris/smithy/internal/usage"
 	"github.com/charmbracelet/x/ansi"
 )
 
 func TestComposerTelemetrySitsRightOfTheChips(t *testing.T) {
+	limits.Fake(t, limits.TestCatalog)
 	m := layoutView(140)
 	m.ctx = map[string]int64{"s1": 56400}
 	busEv(t, &m, daemon.KindSessionCache, "s1", usage.Usage{Input: 870, CacheRead: 130, CacheReadKnown: true})
@@ -134,5 +136,17 @@ func TestModelChangeDropsStaleContext(t *testing.T) {
 	m.sessions[0].model = "gpt-6-luna"
 	if c := ansi.Strip(strings.Join(m.composer(140), "\n")); strings.Contains(c, "ctx") {
 		t.Fatalf("stale context after a model change: %s", c)
+	}
+}
+
+func TestContextUsedIsThePromptNotTheOutput(t *testing.T) {
+	m := layoutView(140)
+	busEv(t, &m, daemon.KindSessionUsage, "s1", usage.Usage{Input: 6, CacheRead: 75060, CacheWrite: 38176, Output: 548, Context: 38178})
+	if m.ctx["s1"] != 38178 {
+		t.Fatalf("context %d, want the last step's prompt", m.ctx["s1"])
+	}
+	busEv(t, &m, daemon.KindSessionUsage, "s2", usage.Usage{Input: 100, CacheRead: 50, Output: 900})
+	if m.ctx["s2"] != 150 {
+		t.Fatalf("context without a reported prompt %d, want input + cache, no output", m.ctx["s2"])
 	}
 }

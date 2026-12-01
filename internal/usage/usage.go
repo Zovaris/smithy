@@ -24,6 +24,9 @@ type Usage struct {
 	CacheExpiryMinimum  bool       `json:"cache_expiry_minimum,omitempty"`
 	CacheExpiresAt      *time.Time `json:"cache_expires_at,omitempty"`
 	CostUSD             *float64   `json:"cost_usd,omitempty"`
+	// Context is the prompt size of the run's last model call (input and cache): the context in
+	// use. A multi-step turn's totals sum every call's prompt, so they overstate it. 0 when unknown.
+	Context int64 `json:"context_tokens,omitempty"`
 }
 
 // CacheHitRate reports the percentage of input served from cache when measured.
@@ -43,6 +46,10 @@ func (u Usage) Add(o Usage) Usage {
 	s.CacheReadKnown = leftKnown || rightKnown
 	s.CacheReadIncomplete = (u.Input+u.CacheRead+u.CacheWrite > 0 && !leftKnown) ||
 		(o.Input+o.CacheRead+o.CacheWrite > 0 && !rightKnown)
+	s.Context = o.Context
+	if s.Context == 0 {
+		s.Context = u.Context
+	}
 	s.CacheExpiresAt, s.CacheExpiryMinimum = o.CacheExpiresAt, o.CacheExpiryMinimum
 	if o.Input+o.CacheRead+o.CacheWrite == 0 {
 		s.CacheExpiresAt, s.CacheExpiryMinimum = u.CacheExpiresAt, u.CacheExpiryMinimum

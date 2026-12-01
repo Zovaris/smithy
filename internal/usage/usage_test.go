@@ -90,3 +90,13 @@ func TestAddAndCost(t *testing.T) {
 		t.Fatal(s.String())
 	}
 }
+
+func TestAddKeepsTheLatestContext(t *testing.T) {
+	s := Usage{Input: 5, Context: 100}.Add(Usage{Input: 7, Context: 120})
+	if s.Context != 120 || s.Input != 12 {
+		t.Fatalf("%+v", s)
+	}
+	if s = s.Add(Usage{Output: 3}); s.Context != 120 {
+		t.Fatalf("a usage without a context dropped it: %+v", s)
+	}
+}
