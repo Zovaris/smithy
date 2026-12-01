@@ -4,6 +4,8 @@ One version for the whole repo, tagged `vX.Y.Z` (semver). Every change to a skil
 **Unreleased** first and moves into a version when it is tagged. Each version opens with short,
 plain notes for people (`### Highlights`, `### New`, `### Fixed`): what changed for them, in a
 sentence each. The technical bullets go under `### Details`. The GitHub release shows only the
+
+- daemon: `PUT /v1/sessions/{id}/archive` (`{"archived":bool}`) appends a `session_archive` event; `api.Session.Archived` carries it. The chat's context source prefers a measured turn over an older estimate, and a `session_context` estimate after it (compaction) wins.
 part above `### Details`.
 
 ## Unreleased
@@ -23,7 +25,9 @@ part above `### Details`.
 
 - `/compact` summarizes older context in the current session. Turn on automatic compaction in `/config` to summarize at 90% of the model’s context window by default. The full conversation stays available.
 - `/context` shows model window, usage, and estimated context breakdown where available. Turn on the context breakdown in the chat sidebar settings to keep it visible.
-- The chat composer shows context usage and the last turn’s cache hit rate. It also shows remaining cache time when it can be estimated. The model picker shows known context limits.
+- The chat composer shows context use and the last turn’s cache hit rate on the right of its chip row, e.g. `28% ctx · cache 13% · ~5m`; parts that are not known are left out. The model picker shows known context limits.
+- Archive sessions: `x` in the agents panel archives the selected session and `v` lists the archived ones, where `x` brings one back. Archived sessions stay in the store and leave the lists.
+- The sidebar lists the open session's parent and sub-sessions as a small tree with each one's status and harness; click one to open it.
 
 - Explicit ACP runs can use Smithy MCP tools and enabled external servers. Claude Code can filter tools from HTTPS servers that work without sign-in.
 
@@ -77,6 +81,7 @@ part above `### Details`.
 - The web CI check accounts for commands that are available only in the terminal or the browser.
 
 - Go checks reuse compiled packages from previous runs, and Go and cross-platform checks reuse the built web UI when its inputs stay the same.
+- The composer, sidebar and `/context` show the same context figure: an estimate fetched for a session no longer replaces its measured use. The footer no longer shows an unlabelled token count, the sidebar bar shows any use above zero, and `/context` is a tidy two-column panel that shows `—` for unknown parts.
 
 - Codex chat shows the final reply and keeps CLI diagnostics out of the conversation. Previously recorded Codex logs are cleaned on replay.
 
