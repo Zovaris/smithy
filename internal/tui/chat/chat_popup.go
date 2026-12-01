@@ -60,6 +60,7 @@ var slashCommands = []slashCommand{
 	{"tend", "", "the batch PRs the daemon keeps green, and what it is doing on each"},
 	{"detach", "", "quit and leave the daemon running"},
 	{"quit", "", "leave; a background daemon keeps running"},
+	{"exit", "", "alias of /quit"},
 }
 
 func isCommand(name string) bool {

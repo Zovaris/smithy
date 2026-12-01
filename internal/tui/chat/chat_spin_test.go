@@ -43,3 +43,14 @@ func TestSpinnerGlyphsSitAtTextHeight(t *testing.T) {
 		}
 	}
 }
+
+func TestExitIsQuitAlias(t *testing.T) {
+	if !isCommand("exit") {
+		t.Fatal("/exit is not a command")
+	}
+	m := newChatTest(0)
+	_, cmd := m.command("/exit")
+	if cmd == nil {
+		t.Fatal("/exit did not quit")
+	}
+}
