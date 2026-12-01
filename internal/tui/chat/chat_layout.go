@@ -292,10 +292,13 @@ func (m chatView) sideRows() (rows, urls []string) {
 					title = id
 				}
 				glyph, accent := m.sessionGlyph(session.state)
+				lead := "└ "
 				if id == s.parent {
-					title = "Parent: " + title
+					lead = "↑ "
 				}
-				rows = append(rows, t.Fg(accent).Render(glyph)+" "+txt.Render(kit.Short(kit.Clean(title), iw-2)))
+				harness := harnessName(session.agent)
+				left := dim.Render(lead) + t.Fg(accent).Render(glyph) + " " + txt.Render(kit.Short(kit.Clean(title), max(iw-6-ansi.StringWidth(harness), 4)))
+				rows = append(rows, two(left, dim.Render(harness)))
 				urls = append(urls, "session:"+id)
 			}
 			rows = append(rows, "")
