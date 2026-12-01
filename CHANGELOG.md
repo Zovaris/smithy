@@ -70,6 +70,8 @@ part above `### Details`.
 
 ### Fixed
 
+- Frontend-only pull requests run the web checks and the Go tests for the embedded UI.
+
 - Go CI runs both race suites with less shutdown delay and reuses the dedicated vet and lint checks.
 
 - The web CI check accounts for commands that are available only in the terminal or the browser.
@@ -125,6 +127,8 @@ part above `### Details`.
 - `smithy tui` is gone: run `smithy stats`. The `tui.reduce_motion` setting is now `ui.reduce_motion`; a saved `tui.reduce_motion` still works.
 
 ### Details
+
+- CI routes PRs with changes confined to `web/` to the harness tests for the embedded UI and daemon. The web job also runs when the TUI command list it tests changes.
 
 - Go CI sets `GORACE=atexit_sleep_ms=0` and avoids repeating vet and lint after the dedicated steps.
 

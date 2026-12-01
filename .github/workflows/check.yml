@@ -25,15 +25,23 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          # code=false when a pull request changes only Markdown or docs/ (skill text included)
           code=true
+          web_only=false
           if [ -n "$BASE" ]; then
             git fetch -q --depth=1 origin "$BASE"
-            files="$(git diff --name-only "$BASE" HEAD)"
+            files="$(git diff --name-only --no-renames "$BASE" HEAD)"
             echo "$files"
-            echo "$files" | grep -qvE '(\.md$|^docs/)' || code=false
+            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qv '^web/'; then
+              web_only=true
+              code=false
+            else
+              echo "$files" | grep -qvE '(\.md$|^docs/)' || code=false
+            fi
           fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"
+          {
+            echo "code=$code"
+            echo "web_only=$web_only"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@v7
         id: setup-go
         with:
@@ -89,18 +97,18 @@ jobs:
       - name: Cache the embedded web UI
         id: web-build
         uses: actions/cache@v6
-        if: steps.changes.outputs.code == 'true'
+        if: (steps.changes.outputs.code == 'true' || steps.changes.outputs.web_only == 'true')
         with:
           path: internal/web/dist/app
           key: web-ui-v1-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('web/**') }}
       - uses: actions/setup-node@v7
-        if: steps.changes.outputs.code == 'true' && steps.web-build.outputs.cache-hit != 'true'
+        if: (steps.changes.outputs.code == 'true' || steps.changes.outputs.web_only == 'true') && steps.web-build.outputs.cache-hit != 'true'
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Build the web UI (embedded by the harness build)
-        if: steps.changes.outputs.code == 'true' && steps.web-build.outputs.cache-hit != 'true'
+        if: (steps.changes.outputs.code == 'true' || steps.changes.outputs.web_only == 'true') && steps.web-build.outputs.cache-hit != 'true'
         working-directory: web
         run: npm ci && npm run build
       - name: Go tests, harness build (race detector)
@@ -108,7 +116,13 @@ jobs:
         env:
           SMITHY_REQUIRE_WEB_BUILD: "1" # the web e2e test runs on the real build, never skips
         run: go test -race -vet=off -tags harness ./...
+      - name: Go tests for the embedded web UI (race detector)
+        if: steps.changes.outputs.web_only == 'true'
+        env:
+          SMITHY_REQUIRE_WEB_BUILD: "1"
+        run: go test -race -tags harness ./internal/web ./internal/daemon
       - name: Integration tests (skill lint, CLI tests through the binary)
+        if: steps.changes.outputs.web_only != 'true'
         env:
           SKIP_GO_TEST: "1"
           SKIP_GO_LINT: ${{ steps.changes.outputs.code == 'true' && '1' || '' }}
@@ -123,11 +137,12 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          # web=false when a pull request leaves web/ and this workflow alone
+          # The command parity test also reads the TUI command list.
           web=true
           if [ -n "$BASE" ]; then
             git fetch -q --depth=1 origin "$BASE"
-            git diff --name-only "$BASE" HEAD | grep -qE '^(web/|\.github/workflows/check\.yml$)' || web=false
+            files="$(git diff --name-only --no-renames "$BASE" HEAD)"
+            echo "$files" | grep -qE '^(web/|internal/tui/chat/chat_popup\.go$|\.github/workflows/check\.yml$)' || web=false
           fi
           echo "web=$web" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
