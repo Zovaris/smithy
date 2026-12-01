@@ -26,8 +26,9 @@ describe("flat design", () => {
       expect([sel, px(b, "height")]).toEqual([sel, h]);
     }
   });
-  it("widens the chat column past 720px", () => {
-    for (const sel of [".conv", ".composer", ".hello"]) expect(px(rule(sel), "max-width")).toBeGreaterThanOrEqual(880);
+  it("gives the chat and every page one content width past 720px", () => {
+    expect(px(rule(":root"), "--w-content")).toBeGreaterThanOrEqual(880);
+    for (const sel of [".conv", ".composer", ".hello", ".page", ".empty"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("max-width: var(--w-content)")]);
   });
   it("leaves the empty palette's highlight to Sephiro (Zovaris/Sephiro#37)", () => {
     const pal = readFileSync(new URL("../node_modules/@zovaris/sephiro/dist/css/command-palette.css", import.meta.url), "utf8");

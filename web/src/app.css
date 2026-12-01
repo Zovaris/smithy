@@ -8,6 +8,9 @@ body {
   font: 14px/1.6 var(--sph-font-sans); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
 }
+/* One content width: chat, new session and every page share --w-content; only the Board, whose
+   columns need the room, takes --w-wide. */
+:root { --w-content: 960px; --w-wide: 1280px; }
 h1, h2, h3, h4, p, pre, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -52,7 +55,7 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 
 .main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; }
-.conv { max-width: 960px; margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; }
+.conv { max-width: var(--w-content); margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; }
 .you { align-self: flex-end; max-width: 88%; background: var(--t-raised); padding: 12px 16px; border-radius: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note-line { margin: 0; font-size: 12.5px; overflow-wrap: anywhere; }
 .agent { display: flex; gap: 12px; }
@@ -67,7 +70,7 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .md strong { font-weight: 600; }
 .md pre { font: 12.5px/1.6 var(--sph-font-mono); background: var(--t-raised); padding: 10px 12px; border-radius: 0; overflow: auto; }
 .thinking { display: flex; align-items: center; gap: 8px; color: var(--t-text-3); font-size: 13px; }
-.empty { max-width: 960px; margin: 0 auto; padding: 96px 16px; text-align: center; color: var(--t-text-3); display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.empty { max-width: var(--w-content); margin: 0 auto; padding: 96px 16px; text-align: center; color: var(--t-text-3); display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .empty h2 { color: var(--t-text); font-size: 18px; font-weight: 500; }
 
 .tools { display: flex; flex-direction: column; border: 1px solid var(--t-line); border-radius: 0; background: var(--t-card); overflow: hidden; }
@@ -101,7 +104,7 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .err { color: var(--t-fail); font-size: 13px; }
 
 .composer-wrap { padding: 8px 12px max(12px, env(safe-area-inset-bottom)); position: relative; }
-.composer { max-width: 960px; margin: 0 auto; border: 1px solid var(--t-line-strong); background: var(--t-card); border-radius: 0; box-shadow: var(--sph-shadow-popover); padding: 8px 8px 8px 16px; position: relative; transition: border-color .15s; }
+.composer { max-width: var(--w-content); margin: 0 auto; border: 1px solid var(--t-line-strong); background: var(--t-card); border-radius: 0; box-shadow: var(--sph-shadow-popover); padding: 8px 8px 8px 16px; position: relative; transition: border-color .15s; }
 .composer:focus-within { border-color: color-mix(in srgb, var(--t-ember) 45%, var(--t-line-strong)); }
 .composer textarea { display: block; width: 100%; border: 0; background: none; resize: none; outline: none; padding: 4px 0; min-height: 28px; max-height: 40dvh; line-height: 1.5; font-size: 16px; }
 .composer textarea::placeholder { color: var(--t-text-3); }
@@ -115,7 +118,7 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .send:active { transform: scale(.96); }
 .send:disabled { opacity: .35; cursor: default; }
 .send.stop { background: var(--t-card); color: var(--t-text); border: 1px solid var(--t-line-strong); }
-.menu { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); max-width: 944px; margin: 0 auto; background: var(--t-card); border: 1px solid var(--t-line-strong); border-radius: 0; box-shadow: var(--sph-shadow-popover); padding: 6px; max-height: 320px; overflow: auto; z-index: 4; }
+.menu { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); max-width: calc(var(--w-content) - 16px); margin: 0 auto; background: var(--t-card); border: 1px solid var(--t-line-strong); border-radius: 0; box-shadow: var(--sph-shadow-popover); padding: 6px; max-height: 320px; overflow: auto; z-index: 4; }
 .menu button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 0; font-size: 13px; }
 .menu button[aria-selected="true"], .menu button:hover { background: var(--t-raised); }
 .menu .mono { color: var(--t-text); min-width: 9ch; }
@@ -195,7 +198,7 @@ button.row2 { width: 100%; text-align: left; }
 .tag .i { width: 14px; height: 14px; color: var(--t-text-3); }
 
 /* new session */
-.hello { max-width: 880px; width: 100%; margin: 0 auto; padding: 32px 16px 24px; display: flex; flex-direction: column; gap: 24px; }
+.hello { max-width: var(--w-content); width: 100%; margin: 0 auto; padding: 32px 16px 24px; display: flex; flex-direction: column; gap: 24px; }
 .hello h2 { font-size: 22px; font-weight: 500; letter-spacing: -.01em; }
 .ns > header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ns > header .tag { margin-left: auto; }
@@ -248,7 +251,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .starts .row2 { flex-direction: row; align-items: center; gap: 12px; }
 
 /* overview pages */
-.page { max-width: 880px; margin: 0 auto; padding: 32px 16px 48px; display: flex; flex-direction: column; gap: 24px; }
+.page { max-width: var(--w-content); margin: 0 auto; padding: 32px 16px 48px; display: flex; flex-direction: column; gap: 24px; }
 .page > header h2 { font-size: 22px; font-weight: 500; letter-spacing: -.01em; }
 .page > header p { color: var(--t-text-2); margin-top: 4px; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
@@ -262,7 +265,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .tbl td { padding: 8px 12px; border-top: 1px solid var(--t-line); vertical-align: top; }
 .scrollx { overflow-x: auto; }
 .out { font: 12px/1.6 var(--sph-font-mono); background: var(--t-raised); border-radius: 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.page.wide { max-width: 1200px; }
+.page.wide { max-width: var(--w-wide); }
 .card.pad { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .seg-row { display: flex; flex-wrap: wrap; gap: 12px; }
 

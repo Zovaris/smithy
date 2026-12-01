@@ -123,6 +123,11 @@ The left list hides archived sessions; `Archived N` switches to them; each row's
 `Unarchive` shows on hover (always on touch). The new-session page lists five recent sessions by
 last activity, this project's first, others with their project name.
 
+Content width: one token, `--w-content` (960px), for the conversation, composer, new session and
+every page (Decisions, Agents, Bench, Settings, Workflows, Schedules), centred with 16px gutters.
+Only the Board takes `--w-wide` (1280px): its status columns are the content. A new page uses
+`--w-content` unless it is a grid of columns too.
+
 ## Elevation & Depth
 
 Tiers, not shadows. Dialogs: raised body, full-width accent title bar, a 4px offset shade in the
