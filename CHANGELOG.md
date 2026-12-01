@@ -74,6 +74,7 @@ part above `### Details`.
 
 ### Fixed
 
+- The chat's context figures are right: the window comes from models.dev (OpenRouter as fallback) for any model, so opencode's free models no longer show "window unknown"; a multi-tool turn counts only its last prompt, not every step plus output; opencode's 0 cache reads show as 0%.
 - Frontend-only pull requests run the web checks and the Go tests for the embedded UI.
 - The chat spinners in the top bar and before "working" sit at letter height and visibly turn; `/exit` quits like `/quit`.
 
@@ -134,6 +135,7 @@ part above `### Details`.
 
 ### Details
 
+- `internal/limits` replaces the hardcoded context-window table: models.dev `api.json` (`limit.context`/`limit.output`, by provider and model id; claude aliases resolve to the family's newest model) with OpenRouter's `context_length` as fallback, both cached a day in `<home>/cache` through `internal/feed`, which the price feed now shares; unknown everywhere is 0. `usage.Usage.Context` (`context_tokens`) is the last model call's prompt (claude: the last `assistant` message usage; opencode: the last `step_finish`; API loop: the last reply) and feeds the composer, the sidebar and `/context`.
 - CI routes PRs with changes confined to `web/` to the harness tests for the embedded UI and daemon. The web job also runs when the TUI command list it tests changes.
 - TUI: `kit.UniGlyphs.Spin` is `| / - \` (was braille) and the chat loader row uses `Theme.Spinner`, so the top bar and the loader share one glyph set; `/exit` routes to the `/quit` handler and is listed in the / menu.
 
