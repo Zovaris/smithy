@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/Zovaris/smithy/internal/store"
 )
@@ -32,14 +33,14 @@ func (r *compactTestRunner) Compact(_ context.Context, h []Exchange, _ Emit) (st
 }
 func (r *compactTestRunner) ResetContext(h []Exchange) { r.reset = slicesCloneExchanges(h) }
 
-func TestCLIPromptKeepsSummaryAndNewestExchangeVerbatim(t *testing.T) {
-	latest := "latest " + strings.Repeat("z", MaxTranscript)
+func TestCLIPromptKeepsSummaryWithinTranscriptCap(t *testing.T) {
+	latest := strings.Repeat("字", MaxTranscript) + "newest exchange"
 	got := CLIPrompt([]Exchange{
 		{Role: "summary", Text: "keep decision TK-119"},
 		{Role: "user", Text: "old " + strings.Repeat("x", MaxTranscript)},
 		{Role: "agent", Text: latest},
 	}, "continue")
-	if !strings.Contains(got, "keep decision TK-119") || !strings.Contains(got, latest) || strings.Contains(got, "old ") {
+	if !strings.Contains(got, "keep decision TK-119") || !strings.Contains(got, "newest exchange") || strings.Contains(got, "old ") || !utf8.ValidString(got) || len(got) > MaxTranscript+500 {
 		t.Fatalf("prompt dropped summary or newest exchange, or kept stale exchange")
 	}
 }

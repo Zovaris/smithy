@@ -17,6 +17,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/apiloop"
@@ -176,8 +177,7 @@ func CLIPrompt(history []Exchange, msg string) string {
 	if len(history) == 0 {
 		return msg
 	}
-	var exchanges []string
-	var summary strings.Builder
+	var recent, summary strings.Builder
 	for _, x := range history {
 		if x.Role == "summary" {
 			if summary.Len() == 0 {
@@ -191,31 +191,17 @@ func CLIPrompt(history []Exchange, msg string) string {
 		if x.Role == "agent" {
 			who = "You"
 		}
-		var b strings.Builder
-		fmt.Fprintf(&b, "%s: %s\n\n", who, x.Text)
-		exchanges = append(exchanges, b.String())
-	}
-	var recent strings.Builder
-	var keep []string
-	limit := MaxTranscript
-	if summary.Len() > 0 {
-		limit = max(0, MaxTranscript-summary.Len())
-	}
-	used := 0
-	for i := len(exchanges) - 1; i >= 0; i-- {
-		if i != len(exchanges)-1 && used+len(exchanges[i]) > limit {
-			break
-		}
-		keep = append(keep, exchanges[i])
-		used += len(exchanges[i])
-	}
-	for i := len(keep) - 1; i >= 0; i-- {
-		recent.WriteString(keep[i])
+		fmt.Fprintf(&recent, "%s: %s\n\n", who, x.Text)
 	}
 	h := recent.String()
-	if summary.Len() > 0 {
-		h = summary.String() + "\n" + h
+	if limit := max(0, MaxTranscript-summary.Len()); len(h) > limit {
+		start := len(h) - limit
+		for start < len(h) && !utf8.RuneStart(h[start]) {
+			start++
+		}
+		h = "…" + h[start:]
 	}
+	h = summary.String() + h
 	return "This continues an earlier conversation in this folder. Conversation so far:\n\n" + h +
 		"---\nThe user's new message:\n\n" + msg
 }
