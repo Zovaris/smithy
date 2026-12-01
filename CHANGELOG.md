@@ -75,6 +75,7 @@ part above `### Details`.
 ### Fixed
 
 - Frontend-only pull requests run the web checks and the Go tests for the embedded UI.
+- The chat spinners in the top bar and before "working" sit at letter height and visibly turn; `/exit` quits like `/quit`.
 
 - Go CI runs both race suites with less shutdown delay and reuses the dedicated vet and lint checks.
 
@@ -134,6 +135,7 @@ part above `### Details`.
 ### Details
 
 - CI routes PRs with changes confined to `web/` to the harness tests for the embedded UI and daemon. The web job also runs when the TUI command list it tests changes.
+- TUI: `kit.UniGlyphs.Spin` is `| / - \` (was braille) and the chat loader row uses `Theme.Spinner`, so the top bar and the loader share one glyph set; `/exit` routes to the `/quit` handler and is listed in the / menu.
 
 - Go CI sets `GORACE=atexit_sleep_ms=0` and avoids repeating vet and lint after the dedicated steps.
 

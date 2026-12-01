@@ -434,7 +434,7 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openContext()
 	case "config", "settings":
 		return m.openConfig(arg)
-	case "quit":
+	case "quit", "exit":
 		return m.quit()
 	case "help":
 		m.overlay, m.pal = overlayHelp, palette{}
