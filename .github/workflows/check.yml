@@ -7,6 +7,8 @@ on:
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  NODE_VERSION: '24'
 # Every job runs on 2 vCPU Linux (Blacksmith's free tier) except the Windows launcher check.
 # Draft pull requests run nothing; marking one ready runs the checks.
 # build, demo and windows-launcher run only on pull requests into main and on push to main.
@@ -34,12 +36,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum # Go module and build cache, keyed on go.sum
-      - uses: actions/setup-node@v7
-        if: steps.changes.outputs.code == 'true'
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: web/package-lock.json
       - name: Go format and vet (both builds), launcher syntax
         if: steps.changes.outputs.code == 'true'
         run: |
@@ -67,8 +63,21 @@ jobs:
             go tool cover -func=cover.out | awk '$1 != "total:" {split($1,f,":"); pkg=f[1]; sub("/[^/]*$","",pkg); sub("github.com/Zovaris/smithy/","",pkg); n[pkg]++; s[pkg]+=$3} END {for (p in n) printf "| %s | %.1f%% |\n", p, s[p]/n[p]}' | sort
           } >> "$GITHUB_STEP_SUMMARY"
           awk -v t="${total%\%}" -v min="$COVERAGE_MIN" 'BEGIN { if (t+0 < min+0) { print "coverage " t "% is below " min "%"; exit 1 } }'
-      - name: Build the web UI (embedded by the harness build)
+      - name: Cache the embedded web UI
+        id: web-build
+        uses: actions/cache@v6
         if: steps.changes.outputs.code == 'true'
+        with:
+          path: internal/web/dist/app
+          key: web-ui-v1-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('web/**') }}
+      - uses: actions/setup-node@v7
+        if: steps.changes.outputs.code == 'true' && steps.web-build.outputs.cache-hit != 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the web UI (embedded by the harness build)
+        if: steps.changes.outputs.code == 'true' && steps.web-build.outputs.cache-hit != 'true'
         working-directory: web
         run: npm ci && npm run build
       - name: Go tests, harness build (race detector)
@@ -100,7 +109,7 @@ jobs:
       - uses: actions/setup-node@v7
         if: steps.changes.outputs.web == 'true'
         with:
-          node-version: 24
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: oven-sh/setup-bun@v2
@@ -133,12 +142,20 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum # Go module and build cache, keyed on go.sum
-      - uses: actions/setup-node@v7
+      - name: Cache the embedded web UI
+        id: web-build
+        uses: actions/cache@v6
         with:
-          node-version: 24
+          path: internal/web/dist/app
+          key: web-ui-v1-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('web/**') }}
+      - uses: actions/setup-node@v7
+        if: steps.web-build.outputs.cache-hit != 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Build the web UI (embedded by the harness build)
+        if: steps.web-build.outputs.cache-hit != 'true'
         working-directory: web
         run: npm ci && npm run build
       - name: Build both builds for every release target
@@ -161,7 +178,7 @@ jobs:
           cache-dependency-path: go.sum # Go module and build cache, keyed on go.sum
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Build the web UI and install chromium
