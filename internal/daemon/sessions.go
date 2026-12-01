@@ -42,6 +42,7 @@ const (
 	KindSessionMail       = "session_mail"
 	KindSessionShell      = "session_shell"
 	KindSessionCompaction = "session_compaction"
+	KindSessionNotice     = "session_notice"
 )
 
 const (
@@ -673,6 +674,11 @@ func (e *emitter) Text(t string) {
 	if t != "" {
 		_, _ = e.sv.Append(KindSessionText, e.id, map[string]string{"text": proof.Redact(t)})
 	}
+}
+
+// Notice is a CLI's note about the run (not the reply), shown muted in the conversation.
+func (e *emitter) Notice(t string) {
+	_, _ = e.sv.Append(KindSessionNotice, e.id, map[string]string{"text": proof.Redact(t)})
 }
 
 func (e *emitter) Diagnostic(line string) {

@@ -45,3 +45,11 @@ func TestCompactCommandTargetsOpenSession(t *testing.T) {
 		t.Fatalf("expected guidance without a session: %s", screen(m))
 	}
 }
+
+func TestSessionNoticeShowsAsSystemLine(t *testing.T) {
+	_, _, m := sessionScene()
+	m.sessionEvent(daemon.KindSessionNotice, "s-1", []byte(`{"text":"warning: --mode auto is not available for this account; continuing in the default mode."}`))
+	if view := screen(m); !strings.Contains(view, "--mode auto is not available") {
+		t.Fatalf("notice missing: %s", view)
+	}
+}

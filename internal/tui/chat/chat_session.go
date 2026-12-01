@@ -234,6 +234,11 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			}
 		}
 		return true
+	case daemon.KindSessionNotice:
+		var n struct{ Text string }
+		if json.Unmarshal(data, &n) == nil && strings.TrimSpace(n.Text) != "" {
+			m.into(id, chatMsg{who: "daemon", kind: "system", text: kit.Clean(n.Text)})
+		}
 	case daemon.KindSessionCompaction:
 		var c struct{ State, Detail string }
 		if json.Unmarshal(data, &c) != nil {

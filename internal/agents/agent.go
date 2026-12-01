@@ -473,6 +473,9 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		a = []string{"agy", "--mode", "plan"}
 		if !o.ReadOnly {
 			a = []string{"agy", "--mode", "auto", "--dangerously-skip-permissions"}
+			if getenv("AGENT_AGY_MODE") == "default" {
+				a = []string{"agy", "--dangerously-skip-permissions"}
+			}
 		}
 		opt("--model")
 		a = append(append(append(a, kit...), extra...), "-p", prompt)

@@ -613,29 +613,36 @@ func TestWorkingSessionKeepsDaemonUp(t *testing.T) {
 	}
 }
 
-type diagnosticEmit struct {
+type noticeEmit struct {
 	streamEmit
-	diagnostics []string
+	notices []string
 }
 
-func (e *diagnosticEmit) Diagnostic(s string) { e.diagnostics = append(e.diagnostics, s) }
+func (e *noticeEmit) Notice(s string) { e.notices = append(e.notices, s) }
 
-func TestAgyModeWarningIsADiagnostic(t *testing.T) {
+// The warning can arrive colored and glued to the reply's first line; it becomes a session
+// notice once, and the next turn runs agy without --mode auto.
+func TestAgyModeWarningIsANoticeAndDropsAuto(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell script stand-in")
 	}
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "fake")
-	warning := "warning: --mode auto is not available for this account; continuing in the default mode."
-	script := "#!/bin/sh\nwhile [ \"$1\" != --log ]; do shift; done\nprintf '%s\\n' '" + warning + "' 'Hello.' > \"$2\"\n"
+	script := "#!/bin/sh\necho \"$AGENT_AGY_MODE\" >> " + filepath.Join(dir, "modes") + "\nwhile [ \"$1\" != --log ]; do shift; done\nprintf '\\033[33mwarning: --mode auto is not available for this account; continuing in the default mode.\\033[0m Hello.\\n' > \"$2\"\n"
 	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	e := &diagnosticEmit{}
+	e := &noticeEmit{}
 	r := &cliRunner{exe: exe, agent: "agy", dir: dir, sdir: dir}
-	reply, err := r.Turn(context.Background(), "hi", nil, e)
-	if err != nil || reply != "Hello.\n" || strings.Join(e.texts, "") != reply || strings.Join(e.diagnostics, "") != warning {
-		t.Fatalf("reply %q, streamed %q, diagnostics %v, err %v", reply, e.texts, e.diagnostics, err)
+	for range 2 {
+		reply, err := r.Turn(context.Background(), "hi", nil, e)
+		if err != nil || reply != "Hello.\n" || strings.Contains(strings.Join(e.texts, ""), "warning") {
+			t.Fatalf("reply %q, streamed %q, err %v", reply, e.texts, err)
+		}
+	}
+	modes, _ := os.ReadFile(filepath.Join(dir, "modes"))
+	if len(e.notices) != 1 || !strings.Contains(e.notices[0], "--mode auto") || string(modes) != "\ndefault\n" {
+		t.Fatalf("notices %q, modes %q", e.notices, modes)
 	}
 }
 

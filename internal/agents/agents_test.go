@@ -749,3 +749,10 @@ func TestAgentWithoutEffortFlagIgnoresEffortSilently(t *testing.T) {
 		t.Fatalf("an agent without an effort flag must ignore the effort quietly, stderr: %s", errOut)
 	}
 }
+
+func TestAgyDefaultModeDropsAuto(t *testing.T) {
+	s, err := Build("agy", Options{}, "P", nil, "", env(map[string]string{"AGENT_AGY_MODE": "default"}))
+	if err != nil || !slices.Equal(s.Argv, []string{"agy", "--dangerously-skip-permissions", "-p", "P"}) {
+		t.Fatalf("argv %q, err %v", s.Argv, err)
+	}
+}

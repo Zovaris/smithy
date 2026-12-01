@@ -22,7 +22,7 @@ export type Part = { kind: "text"; text: string } | { kind: "tools"; tools: Tool
 // cut …" line sits between them.
 export type ShellLine = { text: string; err?: boolean };
 export type Shell = { id?: string; cmd: string; dir?: string; lines: ShellLine[]; code: number; error?: string; took_ms?: number; cut?: boolean };
-export type Item = { kind: "you"; text: string; at: string } | { kind: "agent"; parts: Part[]; at: string } | { kind: "shell"; x: Shell; at: string };
+export type Item = { kind: "you"; text: string; at: string } | { kind: "agent"; parts: Part[]; at: string } | { kind: "shell"; x: Shell; at: string } | { kind: "note"; text: string; at: string };
 
 export type Diff = { stat: string; patch: string; truncated: boolean; at: string };
 // multi: several options may be picked (the answer joins them with ", "); other: free text is taken.
@@ -191,6 +191,11 @@ export function fold(s: Store, e: Ev): Store {
       if (p?.kind === "tools") turn.parts[turn.parts.length - 1] = { kind: "tools", tools: [...p.tools, d as Tool] };
       else turn.parts.push({ kind: "tools", tools: [d as Tool] });
       next.convo = { ...s.convo, [id]: items };
+      return next;
+    }
+    case "session_notice": {
+      if (!sess || !str(d.text)) return next;
+      next.convo = { ...s.convo, [id]: [...convo, { kind: "note", text: str(d.text), at }] };
       return next;
     }
     case "session_shell": {

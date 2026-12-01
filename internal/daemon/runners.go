@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -156,6 +157,7 @@ type cliRunner struct {
 	busID, busKey                string
 	n                            int
 	readonly                     bool
+	agyDefault                   bool // agy said --mode auto is not available: later turns leave it out
 	init                         *claudeInit
 }
 
@@ -250,6 +252,9 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 		}
 		env = append(env, "AGENT_ARGS="+args)
 	}
+	if r.agyDefault {
+		env = append(env, "AGENT_AGY_MODE=default")
+	}
 	if r.agent == "opencode" {
 		env = append(env, "AGENT_ARGS=--format json")
 	}
@@ -342,12 +347,17 @@ func (r *cliRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 			if cs != nil && cs.line(l, e) || oc != nil && oc.line(l, e) {
 				continue
 			}
-			if r.agent == "agy" && isAgyModeWarning(string(l)) {
-				if diagnostic, ok := e.(interface{ Diagnostic(string) }); ok && !agyWarningSeen {
-					diagnostic.Diagnostic(strings.TrimSpace(string(l)))
+			if r.agent == "agy" {
+				rest, warning := cutAgyModeWarning(string(l))
+				if warning != "" {
+					if notice, ok := e.(interface{ Notice(string) }); ok && !r.agyDefault {
+						notice.Notice(warning)
+					}
+					agyWarningSeen, r.agyDefault = true, true
+					if l = []byte(rest); strings.TrimSpace(rest) == "" {
+						continue
+					}
 				}
-				agyWarningSeen = true
-				continue
 			}
 			if !bytes.HasPrefix(l, []byte(`{"type":`)) {
 				keep = append(keep, l...)
@@ -407,8 +417,8 @@ loop:
 	if r.agent == "agy" && agyWarningSeen {
 		var clean strings.Builder
 		for line := range strings.SplitAfterSeq(reply, "\n") {
-			if !isAgyModeWarning(line) {
-				clean.WriteString(line)
+			if rest, _ := cutAgyModeWarning(line); strings.TrimSpace(rest) != "" {
+				clean.WriteString(rest)
 			}
 		}
 		reply = clean.String()
@@ -468,8 +478,17 @@ func (q quietEmit) Usage(u usage.Usage) {
 }
 func (quietEmit) Ask(context.Context, string, []string) (string, error) { return "deny", nil }
 
-func isAgyModeWarning(line string) bool {
-	return strings.TrimSpace(line) == "warning: --mode auto is not available for this account; continuing in the default mode."
+var agyModeWarning = regexp.MustCompile(`(?:\x1b\[[0-9;]*m)*warning: --mode auto is not available[^\n]*?default mode\.(?:\x1b\[[0-9;]*m)*[ \t]*`)
+
+// cutAgyModeWarning takes agy's "--mode auto is not available" notice out of a log line, colored
+// or glued to the reply's first words; warning is the notice's plain text, "" when absent.
+func cutAgyModeWarning(line string) (rest, warning string) {
+	loc := agyModeWarning.FindStringIndex(line)
+	if loc == nil {
+		return line, ""
+	}
+	warning = strings.TrimSpace(text.Clean(line[loc[0]:loc[1]]))
+	return line[:loc[0]] + line[loc[1]:], warning
 }
 
 // turnError is a failed turn's one-line cause: the agent's own error event, else the last line

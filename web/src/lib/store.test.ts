@@ -211,6 +211,12 @@ describe("md blocks", () => {
 });
 
 describe("v0.26 session events", () => {
+  it("shows a CLI notice as its own note, not in the reply", () => {
+    const s = run(started(), ev("session_message", { role: "user", text: "hi" }), ev("session_notice", { text: "warning: --mode auto is not available" }), ev("session_text", { text: "Hello." }));
+    const c = s.convo[Object.keys(s.convo)[0]];
+    expect(c.map((i) => i.kind)).toEqual(["you", "note", "agent"]);
+    expect(c[1]).toMatchObject({ kind: "note", text: "warning: --mode auto is not available" });
+  });
   it("archives and brings back a session", () => {
     const s = run(started(), ev("session_archive", { archived: true }));
     expect(s.sessions["s-1"].archived).toBe(true);

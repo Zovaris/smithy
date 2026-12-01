@@ -69,6 +69,8 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
         {items.map((it, k) =>
           it.kind === "you" ? (
             <div class="you">{it.text}</div>
+          ) : it.kind === "note" ? (
+            <p class="note-line t3" role="note">{it.text}</p>
           ) : it.kind === "shell" ? (
             <Suspense fallback={null}><ShellBlock x={it.x} /></Suspense>
           ) : (
