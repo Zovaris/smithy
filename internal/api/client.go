@@ -571,6 +571,13 @@ func (c *Client) Usage(ctx context.Context, session string) (events.Report, erro
 	return out, err
 }
 
+// Life is GET /v1/usage/life: lifetime totals, streaks and the day-by-day series.
+func (c *Client) Life(ctx context.Context) (events.LifeReport, error) {
+	var out events.LifeReport
+	err := c.call(ctx, "GET", "/v1/usage/life", nil, &out)
+	return out, err
+}
+
 // Context is GET /v1/sessions/{id}/context: the latest known prompt use and estimate.
 func (c *Client) Context(ctx context.Context, session string) (usage.ContextReport, error) {
 	var out usage.ContextReport

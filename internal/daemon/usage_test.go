@@ -29,3 +29,20 @@ func TestUsageReportsSessionTokensByAgentAndModel(t *testing.T) {
 		t.Fatalf("report %+v", rep)
 	}
 }
+
+func TestLifeUsageServesTheDaySeries(t *testing.T) {
+	_, url, _ := sessionTest(t, nil)
+	if err := events.Append(events.Event{Kind: "usage", Model: "local", Usage: &usage.Usage{Input: 5, Output: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := (&Client{Base: url, Token: testToken}).Life(context.Background())
+	if err != nil || r.Tokens < 7 || r.DaysUsed < 1 || r.Streak < 1 || len(r.Week) != 7 || len(r.Series) < 365 {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestEstimateKnowsModelFamiliesOnly(t *testing.T) {
+	if estimate("llama3", usage.Usage{Input: 1}) != nil || estimate("", usage.Usage{}) != nil {
+		t.Fatal("unknown family priced")
+	}
+}

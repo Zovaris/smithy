@@ -4,9 +4,12 @@ package daemon
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/apiloop"
 	"github.com/Zovaris/smithy/internal/events"
+	"github.com/Zovaris/smithy/internal/usage"
 )
 
 // tokenUsage is GET /v1/usage?session=<id>: the token use smithy stats reads from the events
@@ -18,4 +21,37 @@ func (sv *Server) tokenUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, events.Tally(es, time.Now(), r.URL.Query().Get("session")))
+}
+
+// lifeUsage is GET /v1/usage/life: lifetime totals, streaks, the last 53 weeks per local day and
+// the last 7 days, from the events log.
+func (sv *Server) lifeUsage(w http.ResponseWriter, _ *http.Request) {
+	r, err := sv.life.Report(time.Now(), estimate)
+	if err != nil {
+		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, 200, r)
+}
+
+// estimate prices a run that recorded no cost from the model feed, the provider read from the
+// model id's family; nil when the family or model is not listed.
+func estimate(model string, u usage.Usage) *float64 {
+	m := strings.ToLower(model)
+	p := ""
+	switch {
+	case strings.HasPrefix(m, "claude-"):
+		p = "anthropic"
+	case strings.HasPrefix(m, "gpt-"), strings.HasPrefix(m, "codex-"), len(m) > 1 && m[0] == 'o' && m[1] >= '1' && m[1] <= '9':
+		p = "openai"
+	case strings.HasPrefix(m, "gemini-"):
+		p = "gemini"
+	case strings.HasPrefix(m, "deepseek-"):
+		p = "deepseek"
+	case strings.Contains(m, "/"):
+		p = "openrouter"
+	default:
+		return nil
+	}
+	return apiloop.Cost(p, model, u)
 }
