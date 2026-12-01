@@ -36,6 +36,7 @@ const (
 	KindSessionTool       = "session_tool"
 	KindSessionDiff       = "session_diff"
 	KindSessionUsage      = "session_usage"
+	KindSessionCache      = "session_cache"
 	KindSessionStatus     = "session_status"
 	KindSessionModel      = "session_model"
 	KindSessionMail       = "session_mail"
@@ -633,6 +634,7 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 		report.Used, report.Estimated = e.contextTokens, false
 	}
 	sv.writeContextLocked(l, report)
+	_, _ = sv.appendLocked(KindSessionCache, id, e.turnUsage)
 	sv.mu.Unlock()
 	sv.emitDiff(id, l.s.Dir)
 	switch {
@@ -653,6 +655,7 @@ type emitter struct {
 	sv            *Server
 	id            string
 	contextTokens int64
+	turnUsage     usage.Usage
 }
 
 func (e *emitter) Text(t string) {
@@ -681,11 +684,12 @@ func (e *emitter) Tool(t ToolEvent) {
 }
 
 func (e *emitter) Usage(u usage.Usage) {
+	sv := e.sv
+	sv.mu.Lock()
+	e.turnUsage = e.turnUsage.Add(u)
 	if input := u.Input + u.CacheRead + u.CacheWrite; input > 0 {
 		e.contextTokens = input + u.Output
 	}
-	sv := e.sv
-	sv.mu.Lock()
 	if _, err := sv.appendLocked(KindSessionUsage, e.id, u); err != nil {
 		sv.mu.Unlock()
 		return
