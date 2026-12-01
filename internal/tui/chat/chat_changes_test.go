@@ -3,12 +3,16 @@
 package chat
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/daemon"
+	"github.com/Zovaris/smithy/internal/tui/kit"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -80,5 +84,23 @@ func TestSidebarChangesClickOpensWithoutRemoving(t *testing.T) {
 	cmd()
 	if got != "u7" {
 		t.Fatalf("opened %q, want u7", got)
+	}
+}
+
+func TestThemeFollowsTerminalProfileAndBackground(t *testing.T) {
+	m := layoutView(140)
+	m.th = kit.NamedTheme("dune", true, colorprofile.TrueColor, true)
+	n, _ := m.Update(tea.ColorProfileMsg{Profile: colorprofile.ANSI})
+	m = n.(chatView)
+	if m.th.Name != "dune" || m.th.Text != lipgloss.Color("7") {
+		t.Fatalf("a 16-colour terminal keeps hex text: %#v", m.th.Text)
+	}
+	n, _ = m.Update(tea.ColorProfileMsg{Profile: colorprofile.TrueColor})
+	m = n.(chatView)
+	light := kit.NamedTheme("dune", false, colorprofile.TrueColor, true)
+	n, _ = m.Update(tea.BackgroundColorMsg{Color: color.White})
+	m = n.(chatView)
+	if m.th.Surface != light.Surface {
+		t.Fatalf("a light terminal keeps the dark surface: %#v", m.th.Surface)
 	}
 }

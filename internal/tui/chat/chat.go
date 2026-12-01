@@ -534,7 +534,7 @@ func (m *chatView) release() {
 }
 
 func (m chatView) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend())
+	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend())
 }
 
 func (m chatView) wait() tea.Cmd {
@@ -701,6 +701,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case clipMsg:
 		m.clipped(msg)
 		return m, nil
+	case tea.BackgroundColorMsg:
+		return m.retheme(m.th.ForTerminal(msg.IsDark(), m.th.Profile())), nil
+	case tea.ColorProfileMsg:
+		return m.retheme(m.th.ForTerminal(m.th.Dark(), msg.Profile)), nil
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.input.SetWidth(max(m.width-2*m.pad()-4, 1))
