@@ -18,3 +18,16 @@ describe("sidebar layout", () => {
     expect(rule(".side-list")).toContain("overflow: auto");
   });
 });
+
+describe("view transitions", () => {
+  it("leave the sidebar out and switch its highlight at once", () => {
+    expect(app).not.toContain("side-active");
+    expect(rule(".side")).toContain("view-transition-name: none");
+    expect(rule(".nav a")).not.toContain("transition");
+    expect(app).toMatch(/::view-transition-old\(root\), ::view-transition-new\(root\) \{ animation: none; \}/);
+  });
+  it("only crossfade the main column, without movement", () => {
+    expect(app).toContain(".main { view-transition-name: main; }");
+    expect(app).not.toMatch(/@keyframes vt-[a-z]+ \{[^}]*transform/);
+  });
+});

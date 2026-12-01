@@ -153,9 +153,11 @@ fast load shows nothing; a 1.6s opacity shimmer runs only under `prefers-reduced
 It sits in the main column, so it arrives with the view transition. An error replaces it with text.
 
 Navigation (wouter, hash routes `#/new`, `#/s/<id>`, `#/<page>`) runs inside `document.startViewTransition`
-when the browser has it: the main column (`view-transition-name: main`) fades out in 120ms and in with a
-4px rise in 180ms, ease-out; the sidebar's active row (`side-active`) moves as its own layer. No support or
-reduced motion: the view swaps at once. Back/forward swap at once too.
+when the browser has it, and only the main column (`view-transition-name: main`) takes part: it
+fades out in 90ms and in over 140ms after a 60ms delay, ease-out, no movement, so the two pages
+barely overlap. The root (sidebar, rail, header) does not
+animate, and the sidebar is `view-transition-name: none`: its highlight switches at once, with no
+fade, press or slide. No support or reduced motion: the view swaps at once. Back/forward too.
 
 ## Voice & Content
 

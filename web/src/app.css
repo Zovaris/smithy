@@ -126,7 +126,7 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .menu h4 { font-size: 11px; font-weight: 500; color: var(--t-text-3); padding: 6px 10px 4px; }
 
 /* sidebar */
-.side { flex-direction: column; background: var(--t-side); overflow: hidden; }
+.side { flex-direction: column; background: var(--t-side); overflow: hidden; view-transition-name: none; }
 .side-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 16px -12px 0; padding: 0 12px 12px; }
 .brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 0 0 8px; font-weight: 600; font-size: 14px; }
 .mark { width: 20px; height: 20px; color: var(--t-ember); flex: none; }
@@ -136,7 +136,7 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .grp { margin-top: 0; }
 .grp h4 { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--t-text-3); padding: 0 10px 8px; }
 .grp h4 .mono { font-size: 11px; }
-.sess { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 0; font-size: 13px; text-decoration: none; transition: background-color .15s; }
+.sess { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 0; font-size: 13px; text-decoration: none; }
 .sess + .sess { margin-top: 2px; }
 .sess:hover { background: var(--t-raised); }
 .sess[aria-current="page"] { background: var(--t-card); box-shadow: 0 0 0 1px var(--t-line); }
@@ -147,7 +147,7 @@ button.sess:disabled { opacity: .5; cursor: default; }
 .sess .s { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--t-text-3); min-width: 0; }
 .sess .s span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav { margin-top: 12px; flex: none; display: flex; flex-direction: column; gap: 2px; }
-.nav a { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 10px; border-radius: 0; font-size: 13px; color: var(--t-text-2); text-decoration: none; transition: background-color .15s; }
+.nav a { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 10px; border-radius: 0; font-size: 13px; color: var(--t-text-2); text-decoration: none; }
 .nav a:hover { background: var(--t-raised); color: var(--t-text); }
 .nav a[aria-current="page"] { background: var(--t-card); color: var(--t-text); box-shadow: 0 0 0 1px var(--t-line); }
 .nav .n { margin-left: auto; font: 500 11px var(--sph-font-mono); color: var(--t-wait); }
@@ -331,13 +331,14 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .sessrow:hover .arch, .sessrow .arch:focus-visible { opacity: 1; }
 @media (hover: none) { .sessrow .arch { opacity: 1; } }
 
-/* View transitions on navigation: the center column crossfades with a short rise, the sidebar's
-   active row is its own layer so the highlight moves instead of blinking. Reduced motion skips them. */
+/* View transitions on navigation: only the main column fades: out in 90ms, in over 140ms after 60ms, ease-out, so the pages barely overlap.
+   The root (sidebar, rail, header) does not animate, so the sidebar highlight switches at once.
+   Reduced motion skips it. */
 .main { view-transition-name: main; }
-.side [aria-current="page"] { view-transition-name: side-active; }
-::view-transition-group(*) { animation-duration: .18s; animation-timing-function: cubic-bezier(.2, 0, 0, 1); }
-::view-transition-old(main) { animation: .12s ease-out both vt-out; }
-::view-transition-new(main) { animation: .18s cubic-bezier(.2, 0, 0, 1) both vt-in; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-group(main) { animation: none; }
+::view-transition-old(main) { animation: .09s ease-out both vt-out; }
+::view-transition-new(main) { animation: .14s ease-out .06s both vt-in; }
 @keyframes vt-out { to { opacity: 0; } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes vt-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
