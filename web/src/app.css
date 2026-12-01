@@ -125,7 +125,7 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .side { flex-direction: column; background: var(--t-side); overflow: auto; }
 .brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 0 0 8px; font-weight: 600; font-size: 14px; }
 .mark { width: 20px; height: 20px; color: var(--t-ember); flex: none; }
-.newbtn { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 8px 0 10px; margin-top: 12px; border-radius: 0; border: 1px solid var(--t-line-strong); background: var(--t-card); font-weight: 500; font-size: 13px; text-decoration: none; transition: background-color .15s; }
+.newbtn { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 10px 0 12px; margin-top: 12px; border-radius: 0; border: 1px solid var(--t-line-strong); background: var(--t-card); font-weight: 500; font-size: 14px; text-decoration: none; transition: background-color .15s; }
 .newbtn:hover { background: var(--t-raised); }
 .newbtn kbd { margin-left: auto; }
 .grp { margin-top: 24px; }
