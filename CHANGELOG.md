@@ -70,6 +70,8 @@ part above `### Details`.
 
 ### Fixed
 
+- The web CI check accounts for commands that are available only in the terminal or the browser.
+
 - Go checks reuse compiled packages from previous runs, and Go and cross-platform checks reuse the built web UI when its inputs stay the same.
 
 - Codex chat shows the final reply and keeps CLI diagnostics out of the conversation. Previously recorded Codex logs are cleaned on replay.
@@ -121,6 +123,8 @@ part above `### Details`.
 - `smithy tui` is gone: run `smithy stats`. The `tui.reduce_motion` setting is now `ui.reduce_motion`; a saved `tui.reduce_motion` still works.
 
 ### Details
+
+- The web command parity tests recognize commands currently available on only one surface and continue to check shared commands.
 
 - The Go CI job keeps separate download and compiler caches. New runs restore the latest compiler snapshot for the same Go version and runner platform and save newly compiled packages.
 
