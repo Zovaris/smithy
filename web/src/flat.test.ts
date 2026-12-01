@@ -27,8 +27,12 @@ describe("flat design", () => {
     }
   });
   it("gives the chat and every page one content width past 720px", () => {
-    expect(px(rule(":root"), "--w-content")).toBeGreaterThanOrEqual(880);
+    expect(px(rule(":root"), "--w-content")).toBe(1280);
     for (const sel of [".conv", ".composer", ".hello", ".page", ".empty"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("max-width: var(--w-content)")]);
+  });
+  it("keeps chat text at a readable line length inside the wide column", () => {
+    expect(app).toMatch(/\.md > :not\(pre\) \{ max-width: 7\dch; \}/);
+    expect(rule(".you")).toMatch(/max-width: min\(88%, 7\dch\)/);
   });
   it("gives the Board the same width, its columns scrolling sideways inside it", () => {
     expect(app).not.toMatch(/--w-wide|\.page\.wide/);

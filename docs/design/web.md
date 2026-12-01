@@ -125,10 +125,11 @@ The left list hides archived sessions; `Archived N` switches to them; each row's
 `Unarchive` shows on hover (always on touch). The new-session page lists five recent sessions by
 last activity, this project's first, others with their project name.
 
-Content width: one token, `--w-content` (960px), for the conversation, composer, new session and
+Content width: one token, `--w-content` (1280px), for the conversation, composer, new session and
 every page (Decisions, Agents, Board, Bench, Settings, Workflows, Schedules), centred with 16px
-gutters. No page is wider: the Board's status columns (Sephiro TaskBoard, at least 240px each) scroll
-sideways inside that width when they do not fit.
+gutters. In the chat, prose and your own messages stop at 76ch so lines stay readable; code blocks,
+tool rows and diffs use the full width. The Board's columns (Sephiro TaskBoard, at least 240px
+each) scroll sideways when they do not fit.
 
 ## Elevation & Depth
 

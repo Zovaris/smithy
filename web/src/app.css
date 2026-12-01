@@ -8,8 +8,9 @@ body {
   font: 14px/1.6 var(--sph-font-sans); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
 }
-/* One content width: chat, new session and every page, the Board included, share --w-content. */
-:root { --w-content: 960px; }
+/* One content width: chat, new session and every page, the Board included, share --w-content;
+   chat prose and your messages stay at a readable 76ch inside it (code and tools use the full width). */
+:root { --w-content: 1280px; }
 h1, h2, h3, h4, p, pre, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -55,7 +56,7 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; }
 .conv { max-width: var(--w-content); margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; }
-.you { align-self: flex-end; max-width: 88%; background: var(--t-raised); padding: 12px 16px; border-radius: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.you { align-self: flex-end; max-width: min(88%, 76ch); background: var(--t-raised); padding: 12px 16px; border-radius: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note-line { margin: 0; font-size: 12.5px; overflow-wrap: anywhere; }
 .agent { display: flex; gap: 12px; }
 .av { flex: none; width: 24px; height: 24px; border-radius: 0; display: grid; place-items: center; background: var(--t-text); color: var(--t-bg); font: 600 10px var(--sph-font-mono); margin-top: 2px; }
@@ -63,6 +64,7 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .who { display: flex; gap: 8px; align-items: baseline; font-size: 13px; font-weight: 500; }
 .who .mono { font-weight: 400; color: var(--t-text-3); font-size: 12px; }
 .md { display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; }
+.md > :not(pre) { max-width: 76ch; }
 .md ul, .md ol { padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 .md ul { list-style: disc; } .md ol { list-style: decimal; }
 .md li::marker { color: var(--t-text-3); }
