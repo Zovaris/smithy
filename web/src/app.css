@@ -34,8 +34,11 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .st::before { content: ""; width: 6px; height: 6px; border-radius: 0; background: currentColor; flex: none; }
 .st.run { color: var(--t-ember); } .st.need { color: var(--t-wait); font-weight: 500; }
 .st.done { color: var(--t-ok); } .st.fail { color: var(--t-fail); } .st.idle { color: var(--t-text-3); }
-.st.run::before { animation: pulse 1.6s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: .35; } }
+.st.run::before { content: "⠋"; width: auto; height: auto; background: none; font-family: var(--sph-font-mono); font-size: 1em; line-height: 1; animation: spin 800ms steps(1) infinite; }
+@keyframes spin {
+  0% { content: "⠋"; } 10% { content: "⠙"; } 20% { content: "⠹"; } 30% { content: "⠸"; } 40% { content: "⠼"; }
+  50% { content: "⠴"; } 60% { content: "⠦"; } 70% { content: "⠧"; } 80% { content: "⠇"; } 90% { content: "⠏"; }
+}
 
 .app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
 .side, .rail { display: none; }
