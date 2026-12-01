@@ -209,3 +209,29 @@ describe("md blocks", () => {
     expect(c[1]).toMatchObject({ kind: "shell", x: { id: "sh-1", cmd: "ls", code: 2, cut: true, lines: sh.lines } });
   });
 });
+
+describe("v0.26 session events", () => {
+  it("archives and brings back a session", () => {
+    const s = run(started(), ev("session_archive", { archived: true }));
+    expect(s.sessions["s-1"].archived).toBe(true);
+    expect(fold(s, ev("session_archive", { archived: false })).sessions["s-1"].archived).toBe(false);
+  });
+  it("records the last message time as active", () => {
+    const s = run(started(), ev("session_message", { role: "user", text: "hi" }, "s-1", "2026-11-25T11:00:00Z"));
+    expect(s.sessions["s-1"].active).toBe("2026-11-25T11:00:00Z");
+  });
+  it("keeps the last session_changes", () => {
+    const c = { session: "s-1", branch: "main", added: 3, removed: 1, files: 2, gh: true, pr: { number: 7, title: "x", url: "u", checks: "failing" } };
+    expect(run(started(), ev("session_changes", c)).changes?.["s-1"]).toEqual(c);
+  });
+  it("takes context from the last turn, then a later estimate, and keeps the turn's cache", () => {
+    let s = run(started(), ev("session_usage", { input_tokens: 10, cache_read_tokens: 80, cache_write_tokens: 10, context_tokens: 2000 }));
+    expect(s.ctx?.["s-1"]).toEqual({ used: 2000 });
+    s = fold(s, ev("session_usage", { input_tokens: 500, cache_read_tokens: 100 }));
+    expect(s.ctx?.["s-1"]).toEqual({ used: 600 });
+    s = fold(s, ev("session_context", { used: 900, estimated: true, window: 200000 }));
+    expect(s.ctx?.["s-1"]).toEqual({ used: 900, est: true });
+    s = fold(s, ev("session_cache", { input_tokens: 20, cache_read_tokens: 80, cache_read_known: true }));
+    expect(s.cache?.["s-1"]).toMatchObject({ cache_read_tokens: 80 });
+  });
+});
