@@ -234,13 +234,16 @@ func (m chatView) skillsBox(screen []string, w, h int) []string {
 func (m chatView) agentsBox(screen []string, w, h int) []string {
 	t := m.th
 	bw, bh := m.boxSize(w, h)
-	running := 0
+	running, active := 0, 0
 	for _, s := range m.sessions {
 		if s.state == "running" {
 			running++
 		}
+		if !s.archived {
+			active++
+		}
 	}
-	sum := fmt.Sprintf("Agents · %d running · %d sessions", running, len(m.sessions))
+	sum := fmt.Sprintf("Agents · %d running · %d sessions", running, active)
 	if c := m.totalCost(); c > 0 {
 		sum += fmt.Sprintf(" · $%.2f", c)
 	}
