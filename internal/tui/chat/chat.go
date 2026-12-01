@@ -150,6 +150,7 @@ type chatView struct {
 	cost             map[string]float64    // spend per session
 	toks             map[string]int64      // input and output tokens per session
 	ctx              map[string]int64
+	turnCache        map[string]usage.Usage
 	context          *usage.ContextReport
 	contexts         map[string]usage.ContextReport
 	contextOffset    int
@@ -1217,7 +1218,11 @@ func (m chatView) composer(w int) []string {
 		_ = n
 		out = append(out, row("", l))
 	}
-	out = append(out, row("", ""), row("", m.metaChips()))
+	var telemetry string
+	if m.overlay != overlayPalette {
+		telemetry = strings.Join(nonEmpty(m.contextIndicator(), m.cacheIndicator()), "  "+t.G.Dot+"  ")
+	}
+	out = append(out, row("", t.Fg(t.Muted).Render(telemetry)), row("", m.metaChips()))
 	return append(out, m.composerQueue(w)...)
 }
 

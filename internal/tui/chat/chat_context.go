@@ -5,6 +5,8 @@ package chat
 import (
 	"context"
 	"fmt"
+	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/Zovaris/smithy/internal/usage"
@@ -64,6 +66,80 @@ func (m chatView) contextKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m chatView) activeContext() (model string, used, window int64, estimated bool) {
+	model = m.curModel()
+	agent := ""
+	if s, ok := m.session(); ok {
+		agent = s.agent
+	} else if m.setupSt != nil {
+		agent = m.setupSt.Default.Agent
+	}
+	agent, _, _ = strings.Cut(strings.TrimPrefix(agent, "acp:"), "/")
+	if model == "" && m.context != nil {
+		model = m.context.Model
+	}
+	window = m.modelLists[agent].Window(model)
+	if m.context != nil {
+		if m.context.Model == model || m.context.Model == "" {
+			if m.context.Window > 0 {
+				window = m.context.Window
+			}
+			return model, m.context.Used, window, m.context.Estimated
+		}
+		return model, 0, window, false
+	}
+	return model, m.ctx[m.current], window, false
+}
+
+func (m chatView) contextIndicator() string {
+	model, used, window, estimated := m.activeContext()
+	count := kTokUp(used)
+	if estimated {
+		count = "~" + count
+	}
+	switch {
+	case used > 0 && window > 0:
+		return fmt.Sprintf("context %s/%s (%d%%)", count, kTokUp(window), (used*100+window/2)/window)
+	case used > 0:
+		return "context " + count + " · window unknown"
+	case window > 0:
+		return "context " + kTokUp(window) + " window"
+	case m.current != "" || model != "":
+		return "context window unknown"
+	default:
+		return ""
+	}
+}
+
+func (m chatView) cacheIndicator() string {
+	if m.current == "" {
+		return ""
+	}
+	u := m.turnCache[m.current]
+	hit, known := u.CacheHitRate()
+	if !known {
+		return "cache unavailable"
+	}
+	label := fmt.Sprintf("cache %.1f%%", hit)
+	if u.CacheExpiresAt == nil {
+		return label + " · TTL unknown"
+	}
+	left := u.CacheExpiresAt.Sub(m.clockNow())
+	if left <= 0 {
+		return label + " · TTL unknown"
+	}
+	minutes := int((left + time.Minute - 1) / time.Minute)
+	mark := "~"
+	if u.CacheExpiryMinimum {
+		mark = "≥"
+		minutes = max(int(left/time.Minute), 0)
+	}
+	if minutes == 0 {
+		return label + " · <1m minimum left"
+	}
+	return fmt.Sprintf("%s · %s%dm left", label, mark, minutes)
+}
+
 func (m chatView) contextBox(screen []string, w, h int) []string {
 	t := m.th
 	bw := max(min(80, w-8), min(w, 40))
@@ -75,15 +151,7 @@ func (m chatView) contextBox(screen []string, w, h int) []string {
 		out = append(out, row("  "+t.Fg(t.Muted).Render("reading context…")), row(""))
 		return m.overBox(screen, out, w)
 	}
-	model := r.Model
-	if model == "" {
-		model = m.curModel()
-	}
-	window := r.Window
-	if window <= 0 {
-		window = usage.ContextWindow(model)
-	}
-	used := r.Used
+	model, used, window, _ := m.activeContext()
 	if used > 0 && window > 0 {
 		pct := int((used*100 + window/2) / window)
 		out = append(out, row(fmt.Sprintf("  %s of %s tokens   %d%%", kTokUp(used), kTokUp(window), pct)))

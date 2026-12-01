@@ -172,6 +172,29 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 		if json.Unmarshal(data, &g) == nil {
 			m.goalSeen(id, g.Goal, g.State)
 		}
+	case daemon.KindSessionModel:
+		var change struct{ Model, Effort string }
+		if json.Unmarshal(data, &change) == nil {
+			for i := range m.sessions {
+				if s := &m.sessions[i]; s.id == id {
+					if s.model != change.Model {
+						m.clearModelContext(id)
+					}
+					s.model, s.effort = change.Model, change.Effort
+					break
+				}
+			}
+		}
+		return true
+	case daemon.KindSessionCache:
+		var u usage.Usage
+		if json.Unmarshal(data, &u) == nil {
+			if m.turnCache == nil {
+				m.turnCache = map[string]usage.Usage{}
+			}
+			m.turnCache[id] = u
+		}
+		return true
 	case daemon.KindSessionContext:
 		var report usage.ContextReport
 		if json.Unmarshal(data, &report) == nil {
@@ -343,10 +366,22 @@ func (m chatView) lastText(id string) string {
 	return ""
 }
 
+func (m *chatView) clearModelContext(id string) {
+	delete(m.ctx, id)
+	delete(m.turnCache, id)
+	delete(m.contexts, id)
+	if m.current == id {
+		m.context = nil
+	}
+}
+
 func (m *chatView) meta(id string, s api.Session) {
 	m.track(id, s.Status)
 	for i := range m.sessions {
 		if m.sessions[i].id == id {
+			if m.sessions[i].model != s.Model {
+				m.clearModelContext(id)
+			}
 			m.sessions[i].title, m.sessions[i].agent, m.sessions[i].model, m.sessions[i].effort = s.Title, s.Agent, s.Model, s.Effort
 			if s.Dir != "" {
 				m.sessions[i].dir = s.Dir

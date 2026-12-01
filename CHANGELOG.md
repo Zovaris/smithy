@@ -23,6 +23,7 @@ part above `### Details`.
 
 - `/compact` summarizes older context in the current session. Turn on automatic compaction in `/config` to summarize at 90% of the model’s context window by default. The full conversation stays available.
 - `/context` shows model window, usage, and estimated context breakdown where available. Turn on the context breakdown in the chat sidebar settings to keep it visible.
+- The chat composer shows context usage and the last turn’s cache hit rate. It also shows remaining cache time when it can be estimated. The model picker shows known context limits.
 
 - Explicit ACP runs can use Smithy MCP tools and enabled external servers. Claude Code can filter tools from HTTPS servers that work without sign-in.
 
@@ -119,7 +120,7 @@ part above `### Details`.
 
 ### Details
 
-- Session compaction stores a continuation summary separately from the transcript. `session.auto_compact_bytes` sets the estimated context size that triggers automatic compaction.
+- Session compaction stores a continuation summary separately from the transcript. `session.auto_compact_percent` uses the active model’s window, preferring context limits from cached model catalogs. Cache hit rates use provider-reported input counts across the turn, and countdowns use observed requests and supported provider retention policies.
 
 - MCP tool settings apply to both listing and dispatch. External servers are added disabled and loaded from user configuration for supported CLI runs.
 
