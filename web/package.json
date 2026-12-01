@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@zovaris/sephiro": "1.5.0",
-    "preact": "11.2.0"
+    "preact": "11.2.0",
+    "wouter-preact": "3.13.0"
   },
   "devDependencies": {
     "@preact/preset-vite": "2.10.6",

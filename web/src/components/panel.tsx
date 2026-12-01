@@ -5,7 +5,7 @@ import { count, stats, usd } from "../lib/stats";
 import { agentName, kindOf, open, sessions, tree, type Sess, type Store } from "../lib/store";
 import { split, St } from "./ui";
 import { useEffect, useState } from "preact/hooks";
-import { loadTend, tendRows, type TendList } from "../lib/tend";
+import { loadTend, MODES, setMode, tendRows, type TendList } from "../lib/tend";
 import { SessionLinks } from "./links";
 
 // Tend is /tend beside every page: tend.daemon's mode and each session's or batch item's PR.
@@ -21,10 +21,17 @@ function Tend({ store }: { store: Store }) {
   const rows = l ? tendRows(l) : [];
   return (
     <section aria-label="Tend" id="tend">
-      <h2>Tend<span class="sp" /><span class="mono t3">tend.daemon {l?.mode ?? "…"}</span></h2>
+      <h2>Tend<span class="sp" />
+        <span class="seg xs" role="radiogroup" aria-label="Tend mode">
+          {MODES.map((m) => (
+            <button role="radio" aria-checked={l?.mode === m.id} class={l?.mode === m.id ? "on" : ""} title={m.title} disabled={!l}
+              onClick={() => l && setMode(m.id).then(() => set({ ...l, mode: m.id }), (e) => setErr(String((e as Error).message ?? e)))}>{m.label}</button>
+          ))}
+        </span>
+      </h2>
       <div class="card">
         {err && <p class="hint err">{err}</p>}
-        {l && !rows.length && <p class="hint">No warden batch or chat session has an open PR to tend. <code>/set tend.daemon off|watch|fix</code></p>}
+        {l && !rows.length && <p class="hint">No open PRs to tend.</p>}
         {rows.map((r) => {
           const s = r.session ? store.sessions[r.session] : undefined;
           return (

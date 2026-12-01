@@ -22,3 +22,13 @@ export function tendRows(l: TendList): TendRow[] {
     return { from: p.batch ? p.batch + "/" + p.item : "session " + (p.session ?? ""), session: p.batch ? undefined : p.session, status: p.status, tone, url: p.url, label: n ? "#" + n[1] : p.url, hint };
   });
 }
+
+export const MODES = [
+  { id: "off", label: "Off", title: "Off: smithy leaves your PRs alone." },
+  { id: "watch", label: "Watch", title: "Watch: smithy checks your PRs and tells you when one goes red or conflicts." },
+  { id: "fix", label: "Fix", title: "Fix: smithy also starts a session to make a red or conflicting PR green." },
+] as const;
+
+export async function setMode(m: string, put: (k: string, v: string) => Promise<unknown> = (k, v) => import("./actions").then((a) => a.setSetting(k, v))) {
+  await put("tend.daemon", m);
+}

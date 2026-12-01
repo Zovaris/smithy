@@ -108,6 +108,10 @@ Desktop:
 ```
 Phone: header, tab chips scroll sideways, transcript, ask panel and input docked to the bottom.
 
+The right side panel docks from 1280px and folds away with the panel button at the end of the
+header or `⌥P`; the choice is kept per browser (`smithy.rail` in localStorage, default open).
+Under 1280px it is hidden and opens as a sheet from the header.
+
 Side panel in a session, top down: `Sessions` (the parent `↑`, this session on a rail, each
 sub-session `└`; hidden without family), `Context` (one accent bar of the window, `used of window`
 with the share, cache, spent; `details` opens `/context`), `Branch` (uncommitted `+a −r · N files`,
@@ -119,9 +123,22 @@ The composer shows `12% ctx · cache 85%` right of the chips in muted mono; unkn
 out. `/context` is a dialog: `used of window` and the share, a one-hue bar of the window where only
 the largest category is accent (the others two muted shades, free space the focus tier), then
 Model, Cache hit and one row per category with tokens and % of the window; empty rows hide.
+Left sidebar, compact (the default): a 48px icon rail with the brand mark and the pages (Decisions …
+Schedules; each a 36px icon with a tooltip `Board (⌥4)`, an aria-label and the Decisions count as a
+corner badge), beside a panel with New session and the sessions, one line each (title, status mark,
+age), grouped Running then Recent when something runs; only the list scrolls, the footer (live,
+sidebar mode, `⌘K`, theme) stays pinned. Full: brand, New session, the pages with labels, then the
+same list with two-line rows. The mode is Settings → Sidebar or the footer button, kept per browser
+(`smithy.sidebar`).
 The left list hides archived sessions; `Archived N` switches to them; each row's `Archive` /
 `Unarchive` shows on hover (always on touch). The new-session page lists five recent sessions by
 last activity, this project's first, others with their project name.
+
+Content width: one token, `--w-content` (1280px), for the conversation, composer, new session and
+every page (Decisions, Agents, Board, Bench, Settings, Workflows, Schedules), centred with 16px
+gutters. In the chat, prose and your own messages stop at 76ch so lines stay readable; code blocks,
+tool rows and diffs use the full width. The Board's columns (Sephiro TaskBoard, at least 240px
+each) scroll sideways when they do not fit.
 
 ## Elevation & Depth
 
@@ -139,6 +156,20 @@ row; it marks a state (you, focus), so it is not decoration.
 Dialog open/close and value changes use a spring with no bounce, ~180ms, opacity and transform only;
 never `transition: all`. Spinner is the braille set at 80ms (CSS `content` frames, 1em, line-height 1). `prefers-reduced-motion` or
 `ui.reduce_motion`: no motion, a still spinner frame plus the word "working". Motion never delays input.
+
+Loading: a page that is still reading shows a skeleton of its own shape (list: cards of two lines;
+Board: four columns of cards; Settings: label over field) in the raised tier, only after 150ms so a
+fast load shows nothing; a 1.6s opacity shimmer runs only under `prefers-reduced-motion: no-preference`.
+It sits in the main column, so it arrives with the view transition. An error replaces it with text.
+
+Navigation reads wouter's hash location (`useHashLocation`; routes `#/new`, `#/s/<id>`, `#/<page>`).
+Only page-to-page navigation (Board → Bench, New session → Settings) runs inside
+`document.startViewTransition`, and only the main column (`view-transition-name: main`) takes part:
+it fades out in 90ms and in over 140ms after a 60ms delay, ease-out, no movement. Opening or
+switching a session never uses a view transition: it is instant, and only the message list fades in
+over 100ms. The root (sidebar, rail, header) does not animate and the sidebar is
+`view-transition-name: none`, so its highlight switches at once. No support or reduced motion: the
+view swaps at once. Back/forward too.
 
 ## Voice & Content
 
@@ -178,3 +209,24 @@ Data views have loading, empty and error states.
 
 `bun` checks in `web/`, then Playwright screenshots at 390px and 1280px, in steel and one other theme,
 light and dark. If this doc and the screenshots disagree, update the doc.
+
+## Agent marks
+
+A chat avatar shows the harness's mark: one monochrome path in `currentColor` (no brand colours),
+from `web/src/components/marks.tsx`, a lazy chunk; until it loads, and for a harness without a mark
+(pi, dsh, anything new), the two-letter badge stays. The TUI keeps the agent's name: it has no text
+equivalent.
+
+| Harness | Mark | Source | License |
+|---|---|---|---|
+| claude | Claude | Simple Icons 16.39.0 `claude` | CC0-1.0 |
+| codex | Codex | LobeHub icons-static-svg 1.107.0 `codex` | MIT |
+| opencode | opencode | Simple Icons 16.39.0 `opencode` | CC0-1.0 |
+| agy | Antigravity | LobeHub icons-static-svg 1.107.0 `antigravity` | MIT |
+| copilot | GitHub Copilot | Simple Icons 16.39.0 `githubcopilot` | CC0-1.0 |
+| grok | Grok | LobeHub icons-static-svg 1.107.0 `grok` | MIT |
+| cursor | Cursor | Simple Icons 16.39.0 `cursor` | CC0-1.0 |
+
+LobeHub icons are MIT (github.com/lobehub/lobe-icons). The marks are trademarks of their owners and
+only name the harness a session runs on.
+

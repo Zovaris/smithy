@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { tendRows } from "./tend";
+import { describe, expect, it, vi } from "vitest";
+import { MODES, setMode, tendRows } from "./tend";
 
 describe("tendRows", () => {
   it("names each PR's session or batch item, its status and tend's next step, like the TUI's /tend", () => {
@@ -19,5 +19,17 @@ describe("tendRows", () => {
   });
   it("has no rows when nothing is tended", () => {
     expect(tendRows({ mode: "off", prs: [] })).toEqual([]);
+  });
+});
+
+describe("tend mode control", () => {
+  it("offers off, watch and fix, each with a plain title", () => {
+    expect(MODES.map((m) => m.id)).toEqual(["off", "watch", "fix"]);
+    for (const m of MODES) expect(m.title.length).toBeGreaterThan(10);
+  });
+  it("sets tend.daemon through the settings API", async () => {
+    const put = vi.fn(async () => ({}));
+    await setMode("watch", put);
+    expect(put).toHaveBeenCalledWith("tend.daemon", "watch");
   });
 });

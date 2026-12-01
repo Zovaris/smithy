@@ -10,6 +10,7 @@ import { recent } from "../../lib/recent";
 import { St } from "../../components/ui";
 import { choice, isDefault, type Ready, type Setup } from "../../lib/setup";
 import { agentName, ago, type Sess } from "../../lib/store";
+import { Skeleton } from "../../components/skeleton";
 
 const STARTERS: Record<string, string> = {
   smelt: "Fix the failing CI on this branch",
@@ -137,7 +138,7 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
           <div>
             <div class="lbl">Agent<span class="sp" />{missing > 0 && <a class="t3" href="#/agents">{missing} not set up</a>}</div>
             <div class="card pick" role="radiogroup" aria-label="Agent">
-              {!setup && <p class="hint">Reading the agents…</p>}
+              {!setup && <Skeleton shape="list" label="Reading the agents" page={false} />}
               {setup && !ready.length && <p class="hint">No agent is set up. <a href="#/agents">See how to add one</a>.</p>}
               {ready.map((r) => (
                 <div class={"row1" + (pick === r.name ? " on" : "")} role="radio" aria-checked={pick === r.name} tabIndex={0}

@@ -11,10 +11,11 @@ import { Anvil, I } from "./components/icons";
 import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
 import { telemetry, type Report } from "./lib/context";
 import { clock, headerLine } from "./lib/parity";
-import { go, href, PAGES, type Page, useView } from "./lib/router";
-import { agentName, ago, open, sessions as list, type Sess } from "./lib/store";
+import { follow, go, href, PAGES, type Page, useView, type View } from "./lib/router";
+import { agentName, ago, groupSessions, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, toggleTheme, current, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
+import { pref, setPref, sidebarMode, usePref } from "./lib/prefs";
 import type { Info } from "./components/info";
 import type { Detail } from "./lib/detail";
 
@@ -79,48 +80,69 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
 }) {
   const [mode, setMode] = useState(current);
   const [arch, setArch] = useState(false);
+  const compact = sidebarMode(usePref("sidebar", "compact")) === "compact";
   const shown = ss.filter((s) => !s.archived === !arch);
   const archived = ss.length - ss.filter((s) => !s.archived).length;
-  return (
-    <aside class={"side" + (sheet ? " sheet" : "")} aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
-      <div class="grab" />
-      <div class="brand">
-        <Anvil />smithy<span class="sp" />
-        <button class="icon s" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={sheet ? onClose : onCollapse}><I n="panel" /></button>
-      </div>
-      <a class="newbtn" href="#/new" aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></a>
+  const g = groupSessions(shown);
+  const row = (s: Sess) => (
+    <div class="sessrow">
+      <a class="sess" href={href({ name: "session", id: s.id })} onClick={(e) => follow(e, { name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
+        <span class="t">{s.title}</span>
+        <span class="s"><St s={s.status} /><span>{compact || s.status === "done" || s.status === "failed" ? ago(s.active || s.updated) : agentName(s.agent)}</span></span>
+      </a>
+      <button class="lnk arch" onClick={() => archiveSession(s.id, !s.archived).catch(() => {})} aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}>{s.archived ? "Unarchive" : "Archive"}</button>
+    </div>
+  );
+  const sub = (label: string, list: Sess[]) => !!list.length && <>{!arch && !!g.running.length && <h5>{label}</h5>}{list.map(row)}</>;
+  const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></a>;
+  const pages = (
+    <nav class="nav" aria-label="Pages">
+      {!sheet && compact && <span class="mark-top"><Anvil /></span>}
+      {PAGES.map((p) => (
+        <a href={"#/" + p.id} onClick={(e) => follow(e, { name: p.id } as View)} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}
+          aria-label={p.label} title={p.label + " (⌥" + p.key + ")"}>
+          <I n={ICON[p.id]} /><span class="nl">{p.label}</span>
+          {p.id === "decisions" && pending > 0 && <span class="n">{pending}</span>}
+        </a>
+      ))}
+    </nav>
+  );
+  const list = (
+    <div class="side-list">
       <div class="grp">
         <h4><I n="server" sm />{arch ? "Archived" : host()}<span class="sp" /><span class="mono">{shown.length}</span>
           {(!!archived || arch) && <button class="lnk" aria-pressed={arch} onClick={() => setArch(!arch)}>{arch ? "Show active" : `Archived ${archived}`}</button>}
         </h4>
         {!shown.length && <p class="muted-empty">{arch ? "No archived sessions." : "No sessions yet."}</p>}
-        {shown.map((s) => (
-          <div class="sessrow">
-            <a class="sess" href={href({ name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
-              <span class="t">{s.title}</span>
-              <span class="s"><St s={s.status} /><span>{s.status === "done" || s.status === "failed" ? ago(s.active || s.updated) : agentName(s.agent)}</span></span>
-            </a>
-            <button class="lnk arch" onClick={() => archiveSession(s.id, !s.archived).catch(() => {})} aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}>{s.archived ? "Unarchive" : "Archive"}</button>
-          </div>
-        ))}
+        {sub("Running", g.running)}
+        {sub("Recent", g.recent)}
       </div>
       <Suspense fallback={null}><SideServers /></Suspense>
-      <nav class="nav" aria-label="Pages">
-        {PAGES.map((p) => (
-          <a href={"#/" + p.id} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}>
-            <I n={ICON[p.id]} />{p.label}
-            {p.id === "decisions" && pending > 0 && <span class="n">{pending}</span>}
-          </a>
-        ))}
-      </nav>
-      <div class="foot">
-        <span class={"st conn " + (conn === "connected" ? "done" : "need")}>{conn === "connected" ? "live" : conn}</span>
-        <span class="sp" />
-        <button class="pill" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><kbd>⌘K</kbd></button>
-        <button class="icon" aria-label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => setMode(toggleTheme())}>
-          <I n={mode === "dark" ? "sun" : "moon"} />
-        </button>
-      </div>
+    </div>
+  );
+  const foot = (
+    <div class="foot">
+      <span class={"st conn " + (conn === "connected" ? "done" : "need")}>{conn === "connected" ? "live" : conn}</span>
+      <span class="sp" />
+      <button class="icon s" aria-label={compact ? "Full sidebar" : "Compact sidebar"} title={compact ? "Full sidebar" : "Compact sidebar"} aria-pressed={compact}
+        onClick={() => setPref("sidebar", compact ? "full" : "compact")}><I n="layers" /></button>
+      <button class="pill" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><kbd>⌘K</kbd></button>
+      <button class="icon" aria-label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => setMode(toggleTheme())}>
+        <I n={mode === "dark" ? "sun" : "moon"} />
+      </button>
+    </div>
+  );
+  const head = (
+    <div class="brand">
+      {!compact && <Anvil />}{compact ? "Sessions" : "smithy"}<span class="sp" />
+      <button class="icon s" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={sheet ? onClose : onCollapse}><I n="panel" /></button>
+    </div>
+  );
+  const full = <>{head}{newBtn}{pages}{list}{foot}</>;
+  return (
+    <aside class={"side" + (sheet ? " sheet" : "") + (compact ? " compact" : "")} aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
+      <div class="grab" />
+      {compact ? <>{pages}<div class="side-main">{head}{newBtn}{list}{foot}</div></> : full}
     </aside>
   );
 }
@@ -148,6 +170,8 @@ function App() {
   const [palUsed, setPalUsed] = useState(false);
   const [sheet, setSheet] = useState<"" | "side" | "rail">("");
   const [collapsed, setCollapsed] = useState(false);
+  const [railOn, setRailOn] = useState(() => pref("rail", "open") !== "closed");
+  const toggleRail = () => setRailOn((o) => (setPref("rail", o ? "closed" : "open"), !o));
   const [notes, setNotes] = useState<Record<string, Comment[]>>({});
   const [info, setInfo] = useState<Info | null>(null);
   const [detail, setDetail] = useState<Detail>("expandable");
@@ -178,7 +202,7 @@ function App() {
     api("/v1/state").then((r) => (r.ok ? r.json() : null)).then((x) => x?.version && setVersion(x.version)).catch(() => {});
     loadAccent(api).then(setAccent).catch(() => {});
     if (!location.hash.replace(/^#\/?/, ""))
-      api("/v1/setup").then((r) => (r.ok ? r.json() : null)).then((x) => x && !x.chosen && (location.hash = "#/setup")).catch(() => {});
+      api("/v1/setup").then((r) => (r.ok ? r.json() : null)).then((x) => x && !x.chosen && go({ name: "setup" })).catch(() => {});
   }, [auth.state]);
   useEffect(() => (setSheet(""), setNote(""), setPal(false)), [v]);
 
@@ -197,6 +221,10 @@ function App() {
         if (e.code === "KeyN") {
           e.preventDefault();
           go({ name: "new" });
+        }
+        if (e.code === "KeyP") {
+          e.preventDefault();
+          toggleRail();
         }
         const p = PAGES.find((x) => "Digit" + x.key === e.code);
         if (p) {
@@ -246,7 +274,7 @@ function App() {
   else if (v.name === "session")
     center = s ? (
       <>
-        <Conversation s={s} detail={detail} items={l.store.convo[s.id] ?? []} decisions={decs} loose={s.status === "working" || s.status === "needs_you" ? pend.filter((d) => !d.session) : []}
+        <Conversation key={s.id} s={s} detail={detail} items={l.store.convo[s.id] ?? []} decisions={decs} loose={s.status === "working" || s.status === "needs_you" ? pend.filter((d) => !d.session) : []}
           extra={[<Suspense fallback={null}><Refined s={s} items={l.store.convo[s.id]} /></Suspense>]} />
         <Composer
           placeholder={`Reply to ${agentName(s.agent)}`}
@@ -287,7 +315,7 @@ function App() {
   }
 
   return (
-    <div class={"app" + (rail ? " with-rail" : "") + (collapsed ? " collapsed" : "")}>
+    <div class={"app" + (rail && railOn ? " with-rail" : "") + (collapsed ? " collapsed" : "")}>
       <a class="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}>Skip to content</a>
       <header class="top">
         <button class="icon" aria-label="Sessions" onClick={() => setSheet("side")}><I n="menu" /></button>
@@ -314,6 +342,10 @@ function App() {
             <button class="btn sm" onClick={() => stopSession(s.id).catch(() => {})}>Stop<kbd>esc</kbd></button>
           )}
           <span class="mono t3 clock" aria-label="Time">{now}</span>
+          {rail && (
+            <button class="icon s rail-toggle" aria-label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (⌥P)"}
+              aria-pressed={railOn} aria-keyshortcuts="Alt+P" onClick={toggleRail}><I n="panel" /></button>
+          )}
         </div>
         {center}
       </main>
