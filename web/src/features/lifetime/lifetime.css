@@ -1,0 +1,26 @@
+.lifetime { display: grid; gap: 16px; container-type: inline-size; }
+.life-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.life-stats .sph-stat { padding: 12px; }
+.life-stats .sph-stat__value { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.life-heat { padding: 12px; display: grid; gap: 8px; }
+.life-heat p { margin: 0; }
+.lifetime .sph-metric-table tr:last-child { font-weight: 600; }
+@container (max-width: 960px) { .life-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 480px) { .life-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.life-week { width: 100%; }
+.heat { --cell: 10px; --gap: 3px; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 4px; overflow-x: auto; }
+.heat-months { grid-column: 2; display: grid; grid-template-columns: repeat(var(--weeks), calc(var(--cell) + var(--gap))); font: 10px var(--sph-font-mono, ui-monospace, monospace); color: var(--t-text-3); height: 12px; }
+.heat-days { grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(7, var(--cell)); row-gap: var(--gap); font: 10px var(--sph-font-mono, ui-monospace, monospace); color: var(--t-text-3); line-height: var(--cell); }
+.heat-grid { grid-column: 2; grid-row: 2; display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, var(--cell)); grid-auto-columns: var(--cell); gap: var(--gap); width: max-content; }
+.heat-cell { width: var(--cell); height: var(--cell); padding: 0; border: 0; border-radius: 0; cursor: pointer; background: color-mix(in srgb, var(--t-text) 9%, var(--t-card)); }
+.heat-cell[data-level="1"] { background: color-mix(in srgb, var(--t-ember) 32%, var(--t-card)); }
+.heat-cell[data-level="2"] { background: color-mix(in srgb, var(--t-ember) 55%, var(--t-card)); }
+.heat-cell[data-level="3"] { background: color-mix(in srgb, var(--t-ember) 78%, var(--t-card)); }
+.heat-cell[data-level="4"] { background: var(--t-ember); }
+.heat-cell:hover, .heat-cell[aria-selected="true"] { outline: 1px solid var(--t-text); outline-offset: 1px; }
+.heat-cell:focus-visible { outline: 2px solid var(--t-ember); outline-offset: 1px; }
+.heat-detail { grid-column: 1 / -1; margin: 4px 0 0; color: var(--t-text); font-variant-numeric: tabular-nums; min-height: 1.5em; }
+.heat-legend { grid-column: 1 / -1; display: flex; align-items: center; gap: 3px; justify-content: flex-end; font-size: 11px; }
+.heat-legend .heat-cell { cursor: default; }
+.heat-legend .heat-cell:hover { outline: none; }
+.heat-legend .t3 { padding-inline: 4px; }
