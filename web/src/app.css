@@ -135,7 +135,7 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .newbtn:hover { background: var(--t-raised); }
 .newbtn kbd { margin-left: auto; }
 .grp { margin-top: 0; }
-.grp h4 { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--t-text-3); padding: 0 10px 8px; }
+.grp h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--t-text-3); padding: 0 10px 8px; }
 .grp h4 .mono { font-size: 11px; }
 .sess { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 0; font-size: 13px; text-decoration: none; }
 .sess + .sess { margin-top: 2px; }
@@ -328,9 +328,16 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .tele { font-size: 12px; color: var(--t-text-3); white-space: nowrap; }
 .sessrow { position: relative; }
 .sessrow + .sessrow { margin-top: 2px; }
-.sessrow .arch { position: absolute; right: 8px; top: 8px; opacity: 0; }
-.sessrow:hover .arch, .sessrow .arch:focus-visible { opacity: 1; }
-@media (hover: none) { .sessrow .arch { opacity: 1; } }
+/* Archive: a small icon button over the row's right edge, shown on hover or keyboard focus; in the
+   compact layout it takes the age's place (the age hides, nothing moves). Always shown on touch. */
+.arch { position: absolute; right: 6px; bottom: 7px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 0; color: var(--t-text-3); opacity: 0; }
+.arch:hover { background: var(--t-raised); color: var(--t-text); }
+.arch:active { background: var(--t-line); }
+.sessrow:hover .arch, .sessrow:focus-within .arch { opacity: 1; }
+.compact .sessrow:hover .age, .compact .sessrow:focus-within .age { visibility: hidden; }
+@media (hover: none) { .sessrow .arch { opacity: 1; } .compact .sessrow .age { visibility: hidden; } }
+.toast { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--t-text); color: var(--t-bg); font-size: 13px; box-shadow: var(--sph-shadow-popover); animation: fade .15s ease-out; }
+.toast .lnk { color: inherit; text-decoration: underline; }
 
 /* View transitions on navigation: only the main column fades: out in 90ms, in over 140ms after 60ms, ease-out, so the pages barely overlap.
    The root (sidebar, rail, header) does not animate, so the sidebar highlight switches at once.
@@ -354,7 +361,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .compact .sess .s { flex: none; }
 .compact .sess .st { font-size: 0; gap: 0; }
 .compact .sess .st::before { font-size: 12px; }
-.compact .sessrow .arch { top: 50%; transform: translateY(-50%); background: var(--t-side); }
+.compact .sessrow .arch { bottom: auto; top: 50%; transform: translateY(-50%); }
 @media (min-width: 1024px) {
   .side.compact { display: grid; grid-template-columns: 48px minmax(0, 1fr); padding: 0; }
   .compact .nav { margin: 0; padding: 10px 6px; gap: 4px; align-items: center; border-right: 1px solid var(--t-line); overflow: auto; }

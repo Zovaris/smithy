@@ -43,3 +43,20 @@ describe("session switch", () => {
     expect(app).toMatch(/\.conv \{ animation: fade \.1s ease-out; \}/);
   });
 });
+
+describe("archive button", () => {
+  it("is an icon button with a tooltip and the session's name", () => {
+    expect(main).toContain('<I n="archive"');
+    expect(main).toContain('title={s.archived ? "Unarchive" : "Archive"}');
+    expect(main).toContain('aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}');
+  });
+  it("shows on hover or focus in place of the age, always on touch", () => {
+    expect(app).toMatch(/\.sessrow:hover \.arch, \.sessrow:focus-within \.arch \{[^}]*opacity: 1/);
+    expect(app).toMatch(/\.compact \.sessrow:hover \.age, \.compact \.sessrow:focus-within \.age \{ visibility: hidden; \}/);
+    expect(app).toMatch(/@media \(hover: none\) \{[^}]*\.sessrow \.arch \{[^}]*opacity: 1/);
+    expect(rule(".arch:hover")).toContain("var(--t-raised)");
+  });
+  it("offers Undo in a toast after archiving", () => {
+    expect(main).toMatch(/Archived · <button[^>]*>Undo<\/button>|>Archived<\/span>.*Undo/s);
+  });
+});

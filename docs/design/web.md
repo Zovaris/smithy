@@ -130,8 +130,10 @@ age), grouped Running then Recent when something runs; only the list scrolls, th
 sidebar mode, `⌘K`, theme) stays pinned. Full: brand, New session, the pages with labels, then the
 same list with two-line rows. The mode is Settings → Sidebar or the footer button, kept per browser
 (`smithy.sidebar`).
-The left list hides archived sessions; `Archived N` switches to them; each row's `Archive` /
-`Unarchive` shows on hover (always on touch). The new-session page lists five recent sessions by
+The left list hides archived sessions; `Archived N` switches to them; each row's archive icon
+button (22px, tooltip `Archive`, aria-label `Archive <title>`, raised background on hover) shows on
+hover or keyboard focus, in compact rows in place of the age, always on touch; archiving shows an
+`Archived · Undo` toast for 5s. The new-session page lists five recent sessions by
 last activity, this project's first, others with their project name.
 
 Content width: one token, `--w-content` (1280px), for the conversation, composer, new session and
