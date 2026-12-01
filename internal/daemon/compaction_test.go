@@ -5,6 +5,7 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"github.com/Zovaris/smithy/internal/limits"
 	"os"
 	"path/filepath"
 	"strings"
@@ -121,6 +122,7 @@ func TestDoCompactFailureRetainsPreviousSummary(t *testing.T) {
 }
 
 func TestAutoCompactionUsesOptInAndThreshold(t *testing.T) {
+	limits.Fake(t, limits.TestCatalog)
 	sv, _ := compactionTestServer(t)
 	cfg := filepath.Join(t.TempDir(), "config.json")
 	t.Setenv("SMITHY_CONFIG", cfg)

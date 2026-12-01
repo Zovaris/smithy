@@ -8,11 +8,13 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/internal/daemon"
+	"github.com/Zovaris/smithy/internal/limits"
 	"github.com/Zovaris/smithy/internal/usage"
 	"github.com/charmbracelet/x/ansi"
 )
 
 func TestComposerTelemetrySitsRightOfTheChips(t *testing.T) {
+	limits.Fake(t, limits.TestCatalog)
 	m := layoutView(140)
 	m.ctx = map[string]int64{"s1": 56400}
 	busEv(t, &m, daemon.KindSessionCache, "s1", usage.Usage{Input: 870, CacheRead: 130, CacheReadKnown: true})

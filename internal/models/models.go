@@ -22,7 +22,7 @@ import (
 	"github.com/Zovaris/smithy/internal/acp"
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/apiloop"
-	"github.com/Zovaris/smithy/internal/usage"
+	"github.com/Zovaris/smithy/internal/limits"
 )
 
 // Model is one model an agent can run. Default marks the one it starts with when none is given;
@@ -36,11 +36,13 @@ type Model struct {
 	OutPerM       *float64 `json:"out_per_m,omitempty"`
 }
 
-func (m Model) Window() int64 {
+// Window is m's context window when agent runs it: the source's own figure, else the model
+// catalogs' (internal/limits); 0 when unknown.
+func (m Model) Window(agent string) int64 {
 	if m.ContextWindow > 0 {
 		return m.ContextWindow
 	}
-	return usage.ContextWindow(m.ID)
+	return limits.Context(agent, m.ID)
 }
 
 // List is an agent's models, the default first, where they came from and when.
@@ -54,9 +56,9 @@ type List struct {
 
 func (l List) Window(id string) int64 {
 	if i := slices.IndexFunc(l.Models, func(m Model) bool { return m.ID == id }); i >= 0 {
-		return l.Models[i].Window()
+		return l.Models[i].Window(l.Agent)
 	}
-	return usage.ContextWindow(id)
+	return limits.Context(l.Agent, id)
 }
 
 // MaxAge is how long a cached list is used before it is fetched again.
