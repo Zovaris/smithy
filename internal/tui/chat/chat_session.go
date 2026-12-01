@@ -153,6 +153,12 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 	case daemon.KindSessionStarted:
 		var s api.Session
 		if json.Unmarshal(data, &s) == nil {
+			if s.Created.IsZero() {
+				s.Created = m.evAt
+			}
+			if s.Active.IsZero() {
+				s.Active = s.Created
+			}
 			m.meta(id, s)
 		}
 	case daemon.KindSessionLinks:
@@ -263,6 +269,7 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 		if json.Unmarshal(data, &d) != nil || strings.TrimSpace(d.Text) == "" {
 			return true
 		}
+		m.touch(id)
 		if d.Role == "user" && strings.HasPrefix(d.By, "session:") {
 			if !strings.HasPrefix(d.Text, "Message from session ") {
 				m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " started by " + strings.TrimPrefix(d.By, "session:") + ": " + kit.Clean(d.Text)})
@@ -418,6 +425,22 @@ func (m *chatView) meta(id string, s api.Session) {
 			if !s.Created.IsZero() {
 				m.sessions[i].since = s.Created
 			}
+			if !s.Active.IsZero() {
+				m.sessions[i].active = s.Active
+			}
+		}
+	}
+}
+
+// touch moves session id's last activity to the event being applied.
+func (m *chatView) touch(id string) {
+	at := m.evAt
+	if at.IsZero() {
+		at = time.Now()
+	}
+	for i := range m.sessions {
+		if m.sessions[i].id == id && at.After(m.sessions[i].active) {
+			m.sessions[i].active = at
 		}
 	}
 }

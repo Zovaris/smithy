@@ -76,6 +76,7 @@ type chatSession struct {
 	links                    *api.SessionLinks
 	changes                  *api.SessionChanges
 	since, turn              time.Time
+	active                   time.Time // last turn or message, from the daemon's Active
 }
 
 // chatDecidedMsg is the result of posting an answer to /v1/decisions.
