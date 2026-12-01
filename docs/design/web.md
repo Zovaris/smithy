@@ -108,6 +108,10 @@ Desktop:
 ```
 Phone: header, tab chips scroll sideways, transcript, ask panel and input docked to the bottom.
 
+The right side panel docks from 1280px and folds away with the panel button at the end of the
+header or `⌥P`; the choice is kept per browser (`smithy.rail` in localStorage, default open).
+Under 1280px it is hidden and opens as a sheet from the header.
+
 Side panel in a session, top down: `Sessions` (the parent `↑`, this session on a rail, each
 sub-session `└`; hidden without family), `Context` (one accent bar of the window, `used of window`
 with the share, cache, spent; `details` opens `/context`), `Branch` (uncommitted `+a −r · N files`,

@@ -15,6 +15,7 @@ import { follow, go, href, PAGES, type Page, useView, type View } from "./lib/ro
 import { agentName, ago, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, toggleTheme, current, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
+import { pref, setPref } from "./lib/prefs";
 import type { Info } from "./components/info";
 import type { Detail } from "./lib/detail";
 
@@ -150,6 +151,8 @@ function App() {
   const [palUsed, setPalUsed] = useState(false);
   const [sheet, setSheet] = useState<"" | "side" | "rail">("");
   const [collapsed, setCollapsed] = useState(false);
+  const [railOn, setRailOn] = useState(() => pref("rail", "open") !== "closed");
+  const toggleRail = () => setRailOn((o) => (setPref("rail", o ? "closed" : "open"), !o));
   const [notes, setNotes] = useState<Record<string, Comment[]>>({});
   const [info, setInfo] = useState<Info | null>(null);
   const [detail, setDetail] = useState<Detail>("expandable");
@@ -199,6 +202,10 @@ function App() {
         if (e.code === "KeyN") {
           e.preventDefault();
           go({ name: "new" });
+        }
+        if (e.code === "KeyP") {
+          e.preventDefault();
+          toggleRail();
         }
         const p = PAGES.find((x) => "Digit" + x.key === e.code);
         if (p) {
@@ -289,7 +296,7 @@ function App() {
   }
 
   return (
-    <div class={"app" + (rail ? " with-rail" : "") + (collapsed ? " collapsed" : "")}>
+    <div class={"app" + (rail && railOn ? " with-rail" : "") + (collapsed ? " collapsed" : "")}>
       <a class="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}>Skip to content</a>
       <header class="top">
         <button class="icon" aria-label="Sessions" onClick={() => setSheet("side")}><I n="menu" /></button>
@@ -316,6 +323,10 @@ function App() {
             <button class="btn sm" onClick={() => stopSession(s.id).catch(() => {})}>Stop<kbd>esc</kbd></button>
           )}
           <span class="mono t3 clock" aria-label="Time">{now}</span>
+          {rail && (
+            <button class="icon s rail-toggle" aria-label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (⌥P)"}
+              aria-pressed={railOn} aria-keyshortcuts="Alt+P" onClick={toggleRail}><I n="panel" /></button>
+          )}
         </div>
         {center}
       </main>
