@@ -118,23 +118,19 @@ func (sv *Server) takeCompactRequest(l *live) bool {
 }
 
 func (sv *Server) maybeAutoCompact(l *live) {
-	if config.Get("session.auto_compact", "false") != "true" {
-		return
-	}
-	budget, err := strconv.Atoi(config.Get("session.auto_compact_bytes", "32768"))
-	if err != nil || budget <= 0 {
-		return
-	}
 	sv.mu.Lock()
-	if l.compaction.State == "queued" || l.compaction.State == "running" || l.compaction.State == "failed" {
+	if l.stopped || l.compaction.State == "queued" || l.compaction.State == "running" || l.compaction.State == "failed" ||
+		completedHistoryEnd(l.history)-l.compaction.Through <= compactKeepExchanges {
 		sv.mu.Unlock()
 		return
 	}
 	h := sv.effectiveHistoryLocked(l)
-	eligible := completedHistoryEnd(l.history)
-	canAdvance := eligible-l.compaction.Through > compactKeepExchanges
 	sv.mu.Unlock()
-	if canAdvance && exchangeBytes(h) >= budget {
+	if config.Get("session.auto_compact", "false") != "true" {
+		return
+	}
+	budget, err := strconv.Atoi(config.Get("session.auto_compact_bytes", "32768"))
+	if err == nil && budget > 0 && exchangeBytes(h) >= budget {
 		_ = sv.CompactSession(l.s.ID)
 	}
 }
