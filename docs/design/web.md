@@ -11,7 +11,7 @@ colors:
     border:  "rgb(23 23 23 / 0.09)"
     strong:  "#18181a"
     text:    "#52525a"
-    muted:   "#6f6f78"
+    muted:   "#66666e"
     accent:  "#c2410c"
     ok:      "#15803d"
     warn:    "#a16207"
@@ -23,7 +23,7 @@ colors:
     border:  "rgb(237 237 237 / 0.08)"
     strong:  "#ededed"
     text:    "#a1a1a6"
-    muted:   "#85858b"
+    muted:   "#8e8e94"
     accent:  "#f2762e"
     ok:      "#4cc38a"
     warn:    "#e3b341"
@@ -78,7 +78,7 @@ Root attributes, one switch each:
 | info | missing: add `--t-info` | missing |
 
 Known gaps: steel's web base is a graphite neutral, not TUI steel; no info token yet. Text on an
-accent fill uses `--sph-on-accent`. Body text ≥ 4.5:1 on every tier, in every theme and mode.
+accent fill uses `--sph-on-accent`. Text tiers clear 4.5:1 and the accent and signals 3:1 on every surface tier, in every theme and mode; `web/src/contrast.test.ts` holds them there.
 
 ## Typography
 
