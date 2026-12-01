@@ -244,7 +244,11 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 	if c := m.totalCost(); c > 0 {
 		sum += fmt.Sprintf(" · $%.2f", c)
 	}
-	items := []boxItem{{group: "THIS PROJECT"}}
+	group := "THIS PROJECT"
+	if m.showArchived {
+		group = "ARCHIVED IN THIS PROJECT"
+	}
+	items := []boxItem{{group: group}}
 	list, shownOther := m.listed(), false
 	for _, s := range list {
 		if !m.here(s) && !shownOther {
@@ -296,10 +300,19 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 		}
 		items = append(items, boxItem{glyph: g, color: c, label: title, hint: strings.Join(parts, " "+t.G.Dot+" "), key: when})
 	}
-	if len(list) == 0 {
+	shelf := 0
+	for _, s := range m.sessions {
+		if s.archived == m.showArchived {
+			shelf++
+		}
+	}
+	switch {
+	case len(list) == 0 && m.showArchived:
+		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "nothing archived here: x on a session archives it", static: true})
+	case len(list) == 0:
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "no sessions in this folder yet: type a message to start one", static: true})
 	}
-	if other := len(m.sessions) - len(list); other > 0 {
+	if other := shelf - len(list); other > 0 {
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: fmt.Sprintf("%d in other projects", other), hint: "a shows them", static: true})
 	}
 	if len(m.pending) > 0 {
@@ -308,6 +321,10 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 			items = append(items, boxItem{glyph: t.G.Wait, color: t.Warn, label: d.Question, hint: strings.Join(d.Options, " "+t.G.Dot+" "), static: true})
 		}
 	}
-	foot := "  " + keyHints(t, "↑↓", "move", "enter", "open", "s", "stop", "n", "new session", "a", projHint(m.allProj), "tab", "close")
+	archive, shelfHint := "archive", "archived"
+	if m.showArchived {
+		archive, shelfHint = "unarchive", "active"
+	}
+	foot := "  " + keyHints(t, "↑↓", "move", "enter", "open", "s", "stop", "x", archive, "v", shelfHint, "n", "new", "a", projHint(m.allProj), "tab", "close")
 	return m.overBox(screen, m.floatBox(bw, bh, "", sum, items, m.agentSel, foot), w)
 }
