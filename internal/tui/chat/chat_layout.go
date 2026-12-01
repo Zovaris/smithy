@@ -11,6 +11,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/tui/kit"
 )
 
@@ -132,7 +133,7 @@ func (m chatView) sideOn() bool {
 	}
 	s, _ := m.session()
 	_, used, _, _ := m.activeContext()
-	return len(m.pulse()) > 0 || used > 0 || s.links != nil || len(s.prs) > 0 || len(m.queues[m.current]) > 0 || (m.current != "" && (s.parent != "" || slices.ContainsFunc(m.sessions, func(session chatSession) bool { return session.parent == m.current })))
+	return len(m.pulse()) > 0 || used > 0 || s.links != nil || s.changes != nil || len(s.prs) > 0 || len(m.queues[m.current]) > 0 || (m.current != "" && (s.parent != "" || slices.ContainsFunc(m.sessions, func(session chatSession) bool { return session.parent == m.current })))
 }
 
 // tw is the transcript's width: the screen less the sidebar when it shows.
@@ -363,6 +364,11 @@ func (m chatView) sideRows() (rows, urls []string) {
 			rows = append(rows, t.Fg(t.Info).Render(t.G.On+" ")+dim.Render(f))
 		}
 	}
+	if cr, cu := m.sideChanges(s, iw); len(cr) > 0 {
+		rows = append(rows, "", head("changes"))
+		urls = append(urls, make([]string, len(rows)-len(urls))...)
+		rows, urls = append(rows, cr...), append(urls, cu...)
+	}
 	if q := m.queues[m.current]; len(q) > 0 {
 		rows = append(rows, "", head("queued"))
 		for i, x := range q[:min(len(q), 3)] {
@@ -512,6 +518,9 @@ func (m chatView) sideLinks(s chatSession, iw int) (rows, urls []string) {
 	}
 	if l := s.links; l != nil {
 		for _, p := range l.PRs {
+			if shownInChanges(s.changes, p.URL) {
+				continue
+			}
 			col, badge := t.Muted, ""
 			switch p.Checks {
 			case "green":
@@ -549,6 +558,82 @@ func (m chatView) sideLinks(s chatSession, iw int) (rows, urls []string) {
 	}
 	if len(rows) == 0 {
 		rows, urls = append(rows, dim.Render("no PRs or issues yet")), append(urls, "")
+	}
+	return rows, urls
+}
+
+// changesMine is how many of your other open PRs the changes section lists.
+const changesMine = 3
+
+func shownInChanges(c *api.SessionChanges, u string) bool {
+	if c == nil {
+		return false
+	}
+	if c.PR != nil && c.PR.URL == u {
+		return true
+	}
+	return slices.ContainsFunc(c.Mine[:min(len(c.Mine), changesMine)], func(p api.ChangePR) bool { return p.URL == u })
+}
+
+// sideChanges is the sidebar's changes block: the folder's branch and uncommitted lines, the
+// branch's open PR and a few of your other open PRs; a PR row opens it ("open:" URLs).
+func (m chatView) sideChanges(s chatSession, iw int) (rows, urls []string) {
+	c := s.changes
+	if c == nil {
+		return nil, nil
+	}
+	t := m.th
+	dim, txt := t.Fg(t.Dim), t.Fg(t.Text)
+	sep := dim.Render(" " + t.G.Dot + " ")
+	add := func(r, u string) { rows, urls = append(rows, r), append(urls, u) }
+	if c.Branch != "" {
+		add(t.Fg(t.Info).Render(kit.Short(c.Branch, iw)), "")
+	}
+	if c.Files > 0 {
+		add(t.Fg(t.Ok).Render(fmt.Sprintf("+%d", c.Added))+" "+t.Fg(t.Err).Render(fmt.Sprintf("−%d", c.Removed))+sep+dim.Render(fmt.Sprintf("%d file%s", c.Files, plural(c.Files))), "")
+	} else {
+		add(dim.Render("no uncommitted changes"), "")
+	}
+	if !c.GH {
+		return rows, urls
+	}
+	checks := func(p api.ChangePR) (string, string) {
+		switch p.Checks {
+		case "ok":
+			return t.Fg(t.Ok).Render(t.G.Pass), t.Fg(t.Ok).Render("checks ok")
+		case "failing":
+			return t.Fg(t.Err).Render(t.G.Fail), t.Fg(t.Err).Render("failing")
+		case "pending":
+			return t.Fg(t.Warn).Render(t.Spinner(m.frame)), t.Fg(t.Warn).Render("pending")
+		}
+		return " ", ""
+	}
+	pr := func(p api.ChangePR) string {
+		g, _ := checks(p)
+		num := t.Fg(t.Info).Render(fmt.Sprintf("#%d ", p.Number))
+		return spread(num+txt.Render(kit.Short(kit.Clean(p.Title), max(iw-ansi.StringWidth(num)-2, 4))), g, iw)
+	}
+	if p := c.PR; p != nil {
+		add(pr(*p), "open:"+p.URL)
+		var state []string
+		if p.Draft {
+			state = append(state, dim.Render("draft"))
+		}
+		if _, word := checks(*p); word != "" {
+			state = append(state, word)
+		}
+		if len(state) > 0 {
+			add("  "+strings.Join(state, sep), "open:"+p.URL)
+		}
+	}
+	if len(c.Mine) > 0 {
+		add(dim.Render("your open PRs"), "")
+		for _, p := range c.Mine[:min(len(c.Mine), changesMine)] {
+			add(pr(p), "open:"+p.URL)
+		}
+		if n := len(c.Mine) - changesMine; n > 0 {
+			add(dim.Render(fmt.Sprintf("+%d more", n)), "")
+		}
 	}
 	return rows, urls
 }

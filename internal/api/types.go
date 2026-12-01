@@ -161,6 +161,30 @@ type SessionLinks struct {
 	Checked time.Time    `json:"checked"`
 }
 
+// ChangePR is one open PR in a session's changes: its checks are ok, failing, pending or "".
+type ChangePR struct {
+	Number int    `json:"number"`
+	Title  string `json:"title"`
+	URL    string `json:"url"`
+	Branch string `json:"branch,omitempty"`
+	Checks string `json:"checks,omitempty"`
+	Draft  bool   `json:"draft,omitempty"`
+}
+
+// SessionChanges is the session_changes event: the git state of the session's folder (branch,
+// uncommitted lines) and, when gh works there, the branch's open PR and your other open PRs.
+type SessionChanges struct {
+	Session string     `json:"session"`
+	Branch  string     `json:"branch,omitempty"`
+	Added   int        `json:"added"`
+	Removed int        `json:"removed"`
+	Files   int        `json:"files"`
+	GH      bool       `json:"gh"`
+	PR      *ChangePR  `json:"pr,omitempty"`
+	Mine    []ChangePR `json:"mine,omitempty"`
+	Checked time.Time  `json:"checked"`
+}
+
 // LinkURL is a linked URL that is neither a GitHub PR or issue nor a Linear issue: its host
 // and path are what the sidebar shows.
 type LinkURL struct {

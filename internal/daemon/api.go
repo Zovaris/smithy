@@ -24,6 +24,8 @@ type (
 	ScheduleList      = api.ScheduleList
 	Session           = api.Session
 	SessionLinks      = api.SessionLinks
+	SessionChanges    = api.SessionChanges
+	ChangePR          = api.ChangePR
 	SessionList       = api.SessionList
 	SettingRow        = api.SettingRow
 	Settings          = api.Settings

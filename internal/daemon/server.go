@@ -49,6 +49,8 @@ type Server struct {
 	Tend *Tender
 	// Links, when set, keeps each session's PR and issue links live (GET /v1/sessions/{id}/links).
 	Links *Linker
+	// Changes, when set, keeps each session's branch, uncommitted lines and open PRs live.
+	Changes *Changes
 	// Workflows, when set, is the scheduler behind /v1/workflows.
 	Workflows *workflow.Scheduler
 	// ServeState, when set, fills State.Serve (the auto loop's heartbeat).

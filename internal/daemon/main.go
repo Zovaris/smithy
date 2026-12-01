@@ -291,6 +291,10 @@ func foreground(o runOpts) int {
 		api.Links = NewLinker()
 	}
 	spawn(func() { api.Links.Run(tctx, api, 15*time.Second) })
+	if !o.demo {
+		api.Changes = NewChanges()
+		spawn(func() { api.Changes.Run(tctx, api, 20*time.Second) })
+	}
 	api.Workflows = api.NewWorkflows(workflow.Store{Dir: workflow.Home()})
 	spawn(func() { api.Workflows.Loop(tctx) })
 	conns, cerr := connect.FromConfig()

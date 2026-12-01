@@ -111,6 +111,7 @@ type live struct {
 	compactRequested bool
 	compactWake      chan struct{}
 	context          *ContextReport
+	changes          *SessionChanges
 }
 
 var (
@@ -642,6 +643,9 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 	_, _ = sv.appendLocked(KindSessionCache, id, e.turnUsage)
 	sv.mu.Unlock()
 	sv.emitDiff(id, l.s.Dir)
+	if sv.Changes != nil {
+		go sv.refreshChanges(id, true)
+	}
 	switch {
 	case ctx.Err() != nil:
 		sv.setStatus(id, StatusDone, "stopped")
