@@ -119,6 +119,8 @@ The composer shows `12% ctx · cache 85%` right of the chips in muted mono; unkn
 out. `/context` is a dialog: `used of window` and the share, a one-hue bar of the window where only
 the largest category is accent (the others two muted shades, free space the focus tier), then
 Model, Cache hit and one row per category with tokens and % of the window; empty rows hide.
+Left sidebar, top down: brand, New session, the pages (Decisions … Schedules, compact 28px rows,
+`⌥2`–`⌥8`), then the session list, which alone scrolls; the footer (live, `⌘K`, theme) stays pinned.
 The left list hides archived sessions; `Archived N` switches to them; each row's `Archive` /
 `Unarchive` shows on hover (always on touch). The new-session page lists five recent sessions by
 last activity, this project's first, others with their project name.

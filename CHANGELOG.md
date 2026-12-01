@@ -148,6 +148,7 @@ part above `### Details`.
 
 - daemon: `GET /v1/usage/life` (`events.LifeReport`): lifetime tokens, runs, cost (recorded, plus unrecorded runs priced through `apiloop.Cost` by model family, flagged `estimated`), days used, first day, peak day, current and longest streak, a 53-week `series` starting on a Sunday (per local day: runs, sessions, token split, cost, level 1-4 by quartile of active days) and the last 7 days. `events.LifeLog` reads `events.jsonl` and `.1` once and then only appended lines, keeps its sums across a rotation and starts over when the timezone changes. Web: `features/lifetime` is its own chunk; first-load JS and CSS are unchanged.
 
+- web: the sidebar lists the pages right under New session; only the session list scrolls, the pages and footer stay put.
 - web: one content width (`--w-content`, 960px) for chat and every page; only the Board is wider (`--w-wide`, 1280px).
 - web: chat avatars show the harness's mark (Claude, Codex, opencode, Antigravity, Copilot, Grok, Cursor) in monochrome `currentColor`, loaded as a lazy chunk; other harnesses keep the two-letter badge. Sources and licenses in `docs/design/web.md`.
 - daemon: agy's "--mode auto is not available" warning (also colored or glued to the reply) leaves the reply and becomes a `session_notice` event, a muted line in the web and TUI chat; that session's later turns run agy without `--mode auto` (`AGENT_AGY_MODE=default`).

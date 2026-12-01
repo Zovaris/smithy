@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+
+const fs = "node:fs";
+const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
+const main = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
+const app = readFileSync(new URL("./app.css", import.meta.url), "utf8");
+const rule = (sel: string) => app.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
+
+describe("sidebar layout", () => {
+  it("puts the pages right under New session, above the session list", () => {
+    const at = (s: string) => main.indexOf(s);
+    expect(at('class="newbtn"')).toBeLessThan(at('class="nav"'));
+    expect(at('class="nav"')).toBeLessThan(at('class="side-list"'));
+    expect(at('class="side-list"')).toBeLessThan(at('class="foot"'));
+  });
+  it("scrolls only the session list", () => {
+    expect(rule(".side")).toContain("overflow: hidden");
+    expect(rule(".side-list")).toContain("overflow: auto");
+  });
+});
