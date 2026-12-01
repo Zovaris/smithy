@@ -21,6 +21,8 @@ part above `### Details`.
 
 ### New
 
+- `/compact` summarizes older context in the current session. You can also turn on automatic compaction in `/config`. The full conversation stays available.
+
 - In `/mcps`, press `t` to allow individual external tools in Codex and local MCP tools in Claude Code, allow all tools, or turn them all off.
 
 - `/tools` toggles individual Smithy MCP tools. `/mcps` manages external stdio and HTTPS servers for Codex and Claude Code.
@@ -111,6 +113,8 @@ part above `### Details`.
 - `smithy tui` is gone: run `smithy stats`. The `tui.reduce_motion` setting is now `ui.reduce_motion`; a saved `tui.reduce_motion` still works.
 
 ### Details
+
+- Session compaction stores a continuation summary separately from the transcript. `session.auto_compact_bytes` sets the estimated context size that triggers automatic compaction.
 
 - MCP tool settings apply to both listing and dispatch. External servers are added disabled and loaded from user configuration for supported CLI runs.
 

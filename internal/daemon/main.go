@@ -56,6 +56,7 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
                                  ?dir= keeps the ones started in that folder or below
   POST /v1/sessions/{id}/messages  {"text"}: the next user message (queued behind a turn); 202
   POST /v1/sessions/{id}/stop    cancel the turn; a later message goes on with the history
+  POST /v1/sessions/{id}/compact summarize earlier context between turns; 202
   PUT  /v1/sessions/{id}/goal    {"goal"}: pin a goal ("" clears); each turn carries it and the
                                  daemon sends the next turn until GOAL MET/BLOCKED or a cap
 Session events (session_* kinds, decision_asked for a permission) carry the session id on

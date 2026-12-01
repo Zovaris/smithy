@@ -410,6 +410,12 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openBoard(arg)
 	case "queue":
 		return m.openQueue(), nil
+	case "compact":
+		if arg != "" {
+			m.system("usage: /compact")
+			return m, nil
+		}
+		return m.compactCommand()
 	case "links":
 		return m.linksCommand(arg)
 	case "workflows", "workflow":

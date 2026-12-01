@@ -66,6 +66,7 @@ var advLabels = map[string]string{
 	"daemon.port":             "Daemon port on this machine", "daemon.listen": "Daemon Tailscale address", "daemon.allow": "Tailscale logins allowed",
 	"session.agent": "New sessions start with agent", "session.model": "New sessions start with model",
 	"session.goal_max_turns": "Goal stops after (turns)", "session.goal_max_cost": "Goal stops after spending ($)",
+	"session.auto_compact": "Automatically compact context", "session.auto_compact_bytes": "Compact context at (bytes)",
 	"kit.skills":              "Skills given to every agent",
 	"connect.telegram.notify": "Telegram alerts channel", "connect.telegram.chat": "Telegram chat channel",
 	"connect.telegram.kinds": "Telegram sends these kinds", "connect.telegram.users": "Telegram users who may answer",

@@ -30,16 +30,17 @@ import (
 )
 
 const (
-	KindSessionStarted = "session_started"
-	KindSessionMessage = "session_message"
-	KindSessionText    = "session_text"
-	KindSessionTool    = "session_tool"
-	KindSessionDiff    = "session_diff"
-	KindSessionUsage   = "session_usage"
-	KindSessionStatus  = "session_status"
-	KindSessionModel   = "session_model"
-	KindSessionMail    = "session_mail"
-	KindSessionShell   = "session_shell"
+	KindSessionStarted    = "session_started"
+	KindSessionMessage    = "session_message"
+	KindSessionText       = "session_text"
+	KindSessionTool       = "session_tool"
+	KindSessionDiff       = "session_diff"
+	KindSessionUsage      = "session_usage"
+	KindSessionStatus     = "session_status"
+	KindSessionModel      = "session_model"
+	KindSessionMail       = "session_mail"
+	KindSessionShell      = "session_shell"
+	KindSessionCompaction = "session_compaction"
 )
 
 const (
@@ -91,20 +92,23 @@ type Runner interface {
 type RunnerFor func(agent, model, dir, sessionDir string) (Runner, error)
 
 type live struct {
-	s        Session
-	runner   Runner
-	inbox    chan string
-	cancel   context.CancelFunc
-	done     chan struct{}
-	history  []Exchange
-	asks     int
-	stopped  bool
-	lastDiff string
-	links    *SessionLinks
-	hidden   []string // links removed by hand (session_unlink)
-	mail     []Mail
-	sent     []time.Time
-	goalBase float64
+	s                Session
+	runner           Runner
+	inbox            chan string
+	cancel           context.CancelFunc
+	done             chan struct{}
+	history          []Exchange
+	asks             int
+	stopped          bool
+	lastDiff         string
+	links            *SessionLinks
+	hidden           []string // links removed by hand (session_unlink)
+	mail             []Mail
+	sent             []time.Time
+	goalBase         float64
+	compaction       compactionRecord
+	compactRequested bool
+	compactWake      chan struct{}
 }
 
 var (
@@ -187,6 +191,13 @@ func (sv *Server) applySession(e store.Event) {
 			l.history = append(l.history, Exchange{m.Role, m.Text})
 			l.s.Updated = e.Time
 		}
+	case KindSessionCompaction:
+		if l := sv.sessions[e.Session]; l != nil {
+			var c compactionRecord
+			if json.Unmarshal(e.Data, &c) == nil {
+				l.compaction = c
+			}
+		}
 	case KindSessionTool:
 		var t ToolEvent
 		if json.Unmarshal(e.Data, &t) == nil {
@@ -215,6 +226,9 @@ func (sv *Server) failOrphans() {
 		}
 	}
 	for id, l := range sv.sessions {
+		if l.compaction.State == "queued" || l.compaction.State == "running" {
+			_ = sv.writeCompactionLocked(id, compactionRecord{State: "failed", Detail: "compaction was interrupted; retry with /compact"})
+		}
 		if l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou {
 			sv.setStatusLocked(id, StatusFailed, "the daemon restarted during the turn; send a message to go on")
 		}
@@ -335,7 +349,7 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 	now := time.Now().UTC()
 	s := Session{ID: id, Agent: agent, Model: model, Effort: effort, Dir: d, Title: titleOf(msg), Status: StatusDone, Created: now, Updated: now, Parent: parent}
 	ctx, cancel := context.WithCancel(sv.ctx())
-	l := &live{s: s, runner: r, inbox: make(chan string, MaxQueued), cancel: cancel, done: make(chan struct{})}
+	l := &live{s: s, runner: r, inbox: make(chan string, MaxQueued), cancel: cancel, done: make(chan struct{}), compactWake: make(chan struct{}, 1)}
 	sv.mu.Lock()
 	sv.starting--
 	if _, err := sv.appendLocked(KindSessionStarted, id, s); err != nil {
@@ -362,7 +376,7 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 func (sv *Server) liveCountLocked() int {
 	n := sv.starting
 	for _, l := range sv.sessions {
-		if l.runner != nil && !l.stopped && (l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou) {
+		if (l.compaction.State == "queued" || l.compaction.State == "running") || l.runner != nil && !l.stopped && (l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou) {
 			n++
 		}
 	}
@@ -406,6 +420,9 @@ func (sv *Server) SendSession(id, msg, by string) error {
 		if l.runner == nil || l.stopped {
 			ctx, cancel := context.WithCancel(sv.ctx())
 			l.runner, l.inbox, l.cancel, l.stopped, l.done = r, make(chan string, MaxQueued), cancel, false, make(chan struct{})
+			if l.compactWake == nil {
+				l.compactWake = make(chan struct{}, 1)
+			}
 			go sv.loop(ctx, l, l.inbox, r, l.done)
 		} else {
 			r.Close()
@@ -515,6 +532,11 @@ func (sv *Server) StopSession(id string) error {
 		l.cancel()
 		done = l.done
 	}
+	if l.compaction.State == "queued" || l.compaction.State == "running" {
+		failed := l.compaction
+		failed.State, failed.Detail = "failed", "compaction was stopped; retry with /compact"
+		_ = sv.writeCompactionLocked(id, failed)
+	}
 	sv.setStatusLocked(id, StatusDone, "stopped")
 	sv.mu.Unlock()
 	if done != nil {
@@ -551,12 +573,21 @@ func (sv *Server) ctx() context.Context {
 func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runner, done chan struct{}) {
 	defer close(done)
 	defer r.Close()
+	wake := l.compactWake
 	for {
+		if ctx.Err() != nil {
+			return
+		}
+		sv.maybeAutoCompact(l)
+		if sv.takeCompactRequest(l) {
+			sv.doCompact(ctx, l, r)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case msg := <-inbox:
 			sv.runTurn(ctx, l, r, msg)
+		case <-wake:
 		}
 	}
 }
@@ -564,7 +595,7 @@ func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runn
 func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 	id := l.s.ID
 	sv.mu.Lock()
-	hist := slices.Clone(l.history)
+	hist := sv.effectiveHistoryLocked(l)
 	if n := len(hist); n > 0 && hist[n-1].Role == "user" && hist[n-1].Text == msg {
 		hist = hist[:n-1]
 	}
