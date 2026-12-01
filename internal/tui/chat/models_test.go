@@ -28,7 +28,7 @@ func (f *fakeModels) Models(_ context.Context, agent string, refresh bool) (mode
 	}
 	p := 1.5
 	return models.List{Agent: agent, Source: "test", Models: []models.Model{
-		{ID: "opencode/big-pickle", Name: "Big Pickle", Default: true},
+		{ID: "opencode/big-pickle", Name: "Big Pickle", Default: true, ContextWindow: 245000},
 		{ID: "opencode/beam-free", Name: "Beam Free", InPerM: &p, OutPerM: &p},
 		{ID: "anthropic/claude-x", Name: "Claude X"},
 	}}, nil
@@ -49,7 +49,7 @@ func TestModelListFromTheAgent(t *testing.T) {
 	m2, cmd := m.modelCommand("")
 	m = run(m2.(chatView), cmd)
 	out := screen(m)
-	for _, want := range []string{"Model for claude", "agent default", "opencode/big-pickle", "Beam Free", "$1.50"} {
+	for _, want := range []string{"Model for claude", "agent default", "opencode/big-pickle", "Beam Free", "$1.50", "245.0K window", "window unknown", "200.0K window"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("model list lacks %q:\n%s", want, out)
 		}

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Zovaris/smithy/internal/models"
 	"github.com/Zovaris/smithy/internal/usage"
 )
 
@@ -27,10 +28,20 @@ func contextModel(s Session) string {
 	return model
 }
 
+func sessionContextWindow(s Session) int64 {
+	agent := strings.TrimPrefix(s.Agent, "acp:")
+	if provider, ok := strings.CutPrefix(agent, "api:"); ok {
+		provider, _, _ = strings.Cut(provider, "/")
+		agent = "api:" + provider
+	}
+	catalog, _ := models.Cached(models.DefaultDeps(), agent)
+	return catalog.Window(contextModel(s))
+}
+
 func sessionContext(s Session, h []Exchange) ContextReport {
 	model := contextModel(s)
 	report := ContextReport{
-		Model: model, Window: usage.ContextWindow(model), Estimated: true, Breakdown: true,
+		Model: model, Window: sessionContextWindow(s), Estimated: true, Breakdown: true,
 		System: estimateTokens(len(SystemPrompt(s.Agent, false))), History: estimateTokens(exchangeBytes(h)),
 	}
 	report.Used = report.System + report.History
@@ -55,7 +66,9 @@ func (sv *Server) getSessionContext(w http.ResponseWriter, r *http.Request) {
 	s, h := l.s, sv.effectiveHistoryLocked(l)
 	sv.mu.Unlock()
 	if snapshot != nil && snapshot.Model == contextModel(s) {
-		writeJSON(w, http.StatusOK, snapshot)
+		report := *snapshot
+		report.Window = sessionContextWindow(s)
+		writeJSON(w, http.StatusOK, report)
 		return
 	}
 	writeJSON(w, http.StatusOK, sessionContext(s, h))

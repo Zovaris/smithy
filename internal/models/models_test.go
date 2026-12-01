@@ -194,3 +194,21 @@ func TestCodexAppServerListsSelectableModels(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogContextWindow(t *testing.T) {
+	d := deps(t)
+	d.Get = func(context.Context, string, http.Header) ([]byte, error) {
+		return []byte(`{"data":[{"id":"provider/gpt-6-luna","context_length":312345}]}`), nil
+	}
+	Get(context.Background(), d, "api:openrouter", false)
+	l, ok := Cached(d, "api:openrouter")
+	if !ok || l.Window("provider/gpt-6-luna") != 312345 {
+		t.Fatalf("provider capacity missing from cache: %+v", l)
+	}
+	if got := l.Window("gpt-6-luna"); got != 272000 {
+		t.Fatalf("known model fallback = %d", got)
+	}
+	if got := l.Window("unknown-model"); got != 0 {
+		t.Fatalf("unknown capacity = %d", got)
+	}
+}

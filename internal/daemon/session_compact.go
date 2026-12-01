@@ -133,6 +133,7 @@ func (sv *Server) maybeAutoCompact(l *live) {
 	var report ContextReport
 	if snapshot != nil && snapshot.Model == contextModel(session) {
 		report = *snapshot
+		report.Window = sessionContextWindow(session)
 	} else {
 		sv.mu.Lock()
 		history := sv.effectiveHistoryLocked(l)
