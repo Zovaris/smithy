@@ -70,8 +70,8 @@ function PRRow({ p }: { p: PR }) {
 function ChangesBlock({ c }: { c: Changes }) {
   const mine = (c.mine ?? []).filter((p) => p.number !== c.pr?.number);
   return (
-    <section aria-label="Changes">
-      <h2>Changes<span class="sp" /><span class="mono t3">{c.branch}</span></h2>
+    <section aria-label="Branch">
+      <h2>Branch<span class="sp" /><span class="mono t3">{c.branch}</span></h2>
       <div class="card">
         <div class="row2 t3">
           {c.files ? <span class="mono"><span class="add">+{c.added}</span> <span class="del">−{c.removed}</span> · {c.files} file{c.files === 1 ? "" : "s"}</span> : <span>no uncommitted changes</span>}

@@ -39,6 +39,7 @@ const SideServers = lazy(() => import("./components/servers").then((m) => ({ def
 const Refined = lazy(() => import("./features/chat/refined"));
 const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
+const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
 const ContextView = lazy(() => import("./features/chat/contextview"));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
@@ -221,9 +222,10 @@ function App() {
   const rail = v.name !== "new" || !!ss.length;
   const railBody = s ? (
     <Suspense fallback={null}>
+      <SessionSide store={l.store} s={s} report={report ?? undefined} onContext={() => setCtxOpen(true)} />
       <Changes diff={diff} comments={mine} onComment={(c) => setNotes({ ...notes, [sid]: [...mine, c] })} onDrop={(c) => setNotes({ ...notes, [sid]: mine.filter((x) => x !== c) })} />
       <Decisions list={l.store.decisions.filter((d) => d.session === s.id || (!d.session && d.answer == null))} sessions={l.store.sessions} />
-      <AgentsPanel store={l.store} project={s.dir} cur={s.id} host={host()} report={report ?? undefined} onContext={() => setCtxOpen(true)} />
+      <AgentsPanel store={l.store} project={s.dir} cur={s.id} host={host()} />
     </Suspense>
   ) : (
     <Suspense fallback={null}><AgentsPanel store={l.store} project={project} cur="" host={host()} /></Suspense>

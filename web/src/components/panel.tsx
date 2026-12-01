@@ -7,8 +7,6 @@ import { split, St } from "./ui";
 import { useEffect, useState } from "preact/hooks";
 import { loadTend, tendRows, type TendList } from "../lib/tend";
 import { SessionLinks } from "./links";
-import { SessionSide } from "./sessionside";
-import type { Report } from "../lib/context";
 
 // Tend is /tend beside every page: tend.daemon's mode and each session's or batch item's PR.
 function Tend({ store }: { store: Store }) {
@@ -65,7 +63,7 @@ function Row({ s, here }: { s: Sess; here: boolean }) {
 
 // AgentsPanel is the TUI's tab panel beside every page: the running agents of this project first,
 // then elsewhere, what waits on you, and the cost so far; in a session, its links come first.
-export default function AgentsPanel({ store, project, cur, host, report, onContext }: { store: Store; project: string; cur: string; host: string; report?: Report; onContext?: () => void }) {
+export default function AgentsPanel({ store, project, cur, host }: { store: Store; project: string; cur: string; host: string }) {
   const running = sessions(store).filter(live);
   const mine = running.filter((s) => project && s.dir === project);
   const other = running.filter((s) => !mine.includes(s));
@@ -74,7 +72,6 @@ export default function AgentsPanel({ store, project, cur, host, report, onConte
   const pname = project.split("/").pop() || "this project";
   return (
     <>
-      {cur && store.sessions[cur] && <SessionSide store={store} s={store.sessions[cur]} report={report} onContext={onContext ?? (() => {})} />}
       {cur && <SessionLinks id={cur} links={store.links?.[cur]} hide={store.changes?.[cur]?.pr?.number} />}
       <section aria-label="Agents">
         <h2>Agents<span class="sp" /><span class="mono t3">{running.length} running · {host}</span></h2>
