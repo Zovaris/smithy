@@ -31,3 +31,9 @@ describe("view transitions", () => {
     expect(app).not.toMatch(/@keyframes vt-[a-z]+ \{[^}]*transform/);
   });
 });
+
+describe("session switch", () => {
+  it("fades only the message list, briefly", () => {
+    expect(app).toMatch(/\.conv \{ animation: fade \.1s ease-out; \}/);
+  });
+});

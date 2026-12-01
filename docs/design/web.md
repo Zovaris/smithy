@@ -153,12 +153,14 @@ Board: four columns of cards; Settings: label over field) in the raised tier, on
 fast load shows nothing; a 1.6s opacity shimmer runs only under `prefers-reduced-motion: no-preference`.
 It sits in the main column, so it arrives with the view transition. An error replaces it with text.
 
-Navigation (wouter, hash routes `#/new`, `#/s/<id>`, `#/<page>`) runs inside `document.startViewTransition`
-when the browser has it, and only the main column (`view-transition-name: main`) takes part: it
-fades out in 90ms and in over 140ms after a 60ms delay, ease-out, no movement, so the two pages
-barely overlap. The root (sidebar, rail, header) does not
-animate, and the sidebar is `view-transition-name: none`: its highlight switches at once, with no
-fade, press or slide. No support or reduced motion: the view swaps at once. Back/forward too.
+Navigation reads wouter's hash location (`useHashLocation`; routes `#/new`, `#/s/<id>`, `#/<page>`).
+Only page-to-page navigation (Board → Bench, New session → Settings) runs inside
+`document.startViewTransition`, and only the main column (`view-transition-name: main`) takes part:
+it fades out in 90ms and in over 140ms after a 60ms delay, ease-out, no movement. Opening or
+switching a session never uses a view transition: it is instant, and only the message list fades in
+over 100ms. The root (sidebar, rail, header) does not animate and the sidebar is
+`view-transition-name: none`, so its highlight switches at once. No support or reduced motion: the
+view swaps at once. Back/forward too.
 
 ## Voice & Content
 

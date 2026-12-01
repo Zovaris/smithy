@@ -11,9 +11,7 @@ import { Anvil, I } from "./components/icons";
 import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
 import { telemetry, type Report } from "./lib/context";
 import { clock, headerLine } from "./lib/parity";
-import { Link, Router } from "wouter-preact";
-import { useHashLocation } from "wouter-preact/use-hash-location";
-import { aroundNav, go, path, PAGES, type Page, useView } from "./lib/router";
+import { follow, go, href, PAGES, type Page, useView, type View } from "./lib/router";
 import { agentName, ago, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, toggleTheme, current, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
@@ -90,13 +88,13 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
         <Anvil />smithy<span class="sp" />
         <button class="icon s" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={sheet ? onClose : onCollapse}><I n="panel" /></button>
       </div>
-      <Link class="newbtn" href="/new" aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></Link>
+      <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></a>
       <nav class="nav" aria-label="Pages">
         {PAGES.map((p) => (
-          <Link href={"/" + p.id} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}>
+          <a href={"#/" + p.id} onClick={(e) => follow(e, { name: p.id } as View)} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}>
             <I n={ICON[p.id]} />{p.label}
             {p.id === "decisions" && pending > 0 && <span class="n">{pending}</span>}
-          </Link>
+          </a>
         ))}
       </nav>
       <div class="side-list">
@@ -107,10 +105,10 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
           {!shown.length && <p class="muted-empty">{arch ? "No archived sessions." : "No sessions yet."}</p>}
           {shown.map((s) => (
             <div class="sessrow">
-              <Link class="sess" href={path({ name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
+              <a class="sess" href={href({ name: "session", id: s.id })} onClick={(e) => follow(e, { name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
                 <span class="t">{s.title}</span>
                 <span class="s"><St s={s.status} /><span>{s.status === "done" || s.status === "failed" ? ago(s.active || s.updated) : agentName(s.agent)}</span></span>
-              </Link>
+              </a>
               <button class="lnk arch" onClick={() => archiveSession(s.id, !s.archived).catch(() => {})} aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}>{s.archived ? "Unarchive" : "Archive"}</button>
             </div>
           ))}
@@ -250,7 +248,7 @@ function App() {
   else if (v.name === "session")
     center = s ? (
       <>
-        <Conversation s={s} detail={detail} items={l.store.convo[s.id] ?? []} decisions={decs} loose={s.status === "working" || s.status === "needs_you" ? pend.filter((d) => !d.session) : []}
+        <Conversation key={s.id} s={s} detail={detail} items={l.store.convo[s.id] ?? []} decisions={decs} loose={s.status === "working" || s.status === "needs_you" ? pend.filter((d) => !d.session) : []}
           extra={[<Suspense fallback={null}><Refined s={s} items={l.store.convo[s.id]} /></Suspense>]} />
         <Composer
           placeholder={`Reply to ${agentName(s.agent)}`}
@@ -354,6 +352,6 @@ function App() {
 
 initTheme();
 initAuth();
-render(<Router hook={useHashLocation} aroundNav={aroundNav}><App /></Router>, document.getElementById("app")!);
+render(<App />, document.getElementById("app")!);
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

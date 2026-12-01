@@ -163,6 +163,8 @@ button.sess:disabled { opacity: .5; cursor: default; }
 .grab { width: 36px; height: 4px; border-radius: 0; background: var(--t-line-strong); margin: 0 auto 12px; flex: none; }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
+/* A session switch is instant; only its message list fades in, 100ms. */
+.conv { animation: fade .1s ease-out; }
 
 /* rail */
 .rail h2 { font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; height: 24px; margin-bottom: 8px; }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { href, path, PAGES, route, transition } from "./router";
+import { animates, href, path, PAGES, route, transition } from "./router";
 
 describe("route", () => {
   it("maps a hash to a view", () => {
@@ -48,5 +48,16 @@ describe("transition", () => {
     expect(route("/s/a%2Fb")).toEqual({ name: "session", id: "a/b" });
     expect(route("/sessions?s=s-1")).toEqual({ name: "session", id: "s-1" });
     expect(path({ name: "board" })).toBe("/board");
+  });
+});
+
+describe("animates", () => {
+  it("animates page to page only, never a session switch", () => {
+    expect(animates({ name: "board" }, { name: "bench" })).toBe(true);
+    expect(animates({ name: "new" }, { name: "setup" })).toBe(true);
+    expect(animates({ name: "session", id: "a" }, { name: "session", id: "b" })).toBe(false);
+    expect(animates({ name: "new" }, { name: "session", id: "a" })).toBe(false);
+    expect(animates({ name: "session", id: "a" }, { name: "board" })).toBe(false);
+    expect(animates({ name: "board" }, { name: "board" })).toBe(false);
   });
 });

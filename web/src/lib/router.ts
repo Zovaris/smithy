@@ -1,5 +1,4 @@
-import { useLocation, type AroundNavHandler } from "wouter-preact";
-import { navigate } from "wouter-preact/use-hash-location";
+import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 
 // A view is what the center column shows: a session's conversation, the new-session page, or one
 // of the overview pages (agents, board, decisions, setup, bench).
@@ -42,11 +41,23 @@ export function transition(run: () => void, doc: Document & VT = document as Doc
   doc.startViewTransition(() => (run(), new Promise((r) => setTimeout(r))));
 }
 
-export const aroundNav: AroundNavHandler = (nav, to, o) => transition(() => nav(to, o));
-export const go = (v: View) => transition(() => navigate(path(v)));
+// Only page-to-page navigation animates; opening or switching a session is instant.
+export const animates = (from: View, to: View) => from.name !== "session" && to.name !== "session" && from.name !== to.name;
 
-// The wouter location (hash based: the server also answers deep paths, but every shared link is #/...).
+export const go = (v: View) => {
+  const run = () => navigate(path(v));
+  return animates(route(location.hash), v) ? transition(run) : run();
+};
+
+// follow is an <a href={href(v)}> click: a plain click navigates in place (with go's transition
+// rule); a modified or middle click keeps the browser's own behaviour (new tab, window).
+export function follow(e: MouseEvent, v: View) {
+  if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  go(v);
+}
+
+// wouter's hash location (the server also answers deep paths, but every shared link is #/...).
 export function useView(): View {
-  const [loc] = useLocation();
-  return route(loc);
+  return route(useHashLocation()[0]);
 }
