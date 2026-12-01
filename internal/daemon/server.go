@@ -146,7 +146,7 @@ func (sv *Server) apply(e store.Event) {
 		}
 	case KindIntake:
 		sv.applyIntake(e.Data)
-	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionLink, KindSessionLinks, KindSessionUnlink:
+	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction:
 		sv.applySession(e)
 	case KindRouted:
 		var r struct{ ID string }
@@ -319,6 +319,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/sessions/{id}", sv.getSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/messages", sv.sendSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/stop", sv.stopSession)
+	mux.HandleFunc("POST /v1/sessions/{id}/compact", sv.compactSession)
 	mux.HandleFunc("PUT /v1/sessions/{id}/model", sv.setSessionModel)
 	mux.HandleFunc("GET /v1/sessions/{id}/links", sv.getLinks)
 	mux.HandleFunc("POST /v1/sessions/{id}/links", sv.addLink)

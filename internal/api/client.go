@@ -293,6 +293,10 @@ func (c *Client) StopSession(ctx context.Context, id string) error {
 	return c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/stop", map[string]string{}, nil)
 }
 
+func (c *Client) CompactSession(ctx context.Context, id string) error {
+	return c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/compact", nil, nil)
+}
+
 // SetSessionModel is PUT /v1/sessions/{id}/model: the model and effort its next turns run with.
 func (c *Client) SetSessionModel(ctx context.Context, id, model, effort string) (Session, error) {
 	var s Session

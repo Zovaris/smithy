@@ -168,6 +168,28 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 		if json.Unmarshal(data, &g) == nil {
 			m.goalSeen(id, g.Goal, g.State)
 		}
+	case daemon.KindSessionCompaction:
+		var c struct{ State, Detail string }
+		if json.Unmarshal(data, &c) != nil {
+			return true
+		}
+		var label string
+		switch c.State {
+		case "queued":
+			label = "context compaction queued"
+		case "running":
+			label = "compacting context"
+		case "done":
+			label = "context compacted"
+		case "failed":
+			label = "could not compact context"
+		}
+		if label != "" {
+			if c.Detail != "" {
+				label += " · " + kit.Clean(c.Detail)
+			}
+			m.into(id, chatMsg{who: "daemon", kind: "system", text: label})
+		}
 	case daemon.KindSessionStatus:
 		var d struct{ Status, Detail string }
 		if json.Unmarshal(data, &d) == nil {

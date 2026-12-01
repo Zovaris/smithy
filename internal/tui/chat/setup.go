@@ -159,6 +159,11 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 	case sessionGoalSetMsg:
 		m.sessionGoalSet(msg)
 		return m, nil, true
+	case sessionCompactMsg:
+		if msg.err != nil {
+			m.into(msg.id, chatMsg{who: "daemon", kind: "system", text: "could not compact: " + msg.err.Error()})
+		}
+		return m, nil, true
 	case sessionModelSetMsg:
 		m.sessionModelSet(msg)
 		return m, nil, true
