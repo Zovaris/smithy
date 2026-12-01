@@ -1,0 +1,9 @@
+.ctx { display: grid; gap: 6px; font-size: 13px; }
+.ctx .top2 { display: flex; gap: 8px; align-items: baseline; }
+.meter { height: 8px; background: var(--t-raised); }
+.meter > span { display: block; height: 100%; background: var(--t-ember); }
+.rail .sm { font-size: 12px; }
+.rail .fail { color: var(--t-fail); }
+.rail .add { color: color-mix(in srgb, var(--t-ok) 50%, var(--t-text-3)); }
+.rail .del { color: color-mix(in srgb, var(--t-fail) 50%, var(--t-text-3)); }
+.rail .here { background: var(--t-raised); box-shadow: inset 3px 0 var(--t-ember); }

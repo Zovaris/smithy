@@ -9,8 +9,13 @@ export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: 
 export type Sess = {
   id: string; agent: string; model?: string; effort?: string; dir: string; title: string;
   status: Status; detail?: string; created: string; updated: string; usage?: Usage; parent?: string;
-  goal?: string; goal_state?: string;
+  goal?: string; goal_state?: string; archived?: boolean; active?: string;
 };
+// Cache is a turn's token split (session_cache), for the cache hit rate.
+export type Cache = { input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number; cache_read_known?: boolean; cache_read_incomplete?: boolean };
+export type PR = { number: number; title: string; url: string; branch?: string; checks?: string; draft?: boolean };
+// Changes is session_changes: the folder's branch, uncommitted lines and open PRs.
+export type Changes = { branch?: string; added: number; removed: number; files: number; gh: boolean; pr?: PR; mine?: PR[] };
 export type Tool = { id?: string; name: string; args?: unknown; output?: string; is_error?: boolean };
 export type Part = { kind: "text"; text: string } | { kind: "tools"; tools: Tool[] } | { kind: "decision"; id: string };
 // Shell is a `!cmd` run (session_shell): the first and last 250 lines, cut set when a "… N lines
@@ -32,6 +37,10 @@ export type Store = {
   log: string[];
   links?: Record<string, Links>;
   notes: Note[];
+  changes?: Record<string, Changes>;
+  // ctx is the context in use: the last measured turn, or a later estimate (est) after a compaction.
+  ctx?: Record<string, { used: number; est?: boolean }>;
+  cache?: Record<string, Cache>;
 };
 
 export type Note = { at: string; workflow: string; title: string; text: string };
@@ -103,6 +112,22 @@ export function fold(s: Store, e: Ev): Store {
       next.order = touch(s, id);
       return next;
     }
+    case "session_archive": {
+      if (sess) next.sessions = { ...s.sessions, [id]: { ...sess, archived: d.archived === true } };
+      return next;
+    }
+    case "session_changes": {
+      next.changes = { ...s.changes, [id]: d as Changes };
+      return next;
+    }
+    case "session_cache": {
+      next.cache = { ...s.cache, [id]: d as Cache };
+      return next;
+    }
+    case "session_context": {
+      if (d.used) next.ctx = { ...s.ctx, [id]: d.estimated ? { used: d.used, est: true } : { used: d.used } };
+      return next;
+    }
     case "session_links": {
       next.links = { ...s.links, [id]: d as Links };
       return next;
@@ -125,6 +150,8 @@ export function fold(s: Store, e: Ev): Store {
       if (!sess) return next;
       const u = sess.usage ?? {};
       const cost = d.cost_usd == null && u.cost_usd == null ? undefined : (u.cost_usd ?? 0) + (d.cost_usd ?? 0);
+      const used = d.context_tokens || (d.input_tokens ?? 0) + (d.cache_read_tokens ?? 0) + (d.cache_write_tokens ?? 0);
+      if (used) next.ctx = { ...s.ctx, [id]: { used } };
       next.sessions = { ...s.sessions, [id]: { ...sess, usage: { input_tokens: (u.input_tokens ?? 0) + (d.input_tokens ?? 0), output_tokens: (u.output_tokens ?? 0) + (d.output_tokens ?? 0), cost_usd: cost } } };
       return next;
     }
@@ -143,7 +170,7 @@ export function fold(s: Store, e: Ev): Store {
         }
         next.convo = { ...s.convo, [id]: items };
       }
-      next.sessions = { ...s.sessions, [id]: { ...sess, updated: at } };
+      next.sessions = { ...s.sessions, [id]: { ...sess, updated: at, active: at } };
       next.order = touch(s, id);
       return next;
     }

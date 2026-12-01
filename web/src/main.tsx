@@ -8,7 +8,8 @@ import { Composer } from "./features/chat/composer";
 import { Conversation } from "./features/chat/conversation";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Anvil, I } from "./components/icons";
-import { sendMessage, start, stopSession, useLive } from "./lib/live";
+import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
+import { telemetry, type Report } from "./lib/context";
 import { clock, headerLine } from "./lib/parity";
 import { go, href, PAGES, type Page, useView } from "./lib/router";
 import { agentName, ago, open, sessions as list, type Sess } from "./lib/store";
@@ -38,6 +39,8 @@ const SideServers = lazy(() => import("./components/servers").then((m) => ({ def
 const Refined = lazy(() => import("./features/chat/refined"));
 const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
+const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
+const ContextView = lazy(() => import("./features/chat/contextview"));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
 const ICON: Record<Page, string> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", schedules: "clock", setup: "gear" };
@@ -75,6 +78,9 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
   ss: Sess[]; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void; onCollapse: () => void;
 }) {
   const [mode, setMode] = useState(current);
+  const [arch, setArch] = useState(false);
+  const shown = ss.filter((s) => !s.archived === !arch);
+  const archived = ss.length - ss.filter((s) => !s.archived).length;
   return (
     <aside class={"side" + (sheet ? " sheet" : "")} aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
       <div class="grab" />
@@ -84,13 +90,18 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
       </div>
       <a class="newbtn" href="#/new" aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></a>
       <div class="grp">
-        <h4><I n="server" sm />{host()}<span class="sp" /><span class="mono">{ss.length}</span></h4>
-        {!ss.length && <p class="muted-empty">No sessions yet.</p>}
-        {ss.map((s) => (
-          <a class="sess" href={href({ name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
-            <span class="t">{s.title}</span>
-            <span class="s"><St s={s.status} /><span>{s.status === "done" || s.status === "failed" ? ago(s.updated) : agentName(s.agent)}</span></span>
-          </a>
+        <h4><I n="server" sm />{arch ? "Archived" : host()}<span class="sp" /><span class="mono">{shown.length}</span>
+          {(!!archived || arch) && <button class="lnk" aria-pressed={arch} onClick={() => setArch(!arch)}>{arch ? "Show active" : `Archived ${archived}`}</button>}
+        </h4>
+        {!shown.length && <p class="muted-empty">{arch ? "No archived sessions." : "No sessions yet."}</p>}
+        {shown.map((s) => (
+          <div class="sessrow">
+            <a class="sess" href={href({ name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
+              <span class="t">{s.title}</span>
+              <span class="s"><St s={s.status} /><span>{s.status === "done" || s.status === "failed" ? ago(s.active || s.updated) : agentName(s.agent)}</span></span>
+            </a>
+            <button class="lnk arch" onClick={() => archiveSession(s.id, !s.archived).catch(() => {})} aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}>{s.archived ? "Unarchive" : "Archive"}</button>
+          </div>
         ))}
       </div>
       <Suspense fallback={null}><SideServers /></Suspense>
@@ -140,6 +151,7 @@ function App() {
   const [notes, setNotes] = useState<Record<string, Comment[]>>({});
   const [info, setInfo] = useState<Info | null>(null);
   const [detail, setDetail] = useState<Detail>("expandable");
+  const [ctxOpen, setCtxOpen] = useState(false);
   const ss = list(l.store);
   const sid = v.name === "session" ? v.id : "";
   const s = sid ? l.store.sessions[sid] : undefined;
@@ -150,6 +162,12 @@ function App() {
   const mine = notes[sid] ?? [];
   const skills = l.setup?.skills ?? [];
   const [project, setProject] = useState("");
+  const used = l.store.ctx?.[sid]?.used;
+  const [report, setReport] = useState<Report | null | undefined>();
+  useEffect(() => {
+    setReport(undefined);
+    if (sid) api(`/v1/sessions/${encodeURIComponent(sid)}/context`).then((r) => (r.ok ? r.json() : null)).then(setReport, () => setReport(null));
+  }, [sid, s?.model, used]);
   useEffect(() => {
     if (auth.state === "ok") api("/v1/projects").then((r) => (r.ok ? r.json() : null)).then((p) => p && setProject(p.default || p.projects?.[0]?.dir || "")).catch(() => {});
   }, [auth.state]);
@@ -166,7 +184,7 @@ function App() {
 
   const onAction = (a: string, arg = "") => {
     if (a === "new") go({ name: "new" });
-    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote, setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1) }));
+    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote, setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
   };
 
   useEffect(() => {
@@ -204,6 +222,7 @@ function App() {
   const rail = v.name !== "new" || !!ss.length;
   const railBody = s ? (
     <Suspense fallback={null}>
+      <SessionSide store={l.store} s={s} report={report ?? undefined} onContext={() => setCtxOpen(true)} />
       <Changes diff={diff} comments={mine} onComment={(c) => setNotes({ ...notes, [sid]: [...mine, c] })} onDrop={(c) => setNotes({ ...notes, [sid]: mine.filter((x) => x !== c) })} />
       <Decisions list={l.store.decisions.filter((d) => d.session === s.id || (!d.session && d.answer == null))} sessions={l.store.sessions} />
       <AgentsPanel store={l.store} project={s.dir} cur={s.id} host={host()} />
@@ -235,6 +254,7 @@ function App() {
           paths={l.setup?.paths}
           agent={s.agent}
           shimmer={shim}
+          tele={telemetry(l.store.ctx?.[s.id], report?.window ?? 0, l.store.cache?.[s.id])}
           working={s.status === "working" || s.status === "needs_you"}
           onStop={() => stopSession(s.id).catch(() => {})}
           onAction={onAction}
@@ -307,6 +327,11 @@ function App() {
       {pick && s && (
         <Suspense fallback={null}>
           <SessionPick s={s} open={pick} onClose={() => setPick(false)} onTop={() => setShim((n) => n + 1)} />
+        </Suspense>
+      )}
+      {ctxOpen && s && (
+        <Suspense fallback={null}>
+          <ContextView c={l.store.ctx?.[s.id]} cache={l.store.cache?.[s.id]} report={report} onClose={() => setCtxOpen(false)} />
         </Suspense>
       )}
       {info && (

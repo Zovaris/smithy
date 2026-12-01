@@ -3,7 +3,7 @@ import { issueHint, loadLinks, prHint, prTone, type Links } from "../lib/links";
 
 // SessionLinks is the session's linked work in the side panel: its PRs and issues, kept live by
 // the daemon's session_links events (read once here when none has arrived yet).
-export function SessionLinks({ id, links }: { id: string; links?: Links }) {
+export function SessionLinks({ id, links, hide }: { id: string; links?: Links; hide?: number }) {
   const [got, set] = useState<Links | undefined>();
   const [err, setErr] = useState("");
   useEffect(() => {
@@ -12,7 +12,7 @@ export function SessionLinks({ id, links }: { id: string; links?: Links }) {
     if (!links) loadLinks(id).then(set, (e) => setErr(String((e as Error).message ?? e)));
   }, [id]);
   const x = links ?? got;
-  const l = x && { ...x, prs: x.prs ?? [], issues: x.issues ?? [] };
+  const l = x && { ...x, prs: (x.prs ?? []).filter((p) => p.number !== hide), issues: x.issues ?? [] };
   const none = l && !l.prs.length && !l.issues.length;
   return (
     <section aria-label="Links" id="links">

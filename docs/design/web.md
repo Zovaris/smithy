@@ -11,7 +11,7 @@ colors:
     border:  "rgb(23 23 23 / 0.09)"
     strong:  "#18181a"
     text:    "#52525a"
-    muted:   "#6f6f78"
+    muted:   "#66666e"
     accent:  "#c2410c"
     ok:      "#15803d"
     warn:    "#a16207"
@@ -23,7 +23,7 @@ colors:
     border:  "rgb(237 237 237 / 0.08)"
     strong:  "#ededed"
     text:    "#a1a1a6"
-    muted:   "#85858b"
+    muted:   "#8e8e94"
     accent:  "#f2762e"
     ok:      "#4cc38a"
     warn:    "#e3b341"
@@ -78,7 +78,7 @@ Root attributes, one switch each:
 | info | missing: add `--t-info` | missing |
 
 Known gaps: steel's web base is a graphite neutral, not TUI steel; no info token yet. Text on an
-accent fill uses `--sph-on-accent`. Body text ≥ 4.5:1 on every tier, in every theme and mode.
+accent fill uses `--sph-on-accent`. Text tiers clear 4.5:1 and the accent and signals 3:1 on every surface tier, in every theme and mode; `web/src/contrast.test.ts` holds them there.
 
 ## Typography
 
@@ -108,6 +108,21 @@ Desktop:
 ```
 Phone: header, tab chips scroll sideways, transcript, ask panel and input docked to the bottom.
 
+Side panel in a session, top down: `Sessions` (the parent `↑`, this session on a rail, each
+sub-session `└`; hidden without family), `Context` (one accent bar of the window, `used of window`
+with the share, cache, spent; `details` opens `/context`), `Branch` (uncommitted `+a −r · N files`,
+the branch's PR with its check mark, `your open PRs` up to three then `+N more`; only failing checks
+take colour; a PR row opens the PR), then the diff, decisions, links (minus the branch PR), agents,
+tend and cost. Composer, panel and `/context` read one context source: the last measured turn (or a
+later estimate after a compaction) from the stream, the window from `GET /v1/sessions/{id}/context`.
+The composer shows `12% ctx · cache 85%` right of the chips in muted mono; unknown parts are left
+out. `/context` is a dialog: `used of window` and the share, a one-hue bar of the window where only
+the largest category is accent (the others two muted shades, free space the focus tier), then
+Model, Cache hit and one row per category with tokens and % of the window; empty rows hide.
+The left list hides archived sessions; `Archived N` switches to them; each row's `Archive` /
+`Unarchive` shows on hover (always on touch). The new-session page lists five recent sessions by
+last activity, this project's first, others with their project name.
+
 ## Elevation & Depth
 
 Tiers, not shadows. Dialogs: raised body, full-width accent title bar, a 4px offset shade in the
@@ -122,7 +137,7 @@ row; it marks a state (you, focus), so it is not decoration.
 ## Motion
 
 Dialog open/close and value changes use a spring with no bounce, ~180ms, opacity and transform only;
-never `transition: all`. Spinner is the braille set at 80ms. `prefers-reduced-motion` or
+never `transition: all`. Spinner is the braille set at 80ms (CSS `content` frames, 1em, line-height 1). `prefers-reduced-motion` or
 `ui.reduce_motion`: no motion, a still spinner frame plus the word "working". Motion never delays input.
 
 ## Voice & Content

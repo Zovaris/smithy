@@ -72,7 +72,7 @@ export default function AgentsPanel({ store, project, cur, host }: { store: Stor
   const pname = project.split("/").pop() || "this project";
   return (
     <>
-      {cur && <SessionLinks id={cur} links={store.links?.[cur]} />}
+      {cur && <SessionLinks id={cur} links={store.links?.[cur]} hide={store.changes?.[cur]?.pr?.number} />}
       <section aria-label="Agents">
         <h2>Agents<span class="sp" /><span class="mono t3">{running.length} running · {host}</span></h2>
         <div class="card">

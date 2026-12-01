@@ -1,0 +1,16 @@
+.cview { display: grid; gap: 10px; font-size: 13px; min-width: min(480px, 80vw); }
+.cview .kv { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.seg-bar { display: flex; height: 12px; gap: 1px; background: var(--t-line); }
+.seg-bar > span, .cview i { background: var(--t-text-3); }
+.cview .big { background: var(--t-ember); }
+.cview .b { background: color-mix(in srgb, var(--t-text-3) 55%, var(--t-raised)); }
+.cview .free { background: var(--t-raised); }
+.cview .reserved { background: color-mix(in srgb, var(--t-text-3) 25%, var(--t-raised)); }
+.cview table { width: 100%; border-collapse: collapse; }
+.cview caption { text-align: left; font-weight: 600; color: var(--t-text); padding: 6px 0; }
+.cview th { text-align: left; font-weight: 400; color: var(--t-text-2); display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+.cview td { text-align: right; padding: 3px 0 3px 16px; white-space: nowrap; }
+.cview tr.big th { color: var(--t-text); font-weight: 600; }
+.cview tr.dim th { color: var(--t-text-3); }
+.cview i { width: 16px; height: 8px; flex: none; }
+.cview tr.big i { background: var(--t-ember); }

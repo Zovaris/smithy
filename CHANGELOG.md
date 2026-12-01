@@ -75,6 +75,7 @@ part above `### Details`.
 - `/context` splits the prompt into system prompt, built-in tools, MCP tools, skills, memory files and messages, with tokens and share of the window, free space and the autocompact buffer, on a one-colour bar where the largest category stands out.
 - The chat sidebar has a changes block: the session folder's branch, uncommitted lines, the branch's PR with its checks and your other open PRs; a click opens a PR.
 - The home screen's "Pick up where you left off" lists the sessions you used last, this project's first, and its age is the last activity rather than the start; other projects fill the rest, marked with their name.
+- Web: the composer shows `12% ctx · cache 85%` on the right, the side panel leads with the session's parent and sub-sessions, a context block (one accent bar, used of window, cache, spent) and a branch block (uncommitted lines, the branch's PR, up to three of your other open PRs), and `/context` opens the per-category breakdown. Sessions can be archived from the sidebar and viewed behind an `Archived` toggle; the new-session page lists recent sessions by last activity, this project's first.
 
 ### Fixed
 
@@ -139,6 +140,7 @@ part above `### Details`.
 - ctrl+k and ctrl+l redraw the whole TUI, so clearing the terminal no longer leaves a dimmed screen.
 - A `!cmd` run is part of the session: the TUI, the web and a reopened `smithy chat --session` all show it. A run keeps its first and last 250 lines (64 KiB in all) with one `… N lines cut …` line between them, so errors printed last still show, and folds to 20 lines with "N more lines".
 - `smithy tui` is gone: run `smithy stats`. The `tui.reduce_motion` setting is now `ui.reduce_motion`; a saved `tui.reduce_motion` still works.
+- Web: the running mark is the braille spinner at text height and actually turns (still under reduced motion), and every theme's muted text now clears 4.5:1 in light and dark.
 
 ### Details
 
@@ -191,6 +193,7 @@ part above `### Details`.
 - CI: `check` runs as `go` and `web` on 2 vCPU runners; Markdown- or `docs/`-only changes skip the Go tests, `web` runs only when `web/` changes, drafts run nothing, and `build`, `demo` and `windows-launcher` run only for pull requests into and pushes to `main`. Dependabot opens weekly grouped PRs for Go modules, `web/` packages and GitHub Actions, majors on their own.
 - deps: go 1.27.4, bubbletea v2.2.0, openai-go v3.108.0, wazero v1.11.0 (held below v1.12 until fastschema/qjs#50 lands); preact 11.2.0, typescript 7.0.2, vite 8.4.0, vitest 5.1.2, playwright 1.65.1 (first load 29.8 KB gzip, budget 31 KB); actions checkout, setup-go, setup-node v7, cache v6, upload-artifact v7, attest-build-provenance v4, golangci-lint-action v9.
 - chat: the home list `recent()` sorts by `chatSession.active` (from the new `api.Session.Active`, the last `session_message` or the start, rebuilt from the event log so older sessions get one; unlike `Updated` a restart's interrupted-turn status does not move it), puts this folder's sessions first and fills to five from other projects, whose row meta carries the project name.
+- web: `fold` keeps `session_archive`, `session_changes`, `session_cache` and `session_context`, and `Sess.active` from the last message; `lib/context.ts` is the one context source (store `ctx` + the window from `GET /v1/sessions/{id}/context`) for composer, side panel and `/context`; `lib/ctxparts.ts` mirrors `usage.Balance`. `web/src/contrast.test.ts` checks text 4.5:1 and accent/signals 3:1 on every surface tier for all 14 theme/mode pairs; muted text synced to `theme.go`. oxlint 1.96.0, playwright 1.65.2.
 
 ## v0.25.0 — 2026-11-26
 
