@@ -109,6 +109,7 @@ async function call(method: string, path: string, body: unknown): Promise<any> {
 
 export const startSession = (b: { agent: string; model: string; effort?: string; dir: string; message: string }): Promise<Sess> => call("POST", "/v1/sessions", b);
 export const sendMessage = (id: string, text: string) => call("POST", `/v1/sessions/${encodeURIComponent(id)}/messages`, { text });
+export const archiveSession = (id: string, archived: boolean) => call("PUT", `/v1/sessions/${encodeURIComponent(id)}/archive`, { archived });
 export const stopSession = (id: string) => call("POST", `/v1/sessions/${encodeURIComponent(id)}/stop`, {});
 
 // decide answers a decision; the daemon keeps the first answer, so a 409 is not an error here.

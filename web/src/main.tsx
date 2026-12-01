@@ -8,7 +8,7 @@ import { Composer } from "./features/chat/composer";
 import { Conversation } from "./features/chat/conversation";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Anvil, I } from "./components/icons";
-import { sendMessage, start, stopSession, useLive } from "./lib/live";
+import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
 import { telemetry, type Report } from "./lib/context";
 import { clock, headerLine } from "./lib/parity";
 import { go, href, PAGES, type Page, useView } from "./lib/router";
@@ -77,6 +77,9 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
   ss: Sess[]; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void; onCollapse: () => void;
 }) {
   const [mode, setMode] = useState(current);
+  const [arch, setArch] = useState(false);
+  const shown = ss.filter((s) => !s.archived === !arch);
+  const archived = ss.length - ss.filter((s) => !s.archived).length;
   return (
     <aside class={"side" + (sheet ? " sheet" : "")} aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
       <div class="grab" />
@@ -86,13 +89,18 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
       </div>
       <a class="newbtn" href="#/new" aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></a>
       <div class="grp">
-        <h4><I n="server" sm />{host()}<span class="sp" /><span class="mono">{ss.length}</span></h4>
-        {!ss.length && <p class="muted-empty">No sessions yet.</p>}
-        {ss.map((s) => (
-          <a class="sess" href={href({ name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
-            <span class="t">{s.title}</span>
-            <span class="s"><St s={s.status} /><span>{s.status === "done" || s.status === "failed" ? ago(s.updated) : agentName(s.agent)}</span></span>
-          </a>
+        <h4><I n="server" sm />{arch ? "Archived" : host()}<span class="sp" /><span class="mono">{shown.length}</span>
+          {(!!archived || arch) && <button class="lnk" aria-pressed={arch} onClick={() => setArch(!arch)}>{arch ? "Show active" : `Archived ${archived}`}</button>}
+        </h4>
+        {!shown.length && <p class="muted-empty">{arch ? "No archived sessions." : "No sessions yet."}</p>}
+        {shown.map((s) => (
+          <div class="sessrow">
+            <a class="sess" href={href({ name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
+              <span class="t">{s.title}</span>
+              <span class="s"><St s={s.status} /><span>{s.status === "done" || s.status === "failed" ? ago(s.active || s.updated) : agentName(s.agent)}</span></span>
+            </a>
+            <button class="lnk arch" onClick={() => archiveSession(s.id, !s.archived).catch(() => {})} aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}>{s.archived ? "Unarchive" : "Archive"}</button>
+          </div>
         ))}
       </div>
       <Suspense fallback={null}><SideServers /></Suspense>

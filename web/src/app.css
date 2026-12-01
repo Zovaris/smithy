@@ -318,3 +318,8 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 @media (prefers-reduced-motion: reduce) { .composer.shimmer::before { display: none; } }
 
 .tele { font-size: 12px; color: var(--t-text-3); white-space: nowrap; }
+.sessrow { position: relative; }
+.sessrow + .sessrow { margin-top: 2px; }
+.sessrow .arch { position: absolute; right: 8px; top: 8px; opacity: 0; }
+.sessrow:hover .arch, .sessrow .arch:focus-visible { opacity: 1; }
+@media (hover: none) { .sessrow .arch { opacity: 1; } }
