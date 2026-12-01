@@ -4,9 +4,85 @@ import (
 	"bufio"
 	"encoding/json"
 	"io"
+	"reflect"
 	"strings"
 	"testing"
 )
+
+func runMCPProbe(t *testing.T, server MCPServer, http bool) map[string]any {
+	t.Helper()
+	toAgentR, toAgentW := io.Pipe()
+	fromAgentR, fromAgentW := io.Pipe()
+	got := make(chan map[string]any, 1)
+	go func() {
+		defer fromAgentW.Close()
+		scan := bufio.NewScanner(toAgentR)
+		for scan.Scan() {
+			var msg map[string]any
+			if json.Unmarshal(scan.Bytes(), &msg) != nil {
+				continue
+			}
+			switch msg["method"] {
+			case "initialize":
+				caps := map[string]any{}
+				if http {
+					caps["mcpCapabilities"] = map[string]any{"http": true}
+				}
+				b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": msg["id"], "result": map[string]any{"protocolVersion": 1, "agentCapabilities": caps}})
+				_, _ = fromAgentW.Write(append(b, '\n'))
+			case "session/new":
+				got <- msg
+				b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": msg["id"], "result": map[string]any{"sessionId": "s1"}})
+				_, _ = fromAgentW.Write(append(b, '\n'))
+			case "session/prompt":
+				b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": msg["id"], "result": map[string]any{"stopReason": "end_turn"}})
+				_, _ = fromAgentW.Write(append(b, '\n'))
+				return
+			}
+		}
+	}()
+	_, err := Run(fromAgentR, toAgentW, Session{Cwd: "/work", Prompt: "probe", MCPServers: []MCPServer{server}}, &sink{})
+	_ = toAgentW.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return <-got
+}
+
+func TestRunPassesStdioMCPServersInACPShape(t *testing.T) {
+	msg := runMCPProbe(t, MCPServer{Name: "local", Command: "/bin/server", Args: []string{"--mode", "read"}, Env: map[string]string{"TOKEN": "value"}}, false)
+	params := msg["params"].(map[string]any)
+	servers := params["mcpServers"].([]any)
+	server := servers[0].(map[string]any)
+	if server["name"] != "local" || server["command"] != "/bin/server" || !reflect.DeepEqual(server["args"], []any{"--mode", "read"}) || !reflect.DeepEqual(server["env"], []any{map[string]any{"name": "TOKEN", "value": "value"}}) {
+		t.Fatalf("session/new MCP server = %#v", server)
+	}
+}
+
+func TestRunUsesAdvertisedHTTPAndFallsBackToStdio(t *testing.T) {
+	server := MCPServer{Name: "docs", URL: "https://example.test/mcp", Command: "/bin/smithy", Args: []string{"mcp", "--external", "docs"}, Env: map[string]string{"SMITHY_CONFIG": "/tmp/settings"}}
+	msg := runMCPProbe(t, server, true)
+	wire := msg["params"].(map[string]any)["mcpServers"].([]any)[0].(map[string]any)
+	if wire["type"] != "http" || wire["url"] != server.URL || wire["command"] != nil {
+		t.Fatalf("advertised HTTP MCP = %#v", wire)
+	}
+	if headers, ok := wire["headers"].([]any); !ok || len(headers) != 0 {
+		t.Fatalf("HTTP MCP headers = %#v", wire["headers"])
+	}
+	msg = runMCPProbe(t, server, false)
+	wire = msg["params"].(map[string]any)["mcpServers"].([]any)[0].(map[string]any)
+	if wire["type"] != nil || wire["command"] != server.Command || wire["url"] != nil {
+		t.Fatalf("stdio fallback MCP = %#v", wire)
+	}
+}
+
+func TestRunSkipsHTTPMCPWithoutAdvertisedCapability(t *testing.T) {
+	msg := runMCPProbe(t, MCPServer{Name: "docs", URL: "https://example.test/mcp"}, false)
+	servers := msg["params"].(map[string]any)["mcpServers"].([]any)
+	if len(servers) != 0 {
+		t.Fatalf("unadvertised HTTP server was passed through: %#v", servers)
+	}
+}
 
 // fakeAgent plays an ACP agent on the other end of the pipes: it answers initialize and
 // session/new, streams updates, asks one permission and ends the prompt turn.

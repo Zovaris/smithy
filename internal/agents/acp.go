@@ -82,6 +82,11 @@ func wardenItem(log string) events.Event {
 }
 
 func runACP(cmd *exec.Cmd, o Options, prompt string, out *os.File) int {
+	servers, err := ACPMCPServers(o, os.Getenv)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "smithy agent: ACP MCP setup: %v\n", err)
+		return 1
+	}
 	inR, inW, err := os.Pipe()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -105,7 +110,7 @@ func runACP(cmd *exec.Cmd, o Options, prompt string, out *os.File) int {
 	done := make(chan result, 1)
 	ended := make(chan struct{})
 	go func() {
-		r, err := acp.Run(outR, inW, acp.Session{Cwd: o.Cwd, Prompt: prompt}, sink)
+		r, err := acp.Run(outR, inW, acp.Session{Cwd: o.Cwd, Prompt: prompt, MCPServers: servers}, sink)
 		inW.Close()
 		close(ended) // on a protocol error too, so the child is stopped after the grace
 		done <- result{r, err}

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/usage"
 )
@@ -34,6 +35,10 @@ func fakeACP() {
 		case "initialize":
 			send(map[string]any{"jsonrpc": "2.0", "id": m["id"], "result": map[string]any{"protocolVersion": 1}})
 		case "session/new":
+			if path := os.Getenv("SMITHY_TEST_CAPTURE_ACP_SESSION"); path != "" {
+				b, _ := json.Marshal(m["params"])
+				_ = os.WriteFile(path, b, 0o600)
+			}
 			send(map[string]any{"jsonrpc": "2.0", "id": m["id"], "result": map[string]any{"sessionId": "s"}})
 		case "session/prompt":
 			text := m["params"].(map[string]any)["prompt"].([]any)[0].(map[string]any)["text"].(string)
@@ -54,6 +59,59 @@ func fakeACP() {
 			update(map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "answer to: " + text}})
 			send(map[string]any{"jsonrpc": "2.0", "id": m["id"], "result": map[string]any{"stopReason": "end_turn", "usage": map[string]any{"inputTokens": 11, "outputTokens": 5}}})
 		}
+	}
+}
+
+func TestExplicitACPReceivesSmithyAndFilteredExternalMCP(t *testing.T) {
+	old := KitMCP
+	t.Cleanup(func() { KitMCP = old })
+	exe, _ := os.Executable()
+	KitMCP = []string{exe, "mcp"}
+	home := t.TempDir()
+	cfg := filepath.Join(home, "config.json")
+	t.Setenv("HOME", home)
+	t.Setenv("SMITHY_CONFIG", cfg)
+	t.Setenv("SMITHY_HOME", filepath.Join(home, "smithy"))
+	t.Setenv("SMITHY_TEST_FAKE_ACP", "1")
+	t.Setenv("AGENT_PROTOCOL", "acp")
+	t.Setenv("AGENT_CMD", "'"+exe+"'")
+	capture := filepath.Join(home, "session.json")
+	t.Setenv("SMITHY_TEST_CAPTURE_ACP_SESSION", capture)
+	if err := config.Set(cfg, "kit.mcp", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.ChangeMCPServer("filtered", "add", config.MCPServer{URL: "https://example.test/mcp", Tools: []string{"selected"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.ChangeMCPServer("filtered", "enable", config.MCPServer{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	prompt := filepath.Join(home, "prompt.md")
+	if err := os.WriteFile(prompt, []byte("hello\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if rc := AgentMain([]string{"--timeout", "1", "--log", filepath.Join(home, "run.log"), prompt}); rc != 0 {
+		t.Fatalf("AgentMain rc = %d", rc)
+	}
+	b, err := os.ReadFile(capture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var params struct {
+		MCPServers []map[string]any `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(b, &params); err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]map[string]any{}
+	for _, server := range params.MCPServers {
+		byName[server["name"].(string)] = server
+	}
+	if got := byName["smithy"]; got["command"] != exe || !reflect.DeepEqual(got["args"], []any{"mcp"}) {
+		t.Fatalf("smithy MCP = %#v", got)
+	}
+	if got := byName["filtered"]; got["url"] != nil || got["command"] != exe || !reflect.DeepEqual(got["args"], []any{"mcp", "--external", "filtered"}) {
+		t.Fatalf("filtered HTTPS MCP bypassed the Smithy proxy: %#v", got)
 	}
 }
 
