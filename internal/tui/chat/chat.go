@@ -156,40 +156,42 @@ type chatView struct {
 	contextOffset int
 	sideOff       bool
 	sent          map[string]string
-	streamed      map[string]int   // characters of agent text since the turn began, for tok/s
-	effort        string           // agent.effort
-	clock         func() time.Time // the header clock; nil: time.Now
-	splashOn      bool             // play the entry animation at the first window size
-	shimmer       int              // motion frames left of the top-effort shimmer on the composer
-	still         bool             // reduced motion: the welcome field and anvil hold still
-	splash        []string         // the entry animation's frames left; nil once it ends
-	noise         []noise          // daemon events kept out of the transcript
-	dir           string           // the folder sessions start in and @ lists
-	root          string           // dir with symlinks resolved, as the daemon records it
-	allProj       bool             // the agents panel lists every project, not only dir
-	showArchived  bool             // the agents panel lists the archived sessions instead
-	proj          projectPick      // the project modal a new session opens with
-	branch        string           // its git branch, for the footer
-	webURL        string           // the web UI with its token; "" when unknown
-	files         *fileCache       // the @ popup's file list
-	popModels     *models.List     // the /model popup's list, for popModels.Agent
-	palSet        []api.SettingRow // the daemon settings the palette lists
-	popSel        int              // the selected / or @ popup row
-	agentSel      int              // the selected session in the agents panel
-	info          infoPanel        // the open read-only panel
-	tendMode      string           // the daemon's tend mode for the header; "" until read
-	tendPRs       int              // the PRs it tends
-	frame         int              // motion frame, advanced only while something runs
-	ticking       bool             // a frame tick is scheduled
-	vb            valueBump        // the setting value that just changed, settling
-	usage         *events.Report   // /usage's report, nil while it loads
-	cfgAdv        bool             // /config shows its Advanced settings
-	cfgEd         *cfgEditor       // /config's inline editor under the focused row; nil when closed
-	cfgFull       bool             // /config fills the screen with a detail pane
-	evAt          time.Time        // when the event being applied happened
-	dirty         int              // files changed in the folder's repo, -1 outside one
-	homeIn        valueBump        // the empty screen's entrance
-	tabsOn        bool             // ui.agent_tabs: the sessions as tabs under the header
+	streamed      map[string]int     // characters of agent text since the turn began, for tok/s
+	effort        string             // agent.effort
+	clock         func() time.Time   // the header clock; nil: time.Now
+	splashOn      bool               // play the entry animation at the first window size
+	shimmer       int                // motion frames left of the top-effort shimmer on the composer
+	still         bool               // reduced motion: the welcome field and anvil hold still
+	splash        []string           // the entry animation's frames left; nil once it ends
+	noise         []noise            // daemon events kept out of the transcript
+	dir           string             // the folder sessions start in and @ lists
+	root          string             // dir with symlinks resolved, as the daemon records it
+	allProj       bool               // the agents panel lists every project, not only dir
+	showArchived  bool               // the agents panel lists the archived sessions instead
+	proj          projectPick        // the project modal a new session opens with
+	branch        string             // its git branch, for the footer
+	webURL        string             // the web UI with its token; "" when unknown
+	files         *fileCache         // the @ popup's file list
+	popModels     *models.List       // the /model popup's list, for popModels.Agent
+	palSet        []api.SettingRow   // the daemon settings the palette lists
+	popSel        int                // the selected / or @ popup row
+	agentSel      int                // the selected session in the agents panel
+	info          infoPanel          // the open read-only panel
+	tendMode      string             // the daemon's tend mode for the header; "" until read
+	tendPRs       int                // the PRs it tends
+	frame         int                // motion frame, advanced only while something runs
+	ticking       bool               // a frame tick is scheduled
+	vb            valueBump          // the setting value that just changed, settling
+	usage         *events.Report     // /usage's report, nil while it loads
+	life          *events.LifeReport // /usage's lifetime report, nil while it loads
+	lifeSel       int                // the heatmap day /usage shows, an index into life.Series; -1 for today
+	cfgAdv        bool               // /config shows its Advanced settings
+	cfgEd         *cfgEditor         // /config's inline editor under the focused row; nil when closed
+	cfgFull       bool               // /config fills the screen with a detail pane
+	evAt          time.Time          // when the event being applied happened
+	dirty         int                // files changed in the folder's repo, -1 outside one
+	homeIn        valueBump          // the empty screen's entrance
+	tabsOn        bool               // ui.agent_tabs: the sessions as tabs under the header
 
 	server      string                    // the saved server name, local or URL this chat talks to
 	picker      *connectPicker            // /connect's state while its box is open
@@ -627,6 +629,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case usageMsg:
 		m.usage = &msg.r
+		return m, nil
+	case lifeMsg:
+		m.life = &msg.r
 		return m, nil
 	case contextMsg:
 		if m.contexts == nil {
