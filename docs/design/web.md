@@ -140,6 +140,11 @@ Dialog open/close and value changes use a spring with no bounce, ~180ms, opacity
 never `transition: all`. Spinner is the braille set at 80ms (CSS `content` frames, 1em, line-height 1). `prefers-reduced-motion` or
 `ui.reduce_motion`: no motion, a still spinner frame plus the word "working". Motion never delays input.
 
+Navigation (wouter, hash routes `#/new`, `#/s/<id>`, `#/<page>`) runs inside `document.startViewTransition`
+when the browser has it: the main column (`view-transition-name: main`) fades out in 120ms and in with a
+4px rise in 180ms, ease-out; the sidebar's active row (`side-active`) moves as its own layer. No support or
+reduced motion: the view swaps at once. Back/forward swap at once too.
+
 ## Voice & Content
 
 English, terse, same strings as the TUI: `done:`, `exit 0 · 1.8s`, `ci ✓ · 1 review`,

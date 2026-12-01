@@ -323,3 +323,14 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .sessrow .arch { position: absolute; right: 8px; top: 8px; opacity: 0; }
 .sessrow:hover .arch, .sessrow .arch:focus-visible { opacity: 1; }
 @media (hover: none) { .sessrow .arch { opacity: 1; } }
+
+/* View transitions on navigation: the center column crossfades with a short rise, the sidebar's
+   active row is its own layer so the highlight moves instead of blinking. Reduced motion skips them. */
+.main { view-transition-name: main; }
+.side [aria-current="page"] { view-transition-name: side-active; }
+::view-transition-group(*) { animation-duration: .18s; animation-timing-function: cubic-bezier(.2, 0, 0, 1); }
+::view-transition-old(main) { animation: .12s ease-out both vt-out; }
+::view-transition-new(main) { animation: .18s cubic-bezier(.2, 0, 0, 1) both vt-in; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }

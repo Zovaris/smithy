@@ -1,4 +1,5 @@
-import { useEffect, useState } from "preact/hooks";
+import { useLocation, type AroundNavHandler } from "wouter-preact";
+import { navigate } from "wouter-preact/use-hash-location";
 
 // A view is what the center column shows: a session's conversation, the new-session page, or one
 // of the overview pages (agents, board, decisions, setup, bench).
@@ -17,7 +18,7 @@ export const PAGES: { id: Page; label: string; key: string }[] = [
 
 // Old links (#/sessions?s=<id>) keep working.
 export function route(hash: string): View {
-  const h = hash.replace(/^#\/?/, "");
+  const h = hash.replace(/^#?\/?/, "");
   const [head, ...rest] = h.split("/");
   const name = head.split("?")[0];
   if (name === "s" && rest[0]) return { name: "session", id: decodeURIComponent(rest.join("/")) };
@@ -29,15 +30,23 @@ export function route(hash: string): View {
   return p ? { name: p.id } : { name: "new" };
 }
 
-export const href = (v: View) => (v.name === "session" ? "#/s/" + encodeURIComponent(v.id) : "#/" + v.name);
-export const go = (v: View) => void (location.hash = href(v));
+export const path = (v: View) => (v.name === "session" ? "/s/" + encodeURIComponent(v.id) : "/" + v.name);
+export const href = (v: View) => "#" + path(v);
 
+type VT = { startViewTransition?: (cb: () => Promise<void>) => unknown };
+
+// Runs a navigation inside a view transition when the browser has one and motion is allowed;
+// the callback waits a task so Preact has rendered the new view before the snapshot.
+export function transition(run: () => void, doc: Document & VT = document as Document & VT): void {
+  if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return run();
+  doc.startViewTransition(() => (run(), new Promise((r) => setTimeout(r))));
+}
+
+export const aroundNav: AroundNavHandler = (nav, to, o) => transition(() => nav(to, o));
+export const go = (v: View) => transition(() => navigate(path(v)));
+
+// The wouter location (hash based: the server also answers deep paths, but every shared link is #/...).
 export function useView(): View {
-  const [v, set] = useState(() => route(location.hash));
-  useEffect(() => {
-    const on = () => set(route(location.hash));
-    addEventListener("hashchange", on);
-    return () => removeEventListener("hashchange", on);
-  }, []);
-  return v;
+  const [loc] = useLocation();
+  return route(loc);
 }

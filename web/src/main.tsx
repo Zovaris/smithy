@@ -11,7 +11,9 @@ import { Anvil, I } from "./components/icons";
 import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
 import { telemetry, type Report } from "./lib/context";
 import { clock, headerLine } from "./lib/parity";
-import { go, href, PAGES, type Page, useView } from "./lib/router";
+import { Link, Router } from "wouter-preact";
+import { useHashLocation } from "wouter-preact/use-hash-location";
+import { aroundNav, go, path, PAGES, type Page, useView } from "./lib/router";
 import { agentName, ago, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, toggleTheme, current, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
@@ -88,7 +90,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
         <Anvil />smithy<span class="sp" />
         <button class="icon s" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={sheet ? onClose : onCollapse}><I n="panel" /></button>
       </div>
-      <a class="newbtn" href="#/new" aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></a>
+      <Link class="newbtn" href="/new" aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></Link>
       <div class="grp">
         <h4><I n="server" sm />{arch ? "Archived" : host()}<span class="sp" /><span class="mono">{shown.length}</span>
           {(!!archived || arch) && <button class="lnk" aria-pressed={arch} onClick={() => setArch(!arch)}>{arch ? "Show active" : `Archived ${archived}`}</button>}
@@ -96,10 +98,10 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
         {!shown.length && <p class="muted-empty">{arch ? "No archived sessions." : "No sessions yet."}</p>}
         {shown.map((s) => (
           <div class="sessrow">
-            <a class="sess" href={href({ name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
+            <Link class="sess" href={path({ name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
               <span class="t">{s.title}</span>
               <span class="s"><St s={s.status} /><span>{s.status === "done" || s.status === "failed" ? ago(s.active || s.updated) : agentName(s.agent)}</span></span>
-            </a>
+            </Link>
             <button class="lnk arch" onClick={() => archiveSession(s.id, !s.archived).catch(() => {})} aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}>{s.archived ? "Unarchive" : "Archive"}</button>
           </div>
         ))}
@@ -107,10 +109,10 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
       <Suspense fallback={null}><SideServers /></Suspense>
       <nav class="nav" aria-label="Pages">
         {PAGES.map((p) => (
-          <a href={"#/" + p.id} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}>
+          <Link href={"/" + p.id} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}>
             <I n={ICON[p.id]} />{p.label}
             {p.id === "decisions" && pending > 0 && <span class="n">{pending}</span>}
-          </a>
+          </Link>
         ))}
       </nav>
       <div class="foot">
@@ -178,7 +180,7 @@ function App() {
     api("/v1/state").then((r) => (r.ok ? r.json() : null)).then((x) => x?.version && setVersion(x.version)).catch(() => {});
     loadAccent(api).then(setAccent).catch(() => {});
     if (!location.hash.replace(/^#\/?/, ""))
-      api("/v1/setup").then((r) => (r.ok ? r.json() : null)).then((x) => x && !x.chosen && (location.hash = "#/setup")).catch(() => {});
+      api("/v1/setup").then((r) => (r.ok ? r.json() : null)).then((x) => x && !x.chosen && go({ name: "setup" })).catch(() => {});
   }, [auth.state]);
   useEffect(() => (setSheet(""), setNote(""), setPal(false)), [v]);
 
@@ -350,6 +352,6 @@ function App() {
 
 initTheme();
 initAuth();
-render(<App />, document.getElementById("app")!);
+render(<Router hook={useHashLocation} aroundNav={aroundNav}><App /></Router>, document.getElementById("app")!);
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
