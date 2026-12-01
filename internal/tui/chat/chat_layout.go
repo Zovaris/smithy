@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Zovaris/smithy/internal/api"
@@ -330,11 +332,7 @@ func (m chatView) sideRows() (rows, urls []string) {
 	switch {
 	case used > 0 && win > 0:
 		pct := int((used*100 + win/2) / win)
-		if parts, reserved := m.contextParts(used, estimated); len(parts) > 0 {
-			rows = append(rows, m.segBar(iw, parts, win, reserved))
-		} else {
-			rows = append(rows, m.meter(iw, float64(used)/float64(win)))
-		}
+		rows = append(rows, m.meter(iw, float64(used)/float64(win)))
 		rows = append(rows, two(txt.Render(count)+dim.Render(" of "+kTokUp(win)), t.Fg(t.Strong).Render(fmt.Sprintf("%d%%", pct))))
 	case used > 0:
 		rows = append(rows, txt.Render(count+" tokens"))
@@ -345,11 +343,6 @@ func (m chatView) sideRows() (rows, urls []string) {
 	}
 	if c := m.cacheIndicator(); c != "" {
 		rows = append(rows, two(dim.Render("cache"), txt.Render(strings.TrimPrefix(c, "cache "))))
-	}
-	if parts, _ := m.contextParts(used, estimated); m.contextBreakdown && len(parts) > 0 {
-		for _, p := range parts {
-			rows = append(rows, two(m.swatch(p.Name)+" "+dim.Render(strings.ToLower(p.Name)), txt.Render(kTokUp(p.Tokens))))
-		}
 	}
 	if c, ok := m.cost[m.current]; ok {
 		r := t.Fg(t.Strong).Render(fmt.Sprintf("$%.2f", c))
@@ -583,14 +576,14 @@ func (m chatView) sideChanges(s chatSession, iw int) (rows, urls []string) {
 		return nil, nil
 	}
 	t := m.th
-	dim, txt := t.Fg(t.Dim), t.Fg(t.Text)
+	dim, txt := t.Fg(t.Dim), t.Fg(t.Muted)
 	sep := dim.Render(" " + t.G.Dot + " ")
 	add := func(r, u string) { rows, urls = append(rows, r), append(urls, u) }
 	if c.Branch != "" {
-		add(t.Fg(t.Info).Render(kit.Short(c.Branch, iw)), "")
+		add(txt.Render(kit.Short(c.Branch, iw)), "")
 	}
 	if c.Files > 0 {
-		add(t.Fg(t.Ok).Render(fmt.Sprintf("+%d", c.Added))+" "+t.Fg(t.Err).Render(fmt.Sprintf("−%d", c.Removed))+sep+dim.Render(fmt.Sprintf("%d file%s", c.Files, plural(c.Files))), "")
+		add(t.Fg(m.tint(t.Ok)).Render(fmt.Sprintf("+%d", c.Added))+" "+t.Fg(m.tint(t.Err)).Render(fmt.Sprintf("−%d", c.Removed))+sep+dim.Render(fmt.Sprintf("%d file%s", c.Files, plural(c.Files))), "")
 	} else {
 		add(dim.Render("no uncommitted changes"), "")
 	}
@@ -600,17 +593,17 @@ func (m chatView) sideChanges(s chatSession, iw int) (rows, urls []string) {
 	checks := func(p api.ChangePR) (string, string) {
 		switch p.Checks {
 		case "ok":
-			return t.Fg(t.Ok).Render(t.G.Pass), t.Fg(t.Ok).Render("checks ok")
+			return dim.Render(t.G.Pass), dim.Render("checks ok")
 		case "failing":
 			return t.Fg(t.Err).Render(t.G.Fail), t.Fg(t.Err).Render("failing")
 		case "pending":
-			return t.Fg(t.Warn).Render(t.Spinner(m.frame)), t.Fg(t.Warn).Render("pending")
+			return dim.Render(t.Spinner(m.frame)), dim.Render("pending")
 		}
 		return " ", ""
 	}
 	pr := func(p api.ChangePR) string {
 		g, _ := checks(p)
-		num := t.Fg(t.Info).Render(fmt.Sprintf("#%d ", p.Number))
+		num := dim.Render(fmt.Sprintf("#%d ", p.Number))
 		return spread(num+txt.Render(kit.Short(kit.Clean(p.Title), max(iw-ansi.StringWidth(num)-2, 4))), g, iw)
 	}
 	if p := c.PR; p != nil {
@@ -636,6 +629,15 @@ func (m chatView) sideChanges(s chatSession, iw int) (rows, urls []string) {
 		}
 	}
 	return rows, urls
+}
+
+// tint is c pulled halfway to Muted: a signal that reads as colour without shouting; 16-colour
+// terminals keep c, since a blend would round to some other basic colour.
+func (m chatView) tint(c color.Color) color.Color {
+	if c == nil || m.th.Muted == nil || m.th.Profile() < colorprofile.ANSI256 {
+		return c
+	}
+	return lipgloss.Blend1D(3, c, m.th.Muted)[1]
 }
 
 // pulse is the open session's work per turn: tool calls and answers between your prompts, the
