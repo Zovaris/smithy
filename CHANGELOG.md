@@ -70,7 +70,7 @@ part above `### Details`.
 
 ### Fixed
 
-- Go and cross-platform CI checks reuse the built web UI when its inputs stay the same.
+- Go checks reuse compiled packages from previous runs, and Go and cross-platform checks reuse the built web UI when its inputs stay the same.
 
 - Codex chat shows the final reply and keeps CLI diagnostics out of the conversation. Previously recorded Codex logs are cleaned on replay.
 
@@ -121,6 +121,8 @@ part above `### Details`.
 - `smithy tui` is gone: run `smithy stats`. The `tui.reduce_motion` setting is now `ui.reduce_motion`; a saved `tui.reduce_motion` still works.
 
 ### Details
+
+- The Go CI job keeps separate download and compiler caches. New runs restore the latest compiler snapshot for the same Go version and runner platform and save newly compiled packages.
 
 - CI keys the embedded web UI cache on web inputs, the Node major version and runner platform. Both build jobs skip Node setup, package installation and bundling on an exact cache hit.
 

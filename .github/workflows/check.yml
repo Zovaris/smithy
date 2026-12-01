@@ -33,9 +33,30 @@ jobs:
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@v7
+        id: setup-go
         with:
           go-version-file: go.mod
-          cache-dependency-path: go.sum # Go module and build cache, keyed on go.sum
+          cache: false
+      - name: Locate Go caches
+        id: go-cache
+        run: |
+          {
+            echo "modules=$(go env GOMODCACHE)"
+            echo "build=$(go env GOCACHE)"
+            echo "prefix=go-check-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-go.outputs.go-version }}-${ImageOS:-linux}-"
+          } >> "$GITHUB_OUTPUT"
+      - name: Cache Go module downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.go-cache.outputs.modules }}
+          key: ${{ steps.go-cache.outputs.prefix }}modules-${{ hashFiles('go.sum') }}
+          restore-keys: ${{ steps.go-cache.outputs.prefix }}modules-
+      - name: Cache Go build outputs
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.go-cache.outputs.build }}
+          key: ${{ steps.go-cache.outputs.prefix }}build-${{ github.run_id }}
+          restore-keys: ${{ steps.go-cache.outputs.prefix }}build-
       - name: Go format and vet (both builds), launcher syntax
         if: steps.changes.outputs.code == 'true'
         run: |
