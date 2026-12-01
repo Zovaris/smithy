@@ -146,7 +146,7 @@ func (sv *Server) apply(e store.Event) {
 		}
 	case KindIntake:
 		sv.applyIntake(e.Data)
-	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction:
+	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
 		sv.applySession(e)
 	case KindRouted:
 		var r struct{ ID string }
@@ -320,6 +320,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/sessions/{id}/messages", sv.sendSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/stop", sv.stopSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/compact", sv.compactSession)
+	mux.HandleFunc("GET /v1/sessions/{id}/context", sv.getSessionContext)
 	mux.HandleFunc("PUT /v1/sessions/{id}/model", sv.setSessionModel)
 	mux.HandleFunc("GET /v1/sessions/{id}/links", sv.getLinks)
 	mux.HandleFunc("POST /v1/sessions/{id}/links", sv.addLink)
@@ -666,11 +667,14 @@ func (sv *Server) events(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, e := range evs {
+			last = e.Seq
+			if !sv.cleanCodexEvent(&e) {
+				continue
+			}
 			b, _ := json.Marshal(e)
 			if _, err := fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", e.Seq, sseSafe(e.Kind), b); err != nil {
 				return
 			}
-			last = e.Seq
 		}
 		fl.Flush()
 		select {

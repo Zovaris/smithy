@@ -36,6 +36,7 @@ var slashCommands = []slashCommand{
 	{"remote", "", "reach this daemon from your phone or another machine"},
 	{"queue", "", "reorder, edit or remove this session’s queued messages"},
 	{"compact", "", "compact the open session's context"},
+	{"context", "", "current prompt use, context window and token breakdown"},
 	{"stop", "", "stop the open session's turn"},
 	{"goal", "[text|clear]", "pin a goal on the open session: the daemon continues it until met (session.goal_max_*)"},
 	{"mode", "[minimal|expandable|verbose]", "how much of each turn the transcript shows"},

@@ -14,6 +14,7 @@ import (
 
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/text"
+	"github.com/Zovaris/smithy/internal/usage"
 )
 
 type compactionRecord struct {
@@ -25,8 +26,8 @@ type compactionRecord struct {
 
 const (
 	compactKeepExchanges = 8
-	compactChunkBudget   = MaxTranscript - (8 << 10)
-	compactMaxChunks     = 8
+	compactChunkBudget   = 40 << 10
+	compactMaxChunks     = 128
 	compactMaxSummary    = 8 << 10
 )
 
@@ -124,13 +125,22 @@ func (sv *Server) maybeAutoCompact(l *live) {
 		sv.mu.Unlock()
 		return
 	}
-	h := sv.effectiveHistoryLocked(l)
+	snapshot, session := l.context, l.s
 	sv.mu.Unlock()
 	if config.Get("session.auto_compact", "false") != "true" {
 		return
 	}
-	budget, err := strconv.Atoi(config.Get("session.auto_compact_bytes", "32768"))
-	if err == nil && budget > 0 && exchangeBytes(h) >= budget {
+	var report ContextReport
+	if snapshot != nil && snapshot.Model == contextModel(session) {
+		report = *snapshot
+	} else {
+		sv.mu.Lock()
+		history := sv.effectiveHistoryLocked(l)
+		sv.mu.Unlock()
+		report = sessionContext(session, history)
+	}
+	percent, err := strconv.ParseInt(config.Get("session.auto_compact_percent", "90"), 10, 64)
+	if err == nil && percent > 0 && percent < 100 && report.Window > 0 && report.Used >= (report.Window*percent+99)/100 {
 		_ = sv.CompactSession(l.s.ID)
 	}
 }
@@ -170,35 +180,45 @@ func compactInChunks(ctx context.Context, c interface {
 		summary = history[0].Text
 		history = history[1:]
 	}
+	// Reserve room for the rolling summary and split long exchanges at rune boundaries.
+	budget := compactChunkBudget
+	switch r := c.(type) {
+	case *apiRunner:
+		budget = max(budget, min(256<<10, int(usage.ContextWindow(r.chat.Model))*3/4))
+	case *cliRunner:
+		if r.agent == "codex" {
+			budget = max(budget, min(256<<10, int(usage.ContextWindow(r.model))*3/4))
+		}
+	}
+	limit := budget - compactMaxSummary - exchangeBytes([]Exchange{{Role: "summary"}})
 	var chunks [][]Exchange
-	for len(history) > 0 {
-		limit := compactChunkBudget
-		if summary != "" {
-			limit -= len(summary) + len("summary\n")
-		}
-		if limit <= 0 {
-			return "", errors.New("existing summary leaves no room for more history; prior context remains")
-		}
-		end, n := 0, 0
-		for end < len(history) {
-			size := exchangeBytes(history[end : end+1])
-			if size > limit {
+	var chunk []Exchange
+	size := 0
+	for _, x := range history {
+		overhead := len(x.Role) + 32
+		for {
+			room := limit - overhead
+			end := min(room, len(x.Text))
+			for end < len(x.Text) && !utf8.RuneStart(x.Text[end]) {
+				end--
+			}
+			if size+overhead+end > limit {
+				chunks = append(chunks, chunk)
+				chunk, size = nil, 0
+			}
+			chunk = append(chunk, Exchange{Role: x.Role, Text: x.Text[:end]})
+			size += overhead + end
+			x.Text = x.Text[end:]
+			if x.Text == "" {
 				break
 			}
-			if end > 0 && n+size > limit {
-				break
-			}
-			n += size
-			end++
 		}
-		if end == 0 {
-			return "", errors.New("an older exchange exceeds the safe summary input limit; prior context remains")
-		}
-		chunks = append(chunks, slices.Clone(history[:end]))
-		history = history[end:]
-		if len(chunks) > compactMaxChunks {
-			return "", errors.New("older conversation exceeds the safe summary limit; prior context remains")
-		}
+	}
+	if len(chunk) > 0 {
+		chunks = append(chunks, chunk)
+	}
+	if len(chunks) > compactMaxChunks {
+		return "", errors.New("older conversation exceeds the safe summary limit; prior context remains")
 	}
 	for _, chunk := range chunks {
 		input := chunk
@@ -206,7 +226,7 @@ func compactInChunks(ctx context.Context, c interface {
 			input = append([]Exchange{{Role: "summary", Text: summary}}, chunk...)
 		}
 		inputBytes := exchangeBytes(input)
-		if inputBytes > compactChunkBudget {
+		if inputBytes > budget {
 			return "", errors.New("summary input exceeds the safe context limit; prior context remains")
 		}
 		out, err := c.Compact(ctx, input, e)
@@ -289,8 +309,20 @@ func (sv *Server) doCompact(ctx context.Context, l *live, r Runner) {
 		return
 	}
 	effective := sv.effectiveHistoryLocked(l)
+	report := sessionContext(l.s, effective)
+	if previous := l.context; previous != nil && previous.Model == report.Model {
+		report.Used += max(0, previous.Used-previous.System-previous.History-previous.Tools-previous.Skills)
+	}
 	sv.mu.Unlock()
 	if reset, ok := r.(interface{ ResetContext([]Exchange) }); ok {
 		reset.ResetContext(effective)
 	}
+	if api, ok := r.(*apiRunner); ok {
+		api.describeContext(&report)
+	}
+	sv.mu.Lock()
+	if l.done == generation && !l.stopped {
+		sv.writeContextLocked(l, report)
+	}
+	sv.mu.Unlock()
 }

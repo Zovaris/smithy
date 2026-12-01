@@ -117,6 +117,10 @@ func (m *chatView) open(id string) {
 		m.overlay, m.queue = overlayNone, queuePanel{}
 	}
 	m.current, m.msgs, m.offset, m.focus = id, m.convs[id], 0, -1
+	m.context = nil
+	if r, ok := m.contexts[id]; ok {
+		m.context = &r
+	}
 	m.proj = projectPick{}
 	delete(m.convs, id)
 	for _, c := range m.msgs {
@@ -168,6 +172,19 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 		if json.Unmarshal(data, &g) == nil {
 			m.goalSeen(id, g.Goal, g.State)
 		}
+	case daemon.KindSessionContext:
+		var report usage.ContextReport
+		if json.Unmarshal(data, &report) == nil {
+			if m.contexts == nil {
+				m.contexts = map[string]usage.ContextReport{}
+			}
+			m.contexts[id] = report
+			if id == m.current {
+				m.context = &report
+				m.ver++
+			}
+		}
+		return true
 	case daemon.KindSessionCompaction:
 		var c struct{ State, Detail string }
 		if json.Unmarshal(data, &c) != nil {

@@ -125,15 +125,16 @@ func TestAutoCompactionUsesOptInAndThreshold(t *testing.T) {
 	cfg := filepath.Join(t.TempDir(), "config.json")
 	t.Setenv("SMITHY_CONFIG", cfg)
 	r := &compactTestRunner{}
-	l := &live{s: Session{ID: "s-auto"}, runner: r, history: pairedHistory(12, "useful exchange")}
+	l := &live{s: Session{ID: "s-auto", Model: "gpt-6-luna"}, runner: r, history: pairedHistory(12, "useful exchange")}
 	sv.sessions[l.s.ID] = l
+	l.context = &ContextReport{Model: "gpt-6-luna", Window: 272000, Used: 244799}
 	for _, tc := range []struct {
 		config string
 		queued bool
 	}{
-		{`{"session":{"auto_compact_bytes":1}}`, false},
-		{`{"session":{"auto_compact":true,"auto_compact_bytes":10000}}`, false},
-		{`{"session":{"auto_compact":true,"auto_compact_bytes":1}}`, true},
+		{`{"session":{"auto_compact_percent":1}}`, false},
+		{`{"session":{"auto_compact":true,"auto_compact_percent":90}}`, false},
+		{`{"session":{"auto_compact":true,"auto_compact_percent":89}}`, true},
 	} {
 		if err := os.WriteFile(cfg, []byte(tc.config), 0o600); err != nil {
 			t.Fatal(err)

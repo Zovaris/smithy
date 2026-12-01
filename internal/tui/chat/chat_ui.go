@@ -50,6 +50,7 @@ const (
 	overlayMCP       // /tools and /mcps
 	overlayQueue     // /queue: pending messages
 	overlayUsage     // /usage: tokens and spend
+	overlayContext   // /context: current prompt use and breakdown
 )
 
 // chatTool is the data of a "tool" event: one tool call of a session's turn.
@@ -428,6 +429,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.settingsCommand(name, arg)
 	case "usage":
 		return m.openUsage()
+	case "context":
+		return m.openContext()
 	case "config", "settings":
 		return m.openConfig(arg)
 	case "quit":
@@ -563,6 +566,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.queueKey(msg)
 	case overlayUsage:
 		return m.usageKey(msg)
+	case overlayContext:
+		return m.contextKey(msg)
 	case overlayAgents:
 		return m.agentsKey(k)
 	case overlayProject:

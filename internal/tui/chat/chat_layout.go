@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Zovaris/smithy/internal/tui/kit"
+	"github.com/Zovaris/smithy/internal/usage"
 )
 
 // sideMin is the narrowest screen that shows the sidebar.
@@ -54,27 +55,6 @@ func activityLabel(tools []chatTool, thoughts int) string {
 	return "+ " + strings.Join(parts, ", ")
 }
 
-// ctxWindows is each model family's context window in tokens, matched by substring in order.
-var ctxWindows = []struct {
-	match string
-	size  int64
-}{
-	{"[1m]", 1_000_000}, {"claude", 200_000}, {"opus", 200_000}, {"sonnet", 200_000}, {"haiku", 200_000},
-	{"gpt-5", 400_000}, {"gpt-4.1", 1_000_000}, {"gpt-4o", 128_000}, {"o3", 200_000}, {"o4", 200_000},
-	{"gemini", 1_000_000}, {"deepseek", 128_000}, {"qwen", 128_000}, {"kimi", 256_000}, {"glm", 128_000},
-}
-
-// ctxWindow is model's context window; 0 when unknown.
-func ctxWindow(model string) int64 {
-	model = strings.ToLower(model)
-	for _, c := range ctxWindows {
-		if strings.Contains(model, c.match) {
-			return c.size
-		}
-	}
-	return 0
-}
-
 // kTokUp is a token count with a K or M suffix, as the context label shows it.
 func kTokUp(n int64) string { return strings.ToUpper(kTok(n)) }
 
@@ -83,7 +63,7 @@ func ctxLabel(used int64, model string) string {
 	if used <= 0 {
 		return ""
 	}
-	if w := ctxWindow(model); w > 0 {
+	if w := usage.ContextWindow(model); w > 0 {
 		return fmt.Sprintf("%s (%d%%)", kTokUp(used), (used*100+w/2)/w)
 	}
 	return kTokUp(used)
@@ -337,17 +317,39 @@ func (m chatView) sideRows() (rows, urls []string) {
 	if m.branch != "" {
 		rows = append(rows, dim.Render(kit.Short("on "+m.branch, iw)))
 	}
-	rows = append(rows, "", head("heat"))
-	used, win := m.ctx[m.current], ctxWindow(m.curModel())
+	rows = append(rows, "", head("context"))
+	used, win := m.ctx[m.current], usage.ContextWindow(m.curModel())
+	if m.context != nil {
+		used = m.context.Used
+		if m.context.Window > 0 {
+			win = m.context.Window
+		}
+	}
 	switch {
 	case used > 0 && win > 0:
 		pct := int((used*100 + win/2) / win)
 		rows = append(rows, m.meter(iw, float64(used)/float64(win)))
 		rows = append(rows, two(txt.Render(kTokUp(used))+dim.Render(" of "+kTokUp(win)), t.Fg(t.Strong).Render(fmt.Sprintf("%d%%", pct))))
 	case used > 0:
-		rows = append(rows, txt.Render(kTokUp(used)+" tokens"))
+		rows = append(rows, txt.Render(kTokUp(used)+" tokens · window unknown"))
+	case win > 0:
+		rows = append(rows, dim.Render(kTokUp(win)+" token window"))
 	default:
-		rows = append(rows, dim.Render("no context used yet"))
+		rows = append(rows, dim.Render("window unknown"))
+	}
+	if m.contextBreakdown && m.context != nil && m.context.Breakdown {
+		rows = append(rows, dim.Render("estimated prompt split"))
+		for _, item := range []struct {
+			name   string
+			tokens int64
+			known  bool
+		}{{"system", m.context.System, true}, {"tools", m.context.Tools, m.context.ToolsKnown}, {"skills", m.context.Skills, m.context.SkillsKnown}, {"history", m.context.History, true}} {
+			value := txt.Render(kTokUp(item.tokens))
+			if !item.known {
+				value = dim.Render("unavailable")
+			}
+			rows = append(rows, two(dim.Render(item.name), value))
+		}
 	}
 	if c, ok := m.cost[m.current]; ok {
 		r := t.Fg(t.Strong).Render(fmt.Sprintf("$%.2f", c))

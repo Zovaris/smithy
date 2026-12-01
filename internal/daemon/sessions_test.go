@@ -104,7 +104,7 @@ func TestSessionStartMessageList(t *testing.T) {
 	id := m["id"].(string)
 	waitStatus(t, sv, id, StatusDone)
 	got := strings.Join(kinds(t, sv, id), " ")
-	want := "session_started session_message session_status session_text session_text session_tool session_usage session_message session_status"
+	want := "session_started session_message session_status session_text session_text session_tool session_usage session_message session_context session_status"
 	if got != want {
 		t.Errorf("events:\n got %s\nwant %s", got, want)
 	}
