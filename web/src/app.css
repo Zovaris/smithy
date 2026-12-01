@@ -225,6 +225,8 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .seg button:first-child { border-left: 0; }
 .seg button:hover { background: var(--t-raised); }
 .seg button.on { background: var(--t-primary); color: var(--t-on-primary); }
+.seg.xs { height: 24px; }
+.seg.xs button { padding: 0 8px; font-size: 12px; }
 .seg-none { display: inline-flex; align-items: center; height: 32px; }
 @media (min-width: 720px) { .opts { grid-template-columns: minmax(0, 1fr) auto; } }
 /* agents page */
