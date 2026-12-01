@@ -14,9 +14,16 @@ import (
 func runExternalMCP(name string) int {
 	servers, err := config.MCPServers()
 	server, ok := servers[name]
-	if err != nil || !ok || !server.Enabled || len(server.Argv) == 0 || (server.Tools != nil && len(server.Tools) == 0) {
+	if err != nil || !ok || !server.Enabled || (server.URL == "" && len(server.Argv) == 0) || (server.URL != "" && server.Tools == nil) || (server.Tools != nil && len(server.Tools) == 0) {
 		fmt.Fprintln(os.Stderr, "smithy mcp: external server unavailable:", name)
 		return 1
+	}
+	if server.URL != "" {
+		if err := mcp.FilterExternalHTTP(os.Stdin, os.Stdout, server.URL, server.Tools); err != nil {
+			fmt.Fprintln(os.Stderr, "smithy mcp:", err)
+			return 1
+		}
+		return 0
 	}
 	cmd := mcp.ExternalCommand(context.Background(), server)
 	cmd.Stderr = os.Stderr

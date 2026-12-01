@@ -764,7 +764,7 @@ func Run(o Options) int {
 		}
 		prompt = strings.TrimRight(string(b), "\n")
 	}
-	if o.Inject == nil {
+	if o.Inject == nil && os.Getenv("AGENT_PROTOCOL") != "acp" {
 		in, err := RunKit(cli, o, os.Getenv)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "smithy agent: smithy mcp not given to %s: %v\n", cli, err)

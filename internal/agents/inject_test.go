@@ -396,6 +396,44 @@ func TestRunKitInjectsEnabledExternalMCP(t *testing.T) {
 	}
 }
 
+func TestClaudeRemoteMCPFiltersOnlySelectedTools(t *testing.T) {
+	old := KitMCP
+	t.Cleanup(func() { KitMCP = old })
+	KitMCP = []string{"/bin/smithy", "mcp"}
+	home := t.TempDir()
+	cfg := filepath.Join(home, "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	t.Setenv("HOME", home)
+	for _, server := range []struct {
+		name  string
+		tools []string
+	}{
+		{name: "filtered", tools: []string{"keep"}},
+		{name: "unfiltered"},
+	} {
+		if err := config.ChangeMCPServer(server.name, "add", config.MCPServer{URL: "https://example.com/mcp", Tools: server.tools}); err != nil {
+			t.Fatal(err)
+		}
+		if err := config.ChangeMCPServer(server.name, "enable", config.MCPServer{Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in, err := RunKit("claude", Options{Cwd: home}, os.Getenv)
+	if err != nil || in == nil {
+		t.Fatalf("kit: %v, %v", in, err)
+	}
+	defer in.Remove()
+	mcpConfig := readJSON(t, argAfter(in.Args, "--mcp-config"))["mcpServers"].(map[string]any)
+	filtered := mcpConfig["filtered"].(map[string]any)
+	if filtered["command"] != "/bin/smithy" || !reflect.DeepEqual(filtered["args"], []any{"mcp", "--external", "filtered"}) {
+		t.Fatalf("selected remote MCP was not wrapped: %#v", filtered)
+	}
+	unfiltered := mcpConfig["unfiltered"].(map[string]any)
+	if unfiltered["type"] != "http" || unfiltered["url"] != "https://example.com/mcp" {
+		t.Fatalf("unfiltered remote MCP lost native HTTP auth path: %#v", unfiltered)
+	}
+}
+
 func TestCodexExternalMCPAllowlist(t *testing.T) {
 	dir := t.TempDir()
 	k := Kit{MCP: map[string]MCPServer{

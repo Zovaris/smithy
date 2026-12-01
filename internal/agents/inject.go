@@ -389,8 +389,8 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 	}
 	servers := make(map[string]MCPServer)
 	for name, server := range external {
-		if server.Enabled && (server.Tools == nil || (len(server.Tools) > 0 && (Kind(cli) == "codex" || server.URL == ""))) {
-			if server.URL != "" {
+		if server.Enabled && (server.Tools == nil || (len(server.Tools) > 0 && (Kind(cli) == "codex" || server.URL == "" || Kind(cli) == "claude"))) {
+			if server.URL != "" && (server.Tools == nil || Kind(cli) != "claude") {
 				servers[name] = MCPServer{URL: server.URL, Tools: server.Tools}
 				continue
 			}

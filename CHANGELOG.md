@@ -23,6 +23,8 @@ part above `### Details`.
 
 - `/compact` summarizes older context in the current session. You can also turn on automatic compaction in `/config`. The full conversation stays available.
 
+- Explicit ACP runs can use Smithy MCP tools and enabled external servers. Claude Code can filter tools from HTTPS servers that work without sign-in.
+
 - In `/mcps`, press `t` to allow individual external tools in Codex and local MCP tools in Claude Code, allow all tools, or turn them all off.
 
 - `/tools` toggles individual Smithy MCP tools. `/mcps` manages external stdio and HTTPS servers for Codex and Claude Code.

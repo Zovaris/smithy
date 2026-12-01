@@ -47,7 +47,7 @@ func Models(from io.Reader, to io.Writer, cwd string) (ModelList, error) {
 		} `json:"models"`
 	}
 	var out ModelList
-	if err := newClient(from, to, nopSink{}).open(cwd, &sess); err != nil {
+	if err := newClient(from, to, nopSink{}).open(cwd, nil, &sess); err != nil {
 		return out, err
 	}
 	if i := slices.IndexFunc(sess.ConfigOptions, func(o configOption) bool { return o.Category == "model" || o.ID == "model" }); i >= 0 {
