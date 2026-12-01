@@ -183,3 +183,24 @@ Data views have loading, empty and error states.
 
 `bun` checks in `web/`, then Playwright screenshots at 390px and 1280px, in steel and one other theme,
 light and dark. If this doc and the screenshots disagree, update the doc.
+
+## Agent marks
+
+A chat avatar shows the harness's mark: one monochrome path in `currentColor` (no brand colours),
+from `web/src/components/marks.tsx`, a lazy chunk; until it loads, and for a harness without a mark
+(pi, dsh, anything new), the two-letter badge stays. The TUI keeps the agent's name: it has no text
+equivalent.
+
+| Harness | Mark | Source | License |
+|---|---|---|---|
+| claude | Claude | Simple Icons 16.39.0 `claude` | CC0-1.0 |
+| codex | Codex | LobeHub icons-static-svg 1.107.0 `codex` | MIT |
+| opencode | opencode | Simple Icons 16.39.0 `opencode` | CC0-1.0 |
+| agy | Antigravity | LobeHub icons-static-svg 1.107.0 `antigravity` | MIT |
+| copilot | GitHub Copilot | Simple Icons 16.39.0 `githubcopilot` | CC0-1.0 |
+| grok | Grok | LobeHub icons-static-svg 1.107.0 `grok` | MIT |
+| cursor | Cursor | Simple Icons 16.39.0 `cursor` | CC0-1.0 |
+
+LobeHub icons are MIT (github.com/lobehub/lobe-icons). The marks are trademarks of their owners and
+only name the harness a session runs on.
+

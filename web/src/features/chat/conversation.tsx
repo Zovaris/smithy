@@ -11,6 +11,8 @@ import type { Detail } from "../../lib/detail";
 const Card = lazy(() => import("../../components/decision"));
 const Decision = ({ d }: { d: Dec }) => <Suspense fallback={null}><Card d={d} /></Suspense>;
 const ShellBlock = lazy(() => import("./shellblock"));
+const Mark = lazy(() => import("../../components/marks"));
+const Av = ({ agent }: { agent: string }) => <div class="av" aria-hidden="true"><Suspense fallback={initials(agent)}><Mark agent={agent} /></Suspense></div>;
 
 const cost = (s: Sess) => (s.usage?.cost_usd != null ? " · $" + s.usage.cost_usd.toFixed(2) : "");
 
@@ -75,7 +77,7 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
             <Suspense fallback={null}><ShellBlock x={it.x} /></Suspense>
           ) : (
             <div class="agent">
-              <div class="av" aria-hidden="true">{initials(s.agent)}</div>
+              <Av agent={s.agent} />
               <div class="body">
                 {k === first && who}
                 {it.parts.map((p) =>
@@ -88,13 +90,13 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
         {extra}
         {loose.map((d) => (
           <div class="agent">
-            <div class="av" aria-hidden="true">{initials(s.agent)}</div>
+            <Av agent={s.agent} />
             <div class="body"><Decision d={d} /></div>
           </div>
         ))}
         {s.status === "working" && !loose.length && (
           <div class="agent">
-            <div class="av" aria-hidden="true">{initials(s.agent)}</div>
+            <Av agent={s.agent} />
             <div class="body"><span class="thinking"><St s="working" /></span></div>
           </div>
         )}
