@@ -7,6 +7,7 @@ import { agentName } from "../lib/store";
 import { St } from "../components/ui";
 import Splash from "../components/splash";
 import { More } from "./settingsparts";
+import { Skeleton } from "../components/skeleton";
 
 type Guard = { enabled: boolean; block: string[]; allow: string[]; fetch_block: string[]; fetch_allow: string[]; suggested: { host: string; added: boolean }[] };
 
@@ -70,7 +71,7 @@ export default function Setup() {
   };
   useEffect(load, []);
   if (err && !s) return <section class="page"><p class="err" role="alert">Could not read the agents: {err}</p></section>;
-  if (!s) return <section class="page"><p class="t3">Reading the agents…</p></section>;
+  if (!s) return <Skeleton shape="form" label="Reading the agents" />;
   const kit = async (k: S["kit"]) => {
     setS({ ...s, kit: k });
     await setKit(k).catch((e) => setErr(String((e as Error).message ?? e)));

@@ -147,6 +147,11 @@ Dialog open/close and value changes use a spring with no bounce, ~180ms, opacity
 never `transition: all`. Spinner is the braille set at 80ms (CSS `content` frames, 1em, line-height 1). `prefers-reduced-motion` or
 `ui.reduce_motion`: no motion, a still spinner frame plus the word "working". Motion never delays input.
 
+Loading: a page that is still reading shows a skeleton of its own shape (list: cards of two lines;
+Board: four columns of cards; Settings: label over field) in the raised tier, only after 150ms so a
+fast load shows nothing; a 1.6s opacity shimmer runs only under `prefers-reduced-motion: no-preference`.
+It sits in the main column, so it arrives with the view transition. An error replaces it with text.
+
 Navigation (wouter, hash routes `#/new`, `#/s/<id>`, `#/<page>`) runs inside `document.startViewTransition`
 when the browser has it: the main column (`view-transition-name: main`) fades out in 120ms and in with a
 4px rise in 180ms, ease-out; the sidebar's active row (`side-active`) moves as its own layer. No support or

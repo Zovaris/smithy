@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { loadSchedule, loadSchedules, setSchedule, state, trigger, type Schedule, type ScheduleDetail } from "../lib/workflows";
 import { Results, runHead } from "./workflows";
+import { Skeleton } from "../components/skeleton";
 
 const when = (t?: string) => (t ? new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
@@ -32,7 +33,7 @@ export default function Schedules() {
     if (open === s.name) loadSchedule(s.name).then(setD).catch(() => {});
   };
 
-  if (!l) return <section class="page"><p class="t3">{err || "Reading the schedules…"}</p></section>;
+  if (!l) return err ? <section class="page"><p class="t3">{err}</p></section> : <Skeleton shape="list" label="Reading the schedules" />;
   return (
     <section class="page" aria-label="Schedules">
       <header>

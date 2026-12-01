@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useLive } from "../lib/live";
 import { href } from "../lib/router";
 import { loadWorkflow, loadWorkflows, ms, opensSession, result, runWorkflow, saveWorkflow, summary, validateWorkflow, type RunRecord, type Step, type StepResult, type WorkflowDetail, type WorkflowList } from "../lib/workflows";
+import { Skeleton } from "../components/skeleton";
 
 const when = (t?: string) => (t ? new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
@@ -87,7 +88,7 @@ export default function Workflows() {
     if (open) setTimeout(() => detail(open), 300);
   };
 
-  if (!l) return <section class="page"><p class="t3">{err || "Reading the workflows…"}</p></section>;
+  if (!l) return err ? <section class="page"><p class="t3">{err}</p></section> : <Skeleton shape="list" label="Reading the workflows" />;
   return (
     <section class="page" aria-label="Workflows">
       <header>

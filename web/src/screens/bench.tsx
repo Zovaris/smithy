@@ -6,6 +6,7 @@ import { useLive } from "../lib/live";
 import { agentName } from "../lib/store";
 import { St } from "../components/ui";
 import { plural, tail } from "../lib/text";
+import { Skeleton } from "../components/skeleton";
 
 type Usage = { cost_usd?: number };
 type Run = { id: string; agent: string; model?: string; skills?: string; started: string; seconds: number; passed: number; total: number; pass_rate: number; usage: Usage };
@@ -76,7 +77,7 @@ export default function Bench() {
     if (!a || !b) return;
     api(`/v1/bench/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`).then((r) => (r.ok ? r.json() : null)).then(setCmp);
   }, [a, b]);
-  if (!runs) return <section class="page"><p class="t3">Reading the runs…</p></section>;
+  if (!runs) return <Skeleton shape="list" label="Reading the runs" />;
   const pick = (v: string, set: (s: string) => void) => (
     <select class="btn sm" value={v} onChange={(e) => set((e.target as HTMLSelectElement).value)}>
       {runs.map((r) => <option value={r.id}>{r.id}</option>)}
