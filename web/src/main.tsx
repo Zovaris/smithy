@@ -9,6 +9,7 @@ import { Conversation } from "./features/chat/conversation";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Anvil, I } from "./components/icons";
 import { sendMessage, start, stopSession, useLive } from "./lib/live";
+import { telemetry, type Report } from "./lib/context";
 import { clock, headerLine } from "./lib/parity";
 import { go, href, PAGES, type Page, useView } from "./lib/router";
 import { agentName, ago, open, sessions as list, type Sess } from "./lib/store";
@@ -38,6 +39,7 @@ const SideServers = lazy(() => import("./components/servers").then((m) => ({ def
 const Refined = lazy(() => import("./features/chat/refined"));
 const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
+const ContextView = lazy(() => import("./features/chat/contextview"));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
 const ICON: Record<Page, string> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", schedules: "clock", setup: "gear" };
@@ -140,6 +142,7 @@ function App() {
   const [notes, setNotes] = useState<Record<string, Comment[]>>({});
   const [info, setInfo] = useState<Info | null>(null);
   const [detail, setDetail] = useState<Detail>("expandable");
+  const [ctxOpen, setCtxOpen] = useState(false);
   const ss = list(l.store);
   const sid = v.name === "session" ? v.id : "";
   const s = sid ? l.store.sessions[sid] : undefined;
@@ -150,6 +153,12 @@ function App() {
   const mine = notes[sid] ?? [];
   const skills = l.setup?.skills ?? [];
   const [project, setProject] = useState("");
+  const used = l.store.ctx?.[sid]?.used;
+  const [report, setReport] = useState<Report | null | undefined>();
+  useEffect(() => {
+    setReport(undefined);
+    if (sid) api(`/v1/sessions/${encodeURIComponent(sid)}/context`).then((r) => (r.ok ? r.json() : null)).then(setReport, () => setReport(null));
+  }, [sid, s?.model, used]);
   useEffect(() => {
     if (auth.state === "ok") api("/v1/projects").then((r) => (r.ok ? r.json() : null)).then((p) => p && setProject(p.default || p.projects?.[0]?.dir || "")).catch(() => {});
   }, [auth.state]);
@@ -166,7 +175,7 @@ function App() {
 
   const onAction = (a: string, arg = "") => {
     if (a === "new") go({ name: "new" });
-    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote, setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1) }));
+    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote, setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
   };
 
   useEffect(() => {
@@ -206,7 +215,7 @@ function App() {
     <Suspense fallback={null}>
       <Changes diff={diff} comments={mine} onComment={(c) => setNotes({ ...notes, [sid]: [...mine, c] })} onDrop={(c) => setNotes({ ...notes, [sid]: mine.filter((x) => x !== c) })} />
       <Decisions list={l.store.decisions.filter((d) => d.session === s.id || (!d.session && d.answer == null))} sessions={l.store.sessions} />
-      <AgentsPanel store={l.store} project={s.dir} cur={s.id} host={host()} />
+      <AgentsPanel store={l.store} project={s.dir} cur={s.id} host={host()} report={report ?? undefined} onContext={() => setCtxOpen(true)} />
     </Suspense>
   ) : (
     <Suspense fallback={null}><AgentsPanel store={l.store} project={project} cur="" host={host()} /></Suspense>
@@ -235,6 +244,7 @@ function App() {
           paths={l.setup?.paths}
           agent={s.agent}
           shimmer={shim}
+          tele={telemetry(l.store.ctx?.[s.id], report?.window ?? 0, l.store.cache?.[s.id])}
           working={s.status === "working" || s.status === "needs_you"}
           onStop={() => stopSession(s.id).catch(() => {})}
           onAction={onAction}
@@ -307,6 +317,11 @@ function App() {
       {pick && s && (
         <Suspense fallback={null}>
           <SessionPick s={s} open={pick} onClose={() => setPick(false)} onTop={() => setShim((n) => n + 1)} />
+        </Suspense>
+      )}
+      {ctxOpen && s && (
+        <Suspense fallback={null}>
+          <ContextView c={l.store.ctx?.[s.id]} cache={l.store.cache?.[s.id]} report={report} onClose={() => setCtxOpen(false)} />
         </Suspense>
       )}
       {info && (

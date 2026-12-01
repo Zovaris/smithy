@@ -5,7 +5,7 @@ import { ACTIONS, action, suggest } from "./commands";
 import { nextDetail } from "./detail";
 import { THEMES } from "./theme";
 
-const TUI_ONLY = ["detach", "quit", "exit", "web", "tools", "mcps", "queue", "compact", "context"];
+const TUI_ONLY = ["detach", "quit", "exit", "web", "tools", "mcps", "queue", "compact"];
 const WEB_ONLY = ["agents", "decisions", "bench", "settings", "welcome", "ask", "answer", "prompt"];
 
 const names = ACTIONS.map((a) => a.name);
@@ -20,7 +20,7 @@ describe("commands", () => {
     const l = suggest("/s", ["scout", "smelt"]);
     expect(l.slice(-2).map((c) => [c.name, c.kind])).toEqual([["scout", "skill"], ["smelt", "skill"]]);
     expect(l.slice(0, -2).every((c) => c.kind === "action")).toBe(true);
-    expect(suggest("/te", ["tester"]).map((c) => c.name)).toEqual(["tend", "remote", "tester"]);
+    expect(suggest("/te", ["tester"]).map((c) => c.name)).toEqual(["tend", "remote", "context", "tester"]);
   });
   it("matches a description from three letters on, and shows where a skill lives", () => {
     expect(suggest("/daemon", []).map((c) => c.name)).toEqual(["log"]);

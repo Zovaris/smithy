@@ -12,11 +12,11 @@ vi.mock("../../lib/router", () => ({ go: (r: { name: string }) => void calls.pus
 const { run } = await import("./slash");
 
 function ctx(s?: { id: string; agent: string; model?: string }) {
-  const out = { note: "", shimmer: 0, pick: false };
+  const out = { note: "", shimmer: 0, pick: false, context: false };
   const c = {
     s: s as never, pend: [], log: [], detail: "expandable" as const,
     setPick: (o: boolean) => (out.pick = o), setNote: (n: string) => (out.note = n), setAccent: () => {},
-    setDetail: () => {}, setInfo: () => {}, showTend: () => {}, shimmer: () => out.shimmer++,
+    setDetail: () => {}, setInfo: () => {}, showTend: () => {}, shimmer: () => out.shimmer++, openContext: () => void (out.context = true),
   };
   return { c, out };
 }
@@ -85,5 +85,16 @@ describe("/goal", () => {
     run("goal", "x", c);
     expect(calls).toEqual([]);
     expect(out.note).toContain("open a session");
+  });
+});
+
+describe("/context", () => {
+  it("opens the context view for the open session and says why not without one", () => {
+    const a = ctx({ id: "s-1", agent: "claude" });
+    run("context", "", a.c);
+    expect(a.out.context).toBe(true);
+    const b = ctx();
+    run("context", "", b.c);
+    expect([b.out.context, b.out.note]).toEqual([false, "open a session first to inspect its context"]);
   });
 });

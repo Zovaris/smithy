@@ -317,3 +317,4 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 @media (prefers-reduced-motion: reduce) { .composer.shimmer::before { display: none; } }
 
+.tele { font-size: 12px; color: var(--t-text-3); white-space: nowrap; }
