@@ -219,14 +219,19 @@ func (m chatView) contextBox(screen []string, w, h int) []string {
 			pct := fmt.Sprintf("%.1f%%", float64(tokens)*100/float64(window))
 			return row(spread("  "+swatch+" "+t.Fg(nc).Render(name), t.Fg(t.Text).Render(fmt.Sprintf("%8s", kTokUp(tokens)))+t.Fg(t.Muted).Render(fmt.Sprintf("%8s", pct))+"  ", bw))
 		}
+		looks := m.partLooks(parts)
 		for _, p := range parts {
-			out = append(out, legend(m.swatch(p.Name), p.Name, p.Tokens, t.Muted))
+			nc := t.Muted
+			if looks[p.Name].color == t.Accent {
+				nc = t.Strong
+			}
+			out = append(out, legend(m.look(looks[p.Name], 2), p.Name, p.Tokens, nc))
 		}
 		if reserved > 0 {
-			out = append(out, legend(m.swatch(partReserved), "Autocompact buffer", reserved, t.Dim))
+			out = append(out, legend(m.look(looks[partReserved], 2), "Autocompact buffer", reserved, t.Dim))
 		}
 		if free := window - used - reserved; free > 0 {
-			out = append(out, legend(m.swatch(partFree), "Free space", free, t.Dim))
+			out = append(out, legend(m.look(looks[partFree], 2), "Free space", free, t.Dim))
 		}
 		visible := max(h-len(out)-10, 0)
 		start := min(m.contextOffset, max(len(r.ToolDetails)-visible, 0))
@@ -265,94 +270,67 @@ func (m chatView) contextParts(used int64, estimated bool) ([]usage.ContextItem,
 	return usage.Balance(slices.Clone(r.Categories()), total), r.Reserved
 }
 
-// partColor is a category's colour in the bar and the legend, one theme token each.
-func (m chatView) partColor(name string) color.Color {
+// partLook is how one bar segment or legend key draws: a shade glyph in one colour.
+type partLook struct {
+	glyph string
+	color color.Color
+}
+
+// partLooks gives every part one hue: the largest is solid accent and stands out alone; the rest
+// alternate two muted shades so neighbours stay apart; free space is the lightest shade and the
+// reserved room a hatch, both dim.
+func (m chatView) partLooks(parts []usage.ContextItem) map[string]partLook {
 	t := m.th
-	switch name {
-	case usage.PartSystem:
-		return t.Strong
-	case usage.PartTools:
-		return t.Info
-	case usage.PartMCP:
-		return t.Accent
-	case usage.PartSkills:
-		return t.Ok
-	case usage.PartMemory:
-		return t.Warn
-	case usage.PartMessages:
-		return t.Text
-	case partReserved:
-		return t.Border
-	case partFree:
-		return t.Overlay
+	solid, dense, light, faint, hatch := "█", "▓", "▒", "░", "╱"
+	if !t.G.Unicode || t.Plain {
+		solid, dense, light, faint, hatch = "#", "=", "-", ".", "/"
 	}
-	return t.Muted
+	big := 0
+	for i, p := range parts {
+		if p.Tokens > parts[big].Tokens {
+			big = i
+		}
+	}
+	out := map[string]partLook{partFree: {faint, t.Border}, partReserved: {hatch, t.Dim}}
+	alt := 0
+	for i, p := range parts {
+		if i == big {
+			out[p.Name] = partLook{solid, t.Accent}
+			continue
+		}
+		out[p.Name] = partLook{[]string{dense, light}[alt%2], t.Muted}
+		alt++
+	}
+	return out
 }
 
-// partMark is a category's cell without colour.
-func partMark(name string) string {
-	switch name {
-	case partFree:
-		return "."
-	case partReserved:
-		return ":"
-	case usage.PartSystem:
-		return "s"
-	case usage.PartTools:
-		return "t"
-	case usage.PartMCP:
-		return "p"
-	case usage.PartSkills:
-		return "k"
-	case usage.PartMemory:
-		return "f"
-	case usage.PartMessages:
-		return "m"
+func (m chatView) look(l partLook, n int) string {
+	if n <= 0 {
+		return ""
 	}
-	return "#"
+	return m.th.Fg(l.color).Render(strings.Repeat(l.glyph, n))
 }
 
-// swatch is a category's two-cell legend key.
-func (m chatView) swatch(name string) string {
-	if m.th.Plain || m.th.Accent == nil {
-		return strings.Repeat(partMark(name), 2)
-	}
-	return on(m.partColor(name)).Render("  ")
-}
-
-// segBar is a w-cell bar of the window: each part in its colour, free space, then the reserved
+// segBar is a w-cell bar of the window: each part in its shade, free space, then the reserved
 // room at the right end.
 func (m chatView) segBar(w int, parts []usage.ContextItem, window, reserved int64) string {
 	if window <= 0 || w <= 0 {
 		return ""
 	}
-	type seg struct {
-		name string
-		n    int
-	}
-	var segs []seg
+	looks := m.partLooks(parts)
+	var b strings.Builder
 	cum, at := int64(0), 0
 	for _, p := range parts {
 		cum += p.Tokens
-		end := min(int((cum*int64(w)+window/2)/window), w)
+		end := min(max(int((cum*int64(w)+window/2)/window), at), w)
 		if end == at && p.Tokens > 0 && at < w {
 			end = at + 1
 		}
-		segs = append(segs, seg{p.Name, end - at})
+		b.WriteString(m.look(looks[p.Name], end-at))
 		at = end
 	}
 	res := min(int((reserved*int64(w)+window/2)/window), w-at)
-	segs = append(segs, seg{partFree, w - at - res}, seg{partReserved, res})
-	var b strings.Builder
-	for _, s := range segs {
-		if s.n <= 0 {
-			continue
-		}
-		if m.th.Plain || m.th.Accent == nil {
-			b.WriteString(strings.Repeat(partMark(s.name), s.n))
-			continue
-		}
-		b.WriteString(on(m.partColor(s.name)).Render(strings.Repeat(" ", s.n)))
-	}
+	b.WriteString(m.look(looks[partFree], w-at-res))
+	b.WriteString(m.look(looks[partReserved], res))
 	return b.String()
 }

@@ -106,7 +106,7 @@ func TestContextModalIsTidy(t *testing.T) {
 			t.Fatalf("modal shows %q:\n%s", bad, out)
 		}
 	}
-	for _, want := range []string{"56.4K", "200.0K", "28%", "smmm", "haiku", "System prompt", "Messages", "Free space", "143.6K"} {
+	for _, want := range []string{"56.4K", "200.0K", "28%", "=###", "haiku", "System prompt", "Messages", "Free space", "143.6K"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("modal lacks %q:\n%s", want, out)
 		}
@@ -151,8 +151,12 @@ func TestContextModalSplitsEveryCategory(t *testing.T) {
 func TestSegmentBarFillsItsWidth(t *testing.T) {
 	m := layoutView(140)
 	parts := []usage.ContextItem{{Name: usage.PartSystem, Tokens: 10}, {Name: usage.PartMessages, Tokens: 30}}
-	if got := m.segBar(40, parts, 100, 20); ansi.StringWidth(got) != 40 {
+	got := m.segBar(40, parts, 100, 20)
+	if ansi.StringWidth(got) != 40 {
 		t.Fatalf("bar width %d", ansi.StringWidth(got))
+	}
+	if g := ansi.Strip(got); g != "===="+strings.Repeat("#", 12)+strings.Repeat(".", 16)+"////////" {
+		t.Fatalf("one solid segment for the largest part, shades for the rest: %q", g)
 	}
 }
 
