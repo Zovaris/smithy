@@ -202,6 +202,9 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 				m.contexts = map[string]usage.ContextReport{}
 			}
 			m.contexts[id] = report
+			if report.Estimated {
+				delete(m.ctx, id)
+			}
 			if id == m.current {
 				m.context = &report
 				m.ver++
