@@ -144,53 +144,52 @@ type chatView struct {
 	welcomeNote  string // the walk's last saved pick, printed once when it ends
 	welcomeSet   *api.Settings
 
-	sess             sessionAPI            // the daemon's sessions endpoints; nil: offline
-	current          string                // the open session, "" before the first message
-	convs            map[string][]*chatMsg // the other sessions' conversations
-	cost             map[string]float64    // spend per session
-	toks             map[string]int64      // input and output tokens per session
-	ctx              map[string]int64
-	turnCache        map[string]usage.Usage
-	context          *usage.ContextReport
-	contexts         map[string]usage.ContextReport
-	contextOffset    int
-	contextBreakdown bool // ui.context_breakdown: show token categories in the sidebar
-	sideOff          bool
-	sent             map[string]string
-	streamed         map[string]int   // characters of agent text since the turn began, for tok/s
-	effort           string           // agent.effort
-	clock            func() time.Time // the header clock; nil: time.Now
-	splashOn         bool             // play the entry animation at the first window size
-	shimmer          int              // motion frames left of the top-effort shimmer on the composer
-	still            bool             // reduced motion: the welcome field and anvil hold still
-	splash           []string         // the entry animation's frames left; nil once it ends
-	noise            []noise          // daemon events kept out of the transcript
-	dir              string           // the folder sessions start in and @ lists
-	root             string           // dir with symlinks resolved, as the daemon records it
-	allProj          bool             // the agents panel lists every project, not only dir
-	showArchived     bool             // the agents panel lists the archived sessions instead
-	proj             projectPick      // the project modal a new session opens with
-	branch           string           // its git branch, for the footer
-	webURL           string           // the web UI with its token; "" when unknown
-	files            *fileCache       // the @ popup's file list
-	popModels        *models.List     // the /model popup's list, for popModels.Agent
-	palSet           []api.SettingRow // the daemon settings the palette lists
-	popSel           int              // the selected / or @ popup row
-	agentSel         int              // the selected session in the agents panel
-	info             infoPanel        // the open read-only panel
-	tendMode         string           // the daemon's tend mode for the header; "" until read
-	tendPRs          int              // the PRs it tends
-	frame            int              // motion frame, advanced only while something runs
-	ticking          bool             // a frame tick is scheduled
-	vb               valueBump        // the setting value that just changed, settling
-	usage            *events.Report   // /usage's report, nil while it loads
-	cfgAdv           bool             // /config shows its Advanced settings
-	cfgEd            *cfgEditor       // /config's inline editor under the focused row; nil when closed
-	cfgFull          bool             // /config fills the screen with a detail pane
-	evAt             time.Time        // when the event being applied happened
-	dirty            int              // files changed in the folder's repo, -1 outside one
-	homeIn           valueBump        // the empty screen's entrance
-	tabsOn           bool             // ui.agent_tabs: the sessions as tabs under the header
+	sess          sessionAPI            // the daemon's sessions endpoints; nil: offline
+	current       string                // the open session, "" before the first message
+	convs         map[string][]*chatMsg // the other sessions' conversations
+	cost          map[string]float64    // spend per session
+	toks          map[string]int64      // input and output tokens per session
+	ctx           map[string]int64
+	turnCache     map[string]usage.Usage
+	context       *usage.ContextReport
+	contexts      map[string]usage.ContextReport
+	contextOffset int
+	sideOff       bool
+	sent          map[string]string
+	streamed      map[string]int   // characters of agent text since the turn began, for tok/s
+	effort        string           // agent.effort
+	clock         func() time.Time // the header clock; nil: time.Now
+	splashOn      bool             // play the entry animation at the first window size
+	shimmer       int              // motion frames left of the top-effort shimmer on the composer
+	still         bool             // reduced motion: the welcome field and anvil hold still
+	splash        []string         // the entry animation's frames left; nil once it ends
+	noise         []noise          // daemon events kept out of the transcript
+	dir           string           // the folder sessions start in and @ lists
+	root          string           // dir with symlinks resolved, as the daemon records it
+	allProj       bool             // the agents panel lists every project, not only dir
+	showArchived  bool             // the agents panel lists the archived sessions instead
+	proj          projectPick      // the project modal a new session opens with
+	branch        string           // its git branch, for the footer
+	webURL        string           // the web UI with its token; "" when unknown
+	files         *fileCache       // the @ popup's file list
+	popModels     *models.List     // the /model popup's list, for popModels.Agent
+	palSet        []api.SettingRow // the daemon settings the palette lists
+	popSel        int              // the selected / or @ popup row
+	agentSel      int              // the selected session in the agents panel
+	info          infoPanel        // the open read-only panel
+	tendMode      string           // the daemon's tend mode for the header; "" until read
+	tendPRs       int              // the PRs it tends
+	frame         int              // motion frame, advanced only while something runs
+	ticking       bool             // a frame tick is scheduled
+	vb            valueBump        // the setting value that just changed, settling
+	usage         *events.Report   // /usage's report, nil while it loads
+	cfgAdv        bool             // /config shows its Advanced settings
+	cfgEd         *cfgEditor       // /config's inline editor under the focused row; nil when closed
+	cfgFull       bool             // /config fills the screen with a detail pane
+	evAt          time.Time        // when the event being applied happened
+	dirty         int              // files changed in the folder's repo, -1 outside one
+	homeIn        valueBump        // the empty screen's entrance
+	tabsOn        bool             // ui.agent_tabs: the sessions as tabs under the header
 
 	server      string                    // the saved server name, local or URL this chat talks to
 	picker      *connectPicker            // /connect's state while its box is open
@@ -534,7 +533,7 @@ func (m *chatView) release() {
 }
 
 func (m chatView) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend())
+	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend())
 }
 
 func (m chatView) wait() tea.Cmd {
@@ -625,12 +624,6 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case paletteSettingsMsg:
 		m.palSet = msg.rows
-		for _, r := range msg.rows {
-			if r.Key == "ui.context_breakdown" {
-				m.contextBreakdown = r.Value == "true" || r.Value == "" && r.Default == "true"
-				break
-			}
-		}
 		return m, nil
 	case usageMsg:
 		m.usage = &msg.r
@@ -701,6 +694,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case clipMsg:
 		m.clipped(msg)
 		return m, nil
+	case tea.BackgroundColorMsg:
+		return m.retheme(m.th.ForTerminal(msg.IsDark(), m.th.Profile())), nil
+	case tea.ColorProfileMsg:
+		return m.retheme(m.th.ForTerminal(m.th.Dark(), msg.Profile)), nil
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.input.SetWidth(max(m.width-2*m.pad()-4, 1))

@@ -74,6 +74,7 @@ type chatSession struct {
 	archived                 bool
 	prs                      []string
 	links                    *api.SessionLinks
+	changes                  *api.SessionChanges
 	since, turn              time.Time
 }
 
@@ -523,6 +524,9 @@ func (m chatView) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 			if id, ok := strings.CutPrefix(urls[r], "session:"); ok {
 				m.open(id)
 				return m, nil
+			}
+			if u, ok := strings.CutPrefix(urls[r], "open:"); ok {
+				return m, m.openLink(u)
 			}
 			if msg.X >= m.sideX()+m.sideW()-4 {
 				return m.removeLink(urls[r])

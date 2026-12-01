@@ -167,6 +167,15 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 				}
 			}
 		}
+	case daemon.KindSessionChanges:
+		var c api.SessionChanges
+		if json.Unmarshal(data, &c) == nil {
+			for i := range m.sessions {
+				if m.sessions[i].id == id {
+					m.sessions[i].changes = &c
+				}
+			}
+		}
 	case daemon.KindSessionGoal:
 		var g struct{ Goal, State string }
 		if json.Unmarshal(data, &g) == nil {

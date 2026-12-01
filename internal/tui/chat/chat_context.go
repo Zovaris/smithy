@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"image/color"
+	"slices"
 	"strings"
 	"time"
 
@@ -193,7 +194,11 @@ func (m chatView) contextBox(screen []string, w, h int) []string {
 		if used > 0 {
 			frac = float64(used) / float64(window)
 		}
-		out = append(out, row("  "+m.meter(bw-4, frac)))
+		if parts, reserved := m.contextParts(used, estimated); len(parts) > 0 {
+			out = append(out, row("  "+m.segBar(bw-4, parts, window, reserved)))
+		} else {
+			out = append(out, row("  "+m.meter(bw-4, frac)))
+		}
 	}
 	out = append(out, row(""))
 	if model != "" {
@@ -202,7 +207,7 @@ func (m chatView) contextBox(screen []string, w, h int) []string {
 	if c := m.cacheIndicator(); c != "" {
 		out = append(out, kv("Cache hit", strings.TrimPrefix(c, "cache "), t.Muted, t.Text))
 	}
-	if r.Breakdown {
+	if parts, reserved := m.contextParts(used, estimated); len(parts) > 0 && window > 0 {
 		label := "Prompt contents"
 		if r.Estimated || r.Used != used || estimated {
 			label += " (estimated)"
@@ -210,33 +215,32 @@ func (m chatView) contextBox(screen []string, w, h int) []string {
 			label += " (categories estimated)"
 		}
 		out = append(out, row(""), row("  "+t.Fg(t.Strong).Bold(true).Render(label)))
-		items := []struct {
-			name   string
-			tokens int64
-			known  bool
-		}{
-			{"System", r.System, true}, {"Tools", r.Tools, r.ToolsKnown}, {"Skills", r.Skills, r.SkillsKnown}, {"History", r.History, true},
+		legend := func(swatch, name string, tokens int64, nc color.Color) string {
+			pct := fmt.Sprintf("%.1f%%", float64(tokens)*100/float64(window))
+			return row(spread("  "+swatch+" "+t.Fg(nc).Render(name), t.Fg(t.Text).Render(fmt.Sprintf("%8s", kTokUp(tokens)))+t.Fg(t.Muted).Render(fmt.Sprintf("%8s", pct))+"  ", bw))
 		}
-		known := int64(0)
-		for _, item := range items {
-			value := "—"
-			if item.known {
-				value = kTokUp(item.tokens)
-				known += item.tokens
+		looks := m.partLooks(parts)
+		for _, p := range parts {
+			nc := t.Muted
+			if looks[p.Name].color == t.Accent {
+				nc = t.Strong
 			}
-			out = append(out, kv(item.name, value, t.Muted, t.Text))
+			out = append(out, legend(m.look(looks[p.Name], 2), p.Name, p.Tokens, nc))
+		}
+		if reserved > 0 {
+			out = append(out, legend(m.look(looks[partReserved], 2), "Autocompact buffer", reserved, t.Dim))
+		}
+		if free := window - used - reserved; free > 0 {
+			out = append(out, legend(m.look(looks[partFree], 2), "Free space", free, t.Dim))
 		}
 		visible := max(h-len(out)-10, 0)
 		start := min(m.contextOffset, max(len(r.ToolDetails)-visible, 0))
 		end := min(start+visible, len(r.ToolDetails))
 		for _, item := range r.ToolDetails[start:end] {
-			out = append(out, kv("  "+item.Name, kTokUp(item.Tokens), t.Dim, t.Dim))
+			out = append(out, kv("     "+item.Name, kTokUp(item.Tokens), t.Dim, t.Dim))
 		}
 		if len(r.ToolDetails) > visible && visible > 0 {
 			out = append(out, kv("", fmt.Sprintf("tools %d–%d of %d", start+1, end, len(r.ToolDetails)), t.Dim, t.Dim))
-		}
-		if !estimated && used > known {
-			out = append(out, kv("Other", kTokUp(used-known), t.Muted, t.Text))
 		}
 	}
 	foot := "r refresh · esc close"
@@ -245,4 +249,88 @@ func (m chatView) contextBox(screen []string, w, h int) []string {
 	}
 	out = append(out, row(""), row(spread("", t.Fg(t.Dim).Render(foot)+"  ", bw)))
 	return m.overBox(screen, out, w)
+}
+
+const (
+	partReserved = "reserved"
+	partFree     = "free"
+)
+
+// contextParts is the open session's prompt split, balanced to used when used was measured, and
+// the room its harness keeps free before compacting; nil when the daemon sent no split.
+func (m chatView) contextParts(used int64, estimated bool) ([]usage.ContextItem, int64) {
+	r := m.context
+	if r == nil || !r.Breakdown {
+		return nil, 0
+	}
+	total := used
+	if estimated {
+		total = 0
+	}
+	return usage.Balance(slices.Clone(r.Categories()), total), r.Reserved
+}
+
+// partLook is how one bar segment or legend key draws: a shade glyph in one colour.
+type partLook struct {
+	glyph string
+	color color.Color
+}
+
+// partLooks gives every part one hue: the largest is solid accent and stands out alone; the rest
+// alternate two muted shades so neighbours stay apart; free space is the lightest shade and the
+// reserved room a hatch, both dim.
+func (m chatView) partLooks(parts []usage.ContextItem) map[string]partLook {
+	t := m.th
+	solid, dense, light, faint, hatch := "█", "▓", "▒", "░", "╱"
+	if !t.G.Unicode || t.Plain {
+		solid, dense, light, faint, hatch = "#", "=", "-", ".", "/"
+	}
+	big := 0
+	for i, p := range parts {
+		if p.Tokens > parts[big].Tokens {
+			big = i
+		}
+	}
+	out := map[string]partLook{partFree: {faint, t.Border}, partReserved: {hatch, t.Dim}}
+	alt := 0
+	for i, p := range parts {
+		if i == big {
+			out[p.Name] = partLook{solid, t.Accent}
+			continue
+		}
+		out[p.Name] = partLook{[]string{dense, light}[alt%2], t.Muted}
+		alt++
+	}
+	return out
+}
+
+func (m chatView) look(l partLook, n int) string {
+	if n <= 0 {
+		return ""
+	}
+	return m.th.Fg(l.color).Render(strings.Repeat(l.glyph, n))
+}
+
+// segBar is a w-cell bar of the window: each part in its shade, free space, then the reserved
+// room at the right end.
+func (m chatView) segBar(w int, parts []usage.ContextItem, window, reserved int64) string {
+	if window <= 0 || w <= 0 {
+		return ""
+	}
+	looks := m.partLooks(parts)
+	var b strings.Builder
+	cum, at := int64(0), 0
+	for _, p := range parts {
+		cum += p.Tokens
+		end := min(max(int((cum*int64(w)+window/2)/window), at), w)
+		if end == at && p.Tokens > 0 && at < w {
+			end = at + 1
+		}
+		b.WriteString(m.look(looks[p.Name], end-at))
+		at = end
+	}
+	res := min(int((reserved*int64(w)+window/2)/window), w-at)
+	b.WriteString(m.look(looks[partFree], w-at-res))
+	b.WriteString(m.look(looks[partReserved], res))
+	return b.String()
 }

@@ -72,8 +72,14 @@ part above `### Details`.
 - A vague product idea ("make me a landing page") starts with a brainstorm, questions, a spec and tasks before any build, and smithy offers the design skills you have installed.
 - Workflows get a `code` step: a few lines of JavaScript shape earlier steps' output (filter, map, pick) in the same sandbox as code mode, and later steps use the result. `smithy workflow example` adds `stale-prs`, which uses one.
 
+- `/context` splits the prompt into system prompt, built-in tools, MCP tools, skills, memory files and messages, with tokens and share of the window, free space and the autocompact buffer, on a one-colour bar where the largest category stands out.
+- The chat sidebar has a changes block: the session folder's branch, uncommitted lines, the branch's PR with its checks and your other open PRs; a click opens a PR.
+
 ### Fixed
 
+- The chat follows your terminal: a light background gets the light palette and a 16-colour terminal gets its own colours instead of hex rounded to navy.
+- Muted and dim text in every theme now meets WCAG contrast (4.5:1 for text, 3:1 for marks) on every panel background, light and dark.
+- The `ui.context_breakdown` setting is gone: the sidebar shows one context bar, and the split lives in `/context`.
 - The chat's context figures are right: the window comes from models.dev (OpenRouter as fallback) for any model, so opencode's free models no longer show "window unknown"; a multi-tool turn counts only its last prompt, not every step plus output; opencode's 0 cache reads show as 0%.
 - Frontend-only pull requests run the web checks and the Go tests for the embedded UI.
 - The chat spinners in the top bar and before "working" sit at letter height and visibly turn; `/exit` quits like `/quit`.
@@ -135,6 +141,7 @@ part above `### Details`.
 
 ### Details
 
+- daemon: claude sessions keep the stream's `system/init` (tools, skills, plugins, memory paths) and fill `ContextReport.Parts` (estimated per category from tool counts, SKILL.md frontmatter and CLAUDE.md files with their `@` imports, balanced to the measured prompt by `usage.Balance`) and `Reserved`; `session_changes` events (`api.SessionChanges`) carry each session's branch, `git diff HEAD --numstat` totals and `gh pr list` state, polled by `Changes` (git 20 s, gh 2 min or after a turn).
 - `internal/limits` replaces the hardcoded context-window table: models.dev `api.json` (`limit.context`/`limit.output`, by provider and model id; claude aliases resolve to the family's newest model) with OpenRouter's `context_length` as fallback, both cached a day in `<home>/cache` through `internal/feed`, which the price feed now shares; unknown everywhere is 0. `usage.Usage.Context` (`context_tokens`) is the last model call's prompt (claude: the last `assistant` message usage; opencode: the last `step_finish`; API loop: the last reply) and feeds the composer, the sidebar and `/context`.
 - CI routes PRs with changes confined to `web/` to the harness tests for the embedded UI and daemon. The web job also runs when the TUI command list it tests changes.
 - TUI: `kit.UniGlyphs.Spin` is `| / - \` (was braille) and the chat loader row uses `Theme.Spinner`, so the top bar and the loader share one glyph set; `/exit` routes to the `/quit` handler and is listed in the / menu.

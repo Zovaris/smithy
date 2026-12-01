@@ -156,6 +156,7 @@ type cliRunner struct {
 	busID, busKey                string
 	n                            int
 	readonly                     bool
+	init                         *claudeInit
 }
 
 // SetBus gives the turns the session's id and bus key (SMITHY_SESSION, SMITHY_SESSION_KEY) for
@@ -396,6 +397,9 @@ loop:
 	reply := out.b.String()
 	if cs != nil {
 		reply = cs.result
+		if cs.init != nil {
+			r.init = cs.init
+		}
 	}
 	if oc != nil {
 		reply = oc.reply()

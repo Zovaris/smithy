@@ -9,8 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/tui/kit"
 )
 
@@ -132,7 +135,7 @@ func (m chatView) sideOn() bool {
 	}
 	s, _ := m.session()
 	_, used, _, _ := m.activeContext()
-	return len(m.pulse()) > 0 || used > 0 || s.links != nil || len(s.prs) > 0 || len(m.queues[m.current]) > 0 || (m.current != "" && (s.parent != "" || slices.ContainsFunc(m.sessions, func(session chatSession) bool { return session.parent == m.current })))
+	return len(m.pulse()) > 0 || used > 0 || s.links != nil || s.changes != nil || len(s.prs) > 0 || len(m.queues[m.current]) > 0 || (m.current != "" && (s.parent != "" || slices.ContainsFunc(m.sessions, func(session chatSession) bool { return session.parent == m.current })))
 }
 
 // tw is the transcript's width: the screen less the sidebar when it shows.
@@ -317,7 +320,7 @@ func (m chatView) sideRows() (rows, urls []string) {
 	} else {
 		rows = append(rows, dim.Render("no turns yet"))
 	}
-	if m.branch != "" {
+	if m.branch != "" && s.changes == nil {
 		rows = append(rows, dim.Render(kit.Short("on "+m.branch, iw)))
 	}
 	rows = append(rows, "", head("context"))
@@ -341,20 +344,6 @@ func (m chatView) sideRows() (rows, urls []string) {
 	if c := m.cacheIndicator(); c != "" {
 		rows = append(rows, two(dim.Render("cache"), txt.Render(strings.TrimPrefix(c, "cache "))))
 	}
-	if m.contextBreakdown && m.context != nil && m.context.Breakdown {
-		rows = append(rows, dim.Render("estimated prompt split"))
-		for _, item := range []struct {
-			name   string
-			tokens int64
-			known  bool
-		}{{"system", m.context.System, true}, {"tools", m.context.Tools, m.context.ToolsKnown}, {"skills", m.context.Skills, m.context.SkillsKnown}, {"history", m.context.History, true}} {
-			value := txt.Render(kTokUp(item.tokens))
-			if !item.known {
-				value = dim.Render("—")
-			}
-			rows = append(rows, two(dim.Render(item.name), value))
-		}
-	}
 	if c, ok := m.cost[m.current]; ok {
 		r := t.Fg(t.Strong).Render(fmt.Sprintf("$%.2f", c))
 		if all := m.totalCost(); all > c+0.005 {
@@ -367,6 +356,11 @@ func (m chatView) sideRows() (rows, urls []string) {
 		for _, f := range files {
 			rows = append(rows, t.Fg(t.Info).Render(t.G.On+" ")+dim.Render(f))
 		}
+	}
+	if cr, cu := m.sideChanges(s, iw); len(cr) > 0 {
+		rows = append(rows, "", head("changes"))
+		urls = append(urls, make([]string, len(rows)-len(urls))...)
+		rows, urls = append(rows, cr...), append(urls, cu...)
 	}
 	if q := m.queues[m.current]; len(q) > 0 {
 		rows = append(rows, "", head("queued"))
@@ -517,6 +511,9 @@ func (m chatView) sideLinks(s chatSession, iw int) (rows, urls []string) {
 	}
 	if l := s.links; l != nil {
 		for _, p := range l.PRs {
+			if shownInChanges(s.changes, p.URL) {
+				continue
+			}
 			col, badge := t.Muted, ""
 			switch p.Checks {
 			case "green":
@@ -556,6 +553,91 @@ func (m chatView) sideLinks(s chatSession, iw int) (rows, urls []string) {
 		rows, urls = append(rows, dim.Render("no PRs or issues yet")), append(urls, "")
 	}
 	return rows, urls
+}
+
+// changesMine is how many of your other open PRs the changes section lists.
+const changesMine = 3
+
+func shownInChanges(c *api.SessionChanges, u string) bool {
+	if c == nil {
+		return false
+	}
+	if c.PR != nil && c.PR.URL == u {
+		return true
+	}
+	return slices.ContainsFunc(c.Mine[:min(len(c.Mine), changesMine)], func(p api.ChangePR) bool { return p.URL == u })
+}
+
+// sideChanges is the sidebar's changes block: the folder's branch and uncommitted lines, the
+// branch's open PR and a few of your other open PRs; a PR row opens it ("open:" URLs).
+func (m chatView) sideChanges(s chatSession, iw int) (rows, urls []string) {
+	c := s.changes
+	if c == nil {
+		return nil, nil
+	}
+	t := m.th
+	dim, txt := t.Fg(t.Dim), t.Fg(t.Muted)
+	sep := dim.Render(" " + t.G.Dot + " ")
+	add := func(r, u string) { rows, urls = append(rows, r), append(urls, u) }
+	if c.Branch != "" {
+		add(txt.Render(kit.Short(c.Branch, iw)), "")
+	}
+	if c.Files > 0 {
+		add(t.Fg(m.tint(t.Ok)).Render(fmt.Sprintf("+%d", c.Added))+" "+t.Fg(m.tint(t.Err)).Render(fmt.Sprintf("−%d", c.Removed))+sep+dim.Render(fmt.Sprintf("%d file%s", c.Files, plural(c.Files))), "")
+	} else {
+		add(dim.Render("no uncommitted changes"), "")
+	}
+	if !c.GH {
+		return rows, urls
+	}
+	checks := func(p api.ChangePR) (string, string) {
+		switch p.Checks {
+		case "ok":
+			return dim.Render(t.G.Pass), dim.Render("checks ok")
+		case "failing":
+			return t.Fg(t.Err).Render(t.G.Fail), t.Fg(t.Err).Render("failing")
+		case "pending":
+			return dim.Render(t.Spinner(m.frame)), dim.Render("pending")
+		}
+		return " ", ""
+	}
+	pr := func(p api.ChangePR) string {
+		g, _ := checks(p)
+		num := dim.Render(fmt.Sprintf("#%d ", p.Number))
+		return spread(num+txt.Render(kit.Short(kit.Clean(p.Title), max(iw-ansi.StringWidth(num)-2, 4))), g, iw)
+	}
+	if p := c.PR; p != nil {
+		add(pr(*p), "open:"+p.URL)
+		var state []string
+		if p.Draft {
+			state = append(state, dim.Render("draft"))
+		}
+		if _, word := checks(*p); word != "" {
+			state = append(state, word)
+		}
+		if len(state) > 0 {
+			add("  "+strings.Join(state, sep), "open:"+p.URL)
+		}
+	}
+	if len(c.Mine) > 0 {
+		add(dim.Render("your open PRs"), "")
+		for _, p := range c.Mine[:min(len(c.Mine), changesMine)] {
+			add(pr(p), "open:"+p.URL)
+		}
+		if n := len(c.Mine) - changesMine; n > 0 {
+			add(dim.Render(fmt.Sprintf("+%d more", n)), "")
+		}
+	}
+	return rows, urls
+}
+
+// tint is c pulled halfway to Muted: a signal that reads as colour without shouting; 16-colour
+// terminals keep c, since a blend would round to some other basic colour.
+func (m chatView) tint(c color.Color) color.Color {
+	if c == nil || m.th.Muted == nil || m.th.Profile() < colorprofile.ANSI256 {
+		return c
+	}
+	return lipgloss.Blend1D(3, c, m.th.Muted)[1]
 }
 
 // pulse is the open session's work per turn: tool calls and answers between your prompts, the

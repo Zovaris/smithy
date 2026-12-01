@@ -265,7 +265,7 @@ func (m chatView) footer(w int) string {
 	if c, ok := m.cost[m.current]; ok && !m.sideOn() {
 		info = append(info, dim.Render(fmt.Sprintf("$%.2f", c)))
 	}
-	right := strings.Join(info, dim.Render(" "+t.G.Dot+" ")) + " " + m.chip(" "+m.mode.String()+" ", t.Surface, t.Muted, true) + " " + m.chip(" ctrl+k palette ", t.Surface, t.Accent, true) + p
+	right := strings.Join(info, dim.Render(" "+t.G.Dot+" ")) + " " + m.chip(" "+m.mode.String()+" ", t.Surface, t.Muted, false) + " " + m.chip(" ctrl+k palette ", t.Surface, t.Accent, true) + p
 	left := p + strings.Join(hints, "   ")
 	for len(hints) > 1 && w-ansi.StringWidth(left)-ansi.StringWidth(right) < 1 {
 		hints = hints[:len(hints)-1]

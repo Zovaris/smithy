@@ -59,9 +59,7 @@ func (m chatView) themeLoaded(msg themeMsg) chatView {
 	if !slices.Contains(kit.Themes, msg.name) {
 		return m
 	}
-	m.th = m.th.Renamed(msg.name)
-	m.input.SetPromptFunc(0, composerPrompt(m.th))
-	m.input.SetStyles(composerStyles(m.th))
+	m = m.retheme(m.th.Renamed(msg.name))
 	if msg.note != "" {
 		m.status(msg.note)
 	}
@@ -120,4 +118,13 @@ func (m chatView) themeBox(screen []string, w, h int) []string {
 	}
 	foot := "  " + keyHints(t, "↑↓←→", "move", "enter", "save", "esc", "cancel")
 	return m.overBox(screen, m.floatBox(bw, bh, "", "Theme", items, m.themeSel, foot), w)
+}
+
+// retheme switches to th and restyles the composer, which keeps its own copy of the styles.
+func (m chatView) retheme(th kit.Theme) chatView {
+	m.th = th
+	m.input.SetPromptFunc(0, composerPrompt(m.th))
+	m.input.SetStyles(composerStyles(m.th))
+	m.ver++
+	return m
 }
