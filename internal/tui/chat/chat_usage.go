@@ -31,12 +31,12 @@ func (m chatView) openUsage() (tea.Model, tea.Cmd) {
 		m.system("/usage needs a daemon this chat can reach")
 		return m, nil
 	}
-	m.usage, m.overlay, m.pal = nil, overlayUsage, palette{}
+	m.usage, m.life, m.lifeSel, m.overlay, m.pal = nil, nil, -1, overlayUsage, palette{}
 	if m.current == "" {
 		m.pal.sel = 1
 	}
 	id := m.current
-	return m, func() tea.Msg {
+	return m, tea.Batch(m.loadLife(), func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
 		r, err := a.Usage(ctx, id)
@@ -44,16 +44,25 @@ func (m chatView) openUsage() (tea.Model, tea.Cmd) {
 			return sessionErrMsg{what: "/usage", err: err}
 		}
 		return usageMsg{r}
-	}
+	})
 }
 
-// usagePeriods are the periods /usage steps through with left and right.
-var usagePeriods = []string{"this session", "today", "7 days", "30 days", "all time"}
+// usagePeriods are the periods /usage steps through with tab, and left and right outside lifetime.
+var usagePeriods = []string{"this session", "today", "7 days", "30 days", "all time", "lifetime"}
 
 func (m chatView) usageKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	switch msg.String() {
+	k := msg.String()
+	if m.pal.sel == usageLifetime {
+		switch k {
+		case "left", "h", "right", "l", "up", "k", "down", "j", "end":
+			return m.lifeKey(k), nil
+		}
+	}
+	switch k {
 	case "esc", "q":
 		m.overlay = overlayNone
+	case "shift+tab":
+		m.pal.sel = (m.pal.sel + len(usagePeriods) - 1) % len(usagePeriods)
 	case "left", "h":
 		m.pal.sel = (m.pal.sel + len(usagePeriods) - 1) % len(usagePeriods)
 	case "right", "l", "tab":
@@ -93,7 +102,16 @@ func (m chatView) usageBox(screen []string, w, h int) []string {
 		}
 		chips += bg.Render(" ")
 	}
-	out = append(out, row(spread(chips, t.Fg(t.Dim).Render("←→ period  "), bw)), row(""))
+	hint := "←→ period  "
+	if m.pal.sel == usageLifetime {
+		hint = "tab period  "
+	}
+	out = append(out, row(spread(chips, t.Fg(t.Dim).Render(hint), bw)), row(""))
+	if m.pal.sel == usageLifetime {
+		out = append(out, m.lifeView(bw)...)
+		out = append(out, row(""), fill(on(t.Overlay), bw, "  "+keyHints(t, "←→↑↓", "day", "tab", "period", "esc", "close")))
+		return m.overBox(screen, out, w)
+	}
 	if m.usage == nil {
 		out = append(out, row("  "+t.Fg(t.Muted).Render("reading token use…")), row(""))
 		return m.overBox(screen, out, w)

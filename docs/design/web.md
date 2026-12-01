@@ -157,6 +157,7 @@ circles. Every mark has text or an `aria-label`; live updates use a polite live 
 | Usage, doctor, ask | `Dialog` | open, closing; check rows ok / warn / failed |
 | Batch, queue | `TaskBoard` | running spinner, waiting `?`, done, failed |
 | Period and view switch | `SegmentedControl` | active = accent fill, on-accent text |
+| Lifetime usage (Agents page) | `Stat`, `MetricTable`; the heatmap is local (`features/lifetime`), a chunk loaded when the page opens | tiles 6/3/2 to a row by container width; heatmap one tab stop, arrows move day (up/down) and week (left/right), hover or focus selects, the day line under the grid is a polite live region and each cell's `title`/`aria-label`; levels are quarters of active days in `--t-ember` mixed into `--t-card` at 32/55/78/100 %, empty 9 % text; weeks shown = what fits (8-53); the 7-day table drops Input and Cache read under 30 weeks of width |
 | Tabs, chips, rail, panels, charts | local `web/src/components` (`rail`, `panel`, `decision`, `charts`, `links`) | default, hover, focus-visible (2px accent ring), active, disabled, running, failed |
 
 Every interactive element is a `<button>` or `<a>`, with hover, focus-visible, active and disabled.

@@ -21,6 +21,7 @@ import (
 
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/connect"
+	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/models"
 	"github.com/Zovaris/smithy/internal/store"
 	"github.com/Zovaris/smithy/internal/web"
@@ -45,6 +46,7 @@ type Server struct {
 	allow      []string
 	log        func(string)
 	started    time.Time
+	life       events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
 	// Tend, when set, is the PR tender GET /v1/tend reports.
 	Tend *Tender
 	// Links, when set, keeps each session's PR and issue links live (GET /v1/sessions/{id}/links).
@@ -356,6 +358,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("PUT /v1/serve", sv.putServe)
 	mux.HandleFunc("GET /v1/doctor", sv.doctor)
 	mux.HandleFunc("GET /v1/usage", sv.tokenUsage)
+	mux.HandleFunc("GET /v1/usage/life", sv.lifeUsage)
 	mux.HandleFunc("GET /v1/tend", sv.tendView)
 	mux.HandleFunc("GET /v1/workflows", sv.listWorkflows)
 	mux.HandleFunc("GET /v1/workflows/{name}", sv.getWorkflow)
