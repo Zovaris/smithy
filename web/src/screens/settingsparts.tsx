@@ -17,6 +17,7 @@ import { controlOf, groupSettings, type SettingRow } from "../lib/parity";
 import { statusLine, useServers } from "../components/servers";
 import { saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
 import { St } from "../components/ui";
+import { setPref, sidebarMode, usePref } from "../lib/prefs";
 
 const err = (e: unknown) => String((e as Error).message ?? e);
 const GROUP: Record<string, string> = { notify: "Notifications", linear: "Linear" };
@@ -163,6 +164,7 @@ export function More() {
     setDoc(await runDoctor().then((r) => r.lines, (x) => ["doctor: " + err(x)]));
     setDocBusy(false);
   };
+  const sidebar = sidebarMode(usePref("sidebar", "compact"));
   const groups = st ? groupSettings(st.settings) : [];
   groups.sort((a, b) => (GROUP[b.group] ? 1 : 0) - (GROUP[a.group] ? 1 : 0));
   return (
@@ -173,6 +175,14 @@ export function More() {
           <SegmentedControl ariaLabel="Color theme" value={theme} onValueChange={(n) => (setTheme(n as ThemeName), saveAccent(api, n as ThemeName).then(() => setMsg("theme " + n), (x) => setMsg("error: " + err(x))))}
             options={THEMES.map((t) => ({ value: t.name, label: t.name }))} />
           <span class="t3">shared with the TUI (ui.theme)</span>
+        </div></div>
+      </div>
+      <div id="set-sidebar">
+        <div class="lbl">Sidebar</div>
+        <div class="card"><div class="kv">
+          <SegmentedControl ariaLabel="Sidebar" value={sidebar} onValueChange={(n) => setPref("sidebar", n)}
+            options={[{ value: "compact", label: "Compact" }, { value: "full", label: "Full" }]} />
+          <span class="t3">compact: page icons in a slim rail, more room for sessions; this browser only</span>
         </div></div>
       </div>
       {msg && <p class={msg.startsWith("error") ? "err" : "t3"} role="status">{msg}</p>}

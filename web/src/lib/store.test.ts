@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ev } from "./model";
-import { agentName, ago, argLine, blank, fold, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, type Store } from "./store";
+import { agentName, ago, argLine, blank, fold, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
 import { parse, totals, withComments } from "./diff";
 
 let seq = 0;
@@ -239,5 +239,14 @@ describe("v0.26 session events", () => {
     expect(s.ctx?.["s-1"]).toEqual({ used: 900, est: true });
     s = fold(s, ev("session_cache", { input_tokens: 20, cache_read_tokens: 80, cache_read_known: true }));
     expect(s.cache?.["s-1"]).toMatchObject({ cache_read_tokens: 80 });
+  });
+});
+
+describe("groupSessions", () => {
+  it("puts working and waiting sessions under Running, the rest under Recent, order kept", () => {
+    const ss = [{ id: "a", status: "done" }, { id: "b", status: "working" }, { id: "c", status: "needs_you" }, { id: "d", status: "failed" }] as Sess[];
+    const g = groupSessions(ss);
+    expect(g.running.map((s) => s.id)).toEqual(["b", "c"]);
+    expect(g.recent.map((s) => s.id)).toEqual(["a", "d"]);
   });
 });

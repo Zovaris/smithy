@@ -12,10 +12,10 @@ import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/
 import { telemetry, type Report } from "./lib/context";
 import { clock, headerLine } from "./lib/parity";
 import { follow, go, href, PAGES, type Page, useView, type View } from "./lib/router";
-import { agentName, ago, open, sessions as list, type Sess } from "./lib/store";
+import { agentName, ago, groupSessions, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, toggleTheme, current, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
-import { pref, setPref } from "./lib/prefs";
+import { pref, setPref, sidebarMode, usePref } from "./lib/prefs";
 import type { Info } from "./components/info";
 import type { Detail } from "./lib/detail";
 
@@ -80,50 +80,69 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
 }) {
   const [mode, setMode] = useState(current);
   const [arch, setArch] = useState(false);
+  const compact = sidebarMode(usePref("sidebar", "compact")) === "compact";
   const shown = ss.filter((s) => !s.archived === !arch);
   const archived = ss.length - ss.filter((s) => !s.archived).length;
+  const g = groupSessions(shown);
+  const row = (s: Sess) => (
+    <div class="sessrow">
+      <a class="sess" href={href({ name: "session", id: s.id })} onClick={(e) => follow(e, { name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
+        <span class="t">{s.title}</span>
+        <span class="s"><St s={s.status} /><span>{compact || s.status === "done" || s.status === "failed" ? ago(s.active || s.updated) : agentName(s.agent)}</span></span>
+      </a>
+      <button class="lnk arch" onClick={() => archiveSession(s.id, !s.archived).catch(() => {})} aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}>{s.archived ? "Unarchive" : "Archive"}</button>
+    </div>
+  );
+  const sub = (label: string, list: Sess[]) => !!list.length && <>{!arch && !!g.running.length && <h5>{label}</h5>}{list.map(row)}</>;
+  const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></a>;
+  const pages = (
+    <nav class="nav" aria-label="Pages">
+      {!sheet && compact && <span class="mark-top"><Anvil /></span>}
+      {PAGES.map((p) => (
+        <a href={"#/" + p.id} onClick={(e) => follow(e, { name: p.id } as View)} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}
+          aria-label={p.label} title={p.label + " (⌥" + p.key + ")"}>
+          <I n={ICON[p.id]} /><span class="nl">{p.label}</span>
+          {p.id === "decisions" && pending > 0 && <span class="n">{pending}</span>}
+        </a>
+      ))}
+    </nav>
+  );
+  const list = (
+    <div class="side-list">
+      <div class="grp">
+        <h4><I n="server" sm />{arch ? "Archived" : host()}<span class="sp" /><span class="mono">{shown.length}</span>
+          {(!!archived || arch) && <button class="lnk" aria-pressed={arch} onClick={() => setArch(!arch)}>{arch ? "Show active" : `Archived ${archived}`}</button>}
+        </h4>
+        {!shown.length && <p class="muted-empty">{arch ? "No archived sessions." : "No sessions yet."}</p>}
+        {sub("Running", g.running)}
+        {sub("Recent", g.recent)}
+      </div>
+      <Suspense fallback={null}><SideServers /></Suspense>
+    </div>
+  );
+  const foot = (
+    <div class="foot">
+      <span class={"st conn " + (conn === "connected" ? "done" : "need")}>{conn === "connected" ? "live" : conn}</span>
+      <span class="sp" />
+      <button class="icon s" aria-label={compact ? "Full sidebar" : "Compact sidebar"} title={compact ? "Full sidebar" : "Compact sidebar"} aria-pressed={compact}
+        onClick={() => setPref("sidebar", compact ? "full" : "compact")}><I n="layers" /></button>
+      <button class="pill" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><kbd>⌘K</kbd></button>
+      <button class="icon" aria-label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => setMode(toggleTheme())}>
+        <I n={mode === "dark" ? "sun" : "moon"} />
+      </button>
+    </div>
+  );
+  const head = (
+    <div class="brand">
+      {!compact && <Anvil />}{compact ? "Sessions" : "smithy"}<span class="sp" />
+      <button class="icon s" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={sheet ? onClose : onCollapse}><I n="panel" /></button>
+    </div>
+  );
+  const full = <>{head}{newBtn}{pages}{list}{foot}</>;
   return (
-    <aside class={"side" + (sheet ? " sheet" : "")} aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
+    <aside class={"side" + (sheet ? " sheet" : "") + (compact ? " compact" : "")} aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
       <div class="grab" />
-      <div class="brand">
-        <Anvil />smithy<span class="sp" />
-        <button class="icon s" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={sheet ? onClose : onCollapse}><I n="panel" /></button>
-      </div>
-      <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></a>
-      <nav class="nav" aria-label="Pages">
-        {PAGES.map((p) => (
-          <a href={"#/" + p.id} onClick={(e) => follow(e, { name: p.id } as View)} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}>
-            <I n={ICON[p.id]} />{p.label}
-            {p.id === "decisions" && pending > 0 && <span class="n">{pending}</span>}
-          </a>
-        ))}
-      </nav>
-      <div class="side-list">
-        <div class="grp">
-          <h4><I n="server" sm />{arch ? "Archived" : host()}<span class="sp" /><span class="mono">{shown.length}</span>
-            {(!!archived || arch) && <button class="lnk" aria-pressed={arch} onClick={() => setArch(!arch)}>{arch ? "Show active" : `Archived ${archived}`}</button>}
-          </h4>
-          {!shown.length && <p class="muted-empty">{arch ? "No archived sessions." : "No sessions yet."}</p>}
-          {shown.map((s) => (
-            <div class="sessrow">
-              <a class="sess" href={href({ name: "session", id: s.id })} onClick={(e) => follow(e, { name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
-                <span class="t">{s.title}</span>
-                <span class="s"><St s={s.status} /><span>{s.status === "done" || s.status === "failed" ? ago(s.active || s.updated) : agentName(s.agent)}</span></span>
-              </a>
-              <button class="lnk arch" onClick={() => archiveSession(s.id, !s.archived).catch(() => {})} aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}>{s.archived ? "Unarchive" : "Archive"}</button>
-            </div>
-          ))}
-        </div>
-        <Suspense fallback={null}><SideServers /></Suspense>
-      </div>
-      <div class="foot">
-        <span class={"st conn " + (conn === "connected" ? "done" : "need")}>{conn === "connected" ? "live" : conn}</span>
-        <span class="sp" />
-        <button class="pill" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><kbd>⌘K</kbd></button>
-        <button class="icon" aria-label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => setMode(toggleTheme())}>
-          <I n={mode === "dark" ? "sun" : "moon"} />
-        </button>
-      </div>
+      {compact ? <>{pages}<div class="side-main">{head}{newBtn}{list}{foot}</div></> : full}
     </aside>
   );
 }

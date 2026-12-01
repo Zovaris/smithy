@@ -343,3 +343,22 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 @keyframes vt-out { to { opacity: 0; } }
 @keyframes vt-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+
+/* Compact sidebar (default): a 48px icon rail for the pages beside New session and the sessions,
+   one line each (title, status mark, age). Labels stay for screen readers; a tooltip names each page. */
+.mark-top { display: grid; place-items: center; height: 36px; margin-bottom: 8px; }
+.side-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 12px; }
+.grp h5 { margin: 0; padding: 10px 10px 4px; font-size: 11px; font-weight: 500; color: var(--t-text-3); }
+.compact .sess { flex-direction: row; align-items: center; gap: 8px; padding: 6px 10px; }
+.compact .sess .t { flex: 1; min-width: 0; }
+.compact .sess .s { flex: none; }
+.compact .sess .st { font-size: 0; gap: 0; }
+.compact .sess .st::before { font-size: 12px; }
+.compact .sessrow .arch { top: 50%; transform: translateY(-50%); background: var(--t-side); }
+@media (min-width: 1024px) {
+  .side.compact { display: grid; grid-template-columns: 48px minmax(0, 1fr); padding: 0; }
+  .compact .nav { margin: 0; padding: 10px 6px; gap: 4px; align-items: center; border-right: 1px solid var(--t-line); overflow: auto; }
+  .compact .nav a { width: 36px; height: 36px; padding: 0; justify-content: center; position: relative; }
+  .compact .nav .nl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .compact .nav .n { position: absolute; top: 1px; right: 1px; margin: 0; font-size: 9px; }
+}

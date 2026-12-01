@@ -150,7 +150,7 @@ part above `### Details`.
 
 - web: pages that are still loading show a skeleton shaped like the page after 150ms instead of "Reading the …" text; it shimmers only when motion is allowed.
 - web: the right side panel folds away from a header button or `⌥P`, remembered per browser; under 1280px it stays a sheet.
-- web: the sidebar lists the pages right under New session; only the session list scrolls, the pages and footer stay put.
+- web: compact sidebar by default: a slim icon rail for the pages beside New session and one-line session rows grouped Running / Recent; Settings → Sidebar (or the footer button) switches to the full layout, kept per browser. Only the session list scrolls.
 - web: one content width (`--w-content`, 1280px) for chat and every page, the Board included; chat prose stays at 76ch, the Board's columns scroll sideways when they do not fit.
 - web: chat avatars show the harness's mark (Claude, Codex, opencode, Antigravity, Copilot, Grok, Cursor) in monochrome `currentColor`, loaded as a lazy chunk; other harnesses keep the two-letter badge. Sources and licenses in `docs/design/web.md`.
 - daemon: agy's "--mode auto is not available" warning (also colored or glued to the reply) leaves the reply and becomes a `session_notice` event, a muted line in the web and TUI chat; that session's later turns run agy without `--mode auto` (`AGENT_AGY_MODE=default`).

@@ -123,8 +123,13 @@ The composer shows `12% ctx · cache 85%` right of the chips in muted mono; unkn
 out. `/context` is a dialog: `used of window` and the share, a one-hue bar of the window where only
 the largest category is accent (the others two muted shades, free space the focus tier), then
 Model, Cache hit and one row per category with tokens and % of the window; empty rows hide.
-Left sidebar, top down: brand, New session, the pages (Decisions … Schedules, compact 28px rows,
-`⌥2`–`⌥8`), then the session list, which alone scrolls; the footer (live, `⌘K`, theme) stays pinned.
+Left sidebar, compact (the default): a 48px icon rail with the brand mark and the pages (Decisions …
+Schedules; each a 36px icon with a tooltip `Board (⌥4)`, an aria-label and the Decisions count as a
+corner badge), beside a panel with New session and the sessions, one line each (title, status mark,
+age), grouped Running then Recent when something runs; only the list scrolls, the footer (live,
+sidebar mode, `⌘K`, theme) stays pinned. Full: brand, New session, the pages with labels, then the
+same list with two-line rows. The mode is Settings → Sidebar or the footer button, kept per browser
+(`smithy.sidebar`).
 The left list hides archived sessions; `Archived N` switches to them; each row's `Archive` /
 `Unarchive` shows on hover (always on touch). The new-session page lists five recent sessions by
 last activity, this project's first, others with their project name.

@@ -7,11 +7,17 @@ const app = readFileSync(new URL("./app.css", import.meta.url), "utf8");
 const rule = (sel: string) => app.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
 
 describe("sidebar layout", () => {
-  it("puts the pages right under New session, above the session list", () => {
-    const at = (s: string) => main.indexOf(s);
-    expect(at('class="newbtn"')).toBeLessThan(at('class="nav"'));
-    expect(at('class="nav"')).toBeLessThan(at('class="side-list"'));
-    expect(at('class="side-list"')).toBeLessThan(at('class="foot"'));
+  it("full: pages right under New session, above the session list", () => {
+    const full = main.slice(main.indexOf("const full ="));
+    const at = (x: string) => full.indexOf(x);
+    expect(at("{newBtn}")).toBeGreaterThan(-1);
+    expect(at("{newBtn}")).toBeLessThan(at("{pages}"));
+    expect(at("{pages}")).toBeLessThan(at("{list}"));
+  });
+  it("compact: a 48px icon rail with labelled links beside the session list", () => {
+    expect(app).toMatch(/\.side\.compact \{[^}]*grid-template-columns: 48px/);
+    expect(main).toContain('aria-label={p.label}');
+    expect(main).toContain('title={p.label');
   });
   it("scrolls only the session list", () => {
     expect(rule(".side")).toContain("overflow: hidden");

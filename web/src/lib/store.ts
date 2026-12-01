@@ -310,3 +310,6 @@ function safe(s: string): unknown {
     return s;
   }
 }
+
+// The sidebar's two groups: sessions at work or waiting on you, then the rest; order is kept.
+export const groupSessions = (ss: Sess[]) => ({ running: ss.filter((s) => s.status === "working" || s.status === "needs_you"), recent: ss.filter((s) => s.status !== "working" && s.status !== "needs_you") });
