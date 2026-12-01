@@ -10,20 +10,43 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Usage is the token use of one run (or a sum of runs) and its cost in USD when known.
 type Usage struct {
-	Input      int64    `json:"input_tokens"`
-	Output     int64    `json:"output_tokens"`
-	CacheRead  int64    `json:"cache_read_tokens"`
-	CacheWrite int64    `json:"cache_write_tokens"`
-	CostUSD    *float64 `json:"cost_usd,omitempty"`
+	Input               int64      `json:"input_tokens"`
+	Output              int64      `json:"output_tokens"`
+	CacheRead           int64      `json:"cache_read_tokens"`
+	CacheWrite          int64      `json:"cache_write_tokens"`
+	CacheReadKnown      bool       `json:"cache_read_known,omitempty"`
+	CacheReadIncomplete bool       `json:"cache_read_incomplete,omitempty"`
+	CacheExpiryMinimum  bool       `json:"cache_expiry_minimum,omitempty"`
+	CacheExpiresAt      *time.Time `json:"cache_expires_at,omitempty"`
+	CostUSD             *float64   `json:"cost_usd,omitempty"`
+}
+
+// CacheHitRate reports the percentage of input served from cache when measured.
+func (u Usage) CacheHitRate() (float64, bool) {
+	input := u.Input + u.CacheRead + u.CacheWrite
+	if input <= 0 || u.CacheReadIncomplete || (!u.CacheReadKnown && u.CacheRead == 0) {
+		return 0, false
+	}
+	return 100 * float64(u.CacheRead) / float64(input), true
 }
 
 // Add sums two usages; the cost is the sum of the known costs, nil when neither is known.
 func (u Usage) Add(o Usage) Usage {
 	s := Usage{Input: u.Input + o.Input, Output: u.Output + o.Output, CacheRead: u.CacheRead + o.CacheRead, CacheWrite: u.CacheWrite + o.CacheWrite}
+	_, leftKnown := u.CacheHitRate()
+	_, rightKnown := o.CacheHitRate()
+	s.CacheReadKnown = leftKnown || rightKnown
+	s.CacheReadIncomplete = (u.Input+u.CacheRead+u.CacheWrite > 0 && !leftKnown) ||
+		(o.Input+o.CacheRead+o.CacheWrite > 0 && !rightKnown)
+	s.CacheExpiresAt, s.CacheExpiryMinimum = o.CacheExpiresAt, o.CacheExpiryMinimum
+	if o.Input+o.CacheRead+o.CacheWrite == 0 {
+		s.CacheExpiresAt, s.CacheExpiryMinimum = u.CacheExpiresAt, u.CacheExpiryMinimum
+	}
 	if u.CostUSD != nil || o.CostUSD != nil {
 		c := 0.0
 		for _, p := range []*float64{u.CostUSD, o.CostUSD} {
@@ -61,10 +84,10 @@ func FromClaude(line []byte) (u Usage, text string, ok bool) {
 		Result  string            `json:"result"`
 		Cost    *float64          `json:"total_cost_usd"`
 		Usage   *struct {
-			Input      int64 `json:"input_tokens"`
-			Output     int64 `json:"output_tokens"`
-			CacheRead  int64 `json:"cache_read_input_tokens"`
-			CacheWrite int64 `json:"cache_creation_input_tokens"`
+			Input      int64  `json:"input_tokens"`
+			Output     int64  `json:"output_tokens"`
+			CacheRead  *int64 `json:"cache_read_input_tokens"`
+			CacheWrite int64  `json:"cache_creation_input_tokens"`
 		} `json:"usage"`
 	}
 	line = bytes.TrimSpace(line)
@@ -87,7 +110,12 @@ func FromClaude(line []byte) (u Usage, text string, ok bool) {
 			}
 		}
 	}
-	return Usage{Input: r.Usage.Input, Output: r.Usage.Output, CacheRead: r.Usage.CacheRead, CacheWrite: r.Usage.CacheWrite, CostUSD: r.Cost}, text, true
+	u = Usage{Input: r.Usage.Input, Output: r.Usage.Output, CacheWrite: r.Usage.CacheWrite, CostUSD: r.Cost}
+	if r.Usage.CacheRead != nil && *r.Usage.CacheRead >= 0 {
+		u.CacheRead = *r.Usage.CacheRead
+		u.CacheReadKnown = true
+	}
+	return u, text, true
 }
 
 // writeAtomic replaces file through a temp file and a rename, so a reader never sees half a log.

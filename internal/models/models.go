@@ -22,16 +22,25 @@ import (
 	"github.com/Zovaris/smithy/internal/acp"
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/apiloop"
+	"github.com/Zovaris/smithy/internal/usage"
 )
 
 // Model is one model an agent can run. Default marks the one it starts with when none is given;
 // the prices (USD per million tokens) come only when the source states them.
 type Model struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name,omitempty"`
-	Default bool     `json:"default,omitempty"`
-	InPerM  *float64 `json:"in_per_m,omitempty"`
-	OutPerM *float64 `json:"out_per_m,omitempty"`
+	ContextWindow int64    `json:"context_window,omitempty"`
+	ID            string   `json:"id"`
+	Name          string   `json:"name,omitempty"`
+	Default       bool     `json:"default,omitempty"`
+	InPerM        *float64 `json:"in_per_m,omitempty"`
+	OutPerM       *float64 `json:"out_per_m,omitempty"`
+}
+
+func (m Model) Window() int64 {
+	if m.ContextWindow > 0 {
+		return m.ContextWindow
+	}
+	return usage.ContextWindow(m.ID)
 }
 
 // List is an agent's models, the default first, where they came from and when.
@@ -41,6 +50,13 @@ type List struct {
 	Source  string    `json:"source"`
 	Fetched time.Time `json:"fetched"`
 	Error   string    `json:"error,omitempty"` // the last refresh failed; Models are the cached ones
+}
+
+func (l List) Window(id string) int64 {
+	if i := slices.IndexFunc(l.Models, func(m Model) bool { return m.ID == id }); i >= 0 {
+		return l.Models[i].Window()
+	}
+	return usage.ContextWindow(id)
 }
 
 // MaxAge is how long a cached list is used before it is fetched again.
@@ -226,18 +242,21 @@ func apiModels(ctx context.Context, d Deps, p string) ([]Model, error) {
 	}
 	var f struct {
 		Data []struct {
-			ID      string `json:"id"`
-			Name    string `json:"name"`
-			Display string `json:"display_name"`
-			Pricing *struct {
+			ID             string `json:"id"`
+			Name           string `json:"name"`
+			Display        string `json:"display_name"`
+			ContextLength  int64  `json:"context_length"`
+			MaxInputTokens int64  `json:"max_input_tokens"`
+			Pricing        *struct {
 				Prompt     string `json:"prompt"`
 				Completion string `json:"completion"`
 			} `json:"pricing"`
 		} `json:"data"`
 		Models []struct {
-			Name    string   `json:"name"`
-			Display string   `json:"displayName"`
-			Methods []string `json:"supportedGenerationMethods"`
+			Name            string   `json:"name"`
+			Display         string   `json:"displayName"`
+			Methods         []string `json:"supportedGenerationMethods"`
+			InputTokenLimit int64    `json:"inputTokenLimit"`
 		} `json:"models"`
 	}
 	if err := json.Unmarshal(b, &f); err != nil {
@@ -248,7 +267,11 @@ func apiModels(ctx context.Context, d Deps, p string) ([]Model, error) {
 		if m.ID == "" {
 			continue
 		}
-		x := Model{ID: m.ID, Name: m.Display}
+		capacity := m.ContextLength
+		if capacity <= 0 {
+			capacity = max(0, m.MaxInputTokens)
+		}
+		x := Model{ID: m.ID, Name: m.Display, ContextWindow: capacity}
 		if p == "openrouter" {
 			x.Name = m.Name
 		}
@@ -259,7 +282,7 @@ func apiModels(ctx context.Context, d Deps, p string) ([]Model, error) {
 	}
 	for _, m := range f.Models {
 		if id, ok := strings.CutPrefix(m.Name, "models/"); ok && slices.Contains(m.Methods, "generateContent") {
-			out = append(out, Model{ID: id, Name: m.Display})
+			out = append(out, Model{ID: id, Name: m.Display, ContextWindow: max(0, m.InputTokenLimit)})
 		}
 	}
 	if p != "anthropic" && p != "openrouter" {
@@ -295,21 +318,27 @@ func cacheFile(d Deps, agent string) string {
 	return filepath.Join(d.Dir, url.PathEscape(strings.ReplaceAll(agent, ":", "-"))+".json")
 }
 
+func Cached(d Deps, agent string) (List, bool) {
+	if !validAgent.MatchString(agent) {
+		return List{}, false
+	}
+	var l List
+	b, err := os.ReadFile(cacheFile(d, agent))
+	if err != nil || json.Unmarshal(b, &l) != nil || l.Agent != agent {
+		return List{}, false
+	}
+	return l, true
+}
+
 // Get is agent's cached list, fetched anew when refresh is set, the cache is missing or a day
 // old. A failed fetch keeps the cached list and says why in Error.
 func Get(ctx context.Context, d Deps, agent string, refresh bool) List {
 	mu := lock(agent)
 	mu.Lock()
 	defer mu.Unlock()
-	var cached List
-	have := false
-	if validAgent.MatchString(agent) {
-		if b, err := os.ReadFile(cacheFile(d, agent)); err == nil && json.Unmarshal(b, &cached) == nil && cached.Agent == agent {
-			have = true
-			if !refresh && (len(cached.Models) > 0 || (agent != "codex" && agent != "grok")) && d.Now().Sub(cached.Fetched) < MaxAge && d.Now().Sub(cached.Fetched) >= 0 {
-				return cached
-			}
-		}
+	cached, have := Cached(d, agent)
+	if have && !refresh && (len(cached.Models) > 0 || (agent != "codex" && agent != "grok")) && d.Now().Sub(cached.Fetched) < MaxAge && d.Now().Sub(cached.Fetched) >= 0 {
+		return cached
 	}
 	l, err := Discover(ctx, d, agent)
 	if err != nil {

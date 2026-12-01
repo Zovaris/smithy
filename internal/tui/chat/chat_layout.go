@@ -12,7 +12,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Zovaris/smithy/internal/tui/kit"
-	"github.com/Zovaris/smithy/internal/usage"
 )
 
 // sideMin is the narrowest screen that shows the sidebar.
@@ -59,12 +58,12 @@ func activityLabel(tools []chatTool, thoughts int) string {
 func kTokUp(n int64) string { return strings.ToUpper(kTok(n)) }
 
 // ctxLabel is the context in use, "29.4K (3%)" with the share of model's window when known.
-func ctxLabel(used int64, model string) string {
+func ctxLabel(used, window int64) string {
 	if used <= 0 {
 		return ""
 	}
-	if w := usage.ContextWindow(model); w > 0 {
-		return fmt.Sprintf("%s (%d%%)", kTokUp(used), (used*100+w/2)/w)
+	if window > 0 {
+		return fmt.Sprintf("%s (%d%%)", kTokUp(used), (used*100+window/2)/window)
 	}
 	return kTokUp(used)
 }
@@ -104,8 +103,15 @@ func (m chatView) agentModel() string {
 
 // curModel is the open session's model, else the default one.
 func (m chatView) curModel() string {
-	if s, ok := m.session(); ok && s.model != "" {
-		return s.model
+	if s, ok := m.session(); ok {
+		if s.model != "" {
+			return s.model
+		}
+		if strings.HasPrefix(s.agent, "api:") {
+			_, model, _ := strings.Cut(s.agent, "/")
+			return model
+		}
+		return ""
 	}
 	if m.setupSt != nil {
 		return m.setupSt.Default.Model
@@ -123,8 +129,14 @@ func nonEmpty(ss ...string) []string {
 	return out
 }
 
-// ctxNow is the open session's context label for the footer and sidebar.
-func (m chatView) ctxNow() string { return ctxLabel(m.ctx[m.current], m.curModel()) }
+func (m chatView) ctxNow() string {
+	_, used, window, estimated := m.activeContext()
+	label := ctxLabel(used, window)
+	if label != "" && estimated {
+		return "~" + label
+	}
+	return label
+}
 
 // sideOn reports whether the sidebar shows: wide enough and not turned off with /sidebar.
 func (m chatView) sideOn() bool {
@@ -132,7 +144,8 @@ func (m chatView) sideOn() bool {
 		return false
 	}
 	s, _ := m.session()
-	return len(m.pulse()) > 0 || m.ctx[m.current] > 0 || s.links != nil || len(s.prs) > 0 || len(m.queues[m.current]) > 0 || (m.current != "" && (s.parent != "" || slices.ContainsFunc(m.sessions, func(session chatSession) bool { return session.parent == m.current })))
+	_, used, _, _ := m.activeContext()
+	return len(m.pulse()) > 0 || used > 0 || s.links != nil || len(s.prs) > 0 || len(m.queues[m.current]) > 0 || (m.current != "" && (s.parent != "" || slices.ContainsFunc(m.sessions, func(session chatSession) bool { return session.parent == m.current })))
 }
 
 // tw is the transcript's width: the screen less the sidebar when it shows.
@@ -318,20 +331,18 @@ func (m chatView) sideRows() (rows, urls []string) {
 		rows = append(rows, dim.Render(kit.Short("on "+m.branch, iw)))
 	}
 	rows = append(rows, "", head("context"))
-	used, win := m.ctx[m.current], usage.ContextWindow(m.curModel())
-	if m.context != nil {
-		used = m.context.Used
-		if m.context.Window > 0 {
-			win = m.context.Window
-		}
+	_, used, win, estimated := m.activeContext()
+	count := kTokUp(used)
+	if estimated {
+		count = "~" + count
 	}
 	switch {
 	case used > 0 && win > 0:
 		pct := int((used*100 + win/2) / win)
 		rows = append(rows, m.meter(iw, float64(used)/float64(win)))
-		rows = append(rows, two(txt.Render(kTokUp(used))+dim.Render(" of "+kTokUp(win)), t.Fg(t.Strong).Render(fmt.Sprintf("%d%%", pct))))
+		rows = append(rows, two(txt.Render(count)+dim.Render(" of "+kTokUp(win)), t.Fg(t.Strong).Render(fmt.Sprintf("%d%%", pct))))
 	case used > 0:
-		rows = append(rows, txt.Render(kTokUp(used)+" tokens · window unknown"))
+		rows = append(rows, txt.Render(count+" tokens · window unknown"))
 	case win > 0:
 		rows = append(rows, dim.Render(kTokUp(win)+" token window"))
 	default:

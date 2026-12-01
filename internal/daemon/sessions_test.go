@@ -94,7 +94,8 @@ func TestSessionStartMessageList(t *testing.T) {
 		e.Text("hel")
 		e.Text("lo " + msg)
 		e.Tool(ToolEvent{Name: "shell", Args: json.RawMessage(`{"command":"ls"}`), Output: "a.go"})
-		e.Usage(usage.Usage{Input: 10, Output: 5})
+		e.Usage(usage.Usage{Input: 6, Output: 5, CacheReadKnown: true})
+		e.Usage(usage.Usage{Input: 4, CacheRead: 10})
 		return "hello " + msg, nil
 	})
 	code, m := post(t, url+"/v1/sessions", `{"agent":"claude","dir":"`+dir+`","message":"fix the bug"}`)
@@ -104,9 +105,24 @@ func TestSessionStartMessageList(t *testing.T) {
 	id := m["id"].(string)
 	waitStatus(t, sv, id, StatusDone)
 	got := strings.Join(kinds(t, sv, id), " ")
-	want := "session_started session_message session_status session_text session_text session_tool session_usage session_message session_context session_status"
+	want := "session_started session_message session_status session_text session_text session_tool session_usage session_usage session_message session_context session_cache session_status"
 	if got != want {
 		t.Errorf("events:\n got %s\nwant %s", got, want)
+	}
+	evs, err := sv.st.Since(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range evs {
+		if e.Session == id && e.Kind == KindSessionCache {
+			var turn usage.Usage
+			if err := json.Unmarshal(e.Data, &turn); err != nil {
+				t.Fatal(err)
+			}
+			if rate, known := turn.CacheHitRate(); !known || rate != 50 {
+				t.Fatalf("turn cache rate = %v, known = %v", rate, known)
+			}
+		}
 	}
 	if code, _ := post(t, url+"/v1/sessions/"+id+"/messages", `{"text":"and the test"}`); code != 202 {
 		t.Fatalf("message: %d", code)

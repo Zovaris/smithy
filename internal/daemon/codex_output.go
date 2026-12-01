@@ -59,9 +59,9 @@ func codexTurnUpdate(line []byte) (*usage.Usage, string) {
 			Message string `json:"message"`
 		} `json:"error"`
 		Usage *struct {
-			Input  int64 `json:"input_tokens"`
-			Cached int64 `json:"cached_input_tokens"`
-			Output int64 `json:"output_tokens"`
+			Input  int64  `json:"input_tokens"`
+			Cached *int64 `json:"cached_input_tokens"`
+			Output int64  `json:"output_tokens"`
 		} `json:"usage"`
 	}
 	if json.Unmarshal(line, &event) != nil {
@@ -70,8 +70,13 @@ func codexTurnUpdate(line []byte) (*usage.Usage, string) {
 	switch event.Type {
 	case "turn.completed":
 		if u := event.Usage; u != nil {
-			cached := min(u.Cached, u.Input)
-			return &usage.Usage{Input: u.Input - cached, CacheRead: cached, Output: u.Output}, ""
+			result := &usage.Usage{Input: u.Input, Output: u.Output}
+			if u.Cached != nil && *u.Cached >= 0 && *u.Cached <= u.Input {
+				result.Input -= *u.Cached
+				result.CacheRead = *u.Cached
+				result.CacheReadKnown = true
+			}
+			return result, ""
 		}
 	case "turn.failed":
 		return nil, event.Error.Message

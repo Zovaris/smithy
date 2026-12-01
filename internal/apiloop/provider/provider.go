@@ -182,11 +182,18 @@ func (p anthropicP) Stream(ctx context.Context, r apiloop.Request, onText func(s
 		}
 		params.Messages = append(params.Messages, anthropic.MessageParam{Role: role, Content: blocks})
 	}
+	started := time.Now()
 	s := p.c.Messages.NewStreaming(ctx, params)
 	defer s.Close()
 	var msg anthropic.Message
+	var readKnown bool
 	for s.Next() {
 		ev := s.Current()
+		if ev.Type == "message_start" {
+			readKnown = ev.Message.Usage.JSON.CacheReadInputTokens.Valid()
+		} else if ev.Type == "message_delta" {
+			readKnown = readKnown || ev.Usage.JSON.CacheReadInputTokens.Valid()
+		}
 		if err := msg.Accumulate(ev); err != nil {
 			return apiloop.Reply{}, err
 		}
@@ -198,7 +205,11 @@ func (p anthropicP) Stream(ctx context.Context, r apiloop.Request, onText func(s
 		return apiloop.Reply{}, statusErr(err)
 	}
 	rep := apiloop.Reply{Usage: usage.Usage{Input: msg.Usage.InputTokens, Output: msg.Usage.OutputTokens,
-		CacheRead: msg.Usage.CacheReadInputTokens, CacheWrite: msg.Usage.CacheCreationInputTokens}}
+		CacheRead: msg.Usage.CacheReadInputTokens, CacheWrite: msg.Usage.CacheCreationInputTokens, CacheReadKnown: readKnown}}
+	if rep.Usage.CacheRead > 0 || rep.Usage.CacheWrite > 0 {
+		expires := started.Add(5 * time.Minute)
+		rep.Usage.CacheExpiresAt = &expires
+	}
 	for _, b := range msg.Content {
 		switch v := b.AsAny().(type) {
 		case anthropic.TextBlock:
@@ -248,6 +259,7 @@ func (p responsesP) Stream(ctx context.Context, r apiloop.Request, onText func(s
 		}
 	}
 	params.Input = responses.ResponseNewParamsInputUnion{OfInputItemList: in}
+	started := time.Now()
 	s := p.c.Responses.NewStreaming(ctx, params)
 	defer s.Close()
 	var done *responses.Response
@@ -269,8 +281,23 @@ func (p responsesP) Stream(ctx context.Context, r apiloop.Request, onText func(s
 	if done == nil {
 		return apiloop.Reply{}, errors.New("openai: the stream ended without a response")
 	}
-	cached := done.Usage.InputTokensDetails.CachedTokens
-	rep := apiloop.Reply{Stop: apiloop.StopEnd, Usage: usage.Usage{Input: done.Usage.InputTokens - cached, Output: done.Usage.OutputTokens, CacheRead: cached}}
+	u := done.Usage
+	details := u.InputTokensDetails
+	rep := apiloop.Reply{Stop: apiloop.StopEnd, Usage: usage.Usage{Input: u.InputTokens, Output: u.OutputTokens}}
+	if details.JSON.CachedTokens.Valid() && details.CachedTokens >= 0 && details.CachedTokens <= rep.Usage.Input {
+		rep.Usage.CacheReadKnown = true
+		rep.Usage.CacheRead = details.CachedTokens
+		rep.Usage.Input -= details.CachedTokens
+	}
+	if details.CacheWriteTokens > 0 && details.CacheWriteTokens <= rep.Usage.Input {
+		rep.Usage.CacheWrite = details.CacheWriteTokens
+		rep.Usage.Input -= details.CacheWriteTokens
+	}
+	if done.PromptCacheOptions.Ttl == "30m" && (rep.Usage.CacheRead > 0 || rep.Usage.CacheWrite > 0) {
+		minimum := started.Add(30 * time.Minute)
+		rep.Usage.CacheExpiresAt = &minimum
+		rep.Usage.CacheExpiryMinimum = true
+	}
 	for _, it := range done.Output {
 		switch it.Type {
 		case "message":
@@ -338,9 +365,22 @@ func (p chatP) Stream(ctx context.Context, r apiloop.Request, onText func(string
 	defer s.Close()
 	var acc openai.ChatCompletionAccumulator
 	var cost *float64
+	var cached int64
+	var cachedKnown bool
 	for s.Next() {
 		ch := s.Current()
-		acc.AddChunk(ch)
+		if !acc.AddChunk(ch) {
+			continue
+		}
+		if f := ch.Usage.PromptTokensDetails.JSON.CachedTokens; f.Valid() {
+			cached += ch.Usage.PromptTokensDetails.CachedTokens
+			cachedKnown = true
+		} else if f, ok := ch.Usage.JSON.ExtraFields["prompt_cache_hit_tokens"]; ok {
+			if hits, err := strconv.ParseInt(f.Raw(), 10, 64); err == nil && hits >= 0 {
+				cached += hits
+				cachedKnown = true
+			}
+		}
 		for _, c := range ch.Choices {
 			if c.Delta.Content != "" {
 				onText(c.Delta.Content)
@@ -356,8 +396,11 @@ func (p chatP) Stream(ctx context.Context, r apiloop.Request, onText func(string
 		return apiloop.Reply{}, statusErr(err)
 	}
 	u := acc.Usage
-	cached := u.PromptTokensDetails.CachedTokens
-	rep := apiloop.Reply{Stop: apiloop.StopEnd, Usage: usage.Usage{Input: u.PromptTokens - cached, Output: u.CompletionTokens, CacheRead: cached, CostUSD: cost}}
+	cachedKnown = cachedKnown && cached >= 0 && cached <= u.PromptTokens
+	if !cachedKnown {
+		cached = 0
+	}
+	rep := apiloop.Reply{Stop: apiloop.StopEnd, Usage: usage.Usage{Input: u.PromptTokens - cached, Output: u.CompletionTokens, CacheRead: cached, CacheReadKnown: cachedKnown, CostUSD: cost}}
 	if len(acc.Choices) == 0 {
 		return rep, nil
 	}

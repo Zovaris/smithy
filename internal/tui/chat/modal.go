@@ -107,13 +107,17 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 			last = r.agent
 		}
 		it := boxItem{glyph: t.G.Dot, color: t.Muted, label: r.m.ID}
+		window := "window unknown"
+		if capacity := r.m.Window(); capacity > 0 {
+			window = kTokUp(capacity) + " window"
+		}
 		switch {
 		case r.other:
-			it.label, it.hint = "Other: "+r.m.ID, "use this ID with "+r.agent
+			it.label, it.hint = "Other: "+r.m.ID, "use this ID with "+r.agent+" · "+window
 		case r.m.ID == "":
 			it.label, it.hint = "agent default", "whatever "+r.agent+" starts with"
 		default:
-			var parts []string
+			parts := []string{window}
 			if r.m.Name != "" && r.m.Name != r.m.ID {
 				parts = append(parts, r.m.Name)
 			}
