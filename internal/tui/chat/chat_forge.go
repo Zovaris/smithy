@@ -148,15 +148,19 @@ func (m chatView) homeRow(i int, s chatSession, w int, dup bool) []string {
 		title = kit.Short(s.id, 8)
 	}
 	age := ""
-	if !s.since.IsZero() {
-		age = ago(time.Since(s.since))
+	if a := s.lastActive(); !a.IsZero() {
+		age = ago(time.Since(a))
+	}
+	proj := ""
+	if !m.here(s) {
+		proj = projectName(s.dir)
 	}
 	last := m.lastLine(s.id)
 	if dup && last == "" {
-		last = "started " + age
+		last = "active " + age
 	}
 	num := m.chip(fmt.Sprintf(" %d ", i+1), t.Surface, t.Accent, true)
-	right := t.Fg(t.Dim).Render(strings.Join(nonEmpty(s.agent, age), " "+t.G.Dot+" "))
+	right := t.Fg(t.Dim).Render(strings.Join(nonEmpty(proj, s.agent, age), " "+t.G.Dot+" "))
 	head := spread(num+"  "+t.Fg(t.Strong).Bold(true).Render(kit.Short(title, w-30)), right, w)
 	rows := []string{head}
 	if last != "" {
@@ -288,16 +292,31 @@ func dupTitles(ss []chatSession) map[string]bool {
 	return out
 }
 
-// recent is up to five other sessions of this folder, the newest first.
+// recent is up to five other sessions, last active first: this folder's, then other projects'.
 func (m chatView) recent() []chatSession {
-	var out []chatSession
-	for _, s := range m.listed() {
-		if s.id != m.current {
+	var in, out []chatSession
+	for _, s := range m.sessions {
+		switch {
+		case s.id == m.current || s.archived:
+		case m.here(s):
+			in = append(in, s)
+		default:
 			out = append(out, s)
 		}
 	}
-	slices.SortStableFunc(out, func(a, b chatSession) int { return b.since.Compare(a.since) })
-	return out[:min(len(out), 5)]
+	byActive := func(a, b chatSession) int { return b.lastActive().Compare(a.lastActive()) }
+	slices.SortStableFunc(in, byActive)
+	slices.SortStableFunc(out, byActive)
+	in = append(in, out...)
+	return in[:min(len(in), 5)]
+}
+
+// lastActive is when the session last had a turn or message, or when it started if unknown.
+func (s chatSession) lastActive() time.Time {
+	if s.active.After(s.since) {
+		return s.active
+	}
+	return s.since
 }
 
 func projectName(dir string) string {

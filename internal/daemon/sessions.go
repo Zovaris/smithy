@@ -170,7 +170,7 @@ func (sv *Server) applySession(e store.Event) {
 	case KindSessionStarted:
 		var s Session
 		if json.Unmarshal(e.Data, &s) == nil && s.ID != "" {
-			s.Created, s.Updated = e.Time, e.Time
+			s.Created, s.Updated, s.Active = e.Time, e.Time, e.Time
 			sv.sessions[s.ID] = &live{s: s}
 			sv.lastAgent, sv.lastModel = s.Agent, s.Model
 		}
@@ -201,7 +201,7 @@ func (sv *Server) applySession(e store.Event) {
 				m.Text = codexLegacyReply(m.Text)
 			}
 			l.history = append(l.history, Exchange{m.Role, m.Text})
-			l.s.Updated = e.Time
+			l.s.Updated, l.s.Active = e.Time, e.Time
 		}
 	case KindSessionCompaction:
 		if l := sv.sessions[e.Session]; l != nil {
@@ -460,6 +460,7 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 	_, err := sv.appendLocked(KindSessionMessage, l.s.ID, map[string]string{"role": "user", "text": msg, "by": by})
 	if err == nil {
 		l.history = append(l.history, Exchange{"user", msg})
+		l.s.Active = time.Now().UTC()
 	}
 	sv.setStatusLocked(l.s.ID, StatusWorking, "")
 	return err
@@ -628,6 +629,7 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 		sv.mu.Lock()
 		if _, aerr := sv.appendLocked(KindSessionMessage, id, map[string]string{"role": "agent", "text": reply}); aerr == nil {
 			l.history = append(l.history, Exchange{"agent", reply})
+			l.s.Active = time.Now().UTC()
 		}
 		sv.mu.Unlock()
 	}

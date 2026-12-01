@@ -74,6 +74,7 @@ part above `### Details`.
 
 - `/context` splits the prompt into system prompt, built-in tools, MCP tools, skills, memory files and messages, with tokens and share of the window, free space and the autocompact buffer, on a one-colour bar where the largest category stands out.
 - The chat sidebar has a changes block: the session folder's branch, uncommitted lines, the branch's PR with its checks and your other open PRs; a click opens a PR.
+- The home screen's "Pick up where you left off" lists the sessions you used last, this project's first, and its age is the last activity rather than the start; other projects fill the rest, marked with their name.
 
 ### Fixed
 
@@ -189,6 +190,7 @@ part above `### Details`.
 - Packages (ADR 0016, no behaviour change): `internal/api` holds the daemon's wire types and `Client`; `internal/agents` splits into `agents`, `agents/sandbox` and `agents/skills`; `internal/tui` into `kit`, `stats` and `chat`.
 - CI: `check` runs as `go` and `web` on 2 vCPU runners; Markdown- or `docs/`-only changes skip the Go tests, `web` runs only when `web/` changes, drafts run nothing, and `build`, `demo` and `windows-launcher` run only for pull requests into and pushes to `main`. Dependabot opens weekly grouped PRs for Go modules, `web/` packages and GitHub Actions, majors on their own.
 - deps: go 1.27.4, bubbletea v2.2.0, openai-go v3.108.0, wazero v1.11.0 (held below v1.12 until fastschema/qjs#50 lands); preact 11.2.0, typescript 7.0.2, vite 8.4.0, vitest 5.1.2, playwright 1.65.1 (first load 29.8 KB gzip, budget 31 KB); actions checkout, setup-go, setup-node v7, cache v6, upload-artifact v7, attest-build-provenance v4, golangci-lint-action v9.
+- chat: the home list `recent()` sorts by `chatSession.active` (from the new `api.Session.Active`, the last `session_message` or the start, rebuilt from the event log so older sessions get one; unlike `Updated` a restart's interrupted-turn status does not move it), puts this folder's sessions first and fills to five from other projects, whose row meta carries the project name.
 
 ## v0.25.0 — 2026-11-26
 

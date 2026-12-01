@@ -128,20 +128,22 @@ type ScheduleList struct {
 
 // Session is one conversation with an agent in a folder.
 type Session struct {
-	ID      string       `json:"id"`
-	Agent   string       `json:"agent"`
-	Model   string       `json:"model,omitempty"`
-	Effort  string       `json:"effort,omitempty"`
-	Dir     string       `json:"dir"`
-	Title   string       `json:"title"`
-	Status  string       `json:"status"`
-	Detail  string       `json:"detail,omitempty"`
-	Created time.Time    `json:"created"`
-	Updated time.Time    `json:"updated"`
-	Usage   *usage.Usage `json:"usage,omitempty"`
-	PRs     []string     `json:"prs,omitempty"`
-	Links   []string     `json:"links,omitempty"`
-	Parent  string       `json:"parent,omitempty"`
+	ID      string    `json:"id"`
+	Agent   string    `json:"agent"`
+	Model   string    `json:"model,omitempty"`
+	Effort  string    `json:"effort,omitempty"`
+	Dir     string    `json:"dir"`
+	Title   string    `json:"title"`
+	Status  string    `json:"status"`
+	Detail  string    `json:"detail,omitempty"`
+	Created time.Time `json:"created"`
+	Updated time.Time `json:"updated"`
+	// Active is the last message in the session, you or the agent; its start before one.
+	Active time.Time    `json:"active,omitempty"`
+	Usage  *usage.Usage `json:"usage,omitempty"`
+	PRs    []string     `json:"prs,omitempty"`
+	Links  []string     `json:"links,omitempty"`
+	Parent string       `json:"parent,omitempty"`
 	// Goal is pinned by a person (/goal); the daemon continues the session toward it.
 	Goal      string `json:"goal,omitempty"`
 	GoalState string `json:"goal_state,omitempty"`
