@@ -329,7 +329,11 @@ func (m chatView) sideRows() (rows, urls []string) {
 	switch {
 	case used > 0 && win > 0:
 		pct := int((used*100 + win/2) / win)
-		rows = append(rows, m.meter(iw, float64(used)/float64(win)))
+		if parts, reserved := m.contextParts(used, estimated); len(parts) > 0 {
+			rows = append(rows, m.segBar(iw, parts, win, reserved))
+		} else {
+			rows = append(rows, m.meter(iw, float64(used)/float64(win)))
+		}
 		rows = append(rows, two(txt.Render(count)+dim.Render(" of "+kTokUp(win)), t.Fg(t.Strong).Render(fmt.Sprintf("%d%%", pct))))
 	case used > 0:
 		rows = append(rows, txt.Render(count+" tokens"))
@@ -341,18 +345,9 @@ func (m chatView) sideRows() (rows, urls []string) {
 	if c := m.cacheIndicator(); c != "" {
 		rows = append(rows, two(dim.Render("cache"), txt.Render(strings.TrimPrefix(c, "cache "))))
 	}
-	if m.contextBreakdown && m.context != nil && m.context.Breakdown {
-		rows = append(rows, dim.Render("estimated prompt split"))
-		for _, item := range []struct {
-			name   string
-			tokens int64
-			known  bool
-		}{{"system", m.context.System, true}, {"tools", m.context.Tools, m.context.ToolsKnown}, {"skills", m.context.Skills, m.context.SkillsKnown}, {"history", m.context.History, true}} {
-			value := txt.Render(kTokUp(item.tokens))
-			if !item.known {
-				value = dim.Render("—")
-			}
-			rows = append(rows, two(dim.Render(item.name), value))
+	if parts, _ := m.contextParts(used, estimated); m.contextBreakdown && len(parts) > 0 {
+		for _, p := range parts {
+			rows = append(rows, two(m.swatch(p.Name)+" "+dim.Render(strings.ToLower(p.Name)), txt.Render(kTokUp(p.Tokens))))
 		}
 	}
 	if c, ok := m.cost[m.current]; ok {

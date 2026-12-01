@@ -20,6 +20,7 @@ type claudeStream struct {
 	result  string
 	usage   *usage.Usage
 	prompt  int64
+	init    *claudeInit
 	now     func() time.Time
 }
 
@@ -52,6 +53,7 @@ func (c *claudeStream) line(l []byte, e Emit) bool {
 	}
 	var ev struct {
 		Type    string `json:"type"`
+		Subtype string `json:"subtype"`
 		Message struct {
 			Content []streamBlock `json:"content"`
 			Usage   *struct {
@@ -65,6 +67,13 @@ func (c *claudeStream) line(l []byte, e Emit) bool {
 		return false
 	}
 	switch ev.Type {
+	case "system":
+		if ev.Subtype == "init" {
+			var in claudeInit
+			if json.Unmarshal(l, &in) == nil {
+				c.init = &in
+			}
+		}
 	case "assistant":
 		if u := ev.Message.Usage; u != nil {
 			c.prompt = u.Input + u.CacheRead + u.CacheWrite

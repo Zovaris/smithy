@@ -632,8 +632,8 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 	}
 	sv.mu.Lock()
 	report := sessionContext(l.s, sv.effectiveHistoryLocked(l))
-	if api, ok := r.(*apiRunner); ok {
-		api.describeContext(&report)
+	if d, ok := r.(interface{ describeContext(*ContextReport) }); ok {
+		d.describeContext(&report)
 	}
 	if e.contextTokens > 0 {
 		report.Used, report.Estimated = e.contextTokens, false

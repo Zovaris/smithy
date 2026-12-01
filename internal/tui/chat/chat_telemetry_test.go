@@ -101,12 +101,12 @@ func TestContextModalIsTidy(t *testing.T) {
 	m.overlay = overlayContext
 	box := m.contextBox(make([]string, 40), 140, 40)
 	out := ansi.Strip(strings.Join(box, "\n"))
-	for _, bad := range []string{"unavailable", "current prompt and model window"} {
+	for _, bad := range []string{"unavailable", "current prompt and model window", "—", "Tools", "Other"} {
 		if strings.Contains(out, bad) {
 			t.Fatalf("modal shows %q:\n%s", bad, out)
 		}
 	}
-	for _, want := range []string{"56.4K", "200.0K", "28%", "#", "Tools", "—", "haiku"} {
+	for _, want := range []string{"56.4K", "200.0K", "28%", "smmm", "haiku", "System prompt", "Messages", "Free space", "143.6K"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("modal lacks %q:\n%s", want, out)
 		}
@@ -118,15 +118,41 @@ func TestContextModalIsTidy(t *testing.T) {
 	}
 	var system, history int
 	for _, l := range strings.Split(out, "\n") {
-		if strings.Contains(l, "System") {
-			system = strings.Index(l, "2.0K")
+		if strings.Contains(l, "System prompt") {
+			system = strings.Index(l, "2.7K")
 		}
-		if strings.Contains(l, "History") {
-			history = strings.Index(l, "40.0K")
+		if strings.Contains(l, "Messages") {
+			history = strings.Index(l, "53.7K")
 		}
 	}
-	if system < 0 || system+len("2.0K") != history+len("40.0K") {
-		t.Fatalf("values are not right-aligned in one column:\n%s", out)
+	if system <= 0 || system+len("2.7K") != history+len("53.7K") {
+		t.Fatalf("values are not right-aligned in one column, or do not sum to the measured total:\n%s", out)
+	}
+}
+
+func TestContextModalSplitsEveryCategory(t *testing.T) {
+	m := layoutView(140)
+	m.ctx = map[string]int64{"s1": 100000}
+	m.context = &usage.ContextReport{Model: "haiku", Used: 90000, Window: 1000000, Breakdown: true, Reserved: 33000, Parts: []usage.ContextItem{
+		{Name: usage.PartSystem, Tokens: 5000}, {Name: usage.PartTools, Tokens: 18000}, {Name: usage.PartMCP, Tokens: 0},
+		{Name: usage.PartSkills, Tokens: 4000}, {Name: usage.PartMemory, Tokens: 3000}, {Name: usage.PartMessages, Tokens: 52000},
+	}}
+	out := ansi.Strip(strings.Join(m.contextBox(make([]string, 40), 140, 40), "\n"))
+	for _, want := range []string{"Built-in tools", "18.0K", "Skills", "Memory files", "Other", "8.0K", "0.8%", "Autocompact buffer", "33.0K", "Free space", "877.0K"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("modal lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "MCP tools") {
+		t.Fatalf("an empty category shows:\n%s", out)
+	}
+}
+
+func TestSegmentBarFillsItsWidth(t *testing.T) {
+	m := layoutView(140)
+	parts := []usage.ContextItem{{Name: usage.PartSystem, Tokens: 10}, {Name: usage.PartMessages, Tokens: 30}}
+	if got := m.segBar(40, parts, 100, 20); ansi.StringWidth(got) != 40 {
+		t.Fatalf("bar width %d", ansi.StringWidth(got))
 	}
 }
 
