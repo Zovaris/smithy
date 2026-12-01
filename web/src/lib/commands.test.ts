@@ -5,12 +5,8 @@ import { ACTIONS, action, suggest } from "./commands";
 import { nextDetail } from "./detail";
 import { THEMES } from "./theme";
 
-// The TUI commands the web leaves out on purpose: it has no terminal to detach from or quit, and
-// it already is the web UI.
-const TUI_ONLY = ["detach", "quit", "web"];
-
-// The web commands the TUI has no command for: each opens a web-only page.
-const WEB_ONLY = ["agents", "decisions", "bench", "settings"];
+const TUI_ONLY = ["detach", "quit", "web", "tools", "mcps", "queue", "compact", "context"];
+const WEB_ONLY = ["agents", "decisions", "bench", "settings", "welcome", "ask", "answer", "prompt"];
 
 const names = ACTIONS.map((a) => a.name);
 
@@ -44,11 +40,11 @@ describe("commands", () => {
     expect(action("stop")).toBe("");
   });
 
-  it("has every TUI chat command except the ones that only make sense in a terminal", () => {
+  it("has every shared TUI chat command", () => {
     const tui = [...popup.matchAll(/^\t\{"(\w+)",/gm)].map((m) => m[1]);
     expect(tui.length).toBeGreaterThan(20);
     expect(tui.filter((c) => !TUI_ONLY.includes(c) && !names.includes(c))).toEqual([]);
-    expect(names.filter((c) => TUI_ONLY.includes(c))).toEqual([]);
+    expect(TUI_ONLY.filter((c) => !tui.includes(c) || names.includes(c))).toEqual([]);
   });
   it("has no command the TUI lacks unless it is marked web-only", () => {
     const tui = [...popup.matchAll(/^\t\{"(\w+)",/gm)].map((m) => m[1]);

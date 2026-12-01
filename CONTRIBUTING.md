@@ -16,7 +16,9 @@
 - Pull requests run `check`, the one gate, as two jobs on 2 vCPU runners: `go` (gofmt, vet,
   golangci-lint, `go test` in both builds, every offline test through the binary) and `web`
   (`bun check`, Oxlint, tests and the size budget). A Markdown- or `docs/`-only change skips the
-  Go tests, `web` runs only when `web/` changes, drafts run nothing, and the build per release
+  Go tests. For PRs that change only `web/`, Go runs the harness tests for `internal/web` and
+  `internal/daemon`. The web checks run when `web/`, the TUI command list, or the check workflow
+  changes. Drafts run nothing. The build per release
   target, the demo and the Windows launcher run only for pull requests into `main` and pushes to
   `main`. A `v*` tag runs `release`: it checks the tag matches
   `shared/VERSION`, builds one binary per platform (darwin, linux arm64 and amd64, windows), gzips them,

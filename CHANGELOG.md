@@ -70,6 +70,14 @@ part above `### Details`.
 
 ### Fixed
 
+- Frontend-only pull requests run the web checks and the Go tests for the embedded UI.
+
+- Go CI runs both race suites with less shutdown delay and reuses the dedicated vet and lint checks.
+
+- The web CI check accounts for commands that are available only in the terminal or the browser.
+
+- Go checks reuse compiled packages from previous runs, and Go and cross-platform checks reuse the built web UI when its inputs stay the same.
+
 - Codex chat shows the final reply and keeps CLI diagnostics out of the conversation. Previously recorded Codex logs are cleaned on replay.
 
 - The TUI labels estimated tokens per second as an average over the turn.
@@ -119,6 +127,16 @@ part above `### Details`.
 - `smithy tui` is gone: run `smithy stats`. The `tui.reduce_motion` setting is now `ui.reduce_motion`; a saved `tui.reduce_motion` still works.
 
 ### Details
+
+- CI routes PRs with changes confined to `web/` to the harness tests for the embedded UI and daemon. The web job also runs when the TUI command list it tests changes.
+
+- Go CI sets `GORACE=atexit_sleep_ms=0` and avoids repeating vet and lint after the dedicated steps.
+
+- The web command parity tests recognize commands currently available on only one surface and continue to check shared commands.
+
+- The Go CI job keeps separate download and compiler caches. New runs restore the latest compiler snapshot for the same Go version and runner platform and save newly compiled packages.
+
+- CI keys the embedded web UI cache on web inputs, the Node major version and runner platform. Both build jobs skip Node setup, package installation and bundling on an exact cache hit.
 
 - Session compaction stores a continuation summary separately from the transcript. `session.auto_compact_percent` uses the active model’s window, preferring context limits from cached model catalogs. Cache hit rates use provider-reported input counts across the turn, and countdowns use observed requests and supported provider retention policies.
 
