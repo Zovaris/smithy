@@ -138,3 +138,15 @@ func TestModelChangeDropsStaleContext(t *testing.T) {
 		t.Fatalf("stale context after a model change: %s", c)
 	}
 }
+
+func TestContextUsedIsThePromptNotTheOutput(t *testing.T) {
+	m := layoutView(140)
+	busEv(t, &m, daemon.KindSessionUsage, "s1", usage.Usage{Input: 6, CacheRead: 75060, CacheWrite: 38176, Output: 548, Context: 38178})
+	if m.ctx["s1"] != 38178 {
+		t.Fatalf("context %d, want the last step's prompt", m.ctx["s1"])
+	}
+	busEv(t, &m, daemon.KindSessionUsage, "s2", usage.Usage{Input: 100, CacheRead: 50, Output: 900})
+	if m.ctx["s2"] != 150 {
+		t.Fatalf("context without a reported prompt %d, want input + cache, no output", m.ctx["s2"])
+	}
+}

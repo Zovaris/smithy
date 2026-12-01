@@ -58,3 +58,22 @@ func TestClaudeStreamReportsToolsTextAndResult(t *testing.T) {
 		t.Fatalf("result %q usage %+v", c.result, c.usage)
 	}
 }
+
+// A multi-tool turn: the result sums every step's prompt, so the context is the last step's.
+func TestClaudeStreamContextIsTheLastStepsPrompt(t *testing.T) {
+	c, r := newClaudeStream(), &streamEmit{}
+	for _, l := range []string{
+		`{"type":"assistant","message":{"model":"claude-haiku-5-5","usage":{"input_tokens":2,"cache_creation_input_tokens":37277,"cache_read_input_tokens":0,"output_tokens":16},"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{}}]}}`,
+		`{"type":"assistant","message":{"model":"claude-haiku-5-5","usage":{"input_tokens":2,"cache_creation_input_tokens":506,"cache_read_input_tokens":37277,"output_tokens":3},"content":[]}}`,
+		`{"type":"assistant","message":{"model":"claude-haiku-5-5","usage":{"input_tokens":2,"cache_creation_input_tokens":393,"cache_read_input_tokens":37783,"output_tokens":8},"content":[{"type":"text","text":"done"}]}}`,
+		`{"type":"result","subtype":"success","result":"done","usage":{"input_tokens":6,"cache_creation_input_tokens":38176,"cache_read_input_tokens":75060,"output_tokens":548}}`,
+	} {
+		c.line([]byte(l), r)
+	}
+	if c.usage == nil || c.usage.Context != 2+393+37783 {
+		t.Fatalf("context: %+v", c.usage)
+	}
+	if c.usage.CacheRead != 75060 || c.usage.Output != 548 {
+		t.Fatalf("turn totals changed: %+v", c.usage)
+	}
+}

@@ -191,6 +191,9 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 		if rep.Usage.CostUSD == nil {
 			rep.Usage.CostUSD = Cost(o.Provider, req.Model, rep.Usage)
 		}
+		if rep.Usage.Context == 0 {
+			rep.Usage.Context = rep.Usage.Input + rep.Usage.CacheRead + rep.Usage.CacheWrite
+		}
 		res.Usage = res.Usage.Add(rep.Usage)
 		sink.Usage(rep.Usage)
 		res.Stop = rep.Stop

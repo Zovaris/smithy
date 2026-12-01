@@ -638,3 +638,20 @@ func TestAgyModeWarningIsADiagnostic(t *testing.T) {
 		t.Fatalf("reply %q, streamed %q, diagnostics %v, err %v", reply, e.texts, e.diagnostics, err)
 	}
 }
+
+func TestSessionContextIsTheLastPromptNotTheOutput(t *testing.T) {
+	dir := t.TempDir()
+	sv, url, _ := sessionTest(t, func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) {
+		e.Usage(usage.Usage{Input: 6, CacheRead: 75060, CacheWrite: 38176, Output: 548, Context: 38178})
+		return "done", nil
+	})
+	_, m := post(t, url+"/v1/sessions", `{"agent":"claude","dir":"`+dir+`","message":"go"}`)
+	id := m["id"].(string)
+	waitStatus(t, sv, id, StatusDone)
+	sv.mu.Lock()
+	report := sv.sessions[id].context
+	sv.mu.Unlock()
+	if report == nil || report.Used != 38178 || report.Estimated {
+		t.Fatalf("context report %+v, want 38178 measured", report)
+	}
+}
