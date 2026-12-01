@@ -14,6 +14,7 @@ import (
 
 func changesView(t *testing.T) chatView {
 	m := layoutView(140)
+	m.branch = "feat/side"
 	busEv(t, &m, daemon.KindSessionChanges, "s1", api.SessionChanges{Session: "s1", Branch: "feat/side", Added: 120, Removed: 8, Files: 3, GH: true,
 		PR:   &api.ChangePR{Number: 42, Title: "Sidebar shows the branch and its PR with a long title", URL: "https://github.com/a/b/pull/42", Checks: "failing", Draft: true},
 		Mine: []api.ChangePR{{Number: 7, Title: "one", URL: "u7", Checks: "ok"}, {Number: 8, Title: "two", URL: "u8"}, {Number: 9, Title: "three", URL: "u9"}, {Number: 10, Title: "four", URL: "u10"}}})
@@ -31,6 +32,9 @@ func TestSidebarChangesSection(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Fatalf("sidebar lacks %q:\n%s", want, out)
 		}
+	}
+	if strings.Contains(out, "on feat") {
+		t.Fatalf("pulse repeats the branch the changes block shows:\n%s", out)
 	}
 	if strings.Contains(out, "#10") {
 		t.Fatalf("the PR list is not capped:\n%s", out)

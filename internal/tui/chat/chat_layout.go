@@ -318,7 +318,7 @@ func (m chatView) sideRows() (rows, urls []string) {
 	} else {
 		rows = append(rows, dim.Render("no turns yet"))
 	}
-	if m.branch != "" {
+	if m.branch != "" && s.changes == nil {
 		rows = append(rows, dim.Render(kit.Short("on "+m.branch, iw)))
 	}
 	rows = append(rows, "", head("context"))
