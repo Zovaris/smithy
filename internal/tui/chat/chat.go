@@ -168,6 +168,7 @@ type chatView struct {
 	dir              string           // the folder sessions start in and @ lists
 	root             string           // dir with symlinks resolved, as the daemon records it
 	allProj          bool             // the agents panel lists every project, not only dir
+	showArchived     bool             // the agents panel lists the archived sessions instead
 	proj             projectPick      // the project modal a new session opens with
 	branch           string           // its git branch, for the footer
 	webURL           string           // the web UI with its token; "" when unknown
@@ -1218,11 +1219,7 @@ func (m chatView) composer(w int) []string {
 		_ = n
 		out = append(out, row("", l))
 	}
-	var telemetry string
-	if m.overlay != overlayPalette {
-		telemetry = strings.Join(nonEmpty(m.contextIndicator(), m.cacheIndicator()), "  "+t.G.Dot+"  ")
-	}
-	out = append(out, row("", t.Fg(t.Muted).Render(telemetry)), row("", m.metaChips()))
+	out = append(out, row("", ""), row("", spread(m.metaChips(), m.telemetry(), bw)))
 	return append(out, m.composerQueue(w)...)
 }
 

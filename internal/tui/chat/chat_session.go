@@ -186,6 +186,14 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			}
 		}
 		return true
+	case daemon.KindSessionArchive:
+		var a struct{ Archived bool }
+		if json.Unmarshal(data, &a) == nil {
+			if s := m.sessionByID(id); s != nil {
+				s.archived = a.Archived
+			}
+		}
+		return true
 	case daemon.KindSessionCache:
 		var u usage.Usage
 		if json.Unmarshal(data, &u) == nil {
@@ -202,6 +210,9 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 				m.contexts = map[string]usage.ContextReport{}
 			}
 			m.contexts[id] = report
+			if report.Estimated {
+				delete(m.ctx, id)
+			}
 			if id == m.current {
 				m.context = &report
 				m.ver++
@@ -387,6 +398,7 @@ func (m *chatView) meta(id string, s api.Session) {
 				m.sessions[i].dir = s.Dir
 			}
 			m.sessions[i].prs = s.PRs
+			m.sessions[i].archived = s.Archived
 			if s.Parent != "" {
 				m.sessions[i].parent = s.Parent
 			}
@@ -408,6 +420,9 @@ func (m chatView) here(s chatSession) bool {
 func (m chatView) listed() []chatSession {
 	var in, out []chatSession
 	for _, s := range m.sessions {
+		if s.archived != m.showArchived {
+			continue
+		}
 		if m.here(s) {
 			in = append(in, s)
 		} else {

@@ -146,6 +146,8 @@ type Session struct {
 	Goal      string `json:"goal,omitempty"`
 	GoalState string `json:"goal_state,omitempty"`
 	GoalTurns int    `json:"goal_turns,omitempty"`
+	// Archived sessions stay in the store but leave the session lists until unarchived.
+	Archived bool `json:"archived,omitempty"`
 }
 
 // SessionLinks is GET /v1/sessions/{id}/links: the PRs a session opened or works on (its

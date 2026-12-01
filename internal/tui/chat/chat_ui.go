@@ -71,6 +71,7 @@ type chatSession struct {
 	goal, goalState          string
 	dir                      string // the folder it started in; "" for batch events
 	parent                   string
+	archived                 bool
 	prs                      []string
 	links                    *api.SessionLinks
 	since, turn              time.Time
@@ -666,9 +667,14 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 	switch k {
 	case "tab", "esc":
-		m.overlay = overlayNone
+		m.overlay, m.showArchived = overlayNone, false
 	case "ctrl+k":
 		return m, m.openPalette("")
+	case "v":
+		m.showArchived = !m.showArchived
+		m.agentSel = min(m.agentSel, max(len(m.listed())-1, 0))
+	case "x":
+		return m.archiveSelected()
 	case "up", "k":
 		m.agentSel = wrapStep(m.agentSel, -1, len(m.listed()))
 	case "down", "j":
@@ -680,7 +686,7 @@ func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 		if l := m.listed(); m.agentSel < len(l) {
 			m.open(l[m.agentSel].id)
 		}
-		m.overlay = overlayNone
+		m.overlay, m.showArchived = overlayNone, false
 	case "n":
 		m.newSession()
 		m.overlay = overlayNone
@@ -734,6 +740,9 @@ func (m chatView) palItems() []palItem {
 		palItem{group: "ACTIONS", glyph: t.G.Fail, color: t.Muted, label: "Quit", key: "ctrl+c", run: func(m *chatView) tea.Cmd { m.quitting = true; return tea.Quit }},
 	)
 	for _, s := range m.sessions {
+		if s.archived {
+			continue
+		}
 		g, c := m.sessionGlyph(s.state)
 		id, label := s.id, kit.Short(s.title, 48)
 		if label == "" {

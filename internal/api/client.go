@@ -312,6 +312,13 @@ func (c *Client) SetSessionGoal(ctx context.Context, id, goal string) (Session, 
 	return s, err
 }
 
+// SetSessionArchived is PUT /v1/sessions/{id}/archive: archived hides it from session lists.
+func (c *Client) SetSessionArchived(ctx context.Context, id string, archived bool) (Session, error) {
+	var s Session
+	err := c.call(ctx, "PUT", "/v1/sessions/"+url.PathEscape(id)+"/archive", map[string]bool{"archived": archived}, &s)
+	return s, err
+}
+
 // Sessions is GET /v1/sessions.
 func (c *Client) Sessions(ctx context.Context) (SessionList, error) {
 	var l SessionList

@@ -243,10 +243,10 @@ func (m chatView) whereNote() []string {
 // noiseShown is how long a daemon line stays in the status area; /log keeps them all.
 const noiseShown = 20 * time.Second
 
-// footer is the mockups' hint row: the keys on the left; agent, branch, tokens and cost on the right.
+// footer is the mockups' hint row: the keys on the left; branch, cost and mode on the right.
 func (m chatView) footer(w int) string {
 	t := m.th
-	dim, key := t.Fg(t.Dim), t.Fg(t.Text)
+	dim := t.Fg(t.Dim)
 	hint := func(k, what string) string {
 		return t.Fg(t.Text).Render(k) + t.Fg(t.Dim).Render(" "+what)
 	}
@@ -261,9 +261,6 @@ func (m chatView) footer(w int) string {
 	var info []string
 	if m.branch != "" {
 		info = append(info, dim.Render(m.branch))
-	}
-	if c := m.ctxNow(); c != "" {
-		info = append(info, key.Render(c))
 	}
 	if c, ok := m.cost[m.current]; ok && !m.sideOn() {
 		info = append(info, dim.Render(fmt.Sprintf("$%.2f", c)))

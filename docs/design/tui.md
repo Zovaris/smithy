@@ -107,6 +107,15 @@ with them off the header carries an `agents N` chip that opens the agents panel,
 switch sessions. The ask panel docks above the input with one blank row between them; the input keeps
 its rows (padding, prompt, blank, chips) and the footer sits one row below it.
 Sidebar (34 cols, 40 from 160 wide, Raised) shows from 120 cols when the session has something to show.
+Its `sessions` block is a compact tree of the open session's family: `↑` the parent, `└` each
+sub-session, with status mark, title and harness right; a click opens it. Its `context` block is a
+meter (any use shows at least one cell), `used of window` with the share right, and the cache hit
+rate. Composer, sidebar and `/context` read one source: the last measured turn, unless a newer
+estimate (after a compaction) replaced it.
+`/context` is a two-column modal inside the padding: `used of window` with the share, the meter,
+then Model, Cache hit and the prompt contents with values right-aligned; unknown values read `—`.
+The agents panel hides archived sessions: `x` archives the selected one, `v` switches to the
+archived list (where `x` unarchives); the store keeps them.
 
 80x24:
 ```
@@ -205,8 +214,8 @@ Status vocabulary, the only one: `▪` state mark (Ok, Warn, Err, Dim), `▫` of
 | Tool row | `▪ Tool  args` Info, result right | running spinner; done `✓` Ok; failed `✗` Err; disabled Dim |
 | Shell band | Raised, Warn `$` chip, command Strong bold, output Muted, `exit n · t` right | running spinner; ok Ok; failed Err |
 | Ask panel | "Questions", Warn rail, question bold, numbered options with Muted line, "Type your own answer", hints | default; focus row Focus bg + `›`; answered collapses to transcript line |
-| Input | Focus band, Accent rail, Accent `›`; chips: agent, model, effort (Accent), queued (Warn); tokens right | focus; disabled Dim prompt while a modal is open |
-| Footer | keys in Text, labels Dim, three spaces apart, no backgrounds; right: mode chip, Accent `ctrl+k palette` chip | default; select mode (Warn) |
+| Input | Focus band, Accent rail, Accent `›`; chips: agent, model, effort (Accent), queued (Warn); right of the chips, Muted: `28% ctx · cache 13% · ~5m`, unknown parts left out (`~` marks an estimate) | focus; disabled Dim prompt while a modal is open |
+| Footer | keys in Text, labels Dim, three spaces apart, no backgrounds; right: branch, cost (sidebar off), mode chip, Accent `ctrl+k palette` chip | default; select mode (Warn) |
 | Sidebar | 38 cols Raised; title Strong bold; headings Accent bold; meter Accent / Overlay; spend label Muted, value Strong; links `▪ PR #n title` + `ci ✓ · state`; a links error is one Muted line, e.g. `links paused: GitHub rate limit, retry 14:05`, never the raw error | default only |
 | Modal | Raised body, full-width Accent title bar (title Surface bold, `esc` right), shade, dim backdrop; lists wrap from the last row to the first and back | open |
 | /config | `/ filter` on Focus; a curated list of about 20 settings with human labels (Theme, Transcript, Sidebar, Effort, Tend, Serve…) in Look, Agent, Tend, Serve, Notify, then `Advanced (N)` collapsed, its settings under topic headings (Batches, Watch, Guard, Serve, Chat apps…) with labels that read without the key; filtering searches all of them; booleans read on/off; headings carry no rule; the config key shows only in the description footer; `f` (with an empty filter) fills the screen with a detail pane on the right | focus row: Focus bg, rail, every option as a chip, `‹ value ›`; enter opens an inline editor under it: a picker for a fixed set (enums, booleans, themes, agents), `▪`/`▫` checkboxes for a comma list with known values, a text field otherwise; nothing goes through `/set`; changed Accent `•`; theme row as accent swatches |

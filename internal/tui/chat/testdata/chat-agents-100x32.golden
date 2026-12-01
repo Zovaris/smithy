@@ -13,7 +13,7 @@
    │     Waiting on you  1                                                                    
    ✓ ▪   ?  Merge #142 into release/v0.17?  merge · later                                     .5s
    │                                                                                          
-   │ D  ↑↓ move   enter open   s stop   n new session   a all   tab close                     
+   │ D  ↑↓ move   enter open   s stop   x archive   v archived   n new   a all   tab close    
    │ 
 
 
@@ -26,7 +26,7 @@
 
    ┃ 
    ┃ Ask, or / for commands                  
-   ┃ context window unknown  ·  cache unavailable
    ┃ 
+   ┃                                                                                             
 
    enter send   shift+enter newline   ctrl+o mode   tab agents          minimal   ctrl+k palette    

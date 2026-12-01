@@ -10,9 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/Zovaris/smithy/internal/api"
-	"github.com/Zovaris/smithy/internal/daemon"
 	"github.com/Zovaris/smithy/internal/ghx"
-	"github.com/Zovaris/smithy/internal/usage"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -26,21 +24,6 @@ func TestActivityLabelCountsKinds(t *testing.T) {
 	}
 	if got := activityLabel([]chatTool{{Name: "WebFetch"}}, 0); got != "+ 1 tool" {
 		t.Fatalf("got %q", got)
-	}
-}
-
-func TestContextLabel(t *testing.T) {
-	if got := ctxLabel(29400, 200000); got != "29.4K (15%)" {
-		t.Fatalf("got %q", got)
-	}
-	if got := ctxLabel(29400, 1000000); got != "29.4K (3%)" {
-		t.Fatalf("got %q", got)
-	}
-	if got := ctxLabel(900, 0); got != "900" {
-		t.Fatalf("unknown window shows tokens only, got %q", got)
-	}
-	if got := ctxLabel(0, 200000); got != "" {
-		t.Fatalf("nothing used yet shows nothing, got %q", got)
 	}
 }
 
@@ -147,46 +130,8 @@ func TestComposerShowsAgentAndFooterContext(t *testing.T) {
 	if !strings.Contains(comp, " claude ") || !strings.Contains(comp, " haiku ") || !strings.Contains(comp, "|") {
 		t.Fatalf("composer lacks the accent bar or agent · model:\n%s", comp)
 	}
-	foot := ansi.Strip(m.footer(140))
-	if !strings.Contains(foot, "29.4K (15%)") || !strings.Contains(foot, "ctrl+k") {
-		t.Fatalf("footer lacks context or the palette key: %q", foot)
-	}
-}
-
-func TestComposerContextUsesCurrentSnapshot(t *testing.T) {
-	m := layoutView(140)
-	m.ctx = map[string]int64{"s1": 29000}
-	m.context = &usage.ContextReport{Model: "haiku", Used: 1200, Window: 64000, Estimated: true}
-	out := ansi.Strip(strings.Join(m.composer(140), "\n"))
-	if !strings.Contains(out, "context ~1.2K/64.0K (2%)") {
-		t.Fatalf("missing estimated context after compaction: %s", out)
-	}
-	m.sessions[0].model = "gpt-6-luna"
-	out = ansi.Strip(strings.Join(m.composer(140), "\n"))
-	if !strings.Contains(out, "context 272.0K window") || strings.Contains(out, "64.0K") {
-		t.Fatalf("stale context after model change: %s", out)
-	}
-}
-
-func TestComposerCacheIndicator(t *testing.T) {
-	m := layoutView(140)
-	now := time.Unix(1000, 0)
-	m.clock = func() time.Time { return now }
-	if got := m.cacheIndicator(); got != "cache unavailable" {
-		t.Fatalf("missing telemetry: %q", got)
-	}
-	busEv(t, &m, daemon.KindSessionCache, "s1", usage.Usage{Input: 100, CacheReadKnown: true})
-	if got := m.cacheIndicator(); got != "cache 0.0% · TTL unknown" {
-		t.Fatalf("measured miss: %q", got)
-	}
-	expires := now.Add(5 * time.Minute)
-	busEv(t, &m, daemon.KindSessionCache, "s1", usage.Usage{Input: 50, CacheRead: 40, CacheWrite: 10, CacheExpiresAt: &expires})
-	if got := m.cacheIndicator(); got != "cache 40.0% · ~5m left" {
-		t.Fatalf("estimated cache: %q", got)
-	}
-	now = expires
-	if got := m.cacheIndicator(); got != "cache 40.0% · TTL unknown" {
-		t.Fatalf("elapsed estimate: %q", got)
+	if foot := ansi.Strip(m.footer(140)); !strings.Contains(foot, "ctrl+k") {
+		t.Fatalf("footer lacks the palette key: %q", foot)
 	}
 }
 

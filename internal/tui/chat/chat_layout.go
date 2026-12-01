@@ -57,17 +57,6 @@ func activityLabel(tools []chatTool, thoughts int) string {
 // kTokUp is a token count with a K or M suffix, as the context label shows it.
 func kTokUp(n int64) string { return strings.ToUpper(kTok(n)) }
 
-// ctxLabel is the context in use, "29.4K (3%)" with the share of model's window when known.
-func ctxLabel(used, window int64) string {
-	if used <= 0 {
-		return ""
-	}
-	if window > 0 {
-		return fmt.Sprintf("%s (%d%%)", kTokUp(used), (used*100+window/2)/window)
-	}
-	return kTokUp(used)
-}
-
 // turnFooter is the dim line under an answer: agent, model, how long the turn took, tok/s.
 func turnFooter(agent, model string, took time.Duration, tps float64, sep string) string {
 	var parts []string
@@ -129,13 +118,11 @@ func nonEmpty(ss ...string) []string {
 	return out
 }
 
-func (m chatView) ctxNow() string {
-	_, used, window, estimated := m.activeContext()
-	label := ctxLabel(used, window)
-	if label != "" && estimated {
-		return "~" + label
-	}
-	return label
+// harnessName is an agent's short name for a tight row: "claude", "codex", "anthropic".
+func harnessName(agent string) string {
+	agent = strings.TrimPrefix(strings.TrimPrefix(agent, "acp:"), "api:")
+	agent, _, _ = strings.Cut(agent, "/")
+	return agent
 }
 
 // sideOn reports whether the sidebar shows: wide enough and not turned off with /sidebar.
@@ -305,10 +292,13 @@ func (m chatView) sideRows() (rows, urls []string) {
 					title = id
 				}
 				glyph, accent := m.sessionGlyph(session.state)
+				lead := "└ "
 				if id == s.parent {
-					title = "Parent: " + title
+					lead = "↑ "
 				}
-				rows = append(rows, t.Fg(accent).Render(glyph)+" "+txt.Render(kit.Short(kit.Clean(title), iw-2)))
+				harness := harnessName(session.agent)
+				left := dim.Render(lead) + t.Fg(accent).Render(glyph) + " " + txt.Render(kit.Short(kit.Clean(title), max(iw-6-ansi.StringWidth(harness), 4)))
+				rows = append(rows, two(left, dim.Render(harness)))
 				urls = append(urls, "session:"+id)
 			}
 			rows = append(rows, "")
@@ -342,11 +332,14 @@ func (m chatView) sideRows() (rows, urls []string) {
 		rows = append(rows, m.meter(iw, float64(used)/float64(win)))
 		rows = append(rows, two(txt.Render(count)+dim.Render(" of "+kTokUp(win)), t.Fg(t.Strong).Render(fmt.Sprintf("%d%%", pct))))
 	case used > 0:
-		rows = append(rows, txt.Render(count+" tokens · window unknown"))
+		rows = append(rows, txt.Render(count+" tokens"))
 	case win > 0:
-		rows = append(rows, dim.Render(kTokUp(win)+" token window"))
+		rows = append(rows, m.meter(iw, 0), dim.Render(kTokUp(win)+" window"))
 	default:
-		rows = append(rows, dim.Render("window unknown"))
+		rows = append(rows, dim.Render("—"))
+	}
+	if c := m.cacheIndicator(); c != "" {
+		rows = append(rows, two(dim.Render("cache"), txt.Render(strings.TrimPrefix(c, "cache "))))
 	}
 	if m.contextBreakdown && m.context != nil && m.context.Breakdown {
 		rows = append(rows, dim.Render("estimated prompt split"))
@@ -357,7 +350,7 @@ func (m chatView) sideRows() (rows, urls []string) {
 		}{{"system", m.context.System, true}, {"tools", m.context.Tools, m.context.ToolsKnown}, {"skills", m.context.Skills, m.context.SkillsKnown}, {"history", m.context.History, true}} {
 			value := txt.Render(kTokUp(item.tokens))
 			if !item.known {
-				value = dim.Render("unavailable")
+				value = dim.Render("—")
 			}
 			rows = append(rows, two(dim.Render(item.name), value))
 		}
@@ -445,6 +438,9 @@ func (m chatView) sidebar(h int) []string {
 func (m chatView) meter(w int, frac float64) string {
 	t := m.th
 	n := max(0, min(w, int(frac*float64(w)+0.5)))
+	if n == 0 && frac > 0 && w > 0 {
+		n = 1
+	}
 	if t.Plain || t.Accent == nil {
 		return strings.Repeat("#", n) + strings.Repeat(".", w-n)
 	}
