@@ -109,23 +109,29 @@ its rows (padding, prompt, blank, chips) and the footer sits one row below it.
 Sidebar (34 cols, 40 from 160 wide, Raised) shows from 120 cols when the session has something to show.
 Its `sessions` block is a compact tree of the open session's family: `↑` the parent, `└` each
 sub-session, with status mark, title and harness right; a click opens it. Blocks run pulse,
-context, work, changes. Its `context` block is a meter (any use shows at least one cell; split into
-category segments when the daemon sent a split), `used of window` with the share right, and the
-cache hit rate. Composer, sidebar and `/context` read one source: the last measured turn, unless a
-newer estimate (after a compaction) replaced it. Its `changes` block is the session folder's branch
-(Info), uncommitted `+added −removed · N files` (Ok / Err, `no uncommitted changes` dim), then, when
-`gh` works there, the branch's open PR as `#n title` with a check mark right (✓ Ok, ✗ Err, spinner
-Warn) and `draft · failing` under it, and `your open PRs` (three, then `+N more`); a PR row opens it
+context, work, changes. Its `context` block is one Accent meter (any use shows at least one cell),
+`used of window` with the share right, cache and spend; the category split lives only in `/context`. Composer, sidebar and `/context` read one source: the last measured turn, unless a
+newer estimate (after a compaction) replaced it. Its `changes` block is Muted text: the session
+folder's branch, uncommitted `+added −removed · N files` (Ok / Err pulled halfway to Muted, `no
+uncommitted changes` dim), then, when `gh` works there, the branch's open PR as `#n title` with a
+check mark right and `draft · failing` under it; only failing checks take colour (Err), ok and
+pending stay Dim, and `your open PRs` (three, then `+N more`); a PR row opens it
 in the browser. Without `gh` the PR rows hide; the daemon reads git each 20 s and gh at most every
 2 min (and after a turn), so the sidebar never waits on either. A PR shown in changes leaves links.
 `/context` is a two-column modal inside the padding: `used of window` with the share, a segmented
-bar of the window (one theme colour per category, then free space on Overlay and the harness's
-autocompact buffer on Border at the right end), then Model, Cache hit and `Prompt contents`: one
-legend row per category (two-cell swatch, name, tokens, % of the window, values right-aligned):
-System prompt (Strong), Built-in tools (Info), MCP tools (Accent), Skills (Ok), Memory files (Warn),
-Messages (Text), Other (Muted), Autocompact buffer, Free space. Empty or unknown categories hide.
-The rows add up to the measured prompt: a residual up to a tenth becomes Other, a larger one
-rescales every estimate. Without colour the bar and swatches are letters (`s t p k f m # : .`).
+bar of the window in one hue, then Model, Cache hit and `Prompt contents`: one legend row per
+category (two-cell key in the bar's shade, name, tokens, % of the window, values right-aligned) for
+System prompt, Built-in tools, MCP tools, Skills, Memory files, Messages, Other, Autocompact buffer
+and Free space. The largest category alone is solid `█` Accent with a Strong name (it is what to
+act on); the others alternate `▓` and `▒` in Muted so neighbours stay apart; free space is `░`
+Border and the autocompact buffer `╱` Dim at the right end. Without Unicode the shades are
+`# = - . /`. Empty or unknown categories hide. The rows add up to the measured prompt: a residual
+up to a tenth becomes Other, a larger one rescales every estimate.
+The chat follows the terminal: its background (light or dark) and colour profile pick the palette;
+a 16-colour terminal gets palette indices only, never hex it would round to another colour.
+Every theme's text tiers (Text, Strong, Muted) clear 4.5:1 and Dim, Accent and the signals 3:1 on
+Surface, Raised, Focus and Overlay in light and dark, and the 16-colour tokens on black; a test
+holds them there.
 The agents panel hides archived sessions: `x` archives the selected one, `v` switches to the
 archived list (where `x` unarchives); the store keeps them.
 
