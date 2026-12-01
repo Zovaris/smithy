@@ -14,6 +14,8 @@ env:
 # build, demo and windows-launcher run only on pull requests into main and on push to main.
 jobs:
   go:
+    env:
+      GORACE: atexit_sleep_ms=0
     if: github.event.pull_request.draft != true
     runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
@@ -74,7 +76,7 @@ jobs:
         env:
           COVERAGE_MIN: "60"
         run: |
-          go test -race -covermode=atomic -coverprofile=cover.out ./...
+          go test -race -vet=off -covermode=atomic -coverprofile=cover.out ./...
           total="$(go tool cover -func=cover.out | awk '/^total:/ {print $3}')"
           {
             echo "## Go coverage: $total"
@@ -105,10 +107,11 @@ jobs:
         if: steps.changes.outputs.code == 'true'
         env:
           SMITHY_REQUIRE_WEB_BUILD: "1" # the web e2e test runs on the real build, never skips
-        run: go test -race -tags harness ./...
+        run: go test -race -vet=off -tags harness ./...
       - name: Integration tests (skill lint, CLI tests through the binary)
         env:
           SKIP_GO_TEST: "1"
+          SKIP_GO_LINT: ${{ steps.changes.outputs.code == 'true' && '1' || '' }}
         run: tests/run.sh
   web:
     if: github.event.pull_request.draft != true

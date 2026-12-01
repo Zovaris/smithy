@@ -70,6 +70,8 @@ part above `### Details`.
 
 ### Fixed
 
+- Go CI runs both race suites with less shutdown delay and reuses the dedicated vet and lint checks.
+
 - The web CI check accounts for commands that are available only in the terminal or the browser.
 
 - Go checks reuse compiled packages from previous runs, and Go and cross-platform checks reuse the built web UI when its inputs stay the same.
@@ -123,6 +125,8 @@ part above `### Details`.
 - `smithy tui` is gone: run `smithy stats`. The `tui.reduce_motion` setting is now `ui.reduce_motion`; a saved `tui.reduce_motion` still works.
 
 ### Details
+
+- Go CI sets `GORACE=atexit_sleep_ms=0` and avoids repeating vet and lint after the dedicated steps.
 
 - The web command parity tests recognize commands currently available on only one surface and continue to check shared commands.
 
