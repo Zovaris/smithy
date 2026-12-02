@@ -26,6 +26,7 @@ func (f *fakeMCPSettings) ChangeMCP(_ context.Context, req api.MCPChange) (api.M
 }
 
 func TestMCPPanelsManageToolsAndServers(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	cfg := &fakeMCPSettings{}
 	m.cfg = cfg
@@ -53,6 +54,7 @@ func (f *fakeMCPSettings) ExternalMCPTools(context.Context, string) (api.MCPStat
 }
 
 func TestMCPExternalToolSelectionPersistsExplicitChoices(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	cfg := &fakeMCPSettings{}
 	m.cfg = cfg

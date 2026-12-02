@@ -17,6 +17,7 @@ import (
 func defaults() Rules { return Rules{Enabled: true, Block: Defaults} }
 
 func TestDefaultsBlock(t *testing.T) {
+	t.Parallel()
 	r := defaults()
 	for _, c := range []string{
 		"rm -rf /", "rm -rf ~", "rm -fr ~/", "rm -r -f /", "sudo rm -rf /*", "rm -rf *", "rm -Rf $HOME",
@@ -34,6 +35,7 @@ func TestDefaultsBlock(t *testing.T) {
 }
 
 func TestDefaultsPass(t *testing.T) {
+	t.Parallel()
 	r := defaults()
 	for _, c := range []string{
 		"rm -rf ./build", "rm -rf node_modules", "rm file.txt", "rm -rf /tmp/x", "git push origin feat/x",
@@ -47,6 +49,7 @@ func TestDefaultsPass(t *testing.T) {
 }
 
 func TestAllowAndDisabledAndBadRegex(t *testing.T) {
+	t.Parallel()
 	r := defaults()
 	r.Allow = []string{`^git reset --hard$`}
 	if r.Match("git reset --hard") != "" {
@@ -64,6 +67,7 @@ func TestAllowAndDisabledAndBadRegex(t *testing.T) {
 }
 
 func TestList(t *testing.T) {
+	t.Parallel()
 	l, err := List(`["a{1,2}", " b "]`)
 	if err != nil || len(l) != 2 || l[0] != "a{1,2}" || l[1] != "b" {
 		t.Fatalf("%v %v", l, err)
@@ -102,6 +106,7 @@ func guardWith(a *fakeAsker, remembered *[]string) Guard {
 }
 
 func TestCheckAnswers(t *testing.T) {
+	t.Parallel()
 	var rem []string
 	for ans, want := range map[string]bool{Once: true, Always: true, Deny: false, "": false} {
 		a := &fakeAsker{answer: ans}
@@ -123,6 +128,7 @@ func TestCheckAnswers(t *testing.T) {
 }
 
 func TestCheckNoDaemonDenies(t *testing.T) {
+	t.Parallel()
 	g := Guard{Load: func() (Rules, error) { return defaults(), nil }}
 	if ok, why := g.Check(context.Background(), "git reset --hard"); ok || !strings.Contains(why, "no smithy daemon") {
 		t.Fatalf("%v %s", ok, why)
@@ -130,6 +136,7 @@ func TestCheckNoDaemonDenies(t *testing.T) {
 }
 
 func TestHook(t *testing.T) {
+	t.Parallel()
 	var rem []string
 	g := guardWith(&fakeAsker{answer: Deny}, &rem)
 	var out bytes.Buffer
@@ -156,6 +163,7 @@ func TestHookSettings(t *testing.T) {
 }
 
 func TestAllowCancelsOnlyItsOwnMatch(t *testing.T) {
+	t.Parallel()
 	r := defaults()
 	r.Allow = []string{Defaults[4]}
 	if r.Match("git reset --hard") != "" {
@@ -199,6 +207,7 @@ func TestRepoConfigCannotLoosen(t *testing.T) {
 }
 
 func TestHookBadEventDenies(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	if err := Hook(context.Background(), Guard{}, strings.NewReader("{nope"), &out); err == nil || !strings.Contains(out.String(), `"deny"`) {
 		t.Fatalf("%v %s", err, out.String())
@@ -206,6 +215,7 @@ func TestHookBadEventDenies(t *testing.T) {
 }
 
 func TestFetchRules(t *testing.T) {
+	t.Parallel()
 	f := FetchRules{Enabled: true, Block: []string{"*.evil.com", "paste.example"}, Allow: []string{"ok.evil.com"}}
 	for h, want := range map[string]string{"a.evil.com": "*.evil.com", "evil.com": "", "ok.evil.com": "", "paste.example": "paste.example", "PASTE.example.": "paste.example", "github.com": ""} {
 		if got := f.Match(h); got != want {
@@ -218,6 +228,7 @@ func TestFetchRules(t *testing.T) {
 }
 
 func TestCheckFetchAsks(t *testing.T) {
+	t.Parallel()
 	var saved []string
 	a := &fakeAsker{answer: Always}
 	g := Guard{Connect: func() (Asker, error) { return a, nil }, Poll: time.Millisecond, Wait: 50 * time.Millisecond,

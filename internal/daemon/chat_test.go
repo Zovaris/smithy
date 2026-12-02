@@ -18,6 +18,7 @@ func (c *chatRec) StartChat(_ context.Context, in connect.Inbound, _ string) (st
 }
 
 func TestChatSessionAnswerGoesBackToItsThread(t *testing.T) {
+	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	c := &chatRec{}
 	h := &connect.Hub{Conns: []connect.Connector{c}, File: filepath.Join(t.TempDir(), "c.json"),
@@ -41,6 +42,7 @@ func TestChatSessionAnswerGoesBackToItsThread(t *testing.T) {
 }
 
 func TestAskToolTakesAnAnswerInOwnWords(t *testing.T) {
+	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.Ask("ask:k1", "Which db?", []string{"pg", "sqlite"})
 	if o, err := sv.Answer("ask:k1", "neither, use files", "slack:U1"); err != nil || o.Answer != "neither, use files" {

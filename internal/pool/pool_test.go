@@ -87,6 +87,7 @@ func TestAddRejectsUnknownHarnessAndDuplicates(t *testing.T) {
 }
 
 func TestReset(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
 	for text, want := range map[string]time.Time{
 		"You've hit your limit · resets 3pm (UTC)":                         time.Date(2026, 11, 23, 15, 0, 0, 0, time.UTC),
@@ -112,6 +113,7 @@ func TestReset(t *testing.T) {
 }
 
 func TestDetectOnlyCountsErrorResults(t *testing.T) {
+	t.Parallel()
 	d := t.TempDir()
 	log := filepath.Join(d, "l")
 	now := time.Now()
@@ -133,6 +135,7 @@ func TestDetectOnlyCountsErrorResults(t *testing.T) {
 }
 
 func TestDetectIgnoresRateLimitInATestLog(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "l")
 	now := time.Now()
 	os.WriteFile(log, []byte("--- FAIL: TestRetry (0.01s)\n    client_test.go:40: got error rate_limit, want nil\nFAIL\nexit status 1\n"), 0o600)
@@ -261,6 +264,7 @@ func TestEveryHarnessLogsInWithItsOwnDir(t *testing.T) {
 // The texts below are copied from each CLI's source, at the commits named, so a reworded message
 // shows up here as a failing fixture rather than as accounts that never rotate.
 func TestDetectOpenCodePi(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "l")
 	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
 	cases := []struct {

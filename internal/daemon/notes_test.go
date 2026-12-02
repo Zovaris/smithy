@@ -88,6 +88,7 @@ func (r *rec) Update(_ context.Context, ref string, n connect.Note) error {
 func (r *rec) Receive(context.Context) ([]connect.Inbound, error) { return nil, nil }
 
 func TestNotesOnceFromCursorAndResolve(t *testing.T) {
+	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.Append("event", "", events.Event{Kind: "stage", Batch: "b", Item: "old", Detail: "blocked"})
 	r := &rec{}
@@ -110,6 +111,7 @@ func TestNotesOnceFromCursorAndResolve(t *testing.T) {
 }
 
 func TestInputGoesToSession(t *testing.T) {
+	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	if err := sv.Input("b/v1", "use redis", "telegram:5"); err != nil {
 		t.Fatal(err)
@@ -122,6 +124,7 @@ func TestInputGoesToSession(t *testing.T) {
 }
 
 func TestWeeklyNoteMondayOnceKeyedByWeek(t *testing.T) {
+	t.Parallel()
 	mon := time.Date(2026, 11, 23, 9, 30, 0, 0, time.UTC)
 	n, ok := WeeklyNote(nil, mon)
 	if !ok || n.Kind != "report" || n.Key != "report|2026-11-16" || n.Session != "" || !strings.Contains(n.Text, "Nothing shipped") {

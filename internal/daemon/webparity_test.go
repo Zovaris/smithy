@@ -106,6 +106,7 @@ func TestSessionShellLandsInTheTranscriptCapped(t *testing.T) {
 var onePNG, _ = base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
 
 func TestImagesSavedForTheNextMessage(t *testing.T) {
+	t.Parallel()
 	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	body := `{"data":"` + base64.StdEncoding.EncodeToString(onePNG) + `"}`
 	code, m := post(t, hs.URL+"/v1/images", body)
@@ -129,6 +130,7 @@ func TestImagesSavedForTheNextMessage(t *testing.T) {
 }
 
 func TestServersAddPairsAndRemoves(t *testing.T) {
+	t.Parallel()
 	other, _ := newTest(t, filepath.Join(t.TempDir(), "o.db"))
 	other.Pair = &Pairing{File: filepath.Join(t.TempDir(), "devices.json")}
 	otherRemote := httptest.NewServer(other.RemoteHandler())
@@ -167,6 +169,7 @@ func TestServersAddPairsAndRemoves(t *testing.T) {
 }
 
 func TestPastedImagesLiveUnderHomeAndAreRemoved(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	code, m := post(t, hs.URL+"/v1/images", `{"data":"`+base64.StdEncoding.EncodeToString(onePNG)+`"}`)
 	if code != 200 {
@@ -183,6 +186,7 @@ func TestPastedImagesLiveUnderHomeAndAreRemoved(t *testing.T) {
 }
 
 func TestSweepPastesRemovesStaleDirs(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	old, fresh := filepath.Join(root, "old"), filepath.Join(root, "fresh")
 	os.MkdirAll(old, 0o700)

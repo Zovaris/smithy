@@ -30,6 +30,7 @@ func goalScene() (*fakeSessGoal, chatView) {
 }
 
 func TestGoalCommandSetsShowsAndClears(t *testing.T) {
+	t.Parallel()
 	fg, m := goalScene()
 	m2, cmd := m.command("/goal make the tests pass")
 	m = run(m2.(chatView), cmd)
@@ -52,6 +53,7 @@ func TestGoalCommandSetsShowsAndClears(t *testing.T) {
 }
 
 func TestGoalEventsLandInTranscript(t *testing.T) {
+	t.Parallel()
 	_, m := goalScene()
 	ev := func(g, st string) {
 		b, _ := json.Marshal(map[string]any{"goal": g, "state": st})
@@ -69,6 +71,7 @@ func TestGoalEventsLandInTranscript(t *testing.T) {
 }
 
 func TestGoalNeedsASession(t *testing.T) {
+	t.Parallel()
 	_, m := goalScene()
 	m.current = ""
 	m2, cmd := m.command("/goal x")

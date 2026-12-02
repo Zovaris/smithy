@@ -79,6 +79,7 @@ func (f *fakeMemory) PinMemory(_ context.Context, id int64, pin bool) error {
 }
 
 func TestMemoryPinsAndWarnsOverHalf(t *testing.T) {
+	t.Parallel()
 	f := &fakeMemory{reviewed: map[int64]bool{3: true}}
 	m := openMemoryTest(f)
 	m = cpress(m, ckey("p"))
@@ -113,6 +114,7 @@ func openMemoryTest(f *fakeMemory) chatView {
 }
 
 func TestMemoryListsProposalsAndMemories(t *testing.T) {
+	t.Parallel()
 	f := &fakeMemory{}
 	m := openMemoryTest(f)
 	if f.dir != "/work/app" || m.overlay != overlayMemory {
@@ -127,6 +129,7 @@ func TestMemoryListsProposalsAndMemories(t *testing.T) {
 }
 
 func TestMemoryApprovesAProposal(t *testing.T) {
+	t.Parallel()
 	f := &fakeMemory{}
 	m := openMemoryTest(f)
 	m = cpress(m, ckey("a"))
@@ -139,6 +142,7 @@ func TestMemoryApprovesAProposal(t *testing.T) {
 }
 
 func TestMemoryRejectsAProposal(t *testing.T) {
+	t.Parallel()
 	f := &fakeMemory{}
 	cpress(openMemoryTest(f), ckey("r"))
 	if v, ok := f.reviewed[3]; !ok || v {
@@ -147,6 +151,7 @@ func TestMemoryRejectsAProposal(t *testing.T) {
 }
 
 func TestMemorySearchEditAndForget(t *testing.T) {
+	t.Parallel()
 	f := &fakeMemory{}
 	m := openMemoryTest(f)
 	m = cpress(m, ckey("/"))
@@ -183,6 +188,7 @@ func TestMemorySearchEditAndForget(t *testing.T) {
 }
 
 func TestMemoryEmptyAndError(t *testing.T) {
+	t.Parallel()
 	if out := screen(openMemoryTest(&fakeMemory{empty: true})); !strings.Contains(out, "No memories yet") {
 		t.Fatalf("empty:\n%s", out)
 	}

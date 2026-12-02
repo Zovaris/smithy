@@ -9,6 +9,7 @@ import (
 func dEv(t string, d string) dEvent { return dEvent{T: t, D: json.RawMessage(d)} }
 
 func TestDiscordChatChannel(t *testing.T) {
+	t.Parallel()
 	a := &restAPI{}
 	d := dc(t, a)
 	d.ChatChan = "600"

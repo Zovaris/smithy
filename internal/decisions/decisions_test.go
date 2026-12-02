@@ -158,6 +158,7 @@ func TestConcurrentAddAndConfirm(t *testing.T) {
 }
 
 func TestSlug(t *testing.T) {
+	t.Parallel()
 	for _, c := range [][3]string{
 		{"git@github.com:Zovaris/smithy.git", "x", "Zovaris-smithy"},
 		{"https://github.com/Zovaris/smithy/", "x", "Zovaris-smithy"},

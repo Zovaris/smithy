@@ -6,6 +6,7 @@ import (
 )
 
 func TestActionFollowsTendOrder(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		s    PRState
 		want string

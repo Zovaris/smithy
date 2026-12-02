@@ -94,6 +94,7 @@ func parse(t *testing.T, s string) Workflow {
 }
 
 func TestExamplesParse(t *testing.T) {
+	t.Parallel()
 	if len(ExampleNames()) < 3 {
 		t.Fatalf("want 3 examples: %v", ExampleNames())
 	}
@@ -110,6 +111,7 @@ func TestExamplesParse(t *testing.T) {
 }
 
 func TestDependabotYes(t *testing.T) {
+	t.Parallel()
 	w := parse(t, Examples["dependabot-daily"])
 	f := &fake{shell: map[string]shellOut{w.Steps[0].Run: {"high lodash: proto pollution\n", 0}}, answers: []string{"Yes. Patch bump, CI green."}}
 	r := Run(context.Background(), w, f.env())
@@ -128,6 +130,7 @@ func TestDependabotYes(t *testing.T) {
 }
 
 func TestDependabotNoAlertsStops(t *testing.T) {
+	t.Parallel()
 	w := parse(t, Examples["dependabot-daily"])
 	f := &fake{}
 	r := Run(context.Background(), w, f.env())
@@ -137,6 +140,7 @@ func TestDependabotNoAlertsStops(t *testing.T) {
 }
 
 func TestWebhookReplyOutputs(t *testing.T) {
+	t.Parallel()
 	w := parse(t, Examples["webhook-reply"])
 	f := &fake{answers: []string{"Sounds good, see you then."}}
 	r := RunWith(context.Background(), w, f.env(), Invocation{Trigger: TriggerWebhook, Inputs: map[string]string{"message": "lunch at 1?"}})
@@ -150,6 +154,7 @@ func TestWebhookReplyOutputs(t *testing.T) {
 }
 
 func TestRepoHealth(t *testing.T) {
+	t.Parallel()
 	w := parse(t, Examples["repo-health"])
 	f := &fake{shell: map[string]shellOut{w.Steps[0].Run: {`[{"workflowName":"check"}]`, 0}, w.Steps[1].Run: {`[{"number":7}]`, 0}}, answers: []string{"- check is red"}}
 	r := Run(context.Background(), w, f.env())
@@ -159,6 +164,7 @@ func TestRepoHealth(t *testing.T) {
 }
 
 func TestGuardBlocksRun(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"g","steps":[{"id":"a","kind":"run","run":"git reset --hard"},{"id":"n","kind":"notify","message":"hi"}]}`)
 	f := &fake{block: "reset"}
 	r := Run(context.Background(), w, f.env())
@@ -168,6 +174,7 @@ func TestGuardBlocksRun(t *testing.T) {
 }
 
 func TestRetryOnErrorWhen(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"r","steps":[
 	 {"id":"flaky","kind":"run","run":"x","retry":{"count":2,"backoff":"1ms"}},
 	 {"id":"bad","kind":"run","run":"y","on_error":"continue"},
@@ -199,6 +206,7 @@ func TestRetryOnErrorWhen(t *testing.T) {
 }
 
 func TestSwitchSetJSONVars(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"s","inputs":{"who":"ana"},"vars":{"greet":"hi {{inputs.who}}"},"steps":[
 	 {"id":"data","kind":"run","run":"d"},
 	 {"id":"lvl","kind":"json","from":"{{steps.data.output}}","path":"alerts.0.level"},
@@ -218,6 +226,7 @@ func TestSwitchSetJSONVars(t *testing.T) {
 }
 
 func TestForeach(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"f","steps":[
 	 {"id":"list","kind":"run","run":"ls"},
 	 {"id":"each","kind":"foreach","items":"{{steps.list.output}}","lines":true,"limit":3,"parallel":2,"do":[
@@ -237,6 +246,7 @@ func TestForeach(t *testing.T) {
 }
 
 func TestAskAndCall(t *testing.T) {
+	t.Parallel()
 	child := parse(t, `{"name":"child","inputs":{"n":"0"},"outputs":{"twice":"{{inputs.n}}{{inputs.n}}"},"steps":[{"id":"c","kind":"notify","message":"child got {{inputs.n}}"}]}`)
 	w := parse(t, `{"name":"p","steps":[
 	 {"id":"q","kind":"ask","question":"merge?","options":["yes","no"]},
@@ -262,6 +272,7 @@ func TestAskAndCall(t *testing.T) {
 }
 
 func TestSecretsRedacted(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"sec","outputs":{"o":"{{env.API_TOKEN}}"},"steps":[{"id":"a","kind":"agent","prompt":"use {{env.API_TOKEN}}"},{"id":"n","kind":"notify","message":"t={{env.API_TOKEN}} said {{steps.a.output}}"}]}`)
 	f := &fake{answers: []string{"echo sk-live-12345"}, getenv: map[string]string{"API_TOKEN": "sk-live-12345"}}
 	r := Run(context.Background(), w, f.env())
@@ -276,6 +287,7 @@ func TestSecretsRedacted(t *testing.T) {
 }
 
 func TestAgentAnswers(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		step, ans, want, why string
 		ok                   bool
@@ -299,6 +311,7 @@ func TestAgentAnswers(t *testing.T) {
 }
 
 func TestCaps(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"c","max_agents":1,"steps":[{"id":"a","kind":"agent","prompt":"one"},{"id":"b","kind":"agent","prompt":"two"}]}`)
 	f := &fake{answers: []string{"x", "y"}}
 	if r := Run(context.Background(), w, f.env()); r.Status != StatusCapped || len(f.prompts) != 1 {
@@ -312,6 +325,7 @@ func TestCaps(t *testing.T) {
 }
 
 func TestProgressAndDurations(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"p","steps":[{"id":"a","kind":"run","run":"x"},{"id":"b","kind":"run","run":"x"}]}`)
 	f := &fake{}
 	env := f.env()
@@ -324,6 +338,7 @@ func TestProgressAndDurations(t *testing.T) {
 }
 
 func TestOutputCapped(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"o","steps":[{"id":"a","kind":"run","run":"big"}]}`)
 	f := &fake{shell: map[string]shellOut{"big": {strings.Repeat("x", MaxOutput+10), 0}}}
 	if r := Run(context.Background(), w, f.env()); len(r.Steps[0].Output) > MaxOutput+40 {
@@ -345,6 +360,7 @@ func TestStepTimeout(t *testing.T) {
 }
 
 func TestValidate(t *testing.T) {
+	t.Parallel()
 	bad := []string{
 		`{"name":"Bad Name","steps":[{"id":"a","kind":"notify","message":"x"}]}`,
 		`{"name":"x","schedule":"nope","steps":[{"id":"a","kind":"notify","message":"x"}]}`,

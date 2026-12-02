@@ -12,6 +12,7 @@ import (
 )
 
 func TestSpendSumsKnownCostPerLocalDay(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 23, 15, 0, 0, 0, time.Local)
 	c1, c2 := 0.5, 1.25
 	es := []Event{

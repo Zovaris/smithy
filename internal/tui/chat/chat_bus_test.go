@@ -20,6 +20,7 @@ func busEv(t *testing.T, m *chatView, kind, id string, v any) {
 }
 
 func TestAgentsTreeAndBusMessages(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 100, 32
 	m.dir, m.root = "/w/p", "/w/p"

@@ -26,6 +26,7 @@ func TestLinkPRReadsStateChecksReviewLines(t *testing.T) {
 }
 
 func TestLinkPRChecksMapping(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{"SUCCESS": "green", "FAILURE": "red", "ERROR": "red", "PENDING": "pending", "EXPECTED": "pending", "": ""} {
 		if got := rollupChecks(in); got != want {
 			t.Errorf("%q → %q, want %q", in, got, want)

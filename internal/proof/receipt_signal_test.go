@@ -27,6 +27,7 @@ func TestReceiptNotWrittenFailsASuccess(t *testing.T) {
 }
 
 func TestReceiptRecordsSignal(t *testing.T) {
+	t.Parallel()
 	dir := newRepo(t)
 	r, err := Run(dir, "", []string{"sh", "-c", "kill -9 $$"}, io.Discard)
 	if err != nil {

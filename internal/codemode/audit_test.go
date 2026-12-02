@@ -25,6 +25,7 @@ func (s *sinkRec) Permission(c apiloop.ToolCall, ok bool, why string) {
 func (s *sinkRec) Usage(usage.Usage) {}
 
 func TestInnerCallsReachTheSink(t *testing.T) {
+	t.Parallel()
 	sink := &sinkRec{}
 	ctx := apiloop.WithSink(context.Background(), sink)
 	args, _ := json.Marshal(map[string]string{"code": `tools.search_issues({query: "x"}); try { tools.delete_repo({}) } catch (e) {}`})
@@ -37,6 +38,7 @@ func TestInnerCallsReachTheSink(t *testing.T) {
 }
 
 func TestMemoryCapIsTheDocumentedLimit(t *testing.T) {
+	t.Parallel()
 	_, err := run(t, &fakeTools{}, `let a = []; while (true) { a.push(new Uint8Array(1 << 20)) }`, Limits{Time: 20 * time.Second})
 	if err == nil || !strings.Contains(err.Error(), "memory") {
 		t.Fatalf("want a memory-limit error, got %v", err)

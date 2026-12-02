@@ -6,6 +6,7 @@ import (
 )
 
 func TestShellAllowed(t *testing.T) {
+	t.Parallel()
 	allow := []string{"me@example.com"}
 	cases := []struct {
 		host, login string
@@ -32,6 +33,7 @@ func TestShellAllowed(t *testing.T) {
 }
 
 func TestWebURL(t *testing.T) {
+	t.Parallel()
 	if got := (Info{Addr: "127.0.0.1:7477"}).WebURL("abc"); got != "http://127.0.0.1:7477/#token=abc" {
 		t.Error(got)
 	}

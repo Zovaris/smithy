@@ -16,6 +16,7 @@ import (
 )
 
 func TestActivityLabelCountsKinds(t *testing.T) {
+	t.Parallel()
 	tools := []chatTool{{Name: "Bash"}, {Name: "Bash"}, {Name: "Edit"}, {Name: "Read"}}
 	if got := activityLabel(tools, 1); got != "+ 2 commands, 1 edit, 1 read, 1 thought" {
 		t.Fatalf("got %q", got)
@@ -29,6 +30,7 @@ func TestActivityLabelCountsKinds(t *testing.T) {
 }
 
 func TestTurnFooter(t *testing.T) {
+	t.Parallel()
 	got := turnFooter("claude", "haiku", 12300*time.Millisecond, 41.6, " · ")
 	if got != "claude · haiku · 12.3s · ~42 tok/s avg" {
 		t.Fatalf("got %q", got)
@@ -47,6 +49,7 @@ func layoutView(w int) chatView {
 }
 
 func TestTabStripShowsSessionsAndPlus(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	m.tabsOn = true
 	row := ansi.Strip(m.header(140)[1])
@@ -56,6 +59,7 @@ func TestTabStripShowsSessionsAndPlus(t *testing.T) {
 }
 
 func TestSidebarWideOnlyAndToggles(t *testing.T) {
+	t.Parallel()
 	limits.Fake(t, limits.TestCatalog)
 	m := layoutView(140)
 	m.ctx = map[string]int64{"s1": 29400}
@@ -76,6 +80,7 @@ func TestSidebarWideOnlyAndToggles(t *testing.T) {
 }
 
 func TestSidebarListsLinkedPRs(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	m.sessions[0].prs = []string{"https://github.com/o/r/pull/7"}
 	if out := screen(m); !strings.Contains(out, "pull/7") {
@@ -84,6 +89,7 @@ func TestSidebarListsLinkedPRs(t *testing.T) {
 }
 
 func TestMinimalCollapsesActivityAndExpands(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	m.mode = modeMinimal
 	m.push(chatMsg{who: "you", text: "go"})
@@ -102,6 +108,7 @@ func TestMinimalCollapsesActivityAndExpands(t *testing.T) {
 }
 
 func TestTurnFooterAfterAnswer(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	m.sessions[0].state = "running"
 	m.sessions[0].turn = time.Now().Add(-3 * time.Second)
@@ -113,6 +120,7 @@ func TestTurnFooterAfterAnswer(t *testing.T) {
 }
 
 func TestAnsweredAskStaysAsQA(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	d, _ := json.Marshal(map[string]any{"id": "q1", "question": "Merge now?", "options": []string{"yes", "no"}, "session": m.current})
 	m.event("decision_asked", m.current, time.Now(), d)
@@ -125,6 +133,7 @@ func TestAnsweredAskStaysAsQA(t *testing.T) {
 }
 
 func TestComposerShowsAgentAndFooterContext(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	m.ctx = map[string]int64{"s1": 29400}
 	m.sideOff = true
@@ -138,6 +147,7 @@ func TestComposerShowsAgentAndFooterContext(t *testing.T) {
 }
 
 func TestTurnFooterOnlyUnderAnAnswerOnce(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	m.sessions[0].state = "running"
 	m.push(chatMsg{who: "you", text: "go"})
@@ -156,6 +166,7 @@ func TestTurnFooterOnlyUnderAnAnswerOnce(t *testing.T) {
 }
 
 func TestLocalAnswerStaysAsQAOnce(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	m.decide = func(id, a string) tea.Cmd { return nil }
 	d, _ := json.Marshal(map[string]any{"id": "q1", "question": "Ship it?", "options": []string{"yes", "no"}, "session": "s1"})
@@ -170,6 +181,7 @@ func TestLocalAnswerStaysAsQAOnce(t *testing.T) {
 }
 
 func TestSidebarShowsLiveLinks(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	m.sessions[0].links = &api.SessionLinks{PRs: []ghx.PRLink{{Number: 42, State: "OPEN", Checks: "green", Title: "add health"}}, Issues: []api.LinkIssue{{ID: "TK-9", Status: "doing", Title: "health"}}}
 	out := screen(m)
@@ -181,6 +193,7 @@ func TestSidebarShowsLiveLinks(t *testing.T) {
 }
 
 func TestSidebarOpensChildAndParentSessions(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 150, 30
 	m.sessions = []chatSession{

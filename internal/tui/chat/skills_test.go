@@ -18,6 +18,7 @@ func skillScene(f *fakeSessions) chatView {
 }
 
 func TestSkillInvokedFromChat(t *testing.T) {
+	t.Parallel()
 	f := &fakeSessions{}
 	m := skillScene(f)
 	m = cpress(typeIn(m, "/pdf merge a.pdf and b.pdf"), ckey("enter"))
@@ -40,6 +41,7 @@ func TestSkillInvokedFromChat(t *testing.T) {
 }
 
 func TestSlashPopupAndHelpListSkills(t *testing.T) {
+	t.Parallel()
 	m := skillScene(&fakeSessions{})
 	m.width, m.height = 160, 48
 	if out := screen(typeIn(m, "/pd")); !strings.Contains(out, "/pdf") {

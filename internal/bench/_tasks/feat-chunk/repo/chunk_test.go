@@ -6,6 +6,7 @@ import (
 )
 
 func TestChunk(t *testing.T) {
+	t.Parallel()
 	if got := fmt.Sprint(Chunk([]int{1, 2, 3, 4, 5}, 2)); got != "[[1 2] [3 4] [5]]" {
 		t.Fatalf("Chunk = %s", got)
 	}

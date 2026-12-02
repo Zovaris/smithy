@@ -3,6 +3,7 @@ package commitpaths
 import "testing"
 
 func TestCheck(t *testing.T) {
+	t.Parallel()
 	on := func(p string) bool { return p == "a.txt" }
 	tr := func(p string) bool { return p == "gone.txt" }
 	if err := Check([]string{"a.txt", "gone.txt"}, on, tr); err != nil {

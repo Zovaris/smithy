@@ -101,6 +101,7 @@ func TestSessionModelSurvivesRestart(t *testing.T) {
 }
 
 func TestCLIRunnerPassesEffort(t *testing.T) {
+	t.Parallel()
 	r, err := DefaultRunner("claude", "opus", t.TempDir(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)

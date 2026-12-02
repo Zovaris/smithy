@@ -9,6 +9,7 @@ import (
 )
 
 func TestWorktreeAdd(t *testing.T) {
+	t.Parallel()
 	d := t.TempDir()
 	gitIn := func(dir string, a ...string) {
 		c := exec.Command("git", a...)

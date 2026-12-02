@@ -231,6 +231,7 @@ func TestSlackReplyReachesSession(t *testing.T) {
 }
 
 func TestSlackSocketURLCheck(t *testing.T) {
+	t.Parallel()
 	for u, ok := range map[string]bool{"wss://wss-primary.slack.com/link": true, "wss://slack.com/x": true,
 		"ws://wss-primary.slack.com/link": false, "wss://evil.com/slack.com": false, "wss://slack.com.evil.com/": false} {
 		p, _ := url.Parse(u)

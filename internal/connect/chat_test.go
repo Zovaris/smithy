@@ -18,6 +18,7 @@ func (f *chatFake) StartChat(_ context.Context, in Inbound, title string) (strin
 func (f *chatFake) HasChat() bool { return true }
 
 func TestNewChatMessageStartsASessionInItsOwnThread(t *testing.T) {
+	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}
 	h := hub(t, c)
 	var got []string
@@ -43,6 +44,7 @@ func TestNewChatMessageStartsASessionInItsOwnThread(t *testing.T) {
 }
 
 func TestThreadAlreadyGivenStartsWithoutMakingOne(t *testing.T) {
+	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}
 	h := hub(t, c)
 	h.Start = func(text, by string) (string, error) { return "s-2", nil }
@@ -53,6 +55,7 @@ func TestThreadAlreadyGivenStartsWithoutMakingOne(t *testing.T) {
 }
 
 func TestNotificationChannelMessageStartsNothing(t *testing.T) {
+	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}
 	h := hub(t, c)
 	h.Start = func(text, by string) (string, error) { t.Fatal("started"); return "", nil }
@@ -60,6 +63,7 @@ func TestNotificationChannelMessageStartsNothing(t *testing.T) {
 }
 
 func TestIdeaInChatGoesToIntake(t *testing.T) {
+	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}
 	h := hub(t, c)
 	var idea string
@@ -72,6 +76,7 @@ func TestIdeaInChatGoesToIntake(t *testing.T) {
 }
 
 func TestChatAnswerOnlyGoesToChatSessions(t *testing.T) {
+	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}
 	h := hub(t, c)
 	h.Reply(context.Background(), "other", "1", "hello")
@@ -81,6 +86,7 @@ func TestChatAnswerOnlyGoesToChatSessions(t *testing.T) {
 }
 
 func TestLongAnswerIsSplitIntoChunks(t *testing.T) {
+	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}
 	h := hub(t, c)
 	h.Start = func(text, by string) (string, error) { return "s", nil }
@@ -93,6 +99,7 @@ func TestLongAnswerIsSplitIntoChunks(t *testing.T) {
 }
 
 func TestReplyToAskMessageAnswersInOwnWords(t *testing.T) {
+	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}
 	h := hub(t, c)
 	h.Free = func(id string) bool { return strings.HasPrefix(id, "ask:") }
@@ -117,6 +124,7 @@ func TestReplyToAskMessageAnswersInOwnWords(t *testing.T) {
 }
 
 func TestTestSendsToBothChannels(t *testing.T) {
+	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}
 	f := &fake{name: "b"}
 	out := hub(t, c, f).Test(context.Background())

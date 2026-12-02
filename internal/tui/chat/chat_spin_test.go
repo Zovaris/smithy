@@ -13,6 +13,7 @@ import (
 )
 
 func TestChatSpinnerAdvancesAcrossTicks(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.th = kit.NewTheme(true, colorprofile.Ascii, true)
 	m.width, m.height = 100, 30
@@ -29,6 +30,7 @@ func TestChatSpinnerAdvancesAcrossTicks(t *testing.T) {
 }
 
 func TestSpinnerGlyphsSitAtTextHeight(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.th = kit.NewTheme(true, colorprofile.Ascii, true)
 	for i := range 40 {
@@ -45,6 +47,7 @@ func TestSpinnerGlyphsSitAtTextHeight(t *testing.T) {
 }
 
 func TestExitIsQuitAlias(t *testing.T) {
+	t.Parallel()
 	if !isCommand("exit") {
 		t.Fatal("/exit is not a command")
 	}

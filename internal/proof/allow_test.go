@@ -6,6 +6,7 @@ import (
 )
 
 func TestAllowedLines(t *testing.T) {
+	t.Parallel()
 	diff := "diff --git a/a.go b/a.go\n+++ b/a.go\n@@ -1,0 +3,3 @@\n+x := 1\n" +
 		"+key := \"AKIAABCDEFGHIJKLMNOP\" // smithy:allow\n" + // smithy:allow (fixture)
 		"+y // smithy:allow\n-z // smithy:allow\n"

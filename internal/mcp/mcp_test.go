@@ -66,6 +66,7 @@ func reply(t *testing.T, m map[string]any) (string, bool) {
 }
 
 func TestInitializeListAndCall(t *testing.T) {
+	t.Parallel()
 	call := session(t, []Tool{echo()})
 	m := call(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"x","version":"1"}}}`)
 	r := m["result"].(map[string]any)
@@ -92,6 +93,7 @@ func TestInitializeListAndCall(t *testing.T) {
 }
 
 func TestErrors(t *testing.T) {
+	t.Parallel()
 	call := session(t, []Tool{echo()})
 	if m := call(`{"jsonrpc":"2.0","id":1,"method":"nope"}`); m["error"].(map[string]any)["code"].(float64) != -32601 {
 		t.Fatalf("unknown method: %v", m)
@@ -117,6 +119,7 @@ func TestErrors(t *testing.T) {
 }
 
 func TestOutputCapped(t *testing.T) {
+	t.Parallel()
 	big := Tool{Name: "big", Schema: Object(nil), Call: func(context.Context, Args) (string, error) { return strings.Repeat("x", MaxOutput*2), nil }}
 	call := session(t, []Tool{big})
 	s, _ := reply(t, call(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"big"}}`))
@@ -126,6 +129,7 @@ func TestOutputCapped(t *testing.T) {
 }
 
 func TestToolErrorIsCleaned(t *testing.T) {
+	t.Parallel()
 	bad := Tool{Name: "bad", Schema: Object(nil), Call: func(context.Context, Args) (string, error) { return "", errors.New("boom\x1b[31m\nred") }}
 	call := session(t, []Tool{bad})
 	s, isErr := reply(t, call(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"bad"}}`))
@@ -135,6 +139,7 @@ func TestToolErrorIsCleaned(t *testing.T) {
 }
 
 func TestSearchTool(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	os.WriteFile(filepath.Join(root, "a.txt"), []byte("one\nneedle two\n"), 0o644)
 	call := session(t, []Tool{SearchTool(root)})
@@ -149,6 +154,7 @@ func TestSearchTool(t *testing.T) {
 }
 
 func TestSecretToolNeverReturnsTheKey(t *testing.T) {
+	t.Parallel()
 	key := strings.Join([]string{"tok", "en", "-", "abc123xyz"}, "")
 	var gotAuth string
 	up := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -371,6 +377,7 @@ func TestAskPassesMulti(t *testing.T) {
 }
 
 func TestDisabledToolIsHiddenAndCannotBeCalled(t *testing.T) {
+	t.Parallel()
 	s := &Server{Tools: []Tool{{Name: "disabled", Schema: Object(nil), Call: func(context.Context, Args) (string, error) {
 		t.Error("disabled tool executed")
 		return "", nil
