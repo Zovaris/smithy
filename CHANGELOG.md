@@ -11,6 +11,7 @@ part above `### Details`.
 ### Highlights
 
 - Memory mode: every agent smithy launches shares one memory of facts about you and the project. Agents search and save it, and you review it in `/memory` or on the web Memory page. Agents can only propose memories about you; you approve them.
+- The web app's buttons, inputs, notices, section headers and the activity heatmap now come from the Sephiro design system, so every page looks and behaves the same. Removing a key, a server or a memory and denying a question show in red.
 
 ### New
 
@@ -25,6 +26,7 @@ part above `### Details`.
 - Workers are denied `smithy memory` write subcommands and `git remote add|set-url|rename`, so a worker can't skip approval or take over another repo's memory id.
 - `modernc.org/sqlite` v1.64.0.
 - One API client per language (TK-125): attaching to the daemon and making a pairing code go through `internal/api.Client` instead of their own HTTP calls, and web screens reach the daemon only through `web/src/lib` (`lib/client.ts`: `getJSON`, `postJSON`); a test fails when a component calls `api()`, `fetch` or opens a stream itself.
+- Web on Sephiro 1.6.0 (TK-124): Button, IconButton, Kbd, Icon, Badge, Notice, EmptyState, SectionHeader (the old `.lbl` headers), Input, PasswordField, Textarea, Checkbox, Select, RadioGroup, SegmentedControl, ConversationList, ContextMeter, MetadataList, CopyButton, Collapsible, CodeBlock, Table, ActivityHeatmap and `Skeleton.Page` replace hand-rolled markup; `app.css` loses 57 rules and gains 33 short overrides. The shell keeps 17 local line icons and the flame: Sephiro's icon set is one shared module, so importing it in the first-load chunk pulls every glyph a lazy screen uses into it (+3.6 KB gzip). Lazy chunks other than the pages and the palette, and all CSS files, are named by hash alone (`vite.config.ts`): every name rides in the first load. The first load is 34.16 KB of the 34.5 KB budget (32.19 KB before).
 
 ## v0.26.0 — 2026-12-01
 
