@@ -35,6 +35,9 @@ part above `### Details`.
 - TUI `/config` has tabs (Appearance, Agent, Models, Workflow, Tend, Serve, Notify, Servers, Advanced; tab and shift+tab switch) and the list scrolls with the cursor centred. Model chains, the new-session model, the /btw model and the worker model open the model picker: pick an agent's model, `session` or `route` where they apply, or type any ID.
 - macOS: ctrl+] and ctrl+\ focus the left and right pane (a split or the /btw thread), since Mac terminals send no alt without "Option as Meta"; alt+1 and alt+2 still work and the hints show the key that works on your machine.
 
+- The web's Workflows and Cron pages are one Automations page with a Workflows and a Cron tab (`#/automations/workflows`, `#/automations/cron`; old links still open them). One New automation form runs a prompt now or puts it on cron, and a disabled Run says why.
+- Every empty state (Board, Workflows, Cron, Memory, no agent CLI) has one main button and a command to copy. In the TUI, the Automations box adds the example workflows with x when there are none.
+
 ### Fixed
 
 - Settings on the web no longer is one long page: a side list (a section picker on a phone) opens one section at a time, and each has its own link, such as `#/settings/servers`.
