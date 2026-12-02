@@ -14,6 +14,7 @@ part above `### Details`.
 - `internal/live`: the live channel hub and `/v1/live` handler (topics, per-topic seq and 1000-event resume, snapshot on gap or new epoch, bounded send queue that drops and lets the client resume, 30 s pings). `internal/wsframe` holds the RFC 6455 frame code shared by the server and the Slack/Discord clients. Race and fuzz tests, and CI fuzzes both for 10 s.
 - `tools/gen-ts` (standard library, go/ast) writes `web/src/lib/api.gen.ts` from the Go structs: the live envelope, its method table (`Methods`) and REST payloads (`ProjectList`, `State`, `SessionList`, `TaskBoard` and what they reference). `tests/run.sh` and a Go test fail when the file is stale; the web project and task types now come from it.
 - `web/src/lib/socket.ts`: the live channel client (0.72 KB gzip): typed `call` from the generated method table, `on(topic)` with per-topic resume after reconnect, jittered backoff, and an `onDown` hook after three failed opens for the SSE fallback. `bun run build` fails when it grows past 1.5 KB.
+- Sessions over the live channel: the daemon serves `/v1/live` (token as `?token=`, same-origin only) and publishes the event log on the `events` topic with the store's seq, replaying any backlog from the store in batches of 200. The web app uses it and falls back to `/v1/events` (SSE) when the socket never opens, for a proxied server, or with `?transport=sse`; SSE stays for one release.
 
 ## v0.26.0 — 2026-12-01
 
