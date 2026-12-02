@@ -45,7 +45,6 @@ func modelsScene() (*fakeModels, chatView) {
 }
 
 func TestModelListFromTheAgent(t *testing.T) {
-	t.Parallel()
 	limits.Fake(t, limits.TestCatalog)
 	f, m := modelsScene()
 

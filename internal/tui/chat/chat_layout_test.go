@@ -59,7 +59,6 @@ func TestTabStripShowsSessionsAndPlus(t *testing.T) {
 }
 
 func TestSidebarWideOnlyAndToggles(t *testing.T) {
-	t.Parallel()
 	limits.Fake(t, limits.TestCatalog)
 	m := layoutView(140)
 	m.ctx = map[string]int64{"s1": 29400}
