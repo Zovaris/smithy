@@ -88,7 +88,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
     <nav class="nav" aria-label="Pages">
       {!sheet && compact && <span class="mark-top"><Flame /></span>}
       {PAGES.map((p) => (
-        <a href={href({ name: p.id })} onClick={(e) => follow(e, { name: p.id } as View)} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}
+        <a href={"#/" + p.id} onClick={(e) => follow(e, { name: p.id } as View)} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}
           aria-label={p.label} title={p.label + " (⌥" + p.key + ")"}>
           <I n={ICON[p.id]} /><span class="nl">{p.label}</span>
           {p.id === "decisions" && pending > 0 && <span class="n">{pending}</span>}

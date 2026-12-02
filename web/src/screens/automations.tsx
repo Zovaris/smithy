@@ -48,7 +48,7 @@ export default function Automations() {
       <Tabs ariaLabel="Automations" value={tab} onValueChange={(t) => go({ name: "automations", tab: t as Tab })}
         items={[{ value: "workflows", label: "Workflows" }, { value: "cron", label: "Cron" }]}>
         <Suspense fallback={null}>
-          {tab === "workflows" ? <Workflows onNew={() => open()} /> : <Cron projects={projects} onEdit={open} />}
+          {tab === "workflows" ? <Workflows /> : <Cron projects={projects} onEdit={open} />}
         </Suspense>
       </Tabs>
       {draft && <Suspense fallback={null}><NewAutomation draft={draft} projects={projects} onClose={() => setDraft(null)}
