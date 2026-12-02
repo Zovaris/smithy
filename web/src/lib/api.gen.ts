@@ -16,6 +16,11 @@ export type BtwAnswer = {
   cost_usd?: number;
 };
 
+export type BtwTurn = {
+  question: string;
+  answer: string;
+};
+
 export type Decision = {
   id: string;
   question: string;
