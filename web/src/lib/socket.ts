@@ -12,6 +12,9 @@ export type Socket = {
   close(): void;
 };
 
+// last is the newest connection, for lazy chunks that add a topic to it (/btw).
+export let last: Socket | undefined;
+
 export function connect(url: string, o: { onState?: (up: boolean) => void; onDown?: () => void; tries?: number; WS?: typeof WebSocket } = {}): Socket {
   const WS = o.WS ?? WebSocket;
   const subs = new Map<string, Set<(m: Push) => void>>();
@@ -68,7 +71,7 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
   };
   open();
 
-  return {
+  return (last = {
     call: (method, params) => send(method, params) as never,
     on(topic, f, replay = true) {
       let set = subs.get(topic);
@@ -90,7 +93,7 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
       clearTimeout(timer);
       ws?.close();
     },
-  };
+  });
 }
 
 // watcher attaches a live.ts watch to its topic on s, live only, coalescing a burst into one call.

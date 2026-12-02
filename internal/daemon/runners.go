@@ -47,9 +47,10 @@ func DefaultRunner(agent, model, dir, sessionDir string) (Runner, error) {
 }
 
 type apiRunner struct {
-	chat *agents.APIChat
-	dir  string
-	msgs []apiloop.Message
+	chat  *agents.APIChat
+	dir   string
+	msgs  []apiloop.Message
+	first string // the session's first message, which ranks its memory block
 }
 
 func (r *apiRunner) Close() { r.chat.Close() }
@@ -98,7 +99,13 @@ func (r *apiRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 	if len(r.msgs) == 0 && len(history) > 0 {
 		r.ResetContext(history)
 	}
-	req := apiloop.Request{Model: r.chat.Model, System: withMemory(SystemPrompt("api:", hasRunCode(r.chat.Tools)), r.dir), Messages: append(r.msgs, apiloop.UserText(msg))}
+	if r.first == "" {
+		r.first = msg
+		if len(history) > 0 {
+			r.first = history[0].Text
+		}
+	}
+	req := apiloop.Request{Model: r.chat.Model, System: withMemory(SystemPrompt("api:", hasRunCode(r.chat.Tools)), r.dir, r.first), Messages: append(r.msgs, apiloop.UserText(msg))}
 	s := &apiSink{e: e}
 	t := &askTools{Tools: r.chat.Tools, hard: r.chat.Hard, ctx: ctx, e: e}
 	res, err := apiloop.Run(ctx, r.chat.Provider, req, t, s, apiloop.Options{Provider: r.chat.Name})
@@ -158,6 +165,7 @@ type cliRunner struct {
 	busID, busKey                string
 	n                            int
 	readonly                     bool
+	noTools                      bool // a /btw side question: claude runs with no tools at all
 	agyDefault                   bool // agy said --mode auto is not available: later turns leave it out
 	init                         *claudeInit
 }
@@ -259,7 +267,9 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 	if r.agent == "opencode" {
 		env = append(env, "AGENT_ARGS=--format json")
 	}
-	if r.agent == "claude" {
+	if r.agent == "claude" && r.noTools {
+		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --tools '' --strict-mcp-config --disable-slash-commands --no-session-persistence")
+	} else if r.agent == "claude" {
 		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --append-system-prompt "+quoteArg(SystemPrompt(r.agent, false)))
 	}
 	return append(env, "PATH="+agents.CLIPath(os.Getenv("PATH"), os.Getenv))

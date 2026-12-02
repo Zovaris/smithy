@@ -1,0 +1,4 @@
+.btw .btw-a { font-size: 14px; line-height: 1.55; color: var(--t-text); }
+.btw .btw-meta { margin-top: 16px; font-size: 12px; color: var(--t-text-3); }
+.btw .btw-wait { color: var(--t-text-2); }
+.btw .btw-err { color: var(--t-fail); }

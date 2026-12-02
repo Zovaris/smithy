@@ -310,6 +310,14 @@ func (c *Client) CompactSession(ctx context.Context, id string) error {
 	return c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/compact", nil, nil)
 }
 
+// Btw is POST /v1/sessions/{id}/btw waiting for the answer: a side question about the session
+// that never enters its transcript or context.
+func (c *Client) Btw(ctx context.Context, id, question string) (BtwAnswer, error) {
+	var a BtwAnswer
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/btw", map[string]any{"question": question, "wait": true}, &a)
+	return a, err
+}
+
 // SetSessionModel is PUT /v1/sessions/{id}/model: the model and effort its next turns run with.
 func (c *Client) SetSessionModel(ctx context.Context, id, model, effort string) (Session, error) {
 	var s Session
