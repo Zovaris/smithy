@@ -15,6 +15,7 @@ part above `### Details`.
 
 ### New
 
+- Pin a memory (`smithy memory pin <id>`, `p` in `/memory`, Pin on the web Memory page) so every agent always gets it. The rest of the memory block now favours what fits the session (its first message, repo, branch and changed files) over what was simply used most, and ends with an index of every saved topic.
 - `smithy memory` lists, searches, adds, edits and forgets memories and approves proposals. `export` and `import` move them as markdown, one file per scope, and `import-claude` copies Claude Code's auto memory for a repo.
 
 ### Fixed
@@ -26,6 +27,7 @@ part above `### Details`.
 
 ### Details
 
+- Memory block selection (ADR 0017 follow-up): a `pinned` column (migration 14), `memory.pinned`/`.unpinned` events, `POST /v1/memory/{id}/pin|unpin`, `pinned_over` in `GET /v1/memory`. Pinned memories fill up to half the budget, then the rest go by `WPinned·pinned + WRelevance·bm25/best + WUse·u/(u+5) + WRecency·0.5^(age/30d)`, with `u` the use count decayed by a 30-day half-life. A topic index of up to 2,400 bytes follows. `KitMemory` takes the first message (read from the prompt file); API sessions use their first turn. Workers are denied `smithy memory pin|unpin`. The block eval finds the needed memory in 18/20 session starts, against 0/20 when ranked by use.
 - Memory recall across languages: the FTS5 index uses `porter unicode61 remove_diacritics 2` (a migration drops, recreates and rebuilds it from `memories`). A search with no hit retries with every word cut to a 5-letter prefix (`tokenización` finds `tokens`). `memory_add`/`memory_update` and `smithy memory --help` ask for tags in English and the user's language plus 2-4 synonyms; `memory_search` asks for 2-3 rephrasings including the other language. A Spanish/English eval reports hit@5.
 - Memory (ADR 0017, narrows ADR 0005): `memories` table with an FTS5 index (porter) in `smithy.db`, migrations 5-10. It has `user` and `project` scopes (project id: the normalised origin remote, else the repo path), `topic_key` upserts, soft forget, proposals for agents' user-scope writes, and an unused `embedding` column behind a `Retriever` interface for TK-116. Writes are refused for secrets (proof scan rules), the delimiter or a forged memory line, and text over 1 KB. Every change is a `memory.*` event.
 - MCP: `memory_search`, `memory_add`, `memory_update`, `memory_forget` (`--readonly`: search only), also offered to the API loop. Every run gets a `<smithy-memory>` block of about 6 KB in its system prompt, ranked by use then recency, through the kit (claude, codex, opencode, pi) and in daemon API sessions. A claude run's two `--append-system-prompt` flags are merged into one.

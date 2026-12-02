@@ -46,12 +46,13 @@ func withMemory(t apiloop.Tools, cwd string, readonly bool) apiloop.Tools {
 	return t
 }
 
-// MemoryBlock is the memory block for a run in cwd ("" without KitMemory).
-func MemoryBlock(cwd string) string {
+// MemoryBlock is the memory block for a run in cwd whose first message is first ("" without
+// KitMemory).
+func MemoryBlock(cwd, first string) string {
 	if KitMemory == nil {
 		return ""
 	}
-	return KitMemory(cwd)
+	return KitMemory(cwd, first)
 }
 
 // joined offers a's tools then b's; a call goes to the set that has the tool.
@@ -200,7 +201,7 @@ func runAPI(o Options, cli string) int {
 	}
 	defer set.Close()
 	loopTools := withCodeMode(withMemory(set, o.Cwd, o.ReadOnly), config.Get("agent.code_mode", "false") == "true")
-	res, err := apiloop.Run(ctx, p, apiloop.Request{Model: model, System: MemoryBlock(o.Cwd), Messages: []apiloop.Message{apiloop.UserText(strings.TrimSpace(string(prompt)))}},
+	res, err := apiloop.Run(ctx, p, apiloop.Request{Model: model, System: MemoryBlock(o.Cwd, string(prompt)), Messages: []apiloop.Message{apiloop.UserText(strings.TrimSpace(string(prompt)))}},
 		loopTools, apiSink{out: out, item: item, log: o.Log}, apiloop.Options{Provider: name})
 	fmt.Fprintln(out)
 	rc := 0

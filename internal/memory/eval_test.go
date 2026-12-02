@@ -4,6 +4,7 @@ package memory
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -145,5 +146,76 @@ func TestCrossLanguageRecall(t *testing.T) {
 		pct(en), pct(en2), pct(b), pct(b2))
 	if b2*5 < n*4 {
 		t.Fatalf("shipped cross-language recall %s is under 80%%", pct(b2))
+	}
+}
+
+// usageBlock is the block's selection before relevance and pins: most used, then most recently
+// used or updated (the query it shipped with), cut to the budget.
+func usageBlock(t *testing.T, s *Store, project string) string {
+	t.Helper()
+	rows, err := s.db.Query(`SELECT `+cols+` FROM memories WHERE status = 'active' AND (scope = 'user' OR project = ?)
+		ORDER BY use_count DESC, COALESCE(NULLIF(last_used_at, ''), updated_at) DESC, id DESC LIMIT 200`, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var b strings.Builder
+	size := len(Open) + len(preamble) + len(Close) + 64
+	for rows.Next() {
+		m, err := scan(rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l := Line(m); size+len(l)+1 <= Budget {
+			size += len(l) + 1
+			b.WriteString(l + "\n")
+		}
+	}
+	return b.String()
+}
+
+// TestBlockEval prints how often the memory a session needs is in its injected block, for 20
+// scripted session starts (the first message is the recall query) over a store of 30 tagged
+// memories and 150 busy project notes of different ages and uses: usage-ranked (before) and
+// scored with the session's relevance (after).
+func TestBlockEval(t *testing.T) {
+	s, _ := open(t)
+	ids := make([]int64, len(recall))
+	for i, r := range recall {
+		at(t, 20+i*12, func() {
+			m, _, err := s.Add(Memory{Scope: Project, Project: "p", Body: r.body, Tags: r.tags}, me)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids[i] = m.ID
+			used(t, s, m.ID, i%4)
+		})
+	}
+	for i := 0; i < 150; i++ {
+		at(t, i%60, func() {
+			m, _, err := s.Add(Memory{Scope: Project, Project: "p", Body: fmt.Sprintf("Project note %d: the module %d keeps its fixtures next to the code and its README lists the owners.", i, i)}, me)
+			if err != nil {
+				t.Fatal(err)
+			}
+			used(t, s, m.ID, 2+i%9)
+		})
+	}
+	before, after := 0, 0
+	for i := 0; i < 20; i++ {
+		want := fmt.Sprintf("#%d]", ids[i])
+		if strings.Contains(usageBlock(t, s, "p"), want) {
+			before++
+		}
+		b, err := s.Block("p", SessionHint(t.TempDir(), recall[i].query), Budget)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(b, want) {
+			after++
+		}
+	}
+	t.Logf("needed memory in the injected block, 20 session starts: usage-ranked %d/20 (%d%%); scored with relevance %d/20 (%d%%)", before, before*5, after, after*5)
+	if after < 16 {
+		t.Fatalf("scored block has the needed memory in %d/20 sessions, want at least 16", after)
 	}
 }

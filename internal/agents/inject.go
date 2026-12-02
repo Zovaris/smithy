@@ -369,7 +369,7 @@ var KitGuard func(exe string) string
 
 // KitMemory is the smithy memory block for a run in cwd (docs/adr/0017), appended to the
 // system prompt with the smithy MCP server; the harness build sets it, "" means none.
-var KitMemory func(cwd string) string
+var KitMemory func(cwd, first string) string
 
 // RunKit is the injection for one run (kit.mcp, kit.skills): KitMCP as the "smithy" MCP server, told the run's warden
 // card (SMITHY_MCP_CARD), the daemon session's bus key (SMITHY_SESSION_KEY) and, for a --readonly run, to expose read-only tools. nil when there is
@@ -449,7 +449,7 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 			if cwd == "" {
 				cwd, _ = os.Getwd()
 			}
-			k.SystemPrompt = KitMemory(cwd)
+			k.SystemPrompt = KitMemory(cwd, firstMessage(o.PromptFile))
 		}
 	}
 	k.Settings = guard
@@ -465,4 +465,18 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 		return nil, err
 	}
 	return &in, nil
+}
+
+// firstMessage is the user's text in the prompt file, after the context smithy puts before it
+// for CLIs without a system-prompt flag; "" when the file can't be read.
+func firstMessage(path string) string {
+	b, err := os.ReadFile(path)
+	if err != nil || path == "" {
+		return ""
+	}
+	s := string(b)
+	if i := strings.LastIndex(s, "\n\n---\n\n"); i >= 0 && strings.HasPrefix(s, "Context from smithy") {
+		s = s[i+len("\n\n---\n\n"):]
+	}
+	return s
 }
