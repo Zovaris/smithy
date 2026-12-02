@@ -163,7 +163,7 @@ func (sv *Server) StartJob(spec JobSpec) *Job {
 	sv.jobs.mu.Unlock()
 
 	hub, topic := sv.Hub(), "job/"+id
-	j.out.onLine = func(l ShellLine) { hub.Publish(topic, api.JobOutput{Lines: []ShellLine{l}}) }
+	j.out.onLines = func(ls []ShellLine) { hub.Publish(topic, api.JobOutput{Lines: ls}) }
 	cmd.Stdout, cmd.Stderr = j.out.stream(false), j.out.stream(true)
 	hub.Publish(TopicJobs, j.View(false))
 	start := time.Now()

@@ -67,7 +67,8 @@ type shellOut struct {
 	part     [2][]byte
 	over     [2]bool
 	cut      bool
-	onLine   func(ShellLine) // when set, called with each line as it ends (under mu)
+	onLines  func([]ShellLine) // when set, gets the lines each write ended, outside mu
+	fresh    []ShellLine
 }
 
 const (
@@ -85,8 +86,15 @@ func (o *shellOut) stream(err bool) *shellStream { return &shellStream{o: o, err
 func (s *shellStream) Write(p []byte) (int, error) {
 	o := s.o
 	o.mu.Lock()
-	defer o.mu.Unlock()
 	n := len(p)
+	defer func() {
+		fresh := o.fresh
+		o.fresh = nil
+		o.mu.Unlock()
+		if len(fresh) > 0 {
+			o.onLines(fresh)
+		}
+	}()
 	i := 0
 	if s.err {
 		i = 1
@@ -114,8 +122,8 @@ func (s *shellStream) Write(p []byte) (int, error) {
 func (o *shellOut) add(s string, err bool) {
 	s = strings.TrimRight(text.StripEscapes(strings.TrimRight(s, "\r"), true), " ")
 	l := ShellLine{Text: s, Err: err}
-	if o.onLine != nil {
-		o.onLine(l)
+	if o.onLines != nil {
+		o.fresh = append(o.fresh, l)
 	}
 	if !o.headDone && len(o.head) < shellHalfLines && o.headB+len(s) <= shellHalfBytes {
 		o.head, o.headB = append(o.head, l), o.headB+len(s)
@@ -153,7 +161,14 @@ func (o *shellOut) view() ([]ShellLine, bool) {
 
 func (o *shellOut) done() []ShellLine {
 	o.mu.Lock()
-	defer o.mu.Unlock()
+	defer func() {
+		fresh := o.fresh
+		o.fresh = nil
+		o.mu.Unlock()
+		if len(fresh) > 0 {
+			o.onLines(fresh)
+		}
+	}()
 	for i, p := range o.part {
 		if len(p) > 0 || o.over[i] {
 			o.flush(i)
