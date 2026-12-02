@@ -6,6 +6,16 @@ export type AgentChoice = {
   model?: string;
 };
 
+export type BtwAnswer = {
+  id: string;
+  session: string;
+  question: string;
+  answer?: string;
+  model?: string;
+  error?: string;
+  cost_usd?: number;
+};
+
 export type Decision = {
   id: string;
   question: string;
