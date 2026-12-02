@@ -1,3 +1,7 @@
+import { SectionHeader } from "@zovaris/sephiro/section-header";
+import "@zovaris/sephiro/css/section-header.css";
+import { Select } from "@zovaris/sephiro/select";
+import "@zovaris/sephiro/css/select.css";
 import { useEffect, useState } from "preact/hooks";
 import { issueHint, loadWork, prHint, prTone, type Work as W } from "../lib/links";
 import { loadProjects, projectOf, type ProjectList } from "../lib/projects";
@@ -22,14 +26,11 @@ export function Work() {
   const sess = (ids: string[]) => ids.map((id) => <a class="mono" href={href({ name: "session", id })}> {id}</a>);
   return (
     <div id="work" aria-label="Work">
-      <div class="lbl">Work<span class="sp" />
-        {pl && pl.projects.length > 0 ? (
-          <select aria-label="Project" value={dir} onChange={(e) => setDir((e.target as HTMLSelectElement).value)}>
-            <option value="">All projects</option>
-            {pl.projects.map((p) => <option value={p.dir}>{projectOf(pl, p.dir)}</option>)}
-          </select>
-        ) : <span class="mono">{w ? w.prs.length + " open PRs · " + w.issues.length + " issues" : ""}</span>}
-      </div>
+      <SectionHeader as="h3" title="Work" meta={pl && pl.projects.length > 0 ? undefined : w ? w.prs.length + " open PRs · " + w.issues.length + " issues" : undefined}
+        actions={pl && pl.projects.length > 0 ? (
+          <Select size="sm" ariaLabel="Project" value={dir} onValueChange={setDir}
+            options={[{ value: "", label: "All projects" }, ...pl.projects.map((p) => ({ value: p.dir, label: projectOf(pl, p.dir) }))]} />
+        ) : undefined} />
       <div class="card">
         {err && <p class="hint err">{err}</p>}
         {w && !w.prs.length && !w.issues.length && <p class="hint">No open PR or linked issue yet. Sessions link the PRs they open and the issues named in their branch, PRs or prompts, or with <code>/links TK-123</code>.</p>}

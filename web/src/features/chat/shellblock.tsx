@@ -1,6 +1,8 @@
 // ShellBlock is a `!cmd` run in the chat, as the TUI draws it: the command, exit status and time on
 // one row, the output under a rule, muted, stderr tinted, folded after FOLD lines until opened; a
 // cut run carries its own "… N lines cut …" line between the head and the tail.
+import { Button } from "@zovaris/sephiro/button";
+import "@zovaris/sephiro/css/button.css";
 import { useState } from "preact/hooks";
 import type { Shell } from "../../lib/store";
 import "./shellblock.css";
@@ -28,9 +30,9 @@ export default function ShellBlock({ x }: { x: Shell }) {
       </header>
       <pre class="out">{shown.map((l, i) => <span key={i} class={l.err ? "e" : undefined}>{l.text + "\n"}</span>)}</pre>
       {folds && (
-        <button type="button" class="more" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Button variant="quiet" size="sm" className="more" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "fold the output" : `… ${more} more line${more === 1 ? "" : "s"}`}
-        </button>
+        </Button>
       )}
     </div>
   );
