@@ -8,6 +8,10 @@ part above `### Details`.
 
 ## Unreleased
 
+### Details
+
+- One API client per language (TK-125): attaching to the daemon and making a pairing code go through `internal/api.Client` instead of their own HTTP calls, and web screens reach the daemon only through `web/src/lib` (`lib/client.ts`: `getJSON`, `postJSON`); a test fails when a component calls `api()`, `fetch` or opens a stream itself.
+
 ## v0.26.0 — 2026-12-01
 
 ### Highlights

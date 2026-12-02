@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import "@zovaris/sephiro/css/segmented-control.css";
-import { api } from "../lib/auth";
+import { getJSON, postJSON } from "../lib/client";
 import { useLive } from "../lib/live";
 import { agentName } from "../lib/store";
 import { St } from "../components/ui";
@@ -34,14 +34,14 @@ export default function Bench() {
   const pick0 = agent || l.setup?.default.agent || ready[0]?.name || "";
 
   const load = () =>
-    api("/v1/bench").then((r) => (r.ok ? r.json() : [])).then((rs: Run[]) => {
+    getJSON<Run[]>("/v1/bench").catch((): Run[] => []).then((rs) => {
       setRuns(rs);
       if (rs.length > 1) {
         setA(rs[1].id);
         setB(rs[0].id);
       }
     });
-  const poll = () => api("/v1/bench/status").then((r) => (r.ok ? r.json() : { running: false })).then(setSt).catch(() => {});
+  const poll = () => getJSON<Status>("/v1/bench/status").catch((): Status => ({ running: false })).then(setSt);
   useEffect(() => {
     load();
     poll();
@@ -53,8 +53,7 @@ export default function Bench() {
   }, [st.running]);
   const run = async () => {
     setErr("");
-    const r = await api("/v1/bench/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agent: pick0 }) });
-    if (!r.ok) setErr((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+    await postJSON("/v1/bench/run", { agent: pick0 }).catch((e: Error) => setErr(e.message));
     poll();
   };
   const runner = (
@@ -75,7 +74,7 @@ export default function Bench() {
   );
   useEffect(() => {
     if (!a || !b) return;
-    api(`/v1/bench/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`).then((r) => (r.ok ? r.json() : null)).then(setCmp);
+    getJSON<Cmp>(`/v1/bench/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`).catch(() => null).then(setCmp);
   }, [a, b]);
   if (!runs) return <Skeleton shape="list" label="Reading the runs" />;
   const pick = (v: string, set: (s: string) => void) => (
