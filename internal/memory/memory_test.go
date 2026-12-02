@@ -286,8 +286,9 @@ func TestFTSMigrationReindexesExistingMemories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Re-run the tokenizer migration (the last three) over a store that already holds a memory.
-	if _, err := st.DB().Exec(`DELETE FROM migrations WHERE version > (SELECT MAX(version) - 3 FROM migrations)`); err != nil {
+	// Re-run the tokenizer migration (11-13) and the ones after it over a store that already
+	// holds a memory.
+	if _, err := st.DB().Exec(`DELETE FROM migrations WHERE version >= 11; ALTER TABLE memories DROP COLUMN pinned`); err != nil {
 		t.Fatal(err)
 	}
 	st.Close()
