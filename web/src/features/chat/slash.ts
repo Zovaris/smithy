@@ -8,7 +8,7 @@ import type { Info } from "../../components/info";
 import { api } from "../../lib/auth";
 import { decide, stopSession } from "../../lib/live";
 import { effortLevels, effortMax, effortOptions } from "../../lib/parity";
-import { go } from "../../lib/router";
+import { AUTOMATIONS, go } from "../../lib/router";
 import type { Dec, Sess } from "../../lib/store";
 import { current, saveAccent, THEMES, toggleTheme, type ThemeName } from "../../lib/theme";
 
@@ -142,10 +142,12 @@ export function run(a: string, arg: string, ctx: Ctx): void {
   else if (a === "connect") toSettings("servers");
   else if (a === "agent" || a === "setup") toSettings("agents");
   else if (a === "welcome") go({ name: "setup" });
-  else if (a === "sessions") go({ name: "agents" });
+  else if (a === "sessions") go({ name: "new" });
+  else if (a === "agents") go({ name: "usage" });
+  else if (a === "automations") go({ name: AUTOMATIONS });
   else if (a === "settings" || a === "config") go({ name: "setup" });
-  else if (a === "agents" || a === "board" || a === "decisions" || a === "bench" || a === "memory") go({ name: a });
-  else if (a === "workflows" || a === "cron" || a === "run") go({ name: "automations", tab: a === "cron" ? a : "workflows" });
+  else if (a === "board" || a === "decisions" || a === "bench" || a === "memory") go({ name: a });
+  else if (a === "workflows" || a === "cron" || a === "run") location.hash = "#/automations/" + (a === "cron" ? a : "workflows");
   else if (a === "tasks") {
     const t = document.getElementById("tasks");
     if (t) {

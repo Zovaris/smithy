@@ -754,12 +754,12 @@ func TestPillBadgeInside(t *testing.T) {
 	m := demo(t, 160, 48)
 	m.view = vNeeds
 	n := len(m.rows(vNeeds))
-	if l := m.tabLabel(vNeeds); !strings.HasSuffix(l, fmt.Sprintf("(%d) ", n)) || !strings.HasPrefix(l, " 4 Needs you") {
+	if l := m.tabLabel(vNeeds); !strings.HasSuffix(l, fmt.Sprintf("(%d) ", n)) || !strings.HasPrefix(l, " 4 Decisions") {
 		t.Fatalf("pill = %q", l)
 	}
 	_, tabY, _, _ := m.frame()
 	bar := strings.Split(ansi.Strip(m.render()), "\n")[tabY]
-	if !strings.Contains(bar, fmt.Sprintf(" 4 Needs you (%d)   5 Done", n)) {
+	if !strings.Contains(bar, fmt.Sprintf(" 4 Decisions (%d)   5 Done", n)) {
 		t.Fatalf("tab bar = %q", bar)
 	}
 }
@@ -800,7 +800,7 @@ func TestTabBarNarrow(t *testing.T) {
 	n := len(m.rows(vNeeds))
 	_, tabY, _, _ := m.frame()
 	bar := strings.Split(ansi.Strip(m.render()), "\n")[tabY]
-	for _, want := range []string{"2 Agents", fmt.Sprintf("4 Needs you (%d)", n), "0 History"} {
+	for _, want := range []string{"2 Agents", fmt.Sprintf("4 Decisions (%d)", n), "0 History"} {
 		if !strings.Contains(bar, want) {
 			t.Fatalf("130 cols: %q missing from %q", want, bar)
 		}
@@ -832,6 +832,6 @@ func TestTruncateTitleFirst(t *testing.T) {
 	m := demo(t, 90, 40)
 	m.view = vNeeds
 	if out := ansi.Strip(m.render()); !strings.Contains(out, "→ yes, 3 tries") {
-		t.Fatalf("Needs you lost the answer at 90 cols:\n%s", out)
+		t.Fatalf("Decisions lost the answer at 90 cols:\n%s", out)
 	}
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { canonical } from "./canonical";
-import { animates, AUTOMATIONS_PATH, href, path, PAGES, route, transition, viewOf } from "./router";
+import { AUTOMATIONS_PATH, canonical, tabIn, tabPath } from "./canonical";
+import { animates, AUTOMATIONS, GROUPS, href, NAV, path, PAGES, route, transition, viewOf } from "./router";
 
 describe("route", () => {
   it("maps a hash to a view", () => {
@@ -19,32 +19,59 @@ describe("route", () => {
     expect(route("#/nope")).toEqual({ name: "new" });
   });
   it("round-trips through href", () => {
-    for (const v of [{ name: "session", id: "s-1/x" } as const, { name: "agents" } as const]) expect(route(href(v))).toEqual(v);
+    for (const v of [{ name: "session", id: "s-1/x" } as const, { name: "usage" } as const]) expect(route(href(v))).toEqual(v);
   });
   it("opens Settings from #/settings and its sections", () => {
     expect(route("#/settings")).toEqual({ name: "setup" });
     expect(route("#/settings/servers")).toEqual({ name: "setup" });
     expect(route("#/setup/roles")).toEqual({ name: "setup" });
   });
-  it("lists the pages in shortcut order", () => {
-    expect(PAGES.map((p) => p.key)).toEqual(["2", "3", "4", "5", "6", "7", "8"]);
+  it("opens Usage from the old #/agents links", () => {
+    expect(route("#/agents")).toEqual({ name: "usage" });
+    expect(route("#/usage")).toEqual({ name: "usage" });
+  });
+  it("labels every routed page", () => {
+    expect(PAGES.find((p) => p.id === "usage")?.label).toBe("Usage");
+    expect(PAGES.find((p) => p.id === "setup")?.label).toBe("Settings");
   });
 });
+
+describe("navigation", () => {
+  it("groups the pages the way the TUI does: Work, Watch, Automate, Configure", () => {
+    expect(GROUPS.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
+      ["Work", ["Sessions", "Decisions", "Board"]],
+      ["Watch", ["Usage", "Bench"]],
+      ["Automate", ["Automations", "Memory"]],
+      ["Configure", ["Settings"]],
+    ]);
+  });
+  it("numbers the items Alt+Shift+1 to 8 in that order", () => {
+    expect(NAV.map((n) => n.key)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
+    expect(NAV[0].view).toEqual({ name: "new" });
+  });
+  it("points Automations at one constant", () => {
+    expect(NAV.find((n) => n.id === "automations")?.view).toEqual({ name: AUTOMATIONS });
+    expect(AUTOMATIONS).toBe("automations");
+    });
+  });
 
 describe("automations", () => {
   it("is one page with a Workflows and a Cron tab", () => {
     expect(AUTOMATIONS_PATH).toBe("/automations");
-    expect(route("#/automations")).toEqual({ name: "automations", tab: "workflows" });
-    expect(route("#/automations/workflows")).toEqual({ name: "automations", tab: "workflows" });
-    expect(route("#/automations/cron")).toEqual({ name: "automations", tab: "cron" });
-    expect(route("#/automations/nope")).toEqual({ name: "automations", tab: "workflows" });
-    expect(path({ name: "automations", tab: "cron" })).toBe("/automations/cron");
+    expect(route("#/automations")).toEqual({ name: "automations" });
+    expect(route("#/automations/cron")).toEqual({ name: "automations" });
+    expect(tabIn("/automations")).toBe("workflows");
+    expect(tabIn("/automations/cron")).toBe("cron");
+    expect(tabIn("/automations/nope")).toBe("workflows");
+    expect(tabPath("cron")).toBe("/automations/cron");
     expect(path({ name: "automations" })).toBe(AUTOMATIONS_PATH);
     expect(PAGES.filter((p) => ["workflows", "cron", "automations"].includes(p.id)).map((p) => p.label)).toEqual(["Automations"]);
   });
   it("sends the old pages to their tab", () => {
-    expect(route("#/workflows")).toEqual({ name: "automations", tab: "workflows" });
-    expect(route("#/cron")).toEqual({ name: "automations", tab: "cron" });
+    expect(route("#/workflows")).toEqual({ name: "automations" });
+    expect(route("#/cron")).toEqual({ name: "automations" });
+    expect(tabIn("/cron")).toBe("cron");
+    expect(tabIn("#/workflows")).toBe("workflows");
     expect(canonical("/cron")).toBe("/automations/cron");
     expect(canonical("/workflows")).toBe("/automations/workflows");
     expect(canonical("/automations")).toBe("/automations/workflows");

@@ -15,6 +15,10 @@ part above `### Details`.
 
 ### New
 
+- One navigation for the web and the TUI, in four groups: Work (Sessions, Decisions, Board), Watch (Usage, Bench), Automate (Automations, Memory), Configure (Settings). The web's sidebar shows each page's name, a phone gets a bottom tab bar with labels, and the TUI palette has the same items under Go to. [docs/GLOSSARY.md](docs/GLOSSARY.md) lists the words and keys.
+- The web's Agents page is now Usage, and the agents not set up come first, each with its install command and a Copy button; old `#/agents` links land there.
+- `/decisions`, `/bench` and `/automations` in the TUI chat (Bench opens the web page; Automations opens Workflows until it gets its own view).
+
 - Runnable suggestions: when an agent writes a command in a ```` ```bash run ```` block, the web shows it as a normal code block with a Run button next to Copy (Edit and Dismiss on hover), and the TUI adds a hint (up, then enter run, e edit, x dismiss). Nothing runs until you choose; the run shows in the chat and its result goes back to the agent.
 - Agents run tests, builds and other long commands with `task_run` and keep working. When the command ends, a short result (for example only the failing tests with file:line and the error) arrives in the session as a message; `task_output` shows the full output. Every harness smithy runs gets it.
 - Split view: two chats side by side, each with its own composer. On the web (1100 px and wider) open a session in the other pane from a sidebar session's right-click menu, by dragging it in, or with "Open in split" in the palette; ⌥1 and ⌥2 move focus, the divider remembers its place and the side panel follows the focused pane. In the TUI (160 columns and wider) press `|` on a session in the agents panel (tab), alt+1 and alt+2 to switch, ctrl+x to close the focused pane.
@@ -39,6 +43,10 @@ part above `### Details`.
 - Every empty state (Board, Workflows, Cron, Memory, no agent CLI) has one main button and a command to copy. In the TUI, the Automations box adds the example workflows with x when there are none.
 
 ### Fixed
+
+- The web's side panel (agents, Tend, cost) shows only beside a session, so other pages get the full width. Tend explains its Off, Watch and Fix modes in one line.
+- The build string left every page header for Settings, so a session's title has room.
+- On a phone, the composer's Skills button shows its label.
 
 - Settings on the web no longer is one long page: a side list (a section picker on a phone) opens one section at a time, and each has its own link, such as `#/settings/servers`.
 - Settings on the web use toggles, selects and pickers for every fixed value (booleans such as kit.mcp, enums, agents, models, notification kinds); text fields are left only for free values.
@@ -67,6 +75,8 @@ part above `### Details`.
 - Web composer: the context and cache figures left the footer (they are in the side panel); one hint stays.
 
 ### Details
+
+- Web page jumps are ⌥⇧1–8 in navigation order (was ⌥2–9), leaving ⌥1 and ⌥2 to the split panes; `GROUPS` in `web/src/lib/router.ts` and `navGroups` in `internal/tui/chat/nav.go` hold the shared labels, and `AUTOMATIONS` / `automationsCmd` point Automations at Workflows. `smithy stats`' "Needs you" view is named Decisions. The phone tab bar loads as its own chunk.
 
 - `GET /v1/usage/budget` returns `{today, cap}` (today's reported spend, `auto.max_cost_per_day`); web `components/spend.tsx` (`<Spend />`) shows it on any page that spends.
 - `POST /v1/workflows/examples` adds the shipped example workflows that are missing (as `smithy workflow example`) and returns the names it added; the web's Workflows page calls it.

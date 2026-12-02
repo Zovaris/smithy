@@ -28,6 +28,7 @@ import { choice, installSkills, isDefault, loadSetup, type Ready, setDefault, se
 import { configGroups, sectionOf, sections } from "../lib/settingsnav";
 import { ModelSelect } from "../features/chat/modelselect";
 import { agentName } from "../lib/store";
+import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
 import Splash from "../components/splash";
 import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, Serve, Servers } from "./settingsparts";
@@ -90,6 +91,7 @@ export default function Setup() {
   const [stErr, setStErr] = useState("");
   const [e, setE] = useState("");
   const [msg, setMsg] = useState("");
+  const [version, setVersion] = useState("");
   const [open, setOpen] = useState("");
   const [out, setOut] = useState("");
   const [busy, setBusy] = useState("");
@@ -101,6 +103,7 @@ export default function Setup() {
       .then((x) => x && setG({ enabled: !!x.enabled, block: x.block ?? [], allow: x.allow ?? [], fetch_block: x.fetch_block ?? [], fetch_allow: x.fetch_allow ?? [], suggested: x.suggested ?? [] }))
       .catch(() => {});
     loadSt();
+    getJSON<{ version?: string }>("/v1/state").then((x) => setVersion(x?.version ?? ""), () => {});
     refresh();
   };
   useEffect(load, []);
@@ -233,6 +236,7 @@ export default function Setup() {
           {body}
         </div>
       </Tabs>
+      <p class="t3 small mono about" aria-label="About">{versionLine(version)}</p>
     </section>
   );
 }

@@ -45,7 +45,7 @@ export default function Panes({ ids, f, setF, pane }: Props) {
   useEffect(() => {
     if (!two) return;
     const on = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey || (e.code !== "Digit1" && e.code !== "Digit2")) return;
+      if (e.shiftKey || !e.altKey || e.ctrlKey || e.metaKey || (e.code !== "Digit1" && e.code !== "Digit2")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       const i = e.code === "Digit1" ? 0 : 1;

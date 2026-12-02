@@ -311,7 +311,7 @@ func render(it item) (string, []button) {
 	}
 	if it.question != "" {
 		lines = append(lines, "<blockquote>"+clean(it.question, 300)+"</blockquote>",
-			"Answer in <code>smithy stats</code> › Needs you, or <code>smithy decisions pending</code>")
+			"Answer in <code>smithy stats</code> › Decisions, or <code>smithy decisions pending</code>")
 	}
 	if it.reason != "" {
 		lines = append(lines, "<blockquote>"+clean(it.reason, 200)+"</blockquote>")
@@ -746,7 +746,7 @@ func renderPlain(it item) (string, []button) {
 	}
 	if it.question != "" {
 		lines = append(lines, "<blockquote>"+clean(it.question, 300)+"</blockquote>",
-			"<i>Answer in</i> <code>smithy stats</code> <i>› Needs you, or</i> <code>smithy decisions pending</code>")
+			"<i>Answer in</i> <code>smithy stats</code> <i>› Decisions, or</i> <code>smithy decisions pending</code>")
 	}
 	if it.reason != "" {
 		lines = append(lines, "<blockquote>"+clean(it.reason, 200)+"</blockquote>")

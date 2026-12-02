@@ -12,7 +12,7 @@ import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/textarea.css";
 import { useEffect, useState } from "preact/hooks";
 import { useLive, watch } from "../lib/live";
-import { href, path } from "../lib/router";
+import { href } from "../lib/router";
 import { addExamples, loadWorkflow, loadWorkflows, runBlock, ms, opensSession, result, runWorkflow, saveWorkflow, summary, validateWorkflow, type RunRecord, type Step, type StepResult, type WorkflowDetail, type WorkflowList } from "../lib/workflows";
 import { Skeleton } from "../components/skeleton";
 import { Empty } from "../components/empty";
@@ -127,7 +127,7 @@ export default function Workflows() {
             <div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap">
               <strong>{w.name}</strong>
               <span class={st === "error" ? "err" : "t3"}>{st}</span>
-              {!!w.schedules?.length && <a class="t3" href={"#" + path({ name: "automations", tab: "cron" })}>cron: {w.schedules.join(", ")}</a>}
+              {!!w.schedules?.length && <a class="t3" href="#/automations/cron">cron: {w.schedules.join(", ")}</a>}
               {w.last && <span class="t3">last {w.last.status} {when(w.last.started)}</span>}
               <span class="btns" style="margin-left:auto">
                 <Button variant="primary" size="sm" disabled={!!why} aria-describedby={why ? "why-" + w.name : undefined} onClick={() => (w.inputs && Object.keys(w.inputs).length ? setForm({ name: w.name, inputs: { ...w.inputs } }) : act(async () => { await runWorkflow(w.name); setOpen(w.name); }))}>Run</Button>

@@ -4,9 +4,9 @@ import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/tabs.css";
 import { useEffect, useState } from "preact/hooks";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
-import { canonical } from "../lib/canonical";
+import { canonical, tabIn, tabPath, type Tab } from "../lib/canonical";
 import { loadProjects, type ProjectList } from "../lib/projects";
-import { go, href, useView, type Tab } from "../lib/router";
+import { href } from "../lib/router";
 import type { Draft } from "../lib/workflows";
 import { blank } from "./blank";
 import { Spend } from "../components/spend";
@@ -23,13 +23,12 @@ const NewAutomation = lazy(() => import("./newautomation").then((m) => ({ defaul
 // run here) and the Cron tab (prompts and workflows on a schedule), at #/automations/<tab>.
 // Everything new starts from the one New automation form.
 export default function Automations() {
-  const v = useView();
   const loc = useHashLocation()[0];
   useEffect(() => {
     const to = canonical(loc);
     if (to) navigate(to, { replace: true });
   }, [loc]);
-  const tab: Tab = "tab" in v && v.tab ? v.tab : "workflows";
+  const tab: Tab = tabIn(loc);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [projects, setProjects] = useState<ProjectList | null>(null);
   useEffect(() => {
@@ -46,7 +45,7 @@ export default function Automations() {
         </div>
         <Button variant="primary" onClick={() => open()}>New automation</Button>
       </header>
-      <Tabs ariaLabel="Automations" value={tab} onValueChange={(t) => go({ name: "automations", tab: t as Tab })}
+      <Tabs ariaLabel="Automations" value={tab} onValueChange={(t) => navigate(tabPath(t as Tab))}
         items={[{ value: "workflows", label: "Workflows" }, { value: "cron", label: "Cron" }]}>
         <Suspense fallback={null}>
           {tab === "workflows" ? <Workflows /> : <Cron projects={projects} onEdit={open} />}
@@ -54,7 +53,7 @@ export default function Automations() {
       </Tabs>
       {draft && <Suspense fallback={null}><NewAutomation draft={draft} projects={projects} aside={<Spend />} onClose={() => setDraft(null)}
         onRan={(s) => { setDraft(null); if (s) navigate(href({ name: "session", id: s })); }}
-        onSaved={() => { setDraft(null); go({ name: "automations", tab: "cron" }); }} /></Suspense>}
+        onSaved={() => { setDraft(null); navigate(tabPath("cron")); }} /></Suspense>}
     </section>
   );
 }

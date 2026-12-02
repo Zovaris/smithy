@@ -20,7 +20,7 @@ import { fromTask, fromTemplate, words } from "./newautomation";
 import { Empty } from "../components/empty";
 import { Spend } from "../components/spend";
 import { Results, runHead } from "./workflows";
-import { href, path } from "../lib/router";
+import { href } from "../lib/router";
 import { navigate } from "wouter-preact/use-hash-location";
 import { Skeleton } from "../components/skeleton";
 import "./cron.css";
@@ -102,7 +102,7 @@ function Yours({ l, projects, onTemplates, onEdit, onErr }: { l: CronList; proje
             <span class="btns sched-btns">
               <Button size="sm" disabled={running.has(t.name) || !!t.error} title={runBlock(t, running.has(t.name)) || undefined} onClick={() => act(() => runTask(t.name))}>Run now</Button>
               <Button size="sm" variant="quiet" disabled={!!t.error} onClick={() => act(() => setSchedule(t.name, !t.enabled))}>{t.enabled ? "Pause" : "Resume"}</Button>
-              {t.task ? <Button size="sm" variant="quiet" onClick={() => onEdit(fromTask({ ...t, task: t.task! }))}>Edit</Button> : <a class="t3" href={"#" + path({ name: "automations", tab: "workflows" })}>edit the workflow</a>}
+              {t.task ? <Button size="sm" variant="quiet" onClick={() => onEdit(fromTask({ ...t, task: t.task! }))}>Edit</Button> : <a class="t3" href="#/automations/workflows">edit the workflow</a>}
               <Button size="sm" variant="quiet" onClick={() => setOpen(open === t.name ? "" : t.name)} aria-expanded={open === t.name}>{open === t.name ? "Close" : "History"}</Button>
             </span>
           </div>

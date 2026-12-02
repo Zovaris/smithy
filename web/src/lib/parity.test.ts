@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, controlOf, effortMax, effortOptions, effortSuggest, setEffortRules, headerLine, intent, modelEditable, withImages } from "./parity";
+import { clock, controlOf, effortMax, effortOptions, effortSuggest, setEffortRules, versionLine, intent, modelEditable, withImages } from "./parity";
 
 describe("effort, the same rules as the TUI", () => {
   it("completes /effort with the agent's levels, default first, like the TUI", () => {
@@ -73,11 +73,11 @@ describe("settings", () => {
 });
 
 describe("header", () => {
-  it("reads like the TUI's: ◆ smithy version · project", () => {
-    expect(headerLine("0.25.0", "/home/me/code/skills")).toBe("◆ smithy v0.25.0 · skills");
-    expect(headerLine("", "")).toBe("◆ smithy");
-    expect(headerLine("v0.25.0", "")).toBe("◆ smithy v0.25.0");
-    expect(headerLine("dev", "")).toBe("◆ smithy dev");
+  it("names the build for Settings: smithy version", () => {
+    expect(versionLine("0.25.0")).toBe("smithy v0.25.0");
+    expect(versionLine("v0.25.0")).toBe("smithy v0.25.0");
+    expect(versionLine("dev")).toBe("smithy dev");
+    expect(versionLine("")).toBe("smithy");
   });
   it("shows the clock as HH:MM", () => {
     expect(clock(new Date(2026, 0, 2, 9, 5))).toBe("09:05");
