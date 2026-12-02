@@ -1,3 +1,7 @@
+import { Button } from "@zovaris/sephiro/button";
+import { CopyButton } from "@zovaris/sephiro/copy-button";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/copy-button.css";
 import { useState } from "preact/hooks";
 import { startSession } from "../../lib/live";
 import { go } from "../../lib/router";
@@ -8,7 +12,6 @@ import type { Item, Sess } from "../../lib/store";
 export default function Refined({ s, items = [] }: { s: Sess; items?: Item[] }) {
   const text = s.status === "working" ? "" : refined(items);
   const [note, setNote] = useState("");
-  const copy = () => navigator.clipboard?.writeText(text).then(() => setNote("Copied"), () => setNote("Copy failed"));
   const open = () =>
     startSession({ agent: s.agent, model: s.model ?? "", effort: s.effort, dir: s.dir, message: text }).then(
       (n) => go({ name: "session", id: n.id }),
@@ -20,8 +23,8 @@ export default function Refined({ s, items = [] }: { s: Sess; items?: Item[] }) 
       <b>Refined prompt ready</b>
       <span class="sp" />
       {note && <span class="t3">{note}</span>}
-      <button class="btn sm" onClick={copy}>Copy</button>
-      <button class="btn sm primary" onClick={open}>New session</button>
+      <CopyButton variant="outline" size="sm" text={text} label="Copy the refined prompt" />
+      <Button variant="primary" size="sm" onClick={open}>New session</Button>
     </div>
   );
 }

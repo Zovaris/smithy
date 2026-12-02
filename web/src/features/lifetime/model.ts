@@ -55,23 +55,3 @@ export function weekRows(week: Day[]) {
   ];
 }
 
-const long = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("en", { weekday: "short", year: "numeric", month: "short", day: "numeric" });
-
-// dayLine is a day's numbers in one line, for the cell's name and the detail under the grid.
-export function dayLine(d: Day) {
-  if (!total(d)) return `${long(d.day)}: no activity`;
-  const s = d.sessions ?? 0;
-  return `${long(d.day)}: ${kilo(total(d))} tokens · ${s} session${s === 1 ? "" : "s"} · ${d.runs ?? 0} messages · ${usd(d.cost ?? 0)}`;
-}
-
-// months labels the first week column of each month but the first (often partial).
-export function months(days: Day[]) {
-  const out: { label: string; col: number }[] = [];
-  let last = -1;
-  for (let i = 0; i < days.length; i += 7) {
-    const m = new Date(days[i].day + "T12:00:00").getMonth();
-    if (last >= 0 && m !== last) out.push({ label: new Date(2000, m, 1).toLocaleDateString("en", { month: "short" }), col: i / 7 });
-    last = m;
-  }
-  return out;
-}
