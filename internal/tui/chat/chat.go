@@ -76,6 +76,7 @@ type chatMsg struct {
 	open                bool
 	ran                 int // ```bash run suggestions handled (run, edited or dismissed)
 	ans                 string
+	times               int // how many identical notes in a row this one stands for
 	width, ver          int
 	lines               []string
 }
@@ -565,6 +566,11 @@ func (m chatView) wait() tea.Cmd {
 }
 
 func (m *chatView) push(c chatMsg) {
+	if n := len(m.msgs); n > 0 && repeats(m.msgs[n-1], &c) {
+		p := m.msgs[n-1]
+		p.times, p.lines = max(p.times, 1)+1, nil
+		return
+	}
 	m.msgs = append(m.msgs, &c)
 	stale := false
 	for i := len(m.msgs) - 2; c.tool != nil && i >= 0 && m.msgs[i].tool != nil; i-- {
@@ -578,6 +584,15 @@ func (m *chatView) push(c chatMsg) {
 	if m.offset == 0 || stale {
 		*m.at = anchor{}
 	}
+}
+
+// repeats reports whether c is the same daemon note as p, which then counts it instead of
+// adding a row; your prompts, agent replies, tools and thinking always get their own.
+func repeats(p, c *chatMsg) bool {
+	plain := func(x *chatMsg) bool {
+		return x.tool == nil && x.sh == nil && x.who != "you" && x.who != "agent" && x.kind != "thinking" && x.kind != "qa" && x.kind != "foot"
+	}
+	return plain(p) && plain(c) && p.who == c.who && p.kind == c.kind && p.text == c.text && p.at == c.at
 }
 
 func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -1045,6 +1060,9 @@ func (m chatView) textRows(c *chatMsg, w int) []string {
 	}
 	if c.at != "" && c.who != "agent" {
 		text = c.at + " " + text
+	}
+	if c.times > 1 {
+		text += fmt.Sprintf(" ×%d", c.times)
 	}
 	var lines []string
 	for _, l := range strings.Split(ansi.Wrap(text, bw, ""), "\n") {

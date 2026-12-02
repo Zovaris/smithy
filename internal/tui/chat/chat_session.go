@@ -149,6 +149,11 @@ func (m *chatView) into(id string, c chatMsg) {
 	if m.convs == nil {
 		m.convs = map[string][]*chatMsg{}
 	}
+	if cv := m.convs[id]; len(cv) > 0 && repeats(cv[len(cv)-1], &c) {
+		p := cv[len(cv)-1]
+		p.times, p.lines = max(p.times, 1)+1, nil
+		return
+	}
 	m.convs[id] = append(m.convs[id], &c)
 }
 

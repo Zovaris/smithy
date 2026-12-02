@@ -125,3 +125,18 @@ func TestPaneTitleKeepsTheStateOfALongTitle(t *testing.T) {
 		t.Fatalf("pane title %q (%d cells)", row, ansi.StringWidth(row))
 	}
 }
+
+func TestRepeatedNotesCollapseIntoOneRow(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.width, m.height = 100, 30
+	for range 5 {
+		m.push(chatMsg{who: "daemon", kind: "note", text: "PR #42 checks green"})
+	}
+	m.push(chatMsg{who: "agent", text: "done"})
+	m.push(chatMsg{who: "agent", text: "done"})
+	out := screen(m)
+	if strings.Count(out, "PR #42 checks green") != 1 || !strings.Contains(out, "×5") || strings.Count(out, "done") != 2 {
+		t.Fatalf("repeated notes:\n%s", out)
+	}
+}
