@@ -107,8 +107,8 @@ func (m *chatView) splitClick(msg tea.MouseClickMsg) (tea.MouseClickMsg, bool) {
 
 func (m *chatView) sizeInputs() {
 	w := m.width
-	if m.splitOn() {
-		w = m.paneW()
+	if m.splitOn() || m.btwOn() {
+		w = m.tw()
 	}
 	m.input.SetWidth(max(w-2*m.pad()-4, 1))
 	if m.pair != "" {

@@ -1,4 +1,17 @@
+.btw { position: fixed; z-index: 40; display: flex; flex-direction: column; background: var(--t-card); border: 1px solid var(--t-line); top: 64px; right: 16px; width: min(400px, calc(100vw - 32px)); max-height: 45dvh; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+.btw-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--t-line); }
+.btw-head h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--t-text); }
+.btw-list { overflow: auto; padding: 0 16px; }
+.btw-item { padding: 14px 0; border-bottom: 1px solid var(--t-line); }
+.btw-item:last-child { border-bottom: 0; }
+.btw-q { margin: 0 0 8px; font-weight: 600; color: var(--t-text); overflow-wrap: anywhere; }
 .btw .btw-a { font-size: 14px; line-height: 1.55; color: var(--t-text); }
-.btw .btw-meta { margin-top: 16px; font-size: 12px; color: var(--t-text-3); }
-.btw .btw-wait { color: var(--t-text-2); }
-.btw .btw-err { color: var(--t-fail); }
+.btw .btw-meta { margin: 10px 0 0; font-size: 12px; color: var(--t-text-3); }
+.btw .btw-wait { margin: 0; color: var(--t-text-2); }
+.btw .btw-err { margin: 0; color: var(--t-fail); }
+.btw-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+@media (min-width: 1100px) {
+  html.btw-on .app { margin-right: 380px; }
+  .btw { top: 0; right: 0; bottom: 0; width: 380px; max-height: none; border-width: 0 0 0 1px; box-shadow: none; background: var(--t-side); }
+  .btw-list { flex: 1; }
+}

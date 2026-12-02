@@ -130,7 +130,7 @@ func harnessName(agent string) string {
 
 // sideOn reports whether the sidebar shows: wide enough and not turned off with /sidebar.
 func (m chatView) sideOn() bool {
-	if m.sideOff || m.width < sideMin || m.splitOn() {
+	if m.sideOff || m.width < sideMin || m.splitOn() || m.btwOn() {
 		return false
 	}
 	s, _ := m.session()
@@ -143,6 +143,9 @@ func (m chatView) tw() int {
 	w := max(m.width, 20)
 	if m.splitOn() {
 		return m.paneW()
+	}
+	if m.btwOn() {
+		return w - m.btwW() - 1
 	}
 	if m.sideOn() {
 		w -= m.sideW() + sideGap

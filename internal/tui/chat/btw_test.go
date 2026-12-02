@@ -31,40 +31,86 @@ func btwScene() (*fakeSessBtw, chatView) {
 	return fb, m
 }
 
-func TestBtwAsksWhileWorkingAndShowsTheAnswerApart(t *testing.T) {
+func btwAsk(m chatView, q string) chatView {
+	m2, cmd := m.command("/btw " + q)
+	return run(m2.(chatView), cmd)
+}
+
+func TestBtwOpensASidePaneAndTheComposerKeepsTyping(t *testing.T) {
 	fb, m := btwScene()
+	m.width = 180
 	m2, cmd := m.command("/btw what is it doing?")
 	m = m2.(chatView)
-	if m.overlay != overlayBtw || !strings.Contains(screen(m), "what is it doing?") || !strings.Contains(screen(m), "thinking") {
-		t.Fatalf("the panel opens at once with the question:\n%s", screen(m))
+	if m.overlay != overlayNone || !strings.Contains(screen(m), "what is it doing?") || !strings.Contains(screen(m), "thinking") {
+		t.Fatalf("the pane opens at once with the question and no overlay:\n%s", screen(m))
 	}
 	m = run(m, cmd)
 	if len(fb.asked) != 1 || fb.asked[0] != "s-1|what is it doing?" {
 		t.Fatalf("asked %v", fb.asked)
 	}
 	sc := screen(m)
-	if !strings.Contains(sc, "It is adding the /btw route.") || !strings.Contains(sc, "haiku") || !strings.Contains(sc, "add to session") {
-		t.Fatalf("answer panel:\n%s", sc)
+	if !strings.Contains(sc, "It is adding the /btw route.") || !strings.Contains(sc, "haiku · $0.0012 · not in the session's context") {
+		t.Fatalf("answer pane:\n%s", sc)
+	}
+	side := false
+	for _, l := range strings.Split(sc, "\n") {
+		if strings.Contains(l, "│") && strings.Contains(l, "It is adding") {
+			side = true
+		}
+	}
+	if !side {
+		t.Fatalf("the answer sits in a pane beside the chat:\n%s", sc)
+	}
+	m = typeIn(m, "still typing")
+	if m.input.Value() != "still typing" {
+		t.Fatalf("the main composer keeps the keys: %q", m.input.Value())
 	}
 	if len(fb.sent) != 0 {
 		t.Fatalf("nothing reaches the session unless asked: %v", fb.sent)
 	}
-	m2, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	m = m2.(chatView)
-	if m.overlay != overlayNone || strings.Contains(screen(m), "It is adding") {
-		t.Fatalf("esc dismisses it and leaves no trace:\n%s", screen(m))
+	m = cpress(m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	if len(m.btws) != 1 {
+		t.Fatal("esc in the composer leaves the pane alone")
+	}
+	m = cpress(m, tea.KeyPressMsg{Code: '2', Mod: tea.ModAlt})
+	m = cpress(m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	if len(m.btws) != 0 || m.btwFocus || strings.Contains(screen(m), "It is adding") {
+		t.Fatalf("alt+2 then esc closes the pane:\n%s", screen(m))
+	}
+}
+
+func TestBtwStacksNewestLast(t *testing.T) {
+	t.Parallel()
+	_, m := btwScene()
+	m.width = 180
+	m = btwAsk(m, "first one?")
+	m = btwAsk(m, "second one?")
+	sc := screen(m)
+	if len(m.btws) != 2 || m.overlay != overlayNone {
+		t.Fatalf("two side questions stack: %d overlay %v", len(m.btws), m.overlay)
+	}
+	if a, b := strings.Index(sc, "first one?"), strings.Index(sc, "second one?"); a < 0 || b < a {
+		t.Fatalf("newest last:\n%s", sc)
 	}
 }
 
 func TestBtwAddToSessionSendsQuestionAndAnswer(t *testing.T) {
 	t.Parallel()
 	fb, m := btwScene()
-	m2, cmd := m.command("/btw what is it doing?")
-	m = run(m2.(chatView), cmd)
-	m2, cmd = m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
-	m = run(m2.(chatView), cmd)
-	if m.overlay != overlayNone {
-		t.Fatal("add closes the panel")
+	m.width = 180
+	m = btwAsk(m, "what is it doing?")
+	m = cpress(m, tea.KeyPressMsg{Code: 'a', Text: "a"})
+	if len(fb.sent) != 0 || len(m.btws) != 1 {
+		t.Fatal("a in the composer is just a letter")
+	}
+	m.input.SetValue("")
+	m = cpress(m, tea.KeyPressMsg{Code: '2', Mod: tea.ModAlt})
+	if !m.btwFocus {
+		t.Fatal("alt+2 focuses the pane")
+	}
+	m = cpress(m, tea.KeyPressMsg{Code: 'a', Text: "a"})
+	if len(m.btws) != 0 || m.btwFocus {
+		t.Fatal("add closes the pane")
 	}
 	q := m.queues["s-1"]
 	text := strings.Join(q, "\n")
@@ -76,15 +122,30 @@ func TestBtwAddToSessionSendsQuestionAndAnswer(t *testing.T) {
 	}
 }
 
+func TestBtwNarrowShowsABlockAboveTheComposer(t *testing.T) {
+	t.Parallel()
+	_, m := btwScene()
+	m.width = 100
+	m = btwAsk(m, "what is it doing?")
+	sc := screen(m)
+	if m.overlay != overlayNone || !strings.Contains(sc, "It is adding the /btw route.") || !strings.Contains(sc, "not in the session's context") {
+		t.Fatalf("a block shows the answer:\n%s", sc)
+	}
+	m = typeIn(m, "hi")
+	if m.input.Value() != "hi" {
+		t.Fatalf("typing still reaches the composer: %q", m.input.Value())
+	}
+}
+
 func TestBtwNeedsAQuestionAndASession(t *testing.T) {
 	_, m := btwScene()
 	m2, _ := m.command("/btw")
-	if m2.(chatView).overlay == overlayBtw || !strings.Contains(screen(m2.(chatView)), "/btw <question>") {
+	if len(m2.(chatView).btws) != 0 || !strings.Contains(screen(m2.(chatView)), "/btw <question>") {
 		t.Fatalf("bare /btw explains itself:\n%s", screen(m2.(chatView)))
 	}
 	m.current = ""
 	m2, _ = m.command("/btw hi")
-	if m2.(chatView).overlay == overlayBtw {
+	if len(m2.(chatView).btws) != 0 {
 		t.Fatal("no session, no side question")
 	}
 }

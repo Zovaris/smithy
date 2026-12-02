@@ -160,7 +160,9 @@ type chatView struct {
 	context       *usage.ContextReport
 	contexts      map[string]usage.ContextReport
 	contextOffset int
-	btw           *btwState
+	btws          []*btwState
+	btwFocus      bool
+	btwSeq        int
 	sideOff       bool
 	sent          map[string]string
 	streamed      map[string]int     // characters of agent text since the turn began, for tok/s
@@ -772,6 +774,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.overlay != overlayNone {
 			return m.overlayKey(msg)
 		}
+		if m.btwFocus {
+			return m.btwKey(msg)
+		}
 		if items := m.popup(); len(items) > 0 {
 			if n, cmd, ok := m.popupKey(msg, items); ok {
 				return n, cmd
@@ -957,9 +962,10 @@ func (m chatView) rows() int {
 	if len(m.queues[m.current]) > 0 {
 		n--
 	}
-	if m.splitOn() {
+	if m.splitOn() || m.btwOn() {
 		n--
 	}
+	n -= len(m.btwBlock(m.tw()))
 	return max(n, 1)
 }
 
@@ -1124,6 +1130,8 @@ func (m chatView) View() tea.View {
 	out = append(out, m.header(w)...)
 	if m.splitOn() {
 		out = append(out, m.splitBody()...)
+	} else if m.btwOn() {
+		out = append(out, m.btwBody()...)
 	} else {
 		out = append(out, m.body()...)
 	}
@@ -1171,6 +1179,7 @@ func (m chatView) body() []string {
 	} else {
 		body = append(body, "")
 	}
+	body = append(body, m.btwBlock(m.tw())...)
 	body = append(body, m.composer(m.tw())...)
 	band := len(body) - len(m.composerQueue(m.tw()))
 	body = append(body, "")
@@ -1214,8 +1223,6 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.usageBox(out, w, m.height)
 	case overlayContext:
 		out = m.contextBox(out, w, m.height)
-	case overlayBtw:
-		out = m.btwBox(out, w, m.height)
 	case overlayBoard:
 		out = m.boardBox(out, w, m.height)
 	case overlayWorkflows:

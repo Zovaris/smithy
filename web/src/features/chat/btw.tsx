@@ -1,13 +1,12 @@
 // /btw <question>: a side question about the open session, answered by a cheap model from a
 // snapshot while the turn goes on. The answer comes over the live channel's "btw" topic (or the
-// reply itself on the SSE fallback) into a side sheet; it reaches the session only on "Add to
-// session". Its own chunk, loaded on first use, so the first load does not grow.
+// reply itself on the SSE fallback) into a side pane that never blocks the chat: no backdrop, the
+// composer keeps working, and several questions stack newest last. An answer reaches the session
+// only on "Add to session". Its own chunk, loaded on first use, so the first load does not grow.
 import { render } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { Button } from "@zovaris/sephiro/button";
-import { Drawer } from "@zovaris/sephiro/drawer";
 import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/drawer.css";
 import type { BtwAnswer } from "../../lib/api.gen";
 import { postJSON } from "../../lib/client";
 import { sendMessage } from "../../lib/live";
@@ -42,38 +41,70 @@ export async function ask(id: string, q: string, sock: Topic | undefined, post: 
 // addText is the message "Add to session" sends: the question and its answer.
 export const addText = (a: BtwAnswer) => "Side question: " + a.question + "\n\nAnswer (" + (a.model || "a quick side model") + "): " + a.answer;
 
-function Sheet({ id, q, onClose }: { id: string; q: string; onClose: () => void }) {
-  const [a, setA] = useState<BtwAnswer | null>(null);
-  const [err, setErr] = useState("");
-  useEffect(() => {
-    import("../../lib/socket")
-      .then((s) => ask(id, q, s.last, postJSON))
-      .then((x) => (x.error ? setErr(x.error) : setA(x)), (e) => setErr(String((e as Error).message ?? e)));
-  }, []);
-  const add = () => a && sendMessage(id, addText(a)).then(onClose, (e) => setErr(String((e as Error).message ?? e)));
+// Item is one question in the pane.
+export type Item = { key: number; id: string; q: string; a?: BtwAnswer; err?: string };
+
+const KEEP = 8;
+
+export const push = (l: Item[], it: Item) => [...l, it].slice(-KEEP);
+export const settle = (l: Item[], key: number, p: Partial<Item>) => l.map((x) => (x.key === key ? { ...x, ...p } : x));
+export const drop = (l: Item[], key: number) => l.filter((x) => x.key !== key);
+
+let items: Item[] = [];
+let seq = 0;
+let host: HTMLElement | null = null;
+
+function set(l: Item[]) {
+  items = l;
+  document.documentElement.classList.toggle("btw-on", l.length > 0);
+  if (host) render(l.length ? <Pane items={l} /> : null, host);
+}
+
+function Card({ it }: { it: Item }) {
+  const add = () => it.a && sendMessage(it.id, addText(it.a)).then(() => set(drop(items, it.key)), (e) => set(settle(items, it.key, { err: String((e as Error).message ?? e) })));
   return (
-    <Drawer open onClose={onClose} side="right" size="sm" title="By the way" description={q} className="btw"
-      footer={<>
-        <Button variant="quiet" size="sm" onClick={onClose}>Dismiss</Button>
-        <Button variant="primary" size="sm" disabled={!a} onClick={add}>Add to session</Button>
-      </>}>
-      {err ? <p class="btw-err">{err}</p> : a ? (
+    <section class="btw-item" aria-busy={!it.a && !it.err}>
+      <p class="btw-q">{it.q}</p>
+      {it.err ? <p class="btw-err">{it.err}</p> : it.a ? (
         <>
-          <div class="btw-a"><Md text={a.answer || "(no answer)"} /></div>
-          <p class="btw-meta">{(a.model || "side model") + (a.cost_usd != null ? " · $" + a.cost_usd.toFixed(4) : "") + " · not in the session's context"}</p>
+          <div class="btw-a"><Md text={it.a.answer || "(no answer)"} /></div>
+          <p class="btw-meta">{(it.a.model || "side model") + (it.a.cost_usd != null ? " · $" + it.a.cost_usd.toFixed(4) : "") + " · not in the session's context"}</p>
         </>
       ) : <p class="btw-wait">Thinking… the turn goes on meanwhile.</p>}
-    </Drawer>
+      <div class="btw-acts">
+        <Button variant="quiet" size="sm" onClick={() => set(drop(items, it.key))}>Dismiss</Button>
+        <Button variant="primary" size="sm" disabled={!it.a} onClick={add}>Add to session</Button>
+      </div>
+    </section>
   );
 }
 
-let host: HTMLElement | null = null;
+function Pane({ items }: { items: Item[] }) {
+  const list = useRef<HTMLDivElement>(null);
+  const n = items.length;
+  useEffect(() => {
+    const el = list.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [n]);
+  return (
+    <aside class="btw" aria-label="By the way" onKeyDown={(e) => e.key === "Escape" && set([])}>
+      <header class="btw-head">
+        <h2>By the way</h2>
+        <Button variant="quiet" size="sm" onClick={() => set([])}>Close</Button>
+      </header>
+      <div class="btw-list" ref={list} aria-live="polite">
+        {items.map((it) => <Card key={it.key} it={it} />)}
+      </div>
+    </aside>
+  );
+}
 
-// open shows the sheet for a new question, replacing any open one.
+// open adds a question to the pane, opening it beside the chat if it is closed.
 export function open(id: string, q: string) {
   if (!host) document.body.appendChild((host = document.createElement("div")));
-  const el = host;
-  const close = () => render(null, el);
-  render(null, el);
-  render(<Sheet key={Date.now()} id={id} q={q} onClose={close} />, el);
+  const key = ++seq;
+  set(push(items, { key, id, q }));
+  import("../../lib/socket")
+    .then((s) => ask(id, q, s.last, postJSON))
+    .then((a) => set(settle(items, key, a.error ? { err: a.error } : { a })), (e) => set(settle(items, key, { err: String((e as Error).message ?? e) })));
 }

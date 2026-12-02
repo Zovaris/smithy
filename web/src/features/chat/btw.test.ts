@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addText, ask } from "./btw";
+import { addText, ask, drop, push, settle, type Item } from "./btw";
 import type { BtwAnswer } from "../../lib/api.gen";
 
 const ans = (id: string, answer: string): BtwAnswer => ({ id, session: "s-1", question: "what now?", answer, model: "haiku" });
@@ -52,5 +52,21 @@ describe("btw", () => {
 
   it("adds the question and answer as one message", () => {
     expect(addText(ans("b", "it is testing"))).toBe("Side question: what now?\n\nAnswer (haiku): it is testing");
+  });
+});
+
+describe("btw pane", () => {
+  it("stacks questions newest last, keeping a few", () => {
+    let l: Item[] = [];
+    for (let i = 1; i <= 10; i++) l = push(l, { key: i, id: "s-1", q: "q" + i });
+    expect(l.map((x) => x.q)).toEqual(["q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10"]);
+  });
+
+  it("settles one item and drops another", () => {
+    let l = push(push([], { key: 1, id: "s-1", q: "a" }), { key: 2, id: "s-1", q: "b" });
+    l = settle(l, 2, { a: ans("x", "yes") });
+    expect(l[1].a?.answer).toBe("yes");
+    expect(l[0].a).toBeUndefined();
+    expect(drop(l, 1).map((x) => x.key)).toEqual([2]);
   });
 });
