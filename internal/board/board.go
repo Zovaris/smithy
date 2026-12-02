@@ -425,7 +425,8 @@ func sharedStore() (*store.Store, error) {
 	return st, nil
 }
 
-func init() {
+// RegisterSource adds the board to auto's issue sources.
+func RegisterSource() {
 	auto.Sources["board"] = func(s auto.Settings) (auto.Source, error) {
 		st, err := sharedStore()
 		if err != nil {
