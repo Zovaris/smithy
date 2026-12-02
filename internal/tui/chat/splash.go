@@ -56,26 +56,25 @@ func (m *chatView) startSplash() tea.Cmd {
 	return splashTick()
 }
 
-// anvilScene is the lit anvil s with its top left at pixel ax, ay (two pixels per text row) over the
-// dither field at phase ph: fade scales the field, rise the anvil's light, sparks are sprite-local.
-type anvilScene struct {
+// flameScene is the lit flame s with its top left at pixel ax, ay (two pixels per text row) over the
+// dither field at phase ph: fade scales the field, rise the flame's light, sparks are sprite-local.
+type flameScene struct {
 	s              kit.Sprite
 	ax, ay         int
 	ph, fade, rise float64
 	sparks         []kit.Spark
 }
 
-// anvilField draws the scene as w×h half-block rows: steel shaded from the dither ramp up to the
-// theme's text tones so the anvil reads lit in every theme, the field darkened around it, and
-// ember sparks cooling into the ramp. The splash and the welcome both draw it.
-func anvilField(t kit.Theme, sc anvilScene, w, h int) []string {
-	return anvilRows(t, sc, w, h, nil)
+// flameField draws the scene as w×h half-block rows: the flame in the accent with its tongue in the
+// strong text tone, dithered up out of the ramp while it rises, the field darkened around it, and
+// embers cooling into the ramp. The splash and the welcome both draw it.
+func flameField(t kit.Theme, sc flameScene, w, h int) []string {
+	return flameRows(t, sc, w, h, nil)
 }
 
-// anvilRows is anvilField with cell, when set, drawing over a cell given the pixel colors below it.
-func anvilRows(t kit.Theme, sc anvilScene, w, h int, cell func(x, row int, bot color.Color) (string, bool)) []string {
+// flameRows is flameField with cell, when set, drawing over a cell given the pixel colors below it.
+func flameRows(t kit.Theme, sc flameScene, w, h int, cell func(x, row int, bot color.Color) (string, bool)) []string {
 	s := sc.s
-	steel := []color.Color{t.Ramp[len(t.Ramp)/2], t.Ramp[len(t.Ramp)-1], t.Muted, t.Text, t.Strong}
 	sp := map[[2]int]float64{}
 	for _, p := range sc.sparks {
 		sp[[2]int{int(p.X), int(p.Y)}] = p.Age / p.Life
@@ -87,7 +86,10 @@ func anvilRows(t kit.Theme, sc anvilScene, w, h int, cell func(x, row int, bot c
 			return kit.Dpick([]color.Color{t.Accent, t.Ramp[len(t.Ramp)-1]}, age, x, y)
 		}
 		if s.On(lx, ly) && sc.rise > 0 {
-			return kit.Dpick(steel, s.Shade(lx, ly)*sc.rise, x, y)
+			if sc.rise >= 1 {
+				return s.Tone(t, lx, ly)
+			}
+			return kit.Dpick([]color.Color{t.Ramp[len(t.Ramp)-1], s.Tone(t, lx, ly)}, sc.rise, x, y)
 		}
 		dx, dy := float64(x-cx)/float64(w), float64(y-cy)/float64(2*h)
 		near := kit.Clamp01(math.Hypot(dx, dy) * 4)
@@ -112,8 +114,8 @@ func anvilRows(t kit.Theme, sc anvilScene, w, h int, cell func(x, row int, bot c
 	return rows
 }
 
-// splashFrames is the entry animation: the welcome's steel field (fieldAt) fades in, the anvil rises out of it,
-// one strike throws sparks and the name settles below. Each frame is a full screen.
+// splashFrames is the entry animation: the welcome's steel field (fieldAt) fades in, the flame rises out of it,
+// one flare throws embers and the name settles below. Each frame is a full screen.
 func splashFrames(t kit.Theme, w, h int) []string {
 	s := kit.BigPlate
 	ax, ay := (w-s.W())/2, max(0, h-s.H()/2-len(kit.WordB)-2)/2*2-s.FaceY
@@ -129,7 +131,7 @@ func splashFrames(t kit.Theme, w, h int) []string {
 		if k == 5 {
 			f.Strike(s, 14, nameW)
 		}
-		sc := anvilScene{s: s, ax: ax, ay: ay, ph: float64(k) / 12, sparks: f.Sparks,
+		sc := flameScene{s: s, ax: ax, ay: ay, ph: float64(k) / 12, sparks: f.Sparks,
 			fade: min(1, float64(k+1)/5), rise: min(1, math.Max(0, float64(k-1)/4))}
 		name := func(x, row int, bot color.Color) (string, bool) {
 			if k < 7 || row < nameY || row >= nameY+len(kit.WordB) || x < nx || x >= nx+nameW {
@@ -138,7 +140,7 @@ func splashFrames(t kit.Theme, w, h int) []string {
 			r := []rune(kit.WordB[row-nameY])[x-nx]
 			return lipgloss.NewStyle().Foreground(t.Strong).Background(bot).Bold(true).Render(string(r)), true
 		}
-		out[k] = strings.Join(anvilRows(t, sc, w, h, name), "\n")
+		out[k] = strings.Join(flameRows(t, sc, w, h, name), "\n")
 		f.Step()
 	}
 	return out

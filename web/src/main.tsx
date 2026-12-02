@@ -4,10 +4,8 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import "./theme/temper.css";
 import "./app.css";
 import { api, currentServer, initAuth } from "./lib/auth";
-import { Composer } from "./features/chat/composer";
-import { Conversation } from "./features/chat/conversation";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
-import { Anvil, I } from "./components/icons";
+import { Flame, I } from "./components/icons";
 import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
 import { telemetry, type Report } from "./lib/context";
 import { clock, headerLine } from "./lib/parity";
@@ -43,6 +41,9 @@ const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
 const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
 const ContextView = lazy(() => import("./features/chat/contextview"));
+// The chat itself loads with the first session view: a first visit lands on New session.
+const Conversation = lazy(() => import("./features/chat/conversation").then((m) => ({ default: m.Conversation })));
+const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ default: m.Composer })));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
 const ICON: Record<Page, string> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", schedules: "clock", setup: "gear" };
@@ -63,7 +64,7 @@ function Gate({ auth }: { auth: Auth }) {
   if (auth.state === "checking") return null;
   return (
     <div class="gate" role="alert">
-      <Suspense fallback={<Anvil />}><Splash /></Suspense>
+      <Suspense fallback={<Flame />}><Splash /></Suspense>
       {auth.state === "denied" ? (
         <><h2>Not signed in</h2><p class="t2">Run <code>smithy web</code> and open the link it prints.</p></>
       ) : (
@@ -99,7 +100,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
   const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></a>;
   const pages = (
     <nav class="nav" aria-label="Pages">
-      {!sheet && compact && <span class="mark-top"><Anvil /></span>}
+      {!sheet && compact && <span class="mark-top"><Flame /></span>}
       {PAGES.map((p) => (
         <a href={"#/" + p.id} onClick={(e) => follow(e, { name: p.id } as View)} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}
           aria-label={p.label} title={p.label + " (⌥" + p.key + ")"}>
@@ -134,7 +135,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
   );
   const head = (
     <div class="brand">
-      {!compact && <Anvil />}{compact ? "Sessions" : "smithy"}<span class="sp" />
+      {!compact && <Flame />}{compact ? "Sessions" : "smithy"}<span class="sp" />
       {sheet && <button class="icon s" aria-label="Close sessions" onClick={onClose}><I n="x" /></button>}
     </div>
   );
@@ -277,7 +278,7 @@ function App() {
   if (v.name === "new") center = <Suspense fallback={null}><NewSession setup={l.setup} recent={ss} host={host()} shimmer={shim} onAction={onAction} /></Suspense>;
   else if (v.name === "session")
     center = s ? (
-      <>
+      <Suspense fallback={null}>
         <Conversation key={s.id} s={s} detail={detail} items={l.store.convo[s.id] ?? []} decisions={decs} loose={s.status === "working" || s.status === "needs_you" ? pend.filter((d) => !d.session) : []}
           extra={[<Suspense fallback={null}><Refined s={s} items={l.store.convo[s.id]} /></Suspense>]} />
         <Composer
@@ -309,7 +310,7 @@ function App() {
             </>
           }
         />
-      </>
+      </Suspense>
     ) : (
       <div class="empty"><h2>{l.store.last ? "No such session" : "Loading…"}</h2>{l.store.last ? <a class="btn" href="#/new">New session</a> : null}</div>
     );

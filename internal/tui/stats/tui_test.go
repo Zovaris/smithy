@@ -575,7 +575,7 @@ func TestHeaderIsOneCompactBar(t *testing.T) {
 			t.Fatalf("width %d: bar overflows: %q", w, bar)
 		}
 		if strings.ContainsAny(bar, "▀▄█") {
-			t.Fatalf("width %d: the anvil plate is back: %q", w, bar)
+			t.Fatalf("width %d: the flame plate is back: %q", w, bar)
 		}
 		if !strings.Contains(bar, "smithy") || !strings.Contains(bar, "14:30") {
 			t.Fatalf("width %d: bar lacks the name or the clock: %q", w, bar)

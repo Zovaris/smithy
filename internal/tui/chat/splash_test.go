@@ -20,7 +20,7 @@ func splashChat() chatView {
 	return m
 }
 
-func TestSplashIsShortPrecomputedDitherAndAnvil(t *testing.T) {
+func TestSplashIsShortPrecomputedDitherAndFlame(t *testing.T) {
 	th := kit.NewTheme(true, colorprofile.TrueColor, true)
 	frames := splashFrames(th, 120, 32)
 	if d := time.Duration(len(frames)) * time.Second / kit.Fps; d < 600*time.Millisecond || d > 900*time.Millisecond {
@@ -43,7 +43,7 @@ func TestSplashIsShortPrecomputedDitherAndAnvil(t *testing.T) {
 		t.Fatal("frames repeat: nothing moves")
 	}
 	if last := ansi.Strip(frames[len(frames)-1]); !strings.Contains(last, strings.TrimRight(kit.WordB[0], " ")) || !strings.ContainsAny(last, "▀▄█") {
-		t.Fatalf("last frame lacks the anvil and name:\n%s", last)
+		t.Fatalf("last frame lacks the flame and name:\n%s", last)
 	}
 }
 

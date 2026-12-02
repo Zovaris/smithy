@@ -88,8 +88,8 @@ func (t Theme) LoadingField(w, phase int) string {
 	return b.String()
 }
 
-// plate is the header's half-block gradient: w cells by rows text rows (two pixels each) on the
-// steel ramp, lit from the top left, with ember sparks that cool into the ramp by age. Without unicode blocks or 256
+// plate is the header's flame in half blocks: w cells by rows text rows (two pixels each) in the
+// accent with a bright tongue, with ember sparks that cool into the ramp by age. Without unicode blocks or 256
 // colors it falls back to shade glyphs.
 func (t Theme) Plate(s Sprite, sparks []Spark) []string {
 	w, ph := s.W(), s.H()
@@ -113,10 +113,7 @@ func (t Theme) Plate(s Sprite, sparks []Spark) []string {
 		if !s.On(x, y) {
 			return nil
 		}
-		if !rich {
-			return t.Border
-		}
-		return Dpick(t.Ramp, s.Shade(x, y), x, y)
+		return s.Tone(t, x, y)
 	}
 	out := make([]string, rows)
 	for row := range out {

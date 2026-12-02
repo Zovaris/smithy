@@ -12,9 +12,9 @@ let total = 0;
 for (const r of new Set(refs)) {
   const n = gzipSync(readFileSync(join(dist, r)), { level: 9 }).length;
   total += n;
-  console.log(`${(n / 1024).toFixed(1).padStart(7)} KB  ${r}`);
+  console.log(`${(n / 1024).toFixed(2).padStart(7)} KB  ${r}`);
 }
-console.log(`${(total / 1024).toFixed(1).padStart(7)} KB  first load (budget ${BUDGET / 1024} KB gzip)`);
+console.log(`${(total / 1024).toFixed(2).padStart(7)} KB  first load (budget ${(BUDGET / 1024).toFixed(2)} KB gzip, ${total} of ${BUDGET} bytes)`);
 if (total > BUDGET) {
   console.error("over budget");
   process.exit(1);

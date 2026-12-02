@@ -77,7 +77,7 @@ func TestShimmer(t *testing.T) {
 	}
 }
 
-func TestAnvilHeader(t *testing.T) {
+func TestFlameHeader(t *testing.T) {
 	th := kit.NewTheme(true, colorprofile.TrueColor, true)
 	rows := th.Plate(kit.BigPlate, nil)
 	if len(rows) != 7 {
@@ -89,21 +89,31 @@ func TestAnvilHeader(t *testing.T) {
 		}
 	}
 	if strings.TrimSpace(ansi.Strip(rows[0])) != "" {
-		t.Fatalf("headroom above the anvil is not empty: %q", ansi.Strip(rows[0]))
+		t.Fatalf("headroom above the flame is not empty: %q", ansi.Strip(rows[0]))
 	}
-	if !strings.Contains(ansi.Strip(rows[2]), "▀") && !strings.Contains(ansi.Strip(rows[2]), "▄") && !strings.Contains(ansi.Strip(rows[2]), "█") {
-		t.Fatalf("no anvil face on row 2: %q", ansi.Strip(rows[2]))
+	all := strings.Join(rows, "")
+	if !strings.Contains(all, rgbOf(th.Accent)) || !strings.Contains(all, rgbOf(th.Strong)) {
+		t.Fatal("the flame is not drawn in the accent with a bright tongue")
 	}
-	if !strings.HasPrefix(ansi.Strip(rows[6]), "       ") {
-		t.Fatalf("anvil feet missing their left margin: %q", ansi.Strip(rows[6]))
+	if strings.Contains(all, rgbOf(th.Ramp[0])) {
+		t.Fatal("the flame still uses the steel ramp")
 	}
-	spark := th.Plate(kit.BigPlate, []kit.Spark{{X: 16, Y: 1, Life: 1}})
-	if strings.Join(spark, "") == strings.Join(rows, "") || !strings.Contains(strings.Join(spark, ""), "242;118;46") {
-		t.Fatal("no ember spark above the anvil")
+	spark := th.Plate(kit.BigPlate, []kit.Spark{{X: 14, Y: 1, Life: 1}})
+	if strings.Join(spark, "") == all {
+		t.Fatal("no ember above the flame")
+	}
+	ansi16 := kit.NewTheme(true, colorprofile.ANSI, false)
+	if got := strings.Join(ansi16.Plate(kit.BigPlate, nil), ""); !strings.Contains(got, "\x1b[") || strings.TrimSpace(ansi.Strip(got)) == "" {
+		t.Fatalf("16-colour flame is not drawn in colour: %q", got)
 	}
 	if got := th.LoadingField(8, 0); ansi.StringWidth(got) != 8 {
 		t.Fatalf("loading field %q", got)
 	}
+}
+
+func rgbOf(c interface{ RGBA() (r, g, b, a uint32) }) string {
+	r, g, b, _ := c.RGBA()
+	return fmt.Sprintf("%d;%d;%d", r>>8, g>>8, b>>8)
 }
 
 func TestBordersOnlyOnFocus(t *testing.T) {

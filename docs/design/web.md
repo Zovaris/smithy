@@ -216,12 +216,13 @@ light and dark. If this doc and the screenshots disagree, update the doc.
 
 ## Logo
 
-The smithy mark is a flat anvil in one colour (`currentColor`; the ember accent on the favicon and
-app icons over `#141415`): a horn on the left tapering to a point, a flat face
-over a heel, a stepped waist and a base split into two feet. It is drawn on whole pixels twice: a 24 grid for the app
-(`Anvil` in `components/icons.tsx`: `M1 6H23V10H18V14H20V16H21V19H15V17H12V19H6V16H7V14H9V10H7Z`) and a 16
-grid for the favicon. The PNG app icons are the 24-grid mark at 60% of the tile, inside the maskable
-safe zone.
+The smithy mark is a forge flame: one solid shape in one colour (`currentColor`; the ember accent
+elsewhere), a teardrop body with a side lick on the left and one inner tongue cut out, with no
+gradients and no circles. It is drawn twice: on a 24 grid for the app (`Flame` in
+`components/icons.tsx`) and on its own 16 grid for the favicon, which fills the box edge to edge with
+no tile behind it (ember `#c2410c`, `#f2762e` under a dark browser theme). The PNG app icons are the
+24-grid flame at 60% of a `#141415` tile, inside the maskable safe zone. The TUI draws the same
+flame in pixels (`kit.BigPlate`) in the accent colour.
 
 ## Agent marks
 

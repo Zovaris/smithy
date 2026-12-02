@@ -34,9 +34,9 @@ export const I = ({ n, sm, class: c }: { n: keyof typeof P | string; sm?: boolea
   </svg>
 );
 
-export const Anvil = () => (
+export const Flame = () => (
   <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M1 6H23V10H18V14H20V16H21V19H15V17H12V19H6V16H7V14H9V10H7Z" fill="currentColor" />
+    <path d="M13 1C14 5.5 19.5 8.5 20 14C20.5 19 17 23 12 23C7 23 3.5 19.5 4 14.5C4.4 11.5 6 9.5 8 8C8 10.5 9 12 10.5 12.5C10 8.5 10.8 4.5 13 1ZM12.2 13.5C14.2 15.6 15.4 17 15 19.2C14.7 20.8 13.5 21.5 12 21.5C10.4 21.5 9.2 20.4 9.4 18.7C9.6 16.9 11 15.3 12.2 13.5Z" fill="currentColor" fill-rule="evenodd" />
   </svg>
 );
 
