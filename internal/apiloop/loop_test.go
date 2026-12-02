@@ -63,7 +63,7 @@ func TestRunAnswersWithoutTools(t *testing.T) {
 type echoTools struct{ deny string }
 
 func (e echoTools) Specs() []ToolSpec { return []ToolSpec{{Name: "echo"}, {Name: "rm"}} }
-func (e echoTools) Permit(c ToolCall) (bool, string) {
+func (e echoTools) Permit(_ context.Context, c ToolCall) (bool, string) {
 	if c.Name == e.deny {
 		return false, "not allowed"
 	}

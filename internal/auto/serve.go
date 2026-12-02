@@ -671,8 +671,6 @@ type View func(done <-chan struct{}, sv *Server, logs <-chan string) error
 type Hooks struct {
 	Tap     func(line string)
 	Started func(sv *Server) (stop func(), err error)
-	// Ctx, when set, is the loop's parent context: cancelling it stops serve like a signal does.
-	Ctx context.Context
 	// Quiet drops the plain log lines printed when there is no view (an in-process daemon under a TUI).
 	Quiet bool
 }
@@ -680,11 +678,12 @@ type Hooks struct {
 // ServeMain runs `smithy auto serve`. view is used when stdout is a terminal; otherwise (or with
 // a nil view) each event is one plain line.
 func ServeMain(args []string, view View) int {
-	return ServeMainHooks("smithy auto serve", args, view, Hooks{})
+	return ServeMainHooks(context.Background(), "smithy auto serve", args, view, Hooks{})
 }
 
-// ServeMainHooks is ServeMain under another command name, with hooks.
-func ServeMainHooks(name string, args []string, view View, h Hooks) int {
+// ServeMainHooks is ServeMain under another command name, with hooks. Cancelling ctx stops serve
+// like a signal does.
+func ServeMainHooks(parent context.Context, name string, args []string, view View, h Hooks) int {
 	var o ServeOptions
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; a {
@@ -739,10 +738,6 @@ func ServeMainHooks(name string, args []string, view View, h Hooks) int {
 		case logs <- l:
 		default:
 		}
-	}
-	parent := h.Ctx
-	if parent == nil {
-		parent = context.Background()
 	}
 	ctx, cancel := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 	defer cancel()

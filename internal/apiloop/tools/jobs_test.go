@@ -94,7 +94,7 @@ func TestShellMovesToABackgroundJob(t *testing.T) {
 	if err != nil || !strings.Contains(out, "background task j2") || !strings.Contains(out, "early") || time.Since(start) > 400*time.Millisecond {
 		t.Fatalf("slow: %q %v after %s", out, err, time.Since(start))
 	}
-	if ok, why := s.Permit(call("job", map[string]any{"id": "j2"})); !ok {
+	if ok, why := s.Permit(context.Background(), call("job", map[string]any{"id": "j2"})); !ok {
 		t.Fatalf("job tool: %s", why)
 	}
 	out, err = s.Call(ctx, call("job", map[string]any{"id": "j2", "wait": 5}))

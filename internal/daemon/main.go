@@ -176,7 +176,7 @@ func Main(args []string, view auto.View) int {
 		fmt.Println(i.PID, i.URL())
 		return 0
 	}
-	return foreground(runOpts{name: "smithy daemon", port: f.port, args: rest, view: view, idle: f.idle, writeInfo: true, demo: f.demo})
+	return foreground(context.Background(), runOpts{name: "smithy daemon", port: f.port, args: rest, view: view, idle: f.idle, writeInfo: true, demo: f.demo})
 }
 
 // ConfigIdle is daemon.idle_exit (default 30m).
@@ -197,7 +197,7 @@ func ConfigPort() (int, error) {
 // no daemon.json (other clients never find it) and no log lines on stdout. ready gets its
 // address once it listens; the return is serve's exit code.
 func Standalone(ctx context.Context, ready func(Info)) int {
-	return foreground(runOpts{name: "smithy --standalone", port: 0, ctx: ctx, quiet: true, ready: ready})
+	return foreground(ctx, runOpts{name: "smithy --standalone", port: 0, quiet: true, ready: ready})
 }
 
 // ServeOrAttach is `smithy auto serve` in the harness build: it attaches to a running daemon,
@@ -218,7 +218,7 @@ func ServeOrAttach(args []string, view auto.View) int {
 		fmt.Fprintln(os.Stderr, "smithy auto serve: daemon.port takes a port number")
 		return 2
 	}
-	return foreground(runOpts{name: "smithy auto serve", port: port, args: args, view: view, writeInfo: true})
+	return foreground(context.Background(), runOpts{name: "smithy auto serve", port: port, args: args, view: view, writeInfo: true})
 }
 
 type runOpts struct {
@@ -227,7 +227,6 @@ type runOpts struct {
 	args  []string
 	view  auto.View
 	idle  time.Duration // 0: never exit when idle
-	ctx   context.Context
 	quiet bool
 	// writeInfo publishes ~/.smithy/daemon.json so bare smithy, chat and web find this daemon.
 	writeInfo bool
@@ -247,7 +246,7 @@ func waitBounded(wg *sync.WaitGroup, d time.Duration) bool {
 	}
 }
 
-func foreground(o runOpts) int {
+func foreground(ctx context.Context, o runOpts) int {
 	name, port := o.name, o.port
 	st, err := store.Open(store.DefaultPath())
 	if err != nil {
@@ -322,14 +321,9 @@ func foreground(o runOpts) int {
 		spawn(func() { RunReport(tctx, hub, time.Hour) })
 		spawn(func() { hub.Run(tctx) })
 	}
-	parent := o.ctx
-	if parent == nil {
-		parent = context.Background()
-	}
-	life, quit := context.WithCancel(parent)
+	life, quit := context.WithCancel(ctx)
 	defer quit()
 	h := auto.Hooks{
-		Ctx:   life,
 		Quiet: o.quiet,
 		Tap:   func(l string) { _, _ = api.Append("log", "", map[string]string{"line": l}) },
 		Started: func(sv *auto.Server) (func(), error) {
@@ -398,7 +392,7 @@ func foreground(o runOpts) int {
 			}, nil
 		},
 	}
-	return auto.ServeMainHooks(name, o.args, o.view, h)
+	return auto.ServeMainHooks(life, name, o.args, o.view, h)
 }
 
 // StartBackground starts `smithy daemon` detached (log in ~/.smithy/daemon.log) and returns its

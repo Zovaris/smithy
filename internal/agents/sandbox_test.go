@@ -1,6 +1,7 @@
 package agents
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -41,7 +42,7 @@ func TestAPIReadOnlyOffersOnlyReadTools(t *testing.T) {
 	}
 	set := mustAPITools(t, Options{Cwd: t.TempDir(), ReadOnly: true}, "gpt-5")
 	for _, c := range []string{"write", "edit", "shell", "apply_patch", "fetch"} {
-		if ok, _ := set.Permit(apiloop.ToolCall{Name: c, Args: []byte(`{"path":"a","command":"git status","url":"https://github.com/"}`)}); ok {
+		if ok, _ := set.Permit(context.Background(), apiloop.ToolCall{Name: c, Args: []byte(`{"path":"a","command":"git status","url":"https://github.com/"}`)}); ok {
 			t.Errorf("%s permitted in a read-only run", c)
 		}
 	}

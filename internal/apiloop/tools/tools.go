@@ -167,7 +167,7 @@ func parse(c apiloop.ToolCall) (args, error) {
 }
 
 // Permit checks c against the deny rules, then the allow rules.
-func (s *Set) Permit(c apiloop.ToolCall) (bool, string) {
+func (s *Set) Permit(_ context.Context, c apiloop.ToolCall) (bool, string) {
 	a, err := parse(c)
 	if err != nil {
 		return false, err.Error()

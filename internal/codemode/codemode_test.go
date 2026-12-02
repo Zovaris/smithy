@@ -28,7 +28,7 @@ func (f *fakeTools) Specs() []apiloop.ToolSpec {
 	}
 }
 
-func (f *fakeTools) Permit(c apiloop.ToolCall) (bool, string) {
+func (f *fakeTools) Permit(_ context.Context, c apiloop.ToolCall) (bool, string) {
 	if c.Name == f.deny {
 		return false, "denied by profile"
 	}
@@ -169,10 +169,10 @@ func TestBadArgs(t *testing.T) {
 func TestOtherCallsPassThrough(t *testing.T) {
 	f := &fakeTools{deny: "delete_repo"}
 	w := Wrap(f, Limits{})
-	if ok, _ := w.Permit(apiloop.ToolCall{Name: "delete_repo"}); ok {
+	if ok, _ := w.Permit(context.Background(), apiloop.ToolCall{Name: "delete_repo"}); ok {
 		t.Error("inner deny lost")
 	}
-	if ok, _ := w.Permit(apiloop.ToolCall{Name: ToolName}); !ok {
+	if ok, _ := w.Permit(context.Background(), apiloop.ToolCall{Name: ToolName}); !ok {
 		t.Error("run_code should be permitted; its inner calls are checked")
 	}
 	if _, err := w.Call(context.Background(), apiloop.ToolCall{Name: "search_issues", Args: json.RawMessage(`{"query":"q"}`)}); err != nil || len(f.calls) != 1 {
