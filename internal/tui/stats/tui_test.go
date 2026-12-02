@@ -820,3 +820,18 @@ func TestTabBarNarrow(t *testing.T) {
 		}
 	}
 }
+
+func TestTruncateTitleFirst(t *testing.T) {
+	for w, want := range map[int]string{130: "cycle 41 is not current", 170: "project Mobile is filtered out"} {
+		m := demo(t, w, 45)
+		m.view = vIncoming
+		if out := ansi.Strip(m.render()); !strings.Contains(out, want) {
+			t.Fatalf("Ignored lost its reason at %d cols:\n%s", w, out)
+		}
+	}
+	m := demo(t, 90, 40)
+	m.view = vNeeds
+	if out := ansi.Strip(m.render()); !strings.Contains(out, "→ yes, 3 tries") {
+		t.Fatalf("Needs you lost the answer at 90 cols:\n%s", out)
+	}
+}
