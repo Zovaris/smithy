@@ -754,12 +754,12 @@ func TestPillBadgeInside(t *testing.T) {
 	m := demo(t, 160, 48)
 	m.view = vNeeds
 	n := len(m.rows(vNeeds))
-	if l := m.tabLabel(vNeeds); !strings.HasSuffix(l, fmt.Sprintf("%d ", n)) || !strings.HasPrefix(l, " 4 Needs you") {
+	if l := m.tabLabel(vNeeds); !strings.HasSuffix(l, fmt.Sprintf("%d ", n)) || !strings.HasPrefix(l, " 4 Decisions") {
 		t.Fatalf("pill = %q", l)
 	}
 	_, tabY, _, _ := m.frame()
 	bar := strings.Split(ansi.Strip(m.render()), "\n")[tabY]
-	if !strings.Contains(bar, fmt.Sprintf(" 4 Needs you ? %d   5 Done", n)) {
+	if !strings.Contains(bar, fmt.Sprintf(" 4 Decisions ? %d   5 Done", n)) {
 		t.Fatalf("tab bar = %q", bar)
 	}
 }
