@@ -115,3 +115,13 @@ func TestModalsUseTheRoomOfAWideTerminal(t *testing.T) {
 		t.Fatalf("100 columns keep the 88-column box: %d", bw)
 	}
 }
+
+func TestPaneTitleKeepsTheStateOfALongTitle(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.sessions = []chatSession{{id: "s-1", title: strings.Repeat("a long session title ", 6), state: "failed"}}
+	row := ansi.Strip(m.paneTitle("s-1", "ctrl+]", true, 60))
+	if !strings.Contains(row, "…") || !strings.Contains(row, "failed") || ansi.StringWidth(row) != 60 {
+		t.Fatalf("pane title %q (%d cells)", row, ansi.StringWidth(row))
+	}
+}
