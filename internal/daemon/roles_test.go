@@ -136,3 +136,48 @@ func TestMainRoleStartsSessionsAndRecordsAFallback(t *testing.T) {
 		t.Errorf("a session started with a named agent follows no role: %d %v", code, m)
 	}
 }
+
+func TestBtwChain(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	s := Session{Agent: "claude", Model: "opus"}
+	for conf, want := range map[string]string{
+		`{}`:                                   "claude:haiku",
+		`{"btw":{"model":"codex:gpt-5-mini"}}`: "codex:gpt-5-mini",
+		`{"roles":{"btw":"pi:x,session"},"btw":{"model":"codex:gpt-5-mini"}}`: "pi:x,claude:haiku",
+	} {
+		os.WriteFile(cfg, []byte(conf), 0o600)
+		if got := roles.Format(btwChain(s)); got != want {
+			t.Errorf("%s: btw chain = %q, want %q", conf, got, want)
+		}
+	}
+	os.WriteFile(cfg, []byte(`{"roles":{"btw":"session"}}`), 0o600)
+	if got := roles.Format(btwChain(Session{Agent: "claude", Model: "opus", Provider: "mygw"})); got != "mygw:haiku" {
+		t.Errorf("session on a provider stays on it: %q", got)
+	}
+}
+
+func TestBtwFallsBackAlongItsChain(t *testing.T) {
+	sv, url, _ := sessionTest(t, func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) { return "ok", nil })
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	os.WriteFile(cfg, []byte(`{"roles":{"btw":"codex:gpt-x,acp:agy"}}`), 0o600)
+	t.Setenv("SMITHY_CONFIG", cfg)
+	code, m := post(t, url+"/v1/sessions", `{"agent":"claude","dir":"`+t.TempDir()+`","message":"hi"}`)
+	if code != 201 {
+		t.Fatal(code)
+	}
+	id := m["id"].(string)
+	waitStatus(t, sv, id, StatusDone)
+	r, _ := limitRunner(t, "codex:gpt-x")
+	sv.Runners = func(agent, model, dir, sdir string) (Runner, error) {
+		return &cliRunner{exe: r.exe, agent: agent, model: model, dir: dir, sdir: sdir}, nil
+	}
+	a, err := sv.Btw(id, "what now?", true)
+	if err != nil || a.Error != "" || !strings.Contains(a.Answer, "answer from agy") {
+		t.Fatalf("answer = %+v %v", a, err)
+	}
+	if !strings.Contains(strings.Join(kinds(t, sv, id), " "), KindSessionNotice) {
+		t.Error("the btw fallback is not noted in the session")
+	}
+}
