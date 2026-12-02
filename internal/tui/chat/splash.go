@@ -28,7 +28,7 @@ const (
 type splashMsg struct{}
 
 func splashTick() tea.Cmd {
-	return tea.Tick(time.Second/kit.Fps, func(time.Time) tea.Msg { return splashMsg{} })
+	return tick(time.Second/kit.Fps, func(time.Time) tea.Msg { return splashMsg{} })
 }
 
 // splashWanted reports whether the entry animation may play: on a terminal with color and

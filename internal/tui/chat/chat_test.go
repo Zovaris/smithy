@@ -4,7 +4,6 @@ package chat
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 
@@ -116,13 +115,22 @@ func BenchmarkChatView10k(b *testing.B) {
 	}
 }
 
+// TestChatView10kFast checks the transcript is virtualized by the work a frame does, not the
+// time it takes (which depends on machine load): a frame of a 10k-message chat allocates about
+// as much as one of a 100-message chat. BenchmarkChatView10k measures the real time.
 func TestChatView10kFast(t *testing.T) {
-	limit := int64(5_000_000)
-	if os.Getenv("CI") != "" {
-		limit = 25_000_000 // shared runners are noisy; still catches a non-virtualized transcript
+	allocs := func(n int) float64 {
+		m := newChatTest(n)
+		m.width, m.height = 120, 50
+		i := 0
+		return testing.AllocsPerRun(50, func() {
+			m.offset = (i * 7) % (2 * n)
+			i++
+			m.View()
+		})
 	}
-	r := testing.Benchmark(BenchmarkChatView10k)
-	if ns := r.NsPerOp(); ns > limit {
-		t.Fatalf("a frame of a 10k-message chat took %dns, want < %dns", ns, limit)
+	small, big := allocs(100), allocs(10000)
+	if big > 2*small {
+		t.Fatalf("a frame of a 10k-message chat made %.0f allocations, of a 100-message one %.0f: the transcript is not virtualized", big, small)
 	}
 }
