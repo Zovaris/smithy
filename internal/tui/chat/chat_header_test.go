@@ -3,6 +3,7 @@
 package chat
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"strings"
 	"testing"
 	"time"
@@ -127,6 +128,8 @@ func TestClockTicksOncePerMinute(t *testing.T) {
 	if d := untilMinute(at); d != 18*time.Second {
 		t.Fatalf("next tick in %v, want 18s", d)
 	}
+	defer func(f func(time.Duration, func(time.Time) tea.Msg) tea.Cmd) { tick = f }(tick)
+	tick = tea.Tick
 	m := headerTest()
 	if _, cmd := m.Update(clockMsg{}); cmd == nil {
 		t.Fatal("the clock stops after one tick")
