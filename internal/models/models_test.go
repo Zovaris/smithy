@@ -82,7 +82,9 @@ func TestClaudeSkipsADatedSnapshotOfAListedID(t *testing.T) {
 func TestCursorSaysWhenItsCommandListsNothing(t *testing.T) {
 	t.Parallel()
 	d := deps(t)
-	d.Output = func(context.Context, ...string) ([]byte, error) { return []byte("Available models:\n  * other (default)\n"), nil }
+	d.Output = func(context.Context, ...string) ([]byte, error) {
+		return []byte("Available models:\n  * other (default)\n"), nil
+	}
 	if _, err := Discover(context.Background(), d, "cursor"); err == nil || !strings.Contains(err.Error(), "agent models listed no models") {
 		t.Fatalf("err %v", err)
 	}
