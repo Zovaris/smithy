@@ -1,0 +1,7 @@
+.runb { position: relative; }
+.runb-acts { position: absolute; top: 4px; right: 76px; display: flex; gap: 2px; }
+.runb-hover { opacity: 0; transition: opacity 120ms ease-out; }
+.runb:hover .runb-hover, .runb:focus-within .runb-hover, .runb-hover[aria-pressed="true"] { opacity: 1; }
+.runb-edit { display: block; width: 100%; box-sizing: border-box; padding: 40px 16px 12px; font: 12px/1.7 var(--sph-font-mono); color: var(--sph-text); background: var(--sph-surface); border: 1px solid var(--sph-focus); border-radius: var(--sph-radius-md); resize: vertical; }
+.runb-note { margin: 4px 0 0; font-size: 12px; }
+@media (hover: none) { .runb-hover { opacity: 1; } }
