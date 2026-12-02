@@ -301,6 +301,25 @@ func (c *Client) Shell(ctx context.Context, id, cmd string) (ShellRun, error) {
 	return r, err
 }
 
+// Jobs is GET /v1/jobs: the background tasks, newest first, without their output.
+func (c *Client) Jobs(ctx context.Context) ([]Job, error) {
+	var js []Job
+	err := c.call(ctx, "GET", "/v1/jobs", nil, &js)
+	return js, err
+}
+
+// Job is GET /v1/jobs/{id}: one background task with its output.
+func (c *Client) Job(ctx context.Context, id string) (Job, error) {
+	var j Job
+	err := c.call(ctx, "GET", "/v1/jobs/"+url.PathEscape(id), nil, &j)
+	return j, err
+}
+
+// StopJob is POST /v1/jobs/{id}/stop.
+func (c *Client) StopJob(ctx context.Context, id string) error {
+	return c.call(ctx, "POST", "/v1/jobs/"+url.PathEscape(id)+"/stop", map[string]string{}, nil)
+}
+
 // StopSession is POST /v1/sessions/{id}/stop.
 func (c *Client) StopSession(ctx context.Context, id string) error {
 	return c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/stop", map[string]string{}, nil)
