@@ -5,6 +5,7 @@
 // useLive; the actions below call the sessions and decisions API.
 import { useEffect, useState } from "preact/hooks";
 import { api, liveURL } from "./auth";
+import { get, getJSON, send } from "./client";
 import { apply, empty, type Ev, type Model } from "./model";
 import { blank, fold, seed, setNames, type Sess, type Store } from "./store";
 import { setEffortRules } from "./parity";
@@ -36,8 +37,23 @@ function push(e: Ev) {
   if (!frame) frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : (setTimeout(flush, 16) as unknown as number);
 }
 
+// watch runs f when the daemon says topic changed (a live topic, ADR 0018); the transport that
+// loads attaches it (socket.ts: on the topic, a burst coalesced; sse.ts: every 30 s). It returns
+// the stop function.
+export type W = { t: string; f: () => void; off?: () => void };
+const watches = new Set<W>();
+let attach: ((w: W) => void) | undefined;
+const use = (a: (w: W) => void) => watches.forEach((attach = a));
+
+export function watch(t: string, f: () => void): () => void {
+  const w: W = { t, f };
+  watches.add(w);
+  attach?.(w);
+  return () => (watches.delete(w), w.off?.());
+}
+
 // stream is the SSE fallback, loaded only when the socket is not used.
-const stream = () => import("./sse").then((m) => m.stream(() => cur.store.last, push, (conn, error) => set({ ...cur, conn, error })));
+const stream = () => import("./sse").then((m) => (use(m.poll), m.stream(() => cur.store.last, push, (conn, error) => set({ ...cur, conn, error }))));
 
 // sock is the open live socket, for a lazy screen's own topics; undefined on SSE.
 export let sock: import("./socket").Socket | undefined;
@@ -47,7 +63,7 @@ export let sock: import("./socket").Socket | undefined;
 function socket(): boolean {
   const url = liveURL();
   if (!url || typeof WebSocket !== "function" || /[?&]transport=sse\b/.test(location.search)) return false;
-  import("./socket").then(({ connect }) => {
+  import("./socket").then(({ connect, watcher }) => {
     const s = (sock = connect(url, {
       onState: (up) => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" }),
       onDown: () => {
@@ -57,6 +73,7 @@ function socket(): boolean {
         stream();
       },
     }));
+    use(watcher(s));
     s.on("events", (m) => {
       if (m.method === "batch") (m.data as Ev[]).forEach(push);
       else if (m.data) push(m.data as Ev);
@@ -66,7 +83,7 @@ function socket(): boolean {
 }
 
 export async function loadSetup(): Promise<Setup | null> {
-  const s = await api("/v1/setup").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const s = await getJSON<Setup>("/v1/setup").catch(() => null);
   if (s) {
     setEffortRules(s.effort);
     setNames(s.agents ?? []);
@@ -78,11 +95,8 @@ export async function loadSetup(): Promise<Setup | null> {
 export function start() {
   if (started) return;
   started = true;
-  api("/v1/state")
-    .then((r) => (r.ok ? r.json() : null))
-    .then((st: { pending?: { id: string; question: string; options?: string[]; asked?: string }[]; serve?: { host?: string } } | null) => {
-      if (st?.pending) set({ ...cur, store: seed(cur.store, st.pending) });
-    })
+  get("/v1/state")
+    .then((st) => set({ ...cur, store: seed(cur.store, st.pending ?? []) }))
     .catch(() => {});
   loadSetup();
   if (!socket()) stream();
@@ -100,17 +114,10 @@ export function useLive(): Live {
   return l;
 }
 
-async function call(method: string, path: string, body: unknown): Promise<any> {
-  const r = await api(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-  return j;
-}
-
-export const startSession = (b: { agent: string; model: string; effort?: string; dir: string; message: string }): Promise<Sess> => call("POST", "/v1/sessions", b);
-export const sendMessage = (id: string, text: string) => call("POST", `/v1/sessions/${encodeURIComponent(id)}/messages`, { text });
-export const archiveSession = (id: string, archived: boolean) => call("PUT", `/v1/sessions/${encodeURIComponent(id)}/archive`, { archived });
-export const stopSession = (id: string) => call("POST", `/v1/sessions/${encodeURIComponent(id)}/stop`, {});
+export const startSession = (b: { agent: string; model: string; effort?: string; dir: string; message: string }): Promise<Sess> => send<Sess>("POST", "/v1/sessions", b);
+export const sendMessage = (id: string, text: string) => send("POST", `/v1/sessions/${encodeURIComponent(id)}/messages`, { text });
+export const archiveSession = (id: string, archived: boolean) => send("PUT", `/v1/sessions/${encodeURIComponent(id)}/archive`, { archived });
+export const stopSession = (id: string) => send("POST", `/v1/sessions/${encodeURIComponent(id)}/stop`, {});
 
 // decide answers a decision; the daemon keeps the first answer, so a 409 is not an error here.
 export async function decide(id: string, answer: string): Promise<string> {
