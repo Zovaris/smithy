@@ -44,12 +44,13 @@ func capture(t *testing.T, f func() int) (rc int, stdout, stderr string) {
 	so, se := os.Stdout, os.Stderr
 	os.Stdout, os.Stderr = ow, ew
 	var bo, be bytes.Buffer
-	done := make(chan struct{})
-	go func() { io.Copy(&bo, or); close(done) }()
-	go func() { io.Copy(&be, er) }()
+	done := make(chan struct{}, 2)
+	go func() { io.Copy(&bo, or); done <- struct{}{} }()
+	go func() { io.Copy(&be, er); done <- struct{}{} }()
 	rc = f()
 	ow.Close()
 	ew.Close()
+	<-done
 	<-done
 	os.Stdout, os.Stderr = so, se
 	return rc, bo.String(), be.String()
