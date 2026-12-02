@@ -114,14 +114,11 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .composer textarea::placeholder { color: var(--t-text-3); }
 .hints { display: none; gap: 6px; align-items: center; color: var(--t-text-3); font-size: 12px; }
 .composer .row { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.composer .sph-notice { margin-top: 6px; }
 .cmts { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 0; font-size: 13px; color: var(--t-text-2); transition: background-color .15s; white-space: nowrap; min-width: 0; }
 .pill:hover, .pill[aria-expanded="true"] { background: var(--t-raised); }
 .pill .hide-s { display: none; }
-.send { width: 28px; height: 28px; border-radius: 0; background: var(--t-primary); color: var(--t-on-primary); display: grid; place-items: center; flex: none; transition: opacity .15s, transform .1s; }
-.send:active { transform: scale(.96); }
-.send:disabled { opacity: .35; cursor: default; }
-.send.stop { background: var(--t-card); color: var(--t-text); border: 1px solid var(--t-line-strong); }
 .menu { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); max-width: calc(var(--w-content) - 16px); margin: 0 auto; background: var(--t-card); border: 1px solid var(--t-line-strong); border-radius: 0; box-shadow: var(--sph-shadow-popover); padding: 6px; max-height: 320px; overflow: auto; z-index: 4; }
 .menu button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 0; font-size: 13px; }
 .menu button[aria-selected="true"], .menu button:hover { background: var(--t-raised); }
@@ -285,7 +282,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .gate { max-width: 520px; margin: 20dvh auto 0; padding: 0 16px; }
 .gate .sph-empty-state { padding-block: 16px; }
 .gate .sph-empty-state__icon { display: none; }
-.grp h4 .sph-button { height: 20px; padding: 0 6px; font-size: 12px; }
+.grp h4 .sph-button.lnk { height: 20px; padding: 0 6px; font-size: 12px; }
 .sph-button.pill { gap: 6px; padding: 0 8px; font-size: 13px; font-weight: 400; min-width: 0; }
 
 @media (min-width: 720px) {
@@ -306,15 +303,15 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
   .scrim.for-side { display: none; }
 }
 /* Panel toggles: a mirrored pair at the outer ends of the header (left sidebar ⌥[, side panel ⌥]). */
-.side-toggle { display: none; margin-left: -8px; }
-.rail-toggle { display: none; transform: scaleX(-1); margin-right: -8px; }
-@media (min-width: 1024px) { .side-toggle { display: inline-grid; } }
+.meta-bar .side-toggle { display: none; margin-left: -8px; }
+.meta-bar .rail-toggle { display: none; transform: scaleX(-1); margin-right: -8px; }
+@media (min-width: 1024px) { .meta-bar .side-toggle { display: inline-grid; } }
 @media (min-width: 1280px) {
   .app.with-rail { grid-template-columns: 264px minmax(0, 1fr) 352px; }
   .app.with-rail.collapsed { grid-template-columns: 0 minmax(0, 1fr) 352px; }
   .with-rail .rail { display: flex; flex-direction: column; gap: 24px; padding: 16px; border-left: 1px solid var(--t-line); overflow: auto; background: var(--t-side); }
   .with-rail .rail-btn { display: none; }
-  .rail-toggle { display: inline-grid; }
+  .meta-bar .rail-toggle { display: inline-grid; }
 }
 @media (hover: none) { .tool summary:hover, .pill:hover, .icon:hover, .sess:hover, .file:hover { background: none; } }
 @media (prefers-reduced-motion: reduce) {
@@ -338,8 +335,9 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .sessrow + .sessrow { margin-top: 2px; }
 /* Archive: a small icon button over the row's right edge, shown on hover or keyboard focus; in the
    compact layout it takes the age's place (the age hides, nothing moves). Always shown on touch. */
-.arch { position: absolute; right: 6px; bottom: 7px; width: 22px; height: 22px; color: var(--t-text-3); opacity: 0; }
-.arch:hover { background: var(--t-raised); color: var(--t-text); }
+/* Overrides of Sephiro classes carry an extra class: a lazy screen loads the same Sephiro CSS again, later. */
+.sessrow .arch { position: absolute; right: 6px; bottom: 7px; width: 22px; height: 22px; color: var(--t-text-3); opacity: 0; }
+.sessrow .arch:hover { background: var(--t-raised); color: var(--t-text); }
 .sessrow:hover .arch, .sessrow:focus-within .arch { opacity: 1; }
 .compact .sessrow:hover .age, .compact .sessrow:focus-within .age { visibility: hidden; }
 @media (hover: none) { .sessrow .arch { opacity: 1; } .compact .sessrow .age { visibility: hidden; } }

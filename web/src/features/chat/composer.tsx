@@ -2,7 +2,18 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { suggest, type Cmd } from "../../lib/commands";
 import { effortSuggest, intent, withImages } from "../../lib/parity";
+import { Badge } from "@zovaris/sephiro/badge";
+import { Button } from "@zovaris/sephiro/button";
 import { Icon } from "@zovaris/sephiro/icon";
+import { IconButton } from "@zovaris/sephiro/icon-button";
+import { Kbd } from "@zovaris/sephiro/kbd";
+import { Notice } from "@zovaris/sephiro/notice";
+import "@zovaris/sephiro/css/badge.css";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/icon.css";
+import "@zovaris/sephiro/css/icon-button.css";
+import "@zovaris/sephiro/css/kbd.css";
+import "@zovaris/sephiro/css/notice.css";
 
 type Props = {
   placeholder: string;
@@ -189,10 +200,9 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
         {!!imgs.length && (
           <div class="cmts">
             {imgs.map((p, i) => (
-              <span class="tag" title={p}>
-                <Icon name="file" />image {i + 1}
-                <button class="icon s" aria-label={"Remove image " + (i + 1)} onClick={() => setImgs(imgs.filter((x) => x !== p))}>×</button>
-              </span>
+              <Badge size="md" title={p} removeLabel={"Remove image " + (i + 1)} onRemove={() => setImgs(imgs.filter((x) => x !== p))}>
+                <Icon name="file" size={14} />image {i + 1}
+              </Badge>
             ))}
           </div>
         )}
@@ -212,25 +222,22 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
         <div class="row">
           {pills}
           {!!skills.length && (
-            <button class="pill" aria-haspopup="listbox" aria-expanded={menu === "skills"} onClick={() => setMenu(menu ? "" : "skills")}>
+            <Button variant="quiet" size="sm" className="pill" aria-haspopup="listbox" aria-expanded={menu === "skills"} onClick={() => setMenu(menu ? "" : "skills")}>
               <Icon name="layers" />
               <span class="hide-s">Skills</span>
-            </button>
+            </Button>
           )}
           <span class="sp" />
           {tele && <span class="tele mono" title="context used of the window · cache hit rate">{tele}</span>}
-          <span class="hints" aria-hidden="true"><kbd>/</kbd> commands{onShell && <> · <kbd>!</kbd> shell</>}</span>
+          <span class="hints" aria-hidden="true"><Kbd keys="/" /> commands{onShell && <> · <Kbd keys="!" /> shell</>}</span>
           {working && onStop && !text.trim() ? (
-            <button class="send stop" aria-label="Stop" title="Stop (esc)" onClick={onStop}>
-              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" fill="currentColor" stroke="none" /></svg>
-            </button>
+            <IconButton variant="outline" size="sm" className="send" label="Stop" title="Stop (esc)" onClick={onStop}
+              icon={<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" fill="currentColor" stroke="none" /></svg>} />
           ) : (
-            <button class="send" aria-label="Send" disabled={(!text.trim() && !imgs.length) || busy || !canSend} onClick={submit}>
-              <Icon name="up" />
-            </button>
+            <IconButton variant="solid" size="sm" className="send" label="Send" disabled={(!text.trim() && !imgs.length) || busy || !canSend} onClick={submit} icon={<Icon name="up" />} />
           )}
         </div>
-        {err && <p class="err" role="alert">{err}</p>}
+        {err && <Notice variant="danger" className="composer-err">{err}</Notice>}
       </div>
     </div>
   );

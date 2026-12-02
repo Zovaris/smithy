@@ -54,7 +54,7 @@ describe("archive button", () => {
     expect(app).toMatch(/\.sessrow:hover \.arch, \.sessrow:focus-within \.arch \{[^}]*opacity: 1/);
     expect(app).toMatch(/\.compact \.sessrow:hover \.age, \.compact \.sessrow:focus-within \.age \{ visibility: hidden; \}/);
     expect(app).toMatch(/@media \(hover: none\) \{[^}]*\.sessrow \.arch \{[^}]*opacity: 1/);
-    expect(rule(".arch:hover")).toContain("var(--t-raised)");
+    expect(rule(".sessrow .arch:hover")).toContain("var(--t-raised)");
   });
   it("offers Undo in a toast after archiving", () => {
     expect(main).toContain('notifyUndo("Archived"');
@@ -69,7 +69,7 @@ describe("panel toggles", () => {
     expect(bar.lastIndexOf("rail-toggle")).toBeGreaterThan(bar.indexOf("clock"));
     expect(main).toContain('aria-keyshortcuts="Alt+["');
     expect(main).toContain('aria-keyshortcuts="Alt+]"');
-    expect(rule(".rail-toggle")).toContain("scaleX(-1)");
+    expect(rule(".meta-bar .rail-toggle")).toContain("scaleX(-1)");
   });
   it("keep the layout choice out of the sidebar footer", () => {
     const foot = main.slice(main.indexOf("const foot ="), main.indexOf("const head ="));

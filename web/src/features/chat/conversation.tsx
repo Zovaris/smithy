@@ -2,6 +2,9 @@ import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { Icon } from "@zovaris/sephiro/icon";
+import { Notice } from "@zovaris/sephiro/notice";
+import "@zovaris/sephiro/css/icon.css";
+import "@zovaris/sephiro/css/notice.css";
 import { toolIcon } from "../../components/icons";
 import { prose, agentName, argLine, initials, type Dec, type Item, type Sess, type Tool } from "../../lib/store";
 import { Md } from "../../components/md";
@@ -102,7 +105,7 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
           </div>
         )}
         {s.status === "failed" && s.detail && (
-          <p class="err" role="alert">The turn failed: {s.detail}</p>
+          <Notice variant="danger">The turn failed: {s.detail}</Notice>
         )}
       </div>
     </div>

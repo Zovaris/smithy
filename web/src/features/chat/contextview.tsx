@@ -1,5 +1,7 @@
 import { Dialog } from "@zovaris/sephiro/dialog";
+import { MetadataList } from "@zovaris/sephiro/metadata-list";
 import "@zovaris/sephiro/css/dialog.css";
+import "@zovaris/sephiro/css/metadata-list.css";
 import { hit, kilo, pct, type Ctx, type Report } from "../../lib/context";
 import { rows } from "../../lib/ctxparts";
 import type { Cache } from "../../lib/store";
@@ -27,8 +29,12 @@ export default function ContextView({ c, cache, report, onClose }: { c?: Ctx; ca
                 {!list.length && <span class="free" style={{ flexGrow: Math.max(0, w - used) }} />}
               </div>
             )}
-            {report.model && <div class="kv"><span class="t3">Model</span><span class="mono">{report.model}</span></div>}
-            {h != null && <div class="kv"><span class="t3">Cache hit</span><span class="mono">{h}%</span></div>}
+            {(report.model || h != null) && (
+              <MetadataList size="sm" items={[
+                ...(report.model ? [{ label: "Model", value: <span class="mono">{report.model}</span> }] : []),
+                ...(h != null ? [{ label: "Cache hit", value: <span class="mono">{h}%</span> }] : []),
+              ]} />
+            )}
             {!!list.length && (
               <table>
                 <caption>Prompt contents{est || report.estimated ? " (estimated)" : " (categories estimated)"}</caption>
