@@ -140,3 +140,13 @@ func TestRepeatedNotesCollapseIntoOneRow(t *testing.T) {
 		t.Fatalf("repeated notes:\n%s", out)
 	}
 }
+
+func TestSettingsLabelsUseTheRoomTheyHave(t *testing.T) {
+	t.Parallel()
+	if n := configNameW(110, false); n < 40 {
+		t.Fatalf("a 110-column settings box cuts labels at %d cells", n)
+	}
+	if n := configNameW(60, false); n != 24 {
+		t.Fatalf("a narrow box keeps 24 cells for the label: %d", n)
+	}
+}
