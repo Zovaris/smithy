@@ -51,6 +51,7 @@ part above `### Details`.
 - Work panel without polling (TK-125): link events (`session_links`, `session_link`, `session_unlink`) also push the `links` topic, and the Agents page's Work list reloads on it instead of every 15 s.
 - Workflows and Schedules without polling (TK-125): the scheduler reports when a run starts, makes progress or ends (`OnChange`), the daemon pushes the `workflows` topic, and both pages (and an open workflow's live run) reload on it instead of every 10 s and 2 s.
 - `/btw` (TK-126): `POST /v1/sessions/{id}/btw` builds a read-only snapshot (the last 8 messages, `git status --short`, `git diff HEAD --stat`) and runs it on a fresh runner in an empty folder: the cheap tier saved for the agent (`models.<agent>.cheap`), else `haiku` for claude, else the session model, at low effort. API agents call the provider once with no tools; CLI agents run one-shot read-only, and claude with `--tools ''`. The answer goes to the live channel's `btw` topic (or the reply with `"wait":true`, which the TUI and the SSE fallback use); its cost is added to the session's usage. The web sheet is its own chunk, and 7-character asset hashes keep the first load smaller than before (35,035 of 35,328 bytes, was 35,082).
+- Bench without polling (TK-125): a web-started bench run pushes the `bench` topic when it starts, when its log grows (checked on the daemon every 2 s, only while it runs) and when it ends. The Bench page reloads on it instead of every 3 s.
 
 ## v0.26.0 — 2026-12-01
 
