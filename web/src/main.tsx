@@ -207,7 +207,7 @@ function App() {
           e.preventDefault();
           (e.code === "BracketLeft" ? toggleSide : toggleRail)();
         }
-        const p = NAV.find((x) => "Digit" + x.key === e.code);
+        const p = e.shiftKey && NAV.find((x) => "Digit" + x.key === e.code);
         if (p) {
           e.preventDefault();
           go(p.view);

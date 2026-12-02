@@ -21,7 +21,7 @@ export const PAGES: { id: Page; label: string }[] = [
 export const AUTOMATIONS: Page = "workflows";
 
 // The navigation the web and the TUI share (docs/GLOSSARY.md): the same labels, order and groups;
-// key is the web's Alt+<key> jump.
+// key is the web's Alt+Shift+<key> jump (Alt+1 and Alt+2 focus the split panes).
 export type NavId = "sessions" | "decisions" | "board" | "usage" | "bench" | "automations" | "memory" | "settings";
 export type NavItem = { id: NavId; label: string; view: View; key: string };
 const item = (id: NavId, label: string, view: View): Omit<NavItem, "key"> => ({ id, label, view });

@@ -45,6 +45,11 @@ describe("header", () => {
     const panel = readFileSync(new URL("./components/panel.tsx", import.meta.url), "utf8");
     expect(panel).toContain('class="hint tend-mode">{MODES.find((m) => m.id === l.mode)?.title}');
   });
+  it("jumps with Alt+Shift+digit, leaving Alt+1 and Alt+2 to the split panes", () => {
+    expect(main).toContain('const p = e.shiftKey && NAV.find((x) => "Digit" + x.key === e.code);');
+    const panes = readFileSync(new URL("./features/split/panes.tsx", import.meta.url), "utf8");
+    expect(panes).toContain("e.shiftKey ||");
+  });
   it("shows the side panel only in a session", () => {
     expect(main).toContain("const rail = !!s;");
   });

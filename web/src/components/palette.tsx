@@ -26,7 +26,7 @@ export function items(onAction: (a: string) => void, theme = "steel", hash = loc
     { id: "l:left", group: "Layout", icon: "▏", label: "Show or hide the sidebar", shortcut: ["alt", "["], run: () => onAction("panel:left") },
     { id: "l:right", group: "Layout", icon: "▕", label: "Show or hide the side panel", shortcut: ["alt", "]"], run: () => onAction("panel:right") },
     ...(["compact", "full"] as const).map((m) => ({ id: "l:" + m, group: "Layout", icon: pref("sidebar", "compact") === m ? "●" : "○", label: "Sidebar: " + m, run: () => onAction("sidebar:" + m) })),
-    ...NAV.map((p) => ({ id: "p:" + p.id, group: "Go to", icon: "→", label: p.label, shortcut: ["alt", p.key], run: () => go(p.view) })),
+    ...NAV.map((p) => ({ id: "p:" + p.id, group: "Go to", icon: "→", label: p.label, shortcut: ["alt", "shift", p.key], run: () => go(p.view) })),
     ...sessions(l.store).map((s) => ({ id: "s:" + s.id, group: "Sessions", icon: "·", label: s.title, hint: STATUS_WORD[s.status], run: () => go({ name: "session", id: s.id }) })),
     ...(ids.length > 1 ? [{ id: "x:split", group: "Split", icon: "×", label: "Close the focused pane", run: () => show(without(ids, focus.i)) }] : []),
     ...(ids.length ? sessions(l.store).filter((s) => !ids.includes(s.id)).map((s) => ({ id: "o:" + s.id, group: "Split", icon: "◫", label: "Open in split: " + s.title, hint: STATUS_WORD[s.status], run: () => show(other(ids, focus.i, s.id)) })) : []),

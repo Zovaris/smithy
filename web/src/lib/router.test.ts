@@ -45,7 +45,7 @@ describe("navigation", () => {
       ["Configure", ["Settings"]],
     ]);
   });
-  it("numbers the items Alt+1 to Alt+8 in that order", () => {
+  it("numbers the items Alt+Shift+1 to 8 in that order", () => {
     expect(NAV.map((n) => n.key)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
     expect(NAV[0].view).toEqual({ name: "new" });
   });
