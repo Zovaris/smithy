@@ -5,6 +5,8 @@ import "sort"
 // Examples are the shipped example workflows by name. Set dir to a repo checkout before
 // enabling the GitHub ones.
 var Examples = map[string]string{
+	"ship-a-fix": exampleShipFix,
+	"stale-prs":  exampleStalePRs,
 	"dependabot-daily": `{
   "name": "dependabot-daily",
   "description": "Open Dependabot alerts; if any, an agent judges whether to merge and you get its yes/no and why.",
@@ -89,11 +91,6 @@ const exampleShipFix = `{
   ]
 }
 `
-
-func init() {
-	Examples["ship-a-fix"] = exampleShipFix
-	Examples["stale-prs"] = exampleStalePRs
-}
 
 const exampleStalePRs = `{
   "name": "stale-prs",
