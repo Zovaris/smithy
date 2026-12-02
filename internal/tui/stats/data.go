@@ -1,5 +1,6 @@
 // Package stats is `smithy stats`: a live, read-only dashboard of the auto watcher, warden batches,
-// task lists and pending decisions. It reads local files only.
+// task lists and pending decisions. It reads local files, and the questions waiting on you from the
+// running daemon (the same source as smithy chat).
 package stats
 
 import (
@@ -31,6 +32,7 @@ type Snapshot struct {
 	Batches   []Batch
 	Tasks     []TaskList
 	Decisions []string
+	Waiting   []Waiting // questions waiting on you in the running daemon, as smithy chat shows them
 	Worktrees []Worktree
 	Activity  []Event
 	Events    []events.Event // the last 7 days of ~/.smithy/events.jsonl, oldest first
@@ -39,6 +41,13 @@ type Snapshot struct {
 	Repo      string
 	Demo      bool
 	Errors    []string
+}
+
+// Waiting is one question an agent waits on you to answer, as the daemon holds it.
+type Waiting struct {
+	ID, Question, Session string
+	Options               []string
+	Asked                 time.Time
 }
 
 // Worktree is one git worktree of a repo that has batch items.
@@ -116,6 +125,7 @@ var (
 	})
 	decisionsFile    = sync.OnceValue(decisions.File)
 	pendingDecisions = func() ([]string, error) { return decisions.PendingIn(decisionsFile()) }
+	waitingQuestions = daemonWaiting
 )
 
 // Load reads the snapshot from local files; a part that fails to read is left empty and named in Errors.
@@ -219,6 +229,11 @@ func Load(now time.Time) Snapshot {
 	} else {
 		snap.Decisions = d
 	}
+	if w, err := waitingQuestions(); err != nil {
+		snap.Errors = append(snap.Errors, "daemon: "+err.Error())
+	} else {
+		snap.Waiting = w
+	}
 	return sanitize(snap)
 }
 
@@ -296,6 +311,11 @@ func sanitize(s Snapshot) Snapshot {
 	s.Watcher.Team = kit.Clean(s.Watcher.Team)
 	s.Repo = kit.Clean(s.Repo)
 	s.Decisions = cleanAll(s.Decisions)
+	for i := range s.Waiting {
+		d := &s.Waiting[i]
+		d.ID, d.Question, d.Session = kit.Clean(d.ID), kit.Clean(d.Question), kit.Clean(d.Session)
+		d.Options = cleanAll(append([]string(nil), d.Options...))
+	}
 	s.Errors = cleanAll(s.Errors)
 	return s
 }

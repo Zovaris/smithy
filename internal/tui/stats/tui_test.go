@@ -84,7 +84,11 @@ func fixture(t *testing.T) {
 			{Path: "/w/old", Branch: "feat/old", Age: 49 * time.Hour, Dirty: true, Orphan: true, Status: []string{" M main.go"}}}
 	}
 	repoName = func() string { return "smithy" }
-	t.Cleanup(func() { taskDirs, pendingDecisions, scanWorktrees, repoName = oldDirs, oldDec, oldWT, oldRepo })
+	oldWait := waitingQuestions
+	waitingQuestions = func() ([]Waiting, error) { return nil, nil }
+	t.Cleanup(func() {
+		taskDirs, pendingDecisions, scanWorktrees, repoName, waitingQuestions = oldDirs, oldDec, oldWT, oldRepo, oldWait
+	})
 }
 
 func newTest(w, h int, load func(time.Time) Snapshot) Model {
