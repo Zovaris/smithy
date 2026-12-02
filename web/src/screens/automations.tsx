@@ -9,6 +9,7 @@ import { loadProjects, type ProjectList } from "../lib/projects";
 import { go, href, useView, type Tab } from "../lib/router";
 import type { Draft } from "../lib/workflows";
 import { blank } from "./blank";
+import { Spend } from "../components/spend";
 import { lazy, Suspense } from "preact/compat";
 import "./automations.css";
 
@@ -51,7 +52,7 @@ export default function Automations() {
           {tab === "workflows" ? <Workflows /> : <Cron projects={projects} onEdit={open} />}
         </Suspense>
       </Tabs>
-      {draft && <Suspense fallback={null}><NewAutomation draft={draft} projects={projects} onClose={() => setDraft(null)}
+      {draft && <Suspense fallback={null}><NewAutomation draft={draft} projects={projects} aside={<Spend />} onClose={() => setDraft(null)}
         onRan={(s) => { setDraft(null); if (s) navigate(href({ name: "session", id: s })); }}
         onSaved={() => { setDraft(null); go({ name: "automations", tab: "cron" }); }} /></Suspense>}
     </section>

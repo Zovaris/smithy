@@ -42,8 +42,7 @@ export function fromTask(t: TaskInfo & { task: Task }): Draft {
 }
 
 // NewAutomation is the one way to make an automation: a prompt that runs now (kept as a workflow
-// when named) or on a schedule. aside is shown under the prompt (the spend and cap, once that
-// component exists).
+// when named) or on a schedule. aside is shown under the prompt (today's spend and cap).
 export function NewAutomation({ draft, projects, aside, onClose, onRan, onSaved }: {
   draft: Draft; projects: ProjectList | null; aside?: ComponentChildren; onClose: () => void; onRan: (session?: string) => void; onSaved: (name: string) => void;
 }) {

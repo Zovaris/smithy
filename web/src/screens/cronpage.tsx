@@ -18,6 +18,7 @@ import { projectOf, type ProjectList } from "../lib/projects";
 import { loadSchedule, loadCron, removeTask, runNow, runTask, setSchedule, type ScheduleDetail, type CronList, type Draft, type TaskInfo, type Template, runBlock } from "../lib/workflows";
 import { fromTask, fromTemplate, words } from "./newautomation";
 import { Empty } from "../components/empty";
+import { Spend } from "../components/spend";
 import { Results, runHead } from "./workflows";
 import { href, path } from "../lib/router";
 import { navigate } from "wouter-preact/use-hash-location";
@@ -162,7 +163,7 @@ export default function Cron({ projects, onEdit }: { projects: ProjectList | nul
   const on = l.cron.filter((t) => t.enabled).length;
   return (
     <div class="auto-tab" aria-label="Cron">
-      {!!l.cron.length && <p class="hint">{`${on} of ${l.cron.length} on${l.running.length ? `, ${l.running.length} running` : ""}.`}</p>}
+      {!!l.cron.length && <p class="hint">{`${on} of ${l.cron.length} on${l.running.length ? `, ${l.running.length} running` : ""}. `}<Spend /></p>}
       <SegmentedControl ariaLabel="Show" value={tab} onValueChange={setTab} size="sm"
         options={[{ value: "yours", label: `Yours${l.cron.length ? " " + l.cron.length : ""}` }, { value: "templates", label: "Templates" }]} />
       {err && <Notice variant="danger">{err}</Notice>}
