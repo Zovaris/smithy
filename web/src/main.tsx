@@ -311,9 +311,6 @@ function App() {
           <span class="sp" />
           {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span class="mono">{host()}</span></span>}
           {delta("rail-btn")}
-          {s && (s.status === "working" || s.status === "needs_you") && (
-            <Button size="sm" onClick={() => stopSession(s.id).catch(() => {})}>Stop<Kbd keys="esc" variant="ghost" /></Button>
-          )}
           <span class="mono t3 clock" aria-label="Time">{now}</span>
           {rail && (
             <IconButton size="sm" className="rail-toggle" label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (⌥])"}

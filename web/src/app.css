@@ -279,8 +279,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .gate .sph-empty-state { padding-block: 16px; }
 .gate .sph-empty-state__icon { display: none; }
 .grp h4 .sph-button.lnk { height: 20px; padding: 0 6px; font-size: 12px; }
-.row .sph-icon-button.send { width: 24px; height: 24px; margin-left: 4px; }
-.row .send .i { width: 14px; height: 14px; }
+.row .sph-icon-button.send { width: 32px; height: 32px; }
 .sph-button.pill { gap: 6px; padding: 0 8px; font-size: 13px; font-weight: 400; min-width: 0; }
 
 @media (min-width: 720px) {
