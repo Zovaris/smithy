@@ -7,13 +7,18 @@ import (
 	"strings"
 )
 
-var labelRe = regexp.MustCompile(`^[A-Za-z0-9 ._:/-]{1,50}$`)
+var (
+	labelRe = regexp.MustCompile(`^[A-Za-z0-9 ._:/-]{1,50}$`)
+	repoRe  = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$`)
+)
 
 // GitHub events a schedule can start on, polled with gh in the schedule's dir.
 const (
 	EventDependabot = "dependabot_alert"
 	EventPRRed      = "pr_red"
 	EventIssue      = "issue_labeled"
+	// EventPRMerged comes from the daemon's GitHub webhooks (topic gh/<Repo>), never polled.
+	EventPRMerged = "pr_merged"
 )
 
 // Schedule attaches one trigger to a workflow: a cron line, a webhook, a GitHub event or a file
@@ -29,6 +34,9 @@ type Schedule struct {
 	Watch       string            `json:"watch,omitempty"`
 	Dir         string            `json:"dir,omitempty"`
 	Inputs      map[string]string `json:"inputs,omitempty"`
+	// Task makes this a scheduled task: its workflow is task-<name>, one session step built
+	// from it (SaveTask writes both).
+	Task *Task `json:"task,omitempty"`
 }
 
 // GitHubTrigger is a GitHub event: a new Dependabot alert, a PR whose checks turned red, or a
@@ -36,6 +44,7 @@ type Schedule struct {
 type GitHubTrigger struct {
 	Event string `json:"event"`
 	Label string `json:"label,omitempty"`
+	Repo  string `json:"repo,omitempty"`
 }
 
 // Trigger names the schedule's trigger in a few words.
@@ -47,8 +56,10 @@ func (s Schedule) Trigger() string {
 		return "webhook"
 	case s.GitHub != nil:
 		t := "github " + s.GitHub.Event
-		if s.GitHub.Label != "" {
-			t += " " + s.GitHub.Label
+		for _, x := range []string{s.GitHub.Label, s.GitHub.Repo} {
+			if x != "" {
+				t += " " + x
+			}
 		}
 		return t
 	}
@@ -95,8 +106,17 @@ func (s Schedule) Validate() error {
 			if !labelRe.MatchString(g.Label) {
 				return fmt.Errorf("schedule %s: %s needs a label of letters, digits, spaces and . _ : / -", s.Name, EventIssue)
 			}
+		case EventPRMerged:
+			if !repoRe.MatchString(g.Repo) {
+				return fmt.Errorf("schedule %s: %s needs a repo as owner/name", s.Name, EventPRMerged)
+			}
 		default:
-			return fmt.Errorf("schedule %s: github event is %s, %s or %s", s.Name, EventDependabot, EventPRRed, EventIssue)
+			return fmt.Errorf("schedule %s: github event is %s, %s, %s or %s", s.Name, EventDependabot, EventPRRed, EventIssue, EventPRMerged)
+		}
+	}
+	if s.Task != nil {
+		if err := s.Task.validate(s.Name, s.Workflow); err != nil {
+			return err
 		}
 	}
 	for k := range s.Inputs {

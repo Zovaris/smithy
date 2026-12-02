@@ -70,6 +70,7 @@ var Known = []Setting{
 	{"auto.retry_stronger", "true", "smithy auto", "a launched issue reported blocked goes back to the queue once on the next model tier (cheap→mid→strong; unlabeled→strong) instead of being reported blocked; recorded as a retry_stronger event"},
 	{"auto.hours", "", "smithy auto", "launch window HH:MM-HH:MM in local time (22:00-07:00 wraps midnight); empty = always"},
 	{"auto.every", "60", "smithy auto", "seconds between polls of each source"},
+	{"schedule.grace", "60", "smithy daemon", "minutes (at least 1) a scheduled run missed while the daemon was down may still start late, once, when it starts; an older miss is kept in the task's history as skipped"},
 	{"daemon.port", "7477", "smithy daemon", "loopback-only port (127.0.0.1) of the daemon's API (harness build); daemon.listen adds a second listener on a Tailscale address only"},
 	{"daemon.idle_exit", "30m", "smithy daemon", "how long the background daemon bare smithy starts stays up with no clients (TUI, web, attach) and no running work before it exits on its own; a duration like 30m or 2h, 0 or off never"},
 	{"daemon.listen", "", "smithy daemon", "this machine's Tailscale ip:port (e.g. 100.x.y.z:7478; any other address is refused, the listener is plain HTTP) the background daemon also listens on for other machines; every request there needs a paired device's token (smithy pair), never the daemon token or the Tailscale login header; empty: loopback only"},

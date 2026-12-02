@@ -641,6 +641,37 @@ func (c *Client) SetSchedule(ctx context.Context, name string, on bool) (workflo
 	return in, err
 }
 
+// Scheduled is GET /v1/cron: the scheduled tasks and the template gallery.
+func (c *Client) Cron(ctx context.Context) (CronList, error) {
+	var l CronList
+	err := c.call(ctx, "GET", "/v1/cron", nil, &l)
+	return l, err
+}
+
+// SaveCron is PUT /v1/cron/{name}: a new or changed task.
+func (c *Client) SaveCron(ctx context.Context, sc workflow.Schedule) (workflow.SchedInfo, error) {
+	var in workflow.SchedInfo
+	err := c.call(ctx, "PUT", "/v1/cron/"+url.PathEscape(sc.Name), sc, &in)
+	return in, err
+}
+
+// RunCron is POST /v1/cron/{name}/run: the task runs now.
+func (c *Client) RunCron(ctx context.Context, name string) error {
+	return c.call(ctx, "POST", "/v1/cron/"+url.PathEscape(name)+"/run", map[string]string{}, nil)
+}
+
+// Run is POST /v1/run: a workflow, a template or a one-off prompt now.
+func (c *Client) Run(ctx context.Context, req RunRequest) (RunStarted, error) {
+	var out RunStarted
+	err := c.call(ctx, "POST", "/v1/run", req, &out)
+	return out, err
+}
+
+// RemoveSchedule is DELETE /v1/schedules/{name} (a task's workflow goes with it).
+func (c *Client) RemoveSchedule(ctx context.Context, name string) error {
+	return c.call(ctx, "DELETE", "/v1/schedules/"+url.PathEscape(name), nil, nil)
+}
+
 // BusClient speaks on the session bus for the session whose key it holds.
 type BusClient struct {
 	C   *Client

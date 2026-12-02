@@ -62,7 +62,7 @@ func TestWorkflowAndScheduleCLI(t *testing.T) {
 	if out, _, _ := cli(t, schedMain, st, "list"); !strings.Contains(out, "nightly") || !strings.Contains(out, " on ") {
 		t.Fatalf("on: %q", out)
 	}
-	if _, e, code := cli(t, schedMain, st, "hook", "nightly"); code != 1 || !strings.Contains(e, "webhook schedule") {
+	if _, e, code := cli(t, schedMain, st, "hook", "nightly"); code != 1 || !strings.Contains(e, "webhook entry") {
 		t.Fatalf("hook on cron: %q", e)
 	}
 	cli(t, schedMain, st, "enable", "webhook-reply")
@@ -79,5 +79,26 @@ func TestWorkflowAndScheduleCLI(t *testing.T) {
 	}
 	if _, _, code := cli(t, wfMain, st, "bogus"); code != 2 {
 		t.Fatal("unknown")
+	}
+}
+
+func TestCronAddPromptInPlainWords(t *testing.T) {
+	st := workflow.Store{Dir: t.TempDir()}
+	out, e, code := cli(t, schedMain, st, "add", "brief", "--prompt", "Sum up my PRs", "--when", "weekdays at 7:30", "--dir", "/repo", "--model", "haiku")
+	if code != 0 || !strings.Contains(out, "weekdays at 07:30") {
+		t.Fatalf("%d %q %q", code, out, e)
+	}
+	sc, _, err := st.GetSchedule("brief")
+	if err != nil || sc.Cron != "30 7 * * 1-5" || sc.Task == nil || sc.Task.Model != "haiku" || sc.Workflow != "task-brief" {
+		t.Fatalf("%v %+v", err, sc)
+	}
+	if out, _, _ := cli(t, schedMain, st, "list"); !strings.Contains(out, "brief") || !strings.Contains(out, " on ") {
+		t.Fatalf("list: %q", out)
+	}
+	if _, e, code := cli(t, schedMain, st, "add", "x", "--prompt", "p", "--when", "sometimes"); code != 1 || !strings.Contains(e, "weekdays at 7:30") {
+		t.Fatalf("bad when: %q", e)
+	}
+	if _, _, code := cli(t, schedMain, st, "rm", "brief"); code != 0 {
+		t.Fatal("rm")
 	}
 }

@@ -23,7 +23,7 @@ const WorkflowUsage = `usage: smithy workflow list [--json] | show <name> | run 
                       | add <file> | validate <file|name> | example [<name>]
 A workflow is a flow of steps you run: run, agent, if, switch, set, json, foreach, ask, notify,
 call, each with when, timeout, retry and on_error. Files are JSON in ~/.smithy/workflows
-(docs/workflows.md). Schedules start workflows on their own: smithy schedule.
+(docs/workflows.md). Cron runs workflows on their own: smithy cron.
   list      every workflow, its schedules and last run
   show      one workflow's inputs and steps
   run       run it now (through the daemon when one runs, else here; ask steps
@@ -37,27 +37,87 @@ Steps run with nobody watching: shell commands go through the guard (a blocked c
 step), agents run read-only under smithy agent's auto profile (auto.sandbox, failing closed). Each
 run stops at max_minutes (30), max_agents (3) and max_cost_usd (1.00) unless the file sets them.`
 
-// ScheduleUsage is the text for `smithy schedule --help`.
-const ScheduleUsage = `usage: smithy schedule list [--json] | show <name> | add <name> --workflow <w> (--cron "<spec>" | --webhook | --github <event> [--label <l>] | --watch <path>) [--input k=v]...
-                      | enable <name> | disable <name> | remove <name> | history <name> [--limit <n>] | hook <name>
-A schedule starts a workflow on a trigger: a cron line, a webhook, a GitHub event
-(dependabot_alert, pr_red, issue_labeled with --label) or a change under a file or folder. The
-daemon fires enabled schedules; files are JSON in ~/.smithy/workflows/schedules.
-  add       write a new schedule, disabled
-  enable    let it fire; pins the schedule file and its workflow (and every workflow it calls)
-            as they are now, so a later change stops it until you enable it again
-  disable   stop it          remove   disable and delete it
+// CronUsage is the text for `smithy cron --help`.
+const CronUsage = `usage: smithy cron list [--json] | show <name> | history <name> [--limit <n>] | hook <name>
+                  | add <name> (--workflow <w> | --prompt "<text>" [--agent <a>] [--model <m>] [--effort <e>])
+                        (--when "weekdays at 7:30" | --cron "<spec>" | --webhook | --github <event> [--label <l>] [--repo owner/name] | --watch <path>)
+                        [--dir <project>] [--input k=v]...
+                  | enable <name> | disable <name> | run <name> | rm <name>
+A cron entry runs a workflow or a prompt on time (--when in plain words: "daily at 9:00",
+"weekdays at 7:30", "mon at 9:00", "every 4 hours"; or a --cron line) or on an event: a webhook,
+a GitHub event (dependabot_alert, pr_red, issue_labeled with --label, pr_merged with --repo) or a
+change under a file or folder. A prompt opens a session in --dir. The daemon fires enabled
+entries; files are JSON in ~/.smithy/workflows/schedules.
+  add       write a new entry: a workflow one lands disabled, a prompt one is on at once
+  enable    let it fire; pins the entry and its workflow (and every workflow it calls) as they
+            are now, so a later change stops it until you enable it again
+  disable   stop it          rm   disable and delete it
+  run       run it now (needs the daemon)
   history   the runs it started
-  hook      an enabled webhook schedule's URL and token`
+  hook      an enabled webhook entry's URL and token
+smithy schedule is the old name of smithy cron and goes away in the next release.`
+
+// ScheduleUsage is CronUsage; smithy schedule is its deprecated alias.
+const ScheduleUsage = CronUsage
+
+// RunUsage is the text for `smithy run --help`.
+const RunUsage = `usage: smithy run <workflow|template> [--input k=v]... | smithy run "<prompt>" [--save <name>] [--dir <project>] [--agent <a>] [--model <m>] [--effort <e>]
+Runs something now on the daemon: a workflow, a cron template (its prompt), or a one-off prompt
+in a new session. --save keeps the prompt as a workflow named <name> and runs that.`
 
 // WorkflowMain runs `smithy workflow`.
 func WorkflowMain(args []string, stdout, stderr io.Writer) int {
 	return workflowMain(defaultStore(), args, stdout, stderr)
 }
 
-// ScheduleMain runs `smithy schedule`.
+// ScheduleMain runs `smithy schedule`, the deprecated name of smithy cron.
 func ScheduleMain(args []string, stdout, stderr io.Writer) int {
+	fmt.Fprintln(stderr, "note: smithy schedule is now smithy cron; the old name goes away in the next release")
 	return scheduleMain(defaultStore(), args, stdout, stderr)
+}
+
+// CronMain runs `smithy cron`.
+func CronMain(args []string, stdout, stderr io.Writer) int {
+	return scheduleMain(defaultStore(), args, stdout, stderr)
+}
+
+// RunMain runs `smithy run`.
+func RunMain(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+		fmt.Fprintln(stdout, RunUsage)
+		return 0
+	}
+	f, ok := parseCLI(args, []string{"save", "dir", "agent", "model", "effort"}, nil, stderr, "run")
+	if !ok {
+		return 2
+	}
+	if len(f.rest) != 1 {
+		fmt.Fprintf(stderr, "smithy run: one workflow name or one quoted prompt\n%s\n", RunUsage)
+		return 2
+	}
+	req := RunRequest{Via: "cli", Inputs: f.inputs, Save: f.vals["save"], Dir: f.vals["dir"], Agent: f.vals["agent"], Model: f.vals["model"], Effort: f.vals["effort"]}
+	if a := f.rest[0]; strings.ContainsAny(a, " \n") || req.Save != "" {
+		req.Prompt = a
+	} else {
+		req.Workflow = a
+	}
+	if req.Dir == "" {
+		req.Dir, _ = os.Getwd()
+	}
+	c, err := localClient()
+	if err != nil {
+		return cliFail(stderr, "run", fmt.Errorf("needs the daemon (smithy daemon --bg): %w", err))
+	}
+	out, err := c.Run(context.Background(), req)
+	if err != nil {
+		return cliFail(stderr, "run", err)
+	}
+	if out.Session != "" {
+		fmt.Fprintf(stdout, "started session %s; smithy attach %s follows it\n", out.Session, out.Session)
+		return 0
+	}
+	fmt.Fprintf(stdout, "started %s; smithy workflow history %s shows it\n", out.Workflow, out.Workflow)
+	return 0
 }
 
 func defaultStore() workflow.Store {
@@ -286,11 +346,11 @@ func scheduleMain(st workflow.Store, args []string, stdout, stderr io.Writer) in
 		fmt.Fprintln(stdout, ScheduleUsage)
 		return 0
 	}
-	f, ok := parseCLI(args[1:], []string{"workflow", "cron", "github", "label", "watch", "dir", "description"}, []string{"webhook"}, stderr, "schedule")
+	f, ok := parseCLI(args[1:], []string{"workflow", "cron", "github", "label", "watch", "dir", "description", "prompt", "agent", "model", "effort", "when", "repo"}, []string{"webhook"}, stderr, "cron")
 	if !ok {
 		return 2
 	}
-	fail := func(err error) int { return cliFail(stderr, "schedule", err) }
+	fail := func(err error) int { return cliFail(stderr, "cron", err) }
 	switch args[0] {
 	case "list":
 		l, _ := st.Schedules()
@@ -298,14 +358,14 @@ func scheduleMain(st workflow.Store, args []string, stdout, stderr io.Writer) in
 			return printJSON(stdout, l)
 		}
 		if len(l) == 0 {
-			fmt.Fprintln(stdout, "no schedules (smithy schedule add <name> --workflow <w> --cron \"0 9 * * *\")")
+			fmt.Fprintln(stdout, "no cron entries (smithy cron add <name> --prompt \"…\" --when \"weekdays at 7:30\")")
 		}
 		for _, in := range l {
 			fmt.Fprintln(stdout, scheduleLine(in))
 		}
 		return 0
 	case "show":
-		name, ok := oneName(f, stderr, "schedule", "show")
+		name, ok := oneName(f, stderr, "cron", "show")
 		if !ok {
 			return 2
 		}
@@ -316,20 +376,43 @@ func scheduleMain(st workflow.Store, args []string, stdout, stderr io.Writer) in
 		fmt.Fprint(stdout, string(b))
 		return 0
 	case "add":
-		name, ok := oneName(f, stderr, "schedule", "add")
+		name, ok := oneName(f, stderr, "cron", "add")
 		if !ok {
 			return 2
 		}
 		sc := workflow.Schedule{Name: name, Workflow: f.vals["workflow"], Description: f.vals["description"], Cron: f.vals["cron"], Webhook: f.bools["webhook"],
 			Watch: f.vals["watch"], Dir: f.vals["dir"]}
+		if w := f.vals["when"]; w != "" {
+			pw, err := workflow.ParseWhen(w)
+			if err == nil {
+				sc.Cron, err = pw.Line()
+			}
+			if err != nil {
+				return fail(err)
+			}
+		}
 		if e := f.vals["github"]; e != "" {
-			sc.GitHub = &workflow.GitHubTrigger{Event: e, Label: f.vals["label"]}
+			sc.GitHub = &workflow.GitHubTrigger{Event: e, Label: f.vals["label"], Repo: f.vals["repo"]}
 		}
 		if len(f.inputs) > 0 {
 			sc.Inputs = f.inputs
 		}
 		if _, _, err := st.GetSchedule(name); err == nil {
-			return fail(fmt.Errorf("schedule %s already exists", name))
+			return fail(fmt.Errorf("cron entry %s already exists", name))
+		}
+		if p := f.vals["prompt"]; p != "" {
+			if sc.Workflow != "" {
+				return fail(fmt.Errorf("--workflow or --prompt, not both"))
+			}
+			sc.Task = &workflow.Task{Prompt: p, Agent: f.vals["agent"], Model: f.vals["model"], Effort: f.vals["effort"]}
+			if sc.Dir == "" {
+				sc.Dir, _ = os.Getwd()
+			}
+			if err := st.SaveTask(sc, time.Now()); err != nil {
+				return fail(err)
+			}
+			fmt.Fprintf(stdout, "added %s (%s), on\n", name, sc.Words())
+			return 0
 		}
 		if _, _, err := st.Get(sc.Workflow); err != nil {
 			return fail(err)
@@ -337,10 +420,24 @@ func scheduleMain(st workflow.Store, args []string, stdout, stderr io.Writer) in
 		if err := st.SaveSchedule(sc); err != nil {
 			return fail(err)
 		}
-		fmt.Fprintf(stdout, "added schedule %s (%s → %s), disabled: smithy schedule enable %s\n", name, sc.Trigger(), sc.Workflow, name)
+		fmt.Fprintf(stdout, "added %s (%s → %s), disabled: smithy cron enable %s\n", name, sc.Words(), sc.Workflow, name)
 		return 0
-	case "enable", "disable", "remove":
-		name, ok := oneName(f, stderr, "schedule", args[0])
+	case "run":
+		name, ok := oneName(f, stderr, "cron", "run")
+		if !ok {
+			return 2
+		}
+		c, err := localClient()
+		if err == nil {
+			err = c.RunCron(context.Background(), name)
+		}
+		if err != nil {
+			return fail(err)
+		}
+		fmt.Fprintf(stdout, "started %s; smithy cron history %s shows it\n", name, name)
+		return 0
+	case "enable", "disable", "remove", "rm":
+		name, ok := oneName(f, stderr, "cron", args[0])
 		if !ok {
 			return 2
 		}
@@ -356,10 +453,10 @@ func scheduleMain(st workflow.Store, args []string, stdout, stderr io.Writer) in
 		if err != nil {
 			return fail(err)
 		}
-		fmt.Fprintf(stdout, "%s %s\n", map[string]string{"enable": "enabled", "disable": "disabled", "remove": "removed"}[args[0]], name)
+		fmt.Fprintf(stdout, "%s %s\n", map[string]string{"enable": "enabled", "disable": "disabled", "remove": "removed", "rm": "removed"}[args[0]], name)
 		return 0
 	case "history":
-		name, ok := oneName(f, stderr, "schedule", "history")
+		name, ok := oneName(f, stderr, "cron", "history")
 		if !ok {
 			return 2
 		}
@@ -369,13 +466,13 @@ func scheduleMain(st workflow.Store, args []string, stdout, stderr io.Writer) in
 		}
 		return printRuns(stdout, h, f.json)
 	case "hook":
-		name, ok := oneName(f, stderr, "schedule", "hook")
+		name, ok := oneName(f, stderr, "cron", "hook")
 		if !ok {
 			return 2
 		}
 		sc, okHook := st.CheckHook(name, st.HookToken(name))
 		if !okHook {
-			return fail(fmt.Errorf("%s needs to be a webhook schedule, enabled", name))
+			return fail(fmt.Errorf("%s needs to be a webhook entry, enabled", name))
 		}
 		base := "http://127.0.0.1:<daemon port>"
 		if i := Running(); i != nil {
@@ -385,7 +482,7 @@ func scheduleMain(st workflow.Store, args []string, stdout, stderr io.Writer) in
 			strings.TrimRight(base, "/"), name, st.HookToken(name), sc.Workflow)
 		return 0
 	}
-	fmt.Fprintf(stderr, "smithy schedule: unknown subcommand %q\n%s\n", args[0], ScheduleUsage)
+	fmt.Fprintf(stderr, "smithy cron: unknown subcommand %q\n%s\n", args[0], CronUsage)
 	return 2
 }
 
