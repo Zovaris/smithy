@@ -17,6 +17,8 @@ part above `### Details`.
 
 - `smithy memory` lists, searches, adds, edits and forgets memories and approves proposals. `export` and `import` move them as markdown, one file per scope, and `import-claude` copies Claude Code's auto memory for a repo.
 
+- `/btw <question>` in the TUI and the web asks a quick side question about the open session, even while a turn runs. A cheap model answers in a panel without stopping the turn or adding anything to the session; "add to session" turns the question and answer into a real message.
+
 ### Fixed
 
 - An open question in a chat shows its card again after a reload, not only in the side panel.
@@ -39,6 +41,7 @@ part above `### Details`.
 - Sessions over the live channel: the daemon serves `/v1/live` (token as `?token=`, same-origin only) and publishes the event log on the `events` topic with the store's seq, replaying any backlog from the store in batches of 200. The web app uses it and falls back to `/v1/events` (SSE) when the socket never opens, for a proxied server, or with `?transport=sse`; SSE stays for one release. Both transports load as their own chunks, off the first-load budget.
 - One API client per language (TK-125): attaching to the daemon and making a pairing code go through `internal/api.Client` instead of their own HTTP calls, and web screens reach the daemon only through `web/src/lib` (`lib/client.ts`: `getJSON`, `postJSON`); a test fails when a component calls `api()`, `fetch` or opens a stream itself.
 - Web on Sephiro 1.6.0 (TK-124): Button, IconButton, Kbd, Icon, Badge, Notice, EmptyState, SectionHeader (the old `.lbl` headers), Input, PasswordField, Textarea, Checkbox, Select, RadioGroup, SegmentedControl, ConversationList, ContextMeter, MetadataList, CopyButton, Collapsible, CodeBlock, Table, ActivityHeatmap and `Skeleton.Page` replace hand-rolled markup; `app.css` loses 57 rules and gains 33 short overrides. The shell keeps 17 local line icons and the flame: Sephiro's icon set is one shared module, so importing it in the first-load chunk pulls every glyph a lazy screen uses into it (+3.6 KB gzip). Lazy chunks other than the pages and the palette, and all CSS files, are named by hash alone (`vite.config.ts`): every name rides in the first load. The first load is 34.16 KB of the 34.5 KB budget (32.19 KB before).
+- `/btw` (TK-126): `POST /v1/sessions/{id}/btw` builds a read-only snapshot (the last 8 messages, `git status --short`, `git diff HEAD --stat`) and runs it on a fresh runner in an empty folder: the cheap tier saved for the agent (`models.<agent>.cheap`), else `haiku` for claude, else the session model, at low effort. API agents call the provider once with no tools; CLI agents run one-shot read-only, and claude with `--tools ''`. The answer goes to the live channel's `btw` topic (or the reply with `"wait":true`, which the TUI and the SSE fallback use); its cost is added to the session's usage. The web sheet is its own chunk, and 7-character asset hashes keep the first load smaller than before (35,035 of 35,328 bytes, was 35,082).
 
 ## v0.26.0 — 2026-12-01
 
