@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -76,6 +77,32 @@ func TestSettingsAPIKeysMaskedAndRemovable(t *testing.T) {
 	}
 	if authstore.Stored("linear") != "" {
 		t.Fatal("key not removed")
+	}
+}
+
+func TestSettingsListProvidersWithoutTheirKey(t *testing.T) {
+	_, c := settingsClient(t)
+	ctx := context.Background()
+	key := "sk-gw-" + strings.Repeat("s", 20) + "9876"
+	if err := c.SetKey(ctx, "provider-mygw", key); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetSetting(ctx, "provider.mygw.url", "https://gw.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetSetting(ctx, "provider.mygw.key", key); err == nil {
+		t.Fatal("a provider key never goes through settings")
+	}
+	st, err := c.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(st.Settings, func(r SettingRow) bool { return r.Key == "provider.mygw.url" })
+	if i < 0 || st.Settings[i].Value != "https://gw.example.com" {
+		t.Fatalf("no provider row: %+v", st.Settings)
+	}
+	if b, _ := json.Marshal(st); strings.Contains(string(b), key) {
+		t.Fatal("the provider key leaks into /v1/settings")
 	}
 }
 
