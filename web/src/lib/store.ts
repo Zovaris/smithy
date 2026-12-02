@@ -211,10 +211,15 @@ export function fold(s: Store, e: Ev): Store {
     }
     case "decision_asked": {
       const did = str(d.id);
-      if (!did || s.decisions.some((x) => x.id === did)) return next;
+      if (!did) return next;
       const sid = sessionOf(did, id);
-      next.decisions = [...s.decisions, { id: did, session: sid, question: str(d.question), options: Array.isArray(d.options) && d.options.length ? d.options : ["yes", "no"], asked: str(d.asked) || at, multi: d.multi === true, other: d.other === true }];
-      if (sid && s.sessions[sid]) {
+      const known = s.decisions.find((x) => x.id === did);
+      // /v1/state may seed an open decision before the replay reaches it: keep the seeded one
+      // (with the event's session) and still put its card in the conversation.
+      if (known) next.decisions = s.decisions.map((x) => (x.id === did && !x.session && sid ? { ...x, session: sid } : x));
+      else next.decisions = [...s.decisions, { id: did, session: sid, question: str(d.question), options: Array.isArray(d.options) && d.options.length ? d.options : ["yes", "no"], asked: str(d.asked) || at, multi: d.multi === true, other: d.other === true }];
+      const shown = (s.convo[sid] ?? []).some((i) => i.kind === "agent" && i.parts.some((p) => p.kind === "decision" && p.id === did));
+      if (sid && s.sessions[sid] && !shown) {
         const { items, turn } = agentTurn(s.convo[sid] ?? [], at);
         turn.parts.push({ kind: "decision", id: did });
         next.convo = { ...s.convo, [sid]: items };
