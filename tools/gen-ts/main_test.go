@@ -1,0 +1,44 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestGeneratedIsCurrent(t *testing.T) {
+	src, err := Generate(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cur, err := os.ReadFile(filepath.Join("..", "..", Out))
+	if err != nil || !bytes.Equal(cur, src) {
+		t.Fatalf("%s is stale: run go run ./tools/gen-ts", Out)
+	}
+}
+
+func TestShapes(t *testing.T) {
+	src, err := Generate(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	for _, want := range []string{
+		"export type LiveMsg = {",
+		"  error?: LiveError;",
+		"  since?: Record<string, number>;",
+		"  started: string;",
+		"  sessions: Session[];",
+		"  usage?: Usage;",
+		"  subscribe: { params: SubscribeParams; result: SubscribeResult };",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(s, "export type Error ") {
+		t.Error("live.Error shadows the global Error")
+	}
+}
