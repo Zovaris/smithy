@@ -32,6 +32,7 @@ func loadSettings() (Settings, error) {
 			r.Value = "****"
 		}
 		r.Kind, r.Options = config.KindOf(k.Key)
+		r.Group = config.GroupOf(k.Key)
 		out.Settings = append(out.Settings, r)
 	}
 	lines, err := authstore.List()
@@ -54,7 +55,7 @@ func loadSettings() (Settings, error) {
 		if err != nil {
 			v, src = "", "unset"
 		}
-		out.Settings = append(out.Settings, SettingRow{Key: key, Value: text.Clean(v), Src: src, Meaning: "base URL of custom provider " + name + " (key: smithy auth set " + k.Service + ")", Kind: "text"})
+		out.Settings = append(out.Settings, SettingRow{Key: key, Value: text.Clean(v), Src: src, Meaning: "base URL of custom provider " + name + " (key: smithy auth set " + k.Service + ")", Kind: "text", Group: config.GroupOf(key)})
 	}
 	paused, _, err := eff("auto.paused")
 	out.Serve = err != nil || paused != "true"

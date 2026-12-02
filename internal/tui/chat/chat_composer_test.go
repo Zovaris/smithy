@@ -7,7 +7,39 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
+
+	"github.com/Zovaris/smithy/internal/api"
+	"github.com/Zovaris/smithy/internal/tui/kit"
 )
+
+func TestComposerCommandIsAPill(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.th = kit.NewTheme(true, colorprofile.TrueColor, false)
+	m = typeIn(m, "/btw ")
+	l, ok := m.commandLine()
+	if !ok {
+		t.Fatal("no command line")
+	}
+	i := strings.Index(l, "/btw")
+	if i < 0 || !strings.Contains(l[:i], "48;2;") {
+		t.Fatalf("command has no background pill: %q", l)
+	}
+}
+
+func TestComposerChipsAKnownSkill(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.setupSt = &api.Setup{Skills: []string{"use-smithy"}, Paths: map[string]string{"use-smithy": "/x/use-smithy/SKILL.md"}}
+	m = typeIn(m, "/use-smithy ")
+	if s := screen(m); !strings.Contains(s, "/use-smithy "+skillHint) {
+		t.Fatalf("no skill chip hint:\n%s", s)
+	}
+	if s := screen(typeIn(newChatTest(0), "/nope ")); strings.Contains(s, skillHint) {
+		t.Fatalf("unknown name chipped:\n%s", s)
+	}
+}
 
 func TestComposerShowsTheArgumentHintAfterACommand(t *testing.T) {
 	t.Parallel()

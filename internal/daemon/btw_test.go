@@ -99,6 +99,38 @@ func TestBtwAnswersDuringATurnWithoutTouchingTheSession(t *testing.T) {
 	sv.mu.Unlock()
 }
 
+// A side question mid-turn sees what the agent has written so far, not only the request.
+func TestBtwSeesTheTurnInProgress(t *testing.T) {
+	release, wrote := make(chan struct{}), make(chan struct{})
+	var mu sync.Mutex
+	var asked []string
+	sv, url, _ := sessionTest(t, nil)
+	sv.Runners = func(agent, model, dir, sdir string) (Runner, error) {
+		return &btwRunner{model: model, mu: &mu, asked: &asked, turn: func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) {
+			e.Text("Oriel climbed the stairs ")
+			e.Text("and found a green bottle.")
+			close(wrote)
+			<-release
+			return "the whole story", nil
+		}}, nil
+	}
+	defer close(release)
+	code, m := post(t, url+"/v1/sessions", `{"agent":"claude","dir":"`+t.TempDir()+`","message":"write a story"}`)
+	if code != 201 {
+		t.Fatalf("start: %d %v", code, m)
+	}
+	id := m["id"].(string)
+	<-wrote
+	if _, err := sv.Btw(id, "what is it writing?", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(asked) != 1 || !strings.Contains(asked[0], "Oriel climbed the stairs and found a green bottle.") {
+		t.Fatalf("the reply so far is not in the snapshot: %q", asked)
+	}
+}
+
 func TestBtwPublishesOnTheLiveChannel(t *testing.T) {
 	var mu sync.Mutex
 	var asked []string

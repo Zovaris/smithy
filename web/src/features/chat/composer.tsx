@@ -49,7 +49,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
   const [glow, setGlow] = useState(false);
   const [ax, setAx] = useState<typeof import("../../lib/args")>();
   const [nudge, setNudge] = useState(false);
-  const c = ax?.chip(text);
+  const c = ax?.chip(text, skills);
   const ta = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   const list: Cmd[] = menu === "skills" ? skills.map((s) => ({ name: s, hint: "skill", kind: "skill" })) : [...suggest(text, skills, paths), ...effortSuggest(text, agent)];
@@ -218,7 +218,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
         )}
         <label class="sr" for={id}>Message</label>
         <div class="field">
-        {c && <div class="mirror" aria-hidden="true"><span class="chip">{c.cmd}</span>{c.rest}<span class={nudge ? "nudge" : "ghost"}>{c.ghost}</span></div>}
+        {c && <div class="mirror" aria-hidden="true"><span class={c.skill ? "chip skill" : "chip"}>{c.cmd}</span>{c.rest}<span class={nudge ? "nudge" : "ghost"}>{c.ghost}</span></div>}
         <textarea
           id={id}
           ref={ta}

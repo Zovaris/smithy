@@ -370,10 +370,7 @@ func (m chatView) floatBox(w, h int, query, placeholder string, items []boxItem,
 			n++
 		}
 	}
-	start := 0
-	if selRow >= body {
-		start = selRow - body + 1
-	}
+	start := scrollStart(selRow, len(rows), body)
 	out = append(out, row(""))
 	for i := start; i < len(rows) && i < start+body; i++ {
 		out = append(out, rows[i])
@@ -486,7 +483,7 @@ func (m chatView) helpBox(screen []string, w, h int) []string {
 		{"enter", "on an empty composer opens the question waiting on you"},
 		{"/name or $name", "run an installed skill on the rest of the line"},
 		{"ctrl+n ctrl+p", "session tabs (click a tab, + for new)"}, {"esc in a turn", "interrupt; enter queues, ↑ edits the next"},
-		{"| in tab", "open the session beside this one (160+ columns)"}, {"alt+1 alt+2", "focus the left or right pane; ctrl+x closes the focused one"},
+		{"| in tab", "open the session beside this one (160+ columns)"}, {paneKey(1) + " " + paneKey(2), "focus the left or right pane (alt+1 alt+2 too); ctrl+x closes the focused one"},
 		{"ctrl+s", "select mode to copy text (or shift+drag)"}, {"ctrl+c", "quit"},
 	} {
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: k[0], hint: k[1]})

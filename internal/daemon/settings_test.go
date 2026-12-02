@@ -133,6 +133,20 @@ func TestDoctorRunsThroughTheDaemon(t *testing.T) {
 	}
 }
 
+// Every row names the section it shows under, so the TUI and the web group alike.
+func TestSettingsRowsCarryTheirGroup(t *testing.T) {
+	settingsClient(t)
+	s, err := loadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range s.Settings {
+		if !slices.Contains(config.Groups, r.Group) {
+			t.Fatalf("%s: group %q", r.Key, r.Group)
+		}
+	}
+}
+
 // loadSettings finds the repo settings file once per call, not once per key (it runs git).
 func TestLoadSettingsIsFast(t *testing.T) {
 	settingsClient(t)
