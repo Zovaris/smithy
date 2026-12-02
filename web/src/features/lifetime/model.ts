@@ -1,6 +1,6 @@
 // The lifetime half of usage: GET /v1/usage/life laid out as tiles, a day heatmap and the last
 // 7 days. Heatmap levels come from the daemon (quarters of active days), not from a max.
-import { api } from "../../lib/auth";
+import { getJSON } from "../../lib/client";
 
 export type Day = { day: string; runs?: number; sessions?: number; input?: number; cache_read?: number; cache_write?: number; output?: number; cost?: number; level?: number };
 export type Life = {
@@ -9,10 +9,7 @@ export type Life = {
 };
 
 export async function loadLife(): Promise<Life> {
-  const r = await api("/v1/usage/life");
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-  return j;
+  return getJSON<Life>("/v1/usage/life");
 }
 
 export const kilo = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n));
