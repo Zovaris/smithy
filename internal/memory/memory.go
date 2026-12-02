@@ -195,7 +195,8 @@ func (s *Store) List(f Filter) ([]Memory, error) {
 	}
 	q += ` ORDER BY use_count DESC, updated_at DESC, id DESC`
 	if f.Limit > 0 {
-		q += fmt.Sprintf(` LIMIT %d`, f.Limit)
+		q += ` LIMIT ?`
+		args = append(args, f.Limit)
 	}
 	rows, err := s.db.Query(q, args...)
 	if err != nil {

@@ -198,7 +198,7 @@ func run(s *Store, sub string, pos []string, f map[string]string, project, cwd s
 		fmt.Fprintln(out, "wrote "+strings.Join(files, ", "))
 	case "import":
 		if len(pos) == 0 {
-			return errors.New("usage: smithy memory import <file.md>...")
+			return errors.New("usage: smithy memory import <file.md> [more files]")
 		}
 		for _, p := range pos {
 			fh, err := os.Open(p)
