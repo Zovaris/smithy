@@ -25,6 +25,8 @@ const (
 	TopicWorkflows = "workflows"
 	// TopicBench pushes when a web-started bench run starts, logs more or ends.
 	TopicBench = "bench"
+	// TopicServers pushes when a saved server's status changed (probed while someone watches).
+	TopicServers = "servers"
 )
 
 // kindTopics are the event kinds that also touch a watched topic, published as the event lands.
