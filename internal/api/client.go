@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,10 +17,12 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/internal/events"
+	livech "github.com/Zovaris/smithy/internal/live"
 	"github.com/Zovaris/smithy/internal/models"
 	"github.com/Zovaris/smithy/internal/store"
 	"github.com/Zovaris/smithy/internal/usage"
 	"github.com/Zovaris/smithy/internal/workflow"
+	"github.com/Zovaris/smithy/internal/wsframe"
 )
 
 // Client talks to a daemon's API. Token may be empty behind tailscale serve.
@@ -171,8 +174,19 @@ func (c *Client) Follow(ctx context.Context, since int64, out chan<- ClientMsg) 
 	}
 	first := wait
 	last := since
+	sse := c.HTTP != nil
 	for ctx.Err() == nil {
-		got, err := c.stream(ctx, &last, out)
+		var got bool
+		var err error
+		if !sse {
+			got, err = c.live(ctx, &last, out)
+			if errors.Is(err, errNoLive) {
+				sse = true
+				continue
+			}
+		} else {
+			got, err = c.stream(ctx, &last, out)
+		}
 		if ctx.Err() != nil {
 			return
 		}
@@ -193,6 +207,76 @@ func (c *Client) Follow(ctx context.Context, since int64, out chan<- ClientMsg) 
 			return
 		}
 		wait = min(wait*2, 30*time.Second)
+	}
+}
+
+var errNoLive = errors.New("daemon has no live channel")
+
+// live reads the event log over one live channel connection (ADR 0018); errNoLive when the
+// daemon refuses the upgrade (an older daemon), so Follow uses SSE from then on.
+func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (connected bool, err error) {
+	u, err := url.Parse(strings.TrimRight(c.Base, "/") + "/v1/live")
+	if err != nil {
+		return false, err
+	}
+	u.Scheme = strings.Replace(u.Scheme, "http", "ws", 1)
+	h := http.Header{}
+	if c.Token != "" {
+		h.Set("Authorization", "Bearer "+c.Token)
+	}
+	for k, v := range c.Header {
+		h.Set(k, v)
+	}
+	conn, err := wsframe.Dial(ctx, u, h)
+	if err != nil {
+		if strings.Contains(err.Error(), "handshake refused") {
+			return false, fmt.Errorf("%w: %v", errNoLive, err)
+		}
+		return false, err
+	}
+	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop()
+	id := int64(1)
+	sub, _ := json.Marshal(livech.SubscribeParams{Topics: []string{"events"}, Since: map[string]int64{"events": *last}})
+	req, _ := json.Marshal(livech.Msg{ID: &id, Method: "subscribe", Params: sub})
+	if err := conn.WriteText(req); err != nil {
+		return false, err
+	}
+	select {
+	case out <- ClientMsg{Connected: true}:
+	case <-ctx.Done():
+		return true, nil
+	}
+	for {
+		b, err := conn.Read(time.Time{})
+		if err != nil {
+			return true, err
+		}
+		var m livech.Msg
+		if json.Unmarshal(b, &m) != nil || m.Topic != "events" || len(m.Data) == 0 {
+			continue
+		}
+		var evs []store.Event
+		if m.Method == "batch" {
+			_ = json.Unmarshal(m.Data, &evs)
+		} else {
+			var e store.Event
+			if json.Unmarshal(m.Data, &e) == nil {
+				evs = append(evs, e)
+			}
+		}
+		for _, e := range evs {
+			if e.Seq <= *last {
+				continue
+			}
+			*last = e.Seq
+			select {
+			case out <- ClientMsg{Event: &e}:
+			case <-ctx.Done():
+				return true, nil
+			}
+		}
 	}
 }
 
