@@ -109,9 +109,12 @@ type Server struct {
 	starting   int
 	clients    atomic.Int64 // open event streams
 	live       liveHub
+	hooks      hookState
 	routes     routeCounts
 	jobs       jobs
 	seen       atomic.Int64 // unix nanos of the last API request or stream end
+	// Now, when set, replaces the clock for webhook timestamps (tests).
+	Now func() time.Time
 }
 
 // New loads the decisions recorded in st. log may be nil.
@@ -400,6 +403,10 @@ func (sv *Server) public(w http.ResponseWriter, r *http.Request) bool {
 		writeJSON(w, 200, map[string]any{"smithy": true, "version": sv.Version})
 	case r.Method == "POST" && r.URL.Path == "/v1/pair":
 		sv.redeem(w, r)
+	case r.Method == "POST" && r.URL.Path == "/v1/hooks/github":
+		sv.githubHook(w, r)
+	case r.Method == "POST" && r.URL.Path == "/v1/hooks/linear":
+		sv.linearHook(w, r)
 	case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/v1/hooks/schedules/"):
 		sv.scheduleHook(w, r, strings.TrimPrefix(r.URL.Path, "/v1/hooks/schedules/"))
 	default:

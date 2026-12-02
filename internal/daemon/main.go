@@ -47,6 +47,7 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   GET  /v1/state                 pid, last seq, pending decisions, the loop's heartbeat
   GET  /v1/events?since=<seq>    SSE of every event after seq; resumes with Last-Event-ID
   GET  /v1/live                  WebSocket live channel (ADR 0018): topic "events" = /v1/events; ?token= for browsers
+  POST /v1/hooks/github, /v1/hooks/linear   signed webhooks (secrets github_webhook, linear_webhook) published to gh/<repo>, linear/<team>
   GET  /v1/metrics               requests per route and live channel counters since start (this machine's token)
   POST /v1/decisions             {"id","answer"}: the first answer wins (200); later ones get
                                  the recorded outcome (409)
@@ -292,11 +293,13 @@ func foreground(o runOpts) int {
 	})
 	api.Tend = NewTender()
 	api.Tend.Sources = func() []TendRef { return mergeRefs(TendSources(), api.SessionTendRefs()) }
+	api.Tend.Slow = func() bool { return api.HooksLive("github") }
 	api.Tend.OnTick = api.tendChanged
 	spawn(func() { api.Tend.Run(tctx, 2*time.Minute) })
 	if api.Links == nil {
 		api.Links = NewLinker()
 	}
+	api.Links.Slow = func() bool { return api.HooksLive("github") && (api.HooksLive("linear") || !linearConfigured()) }
 	spawn(func() { api.Links.Run(tctx, api, 15*time.Second) })
 	spawn(func() { api.WatchServers(tctx, 30*time.Second) })
 	if !o.demo {
@@ -340,6 +343,7 @@ func foreground(o runOpts) int {
 			hs := &http.Server{Handler: api.Handler(), ReadHeaderTimeout: 10 * time.Second}
 			hs.RegisterOnShutdown(api.Hub().Close)
 			go func() { _ = hs.Serve(ln) }()
+			go api.ForwardGitHub(api.Ctx, port)
 			var rs *http.Server
 			if addr := config.Get("daemon.listen", ""); addr != "" && o.writeInfo {
 				if err := CheckRemoteListen(addr); err != nil {

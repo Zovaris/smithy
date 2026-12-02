@@ -53,6 +53,8 @@ type Linker struct {
 	Base     time.Duration
 	Max      time.Duration
 	Now      func() time.Time
+	// Slow, when set and true, refreshes at Max only: webhooks bring changes (TK-12).
+	Slow func() bool
 
 	run     sync.Mutex
 	mu      sync.Mutex
@@ -136,7 +138,17 @@ func (k *Linker) schedule(id string, changed bool) {
 	if prev, ok := k.backoff[id]; ok && !changed {
 		d = min(prev*2, k.Max)
 	}
+	if k.Slow != nil && k.Slow() {
+		d = k.Max
+	}
 	k.backoff[id], k.next[id] = d, k.now().Add(d)
+}
+
+// Kick makes every session due for a refresh on the next tick (a webhook said something changed).
+func (k *Linker) Kick() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	clear(k.next)
 }
 
 func (k *Linker) due(id string) bool {

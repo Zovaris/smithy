@@ -25,7 +25,7 @@ type Setting struct {
 }
 
 // keyServices are the API keys smithy's own features read; stored keys of other services show too.
-var keyServices = []string{"github", "linear", "telegram", "slack", "slack_app", "discord"}
+var keyServices = []string{"github", "linear", "telegram", "slack", "slack_app", "discord", "github_webhook", "linear_webhook"}
 
 // keyRows is one key.<service> row per known or stored service, from auth.List lines ("svc ****abcd …").
 func keyRows(stored []string) []Setting {

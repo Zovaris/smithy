@@ -56,8 +56,12 @@ type Tender struct {
 	// OnTick, when set, runs after each Tick (the daemon publishes the tend topic from it).
 	OnTick func()
 
-	mu  sync.Mutex
-	prs map[string]*TendPR
+	// Slow, when set and true, stretches Run's interval to the webhook fallback (TK-12).
+	Slow func() bool
+
+	mu   sync.Mutex
+	prs  map[string]*TendPR
+	kick chan struct{}
 }
 
 // NewTender is the daemon's tender over the real cards, gh and smithy agent.
@@ -178,14 +182,42 @@ func (t *Tender) List() []TendPR {
 	return out
 }
 
-// Run ticks every interval until ctx ends.
+// SlowEvery is how often tend still polls GitHub while webhooks deliver (a missed-delivery net).
+const SlowEvery = 30 * time.Minute
+
+// Kick makes Run tick now (a webhook said a PR changed).
+func (t *Tender) Kick() {
+	t.mu.Lock()
+	if t.kick == nil {
+		t.kick = make(chan struct{}, 1)
+	}
+	k := t.kick
+	t.mu.Unlock()
+	select {
+	case k <- struct{}{}:
+	default:
+	}
+}
+
+// Run ticks every interval (SlowEvery while Slow says webhooks deliver) or on Kick, until ctx ends.
 func (t *Tender) Run(ctx context.Context, every time.Duration) {
+	t.mu.Lock()
+	if t.kick == nil {
+		t.kick = make(chan struct{}, 1)
+	}
+	k := t.kick
+	t.mu.Unlock()
 	for {
 		t.Tick()
+		d := every
+		if t.Slow != nil && t.Slow() {
+			d = SlowEvery
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(every):
+		case <-k:
+		case <-time.After(d):
 		}
 	}
 }
