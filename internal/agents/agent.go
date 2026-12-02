@@ -406,6 +406,9 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		}
 		a = append(a, "--permission-mode", perm)
 		kit, kitPrompt := takeArg(kit, "--append-system-prompt")
+		if e, p := takeArg(extra, "--append-system-prompt"); p != "" {
+			extra, kitPrompt = e, strings.TrimSpace(p+"\n\n"+kitPrompt)
+		}
 		kit, kitSettings := takeArg(kit, "--settings")
 		if o.Profile == "auto" && !o.ReadOnly {
 			tools, denied, note := AutoTools(o.SmithyBins), AutoDenied(o.SmithyBins), AutoNote
