@@ -16,7 +16,7 @@ import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/textarea.css";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
-  addMemory, ago, approveMemory, editMemory, exportMemory, forgetMemory, importMemory, loadMemory, projectName, rejectMemory, summary, tagList,
+  addMemory, ago, approveMemory, editMemory, pinMemory, exportMemory, forgetMemory, importMemory, loadMemory, projectName, rejectMemory, summary, tagList,
   type Filter, type Memory, type MemoryProject,
 } from "../lib/memory";
 import { Skeleton } from "../components/skeleton";
@@ -29,7 +29,7 @@ const msg = (e: unknown) => String((e as Error)?.message ?? e);
 export default function MemoryPage() {
   const [f, setF] = useState<Filter>({ project: "", scope: "", q: "" });
   const [q, setQ] = useState("");
-  const [data, setData] = useState<{ memories: Memory[]; proposals: Memory[]; projects: MemoryProject[] } | null>(null);
+  const [data, setData] = useState<{ memories: Memory[]; proposals: Memory[]; projects: MemoryProject[]; pinnedOver: boolean } | null>(null);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
   const [adding, setAdding] = useState(false);
@@ -95,6 +95,7 @@ export default function MemoryPage() {
 
       {err && <Notice variant="danger">{err}</Notice>}
       {note && <Notice variant="success">{note}</Notice>}
+      {data.pinnedOver && <Notice variant="warning">Pinned memories take over half of the block agents get; the extra ones compete with the rest.</Notice>}
 
       {adding && <AddForm projects={projects} project={f.project} onAdd={(m) => act(async () => { await addMemory(m); setAdding(false); }, "Added.")} />}
 
@@ -119,6 +120,7 @@ export default function MemoryPage() {
         )}
         {data.memories.map((m) => (
           <Row m={m} project={name(m.project)} key={m.id}
+            onPin={() => act(() => pinMemory(m.id, !m.pinned), `${m.pinned ? "Unpinned" : "Pinned"} #${m.id}.`)}
             onSave={(body, tags) => act(() => editMemory(m.id, body, tags), `Saved #${m.id}.`)}
             onForget={() => act(() => forgetMemory(m.id), `Forgot #${m.id}.`)} />
         ))}
@@ -135,9 +137,10 @@ type RowProps = {
   onReject?: () => void;
   onSave?: (body: string, tags: string) => Promise<void>;
   onForget?: () => void;
+  onPin?: () => void;
 };
 
-function Row({ m, project, proposed, onApprove, onReject, onSave, onForget }: RowProps) {
+function Row({ m, project, proposed, onApprove, onReject, onSave, onForget, onPin }: RowProps) {
   const [edit, setEdit] = useState<{ body: string; tags: string } | null>(null);
   const [sure, setSure] = useState(false);
   return (
@@ -146,6 +149,7 @@ function Row({ m, project, proposed, onApprove, onReject, onSave, onForget }: Ro
         <Badge variant={m.scope === "user" ? "accent" : "neutral"}>{m.scope === "project" && project ? project : m.scope}</Badge>
         <span class="mono t3">#{m.id}</span>
         {m.topic_key && <strong class="mono">{m.topic_key}</strong>}
+        {m.pinned && <Badge variant="warning">pinned</Badge>}
       </div>
       {edit ? (
         <>
@@ -175,6 +179,7 @@ function Row({ m, project, proposed, onApprove, onReject, onSave, onForget }: Ro
           )}
           {!proposed && !edit && !sure && (
             <>
+              <Button size="sm" aria-pressed={!!m.pinned} onClick={onPin}>{m.pinned ? "Unpin" : "Pin"}</Button>
               <Button size="sm" onClick={() => setEdit({ body: m.body, tags: m.tags ?? "" })}>Edit</Button>
               <Button variant="danger" size="sm" onClick={() => setSure(true)}>Forget</Button>
             </>

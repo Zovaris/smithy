@@ -20,8 +20,9 @@ type Row struct {
 	Cost                               *float64
 }
 
-// Rows lists every account with its status at now and today's runs and reported cost (from the
-// usage events that name the account).
+// Rows lists every account with its status at now, today's runs (the "run" events that name the
+// account, which every harness writes) and reported cost (from its "usage" events, when the CLI
+// reports any).
 func Rows(now time.Time) ([]Row, error) {
 	as, err := Load()
 	if err != nil || len(as) == 0 {
@@ -37,8 +38,13 @@ func Rows(now time.Time) ([]Row, error) {
 			r.Status, r.Resets = "limited", u.In(now.Location()).Format("01-02 15:04")
 		}
 		for _, e := range es {
-			if e.Kind == "usage" && e.Account == a.Name {
+			if e.Account != a.Name {
+				continue
+			}
+			if e.Kind == "run" {
 				r.Runs++
+			}
+			if e.Kind == "usage" {
 				if e.Usage != nil && e.Usage.CostUSD != nil {
 					c := *e.Usage.CostUSD
 					if r.Cost != nil {

@@ -23,7 +23,7 @@ type Retriever interface {
 }
 
 // FTS is BM25 over the memories_fts index (porter stemming), body weighted over tags and
-// topic_key. The query's words are OR-ed, so any shared word is a candidate and BM25 ranks.
+// topic_key. The query's words are OR-ed prefixes, so any shared word is a candidate and BM25 ranks.
 type FTS struct{ DB *sql.DB }
 
 var word = regexp.MustCompile(`[\p{L}\p{N}_]+`)
@@ -36,10 +36,19 @@ var stop = map[string]bool{"a": true, "an": true, "the": true, "and": true, "or"
 
 // Match turns free text into an FTS5 MATCH expression: each word quoted (so FTS syntax in the
 // text is inert) with a prefix star, OR-ed. "" when the text has no words.
-func Match(text string) string {
+func Match(text string) string { return match(text, 0) }
+
+// Loose is the retry after a miss: each word cut to its first 5 letters, so cognates across
+// languages (configuración, configuration) and inflections meet on one prefix.
+func Loose(text string) string { return match(text, 5) }
+
+func match(text string, cut int) string {
 	var all, kept []string
 	seen := map[string]bool{}
 	for _, w := range word.FindAllString(strings.ToLower(text), -1) {
+		if r := []rune(w); cut > 0 && len(r) > cut {
+			w = string(r[:cut])
+		}
 		if seen[w] || len(all) >= 32 {
 			continue
 		}
@@ -56,12 +65,23 @@ func Match(text string) string {
 	return strings.Join(kept, " OR ")
 }
 
-// Search implements Retriever.
+// Search implements Retriever: the words as written, then, on no hit, their 5-letter prefixes.
 func (f FTS) Search(q Query) ([]int64, error) {
 	m := Match(q.Text)
 	if m == "" {
 		return nil, nil
 	}
+	ids, err := f.search(q, m)
+	if err != nil || len(ids) > 0 {
+		return ids, err
+	}
+	if l := Loose(q.Text); l != m {
+		return f.search(q, l)
+	}
+	return nil, nil
+}
+
+func (f FTS) search(q Query, m string) ([]int64, error) {
 	sqlq := `SELECT m.id FROM memories_fts JOIN memories m ON m.id = memories_fts.rowid
 		WHERE memories_fts MATCH ? AND m.status = 'active'`
 	args := []any{m}

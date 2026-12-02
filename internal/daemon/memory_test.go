@@ -47,6 +47,15 @@ func TestMemoryAPI(t *testing.T) {
 		t.Fatalf("approve %d", res.StatusCode)
 	}
 	id := itoa(v.Memories[0].ID)
+	if res := do(t, "POST", u+"/v1/memory/"+id+"/pin", `{}`, auth); res.StatusCode != 200 {
+		t.Fatalf("pin %d", res.StatusCode)
+	}
+	if v := memView(t, u, "?project=github.com/a/b"); !v.Memories[0].Pinned || v.PinnedOver {
+		t.Fatalf("pin not shown, or over half the block: %+v", v)
+	}
+	if res := do(t, "POST", u+"/v1/memory/"+id+"/unpin", `{}`, auth); res.StatusCode != 200 {
+		t.Fatalf("unpin %d", res.StatusCode)
+	}
 	if res := do(t, "PUT", u+"/v1/memory/"+id, `{"body":"Use Postgres 17 for new services"}`, auth); res.StatusCode != 200 {
 		t.Fatalf("edit %d", res.StatusCode)
 	}

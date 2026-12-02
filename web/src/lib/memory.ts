@@ -15,9 +15,10 @@ export type Memory = {
   updated_at: string;
   last_used_at?: string;
   use_count: number;
+  pinned?: boolean;
 };
 export type MemoryProject = { id: string; dir: string };
-export type MemoryView = { memories: Memory[] | null; proposals: Memory[] | null; projects: MemoryProject[] | null };
+export type MemoryView = { memories: Memory[] | null; proposals: Memory[] | null; projects: MemoryProject[] | null; pinned_over?: boolean };
 export type Filter = { project: string; scope: "" | "user" | "project"; q: string };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -40,15 +41,16 @@ export function listPath(f: Filter): string {
   return "/v1/memory" + (s ? "?" + s : "");
 }
 
-export async function loadMemory(f: Filter): Promise<{ memories: Memory[]; proposals: Memory[]; projects: MemoryProject[] }> {
+export async function loadMemory(f: Filter): Promise<{ memories: Memory[]; proposals: Memory[]; projects: MemoryProject[]; pinnedOver: boolean }> {
   const v = await call<MemoryView>(listPath(f));
-  return { memories: v.memories ?? [], proposals: v.proposals ?? [], projects: v.projects ?? [] };
+  return { memories: v.memories ?? [], proposals: v.proposals ?? [], projects: v.projects ?? [], pinnedOver: !!v.pinned_over };
 }
 
 export const addMemory = (m: { scope: string; project?: string; topic_key: string; body: string; tags: string }) => call<Memory>("/v1/memory", json("POST", m));
 export const editMemory = (id: number, body: string, tags: string) => call<Memory>(at(id), json("PUT", { body, tags }));
 export const forgetMemory = (id: number) => call<unknown>(at(id), { method: "DELETE" });
 export const approveMemory = (id: number) => call<Memory>(at(id) + "/approve", json("POST", {}));
+export const pinMemory = (id: number, pin: boolean) => call<Memory>(at(id) + (pin ? "/pin" : "/unpin"), json("POST", {}));
 export const rejectMemory = (id: number) => call<unknown>(at(id) + "/reject", json("POST", {}));
 export const importMemory = (markdown: string, project: string) =>
   call<{ added: number; updated: number; skipped: number }>("/v1/memory/import", json("POST", project ? { markdown, project } : { markdown }));

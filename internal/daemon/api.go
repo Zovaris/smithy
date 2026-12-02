@@ -23,6 +23,7 @@ type (
 	ScheduleDetail    = api.ScheduleDetail
 	ScheduleList      = api.ScheduleList
 	Session           = api.Session
+	BtwAnswer         = api.BtwAnswer
 	SessionLinks      = api.SessionLinks
 	SessionChanges    = api.SessionChanges
 	ChangePR          = api.ChangePR

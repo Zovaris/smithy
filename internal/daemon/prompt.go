@@ -50,10 +50,10 @@ func SystemPrompt(agent string, codeMode bool) string {
 	return b.String()
 }
 
-// withMemory appends the smithy memory block for dir to an API session's system prompt; CLI
+// withMemory appends the smithy memory block for dir, ranked by the session's first message, to an API session's system prompt; CLI
 // turns get it from smithy agent's kit instead.
-func withMemory(system, dir string) string {
-	if b := agents.MemoryBlock(dir); b != "" {
+func withMemory(system, dir, first string) string {
+	if b := agents.MemoryBlock(dir, first); b != "" {
 		return system + "\n\n" + b
 	}
 	return system

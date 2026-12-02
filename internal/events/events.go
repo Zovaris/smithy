@@ -28,7 +28,7 @@ type Event struct {
 	ID     string    `json:"id,omitempty"`
 	PR     string    `json:"pr,omitempty"`
 	Detail string    `json:"detail,omitempty"`
-	// Account is the pool account a run used (smithy pool), on kinds "usage" and "limited".
+	// Account is the pool account a run used (smithy pool), on kinds "run", "usage" and "limited".
 	Account string `json:"account,omitempty"`
 	// Usage is set on kind "usage": what one finished agent run reported (tokens, cost when known).
 	Usage *usage.Usage `json:"usage,omitempty"`

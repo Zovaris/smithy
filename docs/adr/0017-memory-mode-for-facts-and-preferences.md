@@ -56,3 +56,28 @@ project-wide rules go to repo docs with the user's yes. **Facts and preferences*
   forget keep it small, but nothing expires on its own. A worker in bypass mode has no deny list,
   so the shell guards above don't hold there. Word search misses paraphrases unless agents write
   tags and retry with other phrasings.
+
+## Follow-up: block selection (v0.27)
+
+Ranking the block by use, then recency, let old memories fall out and fed itself: what was in the
+block got used, so it stayed in the block. The block is now built in three parts:
+
+1. **Pinned** memories first (`smithy memory pin <id>`, `p` in `/memory`, Pin on the web page),
+   up to half the budget. The TUI, web and CLI warn when the pinned ones take more than that; the
+   extra ones then compete with the rest, with the pin boost.
+2. **The rest by score**, best first, until the budget (6,000 bytes) is full:
+
+   `score = WPinned·pinned + WRelevance·bm25/best + WUse·u/(u + UseKnee) + WRecency·0.5^(age/HalfLife)`
+
+   `bm25` is the memory's FTS5 relevance to the session hint and `best` the top one among the
+   candidates (0 when there is no hint). `u` is `use_count` halved for every `HalfLife` since
+   the last use. `age` is the time since the last update. Constants in `internal/memory/block.go`:
+   `WPinned` 4, `WRelevance` 3, `WUse` 1, `WRecency` 0.5, `UseKnee` 5, `HalfLife` 30 days.
+   The session hint is the first user message (from the prompt file for CLI agents, the first
+   turn for API sessions), the repo name, the branch and the changed files. When a harness has no
+   first message at launch, the hint is the repo, branch and files, and `memory_search` covers the rest.
+3. **A topic index**: every `topic_key`, grouped by scope, up to 2,400 bytes (about 600 tokens),
+   ending with "+N more, use memory_search" when cut. It tells the agent what exists.
+
+Eval (`TestBlockEval`): 20 scripted session starts over 30 tagged memories and 150 busy notes. The
+needed memory was in the block 0/20 times when ranked by use, and 18/20 times when scored.

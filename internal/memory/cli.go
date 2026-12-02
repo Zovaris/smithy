@@ -16,7 +16,7 @@ import (
 )
 
 // Usage is the help text of smithy memory.
-const Usage = `usage: smithy memory <list|search|add|edit|forget|approve|reject|export|import|import-claude> ...
+const Usage = `usage: smithy memory <list|search|add|edit|pin|unpin|forget|approve|reject|export|import|import-claude> ...
 
 Memory mode (harness build): short facts and preferences every agent smithy launches gets as a
 delimited data block and through the memory_* MCP tools. Scopes: user (you, across repos) and
@@ -27,6 +27,9 @@ their user memories wait here as proposals.
   search "<words>" [--json]
   add "<fact>" [--scope user|project] [--topic db/choice] [--tags "a b"]
   edit <id> "<fact>" [--tags "a b"]
+                                                 tags: in English and in your language, plus 2-4
+                                                 synonyms ("language idioma spanish english")
+  pin <id> | unpin <id>                          pinned memories go first in every agent's block
   forget <id>                                    soft delete: kept in history, no longer used
   approve <id> | reject <id>                     an agent's proposed user memory
   export [dir]                                   user.md and project.md (default ~/.smithy/memory)
@@ -114,6 +117,9 @@ func show(out io.Writer, ms []Memory, asJSON bool) error {
 	}
 	for _, m := range ms {
 		l := Line(m)
+		if m.Pinned {
+			l = "* " + l
+		}
 		if m.Status == Proposed {
 			l += "  (proposed by " + m.Agent + ")"
 		}
@@ -169,6 +175,19 @@ func run(s *Store, sub string, pos []string, f map[string]string, project, cwd s
 			return err
 		}
 		fmt.Fprintf(out, "updated #%d\n", id)
+	case "pin", "unpin":
+		id, err := idArg(pos)
+		if err != nil {
+			return err
+		}
+		if _, err := s.Pin(id, sub == "pin"); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "%sned #%d\n", sub, id)
+		if s.PinnedOver(project, Budget) {
+			fmt.Fprintln(out, "note: pinned memories take over half the block; the extra ones compete with the rest")
+		}
+		return nil
 	case "forget", "approve", "reject":
 		id, err := idArg(pos)
 		if err != nil {

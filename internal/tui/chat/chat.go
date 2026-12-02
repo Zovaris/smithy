@@ -155,6 +155,7 @@ type chatView struct {
 	context       *usage.ContextReport
 	contexts      map[string]usage.ContextReport
 	contextOffset int
+	btw           *btwState
 	sideOff       bool
 	sent          map[string]string
 	streamed      map[string]int     // characters of agent text since the turn began, for tok/s
@@ -1152,6 +1153,8 @@ func (m chatView) View() tea.View {
 		out = m.usageBox(out, w, m.height)
 	case overlayContext:
 		out = m.contextBox(out, w, m.height)
+	case overlayBtw:
+		out = m.btwBox(out, w, m.height)
 	case overlayBoard:
 		out = m.boardBox(out, w, m.height)
 	case overlayWorkflows:
@@ -1230,7 +1233,7 @@ func (m chatView) composer(w int) []string {
 		_ = n
 		out = append(out, row("", l))
 	}
-	out = append(out, row("", ""), row("", spread(m.metaChips(), m.telemetry(), bw)))
+	out = append(out, row("", ""), row("", spread(m.metaChips(), m.telemetry(), bw-1)))
 	return append(out, m.composerQueue(w)...)
 }
 
