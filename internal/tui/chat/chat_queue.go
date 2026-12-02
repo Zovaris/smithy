@@ -16,6 +16,30 @@ import (
 // maxQueue caps the messages waiting for one session's turn to end.
 const maxQueue = 20
 
+// sendQueues hold, per session, the messages typed during its turn, sent in order when it ends.
+type sendQueues map[string][]string
+
+// add keeps text for session id, at the head when front; false when the queue is full.
+func (q sendQueues) add(id, text string, front bool) bool {
+	cur := q[id]
+	if len(cur) >= maxQueue {
+		return false
+	}
+	if front {
+		q[id] = append([]string{text}, cur...)
+	} else {
+		q[id] = append(cur, text)
+	}
+	return true
+}
+
+// take removes and returns session id's next message; the queue must not be empty.
+func (q sendQueues) take(id string) string {
+	text := q[id][0]
+	q[id] = q[id][1:]
+	return text
+}
+
 // busy reports whether session id is in a turn: working or waiting on a question.
 func (m chatView) busy(id string) bool {
 	if id == "" {
@@ -33,28 +57,21 @@ func (m chatView) busy(id string) bool {
 // to the head of the queue.
 func (m *chatView) enqueue(id, text string) {
 	if m.queues == nil {
-		m.queues = map[string][]string{}
+		m.queues = sendQueues{}
 	}
-	q := m.queues[id]
-	if len(q) >= maxQueue {
+	if !m.queues.add(id, text, m.qEdit) {
 		m.status("the queue is full; wait for the turn to end")
 		return
 	}
-	if m.qEdit {
-		q = append([]string{text}, q...)
-	} else {
-		q = append(q, text)
-	}
-	m.queues[id], m.qEdit = q, false
+	m.qEdit = false
 }
 
 // takeQueued puts the next queued message of the open session in the input to edit; an empty
 // input then drops it.
 func (m *chatView) takeQueued() {
-	q := m.queues[m.current]
-	m.input.SetValue(q[0])
+	m.input.SetValue(m.queues.take(m.current))
 	m.input.CursorEnd()
-	m.queues[m.current], m.qEdit = q[1:], true
+	m.qEdit = true
 }
 
 // drain sends the next queued message of every session whose turn has ended.
@@ -70,8 +87,7 @@ func (m *chatView) drain() tea.Cmd {
 		if len(q) == 0 || m.busy(id) || (id == m.current && (m.qEdit || m.overlay == overlayQueue)) {
 			continue
 		}
-		text, api := q[0], m.sess
-		m.queues[id] = q[1:]
+		text, api := m.queues.take(id), m.sess
 		m.track(id, "working")
 		cmds = append(cmds, func() tea.Msg {
 			ctx, cancel := daemonCtx()
