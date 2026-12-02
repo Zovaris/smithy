@@ -1,29 +1,78 @@
-# Workflows and schedules
+# Workflows and cron
 
-Two things, kept apart. A **workflow** is a flow of steps you run: one command or one click.
-A **schedule** starts a workflow on its own: a cron line, a webhook, a GitHub event or a file
-change. The schedule names the workflow; the workflow doesn't know it is scheduled. Both are JSON
-files: workflows in `~/.smithy/workflows/`, schedules in `~/.smithy/workflows/schedules/` (no
-YAML). Each run is kept with every step's input, output, duration and status.
+Two things, kept apart. A **workflow** is something you run: a flow of steps (a JSON file) or a
+plain prompt (saved as a workflow with one agent step; you never see its JSON). **Cron** runs a
+workflow or a prompt on its own: on time (a cron line or "weekdays at 7:30") or on an event (a
+webhook, a GitHub event, a file change). A cron entry names what it runs; the workflow doesn't
+know it is on cron. Workflows live in `~/.smithy/workflows/`, cron entries in
+`~/.smithy/workflows/schedules/` (JSON, no YAML). Each run is kept with every step's input,
+output, duration and status.
 
 ```bash
-smithy workflow example                  # all five examples; dependabot-daily, repo-health and webhook-reply also get a schedule (off)
-smithy workflow run webhook-reply --input message="lunch at 1?"
+smithy run repo-health                   # run a workflow now (smithy workflow run still works)
+smithy run "Sum up my open PRs"          # a one-off prompt: a new session in this folder
+smithy run "Sum up my open PRs" --save pr-sum   # keep it as a workflow and run it
+smithy run briefing                      # a cron template's prompt, once
+smithy workflow example                  # all five examples; dependabot-daily, repo-health and webhook-reply also get a cron entry (off)
 smithy workflow history repo-health
-smithy schedule add nightly --workflow repo-health --cron "0 9 * * 1-5"
-smithy schedule enable nightly           # pins the schedule and its workflow as they are now
-smithy schedule list
-smithy schedule hook webhook-reply       # a webhook schedule's URL and token, once enabled
+smithy cron add brief --prompt "Sum up my open PRs" --when "weekdays at 7:30"   # on at once
+smithy cron add nightly --workflow repo-health --cron "0 9 * * 1-5"
+smithy cron enable nightly               # pins the entry and its workflow as they are now
+smithy cron list
+smithy cron run nightly                  # now, on or off
+smithy cron hook webhook-reply           # a webhook entry's URL and token, once enabled
+smithy cron rm brief
 ```
+
+`smithy schedule …` and `/schedules` are the old names of `smithy cron` and `/cron`; they print a
+note and go away in the next release.
 
 In the TUI, `/workflows` lists workflows (r runs one, with its inputs prefilled in the composer
 when it has any; enter shows the live run, the steps and past runs; e opens the file) and tab
-switches to `/schedules` (left/right turns one on or off, enter shows its runs). `/run <workflow>
-[input=value]…` runs one. On the web, the Workflows page has a Run button (with a form for the
-inputs), the live run, history and an editor that validates as you type; the Schedules page turns
-schedules on or off and shows the runs each started.
+switches to `/cron`. `/run <workflow|template> [input=value]…` runs one now, and `/run
+"<prompt>" [--save <name>]` runs a prompt (a new session, or a saved workflow with `--save`). On
+the web, the Workflows page has a Run button (with a form for the inputs), a box to run a prompt
+(named: kept as a workflow), the live run, history and an editor that validates as you type; the
+Cron page is the same as `/cron`.
 
-## Schedules
+## Cron
+
+`/cron` in the TUI and the Cron page on the web list every entry, a workflow or a prompt, with
+its trigger in plain words, next and last run, and the last run's cost. `r` (Run now) runs it at
+once, on or off; `p` (Pause, Resume) turns it off and on; enter (History) shows its runs; `e`
+edits a prompt entry (a workflow entry is edited from `/workflows`); `D` deletes it (its runs
+stay). Search with `/`, filter (on, paused, last run failed) with `f` and sort (name, next run,
+last run) with `s`. `n` (New prompt) puts a prompt on cron:
+
+- prompt, agent, model and effort (empty: the defaults a new session gets) and project;
+- when, in plain terms: daily at, weekdays at, weekly on, every N hours or minutes, a cron line,
+  or when a PR merges in `owner/repo` (from the daemon's GitHub webhooks, the `gh/<owner>/<repo>`
+  deliveries; `webhooks.github_forward` sets them up). A merged PR's session gets the PR's URL,
+  never its title or body.
+
+smithy writes the entry (`schedules/<name>.json` with a `task` field) and its workflow
+`task-<name>`, one session step. A prompt entry is on from the moment it is saved; editing a
+paused one keeps it paused. On time the daemon starts the session and waits for its turn: the
+run's status is the session's and its cost the session's reported cost. When it ends you get a
+notification on the usual channels (TUI, web, chat connectors) and the run lands in the entry's
+history with a link to the session.
+
+The templates tab (Briefing, PR review digest, Issue triage, Dependency update check, Flaky test
+tracker, Release notes drafter on a merged PR, System health check) holds a prompt and a
+suggested schedule each: enter (Use template) opens the form filled in to change before saving,
+`r` (Run once) runs its prompt now, like `/run <template>`. Each asks the agent to only read and
+report.
+
+A run missed while the daemon was down starts once when it comes back if it is within
+`schedule.grace` minutes (default 60, at least 1); an older one is kept in the history as
+`skipped`.
+
+The API: `GET /v1/cron` (entries, templates, running), `PUT /v1/cron/<name>` (an entry with
+`task`), `POST /v1/cron/<name>/run`, `POST /v1/run` (`{"workflow"}` for a workflow or template,
+`{"prompt", "save"}` for a prompt); pause, resume, history and delete are the
+`/v1/schedules/<name>` routes.
+
+## Cron entries
 
 ```json
 {"name": "nightly", "workflow": "repo-health", "cron": "0 9 * * 1-5", "inputs": {"since": "1d"}}
@@ -33,14 +82,16 @@ Exactly one trigger:
 
 - `cron`: five fields (minute, hour, day, month, weekday; `*`, lists, ranges, `/steps`, `jan`,
   `sun`) or `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`, in local time. A run missed by
-  under an hour (daemon asleep) still starts; older misses are skipped.
+  under `schedule.grace` minutes (default 60; daemon asleep) still starts, once; older misses
+  are kept as `skipped`.
 - `webhook: true`: `POST /v1/hooks/schedules/<name>` on the daemon, from this machine only, with
-  header `X-Smithy-Hook: <token>` (`smithy schedule hook <name>`). The JSON body's fields that the
+  header `X-Smithy-Hook: <token>` (`smithy cron hook <name>`). The JSON body's fields that the
   workflow declares under `inputs` become its inputs; the response holds the run's `status`,
   `outputs` and `error` (202 when it runs past two minutes).
 - `github`: `{"event": "dependabot_alert"}`, `{"event": "pr_red"}` (a PR's checks failed) or
   `{"event": "issue_labeled", "label": "bug"}`, read with `gh` in `dir` (the workflow's when
-  empty) every 5 minutes. The first look only notes what is there; each new item after that
+  empty) every 5 minutes; or `{"event": "pr_merged", "repo": "owner/name"}`, started by the
+  daemon's GitHub webhooks as a PR merges, never polled. The first look only notes what is there; each new item after that
   starts a run with input `event`, a JSON array of `{id, title, url}`.
 - `watch`: a file or folder (no `.git` or `node_modules`, at most 5000 files), looked at every
   minute. The first look only notes it; a change starts a run with input `changed`, the paths one
@@ -145,10 +196,11 @@ text (PR bodies, web pages) can be steered, so keep it read-only and its answer 
 
 ## Safety
 
-- Nothing starts on its own until you enable a schedule. Enabling pins the schedule file, its
-  workflow and every workflow that one calls: a change to any of them (a script, a pulled repo
-  file, a save from the web editor) turns the schedule off until you enable it again. `smithy
-  workflow add <file>` copies a repo's workflow or schedule in; a schedule lands off. Running a
+- Nothing starts on its own until you enable a cron entry (a prompt entry you save in `/cron`,
+  on the Cron page or with `smithy cron add --prompt` is enabled as it is saved). Enabling pins the
+  entry's file, its workflow and every workflow that one calls: a change to any of them (a script,
+  a pulled repo file, a save from the web editor) turns the entry off until you enable it again.
+  `smithy workflow add <file>` copies a repo's workflow or cron entry in; an entry lands off. Running a
   workflow by hand needs no enable: you asked for that one run. Calls nest at most 3 deep.
 - Files from before schedules (a workflow with `schedule` or `webhook`) are moved on first use:
   the workflow loses those fields and a schedule of the same name gets them, enabled if the

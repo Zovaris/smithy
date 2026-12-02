@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ms, opensSession, result, state, summary, trigger, type Schedule } from "./workflows";
+import { cronOf, ms, opensSession, result, state, summary, trigger, whenOf, type Schedule } from "./workflows";
 
 const sc = (o: Partial<Schedule>): Schedule => ({ name: "d", workflow: "d", cron: "0 17 * * *", file: "/x/d.json", enabled: false, ...o });
 
@@ -26,5 +26,20 @@ describe("workflows", () => {
     expect(summary({ id: "c", kind: "code", code: "return lines(steps.a.output)" })).toBe("return lines(steps.a.output)");
     expect(result({ id: "c", kind: "code", status: "ok", duration_ms: 3, exit: 0, output: "[1,2]" })).toBe("[1,2]");
     expect(opensSession({ id: "s", kind: "smelt", status: "ok", duration_ms: 0, exit: 0, output: "s-1" })).toBe(true);
+  });
+  it("turns a plain schedule into the daemon's cron line and back", () => {
+    const cases: [Parameters<typeof cronOf>[0], string][] = [
+      [{ kind: "daily", at: "09:30" }, "30 9 * * *"],
+      [{ kind: "weekdays", at: "08:00" }, "0 8 * * 1-5"],
+      [{ kind: "weekly", at: "17:00", day: "fri" }, "0 17 * * 5"],
+      [{ kind: "hours", hours: 4 }, "0 */4 * * *"],
+      [{ kind: "minutes", minutes: 1 }, "* * * * *"],
+      [{ kind: "cron", cron: "5 1 1 * *" }, "5 1 1 * *"],
+    ];
+    for (const [w, c] of cases) {
+      expect(cronOf(w)).toBe(c);
+      expect(cronOf(whenOf(c))).toBe(c);
+    }
+    expect(cronOf({ kind: "daily", at: "25:00" })).toBe("");
   });
 });

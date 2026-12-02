@@ -45,9 +45,12 @@ type Env struct {
 	Getenv   func(string) string
 	Now      func() time.Time
 	Progress func(Record)
-	// Session starts a chat session on the daemon with prompt (nil: session, smelt and warden
-	// steps fail); it returns the session's id.
-	Session func(ctx context.Context, dir, agent, prompt string) (string, error)
+	// Session starts a chat session on the daemon (nil: session, smelt and warden steps fail); it
+	// returns the session's id.
+	Session func(ctx context.Context, c SessionCall) (string, error)
+	// SessionWait waits for session id's turn to end (a session step with wait) and returns its
+	// status (done, failed, needs_you) and reported cost; nil: wait is ignored.
+	SessionWait func(ctx context.Context, id string) (status string, costUSD float64, err error)
 	// Secret reads a stored key for {{secret.name}} ("" when unknown).
 	Secret func(name string) string
 	// Exec runs argv without a shell (github steps); nil: os/exec.
@@ -59,11 +62,19 @@ type Env struct {
 	Code func(ctx context.Context, code, input string) (string, error)
 }
 
+// SessionCall is what a session, smelt or warden step opens: the agent, model and effort ("": the
+// daemon's defaults), in Dir, with Prompt.
+type SessionCall struct {
+	Dir, Agent, Model, Effort, Prompt string
+}
+
 // Invocation is how a run was started: its trigger and inputs.
 type Invocation struct {
 	Trigger  string
 	Schedule string
 	Inputs   map[string]string
+	// Note is added to a session step's prompt as is (a merged PR's URL for a task).
+	Note string
 }
 
 // Record is one run with every step's result. Secrets read through {{env.X}} are replaced by
@@ -126,6 +137,7 @@ type runner struct {
 	secrets *secrets
 	exitOK  map[string]bool
 	trigger string
+	note    string
 	runID   string
 	depth   int
 	rec     *Record
@@ -148,7 +160,7 @@ func RunWith(ctx context.Context, w Workflow, env Env, in Invocation) Record {
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(w.maxMinutes())*time.Minute)
 	defer cancel()
 	rec := &Record{Workflow: w.Name, Trigger: in.Trigger, Schedule: in.Schedule, Started: env.Now(), Status: StatusRunning}
-	r := &runner{w: w, env: env, lim: &limits{}, secrets: &secrets{vals: map[string]bool{}}, trigger: in.Trigger,
+	r := &runner{w: w, env: env, lim: &limits{}, secrets: &secrets{vals: map[string]bool{}}, trigger: in.Trigger, note: in.Note,
 		runID: rec.Started.UTC().Format("20060102T150405.000"), rec: rec, recMu: &sync.Mutex{}}
 	r.exitOK = exitTested(w.Steps)
 	for _, k := range GitHubTokens {

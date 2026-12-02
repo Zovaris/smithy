@@ -21,6 +21,9 @@ Daily
                 build)
   chat          fullscreen chat over a daemon (also bare smithy, which starts
                 the daemon) (harness build)
+  cron          run a workflow or a prompt on time (weekdays at 7:30, a cron
+                line) or on a webhook, GitHub event or file change (harness
+                build)
   daemon        run the auto loop with a local API (events, decisions) (harness
                 build)
   memory        memory every agent shares: list, search, add, edit, forget,
@@ -30,9 +33,11 @@ Daily
   receipt       run a command and record it as evidence for a claim
   report        weekly report: shipped, failed, time and cost per harness, open
                 decisions
+  run           run a workflow, a cron template or a one-off prompt now (harness
+                build)
   scan          check a change's added lines and files for secrets
-  schedule      start workflows on a cron, webhook, GitHub event or file change
-                (harness build)
+  schedule      old name of smithy cron (goes away in the next release) (harness
+                build)
   search        search ADRs, glossary and docs, best sources first (--code: the
                 whole repo)
   servers       the daemons this machine talks to: list, add, use, discover

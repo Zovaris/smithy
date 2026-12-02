@@ -71,7 +71,9 @@ export type Schedule = {
   workflow: string;
   cron?: string;
   webhook?: boolean;
-  github?: { event: string; label?: string };
+  github?: { event: string; label?: string; repo?: string };
+  dir?: string;
+  task?: Task;
   watch?: string;
   file: string;
   enabled: boolean;
@@ -164,3 +166,56 @@ export const opensSession = (s: StepResult) => ["session", "smelt", "warden"].in
 
 // ms is a step's duration, short.
 export const ms = (n: number) => (n < 1000 ? `${n}ms` : n < 60000 ? `${(n / 1000).toFixed(1)}s` : `${Math.round(n / 60000)}m`);
+
+// A scheduled task: a schedule whose workflow is one session step (smithy writes both).
+export type Task = { prompt: string; agent?: string; model?: string; effort?: string; template?: string };
+export type When = { kind: string; at?: string; day?: string; hours?: number; minutes?: number; cron?: string };
+export type Template = { id: string; title: string; description: string; prompt: string; when: When; event?: string };
+export type TaskInfo = Schedule & { every: string };
+export type CronList = { cron: TaskInfo[]; templates: Template[]; running: string[] };
+export type TaskBody = { name: string; dir?: string; cron?: string; github?: { event: string; repo: string }; task: Task };
+
+const tat = (name: string) => "/v1/cron/" + encodeURIComponent(name);
+export const loadCron = () => call<CronList>("/v1/cron");
+export const saveTask = (t: TaskBody) => call<Schedule>(tat(t.name), json("PUT", JSON.stringify(t)));
+export const runTask = (name: string) => call<{ status: string }>(tat(name) + "/run", json("POST", "{}"));
+export type RunRequest = { workflow?: string; prompt?: string; save?: string; dir?: string; inputs?: Record<string, string> };
+export const runNow = (r: RunRequest) => call<{ workflow?: string; session?: string }>("/v1/run", json("POST", JSON.stringify(r)));
+export const removeTask = (name: string) => call<{ removed: string }>(sat(name), { method: "DELETE" });
+
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+// cronOf is a plain schedule as a cron line, as the daemon reads it (workflow.When); "" when
+// it doesn't hold.
+export function cronOf(w: When): string {
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(w.at ?? "");
+  const hm = m ? `${+m[2]} ${+m[1]}` : "";
+  const n = w.kind === "hours" ? w.hours ?? 0 : w.minutes ?? 0;
+  switch (w.kind) {
+    case "daily":
+      return hm && hm + " * * *";
+    case "weekdays":
+      return hm && hm + " * * 1-5";
+    case "weekly":
+      return hm && DAYS.includes(w.day ?? "") ? `${hm} * * ${DAYS.indexOf(w.day ?? "")}` : "";
+    case "hours":
+      return n >= 1 && n <= 23 ? (n === 1 ? "0 * * * *" : `0 */${n} * * *`) : "";
+    case "minutes":
+      return n >= 1 && n <= 59 ? (n === 1 ? "* * * * *" : `*/${n} * * * *`) : "";
+  }
+  return (w.cron ?? "").trim();
+}
+
+// whenOf reads a cron line back into a plain schedule (kind cron when it is none of them).
+export function whenOf(c = ""): When {
+  const f = c.trim().split(/\s+/);
+  const at = f.length === 5 && /^\d+$/.test(f[0]) && /^\d+$/.test(f[1]) ? `${f[1].padStart(2, "0")}:${f[0].padStart(2, "0")}` : "";
+  if (f.length === 5 && f[2] === "*" && f[3] === "*") {
+    if (at && f[4] === "*") return { kind: "daily", at };
+    if (at && f[4] === "1-5") return { kind: "weekdays", at };
+    if (at && /^[0-6]$/.test(f[4])) return { kind: "weekly", at, day: DAYS[+f[4]] };
+    if (f[0] === "0" && f[4] === "*" && (f[1] === "*" || f[1].startsWith("*/"))) return { kind: "hours", hours: f[1] === "*" ? 1 : +f[1].slice(2) };
+    if (f[1] === "*" && f[4] === "*" && (f[0] === "*" || f[0].startsWith("*/"))) return { kind: "minutes", minutes: f[0] === "*" ? 1 : +f[0].slice(2) };
+  }
+  return { kind: "cron", cron: c };
+}
