@@ -18,13 +18,14 @@ describe("sidebar layout", () => {
   it("compact: a 76px rail whose links show their labels, grouped, beside the session list", () => {
     expect(app).toMatch(/\.side\.compact \{[^}]*grid-template-columns: 76px/);
     expect(app).not.toMatch(/\.compact \.nav \.nl \{[^}]*clip-path/);
-    expect(main).toContain('<span class="nl">{i.label}</span>');
+    expect(readFileSync(new URL("./components/navlink.tsx", import.meta.url), "utf8")).toContain('<span class="nl">{i.label}</span>');
     expect(main).toContain('role="group" aria-label={g.label}');
   });
   it("phone: a bottom tab bar with labels, hidden at desktop widths", () => {
-    expect(main).toContain('<nav class="tabbar" aria-label="Pages">');
-    expect(rule(".tabbar")).toContain("display: grid");
-    expect(app).toContain("  .tabbar { display: none; }");
+    expect(readFileSync(new URL("./components/tabbar.tsx", import.meta.url), "utf8")).toContain('<nav class="tabbar" aria-label="Pages">');
+    const css = readFileSync(new URL("./components/tabbar.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.tabbar \{ display: grid;/);
+    expect(css).toContain("@media (min-width: 1024px) { .tabbar { display: none; } }");
   });
 });
 
@@ -34,8 +35,15 @@ describe("header", () => {
     expect(main).not.toContain("headerLine");
   });
   it("labels the diff chip and the Skills button on a phone", () => {
-    expect(main).toContain('<span class="dl">changes</span>');
+    expect(main).toContain('<span class="t3">changes</span>');
     expect(app).toContain('.pill[aria-haspopup="listbox"] .hide-s { display: inline; }');
+  });
+  it("Usage lists the agents not set up first; Tend says what its mode does", () => {
+    const usage = readFileSync(new URL("./screens/agents.tsx", import.meta.url), "utf8");
+    expect(usage.indexOf('title="Not set up"')).toBeGreaterThan(-1);
+    expect(usage.indexOf('title="Not set up"')).toBeLessThan(usage.indexOf('title="Stats"'));
+    const panel = readFileSync(new URL("./components/panel.tsx", import.meta.url), "utf8");
+    expect(panel).toContain('class="hint tend-mode">{MODES.find((m) => m.id === l.mode)?.title}');
   });
   it("shows the side panel only in a session", () => {
     expect(main).toContain("const rail = !!s;");

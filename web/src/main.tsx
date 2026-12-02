@@ -13,11 +13,12 @@ import "./app.css";
 import { api, currentServer, initAuth } from "./lib/auth";
 import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
-import { Flame, I, type ShellIcon } from "./components/icons";
+import { Flame, I } from "./components/icons";
+import { NavLink } from "./components/navlink";
 import { sendMessage, start, stopSession, useLive } from "./lib/live";
 import { telemetry, type Report } from "./lib/context";
 import { clock } from "./lib/parity";
-import { follow, go, GROUPS, href, NAV, navActive, type NavId, type NavItem, PAGES, type Page, useView, type View } from "./lib/router";
+import { follow, go, GROUPS, NAV, PAGES, type Page, useView, type View } from "./lib/router";
 import { agentName, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, toggleTheme, current, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
@@ -41,6 +42,9 @@ const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
   setup: lazy(() => import("./screens/setup")),
 };
 const Palette = lazy(() => import("./components/palette"));
+// The phone's tab bar and its More sheet load after the first paint.
+const Tabs = lazy(() => import("./components/tabbar").then((m) => ({ default: m.Tabs })));
+const More = lazy(() => import("./components/tabbar").then((m) => ({ default: m.More })));
 const AgentsPanel = lazy(() => import("./components/panel"));
 const GateView = lazy(() => import("./components/gate"));
 const SideSessions = lazy(() => import("./components/sidesessions"));
@@ -56,11 +60,6 @@ const Conversation = lazy(() => import("./features/chat/conversation").then((m) 
 const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ default: m.Composer })));
 const Panes = lazy(() => import("./features/split/panes"));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
-
-const ICON: Record<NavId, ShellIcon> = { sessions: "msg", decisions: "inbox", board: "grid", usage: "chart", bench: "gauge", automations: "bolt", memory: "book", settings: "gear" };
-
-// TABS are the phone's bottom bar; More opens the rest of the navigation.
-const TABS: NavId[] = ["sessions", "decisions", "board", "usage"];
 
 type Auth = { state: "checking" } | { state: "ok" } | { state: "denied" } | { state: "down"; error: string };
 
@@ -81,35 +80,6 @@ function Gate({ auth }: { auth: Auth }) {
 
 const MACHINE = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname === "[::1]" ? "This machine" : location.hostname;
 const host = () => currentServer() || MACHINE;
-
-// NavLink is one navigation item: its icon and its label, always visible.
-function NavLink({ i, v, pending }: { i: NavItem; v: View; pending: number }) {
-  return (
-    <a href={href(i.view)} onClick={(e) => follow(e, i.view)} aria-current={navActive(i, v) ? "page" : undefined} aria-keyshortcuts={"Alt+" + i.key}
-      title={i.label + " (⌥" + i.key + ")"}>
-      <I n={ICON[i.id]} /><span class="nl">{i.label}</span>
-      {i.id === "decisions" && pending > 0 && <span class="n" aria-label={pending + " open"}>{pending}</span>}
-    </a>
-  );
-}
-
-// Tabs is the phone's bottom bar: Sessions opens the session list, More the rest of the pages.
-function Tabs({ v, pending, onSessions, onMore }: { v: View; pending: number; onSessions: () => void; onMore: () => void }) {
-  const tabs = NAV.filter((i) => TABS.includes(i.id));
-  const more = !tabs.some((i) => navActive(i, v));
-  return (
-    <nav class="tabbar" aria-label="Pages">
-      {tabs.map((i) =>
-        i.id === "sessions" ? (
-          <button type="button" aria-current={navActive(i, v) ? "page" : undefined} onClick={onSessions}><I n={ICON[i.id]} /><span>{i.label}</span></button>
-        ) : (
-          <NavLink i={i} v={v} pending={pending} />
-        ),
-      )}
-      <button type="button" aria-current={more ? "page" : undefined} aria-haspopup="dialog" onClick={onMore}><I n="dots" /><span>More</span></button>
-    </nav>
-  );
-}
 
 function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   ss: Sess[]; v: View; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void;
@@ -271,7 +241,7 @@ function App() {
   const delta = (cls: string) =>
     s && (
       <Button variant="secondary" size="sm" className={"delta " + cls} onClick={() => setSheet("rail")} aria-label={`Changes: ${t.add} added, ${t.del} removed`}>
-        <span class="dl">changes</span><span class="plus">+{t.add}</span><span class="minus">−{t.del}</span>
+        <span class="t3">changes</span><span class="plus">+{t.add}</span><span class="minus">−{t.del}</span>
       </Button>
     );
 
@@ -354,19 +324,8 @@ function App() {
         </div>
         {center}
       </main>
-      {v.name !== "session" && <Tabs v={v} pending={pend.length} onSessions={() => setSheet("side")} onMore={() => setSheet("more")} />}
-      {sheet === "more" && (
-        <>
-          <div class="scrim" onClick={() => setSheet("")} />
-          <nav class="more sheet" aria-label="More pages" onClick={(e) => (e.target as HTMLElement).closest("a") && setSheet("")}>
-            <div class="grab" />
-            {GROUPS.map((g) => {
-              const rest = g.items.filter((i) => !TABS.includes(i.id));
-              return !!rest.length && <div class="navg" role="group" aria-label={g.label}><h5>{g.label}</h5>{rest.map((i) => <NavLink i={i} v={v} pending={pend.length} />)}</div>;
-            })}
-          </nav>
-        </>
-      )}
+      {v.name !== "session" && <Suspense fallback={null}><Tabs v={v} pending={pend.length} onSessions={() => setSheet("side")} onMore={() => setSheet("more")} /></Suspense>}
+      {sheet === "more" && <Suspense fallback={null}><More v={v} pending={pend.length} onClose={() => setSheet("")} /></Suspense>}
       {rail && sheet !== "rail" && <aside class="rail" aria-label="Changes and decisions">{railBody}</aside>}
       {sheet === "rail" && (
         <>
