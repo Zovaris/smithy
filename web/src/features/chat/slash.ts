@@ -144,8 +144,8 @@ export function run(a: string, arg: string, ctx: Ctx): void {
   else if (a === "welcome") go({ name: "setup" });
   else if (a === "sessions") go({ name: "agents" });
   else if (a === "settings" || a === "config") go({ name: "setup" });
-  else if (a === "agents" || a === "board" || a === "decisions" || a === "bench" || a === "workflows" || a === "cron" || a === "memory") go({ name: a });
-  else if (a === "run") go({ name: "workflows" });
+  else if (a === "agents" || a === "board" || a === "decisions" || a === "bench" || a === "memory") go({ name: a });
+  else if (a === "workflows" || a === "cron" || a === "run") go({ name: "automations", tab: a === "cron" ? a : "workflows" });
   else if (a === "tasks") {
     const t = document.getElementById("tasks");
     if (t) {

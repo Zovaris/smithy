@@ -1,144 +1,32 @@
 import { Badge } from "@zovaris/sephiro/badge";
 import { Button } from "@zovaris/sephiro/button";
 import { Collapsible } from "@zovaris/sephiro/collapsible";
-import { Drawer } from "@zovaris/sephiro/drawer";
-import { EmptyState } from "@zovaris/sephiro/empty-state";
 import { FilterSortMenu } from "@zovaris/sephiro/filter-sort-menu";
 import { Notice } from "@zovaris/sephiro/notice";
 import { SearchField } from "@zovaris/sephiro/search-field";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
-import { Select } from "@zovaris/sephiro/select";
-import { TextField } from "@zovaris/sephiro/text-field";
-import { Textarea } from "@zovaris/sephiro/textarea";
 import "@zovaris/sephiro/css/badge.css";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/collapsible.css";
-import "@zovaris/sephiro/css/drawer.css";
-import "@zovaris/sephiro/css/empty-state.css";
 import "@zovaris/sephiro/css/filter-sort-menu.css";
 import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/search-field.css";
 import "@zovaris/sephiro/css/segmented-control.css";
-import "@zovaris/sephiro/css/select.css";
-import "@zovaris/sephiro/css/text-field.css";
-import "@zovaris/sephiro/css/textarea.css";
 import { useEffect, useState } from "preact/hooks";
 import { watch } from "../lib/live";
-import { loadProjects, projectOf, type ProjectList } from "../lib/projects";
-import {
-  cronOf, loadSchedule, loadCron, removeTask, runNow, runTask, saveTask, setSchedule, whenOf,
-  type ScheduleDetail, type Task, type CronList, type TaskBody, type TaskInfo, type Template, type When,
-} from "../lib/workflows";
+import { projectOf, type ProjectList } from "../lib/projects";
+import { loadSchedule, loadCron, removeTask, runNow, runTask, setSchedule, type ScheduleDetail, type CronList, type Draft, type TaskInfo, type Template, runBlock } from "../lib/workflows";
+import { blank } from "./blank";
+import { fromTask, fromTemplate, words } from "./newautomation";
+import { Empty } from "../components/empty";
 import { Results, runHead } from "./workflows";
-import { href } from "../lib/router";
+import { href, path } from "../lib/router";
 import { navigate } from "wouter-preact/use-hash-location";
 import { Skeleton } from "../components/skeleton";
 import "./cron.css";
 
 const when = (t?: string) => (t ? new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 const msg = (e: unknown) => String((e as Error)?.message ?? e);
-const DAY: Record<string, string> = { sun: "Sundays", mon: "Mondays", tue: "Tuesdays", wed: "Wednesdays", thu: "Thursdays", fri: "Fridays", sat: "Saturdays" };
-
-// words says a plain schedule the way the daemon's task list does.
-function words(w: When, event?: string): string {
-  if (event) return "when a PR merges";
-  if (w.kind === "daily" || w.kind === "weekdays") return `${w.kind} at ${w.at}`;
-  if (w.kind === "weekly") return `${DAY[w.day ?? ""] ?? w.day} at ${w.at}`;
-  if (w.kind === "hours") return w.hours === 1 ? "every hour" : `every ${w.hours} hours`;
-  if (w.kind === "minutes") return w.minutes === 1 ? "every minute" : `every ${w.minutes} minutes`;
-  return "cron " + (w.cron ?? "");
-}
-
-type Form = { edit: boolean; name: string; prompt: string; agent: string; model: string; effort: string; dir: string; kind: string; when: When; repo: string; template?: string };
-
-const KINDS = [["daily", "Daily at"], ["weekdays", "Weekdays at"], ["weekly", "Weekly on"], ["hours", "Every N hours"], ["minutes", "Every N minutes"], ["cron", "Cron line"], ["pr", "When a PR merges"]];
-
-function fromTemplate(t: Template, dir: string): Form {
-  return { edit: false, name: t.id, prompt: t.prompt, agent: "", model: "", effort: "", dir, kind: t.event ? "pr" : t.when.kind, when: t.when, repo: "", template: t.id };
-}
-
-function fromTask(t: TaskInfo & { task: Task }): Form {
-  const w = whenOf(t.cron);
-  const pr = t.github?.event === "pr_merged";
-  return { edit: true, name: t.name, prompt: t.task.prompt, agent: t.task.agent ?? "", model: t.task.model ?? "", effort: t.task.effort ?? "", dir: t.dir ?? "", kind: pr ? "pr" : w.kind, when: w, repo: t.github?.repo ?? "", template: t.task.template };
-}
-
-function body(f: Form): TaskBody | string {
-  if (!/^[a-z0-9][a-z0-9-]{0,42}$/.test(f.name)) return "Name: a-z, 0-9 and -, up to 43 characters.";
-  if (!f.prompt.trim()) return "The task needs a prompt.";
-  const task = { prompt: f.prompt.trim(), agent: f.agent.trim() || undefined, model: f.model.trim() || undefined, effort: f.effort || undefined, template: f.template };
-  const b: TaskBody = { name: f.name, dir: f.dir || undefined, task };
-  if (f.kind === "pr") {
-    if (!/^[\w.-]+\/[\w.-]+$/.test(f.repo.trim())) return "Repo: owner/name.";
-    return { ...b, github: { event: "pr_merged", repo: f.repo.trim() } };
-  }
-  const cron = cronOf({ ...f.when, kind: f.kind });
-  return cron ? { ...b, cron } : "Pick a time (HH:MM), a number in range or a cron line.";
-}
-
-function TaskForm({ form, projects, onClose, onSaved }: { form: Form; projects: ProjectList | null; onClose: () => void; onSaved: (name: string) => void }) {
-  const [f, setF] = useState(form);
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const set = (p: Partial<Form>) => setF({ ...f, ...p });
-  const setW = (p: Partial<When>) => setF({ ...f, when: { ...f.when, ...p } });
-  const b = body(f);
-  const save = async () => {
-    if (typeof b === "string") return setErr(b);
-    setBusy(true);
-    try {
-      await saveTask(b);
-      onSaved(b.name);
-    } catch (e) {
-      setErr(msg(e));
-    }
-    setBusy(false);
-  };
-  const dirs = projects?.projects.map((p) => ({ value: p.dir, label: p.name })) ?? [];
-  if (f.dir && !dirs.some((d) => d.value === f.dir)) dirs.unshift({ value: f.dir, label: f.dir });
-  const n = f.kind === "hours" ? f.when.hours : f.when.minutes;
-  return (
-    <Drawer open onClose={onClose} side="right" size="md" title={f.edit ? "Edit " + f.name : "New cron prompt"}
-      description="A prompt that opens a session on its schedule; you get a notification and the run lands in its history."
-      footer={<span class="btns">
-        <Button variant="primary" disabled={busy || typeof b === "string"} onClick={save}>{f.edit ? "Save" : "Create"}</Button>
-        <Button variant="quiet" onClick={onClose}>Cancel</Button>
-      </span>}>
-      <div class="sched-form">
-        <TextField label="Name" value={f.name} disabled={f.edit} onInput={(e) => set({ name: (e.target as HTMLInputElement).value })} hint="a-z, 0-9 and -" />
-        <label class="sched-label">Prompt
-          <Textarea rows={8} value={f.prompt} onInput={(e) => set({ prompt: (e.target as HTMLTextAreaElement).value })} />
-        </label>
-        <div class="sched-row">
-          <TextField label="Agent" value={f.agent} placeholder="default" onInput={(e) => set({ agent: (e.target as HTMLInputElement).value })} />
-          <TextField label="Model" value={f.model} placeholder="default" onInput={(e) => set({ model: (e.target as HTMLInputElement).value })} />
-          <label class="sched-label">Effort
-            <Select value={f.effort} ariaLabel="Effort" placeholder="default" onValueChange={(v) => set({ effort: v })}
-              options={[{ value: "", label: "default" }, { value: "low", label: "low" }, { value: "medium", label: "medium" }, { value: "high", label: "high" }]} />
-          </label>
-        </div>
-        <label class="sched-label">Project
-          <Select value={f.dir} ariaLabel="Project" placeholder="the default project" onValueChange={(v) => set({ dir: v })} options={[{ value: "", label: "the default project" }, ...dirs]} />
-        </label>
-        <label class="sched-label">Schedule
-          <Select value={f.kind} ariaLabel="Schedule" onValueChange={(v) => set({ kind: v })} options={KINDS.map(([value, label]) => ({ value, label }))} />
-        </label>
-        <div class="sched-row">
-          {(f.kind === "daily" || f.kind === "weekdays" || f.kind === "weekly") && <TextField label="At" type="time" value={f.when.at ?? ""} onInput={(e) => setW({ at: (e.target as HTMLInputElement).value })} />}
-          {f.kind === "weekly" && <label class="sched-label">On
-            <Select value={f.when.day ?? "mon"} ariaLabel="Day" onValueChange={(v) => setW({ day: v })} options={Object.entries(DAY).map(([value, label]) => ({ value, label }))} />
-          </label>}
-          {(f.kind === "hours" || f.kind === "minutes") && <TextField label={f.kind === "hours" ? "Hours" : "Minutes"} type="number" min={1} max={f.kind === "hours" ? 23 : 59} value={String(n ?? "")}
-            onInput={(e) => setW(f.kind === "hours" ? { hours: +(e.target as HTMLInputElement).value } : { minutes: +(e.target as HTMLInputElement).value })} />}
-          {f.kind === "cron" && <TextField label="Cron" value={f.when.cron ?? ""} placeholder="0 9 * * 1-5" onInput={(e) => setW({ cron: (e.target as HTMLInputElement).value })} hint="minute hour day month weekday, local time" />}
-          {f.kind === "pr" && <TextField label="Repo" value={f.repo} placeholder="owner/name" onInput={(e) => set({ repo: (e.target as HTMLInputElement).value })} hint="Needs GitHub webhooks (webhooks.github_forward); the session gets the PR's URL." />}
-        </div>
-        {typeof b !== "string" && <p class="hint">Runs {b.github ? "when a PR merges in " + b.github.repo : words(whenOf(b.cron))}.</p>}
-        {err && <Notice variant="danger">{err}</Notice>}
-      </div>
-    </Drawer>
-  );
-}
 
 // what is what an entry runs: its prompt, or its workflow.
 const what = (t: TaskInfo) => t.task?.prompt ?? "→ workflow " + t.workflow;
@@ -170,7 +58,7 @@ function History({ name }: { name: string }) {
   );
 }
 
-function Yours({ l, projects, onEdit, onErr }: { l: CronList; projects: ProjectList | null; onEdit: (f: Form) => void; onErr: (e: string) => void }) {
+function Yours({ l, projects, def, onEdit, onErr }: { l: CronList; projects: ProjectList | null; def: string; onEdit: (f: Draft) => void; onErr: (e: string) => void }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<string[]>([]);
   const [sort, setSort] = useState("name");
@@ -186,7 +74,11 @@ function Yours({ l, projects, onEdit, onErr }: { l: CronList; projects: ProjectL
       sort === "last" ? (b.last?.started ?? "").localeCompare(a.last?.started ?? "") :
       a.name.localeCompare(b.name));
   const act = (f: () => Promise<unknown>) => f().catch((e) => onErr(msg(e)));
-  if (!l.cron.length) return <EmptyState className="card" compact title="Nothing on cron yet" description={<>Start from a template, or write a prompt and pick when it runs: daily, on weekdays, weekly, every few hours, a cron line or when a PR merges. A workflow goes on cron with <code>smithy cron add nightly --workflow repo-health --when "weekdays at 9:00"</code>.</>} />;
+  if (!l.cron.length) return (
+    <Empty title="Nothing on cron yet" action="New automation" onAction={() => onEdit(blank(def, "daily"))} command={'smithy cron add nightly --workflow repo-health --when "weekdays at 9:00"'}>
+      Write a prompt and pick when it runs: daily, on weekdays, weekly, every few hours, a cron line or when a PR merges. Or start from a template.
+    </Empty>
+  );
   return (
     <>
       <div class="sched-tools">
@@ -208,9 +100,9 @@ function Yours({ l, projects, onEdit, onErr }: { l: CronList; projects: ProjectL
             {t.next && t.enabled && <span class="t3">next {when(t.next)}</span>}
             {t.last && <span class={t.last.status === "ok" ? "t3" : "err"}>last {t.last.status} {when(t.last.started)}{t.last.cost_usd ? ` · $${t.last.cost_usd.toFixed(2)}` : ""}</span>}
             <span class="btns sched-btns">
-              <Button size="sm" disabled={running.has(t.name) || !!t.error} onClick={() => act(() => runTask(t.name))}>Run now</Button>
+              <Button size="sm" disabled={running.has(t.name) || !!t.error} title={runBlock(t, running.has(t.name)) || undefined} onClick={() => act(() => runTask(t.name))}>Run now</Button>
               <Button size="sm" variant="quiet" disabled={!!t.error} onClick={() => act(() => setSchedule(t.name, !t.enabled))}>{t.enabled ? "Pause" : "Resume"}</Button>
-              {t.task ? <Button size="sm" variant="quiet" onClick={() => onEdit(fromTask({ ...t, task: t.task! }))}>Edit</Button> : <a class="t3" href="#/workflows">edit the workflow</a>}
+              {t.task ? <Button size="sm" variant="quiet" onClick={() => onEdit(fromTask({ ...t, task: t.task! }))}>Edit</Button> : <a class="t3" href={"#" + path({ name: "automations", tab: "workflows" })}>edit the workflow</a>}
               <Button size="sm" variant="quiet" onClick={() => setOpen(open === t.name ? "" : t.name)} aria-expanded={open === t.name}>{open === t.name ? "Close" : "History"}</Button>
             </span>
           </div>
@@ -255,38 +147,29 @@ function Templates({ l, onUse, onRun }: { l: CronList; onUse: (t: Template) => v
   );
 }
 
-// Cron is every cron entry (a prompt or a workflow on a trigger) and the template gallery.
-export default function Cron() {
+// Cron is the Automations page's Cron tab: every cron entry (a prompt or a workflow on a trigger)
+// and the template gallery. New and edited entries open the page's one form (onEdit).
+export default function Cron({ projects, onEdit }: { projects: ProjectList | null; onEdit: (d: Draft) => void }) {
   const [l, setL] = useState<CronList | null>(null);
   const [tab, setTab] = useState("yours");
-  const [form, setForm] = useState<Form | null>(null);
-  const [projects, setProjects] = useState<ProjectList | null>(null);
   const [err, setErr] = useState("");
   const reload = () => loadCron().then(setL).catch((e) => setErr(msg(e)));
   useEffect(() => {
     reload();
-    loadProjects().then(setProjects).catch(() => {});
     return watch("workflows", reload);
   }, []);
   const def = projects?.default ?? "";
-  if (!l) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading cron" />;
+  if (!l) return err ? <Notice variant="danger">{err}</Notice> : <Skeleton shape="list" label="Reading cron" />;
   const on = l.cron.filter((t) => t.enabled).length;
   return (
-    <section class="page" aria-label="Cron">
-      <header class="sched-top">
-        <div>
-          <h2>Cron</h2>
-          <p>{l.cron.length ? `${on} of ${l.cron.length} on${l.running.length ? `, ${l.running.length} running` : ""}.` : "Workflows and prompts that run on their own."}</p>
-        </div>
-        <Button variant="primary" onClick={() => setForm(fromTemplate({ id: "", title: "", description: "", prompt: "", when: { kind: "daily", at: "09:00" } }, def))}>New prompt</Button>
-      </header>
+    <div class="auto-tab" aria-label="Cron">
+      <p class="hint">{l.cron.length ? `${on} of ${l.cron.length} on${l.running.length ? `, ${l.running.length} running` : ""}.` : "Prompts and workflows that run on their own: on a schedule or when a PR merges."}</p>
       <SegmentedControl ariaLabel="Show" value={tab} onValueChange={setTab} size="sm"
         options={[{ value: "yours", label: `Yours${l.cron.length ? " " + l.cron.length : ""}` }, { value: "templates", label: "Templates" }]} />
       {err && <Notice variant="danger">{err}</Notice>}
-      {tab === "yours" && <Yours l={l} projects={projects} onEdit={setForm} onErr={setErr} />}
-      {tab === "templates" && <Templates l={l} onUse={(t) => setForm(fromTemplate(t, def))}
+      {tab === "yours" && <Yours l={l} projects={projects} def={def} onEdit={onEdit} onErr={setErr} />}
+      {tab === "templates" && <Templates l={l} onUse={(t) => onEdit(fromTemplate(t, def))}
         onRun={(t) => runNow({ workflow: t.id, dir: def }).then((r) => r.session && navigate(href({ name: "session", id: r.session })), (e) => setErr(msg(e)))} />}
-      {form && <TaskForm form={form} projects={projects} onClose={() => setForm(null)} onSaved={() => { setForm(null); setTab("yours"); reload(); }} />}
-    </section>
+    </div>
   );
 }

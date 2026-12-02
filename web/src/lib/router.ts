@@ -1,9 +1,14 @@
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 
 // A view is what the center column shows: a session's conversation, the new-session page, or one
-// of the overview pages (agents, board, decisions, setup, bench, memory).
-export type Page = "agents" | "board" | "decisions" | "setup" | "bench" | "workflows" | "cron" | "memory";
-export type View = { name: "session"; id: string } | { name: "new" } | { name: Page };
+// of the overview pages (agents, board, decisions, setup, bench, automations, memory).
+// Automations holds two tabs, Workflows and Cron, each with its own address.
+export type Page = "agents" | "board" | "decisions" | "setup" | "bench" | "automations" | "memory";
+export type Tab = "workflows" | "cron";
+export type View = { name: "session"; id: string } | { name: "new" } | { name: Page; tab?: Tab };
+
+export const AUTOMATIONS_PATH = "/automations";
+const tabOf = (s?: string): Tab => (s === "cron" ? s : "workflows");
 
 export const PAGES: { id: Page; label: string; key: string }[] = [
   { id: "decisions", label: "Decisions", key: "2" },
@@ -11,9 +16,8 @@ export const PAGES: { id: Page; label: string; key: string }[] = [
   { id: "board", label: "Board", key: "4" },
   { id: "bench", label: "Bench", key: "5" },
   { id: "setup", label: "Settings", key: "6" },
-  { id: "workflows", label: "Workflows", key: "7" },
-  { id: "cron", label: "Cron", key: "8" },
-  { id: "memory", label: "Memory", key: "9" },
+  { id: "automations", label: "Automations", key: "7" },
+  { id: "memory", label: "Memory", key: "8" },
 ];
 
 // Old links (#/sessions?s=<id>) keep working.
@@ -26,11 +30,12 @@ export function route(hash: string): View {
     const s = new URLSearchParams(h.split("?")[1] ?? "").get("s");
     return s ? { name: "session", id: s } : { name: "new" };
   }
+  if (name === "automations" || name === "workflows" || name === "cron") return { name: "automations", tab: tabOf(name === "automations" ? rest[0] : name) };
   const p = PAGES.find((x) => x.id === (name == "settings" ? "setup" : name));
   return p ? { name: p.id } : { name: "new" };
 }
 
-export const path = (v: View) => (v.name === "session" ? "/s/" + encodeURIComponent(v.id) : "/" + v.name);
+export const path = (v: View) => (v.name === "session" ? "/s/" + encodeURIComponent(v.id) : "/" + v.name + ("tab" in v && v.tab ? "/" + v.tab : ""));
 export const href = (v: View) => "#" + path(v);
 
 type VT = { startViewTransition?: (cb: () => Promise<void>) => unknown };

@@ -36,8 +36,7 @@ const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
   agents: lazy(() => import("./screens/agents")),
   board: lazy(() => import("./screens/board")),
   bench: lazy(() => import("./screens/bench")),
-  workflows: lazy(() => import("./screens/workflows")),
-  cron: lazy(() => import("./screens/cron")),
+  automations: lazy(() => import("./screens/automations")),
   memory: lazy(() => import("./screens/memory")),
   setup: lazy(() => import("./screens/setup")),
 };
@@ -57,7 +56,7 @@ const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ de
 const Panes = lazy(() => import("./features/split/panes"));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
-const ICON: Record<Page, ShellIcon> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", cron: "clock", memory: "book", setup: "gear" };
+const ICON: Record<Page, ShellIcon> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", automations: "clock", memory: "book", setup: "gear" };
 
 type Auth = { state: "checking" } | { state: "ok" } | { state: "denied" } | { state: "down"; error: string };
 
@@ -104,7 +103,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
     <nav class="nav" aria-label="Pages">
       {!sheet && compact && <span class="mark-top"><Flame /></span>}
       {PAGES.map((p) => (
-        <a href={"#/" + p.id} onClick={(e) => follow(e, { name: p.id } as View)} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}
+        <a href={href({ name: p.id })} onClick={(e) => follow(e, { name: p.id } as View)} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}
           aria-label={p.label} title={p.label + " (⌥" + p.key + ")"}>
           <I n={ICON[p.id]} /><span class="nl">{p.label}</span>
           {p.id === "decisions" && pending > 0 && <span class="n">{pending}</span>}

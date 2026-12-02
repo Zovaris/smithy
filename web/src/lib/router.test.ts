@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { animates, href, path, PAGES, route, transition, viewOf } from "./router";
+import { canonical } from "./canonical";
+import { animates, AUTOMATIONS_PATH, href, path, PAGES, route, transition, viewOf } from "./router";
 
 describe("route", () => {
   it("maps a hash to a view", () => {
@@ -7,7 +8,6 @@ describe("route", () => {
     expect(route("#/board")).toEqual({ name: "board" });
     expect(route("#/setup")).toEqual({ name: "setup" });
     expect(route("#/memory")).toEqual({ name: "memory" });
-    expect(route("#/cron")).toEqual({ name: "cron" });
     expect(route("#/new")).toEqual({ name: "new" });
   });
   it("keeps old session links working", () => {
@@ -27,7 +27,29 @@ describe("route", () => {
     expect(route("#/setup/roles")).toEqual({ name: "setup" });
   });
   it("lists the pages in shortcut order", () => {
-    expect(PAGES.map((p) => p.key)).toEqual(["2", "3", "4", "5", "6", "7", "8", "9"]);
+    expect(PAGES.map((p) => p.key)).toEqual(["2", "3", "4", "5", "6", "7", "8"]);
+  });
+});
+
+describe("automations", () => {
+  it("is one page with a Workflows and a Cron tab", () => {
+    expect(AUTOMATIONS_PATH).toBe("/automations");
+    expect(route("#/automations")).toEqual({ name: "automations", tab: "workflows" });
+    expect(route("#/automations/workflows")).toEqual({ name: "automations", tab: "workflows" });
+    expect(route("#/automations/cron")).toEqual({ name: "automations", tab: "cron" });
+    expect(route("#/automations/nope")).toEqual({ name: "automations", tab: "workflows" });
+    expect(path({ name: "automations", tab: "cron" })).toBe("/automations/cron");
+    expect(path({ name: "automations" })).toBe(AUTOMATIONS_PATH);
+    expect(PAGES.filter((p) => ["workflows", "cron", "automations"].includes(p.id)).map((p) => p.label)).toEqual(["Automations"]);
+  });
+  it("sends the old pages to their tab", () => {
+    expect(route("#/workflows")).toEqual({ name: "automations", tab: "workflows" });
+    expect(route("#/cron")).toEqual({ name: "automations", tab: "cron" });
+    expect(canonical("/cron")).toBe("/automations/cron");
+    expect(canonical("/workflows")).toBe("/automations/workflows");
+    expect(canonical("/automations")).toBe("/automations/workflows");
+    expect(canonical("/automations/cron")).toBeUndefined();
+    expect(canonical("/board")).toBeUndefined();
   });
 });
 
