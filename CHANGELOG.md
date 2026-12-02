@@ -53,6 +53,7 @@ part above `### Details`.
   - `POST /v1/hooks/github` checks `X-Hub-Signature-256` with the `github_webhook` secret. `POST /v1/hooks/linear` checks `Linear-Signature` with the `linear_webhook` secret and needs a `webhookTimestamp` under a minute old. Each delivery is pushed to the live topics `gh/<owner>/<repo>` and `linear/<team>`, and kicks the next tend check and link refresh.
   - `webhooks.github_forward` makes the daemon run `gh webhook forward` per repo. While deliveries arrive, tend polls every 30 minutes and links every 10, as a fallback only.
   - Docs: Settings, Webhooks.
+- `TestChatView10kFast` checks transcript virtualization by allocations per frame (10k messages vs 100) instead of a wall-clock limit that failed under machine load; `BenchmarkChatView10k` keeps the real time. The chat tests run with timers off (frame, splash and clock ticks, cursor blink), so their command runner waits up to 2 s for a command instead of dropping any that took over 100 ms (which raced under load); the package runs in about 1.4 s instead of 13 s.
 
 ## v0.26.0 — 2026-12-01
 
