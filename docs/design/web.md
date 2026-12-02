@@ -133,7 +133,8 @@ same list with two-line rows. The mode is Settings → Sidebar or the footer but
 The left list hides archived sessions; `Archived N` switches to them; each row's archive icon
 button (22px, tooltip `Archive`, aria-label `Archive <title>`, raised background on hover) shows on
 hover or keyboard focus, in compact rows in place of the age, always on touch; archiving shows an
-`Archived · Undo` toast for 5s. The new-session page lists five recent sessions by
+`Archived` toast with Undo for 5s. Toasts are Sephiro's ToastViewport, bottom-right, stacked (three
+visible), 112px up so they never cover the composer or its send button. The new-session page lists five recent sessions by
 last activity, this project's first, others with their project name.
 
 Content width: one token, `--w-content` (1280px), for the conversation, composer, new session and

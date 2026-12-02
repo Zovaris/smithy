@@ -15,7 +15,7 @@ import { follow, go, href, PAGES, type Page, useView, type View } from "./lib/ro
 import { agentName, ago, groupSessions, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, toggleTheme, current, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
-import { undoable } from "./lib/undo";
+import { notifyUndo } from "./lib/notify";
 import { pref, setPref, sidebarMode, usePref } from "./lib/prefs";
 import type { Info } from "./components/info";
 import type { Detail } from "./lib/detail";
@@ -85,8 +85,6 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
   const shown = ss.filter((s) => !s.archived === !arch);
   const archived = ss.length - ss.filter((s) => !s.archived).length;
   const g = groupSessions(shown);
-  const [gone, setGone] = useState<Sess | null>(null);
-  const undo = useMemo(() => undoable<Sess>(setGone), []);
   const row = (s: Sess) => (
     <div class="sessrow">
       <a class="sess" href={href({ name: "session", id: s.id })} onClick={(e) => follow(e, { name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
@@ -94,7 +92,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
         <span class="s"><St s={s.status} /><span class="age">{compact || s.status === "done" || s.status === "failed" ? ago(s.active || s.updated) : agentName(s.agent)}</span></span>
       </a>
       <button class="arch" title={s.archived ? "Unarchive" : "Archive"} aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}
-        onClick={() => archiveSession(s.id, !s.archived).then(() => !s.archived && undo.show(s), () => {})}><I n="archive" sm /></button>
+        onClick={() => archiveSession(s.id, !s.archived).then(() => { if (!s.archived) notifyUndo("Archived", () => void archiveSession(s.id, false).catch(() => {})); }, () => {})}><I n="archive" sm /></button>
     </div>
   );
   const sub = (label: string, list: Sess[]) => !!list.length && <>{!arch && !!g.running.length && <h5>{label}</h5>}{list.map(row)}</>;
@@ -147,9 +145,6 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
     <aside class={"side" + (sheet ? " sheet" : "") + (compact ? " compact" : "")} aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
       <div class="grab" />
       {compact ? <>{pages}<div class="side-main">{head}{newBtn}{list}{foot}</div></> : full}
-      {gone && (
-        <div class="toast" role="status"><span>Archived</span> · <button class="lnk" onClick={() => (archiveSession(gone.id, false).catch(() => {}), undo.clear())}>Undo</button></div>
-      )}
     </aside>
   );
 }

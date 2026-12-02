@@ -57,6 +57,6 @@ describe("archive button", () => {
     expect(rule(".arch:hover")).toContain("var(--t-raised)");
   });
   it("offers Undo in a toast after archiving", () => {
-    expect(main).toMatch(/Archived · <button[^>]*>Undo<\/button>|>Archived<\/span>.*Undo/s);
+    expect(main).toContain('notifyUndo("Archived"');
   });
 });

@@ -336,8 +336,6 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .sessrow:hover .arch, .sessrow:focus-within .arch { opacity: 1; }
 .compact .sessrow:hover .age, .compact .sessrow:focus-within .age { visibility: hidden; }
 @media (hover: none) { .sessrow .arch { opacity: 1; } .compact .sessrow .age { visibility: hidden; } }
-.toast { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--t-text); color: var(--t-bg); font-size: 13px; box-shadow: var(--sph-shadow-popover); animation: fade .15s ease-out; }
-.toast .lnk { color: inherit; text-decoration: underline; }
 
 /* View transitions on navigation: only the main column fades: out in 90ms, in over 140ms after 60ms, ease-out, so the pages barely overlap.
    The root (sidebar, rail, header) does not animate, so the sidebar highlight switches at once.

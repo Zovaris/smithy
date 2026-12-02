@@ -146,6 +146,7 @@ part above `### Details`.
 
 ### Details
 
+- web: toasts use Sephiro's ToastViewport (sonner), loaded with the first toast: stacked bottom-right, lifted above the composer so the send button stays clear, 5s with Undo. Its shared `preact/compat` exports land in the first load: budget 33 → 34.5 KB gzip (measured 34.3).
 - web: the view object is stable per location again, so the sessions sheet and side sheets on phones open instead of closing on the next render.
 - web: the smithy mark is a flat anvil (horn, face, waist, base) instead of the goblet-like shape, in the sidebar, splash, favicon (own 16px grid) and the PWA icons; the service worker cache moves to `smithy-shell-v2` so browsers pick up the new icons.
 - web: a session row's Archive is an icon button (tooltip, aria-label with the title, hover state) shown on hover or focus in place of the age, always on touch; archiving shows an "Archived · Undo" toast for 5s.
