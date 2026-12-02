@@ -4,11 +4,11 @@ One version for the whole repo, tagged `vX.Y.Z` (semver). Every change to a skil
 **Unreleased** first and moves into a version when it is tagged. Each version opens with short,
 plain notes for people (`### Highlights`, `### New`, `### Fixed`): what changed for them, in a
 sentence each. The technical bullets go under `### Details`. The GitHub release shows only the
-
-- daemon: `PUT /v1/sessions/{id}/archive` (`{"archived":bool}`) appends a `session_archive` event; `api.Session.Archived` carries it. The chat's context source prefers a measured turn over an older estimate, and a `session_context` estimate after it (compaction) wins.
 part above `### Details`.
 
 ## Unreleased
+
+## v0.26.0 — 2026-12-01
 
 ### Highlights
 
@@ -146,6 +146,7 @@ part above `### Details`.
 
 ### Details
 
+- daemon: `PUT /v1/sessions/{id}/archive` (`{"archived":bool}`) appends a `session_archive` event; `api.Session.Archived` carries it. The chat's context source prefers a measured turn over an older estimate, and a `session_context` estimate after it (compaction) wins.
 - web: the conversation and composer load with the first session view instead of the first page (first load 34.5 → 32.0 KB gzip); `npm run budget` prints two decimals and the byte counts.
 - brand: the smithy mark is a forge flame instead of the anvil: one solid shape with a side lick and one inner tongue, in the accent colour. It is in the web sidebar, compact rail, splash, favicon (own 16px grid, edge to edge, no tile, lighter ember under a dark browser theme), PWA icons and design mock, and the TUI welcome and splash draw it in pixels (accent body, strong-tone tongue, clear in 16 colours). The service worker cache moves to `smithy-shell-v3`.
 - web: the sidebar and side-panel toggles are a mirrored pair at the outer ends of the header (`⌥[`, `⌥]`, also in ⌘K → Layout), both remembered per browser; the sidebar layout (compact/full) moves from the footer to Settings → Appearance and ⌘K.
