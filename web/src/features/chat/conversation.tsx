@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { I, toolIcon } from "../../components/icons";
+import { Icon } from "@zovaris/sephiro/icon";
+import { toolIcon } from "../../components/icons";
 import { prose, agentName, argLine, initials, type Dec, type Item, type Sess, type Tool } from "../../lib/store";
 import { Md } from "../../components/md";
 import { St } from "../../components/ui";
@@ -22,7 +23,7 @@ function Tools({ tools, detail }: { tools: Tool[]; detail: Detail }) {
   if (detail === "minimal")
     return (
       <details class="tool">
-        <summary><I n="term" /><span class="k">{tools.length} tools</span><span class="a">{tools.map((t) => t.name).join(", ")}</span></summary>
+        <summary><Icon name="term" /><span class="k">{tools.length} tools</span><span class="a">{tools.map((t) => t.name).join(", ")}</span></summary>
         <Tools tools={tools} detail="expandable" />
       </details>
     );
@@ -31,7 +32,7 @@ function Tools({ tools, detail }: { tools: Tool[]; detail: Detail }) {
       {tools.map((t) => (
         <details class={"tool" + (t.is_error ? " err" : "")} open={detail === "verbose"}>
           <summary>
-            <I n={toolIcon(t.name)} />
+            <Icon name={toolIcon(t.name)} />
             <span class="k">{t.name}</span>
             <span class="a">{argLine(t)}</span>
             {t.is_error && <span class="st fail">failed</span>}

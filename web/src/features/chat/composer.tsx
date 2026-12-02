@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { suggest, type Cmd } from "../../lib/commands";
 import { effortSuggest, intent, withImages } from "../../lib/parity";
-import { I } from "../../components/icons";
+import { Icon } from "@zovaris/sephiro/icon";
 
 type Props = {
   placeholder: string;
@@ -190,7 +190,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
           <div class="cmts">
             {imgs.map((p, i) => (
               <span class="tag" title={p}>
-                <I n="file" />image {i + 1}
+                <Icon name="file" />image {i + 1}
                 <button class="icon s" aria-label={"Remove image " + (i + 1)} onClick={() => setImgs(imgs.filter((x) => x !== p))}>×</button>
               </span>
             ))}
@@ -213,7 +213,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
           {pills}
           {!!skills.length && (
             <button class="pill" aria-haspopup="listbox" aria-expanded={menu === "skills"} onClick={() => setMenu(menu ? "" : "skills")}>
-              <I n="layers" />
+              <Icon name="layers" />
               <span class="hide-s">Skills</span>
             </button>
           )}
@@ -226,7 +226,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
             </button>
           ) : (
             <button class="send" aria-label="Send" disabled={(!text.trim() && !imgs.length) || busy || !canSend} onClick={submit}>
-              <I n="up" />
+              <Icon name="up" />
             </button>
           )}
         </div>

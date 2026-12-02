@@ -79,10 +79,10 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .tool summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; font-size: 13px; cursor: pointer; transition: background-color .15s; }
 .tool summary:hover { background: var(--t-raised); }
 .tool summary::-webkit-details-marker { display: none; }
-.tool summary .i { color: var(--t-text-3); }
+.tool summary .sph-icon { color: var(--t-text-3); }
 .tool summary .k { font-weight: 500; min-width: 36px; }
 .tool summary .a { font: 12.5px var(--sph-font-mono); color: var(--t-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
-.tool.err summary .i { color: var(--t-fail); }
+.tool.err summary .sph-icon { color: var(--t-fail); }
 .tool pre { margin: 0; padding: 12px 16px; background: var(--t-raised); font: 12px/1.65 var(--sph-font-mono); color: var(--t-text-2); overflow: auto; max-height: 320px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .decide { border: 1px solid var(--t-line-strong); background: var(--t-card); border-radius: 0; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--sph-shadow-popover); }
@@ -173,7 +173,7 @@ button.sess:disabled { opacity: .5; cursor: default; }
 .file:hover { background: var(--t-raised); }
 .card > .file:first-child { border-top: 0; }
 .file .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12.5px var(--sph-font-mono); }
-.file .i { color: var(--t-text-3); }
+.file .sph-icon { color: var(--t-text-3); }
 .diff { font: 12px/20px var(--sph-font-mono); border-top: 1px solid var(--t-line); padding: 4px 0; overflow: auto; max-height: 440px; }
 .diff .l { display: flex; white-space: pre; width: 100%; text-align: left; font: inherit; }
 .diff button.l:hover .ln { color: var(--t-ember); }
@@ -199,7 +199,7 @@ button.row2 { width: 100%; text-align: left; }
 .tag { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 0; border: 1px solid var(--t-line); background: var(--t-card); font-size: 12.5px; color: var(--t-text-2); min-width: 0; max-width: 100%; }
 .meta-bar .btn { height: 28px; padding: 0 10px; font-size: 12px; }
 .tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tag .i { width: 14px; height: 14px; color: var(--t-text-3); }
+.tag .i, .tag .sph-icon { width: 14px; height: 14px; color: var(--t-text-3); }
 
 /* new session */
 .hello { max-width: var(--w-content); width: 100%; margin: 0 auto; padding: 32px 16px 24px; display: flex; flex-direction: column; gap: 24px; }
@@ -209,7 +209,6 @@ button.row2 { width: 100%; text-align: left; }
 .lbl { font-size: 12px; font-weight: 500; color: var(--t-text-3); margin-bottom: 8px; display: flex; gap: 8px; align-items: center; min-height: 20px; }
 .lnk { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--t-text-2); }
 .lnk:hover { color: var(--t-text); }
-.lnk .i { width: 14px; height: 14px; }
 .small { font-size: 12px; }
 .hint { font-size: 13px; color: var(--t-text-3); padding: 10px 12px; }
 .row1 { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; font-size: 13px; border-top: 1px solid var(--t-line); min-width: 0; width: 100%; text-align: left; text-decoration: none; }
@@ -217,7 +216,7 @@ button.row2 { width: 100%; text-align: left; }
 .row1 b { font-weight: 500; white-space: nowrap; }
 .row1 .path, .row1 .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .row1 .path { font-size: 12px; }
-.row1 .i { width: 16px; height: 16px; color: var(--t-text-3); flex: none; }
+.row1 .sph-icon { color: var(--t-text-3); }
 a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised); }
 .pick .row1 { cursor: pointer; }
 .pick .row1.on { background: var(--t-raised); }

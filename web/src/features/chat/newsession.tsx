@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { Composer } from "./composer";
 import { lazy, Suspense } from "preact/compat";
-import { I } from "../../components/icons";
+import { Icon } from "@zovaris/sephiro/icon";
 import { startSession } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
 import { addProject, loadProjects, startDir, type ProjectList } from "../../lib/projects";
@@ -107,17 +107,17 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
           <header>
           {!recentList.length && <Suspense fallback={null}><Splash /></Suspense>}
             <h2>New session</h2>
-            <span class="tag"><I n="server" /><span>{host}</span></span>
+            <span class="tag"><Icon name="server" /><span>{host}</span></span>
           </header>
 
           <div>
-            <div class="lbl">Project<span class="sp" /><button class="lnk" onClick={() => setBrowse(true)}><I n="plus" />Add project</button></div>
+            <div class="lbl">Project<span class="sp" /><button class="lnk" onClick={() => setBrowse(true)}><Icon name="plus" size={14} />Add project</button></div>
             <div class="card pick" role="radiogroup" aria-label="Project">
               {perr && <p class="err" style="padding:10px 12px">{perr}</p>}
               {!projects && !perr && <p class="hint">Reading projects…</p>}
               {projects && !pl.length && (
                 <button class="row1 empty" onClick={() => setBrowse(true)}>
-                  <I n="folder" /><span>No projects on {host} yet. Browse its folders to add one.</span>
+                  <Icon name="folder" /><span>No projects on {host} yet. Browse its folders to add one.</span>
                 </button>
               )}
               {pl.map((p) => (
@@ -212,7 +212,7 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
         onAction={onAction}
         pills={cur && (
           <span class="pill" title="The agent, model and effort above">
-            <I n="term" />{agentName(cur.name)}<span class="hide-s t3">{[model || "default", effort].filter(Boolean).join(" · ")}</span>
+            <Icon name="term" />{agentName(cur.name)}<span class="hide-s t3">{[model || "default", effort].filter(Boolean).join(" · ")}</span>
           </span>
         )}
       />

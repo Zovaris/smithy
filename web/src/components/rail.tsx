@@ -1,6 +1,6 @@
 import { useMemo, useState } from "preact/hooks";
 import { parse, short, totals, type Comment, type File } from "../lib/diff";
-import { I } from "./icons";
+import { Icon } from "@zovaris/sephiro/icon";
 import { href } from "../lib/router";
 import { ago, type Dec, type Diff, type Sess } from "../lib/store";
 import { label, St, split } from "./ui";
@@ -74,7 +74,7 @@ export function Changes({ diff, comments, onComment, onDrop }: { diff?: Diff; co
         {files.map((f) => (
           <>
             <button class="file" aria-expanded={cur === f.path} onClick={() => setOpen(cur === f.path ? "" : f.path)} title={f.path}>
-              <I n="file" />
+              <Icon name="file" />
               <span class="n">{short(f.path)}</span>
               <span class="plus">+{f.add}</span>
               <span class="minus">−{f.del}</span>

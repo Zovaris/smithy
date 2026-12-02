@@ -5,7 +5,7 @@ import "./theme/temper.css";
 import "./app.css";
 import { api, currentServer, initAuth } from "./lib/auth";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
-import { Flame, I } from "./components/icons";
+import { Flame, I, type ShellIcon } from "./components/icons";
 import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
 import { telemetry, type Report } from "./lib/context";
 import { clock, headerLine } from "./lib/parity";
@@ -47,7 +47,7 @@ const Conversation = lazy(() => import("./features/chat/conversation").then((m) 
 const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ default: m.Composer })));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
-const ICON: Record<Page, string> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", schedules: "clock", memory: "book", setup: "gear" };
+const ICON: Record<Page, ShellIcon> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", schedules: "clock", memory: "book", setup: "gear" };
 
 type Auth = { state: "checking" } | { state: "ok" } | { state: "denied" } | { state: "down"; error: string };
 
