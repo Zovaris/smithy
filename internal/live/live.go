@@ -105,7 +105,13 @@ type Hub struct {
 
 // Stats are counters for the measurement plan.
 type Stats struct {
-	Conns, Open, Resumes, Snapshots, Dropped, Published, Sent int64
+	Conns     int64 `json:"conns"`
+	Open      int64 `json:"open"`
+	Resumes   int64 `json:"resumes"`
+	Snapshots int64 `json:"snapshots"`
+	Dropped   int64 `json:"dropped"`
+	Published int64 `json:"published"`
+	Sent      int64 `json:"sent"`
 }
 
 type topic struct {

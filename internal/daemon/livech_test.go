@@ -82,3 +82,19 @@ func TestLiveNeedsTokenAndOrigin(t *testing.T) {
 	}
 	c.Close()
 }
+
+func TestMetricsCountRoutes(t *testing.T) {
+	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	for i := 0; i < 3; i++ {
+		do(t, "GET", hs.URL+"/v1/state", "", auth).Body.Close()
+	}
+	res := do(t, "GET", hs.URL+"/v1/metrics", "", auth)
+	defer res.Body.Close()
+	var m Metrics
+	if err := json.NewDecoder(res.Body).Decode(&m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Requests["GET /v1/state"] != 3 {
+		t.Fatalf("requests %v", m.Requests)
+	}
+}
