@@ -13,7 +13,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/fastschema/qjs v0.0.6
 	github.com/openai/openai-go/v3 v3.108.0
-	github.com/tetratelabs/wazero v1.11.0
+	github.com/tetratelabs/wazero v1.12.0
 	google.golang.org/genai v1.79.1
 	modernc.org/sqlite v1.63.0
 )
