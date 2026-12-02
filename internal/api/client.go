@@ -269,6 +269,18 @@ func (c *Client) call(ctx context.Context, method, path string, body, out any) e
 	return json.NewDecoder(res.Body).Decode(out)
 }
 
+// PairCode is POST /v1/pair/code: a one-use code another machine trades for a device token.
+func (c *Client) PairCode(ctx context.Context) (PairCode, error) {
+	var p PairCode
+	return p, c.call(ctx, "POST", "/v1/pair/code", struct{}{}, &p)
+}
+
+// PairCode is a pairing code and when it stops working.
+type PairCode struct {
+	Code    string    `json:"code"`
+	Expires time.Time `json:"expires"`
+}
+
 // StartSession is POST /v1/sessions: agent "" is the last used one; msg may be empty.
 func (c *Client) StartSession(ctx context.Context, agent, dir, msg string) (Session, error) {
 	var s Session
