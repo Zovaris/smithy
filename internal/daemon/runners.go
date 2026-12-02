@@ -51,6 +51,7 @@ type apiRunner struct {
 	dir   string
 	msgs  []apiloop.Message
 	first string // the session's first message, which ranks its memory block
+	tasks apiloop.Tools
 }
 
 func (r *apiRunner) Close() { r.chat.Close() }
@@ -107,7 +108,11 @@ func (r *apiRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 	}
 	req := apiloop.Request{Model: r.chat.Model, System: withMemory(SystemPrompt("api:", hasRunCode(r.chat.Tools)), r.dir, r.first), Messages: append(r.msgs, apiloop.UserText(msg))}
 	s := &apiSink{e: e}
-	t := &askTools{Tools: r.chat.Tools, hard: r.chat.Hard, ctx: ctx, e: e}
+	tl := r.chat.Tools
+	if r.tasks != nil && tl != nil {
+		tl = agents.Join(tl, r.tasks)
+	}
+	t := &askTools{Tools: tl, hard: r.chat.Hard, ctx: ctx, e: e}
 	res, err := apiloop.Run(ctx, r.chat.Provider, req, t, s, apiloop.Options{Provider: r.chat.Name})
 	if len(res.Messages) > 0 {
 		r.msgs = res.Messages

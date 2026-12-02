@@ -153,32 +153,8 @@ func (sv *Server) Btw(id, q string, wait bool) (BtwAnswer, error) {
 			_, a.Model, _ = apiloop.ParseTarget(agent)
 		}
 		prompt := btwPrompt(q, history, btwGitOut(s.Dir, "status", "--short"), btwGitOut(s.Dir, "diff", "HEAD", "--stat"))
-		tmp, err := os.MkdirTemp("", "smithy-btw-")
-		if err != nil {
-			a.Error = err.Error()
-			return a
-		}
-		defer os.RemoveAll(tmp)
-		rf := sv.Runners
-		if rf == nil {
-			rf = DefaultRunner
-		}
-		r, err := rf(agent, model, tmp, tmp)
-		if err != nil {
-			a.Error = text.Clean(err.Error())
-			return a
-		}
-		defer r.Close()
-		side, ok := r.(sideAsker)
-		if !ok {
-			a.Error = "this agent cannot answer side questions"
-			return a
-		}
-		ctx, cancel := context.WithTimeout(sv.ctx(), btwTimeout)
-		defer cancel()
-		e := &btwEmit{quietEmit: quietEmit{e: &emitter{sv: sv, id: id}}}
-		ans, err := side.Side(ctx, prompt, e)
-		a.Answer, a.CostUSD = strings.TrimSpace(ans), e.cost
+		ans, cost, err := sv.cheapSide(id, agent, model, prompt)
+		a.Answer, a.CostUSD = ans, cost
 		if err != nil {
 			a.Error = line1(text.Clean(err.Error()), 300)
 		}
@@ -194,6 +170,34 @@ func (sv *Server) Btw(id, q string, wait bool) (BtwAnswer, error) {
 	}
 	go finish()
 	return a, nil
+}
+
+// cheapSide answers prompt on agent/model in a fresh runner with no tools, charging its usage to
+// session id.
+func (sv *Server) cheapSide(id, agent, model, prompt string) (string, *float64, error) {
+	tmp, err := os.MkdirTemp("", "smithy-btw-")
+	if err != nil {
+		return "", nil, err
+	}
+	defer os.RemoveAll(tmp)
+	rf := sv.Runners
+	if rf == nil {
+		rf = DefaultRunner
+	}
+	r, err := rf(agent, model, tmp, tmp)
+	if err != nil {
+		return "", nil, err
+	}
+	defer r.Close()
+	side, ok := r.(sideAsker)
+	if !ok {
+		return "", nil, errors.New("this agent cannot answer side questions")
+	}
+	ctx, cancel := context.WithTimeout(sv.ctx(), btwTimeout)
+	defer cancel()
+	e := &btwEmit{quietEmit: quietEmit{e: &emitter{sv: sv, id: id}}}
+	ans, err := side.Side(ctx, prompt, e)
+	return strings.TrimSpace(ans), e.cost, err
 }
 
 func (sv *Server) btw(w http.ResponseWriter, r *http.Request) {

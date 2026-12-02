@@ -55,6 +55,9 @@ func MemoryBlock(cwd, first string) string {
 	return KitMemory(cwd, first)
 }
 
+// Join offers a's tools then b's.
+func Join(a, b apiloop.Tools) apiloop.Tools { return joined{a, b} }
+
 // joined offers a's tools then b's; a call goes to the set that has the tool.
 type joined struct{ a, b apiloop.Tools }
 
