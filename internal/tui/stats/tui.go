@@ -25,11 +25,11 @@ import (
 
 // Usage is the text for `smithy stats --help`.
 const Usage = `usage: smithy stats [--no-anim] [--demo]
-Live stats of the autonomous forge. Views: Overview, Agents, Incoming, Needs you,
+Live stats of the autonomous forge. Views: Overview, Agents, Incoming, Decisions,
 Done, Activity, Worktrees, Plans, System, History. It refreshes every 2 s from local files only (no network).
 Keys: tab/shift+tab or 1-9, 0 switch views; up/down (j/k) move inside a view; left/right switch
 panes or cards; enter details or read; esc close; o open; l log; c copy; y copy the action command;
-a accept / x reject a decision (Needs you);
+a accept / x reject a decision (Decisions);
 s sort (Agents); t event type (Activity); p pause/resume intake (auto.paused); / filter;
 r refresh; ? help; q quit. Mouse: click, double-click, wheel.
 --demo shows a rich fake world (reads and writes nothing); --no-anim (or
@@ -54,7 +54,7 @@ const (
 	nViews
 )
 
-var viewNames = [nViews]string{"Overview", "Agents", "Incoming", "Needs you", "Done", "Activity", "Worktrees", "Plans", "System", "History"}
+var viewNames = [nViews]string{"Overview", "Agents", "Incoming", "Decisions", "Done", "Activity", "Worktrees", "Plans", "System", "History"}
 
 // meaning is what each view holds, for empty states and the help overlay.
 var meaning = [nViews]string{

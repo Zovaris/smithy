@@ -1,0 +1,49 @@
+# Glossary
+
+One set of words for the web app and the TUI. When a label changes, it changes here, in
+`web/src/lib/router.ts` (`GROUPS`) and in `internal/tui/chat/nav.go` (`navGroups`); a test on each
+side keeps them equal.
+
+## Navigation
+
+The same items, in the same order and groups, on both surfaces.
+
+| Group | Item | Web | TUI chat | Holds |
+|---|---|---|---|---|
+| Work | Sessions | sidebar list, New session | `/sessions` (tab) | every session, running first |
+| Work | Decisions | Decisions page | `/decisions` | questions and approvals that wait on you |
+| Work | Board | Board page | `/board` | the task files by status |
+| Watch | Usage | Usage page | `/usage` | tokens, cost, lifetime stats; agents not set up, with the command that sets each up |
+| Watch | Bench | Bench page | `/bench` (opens the web page) | the agent bench and its runs |
+| Automate | Automations | Workflows page for now | `/automations` (opens `/workflows` for now) | workflows and cron |
+| Automate | Memory | Memory page | `/memory` | what agents remember about you and the project |
+| Configure | Settings | Settings page | `/settings` (`/config`) | every setting; the build version (About) |
+
+`smithy stats` names its views the same way where they overlap: its **Decisions** view (key 4)
+was "Needs you".
+
+## Keys
+
+| Action | Web | TUI chat |
+|---|---|---|
+| Jump to the Nth navigation item | ⌥⇧1 … ⌥⇧8 (Alt+Shift+1 … 8) | palette (ctrl+k), Go to group, or the `/` command |
+| New session | ⌥N | `/new` |
+| Command palette | ⌘K / ctrl+k | ctrl+k |
+| Focus split pane 1 or 2 | ⌥1, ⌥2 | alt+1, alt+2 |
+| Show or hide the sidebar, side panel | ⌥[, ⌥] | `/sidebar` |
+
+The web reads `KeyboardEvent.code`, so ⌥⇧digit works on macOS whatever character Option types.
+The TUI has no page-jump keys: terminals send Alt+Shift+digit as layout-specific symbols, and
+alt+1 and alt+2 already focus the split panes. `smithy stats` keeps 1–9 and 0 for its own views.
+
+## Terms
+
+- **Session**: one conversation with one agent in one folder.
+- **Decision**: a question or approval an agent or smithy waits on you for. The web's Decisions
+  page and the TUI's `/decisions` and `smithy stats` Decisions view list the same ones.
+- **Agent**: a CLI (Claude Code, Codex, …) or an API model smithy can start a session with.
+  "Agents" in the TUI's tab panel and the web's side panel is the list of running ones; usage
+  stats live on Usage.
+- **Tend**: smithy watching your PRs. Off leaves them alone, Watch tells you when one goes red or
+  conflicts, Fix also starts a session to make it green.
+- **Automation**: a workflow or a prompt that runs on its own, on time or on an event (cron).

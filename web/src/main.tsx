@@ -13,11 +13,12 @@ import "./app.css";
 import { api, currentServer, initAuth } from "./lib/auth";
 import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
-import { Flame, I, type ShellIcon } from "./components/icons";
+import { Flame, I } from "./components/icons";
+import { NavLink } from "./components/navlink";
 import { sendMessage, start, stopSession, useLive } from "./lib/live";
 import type { Report } from "./lib/context";
-import { clock, headerLine } from "./lib/parity";
-import { follow, go, PAGES, type Page, useView, type View } from "./lib/router";
+import { clock } from "./lib/parity";
+import { follow, go, GROUPS, NAV, PAGES, type Page, useView, type View } from "./lib/router";
 import { agentName, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, toggleTheme, current, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
@@ -32,7 +33,7 @@ const Decisions = lazy(() => import("./components/rail").then((m) => ({ default:
 
 const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
   decisions: lazy(() => import("./screens/decisions")),
-  agents: lazy(() => import("./screens/agents")),
+  usage: lazy(() => import("./screens/agents")),
   board: lazy(() => import("./screens/board")),
   bench: lazy(() => import("./screens/bench")),
   workflows: lazy(() => import("./screens/workflows")),
@@ -41,6 +42,9 @@ const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
   setup: lazy(() => import("./screens/setup")),
 };
 const Palette = lazy(() => import("./components/palette"));
+// The phone's tab bar and its More sheet load after the first paint.
+const Tabs = lazy(() => import("./components/tabbar").then((m) => ({ default: m.Tabs })));
+const More = lazy(() => import("./components/tabbar").then((m) => ({ default: m.More })));
 const AgentsPanel = lazy(() => import("./components/panel"));
 const GateView = lazy(() => import("./components/gate"));
 const SideSessions = lazy(() => import("./components/sidesessions"));
@@ -56,8 +60,6 @@ const Conversation = lazy(() => import("./features/chat/conversation").then((m) 
 const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ default: m.Composer })));
 const Panes = lazy(() => import("./features/split/panes"));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
-
-const ICON: Record<Page, ShellIcon> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", cron: "clock", memory: "book", setup: "gear" };
 
 type Auth = { state: "checking" } | { state: "ok" } | { state: "denied" } | { state: "down"; error: string };
 
@@ -79,8 +81,8 @@ function Gate({ auth }: { auth: Auth }) {
 const MACHINE = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname === "[::1]" ? "This machine" : location.hostname;
 const host = () => currentServer() || MACHINE;
 
-function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
-  ss: Sess[]; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void;
+function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
+  ss: Sess[]; v: View; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void;
 }) {
   const [mode, setMode] = useState(current);
   const compact = sidebarMode(usePref("sidebar", "compact")) === "compact";
@@ -88,12 +90,11 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
   const pages = (
     <nav class="nav" aria-label="Pages">
       {!sheet && compact && <span class="mark-top"><Flame /></span>}
-      {PAGES.map((p) => (
-        <a href={"#/" + p.id} onClick={(e) => follow(e, { name: p.id } as View)} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}
-          aria-label={p.label} title={p.label + " (⌥" + p.key + ")"}>
-          <I n={ICON[p.id]} /><span class="nl">{p.label}</span>
-          {p.id === "decisions" && pending > 0 && <span class="n">{pending}</span>}
-        </a>
+      {GROUPS.map((g) => (
+        <div class="navg" role="group" aria-label={g.label}>
+          {!compact && <h5>{g.label}</h5>}
+          {g.items.map((i) => <NavLink i={i} v={v} pending={pending} />)}
+        </div>
       ))}
     </nav>
   );
@@ -138,7 +139,6 @@ function useClock(): string {
 
 function App() {
   const now = useClock();
-  const [version, setVersion] = useState("");
   const [pick, setPick] = useState(false);
   const [note, setNote] = useState("");
   const [shim, setShim] = useState(0);
@@ -148,7 +148,7 @@ function App() {
   const [pal, setPal] = useState(false);
   const [accent, setAccent] = useState<ThemeName>("steel");
   const [palUsed, setPalUsed] = useState(false);
-  const [sheet, setSheet] = useState<"" | "side" | "rail">("");
+  const [sheet, setSheet] = useState<"" | "side" | "rail" | "more">("");
   const [collapsed, setCollapsed] = useState(() => pref("side", "open") === "closed");
   const toggleSide = () => setCollapsed((c) => (setPref("side", c ? "open" : "closed"), !c));
   const [railOn, setRailOn] = useState(() => pref("rail", "open") !== "closed");
@@ -168,21 +168,16 @@ function App() {
   const t = useMemo(() => totals(parse(diff?.patch ?? "")), [diff?.patch]);
   const mine = notes[sid] ?? [];
   const skills = l.setup?.skills ?? [];
-  const [project, setProject] = useState("");
   const used = l.store.ctx?.[sid]?.used;
   const [report, setReport] = useState<Report | null | undefined>();
   useEffect(() => {
     setReport(undefined);
     if (sid) getJSON<Report>(`/v1/sessions/${encodeURIComponent(sid)}/context`).then(setReport, () => setReport(null));
   }, [sid, s?.model, used]);
-  useEffect(() => {
-    if (auth.state === "ok") get("/v1/projects").then((p) => setProject(p.default || p.projects?.[0]?.dir || "")).catch(() => {});
-  }, [auth.state]);
 
   useEffect(() => {
     if (auth.state !== "ok") return;
     start();
-    get("/v1/state").then((x) => x.version && setVersion(x.version)).catch(() => {});
     loadAccent(api).then(setAccent).catch(() => {});
     if (!location.hash.replace(/^#\/?/, ""))
       get("/v1/setup").then((x) => !x.chosen && go({ name: "setup" })).catch(() => {});
@@ -212,10 +207,10 @@ function App() {
           e.preventDefault();
           (e.code === "BracketLeft" ? toggleSide : toggleRail)();
         }
-        const p = PAGES.find((x) => "Digit" + x.key === e.code);
+        const p = e.shiftKey && NAV.find((x) => "Digit" + x.key === e.code);
         if (p) {
           e.preventDefault();
-          go({ name: p.id });
+          go(p.view);
         }
       } else if (e.key === "Escape" && sheet) setSheet("");
       else if (e.key === "Enter" && document.activeElement === document.body) {
@@ -233,25 +228,20 @@ function App() {
   if (auth.state !== "ok") return <Gate auth={auth} />;
 
   const title = v.name === "session" ? s?.title ?? "Session" : v.name === "new" ? "New session" : PAGES.find((p) => p.id === v.name)!.label;
-  const rail = v.name !== "new" || !!ss.length;
-  const railBody = s ? (
+  // The side panel belongs to a session: its context, changes, decisions, agents, Tend and cost.
+  const rail = !!s;
+  const railBody = s && (
     <Suspense fallback={null}>
       <SessionSide store={l.store} s={s} report={report ?? undefined} onContext={() => setCtxOpen(true)} />
       <Changes diff={diff} comments={mine} onComment={(c) => setNotes({ ...notes, [sid]: [...mine, c] })} onDrop={(c) => setNotes({ ...notes, [sid]: mine.filter((x) => x !== c) })} />
       <Decisions list={l.store.decisions.filter((d) => d.session === s.id || (!d.session && d.answer == null))} sessions={l.store.sessions} />
       <AgentsPanel store={l.store} project={s.dir} cur={s.id} host={host()} />
     </Suspense>
-  ) : (
-    <Suspense fallback={null}><AgentsPanel store={l.store} project={project} cur="" host={host()} /></Suspense>
   );
-  const panelBtn = (cls: string) =>
-    !s && rail && (
-      <IconButton size="sm" className={cls} onClick={() => setSheet("rail")} label="Agents panel" title="Agents panel" icon={<I n="bolt" />} />
-    );
   const delta = (cls: string) =>
     s && (
       <Button variant="secondary" size="sm" className={"delta " + cls} onClick={() => setSheet("rail")} aria-label={`Changes: ${t.add} added, ${t.del} removed`}>
-        {!cls && <span class="t3">changes</span>}<span class="plus">+{t.add}</span><span class="minus">−{t.del}</span>
+        <span class="t3">changes</span><span class="plus">+{t.add}</span><span class="minus">−{t.del}</span>
       </Button>
     );
 
@@ -308,23 +298,20 @@ function App() {
         <h1>{title}</h1>
         {s && <St s={s.status} />}
         {delta("")}
-        {panelBtn("")}
       </header>
       {sheet === "side" && <div class="scrim for-side" onClick={() => setSheet("")} />}
-      <Sidebar ss={ss} cur={sid || v.name} pending={pend.length} conn={l.conn} sheet={sheet === "side"} onClose={() => setSheet("")}
+      <Sidebar ss={ss} v={v} cur={sid || v.name} pending={pend.length} conn={l.conn} sheet={sheet === "side"} onClose={() => setSheet("")}
         onPalette={() => (setPalUsed(true), setPal(true))} />
       <main class="main" id="main" tabIndex={-1}>
         <div class="meta-bar">
           <IconButton size="sm" className="side-toggle" label={collapsed ? "Show sidebar" : "Hide sidebar"} title={(collapsed ? "Show" : "Hide") + " sidebar (⌥[)"}
             aria-pressed={!collapsed} aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />
-          <span class="brandline mono" title={s?.dir}>{headerLine(version, s?.dir ?? "")}</span>
           <h1>{title}</h1>
           {s ? <St s={s.status} /> : <span class={"st " + (l.conn === "connected" ? "done" : "need")}>{l.conn === "connected" ? "live" : l.conn}</span>}
           {note && <span class="t3 note" role="status" onClick={() => setNote("")}>{note}</span>}
           <span class="sp" />
           {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span class="mono">{host()}</span></span>}
           {delta("rail-btn")}
-          {panelBtn("rail-btn")}
           {s && (s.status === "working" || s.status === "needs_you") && (
             <Button size="sm" onClick={() => stopSession(s.id).catch(() => {})}>Stop<Kbd keys="esc" variant="ghost" /></Button>
           )}
@@ -336,6 +323,8 @@ function App() {
         </div>
         {center}
       </main>
+      {v.name !== "session" && <Suspense fallback={null}><Tabs v={v} pending={pend.length} onSessions={() => setSheet("side")} onMore={() => setSheet("more")} /></Suspense>}
+      {sheet === "more" && <Suspense fallback={null}><More v={v} pending={pend.length} onClose={() => setSheet("")} /></Suspense>}
       {rail && sheet !== "rail" && <aside class="rail" aria-label="Changes and decisions">{railBody}</aside>}
       {sheet === "rail" && (
         <>

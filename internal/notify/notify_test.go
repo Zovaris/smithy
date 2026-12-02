@@ -336,7 +336,7 @@ func TestSendUsesHTMLNoPreviewAndKeyboard(t *testing.T) {
 func TestDecisionShowsQuestionAndHowToAnswer(t *testing.T) {
 	setup(t)
 	m, _ := render(item{kind: "decision", key: "7", question: "Use <Postgres> or SQLite?"})
-	if !strings.Contains(m, "Use &lt;Postgres&gt; or SQLite?") || !strings.Contains(m, "smithy decisions") || !strings.Contains(m, "Needs you") {
+	if !strings.Contains(m, "Use &lt;Postgres&gt; or SQLite?") || !strings.Contains(m, "smithy decisions") || !strings.Contains(m, "› Decisions") {
 		t.Fatalf("msg %q", m)
 	}
 }

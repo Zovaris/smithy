@@ -14,7 +14,7 @@ import { loadTend, MODES, setMode, tendRows, type TendList } from "../lib/tend";
 import { SessionLinks } from "./links";
 import { capText, useCap } from "./charts";
 
-// Tend is /tend beside every page: tend.daemon's mode and each session's or batch item's PR.
+// Tend is /tend beside a session, with one line on what the chosen mode does: tend.daemon's mode and each session's or batch item's PR.
 function Tend({ store }: { store: Store }) {
   const [l, set] = useState<TendList | null>(null);
   const [err, setErr] = useState("");
@@ -31,6 +31,7 @@ function Tend({ store }: { store: Store }) {
           options={MODES.map((m) => ({ value: m.id, label: <span title={m.title}>{m.label}</span> }))}
           onValueChange={(id) => l && setMode(id as typeof l.mode).then(() => set({ ...l, mode: id as typeof l.mode }), (e) => setErr(String((e as Error).message ?? e)))} />
       } />
+      {l && <p class="hint tend-mode">{MODES.find((m) => m.id === l.mode)?.title}</p>}
       <div class="card">
         {err && <p class="hint err">{err}</p>}
         {l && !rows.length && <p class="hint">No open PRs to tend.</p>}
@@ -70,7 +71,7 @@ function Row({ s, here }: { s: Sess; here: boolean }) {
   );
 }
 
-// AgentsPanel is the TUI's tab panel beside every page: the running agents of this project first,
+// AgentsPanel is the TUI's tab panel beside a session: the running agents of this project first,
 // then elsewhere, what waits on you, and the cost so far; in a session, its links come first.
 export default function AgentsPanel({ store, project, cur, host }: { store: Store; project: string; cur: string; host: string }) {
   const running = sessions(store).filter(live);

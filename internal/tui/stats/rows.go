@@ -42,7 +42,7 @@ type row struct {
 	logTail  []string
 	text     []string
 	timeline [][2]string
-	decision int    // pending decision number (Needs you), 0 otherwise
+	decision int    // pending decision number (Decisions), 0 otherwise
 	md       string // markdown the reader shows on enter
 	mdTitle  string
 	chip     string // status shown in the modal title

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { animates, href, path, PAGES, route, transition, viewOf } from "./router";
+import { animates, AUTOMATIONS, GROUPS, href, NAV, path, PAGES, route, transition, viewOf } from "./router";
 
 describe("route", () => {
   it("maps a hash to a view", () => {
@@ -19,15 +19,38 @@ describe("route", () => {
     expect(route("#/nope")).toEqual({ name: "new" });
   });
   it("round-trips through href", () => {
-    for (const v of [{ name: "session", id: "s-1/x" } as const, { name: "agents" } as const]) expect(route(href(v))).toEqual(v);
+    for (const v of [{ name: "session", id: "s-1/x" } as const, { name: "usage" } as const]) expect(route(href(v))).toEqual(v);
   });
   it("opens Settings from #/settings and its sections", () => {
     expect(route("#/settings")).toEqual({ name: "setup" });
     expect(route("#/settings/servers")).toEqual({ name: "setup" });
     expect(route("#/setup/roles")).toEqual({ name: "setup" });
   });
-  it("lists the pages in shortcut order", () => {
-    expect(PAGES.map((p) => p.key)).toEqual(["2", "3", "4", "5", "6", "7", "8", "9"]);
+  it("opens Usage from the old #/agents links", () => {
+    expect(route("#/agents")).toEqual({ name: "usage" });
+    expect(route("#/usage")).toEqual({ name: "usage" });
+  });
+  it("labels every routed page", () => {
+    expect(PAGES.find((p) => p.id === "usage")?.label).toBe("Usage");
+    expect(PAGES.find((p) => p.id === "setup")?.label).toBe("Settings");
+  });
+});
+
+describe("navigation", () => {
+  it("groups the pages the way the TUI does: Work, Watch, Automate, Configure", () => {
+    expect(GROUPS.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
+      ["Work", ["Sessions", "Decisions", "Board"]],
+      ["Watch", ["Usage", "Bench"]],
+      ["Automate", ["Automations", "Memory"]],
+      ["Configure", ["Settings"]],
+    ]);
+  });
+  it("numbers the items Alt+Shift+1 to 8 in that order", () => {
+    expect(NAV.map((n) => n.key)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
+    expect(NAV[0].view).toEqual({ name: "new" });
+  });
+  it("points Automations at one constant", () => {
+    expect(NAV.find((n) => n.id === "automations")?.view).toEqual({ name: AUTOMATIONS });
   });
 });
 

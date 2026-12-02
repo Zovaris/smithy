@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -387,6 +388,12 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.overlay, m.agentSel = overlayAgents, max(m.listedAt(m.current), 0)
+	case "decisions":
+		m.overlay, m.agentSel = overlayAgents, 0
+	case "automations":
+		return m.command("/" + automationsCmd)
+	case "bench":
+		return m.openWebAt("bench")
 	case "new":
 		m.newSession()
 		m.status("new session: your next message starts it with " + m.agentLabel())
@@ -772,7 +779,6 @@ func (m chatView) palItems() []palItem {
 		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Verbosity: " + m.mode.String(), hint: "minimal · expandable · verbose", key: "ctrl+o", run: cycle},
 		palItem{group: "ACTIONS", glyph: t.G.On, color: t.Muted, label: "Agents panel", hint: "sessions and waiting items", key: "tab", run: agents},
 		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Background tasks", hint: "!&cmd starts one", key: "ctrl+t", run: func(m *chatView) tea.Cmd { n, c := m.openJobs(); *m = n; return c }},
-		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Board", hint: "the task files by status", key: "/board", run: func(m *chatView) tea.Cmd { n, c := m.openBoard(""); *m = n.(chatView); return c }},
 		palItem{group: "ACTIONS", glyph: "→", color: t.Muted, label: "Open the web UI", hint: "same sessions in the browser", key: "/web", run: func(m *chatView) tea.Cmd { _, c := m.openWeb(); return c }},
 		palItem{group: "ACTIONS", glyph: "→", color: t.Muted, label: "Connect", hint: strings.TrimPrefix(m.server+" "+t.G.Dot+" "+m.url, " "+t.G.Dot+" "), key: "/connect", run: func(m *chatView) tea.Cmd { return m.showConnect() }},
 		palItem{group: "ACTIONS", glyph: t.G.Dot, color: t.Muted, label: "Daemon log", hint: fmt.Sprintf("%d events", len(m.noise)), key: "/log", run: func(m *chatView) tea.Cmd { m.showLog(); return nil }},
@@ -797,9 +803,15 @@ func (m chatView) palItems() []palItem {
 	for _, r := range m.palSet {
 		all = append(all, m.settingItem(r))
 	}
+	all = append(all, m.navItems()...)
 	q := strings.ToLower(m.pal.query)
+	// A query that names a group (settings, go to) lists that group alone.
+	group := slices.ContainsFunc(all, func(it palItem) bool { return strings.ToLower(it.group) == q })
 	var out []palItem
 	for _, it := range all {
+		if group && strings.ToLower(it.group) != q {
+			continue
+		}
 		if q == "" || strings.Contains(strings.ToLower(it.group+" "+it.label+" "+it.hint), q) {
 			out = append(out, it)
 		}

@@ -13,12 +13,13 @@ import (
 )
 
 // openWeb opens the web UI, signed in with the daemon token, in the default browser.
-func (m chatView) openWeb() (chatView, tea.Cmd) {
-	if m.webURL == "" {
+func (m chatView) openWeb() (chatView, tea.Cmd) { return m.openURL(m.webURL) }
+
+func (m chatView) openURL(u string) (chatView, tea.Cmd) {
+	if u == "" {
 		m.system("no web UI address for this daemon")
 		return m, nil
 	}
-	u := m.webURL
 	m.status("opening the web UI in your browser")
 	return m, func() tea.Msg {
 		if err := kit.OpenURL(u); err != nil {
