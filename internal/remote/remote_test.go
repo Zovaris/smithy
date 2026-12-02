@@ -20,6 +20,7 @@ func tmpStore(t *testing.T) string {
 }
 
 func TestStoreAddUseRemove(t *testing.T) {
+	t.Parallel()
 	f := tmpStore(t)
 	if err := Add(f, Server{Name: "home", URL: "http://10.0.0.2:7478/", Token: "t1"}); err != nil {
 		t.Fatal(err)
@@ -70,6 +71,7 @@ func TestStoreAddUseRemove(t *testing.T) {
 }
 
 func TestLoadRefusesOpenFile(t *testing.T) {
+	t.Parallel()
 	f := tmpStore(t)
 	os.WriteFile(f, []byte(`{"servers":[]}`), 0o644)
 	if _, err := Load(f); err == nil {
@@ -78,6 +80,7 @@ func TestLoadRefusesOpenFile(t *testing.T) {
 }
 
 func TestResolve(t *testing.T) {
+	t.Parallel()
 	f := tmpStore(t)
 	Add(f, Server{Name: "home", URL: "http://10.0.0.2:7478", Token: "t"})
 	Add(f, Server{Name: "mac", URL: "https://mac.tail1.ts.net"})
@@ -118,6 +121,7 @@ const tsStatus = `{"Self":{"DNSName":"me.tail1.ts.net.","TailscaleIPs":["100.64.
  "k3":{"HostName":"mac","DNSName":"mac.tail1.ts.net.","TailscaleIPs":["100.64.0.4"],"Online":true,"OS":"macOS"}}}`
 
 func TestParseTailscale(t *testing.T) {
+	t.Parallel()
 	ps, err := ParseTailscale([]byte(tsStatus))
 	if err != nil {
 		t.Fatal(err)
@@ -185,6 +189,7 @@ func TestDiscoverProbesInParallelAndCaches(t *testing.T) {
 }
 
 func TestDiscoverWithoutTailscale(t *testing.T) {
+	t.Parallel()
 	d := Discoverer{Cache: filepath.Join(t.TempDir(), "p.json"), Status: func(context.Context) ([]byte, error) {
 		return nil, errors.New("exec: tailscale: not found")
 	}}
@@ -194,6 +199,7 @@ func TestDiscoverWithoutTailscale(t *testing.T) {
 }
 
 func TestProbeStatus(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/hello":
@@ -220,6 +226,7 @@ func TestProbeStatus(t *testing.T) {
 }
 
 func TestPairClient(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var b struct{ Code, Name string }
 		json.NewDecoder(r.Body).Decode(&b)
@@ -240,6 +247,7 @@ func TestPairClient(t *testing.T) {
 }
 
 func TestCmd(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/pair":
@@ -283,6 +291,7 @@ func TestCmd(t *testing.T) {
 }
 
 func TestPrivateURL(t *testing.T) {
+	t.Parallel()
 	for u, want := range map[string]bool{"https://x.example": true, "http://127.0.0.1:7478": true, "http://100.64.0.2:7478": true,
 		"http://box.tail1.ts.net": true, "http://192.168.1.5:7478": false, "http://example.com": false} {
 		if PrivateURL(u) != want {

@@ -284,6 +284,7 @@ func TestReportRefusesOtherTeam(t *testing.T) {
 }
 
 func TestRegistered(t *testing.T) {
+	t.Parallel()
 	if _, ok := auto.Sources["linear"]; !ok {
 		t.Error("linear not in auto.Sources")
 	}

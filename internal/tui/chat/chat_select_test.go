@@ -10,6 +10,7 @@ import (
 )
 
 func TestSelectModeReleasesTheMouse(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(3)
 	if m.View().MouseMode != tea.MouseModeCellMotion {
 		t.Fatal("mouse on by default")

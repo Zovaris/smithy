@@ -59,6 +59,7 @@ func taskBody(nn, title, status, blocked, pr string) string {
 }
 
 func TestParse(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, file, body string
 		want             Task
@@ -94,6 +95,7 @@ func TestParse(t *testing.T) {
 }
 
 func TestUnblocked(t *testing.T) {
+	t.Parallel()
 	ts := []Task{
 		{NN: "01", Status: "done"},
 		{NN: "02", Status: "dropped"},
@@ -114,6 +116,7 @@ func TestUnblocked(t *testing.T) {
 }
 
 func TestSet(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		pairs []string
@@ -170,6 +173,7 @@ func TestSet(t *testing.T) {
 }
 
 func TestAdd(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "list")
 	f1, err := Add(dir, "Add Login Page!", "", "", "")
 	if err != nil {
@@ -275,6 +279,7 @@ func TestResolve(t *testing.T) {
 }
 
 func TestSummary(t *testing.T) {
+	t.Parallel()
 	ts := []Task{
 		{NN: "01", Status: "done"},
 		{NN: "02", Status: "doing"},
@@ -567,6 +572,7 @@ func TestImportHeaderLines(t *testing.T) {
 }
 
 func TestParseFirstHeaderWins(t *testing.T) {
+	t.Parallel()
 	f := filepath.Join(t.TempDir(), "01-a.md")
 	write(t, f, "# 01 · A\nStatus: todo\nBlocked by: 02\nPR: -\n\nStatus: done\nBlocked by: none\nPR: https://x/1\n")
 	tk, err := Parse(f)
@@ -616,6 +622,7 @@ func TestNextOnAListFileHintsImport(t *testing.T) {
 }
 
 func TestImportCarriesSharedContext(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	list := filepath.Join(dir, "tasks.md")
 	if err := os.WriteFile(list, []byte("# Plan\nGo 1.22, stdlib only.\n\n## 01 · A\nfirst\n## 02 · B\nsecond\n"), 0o644); err != nil {

@@ -32,6 +32,7 @@ func fixture() []events.Event {
 }
 
 func TestWeekListsAutoPROutcomes(t *testing.T) {
+	t.Parallel()
 	es := append(fixture(),
 		events.Event{T: at(9, 9), Kind: "outcome", Batch: "a", Item: "00", PR: "https://x/pr/0", Detail: "closed"},
 		events.Event{T: at(17, 9), Kind: "outcome", Batch: "a", Item: "01", PR: "https://x/pr/7", Detail: "changes_requested"},
@@ -49,6 +50,7 @@ func TestWeekListsAutoPROutcomes(t *testing.T) {
 }
 
 func TestWeekCountsShippedFailedOpenAndSpend(t *testing.T) {
+	t.Parallel()
 	r := Week(fixture(), at(23, 9))
 	if len(r.Shipped) != 1 || r.Shipped[0].PR != "https://x/pr/2" {
 		t.Fatalf("shipped = %+v, want only pr/2 (pr/1 is before the week)", r.Shipped)
@@ -72,6 +74,7 @@ func TestWeekCountsShippedFailedOpenAndSpend(t *testing.T) {
 }
 
 func TestTextIsPlain(t *testing.T) {
+	t.Parallel()
 	s := Week(fixture(), at(23, 9)).Text()
 	for _, want := range []string{"Week of 16 Nov 2026", "Shipped: 1 PR merged", "https://x/pr/2", "Failed: 2",
 		"orchestrator failed: exit 1", "Open decisions: 2", "claude: 1 run, 3h0m, $1.25", "Total known cost: $2.00"} {
@@ -82,6 +85,7 @@ func TestTextIsPlain(t *testing.T) {
 }
 
 func TestTextRedactsAndClipsErrors(t *testing.T) {
+	t.Parallel()
 	tok := "ghp_" + strings.Repeat("a", 36)
 	long := strings.Repeat("x", 300)
 	es := []events.Event{
@@ -95,6 +99,7 @@ func TestTextRedactsAndClipsErrors(t *testing.T) {
 }
 
 func TestEmptyWeekSaysSo(t *testing.T) {
+	t.Parallel()
 	s := Week(nil, at(23, 9)).Text()
 	if !strings.Contains(s, "Nothing shipped") || !strings.Contains(s, "No open decisions") {
 		t.Fatalf("empty text:\n%s", s)
@@ -102,6 +107,7 @@ func TestEmptyWeekSaysSo(t *testing.T) {
 }
 
 func TestWeekStartIsLastMonday(t *testing.T) {
+	t.Parallel()
 	if got := Start(at(23, 9)); !got.Equal(at(16, 0)) {
 		t.Fatalf("Start(Mon 23) = %v, want Mon 16 00:00", got)
 	}
@@ -125,6 +131,7 @@ func TestMainWeekPrintsReport(t *testing.T) {
 }
 
 func TestDueOnlyMondayFromNine(t *testing.T) {
+	t.Parallel()
 	if Due(time.Date(2026, 11, 23, 8, 59, 0, 0, time.UTC)) || Due(time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)) {
 		t.Fatal("due outside Monday 09:00+")
 	}

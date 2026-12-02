@@ -11,6 +11,7 @@ import (
 const claudeResult = `{"type":"result","subtype":"success","is_error":false,"result":"ok","total_cost_usd":0.301288,"usage":{"input_tokens":2,"cache_creation_input_tokens":37650,"cache_read_input_tokens":10,"output_tokens":4}}`
 
 func TestFromClaude(t *testing.T) {
+	t.Parallel()
 	u, text, ok := FromClaude([]byte(claudeResult))
 	if !ok || text != "ok" {
 		t.Fatalf("ok=%v text=%q", ok, text)
@@ -27,6 +28,7 @@ func TestFromClaude(t *testing.T) {
 }
 
 func TestFinishRewritesLogAndWritesSidecar(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "w.log")
 	os.WriteFile(log, []byte("warning: something on stderr\n"+claudeResult+"\n"), 0o600)
 	u, ok := Finish(log)
@@ -44,6 +46,7 @@ func TestFinishRewritesLogAndWritesSidecar(t *testing.T) {
 }
 
 func TestFinishKeepsAReadableErrorLine(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "w.log")
 	os.WriteFile(log, []byte(`{"type":"result","subtype":"error_max_turns","is_error":true,"errors":["Reached max turns (3)","more"],"total_cost_usd":0.1,"usage":{"input_tokens":1,"output_tokens":2}}`), 0o600)
 	u, ok := Finish(log)
@@ -62,6 +65,7 @@ func TestFinishKeepsAReadableErrorLine(t *testing.T) {
 }
 
 func TestFinishWithoutResultLeavesLog(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "w.log")
 	os.WriteFile(log, []byte("smithy agent: timed out after 1m\n"), 0o600)
 	if _, ok := Finish(log); ok {
@@ -73,6 +77,7 @@ func TestFinishWithoutResultLeavesLog(t *testing.T) {
 }
 
 func TestAddAndCost(t *testing.T) {
+	t.Parallel()
 	c := 0.5
 	a := Usage{Input: 1, Output: 2, CostUSD: &c}
 	b := Usage{Input: 3}
@@ -92,6 +97,7 @@ func TestAddAndCost(t *testing.T) {
 }
 
 func TestAddKeepsTheLatestContext(t *testing.T) {
+	t.Parallel()
 	s := Usage{Input: 5, Context: 100}.Add(Usage{Input: 7, Context: 120})
 	if s.Context != 120 || s.Input != 12 {
 		t.Fatalf("%+v", s)

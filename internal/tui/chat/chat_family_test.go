@@ -12,6 +12,7 @@ import (
 )
 
 func TestSidebarListsChildSessions(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	busEv(t, &m, daemon.KindSessionStarted, "s-c", api.Session{ID: "s-c", Title: "write the tests", Agent: "codex", Parent: "s1", Status: daemon.StatusWorking})
 	rows, urls := m.sideRows()

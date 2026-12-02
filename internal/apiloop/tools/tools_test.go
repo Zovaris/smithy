@@ -39,6 +39,7 @@ func run(t *testing.T, s *Set, c apiloop.ToolCall) (string, error) {
 }
 
 func TestReadNumbersAndPages(t *testing.T) {
+	t.Parallel()
 	s, dir := newSet(t)
 	var b strings.Builder
 	for i := 1; i <= 2500; i++ {
@@ -62,6 +63,7 @@ func TestReadNumbersAndPages(t *testing.T) {
 }
 
 func TestReadByteCap(t *testing.T) {
+	t.Parallel()
 	s, dir := newSet(t)
 	long := strings.Repeat("x", 1000) + "\n"
 	os.WriteFile(filepath.Join(dir, "big.txt"), []byte(strings.Repeat(long, 200)), 0o644)
@@ -72,6 +74,7 @@ func TestReadByteCap(t *testing.T) {
 }
 
 func TestWriteAndEdit(t *testing.T) {
+	t.Parallel()
 	s, dir := newSet(t)
 	if _, err := run(t, s, call("write", map[string]any{"path": "sub/f.go", "content": "a := 1\nb := 1\n"})); err != nil {
 		t.Fatal(err)
@@ -95,6 +98,7 @@ func TestWriteAndEdit(t *testing.T) {
 }
 
 func TestApplyPatchOnlyForOpenAI(t *testing.T) {
+	t.Parallel()
 	s, dir := newSet(t)
 	has := func() bool {
 		for _, sp := range s.Specs() {
@@ -127,6 +131,7 @@ func TestApplyPatchOnlyForOpenAI(t *testing.T) {
 }
 
 func TestShellTimeoutAndOverflow(t *testing.T) {
+	t.Parallel()
 	s, _ := newSet(t)
 	out, err := run(t, s, call("shell", map[string]any{"command": "echo hi"}))
 	if err != nil || strings.TrimSpace(out) != "hi" {
@@ -149,6 +154,7 @@ func TestShellTimeoutAndOverflow(t *testing.T) {
 }
 
 func TestGlobAndGrepCap(t *testing.T) {
+	t.Parallel()
 	s, dir := newSet(t)
 	for i := 0; i < 150; i++ {
 		os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%03d.go", i)), []byte("needle\n"), 0o644)
@@ -165,6 +171,7 @@ func TestGlobAndGrepCap(t *testing.T) {
 }
 
 func TestPermitFollowsAutoRules(t *testing.T) {
+	t.Parallel()
 	s, _ := newSet(t)
 	cases := []struct {
 		c  apiloop.ToolCall
@@ -199,6 +206,7 @@ func TestPermitFollowsAutoRules(t *testing.T) {
 }
 
 func TestReadDenyFollowsSymlink(t *testing.T) {
+	t.Parallel()
 	s, dir := newSet(t)
 	os.MkdirAll(filepath.Join(s.Home, ".ssh"), 0o700)
 	os.WriteFile(filepath.Join(s.Home, ".ssh", "id_ed25519"), []byte("k"), 0o600)
@@ -209,6 +217,7 @@ func TestReadDenyFollowsSymlink(t *testing.T) {
 }
 
 func TestFetchAllowedHost(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "hello") }))
 	defer srv.Close()
 	s, _ := newSet(t)
@@ -264,6 +273,7 @@ func TestSecretRootsAndCaseAndDanglingLinks(t *testing.T) {
 }
 
 func TestPermitShellAsksGuard(t *testing.T) {
+	t.Parallel()
 	s, _ := newSet(t)
 	var seen []string
 	s.Guard = func(cmd string) (bool, string) { seen = append(seen, cmd); return cmd != "ls", "guarded" }
@@ -279,6 +289,7 @@ func TestPermitShellAsksGuard(t *testing.T) {
 }
 
 func TestFetchOpenWithGuard(t *testing.T) {
+	t.Parallel()
 	s, _ := newSet(t)
 	var asked []string
 	s.FetchGuard = func(h string) (bool, string) { asked = append(asked, h); return h != "evil.example", "fetch guard" }

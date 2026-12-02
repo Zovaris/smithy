@@ -16,6 +16,7 @@ func (f *fakeSettings) ConnectTest(context.Context) (api.ConnectTestResult, erro
 }
 
 func TestChannelsPanelAndTestSend(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	f := &fakeSettings{}

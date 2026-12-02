@@ -8,6 +8,7 @@ import (
 )
 
 func TestInstallHarnessesFromCatalog(t *testing.T) {
+	t.Parallel()
 	if want := catalog.Names(func(catalog.Agent) bool { return true }); !reflect.DeepEqual(installHarnesses, want) {
 		t.Errorf("installHarnesses = %v, want %v", installHarnesses, want)
 	}

@@ -62,6 +62,7 @@ func dc(t *testing.T, a *restAPI) *Discord {
 }
 
 func TestDiscordThreadSendUpdate(t *testing.T) {
+	t.Parallel()
 	a := &restAPI{}
 	d := dc(t, a)
 	ctx := context.Background()
@@ -175,6 +176,7 @@ func srvRead(r *bufio.Reader) (string, error) {
 }
 
 func TestDiscordMultiSelect(t *testing.T) {
+	t.Parallel()
 	a := &restAPI{}
 	d := dc(t, a)
 	if _, err := d.Send(context.Background(), "", Note{Kind: "decision", Title: "Which?", Multi: true},
@@ -202,6 +204,7 @@ func TestDiscordMultiSelect(t *testing.T) {
 }
 
 func TestDiscordReceive(t *testing.T) {
+	t.Parallel()
 	a := &restAPI{}
 	d := dc(t, a)
 	d.Poll = 300 * time.Millisecond
@@ -263,6 +266,7 @@ func TestDiscordReceive(t *testing.T) {
 }
 
 func TestWSDialRefusesBadHandshake(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
 	defer srv.Close()
 	if _, err := wsDial(context.Background(), &url.URL{Scheme: "ws", Host: strings.TrimPrefix(srv.URL, "http://"), Path: "/"}); err == nil {
@@ -271,6 +275,7 @@ func TestWSDialRefusesBadHandshake(t *testing.T) {
 }
 
 func TestDiscordFullBufferWaitsThenLogsADrop(t *testing.T) {
+	t.Parallel()
 	var logged []string
 	d := &Discord{BufferWait: 200 * time.Millisecond}
 	d.SetLog(func(s string) { logged = append(logged, s) })
@@ -319,6 +324,7 @@ func TestDiscordFromConfig(t *testing.T) {
 }
 
 func TestDiscordAckStopsWithTheGateway(t *testing.T) {
+	t.Parallel()
 	a := &restAPI{}
 	d := dc(t, a)
 	d.Users = nil

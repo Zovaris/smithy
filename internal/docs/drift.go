@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/gitx"
 )
 
@@ -231,7 +232,7 @@ func codeHas(rev, word string) bool {
 		args = append(args, "--untracked")
 	}
 	args = append(append(args, "--"), srcSpecs()...)
-	return exec.Command("git", args...).Run() == nil
+	return ghx.GitOK(ghx.Exec{}, "", args...)
 }
 
 func hasAnyPrefix(s string, prefixes ...string) bool {

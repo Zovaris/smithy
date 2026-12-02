@@ -9,6 +9,7 @@ import (
 )
 
 func TestWebCommand(t *testing.T) {
+	t.Parallel()
 	i := &Info{Addr: "127.0.0.1:7477"}
 	tok := func() (string, error) { return "tk", nil }
 	var opened string

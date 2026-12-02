@@ -60,6 +60,7 @@ func hub(t *testing.T, cs ...Connector) *Hub {
 }
 
 func TestFailedSendIsRetriedWithBackoffUntilItLands(t *testing.T) {
+	t.Parallel()
 	a := &fake{name: "a", failS: 2}
 	h := hub(t, a)
 	now := time.Unix(1000, 0)
@@ -93,6 +94,7 @@ func TestFailedSendIsRetriedWithBackoffUntilItLands(t *testing.T) {
 }
 
 func TestRetryQueueIsBounded(t *testing.T) {
+	t.Parallel()
 	a := &fake{name: "a", failS: 1 << 20}
 	h := hub(t, a)
 	for i := range MaxQueued + 5 {
@@ -104,6 +106,7 @@ func TestRetryQueueIsBounded(t *testing.T) {
 }
 
 func TestNotifyOncePerConnectorAndKind(t *testing.T) {
+	t.Parallel()
 	a, b := &fake{name: "a"}, &fake{name: "quiet"}
 	h := hub(t, a, b)
 	ctx := context.Background()
@@ -132,6 +135,7 @@ func TestNotifyOncePerConnectorAndKind(t *testing.T) {
 }
 
 func TestThreadFailureFallsBackToMainChat(t *testing.T) {
+	t.Parallel()
 	a := &fake{name: "a", failT: true}
 	h := hub(t, a)
 	h.Notify(context.Background(), Note{Key: "k", Kind: "blocked", Session: "b/1", Title: "x"})
@@ -141,6 +145,7 @@ func TestThreadFailureFallsBackToMainChat(t *testing.T) {
 }
 
 func TestInboundRoutesButtonsAndReplies(t *testing.T) {
+	t.Parallel()
 	a := &fake{name: "a"}
 	h := hub(t, a)
 	var answers, inputs []string
@@ -164,6 +169,7 @@ func TestInboundRoutesButtonsAndReplies(t *testing.T) {
 }
 
 func TestResolveUpdatesDecisionMessage(t *testing.T) {
+	t.Parallel()
 	a := &fake{name: "a"}
 	h := hub(t, a)
 	ctx := context.Background()
@@ -176,6 +182,7 @@ func TestResolveUpdatesDecisionMessage(t *testing.T) {
 }
 
 func TestIdeaOf(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"idea: dark mode for the board": "dark mode for the board",
 		"  /idea  export to CSV ":       "export to CSV",
@@ -193,6 +200,7 @@ func TestIdeaOf(t *testing.T) {
 }
 
 func TestHandleMainChatIdeaGoesToIntake(t *testing.T) {
+	t.Parallel()
 	a := &fake{name: "a"}
 	h := hub(t, a)
 	var got []string
@@ -226,6 +234,7 @@ func (f *toggleFake) Buttons(_ context.Context, ref string, buttons []Button) er
 }
 
 func TestMultiSelectAnswersWithEveryPickInOptionOrder(t *testing.T) {
+	t.Parallel()
 	a := &nativeFake{fake{name: "a"}}
 	h := hub(t, a)
 	var answers []string
@@ -245,6 +254,7 @@ func TestMultiSelectAnswersWithEveryPickInOptionOrder(t *testing.T) {
 }
 
 func TestMultiSelectTogglesThenDone(t *testing.T) {
+	t.Parallel()
 	a := &toggleFake{fake: fake{name: "a"}}
 	h := hub(t, a)
 	var answers []string
@@ -273,6 +283,7 @@ func TestMultiSelectTogglesThenDone(t *testing.T) {
 }
 
 func TestSingleSelectKeepsOneButtonPerOption(t *testing.T) {
+	t.Parallel()
 	a := &toggleFake{fake: fake{name: "a"}}
 	h := hub(t, a)
 	h.Notify(context.Background(), Note{Key: "d", Kind: "decision", Title: "Pick", Options: []string{"x", "y"}, Decision: "ask:1"})

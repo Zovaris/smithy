@@ -27,6 +27,7 @@ func (f *fakeArchive) SetSessionArchived(_ context.Context, id string, on bool) 
 }
 
 func TestAgentsPanelArchivesSessions(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 120, 32
 	fake := &fakeArchive{}

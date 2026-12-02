@@ -32,6 +32,7 @@ func ids(l List) string {
 }
 
 func TestClaudeAliases(t *testing.T) {
+	t.Parallel()
 	l, err := Discover(context.Background(), deps(t), "claude")
 	if err != nil || ids(l) != "sonnet,opus,haiku" {
 		t.Fatalf("got %q %v", ids(l), err)
@@ -39,6 +40,7 @@ func TestClaudeAliases(t *testing.T) {
 }
 
 func TestClaudeAddsConfiguredID(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	d.ClaudeModel = func() string { return "claude-opus-x-1" }
 	l, _ := Discover(context.Background(), d, "claude")
@@ -48,6 +50,7 @@ func TestClaudeAddsConfiguredID(t *testing.T) {
 }
 
 func TestACPAgentDefaultFirst(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	d.ACP = func(_ context.Context, argv []string) (acp.ModelList, error) {
 		if argv[0] != "agy" {
@@ -62,6 +65,7 @@ func TestACPAgentDefaultFirst(t *testing.T) {
 }
 
 func TestOpencodeFallsBackToListCommand(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	d.Output = func(_ context.Context, argv ...string) ([]byte, error) {
 		if strings.Join(argv, " ") != "opencode models" {
@@ -76,6 +80,7 @@ func TestOpencodeFallsBackToListCommand(t *testing.T) {
 }
 
 func TestNoListCommand(t *testing.T) {
+	t.Parallel()
 	l, err := Discover(context.Background(), deps(t), "cursor")
 	if err != nil || len(l.Models) != 0 {
 		t.Fatalf("got %+v %v", l, err)
@@ -83,6 +88,7 @@ func TestNoListCommand(t *testing.T) {
 }
 
 func TestAPIProviders(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct{ url, body, want, hdr string }{
 		"anthropic":  {"https://api.anthropic.com/v1/models?limit=1000", `{"data":[{"id":"c-1","display_name":"C One"}]}`, "c-1", "X-Api-Key"},
 		"openai":     {"https://api.openai.com/v1/models", `{"data":[{"id":"o-2"},{"id":"o-1"}]}`, "o-1,o-2", "Authorization"},
@@ -113,18 +119,21 @@ func TestAPIProviders(t *testing.T) {
 }
 
 func TestAPINeedsKey(t *testing.T) {
+	t.Parallel()
 	if _, err := Discover(context.Background(), deps(t), "api:openai"); err == nil || !strings.Contains(err.Error(), "smithy auth set openai") {
 		t.Fatalf("err %v", err)
 	}
 }
 
 func TestUnknownAgent(t *testing.T) {
+	t.Parallel()
 	if _, err := Discover(context.Background(), deps(t), "../x"); err == nil {
 		t.Fatal("want error")
 	}
 }
 
 func TestCacheDailyAndRefresh(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	n := 0
 	d.Output = func(context.Context, ...string) ([]byte, error) { n++; return []byte("oc/a\n"), nil }
@@ -150,6 +159,7 @@ func TestCacheDailyAndRefresh(t *testing.T) {
 }
 
 func TestCacheKeptWhenRefreshFails(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	d.Output = func(context.Context, ...string) ([]byte, error) { return []byte("oc/a\n"), nil }
 	ctx := context.Background()
@@ -163,6 +173,7 @@ func TestCacheKeptWhenRefreshFails(t *testing.T) {
 }
 
 func TestGrokUsesNativeModelList(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	d.Output = func(_ context.Context, argv ...string) ([]byte, error) {
 		if strings.Join(argv, " ") != "grok models" {
@@ -177,6 +188,7 @@ func TestGrokUsesNativeModelList(t *testing.T) {
 }
 
 func TestCodexAppServerListsSelectableModels(t *testing.T) {
+	t.Parallel()
 	replies := strings.NewReader(`{"id":1,"result":{}}
 {"method":"unrelated"}
 {"id":2,"result":{"data":[{"id":"internal","model":"fast","displayName":"Fast"},{"model":"hidden","hidden":true}],"nextCursor":"page2"}}
@@ -196,6 +208,7 @@ func TestCodexAppServerListsSelectableModels(t *testing.T) {
 }
 
 func TestCatalogContextWindow(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	d.Get = func(context.Context, string, http.Header) ([]byte, error) {
 		return []byte(`{"data":[{"id":"provider/gpt-6-luna","context_length":312345}]}`), nil

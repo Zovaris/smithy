@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/Zovaris/smithy/internal/ghx"
 )
 
 const changedUsage = `smelt: source files changed against a base, without tests, docs or generated files.
@@ -52,8 +54,8 @@ func gitLines(args ...string) ([]string, error) {
 // DefaultBase is the merge-base of HEAD with origin's default branch (origin/main when unset).
 func DefaultBase() (string, error) {
 	d := "origin/main"
-	if b, err := exec.Command("git", "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD").Output(); err == nil {
-		d = strings.TrimSpace(string(b))
+	if b, err := ghx.Git(ghx.Exec{}, "", "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"); err == nil {
+		d = b
 	}
 	l, err := gitLines("merge-base", "HEAD", d)
 	if err != nil {
@@ -75,7 +77,7 @@ func ChangedMain(args []string) int {
 		fmt.Fprintln(os.Stderr, changedUsage)
 		return 0
 	}
-	if exec.Command("git", "rev-parse", "--git-dir").Run() != nil {
+	if !ghx.GitOK(ghx.Exec{}, "", "rev-parse", "--git-dir") {
 		fmt.Fprintln(os.Stderr, "smithy changed: not a git repo")
 		return 2
 	}
@@ -86,7 +88,7 @@ func ChangedMain(args []string) int {
 	base := ""
 	if len(args) > 0 {
 		base = args[0]
-		if base != "" && exec.Command("git", "rev-parse", "-q", "--verify", base+"^{commit}").Run() != nil {
+		if base != "" && !ghx.GitOK(ghx.Exec{}, "", "rev-parse", "-q", "--verify", base+"^{commit}") {
 			fmt.Fprintf(os.Stderr, "smithy changed: no such base %s\n", base)
 			return 2
 		}

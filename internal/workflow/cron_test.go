@@ -14,6 +14,7 @@ func at(s string) time.Time {
 }
 
 func TestCronNext(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ spec, from, want string }{
 		{"0 17 * * *", "2026-11-27 16:59", "2026-11-27 17:00"},
 		{"0 17 * * *", "2026-11-27 17:00", "2026-11-28 17:00"},
@@ -38,6 +39,7 @@ func TestCronNext(t *testing.T) {
 }
 
 func TestCronInvalid(t *testing.T) {
+	t.Parallel()
 	for _, spec := range []string{"", "* * * *", "60 * * * *", "* 24 * * *", "* * 0 * *", "* * * 13 *", "* * * * 8",
 		"*/0 * * * *", "5-1 * * * *", "a * * * *", "0 0 31 2 *", "@weird", "1,,2 * * * *"} {
 		if _, err := ParseCron(spec); err == nil {

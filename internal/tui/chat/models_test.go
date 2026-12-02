@@ -45,6 +45,7 @@ func modelsScene() (*fakeModels, chatView) {
 }
 
 func TestModelListFromTheAgent(t *testing.T) {
+	t.Parallel()
 	limits.Fake(t, limits.TestCatalog)
 	f, m := modelsScene()
 
@@ -66,6 +67,7 @@ func TestModelListFromTheAgent(t *testing.T) {
 }
 
 func TestModelListDefaultRowAndOther(t *testing.T) {
+	t.Parallel()
 	f, m := modelsScene()
 	m2, cmd := m.modelCommand("")
 	m = run(m2.(chatView), cmd)
@@ -86,6 +88,7 @@ func TestModelListDefaultRowAndOther(t *testing.T) {
 }
 
 func TestModelListRefresh(t *testing.T) {
+	t.Parallel()
 	f, m := modelsScene()
 	m2, cmd := m.modelCommand("")
 	m = run(m2.(chatView), cmd)
@@ -106,6 +109,7 @@ func TestCtrlLEnterOpensModelsForCLI(t *testing.T) {
 }
 
 func TestModelPickerExplainsCatalogFailureAndAcceptsManualID(t *testing.T) {
+	t.Parallel()
 	f, m := modelsScene()
 	m.width = 112
 	m.askModel("grok")

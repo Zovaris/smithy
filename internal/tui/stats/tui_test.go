@@ -511,6 +511,7 @@ func TestDemoOpenOnlySays(t *testing.T) {
 }
 
 func TestShellQuote(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"plain/path-1.2":   "plain/path-1.2",
 		"https://x/pull/3": "https://x/pull/3",

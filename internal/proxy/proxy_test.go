@@ -89,6 +89,7 @@ func (r *rig) do(t *testing.T, method, target string, h http.Header) *httptest.R
 }
 
 func TestSecretForwardedToBoundHostWithStoredKeyOnly(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, linear())
 	w := r.do(t, "GET", "/s/linear/graphql?x=1", http.Header{"Authorization": {"Bearer worker-own"}, "Cookie": {"c=1"}, "X-Api-Key": {"k"}, "Accept": {"application/json"}})
 	if w.Code != 200 {
@@ -114,6 +115,7 @@ func TestSecretForwardedToBoundHostWithStoredKeyOnly(t *testing.T) {
 }
 
 func TestSecretPrefixAndOtherHeader(t *testing.T) {
+	t.Parallel()
 	s := map[string]auth.ProxySecret{"gh": {Value: key, Header: "Authorization", Prefix: "Bearer", Hosts: []string{"api.github.com"}, Methods: []string{"GET"}}}
 	r := newRig(t, s)
 	if w := r.do(t, "GET", "/s/gh/user", nil); w.Code != 200 {
@@ -125,6 +127,7 @@ func TestSecretPrefixAndOtherHeader(t *testing.T) {
 }
 
 func TestSecretRefusals(t *testing.T) {
+	t.Parallel()
 	two := linear()
 	s := two["linear"]
 	s.Hosts = append(s.Hosts, "linear.app")
@@ -159,6 +162,7 @@ func TestSecretRefusals(t *testing.T) {
 }
 
 func TestAskHoldsWritesForApproval(t *testing.T) {
+	t.Parallel()
 	s := linear()
 	l := s["linear"]
 	l.Ask = true
@@ -201,6 +205,7 @@ func connect(t *testing.T, p *Proxy, target string) (int, net.Conn) {
 }
 
 func TestConnectAllowList(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	code, c := connect(t, r.p, "github.com:443")
 	if code != 200 {
@@ -227,6 +232,7 @@ func TestConnectAllowList(t *testing.T) {
 }
 
 func TestScrubReplacesEveryForm(t *testing.T) {
+	t.Parallel()
 	b := scrub([]byte("a "+key+" b "+key), "linear", key)
 	if strings.Contains(string(b), key) || strings.Count(string(b), "[secret:linear]") != 2 {
 		t.Errorf("%s", b)
@@ -234,6 +240,7 @@ func TestScrubReplacesEveryForm(t *testing.T) {
 }
 
 func TestAskOnePendingPerSecret(t *testing.T) {
+	t.Parallel()
 	s := linear()
 	l := s["linear"]
 	l.Ask = true
@@ -262,6 +269,7 @@ func TestAskOnePendingPerSecret(t *testing.T) {
 }
 
 func TestScrubBase64(t *testing.T) {
+	t.Parallel()
 	b := scrub([]byte(base64.StdEncoding.EncodeToString([]byte(key))+" "+base64.RawURLEncoding.EncodeToString([]byte(key))), "linear", key)
 	if strings.Count(string(b), "[secret:linear]") != 2 {
 		t.Errorf("%s", b)
@@ -269,6 +277,7 @@ func TestScrubBase64(t *testing.T) {
 }
 
 func TestDefaultDomainsReachOpenCodeModels(t *testing.T) {
+	t.Parallel()
 	for _, h := range []string{"opencode.ai", "models.opencode.ai", "api.opencode.ai"} {
 		if !Allowed(DefaultDomains, h) {
 			t.Errorf("%s refused: opencode workers fetch their models there", h)
@@ -280,6 +289,7 @@ func TestDefaultDomainsReachOpenCodeModels(t *testing.T) {
 }
 
 func TestConnectGuard(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	var seen []string
 	r.p.Guard = func(_ context.Context, h string) (bool, string) {

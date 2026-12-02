@@ -206,6 +206,7 @@ func TestSessionBadRequests(t *testing.T) {
 }
 
 func TestValidAgent(t *testing.T) {
+	t.Parallel()
 	for _, a := range []string{"", "claude", "codex", "acp:agy", "acp:copilot", "acp:grok", "api:anthropic/claude-sonnet-4-5", "api:openrouter/meta/llama-3:free", "api:ollama/qwen2.5-coder:7b"} {
 		if err := ValidAgent(a); err != nil {
 			t.Errorf("%q: %v", a, err)
@@ -400,6 +401,7 @@ func TestSessionLimits(t *testing.T) {
 }
 
 func TestCLIPrompt(t *testing.T) {
+	t.Parallel()
 	if CLIPrompt(nil, "hi") != "hi" {
 		t.Error("first turn is the message alone")
 	}
@@ -436,6 +438,7 @@ func (a *askOnly) Ask(ctx context.Context, q string, o []string) (string, error)
 }
 
 func TestAskToolsKeepsSecretsHard(t *testing.T) {
+	t.Parallel()
 	e := &askOnly{reply: "allow"}
 	at := &askTools{Tools: fakeTools{func(apiloop.ToolCall) bool { return true }},
 		hard: fakeTools{func(c apiloop.ToolCall) bool { return c.Name == "secret" }}, e: e}
@@ -557,6 +560,7 @@ func (r *recEmit) Usage(u usage.Usage)                                   { r.usa
 func (r *recEmit) Ask(context.Context, string, []string) (string, error) { return "deny", nil }
 
 func TestAskToolsShowsTheWholeCall(t *testing.T) {
+	t.Parallel()
 	e := &askOnly{reply: "allow"}
 	at := &askTools{Tools: fakeTools{func(apiloop.ToolCall) bool { return true }},
 		hard: fakeTools{func(apiloop.ToolCall) bool { return false }}, e: e}
@@ -623,6 +627,7 @@ func (e *noticeEmit) Notice(s string) { e.notices = append(e.notices, s) }
 // The warning can arrive colored and glued to the reply's first line; it becomes a session
 // notice once, and the next turn runs agy without --mode auto.
 func TestAgyModeWarningIsANoticeAndDropsAuto(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("shell script stand-in")
 	}

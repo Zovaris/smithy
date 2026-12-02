@@ -28,6 +28,7 @@ func addSched(t *testing.T, s Store, js string) {
 }
 
 func TestSchedulePinsWorkflowAndCalls(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	os.WriteFile(filepath.Join(s.Dir, "outer.json"), []byte(`{"name":"outer","steps":[{"id":"c","kind":"call","workflow":"hello"}]}`), 0o600)
 	addSched(t, s, `{"name":"daily","workflow":"outer","cron":"0 17 * * *"}`)
@@ -66,6 +67,7 @@ func TestSchedulePinsWorkflowAndCalls(t *testing.T) {
 }
 
 func TestScheduleValidate(t *testing.T) {
+	t.Parallel()
 	bad := []string{
 		`{"name":"x","workflow":"hello"}`,
 		`{"name":"x","workflow":"hello","cron":"@daily","webhook":true}`,
@@ -86,6 +88,7 @@ func TestScheduleValidate(t *testing.T) {
 }
 
 func TestStoreHistoryBySchedule(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	s.Keep = 3
 	addSched(t, s, `{"name":"daily","workflow":"hello","cron":"@daily"}`)
@@ -104,6 +107,7 @@ func TestStoreHistoryBySchedule(t *testing.T) {
 }
 
 func TestMissedRunCatchUp(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	addSched(t, s, `{"name":"daily","workflow":"hello","cron":"0 17 * * *"}`)
 	s.EnableSchedule("daily", at("2026-11-20 10:00"))
@@ -113,6 +117,7 @@ func TestMissedRunCatchUp(t *testing.T) {
 }
 
 func TestHookToken(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	addSched(t, s, `{"name":"hook","workflow":"hello","webhook":true}`)
 	addSched(t, s, `{"name":"cron","workflow":"hello","cron":"@daily"}`)
@@ -139,6 +144,7 @@ func TestHookToken(t *testing.T) {
 }
 
 func TestMigrate(t *testing.T) {
+	t.Parallel()
 	s := Store{Dir: t.TempDir()}
 	old := []byte(`{"name":"dep","schedule":"0 17 * * *","webhook":true,"steps":[{"id":"a","kind":"run","run":"ls"}]}`)
 	os.WriteFile(filepath.Join(s.Dir, "dep.json"), old, 0o600)

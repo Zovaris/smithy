@@ -5,12 +5,13 @@ package memory
 import (
 	"fmt"
 	"math"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/internal/ghx"
 )
 
 // ProjectID names the project at dir: its origin remote normalised (host/owner/repo, no
@@ -20,8 +21,8 @@ func ProjectID(dir string) string {
 	if dir == "" {
 		return ""
 	}
-	if out, err := exec.Command("git", "-C", dir, "remote", "get-url", "origin").Output(); err == nil {
-		if id := NormalizeRemote(strings.TrimSpace(string(out))); id != "" {
+	if out, err := ghx.Git(ghx.Exec{}, dir, "remote", "get-url", "origin"); err == nil {
+		if id := NormalizeRemote(out); id != "" {
 			return id
 		}
 	}
@@ -38,8 +39,7 @@ func ProjectID(dir string) string {
 }
 
 func gitTop(dir string) (string, error) {
-	out, err := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel").Output()
-	return strings.TrimSpace(string(out)), err
+	return ghx.Git(ghx.Exec{}, dir, "rev-parse", "--show-toplevel")
 }
 
 var scpLike = regexp.MustCompile(`^(?:[^@/]+@)?([^:/]+):(.+)$`)
@@ -258,11 +258,11 @@ func SessionHint(dir, first string) string {
 	parts := []string{first}
 	if top, err := gitTop(dir); err == nil {
 		parts = append(parts, filepath.Base(top))
-		if out, err := exec.Command("git", "-C", dir, "branch", "--show-current").Output(); err == nil {
-			parts = append(parts, strings.NewReplacer("/", " ", "-", " ", "_", " ").Replace(strings.TrimSpace(string(out))))
+		if out, err := ghx.Git(ghx.Exec{}, dir, "branch", "--show-current"); err == nil {
+			parts = append(parts, strings.NewReplacer("/", " ", "-", " ", "_", " ").Replace(out))
 		}
-		if out, err := exec.Command("git", "-C", dir, "status", "--porcelain").Output(); err == nil {
-			for i, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if out, err := ghx.Git(ghx.Exec{}, dir, "status", "--porcelain"); err == nil {
+			for i, l := range strings.Split(out, "\n") {
 				if i >= 30 || len(l) < 4 {
 					break
 				}

@@ -35,6 +35,7 @@ func sessionScene() (*fakeModels, *fakeSessModel, chatView) {
 }
 
 func TestModelInASessionSetsThatSession(t *testing.T) {
+	t.Parallel()
 	f, fs, m := sessionScene()
 	m2, cmd := m.modelCommand("")
 	m = run(m2.(chatView), cmd)
@@ -59,6 +60,7 @@ func TestModelInASessionSetsThatSession(t *testing.T) {
 }
 
 func TestModelSearchListsTheOtherAgents(t *testing.T) {
+	t.Parallel()
 	f, _, m := sessionScene()
 	m.current = ""
 	f.catalogs = map[string][]models.Model{
@@ -79,6 +81,7 @@ func TestModelSearchListsTheOtherAgents(t *testing.T) {
 }
 
 func TestEffortModal(t *testing.T) {
+	t.Parallel()
 	_, fs, m := sessionScene()
 	m2, cmd := m.command("/effort")
 	m = run(m2.(chatView), cmd)

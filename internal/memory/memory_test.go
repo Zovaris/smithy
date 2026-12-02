@@ -39,6 +39,7 @@ func kinds(t *testing.T, st *store.Store) []string {
 }
 
 func TestAddUpsertsByTopicAndLogs(t *testing.T) {
+	t.Parallel()
 	s, st := open(t)
 	m, how, err := s.Add(Memory{Scope: Project, Project: "github.com/a/b", Topic: "db/choice", Body: "Use MySQL"}, agent)
 	if err != nil || how != "added" || m.Status != Active || m.Agent != "claude" {
@@ -54,6 +55,7 @@ func TestAddUpsertsByTopicAndLogs(t *testing.T) {
 }
 
 func TestAgentUserWritesAreProposals(t *testing.T) {
+	t.Parallel()
 	s, _ := open(t)
 	p, how, err := s.Add(Memory{Scope: User, Body: "Prefers terse replies"}, agent)
 	if err != nil || how != "proposed" || p.Status != Proposed {
@@ -81,6 +83,7 @@ func TestAgentUserWritesAreProposals(t *testing.T) {
 }
 
 func TestApproveTopicReplacesActive(t *testing.T) {
+	t.Parallel()
 	s, _ := open(t)
 	old, _, _ := s.Add(Memory{Scope: User, Topic: "editor", Body: "Uses vim"}, me)
 	p, _, _ := s.Add(Memory{Scope: User, Topic: "editor", Body: "Uses helix"}, agent)
@@ -94,6 +97,7 @@ func TestApproveTopicReplacesActive(t *testing.T) {
 }
 
 func TestCleanRefuses(t *testing.T) {
+	t.Parallel()
 	s, _ := open(t)
 	for _, body := range []string{
 		"the key is ghp_" + strings.Repeat("a", 36),
@@ -126,6 +130,7 @@ func TestCleanRefuses(t *testing.T) {
 }
 
 func TestSearchScopesAndUse(t *testing.T) {
+	t.Parallel()
 	s, st := open(t)
 	s.Add(Memory{Scope: Project, Project: "a", Body: "Run migrations with goose"}, agent)
 	s.Add(Memory{Scope: Project, Project: "b", Body: "Run migrations with atlas"}, agent)
@@ -169,6 +174,7 @@ func got0(t *testing.T, s *Store, q string) int64 {
 }
 
 func TestBlockBudgetAndDelimiters(t *testing.T) {
+	t.Parallel()
 	s, _ := open(t)
 	for i := 0; i < 50; i++ {
 		s.Add(Memory{Scope: Project, Project: "p", Body: strings.Repeat("fact ", 40)}, agent)
@@ -190,6 +196,7 @@ func TestBlockBudgetAndDelimiters(t *testing.T) {
 }
 
 func TestExportImportRoundTrip(t *testing.T) {
+	t.Parallel()
 	s, _ := open(t)
 	s.Add(Memory{Scope: Project, Project: "github.com/a/b", Topic: "db", Tags: "postgres, database", Body: "Use Postgres\n## not a heading"}, agent)
 	s.Add(Memory{Scope: User, Body: "Writes in English"}, me)
@@ -224,6 +231,7 @@ func TestExportImportRoundTrip(t *testing.T) {
 }
 
 func TestNormalizeRemote(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"https://github.com/Zovaris/smithy.git":   "github.com/zovaris/smithy",
 		"git@github.com:Zovaris/smithy.git":       "github.com/zovaris/smithy",
@@ -238,6 +246,7 @@ func TestNormalizeRemote(t *testing.T) {
 }
 
 func TestReadClaude(t *testing.T) {
+	t.Parallel()
 	d := t.TempDir()
 	os.WriteFile(filepath.Join(d, "MEMORY.md"), []byte("- index"), 0o600)
 	os.WriteFile(filepath.Join(d, "lang.md"), []byte("---\nname: Skills English standard\ndescription: all text in English\ntype: feedback\n---\nNever localize.\n"), 0o600)
@@ -260,6 +269,7 @@ func TestReadClaude(t *testing.T) {
 }
 
 func TestSearchFoldsAccentsAndRetriesOnPrefixes(t *testing.T) {
+	t.Parallel()
 	s, _ := open(t)
 	acc, _, err := s.Add(Memory{Scope: User, Body: "La migración de los tokens vive en docs/.", Tags: "migración tokens"}, me)
 	if err != nil {
@@ -277,6 +287,7 @@ func TestSearchFoldsAccentsAndRetriesOnPrefixes(t *testing.T) {
 }
 
 func TestFTSMigrationReindexesExistingMemories(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "smithy.db")
 	st, err := store.Open(path)
 	if err != nil {

@@ -120,6 +120,7 @@ func rowOf(t *testing.T, m chatView, s string) int {
 }
 
 func TestChatModesCycleWithCtrlO(t *testing.T) {
+	t.Parallel()
 	m := newChatScene()
 	if m.mode != modeMinimal {
 		t.Fatalf("starts in %v", m.mode)
@@ -149,6 +150,7 @@ func TestChatModesCycleWithCtrlO(t *testing.T) {
 }
 
 func TestChatClickExpandsToolBlock(t *testing.T) {
+	t.Parallel()
 	m := chatStep(newChatScene(), ckey("ctrl+o"))
 	m = chatStep(m, tea.MouseClickMsg{X: 5, Y: rowOf(t, m, "Grep"), Button: tea.MouseLeft})
 	if !strings.Contains(screen(m), "class GoUsageLimitError") || m.input.Focused() {
@@ -165,6 +167,7 @@ func TestChatClickExpandsToolBlock(t *testing.T) {
 }
 
 func TestChatClickMinimalSummaryOpensRun(t *testing.T) {
+	t.Parallel()
 	m := newChatScene()
 	m = chatStep(m, tea.MouseClickMsg{X: 5, Y: rowOf(t, m, "1 command"), Button: tea.MouseLeft})
 	if out := screen(m); !strings.Contains(out, "Bash") {
@@ -173,6 +176,7 @@ func TestChatClickMinimalSummaryOpensRun(t *testing.T) {
 }
 
 func TestChatDecideErrorIsShown(t *testing.T) {
+	t.Parallel()
 	m := newChatScene()
 	m = chatStep(m, chatDecidedMsg{id: "d1", err: fmt.Errorf("daemon decisions: 500")})
 	if len(m.pending) != 1 || !strings.Contains(screen(m), "answer failed: daemon decisions: 500") {
@@ -181,6 +185,7 @@ func TestChatDecideErrorIsShown(t *testing.T) {
 }
 
 func TestChatAgentsOverlay(t *testing.T) {
+	t.Parallel()
 	m := chatStep(newChatScene(), ckey("tab"))
 	out := screen(m)
 	for _, s := range []string{"Agents", "1 running", "▪  TK-29", "✗  TES-9", "Waiting on you", "?  Merge #142"} {
@@ -198,6 +203,7 @@ func TestChatAgentsOverlay(t *testing.T) {
 }
 
 func TestChatPalette(t *testing.T) {
+	t.Parallel()
 	m := chatStep(newChatScene(), ckey("ctrl+k"))
 	out := screen(m)
 	for _, s := range []string{"Waiting on you", "Actions", "Sessions", "Settings", "Merge #142", "Verbosity: minimal", "TK-29"} {
@@ -227,6 +233,7 @@ func TestChatPalette(t *testing.T) {
 }
 
 func TestChatSlashCommands(t *testing.T) {
+	t.Parallel()
 	m := newChatScene()
 	m = chatStep(typeIn(m, "/mode verbose"), ckey("enter"))
 	if m.mode != modeVerbose {
@@ -250,6 +257,7 @@ func TestChatSlashCommands(t *testing.T) {
 }
 
 func TestChatModeChangeKeepsVirtualized(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(10000)
 	for i := range 10000 {
 		if i%3 == 0 {
@@ -270,6 +278,7 @@ func TestChatModeChangeKeepsVirtualized(t *testing.T) {
 }
 
 func TestChatGolden(t *testing.T) {
+	t.Parallel()
 	for _, g := range []struct {
 		name string
 		keys []string

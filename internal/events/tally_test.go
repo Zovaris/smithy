@@ -8,6 +8,7 @@ import (
 )
 
 func TestTallySplitsPeriodsAgentsAndModels(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 27, 15, 0, 0, 0, time.Local)
 	c := 0.5
 	u := func(in int64, cost *float64) *usage.Usage {
@@ -36,6 +37,7 @@ func TestTallySplitsPeriodsAgentsAndModels(t *testing.T) {
 }
 
 func TestTallyKeepsThirtyDaysForTheChart(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 27, 15, 0, 0, 0, time.Local)
 	c := 0.25
 	es := []Event{

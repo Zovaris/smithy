@@ -20,6 +20,7 @@ func footCol(m chatView) int {
 }
 
 func TestEveryPickerIsTheCenteredModal(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	f.s.Chosen = true
 	m := setupScene(f)

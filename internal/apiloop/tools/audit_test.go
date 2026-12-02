@@ -16,6 +16,7 @@ import (
 )
 
 func TestReadOnlyOffersAndPermitsOnlyReads(t *testing.T) {
+	t.Parallel()
 	s, _ := newSet(t)
 	s.Model = "gpt-5"
 	s.ReadOnly = true
@@ -38,6 +39,7 @@ func TestReadOnlyOffersAndPermitsOnlyReads(t *testing.T) {
 }
 
 func TestReadRefusesDevicesFast(t *testing.T) {
+	t.Parallel()
 	if _, err := os.Stat("/dev/zero"); err != nil {
 		t.Skip("no /dev/zero")
 	}
@@ -78,6 +80,7 @@ func TestShellTimeoutKillsBackgroundChildren(t *testing.T) {
 }
 
 func TestOverflowFilesLiveInTheRunTempDir(t *testing.T) {
+	t.Parallel()
 	s, _ := newSet(t)
 	out, _ := run(t, s, call("shell", map[string]any{"command": "seq 1 40000"}))
 	path := strings.TrimSpace(out[strings.LastIndex(out, "full output in ")+len("full output in "):])
@@ -92,6 +95,7 @@ func TestOverflowFilesLiveInTheRunTempDir(t *testing.T) {
 }
 
 func TestFetchRefusesPrivateAddressesWithoutProxy(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "hello") }))
 	defer srv.Close()
 	s, _ := newSet(t)

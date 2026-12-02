@@ -50,6 +50,7 @@ func dial(t *testing.T, srv *httptest.Server) *Conn {
 }
 
 func TestEchoSizes(t *testing.T) {
+	t.Parallel()
 	c := dial(t, echo(t))
 	pongs := 0
 	c.OnPong = func() { pongs++ }
@@ -72,6 +73,7 @@ func TestEchoSizes(t *testing.T) {
 }
 
 func TestTooBigClosed(t *testing.T) {
+	t.Parallel()
 	c := dial(t, echo(t))
 	_ = c.WriteText(make([]byte, Max+1))
 	if _, err := c.Read(time.Now().Add(5 * time.Second)); !errors.Is(err, ErrClosed) {
@@ -80,6 +82,7 @@ func TestTooBigClosed(t *testing.T) {
 }
 
 func TestHandshakeRefused(t *testing.T) {
+	t.Parallel()
 	srv := echo(t)
 	u, _ := url.Parse(strings.Replace(srv.URL, "http", "ws", 1))
 	if _, err := Dial(context.Background(), u, nil); err == nil {
@@ -88,6 +91,7 @@ func TestHandshakeRefused(t *testing.T) {
 }
 
 func TestServerRejectsUnmasked(t *testing.T) {
+	t.Parallel()
 	f := AppendFrame(nil, OpText, []byte("hi"), nil)
 	if _, err := ReadMessage(bytes.NewReader(f), true, nil); err == nil {
 		t.Fatal("unmasked client frame accepted")
@@ -103,6 +107,7 @@ func TestServerRejectsUnmasked(t *testing.T) {
 }
 
 func TestFragments(t *testing.T) {
+	t.Parallel()
 	m := []byte{9, 8, 7, 6}
 	var b []byte
 	b = append(b, AppendFrame(nil, OpText, []byte("ab"), m)...)

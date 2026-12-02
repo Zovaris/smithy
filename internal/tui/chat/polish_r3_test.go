@@ -15,6 +15,7 @@ import (
 )
 
 func TestSlashPopupHasNoAccentBarOnTop(t *testing.T) {
+	t.Parallel()
 	m := framedChat("steel", 100)
 	items := m.slashPopup("")
 	for _, r := range m.popupRows(items, 60) {
@@ -25,6 +26,7 @@ func TestSlashPopupHasNoAccentBarOnTop(t *testing.T) {
 }
 
 func TestSlashPopupWrapsAround(t *testing.T) {
+	t.Parallel()
 	m := typeIn(framedChat("steel", 100), "/")
 	n := len(m.popup())
 	if n < 3 {
@@ -50,6 +52,7 @@ func configChat(rows ...api.SettingRow) chatView {
 }
 
 func TestEveryListWrapsAround(t *testing.T) {
+	t.Parallel()
 	m := configChat()
 	n := len(m.configRows())
 	m = sendKey(m, ckey("up"))
@@ -71,6 +74,7 @@ func TestEveryListWrapsAround(t *testing.T) {
 }
 
 func TestModalsOpenAndCloseWithoutMotion(t *testing.T) {
+	t.Parallel()
 	m := framedChat("steel", 100)
 	m.still = false
 	m = sendKey(typeIn(m, "/theme"), ckey("enter"))
@@ -89,6 +93,7 @@ func TestModalsOpenAndCloseWithoutMotion(t *testing.T) {
 }
 
 func TestDemoCommandsAreGone(t *testing.T) {
+	t.Parallel()
 	for _, c := range []string{"ask", "answer", "welcome", "prompt"} {
 		if isCommand(c) {
 			t.Errorf("/%s is a demo or adds nothing; it is not a command", c)
@@ -102,6 +107,7 @@ func TestDemoCommandsAreGone(t *testing.T) {
 }
 
 func TestSidebarEndsWithTheInputBand(t *testing.T) {
+	t.Parallel()
 	m := gridScene(140)
 	m.th = kit.NamedTheme("steel", true, colorprofile.TrueColor, true)
 	m.where = whereBackground
@@ -144,6 +150,7 @@ func clickOn(t *testing.T, m chatView, s string) (chatView, tea.Cmd) {
 }
 
 func TestChipsThatLookLikeButtonsAct(t *testing.T) {
+	t.Parallel()
 	m := newChatScene()
 	m.width, m.height = 140, 40
 	if n, _ := clickOn(t, m, "ctrl+k palette"); n.overlay != overlayPalette {

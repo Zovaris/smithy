@@ -64,6 +64,7 @@ func TestAPIContainerSandboxRefused(t *testing.T) {
 }
 
 func TestOpenCodePermissionAuto(t *testing.T) {
+	t.Parallel()
 	p := OpenCodePermission(Options{Profile: "auto"}, "/home/dev")
 	var m map[string]any
 	if err := json.Unmarshal([]byte(p), &m); err != nil {
@@ -90,6 +91,7 @@ func TestOpenCodePermissionAuto(t *testing.T) {
 }
 
 func TestOpenCodePermissionReadOnly(t *testing.T) {
+	t.Parallel()
 	p := OpenCodePermission(Options{ReadOnly: true}, "/home/dev")
 	var m map[string]any
 	if err := json.Unmarshal([]byte(p), &m); err != nil {
@@ -104,6 +106,7 @@ func TestOpenCodePermissionReadOnly(t *testing.T) {
 }
 
 func TestEnvOpenCodePermission(t *testing.T) {
+	t.Parallel()
 	env := Env(nil, Spec{Harness: "opencode"}, Options{Profile: "auto"})
 	if !hasPrefix(env, "OPENCODE_PERMISSION={") {
 		t.Errorf("opencode auto run has no OPENCODE_PERMISSION: %v", env)
@@ -118,6 +121,7 @@ func TestEnvOpenCodePermission(t *testing.T) {
 }
 
 func TestBuildNativeSandbox(t *testing.T) {
+	t.Parallel()
 	env := func(string) string { return "" }
 	o := Options{Profile: "auto", Sandbox: "native", SandboxSettings: `{"sandbox":{"enabled":true}}`}
 	s, err := Build("claude", o, "p", nil, "", env)
@@ -144,6 +148,7 @@ func TestBuildNativeSandbox(t *testing.T) {
 }
 
 func TestEnvDropsSandboxRole(t *testing.T) {
+	t.Parallel()
 	env := Env([]string{sandbox.SandboxRoleEnv + "=orchestrator", "A=1"}, Spec{Harness: "claude-cli"}, Options{})
 	for _, kv := range env {
 		if strings.HasPrefix(kv, sandbox.SandboxRoleEnv+"=") {

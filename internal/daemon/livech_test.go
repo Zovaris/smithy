@@ -69,6 +69,7 @@ func TestLiveEventsBacklogThenPush(t *testing.T) {
 }
 
 func TestLiveNeedsTokenAndOrigin(t *testing.T) {
+	t.Parallel()
 	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	if _, err := liveDial(t, hs.URL, "", nil); err == nil {
 		t.Fatal("no token accepted")
@@ -87,6 +88,7 @@ func TestLiveNeedsTokenAndOrigin(t *testing.T) {
 }
 
 func TestMetricsCountRoutes(t *testing.T) {
+	t.Parallel()
 	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	for i := 0; i < 3; i++ {
 		do(t, "GET", hs.URL+"/v1/state", "", auth).Body.Close()
@@ -122,6 +124,7 @@ func followOne(t *testing.T, base string) *store.Event {
 }
 
 func TestFollowUsesTheLiveChannel(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	if _, err := sv.Append("log", "", map[string]string{"line": "one"}); err != nil {
 		t.Fatal(err)
@@ -135,6 +138,7 @@ func TestFollowUsesTheLiveChannel(t *testing.T) {
 }
 
 func TestFollowFallsBackToSSEOnAnOlderDaemon(t *testing.T) {
+	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	old := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/live" {
@@ -174,6 +178,7 @@ func TestChangedPublishesOnlyDifferences(t *testing.T) {
 }
 
 func TestTendTickPublishesWhenAPRMoves(t *testing.T) {
+	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	status := "wait"
 	sv.Tend = &Tender{
@@ -197,6 +202,7 @@ func TestTendTickPublishesWhenAPRMoves(t *testing.T) {
 }
 
 func TestLinkEventsTouchTheLinksTopic(t *testing.T) {
+	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	h := sv.Hub()
 	for _, k := range []string{KindSessionLinks, KindSessionLink, "note"} {

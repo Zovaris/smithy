@@ -13,6 +13,7 @@ import (
 )
 
 func TestAnsweredAskStaysInItsSession(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 120, 30
 	started(&m, "s-1", "one")

@@ -39,6 +39,7 @@ func paths(ms []Match) []string {
 }
 
 func TestWalkFindsMatchesSkipsGitAndBinary(t *testing.T) {
+	t.Parallel()
 	root := fixture(t)
 	r, err := Run(Options{Root: root, Pattern: "Needle", Engine: EngineWalk})
 	if err != nil {
@@ -57,6 +58,7 @@ func TestWalkFindsMatchesSkipsGitAndBinary(t *testing.T) {
 }
 
 func TestFixedAndIgnoreCase(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	write(t, root, "x.txt", "a.b\naxb\nA.B\n")
 	r, _ := Run(Options{Root: root, Pattern: "a.b", Fixed: true, Engine: EngineWalk})
@@ -70,6 +72,7 @@ func TestFixedAndIgnoreCase(t *testing.T) {
 }
 
 func TestCaps(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	write(t, root, "x.txt", strings.Repeat("hit "+strings.Repeat("y", 500)+"\n", 50))
 	r, _ := Run(Options{Root: root, Pattern: "hit", MaxMatches: 5, Engine: EngineWalk})
@@ -86,6 +89,7 @@ func TestCaps(t *testing.T) {
 }
 
 func TestBadPattern(t *testing.T) {
+	t.Parallel()
 	if _, err := Run(Options{Root: t.TempDir(), Pattern: "(", Engine: EngineWalk}); err == nil {
 		t.Fatal("want error")
 	}
@@ -107,6 +111,7 @@ func gitRepo(t *testing.T) string {
 }
 
 func TestGitEngineHonoursIgnore(t *testing.T) {
+	t.Parallel()
 	root := gitRepo(t)
 	r, err := Run(Options{Root: root, Pattern: "Needle"})
 	if err != nil {
@@ -127,6 +132,7 @@ func TestGitEngineHonoursIgnore(t *testing.T) {
 }
 
 func TestGitEngineSkipsSymlinkOutsideRoot(t *testing.T) {
+	t.Parallel()
 	root := gitRepo(t)
 	outside := filepath.Join(t.TempDir(), "secret.txt")
 	write(t, filepath.Dir(outside), "secret.txt", "Needle outside\n")
@@ -148,6 +154,7 @@ func TestGitEngineSkipsSymlinkOutsideRoot(t *testing.T) {
 }
 
 func TestRgEngineMatchesWalk(t *testing.T) {
+	t.Parallel()
 	rg, err := exec.LookPath("rg")
 	if err != nil {
 		t.Skip("no rg on PATH")

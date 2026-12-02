@@ -56,6 +56,7 @@ func TestBlockKeepsAnOldPinnedMemory(t *testing.T) {
 }
 
 func TestBlockCapsPinnedAtHalfTheBudget(t *testing.T) {
+	t.Parallel()
 	s, _ := open(t)
 	for i := 0; i < 40; i++ {
 		m, _, _ := s.Add(Memory{Scope: Project, Project: "p", Body: fmt.Sprintf("pinned %d %s", i, strings.Repeat("x ", 60))}, me)
@@ -86,6 +87,7 @@ func TestBlockRanksARelevantOldMemoryOverAPopularOne(t *testing.T) {
 }
 
 func TestBlockIndexListsTopicsAndTruncates(t *testing.T) {
+	t.Parallel()
 	s, _ := open(t)
 	s.Add(Memory{Scope: User, Topic: "style/tone", Body: "short replies"}, me)
 	for i := 0; i < 300; i++ {
@@ -105,6 +107,7 @@ func TestBlockIndexListsTopicsAndTruncates(t *testing.T) {
 }
 
 func TestSessionHint(t *testing.T) {
+	t.Parallel()
 	h := SessionHint(t.TempDir(), "fix the login bug")
 	if !strings.Contains(h, "fix the login bug") {
 		t.Fatalf("hint %q", h)
@@ -112,6 +115,7 @@ func TestSessionHint(t *testing.T) {
 }
 
 func TestCLIPinAndUnpin(t *testing.T) {
+	t.Parallel()
 	s, _ := open(t)
 	m, _, _ := s.Add(Memory{Scope: User, Body: "Reply in Spanish."}, me)
 	var out strings.Builder

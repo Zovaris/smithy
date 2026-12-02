@@ -9,6 +9,7 @@ import (
 )
 
 func TestSkillsBuildHasNoSQLite(t *testing.T) {
+	t.Parallel()
 	out, err := exec.Command("go", "list", "-deps", ".").Output()
 	if err != nil {
 		t.Skip("go list unavailable:", err)
@@ -24,6 +25,7 @@ func TestSkillsBuildHasNoSQLite(t *testing.T) {
 }
 
 func TestHarnessCommandsInSkillsBuild(t *testing.T) {
+	t.Parallel()
 	for _, name := range harnessOnly {
 		c, ok := commands[name]
 		if !ok {

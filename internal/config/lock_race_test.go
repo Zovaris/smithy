@@ -10,6 +10,7 @@ import (
 )
 
 func TestStaleLockTakeoverLetsOneWriterIn(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "config.json")
 	for round := 0; round < 50; round++ {
 		if err := os.WriteFile(file+".lock", []byte("999999999\n"), 0o644); err != nil {

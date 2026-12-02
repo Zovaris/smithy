@@ -12,6 +12,7 @@ import (
 )
 
 func TestSystemPromptNamesSmithy(t *testing.T) {
+	t.Parallel()
 	p := SystemPrompt("claude", false)
 	for _, want := range []string{"smithy", "mcp__smithy__", "smithy board", "smithy config", "agent.code_mode"} {
 		if !strings.Contains(p, want) {
@@ -21,6 +22,7 @@ func TestSystemPromptNamesSmithy(t *testing.T) {
 }
 
 func TestSystemPromptCodeMode(t *testing.T) {
+	t.Parallel()
 	if p := SystemPrompt("api:anthropic/x", true); !strings.Contains(p, "run_code") || !strings.Contains(p, "on") {
 		t.Errorf("api agent with code mode on should be told run_code is offered: %s", p)
 	}
@@ -33,6 +35,7 @@ func TestSystemPromptCodeMode(t *testing.T) {
 }
 
 func TestQuoteArgRoundTrips(t *testing.T) {
+	t.Parallel()
 	s := SystemPrompt("claude", false) + " it's \"quoted\" $HOME `x` \\ end"
 	got := agents.SplitArgs("--verbose --append-system-prompt " + quoteArg(s))
 	if len(got) != 3 || got[2] != s {
@@ -41,6 +44,7 @@ func TestQuoteArgRoundTrips(t *testing.T) {
 }
 
 func TestWithSystemForOtherCLIs(t *testing.T) {
+	t.Parallel()
 	p := withSystem("codex", false, "hello")
 	if !strings.HasSuffix(p, "hello") || !strings.Contains(p, "smithy") {
 		t.Fatalf("non-claude prompt should carry the system text before the message: %q", p)
@@ -99,6 +103,7 @@ func TestSystemPromptNeverNamesTheUnderlyingCLI(t *testing.T) {
 }
 
 func TestSystemPromptRepliesInTheLatestMessagesLanguage(t *testing.T) {
+	t.Parallel()
 	if !strings.Contains(SystemPrompt("claude", false), "Reply in the language of the user's latest message.") {
 		t.Fatal("the language rule follows the user's latest message")
 	}

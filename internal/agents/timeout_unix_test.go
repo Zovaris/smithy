@@ -69,6 +69,7 @@ func TestAdversaryBgRelativePromptAndCwd(t *testing.T) {
 }
 
 func TestAdversaryConfigTimeoutZeroMeansNone(t *testing.T) {
+	t.Parallel()
 	if ParseTimeout("0") != 0 || ParseTimeout(" 90 ") != 90*time.Minute || ParseTimeout("1e-9") < 0 {
 		t.Fatal("ParseTimeout edge")
 	}
