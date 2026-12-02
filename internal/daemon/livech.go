@@ -19,8 +19,12 @@ const TopicEvents = "events"
 
 // Topics clients watch instead of polling: a push on one means "read it again" (ADR 0018).
 const (
-	TopicTend = "tend"
+	TopicTend  = "tend"
+	TopicLinks = "links"
 )
+
+// kindTopics are the event kinds that also touch a watched topic, published as the event lands.
+var kindTopics = map[string]string{KindSessionLinks: TopicLinks, KindSessionLink: TopicLinks, KindSessionUnlink: TopicLinks}
 
 type liveHub struct {
 	once sync.Once
@@ -93,11 +97,18 @@ func (sv *Server) pumpEvents(last int64, wake chan struct{}) {
 		if err != nil {
 			continue
 		}
+		touched := map[string]bool{}
 		for _, e := range evs {
 			last = e.Seq
+			if t := kindTopics[e.Kind]; t != "" {
+				touched[t] = true
+			}
 			if sv.cleanCodexEvent(&e) {
 				sv.live.hub.PublishAt(TopicEvents, e.Seq, e)
 			}
+		}
+		for t := range touched {
+			sv.live.hub.Publish(t, struct{}{})
 		}
 	}
 }
