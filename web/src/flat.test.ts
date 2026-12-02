@@ -30,6 +30,11 @@ describe("flat design", () => {
     expect(32 * density).toBe(h);
     expect(app).toContain(`body .sph-input[data-size="sm"], body .sph-select[data-size="sm"] .sph-select__trigger { height: ${h}px; }`);
   });
+  it("insets the composer's text and its footer controls by the same padding on every side", () => {
+    expect(rule(".composer")).toContain("padding: 8px;");
+    expect(rule(".composer textarea")).toContain("padding: 4px 8px;");
+    expect(readFileSync(new URL("./lib/args.css", import.meta.url), "utf8")).toContain("padding: 4px 8px;");
+  });
   it("gives the chat and every page one content width past 720px", () => {
     expect(px(rule(":root"), "--w-content")).toBe(1280);
     for (const sel of [".conv", ".composer", ".hello", ".page", ".empty"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("max-width: var(--w-content)")]);
