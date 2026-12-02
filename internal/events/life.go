@@ -24,6 +24,12 @@ type LifeDay struct {
 // Total is the day's tokens: input, output and both cache kinds.
 func (d LifeDay) Total() int64 { return d.Input + d.Output + d.CacheRead + d.CacheWrite }
 
+// Budget is today's reported spend against auto.max_cost_per_day (Cap nil when unset).
+type Budget struct {
+	Today float64  `json:"today"`
+	Cap   *float64 `json:"cap,omitempty"`
+}
+
 // LifeReport is everything the log holds: lifetime totals, streaks of days with any use, the
 // last 53 weeks day by day (Series starts on a Sunday, ends today) and the last 7 days.
 type LifeReport struct {

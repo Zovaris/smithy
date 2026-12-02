@@ -16,7 +16,7 @@ import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Flame, I } from "./components/icons";
 import { NavLink } from "./components/navlink";
 import { sendMessage, start, stopSession, useLive } from "./lib/live";
-import { telemetry, type Report } from "./lib/context";
+import type { Report } from "./lib/context";
 import { clock } from "./lib/parity";
 import { follow, go, GROUPS, NAV, PAGES, type Page, useView, type View } from "./lib/router";
 import { agentName, open, sessions as list, type Sess } from "./lib/store";
@@ -261,7 +261,6 @@ function App() {
           paths={l.setup?.paths}
           agent={s.agent}
           shimmer={shim}
-          tele={telemetry(l.store.ctx?.[s.id], (id == sid && report?.window) || 0, l.store.cache?.[s.id])}
           working={s.status === "working" || s.status === "needs_you"}
           onStop={() => stopSession(s.id).catch(() => {})}
           onAction={onAction}
