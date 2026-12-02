@@ -47,13 +47,11 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .side, .rail { display: none; }
 .top { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: env(safe-area-inset-top) 8px 0 4px; border-bottom: 1px solid var(--t-line); }
 .top h1 { font-size: 14px; font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.icon { width: 36px; height: 36px; border-radius: 0; display: grid; place-items: center; color: var(--t-text-2); transition: background-color .15s, color .15s; flex: none; }
-.icon:hover { background: var(--t-raised); color: var(--t-text); }
-.icon.s { width: 28px; height: 28px; }
 /* Sephiro controls at the shell's one control height: sm is 32px × .875 = 28px. */
 .sph-button[data-size="sm"], .sph-icon-button[data-size="sm"] { --sph-control-density: .875; }
 .sph-button.delta { gap: 6px; font: 500 12px var(--sph-font-mono); padding: 0 8px; flex: none; }
 .sph-button__label { gap: inherit; }
+.sph-button .sph-button__label .sph-kbd { color: inherit; background: transparent; border-color: currentColor; opacity: .6; }
 .plus { color: var(--t-ok); font: 500 12px var(--sph-font-mono); } .minus { color: var(--t-fail); font: 500 12px var(--sph-font-mono); }
 
 .main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -95,16 +93,10 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .decide h3 { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
 .decide pre { font: 13px/1.5 var(--sph-font-mono); background: var(--t-raised); padding: 8px 12px; border-radius: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
-.btn { height: 36px; padding: 0 14px; border-radius: 0; border: 1px solid var(--t-line-strong); background: var(--t-card); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; transition: background-color .15s, transform .1s, opacity .15s; white-space: nowrap; }
-.btn:hover { background: var(--t-raised); } .btn:active { transform: scale(.98); }
-.btn:disabled { opacity: .5; cursor: default; transform: none; }
-.btn.primary { background: var(--t-primary); border-color: var(--t-primary); color: var(--t-on-primary); }
-.btn.primary:hover { opacity: .9; }
-.btn.sm { height: 28px; padding: 0 10px; font-size: 12px; }
-.btn.on { border-color: var(--t-primary); background: var(--t-raised); }
 .decide .other { display: flex; gap: 8px; }
-.decide .other input { flex: 1; min-width: 0; height: 28px; padding: 0 10px; border: 1px solid var(--t-line-strong); border-radius: 0; background: var(--t-card); font-size: 16px; }
-.btn kbd { background: transparent; border-color: currentColor; opacity: .6; color: inherit; }
+.decide .other .sph-input { flex: 1; min-width: 0; }
+.decide .sph-button.on { box-shadow: inset 0 0 0 1px var(--t-primary); background: var(--t-raised); }
+
 .err { color: var(--t-fail); font-size: 13px; }
 
 .composer-wrap { padding: 8px 12px max(12px, env(safe-area-inset-bottom)); position: relative; }
@@ -247,9 +239,6 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .page > header p { color: var(--t-text-2); margin-top: 4px; }
 .kv { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--t-line); font-size: 13px; min-width: 0; }
 .kv:first-child { border-top: 0; }
-.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-.tbl th { text-align: left; font-weight: 500; font-size: 12px; color: var(--t-text-3); padding: 8px 12px; border-bottom: 1px solid var(--t-line); }
-.tbl td { padding: 8px 12px; border-top: 1px solid var(--t-line); vertical-align: top; }
 .scrollx { overflow-x: auto; }
 .out { font: 12px/1.6 var(--sph-font-mono); background: var(--t-raised); border-radius: 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .card.pad { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
@@ -301,7 +290,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
   .with-rail .rail-btn { display: none; }
   .meta-bar .rail-toggle { display: inline-grid; }
 }
-@media (hover: none) { .tool summary:hover, .pill:hover, .icon:hover, .sess:hover, .file:hover { background: none; } }
+@media (hover: none) { .tool summary:hover, .pill:hover, .sess:hover, .file:hover { background: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; }
 }

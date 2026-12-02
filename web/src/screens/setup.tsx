@@ -1,6 +1,7 @@
 import { Badge } from "@zovaris/sephiro/badge";
 import { Button } from "@zovaris/sephiro/button";
 import { Checkbox } from "@zovaris/sephiro/checkbox";
+import { Kbd } from "@zovaris/sephiro/kbd";
 import { CodeBlock } from "@zovaris/sephiro/code-block";
 import { Notice } from "@zovaris/sephiro/notice";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
@@ -8,6 +9,7 @@ import { Table } from "@zovaris/sephiro/table";
 import "@zovaris/sephiro/css/badge.css";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/checkbox.css";
+import "@zovaris/sephiro/css/kbd.css";
 import "@zovaris/sephiro/css/code-block.css";
 import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/section-header.css";
@@ -117,7 +119,7 @@ export default function Setup() {
         {s.chosen ? (
           <><h2>Settings</h2><p>{ready} of {s.agents.length} agents ready · new sessions start with {agentName(s.default.agent)}{s.default.model ? " · " + s.default.model : ""}</p></>
         ) : (
-          <><Splash /><h2>Welcome to smithy</h2><p>These are the agents on this machine. Pick the one new sessions start with; you can change it here or with <kbd>ctrl+l</kbd> in the TUI.</p></>
+          <><Splash /><h2>Welcome to smithy</h2><p>These are the agents on this machine. Pick the one new sessions start with; you can change it here or with <Kbd keys="ctrl+l" /> in the TUI.</p></>
         )}
       </header>
       {err && <Notice variant="danger">{err}</Notice>}
