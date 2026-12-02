@@ -39,20 +39,24 @@ function push(e: Ev) {
 // stream is the SSE fallback, loaded only when the socket is not used.
 const stream = () => import("./sse").then((m) => m.stream(() => cur.store.last, push, (conn, error) => set({ ...cur, conn, error })));
 
+// sock is the open live socket, for a lazy screen's own topics; undefined on SSE.
+export let sock: import("./socket").Socket | undefined;
+
 // socket streams the events over the live channel; false when it is not to be used here. Both
 // transports load as their own chunks, so neither counts against the first-load budget.
 function socket(): boolean {
   const url = liveURL();
   if (!url || typeof WebSocket !== "function" || /[?&]transport=sse\b/.test(location.search)) return false;
   import("./socket").then(({ connect }) => {
-    const s = connect(url, {
+    const s = (sock = connect(url, {
       onState: (up) => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" }),
       onDown: () => {
         if (cur.conn !== "connecting") return;
         s.close();
+        sock = undefined;
         stream();
       },
-    });
+    }));
     s.on("events", (m) => {
       if (m.method === "batch") (m.data as Ev[]).forEach(push);
       else if (m.data) push(m.data as Ev);

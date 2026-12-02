@@ -19,10 +19,12 @@ import (
 type shellSessions struct {
 	fakeSessions
 	ran [][2]string
+	bg  []bool
 	run api.ShellRun
 }
 
-func (f *shellSessions) Shell(_ context.Context, id, cmd string) (api.ShellRun, error) {
+func (f *shellSessions) Shell(_ context.Context, id, cmd string, bg bool) (api.ShellRun, error) {
+	f.bg = append(f.bg, bg)
 	f.ran = append(f.ran, [2]string{id, cmd})
 	r := f.run
 	r.Cmd = cmd

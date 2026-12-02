@@ -38,11 +38,12 @@ export function effortSuggest(input: string, agent: string): Cmd[] {
 
 export const modelEditable = (agent: string) => !agent.startsWith("api:");
 
-export type Intent = { kind: "shell"; cmd: string } | { kind: "action"; name: string; arg: string } | { kind: "send"; text: string };
+export type Intent = { kind: "shell"; cmd: string; bg: boolean } | { kind: "action"; name: string; arg: string } | { kind: "send"; text: string };
 
 export function intent(input: string): Intent {
   const t = input.trim();
-  if (t.startsWith("!") && t.slice(1).trim()) return { kind: "shell", cmd: t.slice(1).trim() };
+  const bg = t.startsWith("!&"), cmd = t.slice(bg ? 2 : 1).trim();
+  if (t[0] == "!" && cmd) return { kind: "shell", cmd, bg };
   const m = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(t);
   if (m && ACTIONS.some((a) => a.name === m[1])) return { kind: "action", name: m[1], arg: (m[2] ?? "").trim() };
   return { kind: "send", text: t };
