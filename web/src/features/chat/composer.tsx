@@ -14,6 +14,7 @@ import "@zovaris/sephiro/css/icon.css";
 import "@zovaris/sephiro/css/icon-button.css";
 import "@zovaris/sephiro/css/kbd.css";
 import "@zovaris/sephiro/css/notice.css";
+import "../../enter.css";
 
 type Props = {
   placeholder: string;

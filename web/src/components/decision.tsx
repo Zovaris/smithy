@@ -12,6 +12,7 @@ import { useState } from "preact/hooks";
 import { decide } from "../lib/live";
 import { isSample, kindOf, picks, primary, type Dec } from "../lib/store";
 import { label, split, St } from "./ui";
+import "../enter.css";
 
 // Decision is the question card: numbered options (a click or its number answers; on a
 // multi-select question they toggle and Send answers), and a free-text "Other" when the asker takes one. The daemon keeps
