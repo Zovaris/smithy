@@ -44,6 +44,12 @@ part above `### Details`.
 
 ### Fixed
 
+- `smithy stats` Decisions now counts the questions waiting on you in the running daemon, the same ones the chat shows, and lists them to answer in `smithy chat`.
+- `smithy stats` panels and pop-ups are borderless raised surfaces like the chat's, with an accent rail on the focused panel.
+- The TUI Automations box shows Workflows, Cron and Templates in the same tab bar as Settings; tab and shift+tab walk all three.
+- A tall TUI box (Usage, Settings) never covers the footer's key hints or the composer: it drops body rows and keeps its own hints row. Usage opens with the same accent edge and title row as the other boxes.
+- The agents panel folds finished and failed sessions idle for more than a day into one "N older finished or failed" row: o lists them, X archives them all.
+- Number keys mean one thing at a time: with the question card up they answer it (the card says `1-N answer`), otherwise they open a recent session; a card that pops up as you type a number ignores that number.
 - TUI: `/new` while scrolled up in a session no longer crashes the chat.
 - TUI: `/decisions` opens the question waiting on you instead of the sessions list, and the palette shows three waiting items and a "N more waiting" row instead of every one; picking one opens it. Go to now sits right under Actions.
 - TUI: hints and labels are no longer cut when there is room: the `/` menu, settings labels, modals on wide terminals, a split pane's title (it keeps its state) and `smithy stats` empty states.
@@ -82,6 +88,7 @@ part above `### Details`.
 
 ### Details
 
+- `kit.Fill` is the shared background-fill helper for chat and stats surfaces; `smithy stats` reads `/v1/state` pending decisions from the running daemon (harness builds) with a 2 s timeout.
 - web: `npm run build` writes `.br` (brotli, max quality) and `.gz` (gzip 9) next to each js, css, html, svg, json and webmanifest file over 1 KB (`web/scripts/compress.mjs`); `internal/web` serves the variant the client's `Accept-Encoding` prefers (q-values, `q=0`, `*`), with the original's Content-Type, `Vary: Accept-Encoding` and a per-encoding ETag; the variants are not served by their own names. The budget also prints brotli and raw bytes. The harness binary grows by about 405 KB.
 - Web motion: `app.css` defines Sephiro's motion tokens (`--sph-motion-*`, `--sph-ease-*`), which the app never loaded, so every Sephiro transition and keyframe computed to none. The sidebar eases its grid track (180ms open, 150ms close) while keeping its 292px width under `justify-self: end`, so it slides out without rewrapping; the side panel keeps a 0px track when hidden (`:has(> .rail)`) and slides the same way. Route view transitions: the old page fades and lifts 6px in 100ms, the new one rises 10px over 200ms after 40ms. `@starting-style` entrances in lazy CSS (`enter.css`, `btw.css`, `split.css`): session rows, decisions, rail rows, composer image badges, the /btw pane and its answers, a new split pane. `ui.reduce_motion` sets `data-still` on the root from `GET /v1/settings` and stills everything like `prefers-reduced-motion`. Measured 60fps (worst frame 16.8ms) during sidebar and panel toggles. First-load budget 34.5 → 36 KB gzip: motion takes 396 B (35,721 bytes).
 - web: `@zovaris/sephiro` 1.6.1; its Checkbox containment and Table `text-align: start` replace smithy's `.scroll { position: relative }` and harness table header overrides.
