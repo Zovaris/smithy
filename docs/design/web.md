@@ -212,6 +212,15 @@ Data views have loading, empty and error states.
 `bun` checks in `web/`, then Playwright screenshots at 390px and 1280px, in steel and one other theme,
 light and dark. If this doc and the screenshots disagree, update the doc.
 
+## Logo
+
+The smithy mark is a flat anvil in one colour (`currentColor`; the ember accent on the favicon and
+app icons over `#141415`): a horn on the left tapering to a point with a curved underside, a flat
+face, a waist narrowing to the base block. It is drawn on whole pixels twice: a 24 grid for the app
+(`Anvil` in `components/icons.tsx`: `M1 5H22V9H18L17 15H21V19H6V15H10L9 9H8C5 9 3 7 1 5Z`) and a 16
+grid for the favicon. The PNG app icons are the 24-grid mark at 60% of the tile, inside the maskable
+safe zone.
+
 ## Agent marks
 
 A chat avatar shows the harness's mark: one monochrome path in `currentColor` (no brand colours),

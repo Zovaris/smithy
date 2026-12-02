@@ -1,6 +1,6 @@
 // Offline shell only: the app page and its hashed assets. API calls (/v1/), anything with a
 // query string (tokens), non-GET requests and other origins go straight to the network.
-const CACHE = "smithy-shell-v1";
+const CACHE = "smithy-shell-v2";
 const SHELL = "/";
 const STATIC = /^\/(assets\/[^/]+|favicon\.svg|icon-\d+\.png|apple-touch-icon\.png)$/;
 

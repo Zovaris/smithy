@@ -146,6 +146,7 @@ part above `### Details`.
 
 ### Details
 
+- web: the smithy mark is a flat anvil (horn, face, waist, base) instead of the goblet-like shape, in the sidebar, splash, favicon (own 16px grid) and the PWA icons; the service worker cache moves to `smithy-shell-v2` so browsers pick up the new icons.
 - web: a session row's Archive is an icon button (tooltip, aria-label with the title, hover state) shown on hover or focus in place of the age, always on touch; archiving shows an "Archived · Undo" toast for 5s.
 - daemon: `GET /v1/usage/life` (`events.LifeReport`): lifetime tokens, runs, cost (recorded, plus unrecorded runs priced through `apiloop.Cost` by model family, flagged `estimated`), days used, first day, peak day, current and longest streak, a 53-week `series` starting on a Sunday (per local day: runs, sessions, token split, cost, level 1-4 by quartile of active days) and the last 7 days. `events.LifeLog` reads `events.jsonl` and `.1` once and then only appended lines, keeps its sums across a rotation and starts over when the timezone changes. Web: `features/lifetime` is its own chunk; first-load JS and CSS are unchanged.
 
