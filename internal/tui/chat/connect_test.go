@@ -11,6 +11,7 @@ import (
 )
 
 func TestParseChatArgsServer(t *testing.T) {
+	t.Parallel()
 	for _, in := range [][]string{{"--server", "home"}, {"--server=home"}} {
 		a, err := parseChatArgs(in)
 		if err != nil || a.server != "home" {
@@ -61,6 +62,7 @@ func runCmd(m chatView, c tea.Cmd) chatView {
 }
 
 func TestConnectPickerGroupsServers(t *testing.T) {
+	t.Parallel()
 	m := connectScene(t)
 	m = runCmd(m, m.showConnect())
 	out := screen(m)
@@ -92,6 +94,7 @@ func pick(t *testing.T, m chatView, label string) (chatView, tea.Cmd) {
 }
 
 func TestConnectPickSwitchesAndSaves(t *testing.T) {
+	t.Parallel()
 	m := connectScene(t)
 	var saved []string
 	m.connectUse = func(name string) error { saved = append(saved, name); return nil }
@@ -147,6 +150,7 @@ func TestConnectEnterHost(t *testing.T) {
 }
 
 func TestConnectEscClosesPicker(t *testing.T) {
+	t.Parallel()
 	m := connectScene(t)
 	m = runCmd(m, m.showConnect())
 	mm, _ := m.overlayKey(tea.KeyPressMsg{Code: tea.KeyEscape})

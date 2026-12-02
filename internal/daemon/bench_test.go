@@ -15,6 +15,7 @@ import (
 )
 
 func TestBenchRunsAndCompare(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.BenchDir = t.TempDir()
 	for i, pass := range []bool{true, false} {
@@ -48,6 +49,7 @@ func TestBenchRunsAndCompare(t *testing.T) {
 }
 
 func TestBenchStartOneAtATime(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	release := make(chan struct{})
 	got := make(chan []string, 1)
@@ -96,6 +98,7 @@ func TestBenchStartOneAtATime(t *testing.T) {
 
 // A run that ends with no passing task says why: its exit status, else that nothing passed.
 func TestBenchStatusExplainsAFailedRun(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.BenchDir = t.TempDir()
 	hdr := map[string]string{"Authorization": "Bearer " + testToken}

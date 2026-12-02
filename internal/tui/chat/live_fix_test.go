@@ -15,6 +15,7 @@ import (
 )
 
 func TestTypingAMessageNeverAnswersTheDecision(t *testing.T) {
+	t.Parallel()
 	var got []string
 	m := newChatScene()
 	m.decide = func(id, answer string) tea.Cmd { got = append(got, id+"="+answer); return nil }
@@ -29,6 +30,7 @@ func TestTypingAMessageNeverAnswersTheDecision(t *testing.T) {
 }
 
 func TestSkillsModalFitsTheScreenWithManySkills(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 140, 35
 	s := &api.Setup{Paths: map[string]string{}}
@@ -59,6 +61,7 @@ func TestSkillsModalFitsTheScreenWithManySkills(t *testing.T) {
 }
 
 func TestPendingDecisionShowsOnce(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 100, 24
 	m = chatStep(m, evNow(1, daemon.KindAsked, api.Decision{ID: "d1", Question: "Ship it now?", Options: []string{"yes", "no"}}))
@@ -68,6 +71,7 @@ func TestPendingDecisionShowsOnce(t *testing.T) {
 }
 
 func TestHeaderSaysWaitingWhileADecisionWaits(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 100, 24
 	m.setPending([]api.Decision{{ID: "d1", Question: "Ship?", Options: []string{"yes"}}})
@@ -78,6 +82,7 @@ func TestHeaderSaysWaitingWhileADecisionWaits(t *testing.T) {
 }
 
 func TestRoutedEventStaysOffTheStatusLine(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m = chatStep(m, evNow(1, daemon.KindRouted, map[string]string{"id": "d1"}))
 	if strings.Contains(screen(m), "decision_routed") {
@@ -86,6 +91,7 @@ func TestRoutedEventStaysOffTheStatusLine(t *testing.T) {
 }
 
 func TestReplayedServeStartStaysOffTheStatusLine(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	line := map[string]string{"line": "serve started: pid 42, agent claude"}
 	m = chatStep(m, ev(1, "log", line))
@@ -99,6 +105,7 @@ func TestReplayedServeStartStaysOffTheStatusLine(t *testing.T) {
 }
 
 func TestStatusLineHasAGapAboveTheComposer(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.status("hello status")
 	lines := strings.Split(screen(m), "\n")
@@ -109,6 +116,7 @@ func TestStatusLineHasAGapAboveTheComposer(t *testing.T) {
 }
 
 func TestWelcomeDefaultNotePrintedOnce(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.welcome = welcomeAgents
 	m = chatStep(m, setupSavedMsg{note: "new sessions start with claude"})
@@ -121,6 +129,7 @@ func TestWelcomeDefaultNotePrintedOnce(t *testing.T) {
 }
 
 func TestKeysOpensAModalWithInChatCommands(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 100, 30
 	m.cfg = &fakeSettings{}
@@ -144,6 +153,7 @@ func TestKeysOpensAModalWithInChatCommands(t *testing.T) {
 }
 
 func TestWelcomeIntroWraps(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 80, 30
 	m.welcome, m.overlay = welcomeAgents, overlaySetup
@@ -160,6 +170,7 @@ func TestWelcomeIntroWraps(t *testing.T) {
 }
 
 func TestTypingNeverLosesALeadingShortcutLetter(t *testing.T) {
+	t.Parallel()
 	for _, s := range []string{"verify the build", "? why does it fail"} {
 		m := newChatTest(0)
 		mode := m.mode
@@ -171,6 +182,7 @@ func TestTypingNeverLosesALeadingShortcutLetter(t *testing.T) {
 }
 
 func TestCtrlOCyclesTheViewAndLoneQuestionMarkOpensHelp(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	mode := m.mode
 	m = chatStep(m, tea.KeyPressMsg{Code: 'o', Mod: tea.ModCtrl})

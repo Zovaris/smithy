@@ -10,6 +10,7 @@ import (
 )
 
 func TestDoctorOpensGroupedModalNotTranscript(t *testing.T) {
+	t.Parallel()
 	f := &fakeSettings{doctor: []string{
 		"warden doctor",
 		"  ok    git found",
@@ -42,6 +43,7 @@ func TestDoctorOpensGroupedModalNotTranscript(t *testing.T) {
 }
 
 func TestUsageNamesOnlyTheCommandAndPrintsOnce(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	m.cfg = &fakeSettings{}
@@ -54,6 +56,7 @@ func TestUsageNamesOnlyTheCommandAndPrintsOnce(t *testing.T) {
 }
 
 func TestHeaderShowsTendState(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	m.cfg = &fakeSettings{}
@@ -64,6 +67,7 @@ func TestHeaderShowsTendState(t *testing.T) {
 }
 
 func TestTendModalCyclesModeWithLeftRight(t *testing.T) {
+	t.Parallel()
 	f := &fakeSettings{}
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
@@ -82,6 +86,7 @@ func TestTendModalCyclesModeWithLeftRight(t *testing.T) {
 }
 
 func TestServeModalCyclesWithLeftRight(t *testing.T) {
+	t.Parallel()
 	f := &fakeSettings{}
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
@@ -95,6 +100,7 @@ func TestServeModalCyclesWithLeftRight(t *testing.T) {
 }
 
 func TestThemeAndEffortCycleWithLeftRight(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	m = cpress(typeIn(m, "/theme"), ckey("enter"))

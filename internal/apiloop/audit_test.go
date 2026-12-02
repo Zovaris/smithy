@@ -6,6 +6,7 @@ import (
 )
 
 func TestRetryDoesNotRepeatStreamedText(t *testing.T) {
+	t.Parallel()
 	p := &fakeProvider{steps: []step{
 		{text: "Hello, wor", err: &StatusError{Code: 503}},
 		{text: "Hello, world", reply: Reply{Stop: StopEnd}},
@@ -29,6 +30,7 @@ func (sinkTools) Call(ctx context.Context, c ToolCall) (string, error) {
 }
 
 func TestToolCallsSeeTheSink(t *testing.T) {
+	t.Parallel()
 	r := &rec{}
 	res := run(context.Background(), sinkTools{}, ToolCall{ID: "1", Name: "echo"}, r)
 	if res.Output != "sink" {

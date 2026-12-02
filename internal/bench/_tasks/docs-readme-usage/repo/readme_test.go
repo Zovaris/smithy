@@ -7,6 +7,7 @@ import (
 )
 
 func TestReadmeUsage(t *testing.T) {
+	t.Parallel()
 	b, _ := os.ReadFile("README.md")
 	s := string(b)
 	i := strings.Index(s, "\n## Usage")

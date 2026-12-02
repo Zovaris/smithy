@@ -27,6 +27,7 @@ func splitChat(t *testing.T, w int) chatView {
 }
 
 func TestSplitOpensTheSelectedSessionBeside(t *testing.T) {
+	t.Parallel()
 	m := splitChat(t, 180)
 	if m.pair != "s-b" || m.current != "s-a" || m.overlay != overlayNone {
 		t.Fatalf("pair %q current %q overlay %v", m.pair, m.current, m.overlay)
@@ -44,6 +45,7 @@ func TestSplitOpensTheSelectedSessionBeside(t *testing.T) {
 }
 
 func TestSplitFocusSwitchKeepsEachComposer(t *testing.T) {
+	t.Parallel()
 	m := splitChat(t, 180)
 	m = typeIn(m, "for a")
 	m = cpress(m, tea.KeyPressMsg{Code: '2', Mod: tea.ModAlt})
@@ -61,6 +63,7 @@ func TestSplitFocusSwitchKeepsEachComposer(t *testing.T) {
 }
 
 func TestSplitClickFocusesThePane(t *testing.T) {
+	t.Parallel()
 	m := splitChat(t, 180)
 	m = cpress(m, tea.MouseClickMsg{Button: tea.MouseLeft, X: 150, Y: 5})
 	if m.current != "s-b" {
@@ -69,6 +72,7 @@ func TestSplitClickFocusesThePane(t *testing.T) {
 }
 
 func TestSplitCloseLeavesTheOtherPane(t *testing.T) {
+	t.Parallel()
 	m := splitChat(t, 180)
 	m = cpress(m, tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
 	if m.pair != "" || m.current != "s-b" {
@@ -80,6 +84,7 @@ func TestSplitCloseLeavesTheOtherPane(t *testing.T) {
 }
 
 func TestSplitNeedsAWideTerminal(t *testing.T) {
+	t.Parallel()
 	m := splitChat(t, 120)
 	if m.pair != "" {
 		t.Fatal("a narrow terminal must not split")

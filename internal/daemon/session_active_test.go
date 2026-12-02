@@ -10,6 +10,7 @@ import (
 )
 
 func TestSessionActiveFollowsMessagesNotStatus(t *testing.T) {
+	t.Parallel()
 	sv := &Server{sessions: map[string]*live{}}
 	t0 := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	ev := func(kind, data string, at time.Time) {

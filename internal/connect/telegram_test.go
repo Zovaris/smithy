@@ -56,6 +56,7 @@ func tg(t *testing.T, api *botAPI) *Telegram {
 }
 
 func TestTelegramOffsetSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	api := &botAPI{updates: `[{"update_id":41,"message":{"message_id":1,"chat":{"id":-100500},"from":{"id":5},"text":"hi"}}]`}
 	c := tg(t, api)
 	c.OffsetFile = filepath.Join(t.TempDir(), "telegram.offset")
@@ -121,6 +122,7 @@ func TestSlackAndDiscordWaitOutRetryAfter(t *testing.T) {
 }
 
 func TestTelegramThreadSendUpdate(t *testing.T) {
+	t.Parallel()
 	api := &botAPI{}
 	c := tg(t, api)
 	ctx := context.Background()
@@ -155,6 +157,7 @@ func TestTelegramThreadSendUpdate(t *testing.T) {
 }
 
 func TestTelegramTogglesMultiSelect(t *testing.T) {
+	t.Parallel()
 	api := &botAPI{}
 	c := tg(t, api)
 	c.Users = map[string]bool{"5": true}
@@ -188,6 +191,7 @@ func TestTelegramTogglesMultiSelect(t *testing.T) {
 }
 
 func TestTelegramErrorsNeverCarryTheToken(t *testing.T) {
+	t.Parallel()
 	api := &botAPI{fail: "createForumTopic"}
 	c := tg(t, api)
 	_, err := c.Thread(context.Background(), "s", "s")
@@ -197,6 +201,7 @@ func TestTelegramErrorsNeverCarryTheToken(t *testing.T) {
 }
 
 func TestTelegramReceiveFiltersChatAndUsers(t *testing.T) {
+	t.Parallel()
 	api := &botAPI{updates: `[
  {"update_id":1,"message":{"message_id":1,"message_thread_id":77,"is_topic_message":true,"from":{"id":5,"is_bot":false},"chat":{"id":-100500},"text":"go on"}},
  {"update_id":2,"message":{"message_id":2,"message_thread_id":77,"is_topic_message":true,"from":{"id":5},"chat":{"id":-999},"text":"other chat"}},
@@ -233,6 +238,7 @@ func TestTelegramReceiveFiltersChatAndUsers(t *testing.T) {
 }
 
 func TestTelegramHearsNobodyWithoutUsers(t *testing.T) {
+	t.Parallel()
 	api := &botAPI{updates: `[
  {"update_id":1,"message":{"message_id":1,"message_thread_id":77,"is_topic_message":true,"from":{"id":5},"chat":{"id":-100500},"text":"go on"}},
  {"update_id":2,"callback_query":{"id":"cb","from":{"id":5},"data":"abc:1","message":{"message_id":9,"chat":{"id":-100500}}}}

@@ -35,6 +35,7 @@ func suggestChat(t *testing.T) (chatView, *runSessions) {
 }
 
 func TestRunBlockNeverRunsOnItsOwn(t *testing.T) {
+	t.Parallel()
 	m, f := suggestChat(t)
 	if len(f.ran) != 0 {
 		t.Fatal("a suggestion runs only on a key")
@@ -56,6 +57,7 @@ func TestRunBlockNeverRunsOnItsOwn(t *testing.T) {
 }
 
 func TestRunBlockEditAndDismiss(t *testing.T) {
+	t.Parallel()
 	m, f := suggestChat(t)
 	m = cpress(m, ckey("up"))
 	m = cpress(m, ckey("e"))
@@ -76,6 +78,7 @@ func TestRunBlockEditAndDismiss(t *testing.T) {
 }
 
 func TestRunBlockInEachSplitPane(t *testing.T) {
+	t.Parallel()
 	m := splitChat(t, 180)
 	f := &runSessions{}
 	m.sess = f

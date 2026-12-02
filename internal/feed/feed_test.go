@@ -20,6 +20,7 @@ func cache(t *testing.T, fetch func(string) ([]byte, error)) (*Cache[int], strin
 }
 
 func TestFetchesOnceAndCachesOnDisk(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	c, path := cache(t, func(string) ([]byte, error) { calls++; return []byte("7"), nil })
 	if v, ok := c.Get(); !ok || v != 7 {
@@ -39,6 +40,7 @@ func TestFetchesOnceAndCachesOnDisk(t *testing.T) {
 }
 
 func TestOfflineUsesStaleCacheAndBadAnswerKeepsIt(t *testing.T) {
+	t.Parallel()
 	c, path := cache(t, func(string) ([]byte, error) { return nil, errors.New("offline") })
 	if _, ok := c.Get(); ok {
 		t.Fatal("nothing cached, offline: want no value")
@@ -61,6 +63,7 @@ func TestOfflineUsesStaleCacheAndBadAnswerKeepsIt(t *testing.T) {
 }
 
 func TestNoNetworkInTests(t *testing.T) {
+	t.Parallel()
 	if _, err := Get("https://example.invalid"); err == nil {
 		t.Fatal("network fetch in a test binary")
 	}

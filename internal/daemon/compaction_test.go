@@ -35,6 +35,7 @@ func (r *compactTestRunner) Compact(_ context.Context, h []Exchange, _ Emit) (st
 func (r *compactTestRunner) ResetContext(h []Exchange) { r.reset = slicesCloneExchanges(h) }
 
 func TestCLIPromptKeepsSummaryWithinTranscriptCap(t *testing.T) {
+	t.Parallel()
 	latest := strings.Repeat("字", MaxTranscript) + "newest exchange"
 	got := CLIPrompt([]Exchange{
 		{Role: "summary", Text: "keep decision TK-119"},
@@ -47,6 +48,7 @@ func TestCLIPromptKeepsSummaryWithinTranscriptCap(t *testing.T) {
 }
 
 func TestCompactInChunksBoundsInputsAndPreservesOrder(t *testing.T) {
+	t.Parallel()
 	r := &compactTestRunner{}
 	h := make([]Exchange, 6)
 	for i := range h {
@@ -78,6 +80,7 @@ func TestCompactInChunksBoundsInputsAndPreservesOrder(t *testing.T) {
 }
 
 func TestCompactInChunksRejectsNonshrinkingSummary(t *testing.T) {
+	t.Parallel()
 	r := &compactTestRunner{answer: strings.Repeat("x", 1024)}
 	_, err := compactInChunks(context.Background(), r, []Exchange{{Role: "user", Text: "one"}, {Role: "agent", Text: "two"}}, quietEmit{})
 	if err == nil || !strings.Contains(err.Error(), "not smaller") {

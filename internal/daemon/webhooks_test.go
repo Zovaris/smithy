@@ -89,6 +89,7 @@ func TestLinearHookChecksSignatureAndTimestamp(t *testing.T) {
 }
 
 func TestKickedTenderTicksNowAndSlowStretchesLinks(t *testing.T) {
+	t.Parallel()
 	ticks := make(chan struct{}, 8)
 	tn := &Tender{Mode: func() string { return "watch" }, Sources: func() []TendRef { ticks <- struct{}{}; return nil },
 		Fetch: func(TendRef) (gitx.PRState, error) { return gitx.PRState{}, nil }, Alive: func(int) bool { return false },

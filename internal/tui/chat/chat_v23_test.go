@@ -44,6 +44,7 @@ func cpress(m chatView, msg tea.Msg) chatView {
 }
 
 func TestSlashPopupListsEveryCommandWithItsDescription(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	for _, c := range []string{"/new", "/sessions", "/agent", "/model", "/skills", "/connect", "/web", "/remote", "/stop", "/mode", "/help", "/quit"} {
@@ -71,6 +72,7 @@ func TestSlashPopupListsEveryCommandWithItsDescription(t *testing.T) {
 }
 
 func TestSlashPopupEnterRunsSelected(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m = typeIn(m, "/sess")
 	m = chatStep(m, ckey("enter"))
@@ -80,6 +82,7 @@ func TestSlashPopupEnterRunsSelected(t *testing.T) {
 }
 
 func TestAtPopupCompletesFiles(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for _, f := range []string{"main.go", "internal/pool/detect.go", "README.md"} {
 		p := filepath.Join(dir, f)
@@ -100,6 +103,7 @@ func TestAtPopupCompletesFiles(t *testing.T) {
 }
 
 func TestDaemonNoiseGoesToStatusLineNotTranscript(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width = 120
 	m = chatStep(m, ev(1, "daemon_up", nil))
@@ -119,6 +123,7 @@ func TestDaemonNoiseGoesToStatusLineNotTranscript(t *testing.T) {
 }
 
 func TestStatusLineSaysWhereTheDaemonRuns(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.where = whereBackground
 	if s := ansi.Strip(m.statusLine(100)); !strings.Contains(s, "background") || !strings.Contains(s, "smithy stop") {
@@ -131,6 +136,7 @@ func TestStatusLineSaysWhereTheDaemonRuns(t *testing.T) {
 }
 
 func TestFirstMessageStartsSessionThenSends(t *testing.T) {
+	t.Parallel()
 	f := &fakeSessions{}
 	m := newChatTest(0)
 	m.sess = f
@@ -158,6 +164,7 @@ func TestFirstMessageStartsSessionThenSends(t *testing.T) {
 }
 
 func TestSessionEventsRenderInTheirSession(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.current = "s-1"
 	m = chatStep(m, sev(1, daemon.KindSessionMessage, "s-1", map[string]string{"role": "user", "text": "fix it"}))
@@ -177,6 +184,7 @@ func TestSessionEventsRenderInTheirSession(t *testing.T) {
 }
 
 func TestHelpKeyOpensHelp(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 120, 40
 	m = chatStep(chatStep(m, ckey("?")), ckey("enter"))
@@ -190,6 +198,7 @@ func TestHelpKeyOpensHelp(t *testing.T) {
 }
 
 func TestHeaderIsTheFlameBand(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	lines := strings.Split(screen(m), "\n")
@@ -206,6 +215,7 @@ func TestHeaderIsTheFlameBand(t *testing.T) {
 }
 
 func TestPaletteIsAFloatingBox(t *testing.T) {
+	t.Parallel()
 	m := newChatScene()
 	m.width, m.height = 160, 48
 	m = chatStep(m, ckey("ctrl+k"))
@@ -220,6 +230,7 @@ func TestPaletteIsAFloatingBox(t *testing.T) {
 }
 
 func TestRawAgentJSONStaysOutOfTheTranscript(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.current = "s-1"
 	m = chatStep(m, sev(1, daemon.KindSessionText, "s-1", map[string]string{"text": `{"type":"result","total_cost_usd":0.1}`}))
@@ -235,6 +246,7 @@ func TestRawAgentJSONStaysOutOfTheTranscript(t *testing.T) {
 }
 
 func TestToolBlockCountsLinesAndShortensPaths(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.current, m.dir = "s-1", "/work/proj"
 	m = chatStep(m, sev(1, daemon.KindSessionTool, "s-1", daemon.ToolEvent{Name: "Read", Args: []byte(`{"file_path":"/work/proj/main.go"}`), Output: "1\tpackage main\n2\n3\tfunc add() {}\n", Took: "0.3s"}))

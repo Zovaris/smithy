@@ -96,6 +96,7 @@ func read(t *testing.T, p string) string {
 }
 
 func TestSkillsInstallIntoDetectedHarnesses(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	os.MkdirAll(filepath.Join(home, ".claude", "skills", "smelt"), 0o755)
 	os.WriteFile(filepath.Join(home, ".claude", "skills", "smelt", "SKILL.md"), []byte("old"), 0o644)
@@ -126,6 +127,7 @@ func TestSkillsInstallIntoDetectedHarnesses(t *testing.T) {
 }
 
 func TestSkillsInstallNamedHarnessOnly(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	os.MkdirAll(filepath.Join(home, ".claude"), 0o755)
 	srv := release(t, goodArchive(t), "")
@@ -141,6 +143,7 @@ func TestSkillsInstallNamedHarnessOnly(t *testing.T) {
 }
 
 func TestSkillsInstallRefusesBadChecksum(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	os.MkdirAll(filepath.Join(home, ".claude"), 0o755)
 	srv := release(t, goodArchive(t), strings.Repeat("0", 64))
@@ -154,6 +157,7 @@ func TestSkillsInstallRefusesBadChecksum(t *testing.T) {
 }
 
 func TestSkillsInstallRefusesUnsafeArchive(t *testing.T) {
+	t.Parallel()
 	for name, es := range map[string][]entry{
 		"traversal": {{name: "smelt/../../evil", body: "x"}},
 		"absolute":  {{name: "/smelt/SKILL.md", body: "x"}},
@@ -174,6 +178,7 @@ func TestSkillsInstallRefusesUnsafeArchive(t *testing.T) {
 }
 
 func TestSkillsInstallLeavesSymlinkedSkill(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	src := filepath.Join(home, "checkout", "smelt")
 	os.MkdirAll(src, 0o755)
@@ -196,6 +201,7 @@ func TestSkillsInstallLeavesSymlinkedSkill(t *testing.T) {
 }
 
 func TestSkillsInstallErrors(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	srv := release(t, goodArchive(t), "")
 	if err := InstallSkills(opts(t, srv, home, "nope")); err == nil || !strings.Contains(err.Error(), "nope") {
@@ -207,6 +213,7 @@ func TestSkillsInstallErrors(t *testing.T) {
 }
 
 func TestSkillsInstallArgs(t *testing.T) {
+	t.Parallel()
 	hs, err := parseInstallArgs([]string{"--harness", "codex", "--harness=agy", "claude"})
 	if err != nil || strings.Join(hs, ",") != "codex,agy,claude" {
 		t.Fatalf("%v %v", hs, err)

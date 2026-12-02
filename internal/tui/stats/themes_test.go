@@ -15,6 +15,7 @@ import (
 )
 
 func TestSteelStaysTheDefaultTheme(t *testing.T) {
+	t.Parallel()
 	base := kit.NewTheme(true, colorprofile.TrueColor, true)
 	for _, n := range []string{"", "steel", "nope"} {
 		if got := kit.NamedTheme(n, true, colorprofile.TrueColor, true); got.Accent != base.Accent || got.Name != "steel" {
@@ -24,6 +25,7 @@ func TestSteelStaysTheDefaultTheme(t *testing.T) {
 }
 
 func TestEachThemeHasItsOwnAccent(t *testing.T) {
+	t.Parallel()
 	seen := map[any]string{}
 	for _, n := range kit.Themes {
 		th := kit.NamedTheme(n, true, colorprofile.TrueColor, true)
@@ -47,6 +49,7 @@ func TestEachThemeHasItsOwnAccent(t *testing.T) {
 }
 
 func TestDashboardFollowsUITheme(t *testing.T) {
+	t.Parallel()
 	m := newModel(options{profile: colorprofile.TrueColor, dark: true, unicode: true, theme: "plum",
 		now: func() time.Time { return time.Unix(0, 0) }, load: func(time.Time) Snapshot { return Snapshot{} }})
 	if m.th.Name != "plum" {
@@ -63,12 +66,14 @@ func TestDashboardFollowsUITheme(t *testing.T) {
 }
 
 func TestThemesMatchTheConfigEnum(t *testing.T) {
+	t.Parallel()
 	if _, opts := config.KindOf("ui.theme"); !slices.Equal(opts, kit.Themes) {
 		t.Fatalf("config %v, tui %v", opts, kit.Themes)
 	}
 }
 
 func TestEachThemeIsAFullPalette(t *testing.T) {
+	t.Parallel()
 	if len(kit.Themes) < 7 {
 		t.Fatalf("want steel plus at least six themes, got %v", kit.Themes)
 	}
@@ -104,6 +109,7 @@ func TestEachThemeIsAFullPalette(t *testing.T) {
 }
 
 func TestWebTemperHasEveryTheme(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile("../../../web/src/theme/temper.css")
 	if err != nil {
 		t.Fatal(err)

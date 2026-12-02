@@ -9,6 +9,7 @@ import (
 )
 
 func TestOutcomesRecordsEachAutoPRChangeOnce(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	es := []events.Event{
 		{T: t0, Kind: "launched", Batch: "a", Item: "01", PR: "https://issue/1"},
@@ -43,6 +44,7 @@ func TestOutcomesRecordsEachAutoPRChangeOnce(t *testing.T) {
 }
 
 func TestOutcomeOf(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ state, review, want string }{
 		{"MERGED", "", "merged"}, {"CLOSED", "CHANGES_REQUESTED", "closed"},
 		{"OPEN", "CHANGES_REQUESTED", "changes_requested"}, {"OPEN", "APPROVED", ""}, {"OPEN", "", ""},

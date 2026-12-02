@@ -11,7 +11,6 @@ import (
 	"fmt"
 	neturl "net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -25,6 +24,7 @@ import (
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/daemon"
 	"github.com/Zovaris/smithy/internal/events"
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/models"
 	"github.com/Zovaris/smithy/internal/remote"
 	"github.com/Zovaris/smithy/internal/tui/kit"
@@ -1332,11 +1332,11 @@ func (m chatView) metaChips() string {
 
 // gitBranch is dir's current branch, "" outside a repo.
 func gitBranch(dir string) string {
-	out, err := exec.Command("git", "-C", dir, "rev-parse", "--abbrev-ref", "HEAD").Output()
+	out, err := ghx.Git(ghx.Exec{}, dir, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(out))
+	return out
 }
 
 // daemonCallTimeout bounds one daemon call made from a command, so a hung daemon cannot leave
@@ -1350,11 +1350,11 @@ func daemonCtx() (context.Context, context.CancelFunc) {
 
 // gitDirty is how many files git reports changed in dir, -1 outside a repo.
 func gitDirty(dir string) int {
-	out, err := exec.Command("git", "-C", dir, "status", "--porcelain").Output()
+	s, err := ghx.Git(ghx.Exec{}, dir, "status", "--porcelain")
 	if err != nil {
 		return -1
 	}
-	if s := strings.TrimSpace(string(out)); s != "" {
+	if s != "" {
 		return len(strings.Split(s, "\n"))
 	}
 	return 0

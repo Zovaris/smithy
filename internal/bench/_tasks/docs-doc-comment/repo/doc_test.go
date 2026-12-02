@@ -9,6 +9,7 @@ import (
 )
 
 func TestDocComments(t *testing.T) {
+	t.Parallel()
 	f, err := parser.ParseFile(token.NewFileSet(), "shapes.go", nil, parser.ParseComments)
 	if err != nil {
 		t.Fatal(err)

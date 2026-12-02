@@ -42,6 +42,7 @@ func (f *fakeTend) tender(mode string) *Tender {
 }
 
 func TestTendLaunchesOneFixPerActionAndNeverForWaitOrDone(t *testing.T) {
+	t.Parallel()
 	f := &fakeTend{
 		refs: []TendRef{{URL: "u1", Batch: "b", Item: "01", Dir: "/w1"}, {URL: "u2", Batch: "b", Item: "02", Dir: "/w2"}, {URL: "u3", Batch: "b", Item: "03", Dir: "/w3"}},
 		states: map[string]gitx.PRState{
@@ -67,6 +68,7 @@ func TestTendLaunchesOneFixPerActionAndNeverForWaitOrDone(t *testing.T) {
 }
 
 func TestTendRelaunchesWhenTheActionChangesAndGivesUpAfterTwoTries(t *testing.T) {
+	t.Parallel()
 	f := &fakeTend{refs: []TendRef{{URL: "u1", Dir: "/w"}}, states: map[string]gitx.PRState{"u1": {Action: "fix-ci"}}, alive: map[int]bool{}}
 	tn := f.tender("fix")
 	tn.Tick()
@@ -86,6 +88,7 @@ func TestTendRelaunchesWhenTheActionChangesAndGivesUpAfterTwoTries(t *testing.T)
 }
 
 func TestTendWatchModeLaunchesNothingAndOffSkipsFetching(t *testing.T) {
+	t.Parallel()
 	f := &fakeTend{refs: []TendRef{{URL: "u1", Dir: "/w"}}, states: map[string]gitx.PRState{"u1": {Action: "answer-review"}}}
 	tn := f.tender("watch")
 	tn.Tick()
@@ -100,6 +103,7 @@ func TestTendWatchModeLaunchesNothingAndOffSkipsFetching(t *testing.T) {
 }
 
 func TestTendNeverMergesAndDropsClosedPRs(t *testing.T) {
+	t.Parallel()
 	f := &fakeTend{refs: []TendRef{{URL: "u1", Dir: "/w"}}, states: map[string]gitx.PRState{"u1": {State: "MERGED", Action: "cleanup"}}}
 	tn := f.tender("fix")
 	tn.Tick()
@@ -114,6 +118,7 @@ func TestTendNeverMergesAndDropsClosedPRs(t *testing.T) {
 }
 
 func TestTendFetchErrorIsShown(t *testing.T) {
+	t.Parallel()
 	f := &fakeTend{refs: []TendRef{{URL: "nope", Dir: "/w"}}, states: map[string]gitx.PRState{}}
 	tn := f.tender("fix")
 	tn.Tick()
@@ -123,6 +128,7 @@ func TestTendFetchErrorIsShown(t *testing.T) {
 }
 
 func TestTendPromptNamesThePRAndForbidsMerging(t *testing.T) {
+	t.Parallel()
 	p := TendPrompt(TendRef{URL: "https://github.com/o/r/pull/7"}, "fix-ci")
 	for _, want := range []string{"https://github.com/o/r/pull/7", "fix-ci", "Never merge"} {
 		if !strings.Contains(p, want) {
@@ -143,6 +149,7 @@ func TestTendEndpoint(t *testing.T) {
 }
 
 func TestTendCapsSessionsPerPRWhenTheActionFlaps(t *testing.T) {
+	t.Parallel()
 	f := &fakeTend{refs: []TendRef{{URL: "u1", Dir: "/w"}}, states: map[string]gitx.PRState{}, alive: map[int]bool{}}
 	tn := f.tender("fix")
 	for i := 0; i < 20; i++ {
@@ -158,6 +165,7 @@ func TestTendCapsSessionsPerPRWhenTheActionFlaps(t *testing.T) {
 }
 
 func TestTendPRURLOnlyTakesGitHubPullURLs(t *testing.T) {
+	t.Parallel()
 	for u, want := range map[string]bool{
 		"https://github.com/o/r/pull/7": true,
 		"--repo=x":                      false,
@@ -212,6 +220,7 @@ func TestSessionRecordsPRsItOpensAndTheTenderSeesThem(t *testing.T) {
 }
 
 func TestTendSourcesMergeBatchAndSessionPRsOnce(t *testing.T) {
+	t.Parallel()
 	got := mergeRefs([]TendRef{{URL: "u1", Batch: "b"}}, []TendRef{{URL: "u1", Session: "s-1"}, {URL: "u2", Session: "s-1"}})
 	if len(got) != 2 || got[0].Batch != "b" || got[1].URL != "u2" {
 		t.Fatalf("merged %+v, want the batch card to win and u2 added", got)
@@ -219,6 +228,7 @@ func TestTendSourcesMergeBatchAndSessionPRsOnce(t *testing.T) {
 }
 
 func TestRepoOfRemote(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"git@github.com:acme/app.git":        "github.com/acme/app",
 		"https://github.com/acme/app":        "github.com/acme/app",

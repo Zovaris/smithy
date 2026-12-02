@@ -272,7 +272,7 @@ func githubMode(r *report) {
 	switch ghx.Mode() {
 	case "gh":
 		r.ok("gh found")
-		if exec.Command("gh", "auth", "status").Run() == nil {
+		if ghx.Authed() {
 			r.ok("gh signed in")
 			r.ok("github: gh (the GitHub CLI)")
 		} else {

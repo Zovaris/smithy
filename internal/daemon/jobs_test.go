@@ -167,6 +167,7 @@ func TestJobsOnTheLiveChannel(t *testing.T) {
 }
 
 func TestJobSnapshot(t *testing.T) {
+	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	j := sv.StartJob(JobSpec{Cmd: "echo hi", Dir: t.TempDir()})
 	<-j.Done()

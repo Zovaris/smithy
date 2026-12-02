@@ -34,6 +34,7 @@ func selectKey(t *testing.T, m chatView, key string) chatView {
 }
 
 func TestConfigEnterPicksFromAList(t *testing.T) {
+	t.Parallel()
 	m := configChat(knownRows()...)
 	f := m.cfg.(*fakeSettings)
 	m = cpress(selectKey(t, m, "tend.daemon"), ckey("enter"))
@@ -57,6 +58,7 @@ func TestConfigEnterPicksFromAList(t *testing.T) {
 }
 
 func TestConfigServeAgentPicksFromTheAgents(t *testing.T) {
+	t.Parallel()
 	m := configChat(knownRows()...)
 	m = cpress(selectKey(t, m, "auto.agent"), ckey("enter"))
 	if m.cfgEd == nil || m.cfgEd.kind != "pick" || !slices.Contains(m.cfgEd.opts, "claude") || !slices.Contains(m.cfgEd.opts, "opencode") {
@@ -65,6 +67,7 @@ func TestConfigServeAgentPicksFromTheAgents(t *testing.T) {
 }
 
 func TestConfigTextValueEditsInline(t *testing.T) {
+	t.Parallel()
 	m := configChat(knownRows()...)
 	f := m.cfg.(*fakeSettings)
 	m = cpress(selectKey(t, m, "tend.label"), ckey("enter"))
@@ -83,6 +86,7 @@ func TestConfigTextValueEditsInline(t *testing.T) {
 }
 
 func TestConfigCommaListIsAMultiSelect(t *testing.T) {
+	t.Parallel()
 	rows := knownRows()
 	for i := range rows {
 		if rows[i].Key == "notify.kinds" {
@@ -108,6 +112,7 @@ func TestConfigCommaListIsAMultiSelect(t *testing.T) {
 }
 
 func TestAdvancedSettingsAreGroupedWithClearLabels(t *testing.T) {
+	t.Parallel()
 	m := configChat(knownRows()...)
 	main := map[string]bool{}
 	for _, c := range configMain {
@@ -141,6 +146,7 @@ func TestAdvancedSettingsAreGroupedWithClearLabels(t *testing.T) {
 }
 
 func TestConfigFullscreenWithADetailPane(t *testing.T) {
+	t.Parallel()
 	m := configChat(knownRows()...)
 	m.width = 200
 	m = cpress(m, ckey("f"))
@@ -164,6 +170,7 @@ func TestConfigFullscreenWithADetailPane(t *testing.T) {
 }
 
 func TestConfigEditorHintsMatchItsKind(t *testing.T) {
+	t.Parallel()
 	m := cpress(selectKey(t, configChat(knownRows()...), "tend.daemon"), ckey("enter"))
 	if strings.Contains(ansi.Strip(screen(m)), "space check") {
 		t.Fatal("a picker has nothing to check")

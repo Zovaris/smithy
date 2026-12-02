@@ -3,6 +3,7 @@ package hold
 import "testing"
 
 func TestHoldOnlyWhenTrueOrReason(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		hold any
 		want string

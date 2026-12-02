@@ -47,6 +47,7 @@ func argAfter(a []string, flag string) string {
 }
 
 func TestInjectClaude(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	in, err := Inject("claude", testKit(t), dir, env(nil))
 	if err != nil {
@@ -73,6 +74,7 @@ func TestInjectClaude(t *testing.T) {
 }
 
 func TestInjectCodex(t *testing.T) {
+	t.Parallel()
 	dir, src := t.TempDir(), t.TempDir()
 	os.WriteFile(filepath.Join(src, "auth.json"), []byte("{}"), 0o600)
 	in, err := Inject("codex", testKit(t), dir, env(map[string]string{"CODEX_HOME": src}))
@@ -107,6 +109,7 @@ func TestInjectCodex(t *testing.T) {
 }
 
 func TestInjectOpenCode(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	in, err := Inject("opencode", testKit(t), dir, env(nil))
 	if err != nil {
@@ -131,6 +134,7 @@ func TestInjectOpenCode(t *testing.T) {
 }
 
 func TestInjectPi(t *testing.T) {
+	t.Parallel()
 	k := testKit(t)
 	in, err := Inject("pi", k, t.TempDir(), env(nil))
 	if err != nil {
@@ -143,6 +147,7 @@ func TestInjectPi(t *testing.T) {
 }
 
 func TestInjectOthersReportEverything(t *testing.T) {
+	t.Parallel()
 	for _, cli := range []string{"cursor", "dsh", "agy", "copilot", "grok", "custom"} {
 		in, err := Inject(cli, testKit(t), t.TempDir(), env(nil))
 		if err != nil || len(in.Args)+len(in.Env) != 0 || !reflect.DeepEqual(in.Unsupported, []string{"mcp", "settings", "skills", "system-prompt"}) {
@@ -156,6 +161,7 @@ func TestInjectOthersReportEverything(t *testing.T) {
 }
 
 func TestInjectRejectsBadNames(t *testing.T) {
+	t.Parallel()
 	k := Kit{MCP: map[string]MCPServer{"a]\nx": {Command: "c"}}}
 	if _, err := Inject("codex", k, t.TempDir(), env(nil)); err == nil {
 		t.Fatal("unsafe server name accepted")
@@ -166,6 +172,7 @@ func TestInjectRejectsBadNames(t *testing.T) {
 }
 
 func TestBuildAppliesInjection(t *testing.T) {
+	t.Parallel()
 	o := Options{Inject: &Injection{Args: []string{"--strict-mcp-config"}, Env: []string{"CODEX_HOME=/k"}}}
 	s, _ := Build("claude", o, "P", []string{"--x"}, "", env(nil))
 	if !slices.Contains(s.Argv, "--strict-mcp-config") || s.Argv[len(s.Argv)-1] != "--x" {
@@ -181,6 +188,7 @@ func TestBuildAppliesInjection(t *testing.T) {
 }
 
 func TestPoolGetenvPrefersPoolAccount(t *testing.T) {
+	t.Parallel()
 	g := PoolGetenv(Options{PoolEnv: []string{"CODEX_HOME=/pool/b"}}, env(map[string]string{"CODEX_HOME": "/default", "X": "1"}))
 	if g("CODEX_HOME") != "/pool/b" || g("X") != "1" {
 		t.Fatal(g("CODEX_HOME"), g("X"))
@@ -188,6 +196,7 @@ func TestPoolGetenvPrefersPoolAccount(t *testing.T) {
 }
 
 func TestMergeSettingsReadsKitFile(t *testing.T) {
+	t.Parallel()
 	p := filepath.Join(t.TempDir(), "s.json")
 	os.WriteFile(p, []byte(`{"model":"x","sandbox":1}`), 0o600)
 	var m map[string]any
@@ -435,6 +444,7 @@ func TestClaudeRemoteMCPFiltersOnlySelectedTools(t *testing.T) {
 }
 
 func TestCodexExternalMCPAllowlist(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	k := Kit{MCP: map[string]MCPServer{
 		"local":  {Command: "/bin/smithy", Tools: []string{"selected"}},
@@ -486,6 +496,7 @@ func TestRunKitInjectsMemoryBlock(t *testing.T) {
 }
 
 func TestBuildMergesClaudeSystemPrompts(t *testing.T) {
+	t.Parallel()
 	in := &Injection{Args: []string{"--append-system-prompt", "MEMORY"}}
 	s, err := Build("claude", Options{Inject: in}, "", []string{"--append-system-prompt", "SMITHY"}, "", func(string) string { return "" })
 	if err != nil {

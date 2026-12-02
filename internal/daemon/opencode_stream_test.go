@@ -15,6 +15,7 @@ import (
 // testdata/opencode-stream.jsonl is a recorded `opencode run --format json` turn: a read, a
 // shell call, then the answer.
 func TestOpencodeStreamReportsToolsOnceAndOneReply(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile("testdata/opencode-stream.jsonl")
 	if err != nil {
 		t.Fatal(err)
@@ -40,6 +41,7 @@ func TestOpencodeStreamReportsToolsOnceAndOneReply(t *testing.T) {
 }
 
 func TestOpencodeStreamKeepsTheErrorEvent(t *testing.T) {
+	t.Parallel()
 	o, r := &opencodeStream{}, &streamEmit{}
 	l := `{"type":"error","error":{"type":"provider.free-limit","message":"Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.","status":429}}`
 	if !o.line([]byte(l), r) {
@@ -51,6 +53,7 @@ func TestOpencodeStreamKeepsTheErrorEvent(t *testing.T) {
 }
 
 func TestTurnErrorNamesTheRealCauseOnce(t *testing.T) {
+	t.Parallel()
 	stderr := "smithy agent: opencode has no effort flag; it runs at its own default (AGENT_EFFORT=medium is set)\nsmithy agent: pool: none\n"
 	if got := turnError(stderr, "Free usage limit reached.", errors.New("exit status 1")).Error(); got != "smithy agent: Free usage limit reached." {
 		t.Errorf("stream error first: %q", got)
@@ -66,6 +69,7 @@ func TestTurnErrorNamesTheRealCauseOnce(t *testing.T) {
 // testdata/opencode-free-limit.jsonl is the line `opencode run --format json` prints on stdout when
 // the free usage limit is hit; the failed turn must name it, with when to retry.
 func TestOpencodeFreeLimitFixtureIsTheTurnError(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile("testdata/opencode-free-limit.jsonl")
 	if err != nil {
 		t.Fatal(err)
@@ -84,6 +88,7 @@ func TestOpencodeFreeLimitFixtureIsTheTurnError(t *testing.T) {
 }
 
 func TestOpencodeTurnWithAnErrorEventFailsWithItsMessage(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "fake")
 	src, _ := filepath.Abs("testdata/opencode-free-limit.jsonl")
@@ -99,6 +104,7 @@ func TestOpencodeTurnWithAnErrorEventFailsWithItsMessage(t *testing.T) {
 }
 
 func TestOpencodeStreamContextAndKnownZeroCache(t *testing.T) {
+	t.Parallel()
 	o, r := &opencodeStream{}, &streamEmit{}
 	o.line([]byte(`{"type":"step_finish","part":{"tokens":{"input":9471,"output":76,"reasoning":0,"cache":{"read":0,"write":0}}}}`), r)
 	if rate, ok := o.usage.CacheHitRate(); !ok || rate != 0 {

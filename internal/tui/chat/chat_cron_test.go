@@ -49,6 +49,7 @@ func scheduledFake() *fakeFlows {
 }
 
 func TestScheduledPanelListsRunsAndPauses(t *testing.T) {
+	t.Parallel()
 	f := scheduledFake()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
@@ -76,6 +77,7 @@ func TestScheduledPanelListsRunsAndPauses(t *testing.T) {
 }
 
 func TestScheduledTemplateToTask(t *testing.T) {
+	t.Parallel()
 	f := scheduledFake()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
@@ -103,6 +105,7 @@ func TestScheduledTemplateToTask(t *testing.T) {
 }
 
 func TestRunPromptAndTemplate(t *testing.T) {
+	t.Parallel()
 	f := scheduledFake()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48

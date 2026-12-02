@@ -40,6 +40,7 @@ func stackMap(lines []Line) map[string]string {
 }
 
 func TestStack(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		files map[string]string
@@ -139,6 +140,7 @@ func TestStack(t *testing.T) {
 }
 
 func TestStackBase(t *testing.T) {
+	t.Parallel()
 	remote := t.TempDir()
 	testkit.Git(t, remote, "init", "-q", "--bare")
 	dir := newRepo(t)
@@ -151,6 +153,7 @@ func TestStackBase(t *testing.T) {
 }
 
 func TestSource(t *testing.T) {
+	t.Parallel()
 	in := []string{
 		"src/a.ts", "src/a.ts", "src/b.test.ts", "src/c.py", "src/test_c.py", "pkg/x_test.go", "pkg/x.go",
 		"tests/t.ts", "lib/__tests__/q.js", "dist/o.js", "build/o.js", "gen/generated/g.go", "types/x.d.ts",
@@ -338,6 +341,7 @@ func TestTaskDirOutsideRepo(t *testing.T) {
 }
 
 func TestStackRepoOverride(t *testing.T) {
+	t.Parallel()
 	d := t.TempDir()
 	os.MkdirAll(filepath.Join(d, ".smithy"), 0o755)
 	os.WriteFile(filepath.Join(d, ".smithy", "config.json"), []byte(`{"stack":{"test":"claude plugin test mods/*"}}`), 0o644)
@@ -349,6 +353,7 @@ func TestStackRepoOverride(t *testing.T) {
 }
 
 func TestStackIgnoresABranchsOwnOverride(t *testing.T) {
+	t.Parallel()
 	d := t.TempDir()
 	run := func(args ...string) {
 		c := exec.Command("git", append([]string{"-C", d, "-c", "user.email=a@b", "-c", "user.name=a"}, args...)...)

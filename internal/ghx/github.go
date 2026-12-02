@@ -53,7 +53,7 @@ func TokenVar() string {
 // A signed-out gh with a token set uses the API.
 func Mode() string {
 	if _, err := lookPath("gh"); err == nil {
-		if token() == "" || exec.Command("gh", "auth", "status").Run() == nil {
+		if token() == "" || Authed() {
 			return "gh"
 		}
 	}

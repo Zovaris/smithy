@@ -30,6 +30,7 @@ func server(t *testing.T, status int, body string, got *map[string]any) *httptes
 }
 
 func TestSpanAsk(t *testing.T) {
+	t.Parallel()
 	var req map[string]any
 	s := server(t, 200, `{"model":"span-01-free","results":[{"id":"q1","p_present":0.9,"p_absent":0.1},{"id":"q2","p_present":0.2}]}`, &req)
 	c := &Client{URL: s.URL + "/api/v1/scores", Model: "span-01-free", Key: "k", Timeout: time.Second}
@@ -46,6 +47,7 @@ func TestSpanAsk(t *testing.T) {
 }
 
 func TestSystemOneAsk(t *testing.T) {
+	t.Parallel()
 	var req map[string]any
 	s := server(t, 200, `{"answers":{"q1":{"type":"noul","noul":0.1},"q2":{"type":"noul","noul":0.7}}}`, &req)
 	c := &Client{URL: s.URL + "/v1/systemone", Model: "kev-latest", Key: "k", Timeout: time.Second}
@@ -63,6 +65,7 @@ func TestSystemOneAsk(t *testing.T) {
 }
 
 func TestAskFailsOnErrorStatusAndMissingAnswer(t *testing.T) {
+	t.Parallel()
 	s := server(t, 402, `{"detail":"needs credits"}`, nil)
 	c := &Client{URL: s.URL + "/scores", Key: "k", Timeout: time.Second}
 	if _, err := c.Ask("x", impactQs); err == nil || !strings.Contains(err.Error(), "credits") {
@@ -76,6 +79,7 @@ func TestAskFailsOnErrorStatusAndMissingAnswer(t *testing.T) {
 }
 
 func TestAskTimesOut(t *testing.T) {
+	t.Parallel()
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { time.Sleep(300 * time.Millisecond) }))
 	defer s.Close()
 	c := &Client{URL: s.URL + "/scores", Key: "k", Timeout: 50 * time.Millisecond}
@@ -85,6 +89,7 @@ func TestAskTimesOut(t *testing.T) {
 }
 
 func TestImpactNeverBelowThresholds(t *testing.T) {
+	t.Parallel()
 	cases := map[string]map[string]float64{
 		"low":    {"q1": 0.1, "q2": 0.4},
 		"medium": {"q1": 0.49, "q2": 0.5},
@@ -98,6 +103,7 @@ func TestImpactNeverBelowThresholds(t *testing.T) {
 }
 
 func TestRulesReadsBulletsDedupedAndCapped(t *testing.T) {
+	t.Parallel()
 	d := t.TempDir()
 	f := filepath.Join(d, "S.md")
 	os.WriteFile(f, []byte("# Standards\n- Go standard library only.\n- short\n* Never skip a failing test.\n- Go standard library only.\ntext\n"), 0o644)

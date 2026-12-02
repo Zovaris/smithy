@@ -6,6 +6,7 @@ import (
 )
 
 func TestSecretFindsChatBotTokens(t *testing.T) {
+	t.Parallel()
 	for _, s := range []string{
 		"use 123456789:" + strings.Repeat("A", 35) + " as the bot",
 		"xapp-1-" + strings.Repeat("B", 20),

@@ -9,6 +9,7 @@ import (
 // Every --flag a command's usage documents must be accepted by its flag table (or a
 // subcommand's), else entry rejects it as "unknown option".
 func TestUsageFlagsAccepted(t *testing.T) {
+	t.Parallel()
 	re := regexp.MustCompile(`(?:^|[\s\[(|,` + "`" + `])(--[a-z][a-z0-9-]*)`)
 	for name, c := range commands {
 		known := map[string]bool{"--help": true}

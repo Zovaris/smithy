@@ -8,6 +8,7 @@ import (
 )
 
 func TestStackBaseWithoutOriginHead(t *testing.T) {
+	t.Parallel()
 	remote := t.TempDir()
 	testkit.Git(t, remote, "init", "-q", "--bare")
 	dir := newRepo(t)
@@ -19,6 +20,7 @@ func TestStackBaseWithoutOriginHead(t *testing.T) {
 }
 
 func TestStackGoTestSkipsCache(t *testing.T) {
+	t.Parallel()
 	dir := newRepo(t)
 	write(t, filepath.Join(dir, "go.mod"), "module x\n")
 	if got := stackMap(Stack(dir))["test"]; got != "go test -count=1 ./..." {

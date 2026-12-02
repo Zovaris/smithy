@@ -83,6 +83,7 @@ func TestWorkflowAndScheduleCLI(t *testing.T) {
 }
 
 func TestCronAddPromptInPlainWords(t *testing.T) {
+	t.Parallel()
 	st := workflow.Store{Dir: t.TempDir()}
 	out, e, code := cli(t, schedMain, st, "add", "brief", "--prompt", "Sum up my PRs", "--when", "weekdays at 7:30", "--dir", "/repo", "--model", "haiku")
 	if code != 0 || !strings.Contains(out, "weekdays at 07:30") {

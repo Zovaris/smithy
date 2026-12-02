@@ -11,6 +11,7 @@ import (
 )
 
 func TestTaskSetCoversEveryKind(t *testing.T) {
+	t.Parallel()
 	ts, err := Tasks()
 	if err != nil {
 		t.Fatal(err)
@@ -60,6 +61,7 @@ func TestEveryOracleFailsThenPassesWithSolution(t *testing.T) {
 }
 
 func TestOracleRestoresTheTests(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := Prepare("bug-sum-last", dir); err != nil {
 		t.Fatal(err)
@@ -71,6 +73,7 @@ func TestOracleRestoresTheTests(t *testing.T) {
 }
 
 func TestRunRecordsPassRateTimeTokensAndCost(t *testing.T) {
+	t.Parallel()
 	out := t.TempDir()
 	cost := 0.25
 	var dirs []string
@@ -108,6 +111,7 @@ func TestRunRecordsPassRateTimeTokensAndCost(t *testing.T) {
 }
 
 func TestRunRefusesUnknownTaskAndAPIAgent(t *testing.T) {
+	t.Parallel()
 	nop := func(Task, string, string, string) error { return nil }
 	if _, err := Run(Options{Agent: "claude", Tasks: []string{"nope"}, Out: t.TempDir()}, nop); err == nil {
 		t.Fatal("unknown task accepted")
@@ -124,6 +128,7 @@ func TestRunRefusesUnknownTaskAndAPIAgent(t *testing.T) {
 }
 
 func TestMainListsTasks(t *testing.T) {
+	t.Parallel()
 	if code := Main([]string{"list"}); code != 0 {
 		t.Fatalf("list exit %d", code)
 	}

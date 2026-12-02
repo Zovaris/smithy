@@ -17,6 +17,7 @@ func newPairing(t *testing.T) (*Pairing, *time.Time) {
 }
 
 func TestPairCodeIsOneTimeAndShortLived(t *testing.T) {
+	t.Parallel()
 	p, now := newPairing(t)
 	code, exp := p.NewCode()
 	if len(code) != 9 || code[4] != '-' || exp.Sub(*now) != PairTTL {
@@ -48,6 +49,7 @@ func TestPairCodeIsOneTimeAndShortLived(t *testing.T) {
 }
 
 func TestPairFailuresLockOutPerAddress(t *testing.T) {
+	t.Parallel()
 	p, now := newPairing(t)
 	code, _ := p.NewCode()
 	for i := 0; i < PairMaxFails; i++ {
@@ -76,6 +78,7 @@ func TestPairFailuresLockOutPerAddress(t *testing.T) {
 }
 
 func TestPairDevicesAndRevoke(t *testing.T) {
+	t.Parallel()
 	p, _ := newPairing(t)
 	c, _ := p.NewCode()
 	tok, _ := p.Redeem(c, "phone")
@@ -99,6 +102,7 @@ func TestPairDevicesAndRevoke(t *testing.T) {
 }
 
 func TestCheckRemoteListen(t *testing.T) {
+	t.Parallel()
 	for _, ok := range []string{"100.64.0.1:7478", "100.127.255.254:7478", "[fd7a:115c:a1e0::1]:7478"} {
 		if err := CheckRemoteListen(ok); err != nil {
 			t.Fatalf("%s: %v", ok, err)

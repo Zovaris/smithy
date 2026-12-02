@@ -34,6 +34,7 @@ func welcomeScene(f *fakeSetup) chatView {
 }
 
 func TestFirstRunOpensTheFullScreenWelcome(t *testing.T) {
+	t.Parallel()
 	m := welcomeScene(firstRunSetup())
 	if m.overlay != overlayWelcome || !m.animating() {
 		t.Fatalf("first run opens the animated welcome: overlay %v, animating %v", m.overlay, m.animating())
@@ -50,6 +51,7 @@ func TestFirstRunOpensTheFullScreenWelcome(t *testing.T) {
 }
 
 func TestWelcomeWalksAgentsModelKeysNotifications(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	m := welcomeScene(f)
 	m = sendKey(m, ckey("enter"))
@@ -78,6 +80,7 @@ func TestWelcomeWalksAgentsModelKeysNotifications(t *testing.T) {
 }
 
 func TestWelcomeEscIsLater(t *testing.T) {
+	t.Parallel()
 	m := sendKey(welcomeScene(firstRunSetup()), ckey("esc"))
 	if m.overlay != overlayNone || m.welcome != welcomeOff {
 		t.Fatalf("esc on the welcome closes it: %v", m.overlay)
@@ -85,6 +88,7 @@ func TestWelcomeEscIsLater(t *testing.T) {
 }
 
 func TestTypedCommandOnFirstRunGoesToTheChat(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	m := welcomeScene(f)
 	m = sendKey(typeIn(m, "/set linear.team ENG"), ckey("enter"))
@@ -98,6 +102,7 @@ func TestTypedCommandOnFirstRunGoesToTheChat(t *testing.T) {
 }
 
 func TestFirstRunWaitsWhileTheUserTypes(t *testing.T) {
+	t.Parallel()
 	m := newChatScene()
 	m.pending = nil
 	m.setup, m.cfg = firstRunSetup(), &welcomeSettings{}
@@ -109,6 +114,7 @@ func TestFirstRunWaitsWhileTheUserTypes(t *testing.T) {
 }
 
 func TestWelcomeFlagOpensIt(t *testing.T) {
+	t.Parallel()
 	a, err := parseChatArgs([]string{"--welcome"})
 	if err != nil || !a.welcome {
 		t.Fatalf("--welcome: %+v %v", a, err)
@@ -136,6 +142,7 @@ func rgb(c interface{ RGBA() (r, g, b, a uint32) }) string {
 }
 
 func TestWelcomeShowsTheLitFlameInEveryTheme(t *testing.T) {
+	t.Parallel()
 	for _, name := range kit.Themes {
 		m := litWelcome(name)
 		lit := false
@@ -151,6 +158,7 @@ func TestWelcomeShowsTheLitFlameInEveryTheme(t *testing.T) {
 }
 
 func TestSplashAndWelcomeShareTheFlame(t *testing.T) {
+	t.Parallel()
 	th := kit.NamedTheme("frost", true, colorprofile.TrueColor, true)
 	a := flameField(th, flameScene{s: kit.BigPlate, rise: 1, fade: 1}, 60, 20)
 	b := flameField(th, flameScene{s: kit.BigPlate, rise: 0, fade: 1}, 60, 20)
@@ -160,6 +168,7 @@ func TestSplashAndWelcomeShareTheFlame(t *testing.T) {
 }
 
 func TestWelcomeFlameHoldsStillUnderReducedMotion(t *testing.T) {
+	t.Parallel()
 	m := litWelcome("steel")
 	m.still = true
 	a := strings.Join(m.welcomeView(m.width, m.height), "\n")
