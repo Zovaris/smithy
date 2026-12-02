@@ -91,8 +91,12 @@ func (m chatView) usageBox(screen []string, w, h int) []string {
 	bw := max(min(120, w-6), min(w, 40))
 	bg := on(t.Raised)
 	row := func(s string) string { return fill(bg, bw, s) }
-	title := t.Fg(t.Surface).Bold(true).Render(" Usage") + t.Fg(t.Surface).Render("   tokens and spend from the events log")
-	out := []string{fill(on(t.Accent), bw, spread(title, t.Fg(t.Surface).Render("esc  "), bw)), row("")}
+	top := t.Fg(t.Accent).Inherit(bg).Render(strings.Repeat("▄", bw))
+	if t.Plain || !t.G.Unicode {
+		top = row("")
+	}
+	title := "  " + t.Fg(t.Strong).Bold(true).Render("Usage") + t.Fg(t.Muted).Render("   tokens and spend from the events log")
+	out := []string{top, fill(on(t.Focus), bw, spread(title, t.Fg(t.Dim).Render("esc")+"  ", bw)), row("")}
 	chips := "  "
 	for i, p := range usagePeriods {
 		if i == m.pal.sel {
