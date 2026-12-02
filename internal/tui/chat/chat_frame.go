@@ -593,15 +593,4 @@ func (m chatView) spinRow(w int) string {
 
 // fill lays s on st's background w cells wide, cut to fit. Unlike Style.Width it keeps the
 // background behind text that carries its own styles: every reset inside s re-applies it.
-func fill(st lipgloss.Style, w int, s string) string {
-	s = ansi.Truncate(s, w, "")
-	pad := strings.Repeat(" ", max(w-ansi.StringWidth(s), 0))
-	c := st.GetBackground()
-	if _, none := c.(lipgloss.NoColor); none {
-		return s + pad
-	}
-	r, g, b, _ := c.RGBA()
-	on := fmt.Sprintf("\x1b[48;2;%d;%d;%dm", r>>8, g>>8, b>>8)
-	s = strings.ReplaceAll(strings.ReplaceAll(s, "\x1b[0m", "\x1b[m"), "\x1b[m", "\x1b[m"+on)
-	return on + s + pad + "\x1b[m"
-}
+func fill(st lipgloss.Style, w int, s string) string { return kit.Fill(st, w, s) }
