@@ -51,7 +51,7 @@ Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list be
   grok        grok --always-approve -p (xAI Grok Build; no auto-approve when read-only)
   cursor      agent -p --force (Cursor CLI)
   pi          pi -p (--tools read when read-only)
-  dsh         dsh headless --approval-policy never (DeepSeek Harness; --model [provider/]model goes in as a --patch layer)
+  dsh         dsh headless --approval-policy never (DeepSeek Harness; model via a profile patch)
 AGENT_PROTOCOL=acp drives the CLI over the Agent Client Protocol instead: agy acp, copilot --acp,
   grok agent stdio, opencode acp, or an AGENT_CMD that speaks ACP. The prompt goes over the protocol; the answer goes
   to the log; finished tool calls and permission answers become events (tool, permission); usage
