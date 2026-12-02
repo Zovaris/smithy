@@ -146,5 +146,12 @@ export function run(a: string, arg: string, ctx: Ctx): void {
   else if (a === "settings" || a === "config") go({ name: "setup" });
   else if (a === "agents" || a === "board" || a === "decisions" || a === "bench" || a === "workflows" || a === "schedules" || a === "memory") go({ name: a });
   else if (a === "run") go({ name: "workflows" });
+  else if (a === "tasks") {
+    const t = document.getElementById("tasks");
+    if (t) {
+      t.scrollIntoView({ block: "nearest" });
+      t.focus();
+    } else setNote("no background tasks yet: !&cmd starts one");
+  }
 }
 

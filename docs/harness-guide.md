@@ -47,7 +47,9 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `pgup` `pgdn`, `ctrl+u` `ctrl+d`, wheel | scroll; `home` and `end` jump |
 | click | open a tool block or a folded line |
 | `1`-`9`, arrows, `enter` | answer the question card; `space` picks several, `esc` later |
-| `!cmd` | run a shell command in the session folder |
+| `!cmd` | run a shell command in the session folder; still running after 30s (`shell.background_after`), it moves to a background task |
+| `!&cmd` | run it as a background task right away |
+| `ctrl+t` | background tasks (`/tasks`): output, `x` stops one |
 | `ctrl+v` | attach a clipboard image |
 | `esc` | clear the input or close a modal |
 | `?` | every key and command |

@@ -335,6 +335,43 @@ type ShellRun struct {
 	TookMS int64       `json:"took_ms"`
 	Lines  []ShellLine `json:"lines"`
 	Cut    bool        `json:"cut,omitempty"`
+	// Running is the answer for a command that went to the background: ID is its job's; the
+	// session_shell event with the same ID brings the run when it ends.
+	Running bool `json:"running,omitempty"`
+	// Bg is a run that finished in the background.
+	Bg bool `json:"bg,omitempty"`
+}
+
+// Job states.
+const (
+	JobRunning = "running"
+	JobDone    = "done"
+	JobFailed  = "failed"
+	JobStopped = "stopped"
+)
+
+// Job is a command the daemon runs in the background: a `!cmd` sent there (or auto-backgrounded
+// past shell.background_after) or a long agent command. GET /v1/jobs lists them without Lines;
+// the live topic "jobs" carries each change and "job/<id>" its output.
+type Job struct {
+	ID      string      `json:"id"`
+	Session string      `json:"session,omitempty"`
+	Agent   bool        `json:"agent,omitempty"`
+	Cmd     string      `json:"cmd"`
+	Dir     string      `json:"dir,omitempty"`
+	State   string      `json:"state"`
+	Code    int         `json:"code"`
+	Err     string      `json:"error,omitempty"`
+	Started int64       `json:"started"`
+	TookMS  int64       `json:"took_ms"`
+	Lines   []ShellLine `json:"lines,omitempty"`
+	Cut     bool        `json:"cut,omitempty"`
+}
+
+// JobOutput is a job's output on its live topic: new lines as they are printed, or (a snapshot)
+// all it keeps.
+type JobOutput struct {
+	Lines []ShellLine `json:"lines"`
 }
 
 // ShellMaxLines and ShellMaxBytes cap what a `!cmd` keeps, half from the start, half from the end.
