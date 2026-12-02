@@ -37,7 +37,6 @@ part above `### Details`.
 
 ### Details
 
-- No `init()` registries: `cmd/smithy` fills its command table in `registerAll()` (called first in `main`, and in the test `TestMain`), `board.RegisterSource` and `linear.RegisterSource` add the auto sources from there, and `workflow.Examples` is one literal. `layout`'s test-binary home redirect keeps its `init`, since it must run before any test changes `$HOME`. No behaviour change.
 - `daemon.Server` loses its bench fields and helpers to `benchRun` (the one web run, behind its own lock; the start event no longer reads it unlocked) and `benchRuns` (log, ids, outcome of a bench dir). `chatView`'s per-session send queue is a `sendQueues` type with `add` and `take`. No behaviour change.
 - Tests: 964 tests that set no environment, working directory or package variable now call `t.Parallel()`. `auto.Server` holds its smithy binary, sandbox check and stop waits as fields (no package seams) and counts its cycle goroutines, which fixes a `TestRunStopsAfterTheCycleCap` temp-dir cleanup race; the guard config tests get their own smithy home, so `go test -count=3` passes. `go test -race -count=3 ./...` on 8 cores: 189 s before and after (CPU-bound across packages); `cmd/smithy` 123 s to 73 s. The rest of the package state (`ghx`, `warden`, `tui/stats` seams, `$SMITHY_HOME`) stays for later.
 - Code mode reports "time limit reached" when the limit runs out while the QuickJS runtime is still starting, not a raw wazero error.
@@ -79,6 +78,7 @@ part above `### Details`.
 - Bench without polling (TK-125): a web-started bench run pushes the `bench` topic when it starts, when its log grows (checked on the daemon every 2 s, only while it runs) and when it ends. The Bench page reloads on it instead of every 3 s.
 - Server switcher without polling (TK-125): the daemon probes the saved servers every 30 s, only while a page follows the `servers` topic, and pushes it when a status changed. That is one probe per daemon instead of one per tab every 30 s.
 - `TestChatView10kFast` checks transcript virtualization by allocations per frame (10k messages vs 100) instead of a wall-clock limit that failed under machine load; `BenchmarkChatView10k` keeps the real time. The chat tests run with timers off (frame, splash and clock ticks, cursor blink), so their command runner waits up to 2 s for a command instead of dropping any that took over 100 ms (which raced under load); the package runs in about 1.4 s instead of 13 s.
+- No `init()` registries: `cmd/smithy` fills its command table in `registerAll()` (called first in `main`, and in the test `TestMain`), `board.RegisterSource` and `linear.RegisterSource` add the auto sources from there, and `workflow.Examples` is one literal. `layout`'s test-binary home redirect keeps its `init`, since it must run before any test changes `$HOME`. No behaviour change.
 
 ## v0.26.0 — 2026-12-01
 
