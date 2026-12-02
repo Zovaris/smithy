@@ -48,6 +48,7 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   GET  /v1/events?since=<seq>    SSE of every event after seq; resumes with Last-Event-ID
   GET  /v1/live                  WebSocket live channel (ADR 0018): topic "events" = /v1/events; ?token= for browsers
   POST /v1/hooks/github, /v1/hooks/linear   signed webhooks (secrets github_webhook, linear_webhook) published to gh/<repo>, linear/<team>
+  GET  /v1/metrics               requests per route and live channel counters since start (this machine's token)
   POST /v1/decisions             {"id","answer"}: the first answer wins (200); later ones get
                                  the recorded outcome (409)
   GET  /v1/guard                 the command and fetch guard lists and the suggested fetch allowlist
