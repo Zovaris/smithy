@@ -41,7 +41,7 @@ Keys: enter send; pgup/pgdn, wheel or ctrl+u/ctrl+d scroll; home/end top/bottom;
 to open it; ctrl+o cycles minimal / expandable / verbose; tab agents; ctrl+k palette; a
 question waiting on you opens as a card (a number, arrows and enter, or your own words; esc for later);
 / opens every command, /name or $name runs an installed skill, @ a file, ? then enter help; !cmd runs a shell
-command in the session folder; ctrl+v attaches a clipboard image; esc clears the input; ctrl+c quits.
+command in the session folder (!&cmd in the background; ctrl+t lists the tasks); ctrl+v attaches a clipboard image; esc clears the input; ctrl+c quits.
   url           default: the local daemon (token from ~/.smithy/daemon.token), started in the
                 background when none runs; it outlives the chat and exits after daemon.idle_exit
                 (default 30m) with no clients and no running work, or on smithy stop. A
@@ -119,6 +119,7 @@ type chatView struct {
 	opener       func(string) error // opens a URL; nil: the default browser
 	mcp          mcpPanel
 	queue        queuePanel          // /queue state
+	jobs         jobsPanel           // /tasks state
 	mem          memoryPanel         // /memory state
 	queues       map[string][]string // messages typed during a session's turn, sent in order when it ends
 	qEdit        bool                // the input holds a queued message taken back with up
@@ -584,6 +585,13 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case clockMsg:
 		return m, tea.Batch(clockTick(), m.loadTend())
+	case jobsMsg:
+		return m.jobsLoaded(msg)
+	case jobsTickMsg:
+		if msg.seq != m.jobs.seq || m.overlay != overlayJobs {
+			return m, nil
+		}
+		return m, m.loadJobs()
 	case tendStateMsg:
 		m.tendMode, m.tendPRs = msg.l.Mode, len(msg.l.PRs)
 		return m, nil
@@ -829,8 +837,11 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if strings.HasPrefix(t, "/") {
 				return m.command(t)
 			}
+			if strings.HasPrefix(t, "!&") {
+				return m.bang(strings.TrimSpace(t[2:]), true)
+			}
 			if strings.HasPrefix(t, "!") {
-				return m.bang(strings.TrimSpace(t[1:]))
+				return m.bang(strings.TrimSpace(t[1:]), false)
 			}
 			if name, arg, _ := strings.Cut(t, " "); strings.HasPrefix(name, "$") {
 				if p := m.skillPrompt(name[1:], strings.TrimSpace(arg)); p != "" {
@@ -1148,6 +1159,8 @@ func (m chatView) View() tea.View {
 		out = m.mcpBox(out, w, m.height)
 	case overlayQueue:
 		out = m.queueBox(out, w, m.height)
+	case overlayJobs:
+		out = m.jobsBox(out, w, m.height)
 	case overlayMemory:
 		out = m.memoryBox(out, w, m.height)
 	case overlayUsage:

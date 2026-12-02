@@ -267,6 +267,7 @@ func foreground(o runOpts) int {
 	api.Version = Version
 	SweepPastes(PasteRoot(), 24*time.Hour)
 	defer api.ClosePastes()
+	defer api.StopJobs()
 	if o.demo {
 		api.Runners = DemoRunner
 		api.Ready = DemoReady
@@ -360,7 +361,10 @@ func foreground(o runOpts) int {
 			}
 			_, _ = api.Append("daemon_up", "", map[string]any{"pid": info.PID, "addr": info.Addr})
 			if o.idle > 0 {
-				busy := func() bool { hb := sv.Heartbeat(); return hb.SessionRunning() || api.WorkflowsScheduled() }
+				busy := func() bool {
+					hb := sv.Heartbeat()
+					return hb.SessionRunning() || api.WorkflowsScheduled() || api.JobsRunning()
+				}
 				go api.WatchIdle(life, o.idle, 15*time.Second, busy, func() {
 					_, _ = api.Append("log", "", map[string]string{"line": fmt.Sprintf("daemon: idle for %s with no clients and no running work; exiting", o.idle)})
 					quit()

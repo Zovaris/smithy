@@ -86,6 +86,9 @@ type Server struct {
 	Pair *Pairing
 	// Servers lists the saved servers the web switcher reaches through this daemon; nil: none.
 	Servers func() ([]RemoteServer, error)
+	// JobAfter is how long a `!cmd` runs in place before it moves to the background (negative:
+	// never); 0: the shell.background_after setting.
+	JobAfter time.Duration
 	// ServersFile is servers.json: the web adds and removes servers there, and lists it when Servers is nil.
 	ServersFile string
 
@@ -107,6 +110,7 @@ type Server struct {
 	clients    atomic.Int64 // open event streams
 	live       liveHub
 	routes     routeCounts
+	jobs       jobs
 	seen       atomic.Int64 // unix nanos of the last API request or stream end
 }
 
@@ -413,6 +417,9 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/servers", sv.addServer)
 	mux.HandleFunc("DELETE /v1/servers/{name}", sv.removeServer)
 	mux.HandleFunc("POST /v1/sessions/{id}/shell", sv.sessionShell)
+	mux.HandleFunc("GET /v1/jobs", sv.listJobs)
+	mux.HandleFunc("GET /v1/jobs/{id}", sv.getJob)
+	mux.HandleFunc("POST /v1/jobs/{id}/stop", sv.stopJob)
 	mux.HandleFunc("POST /v1/images", sv.saveImage)
 	mux.HandleFunc("/v1/servers/{name}/{rest...}", sv.proxyServer)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
