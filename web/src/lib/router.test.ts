@@ -21,6 +21,11 @@ describe("route", () => {
   it("round-trips through href", () => {
     for (const v of [{ name: "session", id: "s-1/x" } as const, { name: "agents" } as const]) expect(route(href(v))).toEqual(v);
   });
+  it("opens Settings from #/settings and its sections", () => {
+    expect(route("#/settings")).toEqual({ name: "setup" });
+    expect(route("#/settings/servers")).toEqual({ name: "setup" });
+    expect(route("#/setup/roles")).toEqual({ name: "setup" });
+  });
   it("lists the pages in shortcut order", () => {
     expect(PAGES.map((p) => p.key)).toEqual(["2", "3", "4", "5", "6", "7", "8", "9"]);
   });

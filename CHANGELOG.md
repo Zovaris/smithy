@@ -33,6 +33,12 @@ part above `### Details`.
 
 ### Fixed
 
+- Settings on the web no longer is one long page: a side list (a section picker on a phone) opens one section at a time, and each has its own link, such as `#/settings/servers`.
+- Settings on the web use toggles, selects and pickers for every fixed value (booleans such as kit.mcp, enums, agents, models, notification kinds); text fields are left only for free values.
+- Model roles on the web: pick an agent, then one of its models (the same list as a new session), or type an entry; the chain shows as ordered chips you can move or remove.
+- The web's Installed per harness table lines its headers up with their columns, and an MCP config error wraps in red instead of stretching the column.
+- Scrolling the web's Settings or sidebar no longer pushes the whole app up out of the window.
+- The web composer's send button is the same height as the chips next to it.
 - `smithy pool list` counts runs for OpenCode and every other harness, not only CLIs that report usage: each pooled run now writes a `run` event.
 - An open question in a chat shows its card again after a reload, not only in the side panel.
 - Web: text fields and selects keep one 32 px height on every page, and toolbar buttons and chips keep one 28 px height.
@@ -43,6 +49,7 @@ part above `### Details`.
 
 ### Details
 
+- web Settings: `screens/setup.tsx` is a shell over sections (`lib/settingsnav.ts`: `groupOf` uses the daemon's `group` when a settings row has one, else the key prefix); Sephiro Tabs (vertical) on wide screens and a Select under 760 px; `/v1/settings` lists of a fixed vocabulary (notify.kinds, connect.*.kinds, auto.sources, linear.states, watch.events) use a multi Combobox; `config.KindOf` reports `kit.mcp` as bool; `.scroll` is positioned so absolutely placed hidden inputs stay inside it.
 - `internal/roles`: role chains (`roles.<role>`), entry parsing, aliases to the older keys, failover detection (the pool's usage-limit detection plus quota and auth lines of a failed run), custom providers (`provider.<name>.url`, key `provider-<name>` in the auth store; claude only, via `ANTHROPIC_BASE_URL`/`ANTHROPIC_AUTH_TOKEN`). `smithy agent --role <role>`; consult follows `roles.decisions`; the daemon's CLI sessions follow `roles.main` (`Session.Role`, `Session.Provider`; `session_model` may carry `agent`), `/btw` follows `roles.btw`. Each move writes a `session_notice` with `fallback`, a `role_fallback` event and, when all fail, an error naming every entry. `SMITHY_FAKE_LIMIT` fakes a limit per agent. ADR 0019.
 - Command argument hints: `argHints` in `internal/tui/chat/chat_popup.go` and `ARGS` in `web/src/lib/args.ts`, kept equal by a web test that reads the Go file. `argNeeded` / `NEED` list the commands Enter waits on (`/btw`, and `/answer` on the web). The web draws the chip in a mirror over the textarea from a lazy chunk, so the first load does not grow (35,306 of 35,328 bytes).
 - `context.Context` is passed as the first argument, not kept in structs: `apiloop.Tools.Permit(ctx, call)`, `auto.ServeMainHooks(ctx, …)` (the `Hooks.Ctx` field is gone) and the daemon's `foreground`. `daemon.Server.Ctx` stays as the daemon's lifetime (ADR 0016). No behaviour change.

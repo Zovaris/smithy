@@ -1,11 +1,47 @@
 .pick { display: flex; flex-direction: column; gap: 8px; min-width: min(420px, 80vw); }
 .pick .sph-section-header { margin-top: 8px; }
-.sph-settings .c { display: flex; gap: 6px; align-items: center; }
+.sph-settings .c { display: flex; gap: 6px; align-items: center; justify-content: flex-end; min-width: 0; }
+.sph-settings .c .sph-select, .sph-settings .c .sph-combobox { min-width: 180px; max-width: 280px; }
 .sph-settings .sph-input, .inline .sph-input, .inline .sph-password-field { min-width: 0; width: 220px; }
 .sph-settings .sph-input[type="number"] { width: 90px; }
+.sph-settings .msel { flex: 0 1 280px; }
 .out-block { margin: 0 12px 12px; }
 .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--t-line); }
-@media (max-width: 640px) {
+.inline > .sph-select { width: 160px; }
+
+/* One section at a time: the side list on wide screens, a Select on narrow ones. */
+.set-page { max-width: 1120px; }
+.set-jump { display: none; }
+.set-tabs[data-orientation="vertical"] { align-items: flex-start; gap: 24px; }
+.set-tabs .sph-tabs__list { position: sticky; top: 0; width: 184px; }
+.set-tabs .sph-tabs__panel { flex: 1; min-width: 0; }
+.set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.set-body .sph-section-header { margin: 0; }
+
+/* Harness table: headers sit over their column, counts right-aligned, the MCP column wraps. */
+.harness-table .sph-table th { text-align: start; }
+.harness-table .sph-table :is(th, td)[data-align="end"] { text-align: end; }
+.harness-table td:last-child { white-space: normal; overflow-wrap: anywhere; }
+.harness-table .mcp-err { color: var(--sph-danger); font-size: 12px; line-height: 1.45; }
+
+/* Model roles: the chain as ordered chips, then the agent → model picker. */
+.role { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: 1px solid var(--t-line); }
+.role:first-child { border-top: 0; }
+.role-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chip { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 8px; height: 30px; border: 1px solid var(--t-line-strong); background: var(--t-raised); font-size: 12px; }
+.chip.first { border-color: var(--sph-accent); }
+.chip .n { margin-right: 4px; font-size: 11px; }
+.chip .sph-icon-button { width: 22px; height: 22px; min-height: 0; }
+.role-pick { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; min-width: 0; }
+.role-pick > .sph-select { width: 180px; }
+.role-pick .msel { flex: 1 1 220px; max-width: 360px; }
+
+@media (max-width: 760px) {
+  .set-jump { display: block; }
+  .set-jump .sph-select { width: 100%; }
+  .set-tabs .sph-tabs__list { display: none; }
   .sph-settings__row { flex-wrap: wrap; }
-  .sph-settings .sph-input, .inline .sph-input, .inline .sph-password-field { width: 100%; }
+  .sph-settings .c { justify-content: flex-start; width: 100%; }
+  .sph-settings .sph-input, .inline .sph-input, .inline .sph-password-field, .inline > .sph-select, .role-pick > .sph-select { width: 100%; }
 }

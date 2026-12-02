@@ -26,7 +26,7 @@ export function route(hash: string): View {
     const s = new URLSearchParams(h.split("?")[1] ?? "").get("s");
     return s ? { name: "session", id: s } : { name: "new" };
   }
-  const p = PAGES.find((x) => x.id === name);
+  const p = PAGES.find((x) => x.id === (name == "settings" ? "setup" : name));
   return p ? { name: p.id } : { name: "new" };
 }
 
