@@ -2,26 +2,14 @@
 // doctor, servers) around the config keys grouped by the daemon's `group`, else by key prefix.
 import { controlOf, type Control, type SettingRow } from "./parity";
 
-const PREFIX: Record<string, string> = {
-  session: "Sessions", btw: "Sessions", kit: "Sessions", agent: "Sessions", ask: "Sessions", shell: "Sessions",
-  ui: "Appearance",
-  auto: "Serve", schedule: "Serve", decide: "Serve",
-  tasks: "Tasks", git: "Tasks", stack: "Tasks",
-  warden: "Warden", route: "Warden", pool: "Warden", models: "Warden",
-  watch: "Watch", tend: "Watch", webhooks: "Watch",
-  guard: "Guard",
-  notify: "Notifications", connect: "Notifications",
-  linear: "Linear", board: "Linear",
-  daemon: "Daemon",
-};
-const ORDER = ["Sessions", "Appearance", "Serve", "Tasks", "Warden", "Watch", "Guard", "Notifications", "Linear", "Daemon"];
-// Panels that hold more than keys, so they are listed even with no key in them.
-const PANELS = ["Appearance", "Serve", "Guard", "Notifications"];
+// The daemon's groups (config.Groups), in its order; an older daemon without `group` gets Advanced.
+const ORDER = ["Appearance", "Agent", "Models", "Workflow", "Tend", "Serve", "Notify", "Servers", "Advanced"];
+// Groups that hold a panel besides keys (theme, roles, serve, channels, servers, guard) are always listed.
+const PANELS = ["Appearance", "Models", "Serve", "Notify", "Servers", "Advanced"];
 
 export const slug = (s: string) => s.toLowerCase().replace(/\W+/g, "-");
 
-// groupOf is the one place a key's group is decided: the daemon's group when it sends one.
-export const groupOf = (r: SettingRow) => r.group || PREFIX[r.key.split(".")[0]] || "Other";
+export const groupOf = (r: SettingRow) => r.group || "Advanced";
 
 const own = (r: SettingRow) => !r.key.startsWith("roles.") && !r.key.startsWith("provider.");
 
@@ -45,10 +33,9 @@ const HEAD: Section[] = [
   { id: "agents", label: "Agents" },
   { id: "kit", label: "Session kit" },
   { id: "harnesses", label: "Harnesses" },
-  { id: "roles", label: "Model roles" },
   { id: "keys", label: "API keys" },
 ];
-const TAIL: Section[] = [{ id: "doctor", label: "Doctor" }, { id: "servers", label: "Servers" }];
+const TAIL: Section[] = [{ id: "doctor", label: "Doctor" }];
 
 export function sections(groups: ConfigGroup[]): Section[] {
   const mid: Section[] = groups.map((g) => ({ id: g.id, label: g.label }));

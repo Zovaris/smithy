@@ -11,23 +11,17 @@ describe("settings sections", () => {
     expect(sectionOf("/settings")).toBe("");
     expect(sectionOf("/setup?x=1")).toBe("");
   });
-  it("groups a key by the daemon's group, else by its prefix", () => {
-    expect(groupOf(row("warden.max"))).toBe("Warden");
-    expect(groupOf(row("connect.slack.chat"))).toBe("Notifications");
-    expect(groupOf(row("btw.model"))).toBe("Sessions");
-    expect(groupOf(row("zzz.new"))).toBe("Other");
-    expect(groupOf(row("warden.max", { group: "Batches" }))).toBe("Batches");
+  it("groups a key by the daemon's group, Advanced without one", () => {
+    expect(groupOf(row("warden.max", { group: "Workflow" }))).toBe("Workflow");
+    expect(groupOf(row("zzz.new"))).toBe("Advanced");
   });
   it("leaves roles and providers to the Model roles section", () => {
-    const g = configGroups([row("roles.main"), row("provider.x.url"), row("ui.splash"), row("tasks.location")]);
-    expect(g.map((x) => [x.id, x.rows.map((r) => r.key)])).toEqual([["appearance", ["ui.splash"]], ["tasks", ["tasks.location"]]]);
+    const g = configGroups([row("roles.main", { group: "Models" }), row("provider.x.url", { group: "Models" }), row("tasks.location", { group: "Workflow" }), row("ui.splash", { group: "Appearance" })]);
+    expect(g.map((x) => [x.id, x.rows.map((r) => r.key)])).toEqual([["appearance", ["ui.splash"]], ["workflow", ["tasks.location"]]]);
   });
-  it("lists the fixed sections around the config groups, Servers last", () => {
-    const ids = sections(configGroups([row("warden.max"), row("guard.enabled"), row("ui.theme")])).map((s) => s.id);
-    expect(ids[0]).toBe("agents");
-    expect(ids).toContain("warden");
-    expect(ids.filter((x) => x === "guard" || x === "appearance")).toEqual(["appearance", "guard"]);
-    expect(ids[ids.length - 1]).toBe("servers");
+  it("lists the daemon's groups in its order between the fixed sections", () => {
+    const ids = sections(configGroups([row("warden.max", { group: "Workflow" }), row("guard.enabled", { group: "Advanced" })])).map((s) => s.id);
+    expect(ids).toEqual(["agents", "kit", "harnesses", "keys", "appearance", "models", "workflow", "serve", "notify", "servers", "advanced", "doctor"]);
   });
 });
 

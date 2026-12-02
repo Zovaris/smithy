@@ -78,7 +78,7 @@ function AgentRow({ r, s, open, onOpen, onSaved }: { r: Ready; s: S; open: boole
   );
 }
 
-const NEEDS_TOKEN = new Set(["roles", "keys", "serve", "notifications", "doctor"]);
+const NEEDS_TOKEN = new Set(["models", "keys", "serve", "notify", "doctor"]);
 
 // Settings is first run and the agent/model picker (ctrl+l in the TUI), what goes into every
 // session (smithy's MCP server and skills), what each harness has installed, the guard, model roles,
@@ -186,17 +186,17 @@ export default function Setup() {
         {out && <div role="status" style="margin-top:12px"><CodeBlock code={out} wrap /></div>}
       </div>
     );
-  else if (sec === "roles") body = <Suspense fallback={null}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>;
   else if (sec === "keys") body = <Keys st={st!} onSaved={saved} />;
   else if (sec === "doctor") body = <Doctor />;
-  else if (sec === "servers") body = <Servers onSaved={setMsg} />;
   else
     body = (
       <>
         {sec === "appearance" && <Appearance st={st} onMsg={setMsg} />}
         {sec === "serve" && <Serve st={st!} onSaved={saved} />}
-        {sec === "notifications" && <Channels />}
-        {sec === "guard" && g && (
+        {sec === "notify" && <Channels />}
+        {sec === "models" && <Suspense fallback={null}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
+        {sec === "servers" && <Servers onSaved={setMsg} />}
+        {sec === "advanced" && g && (
           <div class="card">
             <div class="kv"><St s={g.enabled ? "ready" : "idle"} word={g.enabled ? "on" : "off"} /><span>Dangerous-command guard</span><span class="sp" /><span class="mono t3">{g.block.length} blocked · {g.allow.length} allowed</span></div>
             <div class="kv"><span style="width:52px" /><span>Fetch allowlist</span><span class="sp" /><span class="mono t3">{g.fetch_allow.length} hosts · {g.fetch_block.length} blocked</span></div>
