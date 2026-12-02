@@ -287,6 +287,7 @@ func foreground(o runOpts) int {
 	})
 	api.Tend = NewTender()
 	api.Tend.Sources = func() []TendRef { return mergeRefs(TendSources(), api.SessionTendRefs()) }
+	api.Tend.OnTick = api.tendChanged
 	spawn(func() { api.Tend.Run(tctx, 2*time.Minute) })
 	if api.Links == nil {
 		api.Links = NewLinker()
