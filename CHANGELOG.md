@@ -47,6 +47,10 @@ part above `### Details`.
 - Web Settings show each setting by its name ("Goal stops after (turns)") with the config key beside it, the same names as the TUI, and a filter finds a setting by name or key. The theme, Serve, default agent and session kit no longer show twice.
 - Web feedback after saving or importing is a toast in the corner instead of a banner that pushes the page down.
 - Web usability pass: a bigger send and stop button in the composer (one Stop, not two), the /btw pane no longer covers the side panel, the Usage page leads with usage, the palette names the session of each question, and the empty Memory page has one Add and fits a phone.
+- TUI: `/new` while scrolled up in a session no longer crashes the chat.
+- TUI: `/decisions` opens the question waiting on you instead of the sessions list, and the palette shows three waiting items and a "N more waiting" row instead of every one; picking one opens it. Go to now sits right under Actions.
+- TUI: hints and labels are no longer cut when there is room: the `/` menu, settings labels, modals on wide terminals, a split pane's title (it keeps its state) and `smithy stats` empty states.
+- TUI: the header chip reads "sessions N" (it counts sessions), the footer says `? enter` for help, help names ctrl+j for a new line, a skipped workflow run is no longer shown as failed, and the same daemon note in a row shows once with a count (×11).
 - The web app loads about three times less over the network: the daemon now sends its files compressed (first load about 32 KB instead of 114 KB).
 - The web moves again: the sidebar and side panel slide open and closed, page changes are visible, and drawers, dialogs, menus, toasts and the Options disclosure animate as designed. Turn it off with `ui.reduce_motion` or the system's reduce-motion setting.
 - The web's side panel (agents, Tend, cost) shows only beside a session, so other pages get the full width. Tend explains its Off, Watch and Fix modes in one line.

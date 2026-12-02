@@ -57,7 +57,7 @@ var slashCommands = []slashCommand{
 	{"board", "[task dir]", "the task files by status: move, filter by task dir, open a file or its PR"},
 	{"sidebar", "", "show or hide the right sidebar: context, cost and linked PRs"},
 	{"links", "[TK-123|#12|PR url]", "this session's PRs and issues, live; with a ref, link it"},
-	{"decisions", "", "what waits on you: questions and approvals, in the agents panel"},
+	{"decisions", "", "what waits on you: answer each question and approval in turn"},
 	{"bench", "", "the agent bench, in the web UI"},
 	{"automations", "", "workflows and cron; for now it opens /workflows"},
 	{"workflows", "", "workflows: run, watch a run live, steps, history, edit"},
@@ -403,12 +403,12 @@ func (m chatView) popupRows(items []popupItem, w int) []string {
 	t := m.th
 	bg, focus := on(t.Raised), on(t.Focus)
 	bar := railGlyph(t.G.Unicode)
-	lw := 0
-	for _, it := range items {
-		lw = max(lw, ansi.StringWidth(it.label))
-	}
 	room := max(min(len(items), popupMax, m.rows()), 1)
 	start := max(0, min(m.popSel-room+1, len(items)-room))
+	lw := 0
+	for _, it := range items[start:min(start+room, len(items))] {
+		lw = max(lw, ansi.StringWidth(it.label))
+	}
 	var out []string
 	for i := start; i < len(items) && i < start+room; i++ {
 		it := items[i]
@@ -435,6 +435,9 @@ func (m chatView) popupRows(items []popupItem, w int) []string {
 	}
 	return out
 }
+
+// popupWidth is the / and @ popup's width in a row of w: wide enough for whole descriptions.
+func popupWidth(w int) int { return min(w, 100) }
 
 // wrapStep moves i by d in a list of n, wrapping past either end.
 func wrapStep(i, d, n int) int {

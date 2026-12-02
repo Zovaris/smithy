@@ -60,6 +60,15 @@ func (m chatView) cfgTabName() string {
 var configMain = config.Curated
 
 // configLabel is how /config names key k: its curated label, else its last part in words.
+// configNameW is the label column of a settings list lw wide: about half of it, so labels read
+// whole and the value still fits.
+func configNameW(lw int, full bool) int {
+	if full {
+		return 34
+	}
+	return max(24, min(44, lw/2-10))
+}
+
 func configLabel(k string) string {
 	return config.Label(k)
 }
@@ -343,10 +352,7 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 	}
 	var list []string
 	selAt, group := 0, ""
-	nameW := 24
-	if m.cfgFull {
-		nameW = 34
-	}
+	nameW := configNameW(lw, m.cfgFull)
 	heading := func(g string) {
 		if len(list) > 0 {
 			list = append(list, row(""))

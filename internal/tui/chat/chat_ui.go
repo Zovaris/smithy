@@ -389,7 +389,7 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		}
 		m.overlay, m.agentSel = overlayAgents, max(m.listedAt(m.current), 0)
 	case "decisions":
-		m.overlay, m.agentSel = overlayAgents, 0
+		m.openAsk()
 	case "automations":
 		return m.command("/" + automationsCmd)
 	case "bench":
@@ -752,6 +752,9 @@ func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// palWaiting is how many waiting items the bare palette lists before one row opens the rest.
+const palWaiting = 3
+
 // palItems are the palette's rows after the query filter, in group order.
 func (m chatView) palItems() []palItem {
 	t := m.th
@@ -760,9 +763,15 @@ func (m chatView) palItems() []palItem {
 	}
 	var all []palItem
 	for i, d := range m.pending {
+		if m.pal.query == "" && i == palWaiting && len(m.pending) > palWaiting+1 {
+			all = append(all, palItem{group: "WAITING ON YOU", glyph: t.G.Wait, color: t.Warn, label: fmt.Sprintf("%d more waiting", len(m.pending)-i), hint: "answer them in turn", key: "/decisions",
+				run: func(m *chatView) tea.Cmd { m.openAsk(); return nil }})
+			break
+		}
 		all = append(all, palItem{group: "WAITING ON YOU", glyph: t.G.Wait, color: t.Warn, label: d.Question, hint: strings.Join(d.Options, " "+t.G.Dot+" "),
 			run: func(m *chatView) tea.Cmd {
 				m.pending[0], m.pending[i] = m.pending[i], m.pending[0]
+				m.openAsk()
 				return nil
 			}})
 	}
@@ -785,6 +794,7 @@ func (m chatView) palItems() []palItem {
 		palItem{group: "ACTIONS", glyph: "↓", color: t.Muted, label: "Jump to latest", key: "end", run: func(m *chatView) tea.Cmd { m.offset = 0; return nil }},
 		palItem{group: "ACTIONS", glyph: t.G.Fail, color: t.Muted, label: "Quit", key: "ctrl+c", run: func(m *chatView) tea.Cmd { m.quitting = true; return tea.Quit }},
 	)
+	all = append(all, m.navItems()...)
 	for _, s := range m.sessions {
 		if s.archived {
 			continue
@@ -803,7 +813,6 @@ func (m chatView) palItems() []palItem {
 	for _, r := range m.palSet {
 		all = append(all, m.settingItem(r))
 	}
-	all = append(all, m.navItems()...)
 	q := strings.ToLower(m.pal.query)
 	// A query that names a group (settings, go to) lists that group alone.
 	group := slices.ContainsFunc(all, func(it palItem) bool { return strings.ToLower(it.group) == q })
