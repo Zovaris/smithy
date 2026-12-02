@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { suggest, type Cmd } from "../../lib/commands";
 import { effortSuggest, intent, withImages } from "../../lib/parity";
 import { Badge } from "@zovaris/sephiro/badge";
@@ -48,6 +48,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
   const [menu, setMenu] = useState<"" | "skills">("");
   const [glow, setGlow] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
+  const id = useId();
   const list: Cmd[] = menu === "skills" ? skills.map((s) => ({ name: s, hint: "skill", kind: "skill" })) : [...suggest(text, skills, paths), ...effortSuggest(text, agent)];
 
   useEffect(() => {
@@ -72,7 +73,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const a = document.activeElement;
-      if (e.key === "/" && !e.metaKey && !e.ctrlKey && (!a || a === document.body)) {
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && (!a || a === document.body) && !ta.current?.closest(".sph-resizable .pane:not(.on)")) {
         e.preventDefault();
         ta.current?.focus();
         setText("/");
@@ -206,9 +207,9 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
             ))}
           </div>
         )}
-        <label class="sr" for="msg">Message</label>
+        <label class="sr" for={id}>Message</label>
         <textarea
-          id="msg"
+          id={id}
           ref={ta}
           rows={1}
           value={text}
