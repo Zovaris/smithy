@@ -370,10 +370,7 @@ func (m chatView) floatBox(w, h int, query, placeholder string, items []boxItem,
 			n++
 		}
 	}
-	start := 0
-	if selRow >= body {
-		start = selRow - body + 1
-	}
+	start := scrollStart(selRow, len(rows), body)
 	out = append(out, row(""))
 	for i := start; i < len(rows) && i < start+body; i++ {
 		out = append(out, rows[i])

@@ -198,7 +198,8 @@ type chatView struct {
 	usage         *events.Report     // /usage's report, nil while it loads
 	life          *events.LifeReport // /usage's lifetime report, nil while it loads
 	lifeSel       int                // the heatmap day /usage shows, an index into life.Series; -1 for today
-	cfgAdv        bool               // /config shows its Advanced settings
+	cfgTab        int                // /config's open tab, an index into cfgTabs
+	modelTo       *modelTarget       // the model picker fills this /config setting; nil for the session default
 	cfgEd         *cfgEditor         // /config's inline editor under the focused row; nil when closed
 	cfgFull       bool               // /config fills the screen with a detail pane
 	evAt          time.Time          // when the event being applied happened
