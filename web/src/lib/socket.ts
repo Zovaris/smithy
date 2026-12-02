@@ -26,7 +26,7 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
 
   const send = (method: string, params: unknown) =>
     new Promise<unknown>((ok, no) => {
-      if (ws?.readyState !== 1) return no(new Error("live: not connected"));
+      if (ws?.readyState !== 1) return no(new Error("offline"));
       wait.set(++id, [ok, no]);
       ws.send(JSON.stringify({ id, method, params }));
     });
@@ -57,7 +57,7 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
       subs.get(m.topic)?.forEach((f) => f(m as Push));
     };
     s.onclose = () => {
-      wait.forEach((p) => p[1](new Error("live: closed")));
+      wait.forEach((p) => p[1](new Error("closed")));
       wait.clear();
       if (closed) return;
       if (up) o.onState?.(false);

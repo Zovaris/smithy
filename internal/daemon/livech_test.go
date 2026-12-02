@@ -1,0 +1,84 @@
+//go:build harness
+
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	livech "github.com/Zovaris/smithy/internal/live"
+	"github.com/Zovaris/smithy/internal/wsframe"
+)
+
+func liveDial(t *testing.T, base, query string, hdr http.Header) (*wsframe.Conn, error) {
+	t.Helper()
+	u, _ := url.Parse(strings.Replace(base, "http", "ws", 1) + "/v1/live" + query)
+	return wsframe.Dial(context.Background(), u, hdr)
+}
+
+func liveNext(t *testing.T, c *wsframe.Conn) livech.Msg {
+	t.Helper()
+	b, err := c.Read(time.Now().Add(5 * time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m livech.Msg
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func TestLiveEventsBacklogThenPush(t *testing.T) {
+	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	if _, err := sv.Append("note", "", map[string]string{"n": "before"}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := liveDial(t, hs.URL, "?token="+testToken, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_ = c.WriteText([]byte(`{"id":1,"method":"subscribe","params":{"topics":["events"],"since":{"events":0}}}`))
+	m := liveNext(t, c)
+	if m.Method != "batch" || m.Seq != 1 || !strings.Contains(string(m.Data), "before") {
+		t.Fatalf("backlog %+v %s", m, m.Data)
+	}
+	if m := liveNext(t, c); m.ID == nil || m.Error != nil {
+		t.Fatalf("reply %+v", m)
+	}
+	if _, err := sv.Append("note", "", map[string]string{"n": "after"}); err != nil {
+		t.Fatal(err)
+	}
+	m = liveNext(t, c)
+	if m.Topic != TopicEvents || m.Seq != 2 || !strings.Contains(string(m.Data), "after") {
+		t.Fatalf("push %+v %s", m, m.Data)
+	}
+	if sv.Clients() != 1 {
+		t.Fatalf("clients %d", sv.Clients())
+	}
+}
+
+func TestLiveNeedsTokenAndOrigin(t *testing.T) {
+	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	if _, err := liveDial(t, hs.URL, "", nil); err == nil {
+		t.Fatal("no token accepted")
+	}
+	if _, err := liveDial(t, hs.URL, "?token=wrong", nil); err == nil {
+		t.Fatal("wrong token accepted")
+	}
+	if _, err := liveDial(t, hs.URL, "?token="+testToken, http.Header{"Origin": {"http://evil.example"}}); err == nil {
+		t.Fatal("foreign origin accepted")
+	}
+	c, err := liveDial(t, hs.URL, "", http.Header{"Authorization": {"Bearer " + testToken}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+}

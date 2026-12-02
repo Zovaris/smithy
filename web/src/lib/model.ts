@@ -13,22 +13,6 @@ export const MODES: Mode[] = ["minimal", "expandable", "verbose"];
 
 export const empty = (): Model => ({ last: 0, msgs: [], sessions: [], pending: [] });
 
-export function parseSSE(buf: string): { frames: { id: string; data: string }[]; rest: string } {
-  const parts = buf.replace(/\r\n?/g, "\n").split("\n\n");
-  const rest = parts.pop() ?? "";
-  const frames: { id: string; data: string }[] = [];
-  for (const p of parts) {
-    let id = "";
-    const data: string[] = [];
-    for (const l of p.split("\n")) {
-      if (l.startsWith("id:")) id = l.slice(3).trim();
-      else if (l.startsWith("data:")) data.push(l.slice(5).replace(/^ /, ""));
-    }
-    if (data.length) frames.push({ id, data: data.join("\n") });
-  }
-  return { frames, rest };
-}
-
 export function sessionState(kind: string): SState {
   if (kind === "failed" || kind === "error") return "failed";
   if (["done", "finished", "merged", "turn", "stopped"].includes(kind)) return "done";

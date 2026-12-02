@@ -24,7 +24,7 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.stats.Conns++
 	h.stats.Open++
 	h.mu.Unlock()
-	s := &sub{out: make(chan []byte, Queue), gone: make(chan struct{})}
+	s := newSub(Queue)
 	var pong atomic.Int64
 	pong.Store(time.Now().UnixNano())
 	c.OnPong = func() { pong.Store(time.Now().UnixNano()) }

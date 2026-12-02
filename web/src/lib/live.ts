@@ -1,10 +1,11 @@
-// One live connection per tab: /v1/events streams everything from seq 0 (so the conversations
-// rebuild on load) and resumes after the last seq on reconnect; /v1/state seeds the decisions.
-// The stream is read with fetch (EventSource cannot send the bearer token). Screens subscribe with
+// One live connection per tab: the live channel's "events" topic (ADR 0018) replays everything
+// from seq 0 (so the conversations rebuild on load) and resumes after the last seq on reconnect;
+// /v1/state seeds the decisions. When the socket never opens (3 tries), when a picked server is
+// proxied, or with ?transport=sse, /v1/events (SSE read with fetch) carries the same events. Screens subscribe with
 // useLive; the actions below call the sessions and decisions API.
 import { useEffect, useState } from "preact/hooks";
-import { api } from "./auth";
-import { apply, empty, parseSSE, type Ev, type Model } from "./model";
+import { api, liveURL } from "./auth";
+import { apply, empty, type Ev, type Model } from "./model";
 import { blank, fold, seed, setNames, type Sess, type Store } from "./store";
 import { setEffortRules } from "./parity";
 import type { Setup } from "./setup";
@@ -35,34 +36,29 @@ function push(e: Ev) {
   if (!frame) frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : (setTimeout(flush, 16) as unknown as number);
 }
 
-async function stream() {
-  for (let wait = 500; ; wait = Math.min(wait * 2, 10000)) {
-    try {
-      const r = await api("/v1/events", { headers: { Accept: "text/event-stream", "Last-Event-ID": String(cur.store.last) } });
-      if (!r.ok || !r.body) throw new Error("HTTP " + r.status);
-      set({ ...cur, conn: "connected", error: "" });
-      wait = 500;
-      const rd = r.body.pipeThrough(new TextDecoderStream()).getReader();
-      let buf = "";
-      for (;;) {
-        const { value, done } = await rd.read();
-        if (done) break;
-        const p = parseSSE(buf + value);
-        buf = p.rest;
-        for (const f of p.frames) {
-          try {
-            push(JSON.parse(f.data) as Ev);
-          } catch {
-            /* a frame that is not an event is skipped */
-          }
-        }
-      }
-      throw new Error("stream closed");
-    } catch (e) {
-      set({ ...cur, conn: "reconnecting", error: String((e as Error).message ?? e) });
-      await new Promise((ok) => setTimeout(ok, wait));
-    }
-  }
+// stream is the SSE fallback, loaded only when the socket is not used.
+const stream = () => import("./sse").then((m) => m.stream(() => cur.store.last, push, (conn, error) => set({ ...cur, conn, error })));
+
+// socket streams the events over the live channel; false when it is not to be used here. Both
+// transports load as their own chunks, so neither counts against the first-load budget.
+function socket(): boolean {
+  const url = liveURL();
+  if (!url || typeof WebSocket !== "function" || /[?&]transport=sse\b/.test(location.search)) return false;
+  import("./socket").then(({ connect }) => {
+    const s = connect(url, {
+      onState: (up) => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" }),
+      onDown: () => {
+        if (cur.conn !== "connecting") return;
+        s.close();
+        stream();
+      },
+    });
+    s.on("events", (m) => {
+      if (m.method === "batch") (m.data as Ev[]).forEach(push);
+      else if (m.data) push(m.data as Ev);
+    });
+  }, stream);
+  return true;
 }
 
 export async function loadSetup(): Promise<Setup | null> {
@@ -85,7 +81,7 @@ export function start() {
     })
     .catch(() => {});
   loadSetup();
-  stream();
+  if (!socket()) stream();
 }
 
 export const live = () => cur;
