@@ -28,16 +28,19 @@ smithy cron rm brief
 note and go away in the next release.
 
 In the TUI, `/workflows` lists workflows (r runs one, with its inputs prefilled in the composer
-when it has any; enter shows the live run, the steps and past runs; e opens the file) and tab
-switches to `/cron`. `/run <workflow|template> [input=value]…` runs one now, and `/run
+when it has any; enter shows the live run, the steps and past runs; e opens the file; with none,
+x adds the examples) and tab switches to `/cron`; both boxes are titled Automations. `/run <workflow|template> [input=value]…` runs one now, and `/run
 "<prompt>" [--save <name>]` runs a prompt (a new session, or a saved workflow with `--save`). On
-the web, the Workflows page has a Run button (with a form for the inputs), a box to run a prompt
-(named: kept as a workflow), the live run, history and an editor that validates as you type; the
-Cron page is the same as `/cron`.
+the web, the Automations page has two tabs, Workflows (`#/automations/workflows`) and Cron
+(`#/automations/cron`); the old `#/workflows` and `#/cron` links open them. The Workflows tab
+has a Run button (with a form for the inputs, and a line saying why it is off), the live run,
+history and an editor that validates as you type; the Cron tab is the same as `/cron`. One New
+automation form makes everything: a prompt that runs now (named: kept as a workflow) or on a
+schedule.
 
 ## Cron
 
-`/cron` in the TUI and the Cron page on the web list every entry, a workflow or a prompt, with
+`/cron` in the TUI and the Cron tab of the web Automations page list every entry, a workflow or a prompt, with
 its trigger in plain words, next and last run, and the last run's cost. `r` (Run now) runs it at
 once, on or off; `p` (Pause, Resume) turns it off and on; enter (History) shows its runs; `e`
 edits a prompt entry (a workflow entry is edited from `/workflows`); `D` deletes it (its runs

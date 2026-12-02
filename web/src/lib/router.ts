@@ -1,8 +1,8 @@
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 
 // A view is what the center column shows: a session's conversation, the new-session page, or one
-// of the overview pages.
-export type Page = "usage" | "board" | "decisions" | "setup" | "bench" | "workflows" | "cron" | "memory";
+// of the overview pages. Automations holds two tabs (lib/canonical).
+export type Page = "usage" | "board" | "decisions" | "setup" | "bench" | "automations" | "memory";
 export type View = { name: "session"; id: string } | { name: "new" } | { name: Page };
 
 // PAGES is every routed page and its title.
@@ -11,14 +11,13 @@ export const PAGES: { id: Page; label: string }[] = [
   { id: "board", label: "Board" },
   { id: "usage", label: "Usage" },
   { id: "bench", label: "Bench" },
-  { id: "workflows", label: "Workflows" },
-  { id: "cron", label: "Cron" },
+  { id: "automations", label: "Automations" },
   { id: "memory", label: "Memory" },
   { id: "setup", label: "Settings" },
 ];
 
-// AUTOMATIONS is where the Automations item goes until Workflows and Cron share one page.
-export const AUTOMATIONS: Page = "workflows";
+// AUTOMATIONS is the page the Automations item opens (#/automations/<tab>).
+export const AUTOMATIONS: Page = "automations";
 
 // The navigation the web and the TUI share (docs/GLOSSARY.md): the same labels, order and groups;
 // key is the web's Alt+Shift+<key> jump (Alt+1 and Alt+2 focus the split panes).
@@ -36,14 +35,14 @@ export const GROUPS: { label: string; items: NavItem[] }[] = groups.map((g) => (
 export const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
 
 // navActive says whether a nav item is the one the view belongs to: Sessions holds a session and
-// New session, Automations holds Workflows and Cron.
+// New session.
 export function navActive(i: NavItem, v: View): boolean {
   if (i.id === "sessions") return v.name === "new" || v.name === "session";
-  if (i.id === "automations") return v.name === "workflows" || v.name === "cron";
   return i.view.name === v.name;
 }
 
-const ALIAS: Record<string, Page> = { settings: "setup", agents: "usage", automations: AUTOMATIONS };
+// Old #/workflows and #/cron open Automations; its page reads the tab (lib/canonical).
+const ALIAS: Record<string, Page> = { settings: "setup", agents: "usage", workflows: "automations", cron: "automations" };
 
 // Old links (#/sessions?s=<id>) keep working.
 export function route(hash: string): View {

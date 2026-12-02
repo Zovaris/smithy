@@ -1,15 +1,11 @@
 import { Button } from "@zovaris/sephiro/button";
 import { Collapsible } from "@zovaris/sephiro/collapsible";
-import { CopyButton } from "@zovaris/sephiro/copy-button";
-import { EmptyState } from "@zovaris/sephiro/empty-state";
 import { Input } from "@zovaris/sephiro/input";
 import { Notice } from "@zovaris/sephiro/notice";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { Textarea } from "@zovaris/sephiro/textarea";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/collapsible.css";
-import "@zovaris/sephiro/css/copy-button.css";
-import "@zovaris/sephiro/css/empty-state.css";
 import "@zovaris/sephiro/css/input.css";
 import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/section-header.css";
@@ -17,9 +13,9 @@ import "@zovaris/sephiro/css/textarea.css";
 import { useEffect, useState } from "preact/hooks";
 import { useLive, watch } from "../lib/live";
 import { href } from "../lib/router";
-import { navigate } from "wouter-preact/use-hash-location";
-import { addExamples, loadWorkflow, loadWorkflows, runNow, ms, opensSession, result, runWorkflow, saveWorkflow, summary, validateWorkflow, type RunRecord, type Step, type StepResult, type WorkflowDetail, type WorkflowList } from "../lib/workflows";
+import { addExamples, loadWorkflow, loadWorkflows, runBlock, ms, opensSession, result, runWorkflow, saveWorkflow, summary, validateWorkflow, type RunRecord, type Step, type StepResult, type WorkflowDetail, type WorkflowList } from "../lib/workflows";
 import { Skeleton } from "../components/skeleton";
+import { Empty } from "../components/empty";
 
 const when = (t?: string) => (t ? new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
@@ -58,9 +54,9 @@ export function Results({ steps }: { steps: StepResult[] }) {
 
 export const runHead = (r: RunRecord) => `${when(r.started)} · ${r.status} · ${r.trigger ?? ""}${r.schedule ? ":" + r.schedule : ""}${r.cost_usd ? ` · $${r.cost_usd.toFixed(2)}` : ""}${r.error ? " · " + r.error : ""}`;
 
-// Workflows lists the workflows: run one (a form for its inputs), watch the run live, read past
-// runs step by step, or edit its file with validation; or run a plain prompt now, kept as a
-// workflow when it gets a name. Cron runs them on their own.
+// Workflows is the Automations page's Workflows tab: run one (a form for its inputs), watch the
+// run live, read past runs step by step, or edit its file with validation. New ones come from
+// the page's one New automation form; the Cron tab runs them on their own.
 export default function Workflows() {
   const [l, setL] = useState<WorkflowList | null>(null);
   const [open, setOpen] = useState("");
@@ -70,8 +66,6 @@ export default function Workflows() {
   const [err, setErr] = useState("");
   const [form, setForm] = useState<{ name: string; inputs: Record<string, string> } | null>(null);
   const notes = useLive().store.notes.slice(-5).reverse();
-  const [prompt, setPrompt] = useState("");
-  const [save, setSave] = useState("");
 
   const reload = () => loadWorkflows().then(setL).catch((e) => setErr(String(e.message ?? e)));
   const detail = (name: string) => loadWorkflow(name).then(setD).catch((e) => setErr(String(e.message ?? e)));
@@ -103,27 +97,11 @@ export default function Workflows() {
     if (open) setTimeout(() => detail(open), 300);
   };
 
-  if (!l) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading the workflows" />;
+  if (!l) return err ? <Notice variant="danger">{err}</Notice> : <Skeleton shape="list" label="Reading the workflows" />;
   return (
-    <section class="page" aria-label="Workflows">
-      <header>
-        <h2>Workflows</h2>
-        <p>{l.workflows.length ? `${l.workflows.length} workflow${l.workflows.length === 1 ? "" : "s"}${l.running.length ? `, ${l.running.length} running` : ""}.` : "No workflows yet."}</p>
-      </header>
+    <div class="auto-tab" aria-label="Workflows">
+      {!!l.workflows.length && <p class="hint">{`${l.workflows.length} workflow${l.workflows.length === 1 ? "" : "s"}${l.running.length ? `, ${l.running.length} running` : ""}.`}</p>}
       {err && <Notice variant="danger">{err}</Notice>}
-      <div class="card" style="padding:12px 16px;display:flex;flex-direction:column;gap:8px" aria-label="Run a prompt">
-        <Textarea rows={2} placeholder="Run a prompt now: it opens a session, or is kept as a workflow when you name it" value={prompt} onInput={(e) => setPrompt((e.target as HTMLTextAreaElement).value)} />
-        <span class="btns" style="align-items:center">
-          <Input size="sm" placeholder="name (to keep it)" value={save} onInput={(e) => setSave((e.target as HTMLInputElement).value)} />
-          <Button size="sm" variant="primary" disabled={!prompt.trim()} onClick={() => act(async () => {
-            const r = await runNow({ prompt, save: save.trim() || undefined });
-            setPrompt("");
-            setSave("");
-            if (r.session) navigate(href({ name: "session", id: r.session }));
-          })}>{save.trim() ? "Save and run" : "Run"}</Button>
-          {!prompt.trim() && <span class="t3 small">Write a prompt to run.</span>}
-        </span>
-      </div>
       {!!notes.length && (
         <div aria-label="Notifications">
           <SectionHeader as="h3" title="Notifications" />
@@ -136,25 +114,27 @@ export default function Workflows() {
         </div>
       )}
       {!l.workflows.length && (
-        <EmptyState className="card" compact title="No saved workflows" description={<>
-          Saved workflows are steps that run commands, ask an agent or you, branch, loop and notify. Start from the examples, or from a terminal: <code>smithy workflow example</code><CopyButton variant="ghost" size="sm" text="smithy workflow example" label="Copy smithy workflow example" />
-        </>} action={<Button variant="primary" size="sm" onClick={() => act(async () => { await addExamples(); })}>Add example workflows</Button>} />
+        <Empty title="No saved workflows" action="Add example workflows" onAction={() => act(addExamples)} command="smithy workflow example">
+          Saved workflows are steps that run commands, ask an agent or you, branch, loop and notify. Start from the examples, or write a prompt with New automation and name it to keep it.
+        </Empty>
       )}
       {l.workflows.map((w) => {
         const running = l.running.includes(w.name);
         const st = running ? "running" : w.error ? "error" : w.last?.status ?? "";
+        const why = runBlock(w, running);
         return (
           <div class="card" style="padding:12px 16px;display:flex;flex-direction:column;gap:8px">
             <div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap">
               <strong>{w.name}</strong>
               <span class={st === "error" ? "err" : "t3"}>{st}</span>
-              {!!w.schedules?.length && <a class="t3" href="#/cron">cron: {w.schedules.join(", ")}</a>}
+              {!!w.schedules?.length && <a class="t3" href="#/automations/cron">cron: {w.schedules.join(", ")}</a>}
               {w.last && <span class="t3">last {w.last.status} {when(w.last.started)}</span>}
               <span class="btns" style="margin-left:auto">
-                <Button variant="primary" size="sm" disabled={running || !!w.error} onClick={() => (w.inputs && Object.keys(w.inputs).length ? setForm({ name: w.name, inputs: { ...w.inputs } }) : act(async () => { await runWorkflow(w.name); setOpen(w.name); }))}>Run</Button>
+                <Button variant="primary" size="sm" disabled={!!why} aria-describedby={why ? "why-" + w.name : undefined} onClick={() => (w.inputs && Object.keys(w.inputs).length ? setForm({ name: w.name, inputs: { ...w.inputs } }) : act(async () => { await runWorkflow(w.name); setOpen(w.name); }))}>Run</Button>
                 <Button variant="quiet" size="sm" onClick={() => setOpen(open === w.name ? "" : w.name)} aria-expanded={open === w.name}>{open === w.name ? "Close" : "Open"}</Button>
               </span>
             </div>
+            {why && <p class="hint" id={"why-" + w.name}>{why}</p>}
             {w.description && <p class="hint">{w.description}</p>}
             {w.error && <Notice variant="danger">{w.error}</Notice>}
             {form?.name === w.name && (
@@ -203,6 +183,6 @@ export default function Workflows() {
           </div>
         );
       })}
-    </section>
+    </div>
   );
 }

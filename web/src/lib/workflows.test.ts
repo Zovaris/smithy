@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cronOf, ms, opensSession, result, state, summary, trigger, whenOf, type Schedule } from "./workflows";
+import { cronOf, draftOf, ms, runBlock, type Draft, opensSession, result, state, summary, trigger, whenOf, type Schedule } from "./workflows";
 
 const sc = (o: Partial<Schedule>): Schedule => ({ name: "d", workflow: "d", cron: "0 17 * * *", file: "/x/d.json", enabled: false, ...o });
 
@@ -41,5 +41,32 @@ describe("workflows", () => {
       expect(cronOf(whenOf(c))).toBe(c);
     }
     expect(cronOf({ kind: "daily", at: "25:00" })).toBe("");
+  });
+});
+
+const dr = (o: Partial<Draft>): Draft => ({ edit: false, name: "", prompt: "check CI", agent: "", model: "", effort: "", dir: "", kind: "now", when: { kind: "daily", at: "09:00" }, repo: "", ...o });
+
+describe("one creation flow", () => {
+  it("runs a prompt now, kept as a workflow when it has a name", () => {
+    expect(draftOf(dr({}))).toEqual({ run: { prompt: "check CI", dir: undefined, save: undefined } });
+    expect(draftOf(dr({ name: "ci", dir: "/r" }))).toEqual({ run: { prompt: "check CI", dir: "/r", save: "ci" } });
+  });
+  it("puts a prompt on cron", () => {
+    expect(draftOf(dr({ name: "ci", kind: "weekdays", when: { kind: "weekdays", at: "09:00" } }))).toEqual({
+      task: { name: "ci", dir: undefined, cron: "0 9 * * 1-5", task: { prompt: "check CI", agent: undefined, model: undefined, effort: undefined, template: undefined } },
+    });
+    expect(draftOf(dr({ name: "m", kind: "pr", repo: "o/r" }))).toMatchObject({ task: { github: { event: "pr_merged", repo: "o/r" } } });
+  });
+  it("says why it cannot go yet", () => {
+    expect(draftOf(dr({ prompt: " " }))).toBe("Write a prompt first.");
+    expect(draftOf(dr({ kind: "daily" }))).toBe("Name it to put it on cron (a-z, 0-9 and -).");
+    expect(draftOf(dr({ name: "Bad Name" }))).toBe("Name: a-z, 0-9 and -, up to 43 characters.");
+    expect(draftOf(dr({ name: "x", kind: "pr", repo: "nope" }))).toBe("Repo: owner/name.");
+    expect(draftOf(dr({ name: "x", kind: "daily", when: { kind: "daily", at: "" } }))).toBe("Pick a time (HH:MM), a number in range or a cron line.");
+  });
+  it("says why a workflow's Run is off", () => {
+    expect(runBlock({ name: "a" }, false)).toBe("");
+    expect(runBlock({ name: "a" }, true)).toBe("Running now; it can run again when this run ends.");
+    expect(runBlock({ name: "a", error: "bad json" }, false)).toBe("Its file has an error; fix it with Edit.");
   });
 });

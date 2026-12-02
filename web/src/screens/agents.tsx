@@ -12,6 +12,7 @@ import { StatsCharts } from "../components/charts";
 import { stats } from "../lib/stats";
 import { St } from "../components/ui";
 import { Work } from "../components/work";
+import { Empty } from "../components/empty";
 
 // Lifetime loads as its own chunk once the page is open.
 function Lifetime() {
@@ -35,6 +36,7 @@ const Ready1 = ({ r }: { r: Ready }) => (
 export default function Usage() {
   const l = useLive();
   const g = groupAgents(l.setup?.agents ?? [], sessions(l.store));
+  const fix = g.missing.map((r) => r.fix ?? "").find((f) => f && !f.startsWith("see ")) ?? "";
   const working = g.sessions.filter((s) => s.status === "working").length;
   return (
     <section class="page agents-page" aria-label="Usage">
@@ -90,7 +92,11 @@ export default function Usage() {
         <div>
           <SectionHeader as="h3" title="CLIs set up" meta={g.clis.length} />
           <div class="card">
-            {!g.clis.length && <p class="hint">None found on this machine.</p>}
+            {!g.clis.length && (fix
+              ? <Empty title="No agent CLI found" action="Set up agents" onAction={() => { location.hash = "#/settings/agents"; }} command={fix}>
+                  Smithy runs the agent CLIs on this machine. Install one, or set one up in Settings.
+                </Empty>
+              : <p class="hint">None found on this machine.</p>)}
             {g.clis.map((r) => <Ready1 r={r} />)}
           </div>
         </div>

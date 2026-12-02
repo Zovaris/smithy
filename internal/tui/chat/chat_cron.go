@@ -159,9 +159,9 @@ func (m chatView) scheduledBox(screen []string, w, h int) []string {
 	t := m.th
 	bw, bh := m.boxSize(w, h)
 	st := m.schedSt
-	title := "Cron " + t.G.Dot + " [yours] templates"
+	title := "Automations " + t.G.Dot + " workflows [cron] " + t.G.Dot + " [yours] templates"
 	if st.tmpl {
-		title = "Cron " + t.G.Dot + " yours [templates]"
+		title = "Automations " + t.G.Dot + " workflows [cron] " + t.G.Dot + " yours [templates]"
 	}
 	if !st.tmpl {
 		title += " " + t.G.Dot + " " + schedFilters[st.filter] + " by " + schedOrders[st.order]
@@ -177,7 +177,7 @@ func (m chatView) scheduledBox(screen []string, w, h int) []string {
 			items = append(items, boxItem{glyph: t.G.Dot, color: t.Info, label: tp.Title, hint: templateWords(tp) + " " + t.G.Dot + " " + tp.Description})
 		}
 	case len(m.tasks()) == 0:
-		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "nothing here", hint: "n: a new prompt on a schedule · tab: start from a template", static: true})
+		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "nothing on cron yet", hint: "n: a new prompt on a schedule " + t.G.Dot + ` smithy cron add nightly --workflow repo-health --when "weekdays at 9:00"`, static: true})
 	default:
 		for _, in := range m.tasks() {
 			g, col, key := t.G.Off, t.Muted, "paused"

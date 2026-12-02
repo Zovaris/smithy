@@ -8,7 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// automationsCmd is what /automations opens until Workflows and Cron share one view.
+// automationsCmd is what /automations opens: the Automations box on its Workflows tab (tab: Cron).
 const automationsCmd = "workflows"
 
 type navItem struct{ label, cmd, hint string }

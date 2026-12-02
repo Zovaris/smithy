@@ -1,10 +1,4 @@
-import { Button } from "@zovaris/sephiro/button";
-import { CopyButton } from "@zovaris/sephiro/copy-button";
-import { EmptyState } from "@zovaris/sephiro/empty-state";
-import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/copy-button.css";
 import { Notice } from "@zovaris/sephiro/notice";
-import "@zovaris/sephiro/css/empty-state.css";
 import "@zovaris/sephiro/css/notice.css";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import "@zovaris/sephiro/css/segmented-control.css";
@@ -16,6 +10,8 @@ import { get } from "../lib/client";
 import { blocked, COLUMNS, loadTasks, moved, moveTask, rel, type TaskBoard, type TaskCard, type TaskList } from "../lib/tasks";
 import { Skeleton } from "../components/skeleton";
 import { addProject } from "../lib/projects";
+import { go } from "../lib/router";
+import { Empty } from "../components/empty";
 
 const FolderPicker = lazy(() => import("../components/folderpicker"));
 const ADD = 'smithy tasks add "<title>"';
@@ -86,10 +82,10 @@ export default function Board() {
       )}
       {err && <Notice variant="danger">{err}</Notice>}
       {!cur ? (
-        <EmptyState className="card" compact title={board.project ? "No task list here" : "No project yet"} description={<>
-          The Board shows the Markdown task files <code>smithy tasks</code> reads: <code>docs/specs/&lt;list&gt;/NN-slug.md</code>, <code>.docs/specs/</code> or <code>~/.smithy/plans/&lt;repo&gt;/</code>. {board.project ? "Add the first task from a terminal in the project:" : "Add a project, then add its first task from a terminal:"}
-          <span class="cmdline"><code>{ADD}</code><CopyButton variant="ghost" size="sm" text={ADD} label={"Copy " + ADD} /></span>
-        </>} action={!board.project && <Button variant="primary" size="sm" onClick={() => setBrowse(true)}>Add project</Button>} />
+        <Empty title={board.project ? "No task list here" : "No project yet"} command={ADD}
+          action={board.project ? "Plan it in a session" : "Add project"} onAction={() => (board.project ? go({ name: "new" }) : setBrowse(true))}>
+          The Board shows the Markdown task files <code>smithy tasks</code> reads: <code>docs/specs/&lt;list&gt;/NN-slug.md</code>, <code>.docs/specs/</code> or <code>~/.smithy/plans/&lt;repo&gt;/</code>. {board.project ? "Ask an agent to plan the work, or add the first task from a terminal in the project." : "Add a project, then add its first task from a terminal."}
+        </Empty>
       ) : (
         <Tasks
           label={`Tasks in ${cur.name}`}

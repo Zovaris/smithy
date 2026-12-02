@@ -36,8 +36,7 @@ const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
   usage: lazy(() => import("./screens/agents")),
   board: lazy(() => import("./screens/board")),
   bench: lazy(() => import("./screens/bench")),
-  workflows: lazy(() => import("./screens/workflows")),
-  cron: lazy(() => import("./screens/cron")),
+  automations: lazy(() => import("./screens/automations")),
   memory: lazy(() => import("./screens/memory")),
   setup: lazy(() => import("./screens/setup")),
 };

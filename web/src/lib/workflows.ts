@@ -220,3 +220,31 @@ export function whenOf(c = ""): When {
   }
   return { kind: "cron", cron: c };
 }
+
+// runBlock is why a workflow's Run button is off, "" when it can run.
+export function runBlock(w: Pick<Workflow, "name" | "error">, running: boolean): string {
+  if (running) return "Running now; it can run again when this run ends.";
+  if (w.error) return "Its file has an error; fix it with Edit.";
+  return "";
+}
+
+// A Draft is the one New automation form: a prompt that runs now (kept as a workflow when it has
+// a name) or on a schedule (a cron entry).
+export type Draft = { edit: boolean; name: string; prompt: string; agent: string; model: string; effort: string; dir: string; kind: string; when: When; repo: string; template?: string };
+
+// draftOf is what the form sends, or why it cannot be sent yet.
+export function draftOf(f: Draft): { run: RunRequest } | { task: TaskBody } | string {
+  if (!f.prompt.trim()) return "Write a prompt first.";
+  if (f.name && !/^[a-z0-9][a-z0-9-]{0,42}$/.test(f.name)) return "Name: a-z, 0-9 and -, up to 43 characters.";
+  const dir = f.dir || undefined;
+  if (f.kind === "now") return { run: { prompt: f.prompt.trim(), dir, save: f.name || undefined } };
+  if (!f.name) return "Name it to put it on cron (a-z, 0-9 and -).";
+  const task = { prompt: f.prompt.trim(), agent: f.agent.trim() || undefined, model: f.model.trim() || undefined, effort: f.effort || undefined, template: f.template };
+  const b: TaskBody = { name: f.name, dir, task };
+  if (f.kind === "pr") {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(f.repo.trim())) return "Repo: owner/name.";
+    return { task: { ...b, github: { event: "pr_merged", repo: f.repo.trim() } } };
+  }
+  const cron = cronOf({ ...f.when, kind: f.kind });
+  return cron ? { task: { ...b, cron } } : "Pick a time (HH:MM), a number in range or a cron line.";
+}
