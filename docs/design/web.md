@@ -217,9 +217,9 @@ light and dark. If this doc and the screenshots disagree, update the doc.
 ## Logo
 
 The smithy mark is a flat anvil in one colour (`currentColor`; the ember accent on the favicon and
-app icons over `#141415`): a horn on the left tapering to a point with a curved underside, a flat
-face, a waist narrowing to the base block. It is drawn on whole pixels twice: a 24 grid for the app
-(`Anvil` in `components/icons.tsx`: `M1 5H22V9H18L17 15H21V19H6V15H10L9 9H8C5 9 3 7 1 5Z`) and a 16
+app icons over `#141415`): a horn on the left tapering to a point, a flat face
+over a heel, a stepped waist and a base split into two feet. It is drawn on whole pixels twice: a 24 grid for the app
+(`Anvil` in `components/icons.tsx`: `M1 6H23V10H18V14H20V16H21V19H15V17H12V19H6V16H7V14H9V10H7Z`) and a 16
 grid for the favicon. The PNG app icons are the 24-grid mark at 60% of the tile, inside the maskable
 safe zone.
 

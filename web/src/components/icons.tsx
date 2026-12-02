@@ -36,7 +36,7 @@ export const I = ({ n, sm, class: c }: { n: keyof typeof P | string; sm?: boolea
 
 export const Anvil = () => (
   <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M1 5H22V9H18L17 15H21V19H6V15H10L9 9H8C5 9 3 7 1 5Z" fill="currentColor" />
+    <path d="M1 6H23V10H18V14H20V16H21V19H15V17H12V19H6V16H7V14H9V10H7Z" fill="currentColor" />
   </svg>
 );
 
