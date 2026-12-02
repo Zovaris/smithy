@@ -27,17 +27,21 @@ part above `### Details`.
 
 - `/btw <question>` in the TUI and the web opens a side conversation about the open session, even while a turn runs. It answers in a side pane without stopping the turn or adding anything to the session, and the pane has its own input: ask follow-ups there ("what did we talk about?", then "summarize it", then "explain this") and each answer keeps the side thread's earlier questions and answers. Any one question and answer can go to the session as a real message ("Add to session"). The pane never blocks the chat: you keep typing and scrolling in the main composer. In the TUI it sits on the right at 160 columns and wider and above the composer when narrower: alt+2 focuses its input, enter asks, up and down pick a pair and `a` adds it, esc goes back to the composer and ctrl+x closes the thread. On the web it is a side pane at 1100 px and wider and a floating panel below that, with no backdrop. The `btw.model` setting (Settings, with the session settings) picks the model: `session` (the default, the session's own harness and model) or `<harness>:<model>` such as `claude:haiku` or `opencode:deepseek/deepseek-chat`; each answer shows the model it used.
 
+- Typing a command in the composer (TUI and web) shows it as a chip with a dim hint for its argument, such as `/btw ask a side question…`. Enter on `/btw` with no question keeps it in the composer and marks the hint instead of answering with a usage error.
+
 ### Fixed
 
 - `smithy pool list` counts runs for OpenCode and every other harness, not only CLIs that report usage: each pooled run now writes a `run` event.
 - An open question in a chat shows its card again after a reload, not only in the side panel.
-- Web: small inputs and selects are as tall as the small buttons beside them (Memory toolbar and every other toolbar).
+- Web: text fields and selects keep one 32 px height on every page, and toolbar buttons and chips keep one 28 px height.
 - Web: the session title keeps its room in the header, status colours read clearly in light and dark, and buttons, fields and rows each have one height (28px buttons, 32px fields, 36px rows).
 - TUI: the composer's context and cache figures keep one cell from the right edge, like the text on the left.
+- Web: the composer's text and its footer controls sit the same 8 px from every edge, so the send button no longer crowds the corner.
 - Memory search finds a memory asked for in another language more often: accents are ignored, a miss retries on word prefixes, and agents are told to tag in English and your language.
 
 ### Details
 
+- Command argument hints: `argHints` in `internal/tui/chat/chat_popup.go` and `ARGS` in `web/src/lib/args.ts`, kept equal by a web test that reads the Go file. `argNeeded` / `NEED` list the commands Enter waits on (`/btw`, and `/answer` on the web). The web draws the chip in a mirror over the textarea from a lazy chunk, so the first load does not grow (35,306 of 35,328 bytes).
 - `context.Context` is passed as the first argument, not kept in structs: `apiloop.Tools.Permit(ctx, call)`, `auto.ServeMainHooks(ctx, …)` (the `Hooks.Ctx` field is gone) and the daemon's `foreground`. `daemon.Server.Ctx` stays as the daemon's lifetime (ADR 0016). No behaviour change.
 - `daemon.Server` loses its bench fields and helpers to `benchRun` (the one web run, behind its own lock; the start event no longer reads it unlocked) and `benchRuns` (log, ids, outcome of a bench dir). `chatView`'s per-session send queue is a `sendQueues` type with `add` and `take`. No behaviour change.
 - Tests: 964 tests that set no environment, working directory or package variable now call `t.Parallel()`. `auto.Server` holds its smithy binary, sandbox check and stop waits as fields (no package seams) and counts its cycle goroutines, which fixes a `TestRunStopsAfterTheCycleCap` temp-dir cleanup race; the guard config tests get their own smithy home, so `go test -count=3` passes. `go test -race -count=3 ./...` on 8 cores: 189 s before and after (CPU-bound across packages); `cmd/smithy` 123 s to 73 s. The rest of the package state (`ghx`, `warden`, `tui/stats` seams, `$SMITHY_HOME`) stays for later.

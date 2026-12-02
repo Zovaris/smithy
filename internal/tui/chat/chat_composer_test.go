@@ -9,6 +9,48 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
+func TestComposerShowsTheArgumentHintAfterACommand(t *testing.T) {
+	t.Parallel()
+	m := typeIn(newChatTest(0), "/btw ")
+	if s := screen(m); !strings.Contains(s, "/btw ask a side question…") {
+		t.Fatalf("no hint after /btw:\n%s", s)
+	}
+	m = typeIn(m, "why")
+	if s := screen(m); strings.Contains(s, "ask a side question") || !strings.Contains(s, "/btw why") {
+		t.Fatalf("hint stays once the argument is typed:\n%s", s)
+	}
+	if s := screen(typeIn(newChatTest(0), "/stop ")); strings.Contains(s, "…") {
+		t.Fatalf("hint on a command with no argument:\n%s", s)
+	}
+}
+
+func TestComposerEnterWaitsForARequiredArgument(t *testing.T) {
+	t.Parallel()
+	m := typeIn(newChatTest(0), "/btw ")
+	m = chatStep(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if got := m.input.Value(); got != "/btw " {
+		t.Fatalf("enter cleared the command: %q", got)
+	}
+	if s := screen(m); strings.Contains(s, "usage:") || !strings.Contains(s, "ask a side question…") {
+		t.Fatalf("enter sent the bare command:\n%s", s)
+	}
+	if !m.argNudge {
+		t.Fatal("enter does not mark the missing argument")
+	}
+	if m = typeIn(m, "x"); m.argNudge {
+		t.Fatal("typing keeps the mark")
+	}
+}
+
+func TestArgHintsNameKnownCommands(t *testing.T) {
+	t.Parallel()
+	for k := range argHints {
+		if !isCommand(k) {
+			t.Errorf("argHints names %q, not a command", k)
+		}
+	}
+}
+
 func TestComposerDefaultsToOneRow(t *testing.T) {
 	t.Parallel()
 	m := newChatTest(0)

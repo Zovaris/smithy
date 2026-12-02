@@ -97,6 +97,7 @@ type chatView struct {
 	offset        int     // rows scrolled up from the bottom
 	at            *anchor // where offset last landed, so a frame walks only from there
 	input         textarea.Model
+	argNudge      bool // enter found a command without the argument it needs: its hint turns warn
 	width, height int
 
 	mode     chatMode
@@ -847,6 +848,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if !m.input.Focused() && m.focus >= 0 {
 				return m.toggle(m.focus), nil
 			}
+			if cmd, rest, _, ok := commandArg(t); ok && strings.TrimSpace(rest) == "" && slices.Contains(argNeeded, cmd[1:]) {
+				m.argNudge = true
+				return m, nil
+			}
 			m.input.SetValue("")
 			m.popSel = 0
 			if m.runEdit {
@@ -894,7 +899,7 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if !m.input.Focused() && msg.Text != "" {
 			m.setFocus(-1)
 		}
-		m.popSel = 0
+		m.popSel, m.argNudge = 0, false
 	}
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
@@ -1299,15 +1304,46 @@ func (m chatView) composer(w int) []string {
 		out = append(out, row("", c+"  esc drops"))
 	}
 	out = append(out, row("", ""))
-	for n, l := range strings.Split(m.input.View(), "\n") {
-		if m.shimmer > 0 {
-			l = t.Shimmer(ansi.Strip(l), float64(bw)*float64(shimmerFrames-m.shimmer)/shimmerFrames)
-		}
-		_ = n
+	if l, ok := m.commandLine(); ok {
 		out = append(out, row("", l))
+	} else {
+		for _, l := range strings.Split(m.input.View(), "\n") {
+			if m.shimmer > 0 {
+				l = t.Shimmer(ansi.Strip(l), float64(bw)*float64(shimmerFrames-m.shimmer)/shimmerFrames)
+			}
+			out = append(out, row("", l))
+		}
 	}
 	out = append(out, row("", ""), row("", spread(m.metaChips(), m.telemetry(), bw-1)))
 	return append(out, m.composerQueue(w)...)
+}
+
+// commandLine draws a one-line composer that starts with a command: the command in the accent,
+// the argument as typed, and while it is empty the command's argument hint, dim (in the warn
+// color once enter found it missing). ok is false when the plain textarea draws the line.
+func (m chatView) commandLine() (string, bool) {
+	v := m.input.Value()
+	cmd, rest, hint, ok := commandArg(v)
+	if !ok || !m.input.Focused() || m.input.Column() != len([]rune(v)) {
+		return "", false
+	}
+	t := m.th
+	bg := func(s lipgloss.Style) lipgloss.Style {
+		if t.Focus != nil {
+			return s.Background(t.Focus)
+		}
+		return s
+	}
+	hs := bg(t.Fg(t.Dim))
+	if m.argNudge {
+		hs = bg(t.Fg(t.Warn))
+	}
+	cur, h := " ", []rune(hint)
+	if len(h) > 0 {
+		cur, h = string(h[0]), h[1:]
+	}
+	return bg(t.Fg(t.Accent).Bold(true)).Render(cmd) + bg(t.Fg(t.Strong)).Render(rest) +
+		bg(lipgloss.NewStyle().Reverse(true)).Render(cur) + hs.Render(string(h)), true
 }
 
 func (m chatView) composerQueue(w int) []string {
