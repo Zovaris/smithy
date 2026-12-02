@@ -312,6 +312,28 @@ func addExamples(st workflow.Store, rest []string, stdout, stderr io.Writer) int
 		names = rest
 	}
 	code := 0
+	for _, n := range names {
+		what, sw, err := addExample(st, n)
+		if err != nil {
+			fmt.Fprintln(stderr, "smithy workflow:", text.Clean(err.Error()))
+			code = 1
+			continue
+		}
+		line := "added " + what
+		if sw != "" {
+			line += " and " + sw + " (disabled: smithy schedule enable " + n + ")"
+		}
+		if w, _, err := st.Get(n); err == nil && w.Dir == "" && strings.Contains(workflow.Examples[n], "gh ") {
+			line += `; set "dir" to a repo checkout first`
+		}
+		fmt.Fprintln(stdout, line)
+	}
+	return code
+}
+
+// addExample copies the example workflow n into st, and its schedule (disabled) when it has one;
+// sw is "" when no schedule was added.
+func addExample(st workflow.Store, n string) (what, sw string, err error) {
 	add := func(js string) (string, error) {
 		tmp := filepath.Join(os.TempDir(), fmt.Sprintf("smithy-example-%d-%d.json", os.Getpid(), time.Now().UnixNano()))
 		if err := os.WriteFile(tmp, []byte(js), 0o600); err != nil {
@@ -320,25 +342,13 @@ func addExamples(st workflow.Store, rest []string, stdout, stderr io.Writer) int
 		defer os.Remove(tmp)
 		return st.Add(tmp)
 	}
-	for _, n := range names {
-		what, err := add(workflow.Examples[n])
-		if err != nil {
-			fmt.Fprintln(stderr, "smithy workflow:", text.Clean(err.Error()))
-			code = 1
-			continue
-		}
-		line := "added " + what
-		if js, ok := workflow.ExampleSchedules[n]; ok {
-			if sw, err := add(js); err == nil {
-				line += " and " + sw + " (disabled: smithy schedule enable " + n + ")"
-			}
-		}
-		if w, _, err := st.Get(n); err == nil && w.Dir == "" && strings.Contains(workflow.Examples[n], "gh ") {
-			line += `; set "dir" to a repo checkout first`
-		}
-		fmt.Fprintln(stdout, line)
+	if what, err = add(workflow.Examples[n]); err != nil {
+		return "", "", err
 	}
-	return code
+	if js, ok := workflow.ExampleSchedules[n]; ok {
+		sw, _ = add(js)
+	}
+	return what, sw, nil
 }
 
 func scheduleMain(st workflow.Store, args []string, stdout, stderr io.Writer) int {
