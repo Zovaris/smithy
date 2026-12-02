@@ -257,7 +257,7 @@ func (m chatView) footer(w int) string {
 		return t.Fg(t.Text).Render(k) + t.Fg(t.Dim).Render(" "+what)
 	}
 	p := strings.Repeat(" ", m.pad())
-	hints := []string{hint("enter", "send"), hint("shift+enter", "newline"), hint("ctrl+o", "mode"), hint("tab", "agents"), hint("ctrl+n/p", map[bool]string{true: "tabs", false: "sessions"}[m.tabsOn]), hint("?", "help"), hint("ctrl+s", "select")}
+	hints := []string{hint("enter", "send"), hint("shift+enter", "newline"), hint("ctrl+o", "mode"), hint("tab", "agents"), hint("ctrl+n/p", map[bool]string{true: "tabs", false: "sessions"}[m.tabsOn]), hint("? enter", "help"), hint("ctrl+s", "select")}
 	if m.busy(m.current) {
 		hints = append([]string{hint("esc", "interrupt")}, hints...)
 	}
@@ -437,7 +437,8 @@ func (m chatView) overBox(screen []string, box []string, w int) []string {
 }
 
 func (m chatView) boxSize(w, h int) (int, int) {
-	return max(min(88, w-6, w*9/10), min(w, 20)), max(min(h-2, 32), 12)
+	capW := max(88, min(120, w*55/100))
+	return max(min(capW, w-6, w*9/10), min(w, 20)), max(min(h-2, 32), 12)
 }
 
 func keyHints(t kit.Theme, pairs ...string) string {
@@ -462,7 +463,7 @@ func (m chatView) paletteBox(screen []string, w, h int) []string {
 		}
 		items = append(items, boxItem{glyph: it.glyph, color: it.color, label: it.label, hint: it.hint, key: it.key})
 	}
-	foot := spread("  "+keyHints(t, "↑↓", "move", "enter", "run", "tab", "next group"), t.Fg(t.Dim).Render(fmt.Sprintf("%d results", len(pal)))+"  ", bw-2)
+	foot := spread("  "+keyHints(t, "↑↓", "move", "enter", "run", "tab", "next group"), t.Fg(t.Dim).Render(fmt.Sprintf("%d result%s", len(pal), plural(len(pal))))+"  ", bw-2)
 	title := "Search actions, sessions, settings"
 	if m.picker != nil {
 		title = m.connectTitle()
@@ -477,7 +478,7 @@ func (m chatView) helpBox(screen []string, w, h int) []string {
 	bw, bh := m.boxSize(w, h)
 	items := []boxItem{{group: "KEYS"}}
 	for _, k := range [][2]string{
-		{"enter", "send; shift+enter or alt+enter for a new line"}, {"/", "commands"}, {"@", "a file from this folder"},
+		{"enter", "send; shift+enter or ctrl+j for a new line (ctrl+j works in every terminal)"}, {"/", "commands"}, {"@", "a file from this folder"},
 		{"tab", "agents and sessions"}, {"ctrl+k", "palette"}, {"ctrl+l", "agent and model"},
 		{"ctrl+o", "minimal · expandable · verbose"}, {"? enter", "this help (or /help)"}, {"pgup pgdn", "scroll; wheel too, home and end"}, {"click", "open a tool block or answer a decision"},
 		{"enter", "on an empty composer opens the question waiting on you"},
