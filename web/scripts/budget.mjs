@@ -1,20 +1,28 @@
 // Fails when the gzipped JS+CSS loaded on first visit (index.html's scripts, preloads and styles)
-// is above the budget. Lazy screen chunks are not counted: they load when their route opens.
+// is above the budget; brotli and raw bytes are reported too (raw is what a wrapper loading from disk reads). Lazy screen chunks are not counted: they load when their route opens.
 import { readFileSync } from "node:fs";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { join } from "node:path";
 
 const BUDGET = 34.5 * 1024;
 const dist = new URL("../../internal/web/dist/app/", import.meta.url).pathname;
 const html = readFileSync(join(dist, "index.html"), "utf8");
 const refs = [...html.matchAll(/(?:src|href)="\/?(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
+const kb = (n) => `${(n / 1024).toFixed(2).padStart(7)} KB`;
 let total = 0;
+let brTotal = 0;
+let rawTotal = 0;
+console.log("   gzip      brotli          raw");
 for (const r of new Set(refs)) {
-  const n = gzipSync(readFileSync(join(dist, r)), { level: 9 }).length;
+  const raw = readFileSync(join(dist, r));
+  const n = gzipSync(raw, { level: 9 }).length;
+  const b = brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY } }).length;
   total += n;
-  console.log(`${(n / 1024).toFixed(2).padStart(7)} KB  ${r}`);
+  brTotal += b;
+  rawTotal += raw.length;
+  console.log(`${kb(n)}  ${kb(b)}  ${kb(raw.length)}  ${r}`);
 }
-console.log(`${(total / 1024).toFixed(2).padStart(7)} KB  first load (budget ${(BUDGET / 1024).toFixed(2)} KB gzip, ${total} of ${BUDGET} bytes)`);
+console.log(`${kb(total)}  ${kb(brTotal)}  ${kb(rawTotal)}  first load (budget ${(BUDGET / 1024).toFixed(2)} KB gzip, ${total} of ${BUDGET} bytes)`);
 if (total > BUDGET) {
   console.error("over budget");
   process.exit(1);
