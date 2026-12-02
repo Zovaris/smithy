@@ -14,7 +14,7 @@ import "@zovaris/sephiro/css/table.css";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import "@zovaris/sephiro/css/segmented-control.css";
 import { getJSON, postJSON } from "../lib/client";
-import { useLive } from "../lib/live";
+import { useLive, watch } from "../lib/live";
 import { agentName } from "../lib/store";
 import { St } from "../components/ui";
 import { plural, tail } from "../lib/text";
@@ -58,11 +58,7 @@ export default function Bench() {
     load();
     poll();
   }, []);
-  useEffect(() => {
-    if (!st.running) return;
-    const t = setInterval(() => poll().then(() => load()), 3000);
-    return () => clearInterval(t);
-  }, [st.running]);
+  useEffect(() => watch("bench", () => poll().then(() => load())), []);
   const run = async () => {
     setErr("");
     await postJSON("/v1/bench/run", { agent: pick0 }).catch((e: Error) => setErr(e.message));

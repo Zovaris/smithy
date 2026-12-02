@@ -64,6 +64,7 @@ func (sv *Server) NewWorkflows(st workflow.Store) *workflow.Scheduler {
 				_, err := sv.Append(KindWorkflowNote, "", workflowNote{Workflow: wf, Title: title, Text: text})
 				return err
 			}},
+		OnChange: func(name string) { sv.Hub().Publish(TopicWorkflows, map[string]string{"workflow": name}) },
 		OnRun: func(r workflow.Record) {
 			_, _ = sv.Append(KindWorkflowRun, "", workflowRun{Workflow: r.Workflow, Schedule: r.Schedule, Status: r.Status, Trigger: r.Trigger, Error: r.Error, CostUSD: r.CostUSD})
 		},

@@ -210,6 +210,16 @@ func (h *Hub) SetSeq(name string, seq int64) {
 	}
 }
 
+// Subscribers is how many clients follow topic now.
+func (h *Hub) Subscribers(name string) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if t := h.topics[name]; t != nil {
+		return len(t.subs)
+	}
+	return 0
+}
+
 // Seq is the topic's last seq (0 when nothing was published).
 func (h *Hub) Seq(name string) int64 {
 	h.mu.Lock()
