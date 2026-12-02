@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -21,7 +22,12 @@ type askCard struct {
 	sel    int
 	picked map[int]bool
 	other  string
+	popped time.Time // when a question arriving opened the card on its own; zero once seen or opened by you
 }
+
+// askSettle is how long a card that popped up on its own ignores digits: a number typed for
+// something else as it appears neither answers it nor opens a recent session.
+const askSettle = 600 * time.Millisecond
 
 // offerAsk opens the card for the first waiting decision when nothing else is open and the
 // composer is empty, so a question never takes the keys of a message being typed. A question
@@ -34,6 +40,7 @@ func (m *chatView) offerAsk() {
 		return
 	}
 	m.openAsk()
+	m.card.popped = m.clockNow()
 }
 
 // openAsk shows the card for the first waiting decision.
@@ -104,6 +111,11 @@ func (m chatView) askKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if len(t) == 1 && t[0] >= '1' && t[0] <= '9' && m.card.other == "" && int(t[0]-'1') < n {
+		if !m.card.popped.IsZero() && m.clockNow().Sub(m.card.popped) < askSettle {
+			m.card.popped = time.Time{}
+			m.status("a question just opened: press " + t + " again to answer it")
+			return m, nil
+		}
 		i := int(t[0] - '1')
 		if !d.Multi {
 			return m, m.answer(d.Options[i])
@@ -164,9 +176,16 @@ func (m chatView) askBox(screen []string, w, h int) []string {
 		other = m.card.other + "▏"
 	}
 	opt(len(d.Options), other, "")
-	hint := t.Fg(t.Dim).Render("↑↓ select " + t.G.Dot + " enter submit " + t.G.Dot + " esc dismiss")
+	nums := ""
+	if n := min(len(d.Options), 9); n > 0 {
+		nums = fmt.Sprintf("1-%d answer ", n) + t.G.Dot + " "
+		if d.Multi {
+			nums = fmt.Sprintf("1-%d pick ", n) + t.G.Dot + " "
+		}
+	}
+	hint := t.Fg(t.Dim).Render(nums + "↑↓ select " + t.G.Dot + " enter submit " + t.G.Dot + " esc dismiss")
 	if d.Multi {
-		hint = t.Fg(t.Dim).Render("↑↓ select " + t.G.Dot + " space pick " + t.G.Dot + " enter submit " + t.G.Dot + " esc dismiss")
+		hint = t.Fg(t.Dim).Render(nums + "↑↓ select " + t.G.Dot + " space pick " + t.G.Dot + " enter submit " + t.G.Dot + " esc dismiss")
 	}
 	rows = append(rows, row(bg, ""), row(bg, " "+hint), row(bg, ""))
 	bottom := len(screen) - 2 - len(m.composer(tw)) - 1
