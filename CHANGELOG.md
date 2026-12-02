@@ -37,6 +37,7 @@ part above `### Details`.
 
 ### Details
 
+- `daemon.Server` loses its bench fields and helpers to `benchRun` (the one web run, behind its own lock; the start event no longer reads it unlocked) and `benchRuns` (log, ids, outcome of a bench dir). `chatView`'s per-session send queue is a `sendQueues` type with `add` and `take`. No behaviour change.
 - Tests: 964 tests that set no environment, working directory or package variable now call `t.Parallel()`. `auto.Server` holds its smithy binary, sandbox check and stop waits as fields (no package seams) and counts its cycle goroutines, which fixes a `TestRunStopsAfterTheCycleCap` temp-dir cleanup race; the guard config tests get their own smithy home, so `go test -count=3` passes. `go test -race -count=3 ./...` on 8 cores: 189 s before and after (CPU-bound across packages); `cmd/smithy` 123 s to 73 s. The rest of the package state (`ghx`, `warden`, `tui/stats` seams, `$SMITHY_HOME`) stays for later.
 - Code mode reports "time limit reached" when the limit runs out while the QuickJS runtime is still starting, not a raw wazero error.
 - `ghx.Runner` is the one way Go code runs git and gh: `ghx.Exec` runs the program, `ghx.Git` and `ghx.GitOK` wrap it, and `ghx/ghxtest.Fake` answers scripted command lines in tests. The ad hoc `exec.Command("git"|"gh")` calls in agents, daemon, docs, memory, plan, search, warden and the TUI go through it; commands that stream to the terminal (`gitx`, `smithy drift`, `smithy changed`'s stderr) keep their own `exec.Cmd`. No behaviour change.
