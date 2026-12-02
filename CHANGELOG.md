@@ -44,6 +44,9 @@ part above `### Details`.
 
 ### Fixed
 
+- Web Settings show each setting by its name ("Goal stops after (turns)") with the config key beside it, the same names as the TUI, and a filter finds a setting by name or key. The theme, Serve, default agent and session kit no longer show twice.
+- Web feedback after saving or importing is a toast in the corner instead of a banner that pushes the page down.
+- Web usability pass: a bigger send and stop button in the composer (one Stop, not two), the /btw pane no longer covers the side panel, the Usage page leads with usage, the palette names the session of each question, and the empty Memory page has one Add and fits a phone.
 - The web's side panel (agents, Tend, cost) shows only beside a session, so other pages get the full width. Tend explains its Off, Watch and Fix modes in one line.
 - The build string left every page header for Settings, so a session's title has room.
 - On a phone, the composer's Skills button shows its label.
