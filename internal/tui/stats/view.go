@@ -486,26 +486,46 @@ func (m Model) sourceLines(w int) []string {
 	return out
 }
 
-func (m Model) tabLabel(v view) string {
+func (m Model) tabLabel(v view) string { return m.tabLabels()[v] }
+
+// tabLabels fits the view pills to the width: inactive names shorten together, with an ellipsis,
+// before any is dropped; the active name and the Needs you count always show.
+func (m Model) tabLabels() [nViews]string {
 	badge := ""
-	if v == vNeeds {
-		if n := len(m.rows(vNeeds)); n > 0 {
-			badge = fmt.Sprintf(" %s %d", m.th.G.Wait, n)
+	if n := len(m.rows(vNeeds)); n > 0 {
+		badge = fmt.Sprintf(" (%d)", n)
+	}
+	fit := func(budget int) ([nViews]string, int) {
+		var out [nViews]string
+		total := 1
+		for v := view(0); v < nViews; v++ {
+			name := viewNames[v]
+			if v != m.view && len([]rune(name)) > budget {
+				name = ""
+				if budget >= 2 {
+					name = kit.Short(viewNames[v], budget)
+				}
+			}
+			l := fmt.Sprintf(" %d", (v+1)%10)
+			if name != "" {
+				l += " " + name
+			}
+			if v == vNeeds {
+				l += badge
+			}
+			out[v] = l + " "
+			total += lipgloss.Width(out[v]) + 1
+		}
+		return out, total
+	}
+	w, _ := m.size()
+	for budget := 11; budget > 0; budget-- {
+		if out, total := fit(budget); total <= w {
+			return out
 		}
 	}
-	if m.compactTabs() && v != m.view {
-		return fmt.Sprintf(" %d%s ", v+1, badge)
-	}
-	return fmt.Sprintf(" %d %s%s ", (v+1)%10, viewNames[v], badge)
-}
-
-func (m Model) compactTabs() bool {
-	w, _ := m.size()
-	n := 2
-	for v := view(0); v < nViews; v++ {
-		n += len([]rune(viewNames[v])) + 6
-	}
-	return n > w
+	out, _ := fit(0)
+	return out
 }
 
 // tabbar is the row of view pills under the header: the active one filled.
