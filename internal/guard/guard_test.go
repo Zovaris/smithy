@@ -172,6 +172,7 @@ func TestAllowCancelsOnlyItsOwnMatch(t *testing.T) {
 func TestRepoConfigCannotLoosen(t *testing.T) {
 	home, repo := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("SMITHY_HOME", filepath.Join(home, ".smithy"))
 	t.Chdir(repo)
 	if err := exec.Command("git", "init", "-q", repo).Run(); err != nil {
 		t.Skip("no git")
@@ -235,7 +236,9 @@ func TestCheckFetchAsks(t *testing.T) {
 }
 
 func TestAddSuggested(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("SMITHY_HOME", filepath.Join(home, ".smithy"))
 	t.Chdir(t.TempDir())
 	n, err := AddSuggested()
 	if err != nil || n != len(Suggested) {
