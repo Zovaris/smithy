@@ -37,7 +37,7 @@ const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
   board: lazy(() => import("./screens/board")),
   bench: lazy(() => import("./screens/bench")),
   workflows: lazy(() => import("./screens/workflows")),
-  schedules: lazy(() => import("./screens/schedules")),
+  cron: lazy(() => import("./screens/cron")),
   memory: lazy(() => import("./screens/memory")),
   setup: lazy(() => import("./screens/setup")),
 };
@@ -57,7 +57,7 @@ const Conversation = lazy(() => import("./features/chat/conversation").then((m) 
 const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ default: m.Composer })));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
-const ICON: Record<Page, ShellIcon> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", schedules: "clock", memory: "book", setup: "gear" };
+const ICON: Record<Page, ShellIcon> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", cron: "clock", memory: "book", setup: "gear" };
 
 type Auth = { state: "checking" } | { state: "ok" } | { state: "denied" } | { state: "down"; error: string };
 

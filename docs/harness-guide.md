@@ -88,8 +88,9 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/board [task dir]` | task files by status: move with left/right, open a file or its PR |
 | `/sidebar` | show or hide the right sidebar |
 | `/links`, `/links add <url\|TK-123\|#12>`, `/links rm <n\|url>` | this session's links, live: PRs (state, CI, review), issues (status, assignee) and any URL. A PR or issue URL the agent or you mention, the branch's PR and a Linear id in the branch link themselves. In the modal `enter` opens, `c` copies, `x` removes; in the sidebar a click opens and `×` removes. A PR going red, green, merged or closed posts one line |
-| `/workflows`, `/schedules` | run workflows and watch them live; turn schedules on or off ([workflows.md](workflows.md)) |
-| `/run <workflow> [input=value]…` | run a workflow now |
+| `/workflows` | run workflows and watch them live ([workflows.md](workflows.md)) |
+| `/cron` | a workflow or a prompt on time (weekdays at 7:30, every N hours, a cron line) or on an event (webhook, GitHub event, a merged PR, a file change); templates, run now, pause, history with cost ([workflows.md](workflows.md#cron)). `/schedules` is its old name |
+| `/run <workflow\|template> [input=value]…`, `/run "<prompt>" [--save <name>]` | run something now: a workflow, a template's prompt, or a prompt (a new session; `--save` keeps it as a workflow) |
 | `/setup` | every agent, ready or missing, with its fix |
 | `/help` | keys and commands |
 | `/decisions`, `/bench` | web only: open that page of the web UI |
@@ -125,7 +126,7 @@ The web does what the TUI does:
 - **Decisions** (`2`), **Agents** (`3`: sessions, ready and missing agents, cost, tokens, tok/s
   and runs per hour as text charts), **Board** (`4`: local task files by status; moving a card
   updates the file), **Bench** (`5`: runs, comparisons, start a run), **Settings** (`6`),
-  **Workflows** (`7`) and **Schedules** (`8`) ([workflows.md](workflows.md)).
+  **Workflows** (`7`) and **Cron** (`8`) ([workflows.md](workflows.md)).
 - The session side panel shows the session's linked PRs and issues, live; the Agents page has a
   Work section with them. The composer takes `/goal`, `/usage`, `/effort` (also before a session)
   and `/refine`.

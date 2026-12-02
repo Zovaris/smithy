@@ -22,6 +22,9 @@ type (
 	PromptState       = api.PromptState
 	ScheduleDetail    = api.ScheduleDetail
 	ScheduleList      = api.ScheduleList
+	CronList          = api.CronList
+	RunRequest        = api.RunRequest
+	RunStarted        = api.RunStarted
 	Session           = api.Session
 	BtwAnswer         = api.BtwAnswer
 	SessionLinks      = api.SessionLinks

@@ -391,3 +391,31 @@ type BtwAnswer struct {
 	Error    string   `json:"error,omitempty"`
 	CostUSD  *float64 `json:"cost_usd,omitempty"`
 }
+
+// CronList is GET /v1/cron: the scheduled tasks, the template gallery and the tasks
+// running now.
+type CronList struct {
+	Tasks     []workflow.TaskInfo `json:"cron"`
+	Templates []workflow.Template `json:"templates"`
+	Running   []string            `json:"running"`
+}
+
+// RunRequest is POST /v1/run: run something now. Workflow names a workflow or a template (a
+// template runs its prompt); Prompt is a one-off prompt, kept as workflow Save when set.
+type RunRequest struct {
+	Workflow string            `json:"workflow,omitempty"`
+	Prompt   string            `json:"prompt,omitempty"`
+	Save     string            `json:"save,omitempty"`
+	Dir      string            `json:"dir,omitempty"`
+	Agent    string            `json:"agent,omitempty"`
+	Model    string            `json:"model,omitempty"`
+	Effort   string            `json:"effort,omitempty"`
+	Inputs   map[string]string `json:"inputs,omitempty"`
+	Via      string            `json:"via,omitempty"`
+}
+
+// RunStarted is what POST /v1/run started: a workflow run, or a session for a one-off prompt.
+type RunStarted struct {
+	Workflow string `json:"workflow,omitempty"`
+	Session  string `json:"session,omitempty"`
+}

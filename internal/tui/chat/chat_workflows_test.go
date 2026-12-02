@@ -14,10 +14,12 @@ import (
 )
 
 type fakeFlows struct {
-	l    api.WorkflowList
-	sl   api.ScheduleList
-	runs []string
-	sets []string
+	l     api.WorkflowList
+	sl    api.ScheduleList
+	runs  []string
+	sets  []string
+	tl    api.CronList
+	saved []workflow.Schedule
 }
 
 func (f *fakeFlows) Workflows(context.Context) (api.WorkflowList, error) { return f.l, nil }
@@ -43,6 +45,8 @@ func (f *fakeFlows) SetSchedule(_ context.Context, name string, on bool) (workfl
 	if on {
 		f.sets = append(f.sets, "on "+name)
 		f.sl.Schedules[0].Enabled = true
+	} else {
+		f.sets = append(f.sets, "off "+name)
 	}
 	return f.sl.Schedules[0], nil
 }
@@ -84,12 +88,8 @@ func TestWorkflowsModal(t *testing.T) {
 	}
 	m = cpress(m, ckey("backspace"))
 	m = cpress(m, ckey("tab"))
-	if out = screen(m); !strings.Contains(out, "0 17 * * * → dependabot-daily") || !strings.Contains(out, "off") {
-		t.Fatalf("schedules tab:\n%s", out)
-	}
-	m = cpress(m, ckey("right"))
-	if len(f.sets) != 1 || f.sets[0] != "on dependabot-daily" {
-		t.Fatalf("right enables: %v", f.sets)
+	if out = screen(m); m.overlay != overlayScheduled || !strings.Contains(out, "Cron") {
+		t.Fatalf("tab opens /cron:\n%s", out)
 	}
 }
 
@@ -99,7 +99,7 @@ func TestRunCommand(t *testing.T) {
 	m.width, m.height = 160, 48
 	m.flows = f
 	m = cpress(typeIn(m, "/run greet who=ana"), ckey("enter"))
-	if len(f.runs) != 1 || f.runs[0] != "greet@tui" {
+	if len(f.runs) != 1 || f.runs[0] != "run greet|" {
 		t.Fatalf("%v", f.runs)
 	}
 }

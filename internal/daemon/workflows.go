@@ -56,10 +56,11 @@ func (sv *Server) NewWorkflows(st workflow.Store) *workflow.Scheduler {
 		GitHub: workflow.GitHubEvents,
 		Env: workflow.Env{Shell: workflow.Shell, Agent: workflow.Agent, Guard: workflow.Guard, Ask: sv.workflowAsk, Code: workflowCode,
 			Secret: workflowSecret,
-			Session: func(_ context.Context, dir, agent, prompt string) (string, error) {
-				s, err := sv.StartSession(agent, dir, prompt, "workflow")
+			Session: func(_ context.Context, c workflow.SessionCall) (string, error) {
+				s, err := sv.StartSessionEffort(c.Agent, c.Model, c.Effort, c.Dir, c.Prompt, "workflow")
 				return s.ID, err
 			},
+			SessionWait: sv.sessionWait,
 			Notify: func(wf, title, text string) error {
 				_, err := sv.Append(KindWorkflowNote, "", workflowNote{Workflow: wf, Title: title, Text: text})
 				return err
@@ -67,6 +68,7 @@ func (sv *Server) NewWorkflows(st workflow.Store) *workflow.Scheduler {
 		OnChange: func(name string) { sv.Hub().Publish(TopicWorkflows, map[string]string{"workflow": name}) },
 		OnRun: func(r workflow.Record) {
 			_, _ = sv.Append(KindWorkflowRun, "", workflowRun{Workflow: r.Workflow, Schedule: r.Schedule, Status: r.Status, Trigger: r.Trigger, Error: r.Error, CostUSD: r.CostUSD})
+			sv.taskNote(r)
 		},
 	}
 }

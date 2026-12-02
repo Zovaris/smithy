@@ -15,7 +15,8 @@ import "@zovaris/sephiro/css/textarea.css";
 import { useEffect, useState } from "preact/hooks";
 import { useLive, watch } from "../lib/live";
 import { href } from "../lib/router";
-import { loadWorkflow, loadWorkflows, ms, opensSession, result, runWorkflow, saveWorkflow, summary, validateWorkflow, type RunRecord, type Step, type StepResult, type WorkflowDetail, type WorkflowList } from "../lib/workflows";
+import { navigate } from "wouter-preact/use-hash-location";
+import { loadWorkflow, loadWorkflows, runNow, ms, opensSession, result, runWorkflow, saveWorkflow, summary, validateWorkflow, type RunRecord, type Step, type StepResult, type WorkflowDetail, type WorkflowList } from "../lib/workflows";
 import { Skeleton } from "../components/skeleton";
 
 const when = (t?: string) => (t ? new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -56,7 +57,8 @@ export function Results({ steps }: { steps: StepResult[] }) {
 export const runHead = (r: RunRecord) => `${when(r.started)} · ${r.status} · ${r.trigger ?? ""}${r.schedule ? ":" + r.schedule : ""}${r.cost_usd ? ` · $${r.cost_usd.toFixed(2)}` : ""}${r.error ? " · " + r.error : ""}`;
 
 // Workflows lists the workflows: run one (a form for its inputs), watch the run live, read past
-// runs step by step, or edit its file with validation. Schedules start them on their own.
+// runs step by step, or edit its file with validation; or run a plain prompt now, kept as a
+// workflow when it gets a name. Cron runs them on their own.
 export default function Workflows() {
   const [l, setL] = useState<WorkflowList | null>(null);
   const [open, setOpen] = useState("");
@@ -66,6 +68,8 @@ export default function Workflows() {
   const [err, setErr] = useState("");
   const [form, setForm] = useState<{ name: string; inputs: Record<string, string> } | null>(null);
   const notes = useLive().store.notes.slice(-5).reverse();
+  const [prompt, setPrompt] = useState("");
+  const [save, setSave] = useState("");
 
   const reload = () => loadWorkflows().then(setL).catch((e) => setErr(String(e.message ?? e)));
   const detail = (name: string) => loadWorkflow(name).then(setD).catch((e) => setErr(String(e.message ?? e)));
@@ -105,6 +109,18 @@ export default function Workflows() {
         <p>{l.workflows.length ? `${l.workflows.length} workflow${l.workflows.length === 1 ? "" : "s"}${l.running.length ? `, ${l.running.length} running` : ""}.` : "No workflows yet."}</p>
       </header>
       {err && <Notice variant="danger">{err}</Notice>}
+      <div class="card" style="padding:12px 16px;display:flex;flex-direction:column;gap:8px" aria-label="Run a prompt">
+        <Textarea rows={2} placeholder="Run a prompt now: it opens a session, or is kept as a workflow when you name it" value={prompt} onInput={(e) => setPrompt((e.target as HTMLTextAreaElement).value)} />
+        <span class="btns" style="align-items:center">
+          <Input size="sm" placeholder="name (to keep it)" value={save} onInput={(e) => setSave((e.target as HTMLInputElement).value)} />
+          <Button size="sm" variant="primary" disabled={!prompt.trim()} onClick={() => act(async () => {
+            const r = await runNow({ prompt, save: save.trim() || undefined });
+            setPrompt("");
+            setSave("");
+            if (r.session) navigate(href({ name: "session", id: r.session }));
+          })}>{save.trim() ? "Save and run" : "Run"}</Button>
+        </span>
+      </div>
       {!!notes.length && (
         <div aria-label="Notifications">
           <SectionHeader as="h3" title="Notifications" />
@@ -118,7 +134,7 @@ export default function Workflows() {
       )}
       {!l.workflows.length && (
         <EmptyState className="card" compact title="No workflows yet" description={<>
-          A workflow is a JSON file in <code>~/.smithy/workflows</code>: steps that run commands, ask an agent or you, branch, loop and notify. Run it here; a schedule runs it on a cron, webhook, GitHub event or file change. <code>smithy workflow example</code> adds three.
+          A workflow is a JSON file in <code>~/.smithy/workflows</code>: steps that run commands, ask an agent or you, branch, loop and notify. Run it here; cron runs it on time, a webhook, a GitHub event or a file change. <code>smithy workflow example</code> adds three.
         </>} />
       )}
       {l.workflows.map((w) => {
@@ -129,7 +145,7 @@ export default function Workflows() {
             <div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap">
               <strong>{w.name}</strong>
               <span class={st === "error" ? "err" : "t3"}>{st}</span>
-              {!!w.schedules?.length && <a class="t3" href="#/schedules">schedules: {w.schedules.join(", ")}</a>}
+              {!!w.schedules?.length && <a class="t3" href="#/cron">cron: {w.schedules.join(", ")}</a>}
               {w.last && <span class="t3">last {w.last.status} {when(w.last.started)}</span>}
               <span class="btns" style="margin-left:auto">
                 <Button variant="primary" size="sm" disabled={running || !!w.error} onClick={() => (w.inputs && Object.keys(w.inputs).length ? setForm({ name: w.name, inputs: { ...w.inputs } }) : act(async () => { await runWorkflow(w.name); setOpen(w.name); }))}>Run</Button>
