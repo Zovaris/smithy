@@ -5,3 +5,4 @@
 .mirror .ghost { color: var(--t-text-3); }
 .mirror .nudge { color: var(--t-wait); text-decoration: underline wavy; }
 @media (min-width: 720px) { .composer .mirror { font-size: 14px; } }
+.mirror .chip.skill { color: var(--t-ok); background: color-mix(in srgb, var(--t-ok) 14%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--t-ok) 14%, transparent); }
