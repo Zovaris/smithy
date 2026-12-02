@@ -3,6 +3,12 @@
 import { api } from "./auth";
 import type { Ev } from "./model";
 
+// poll attaches a live.ts watch on the SSE fallback: its topic is not pushed here, so every 30 s.
+export function poll(w: { f: () => void; off?: () => void }) {
+  const i = setInterval(w.f, 30000);
+  w.off = () => clearInterval(i);
+}
+
 export async function stream(last: () => number, push: (e: Ev) => void, state: (conn: "connected" | "reconnecting", error: string) => void) {
   for (let wait = 500; ; wait = Math.min(wait * 2, 10000)) {
     try {

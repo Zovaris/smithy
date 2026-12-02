@@ -9,6 +9,7 @@ import { count, stats, usd } from "../lib/stats";
 import { agentName, kindOf, open, sessions, tree, type Sess, type Store } from "../lib/store";
 import { split, St } from "./ui";
 import { useEffect, useState } from "preact/hooks";
+import { watch } from "../lib/live";
 import { loadTend, MODES, setMode, tendRows, type TendList } from "../lib/tend";
 import { SessionLinks } from "./links";
 
@@ -19,8 +20,7 @@ function Tend({ store }: { store: Store }) {
   useEffect(() => {
     const get = () => loadTend().then((x) => (set(x), setErr("")), (e) => setErr(String((e as Error).message ?? e)));
     get();
-    const i = setInterval(get, 15000);
-    return () => clearInterval(i);
+    return watch("tend", get);
   }, []);
   const rows = l ? tendRows(l) : [];
   return (

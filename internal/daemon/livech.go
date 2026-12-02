@@ -3,6 +3,8 @@
 package daemon
 
 import (
+	"crypto/sha256"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -15,9 +17,38 @@ import (
 // is the store's, so a client resumes from the last event it has, across daemon restarts.
 const TopicEvents = "events"
 
+// Topics clients watch instead of polling: a push on one means "read it again" (ADR 0018).
+const (
+	TopicTend = "tend"
+)
+
 type liveHub struct {
 	once sync.Once
 	hub  *livech.Hub
+	mu   sync.Mutex
+	last map[string][32]byte
+}
+
+// Changed publishes on topic when v differs from what it was last time (by its JSON); the
+// caller leaves out fields that change every read, like a checked time.
+func (sv *Server) Changed(topic string, v any) bool {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return false
+	}
+	sum := sha256.Sum256(b)
+	sv.live.mu.Lock()
+	if sv.live.last == nil {
+		sv.live.last = map[string][32]byte{}
+	}
+	prev, seen := sv.live.last[topic]
+	sv.live.last[topic] = sum
+	sv.live.mu.Unlock()
+	if seen && prev == sum {
+		return false
+	}
+	sv.Hub().Publish(topic, struct{}{})
+	return true
 }
 
 // Hub is the daemon's live channel hub (ADR 0018), started on first use.
