@@ -114,3 +114,96 @@ func TestHandlerServesPWAFiles(t *testing.T) {
 		}
 	}
 }
+
+func encodedFS() fstest.MapFS {
+	return fstest.MapFS{
+		"dist/app/index.html":            {Data: []byte(`<div id="app"></div>`)},
+		"dist/app/index.html.br":         {Data: []byte("BR-INDEX")},
+		"dist/app/index.html.gz":         {Data: []byte("GZ-INDEX")},
+		"dist/app/assets/a.js":           {Data: []byte("plain js")},
+		"dist/app/assets/a.js.br":        {Data: []byte("BR-JS")},
+		"dist/app/assets/a.js.gz":        {Data: []byte("GZ-JS")},
+		"dist/app/assets/only-gz.css":    {Data: []byte("plain css")},
+		"dist/app/assets/only-gz.css.gz": {Data: []byte("GZ-CSS")},
+		"dist/app/sw.js":                 {Data: []byte("self")},
+		"dist/app/sw.js.br":              {Data: []byte("BR-SW")},
+	}
+}
+
+func TestHandlerServesPrecompressed(t *testing.T) {
+	h := handler(encodedFS())
+	cases := []struct{ path, accept, body, enc, ct string }{
+		{"/assets/a.js", "gzip, deflate, br", "BR-JS", "br", "javascript"},
+		{"/assets/a.js", "gzip", "GZ-JS", "gzip", "javascript"},
+		{"/assets/a.js", "", "plain js", "", "javascript"},
+		{"/assets/a.js", "br;q=0, gzip", "GZ-JS", "gzip", "javascript"},
+		{"/assets/a.js", "br;q=0.5, gzip;q=0.9", "GZ-JS", "gzip", "javascript"},
+		{"/assets/a.js", "br;q=0, gzip;q=0", "plain js", "", "javascript"},
+		{"/assets/a.js", "*", "BR-JS", "br", "javascript"},
+		{"/assets/a.js", "*, br;q=0", "GZ-JS", "gzip", "javascript"},
+		{"/assets/a.js", "BR", "BR-JS", "br", "javascript"},
+		{"/assets/a.js", "identity", "plain js", "", "javascript"},
+		{"/assets/only-gz.css", "br", "plain css", "", "text/css"},
+		{"/assets/only-gz.css", "br, gzip", "GZ-CSS", "gzip", "text/css"},
+		{"/", "br", "BR-INDEX", "br", "text/html"},
+		{"/board", "gzip", "GZ-INDEX", "gzip", "text/html"},
+		{"/sw.js", "br", "BR-SW", "br", "javascript"},
+		{"/sw.js", "gzip", "self", "", "javascript"},
+	}
+	for _, c := range cases {
+		r := httptest.NewRequest("GET", c.path, nil)
+		if c.accept != "" {
+			r.Header.Set("Accept-Encoding", c.accept)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		hd := w.Header()
+		if w.Code != 200 || w.Body.String() != c.body || hd.Get("Content-Encoding") != c.enc ||
+			!strings.Contains(hd.Get("Content-Type"), c.ct) || hd.Get("Vary") != "Accept-Encoding" ||
+			hd.Get("Content-Security-Policy") != CSP || hd.Get("ETag") == "" {
+			t.Errorf("%s %q: %d %q enc=%q ct=%q vary=%q etag=%q", c.path, c.accept, w.Code, w.Body.String(), hd.Get("Content-Encoding"), hd.Get("Content-Type"), hd.Get("Vary"), hd.Get("ETag"))
+		}
+	}
+}
+
+func TestHandlerPrecompressedETagHEADAndVariants(t *testing.T) {
+	h := handler(encodedFS())
+	get := func(method, p, accept, inm string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, p, nil)
+		r.Header.Set("Accept-Encoding", accept)
+		if inm != "" {
+			r.Header.Set("If-None-Match", inm)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	br, gz, id := get("GET", "/assets/a.js", "br", ""), get("GET", "/assets/a.js", "gzip", ""), get("GET", "/assets/a.js", "", "")
+	if e := br.Header().Get("ETag"); e == gz.Header().Get("ETag") || e == id.Header().Get("ETag") {
+		t.Errorf("ETag not per encoding: %q %q %q", e, gz.Header().Get("ETag"), id.Header().Get("ETag"))
+	}
+	if !strings.Contains(br.Header().Get("Cache-Control"), "immutable") {
+		t.Errorf("asset cache: %q", br.Header().Get("Cache-Control"))
+	}
+	if w := get("GET", "/assets/a.js", "br", br.Header().Get("ETag")); w.Code != 304 {
+		t.Errorf("If-None-Match: %d", w.Code)
+	}
+	if w := get("HEAD", "/assets/a.js", "br", ""); w.Code != 200 || w.Body.Len() != 0 || w.Header().Get("Content-Encoding") != "br" || w.Header().Get("Content-Length") != "5" {
+		t.Errorf("HEAD: %d %q %q", w.Code, w.Header().Get("Content-Encoding"), w.Header().Get("Content-Length"))
+	}
+	for _, p := range []string{"/assets/a.js.br", "/assets/a.js.gz"} {
+		if w := get("GET", p, "", ""); w.Code != 404 {
+			t.Errorf("%s served directly: %d", p, w.Code)
+		}
+	}
+	if w := get("GET", "/sw.js.br", "", ""); w.Body.String() != `<div id="app"></div>` {
+		t.Errorf("/sw.js.br served directly: %q", w.Body.String())
+	}
+	r := httptest.NewRequest("GET", "/assets/a.js", nil)
+	r.Header.Set("Range", "bytes=0-1")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != 206 || w.Body.String() != "pl" {
+		t.Errorf("Range: %d %q", w.Code, w.Body.String())
+	}
+}
