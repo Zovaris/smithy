@@ -11,6 +11,7 @@ import "@zovaris/sephiro/css/section-header.css";
 import { href } from "../lib/router";
 import { ago, type Dec, type Diff, type Sess } from "../lib/store";
 import { label, St, split } from "./ui";
+import "../enter.css";
 
 function Note({ c, onDrop }: { c: Comment; onDrop: () => void }) {
   return (

@@ -58,12 +58,19 @@ export function applyAccent(n: ThemeName): void {
   else delete document.documentElement.dataset.accent;
 }
 
-type Api = (path: string, init?: RequestInit) => Promise<Response>;
+// ui.reduce_motion true stills the web (data-still on the root) as it stills the TUI.
+export function stillOf(s: { settings?: { key: string; value: string }[] } | null): void {
+  document.documentElement.toggleAttribute("data-still", s?.settings?.find((r) => r.key === "ui.reduce_motion")?.value === "true");
+}
+
+type Api =(path: string, init?: RequestInit) => Promise<Response>;
 
 export async function loadAccent(api: Api): Promise<ThemeName> {
   const r = await api("/v1/settings");
-  const n = themeOf(r.ok ? await r.json() : null);
+  const s = r.ok ? await r.json() : null;
+  const n = themeOf(s);
   applyAccent(n);
+  stillOf(s);
   return n;
 }
 
