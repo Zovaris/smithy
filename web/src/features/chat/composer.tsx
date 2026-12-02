@@ -31,7 +31,7 @@ type Props = {
   onSend: (text: string) => Promise<string>;
   onAction: (name: string, arg?: string) => void;
   onStop?: () => void;
-  onShell?: (cmd: string) => Promise<void>;
+  onShell?: (cmd: string, bg: boolean) => Promise<void>;
   onImage?: (f: Blob) => Promise<string>;
 };
 
@@ -98,7 +98,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
     ta.current?.focus();
   };
 
-  const submit = async () => {
+  const submit = async (bg = false) => {
     const t = text.trim();
     const it = intent(t);
     if (it.kind === "action") {
@@ -110,7 +110,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
     if (it.kind === "shell" && onShell) {
       setText("");
       setBusy(true);
-      await onShell(it.cmd).catch((x) => setErr(String((x as Error).message ?? x)));
+      await onShell(it.cmd, it.bg || bg).catch((x) => setErr(String((x as Error).message ?? x)));
       setBusy(false);
       return;
     }
@@ -230,11 +230,17 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
           <span class="sp" />
           {tele && <span class="tele mono" title="context used of the window · cache hit rate">{tele}</span>}
           <span class="hints" aria-hidden="true"><Kbd keys="/" /> commands{onShell && <> · <Kbd keys="!" /> shell</>}</span>
+          {onShell && intent(text).kind === "shell" && (
+            <Button variant="quiet" size="sm" className="pill" title="Run as a background task (!&cmd)" disabled={busy || !canSend} onClick={() => submit(true)}>
+              <Icon name="clock" />
+              <span class="hide-s">Background</span>
+            </Button>
+          )}
           {working && onStop && !text.trim() ? (
             <IconButton variant="outline" size="sm" className="send" label="Stop" title="Stop (esc)" onClick={onStop}
               icon={<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" fill="currentColor" stroke="none" /></svg>} />
           ) : (
-            <IconButton variant="solid" size="sm" className="send" label="Send" disabled={(!text.trim() && !imgs.length) || busy || !canSend} onClick={submit} icon={<Icon name="up" />} />
+            <IconButton variant="solid" size="sm" className="send" label="Send" disabled={(!text.trim() && !imgs.length) || busy || !canSend} onClick={() => submit()} icon={<Icon name="up" />} />
           )}
         </div>
         {err && <Notice variant="danger" className="composer-err">{err}</Notice>}

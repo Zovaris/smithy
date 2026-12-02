@@ -49,6 +49,7 @@ var Known = []Setting{
 	{"tend.daemon", "fix", "smithy daemon", "how the daemon tends warden batch PRs: off, watch (show state only) or fix (start one tend session, auto profile, for red CI, a conflict or review threads; never merges); read from the user settings only; auto.paused holds fix to watch"},
 	{"tend.label", "agent", "tend", "label of issues tend may queue for warden"},
 	{"stack.test", "", "smelt warden", "this repo's test command when smithy stack can't detect it (also stack.single, stack.lint, stack.typecheck, stack.dev, …); set with --repo"},
+	{"shell.background_after", "30s", "smithy daemon", "how long a !cmd from the chat runs in place before it moves to a background task (/tasks lists it, its output streams there and the chat gets the run when it ends); a duration like 30s or 2m, 0 or off never (it is then killed after 2m)"},
 	{"guard.enabled", "true", "smithy agent", "the dangerous-command guard: a shell command matching guard.block (or the built-in list) asks the user; nothing else asks"},
 	{"guard.block", "", "smithy agent", "regexes the guard also blocks, added to its defaults (smithy guard list): a JSON list or one per line"},
 	{"guard.allow", "", "smithy agent", "regexes that skip the guard; \"always allow this pattern\" adds to it"},

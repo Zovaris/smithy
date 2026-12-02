@@ -1,0 +1,12 @@
+.tasks { margin-top: 12px; }
+.tasks:focus-visible { outline: 2px solid var(--t-ember); outline-offset: -2px; }
+.task .row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 10px; border: 0; border-left: 2px solid transparent; background: none; text-align: left; color: inherit; cursor: pointer; }
+.task .row:hover, .task .row:focus-visible { background: var(--t-raised); }
+.task.running .row { border-left-color: var(--t-ember); }
+.task.failed .row { border-left-color: var(--t-fail); }
+.task .c { font: 500 12.5px var(--sph-font-mono); color: var(--t-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task .m { font: 11.5px var(--sph-font-mono); color: var(--t-text-3); }
+.task.failed .m { color: var(--t-fail); }
+.task .body { padding: 0 10px 10px; }
+.task .out { max-height: 240px; overflow: auto; margin: 0 0 8px; padding: 2px 0 2px 10px; border-left: 2px solid var(--t-line-strong); font: 11.5px/1.55 var(--sph-font-mono); color: var(--t-text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.task .out .e { color: var(--t-fail); }

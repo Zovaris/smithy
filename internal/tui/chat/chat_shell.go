@@ -38,7 +38,7 @@ var _ sessionShellAPI = (*api.Client)(nil)
 
 // sessionShellAPI runs a `!cmd` through the daemon, which keeps it in the session transcript.
 type sessionShellAPI interface {
-	Shell(ctx context.Context, id, cmd string) (api.ShellRun, error)
+	Shell(ctx context.Context, id, cmd string, bg bool) (api.ShellRun, error)
 }
 
 type shellDoneMsg struct {
@@ -64,9 +64,10 @@ func cleanOutput(s string) string {
 }
 
 // bang is enter on a `!cmd` line: it runs in the session folder and never reaches the agent. In a
-// session the daemon runs it and keeps it in the transcript, so the web and a reopened chat show
-// it too; before the first message it runs here.
-func (m chatView) bang(line string) (chatView, tea.Cmd) {
+// session the daemon runs it as a task and keeps it in the transcript, so the web and a reopened
+// chat show it too; bg (`!&cmd`) sends it straight to the background. Before the first message it
+// runs here.
+func (m chatView) bang(line string, bg bool) (chatView, tea.Cmd) {
 	if line == "" {
 		return m, nil
 	}
@@ -79,7 +80,7 @@ func (m chatView) bang(line string) (chatView, tea.Cmd) {
 		return m, func() tea.Msg {
 			ctx, cancel := daemonCtx()
 			defer cancel()
-			r, err := sa.Shell(ctx, id, line)
+			r, err := sa.Shell(ctx, id, line, bg)
 			return shellDoneMsg{c: c, run: r, err: err}
 		}
 	}
@@ -100,9 +101,9 @@ func (m *chatView) shellDone(msg shellDoneMsg) {
 	m.fillShell(msg.c, r)
 }
 
-// fillShell puts run r into block c unless it already has one.
+// fillShell puts run r into block c unless it already has a finished one.
 func (m *chatView) fillShell(c *chatMsg, r daemon.ShellRun) {
-	if c.sh.run != nil {
+	if c.sh.run != nil && !c.sh.run.Running {
 		return
 	}
 	r.Lines = append([]daemon.ShellLine(nil), r.Lines...)
@@ -125,8 +126,12 @@ func (m *chatView) shellEvent(id string, r daemon.ShellRun) {
 	if id == m.current {
 		msgs = m.msgs
 	}
+	if r.Bg {
+		m.jobFinished(r)
+	}
 	for _, c := range msgs {
 		if c.sh != nil && r.ID != "" && c.sh.id == r.ID {
+			m.fillShell(c, r)
 			return
 		}
 	}
@@ -162,6 +167,8 @@ func (m chatView) shellRows(i, w int) []string {
 	switch r := sh.run; {
 	case r == nil:
 		meta = append(meta, t.Fg(t.Warn).Render(t.Spinner(m.frame)+" running"))
+	case r.Running:
+		meta = append(meta, t.Fg(t.Warn).Render(t.Spinner(m.frame)+" in the background as task "+r.ID), dim.Render("ctrl+t"))
 	default:
 		meta = append(meta, dim.Render(shellTook(time.Duration(r.TookMS)*time.Millisecond)))
 		switch {
@@ -179,7 +186,7 @@ func (m chatView) shellRows(i, w int) []string {
 	}
 	rail := m.railMark(false)
 	rows := []string{m.spreadLane(w, t.Fg(t.Warn).Bold(true).Render("$"), rail, t.Border, t.Fg(t.Strong).Bold(true).Render(sh.cmd), strings.Join(meta, dim.Render(" "+t.G.Dot+" "))+" ", bg)}
-	if sh.run == nil {
+	if sh.run == nil || sh.run.Running {
 		return append(rows, m.gap(w))
 	}
 	lines := sh.run.Lines

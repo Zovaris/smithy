@@ -36,6 +36,8 @@ var roots = []struct{ pkg, name string }{
 	{"internal/api", "SessionList"},
 	{"internal/api", "TaskBoard"},
 	{"internal/api", "Setup"},
+	{"internal/api", "Job"},
+	{"internal/api", "JobOutput"},
 	{"internal/api", "BtwAnswer"},
 }
 

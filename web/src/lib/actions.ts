@@ -17,8 +17,10 @@ export const setSessionModel = (id: string, model: string, effort: string): Prom
 export const addLink = (id: string, ref: string) => call("POST", sid(id) + "/links", { ref });
 export const setSessionGoal = (id: string, goal: string): Promise<Sess> => call("PUT", sid(id) + "/goal", { goal });
 // runShell runs `!cmd` in the session folder; the run comes back and reaches every client as a
-// session_shell event.
-export const runShell = (id: string, cmd: string): Promise<import("./store").Shell> => call("POST", sid(id) + "/shell", { cmd });
+// session_shell event. background (`!&cmd`) starts it as a background task.
+export const runShell = (id: string, cmd: string, background = false): Promise<import("./store").Shell> => call("POST", sid(id) + "/shell", { cmd, background });
+// stopJob stops a background task.
+export const stopJob = (id: string): Promise<unknown> => call("POST", "/v1/jobs/" + encodeURIComponent(id) + "/stop", {});
 
 export async function uploadImage(f: Blob): Promise<string> {
   if (f.size > 32 << 20) throw new Error("image over 32 MiB");
