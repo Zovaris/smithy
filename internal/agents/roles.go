@@ -71,7 +71,7 @@ func runEntry(o Options, e roles.Entry, why *string) int {
 	os.Unsetenv("AGENT_CMD")
 	o.Model, o.Provider, o.fail = e.Model, prov, why
 	if prov != "" && why != nil {
-		if _, err := providerEnv(prov); err != nil {
+		if _, err := ProviderEnv(prov); err != nil {
 			fmt.Fprintln(os.Stderr, "smithy agent:", err)
 			*why = "auth"
 			return 1
@@ -80,9 +80,9 @@ func runEntry(o Options, e roles.Entry, why *string) int {
 	return Run(o)
 }
 
-// providerEnv is the env that points the run's CLI at provider name, with its key from smithy's
+// ProviderEnv is the env that points the run's CLI at provider name, with its key from smithy's
 // auth store (never a setting, an env var a repo could name, or an argument).
-func providerEnv(name string) ([]string, error) {
+func ProviderEnv(name string) ([]string, error) {
 	p, ok := roles.LookupProvider(name, configSource)
 	if !ok {
 		return nil, fmt.Errorf("provider %s: no provider.%s.url setting", name, name)

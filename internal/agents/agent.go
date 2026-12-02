@@ -810,7 +810,7 @@ func Run(o Options) int {
 	asJSON := jsonResult(s.Argv)
 	env := Env(os.Environ(), s, o)
 	if o.Provider != "" {
-		pe, err := providerEnv(o.Provider)
+		pe, err := ProviderEnv(o.Provider)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy agent:", err)
 			if o.fail != nil {

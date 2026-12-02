@@ -128,16 +128,20 @@ type ScheduleList struct {
 
 // Session is one conversation with an agent in a folder.
 type Session struct {
-	ID      string    `json:"id"`
-	Agent   string    `json:"agent"`
-	Model   string    `json:"model,omitempty"`
-	Effort  string    `json:"effort,omitempty"`
-	Dir     string    `json:"dir"`
-	Title   string    `json:"title"`
-	Status  string    `json:"status"`
-	Detail  string    `json:"detail,omitempty"`
-	Created time.Time `json:"created"`
-	Updated time.Time `json:"updated"`
+	ID    string `json:"id"`
+	Agent string `json:"agent"`
+	Model string `json:"model,omitempty"`
+	// Role is the model role (roles.main) whose chain the session follows on a usage limit;
+	// Provider the custom provider its CLI reaches. Both empty for a session started on a named agent.
+	Role     string    `json:"role,omitempty"`
+	Provider string    `json:"provider,omitempty"`
+	Effort   string    `json:"effort,omitempty"`
+	Dir      string    `json:"dir"`
+	Title    string    `json:"title"`
+	Status   string    `json:"status"`
+	Detail   string    `json:"detail,omitempty"`
+	Created  time.Time `json:"created"`
+	Updated  time.Time `json:"updated"`
 	// Active is the last message in the session, you or the agent; its start before one.
 	Active time.Time    `json:"active,omitempty"`
 	Usage  *usage.Usage `json:"usage,omitempty"`
