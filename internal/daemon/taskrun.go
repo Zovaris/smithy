@@ -189,7 +189,7 @@ func (sv *Server) taskMessage(j *Job, t *taskRun, limit time.Duration) string {
 	took := (time.Duration(v.TookMS) * time.Millisecond).Round(100 * time.Millisecond)
 	who := "Background task"
 	if t.user {
-		who = "The user ran your suggested command as task"
+		who = "The user ran your suggested command; task"
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s finished (%s, %s): %s\n", who, v.ID, end, took, line1(v.Cmd, 300))
