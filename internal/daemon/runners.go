@@ -37,7 +37,7 @@ func DefaultRunner(agent, model, dir, sessionDir string) (Runner, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &apiRunner{chat: c}, nil
+		return &apiRunner{chat: c, dir: dir}, nil
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -48,6 +48,7 @@ func DefaultRunner(agent, model, dir, sessionDir string) (Runner, error) {
 
 type apiRunner struct {
 	chat *agents.APIChat
+	dir  string
 	msgs []apiloop.Message
 }
 
@@ -97,7 +98,7 @@ func (r *apiRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 	if len(r.msgs) == 0 && len(history) > 0 {
 		r.ResetContext(history)
 	}
-	req := apiloop.Request{Model: r.chat.Model, System: SystemPrompt("api:", hasRunCode(r.chat.Tools)), Messages: append(r.msgs, apiloop.UserText(msg))}
+	req := apiloop.Request{Model: r.chat.Model, System: withMemory(SystemPrompt("api:", hasRunCode(r.chat.Tools)), r.dir), Messages: append(r.msgs, apiloop.UserText(msg))}
 	s := &apiSink{e: e}
 	t := &askTools{Tools: r.chat.Tools, hard: r.chat.Hard, ctx: ctx, e: e}
 	res, err := apiloop.Run(ctx, r.chat.Provider, req, t, s, apiloop.Options{Provider: r.chat.Name})

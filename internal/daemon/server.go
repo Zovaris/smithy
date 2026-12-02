@@ -374,6 +374,13 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/bench/run", sv.benchStart)
 	mux.HandleFunc("GET /v1/bench/status", sv.benchStatus)
 	mux.HandleFunc("GET /v1/tasks", sv.listTasks)
+	mux.HandleFunc("GET /v1/memory", sv.listMemory)
+	mux.HandleFunc("POST /v1/memory", sv.addMemory)
+	mux.HandleFunc("GET /v1/memory/export", sv.exportMemory)
+	mux.HandleFunc("POST /v1/memory/import", sv.importMemory)
+	mux.HandleFunc("PUT /v1/memory/{id}", sv.editMemory)
+	mux.HandleFunc("DELETE /v1/memory/{id}", sv.forgetMemory)
+	mux.HandleFunc("POST /v1/memory/{id}/{op}", sv.decideMemory)
 	mux.HandleFunc("PUT /v1/tasks/status", sv.moveTask)
 	return mux
 }
