@@ -57,31 +57,11 @@ func (m chatView) cfgTabName() string {
 
 // configMain is the curated /config list: the settings people change, each with its label, first
 // on their tab in this order; the tab's other settings follow under their topics.
-var configMain = []struct{ key, label string }{
-	{"ui.theme", "Theme"}, {"chat.transcript", "Transcript"}, {"chat.sidebar", "Sidebar"}, {"ui.agent_tabs", "Show agent tabs"}, {"ui.reduce_motion", "Reduce motion"}, {"ui.splash", "Splash"},
-	{"session.model", "New sessions start with model"}, {"btw.model", "Side questions (/btw) run on"}, {"roles.main", "Main model chain"}, {"roles.cheap", "Cheap model chain"}, {"roles.strong", "Strong model chain"}, {"roles.decisions", "Decisions model chain"}, {"roles.btw", "/btw model chain"},
-	{"agent.effort", "Effort"}, {"agent.code_mode", "Code mode"}, {"agent.timeout", "Turn timeout"}, {"kit.mcp", "smithy MCP server"},
-	{"tend.daemon", "Tend"}, {"tend.watch", "Tend watches"}, {"tend.label", "Tend label"},
-	{"serve", "Serve"}, {"auto.agent", "Serve agent"}, {"auto.max_per_day", "Runs a day"}, {"auto.max_cost_per_day", "Spend a day"}, {"daemon.idle_exit", "Daemon idles out after"},
-	{"notify.kinds", "Notify about"}, {"notify.style", "Message style"}, {"notify.telegram.chat", "Telegram chat"},
-}
+var configMain = config.Curated
 
 // configLabel is how /config names key k: its curated label, else its last part in words.
 func configLabel(k string) string {
-	for _, c := range configMain {
-		if c.key == k {
-			return c.label
-		}
-	}
-	if l, ok := advLabels[k]; ok {
-		return l
-	}
-	parts := strings.Split(k, ".")
-	l := strings.ReplaceAll(parts[len(parts)-1], "_", " ")
-	if len(parts) > 2 {
-		l = parts[len(parts)-2] + " " + l
-	}
-	return strings.ToUpper(l[:1]) + l[1:]
+	return config.Label(k)
 }
 
 // shownValue is a setting's value as /config reads it: booleans as on and off.
@@ -101,7 +81,7 @@ func (m chatView) configRows() []api.SettingRow {
 	q := strings.ToLower(m.pal.query)
 	tabs := m.cfgTabs()
 	rank := func(r api.SettingRow) [3]int {
-		c := slices.IndexFunc(configMain, func(c struct{ key, label string }) bool { return c.key == r.Key })
+		c := slices.IndexFunc(configMain, func(c config.Named) bool { return c.Key == r.Key })
 		if c < 0 {
 			c = len(configMain)
 		}
@@ -131,7 +111,7 @@ func (m chatView) configRows() []api.SettingRow {
 
 // curated reports whether k is on the curated list.
 func curated(k string) bool {
-	return slices.ContainsFunc(configMain, func(c struct{ key, label string }) bool { return c.key == k })
+	return slices.ContainsFunc(configMain, func(c config.Named) bool { return c.Key == k })
 }
 
 // scrollStart is the first of n rows a body rows tall window shows so that sel keeps context on

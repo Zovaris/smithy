@@ -121,13 +121,13 @@ func TestAdvancedSettingsAreGroupedWithClearLabels(t *testing.T) {
 	m := configChat(knownRows()...)
 	main := map[string]bool{}
 	for _, c := range configMain {
-		main[c.key] = true
+		main[c.Key] = true
 	}
 	for _, k := range config.Known {
 		if main[k.Key] {
 			continue
 		}
-		if _, ok := advLabels[k.Key]; !ok {
+		if !config.HasLabel(k.Key) {
 			t.Errorf("%s has no clear label", k.Key)
 		}
 		if g := advGroup(k.Key); g == "" || g == "Other" {
