@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/Zovaris/smithy/internal/api"
 )
 
@@ -70,5 +72,29 @@ func TestRunBlockEditAndDismiss(t *testing.T) {
 	m = cpress(m, ckey("x"))
 	if len(f.ran) != 0 || strings.Contains(screen(m), "to run") {
 		t.Fatalf("x dismisses: %v\n%s", f.ran, screen(m))
+	}
+}
+
+func TestRunBlockInEachSplitPane(t *testing.T) {
+	m := splitChat(t, 180)
+	f := &runSessions{}
+	m.sess = f
+	m.into("s-a", chatMsg{who: "agent", text: "```bash run\nmake a\n```"})
+	m.into("s-b", chatMsg{who: "agent", text: "```bash run\nmake b\n```"})
+	m = cpress(m, ckey("up"))
+	m = cpress(m, ckey("e"))
+	m = cpress(m, tea.KeyPressMsg{Code: '2', Mod: tea.ModAlt})
+	m = cpress(m, ckey("up"))
+	m = cpress(m, ckey("enter"))
+	if len(f.ran) != 1 || f.ran[0] != [2]string{"s-b", "make b"} {
+		t.Fatalf("the right pane runs its own block: %v", f.ran)
+	}
+	m = cpress(m, tea.KeyPressMsg{Code: '1', Mod: tea.ModAlt})
+	if m.input.Value() != "make a" {
+		t.Fatalf("the left pane keeps its edit: %q", m.input.Value())
+	}
+	m = cpress(m, ckey("enter"))
+	if len(f.ran) != 2 || f.ran[1] != [2]string{"s-a", "make a"} {
+		t.Fatalf("enter in the left pane runs its edited command: %v", f.ran)
 	}
 }

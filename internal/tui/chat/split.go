@@ -52,6 +52,7 @@ func (m *chatView) swapPane() {
 	m.open(to)
 	m.pair = other
 	m.input, m.pairIn = m.pairIn, m.input
+	m.runEdit, m.pairRunEdit = m.pairRunEdit, m.runEdit
 	m.input.Focus()
 	m.pairIn.Blur()
 	m.pairRight = !m.pairRight
@@ -63,7 +64,7 @@ func (m *chatView) closePane() {
 		return
 	}
 	m.swapPane()
-	m.pair, m.pairIn = "", textarea.Model{}
+	m.pair, m.pairIn, m.pairRunEdit = "", textarea.Model{}, false
 	m.sizeInputs()
 }
 
