@@ -112,7 +112,12 @@ var Known = []Setting{
 	{"linear.states", "unstarted,backlog", "smithy auto", "Linear workflow state types that count as new work"},
 	{"session.agent", "", "smithy daemon", "agent a new session starts with when none is named (a CLI name, acp:<cli> or api:<provider>/<model>); the agent picker (ctrl+l, /agent) sets it; empty = the last used, else the first installed CLI"},
 	{"session.model", "", "smithy daemon", "model a new CLI session passes to its agent (--model); the picker (/model) sets it; empty = the agent's own default"},
-	{"btw.model", "session", "smithy daemon", "model a /btw side thread runs on: session (the session's own harness and model) or <harness>:<model> (claude:haiku, opencode:deepseek/deepseek-chat, api:<provider>/<model>); one value, no fallback"},
+	{"btw.model", "session", "smithy daemon", "model a /btw side thread runs on: session (the session's own harness and model) or <harness>:<model> (claude:haiku, opencode:deepseek/deepseek-chat, api:<provider>/<model>); the btw role's alias: roles.btw, when set, wins and adds fallbacks"},
+	{"roles.main", "", "smithy daemon", "model chain for new sessions: <agent>:<model> entries, first is the primary, the rest fallbacks on a usage limit, quota or auth error (claude:opus,codex:gpt-5); empty = session.agent and session.model"},
+	{"roles.cheap", "", "smithy agent --role cheap", "model chain for cheap workers; empty = models.<harness>.cheap"},
+	{"roles.strong", "", "smithy agent --role strong", "model chain for strong workers; empty = models.<harness>.strong"},
+	{"roles.decisions", "", "smithy consult", "model chain that settles decisions; empty = $CONSULT_MODEL, else the judge tier, else strong"},
+	{"roles.btw", "", "smithy daemon", "model chain for /btw side questions; session = the session's own agent and model; empty = btw.model, else session"},
 	{"session.goal_max_turns", "10", "smithy daemon", "turns the daemon sends on its own toward a session's /goal before it stops and leaves it to you"},
 	{"session.goal_max_cost", "5", "smithy daemon", "USD of reported agent cost a /goal loop may spend before it stops (unknown cost counts as 0); 0 = no cost cap"},
 	{"session.auto_compact", "false", "smithy daemon", "automatically summarize older conversation when context usage reaches session.auto_compact_percent; the full transcript stays available"},
@@ -518,6 +523,12 @@ func unset(file, key string) (bool, error) {
 
 // Normalize returns the value to save for key and a note for the user.
 func Normalize(key, value string) (string, string, error) {
+	if strings.HasPrefix(key, "roles.") {
+		return normalizeChain(key, value)
+	}
+	if strings.HasPrefix(key, "provider.") {
+		return normalizeProvider(key, value)
+	}
 	if key == "ask.timeout" {
 		v := strings.TrimSpace(value)
 		if n, err := strconv.ParseFloat(v, 64); err != nil || n < 0 || math.IsNaN(n) || math.IsInf(n, 0) {

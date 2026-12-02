@@ -22,6 +22,7 @@ import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/settings-list.css";
 import "@zovaris/sephiro/css/toggle.css";
 import "./settings.css";
+import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { addServer, connectTest, loadSettings, removeKey, removeServer, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
 import { api, currentServer, pickServer } from "../lib/auth";
@@ -30,6 +31,9 @@ import { statusLine, useServers } from "../components/servers";
 import { saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
 import { St } from "../components/ui";
 import { setPref, sidebarMode, usePref } from "../lib/prefs";
+
+const Roles = lazy(() => import("./roles"));
+const AGENTS = ["claude", "codex", "opencode", "pi", "cursor", "agy", "copilot", "grok", "dsh"];
 
 const err = (e: unknown) => String((e as Error).message ?? e);
 const GROUP: Record<string, string> = { notify: "Notifications", linear: "Linear" };
@@ -177,7 +181,7 @@ export function More() {
     setDocBusy(false);
   };
   const sidebar = sidebarMode(usePref("sidebar", "compact"));
-  const groups = st ? groupSettings(st.settings) : [];
+  const groups = st ? groupSettings(st.settings).filter((g) => g.group !== "roles" && g.group !== "provider") : [];
   groups.sort((a, b) => (GROUP[b.group] ? 1 : 0) - (GROUP[a.group] ? 1 : 0));
   return (
     <>
@@ -217,6 +221,7 @@ export function More() {
               </div></div>
             </div>
           )}
+          <Suspense fallback={null}><Roles st={st} agents={AGENTS} onSaved={saved} /></Suspense>
           <div id="set-keys"><SectionHeader as="h3" title="API keys" /><Keys st={st} onSaved={saved} /></div>
           <SettingsList
             id="set-settings"

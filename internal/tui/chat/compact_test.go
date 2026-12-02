@@ -56,3 +56,22 @@ func TestSessionNoticeShowsAsSystemLine(t *testing.T) {
 		t.Fatalf("notice missing: %s", view)
 	}
 }
+
+func TestRoleFallbackMovesTheSessionAndToasts(t *testing.T) {
+	t.Parallel()
+	_, _, m := sessionScene()
+	note := "claude usage limit → using codex:gpt-5 (role main)"
+	m.sessionEvent(daemon.KindSessionNotice, "s-1", []byte(`{"text":"`+note+`","fallback":"true"}`))
+	m.sessionEvent(daemon.KindSessionModel, "s-1", []byte(`{"model":"gpt-5","agent":"codex"}`))
+	s := m.sessionByID("s-1")
+	if s == nil || s.agent != "codex" || s.model != "gpt-5" {
+		t.Fatalf("session = %+v", s)
+	}
+	var toasted bool
+	for _, n := range m.noise {
+		toasted = toasted || n.text == note
+	}
+	if !toasted || !strings.Contains(screen(m), "using codex:gpt-5") {
+		t.Fatalf("fallback not shown: toasted=%v %s", toasted, screen(m))
+	}
+}

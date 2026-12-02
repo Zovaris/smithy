@@ -17,6 +17,7 @@ import (
 
 	"github.com/Zovaris/smithy/internal/apiloop"
 	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/roles"
 	"github.com/Zovaris/smithy/internal/text"
 	"github.com/Zovaris/smithy/internal/usage"
 )
@@ -61,6 +62,24 @@ func btwTarget(agent, model string) (string, string) {
 		return agent, "haiku"
 	}
 	return agent, model
+}
+
+// btwChain is the chain a side question on s runs along: roles.btw, else btw.model (its alias),
+// where session is the session's own agent and model (btwPick), through the session's provider
+// when it has one.
+func btwChain(s Session) []roles.Entry {
+	var out []roles.Entry
+	for _, e := range roles.Chain("btw", roleSource) {
+		if e.Agent == roles.Session {
+			a, m := btwPick(roles.Session, s.Agent, s.Model)
+			if s.Provider != "" {
+				a = s.Provider
+			}
+			e = roles.Entry{Agent: a, Model: m}
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 // btwPick is the agent and model a side question runs on from the btw.model setting: session (or
@@ -173,7 +192,8 @@ func (sv *Server) Btw(id, q string, thread []BtwTurn, wait bool) (BtwAnswer, err
 	a := BtwAnswer{ID: "btw-" + strconv.FormatInt(time.Now().UnixMilli(), 36) + "-" + strconv.FormatInt(btwSeq.Add(1), 10), Session: id, Question: q}
 	run := func() BtwAnswer {
 		a := a
-		agent, model := btwPick(config.Get("btw.model", "session"), s.Agent, s.Model)
+		chain := btwChain(s)
+		agent, model := chain[0].Agent, chain[0].Model
 		a.Model = model
 		if strings.HasPrefix(agent, "api:") {
 			_, a.Model, _ = apiloop.ParseTarget(agent)
@@ -182,8 +202,11 @@ func (sv *Server) Btw(id, q string, thread []BtwTurn, wait bool) (BtwAnswer, err
 			a.Model = strings.TrimPrefix(agent, "acp:")
 		}
 		prompt := btwPrompt(q, history, btwGitOut(s.Dir, "status", "--short"), btwGitOut(s.Dir, "diff", "HEAD", "--stat"), thread)
-		ans, cost, err := sv.cheapSide(id, agent, model, prompt)
+		ans, cost, used, err := sv.cheapSide(id, chain, prompt)
 		a.Answer, a.CostUSD = ans, cost
+		if used != "" {
+			a.Model = used
+		}
 		if err != nil {
 			a.Error = line1(text.Clean(err.Error()), 300)
 		}
@@ -201,12 +224,15 @@ func (sv *Server) Btw(id, q string, thread []BtwTurn, wait bool) (BtwAnswer, err
 	return a, nil
 }
 
-// cheapSide answers prompt on agent/model in a fresh runner with no tools, charging its usage to
-// session id.
-func (sv *Server) cheapSide(id, agent, model, prompt string) (string, *float64, error) {
+// cheapSide answers prompt on the chain's first entry in a fresh runner with no tools, charging
+// its usage to session id; on a usage limit the next entry answers (noted in the session), and
+// used is the model that did when it moved.
+func (sv *Server) cheapSide(id string, chain []roles.Entry, prompt string) (string, *float64, string, error) {
+	agent, _ := roles.Resolve(chain[0], roleSource)
+	model := chain[0].Model
 	tmp, err := os.MkdirTemp("", "smithy-btw-")
 	if err != nil {
-		return "", nil, err
+		return "", nil, "", err
 	}
 	defer os.RemoveAll(tmp)
 	rf := sv.Runners
@@ -215,18 +241,25 @@ func (sv *Server) cheapSide(id, agent, model, prompt string) (string, *float64, 
 	}
 	r, err := rf(agent, model, tmp, tmp)
 	if err != nil {
-		return "", nil, err
+		return "", nil, "", err
 	}
 	defer r.Close()
+	used := ""
+	if rr, ok := r.(roleRunner); ok {
+		rr.SetRole("btw", chain, 0, func(_, model, _, note string) {
+			used = model
+			_, _ = sv.Append(KindSessionNotice, id, map[string]string{"text": note, "fallback": "true"})
+		})
+	}
 	side, ok := r.(sideAsker)
 	if !ok {
-		return "", nil, errors.New("this agent cannot answer side questions")
+		return "", nil, "", errors.New("this agent cannot answer side questions")
 	}
 	ctx, cancel := context.WithTimeout(sv.ctx(), btwTimeout)
 	defer cancel()
 	e := &btwEmit{quietEmit: quietEmit{e: &emitter{sv: sv, id: id}}}
 	ans, err := side.Side(ctx, prompt, e)
-	return strings.TrimSpace(ans), e.cost, err
+	return strings.TrimSpace(ans), e.cost, used, err
 }
 
 func (sv *Server) btw(w http.ResponseWriter, r *http.Request) {

@@ -123,6 +123,8 @@ export type Session = {
   id: string;
   agent: string;
   model?: string;
+  role?: string;
+  provider?: string;
   effort?: string;
   dir: string;
   title: string;

@@ -44,6 +44,18 @@ func loadSettings() (Settings, error) {
 		out.Keys = append(out.Keys, KeyRow{Service: svc, Masked: masked})
 	}
 	sort.Slice(out.Keys, func(i, j int) bool { return out.Keys[i].Service < out.Keys[j].Service })
+	for _, k := range out.Keys {
+		name, ok := strings.CutPrefix(k.Service, "provider-")
+		if !ok {
+			continue
+		}
+		key := "provider." + name + ".url"
+		v, src, err := eff(key)
+		if err != nil {
+			v, src = "", "unset"
+		}
+		out.Settings = append(out.Settings, SettingRow{Key: key, Value: text.Clean(v), Src: src, Meaning: "base URL of custom provider " + name + " (key: smithy auth set " + k.Service + ")", Kind: "text"})
+	}
 	paused, _, err := eff("auto.paused")
 	out.Serve = err != nil || paused != "true"
 	return out, nil

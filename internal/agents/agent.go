@@ -25,12 +25,15 @@ import (
 	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/pool"
+	"github.com/Zovaris/smithy/internal/roles"
 	"github.com/Zovaris/smithy/internal/usage"
 )
 
 const agentUsage = `Harness-agnostic agent runner: runs one headless coding agent on a prompt file.
   smithy agent [--bg] [--cwd <dir>] [--log <file>] [--model <m>] [--effort low|medium] [--timeout <min>]
-               [--readonly] [--profile auto] [--backend cli|api] <prompt-file>
+               [--readonly] [--profile auto] [--backend cli|api] [--role <role>] <prompt-file>
+--role main|cheap|strong|decisions|btw runs the role's chain (roles.<role>): the next entry on a
+usage limit, quota or auth error, each fallback said on stderr (docs/model-roles.md).
 Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list below.
   AGENT_CMD   any shell command; gets the prompt on stdin and in $AGENT_PROMPT_FILE, the model
               in $AGENT_MODEL, and $AGENT_READONLY=1 for read-only runs
@@ -114,6 +117,9 @@ type Options struct {
 	poolSkip                 []string   // accounts already tried (limited) in this run
 	poolStart                string     // the worktree's HEAD before the first attempt ("" when not a git repo)
 	Inject                   *Injection // the run's injection kit (Inject), added before $AGENT_ARGS
+	Role                     string     // the model role (roles.Names) whose chain the run follows (RunRole)
+	Provider                 string     // the custom provider the CLI reaches (provider.<name>.url), "" for its vendor
+	fail                     *string    // set by RunRole: gets the failover reason instead of the failed run's output
 }
 
 // ProfileEnv carries --profile to every smithy agent an agent starts, so workers under an
@@ -247,6 +253,9 @@ func supervisor(o Options, log string) (*exec.Cmd, error) {
 	}
 	if o.Profile != "" {
 		a = append(a, "--profile", o.Profile)
+	}
+	if o.Role != "" {
+		a = append(a, "--role", o.Role)
 	}
 	if o.Backend != "" {
 		a = append(a, "--backend", o.Backend)
@@ -605,7 +614,7 @@ func withPath(a []string, path string) []string {
 // Env is the worker's environment: base without the parent harness's variables, with
 // WARDEN_HARNESS and the AGENT_* run variables set.
 func Env(base []string, s Spec, o Options) []string {
-	drop := map[string]bool{ProfileEnv: true, sandbox.SandboxRoleEnv: true, WorkerEnv: true, "WARDEN_HARNESS": true, "AGENT_PROMPT_FILE": true, "AGENT_MODEL": true, "AGENT_READONLY": true, "AGENT_EFFORT": true}
+	drop := map[string]bool{roles.ProviderEnv: true, ProfileEnv: true, sandbox.SandboxRoleEnv: true, WorkerEnv: true, "WARDEN_HARNESS": true, "AGENT_PROMPT_FILE": true, "AGENT_MODEL": true, "AGENT_READONLY": true, "AGENT_EFFORT": true}
 	if len(o.PoolEnv) > 0 {
 		for _, k := range PoolDropEnv {
 			drop[k] = true
@@ -721,6 +730,10 @@ func Run(o Options) int {
 		o.AddDirs = AutoDirs(o.SmithyBins)
 	}
 	gitDir := ""
+	roleStart := ""
+	if o.fail != nil && !o.ReadOnly {
+		roleStart = head(ghx.Exec{}, o.Cwd)
+	}
 	ph := PoolHarness(cli)
 	var acct pool.Account
 	switch {
@@ -796,6 +809,17 @@ func Run(o Options) int {
 	}
 	asJSON := jsonResult(s.Argv)
 	env := Env(os.Environ(), s, o)
+	if o.Provider != "" {
+		pe, err := ProviderEnv(o.Provider)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "smithy agent:", err)
+			if o.fail != nil {
+				*o.fail = "auth"
+			}
+			return 1
+		}
+		env = append(env, pe...)
+	}
 	if gocache != "" {
 		env = append(env, "GOCACHE="+gocache)
 	}
@@ -901,6 +925,19 @@ func Run(o Options) int {
 		blockCard(o, acct.Name)
 		rc = ExitLimited
 	}
+	if o.fail != nil && rc != 0 {
+		why, ok := roles.Failover(Kind(cli), out.Name(), rc)
+		if !ok && rc == ExitLimited {
+			why, ok = "usage limit", true
+		}
+		if ok && (o.ReadOnly || untouched(ghx.Exec{}, o.Cwd, roleStart)) {
+			*o.fail = why
+			if o.Log == "" {
+				os.Remove(out.Name())
+			}
+			return rc
+		}
+	}
 	if b, err := os.ReadFile(out.Name()); err == nil {
 		os.Stdout.Write(b)
 	}
@@ -1003,6 +1040,12 @@ loop:
 			o.Model = args[1]
 		case "--effort":
 			o.Effort = args[1]
+		case "--role":
+			if !roles.Valid(args[1]) {
+				fmt.Fprintf(os.Stderr, "smithy agent: unknown role %q (known: %s)\n", args[1], strings.Join(roles.Names, ", "))
+				return 2
+			}
+			o.Role = args[1]
 		case "--timeout":
 			o.Timeout = ParseTimeout(args[1])
 		case "--backend":
@@ -1036,6 +1079,10 @@ loop:
 	if o.Effort, capped = ClampEffort(o.Effort); capped {
 		fmt.Fprintf(os.Stderr, "smithy agent: effort %q capped at %s\n", asked, o.Effort)
 	}
+	if o.Role != "" {
+		return RunRole(o)
+	}
+	o.Provider = os.Getenv(roles.ProviderEnv)
 	return Run(o)
 }
 

@@ -134,7 +134,7 @@ export function fold(s: Store, e: Ev): Store {
     }
     case "session_model": {
       if (!sess) return next;
-      next.sessions = { ...s.sessions, [id]: { ...sess, model: str(d.model), effort: str(d.effort) } };
+      next.sessions = { ...s.sessions, [id]: { ...sess, model: str(d.model), effort: str(d.effort), agent: str(d.agent) || sess.agent } };
       return next;
     }
     case "session_goal": {
@@ -318,3 +318,4 @@ function safe(s: string): unknown {
 
 // The sidebar's two groups: sessions at work or waiting on you, then the rest; order is kept.
 export const groupSessions = (ss: Sess[]) => ({ running: ss.filter((s) => s.status === "working" || s.status === "needs_you"), recent: ss.filter((s) => s.status !== "working" && s.status !== "needs_you") });
+

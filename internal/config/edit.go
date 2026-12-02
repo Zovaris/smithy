@@ -3,7 +3,9 @@ package config
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -39,6 +41,49 @@ var atLeastOne = map[string]bool{"warden.max": true, "auto.every": true, "sessio
 var lists = map[string]bool{"route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
 	"linear.team": true, "linear.project": true, "linear.states": true}
 
+var (
+	chainEntryRe = regexp.MustCompile(`^(session|api:[A-Za-z0-9._/@+-]{1,160}|acp:[a-z][a-z0-9_-]{0,63}|[a-z][a-z0-9_-]{0,63}(:[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127})?)$`)
+	providerRe   = regexp.MustCompile(`^provider\.([a-z][a-z0-9_-]{0,63})\.(url|harness)$`)
+)
+
+// normalizeChain checks a roles.<role> value: a comma list of <agent>:<model>, <agent> or session
+// (the grammar internal/roles parses).
+func normalizeChain(key, value string) (string, string, error) {
+	var parts []string
+	for _, p := range strings.Split(value, ",") {
+		if p = strings.TrimSpace(p); p == "" {
+			continue
+		}
+		if !chainEntryRe.MatchString(p) || strings.HasPrefix(p, "session:") {
+			return "", "", fmt.Errorf("%s: bad entry %q: <agent>:<model>, <agent> or session, comma separated", key, p)
+		}
+		parts = append(parts, p)
+	}
+	return strings.Join(parts, ","), "", nil
+}
+
+// normalizeProvider checks provider.<name>.url and provider.<name>.harness; the provider's key is
+// never a setting: it lives in smithy's auth store.
+func normalizeProvider(key, value string) (string, string, error) {
+	m := providerRe.FindStringSubmatch(key)
+	if m == nil {
+		name := strings.Split(key+"..", ".")[1]
+		return "", "", fmt.Errorf("%s: a provider takes only url and harness settings; its key goes in smithy auth set provider-%s", key, name)
+	}
+	v := strings.TrimSpace(value)
+	if m[2] == "harness" {
+		if v != "claude" {
+			return "", "", fmt.Errorf("%s: only claude takes a custom provider (docs/model-roles.md)", key)
+		}
+		return v, "", nil
+	}
+	u, err := url.Parse(v)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil {
+		return "", "", fmt.Errorf("%s must be an http(s)://host… URL with no user or password in it", key)
+	}
+	return v, "", nil
+}
+
 // KindOf is the input a key takes: bool, enum (with its options), number, list (comma) or text.
 func KindOf(key string) (string, []string) {
 	switch {
@@ -48,7 +93,7 @@ func KindOf(key string) (string, []string) {
 		return "enum", enums[key]
 	case numbers[key]:
 		return "number", nil
-	case lists[key]:
+	case lists[key], strings.HasPrefix(key, "roles."):
 		return "list", nil
 	}
 	return "text", nil

@@ -76,3 +76,46 @@ func TestSecret(t *testing.T) {
 		t.Fatal("Secret misclassifies")
 	}
 }
+
+func TestNormalizeRoleChains(t *testing.T) {
+	t.Parallel()
+	for in, out := range map[string]string{
+		"claude:opus, codex:gpt-5":   "claude:opus,codex:gpt-5",
+		"session":                    "session",
+		"mygw:sonnet,api:openai/x":   "mygw:sonnet,api:openai/x",
+		" pi , opencode:anthropic/y": "pi,opencode:anthropic/y",
+	} {
+		got, _, err := Normalize("roles.main", in)
+		if err != nil || got != out {
+			t.Errorf("Normalize(roles.main, %q) = %q %v", in, got, err)
+		}
+	}
+	for _, in := range []string{"Claude:x", "claude:-x", "claude:a b", "session:x", "claude:"} {
+		if _, _, err := Normalize("roles.btw", in); err == nil {
+			t.Errorf("Normalize(roles.btw, %q) accepted", in)
+		}
+	}
+	if k, _ := KindOf("roles.cheap"); k != "list" {
+		t.Errorf("roles.cheap kind = %s", k)
+	}
+}
+
+func TestProviderSettingsHoldNoKey(t *testing.T) {
+	t.Parallel()
+	for _, k := range []string{"provider.mygw.key", "provider.mygw.api_key", "provider.mygw.token", "provider.mygw.auth"} {
+		if _, _, err := Normalize(k, "sk-secret"); err == nil || !strings.Contains(err.Error(), "smithy auth set provider-mygw") {
+			t.Errorf("Normalize(%s) = %v, want a refusal pointing at smithy auth", k, err)
+		}
+	}
+	if v, _, err := Normalize("provider.mygw.url", " https://gw.example.com/v1 "); err != nil || v != "https://gw.example.com/v1" {
+		t.Errorf("url = %q %v", v, err)
+	}
+	for _, bad := range []string{"ftp://x", "gw.example.com", "https://user:pw@gw.example.com"} {
+		if _, _, err := Normalize("provider.mygw.url", bad); err == nil {
+			t.Errorf("url %q accepted", bad)
+		}
+	}
+	if _, _, err := Normalize("provider.mygw.harness", "codex"); err == nil {
+		t.Error("only claude takes a custom provider")
+	}
+}

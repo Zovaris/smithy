@@ -192,7 +192,7 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			m.goalSeen(id, g.Goal, g.State)
 		}
 	case daemon.KindSessionModel:
-		var change struct{ Model, Effort string }
+		var change struct{ Model, Effort, Agent string }
 		if json.Unmarshal(data, &change) == nil {
 			for i := range m.sessions {
 				if s := &m.sessions[i]; s.id == id {
@@ -200,6 +200,9 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 						m.clearModelContext(id)
 					}
 					s.model, s.effort = change.Model, change.Effort
+					if change.Agent != "" {
+						s.agent = change.Agent
+					}
 					break
 				}
 			}
@@ -239,9 +242,12 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 		}
 		return true
 	case daemon.KindSessionNotice:
-		var n struct{ Text string }
+		var n struct{ Text, Fallback string }
 		if json.Unmarshal(data, &n) == nil && strings.TrimSpace(n.Text) != "" {
 			m.into(id, chatMsg{who: "daemon", kind: "system", text: kit.Clean(n.Text)})
+			if n.Fallback == "true" {
+				m.status(kit.Clean(n.Text))
+			}
 		}
 	case daemon.KindSessionCompaction:
 		var c struct{ State, Detail string }
