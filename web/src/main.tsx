@@ -45,6 +45,7 @@ const Palette = lazy(() => import("./components/palette"));
 const AgentsPanel = lazy(() => import("./components/panel"));
 const GateView = lazy(() => import("./components/gate"));
 const Missing = lazy(() => import("./features/chat/missing"));
+const SideTasks = lazy(() => import("./features/tasks/tasks"));
 const SideServers = lazy(() => import("./components/servers").then((m) => ({ default: () => <m.Servers rows={m.useServers()} /> })));
 const Refined = lazy(() => import("./features/chat/refined"));
 const SessionPick = lazy(() => import("./features/chat/sessionpick"));
@@ -121,6 +122,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
         {sub("Running", g.running)}
         {sub("Recent", g.recent)}
       </div>
+      <Suspense fallback={null}><SideTasks /></Suspense>
       <Suspense fallback={null}><SideServers /></Suspense>
     </div>
   );
@@ -290,8 +292,8 @@ function App() {
           working={s.status === "working" || s.status === "needs_you"}
           onStop={() => stopSession(s.id).catch(() => {})}
           onAction={onAction}
-          onShell={currentServer() ? undefined : async (cmd) => {
-            await (await import("./lib/actions")).runShell(s.id, cmd);
+          onShell={currentServer() ? undefined : async (cmd, bg) => {
+            await (await import("./lib/actions")).runShell(s.id, cmd, bg);
           }}
           onImage={currentServer() ? undefined : async (f) => (await import("./lib/actions")).uploadImage(f)}
           above={!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}
