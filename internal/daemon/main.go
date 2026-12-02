@@ -449,21 +449,8 @@ func attach(i *Info) int {
 }
 
 func lastSeq(ctx context.Context, base, tok string) (int64, error) {
-	r, _ := http.NewRequestWithContext(ctx, "GET", base+"/v1/state", nil)
-	r.Header.Set("Authorization", "Bearer "+tok)
-	res, err := http.DefaultClient.Do(r)
-	if err != nil {
-		return 0, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != 200 {
-		return 0, fmt.Errorf("daemon state: %s", res.Status)
-	}
-	var st State
-	if err := json.NewDecoder(res.Body).Decode(&st); err != nil {
-		return 0, err
-	}
-	return st.LastSeq, nil
+	st, err := (&Client{Base: base, Token: tok}).State(ctx)
+	return st.LastSeq, err
 }
 
 func follow(ctx context.Context, base, tok string, since int64, w io.Writer) error {

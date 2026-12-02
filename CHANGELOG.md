@@ -29,6 +29,7 @@ part above `### Details`.
 - `tools/gen-ts` (standard library, go/ast) writes `web/src/lib/api.gen.ts` from the Go structs: the live envelope, its method table (`Methods`) and REST payloads (`ProjectList`, `State`, `SessionList`, `TaskBoard` and what they reference). `tests/run.sh` and a Go test fail when the file is stale; the web project and task types now come from it.
 - `web/src/lib/socket.ts`: the live channel client (0.72 KB gzip): typed `call` from the generated method table, `on(topic)` with per-topic resume after reconnect, jittered backoff, and an `onDown` hook after three failed opens for the SSE fallback. `bun run build` fails when it grows past 1.5 KB.
 - Sessions over the live channel: the daemon serves `/v1/live` (token as `?token=`, same-origin only) and publishes the event log on the `events` topic with the store's seq, replaying any backlog from the store in batches of 200. The web app uses it and falls back to `/v1/events` (SSE) when the socket never opens, for a proxied server, or with `?transport=sse`; SSE stays for one release.
+- One API client per language (TK-125): attaching to the daemon and making a pairing code go through `internal/api.Client` instead of their own HTTP calls, and web screens reach the daemon only through `web/src/lib` (`lib/client.ts`: `getJSON`, `postJSON`); a test fails when a component calls `api()`, `fetch` or opens a stream itself.
 
 ## v0.26.0 — 2026-12-01
 

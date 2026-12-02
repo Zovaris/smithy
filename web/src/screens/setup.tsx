@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { api } from "../lib/auth";
+import { getJSON, postJSON } from "../lib/client";
 import { loadSetup as refresh } from "../lib/live";
 import { choice, installSkills, isDefault, loadSetup, type Ready, setDefault, setKit, type Setup as S, toggleSkill } from "../lib/setup";
 import { ModelSelect } from "../features/chat/modelselect";
@@ -63,8 +63,7 @@ export default function Setup() {
   const [busy, setBusy] = useState("");
   const load = () => {
     loadSetup().then(setS, (e) => setErr(String(e.message ?? e)));
-    api("/v1/guard")
-      .then((r) => (r.ok ? r.json() : null))
+    getJSON<Partial<Guard>>("/v1/guard")
       .then((x) => x && setG({ enabled: !!x.enabled, block: x.block ?? [], allow: x.allow ?? [], fetch_block: x.fetch_block ?? [], fetch_allow: x.fetch_allow ?? [], suggested: x.suggested ?? [] }))
       .catch(() => {});
     refresh();
@@ -86,7 +85,7 @@ export default function Setup() {
   };
   const addHosts = async () => {
     setBusy("hosts");
-    await api("/v1/guard/suggested", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
+    await postJSON("/v1/guard/suggested").catch(() => {});
     setBusy("");
     load();
   };
