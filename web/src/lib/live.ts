@@ -1,4 +1,4 @@
-// One live connection per tab: the live channel's "events" topic (ADR 0017) replays everything
+// One live connection per tab: the live channel's "events" topic (ADR 0018) replays everything
 // from seq 0 (so the conversations rebuild on load) and resumes after the last seq on reconnect;
 // /v1/state seeds the decisions. When the socket never opens (3 tries), when a picked server is
 // proxied, or with ?transport=sse, /v1/events (SSE read with fetch) carries the same events. Screens subscribe with

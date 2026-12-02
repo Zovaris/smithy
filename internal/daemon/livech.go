@@ -20,7 +20,7 @@ type liveHub struct {
 	hub  *livech.Hub
 }
 
-// Hub is the daemon's live channel hub (ADR 0017), started on first use.
+// Hub is the daemon's live channel hub (ADR 0018), started on first use.
 func (sv *Server) Hub() *livech.Hub {
 	sv.live.once.Do(func() {
 		h := livech.NewHub()
