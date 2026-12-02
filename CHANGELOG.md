@@ -44,6 +44,10 @@ part above `### Details`.
 
 ### Fixed
 
+- TUI: `/new` while scrolled up in a session no longer crashes the chat.
+- TUI: `/decisions` opens the question waiting on you instead of the sessions list, and the palette shows three waiting items and a "N more waiting" row instead of every one; picking one opens it. Go to now sits right under Actions.
+- TUI: hints and labels are no longer cut when there is room: the `/` menu, settings labels, modals on wide terminals, a split pane's title (it keeps its state) and `smithy stats` empty states.
+- TUI: the header chip reads "sessions N" (it counts sessions), the footer says `? enter` for help, help names ctrl+j for a new line, a skipped workflow run is no longer shown as failed, and the same daemon note in a row shows once with a count (×11).
 - The web's side panel (agents, Tend, cost) shows only beside a session, so other pages get the full width. Tend explains its Off, Watch and Fix modes in one line.
 - The build string left every page header for Settings, so a session's title has room.
 - On a phone, the composer's Skills button shows its label.
