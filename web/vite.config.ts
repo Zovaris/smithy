@@ -16,6 +16,14 @@ export default defineConfig({
     target: "es2022",
     cssCodeSplit: true,
     modulePreload: { polyfill: false },
+    // Every lazy chunk's name rides in the first load's preload map, so only the pages and the
+    // palette keep theirs; other chunks and all CSS are named by hash alone.
+    rollupOptions: {
+      output: {
+        chunkFileNames: (c) => (/\/(screens\/[a-z]+|components\/palette)\.tsx$/.test(c.facadeModuleId ?? "") ? "assets/[name]-[hash].js" : "assets/[hash].js"),
+        assetFileNames: "assets/[hash][extname]",
+      },
+    },
   },
   test: { environment: "node" },
 });
