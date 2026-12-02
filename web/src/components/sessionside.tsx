@@ -47,7 +47,7 @@ function Context({ store, s, report, onOpen }: { store: Store; s: Sess; report?:
           <ContextMeter used={used} limit={w} label="Context used" format={(n) => (c?.est && n === used ? "~" : "") + kilo(n)} cost={cost ?? undefined} costLabel="spent" />
         ) : (
           <>
-            <div class="top2"><span class="mono">{used ? (c?.est ? "~" : "") + kilo(used) : "—"}</span><span class="sp" /><b class="mono">{share != null ? share + "%" : ""}</b></div>
+            <div class="top2"><span class="mono">{used ? (c?.est ? "~" : "") + kilo(used) + " tokens" : "—"}</span><span class="sp" /><b class="mono">{share != null ? share + "%" : ""}</b></div>
             <div class="top2 t3"><span>spent</span><span class="sp" /><span class="mono">{cost != null ? usd(cost) : "—"}</span></div>
           </>
         )}
