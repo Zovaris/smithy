@@ -8,9 +8,6 @@ part above `### Details`.
 
 ## Unreleased
 
-### Details
-
-- ADR 0017: one live channel per client: a standard-library WebSocket at `/v1/live` with topics, per-topic resume (1000 events, epoch) and snapshots, and SSE as the fallback for one release (TK-125).
 ### Highlights
 
 - Memory mode: every agent smithy launches shares one memory of facts about you and the project. Agents search and save it, and you review it in `/memory` or on the web Memory page. Agents can only propose memories about you; you approve them.
@@ -27,6 +24,7 @@ part above `### Details`.
 - Daemon: `GET/POST /v1/memory`, `PUT/DELETE /v1/memory/{id}`, `POST /v1/memory/{id}/approve|reject`, `GET /v1/memory/export`, `POST /v1/memory/import`. TUI `/memory` panel and web Memory page (⌥9).
 - Workers are denied `smithy memory` write subcommands and `git remote add|set-url|rename`, so a worker can't skip approval or take over another repo's memory id.
 - `modernc.org/sqlite` v1.64.0.
+- ADR 0018: one live channel per client: a standard-library WebSocket at `/v1/live` with topics, per-topic resume (1000 events, epoch) and snapshots, and SSE as the fallback for one release (TK-125).
 
 ## v0.26.0 — 2026-12-01
 
