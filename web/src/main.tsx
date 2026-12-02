@@ -14,14 +14,13 @@ import { api, currentServer, initAuth } from "./lib/auth";
 import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Flame, I, type ShellIcon } from "./components/icons";
-import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
+import { sendMessage, start, stopSession, useLive } from "./lib/live";
 import { telemetry, type Report } from "./lib/context";
 import { clock, headerLine } from "./lib/parity";
-import { follow, go, href, PAGES, type Page, useView, type View } from "./lib/router";
-import { agentName, ago, groupSessions, open, sessions as list, type Sess } from "./lib/store";
+import { follow, go, PAGES, type Page, useView, type View } from "./lib/router";
+import { agentName, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, toggleTheme, current, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
-import { notifyUndo } from "./lib/notify";
 import { pref, setPref, sidebarMode, usePref } from "./lib/prefs";
 import type { Info } from "./components/info";
 import type { Detail } from "./lib/detail";
@@ -44,6 +43,7 @@ const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
 const Palette = lazy(() => import("./components/palette"));
 const AgentsPanel = lazy(() => import("./components/panel"));
 const GateView = lazy(() => import("./components/gate"));
+const SideSessions = lazy(() => import("./components/sidesessions"));
 const SideTasks = lazy(() => import("./features/tasks/tasks"));
 const SideServers = lazy(() => import("./components/servers").then((m) => ({ default: () => <m.Servers rows={m.useServers()} /> })));
 const Refined = lazy(() => import("./features/chat/refined"));
@@ -83,22 +83,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
   ss: Sess[]; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void;
 }) {
   const [mode, setMode] = useState(current);
-  const [arch, setArch] = useState(false);
   const compact = sidebarMode(usePref("sidebar", "compact")) === "compact";
-  const shown = ss.filter((s) => !s.archived === !arch);
-  const archived = ss.length - ss.filter((s) => !s.archived).length;
-  const g = groupSessions(shown);
-  const row = (s: Sess) => (
-    <div class="sessrow">
-      <a class="sess" href={href({ name: "session", id: s.id })} onClick={(e) => follow(e, { name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
-        <span class="t">{s.title}</span>
-        <span class="s"><St s={s.status} /><span class="age">{compact || s.status === "done" || s.status === "failed" ? ago(s.active || s.updated) : agentName(s.agent)}</span></span>
-      </a>
-      <IconButton className="arch" size="sm" icon={<I n="archive" sm />} title={s.archived ? "Unarchive" : "Archive"} label={(s.archived ? "Unarchive " : "Archive ") + s.title}
-        onClick={() => archiveSession(s.id, !s.archived).then(() => { if (!s.archived) notifyUndo("Archived", () => void archiveSession(s.id, false).catch(() => {})); }, () => {})} />
-    </div>
-  );
-  const sub = (label: string, list: Sess[]) => !!list.length && <>{!arch && !!g.running.length && <h5>{label}</h5>}{list.map(row)}</>;
   const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys="⌥N" /></a>;
   const pages = (
     <nav class="nav" aria-label="Pages">
@@ -114,14 +99,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
   );
   const list = (
     <div class="side-list">
-      <div class="grp">
-        <h4><I n="server" sm />{arch ? "Archived" : host()}<span class="sp" /><span class="mono">{shown.length}</span>
-          {(!!archived || arch) && <Button variant="quiet" size="sm" className="lnk" aria-pressed={arch} onClick={() => setArch(!arch)}>{arch ? "Show active" : `Archived ${archived}`}</Button>}
-        </h4>
-        {!shown.length && <p class="muted-empty">{arch ? "No archived sessions." : "No sessions yet."}</p>}
-        {sub("Running", g.running)}
-        {sub("Recent", g.recent)}
-      </div>
+      <Suspense fallback={null}><SideSessions ss={ss} cur={cur} host={host()} /></Suspense>
       <Suspense fallback={null}><SideTasks /></Suspense>
       <Suspense fallback={null}><SideServers /></Suspense>
     </div>
@@ -273,7 +251,7 @@ function App() {
   const delta = (cls: string) =>
     s && (
       <Button variant="secondary" size="sm" className={"delta " + cls} onClick={() => setSheet("rail")} aria-label={`Changes: ${t.add} added, ${t.del} removed`}>
-        <span class="plus">+{t.add}</span><span class="minus">−{t.del}</span>
+        {!cls && <span class="t3">changes</span>}<span class="plus">+{t.add}</span><span class="minus">−{t.del}</span>
       </Button>
     );
 
