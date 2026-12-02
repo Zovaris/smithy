@@ -646,6 +646,16 @@ func (m chatView) tint(c color.Color) color.Color {
 	return lipgloss.Blend1D(3, c, m.th.Muted)[1]
 }
 
+// wash is c faded a sixth of the way from the open-block tier: the subtle tint behind a pill
+// such as the composer's command chip. Without truecolor or 256 colours it is the overlay tier.
+func (m chatView) wash(c color.Color) color.Color {
+	t := m.th
+	if c == nil || t.Focus == nil || t.Profile() < colorprofile.ANSI256 {
+		return t.Overlay
+	}
+	return lipgloss.Blend1D(7, t.Focus, c)[1]
+}
+
 // pulse is the open session's work per turn: tool calls and answers between your prompts, the
 // session's rhythm for the sidebar's sparkline.
 func (m chatView) pulse() []int {

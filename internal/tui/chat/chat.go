@@ -1318,12 +1318,18 @@ func (m chatView) composer(w int) []string {
 	return append(out, m.composerQueue(w)...)
 }
 
-// commandLine draws a one-line composer that starts with a command: the command in the accent,
-// the argument as typed, and while it is empty the command's argument hint, dim (in the warn
-// color once enter found it missing). ok is false when the plain textarea draws the line.
+// commandLine draws a one-line composer that starts with a command or an installed skill: the
+// name as a pill (the accent on its wash; a skill in the ok colour, as on the web), the argument
+// as typed, and while it is empty the argument hint, dim (in the warn color once enter found it
+// missing). ok is false when the plain textarea draws the line.
 func (m chatView) commandLine() (string, bool) {
 	v := m.input.Value()
 	cmd, rest, hint, ok := commandArg(v)
+	tone := m.th.Accent
+	if !ok {
+		cmd, rest, hint, ok = m.skillArg(v)
+		tone = m.th.Ok
+	}
 	if !ok || !m.input.Focused() || m.input.Column() != len([]rune(v)) {
 		return "", false
 	}
@@ -1342,7 +1348,7 @@ func (m chatView) commandLine() (string, bool) {
 	if len(h) > 0 {
 		cur, h = string(h[0]), h[1:]
 	}
-	return bg(t.Fg(t.Accent).Bold(true)).Render(cmd) + bg(t.Fg(t.Strong)).Render(rest) +
+	return m.chip(cmd, tone, m.wash(tone), true) + bg(t.Fg(t.Strong)).Render(rest) +
 		bg(lipgloss.NewStyle().Reverse(true)).Render(cur) + hs.Render(string(h)), true
 }
 
