@@ -60,7 +60,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | Command | What it does |
 |---|---|
 | `/new` | start a new session; your next message opens it |
-| `/sessions`, `/agents` | agents and sessions: open, stop, see what waits on you (in the web, `/agents` opens the Agents page) |
+| `/sessions`, `/agents` | agents and sessions: open, stop, see what waits on you (in the web, `/agents` opens the Usage page) |
 | `/agent [name]` | the agent new sessions start with |
 | `/model [name]` | the model of the open session, else new sessions |
 | `/effort [off\|low\|medium…]` | reasoning effort: the open session's, else the next session's (`agent.effort`) |
@@ -123,11 +123,14 @@ The web does what the TUI does:
   agent, its model and effort.
 - **Session**: the chat, with `!cmd`, pasted or dropped images and every TUI command
   under `/`; `ctrl+k` opens the palette. Shell commands and questions render as in the TUI.
-- **Decisions** (`2`), **Agents** (`3`: sessions, ready and missing agents, cost, tokens, tok/s
-  and runs per hour as text charts), **Board** (`4`: local task files by status; moving a card
-  updates the file), **Bench** (`5`: runs, comparisons, start a run), **Settings** (`6`),
-  **Workflows** (`7`) and **Cron** (`8`) ([workflows.md](workflows.md)).
-- The session side panel shows the session's linked PRs and issues, live; the Agents page has a
+- The pages, grouped as in the TUI ([GLOSSARY.md](GLOSSARY.md)), each a jump with ⌥⇧ and its number:
+  Work: **Sessions** (`1`), **Decisions** (`2`), **Board** (`3`: local task files by status; moving
+  a card updates the file); Watch: **Usage** (`4`: agents not set up with the command that sets
+  each up, cost, tokens, tok/s and runs per hour as text charts, sessions), **Bench** (`5`: runs,
+  comparisons, start a run); Automate: **Automations** (`6`: Workflows and Cron for now,
+  [workflows.md](workflows.md)), **Memory** (`7`); Configure: **Settings** (`8`, with the build
+  version). On a phone the first four and More sit in a bottom tab bar.
+- The session side panel (only beside a session) shows the session's linked PRs and issues, live; the Usage page has a
   Work section with them. The composer takes `/goal`, `/usage`, `/effort` (also before a session)
   and `/refine`.
 - A side panel on every page shows running agents, what waits on you and the cost.

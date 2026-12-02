@@ -30,18 +30,35 @@ const Ready1 = ({ r }: { r: Ready }) => (
   </div>
 );
 
-// Agents is the agent picker's data at a glance: sessions (working first), the CLIs and API agents
-// that are set up, and the missing ones with the command that sets each up.
-export default function Agents() {
+// Usage is what the agents cost and did: the ones not set up yet first (with the command that sets
+// each up), then stats, lifetime usage, sessions and the agents that are ready.
+export default function Usage() {
   const l = useLive();
   const g = groupAgents(l.setup?.agents ?? [], sessions(l.store));
   const working = g.sessions.filter((s) => s.status === "working").length;
   return (
-    <section class="page agents-page" aria-label="Agents">
+    <section class="page agents-page" aria-label="Usage">
       <header>
-        <h2>Agents</h2>
-        <p>{working} working · {g.sessions.length} sessions · {g.clis.length + g.apis.length} set up · {g.missing.length} missing</p>
+        <h2>Usage</h2>
+        <p>{working} working · {g.sessions.length} sessions · {g.clis.length + g.apis.length} agents set up · {g.missing.length} not set up</p>
       </header>
+
+      {!!g.missing.length && (
+        <div id="not-set-up">
+          <SectionHeader as="h3" title="Not set up" meta={g.missing.length} actions={<span class="t3 small">run the command on this machine</span>} />
+          <div class="card">
+            {g.missing.map((r) => (
+              <div class="row1 miss">
+                <b>{agentName(r.name)}</b>
+                <code class="mono path">{r.fix || r.detail}</code>
+                <span class="sp" />
+                {r.fix && !r.fix.startsWith("see ") && <CopyButton variant="outline" size="sm" text={r.fix} label={"Copy " + r.fix} />}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
 
       <div>
         <SectionHeader as="h3" title="Stats" meta="smithy stats" />
@@ -85,22 +102,6 @@ export default function Agents() {
           </div>
         </div>
       </div>
-
-      {!!g.missing.length && (
-        <div>
-          <SectionHeader as="h3" title="Missing" actions={<span class="t3 small">run the command on this machine</span>} />
-          <div class="card">
-            {g.missing.map((r) => (
-              <div class="row1 miss">
-                <b>{agentName(r.name)}</b>
-                <code class="mono path">{r.fix || r.detail}</code>
-                <span class="sp" />
-                {r.fix && !r.fix.startsWith("see ") && <CopyButton variant="outline" size="sm" text={r.fix} label={"Copy " + r.fix} />}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {!!l.auto.sessions.length && (
         <div>

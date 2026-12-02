@@ -14,7 +14,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 )
 
-var cardTitles = []string{"Work per hour", "Agents now", "Daily cap", "CI health", "How long it takes", "Needs you"}
+var cardTitles = []string{"Work per hour", "Agents now", "Daily cap", "CI health", "How long it takes", "Decisions"}
 
 // overview is the dashboard: six equal cards.
 func (m Model) overview() []*lipgloss.Layer {
