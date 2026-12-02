@@ -14,7 +14,7 @@ const harnessBuild = false
 // harnessOnly are the commands only the harness build carries; here they say how to get it.
 var harnessOnly = []string{"daemon", "attach", "board", "chat", "web", "mcp", "stop", "pair", "servers", "welcome", "workflow", "schedule", "cron", "run", "memory"}
 
-func init() {
+func registerHarness() {
 	for _, name := range harnessOnly {
 		name := name
 		register(name, harnessSummary[name], "usage: smithy "+name+"\nsmithy "+name+" needs the harness build of smithy.", "--", func([]string) int {

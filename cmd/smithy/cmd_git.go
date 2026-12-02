@@ -7,7 +7,7 @@ import (
 	"github.com/Zovaris/smithy/internal/uninstall"
 )
 
-func init() {
+func registerGit() {
 	register("commit", "atomic commits in the repo's message style", gitx.CommitUsage, "", gitx.CommitMain)
 	register("pr", "pull requests that follow the repo's PR template", gitx.PRUsage,
 		"--base= --title= --body-file= --draft", gitx.PRMain)

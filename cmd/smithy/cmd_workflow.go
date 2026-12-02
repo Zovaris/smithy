@@ -8,7 +8,7 @@ import (
 	"github.com/Zovaris/smithy/internal/daemon"
 )
 
-func init() {
+func registerWorkflow() {
 	register("workflow", harnessSummary["workflow"], daemon.WorkflowUsage, "--json --limit= --input=",
 		func(args []string) int { return daemon.WorkflowMain(args, os.Stdout, os.Stderr) })
 	for _, s := range []string{"list", "show", "run", "history", "add", "validate", "example"} {

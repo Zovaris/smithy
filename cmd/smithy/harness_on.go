@@ -18,10 +18,14 @@ import (
 	"github.com/Zovaris/smithy/internal/tui/stats"
 )
 
-// harnessBuild is true in the harness build (docs/adr/0009); its commands register themselves.
+// harnessBuild is true in the harness build (docs/adr/0009); registerHarness adds its commands.
 const harnessBuild = true
 
-func init() {
+func registerHarness() {
+	registerBoard()
+	registerMcp()
+	registerMemory()
+	registerWorkflow()
 	kit.Version, daemon.Version = version, version
 	agents.APIProvider = provider.New
 	agents.CodeMode = func(t apiloop.Tools) apiloop.Tools { return codemode.Wrap(t, codemode.Limits{}) }

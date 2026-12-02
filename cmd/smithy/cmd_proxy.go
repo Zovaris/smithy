@@ -6,7 +6,7 @@ import (
 	"github.com/Zovaris/smithy/internal/proxy"
 )
 
-func init() {
+func registerProxy() {
 	register("proxy", "egress proxy with bound secrets, run natively: serve, approve, deny", proxy.Usage, "",
 		func(args []string) int { return proxy.Main(args, os.Stdout, os.Stderr) })
 	registerSub("proxy", "serve", "--addr= --allow= --ask-timeout=")

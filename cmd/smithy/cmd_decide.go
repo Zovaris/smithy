@@ -5,7 +5,7 @@ import (
 	"github.com/Zovaris/smithy/internal/decide"
 )
 
-func init() {
+func registerDecide() {
 	register("decide", "optional decision model: rule flags and question impact", decide.Usage,
 		"--base= --rules=", decide.Main)
 	cards.RaiseImpact = decide.Raise

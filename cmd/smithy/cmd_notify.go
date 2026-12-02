@@ -6,7 +6,7 @@ import (
 	"github.com/Zovaris/smithy/internal/notify"
 )
 
-func init() {
+func registerNotify() {
 	register("notify", "Telegram notifications from smithy auto serve: test, status", notify.Usage, "",
 		func(args []string) int { return notify.Main(args, os.Stdout, os.Stderr) })
 	registerSub("notify", "test", "--all")

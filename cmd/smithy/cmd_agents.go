@@ -6,7 +6,7 @@ import (
 	"github.com/Zovaris/smithy/internal/decisions"
 )
 
-func init() {
+func registerAgents() {
 	register("agent", "run one headless agent CLI on a prompt file", agents.AgentUsage,
 		"--bg --readonly --cwd= --log= --model= --effort= --timeout= --profile= --backend=", agents.AgentMain)
 	register("consult", "ask the strongest model to settle one decision", agents.ConsultUsage,

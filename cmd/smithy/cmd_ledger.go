@@ -7,7 +7,7 @@ import (
 	"github.com/Zovaris/smithy/internal/docs"
 )
 
-func init() {
+func registerLedger() {
 	register("adr", `next numbered ADR (smithy adr "<title>" [adr-dir])`, docs.ADRUsage, "", docs.ADR)
 	register("search", "search ADRs, glossary and docs, best sources first (--code: the whole repo)", docs.SearchUsage,
 		"--adr --glossary --all --code --regex --max= --", docs.Search)
