@@ -2,8 +2,8 @@ import { api } from "./auth";
 import type { Ready } from "./setup";
 import type { Sess } from "./store";
 
-export type Project = { dir: string; name: string };
-export type ProjectList = { projects: Project[]; default?: string };
+export type { Project, ProjectList } from "./api.gen";
+import type { ProjectList } from "./api.gen";
 export type DirList = { dir: string; parent?: string; dirs: string[] };
 
 

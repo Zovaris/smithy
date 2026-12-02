@@ -2,9 +2,8 @@
 // daemon. A card's column is its Status line; moving it rewrites that line in the file.
 import { api } from "./auth";
 
-export type TaskCard = { file: string; nn: string; title: string; status: string; pr?: string; blockers: string[] };
-export type TaskList = { dir: string; name: string; tasks: TaskCard[] };
-export type TaskBoard = { project: string; statuses: string[]; lists: TaskList[] };
+export type { TaskBoard, TaskCard, TaskList } from "./api.gen";
+import type { TaskBoard, TaskCard, TaskList } from "./api.gen";
 
 export const COLUMNS = [
   { id: "todo", label: "Todo", empty: "Nothing to start." },
