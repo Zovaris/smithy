@@ -79,6 +79,7 @@ func (r *restartable) start() {
 }
 
 func (r *restartable) stop() {
+	r.sv.Hub().Close()
 	r.hs.CloseClientConnections()
 	r.hs.Close()
 	r.st.Close()

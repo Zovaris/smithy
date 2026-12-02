@@ -88,8 +88,12 @@ type Item struct {
 // must not call Publish.
 type Backlog func(topic string, since int64) (items []Item, ok bool)
 
-// Batch is how many backlog events go in one "batch" frame.
-const Batch = 200
+// Batch is how many backlog events go in one "batch" frame, and BatchBytes about how many bytes,
+// so a frame stays under the readers' 1 MiB limit (one larger event goes alone).
+const (
+	Batch      = 200
+	BatchBytes = 256 << 10
+)
 
 // Hub fans events out to subscribers. The zero value is not usable; use NewHub.
 type Hub struct {
@@ -100,6 +104,7 @@ type Hub struct {
 
 	mu     sync.Mutex
 	topics map[string]*topic
+	conns  map[*sub]struct{}
 	stats  Stats
 }
 
@@ -200,6 +205,16 @@ func (h *Hub) send(s *sub, b []byte) {
 	}
 }
 
+// Close drops every client (they reconnect and resume elsewhere); for a daemon shutting down,
+// since http.Server.Shutdown does not see hijacked connections.
+func (h *Hub) Close() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for s := range h.conns {
+		s.drop()
+	}
+}
+
 // SetSeq starts a topic at a durable seq (the event log's last one at boot), so clients that
 // already have it are up to date and older ones get the backlog.
 func (h *Hub) SetSeq(name string, seq int64) {
@@ -289,20 +304,31 @@ func (h *Hub) backlog(s *sub, name string, since int64) bool {
 		return false
 	}
 	t := h.topics[name]
-	for i := 0; i < len(items); i += Batch {
-		part := items[i:min(i+Batch, len(items))]
-		data := make([]any, len(part))
-		for j, it := range part {
-			data[j] = it.Data
+	var part []json.RawMessage
+	size, last := 0, int64(0)
+	flush := func() {
+		if len(part) == 0 {
+			return
 		}
-		raw, _ := json.Marshal(data)
-		last := part[len(part)-1].Seq
+		raw, _ := json.Marshal(part)
 		if last > t.seq {
 			s.after[name] = last
 		}
 		b, _ := json.Marshal(Msg{Topic: name, Method: "batch", Seq: last, Epoch: h.Epoch, TS: h.Now().UnixMilli(), Data: raw})
 		h.send(s, b)
+		part, size = nil, 0
 	}
+	for _, it := range items {
+		raw, err := json.Marshal(it.Data)
+		if err != nil {
+			continue
+		}
+		if len(part) == Batch || size+len(raw) > BatchBytes {
+			flush()
+		}
+		part, size, last = append(part, raw), size+len(raw), it.Seq
+	}
+	flush()
 	return true
 }
 
@@ -322,5 +348,6 @@ func (h *Hub) leave(s *sub) {
 	for _, t := range h.topics {
 		delete(t.subs, s)
 	}
+	delete(h.conns, s)
 	h.stats.Open--
 }
