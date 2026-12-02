@@ -108,9 +108,10 @@ Desktop:
 ```
 Phone: header, tab chips scroll sideways, transcript, ask panel and input docked to the bottom.
 
-The right side panel docks from 1280px and folds away with the panel button at the end of the
-header or `⌥P`; the choice is kept per browser (`smithy.rail` in localStorage, default open).
-Under 1280px it is hidden and opens as a sheet from the header.
+Panel toggles are a mirrored pair at the outer ends of the header: the left one (far left, `⌥[`)
+shows or hides the sidebar from 1024px, the right one (far right, the same icon flipped, `⌥]`)
+docks or folds the side panel from 1280px; both are in the ⌘K palette under Layout and kept per
+browser (`smithy.side`, `smithy.rail`). Under 1280px the side panel opens as a sheet from the header.
 
 Side panel in a session, top down: `Sessions` (the parent `↑`, this session on a rail, each
 sub-session `└`; hidden without family), `Context` (one accent bar of the window, `used of window`
@@ -128,12 +129,13 @@ Schedules; each a 36px icon with a tooltip `Board (⌥4)`, an aria-label and the
 corner badge), beside a panel with New session and the sessions, one line each (title, status mark,
 age), grouped Running then Recent when something runs; only the list scrolls, the footer (live,
 sidebar mode, `⌘K`, theme) stays pinned. Full: brand, New session, the pages with labels, then the
-same list with two-line rows. The mode is Settings → Sidebar or the footer button, kept per browser
+same list with two-line rows. The mode is in Settings → Appearance and the ⌘K palette (Layout), kept per browser
 (`smithy.sidebar`).
 The left list hides archived sessions; `Archived N` switches to them; each row's archive icon
 button (22px, tooltip `Archive`, aria-label `Archive <title>`, raised background on hover) shows on
 hover or keyboard focus, in compact rows in place of the age, always on touch; archiving shows an
-`Archived · Undo` toast for 5s. The new-session page lists five recent sessions by
+`Archived` toast with Undo for 5s. Toasts are Sephiro's ToastViewport, bottom-right, stacked (three
+visible), 112px up so they never cover the composer or its send button. The new-session page lists five recent sessions by
 last activity, this project's first, others with their project name.
 
 Content width: one token, `--w-content` (1280px), for the conversation, composer, new session and
@@ -211,6 +213,15 @@ Data views have loading, empty and error states.
 
 `bun` checks in `web/`, then Playwright screenshots at 390px and 1280px, in steel and one other theme,
 light and dark. If this doc and the screenshots disagree, update the doc.
+
+## Logo
+
+The smithy mark is a flat anvil in one colour (`currentColor`; the ember accent on the favicon and
+app icons over `#141415`): a horn on the left tapering to a point, a flat face
+over a heel, a stepped waist and a base split into two feet. It is drawn on whole pixels twice: a 24 grid for the app
+(`Anvil` in `components/icons.tsx`: `M1 6H23V10H18V14H20V16H21V19H15V17H12V19H6V16H7V14H9V10H7Z`) and a 16
+grid for the favicon. The PNG app icons are the 24-grid mark at 60% of the tile, inside the maskable
+safe zone.
 
 ## Agent marks
 

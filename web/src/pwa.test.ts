@@ -50,3 +50,22 @@ describe("manifest and metadata", () => {
       expect(h).toContain(s);
   });
 });
+
+import favicon from "../public/favicon.svg?raw";
+import icons from "./components/icons.tsx?raw";
+
+describe("anvil mark", () => {
+  it("is the flat anvil in the app and the favicon, on whole-pixel grids", () => {
+    const d24 = icons.match(/Anvil = [\s\S]*?d="([^"]+)"/)?.[1] ?? "";
+    const d16 = favicon.match(/<path d="([^"]+)"/)?.[1] ?? "";
+    for (const [d, max] of [[d24, 24], [d16, 16]] as const) {
+      expect(d.startsWith("M1 ")).toBe(true);
+      const nums = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+      expect(nums.every((n) => Number.isInteger(n) && n >= 0 && n <= max)).toBe(true);
+    }
+    expect(favicon).toContain('viewBox="0 0 16 16"');
+  });
+  it("makes returning browsers fetch the new icons", () => {
+    expect(sw).toMatch(/const CACHE = "smithy-shell-v[2-9]/);
+  });
+});

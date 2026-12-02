@@ -57,6 +57,23 @@ describe("archive button", () => {
     expect(rule(".arch:hover")).toContain("var(--t-raised)");
   });
   it("offers Undo in a toast after archiving", () => {
-    expect(main).toMatch(/Archived · <button[^>]*>Undo<\/button>|>Archived<\/span>.*Undo/s);
+    expect(main).toContain('notifyUndo("Archived"');
+  });
+});
+
+describe("panel toggles", () => {
+  it("sit as a mirrored pair at the outer ends of the header", () => {
+    const bar = main.slice(main.indexOf('<div class="meta-bar">'), main.indexOf("{center}"));
+    expect(bar.indexOf("side-toggle")).toBeGreaterThan(-1);
+    expect(bar.indexOf("side-toggle")).toBeLessThan(bar.indexOf("<h1>"));
+    expect(bar.lastIndexOf("rail-toggle")).toBeGreaterThan(bar.indexOf("clock"));
+    expect(main).toContain('aria-keyshortcuts="Alt+["');
+    expect(main).toContain('aria-keyshortcuts="Alt+]"');
+    expect(rule(".rail-toggle")).toContain("scaleX(-1)");
+  });
+  it("keep the layout choice out of the sidebar footer", () => {
+    const foot = main.slice(main.indexOf("const foot ="), main.indexOf("const head ="));
+    expect(foot).not.toContain("sidebar");
+    expect(main).not.toContain("Collapse sidebar");
   });
 });

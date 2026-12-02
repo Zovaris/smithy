@@ -5,6 +5,7 @@ import { live } from "../lib/live";
 import { go, PAGES } from "../lib/router";
 import { open, sessions, STATUS_WORD } from "../lib/store";
 import { THEMES } from "../lib/theme";
+import { pref } from "../lib/prefs";
 import { split } from "./ui";
 
 type Item = CommandItem & { run: () => void };
@@ -20,6 +21,9 @@ export function items(onAction: (a: string) => void, theme = "steel"): Item[] {
     ...ACTIONS.filter((a) => !PAGES.some((p) => p.id === a.name) && !["settings", "set", "unset", "answer"].includes(a.name)).map((a) => ({ id: "a:" + a.name, group: "Actions", icon: "/", label: a.hint.replace(/^\w/, (c) => c.toUpperCase()), hint: "/" + a.name, run: () => onAction(a.name) })),
     { id: "t:toggle", group: "Theme", icon: "◐", label: "Theme: light or dark", hint: "/theme light|dark", run: () => onAction("theme:toggle") },
     ...THEMES.map((t) => ({ id: "t:" + t.name, group: "Theme", icon: t.name === theme ? "●" : "○", label: "Theme: " + t.name, hint: t.hint, run: () => onAction("theme:" + t.name) })),
+    { id: "l:left", group: "Layout", icon: "▏", label: "Show or hide the sidebar", shortcut: ["alt", "["], run: () => onAction("panel:left") },
+    { id: "l:right", group: "Layout", icon: "▕", label: "Show or hide the side panel", shortcut: ["alt", "]"], run: () => onAction("panel:right") },
+    ...(["compact", "full"] as const).map((m) => ({ id: "l:" + m, group: "Layout", icon: pref("sidebar", "compact") === m ? "●" : "○", label: "Sidebar: " + m, run: () => onAction("sidebar:" + m) })),
     ...PAGES.map((p) => ({ id: "p:" + p.id, group: "Go to", icon: "→", label: p.label, shortcut: ["alt", p.key], run: () => go({ name: p.id }) })),
     ...sessions(l.store).map((s) => ({ id: "s:" + s.id, group: "Sessions", icon: "·", label: s.title, hint: STATUS_WORD[s.status], run: () => go({ name: "session", id: s.id }) })),
   ];

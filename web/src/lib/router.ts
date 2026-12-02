@@ -58,6 +58,14 @@ export function follow(e: MouseEvent, v: View) {
 }
 
 // wouter's hash location (the server also answers deep paths, but every shared link is #/...).
+// viewOf keeps one view object per location, so effects keyed on the view run on navigation only,
+// not on every render.
+let last: [string, View] | undefined;
+export function viewOf(loc: string): View {
+  if (last?.[0] !== loc) last = [loc, route(loc)];
+  return last[1];
+}
+
 export function useView(): View {
-  return route(useHashLocation()[0]);
+  return viewOf(useHashLocation()[0]);
 }
