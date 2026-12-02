@@ -19,6 +19,7 @@ const HINTS: Record<string, string> = {
   remote: "from another machine",
   agents: "agents",
   board: "board",
+  tasks: "background tasks",
   decisions: "decisions",
   bench: "bench",
   workflows: "workflows",

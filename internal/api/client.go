@@ -294,10 +294,11 @@ func (c *Client) SendSession(ctx context.Context, id, text string) error {
 }
 
 // Shell is POST /v1/sessions/{id}/shell: cmd runs in the session folder and lands in its
-// transcript as a session_shell event.
-func (c *Client) Shell(ctx context.Context, id, cmd string) (ShellRun, error) {
+// transcript as a session_shell event. With bg, or once it runs past shell.background_after, the
+// answer has Running set and its job's ID: the event with that ID brings the run.
+func (c *Client) Shell(ctx context.Context, id, cmd string, bg bool) (ShellRun, error) {
 	var r ShellRun
-	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/shell", map[string]string{"cmd": cmd}, &r)
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/shell", map[string]any{"cmd": cmd, "background": bg}, &r)
 	return r, err
 }
 
