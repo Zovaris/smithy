@@ -158,6 +158,7 @@ type cliRunner struct {
 	busID, busKey                string
 	n                            int
 	readonly                     bool
+	noTools                      bool // a /btw side question: claude runs with no tools at all
 	agyDefault                   bool // agy said --mode auto is not available: later turns leave it out
 	init                         *claudeInit
 }
@@ -259,7 +260,9 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 	if r.agent == "opencode" {
 		env = append(env, "AGENT_ARGS=--format json")
 	}
-	if r.agent == "claude" {
+	if r.agent == "claude" && r.noTools {
+		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --tools '' --strict-mcp-config --disable-slash-commands --no-session-persistence")
+	} else if r.agent == "claude" {
 		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --append-system-prompt "+quoteArg(SystemPrompt(r.agent, false)))
 	}
 	return append(env, "PATH="+agents.CLIPath(os.Getenv("PATH"), os.Getenv))

@@ -1,0 +1,257 @@
+//go:build harness
+
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/Zovaris/smithy/internal/apiloop"
+	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/text"
+	"github.com/Zovaris/smithy/internal/usage"
+)
+
+// TopicBtw is the live topic carrying /btw answers (BtwAnswer), one message per question.
+const TopicBtw = "btw"
+
+const (
+	MaxBtwQuestion = 2 << 10
+	btwExchanges   = 8
+	btwClip        = 3 << 10
+	btwGit         = 4 << 10
+	btwTimeout     = 3 * time.Minute
+)
+
+// sideAsker answers a side question with no tools, outside the session's turns.
+type sideAsker interface {
+	Side(ctx context.Context, prompt string, e Emit) (string, error)
+}
+
+var btwSeq atomic.Int64
+
+// btwTarget is the agent and model a side question runs on: the cheap tier saved for the agent
+// (models.<agent>.cheap), else haiku for claude, else the session's own model.
+func btwTarget(agent, model string) (string, string) {
+	name := strings.TrimPrefix(agent, "acp:")
+	if strings.HasPrefix(agent, "api:") {
+		p, _, err := apiloop.ParseTarget(agent)
+		if err != nil {
+			return agent, model
+		}
+		if m, err := config.ModelFor("api:"+p, "cheap"); err == nil && m != "" {
+			return "api:" + p + "/" + m, model
+		}
+		return agent, model
+	}
+	if m, err := config.ModelFor(name, "cheap"); err == nil && m != "" {
+		return agent, m
+	}
+	if name == "claude" {
+		return agent, "haiku"
+	}
+	return agent, model
+}
+
+// btwPrompt is the side question with the session's read-only snapshot: its recent messages and
+// the folder's changes.
+func btwPrompt(q string, history []Exchange, files, stat string) string {
+	var b strings.Builder
+	b.WriteString("Answer a quick side question about a coding session that is still in progress. You see a read-only snapshot of it. ")
+	b.WriteString("Answer briefly and plainly from the snapshot; say so when it does not hold the answer. You have no tools; never ask to run anything.\n\n")
+	if len(history) > btwExchanges {
+		history = history[len(history)-btwExchanges:]
+	}
+	if len(history) > 0 {
+		b.WriteString("Recent messages:\n")
+		for _, x := range history {
+			who := "User"
+			switch x.Role {
+			case "agent":
+				who = "Agent"
+			case "summary":
+				who = "Summary of earlier messages"
+			}
+			fmt.Fprintf(&b, "%s: %s\n\n", who, clipBytes(x.Text, btwClip))
+		}
+	}
+	if files = strings.TrimSpace(files); files != "" {
+		b.WriteString("Files touched (git status):\n" + clipBytes(files, btwGit) + "\n\n")
+	}
+	if stat = strings.TrimSpace(stat); stat != "" {
+		b.WriteString("Diff summary (git diff --stat):\n" + clipBytes(stat, btwGit) + "\n\n")
+	}
+	b.WriteString("Side question: " + q + "\n")
+	return b.String()
+}
+
+func btwGitOut(dir string, args ...string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "--no-pager", "-c", "core.quotepath=off"}, args...)...).Output()
+	if err != nil {
+		return ""
+	}
+	return string(out)
+}
+
+// btwEmit records a side question's usage on the session (its cost and the daily totals) and
+// keeps what it cost; nothing else reaches the session.
+type btwEmit struct {
+	quietEmit
+	cost  *float64
+	total usage.Usage
+}
+
+func (b *btwEmit) Usage(u usage.Usage) {
+	b.total = b.total.Add(u)
+	if u.CostUSD != nil {
+		c := *u.CostUSD
+		if b.cost != nil {
+			c += *b.cost
+		}
+		b.cost = &c
+	}
+	b.quietEmit.Usage(u)
+}
+
+// Btw asks a side question about session id: a fresh runner on the cheap model answers it from a
+// snapshot, with no tools, while any turn goes on. The answer is published on TopicBtw and, when
+// wait is set, returned; it never enters the session's transcript or context.
+func (sv *Server) Btw(id, q string, wait bool) (BtwAnswer, error) {
+	q = strings.TrimSpace(q)
+	if q == "" {
+		return BtwAnswer{}, fmt.Errorf("%w: a question is required", errBadRequest)
+	}
+	if len(q) > MaxBtwQuestion {
+		return BtwAnswer{}, fmt.Errorf("%w: the question is over %d bytes", errBadRequest, MaxBtwQuestion)
+	}
+	sv.mu.Lock()
+	l := sv.sessions[id]
+	if l == nil {
+		sv.mu.Unlock()
+		return BtwAnswer{}, errNoSession
+	}
+	s := l.s
+	history := append([]Exchange(nil), l.history...)
+	sv.mu.Unlock()
+	a := BtwAnswer{ID: "btw-" + strconv.FormatInt(time.Now().UnixMilli(), 36) + "-" + strconv.FormatInt(btwSeq.Add(1), 10), Session: id, Question: q}
+	run := func() BtwAnswer {
+		a := a
+		agent, model := btwTarget(s.Agent, s.Model)
+		a.Model = model
+		if strings.HasPrefix(agent, "api:") {
+			_, a.Model, _ = apiloop.ParseTarget(agent)
+		}
+		prompt := btwPrompt(q, history, btwGitOut(s.Dir, "status", "--short"), btwGitOut(s.Dir, "diff", "HEAD", "--stat"))
+		tmp, err := os.MkdirTemp("", "smithy-btw-")
+		if err != nil {
+			a.Error = err.Error()
+			return a
+		}
+		defer os.RemoveAll(tmp)
+		rf := sv.Runners
+		if rf == nil {
+			rf = DefaultRunner
+		}
+		r, err := rf(agent, model, tmp, tmp)
+		if err != nil {
+			a.Error = text.Clean(err.Error())
+			return a
+		}
+		defer r.Close()
+		side, ok := r.(sideAsker)
+		if !ok {
+			a.Error = "this agent cannot answer side questions"
+			return a
+		}
+		ctx, cancel := context.WithTimeout(sv.ctx(), btwTimeout)
+		defer cancel()
+		e := &btwEmit{quietEmit: quietEmit{e: &emitter{sv: sv, id: id}}}
+		ans, err := side.Side(ctx, prompt, e)
+		a.Answer, a.CostUSD = strings.TrimSpace(ans), e.cost
+		if err != nil {
+			a.Error = line1(text.Clean(err.Error()), 300)
+		}
+		return a
+	}
+	finish := func() BtwAnswer {
+		a := run()
+		sv.Hub().Publish(TopicBtw, a)
+		return a
+	}
+	if wait {
+		return finish(), nil
+	}
+	go finish()
+	return a, nil
+}
+
+func (sv *Server) btw(w http.ResponseWriter, r *http.Request) {
+	if code, msg := sameOrigin(r); code != 0 {
+		writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	var req struct {
+		Question string `json:"question"`
+		Wait     bool   `json:"wait"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxBtwQuestion+1<<10)).Decode(&req); err != nil {
+		writeJSON(w, 400, map[string]string{"error": "body must be {\"question\":…}"})
+		return
+	}
+	a, err := sv.Btw(r.PathValue("id"), req.Question, req.Wait)
+	if err != nil {
+		sessionErr(w, err)
+		return
+	}
+	if req.Wait {
+		writeJSON(w, http.StatusOK, a)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, a)
+}
+
+var errNoSide = errors.New("this agent cannot answer side questions")
+
+// Side answers a side question on the API with no tools.
+func (r *apiRunner) Side(ctx context.Context, prompt string, e Emit) (string, error) {
+	req := apiloop.Request{Model: r.chat.Model, Messages: []apiloop.Message{apiloop.UserText(prompt)}, MaxTokens: 1024}
+	var out strings.Builder
+	rep, err := r.chat.Provider.Stream(ctx, req, func(s string) { out.WriteString(s) })
+	if err != nil {
+		return "", err
+	}
+	u := rep.Usage
+	if u.CostUSD == nil {
+		u.CostUSD = apiloop.Cost(r.chat.Name, r.chat.Model, u)
+	}
+	e.Usage(u)
+	if out.Len() == 0 {
+		for _, p := range rep.Parts {
+			out.WriteString(p.Text)
+		}
+	}
+	return out.String(), nil
+}
+
+// Side answers a side question with the CLI run one-shot and read-only at low effort, in an empty
+// folder, with no tools where the CLI allows it (claude).
+func (r *cliRunner) Side(ctx context.Context, prompt string, e Emit) (string, error) {
+	switch r.agent {
+	case "codex", "claude", "opencode":
+	default:
+		return "", errNoSide
+	}
+	r.readonly, r.effort, r.noTools = true, "low", true
+	return r.Turn(ctx, prompt, nil, quietEmit{e: e})
+}
