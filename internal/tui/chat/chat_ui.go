@@ -321,6 +321,9 @@ func (m chatView) toggle(i int) chatView {
 // shortcut handles the chat's chord keys. A printable key always goes to the input, so typing
 // never loses a letter; a lone ? or option letter acts on enter instead.
 func (m *chatView) shortcut(msg tea.KeyPressMsg) (bool, tea.Cmd) {
+	if m.splitKey(msg.String()) {
+		return true, nil
+	}
 	switch msg.String() {
 	case "ctrl+o":
 		m.setMode((m.mode + 1) % 3)
@@ -494,6 +497,10 @@ func skillDir(path string) string {
 // focuses its message (and opens or closes a tool block), the input row focuses the input.
 func (m chatView) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	if msg.Button != tea.MouseLeft {
+		return m, nil
+	}
+	msg, done := m.splitClick(msg)
+	if done {
 		return m, nil
 	}
 	const head = headRows
@@ -709,6 +716,11 @@ func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 	case "enter":
 		if l := m.listed(); m.agentSel < len(l) {
 			m.open(l[m.agentSel].id)
+		}
+		m.overlay, m.showArchived = overlayNone, false
+	case "|":
+		if l := m.listed(); m.agentSel < len(l) {
+			m.openPair(l[m.agentSel].id)
 		}
 		m.overlay, m.showArchived = overlayNone, false
 	case "n":

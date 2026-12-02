@@ -207,6 +207,10 @@ type chatView struct {
 	clip     func() ([]byte, error)                                      // reads a clipboard image; nil: readClipImage
 	pasteDir string                                                      // where pasted images are saved; "": temp dir
 	images   []string                                                    // pasted images waiting for the next message
+
+	pair      string         // the session in the pane beside the focused one; "" without a split
+	pairIn    textarea.Model // that pane's composer
+	pairRight bool           // the pair pane is the right one
 }
 
 // infoPanel is what a read-only box shows: /connect, /remote, /web, /log.
@@ -719,7 +723,7 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.retheme(m.th.ForTerminal(m.th.Dark(), msg.Profile)), nil
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.input.SetWidth(max(m.width-2*m.pad()-4, 1))
+		m.sizeInputs()
 		m.scroll(0)
 		return m, m.startSplash()
 	case splashMsg:
@@ -928,6 +932,9 @@ func (m chatView) rows() int {
 	if len(m.queues[m.current]) > 0 {
 		n--
 	}
+	if m.splitOn() {
+		n--
+	}
 	return max(n, 1)
 }
 
@@ -1082,7 +1089,6 @@ func (m chatView) visible() (out []string, idx []int) {
 }
 
 func (m chatView) View() tea.View {
-	t := m.th
 	if m.splash != nil && m.overlay != overlaySetup && m.welcome == welcomeOff {
 		v := tea.NewView(m.splash[0])
 		v.AltScreen = true
@@ -1091,6 +1097,18 @@ func (m chatView) View() tea.View {
 	w := max(m.width, 20)
 	out := make([]string, 0, m.height)
 	out = append(out, m.header(w)...)
+	if m.splitOn() {
+		out = append(out, m.splitBody()...)
+	} else {
+		out = append(out, m.body()...)
+	}
+	out = append(out, m.footer(w))
+	return m.finish(out, w)
+}
+
+// body is the transcript, the status line and the composer, beside the sidebar when it shows.
+func (m chatView) body() []string {
+	w := max(m.width, 20)
 	vis, _ := m.visible()
 	body := make([]string, 0, m.rows()+2)
 	if m.fresh() && !m.working() && m.offset == 0 {
@@ -1131,8 +1149,12 @@ func (m chatView) View() tea.View {
 	body = append(body, m.composer(m.tw())...)
 	band := len(body) - len(m.composerQueue(m.tw()))
 	body = append(body, "")
-	out = append(out, m.besideSide(body, band)...)
-	out = append(out, m.footer(w))
+	return m.besideSide(body, band)
+}
+
+// finish draws the welcome walk or the open overlay over the screen.
+func (m chatView) finish(out []string, w int) tea.View {
+	t := m.th
 	if m.welcome != welcomeOff {
 		out = m.welcomeView(w, m.height)
 	}
