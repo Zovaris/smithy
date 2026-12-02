@@ -1,10 +1,22 @@
 // The Settings sections the TUI reaches with /set, /keys, /serve, /doctor, /prompt, /theme and /connect:
 // every config key with a typed control, stored API keys, serve, doctor, the color theme and the
 // saved servers this daemon reaches.
+import { Button } from "@zovaris/sephiro/button";
+import { CodeBlock } from "@zovaris/sephiro/code-block";
+import { Input } from "@zovaris/sephiro/input";
+import { Notice } from "@zovaris/sephiro/notice";
+import { PasswordField } from "@zovaris/sephiro/password-field";
+import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import { Select } from "@zovaris/sephiro/select";
 import { SettingsList } from "@zovaris/sephiro/settings-list";
 import { Toggle } from "@zovaris/sephiro/toggle";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/code-block.css";
+import "@zovaris/sephiro/css/input.css";
+import "@zovaris/sephiro/css/notice.css";
+import "@zovaris/sephiro/css/password-field.css";
+import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/segmented-control.css";
 import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/settings-list.css";
@@ -43,14 +55,14 @@ function Control({ r, onSaved }: { r: SettingRow; onSaved: (msg: string) => void
       ) : (
         <form onSubmit={(e) => (e.preventDefault(), save(v))} style="display:flex;gap:6px">
           {c === "number" ? (
-            <input id={id} type="number" value={v} placeholder={r.default} onInput={(e) => setV(e.currentTarget.value)} spellcheck={false} />
+            <Input size="sm" id={id} type="number" value={v} placeholder={r.default} onInput={(e) => setV(e.currentTarget.value)} spellcheck={false} />
           ) : (
-            <input id={id} type="text" value={v} placeholder={r.default} onInput={(e) => setV(e.currentTarget.value)} spellcheck={false} />
+            <Input size="sm" id={id} type="text" value={v} placeholder={r.default} onInput={(e) => setV(e.currentTarget.value)} spellcheck={false} />
           )}
-          {v !== r.value && <button class="btn sm" type="submit">Save</button>}
+          {v !== r.value && <Button size="sm" type="submit">Save</Button>}
         </form>
       )}
-      {r.src === "user" && <button class="btn sm" title="Back to the default (/unset)" onClick={reset}>Reset</button>}
+      {r.src === "user" && <Button variant="quiet" size="sm" title="Back to the default (/unset)" onClick={reset}>Reset</Button>}
     </div>
   );
 }
@@ -76,15 +88,15 @@ function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => void }) {
           <span class="mono" style="font-weight:500">{k.service}</span>
           <span class="mono t3">{k.masked}</span>
           <span class="sp" />
-          <button class="btn sm" onClick={() => removeKey(k.service).then(() => onSaved("removed the " + k.service + " key"), (e) => onSaved("error: " + err(e)))}>Remove</button>
+          <Button variant="danger" size="sm" onClick={() => removeKey(k.service).then(() => onSaved("removed the " + k.service + " key"), (e) => onSaved("error: " + err(e)))}>Remove</Button>
         </div>
       ))}
       {!st.keys.length && <p class="hint" style="padding:12px">No API keys stored.</p>}
       <form class="inline" onSubmit={add}>
-        <input aria-label="Service" placeholder="service (anthropic, openai, linear, telegram)" list="key-services" value={svc} onInput={(e) => setSvc(e.currentTarget.value)} spellcheck={false} />
+        <Input size="sm" aria-label="Service" placeholder="service (anthropic, openai, linear, telegram)" {...{ list: "key-services" }} value={svc} onInput={(e) => setSvc(e.currentTarget.value)} spellcheck={false} />
         <datalist id="key-services">{["anthropic", "openai", "openrouter", "linear", "telegram"].map((x) => <option value={x} />)}</datalist>
-        <input aria-label="Key" type="password" placeholder="key" value={key} onInput={(e) => setK(e.currentTarget.value)} autoComplete="off" />
-        <button class="btn sm" type="submit" disabled={!svc.trim() || !key}>Store</button>
+        <PasswordField size="sm" aria-label="Key" placeholder="key" value={key} onInput={(e) => setK(e.currentTarget.value)} autoComplete="off" />
+        <Button size="sm" type="submit" disabled={!svc.trim() || !key}>Store</Button>
       </form>
     </div>
   );
@@ -115,7 +127,7 @@ function Servers({ onSaved }: { onSaved: (m: string) => void }) {
         <St s={cur ? "idle" : "ready"} word={cur ? "" : "on"} />
         <span style="font-weight:500">This machine</span>
         <span class="sp" />
-        {cur ? <button class="btn sm" onClick={() => pickServer("")}>Switch</button> : <span class="t3">this tab</span>}
+        {cur ? <Button size="sm" onClick={() => pickServer("")}>Switch</Button> : <span class="t3">this tab</span>}
       </div>
       {rows.map((r) => (
         <div class="kv">
@@ -123,16 +135,16 @@ function Servers({ onSaved }: { onSaved: (m: string) => void }) {
           <span style="font-weight:500">{r.name}</span>
           <span class="mono t3" title={r.url}>{statusLine(r)}</span>
           <span class="sp" />
-          {r.name !== cur && <button class="btn sm" disabled={!r.online} onClick={() => pickServer(r.name)}>Switch</button>}
-          {!cur && <button class="btn sm" onClick={() => removeServer(r.name).then(() => (onSaved("removed " + r.name), setTick(tick + 1)), (e) => onSaved("error: " + err(e)))}>Remove</button>}
+          {r.name !== cur && <Button size="sm" disabled={!r.online} onClick={() => pickServer(r.name)}>Switch</Button>}
+          {!cur && <Button variant="danger" size="sm" onClick={() => removeServer(r.name).then(() => (onSaved("removed " + r.name), setTick(tick + 1)), (e) => onSaved("error: " + err(e)))}>Remove</Button>}
         </div>
       ))}
       {!cur && (
         <form class="inline" onSubmit={add}>
-          <input aria-label="Name" placeholder="name (home)" value={f.name} onInput={(e) => setF({ ...f, name: e.currentTarget.value })} spellcheck={false} />
-          <input aria-label="URL" placeholder="http://100.x.y.z:7478" value={f.url} onInput={(e) => setF({ ...f, url: e.currentTarget.value })} spellcheck={false} />
-          <input aria-label="Pairing code" placeholder="code from smithy pair" value={f.code} onInput={(e) => setF({ ...f, code: e.currentTarget.value })} spellcheck={false} autoComplete="off" />
-          <button class="btn sm" type="submit" disabled={busy || !f.name || !f.url || !f.code}>{busy ? "Pairing…" : "Add server"}</button>
+          <Input size="sm" aria-label="Name" placeholder="name (home)" value={f.name} onInput={(e) => setF({ ...f, name: e.currentTarget.value })} spellcheck={false} />
+          <Input size="sm" aria-label="URL" placeholder="http://100.x.y.z:7478" value={f.url} onInput={(e) => setF({ ...f, url: e.currentTarget.value })} spellcheck={false} />
+          <Input size="sm" aria-label="Pairing code" placeholder="code from smithy pair" value={f.code} onInput={(e) => setF({ ...f, code: e.currentTarget.value })} spellcheck={false} autoComplete="off" />
+          <Button size="sm" type="submit" loading={busy} labels={{ loading: "Pairing" }} disabled={!f.name || !f.url || !f.code}>Add server</Button>
         </form>
       )}
       <p class="hint" style="padding:0 12px 12px">Run <code>smithy pair</code> on the other machine for a one-time code; its sessions then show here and in the sidebar.</p>
@@ -170,7 +182,7 @@ export function More() {
   return (
     <>
       <div id="set-appearance">
-        <div class="lbl">Appearance</div>
+        <SectionHeader as="h3" title="Appearance" />
         <div class="card">
           <div class="kv" id="set-theme">
             <SegmentedControl ariaLabel="Color theme" value={theme} onValueChange={(n) => (setTheme(n as ThemeName), saveAccent(api, n as ThemeName).then(() => setMsg("theme " + n), (x) => setMsg("error: " + err(x))))}
@@ -184,12 +196,12 @@ export function More() {
           </div>
         </div>
       </div>
-      {msg && <p class={msg.startsWith("error") ? "err" : "t3"} role="status">{msg}</p>}
+      {msg && <Notice variant={msg.startsWith("error") ? "danger" : "success"}>{msg}</Notice>}
       {e && !st && <p class="t3">Settings, keys, serve and doctor need this machine's daemon token: {e}</p>}
       {st && (
         <>
           <div id="set-serve">
-            <div class="lbl">Serve</div>
+            <SectionHeader as="h3" title="Serve" />
             <div class="card"><div class="kv">
               <Toggle label="Serve" checked={st.serve} onCheckedChange={(on) => setServe(on).then(() => saved("serve " + (on ? "on" : "off")), (x) => setMsg("error: " + err(x)))} />
               <span>{st.serve ? "Serve may launch new work" : "Serve launches nothing new (auto.paused)"}</span>
@@ -197,7 +209,7 @@ export function More() {
           </div>
           {st.prompt && (
             <div id="set-prompt">
-              <div class="lbl">System prompt</div>
+              <SectionHeader as="h3" title="System prompt" />
               <div class="card"><div class="kv">
                 <span class="mono">{st.prompt.path}</span>
                 <span class="sp" />
@@ -205,7 +217,7 @@ export function More() {
               </div></div>
             </div>
           )}
-          <div id="set-keys"><div class="lbl">API keys</div><Keys st={st} onSaved={saved} /></div>
+          <div id="set-keys"><SectionHeader as="h3" title="API keys" /><Keys st={st} onSaved={saved} /></div>
           <SettingsList
             id="set-settings"
             groups={groups.map((g) => ({
@@ -220,22 +232,22 @@ export function More() {
             }))}
           />
           <div id="set-channels">
-            <div class="lbl">Chat channels</div>
+            <SectionHeader as="h3" title="Chat channels" />
             <div class="card">
-              <div class="kv"><span>A test message to each connector's notifications and chat channel (connect.*.notify, connect.*.chat)</span><span class="sp" /><button class="btn sm" disabled={sendBusy} onClick={testSend}>{sendBusy ? "Sending…" : "Send test"}</button></div>
-              {sent && <pre class="out" style="margin:0 12px 12px">{sent.join("\n")}</pre>}
+              <div class="kv"><span>A test message to each connector's notifications and chat channel (connect.*.notify, connect.*.chat)</span><span class="sp" /><Button size="sm" loading={sendBusy} labels={{ loading: "Sending" }} onClick={testSend}>Send test</Button></div>
+              {sent && <CodeBlock className="out-block" code={sent.join("\n")} wrap />}
             </div>
           </div>
           <div id="set-doctor">
-            <div class="lbl">Doctor</div>
+            <SectionHeader as="h3" title="Doctor" />
             <div class="card">
-              <div class="kv"><span>smithy doctor on the daemon's machine</span><span class="sp" /><button class="btn sm" disabled={docBusy} onClick={doctor}>{docBusy ? "Running…" : doc ? "Run again" : "Run"}</button></div>
-              {doc && <pre class="out" style="margin:0 12px 12px">{doc.join("\n")}</pre>}
+              <div class="kv"><span>smithy doctor on the daemon's machine</span><span class="sp" /><Button size="sm" loading={docBusy} labels={{ loading: "Running" }} onClick={doctor}>{doc ? "Run again" : "Run"}</Button></div>
+              {doc && <CodeBlock className="out-block" code={doc.join("\n")} wrap />}
             </div>
           </div>
         </>
       )}
-      <div id="set-servers"><div class="lbl">Servers</div><Servers onSaved={setMsg} /></div>
+      <div id="set-servers"><SectionHeader as="h3" title="Servers" /><Servers onSaved={setMsg} /></div>
     </>
   );
 }

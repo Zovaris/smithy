@@ -1,3 +1,7 @@
+import { FieldMessage } from "@zovaris/sephiro/field-message";
+import { IconButton } from "@zovaris/sephiro/icon-button";
+import "@zovaris/sephiro/css/field-message.css";
+import "@zovaris/sephiro/css/icon-button.css";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { loadModels, modelRows, type ModelList, type Ready } from "../../lib/setup";
 
@@ -75,9 +79,7 @@ export function ModelSelect({ agent, value, onChange, id = "model", label }: { a
         spellcheck={false}
         autoComplete="off"
       />
-      <button class="t3 refresh" title="Ask the agent for its models again" aria-label="Refresh models" disabled={busy} onClick={() => fetch(true)}>
-        {busy ? "…" : "↻"}
-      </button>
+      <IconButton variant="outline" size="sm" className="refresh" title="Ask the agent for its models again" label="Refresh models" loading={busy} onClick={() => fetch(true)} icon="↻" />
       {open && (
         <ul id={id + "-list"} role="listbox" class="msel-list">
           {rows.map((r, i) => (
@@ -98,7 +100,7 @@ export function ModelSelect({ agent, value, onChange, id = "model", label }: { a
           <li class="t3 src" aria-hidden="true">{busy && !list ? "Asking " + agent.name + " for its models…" : list ? list.models.length + " from " + list.source : ""}</li>
         </ul>
       )}
-      {err && <span class="t3 msel-err" title={err}>{err}</span>}
+      {err && <FieldMessage className="msel-err" variant="error" title={err}>{err}</FieldMessage>}
     </div>
   );
 }
