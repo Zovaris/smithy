@@ -150,15 +150,37 @@ func (sv *Server) benchStart(w http.ResponseWriter, r *http.Request) {
 		args = append(args, "--model", req.Model)
 	}
 	before := sv.benchIDs()
+	done := make(chan struct{})
+	sv.Changed(TopicBench, "start "+sv.benchNow.Started)
+	go sv.benchWatch(done)
 	go func() {
+		defer close(done)
 		err := sv.benchExec(args)
 		msg := sv.benchOutcome(err, before)
 		sv.benchMu.Lock()
-		defer sv.benchMu.Unlock()
 		sv.benchNow.Running = false
 		sv.benchNow.Error = msg
+		sv.benchMu.Unlock()
+		sv.Changed(TopicBench, "end "+msg+" "+time.Now().String())
 	}()
 	writeJSON(w, 202, map[string]string{"status": "started"})
+}
+
+// benchWatch pushes the bench topic while a run goes, whenever its log grew (checked every 2 s on
+// the daemon, so no page has to poll).
+func (sv *Server) benchWatch(done <-chan struct{}) {
+	t := time.NewTicker(2 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-t.C:
+			if fi, err := os.Stat(sv.benchLog()); err == nil {
+				sv.Changed(TopicBench, fi.Size())
+			}
+		}
+	}
 }
 
 func (sv *Server) benchStatus(w http.ResponseWriter, r *http.Request) {

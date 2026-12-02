@@ -300,6 +300,7 @@ func foreground(o runOpts) int {
 	}
 	api.Links.Slow = func() bool { return api.HooksLive("github") && (api.HooksLive("linear") || !linearConfigured()) }
 	spawn(func() { api.Links.Run(tctx, api, 15*time.Second) })
+	spawn(func() { api.WatchServers(tctx, 30*time.Second) })
 	if !o.demo {
 		api.Changes = NewChanges()
 		spawn(func() { api.Changes.Run(tctx, api, 20*time.Second) })

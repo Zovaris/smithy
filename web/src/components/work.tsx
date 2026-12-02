@@ -6,9 +6,11 @@ import { useEffect, useState } from "preact/hooks";
 import { issueHint, loadWork, prHint, prTone, type Work as W } from "../lib/links";
 import { loadProjects, projectOf, type ProjectList } from "../lib/projects";
 import { href } from "../lib/router";
+import { watch } from "../lib/live";
 
 // Work is a project's linked work across its sessions on the Agents page: open PRs and linked
-// issues, each with the sessions that link it. The daemon keeps links live; this reads them every 15s.
+// issues, each with the sessions that link it. The daemon keeps links live; this reads them again
+// when the links topic says they changed.
 export function Work() {
   const [pl, setPl] = useState<ProjectList | null>(null);
   const [dir, setDir] = useState("");
@@ -20,8 +22,7 @@ export function Work() {
   useEffect(() => {
     const get = () => loadWork(dir).then((x) => (set(x), setErr("")), (e) => setErr(String((e as Error).message ?? e)));
     get();
-    const i = setInterval(get, 15000);
-    return () => clearInterval(i);
+    return watch("links", get);
   }, [dir]);
   const sess = (ids: string[]) => ids.map((id) => <a class="mono" href={href({ name: "session", id })}> {id}</a>);
   return (

@@ -314,3 +314,21 @@ func TestBacklogBatchesAndSkipsWhatItSent(t *testing.T) {
 		t.Fatal("old seq published")
 	}
 }
+
+func TestSubscribers(t *testing.T) {
+	h := NewHub()
+	a, b := newSub(1), newSub(1)
+	h.subscribe(a, SubscribeParams{Topics: []string{"s"}})
+	h.subscribe(b, SubscribeParams{Topics: []string{"s", "x"}})
+	if h.Subscribers("s") != 2 || h.Subscribers("x") != 1 || h.Subscribers("none") != 0 {
+		t.Fatal("counts")
+	}
+	h.unsubscribe(a, []string{"s"})
+	h.mu.Lock()
+	h.stats.Open++
+	h.mu.Unlock()
+	h.leave(b)
+	if h.Subscribers("s") != 0 || h.Subscribers("x") != 0 {
+		t.Fatal("after leave")
+	}
+}
