@@ -105,6 +105,7 @@ type Server struct {
 	lastModel  string
 	starting   int
 	clients    atomic.Int64 // open event streams
+	live       liveHub
 	seen       atomic.Int64 // unix nanos of the last API request or stream end
 }
 
@@ -313,6 +314,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/state", sv.state)
 	mux.HandleFunc("GET /v1/events", sv.events)
+	mux.HandleFunc("GET /v1/live", sv.liveSocket)
 	mux.HandleFunc("POST /v1/decisions", sv.decide)
 	mux.HandleFunc("GET /v1/decisions/{id...}", sv.decision)
 	mux.HandleFunc("POST /v1/asks", sv.ask)
@@ -415,6 +417,7 @@ func (sv *Server) Handler() http.Handler {
 		if sv.public(w, r) {
 			return
 		}
+		liveToken(r)
 		who, ok := Authorize(r, sv.token, sv.allow)
 		if !ok {
 			if loopback, _ := hostKind(r); loopback {
@@ -445,6 +448,7 @@ func (sv *Server) RemoteHandler() http.Handler {
 		if sv.public(w, r) {
 			return
 		}
+		liveToken(r)
 		who, ok := sv.device(r)
 		if !ok {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="smithy"`)
