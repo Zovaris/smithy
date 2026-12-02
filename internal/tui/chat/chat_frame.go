@@ -405,8 +405,13 @@ func frameGlyphs(uni bool) boxFrame {
 
 // overBox lays box over the dimmed screen, 15% from the top as in the mockup (higher when a tall
 // box would run past the last row), with a shade one cell right and half a row down for depth.
-// While it opens it rises into place on the spring.
+// The last row, the footer's key hints, stays uncovered: a box taller than the room above it
+// loses rows from its body, never its own hints row, and the shade is left out when it would land
+// on the footer.
 func (m chatView) overBox(screen []string, box []string, w int) []string {
+	if room := len(screen) - 2; room >= 2 && len(box) > room {
+		box = append(append([]string(nil), box[:room-1]...), box[len(box)-1])
+	}
 	t := m.th
 	out := make([]string, len(screen))
 	for i, r := range screen {
@@ -430,7 +435,7 @@ func (m chatView) overBox(screen []string, box []string, w int) []string {
 		}
 		out[y+i] = splice(out[y+i], b, x, w)
 	}
-	if sh != nil && y+len(box) < len(out) && t.G.Unicode {
+	if sh != nil && y+len(box) < len(out)-1 && t.G.Unicode {
 		out[y+len(box)] = splice(out[y+len(box)], t.Fg(sh).Render(strings.Repeat("▀", bw)), x+1, w)
 	}
 	return out
