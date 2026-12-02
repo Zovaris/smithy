@@ -36,9 +36,8 @@ func RunShell(ctx context.Context, dir, line string) ShellRun {
 	cmd := exec.CommandContext(ctx, sh, "-c", line)
 	cmd.Dir = dir
 	o := &shellOut{}
-	cmd.Stdout, cmd.Stderr = o.stream(false), o.stream(true)
 	start := time.Now()
-	err := cmd.Run()
+	err := o.run(cmd)
 	run := ShellRun{Cmd: line, Dir: dir, TookMS: time.Since(start).Milliseconds(), Lines: o.done()}
 	run.Cut = o.cut
 	var ee *exec.ExitError
@@ -181,3 +180,106 @@ func (o *shellOut) done() []ShellLine {
 	}
 	return append(lines, o.tail...)
 }
+
+// outPoll is how long the stdout reader holds the order lock per read before letting the
+// stderr reader in.
+const outPoll = 20 * time.Millisecond
+
+// run runs cmd with its stdout and stderr on two pipes, kept apart so stderr lines stay marked,
+// in the order the command wrote them: before a stderr chunk is kept, the stdout bytes already
+// in their pipe are drained under the same lock, so output written earlier never lands later.
+// Where a pipe has no read deadline (Windows), the two streams are read independently.
+func (o *shellOut) run(cmd *exec.Cmd) error {
+	rOut, wOut, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	rErr, wErr, err := os.Pipe()
+	if err != nil {
+		rOut.Close()
+		wOut.Close()
+		return err
+	}
+	cmd.Stdout, cmd.Stderr = wOut, wErr
+	err = cmd.Start()
+	wOut.Close()
+	wErr.Close()
+	if err != nil {
+		rOut.Close()
+		rErr.Close()
+		return err
+	}
+	ordered := rOut.SetReadDeadline(time.Time{}) == nil
+	var order sync.Mutex
+	out, errs := o.stream(false), o.stream(true)
+	buf := make([]byte, 32<<10)
+	readOut := func(deadline time.Time) (bool, error) {
+		if ordered {
+			_ = rOut.SetReadDeadline(deadline)
+		}
+		n, err := rOut.Read(buf)
+		if n > 0 {
+			_, _ = out.Write(buf[:n])
+		}
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			return false, nil
+		}
+		return n > 0, err
+	}
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for {
+			order.Lock()
+			deadline := time.Time{}
+			if ordered {
+				deadline = time.Now().Add(outPoll)
+			}
+			_, err := readOut(deadline)
+			order.Unlock()
+			if err != nil {
+				return
+			}
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		eb := make([]byte, 32<<10)
+		for {
+			n, err := rErr.Read(eb)
+			if n > 0 {
+				order.Lock()
+				for ordered {
+					if got, err := readOut(time.Now().Add(outDrain)); !got || err != nil {
+						break
+					}
+				}
+				_, _ = errs.Write(eb[:n])
+				order.Unlock()
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	read := make(chan struct{})
+	go func() { wg.Wait(); close(read) }()
+	err = cmd.Wait()
+	select {
+	case <-read:
+	case <-time.After(outLinger):
+	}
+	rOut.Close()
+	rErr.Close()
+	<-read
+	return err
+}
+
+// outDrain is how long a drain read waits on an empty stdout pipe; an expired deadline would
+// fail the read before it looks at the pipe.
+const outDrain = 2 * time.Millisecond
+
+// outLinger is how long the output is still read after the command exits, for children that
+// keep its pipes open.
+const outLinger = 2 * time.Second

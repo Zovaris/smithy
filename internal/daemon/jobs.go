@@ -164,11 +164,10 @@ func (sv *Server) StartJob(spec JobSpec) *Job {
 
 	hub, topic := sv.Hub(), "job/"+id
 	j.out.onLines = func(ls []ShellLine) { hub.Publish(topic, api.JobOutput{Lines: ls}) }
-	cmd.Stdout, cmd.Stderr = j.out.stream(false), j.out.stream(true)
 	hub.Publish(TopicJobs, j.View(false))
 	start := time.Now()
 	go func() {
-		err := cmd.Run()
+		err := j.out.run(cmd)
 		lines := j.out.done()
 		j.mu.Lock()
 		j.j.TookMS, j.j.Lines, j.j.Cut = time.Since(start).Milliseconds(), lines, j.out.cut
