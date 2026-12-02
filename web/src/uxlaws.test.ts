@@ -40,6 +40,24 @@ describe("Fitts targets", () => {
   });
 });
 
+describe("feedback after an action is a toast, never content pushed above the page", () => {
+  it("settings saves toast and insert nothing above the rows", () => {
+    const t = src("./screens/setup.tsx");
+    expect(t).toContain("notify(m)");
+    expect(t).not.toMatch(/\{msg && <Notice/);
+    expect(t).not.toContain('variant="success"');
+  });
+  it("memory and slash-command notes toast too", () => {
+    expect(src("./screens/memory.tsx")).not.toContain('variant="success"');
+    expect(src("./main.tsx")).not.toContain('class="t3 note"');
+  });
+  it("settings rows are titled by label, with the key beside", () => {
+    const t = src("./screens/settingsparts.tsx");
+    expect(t).toContain("{titleOf(r)}");
+    expect(t).toContain("configKey: r.key");
+  });
+});
+
 describe("usage page", () => {
   it("leads with usage once an agent is set up; the missing list goes last", () => {
     const t = src("./screens/agents.tsx");

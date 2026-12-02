@@ -17,6 +17,7 @@ import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/textarea.css";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { notify } from "../lib/notify";
 import {
   addMemory, ago, approveMemory, bare, editMemory, pinMemory, exportMemory, forgetMemory, importMemory, loadMemory, projectName, rejectMemory, summary, tagList,
   type Filter, type Memory, type MemoryProject,
@@ -34,7 +35,6 @@ export default function MemoryPage() {
   const [q, setQ] = useState("");
   const [data, setData] = useState<{ memories: Memory[]; proposals: Memory[]; projects: MemoryProject[]; pinnedOver: boolean } | null>(null);
   const [err, setErr] = useState("");
-  const [note, setNote] = useState("");
   const [adding, setAdding] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
@@ -49,10 +49,9 @@ export default function MemoryPage() {
 
   const act = async (run: () => Promise<unknown>, done?: string) => {
     setErr("");
-    setNote("");
     try {
       await run();
-      if (done) setNote(done);
+      if (done) void notify(done);
     } catch (e) {
       setErr(msg(e));
     }
@@ -66,7 +65,7 @@ export default function MemoryPage() {
     if (!fl) return;
     await act(async () => {
       const r = await importMemory(await fl.text(), f.project);
-      setNote(`Imported ${fl.name}: ${r.added} added, ${r.updated} updated, ${r.skipped} skipped.`);
+      void notify(`Imported ${fl.name}: ${r.added} added, ${r.updated} updated, ${r.skipped} skipped.`);
     });
   };
 
@@ -100,7 +99,6 @@ export default function MemoryPage() {
       </div>
 
       {err && <Notice variant="danger">{err}</Notice>}
-      {note && <Notice variant="success">{note}</Notice>}
       {data.pinnedOver && <Notice variant="warning">Pinned memories take over half of the block agents get; the extra ones compete with the rest.</Notice>}
 
       {adding && <AddForm projects={projects} project={f.project} onAdd={(m) => act(async () => { await addMemory(m); setAdding(false); }, "Added.")} />}
