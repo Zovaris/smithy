@@ -88,6 +88,34 @@ func TestWorkflowSaveValidateGuards(t *testing.T) {
 	}
 }
 
+func TestWorkflowExamplesAPI(t *testing.T) {
+	_, u, _ := workflowTest(t)
+	add := func() []string {
+		res := do(t, "POST", u+"/v1/workflows/examples", "{}", auth)
+		var v struct {
+			Added []string `json:"added"`
+		}
+		if err := json.NewDecoder(res.Body).Decode(&v); err != nil || res.StatusCode != 200 {
+			t.Fatalf("examples: %d %v", res.StatusCode, err)
+		}
+		return v.Added
+	}
+	if got := add(); len(got) != len(workflow.Examples) {
+		t.Fatalf("first add = %v, want every example", got)
+	}
+	var l WorkflowList
+	json.NewDecoder(do(t, "GET", u+"/v1/workflows", "", auth).Body).Decode(&l)
+	if len(l.Workflows) != 2+len(workflow.Examples) {
+		t.Fatalf("workflows after examples = %d", len(l.Workflows))
+	}
+	if got := add(); len(got) != 0 {
+		t.Fatalf("second add = %v, want none: the examples are there", got)
+	}
+	if res := do(t, "POST", u+"/v1/workflows/examples", "{}", map[string]string{"Authorization": auth["Authorization"], "Origin": "https://evil.example"}); res.StatusCode != 403 {
+		t.Fatalf("cross-origin examples: %d", res.StatusCode)
+	}
+}
+
 func TestSchedulesAPI(t *testing.T) {
 	sv, u, _ := workflowTest(t)
 	if res := do(t, "POST", u+"/v1/schedules", `{"name":"daily","workflow":"hello","cron":"0 9 * * *"}`, auth); res.StatusCode != 200 {
