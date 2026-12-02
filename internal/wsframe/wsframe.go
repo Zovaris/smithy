@@ -1,6 +1,6 @@
 // Package wsframe is a small RFC 6455 WebSocket, client and server: text messages (fragments
 // joined), ping/pong, close, at most Max bytes a message. Clients mask what they send and servers
-// require it, as the RFC says. Standard library only (ADR 0017).
+// require it, as the RFC says. Standard library only (ADR 0018).
 package wsframe
 
 import (

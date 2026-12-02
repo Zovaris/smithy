@@ -18,8 +18,6 @@ part above `### Details`.
 
 ### Details
 
-- ADR 0017: one live channel per client: a standard-library WebSocket at `/v1/live` with topics, per-topic resume (1000 events, epoch) and snapshots, and SSE as the fallback for one release (TK-125).
-- `internal/live`: the live channel hub and `/v1/live` handler (topics, per-topic seq and 1000-event resume, snapshot on gap or new epoch, bounded send queue that drops and lets the client resume, 30 s pings). `internal/wsframe` holds the RFC 6455 frame code shared by the server and the Slack/Discord clients. Race and fuzz tests, and CI fuzzes both for 10 s.
 - Memory (ADR 0017, narrows ADR 0005): `memories` table with an FTS5 index (porter) in `smithy.db`, migrations 5-10. It has `user` and `project` scopes (project id: the normalised origin remote, else the repo path), `topic_key` upserts, soft forget, proposals for agents' user-scope writes, and an unused `embedding` column behind a `Retriever` interface for TK-116. Writes are refused for secrets (proof scan rules), the delimiter or a forged memory line, and text over 1 KB. Every change is a `memory.*` event.
 - MCP: `memory_search`, `memory_add`, `memory_update`, `memory_forget` (`--readonly`: search only), also offered to the API loop. Every run gets a `<smithy-memory>` block of about 6 KB in its system prompt, ranked by use then recency, through the kit (claude, codex, opencode, pi) and in daemon API sessions. A claude run's two `--append-system-prompt` flags are merged into one.
 - Recall eval (`go test -tags harness -run TestRecallEval -v ./internal/memory`): hit@5 over 30 paraphrased queries is 60% for FTS5, 90% with tags, and 100% with tags and 3 phrasings.
@@ -27,6 +25,7 @@ part above `### Details`.
 - Workers are denied `smithy memory` write subcommands and `git remote add|set-url|rename`, so a worker can't skip approval or take over another repo's memory id.
 - `modernc.org/sqlite` v1.64.0.
 - ADR 0018: one live channel per client: a standard-library WebSocket at `/v1/live` with topics, per-topic resume (1000 events, epoch) and snapshots, and SSE as the fallback for one release (TK-125).
+- `internal/live`: the live channel hub and `/v1/live` handler (topics, per-topic seq and 1000-event resume, snapshot on gap or new epoch, bounded send queue that drops and lets the client resume, 30 s pings). `internal/wsframe` holds the RFC 6455 frame code shared by the server and the Slack/Discord clients. Race and fuzz tests, and CI fuzzes both for 10 s.
 
 ## v0.26.0 — 2026-12-01
 
