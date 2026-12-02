@@ -21,10 +21,13 @@ describe("flat design", () => {
   it("gives the stop/send button, chips and small buttons one control height", () => {
     const h = px(rule(".tag"), "height");
     expect(h).toBeGreaterThan(0);
-    for (const sel of [".send", ".pill", ".delta", ".btn.sm", ".icon.s", ".meta-bar .btn"]) {
+    for (const sel of [".send", ".pill", ".btn.sm", ".icon.s"]) {
       const b = rule(sel);
       expect([sel, px(b, "height")]).toEqual([sel, h]);
     }
+    // Sephiro's sm controls are 32px; the shell scales them by its density to the same height.
+    const density = Number(/\.sph-button\[data-size="sm"\], \.sph-icon-button\[data-size="sm"\] \{ --sph-control-density: ([\d.]+); \}/.exec(app)?.[1]);
+    expect(32 * density).toBe(h);
   });
   it("gives the chat and every page one content width past 720px", () => {
     expect(px(rule(":root"), "--w-content")).toBe(1280);

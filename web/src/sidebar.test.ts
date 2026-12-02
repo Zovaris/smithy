@@ -48,7 +48,7 @@ describe("archive button", () => {
   it("is an icon button with a tooltip and the session's name", () => {
     expect(main).toContain('<I n="archive"');
     expect(main).toContain('title={s.archived ? "Unarchive" : "Archive"}');
-    expect(main).toContain('aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}');
+    expect(main).toContain('label={(s.archived ? "Unarchive " : "Archive ") + s.title}');
   });
   it("shows on hover or focus in place of the age, always on touch", () => {
     expect(app).toMatch(/\.sessrow:hover \.arch, \.sessrow:focus-within \.arch \{[^}]*opacity: 1/);

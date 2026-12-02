@@ -25,7 +25,7 @@ svg.i.sm { width: 14px; height: 14px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 8px; top: 8px; z-index: 20; background: var(--t-card); padding: 4px 8px; border-radius: 0; }
-kbd {
+kbd:not([class]) {
   font: 500 11px/1 var(--sph-font-mono); color: var(--t-text-2); background: var(--t-card);
   border: 1px solid var(--t-line-strong); border-bottom-width: 2px; border-radius: 0;
   padding: 2px 5px; min-width: 18px; text-align: center; display: inline-block;
@@ -50,7 +50,10 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .icon { width: 36px; height: 36px; border-radius: 0; display: grid; place-items: center; color: var(--t-text-2); transition: background-color .15s, color .15s; flex: none; }
 .icon:hover { background: var(--t-raised); color: var(--t-text); }
 .icon.s { width: 28px; height: 28px; }
-.delta { display: inline-flex; gap: 6px; font: 500 12px var(--sph-font-mono); height: 28px; align-items: center; padding: 0 8px; border-radius: 0; border: 1px solid var(--t-line); flex: none; }
+/* Sephiro controls at the shell's one control height: sm is 32px × .875 = 28px. */
+.sph-button[data-size="sm"], .sph-icon-button[data-size="sm"] { --sph-control-density: .875; }
+.sph-button.delta { gap: 6px; font: 500 12px var(--sph-font-mono); padding: 0 8px; flex: none; }
+.sph-button__label { gap: inherit; }
 .plus { color: var(--t-ok); font: 500 12px var(--sph-font-mono); } .minus { color: var(--t-fail); font: 500 12px var(--sph-font-mono); }
 
 .main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -133,7 +136,7 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .mark { width: 20px; height: 20px; color: var(--t-ember); flex: none; }
 .newbtn { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 10px 0 12px; margin-top: 12px; border-radius: 0; border: 1px solid var(--t-line-strong); background: var(--t-card); font-weight: 500; font-size: 14px; text-decoration: none; transition: background-color .15s; }
 .newbtn:hover { background: var(--t-raised); }
-.newbtn kbd { margin-left: auto; }
+.newbtn .sph-kbd { margin-left: auto; }
 .grp { margin-top: 0; }
 .grp h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--t-text-3); padding: 0 10px 8px; }
 .grp h4 .mono { font-size: 11px; }
@@ -197,7 +200,6 @@ button.row2 { width: 100%; text-align: left; }
 .meta-bar { display: none; }
 .meta-bar h1 { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tag { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 0; border: 1px solid var(--t-line); background: var(--t-card); font-size: 12.5px; color: var(--t-text-2); min-width: 0; max-width: 100%; }
-.meta-bar .btn { height: 28px; padding: 0 10px; font-size: 12px; }
 .tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag .i, .tag .sph-icon { width: 14px; height: 14px; color: var(--t-text-3); }
 
@@ -280,7 +282,11 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .rail .row2[aria-current="page"] { background: var(--t-raised); }
 .rail .tt1 { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .need-n { color: var(--t-wait); }
-.gate { max-width: 520px; margin: 20dvh auto 0; padding: 0 16px; display: flex; flex-direction: column; gap: 12px; }
+.gate { max-width: 520px; margin: 20dvh auto 0; padding: 0 16px; }
+.gate .sph-empty-state { padding-block: 16px; }
+.gate .sph-empty-state__icon { display: none; }
+.grp h4 .sph-button { height: 20px; padding: 0 6px; font-size: 12px; }
+.sph-button.pill { gap: 6px; padding: 0 8px; font-size: 13px; font-weight: 400; min-width: 0; }
 
 @media (min-width: 720px) {
   .pill .hide-s { display: inline; }
@@ -332,9 +338,8 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .sessrow + .sessrow { margin-top: 2px; }
 /* Archive: a small icon button over the row's right edge, shown on hover or keyboard focus; in the
    compact layout it takes the age's place (the age hides, nothing moves). Always shown on touch. */
-.arch { position: absolute; right: 6px; bottom: 7px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 0; color: var(--t-text-3); opacity: 0; }
+.arch { position: absolute; right: 6px; bottom: 7px; width: 22px; height: 22px; color: var(--t-text-3); opacity: 0; }
 .arch:hover { background: var(--t-raised); color: var(--t-text); }
-.arch:active { background: var(--t-line); }
 .sessrow:hover .arch, .sessrow:focus-within .arch { opacity: 1; }
 .compact .sessrow:hover .age, .compact .sessrow:focus-within .age { visibility: hidden; }
 @media (hover: none) { .sessrow .arch { opacity: 1; } .compact .sessrow .age { visibility: hidden; } }
