@@ -25,8 +25,6 @@ type Props = {
   canSend?: boolean;
   draft?: string;
   pills?: ComponentChildren;
-  // tele is the context and cache figure right of the chips, "12% ctx · cache 85%".
-  tele?: string;
   above?: ComponentChildren;
   onSend: (text: string) => Promise<string>;
   onAction: (name: string, arg?: string) => void;
@@ -39,7 +37,7 @@ type Props = {
 // installed skills, and `/effort ` the agent's levels. A smithy command runs here, `!cmd` runs in the session folder and pasted or
 // dropped images go with the next message; anything else goes to the agent. A new shimmer count
 // plays a short shimmer, the TUI's sign of the top effort.
-export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, working, canSend = true, draft, pills, tele, above, onSend, onAction, onStop, onShell, onImage }: Props) {
+export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, working, canSend = true, draft, pills, above, onSend, onAction, onStop, onShell, onImage }: Props) {
   const [imgs, setImgs] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [sel, setSel] = useState(0);
@@ -243,8 +241,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
             </Button>
           )}
           <span class="sp" />
-          {tele && <span class="tele mono" title="context used of the window · cache hit rate">{tele}</span>}
-          <span class="hints" aria-hidden="true"><Kbd keys="/" /> commands{onShell && <> · <Kbd keys="!" /> shell</>}</span>
+          <span class="hints" aria-hidden="true"><Kbd keys="/" /> commands</span>
           {onShell && intent(text).kind === "shell" && (
             <Button variant="quiet" size="sm" className="pill" title="Run as a background task (!&cmd)" disabled={busy || !canSend} onClick={() => submit(true)}>
               <Icon name="clock" />

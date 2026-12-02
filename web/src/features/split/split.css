@@ -9,5 +9,5 @@
 .drop-hint { position: absolute; inset-block: 0; inset-inline: 50% 0; display: grid; place-items: center; pointer-events: none; border: 2px dashed var(--t-ember); background: color-mix(in srgb, var(--t-ember) 8%, transparent); color: var(--t-text); font-size: 13px; }
 .drop-0 .drop-hint { inset-inline: 0 50%; }
 .split-menu { min-width: 200px; z-index: 50; }
-.sph-resizable .composer .hints, .sph-resizable .composer .hide-s, .sph-resizable .composer .tele { display: none; }
+.sph-resizable .composer .hints, .sph-resizable .composer .hide-s { display: none; }
 .sph-resizable .composer-wrap { padding-inline: 8px; }
