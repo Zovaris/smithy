@@ -1092,7 +1092,7 @@ var pathLike = regexp.MustCompile(`^[\w.~-]*(/[\w.-]+)+\.[A-Za-z]\w{0,5}$|^[\w-]
 // costs the rows scrolled since the previous one, not the whole transcript.
 func (m chatView) seek() (i, r int) {
 	a := m.at
-	if a.width != m.tw() || (a.offset == 0 && a.i != len(m.msgs)-1) {
+	if a.width != m.tw() || a.i >= len(m.msgs) || (a.offset == 0 && a.i != len(m.msgs)-1) {
 		*a = anchor{i: len(m.msgs) - 1, width: m.tw()}
 	}
 	i, r = a.i, a.r+m.offset-a.offset

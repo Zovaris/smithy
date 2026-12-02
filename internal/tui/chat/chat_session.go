@@ -136,7 +136,8 @@ func (m *chatView) open(id string) {
 // newSession clears the screen; the next message starts a session.
 func (m *chatView) newSession() {
 	m.open("")
-	m.msgs = nil
+	m.msgs, m.offset = nil, 0
+	*m.at = anchor{}
 }
 
 // into appends c to session id's conversation, on screen when it is the open one.
