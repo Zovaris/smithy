@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, controlOf, effortMax, effortOptions, effortSuggest, setEffortRules, groupSettings, headerLine, intent, modelEditable, withImages } from "./parity";
+import { clock, controlOf, effortMax, effortOptions, effortSuggest, setEffortRules, headerLine, intent, modelEditable, withImages } from "./parity";
 
 describe("effort, the same rules as the TUI", () => {
   it("completes /effort with the agent's levels, default first, like the TUI", () => {
@@ -69,20 +69,6 @@ describe("settings", () => {
     expect(controlOf(row("guard.block", "list"))).toBe("list");
     expect(controlOf(row("linear.team", "text"))).toBe("text");
     expect(controlOf(row("notify.telegram.token", "text", { secret: true }))).toBe("secret");
-  });
-  it("groups keys by their first word, in first-seen order", () => {
-    const g = groupSettings([row("warden.max", "number"), row("agent.effort", "enum"), row("warden.mode", "text")]);
-    expect(g.map((x) => [x.group, x.rows.map((r) => r.key)])).toEqual([
-      ["warden", ["warden.max", "warden.mode"]],
-      ["agent", ["agent.effort"]],
-    ]);
-  });
-  it("lists btw.model with the session settings", () => {
-    const g = groupSettings([row("session.model", "text"), row("shell.background_after", "text"), row("btw.model", "text")]);
-    expect(g.map((x) => [x.group, x.rows.map((r) => r.key)])).toEqual([
-      ["session", ["session.model", "btw.model"]],
-      ["shell", ["shell.background_after"]],
-    ]);
   });
 });
 

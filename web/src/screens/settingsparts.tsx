@@ -1,92 +1,135 @@
 // The Settings sections the TUI reaches with /set, /keys, /serve, /doctor, /prompt, /theme and /connect:
 // every config key with a typed control, stored API keys, serve, doctor, the color theme and the
-// saved servers this daemon reaches.
+// saved servers this daemon reaches. Setup shows one section at a time.
 import { Button } from "@zovaris/sephiro/button";
 import { CodeBlock } from "@zovaris/sephiro/code-block";
+import { Combobox } from "@zovaris/sephiro/combobox";
 import { Input } from "@zovaris/sephiro/input";
-import { Notice } from "@zovaris/sephiro/notice";
 import { PasswordField } from "@zovaris/sephiro/password-field";
-import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import { Select } from "@zovaris/sephiro/select";
 import { SettingsList } from "@zovaris/sephiro/settings-list";
 import { Toggle } from "@zovaris/sephiro/toggle";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/code-block.css";
+import "@zovaris/sephiro/css/combobox.css";
 import "@zovaris/sephiro/css/input.css";
-import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/password-field.css";
-import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/segmented-control.css";
 import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/settings-list.css";
 import "@zovaris/sephiro/css/toggle.css";
 import "./settings.css";
-import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
-import { addServer, connectTest, loadSettings, removeKey, removeServer, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
+import { addServer, connectTest, removeKey, removeServer, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
 import { api, currentServer, pickServer } from "../lib/auth";
-import { controlOf, groupSettings, type SettingRow } from "../lib/parity";
+import type { SettingRow } from "../lib/parity";
+import { controlFor, vocabOf } from "../lib/settingsnav";
+import type { Ready } from "../lib/setup";
+import { agentName } from "../lib/store";
+import { ModelSelect } from "../features/chat/modelselect";
 import { statusLine, useServers } from "../components/servers";
 import { saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
 import { St } from "../components/ui";
 import { setPref, sidebarMode, usePref } from "../lib/prefs";
 
-const Roles = lazy(() => import("./roles"));
-const AGENTS = ["claude", "codex", "opencode", "pi", "cursor", "agy", "copilot", "grok", "dsh"];
-
-const err = (e: unknown) => String((e as Error).message ?? e);
-const GROUP: Record<string, string> = { notify: "Notifications", linear: "Linear" };
+export const err = (e: unknown) => String((e as Error).message ?? e);
 
 const rowId = (r: SettingRow) => "s-" + r.key.replace(/\W/g, "-");
 
+// options is an enum's list; a default outside it (tasks.commit's ask) is the first option and unsets the key.
+function options(r: SettingRow) {
+  const o = (r.options ?? []).map((x) => ({ value: x, label: x }));
+  return r.default && !r.options?.includes(r.default) ? [{ value: "", label: r.default + " (default)" }, ...o] : o;
+}
+
+function agentOptions(r: SettingRow, agents: Ready[]) {
+  const o = [{ value: "", label: "default" }, ...agents.filter((a) => a.ready).map((a) => ({ value: a.name, label: agentName(a.name) }))];
+  if (r.key === "auto.agent") o.push({ value: "pool", label: "pool (any account)" });
+  if (r.value && !o.some((x) => x.value === r.value)) o.push({ value: r.value, label: r.value });
+  return o;
+}
+
+export type Ctx = { agents: Ready[]; rows: SettingRow[]; onSaved: (msg: string) => void };
+
 // Control is the typed editor of one config key, with Reset once the user has set it.
-function Control({ r, onSaved }: { r: SettingRow; onSaved: (msg: string) => void }) {
+function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
   const [v, setV] = useState(r.value);
   useEffect(() => setV(r.value), [r.value]);
-  const c = controlOf(r);
-  const save = (x: string) => setSetting(r.key, x).then(() => onSaved("saved " + r.key), (e) => onSaved("error: " + err(e)));
+  const c = controlFor(r);
+  const { onSaved } = ctx;
+  const save = (x: string) => (x === "" && r.src === "user" ? unsetSetting(r.key) : setSetting(r.key, x)).then(() => onSaved("saved " + r.key), (e) => onSaved("error: " + err(e)));
   const reset = () => unsetSetting(r.key).then(() => onSaved(r.key + " is back to its default"), (e) => onSaved("error: " + err(e)));
   const id = rowId(r);
+  const pick = (x: string) => (setV(x), save(x));
+  const agentOf = () => {
+    const a = ctx.rows.find((x) => x.key === "session.agent")?.value || ctx.agents.find((x) => x.ready && x.kind === "cli")?.name;
+    return ctx.agents.find((x) => x.name === a);
+  };
+  let el;
+  if (c === "toggle") el = <Toggle id={id} label={r.key} checked={(v || r.default) === "true"} onCheckedChange={(on) => pick(String(on))} />;
+  else if (c === "select") el = <Select id={id} ariaLabel={r.key} value={v || (r.options?.includes(r.default) ? r.default : "")} options={options(r)} onValueChange={pick} size="sm" />;
+  else if (c === "agent") el = <Select id={id} ariaLabel={r.key} value={v} options={agentOptions(r, ctx.agents)} onValueChange={pick} size="sm" />;
+  else if (c === "multi") {
+    const vals = (v || r.default).split(",").map((x) => x.trim()).filter(Boolean);
+    const all = [...new Set([...(vocabOf(r.key) ?? []), ...vals])];
+    el = <Combobox id={id} ariaLabel={r.key} size="sm" values={vals} options={all.map((x) => ({ value: x, label: x }))} placeholder={r.default || "none"} onValuesChange={(xs) => pick(xs.join(","))} />;
+  } else if (c === "secret") el = <span class="mono t3">{r.value || "unset"} · set it under API keys</span>;
+  else if (c === "model" && agentOf()) el = <ModelSelect agent={agentOf()!} value={v} onChange={pick} id={id} label={r.key} />;
+  else
+    el = (
+      <form onSubmit={(e) => (e.preventDefault(), save(v))} style="display:flex;gap:6px">
+        <Input size="sm" id={id} type={c === "number" ? "number" : "text"} value={v} placeholder={r.default} onInput={(e) => setV(e.currentTarget.value)} spellcheck={false} />
+        {v !== r.value && <Button size="sm" type="submit">Save</Button>}
+      </form>
+    );
   return (
     <div class="c">
-      {c === "toggle" ? (
-        <Toggle id={id} label={r.key} checked={(v || r.default) === "true"} onCheckedChange={(on) => (setV(String(on)), save(String(on)))} />
-      ) : c === "select" ? (
-        <Select id={id} ariaLabel={r.key} value={v || r.default} options={(r.options ?? []).map((o) => ({ value: o, label: o }))} onValueChange={(x) => (setV(x), save(x))} size="sm" />
-      ) : c === "secret" ? (
-        <span class="mono t3">{r.value || "unset"} · set it under API keys</span>
-      ) : (
-        <form onSubmit={(e) => (e.preventDefault(), save(v))} style="display:flex;gap:6px">
-          {c === "number" ? (
-            <Input size="sm" id={id} type="number" value={v} placeholder={r.default} onInput={(e) => setV(e.currentTarget.value)} spellcheck={false} />
-          ) : (
-            <Input size="sm" id={id} type="text" value={v} placeholder={r.default} onInput={(e) => setV(e.currentTarget.value)} spellcheck={false} />
-          )}
-          {v !== r.value && <Button size="sm" type="submit">Save</Button>}
-        </form>
-      )}
+      {el}
       {r.src === "user" && <Button variant="quiet" size="sm" title="Back to the default (/unset)" onClick={reset}>Reset</Button>}
     </div>
   );
 }
 
-function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => void }) {
-  const [svc, setSvc] = useState("");
+// ConfigRows is one group of config keys.
+export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; ctx: Ctx }) {
+  if (!rows.length) return null;
+  return (
+    <SettingsList
+      id={"set-" + id}
+      groups={[{
+        id,
+        items: rows.map((r) => ({
+          id: r.key,
+          label: <label class="mono" for={rowId(r)}>{r.key}{r.src !== "default" && r.src !== "unset" && <span class="t3"> · {r.src}</span>}</label>,
+          description: r.meaning + (r.default ? ` (default ${r.default})` : ""),
+          control: <Control key={r.key} r={r} ctx={ctx} />,
+        })),
+      }]}
+    />
+  );
+}
+
+const KEY_SERVICES = ["anthropic", "openai", "openrouter", "deepseek", "gemini", "linear", "telegram", "slack", "discord"];
+
+export function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => void }) {
+  const [svc, setSvc] = useState("anthropic");
+  const [other, setOther] = useState("");
   const [key, setK] = useState("");
+  const name = (svc === "other" ? other : svc).trim();
   const add = async (e: Event) => {
     e.preventDefault();
     try {
-      await setKey(svc.trim(), key);
-      setSvc("");
+      await setKey(name, key);
       setK("");
-      onSaved("stored the " + svc.trim() + " key");
+      setOther("");
+      onSaved("stored the " + name + " key");
     } catch (x) {
       onSaved("error: " + err(x));
     }
   };
   return (
-    <div class="card">
+    <div class="card" id="set-keys">
       {st.keys.map((k) => (
         <div class="kv">
           <span class="mono" style="font-weight:500">{k.service}</span>
@@ -97,16 +140,16 @@ function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => void }) {
       ))}
       {!st.keys.length && <p class="hint">No API keys stored.</p>}
       <form class="inline" onSubmit={add}>
-        <Input size="sm" aria-label="Service" placeholder="service (anthropic, openai, linear, telegram)" {...{ list: "key-services" }} value={svc} onInput={(e) => setSvc(e.currentTarget.value)} spellcheck={false} />
-        <datalist id="key-services">{["anthropic", "openai", "openrouter", "linear", "telegram"].map((x) => <option value={x} />)}</datalist>
+        <Select size="sm" ariaLabel="Service" value={svc} onValueChange={setSvc} options={[...KEY_SERVICES.map((x) => ({ value: x, label: x })), { value: "other", label: "Other…" }]} />
+        {svc === "other" && <Input size="sm" aria-label="Service name" placeholder="service name" value={other} onInput={(e) => setOther(e.currentTarget.value)} spellcheck={false} />}
         <PasswordField size="sm" aria-label="Key" placeholder="key" value={key} onInput={(e) => setK(e.currentTarget.value)} autoComplete="off" />
-        <Button size="sm" type="submit" disabled={!svc.trim() || !key}>Store</Button>
+        <Button size="sm" type="submit" disabled={!name || !key}>Store</Button>
       </form>
     </div>
   );
 }
 
-function Servers({ onSaved }: { onSaved: (m: string) => void }) {
+export function Servers({ onSaved }: { onSaved: (m: string) => void }) {
   const [tick, setTick] = useState(0);
   const rows = useServers(tick);
   const [f, setF] = useState({ name: "", url: "", code: "" });
@@ -126,7 +169,7 @@ function Servers({ onSaved }: { onSaved: (m: string) => void }) {
     setBusy(false);
   };
   return (
-    <div class="card">
+    <div class="card" id="set-servers">
       <div class="kv">
         <St s={cur ? "idle" : "ready"} word={cur ? "" : "on"} />
         <span style="font-weight:500">This machine</span>
@@ -156,103 +199,73 @@ function Servers({ onSaved }: { onSaved: (m: string) => void }) {
   );
 }
 
-// More is the settings beyond agents and skills; settings that need this machine's daemon token
-// (keys, serve, doctor, servers) say so on another server.
-export function More() {
-  const [st, setSt] = useState<Settings | null>(null);
-  const [e, setE] = useState("");
-  const [msg, setMsg] = useState("");
-  const [doc, setDoc] = useState<string[] | null>(null);
-  const [docBusy, setDocBusy] = useState(false);
-  const [sent, setSent] = useState<string[] | null>(null);
-  const [sendBusy, setSendBusy] = useState(false);
-  const testSend = async () => {
-    setSendBusy(true);
-    setSent(await connectTest().then((r) => [...r.results, ...(r.error ? [r.error] : [])], (x) => ["test: " + err(x)]));
-    setSendBusy(false);
-  };
-  const [theme, setTheme] = useState<ThemeName>("steel");
-  const load = () => loadSettings().then((x) => (setSt(x), setTheme(themeOf(x))), (x) => setE(err(x)));
-  useEffect(() => void load(), []);
-  const saved = (m: string) => (setMsg(m), load());
-  const doctor = async () => {
-    setDocBusy(true);
-    setDoc(await runDoctor().then((r) => r.lines, (x) => ["doctor: " + err(x)]));
-    setDocBusy(false);
-  };
+export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
+  const [theme, setTheme] = useState<ThemeName>(st ? themeOf(st) : "steel");
+  useEffect(() => void (st && setTheme(themeOf(st))), [st]);
   const sidebar = sidebarMode(usePref("sidebar", "compact"));
-  const groups = st ? groupSettings(st.settings).filter((g) => g.group !== "roles" && g.group !== "provider") : [];
-  groups.sort((a, b) => (GROUP[b.group] ? 1 : 0) - (GROUP[a.group] ? 1 : 0));
   return (
-    <>
-      <div id="set-appearance">
-        <SectionHeader as="h3" title="Appearance" />
-        <div class="card">
-          <div class="kv" id="set-theme">
-            <SegmentedControl ariaLabel="Color theme" value={theme} onValueChange={(n) => (setTheme(n as ThemeName), saveAccent(api, n as ThemeName).then(() => setMsg("theme " + n), (x) => setMsg("error: " + err(x))))}
-              options={THEMES.map((t) => ({ value: t.name, label: t.name }))} />
-            <span class="t3">theme, shared with the TUI (ui.theme)</span>
-          </div>
-          <div class="kv" id="set-sidebar">
-            <SegmentedControl ariaLabel="Sidebar" value={sidebar} onValueChange={(n) => setPref("sidebar", n)}
-              options={[{ value: "compact", label: "Compact" }, { value: "full", label: "Full" }]} />
-            <span class="t3">sidebar: compact keeps the pages in a slim icon rail; this browser only</span>
-          </div>
-        </div>
+    <div class="card" id="set-appearance">
+      <div class="kv" id="set-theme">
+        <SegmentedControl ariaLabel="Color theme" value={theme} onValueChange={(n) => (setTheme(n as ThemeName), saveAccent(api, n as ThemeName).then(() => onMsg("theme " + n), (x) => onMsg("error: " + err(x))))}
+          options={THEMES.map((t) => ({ value: t.name, label: t.name }))} />
+        <span class="t3">theme, shared with the TUI (ui.theme)</span>
       </div>
-      {msg && <Notice variant={msg.startsWith("error") ? "danger" : "success"}>{msg}</Notice>}
-      {e && !st && <p class="t3">Settings, keys, serve and doctor need this machine's daemon token: {e}</p>}
-      {st && (
-        <>
-          <div id="set-serve">
-            <SectionHeader as="h3" title="Serve" />
-            <div class="card"><div class="kv">
-              <Toggle label="Serve" checked={st.serve} onCheckedChange={(on) => setServe(on).then(() => saved("serve " + (on ? "on" : "off")), (x) => setMsg("error: " + err(x)))} />
-              <span>{st.serve ? "Serve may launch new work" : "Serve launches nothing new (auto.paused)"}</span>
-            </div></div>
-          </div>
-          {st.prompt && (
-            <div id="set-prompt">
-              <SectionHeader as="h3" title="System prompt" />
-              <div class="card"><div class="kv">
-                <span class="mono">{st.prompt.path}</span>
-                <span class="sp" />
-                <span class="t3">{st.prompt.active ? "override active: replaces the default" : "no override: the default is in use"}</span>
-              </div></div>
-            </div>
-          )}
-          <Suspense fallback={null}><Roles st={st} agents={AGENTS} onSaved={saved} /></Suspense>
-          <div id="set-keys"><SectionHeader as="h3" title="API keys" /><Keys st={st} onSaved={saved} /></div>
-          <SettingsList
-            id="set-settings"
-            groups={groups.map((g) => ({
-              id: g.group,
-              title: GROUP[g.group] ?? g.group,
-              items: g.rows.map((r) => ({
-                id: r.key,
-                label: <label class="mono" for={rowId(r)}>{r.key}{r.src !== "default" && r.src !== "unset" && <span class="t3"> · {r.src}</span>}</label>,
-                description: r.meaning + (r.default ? ` (default ${r.default})` : ""),
-                control: <Control key={r.key} r={r} onSaved={saved} />,
-              })),
-            }))}
-          />
-          <div id="set-channels">
-            <SectionHeader as="h3" title="Chat channels" />
-            <div class="card">
-              <div class="kv"><span>A test message to each connector's notifications and chat channel (connect.*.notify, connect.*.chat)</span><span class="sp" /><Button size="sm" loading={sendBusy} labels={{ loading: "Sending" }} onClick={testSend}>Send test</Button></div>
-              {sent && <CodeBlock className="out-block" code={sent.join("\n")} wrap />}
-            </div>
-          </div>
-          <div id="set-doctor">
-            <SectionHeader as="h3" title="Doctor" />
-            <div class="card">
-              <div class="kv"><span>smithy doctor on the daemon's machine</span><span class="sp" /><Button size="sm" loading={docBusy} labels={{ loading: "Running" }} onClick={doctor}>{doc ? "Run again" : "Run"}</Button></div>
-              {doc && <CodeBlock className="out-block" code={doc.join("\n")} wrap />}
-            </div>
-          </div>
-        </>
+      <div class="kv" id="set-sidebar">
+        <SegmentedControl ariaLabel="Sidebar" value={sidebar} onValueChange={(n) => setPref("sidebar", n)}
+          options={[{ value: "compact", label: "Compact" }, { value: "full", label: "Full" }]} />
+        <span class="t3">sidebar: compact keeps the pages in a slim icon rail; this browser only</span>
+      </div>
+    </div>
+  );
+}
+
+export function Serve({ st, onSaved }: { st: Settings; onSaved: (m: string) => void }) {
+  return (
+    <div class="card" id="set-serve">
+      <div class="kv">
+        <Toggle label="Serve" checked={st.serve} onCheckedChange={(on) => setServe(on).then(() => onSaved("serve " + (on ? "on" : "off")), (x) => onSaved("error: " + err(x)))} />
+        <span>{st.serve ? "Serve may launch new work" : "Serve launches nothing new (auto.paused)"}</span>
+      </div>
+      {st.prompt && (
+        <div class="kv" id="set-prompt">
+          <span>System prompt</span>
+          <span class="mono t3">{st.prompt.path}</span>
+          <span class="sp" />
+          <span class="t3">{st.prompt.active ? "override active: replaces the default" : "no override: the default is in use"}</span>
+        </div>
       )}
-      <div id="set-servers"><SectionHeader as="h3" title="Servers" /><Servers onSaved={setMsg} /></div>
-    </>
+    </div>
+  );
+}
+
+export function Channels() {
+  const [sent, setSent] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const test = async () => {
+    setBusy(true);
+    setSent(await connectTest().then((r) => [...r.results, ...(r.error ? [r.error] : [])], (x) => ["test: " + err(x)]));
+    setBusy(false);
+  };
+  return (
+    <div class="card" id="set-channels">
+      <div class="kv"><span>A test message to each connector's notifications and chat channel (connect.*.notify, connect.*.chat)</span><span class="sp" /><Button size="sm" loading={busy} labels={{ loading: "Sending" }} onClick={test}>Send test</Button></div>
+      {sent && <CodeBlock className="out-block" code={sent.join("\n")} wrap />}
+    </div>
+  );
+}
+
+export function Doctor() {
+  const [doc, setDoc] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    setDoc(await runDoctor().then((r) => r.lines, (x) => ["doctor: " + err(x)]));
+    setBusy(false);
+  };
+  return (
+    <div class="card" id="set-doctor">
+      <div class="kv"><span>smithy doctor on the daemon's machine</span><span class="sp" /><Button size="sm" loading={busy} labels={{ loading: "Running" }} onClick={run}>{doc ? "Run again" : "Run"}</Button></div>
+      {doc && <CodeBlock className="out-block" code={doc.join("\n")} wrap />}
+    </div>
   );
 }

@@ -53,7 +53,7 @@ export function withImages(text: string, paths: string[]): string {
   return paths.length ? text + "\n\nAttached images:" + paths.map((p) => "\n" + p).join("") : text;
 }
 
-export type SettingRow = { key: string; value: string; src: string; default: string; meaning: string; kind: string; options?: string[]; secret?: boolean };
+export type SettingRow = { key: string; value: string; src: string; default: string; meaning: string; kind: string; options?: string[]; secret?: boolean; group?: string };
 export type Control = "toggle" | "select" | "number" | "list" | "text" | "secret";
 
 export function controlOf(r: SettingRow): Control {
@@ -62,17 +62,6 @@ export function controlOf(r: SettingRow): Control {
   if (r.kind === "enum") return "select";
   if (r.kind === "number" || r.kind === "list") return r.kind;
   return "text";
-}
-
-export function groupSettings(rows: SettingRow[]): { group: string; rows: SettingRow[] }[] {
-  const out: { group: string; rows: SettingRow[] }[] = [];
-  for (const r of rows) {
-    const g = r.key.startsWith("btw.") ? "session" : r.key.split(".")[0];
-    const at = out.find((x) => x.group === g);
-    if (at) at.rows.push(r);
-    else out.push({ group: g, rows: [r] });
-  }
-  return out;
 }
 
 export function headerLine(version: string, dir: string): string {

@@ -8,7 +8,7 @@ import (
 
 func TestKindOf(t *testing.T) {
 	t.Parallel()
-	for key, want := range map[string]string{"auto.paused": "bool", "warden.max": "number", "auto.mode": "enum",
+	for key, want := range map[string]string{"auto.paused": "bool", "kit.mcp": "bool", "ui.splash": "bool", "warden.max": "number", "auto.mode": "enum",
 		"auto.sources": "list", "linear.team": "list", "git.branch": "text", "models.claude.cheap": "text", "linear.key_env": "text"} {
 		if got, _ := KindOf(key); got != want {
 			t.Errorf("KindOf(%s) = %s, want %s", key, got, want)
