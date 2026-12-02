@@ -34,12 +34,17 @@ export function modelRows(l: ModelList | null, f: string, kind: "cli" | "api"): 
     if (!m.id.toLowerCase().includes(q) && !(m.name ?? "").toLowerCase().includes(q)) continue;
     exact ||= m.id.toLowerCase() === q;
     const price = m.in_per_m != null && m.out_per_m != null ? usd(m.in_per_m) + "/" + usd(m.out_per_m) + " per M" : "";
-    const hint = [m.name && m.name !== m.id ? m.name : "", price].filter(Boolean).join(" · ");
-    rows.push({ id: m.id, label: m.id, hint, ...(m.default ? { isDefault: true } : {}) });
+    const named = !!m.name && m.name !== m.id;
+    const hint = [named ? m.id : "", price].filter(Boolean).join(" · ");
+    rows.push({ id: m.id, label: named ? m.name! : m.id, hint, ...(m.default ? { isDefault: true } : {}) });
   }
   if (q && !exact) rows.push({ id: f.trim(), label: "Other: " + f.trim(), hint: "use this name as typed", other: true });
   return rows;
 }
+
+// defaultsLine is the New session summary row: "Claude Code · haiku · default effort · skills".
+export const defaultsLine = (d: { agent: string; model: string; effort: string; project: string }) =>
+  [d.agent, d.model || "default model", (d.effort || "default") + " effort", d.project].filter(Boolean).join(" · ");
 
 export async function loadModels(agent: string, refresh = false): Promise<ModelList> {
   const r = await api("/v1/agents/" + encodeURIComponent(agent) + "/models" + (refresh ? "?refresh=1" : ""));

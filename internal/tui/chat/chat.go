@@ -1377,8 +1377,15 @@ func (m chatView) metaChips() string {
 		}
 		out = append(out, m.chip(" "+s+" ", fg, t.Overlay, false))
 	}
-	if s, ok := m.session(); ok && s.effort != "" {
+	s, ok := m.session()
+	if ok && s.effort != "" {
 		out = append(out, m.chip(" effort ", t.Muted, t.Overlay, false)+m.chip(s.effort+" ", t.Accent, t.Overlay, true))
+	}
+	if !ok && len(out) > 0 {
+		if len(out) == 1 {
+			out = append(out, m.chip(" default model ", t.Muted, t.Overlay, false))
+		}
+		out = append(out, m.chip(" "+cmp.Or(m.effort, "default")+" effort ", t.Text, t.Overlay, false), on(t.Focus).Inherit(t.Fg(t.Dim)).Render("ctrl+l options"))
 	}
 	return strings.Join(out, on(t.Focus).Render(" "))
 }
