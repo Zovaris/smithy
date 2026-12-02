@@ -1230,7 +1230,7 @@ func (m chatView) composer(w int) []string {
 		_ = n
 		out = append(out, row("", l))
 	}
-	out = append(out, row("", ""), row("", spread(m.metaChips(), m.telemetry(), bw)))
+	out = append(out, row("", ""), row("", spread(m.metaChips(), m.telemetry(), bw-1)))
 	return append(out, m.composerQueue(w)...)
 }
 
