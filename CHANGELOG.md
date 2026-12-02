@@ -15,6 +15,7 @@ part above `### Details`.
 
 ### New
 
+- Runnable suggestions: when an agent writes a command in a ```` ```bash run ```` block, the web shows it as a normal code block with a Run button next to Copy (Edit and Dismiss on hover), and the TUI adds a hint (up, then enter run, e edit, x dismiss). Nothing runs until you choose; the run shows in the chat and its result goes back to the agent.
 - Agents run tests, builds and other long commands with `task_run` and keep working. When the command ends, a short result (for example only the failing tests with file:line and the error) arrives in the session as a message; `task_output` shows the full output. Every harness smithy runs gets it.
 - Pin a memory (`smithy memory pin <id>`, `p` in `/memory`, Pin on the web Memory page) so every agent always gets it. The rest of the memory block now favours what fits the session (its first message, repo, branch and changed files) over what was simply used most, and ends with an index of every saved topic.
 - `smithy memory` lists, searches, adds, edits and forgets memories and approves proposals. `export` and `import` move them as markdown, one file per scope, and `import-claude` copies Claude Code's auto memory for a repo.
@@ -32,6 +33,7 @@ part above `### Details`.
 
 ### Details
 
+- `POST /v1/sessions/{id}/suggestion` runs a suggested command like a `!cmd` background job (it lands as `session_shell`) and sends the agent its result. The web card is a lazy chunk (`components/runblock`), so the first load grows only by the fence check.
 - `task_run` / `task_output` (smithy MCP server and the API loop) start a daemon background job (`POST /v1/bus/task`, session key) and deliver its digest with `SendSession`, queued behind a running turn. The digest is a deterministic filter (failures with file:line, or lines with the digest's words, else the tail). Commands pass the dangerous-command guard without asking and may not run `smithy memory`, `config`, `guard`, `auth`, `secret`, `proxy` or `pool`; read-only sessions have no bus key, so no `task_run`.
 - Dependabot no longer proposes wazero 1.12+: fastschema/qjs v0.0.6 fails to instantiate on it (`env.jsFunctionProxy` signature mismatch). Held at 1.11 until a qjs release ships fastschema/qjs#50.
 - Memory block selection (ADR 0017 follow-up): a `pinned` column (migration 14), `memory.pinned`/`.unpinned` events, `POST /v1/memory/{id}/pin|unpin`, `pinned_over` in `GET /v1/memory`. Pinned memories fill up to half the budget, then the rest go by `WPinned·pinned + WRelevance·bm25/best + WUse·u/(u+5) + WRecency·0.5^(age/30d)`, with `u` the use count decayed by a 30-day half-life. A topic index of up to 2,400 bytes follows. `KitMemory` takes the first message (read from the prompt file); API sessions use their first turn. Workers are denied `smithy memory pin|unpin`. The block eval finds the needed memory in 18/20 session starts, against 0/20 when ranked by use.
