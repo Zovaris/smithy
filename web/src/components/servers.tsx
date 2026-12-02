@@ -2,7 +2,8 @@
 // status, ready agents and sessions. Picking one points this tab's API at it through the
 // daemon's /v1/servers proxy; the choice lasts for the tab.
 import { useEffect, useState } from "preact/hooks";
-import { api, currentServer, pickServer } from "../lib/auth";
+import { currentServer, pickServer } from "../lib/auth";
+import { getJSON } from "../lib/client";
 import { Icon } from "@zovaris/sephiro/icon";
 import { agentName, type Status } from "../lib/store";
 import { St } from "./ui";
@@ -28,9 +29,8 @@ export function useServers(tick = 0): ServerRow[] {
   useEffect(() => {
     let on = true;
     const load = () =>
-      api("/v1/servers")
-        .then((r) => (r.ok ? r.json() : { servers: [] }))
-        .then((x: { servers: ServerRow[] }) => on && set(x.servers ?? []))
+      getJSON<{ servers: ServerRow[] }>("/v1/servers")
+        .then((x) => on && set(x.servers ?? []))
         .catch(() => {});
     load();
     const t = setInterval(load, 30000);

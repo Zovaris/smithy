@@ -11,6 +11,8 @@ import "@zovaris/sephiro/css/kbd.css";
 import "./theme/temper.css";
 import "./app.css";
 import { api, currentServer, initAuth } from "./lib/auth";
+import { getJSON, status } from "./lib/client";
+import type { ProjectList } from "./lib/projects";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Flame, I, type ShellIcon } from "./components/icons";
 import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
@@ -62,8 +64,8 @@ type Auth = { state: "checking" } | { state: "ok" } | { state: "denied" } | { st
 function useAuth(): Auth {
   const [a, set] = useState<Auth>({ state: "checking" });
   useEffect(() => {
-    api("/v1/state")
-      .then((r) => set(r.ok ? { state: "ok" } : r.status === 401 ? { state: "denied" } : { state: "down", error: `HTTP ${r.status}` }))
+    status("/v1/state")
+      .then((c) => set(c === 200 ? { state: "ok" } : c === 401 ? { state: "denied" } : { state: "down", error: `HTTP ${c}` }))
       .catch((e) => set({ state: "down", error: String(e) }));
   }, []);
   return a;
@@ -190,19 +192,19 @@ function App() {
   const [report, setReport] = useState<Report | null | undefined>();
   useEffect(() => {
     setReport(undefined);
-    if (sid) api(`/v1/sessions/${encodeURIComponent(sid)}/context`).then((r) => (r.ok ? r.json() : null)).then(setReport, () => setReport(null));
+    if (sid) getJSON<Report>(`/v1/sessions/${encodeURIComponent(sid)}/context`).then(setReport, () => setReport(null));
   }, [sid, s?.model, used]);
   useEffect(() => {
-    if (auth.state === "ok") api("/v1/projects").then((r) => (r.ok ? r.json() : null)).then((p) => p && setProject(p.default || p.projects?.[0]?.dir || "")).catch(() => {});
+    if (auth.state === "ok") getJSON<ProjectList>("/v1/projects").then((p) => setProject(p.default || p.projects?.[0]?.dir || "")).catch(() => {});
   }, [auth.state]);
 
   useEffect(() => {
     if (auth.state !== "ok") return;
     start();
-    api("/v1/state").then((r) => (r.ok ? r.json() : null)).then((x) => x?.version && setVersion(x.version)).catch(() => {});
+    getJSON<{ version?: string }>("/v1/state").then((x) => x.version && setVersion(x.version)).catch(() => {});
     loadAccent(api).then(setAccent).catch(() => {});
     if (!location.hash.replace(/^#\/?/, ""))
-      api("/v1/setup").then((r) => (r.ok ? r.json() : null)).then((x) => x && !x.chosen && go({ name: "setup" })).catch(() => {});
+      getJSON<{ chosen?: boolean }>("/v1/setup").then((x) => !x.chosen && go({ name: "setup" })).catch(() => {});
   }, [auth.state]);
   useEffect(() => (setSheet(""), setNote(""), setPal(false)), [v]);
 
