@@ -15,11 +15,11 @@ func SkillDir() string { return os.Getenv("SMITHY_SKILL_DIR") }
 
 // RepoRoot is the top of the git checkout at dir, or "" outside one.
 func RepoRoot(dir string) string {
-	out, err := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel").Output()
+	out, err := Git(Exec{}, dir, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(out))
+	return out
 }
 
 // Run runs a command and returns trimmed stdout; the error carries stderr's first line.
