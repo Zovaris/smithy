@@ -471,12 +471,39 @@ func (m chatView) here(s chatSession) bool {
 	return s.dir == "" || daemon.InProject(s.dir, m.dir) || daemon.InProject(s.dir, m.root)
 }
 
+// staleAfter is how long a finished or failed session stays in the agents panel before it folds
+// into one "older finished or failed" row.
+const staleAfter = 24 * time.Hour
+
+// stale reports a done or failed session with no activity for staleAfter; the open one never is.
+func (m chatView) stale(s chatSession) bool {
+	if s.archived || s.id == m.current || (s.state != "done" && s.state != "failed") {
+		return false
+	}
+	at := s.active
+	if at.IsZero() {
+		at = s.since
+	}
+	return !at.IsZero() && m.clockNow().Sub(at) > staleAfter
+}
+
+// staleIDs is the sessions listed() folds away, in panel scope (this folder, or all with allProj).
+func (m chatView) staleIDs() []string {
+	var ids []string
+	for _, s := range m.sessions {
+		if m.stale(s) && (m.allProj || m.here(s)) {
+			ids = append(ids, s.id)
+		}
+	}
+	return ids
+}
+
 // listed is the agents panel's rows: this folder's sessions, then the other projects' when
-// allProj is on.
+// allProj is on; old finished and failed ones only when showStale is on.
 func (m chatView) listed() []chatSession {
 	var in, out []chatSession
 	for _, s := range m.sessions {
-		if s.archived != m.showArchived {
+		if s.archived != m.showArchived || (!m.showStale && m.stale(s)) {
 			continue
 		}
 		if m.here(s) {

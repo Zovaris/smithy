@@ -323,6 +323,13 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 	if other := shelf - len(list); other > 0 {
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: fmt.Sprintf("%d in other projects", other), hint: "a shows them", static: true})
 	}
+	if n := len(m.staleIDs()); n > 0 && !m.showArchived {
+		hint := "o shows them " + t.G.Dot + " X archives them"
+		if m.showStale {
+			hint = "listed above " + t.G.Dot + " o folds them " + t.G.Dot + " X archives them"
+		}
+		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: fmt.Sprintf("%d older finished or failed", n), hint: hint, static: true})
+	}
 	if len(m.pending) > 0 {
 		items = append(items, boxItem{group: fmt.Sprintf("WAITING ON YOU  %d", len(m.pending))})
 		for _, d := range m.pending {

@@ -182,6 +182,7 @@ type chatView struct {
 	root          string             // dir with symlinks resolved, as the daemon records it
 	allProj       bool               // the agents panel lists every project, not only dir
 	showArchived  bool               // the agents panel lists the archived sessions instead
+	showStale     bool               // the agents panel also lists the finished and failed sessions older than staleAfter
 	proj          projectPick        // the project modal a new session opens with
 	branch        string             // its git branch, for the footer
 	webURL        string             // the web UI with its token; "" when unknown
