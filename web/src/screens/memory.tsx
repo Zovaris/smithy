@@ -2,6 +2,7 @@ import { Badge } from "@zovaris/sephiro/badge";
 import { Button } from "@zovaris/sephiro/button";
 import { EmptyState } from "@zovaris/sephiro/empty-state";
 import { Input } from "@zovaris/sephiro/input";
+import { Menu } from "@zovaris/sephiro/menu";
 import { Notice } from "@zovaris/sephiro/notice";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { Select } from "@zovaris/sephiro/select";
@@ -10,6 +11,7 @@ import "@zovaris/sephiro/css/badge.css";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/empty-state.css";
 import "@zovaris/sephiro/css/input.css";
+import "@zovaris/sephiro/css/menu.css";
 import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/select.css";
@@ -87,9 +89,9 @@ export default function MemoryPage() {
           options={[{ value: "", label: "All scopes" }, { value: "user", label: "User" }, { value: "project", label: "Project" }]} />
         <Input size="sm" className="mem-search" type="search" aria-label="Search memory" placeholder="Search memory" value={q} onInput={(e) => setQ(e.currentTarget.value)} spellcheck={false} />
         <Button variant="primary" size="sm" onClick={() => setAdding(!adding)} aria-expanded={adding}>{adding ? "Close" : "Add"}</Button>
-        <Button size="sm" onClick={() => act(() => exportMemory("user"))}>Export user.md</Button>
-        <Button size="sm" onClick={() => act(() => exportMemory("project"))}>Export project.md</Button>
-        <Button size="sm" onClick={() => file.current?.click()}>Import</Button>
+        <Menu label="Export or import memories" align="end" asChild trigger={<Button size="sm">Export or import</Button>}
+          items={[{ value: "user", label: "Export user memories (user.md)" }, { value: "project", label: "Export project memories (project.md)" }, { separator: true }, { value: "import", label: "Import a memory file…" }]}
+          onSelect={(v) => (v === "import" ? file.current?.click() : act(() => exportMemory(v as "user" | "project")))} />
         <input ref={file} class="mem-file" type="file" accept=".md,text/markdown,text/plain" aria-label="Import a memory file" onChange={onImport} tabIndex={-1} />
       </div>
 
@@ -168,27 +170,27 @@ function Row({ m, project, proposed, onApprove, onReject, onSave, onForget, onPi
           {proposed && (
             <>
               <Button variant="primary" size="sm" onClick={onApprove}>Approve</Button>
-              <Button variant="quiet" size="sm" onClick={onReject}>Reject</Button>
+              <Button size="sm" onClick={onReject}>Reject</Button>
             </>
           )}
           {!proposed && edit && (
             <>
               <Button variant="primary" size="sm" disabled={!edit.body.trim()} onClick={() => onSave?.(edit.body, edit.tags).then(() => setEdit(null))}>Save</Button>
-              <Button variant="quiet" size="sm" onClick={() => setEdit(null)}>Cancel</Button>
+              <Button size="sm" onClick={() => setEdit(null)}>Cancel</Button>
             </>
           )}
           {!proposed && !edit && !sure && (
             <>
               <Button size="sm" aria-pressed={!!m.pinned} onClick={onPin}>{m.pinned ? "Unpin" : "Pin"}</Button>
               <Button size="sm" onClick={() => setEdit({ body: m.body, tags: m.tags ?? "" })}>Edit</Button>
-              <Button variant="danger" size="sm" onClick={() => setSure(true)}>Forget</Button>
+              <Button size="sm" className="mem-forget" onClick={() => setSure(true)}>Forget</Button>
             </>
           )}
           {!proposed && sure && (
             <>
               <span class="err">Forget #{m.id}?</span>
               <Button variant="danger-solid" size="sm" onClick={() => (setSure(false), onForget?.())}>Forget</Button>
-              <Button variant="quiet" size="sm" onClick={() => setSure(false)}>Keep</Button>
+              <Button size="sm" onClick={() => setSure(false)}>Keep</Button>
             </>
           )}
         </span>

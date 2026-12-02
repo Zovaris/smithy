@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 const fs = "node:fs";
 const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
 const main = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
+const list = readFileSync(new URL("./components/sidesessions.tsx", import.meta.url), "utf8");
 const app = readFileSync(new URL("./app.css", import.meta.url), "utf8");
 const rule = (sel: string) => app.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
 
@@ -66,9 +67,9 @@ describe("session switch", () => {
 
 describe("archive button", () => {
   it("is an icon button with a tooltip and the session's name", () => {
-    expect(main).toContain('<I n="archive"');
-    expect(main).toContain('title={s.archived ? "Unarchive" : "Archive"}');
-    expect(main).toContain('label={(s.archived ? "Unarchive " : "Archive ") + s.title}');
+    expect(list).toContain('<I n="archive"');
+    expect(list).toContain('title={s.archived ? "Unarchive" : "Archive"}');
+    expect(list).toContain('label={(s.archived ? "Unarchive " : "Archive ") + s.title}');
   });
   it("shows on hover or focus in place of the age, always on touch", () => {
     expect(app).toMatch(/\.sessrow:hover \.arch, \.sessrow:focus-within \.arch \{[^}]*opacity: 1/);
@@ -77,7 +78,18 @@ describe("archive button", () => {
     expect(rule(".sessrow .arch:hover")).toContain("var(--t-raised)");
   });
   it("offers Undo in a toast after archiving", () => {
-    expect(main).toContain('notifyUndo("Archived"');
+    expect(list).toContain('notifyUndo("Archived"');
+  });
+});
+
+describe("session list", () => {
+  it("loads after the first paint, with a filter once there are a few sessions", () => {
+    expect(main).toContain('lazy(() => import("./components/sidesessions"))');
+    expect(list).toMatch(/all\.length > 5 \|\| q\) && \(\s*<input class="sfind" type="search" aria-label="Filter sessions"/);
+  });
+  it("puts the project and age under each title, and names the status mark", () => {
+    expect(list).toContain("[place(s), ");
+    expect(readFileSync(new URL("./components/ui.tsx", import.meta.url), "utf8")).toContain('title={w}');
   });
 });
 

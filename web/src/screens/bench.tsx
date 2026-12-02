@@ -1,12 +1,14 @@
 import { useEffect, useState } from "preact/hooks";
 import { Button } from "@zovaris/sephiro/button";
 import { CodeBlock } from "@zovaris/sephiro/code-block";
+import { Dialog } from "@zovaris/sephiro/dialog";
 import { Notice } from "@zovaris/sephiro/notice";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { Select } from "@zovaris/sephiro/select";
 import { Table } from "@zovaris/sephiro/table";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/code-block.css";
+import "@zovaris/sephiro/css/dialog.css";
 import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/select.css";
@@ -19,6 +21,7 @@ import { agentName } from "../lib/store";
 import { St } from "../components/ui";
 import { plural, tail } from "../lib/text";
 import { Skeleton } from "../components/skeleton";
+import { benchEstimate } from "../lib/stats";
 
 type Usage = { cost_usd?: number };
 type Run = { id: string; agent: string; model?: string; skills?: string; started: string; seconds: number; passed: number; total: number; pass_rate: number; usage: Usage };
@@ -42,6 +45,7 @@ export default function Bench() {
   const [st, setSt] = useState<Status>({ running: false });
   const [agent, setAgent] = useState("");
   const [err, setErr] = useState("");
+  const [sure, setSure] = useState(false);
   const ready = (l.setup?.agents ?? []).filter((r) => r.ready && r.kind === "cli");
   const pick0 = agent || l.setup?.default.agent || ready[0]?.name || "";
 
@@ -60,6 +64,7 @@ export default function Bench() {
   }, []);
   useEffect(() => watch("bench", () => poll().then(() => load())), []);
   const run = async () => {
+    setSure(false);
     setErr("");
     await postJSON("/v1/bench/run", { agent: pick0 }).catch((e: Error) => setErr(e.message));
     poll();
@@ -73,11 +78,12 @@ export default function Bench() {
           <span>{pick0 ? agentName(pick0) : "No CLI agent is ready. Set one up in Settings."}</span>
         )}
         <span class="sp" />
-        {st.running ? <St s="working" word={`running on ${agentName(st.agent ?? "")}`} /> : <Button variant="primary" size="sm" disabled={!pick0} onClick={run}>Run the bench</Button>}
+        {st.running ? <St s="working" word={`running on ${agentName(st.agent ?? "")}`} /> : <Button variant="primary" size="sm" disabled={!pick0} onClick={() => setSure(true)}>Run the bench…</Button>}
       </div>
       <p class="t3 small">Runs every task in a fresh temp repo, one headless run each; takes a few minutes and spends tokens. Same as <code>smithy bench run --agent {pick0 || "<cli>"}</code>.</p>
       {(err || st.error) && <Notice variant="danger">{err || "Last run: " + st.error}</Notice>}
       {st.log && (st.running || st.error) && <CodeBlock code={tail(st.log, 8)} wrap />}
+      {sure && <Confirm agent={pick0} runs={runs ?? []} onRun={run} onClose={() => setSure(false)} />}
     </div>
   );
   useEffect(() => {
@@ -128,5 +134,22 @@ export default function Bench() {
         </>
       )}
     </section>
+  );
+}
+
+// Confirm is the step before a bench run: what past runs on this agent took and cost.
+function Confirm({ agent, runs, onRun, onClose }: { agent: string; runs: Run[]; onRun: () => void; onClose: () => void }) {
+  const e = benchEstimate(runs, agent);
+  const tasks = runs.find((r) => r.agent === agent)?.total ?? runs[0]?.total;
+  return (
+    <Dialog open onClose={onClose} title={"Run the bench on " + agentName(agent) + "?"} escHint
+      footer={<span class="btns"><Button variant="primary" size="sm" onClick={onRun}>Run the bench</Button><Button size="sm" onClick={onClose}>Cancel</Button></span>}>
+      <p>
+        {e.runs
+          ? <>About {Math.max(1, Math.round(e.seconds / 60))} min{e.cost == null ? "; past runs reported no cost" : <> and {"$" + e.cost.toFixed(2)}</>}, the average of {plural(e.runs, "past run", "past runs")} on {agentName(agent)}.</>
+          : <>No past run on {agentName(agent)} to estimate from: a run usually takes a few minutes.</>}
+        {" "}It runs {tasks ? plural(tasks, "task", "tasks") : "every task"} headless, one fresh temp repo each, and spends tokens on your account.
+      </p>
+    </Dialog>
   );
 }

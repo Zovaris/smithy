@@ -128,13 +128,13 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
           </header>
 
           <div>
-            <SectionHeader as="h3" title="Project" actions={<Button variant="quiet" size="sm" onClick={() => setBrowse(true)}><Icon name="plus" size={14} />Add project</Button>} />
+            <SectionHeader as="h3" title="Project" actions={!!pl.length && <Button variant="quiet" size="sm" onClick={() => setBrowse(true)}><Icon name="plus" size={14} />Add project</Button>} />
             <div class="card pick" role="radiogroup" aria-label="Project">
               {perr && <Notice variant="danger">{perr}</Notice>}
               {!projects && !perr && <p class="hint">Reading projects…</p>}
               {projects && !pl.length && (
                 <EmptyState compact icon={<Icon name="folder" />} title={`No projects on ${host} yet`}
-                  action={<Button size="sm" onClick={() => setBrowse(true)}>Browse folders</Button>} />
+                  action={<Button variant="primary" size="sm" onClick={() => setBrowse(true)}><Icon name="plus" size={14} />Add project</Button>} />
               )}
               {pl.map((p) => (
                 <div class={"row1" + (dir === p.dir ? " on" : "")} role="radio" aria-checked={dir === p.dir} tabIndex={0}

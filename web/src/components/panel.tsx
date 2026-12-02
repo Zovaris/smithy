@@ -12,6 +12,7 @@ import { useEffect, useState } from "preact/hooks";
 import { watch } from "../lib/live";
 import { loadTend, MODES, setMode, tendRows, type TendList } from "../lib/tend";
 import { SessionLinks } from "./links";
+import { capText, useCap } from "./charts";
 
 // Tend is /tend beside every page: tend.daemon's mode and each session's or batch item's PR.
 function Tend({ store }: { store: Store }) {
@@ -76,6 +77,7 @@ export default function AgentsPanel({ store, project, cur, host }: { store: Stor
   const mine = running.filter((s) => project && s.dir === project);
   const other = running.filter((s) => !mine.includes(s));
   const waiting = open(store);
+  const cap = useCap();
   const st = stats(store);
   const pname = project.split("/").pop() || "this project";
   return (
@@ -110,7 +112,7 @@ export default function AgentsPanel({ store, project, cur, host }: { store: Stor
       )}
       <Tend store={store} />
       <section aria-label="Cost">
-        <SectionHeader title="Cost" meta={usd(st.cost)} />
+        <SectionHeader title="Cost" meta={usd(st.cost) + capText(cap)} />
         <div class="card pad">
           <div class="top2 t3 small"><span>{count(st.input + st.output)} tokens</span><span class="sp" /><span>{st.tps == null ? "" : st.tps.toFixed(0) + " tok/s"}</span></div>
           <GlyphSparkline label="Runs per hour, last 24 h" values={st.hourly} />

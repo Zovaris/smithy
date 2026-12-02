@@ -319,3 +319,15 @@ function safe(s: string): unknown {
 // The sidebar's two groups: sessions at work or waiting on you, then the rest; order is kept.
 export const groupSessions = (ss: Sess[]) => ({ running: ss.filter((s) => s.status === "working" || s.status === "needs_you"), recent: ss.filter((s) => s.status !== "working" && s.status !== "needs_you") });
 
+
+// place is the session's project: its folder's last name.
+export const place = (s: Sess) => s.dir.replace(/\/+$/, "").split("/").pop() ?? "";
+
+// filterSessions keeps the sessions whose title, project or agent holds q.
+export function filterSessions(list: Sess[], q: string): Sess[] {
+  const f = q.trim().toLowerCase();
+  return f ? list.filter((s) => (s.title + " " + place(s) + " " + s.agent + " " + agentName(s.agent)).toLowerCase().includes(f)) : list;
+}
+
+// isSample is a question /ask or the demo pinned to show how decisions look, not real work.
+export const isSample = (d: Dec) => /^ask:(web-|demo)/.test(d.id);

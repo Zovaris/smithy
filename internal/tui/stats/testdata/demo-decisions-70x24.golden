@@ -1,12 +1,12 @@
   ◆ smithy  dev · smithy                     DEMO  ▪ watching  14:30  
-  1   2   3   4 Decisions ? 8   5   6   7   8   9   10                
+  1   2   3   4 Decisions (8)   5   6   7   8   9   0                 
                                                                       
 ┌─ Decisions · 8 ────────────────────────────────────────────────────┐
 │                                                                    │
 │       what                                where                    │
-│ ▸ ?   Keep this decision? Retry the exp…  decided by timeout       │
-│   ?   Keep this decision? Split billing…  decided by self          │
-│   ?   Rejected, waiting for the agent: …  decided by consult       │
+│ ▸ ?   Keep this decision… → yes, 3 tries  decided by timeout       │
+│   ?   Keep this decision? Spl… → not yet  decided by self          │
+│   ?   Rejected, waiting for the a… → yes  decided by consult       │
 │   ✓   Review PR #2009: Add SSO for admi…  auto-2026-11-23-1/TES…   │
 │   ✗   Unblock TES-212: Postgres or SQLi…  auto-2026-11-23-1/TES…   │
 │   ✓   Review PR #2010: Speed up cold st…  auto-2026-11-23-2/TES…   │
