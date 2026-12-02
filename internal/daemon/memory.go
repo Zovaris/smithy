@@ -17,6 +17,8 @@ type MemoryView struct {
 	Memories  []memory.Memory `json:"memories"`
 	Proposals []memory.Memory `json:"proposals"`
 	Projects  []MemoryProject `json:"projects"`
+	// PinnedOver: the project's pinned memories take over half the block, so not all are sure to show.
+	PinnedOver bool `json:"pinned_over,omitempty"`
 }
 
 // MemoryProject is one project's memory id and folder.
@@ -51,6 +53,7 @@ func (sv *Server) listMemory(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
+	v.PinnedOver = project != "" && m.PinnedOver(project, memory.Budget)
 	v.Projects = []MemoryProject{}
 	for _, p := range Projects().Projects {
 		v.Projects = append(v.Projects, MemoryProject{ID: memory.ProjectID(p.Dir), Dir: p.Dir})
@@ -145,7 +148,8 @@ func (sv *Server) forgetMemory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"forgotten": id})
 }
 
-// decideMemory is POST /v1/memory/{id}/{approve|reject}: the user's answer to a proposal.
+// decideMemory is POST /v1/memory/{id}/{approve|reject|pin|unpin}: the user's answer to a
+// proposal, or a pin that puts the memory first in every block.
 func (sv *Server) decideMemory(w http.ResponseWriter, r *http.Request) {
 	id, ok := memoryID(w, r)
 	if !ok {
@@ -163,6 +167,13 @@ func (sv *Server) decideMemory(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, x)
+	case "pin", "unpin":
+		x, err := m.Pin(id, r.PathValue("op") == "pin")
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, x)
 	case "reject":
 		if err := m.Reject(id); err != nil {
 			writeJSON(w, 400, map[string]string{"error": err.Error()})
@@ -170,7 +181,7 @@ func (sv *Server) decideMemory(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, 200, map[string]any{"rejected": id})
 	default:
-		writeJSON(w, 404, map[string]string{"error": "approve or reject"})
+		writeJSON(w, 404, map[string]string{"error": "approve, reject, pin or unpin"})
 	}
 }
 

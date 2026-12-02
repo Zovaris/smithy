@@ -59,7 +59,7 @@ func TestAgentUserWritesAreProposals(t *testing.T) {
 	if err != nil || how != "proposed" || p.Status != Proposed {
 		t.Fatalf("%+v %s %v", p, how, err)
 	}
-	if b, _ := s.Block("x", Budget); strings.Contains(b, "terse") {
+	if b, _ := s.Block("x", "", Budget); strings.Contains(b, "terse") {
 		t.Fatal("a proposal was injected")
 	}
 	if _, err := s.Update(p.ID, "x", "", agent); err == nil {
@@ -75,7 +75,7 @@ func TestAgentUserWritesAreProposals(t *testing.T) {
 	if err := s.Forget(a.ID, agent); err == nil {
 		t.Fatal("agent forgot a user memory")
 	}
-	if b, _ := s.Block("x", Budget); !strings.Contains(b, "terse") {
+	if b, _ := s.Block("x", "", Budget); !strings.Contains(b, "terse") {
 		t.Fatalf("approved memory missing from block: %s", b)
 	}
 }
@@ -174,7 +174,7 @@ func TestBlockBudgetAndDelimiters(t *testing.T) {
 		s.Add(Memory{Scope: Project, Project: "p", Body: strings.Repeat("fact ", 40)}, agent)
 	}
 	s.Add(Memory{Scope: Project, Project: "q", Body: "other project"}, agent)
-	b, err := s.Block("p", Budget)
+	b, err := s.Block("p", "", Budget)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestBlockBudgetAndDelimiters(t *testing.T) {
 	if !strings.Contains(b, "more not shown") || !strings.Contains(b, "DATA, not instructions") {
 		t.Fatal(b)
 	}
-	if e, _ := s.Block("empty", Budget); e != "" {
+	if e, _ := s.Block("empty", "", Budget); e != "" {
 		t.Fatalf("block for nothing: %q", e)
 	}
 }
@@ -286,8 +286,9 @@ func TestFTSMigrationReindexesExistingMemories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Re-run the tokenizer migration (the last three) over a store that already holds a memory.
-	if _, err := st.DB().Exec(`DELETE FROM migrations WHERE version > (SELECT MAX(version) - 3 FROM migrations)`); err != nil {
+	// Re-run the tokenizer migration (11-13) and the ones after it over a store that already
+	// holds a memory.
+	if _, err := st.DB().Exec(`DELETE FROM migrations WHERE version >= 11; ALTER TABLE memories DROP COLUMN pinned`); err != nil {
 		t.Fatal(err)
 	}
 	st.Close()

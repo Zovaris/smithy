@@ -458,11 +458,16 @@ func TestRunKitInjectsMemoryBlock(t *testing.T) {
 	oldMCP, oldMem := KitMCP, KitMemory
 	t.Cleanup(func() { KitMCP, KitMemory = oldMCP, oldMem })
 	KitMCP = []string{"/bin/smithy", "mcp"}
-	var asked string
-	KitMemory = func(cwd string) string { asked = cwd; return "<smithy-memory>\n- [user #1] x\n</smithy-memory>" }
+	var asked, first string
+	KitMemory = func(cwd, f string) string {
+		asked, first = cwd, f
+		return "<smithy-memory>\n- [user #1] x\n</smithy-memory>"
+	}
 	t.Setenv("WARDEN_HOME", t.TempDir())
 	dir := t.TempDir()
-	in, err := RunKit("opencode", Options{Cwd: dir}, os.Getenv)
+	pf := filepath.Join(dir, "prompt.md")
+	os.WriteFile(pf, []byte("Context from smithy (not from the user):\n\ntools\n\n---\n\nfix the billing webhook"), 0o600)
+	in, err := RunKit("opencode", Options{Cwd: dir, PromptFile: pf}, os.Getenv)
 	if err != nil || in == nil {
 		t.Fatalf("RunKit: %v %v", in, err)
 	}
@@ -470,6 +475,9 @@ func TestRunKitInjectsMemoryBlock(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(in.Temp, "opencode", "smithy-instructions.md"))
 	if err != nil || !strings.Contains(string(b), "[user #1] x") || asked != dir {
 		t.Fatalf("instructions %q %v (cwd %q)", b, err, asked)
+	}
+	if first != "fix the billing webhook" {
+		t.Fatalf("block ranked by %q, want the user's first message", first)
 	}
 	c, _ := os.ReadFile(filepath.Join(in.Temp, "opencode", "opencode.json"))
 	if !strings.Contains(string(c), `"SMITHY_MEMORY_AGENT": "opencode"`) {
