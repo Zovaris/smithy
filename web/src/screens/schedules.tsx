@@ -1,3 +1,11 @@
+import { Button } from "@zovaris/sephiro/button";
+import { Collapsible } from "@zovaris/sephiro/collapsible";
+import { EmptyState } from "@zovaris/sephiro/empty-state";
+import { Notice } from "@zovaris/sephiro/notice";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/collapsible.css";
+import "@zovaris/sephiro/css/empty-state.css";
+import "@zovaris/sephiro/css/notice.css";
 import { useEffect, useState } from "preact/hooks";
 import { loadSchedule, loadSchedules, setSchedule, state, trigger, type Schedule, type ScheduleDetail } from "../lib/workflows";
 import { Results, runHead } from "./workflows";
@@ -33,18 +41,18 @@ export default function Schedules() {
     if (open === s.name) loadSchedule(s.name).then(setD).catch(() => {});
   };
 
-  if (!l) return err ? <section class="page"><p class="t3">{err}</p></section> : <Skeleton shape="list" label="Reading the schedules" />;
+  if (!l) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading the schedules" />;
   return (
     <section class="page" aria-label="Schedules">
       <header>
         <h2>Schedules</h2>
         <p>{l.length ? `${l.filter((s) => s.enabled).length} of ${l.length} on.` : "No schedules yet."}</p>
       </header>
-      {err && <p class="err" role="alert">{err}</p>}
+      {err && <Notice variant="danger">{err}</Notice>}
       {!l.length && (
-        <div class="card"><p class="hint" style="padding:16px">
+        <EmptyState className="card" compact title="No schedules yet" description={<>
           A schedule starts a workflow on a cron line, a webhook, a GitHub event (a Dependabot alert, a red PR, a labeled issue) or a file change: <code>smithy schedule add nightly --workflow repo-health --cron "0 9 * * 1-5"</code>, then turn it on here.
-        </p></div>
+        </>} />
       )}
       {l.map((s) => {
         const st = state(s);
@@ -58,22 +66,21 @@ export default function Schedules() {
               {s.next && <span class="t3">next {when(s.next)}</span>}
               {s.last && <span class="t3">last {s.last.status} {when(s.last.started)}</span>}
               <span class="btns" style="margin-left:auto">
-                <button class="btn sm" disabled={!!s.error} onClick={() => toggle(s)}>{s.enabled ? "Turn off" : "Turn on"}</button>
-                <button class="btn sm" onClick={() => setOpen(open === s.name ? "" : s.name)} aria-expanded={open === s.name}>{open === s.name ? "Close" : "History"}</button>
+                <Button size="sm" disabled={!!s.error} onClick={() => toggle(s)}>{s.enabled ? "Turn off" : "Turn on"}</Button>
+                <Button variant="quiet" size="sm" onClick={() => setOpen(open === s.name ? "" : s.name)} aria-expanded={open === s.name}>{open === s.name ? "Close" : "History"}</Button>
               </span>
             </div>
             {s.description && <p class="hint">{s.description}</p>}
-            {s.error && <p class="err">{s.error}</p>}
+            {s.error && <Notice variant="danger">{s.error}</Notice>}
             {s.changed && <p class="hint">Its file or its workflow changed since it was turned on; turn it on again to let it fire.</p>}
             {open === s.name && d && (
               <div style="display:flex;flex-direction:column;gap:8px">
                 {d.hook && <p class="hint">Webhook: <code>POST /v1/hooks/schedules/{s.name}</code> with header <code>X-Smithy-Hook: {d.hook}</code> and a JSON object of inputs.</p>}
                 {!d.history.length && <p class="t3">No runs yet.</p>}
                 {d.history.map((r) => (
-                  <details>
-                    <summary>{runHead(r)}</summary>
+                  <Collapsible trigger={runHead(r)}>
                     <Results steps={r.steps} />
-                  </details>
+                  </Collapsible>
                 ))}
               </div>
             )}

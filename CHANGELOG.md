@@ -11,6 +11,7 @@ part above `### Details`.
 ### Highlights
 
 - Memory mode: every agent smithy launches shares one memory of facts about you and the project. Agents search and save it, and you review it in `/memory` or on the web Memory page. Agents can only propose memories about you; you approve them.
+- The web app's buttons, inputs, notices, section headers and the activity heatmap now come from the Sephiro design system, so every page looks and behaves the same. Removing a key, a server or a memory and denying a question show in red.
 
 ### New
 
@@ -28,6 +29,7 @@ part above `### Details`.
 - `internal/live`: the live channel hub and `/v1/live` handler (topics, per-topic seq and 1000-event resume, snapshot on gap or new epoch, bounded send queue that drops and lets the client resume, 30 s pings). `internal/wsframe` holds the RFC 6455 frame code shared by the server and the Slack/Discord clients. Race and fuzz tests, and CI fuzzes both for 10 s.
 - `tools/gen-ts` (standard library, go/ast) writes `web/src/lib/api.gen.ts` from the Go structs: the live envelope, its method table (`Methods`) and REST payloads (`ProjectList`, `State`, `SessionList`, `TaskBoard` and what they reference). `tests/run.sh` and a Go test fail when the file is stale; the web project and task types now come from it.
 - `web/src/lib/socket.ts`: the live channel client (0.72 KB gzip): typed `call` from the generated method table, `on(topic)` with per-topic resume after reconnect, jittered backoff, and an `onDown` hook after three failed opens for the SSE fallback. `bun run build` fails when it grows past 1.5 KB.
+- Web on Sephiro 1.6.0 (TK-124): Button, IconButton, Kbd, Icon, Badge, Notice, EmptyState, SectionHeader (the old `.lbl` headers), Input, PasswordField, Textarea, Checkbox, Select, RadioGroup, SegmentedControl, ConversationList, ContextMeter, MetadataList, CopyButton, Collapsible, CodeBlock, Table, ActivityHeatmap and `Skeleton.Page` replace hand-rolled markup; `app.css` loses 57 rules and gains 33 short overrides. The shell keeps 17 local line icons and the flame: Sephiro's icon set is one shared module, so importing it in the first-load chunk pulls every glyph a lazy screen uses into it (+3.6 KB gzip). Lazy chunks other than the pages and the palette, and all CSS files, are named by hash alone (`vite.config.ts`): every name rides in the first load. The first load is 34.16 KB of the 34.5 KB budget (32.19 KB before).
 
 ## v0.26.0 — 2026-12-01
 

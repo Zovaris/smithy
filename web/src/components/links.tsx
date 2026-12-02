@@ -1,3 +1,5 @@
+import { SectionHeader } from "@zovaris/sephiro/section-header";
+import "@zovaris/sephiro/css/section-header.css";
 import { useEffect, useState } from "preact/hooks";
 import { issueHint, loadLinks, prHint, prTone, type Links } from "../lib/links";
 
@@ -16,7 +18,7 @@ export function SessionLinks({ id, links, hide }: { id: string; links?: Links; h
   const none = l && !l.prs.length && !l.issues.length;
   return (
     <section aria-label="Links" id="links">
-      <h2>Links<span class="sp" />{l && <span class="mono t3">{l.prs.length} PR · {l.issues.length} issue{l.issues.length === 1 ? "" : "s"}</span>}</h2>
+      <SectionHeader title="Links" meta={l ? `${l.prs.length} PR · ${l.issues.length} issue${l.issues.length === 1 ? "" : "s"}` : undefined} />
       <div class="card">
         {err && <p class="hint err">{err}</p>}
         {!l && !err && <p class="hint">Loading…</p>}
