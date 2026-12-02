@@ -112,7 +112,7 @@ func (r *apiRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 	if r.tasks != nil && tl != nil {
 		tl = agents.Join(tl, r.tasks)
 	}
-	t := &askTools{Tools: tl, hard: r.chat.Hard, ctx: ctx, e: e}
+	t := &askTools{Tools: tl, hard: r.chat.Hard, e: e}
 	res, err := apiloop.Run(ctx, r.chat.Provider, req, t, s, apiloop.Options{Provider: r.chat.Name})
 	if len(res.Messages) > 0 {
 		r.msgs = res.Messages
@@ -123,23 +123,22 @@ func (r *apiRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 type askTools struct {
 	apiloop.Tools
 	hard apiloop.Tools
-	ctx  context.Context
 	e    Emit
 }
 
-func (t *askTools) Permit(c apiloop.ToolCall) (bool, string) {
-	ok, why := t.Tools.Permit(c)
+func (t *askTools) Permit(ctx context.Context, c apiloop.ToolCall) (bool, string) {
+	ok, why := t.Tools.Permit(ctx, c)
 	if ok {
 		return true, ""
 	}
-	if hok, hwhy := t.hard.Permit(c); !hok {
+	if hok, hwhy := t.hard.Permit(ctx, c); !hok {
 		return false, hwhy
 	}
 	if len(c.Args) > MaxAskArgs {
 		return false, why + "; too long to show a person in full, so not asked"
 	}
 	q := "Let the agent run " + c.Name + " " + string(c.Args) + "? (" + line1(why, 200) + ")"
-	a, err := t.e.Ask(t.ctx, q, []string{"allow", "deny"})
+	a, err := t.e.Ask(ctx, q, []string{"allow", "deny"})
 	if err != nil {
 		return false, "no answer: " + err.Error()
 	}

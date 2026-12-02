@@ -115,7 +115,7 @@ func Retryable(err error) bool {
 // answered with an error result and reported as a permission); Call runs it.
 type Tools interface {
 	Specs() []ToolSpec
-	Permit(c ToolCall) (bool, string)
+	Permit(ctx context.Context, c ToolCall) (bool, string)
 	Call(ctx context.Context, c ToolCall) (string, error)
 }
 
@@ -269,7 +269,7 @@ func run(ctx context.Context, tools Tools, c ToolCall, sink Sink) ToolResult {
 		sink.Permission(c, false, "no tools are available")
 		return r
 	}
-	if ok, why := tools.Permit(c); !ok {
+	if ok, why := tools.Permit(ctx, c); !ok {
 		r.Output, r.IsError = "permission denied: "+why, true
 		sink.Permission(c, false, why)
 		return r

@@ -146,9 +146,9 @@ func TestAPISinkReportsToolsAndRecordsRejectedPermissions(t *testing.T) {
 
 type stubTools struct{ name string }
 
-func (s stubTools) Specs() []apiloop.ToolSpec                            { return []apiloop.ToolSpec{{Name: s.name}} }
-func (stubTools) Permit(apiloop.ToolCall) (bool, string)                 { return true, "" }
-func (stubTools) Call(context.Context, apiloop.ToolCall) (string, error) { return "", nil }
+func (s stubTools) Specs() []apiloop.ToolSpec                             { return []apiloop.ToolSpec{{Name: s.name}} }
+func (stubTools) Permit(context.Context, apiloop.ToolCall) (bool, string) { return true, "" }
+func (stubTools) Call(context.Context, apiloop.ToolCall) (string, error)  { return "", nil }
 
 func TestCodeModeOffByDefault(t *testing.T) {
 	old := CodeMode
@@ -185,13 +185,13 @@ func TestAgentAPIBackendOffersTheCoreToolsUnderAutoRules(t *testing.T) {
 		}
 	}
 	set := mustAPITools(t, Options{Cwd: t.TempDir()}, "claude-sonnet-4")
-	if ok, _ := set.Permit(apiloop.ToolCall{Name: "shell", Args: []byte(`{"command":"curl https://x"}`)}); ok {
+	if ok, _ := set.Permit(context.Background(), apiloop.ToolCall{Name: "shell", Args: []byte(`{"command":"curl https://x"}`)}); ok {
 		t.Fatal("curl must be denied as under --profile auto")
 	}
-	if ok, _ := set.Permit(apiloop.ToolCall{Name: "read", Args: []byte(`{"path":"~/.smithy/auth.json"}`)}); ok {
+	if ok, _ := set.Permit(context.Background(), apiloop.ToolCall{Name: "read", Args: []byte(`{"path":"~/.smithy/auth.json"}`)}); ok {
 		t.Fatal("auth.json must be denied")
 	}
-	if ok, _ := set.Permit(apiloop.ToolCall{Name: "shell", Args: []byte(`{"command":"git status"}`)}); !ok {
+	if ok, _ := set.Permit(context.Background(), apiloop.ToolCall{Name: "shell", Args: []byte(`{"command":"git status"}`)}); !ok {
 		t.Fatal("git status must be allowed")
 	}
 }

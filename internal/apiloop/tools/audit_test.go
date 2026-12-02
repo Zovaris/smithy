@@ -29,11 +29,11 @@ func TestReadOnlyOffersAndPermitsOnlyReads(t *testing.T) {
 	}
 	for _, c := range []apiloop.ToolCall{call("write", map[string]any{"path": "a", "content": "x"}), call("edit", map[string]any{"path": "a", "old": "x", "new": "y"}),
 		call("shell", map[string]any{"command": "echo hi"}), call("fetch", map[string]any{"url": "https://example.test/"}), call("apply_patch", map[string]any{"patch": ""})} {
-		if ok, _ := s.Permit(c); ok {
+		if ok, _ := s.Permit(context.Background(), c); ok {
 			t.Errorf("%s permitted in a read-only run", c.Name)
 		}
 	}
-	if ok, why := s.Permit(call("read", map[string]any{"path": "a"})); !ok {
+	if ok, why := s.Permit(context.Background(), call("read", map[string]any{"path": "a"})); !ok {
 		t.Fatalf("read refused: %s", why)
 	}
 }

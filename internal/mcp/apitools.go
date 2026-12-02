@@ -31,7 +31,7 @@ func (t APITools) Specs() []apiloop.ToolSpec {
 }
 
 // Permit allows every tool in the set: each validates its own input.
-func (t APITools) Permit(c apiloop.ToolCall) (bool, string) {
+func (t APITools) Permit(_ context.Context, c apiloop.ToolCall) (bool, string) {
 	if _, ok := t.find(c.Name); !ok {
 		return false, "unknown tool " + c.Name
 	}

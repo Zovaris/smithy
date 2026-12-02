@@ -67,11 +67,11 @@ func (j joined) has(name string) bool {
 	return slices.ContainsFunc(j.b.Specs(), func(s apiloop.ToolSpec) bool { return s.Name == name })
 }
 
-func (j joined) Permit(c apiloop.ToolCall) (bool, string) {
+func (j joined) Permit(ctx context.Context, c apiloop.ToolCall) (bool, string) {
 	if j.has(c.Name) {
-		return j.b.Permit(c)
+		return j.b.Permit(ctx, c)
 	}
-	return j.a.Permit(c)
+	return j.a.Permit(ctx, c)
 }
 
 func (j joined) Call(ctx context.Context, c apiloop.ToolCall) (string, error) {
