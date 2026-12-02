@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -34,15 +35,18 @@ func writeGuard(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// sessionShell is POST /v1/sessions/{id}/shell {cmd}: a `!cmd`, run with the user's shell in the
-// session folder. The run comes back here and lands in the transcript as a session_shell event,
-// so every client and a reopened chat show it; it never reaches the agent.
+// sessionShell is POST /v1/sessions/{id}/shell {cmd, background}: a `!cmd`, run as a daemon job
+// with the user's shell in the session folder. The run comes back here (200) and lands in the
+// transcript as a session_shell event, so every client and a reopened chat show it; it never
+// reaches the agent. With background, past shell.background_after, or when the client goes away,
+// the answer is 202 {id, running} and the event comes when the job ends.
 func (sv *Server) sessionShell(w http.ResponseWriter, r *http.Request) {
 	if !writeGuard(w, r) {
 		return
 	}
 	var req struct {
-		Cmd string `json:"cmd"`
+		Cmd        string `json:"cmd"`
+		Background bool   `json:"background"`
 	}
 	if !readBody(w, r, &req, `{"cmd":…}`) {
 		return
@@ -62,13 +66,27 @@ func (sv *Server) sessionShell(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "cmd is empty"})
 		return
 	}
-	run := RunShell(r.Context(), dir, req.Cmd)
-	run.ID = fmt.Sprintf("sh-%d", time.Now().UnixNano())
-	if _, err := sv.Append(KindSessionShell, r.PathValue("id"), run); err != nil {
-		writeJSON(w, 500, map[string]string{"error": text.Clean(err.Error())})
+	j := sv.StartJob(JobSpec{Session: r.PathValue("id"), Cmd: req.Cmd, Dir: dir})
+	if !req.Background {
+		after := sv.jobAfter()
+		t := time.NewTimer(cmp.Or(after, shellTimeout))
+		defer t.Stop()
+		select {
+		case <-j.Done():
+		case <-r.Context().Done():
+		case <-t.C:
+			if after == 0 {
+				j.Stop()
+				<-j.Done()
+			}
+		}
+	}
+	if !j.Background() {
+		<-j.Done()
+		writeJSON(w, 200, j.Run())
 		return
 	}
-	writeJSON(w, 200, run)
+	writeJSON(w, 202, ShellRun{ID: j.ID(), Cmd: req.Cmd, Dir: dir, Running: true})
 }
 
 type pastes struct {

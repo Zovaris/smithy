@@ -45,6 +45,25 @@ export type HarnessInventory = {
   mcp_error?: string;
 };
 
+export type Job = {
+  id: string;
+  session?: string;
+  agent?: boolean;
+  cmd: string;
+  dir?: string;
+  state: string;
+  code: number;
+  error?: string;
+  started: number;
+  took_ms: number;
+  lines?: ShellLine[];
+  cut?: boolean;
+};
+
+export type JobOutput = {
+  lines: ShellLine[];
+};
+
 export type KitChoice = {
   mcp: boolean;
   skills: string[];
@@ -132,6 +151,11 @@ export type Setup = {
   paths: Record<string, string>;
   harnesses: HarnessInventory[];
   effort: EffortRules;
+};
+
+export type ShellLine = {
+  text: string;
+  err?: boolean;
 };
 
 export type State = {

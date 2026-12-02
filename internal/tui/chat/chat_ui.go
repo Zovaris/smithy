@@ -52,6 +52,7 @@ const (
 	overlayUsage     // /usage: tokens and spend
 	overlayMemory    // /memory: memories and proposals
 	overlayContext   // /context: current prompt use and breakdown
+	overlayJobs      // /tasks: background tasks
 	overlayBtw       // /btw: a side question and its answer
 )
 
@@ -343,6 +344,10 @@ func (m *chatView) shortcut(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 		return true, nil
 	case "ctrl+k":
 		return true, m.openPalette("")
+	case "ctrl+t":
+		n, cmd := m.openJobs()
+		*m = n
+		return true, cmd
 	case "ctrl+l":
 		m.openPicker(overlayPicker)
 		return true, m.loadSetup(false)
@@ -414,8 +419,10 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m, m.loadSetup(false)
 	case "detach":
 		return m.detach()
-	case "board", "tasks":
+	case "board":
 		return m.openBoard(arg)
+	case "tasks":
+		return m.openJobs()
 	case "queue":
 		return m.openQueue(), nil
 	case "compact":
@@ -576,6 +583,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.mcpKey(k)
 	case overlayQueue:
 		return m.queueKey(msg)
+	case overlayJobs:
+		return m.jobsKey(msg)
 	case overlayUsage:
 		return m.usageKey(msg)
 	case overlayMemory:
@@ -747,6 +756,7 @@ func (m chatView) palItems() []palItem {
 		}},
 		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Verbosity: " + m.mode.String(), hint: "minimal · expandable · verbose", key: "ctrl+o", run: cycle},
 		palItem{group: "ACTIONS", glyph: t.G.On, color: t.Muted, label: "Agents panel", hint: "sessions and waiting items", key: "tab", run: agents},
+		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Background tasks", hint: "!&cmd starts one", key: "ctrl+t", run: func(m *chatView) tea.Cmd { n, c := m.openJobs(); *m = n; return c }},
 		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Board", hint: "the task files by status", key: "/board", run: func(m *chatView) tea.Cmd { n, c := m.openBoard(""); *m = n.(chatView); return c }},
 		palItem{group: "ACTIONS", glyph: "→", color: t.Muted, label: "Open the web UI", hint: "same sessions in the browser", key: "/web", run: func(m *chatView) tea.Cmd { _, c := m.openWeb(); return c }},
 		palItem{group: "ACTIONS", glyph: "→", color: t.Muted, label: "Connect", hint: strings.TrimPrefix(m.server+" "+t.G.Dot+" "+m.url, " "+t.G.Dot+" "), key: "/connect", run: func(m *chatView) tea.Cmd { return m.showConnect() }},

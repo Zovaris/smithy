@@ -18,6 +18,8 @@ function load() {
   return ready;
 }
 
+export const notify = async (title: string) => (await load()).toast(title);
+
 export async function notifyUndo(title: string, onUndo: () => void) {
   const m = await load();
   m.toast(title, undoToast(onUndo));
