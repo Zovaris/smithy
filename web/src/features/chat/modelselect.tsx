@@ -1,9 +1,9 @@
 import { FieldMessage } from "@zovaris/sephiro/field-message";
-import { IconButton } from "@zovaris/sephiro/icon-button";
+import { Button } from "@zovaris/sephiro/button";
 import "@zovaris/sephiro/css/field-message.css";
-import "@zovaris/sephiro/css/icon-button.css";
+import "@zovaris/sephiro/css/button.css";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { loadModels, modelRows, type ModelList, type Ready } from "../../lib/setup";
+import { loadModels, modelRows, modelShown, type ModelList, type Ready } from "../../lib/setup";
 
 // ModelSelect is the Model field: a searchable list of what the agent reports, its default
 // first, and Other (the typed text) only when nothing matches.
@@ -46,7 +46,7 @@ export function ModelSelect({ agent, value, onChange, id = "model", label }: { a
     setQ("");
     setOpen(false);
   };
-  const shown = value || (agent.kind === "api" ? "" : "agent default");
+  const shown = modelShown(list, value, agent.kind);
   const key = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -79,7 +79,7 @@ export function ModelSelect({ agent, value, onChange, id = "model", label }: { a
         spellcheck={false}
         autoComplete="off"
       />
-      <IconButton variant="outline" size="sm" className="refresh" title="Ask the agent for its models again" label="Refresh models" loading={busy} onClick={() => fetch(true)} icon="↻" />
+      <Button variant="secondary" size="sm" className="refresh" title="Ask the agent for its models again" loading={busy} onClick={() => fetch(true)}>Refresh models</Button>
       {open && (
         <ul id={id + "-list"} role="listbox" class="msel-list">
           {rows.map((r, i) => (
