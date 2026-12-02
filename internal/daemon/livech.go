@@ -23,6 +23,8 @@ const (
 	TopicLinks = "links"
 	// TopicWorkflows pushes {"workflow": name} when a run starts, makes progress or ends.
 	TopicWorkflows = "workflows"
+	// TopicBench pushes when a web-started bench run starts, logs more or ends.
+	TopicBench = "bench"
 )
 
 // kindTopics are the event kinds that also touch a watched topic, published as the event lands.

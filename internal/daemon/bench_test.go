@@ -86,6 +86,12 @@ func TestBenchStartOneAtATime(t *testing.T) {
 	if s := status(); s.Running {
 		t.Errorf("still running after the run ended: %+v", s)
 	}
+	for sv.Hub().Seq(TopicBench) < 2 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if n := sv.Hub().Seq(TopicBench); n < 2 {
+		t.Errorf("bench topic pushes for start and end: %d", n)
+	}
 }
 
 // A run that ends with no passing task says why: its exit status, else that nothing passed.
