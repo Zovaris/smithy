@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/apiloop"
@@ -114,6 +115,7 @@ type live struct {
 	compactRequested bool
 	compactWake      chan struct{}
 	context          *ContextReport
+	partial          string // the running turn's reply so far, for /btw; empty between turns
 	changes          *SessionChanges
 }
 
@@ -697,10 +699,14 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 	if l.s.Goal != "" && l.s.GoalState == "" {
 		msg = goalPrompt(l.s.Goal, msg)
 	}
+	l.partial = ""
 	sv.mu.Unlock()
 	sv.setStatus(id, StatusWorking, "")
 	e := &emitter{sv: sv, id: id}
 	reply, err := r.Turn(tools.WithJobs(ctx, agentJobs{sv: sv, session: id}), msg, hist, e)
+	sv.mu.Lock()
+	l.partial = ""
+	sv.mu.Unlock()
 	if reply = strings.TrimSpace(reply); reply != "" {
 		sv.mu.Lock()
 		if _, aerr := sv.appendLocked(KindSessionMessage, id, map[string]string{"role": "agent", "text": reply}); aerr == nil {
@@ -746,9 +752,28 @@ type emitter struct {
 }
 
 func (e *emitter) Text(t string) {
-	if t != "" {
-		_, _ = e.sv.Append(KindSessionText, e.id, map[string]string{"text": proof.Redact(t)})
+	if t == "" {
+		return
 	}
+	t = proof.Redact(t)
+	_, _ = e.sv.Append(KindSessionText, e.id, map[string]string{"text": t})
+	e.sv.mu.Lock()
+	if l := e.sv.sessions[e.id]; l != nil {
+		l.partial = tailBytes(l.partial+t, btwPartial)
+	}
+	e.sv.mu.Unlock()
+}
+
+// tailBytes is the last n bytes of s, cut at a rune boundary.
+func tailBytes(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	s = s[len(s)-n:]
+	for len(s) > 0 && !utf8.RuneStart(s[0]) {
+		s = s[1:]
+	}
+	return s
 }
 
 // Notice is a CLI's note about the run (not the reply), shown muted in the conversation.
