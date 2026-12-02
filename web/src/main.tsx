@@ -44,7 +44,6 @@ const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
 const Palette = lazy(() => import("./components/palette"));
 const AgentsPanel = lazy(() => import("./components/panel"));
 const GateView = lazy(() => import("./components/gate"));
-const Missing = lazy(() => import("./features/chat/missing"));
 const SideTasks = lazy(() => import("./features/tasks/tasks"));
 const SideServers = lazy(() => import("./components/servers").then((m) => ({ default: () => <m.Servers rows={m.useServers()} /> })));
 const Refined = lazy(() => import("./features/chat/refined"));
@@ -55,6 +54,7 @@ const ContextView = lazy(() => import("./features/chat/contextview"));
 // The chat itself loads with the first session view: a first visit lands on New session.
 const Conversation = lazy(() => import("./features/chat/conversation").then((m) => ({ default: m.Conversation })));
 const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ default: m.Composer })));
+const Panes = lazy(() => import("./features/split/panes"));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
 const ICON: Record<Page, ShellIcon> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", cron: "clock", memory: "book", setup: "gear" };
@@ -180,7 +180,9 @@ function App() {
   const [detail, setDetail] = useState<Detail>("expandable");
   const [ctxOpen, setCtxOpen] = useState(false);
   const ss = list(l.store);
-  const sid = v.name === "session" ? v.id : "";
+  const [f, setF] = useState(0);
+  const ids = v.name === "session" ? v.id.split("+") : [];
+  const sid = ids[f] ?? ids[0] ?? "";
   const s = sid ? l.store.sessions[sid] : undefined;
   const decs = useMemo(() => Object.fromEntries(l.store.decisions.map((d) => [d.id, d])), [l.store.decisions]);
   const pend = open(l.store);
@@ -278,7 +280,10 @@ function App() {
   let center;
   if (v.name === "new") center = <Suspense fallback={null}><NewSession setup={l.setup} recent={ss} host={host()} shimmer={shim} onAction={onAction} /></Suspense>;
   else if (v.name === "session")
-    center = s ? (
+    center = <Suspense fallback={null}><Panes ids={ids} f={f} setF={setF} pane={(id) => {
+    const s = l.store.sessions[id];
+    const mine = notes[id] ?? [];
+    return s && (
       <Suspense fallback={null}>
         <Conversation key={s.id} s={s} detail={detail} items={l.store.convo[s.id] ?? []} decisions={decs} loose={s.status === "working" || s.status === "needs_you" ? pend.filter((d) => !d.session) : []}
           extra={[<Suspense fallback={null}><Refined s={s} items={l.store.convo[s.id]} /></Suspense>]} />
@@ -288,7 +293,7 @@ function App() {
           paths={l.setup?.paths}
           agent={s.agent}
           shimmer={shim}
-          tele={telemetry(l.store.ctx?.[s.id], report?.window ?? 0, l.store.cache?.[s.id])}
+          tele={telemetry(l.store.ctx?.[s.id], (id == sid && report?.window) || 0, l.store.cache?.[s.id])}
           working={s.status === "working" || s.status === "needs_you"}
           onStop={() => stopSession(s.id).catch(() => {})}
           onAction={onAction}
@@ -299,7 +304,7 @@ function App() {
           above={!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}
           onSend={async (text) => {
             await sendMessage(s.id, withComments(text, mine));
-            setNotes({ ...notes, [sid]: [] });
+            setNotes({ ...notes, [id]: [] });
             return "";
           }}
           pills={
@@ -312,9 +317,7 @@ function App() {
           }
         />
       </Suspense>
-    ) : (
-      <Suspense fallback={null}><Missing loaded={!!l.store.last} /></Suspense>
-    );
+    );}} /></Suspense>;
   else {
     const P = PAGE[v.name];
     center = <div class="scroll"><Suspense fallback={null}><P onAction={onAction} /></Suspense></div>;
@@ -331,7 +334,7 @@ function App() {
         {panelBtn("")}
       </header>
       {sheet === "side" && <div class="scrim for-side" onClick={() => setSheet("")} />}
-      <Sidebar ss={ss} cur={v.name === "session" ? v.id : v.name} pending={pend.length} conn={l.conn} sheet={sheet === "side"} onClose={() => setSheet("")}
+      <Sidebar ss={ss} cur={sid || v.name} pending={pend.length} conn={l.conn} sheet={sheet === "side"} onClose={() => setSheet("")}
         onPalette={() => (setPalUsed(true), setPal(true))} />
       <main class="main" id="main" tabIndex={-1}>
         <div class="meta-bar">

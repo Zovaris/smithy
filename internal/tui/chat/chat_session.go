@@ -107,6 +107,10 @@ func (m *chatView) open(id string) {
 	if id == m.current {
 		return
 	}
+	if id != "" && id == m.pair {
+		m.swapPane()
+		return
+	}
 	if m.convs == nil {
 		m.convs = map[string][]*chatMsg{}
 	}
