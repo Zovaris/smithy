@@ -4,7 +4,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { currentServer, pickServer } from "../lib/auth";
 import { getJSON } from "../lib/client";
-import { I } from "./icons";
+import { Icon } from "@zovaris/sephiro/icon";
 import { agentName, type Status } from "../lib/store";
 import { St } from "./ui";
 
@@ -47,14 +47,14 @@ export function Servers({ rows }: { rows: ServerRow[] }) {
     <>
       {cur && (
         <div class="grp">
-          <h4><I n="server" sm />This machine<span class="sp" /></h4>
+          <h4><Icon name="server" size={14} />This machine<span class="sp" /></h4>
           <button class="sess srv" onClick={() => pickServer("")}><span class="t">Switch back</span><span class="s">local daemon</span></button>
         </div>
       )}
       {others.map((r) => (
         <div class="grp" aria-label={`Server ${r.name}`}>
           <h4 title={r.url}>
-            <I n="server" sm />{r.name}<span class="sp" />
+            <Icon name="server" size={14} />{r.name}<span class="sp" />
             <span class={"st " + (r.online ? "done" : "need")}>{r.online ? "online" : "offline"}</span>
           </h4>
           <button class="sess srv" onClick={() => pickServer(r.name)} disabled={!r.online} title={r.url}>

@@ -1,12 +1,19 @@
 import { type ComponentType, render } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { Button } from "@zovaris/sephiro/button";
+import { IconButton } from "@zovaris/sephiro/icon-button";
+import { Kbd } from "@zovaris/sephiro/kbd";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/icon-button.css";
+import "@zovaris/sephiro/css/kbd.css";
+// The app CSS loads after Sephiro's so the shell's layout rules win at equal specificity.
 import "./theme/temper.css";
 import "./app.css";
 import { api, currentServer, initAuth } from "./lib/auth";
 import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
-import { Flame, I } from "./components/icons";
+import { Flame, I, type ShellIcon } from "./components/icons";
 import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
 import { telemetry, type Report } from "./lib/context";
 import { clock, headerLine } from "./lib/parity";
@@ -36,7 +43,8 @@ const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
 };
 const Palette = lazy(() => import("./components/palette"));
 const AgentsPanel = lazy(() => import("./components/panel"));
-const Splash = lazy(() => import("./components/splash"));
+const GateView = lazy(() => import("./components/gate"));
+const Missing = lazy(() => import("./features/chat/missing"));
 const SideServers = lazy(() => import("./components/servers").then((m) => ({ default: () => <m.Servers rows={m.useServers()} /> })));
 const Refined = lazy(() => import("./features/chat/refined"));
 const SessionPick = lazy(() => import("./features/chat/sessionpick"));
@@ -48,7 +56,7 @@ const Conversation = lazy(() => import("./features/chat/conversation").then((m) 
 const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ default: m.Composer })));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
-const ICON: Record<Page, string> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", schedules: "clock", memory: "book", setup: "gear" };
+const ICON: Record<Page, ShellIcon> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", schedules: "clock", memory: "book", setup: "gear" };
 
 type Auth = { state: "checking" } | { state: "ok" } | { state: "denied" } | { state: "down"; error: string };
 
@@ -64,16 +72,7 @@ function useAuth(): Auth {
 
 function Gate({ auth }: { auth: Auth }) {
   if (auth.state === "checking") return null;
-  return (
-    <div class="gate" role="alert">
-      <Suspense fallback={<Flame />}><Splash /></Suspense>
-      {auth.state === "denied" ? (
-        <><h2>Not signed in</h2><p class="t2">Run <code>smithy web</code> and open the link it prints.</p></>
-      ) : (
-        <><h2>The daemon did not answer</h2><p class="t2">{auth.state === "down" && auth.error}. Is <code>smithy daemon</code> running?</p></>
-      )}
-    </div>
-  );
+  return <Suspense fallback={null}><GateView denied={auth.state === "denied"} error={auth.state === "down" ? auth.error : ""} /></Suspense>;
 }
 
 const MACHINE = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname === "[::1]" ? "This machine" : location.hostname;
@@ -94,12 +93,12 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
         <span class="t">{s.title}</span>
         <span class="s"><St s={s.status} /><span class="age">{compact || s.status === "done" || s.status === "failed" ? ago(s.active || s.updated) : agentName(s.agent)}</span></span>
       </a>
-      <button class="arch" title={s.archived ? "Unarchive" : "Archive"} aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}
-        onClick={() => archiveSession(s.id, !s.archived).then(() => { if (!s.archived) notifyUndo("Archived", () => void archiveSession(s.id, false).catch(() => {})); }, () => {})}><I n="archive" sm /></button>
+      <IconButton className="arch" size="sm" icon={<I n="archive" sm />} title={s.archived ? "Unarchive" : "Archive"} label={(s.archived ? "Unarchive " : "Archive ") + s.title}
+        onClick={() => archiveSession(s.id, !s.archived).then(() => { if (!s.archived) notifyUndo("Archived", () => void archiveSession(s.id, false).catch(() => {})); }, () => {})} />
     </div>
   );
   const sub = (label: string, list: Sess[]) => !!list.length && <>{!arch && !!g.running.length && <h5>{label}</h5>}{list.map(row)}</>;
-  const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></a>;
+  const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys="⌥N" /></a>;
   const pages = (
     <nav class="nav" aria-label="Pages">
       {!sheet && compact && <span class="mark-top"><Flame /></span>}
@@ -116,7 +115,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
     <div class="side-list">
       <div class="grp">
         <h4><I n="server" sm />{arch ? "Archived" : host()}<span class="sp" /><span class="mono">{shown.length}</span>
-          {(!!archived || arch) && <button class="lnk" aria-pressed={arch} onClick={() => setArch(!arch)}>{arch ? "Show active" : `Archived ${archived}`}</button>}
+          {(!!archived || arch) && <Button variant="quiet" size="sm" className="lnk" aria-pressed={arch} onClick={() => setArch(!arch)}>{arch ? "Show active" : `Archived ${archived}`}</Button>}
         </h4>
         {!shown.length && <p class="muted-empty">{arch ? "No archived sessions." : "No sessions yet."}</p>}
         {sub("Running", g.running)}
@@ -129,16 +128,14 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
     <div class="foot">
       <span class={"st conn " + (conn === "connected" ? "done" : "need")}>{conn === "connected" ? "live" : conn}</span>
       <span class="sp" />
-      <button class="pill" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><kbd>⌘K</kbd></button>
-      <button class="icon" aria-label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => setMode(toggleTheme())}>
-        <I n={mode === "dark" ? "sun" : "moon"} />
-      </button>
+      <Button variant="quiet" size="sm" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><Kbd keys="⌘K" /></Button>
+      <IconButton label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => setMode(toggleTheme())} icon={<I n={mode === "dark" ? "sun" : "moon"} />} />
     </div>
   );
   const head = (
     <div class="brand">
       {!compact && <Flame />}{compact ? "Sessions" : "smithy"}<span class="sp" />
-      {sheet && <button class="icon s" aria-label="Close sessions" onClick={onClose}><I n="x" /></button>}
+      {sheet && <IconButton size="sm" label="Close sessions" onClick={onClose} icon={<I n="x" />} />}
     </div>
   );
   const full = <>{head}{newBtn}{pages}{list}{foot}</>;
@@ -267,13 +264,13 @@ function App() {
   );
   const panelBtn = (cls: string) =>
     !s && rail && (
-      <button class={"icon s " + cls} onClick={() => setSheet("rail")} aria-label="Agents panel" title="Agents panel"><I n="bolt" /></button>
+      <IconButton size="sm" className={cls} onClick={() => setSheet("rail")} label="Agents panel" title="Agents panel" icon={<I n="bolt" />} />
     );
   const delta = (cls: string) =>
     s && (
-      <button class={"delta " + cls} onClick={() => setSheet("rail")} aria-label={`Changes: ${t.add} added, ${t.del} removed`}>
+      <Button variant="secondary" size="sm" className={"delta " + cls} onClick={() => setSheet("rail")} aria-label={`Changes: ${t.add} added, ${t.del} removed`}>
         <span class="plus">+{t.add}</span><span class="minus">−{t.del}</span>
-      </button>
+      </Button>
     );
 
   let center;
@@ -305,16 +302,16 @@ function App() {
           }}
           pills={
             <>
-              <button class="pill" aria-haspopup="dialog" title="Model and effort (/model, /effort)" onClick={() => setPick(true)}>
+              <Button variant="quiet" size="sm" className="pill" aria-haspopup="dialog" title="Model and effort (/model, /effort)" onClick={() => setPick(true)}>
                 <I n="term" />{agentName(s.agent)}<span class="hide-s t3">{(s.model || "default") + (s.effort ? " · " + s.effort : "")}</span>
-              </button>
+              </Button>
               {s.goal && <span class="pill" title={s.goal}>goal {s.goal_state || "on"}</span>}
             </>
           }
         />
       </Suspense>
     ) : (
-      <div class="empty"><h2>{l.store.last ? "No such session" : "Loading…"}</h2>{l.store.last ? <a class="btn" href="#/new">New session</a> : null}</div>
+      <Suspense fallback={null}><Missing loaded={!!l.store.last} /></Suspense>
     );
   else {
     const P = PAGE[v.name];
@@ -325,7 +322,7 @@ function App() {
     <div class={"app" + (rail && railOn ? " with-rail" : "") + (collapsed ? " collapsed" : "")}>
       <a class="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}>Skip to content</a>
       <header class="top">
-        <button class="icon" aria-label="Sessions" onClick={() => setSheet("side")}><I n="menu" /></button>
+        <IconButton label="Sessions" onClick={() => setSheet("side")} icon={<I n="menu" />} />
         <h1>{title}</h1>
         {s && <St s={s.status} />}
         {delta("")}
@@ -336,8 +333,8 @@ function App() {
         onPalette={() => (setPalUsed(true), setPal(true))} />
       <main class="main" id="main" tabIndex={-1}>
         <div class="meta-bar">
-          <button class="icon s side-toggle" aria-label={collapsed ? "Show sidebar" : "Hide sidebar"} title={(collapsed ? "Show" : "Hide") + " sidebar (⌥[)"}
-            aria-pressed={!collapsed} aria-keyshortcuts="Alt+[" onClick={toggleSide}><I n="panel" /></button>
+          <IconButton size="sm" className="side-toggle" label={collapsed ? "Show sidebar" : "Hide sidebar"} title={(collapsed ? "Show" : "Hide") + " sidebar (⌥[)"}
+            aria-pressed={!collapsed} aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />
           <span class="brandline mono" title={s?.dir}>{headerLine(version, s?.dir ?? "")}</span>
           <h1>{title}</h1>
           {s ? <St s={s.status} /> : <span class={"st " + (l.conn === "connected" ? "done" : "need")}>{l.conn === "connected" ? "live" : l.conn}</span>}
@@ -347,12 +344,12 @@ function App() {
           {delta("rail-btn")}
           {panelBtn("rail-btn")}
           {s && (s.status === "working" || s.status === "needs_you") && (
-            <button class="btn sm" onClick={() => stopSession(s.id).catch(() => {})}>Stop<kbd>esc</kbd></button>
+            <Button size="sm" onClick={() => stopSession(s.id).catch(() => {})}>Stop<Kbd keys="esc" variant="ghost" /></Button>
           )}
           <span class="mono t3 clock" aria-label="Time">{now}</span>
           {rail && (
-            <button class="icon s rail-toggle" aria-label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (⌥])"}
-              aria-pressed={railOn} aria-keyshortcuts="Alt+]" onClick={toggleRail}><I n="panel" /></button>
+            <IconButton size="sm" className="rail-toggle" label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (⌥])"}
+              aria-pressed={railOn} aria-keyshortcuts="Alt+]" onClick={toggleRail} icon={<I n="panel" />} />
           )}
         </div>
         {center}

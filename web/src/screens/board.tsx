@@ -1,3 +1,7 @@
+import { EmptyState } from "@zovaris/sephiro/empty-state";
+import { Notice } from "@zovaris/sephiro/notice";
+import "@zovaris/sephiro/css/empty-state.css";
+import "@zovaris/sephiro/css/notice.css";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import "@zovaris/sephiro/css/segmented-control.css";
 import { TaskBoard as Tasks } from "@zovaris/sephiro/task-board";
@@ -63,11 +67,11 @@ export default function Board() {
           )}
         </div>
       )}
-      {err && <p class="err" role="alert">{err}</p>}
+      {err && <Notice variant="danger">{err}</Notice>}
       {!cur ? (
-        <div class="card"><p class="hint" style="padding:16px">
+        <EmptyState className="card" compact title="No task list here" description={<>
           The Board shows the Markdown task files <code>smithy tasks</code> reads: <code>docs/specs/&lt;list&gt;/NN-slug.md</code>, <code>.docs/specs/</code> or <code>~/.smithy/plans/&lt;repo&gt;/</code>. Make one with <code>smithy tasks add "&lt;title&gt;" [dir]</code>.
-        </p></div>
+        </>} />
       ) : (
         <Tasks
           label={`Tasks in ${cur.name}`}

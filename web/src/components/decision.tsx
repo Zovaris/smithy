@@ -1,3 +1,11 @@
+import { Button } from "@zovaris/sephiro/button";
+import { Input } from "@zovaris/sephiro/input";
+import { Kbd } from "@zovaris/sephiro/kbd";
+import { Notice } from "@zovaris/sephiro/notice";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/input.css";
+import "@zovaris/sephiro/css/kbd.css";
+import "@zovaris/sephiro/css/notice.css";
 import { useState } from "preact/hooks";
 import { decide } from "../lib/live";
 import { kindOf, picks, primary, type Dec } from "../lib/store";
@@ -57,28 +65,28 @@ export default function Decision({ d }: { d: Dec }) {
       <div class="btns">
         {opts.map((o, i) => (
           d.multi ? (
-            <button class={"btn" + (picked.has(i) ? " on" : "")} aria-pressed={picked.has(i)} disabled={!!busy} onClick={() => toggle(i)}>
-              <kbd>{i + 1}</kbd>{label(o)}
-            </button>
+            <Button className={picked.has(i) ? "on" : undefined} aria-pressed={picked.has(i)} disabled={!!busy} onClick={() => toggle(i)}>
+              <Kbd keys={String(i + 1)} variant="ghost" />{label(o)}
+            </Button>
           ) : (
-            <button class={"btn" + (o === p ? " primary" : "")} disabled={!!busy} onClick={() => go(o)} data-primary={o === p ? "" : undefined}>
-              <kbd>{i + 1}</kbd>{busy === o ? "…" : label(o)}
-            </button>
+            <Button variant={o === p ? "primary" : o === "deny" ? "danger" : "secondary"} loading={busy === o} disabled={!!busy && busy !== o} onClick={() => go(o)} data-primary={o === p ? "" : undefined}>
+              <Kbd keys={String(i + 1)} variant="ghost" />{label(o)}
+            </Button>
           )
         ))}
         {d.multi && (
-          <button class="btn primary" disabled={!!busy || !picked.size} onClick={() => go(picks(d.options, picked))}>
-            Send<kbd>↵</kbd>
-          </button>
+          <Button variant="primary" disabled={!!busy || !picked.size} onClick={() => go(picks(d.options, picked))}>
+            Send<Kbd keys="↵" variant="ghost" />
+          </Button>
         )}
       </div>
       {d.other && (
         <form class="other" onSubmit={(e) => { e.preventDefault(); go(text); }}>
-          <input aria-label="Other answer" placeholder="Other: your own answer" value={text} onInput={(e) => setText((e.target as HTMLInputElement).value)} disabled={!!busy} />
-          <button class="btn sm" disabled={!!busy || !text.trim()}>Answer</button>
+          <Input size="sm" aria-label="Other answer" placeholder="Other: your own answer" value={text} onInput={(e) => setText((e.target as HTMLInputElement).value)} disabled={!!busy} />
+          <Button size="sm" type="submit" disabled={!!busy || !text.trim()}>Answer</Button>
         </form>
       )}
-      {err && <p class="err" role="alert">{err}</p>}
+      {err && <Notice variant="danger">{err}</Notice>}
     </div>
   );
 }

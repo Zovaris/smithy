@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { apply, board, empty, parseSSE, rows, say, sessionState, type Ev } from "./model";
+import { apply, board, empty, rows, say, sessionState, type Ev } from "./model";
+import { parseSSE } from "./sse";
 
 const ev = (seq: number, kind: string, data: unknown = {}, session = ""): Ev => ({ seq, time: "2026-11-24T10:00:00Z", kind, session, data });
 const tool = (seq: number, name: string, status = "ok", session = "s1") => ev(seq, "tool", { name, status, lines: ["out"] }, session);

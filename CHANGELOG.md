@@ -11,10 +11,15 @@ part above `### Details`.
 ### Highlights
 
 - Memory mode: every agent smithy launches shares one memory of facts about you and the project. Agents search and save it, and you review it in `/memory` or on the web Memory page. Agents can only propose memories about you; you approve them.
+- The web app's buttons, inputs, notices, section headers and the activity heatmap now come from the Sephiro design system, so every page looks and behaves the same. Removing a key, a server or a memory and denying a question show in red.
 
 ### New
 
 - `smithy memory` lists, searches, adds, edits and forgets memories and approves proposals. `export` and `import` move them as markdown, one file per scope, and `import-claude` copies Claude Code's auto memory for a repo.
+
+### Fixed
+
+- An open question in a chat shows its card again after a reload, not only in the side panel.
 
 ### Details
 
@@ -31,6 +36,8 @@ part above `### Details`.
 - Sessions over the live channel: the daemon serves `/v1/live` (token as `?token=`, same-origin only) and publishes the event log on the `events` topic with the store's seq, replaying any backlog from the store in batches of 200. The web app uses it and falls back to `/v1/events` (SSE) when the socket never opens, for a proxied server, or with `?transport=sse`; SSE stays for one release.
 - One API client per language (TK-125): attaching to the daemon and making a pairing code go through `internal/api.Client` instead of their own HTTP calls, and web screens reach the daemon only through `web/src/lib` (`lib/client.ts`: `getJSON`, `postJSON`); a test fails when a component calls `api()`, `fetch` or opens a stream itself.
 - `lib/client.ts` `get(path)` is typed by a route map over the generated types (`ProjectList`, `State`, `SessionList`, `Setup`, `TaskBoard`); gen-ts now also emits `Setup`.
+- Sessions over the live channel: the daemon serves `/v1/live` (token as `?token=`, same-origin only) and publishes the event log on the `events` topic with the store's seq, replaying any backlog from the store in batches of 200. The web app uses it and falls back to `/v1/events` (SSE) when the socket never opens, for a proxied server, or with `?transport=sse`; SSE stays for one release. Both transports load as their own chunks, off the first-load budget.
+- Web on Sephiro 1.6.0 (TK-124): Button, IconButton, Kbd, Icon, Badge, Notice, EmptyState, SectionHeader (the old `.lbl` headers), Input, PasswordField, Textarea, Checkbox, Select, RadioGroup, SegmentedControl, ConversationList, ContextMeter, MetadataList, CopyButton, Collapsible, CodeBlock, Table, ActivityHeatmap and `Skeleton.Page` replace hand-rolled markup; `app.css` loses 57 rules and gains 33 short overrides. The shell keeps 17 local line icons and the flame: Sephiro's icon set is one shared module, so importing it in the first-load chunk pulls every glyph a lazy screen uses into it (+3.6 KB gzip). Lazy chunks other than the pages and the palette, and all CSS files, are named by hash alone (`vite.config.ts`): every name rides in the first load. The first load is 34.16 KB of the 34.5 KB budget (32.19 KB before).
 
 ## v0.26.0 — 2026-12-01
 

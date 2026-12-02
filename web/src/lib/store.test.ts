@@ -84,6 +84,16 @@ describe("fold", () => {
     expect(open(s)).toEqual([]);
     expect(s.decisions[0]).toMatchObject({ answer: "deny", by: "me" });
   });
+  it("shows a question card after a reload, when /v1/state seeded it before the replay", () => {
+    const seeded = seed(blank(), [{ id: "ask:q9", question: "Ship it?", options: ["yes", "no"] }]);
+    const evs = [started(), ev("decision_asked", { id: "ask:q9", question: "Ship it?", options: ["yes", "no"] })];
+    const s = evs.reduce(fold, seeded);
+    expect(s.decisions).toHaveLength(1);
+    expect(s.decisions[0].session).toBe("s-1");
+    expect(s.convo["s-1"][0]).toMatchObject({ kind: "agent", parts: [{ kind: "decision", id: "ask:q9" }] });
+    expect(fold(s, evs[1]).convo["s-1"][0]).toMatchObject({ parts: [{ kind: "decision", id: "ask:q9" }] });
+    expect((fold(s, evs[1]).convo["s-1"][0] as { parts: unknown[] }).parts).toHaveLength(1);
+  });
   it("sums usage and keeps the latest diff", () => {
     const s = run(started(), ev("session_usage", { input_tokens: 10, output_tokens: 2, cost_usd: 0.1 }), ev("session_usage", { input_tokens: 5, output_tokens: 1 }), ev("session_diff", { stat: "1 file", patch: "p1" }), ev("session_diff", { stat: "2 files", patch: "p2" }));
     expect(s.sessions["s-1"].usage).toEqual({ input_tokens: 15, output_tokens: 3, cost_usd: 0.1 });
