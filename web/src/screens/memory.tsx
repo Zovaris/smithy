@@ -22,6 +22,7 @@ import {
   type Filter, type Memory, type MemoryProject,
 } from "../lib/memory";
 import { Skeleton } from "../components/skeleton";
+import { Empty } from "../components/empty";
 import "./memory.css";
 
 const msg = (e: unknown) => String((e as Error)?.message ?? e);
@@ -115,10 +116,11 @@ export default function MemoryPage() {
       <div class="mem-list" aria-label="Memories">
         {!!data.proposals.length && !!data.memories.length && <SectionHeader as="h3" title="Kept" />}
         {!data.memories.length && (
-          <EmptyState className="card" compact title={f.q.trim() ? "Nothing matches" : "Nothing kept here yet"}
-            description={f.q.trim()
-              ? "Try fewer words, or another project or scope."
-              : <>Agents propose memories as they work and you approve them above; add one yourself with Add, or from a terminal: <code>smithy memory add "Uses pnpm, not npm" --tags tooling</code>.</>} />
+          f.q.trim()
+            ? <EmptyState className="card" compact title="Nothing matches" description="Try fewer words, or another project or scope." />
+            : <Empty title="Nothing kept here yet" action="Add a memory" onAction={() => setAdding(true)} command={'smithy memory add "Uses pnpm, not npm" --tags tooling'}>
+                Agents propose memories as they work and you approve them above. Add one yourself here, or from a terminal.
+              </Empty>
         )}
         {data.memories.map((m) => (
           <Row m={m} project={name(m.project)} key={m.id}
