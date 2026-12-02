@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { animates, href, path, PAGES, route, transition } from "./router";
+import { animates, href, path, PAGES, route, transition, viewOf } from "./router";
 
 describe("route", () => {
   it("maps a hash to a view", () => {
@@ -59,5 +59,14 @@ describe("animates", () => {
     expect(animates({ name: "new" }, { name: "session", id: "a" })).toBe(false);
     expect(animates({ name: "session", id: "a" }, { name: "board" })).toBe(false);
     expect(animates({ name: "board" }, { name: "board" })).toBe(false);
+  });
+});
+
+describe("viewOf", () => {
+  it("returns the same view object while the location stays the same", () => {
+    const a = viewOf("/board");
+    expect(viewOf("/board")).toBe(a);
+    expect(viewOf("/bench")).not.toBe(a);
+    expect(viewOf("/bench")).toEqual({ name: "bench" });
   });
 });
