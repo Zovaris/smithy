@@ -15,7 +15,7 @@ require (
 	github.com/openai/openai-go/v3 v3.108.0
 	github.com/tetratelabs/wazero v1.11.0
 	google.golang.org/genai v1.79.1
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (

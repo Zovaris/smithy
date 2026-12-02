@@ -23,6 +23,7 @@ const HINTS: Record<string, string> = {
   bench: "bench",
   workflows: "workflows",
   schedules: "schedules",
+  memory: "what agents remember: search, edit, approve",
   run: "<workflow> run it",
   log: "daemon log",
   welcome: "first-run steps",

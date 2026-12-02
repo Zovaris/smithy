@@ -1,4 +1,4 @@
-# 0017 · One live channel per client: stdlib WebSocket with topics and resume
+# 0018 · One live channel per client: stdlib WebSocket with topics and resume
 
 - Status: accepted
 - Date: 2026-12-01

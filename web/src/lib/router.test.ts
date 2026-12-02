@@ -6,6 +6,7 @@ describe("route", () => {
     expect(route("#/s/s-ab12")).toEqual({ name: "session", id: "s-ab12" });
     expect(route("#/board")).toEqual({ name: "board" });
     expect(route("#/setup")).toEqual({ name: "setup" });
+    expect(route("#/memory")).toEqual({ name: "memory" });
     expect(route("#/new")).toEqual({ name: "new" });
   });
   it("keeps old session links working", () => {
@@ -20,7 +21,7 @@ describe("route", () => {
     for (const v of [{ name: "session", id: "s-1/x" } as const, { name: "agents" } as const]) expect(route(href(v))).toEqual(v);
   });
   it("lists the pages in shortcut order", () => {
-    expect(PAGES.map((p) => p.key)).toEqual(["2", "3", "4", "5", "6", "7", "8"]);
+    expect(PAGES.map((p) => p.key)).toEqual(["2", "3", "4", "5", "6", "7", "8", "9"]);
   });
 });
 
