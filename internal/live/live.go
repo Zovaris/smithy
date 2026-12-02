@@ -77,10 +77,25 @@ var Methods = map[string][2]any{
 // topic has no state to send and the client should just reset.
 type Snapshot func(topic string) (data any, ok bool)
 
+// Item is one stored event a Backlog returns.
+type Item struct {
+	Seq  int64
+	Data any
+}
+
+// Backlog returns a topic's events after since from durable storage (ok false: it has none), for
+// a topic whose seq outlives the daemon, like the event log. It runs with the hub locked and
+// must not call Publish.
+type Backlog func(topic string, since int64) (items []Item, ok bool)
+
+// Batch is how many backlog events go in one "batch" frame.
+const Batch = 200
+
 // Hub fans events out to subscribers. The zero value is not usable; use NewHub.
 type Hub struct {
 	Epoch    string
 	Snapshot Snapshot
+	Backlog  Backlog
 	Now      func() time.Time
 
 	mu     sync.Mutex
@@ -100,9 +115,14 @@ type topic struct {
 }
 
 type sub struct {
-	out  chan []byte
-	once sync.Once
-	gone chan struct{}
+	after map[string]int64 // per topic, a seq the backlog already sent past the live stream (hub lock)
+	out   chan []byte
+	once  sync.Once
+	gone  chan struct{}
+}
+
+func newSub(n int) *sub {
+	return &sub{after: map[string]int64{}, out: make(chan []byte, n), gone: make(chan struct{})}
 }
 
 func (s *sub) drop() { s.once.Do(func() { close(s.gone) }) }
@@ -125,6 +145,12 @@ func (h *Hub) topic(name string) *topic {
 
 // Publish adds one event to topic and sends it to every subscriber; it never blocks on a client.
 func (h *Hub) Publish(name string, data any) int64 {
+	return h.PublishAt(name, 0, data)
+}
+
+// PublishAt is Publish with the seq given (one from durable storage); 0 means the next one, and a
+// seq not above the topic's last is ignored.
+func (h *Hub) PublishAt(name string, seq int64, data any) int64 {
 	raw, err := json.Marshal(data)
 	if err != nil {
 		return 0
@@ -132,7 +158,14 @@ func (h *Hub) Publish(name string, data any) int64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	t := h.topic(name)
-	t.seq++
+	switch {
+	case seq == 0:
+		t.seq++
+	case seq <= t.seq:
+		return 0
+	default:
+		t.seq = seq
+	}
 	m := Msg{Topic: name, Seq: t.seq, Epoch: h.Epoch, TS: h.Now().UnixMilli(), Data: raw}
 	if len(t.ring) == Keep {
 		copy(t.ring, t.ring[1:])
@@ -142,7 +175,9 @@ func (h *Hub) Publish(name string, data any) int64 {
 	h.stats.Published++
 	b, _ := json.Marshal(m)
 	for s := range t.subs {
-		h.send(s, b)
+		if t.seq > s.after[name] {
+			h.send(s, b)
+		}
 	}
 	return t.seq
 }
@@ -156,6 +191,16 @@ func (h *Hub) send(s *sub, b []byte) {
 	default:
 		h.stats.Dropped++
 		s.drop()
+	}
+}
+
+// SetSeq starts a topic at a durable seq (the event log's last one at boot), so clients that
+// already have it are up to date and older ones get the backlog.
+func (h *Hub) SetSeq(name string, seq int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if t := h.topic(name); seq > t.seq {
+		t.seq = seq
 	}
 }
 
@@ -199,6 +244,8 @@ func (h *Hub) subscribe(s *sub, p SubscribeParams) SubscribeResult {
 					h.send(s, b)
 				}
 			}
+		case h.Backlog != nil && h.backlog(s, name, since):
+			h.stats.Resumes++
 		default:
 			h.stats.Snapshots++
 			m := Msg{Topic: name, Method: "snapshot", Seq: t.seq, Epoch: h.Epoch, TS: h.Now().UnixMilli()}
@@ -214,6 +261,33 @@ func (h *Hub) subscribe(s *sub, p SubscribeParams) SubscribeResult {
 		res.Seq[name] = t.seq
 	}
 	return res
+}
+
+// backlog sends since's backlog in batches; false when the topic has no durable backlog.
+func (h *Hub) backlog(s *sub, name string, since int64) bool {
+	if since < 0 {
+		return false
+	}
+	items, ok := h.Backlog(name, since)
+	if !ok {
+		return false
+	}
+	t := h.topics[name]
+	for i := 0; i < len(items); i += Batch {
+		part := items[i:min(i+Batch, len(items))]
+		data := make([]any, len(part))
+		for j, it := range part {
+			data[j] = it.Data
+		}
+		raw, _ := json.Marshal(data)
+		last := part[len(part)-1].Seq
+		if last > t.seq {
+			s.after[name] = last
+		}
+		b, _ := json.Marshal(Msg{Topic: name, Method: "batch", Seq: last, Epoch: h.Epoch, TS: h.Now().UnixMilli(), Data: raw})
+		h.send(s, b)
+	}
+	return true
 }
 
 func (h *Hub) unsubscribe(s *sub, names []string) {

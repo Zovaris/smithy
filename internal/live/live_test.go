@@ -185,7 +185,7 @@ func TestBadCalls(t *testing.T) {
 
 func TestSlowClientDropped(t *testing.T) {
 	h := NewHub()
-	s := &sub{out: make(chan []byte, 2), gone: make(chan struct{})}
+	s := newSub(2)
 	h.subscribe(s, SubscribeParams{Topics: []string{"s"}})
 	for i := 0; i < 5; i++ {
 		h.Publish("s", i)
@@ -267,10 +267,50 @@ func FuzzCall(f *testing.F) {
 	f.Fuzz(func(t *testing.T, b []byte) {
 		h := NewHub()
 		h.Publish("a", 1)
-		s := &sub{out: make(chan []byte, Queue), gone: make(chan struct{})}
+		s := newSub(Queue)
 		rep := h.call(s, b)
 		if rep != nil && rep.Error == nil && rep.Result == nil {
 			t.Fatalf("reply with neither result nor error: %s", b)
 		}
 	})
+}
+
+func TestBacklogBatchesAndSkipsWhatItSent(t *testing.T) {
+	h := NewHub()
+	stored := []Item{}
+	for i := int64(1); i <= 450; i++ {
+		stored = append(stored, Item{Seq: i, Data: i})
+	}
+	h.Backlog = func(topic string, since int64) ([]Item, bool) {
+		if topic != "events" {
+			return nil, false
+		}
+		return stored[since:], true
+	}
+	srv := serve(t, h)
+	a := dial(t, srv)
+	a.call("subscribe", SubscribeParams{Topics: []string{"events"}})
+	a.reply()
+	b := dial(t, srv)
+	b.call("subscribe", SubscribeParams{Topics: []string{"events"}, Since: map[string]int64{"events": 10}})
+	_, pushed := b.reply()
+	if len(pushed) != 3 || pushed[0].Method != "batch" || pushed[0].Seq != 210 || pushed[2].Seq != 450 {
+		t.Fatalf("batches %+v", pushed)
+	}
+	var first []int
+	_ = json.Unmarshal(pushed[0].Data, &first)
+	if len(first) != Batch || first[0] != 11 {
+		t.Fatalf("first batch %v", first[:3])
+	}
+	h.PublishAt("events", 450, 450)
+	h.PublishAt("events", 451, 451)
+	if m := a.next(); m.Seq != 450 {
+		t.Fatalf("live subscriber missed 450: %+v", m)
+	}
+	if m := b.next(); m.Seq != 451 {
+		t.Fatalf("backlog subscriber got a repeat: %+v", m)
+	}
+	if h.PublishAt("events", 3, 3) != 0 {
+		t.Fatal("old seq published")
+	}
 }
