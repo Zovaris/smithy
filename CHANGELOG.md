@@ -8,6 +8,10 @@ part above `### Details`.
 
 ## Unreleased
 
+### Details
+
+- ADR 0017: one live channel per client: a standard-library WebSocket at `/v1/live` with topics, per-topic resume (1000 events, epoch) and snapshots, and SSE as the fallback for one release (TK-125).
+
 ## v0.26.0 — 2026-12-01
 
 ### Highlights
