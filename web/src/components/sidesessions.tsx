@@ -8,6 +8,7 @@ import { follow, href } from "../lib/router";
 import { agentName, ago, filterSessions, groupSessions, place, type Sess } from "../lib/store";
 import { I } from "./icons";
 import { St } from "./ui";
+import "../enter.css";
 
 // SideSessions is the sidebar's session list: a filter once there are a few, the running ones,
 // then the recent ones, each with its project and age under the title; or the archived ones.

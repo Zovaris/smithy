@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { join } from "node:path";
 
-const BUDGET = 34.5 * 1024;
+const BUDGET = 36 * 1024;
 const dist = new URL("../../internal/web/dist/app/", import.meta.url).pathname;
 const html = readFileSync(join(dist, "index.html"), "utf8");
 const refs = [...html.matchAll(/(?:src|href)="\/?(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
