@@ -257,6 +257,7 @@ func composerStyles(th kit.Theme) textarea.Styles {
 			s.Text, s.Placeholder = base, base
 		}
 	}
+	st.Cursor.Blink = cursorBlink
 	return st
 }
 
