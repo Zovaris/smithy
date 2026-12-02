@@ -1,3 +1,5 @@
+import { SectionHeader } from "@zovaris/sephiro/section-header";
+import "@zovaris/sephiro/css/section-header.css";
 import { useLive } from "../lib/live";
 import { href } from "../lib/router";
 import { open } from "../lib/store";
@@ -16,13 +18,13 @@ export default function Decisions() {
       </header>
       {waiting.map((d) => (
         <div>
-          {l.store.sessions[d.session] && <a class="lbl" href={href({ name: "session", id: d.session })}>{l.store.sessions[d.session].title}</a>}
+          {l.store.sessions[d.session] && <SectionHeader as="h3" title={<a href={href({ name: "session", id: d.session })}>{l.store.sessions[d.session].title}</a>} />}
           <Decision d={d} />
         </div>
       ))}
       {!!done.length && (
         <div>
-          <div class="lbl">Answered</div>
+          <SectionHeader as="h3" title="Answered" />
           <div style="display:flex;flex-direction:column;gap:8px">{done.map((d) => <Decision d={d} />)}</div>
         </div>
       )}

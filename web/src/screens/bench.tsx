@@ -1,4 +1,16 @@
 import { useEffect, useState } from "preact/hooks";
+import { Button } from "@zovaris/sephiro/button";
+import { CodeBlock } from "@zovaris/sephiro/code-block";
+import { Notice } from "@zovaris/sephiro/notice";
+import { SectionHeader } from "@zovaris/sephiro/section-header";
+import { Select } from "@zovaris/sephiro/select";
+import { Table } from "@zovaris/sephiro/table";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/code-block.css";
+import "@zovaris/sephiro/css/notice.css";
+import "@zovaris/sephiro/css/section-header.css";
+import "@zovaris/sephiro/css/select.css";
+import "@zovaris/sephiro/css/table.css";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import "@zovaris/sephiro/css/segmented-control.css";
 import { api } from "../lib/auth";
@@ -66,11 +78,11 @@ export default function Bench() {
           <span>{pick0 ? agentName(pick0) : "No CLI agent is ready. Set one up in Settings."}</span>
         )}
         <span class="sp" />
-        {st.running ? <St s="working" word={`running on ${agentName(st.agent ?? "")}`} /> : <button class="btn sm primary" disabled={!pick0} onClick={run}>Run the bench</button>}
+        {st.running ? <St s="working" word={`running on ${agentName(st.agent ?? "")}`} /> : <Button variant="primary" size="sm" disabled={!pick0} onClick={run}>Run the bench</Button>}
       </div>
       <p class="t3" style="font-size:12px">Runs every task in a fresh temp repo, one headless run each; takes a few minutes and spends tokens. Same as <code>smithy bench run --agent {pick0 || "<cli>"}</code>.</p>
-      {(err || st.error) && <p class="err">{err || "Last run: " + st.error}</p>}
-      {st.log && (st.running || st.error) && <pre class="out" style="max-height:160px;overflow:auto">{tail(st.log, 8)}</pre>}
+      {(err || st.error) && <Notice variant="danger">{err || "Last run: " + st.error}</Notice>}
+      {st.log && (st.running || st.error) && <CodeBlock code={tail(st.log, 8)} wrap />}
     </div>
   );
   useEffect(() => {
@@ -79,9 +91,7 @@ export default function Bench() {
   }, [a, b]);
   if (!runs) return <Skeleton shape="list" label="Reading the runs" />;
   const pick = (v: string, set: (s: string) => void) => (
-    <select class="btn sm" value={v} onChange={(e) => set((e.target as HTMLSelectElement).value)}>
-      {runs.map((r) => <option value={r.id}>{r.id}</option>)}
-    </select>
+    <Select size="sm" ariaLabel="Run" value={v} onValueChange={set} options={runs.map((r) => ({ value: r.id, label: r.id }))} />
   );
   return (
     <section class="page" aria-label="Bench">
@@ -99,7 +109,7 @@ export default function Bench() {
       )}
       {runs.length > 1 && (
         <>
-          <div class="lbl">Compare</div>
+          <SectionHeader as="h3" title="Compare" />
           <p class="btns" style="align-items:center">a {pick(a, setA)} b {pick(b, setB)}</p>
           {cmp && (
             <>
@@ -109,14 +119,15 @@ export default function Bench() {
               </p>
               {!!cmp.regressed.length && <p>regressed: {cmp.regressed.join(", ")}</p>}
               {!!cmp.fixed.length && <p>fixed: {cmp.fixed.join(", ")}</p>}
-              <div class="card scrollx"><table class="tbl">
-                <thead><tr><th>task</th><th>kind</th><th>a</th><th>b</th></tr></thead>
-                <tbody>
-                  {cmp.rows.map((r) => (
-                    <tr><td>{r.id}</td><td class="t3">{r.kind}</td><td>{mark(r.a)}</td><td>{mark(r.b)}</td></tr>
-                  ))}
-                </tbody>
-              </table></div>
+              <div class="card scrollx">
+                <Table density="compact" rowKey="id" rows={cmp.rows}
+                  columns={[
+                    { key: "id", label: "task" },
+                    { key: "kind", label: "kind", render: (r) => <span class="t3">{r.kind}</span> },
+                    { key: "a", label: "a", render: (r) => mark(r.a) },
+                    { key: "b", label: "b", render: (r) => mark(r.b) },
+                  ]} />
+              </div>
             </>
           )}
         </>
