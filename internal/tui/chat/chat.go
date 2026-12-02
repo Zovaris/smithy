@@ -1175,7 +1175,7 @@ func (m chatView) body() []string {
 		body = append(body, r, "")
 	}
 	if items := m.popup(); len(items) > 0 {
-		pw := min(w-2*m.pad(), 72)
+		pw := popupWidth(w - 2*m.pad())
 		pr := m.popupRows(items, pw)
 		n := min(len(pr), len(body))
 		for i, r := range pr[len(pr)-n:] {

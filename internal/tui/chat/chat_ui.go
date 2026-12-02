@@ -389,7 +389,7 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		}
 		m.overlay, m.agentSel = overlayAgents, max(m.listedAt(m.current), 0)
 	case "decisions":
-		m.overlay, m.agentSel = overlayAgents, 0
+		m.openAsk()
 	case "automations":
 		return m.command("/" + automationsCmd)
 	case "bench":

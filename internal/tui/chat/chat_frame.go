@@ -257,7 +257,7 @@ func (m chatView) footer(w int) string {
 		return t.Fg(t.Text).Render(k) + t.Fg(t.Dim).Render(" "+what)
 	}
 	p := strings.Repeat(" ", m.pad())
-	hints := []string{hint("enter", "send"), hint("shift+enter", "newline"), hint("ctrl+o", "mode"), hint("tab", "agents"), hint("ctrl+n/p", map[bool]string{true: "tabs", false: "sessions"}[m.tabsOn]), hint("?", "help"), hint("ctrl+s", "select")}
+	hints := []string{hint("enter", "send"), hint("shift+enter", "newline"), hint("ctrl+o", "mode"), hint("tab", "agents"), hint("ctrl+n/p", map[bool]string{true: "tabs", false: "sessions"}[m.tabsOn]), hint("? enter", "help"), hint("ctrl+s", "select")}
 	if m.busy(m.current) {
 		hints = append([]string{hint("esc", "interrupt")}, hints...)
 	}
