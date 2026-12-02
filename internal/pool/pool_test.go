@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Zovaris/smithy/internal/events"
+	"github.com/Zovaris/smithy/internal/usage"
 )
 
 func home(t *testing.T) string {
@@ -333,5 +336,36 @@ func TestPreferredIsTheFirstOrderedHarnessWithAnAccount(t *testing.T) {
 	}
 	if h := Preferred(nil); h != "" {
 		t.Fatalf("preferred with no order = %q", h)
+	}
+}
+
+func TestRowsCountRunsWithoutUsageEvents(t *testing.T) {
+	home(t)
+	Add("oc", "opencode", "")
+	Add("cl", "claude", "")
+	cost := 0.5
+	for _, e := range []events.Event{
+		{Kind: "run", Account: "oc", Agent: "opencode"},
+		{Kind: "run", Account: "oc", Agent: "opencode"},
+		{Kind: "run", Account: "cl", Agent: "claude"},
+		{Kind: "usage", Account: "cl", Agent: "claude", Usage: &usage.Usage{CostUSD: &cost}},
+	} {
+		if err := events.Append(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rs, err := Rows(time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Row{}
+	for _, r := range rs {
+		got[r.Name] = r
+	}
+	if got["oc"].Runs != 2 || got["oc"].Cost != nil {
+		t.Fatalf("opencode row = %+v", got["oc"])
+	}
+	if got["cl"].Runs != 1 || got["cl"].Cost == nil || *got["cl"].Cost != 0.5 {
+		t.Fatalf("claude row = %+v", got["cl"])
 	}
 }
