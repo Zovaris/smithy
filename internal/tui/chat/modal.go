@@ -171,7 +171,7 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 		items = append(items, boxItem{label: "Type a model ID to select it manually.", static: true})
 	}
 	items = append(items, m.noteItems()...)
-	foot := "  " + keyHints(t, "↑↓", "move", "enter", "save", "ctrl+r", "refresh", "esc", "cancel")
+	foot := "  " + keyHints(t, "↑↓", "move", "enter", map[bool]string{true: "add", false: "save"}[m.modelTo != nil && m.modelTo.chain], "ctrl+r", "refresh", "esc", "cancel")
 	if m.welcome == welcomeModel {
 		foot = "  " + keyHints(t, "↑↓", "move", "enter", "save", "/", "type a command", "esc", "skip")
 	}

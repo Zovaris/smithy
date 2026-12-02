@@ -407,7 +407,7 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 		left := t.Fg(t.Accent).Render(railGlyph(t.G.Unicode)) + " " + mark + t.Fg(t.Strong).Bold(true).Render(name)
 		right := t.Fg(t.Accent).Bold(true).Render("‹ ") + t.Fg(t.Strong).Bold(true).Render(kit.Short(val, 24)) + t.Fg(t.Accent).Bold(true).Render(" ›") + strings.Repeat(" ", 2+m.vb.shift(r.Key))
 		if e.kind != "pick" {
-			right = t.Fg(t.Strong).Render(kit.Short(val, 30)) + t.Fg(t.Dim).Render("  enter edits") + "  "
+			right = t.Fg(t.Strong).Render(kit.Short(val, 30)) + t.Fg(t.Dim).Render(map[bool]string{true: "  enter picks", false: "  enter edits"}[e.kind == "model"]) + "  "
 		}
 		room := lw - ansi.StringWidth(left) - ansi.StringWidth(right) - 2
 		chips := ""
