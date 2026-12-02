@@ -19,8 +19,14 @@ import (
 // chatFrameMsg advances the motion one frame; frames run only while something works.
 type chatFrameMsg struct{}
 
+// tick is tea.Tick; tests replace it so no timer reaches their command runner.
+var tick = tea.Tick
+
+// cursorBlink makes the composer's cursor blink; tests turn it off for the same reason.
+var cursorBlink = true
+
 func frameTick() tea.Cmd {
-	return tea.Tick(time.Second/kit.Fps, func(time.Time) tea.Msg { return chatFrameMsg{} })
+	return tick(time.Second/kit.Fps, func(time.Time) tea.Msg { return chatFrameMsg{} })
 }
 
 // animating reports whether anything on screen moves: a session working or a tool running.
@@ -104,7 +110,7 @@ func untilMinute(t time.Time) time.Duration {
 }
 
 func clockTick() tea.Cmd {
-	return tea.Tick(untilMinute(time.Now()), func(time.Time) tea.Msg { return clockMsg{} })
+	return tick(untilMinute(time.Now()), func(time.Time) tea.Msg { return clockMsg{} })
 }
 
 // clockNow is the header clock's time.
