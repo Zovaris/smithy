@@ -478,7 +478,7 @@ func (m chatView) helpBox(screen []string, w, h int) []string {
 	bw, bh := m.boxSize(w, h)
 	items := []boxItem{{group: "KEYS"}}
 	for _, k := range [][2]string{
-		{"enter", "send; shift+enter or alt+enter for a new line"}, {"/", "commands"}, {"@", "a file from this folder"},
+		{"enter", "send; shift+enter or ctrl+j for a new line (ctrl+j works in every terminal)"}, {"/", "commands"}, {"@", "a file from this folder"},
 		{"tab", "agents and sessions"}, {"ctrl+k", "palette"}, {"ctrl+l", "agent and model"},
 		{"ctrl+o", "minimal · expandable · verbose"}, {"? enter", "this help (or /help)"}, {"pgup pgdn", "scroll; wheel too, home and end"}, {"click", "open a tool block or answer a decision"},
 		{"enter", "on an empty composer opens the question waiting on you"},
