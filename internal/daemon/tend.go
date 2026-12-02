@@ -53,6 +53,8 @@ type Tender struct {
 	Fetch   func(r TendRef) (gitx.PRState, error)
 	Launch  func(r TendRef, action string) (pid int, log string, err error)
 	Alive   func(pid int) bool
+	// OnTick, when set, runs after each Tick (the daemon publishes the tend topic from it).
+	OnTick func()
 
 	mu  sync.Mutex
 	prs map[string]*TendPR
@@ -78,6 +80,9 @@ func TendMode() string {
 
 // Tick reads every PR once and starts the tend sessions fix mode calls for.
 func (t *Tender) Tick() {
+	if t.OnTick != nil {
+		defer t.OnTick()
+	}
 	mode := t.Mode()
 	if mode == "off" {
 		t.mu.Lock()
@@ -385,6 +390,18 @@ func launchTend(r TendRef, action string) (int, string, error) {
 		return 0, "", fmt.Errorf("smithy agent printed %q, not <pid> <log>", strings.TrimSpace(string(out)))
 	}
 	return pid, f[1], nil
+}
+
+// tendChanged publishes the tend topic when the mode or a PR's state moved (checked times aside).
+func (sv *Server) tendChanged() {
+	if sv.Tend == nil {
+		return
+	}
+	prs := sv.Tend.List()
+	for i := range prs {
+		prs[i].Checked = time.Time{}
+	}
+	sv.Changed(TopicTend, TendList{Mode: sv.Tend.Mode(), PRs: prs})
 }
 
 // tendView is GET /v1/tend.
