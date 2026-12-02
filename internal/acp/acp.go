@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/Zovaris/smithy/internal/usage"
@@ -20,8 +21,17 @@ const ProtocolVersion = 1
 
 // Session is one run: the agent's working directory and the prompt text.
 type Session struct {
-	Cwd    string
-	Prompt string
+	Cwd        string
+	Prompt     string
+	MCPServers []MCPServer
+}
+
+type MCPServer struct {
+	Name    string
+	Command string
+	Args    []string
+	Env     map[string]string
+	URL     string
 }
 
 // Tool is a tool call the agent reported or updated (title and kind carried over from the first report).
@@ -90,22 +100,23 @@ type message struct {
 }
 
 type client struct {
-	in    *bufio.Scanner
-	out   io.Writer
-	next  int
-	sink  Sink
-	tools map[string]Tool
-	res   Result
+	in      *bufio.Scanner
+	out     io.Writer
+	next    int
+	sink    Sink
+	tools   map[string]Tool
+	res     Result
+	httpMCP bool
 }
 
-// Run initializes the agent, opens a session in s.Cwd with no MCP servers, sends s.Prompt and
+// Run initializes the agent, opens a session in s.Cwd with its MCP servers, sends s.Prompt and
 // returns when the prompt turn ends. from is the agent's stdout, to its stdin.
 func Run(from io.Reader, to io.Writer, s Session, sink Sink) (Result, error) {
 	c := newClient(from, to, sink)
 	var sess struct {
 		SessionID string `json:"sessionId"`
 	}
-	if err := c.open(s.Cwd, &sess); err != nil {
+	if err := c.open(s.Cwd, s.MCPServers, &sess); err != nil {
 		return c.res, err
 	}
 	if sess.SessionID == "" {
@@ -141,11 +152,16 @@ func newClient(from io.Reader, to io.Writer, sink Sink) *client {
 	return &client{in: in, out: to, sink: sink, tools: map[string]Tool{}}
 }
 
-// open initializes the agent and opens a session in cwd with no MCP servers; sess gets the
-// session/new answer.
-func (c *client) open(cwd string, sess any) error {
+// open initializes the agent and opens a session in cwd with the supported MCP servers; sess
+// gets the session/new answer.
+func (c *client) open(cwd string, servers []MCPServer, sess any) error {
 	var init struct {
-		ProtocolVersion int `json:"protocolVersion"`
+		ProtocolVersion   int `json:"protocolVersion"`
+		AgentCapabilities struct {
+			MCPCapabilities struct {
+				HTTP bool `json:"http"`
+			} `json:"mcpCapabilities"`
+		} `json:"agentCapabilities"`
 	}
 	err := c.call("initialize", map[string]any{
 		"protocolVersion":    ProtocolVersion,
@@ -158,7 +174,47 @@ func (c *client) open(cwd string, sess any) error {
 	if init.ProtocolVersion != ProtocolVersion {
 		return fmt.Errorf("acp: agent speaks protocol version %d, smithy speaks %d", init.ProtocolVersion, ProtocolVersion)
 	}
-	return c.call("session/new", map[string]any{"cwd": cwd, "mcpServers": []any{}}, sess)
+	c.httpMCP = init.AgentCapabilities.MCPCapabilities.HTTP
+	mcp, err := c.mcpServers(servers)
+	if err != nil {
+		return err
+	}
+	return c.call("session/new", map[string]any{"cwd": cwd, "mcpServers": mcp}, sess)
+}
+
+func (c *client) mcpServers(servers []MCPServer) ([]any, error) {
+	out := make([]any, 0, len(servers))
+	for _, s := range servers {
+		if s.URL != "" {
+			if c.httpMCP {
+				out = append(out, map[string]any{"type": "http", "name": s.Name, "url": s.URL, "headers": []any{}})
+				continue
+			}
+			if s.Command == "" {
+				continue
+			}
+		}
+		if s.Command == "" {
+			return nil, fmt.Errorf("acp: MCP server %q has no supported transport", s.Name)
+		}
+		args := s.Args
+		if args == nil {
+			args = []string{}
+		}
+		type variable struct {
+			Name  string `json:"name"`
+			Value string `json:"value"`
+		}
+		env := make([]variable, 0, len(s.Env))
+		for name, value := range s.Env {
+			env = append(env, variable{Name: name, Value: value})
+		}
+		slices.SortFunc(env, func(a, b variable) int {
+			return strings.Compare(a.Name, b.Name)
+		})
+		out = append(out, map[string]any{"name": s.Name, "command": s.Command, "args": args, "env": env})
+	}
+	return out, nil
 }
 
 func (c *client) send(m message) error {

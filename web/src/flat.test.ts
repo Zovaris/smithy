@@ -26,8 +26,20 @@ describe("flat design", () => {
       expect([sel, px(b, "height")]).toEqual([sel, h]);
     }
   });
-  it("widens the chat column past 720px", () => {
-    for (const sel of [".conv", ".composer", ".hello"]) expect(px(rule(sel), "max-width")).toBeGreaterThanOrEqual(880);
+  it("gives the chat and every page one content width past 720px", () => {
+    expect(px(rule(":root"), "--w-content")).toBe(1280);
+    for (const sel of [".conv", ".composer", ".hello", ".page", ".empty"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("max-width: var(--w-content)")]);
+  });
+  it("keeps chat text at a readable line length inside the wide column", () => {
+    expect(app).toMatch(/\.md > :not\(pre\) \{ max-width: 7\dch; \}/);
+    expect(rule(".you")).toMatch(/max-width: min\(88%, 7\dch\)/);
+  });
+  it("gives the Board the same width, its columns scrolling sideways inside it", () => {
+    expect(app).not.toMatch(/--w-wide|\.page\.wide/);
+    const board = readFileSync(new URL("./screens/board.tsx", import.meta.url), "utf8");
+    expect(board).toContain('<section class="page" aria-label="Board">');
+    const tb = readFileSync(new URL("../node_modules/@zovaris/sephiro/dist/css/task-board.css", import.meta.url), "utf8");
+    expect(tb).toMatch(/\.sph-task-board\{[^}]*overflow-x:auto/);
   });
   it("leaves the empty palette's highlight to Sephiro (Zovaris/Sephiro#37)", () => {
     const pal = readFileSync(new URL("../node_modules/@zovaris/sephiro/dist/css/command-palette.css", import.meta.url), "utf8");

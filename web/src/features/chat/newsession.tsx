@@ -5,9 +5,12 @@ import { I } from "../../components/icons";
 import { startSession } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
 import { addProject, loadProjects, startDir, type ProjectList } from "../../lib/projects";
-import { go } from "../../lib/router";
+import { go, href } from "../../lib/router";
+import { recent } from "../../lib/recent";
+import { St } from "../../components/ui";
 import { choice, isDefault, type Ready, type Setup } from "../../lib/setup";
-import { agentName, type Sess } from "../../lib/store";
+import { agentName, ago, type Sess } from "../../lib/store";
+import { Skeleton } from "../../components/skeleton";
 
 const STARTERS: Record<string, string> = {
   smelt: "Fix the failing CI on this branch",
@@ -34,7 +37,7 @@ const modelOf = (r: Ready, s: Setup) => (!s.chosen || !isDefault(r, s.default) ?
 // effort, and the first message.
 const Splash = lazy(() => import("../../components/splash"));
 
-export function NewSession({ setup, recent, host, onAction }: { setup: Setup | null; recent: Sess[]; host: string; onAction: (a: string) => void }) {
+export function NewSession({ setup, recent: recentList, host, shimmer, onAction }: { setup: Setup | null; recent: Sess[]; host: string; shimmer?: number; onAction: (a: string) => void }) {
   const [projects, setProjects] = useState<ProjectList | null>(null);
   const [perr, setPerr] = useState("");
   const [dir, setDir] = useState("");
@@ -96,12 +99,13 @@ export function NewSession({ setup, recent, host, onAction }: { setup: Setup | n
   const starters = skills.filter((k) => STARTERS[k]);
   const ag = cur ? agentName(cur.name) : "an agent";
   const pl = projects?.projects ?? [];
+  const near = recent(recentList, dir);
   return (
     <>
       <div class="scroll">
         <section class="hello ns" aria-label="New session">
           <header>
-          {!recent.length && <Suspense fallback={null}><Splash /></Suspense>}
+          {!recentList.length && <Suspense fallback={null}><Splash /></Suspense>}
             <h2>New session</h2>
             <span class="tag"><I n="server" /><span>{host}</span></span>
           </header>
@@ -134,7 +138,7 @@ export function NewSession({ setup, recent, host, onAction }: { setup: Setup | n
           <div>
             <div class="lbl">Agent<span class="sp" />{missing > 0 && <a class="t3" href="#/agents">{missing} not set up</a>}</div>
             <div class="card pick" role="radiogroup" aria-label="Agent">
-              {!setup && <p class="hint">Reading the agents…</p>}
+              {!setup && <Skeleton shape="list" label="Reading the agents" page={false} />}
               {setup && !ready.length && <p class="hint">No agent is set up. <a href="#/agents">See how to add one</a>.</p>}
               {ready.map((r) => (
                 <div class={"row1" + (pick === r.name ? " on" : "")} role="radio" aria-checked={pick === r.name} tabIndex={0}
@@ -166,6 +170,20 @@ export function NewSession({ setup, recent, host, onAction }: { setup: Setup | n
             </div>
           )}
 
+          {!!near.length && (
+            <div>
+              <div class="lbl">Recent</div>
+              <div class="card">
+                {near.map((x) => (
+                  <a class="row2" href={href({ name: "session", id: x.id })}>
+                    <div class="top2"><span class="tt1">{x.title}</span><span class="sp" /><St s={x.status} /></div>
+                    <span class="t3 small">{[x.dir !== dir && x.dir.split(/[\\/]/).pop(), agentName(x.agent), "active " + ago(x.active || x.created)].filter(Boolean).join(" · ")}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
           {!!starters.length && (
             <div>
               <div class="lbl">Start from a skill</div>
@@ -185,6 +203,9 @@ export function NewSession({ setup, recent, host, onAction }: { setup: Setup | n
       <Composer
         placeholder={`Ask ${ag} to…`}
         skills={skills}
+        paths={setup?.paths}
+        agent={cur?.name ?? ""}
+        shimmer={shimmer}
         draft={draft}
         canSend={!!cur && !!dir}
         onSend={send}

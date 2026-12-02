@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Zovaris/smithy/internal/agents/skills"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/layout"
 )
@@ -16,7 +17,9 @@ import (
 // MCPServer is one stdio MCP server given to a driven CLI.
 type MCPServer struct {
 	Command string
+	URL     string
 	Args    []string
+	Tools   []string
 	Env     map[string]string
 }
 
@@ -128,13 +131,19 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 			}
 		}
 		var b strings.Builder
-		b.WriteString("profile = \"smithy\"\n\n[profiles.smithy]\n")
 		if has["system-prompt"] {
 			fmt.Fprintf(&b, "developer_instructions = %s\n", tomlQuote(k.SystemPrompt))
 		}
 		for _, name := range sortedKeys(k.MCP) {
 			s := k.MCP[name]
-			fmt.Fprintf(&b, "\n[mcp_servers.%s]\ncommand = %s\nargs = [%s]\n", name, tomlQuote(s.Command), quoteList(s.Args))
+			if s.URL != "" {
+				fmt.Fprintf(&b, "\n[mcp_servers.%s]\nurl = %s\n", name, tomlQuote(s.URL))
+			} else {
+				fmt.Fprintf(&b, "\n[mcp_servers.%s]\ncommand = %s\nargs = [%s]\n", name, tomlQuote(s.Command), quoteList(s.Args))
+			}
+			if s.Tools != nil {
+				fmt.Fprintf(&b, "enabled_tools = [%s]\n", quoteList(s.Tools))
+			}
 			if len(s.Env) > 0 {
 				fmt.Fprintf(&b, "\n[mcp_servers.%s.env]\n", name)
 				for _, key := range sortedKeys(s.Env) {
@@ -154,7 +163,6 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 				return in, err
 			}
 		}
-		in.Args = []string{"--profile", "smithy"}
 		in.Env = []string{"CODEX_HOME=" + home}
 		unsupported("settings")
 	case "opencode":
@@ -203,6 +211,14 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 func mcpJSON(servers map[string]MCPServer, opencode bool) map[string]any {
 	out := map[string]any{}
 	for name, s := range servers {
+		if s.URL != "" {
+			if opencode {
+				out[name] = map[string]any{"type": "remote", "url": s.URL, "enabled": true}
+			} else {
+				out[name] = map[string]any{"type": "http", "url": s.URL}
+			}
+			continue
+		}
 		env := s.Env
 		if env == nil {
 			env = map[string]string{}
@@ -352,33 +368,59 @@ func KitChoice() (mcp bool, skills []string) {
 var KitGuard func(exe string) string
 
 // RunKit is the injection for one run (kit.mcp, kit.skills): KitMCP as the "smithy" MCP server, told the run's warden
-// card (SMITHY_MCP_CARD) and, for a --readonly run, to expose read-only tools. nil when there is
+// card (SMITHY_MCP_CARD), the daemon session's bus key (SMITHY_SESSION_KEY) and, for a --readonly run, to expose read-only tools. nil when there is
 // no kit or for a custom AGENT_CMD.
 func RunKit(cli string, o Options, getenv func(string) string) (*Injection, error) {
 	if len(KitMCP) == 0 || cli == "custom" {
 		return nil, nil
 	}
 	useMCP, skillNames := KitChoice()
-	var skills []string
+	var external map[string]config.MCPServer
+	if !o.ReadOnly && (Kind(cli) == "claude" || Kind(cli) == "codex") {
+		var err error
+		external, err = config.MCPServers()
+		if err != nil {
+			return nil, err
+		}
+	}
+	settings, err := filepath.Abs(config.UserFile())
+	if err != nil {
+		return nil, err
+	}
+	servers := make(map[string]MCPServer)
+	for name, server := range external {
+		if server.Enabled && (server.Tools == nil || (len(server.Tools) > 0 && (Kind(cli) == "codex" || server.URL == "" || Kind(cli) == "claude"))) {
+			if server.URL != "" && (server.Tools == nil || Kind(cli) != "claude") {
+				servers[name] = MCPServer{URL: server.URL, Tools: server.Tools}
+				continue
+			}
+			args := append(slices.Clone(KitMCP[1:]), "--external", name)
+			servers[name] = MCPServer{Command: KitMCP[0], Args: args, Tools: server.Tools, Env: map[string]string{"SMITHY_CONFIG": settings}}
+		}
+	}
+	var dirs []string
 	for _, n := range skillNames {
-		if p, ok := FindSkill(n); ok {
-			skills = append(skills, filepath.Dir(p))
+		if p, ok := skills.FindSkill(n); ok {
+			dirs = append(dirs, filepath.Dir(p))
 		}
 	}
 	guard := ""
 	if KitGuard != nil && Kind(cli) == "claude" {
 		guard = KitGuard(KitMCP[0])
 	}
-	if !useMCP && len(skills) == 0 && guard == "" {
+	if !useMCP && len(servers) == 0 && len(dirs) == 0 && guard == "" {
 		return nil, nil
 	}
 	args := slices.Clone(KitMCP[1:])
 	if o.ReadOnly {
 		args = append(args, "--readonly")
 	}
-	env := map[string]string{}
+	env := map[string]string{"SMITHY_CONFIG": settings}
 	if batch, id := cardOf(o.Log, o.Cwd); batch != "" {
 		env["SMITHY_MCP_CARD"] = batch + "/" + id
+	}
+	if k := getenv("SMITHY_SESSION_KEY"); k != "" && !o.ReadOnly {
+		env["SMITHY_SESSION"], env["SMITHY_SESSION_KEY"] = getenv("SMITHY_SESSION"), k
 	}
 	dir := ""
 	if o.Log != "" {
@@ -394,9 +436,9 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 		}
 		dir = d
 	}
-	k := Kit{Skills: skills}
+	k := Kit{Skills: dirs, MCP: servers}
 	if useMCP {
-		k.MCP = map[string]MCPServer{"smithy": {Command: KitMCP[0], Args: args, Env: env}}
+		k.MCP["smithy"] = MCPServer{Command: KitMCP[0], Args: args, Env: env}
 	}
 	k.Settings = guard
 	in, err := Inject(cli, k, dir, PoolGetenv(o, getenv))

@@ -1,10 +1,18 @@
 import type { ComponentChildren } from "preact";
+import { lazy, Suspense } from "preact/compat";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { I, toolIcon } from "../../components/icons";
 import { prose, agentName, argLine, initials, type Dec, type Item, type Sess, type Tool } from "../../lib/store";
 import { Md } from "../../components/md";
-import { Decision, St } from "../../components/ui";
+import { St } from "../../components/ui";
 import type { Detail } from "../../lib/detail";
+
+// The question card loads on the first question, off the first-load budget (ADR 0011).
+const Card = lazy(() => import("../../components/decision"));
+const Decision = ({ d }: { d: Dec }) => <Suspense fallback={null}><Card d={d} /></Suspense>;
+const ShellBlock = lazy(() => import("./shellblock"));
+const Mark = lazy(() => import("../../components/marks"));
+const Av = ({ agent }: { agent: string }) => <div class="av" aria-hidden="true"><Suspense fallback={initials(agent)}><Mark agent={agent} /></Suspense></div>;
 
 const cost = (s: Sess) => (s.usage?.cost_usd != null ? " · $" + s.usage.cost_usd.toFixed(2) : "");
 
@@ -63,9 +71,13 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
         {items.map((it, k) =>
           it.kind === "you" ? (
             <div class="you">{it.text}</div>
+          ) : it.kind === "note" ? (
+            <p class="note-line t3" role="note">{it.text}</p>
+          ) : it.kind === "shell" ? (
+            <Suspense fallback={null}><ShellBlock x={it.x} /></Suspense>
           ) : (
             <div class="agent">
-              <div class="av" aria-hidden="true">{initials(s.agent)}</div>
+              <Av agent={s.agent} />
               <div class="body">
                 {k === first && who}
                 {it.parts.map((p) =>
@@ -78,13 +90,13 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
         {extra}
         {loose.map((d) => (
           <div class="agent">
-            <div class="av" aria-hidden="true">{initials(s.agent)}</div>
+            <Av agent={s.agent} />
             <div class="body"><Decision d={d} /></div>
           </div>
         ))}
         {s.status === "working" && !loose.length && (
           <div class="agent">
-            <div class="av" aria-hidden="true">{initials(s.agent)}</div>
+            <Av agent={s.agent} />
             <div class="body"><span class="thinking"><St s="working" /></span></div>
           </div>
         )}

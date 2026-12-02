@@ -19,6 +19,8 @@ type claudeStream struct {
 	pending map[string]pendingTool
 	result  string
 	usage   *usage.Usage
+	prompt  int64
+	init    *claudeInit
 	now     func() time.Time
 }
 
@@ -51,15 +53,31 @@ func (c *claudeStream) line(l []byte, e Emit) bool {
 	}
 	var ev struct {
 		Type    string `json:"type"`
+		Subtype string `json:"subtype"`
 		Message struct {
 			Content []streamBlock `json:"content"`
+			Usage   *struct {
+				Input      int64 `json:"input_tokens"`
+				CacheRead  int64 `json:"cache_read_input_tokens"`
+				CacheWrite int64 `json:"cache_creation_input_tokens"`
+			} `json:"usage"`
 		} `json:"message"`
 	}
 	if json.Unmarshal(l, &ev) != nil || ev.Type == "" {
 		return false
 	}
 	switch ev.Type {
+	case "system":
+		if ev.Subtype == "init" {
+			var in claudeInit
+			if json.Unmarshal(l, &in) == nil {
+				c.init = &in
+			}
+		}
 	case "assistant":
+		if u := ev.Message.Usage; u != nil {
+			c.prompt = u.Input + u.CacheRead + u.CacheWrite
+		}
 		for _, b := range ev.Message.Content {
 			switch b.Type {
 			case "text":
@@ -85,6 +103,7 @@ func (c *claudeStream) line(l []byte, e Emit) bool {
 		}
 	case "result":
 		if u, text, ok := usage.FromClaude(l); ok {
+			u.Context = c.prompt
 			c.result, c.usage = text, &u
 		}
 	}

@@ -4,9 +4,216 @@ One version for the whole repo, tagged `vX.Y.Z` (semver). Every change to a skil
 **Unreleased** first and moves into a version when it is tagged. Each version opens with short,
 plain notes for people (`### Highlights`, `### New`, `### Fixed`): what changed for them, in a
 sentence each. The technical bullets go under `### Details`. The GitHub release shows only the
+
+- daemon: `PUT /v1/sessions/{id}/archive` (`{"archived":bool}`) appends a `session_archive` event; `api.Session.Archived` carries it. The chat's context source prefers a measured turn over an older estimate, and a `session_context` estimate after it (compaction) wins.
 part above `### Details`.
 
 ## Unreleased
+
+### Highlights
+
+- Workflows and schedules: build a flow of steps (commands, agents, judges, loops, GitHub, your yes) and run it with one click or `/run`, or let a schedule start it on a cron line, a webhook, a GitHub event or a file change.
+- A new chat layout: an agents panel (optional session tabs), a sidebar with context, spend and linked PRs, folded tool calls, question cards and shell command blocks.
+- `/goal` keeps a session working until the goal is met, and `/refine` turns a rough prompt into a structured one.
+- Each session shows its PRs and issues live, and sessions can start and message each other.
+- Chat apps get a notifications channel and a chat channel where a message starts a session.
+- `/usage` shows tokens and cost per session, day, week and agent; `~/.smithy/prompt.md` replaces the agents' system prompt.
+- Four more themes, each a whole palette: moss, dune, dusk and rose.
+- The TUI has a new flat look: your messages and the input sit on colored bands with an accent rail, panels open with a shade and a short spring, and every theme's palette drives the accents.
+
+### New
+
+- `/usage` has a lifetime view, in the TUI and on the web Agents page: total tokens, spend, peak day, days used, streaks and first use, a heatmap of the last year by day, and the last 7 days as a table.
+
+- `/compact` summarizes older context in the current session. Turn on automatic compaction in `/config` to summarize at 90% of the model’s context window by default. The full conversation stays available.
+- `/context` shows model window, usage, and estimated context breakdown where available. Turn on the context breakdown in the chat sidebar settings to keep it visible.
+- The chat composer shows context use and the last turn’s cache hit rate on the right of its chip row, e.g. `28% ctx · cache 13% · ~5m`; parts that are not known are left out. The model picker shows known context limits.
+- Archive sessions: `x` in the agents panel archives the selected session and `v` lists the archived ones, where `x` brings one back. Archived sessions stay in the store and leave the lists.
+- The sidebar lists the open session's parent and sub-sessions as a small tree with each one's status and harness; click one to open it.
+
+- Explicit ACP runs can use Smithy MCP tools and enabled external servers. Claude Code can filter tools from HTTPS servers that work without sign-in.
+
+- In `/mcps`, press `t` to allow individual external tools in Codex and local MCP tools in Claude Code, allow all tools, or turn them all off.
+
+- `/tools` toggles individual Smithy MCP tools. `/mcps` manages external stdio and HTTPS servers for Codex and Claude Code.
+
+- Open child and parent conversations from the chat sidebar, or open any known session with `/sessions <id>`.
+
+- The new-session `/model` picker groups every ready agent in one searchable list.
+
+- Open `/queue` or click the queued-message count to reorder, edit, delete or clear pending messages in the current session.
+
+- /config: enter on a setting with fixed values (enums, booleans, themes, agents) opens an inline picker, comma lists such as notify.kinds open checkboxes and free text gets an inline field; nothing goes through `/set` any more. Advanced settings sit under topic headings with labels that read on their own, and `f` fills the screen with a detail pane.
+- TUI: every list wraps from the last row to the first and back; the footer's `ctrl+k palette` and mode chips, the header's tend and state chips and the composer's agent, model and effort chips act on a click.
+- `/config` opens every setting in one modal: grouped, filtered as you type, ←→ changes a value, with what the focused setting does and its default.
+- `/usage` is a dashboard: headline numbers, spend (or tokens) per day for 30 days, the split by agent and model with bars, and the token mix. Runs from before agents were recorded read "earlier runs, agent not recorded" instead of "unknown", in the web too.
+- opencode sessions show one answer with their tool calls as tool rows, instead of the reply twice with its raw banner lines.
+- The sidebar no longer shows GitHub's raw rate-limit error: links pause for 15 minutes and say when they retry.
+- The empty chat opens on a home with the repo's state and your recent sessions (1-5 opens one), two panels when wide and one when narrow. Session tabs are now a setting ("Show agent tabs", off): without them an agents chip in the header opens the agents panel.
+- `/config` shows about 20 settings by name (Theme, Sidebar, Effort, Tend, Serve…), booleans as on/off, and the rest under Advanced; tab titles are short and scroll with « » when they overflow.
+- A question waiting on you opens as a Questions panel above the input, each option with its description; the transcript keeps "Asked 1 question" and your answer.
+
+- Workflows: steps run a command, ask an agent (yes/no, a choice or JSON), branch, set variables, pick JSON fields, loop, ask you, notify you, call another workflow, make HTTP calls with stored keys, run in parallel, wait, work with GitHub and files in allowed folders, start a chat session, smelt or warden, fan out an agent per item, judge work against criteria and repeat until a check passes. Every step can retry, time out, skip or recover. Steps that change things need the workflow's `allow_write`; opening or merging a PR and starting warden need your yes first.
+- Schedules start a workflow on a cron line, a webhook, a GitHub event (a Dependabot alert, a red PR, a labeled issue) or a file change. `smithy workflow`, `smithy schedule`, `/workflows`, `/schedules`, `/run` and the web's Workflows and Schedules pages run them, show a run live, edit them with validation and show each step of past runs. `smithy workflow example` adds a daily Dependabot check, a repo health report, a webhook reply and `ship-a-fix` (an agent fixes, tests loop until green, a judge reviews, you approve, the PR opens).
+- The chat has optional tabs for this folder's sessions (`ui.agent_tabs`, off by default; an `agents N` chip in the header opens the agents panel instead) with `+` for a new one, a right sidebar on wide terminals (`/sidebar`) with the title, context used, spend and linked PRs, tool calls and thoughts folded into one line such as "+ 2 commands, 1 thought", an agent · model · time · tok/s line under each answer, and answered questions kept as a short Q → A.
+- An agent's question opens as a card in the TUI and the web: numbered options, your own answer under Other, and several picks when the agent asks for them. Slack, Discord and Telegram ask for several picks with a menu or toggles, and you can answer any question in your own words by replying to its message.
+- A `!cmd` shows as its own block: the command, ok or exit N, how long it took, and the output folded after 20 lines.
+- Each session shows its linked PRs (state, checks, review, mergeable, lines changed) and the Linear and GitHub issues it names, live: in the TUI's agents panel, the sidebar and `/links`, the web's session panel and the Agents page.
+- `/goal <text>` pins a goal on a session: the daemon keeps it going until the agent reports it met with evidence, asks you, or hits `session.goal_max_turns` or `session.goal_max_cost`.
+- New `refine` skill: `/refine <rough prompt>` asks the few questions that matter and hands back a structured prompt to copy or start a session with.
+- Sessions can message each other: a session can start a child, and parent, children and siblings in one project send notes. The TUI and web show the tree and the notes.
+- Chat apps get two places each: a notifications channel for alerts and a chat channel where a new message starts a session in its own thread or topic. `/channels test` and the web settings send a test message to both.
+- `/usage` in the TUI and the web: tokens in, out and cached, and cost, for this session, today, the last 7 days and all time, per agent and model.
+- The agents' system prompt is an editable file: write `~/.smithy/prompt.md` to replace the default; `/prompt` and the web settings show whether it is active.
+- `/effort` works before any session (it sets `agent.effort`) and completes the levels the agent takes, in the TUI and the web.
+- `/doctor` opens a modal: problems with their fix first, then things worth a look, then what is fine.
+- `/board` in the TUI shows your task files by status, like the web Board.
+- The chat survives a terminal restart where the terminal supports it, and `smithy chat --session <id>` opens a session directly.
+- Four more color themes, moss, dune, dusk and rose, and every theme is a whole palette, not only an accent.
+- The `/` menu lists commands first, then skills with their own mark, and matches descriptions too. The chat header shows the tend mode and how many PRs it tends; `/tend`, `/serve`, the theme and effort pickers change with left/right.
+- A vague product idea ("make me a landing page") starts with a brainstorm, questions, a spec and tasks before any build, and smithy offers the design skills you have installed.
+- Workflows get a `code` step: a few lines of JavaScript shape earlier steps' output (filter, map, pick) in the same sandbox as code mode, and later steps use the result. `smithy workflow example` adds `stale-prs`, which uses one.
+
+- `/context` splits the prompt into system prompt, built-in tools, MCP tools, skills, memory files and messages, with tokens and share of the window, free space and the autocompact buffer, on a one-colour bar where the largest category stands out.
+- The chat sidebar has a changes block: the session folder's branch, uncommitted lines, the branch's PR with its checks and your other open PRs; a click opens a PR.
+- The home screen's "Pick up where you left off" lists the sessions you used last, this project's first, and its age is the last activity rather than the start; other projects fill the rest, marked with their name.
+- Web: the composer shows `12% ctx · cache 85%` on the right, the side panel leads with the session's parent and sub-sessions, a context block (one accent bar, used of window, cache, spent) and a branch block (uncommitted lines, the branch's PR, up to three of your other open PRs), and `/context` opens the per-category breakdown. Sessions can be archived from the sidebar and viewed behind an `Archived` toggle; the new-session page lists recent sessions by last activity, this project's first.
+
+### Fixed
+
+- The chat follows your terminal: a light background gets the light palette and a 16-colour terminal gets its own colours instead of hex rounded to navy.
+- Muted and dim text in every theme now meets WCAG contrast (4.5:1 for text, 3:1 for marks) on every panel background, light and dark.
+- The `ui.context_breakdown` setting is gone: the sidebar shows one context bar, and the split lives in `/context`.
+- The chat's context figures are right: the window comes from models.dev (OpenRouter as fallback) for any model, so opencode's free models no longer show "window unknown"; a multi-tool turn counts only its last prompt, not every step plus output; opencode's 0 cache reads show as 0%.
+- Frontend-only pull requests run the web checks and the Go tests for the embedded UI.
+- The chat spinners in the top bar and before "working" sit at letter height and visibly turn; `/exit` quits like `/quit`.
+
+- Go CI runs both race suites with less shutdown delay and reuses the dedicated vet and lint checks.
+
+- The web CI check accounts for commands that are available only in the terminal or the browser.
+
+- Go checks reuse compiled packages from previous runs, and Go and cross-platform checks reuse the built web UI when its inputs stay the same.
+- The composer, sidebar and `/context` show the same context figure: an estimate fetched for a session no longer replaces its measured use. The footer no longer shows an unlabelled token count, the sidebar bar shows any use above zero, and `/context` is a tidy two-column panel that shows `—` for unknown parts.
+
+- Codex chat shows the final reply and keeps CLI diagnostics out of the conversation. Previously recorded Codex logs are cleaned on replay.
+
+- The TUI labels estimated tokens per second as an average over the turn.
+
+- Codex chat can start in folders outside a Git repository while preserving Codex project trust.
+- The working indicator uses a shorter version of the header’s rotating dots.
+
+- Codex starts with Smithy’s isolated configuration on current CLI versions.
+
+- `/model` lists Codex and Grok models from their local CLIs and explains how to enter a model ID manually when discovery fails.
+- Antigravity’s mode fallback appears in `/log` instead of in the agent’s answer.
+
+- The chat’s working indicator pulses at text height.
+
+- An opencode turn that stops on its free usage limit now says so ("Free usage limit reached... retry in ~9h 41m") instead of "smithy agent: exit status 1", and the account counts as limited.
+- opencode sessions work again with agent.effort set: an agent without an effort flag ignores the setting quietly, a failed turn shows the agent's own error (such as a usage limit) instead of the first stderr line, and the error no longer reads "smithy agent: smithy agent:".
+
+- TUI: the sidebar ends on the input band's last row instead of running to the footer.
+- Images pasted in the web chat are kept under `~/.smithy/pastes` and removed when the daemon stops; folders left by a crash are cleared after a day.
+- The daemon waits for its background loops before it closes its store on shutdown.
+- A secret request the daemon cannot record is denied at once instead of leaving the agent waiting until it times out.
+- The TUI no longer crashes when you browse or add a project without a running daemon.
+- A daemon that stops answering no longer freezes the TUI: each call gives up after two minutes, and requests from smithy's API client after five.
+- `smithy serve` waits for its last cycle (up to about 2.5 minutes) and notification sends before it stops, and a Discord button ack stops when the gateway closes.
+- A crash while sending notifications is now reported with its stack instead of hidden.
+- `smithy doctor --fix` reads its answers from one reader per run.
+- `smithy wait` stops on ctrl+c, even during a timer, with exit code 130.
+- Pricing a model no longer blocks other callers for up to 10 seconds while the daily price list downloads.
+- With `ui.agent_tabs` on, session tabs work: `ctrl+n` and `ctrl+p` or a click switch tabs, `+` starts a new session, and the open tab is bold and underlined.
+- An answered question stays in the session that asked it; a new session or another one no longer shows it, and a batch's questions stay out of every transcript.
+- The `/` menu floats over the transcript, at most eight rows, instead of pushing it up.
+- Messages sent during a turn wait in a queue under the input and go out in order when it ends; `↑` edits or drops the next one, and `esc` interrupts the turn.
+- Text can be selected and copied: `ctrl+s` hands the mouse to the terminal, or shift+drag.
+- Links take any URL (`/links add <url>`) and can be removed (`/links rm <n|url>`, `x` in `/links`, `×` in the sidebar); a PR or issue URL mentioned in a session links itself, a click opens a link, `c` copies it, and a PR going red, green, merged or closed posts one line.
+- The web `/theme` lists and accepts all seven themes, and the guide marks `/decisions` and `/bench` as web only; in the TUI `/agents` is an alias of `/sessions` and `/settings` of `/config`.
+- The agents' system prompt is shorter and direct, and no longer names the CLI underneath.
+- A settings command's usage line names only that command, and enter on a command that needs arguments fills it in instead of running it bare. A bare `/set` opens the settings list in the palette.
+- `/model ` lists the current agent's models as you type, like `/effort ` lists its levels.
+- The ctrl+k palette lists every setting, found by key or meaning (typing "sett" finds them), and left/right step an enum or on/off setting such as `chat.mode` or `ui.theme`.
+- Esc on a view opened from a list (a workflow's steps, a board file) closes them all, backspace goes back one level, and `/` on a list goes to the input, so typed text never runs a list's shortcuts.
+- The `GOAL MET:` line an agent ends a goal turn with is hidden in the TUI and web; the "goal met" line stays.
+- The status line names workflow runs and events in words ("workflow repo-health running") instead of raw event names.
+- The agents reply in the language of your latest message.
+- `smithy workflow --help` and other help tables keep their description column when a line wraps.
+- ctrl+k and ctrl+l redraw the whole TUI, so clearing the terminal no longer leaves a dimmed screen.
+- A `!cmd` run is part of the session: the TUI, the web and a reopened `smithy chat --session` all show it. A run keeps its first and last 250 lines (64 KiB in all) with one `… N lines cut …` line between them, so errors printed last still show, and folds to 20 lines with "N more lines".
+- `smithy tui` is gone: run `smithy stats`. The `tui.reduce_motion` setting is now `ui.reduce_motion`; a saved `tui.reduce_motion` still works.
+- Web: the running mark is the braille spinner at text height and actually turns (still under reduced motion), and every theme's muted text now clears 4.5:1 in light and dark.
+
+### Details
+
+- web: the conversation and composer load with the first session view instead of the first page (first load 34.5 → 32.0 KB gzip); `npm run budget` prints two decimals and the byte counts.
+- brand: the smithy mark is a forge flame instead of the anvil: one solid shape with a side lick and one inner tongue, in the accent colour. It is in the web sidebar, compact rail, splash, favicon (own 16px grid, edge to edge, no tile, lighter ember under a dark browser theme), PWA icons and design mock, and the TUI welcome and splash draw it in pixels (accent body, strong-tone tongue, clear in 16 colours). The service worker cache moves to `smithy-shell-v3`.
+- web: the sidebar and side-panel toggles are a mirrored pair at the outer ends of the header (`⌥[`, `⌥]`, also in ⌘K → Layout), both remembered per browser; the sidebar layout (compact/full) moves from the footer to Settings → Appearance and ⌘K.
+- web: toasts use Sephiro's ToastViewport (sonner), loaded with the first toast: stacked bottom-right, lifted above the composer so the send button stays clear, 5s with Undo. Its shared `preact/compat` exports land in the first load: budget 33 → 34.5 KB gzip (measured 34.3).
+- web: the view object is stable per location again, so the sessions sheet and side sheets on phones open instead of closing on the next render.
+- web: the smithy mark is a flat anvil (horn, face with heel, stepped waist, split feet) instead of the goblet-like shape, in the sidebar, splash, favicon (own 16px grid) and the PWA icons; the service worker cache moves to `smithy-shell-v2` so browsers pick up the new icons.
+- web: a session row's Archive is an icon button (tooltip, aria-label with the title, hover state) shown on hover or focus in place of the age, always on touch; archiving shows an "Archived · Undo" toast for 5s.
+- daemon: `GET /v1/usage/life` (`events.LifeReport`): lifetime tokens, runs, cost (recorded, plus unrecorded runs priced through `apiloop.Cost` by model family, flagged `estimated`), days used, first day, peak day, current and longest streak, a 53-week `series` starting on a Sunday (per local day: runs, sessions, token split, cost, level 1-4 by quartile of active days) and the last 7 days. `events.LifeLog` reads `events.jsonl` and `.1` once and then only appended lines, keeps its sums across a rotation and starts over when the timezone changes. Web: `features/lifetime` is its own chunk; first-load JS and CSS are unchanged.
+
+- web: pages that are still loading show a skeleton shaped like the page after 150ms instead of "Reading the …" text; it shimmers only when motion is allowed.
+- web: the right side panel folds away from a header button or `⌥P`, remembered per browser; under 1280px it stays a sheet.
+- web: compact sidebar by default: a slim icon rail for the pages beside New session and one-line session rows grouped Running / Recent; Settings → Sidebar (or the footer button) switches to the full layout, kept per browser. Only the session list scrolls.
+- web: one content width (`--w-content`, 1280px) for chat and every page, the Board included; chat prose stays at 76ch, the Board's columns scroll sideways when they do not fit.
+- web: chat avatars show the harness's mark (Claude, Codex, opencode, Antigravity, Copilot, Grok, Cursor) in monochrome `currentColor`, loaded as a lazy chunk; other harnesses keep the two-letter badge. Sources and licenses in `docs/design/web.md`.
+- daemon: agy's "--mode auto is not available" warning (also colored or glued to the reply) leaves the reply and becomes a `session_notice` event, a muted line in the web and TUI chat; that session's later turns run agy without `--mode auto` (`AGENT_AGY_MODE=default`).
+- web: the Tend panel header is an Off · Watch · Fix control that sets `tend.daemon` (each with a plain tooltip); the empty state reads "No open PRs to tend."
+- web: routing reads wouter's hash location (`wouter-preact/use-hash-location`), replacing the hand router; every `#/...` link keeps working. Page-to-page navigation crossfades only the main column in a view transition; opening or switching a session is instant with a 100ms fade of the message list; the sidebar never animates (nothing under reduced motion). First-load budget 31 → 33 KB gzip.
+- Web: the sidebar's New session button is taller (44px) with larger text.
+- daemon: claude sessions keep the stream's `system/init` (tools, skills, plugins, memory paths) and fill `ContextReport.Parts` (estimated per category from tool counts, SKILL.md frontmatter and CLAUDE.md files with their `@` imports, balanced to the measured prompt by `usage.Balance`) and `Reserved`; `session_changes` events (`api.SessionChanges`) carry each session's branch, `git diff HEAD --numstat` totals and `gh pr list` state, polled by `Changes` (git 20 s, gh 2 min or after a turn).
+- `internal/limits` replaces the hardcoded context-window table: models.dev `api.json` (`limit.context`/`limit.output`, by provider and model id; claude aliases resolve to the family's newest model) with OpenRouter's `context_length` as fallback, both cached a day in `<home>/cache` through `internal/feed`, which the price feed now shares; unknown everywhere is 0. `usage.Usage.Context` (`context_tokens`) is the last model call's prompt (claude: the last `assistant` message usage; opencode: the last `step_finish`; API loop: the last reply) and feeds the composer, the sidebar and `/context`.
+- CI routes PRs with changes confined to `web/` to the harness tests for the embedded UI and daemon. The web job also runs when the TUI command list it tests changes.
+- TUI: `kit.UniGlyphs.Spin` is `| / - \` (was braille) and the chat loader row uses `Theme.Spinner`, so the top bar and the loader share one glyph set; `/exit` routes to the `/quit` handler and is listed in the / menu.
+
+- Go CI sets `GORACE=atexit_sleep_ms=0` and avoids repeating vet and lint after the dedicated steps.
+
+- The web command parity tests recognize commands currently available on only one surface and continue to check shared commands.
+
+- The Go CI job keeps separate download and compiler caches. New runs restore the latest compiler snapshot for the same Go version and runner platform and save newly compiled packages.
+
+- CI keys the embedded web UI cache on web inputs, the Node major version and runner platform. Both build jobs skip Node setup, package installation and bundling on an exact cache hit.
+
+- Session compaction stores a continuation summary separately from the transcript. `session.auto_compact_percent` uses the active model’s window, preferring context limits from cached model catalogs. Cache hit rates use provider-reported input counts across the turn, and countdowns use observed requests and supported provider retention policies.
+
+- MCP tool settings apply to both listing and dispatch. External servers are added disabled and loaded from user configuration for supported CLI runs.
+
+- The chat sidebar links recorded parent and child sessions and shows their state.
+
+- The TUI loads model catalogs concurrently and keeps each row attached to its agent. Codex chat skips the Git directory requirement while leaving project trust checks enabled.
+
+- Model discovery uses Codex app-server `model/list` and Grok’s native `models` command, with ACP as a Grok fallback.
+
+- TUI: the queue panel holds the active session’s pending sends until it closes, and the working lane uses a compact pulse.
+
+- opencode `--format json` error events: the stream parser appends `retryAfterMs` as "retry in ~Xh Ym" to `error.message`; `pool.Detect` reads the JSON event (not only the plain "Error:" line) and uses `retryAfterMs` as the reset.
+- TUI: the / popup loses its accent bar; modals open and close without the entrance spring (the web keeps its motion); headings carry no rules.
+- TUI: the demo commands `/ask`, `/answer` and `/welcome` are gone (`smithy welcome` still walks the first run), and so is `/prompt` (the web settings show the prompt file); `notify.style` is an enum of emoji and plain.
+- The daemon runs opencode with `--format json` (`AGENT_ARGS`) and reads it like claude's stream (`opencode_stream.go`): text parts, finished tool calls as `session_tool` events, step tokens and cost as usage; the reply is the text parts. The TUI adopts streamed parts as the agent's answer when the final message matches them.
+- Links: a GitHub rate-limit error pauses GitHub calls for 15 minutes (`Linker.limited`), keeps the last PRs and GitHub issues, and reports `links paused: GitHub rate limit, retry HH:MM`.
+- TUI "Slab" design (docs/design/tui.md, docs/design/web.md): flat surfaces, square corners, no box frames; header as an accent block, tabs as chips with a braille spinner on running sessions, user messages on the raised tier behind a `▌` rail, tool rows `▪ Name arg … ✓ stat`, shell blocks on the raised tier with a `$` chip, the composer on the focus tier with agent/model/effort chips, key chips in the footer, a raised sidebar with a flat context meter and `ci ✓/✗/⠹` badges. Status glyphs are squares (`▪ ▫`) everywhere; circles are gone (kit glyphs `On/Half/Off`, `Theme.Spinner`).
+- Modals (`floatBox`, `/config`, `/usage`) lose the border: accent edge or title bar, rows on the raised tier, the selection on the focus tier behind an accent rail, the footer on the overlay tier, a one-cell offset shade (`Theme.Shade`) and a dimmer backdrop. Group headings render in sentence case.
+- Motion uses one harmonica spring: a modal rises into place as it opens, a changed `/config` value settles, `/usage` bars grow in; `ui.reduce_motion` turns it off.
+- `events.Report` adds `month` and `days` (the last 30 local days: runs, tokens, cost) for the `/usage` chart.
+- daemon: a decision carries the `session` that asked (`POST /v1/asks` takes `session`; smithy mcp's ask tool sends `SMITHY_SESSION`) and its `decision_asked` event is that session's. Links: `POST /v1/sessions/{id}/links` takes any http(s) URL (generic ones land in `urls` with host and title), `DELETE /v1/sessions/{id}/links?ref=` removes one (a `session_unlink` event; a found link stays hidden), and PR, GitHub issue and Linear issue URLs in a session's messages link themselves.
+- workflow: `internal/workflow` with its own cron parser; steps run, agent, if, switch, set, json, foreach, ask, notify, call, judge, loop, session, smelt, warden, http, parallel, wait, github, file and agent `items` fan-out; per-step when, timeout, retry, on_error; templates `{{steps.x.output}}`, `{{vars.y}}`, `{{inputs.z}}`, `{{env.Z}}` and `{{secret.name}}` (redacted, none in run commands); http only to `guard.fetch_allow` hosts; github runs gh by argv; pr, merge and warden validated to need a `when` on an earlier ask's yes. Workflows in `~/.smithy/workflows`, schedules in `schedules/` with the enable pinned (sha256) to the schedule file plus its workflow's call tree, runs in `runs/<name>/`, 50 kept; older files with `schedule`/`webhook` are migrated to a schedule.
+- daemon: ticks schedules every minute (cron, `gh`-polled GitHub events every 5 min, file watches); `/v1/workflows` (list, detail with the live run, PUT, validate, run with inputs), `/v1/schedules` (list, add, detail, enable, disable, delete; writes local-only) and the token-checked, loopback-only `POST /v1/hooks/schedules/{name}`; notify steps are `workflow_note` events sent to connectors as kind `workflow`. Docs in `docs/workflows.md`.
+- Session links: `GET/POST /v1/sessions/{id}/links` and `GET /v1/links?dir=`, polled per session with backoff (1m doubling to 10m) and pushed as `session_links` events; GitHub through gh or the token API, Linear through the stored key, never an MCP connector. `smithy daemon --demo` links canned work offline.
+- Session bus: `Session.parent`, `session_mail` events, `POST /v1/bus/start|send`, `GET /v1/bus/inbox`, `GET /v1/sessions/{id}/mail`, keyed per session by `SMITHY_SESSION_KEY` (memory only); `smithy mcp` adds `send`, `inbox` and `start_session` when the key is set. Messages reach the agent framed as data.
+- Decisions carry `multi` and `other`; `/v1/asks` takes `multi` and free text for every non-guard question; the MCP `ask` tool gains `multi`. The TUI's decision strip is replaced by the question card (`overlayAsk`).
+- Usage events carry `agent`, `model` and `session`; `events.Tally` sums them; `GET /v1/usage?session=`. Daemon sessions' `smithy agent` turns run with `SMITHY_EVENTS=off`, so nothing is counted twice.
+- Shell: `daemon.RunShell` keeps stdout and stderr apart and times the run; `POST /v1/sessions/{id}/shell` adds `lines` and `took_ms`; the web block is lazy-loaded.
+- Connectors: `connect.<telegram|slack|discord>.notify` and `.chat`; the old `notify.telegram.chat`, `connect.slack.channel` and `connect.discord.channel` still set the notifications channel. `POST /v1/connect/test`. Chat-mode sessions start only for users in `connect.<name>.users`.
+- Themes: palettes in `internal/tui/kit/theme.go` (`Themes`); `web/src/theme/temper.css` maps the same hex onto Sephiro's tokens and a test checks they match. 256-color terminals get the nearest colors; 16-color terminals keep steel's tiers with the theme's accent.
+- Terminal resume: the chat sets bubbletea's `ProgramResume` (OSC 7577) with its server and `--session <id>` and drops it on quit.
+- Packages (ADR 0016, no behaviour change): `internal/api` holds the daemon's wire types and `Client`; `internal/agents` splits into `agents`, `agents/sandbox` and `agents/skills`; `internal/tui` into `kit`, `stats` and `chat`.
+- CI: `check` runs as `go` and `web` on 2 vCPU runners; Markdown- or `docs/`-only changes skip the Go tests, `web` runs only when `web/` changes, drafts run nothing, and `build`, `demo` and `windows-launcher` run only for pull requests into and pushes to `main`. Dependabot opens weekly grouped PRs for Go modules, `web/` packages and GitHub Actions, majors on their own.
+- deps: go 1.27.4, bubbletea v2.2.0, openai-go v3.108.0, wazero v1.11.0 (held below v1.12 until fastschema/qjs#50 lands); preact 11.2.0, typescript 7.0.2, vite 8.4.0, vitest 5.1.2, playwright 1.65.1 (first load 29.8 KB gzip, budget 31 KB); actions checkout, setup-go, setup-node v7, cache v6, upload-artifact v7, attest-build-provenance v4, golangci-lint-action v9.
+- chat: the home list `recent()` sorts by `chatSession.active` (from the new `api.Session.Active`, the last `session_message` or the start, rebuilt from the event log so older sessions get one; unlike `Updated` a restart's interrupted-turn status does not move it), puts this folder's sessions first and fills to five from other projects, whose row meta carries the project name.
+- web: `fold` keeps `session_archive`, `session_changes`, `session_cache` and `session_context`, and `Sess.active` from the last message; `lib/context.ts` is the one context source (store `ctx` + the window from `GET /v1/sessions/{id}/context`) for composer, side panel and `/context`; `lib/ctxparts.ts` mirrors `usage.Balance`. `web/src/contrast.test.ts` checks text 4.5:1 and accent/signals 3:1 on every surface tier for all 14 theme/mode pairs; muted text synced to `theme.go`. oxlint 1.96.0, playwright 1.65.2.
 
 ## v0.25.0 — 2026-11-26
 

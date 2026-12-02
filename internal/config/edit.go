@@ -19,21 +19,22 @@ var enums = map[string][]string{
 	"auto.mode":      {"labeled", "all"},
 	"auto.sandbox":   {"off", "native"},
 	"tend.daemon":    {"off", "watch", "fix"},
-	"ui.theme":       {"steel", "frost", "plum"},
+	"notify.style":   {"emoji", "plain"},
+	"ui.theme":       {"steel", "frost", "plum", "moss", "dune", "dusk", "rose"},
 }
 
-var bools = map[string]bool{"auto.paused": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "tui.reduce_motion": true, "ui.splash": true, "board.linear_sync": true}
+var bools = map[string]bool{"auto.paused": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true}
 
 var numbers = map[string]bool{"warden.max": true, "warden.stuck_minutes": true, "ask.timeout": true, "agent.timeout": true,
 	"watch.every": true, "watch.max": true, "decide.timeout": true, "auto.max_per_day": true, "auto.every": true, "auto.session_hours": true,
-	"auto.max_cost_per_day": true}
+	"auto.max_cost_per_day": true, "session.goal_max_turns": true, "session.goal_max_cost": true, "session.auto_compact_percent": true}
 
 // decimals are read with ParseFloat; the other numbers with Atoi.
-var decimals = map[string]bool{"auto.max_cost_per_day": true, "watch.every": true, "watch.max": true, "auto.session_hours": true,
+var decimals = map[string]bool{"auto.max_cost_per_day": true, "session.goal_max_cost": true, "watch.every": true, "watch.max": true, "auto.session_hours": true,
 	"warden.stuck_minutes": true, "agent.timeout": true, "ask.timeout": true}
 
 // atLeastOne are whole numbers the code rejects below 1.
-var atLeastOne = map[string]bool{"warden.max": true, "auto.every": true}
+var atLeastOne = map[string]bool{"warden.max": true, "auto.every": true, "session.auto_compact_percent": true}
 
 var lists = map[string]bool{"route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
 	"linear.team": true, "linear.project": true, "linear.states": true}
@@ -83,6 +84,11 @@ func typed(key, value string) (string, error) {
 		}
 		return "", fmt.Errorf("%s must be one of %s, got %q", key, strings.Join(opts, ", "), value)
 	case "number":
+		if key == "session.auto_compact_percent" {
+			if n, err := strconv.Atoi(v); err != nil || n < 1 || n > 99 {
+				return "", fmt.Errorf("%s must be a whole number from 1 to 99, got %q", key, value)
+			}
+		}
 		if decimals[key] {
 			if f, err := strconv.ParseFloat(v, 64); err != nil || f < 0 || math.IsNaN(f) || math.IsInf(f, 0) {
 				return "", fmt.Errorf("%s must be a non-negative number, got %q", key, value)

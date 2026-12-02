@@ -94,7 +94,8 @@ func TestSessionStartMessageList(t *testing.T) {
 		e.Text("hel")
 		e.Text("lo " + msg)
 		e.Tool(ToolEvent{Name: "shell", Args: json.RawMessage(`{"command":"ls"}`), Output: "a.go"})
-		e.Usage(usage.Usage{Input: 10, Output: 5})
+		e.Usage(usage.Usage{Input: 6, Output: 5, CacheReadKnown: true})
+		e.Usage(usage.Usage{Input: 4, CacheRead: 10})
 		return "hello " + msg, nil
 	})
 	code, m := post(t, url+"/v1/sessions", `{"agent":"claude","dir":"`+dir+`","message":"fix the bug"}`)
@@ -104,9 +105,24 @@ func TestSessionStartMessageList(t *testing.T) {
 	id := m["id"].(string)
 	waitStatus(t, sv, id, StatusDone)
 	got := strings.Join(kinds(t, sv, id), " ")
-	want := "session_started session_message session_status session_text session_text session_tool session_usage session_message session_status"
+	want := "session_started session_message session_status session_text session_text session_tool session_usage session_usage session_message session_context session_cache session_status"
 	if got != want {
 		t.Errorf("events:\n got %s\nwant %s", got, want)
+	}
+	evs, err := sv.st.Since(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range evs {
+		if e.Session == id && e.Kind == KindSessionCache {
+			var turn usage.Usage
+			if err := json.Unmarshal(e.Data, &turn); err != nil {
+				t.Fatal(err)
+			}
+			if rate, known := turn.CacheHitRate(); !known || rate != 50 {
+				t.Fatalf("turn cache rate = %v, known = %v", rate, known)
+			}
+		}
 	}
 	if code, _ := post(t, url+"/v1/sessions/"+id+"/messages", `{"text":"and the test"}`); code != 202 {
 		t.Fatalf("message: %d", code)
@@ -594,5 +610,55 @@ func TestWorkingSessionKeepsDaemonUp(t *testing.T) {
 	waitStatus(t, sv, s.ID, StatusDone)
 	if sv.SessionsWorking() {
 		t.Error("a stopped session still counts as work")
+	}
+}
+
+type noticeEmit struct {
+	streamEmit
+	notices []string
+}
+
+func (e *noticeEmit) Notice(s string) { e.notices = append(e.notices, s) }
+
+// The warning can arrive colored and glued to the reply's first line; it becomes a session
+// notice once, and the next turn runs agy without --mode auto.
+func TestAgyModeWarningIsANoticeAndDropsAuto(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script stand-in")
+	}
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "fake")
+	script := "#!/bin/sh\necho \"$AGENT_AGY_MODE\" >> " + filepath.Join(dir, "modes") + "\nwhile [ \"$1\" != --log ]; do shift; done\nprintf '\\033[33mwarning: --mode auto is not available for this account; continuing in the default mode.\\033[0m Hello.\\n' > \"$2\"\n"
+	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	e := &noticeEmit{}
+	r := &cliRunner{exe: exe, agent: "agy", dir: dir, sdir: dir}
+	for range 2 {
+		reply, err := r.Turn(context.Background(), "hi", nil, e)
+		if err != nil || reply != "Hello.\n" || strings.Contains(strings.Join(e.texts, ""), "warning") {
+			t.Fatalf("reply %q, streamed %q, err %v", reply, e.texts, err)
+		}
+	}
+	modes, _ := os.ReadFile(filepath.Join(dir, "modes"))
+	if len(e.notices) != 1 || !strings.Contains(e.notices[0], "--mode auto") || string(modes) != "\ndefault\n" {
+		t.Fatalf("notices %q, modes %q", e.notices, modes)
+	}
+}
+
+func TestSessionContextIsTheLastPromptNotTheOutput(t *testing.T) {
+	dir := t.TempDir()
+	sv, url, _ := sessionTest(t, func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) {
+		e.Usage(usage.Usage{Input: 6, CacheRead: 75060, CacheWrite: 38176, Output: 548, Context: 38178})
+		return "done", nil
+	})
+	_, m := post(t, url+"/v1/sessions", `{"agent":"claude","dir":"`+dir+`","message":"go"}`)
+	id := m["id"].(string)
+	waitStatus(t, sv, id, StatusDone)
+	sv.mu.Lock()
+	report := sv.sessions[id].context
+	sv.mu.Unlock()
+	if report == nil || report.Used != 38178 || report.Estimated {
+		t.Fatalf("context report %+v, want 38178 measured", report)
 	}
 }

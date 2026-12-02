@@ -23,10 +23,9 @@ const feed = `{"data":[
 func useFeed(t *testing.T, fetch func() ([]byte, error)) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "prices.json")
-	old, oldPath := fetchFeed, feedPath
-	fetchFeed, feedPath = fetch, func() string { return path }
-	resetPrices()
-	t.Cleanup(func() { fetchFeed, feedPath = old, oldPath; resetPrices() })
+	priceFeed.Fetch, priceFeed.Path = func(string) ([]byte, error) { return fetch() }, func() string { return path }
+	priceFeed.Reset()
+	t.Cleanup(func() { priceFeed.Fetch, priceFeed.Path = nil, nil; priceFeed.Reset() })
 	return path
 }
 
@@ -65,13 +64,13 @@ func TestFeedIsCachedForADay(t *testing.T) {
 	path := useFeed(t, func() ([]byte, error) { calls++; return []byte(feed), nil })
 	u := usage.Usage{Input: 1_000_000}
 	Cost("openai", "gpt-5", u)
-	resetPrices()
+	priceFeed.Reset()
 	if c := Cost("openai", "gpt-5", u); !near(c, 1.25) || calls != 1 {
 		t.Fatalf("fresh cache: cost %v, fetches %d", c, calls)
 	}
 	old := time.Now().Add(-25 * time.Hour)
 	os.Chtimes(path, old, old)
-	resetPrices()
+	priceFeed.Reset()
 	Cost("openai", "gpt-5", u)
 	if calls != 2 {
 		t.Fatalf("stale cache not refreshed: fetches %d", calls)
@@ -87,7 +86,7 @@ func TestOfflineFallsBackToLastCache(t *testing.T) {
 	os.WriteFile(path, []byte(feed), 0o600)
 	old := time.Now().Add(-30 * 24 * time.Hour)
 	os.Chtimes(path, old, old)
-	resetPrices()
+	priceFeed.Reset()
 	if c := Cost("openai", "gpt-5", u); !near(c, 1.25) {
 		t.Fatalf("offline with old cache: cost %v", c)
 	}
@@ -103,5 +102,26 @@ func TestBadFeedKeepsCache(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(path); string(b) != feed {
 		t.Fatal("cache overwritten by a bad feed")
+	}
+}
+
+func TestCostDoesNotWaitOnAnotherCallersFetch(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	useFeed(t, func() ([]byte, error) { close(started); <-release; return []byte(feed), nil })
+	u := usage.Usage{Input: 1_000_000}
+	first := make(chan *float64)
+	go func() { first <- Cost("anthropic", "claude-sonnet-4-5", u) }()
+	<-started
+	second := make(chan *float64)
+	go func() { second <- Cost("anthropic", "claude-sonnet-4-5", u) }()
+	select {
+	case <-second:
+	case <-time.After(time.Second):
+		close(release)
+		t.Fatal("a second caller waited for the first one's fetch")
+	}
+	close(release)
+	if c := <-first; !near(c, 3) {
+		t.Fatalf("fetching caller got %v", c)
 	}
 }

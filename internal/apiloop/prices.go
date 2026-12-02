@@ -3,25 +3,18 @@ package apiloop
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
-	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
-	"testing"
 	"time"
 
-	"github.com/Zovaris/smithy/internal/layout"
+	modelfeed "github.com/Zovaris/smithy/internal/feed"
 	"github.com/Zovaris/smithy/internal/usage"
 )
 
 // feedURL is OpenRouter's public model list: per-token USD prices for every model it routes,
 // including the first-party ones under their vendor prefix. No key needed.
-const feedURL = "https://openrouter.ai/api/v1/models"
+const feedURL = modelfeed.OpenRouterURL
 
 const feedMaxAge = 24 * time.Hour
 
@@ -36,36 +29,7 @@ var vendor = map[string]string{
 
 type price struct{ in, out, read, write float64 }
 
-var (
-	feedPath  = func() string { return filepath.Join(layout.Home(), "cache", "model-prices.json") }
-	fetchFeed = fetchOpenRouter
-
-	pricesMu sync.Mutex
-	loaded   string
-	prices   map[string]price
-)
-
-func resetPrices() {
-	pricesMu.Lock()
-	loaded, prices = "", nil
-	pricesMu.Unlock()
-}
-
-func fetchOpenRouter() ([]byte, error) {
-	if testing.Testing() {
-		return nil, errors.New("no network in tests")
-	}
-	c := &http.Client{Timeout: 10 * time.Second}
-	resp, err := c.Get(feedURL)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("pricing feed: %s", resp.Status)
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, 32<<20))
-}
+var priceFeed = &modelfeed.Cache[map[string]price]{URL: feedURL, File: modelfeed.OpenRouterFile, MaxAge: feedMaxAge, Parse: parseFeed}
 
 // parseFeed keys prices by the feed id with dots turned into dashes, so "claude-sonnet-4.5" and
 // the provider's own "claude-sonnet-4-5" meet. Negative or unparsable prices (routers such as
@@ -110,35 +74,9 @@ func parseFeed(b []byte) (map[string]price, error) {
 
 func key(id string) string { return strings.ToLower(strings.ReplaceAll(id, ".", "-")) }
 
-// loadPrices reads the cached feed (once per cache path, so a new SMITHY_HOME is read anew); once it is a day old it fetches a new one and keeps the old
-// cache when the fetch or the answer fails (offline). nil when neither exists.
 func loadPrices() map[string]price {
-	pricesMu.Lock()
-	defer pricesMu.Unlock()
-	path := feedPath()
-	if loaded == path {
-		return prices
-	}
-	loaded, prices = path, nil
-	cached, err := os.ReadFile(path)
-	if err == nil {
-		prices, _ = parseFeed(cached)
-		if st, err := os.Stat(path); err == nil && time.Since(st.ModTime()) < feedMaxAge && prices != nil {
-			return prices
-		}
-	}
-	if b, err := fetchFeed(); err == nil {
-		if m, err := parseFeed(b); err == nil {
-			prices = m
-			if os.MkdirAll(filepath.Dir(path), 0o700) == nil {
-				tmp := path + ".tmp"
-				if os.WriteFile(tmp, b, 0o600) == nil {
-					_ = os.Rename(tmp, path)
-				}
-			}
-		}
-	}
-	return prices
+	m, _ := priceFeed.Get()
+	return m
 }
 
 // snapshot is what may follow a listed model id: a date (-20250929, -2025-08-07) or -latest.

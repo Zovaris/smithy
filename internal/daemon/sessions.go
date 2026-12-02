@@ -21,6 +21,7 @@ import (
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/apiloop"
 	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/proof"
 	"github.com/Zovaris/smithy/internal/store"
@@ -29,14 +30,19 @@ import (
 )
 
 const (
-	KindSessionStarted = "session_started"
-	KindSessionMessage = "session_message"
-	KindSessionText    = "session_text"
-	KindSessionTool    = "session_tool"
-	KindSessionDiff    = "session_diff"
-	KindSessionUsage   = "session_usage"
-	KindSessionStatus  = "session_status"
-	KindSessionModel   = "session_model"
+	KindSessionStarted    = "session_started"
+	KindSessionMessage    = "session_message"
+	KindSessionText       = "session_text"
+	KindSessionTool       = "session_tool"
+	KindSessionDiff       = "session_diff"
+	KindSessionUsage      = "session_usage"
+	KindSessionCache      = "session_cache"
+	KindSessionStatus     = "session_status"
+	KindSessionModel      = "session_model"
+	KindSessionMail       = "session_mail"
+	KindSessionShell      = "session_shell"
+	KindSessionCompaction = "session_compaction"
+	KindSessionNotice     = "session_notice"
 )
 
 const (
@@ -56,22 +62,6 @@ const (
 	permitWait      = 24 * time.Hour
 	sessionIDPrefix = "s-"
 )
-
-// Session is one conversation with an agent in a folder.
-type Session struct {
-	ID      string       `json:"id"`
-	Agent   string       `json:"agent"`
-	Model   string       `json:"model,omitempty"`
-	Effort  string       `json:"effort,omitempty"`
-	Dir     string       `json:"dir"`
-	Title   string       `json:"title"`
-	Status  string       `json:"status"`
-	Detail  string       `json:"detail,omitempty"`
-	Created time.Time    `json:"created"`
-	Updated time.Time    `json:"updated"`
-	Usage   *usage.Usage `json:"usage,omitempty"`
-	PRs     []string     `json:"prs,omitempty"`
-}
 
 // ToolEvent is one finished tool call of a session.
 type ToolEvent struct {
@@ -104,15 +94,25 @@ type Runner interface {
 type RunnerFor func(agent, model, dir, sessionDir string) (Runner, error)
 
 type live struct {
-	s        Session
-	runner   Runner
-	inbox    chan string
-	cancel   context.CancelFunc
-	done     chan struct{}
-	history  []Exchange
-	asks     int
-	stopped  bool
-	lastDiff string
+	s                Session
+	runner           Runner
+	inbox            chan string
+	cancel           context.CancelFunc
+	done             chan struct{}
+	history          []Exchange
+	asks             int
+	stopped          bool
+	lastDiff         string
+	links            *SessionLinks
+	hidden           []string // links removed by hand (session_unlink)
+	mail             []Mail
+	sent             []time.Time
+	goalBase         float64
+	compaction       compactionRecord
+	compactRequested bool
+	compactWake      chan struct{}
+	context          *ContextReport
+	changes          *SessionChanges
 }
 
 var (
@@ -171,7 +171,7 @@ func (sv *Server) applySession(e store.Event) {
 	case KindSessionStarted:
 		var s Session
 		if json.Unmarshal(e.Data, &s) == nil && s.ID != "" {
-			s.Created, s.Updated = e.Time, e.Time
+			s.Created, s.Updated, s.Active = e.Time, e.Time, e.Time
 			sv.sessions[s.ID] = &live{s: s}
 			sv.lastAgent, sv.lastModel = s.Agent, s.Model
 		}
@@ -179,6 +179,16 @@ func (sv *Server) applySession(e store.Event) {
 		var c struct{ Model, Effort string }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &c) == nil {
 			l.s.Model, l.s.Effort, l.s.Updated = c.Model, c.Effort, e.Time
+			l.context = nil
+		}
+	case KindSessionGoal:
+		if l := sv.sessions[e.Session]; l != nil {
+			sv.applyGoal(l, e.Data)
+		}
+	case KindSessionArchive:
+		var a struct{ Archived bool }
+		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &a) == nil {
+			l.s.Archived = a.Archived
 		}
 	case KindSessionStatus:
 		var st struct{ Status, Detail string }
@@ -188,13 +198,32 @@ func (sv *Server) applySession(e store.Event) {
 	case KindSessionMessage:
 		var m struct{ Role, Text string }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &m) == nil {
+			if l.s.Agent == "codex" && m.Role == "agent" {
+				m.Text = codexLegacyReply(m.Text)
+			}
 			l.history = append(l.history, Exchange{m.Role, m.Text})
-			l.s.Updated = e.Time
+			l.s.Updated, l.s.Active = e.Time, e.Time
+		}
+	case KindSessionCompaction:
+		if l := sv.sessions[e.Session]; l != nil {
+			var c compactionRecord
+			if json.Unmarshal(e.Data, &c) == nil {
+				l.compaction = c
+			}
 		}
 	case KindSessionTool:
 		var t ToolEvent
 		if json.Unmarshal(e.Data, &t) == nil {
 			sv.notePRsLocked(e.Session, t)
+		}
+	case KindSessionLink, KindSessionLinks, KindSessionUnlink:
+		sv.applyLinks(e)
+	case KindSessionMail:
+		sv.applyMailLocked(e)
+	case KindSessionContext:
+		var report ContextReport
+		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &report) == nil {
+			l.context = &report
 		}
 	case KindSessionUsage:
 		var u usage.Usage
@@ -215,6 +244,9 @@ func (sv *Server) failOrphans() {
 		}
 	}
 	for id, l := range sv.sessions {
+		if l.compaction.State == "queued" || l.compaction.State == "running" {
+			_ = sv.writeCompactionLocked(id, compactionRecord{State: "failed", Detail: "compaction was interrupted; retry with /compact"})
+		}
 		if l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou {
 			sv.setStatusLocked(id, StatusFailed, "the daemon restarted during the turn; send a message to go on")
 		}
@@ -270,6 +302,10 @@ func (sv *Server) StartSessionWith(agent, model, dir, msg, by string) (Session, 
 
 // StartSessionEffort is StartSessionWith with an effort for a CLI that takes one ("": agent.effort).
 func (sv *Server) StartSessionEffort(agent, model, effort, dir, msg, by string) (Session, error) {
+	return sv.newSession("", agent, model, effort, dir, msg, by)
+}
+
+func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) (Session, error) {
 	if len(msg) > MaxMessage {
 		return Session{}, fmt.Errorf("%w: message over %d bytes", errBadRequest, MaxMessage)
 	}
@@ -327,10 +363,11 @@ func (sv *Server) StartSessionEffort(agent, model, effort, dir, msg, by string) 
 	if es, ok := r.(effortSetter); ok && effort != "" {
 		es.SetEffort(effort)
 	}
+	sv.setBus(r, id)
 	now := time.Now().UTC()
-	s := Session{ID: id, Agent: agent, Model: model, Effort: effort, Dir: d, Title: titleOf(msg), Status: StatusDone, Created: now, Updated: now}
+	s := Session{ID: id, Agent: agent, Model: model, Effort: effort, Dir: d, Title: titleOf(msg), Status: StatusDone, Created: now, Updated: now, Parent: parent}
 	ctx, cancel := context.WithCancel(sv.ctx())
-	l := &live{s: s, runner: r, inbox: make(chan string, MaxQueued), cancel: cancel, done: make(chan struct{})}
+	l := &live{s: s, runner: r, inbox: make(chan string, MaxQueued), cancel: cancel, done: make(chan struct{}), compactWake: make(chan struct{}, 1)}
 	sv.mu.Lock()
 	sv.starting--
 	if _, err := sv.appendLocked(KindSessionStarted, id, s); err != nil {
@@ -357,7 +394,7 @@ func (sv *Server) StartSessionEffort(agent, model, effort, dir, msg, by string) 
 func (sv *Server) liveCountLocked() int {
 	n := sv.starting
 	for _, l := range sv.sessions {
-		if l.runner != nil && !l.stopped && (l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou) {
+		if (l.compaction.State == "queued" || l.compaction.State == "running") || l.runner != nil && !l.stopped && (l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou) {
 			n++
 		}
 	}
@@ -396,10 +433,14 @@ func (sv *Server) SendSession(id, msg, by string) error {
 		if es, ok := r.(effortSetter); ok && effort != "" {
 			es.SetEffort(effort)
 		}
+		sv.setBus(r, id)
 		sv.mu.Lock()
 		if l.runner == nil || l.stopped {
 			ctx, cancel := context.WithCancel(sv.ctx())
 			l.runner, l.inbox, l.cancel, l.stopped, l.done = r, make(chan string, MaxQueued), cancel, false, make(chan struct{})
+			if l.compactWake == nil {
+				l.compactWake = make(chan struct{}, 1)
+			}
 			go sv.loop(ctx, l, l.inbox, r, l.done)
 		} else {
 			r.Close()
@@ -411,6 +452,7 @@ func (sv *Server) SendSession(id, msg, by string) error {
 }
 
 func (sv *Server) queueLocked(l *live, msg, by string) error {
+	sv.goalResumeLocked(l, by)
 	select {
 	case l.inbox <- msg:
 	default:
@@ -419,6 +461,7 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 	_, err := sv.appendLocked(KindSessionMessage, l.s.ID, map[string]string{"role": "user", "text": msg, "by": by})
 	if err == nil {
 		l.history = append(l.history, Exchange{"user", msg})
+		l.s.Active = time.Now().UTC()
 	}
 	sv.setStatusLocked(l.s.ID, StatusWorking, "")
 	return err
@@ -464,6 +507,7 @@ func (sv *Server) SetSessionModel(id, model, effort string) (Session, error) {
 		return Session{}, err
 	}
 	l.s.Model, l.s.Effort = model, effort
+	l.context = nil
 	if l.runner != nil && !l.stopped {
 		l.stopped = true
 		l.cancel()
@@ -508,6 +552,11 @@ func (sv *Server) StopSession(id string) error {
 		l.cancel()
 		done = l.done
 	}
+	if l.compaction.State == "queued" || l.compaction.State == "running" {
+		failed := l.compaction
+		failed.State, failed.Detail = "failed", "compaction was stopped; retry with /compact"
+		_ = sv.writeCompactionLocked(id, failed)
+	}
 	sv.setStatusLocked(id, StatusDone, "stopped")
 	sv.mu.Unlock()
 	if done != nil {
@@ -544,12 +593,21 @@ func (sv *Server) ctx() context.Context {
 func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runner, done chan struct{}) {
 	defer close(done)
 	defer r.Close()
+	wake := l.compactWake
 	for {
+		if ctx.Err() != nil {
+			return
+		}
+		sv.maybeAutoCompact(l)
+		if sv.takeCompactRequest(l) {
+			sv.doCompact(ctx, l, r)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case msg := <-inbox:
 			sv.runTurn(ctx, l, r, msg)
+		case <-wake:
 		}
 	}
 }
@@ -557,9 +615,12 @@ func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runn
 func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 	id := l.s.ID
 	sv.mu.Lock()
-	hist := slices.Clone(l.history)
+	hist := sv.effectiveHistoryLocked(l)
 	if n := len(hist); n > 0 && hist[n-1].Role == "user" && hist[n-1].Text == msg {
 		hist = hist[:n-1]
+	}
+	if l.s.Goal != "" && l.s.GoalState == "" {
+		msg = goalPrompt(l.s.Goal, msg)
 	}
 	sv.mu.Unlock()
 	sv.setStatus(id, StatusWorking, "")
@@ -569,10 +630,25 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 		sv.mu.Lock()
 		if _, aerr := sv.appendLocked(KindSessionMessage, id, map[string]string{"role": "agent", "text": reply}); aerr == nil {
 			l.history = append(l.history, Exchange{"agent", reply})
+			l.s.Active = time.Now().UTC()
 		}
 		sv.mu.Unlock()
 	}
+	sv.mu.Lock()
+	report := sessionContext(l.s, sv.effectiveHistoryLocked(l))
+	if d, ok := r.(interface{ describeContext(*ContextReport) }); ok {
+		d.describeContext(&report)
+	}
+	if e.contextTokens > 0 {
+		report.Used, report.Estimated = e.contextTokens, false
+	}
+	sv.writeContextLocked(l, report)
+	_, _ = sv.appendLocked(KindSessionCache, id, e.turnUsage)
+	sv.mu.Unlock()
 	sv.emitDiff(id, l.s.Dir)
+	if sv.Changes != nil {
+		go sv.refreshChanges(id, true)
+	}
 	switch {
 	case ctx.Err() != nil:
 		sv.setStatus(id, StatusDone, "stopped")
@@ -580,7 +656,7 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 		sv.setStatus(id, StatusFailed, line1(text.Clean(err.Error()), 300))
 	default:
 		sv.mu.Lock()
-		if len(l.inbox) == 0 {
+		if len(l.inbox) == 0 && !sv.goalNextLocked(l, reply) {
 			sv.setStatusLocked(id, StatusDone, "")
 		}
 		sv.mu.Unlock()
@@ -588,14 +664,25 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 }
 
 type emitter struct {
-	sv *Server
-	id string
+	sv            *Server
+	id            string
+	contextTokens int64
+	turnUsage     usage.Usage
 }
 
 func (e *emitter) Text(t string) {
 	if t != "" {
 		_, _ = e.sv.Append(KindSessionText, e.id, map[string]string{"text": proof.Redact(t)})
 	}
+}
+
+// Notice is a CLI's note about the run (not the reply), shown muted in the conversation.
+func (e *emitter) Notice(t string) {
+	_, _ = e.sv.Append(KindSessionNotice, e.id, map[string]string{"text": proof.Redact(t)})
+}
+
+func (e *emitter) Diagnostic(line string) {
+	_, _ = e.sv.Append("log", "", map[string]string{"line": proof.Redact(line)})
 }
 
 func (e *emitter) Tool(t ToolEvent) {
@@ -616,17 +703,30 @@ func (e *emitter) Tool(t ToolEvent) {
 func (e *emitter) Usage(u usage.Usage) {
 	sv := e.sv
 	sv.mu.Lock()
-	defer sv.mu.Unlock()
+	e.turnUsage = e.turnUsage.Add(u)
+	if u.Context > 0 {
+		e.contextTokens = u.Context
+	} else if input := u.Input + u.CacheRead + u.CacheWrite; input > 0 {
+		e.contextTokens = input
+	}
 	if _, err := sv.appendLocked(KindSessionUsage, e.id, u); err != nil {
+		sv.mu.Unlock()
 		return
 	}
+	ev := events.Event{Kind: "usage", Usage: &u, Session: e.id}
 	if l := sv.sessions[e.id]; l != nil {
 		t := u
 		if l.s.Usage != nil {
 			t = l.s.Usage.Add(u)
 		}
 		l.s.Usage = &t
+		ev.Agent, ev.Model = l.s.Agent, l.s.Model
 	}
+	sv.mu.Unlock()
+	if ev.Agent == "" {
+		ev.Agent = "default"
+	}
+	_ = events.Append(ev)
 }
 
 // Ask records a decision perm:<session>/<n> and waits for its answer; the session shows
@@ -641,7 +741,7 @@ func (e *emitter) Ask(ctx context.Context, question string, options []string) (s
 	}
 	l.asks++
 	id := "perm:" + e.id + "/" + strconv.Itoa(l.asks)
-	d := Decision{ID: id, Question: line1(question, MaxQuestion), Options: options, Asked: time.Now().UTC()}
+	d := Decision{ID: id, Question: line1(question, MaxQuestion), Options: options, Asked: time.Now().UTC(), Session: e.id}
 	if _, err := sv.appendLocked(KindAsked, e.id, d); err != nil {
 		sv.mu.Unlock()
 		return "", err
@@ -756,13 +856,6 @@ func (sv *Server) stopSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]string{"id": r.PathValue("id"), "status": StatusDone})
 }
 
-// SessionList is GET /v1/sessions.
-type SessionList struct {
-	Sessions  []Session `json:"sessions"`
-	LastAgent string    `json:"last_agent"`
-	LastModel string    `json:"last_model,omitempty"`
-}
-
 func (sv *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 	l := SessionList{Sessions: sv.Sessions()}
 	if d := r.URL.Query().Get("dir"); d != "" {
@@ -779,6 +872,17 @@ func (sv *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	l.LastAgent, l.LastModel = sv.Defaults()
 	writeJSON(w, 200, l)
+}
+
+func (sv *Server) sessionMail(w http.ResponseWriter, r *http.Request) {
+	sv.mu.Lock()
+	ok := sv.sessions[r.PathValue("id")] != nil
+	sv.mu.Unlock()
+	if !ok {
+		sessionErr(w, errNoSession)
+		return
+	}
+	writeJSON(w, 200, sv.Mail(r.PathValue("id")))
 }
 
 func (sv *Server) getSession(w http.ResponseWriter, r *http.Request) {

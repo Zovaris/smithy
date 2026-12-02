@@ -28,6 +28,7 @@ func DefaultDeps() Deps {
 		Now:         time.Now,
 		Output:      output,
 		ACP:         probeACP,
+		Codex:       probeCodex,
 		Get:         get,
 		Key:         auth.Stored,
 		ClaudeModel: claudeModel,
@@ -72,45 +73,46 @@ func output(ctx context.Context, argv ...string) ([]byte, error) {
 	return out, nil
 }
 
-// probeACP starts the agent, opens one session to read its models and stops it before any prompt.
 func probeACP(ctx context.Context, argv []string) (acp.ModelList, error) {
+	return probeCommand(ctx, argv, func(from io.Reader, to io.Writer) (acp.ModelList, error) {
+		return acp.Models(from, to, os.TempDir())
+	})
+}
+
+func probeCodex(ctx context.Context) ([]Model, error) {
+	return probeCommand(ctx, []string{"codex", "app-server"}, codexModels)
+}
+
+func probeCommand[T any](ctx context.Context, argv []string, read func(io.Reader, io.Writer) (T, error)) (T, error) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
+	var zero T
 	cmd, err := command(ctx, argv)
 	if err != nil {
-		return acp.ModelList{}, err
+		return zero, err
 	}
 	in, err := cmd.StdinPipe()
 	if err != nil {
-		return acp.ModelList{}, err
+		return zero, err
 	}
+	defer in.Close()
 	out, err := cmd.StdoutPipe()
 	if err != nil {
-		return acp.ModelList{}, err
+		return zero, err
 	}
+	defer out.Close()
 	if err := cmd.Start(); err != nil {
-		return acp.ModelList{}, err
+		return zero, err
 	}
 	defer func() {
-		in.Close()
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 	}()
-	type res struct {
-		l   acp.ModelList
-		err error
+	models, err := read(out, in)
+	if ctx.Err() != nil {
+		return zero, fmt.Errorf("%s: %w", argv[0], ctx.Err())
 	}
-	ch := make(chan res, 1)
-	go func() {
-		l, err := acp.Models(out, in, os.TempDir())
-		ch <- res{l, err}
-	}()
-	select {
-	case r := <-ch:
-		return r.l, r.err
-	case <-ctx.Done():
-		return acp.ModelList{}, fmt.Errorf("%s: no answer in %s", argv[0], probeTimeout)
-	}
+	return models, err
 }
 
 func get(ctx context.Context, u string, h http.Header) ([]byte, error) {

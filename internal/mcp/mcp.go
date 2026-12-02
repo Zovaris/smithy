@@ -42,6 +42,7 @@ type Tool struct {
 type Server struct {
 	Name, Version string
 	Tools         []Tool
+	Allowed       func(name string) bool
 }
 
 type request struct {
@@ -111,6 +112,9 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 		case "tools/list":
 			list := []map[string]any{}
 			for _, t := range s.Tools {
+				if s.Allowed != nil && !s.Allowed(t.Name) {
+					continue
+				}
 				list = append(list, map[string]any{"name": t.Name, "description": t.Description, "inputSchema": t.Schema})
 			}
 			send(r.ID, map[string]any{"tools": list}, nil)
@@ -124,7 +128,7 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 				continue
 			}
 			i := slices.IndexFunc(s.Tools, func(t Tool) bool { return t.Name == p.Name })
-			if i < 0 {
+			if i < 0 || (s.Allowed != nil && !s.Allowed(p.Name)) {
 				send(r.ID, nil, &rpcError{-32602, "unknown tool " + text.Clean(p.Name)})
 				continue
 			}

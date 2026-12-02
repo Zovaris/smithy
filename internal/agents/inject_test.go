@@ -79,7 +79,7 @@ func TestInjectCodex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(in.Args, []string{"--profile", "smithy"}) || !reflect.DeepEqual(in.Unsupported, []string{"settings"}) {
+	if len(in.Args) != 0 || !reflect.DeepEqual(in.Unsupported, []string{"settings"}) {
 		t.Fatalf("%+v", in)
 	}
 	home := filepath.Join(dir, "codex-home")
@@ -87,7 +87,10 @@ func TestInjectCodex(t *testing.T) {
 		t.Fatalf("env %q", in.Env)
 	}
 	b, _ := os.ReadFile(filepath.Join(home, "config.toml"))
-	for _, w := range []string{"[profiles.smithy]", `developer_instructions = "be brief"`, "[mcp_servers.smithy]", `command = "/bin/smithy"`, `args = ["mcp"]`, "[mcp_servers.smithy.env]", `A = "1"`} {
+	if strings.Contains(string(b), "profile =") || strings.Contains(string(b), "[profiles.") {
+		t.Fatalf("isolated config should load without a legacy profile:\n%s", b)
+	}
+	for _, w := range []string{`developer_instructions = "be brief"`, "[mcp_servers.smithy]", `command = "/bin/smithy"`, `args = ["mcp"]`, "[mcp_servers.smithy.env]", `A = "1"`} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("config.toml lacks %q:\n%s", w, b)
 		}
@@ -257,6 +260,39 @@ func TestRunKit(t *testing.T) {
 	}
 }
 
+func TestRunKitPassesTheSessionBusKey(t *testing.T) {
+	old := KitMCP
+	t.Cleanup(func() { KitMCP = old })
+	KitMCP = []string{"/bin/smithy", "mcp"}
+	home := t.TempDir()
+	t.Setenv("WARDEN_HOME", home)
+	log := filepath.Join(home, "b1", "i1.log")
+	os.MkdirAll(filepath.Dir(log), 0o755)
+	env := map[string]string{"SMITHY_SESSION": "s-1", "SMITHY_SESSION_KEY": "k1"}
+	read := func() map[string]string {
+		b, _ := os.ReadFile(filepath.Join(log+".kit", "claude-mcp.json"))
+		var cfg struct {
+			MCPServers map[string]struct {
+				Env map[string]string `json:"env"`
+			} `json:"mcpServers"`
+		}
+		json.Unmarshal(b, &cfg)
+		return cfg.MCPServers["smithy"].Env
+	}
+	if _, err := RunKit("claude", Options{Log: log}, func(k string) string { return env[k] }); err != nil {
+		t.Fatal(err)
+	}
+	if e := read(); e["SMITHY_SESSION"] != "s-1" || e["SMITHY_SESSION_KEY"] != "k1" {
+		t.Fatalf("the MCP server gets the session's bus key: %v", e)
+	}
+	if _, err := RunKit("claude", Options{Log: log, ReadOnly: true}, func(k string) string { return env[k] }); err != nil {
+		t.Fatal(err)
+	}
+	if e := read(); e["SMITHY_SESSION_KEY"] != "" {
+		t.Fatalf("a read-only run gets no bus key: %v", e)
+	}
+}
+
 func TestRunKitFollowsKitChoice(t *testing.T) {
 	old := KitMCP
 	t.Cleanup(func() { KitMCP = old })
@@ -308,5 +344,112 @@ func TestRunKitKeepsTheGuardWithMCPOff(t *testing.T) {
 	defer in.Remove()
 	if !slices.Contains(in.Args, "--settings") || strings.Contains(strings.Join(in.Args, " "), "mcp-config") {
 		t.Fatalf("guard settings without the mcp server: %v", in.Args)
+	}
+}
+
+func TestRunKitInjectsEnabledExternalMCP(t *testing.T) {
+	old := KitMCP
+	t.Cleanup(func() { KitMCP = old })
+	KitMCP = []string{"/bin/smithy", "mcp"}
+	home := t.TempDir()
+	cfg := filepath.Join(home, "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	t.Setenv("HOME", home)
+	if err := config.Set(cfg, "kit.mcp", "false"); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct {
+		name   string
+		server config.MCPServer
+		enable bool
+	}{
+		{"library", config.MCPServer{Argv: []string{"node", "/tmp/server.js"}}, true},
+		{"docs", config.MCPServer{URL: "https://example.com/mcp"}, true},
+		{"off", config.MCPServer{Argv: []string{"node"}}, false},
+	} {
+		if err := config.ChangeMCPServer(x.name, "add", x.server); err != nil {
+			t.Fatal(err)
+		}
+		if err := config.ChangeMCPServer(x.name, "enable", config.MCPServer{Enabled: x.enable}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in, err := RunKit("codex", Options{Cwd: home}, os.Getenv)
+	if err != nil || in == nil {
+		t.Fatalf("kit: %v, %v", in, err)
+	}
+	defer in.Remove()
+	raw, err := os.ReadFile(filepath.Join(in.Temp, "codex-home", "config.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"[mcp_servers.library]", `args = ["mcp", "--external", "library"]`, "[mcp_servers.docs]", `url = "https://example.com/mcp"`} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("missing %q in %s", want, raw)
+		}
+	}
+	if strings.Contains(string(raw), "[mcp_servers.smithy]") || strings.Contains(string(raw), "[mcp_servers.off]") {
+		t.Fatalf("disabled server injected: %s", raw)
+	}
+	if in, err := RunKit("codex", Options{Cwd: home, ReadOnly: true}, os.Getenv); in != nil || err != nil {
+		t.Fatalf("readonly picked up external MCPs: %v, %v", in, err)
+	}
+}
+
+func TestClaudeRemoteMCPFiltersOnlySelectedTools(t *testing.T) {
+	old := KitMCP
+	t.Cleanup(func() { KitMCP = old })
+	KitMCP = []string{"/bin/smithy", "mcp"}
+	home := t.TempDir()
+	cfg := filepath.Join(home, "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	t.Setenv("HOME", home)
+	for _, server := range []struct {
+		name  string
+		tools []string
+	}{
+		{name: "filtered", tools: []string{"keep"}},
+		{name: "unfiltered"},
+	} {
+		if err := config.ChangeMCPServer(server.name, "add", config.MCPServer{URL: "https://example.com/mcp", Tools: server.tools}); err != nil {
+			t.Fatal(err)
+		}
+		if err := config.ChangeMCPServer(server.name, "enable", config.MCPServer{Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in, err := RunKit("claude", Options{Cwd: home}, os.Getenv)
+	if err != nil || in == nil {
+		t.Fatalf("kit: %v, %v", in, err)
+	}
+	defer in.Remove()
+	mcpConfig := readJSON(t, argAfter(in.Args, "--mcp-config"))["mcpServers"].(map[string]any)
+	filtered := mcpConfig["filtered"].(map[string]any)
+	if filtered["command"] != "/bin/smithy" || !reflect.DeepEqual(filtered["args"], []any{"mcp", "--external", "filtered"}) {
+		t.Fatalf("selected remote MCP was not wrapped: %#v", filtered)
+	}
+	unfiltered := mcpConfig["unfiltered"].(map[string]any)
+	if unfiltered["type"] != "http" || unfiltered["url"] != "https://example.com/mcp" {
+		t.Fatalf("unfiltered remote MCP lost native HTTP auth path: %#v", unfiltered)
+	}
+}
+
+func TestCodexExternalMCPAllowlist(t *testing.T) {
+	dir := t.TempDir()
+	k := Kit{MCP: map[string]MCPServer{
+		"local":  {Command: "/bin/smithy", Tools: []string{"selected"}},
+		"remote": {URL: "https://example.com/mcp", Tools: []string{"other"}},
+	}}
+	if _, err := Inject("codex", k, dir, os.Getenv); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "codex-home", "config.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`enabled_tools = ["selected"]`, `enabled_tools = ["other"]`} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("missing %s:\n%s", want, raw)
+		}
 	}
 }

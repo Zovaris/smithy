@@ -89,7 +89,12 @@ func TestAnthropicStreamsCachesAndParsesToolCalls(t *testing.T) {
 		`event: message_stop` + "\n" + `data: {"type":"message_stop"}`,
 	}, &got)
 	p, _ := New("anthropic", testKey, srv.URL)
-	check(t, p, apiloop.StopTool)
+	started := time.Now()
+	rep := check(t, p, apiloop.StopTool)
+	if rep.Usage.CacheExpiresAt == nil || rep.Usage.CacheExpiresAt.Before(started.Add(5*time.Minute)) ||
+		rep.Usage.CacheExpiresAt.After(time.Now().Add(5*time.Minute)) || rep.Usage.CacheExpiryMinimum || !rep.Usage.CacheReadKnown {
+		t.Fatalf("cache timing %+v", rep.Usage)
+	}
 	if got.auth != testKey {
 		t.Fatalf("auth header %q", got.auth)
 	}
@@ -193,5 +198,52 @@ func TestBaseURLEnvVarsCannotRedirectTheKey(t *testing.T) {
 	case path := <-hit:
 		t.Fatalf("a request went to the env var's host: %s", path)
 	default:
+	}
+}
+
+func TestResponsesCacheWriteAndMinimum(t *testing.T) {
+	var got seen
+	srv := sse(t, []string{
+		`data: {"type":"response.completed","response":{"status":"completed","prompt_cache_options":{"mode":"implicit","ttl":"30m"},"usage":{"input_tokens":200,"output_tokens":2,"input_tokens_details":{"cached_tokens":0,"cache_write_tokens":150}}}}`,
+	}, &got)
+	p, _ := New("openai", testKey, srv.URL)
+	started := time.Now()
+	rep, err := p.Stream(context.Background(), req(), func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rate, known := rep.Usage.CacheHitRate()
+	if rate != 0 || !known || rep.Usage.Input != 50 || rep.Usage.CacheWrite != 150 {
+		t.Fatalf("cache usage %+v", rep.Usage)
+	}
+	if rep.Usage.CacheExpiresAt == nil || rep.Usage.CacheExpiresAt.Before(started.Add(30*time.Minute)) ||
+		rep.Usage.CacheExpiresAt.After(time.Now().Add(30*time.Minute)) || !rep.Usage.CacheExpiryMinimum {
+		t.Fatalf("cache timing %+v", rep.Usage)
+	}
+}
+
+func TestDeepSeekCacheHitAndMiss(t *testing.T) {
+	var got seen
+	for _, tc := range []struct {
+		usage string
+		rate  float64
+		known bool
+	}{
+		{`"prompt_cache_hit_tokens":90,"prompt_cache_miss_tokens":10`, 90, true},
+		{`"prompt_cache_hit_tokens":0,"prompt_cache_miss_tokens":100`, 0, true},
+		{`"prompt_cache_hit_tokens":null,"prompt_cache_miss_tokens":100`, 0, false},
+	} {
+		srv := sse(t, []string{
+			`data: {"id":"x","choices":[],"usage":{"prompt_tokens":100,"completion_tokens":5,` + tc.usage + `}}`,
+			`data: [DONE]`,
+		}, &got)
+		p, _ := New("deepseek", testKey, srv.URL)
+		rep, err := p.Stream(context.Background(), req(), func(string) {})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rate, known := rep.Usage.CacheHitRate(); rate != tc.rate || known != tc.known || rep.Usage.CacheExpiresAt != nil {
+			t.Fatalf("usage %+v, rate %v, known %v", rep.Usage, rate, known)
+		}
 	}
 }

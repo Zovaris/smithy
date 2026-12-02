@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { href, PAGES, route } from "./router";
+import { describe, expect, it, vi } from "vitest";
+import { animates, href, path, PAGES, route, transition, viewOf } from "./router";
 
 describe("route", () => {
   it("maps a hash to a view", () => {
@@ -20,6 +20,53 @@ describe("route", () => {
     for (const v of [{ name: "session", id: "s-1/x" } as const, { name: "agents" } as const]) expect(route(href(v))).toEqual(v);
   });
   it("lists the pages in shortcut order", () => {
-    expect(PAGES.map((p) => p.key)).toEqual(["2", "3", "4", "5", "6"]);
+    expect(PAGES.map((p) => p.key)).toEqual(["2", "3", "4", "5", "6", "7", "8"]);
+  });
+});
+
+describe("transition", () => {
+  const motion = (reduce: boolean) => vi.stubGlobal("matchMedia", () => ({ matches: reduce }));
+  it("runs the navigation inside a view transition", async () => {
+    motion(false);
+    let ran = 0;
+    const doc = { startViewTransition: vi.fn((cb: () => Promise<void>) => cb()) };
+    transition(() => ran++, doc as never);
+    expect(doc.startViewTransition).toHaveBeenCalledOnce();
+    expect(ran).toBe(1);
+  });
+  it("navigates without a transition when unsupported or motion is reduced", () => {
+    let ran = 0;
+    motion(false);
+    transition(() => ran++, {} as never);
+    motion(true);
+    const doc = { startViewTransition: vi.fn() };
+    transition(() => ran++, doc as never);
+    expect(ran).toBe(2);
+    expect(doc.startViewTransition).not.toHaveBeenCalled();
+  });
+  it("routes wouter paths like hashes", () => {
+    expect(route("/s/a%2Fb")).toEqual({ name: "session", id: "a/b" });
+    expect(route("/sessions?s=s-1")).toEqual({ name: "session", id: "s-1" });
+    expect(path({ name: "board" })).toBe("/board");
+  });
+});
+
+describe("animates", () => {
+  it("animates page to page only, never a session switch", () => {
+    expect(animates({ name: "board" }, { name: "bench" })).toBe(true);
+    expect(animates({ name: "new" }, { name: "setup" })).toBe(true);
+    expect(animates({ name: "session", id: "a" }, { name: "session", id: "b" })).toBe(false);
+    expect(animates({ name: "new" }, { name: "session", id: "a" })).toBe(false);
+    expect(animates({ name: "session", id: "a" }, { name: "board" })).toBe(false);
+    expect(animates({ name: "board" }, { name: "board" })).toBe(false);
+  });
+});
+
+describe("viewOf", () => {
+  it("returns the same view object while the location stays the same", () => {
+    const a = viewOf("/board");
+    expect(viewOf("/board")).toBe(a);
+    expect(viewOf("/bench")).not.toBe(a);
+    expect(viewOf("/bench")).toEqual({ name: "bench" });
   });
 });

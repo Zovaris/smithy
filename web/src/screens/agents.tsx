@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { useLive } from "../lib/live";
 import { groupAgents, projectOf } from "../lib/projects";
 import { href } from "../lib/router";
@@ -7,6 +7,14 @@ import { agentName, ago, sessions } from "../lib/store";
 import { StatsCharts } from "../components/charts";
 import { stats } from "../lib/stats";
 import { St } from "../components/ui";
+import { Work } from "../components/work";
+
+// Lifetime loads as its own chunk once the page is open.
+function Lifetime() {
+  const [C, setC] = useState<(() => preact.JSX.Element) | null>(null);
+  useEffect(() => void import("../features/lifetime/lifetime").then((m) => setC(() => m.default)), []);
+  return C ? <C /> : <p class="hint">Reading the events log…</p>;
+}
 
 function Copy({ text }: { text: string }) {
   const [ok, setOk] = useState(false);
@@ -41,6 +49,10 @@ export default function Agents() {
         <StatsCharts s={stats(l.store)} />
       </div>
       <div>
+        <div class="lbl">Lifetime<span class="sp" /><span class="mono">/usage</span></div>
+        <Lifetime />
+      </div>
+      <div>
         <div class="lbl">Sessions<span class="sp" /><a class="t3" href="#/new">New session</a></div>
         <div class="card">
           {!g.sessions.length && <p class="hint">No sessions yet. <a href="#/new">Start one</a>.</p>}
@@ -55,6 +67,8 @@ export default function Agents() {
           ))}
         </div>
       </div>
+
+      <Work />
 
       <div class="cols2">
         <div>

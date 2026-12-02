@@ -1,0 +1,16 @@
+/* Loading skeletons: the page's shape in the focus tier; a slow shimmer only when motion is allowed.
+   list: cards of two lines; board: four columns of cards; form: a label over a field. */
+.skel-wrap { display: grid; gap: 12px; }
+.skel-wrap.board { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
+.skel-wrap i { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--t-line); background: var(--t-card); }
+.skel-wrap.form i { padding: 0; border: 0; background: none; }
+.skel-wrap b, .skel-h { display: block; height: 12px; width: 62%; background: var(--t-raised); }
+.skel-wrap i:nth-child(odd) b:first-child { width: 48%; }
+.skel-wrap b + b { height: 10px; width: 71%; }
+.skel-wrap.form b:first-child { height: 10px; width: 18%; }
+.skel-wrap.form b + b { height: 32px; width: 100%; }
+.skel-h { height: 20px; width: 28%; }
+@media (prefers-reduced-motion: no-preference) {
+  .skel-wrap b, .skel-h { animation: skel 1.6s ease-in-out infinite; }
+  @keyframes skel { 50% { opacity: .55; } }
+}

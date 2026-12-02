@@ -5,6 +5,7 @@ import "@zovaris/sephiro/css/task-board.css";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../lib/auth";
 import { blocked, COLUMNS, loadTasks, moved, moveTask, rel, type TaskBoard, type TaskCard, type TaskList } from "../lib/tasks";
+import { Skeleton } from "../components/skeleton";
 
 type Project = { dir: string; name: string };
 
@@ -41,11 +42,11 @@ export default function Board() {
     }
   };
 
-  if (!board) return <section class="page"><p class="t3">{err || "Reading the task files…"}</p></section>;
+  if (!board) return err ? <section class="page"><p class="t3">{err}</p></section> : <Skeleton shape="board" label="Reading the task files" />;
   const cur: TaskList | undefined = board.lists.find((l) => l.dir === list);
   const pname = projects.find((p) => p.dir === board.project)?.name ?? board.project.split("/").pop();
   return (
-    <section class="page wide" aria-label="Board">
+    <section class="page" aria-label="Board">
       <header>
         <h2>Board</h2>
         <p>

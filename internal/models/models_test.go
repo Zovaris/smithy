@@ -76,7 +76,7 @@ func TestOpencodeFallsBackToListCommand(t *testing.T) {
 }
 
 func TestNoListCommand(t *testing.T) {
-	l, err := Discover(context.Background(), deps(t), "codex")
+	l, err := Discover(context.Background(), deps(t), "cursor")
 	if err != nil || len(l.Models) != 0 {
 		t.Fatalf("got %+v %v", l, err)
 	}
@@ -159,5 +159,56 @@ func TestCacheKeptWhenRefreshFails(t *testing.T) {
 	l := Get(ctx, d, "opencode", true)
 	if ids(l) != "oc/a" || l.Error == "" {
 		t.Fatalf("got %+v", l)
+	}
+}
+
+func TestGrokUsesNativeModelList(t *testing.T) {
+	d := deps(t)
+	d.Output = func(_ context.Context, argv ...string) ([]byte, error) {
+		if strings.Join(argv, " ") != "grok models" {
+			t.Fatalf("argv %v", argv)
+		}
+		return []byte("You are logged in.\n\nDefault model: main\n\nAvailable models:\n  - fast\n  * main (default)\n"), nil
+	}
+	l, err := Discover(context.Background(), d, "grok")
+	if err != nil || ids(l) != "main,fast" || !l.Models[0].Default || l.Source != "grok models" {
+		t.Fatalf("got %+v %v", l, err)
+	}
+}
+
+func TestCodexAppServerListsSelectableModels(t *testing.T) {
+	replies := strings.NewReader(`{"id":1,"result":{}}
+{"method":"unrelated"}
+{"id":2,"result":{"data":[{"id":"internal","model":"fast","displayName":"Fast"},{"model":"hidden","hidden":true}],"nextCursor":"page2"}}
+{"id":3,"result":{"data":[{"model":"main","isDefault":true}],"nextCursor":null}}
+`)
+	var requests strings.Builder
+	ms, err := codexModels(replies, &requests)
+	l := List{Models: ms}
+	if err != nil || ids(l) != "main,fast" || !ms[0].Default || ms[1].Name != "Fast" {
+		t.Fatalf("models %+v, err %v", ms, err)
+	}
+	for _, want := range []string{"initialize", "initialized", "model/list", `"cursor":"page2"`} {
+		if !strings.Contains(requests.String(), want) {
+			t.Errorf("missing %q in %s", want, requests.String())
+		}
+	}
+}
+
+func TestCatalogContextWindow(t *testing.T) {
+	d := deps(t)
+	d.Get = func(context.Context, string, http.Header) ([]byte, error) {
+		return []byte(`{"data":[{"id":"provider/gpt-6-luna","context_length":312345}]}`), nil
+	}
+	Get(context.Background(), d, "api:openrouter", false)
+	l, ok := Cached(d, "api:openrouter")
+	if !ok || l.Window("provider/gpt-6-luna") != 312345 {
+		t.Fatalf("provider capacity missing from cache: %+v", l)
+	}
+	if got := l.Window("gpt-6-luna"); got != 0 {
+		t.Fatalf("model in no source and no cached catalog = %d, want unknown", got)
+	}
+	if got := l.Window("unknown-model"); got != 0 {
+		t.Fatalf("unknown capacity = %d", got)
 	}
 }
