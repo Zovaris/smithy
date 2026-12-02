@@ -81,6 +81,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/doctor` | `smithy doctor` on the daemon's machine, in a modal: problems with their fix first, then things worth a look, then what is fine |
 | `/usage` | tokens in, out and cached, and cost: this session, today, 7 days, all time, per agent and model |
 | `/channels [test]` | chat connectors' notifications and chat channels; `test` sends to each |
+| `/memory` | what agents remember about you and this project: search (`/`), edit (`e`), forget (`x`), and approve (`a`) or reject (`r`) the user memories agents propose ([autonomous.md](autonomous.md#memory)) |
 | `/board [task dir]` | task files by status: move with left/right, open a file or its PR |
 | `/sidebar` | show or hide the right sidebar |
 | `/links`, `/links add <url\|TK-123\|#12>`, `/links rm <n\|url>` | this session's links, live: PRs (state, CI, review), issues (status, assignee) and any URL. A PR or issue URL the agent or you mention, the branch's PR and a Linear id in the branch link themselves. In the modal `enter` opens, `c` copies, `x` removes; in the sidebar a click opens and `×` removes. A PR going red, green, merged or closed posts one line |

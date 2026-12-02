@@ -49,6 +49,7 @@ var slashCommands = []slashCommand{
 	{"keys", "", "stored API keys, masked, and how to add or remove one"},
 	{"key", "rm <service>", "remove a stored API key"},
 	{"doctor", "", "run smithy doctor on the daemon's machine"},
+	{"memory", "", "what agents remember about this project and you: search, edit, forget, approve proposals"},
 	{"usage", "", "tokens in, out and cached, and cost: this session, today, this week, all time, per agent and model"},
 	{"channels", "[test]", "chat connectors' notifications and chat channels; test sends a test message to each"},
 	{"board", "[task dir]", "the task files by status: move, filter by task dir, open a file or its PR"},

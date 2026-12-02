@@ -23,6 +23,8 @@ Daily
                 the daemon) (harness build)
   daemon        run the auto loop with a local API (events, decisions) (harness
                 build)
+  memory        memory every agent shares: list, search, add, edit, forget,
+                approve, export, import (harness build)
   pair          one-time code another machine trades for a device token (harness
                 build)
   receipt       run a command and record it as evidence for a claim

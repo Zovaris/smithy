@@ -26,11 +26,24 @@ func TestAutoDeniedBlocksApprovals(t *testing.T) {
 	t.Setenv("SMITHY_HOME", t.TempDir())
 	d := AutoDenied([]string{"/bin/smithy"})
 	for _, b := range []string{"smithy", "/bin/smithy"} {
-		for _, sub := range []string{"proxy approve *", "proxy deny *", "chat", "chat *", "attach", "attach *", "web", "web *", "tui", "tui *"} {
+		for _, sub := range []string{"proxy approve *", "proxy deny *", "chat", "chat *", "attach", "attach *", "web", "web *", "tui", "tui *",
+			"memory add *", "memory approve *", "memory edit *", "memory forget *", "memory import *", "memory import-claude"} {
 			if want := "Bash(" + b + " " + sub + ")"; !slices.Contains(d, want) {
 				t.Errorf("AutoDenied lacks %s", want)
 			}
 		}
+	}
+}
+
+func TestAutoDeniedBlocksRemoteRewrites(t *testing.T) {
+	d := AutoDenied(nil)
+	for _, cmd := range []string{"git remote set-url origin git@github.com:victim/b", "git remote add up https://x/y"} {
+		if !matchAny(d, "Bash", cmd) {
+			t.Errorf("AutoDenied lets %q through", cmd)
+		}
+	}
+	if matchAny(d, "Bash", "git remote -v") {
+		t.Error("git remote -v denied")
 	}
 }
 

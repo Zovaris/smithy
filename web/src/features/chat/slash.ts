@@ -140,7 +140,7 @@ export function run(a: string, arg: string, ctx: Ctx): void {
   else if (a === "welcome") go({ name: "setup" });
   else if (a === "sessions") go({ name: "agents" });
   else if (a === "settings" || a === "config") go({ name: "setup" });
-  else if (a === "agents" || a === "board" || a === "decisions" || a === "bench" || a === "workflows" || a === "schedules") go({ name: a });
+  else if (a === "agents" || a === "board" || a === "decisions" || a === "bench" || a === "workflows" || a === "schedules" || a === "memory") go({ name: a });
   else if (a === "run") go({ name: "workflows" });
 }
 
