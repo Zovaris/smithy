@@ -7,6 +7,7 @@ import "@zovaris/sephiro/css/collapsible.css";
 import "@zovaris/sephiro/css/empty-state.css";
 import "@zovaris/sephiro/css/notice.css";
 import { useEffect, useState } from "preact/hooks";
+import { watch } from "../lib/live";
 import { loadSchedule, loadSchedules, setSchedule, state, trigger, type Schedule, type ScheduleDetail } from "../lib/workflows";
 import { Results, runHead } from "./workflows";
 import { Skeleton } from "../components/skeleton";
@@ -23,8 +24,7 @@ export default function Schedules() {
   const reload = () => loadSchedules().then((r) => setL(r.schedules)).catch((e) => setErr(String(e.message ?? e)));
   useEffect(() => {
     reload();
-    const t = setInterval(reload, 10000);
-    return () => clearInterval(t);
+    return watch("workflows", reload);
   }, []);
   useEffect(() => {
     setD(null);
