@@ -58,7 +58,7 @@ function AgentRow({ r, s, open, onOpen, onSaved }: { r: Ready; s: S; open: boole
         <span class="mono t3" style="font-size:12px">{r.ready ? r.detail : r.fix || r.detail}</span>
       </button>
       {open && r.ready && (
-        <form class="model" onSubmit={use} style="padding-left:12px;flex-wrap:wrap">
+        <form class="model" onSubmit={use}>
           <ModelSelect agent={r} value={model} onChange={setModel} id={"model-" + r.name} label={`Model for ${agentName(r.name)}`} />
           <Button variant="primary" size="sm" type="submit" loading={busy} labels={{ loading: "Saving" }}>Use for new sessions</Button>
           {err && <Notice variant="danger">{err}</Notice>}
@@ -152,7 +152,7 @@ export default function Setup() {
             ]} />
         </div>
         <div class="btns" style="margin-top:12px;align-items:center">
-          <Button loading={busy === "install"} labels={{ loading: "Installing" }} onClick={install}>Install or update smithy skills</Button>
+          <Button size="sm" loading={busy === "install"} labels={{ loading: "Installing" }} onClick={install}>Install or update smithy skills</Button>
           <span class="t3" style="font-size:12px">checksum-checked, into every detected harness</span>
         </div>
         {out && <div role="status" style="margin-top:12px"><CodeBlock code={out} wrap /></div>}
