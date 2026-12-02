@@ -174,7 +174,7 @@ from your phone.
 
 - Optional session tabs (`ui.agent_tabs`, off by default; an `agents N` chip in the header opens the agents panel), a sidebar with context, spend and the session's PRs and issues, live.
 - Modals for agent, model, skills and settings; `ctrl+k` opens the palette.
-- `/name` runs any installed skill; `!cmd` runs a shell command; `/goal` keeps a session going until it is done.
+- `/name` runs any installed skill; `!cmd` runs a shell command; `/goal` keeps a session going until it is done. `/btw` asks a side question without interrupting it.
 - Workflows you run with `/run` or a click, and schedules that start them on a cron, a webhook,
   a GitHub event or a file change ([docs/workflows.md](docs/workflows.md)).
 - Seven themes and a first-run welcome.
