@@ -1,6 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { fallbacks } from "../../lib/fallback";
+import { notify } from "../../lib/notify";
 import { Icon } from "@zovaris/sephiro/icon";
 import { Notice } from "@zovaris/sephiro/notice";
 import "@zovaris/sephiro/css/icon.css";
@@ -52,6 +54,13 @@ function Tools({ tools, detail }: { tools: Tool[]; detail: Detail }) {
 // loose are open decisions no session claims (the command guard asks through the daemon with no
 // session id); they show in every session that is working, since any of them may have asked.
 export function Conversation({ s, items, decisions, loose, extra, detail = "expandable" }: { s: Sess; items: Item[]; decisions: Record<string, Dec>; loose: Dec[]; extra?: ComponentChildren; detail?: Detail }) {
+  const [since] = useState(Date.now);
+  const shown = useRef(0);
+  useEffect(() => {
+    const f = fallbacks(items, since);
+    f.slice(shown.current).forEach((t) => void notify(t));
+    shown.current = f.length;
+  }, [items]);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   useLayoutEffect(() => {

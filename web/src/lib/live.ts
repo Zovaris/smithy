@@ -7,8 +7,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, liveURL } from "./auth";
 import { get, getJSON, send } from "./client";
 import { apply, empty, type Ev, type Model } from "./model";
-import { blank, fallbackToast, fold, seed, setNames, type Sess, type Store } from "./store";
-import { notify } from "./notify";
+import { blank, fold, seed, setNames, type Sess, type Store } from "./store";
 import { setEffortRules } from "./parity";
 import type { Setup } from "./setup";
 
@@ -33,12 +32,8 @@ function flush() {
   set({ ...cur, store: evs.reduce(fold, cur.store), auto });
 }
 
-const opened = Date.now();
-
 function push(e: Ev) {
   queued.push(e);
-  const t = fallbackToast(e, opened);
-  if (t) void notify(t);
   if (!frame) frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : (setTimeout(flush, 16) as unknown as number);
 }
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Ev } from "./model";
-import { agentName, ago, argLine, blank, fallbackToast, fold, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
+import { agentName, ago, argLine, blank, fold, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
 import { parse, totals, withComments } from "./diff";
+import { fallbacks } from "./fallback";
 
 let seq = 0;
 const ev = (kind: string, data: unknown, session = "s-1", time = "2026-11-25T10:00:00Z"): Ev => ({ seq: ++seq, time, kind, session, data });
@@ -48,9 +49,9 @@ describe("fold", () => {
     expect([s.sessions["s-1"].agent, s.sessions["s-1"].model]).toEqual(["codex", "gpt-5"]);
     expect(s.convo["s-1"].at(-1)).toMatchObject({ kind: "note", text: note });
     const t = Date.parse("2026-11-25T10:00:00Z");
-    expect(fallbackToast(ev("session_notice", { text: note, fallback: "true" }), t)).toBe(note);
-    expect(fallbackToast(ev("session_notice", { text: note, fallback: "true" }), t + 1000)).toBe("");
-    expect(fallbackToast(ev("session_notice", { text: "warning" }), t)).toBe("");
+    const w = run(started(), ev("session_notice", { text: "warning: x" }), ev("session_notice", { text: note, fallback: "true" }));
+    expect(fallbacks(w.convo["s-1"], t)).toEqual([note]);
+    expect(fallbacks(w.convo["s-1"], t + 1000)).toEqual([]);
   });
   it("starts a session and moves the latest updated to the top", () => {
     const s = run(started("s-1", "one"), started("s-2", "two"), ev("session_status", { status: "working" }, "s-1"));

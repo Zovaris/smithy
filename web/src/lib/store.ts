@@ -134,7 +134,7 @@ export function fold(s: Store, e: Ev): Store {
     }
     case "session_model": {
       if (!sess) return next;
-      next.sessions = { ...s.sessions, [id]: { ...sess, model: str(d.model), effort: str(d.effort), ...(str(d.agent) ? { agent: str(d.agent) } : {}) } };
+      next.sessions = { ...s.sessions, [id]: { ...sess, model: str(d.model), effort: str(d.effort), agent: str(d.agent) || sess.agent } };
       return next;
     }
     case "session_goal": {
@@ -319,10 +319,3 @@ function safe(s: string): unknown {
 // The sidebar's two groups: sessions at work or waiting on you, then the rest; order is kept.
 export const groupSessions = (ss: Sess[]) => ({ running: ss.filter((s) => s.status === "working" || s.status === "needs_you"), recent: ss.filter((s) => s.status !== "working" && s.status !== "needs_you") });
 
-// fallbackToast is the toast for a role fallback (a session_notice the daemon marks fallback) that
-// happened at or after since; "" for anything else, so a replay on load toasts nothing old.
-export function fallbackToast(e: Ev, since: number): string {
-  const d = (e.data ?? {}) as { text?: unknown; fallback?: unknown };
-  if (e.kind !== "session_notice" || d.fallback !== "true" || Date.parse(e.time) < since) return "";
-  return typeof d.text === "string" ? d.text : "";
-}
