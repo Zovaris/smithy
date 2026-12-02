@@ -8,9 +8,6 @@ part above `### Details`.
 
 ## Unreleased
 
-### Details
-
-- One API client per language (TK-125): attaching to the daemon and making a pairing code go through `internal/api.Client` instead of their own HTTP calls, and web screens reach the daemon only through `web/src/lib` (`lib/client.ts`: `getJSON`, `postJSON`); a test fails when a component calls `api()`, `fetch` or opens a stream itself.
 ### Highlights
 
 - Memory mode: every agent smithy launches shares one memory of facts about you and the project. Agents search and save it, and you review it in `/memory` or on the web Memory page. Agents can only propose memories about you; you approve them.
@@ -27,6 +24,7 @@ part above `### Details`.
 - Daemon: `GET/POST /v1/memory`, `PUT/DELETE /v1/memory/{id}`, `POST /v1/memory/{id}/approve|reject`, `GET /v1/memory/export`, `POST /v1/memory/import`. TUI `/memory` panel and web Memory page (⌥9).
 - Workers are denied `smithy memory` write subcommands and `git remote add|set-url|rename`, so a worker can't skip approval or take over another repo's memory id.
 - `modernc.org/sqlite` v1.64.0.
+- One API client per language (TK-125): attaching to the daemon and making a pairing code go through `internal/api.Client` instead of their own HTTP calls, and web screens reach the daemon only through `web/src/lib` (`lib/client.ts`: `getJSON`, `postJSON`); a test fails when a component calls `api()`, `fetch` or opens a stream itself.
 
 ## v0.26.0 — 2026-12-01
 
