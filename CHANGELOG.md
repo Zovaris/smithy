@@ -23,9 +23,13 @@ part above `### Details`.
 
 - `smithy pool list` counts runs for OpenCode and every other harness, not only CLIs that report usage: each pooled run now writes a `run` event.
 - An open question in a chat shows its card again after a reload, not only in the side panel.
+- Web: small inputs and selects are as tall as the small buttons beside them (Memory toolbar and every other toolbar).
+- TUI: the composer's context and cache figures keep one cell from the right edge, like the text on the left.
+- Memory search finds a memory asked for in another language more often: accents are ignored, a miss retries on word prefixes, and agents are told to tag in English and your language.
 
 ### Details
 
+- Memory recall across languages: the FTS5 index uses `porter unicode61 remove_diacritics 2` (a migration drops, recreates and rebuilds it from `memories`). A search with no hit retries with every word cut to a 5-letter prefix (`tokenización` finds `tokens`). `memory_add`/`memory_update` and `smithy memory --help` ask for tags in English and the user's language plus 2-4 synonyms; `memory_search` asks for 2-3 rephrasings including the other language. A Spanish/English eval reports hit@5.
 - Memory (ADR 0017, narrows ADR 0005): `memories` table with an FTS5 index (porter) in `smithy.db`, migrations 5-10. It has `user` and `project` scopes (project id: the normalised origin remote, else the repo path), `topic_key` upserts, soft forget, proposals for agents' user-scope writes, and an unused `embedding` column behind a `Retriever` interface for TK-116. Writes are refused for secrets (proof scan rules), the delimiter or a forged memory line, and text over 1 KB. Every change is a `memory.*` event.
 - MCP: `memory_search`, `memory_add`, `memory_update`, `memory_forget` (`--readonly`: search only), also offered to the API loop. Every run gets a `<smithy-memory>` block of about 6 KB in its system prompt, ranked by use then recency, through the kit (claude, codex, opencode, pi) and in daemon API sessions. A claude run's two `--append-system-prompt` flags are merged into one.
 - Recall eval (`go test -tags harness -run TestRecallEval -v ./internal/memory`): hit@5 over 30 paraphrased queries is 60% for FTS5, 90% with tags, and 100% with tags and 3 phrasings.

@@ -258,3 +258,45 @@ func TestReadClaude(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestSearchFoldsAccentsAndRetriesOnPrefixes(t *testing.T) {
+	s, _ := open(t)
+	acc, _, err := s.Add(Memory{Scope: User, Body: "La migración de los tokens vive en docs/.", Tags: "migración tokens"}, me)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"migracion", "tokenización"} {
+		got, err := s.Search(Query{Text: q, Limit: 5, NoUse: true}, me)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || got[0].ID != acc.ID {
+			t.Fatalf("%q found %v, want memory %d", q, got, acc.ID)
+		}
+	}
+}
+
+func TestFTSMigrationReindexesExistingMemories(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "smithy.db")
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _, err := New(st).Add(Memory{Scope: User, Body: "Respuestas en español.", Tags: "idioma"}, me)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Re-run the tokenizer migration (the last three) over a store that already holds a memory.
+	if _, err := st.DB().Exec(`DELETE FROM migrations WHERE version > (SELECT MAX(version) - 3 FROM migrations)`); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if st, err = store.Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	got, err := New(st).Search(Query{Text: "espanol", Limit: 5, NoUse: true}, me)
+	if err != nil || len(got) != 1 || got[0].ID != m.ID {
+		t.Fatalf("after the migration: %v %v, want memory %d", got, err, m.ID)
+	}
+}

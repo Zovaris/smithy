@@ -27,6 +27,8 @@ their user memories wait here as proposals.
   search "<words>" [--json]
   add "<fact>" [--scope user|project] [--topic db/choice] [--tags "a b"]
   edit <id> "<fact>" [--tags "a b"]
+                                                 tags: in English and in your language, plus 2-4
+                                                 synonyms ("language idioma spanish english")
   forget <id>                                    soft delete: kept in history, no longer used
   approve <id> | reject <id>                     an agent's proposed user memory
   export [dir]                                   user.md and project.md (default ~/.smithy/memory)
