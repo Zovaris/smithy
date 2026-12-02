@@ -1,0 +1,94 @@
+// The live channel's web client (ADR 0018): one WebSocket per tab, typed calls from the generated
+// method table, topics with resume (the last seq and epoch per topic) and reconnect with jittered
+// backoff. onDown runs after `tries` opens in a row fail, so the caller can fall back to SSE.
+import type { LiveMsg, Methods } from "./api.gen";
+
+export type Push = LiveMsg & { topic: string };
+type Pending = [(r: unknown) => void, (e: Error) => void];
+
+export type Socket = {
+  call<M extends keyof Methods>(method: M, params: Methods[M]["params"]): Promise<Methods[M]["result"]>;
+  on(topic: string, f: (m: Push) => void): () => void;
+  close(): void;
+};
+
+export function connect(url: string, o: { onState?: (up: boolean) => void; onDown?: () => void; tries?: number; WS?: typeof WebSocket } = {}): Socket {
+  const WS = o.WS ?? WebSocket;
+  const subs = new Map<string, Set<(m: Push) => void>>();
+  const seq: Record<string, number> = {};
+  const wait = new Map<number, Pending>();
+  let ws: WebSocket | null = null;
+  let id = 0;
+  let epoch = "";
+  let fails = 0;
+  let closed = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const send = (method: string, params: unknown) =>
+    new Promise<unknown>((ok, no) => {
+      if (ws?.readyState !== 1) return no(new Error("live: not connected"));
+      wait.set(++id, [ok, no]);
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  const subscribe = (topics: string[]) =>
+    topics.length && send("subscribe", { topics, since: Object.fromEntries(topics.filter((t) => t in seq).map((t) => [t, seq[t]])), epoch }).catch(() => {});
+
+  const open = () => {
+    const s = (ws = new WS(url));
+    let up = false;
+    s.onopen = () => {
+      up = true;
+      fails = 0;
+      o.onState?.(true);
+      subscribe([...subs.keys()]);
+    };
+    s.onmessage = (e) => {
+      const m = JSON.parse(e.data as string) as LiveMsg;
+      const p = m.id != null && wait.get(m.id);
+      if (p) {
+        wait.delete(m.id!);
+        if (m.error) p[1](new Error(m.error.message));
+        else p[0](m.result);
+        return;
+      }
+      if (!m.topic) return;
+      if (m.epoch) epoch = m.epoch;
+      if (m.seq != null) seq[m.topic] = m.seq;
+      subs.get(m.topic)?.forEach((f) => f(m as Push));
+    };
+    s.onclose = () => {
+      wait.forEach((p) => p[1](new Error("live: closed")));
+      wait.clear();
+      if (closed) return;
+      if (up) o.onState?.(false);
+      else if (++fails === (o.tries ?? 3)) o.onDown?.();
+      const d = Math.min(10000, 500 * 2 ** Math.min(fails, 5));
+      timer = setTimeout(open, d / 2 + Math.random() * (d / 2));
+    };
+  };
+  open();
+
+  return {
+    call: (method, params) => send(method, params) as never,
+    on(topic, f) {
+      let set = subs.get(topic);
+      if (!set) {
+        subs.set(topic, (set = new Set()));
+        if (!(topic in seq)) seq[topic] = 0;
+        if (ws?.readyState === 1) subscribe([topic]);
+      }
+      set.add(f);
+      return () => {
+        set.delete(f);
+        if (set.size) return;
+        subs.delete(topic);
+        if (ws?.readyState === 1) send("unsubscribe", { topics: [topic] }).catch(() => {});
+      };
+    },
+    close() {
+      closed = true;
+      clearTimeout(timer);
+      ws?.close();
+    },
+  };
+}
