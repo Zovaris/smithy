@@ -12,6 +12,7 @@ part above `### Details`.
 
 - ADR 0017: one live channel per client: a standard-library WebSocket at `/v1/live` with topics, per-topic resume (1000 events, epoch) and snapshots, and SSE as the fallback for one release (TK-125).
 - `internal/live`: the live channel hub and `/v1/live` handler (topics, per-topic seq and 1000-event resume, snapshot on gap or new epoch, bounded send queue that drops and lets the client resume, 30 s pings). `internal/wsframe` holds the RFC 6455 frame code shared by the server and the Slack/Discord clients. Race and fuzz tests, and CI fuzzes both for 10 s.
+- `tools/gen-ts` (standard library, go/ast) writes `web/src/lib/api.gen.ts` from the Go structs: the live envelope, its method table (`Methods`) and REST payloads (`ProjectList`, `State`, `SessionList`, `TaskBoard` and what they reference). `tests/run.sh` and a Go test fail when the file is stale; the web project and task types now come from it.
 
 ## v0.26.0 — 2026-12-01
 
