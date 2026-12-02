@@ -21,6 +21,8 @@ const TopicEvents = "events"
 const (
 	TopicTend  = "tend"
 	TopicLinks = "links"
+	// TopicWorkflows pushes {"workflow": name} when a run starts, makes progress or ends.
+	TopicWorkflows = "workflows"
 )
 
 // kindTopics are the event kinds that also touch a watched topic, published as the event lands.
