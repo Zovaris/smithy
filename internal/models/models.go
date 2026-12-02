@@ -114,6 +114,9 @@ var listCmd = func() map[string][]string {
 	return m
 }()
 
+// dated is a snapshot date ending a model id (claude-opus-4-5-20251101).
+var dated = regexp.MustCompile(`-\d{8}$`)
+
 var validAgent = regexp.MustCompile(`^(api:)?[a-z][a-z0-9-]*$`)
 
 // Discover asks agent for its models now, without the cache.
@@ -195,13 +198,13 @@ func discoverCLI(ctx context.Context, d Deps, l List) (List, error) {
 	if hasList {
 		out, err := d.Output(ctx, argv...)
 		if err == nil {
-			if ms := listed(string(out)); len(ms) > 0 || viaACP == nil {
+			if ms := listed(string(out)); len(ms) > 0 {
 				l.Source, l.Models = strings.Join(argv, " "), ms
 				return l, nil
 			}
-		} else {
-			errs = append(errs, err)
+			err = errors.New(strings.Join(argv, " ") + " listed no models")
 		}
+		errs = append(errs, err)
 	}
 	if viaACP != nil {
 		l.Source, l.Models = "ACP session/new", viaACP
@@ -286,7 +289,16 @@ func claudeList(d Deps, l List) List {
 		}
 		return len(ClaudeAliases)
 	}
-	full := slices.Clone(known)
+	have := map[string]bool{}
+	for _, k := range known {
+		have[k.ID] = true
+	}
+	var full []limits.Model
+	for _, k := range known {
+		if base := dated.ReplaceAllString(k.ID, ""); base == k.ID || !have[base] {
+			full = append(full, k)
+		}
+	}
 	slices.SortStableFunc(full, func(a, b limits.Model) int { return rank(a.Family) - rank(b.Family) })
 	for _, a := range ClaudeAliases {
 		m := Model{ID: a, Name: strings.ToUpper(a[:1]) + a[1:] + " (latest)"}

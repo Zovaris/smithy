@@ -69,6 +69,25 @@ func TestClaudeListsAliasesThenFullIDsFromTheCatalog(t *testing.T) {
 	}
 }
 
+func TestClaudeSkipsADatedSnapshotOfAListedID(t *testing.T) {
+	t.Parallel()
+	d := deps(t)
+	d.Catalog = catalog(map[string][]limits.Model{"anthropic": {{ID: "claude-opus-4-5", Family: "claude-opus"}, {ID: "claude-opus-4-5-20251101", Family: "claude-opus"}, {ID: "claude-x-20250101", Family: "claude-x"}}}, nil)
+	l, _ := Discover(context.Background(), d, "claude")
+	if got := ids(l); got != "opus,fable,sonnet,haiku,claude-opus-4-5,claude-x-20250101" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestCursorSaysWhenItsCommandListsNothing(t *testing.T) {
+	t.Parallel()
+	d := deps(t)
+	d.Output = func(context.Context, ...string) ([]byte, error) { return []byte("Available models:\n  * other (default)\n"), nil }
+	if _, err := Discover(context.Background(), d, "cursor"); err == nil || !strings.Contains(err.Error(), "agent models listed no models") {
+		t.Fatalf("err %v", err)
+	}
+}
+
 func TestClaudeOfflineFallsBackToTheDatedList(t *testing.T) {
 	t.Parallel()
 	l, err := Discover(context.Background(), deps(t), "claude")
