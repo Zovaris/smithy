@@ -223,6 +223,7 @@ func TestBusHTTP(t *testing.T) {
 }
 
 func TestCLIRunnerBusEnv(t *testing.T) {
+	t.Parallel()
 	r := &cliRunner{agent: "claude"}
 	for _, kv := range r.env() {
 		if strings.HasPrefix(kv, "SMITHY_SESSION_KEY=") {

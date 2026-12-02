@@ -29,6 +29,7 @@ func chatStep(m chatView, msg tea.Msg) chatView {
 }
 
 func TestChatInputPinnedFullscreen(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(3)
 	v := m.View()
 	if !v.AltScreen {
@@ -47,6 +48,7 @@ func TestChatInputPinnedFullscreen(t *testing.T) {
 }
 
 func TestChatEnterAddsUserMessage(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	for _, r := range "hello" {
 		m = chatStep(m, tea.KeyPressMsg{Code: r, Text: string(r)})
@@ -58,6 +60,7 @@ func TestChatEnterAddsUserMessage(t *testing.T) {
 }
 
 func TestChatVirtualizedRendersOnlyVisible(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(10000)
 	m.View()
 	wrapped := 0
@@ -72,6 +75,7 @@ func TestChatVirtualizedRendersOnlyVisible(t *testing.T) {
 }
 
 func TestChatScrollUpAndClampAtTop(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(100)
 	m = chatStep(m, tea.KeyPressMsg{Code: tea.KeyPgUp})
 	if m.offset == 0 || strings.Contains(m.View().Content, "message 99") {
@@ -94,6 +98,7 @@ func TestChatScrollUpAndClampAtTop(t *testing.T) {
 }
 
 func TestChatStreamResumesAfterLastSeq(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m = chatStep(m, api.ClientMsg{Connected: true})
 	m = chatStep(m, ev(1, "log", map[string]string{"line": "cycle started"}))

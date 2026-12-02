@@ -8,6 +8,7 @@ import (
 )
 
 func TestAuthorize(t *testing.T) {
+	t.Parallel()
 	tok := "t0k" + "en-value"
 	cases := []struct {
 		name   string
@@ -45,6 +46,7 @@ func TestAuthorize(t *testing.T) {
 }
 
 func TestCheckLoopback(t *testing.T) {
+	t.Parallel()
 	for _, a := range []string{"127.0.0.1:7477", "[::1]:7477", "localhost:1"} {
 		if err := CheckLoopback(a); err != nil {
 			t.Errorf("%s: %v", a, err)
@@ -58,6 +60,7 @@ func TestCheckLoopback(t *testing.T) {
 }
 
 func TestListenIsLoopback(t *testing.T) {
+	t.Parallel()
 	ln, err := Listen(0)
 	if err != nil {
 		t.Fatal(err)
@@ -69,6 +72,7 @@ func TestListenIsLoopback(t *testing.T) {
 }
 
 func TestToken(t *testing.T) {
+	t.Parallel()
 	p := filepath.Join(t.TempDir(), "daemon.token")
 	a, err := LoadToken(p, true)
 	if err != nil || len(a) < 32 {
@@ -89,6 +93,7 @@ func TestToken(t *testing.T) {
 }
 
 func TestAllowList(t *testing.T) {
+	t.Parallel()
 	got := AllowList(" a@x.com, ,B@y.com ")
 	if len(got) != 2 || got[0] != "a@x.com" || got[1] != "b@y.com" {
 		t.Fatalf("%q", got)
@@ -96,6 +101,7 @@ func TestAllowList(t *testing.T) {
 }
 
 func TestAuthorizeHost(t *testing.T) {
+	t.Parallel()
 	tok := "t0k" + "en-value"
 	cases := []struct {
 		host, bearer, login string

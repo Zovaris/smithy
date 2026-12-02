@@ -7,6 +7,7 @@ import (
 )
 
 func TestADRSlug(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"Use Postgres for events": "use-postgres-for-events",
 		"  --Hello, World!-- ":    "hello-world",
@@ -24,6 +25,7 @@ func TestADRSlug(t *testing.T) {
 }
 
 func TestNextADRNumber(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if got := NextADRNumber(dir); got != "0001" {
 		t.Errorf("empty dir: %s", got)

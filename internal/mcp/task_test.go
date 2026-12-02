@@ -22,6 +22,7 @@ func (f *fakeTasker) TaskOutput(_ context.Context, id string) (api.TaskOutput, e
 }
 
 func TestTaskTools(t *testing.T) {
+	t.Parallel()
 	f := &fakeTasker{}
 	ts := TaskTools(func() (Tasker, error) { return f, nil })
 	out, isErr := call(context.Background(), ts[0], map[string]any{"command": "go test ./...", "digest": "only failing tests", "timeout": float64(60)})

@@ -6,6 +6,7 @@ import (
 )
 
 func TestErrEmpty(t *testing.T) {
+	t.Parallel()
 	_, err := Parse("")
 	if !errors.Is(err, ErrEmpty) || err.Error() != "empty input" {
 		t.Fatalf("Parse(\"\") err = %v", err)

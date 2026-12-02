@@ -38,6 +38,7 @@ func fixtureRuns(t *testing.T) (string, Result, Result) {
 }
 
 func TestCompareFlagsRegressionsFixesAndDeltas(t *testing.T) {
+	t.Parallel()
 	_, a, b := fixtureRuns(t)
 	c := Compare(a, b)
 	if c.PassRateDelta < 0.33 || c.PassRateDelta > 0.34 {
@@ -58,6 +59,7 @@ func TestCompareFlagsRegressionsFixesAndDeltas(t *testing.T) {
 }
 
 func TestCostDeltaUnknownWhenEitherSideHasNoCost(t *testing.T) {
+	t.Parallel()
 	_, a, b := fixtureRuns(t)
 	b.Usage.CostUSD = nil
 	if c := Compare(a, b); c.CostDelta != nil {
@@ -66,6 +68,7 @@ func TestCostDeltaUnknownWhenEitherSideHasNoCost(t *testing.T) {
 }
 
 func TestRunsListsNewestFirstAndFindResolvesRefs(t *testing.T) {
+	t.Parallel()
 	dir, a, b := fixtureRuns(t)
 	os.WriteFile(filepath.Join(dir, "junk.json"), []byte("{"), 0o644)
 	rs, err := Runs(dir)
@@ -89,6 +92,7 @@ func TestRunsListsNewestFirstAndFindResolvesRefs(t *testing.T) {
 }
 
 func TestMainCompareAndRuns(t *testing.T) {
+	t.Parallel()
 	dir, a, b := fixtureRuns(t)
 	var out, errw bytes.Buffer
 	if code := mainIn(dir, []string{"compare", a.ID, b.ID}, &out, &errw); code != 0 {

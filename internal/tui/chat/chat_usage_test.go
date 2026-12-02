@@ -25,6 +25,7 @@ func (f *fakeUsage) Usage(_ context.Context, session string) (events.Report, err
 }
 
 func TestUsageOpensAModalWithPeriodsAgentsAndModels(t *testing.T) {
+	t.Parallel()
 	f := &fakeUsage{}
 	m := newChatTest(0)
 	m.height = 50
@@ -43,6 +44,7 @@ func TestUsageOpensAModalWithPeriodsAgentsAndModels(t *testing.T) {
 }
 
 func TestUsageWithoutReportsSaysSo(t *testing.T) {
+	t.Parallel()
 	p := usagePanel(events.Report{})
 	if !strings.Contains(strings.Join(p.lines, "\n"), "no token use recorded") {
 		t.Fatalf("%v", p.lines)

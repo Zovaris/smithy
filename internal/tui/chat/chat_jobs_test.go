@@ -33,6 +33,7 @@ func (f *jobSessions) StopJob(_ context.Context, id string) error {
 }
 
 func TestBangAmpersandRunsInTheBackground(t *testing.T) {
+	t.Parallel()
 	f := &jobSessions{shellSessions: shellSessions{run: api.ShellRun{ID: "j1", Running: true}}}
 	m := newChatTest(0)
 	m.height = 30
@@ -63,6 +64,7 @@ func TestBangAmpersandRunsInTheBackground(t *testing.T) {
 }
 
 func TestTasksPanelListsAttachesAndStops(t *testing.T) {
+	t.Parallel()
 	now := time.Now().UnixMilli()
 	f := &jobSessions{jobs: []api.Job{
 		{ID: "j2", Session: "s1", Cmd: "go test ./...", State: api.JobRunning, Started: now},

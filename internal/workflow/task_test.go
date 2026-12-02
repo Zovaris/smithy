@@ -29,6 +29,7 @@ func task(name, cron string) Schedule {
 }
 
 func TestSaveTaskRunsOneSession(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	if err := s.SaveTask(task("brief", "0 9 * * *"), at("2026-11-27 08:00")); err != nil {
 		t.Fatal(err)
@@ -55,6 +56,7 @@ func TestSaveTaskRunsOneSession(t *testing.T) {
 }
 
 func TestTaskNameLeavesRoomForItsWorkflow(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	if err := s.SaveTask(task(strings.Repeat("a", 44), "0 9 * * *"), time.Now()); err == nil {
 		t.Fatal("want a name error")
@@ -65,6 +67,7 @@ func TestTaskNameLeavesRoomForItsWorkflow(t *testing.T) {
 }
 
 func TestRemoveTaskRemovesItsWorkflow(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	s.SaveTask(task("brief", "0 9 * * *"), time.Now())
 	if err := s.RemoveSchedule("brief"); err != nil {
@@ -76,6 +79,7 @@ func TestRemoveTaskRemovesItsWorkflow(t *testing.T) {
 }
 
 func TestRunTaskNowKeepsItInTheHistory(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	s.SaveTask(task("brief", "0 9 * * *"), time.Now())
 	s.DisableSchedule("brief")
@@ -91,6 +95,7 @@ func TestRunTaskNowKeepsItInTheHistory(t *testing.T) {
 }
 
 func TestMissedRunWithinGraceRunsOnceElseSkipped(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	s.Grace = time.Hour
 	s.SaveTask(task("brief", "0 9 * * *"), at("2026-11-27 08:00"))
@@ -120,6 +125,7 @@ func TestMissedRunWithinGraceRunsOnceElseSkipped(t *testing.T) {
 }
 
 func TestPRMergedFiresMatchingTasks(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	tk := task("notes", "")
 	tk.GitHub = &GitHubTrigger{Event: EventPRMerged, Repo: "acme/app"}
@@ -138,6 +144,7 @@ func TestPRMergedFiresMatchingTasks(t *testing.T) {
 }
 
 func TestWhenCronAndWords(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		w          When
 		cron, text string
@@ -161,6 +168,7 @@ func TestWhenCronAndWords(t *testing.T) {
 }
 
 func TestTemplatesAreValidTasks(t *testing.T) {
+	t.Parallel()
 	if len(Templates) < 7 {
 		t.Fatalf("%d templates", len(Templates))
 	}
@@ -176,6 +184,7 @@ func TestTemplatesAreValidTasks(t *testing.T) {
 }
 
 func TestParseWhen(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{"daily at 9:00": "0 9 * * *", "weekdays at 7:30": "30 7 * * 1-5", "mon at 9:00": "0 9 * * 1",
 		"Fridays 17:00": "0 17 * * 5", "every 4 hours": "0 */4 * * *", "every minute": "* * * * *", "every 15 minutes": "*/15 * * * *"} {
 		w, err := ParseWhen(in)
@@ -190,6 +199,7 @@ func TestParseWhen(t *testing.T) {
 }
 
 func TestPromptWorkflowIsValid(t *testing.T) {
+	t.Parallel()
 	w := PromptWorkflow("hi", "/repo", Task{Prompt: "Say hi"})
 	if err := w.Validate(); err != nil || w.Steps[0].Kind != KindSession || !w.Steps[0].Wait {
 		t.Fatalf("%v %+v", err, w)

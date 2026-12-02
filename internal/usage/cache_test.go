@@ -3,6 +3,7 @@ package usage
 import "testing"
 
 func TestCacheHitRate(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		u     Usage
 		rate  float64

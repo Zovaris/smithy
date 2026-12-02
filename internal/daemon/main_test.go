@@ -12,6 +12,7 @@ import (
 )
 
 func TestSplitFlags(t *testing.T) {
+	t.Parallel()
 	f, rest, err := splitFlags([]string{"--bg", "--agent", "codex", "--port", "9000", "--once"})
 	if err != nil || !f.bg || f.port != 9000 || strings.Join(rest, " ") != "--agent codex --once" {
 		t.Fatalf("%+v %q %v", f, rest, err)
@@ -24,6 +25,7 @@ func TestSplitFlags(t *testing.T) {
 }
 
 func TestFollowPrintsLogLinesOnce(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.Append("log", "", map[string]string{"line": "old"})
 	sv.Append("log", "", map[string]string{"line": "seen"})

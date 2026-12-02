@@ -42,6 +42,7 @@ func TestAgentsListThisProjectFirst(t *testing.T) {
 }
 
 func TestAgentsPanelShowsTheSessionsPRs(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 120, 40
 	m.dir = "/w/alpha"

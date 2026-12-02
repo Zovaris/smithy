@@ -7,6 +7,7 @@ import (
 )
 
 func TestModelsFromConfigOptions(t *testing.T) {
+	t.Parallel()
 	from := strings.NewReader(`{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}
 {"jsonrpc":"2.0","id":2,"result":{"sessionId":"s1","configOptions":[{"id":"mode","category":"mode","options":[{"value":"build"}]},{"id":"model","category":"model","currentValue":"oc/b","options":[{"value":"oc/a","name":"A"},{"value":"oc/b","name":"B"}]}]}}
 `)
@@ -20,6 +21,7 @@ func TestModelsFromConfigOptions(t *testing.T) {
 }
 
 func TestModelsFromAvailableModels(t *testing.T) {
+	t.Parallel()
 	from := strings.NewReader(`{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}
 {"jsonrpc":"2.0","id":2,"result":{"sessionId":"s1","models":{"currentModelId":"g-pro","availableModels":[{"modelId":"g-pro","name":"Pro"},{"modelId":"g-flash","name":"Flash"}]}}}
 `)
@@ -33,6 +35,7 @@ func TestModelsFromAvailableModels(t *testing.T) {
 }
 
 func TestModelsNoneReported(t *testing.T) {
+	t.Parallel()
 	from := strings.NewReader(`{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}
 {"jsonrpc":"2.0","id":2,"result":{"sessionId":"s1"}}
 `)

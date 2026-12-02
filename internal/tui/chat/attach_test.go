@@ -34,6 +34,7 @@ func step(m attachView, msg tea.Msg) attachView {
 }
 
 func TestAttachEventsAndDecisions(t *testing.T) {
+	t.Parallel()
 	m := newAttachTest()
 	m = step(m, api.ClientMsg{Connected: true})
 	m = step(m, ev(1, "log", map[string]string{"line": "cycle started"}))
@@ -58,6 +59,7 @@ func TestAttachEventsAndDecisions(t *testing.T) {
 }
 
 func TestAttachAnswerKeyAndOutcome(t *testing.T) {
+	t.Parallel()
 	m := newAttachTest()
 	var asked [2]string
 	m.decide = func(id, answer string) (api.Outcome, error) {
@@ -79,6 +81,7 @@ func TestAttachAnswerKeyAndOutcome(t *testing.T) {
 }
 
 func TestAttachReconnecting(t *testing.T) {
+	t.Parallel()
 	m := newAttachTest()
 	m = step(m, api.ClientMsg{Connected: true})
 	m = step(m, api.ClientMsg{Err: errors.New("connection refused")})

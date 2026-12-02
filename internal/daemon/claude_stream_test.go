@@ -25,6 +25,7 @@ func (r *streamEmit) Ask(context.Context, string, []string) (string, error) {
 }
 
 func TestClaudeStreamReportsToolsTextAndResult(t *testing.T) {
+	t.Parallel()
 	c := newClaudeStream()
 	at := time.Unix(100, 0)
 	c.now = func() time.Time { return at }
@@ -61,6 +62,7 @@ func TestClaudeStreamReportsToolsTextAndResult(t *testing.T) {
 
 // A multi-tool turn: the result sums every step's prompt, so the context is the last step's.
 func TestClaudeStreamContextIsTheLastStepsPrompt(t *testing.T) {
+	t.Parallel()
 	c, r := newClaudeStream(), &streamEmit{}
 	for _, l := range []string{
 		`{"type":"assistant","message":{"model":"claude-haiku-5-5","usage":{"input_tokens":2,"cache_creation_input_tokens":37277,"cache_read_input_tokens":0,"output_tokens":16},"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{}}]}}`,

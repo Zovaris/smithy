@@ -6,6 +6,7 @@ import (
 )
 
 func TestExportedName(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"export function invoiceTotal(lines) {":   "invoiceTotal",
 		"export default async function* gen() {}": "gen",
@@ -28,6 +29,7 @@ func TestExportedName(t *testing.T) {
 }
 
 func TestMentionReasons(t *testing.T) {
+	t.Parallel()
 	syms := map[string]bool{"invoiceTotal": true, "tax": true}
 	got := MentionReasons("src/billing/invoice.ts", syms, "See `src/billing/invoice.ts` and invoiceTotal().")
 	want := "invoice, invoice.ts, invoiceTotal, src/billing/invoice.ts"
@@ -56,6 +58,7 @@ func TestMissingRefs(t *testing.T) {
 }
 
 func TestAddedAPI(t *testing.T) {
+	t.Parallel()
 	diff := "diff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -1,0 +2 @@\n+export function invoiceTax(t) {}\n+const local = 1\n-export function old() {}\n"
 	got := AddedAPI(diff)
 	if len(got) != 1 || got[0] != "x.ts: invoiceTax" {

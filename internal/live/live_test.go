@@ -74,6 +74,7 @@ func serve(t *testing.T, h *Hub) *httptest.Server {
 }
 
 func TestSubscribeAndPush(t *testing.T) {
+	t.Parallel()
 	h := NewHub()
 	c := dial(t, serve(t, h))
 	c.call("subscribe", SubscribeParams{Topics: []string{"a", "b"}})
@@ -100,6 +101,7 @@ func TestSubscribeAndPush(t *testing.T) {
 }
 
 func TestResumeReplaysMissed(t *testing.T) {
+	t.Parallel()
 	h := NewHub()
 	for i := 1; i <= 5; i++ {
 		h.Publish("s", i)
@@ -120,6 +122,7 @@ func TestResumeReplaysMissed(t *testing.T) {
 }
 
 func TestFromStartWithoutEpoch(t *testing.T) {
+	t.Parallel()
 	h := NewHub()
 	h.Publish("s", 1)
 	h.Publish("s", 2)
@@ -132,6 +135,7 @@ func TestFromStartWithoutEpoch(t *testing.T) {
 }
 
 func TestSnapshotWhenTooFarBehindOrNewEpoch(t *testing.T) {
+	t.Parallel()
 	h := NewHub()
 	h.Snapshot = func(topic string) (any, bool) { return map[string]string{"state": topic}, true }
 	for i := 0; i < Keep+10; i++ {
@@ -155,6 +159,7 @@ func TestSnapshotWhenTooFarBehindOrNewEpoch(t *testing.T) {
 }
 
 func TestRingKeepsLast(t *testing.T) {
+	t.Parallel()
 	h := NewHub()
 	for i := 0; i < Keep*2+3; i++ {
 		h.Publish("s", i)
@@ -166,6 +171,7 @@ func TestRingKeepsLast(t *testing.T) {
 }
 
 func TestBadCalls(t *testing.T) {
+	t.Parallel()
 	c := dial(t, serve(t, NewHub()))
 	for method, code := range map[string]int{"nope": CodeNoMethod, "subscribe": CodeParams} {
 		c.call(method, map[string]any{})
@@ -184,6 +190,7 @@ func TestBadCalls(t *testing.T) {
 }
 
 func TestSlowClientDropped(t *testing.T) {
+	t.Parallel()
 	h := NewHub()
 	s := newSub(2)
 	h.subscribe(s, SubscribeParams{Topics: []string{"s"}})
@@ -201,6 +208,7 @@ func TestSlowClientDropped(t *testing.T) {
 }
 
 func TestSlowClientClosedWithTryLater(t *testing.T) {
+	t.Parallel()
 	h := NewHub()
 	srv := serve(t, h)
 	c := dial(t, srv)
@@ -223,6 +231,7 @@ func TestSlowClientClosedWithTryLater(t *testing.T) {
 }
 
 func TestNotAnUpgrade(t *testing.T) {
+	t.Parallel()
 	srv := serve(t, NewHub())
 	res, err := srv.Client().Get(srv.URL)
 	if err != nil {
@@ -235,6 +244,7 @@ func TestNotAnUpgrade(t *testing.T) {
 }
 
 func TestConcurrentPublishSubscribe(t *testing.T) {
+	t.Parallel()
 	h := NewHub()
 	srv := serve(t, h)
 	var wg sync.WaitGroup
@@ -276,6 +286,7 @@ func FuzzCall(f *testing.F) {
 }
 
 func TestBacklogBatchesAndSkipsWhatItSent(t *testing.T) {
+	t.Parallel()
 	h := NewHub()
 	stored := []Item{}
 	for i := int64(1); i <= 450; i++ {
@@ -316,6 +327,7 @@ func TestBacklogBatchesAndSkipsWhatItSent(t *testing.T) {
 }
 
 func TestSubscribers(t *testing.T) {
+	t.Parallel()
 	h := NewHub()
 	a, b := newSub(1), newSub(1)
 	h.subscribe(a, SubscribeParams{Topics: []string{"s"}})

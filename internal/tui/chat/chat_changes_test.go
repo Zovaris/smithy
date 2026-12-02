@@ -26,6 +26,7 @@ func changesView(t *testing.T) chatView {
 }
 
 func TestSidebarChangesSection(t *testing.T) {
+	t.Parallel()
 	m := changesView(t)
 	if !m.sideOn() {
 		t.Fatal("changes alone do not open the sidebar")
@@ -58,6 +59,7 @@ func TestSidebarChangesSection(t *testing.T) {
 }
 
 func TestSidebarChangesWithoutGH(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	busEv(t, &m, daemon.KindSessionChanges, "s1", api.SessionChanges{Session: "s1", Branch: "main"})
 	out := ansi.Strip(strings.Join(m.sidebar(40), "\n"))
@@ -67,6 +69,7 @@ func TestSidebarChangesWithoutGH(t *testing.T) {
 }
 
 func TestSidebarChangesClickOpensWithoutRemoving(t *testing.T) {
+	t.Parallel()
 	m := changesView(t)
 	rows, _ := m.sideRows()
 	y := -1

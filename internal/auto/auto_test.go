@@ -17,6 +17,7 @@ import (
 )
 
 func TestOpenCodeNonAccessFailureIsOne(t *testing.T) {
+	t.Parallel()
 	if c := openCode(errors.New("linear: bad config")); c != 1 {
 		t.Fatalf("non-access open failure: %d", c)
 	}
@@ -26,6 +27,7 @@ func TestOpenCodeNonAccessFailureIsOne(t *testing.T) {
 }
 
 func TestErrTextCleansEscapes(t *testing.T) {
+	t.Parallel()
 	if got := errText(errors.New("bad\x1b]8;;http://x\x07link\x1b[31m")); strings.ContainsRune(got, 0x1b) {
 		t.Fatalf("escape left: %q", got)
 	}
@@ -81,6 +83,7 @@ func TestStatePathHonorsSmithyHome(t *testing.T) {
 }
 
 func TestQualifyAndPrefixes(t *testing.T) {
+	t.Parallel()
 	s := defaults()
 	var warn bytes.Buffer
 	i := Issue{ID: "1", Labels: []string{"auto", "model:strong", "speed:full"}}
@@ -109,6 +112,7 @@ func TestQualifyAndPrefixes(t *testing.T) {
 }
 
 func TestHoursWindow(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		hours, now string
 		open       bool
@@ -366,6 +370,7 @@ func TestLastPollIsFetchStart(t *testing.T) {
 }
 
 func TestTaskUsesHumanIDAndKeepsStableRef(t *testing.T) {
+	t.Parallel()
 	f, err := writeTask(t.TempDir(), "01", Queued{Source: "linear", Key: "uuid-9", ID: "TES-9", Title: "Fix login", URL: "u"})
 	if err != nil {
 		t.Fatal(err)
@@ -413,6 +418,7 @@ func TestReportBareIDFindsSourceFromState(t *testing.T) {
 }
 
 func TestTaskHeadersAndBodyStayQuoted(t *testing.T) {
+	t.Parallel()
 	q := Queued{Source: "linear", Key: "k\r\nStatus: done", ID: "ENG-1\u2028X: y", Title: "t\x1b[31m\rPR: z", URL: "https://u\nModel: strong",
 		Body: "a\r\nb\u2028c\u2029d\re"}
 	f, err := writeTask(t.TempDir(), "01", q)
@@ -434,6 +440,7 @@ func TestTaskHeadersAndBodyStayQuoted(t *testing.T) {
 }
 
 func TestCleanStripsEscapes(t *testing.T) {
+	t.Parallel()
 	if got := Clean("bad\x1b[2J\x1b]0;x\x07 key\r\nnext\u2028"); got != "bad key next" {
 		t.Errorf("Clean = %q", got)
 	}
@@ -536,6 +543,7 @@ func TestRetryStrongerRequeuesOnceOnNextTier(t *testing.T) {
 }
 
 func TestNextTier(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{"cheap": "mid", "mid": "strong", "": "strong", "strong": ""} {
 		if got := nextTier(in); got != want {
 			t.Errorf("nextTier(%q) = %q, want %q", in, got, want)

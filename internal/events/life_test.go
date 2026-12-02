@@ -8,6 +8,7 @@ import (
 )
 
 func TestLifeSumsDaysStreaksPeakAndLevels(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 27, 15, 0, 0, 0, time.Local)
 	c := 0.5
 	ev := func(daysAgo int, tok int64, cost *float64, sess string) Event {
@@ -53,6 +54,7 @@ func TestLifeSumsDaysStreaksPeakAndLevels(t *testing.T) {
 }
 
 func TestLifeStreakCountsFromYesterdayWhenTodayIsEmpty(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 27, 9, 0, 0, 0, time.Local)
 	var l Life
 	for _, d := range []int{1, 2, 5} {

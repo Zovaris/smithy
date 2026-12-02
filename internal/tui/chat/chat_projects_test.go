@@ -59,6 +59,7 @@ func projectsTest() (*fakeProjects, chatView) {
 }
 
 func TestNewSessionAsksWhichProject(t *testing.T) {
+	t.Parallel()
 	f, m := projectsTest()
 	m = typeIn(m, "hello")
 	m = cpress(m, ckey("enter"))
@@ -94,6 +95,7 @@ func TestNewSessionAsksWhichProject(t *testing.T) {
 }
 
 func TestProjectModalEscKeepsTheMessage(t *testing.T) {
+	t.Parallel()
 	f, m := projectsTest()
 	m = typeIn(m, "hello")
 	m = cpress(m, ckey("enter"))
@@ -104,6 +106,7 @@ func TestProjectModalEscKeepsTheMessage(t *testing.T) {
 }
 
 func TestNoSavedProjectsStartsHere(t *testing.T) {
+	t.Parallel()
 	f, m := projectsTest()
 	f.list = api.ProjectList{}
 	m = typeIn(m, "hello")
@@ -114,6 +117,7 @@ func TestNoSavedProjectsStartsHere(t *testing.T) {
 }
 
 func TestAddProjectWithFolderPicker(t *testing.T) {
+	t.Parallel()
 	f, m := projectsTest()
 	m = typeIn(m, "hello")
 	m = cpress(m, ckey("enter"))
@@ -144,6 +148,7 @@ func TestAddProjectWithFolderPicker(t *testing.T) {
 }
 
 func TestProjectPickerWithoutADaemonDoesNotPanic(t *testing.T) {
+	t.Parallel()
 	m := chatView{}
 	m.proj.browse = &api.DirList{Dir: "/home", Parent: "/"}
 	got, _ := m.projectKey("a")
@@ -156,6 +161,7 @@ func TestProjectPickerWithoutADaemonDoesNotPanic(t *testing.T) {
 }
 
 func TestDaemonCallsFromTheTUIHaveADeadline(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := daemonCtx()
 	defer cancel()
 	if _, ok := ctx.Deadline(); !ok {

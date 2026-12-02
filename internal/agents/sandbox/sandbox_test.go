@@ -62,6 +62,7 @@ func TestSandboxCheck(t *testing.T) {
 }
 
 func TestSandboxDomains(t *testing.T) {
+	t.Parallel()
 	got := SandboxDomains(" registry.npmjs.org, github.com,,proxy.golang.org ")
 	want := []string{"github.com", "api.github.com", "api.anthropic.com", "api.linear.app", "registry.npmjs.org", "proxy.golang.org"}
 	if !slices.Equal(got, want) {
@@ -70,6 +71,7 @@ func TestSandboxDomains(t *testing.T) {
 }
 
 func TestNativeSettings(t *testing.T) {
+	t.Parallel()
 	p := SandboxPaths{Cwd: "/w/repo-feat", GitDir: "/w/repo/.git", Home: "/h", SmithyHome: "/h/.smithy", Warden: "/h/.smithy/warden",
 		GoCache: "/h/Library/Caches/go-build", ReadOnly: []string{"/skills"}}
 	raw := NativeSettings(p, []string{"github.com"}, "darwin", true)
@@ -126,6 +128,7 @@ func TestNativeSettings(t *testing.T) {
 }
 
 func TestNativeSettingsSigning(t *testing.T) {
+	t.Parallel()
 	p := SandboxPaths{Cwd: "/w", Home: "/h", SmithyHome: "/h/.smithy", SigningKey: "/h/.ssh/k.pub", AgentSocket: "/tmp/agent.sock"}
 	raw := NativeSettings(p, nil, "darwin", true)
 	if !strings.Contains(raw, `"allowRead":["/h/.ssh/k.pub"]`) || !strings.Contains(raw, `"allowUnixSockets":["/tmp/agent.sock"]`) {
@@ -138,6 +141,7 @@ func TestNativeSettingsSigning(t *testing.T) {
 }
 
 func TestNativeSettingsPoolDirs(t *testing.T) {
+	t.Parallel()
 	raw := NativeSettings(SandboxPaths{Cwd: "/w", Home: "/h", SmithyHome: "/h/.smithy", Secret: []string{"/h/.smithy/accounts", "/acct/b"}}, nil, "linux", true)
 	var s struct {
 		Sandbox struct {
@@ -155,6 +159,7 @@ func TestNativeSettingsPoolDirs(t *testing.T) {
 }
 
 func TestNativeDirs(t *testing.T) {
+	t.Parallel()
 	add, ro := NativeDirs([]string{"/h/.smithy", "/skills", "/w"}, "/h/.smithy", "/h/.smithy/plans", "/h/.smithy/warden", "/w")
 	if !slices.Equal(add, []string{"/h/.smithy/plans", "/h/.smithy/warden", "/skills"}) || !slices.Equal(ro, []string{"/skills"}) {
 		t.Errorf("add = %v, readOnly = %v", add, ro)
@@ -231,6 +236,7 @@ func TestSandboxCheckAgentPool(t *testing.T) {
 }
 
 func TestNativeGitEnvUsesHTTPS(t *testing.T) {
+	t.Parallel()
 	env := NativeGitEnv([]string{"GIT_CONFIG_COUNT=1"})
 	got := strings.Join(env, "\n")
 	for _, want := range []string{"GIT_CONFIG_KEY_1=url.https://github.com/.insteadOf", "GIT_CONFIG_VALUE_1=git@github.com:", "GIT_CONFIG_VALUE_4=!gh auth git-credential", "GIT_CONFIG_COUNT=5"} {
@@ -241,6 +247,7 @@ func TestNativeGitEnvUsesHTTPS(t *testing.T) {
 }
 
 func TestSandboxCheckAgyNativeRefused(t *testing.T) {
+	t.Parallel()
 	for _, goos := range []string{"darwin", "linux"} {
 		if err := SandboxCheck("native", "agy", probe(goos, "/usr/bin/sandbox-exec", "agy")); err == nil || !strings.Contains(err.Error(), "agy") {
 			t.Fatalf("%s: agy native must be refused, got %v", goos, err)

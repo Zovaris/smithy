@@ -100,6 +100,7 @@ func listed() []string {
 }
 
 func TestEveryCommandHelpAndUnknownOption(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	for _, name := range listed() {
 		t.Run(name, func(t *testing.T) {
@@ -124,6 +125,7 @@ func TestEveryCommandHelpAndUnknownOption(t *testing.T) {
 }
 
 func TestSubcommandHelpPrintsOnlyThatSubcommand(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	for _, tc := range []struct{ cmd, sub, other string }{
 		{"decisions", "reject", "decisions add"},
@@ -139,6 +141,7 @@ func TestSubcommandHelpPrintsOnlyThatSubcommand(t *testing.T) {
 }
 
 func TestUsageMistakesAndSilentFailures(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	outside := t.TempDir()
 	cases := []struct {
@@ -171,6 +174,7 @@ func TestUsageMistakesAndSilentFailures(t *testing.T) {
 }
 
 func TestTasksAfterTaskDir(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	if _, e, code := run(t, repo, env, "config", "set", "--repo", "tasks.commit", "true"); code != 0 {
 		t.Fatal(e)
@@ -206,6 +210,7 @@ func TestTasksAfterTaskDir(t *testing.T) {
 }
 
 func TestDoubleDashReachesNoCommand(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	os.MkdirAll(filepath.Join(repo, ".smelt"), 0o755)
 	os.WriteFile(filepath.Join(repo, ".smelt", "green"), nil, 0o644)
@@ -237,6 +242,7 @@ func TestDoubleDashReachesNoCommand(t *testing.T) {
 }
 
 func TestFlagEqualsValue(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	for _, args := range [][]string{
 		{"search", "--max=1", "x"},
@@ -256,6 +262,7 @@ func TestFlagEqualsValue(t *testing.T) {
 }
 
 func TestValueFlagWithoutValue(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	dir := filepath.Join(repo, "plan")
 	os.MkdirAll(dir, 0o755)
@@ -274,6 +281,7 @@ func TestValueFlagWithoutValue(t *testing.T) {
 }
 
 func TestTasksFlagsPerSubcommand(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	for _, args := range [][]string{{"tasks", "ready", "--all"}, {"tasks", "list", "--key", "x"}, {"tasks", "board", "--key=x"}} {
 		if out, e, code := run(t, repo, env, args...); code != 2 || !strings.Contains(e, "unknown option") {
@@ -286,6 +294,7 @@ func TestTasksFlagsPerSubcommand(t *testing.T) {
 }
 
 func TestVersionVerbose(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	out, e, code := run(t, repo, env, "version", "--verbose")
 	if code != 0 || e != "" {
@@ -305,6 +314,7 @@ func TestVersionVerbose(t *testing.T) {
 }
 
 func TestArgMistakes(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	cases := []struct {
 		args   []string
@@ -326,6 +336,7 @@ func TestArgMistakes(t *testing.T) {
 }
 
 func TestCleanupMissingBranch(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	out, e, code := run(t, repo, env, "cleanup", repo, "nosuchbr")
 	if code != 1 || !strings.Contains(out+e, "no branch nosuchbr") || strings.Contains(out, "cleaned") {
@@ -334,6 +345,7 @@ func TestCleanupMissingBranch(t *testing.T) {
 }
 
 func TestPRStateSignedOut(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	bin := filepath.Join(filepath.Dir(repo), "bin")
 	gh := "#!/bin/sh\necho 'You are not logged into any GitHub hosts.' >&2\nexit 1\n"
@@ -347,6 +359,7 @@ func TestPRStateSignedOut(t *testing.T) {
 }
 
 func TestRepeatedValueFlagLastWins(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	if out, e, code := run(t, repo, env, "route", "--speed", "bogus", "--speed=fast", "--text", "x"); code != 0 {
 		t.Errorf("route --speed bogus --speed=fast: exit %d, out %q, err %q", code, out, e)
@@ -375,6 +388,7 @@ func noGHEnv(repo string, env []string) []string {
 }
 
 func TestNoGitHubAccess(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	env = noGHEnv(repo, env)
 	if out, e, code := run(t, repo, env, "pr-state", "1"); code != 3 || !strings.Contains(e, "needs the GitHub CLI or GH_TOKEN") {
@@ -389,6 +403,7 @@ func TestNoGitHubAccess(t *testing.T) {
 }
 
 func TestPRCreatePrintsCompareURLWithoutGitHub(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	bare := filepath.Join(filepath.Dir(repo), "origin.git")
 	for _, args := range [][]string{
@@ -412,6 +427,7 @@ func TestPRCreatePrintsCompareURLWithoutGitHub(t *testing.T) {
 }
 
 func TestCleanupRemovesABranchWhoseCommitsAnotherBranchHas(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	g := func(args ...string) {
 		t.Helper()
@@ -430,6 +446,7 @@ func TestCleanupRemovesABranchWhoseCommitsAnotherBranchHas(t *testing.T) {
 }
 
 func TestCleanupBuildsDryRun(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	out, e, code := run(t, repo, env, "cleanup", "builds", "--nope")
 	if code != 2 || !strings.Contains(e, "smithy cleanup builds [--yes]") {
@@ -442,6 +459,7 @@ func TestCleanupBuildsDryRun(t *testing.T) {
 }
 
 func TestSearchCode(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	os.WriteFile(filepath.Join(repo, "main.go"), []byte("package main\nfunc Needle() {}\n"), 0o644)
 	os.WriteFile(filepath.Join(repo, ".gitignore"), []byte("skip.txt\n"), 0o644)
@@ -466,6 +484,7 @@ func TestSearchCode(t *testing.T) {
 }
 
 func TestTuiAliasDropped(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	if out, _, code := run(t, repo, env, "stats", "--help"); code != 0 || !strings.Contains(out, "smithy stats") {
 		t.Fatalf("stats --help: code %d, %q", code, out)

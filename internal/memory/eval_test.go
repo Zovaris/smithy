@@ -99,6 +99,7 @@ func hitAt5Of(t *testing.T, recall []pair, tags bool, queries func(i int) []stri
 // TestRecallEval prints hit@5 per arm: plain FTS5, with agent-written tags, and tags plus the
 // two extra phrasings. It fails only if the shipped arm (tags + phrasings) drops under 80%.
 func TestRecallEval(t *testing.T) {
+	t.Parallel()
 	n := len(recall)
 	one := func(i int) []string { return []string{recall[i].query} }
 	three := func(i int) []string { return []string{recall[i].query, recall[i].alt1, recall[i].alt2} }
@@ -132,6 +133,7 @@ var cross = []pair{
 // TestCrossLanguageRecall prints hit@5 for Spanish queries on English memories: English-only tags
 // and one query (before), then bilingual tags plus an English rephrasing (the shipped guidance).
 func TestCrossLanguageRecall(t *testing.T) {
+	t.Parallel()
 	n := len(cross)
 	bi := make([]pair, n)
 	for i, c := range cross {

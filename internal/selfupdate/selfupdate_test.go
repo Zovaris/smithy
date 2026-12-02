@@ -105,6 +105,7 @@ func TestRefusesNonInstalledBinary(t *testing.T) {
 }
 
 func TestBadArgs(t *testing.T) {
+	t.Parallel()
 	if _, _, code := run(t, Options{}, "--nope"); code != 2 {
 		t.Errorf("code %d", code)
 	}

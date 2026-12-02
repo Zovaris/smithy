@@ -3,6 +3,7 @@ package docs
 import "testing"
 
 func TestKindProseIsNotCode(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]string{
 		"a map because lookups must be O(1)":      "explanatory comment",
 		"if the cache is cold, warm it first":     "explanatory comment",

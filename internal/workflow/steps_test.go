@@ -9,6 +9,7 @@ import (
 )
 
 func TestShipAFix(t *testing.T) {
+	t.Parallel()
 	w := parse(t, Examples["ship-a-fix"])
 	f := &fake{shell: map[string]shellOut{}, answers: []string{"fixed it", "fixed it again", `{"score":0.9,"why":"clean"}`}, reply: "yes"}
 	tests := 0
@@ -63,6 +64,7 @@ func TestShipAFix(t *testing.T) {
 }
 
 func TestLoopNotMet(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"l","steps":[{"id":"lp","kind":"loop","max":2,"until":{"step":"t","exit":0},"do":[{"id":"t","kind":"run","run":"x"}]}]}`)
 	f := &fake{shell: map[string]shellOut{"x": {"no", 1}}}
 	if r := Run(context.Background(), w, f.env()); r.Status != StatusFailed || len(f.ran) != 2 || !strings.Contains(r.Error, "not met after 2") {
@@ -71,6 +73,7 @@ func TestLoopNotMet(t *testing.T) {
 }
 
 func TestFanOutAgents(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"fan","steps":[{"id":"each","kind":"agent","items":"[\"a.go\",\"b.go\",\"c.go\"]","parallel":2,"prompt":"review {{item}}","answer":"yesno"}]}`)
 	f := &fake{answers: []string{"yes ok", "no bad", "yes fine"}}
 	r := Run(context.Background(), w, f.env())
@@ -85,6 +88,7 @@ func TestFanOutAgents(t *testing.T) {
 }
 
 func TestParallelJoinAndWait(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"p","steps":[
 	 {"id":"both","kind":"parallel","branches":[[{"id":"a","kind":"set","vars":{"x":"1"}}],[{"id":"b","kind":"run","run":"b"}]]},
 	 {"id":"w","kind":"wait","for":"1ms"},
@@ -99,6 +103,7 @@ func TestParallelJoinAndWait(t *testing.T) {
 }
 
 func TestSessionSmeltWarden(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"s","allow_write":true,"steps":[
 	 {"id":"q","kind":"ask","question":"go?","options":["yes","no"]},
 	 {"id":"chat","kind":"session","prompt":"look at {{steps.q.answer}}","when":{"step":"q","equals":"yes"}},
@@ -117,6 +122,7 @@ func TestSessionSmeltWarden(t *testing.T) {
 }
 
 func TestHTTPSecretsRedacted(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"h","steps":[{"id":"get","kind":"http","url":"https://api.github.com/x","headers":{"Authorization":"Bearer {{secret.github}}"}}]}`)
 	f := &fake{}
 	env := f.env()
@@ -136,6 +142,7 @@ func TestHTTPSecretsRedacted(t *testing.T) {
 }
 
 func TestFileStep(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	out := t.TempDir()
 	os.WriteFile(filepath.Join(root, "in.txt"), []byte("hello"), 0o600)
@@ -162,6 +169,7 @@ func TestFileStep(t *testing.T) {
 }
 
 func TestGitHubSteps(t *testing.T) {
+	t.Parallel()
 	w := parse(t, `{"name":"g","allow_write":true,"steps":[
 	 {"id":"list","kind":"github","action":"prs"},
 	 {"id":"say","kind":"github","action":"comment","pr":"12","body":"hi"},
@@ -180,6 +188,7 @@ func TestGitHubSteps(t *testing.T) {
 }
 
 func TestValidateAISteps(t *testing.T) {
+	t.Parallel()
 	bad := []string{
 		`{"name":"x","steps":[{"id":"a","kind":"smelt","task":"t"}]}`,
 		`{"name":"x","steps":[{"id":"a","kind":"agent","prompt":"p","write":true}]}`,

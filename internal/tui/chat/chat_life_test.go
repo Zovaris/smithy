@@ -13,6 +13,7 @@ import (
 )
 
 func TestVersionNote(t *testing.T) {
+	t.Parallel()
 	if n := versionNote("v0.23.0", "v0.23.0"); n != "" {
 		t.Fatalf("same version warned: %q", n)
 	}
@@ -28,6 +29,7 @@ func TestVersionNote(t *testing.T) {
 }
 
 func TestParseChatArgs(t *testing.T) {
+	t.Parallel()
 	a, err := parseChatArgs([]string{"--standalone"})
 	if err != nil || !a.standalone || a.url != "" {
 		t.Fatalf("--standalone: %+v %v", a, err)
@@ -45,6 +47,7 @@ func TestParseChatArgs(t *testing.T) {
 }
 
 func TestStartedNoteExplainsBackground(t *testing.T) {
+	t.Parallel()
 	n := startedNote(&api.Info{PID: 42, Addr: "127.0.0.1:7477"}, 30*time.Minute)
 	for _, want := range []string{"pid 42", "background", "smithy stop", "30m"} {
 		if !strings.Contains(n, want) {
@@ -54,6 +57,7 @@ func TestStartedNoteExplainsBackground(t *testing.T) {
 }
 
 func TestShortDur(t *testing.T) {
+	t.Parallel()
 	for d, want := range map[time.Duration]string{30 * time.Minute: "30m", time.Hour: "1h", 90 * time.Minute: "1h30m", 90 * time.Second: "1m30s"} {
 		if got := shortDur(d); got != want {
 			t.Errorf("shortDur(%v) = %q, want %q", d, got, want)
@@ -62,6 +66,7 @@ func TestShortDur(t *testing.T) {
 }
 
 func TestNarrowStatusLineKeepsStopHint(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.where = whereBackground
 	m.status("serve: poll: github: To get started with GitHub CLI, please run: gh auth login")
@@ -72,6 +77,7 @@ func TestNarrowStatusLineKeepsStopHint(t *testing.T) {
 }
 
 func TestNotesShowAfterHistoryReplay(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.hold([]string{"the daemon runs v0.22.0"}, 2)
 	for seq := int64(1); seq <= 2; seq++ {

@@ -18,6 +18,7 @@ func noSessionScene() (*fakeSettings, chatView) {
 }
 
 func TestEffortWithoutSessionSetsTheDefault(t *testing.T) {
+	t.Parallel()
 	fs, m := noSessionScene()
 	m2, cmd := m.effortCommand("low")
 	m = run(m2.(chatView), cmd)
@@ -40,6 +41,7 @@ func TestEffortWithoutSessionSetsTheDefault(t *testing.T) {
 }
 
 func TestEffortPickerWithoutSessionSavesTheDefault(t *testing.T) {
+	t.Parallel()
 	fs, m := noSessionScene()
 	m2, cmd := m.effortCommand("")
 	m = run(m2.(chatView), cmd)
@@ -54,6 +56,7 @@ func TestEffortPickerWithoutSessionSavesTheDefault(t *testing.T) {
 }
 
 func TestEffortSpaceCompletesLevels(t *testing.T) {
+	t.Parallel()
 	_, m := noSessionScene()
 	m.input.SetValue("/effort ")
 	var got []string
@@ -92,6 +95,7 @@ func TestTopEffortShimmersUnlessStill(t *testing.T) {
 }
 
 func TestSlashMenuCommandsThenSkillsByNameAndDescription(t *testing.T) {
+	t.Parallel()
 	m := skillScene(&fakeSessions{})
 	m.input.SetValue("/")
 	items := m.popup()

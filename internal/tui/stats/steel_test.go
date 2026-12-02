@@ -19,6 +19,7 @@ func hex(c interface{ RGBA() (r, g, b, a uint32) }) string {
 }
 
 func TestSteelTokens(t *testing.T) {
+	t.Parallel()
 	th := kit.NewTheme(true, colorprofile.TrueColor, true)
 	for name, want := range map[string]string{
 		"ember": "#F2762E", "ok": "#4CC38A", "wait": "#E3B341", "err": "#F47067", "info": "#6CB6FF",
@@ -44,6 +45,7 @@ func TestSteelTokens(t *testing.T) {
 }
 
 func TestDitherBar(t *testing.T) {
+	t.Parallel()
 	th := kit.NewTheme(true, colorprofile.TrueColor, true)
 	for _, c := range []struct {
 		frac float64
@@ -64,6 +66,7 @@ func TestDitherBar(t *testing.T) {
 }
 
 func TestShimmer(t *testing.T) {
+	t.Parallel()
 	th := kit.NewTheme(true, colorprofile.TrueColor, true)
 	s := th.Shimmer("running item title here", 3)
 	if ansi.Strip(s) != "running item title here" {
@@ -78,6 +81,7 @@ func TestShimmer(t *testing.T) {
 }
 
 func TestFlameHeader(t *testing.T) {
+	t.Parallel()
 	th := kit.NewTheme(true, colorprofile.TrueColor, true)
 	rows := th.Plate(kit.BigPlate, nil)
 	if len(rows) != 7 {
@@ -128,6 +132,7 @@ func TestBordersOnlyOnFocus(t *testing.T) {
 }
 
 func TestReduceMotion(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		noAnim       bool
 		env, setting string
@@ -187,6 +192,7 @@ func TestGoldenProfiles(t *testing.T) {
 }
 
 func TestSteelRampStaysGreyIn256Colors(t *testing.T) {
+	t.Parallel()
 	th := kit.NewTheme(true, colorprofile.ANSI256, true)
 	for i, c := range th.Ramp {
 		ic, ok := c.(ansi.IndexedColor)

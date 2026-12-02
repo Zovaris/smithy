@@ -211,6 +211,7 @@ func TestACPProtocolErrorStopsTheChild(t *testing.T) {
 }
 
 func TestBuildACP(t *testing.T) {
+	t.Parallel()
 	acp := env(map[string]string{"AGENT_PROTOCOL": "acp"})
 	cases := []struct {
 		cli  string

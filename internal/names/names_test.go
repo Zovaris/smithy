@@ -20,12 +20,14 @@ func TestBranch(t *testing.T) {
 }
 
 func TestSlugCap(t *testing.T) {
+	t.Parallel()
 	if s := Slug("a very long title that keeps going and going past forty chars"); len(s) > 40 || s[len(s)-1] == '-' {
 		t.Errorf("Slug too long or ends in a dash: %q", s)
 	}
 }
 
 func TestTypeDocsAndFeatures(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{"split json output": "feat", "CONTRIBUTING doc": "docs", "trial report": "docs", "rename flag": "refactor"}
 	for in, want := range cases {
 		if got := Type(in); got != want {
@@ -35,12 +37,14 @@ func TestTypeDocsAndFeatures(t *testing.T) {
 }
 
 func TestTypeAddressIsNotDocs(t *testing.T) {
+	t.Parallel()
 	if got := Type("validate email address"); got != "feat" {
 		t.Fatalf("got %s", got)
 	}
 }
 
 func TestMainBranchRejectsTypeKey(t *testing.T) {
+	t.Parallel()
 	for _, k := range []string{"feat", "fix", "docs", "refactor", "test", "chore"} {
 		if got := Main([]string{"branch", k, "mdlinks-cli"}); got != 2 {
 			t.Errorf("names branch %s = exit %d, want 2", k, got)

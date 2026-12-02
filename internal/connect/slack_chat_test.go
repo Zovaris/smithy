@@ -14,6 +14,7 @@ func slackEnv(t *testing.T, s string) slackEnvelope {
 }
 
 func TestSlackChatChannelInbound(t *testing.T) {
+	t.Parallel()
 	s := &Slack{Channel: "C111111", ChatChan: "C222222", Users: map[string]bool{"U1": true}}
 	top := s.inbound(slackEnv(t, `{"type":"events_api","payload":{"event":{"type":"message","user":"U1","channel":"C222222","text":"build it","ts":"10.1"}}}`))
 	if len(top) != 1 || !top[0].Chat || top[0].Thread != "chat:10.1" {
