@@ -6,6 +6,11 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     labels: [dependencies]
+    ignore:
+      # fastschema/qjs v0.0.6 breaks on wazero >= 1.12 (jsFunctionProxy signature mismatch).
+      # Drop once a qjs release includes https://github.com/fastschema/qjs/pull/50.
+      - dependency-name: github.com/tetratelabs/wazero
+        versions: [">= 1.12.0"]
     groups:
       go-minor-patch:
         update-types: [minor, patch]
