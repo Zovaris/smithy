@@ -12,6 +12,7 @@ import { StatsCharts } from "../components/charts";
 import { stats } from "../lib/stats";
 import { St } from "../components/ui";
 import { Work } from "../components/work";
+import { Spend } from "../components/spend";
 
 // Lifetime loads as its own chunk once the page is open.
 function Lifetime() {
@@ -44,7 +45,7 @@ export default function Agents() {
       </header>
 
       <div>
-        <SectionHeader as="h3" title="Stats" meta="smithy stats" />
+        <SectionHeader as="h3" title="Stats" meta={<Spend />} />
         <StatsCharts s={stats(l.store)} />
       </div>
       <div>
