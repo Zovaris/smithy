@@ -5,7 +5,7 @@ import { ACTIONS, action, suggest } from "./commands";
 import { nextDetail } from "./detail";
 import { THEMES } from "./theme";
 
-const TUI_ONLY = ["detach", "quit", "exit", "web", "tools", "mcps", "queue", "compact"];
+const TUI_ONLY = ["schedules", "detach", "quit", "exit", "web", "tools", "mcps", "queue", "compact"];
 const WEB_ONLY = ["agents", "decisions", "bench", "settings", "welcome", "ask", "answer", "prompt"];
 
 const names = ACTIONS.map((a) => a.name);

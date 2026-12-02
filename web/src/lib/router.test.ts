@@ -7,6 +7,7 @@ describe("route", () => {
     expect(route("#/board")).toEqual({ name: "board" });
     expect(route("#/setup")).toEqual({ name: "setup" });
     expect(route("#/memory")).toEqual({ name: "memory" });
+    expect(route("#/cron")).toEqual({ name: "cron" });
     expect(route("#/new")).toEqual({ name: "new" });
   });
   it("keeps old session links working", () => {

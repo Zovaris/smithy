@@ -175,8 +175,8 @@ from your phone.
 - Optional session tabs (`ui.agent_tabs`, off by default; an `agents N` chip in the header opens the agents panel), a sidebar with context, spend and the session's PRs and issues, live.
 - Modals for agent, model, skills and settings; `ctrl+k` opens the palette.
 - `/name` runs any installed skill; `!cmd` runs a shell command; `/goal` keeps a session going until it is done. `/btw` asks a side question without interrupting it.
-- Workflows you run with `/run` or a click, and schedules that start them on a cron, a webhook,
-  a GitHub event or a file change ([docs/workflows.md](docs/workflows.md)).
+- Workflows (a flow of steps or a plain prompt) you run with `/run` or a click, and `/cron` that
+  runs them on time, a webhook, a GitHub event or a file change ([docs/workflows.md](docs/workflows.md)).
 - Seven themes and a first-run welcome.
 - `/detach` quits and keeps the daemon running.
 
@@ -203,7 +203,7 @@ Every key and command: [docs/harness-guide.md](docs/harness-guide.md).
 - [Autonomous mode](docs/autonomous.md)
 - [Harnesses](docs/harnesses.md)
 - [Chat and TUI guide](docs/harness-guide.md)
-- [Workflows and schedules](docs/workflows.md)
+- [Workflows and cron](docs/workflows.md)
 - [For AI agents](docs/agents.md)
 - [API backend and benchmark](docs/api-backend.md)
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)

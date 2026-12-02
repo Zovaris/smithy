@@ -18,6 +18,7 @@ import (
 
 	authstore "github.com/Zovaris/smithy/internal/auth"
 	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/workflow"
 )
 
 // Webhook secrets live in the key store (smithy auth set <service>, or Settings > Keys).
@@ -91,6 +92,8 @@ type GitHubHook struct {
 	Repo   string `json:"repo"`
 	Number int    `json:"number,omitempty"`
 	URL    string `json:"url,omitempty"`
+	Title  string `json:"title,omitempty"`
+	Merged bool   `json:"merged,omitempty"`
 }
 
 // githubHook is POST /v1/hooks/github: a delivery signed with the github_webhook secret
@@ -119,6 +122,8 @@ func (sv *Server) githubHook(w http.ResponseWriter, r *http.Request) {
 		PR *struct {
 			Number int    `json:"number"`
 			URL    string `json:"html_url"`
+			Title  string `json:"title"`
+			Merged bool   `json:"merged"`
 		} `json:"pull_request"`
 		Issue *struct {
 			Number int    `json:"number"`
@@ -132,13 +137,16 @@ func (sv *Server) githubHook(w http.ResponseWriter, r *http.Request) {
 	ev := GitHubHook{Event: r.Header.Get("X-GitHub-Event"), Action: p.Action, Repo: p.Repo.FullName}
 	switch {
 	case p.PR != nil:
-		ev.Number, ev.URL = p.PR.Number, p.PR.URL
+		ev.Number, ev.URL, ev.Title, ev.Merged = p.PR.Number, p.PR.URL, p.PR.Title, p.PR.Merged
 	case p.Issue != nil:
 		ev.Number, ev.URL = p.Issue.Number, p.Issue.URL
 	}
 	sv.hooks.mark("github", sv.now())
 	if ev.Repo != "" {
 		sv.Hub().Publish("gh/"+ev.Repo, ev)
+	}
+	if ev.Event == "pull_request" && ev.Action == "closed" && ev.Merged && sv.Workflows != nil {
+		sv.Workflows.Hook(sv.lifetime(), workflow.Event{ID: strconv.Itoa(ev.Number), Title: ev.Title, URL: ev.URL}, ev.Repo, workflow.EventPRMerged)
 	}
 	if ev.Event != "ping" {
 		sv.kickPolls(ev.Event != "issues" && ev.Event != "issue_comment")

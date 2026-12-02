@@ -306,7 +306,8 @@ func foreground(o runOpts) int {
 		api.Changes = NewChanges()
 		spawn(func() { api.Changes.Run(tctx, api, 20*time.Second) })
 	}
-	api.Workflows = api.NewWorkflows(workflow.Store{Dir: workflow.Home()})
+	api.Workflows = api.NewWorkflows(workflow.Store{Dir: workflow.Home(), Grace: scheduleGrace()})
+	api.Workflows.Missed(time.Now())
 	spawn(func() { api.Workflows.Loop(tctx) })
 	conns, cerr := connect.FromConfig()
 	if cerr != nil {
