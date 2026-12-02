@@ -285,6 +285,7 @@ type Spec struct {
 	PromptStdin bool
 	Harness     string
 	ACP         bool
+	Model       string // an ACP run's model, set over the protocol after session/new
 }
 
 // Efforts are the reasoning efforts smithy passes on, lowest first; MaxEffort is the cap.
@@ -559,7 +560,7 @@ func buildACP(cli string, o Options, path string, extra []string, getenv func(st
 	}
 	a := slices.Clone(base)
 	a = append(a, extra...)
-	return Spec{Argv: withPath(a, path), Harness: cli, ACP: true}, nil
+	return Spec{Argv: withPath(a, path), Harness: cli, ACP: true, Model: o.Model}, nil
 }
 
 func hasArg(a []string, flag string) bool {
@@ -901,7 +902,9 @@ func Run(o Options) int {
 	}
 	var rc int
 	if s.ACP {
-		rc = runACP(cmd, o, prompt, out)
+		ao := o
+		ao.Model = s.Model
+		rc = runACP(cmd, ao, prompt, out)
 	} else {
 		rc = wait(cmd, o.Timeout, out)
 	}
