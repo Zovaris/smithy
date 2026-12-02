@@ -211,6 +211,10 @@ describe("md blocks", () => {
   it("splits paragraphs, lists and fences", () => {
     expect(blocks("Done.\n\n- one\n- two\n1. a\n```\nx := 1\n```\nend").map((b) => [b.t, b.lines.length])).toEqual([["p", 1], ["ul", 2], ["ol", 1], ["pre", 1], ["p", 1]]);
   });
+  it("marks a ```bash run fence as runnable, plain fences not", () => {
+    const b = blocks("Try:\n```bash run\ngo test ./...\n```\n```bash\nls\n```\n```sh run\na\nb\n```");
+    expect(b.filter((x) => x.t === "pre").map((x) => [x.run, x.lines.join("\n")])).toEqual([[true, "go test ./..."], [undefined, "ls"], [true, "a\nb"]]);
+  });
   it("keeps a !cmd run from session_shell once, in transcript order", () => {
     const sh = { id: "sh-1", cmd: "ls", dir: "/p", lines: [{ text: "a" }, { text: "b", err: true }], code: 2, took_ms: 40, cut: true };
     const s = run(started(), ev("session_message", { role: "user", text: "hi" }), ev("session_shell", sh), ev("session_shell", sh));

@@ -9,3 +9,11 @@
 .shell .out .e { color: var(--t-fail); }
 .shell .more { display: block; margin: 0 12px 10px 30px; padding: 0; border: 0; background: none; font: 12px var(--sph-font-mono); color: var(--t-text-3); cursor: pointer; }
 .shell .more:hover, .shell .more:focus-visible { color: var(--t-text); }
+.runb > header { gap: 2px; min-height: 36px; padding-right: 6px; }
+.runb .sp { flex: 1; }
+.runb-code { color: var(--t-text); }
+.runb-hover { opacity: 0; transition: opacity 120ms ease-out; }
+.runb:hover .runb-hover, .runb:focus-within .runb-hover, .runb-hover[aria-pressed="true"] { opacity: 1; }
+.runb-edit { display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; font: 12.5px/1.6 var(--sph-font-mono); color: var(--t-text); background: var(--t-raised); border: 0; border-top: 1px solid var(--t-line); resize: vertical; }
+.runb-note { margin: 0; padding: 6px 12px; font-size: 12px; border-top: 1px solid var(--t-line); }
+@media (hover: none) { .runb-hover { opacity: 1; } }

@@ -73,6 +73,7 @@ type chatMsg struct {
 	tool                *chatTool
 	sh                  *shellBlock
 	open                bool
+	ran                 int // ```bash run suggestions handled (run, edited or dismissed)
 	ans                 string
 	width, ver          int
 	lines               []string
@@ -124,6 +125,8 @@ type chatView struct {
 	mem          memoryPanel         // /memory state
 	queues       map[string][]string // messages typed during a session's turn, sent in order when it ends
 	qEdit        bool                // the input holds a queued message taken back with up
+	runEdit      bool                // the input holds a suggested command being edited: enter runs it
+	pairRunEdit  bool                // the same for the other split pane's composer
 	stopAsked    bool                // ctrl+c interrupted this turn; a second one quits
 	selecting    bool                // ctrl+s: the mouse goes to the terminal so text can be selected
 	infoBack     chatOverlay         // where esc on the info panel goes back to
@@ -717,6 +720,11 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case chatDecidedMsg:
 		m.decided(msg)
 		return m, nil
+	case suggestionDoneMsg:
+		if msg.err != nil {
+			m.system(m.th.G.Fail + " suggestion: " + msg.err.Error())
+		}
+		return m, nil
 	case shellDoneMsg:
 		m.shellDone(msg)
 		return m, nil
@@ -772,6 +780,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if done, cmd := m.shortcut(msg); done {
 			return m, cmd
 		}
+		if n, cmd, ok := m.runKey(msg.String()); ok {
+			return n, cmd
+		}
 		page := max(m.rows()-1, 1)
 		switch msg.String() {
 		case "ctrl+c":
@@ -795,6 +806,7 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if m.input.Value() != "" || m.qEdit {
 				m.input.SetValue("")
+				m.runEdit = false
 				if m.qEdit {
 					m.qEdit = false
 					return m, m.drain()
@@ -829,6 +841,13 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.input.SetValue("")
 			m.popSel = 0
+			if m.runEdit {
+				m.runEdit = false
+				if t != "" {
+					return m, m.runSuggestion(t)
+				}
+				return m, nil
+			}
 			if t == "" && len(m.images) == 0 && m.qEdit {
 				m.qEdit = false
 				return m, m.drain()

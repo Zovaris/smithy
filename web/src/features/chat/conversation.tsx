@@ -85,7 +85,7 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
               <div class="body">
                 {k === first && who}
                 {it.parts.map((p) =>
-                  p.kind === "text" ? prose(p.text).trim() ? <Md text={prose(p.text).trim()} /> : null : p.kind === "tools" ? <Tools tools={p.tools} detail={detail} /> : decisions[p.id] ? <Decision d={decisions[p.id]} /> : null,
+                  p.kind === "text" ? prose(p.text).trim() ? <Md text={prose(p.text).trim()} sid={s.id} /> : null : p.kind === "tools" ? <Tools tools={p.tools} detail={detail} /> : decisions[p.id] ? <Decision d={decisions[p.id]} /> : null,
                 )}
               </div>
             </div>
