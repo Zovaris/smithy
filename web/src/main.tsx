@@ -4,8 +4,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import "./theme/temper.css";
 import "./app.css";
 import { api, currentServer, initAuth } from "./lib/auth";
-import { getJSON, status } from "./lib/client";
-import type { ProjectList } from "./lib/projects";
+import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Flame, I } from "./components/icons";
 import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
@@ -198,16 +197,16 @@ function App() {
     if (sid) getJSON<Report>(`/v1/sessions/${encodeURIComponent(sid)}/context`).then(setReport, () => setReport(null));
   }, [sid, s?.model, used]);
   useEffect(() => {
-    if (auth.state === "ok") getJSON<ProjectList>("/v1/projects").then((p) => setProject(p.default || p.projects?.[0]?.dir || "")).catch(() => {});
+    if (auth.state === "ok") get("/v1/projects").then((p) => setProject(p.default || p.projects?.[0]?.dir || "")).catch(() => {});
   }, [auth.state]);
 
   useEffect(() => {
     if (auth.state !== "ok") return;
     start();
-    getJSON<{ version?: string }>("/v1/state").then((x) => x.version && setVersion(x.version)).catch(() => {});
+    get("/v1/state").then((x) => x.version && setVersion(x.version)).catch(() => {});
     loadAccent(api).then(setAccent).catch(() => {});
     if (!location.hash.replace(/^#\/?/, ""))
-      getJSON<{ chosen?: boolean }>("/v1/setup").then((x) => !x.chosen && go({ name: "setup" })).catch(() => {});
+      get("/v1/setup").then((x) => !x.chosen && go({ name: "setup" })).catch(() => {});
   }, [auth.state]);
   useEffect(() => (setSheet(""), setNote(""), setPal(false)), [v]);
 

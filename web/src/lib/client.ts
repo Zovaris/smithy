@@ -2,6 +2,11 @@
 // they use getJSON / postJSON (or a typed helper in lib built on them). Errors carry the daemon's
 // {"error": ...} text when it sends one.
 import { api } from "./auth";
+import type { ProjectList, SessionList, Setup, State, TaskBoard } from "./api.gen";
+
+// Routes maps the GET paths with generated types (tools/gen-ts) to their payloads; get() is typed
+// by it. Paths without a Go-generated type still use getJSON<T>.
+export type Routes = { "/v1/projects": ProjectList; "/v1/state": State; "/v1/sessions": SessionList; "/v1/setup": Setup; "/v1/tasks": TaskBoard };
 
 async function decode<T>(r: Response): Promise<T> {
   const j = await r.json().catch(() => null);
@@ -10,6 +15,8 @@ async function decode<T>(r: Response): Promise<T> {
 }
 
 export const getJSON = <T>(path: string): Promise<T> => api(path).then((r) => decode<T>(r));
+
+export const get = <P extends keyof Routes>(path: P): Promise<Routes[P]> => getJSON<Routes[P]>(path);
 
 export const postJSON = <T = unknown>(path: string, body: unknown = {}): Promise<T> =>
   api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => decode<T>(r));
