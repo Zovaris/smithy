@@ -62,6 +62,7 @@ part above `### Details`.
 
 ### Details
 
+- web: `@zovaris/sephiro` 1.6.1; its Checkbox containment and Table `text-align: start` replace smithy's `.scroll { position: relative }` and harness table header overrides.
 - `POST /v1/workflows/examples` adds the shipped example workflows that are missing (as `smithy workflow example`) and returns the names it added; the web's Workflows page calls it.
 - web Settings: `screens/setup.tsx` is a shell over sections (`lib/settingsnav.ts`: sections follow the daemon's `group` (config.Groups); Model roles live in Models, servers in Servers, the guard in Advanced); Sephiro Tabs (vertical) on wide screens and a Select under 760 px; `/v1/settings` lists of a fixed vocabulary (notify.kinds, connect.*.kinds, auto.sources, linear.states, watch.events) use a multi Combobox; `config.KindOf` reports `kit.mcp` as bool; `.scroll` is positioned so absolutely placed hidden inputs stay inside it.
 - Settings rows carry `group` (one of `config.Groups`, from `config.GroupOf`), so the TUI tabs and the web Settings name the same sections; `kit.mcp` is a boolean and `auto.merge` an enum (manual, auto).
