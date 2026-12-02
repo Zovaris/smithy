@@ -2,6 +2,9 @@
    the sessions as a bottom sheet; sidebar from 1024px; the right rail (Changes, Decisions, Agents)
    from 1280px. Status is always a dot plus a word; every shortcut is a keycap. */
 *, *::before, *::after { box-sizing: border-box; }
+/* Sephiro's motion tokens: its components animate with them, and without them every Sephiro
+   transition and keyframe (drawer, dialog, menu, toast, disclosure, hover) computes to none. */
+html { --sph-motion-fast: 120ms; --sph-motion-normal: 180ms; --sph-motion-slow: 240ms; --sph-motion-panel: 280ms; --sph-motion-stagger: 40ms; --sph-ease-standard: cubic-bezier(.25, .1, .25, 1); --sph-ease-emphasis: cubic-bezier(.23, 1, .32, 1); --sph-ease-exit: cubic-bezier(.4, 0, .2, 1); --sph-ease-spring: cubic-bezier(.34, 1.06, .5, 1); --sph-ease-settle: cubic-bezier(.22, 1, .36, 1); --sph-ease-drawer: cubic-bezier(.32, .72, 0, 1); }
 html, body { height: 100%; margin: 0; }
 body {
   background: var(--sph-bg); color: var(--sph-text);
@@ -153,7 +156,7 @@ button.sess:disabled { opacity: .5; cursor: default; }
 
 /* sheets (phone): sessions from the left button, changes from the delta chip */
 .scrim { position: fixed; inset: 0; background: rgb(0 0 0 / .32); z-index: 5; animation: fade .2s ease-out; }
-.sheet { display: flex !important; flex-direction: column; position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; max-height: 84dvh; padding: 8px 12px max(12px, env(safe-area-inset-bottom)); box-shadow: 0 -8px 32px rgb(0 0 0 / .16); animation: rise .28s cubic-bezier(.2, .8, .2, 1); overflow: auto; }
+.sheet { display: flex !important; flex-direction: column; position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; max-height: 84dvh; padding: 8px 12px max(12px, env(safe-area-inset-bottom)); box-shadow: 0 -8px 32px rgb(0 0 0 / .16); animation: rise var(--sph-motion-panel) var(--sph-ease-drawer); overflow: auto; }
 .rail.sheet { background: var(--t-side); gap: 24px; }
 .grab { width: 36px; height: 4px; background: var(--t-line-strong); margin: 0 auto 12px; flex: none; }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
@@ -292,6 +295,12 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
   .app { grid-template-columns: 292px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .app.collapsed { grid-template-columns: 0 minmax(0, 1fr); }
   .app.collapsed .side { visibility: hidden; }
+  /* Collapse and expand slide the sidebar out under the column edge: the track eases to 0 while the
+     sidebar keeps its width (so nothing inside rewraps) and fades; closing is quicker than opening. */
+  .app { overflow: clip; transition: grid-template-columns var(--sph-motion-normal) var(--sph-ease-emphasis); }
+  .app.collapsed { transition-duration: 150ms; }
+  .app > .side { width: 292px; justify-self: end; transition: opacity var(--sph-motion-normal) var(--sph-ease-emphasis), visibility 0s; }
+  .app.collapsed > .side { opacity: 0; transition: opacity var(--sph-motion-fast) var(--sph-ease-exit), visibility 0s 150ms; }
   .top { display: none; }
   .side { display: flex; padding: 12px; border-right: 1px solid var(--t-line); }
   .side .grab { display: none; }
@@ -310,12 +319,23 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
   .with-rail .rail { display: flex; flex-direction: column; gap: 24px; padding: 16px; border-left: 1px solid var(--t-line); overflow: auto; background: var(--t-side); }
   .with-rail .rail-btn { display: none; }
   .meta-bar .rail-toggle { display: inline-grid; }
+  /* A hidden side panel keeps a 0px track (instead of leaving the grid) so showing and hiding it
+     slides like the sidebar does. */
+  .app:has(> .rail:not(.sheet)) { grid-template-columns: 292px minmax(0, 1fr) 0; }
+  .app.collapsed:has(> .rail:not(.sheet)) { grid-template-columns: 0 minmax(0, 1fr) 0; }
+  .app.with-rail:has(> .rail:not(.sheet)) { grid-template-columns: 292px minmax(0, 1fr) 352px; }
+  .app.with-rail.collapsed:has(> .rail:not(.sheet)) { grid-template-columns: 0 minmax(0, 1fr) 352px; }
+  .app > .rail:not(.sheet) { display: flex; flex-direction: column; gap: 24px; padding: 16px; border-left: 1px solid var(--t-line); overflow: auto; background: var(--t-side); width: 352px; justify-self: start; visibility: hidden; opacity: 0; transition: opacity var(--sph-motion-fast) var(--sph-ease-exit), visibility 0s 150ms; }
+  .app.with-rail > .rail:not(.sheet) { visibility: visible; opacity: 1; transition: opacity var(--sph-motion-normal) var(--sph-ease-emphasis), visibility 0s; }
 }
 @media (hover: none) { .tool summary:hover, .pill:hover, .sess:hover, .file:hover { background: none; } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before { animation: none !important; transition: none !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+/* ui.reduce_motion (data-still, set from the daemon's settings) stills the web like the OS setting. */
+[data-still] *, [data-still] *::before, [data-still] *::after { animation: none !important; transition: none !important; }
+[data-still]::view-transition-group(*), [data-still]::view-transition-old(*), [data-still]::view-transition-new(*) { animation: none !important; }
 
 /* TUI parity: clock, shell output, modal key hints, settings rows */
 .meta-bar .tag { flex: none; }
@@ -339,16 +359,17 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .compact .sessrow:hover .age, .compact .sessrow:focus-within .age { visibility: hidden; }
 @media (hover: none) { .sessrow .arch { opacity: 1; } .compact .sessrow .age { visibility: hidden; } }
 
-/* View transitions on navigation: only the main column fades: out in 90ms, in over 140ms after 60ms, ease-out, so the pages barely overlap.
+/* View transitions on navigation: only the main column moves: the old page fades out and up 6px in
+   100ms, the new one rises 10px and fades in over 200ms after 40ms (ease-out), 240ms in all.
    The root (sidebar, rail, header) does not animate, so the sidebar highlight switches at once.
    Reduced motion skips it (the reduced-motion block above). */
 .main { view-transition-name: main; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-group(main) { animation: none; }
-::view-transition-old(main) { animation: .09s ease-out both vt-out; }
-::view-transition-new(main) { animation: .14s ease-out .06s both vt-in; }
-@keyframes vt-out { to { opacity: 0; } }
-@keyframes vt-in { from { opacity: 0; } }
+::view-transition-old(main) { animation: .1s var(--sph-ease-exit) both vt-out; }
+::view-transition-new(main) { animation: .2s var(--sph-ease-emphasis) .04s both vt-in; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
 
 /* Compact sidebar (default): a 76px rail for the pages, each an icon over its label, grouped by a
    rule, beside New session and the sessions, one line each (title, status mark, age). */

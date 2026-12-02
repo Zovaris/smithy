@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { THEMES, accentOf, themeOf } from "./theme";
+import { describe, expect, it, vi } from "vitest";
+import { THEMES, accentOf, stillOf, themeOf } from "./theme";
 
 describe("theme", () => {
   it("lists steel first, the same names as ui.theme", () => {
@@ -14,5 +14,14 @@ describe("theme", () => {
   it("steel needs no attribute; the others set data-accent", () => {
     expect(accentOf("steel")).toBeUndefined();
     expect(accentOf("frost")).toBe("frost");
+  });
+  it("ui.reduce_motion true sets data-still on the root, anything else clears it", () => {
+    const calls: [string, boolean | undefined][] = [];
+    vi.stubGlobal("document", { documentElement: { toggleAttribute: (n: string, on?: boolean) => calls.push([n, on]) } });
+    stillOf({ settings: [{ key: "ui.reduce_motion", value: "true" }] });
+    stillOf({ settings: [{ key: "ui.reduce_motion", value: "false" }] });
+    stillOf(null);
+    vi.unstubAllGlobals();
+    expect(calls).toEqual([["data-still", true], ["data-still", false], ["data-still", false]]);
   });
 });

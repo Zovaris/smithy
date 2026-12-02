@@ -21,6 +21,6 @@ describe("spinner", () => {
     expect(run).toMatch(/line-height: 1/);
   });
   it("stands still under reduced motion", () => {
-    expect(app).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before \{ animation: none !important;/);
+    expect(app).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important;/);
   });
 });
