@@ -1,6 +1,6 @@
 // Command gen-ts writes web/src/lib/api.gen.ts: TypeScript types for the Go structs the web app
 // reads (the live channel envelope and method table, and REST payloads), so Go stays the one
-// source of truth (ADR 0017). Standard library only: it reads the Go source with go/ast. With
+// source of truth (ADR 0018). Standard library only: it reads the Go source with go/ast. With
 // --check it exits 1 when the file is stale (CI).
 //
 //	go run ./tools/gen-ts [--check]

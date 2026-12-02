@@ -50,6 +50,7 @@ const (
 	overlayMCP       // /tools and /mcps
 	overlayQueue     // /queue: pending messages
 	overlayUsage     // /usage: tokens and spend
+	overlayMemory    // /memory: memories and proposals
 	overlayContext   // /context: current prompt use and breakdown
 )
 
@@ -432,6 +433,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.settingsCommand(name, arg)
 	case "usage":
 		return m.openUsage()
+	case "memory":
+		return m.openMemory()
 	case "context":
 		return m.openContext()
 	case "config", "settings":
@@ -572,6 +575,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.queueKey(msg)
 	case overlayUsage:
 		return m.usageKey(msg)
+	case overlayMemory:
+		return m.memoryKey(msg)
 	case overlayContext:
 		return m.contextKey(msg)
 	case overlayAgents:

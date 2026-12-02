@@ -30,7 +30,8 @@ var harnessSummary = map[string]string{
 	"board":    "built-in tracker: add, list, show, set, claim, sync",
 	"pair":     "one-time code another machine trades for a device token",
 	"servers":  "the daemons this machine talks to: list, add, use, discover",
-	"mcp":      "MCP server (stdio) for driven CLIs: board, ask, secret calls, search",
+	"mcp":      "MCP server (stdio) for driven CLIs: board, memory, ask, secret calls, search",
+	"memory":   "memory every agent shares: list, search, add, edit, forget, approve, export, import",
 	"workflow": "workflows: flows of steps you run: list, show, add, example, run, history, validate",
 	"schedule": "start workflows on a cron, webhook, GitHub event or file change",
 }
@@ -51,6 +52,7 @@ var helpDocs = map[string]helpDoc{
 	"web":      {groupDaily, []string{"smithy web", "smithy web open"}, []string{"daemon"}},
 	"workflow": {groupDaily, []string{"smithy workflow example", "smithy workflow run repo-health", "smithy workflow history repo-health"}, []string{"schedule", "guard"}},
 	"schedule": {groupDaily, []string{`smithy schedule add nightly --workflow repo-health --cron "0 9 * * 1-5"`, "smithy schedule enable nightly", "smithy schedule list"}, []string{"workflow", "daemon"}},
+	"memory":   {groupDaily, []string{"smithy memory list", `smithy memory add "Use Postgres for new services" --tags "database db"`, "smithy memory approve 12", "smithy memory export"}, []string{"mcp", "board"}},
 	"board":    {groupDaily, []string{`smithy board add "Fix login" --priority 1`, "smithy board list --state todo", "smithy board show B-1"}, []string{"auto", "tasks"}},
 	"bench":    {groupMaint, []string{"smithy bench list", "smithy bench run --agent claude --skills v0.22.0", "smithy bench run --agent codex --task bug-sum-last"}, []string{"agent", "receipt"}},
 	"report":   {groupDaily, []string{"smithy report week"}, []string{"stats", "decisions"}},
