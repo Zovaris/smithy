@@ -7,7 +7,8 @@ import "@zovaris/sephiro/css/segmented-control.css";
 import { TaskBoard as Tasks } from "@zovaris/sephiro/task-board";
 import "@zovaris/sephiro/css/task-board.css";
 import { useEffect, useState } from "preact/hooks";
-import { api } from "../lib/auth";
+import { getJSON } from "../lib/client";
+import type { ProjectList } from "../lib/projects";
 import { blocked, COLUMNS, loadTasks, moved, moveTask, rel, type TaskBoard, type TaskCard, type TaskList } from "../lib/tasks";
 import { Skeleton } from "../components/skeleton";
 
@@ -23,7 +24,7 @@ export default function Board() {
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    api("/v1/projects").then((r) => (r.ok ? r.json() : null)).then((l) => l && setProjects(l.projects ?? [])).catch(() => {});
+    getJSON<ProjectList>("/v1/projects").then((l) => setProjects(l.projects ?? [])).catch(() => {});
   }, []);
   useEffect(() => {
     setErr("");
