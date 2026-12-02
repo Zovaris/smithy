@@ -53,7 +53,7 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .plus { color: var(--t-ok); font: 500 12px var(--sph-font-mono); } .minus { color: var(--t-fail); font: 500 12px var(--sph-font-mono); }
 
 .main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.scroll { flex: 1; overflow: auto; overscroll-behavior: contain; position: relative; }
+.scroll { flex: 1; overflow: auto; overscroll-behavior: contain; }
 .conv { max-width: var(--w-content); margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; }
 .you { align-self: flex-end; max-width: min(88%, 76ch); background: var(--t-raised); padding: 12px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note-line { margin: 0; font-size: 12px; overflow-wrap: anywhere; }

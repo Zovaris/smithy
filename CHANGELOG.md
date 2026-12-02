@@ -76,6 +76,7 @@ part above `### Details`.
 
 ### Details
 
+- web: `@zovaris/sephiro` 1.6.1; its Checkbox containment and Table `text-align: start` replace smithy's `.scroll { position: relative }` and harness table header overrides.
 - Web page jumps are ⌥⇧1–8 in navigation order (was ⌥2–9), leaving ⌥1 and ⌥2 to the split panes; `GROUPS` in `web/src/lib/router.ts` and `navGroups` in `internal/tui/chat/nav.go` hold the shared labels, and `AUTOMATIONS` / `automationsCmd` point Automations at Workflows. `smithy stats`' "Needs you" view is named Decisions. The phone tab bar loads as its own chunk.
 
 - `GET /v1/usage/budget` returns `{today, cap}` (today's reported spend, `auto.max_cost_per_day`); web `components/spend.tsx` (`<Spend />`) shows it on any page that spends.
