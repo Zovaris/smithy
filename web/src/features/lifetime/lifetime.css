@@ -1,7 +1,7 @@
 .lifetime { display: grid; gap: 16px; container-type: inline-size; }
 .life-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .life-stats .sph-stat { padding: 12px; }
-.life-stats .sph-stat__value { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.life-stats .sph-stat__value { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .life-heat { padding: 12px; display: grid; gap: 8px; }
 .life-heat p { margin: 0; }
 .lifetime .sph-metric-table tr:last-child { font-weight: 600; }

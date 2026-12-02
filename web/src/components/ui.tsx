@@ -2,7 +2,8 @@ import { STATUS_CLASS, STATUS_WORD, type Status } from "../lib/store";
 
 export const St = ({ s, word }: { s: Status | "idle" | "ready" | "missing"; word?: string }) => {
   const cls = s === "idle" || s === "missing" ? "idle" : s === "ready" ? "done" : STATUS_CLASS[s];
-  return <span class={"st " + cls}>{word ?? (s === "idle" || s === "ready" || s === "missing" ? s : STATUS_WORD[s])}</span>;
+  const w = word ?? (s === "idle" || s === "ready" || s === "missing" ? s : STATUS_WORD[s]);
+  return <span class={"st " + cls} title={w}>{w}</span>;
 };
 
 // command is the shell command or host a guard question names, shown as code under the title.

@@ -754,12 +754,12 @@ func TestPillBadgeInside(t *testing.T) {
 	m := demo(t, 160, 48)
 	m.view = vNeeds
 	n := len(m.rows(vNeeds))
-	if l := m.tabLabel(vNeeds); !strings.HasSuffix(l, fmt.Sprintf("%d ", n)) || !strings.HasPrefix(l, " 4 Needs you") {
+	if l := m.tabLabel(vNeeds); !strings.HasSuffix(l, fmt.Sprintf("(%d) ", n)) || !strings.HasPrefix(l, " 4 Needs you") {
 		t.Fatalf("pill = %q", l)
 	}
 	_, tabY, _, _ := m.frame()
 	bar := strings.Split(ansi.Strip(m.render()), "\n")[tabY]
-	if !strings.Contains(bar, fmt.Sprintf(" 4 Needs you ? %d   5 Done", n)) {
+	if !strings.Contains(bar, fmt.Sprintf(" 4 Needs you (%d)   5 Done", n)) {
 		t.Fatalf("tab bar = %q", bar)
 	}
 }
@@ -792,5 +792,46 @@ func TestMarkdownReaderFromFile(t *testing.T) {
 	out := m.render()
 	if !m.textOpen || !strings.Contains(ansi.Strip(out), "The spec") || strings.Contains(out, "]52;") {
 		t.Fatal("spec.md not rendered, or its escapes reached the screen")
+	}
+}
+
+func TestTabBarNarrow(t *testing.T) {
+	m := demo(t, 130, 45)
+	n := len(m.rows(vNeeds))
+	_, tabY, _, _ := m.frame()
+	bar := strings.Split(ansi.Strip(m.render()), "\n")[tabY]
+	for _, want := range []string{"2 Agents", fmt.Sprintf("4 Needs you (%d)", n), "0 History"} {
+		if !strings.Contains(bar, want) {
+			t.Fatalf("130 cols: %q missing from %q", want, bar)
+		}
+	}
+	m = demo(t, 90, 45)
+	m.view = vWorktrees
+	bar = strings.Split(ansi.Strip(m.render()), "\n")[tabY]
+	if !strings.Contains(bar, "7 Worktrees") || !strings.Contains(bar, "…") || !strings.Contains(bar, fmt.Sprintf("(%d)", n)) || strings.Contains(bar, "10") {
+		t.Fatalf("90 cols: %q", bar)
+	}
+	if w := ansi.StringWidth(strings.TrimRight(bar, " ")); w > 90 {
+		t.Fatalf("90 cols: bar is %d wide", w)
+	}
+	for v := view(0); v < nViews; v++ {
+		if !strings.Contains(bar, fmt.Sprintf(" %d", (v+1)%10)) {
+			t.Fatalf("90 cols: tab %d missing: %q", v, bar)
+		}
+	}
+}
+
+func TestTruncateTitleFirst(t *testing.T) {
+	for w, want := range map[int]string{130: "cycle 41 is not current", 170: "project Mobile is filtered out"} {
+		m := demo(t, w, 45)
+		m.view = vIncoming
+		if out := ansi.Strip(m.render()); !strings.Contains(out, want) {
+			t.Fatalf("Ignored lost its reason at %d cols:\n%s", w, out)
+		}
+	}
+	m := demo(t, 90, 40)
+	m.view = vNeeds
+	if out := ansi.Strip(m.render()); !strings.Contains(out, "→ yes, 3 tries") {
+		t.Fatalf("Needs you lost the answer at 90 cols:\n%s", out)
 	}
 }

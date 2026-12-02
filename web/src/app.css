@@ -45,7 +45,7 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .top h1 { font-size: 14px; font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Toolbar buttons at the shell's one control height: sm is 32px × .875 = 28px; fields keep Sephiro's 32px sm. */
 .sph-button[data-size="sm"], .sph-icon-button[data-size="sm"] { --sph-control-density: .875; }
-.msel .sph-icon-button.refresh { width: 32px; height: 32px; }
+.msel .sph-button.refresh { height: 32px; flex: none; }
 .model { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 12px 12px; }
 .sph-button.delta { gap: 6px; font: 500 12px var(--sph-font-mono); padding: 0 8px; flex: none; }
 .sph-button__label { gap: inherit; }
@@ -58,7 +58,7 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .you { align-self: flex-end; max-width: min(88%, 76ch); background: var(--t-raised); padding: 12px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note-line { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 .agent { display: flex; gap: 12px; }
-.av { flex: none; width: 24px; height: 24px; display: grid; place-items: center; background: var(--t-text); color: var(--t-bg); font: 600 10px var(--sph-font-mono); margin-top: 2px; }
+.av { flex: none; width: 24px; height: 24px; display: grid; place-items: center; background: var(--t-text); color: var(--t-bg); font: 600 11px var(--sph-font-mono); margin-top: 2px; }
 .body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 12px; }
 .who { display: flex; gap: 8px; align-items: baseline; font-size: 13px; font-weight: 500; }
 .who .mono { font-weight: 400; color: var(--t-text-3); font-size: 12px; }
@@ -71,7 +71,7 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .md pre { font: 12px/1.6 var(--sph-font-mono); background: var(--t-raised); padding: 10px 12px; overflow: auto; }
 .thinking { display: flex; align-items: center; gap: 8px; color: var(--t-text-3); font-size: 13px; }
 .empty { max-width: var(--w-content); margin: 0 auto; padding: 96px 16px; text-align: center; color: var(--t-text-3); display: flex; flex-direction: column; gap: 12px; align-items: center; }
-.empty h2 { color: var(--t-text); font-size: 18px; font-weight: 500; }
+.empty h2 { color: var(--t-text); font-size: 16px; font-weight: 500; }
 
 .tools { display: flex; flex-direction: column; border: 1px solid var(--t-line); background: var(--t-card); }
 .tool { border-top: 1px solid var(--t-line); } .tool:first-child { border-top: 0; }
@@ -88,7 +88,7 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .decide.done { box-shadow: none; padding: 10px 16px; gap: 4px; }
 .decide .hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .decide .hd .t3 { font-size: 12px; }
-.decide h3 { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.decide h3 { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 .decide pre { font: 13px/1.5 var(--sph-font-mono); background: var(--t-raised); padding: 8px 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .decide .other { display: flex; gap: 8px; }
@@ -201,6 +201,7 @@ button.row2 { width: 100%; text-align: left; }
 .card.agents .sph-radio-group__content { display: flex; gap: 8px; align-items: baseline; }
 .app .sph-badge { gap: 6px; }
 .small { font-size: 12px; }
+.cmdline { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 8px; }
 .hint { font-size: 13px; color: var(--t-text-3); padding: 12px; }
 .row1 { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px; font-size: 13px; border-top: 1px solid var(--t-line); min-width: 0; width: 100%; text-align: left; text-decoration: none; }
 .row1:first-child { border-top: 0; }
@@ -331,20 +332,18 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 @keyframes vt-in { from { opacity: 0; } }
 
 /* Compact sidebar (default): a 48px icon rail for the pages beside New session and the sessions,
-   one line each (title, status mark, age). Labels stay for screen readers; a tooltip names each page. */
+   the title over a status mark, project and age. Labels stay for screen readers; a tooltip names each page. */
 .mark-top { display: grid; place-items: center; height: 36px; margin-bottom: 8px; }
 .side-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 12px; }
 .grp h5 { margin: 0; padding: 10px 10px 4px; font-size: 11px; font-weight: 500; color: var(--t-text-3); }
-.compact .sess { flex-direction: row; align-items: center; gap: 8px; padding: 6px 10px; }
-.compact .sess .t { flex: 1; min-width: 0; }
-.compact .sess .s { flex: none; }
+.compact .sess { padding: 6px 10px; }
 .compact .sess .st { font-size: 0; gap: 0; }
 .compact .sess .st::before { font-size: 12px; }
-.compact .sessrow .arch { bottom: auto; top: 50%; transform: translateY(-50%); }
+.sfind { width: 100%; height: 32px; margin: 0 0 6px; padding: 0 10px; border: 1px solid var(--t-line); background: var(--t-card); color: inherit; font: inherit; font-size: 13px; }
 @media (min-width: 1024px) {
   .side.compact { display: grid; grid-template-columns: 48px minmax(0, 1fr); padding: 0; }
   .compact .nav { margin: 0; padding: 10px 6px; gap: 4px; align-items: center; border-right: 1px solid var(--t-line); overflow: auto; }
   .compact .nav a { width: 36px; height: 36px; padding: 0; justify-content: center; position: relative; }
   .compact .nav .nl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .compact .nav .n { position: absolute; top: 1px; right: 1px; margin: 0; font-size: 9px; }
+  .compact .nav .n { position: absolute; top: 1px; right: 1px; margin: 0; font-size: 11px; }
 }

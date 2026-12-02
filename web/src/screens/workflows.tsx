@@ -13,7 +13,7 @@ import "@zovaris/sephiro/css/textarea.css";
 import { useEffect, useState } from "preact/hooks";
 import { useLive, watch } from "../lib/live";
 import { href, path } from "../lib/router";
-import { loadWorkflow, loadWorkflows, runBlock, ms, opensSession, result, runWorkflow, saveWorkflow, summary, validateWorkflow, type RunRecord, type Step, type StepResult, type WorkflowDetail, type WorkflowList } from "../lib/workflows";
+import { addExamples, loadWorkflow, loadWorkflows, runBlock, ms, opensSession, result, runWorkflow, saveWorkflow, summary, validateWorkflow, type RunRecord, type Step, type StepResult, type WorkflowDetail, type WorkflowList } from "../lib/workflows";
 import { Skeleton } from "../components/skeleton";
 import { Empty } from "../components/empty";
 
@@ -56,8 +56,8 @@ export const runHead = (r: RunRecord) => `${when(r.started)} · ${r.status} · $
 
 // Workflows is the Automations page's Workflows tab: run one (a form for its inputs), watch the
 // run live, read past runs step by step, or edit its file with validation. New ones come from
-// the page's one form (onNew); the Cron tab runs them on their own.
-export default function Workflows({ onNew }: { onNew: () => void }) {
+// the page's one New automation form; the Cron tab runs them on their own.
+export default function Workflows() {
   const [l, setL] = useState<WorkflowList | null>(null);
   const [open, setOpen] = useState("");
   const [d, setD] = useState<WorkflowDetail | null>(null);
@@ -114,8 +114,8 @@ export default function Workflows({ onNew }: { onNew: () => void }) {
         </div>
       )}
       {!l.workflows.length && (
-        <Empty title="No workflows yet" action="New automation" onAction={onNew} command="smithy workflow example">
-          A workflow is a JSON file in <code>~/.smithy/workflows</code>. Start from a prompt here (name it to keep it), or add the three examples from a terminal.
+        <Empty title="No saved workflows" action="Add example workflows" onAction={() => act(addExamples)} command="smithy workflow example">
+          Saved workflows are steps that run commands, ask an agent or you, branch, loop and notify. Start from the examples, or write a prompt with New automation and name it to keep it.
         </Empty>
       )}
       {l.workflows.map((w) => {
