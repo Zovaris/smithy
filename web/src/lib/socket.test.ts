@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { connect, type Push } from "./socket";
+import { connect, watcher, type Push } from "./socket";
 
 class Fake {
   static all: Fake[] = [];
@@ -101,5 +101,21 @@ describe("live socket", () => {
     s.close();
     vi.advanceTimersByTime(60000);
     expect(Fake.all.length).toBe(n);
+  });
+
+  it("watches a topic live only and coalesces a burst into one call", () => {
+    const s = connect("ws://x/v1/live", { WS });
+    last().open();
+    const f = vi.fn();
+    const w: { t: string; f: () => void; off?: () => void } = { t: "tend", f };
+    watcher(s)(w);
+    expect(last().sent.pop()).toMatchObject({ method: "subscribe", params: { topics: ["tend"], since: {} } });
+    for (let i = 1; i <= 3; i++) last().push({ topic: "tend", seq: i, data: {} });
+    vi.advanceTimersByTime(200);
+    expect(f).toHaveBeenCalledTimes(1);
+    w.off!();
+    last().push({ topic: "tend", seq: 4, data: {} });
+    vi.advanceTimersByTime(200);
+    expect(f).toHaveBeenCalledTimes(1);
   });
 });

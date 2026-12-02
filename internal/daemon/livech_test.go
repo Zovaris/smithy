@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/gitx"
 	livech "github.com/Zovaris/smithy/internal/live"
 	"github.com/Zovaris/smithy/internal/wsframe"
 )
@@ -81,4 +82,48 @@ func TestLiveNeedsTokenAndOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Close()
+}
+
+func TestChangedPublishesOnlyDifferences(t *testing.T) {
+	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	c, err := liveDial(t, hs.URL, "?token="+testToken, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_ = c.WriteText([]byte(`{"id":1,"method":"subscribe","params":{"topics":["tend"]}}`))
+	if m := liveNext(t, c); m.ID == nil {
+		t.Fatalf("reply %+v", m)
+	}
+	if !sv.Changed(TopicTend, map[string]int{"a": 1}) || sv.Changed(TopicTend, map[string]int{"a": 1}) || !sv.Changed(TopicTend, map[string]int{"a": 2}) {
+		t.Fatal("Changed should publish the first value and each difference only")
+	}
+	for want := int64(1); want <= 2; want++ {
+		if m := liveNext(t, c); m.Topic != TopicTend || m.Seq != want {
+			t.Fatalf("push %d: %+v", want, m)
+		}
+	}
+}
+
+func TestTendTickPublishesWhenAPRMoves(t *testing.T) {
+	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	status := "wait"
+	sv.Tend = &Tender{
+		Mode:    func() string { return "watch" },
+		Sources: func() []TendRef { return []TendRef{{URL: "https://github.com/o/r/pull/1"}} },
+		Fetch:   func(TendRef) (gitx.PRState, error) { return gitx.PRState{Action: status}, nil },
+		Alive:   func(int) bool { return false },
+	}
+	sv.Tend.OnTick = sv.tendChanged
+	before := sv.Hub().Seq(TopicTend)
+	sv.Tend.Tick()
+	sv.Tend.Tick()
+	if got := sv.Hub().Seq(TopicTend) - before; got != 1 {
+		t.Fatalf("same state twice: %d pushes", got)
+	}
+	status = "done"
+	sv.Tend.Tick()
+	if got := sv.Hub().Seq(TopicTend) - before; got != 2 {
+		t.Fatalf("after a change: %d pushes", got)
+	}
 }

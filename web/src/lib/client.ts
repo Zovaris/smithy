@@ -18,8 +18,11 @@ export const getJSON = <T>(path: string): Promise<T> => api(path).then((r) => de
 
 export const get = <P extends keyof Routes>(path: P): Promise<Routes[P]> => getJSON<Routes[P]>(path);
 
-export const postJSON = <T = unknown>(path: string, body: unknown = {}): Promise<T> =>
-  api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => decode<T>(r));
+// send is a JSON request with a body; postJSON is send("POST", …).
+export const send = <T = unknown>(method: string, path: string, body: unknown = {}): Promise<T> =>
+  api(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => decode<T>(r));
+
+export const postJSON = <T = unknown>(path: string, body: unknown = {}): Promise<T> => send<T>("POST", path, body);
 
 // status is a bare reachability probe: the HTTP status of path, or the network error.
 export const status = (path: string): Promise<number> => api(path).then((r) => r.status);
