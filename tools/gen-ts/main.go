@@ -35,6 +35,7 @@ var roots = []struct{ pkg, name string }{
 	{"internal/api", "State"},
 	{"internal/api", "SessionList"},
 	{"internal/api", "TaskBoard"},
+	{"internal/api", "Setup"},
 }
 
 // methods is the live method table: package and variable name.
