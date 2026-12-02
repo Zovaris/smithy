@@ -146,6 +146,7 @@ part above `### Details`.
 
 ### Details
 
+- web: the conversation and composer load with the first session view instead of the first page (first load 34.5 → 32.0 KB gzip); `npm run budget` prints two decimals and the byte counts.
 - brand: the smithy mark is a forge flame instead of the anvil: one solid shape with a side lick and one inner tongue, in the accent colour. It is in the web sidebar, compact rail, splash, favicon (own 16px grid, edge to edge, no tile, lighter ember under a dark browser theme), PWA icons and design mock, and the TUI welcome and splash draw it in pixels (accent body, strong-tone tongue, clear in 16 colours). The service worker cache moves to `smithy-shell-v3`.
 - web: the sidebar and side-panel toggles are a mirrored pair at the outer ends of the header (`⌥[`, `⌥]`, also in ⌘K → Layout), both remembered per browser; the sidebar layout (compact/full) moves from the footer to Settings → Appearance and ⌘K.
 - web: toasts use Sephiro's ToastViewport (sonner), loaded with the first toast: stacked bottom-right, lifted above the composer so the send button stays clear, 5s with Undo. Its shared `preact/compat` exports land in the first load: budget 33 → 34.5 KB gzip (measured 34.3).

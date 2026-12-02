@@ -4,8 +4,6 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import "./theme/temper.css";
 import "./app.css";
 import { api, currentServer, initAuth } from "./lib/auth";
-import { Composer } from "./features/chat/composer";
-import { Conversation } from "./features/chat/conversation";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Flame, I } from "./components/icons";
 import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
@@ -43,6 +41,9 @@ const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
 const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
 const ContextView = lazy(() => import("./features/chat/contextview"));
+// The chat itself loads with the first session view: a first visit lands on New session.
+const Conversation = lazy(() => import("./features/chat/conversation").then((m) => ({ default: m.Conversation })));
+const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ default: m.Composer })));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
 const ICON: Record<Page, string> = { decisions: "msg", agents: "bolt", board: "grid", bench: "chart", workflows: "layers", schedules: "clock", setup: "gear" };
@@ -277,7 +278,7 @@ function App() {
   if (v.name === "new") center = <Suspense fallback={null}><NewSession setup={l.setup} recent={ss} host={host()} shimmer={shim} onAction={onAction} /></Suspense>;
   else if (v.name === "session")
     center = s ? (
-      <>
+      <Suspense fallback={null}>
         <Conversation key={s.id} s={s} detail={detail} items={l.store.convo[s.id] ?? []} decisions={decs} loose={s.status === "working" || s.status === "needs_you" ? pend.filter((d) => !d.session) : []}
           extra={[<Suspense fallback={null}><Refined s={s} items={l.store.convo[s.id]} /></Suspense>]} />
         <Composer
@@ -309,7 +310,7 @@ function App() {
             </>
           }
         />
-      </>
+      </Suspense>
     ) : (
       <div class="empty"><h2>{l.store.last ? "No such session" : "Loading…"}</h2>{l.store.last ? <a class="btn" href="#/new">New session</a> : null}</div>
     );
