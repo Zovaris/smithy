@@ -23,6 +23,9 @@ func TestComposerTelemetrySitsRightOfTheChips(t *testing.T) {
 	if !strings.Contains(chips, " claude ") || !strings.HasSuffix(strings.TrimRight(chips, " |"), "28% ctx "+m.th.G.Dot+" cache 13%") {
 		t.Fatalf("telemetry is not right of the chips: %q", chips)
 	}
+	if _, _, right := m.grid(140); ansi.StringWidth(strings.TrimRight(chips, " ")) != right-1 {
+		t.Fatalf("telemetry touches the composer's right edge, want the 1-cell inset of the left side: %q", chips)
+	}
 	all := ansi.Strip(strings.Join(comp, "\n"))
 	for _, bad := range []string{"unavailable", "unknown", "context 56"} {
 		if strings.Contains(all, bad) {

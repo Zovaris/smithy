@@ -20,8 +20,9 @@ import (
 
 // memoryView is GET /v1/memory: the memories that match and the proposals waiting.
 type memoryView struct {
-	Memories  []memory.Memory `json:"memories"`
-	Proposals []memory.Memory `json:"proposals"`
+	Memories   []memory.Memory `json:"memories"`
+	Proposals  []memory.Memory `json:"proposals"`
+	PinnedOver bool            `json:"pinned_over"`
 }
 
 // memoryAPI is the daemon's /v1/memory routes /memory uses.
@@ -30,6 +31,7 @@ type memoryAPI interface {
 	EditMemory(ctx context.Context, id int64, body, tags string) error
 	ForgetMemory(ctx context.Context, id int64) error
 	ReviewMemory(ctx context.Context, id int64, approve bool) error
+	PinMemory(ctx context.Context, id int64, pin bool) error
 }
 
 // daemonRequester is the part of the daemon client that builds and sends a request.
@@ -90,6 +92,14 @@ func (c memoryClient) ReviewMemory(ctx context.Context, id int64, approve bool) 
 	verb := "reject"
 	if approve {
 		verb = "approve"
+	}
+	return c.call(ctx, "POST", fmt.Sprintf("/v1/memory/%d/%s", id, verb), map[string]string{}, nil)
+}
+
+func (c memoryClient) PinMemory(ctx context.Context, id int64, pin bool) error {
+	verb := "unpin"
+	if pin {
+		verb = "pin"
 	}
 	return c.call(ctx, "POST", fmt.Sprintf("/v1/memory/%d/%s", id, verb), map[string]string{}, nil)
 }
@@ -163,9 +173,13 @@ func (m chatView) memoryLoaded(msg memoryMsg) chatView {
 		m.mem.err = msg.err.Error()
 		return m
 	}
+	cur, had := m.memSelected()
 	m.mem.err, m.mem.note = "", msg.note
 	m.mem.view = &msg.v
 	m.mem.sel = min(m.mem.sel, max(len(m.memRows())-1, 0))
+	if i := slices.IndexFunc(m.memRows(), func(x memory.Memory) bool { return x.ID == cur.ID }); had && i >= 0 {
+		m.mem.sel = i // a pin reorders the list; the selection stays on the same memory
+	}
 	return m
 }
 
@@ -274,6 +288,16 @@ func (m chatView) memoryKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			in.CursorEnd()
 			p.edit = &in
 		}
+	case "p":
+		if ok && !proposal {
+			note := fmt.Sprintf("#%d pinned", mm.ID)
+			if mm.Pinned {
+				note = fmt.Sprintf("#%d unpinned", mm.ID)
+			}
+			return m, m.memoryDo(note, func(ctx context.Context, a memoryAPI) error {
+				return a.PinMemory(ctx, mm.ID, !mm.Pinned)
+			})
+		}
 	case "x", "delete":
 		if ok && !proposal {
 			p.forget = true
@@ -303,6 +327,9 @@ func (m chatView) memoryEditor(w, h int) textarea.Model {
 // memoryHint is a memory's details: scope, the agent that wrote it, its uses, topic and tags.
 func memoryHint(mm memory.Memory) string {
 	parts := []string{mm.Scope}
+	if mm.Pinned {
+		parts = append([]string{"pinned"}, parts...)
+	}
 	if mm.Agent != "" {
 		parts = append(parts, "by "+mm.Agent)
 	}
@@ -359,6 +386,9 @@ func (m chatView) memoryBox(screen []string, w, h int) []string {
 			}
 		}
 		items = append(items, boxItem{group: "Memories: this project and you"})
+		if v.PinnedOver {
+			items = append(items, boxItem{glyph: "!", color: t.Warn, label: "Pinned memories take over half the block; the extra ones compete with the rest", static: true})
+		}
 		for _, mm := range v.Memories {
 			items = append(items, item(mm))
 		}
@@ -378,7 +408,11 @@ func (m chatView) memoryBox(screen []string, w, h int) []string {
 	if p.note != "" && !p.searching {
 		title += "   " + p.note
 	}
-	pairs := []string{"↑↓", "select", "/", "search", "e", "edit", "x", "forget", "esc", "close"}
+	pin := "pin"
+	if ok && mm.Pinned {
+		pin = "unpin"
+	}
+	pairs := []string{"↑↓", "select", "/", "search", "e", "edit", "p", pin, "x", "forget", "esc", "close"}
 	if ok && mm.Status == memory.Proposed {
 		pairs = []string{"↑↓", "select", "a", "approve", "r", "reject", "/", "search", "esc", "close"}
 	}

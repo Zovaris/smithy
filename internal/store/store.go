@@ -97,6 +97,10 @@ var migrations = []string{
 		INSERT INTO memories_fts (memories_fts, rowid, body, tags, topic_key) VALUES ('delete', old.id, old.body, old.tags, old.topic_key);
 		INSERT INTO memories_fts (rowid, body, tags, topic_key) VALUES (new.id, new.body, new.tags, new.topic_key);
 	END`,
+	`DROP TABLE memories_fts`,
+	`CREATE VIRTUAL TABLE memories_fts USING fts5 (body, tags, topic_key, content = 'memories', content_rowid = 'id', tokenize = 'porter unicode61 remove_diacritics 2')`,
+	`INSERT INTO memories_fts (memories_fts) VALUES ('rebuild')`,
+	`ALTER TABLE memories ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0`,
 }
 
 // DefaultPath is <smithy home>/smithy.db.

@@ -42,8 +42,9 @@ code { font-family: var(--sph-font-mono); font-size: 12.5px; background: var(--t
 .side, .rail { display: none; }
 .top { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: env(safe-area-inset-top) 8px 0 4px; border-bottom: 1px solid var(--t-line); }
 .top h1 { font-size: 14px; font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Sephiro controls at the shell's one control height: sm is 32px × .875 = 28px. */
+/* Sephiro controls at the shell's one control height: sm is 32px × .875 = 28px; body outranks the lazy pages' Sephiro CSS. */
 .sph-button[data-size="sm"], .sph-icon-button[data-size="sm"] { --sph-control-density: .875; }
+body .sph-input[data-size="sm"], body .sph-select[data-size="sm"] .sph-select__trigger { height: 28px; }
 .sph-button.delta { gap: 6px; font: 500 12px var(--sph-font-mono); padding: 0 8px; flex: none; }
 .sph-button__label { gap: inherit; }
 .sph-button .sph-button__label .sph-kbd { color: inherit; background: transparent; border-color: currentColor; opacity: .6; }
