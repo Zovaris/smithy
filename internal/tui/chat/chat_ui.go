@@ -845,7 +845,11 @@ func (m chatView) render(i, w int) []string {
 		if (c.kind == "thinking" || c.kind == "turn") && m.mode != modeVerbose {
 			return []string{}
 		}
-		return m.textRows(c, w)
+		rows := m.textRows(c, w)
+		if h, ok := m.runHint(i, w); ok && len(rows) > 0 {
+			rows = append(append(rows[:len(rows)-1:len(rows)-1], h), rows[len(rows)-1])
+		}
+		return rows
 	}
 	a, b := m.runOf(i)
 	switch m.mode {
