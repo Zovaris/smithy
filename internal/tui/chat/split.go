@@ -123,6 +123,7 @@ func (m chatView) pairView() chatView {
 	o.current, o.pair, o.msgs = m.pair, m.current, m.convs[m.pair]
 	o.offset, o.focus, o.overlay, o.shimmer, o.images = 0, -1, overlayNone, 0, nil
 	o.input = m.pairIn
+	o.th.Accent = o.th.Dim
 	o.context = nil
 	if r, ok := m.contexts[m.pair]; ok {
 		o.context = &r
