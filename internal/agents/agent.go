@@ -174,6 +174,7 @@ func AutoDenied(smithy []string) []string {
 		"Bash(gh extension *)", "Bash(smithy auth *)", "Bash(smithy config set *)", "Bash(smithy config set-model *)", "Bash(curl *)", "Bash(wget *)",
 		// remote-exec and URL options of fetch/push, and file output of any git command
 		"Bash(git * --upload-pack*)", "Bash(git * --receive-pack*)", "Bash(git * --exec*)", "Bash(git * --repo*)", "Bash(git * --output*)",
+		"Bash(git remote add *)", "Bash(git remote set-url *)", "Bash(git remote rename *)",
 		"Bash(git push * http*)", "Bash(git push * git@*)", "Bash(git push * ssh*)", "Bash(git push * file*)", "Bash(git checkout * -- /*)",
 		// every shell redirect and tee: workers write files with Edit/Write, never through the shell
 		"Bash(*>*)", "Bash(* | tee *)", "Bash(*|tee *)",
@@ -189,6 +190,10 @@ func AutoDenied(smithy []string) []string {
 			continue
 		}
 		d = append(d, "Bash("+b+" proxy approve *)", "Bash("+b+" proxy deny *)")
+		// memory writes from the shell would skip the user's approval of user memories (MCP only)
+		for _, c := range []string{"add", "edit", "forget", "approve", "reject", "import", "import-claude"} {
+			d = append(d, "Bash("+b+" memory "+c+" *)", "Bash("+b+" memory "+c+")")
+		}
 		for _, c := range []string{"chat", "attach", "web", "stats", "tui"} {
 			d = append(d, "Bash("+b+" "+c+")", "Bash("+b+" "+c+" *)")
 		}
@@ -406,6 +411,9 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		}
 		a = append(a, "--permission-mode", perm)
 		kit, kitPrompt := takeArg(kit, "--append-system-prompt")
+		if e, p := takeArg(extra, "--append-system-prompt"); p != "" {
+			extra, kitPrompt = e, strings.TrimSpace(p+"\n\n"+kitPrompt)
+		}
 		kit, kitSettings := takeArg(kit, "--settings")
 		if o.Profile == "auto" && !o.ReadOnly {
 			tools, denied, note := AutoTools(o.SmithyBins), AutoDenied(o.SmithyBins), AutoNote

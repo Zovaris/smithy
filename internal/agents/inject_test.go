@@ -453,3 +453,46 @@ func TestCodexExternalMCPAllowlist(t *testing.T) {
 		}
 	}
 }
+
+func TestRunKitInjectsMemoryBlock(t *testing.T) {
+	oldMCP, oldMem := KitMCP, KitMemory
+	t.Cleanup(func() { KitMCP, KitMemory = oldMCP, oldMem })
+	KitMCP = []string{"/bin/smithy", "mcp"}
+	var asked string
+	KitMemory = func(cwd string) string { asked = cwd; return "<smithy-memory>\n- [user #1] x\n</smithy-memory>" }
+	t.Setenv("WARDEN_HOME", t.TempDir())
+	dir := t.TempDir()
+	in, err := RunKit("opencode", Options{Cwd: dir}, os.Getenv)
+	if err != nil || in == nil {
+		t.Fatalf("RunKit: %v %v", in, err)
+	}
+	defer in.Remove()
+	b, err := os.ReadFile(filepath.Join(in.Temp, "opencode", "smithy-instructions.md"))
+	if err != nil || !strings.Contains(string(b), "[user #1] x") || asked != dir {
+		t.Fatalf("instructions %q %v (cwd %q)", b, err, asked)
+	}
+	c, _ := os.ReadFile(filepath.Join(in.Temp, "opencode", "opencode.json"))
+	if !strings.Contains(string(c), `"SMITHY_MEMORY_AGENT": "opencode"`) {
+		t.Fatalf("agent not passed to the MCP server: %s", c)
+	}
+}
+
+func TestBuildMergesClaudeSystemPrompts(t *testing.T) {
+	in := &Injection{Args: []string{"--append-system-prompt", "MEMORY"}}
+	s, err := Build("claude", Options{Inject: in}, "", []string{"--append-system-prompt", "SMITHY"}, "", func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for i, a := range s.Argv {
+		if a == "--append-system-prompt" {
+			n++
+			if s.Argv[i+1] != "SMITHY\n\nMEMORY" {
+				t.Fatalf("prompt %q", s.Argv[i+1])
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatalf("%d system prompt flags: %v", n, s.Argv)
+	}
+}

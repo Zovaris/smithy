@@ -1,8 +1,8 @@
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 
 // A view is what the center column shows: a session's conversation, the new-session page, or one
-// of the overview pages (agents, board, decisions, setup, bench).
-export type Page = "agents" | "board" | "decisions" | "setup" | "bench" | "workflows" | "schedules";
+// of the overview pages (agents, board, decisions, setup, bench, memory).
+export type Page = "agents" | "board" | "decisions" | "setup" | "bench" | "workflows" | "schedules" | "memory";
 export type View = { name: "session"; id: string } | { name: "new" } | { name: Page };
 
 export const PAGES: { id: Page; label: string; key: string }[] = [
@@ -13,6 +13,7 @@ export const PAGES: { id: Page; label: string; key: string }[] = [
   { id: "setup", label: "Settings", key: "6" },
   { id: "workflows", label: "Workflows", key: "7" },
   { id: "schedules", label: "Schedules", key: "8" },
+  { id: "memory", label: "Memory", key: "9" },
 ];
 
 // Old links (#/sessions?s=<id>) keep working.
