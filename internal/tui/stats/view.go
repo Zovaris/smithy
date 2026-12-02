@@ -375,7 +375,11 @@ func fitCols(cols []col, w int) ([]col, []int) {
 func (m Model) table(cols []col, rs []row, sel int, focused bool, w, h int, empty []string) ([]string, int) {
 	t := m.th
 	if len(rs) == 0 {
-		return empty, 0
+		var out []string
+		for _, l := range empty {
+			out = append(out, strings.Split(ansi.Wrap(l, max(w, 1), " "), "\n")...)
+		}
+		return out, 0
 	}
 	cs, idx := fitCols(cols, w)
 	var hb strings.Builder

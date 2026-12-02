@@ -61,7 +61,7 @@ var meaning = [nViews]string{
 	"Charts of the forge: throughput, agents by stage, the daily cap, CI health, lead time.",
 	"Every worker: issue, repo, branch, model, stage, CI, PR, heartbeat; a timeline and log preview.",
 	"Issues waiting to start, the ones recently skipped and why, and each source's status.",
-	"Decisions taken without you, PRs ready for review or merge, blocked work.",
+	"What waits on you: PRs ready for review or merge, blocked work, decisions agents took alone.",
 	"Finished work: issue, title, PR, result, how long it took and when.",
 	"Every event, newest first: polls, queued, skipped, launches, stages, CI, reports, merges.",
 	"Every smithy worktree on disk: branch, item, age, dirty, ahead/behind, orphaned.",
