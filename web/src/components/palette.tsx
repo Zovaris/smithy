@@ -7,12 +7,14 @@ import { open, sessions, STATUS_WORD } from "../lib/store";
 import { THEMES } from "../lib/theme";
 import { pref } from "../lib/prefs";
 import { split } from "./ui";
+import { current, focus, other, show, WIDE, without } from "../lib/split";
 
 type Item = CommandItem & { run: () => void };
 
 // items mirrors the TUI palette: what waits on you, actions, pages, sessions.
-export function items(onAction: (a: string) => void, theme = "steel"): Item[] {
+export function items(onAction: (a: string) => void, theme = "steel", hash = location.hash, wide = matchMedia(WIDE).matches): Item[] {
   const l = live();
+  const ids = wide ? current(hash) : [];
   return [
     ...open(l.store).map((d) => ({
       id: "d:" + d.id, group: "Waiting on you", icon: "?", label: split(d.question).code || d.question, hint: d.options.join(" · "),
@@ -26,6 +28,8 @@ export function items(onAction: (a: string) => void, theme = "steel"): Item[] {
     ...(["compact", "full"] as const).map((m) => ({ id: "l:" + m, group: "Layout", icon: pref("sidebar", "compact") === m ? "●" : "○", label: "Sidebar: " + m, run: () => onAction("sidebar:" + m) })),
     ...PAGES.map((p) => ({ id: "p:" + p.id, group: "Go to", icon: "→", label: p.label, shortcut: ["alt", p.key], run: () => go({ name: p.id }) })),
     ...sessions(l.store).map((s) => ({ id: "s:" + s.id, group: "Sessions", icon: "·", label: s.title, hint: STATUS_WORD[s.status], run: () => go({ name: "session", id: s.id }) })),
+    ...(ids.length > 1 ? [{ id: "x:split", group: "Split", icon: "×", label: "Close the focused pane", run: () => show(without(ids, focus.i)) }] : []),
+    ...(ids.length ? sessions(l.store).filter((s) => !ids.includes(s.id)).map((s) => ({ id: "o:" + s.id, group: "Split", icon: "◫", label: "Open in split: " + s.title, hint: STATUS_WORD[s.status], run: () => show(other(ids, focus.i, s.id)) })) : []),
   ];
 }
 
