@@ -34,6 +34,9 @@ An MCP server on stdin/stdout (harness build) that smithy agent gives every driv
   send, inbox, start_session
                in a daemon session (SMITHY_SESSION_KEY): message its parent, children or siblings,
                read what they sent, start a child session in the same project
+  task_run, task_output
+               in a daemon session: run a test, build or long command in the background; its
+               digested result arrives later as a message in the session
 --readonly keeps search, board_list, board_show and memory_search. Inputs are validated and output is capped.`
 
 func init() {
@@ -103,6 +106,13 @@ func init() {
 					return nil, err
 				}
 				return busAdapter{&api.BusClient{C: a.C, Key: key}}, nil
+			})...)
+			tools = append(tools, mcp.TaskTools(func() (mcp.Tasker, error) {
+				a, err := daemon.LocalAsker()
+				if err != nil {
+					return nil, err
+				}
+				return &api.BusClient{C: a.C, Key: key}, nil
 			})...)
 		}
 		s := &mcp.Server{Name: "smithy", Version: version, Tools: tools, Allowed: config.MCPToolAllowed}
