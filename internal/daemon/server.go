@@ -109,6 +109,7 @@ type Server struct {
 	starting   int
 	clients    atomic.Int64 // open event streams
 	live       liveHub
+	routes     routeCounts
 	jobs       jobs
 	seen       atomic.Int64 // unix nanos of the last API request or stream end
 }
@@ -411,6 +412,7 @@ func (sv *Server) public(w http.ResponseWriter, r *http.Request) bool {
 func (sv *Server) Handler() http.Handler {
 	mux := sv.apiMux()
 	mux.HandleFunc("POST /v1/pair/code", sv.pairCode)
+	mux.HandleFunc("GET /v1/metrics", sv.metrics)
 	mux.HandleFunc("GET /v1/servers", sv.listServers)
 	mux.HandleFunc("POST /v1/servers", sv.addServer)
 	mux.HandleFunc("DELETE /v1/servers/{name}", sv.removeServer)
@@ -446,7 +448,7 @@ func (sv *Server) Handler() http.Handler {
 		}
 		r.Header.Set("X-Smithy-Who", who)
 		sv.touch()
-		mux.ServeHTTP(w, r)
+		sv.counted(mux, w, r)
 	})
 }
 
@@ -472,7 +474,7 @@ func (sv *Server) RemoteHandler() http.Handler {
 		}
 		r.Header.Set("X-Smithy-Who", who)
 		sv.touch()
-		mux.ServeHTTP(w, r)
+		sv.counted(mux, w, r)
 	})
 }
 
