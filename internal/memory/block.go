@@ -138,7 +138,7 @@ func Line(m Memory) string {
 	}
 	l += "] " + body
 	if m.Tags != "" {
-		l += " (tags: " + m.Tags + ")"
+		l += " (tags: " + strings.Join(strings.Fields(m.Tags), " ") + ")"
 	}
 	return l
 }

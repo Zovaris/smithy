@@ -12,7 +12,9 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
+	"unicode"
 
 	"github.com/Zovaris/smithy/internal/proof"
 	"github.com/Zovaris/smithy/internal/store"
@@ -63,9 +65,11 @@ type Source struct {
 
 // Store is the memories table over an open store, searched through a Retriever.
 type Store struct {
-	st *store.Store
-	db *sql.DB
-	R  Retriever
+	st   *store.Store
+	db   *sql.DB
+	R    Retriever
+	mu   sync.Mutex
+	seen map[int64]bool
 }
 
 // New opens the memories of st with the FTS5 retriever.
@@ -79,9 +83,24 @@ func now() string { return clock().UTC().Format(time.RFC3339Nano) }
 
 var (
 	private    = regexp.MustCompile(`(?is)<private>.*?</private>`)
-	delimiter  = regexp.MustCompile(`(?i)</?\s*smithy-memory`)
+	delimiter  = regexp.MustCompile(`(?i)smithy\s*[_‐-―−-]\s*memory`)
+	lineHead   = regexp.MustCompile(`(?i)\[\s*(user|project)\s*#`)
 	topicShape = regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]*$`)
 )
+
+// visible drops invisible format characters (zero-width spaces, joiners, bidi marks) and maps
+// fullwidth ASCII to ASCII, so a lookalike can't slip a delimiter past the checks.
+func visible(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case unicode.Is(unicode.Cf, r):
+			return -1
+		case r >= 0xFF01 && r <= 0xFF5E:
+			return r - 0xFEE0
+		}
+		return r
+	}, s)
+}
 
 // Clean checks one memory's text before it is stored: <private>…</private> parts are dropped,
 // a secret is refused (proof's scan rules), and so is the block delimiter, control
@@ -100,12 +119,18 @@ func Clean(body, tags, topic string) (string, string, string, error) {
 	case len(topic) > MaxTopic || topic != "" && !topicShape.MatchString(topic):
 		return "", "", "", errors.New("memory: topic_key is a short slug like db/choice (a-z 0-9 . _ / -)")
 	}
+	if strings.ContainsAny(tags, "\n\r") {
+		return "", "", "", errors.New("memory: tags are one line")
+	}
 	for _, s := range []string{body, tags} {
 		if strings.IndexFunc(s, func(r rune) bool { return (r < 0x20 && r != '\n' && r != '\t') || r == 0x7f }) >= 0 {
 			return "", "", "", errors.New("memory: control characters are not allowed")
 		}
-		if delimiter.MatchString(s) {
+		if delimiter.MatchString(visible(s)) {
 			return "", "", "", errors.New("memory: text may not contain the smithy-memory delimiter")
+		}
+		if lineHead.MatchString(visible(s)) {
+			return "", "", "", errors.New("memory: text may not imitate a memory line ([user #N] or [project #N])")
 		}
 	}
 	if r := proof.Secret(body + "\n" + tags + "\n" + topic); r != "" {
@@ -294,7 +319,7 @@ func (s *Store) Forget(id int64, src Source) error {
 	if err != nil {
 		return err
 	}
-	if m.Scope == User && !src.User && m.Status == Active {
+	if m.Scope == User && !src.User {
 		return errors.New("memory: only the user forgets user memories")
 	}
 	return s.setStatus(m, Forgotten, "memory.forgotten", src)
@@ -378,12 +403,33 @@ func (s *Store) Search(q Query, src Source) ([]Memory, error) {
 		ids = append(ids, h)
 	}
 	if !q.NoUse {
-		s.used(ids, q.Text, src)
+		s.used(s.fresh(ids), q.Text, src)
 	}
 	return out, nil
 }
 
+// fresh keeps the ids this Store has not counted yet: a run counts each memory once, so a
+// search loop can't push its own memories up the block.
+func (s *Store) fresh(ids []int64) []int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.seen == nil {
+		s.seen = map[int64]bool{}
+	}
+	var out []int64
+	for _, id := range ids {
+		if !s.seen[id] {
+			s.seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 func (s *Store) used(ids []int64, query string, src Source) {
+	if len(ids) == 0 {
+		return
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return
@@ -395,7 +441,7 @@ func (s *Store) used(ids []int64, query string, src Source) {
 			return
 		}
 	}
-	if logEvent(tx, "memory.used", src, map[string]any{"ids": ids, "query": query}) == nil {
+	if logEvent(tx, "memory.used", src, map[string]any{"ids": ids, "query": proof.Redact(query)}) == nil {
 		_ = tx.Commit()
 	}
 }
