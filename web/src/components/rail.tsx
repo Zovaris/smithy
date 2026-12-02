@@ -114,7 +114,7 @@ export function Decisions({ list, sessions }: { list: Dec[]; sessions: Record<st
                 {q.code ? <code>{q.code}</code> : q.title}
                 {d.answer != null && ": " + label(d.answer)}
               </span>
-              {s && <span class="t3" style="font-size:12px">{s.title}</span>}
+              {s && <span class="t3 small">{s.title}</span>}
             </a>
           );
         })}

@@ -91,7 +91,7 @@ function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => void }) {
           <Button variant="danger" size="sm" onClick={() => removeKey(k.service).then(() => onSaved("removed the " + k.service + " key"), (e) => onSaved("error: " + err(e)))}>Remove</Button>
         </div>
       ))}
-      {!st.keys.length && <p class="hint" style="padding:12px">No API keys stored.</p>}
+      {!st.keys.length && <p class="hint">No API keys stored.</p>}
       <form class="inline" onSubmit={add}>
         <Input size="sm" aria-label="Service" placeholder="service (anthropic, openai, linear, telegram)" {...{ list: "key-services" }} value={svc} onInput={(e) => setSvc(e.currentTarget.value)} spellcheck={false} />
         <datalist id="key-services">{["anthropic", "openai", "openrouter", "linear", "telegram"].map((x) => <option value={x} />)}</datalist>

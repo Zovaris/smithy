@@ -74,7 +74,7 @@ func TestBtwAnswersDuringATurnWithoutTouchingTheSession(t *testing.T) {
 		t.Errorf("cost not reported: %+v", a)
 	}
 	mu.Lock()
-	if len(asked) != 1 || !strings.HasPrefix(asked[0], "haiku|") || !strings.Contains(asked[0], "how do I run the tests?") || !strings.Contains(asked[0], "done: first") || !strings.Contains(asked[0], "slow") {
+	if len(asked) != 1 || !strings.HasPrefix(asked[0], "|") || !strings.Contains(asked[0], "how do I run the tests?") || !strings.Contains(asked[0], "done: first") || !strings.Contains(asked[0], "slow") {
 		t.Errorf("side prompt: %q", asked)
 	}
 	mu.Unlock()
@@ -127,7 +127,7 @@ func TestBtwPublishesOnTheLiveChannel(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	if len(asked) != 1 || !strings.HasPrefix(asked[0], "|") {
-		t.Errorf("codex has no cheap default; the session model should be used: %q", asked)
+		t.Errorf("btw.model defaults to the session's model: %q", asked)
 	}
 }
 
@@ -170,5 +170,58 @@ func TestBtwClaudeRunsWithoutTools(t *testing.T) {
 	}
 	if _, err := (&cliRunner{agent: "gemini"}).Side(context.Background(), "q", quietEmit{}); err == nil {
 		t.Error("an agent without a one-shot path should refuse")
+	}
+}
+
+func TestBtwPick(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ setting, agent, model, wantAgent, wantModel string }{
+		{"", "claude", "opus", "claude", "opus"},
+		{"session", "claude", "opus", "claude", "opus"},
+		{"session", "api:anthropic/claude-opus-4-5", "", "api:anthropic/claude-opus-4-5", ""},
+		{"claude:haiku", "codex", "gpt-5", "claude", "haiku"},
+		{"opencode:deepseek/deepseek-chat", "claude", "opus", "opencode", "deepseek/deepseek-chat"},
+		{"api:openai/gpt-5-mini", "claude", "opus", "api:openai/gpt-5-mini", ""},
+		{"codex", "claude", "opus", "codex", ""},
+	} {
+		a, m := btwPick(c.setting, c.agent, c.model)
+		if a != c.wantAgent || m != c.wantModel {
+			t.Errorf("%q on %s/%s: got %s/%s", c.setting, c.agent, c.model, a, m)
+		}
+	}
+}
+
+func TestBtwFollowUpKeepsTheThread(t *testing.T) {
+	var mu sync.Mutex
+	var asked []string
+	home := t.TempDir()
+	t.Setenv("SMITHY_HOME", home)
+	sv, url, _ := sessionTest(t, nil)
+	sv.Runners = func(agent, model, dir, sdir string) (Runner, error) {
+		return &btwRunner{model: agent + ":" + model, mu: &mu, asked: &asked, turn: func(context.Context, string, []Exchange, Emit) (string, error) { return "done: first", nil }}, nil
+	}
+	code, m := post(t, url+"/v1/sessions", `{"agent":"codex","model":"gpt-5","dir":"`+t.TempDir()+`","message":"first"}`)
+	if code != 201 {
+		t.Fatalf("start: %d", code)
+	}
+	id := m["id"].(string)
+	waitStatus(t, sv, id, StatusDone)
+	body := `{"question":"explain that","wait":true,"thread":[{"question":"what did we talk about?","answer":"the login bug"}]}`
+	res := do(t, "POST", url+"/v1/sessions/"+id+"/btw", body, auth)
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	var a BtwAnswer
+	if res.StatusCode != 200 || json.Unmarshal(b, &a) != nil || a.Model != "gpt-5" {
+		t.Fatalf("btw: %d %s", res.StatusCode, b)
+	}
+	mu.Lock()
+	p := asked[0]
+	mu.Unlock()
+	if !strings.HasPrefix(p, "codex:gpt-5|") || !strings.Contains(p, "done: first") {
+		t.Errorf("the session model and snapshot: %q", p)
+	}
+	q, x, n := strings.Index(p, "what did we talk about?"), strings.Index(p, "the login bug"), strings.Index(p, "explain that")
+	if q < 0 || x < q || n < x {
+		t.Errorf("the thread comes before the new question: %q", p)
 	}
 }

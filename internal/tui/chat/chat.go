@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/textarea"
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/Zovaris/smithy/internal/api"
@@ -164,6 +165,8 @@ type chatView struct {
 	btws          []*btwState
 	btwFocus      bool
 	btwSeq        int
+	btwSel        int             // the picked pair, 1-based; 0 while typing in the pane
+	btwIn         textinput.Model // the side thread's own input
 	sideOff       bool
 	sent          map[string]string
 	streamed      map[string]int     // characters of agent text since the turn began, for tok/s
