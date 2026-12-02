@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/Zovaris/smithy/internal/gitx"
 	livech "github.com/Zovaris/smithy/internal/live"
+	"github.com/Zovaris/smithy/internal/store"
 	"github.com/Zovaris/smithy/internal/wsframe"
 )
 
@@ -82,6 +84,56 @@ func TestLiveNeedsTokenAndOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Close()
+}
+
+func followOne(t *testing.T, base string) *store.Event {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	got := make(chan ClientMsg, 16)
+	go (&Client{Base: base, Token: testToken, Retry: 20 * time.Millisecond}).Follow(ctx, 0, got)
+	for {
+		select {
+		case m := <-got:
+			if m.Event != nil {
+				return m.Event
+			}
+		case <-ctx.Done():
+			t.Fatal("no event")
+			return nil
+		}
+	}
+}
+
+func TestFollowUsesTheLiveChannel(t *testing.T) {
+	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	if _, err := sv.Append("log", "", map[string]string{"line": "one"}); err != nil {
+		t.Fatal(err)
+	}
+	if e := followOne(t, hs.URL); e.Seq != 1 {
+		t.Fatalf("event %+v", e)
+	}
+	if sv.Hub().Stats().Conns == 0 {
+		t.Fatal("Follow did not use /v1/live")
+	}
+}
+
+func TestFollowFallsBackToSSEOnAnOlderDaemon(t *testing.T) {
+	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	old := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/live" {
+			http.NotFound(w, r)
+			return
+		}
+		sv.Handler().ServeHTTP(w, r)
+	}))
+	defer old.Close()
+	if _, err := sv.Append("log", "", map[string]string{"line": "one"}); err != nil {
+		t.Fatal(err)
+	}
+	if e := followOne(t, old.URL); e.Seq != 1 {
+		t.Fatalf("event %+v", e)
+	}
 }
 
 func TestChangedPublishesOnlyDifferences(t *testing.T) {

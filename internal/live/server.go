@@ -20,11 +20,15 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
+	s := newSub(Queue)
 	h.mu.Lock()
 	h.stats.Conns++
 	h.stats.Open++
+	if h.conns == nil {
+		h.conns = map[*sub]struct{}{}
+	}
+	h.conns[s] = struct{}{}
 	h.mu.Unlock()
-	s := newSub(Queue)
 	var pong atomic.Int64
 	pong.Store(time.Now().UnixNano())
 	c.OnPong = func() { pong.Store(time.Now().UnixNano()) }

@@ -340,6 +340,7 @@ func foreground(o runOpts) int {
 			}
 			api.ServeState = func() any { return sv.Heartbeat() }
 			hs := &http.Server{Handler: api.Handler(), ReadHeaderTimeout: 10 * time.Second}
+			hs.RegisterOnShutdown(api.Hub().Close)
 			go func() { _ = hs.Serve(ln) }()
 			go api.ForwardGitHub(api.Ctx, port)
 			var rs *http.Server
