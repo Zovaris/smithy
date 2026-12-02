@@ -54,7 +54,6 @@ const (
 	overlayMemory    // /memory: memories and proposals
 	overlayContext   // /context: current prompt use and breakdown
 	overlayJobs      // /tasks: background tasks
-	overlayBtw       // /btw: a side question and its answer
 )
 
 // chatTool is the data of a "tool" event: one tool call of a session's turn.
@@ -322,7 +321,7 @@ func (m chatView) toggle(i int) chatView {
 // shortcut handles the chat's chord keys. A printable key always goes to the input, so typing
 // never loses a letter; a lone ? or option letter acts on enter instead.
 func (m *chatView) shortcut(msg tea.KeyPressMsg) (bool, tea.Cmd) {
-	if m.splitKey(msg.String()) {
+	if m.splitKey(msg.String()) || m.btwShortcut(msg.String()) {
 		return true, nil
 	}
 	switch msg.String() {
@@ -602,8 +601,6 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.memoryKey(msg)
 	case overlayContext:
 		return m.contextKey(msg)
-	case overlayBtw:
-		return m.btwKey(msg)
 	case overlayAgents:
 		return m.agentsKey(k)
 	case overlayProject:
