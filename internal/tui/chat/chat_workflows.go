@@ -22,6 +22,7 @@ type workflowAPI interface {
 	Workflows(ctx context.Context) (api.WorkflowList, error)
 	Workflow(ctx context.Context, name string) (api.WorkflowDetail, error)
 	RunWorkflow(ctx context.Context, name, via string, inputs map[string]string) error
+	AddExamples(ctx context.Context) ([]string, error)
 	Schedule(ctx context.Context, name string) (api.ScheduleDetail, error)
 	SetSchedule(ctx context.Context, name string, on bool) (workflow.SchedInfo, error)
 	Cron(ctx context.Context) (api.CronList, error)
@@ -178,7 +179,7 @@ func (m chatView) workflowsBox(screen []string, w, h int) []string {
 	t := m.th
 	bw, bh := m.boxSize(w, h)
 	st := m.flowSt
-	title := "Workflows " + t.G.Dot + " [workflows] cron"
+	title := "Automations " + t.G.Dot + " [workflows] cron"
 	var items []boxItem
 	switch {
 	case st.err != "":
@@ -186,7 +187,7 @@ func (m chatView) workflowsBox(screen []string, w, h int) []string {
 	case st.wl == nil:
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "reading the workflows…", static: true})
 	case len(m.flowNames()) == 0:
-		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "no workflows yet", hint: "smithy workflow example", static: true})
+		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "no workflows yet", hint: "x: add the examples " + t.G.Dot + " smithy workflow example", static: true})
 	default:
 		for _, in := range st.wl.Workflows {
 			g, col, key := t.G.Off, t.Muted, ""
@@ -235,6 +236,17 @@ func (m chatView) workflowsKey(k string) (tea.Model, tea.Cmd) {
 			m.flowSt.name = names[cur+1]
 		}
 		return m, nil
+	case "x":
+		if len(names) > 0 {
+			return m, nil
+		}
+		m.status("adding the example workflows")
+		return m, func() tea.Msg {
+			ctx, cancel := daemonCtx()
+			defer cancel()
+			added, err := api.AddExamples(ctx)
+			return workflowDoneMsg{what: "added", name: strings.Join(added, ", "), err: err}
+		}
 	}
 	if cur < 0 {
 		return m, nil

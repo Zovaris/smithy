@@ -59,7 +59,7 @@ func TestScheduledPanelListsRunsAndPauses(t *testing.T) {
 		t.Fatal("/scheduled must open the panel")
 	}
 	out := screen(m)
-	for _, s := range []string{"Cron", "[yours]", "brief", "weekdays at 08:30", "$0.04", "health", "paused"} {
+	for _, s := range []string{"Automations", "[cron]", "[yours]", "brief", "weekdays at 08:30", "$0.04", "health", "paused"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("panel lacks %q:\n%s", s, out)
 		}

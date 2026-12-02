@@ -75,7 +75,7 @@ func TestWorkflowsModal(t *testing.T) {
 		t.Fatal("/workflows must open the modal")
 	}
 	out := screen(m)
-	for _, s := range []string{"Workflows", "dependabot-daily", "4 steps", "schedules dependabot-daily", "run"} {
+	for _, s := range []string{"Automations", "[workflows]", "dependabot-daily", "4 steps", "schedules dependabot-daily", "run"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("modal lacks %q:\n%s", s, out)
 		}
@@ -90,7 +90,7 @@ func TestWorkflowsModal(t *testing.T) {
 	}
 	m = cpress(m, ckey("backspace"))
 	m = cpress(m, ckey("tab"))
-	if out = screen(m); m.overlay != overlayScheduled || !strings.Contains(out, "Cron") {
+	if out = screen(m); m.overlay != overlayScheduled || !strings.Contains(out, "[cron]") {
 		t.Fatalf("tab opens /cron:\n%s", out)
 	}
 }
@@ -104,5 +104,29 @@ func TestRunCommand(t *testing.T) {
 	m = cpress(typeIn(m, "/run greet who=ana"), ckey("enter"))
 	if len(f.runs) != 1 || f.runs[0] != "run greet|" {
 		t.Fatalf("%v", f.runs)
+	}
+}
+
+func (f *fakeFlows) AddExamples(context.Context) ([]string, error) {
+	f.runs = append(f.runs, "examples")
+	return []string{"repo-health"}, nil
+}
+
+func TestWorkflowsEmptyAddsExamples(t *testing.T) {
+	t.Parallel()
+	f := &fakeFlows{l: api.WorkflowList{}}
+	m := newChatTest(0)
+	m.width, m.height = 160, 48
+	m.flows = f
+	m = cpress(typeIn(m, "/workflows"), ckey("enter"))
+	out := screen(m)
+	for _, s := range []string{"Automations", "[workflows]", "no workflows yet", "x: add the examples", "smithy workflow example"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("empty box lacks %q:\n%s", s, out)
+		}
+	}
+	m = cpress(m, pressCode('x'))
+	if len(f.runs) != 1 || f.runs[0] != "examples" {
+		t.Fatalf("x adds the examples: %v", f.runs)
 	}
 }

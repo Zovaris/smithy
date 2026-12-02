@@ -655,6 +655,15 @@ func (c *Client) SaveCron(ctx context.Context, sc workflow.Schedule) (workflow.S
 	return in, err
 }
 
+// AddExamples is POST /v1/workflows/examples: the shipped examples that were not there yet.
+func (c *Client) AddExamples(ctx context.Context) ([]string, error) {
+	var out struct {
+		Added []string `json:"added"`
+	}
+	err := c.call(ctx, "POST", "/v1/workflows/examples", map[string]string{}, &out)
+	return out.Added, err
+}
+
 // RunCron is POST /v1/cron/{name}/run: the task runs now.
 func (c *Client) RunCron(ctx context.Context, name string) error {
 	return c.call(ctx, "POST", "/v1/cron/"+url.PathEscape(name)+"/run", map[string]string{}, nil)
