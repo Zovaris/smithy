@@ -19,7 +19,7 @@ function inline(t: string): ComponentChildren[] {
   return out;
 }
 
-export type Block = { t: "p" | "ul" | "ol" | "pre"; lines: string[]; run?: true };
+export type Block = { t: "p" | "ul" | "ol" | "pre"; lines: string[]; run?: boolean };
 
 export function blocks(src: string): Block[] {
   const out: Block[] = [];
@@ -29,7 +29,7 @@ export function blocks(src: string): Block[] {
     if (l.startsWith("```")) {
       const body: string[] = [];
       for (i++; i < ls.length && !ls[i].startsWith("```"); i++) body.push(ls[i]);
-      out.push(/^```\s*(ba|z)?sh run\s*$/.test(l) ? { t: "pre", lines: body, run: true } : { t: "pre", lines: body });
+      out.push({ t: "pre", lines: body, run: / run$/.test(l) || undefined });
       continue;
     }
     if (!l.trim()) continue;
