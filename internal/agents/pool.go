@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/Zovaris/smithy/internal/cards"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/events"
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/pool"
 )
@@ -112,33 +112,33 @@ var PoolDropEnv = []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "OPEN
 	"GEMINI_API_KEY", "GOOGLE_API_KEY", "CURSOR_API_KEY", "COPILOT_GITHUB_TOKEN", "XAI_API_KEY", "COPILOT_HOME", "GROK_HOME", "CURSOR_CONFIG_DIR", "PI_CODING_AGENT_DIR", "DSH_HOME"}
 
 // head is cwd's HEAD commit ("" outside a git repo).
-func head(cwd string) string {
-	out, err := exec.Command("git", "-C", cwd, "rev-parse", "HEAD").Output()
+func head(r ghx.Runner, cwd string) string {
+	out, err := ghx.Git(r, cwd, "rev-parse", "HEAD")
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(out))
+	return out
 }
 
 // untouched reports whether a write run left no trace a retry could redo: same HEAD as before,
 // a clean status, and its branch neither tracking a remote nor present on origin. Outside git
 // (start "") it is never untouched.
-func untouched(cwd, start string) bool {
-	if start == "" || head(cwd) != start {
+func untouched(r ghx.Runner, cwd, start string) bool {
+	if start == "" || head(r, cwd) != start {
 		return false
 	}
-	st, err := exec.Command("git", "-C", cwd, "status", "--porcelain").Output()
-	if err != nil || strings.TrimSpace(string(st)) != "" {
+	st, err := ghx.Git(r, cwd, "status", "--porcelain")
+	if err != nil || st != "" {
 		return false
 	}
-	if exec.Command("git", "-C", cwd, "rev-parse", "--verify", "--quiet", "@{u}").Run() == nil {
+	if ghx.GitOK(r, cwd, "rev-parse", "--verify", "--quiet", "@{u}") {
 		return false
 	}
-	br, err := exec.Command("git", "-C", cwd, "symbolic-ref", "--quiet", "--short", "HEAD").Output()
+	br, err := ghx.Git(r, cwd, "symbolic-ref", "--quiet", "--short", "HEAD")
 	if err != nil {
 		return false
 	}
-	return exec.Command("git", "-C", cwd, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/"+strings.TrimSpace(string(br))).Run() != nil
+	return !ghx.GitOK(r, cwd, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/"+br)
 }
 
 // blockCard marks a warden item blocked on a limited account, so warden relaunches it in the

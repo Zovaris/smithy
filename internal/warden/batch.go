@@ -13,6 +13,7 @@ import (
 
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/names"
 	"github.com/Zovaris/smithy/internal/tasks"
@@ -264,7 +265,7 @@ func batchInit(args []string) error {
 		intent := t.File
 		if rel, err := filepath.Rel(realPath(top), realPath(t.File)); err == nil && !strings.HasPrefix(rel, "..") {
 			rel = filepath.ToSlash(rel)
-			if exec.Command("git", "-C", top, "cat-file", "-e", "origin/"+base+":"+rel).Run() == nil {
+			if ghx.GitOK(ghx.Exec{}, top, "cat-file", "-e", "origin/"+base+":"+rel) {
 				intent = rel
 			}
 		}
@@ -502,7 +503,7 @@ func batchSet(args []string) error {
 // branchExists reports whether name is a local or origin branch of repo.
 func branchExists(repo, name string) bool {
 	for _, ref := range []string{"refs/heads/" + name, "refs/remotes/origin/" + name} {
-		if exec.Command("git", "-C", repo, "rev-parse", "-q", "--verify", ref).Run() == nil {
+		if ghx.GitOK(ghx.Exec{}, repo, "rev-parse", "-q", "--verify", ref) {
 			return true
 		}
 	}

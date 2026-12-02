@@ -737,7 +737,7 @@ func Run(o Options) int {
 			return rc
 		}
 		if len(o.poolSkip) == 0 {
-			o.poolStart = head(o.Cwd)
+			o.poolStart = head(ghx.Exec{}, o.Cwd)
 		}
 		if cli == "pool" && acct.Name != "" {
 			cli = acct.Harness
@@ -890,7 +890,7 @@ func Run(o Options) int {
 		finish(out.Name(), o.Log != "", events.Event{Account: o.Account, Agent: Kind(cli), Model: o.Model})
 	}
 	if hit {
-		if len(o.poolSkip) == 0 && (o.ReadOnly || untouched(o.Cwd, o.poolStart)) {
+		if len(o.poolSkip) == 0 && (o.ReadOnly || untouched(ghx.Exec{}, o.Cwd, o.poolStart)) {
 			if o.Log == "" {
 				os.Remove(out.Name())
 			}
@@ -1106,8 +1106,8 @@ func AutoDirs(bins []string) []string {
 		}
 	}
 	if wd, err := os.Getwd(); err == nil {
-		if top, err := exec.Command("git", "-C", wd, "rev-parse", "--show-toplevel").Output(); err == nil {
-			add(filepath.Dir(strings.TrimSpace(string(top))))
+		if top, err := ghx.Git(ghx.Exec{}, wd, "rev-parse", "--show-toplevel"); err == nil {
+			add(filepath.Dir(top))
 		}
 	}
 	return out
