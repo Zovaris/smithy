@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import popup from "../../../internal/tui/chat/chat_popup.go?raw";
+import { ARGS, chip } from "./args";
+import { ACTIONS } from "./commands";
+
+describe("command chip", () => {
+  it("splits a known command from its argument and shows the hint while the argument is empty", () => {
+    expect(chip("/btw")).toEqual({ cmd: "/btw", rest: "", ghost: " ask a side question…", need: true });
+    expect(chip("/btw ")).toEqual({ cmd: "/btw", rest: " ", ghost: "ask a side question…", need: true });
+    expect(chip("/btw why")).toEqual({ cmd: "/btw", rest: " why", ghost: "", need: true });
+    expect(chip("/model")?.need).toBe(false);
+    expect(chip("/stop")).toEqual({ cmd: "/stop", rest: "", ghost: "", need: false });
+  });
+  it("leaves anything that is not a smithy command alone", () => {
+    expect(chip("/smelt fix")).toBeNull();
+    expect(chip("/bt")).toBeNull();
+    expect(chip("hello /btw")).toBeNull();
+  });
+  it("hints only commands the composer runs, and the same words as the TUI", () => {
+    const names = ACTIONS.map((a) => a.name);
+    expect(Object.keys(ARGS).filter((k) => !names.includes(k))).toEqual([]);
+    const tui = Object.fromEntries([...popup.matchAll(/^\t"(\w+)": +"([^"]+)",$/gm)].map((m) => [m[1], m[2]]));
+    expect(Object.keys(tui).length).toBeGreaterThan(5);
+    for (const [k, v] of Object.entries(ARGS)) if (k in tui) expect([k, v]).toEqual([k, tui[k]]);
+  });
+});

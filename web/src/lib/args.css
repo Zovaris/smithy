@@ -1,0 +1,7 @@
+.composer .field { position: relative; }
+.composer .mirror { position: absolute; inset: 0; padding: 4px 8px; line-height: 1.5; font-size: 16px; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; color: var(--t-text); }
+.composer textarea.cmd { color: transparent; caret-color: var(--t-text); }
+.mirror .chip { color: var(--t-ember); background: color-mix(in srgb, var(--t-ember) 14%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--t-ember) 14%, transparent); }
+.mirror .ghost { color: var(--t-text-3); }
+.mirror .nudge { color: var(--t-wait); text-decoration: underline wavy; }
+@media (min-width: 720px) { .composer .mirror { font-size: 14px; } }
