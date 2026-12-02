@@ -206,13 +206,17 @@ func TestChatPalette(t *testing.T) {
 	t.Parallel()
 	m := chatStep(newChatScene(), ckey("ctrl+k"))
 	out := screen(m)
-	for _, s := range []string{"Waiting on you", "Actions", "Sessions", "Settings", "Merge #142", "Verbosity: minimal", "TK-29"} {
+	for _, s := range []string{"Waiting on you", "Actions", "Go to", "Sessions", "Merge #142", "Verbosity: minimal", "Decisions"} {
 		if !strings.Contains(out, s) {
 			t.Fatalf("palette missing %q:\n%s", s, out)
 		}
 	}
+	if m.pal.query = "tk-29"; len(m.palItems()) == 0 {
+		t.Fatal("the palette does not find session TK-29")
+	}
+	m.pal.query = ""
 	m = typeIn(m, "verb")
-	if out = screen(m); len(m.palItems()) != 1 || !strings.Contains(out, "Verbosity") || !strings.Contains(out, "1 results") {
+	if out = screen(m); len(m.palItems()) != 1 || !strings.Contains(out, "Verbosity") || !strings.Contains(out, "1 result ") {
 		t.Fatalf("filter:\n%s", out)
 	}
 	m = chatStep(m, ckey("enter"))

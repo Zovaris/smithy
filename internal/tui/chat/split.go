@@ -149,11 +149,13 @@ func (m chatView) paneTitle(id, key string, on bool, w int) string {
 	if on {
 		st, mark = t.Fg(t.Text), m.railMark(true)
 	}
-	row := t.Fg(t.Accent).Render(mark) + " " + t.Fg(t.Muted).Render(key) + "  " + st.Render(title)
+	lead := strings.Repeat(" ", m.pad()-1) + t.Fg(t.Accent).Render(mark) + " " + t.Fg(t.Muted).Render(key) + "  "
+	tail := ""
 	if state != "" {
-		row += "  " + t.Fg(t.Dim).Render(state)
+		tail = "  " + t.Fg(t.Dim).Render(state)
 	}
-	return padTo(strings.Repeat(" ", m.pad()-1)+row, w)
+	room := max(w-ansi.StringWidth(lead)-ansi.StringWidth(tail)-1, 1)
+	return padTo(lead+st.Render(ansi.Truncate(title, room, "…"))+tail, w)
 }
 
 func padTo(s string, w int) string {

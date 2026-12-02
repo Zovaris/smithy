@@ -177,7 +177,7 @@ func TestAgentTabsOffShowAChipThatOpensTheAgents(t *testing.T) {
 	started(&m, "s-2", "write release notes")
 	m.open("s-1")
 	lines := strings.Split(screen(m), "\n")
-	if !strings.Contains(lines[0], "agents 2") || strings.Contains(lines[1], "Write release notes") {
+	if !strings.Contains(lines[0], "sessions 2") || strings.Contains(lines[1], "Write release notes") {
 		t.Fatalf("tabs off: chip in the header, no tab strip:\n%s", strings.Join(lines[:3], "\n"))
 	}
 	if !strings.Contains(screen(m), "ctrl+n/p sessions") {
@@ -187,7 +187,7 @@ func TestAgentTabsOffShowAChipThatOpensTheAgents(t *testing.T) {
 	if m.current != "s-2" {
 		t.Fatalf("ctrl+n still switches sessions, at %q", m.current)
 	}
-	x := strings.Index(lines[0], "agents 2")
+	x := strings.Index(lines[0], "sessions 2")
 	m = click(m, ansi.StringWidth(lines[0][:x])+1, 0)
 	if m.overlay != overlayAgents {
 		t.Fatal("a click on the chip opens the agents panel")
