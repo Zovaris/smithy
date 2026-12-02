@@ -117,7 +117,7 @@ body .sph-input[data-size="sm"], body .sph-select[data-size="sm"] .sph-select__t
 /* sidebar */
 .side { flex-direction: column; background: var(--t-side); overflow: hidden; view-transition-name: none; }
 .side-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 16px -12px 0; padding: 0 12px 12px; }
-.brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 0 0 8px; font-weight: 600; font-size: 14px; }
+.brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 0 0 10px; font-weight: 600; font-size: 14px; }
 .mark { width: 20px; height: 20px; color: var(--t-ember); flex: none; }
 .newbtn { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 10px 0 12px; margin-top: 12px; border-radius: 0; border: 1px solid var(--t-line-strong); background: var(--t-card); font-weight: 500; font-size: 14px; text-decoration: none; transition: background-color .15s; }
 .newbtn:hover { background: var(--t-raised); }
@@ -260,7 +260,6 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 @media (min-width: 720px) {
   .pill .hide-s { display: inline; }
   .hints { display: flex; }
-  .hello { padding-top: 72px; }
   .composer textarea { font-size: 14px; }
 }
 @media (min-width: 1024px) {
@@ -271,6 +270,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
   .side { display: flex; padding: 12px; border-right: 1px solid var(--t-line); }
   .side .grab { display: none; }
   .conv { padding: 24px 32px 32px; }
+  .page, .hello { padding-inline: 32px; }
   .meta-bar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px 0 24px; border-bottom: 1px solid var(--t-line); flex: none; }
   .scrim.for-side { display: none; }
 }
@@ -291,7 +291,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 }
 
 /* TUI parity: header mark, clock, shell output, modal key hints, settings rows */
-.meta-bar .brandline { color: var(--t-text-2); font-size: 12px; white-space: nowrap; flex: none; }
+.meta-bar .brandline { color: var(--t-text-2); font-size: 12px; white-space: nowrap; flex: 0 99 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .meta-bar .tag { flex: none; }
 .meta-bar .clock { font-size: 12px; }
 .meta-bar .note { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; cursor: default; }
