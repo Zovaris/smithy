@@ -40,9 +40,18 @@ part above `### Details`.
 - TUI: the composer's context and cache figures keep one cell from the right edge, like the text on the left.
 - Web: the composer's text and its footer controls sit the same 8 px from every edge, so the send button no longer crowds the corner.
 - Memory search finds a memory asked for in another language more often: accents are ignored, a miss retries on word prefixes, and agents are told to tag in English and your language.
+- Web New session: one "Add project" button when there are no projects, and the model field has a "Refresh models" text button and shows a model's display name with its id.
+- Web Board and Workflows: empty pages offer an action, not only a command. Board has "Add project" and a copyable `smithy tasks add`; Workflows has "Add example workflows" and says why Run is off.
+- Web Memory: Export and Import sit in one menu beside Add, and every row button shares one style, with Forget outlined in red.
+- Web sidebar: a filter for sessions, each session's project and age under its title, and the status mark names its state on hover.
+- Web Bench asks before a run, with the time and cost of past runs on that agent. The cost on Agents and in the side panel shows the auto daily cap when one is set.
+- Web Decisions: an answered card reads "Answered: Yes", and questions pinned by `/ask` or the demo are tagged "sample".
+- Web: long session names in the Agents charts show in full on hover, the phone header says "changes" beside its +/− count, and font sizes keep to one six-step scale.
+- TUI stats: tab names shorten with an ellipsis instead of disappearing, the active tab's name always shows, and the Needs you count reads `(8)`. Incoming keeps the skip reason and Needs you keeps the answer, shortening titles first.
 
 ### Details
 
+- `POST /v1/workflows/examples` adds the shipped example workflows that are missing (as `smithy workflow example`) and returns the names it added; the web's Workflows page calls it.
 - `internal/roles`: role chains (`roles.<role>`), entry parsing, aliases to the older keys, failover detection (the pool's usage-limit detection plus quota and auth lines of a failed run), custom providers (`provider.<name>.url`, key `provider-<name>` in the auth store; claude only, via `ANTHROPIC_BASE_URL`/`ANTHROPIC_AUTH_TOKEN`). `smithy agent --role <role>`; consult follows `roles.decisions`; the daemon's CLI sessions follow `roles.main` (`Session.Role`, `Session.Provider`; `session_model` may carry `agent`), `/btw` follows `roles.btw`. Each move writes a `session_notice` with `fallback`, a `role_fallback` event and, when all fail, an error naming every entry. `SMITHY_FAKE_LIMIT` fakes a limit per agent. ADR 0019.
 - Command argument hints: `argHints` in `internal/tui/chat/chat_popup.go` and `ARGS` in `web/src/lib/args.ts`, kept equal by a web test that reads the Go file. `argNeeded` / `NEED` list the commands Enter waits on (`/btw`, and `/answer` on the web). The web draws the chip in a mirror over the textarea from a lazy chunk, so the first load does not grow (35,306 of 35,328 bytes).
 - `context.Context` is passed as the first argument, not kept in structs: `apiloop.Tools.Permit(ctx, call)`, `auto.ServeMainHooks(ctx, …)` (the `Hooks.Ctx` field is gone) and the daemon's `foreground`. `daemon.Server.Ctx` stays as the daemon's lifetime (ADR 0016). No behaviour change.
