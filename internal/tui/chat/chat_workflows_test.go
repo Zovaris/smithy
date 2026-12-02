@@ -130,3 +130,17 @@ func TestWorkflowsEmptyAddsExamples(t *testing.T) {
 		t.Fatalf("x adds the examples: %v", f.runs)
 	}
 }
+
+func TestSkippedWorkflowRunIsNotAFailure(t *testing.T) {
+	t.Parallel()
+	w, _ := workflow.Parse([]byte(workflow.Example))
+	f := &fakeFlows{l: api.WorkflowList{Workflows: []workflow.Info{{Workflow: w, File: "/nowhere/x.json", Last: &workflow.Record{Status: workflow.StatusSkipped}}}}}
+	m := newChatTest(0)
+	m.width, m.height = 160, 48
+	m.flows = f
+	m = cpress(typeIn(m, "/workflows"), ckey("enter"))
+	out := screen(m)
+	if !strings.Contains(out, "last skipped") || strings.Contains(out, m.th.G.Fail+"  dependabot-daily") {
+		t.Fatalf("a skipped run reads as a failure:\n%s", out)
+	}
+}

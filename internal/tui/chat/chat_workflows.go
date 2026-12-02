@@ -198,6 +198,8 @@ func (m chatView) workflowsBox(screen []string, w, h int) []string {
 				g, col, key = t.G.Fail, t.Err, "error"
 			case in.Last != nil && in.Last.Status == workflow.StatusOK:
 				g, col = t.G.Pass, t.Ok
+			case in.Last != nil && in.Last.Status == workflow.StatusSkipped:
+				g, col = t.G.Dot, t.Muted
 			case in.Last != nil:
 				g, col = t.G.Fail, t.Warn
 			}
