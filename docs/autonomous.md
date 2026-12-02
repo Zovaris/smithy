@@ -105,11 +105,14 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   unset) and their `.md` tasks; `PUT /v1/tasks/status` (`{"file","status"}`, status `todo`,
   `doing`, `done` or `dropped`) rewrites a task file's Status line, only for files in a
   project's task dirs. The web's Board uses them.
+- Background tasks: `GET /v1/jobs` (newest first, no output), `GET /v1/jobs/{id}` (with output);
+  the live channel's `jobs` topic carries each change and `job/<id>` the output.
 - Bench: `GET /v1/bench`, `GET /v1/bench/compare`, `POST /v1/bench/run` (`{"agent","model"}`) and
   `GET /v1/bench/status`.
 - This machine's daemon token only: `POST /v1/pair/code` (a one-time pairing code), `GET|POST /v1/servers` (list, pair and save a server),
-  `DELETE /v1/servers/{name}`, `POST /v1/sessions/{id}/shell` (`{"cmd"}`, run in the session
-  folder, 2 min timeout) and `POST /v1/images` (`{"data"}`, up to 32 MiB, saved for the next
+  `DELETE /v1/servers/{name}`, `POST /v1/sessions/{id}/shell` (`{"cmd","background"}`, run in the
+  session folder as a background task: 200 with the run, or 202 `{id, running}` once it passes
+  `shell.background_after` or with `background`), `POST /v1/jobs/{id}/stop` and `POST /v1/images` (`{"data"}`, up to 32 MiB, saved for the next
   message).
 - Projects: `GET|POST|DELETE /v1/projects` keep the daemon's projects and default in
   `~/.smithy/projects.json`; a session started with no `dir` uses the default. `GET /v1/fs?dir=`

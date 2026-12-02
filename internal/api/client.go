@@ -378,11 +378,31 @@ func (c *Client) SendSession(ctx context.Context, id, text string) error {
 }
 
 // Shell is POST /v1/sessions/{id}/shell: cmd runs in the session folder and lands in its
-// transcript as a session_shell event.
-func (c *Client) Shell(ctx context.Context, id, cmd string) (ShellRun, error) {
+// transcript as a session_shell event. With bg, or once it runs past shell.background_after, the
+// answer has Running set and its job's ID: the event with that ID brings the run.
+func (c *Client) Shell(ctx context.Context, id, cmd string, bg bool) (ShellRun, error) {
 	var r ShellRun
-	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/shell", map[string]string{"cmd": cmd}, &r)
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/shell", map[string]any{"cmd": cmd, "background": bg}, &r)
 	return r, err
+}
+
+// Jobs is GET /v1/jobs: the background tasks, newest first, without their output.
+func (c *Client) Jobs(ctx context.Context) ([]Job, error) {
+	var js []Job
+	err := c.call(ctx, "GET", "/v1/jobs", nil, &js)
+	return js, err
+}
+
+// Job is GET /v1/jobs/{id}: one background task with its output.
+func (c *Client) Job(ctx context.Context, id string) (Job, error) {
+	var j Job
+	err := c.call(ctx, "GET", "/v1/jobs/"+url.PathEscape(id), nil, &j)
+	return j, err
+}
+
+// StopJob is POST /v1/jobs/{id}/stop.
+func (c *Client) StopJob(ctx context.Context, id string) error {
+	return c.call(ctx, "POST", "/v1/jobs/"+url.PathEscape(id)+"/stop", map[string]string{}, nil)
 }
 
 // StopSession is POST /v1/sessions/{id}/stop.
