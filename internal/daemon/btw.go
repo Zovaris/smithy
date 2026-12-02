@@ -32,6 +32,7 @@ const (
 	btwGit         = 4 << 10
 	btwTimeout     = 3 * time.Minute
 	btwTurns       = 12
+	btwPartial     = 3 << 10
 )
 
 // sideAsker answers a side question with no tools, outside the session's turns.
@@ -98,9 +99,10 @@ func btwPick(setting, agent, model string) (string, string) {
 	return h, m
 }
 
-// btwPrompt is the side question with the session's read-only snapshot (its recent messages and
-// the folder's changes) and the side thread's earlier turns.
-func btwPrompt(q string, history []Exchange, files, stat string, thread []BtwTurn) string {
+// btwPrompt is the side question with the session's read-only snapshot (its recent messages, the
+// reply the running turn has written so far, and the folder's changes) and the side thread's
+// earlier turns.
+func btwPrompt(q string, history []Exchange, partial, files, stat string, thread []BtwTurn) string {
 	var b strings.Builder
 	b.WriteString("Answer a quick side question about a coding session that is still in progress. You see a read-only snapshot of it. ")
 	b.WriteString("Answer briefly and plainly from the snapshot; say so when it does not hold the answer. You have no tools; never ask to run anything.\n\n")
@@ -119,6 +121,9 @@ func btwPrompt(q string, history []Exchange, files, stat string, thread []BtwTur
 			}
 			fmt.Fprintf(&b, "%s: %s\n\n", who, clipBytes(x.Text, btwClip))
 		}
+	}
+	if partial = strings.TrimSpace(partial); partial != "" {
+		b.WriteString("Agent, still writing (its reply so far):\n" + partial + "\n\n")
 	}
 	if files = strings.TrimSpace(files); files != "" {
 		b.WriteString("Files touched (git status):\n" + clipBytes(files, btwGit) + "\n\n")
@@ -188,6 +193,7 @@ func (sv *Server) Btw(id, q string, thread []BtwTurn, wait bool) (BtwAnswer, err
 	}
 	s := l.s
 	history := append([]Exchange(nil), l.history...)
+	partial := l.partial
 	sv.mu.Unlock()
 	a := BtwAnswer{ID: "btw-" + strconv.FormatInt(time.Now().UnixMilli(), 36) + "-" + strconv.FormatInt(btwSeq.Add(1), 10), Session: id, Question: q}
 	run := func() BtwAnswer {
@@ -201,7 +207,7 @@ func (sv *Server) Btw(id, q string, thread []BtwTurn, wait bool) (BtwAnswer, err
 		if a.Model == "" {
 			a.Model = strings.TrimPrefix(agent, "acp:")
 		}
-		prompt := btwPrompt(q, history, btwGitOut(s.Dir, "status", "--short"), btwGitOut(s.Dir, "diff", "HEAD", "--stat"), thread)
+		prompt := btwPrompt(q, history, partial, btwGitOut(s.Dir, "status", "--short"), btwGitOut(s.Dir, "diff", "HEAD", "--stat"), thread)
 		ans, cost, used, err := sv.cheapSide(id, chain, prompt)
 		a.Answer, a.CostUSD = ans, cost
 		if used != "" {

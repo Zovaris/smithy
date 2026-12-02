@@ -111,6 +111,28 @@ func commandArg(v string) (cmd, rest, hint string, ok bool) {
 	return cmd, rest, hint, true
 }
 
+// skillHint is the ghost text after a skill name: a skill reads the rest of the message.
+const skillHint = "add a message…"
+
+// skillArg is commandArg for an installed skill: the skill, the rest and its hint.
+func (m chatView) skillArg(v string) (cmd, rest, hint string, ok bool) {
+	if m.setupSt == nil || !strings.HasPrefix(v, "/") || strings.Contains(v, "\n") {
+		return "", "", "", false
+	}
+	name, _, _ := strings.Cut(v[1:], " ")
+	if m.setupSt.Paths[name] == "" || isCommand(name) {
+		return "", "", "", false
+	}
+	cmd, rest = "/"+name, v[1+len(name):]
+	switch {
+	case rest == "":
+		hint = " " + skillHint
+	case strings.TrimSpace(rest) == "":
+		hint = skillHint
+	}
+	return cmd, rest, hint, true
+}
+
 func isCommand(name string) bool {
 	for _, c := range slashCommands {
 		if c.name == name {

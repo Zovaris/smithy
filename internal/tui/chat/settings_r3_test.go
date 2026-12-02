@@ -25,6 +25,11 @@ func knownRows() []api.SettingRow {
 
 func selectKey(t *testing.T, m chatView, key string) chatView {
 	t.Helper()
+	for _, r := range m.cfgAll() {
+		if r.Key == key {
+			m.cfgTab = max(slices.Index(m.cfgTabs(), rowGroup(r)), 0)
+		}
+	}
 	i := slices.IndexFunc(m.configRows(), func(r api.SettingRow) bool { return r.Key == key })
 	if i < 0 {
 		t.Fatalf("%s not listed", key)
@@ -132,9 +137,13 @@ func TestAdvancedSettingsAreGroupedWithClearLabels(t *testing.T) {
 	if l := configLabel("auto.every"); !strings.Contains(l, "every") || !strings.Contains(l, "(s)") {
 		t.Errorf("auto.every reads %q", l)
 	}
-	m.cfgAdv, m.cfgFull = true, true
+	m.cfgFull = true
 	m.height = 200
-	out := ansi.Strip(screen(m))
+	out := ""
+	for range m.cfgTabs() {
+		out += ansi.Strip(screen(m))
+		m = cpress(m, ckey("tab"))
+	}
 	for _, h := range []string{"Batches", "Guard", "Chat apps", "Board and Linear"} {
 		if !strings.Contains(out, h) {
 			t.Fatalf("advanced heading %q missing:\n%s", h, out)

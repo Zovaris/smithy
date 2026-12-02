@@ -26,7 +26,7 @@ func TestConfigGroupsFiltersAndChangesAValue(t *testing.T) {
 		t.Fatal("/config opens the settings modal")
 	}
 	out := screen(m)
-	for _, s := range []string{"Settings", "Look", "Transcript", "Sidebar", "Theme", "Serve", "Advanced", "‹ "} {
+	for _, s := range []string{"Settings", "Appearance", "Transcript", "Sidebar", "Theme", "Serve", "‹ "} {
 		if !strings.Contains(out, s) {
 			t.Fatalf("%q missing:\n%s", s, out)
 		}
@@ -118,20 +118,11 @@ func TestTabTitleIsShortAndDropsOpenings(t *testing.T) {
 	}
 }
 
-func TestConfigAdvancedOpensAndBooleansReadOnOff(t *testing.T) {
+func TestConfigBooleansReadOnOff(t *testing.T) {
 	t.Parallel()
-	m := newChatTest(0)
-	m.width, m.height = 140, 40
-	m.cfg = &fakeSettings{}
-	m = cpress(typeIn(m, "/config"), ckey("enter"))
-	if strings.Contains(screen(m), "Serve paused") {
-		t.Fatal("Advanced starts collapsed")
-	}
-	rows := m.configRows()
-	m.pal.sel = len(rows) - 1
-	m = cpress(m, ckey("enter"))
-	if out := screen(m); !strings.Contains(out, "Serve paused") || !strings.Contains(out, "off") || strings.Contains(out, "false") {
-		t.Fatalf("Advanced open, booleans on/off:\n%s", out)
+	m := configChat(knownRows()...)
+	if out := screen(m); !strings.Contains(out, "Reduce motion") || !strings.Contains(out, "off") || strings.Contains(out, "false") {
+		t.Fatalf("booleans read on/off:\n%s", out)
 	}
 }
 

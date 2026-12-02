@@ -249,7 +249,7 @@ func (m *chatView) askModel(agent string) tea.Cmd {
 
 func (m *chatView) openModels(agent string, names []string) tea.Cmd {
 	m.overlay, m.setupStep, m.modelFor, m.modelIn, m.setupNote, m.modelSel = overlayPicker, stepModel, agent, "", "", 0
-	m.modelSess = ""
+	m.modelSess, m.modelTo = "", nil
 	m.modelAgents = names
 	m.modelLists = make(map[string]models.List)
 	return m.loadModels(false)
@@ -278,6 +278,7 @@ type modelRow struct {
 	agent string
 	m     models.Model
 	other bool
+	extra bool // a value the /config setting takes besides a model: session, route
 }
 
 func (m chatView) modelRows() []modelRow {
@@ -285,6 +286,14 @@ func (m chatView) modelRows() []modelRow {
 	terms := strings.Fields(query)
 	var rows []modelRow
 	exact := false
+	if m.modelTo != nil {
+		for _, x := range m.modelTo.extras {
+			if modelMatches(x+" "+extraHints[x], terms) {
+				rows = append(rows, modelRow{m: models.Model{ID: x}, extra: true})
+				exact = exact || x == query
+			}
+		}
+	}
 	for _, agent := range m.modelAgents {
 		if !strings.HasPrefix(agent, "api:") && modelMatches(agent+" agent default", terms) {
 			rows = append(rows, modelRow{agent: agent})
@@ -479,6 +488,9 @@ func (m chatView) modelKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		m.overlay = overlayNone
+		if m.modelTo != nil {
+			m.modelTo, m.overlay = nil, overlayConfig
+		}
 	case "up":
 		m.modelSel = wrapStep(m.modelSel, -1, len(rows))
 	case "down":
@@ -498,6 +510,9 @@ func (m chatView) modelKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		row := rows[m.modelSel]
+		if m.modelTo != nil {
+			return m.modelPicked(row)
+		}
 		mod := row.m.ID
 		if m.modelSess != "" {
 			eff := ""
