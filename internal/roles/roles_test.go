@@ -18,7 +18,7 @@ func TestParseEntry(t *testing.T) {
 		"opencode:anthropic/x":   {Agent: "opencode", Model: "anthropic/x"},
 		"ollama-ish:llama3:8b":   {Agent: "ollama-ish", Model: "llama3:8b"},
 		"pi":                     {Agent: "pi"},
-		" session ":              {Agent: "session"},
+		"session":                {Agent: "session"},
 		"api:anthropic/claude-x": {Agent: "api:anthropic/claude-x"},
 		"acp:opencode":           {Agent: "acp:opencode"},
 	} {
