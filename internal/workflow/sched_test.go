@@ -93,3 +93,30 @@ func TestStartAndWebhook(t *testing.T) {
 		t.Fatal("busy")
 	}
 }
+
+func TestOnChangeAtStartProgressAndEnd(t *testing.T) {
+	s := store(t)
+	addSched(t, s, `{"name":"daily","workflow":"hello","cron":"0 17 * * *"}`)
+	s.EnableSchedule("daily", at("2026-11-27 10:00"))
+	f := &fake{shell: map[string]shellOut{"echo hi": {"hi\n", 0}}}
+	var mu sync.Mutex
+	var got []string
+	sc := &Scheduler{Store: s, Env: f.env(), OnChange: func(name string) { mu.Lock(); got = append(got, name); mu.Unlock() }}
+	sc.Tick(context.Background(), at("2026-11-27 17:00"))
+	sc.Wait()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		mu.Lock()
+		n := len(got)
+		mu.Unlock()
+		if n >= 2 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) < 2 || got[0] != "hello" {
+		t.Fatalf("changes %v", got)
+	}
+}

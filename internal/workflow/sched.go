@@ -36,9 +36,11 @@ const MaxWatched = 5000
 // workflow's live record. GitHub reads events (nil: GitHub schedules never fire); PollEvery is
 // how often (default 5m). The first look at a GitHub or watch schedule only notes what is there.
 type Scheduler struct {
-	Store     Store
-	Env       Env
-	OnRun     func(Record)
+	Store Store
+	Env   Env
+	OnRun func(Record)
+	// OnChange, when set, runs when workflow name starts, makes progress or ends (outside sc.mu).
+	OnChange  func(name string)
 	GitHub    func(ctx context.Context, dir string, t GitHubTrigger) ([]Event, error)
 	PollEvery time.Duration
 
@@ -66,6 +68,7 @@ func (sc *Scheduler) claim(name string) bool {
 		return false
 	}
 	sc.running[name] = true
+	defer sc.changed(name)
 	return true
 }
 
@@ -74,6 +77,13 @@ func (sc *Scheduler) free(name string) {
 	delete(sc.running, name)
 	delete(sc.live, name)
 	sc.mu.Unlock()
+	sc.changed(name)
+}
+
+func (sc *Scheduler) changed(name string) {
+	if sc.OnChange != nil {
+		go sc.OnChange(name)
+	}
 }
 
 // Running lists the workflows running now.
@@ -105,6 +115,7 @@ func (sc *Scheduler) run(ctx context.Context, w Workflow, in Invocation) Record 
 		sc.mu.Lock()
 		sc.live[w.Name] = r
 		sc.mu.Unlock()
+		sc.changed(w.Name)
 	}
 	r := RunWith(ctx, w, env, in)
 	if err := sc.Store.Record(r); err != nil && r.Error == "" {

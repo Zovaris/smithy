@@ -13,7 +13,7 @@ import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/textarea.css";
 import { useEffect, useState } from "preact/hooks";
-import { useLive } from "../lib/live";
+import { useLive, watch } from "../lib/live";
 import { href } from "../lib/router";
 import { loadWorkflow, loadWorkflows, ms, opensSession, result, runWorkflow, saveWorkflow, summary, validateWorkflow, type RunRecord, type Step, type StepResult, type WorkflowDetail, type WorkflowList } from "../lib/workflows";
 import { Skeleton } from "../components/skeleton";
@@ -71,19 +71,15 @@ export default function Workflows() {
   const detail = (name: string) => loadWorkflow(name).then(setD).catch((e) => setErr(String(e.message ?? e)));
   useEffect(() => {
     reload();
-    const t = setInterval(reload, 10000);
-    return () => clearInterval(t);
+    return watch("workflows", reload);
   }, []);
   useEffect(() => {
     setD(null);
     setEdit(null);
-    if (open) detail(open);
+    if (!open) return;
+    detail(open);
+    return watch("workflows", () => detail(open));
   }, [open]);
-  useEffect(() => {
-    if (!open || !d?.running) return;
-    const t = setInterval(() => detail(open), 2000);
-    return () => clearInterval(t);
-  }, [open, d?.running]);
   useEffect(() => {
     if (edit === null) return setCheck("");
     const t = setTimeout(() => validateWorkflow(edit).then((v) => setCheck(v.ok ? "" : v.error ?? "invalid")).catch(() => {}), 300);

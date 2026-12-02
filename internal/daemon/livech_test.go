@@ -179,3 +179,20 @@ func TestTendTickPublishesWhenAPRMoves(t *testing.T) {
 		t.Fatalf("after a change: %d pushes", got)
 	}
 }
+
+func TestLinkEventsTouchTheLinksTopic(t *testing.T) {
+	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	h := sv.Hub()
+	for _, k := range []string{KindSessionLinks, KindSessionLink, "note"} {
+		if _, err := sv.Append(k, "s-1", map[string]string{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for h.Seq(TopicLinks) < 1 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := h.Seq(TopicLinks); got < 1 || got > 2 {
+		t.Fatalf("links topic pushes: %d", got)
+	}
+}
