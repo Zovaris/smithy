@@ -1,6 +1,7 @@
 import { Badge } from "@zovaris/sephiro/badge";
 import { Button } from "@zovaris/sephiro/button";
 import { Checkbox } from "@zovaris/sephiro/checkbox";
+import { Input } from "@zovaris/sephiro/input";
 import { Kbd } from "@zovaris/sephiro/kbd";
 import { CodeBlock } from "@zovaris/sephiro/code-block";
 import { Notice } from "@zovaris/sephiro/notice";
@@ -11,6 +12,7 @@ import { Tabs } from "@zovaris/sephiro/tabs";
 import "@zovaris/sephiro/css/badge.css";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/checkbox.css";
+import "@zovaris/sephiro/css/input.css";
 import "@zovaris/sephiro/css/kbd.css";
 import "@zovaris/sephiro/css/code-block.css";
 import "@zovaris/sephiro/css/notice.css";
@@ -25,7 +27,8 @@ import { getJSON, postJSON } from "../lib/client";
 import { loadSetup as refresh } from "../lib/live";
 import { loadSettings, type Settings } from "../lib/actions";
 import { choice, installSkills, isDefault, loadSetup, type Ready, setDefault, setKit, type Setup as S, toggleSkill } from "../lib/setup";
-import { configGroups, sectionOf, sections } from "../lib/settingsnav";
+import { configGroups, matchesRow, sectionOf, sections } from "../lib/settingsnav";
+import { notify } from "../lib/notify";
 import { ModelSelect } from "../features/chat/modelselect";
 import { agentName } from "../lib/store";
 import { versionLine } from "../lib/parity";
@@ -90,7 +93,7 @@ export default function Setup() {
   const [st, setSt] = useState<Settings | null>(null);
   const [stErr, setStErr] = useState("");
   const [e, setE] = useState("");
-  const [msg, setMsg] = useState("");
+  const [q, setQ] = useState("");
   const [version, setVersion] = useState("");
   const [open, setOpen] = useState("");
   const [out, setOut] = useState("");
@@ -111,12 +114,14 @@ export default function Setup() {
   useEffect(() => document.querySelector(".set-page")?.closest(".scroll")?.scrollTo(0, 0), [sid]);
   if (e && !s) return <section class="page"><Notice variant="danger">Could not read the agents: {e}</Notice></section>;
   if (!s) return <Skeleton shape="form" label="Reading the agents" />;
-  const saved = (m: string) => (setMsg(m), loadSt());
+  const say = (m: string) => void notify(m);
+  const saved = (m: string) => (say(m), loadSt());
   const ctx: Ctx = { agents: s.agents, rows: st?.settings ?? [], onSaved: saved };
   const groups = configGroups(st?.settings ?? []);
   const nav = sections(groups);
   const sec = nav.find((x) => x.id === sectionOf(loc))?.id ?? "agents";
-  const pick = (id: string) => (setMsg(""), navigate("/settings/" + id, { replace: true }));
+  const pick = (id: string) => (setQ(""), navigate("/settings/" + id, { replace: true }));
+  const found = groups.flatMap((x) => x.rows).filter((r) => matchesRow(r, q));
   const rowsOf = (id: string) => groups.find((x) => x.id === id)?.rows ?? [];
   const kit = async (k: S["kit"]) => {
     setS({ ...s, kit: k });
@@ -194,11 +199,11 @@ export default function Setup() {
   else
     body = (
       <>
-        {sec === "appearance" && <Appearance st={st} onMsg={setMsg} />}
+        {sec === "appearance" && <Appearance st={st} onMsg={say} />}
         {sec === "serve" && <Serve st={st!} onSaved={saved} />}
         {sec === "notify" && <Channels />}
         {sec === "models" && <Suspense fallback={null}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
-        {sec === "servers" && <Servers onSaved={setMsg} />}
+        {sec === "servers" && <Servers onSaved={say} />}
         {sec === "advanced" && g && (
           <div class="card">
             <div class="kv"><St s={g.enabled ? "ready" : "idle"} word={g.enabled ? "on" : "off"} /><span>Dangerous-command guard</span><span class="sp" /><span class="mono t3">{g.block.length} blocked · {g.allow.length} allowed</span></div>
@@ -229,13 +234,19 @@ export default function Setup() {
       <div class="set-jump">
         <Select size="sm" ariaLabel="Settings section" value={sec} options={nav.map((x) => ({ value: x.id, label: x.label }))} onValueChange={pick} />
       </div>
-      <Tabs className="set-tabs" orientation="vertical" ariaLabel="Settings sections" value={sec} onValueChange={pick} items={nav.map((x) => ({ value: x.id, label: x.label }))}>
+      <Input size="sm" className="set-filter" type="search" aria-label="Filter settings" placeholder="Filter settings by name or key" value={q} onInput={(x) => setQ(x.currentTarget.value)} spellcheck={false} />
+      {q.trim() ? (
         <div class="set-body">
-          <SectionHeader as="h3" title={label} />
-          {msg && <Notice variant={msg.startsWith("error") ? "danger" : "success"}>{msg}</Notice>}
-          {body}
+          {found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>}
         </div>
-      </Tabs>
+      ) : (
+        <Tabs className="set-tabs" orientation="vertical" ariaLabel="Settings sections" value={sec} onValueChange={pick} items={nav.map((x) => ({ value: x.id, label: x.label }))}>
+          <div class="set-body">
+            <SectionHeader as="h3" title={label} />
+            {body}
+          </div>
+        </Tabs>
+      )}
       <p class="t3 small mono about" aria-label="About">{versionLine(version)}</p>
     </section>
   );

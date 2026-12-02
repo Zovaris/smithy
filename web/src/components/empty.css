@@ -1,2 +1,4 @@
 .empty-cmd { display: flex; align-items: center; gap: 8px; margin-top: 8px; min-width: 0; }
 .empty-cmd code { overflow-x: auto; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+.sph-empty-state:has(.empty-cmd) { grid-template-columns: minmax(0, 1fr); }
+.sph-empty-state__description:has(.empty-cmd) { width: 100%; }

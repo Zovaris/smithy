@@ -46,45 +46,6 @@ func advGroup(k string) string {
 	return "Other"
 }
 
-// advLabels name the Advanced settings so they read without the config key.
-var advLabels = map[string]string{
-	"tasks.location": "Task lists live in", "tasks.commit": "Commit specs and tasks", "tasks.ignore": "Keep uncommitted tasks out by",
-	"git.branch": "Branch name template", "git.worktree": "Worktree path template",
-	"warden.merge": "Merging green batch PRs", "warden.cleanup": "Cleanup after a batch", "warden.max": "Parallel workers at most",
-	"warden.mode": "Batch check speed", "warden.stuck_minutes": "Worker stuck after (min)", "warden.worker_model": "Worker model",
-	"route.domain": "Product nouns that are not risk", "stack.test": "Test command", "ask.timeout": "Wait for your answer (min)",
-	"watch.events": "Events that wake a waiting agent", "watch.every": "Poll GitHub every (s)", "watch.max": "Give up waiting after (min)",
-	"shell.background_after": "Move a !cmd to the background after",
-	"guard.enabled":          "Dangerous-command guard", "guard.block": "Also block (regexes)", "guard.allow": "Never block (regexes)",
-	"guard.fetch_block": "Ask before fetching from", "guard.fetch_allow": "Fetch without asking from",
-	"decide.url": "Decision model endpoint", "decide.model": "Decision model", "decide.key_env": "Decision key variable",
-	"decide.enabled": "Decision model on", "decide.timeout": "Decision call timeout (ms)",
-	"auto.sources": "Serve takes issues from", "auto.mode": "Serve takes which issues", "auto.label": "Label that opts an issue in",
-	"auto.model_prefix": "Label prefix for the model tier", "auto.speed_prefix": "Label prefix for the speed",
-	"auto.retry_stronger": "Retry blocked issues on a stronger model", "auto.hours": "Serve launches only between",
-	"auto.every": "Serve polls each source every (s)", "auto.paused": "Serve paused", "pool.order": "Pool tries harnesses in order",
-	"auto.session_hours": "Orchestrator session ends after (h)", "auto.merge": "Auto batches merge",
-	"auto.sandbox": "Unattended workers' sandbox", "auto.sandbox_domains": "Sandbox may also reach",
-	"auto.sandbox_weaker_net": "Sandbox lets Go CLIs verify TLS",
-	"daemon.port":             "Daemon port on this machine", "daemon.listen": "Daemon Tailscale address",
-	"webhooks.github_forward": "Forward GitHub webhooks for", "webhooks.github_events": "GitHub webhook events", "daemon.allow": "Tailscale logins allowed",
-	"roles.main": "New sessions run on (role chain)", "roles.cheap": "Cheap workers run on (role chain)", "roles.strong": "Strong workers run on (role chain)",
-	"roles.decisions": "Decisions are settled by (role chain)", "roles.btw": "Side questions run on (role chain)",
-	"session.agent": "New sessions start with agent", "btw.model": "Side questions (/btw) run on", "session.model": "New sessions start with model",
-	"schedule.grace": "Missed runs still start within (min)", "session.goal_max_turns": "Goal stops after (turns)", "session.goal_max_cost": "Goal stops after spending ($)",
-	"session.auto_compact": "Automatically compact context", "session.auto_compact_percent": "Compact context at (%)",
-	"kit.skills":              "Skills given to every agent",
-	"connect.telegram.notify": "Telegram alerts channel", "connect.telegram.chat": "Telegram chat channel",
-	"connect.telegram.kinds": "Telegram sends these kinds", "connect.telegram.users": "Telegram users who may answer",
-	"connect.slack.notify": "Slack alerts channel", "connect.slack.chat": "Slack chat channel", "connect.slack.channel": "Slack channel to post in",
-	"connect.slack.kinds": "Slack sends these kinds", "connect.slack.users": "Slack users who may answer",
-	"connect.discord.notify": "Discord alerts channel", "connect.discord.chat": "Discord chat channel", "connect.discord.channel": "Discord channel to post in",
-	"connect.discord.users": "Discord users who may answer", "connect.discord.kinds": "Discord sends these kinds",
-	"board.linear_sync": "Board pulls from Linear", "linear.key_env": "Linear key variable", "linear.team": "Linear teams",
-	"linear.project": "Linear projects", "linear.milestone": "Linear milestone", "linear.cycle": "Linear cycle",
-	"linear.initiative": "Linear initiative", "linear.states": "Linear states that count as new work",
-}
-
 // notifyKinds are the notification kinds a chat app can send.
 var notifyKinds = []string{"pr_ready", "blocked", "stuck", "decision", "orchestrator_failed", "serve_down", "cap_reached", "limited"}
 

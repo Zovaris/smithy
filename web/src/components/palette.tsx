@@ -3,7 +3,7 @@ import "@zovaris/sephiro/css/command-palette.css";
 import { ACTIONS } from "../lib/commands";
 import { live } from "../lib/live";
 import { go, NAV, PAGES } from "../lib/router";
-import { open, sessions, STATUS_WORD } from "../lib/store";
+import { open, sessions, STATUS_WORD, type Dec, type Sess } from "../lib/store";
 import { THEMES } from "../lib/theme";
 import { pref } from "../lib/prefs";
 import { split } from "./ui";
@@ -11,13 +11,16 @@ import { current, focus, other, show, WIDE, without } from "../lib/split";
 
 type Item = CommandItem & { run: () => void };
 
+// decisionHint names the session first, so two equal questions can be told apart.
+export const decisionHint = (d: Dec, ss: Sess[]) => [ss.find((s) => s.id === d.session)?.title, ...d.options].filter(Boolean).join(" · ");
+
 // items mirrors the TUI palette: what waits on you, actions, pages, sessions.
 export function items(onAction: (a: string) => void, theme = "steel", hash = location.hash, wide = matchMedia(WIDE).matches): Item[] {
   const l = live();
   const ids = wide ? current(hash) : [];
   return [
     ...open(l.store).map((d) => ({
-      id: "d:" + d.id, group: "Waiting on you", icon: "?", label: split(d.question).code || d.question, hint: d.options.join(" · "),
+      id: "d:" + d.id, group: "Waiting on you", icon: "?", label: split(d.question).code || d.question, hint: decisionHint(d, sessions(l.store)),
       run: () => (d.session ? go({ name: "session", id: d.session }) : go({ name: "decisions" })),
     })),
     ...ACTIONS.filter((a) => !PAGES.some((p) => p.id === a.name) && !["agents", "automations", "sessions", "settings", "set", "unset", "answer"].includes(a.name)).map((a) => ({ id: "a:" + a.name, group: "Actions", icon: "/", label: a.hint.replace(/^\w/, (c) => c.toUpperCase()), hint: "/" + a.name, run: () => onAction(a.name) })),

@@ -11,7 +11,20 @@ export const slug = (s: string) => s.toLowerCase().replace(/\W+/g, "-");
 
 export const groupOf = (r: SettingRow) => r.group || "Advanced";
 
-const own = (r: SettingRow) => !r.key.startsWith("roles.") && !r.key.startsWith("provider.");
+// PANELED are keys a panel already edits (the theme picker, the Serve toggle, the default agent,
+// the session kit); they get no second row.
+const PANELED = ["ui.theme", "auto.paused", "session.agent", "kit.mcp", "kit.skills"];
+
+const own = (r: SettingRow) => !r.key.startsWith("roles.") && !r.key.startsWith("provider.") && !PANELED.includes(r.key);
+
+// titleOf is how a row reads: the daemon's label (the TUI's too), else the key.
+export const titleOf = (r: SettingRow) => r.label || r.key;
+
+// matchesRow is the settings filter: the label, the key or the meaning, ignoring case.
+export function matchesRow(r: SettingRow, q: string): boolean {
+  const t = q.trim().toLowerCase();
+  return !t || [r.label, r.key, r.meaning].some((x) => x?.toLowerCase().includes(t));
+}
 
 export type ConfigGroup = { id: string; label: string; rows: SettingRow[] };
 

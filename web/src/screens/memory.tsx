@@ -17,8 +17,9 @@ import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/textarea.css";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { notify } from "../lib/notify";
 import {
-  addMemory, ago, approveMemory, editMemory, pinMemory, exportMemory, forgetMemory, importMemory, loadMemory, projectName, rejectMemory, summary, tagList,
+  addMemory, ago, approveMemory, bare, editMemory, pinMemory, exportMemory, forgetMemory, importMemory, loadMemory, projectName, rejectMemory, summary, tagList,
   type Filter, type Memory, type MemoryProject,
 } from "../lib/memory";
 import { Skeleton } from "../components/skeleton";
@@ -34,7 +35,6 @@ export default function MemoryPage() {
   const [q, setQ] = useState("");
   const [data, setData] = useState<{ memories: Memory[]; proposals: Memory[]; projects: MemoryProject[]; pinnedOver: boolean } | null>(null);
   const [err, setErr] = useState("");
-  const [note, setNote] = useState("");
   const [adding, setAdding] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
@@ -49,10 +49,9 @@ export default function MemoryPage() {
 
   const act = async (run: () => Promise<unknown>, done?: string) => {
     setErr("");
-    setNote("");
     try {
       await run();
-      if (done) setNote(done);
+      if (done) void notify(done);
     } catch (e) {
       setErr(msg(e));
     }
@@ -66,7 +65,7 @@ export default function MemoryPage() {
     if (!fl) return;
     await act(async () => {
       const r = await importMemory(await fl.text(), f.project);
-      setNote(`Imported ${fl.name}: ${r.added} added, ${r.updated} updated, ${r.skipped} skipped.`);
+      void notify(`Imported ${fl.name}: ${r.added} added, ${r.updated} updated, ${r.skipped} skipped.`);
     });
   };
 
@@ -76,6 +75,7 @@ export default function MemoryPage() {
     const p = projects.find((x) => x.id === id);
     return p ? projectName(p.dir) : id ?? "";
   };
+  const empty = !adding && bare(data.memories.length, data.proposals.length, f);
   return (
     <section class="page" aria-label="Memory">
       <header>
@@ -84,12 +84,14 @@ export default function MemoryPage() {
       </header>
 
       <div class="mem-bar">
+        {!empty && <>
         <Select size="sm" ariaLabel="Project" value={f.project} onValueChange={(v) => setF({ ...f, project: v })}
           options={[{ value: "", label: "All projects" }, ...projects.map((p) => ({ value: p.id, label: projectName(p.dir) }))]} />
         <Select size="sm" ariaLabel="Scope" value={f.scope} onValueChange={(v) => setF({ ...f, scope: v as Filter["scope"] })}
           options={[{ value: "", label: "All scopes" }, { value: "user", label: "User" }, { value: "project", label: "Project" }]} />
         <Input size="sm" className="mem-search" type="search" aria-label="Search memory" placeholder="Search memory" value={q} onInput={(e) => setQ(e.currentTarget.value)} spellcheck={false} />
         <Button variant="primary" size="sm" onClick={() => setAdding(!adding)} aria-expanded={adding}>{adding ? "Close" : "Add"}</Button>
+        </>}
         <Menu label="Export or import memories" align="end" asChild trigger={<Button size="sm">Export or import</Button>}
           items={[{ value: "user", label: "Export user memories (user.md)" }, { value: "project", label: "Export project memories (project.md)" }, { separator: true }, { value: "import", label: "Import a memory file…" }]}
           onSelect={(v) => (v === "import" ? file.current?.click() : act(() => exportMemory(v as "user" | "project")))} />
@@ -97,7 +99,6 @@ export default function MemoryPage() {
       </div>
 
       {err && <Notice variant="danger">{err}</Notice>}
-      {note && <Notice variant="success">{note}</Notice>}
       {data.pinnedOver && <Notice variant="warning">Pinned memories take over half of the block agents get; the extra ones compete with the rest.</Notice>}
 
       {adding && <AddForm projects={projects} project={f.project} onAdd={(m) => act(async () => { await addMemory(m); setAdding(false); }, "Added.")} />}
@@ -119,7 +120,7 @@ export default function MemoryPage() {
           f.q.trim()
             ? <EmptyState className="card" compact title="Nothing matches" description="Try fewer words, or another project or scope." />
             : <Empty title="Nothing kept here yet" action="Add a memory" onAction={() => setAdding(true)} command={'smithy memory add "Uses pnpm, not npm" --tags tooling'}>
-                Agents propose memories as they work and you approve them above. Add one yourself here, or from a terminal.
+                Agents propose memories as they work and you approve them here. Add one yourself here, or from a terminal.
               </Empty>
         )}
         {data.memories.map((m) => (

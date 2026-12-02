@@ -50,6 +50,9 @@ part above `### Details`.
 - A tall TUI box (Usage, Settings) never covers the footer's key hints or the composer: it drops body rows and keeps its own hints row. Usage opens with the same accent edge and title row as the other boxes.
 - The agents panel folds finished and failed sessions idle for more than a day into one "N older finished or failed" row: o lists them, X archives them all.
 - Number keys mean one thing at a time: with the question card up they answer it (the card says `1-N answer`), otherwise they open a recent session; a card that pops up as you type a number ignores that number.
+- Web Settings show each setting by its name ("Goal stops after (turns)") with the config key beside it, the same names as the TUI, and a filter finds a setting by name or key. The theme, Serve, default agent and session kit no longer show twice.
+- Web feedback after saving or importing is a toast in the corner instead of a banner that pushes the page down.
+- Web usability pass: a bigger send and stop button in the composer (one Stop, not two), the /btw pane no longer covers the side panel, the Usage page leads with usage, the palette names the session of each question, and the empty Memory page has one Add and fits a phone.
 - TUI: `/new` while scrolled up in a session no longer crashes the chat.
 - TUI: `/decisions` opens the question waiting on you instead of the sessions list, and the palette shows three waiting items and a "N more waiting" row instead of every one; picking one opens it. Go to now sits right under Actions.
 - TUI: hints and labels are no longer cut when there is room: the `/` menu, settings labels, modals on wide terminals, a split pane's title (it keeps its state) and `smithy stats` empty states.
