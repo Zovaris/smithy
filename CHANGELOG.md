@@ -25,7 +25,7 @@ part above `### Details`.
 - Cron: `/cron` in the TUI, the Cron page on the web and `smithy cron` run a workflow or a plain prompt on time ("weekdays at 7:30", every few hours, a cron line) or on an event (a webhook, a GitHub event, a merged PR, a file change). Start from a template (Briefing, PR review digest, Issue triage, Dependency update check, Flaky test tracker, Release notes drafter, System health check) or write your own prompt, then run it now, pause it and read each run's outcome and cost. `smithy schedule` and `/schedules` are its old names and go away in the next release.
 - `/run` and `smithy run` run something now: a workflow, a template, or a prompt in quotes (`--save <name>` keeps the prompt as a workflow). The web Workflows page has a box for it.
 
-- `/btw <question>` in the TUI and the web asks a quick side question about the open session, even while a turn runs. A cheap model answers in a panel without stopping the turn or adding anything to the session; "add to session" turns the question and answer into a real message.
+- `/btw <question>` in the TUI and the web asks a quick side question about the open session, even while a turn runs. A cheap model answers in a side pane without stopping the turn or adding anything to the session; "add to session" turns the question and answer into a real message. The pane never blocks the chat: you keep typing and scrolling, and several questions stack in it, newest last. In the TUI it sits on the right at 160 columns and wider (alt+2 focuses it, then `a` adds, esc closes) and above the composer when narrower; on the web it is a side pane at 1100 px and wider and a floating panel below that, with no backdrop.
 
 ### Fixed
 
