@@ -55,7 +55,7 @@ function AgentRow({ r, s, open, onOpen, onSaved }: { r: Ready; s: S; open: boole
           <span class="sp" />
           <St s={r.ready ? "ready" : "missing"} />
         </div>
-        <span class="mono t3" style="font-size:12px">{r.ready ? r.detail : r.fix || r.detail}</span>
+        <span class="mono t3 small">{r.ready ? r.detail : r.fix || r.detail}</span>
       </button>
       {open && r.ready && (
         <form class="model" onSubmit={use}>
@@ -137,7 +137,7 @@ export default function Setup() {
                 label={<><span class="mono" style="font-weight:500">{k}</span> <span class="t3">skill</span></>} />
             </div>
           ))}
-          {!s.skills.length && <p class="hint" style="padding:12px">No smithy skills installed yet.</p>}
+          {!s.skills.length && <p class="hint">No smithy skills installed yet.</p>}
         </div>
       </div>
       <div>
@@ -153,7 +153,7 @@ export default function Setup() {
         </div>
         <div class="btns" style="margin-top:12px;align-items:center">
           <Button size="sm" loading={busy === "install"} labels={{ loading: "Installing" }} onClick={install}>Install or update smithy skills</Button>
-          <span class="t3" style="font-size:12px">checksum-checked, into every detected harness</span>
+          <span class="t3 small">checksum-checked, into every detected harness</span>
         </div>
         {out && <div role="status" style="margin-top:12px"><CodeBlock code={out} wrap /></div>}
       </div>

@@ -181,7 +181,7 @@ button.sess:disabled { opacity: .5; cursor: default; }
 a.row2:hover, button.row2:hover { background: var(--t-raised); }
 button.row2 { width: 100%; text-align: left; }
 .row2 .top2 { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.rail .hint { font-size: 12px; color: var(--t-text-3); padding: 12px; }
+.rail .hint { font-size: 12px; }
 
 /* top meta bar (laptop and wider) */
 .meta-bar { display: none; }
@@ -201,7 +201,7 @@ button.row2 { width: 100%; text-align: left; }
 .card.agents .sph-radio-group__content { display: flex; gap: 8px; align-items: baseline; }
 .app .sph-badge { gap: 6px; }
 .small { font-size: 12px; }
-.hint { font-size: 13px; color: var(--t-text-3); padding: 10px 12px; }
+.hint { font-size: 13px; color: var(--t-text-3); padding: 12px; }
 .row1 { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px; font-size: 13px; border-top: 1px solid var(--t-line); min-width: 0; width: 100%; text-align: left; text-decoration: none; }
 .row1:first-child { border-top: 0; }
 .row1 b { font-weight: 500; white-space: nowrap; }
@@ -290,6 +290,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 @media (hover: none) { .tool summary:hover, .pill:hover, .sess:hover, .file:hover { background: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
 /* TUI parity: header mark, clock, shell output, modal key hints, settings rows */
@@ -318,7 +319,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 
 /* View transitions on navigation: only the main column fades: out in 90ms, in over 140ms after 60ms, ease-out, so the pages barely overlap.
    The root (sidebar, rail, header) does not animate, so the sidebar highlight switches at once.
-   Reduced motion skips it. */
+   Reduced motion skips it (the reduced-motion block above). */
 .main { view-transition-name: main; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-group(main) { animation: none; }
@@ -326,7 +327,6 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 ::view-transition-new(main) { animation: .14s ease-out .06s both vt-in; }
 @keyframes vt-out { to { opacity: 0; } }
 @keyframes vt-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 
 /* Compact sidebar (default): a 48px icon rail for the pages beside New session and the sessions,
    one line each (title, status mark, age). Labels stay for screen readers; a tooltip names each page. */
