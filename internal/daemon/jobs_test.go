@@ -180,3 +180,21 @@ func TestJobSnapshot(t *testing.T) {
 	}
 }
 
+func TestAgentJobsStayOutOfTheTranscript(t *testing.T) {
+	sv, url, id := jobSession(t)
+	aj := agentJobs{sv: sv, session: id}
+	j := aj.Start([]string{"sh", "-c", "echo from agent"}, nil, t.TempDir(), "echo from agent")
+	<-j.Done()
+	if st, code, out := j.Status(); st != api.JobDone || code != 0 || out != "from agent\n" {
+		t.Fatalf("status %q %d %q", st, code, out)
+	}
+	if (agentJobs{sv: sv, session: "other"}).Get(j.ID()) != nil || aj.Get(j.ID()) == nil {
+		t.Fatal("a session reaches only its own jobs")
+	}
+	if g := getJob(t, url, j.ID()); !g.Agent || g.Session != id {
+		t.Fatalf("listed: %+v", g)
+	}
+	if runs := shellEvents(t, sv, id); len(runs) != 0 {
+		t.Fatalf("agent job in the transcript: %+v", runs)
+	}
+}
