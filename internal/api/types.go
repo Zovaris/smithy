@@ -216,6 +216,7 @@ type SettingRow struct {
 	Secret  bool     `json:"secret,omitempty"`
 	Kind    string   `json:"kind"`
 	Options []string `json:"options,omitempty"`
+	Group   string   `json:"group"` // the section it shows under, one of config.Groups
 }
 
 // Settings is GET /v1/settings: every setting, the stored API keys and whether serve may launch.
