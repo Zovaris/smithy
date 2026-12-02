@@ -50,14 +50,23 @@ part above `### Details`.
 - TUI: the composer's context and cache figures keep one cell from the right edge, like the text on the left.
 - Web: the composer's text and its footer controls sit the same 8 px from every edge, so the send button no longer crowds the corner.
 - Memory search finds a memory asked for in another language more often: accents are ignored, a miss retries on word prefixes, and agents are told to tag in English and your language.
+- Web New session: one "Add project" button when there are no projects, and the model field has a "Refresh models" text button and shows a model's display name with its id.
+- Web Board and Workflows: empty pages offer an action, not only a command. Board has "Add project" and a copyable `smithy tasks add`; Workflows has "Add example workflows" and says why Run is off.
+- Web Memory: Export and Import sit in one menu beside Add, and every row button shares one style, with Forget outlined in red.
+- Web sidebar: a filter for sessions, each session's project and age under its title, and the status mark names its state on hover.
+- Web Bench asks before a run, with the time and cost of past runs on that agent. The cost on Agents and in the side panel shows the auto daily cap when one is set.
+- Web Decisions: an answered card reads "Answered: Yes", and questions pinned by `/ask` or the demo are tagged "sample".
+- Web: long session names in the Agents charts show in full on hover, the phone header says "changes" beside its +/− count, and font sizes keep to one six-step scale.
+- TUI stats: tab names shorten with an ellipsis instead of disappearing, the active tab's name always shows, and the Needs you count reads `(8)`. Incoming keeps the skip reason and Needs you keeps the answer, shortening titles first.
 - `/btw` mid-turn sees what the agent has written so far in that turn, not only your request.
 - Web New session starts from what you want: the composer comes first, one row under it says what the session starts with (agent · model · effort · project), and Options holds the project, agent, model and effort. The agent is picked in one place, an empty machine shows one Add project button, models show their names with the id beside them and "Refresh models" is a text button. The TUI composer of an unsent session says the same defaults and points at ctrl+l.
-- Today's spend and the daily cap (`auto.max_cost_per_day`) show on web New session and Usage, as the TUI already shows them.
+- Web New session shows today's spend and the daily cap (`auto.max_cost_per_day`), as the TUI does.
 - Web composer: the context and cache figures left the footer (they are in the side panel); one hint stays.
 
 ### Details
 
-- `GET /v1/usage/budget` returns `{today, cap}` (today's reported spend, `auto.max_cost_per_day`); web `components/spend.tsx` shows it for any page that spends.
+- `GET /v1/usage/budget` returns `{today, cap}` (today's reported spend, `auto.max_cost_per_day`); web `components/spend.tsx` (`<Spend />`) shows it on any page that spends.
+- `POST /v1/workflows/examples` adds the shipped example workflows that are missing (as `smithy workflow example`) and returns the names it added; the web's Workflows page calls it.
 - web Settings: `screens/setup.tsx` is a shell over sections (`lib/settingsnav.ts`: sections follow the daemon's `group` (config.Groups); Model roles live in Models, servers in Servers, the guard in Advanced); Sephiro Tabs (vertical) on wide screens and a Select under 760 px; `/v1/settings` lists of a fixed vocabulary (notify.kinds, connect.*.kinds, auto.sources, linear.states, watch.events) use a multi Combobox; `config.KindOf` reports `kit.mcp` as bool; `.scroll` is positioned so absolutely placed hidden inputs stay inside it.
 - Settings rows carry `group` (one of `config.Groups`, from `config.GroupOf`), so the TUI tabs and the web Settings name the same sections; `kit.mcp` is a boolean and `auto.merge` an enum (manual, auto).
 - `internal/roles`: role chains (`roles.<role>`), entry parsing, aliases to the older keys, failover detection (the pool's usage-limit detection plus quota and auth lines of a failed run), custom providers (`provider.<name>.url`, key `provider-<name>` in the auth store; claude only, via `ANTHROPIC_BASE_URL`/`ANTHROPIC_AUTH_TOKEN`). `smithy agent --role <role>`; consult follows `roles.decisions`; the daemon's CLI sessions follow `roles.main` (`Session.Role`, `Session.Provider`; `session_model` may carry `agent`), `/btw` follows `roles.btw`. Each move writes a `session_notice` with `fallback`, a `role_fallback` event and, when all fail, an error naming every entry. `SMITHY_FAKE_LIMIT` fakes a limit per agent. ADR 0019.

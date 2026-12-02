@@ -42,9 +42,6 @@ export function modelRows(l: ModelList | null, f: string, kind: "cli" | "api"): 
   return rows;
 }
 
-// modelName is the display name the agent reports for id, or id itself when it reports none.
-export const modelName = (l: ModelList | null, id: string) => l?.models.find((m) => m.id === id)?.name || id;
-
 // defaultsLine is the New session summary row: "Claude Code · haiku · default effort · skills".
 export const defaultsLine = (d: { agent: string; model: string; effort: string; project: string }) =>
   [d.agent, d.model || "default model", (d.effort || "default") + " effort", d.project].filter(Boolean).join(" · ");
@@ -79,3 +76,10 @@ export async function loadSetup(): Promise<Setup> {
 export const setDefault = (c: { agent: string; model: string }) => send("PUT", "/v1/setup/default", c);
 export const setKit = (k: Kit) => send("PUT", "/v1/setup/kit", k);
 export const installSkills = (harness = ""): Promise<{ output: string }> => send("POST", "/v1/setup/skills/install", { harness });
+
+// modelShown is the Model field's closed text: the reported name with its id, or the id as typed.
+export function modelShown(l: ModelList | null, value: string, kind: "cli" | "api"): string {
+  if (!value) return kind === "api" ? "" : "agent default";
+  const m = l?.models.find((x) => x.id === value);
+  return m?.name && m.name !== m.id ? m.name + " · " + m.id : value;
+}

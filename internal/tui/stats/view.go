@@ -265,7 +265,14 @@ func (m Model) body() []*lipgloss.Layer {
 		case vIncoming:
 			rs := m.rows2(v)
 			title, badge = "Ignored", fmt.Sprint(len(rs))
-			lines, _ = m.table([]col{{"issue", 9, false, 0}, {"title", 0, true, 0}, {"why", 24, false, 1}, {"seen", 8, false, 2}}, rs, m.sel2[v], m.pane[v] == 1, r.w-4, r.h-3,
+			why := 3
+			for _, x := range rs {
+				if len(x.cells) > 2 {
+					why = max(why, len([]rune(x.cells[2].s)))
+				}
+			}
+			why = max(min(why, r.w-4-2-11-12-2), 12)
+			lines, _ = m.table([]col{{"issue", 9, false, 0}, {"title", 10, true, 0}, {"why", why, false, 0}, {"seen", 8, false, 2}}, rs, m.sel2[v], m.pane[v] == 1, r.w-4, r.h-3,
 				[]string{"", t.Fg(t.Muted).Italic(true).Render("Nothing ignored lately: every issue seen was started or queued.")})
 			lines = append([]string{t.Fg(t.Muted).Italic(true).Render("Seen but not started: not labeled " + "auto" + ", or outside the filters.")}, lines...)
 		case vPlans:
@@ -309,6 +316,27 @@ func (m Model) empty(v view) []string {
 	return []string{"", mut.Render(meaning[v]), cmd(`smithy tasks add "<title>" [dir]`)}
 }
 
+// shortKeep shortens s to n cells; a "question → answer" cell loses its question first.
+func shortKeep(s string, n int) string {
+	q, a, ok := strings.Cut(s, " → ")
+	if !ok || len([]rune(s)) <= n {
+		return kit.Short(s, n)
+	}
+	a = " → " + a
+	if room := n - len([]rune(a)); room >= 8 {
+		return kit.Short(q, room) + a
+	}
+	return kit.Short(s, n)
+}
+
+// flexMin is the room a flex column needs: its w when set, else 24.
+func flexMin(c col) int {
+	if c.w > 0 {
+		return c.w + 2
+	}
+	return 24
+}
+
 // fitCols keeps the columns that fit w, most important first, in their original order.
 func fitCols(cols []col, w int) ([]col, []int) {
 	keep := make([]bool, len(cols))
@@ -320,7 +348,7 @@ func fitCols(cols []col, w int) ([]col, []int) {
 			}
 			need := c.w + 2
 			if c.flex {
-				need = 24
+				need = flexMin(c)
 			}
 			if used+need <= w {
 				keep[i] = true
@@ -330,11 +358,10 @@ func fitCols(cols []col, w int) ([]col, []int) {
 	}
 	var out []col
 	var idx []int
-	flexW := w - used + 24
 	for i, c := range cols {
 		if keep[i] {
 			if c.flex {
-				c.w = max(flexW-2, 8)
+				c.w = max(w-used+flexMin(c)-2, 8)
 			}
 			out = append(out, c)
 			idx = append(idx, i)
@@ -373,7 +400,7 @@ func (m Model) table(cols []col, rs []row, sel int, focused bool, w, h int, empt
 				if idx[k] < len(r.cells) {
 					s = r.cells[idx[k]].s
 				}
-				p.WriteString(pad(kit.Short(s, c.w), c.w) + "  ")
+				p.WriteString(pad(shortKeep(s, c.w), c.w) + "  ")
 			}
 			st := lipgloss.NewStyle().Reverse(true).Bold(true)
 			if !t.Plain {
@@ -392,7 +419,7 @@ func (m Model) table(cols []col, rs []row, sel int, focused bool, w, h int, empt
 			if cl.bold && !t.Plain {
 				st = st.Bold(true)
 			}
-			b.WriteString(st.Render(pad(kit.Short(cl.s, c.w), c.w)) + "  ")
+			b.WriteString(st.Render(pad(shortKeep(cl.s, c.w), c.w)) + "  ")
 		}
 		lines = append(lines, b.String())
 	}
@@ -486,26 +513,46 @@ func (m Model) sourceLines(w int) []string {
 	return out
 }
 
-func (m Model) tabLabel(v view) string {
+func (m Model) tabLabel(v view) string { return m.tabLabels()[v] }
+
+// tabLabels fits the view pills to the width: inactive names shorten together, with an ellipsis,
+// before any is dropped; the active name and the Needs you count always show.
+func (m Model) tabLabels() [nViews]string {
 	badge := ""
-	if v == vNeeds {
-		if n := len(m.rows(vNeeds)); n > 0 {
-			badge = fmt.Sprintf(" %s %d", m.th.G.Wait, n)
+	if n := len(m.rows(vNeeds)); n > 0 {
+		badge = fmt.Sprintf(" (%d)", n)
+	}
+	fit := func(budget int) ([nViews]string, int) {
+		var out [nViews]string
+		total := 1
+		for v := view(0); v < nViews; v++ {
+			name := viewNames[v]
+			if v != m.view && len([]rune(name)) > budget {
+				name = ""
+				if budget >= 2 {
+					name = kit.Short(viewNames[v], budget)
+				}
+			}
+			l := fmt.Sprintf(" %d", (v+1)%10)
+			if name != "" {
+				l += " " + name
+			}
+			if v == vNeeds {
+				l += badge
+			}
+			out[v] = l + " "
+			total += lipgloss.Width(out[v]) + 1
+		}
+		return out, total
+	}
+	w, _ := m.size()
+	for budget := 11; budget > 0; budget-- {
+		if out, total := fit(budget); total <= w {
+			return out
 		}
 	}
-	if m.compactTabs() && v != m.view {
-		return fmt.Sprintf(" %d%s ", v+1, badge)
-	}
-	return fmt.Sprintf(" %d %s%s ", (v+1)%10, viewNames[v], badge)
-}
-
-func (m Model) compactTabs() bool {
-	w, _ := m.size()
-	n := 2
-	for v := view(0); v < nViews; v++ {
-		n += len([]rune(viewNames[v])) + 6
-	}
-	return n > w
+	out, _ := fit(0)
+	return out
 }
 
 // tabbar is the row of view pills under the header: the active one filled.

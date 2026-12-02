@@ -1,14 +1,16 @@
+import { Badge } from "@zovaris/sephiro/badge";
 import { Button } from "@zovaris/sephiro/button";
 import { Input } from "@zovaris/sephiro/input";
 import { Kbd } from "@zovaris/sephiro/kbd";
 import { Notice } from "@zovaris/sephiro/notice";
+import "@zovaris/sephiro/css/badge.css";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/input.css";
 import "@zovaris/sephiro/css/kbd.css";
 import "@zovaris/sephiro/css/notice.css";
 import { useState } from "preact/hooks";
 import { decide } from "../lib/live";
-import { kindOf, picks, primary, type Dec } from "../lib/store";
+import { isSample, kindOf, picks, primary, type Dec } from "../lib/store";
 import { label, split, St } from "./ui";
 
 // Decision is the question card: numbered options (a click or its number answers; on a
@@ -20,17 +22,17 @@ export default function Decision({ d }: { d: Dec }) {
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [text, setText] = useState("");
   const { title, code } = split(d.question);
+  const sample = isSample(d) && <Badge size="sm" title="Pinned by /ask or the demo to show how decisions look">sample</Badge>;
   if (d.answer != null)
     return (
       <div class="decide done" role="group" aria-label={d.question}>
         <div class="hd">
           <St s="idle" word="answered" />
           <span class="t3">{kindOf(d)}</span>
+          {sample}
         </div>
-        <span class="t2">
-          {code ? <code>{code}</code> : d.question} · {label(d.answer)}
-          {d.by ? <span class="t3"> · {d.by}</span> : null}
-        </span>
+        <span class="t2">{code ? <code>{code}</code> : d.question}</span>
+        <span>Answered: <b>{label(d.answer)}</b>{d.by ? <span class="t3"> · by {d.by}</span> : null}</span>
       </div>
     );
   const go = async (a: string) => {
@@ -59,6 +61,7 @@ export default function Decision({ d }: { d: Dec }) {
       <div class="hd">
         <St s="needs_you" word="waiting on you" />
         <span class="t3">{kindOf(d)}{d.multi ? " · pick any" : ""}</span>
+        {sample}
       </div>
       <h3>{title}</h3>
       {code && <pre>{code}</pre>}

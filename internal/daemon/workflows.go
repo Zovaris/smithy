@@ -157,6 +157,26 @@ func (sv *Server) lifetime() context.Context {
 	return context.Background()
 }
 
+// workflowExamples is POST /v1/workflows/examples: add the shipped examples that are not there
+// yet, as `smithy workflow example` does; added names the ones it added.
+func (sv *Server) workflowExamples(w http.ResponseWriter, r *http.Request) {
+	if !writeGuard(w, r) || !sv.workflowsOn(w) {
+		return
+	}
+	added := []string{}
+	for _, n := range workflow.ExampleNames() {
+		if _, _, err := sv.Workflows.Store.Get(n); err == nil {
+			continue
+		}
+		if _, _, err := addExample(sv.Workflows.Store, n); err != nil {
+			writeJSON(w, 500, map[string]string{"error": err.Error()})
+			return
+		}
+		added = append(added, n)
+	}
+	writeJSON(w, 200, map[string]any{"added": added})
+}
+
 // runWorkflow is POST /v1/workflows/{name}/run with {"inputs": {...}}: start one run now.
 func (sv *Server) runWorkflow(w http.ResponseWriter, r *http.Request) {
 	name, ok := sv.workflowWrite(w, r)

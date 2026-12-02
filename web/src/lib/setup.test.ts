@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choice, defaultsLine, isDefault, modelName, modelRows, toggleSkill, type ModelList, type Ready } from "./setup";
+import { choice, defaultsLine, isDefault, modelRows, toggleSkill, type ModelList, type Ready } from "./setup";
 
 const claude: Ready = { name: "claude", kind: "cli", ready: true, detail: "/bin/claude" };
 const anth: Ready = { name: "api:anthropic", kind: "api", ready: true, detail: "smithy auth" };
@@ -44,9 +44,6 @@ describe("model rows", () => {
   });
   it("labels a model by its display name and keeps the id beside it", () => {
     expect(modelRows(list, "", "api").map((r) => [r.label, r.hint])).toEqual([["Alpha", "oc/a"], ["Beta", "oc/b · $3.00/$15.00 per M"]]);
-    expect(modelName(list, "oc/b")).toBe("Beta");
-    expect(modelName(list, "mine")).toBe("mine");
-    expect(modelName(null, "")).toBe("");
   });
 });
 

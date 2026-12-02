@@ -138,7 +138,7 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
           {perr && <Notice variant="danger">{perr}</Notice>}
           {noProject && (
             <EmptyState compact className="card" icon={<Icon name="folder" />} title={`No projects on ${host} yet`} description="A session runs in a project folder."
-              action={<Button size="sm" onClick={() => setBrowse(true)}><Icon name="plus" size={14} />Add project</Button>} />
+              action={<Button variant="primary" size="sm" onClick={() => setBrowse(true)}><Icon name="plus" size={14} />Add project</Button>} />
           )}
 
           <div class="ns-compose">
