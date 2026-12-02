@@ -4,7 +4,7 @@
 .task .row:hover, .task .row:focus-visible { background: var(--t-raised); }
 .task.running .row { border-left-color: var(--t-ember); }
 .task.failed .row { border-left-color: var(--t-fail); }
-.task .c { font: 500 12.5px var(--sph-font-mono); color: var(--t-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task .c { font: 500 12px var(--sph-font-mono); color: var(--t-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task .m { font: 11.5px var(--sph-font-mono); color: var(--t-text-3); }
 .task.failed .m { color: var(--t-fail); }
 .task .body { padding: 0 10px 10px; }

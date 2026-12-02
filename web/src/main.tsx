@@ -131,7 +131,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
       <span class={"st conn " + (conn === "connected" ? "done" : "need")}>{conn === "connected" ? "live" : conn}</span>
       <span class="sp" />
       <Button variant="quiet" size="sm" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><Kbd keys="⌘K" /></Button>
-      <IconButton label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => setMode(toggleTheme())} icon={<I n={mode === "dark" ? "sun" : "moon"} />} />
+      <IconButton size="sm" label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => setMode(toggleTheme())} icon={<I n={mode === "dark" ? "sun" : "moon"} />} />
     </div>
   );
   const head = (
@@ -327,7 +327,7 @@ function App() {
     <div class={"app" + (rail && railOn ? " with-rail" : "") + (collapsed ? " collapsed" : "")}>
       <a class="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}>Skip to content</a>
       <header class="top">
-        <IconButton label="Sessions" onClick={() => setSheet("side")} icon={<I n="menu" />} />
+        <IconButton size="sm" label="Sessions" onClick={() => setSheet("side")} icon={<I n="menu" />} />
         <h1>{title}</h1>
         {s && <St s={s.status} />}
         {delta("")}
