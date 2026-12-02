@@ -42,6 +42,7 @@ func TestLifeUsageServesTheDaySeries(t *testing.T) {
 }
 
 func TestEstimateKnowsModelFamiliesOnly(t *testing.T) {
+	t.Parallel()
 	if estimate("llama3", usage.Usage{Input: 1}) != nil || estimate("", usage.Usage{}) != nil {
 		t.Fatal("unknown family priced")
 	}

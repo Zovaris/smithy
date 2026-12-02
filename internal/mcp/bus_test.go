@@ -26,6 +26,7 @@ func (f *fakeBus) Start(_ context.Context, agent, dir, msg string) (any, error) 
 }
 
 func TestBusTools(t *testing.T) {
+	t.Parallel()
 	fb := &fakeBus{}
 	tools := map[string]Tool{}
 	for _, tl := range BusTools("s-1", func() (Bus, error) { return fb, nil }) {

@@ -111,6 +111,7 @@ func TestRunSuggestionGoesBackToTheAgent(t *testing.T) {
 }
 
 func TestDigest(t *testing.T) {
+	t.Parallel()
 	lines := []string{"ok  a 0.1s", "=== RUN TestA", "a_test.go:9: boom", "--- FAIL: TestA (0.00s)", "FAIL", "warning: slow", "done"}
 	d, _ := digest(lines, "only failing tests with file:line and error", 1)
 	if !strings.Contains(d, "a_test.go:9: boom") || strings.Contains(d, "=== RUN") || strings.Contains(d, "warning") {

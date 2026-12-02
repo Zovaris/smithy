@@ -6,6 +6,7 @@ import (
 )
 
 func TestTablesDeriveFromKnownCLIs(t *testing.T) {
+	t.Parallel()
 	if want := []string{"claude", "codex", "opencode", "agy", "copilot", "grok", "cursor", "pi", "dsh"}; !reflect.DeepEqual(CLIs, want) {
 		t.Errorf("CLIs = %v", CLIs)
 	}

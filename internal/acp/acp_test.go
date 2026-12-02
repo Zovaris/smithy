@@ -50,6 +50,7 @@ func runMCPProbe(t *testing.T, server MCPServer, http bool) map[string]any {
 }
 
 func TestRunPassesStdioMCPServersInACPShape(t *testing.T) {
+	t.Parallel()
 	msg := runMCPProbe(t, MCPServer{Name: "local", Command: "/bin/server", Args: []string{"--mode", "read"}, Env: map[string]string{"TOKEN": "value"}}, false)
 	params := msg["params"].(map[string]any)
 	servers := params["mcpServers"].([]any)
@@ -60,6 +61,7 @@ func TestRunPassesStdioMCPServersInACPShape(t *testing.T) {
 }
 
 func TestRunUsesAdvertisedHTTPAndFallsBackToStdio(t *testing.T) {
+	t.Parallel()
 	server := MCPServer{Name: "docs", URL: "https://example.test/mcp", Command: "/bin/smithy", Args: []string{"mcp", "--external", "docs"}, Env: map[string]string{"SMITHY_CONFIG": "/tmp/settings"}}
 	msg := runMCPProbe(t, server, true)
 	wire := msg["params"].(map[string]any)["mcpServers"].([]any)[0].(map[string]any)
@@ -77,6 +79,7 @@ func TestRunUsesAdvertisedHTTPAndFallsBackToStdio(t *testing.T) {
 }
 
 func TestRunSkipsHTTPMCPWithoutAdvertisedCapability(t *testing.T) {
+	t.Parallel()
 	msg := runMCPProbe(t, MCPServer{Name: "docs", URL: "https://example.test/mcp"}, false)
 	servers := msg["params"].(map[string]any)["mcpServers"].([]any)
 	if len(servers) != 0 {
@@ -184,6 +187,7 @@ func run(t *testing.T, allow bool) (Result, *sink, []map[string]any) {
 }
 
 func TestRunMapsUpdatesToTextToolsAndUsage(t *testing.T) {
+	t.Parallel()
 	res, s, msgs := run(t, true)
 	if s.text.String() != "Hello world" {
 		t.Fatalf("text = %q (thoughts must not reach the log)", s.text.String())
@@ -224,6 +228,7 @@ func TestRunMapsUpdatesToTextToolsAndUsage(t *testing.T) {
 }
 
 func TestRunRejectsPermissionWhenNotAllowed(t *testing.T) {
+	t.Parallel()
 	_, _, msgs := run(t, false)
 	outcome := msgs[3]["result"].(map[string]any)["outcome"].(map[string]any)
 	if outcome["optionId"] != "no" {
@@ -232,6 +237,7 @@ func TestRunRejectsPermissionWhenNotAllowed(t *testing.T) {
 }
 
 func TestChoose(t *testing.T) {
+	t.Parallel()
 	opts := []Option{{ID: "a", Kind: "allow_always"}, {ID: "b", Kind: "allow_once"}, {ID: "c", Kind: "reject_always"}, {ID: "d", Kind: "reject_once"}}
 	if Choose(opts, true) != "b" || Choose(opts, false) != "d" {
 		t.Fatal("prefers the once options")
@@ -242,6 +248,7 @@ func TestChoose(t *testing.T) {
 }
 
 func TestRunFailsWhenAgentExits(t *testing.T) {
+	t.Parallel()
 	toAgentR, toAgentW := io.Pipe()
 	go io.Copy(io.Discard, toAgentR)
 	_, err := Run(strings.NewReader(""), toAgentW, Session{Cwd: "/w", Prompt: "p"}, &sink{})
@@ -251,6 +258,7 @@ func TestRunFailsWhenAgentExits(t *testing.T) {
 }
 
 func TestRunReportsAgentError(t *testing.T) {
+	t.Parallel()
 	toAgentR, toAgentW := io.Pipe()
 	go io.Copy(io.Discard, toAgentR)
 	out := `{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"auth required"}}` + "\n"

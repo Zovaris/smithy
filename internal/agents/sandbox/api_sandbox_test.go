@@ -14,6 +14,7 @@ import (
 )
 
 func TestAPIShellSandboxOffIsUnchanged(t *testing.T) {
+	t.Parallel()
 	if w, err := APIShell("off", HostProbe(), SandboxPaths{}); w != nil || err != nil {
 		t.Fatalf("off: wrap=%v err=%v", w != nil, err)
 	}
@@ -24,6 +25,7 @@ func TestAPIShellSandboxOffIsUnchanged(t *testing.T) {
 }
 
 func TestSeatbeltProfileAndBwrapArgs(t *testing.T) {
+	t.Parallel()
 	fs := map[string][]string{"allowWrite": {"/w"}, "denyWrite": {"/w/.claude"}, "denyRead": {"/h/.ssh"}}
 	prof := SeatbeltProfile(fs)
 	for _, want := range []string{"(deny network*)", "(deny file-write*)\n", `(allow file-write* (subpath "/w"))`, `(deny file-write* (subpath "/w/.claude"))`, `(deny file-read* (subpath "/h/.ssh"))`} {

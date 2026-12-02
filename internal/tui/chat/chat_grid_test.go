@@ -74,6 +74,7 @@ func gridScene(w int) chatView {
 // Every transcript block and the input share one left and one right edge, and text in each starts
 // on one column, at 120 and 200 columns.
 func TestBlocksShareOneGrid(t *testing.T) {
+	t.Parallel()
 	for _, w := range []int{120, 200} {
 		m := gridScene(w)
 		raw := strings.Split(m.View().Content, "\n")

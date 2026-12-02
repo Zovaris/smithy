@@ -20,6 +20,7 @@ func recentIDs(m chatView) []string {
 }
 
 func TestRecentSortsByLastActivity(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	m := chatView{dir: "/p", current: "cur", sessions: []chatSession{
 		{id: "old-busy", dir: "/p", since: now.Add(-72 * time.Hour), active: now.Add(-time.Minute)},
@@ -34,6 +35,7 @@ func TestRecentSortsByLastActivity(t *testing.T) {
 }
 
 func TestRecentPrefersThisProjectThenFills(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	var ss []chatSession
 	for i, d := range []string{"/other", "/p", "/other", "/p", "/x", "/x", "/x"} {
@@ -46,6 +48,7 @@ func TestRecentPrefersThisProjectThenFills(t *testing.T) {
 }
 
 func TestHomeRowShowsActivityAgeAndOtherProject(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	m := chatView{dir: "/p"}
 	m.th = kit.NewTheme(true, colorprofile.Ascii, true)
@@ -60,6 +63,7 @@ func TestHomeRowShowsActivityAgeAndOtherProject(t *testing.T) {
 }
 
 func TestReplayedEventsSetStartAndActivity(t *testing.T) {
+	t.Parallel()
 	var m chatView
 	t0 := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	m.event("session_started", "s-1", t0, []byte(`{"id":"s-1","dir":"/p"}`))

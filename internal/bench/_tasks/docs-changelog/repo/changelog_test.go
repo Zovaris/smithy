@@ -7,6 +7,7 @@ import (
 )
 
 func TestChangelog(t *testing.T) {
+	t.Parallel()
 	b, _ := os.ReadFile("CHANGELOG.md")
 	s := string(b)
 	u, r := strings.Index(s, "## Unreleased"), strings.Index(s, "## v1.0.0")

@@ -11,6 +11,7 @@ import (
 )
 
 func TestClaudeStreamKeepsInit(t *testing.T) {
+	t.Parallel()
 	c := newClaudeStream()
 	ok := c.line([]byte(`{"type":"system","subtype":"init","tools":["Bash","Read","mcp__smithy__send"],"skills":["smelt"],"plugins":[{"path":"/p"}],"memory_paths":{"auto":"/m/"}}`), &streamEmit{})
 	if !ok || c.init == nil || len(c.init.Tools) != 3 || c.init.Skills[0] != "smelt" || c.init.Plugins[0].Path != "/p" || c.init.Memory.Auto != "/m/" {
@@ -28,6 +29,7 @@ func part(p []usage.ContextItem, name string) int64 {
 }
 
 func TestClaudePartsCountsToolsSkillsAndMemory(t *testing.T) {
+	t.Parallel()
 	home, repo := t.TempDir(), t.TempDir()
 	dir := filepath.Join(repo, "sub")
 	write := func(p, s string) {

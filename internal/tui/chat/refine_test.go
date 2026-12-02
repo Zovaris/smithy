@@ -10,6 +10,7 @@ import (
 const refineReply = "Here it is.\n\n```refined\n# Goal\nShip the thing.\n```\n\nCopy it or start a new chat."
 
 func TestRefinedPromptTakesTheLastRefinedBlock(t *testing.T) {
+	t.Parallel()
 	if p, ok := refinedPrompt(refineReply); !ok || p != "# Goal\nShip the thing." {
 		t.Fatalf("got %q %v", p, ok)
 	}
@@ -28,6 +29,7 @@ func refineChat() (chatView, *fakeSessions) {
 }
 
 func TestRefineStripOffersCopyAndNewSession(t *testing.T) {
+	t.Parallel()
 	m, _ := refineChat()
 	out := screen(m)
 	for _, w := range []string{"refined prompt", "copy", "new session"} {
@@ -46,6 +48,7 @@ func TestRefineNewStartsASessionWithThePrompt(t *testing.T) {
 }
 
 func TestRefineCopyPutsThePromptOnTheClipboard(t *testing.T) {
+	t.Parallel()
 	m, f := refineChat()
 	n, cmd := typeIn(m, "c").Update(ckey("enter"))
 	if cmd == nil || len(f.started)+len(f.sent) != 0 {
@@ -57,6 +60,7 @@ func TestRefineCopyPutsThePromptOnTheClipboard(t *testing.T) {
 }
 
 func TestRefineStripGoneAfterAnotherMessage(t *testing.T) {
+	t.Parallel()
 	m, _ := refineChat()
 	m.push(chatMsg{who: "you", text: "thanks"})
 	if strings.Contains(screen(m), "refined prompt") {

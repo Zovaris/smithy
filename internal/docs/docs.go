@@ -3,8 +3,9 @@ package docs
 
 import (
 	"os"
-	"os/exec"
 	"strings"
+
+	"github.com/Zovaris/smithy/internal/ghx"
 )
 
 var skipDirs = map[string]bool{
@@ -17,7 +18,7 @@ func wantsHelp(args []string) bool {
 }
 
 func git(args ...string) string {
-	out, _ := exec.Command("git", args...).Output()
+	out, _ := (ghx.Exec{}).Output("", "git", args...)
 	return string(out)
 }
 
@@ -38,7 +39,7 @@ func checkBase(base string) string {
 	if strings.HasPrefix(base, "-") {
 		return base + " is an option, not a revision"
 	}
-	if err := exec.Command("git", "rev-parse", "--verify", "--quiet", "--end-of-options", base+"^{commit}").Run(); err != nil {
+	if !ghx.GitOK(ghx.Exec{}, "", "rev-parse", "--verify", "--quiet", "--end-of-options", base+"^{commit}") {
 		return "git can't resolve " + base
 	}
 	return ""

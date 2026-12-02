@@ -38,6 +38,7 @@ func boxRows(t *testing.T, m chatView) []string {
 }
 
 func TestModalHasAFrameTitleBarAndFooter(t *testing.T) {
+	t.Parallel()
 	for _, name := range kit.Themes {
 		m := framedChat(name, 100)
 		m = sendKey(typeIn(m, "/theme"), ckey("enter"))
@@ -59,6 +60,7 @@ func TestModalHasAFrameTitleBarAndFooter(t *testing.T) {
 }
 
 func TestModalMarksTheSelectedRowWithABarNotABlock(t *testing.T) {
+	t.Parallel()
 	m := framedChat("steel", 100)
 	m = sendKey(typeIn(m, "/theme"), ckey("enter"))
 	m = sendKey(m, ckey("down"))
@@ -78,6 +80,7 @@ func TestModalMarksTheSelectedRowWithABarNotABlock(t *testing.T) {
 }
 
 func TestModalFitsANarrowTerminal(t *testing.T) {
+	t.Parallel()
 	for _, w := range []int{30, 44} {
 		m := framedChat("frost", w)
 		m = sendKey(m, ckey("ctrl+k"))
@@ -91,6 +94,7 @@ func TestModalFitsANarrowTerminal(t *testing.T) {
 }
 
 func TestRepeatedLogLineShowsOnce(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	line := map[string]string{"line": "serve: poll: github: needs the GitHub CLI or GH_TOKEN"}
 	m = chatStep(m, ev(1, "log", line))

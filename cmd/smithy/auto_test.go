@@ -14,6 +14,7 @@ import (
 )
 
 func TestAutoStatusAndTakeEmpty(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	out, errOut, code := run(t, repo, env, "auto", "take")
 	if code != 0 || strings.TrimSpace(out) != "auto none: empty queue" {
@@ -40,6 +41,7 @@ func TestAutoStatusAndTakeEmpty(t *testing.T) {
 }
 
 func TestAgentAutoProfileFlags(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("shell script stand-in")
 	}
@@ -73,6 +75,7 @@ func TestAgentAutoProfileFlags(t *testing.T) {
 }
 
 func TestAutoServeSIGTERM(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("no SIGTERM")
 	}

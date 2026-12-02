@@ -16,6 +16,7 @@ func write(t *testing.T, p, s string) {
 }
 
 func TestInventoryPerHarness(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	write(t, filepath.Join(home, ".claude", "skills", "smelt", "SKILL.md"), "x")
 	write(t, filepath.Join(home, ".claude", "skills", "mine", "SKILL.md"), "x")

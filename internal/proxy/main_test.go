@@ -53,6 +53,7 @@ func TestEventsApproverApproveDenyTimeout(t *testing.T) {
 var answered = map[string]bool{}
 
 func TestMainRefusesBadArgs(t *testing.T) {
+	t.Parallel()
 	var out, errb bytes.Buffer
 	for _, a := range [][]string{{}, {"approve"}, {"approve", "x y"}, {"serve", "--addr"}} {
 		if rc := Main(a, &out, &errb); rc == 0 {
@@ -76,6 +77,7 @@ func TestApproveRefusedUnderAutoProfile(t *testing.T) {
 }
 
 func TestServeDefaultAddrIsLoopback(t *testing.T) {
+	t.Parallel()
 	if DefaultAddr != "127.0.0.1:8877" {
 		t.Fatalf("DefaultAddr = %q: the native proxy must not listen beyond this machine by default", DefaultAddr)
 	}

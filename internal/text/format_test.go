@@ -6,6 +6,7 @@ import (
 )
 
 func TestFormats(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ got, want string }{
 		{Plural(1, "run", "runs"), "1 run"},
 		{Plural(3, "item waits", "items wait"), "3 items wait"},

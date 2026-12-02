@@ -15,6 +15,7 @@ func readyByName(rs []Ready) map[string]Ready {
 }
 
 func TestDetectReadyFindsCLIsOnPathAndInKnownFolders(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	local := filepath.Join(home, ".claude", "local")
 	os.MkdirAll(local, 0o755)
@@ -58,6 +59,7 @@ func TestDetectReadyFindsCLIsOnPathAndInKnownFolders(t *testing.T) {
 }
 
 func TestDetectReadyAPIKeys(t *testing.T) {
+	t.Parallel()
 	env := map[string]string{"HOME": t.TempDir(), "OPENAI_API_KEY": "x"}
 	stored := map[string]string{"anthropic": "k"}
 	rs := DetectReady(ReadyDeps{
@@ -83,6 +85,7 @@ func TestDetectReadyAPIKeys(t *testing.T) {
 
 // PathOnly (the demo) finds a CLI on PATH and nowhere else, so the host's agents never show.
 func TestDetectReadyPathOnlySkipsInstallFolders(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	local := filepath.Join(home, ".claude", "local")
 	os.MkdirAll(local, 0o755)
@@ -105,6 +108,7 @@ func TestDetectReadyPathOnlySkipsInstallFolders(t *testing.T) {
 
 // The web shows each agent by the name its catalog entry gives it, not a table of its own.
 func TestDetectReadyNamesEveryAgent(t *testing.T) {
+	t.Parallel()
 	rs := DetectReady(ReadyDeps{
 		LookPath: func(string) (string, error) { return "", os.ErrNotExist },
 		Getenv:   func(k string) string { return map[string]string{"HOME": t.TempDir()}[k] },
@@ -124,6 +128,7 @@ func TestDetectReadyNamesEveryAgent(t *testing.T) {
 }
 
 func TestCLIPathAddsFoldersOffPath(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	local := filepath.Join(home, ".claude", "local")
 	os.MkdirAll(local, 0o755)

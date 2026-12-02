@@ -162,6 +162,7 @@ func TestBtwModel(t *testing.T) {
 }
 
 func TestBtwClaudeRunsWithoutTools(t *testing.T) {
+	t.Parallel()
 	r := &cliRunner{agent: "claude", readonly: true, noTools: true}
 	env := strings.Join(r.turnEnv(""), "\n")
 	if !strings.Contains(env, "--tools ''") || strings.Contains(env, "--append-system-prompt") {

@@ -21,6 +21,7 @@ func newRemoteTest(t *testing.T) (*Server, *httptest.Server, *httptest.Server) {
 }
 
 func TestHelloIsPublicAndSaysLittle(t *testing.T) {
+	t.Parallel()
 	_, local, remote := newRemoteTest(t)
 	for _, base := range []string{local.URL, remote.URL} {
 		res := do(t, "GET", base+"/v1/hello", "", nil)
@@ -41,6 +42,7 @@ func pairCode(t *testing.T, base string, hdr map[string]string) (int, string) {
 }
 
 func TestPairFlowOverTheRemoteListener(t *testing.T) {
+	t.Parallel()
 	_, local, remote := newRemoteTest(t)
 	if code, _ := pairCode(t, local.URL, nil); code != 401 {
 		t.Fatalf("a code needs the daemon token: %d", code)
@@ -86,6 +88,7 @@ func TestPairFlowOverTheRemoteListener(t *testing.T) {
 }
 
 func TestRemoteListenerWithoutPairing(t *testing.T) {
+	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	remote := httptest.NewServer(sv.RemoteHandler())
 	defer remote.Close()

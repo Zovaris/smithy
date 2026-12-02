@@ -34,8 +34,6 @@ func fakeSmithy(t *testing.T) (dir string) {
 	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	selfExe = func() (string, error) { return script, nil }
-	t.Cleanup(func() { selfExe = os.Executable })
 	return dir
 }
 
@@ -51,13 +49,14 @@ func serveSetup(t *testing.T) (*fakeSource, string) {
 	return src, fakeSmithy(t)
 }
 
-func newTestServer(t *testing.T, logs *[]string) *Server {
+func newTestServer(t *testing.T, logs *[]string, fake string) *Server {
 	t.Helper()
 	plans := t.TempDir()
 	sv, err := NewServer(ServeOptions{Agent: "claude", Once: true}, func(l string) { *logs = append(*logs, l) })
 	if err != nil {
 		t.Fatal(err)
 	}
+	sv.exe = func() (string, error) { return filepath.Join(fake, "smithy"), nil }
 	sv.mkdr = func(slug string) (string, error) {
 		d := filepath.Join(plans, slug)
 		return d, os.MkdirAll(d, 0o755)
@@ -69,7 +68,7 @@ func TestServeOnceQueuesTakesAndLaunchesOnce(t *testing.T) {
 	_, fake := serveSetup(t)
 	t.Setenv("FAKE_PID", strconv.Itoa(os.Getpid()))
 	var logs []string
-	sv := newTestServer(t, &logs)
+	sv := newTestServer(t, &logs, fake)
 	if err := sv.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +99,7 @@ func TestServeOnceQueuesTakesAndLaunchesOnce(t *testing.T) {
 	src2 := &fakeSource{name: "fake", issues: []Issue{{ID: "8", Title: "next", URL: "https://x/8", Labels: []string{"auto"}}}}
 	Sources["fake"] = func(Settings) (Source, error) { return src2, nil }
 	logs = nil
-	sv = newTestServer(t, &logs)
+	sv = newTestServer(t, &logs, fake)
 	if sv.Heartbeat().SessionPID != os.Getpid() {
 		t.Errorf("restarted serve forgot the orchestrator: %+v", sv.Heartbeat())
 	}
@@ -132,7 +131,7 @@ func TestServePausedLaunchesNothing(t *testing.T) {
 	_, fake := serveSetup(t)
 	config.Set(config.UserFile(), "auto.paused", "true")
 	var logs []string
-	sv := newTestServer(t, &logs)
+	sv := newTestServer(t, &logs, fake)
 	sv.Cycle()
 	if _, err := os.Stat(filepath.Join(fake, "argv")); err == nil {
 		t.Error("launched while paused")
@@ -145,7 +144,7 @@ func TestServeSpendCapLaunchesNothing(t *testing.T) {
 	c := 1.6
 	events.Append(events.Event{Kind: "usage", Usage: &usage.Usage{CostUSD: &c}})
 	var logs []string
-	sv := newTestServer(t, &logs)
+	sv := newTestServer(t, &logs, fake)
 	sv.Cycle()
 	sv.Cycle()
 	if _, err := os.Stat(filepath.Join(fake, "argv")); err == nil {
@@ -179,7 +178,7 @@ func TestServeHoldsWhileEveryPoolAccountIsLimited(t *testing.T) {
 	}
 	pool.MarkLimited("a", time.Now().Add(time.Hour))
 	var logs []string
-	sv := newTestServer(t, &logs)
+	sv := newTestServer(t, &logs, fake)
 	sv.Cycle()
 	sv.Cycle()
 	if _, err := os.Stat(filepath.Join(fake, "argv")); err == nil {
@@ -279,10 +278,10 @@ func TestHealth(t *testing.T) {
 }
 
 func TestServeFailedLaunchRequeues(t *testing.T) {
-	serveSetup(t)
-	selfExe = func() (string, error) { return "/nonexistent/smithy", nil }
+	_, fake := serveSetup(t)
 	var logs []string
-	sv := newTestServer(t, &logs)
+	sv := newTestServer(t, &logs, fake)
+	sv.exe = func() (string, error) { return "/nonexistent/smithy", nil }
 	sv.Cycle()
 	if st, _ := Load(); len(st.Queue) != 1 || st.Queue[0].ID != "7" || len(st.Launched) != 0 && len(st.Launched[day(now())]) != 0 {
 		t.Errorf("issue not requeued: %+v\nlogs %q", st, logs)
@@ -301,7 +300,7 @@ func TestServeRequeuesWhenOrchestratorStartedNothing(t *testing.T) {
 	_, fake := serveSetup(t)
 	t.Setenv("FAKE_PID", "999998")
 	var logs []string
-	sv := newTestServer(t, &logs)
+	sv := newTestServer(t, &logs, fake)
 	for i := 0; i < 4; i++ {
 		sv.Cycle()
 	}
@@ -325,10 +324,10 @@ func TestServeRequeuesWhenOrchestratorStartedNothing(t *testing.T) {
 }
 
 func TestServeKeepsStartedWork(t *testing.T) {
-	serveSetup(t)
+	_, fake := serveSetup(t)
 	t.Setenv("FAKE_PID", "999998")
 	var logs []string
-	sv := newTestServer(t, &logs)
+	sv := newTestServer(t, &logs, fake)
 	sv.Cycle()
 	files, _ := filepath.Glob(filepath.Join(sv.Heartbeat().SessionDir, "01-*.md"))
 	if len(files) != 1 {
@@ -371,12 +370,12 @@ func TestRequeueSkipsStartedBatch(t *testing.T) {
 // auto.sandbox fails closed: when the sandbox cannot start, serve launches nothing, puts the
 // issue back and records orchestrator_failed (Telegram and the TUI read events).
 func TestServeSandboxUnavailableLaunchesNothing(t *testing.T) {
-	_, dir := serveSetup(t)
-	sandboxReady = func(string) error { return errors.New("auto.sandbox: sandbox-exec missing") }
-	t.Cleanup(func() { sandboxReady = defaultSandboxReady })
+	_, fake := serveSetup(t)
 	var logs []string
-	newTestServer(t, &logs).Cycle()
-	if _, err := os.Stat(filepath.Join(dir, "argv")); err == nil {
+	sv := newTestServer(t, &logs, fake)
+	sv.sandboxReady = func(string) error { return errors.New("auto.sandbox: sandbox-exec missing") }
+	sv.Cycle()
+	if _, err := os.Stat(filepath.Join(fake, "argv")); err == nil {
 		t.Error("orchestrator launched without its sandbox")
 	}
 	if st, _ := Load(); len(st.Queue) != 1 {
@@ -392,11 +391,11 @@ func TestServeSandboxUnavailableLaunchesNothing(t *testing.T) {
 }
 
 func TestServeMarksOrchestratorRole(t *testing.T) {
-	_, dir := serveSetup(t)
+	_, fake := serveSetup(t)
 	t.Setenv("FAKE_PID", "999998")
 	var logs []string
-	newTestServer(t, &logs).Cycle()
-	if b, _ := os.ReadFile(filepath.Join(dir, "role")); strings.TrimSpace(string(b)) != "orchestrator" {
+	newTestServer(t, &logs, fake).Cycle()
+	if b, _ := os.ReadFile(filepath.Join(fake, "role")); strings.TrimSpace(string(b)) != "orchestrator" {
 		t.Errorf("orchestrator env lacks %s=orchestrator: %q (logs %q)", sandbox.SandboxRoleEnv, b, logs)
 	}
 }

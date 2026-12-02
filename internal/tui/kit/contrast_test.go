@@ -34,6 +34,7 @@ func contrast(a, b string) float64 {
 // TestThemeContrast holds every theme to WCAG: text tiers 4.5:1 and signals and accent 3:1 on
 // the backgrounds text sits on (surface, raised, focus, overlay).
 func TestThemeContrast(t *testing.T) {
+	t.Parallel()
 	all := map[string]pal{"steel": steelPal}
 	for n, p := range Palettes {
 		all[n] = p
@@ -64,6 +65,7 @@ var ansi16 = []string{"#000000", "#cd0000", "#00cd00", "#cdcd00", "#0000ee", "#c
 	"#7f7f7f", "#ff0000", "#00ff00", "#ffff00", "#5c5cff", "#ff00ff", "#00ffff", "#ffffff"}
 
 func TestANSI16Contrast(t *testing.T) {
+	t.Parallel()
 	idx := func(s string) string { n, _ := strconv.Atoi(s); return ansi16[n] }
 	accents := []string{"11"}
 	for _, p := range Palettes {
@@ -94,6 +96,7 @@ func TestANSI16Contrast(t *testing.T) {
 // TestANSI16HasNoHex: a 16-colour terminal must get palette indices, never hex that the terminal
 // rounds to its nearest basic colour (dark slate turned navy).
 func TestANSI16HasNoHex(t *testing.T) {
+	t.Parallel()
 	for _, n := range append([]string{"steel"}, Themes...) {
 		th := NamedTheme(n, true, colorprofile.ANSI, true)
 		all := append([]color.Color{th.Accent, th.Ok, th.Warn, th.Err, th.Info, th.Dim, th.Text, th.Strong, th.Muted, th.Surface, th.Raised, th.Focus, th.Overlay, th.Border}, th.Ramp...)

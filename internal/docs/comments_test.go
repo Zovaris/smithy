@@ -28,6 +28,7 @@ func expect(t *testing.T, name, src string, want ...string) {
 }
 
 func TestCommentsTypeScript(t *testing.T) {
+	t.Parallel()
 	expect(t, "a.ts", `// SPDX-License-Identifier: MIT
 /** Adds two numbers. */
 export function add(a: number, b: number): number {
@@ -67,12 +68,14 @@ export function add(a: number, b: number): number {
 }
 
 func TestCommentsJSDocOnlyForJSLike(t *testing.T) {
+	t.Parallel()
 	expect(t, "a.go", "/** Not for Go. */\npackage a\n", "1: block comment; move it to docs or a doc comment")
 	expect(t, "a.java", "/** Fine in Java. */\nclass A {}\n")
 	expect(t, "a.js", "/* Copyright 2024 Someone */\nconst a = 1;\n")
 }
 
 func TestCommentsGo(t *testing.T) {
+	t.Parallel()
 	expect(t, "a.go", `//go:build linux
 
 // Package a does things.
@@ -97,6 +100,7 @@ func helper() int {
 }
 
 func TestCommentsRust(t *testing.T) {
+	t.Parallel()
 	expect(t, "a.rs", `//! Crate docs.
 /// Adds.
 pub fn add(a: i32) -> i32 {
@@ -108,6 +112,7 @@ pub fn add(a: i32) -> i32 {
 }
 
 func TestCommentsPython(t *testing.T) {
+	t.Parallel()
 	expect(t, "a.py", `#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Module docstring."""
@@ -135,6 +140,7 @@ z = 1  # pragma: no cover
 }
 
 func TestCommentsShell(t *testing.T) {
+	t.Parallel()
 	expect(t, "a.sh", `#!/usr/bin/env bash
 # tool: does a thing.
 #   tool.sh <arg>
@@ -152,6 +158,7 @@ echo hi # trailing
 }
 
 func TestCommentsSkipsOtherLanguages(t *testing.T) {
+	t.Parallel()
 	if _, ok := CheckFile("a.md", "# heading"); ok {
 		t.Error("markdown should not be checked")
 	}
@@ -161,6 +168,7 @@ func TestCommentsSkipsOtherLanguages(t *testing.T) {
 }
 
 func TestAddedLines(t *testing.T) {
+	t.Parallel()
 	diff := "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -3,0 +4,2 @@\n+x\n+y\n@@ -9 +11 @@\n-z\n+w\n"
 	got := AddedLines(diff)["a.go"]
 	for _, n := range []int{4, 5, 11} {
@@ -174,6 +182,7 @@ func TestAddedLines(t *testing.T) {
 }
 
 func TestSmithyAllowMarkerIsNotAComment(t *testing.T) {
+	t.Parallel()
 	if f := CheckSlash([]string{`const k = "AKIA0000000000000000" // smithy:allow`}, ".ts"); len(f) != 0 {
 		t.Fatalf("slash marker flagged: %v", f)
 	}
@@ -183,6 +192,7 @@ func TestSmithyAllowMarkerIsNotAComment(t *testing.T) {
 }
 
 func TestRegexLiteralIsNotAComment(t *testing.T) {
+	t.Parallel()
 	if f := CheckSlash([]string{`const p = s.replace(/^b\//, "");`, `const q = a.split(/\s*\/\/\s*/);`}, ".ts"); len(f) != 0 {
 		t.Fatalf("regex flagged: %v", f)
 	}
@@ -192,6 +202,7 @@ func TestRegexLiteralIsNotAComment(t *testing.T) {
 }
 
 func TestRegexAfterKeywordAndJSXClosingTag(t *testing.T) {
+	t.Parallel()
 	if f := CheckSlash([]string{`return /\/\//.test(s);`}, ".ts"); len(f) != 0 {
 		t.Fatalf("regex after return flagged: %v", f)
 	}

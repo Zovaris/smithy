@@ -12,6 +12,7 @@ import (
 )
 
 func TestStyle(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		lint bool
 		subs []string
@@ -31,6 +32,7 @@ func TestStyle(t *testing.T) {
 }
 
 func TestCheck(t *testing.T) {
+	t.Parallel()
 	bad := map[string]string{
 		"":                                 "empty message",
 		"feat: add x.":                     "subject ends with a period",
@@ -56,6 +58,7 @@ func TestCheck(t *testing.T) {
 }
 
 func TestScopes(t *testing.T) {
+	t.Parallel()
 	got := Scopes([]string{"feat(api): a", "fix(api): b", "feat(core): c", "docs(cli): d", "plain"})
 	if strings.Join(got, " ") != "api core cli" {
 		t.Errorf("Scopes = %v", got)
@@ -63,6 +66,7 @@ func TestScopes(t *testing.T) {
 }
 
 func TestTemplatesAndHeadings(t *testing.T) {
+	t.Parallel()
 	top := t.TempDir()
 	if len(Templates(top)) != 0 {
 		t.Fatal("no template expected")
@@ -82,6 +86,7 @@ func TestTemplatesAndHeadings(t *testing.T) {
 }
 
 func TestWorktreeOf(t *testing.T) {
+	t.Parallel()
 	p := "worktree /r\nHEAD 1\nbranch refs/heads/main\n\nworktree /w/my wt\nHEAD 2\nbranch refs/heads/t1\n"
 	if got := WorktreeOf(p, "t1"); got != "/w/my wt" {
 		t.Errorf("WorktreeOf t1 = %q", got)
@@ -92,6 +97,7 @@ func TestWorktreeOf(t *testing.T) {
 }
 
 func TestVerdict(t *testing.T) {
+	t.Parallel()
 	yes, no := func() bool { return true }, func() bool { return false }
 	cases := []struct {
 		state, checks, mergeable string
@@ -135,6 +141,7 @@ func fixture(t *testing.T, name string) []byte {
 }
 
 func TestSummarize(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		view, thr, cmp string
 		want           map[string]any
@@ -166,12 +173,14 @@ func TestSummarize(t *testing.T) {
 }
 
 func TestVerifyUsageNamesALocalPath(t *testing.T) {
+	t.Parallel()
 	if !strings.Contains(verifyUsage, "local checkout path") {
 		t.Fatalf("usage: %q", verifyUsage)
 	}
 }
 
 func TestPRRepoAndOrigin(t *testing.T) {
+	t.Parallel()
 	if PRRepo("https://github.com/Zovaris/smithy/pull/5") != "Zovaris/smithy" || PRRepo("5") != "" {
 		t.Fatal("PRRepo")
 	}
@@ -257,6 +266,7 @@ func TestCommitFailurePrintsErrorLast(t *testing.T) {
 }
 
 func TestCIPending(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if CIPending(dir) {
 		t.Error("no workflows dir: want false")
@@ -298,6 +308,7 @@ func TestVerifyConflictExit4(t *testing.T) {
 }
 
 func TestWithoutPRHint(t *testing.T) {
+	t.Parallel()
 	in := "remote: \nremote: Create a pull request for 'feat/x' on GitHub by visiting:\nremote:      https://github.com/o/r/pull/new/feat/x\nremote: \nhook: lint ok\n"
 	if got := withoutPRHint(in); got != "hook: lint ok\n" {
 		t.Fatalf("got %q", got)
@@ -308,6 +319,7 @@ func TestWithoutPRHint(t *testing.T) {
 }
 
 func TestChecksAllSkippedIsNotGreen(t *testing.T) {
+	t.Parallel()
 	fail, pend := regexp.MustCompile(`FAILURE|ERROR|CANCELLED|TIMED_OUT`), regexp.MustCompile(`PENDING|QUEUED|IN_PROGRESS`)
 	if g := Checks([]Rollup{{Conclusion: "SKIPPED"}, {Conclusion: "NEUTRAL"}}, fail, pend); g != "none" {
 		t.Fatalf("all skipped = %q", g)

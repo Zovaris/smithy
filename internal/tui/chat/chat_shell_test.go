@@ -40,6 +40,7 @@ func shellEv(t *testing.T, m chatView, session string, r api.ShellRun) chatView 
 }
 
 func TestBangInASessionRunsThroughTheDaemonOnce(t *testing.T) {
+	t.Parallel()
 	f := &shellSessions{run: api.ShellRun{ID: "sh-1", Lines: []api.ShellLine{{Text: "a.go"}}, TookMS: 5}}
 	m := newChatTest(0)
 	m.height = 30
@@ -64,6 +65,7 @@ func TestBangInASessionRunsThroughTheDaemonOnce(t *testing.T) {
 }
 
 func TestShellEventFromAnotherClientShows(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.height = 30
 	m.current = "s1"
@@ -80,6 +82,7 @@ func TestShellEventFromAnotherClientShows(t *testing.T) {
 }
 
 func TestCutShellRunShowsItsMarkerWhenOpen(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.height = 80
 	m.current = "s1"
@@ -102,6 +105,7 @@ func TestCutShellRunShowsItsMarkerWhenOpen(t *testing.T) {
 }
 
 func TestBangRunsShellInSessionFolderAndShowsOutput(t *testing.T) {
+	t.Parallel()
 	f := &fakeSessions{}
 	m := newChatTest(0)
 	m.sess = f
@@ -128,6 +132,7 @@ func TestBangRunsShellInSessionFolderAndShowsOutput(t *testing.T) {
 }
 
 func TestBangShowsFailure(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.shell = func(context.Context, string, string) daemon.ShellRun {
 		return daemon.ShellRun{Lines: []daemon.ShellLine{{Text: "nope", Err: true}}, Code: 2}
@@ -141,6 +146,7 @@ func TestBangShowsFailure(t *testing.T) {
 }
 
 func TestBangAloneRunsNothing(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	ran := false
 	m.shell = func(context.Context, string, string) daemon.ShellRun { ran = true; return daemon.ShellRun{} }
@@ -152,6 +158,7 @@ func TestBangAloneRunsNothing(t *testing.T) {
 }
 
 func TestShellBlockFoldsLongOutputAndExpandsOnClick(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.height = 60
 	var ls []daemon.ShellLine
@@ -176,6 +183,7 @@ func TestShellBlockFoldsLongOutputAndExpandsOnClick(t *testing.T) {
 }
 
 func TestShellBlockShowsFolderOnlyWhenNotTheSessions(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.height = 30
 	m.dir = "/work/other"
@@ -195,6 +203,7 @@ func TestShellBlockShowsFolderOnlyWhenNotTheSessions(t *testing.T) {
 }
 
 func TestRunShellUsesFolder(t *testing.T) {
+	t.Parallel()
 	d := t.TempDir()
 	if err := os.WriteFile(filepath.Join(d, "here.txt"), nil, 0o644); err != nil {
 		t.Fatal(err)
@@ -206,6 +215,7 @@ func TestRunShellUsesFolder(t *testing.T) {
 }
 
 func TestCtrlVAttachesClipboardImageAndSendsItsPath(t *testing.T) {
+	t.Parallel()
 	f := &fakeSessions{}
 	m := newChatTest(0)
 	m.sess = f
@@ -232,6 +242,7 @@ func TestCtrlVAttachesClipboardImageAndSendsItsPath(t *testing.T) {
 }
 
 func TestCtrlVWithoutImageSaysSo(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.pasteDir = t.TempDir()
 	m.clip = func() ([]byte, error) { return nil, errNoImage }
@@ -242,6 +253,7 @@ func TestCtrlVWithoutImageSaysSo(t *testing.T) {
 }
 
 func TestEscDropsAttachments(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.images = []string{"/tmp/x.png"}
 	m = cpress(m, ckey("esc"))
@@ -251,6 +263,7 @@ func TestEscDropsAttachments(t *testing.T) {
 }
 
 func TestParseOsascriptPNG(t *testing.T) {
+	t.Parallel()
 	b, err := parseOsaPNG("«data PNGf89504E47»\n")
 	if err != nil || string(b) != "\x89PNG" {
 		t.Fatalf("%q %v", b, err)
@@ -261,6 +274,7 @@ func TestParseOsascriptPNG(t *testing.T) {
 }
 
 func TestShellOutputStripsTerminalEscapes(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.shell = func(context.Context, string, string) daemon.ShellRun {
 		return daemon.ShellRun{Lines: []daemon.ShellLine{{Text: "ok\x1b]52;c;ZXZpbA==\x07\x1b[2Jdone\r\x08"}}}
@@ -274,6 +288,7 @@ func TestShellOutputStripsTerminalEscapes(t *testing.T) {
 }
 
 func TestRunShellCapsOutput(t *testing.T) {
+	t.Parallel()
 	r := daemon.RunShell(context.Background(), t.TempDir(), "head -c 5000000 /dev/zero | tr '\\0' a")
 	n := 0
 	for _, l := range r.Lines {
@@ -285,6 +300,7 @@ func TestRunShellCapsOutput(t *testing.T) {
 }
 
 func TestDefaultPasteDirIsPrivateAndFresh(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.clip = func() ([]byte, error) { return []byte("png"), nil }
 	m = cpress(m, tea.KeyPressMsg{Code: 'v', Mod: tea.ModCtrl})

@@ -9,6 +9,7 @@ import (
 )
 
 func TestCodeStepGetsStepsInputsVarsAndFeedsLaterSteps(t *testing.T) {
+	t.Parallel()
 	w := parse(t, Examples["stale-prs"])
 	f := &fake{shell: map[string]shellOut{}}
 	env := f.env()
@@ -44,6 +45,7 @@ func TestCodeStepGetsStepsInputsVarsAndFeedsLaterSteps(t *testing.T) {
 }
 
 func TestCodeStepErrorsAndValidation(t *testing.T) {
+	t.Parallel()
 	src := `{"name":"c","steps":[{"id":"a","kind":"code","code":"throw 1","on_error":"continue"}]}`
 	w := parse(t, src)
 	f := &fake{shell: map[string]shellOut{}}

@@ -23,6 +23,7 @@ func status(m *chatView, id, st string) {
 }
 
 func TestQueueHoldsMessagesUntilTheTurnEnds(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 120, 30
 	f := &fakeSessions{}
@@ -65,6 +66,7 @@ func TestQueueHoldsMessagesUntilTheTurnEnds(t *testing.T) {
 }
 
 func TestManageQueueFromTheComposer(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 100, 24
 	f := &fakeSessions{}

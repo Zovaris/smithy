@@ -24,6 +24,7 @@ import (
 	"github.com/Zovaris/smithy/internal/auto"
 	"github.com/Zovaris/smithy/internal/cards"
 	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/gitx"
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/text"
@@ -296,8 +297,8 @@ func (sv *Server) SessionTendRefs() []TendRef {
 		if fi, err := os.Stat(s.dir); err != nil || !fi.IsDir() {
 			continue
 		}
-		b, err := exec.Command("git", "-C", s.dir, "remote", "get-url", "origin").Output()
-		repo := repoOf(strings.TrimSpace(string(b)))
+		b, err := ghx.Git(ghx.Exec{}, s.dir, "remote", "get-url", "origin")
+		repo := repoOf(b)
 		if err != nil || repo == "" {
 			continue
 		}

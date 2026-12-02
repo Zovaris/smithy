@@ -16,6 +16,7 @@ import (
 )
 
 func TestConfigGroupsFiltersAndChangesAValue(t *testing.T) {
+	t.Parallel()
 	f := &fakeSettings{}
 	m := newChatTest(0)
 	m.width, m.height = 140, 40
@@ -44,6 +45,7 @@ func TestConfigGroupsFiltersAndChangesAValue(t *testing.T) {
 }
 
 func TestConfigLocalRowsChangeTheChat(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 140, 40
 	m = cpress(typeIn(m, "/config sidebar"), ckey("enter"))
@@ -54,6 +56,7 @@ func TestConfigLocalRowsChangeTheChat(t *testing.T) {
 }
 
 func TestUsageNamesRunsWithoutAnAgent(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 50
 	c := 2.0
@@ -77,6 +80,7 @@ func TestUsageNamesRunsWithoutAnAgent(t *testing.T) {
 }
 
 func TestAskPanelDocksAboveTheInput(t *testing.T) {
+	t.Parallel()
 	m, _ := askScene()
 	m.setPending([]api.Decision{{ID: "d1", Question: "Ship it?", Options: []string{"yes — merge now", "no"}}})
 	m = chatStep(m, ckey("enter"))
@@ -102,6 +106,7 @@ func TestAskPanelDocksAboveTheInput(t *testing.T) {
 }
 
 func TestTabTitleIsShortAndDropsOpenings(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"please read the file go.mod and tell me which Charm libraries it uses": "Read the file go.mod…",
 		"fix login": "Fix login",
@@ -114,6 +119,7 @@ func TestTabTitleIsShortAndDropsOpenings(t *testing.T) {
 }
 
 func TestConfigAdvancedOpensAndBooleansReadOnOff(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 140, 40
 	m.cfg = &fakeSettings{}
@@ -130,6 +136,7 @@ func TestConfigAdvancedOpensAndBooleansReadOnOff(t *testing.T) {
 }
 
 func TestStreamedPartsBecomeTheAnswerOnce(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 140, 40
 	m.current = "s1"
@@ -160,6 +167,7 @@ func notes(m chatView) string {
 }
 
 func TestHomeSplitsWideAndStacksNarrow(t *testing.T) {
+	t.Parallel()
 	for w, split := range map[int]bool{80: false, 120: false, 200: true} {
 		m := newChatTest(0)
 		m.width, m.height = w, 40
@@ -171,6 +179,7 @@ func TestHomeSplitsWideAndStacksNarrow(t *testing.T) {
 }
 
 func TestAgentTabsOffShowAChipThatOpensTheAgents(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 120, 30
 	started(&m, "s-1", "fix the login form")
@@ -195,6 +204,7 @@ func TestAgentTabsOffShowAChipThatOpensTheAgents(t *testing.T) {
 }
 
 func TestAskPanelLeavesTheInputWholeWithAGap(t *testing.T) {
+	t.Parallel()
 	m, _ := askScene()
 	m.setPending([]api.Decision{{ID: "d1", Question: "Ship it?", Options: []string{"yes", "no"}}})
 	m = chatStep(m, ckey("enter"))

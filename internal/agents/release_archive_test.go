@@ -9,6 +9,7 @@ import (
 )
 
 func TestReleaseArchiveListsEveryKnownSkill(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile("../../.github/workflows/release.yml")
 	if err != nil {
 		t.Fatal(err)

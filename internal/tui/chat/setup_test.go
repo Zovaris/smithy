@@ -102,6 +102,7 @@ func setupScene(f *fakeSetup) chatView {
 }
 
 func TestFirstRunShowsEveryAgentReadyOrMissingWithItsFix(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	m := sendKey(setupScene(f), ckey("enter"))
 	if m.overlay != overlaySetup {
@@ -123,6 +124,7 @@ func TestFirstRunShowsEveryAgentReadyOrMissingWithItsFix(t *testing.T) {
 }
 
 func TestFirstRunSkippedOnceChosen(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	f.s.Chosen = true
 	if m := setupScene(f); m.overlay != overlayNone {
@@ -131,6 +133,7 @@ func TestFirstRunSkippedOnceChosen(t *testing.T) {
 }
 
 func TestAgentPickerAndModel(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	f.s.Chosen = true
 	m := setupScene(f)
@@ -173,6 +176,7 @@ func TestAgentPickerAndModel(t *testing.T) {
 }
 
 func TestSkillsOverlayTogglesAndInstalls(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	f.s.Chosen = true
 	m := setupScene(f)
@@ -204,6 +208,7 @@ func TestSkillsOverlayTogglesAndInstalls(t *testing.T) {
 }
 
 func TestSetupErrorIsShown(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	f.s.Chosen = true
 	m := setupScene(f)

@@ -10,6 +10,7 @@ import (
 )
 
 func TestComposerDefaultsToOneRow(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	if h := m.input.Height(); h != 1 {
 		t.Fatalf("empty composer height %d, want 1", h)
@@ -17,6 +18,7 @@ func TestComposerDefaultsToOneRow(t *testing.T) {
 }
 
 func TestComposerNewlineKeysBreakTheLine(t *testing.T) {
+	t.Parallel()
 	for _, k := range []tea.KeyPressMsg{
 		{Code: tea.KeyEnter, Mod: tea.ModShift},
 		{Code: tea.KeyEnter, Mod: tea.ModAlt},
@@ -33,6 +35,7 @@ func TestComposerNewlineKeysBreakTheLine(t *testing.T) {
 }
 
 func TestComposerPasteKeepsNewlines(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m = chatStep(m, tea.PasteMsg{Content: "one\ntwo\nthree"})
 	if got := m.input.Value(); got != "one\ntwo\nthree" {
@@ -41,6 +44,7 @@ func TestComposerPasteKeepsNewlines(t *testing.T) {
 }
 
 func TestComposerGrowsToTenThenScrollsAndShrinksAfterSend(t *testing.T) {
+	t.Parallel()
 	f := &fakeSessions{}
 	m := newChatTest(0)
 	m.sess = f
@@ -65,6 +69,7 @@ func TestComposerGrowsToTenThenScrollsAndShrinksAfterSend(t *testing.T) {
 }
 
 func TestFooterShowsNewlineHint(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	if !strings.Contains(screen(m), "shift+enter newline") {
 		t.Fatalf("no newline hint:\n%s", screen(m))

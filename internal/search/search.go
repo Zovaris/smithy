@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/text"
 )
 
@@ -185,12 +186,12 @@ func Run(opts Options) (Result, error) {
 }
 
 func inRepo(root string) bool {
-	out, err := exec.Command("git", "-C", root, "rev-parse", "--is-inside-work-tree").Output()
-	return err == nil && strings.TrimSpace(string(out)) == "true"
+	out, err := ghx.Git(ghx.Exec{}, root, "rev-parse", "--is-inside-work-tree")
+	return err == nil && out == "true"
 }
 
 func gitFiles(root string) ([]string, error) {
-	out, err := exec.Command("git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").Output()
+	out, err := (ghx.Exec{}).Output(root, "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
 	if err != nil {
 		return nil, fmt.Errorf("search: git ls-files: %v", err)
 	}

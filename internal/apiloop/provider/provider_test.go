@@ -75,6 +75,7 @@ func check(t *testing.T, p apiloop.Provider, wantStop string) apiloop.Reply {
 }
 
 func TestAnthropicStreamsCachesAndParsesToolCalls(t *testing.T) {
+	t.Parallel()
 	var got seen
 	srv := sse(t, []string{
 		`event: message_start` + "\n" + `data: {"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"m-1","content":[],"stop_reason":null,"usage":{"input_tokens":6,"output_tokens":0,"cache_read_input_tokens":4,"cache_creation_input_tokens":0}}}`,
@@ -105,6 +106,7 @@ func TestAnthropicStreamsCachesAndParsesToolCalls(t *testing.T) {
 }
 
 func TestResponsesStreamsAndParsesToolCalls(t *testing.T) {
+	t.Parallel()
 	var got seen
 	srv := sse(t, []string{
 		`data: {"type":"response.output_text.delta","delta":"hel","item_id":"i","output_index":0,"content_index":0,"sequence_number":1}`,
@@ -123,6 +125,7 @@ func TestResponsesStreamsAndParsesToolCalls(t *testing.T) {
 }
 
 func TestChatCompatStreamsAndReadsOpenRouterCost(t *testing.T) {
+	t.Parallel()
 	var got seen
 	srv := sse(t, []string{
 		`data: {"id":"x","object":"chat.completion.chunk","created":1,"model":"m-1","choices":[{"index":0,"delta":{"role":"assistant","content":"hel"}}]}`,
@@ -142,6 +145,7 @@ func TestChatCompatStreamsAndReadsOpenRouterCost(t *testing.T) {
 }
 
 func TestGeminiStreamsAndParsesToolCalls(t *testing.T) {
+	t.Parallel()
 	var got seen
 	srv := sse(t, []string{
 		`data: {"candidates":[{"content":{"role":"model","parts":[{"text":"hel"}]}}]}`,
@@ -158,6 +162,7 @@ func TestGeminiStreamsAndParsesToolCalls(t *testing.T) {
 }
 
 func TestRateLimitBecomesRetryableStatusError(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Retry-After", "7")
 		w.Header().Set("Content-Type", "application/json")
@@ -202,6 +207,7 @@ func TestBaseURLEnvVarsCannotRedirectTheKey(t *testing.T) {
 }
 
 func TestResponsesCacheWriteAndMinimum(t *testing.T) {
+	t.Parallel()
 	var got seen
 	srv := sse(t, []string{
 		`data: {"type":"response.completed","response":{"status":"completed","prompt_cache_options":{"mode":"implicit","ttl":"30m"},"usage":{"input_tokens":200,"output_tokens":2,"input_tokens_details":{"cached_tokens":0,"cache_write_tokens":150}}}}`,
@@ -223,6 +229,7 @@ func TestResponsesCacheWriteAndMinimum(t *testing.T) {
 }
 
 func TestDeepSeekCacheHitAndMiss(t *testing.T) {
+	t.Parallel()
 	var got seen
 	for _, tc := range []struct {
 		usage string

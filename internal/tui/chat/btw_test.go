@@ -57,6 +57,7 @@ func TestBtwAsksWhileWorkingAndShowsTheAnswerApart(t *testing.T) {
 }
 
 func TestBtwAddToSessionSendsQuestionAndAnswer(t *testing.T) {
+	t.Parallel()
 	fb, m := btwScene()
 	m2, cmd := m.command("/btw what is it doing?")
 	m = run(m2.(chatView), cmd)

@@ -52,6 +52,7 @@ func (f *fakeFlows) SetSchedule(_ context.Context, name string, on bool) (workfl
 }
 
 func TestWorkflowNoteShowsInChat(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	m.event(daemon.KindWorkflowNote, "", time.Now(), []byte(`{"workflow":"dependabot-daily","title":"Dependabot: merge? yes","text":"patch bump, CI green"}`))
@@ -61,6 +62,7 @@ func TestWorkflowNoteShowsInChat(t *testing.T) {
 }
 
 func TestWorkflowsModal(t *testing.T) {
+	t.Parallel()
 	w, _ := workflow.Parse([]byte(workflow.Example))
 	sch, _ := workflow.ParseSchedule([]byte(workflow.ExampleSchedules["dependabot-daily"]))
 	f := &fakeFlows{l: api.WorkflowList{Workflows: []workflow.Info{{Workflow: w, File: "/nowhere/dependabot-daily.json", Schedules: []string{"dependabot-daily"}}}},
@@ -94,6 +96,7 @@ func TestWorkflowsModal(t *testing.T) {
 }
 
 func TestRunCommand(t *testing.T) {
+	t.Parallel()
 	f := &fakeFlows{}
 	m := newChatTest(0)
 	m.width, m.height = 160, 48

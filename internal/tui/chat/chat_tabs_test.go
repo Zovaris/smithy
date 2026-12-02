@@ -23,6 +23,7 @@ func click(m chatView, x, y int) chatView {
 }
 
 func TestTabsSwitchByKeyAndClick(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 120, 30
 	m.tabsOn = true

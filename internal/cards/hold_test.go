@@ -3,6 +3,7 @@ package cards
 import "testing"
 
 func TestHoldOnlyWhenTrue(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		hold any
 		want string

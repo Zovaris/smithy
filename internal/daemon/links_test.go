@@ -255,6 +255,7 @@ func TestClientLinks(t *testing.T) {
 }
 
 func TestLinksPauseGitHubOnRateLimit(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	now := time.Date(2026, 11, 27, 13, 50, 0, 0, time.Local)
 	k := &Linker{PR: func(string) (ghx.PRLink, error) {

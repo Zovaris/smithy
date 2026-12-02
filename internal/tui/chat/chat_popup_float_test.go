@@ -8,6 +8,7 @@ import (
 )
 
 func TestSlashPopupFloatsOverTheTranscript(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(40)
 	m.width, m.height = 100, 40
 	before := strings.Split(screen(m), "\n")

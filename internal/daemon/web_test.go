@@ -11,6 +11,7 @@ import (
 )
 
 func TestWebShellAtRoot(t *testing.T) {
+	t.Parallel()
 	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	res := do(t, "GET", hs.URL+"/", "", nil)
 	b, _ := io.ReadAll(res.Body)
@@ -35,6 +36,7 @@ func TestWebShellAtRoot(t *testing.T) {
 }
 
 func TestWebShellHostCheck(t *testing.T) {
+	t.Parallel()
 	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	r, _ := http.NewRequest("GET", hs.URL+"/", nil)
 	r.Host = "evil.example.com"

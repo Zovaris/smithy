@@ -7,6 +7,7 @@ import (
 )
 
 func TestShownLeavesOneCommandLineBare(t *testing.T) {
+	t.Parallel()
 	for want, argv := range map[string][]string{
 		"npm test":         {"npm test"},
 		"go test './x y'":  {"go", "test", "./x y"},
@@ -19,6 +20,7 @@ func TestShownLeavesOneCommandLineBare(t *testing.T) {
 }
 
 func TestShownQuotesAnExistingPathWithASpace(t *testing.T) {
+	t.Parallel()
 	p := filepath.Join(t.TempDir(), "my tool")
 	if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)

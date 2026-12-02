@@ -20,6 +20,7 @@ func open(t *testing.T, path string) *Store {
 }
 
 func TestAppendSinceSurvivesReopen(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "smithy.db")
 	s := open(t, path)
 	for i, kind := range []string{"a", "b", "c"} {
@@ -53,6 +54,7 @@ func TestAppendSinceSurvivesReopen(t *testing.T) {
 }
 
 func TestWALAndMigrations(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "smithy.db")
 	s := open(t, path)
 	var mode string
@@ -71,6 +73,7 @@ func TestWALAndMigrations(t *testing.T) {
 }
 
 func TestEmptyDataIsNull(t *testing.T) {
+	t.Parallel()
 	s := open(t, filepath.Join(t.TempDir(), "smithy.db"))
 	if _, err := s.Append(Event{Kind: "k"}); err != nil {
 		t.Fatal(err)
@@ -85,6 +88,7 @@ func TestEmptyDataIsNull(t *testing.T) {
 }
 
 func TestConcurrentAppendsGetUniqueSeqs(t *testing.T) {
+	t.Parallel()
 	s := open(t, filepath.Join(t.TempDir(), "smithy.db"))
 	var wg sync.WaitGroup
 	seen := sync.Map{}

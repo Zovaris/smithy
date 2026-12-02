@@ -21,6 +21,7 @@ func (f *themeSettings) Settings(context.Context) (api.Settings, error) {
 }
 
 func TestThemeModalPicksAndSavesTheTheme(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	f := &themeSettings{theme: "steel"}
 	m.cfg = f
@@ -42,6 +43,7 @@ func TestThemeModalPicksAndSavesTheTheme(t *testing.T) {
 }
 
 func TestThemeCommandWithANameSetsIt(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	f := &themeSettings{}
 	m.cfg = f
@@ -56,6 +58,7 @@ func TestThemeCommandWithANameSetsIt(t *testing.T) {
 }
 
 func TestChatStartsInTheSavedTheme(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.cfg = &themeSettings{theme: "frost"}
 	m = run(m, m.loadTheme())

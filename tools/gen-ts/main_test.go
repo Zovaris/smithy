@@ -9,6 +9,7 @@ import (
 )
 
 func TestGeneratedIsCurrent(t *testing.T) {
+	t.Parallel()
 	src, err := Generate(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
@@ -20,6 +21,7 @@ func TestGeneratedIsCurrent(t *testing.T) {
 }
 
 func TestShapes(t *testing.T) {
+	t.Parallel()
 	src, err := Generate(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)

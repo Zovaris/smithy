@@ -47,6 +47,7 @@ func fits80(t *testing.T, name, s string) {
 }
 
 func TestHelpGoldenFiles(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	cases := map[string][]string{
 		"top-" + build():     {"help"},
@@ -80,6 +81,7 @@ func TestHelpGoldenFiles(t *testing.T) {
 }
 
 func TestTopHelpSameForEveryEntry(t *testing.T) {
+	t.Parallel()
 	repo, env := sandbox(t)
 	want, _, _ := run(t, repo, env, "help")
 	for _, a := range []string{"--help", "-h"} {
@@ -93,6 +95,7 @@ func TestTopHelpSameForEveryEntry(t *testing.T) {
 }
 
 func TestEveryCommandHasFullHelp(t *testing.T) {
+	t.Parallel()
 	for name, c := range commands {
 		d, ok := helpDocs[name]
 		if !ok {
@@ -125,6 +128,7 @@ func TestEveryCommandHasFullHelp(t *testing.T) {
 }
 
 func TestSuggest(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{"stauts": "status", "recipt": "receipt", "zzzzzzzz": ""} {
 		if got := suggest(in, []string{"status", "receipt", "scan"}); got != want {
 			t.Errorf("suggest(%q) = %q, want %q", in, got, want)
@@ -133,6 +137,7 @@ func TestSuggest(t *testing.T) {
 }
 
 func TestWrapLineKeepsTheUsageTableColumn(t *testing.T) {
+	t.Parallel()
 	got := wrapLine("  run       run it now (through the daemon when one runs, else here; ask steps need the daemon);")
 	if len(got) != 2 || !strings.HasPrefix(got[0], "  run       run it now") || !strings.HasPrefix(got[1], strings.Repeat(" ", 12)) || got[1][12] == ' ' {
 		t.Fatalf("table row lost its column:\n%s", strings.Join(got, "\n"))

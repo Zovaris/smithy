@@ -3,6 +3,7 @@ package text
 import "testing"
 
 func TestCleanDropsEscapesAndControls(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"a\x1b[31mred\x1b[0m b":                    "ared b",
 		"x\x1b]8;;http://evil\x07link\x1b]8;;\x07": "xlink",
@@ -16,6 +17,7 @@ func TestCleanDropsEscapesAndControls(t *testing.T) {
 }
 
 func TestStripEscapesKeepsTab(t *testing.T) {
+	t.Parallel()
 	if got := StripEscapes("a\tb\x1b[1m", true); got != "a\tb" {
 		t.Fatalf("%q", got)
 	}

@@ -9,6 +9,7 @@ import (
 )
 
 func TestAskKeepsTheAskingSession(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	seq := sv.lastSeqNow()
 	if code, m := post(t, hs.URL+"/v1/asks", `{"id":"ask:k1","question":"Ok?","options":["yes","no"],"session":"s-1"}`); code != 200 {

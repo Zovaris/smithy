@@ -16,6 +16,7 @@ type fakeSessCompact struct {
 }
 
 func TestCompactionEventShowsStatusWithoutSummary(t *testing.T) {
+	t.Parallel()
 	_, _, m := sessionScene()
 	m.sessionEvent(daemon.KindSessionCompaction, "s-1", []byte(`{"state":"done","summary":"private continuation context"}`))
 	view := screen(m)
@@ -30,6 +31,7 @@ func (f *fakeSessCompact) CompactSession(_ context.Context, id string) error {
 }
 
 func TestCompactCommandTargetsOpenSession(t *testing.T) {
+	t.Parallel()
 	_, _, m := sessionScene()
 	client := &fakeSessCompact{}
 	m.sess = client
@@ -47,6 +49,7 @@ func TestCompactCommandTargetsOpenSession(t *testing.T) {
 }
 
 func TestSessionNoticeShowsAsSystemLine(t *testing.T) {
+	t.Parallel()
 	_, _, m := sessionScene()
 	m.sessionEvent(daemon.KindSessionNotice, "s-1", []byte(`{"text":"warning: --mode auto is not available for this account; continuing in the default mode."}`))
 	if view := screen(m); !strings.Contains(view, "--mode auto is not available") {

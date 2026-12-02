@@ -7,6 +7,7 @@ import (
 )
 
 func TestKindOf(t *testing.T) {
+	t.Parallel()
 	for key, want := range map[string]string{"auto.paused": "bool", "warden.max": "number", "auto.mode": "enum",
 		"auto.sources": "list", "linear.team": "list", "git.branch": "text", "models.claude.cheap": "text", "linear.key_env": "text"} {
 		if got, _ := KindOf(key); got != want {
@@ -19,6 +20,7 @@ func TestKindOf(t *testing.T) {
 }
 
 func TestNormalizeTyped(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ key, in, out string }{
 		{"auto.paused", "TRUE", "true"}, {"warden.max", " 7 ", "7"}, {"auto.mode", "all", "all"}, {"auto.sources", "github, linear", "github,linear"}, {"auto.max_cost_per_day", "12.5", "12.5"}, {"watch.every", "0.5", "0.5"}, {"watch.max", "2.5", "2.5"},
 		{"auto.session_hours", "1.5", "1.5"}, {"warden.stuck_minutes", "7.5", "7.5"}, {"agent.timeout", "0", "0"},
@@ -69,6 +71,7 @@ func TestApplyAndRemove(t *testing.T) {
 }
 
 func TestSecret(t *testing.T) {
+	t.Parallel()
 	if Secret("linear.key_env") || Secret("warden.max") || !Secret("notify.telegram.token") || !Secret("x.api_key") {
 		t.Fatal("Secret misclassifies")
 	}

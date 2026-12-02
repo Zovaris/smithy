@@ -111,6 +111,7 @@ func TestRejectsInnerWhitespaceAndTightensDir(t *testing.T) {
 }
 
 func TestMask(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{"abcdefgh": "****", "abcdefghijklmnop": "****mnop", "abc": "****", "": "****"} {
 		if got := Mask(in); got != want {
 			t.Errorf("Mask(%q) = %q", in, got)

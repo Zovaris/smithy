@@ -8,7 +8,6 @@ import (
 	"errors"
 	"net/http"
 	neturl "net/url"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -93,19 +92,19 @@ func NewLinker() *Linker {
 }
 
 func gitBranch(dir string) string {
-	b, err := exec.Command("git", "-C", dir, "branch", "--show-current").Output()
+	b, err := ghx.Git(ghx.Exec{}, dir, "branch", "--show-current")
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(b))
+	return b
 }
 
 func gitRepoName(dir string) string {
-	b, err := exec.Command("git", "-C", dir, "remote", "get-url", "origin").Output()
+	b, err := ghx.Git(ghx.Exec{}, dir, "remote", "get-url", "origin")
 	if err != nil {
 		return ""
 	}
-	r := repoOf(strings.TrimSpace(string(b)))
+	r := repoOf(b)
 	if _, rest, ok := strings.Cut(r, "/"); ok {
 		return rest
 	}
