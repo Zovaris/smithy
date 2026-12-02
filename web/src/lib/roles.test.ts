@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addEntry, chainOf, moveEntry, primary, providersOf, removeEntry, ROLES, validEntry } from "./roles";
+import { addEntry, entryOf, chainOf, moveEntry, primary, providersOf, removeEntry, ROLES, validEntry } from "./roles";
 
 describe("role chains", () => {
   it("reads and edits a chain: add, reorder, make primary, remove", () => {
@@ -18,6 +18,13 @@ describe("role chains", () => {
   it("checks an entry like the daemon does", () => {
     for (const ok of ["claude:opus", "pi", "session", "api:openai/gpt-5", "acp:opencode", "opencode:anthropic/x"]) expect(validEntry(ok)).toBe(true);
     for (const bad of ["", "Claude:x", "claude:-x", "a b", "session:x", "claude:"]) expect(validEntry(bad)).toBe(false);
+  });
+  it("builds an entry from a picked agent and model", () => {
+    expect(entryOf("claude", "cli", "opus")).toBe("claude:opus");
+    expect(entryOf("claude", "cli", "")).toBe("claude");
+    expect(entryOf("api:openai", "api", "gpt-5")).toBe("api:openai/gpt-5");
+    expect(entryOf("api:openai", "api", "")).toBe("");
+    expect(entryOf("session", "cli", "x")).toBe("session");
   });
   it("names every role, decisions included", () => {
     expect(ROLES.map((r) => r.role)).toEqual(["main", "cheap", "strong", "decisions", "btw"]);

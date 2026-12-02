@@ -38,3 +38,12 @@ export function providersOf(rows: SettingRow[]): { name: string; url: string }[]
     return m ? [{ name: m[1], url: r.value }] : [];
   });
 }
+
+// entryOf is the chain entry for an agent picked from the list and a model picked for it: <cli>:<model>,
+// the CLI alone for its default, api:<provider>/<model> (an API agent needs a model) or session.
+export function entryOf(agent: string, kind: "cli" | "api", model: string): string {
+  const m = model.trim();
+  if (agent === "session") return "session";
+  if (kind === "api") return m ? agent + "/" + m : "";
+  return m ? agent + ":" + m : agent;
+}
