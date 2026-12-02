@@ -59,6 +59,7 @@ func (sv *Server) Changed(topic string, v any) bool {
 func (sv *Server) Hub() *livech.Hub {
 	sv.live.once.Do(func() {
 		h := livech.NewHub()
+		h.Snapshot = sv.jobSnapshot
 		h.Backlog = func(topic string, since int64) ([]livech.Item, bool) {
 			if topic != TopicEvents {
 				return nil, false

@@ -37,7 +37,9 @@ describe("effort, the same rules as the TUI", () => {
 
 describe("intent", () => {
   it("runs !cmd in the shell, never sends it", () => {
-    expect(intent("!git status")).toEqual({ kind: "shell", cmd: "git status" });
+    expect(intent("!git status")).toEqual({ kind: "shell", cmd: "git status", bg: false });
+    expect(intent("!& make build")).toEqual({ kind: "shell", cmd: "make build", bg: true });
+    expect(intent("!&")).toEqual({ kind: "send", text: "!&" });
     expect(intent("!  ")).toEqual({ kind: "send", text: "!" });
   });
   it("runs a smithy command with its argument here", () => {
