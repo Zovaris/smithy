@@ -4,6 +4,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { currentServer, pickServer } from "../lib/auth";
 import { getJSON } from "../lib/client";
+import { watch } from "../lib/live";
 import { Icon } from "@zovaris/sephiro/icon";
 import { agentName, type Status } from "../lib/store";
 import { St } from "./ui";
@@ -33,8 +34,8 @@ export function useServers(tick = 0): ServerRow[] {
         .then((x) => on && set(x.servers ?? []))
         .catch(() => {});
     load();
-    const t = setInterval(load, 30000);
-    return () => ((on = false), clearInterval(t));
+    const off = watch("servers", load);
+    return () => ((on = false), off());
   }, [tick]);
   return rows;
 }

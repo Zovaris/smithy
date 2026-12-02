@@ -48,14 +48,38 @@ func (sv *Server) listServers(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
+	writeJSON(w, 200, map[string]any{"servers": probeAll(r.Context(), ss)})
+}
+
+func probeAll(ctx context.Context, ss []RemoteServer) []serverRow {
 	rows := make([]serverRow, len(ss))
 	var wg sync.WaitGroup
 	for i, s := range ss {
 		wg.Add(1)
-		go func() { defer wg.Done(); rows[i] = probeServer(r.Context(), s) }()
+		go func() { defer wg.Done(); rows[i] = probeServer(ctx, s) }()
 	}
 	wg.Wait()
-	writeJSON(w, 200, map[string]any{"servers": rows})
+	return rows
+}
+
+// WatchServers probes the saved servers every interval while a client follows the servers
+// topic, and pushes it when a status changed: one probe per daemon instead of one per tab.
+func (sv *Server) WatchServers(ctx context.Context, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if sv.Hub().Subscribers(TopicServers) == 0 {
+			continue
+		}
+		if ss, err := sv.servers(); err == nil && len(ss) > 0 {
+			sv.Changed(TopicServers, probeAll(ctx, ss))
+		}
+	}
 }
 
 func probeServer(ctx context.Context, s RemoteServer) serverRow {
