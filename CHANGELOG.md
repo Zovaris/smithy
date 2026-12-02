@@ -32,6 +32,7 @@ part above `### Details`.
 - `smithy pool list` counts runs for OpenCode and every other harness, not only CLIs that report usage: each pooled run now writes a `run` event.
 - An open question in a chat shows its card again after a reload, not only in the side panel.
 - Web: small inputs and selects are as tall as the small buttons beside them (Memory toolbar and every other toolbar).
+- Web: the session title keeps its room in the header, status colours read clearly in light and dark, and buttons, fields and rows each have one height (28px buttons, 32px fields, 36px rows).
 - TUI: the composer's context and cache figures keep one cell from the right edge, like the text on the left.
 - Memory search finds a memory asked for in another language more often: accents are ignored, a miss retries on word prefixes, and agents are told to tag in English and your language.
 
