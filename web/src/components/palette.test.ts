@@ -1,0 +1,12 @@
+import { describe, expect, it } from "vitest";
+import { items } from "./palette";
+
+describe("palette split items", () => {
+  const ids = (hash: string, wide: boolean) => items(() => {}, "steel", hash, wide).filter((i) => i.group === "Split").map((i) => i.id);
+  it("offers closing a pane only when two are open on a wide screen", () => {
+    expect(ids("#/s/a%2Bb", true)).toEqual(["x:split"]);
+    expect(ids("#/s/a%2Bb", false)).toEqual([]);
+    expect(ids("#/s/a", true)).toEqual([]);
+    expect(ids("#/board", true)).toEqual([]);
+  });
+});
