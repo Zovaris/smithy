@@ -44,6 +44,7 @@ part above `### Details`.
 
 ### Fixed
 
+- The web app loads about three times less over the network: the daemon now sends its files compressed (first load about 32 KB instead of 114 KB).
 - The web's side panel (agents, Tend, cost) shows only beside a session, so other pages get the full width. Tend explains its Off, Watch and Fix modes in one line.
 - The build string left every page header for Settings, so a session's title has room.
 - On a phone, the composer's Skills button shows its label.
@@ -76,6 +77,7 @@ part above `### Details`.
 
 ### Details
 
+- web: `npm run build` writes `.br` (brotli, max quality) and `.gz` (gzip 9) next to each js, css, html, svg, json and webmanifest file over 1 KB (`web/scripts/compress.mjs`); `internal/web` serves the variant the client's `Accept-Encoding` prefers (q-values, `q=0`, `*`), with the original's Content-Type, `Vary: Accept-Encoding` and a per-encoding ETag; the variants are not served by their own names. The budget also prints brotli and raw bytes. The harness binary grows by about 405 KB.
 - web: `@zovaris/sephiro` 1.6.1; its Checkbox containment and Table `text-align: start` replace smithy's `.scroll { position: relative }` and harness table header overrides.
 - Web page jumps are ⌥⇧1–8 in navigation order (was ⌥2–9), leaving ⌥1 and ⌥2 to the split panes; `GROUPS` in `web/src/lib/router.ts` and `navGroups` in `internal/tui/chat/nav.go` hold the shared labels, and `AUTOMATIONS` / `automationsCmd` point Automations at Workflows. `smithy stats`' "Needs you" view is named Decisions. The phone tab bar loads as its own chunk.
 
