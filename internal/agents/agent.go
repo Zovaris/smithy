@@ -191,7 +191,7 @@ func AutoDenied(smithy []string) []string {
 		}
 		d = append(d, "Bash("+b+" proxy approve *)", "Bash("+b+" proxy deny *)")
 		// memory writes from the shell would skip the user's approval of user memories (MCP only)
-		for _, c := range []string{"add", "edit", "forget", "approve", "reject", "import", "import-claude"} {
+		for _, c := range []string{"add", "edit", "forget", "approve", "reject", "pin", "unpin", "import", "import-claude"} {
 			d = append(d, "Bash("+b+" memory "+c+" *)", "Bash("+b+" memory "+c+")")
 		}
 		for _, c := range []string{"chat", "attach", "web", "stats", "tui"} {
@@ -882,6 +882,9 @@ func Run(o Options) int {
 		rc = wait(cmd, o.Timeout, out)
 	}
 	out.Close()
+	if acct.Name != "" {
+		_ = events.Append(events.Event{Kind: "run", Account: acct.Name, Agent: Kind(cli), Model: o.Model})
+	}
 	hit := acct.Name != "" && limited(acct, out.Name(), Kind(cli), rc)
 	if asJSON {
 		finish(out.Name(), o.Log != "", events.Event{Account: o.Account, Agent: Kind(cli), Model: o.Model})

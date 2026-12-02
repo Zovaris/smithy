@@ -19,6 +19,7 @@ type fakeMemory struct {
 	reviewed map[int64]bool
 	fail     error
 	empty    bool
+	pinned   map[int64]bool
 }
 
 func (f *fakeMemory) Memories(_ context.Context, dir, q string) (memoryView, error) {
@@ -41,6 +42,13 @@ func (f *fakeMemory) Memories(_ context.Context, dir, q string) (memoryView, err
 	if q != "" {
 		v.Memories = v.Memories[:1]
 	}
+	for i := range v.Memories {
+		v.Memories[i].Pinned = f.pinned[v.Memories[i].ID]
+	}
+	v.PinnedOver = f.pinned[2]
+	if f.pinned[2] && !f.pinned[1] {
+		v.Memories[0], v.Memories[1] = v.Memories[1], v.Memories[0] // pinned first, like the daemon
+	}
 	return v, nil
 }
 
@@ -60,6 +68,40 @@ func (f *fakeMemory) ReviewMemory(_ context.Context, id int64, approve bool) err
 	}
 	f.reviewed[id] = approve
 	return nil
+}
+
+func (f *fakeMemory) PinMemory(_ context.Context, id int64, pin bool) error {
+	if f.pinned == nil {
+		f.pinned = map[int64]bool{}
+	}
+	f.pinned[id] = pin
+	return nil
+}
+
+func TestMemoryPinsAndWarnsOverHalf(t *testing.T) {
+	f := &fakeMemory{reviewed: map[int64]bool{3: true}}
+	m := openMemoryTest(f)
+	m = cpress(m, ckey("p"))
+	if !f.pinned[1] {
+		t.Fatalf("pinned %v", f.pinned)
+	}
+	out := screen(m)
+	for _, s := range []string{"#1 pinned", "pinned · project", "unpin"} {
+		if !strings.Contains(out, s) {
+			t.Fatalf("%q missing:\n%s", s, out)
+		}
+	}
+	m = cpress(cpress(m, ckey("down")), ckey("p"))
+	if out := screen(m); !strings.Contains(out, "over half the block") {
+		t.Fatalf("no warning:\n%s", out)
+	}
+	if sel, _ := m.memSelected(); sel.ID != 2 {
+		t.Fatalf("selection moved to #%d after the pin, want #2", sel.ID)
+	}
+	cpress(cpress(m, ckey("up")), ckey("p"))
+	if f.pinned[1] {
+		t.Fatal("p did not unpin")
+	}
 }
 
 func openMemoryTest(f *fakeMemory) chatView {

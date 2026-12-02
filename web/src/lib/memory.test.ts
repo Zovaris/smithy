@@ -23,7 +23,7 @@ describe("memory", () => {
   });
   it("treats null lists from the daemon as empty", async () => {
     reply = { memories: null, proposals: null, projects: null };
-    expect(await m.loadMemory({ project: "", scope: "user", q: "" })).toEqual({ memories: [], proposals: [], projects: [] });
+    expect(await m.loadMemory({ project: "", scope: "user", q: "" })).toEqual({ memories: [], proposals: [], projects: [], pinnedOver: false });
     expect(calls[0].path).toBe("/v1/memory?scope=user");
   });
   it("sends writes as JSON to the right route", async () => {
@@ -32,12 +32,16 @@ describe("memory", () => {
     await m.editMemory(9, "Uses pnpm", "tooling");
     await m.forgetMemory(10);
     await m.importMemory("# user", "");
+    await m.pinMemory(11, true);
+    await m.pinMemory(11, false);
     expect(calls.map((c) => [c.init?.method, c.path])).toEqual([
       ["POST", "/v1/memory/7/approve"],
       ["POST", "/v1/memory/8/reject"],
       ["PUT", "/v1/memory/9"],
       ["DELETE", "/v1/memory/10"],
       ["POST", "/v1/memory/import"],
+      ["POST", "/v1/memory/11/pin"],
+      ["POST", "/v1/memory/11/unpin"],
     ]);
     expect(calls[0].init?.body).toBe("{}");
     expect(new Headers(calls[0].init?.headers).get("Content-Type")).toBe("application/json");

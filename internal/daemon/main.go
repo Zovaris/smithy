@@ -58,6 +58,9 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   POST /v1/sessions/{id}/messages  {"text"}: the next user message (queued behind a turn); 202
   POST /v1/sessions/{id}/stop    cancel the turn; a later message goes on with the history
   POST /v1/sessions/{id}/compact summarize earlier context between turns; 202
+  POST /v1/sessions/{id}/btw     {"question","wait"}: a side question a cheap model answers from a
+                                 snapshot, with no tools and outside the transcript; the answer
+                                 goes to the live topic btw (and the reply with wait); 202 or 200
   PUT  /v1/sessions/{id}/goal    {"goal"}: pin a goal ("" clears); each turn carries it and the
                                  daemon sends the next turn until GOAL MET/BLOCKED or a cap
   PUT  /v1/sessions/{id}/archive {"archived"}: hide it from session lists, or bring it back

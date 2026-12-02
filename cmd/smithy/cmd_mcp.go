@@ -128,9 +128,9 @@ func (a busAdapter) Start(ctx context.Context, agent, dir, msg string) (any, err
 	return a.b.Start(ctx, api.BusStartReq{Agent: agent, Dir: dir, Message: msg})
 }
 
-// memoryBlock is the memory block for a run in cwd, "" when memory_search is turned off
+// memoryBlock is the memory block for a run in cwd, ranked by its first message; "" when memory_search is turned off
 // (mcp.tools.memory_search false), the store can't open or there is nothing saved.
-func memoryBlock(cwd string) string {
+func memoryBlock(cwd, first string) string {
 	if !config.MCPToolAllowed("memory_search") {
 		return ""
 	}
@@ -139,7 +139,7 @@ func memoryBlock(cwd string) string {
 		return ""
 	}
 	defer st.Close()
-	b, err := memory.New(st).Block(memory.ProjectID(cwd), memory.Budget)
+	b, err := memory.New(st).Block(memory.ProjectID(cwd), memory.SessionHint(cwd, first), memory.Budget)
 	if err != nil {
 		return ""
 	}

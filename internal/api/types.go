@@ -379,3 +379,15 @@ const (
 	ShellMaxLines = 500
 	ShellMaxBytes = 64 << 10
 )
+
+// BtwAnswer is a /btw side question and its answer, from a cheap model given a read-only snapshot
+// of the session; it never enters the session's transcript or context. Error is set when it failed.
+type BtwAnswer struct {
+	ID       string   `json:"id"`
+	Session  string   `json:"session"`
+	Question string   `json:"question"`
+	Answer   string   `json:"answer,omitempty"`
+	Model    string   `json:"model,omitempty"`
+	Error    string   `json:"error,omitempty"`
+	CostUSD  *float64 `json:"cost_usd,omitempty"`
+}

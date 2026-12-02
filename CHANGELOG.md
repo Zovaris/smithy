@@ -15,15 +15,24 @@ part above `### Details`.
 
 ### New
 
+- Pin a memory (`smithy memory pin <id>`, `p` in `/memory`, Pin on the web Memory page) so every agent always gets it. The rest of the memory block now favours what fits the session (its first message, repo, branch and changed files) over what was simply used most, and ends with an index of every saved topic.
 - `smithy memory` lists, searches, adds, edits and forgets memories and approves proposals. `export` and `import` move them as markdown, one file per scope, and `import-claude` copies Claude Code's auto memory for a repo.
 - Background tasks: `!&cmd` (or the composer's Background button on the web) runs a shell command in the background, and a `!cmd` still running after 30 seconds moves there on its own (`shell.background_after`). Long agent shell commands do the same. `/tasks` (ctrl+t) in the TUI and a sidebar section on the web list them, show their output as it comes and stop them. They keep running when you close the TUI or the browser, and you get a notice when one ends.
 
+- `/btw <question>` in the TUI and the web asks a quick side question about the open session, even while a turn runs. A cheap model answers in a panel without stopping the turn or adding anything to the session; "add to session" turns the question and answer into a real message.
+
 ### Fixed
 
+- `smithy pool list` counts runs for OpenCode and every other harness, not only CLIs that report usage: each pooled run now writes a `run` event.
 - An open question in a chat shows its card again after a reload, not only in the side panel.
+- Web: small inputs and selects are as tall as the small buttons beside them (Memory toolbar and every other toolbar).
+- TUI: the composer's context and cache figures keep one cell from the right edge, like the text on the left.
+- Memory search finds a memory asked for in another language more often: accents are ignored, a miss retries on word prefixes, and agents are told to tag in English and your language.
 
 ### Details
 
+- Memory block selection (ADR 0017 follow-up): a `pinned` column (migration 14), `memory.pinned`/`.unpinned` events, `POST /v1/memory/{id}/pin|unpin`, `pinned_over` in `GET /v1/memory`. Pinned memories fill up to half the budget, then the rest go by `WPinned·pinned + WRelevance·bm25/best + WUse·u/(u+5) + WRecency·0.5^(age/30d)`, with `u` the use count decayed by a 30-day half-life. A topic index of up to 2,400 bytes follows. `KitMemory` takes the first message (read from the prompt file); API sessions use their first turn. Workers are denied `smithy memory pin|unpin`. The block eval finds the needed memory in 18/20 session starts, against 0/20 when ranked by use.
+- Memory recall across languages: the FTS5 index uses `porter unicode61 remove_diacritics 2` (a migration drops, recreates and rebuilds it from `memories`). A search with no hit retries with every word cut to a 5-letter prefix (`tokenización` finds `tokens`). `memory_add`/`memory_update` and `smithy memory --help` ask for tags in English and the user's language plus 2-4 synonyms; `memory_search` asks for 2-3 rephrasings including the other language. A Spanish/English eval reports hit@5.
 - Memory (ADR 0017, narrows ADR 0005): `memories` table with an FTS5 index (porter) in `smithy.db`, migrations 5-10. It has `user` and `project` scopes (project id: the normalised origin remote, else the repo path), `topic_key` upserts, soft forget, proposals for agents' user-scope writes, and an unused `embedding` column behind a `Retriever` interface for TK-116. Writes are refused for secrets (proof scan rules), the delimiter or a forged memory line, and text over 1 KB. Every change is a `memory.*` event.
 - MCP: `memory_search`, `memory_add`, `memory_update`, `memory_forget` (`--readonly`: search only), also offered to the API loop. Every run gets a `<smithy-memory>` block of about 6 KB in its system prompt, ranked by use then recency, through the kit (claude, codex, opencode, pi) and in daemon API sessions. A claude run's two `--append-system-prompt` flags are merged into one.
 - Recall eval (`go test -tags harness -run TestRecallEval -v ./internal/memory`): hit@5 over 30 paraphrased queries is 60% for FTS5, 90% with tags, and 100% with tags and 3 phrasings.
@@ -43,6 +52,7 @@ part above `### Details`.
 - Background tasks (TK-117): the daemon runs every `!cmd` as a job (`internal/daemon/jobs.go`) with no time limit, killed as a process group on stop or daemon exit; the daemon stays up while one runs. `POST /v1/sessions/{id}/shell` takes `background`, answers 200 with the run when it ends before `shell.background_after` (default 30s; `0`/`off` keeps the old 2-minute kill), else 202 `{id, running}`; the session_shell event (same id, `bg`) brings the run. `GET /v1/jobs`, `GET /v1/jobs/{id}`, `POST /v1/jobs/{id}/stop`. The live channel's `jobs` topic carries each change (snapshot: the list) and `job/<id>` the output lines. The last 50 finished jobs are kept in memory.
 - API loop: under the daemon the `shell` tool runs as a job; past `shell.background_after` (or with `background: true`) it returns the output so far and the task id, and the new `job` tool reads, waits on or stops it. Agent jobs list in `/tasks` but stay out of the transcript.
 - TUI `/tasks` (ctrl+t; `/board` no longer answers to `/tasks`): list, attach to the output, stop with `x`; a background `!cmd` block shows its task id until the run lands, and the status line says when one ends. Web: the Background tasks sidebar section (lazy chunk) on the live socket (`lib/live.ts` exports `sock`; SSE polls), a toast when one ends, `/tasks`, `!&cmd` and the Background button. gen-ts emits `Job` and `JobOutput`. First load +151 B (34.41 of 34.5 KB).
+- `/btw` (TK-126): `POST /v1/sessions/{id}/btw` builds a read-only snapshot (the last 8 messages, `git status --short`, `git diff HEAD --stat`) and runs it on a fresh runner in an empty folder: the cheap tier saved for the agent (`models.<agent>.cheap`), else `haiku` for claude, else the session model, at low effort. API agents call the provider once with no tools; CLI agents run one-shot read-only, and claude with `--tools ''`. The answer goes to the live channel's `btw` topic (or the reply with `"wait":true`, which the TUI and the SSE fallback use); its cost is added to the session's usage. The web sheet is its own chunk, and 7-character asset hashes keep the first load smaller than before (35,035 of 35,328 bytes, was 35,082).
 
 ## v0.26.0 — 2026-12-01
 

@@ -1,5 +1,5 @@
 // The smithy commands the composer and the palette run here, loaded on first use: the TUI's
-// /model, /effort, /goal, /theme, /mode, /ask, /answer, /serve, /set, /unset, /key rm, the panels (/help,
+// /model, /effort, /goal, /btw, /theme, /mode, /ask, /answer, /serve, /set, /unset, /key rm, the panels (/help,
 // /log, /remote, /tend, /links, /sidebar, /context) and the ones that open Settings.
 import { addLink, removeKey, sampleAsk, setServe, setSessionGoal, setSessionModel, setSetting, unsetSetting } from "../../lib/actions";
 import { ACTIONS } from "../../lib/commands";
@@ -85,6 +85,10 @@ export function run(a: string, arg: string, ctx: Ctx): void {
   if (a === "stop" && s) stopSession(s.id).catch(() => {});
   else if (a === "effort") effort(arg, ctx);
   else if (a === "goal") goal(arg, ctx);
+  else if (a === "btw") {
+    if (!s || !arg) setNote(s ? "usage: /btw <question>" : "open a session first: /btw asks about the open session");
+    else import("./btw").then((b) => b.open(s.id, arg));
+  }
   else if (a === "model") {
     if (s) setPick(true);
     else toSettings("agents");

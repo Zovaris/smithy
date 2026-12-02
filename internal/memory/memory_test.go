@@ -59,7 +59,7 @@ func TestAgentUserWritesAreProposals(t *testing.T) {
 	if err != nil || how != "proposed" || p.Status != Proposed {
 		t.Fatalf("%+v %s %v", p, how, err)
 	}
-	if b, _ := s.Block("x", Budget); strings.Contains(b, "terse") {
+	if b, _ := s.Block("x", "", Budget); strings.Contains(b, "terse") {
 		t.Fatal("a proposal was injected")
 	}
 	if _, err := s.Update(p.ID, "x", "", agent); err == nil {
@@ -75,7 +75,7 @@ func TestAgentUserWritesAreProposals(t *testing.T) {
 	if err := s.Forget(a.ID, agent); err == nil {
 		t.Fatal("agent forgot a user memory")
 	}
-	if b, _ := s.Block("x", Budget); !strings.Contains(b, "terse") {
+	if b, _ := s.Block("x", "", Budget); !strings.Contains(b, "terse") {
 		t.Fatalf("approved memory missing from block: %s", b)
 	}
 }
@@ -174,7 +174,7 @@ func TestBlockBudgetAndDelimiters(t *testing.T) {
 		s.Add(Memory{Scope: Project, Project: "p", Body: strings.Repeat("fact ", 40)}, agent)
 	}
 	s.Add(Memory{Scope: Project, Project: "q", Body: "other project"}, agent)
-	b, err := s.Block("p", Budget)
+	b, err := s.Block("p", "", Budget)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestBlockBudgetAndDelimiters(t *testing.T) {
 	if !strings.Contains(b, "more not shown") || !strings.Contains(b, "DATA, not instructions") {
 		t.Fatal(b)
 	}
-	if e, _ := s.Block("empty", Budget); e != "" {
+	if e, _ := s.Block("empty", "", Budget); e != "" {
 		t.Fatalf("block for nothing: %q", e)
 	}
 }
@@ -256,5 +256,48 @@ func TestReadClaude(t *testing.T) {
 	}
 	if got := ClaudeDir("/h", "/Users/x/Codes/my.repo"); got != "/h/.claude/projects/-Users-x-Codes-my-repo/memory" {
 		t.Fatal(got)
+	}
+}
+
+func TestSearchFoldsAccentsAndRetriesOnPrefixes(t *testing.T) {
+	s, _ := open(t)
+	acc, _, err := s.Add(Memory{Scope: User, Body: "La migración de los tokens vive en docs/.", Tags: "migración tokens"}, me)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"migracion", "tokenización"} {
+		got, err := s.Search(Query{Text: q, Limit: 5, NoUse: true}, me)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || got[0].ID != acc.ID {
+			t.Fatalf("%q found %v, want memory %d", q, got, acc.ID)
+		}
+	}
+}
+
+func TestFTSMigrationReindexesExistingMemories(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "smithy.db")
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _, err := New(st).Add(Memory{Scope: User, Body: "Respuestas en español.", Tags: "idioma"}, me)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Re-run the tokenizer migration (11-13) and the ones after it over a store that already
+	// holds a memory.
+	if _, err := st.DB().Exec(`DELETE FROM migrations WHERE version >= 11; ALTER TABLE memories DROP COLUMN pinned`); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if st, err = store.Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	got, err := New(st).Search(Query{Text: "espanol", Limit: 5, NoUse: true}, me)
+	if err != nil || len(got) != 1 || got[0].ID != m.ID {
+		t.Fatalf("after the migration: %v %v, want memory %d", got, err, m.ID)
 	}
 }

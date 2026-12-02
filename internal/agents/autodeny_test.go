@@ -27,7 +27,7 @@ func TestAutoDeniedBlocksApprovals(t *testing.T) {
 	d := AutoDenied([]string{"/bin/smithy"})
 	for _, b := range []string{"smithy", "/bin/smithy"} {
 		for _, sub := range []string{"proxy approve *", "proxy deny *", "chat", "chat *", "attach", "attach *", "web", "web *", "tui", "tui *",
-			"memory add *", "memory approve *", "memory edit *", "memory forget *", "memory import *", "memory import-claude"} {
+			"memory add *", "memory approve *", "memory edit *", "memory forget *", "memory pin *", "memory unpin *", "memory import *", "memory import-claude"} {
 			if want := "Bash(" + b + " " + sub + ")"; !slices.Contains(d, want) {
 				t.Errorf("AutoDenied lacks %s", want)
 			}

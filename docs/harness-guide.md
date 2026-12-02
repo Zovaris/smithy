@@ -64,6 +64,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/agent [name]` | the agent new sessions start with |
 | `/model [name]` | the model of the open session, else new sessions |
 | `/effort [off\|low\|medium…]` | reasoning effort: the open session's, else the next session's (`agent.effort`) |
+| `/btw <question>` | a quick side question about the open session, answered by a cheap model from its recent messages and changes while the turn goes on; the answer stays out of the session unless you add it |
 | `/goal [text\|clear]` | pin a goal on the open session; the daemon continues it until the agent ends a reply with `GOAL MET: <evidence>` or `GOAL BLOCKED: <question>`, or a cap (`session.goal_max_turns`, `session.goal_max_cost`) stops it |
 | `/config [filter]`, `/settings` | every setting in one modal, filtered as you type; in the web, `/settings` opens the Settings page |
 | `/skills` | skills and MCP injected into every session |

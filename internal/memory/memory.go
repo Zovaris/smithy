@@ -53,6 +53,7 @@ type Memory struct {
 	Updated  time.Time `json:"updated_at"`
 	LastUsed time.Time `json:"last_used_at,omitzero"`
 	Uses     int       `json:"use_count"`
+	Pinned   bool      `json:"pinned,omitempty"`
 }
 
 // Source says who writes: the user (CLI, TUI, web, import) or an agent through MCP. Agents
@@ -142,12 +143,12 @@ func Clean(body, tags, topic string) (string, string, string, error) {
 	return body, tags, topic, nil
 }
 
-const cols = `id, scope, project, topic_key, body, tags, status, source_agent, source_session, created_at, updated_at, last_used_at, use_count`
+const cols = `id, scope, project, topic_key, body, tags, status, source_agent, source_session, created_at, updated_at, last_used_at, use_count, pinned`
 
 func scan(rows interface{ Scan(...any) error }) (Memory, error) {
 	var m Memory
 	var c, u, l string
-	err := rows.Scan(&m.ID, &m.Scope, &m.Project, &m.Topic, &m.Body, &m.Tags, &m.Status, &m.Agent, &m.Session, &c, &u, &l, &m.Uses)
+	err := rows.Scan(&m.ID, &m.Scope, &m.Project, &m.Topic, &m.Body, &m.Tags, &m.Status, &m.Agent, &m.Session, &c, &u, &l, &m.Uses, &m.Pinned)
 	if err != nil {
 		return m, err
 	}
@@ -175,7 +176,7 @@ type Filter struct {
 	Limit                  int
 }
 
-// List returns memories, most used then newest first.
+// List returns memories, pinned first, then most used, then newest.
 func (s *Store) List(f Filter) ([]Memory, error) {
 	q := `SELECT ` + cols + ` FROM memories WHERE 1 = 1`
 	var args []any
@@ -193,7 +194,7 @@ func (s *Store) List(f Filter) ([]Memory, error) {
 	} else if !f.All {
 		q += ` AND status <> 'forgotten'`
 	}
-	q += ` ORDER BY use_count DESC, updated_at DESC, id DESC`
+	q += ` ORDER BY pinned DESC, use_count DESC, updated_at DESC, id DESC`
 	if f.Limit > 0 {
 		q += ` LIMIT ?`
 		args = append(args, f.Limit)
@@ -366,6 +367,52 @@ func (s *Store) Reject(id int64) error {
 		return fmt.Errorf("memory: %d is not a proposal", id)
 	}
 	return s.setStatus(m, Forgotten, "memory.rejected", Source{User: true})
+}
+
+// Pin puts an active memory first in every block (pin true) or back in the ranking. Only the user pins.
+func (s *Store) Pin(id int64, pin bool) (Memory, error) {
+	m, err := s.Get(id)
+	if err != nil {
+		return m, err
+	}
+	if m.Status != Active {
+		return m, fmt.Errorf("memory: %d is not active", id)
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return m, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(`UPDATE memories SET pinned = ? WHERE id = ?`, pin, id); err != nil {
+		return m, err
+	}
+	kind := "memory.pinned"
+	if !pin {
+		kind = "memory.unpinned"
+	}
+	if err := logEvent(tx, kind, Source{User: true}, map[string]any{"id": id}); err != nil {
+		return m, err
+	}
+	if err := tx.Commit(); err != nil {
+		return m, err
+	}
+	return s.Get(id)
+}
+
+// PinnedOver says whether project's pinned memories take more than half of budget, so some
+// of them compete with the rest instead of being sure to show.
+func (s *Store) PinnedOver(project string, budget int) bool {
+	ms, err := s.List(Filter{Project: project, Status: Active})
+	if err != nil {
+		return false
+	}
+	n := 0
+	for _, m := range ms {
+		if m.Pinned {
+			n += len(Line(m)) + 1
+		}
+	}
+	return n > budget/2
 }
 
 func (s *Store) setStatus(m Memory, status, kind string, src Source) error {

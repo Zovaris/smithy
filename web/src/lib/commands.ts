@@ -12,6 +12,7 @@ const HINTS: Record<string, string> = {
   model: "session model",
   effort: "session effort",
   goal: "session goal",
+  btw: "side question",
   skills: "skills and MCP",
   theme: "steel, frost, plum, moss, dune, dusk, rose, light or dark",
   mode: "transcript detail",
