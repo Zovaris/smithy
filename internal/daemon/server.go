@@ -98,8 +98,7 @@ type Server struct {
 	intakes    map[string]*intakePlan
 	planning   atomic.Bool
 	installing atomic.Bool
-	benchMu    sync.Mutex
-	benchNow   BenchStatus
+	bench      benchRun
 	lastSeq    int64
 	wake       chan struct{}
 	sessions   map[string]*live
