@@ -67,7 +67,7 @@ export function controlOf(r: SettingRow): Control {
 export function groupSettings(rows: SettingRow[]): { group: string; rows: SettingRow[] }[] {
   const out: { group: string; rows: SettingRow[] }[] = [];
   for (const r of rows) {
-    const g = r.key.split(".")[0];
+    const g = r.key.startsWith("btw.") ? "session" : r.key.split(".")[0];
     const at = out.find((x) => x.group === g);
     if (at) at.rows.push(r);
     else out.push({ group: g, rows: [r] });

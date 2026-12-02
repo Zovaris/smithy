@@ -112,6 +112,7 @@ var Known = []Setting{
 	{"linear.states", "unstarted,backlog", "smithy auto", "Linear workflow state types that count as new work"},
 	{"session.agent", "", "smithy daemon", "agent a new session starts with when none is named (a CLI name, acp:<cli> or api:<provider>/<model>); the agent picker (ctrl+l, /agent) sets it; empty = the last used, else the first installed CLI"},
 	{"session.model", "", "smithy daemon", "model a new CLI session passes to its agent (--model); the picker (/model) sets it; empty = the agent's own default"},
+	{"btw.model", "session", "smithy daemon", "model a /btw side thread runs on: session (the session's own harness and model) or <harness>:<model> (claude:haiku, opencode:deepseek/deepseek-chat, api:<provider>/<model>); one value, no fallback"},
 	{"session.goal_max_turns", "10", "smithy daemon", "turns the daemon sends on its own toward a session's /goal before it stops and leaves it to you"},
 	{"session.goal_max_cost", "5", "smithy daemon", "USD of reported agent cost a /goal loop may spend before it stops (unknown cost counts as 0); 0 = no cost cap"},
 	{"session.auto_compact", "false", "smithy daemon", "automatically summarize older conversation when context usage reaches session.auto_compact_percent; the full transcript stays available"},

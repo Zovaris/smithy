@@ -380,7 +380,13 @@ const (
 	ShellMaxBytes = 64 << 10
 )
 
-// BtwAnswer is a /btw side question and its answer, from a cheap model given a read-only snapshot
+// BtwTurn is one earlier question and answer of a /btw side thread, sent with a follow-up.
+type BtwTurn struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
+}
+
+// BtwAnswer is a /btw side question and its answer, from the btw.model given a read-only snapshot
 // of the session; it never enters the session's transcript or context. Error is set when it failed.
 type BtwAnswer struct {
 	ID       string   `json:"id"`
