@@ -18,3 +18,4 @@
   .btw { top: 0; right: 0; bottom: 0; width: 380px; max-height: none; border-width: 0 0 0 1px; box-shadow: none; background: var(--t-side); }
   .btw-list { flex: 1; }
 }
+@media (min-width: 1100px) and (max-width: 1599px) { html.btw-on .rail { display: none; } }
