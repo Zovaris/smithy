@@ -18,6 +18,11 @@
   .btw { top: 0; right: 0; bottom: 0; width: 380px; max-height: none; border-width: 0 0 0 1px; box-shadow: none; background: var(--t-side); }
   .btw-list { flex: 1; }
 }
+@media (min-width: 1100px) and (max-width: 1599px) {
+  html.btw-on .rail { display: none; }
+  html.btw-on .app.with-rail { grid-template-columns: 292px minmax(0, 1fr) 0; }
+  html.btw-on .app.with-rail.collapsed { grid-template-columns: 0 minmax(0, 1fr) 0; }
+}
 /* Opens by dropping 8px into place and fading in (180ms fade, 240ms settle, ease-out); each new answer settles in. */
 .btw { transition: opacity var(--sph-motion-normal) var(--sph-ease-emphasis), translate var(--sph-motion-slow) var(--sph-ease-emphasis); }
 .btw-item { transition: opacity var(--sph-motion-normal) var(--sph-ease-emphasis), translate var(--sph-motion-normal) var(--sph-ease-emphasis); }

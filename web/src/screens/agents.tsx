@@ -10,6 +10,7 @@ import type { Ready } from "../lib/setup";
 import { agentName, ago, sessions } from "../lib/store";
 import { StatsCharts } from "../components/charts";
 import { stats } from "../lib/stats";
+import { plural } from "../lib/text";
 import { St } from "../components/ui";
 import { Work } from "../components/work";
 import { Empty } from "../components/empty";
@@ -31,36 +32,37 @@ const Ready1 = ({ r }: { r: Ready }) => (
   </div>
 );
 
-// Usage is what the agents cost and did: the ones not set up yet first (with the command that sets
-// each up), then stats, lifetime usage, sessions and the agents that are ready.
+// Usage is what the agents cost and did: stats, lifetime usage, sessions and the agents that are
+// ready. The ones not set up (with the command that sets each up) come first only while none is ready.
 export default function Usage() {
   const l = useLive();
   const g = groupAgents(l.setup?.agents ?? [], sessions(l.store));
   const fix = g.missing.map((r) => r.fix ?? "").find((f) => f && !f.startsWith("see ")) ?? "";
   const working = g.sessions.filter((s) => s.status === "working").length;
+  const ready = g.clis.length + g.apis.length > 0;
+  const missing = !!g.missing.length && (
+    <div id="not-set-up">
+      <SectionHeader as="h3" title="Not set up" meta={g.missing.length} actions={<span class="t3 small">run the command on this machine</span>} />
+      <div class="card">
+        {g.missing.map((r) => (
+          <div class="row1 miss">
+            <b>{agentName(r.name)}</b>
+            <code class="mono path">{r.fix || r.detail}</code>
+            <span class="sp" />
+            {r.fix && !r.fix.startsWith("see ") && <CopyButton variant="outline" size="sm" text={r.fix} label={"Copy " + r.fix} />}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
   return (
     <section class="page agents-page" aria-label="Usage">
       <header>
         <h2>Usage</h2>
-        <p>{working} working · {g.sessions.length} sessions · {g.clis.length + g.apis.length} agents set up · {g.missing.length} not set up</p>
+        <p>{working} working · {g.sessions.length} sessions · {plural(g.clis.length + g.apis.length, "agent", "agents")} set up · {g.missing.length} not set up</p>
       </header>
 
-      {!!g.missing.length && (
-        <div id="not-set-up">
-          <SectionHeader as="h3" title="Not set up" meta={g.missing.length} actions={<span class="t3 small">run the command on this machine</span>} />
-          <div class="card">
-            {g.missing.map((r) => (
-              <div class="row1 miss">
-                <b>{agentName(r.name)}</b>
-                <code class="mono path">{r.fix || r.detail}</code>
-                <span class="sp" />
-                {r.fix && !r.fix.startsWith("see ") && <CopyButton variant="outline" size="sm" text={r.fix} label={"Copy " + r.fix} />}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
+      {!ready && missing}
 
       <div>
         <SectionHeader as="h3" title="Stats" meta="smithy stats" />
@@ -108,6 +110,8 @@ export default function Usage() {
           </div>
         </div>
       </div>
+
+      {ready && missing}
 
       {!!l.auto.sessions.length && (
         <div>
