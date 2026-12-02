@@ -47,6 +47,9 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
   const [err, setErr] = useState("");
   const [menu, setMenu] = useState<"" | "skills">("");
   const [glow, setGlow] = useState(false);
+  const [ax, setAx] = useState<typeof import("../../lib/args")>();
+  const [nudge, setNudge] = useState(false);
+  const c = ax?.chip(text);
   const ta = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   const list: Cmd[] = menu === "skills" ? skills.map((s) => ({ name: s, hint: "skill", kind: "skill" })) : [...suggest(text, skills, paths), ...effortSuggest(text, agent)];
@@ -64,6 +67,8 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
     t.style.height = t.scrollHeight + "px";
   }, [text]);
   useEffect(() => setSel(0), [list.length, menu]);
+  useEffect(() => setNudge(false), [text]);
+  useEffect(() => void import("../../lib/args").then(setAx), []);
   useEffect(() => {
     if (!shimmer) return;
     setGlow(true);
@@ -90,7 +95,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
       ta.current?.focus();
       return;
     }
-    if (c.kind === "action") {
+    if (c.kind === "action" && !ax?.chip("/" + c.name)?.need) {
       setText("");
       onAction(c.name);
       return;
@@ -102,6 +107,10 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
   const submit = async (bg = false) => {
     const t = text.trim();
     const it = intent(t);
+    if (c?.need && !c.rest.trim()) {
+      setNudge(true);
+      return;
+    }
     if (it.kind === "action") {
       setText("");
       onAction(it.name, it.arg);
@@ -208,9 +217,13 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
           </div>
         )}
         <label class="sr" for={id}>Message</label>
+        <div class="field">
+        {c && <div class="mirror" aria-hidden="true"><span class="chip">{c.cmd}</span>{c.rest}<span class={nudge ? "nudge" : "ghost"}>{c.ghost}</span></div>}
         <textarea
           id={id}
           ref={ta}
+          class={c ? "cmd" : undefined}
+          aria-invalid={nudge || undefined}
           rows={1}
           value={text}
           placeholder={placeholder}
@@ -220,6 +233,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
           enterkeyhint="send"
           autoComplete="off"
         />
+        </div>
         <div class="row">
           {pills}
           {!!skills.length && (

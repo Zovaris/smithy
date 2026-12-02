@@ -67,6 +67,50 @@ var slashCommands = []slashCommand{
 	{"exit", "", "alias of /quit"},
 }
 
+// argHints is the ghost text the composer shows after a command while its argument is empty;
+// the web's lib/args.ts keeps the same words.
+var argHints = map[string]string{
+	"btw":      "ask a side question…",
+	"goal":     "what done looks like, or clear",
+	"model":    "model name",
+	"effort":   "level, or off",
+	"theme":    "theme name, light or dark",
+	"mode":     "minimal, expandable or verbose",
+	"links":    "TK-123, #12 or a PR url",
+	"run":      "workflow [input=value]",
+	"set":      "key value",
+	"unset":    "key",
+	"key":      "rm service",
+	"serve":    "on or off",
+	"sessions": "session id",
+	"agent":    "agent name",
+	"config":   "filter",
+	"board":    "task dir",
+}
+
+// argNeeded are the commands that do nothing without their argument: enter waits for it.
+var argNeeded = []string{"btw"}
+
+// commandArg splits a composer line that starts with a command into the command, the rest and
+// the hint to show while the rest is empty; ok is false for anything else.
+func commandArg(v string) (cmd, rest, hint string, ok bool) {
+	if !strings.HasPrefix(v, "/") || strings.Contains(v, "\n") {
+		return "", "", "", false
+	}
+	name, _, _ := strings.Cut(v[1:], " ")
+	if !isCommand(name) {
+		return "", "", "", false
+	}
+	cmd, rest = "/"+name, v[1+len(name):]
+	if strings.TrimSpace(rest) == "" {
+		hint = argHints[name]
+		if hint != "" && rest == "" {
+			hint = " " + hint
+		}
+	}
+	return cmd, rest, hint, true
+}
+
 func isCommand(name string) bool {
 	for _, c := range slashCommands {
 		if c.name == name {
