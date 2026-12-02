@@ -16,7 +16,6 @@ import { useEffect, useState } from "preact/hooks";
 import { watch } from "../lib/live";
 import { projectOf, type ProjectList } from "../lib/projects";
 import { loadSchedule, loadCron, removeTask, runNow, runTask, setSchedule, type ScheduleDetail, type CronList, type Draft, type TaskInfo, type Template, runBlock } from "../lib/workflows";
-import { blank } from "./blank";
 import { fromTask, fromTemplate, words } from "./newautomation";
 import { Empty } from "../components/empty";
 import { Results, runHead } from "./workflows";
@@ -58,7 +57,7 @@ function History({ name }: { name: string }) {
   );
 }
 
-function Yours({ l, projects, def, onEdit, onErr }: { l: CronList; projects: ProjectList | null; def: string; onEdit: (f: Draft) => void; onErr: (e: string) => void }) {
+function Yours({ l, projects, onTemplates, onEdit, onErr }: { l: CronList; projects: ProjectList | null; onTemplates: () => void; onEdit: (f: Draft) => void; onErr: (e: string) => void }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<string[]>([]);
   const [sort, setSort] = useState("name");
@@ -75,8 +74,8 @@ function Yours({ l, projects, def, onEdit, onErr }: { l: CronList; projects: Pro
       a.name.localeCompare(b.name));
   const act = (f: () => Promise<unknown>) => f().catch((e) => onErr(msg(e)));
   if (!l.cron.length) return (
-    <Empty title="Nothing on cron yet" action="New automation" onAction={() => onEdit(blank(def, "daily"))} command={'smithy cron add nightly --workflow repo-health --when "weekdays at 9:00"'}>
-      Write a prompt and pick when it runs: daily, on weekdays, weekly, every few hours, a cron line or when a PR merges. Or start from a template.
+    <Empty title="Nothing on cron yet" action="Start from a template" onAction={onTemplates} command={'smithy cron add nightly --workflow repo-health --when "weekdays at 9:00"'}>
+      Prompts and workflows that run on their own: daily, on weekdays, weekly, every few hours, a cron line or when a PR merges. Start from a template, write your own with New automation, or put a workflow on cron from a terminal.
     </Empty>
   );
   return (
@@ -163,11 +162,11 @@ export default function Cron({ projects, onEdit }: { projects: ProjectList | nul
   const on = l.cron.filter((t) => t.enabled).length;
   return (
     <div class="auto-tab" aria-label="Cron">
-      <p class="hint">{l.cron.length ? `${on} of ${l.cron.length} on${l.running.length ? `, ${l.running.length} running` : ""}.` : "Prompts and workflows that run on their own: on a schedule or when a PR merges."}</p>
+      {!!l.cron.length && <p class="hint">{`${on} of ${l.cron.length} on${l.running.length ? `, ${l.running.length} running` : ""}.`}</p>}
       <SegmentedControl ariaLabel="Show" value={tab} onValueChange={setTab} size="sm"
         options={[{ value: "yours", label: `Yours${l.cron.length ? " " + l.cron.length : ""}` }, { value: "templates", label: "Templates" }]} />
       {err && <Notice variant="danger">{err}</Notice>}
-      {tab === "yours" && <Yours l={l} projects={projects} def={def} onEdit={onEdit} onErr={setErr} />}
+      {tab === "yours" && <Yours l={l} projects={projects} onTemplates={() => setTab("templates")} onEdit={onEdit} onErr={setErr} />}
       {tab === "templates" && <Templates l={l} onUse={(t) => onEdit(fromTemplate(t, def))}
         onRun={(t) => runNow({ workflow: t.id, dir: def }).then((r) => r.session && navigate(href({ name: "session", id: r.session })), (e) => setErr(msg(e)))} />}
     </div>

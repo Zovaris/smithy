@@ -100,7 +100,7 @@ export default function Workflows() {
   if (!l) return err ? <Notice variant="danger">{err}</Notice> : <Skeleton shape="list" label="Reading the workflows" />;
   return (
     <div class="auto-tab" aria-label="Workflows">
-      <p class="hint">{l.workflows.length ? `${l.workflows.length} workflow${l.workflows.length === 1 ? "" : "s"}${l.running.length ? `, ${l.running.length} running` : ""}.` : "Steps that run commands, ask an agent or you, branch, loop and notify."}</p>
+      {!!l.workflows.length && <p class="hint">{`${l.workflows.length} workflow${l.workflows.length === 1 ? "" : "s"}${l.running.length ? `, ${l.running.length} running` : ""}.`}</p>}
       {err && <Notice variant="danger">{err}</Notice>}
       {!!notes.length && (
         <div aria-label="Notifications">
