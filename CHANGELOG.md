@@ -27,16 +27,20 @@ part above `### Details`.
 
 - `/btw <question>` in the TUI and the web asks a quick side question about the open session, even while a turn runs. A cheap model answers in a side pane without stopping the turn or adding anything to the session; "add to session" turns the question and answer into a real message. The pane never blocks the chat: you keep typing and scrolling, and several questions stack in it, newest last. In the TUI it sits on the right at 160 columns and wider (alt+2 focuses it, then `a` adds, esc closes) and above the composer when narrower; on the web it is a side pane at 1100 px and wider and a floating panel below that, with no backdrop.
 
+- Typing a command in the composer (TUI and web) shows it as a chip with a dim hint for its argument, such as `/btw ask a side question…`. Enter on `/btw` with no question keeps it in the composer and marks the hint instead of answering with a usage error.
+
 ### Fixed
 
 - `smithy pool list` counts runs for OpenCode and every other harness, not only CLIs that report usage: each pooled run now writes a `run` event.
 - An open question in a chat shows its card again after a reload, not only in the side panel.
 - Web: small inputs and selects are as tall as the small buttons beside them (Memory toolbar and every other toolbar).
 - TUI: the composer's context and cache figures keep one cell from the right edge, like the text on the left.
+- Web: the composer's text and its footer controls sit the same 8 px from every edge, so the send button no longer crowds the corner.
 - Memory search finds a memory asked for in another language more often: accents are ignored, a miss retries on word prefixes, and agents are told to tag in English and your language.
 
 ### Details
 
+- Command argument hints: `argHints` in `internal/tui/chat/chat_popup.go` and `ARGS` in `web/src/lib/args.ts`, kept equal by a web test that reads the Go file. `argNeeded` / `NEED` list the commands Enter waits on (`/btw`, and `/answer` on the web). The web draws the chip in a mirror over the textarea from a lazy chunk, so the first load does not grow (35,306 of 35,328 bytes).
 - `context.Context` is passed as the first argument, not kept in structs: `apiloop.Tools.Permit(ctx, call)`, `auto.ServeMainHooks(ctx, …)` (the `Hooks.Ctx` field is gone) and the daemon's `foreground`. `daemon.Server.Ctx` stays as the daemon's lifetime (ADR 0016). No behaviour change.
 - `daemon.Server` loses its bench fields and helpers to `benchRun` (the one web run, behind its own lock; the start event no longer reads it unlocked) and `benchRuns` (log, ids, outcome of a bench dir). `chatView`'s per-session send queue is a `sendQueues` type with `add` and `take`. No behaviour change.
 - Tests: 964 tests that set no environment, working directory or package variable now call `t.Parallel()`. `auto.Server` holds its smithy binary, sandbox check and stop waits as fields (no package seams) and counts its cycle goroutines, which fixes a `TestRunStopsAfterTheCycleCap` temp-dir cleanup race; the guard config tests get their own smithy home, so `go test -count=3` passes. `go test -race -count=3 ./...` on 8 cores: 189 s before and after (CPU-bound across packages); `cmd/smithy` 123 s to 73 s. The rest of the package state (`ghx`, `warden`, `tui/stats` seams, `$SMITHY_HOME`) stays for later.
