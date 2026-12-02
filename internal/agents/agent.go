@@ -882,6 +882,9 @@ func Run(o Options) int {
 		rc = wait(cmd, o.Timeout, out)
 	}
 	out.Close()
+	if acct.Name != "" {
+		_ = events.Append(events.Event{Kind: "run", Account: acct.Name, Agent: Kind(cli), Model: o.Model})
+	}
 	hit := acct.Name != "" && limited(acct, out.Name(), Kind(cli), rc)
 	if asJSON {
 		finish(out.Name(), o.Log != "", events.Event{Account: o.Account, Agent: Kind(cli), Model: o.Model})

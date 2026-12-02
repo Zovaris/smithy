@@ -19,6 +19,7 @@ part above `### Details`.
 
 ### Fixed
 
+- `smithy pool list` counts runs for OpenCode and every other harness, not only CLIs that report usage: each pooled run now writes a `run` event.
 - An open question in a chat shows its card again after a reload, not only in the side panel.
 
 ### Details
