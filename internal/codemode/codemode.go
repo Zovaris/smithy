@@ -294,7 +294,7 @@ func sandbox(ctx context.Context, l Limits, logs *bytes.Buffer) (*qjs.Runtime, f
 	})
 	if err != nil {
 		done()
-		return nil, nil, fmt.Errorf("code mode: %w", err)
+		return nil, nil, limitErr(ctx, err)
 	}
 	return rt, done, nil
 }
