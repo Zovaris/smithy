@@ -26,12 +26,14 @@ import { useEffect, useState } from "preact/hooks";
 import { watch } from "../lib/live";
 import { loadProjects, projectOf, type ProjectList } from "../lib/projects";
 import {
-  cronOf, loadSchedule, loadScheduled, loadSchedules, removeTask, runTask, saveTask, setSchedule, state, trigger, whenOf,
-  type Schedule, type ScheduleDetail, type ScheduledList, type TaskBody, type TaskInfo, type Template, type When,
+  cronOf, loadSchedule, loadCron, removeTask, runNow, runTask, saveTask, setSchedule, whenOf,
+  type ScheduleDetail, type Task, type CronList, type TaskBody, type TaskInfo, type Template, type When,
 } from "../lib/workflows";
 import { Results, runHead } from "./workflows";
+import { href } from "../lib/router";
+import { navigate } from "wouter-preact/use-hash-location";
 import { Skeleton } from "../components/skeleton";
-import "./scheduled.css";
+import "./cron.css";
 
 const when = (t?: string) => (t ? new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 const msg = (e: unknown) => String((e as Error)?.message ?? e);
@@ -55,7 +57,7 @@ function fromTemplate(t: Template, dir: string): Form {
   return { edit: false, name: t.id, prompt: t.prompt, agent: "", model: "", effort: "", dir, kind: t.event ? "pr" : t.when.kind, when: t.when, repo: "", template: t.id };
 }
 
-function fromTask(t: TaskInfo): Form {
+function fromTask(t: TaskInfo & { task: Task }): Form {
   const w = whenOf(t.cron);
   const pr = t.github?.event === "pr_merged";
   return { edit: true, name: t.name, prompt: t.task.prompt, agent: t.task.agent ?? "", model: t.task.model ?? "", effort: t.task.effort ?? "", dir: t.dir ?? "", kind: pr ? "pr" : w.kind, when: w, repo: t.github?.repo ?? "", template: t.task.template };
@@ -96,10 +98,10 @@ function TaskForm({ form, projects, onClose, onSaved }: { form: Form; projects: 
   if (f.dir && !dirs.some((d) => d.value === f.dir)) dirs.unshift({ value: f.dir, label: f.dir });
   const n = f.kind === "hours" ? f.when.hours : f.when.minutes;
   return (
-    <Drawer open onClose={onClose} side="right" size="md" title={f.edit ? "Edit " + f.name : "New task"}
+    <Drawer open onClose={onClose} side="right" size="md" title={f.edit ? "Edit " + f.name : "New cron prompt"}
       description="A prompt that opens a session on its schedule; you get a notification and the run lands in its history."
       footer={<span class="btns">
-        <Button variant="primary" disabled={busy || typeof b === "string"} onClick={save}>{f.edit ? "Save" : "Create task"}</Button>
+        <Button variant="primary" disabled={busy || typeof b === "string"} onClick={save}>{f.edit ? "Save" : "Create"}</Button>
         <Button variant="quiet" onClick={onClose}>Cancel</Button>
       </span>}>
       <div class="sched-form">
@@ -138,6 +140,9 @@ function TaskForm({ form, projects, onClose, onSaved }: { form: Form; projects: 
   );
 }
 
+// what is what an entry runs: its prompt, or its workflow.
+const what = (t: TaskInfo) => t.task?.prompt ?? "→ workflow " + t.workflow;
+
 function Status({ t, running }: { t: TaskInfo; running: boolean }) {
   if (running) return <Badge variant="accent">running</Badge>;
   if (t.error) return <Badge variant="danger">error</Badge>;
@@ -165,7 +170,7 @@ function History({ name }: { name: string }) {
   );
 }
 
-function Yours({ l, projects, onEdit, onErr }: { l: ScheduledList; projects: ProjectList | null; onEdit: (f: Form) => void; onErr: (e: string) => void }) {
+function Yours({ l, projects, onEdit, onErr }: { l: CronList; projects: ProjectList | null; onEdit: (f: Form) => void; onErr: (e: string) => void }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<string[]>([]);
   const [sort, setSort] = useState("name");
@@ -173,24 +178,24 @@ function Yours({ l, projects, onEdit, onErr }: { l: ScheduledList; projects: Pro
   const running = new Set(l.running);
   const failed = (t: TaskInfo) => !!t.last && t.last.status !== "ok";
   const ql = q.toLowerCase();
-  const shown = l.tasks
-    .filter((t) => !ql || (t.name + " " + t.task.prompt + " " + t.every).toLowerCase().includes(ql))
+  const shown = l.cron
+    .filter((t) => !ql || (t.name + " " + what(t) + " " + t.every).toLowerCase().includes(ql))
     .filter((t) => !sel.length || sel.some((s) => (s === "on" && t.enabled) || (s === "paused" && !t.enabled) || (s === "failed" && failed(t))))
     .sort((a, b) =>
       sort === "next" ? (a.next ?? "~").localeCompare(b.next ?? "~") :
       sort === "last" ? (b.last?.started ?? "").localeCompare(a.last?.started ?? "") :
       a.name.localeCompare(b.name));
   const act = (f: () => Promise<unknown>) => f().catch((e) => onErr(msg(e)));
-  if (!l.tasks.length) return <EmptyState className="card" compact title="No scheduled tasks yet" description="Start from a template, or write a prompt and pick when it runs: daily, on weekdays, weekly, every few hours, a cron line or when a PR merges." />;
+  if (!l.cron.length) return <EmptyState className="card" compact title="Nothing on cron yet" description={<>Start from a template, or write a prompt and pick when it runs: daily, on weekdays, weekly, every few hours, a cron line or when a PR merges. A workflow goes on cron with <code>smithy cron add nightly --workflow repo-health --when "weekdays at 9:00"</code>.</>} />;
   return (
     <>
       <div class="sched-tools">
-        <SearchField size="sm" placeholder="Search tasks" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} onClear={() => setQ("")} results={shown.length} />
+        <SearchField size="sm" placeholder="Search" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} onClear={() => setQ("")} results={shown.length} />
         <FilterSortMenu label="Filter and sort" selected={sel} onSelectedChange={setSel} sort={sort} onSortChange={setSort}
           groups={[{ id: "state", label: "State", options: [
-            { value: "on", label: "On", count: l.tasks.filter((t) => t.enabled).length },
-            { value: "paused", label: "Paused", count: l.tasks.filter((t) => !t.enabled).length },
-            { value: "failed", label: "Last run failed", count: l.tasks.filter(failed).length }] }]}
+            { value: "on", label: "On", count: l.cron.filter((t) => t.enabled).length },
+            { value: "paused", label: "Paused", count: l.cron.filter((t) => !t.enabled).length },
+            { value: "failed", label: "Last run failed", count: l.cron.filter(failed).length }] }]}
           sortOptions={[{ value: "name", label: "Name" }, { value: "next", label: "Next run" }, { value: "last", label: "Last run" }]} />
       </div>
       {!shown.length && <p class="t3">No task matches.</p>}
@@ -205,17 +210,17 @@ function Yours({ l, projects, onEdit, onErr }: { l: ScheduledList; projects: Pro
             <span class="btns sched-btns">
               <Button size="sm" disabled={running.has(t.name) || !!t.error} onClick={() => act(() => runTask(t.name))}>Run now</Button>
               <Button size="sm" variant="quiet" disabled={!!t.error} onClick={() => act(() => setSchedule(t.name, !t.enabled))}>{t.enabled ? "Pause" : "Resume"}</Button>
-              <Button size="sm" variant="quiet" onClick={() => onEdit(fromTask(t))}>Edit</Button>
+              {t.task ? <Button size="sm" variant="quiet" onClick={() => onEdit(fromTask({ ...t, task: t.task! }))}>Edit</Button> : <a class="t3" href="#/workflows">edit the workflow</a>}
               <Button size="sm" variant="quiet" onClick={() => setOpen(open === t.name ? "" : t.name)} aria-expanded={open === t.name}>{open === t.name ? "Close" : "History"}</Button>
             </span>
           </div>
-          <p class="hint sched-prompt">{t.task.prompt}</p>
-          <p class="t3">{t.dir ? projectOf(projects ?? { projects: [], default: "" } as ProjectList, t.dir) : "default project"}{t.task.agent ? " · " + t.task.agent : ""}{t.task.model ? " · " + t.task.model : ""}{t.task.template ? " · from " + t.task.template : ""}</p>
+          <p class="hint sched-prompt">{what(t)}</p>
+          {t.task && <p class="t3">{t.dir ? projectOf(projects ?? { projects: [], default: "" } as ProjectList, t.dir) : "default project"}{t.task.agent ? " · " + t.task.agent : ""}{t.task.model ? " · " + t.task.model : ""}{t.task.template ? " · from " + t.task.template : ""}</p>}
           {t.error && <Notice variant="danger">{t.error}</Notice>}
           {open === t.name && (
             <>
               <History name={t.name} />
-              <span class="btns"><Button size="sm" variant="quiet" onClick={() => confirm(`Delete ${t.name}? Its runs stay on disk.`) && act(() => removeTask(t.name))}>Delete task</Button></span>
+              <span class="btns"><Button size="sm" variant="quiet" onClick={() => confirm(`Delete ${t.name}? Its runs stay on disk.`) && act(() => removeTask(t.name))}>Delete</Button></span>
             </>
           )}
         </div>
@@ -224,7 +229,7 @@ function Yours({ l, projects, onEdit, onErr }: { l: ScheduledList; projects: Pro
   );
 }
 
-function Templates({ l, onUse }: { l: ScheduledList; onUse: (t: Template) => void }) {
+function Templates({ l, onUse, onRun }: { l: CronList; onUse: (t: Template) => void; onRun: (t: Template) => void }) {
   const [q, setQ] = useState("");
   const ql = q.toLowerCase();
   const shown = l.templates.filter((t) => !ql || (t.title + " " + t.description).toLowerCase().includes(ql));
@@ -239,7 +244,10 @@ function Templates({ l, onUse }: { l: ScheduledList; onUse: (t: Template) => voi
             <strong>{t.title}</strong>
             <p class="hint">{t.description}</p>
             <span class="t3">{words(t.when, t.event)}</span>
-            <span class="btns"><Button size="sm" onClick={() => onUse(t)}>Use template</Button></span>
+            <span class="btns">
+              <Button size="sm" onClick={() => onUse(t)}>Use template</Button>
+              <Button size="sm" variant="quiet" onClick={() => onRun(t)}>Run once</Button>
+            </span>
           </div>
         ))}
       </div>
@@ -247,76 +255,37 @@ function Templates({ l, onUse }: { l: ScheduledList; onUse: (t: Template) => voi
   );
 }
 
-// WorkflowSchedules is every schedule (tasks included) as the workflows know them: turn one on
-// or off and read the runs it started.
-function WorkflowSchedules() {
-  const [l, setL] = useState<Schedule[] | null>(null);
-  const [open, setOpen] = useState("");
-  const [err, setErr] = useState("");
-  const reload = () => loadSchedules().then((r) => setL(r.schedules)).catch((e) => setErr(msg(e)));
-  useEffect(() => {
-    reload();
-    return watch("workflows", reload);
-  }, []);
-  if (!l) return err ? <Notice variant="danger">{err}</Notice> : <Skeleton shape="list" label="Reading the schedules" />;
-  if (!l.length) return <EmptyState className="card" compact title="No schedules yet" description={<>A schedule starts a workflow on a cron line, a webhook, a GitHub event or a file change: <code>smithy schedule add nightly --workflow repo-health --cron "0 9 * * 1-5"</code>.</>} />;
-  return (
-    <>
-      {err && <Notice variant="danger">{err}</Notice>}
-      {l.map((s) => (
-        <div class="card sched-task">
-          <div class="sched-head">
-            <strong>{s.name}</strong>
-            <span class={state(s) === "error" ? "err" : "t3"}>{state(s)}</span>
-            <code>{trigger(s)}</code>
-            <a class="t3" href="#/workflows">→ {s.workflow}</a>
-            {s.next && <span class="t3">next {when(s.next)}</span>}
-            <span class="btns sched-btns">
-              <Button size="sm" disabled={!!s.error} onClick={() => setSchedule(s.name, !s.enabled).catch((e) => setErr(msg(e)))}>{s.enabled ? "Turn off" : "Turn on"}</Button>
-              <Button variant="quiet" size="sm" onClick={() => setOpen(open === s.name ? "" : s.name)} aria-expanded={open === s.name}>{open === s.name ? "Close" : "History"}</Button>
-            </span>
-          </div>
-          {s.error && <Notice variant="danger">{s.error}</Notice>}
-          {s.changed && <p class="hint">Its file or its workflow changed since it was turned on; turn it on again to let it fire.</p>}
-          {open === s.name && <History name={s.name} />}
-        </div>
-      ))}
-    </>
-  );
-}
-
-// Scheduled is the scheduled tasks (a prompt that opens a session on its schedule), the
-// template gallery and every workflow schedule.
-export default function Scheduled() {
-  const [l, setL] = useState<ScheduledList | null>(null);
+// Cron is every cron entry (a prompt or a workflow on a trigger) and the template gallery.
+export default function Cron() {
+  const [l, setL] = useState<CronList | null>(null);
   const [tab, setTab] = useState("yours");
   const [form, setForm] = useState<Form | null>(null);
   const [projects, setProjects] = useState<ProjectList | null>(null);
   const [err, setErr] = useState("");
-  const reload = () => loadScheduled().then(setL).catch((e) => setErr(msg(e)));
+  const reload = () => loadCron().then(setL).catch((e) => setErr(msg(e)));
   useEffect(() => {
     reload();
     loadProjects().then(setProjects).catch(() => {});
     return watch("workflows", reload);
   }, []);
   const def = projects?.default ?? "";
-  if (!l) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading the scheduled tasks" />;
-  const on = l.tasks.filter((t) => t.enabled).length;
+  if (!l) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading cron" />;
+  const on = l.cron.filter((t) => t.enabled).length;
   return (
-    <section class="page" aria-label="Scheduled">
+    <section class="page" aria-label="Cron">
       <header class="sched-top">
         <div>
-          <h2>Scheduled</h2>
-          <p>{l.tasks.length ? `${on} of ${l.tasks.length} tasks on${l.running.length ? `, ${l.running.length} running` : ""}.` : "Prompts that run on their own."}</p>
+          <h2>Cron</h2>
+          <p>{l.cron.length ? `${on} of ${l.cron.length} on${l.running.length ? `, ${l.running.length} running` : ""}.` : "Workflows and prompts that run on their own."}</p>
         </div>
-        <Button variant="primary" onClick={() => setForm(fromTemplate({ id: "", title: "", description: "", prompt: "", when: { kind: "daily", at: "09:00" } }, def))}>New task</Button>
+        <Button variant="primary" onClick={() => setForm(fromTemplate({ id: "", title: "", description: "", prompt: "", when: { kind: "daily", at: "09:00" } }, def))}>New prompt</Button>
       </header>
       <SegmentedControl ariaLabel="Show" value={tab} onValueChange={setTab} size="sm"
-        options={[{ value: "yours", label: `Yours${l.tasks.length ? " " + l.tasks.length : ""}` }, { value: "templates", label: "Templates" }, { value: "schedules", label: "Workflow schedules" }]} />
+        options={[{ value: "yours", label: `Yours${l.cron.length ? " " + l.cron.length : ""}` }, { value: "templates", label: "Templates" }]} />
       {err && <Notice variant="danger">{err}</Notice>}
       {tab === "yours" && <Yours l={l} projects={projects} onEdit={setForm} onErr={setErr} />}
-      {tab === "templates" && <Templates l={l} onUse={(t) => setForm(fromTemplate(t, def))} />}
-      {tab === "schedules" && <WorkflowSchedules />}
+      {tab === "templates" && <Templates l={l} onUse={(t) => setForm(fromTemplate(t, def))}
+        onRun={(t) => runNow({ workflow: t.id, dir: def }).then((r) => r.session && navigate(href({ name: "session", id: r.session })), (e) => setErr(msg(e)))} />}
       {form && <TaskForm form={form} projects={projects} onClose={() => setForm(null)} onSaved={() => { setForm(null); setTab("yours"); reload(); }} />}
     </section>
   );
