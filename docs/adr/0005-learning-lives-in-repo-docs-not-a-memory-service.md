@@ -1,6 +1,7 @@
 # 0005 · Learning lives in repo docs, not a memory service
 
-- Status: proposed
+- Status: proposed; narrowed by [0017](0017-memory-mode-for-facts-and-preferences.md) (rules stay
+  here; personal and cross-repo facts go to memory mode)
 - Date: 2026-11-19
 
 ## Context and Problem Statement

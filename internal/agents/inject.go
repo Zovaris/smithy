@@ -367,6 +367,10 @@ func KitChoice() (mcp bool, skills []string) {
 // guard before every Bash call ("" when the guard is off); nil in the skills build.
 var KitGuard func(exe string) string
 
+// KitMemory is the smithy memory block for a run in cwd (docs/adr/0017), appended to the
+// system prompt with the smithy MCP server; the harness build sets it, "" means none.
+var KitMemory func(cwd string) string
+
 // RunKit is the injection for one run (kit.mcp, kit.skills): KitMCP as the "smithy" MCP server, told the run's warden
 // card (SMITHY_MCP_CARD), the daemon session's bus key (SMITHY_SESSION_KEY) and, for a --readonly run, to expose read-only tools. nil when there is
 // no kit or for a custom AGENT_CMD.
@@ -438,7 +442,15 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 	}
 	k := Kit{Skills: dirs, MCP: servers}
 	if useMCP {
+		env["SMITHY_MEMORY_AGENT"] = Kind(cli)
 		k.MCP["smithy"] = MCPServer{Command: KitMCP[0], Args: args, Env: env}
+		if KitMemory != nil {
+			cwd := o.Cwd
+			if cwd == "" {
+				cwd, _ = os.Getwd()
+			}
+			k.SystemPrompt = KitMemory(cwd)
+		}
 	}
 	k.Settings = guard
 	in, err := Inject(cli, k, dir, PoolGetenv(o, getenv))

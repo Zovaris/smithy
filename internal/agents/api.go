@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -29,6 +30,52 @@ var APIProvider func(name, key, baseURL string) (apiloop.Provider, error)
 // CodeMode adds run_code (a sandboxed JS program over the tools) to the loop's tools; the harness
 // build sets it. withCodeMode applies it only when agent.code_mode is on and there are tools.
 var CodeMode func(apiloop.Tools) apiloop.Tools
+
+// APIMemory is smithy memory's tools for an API run in cwd (memory_search only when readonly);
+// the harness build sets it, nil or a nil result means none.
+var APIMemory func(cwd string, readonly bool) apiloop.Tools
+
+// withMemory adds the memory tools to an API run's tools.
+func withMemory(t apiloop.Tools, cwd string, readonly bool) apiloop.Tools {
+	if t == nil || APIMemory == nil {
+		return t
+	}
+	if m := APIMemory(cwd, readonly); m != nil {
+		return joined{t, m}
+	}
+	return t
+}
+
+// MemoryBlock is the memory block for a run in cwd ("" without KitMemory).
+func MemoryBlock(cwd string) string {
+	if KitMemory == nil {
+		return ""
+	}
+	return KitMemory(cwd)
+}
+
+// joined offers a's tools then b's; a call goes to the set that has the tool.
+type joined struct{ a, b apiloop.Tools }
+
+func (j joined) Specs() []apiloop.ToolSpec { return append(j.a.Specs(), j.b.Specs()...) }
+
+func (j joined) has(name string) bool {
+	return slices.ContainsFunc(j.b.Specs(), func(s apiloop.ToolSpec) bool { return s.Name == name })
+}
+
+func (j joined) Permit(c apiloop.ToolCall) (bool, string) {
+	if j.has(c.Name) {
+		return j.b.Permit(c)
+	}
+	return j.a.Permit(c)
+}
+
+func (j joined) Call(ctx context.Context, c apiloop.ToolCall) (string, error) {
+	if j.has(c.Name) {
+		return j.b.Call(ctx, c)
+	}
+	return j.a.Call(ctx, c)
+}
 
 func withCodeMode(tools apiloop.Tools, on bool) apiloop.Tools {
 	if tools == nil || !on || CodeMode == nil {
@@ -152,8 +199,8 @@ func runAPI(o Options, cli string) int {
 		return 1
 	}
 	defer set.Close()
-	loopTools := withCodeMode(set, config.Get("agent.code_mode", "false") == "true")
-	res, err := apiloop.Run(ctx, p, apiloop.Request{Model: model, Messages: []apiloop.Message{apiloop.UserText(strings.TrimSpace(string(prompt)))}},
+	loopTools := withCodeMode(withMemory(set, o.Cwd, o.ReadOnly), config.Get("agent.code_mode", "false") == "true")
+	res, err := apiloop.Run(ctx, p, apiloop.Request{Model: model, System: MemoryBlock(o.Cwd), Messages: []apiloop.Message{apiloop.UserText(strings.TrimSpace(string(prompt)))}},
 		loopTools, apiSink{out: out, item: item, log: o.Log}, apiloop.Options{Provider: name})
 	fmt.Fprintln(out)
 	rc := 0

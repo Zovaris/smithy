@@ -1,4 +1,4 @@
-// Package live is the daemon's live channel (ADR 0017): one WebSocket per client carrying any
+// Package live is the daemon's live channel (ADR 0018): one WebSocket per client carrying any
 // number of topics. Each topic numbers its events (seq) and keeps the last Keep of them so a client
 // that reconnects with since=<seq> and the same epoch gets what it missed; one that is too far
 // behind, or from before a restart, gets a snapshot instead.
