@@ -1,5 +1,6 @@
 import { Button } from "@zovaris/sephiro/button";
 import { Collapsible } from "@zovaris/sephiro/collapsible";
+import { CopyButton } from "@zovaris/sephiro/copy-button";
 import { EmptyState } from "@zovaris/sephiro/empty-state";
 import { Input } from "@zovaris/sephiro/input";
 import { Notice } from "@zovaris/sephiro/notice";
@@ -7,6 +8,7 @@ import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { Textarea } from "@zovaris/sephiro/textarea";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/collapsible.css";
+import "@zovaris/sephiro/css/copy-button.css";
 import "@zovaris/sephiro/css/empty-state.css";
 import "@zovaris/sephiro/css/input.css";
 import "@zovaris/sephiro/css/notice.css";
@@ -16,7 +18,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useLive, watch } from "../lib/live";
 import { href } from "../lib/router";
 import { navigate } from "wouter-preact/use-hash-location";
-import { loadWorkflow, loadWorkflows, runNow, ms, opensSession, result, runWorkflow, saveWorkflow, summary, validateWorkflow, type RunRecord, type Step, type StepResult, type WorkflowDetail, type WorkflowList } from "../lib/workflows";
+import { addExamples, loadWorkflow, loadWorkflows, runNow, ms, opensSession, result, runWorkflow, saveWorkflow, summary, validateWorkflow, type RunRecord, type Step, type StepResult, type WorkflowDetail, type WorkflowList } from "../lib/workflows";
 import { Skeleton } from "../components/skeleton";
 
 const when = (t?: string) => (t ? new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -119,6 +121,7 @@ export default function Workflows() {
             setSave("");
             if (r.session) navigate(href({ name: "session", id: r.session }));
           })}>{save.trim() ? "Save and run" : "Run"}</Button>
+          {!prompt.trim() && <span class="t3 small">Write a prompt to run.</span>}
         </span>
       </div>
       {!!notes.length && (
@@ -133,9 +136,9 @@ export default function Workflows() {
         </div>
       )}
       {!l.workflows.length && (
-        <EmptyState className="card" compact title="No workflows yet" description={<>
-          A workflow is a JSON file in <code>~/.smithy/workflows</code>: steps that run commands, ask an agent or you, branch, loop and notify. Run it here; cron runs it on time, a webhook, a GitHub event or a file change. <code>smithy workflow example</code> adds three.
-        </>} />
+        <EmptyState className="card" compact title="No saved workflows" description={<>
+          Saved workflows are steps that run commands, ask an agent or you, branch, loop and notify. Start from the examples, or from a terminal: <code>smithy workflow example</code><CopyButton variant="ghost" size="sm" text="smithy workflow example" label="Copy smithy workflow example" />
+        </>} action={<Button variant="primary" size="sm" onClick={() => act(async () => { await addExamples(); })}>Add example workflows</Button>} />
       )}
       {l.workflows.map((w) => {
         const running = l.running.includes(w.name);
