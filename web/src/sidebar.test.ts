@@ -14,10 +14,30 @@ describe("sidebar layout", () => {
     expect(at("{newBtn}")).toBeLessThan(at("{pages}"));
     expect(at("{pages}")).toBeLessThan(at("{list}"));
   });
-  it("compact: a 48px icon rail with labelled links beside the session list", () => {
-    expect(app).toMatch(/\.side\.compact \{[^}]*grid-template-columns: 48px/);
-    expect(main).toContain('aria-label={p.label}');
-    expect(main).toContain('title={p.label');
+  it("compact: a 76px rail whose links show their labels, grouped, beside the session list", () => {
+    expect(app).toMatch(/\.side\.compact \{[^}]*grid-template-columns: 76px/);
+    expect(app).not.toMatch(/\.compact \.nav \.nl \{[^}]*clip-path/);
+    expect(main).toContain('<span class="nl">{i.label}</span>');
+    expect(main).toContain('role="group" aria-label={g.label}');
+  });
+  it("phone: a bottom tab bar with labels, hidden at desktop widths", () => {
+    expect(main).toContain('<nav class="tabbar" aria-label="Pages">');
+    expect(rule(".tabbar")).toContain("display: grid");
+    expect(app).toContain("  .tabbar { display: none; }");
+  });
+});
+
+describe("header", () => {
+  it("leaves the build out of the page header: it lives in Settings", () => {
+    expect(main).not.toContain("brandline");
+    expect(main).not.toContain("headerLine");
+  });
+  it("labels the diff chip and the Skills button on a phone", () => {
+    expect(main).toContain('<span class="dl">changes</span>');
+    expect(app).toContain('.pill[aria-haspopup="listbox"] .hide-s { display: inline; }');
+  });
+  it("shows the side panel only in a session", () => {
+    expect(main).toContain("const rail = !!s;");
   });
   it("scrolls only the session list", () => {
     expect(rule(".side")).toContain("overflow: hidden");

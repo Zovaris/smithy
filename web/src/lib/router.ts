@@ -1,20 +1,49 @@
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 
 // A view is what the center column shows: a session's conversation, the new-session page, or one
-// of the overview pages (agents, board, decisions, setup, bench, memory).
-export type Page = "agents" | "board" | "decisions" | "setup" | "bench" | "workflows" | "cron" | "memory";
+// of the overview pages.
+export type Page = "usage" | "board" | "decisions" | "setup" | "bench" | "workflows" | "cron" | "memory";
 export type View = { name: "session"; id: string } | { name: "new" } | { name: Page };
 
-export const PAGES: { id: Page; label: string; key: string }[] = [
-  { id: "decisions", label: "Decisions", key: "2" },
-  { id: "agents", label: "Agents", key: "3" },
-  { id: "board", label: "Board", key: "4" },
-  { id: "bench", label: "Bench", key: "5" },
-  { id: "setup", label: "Settings", key: "6" },
-  { id: "workflows", label: "Workflows", key: "7" },
-  { id: "cron", label: "Cron", key: "8" },
-  { id: "memory", label: "Memory", key: "9" },
+// PAGES is every routed page and its title.
+export const PAGES: { id: Page; label: string }[] = [
+  { id: "decisions", label: "Decisions" },
+  { id: "board", label: "Board" },
+  { id: "usage", label: "Usage" },
+  { id: "bench", label: "Bench" },
+  { id: "workflows", label: "Workflows" },
+  { id: "cron", label: "Cron" },
+  { id: "memory", label: "Memory" },
+  { id: "setup", label: "Settings" },
 ];
+
+// AUTOMATIONS is where the Automations item goes until Workflows and Cron share one page.
+export const AUTOMATIONS: Page = "workflows";
+
+// The navigation the web and the TUI share (docs/GLOSSARY.md): the same labels, order and groups;
+// key is the web's Alt+<key> jump.
+export type NavId = "sessions" | "decisions" | "board" | "usage" | "bench" | "automations" | "memory" | "settings";
+export type NavItem = { id: NavId; label: string; view: View; key: string };
+const item = (id: NavId, label: string, view: View): Omit<NavItem, "key"> => ({ id, label, view });
+const groups: { label: string; items: Omit<NavItem, "key">[] }[] = [
+  { label: "Work", items: [item("sessions", "Sessions", { name: "new" }), item("decisions", "Decisions", { name: "decisions" }), item("board", "Board", { name: "board" })] },
+  { label: "Watch", items: [item("usage", "Usage", { name: "usage" }), item("bench", "Bench", { name: "bench" })] },
+  { label: "Automate", items: [item("automations", "Automations", { name: AUTOMATIONS }), item("memory", "Memory", { name: "memory" })] },
+  { label: "Configure", items: [item("settings", "Settings", { name: "setup" })] },
+];
+let n = 0;
+export const GROUPS: { label: string; items: NavItem[] }[] = groups.map((g) => ({ label: g.label, items: g.items.map((i) => ({ ...i, key: String(++n) })) }));
+export const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
+
+// navActive says whether a nav item is the one the view belongs to: Sessions holds a session and
+// New session, Automations holds Workflows and Cron.
+export function navActive(i: NavItem, v: View): boolean {
+  if (i.id === "sessions") return v.name === "new" || v.name === "session";
+  if (i.id === "automations") return v.name === "workflows" || v.name === "cron";
+  return i.view.name === v.name;
+}
+
+const ALIAS: Record<string, Page> = { settings: "setup", agents: "usage", automations: AUTOMATIONS };
 
 // Old links (#/sessions?s=<id>) keep working.
 export function route(hash: string): View {
@@ -26,7 +55,7 @@ export function route(hash: string): View {
     const s = new URLSearchParams(h.split("?")[1] ?? "").get("s");
     return s ? { name: "session", id: s } : { name: "new" };
   }
-  const p = PAGES.find((x) => x.id === (name == "settings" ? "setup" : name));
+  const p = PAGES.find((x) => x.id === (ALIAS[name] ?? name));
   return p ? { name: p.id } : { name: "new" };
 }
 

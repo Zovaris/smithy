@@ -1,6 +1,6 @@
 // What the web needs to do what the TUI does: the effort and model rules, what a composer line
 // means (`!cmd`, a smithy command, or a message), images in a message, typed settings and the
-// header line.
+// version line.
 import { ACTIONS, type Cmd } from "./commands";
 
 // Which agents take an effort and the levels (new session and the session picker) come from the
@@ -64,10 +64,7 @@ export function controlOf(r: SettingRow): Control {
   return "text";
 }
 
-export function headerLine(version: string, dir: string): string {
-  const v = version ? " " + version.replace(/^(?=\d)/, "v") : "";
-  const p = dir.split("/").filter(Boolean).pop() ?? "";
-  return "◆ smithy" + v + (p ? " · " + p : "");
-}
+// versionLine is the build Settings shows: smithy and the daemon's version.
+export const versionLine = (version: string) => "smithy" + (version ? " " + version.replace(/^(?=\d)/, "v") : "");
 
 export const clock = (d: Date) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
