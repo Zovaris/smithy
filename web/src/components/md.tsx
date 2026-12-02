@@ -29,7 +29,7 @@ export function blocks(src: string): Block[] {
     if (l.startsWith("```")) {
       const body: string[] = [];
       for (i++; i < ls.length && !ls[i].startsWith("```"); i++) body.push(ls[i]);
-      out.push({ t: "pre", lines: body, run: / run$/.test(l) || undefined });
+      out.push({ t: "pre", lines: body, run: l.endsWith(" run") || undefined });
       continue;
     }
     if (!l.trim()) continue;
