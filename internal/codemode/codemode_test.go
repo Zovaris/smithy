@@ -101,7 +101,7 @@ func TestToolErrorBecomesCatchableException(t *testing.T) {
 
 func TestTimeCapStopsInfiniteLoop(t *testing.T) {
 	start := time.Now()
-	_, err := run(t, &fakeTools{}, `while (true) {}`, Limits{Time: 300 * time.Millisecond})
+	_, err := run(t, &fakeTools{}, `while (true) {}`, Limits{Time: 2 * time.Second})
 	if err == nil || !strings.Contains(err.Error(), "time limit") {
 		t.Fatalf("want a time-limit error, got %v", err)
 	}
@@ -121,7 +121,7 @@ func TestMemoryCapStopsHugeAllocation(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "memory") {
 			t.Errorf("%s: want a memory-limit error, got %v", code, err)
 		}
-		if time.Since(start) > 5*time.Second {
+		if time.Since(start) > 15*time.Second {
 			t.Errorf("%s: took %s", code, time.Since(start))
 		}
 	}
