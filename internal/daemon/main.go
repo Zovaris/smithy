@@ -337,6 +337,7 @@ func foreground(o runOpts) int {
 			}
 			api.ServeState = func() any { return sv.Heartbeat() }
 			hs := &http.Server{Handler: api.Handler(), ReadHeaderTimeout: 10 * time.Second}
+			hs.RegisterOnShutdown(api.Hub().Close)
 			go func() { _ = hs.Serve(ln) }()
 			var rs *http.Server
 			if addr := config.Get("daemon.listen", ""); addr != "" && o.writeInfo {
