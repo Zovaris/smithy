@@ -276,7 +276,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .page .sph-task-board__column { min-width: 176px; }
 .card.pad .top2 { display: flex; gap: 8px; align-items: center; }
 .splash { width: 100%; height: 160px; color: var(--t-ember); }
-.splash-anvil .mark, .splash-anvil svg { width: 40px; height: 40px; color: var(--t-ember); }
+.splash-mark .mark, .splash-mark svg { width: 40px; height: 40px; color: var(--t-ember); }
 .rail .sub { font-size: 11px; font-weight: 500; color: var(--t-text-3); padding: 8px 12px 0; }
 .rail .row2[aria-current="page"] { background: var(--t-raised); }
 .rail .tt1 { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

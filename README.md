@@ -182,7 +182,7 @@ from your phone.
 
 | First run | Working session |
 |---|---|
-| ![Welcome screen](docs/demo/welcome-anvil-steel.png) | ![Chat with a pending decision](docs/demo/header-steel-1280-running.png) |
+| ![Welcome screen](docs/demo/welcome-flame-steel.png) | ![Chat with a pending decision](docs/demo/header-steel-1280-running.png) |
 | **Palette (`ctrl+k`)** | **Same session on the web** |
 | ![Command palette](docs/demo/modal-steel-palette.png) | ![Web view](docs/demo/web-session-1440.png) |
 

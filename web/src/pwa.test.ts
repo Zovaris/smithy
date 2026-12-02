@@ -54,18 +54,26 @@ describe("manifest and metadata", () => {
 import favicon from "../public/favicon.svg?raw";
 import icons from "./components/icons.tsx?raw";
 
-describe("anvil mark", () => {
-  it("is the flat anvil in the app and the favicon, on whole-pixel grids", () => {
-    const d24 = icons.match(/Anvil = [\s\S]*?d="([^"]+)"/)?.[1] ?? "";
+describe("flame mark", () => {
+  it("is one flame shape with one tongue cut out, in the app and the favicon", () => {
+    const d24 = icons.match(/Flame = [\s\S]*?d="([^"]+)"/)?.[1] ?? "";
     const d16 = favicon.match(/<path d="([^"]+)"/)?.[1] ?? "";
-    for (const [d, max] of [[d24, 24], [d16, 16]] as const) {
-      expect(d.startsWith("M1 ")).toBe(true);
-      const nums = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
-      expect(nums.every((n) => Number.isInteger(n) && n >= 0 && n <= max)).toBe(true);
+    for (const d of [d24, d16]) {
+      expect(d.match(/M/g)?.length).toBe(2);
+      expect(d).not.toMatch(/[Aa]/);
     }
+    expect(icons).toContain('fill-rule="evenodd"');
+  });
+  it("fills the favicon box edge to edge with no tile behind it", () => {
     expect(favicon).toContain('viewBox="0 0 16 16"');
+    expect(favicon).not.toContain("<rect");
+    expect(favicon).toMatch(/prefers-color-scheme: ?dark/);
+    const nums = (favicon.match(/<path d="([^"]+)"/)?.[1] ?? "").match(/-?\d+(\.\d+)?/g)!.map(Number);
+    const ys = nums.filter((_, i) => i % 2 === 1);
+    expect(Math.min(...ys)).toBe(0);
+    expect(Math.max(...ys)).toBe(16);
   });
   it("makes returning browsers fetch the new icons", () => {
-    expect(sw).toMatch(/const CACHE = "smithy-shell-v[2-9]/);
+    expect(sw).toMatch(/const CACHE = "smithy-shell-v[3-9]/);
   });
 });

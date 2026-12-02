@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"image/color"
 	"math/rand/v2"
 	"strings"
 
@@ -27,64 +28,56 @@ const (
 	gravity   = 55.0
 )
 
-// anvilBig is the 30×14-pixel anvil (7 text rows of half blocks): three rows of headroom for
-// sparks, a flat face that ends in a pointed horn on the left and a square heel on the right, a
-// narrow waist and a wide base on two feet.
-var anvilBig = []string{
+// flameBig is the 30×14-pixel forge flame (7 text rows of half blocks): two rows of headroom for
+// embers, a teardrop body with a side lick on the left, and one inner tongue (+) drawn bright.
+var flameBig = []string{
 	"                              ",
 	"                              ",
-	"                              ",
-	"    ######################    ",
-	"##########################    ",
-	"    ######################    ",
-	"         ###############      ",
-	"            #########         ",
-	"             #######          ",
-	"             #######          ",
-	"           ###########        ",
-	"        #################     ",
-	"       ###################    ",
-	"       #######     #######    ",
+	"               #              ",
+	"              ##              ",
+	"             ###              ",
+	"            #####             ",
+	"        #   #####             ",
+	"        ## #######            ",
+	"       ###########            ",
+	"       #####++####            ",
+	"       ####++++###            ",
+	"       ####++++###            ",
+	"        ###++++##             ",
+	"          #####               ",
 }
 
-// sprite is the header anvil in pixels (two per text row) and where sparks fly from.
+// Sprite is the header flame in pixels (two per text row) and where embers fly from.
 type Sprite struct {
 	mask  []string
-	FaceY int // first face row
+	FaceY int // the flame tip's row, where embers start
 	hitX  float64
 }
 
-var BigPlate = Sprite{anvilBig, 3, 16}
+var BigPlate = Sprite{flameBig, 2, 15}
 
 func (s Sprite) W() int { return len(s.mask[0]) }
 func (s Sprite) H() int { return len(s.mask) }
 
 func (s Sprite) On(x, y int) bool {
-	return y >= 0 && y < s.H() && x >= 0 && x < s.W() && s.mask[y][x] == '#'
+	return y >= 0 && y < s.H() && x >= 0 && x < s.W() && s.mask[y][x] != ' '
 }
 
-// shade is the steel lightness of an anvil pixel: lit from the top left, a bright face, a
-// highlight on every top edge and darker flanks.
-func (s Sprite) Shade(x, y int) float64 {
-	v := 0.5 - 0.04*float64(y-s.FaceY) - 0.2*float64(x)/float64(s.W())
-	switch {
-	case y == s.FaceY:
-		v = 0.97 - 0.12*float64(x)/float64(s.W())
-	case y <= s.FaceY+2:
-		v = 0.78 - 0.12*float64(y-s.FaceY) - 0.15*float64(x)/float64(s.W())
-	case !s.On(x, y-1):
-		v += 0.28
-	case !s.On(x-1, y):
-		v += 0.12
-	case !s.On(x+1, y) || !s.On(x, y+1):
-		v -= 0.15
+// Hot is a pixel of the inner tongue.
+func (s Sprite) Hot(x, y int) bool { return s.On(x, y) && s.mask[y][x] == '+' }
+
+// Tone is a flame pixel's color: the accent, the tongue in the strong text tone so it stays clear
+// with 16 colours too.
+func (s Sprite) Tone(t Theme, x, y int) color.Color {
+	if s.Hot(x, y) {
+		return t.Strong
 	}
-	return min(1, max(0, v))
+	return t.Accent
 }
 
 type Spark struct{ X, Y, vx, vy, Age, Life float64 }
 
-// fx is the header's motion: ember sparks off the plate and the name's shimmer.
+// fx is the header's motion: embers off the flame and the name's shimmer.
 type fx struct {
 	rng     *rand.Rand
 	Sparks  []Spark
@@ -99,7 +92,7 @@ func NewFX(seed uint64) *fx {
 	return &fx{rng: rand.New(rand.NewPCG(seed, seed^0x5eed))}
 }
 
-// strike throws n sparks up from the plate's floor and starts a shimmer pass over the name.
+// strike throws n embers up from the flame's tip and starts a shimmer pass over the name.
 func (f *fx) Strike(s Sprite, n, nameW int) {
 	f.maxW, f.maxH = float64(s.W()), float64(s.H())
 	for i := 0; i < n; i++ {

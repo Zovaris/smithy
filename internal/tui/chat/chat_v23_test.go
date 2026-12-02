@@ -189,7 +189,7 @@ func TestHelpKeyOpensHelp(t *testing.T) {
 	}
 }
 
-func TestHeaderIsTheAnvilBand(t *testing.T) {
+func TestHeaderIsTheFlameBand(t *testing.T) {
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	lines := strings.Split(screen(m), "\n")

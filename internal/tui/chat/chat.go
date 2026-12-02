@@ -161,7 +161,7 @@ type chatView struct {
 	clock         func() time.Time   // the header clock; nil: time.Now
 	splashOn      bool               // play the entry animation at the first window size
 	shimmer       int                // motion frames left of the top-effort shimmer on the composer
-	still         bool               // reduced motion: the welcome field and anvil hold still
+	still         bool               // reduced motion: the welcome field and flame hold still
 	splash        []string           // the entry animation's frames left; nil once it ends
 	noise         []noise            // daemon events kept out of the transcript
 	dir           string             // the folder sessions start in and @ lists

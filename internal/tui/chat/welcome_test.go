@@ -135,7 +135,7 @@ func rgb(c interface{ RGBA() (r, g, b, a uint32) }) string {
 	return fmt.Sprintf("%d;%d;%d", r>>8, g>>8, b>>8)
 }
 
-func TestWelcomeShowsTheLitAnvilInEveryTheme(t *testing.T) {
+func TestWelcomeShowsTheLitFlameInEveryTheme(t *testing.T) {
 	for _, name := range kit.Themes {
 		m := litWelcome(name)
 		lit := false
@@ -145,21 +145,21 @@ func TestWelcomeShowsTheLitAnvilInEveryTheme(t *testing.T) {
 			}
 		}
 		if !lit {
-			t.Fatalf("%s: no lit anvil on the welcome's field", name)
+			t.Fatalf("%s: no lit flame on the welcome's field", name)
 		}
 	}
 }
 
-func TestSplashAndWelcomeShareTheAnvil(t *testing.T) {
+func TestSplashAndWelcomeShareTheFlame(t *testing.T) {
 	th := kit.NamedTheme("frost", true, colorprofile.TrueColor, true)
-	a := anvilField(th, anvilScene{s: kit.BigPlate, rise: 1, fade: 1}, 60, 20)
-	b := anvilField(th, anvilScene{s: kit.BigPlate, rise: 0, fade: 1}, 60, 20)
+	a := flameField(th, flameScene{s: kit.BigPlate, rise: 1, fade: 1}, 60, 20)
+	b := flameField(th, flameScene{s: kit.BigPlate, rise: 0, fade: 1}, 60, 20)
 	if strings.Join(a, "\n") == strings.Join(b, "\n") || !strings.Contains(strings.Join(a, ""), rgb(th.Strong)) {
-		t.Fatal("the shared renderer does not draw a lit anvil")
+		t.Fatal("the shared renderer does not draw a lit flame")
 	}
 }
 
-func TestWelcomeAnvilHoldsStillUnderReducedMotion(t *testing.T) {
+func TestWelcomeFlameHoldsStillUnderReducedMotion(t *testing.T) {
 	m := litWelcome("steel")
 	m.still = true
 	a := strings.Join(m.welcomeView(m.width, m.height), "\n")

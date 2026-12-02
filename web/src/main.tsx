@@ -7,7 +7,7 @@ import { api, currentServer, initAuth } from "./lib/auth";
 import { Composer } from "./features/chat/composer";
 import { Conversation } from "./features/chat/conversation";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
-import { Anvil, I } from "./components/icons";
+import { Flame, I } from "./components/icons";
 import { archiveSession, sendMessage, start, stopSession, useLive } from "./lib/live";
 import { telemetry, type Report } from "./lib/context";
 import { clock, headerLine } from "./lib/parity";
@@ -63,7 +63,7 @@ function Gate({ auth }: { auth: Auth }) {
   if (auth.state === "checking") return null;
   return (
     <div class="gate" role="alert">
-      <Suspense fallback={<Anvil />}><Splash /></Suspense>
+      <Suspense fallback={<Flame />}><Splash /></Suspense>
       {auth.state === "denied" ? (
         <><h2>Not signed in</h2><p class="t2">Run <code>smithy web</code> and open the link it prints.</p></>
       ) : (
@@ -99,7 +99,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
   const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<kbd>⌥N</kbd></a>;
   const pages = (
     <nav class="nav" aria-label="Pages">
-      {!sheet && compact && <span class="mark-top"><Anvil /></span>}
+      {!sheet && compact && <span class="mark-top"><Flame /></span>}
       {PAGES.map((p) => (
         <a href={"#/" + p.id} onClick={(e) => follow(e, { name: p.id } as View)} aria-current={cur === p.id ? "page" : undefined} aria-keyshortcuts={"Alt+" + p.key}
           aria-label={p.label} title={p.label + " (⌥" + p.key + ")"}>
@@ -134,7 +134,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
   );
   const head = (
     <div class="brand">
-      {!compact && <Anvil />}{compact ? "Sessions" : "smithy"}<span class="sp" />
+      {!compact && <Flame />}{compact ? "Sessions" : "smithy"}<span class="sp" />
       {sheet && <button class="icon s" aria-label="Close sessions" onClick={onClose}><I n="x" /></button>}
     </div>
   );
