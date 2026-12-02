@@ -44,6 +44,8 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `daemon.port` | `7477` | Port of `smithy daemon`'s API (harness build). This listener binds `127.0.0.1` only; `daemon.listen` adds a second one on a Tailscale address. |
 | `daemon.idle_exit` | `30m` | How long the background daemon bare `smithy` starts stays up with no clients (TUI, web, attach) and no running work before it exits on its own. A duration like `30m` or `2h`; `0` or `off`: never. |
 | `daemon.listen` | empty | This machine's Tailscale `ip:port` (100.64.0.0/10 or fd7a:115c:a1e0::/48, e.g. `100.x.y.z:7478`) the daemon also listens on for other machines. The listener is plain HTTP, so any other address is refused: off a tailnet, leave it empty and put a TLS proxy such as `tailscale serve` in front of the loopback port. Every request there needs a paired device's token (`smithy pair`); the daemon token and the Tailscale login header are refused. Empty: loopback only. |
+| `webhooks.github_forward` | empty | Comma list of `owner/repo` the daemon receives GitHub webhooks for through `gh webhook forward` (needs `gh extension install cli/gh-webhook` and the `github_webhook` secret). See [Webhooks](#webhooks). |
+| `webhooks.github_events` | `pull_request,pull_request_review,check_suite,check_run,status,issues,issue_comment` | The GitHub events `webhooks.github_forward` asks for. |
 | `daemon.allow` | empty | Comma list of Tailscale logins allowed through `tailscale serve` (the `Tailscale-User-Login` header). Empty: only the local token (`~/.smithy/daemon.token`). |
 | `guard.enabled` | `true` | The dangerous-command guard: a shell command matching `guard.block` (or the built-in list) asks the user; nothing else asks. Read from your user config only. |
 | `guard.block` | empty | Regexes the guard also blocks, added to its defaults (`smithy guard list`): a JSON list or one per line. |
@@ -121,6 +123,31 @@ The token goes only in the `Authorization` header to `api.github.com`, or to `ht
 when `GH_HOST` names a GitHub Enterprise host; it is never printed, logged or written to receipts.
 `smithy pr merge <pr> [--rebase|--merge|--squash]` merges through whichever mode is active, so
 skills don't need to call `gh pr merge` themselves.
+
+## Webhooks
+
+GitHub and Linear can tell the daemon about changes instead of the daemon asking. Each
+delivery is checked against a secret you set once, and then pushed to the live channel
+(ADR 0018) on `gh/<owner>/<repo>` or `linear/<team>`. It also makes the next tend check and link
+refresh happen right away.
+
+| Source | Endpoint | Secret (`smithy auth set …`) | Check |
+|---|---|---|---|
+| GitHub | `POST /v1/hooks/github` | `github_webhook` | `X-Hub-Signature-256` (HMAC-SHA256 of the body) |
+| Linear | `POST /v1/hooks/linear` | `linear_webhook` | `Linear-Signature` (hex HMAC-SHA256 of the body) and a `webhookTimestamp` under a minute old |
+
+Without a secret, the endpoint answers 404, and a bad signature gets 401.
+
+- **On a laptop**, set `webhooks.github_forward` and install the gh extension
+  (`gh extension install cli/gh-webhook`). The daemon then runs `gh webhook forward` for each
+  repo and restarts it if it stops. gh needs the secret on its command line, so other local
+  users can see it in the process list. Use a secret only for this.
+- **For Linear**, or GitHub without gh, point the webhook at a public URL that reaches the
+  daemon, for example `tailscale funnel`. Give it the same secret.
+
+While deliveries arrive (the last verified one under 6 hours old), polling becomes a slow
+safety net: tend checks PRs every 30 minutes instead of every 2, and session links refresh
+every 10 minutes. With no webhook set up, polling stays as it is.
 
 ## Hooks (all optional)
 
