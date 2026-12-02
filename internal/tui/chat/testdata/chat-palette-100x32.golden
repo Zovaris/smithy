@@ -19,14 +19,14 @@
          ↓  Jump to latest                                                               end  
          ✗  Quit                                                                      ctrl+c  
                                                                                               
-         Sessions                                                                             
-         ✓  TK-6  done                                                                        
-         ▪  TK-29  running                                                                    
-         ✗  TES-9  failed                                                                     477   
-                                                                                              
-   ┃     Settings                                                                             
-   ┃ A   ·  chat.mode  ‹ minimal ›  how much of each turn the transcript shows                
-   ┃     ·  daemon  http://127.0.0.1:7477                                                     
+         Go to                                                                                
+         →  Sessions  work · every session, running first                          /sessions  
+         →  Decisions  work · what waits on you                                   /decisions  
+         →  Board  work · the task files by status                                    /board  477   
+         →  Usage  watch · tokens and cost                                            /usage  
+   ┃     →  Bench  watch · opens in the web UI                                        /bench  
+   ┃ A   →  Automations  automate · workflows and cron                          /automations  
+   ┃     →  Memory  automate · what is remembered                                    /memory  
    ┃                                                                                            
         ↑↓ move   enter run   tab next group                                    25 results    
    enter send   shift+enter newline   ctrl+o mode   tab agents          minimal   ctrl+k palette    

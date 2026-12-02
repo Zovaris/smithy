@@ -462,7 +462,7 @@ func (m chatView) paletteBox(screen []string, w, h int) []string {
 		}
 		items = append(items, boxItem{glyph: it.glyph, color: it.color, label: it.label, hint: it.hint, key: it.key})
 	}
-	foot := spread("  "+keyHints(t, "↑↓", "move", "enter", "run", "tab", "next group"), t.Fg(t.Dim).Render(fmt.Sprintf("%d results", len(pal)))+"  ", bw-2)
+	foot := spread("  "+keyHints(t, "↑↓", "move", "enter", "run", "tab", "next group"), t.Fg(t.Dim).Render(fmt.Sprintf("%d result%s", len(pal), plural(len(pal))))+"  ", bw-2)
 	title := "Search actions, sessions, settings"
 	if m.picker != nil {
 		title = m.connectTitle()

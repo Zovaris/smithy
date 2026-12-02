@@ -3,6 +3,7 @@
 package chat
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -58,5 +59,45 @@ func TestSlashPopupShowsWholeDescriptionsWhenWide(t *testing.T) {
 	first := ansi.Strip(m.popupRows(items, popupWidth(m.width-2*m.pad()))[0])
 	if !strings.Contains(first, "start a new session; your next message opens it") {
 		t.Fatalf("popup cuts descriptions at 100 columns: %q", first)
+	}
+}
+
+func TestPaletteKeepsWaitingShortAndGoToNearTheTop(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	for i := range 12 {
+		m.pending = append(m.pending, api.Decision{ID: fmt.Sprintf("d-%d", i), Question: fmt.Sprintf("question %d", i)})
+	}
+	m.sessions = append(m.sessions, chatSession{id: "s-1", title: "a session"})
+	items := m.palItems()
+	waiting, goTo, sessions := 0, -1, -1
+	for i, it := range items {
+		switch it.group {
+		case "WAITING ON YOU":
+			waiting++
+		case "GO TO":
+			if goTo < 0 {
+				goTo = i
+			}
+		case "SESSIONS":
+			if sessions < 0 {
+				sessions = i
+			}
+		}
+	}
+	if waiting > 4 {
+		t.Fatalf("%d waiting rows: the rest belong behind /decisions", waiting)
+	}
+	if goTo < 0 || sessions < 0 || goTo > sessions {
+		t.Fatalf("Go to at %d, sessions at %d", goTo, sessions)
+	}
+	m.pal = palette{query: "question 7"}
+	it := m.palItems()
+	if len(it) != 1 {
+		t.Fatalf("a query still finds every waiting item: %d", len(it))
+	}
+	it[0].run(&m)
+	if m.overlay != overlayAsk || m.pending[0].Question != "question 7" {
+		t.Fatalf("picking a waiting item opens it: overlay %d first %q", m.overlay, m.pending[0].Question)
 	}
 }

@@ -201,7 +201,7 @@ func (m chatView) workflowsBox(screen []string, w, h int) []string {
 			case in.Last != nil:
 				g, col = t.G.Fail, t.Warn
 			}
-			hint := []string{fmt.Sprintf("%d steps", len(in.Steps))}
+			hint := []string{fmt.Sprintf("%d step%s", len(in.Steps), plural(len(in.Steps)))}
 			if len(in.Schedules) > 0 {
 				hint = append(hint, "schedules "+strings.Join(in.Schedules, ", "))
 			}
