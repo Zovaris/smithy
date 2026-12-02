@@ -1,0 +1,236 @@
+// Package live is the daemon's live channel (ADR 0017): one WebSocket per client carrying any
+// number of topics. Each topic numbers its events (seq) and keeps the last Keep of them so a client
+// that reconnects with since=<seq> and the same epoch gets what it missed; one that is too far
+// behind, or from before a restart, gets a snapshot instead.
+package live
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"sync"
+	"time"
+)
+
+// Keep is how many events a topic remembers for resume.
+const Keep = 1000
+
+// Queue is how many frames may wait for one client before it is dropped (it reconnects and resumes).
+const Queue = 256
+
+// Msg is the one envelope both directions use: a call {id, method, params}, its reply
+// {id, result | error}, or a pushed event {topic, seq, epoch, ts, data} (method "snapshot" when
+// data replaces the topic's state).
+type Msg struct {
+	ID     *int64          `json:"id,omitempty"`
+	Method string          `json:"method,omitempty"`
+	Params json.RawMessage `json:"params,omitempty"`
+	Result any             `json:"result,omitempty"`
+	Error  *Error          `json:"error,omitempty"`
+	Topic  string          `json:"topic,omitempty"`
+	Seq    int64           `json:"seq,omitempty"`
+	Epoch  string          `json:"epoch,omitempty"`
+	TS     int64           `json:"ts,omitempty"`
+	Data   json.RawMessage `json:"data,omitempty"`
+}
+
+// Error is a failed call.
+type Error struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+// Error codes, as in JSON-RPC 2.0.
+const (
+	CodeParse    = -32700
+	CodeInvalid  = -32600
+	CodeNoMethod = -32601
+	CodeParams   = -32602
+)
+
+// SubscribeParams is the params of "subscribe": since maps a topic to the last seq the client has.
+type SubscribeParams struct {
+	Topics []string         `json:"topics"`
+	Since  map[string]int64 `json:"since,omitempty"`
+	Epoch  string           `json:"epoch,omitempty"`
+}
+
+// SubscribeResult tells the client the epoch and, per topic, the seq it is now at.
+type SubscribeResult struct {
+	Epoch string           `json:"epoch"`
+	Seq   map[string]int64 `json:"seq"`
+}
+
+// UnsubscribeParams is the params of "unsubscribe".
+type UnsubscribeParams struct {
+	Topics []string `json:"topics"`
+}
+
+// Methods maps each method name to its params and result types; tools/gen-ts reads it.
+var Methods = map[string][2]any{
+	"subscribe":   {SubscribeParams{}, SubscribeResult{}},
+	"unsubscribe": {UnsubscribeParams{}, struct{}{}},
+	"ping":        {struct{}{}, struct{}{}},
+}
+
+// Snapshot returns a topic's current state for a client that cannot resume; ok false means the
+// topic has no state to send and the client should just reset.
+type Snapshot func(topic string) (data any, ok bool)
+
+// Hub fans events out to subscribers. The zero value is not usable; use NewHub.
+type Hub struct {
+	Epoch    string
+	Snapshot Snapshot
+	Now      func() time.Time
+
+	mu     sync.Mutex
+	topics map[string]*topic
+	stats  Stats
+}
+
+// Stats are counters for the measurement plan.
+type Stats struct {
+	Conns, Open, Resumes, Snapshots, Dropped, Published, Sent int64
+}
+
+type topic struct {
+	seq  int64
+	ring []Msg // up to Keep, oldest first
+	subs map[*sub]struct{}
+}
+
+type sub struct {
+	out  chan []byte
+	once sync.Once
+	gone chan struct{}
+}
+
+func (s *sub) drop() { s.once.Do(func() { close(s.gone) }) }
+
+// NewHub returns a hub with a fresh random epoch.
+func NewHub() *Hub {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return &Hub{Epoch: hex.EncodeToString(b), Now: time.Now, topics: map[string]*topic{}}
+}
+
+func (h *Hub) topic(name string) *topic {
+	t := h.topics[name]
+	if t == nil {
+		t = &topic{subs: map[*sub]struct{}{}}
+		h.topics[name] = t
+	}
+	return t
+}
+
+// Publish adds one event to topic and sends it to every subscriber; it never blocks on a client.
+func (h *Hub) Publish(name string, data any) int64 {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return 0
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	t := h.topic(name)
+	t.seq++
+	m := Msg{Topic: name, Seq: t.seq, Epoch: h.Epoch, TS: h.Now().UnixMilli(), Data: raw}
+	if len(t.ring) == Keep {
+		copy(t.ring, t.ring[1:])
+		t.ring = t.ring[:Keep-1]
+	}
+	t.ring = append(t.ring, m)
+	h.stats.Published++
+	b, _ := json.Marshal(m)
+	for s := range t.subs {
+		h.send(s, b)
+	}
+	return t.seq
+}
+
+// send queues b for s, dropping s when its queue is full. Called with h.mu held.
+func (h *Hub) send(s *sub, b []byte) {
+	select {
+	case <-s.gone:
+	case s.out <- b:
+		h.stats.Sent++
+	default:
+		h.stats.Dropped++
+		s.drop()
+	}
+}
+
+// Seq is the topic's last seq (0 when nothing was published).
+func (h *Hub) Seq(name string) int64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if t := h.topics[name]; t != nil {
+		return t.seq
+	}
+	return 0
+}
+
+// Stats returns a copy of the counters.
+func (h *Hub) Stats() Stats {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.stats
+}
+
+func (h *Hub) subscribe(s *sub, p SubscribeParams) SubscribeResult {
+	res := SubscribeResult{Epoch: h.Epoch, Seq: map[string]int64{}}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, name := range p.Topics {
+		t := h.topic(name)
+		if _, on := t.subs[s]; on {
+			res.Seq[name] = t.seq
+			continue
+		}
+		since, has := p.Since[name]
+		same := p.Epoch == h.Epoch || since == 0
+		switch {
+		case !has:
+		case same && since >= 0 && since >= t.seq:
+		case same && since >= 0 && len(t.ring) > 0 && since >= t.ring[0].Seq-1:
+			h.stats.Resumes++
+			for _, m := range t.ring {
+				if m.Seq > since {
+					b, _ := json.Marshal(m)
+					h.send(s, b)
+				}
+			}
+		default:
+			h.stats.Snapshots++
+			m := Msg{Topic: name, Method: "snapshot", Seq: t.seq, Epoch: h.Epoch, TS: h.Now().UnixMilli()}
+			if h.Snapshot != nil {
+				if d, ok := h.Snapshot(name); ok {
+					m.Data, _ = json.Marshal(d)
+				}
+			}
+			b, _ := json.Marshal(m)
+			h.send(s, b)
+		}
+		t.subs[s] = struct{}{}
+		res.Seq[name] = t.seq
+	}
+	return res
+}
+
+func (h *Hub) unsubscribe(s *sub, names []string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, name := range names {
+		if t := h.topics[name]; t != nil {
+			delete(t.subs, s)
+		}
+	}
+}
+
+func (h *Hub) leave(s *sub) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, t := range h.topics {
+		delete(t.subs, s)
+	}
+	h.stats.Open--
+}

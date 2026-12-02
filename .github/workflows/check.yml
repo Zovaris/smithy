@@ -79,6 +79,11 @@ jobs:
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
+      - name: Fuzz the live channel frames and calls (10s each)
+        if: steps.changes.outputs.code == 'true'
+        run: |
+          go test -run='^$' -fuzz=FuzzReadMessage -fuzztime=10s ./internal/wsframe
+          go test -run='^$' -fuzz=FuzzCall -fuzztime=10s ./internal/live
       - name: Go tests, skills build (race detector, coverage)
         if: steps.changes.outputs.code == 'true'
         env:

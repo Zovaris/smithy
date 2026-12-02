@@ -1,0 +1,276 @@
+package live
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Zovaris/smithy/internal/wsframe"
+)
+
+type client struct {
+	t  *testing.T
+	c  *wsframe.Conn
+	id int64
+}
+
+func dial(t *testing.T, srv *httptest.Server) *client {
+	t.Helper()
+	u, _ := url.Parse(strings.Replace(srv.URL, "http", "ws", 1))
+	c, err := wsframe.Dial(context.Background(), u, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
+	return &client{t: t, c: c}
+}
+
+func (c *client) call(method string, params any) {
+	c.t.Helper()
+	c.id++
+	p, _ := json.Marshal(params)
+	b, _ := json.Marshal(Msg{ID: &c.id, Method: method, Params: p})
+	if err := c.c.WriteText(b); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+func (c *client) next() Msg {
+	c.t.Helper()
+	b, err := c.c.Read(time.Now().Add(5 * time.Second))
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	var m Msg
+	if err := json.Unmarshal(b, &m); err != nil {
+		c.t.Fatal(err)
+	}
+	return m
+}
+
+// reply reads until the reply to the last call, returning it and the pushes seen before it.
+func (c *client) reply() (Msg, []Msg) {
+	c.t.Helper()
+	var pushed []Msg
+	for {
+		m := c.next()
+		if m.ID != nil && *m.ID == c.id {
+			return m, pushed
+		}
+		pushed = append(pushed, m)
+	}
+}
+
+func serve(t *testing.T, h *Hub) *httptest.Server {
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestSubscribeAndPush(t *testing.T) {
+	h := NewHub()
+	c := dial(t, serve(t, h))
+	c.call("subscribe", SubscribeParams{Topics: []string{"a", "b"}})
+	rep, pushed := c.reply()
+	if rep.Error != nil || len(pushed) != 0 {
+		t.Fatalf("reply %+v pushed %v", rep, pushed)
+	}
+	h.Publish("a", map[string]int{"n": 1})
+	h.Publish("c", 1)
+	h.Publish("b", 2)
+	if m := c.next(); m.Topic != "a" || m.Seq != 1 || string(m.Data) != `{"n":1}` || m.Epoch != h.Epoch || m.TS == 0 {
+		t.Fatalf("first %+v", m)
+	}
+	if m := c.next(); m.Topic != "b" || string(m.Data) != "2" {
+		t.Fatalf("second %+v", m)
+	}
+	c.call("unsubscribe", UnsubscribeParams{Topics: []string{"a"}})
+	c.reply()
+	h.Publish("a", 3)
+	h.Publish("b", 4)
+	if m := c.next(); m.Topic != "b" || string(m.Data) != "4" {
+		t.Fatalf("after unsubscribe %+v", m)
+	}
+}
+
+func TestResumeReplaysMissed(t *testing.T) {
+	h := NewHub()
+	for i := 1; i <= 5; i++ {
+		h.Publish("s", i)
+	}
+	c := dial(t, serve(t, h))
+	c.call("subscribe", SubscribeParams{Topics: []string{"s"}, Since: map[string]int64{"s": 3}, Epoch: h.Epoch})
+	rep, pushed := c.reply()
+	if len(pushed) != 2 || pushed[0].Seq != 4 || pushed[1].Seq != 5 {
+		t.Fatalf("replay %+v", pushed)
+	}
+	b, _ := json.Marshal(rep.Result)
+	if !strings.Contains(string(b), `"s":5`) {
+		t.Fatalf("result %s", b)
+	}
+	if h.Stats().Resumes != 1 {
+		t.Fatalf("stats %+v", h.Stats())
+	}
+}
+
+func TestFromStartWithoutEpoch(t *testing.T) {
+	h := NewHub()
+	h.Publish("s", 1)
+	h.Publish("s", 2)
+	c := dial(t, serve(t, h))
+	c.call("subscribe", SubscribeParams{Topics: []string{"s"}, Since: map[string]int64{"s": 0}})
+	_, pushed := c.reply()
+	if len(pushed) != 2 {
+		t.Fatalf("from start %+v", pushed)
+	}
+}
+
+func TestSnapshotWhenTooFarBehindOrNewEpoch(t *testing.T) {
+	h := NewHub()
+	h.Snapshot = func(topic string) (any, bool) { return map[string]string{"state": topic}, true }
+	for i := 0; i < Keep+10; i++ {
+		h.Publish("s", i)
+	}
+	srv := serve(t, h)
+	for name, p := range map[string]SubscribeParams{
+		"too old":   {Topics: []string{"s"}, Since: map[string]int64{"s": 3}, Epoch: h.Epoch},
+		"new epoch": {Topics: []string{"s"}, Since: map[string]int64{"s": Keep + 5}, Epoch: "old"},
+	} {
+		c := dial(t, srv)
+		c.call("subscribe", p)
+		_, pushed := c.reply()
+		if len(pushed) != 1 || pushed[0].Method != "snapshot" || pushed[0].Seq != Keep+10 || string(pushed[0].Data) != `{"state":"s"}` {
+			t.Fatalf("%s: %+v", name, pushed)
+		}
+	}
+	if got := h.Stats().Snapshots; got != 2 {
+		t.Fatalf("snapshots %d", got)
+	}
+}
+
+func TestRingKeepsLast(t *testing.T) {
+	h := NewHub()
+	for i := 0; i < Keep*2+3; i++ {
+		h.Publish("s", i)
+	}
+	tp := h.topics["s"]
+	if len(tp.ring) != Keep || tp.ring[0].Seq != Keep+4 || tp.ring[Keep-1].Seq != 2*Keep+3 {
+		t.Fatalf("ring %d %d %d", len(tp.ring), tp.ring[0].Seq, tp.ring[Keep-1].Seq)
+	}
+}
+
+func TestBadCalls(t *testing.T) {
+	c := dial(t, serve(t, NewHub()))
+	for method, code := range map[string]int{"nope": CodeNoMethod, "subscribe": CodeParams} {
+		c.call(method, map[string]any{})
+		if rep, _ := c.reply(); rep.Error == nil || rep.Error.Code != code {
+			t.Fatalf("%s: %+v", method, rep)
+		}
+	}
+	_ = c.c.WriteText([]byte("{"))
+	if m := c.next(); m.Error == nil || m.Error.Code != CodeParse {
+		t.Fatalf("parse: %+v", m)
+	}
+	c.call("ping", nil)
+	if rep, _ := c.reply(); rep.Error != nil {
+		t.Fatalf("ping %+v", rep)
+	}
+}
+
+func TestSlowClientDropped(t *testing.T) {
+	h := NewHub()
+	s := &sub{out: make(chan []byte, 2), gone: make(chan struct{})}
+	h.subscribe(s, SubscribeParams{Topics: []string{"s"}})
+	for i := 0; i < 5; i++ {
+		h.Publish("s", i)
+	}
+	select {
+	case <-s.gone:
+	default:
+		t.Fatal("slow subscriber kept")
+	}
+	if h.Stats().Dropped != 1 {
+		t.Fatalf("stats %+v", h.Stats())
+	}
+}
+
+func TestSlowClientClosedWithTryLater(t *testing.T) {
+	h := NewHub()
+	srv := serve(t, h)
+	c := dial(t, srv)
+	c.call("subscribe", SubscribeParams{Topics: []string{"s"}})
+	c.reply()
+	big := strings.Repeat("x", 64<<10)
+	for i := 0; i < Queue*8; i++ {
+		h.Publish("s", big)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		_, err := c.c.Read(deadline)
+		if err != nil {
+			break
+		}
+	}
+	if h.Stats().Dropped == 0 {
+		t.Fatal("never dropped")
+	}
+}
+
+func TestNotAnUpgrade(t *testing.T) {
+	srv := serve(t, NewHub())
+	res, err := srv.Client().Get(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 426 {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+}
+
+func TestConcurrentPublishSubscribe(t *testing.T) {
+	h := NewHub()
+	srv := serve(t, h)
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			c := dial(t, srv)
+			topic := fmt.Sprint("t", i%3)
+			c.call("subscribe", SubscribeParams{Topics: []string{topic}, Since: map[string]int64{topic: 0}})
+			c.reply()
+			for j := 0; j < 20; j++ {
+				h.Publish(topic, j)
+			}
+			c.call("unsubscribe", UnsubscribeParams{Topics: []string{topic}})
+			c.reply()
+		}(i)
+	}
+	wg.Wait()
+	if h.Stats().Published != 160 {
+		t.Fatalf("published %d", h.Stats().Published)
+	}
+}
+
+func FuzzCall(f *testing.F) {
+	f.Add([]byte(`{"id":1,"method":"subscribe","params":{"topics":["a"],"since":{"a":0}}}`))
+	f.Add([]byte(`{"id":2,"method":"unsubscribe","params":{"topics":["a"]}}`))
+	f.Add([]byte(`{"id":3,"method":"subscribe","params":{"topics":["a"],"since":{"a":-5},"epoch":"x"}}`))
+	f.Add([]byte(`not json`))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		h := NewHub()
+		h.Publish("a", 1)
+		s := &sub{out: make(chan []byte, Queue), gone: make(chan struct{})}
+		rep := h.call(s, b)
+		if rep != nil && rep.Error == nil && rep.Result == nil {
+			t.Fatalf("reply with neither result nor error: %s", b)
+		}
+	})
+}
