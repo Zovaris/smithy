@@ -123,10 +123,10 @@ func (m *chatView) btwBack() {
 	m.input.Focus()
 }
 
-// btwShortcut is alt+2 from the composer: it focuses the side questions when they show and no
+// btwShortcut is alt+2 (or ctrl+\) from the composer: it focuses the side questions when they show and no
 // split pane claims the key.
 func (m *chatView) btwShortcut(k string) bool {
-	if len(m.btws) == 0 || m.splitOn() || k != "alt+2" {
+	if len(m.btws) == 0 || m.splitOn() || paneN(k) != 2 {
 		return false
 	}
 	m.btwFocus = true
@@ -152,7 +152,7 @@ func (m chatView) btwKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		m.btwBack()
 		return m, nil
-	case "alt+1":
+	case "alt+1", "ctrl+]":
 		m.btwBack()
 		return m, nil
 	case "up":
@@ -272,7 +272,7 @@ func (m chatView) btwHints() string {
 	case m.btwFocus:
 		return keyHints(m.th, "enter", "ask", "↑", "pick", "esc", "back", "ctrl+x", "close")
 	}
-	return keyHints(m.th, "alt+2", "follow up")
+	return keyHints(m.th, paneKey(2), "follow up")
 }
 
 // btwInput is the thread's input row at width w.
@@ -292,7 +292,7 @@ func (m chatView) btwBody() []string {
 	if m.btwFocus {
 		st, mark = t.Fg(t.Text), m.railMark(true)
 	}
-	head := padTo(t.Fg(t.Accent).Render(mark)+" "+t.Fg(t.Muted).Render("alt+2")+"  "+st.Render("By the way"), pw)
+	head := padTo(t.Fg(t.Accent).Render(mark)+" "+t.Fg(t.Muted).Render(paneKey(2))+"  "+st.Render("By the way"), pw)
 	var rows []string
 	for i, b := range m.btws {
 		if i > 0 {
@@ -314,7 +314,7 @@ func (m chatView) btwBody() []string {
 		rows = append([]string{""}, rows...)
 	}
 	div := t.Fg(t.Dim).Render(m.railMark(false))
-	out := []string{m.paneTitle(m.current, "alt+1", !m.btwFocus, cw) + div + head}
+	out := []string{m.paneTitle(m.current, paneKey(1), !m.btwFocus, cw) + div + head}
 	for i := range f {
 		out = append(out, padTo(f[i], cw)+div+padTo(rows[i], pw))
 	}

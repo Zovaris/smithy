@@ -68,14 +68,14 @@ func (m *chatView) closePane() {
 	m.sizeInputs()
 }
 
-// splitKey handles the split's keys: alt+1 and alt+2 focus a pane, ctrl+x closes the focused one.
+// splitKey handles the split's keys: alt+1 and alt+2 (ctrl+] and ctrl+\ on any terminal) focus a pane, ctrl+x closes the focused one.
 func (m *chatView) splitKey(k string) bool {
 	if !m.splitOn() {
 		return false
 	}
 	switch k {
-	case "alt+1", "alt+2":
-		if (k == "alt+1") == m.pairRight {
+	case "alt+1", "alt+2", "ctrl+]", "ctrl+\\":
+		if (paneN(k) == 1) == m.pairRight {
 			return true
 		}
 		m.swapPane()
@@ -177,7 +177,7 @@ func (m chatView) splitBody() []string {
 		l, r, lid, rid = o, f, m.pair, m.current
 	}
 	div := m.th.Fg(m.th.Dim).Render(m.railMark(false))
-	out := []string{m.paneTitle(lid, "alt+1", lid == m.current, pw) + div + m.paneTitle(rid, "alt+2", rid == m.current, pw)}
+	out := []string{m.paneTitle(lid, paneKey(1), lid == m.current, pw) + div + m.paneTitle(rid, paneKey(2), rid == m.current, pw)}
 	for i := range l {
 		out = append(out, padTo(l[i], pw)+div+padTo(r[i], pw))
 	}
