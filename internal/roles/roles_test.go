@@ -13,14 +13,14 @@ func src(m map[string]string) Source {
 
 func TestParseEntry(t *testing.T) {
 	for in, want := range map[string]Entry{
-		"claude:opus":             {Agent: "claude", Model: "opus"},
-		"codex:gpt-5.5":           {Agent: "codex", Model: "gpt-5.5"},
-		"opencode:anthropic/x":    {Agent: "opencode", Model: "anthropic/x"},
-		"ollama-ish:llama3:8b":    {Agent: "ollama-ish", Model: "llama3:8b"},
-		"pi":                      {Agent: "pi"},
-		" session ":               {Agent: "session"},
-		"api:anthropic/claude-x":  {Agent: "api:anthropic/claude-x"},
-		"acp:opencode":            {Agent: "acp:opencode"},
+		"claude:opus":            {Agent: "claude", Model: "opus"},
+		"codex:gpt-5.5":          {Agent: "codex", Model: "gpt-5.5"},
+		"opencode:anthropic/x":   {Agent: "opencode", Model: "anthropic/x"},
+		"ollama-ish:llama3:8b":   {Agent: "ollama-ish", Model: "llama3:8b"},
+		"pi":                     {Agent: "pi"},
+		" session ":              {Agent: "session"},
+		"api:anthropic/claude-x": {Agent: "api:anthropic/claude-x"},
+		"acp:opencode":           {Agent: "acp:opencode"},
 	} {
 		got, err := Parse(in)
 		if err != nil || got != want {
