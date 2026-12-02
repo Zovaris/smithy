@@ -414,11 +414,11 @@ func (c *Client) CompactSession(ctx context.Context, id string) error {
 	return c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/compact", nil, nil)
 }
 
-// Btw is POST /v1/sessions/{id}/btw waiting for the answer: a side question about the session
-// that never enters its transcript or context.
-func (c *Client) Btw(ctx context.Context, id, question string) (BtwAnswer, error) {
+// Btw is POST /v1/sessions/{id}/btw waiting for the answer: a side question about the session,
+// after the side thread's earlier turns, that never enters its transcript or context.
+func (c *Client) Btw(ctx context.Context, id, question string, thread []BtwTurn) (BtwAnswer, error) {
 	var a BtwAnswer
-	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/btw", map[string]any{"question": question, "wait": true}, &a)
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/btw", map[string]any{"question": question, "wait": true, "thread": thread}, &a)
 	return a, err
 }
 

@@ -75,7 +75,7 @@ export default function Bench() {
         <span class="sp" />
         {st.running ? <St s="working" word={`running on ${agentName(st.agent ?? "")}`} /> : <Button variant="primary" size="sm" disabled={!pick0} onClick={run}>Run the bench</Button>}
       </div>
-      <p class="t3" style="font-size:12px">Runs every task in a fresh temp repo, one headless run each; takes a few minutes and spends tokens. Same as <code>smithy bench run --agent {pick0 || "<cli>"}</code>.</p>
+      <p class="t3 small">Runs every task in a fresh temp repo, one headless run each; takes a few minutes and spends tokens. Same as <code>smithy bench run --agent {pick0 || "<cli>"}</code>.</p>
       {(err || st.error) && <Notice variant="danger">{err || "Last run: " + st.error}</Notice>}
       {st.log && (st.running || st.error) && <CodeBlock code={tail(st.log, 8)} wrap />}
     </div>
@@ -97,7 +97,7 @@ export default function Bench() {
           {runs.map((r) => (
             <div class="row2">
               <div class="top2"><span class="mono" style="font-weight:500">{r.id}</span><span class="sp" /><span class="mono">{r.passed}/{r.total} · {Math.round(r.pass_rate * 100)}%</span></div>
-              <span class="t3" style="font-size:12px">{[r.agent, r.model, r.skills && "skills " + r.skills].filter(Boolean).join(" · ")} · {Math.round(r.seconds)}s · {cost(r.usage)}</span>
+              <span class="t3 small">{[r.agent, r.model, r.skills && "skills " + r.skills].filter(Boolean).join(" · ")} · {Math.round(r.seconds)}s · {cost(r.usage)}</span>
             </div>
           ))}
         </div>

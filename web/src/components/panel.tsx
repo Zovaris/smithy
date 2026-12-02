@@ -43,7 +43,7 @@ function Tend({ store }: { store: Store }) {
                 <span class="sp" />
                 <span class={"st " + r.tone}>{r.status}</span>
               </div>
-              <span class="t3" style="font-size:12px">{r.hint}</span>
+              <span class="t3 small">{r.hint}</span>
             </div>
           );
         })}
@@ -62,7 +62,7 @@ function Row({ s, here }: { s: Sess; here: boolean }) {
         <span class="sp" />
         <St s={s.status} />
       </div>
-      <span class="t3 top2" style="font-size:12px">
+      <span class="t3 top2 small">
         {agentName(s.agent)}{s.model ? " · " + s.model : ""}<span class="sp" />{s.usage?.cost_usd != null && <span class="mono">{usd(s.usage.cost_usd)}</span>}
       </span>
     </a>
@@ -101,7 +101,7 @@ export default function AgentsPanel({ store, project, cur, host }: { store: Stor
               return (
                 <a class="row2" href={s ? href({ name: "session", id: s.id }) : "#/decisions"}>
                   <span>{q.code ? <code>{q.code}</code> : q.title}</span>
-                  <span class="t3" style="font-size:12px">{kindOf(d)}{s ? " · " + s.title : ""}</span>
+                  <span class="t3 small">{kindOf(d)}{s ? " · " + s.title : ""}</span>
                 </a>
               );
             })}
@@ -112,7 +112,7 @@ export default function AgentsPanel({ store, project, cur, host }: { store: Stor
       <section aria-label="Cost">
         <SectionHeader title="Cost" meta={usd(st.cost)} />
         <div class="card pad">
-          <div class="top2 t3" style="font-size:12px"><span>{count(st.input + st.output)} tokens</span><span class="sp" /><span>{st.tps == null ? "" : st.tps.toFixed(0) + " tok/s"}</span></div>
+          <div class="top2 t3 small"><span>{count(st.input + st.output)} tokens</span><span class="sp" /><span>{st.tps == null ? "" : st.tps.toFixed(0) + " tok/s"}</span></div>
           <GlyphSparkline label="Runs per hour, last 24 h" values={st.hourly} />
         </div>
       </section>

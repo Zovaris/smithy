@@ -53,4 +53,14 @@ describe("theme contrast", () => {
       }
     expect(low).toEqual([]);
   });
+  // Steel's status words (needs you, done, failed) are 12px text, so its signals clear 4.5:1 too.
+  it.each(themes.slice(0, 2))("%s signals read as text at 4.5:1", (_, v) => {
+    const low: string[] = [];
+    for (const s of SURFACES)
+      for (const fg of ["--t-ok", "--t-wait", "--t-fail"]) {
+        const r = ratio(color(v[fg]), color(v[s]));
+        if (r < 4.5) low.push(`${fg} on ${s} ${r.toFixed(2)}`);
+      }
+    expect(low).toEqual([]);
+  });
 });

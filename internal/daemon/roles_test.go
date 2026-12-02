@@ -143,9 +143,9 @@ func TestBtwChain(t *testing.T) {
 	t.Setenv("SMITHY_CONFIG", cfg)
 	s := Session{Agent: "claude", Model: "opus"}
 	for conf, want := range map[string]string{
-		`{}`:                                   "claude:haiku",
+		`{}`:                                   "claude:opus",
 		`{"btw":{"model":"codex:gpt-5-mini"}}`: "codex:gpt-5-mini",
-		`{"roles":{"btw":"pi:x,session"},"btw":{"model":"codex:gpt-5-mini"}}`: "pi:x,claude:haiku",
+		`{"roles":{"btw":"pi:x,session"},"btw":{"model":"codex:gpt-5-mini"}}`: "pi:x,claude:opus",
 	} {
 		os.WriteFile(cfg, []byte(conf), 0o600)
 		if got := roles.Format(btwChain(s)); got != want {
@@ -153,7 +153,7 @@ func TestBtwChain(t *testing.T) {
 		}
 	}
 	os.WriteFile(cfg, []byte(`{"roles":{"btw":"session"}}`), 0o600)
-	if got := roles.Format(btwChain(Session{Agent: "claude", Model: "opus", Provider: "mygw"})); got != "mygw:haiku" {
+	if got := roles.Format(btwChain(Session{Agent: "claude", Model: "opus", Provider: "mygw"})); got != "mygw:opus" {
 		t.Errorf("session on a provider stays on it: %q", got)
 	}
 }
@@ -173,7 +173,7 @@ func TestBtwFallsBackAlongItsChain(t *testing.T) {
 	sv.Runners = func(agent, model, dir, sdir string) (Runner, error) {
 		return &cliRunner{exe: r.exe, agent: agent, model: model, dir: dir, sdir: sdir}, nil
 	}
-	a, err := sv.Btw(id, "what now?", true)
+	a, err := sv.Btw(id, "what now?", nil, true)
 	if err != nil || a.Error != "" || !strings.Contains(a.Answer, "answer from agy") {
 		t.Fatalf("answer = %+v %v", a, err)
 	}

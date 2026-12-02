@@ -31,6 +31,7 @@ const (
 	btwClip        = 3 << 10
 	btwGit         = 4 << 10
 	btwTimeout     = 3 * time.Minute
+	btwTurns       = 12
 )
 
 // sideAsker answers a side question with no tools, outside the session's turns.
@@ -63,14 +64,14 @@ func btwTarget(agent, model string) (string, string) {
 	return agent, model
 }
 
-// btwChain is the chain a side question on s runs along: roles.btw, else btw.model, else
-// session, where session is the session's own agent on its cheap model (btwTarget), through the
-// session's provider when it has one.
+// btwChain is the chain a side question on s runs along: roles.btw, else btw.model (its alias),
+// where session is the session's own agent and model (btwPick), through the session's provider
+// when it has one.
 func btwChain(s Session) []roles.Entry {
 	var out []roles.Entry
 	for _, e := range roles.Chain("btw", roleSource) {
 		if e.Agent == roles.Session {
-			a, m := btwTarget(s.Agent, s.Model)
+			a, m := btwPick(roles.Session, s.Agent, s.Model)
 			if s.Provider != "" {
 				a = s.Provider
 			}
@@ -81,9 +82,25 @@ func btwChain(s Session) []roles.Entry {
 	return out
 }
 
-// btwPrompt is the side question with the session's read-only snapshot: its recent messages and
-// the folder's changes.
-func btwPrompt(q string, history []Exchange, files, stat string) string {
+// btwPick is the agent and model a side question runs on from the btw.model setting: session (or
+// empty) keeps the session's own agent and model; <harness>:<model> names one (claude:haiku,
+// opencode:deepseek/deepseek-chat), api:<provider>/<model> the API loop, a bare harness its
+// default model.
+func btwPick(setting, agent, model string) (string, string) {
+	setting = strings.TrimSpace(setting)
+	if setting == "" || setting == "session" {
+		return agent, model
+	}
+	if strings.HasPrefix(setting, "api:") {
+		return setting, ""
+	}
+	h, m, _ := strings.Cut(setting, ":")
+	return h, m
+}
+
+// btwPrompt is the side question with the session's read-only snapshot (its recent messages and
+// the folder's changes) and the side thread's earlier turns.
+func btwPrompt(q string, history []Exchange, files, stat string, thread []BtwTurn) string {
 	var b strings.Builder
 	b.WriteString("Answer a quick side question about a coding session that is still in progress. You see a read-only snapshot of it. ")
 	b.WriteString("Answer briefly and plainly from the snapshot; say so when it does not hold the answer. You have no tools; never ask to run anything.\n\n")
@@ -108,6 +125,15 @@ func btwPrompt(q string, history []Exchange, files, stat string) string {
 	}
 	if stat = strings.TrimSpace(stat); stat != "" {
 		b.WriteString("Diff summary (git diff --stat):\n" + clipBytes(stat, btwGit) + "\n\n")
+	}
+	if len(thread) > btwTurns {
+		thread = thread[len(thread)-btwTurns:]
+	}
+	if len(thread) > 0 {
+		b.WriteString("Earlier in this side conversation:\n")
+		for _, x := range thread {
+			fmt.Fprintf(&b, "Q: %s\nA: %s\n\n", clipBytes(x.Question, MaxBtwQuestion), clipBytes(x.Answer, btwClip))
+		}
 	}
 	b.WriteString("Side question: " + q + "\n")
 	return b.String()
@@ -143,10 +169,10 @@ func (b *btwEmit) Usage(u usage.Usage) {
 	b.quietEmit.Usage(u)
 }
 
-// Btw asks a side question about session id: a fresh runner on the cheap model answers it from a
-// snapshot, with no tools, while any turn goes on. The answer is published on TopicBtw and, when
+// Btw asks a side question about session id, after the side thread's earlier turns: a fresh
+// runner on btw.model answers it from a snapshot, with no tools, while any turn goes on. The answer is published on TopicBtw and, when
 // wait is set, returned; it never enters the session's transcript or context.
-func (sv *Server) Btw(id, q string, wait bool) (BtwAnswer, error) {
+func (sv *Server) Btw(id, q string, thread []BtwTurn, wait bool) (BtwAnswer, error) {
 	q = strings.TrimSpace(q)
 	if q == "" {
 		return BtwAnswer{}, fmt.Errorf("%w: a question is required", errBadRequest)
@@ -172,7 +198,10 @@ func (sv *Server) Btw(id, q string, wait bool) (BtwAnswer, error) {
 		if strings.HasPrefix(agent, "api:") {
 			_, a.Model, _ = apiloop.ParseTarget(agent)
 		}
-		prompt := btwPrompt(q, history, btwGitOut(s.Dir, "status", "--short"), btwGitOut(s.Dir, "diff", "HEAD", "--stat"))
+		if a.Model == "" {
+			a.Model = strings.TrimPrefix(agent, "acp:")
+		}
+		prompt := btwPrompt(q, history, btwGitOut(s.Dir, "status", "--short"), btwGitOut(s.Dir, "diff", "HEAD", "--stat"), thread)
 		ans, cost, used, err := sv.cheapSide(id, chain, prompt)
 		a.Answer, a.CostUSD = ans, cost
 		if used != "" {
@@ -239,14 +268,15 @@ func (sv *Server) btw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Question string `json:"question"`
-		Wait     bool   `json:"wait"`
+		Question string    `json:"question"`
+		Wait     bool      `json:"wait"`
+		Thread   []BtwTurn `json:"thread"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxBtwQuestion+1<<10)).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&req); err != nil {
 		writeJSON(w, 400, map[string]string{"error": "body must be {\"question\":…}"})
 		return
 	}
-	a, err := sv.Btw(r.PathValue("id"), req.Question, req.Wait)
+	a, err := sv.Btw(r.PathValue("id"), req.Question, req.Thread, req.Wait)
 	if err != nil {
 		sessionErr(w, err)
 		return

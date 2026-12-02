@@ -27,6 +27,7 @@ type (
 	RunStarted        = api.RunStarted
 	Session           = api.Session
 	BtwAnswer         = api.BtwAnswer
+	BtwTurn           = api.BtwTurn
 	SessionLinks      = api.SessionLinks
 	SessionChanges    = api.SessionChanges
 	ChangePR          = api.ChangePR

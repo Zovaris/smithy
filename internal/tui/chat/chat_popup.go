@@ -39,7 +39,7 @@ var slashCommands = []slashCommand{
 	{"compact", "", "compact the open session's context"},
 	{"context", "", "current prompt use, context window and token breakdown"},
 	{"stop", "", "stop the open session's turn"},
-	{"btw", "<question>", "a quick side question about the open session: the turn goes on, the answer stays out of its context"},
+	{"btw", "<question>", "a side thread about the open session: follow up in its pane; the turn goes on, answers stay out of its context"},
 	{"goal", "[text|clear]", "pin a goal on the open session: the daemon continues it until met (session.goal_max_*)"},
 	{"mode", "[minimal|expandable|verbose]", "how much of each turn the transcript shows"},
 	{"log", "", "daemon events kept out of the transcript"},

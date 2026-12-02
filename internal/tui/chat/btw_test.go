@@ -14,11 +14,13 @@ import (
 
 type fakeSessBtw struct {
 	fakeSessModel
-	asked []string
+	asked   []string
+	threads [][]api.BtwTurn
 }
 
-func (f *fakeSessBtw) Btw(_ context.Context, id, q string) (api.BtwAnswer, error) {
+func (f *fakeSessBtw) Btw(_ context.Context, id, q string, thread []api.BtwTurn) (api.BtwAnswer, error) {
 	f.asked = append(f.asked, id+"|"+q)
+	f.threads = append(f.threads, thread)
 	c := 0.0012
 	return api.BtwAnswer{ID: "btw-1", Session: id, Question: q, Answer: "It is adding the /btw route.", Model: "haiku", CostUSD: &c}, nil
 }
@@ -74,8 +76,63 @@ func TestBtwOpensASidePaneAndTheComposerKeepsTyping(t *testing.T) {
 	}
 	m = cpress(m, tea.KeyPressMsg{Code: '2', Mod: tea.ModAlt})
 	m = cpress(m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	if len(m.btws) != 1 || m.btwFocus || !strings.Contains(screen(m), "It is adding") {
+		t.Fatalf("alt+2 then esc gives the keys back and keeps the pane:\n%s", screen(m))
+	}
+	m = cpress(m, tea.KeyPressMsg{Code: '2', Mod: tea.ModAlt})
+	m = cpress(m, tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
 	if len(m.btws) != 0 || m.btwFocus || strings.Contains(screen(m), "It is adding") {
-		t.Fatalf("alt+2 then esc closes the pane:\n%s", screen(m))
+		t.Fatalf("ctrl+x closes the pane:\n%s", screen(m))
+	}
+}
+
+func TestBtwFollowUpInThePaneKeepsTheThread(t *testing.T) {
+	t.Parallel()
+	fb, m := btwScene()
+	m.width = 180
+	m = btwAsk(m, "what did we talk about?")
+	m.input.SetValue("draft")
+	m = cpress(m, tea.KeyPressMsg{Code: '2', Mod: tea.ModAlt})
+	m = typeIn(m, "explain that")
+	if m.input.Value() != "draft" || !strings.Contains(screen(m), "explain that") {
+		t.Fatalf("typing goes to the pane's input: main %q\n%s", m.input.Value(), screen(m))
+	}
+	m = cpress(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if len(fb.asked) != 2 || fb.asked[1] != "s-1|explain that" {
+		t.Fatalf("enter asks the follow-up: %v", fb.asked)
+	}
+	th := fb.threads[1]
+	if len(th) != 1 || th[0].Question != "what did we talk about?" || th[0].Answer != "It is adding the /btw route." {
+		t.Fatalf("the follow-up carries the thread: %+v", th)
+	}
+	if len(fb.threads[0]) != 0 || len(m.btws) != 2 || !m.btwFocus || m.btwIn.Value() != "" {
+		t.Fatalf("the pane keeps focus with an empty input: %d %v %q", len(m.btws), m.btwFocus, m.btwIn.Value())
+	}
+	if len(fb.sent) != 0 || m.input.Value() != "draft" {
+		t.Fatalf("nothing reaches the session: %v %q", fb.sent, m.input.Value())
+	}
+}
+
+func TestBtwPickAPairAndAddIt(t *testing.T) {
+	t.Parallel()
+	fb, m := btwScene()
+	m.width = 180
+	m = btwAsk(m, "first one?")
+	m = cpress(m, tea.KeyPressMsg{Code: '2', Mod: tea.ModAlt})
+	m = typeIn(m, "second one?")
+	m = cpress(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = cpress(m, tea.KeyPressMsg{Code: tea.KeyUp})
+	m = cpress(m, tea.KeyPressMsg{Code: tea.KeyUp})
+	m = cpress(m, tea.KeyPressMsg{Code: 'a', Text: "a"})
+	text := strings.Join(m.queues["s-1"], "\n")
+	for _, s := range fb.sent {
+		text += s[1]
+	}
+	if !strings.Contains(text, "first one?") || strings.Contains(text, "second one?") {
+		t.Fatalf("a adds the picked pair only: queued %v sent %v", m.queues["s-1"], fb.sent)
+	}
+	if len(m.btws) != 2 || m.btwIn.Value() != "" {
+		t.Fatalf("the thread stays open: %d %q", len(m.btws), m.btwIn.Value())
 	}
 }
 
@@ -108,9 +165,10 @@ func TestBtwAddToSessionSendsQuestionAndAnswer(t *testing.T) {
 	if !m.btwFocus {
 		t.Fatal("alt+2 focuses the pane")
 	}
+	m = cpress(m, tea.KeyPressMsg{Code: tea.KeyUp})
 	m = cpress(m, tea.KeyPressMsg{Code: 'a', Text: "a"})
-	if len(m.btws) != 0 || m.btwFocus {
-		t.Fatal("add closes the pane")
+	if len(m.btws) != 1 {
+		t.Fatal("add keeps the thread")
 	}
 	q := m.queues["s-1"]
 	text := strings.Join(q, "\n")

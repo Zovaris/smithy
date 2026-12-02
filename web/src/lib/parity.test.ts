@@ -77,6 +77,13 @@ describe("settings", () => {
       ["agent", ["agent.effort"]],
     ]);
   });
+  it("lists btw.model with the session settings", () => {
+    const g = groupSettings([row("session.model", "text"), row("shell.background_after", "text"), row("btw.model", "text")]);
+    expect(g.map((x) => [x.group, x.rows.map((r) => r.key)])).toEqual([
+      ["session", ["session.model", "btw.model"]],
+      ["shell", ["shell.background_after"]],
+    ]);
+  });
 });
 
 describe("header", () => {

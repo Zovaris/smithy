@@ -43,7 +43,7 @@ export function Work() {
               <span class="sp" />
               <span class={"st " + prTone(p)}>{p.checks || p.state.toLowerCase()}</span>
             </div>
-            <span class="t3" style="font-size:12px">{prHint(p)} ·{sess(p.sessions)}</span>
+            <span class="t3 small">{prHint(p)} ·{sess(p.sessions)}</span>
           </div>
         ))}
         {w?.issues.map((i) => (
@@ -52,7 +52,7 @@ export function Work() {
               <a class="tt1 mono" href={i.url} target="_blank" rel="noreferrer">{i.id}</a>
               <span class="t3">{i.title}</span>
             </div>
-            <span class="t3" style="font-size:12px">{issueHint(i)} ·{sess(i.sessions)}</span>
+            <span class="t3 small">{issueHint(i)} ·{sess(i.sessions)}</span>
           </div>
         ))}
       </div>

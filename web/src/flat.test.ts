@@ -28,7 +28,11 @@ describe("flat design", () => {
     // Sephiro's sm controls are 32px; the shell scales them by its density to the same height.
     const density = Number(/\.sph-button\[data-size="sm"\], \.sph-icon-button\[data-size="sm"\] \{ --sph-control-density: ([\d.]+); \}/.exec(app)?.[1]);
     expect(32 * density).toBe(h);
-    expect(app).toContain(`body .sph-input[data-size="sm"], body .sph-select[data-size="sm"] .sph-select__trigger { height: ${h}px; }`);
+  });
+  it("keeps text fields at Sephiro's 32px sm height", () => {
+    expect(app).not.toMatch(/\.sph-(input|select)\[data-size="sm"\]/);
+    expect(px(rule(".opts input#model, .msel input"), "height")).toBe(32);
+    expect(px(rule(".msel .sph-icon-button.refresh"), "height")).toBe(32);
   });
   it("gives the chat and every page one content width past 720px", () => {
     expect(px(rule(":root"), "--w-content")).toBe(1280);
