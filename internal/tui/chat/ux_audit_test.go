@@ -101,3 +101,17 @@ func TestPaletteKeepsWaitingShortAndGoToNearTheTop(t *testing.T) {
 		t.Fatalf("picking a waiting item opens it: overlay %d first %q", m.overlay, m.pending[0].Question)
 	}
 }
+
+func TestModalsUseTheRoomOfAWideTerminal(t *testing.T) {
+	t.Parallel()
+	m := framedChat("steel", 220)
+	m.height = 50
+	m = typeIn(m, "/help")
+	m = chatStep(m, ckey("enter"))
+	if out := screen(m); !strings.Contains(out, "ctrl+x closes the focused one") {
+		t.Fatalf("a 220-column terminal still cuts the empty state:\n%s", out)
+	}
+	if bw, _ := framedChat("steel", 100).boxSize(100, 32); bw != 88 {
+		t.Fatalf("100 columns keep the 88-column box: %d", bw)
+	}
+}

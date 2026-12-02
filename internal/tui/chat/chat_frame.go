@@ -437,7 +437,8 @@ func (m chatView) overBox(screen []string, box []string, w int) []string {
 }
 
 func (m chatView) boxSize(w, h int) (int, int) {
-	return max(min(88, w-6, w*9/10), min(w, 20)), max(min(h-2, 32), 12)
+	capW := max(88, min(120, w*55/100))
+	return max(min(capW, w-6, w*9/10), min(w, 20)), max(min(h-2, 32), 12)
 }
 
 func keyHints(t kit.Theme, pairs ...string) string {
