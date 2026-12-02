@@ -119,6 +119,7 @@ type chatView struct {
 	opener       func(string) error // opens a URL; nil: the default browser
 	mcp          mcpPanel
 	queue        queuePanel          // /queue state
+	mem          memoryPanel         // /memory state
 	queues       map[string][]string // messages typed during a session's turn, sent in order when it ends
 	qEdit        bool                // the input holds a queued message taken back with up
 	stopAsked    bool                // ctrl+c interrupted this turn; a second one quits
@@ -627,6 +628,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case paletteSettingsMsg:
 		m.palSet = msg.rows
 		return m, nil
+	case memoryMsg:
+		m = m.memoryLoaded(msg)
+		return m, nil
 	case usageMsg:
 		m.usage = &msg.r
 		return m, nil
@@ -718,6 +722,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.PasteMsg:
 		if m.overlay == overlayQueue {
 			return m.queueInput(msg)
+		}
+		if m.overlay == overlayMemory {
+			return m.memoryInput(msg)
 		}
 	case tea.MouseClickMsg:
 		return m.click(msg)
@@ -1139,6 +1146,8 @@ func (m chatView) View() tea.View {
 		out = m.mcpBox(out, w, m.height)
 	case overlayQueue:
 		out = m.queueBox(out, w, m.height)
+	case overlayMemory:
+		out = m.memoryBox(out, w, m.height)
 	case overlayUsage:
 		out = m.usageBox(out, w, m.height)
 	case overlayContext:

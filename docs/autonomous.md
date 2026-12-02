@@ -205,7 +205,30 @@ own per-run config (never your global one): `search` over the working folder, `b
 with `smithy auth bind` (the agent never sees the key; writes follow the bind's methods and asks),
 and `ask`, which puts a decision on the run's warden card and waits for your answer from the TUI,
 web or chat. In a daemon session it also gets `send`, `inbox` and `start_session` (the session
-bus above). `--readonly` runs get search and board reads only.
+bus above). It also gets the memory tools below. `--readonly` runs get search, board reads and
+`memory_search` only.
+
+### Memory
+
+Memory mode (harness build, [ADR 0017](adr/0017-memory-mode-for-facts-and-preferences.md)) keeps
+short facts and preferences that every agent smithy launches shares: claude, codex, opencode, pi
+and the API loop. Repo rules still belong in repo docs (ADR 0005).
+
+- Scopes: `user` holds facts about you, in every repo. `project` holds facts about this repo,
+  whose id is its origin remote (`github.com/owner/repo`), or its folder when it has none.
+- Each run's system prompt gets a `<smithy-memory>` block of about 1,500 tokens: the most used,
+  then most recent, memories of you and the project. The block is marked as data, not
+  instructions.
+- Tools: `memory_search`, `memory_add` (a `topic_key` updates the memory with that key instead of
+  adding a duplicate), `memory_update`, `memory_forget`. Agents save project memories directly. A
+  user memory an agent saves waits as a proposal until you approve it.
+- Refused: text that looks like a secret, text over 1 KB, and the block's delimiter.
+  `<private>…</private>` is dropped. Forget keeps the row as history, and every change is an
+  event in the log.
+- Manage it with `/memory` in the TUI, the web Memory page, or `smithy memory list|search|add|edit|
+  forget|approve|reject`. `smithy memory export` writes `user.md` and `project.md`, and
+  `smithy memory import` reads them back. `smithy memory import-claude` copies Claude Code's auto
+  memory for the repo. `mcp.tools.memory_search false` turns off both the block and the search.
 
 ## Notifications
 
