@@ -29,6 +29,26 @@ func TestReadOnlyClaudeCannotReadSecrets(t *testing.T) {
 	}
 }
 
+func TestBuildDshPassesTheModelAsAPatch(t *testing.T) {
+	t.Parallel()
+	for model, want := range map[string]string{
+		"deepseek-v4-pro":            "provider: deepseek-official\n    model: deepseek-v4-pro\n",
+		"openrouter/deepseek/r2-max": "provider: openrouter\n    model: deepseek/r2-max\n",
+	} {
+		s, err := Build("dsh", Options{Model: model}, "P", nil, "", env(nil))
+		if err != nil || len(s.Argv) < 4 || s.Argv[1] != "headless" || s.Argv[2] != "--patch" {
+			t.Fatalf("%s: argv %q, %v", model, s.Argv, err)
+		}
+		b, err := os.ReadFile(s.Argv[3])
+		if err != nil || !strings.Contains(string(b), "- id: agent-default-model\n  config:\n    "+want) {
+			t.Fatalf("%s: patch %q, %v", model, b, err)
+		}
+	}
+	if _, err := Build("dsh", Options{Model: "x\n- id: evil"}, "P", nil, "", env(nil)); err == nil {
+		t.Fatal("a model with a newline reached the patch")
+	}
+}
+
 func TestBuild(t *testing.T) {
 	t.Parallel()
 	none := env(nil)
@@ -58,7 +78,10 @@ func TestBuild(t *testing.T) {
 		{"claude", Options{Effort: "medium"}, nil, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--effort", "medium"}, true, "claude-cli"},
 		{"codex", Options{ReadOnly: true, Effort: "low"}, nil, "", []string{"codex", "exec", "--sandbox", "read-only", "-c", "model_reasoning_effort=low", "-"}, true, "codex"},
 		{"agy", Options{Effort: "medium"}, nil, "", []string{"agy", "--mode", "auto", "--dangerously-skip-permissions", "-p", "P"}, false, "agy"},
-		{"dsh", Options{ReadOnly: true, Model: "ignored"}, nil, "", []string{"dsh", "headless", "--approval-policy", "never", "--permission-mode", "read-only", "-"}, true, "dsh"},
+		{"dsh", Options{ReadOnly: true}, nil, "", []string{"dsh", "headless", "--approval-policy", "never", "--permission-mode", "read-only", "-"}, true, "dsh"},
+		{"pi", Options{Model: "anthropic/claude-haiku-5-5"}, nil, "", []string{"pi", "-p", "--model", "anthropic/claude-haiku-5-5", "P"}, false, "pi"},
+		{"cursor", Options{Model: "sonnet-5.5"}, nil, "", []string{"agent", "-p", "--force", "--model", "sonnet-5.5", "P"}, false, "cursor"},
+		{"claude", Options{Model: "claude-fable-5-2"}, nil, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--model", "claude-fable-5-2"}, true, "claude-cli"},
 	}
 	for _, c := range cases {
 		s, err := Build(c.cli, c.o, "P", c.extra, c.git, none)
