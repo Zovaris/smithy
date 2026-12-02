@@ -143,6 +143,7 @@ type Step struct {
 	Task     string   `json:"task,omitempty"`
 	Speed    string   `json:"speed,omitempty"`
 	Agent    string   `json:"agent,omitempty"`
+	Wait     bool     `json:"wait,omitempty"`
 
 	Method   string            `json:"method,omitempty"`
 	URL      string            `json:"url,omitempty"`

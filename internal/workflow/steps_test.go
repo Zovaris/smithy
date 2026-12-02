@@ -107,8 +107,8 @@ func TestSessionSmeltWarden(t *testing.T) {
 	f := &fake{reply: "yes"}
 	env := f.env()
 	var got []string
-	env.Session = func(_ context.Context, _, _, prompt string) (string, error) {
-		got = append(got, prompt)
+	env.Session = func(_ context.Context, c SessionCall) (string, error) {
+		got = append(got, c.Prompt)
 		return "s-1", nil
 	}
 	if r := Run(context.Background(), w, env); r.Status != StatusOK || !strings.Contains(got[0], `<data name="steps.q.answer">yes</data>`) || strings.Join(got[1:], "|") != "smelt normal add a health endpoint|warden docs/specs/v2" {

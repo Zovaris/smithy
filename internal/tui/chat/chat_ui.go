@@ -46,6 +46,7 @@ const (
 	overlayAsk       // the question card for the first decision waiting on you
 	overlayBoard     // /board: the task files by status
 	overlayWorkflows // /workflows and /schedules
+	overlayScheduled // /cron: entries and templates
 	overlayConfig    // /config: every setting, grouped and searchable
 	overlayMCP       // /tools and /mcps
 	overlayQueue     // /queue: pending messages
@@ -437,9 +438,12 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 	case "links":
 		return m.linksCommand(arg)
 	case "workflows", "workflow":
-		return m.openWorkflows(false)
+		return m.openWorkflows()
+	case "cron":
+		return m.openScheduled()
 	case "schedules", "schedule":
-		return m.openWorkflows(true)
+		m.system("/schedules is now /cron; the old name goes away in the next release")
+		return m.openScheduled()
 	case "run":
 		return m.runWorkflowCmd(arg)
 	case "serve", "set", "unset", "key", "keys", "doctor", "tend", "channels":
@@ -608,6 +612,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.boardKey(k)
 	case overlayWorkflows:
 		return m.workflowsKey(k)
+	case overlayScheduled:
+		return m.scheduledKey(msg)
 	case overlayHelp, overlayInfo:
 		if m.overlay == overlayInfo && m.info.urls != nil {
 			if n, cmd, ok := m.linksKey(k); ok {

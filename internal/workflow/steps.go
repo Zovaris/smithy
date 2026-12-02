@@ -151,9 +151,21 @@ func (r *runner) session(ctx context.Context, s Step, sc *scope, res *StepResult
 	if strings.Contains(prompt, "<data") {
 		prompt += dataNote
 	}
+	if r.note != "" && s.Kind == KindSession {
+		prompt += "\n\n" + r.note
+	}
 	res.Input = prompt
-	id, err := r.env.Session(ctx, r.w.Dir, s.Agent, prompt)
+	id, err := r.env.Session(ctx, SessionCall{Dir: r.w.Dir, Agent: s.Agent, Model: s.Model, Effort: s.Effort, Prompt: prompt})
 	res.Output = id
+	if err != nil || !s.Wait || r.env.SessionWait == nil {
+		return err
+	}
+	st, cost, err := r.env.SessionWait(ctx, id)
+	r.lim.cost += cost
+	res.CostUSD = cost
+	if err == nil && st == "failed" {
+		err = fmt.Errorf("session %s failed", id)
+	}
 	return err
 }
 
