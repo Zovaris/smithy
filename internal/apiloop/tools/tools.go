@@ -542,7 +542,7 @@ func (s *Set) shell(ctx context.Context, a args) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = s.Cwd
-	cmd.Env = scrubEnv(os.Environ())
+	cmd.Env = ScrubEnv(os.Environ())
 	cmd.WaitDelay = 2 * time.Second
 	proc.Tree(cmd)
 	out, err := cmd.CombinedOutput()
@@ -561,8 +561,8 @@ func (s *Set) shell(ctx context.Context, a args) (string, error) {
 
 var secretEnv = regexp.MustCompile(`(?i)(TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE|SESSION)`)
 
-// scrubEnv drops variables whose names look like they hold a secret.
-func scrubEnv(env []string) []string {
+// ScrubEnv drops variables whose names look like they hold a secret.
+func ScrubEnv(env []string) []string {
 	out := env[:0:0]
 	for _, kv := range env {
 		name, _, _ := strings.Cut(kv, "=")

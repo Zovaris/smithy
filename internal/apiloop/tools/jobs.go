@@ -42,7 +42,7 @@ func jobsFrom(ctx context.Context) Jobs {
 // shellJob runs a shell call as a job: in place up to the call's timeout, or the background
 // threshold when that is shorter, after which the command keeps running as a background task.
 func (s *Set) shellJob(ctx context.Context, jobs Jobs, argv []string, a args, d time.Duration) (string, error) {
-	j := jobs.Start(argv, scrubEnv(os.Environ()), s.Cwd, a.Command)
+	j := jobs.Start(argv, ScrubEnv(os.Environ()), s.Cwd, a.Command)
 	if a.Background {
 		return fmt.Sprintf("started background task %s; read its output or stop it with the job tool", j.ID()), nil
 	}

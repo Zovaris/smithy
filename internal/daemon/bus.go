@@ -65,6 +65,12 @@ func (sv *Server) busKeyLocked(id string) string {
 }
 
 func (sv *Server) setBus(r Runner, id string) {
+	if ar, ok := r.(*apiRunner); ok {
+		sv.mu.Lock()
+		k := sv.busKeyLocked(id)
+		sv.mu.Unlock()
+		ar.SetTasks(sv, k)
+	}
 	if bs, ok := r.(busSetter); ok {
 		sv.mu.Lock()
 		k := sv.busKeyLocked(id)

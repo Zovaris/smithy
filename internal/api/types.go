@@ -392,6 +392,32 @@ type BtwAnswer struct {
 	CostUSD  *float64 `json:"cost_usd,omitempty"`
 }
 
+// TaskRunReq is the task_run tool's request: a shell command or a workflow name, run in the
+// background in cwd (default: the session's folder) for at most timeout seconds; digest says
+// what of the output the result message keeps.
+type TaskRunReq struct {
+	Command  string `json:"command,omitempty"`
+	Workflow string `json:"workflow,omitempty"`
+	Cwd      string `json:"cwd,omitempty"`
+	Timeout  int    `json:"timeout,omitempty"`
+	Digest   string `json:"digest,omitempty"`
+}
+
+// TaskRunView is a started task: its job id.
+type TaskRunView struct {
+	ID    string `json:"id"`
+	State string `json:"state"`
+}
+
+// TaskOutput is a task's full kept output (task_output).
+type TaskOutput struct {
+	ID     string `json:"id"`
+	State  string `json:"state"`
+	Code   int    `json:"code"`
+	Output string `json:"output"`
+	Cut    bool   `json:"cut,omitempty"`
+}
+
 // CronList is GET /v1/cron: the scheduled tasks, the template gallery and the tasks
 // running now.
 type CronList struct {

@@ -705,6 +705,27 @@ func (b *BusClient) Start(ctx context.Context, req BusStartReq) (Session, error)
 	return s, err
 }
 
+// TaskRun is POST /v1/bus/task: a background task for this session.
+func (b *BusClient) TaskRun(ctx context.Context, req TaskRunReq) (TaskRunView, error) {
+	var v TaskRunView
+	err := b.call(ctx, "POST", "/v1/bus/task", req, &v)
+	return v, err
+}
+
+// TaskOutput is GET /v1/bus/task/{id}: a task's full output.
+func (b *BusClient) TaskOutput(ctx context.Context, id string) (TaskOutput, error) {
+	var o TaskOutput
+	err := b.call(ctx, "GET", "/v1/bus/task/"+url.PathEscape(id), nil, &o)
+	return o, err
+}
+
+// RunSuggestion is POST /v1/sessions/{id}/suggestion: run a command the agent proposed.
+func (c *Client) RunSuggestion(ctx context.Context, session, command string) (TaskRunView, error) {
+	var v TaskRunView
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(session)+"/suggestion", map[string]string{"command": command}, &v)
+	return v, err
+}
+
 // Mail is GET /v1/sessions/{id}/mail.
 func (c *Client) Mail(ctx context.Context, id string) ([]Mail, error) {
 	var ms []Mail

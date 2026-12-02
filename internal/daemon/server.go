@@ -112,6 +112,7 @@ type Server struct {
 	hooks      hookState
 	routes     routeCounts
 	jobs       jobs
+	taskRuns   taskRuns
 	seen       atomic.Int64 // unix nanos of the last API request or stream end
 	// Now, when set, replaces the clock for webhook timestamps (tests).
 	Now func() time.Time
@@ -345,6 +346,8 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/bus/send", sv.busSend)
 	mux.HandleFunc("GET /v1/bus/inbox", sv.busInbox)
 	mux.HandleFunc("POST /v1/bus/start", sv.busStart)
+	mux.HandleFunc("POST /v1/bus/task", sv.busTaskRun)
+	mux.HandleFunc("GET /v1/bus/task/{id}", sv.busTaskOutput)
 	mux.HandleFunc("PUT /v1/sessions/{id}/goal", sv.setSessionGoal)
 	mux.HandleFunc("PUT /v1/sessions/{id}/archive", sv.archiveSession)
 	mux.HandleFunc("GET /v1/projects", sv.listProjects)
@@ -431,6 +434,7 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/jobs", sv.listJobs)
 	mux.HandleFunc("GET /v1/jobs/{id}", sv.getJob)
 	mux.HandleFunc("POST /v1/jobs/{id}/stop", sv.stopJob)
+	mux.HandleFunc("POST /v1/sessions/{id}/suggestion", sv.runSuggestion)
 	mux.HandleFunc("POST /v1/images", sv.saveImage)
 	mux.HandleFunc("/v1/servers/{name}/{rest...}", sv.proxyServer)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
