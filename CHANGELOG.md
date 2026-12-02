@@ -8,6 +8,23 @@ part above `### Details`.
 
 ## Unreleased
 
+### Highlights
+
+- Memory mode: every agent smithy launches shares one memory of facts about you and the project. Agents search and save it, and you review it in `/memory` or on the web Memory page. Agents can only propose memories about you; you approve them.
+
+### New
+
+- `smithy memory` lists, searches, adds, edits and forgets memories and approves proposals. `export` and `import` move them as markdown, one file per scope, and `import-claude` copies Claude Code's auto memory for a repo.
+
+### Details
+
+- Memory (ADR 0017, narrows ADR 0005): `memories` table with an FTS5 index (porter) in `smithy.db`, migrations 5-10. It has `user` and `project` scopes (project id: the normalised origin remote, else the repo path), `topic_key` upserts, soft forget, proposals for agents' user-scope writes, and an unused `embedding` column behind a `Retriever` interface for TK-116. Writes are refused for secrets (proof scan rules), the delimiter or a forged memory line, and text over 1 KB. Every change is a `memory.*` event.
+- MCP: `memory_search`, `memory_add`, `memory_update`, `memory_forget` (`--readonly`: search only), also offered to the API loop. Every run gets a `<smithy-memory>` block of about 6 KB in its system prompt, ranked by use then recency, through the kit (claude, codex, opencode, pi) and in daemon API sessions. A claude run's two `--append-system-prompt` flags are merged into one.
+- Recall eval (`go test -tags harness -run TestRecallEval -v ./internal/memory`): hit@5 over 30 paraphrased queries is 60% for FTS5, 90% with tags, and 100% with tags and 3 phrasings.
+- Daemon: `GET/POST /v1/memory`, `PUT/DELETE /v1/memory/{id}`, `POST /v1/memory/{id}/approve|reject`, `GET /v1/memory/export`, `POST /v1/memory/import`. TUI `/memory` panel and web Memory page (⌥9).
+- Workers are denied `smithy memory` write subcommands and `git remote add|set-url|rename`, so a worker can't skip approval or take over another repo's memory id.
+- `modernc.org/sqlite` v1.64.0.
+
 ## v0.26.0 — 2026-12-01
 
 ### Highlights
