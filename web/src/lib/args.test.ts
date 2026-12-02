@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
 import popup from "../../../internal/tui/chat/chat_popup.go?raw";
-import { ARGS, chip } from "./args";
+import { ARGS, chip, SKILL } from "./args";
 import { ACTIONS } from "./commands";
 
 describe("command chip", () => {
   it("splits a known command from its argument and shows the hint while the argument is empty", () => {
-    expect(chip("/btw")).toEqual({ cmd: "/btw", rest: "", ghost: " ask a side question…", need: true });
-    expect(chip("/btw ")).toEqual({ cmd: "/btw", rest: " ", ghost: "ask a side question…", need: true });
-    expect(chip("/btw why")).toEqual({ cmd: "/btw", rest: " why", ghost: "", need: true });
+    expect(chip("/btw")).toEqual({ cmd: "/btw", rest: "", ghost: " ask a side question…", need: true, skill: false });
+    expect(chip("/btw ")).toEqual({ cmd: "/btw", rest: " ", ghost: "ask a side question…", need: true, skill: false });
+    expect(chip("/btw why")).toEqual({ cmd: "/btw", rest: " why", ghost: "", need: true, skill: false });
     expect(chip("/model")?.need).toBe(false);
-    expect(chip("/stop")).toEqual({ cmd: "/stop", rest: "", ghost: "", need: false });
+    expect(chip("/stop")).toEqual({ cmd: "/stop", rest: "", ghost: "", need: false, skill: false });
+  });
+  it("chips an installed skill with the generic hint, apart from the commands", () => {
+    expect(chip("/use-smithy", ["use-smithy"])).toEqual({ cmd: "/use-smithy", rest: "", ghost: " " + SKILL, need: false, skill: true });
+    expect(chip("/use-smithy go", ["use-smithy"])?.ghost).toBe("");
+    expect(chip("/use-smithy")).toBeNull();
+    expect(SKILL).toBe(/skillHint = "([^"]+)"/.exec(popup)?.[1]);
   });
   it("leaves anything that is not a smithy command alone", () => {
     expect(chip("/smelt fix")).toBeNull();

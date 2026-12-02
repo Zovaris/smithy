@@ -23,11 +23,16 @@ export const ARGS: Record<string, string> = {
 // NEED are the commands that do nothing without their argument: Enter waits for it.
 const NEED = ["btw", "answer"];
 
-// chip splits a message that starts with a smithy command into the command, the rest, and the
-// hint to show while the rest is empty; null for anything else.
-export function chip(t: string) {
+// SKILL is the ghost text after an installed skill: the TUI's skillHint.
+export const SKILL = "add a message…";
+
+// chip splits a message that starts with a smithy command or an installed skill into the name,
+// the rest, and the hint to show while the rest is empty; null for anything else.
+export function chip(t: string, skills: string[] = []) {
   const m = /^\/([\w-]+)(\s[\s\S]*)?$/.exec(t);
-  if (!m || !ACTIONS.some((a) => a.name === m[1])) return null;
-  const rest = m[2] ?? "", h = ARGS[m[1]] ?? "";
-  return { cmd: "/" + m[1], rest, ghost: rest.trim() || !h ? "" : (rest ? "" : " ") + h, need: NEED.includes(m[1]) };
+  if (!m) return null;
+  const cmd = ACTIONS.some((a) => a.name === m[1]);
+  if (!cmd && !skills.includes(m[1])) return null;
+  const rest = m[2] ?? "", h = cmd ? ARGS[m[1]] ?? "" : SKILL;
+  return { cmd: "/" + m[1], rest, ghost: rest.trim() || !h ? "" : (rest ? "" : " ") + h, need: NEED.includes(m[1]), skill: !cmd };
 }
