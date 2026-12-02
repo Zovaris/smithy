@@ -32,7 +32,7 @@ describe("flat design", () => {
   it("keeps text fields at Sephiro's 32px sm height", () => {
     expect(app).not.toMatch(/\.sph-(input|select)\[data-size="sm"\]/);
     expect(px(rule(".opts input#model, .msel input"), "height")).toBe(32);
-    expect(px(rule(".msel .sph-icon-button.refresh"), "height")).toBe(32);
+    expect(px(rule(".msel .sph-button.refresh"), "height")).toBe(32);
   });
   it("insets the composer's text and its footer controls by the same padding on every side", () => {
     expect(rule(".composer")).toContain("padding: 8px;");

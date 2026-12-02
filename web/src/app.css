@@ -45,7 +45,7 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .top h1 { font-size: 14px; font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Toolbar buttons at the shell's one control height: sm is 32px × .875 = 28px; fields keep Sephiro's 32px sm. */
 .sph-button[data-size="sm"], .sph-icon-button[data-size="sm"] { --sph-control-density: .875; }
-.msel .sph-icon-button.refresh { width: 32px; height: 32px; }
+.msel .sph-button.refresh { height: 32px; }
 .model { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 12px 12px; }
 .sph-button.delta { gap: 6px; font: 500 12px var(--sph-font-mono); padding: 0 8px; flex: none; }
 .sph-button__label { gap: inherit; }
@@ -195,6 +195,18 @@ button.row2 { width: 100%; text-align: left; }
 .hello > header h2 { font-size: 22px; font-weight: 500; letter-spacing: -.01em; }
 .ns > header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ns > header .host { margin-left: auto; }
+.ns-compose .composer-wrap { padding: 0; }
+.ns-compose .menu { bottom: auto; top: calc(100% + 6px); left: 0; right: 0; }
+.ns-opts { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: -12px; }
+.ns-opts .sph-collapsible { grid-area: 1 / 1 / 2 / 3; min-width: 0; }
+.ns-opts .spend { grid-area: 1 / 2; line-height: 32px; white-space: nowrap; }
+.ns-opts:has(.spend) .ns-sum { max-width: calc(100% - 9.5rem); }
+.ns-opts .sph-collapsible[data-state=open] .sph-collapsible__inner { overflow: visible; }
+.ns-sum { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.ns-sum .pill { min-width: 0; max-width: 100%; }
+.ns-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-body { display: flex; flex-direction: column; gap: 20px; padding: 12px 0 4px; }
+.spend.over { color: var(--t-fail); }
 .msel .msel-err { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hello .sph-section-header { margin-bottom: 8px; }
 .card.agents .sph-radio-group { padding: 10px 12px; }
@@ -307,7 +319,6 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 @media (prefers-reduced-motion: reduce) { .composer.shimmer::before { display: none; } }
 
-.tele { font-size: 12px; color: var(--t-text-3); white-space: nowrap; }
 .sessrow { position: relative; }
 .sessrow + .sessrow { margin-top: 2px; }
 /* Archive: a small icon button over the row's right edge, shown on hover or keyboard focus; in the
