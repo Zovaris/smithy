@@ -1,3 +1,17 @@
+import { Badge } from "@zovaris/sephiro/badge";
+import { Button } from "@zovaris/sephiro/button";
+import { Checkbox } from "@zovaris/sephiro/checkbox";
+import { CodeBlock } from "@zovaris/sephiro/code-block";
+import { Notice } from "@zovaris/sephiro/notice";
+import { SectionHeader } from "@zovaris/sephiro/section-header";
+import { Table } from "@zovaris/sephiro/table";
+import "@zovaris/sephiro/css/badge.css";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/checkbox.css";
+import "@zovaris/sephiro/css/code-block.css";
+import "@zovaris/sephiro/css/notice.css";
+import "@zovaris/sephiro/css/section-header.css";
+import "@zovaris/sephiro/css/table.css";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../lib/auth";
 import { loadSetup as refresh } from "../lib/live";
@@ -35,7 +49,7 @@ function AgentRow({ r, s, open, onOpen, onSaved }: { r: Ready; s: S; open: boole
       <button class="row2" aria-expanded={r.ready ? open : undefined} onClick={onOpen} disabled={!r.ready} style={r.ready ? "" : "cursor:default"}>
         <div class="top2">
           <span style="font-weight:500">{agentName(r.name)}</span>
-          {cur && <span class="tag" style="height:20px;font-size:11px;padding:0 6px">default{s.default.model ? " · " + s.default.model : ""}</span>}
+          {cur && <Badge variant="accent">default{s.default.model ? " · " + s.default.model : ""}</Badge>}
           <span class="sp" />
           <St s={r.ready ? "ready" : "missing"} />
         </div>
@@ -44,8 +58,8 @@ function AgentRow({ r, s, open, onOpen, onSaved }: { r: Ready; s: S; open: boole
       {open && r.ready && (
         <form class="model" onSubmit={use} style="padding-left:12px;flex-wrap:wrap">
           <ModelSelect agent={r} value={model} onChange={setModel} id={"model-" + r.name} label={`Model for ${agentName(r.name)}`} />
-          <button class="btn sm primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Use for new sessions"}</button>
-          {err && <span class="err" role="alert">{err}</span>}
+          <Button variant="primary" size="sm" type="submit" loading={busy} labels={{ loading: "Saving" }}>Use for new sessions</Button>
+          {err && <Notice variant="danger">{err}</Notice>}
         </form>
       )}
     </>
@@ -70,7 +84,7 @@ export default function Setup() {
     refresh();
   };
   useEffect(load, []);
-  if (err && !s) return <section class="page"><p class="err" role="alert">Could not read the agents: {err}</p></section>;
+  if (err && !s) return <section class="page"><Notice variant="danger">Could not read the agents: {err}</Notice></section>;
   if (!s) return <Skeleton shape="form" label="Reading the agents" />;
   const kit = async (k: S["kit"]) => {
     setS({ ...s, kit: k });
@@ -106,59 +120,45 @@ export default function Setup() {
           <><Splash /><h2>Welcome to smithy</h2><p>These are the agents on this machine. Pick the one new sessions start with; you can change it here or with <kbd>ctrl+l</kbd> in the TUI.</p></>
         )}
       </header>
-      {err && <p class="err" role="alert">{err}</p>}
-      <div id="set-agents"><div class="lbl">Agent CLIs</div>{rows(s.agents.filter((a) => a.kind === "cli"))}</div>
-      <div><div class="lbl">API keys</div>{rows(s.agents.filter((a) => a.kind === "api"))}</div>
+      {err && <Notice variant="danger">{err}</Notice>}
+      <div id="set-agents"><SectionHeader as="h3" title="Agent CLIs" />{rows(s.agents.filter((a) => a.kind === "cli"))}</div>
+      <div><SectionHeader as="h3" title="API keys" />{rows(s.agents.filter((a) => a.kind === "api"))}</div>
       <div id="set-skills">
-        <div class="lbl">Injected into every session</div>
+        <SectionHeader as="h3" title="Injected into every session" />
         <div class="card">
-          <label class="kv">
-            <input type="checkbox" checked={s.kit.mcp} onChange={() => kit({ ...s.kit, mcp: !s.kit.mcp })} />
-            <span style="font-weight:500">smithy MCP server</span>
-            <span class="t3">board, cards and decisions as tools</span>
-          </label>
+          <div class="kv">
+            <Checkbox checked={s.kit.mcp} onChange={() => kit({ ...s.kit, mcp: !s.kit.mcp })}
+              label={<><span style="font-weight:500">smithy MCP server</span> <span class="t3">board, cards and decisions as tools</span></>} />
+          </div>
           {s.skills.map((k) => (
-            <label class="kv">
-              <input type="checkbox" checked={s.kit.skills.includes(k)} onChange={() => kit(toggleSkill(s.kit, k))} />
-              <span class="mono" style="font-weight:500">{k}</span>
-              <span class="t3">skill</span>
-            </label>
+            <div class="kv">
+              <Checkbox checked={s.kit.skills.includes(k)} onChange={() => kit(toggleSkill(s.kit, k))}
+                label={<><span class="mono" style="font-weight:500">{k}</span> <span class="t3">skill</span></>} />
+            </div>
           ))}
           {!s.skills.length && <p class="hint" style="padding:12px">No smithy skills installed yet.</p>}
         </div>
       </div>
       <div>
-        <div class="lbl">Installed per harness</div>
+        <SectionHeader as="h3" title="Installed per harness" />
         <div class="card scrollx">
-          <table class="tbl">
-            <thead><tr><th>Harness</th><th>smithy skills</th><th>Other skills</th><th>MCP servers</th></tr></thead>
-            <tbody>
-              {s.harnesses.map((h) => (
-                <tr class={h.present ? "" : "t3"}>
-                  <td style="white-space:nowrap">{h.present ? <St s={h.missing.length ? "needs_you" : "ready"} word={h.harness} /> : <St s="idle" word={h.harness} />}</td>
-                  {h.present ? (
-                    <>
-                      <td title={h.missing.length ? "missing: " + h.missing.join(", ") : ""}>{h.smithy.length}/{h.smithy.length + h.missing.length}</td>
-                      <td>{h.other.length}</td>
-                      <td class={h.mcp_error ? "err" : "t2"}>{h.mcp_error ?? (h.mcp.join(", ") || "none")}</td>
-                    </>
-                  ) : (
-                    <td colSpan={3}>not installed</td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Table density="compact" rowKey="harness" rows={s.harnesses}
+            columns={[
+              { key: "harness", label: "Harness", render: (h) => (h.present ? <St s={h.missing.length ? "needs_you" : "ready"} word={h.harness} /> : <St s="idle" word={h.harness} />) },
+              { key: "smithy", label: "smithy skills", render: (h) => (h.present ? <span title={h.missing.length ? "missing: " + h.missing.join(", ") : ""}>{h.smithy.length}/{h.smithy.length + h.missing.length}</span> : <span class="t3">not installed</span>) },
+              { key: "other", label: "Other skills", render: (h) => (h.present ? h.other.length : "") },
+              { key: "mcp", label: "MCP servers", render: (h) => (h.present ? <span class={h.mcp_error ? "err" : "t2"}>{h.mcp_error ?? (h.mcp.join(", ") || "none")}</span> : "") },
+            ]} />
         </div>
         <div class="btns" style="margin-top:12px;align-items:center">
-          <button class="btn" disabled={busy === "install"} onClick={install}>{busy === "install" ? "Installing…" : "Install or update smithy skills"}</button>
+          <Button loading={busy === "install"} labels={{ loading: "Installing" }} onClick={install}>Install or update smithy skills</Button>
           <span class="t3" style="font-size:12px">checksum-checked, into every detected harness</span>
         </div>
-        {out && <pre class="out" role="status" style="margin-top:12px">{out}</pre>}
+        {out && <div role="status" style="margin-top:12px"><CodeBlock code={out} wrap /></div>}
       </div>
       {g && (
         <div>
-          <div class="lbl">Guard</div>
+          <SectionHeader as="h3" title="Guard" />
           <div class="card">
             <div class="kv"><St s={g.enabled ? "ready" : "idle"} word={g.enabled ? "on" : "off"} /><span>Dangerous-command guard</span><span class="sp" /><span class="mono t3">{g.block.length} blocked · {g.allow.length} allowed</span></div>
             <div class="kv"><span style="width:52px" /><span>Fetch allowlist</span><span class="sp" /><span class="mono t3">{g.fetch_allow.length} hosts · {g.fetch_block.length} blocked</span></div>
@@ -166,7 +166,7 @@ export default function Setup() {
               <div class="kv" style="flex-wrap:wrap">
                 <span class="t2">Suggested hosts not allowed yet: <span class="mono">{missing.slice(0, 4).map((h) => h.host).join(", ")}{missing.length > 4 ? ` and ${missing.length - 4} more` : ""}</span></span>
                 <span class="sp" />
-                <button class="btn sm" disabled={busy === "hosts"} onClick={addHosts}>Add {missing.length} suggested</button>
+                <Button size="sm" loading={busy === "hosts"} onClick={addHosts}>Add {missing.length} suggested</Button>
               </div>
             )}
           </div>

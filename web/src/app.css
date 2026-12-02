@@ -247,7 +247,6 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .page > header p { color: var(--t-text-2); margin-top: 4px; }
 .kv { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--t-line); font-size: 13px; min-width: 0; }
 .kv:first-child { border-top: 0; }
-.kv input[type="checkbox"] { accent-color: var(--t-ember); width: 16px; height: 16px; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl th { text-align: left; font-weight: 500; font-size: 12px; color: var(--t-text-3); padding: 8px 12px; border-bottom: 1px solid var(--t-line); }
 .tbl td { padding: 8px 12px; border-top: 1px solid var(--t-line); vertical-align: top; }
