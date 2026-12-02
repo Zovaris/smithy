@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ev } from "./model";
-import { agentName, ago, argLine, blank, fold, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
+import { agentName, ago, argLine, blank, fallbackToast, fold, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
 import { parse, totals, withComments } from "./diff";
 
 let seq = 0;
@@ -41,6 +41,16 @@ describe("fold", () => {
   it("keeps a session's model and effort when /model or /effort changes them", () => {
     const s = run(started(), ev("session_model", { model: "opus", effort: "low" }));
     expect([s.sessions["s-1"].model, s.sessions["s-1"].effort]).toEqual(["opus", "low"]);
+  });
+  it("moves a role session to its fallback agent and notes it", () => {
+    const note = "claude usage limit → using codex:gpt-5 (role main)";
+    const s = run(started(), ev("session_notice", { text: note, fallback: "true" }), ev("session_model", { model: "gpt-5", effort: "", agent: "codex" }));
+    expect([s.sessions["s-1"].agent, s.sessions["s-1"].model]).toEqual(["codex", "gpt-5"]);
+    expect(s.convo["s-1"].at(-1)).toMatchObject({ kind: "note", text: note });
+    const t = Date.parse("2026-11-25T10:00:00Z");
+    expect(fallbackToast(ev("session_notice", { text: note, fallback: "true" }), t)).toBe(note);
+    expect(fallbackToast(ev("session_notice", { text: note, fallback: "true" }), t + 1000)).toBe("");
+    expect(fallbackToast(ev("session_notice", { text: "warning" }), t)).toBe("");
   });
   it("starts a session and moves the latest updated to the top", () => {
     const s = run(started("s-1", "one"), started("s-2", "two"), ev("session_status", { status: "working" }, "s-1"));
