@@ -5,8 +5,8 @@ import "@zovaris/sephiro/css/button.css";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { loadModels, modelRows, modelShown, type ModelList, type Ready } from "../../lib/setup";
 
-// ModelSelect is the Model field: a searchable list of what the agent reports, its default
-// first, and Other (the typed text) only when nothing matches.
+// ModelSelect is the Model field: a searchable list of what the agent reports by display name
+// with the id beside it, its default first, and Other (the typed text) only when nothing matches.
 export function ModelSelect({ agent, value, onChange, id = "model", label }: { agent: Ready; value: string; onChange: (m: string) => void; id?: string; label?: string }) {
   const [list, setList] = useState<ModelList | null>(null);
   const [err, setErr] = useState("");
@@ -90,7 +90,7 @@ export function ModelSelect({ agent, value, onChange, id = "model", label }: { a
               onMouseDown={(e) => (e.preventDefault(), pick(i))}
               onMouseEnter={() => setSel(i)}
             >
-              <span class="mono">{r.label}</span>
+              <span class={r.label === r.id ? "mono" : undefined}>{r.label}</span>
               {r.isDefault && <span class="def">default</span>}
               <span class="sp" />
               <span class="t3">{r.hint}</span>

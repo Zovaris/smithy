@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choice, isDefault, modelRows, toggleSkill, type ModelList, type Ready } from "./setup";
+import { choice, defaultsLine, isDefault, modelRows, toggleSkill, type ModelList, type Ready } from "./setup";
 
 const claude: Ready = { name: "claude", kind: "cli", ready: true, detail: "/bin/claude" };
 const anth: Ready = { name: "api:anthropic", kind: "api", ready: true, detail: "smithy auth" };
@@ -40,6 +40,16 @@ describe("model rows", () => {
     expect(modelRows(null, "mine", "cli")).toEqual([{ id: "mine", label: "Other: mine", hint: "use this name as typed", other: true }]);
   });
   it("shows the price when the source gives one", () => {
-    expect(modelRows(list, "oc/b", "cli")[0].hint).toBe("Beta · $3.00/$15.00 per M");
+    expect(modelRows(list, "oc/b", "cli")[0].hint).toBe("oc/b · $3.00/$15.00 per M");
+  });
+  it("labels a model by its display name and keeps the id beside it", () => {
+    expect(modelRows(list, "", "api").map((r) => [r.label, r.hint])).toEqual([["Alpha", "oc/a"], ["Beta", "oc/b · $3.00/$15.00 per M"]]);
+  });
+});
+
+describe("defaults line", () => {
+  it("says the agent, model, effort and project in one row", () => {
+    expect(defaultsLine({ agent: "Claude Code", model: "haiku", effort: "", project: "skills" })).toBe("Claude Code · haiku · default effort · skills");
+    expect(defaultsLine({ agent: "Codex", model: "", effort: "high", project: "" })).toBe("Codex · default model · high effort");
   });
 });

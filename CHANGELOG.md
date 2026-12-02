@@ -62,9 +62,13 @@ part above `### Details`.
 - Web: long session names in the Agents charts show in full on hover, the phone header says "changes" beside its +/− count, and font sizes keep to one six-step scale.
 - TUI stats: tab names shorten with an ellipsis instead of disappearing, the active tab's name always shows, and the Needs you count reads `(8)`. Incoming keeps the skip reason and Needs you keeps the answer, shortening titles first.
 - `/btw` mid-turn sees what the agent has written so far in that turn, not only your request.
+- Web New session starts from what you want: the composer comes first, one row under it says what the session starts with (agent · model · effort · project), and Options holds the project, agent, model and effort. The agent is picked in one place, an empty machine shows one Add project button, models show their names with the id beside them and "Refresh models" is a text button. The TUI composer of an unsent session says the same defaults and points at ctrl+l.
+- Web New session shows today's spend and the daily cap (`auto.max_cost_per_day`), as the TUI does.
+- Web composer: the context and cache figures left the footer (they are in the side panel); one hint stays.
 
 ### Details
 
+- `GET /v1/usage/budget` returns `{today, cap}` (today's reported spend, `auto.max_cost_per_day`); web `components/spend.tsx` (`<Spend />`) shows it on any page that spends.
 - `POST /v1/workflows/examples` adds the shipped example workflows that are missing (as `smithy workflow example`) and returns the names it added; the web's Workflows page calls it.
 - web Settings: `screens/setup.tsx` is a shell over sections (`lib/settingsnav.ts`: sections follow the daemon's `group` (config.Groups); Model roles live in Models, servers in Servers, the guard in Advanced); Sephiro Tabs (vertical) on wide screens and a Select under 760 px; `/v1/settings` lists of a fixed vocabulary (notify.kinds, connect.*.kinds, auto.sources, linear.states, watch.events) use a multi Combobox; `config.KindOf` reports `kit.mcp` as bool; `.scroll` is positioned so absolutely placed hidden inputs stay inside it.
 - Settings rows carry `group` (one of `config.Groups`, from `config.GroupOf`), so the TUI tabs and the web Settings name the same sections; `kit.mcp` is a boolean and `auto.merge` an enum (manual, auto).

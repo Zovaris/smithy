@@ -756,6 +756,13 @@ func (c *Client) Usage(ctx context.Context, session string) (events.Report, erro
 	return out, err
 }
 
+// Budget is GET /v1/usage/budget: today's reported spend and the daily cap.
+func (c *Client) Budget(ctx context.Context) (events.Budget, error) {
+	var out events.Budget
+	err := c.call(ctx, "GET", "/v1/usage/budget", nil, &out)
+	return out, err
+}
+
 // Life is GET /v1/usage/life: lifetime totals, streaks and the day-by-day series.
 func (c *Client) Life(ctx context.Context) (events.LifeReport, error) {
 	var out events.LifeReport
