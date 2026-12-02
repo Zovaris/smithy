@@ -11,6 +11,7 @@ import (
 
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/api"
+	"github.com/Zovaris/smithy/internal/roles"
 )
 
 // advGroups are the topics the Advanced settings sit under, in order, by key prefix.
@@ -25,6 +26,7 @@ var advGroups = []struct {
 	{"Sandbox", []string{"auto.sandbox"}},
 	{"Serve", []string{"auto.", "pool."}},
 	{"Daemon", []string{"daemon.", "webhooks.", "schedule."}},
+	{"Model roles", []string{"roles."}},
 	{"Sessions", []string{"session.", "shell.", "btw."}},
 	{"Agent", []string{"agent.", "kit.", "models."}},
 	{"Chat apps", []string{"connect.", "notify."}},
@@ -66,6 +68,8 @@ var advLabels = map[string]string{
 	"auto.sandbox_weaker_net": "Sandbox lets Go CLIs verify TLS",
 	"daemon.port":             "Daemon port on this machine", "daemon.listen": "Daemon Tailscale address",
 	"webhooks.github_forward": "Forward GitHub webhooks for", "webhooks.github_events": "GitHub webhook events", "daemon.allow": "Tailscale logins allowed",
+	"roles.main": "New sessions run on (role chain)", "roles.cheap": "Cheap workers run on (role chain)", "roles.strong": "Strong workers run on (role chain)",
+	"roles.decisions": "Decisions are settled by (role chain)", "roles.btw": "Side questions run on (role chain)",
 	"session.agent": "New sessions start with agent", "btw.model": "Side questions (/btw) run on", "session.model": "New sessions start with model",
 	"schedule.grace": "Missed runs still start within (min)", "session.goal_max_turns": "Goal stops after (turns)", "session.goal_max_cost": "Goal stops after spending ($)",
 	"session.auto_compact": "Automatically compact context", "session.auto_compact_percent": "Compact context at (%)",
@@ -104,9 +108,9 @@ func listChoices(r api.SettingRow) []string {
 }
 
 // cfgEditor is the inline editor open under a /config row: a picker for a fixed set, checkboxes
-// for a comma list, or a text field.
+// for a comma list, a role's chain (primary first, then fallbacks) or a text field.
 type cfgEditor struct {
-	key, kind string // kind: pick, multi or text
+	key, kind string // kind: pick, multi, chain or text
 	opts      []string
 	sel       int
 	on        map[string]bool
@@ -116,6 +120,15 @@ type cfgEditor struct {
 // editorFor is the editor enter opens on r.
 func editorFor(r api.SettingRow) *cfgEditor {
 	val := cmp.Or(r.Value, r.Default)
+	if strings.HasPrefix(r.Key, "roles.") {
+		e := &cfgEditor{key: r.Key, kind: "chain"}
+		if c, err := roles.ParseChain(val); err == nil {
+			for _, x := range c {
+				e.opts = append(e.opts, x.String())
+			}
+		}
+		return e
+	}
 	opts := r.Options
 	if r.Key == "auto.agent" || r.Key == "session.agent" {
 		opts = append([]string{""}, agents.CLIs...)
@@ -146,6 +159,8 @@ func (e *cfgEditor) value() string {
 	switch e.kind {
 	case "pick":
 		return e.opts[e.sel]
+	case "chain":
+		return strings.Join(e.opts, ",")
 	case "multi":
 		var out []string
 		for _, o := range e.opts {
@@ -166,9 +181,44 @@ func (m chatView) editKey(msg tea.KeyPressMsg, r api.SettingRow) (tea.Model, tea
 	case k == "esc":
 		m.cfgEd = nil
 		return m, nil
+	case e.kind == "chain" && k == "enter" && strings.TrimSpace(e.text) != "":
+		x, err := roles.Parse(e.text)
+		if err != nil {
+			m.status(err.Error())
+			break
+		}
+		e.opts, e.text = append(slices.Clone(e.opts), x.String()), ""
+		e.sel = len(e.opts) - 1
 	case k == "enter":
 		m.cfgEd = nil
 		return m.applySetting(r, e.value())
+	case e.kind == "chain" && (k == "shift+up" || k == "shift+down"):
+		d := 1
+		if k == "shift+up" {
+			d = -1
+		}
+		if j := e.sel + d; len(e.opts) > 1 && j >= 0 && j < len(e.opts) {
+			e.opts = slices.Clone(e.opts)
+			e.opts[e.sel], e.opts[j] = e.opts[j], e.opts[e.sel]
+			e.sel = j
+		}
+	case e.kind == "chain" && k == "ctrl+t" && e.sel < len(e.opts):
+		x := e.opts[e.sel]
+		e.opts = append([]string{x}, slices.Delete(slices.Clone(e.opts), e.sel, e.sel+1)...)
+		e.sel = 0
+	case e.kind == "chain" && k == "delete" && e.sel < len(e.opts):
+		e.opts = slices.Delete(slices.Clone(e.opts), e.sel, e.sel+1)
+		e.sel = min(e.sel, max(len(e.opts)-1, 0))
+	case e.kind == "chain" && k == "backspace":
+		if r := []rune(e.text); len(r) > 0 {
+			e.text = string(r[:len(r)-1])
+		}
+	case e.kind == "chain" && (k == "up" || k == "down"):
+		if len(e.opts) > 0 {
+			e.sel = wrapStep(e.sel, map[string]int{"up": -1, "down": 1}[k], len(e.opts))
+		}
+	case e.kind == "chain" && msg.Text != "" && k != "space":
+		e.text += msg.Text
 	case e.kind != "text" && k == "up":
 		e.sel = wrapStep(e.sel, -1, len(e.opts))
 	case e.kind != "text" && k == "down":

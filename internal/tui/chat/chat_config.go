@@ -45,6 +45,7 @@ func configGroup(k string) string {
 // the order shown. Every other setting sits under Advanced, which filtering still searches.
 var configMain = []struct{ key, label string }{
 	{"ui.theme", "Theme"}, {"chat.transcript", "Transcript"}, {"chat.sidebar", "Sidebar"}, {"ui.agent_tabs", "Show agent tabs"}, {"ui.reduce_motion", "Reduce motion"}, {"ui.splash", "Splash"},
+	{"roles.main", "Main model chain"}, {"roles.cheap", "Cheap model chain"}, {"roles.strong", "Strong model chain"}, {"roles.decisions", "Decisions model chain"}, {"roles.btw", "/btw model chain"},
 	{"agent.effort", "Effort"}, {"agent.code_mode", "Code mode"}, {"agent.timeout", "Turn timeout"}, {"kit.mcp", "smithy MCP server"},
 	{"tend.daemon", "Tend"}, {"tend.watch", "Tend watches"}, {"tend.label", "Tend label"},
 	{"serve", "Serve"}, {"auto.agent", "Serve agent"}, {"auto.max_per_day", "Runs a day"}, {"auto.max_cost_per_day", "Spend a day"}, {"daemon.idle_exit", "Daemon idles out after"},
@@ -455,6 +456,9 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 		if m.cfgEd.kind == "text" {
 			hints = "  " + keyHints(t, "type", "edit", "ctrl+u", "clear", "enter", "save", "esc", "cancel")
 		}
+		if m.cfgEd.kind == "chain" {
+			hints = "  " + keyHints(t, "type+enter", "add", "shift+↑↓", "reorder", "ctrl+t", "primary", "del", "remove", "enter", "save", "esc", "cancel")
+		}
 	}
 	out := head
 	if lw < bw {
@@ -492,6 +496,24 @@ func (m chatView) editorRows(w int) []string {
 		return []string{fill(ov, w, ind+field)}
 	}
 	var out []string
+	if e.kind == "chain" {
+		for i, o := range e.opts {
+			tag := t.Fg(t.Dim).Render("  fallback " + fmt.Sprint(i))
+			if i == 0 {
+				tag = t.Fg(t.Accent).Render("  primary")
+			}
+			if i == e.sel {
+				out = append(out, fill(focus, w, ind[:4]+t.Fg(t.Accent).Render(railGlyph(t.G.Unicode))+" "+t.Fg(t.Strong).Bold(true).Render(o)+tag))
+				continue
+			}
+			out = append(out, fill(ov, w, ind+t.Fg(t.Text).Render(o)+tag))
+		}
+		if len(e.opts) == 0 {
+			out = append(out, fill(ov, w, ind+t.Fg(t.Dim).Render("no entries: the older setting or the agent's default applies")))
+		}
+		field := t.Fg(t.Muted).Render("add ") + t.Fg(t.Strong).Render(e.text) + t.Fg(t.Accent).Render("▏") + t.Fg(t.Dim).Render("  <agent>:<model>, <agent> or session")
+		return append(out, fill(ov, w, ind+field))
+	}
 	for i, o := range e.opts {
 		label := shownValue(o)
 		if o == "" {
