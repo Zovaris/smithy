@@ -108,9 +108,10 @@ Desktop:
 ```
 Phone: header, tab chips scroll sideways, transcript, ask panel and input docked to the bottom.
 
-The right side panel docks from 1280px and folds away with the panel button at the end of the
-header or `⌥P`; the choice is kept per browser (`smithy.rail` in localStorage, default open).
-Under 1280px it is hidden and opens as a sheet from the header.
+Panel toggles are a mirrored pair at the outer ends of the header: the left one (far left, `⌥[`)
+shows or hides the sidebar from 1024px, the right one (far right, the same icon flipped, `⌥]`)
+docks or folds the side panel from 1280px; both are in the ⌘K palette under Layout and kept per
+browser (`smithy.side`, `smithy.rail`). Under 1280px the side panel opens as a sheet from the header.
 
 Side panel in a session, top down: `Sessions` (the parent `↑`, this session on a rail, each
 sub-session `└`; hidden without family), `Context` (one accent bar of the window, `used of window`
@@ -128,7 +129,7 @@ Schedules; each a 36px icon with a tooltip `Board (⌥4)`, an aria-label and the
 corner badge), beside a panel with New session and the sessions, one line each (title, status mark,
 age), grouped Running then Recent when something runs; only the list scrolls, the footer (live,
 sidebar mode, `⌘K`, theme) stays pinned. Full: brand, New session, the pages with labels, then the
-same list with two-line rows. The mode is Settings → Sidebar or the footer button, kept per browser
+same list with two-line rows. The mode is in Settings → Appearance and the ⌘K palette (Layout), kept per browser
 (`smithy.sidebar`).
 The left list hides archived sessions; `Archived N` switches to them; each row's archive icon
 button (22px, tooltip `Archive`, aria-label `Archive <title>`, raised background on hover) shows on

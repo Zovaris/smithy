@@ -169,21 +169,20 @@ export function More() {
   groups.sort((a, b) => (GROUP[b.group] ? 1 : 0) - (GROUP[a.group] ? 1 : 0));
   return (
     <>
-      <div id="set-theme">
-        <div class="lbl">Theme</div>
-        <div class="card"><div class="kv">
-          <SegmentedControl ariaLabel="Color theme" value={theme} onValueChange={(n) => (setTheme(n as ThemeName), saveAccent(api, n as ThemeName).then(() => setMsg("theme " + n), (x) => setMsg("error: " + err(x))))}
-            options={THEMES.map((t) => ({ value: t.name, label: t.name }))} />
-          <span class="t3">shared with the TUI (ui.theme)</span>
-        </div></div>
-      </div>
-      <div id="set-sidebar">
-        <div class="lbl">Sidebar</div>
-        <div class="card"><div class="kv">
-          <SegmentedControl ariaLabel="Sidebar" value={sidebar} onValueChange={(n) => setPref("sidebar", n)}
-            options={[{ value: "compact", label: "Compact" }, { value: "full", label: "Full" }]} />
-          <span class="t3">compact: page icons in a slim rail, more room for sessions; this browser only</span>
-        </div></div>
+      <div id="set-appearance">
+        <div class="lbl">Appearance</div>
+        <div class="card">
+          <div class="kv" id="set-theme">
+            <SegmentedControl ariaLabel="Color theme" value={theme} onValueChange={(n) => (setTheme(n as ThemeName), saveAccent(api, n as ThemeName).then(() => setMsg("theme " + n), (x) => setMsg("error: " + err(x))))}
+              options={THEMES.map((t) => ({ value: t.name, label: t.name }))} />
+            <span class="t3">theme, shared with the TUI (ui.theme)</span>
+          </div>
+          <div class="kv" id="set-sidebar">
+            <SegmentedControl ariaLabel="Sidebar" value={sidebar} onValueChange={(n) => setPref("sidebar", n)}
+              options={[{ value: "compact", label: "Compact" }, { value: "full", label: "Full" }]} />
+            <span class="t3">sidebar: compact keeps the pages in a slim icon rail; this browser only</span>
+          </div>
+        </div>
       </div>
       {msg && <p class={msg.startsWith("error") ? "err" : "t3"} role="status">{msg}</p>}
       {e && !st && <p class="t3">Settings, keys, serve and doctor need this machine's daemon token: {e}</p>}

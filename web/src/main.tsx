@@ -76,8 +76,8 @@ function Gate({ auth }: { auth: Auth }) {
 const MACHINE = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname === "[::1]" ? "This machine" : location.hostname;
 const host = () => currentServer() || MACHINE;
 
-function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse }: {
-  ss: Sess[]; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void; onCollapse: () => void;
+function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette }: {
+  ss: Sess[]; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void;
 }) {
   const [mode, setMode] = useState(current);
   const [arch, setArch] = useState(false);
@@ -126,8 +126,6 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
     <div class="foot">
       <span class={"st conn " + (conn === "connected" ? "done" : "need")}>{conn === "connected" ? "live" : conn}</span>
       <span class="sp" />
-      <button class="icon s" aria-label={compact ? "Full sidebar" : "Compact sidebar"} title={compact ? "Full sidebar" : "Compact sidebar"} aria-pressed={compact}
-        onClick={() => setPref("sidebar", compact ? "full" : "compact")}><I n="layers" /></button>
       <button class="pill" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><kbd>⌘K</kbd></button>
       <button class="icon" aria-label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => setMode(toggleTheme())}>
         <I n={mode === "dark" ? "sun" : "moon"} />
@@ -137,7 +135,7 @@ function Sidebar({ ss, cur, pending, conn, sheet, onClose, onPalette, onCollapse
   const head = (
     <div class="brand">
       {!compact && <Anvil />}{compact ? "Sessions" : "smithy"}<span class="sp" />
-      <button class="icon s" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={sheet ? onClose : onCollapse}><I n="panel" /></button>
+      {sheet && <button class="icon s" aria-label="Close sessions" onClick={onClose}><I n="x" /></button>}
     </div>
   );
   const full = <>{head}{newBtn}{pages}{list}{foot}</>;
@@ -171,7 +169,8 @@ function App() {
   const [accent, setAccent] = useState<ThemeName>("steel");
   const [palUsed, setPalUsed] = useState(false);
   const [sheet, setSheet] = useState<"" | "side" | "rail">("");
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => pref("side", "open") === "closed");
+  const toggleSide = () => setCollapsed((c) => (setPref("side", c ? "open" : "closed"), !c));
   const [railOn, setRailOn] = useState(() => pref("rail", "open") !== "closed");
   const toggleRail = () => setRailOn((o) => (setPref("rail", o ? "closed" : "open"), !o));
   const [notes, setNotes] = useState<Record<string, Comment[]>>({});
@@ -210,6 +209,9 @@ function App() {
 
   const onAction = (a: string, arg = "") => {
     if (a === "new") go({ name: "new" });
+    else if (a.startsWith("sidebar:")) setPref("sidebar", a.slice(8));
+    else if (a === "panel:left") toggleSide();
+    else if (a === "panel:right") toggleRail();
     else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote, setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
   };
 
@@ -224,9 +226,9 @@ function App() {
           e.preventDefault();
           go({ name: "new" });
         }
-        if (e.code === "KeyP") {
+        if (e.code === "BracketLeft" || e.code === "BracketRight") {
           e.preventDefault();
-          toggleRail();
+          (e.code === "BracketLeft" ? toggleSide : toggleRail)();
         }
         const p = PAGES.find((x) => "Digit" + x.key === e.code);
         if (p) {
@@ -328,10 +330,11 @@ function App() {
       </header>
       {sheet === "side" && <div class="scrim for-side" onClick={() => setSheet("")} />}
       <Sidebar ss={ss} cur={v.name === "session" ? v.id : v.name} pending={pend.length} conn={l.conn} sheet={sheet === "side"} onClose={() => setSheet("")}
-        onPalette={() => (setPalUsed(true), setPal(true))} onCollapse={() => setCollapsed(true)} />
+        onPalette={() => (setPalUsed(true), setPal(true))} />
       <main class="main" id="main" tabIndex={-1}>
         <div class="meta-bar">
-          {collapsed && <button class="icon s" aria-label="Show sidebar" onClick={() => setCollapsed(false)}><I n="panel" /></button>}
+          <button class="icon s side-toggle" aria-label={collapsed ? "Show sidebar" : "Hide sidebar"} title={(collapsed ? "Show" : "Hide") + " sidebar (⌥[)"}
+            aria-pressed={!collapsed} aria-keyshortcuts="Alt+[" onClick={toggleSide}><I n="panel" /></button>
           <span class="brandline mono" title={s?.dir}>{headerLine(version, s?.dir ?? "")}</span>
           <h1>{title}</h1>
           {s ? <St s={s.status} /> : <span class={"st " + (l.conn === "connected" ? "done" : "need")}>{l.conn === "connected" ? "live" : l.conn}</span>}
@@ -345,8 +348,8 @@ function App() {
           )}
           <span class="mono t3 clock" aria-label="Time">{now}</span>
           {rail && (
-            <button class="icon s rail-toggle" aria-label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (⌥P)"}
-              aria-pressed={railOn} aria-keyshortcuts="Alt+P" onClick={toggleRail}><I n="panel" /></button>
+            <button class="icon s rail-toggle" aria-label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (⌥])"}
+              aria-pressed={railOn} aria-keyshortcuts="Alt+]" onClick={toggleRail}><I n="panel" /></button>
           )}
         </div>
         {center}

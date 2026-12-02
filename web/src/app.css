@@ -300,7 +300,10 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
   .meta-bar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px 0 24px; border-bottom: 1px solid var(--t-line); flex: none; }
   .scrim.for-side { display: none; }
 }
-.rail-toggle { display: none; transform: scaleX(-1); }
+/* Panel toggles: a mirrored pair at the outer ends of the header (left sidebar ⌥[, side panel ⌥]). */
+.side-toggle { display: none; margin-left: -8px; }
+.rail-toggle { display: none; transform: scaleX(-1); margin-right: -8px; }
+@media (min-width: 1024px) { .side-toggle { display: inline-grid; } }
 @media (min-width: 1280px) {
   .app.with-rail { grid-template-columns: 264px minmax(0, 1fr) 352px; }
   .app.with-rail.collapsed { grid-template-columns: 0 minmax(0, 1fr) 352px; }
