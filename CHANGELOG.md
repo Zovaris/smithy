@@ -48,6 +48,7 @@ part above `### Details`.
 - TUI: `/decisions` opens the question waiting on you instead of the sessions list, and the palette shows three waiting items and a "N more waiting" row instead of every one; picking one opens it. Go to now sits right under Actions.
 - TUI: hints and labels are no longer cut when there is room: the `/` menu, settings labels, modals on wide terminals, a split pane's title (it keeps its state) and `smithy stats` empty states.
 - TUI: the header chip reads "sessions N" (it counts sessions), the footer says `? enter` for help, help names ctrl+j for a new line, a skipped workflow run is no longer shown as failed, and the same daemon note in a row shows once with a count (×11).
+- The web moves again: the sidebar and side panel slide open and closed, page changes are visible, and drawers, dialogs, menus, toasts and the Options disclosure animate as designed. Turn it off with `ui.reduce_motion` or the system's reduce-motion setting.
 - The web's side panel (agents, Tend, cost) shows only beside a session, so other pages get the full width. Tend explains its Off, Watch and Fix modes in one line.
 - The build string left every page header for Settings, so a session's title has room.
 - On a phone, the composer's Skills button shows its label.
@@ -80,6 +81,7 @@ part above `### Details`.
 
 ### Details
 
+- Web motion: `app.css` defines Sephiro's motion tokens (`--sph-motion-*`, `--sph-ease-*`), which the app never loaded, so every Sephiro transition and keyframe computed to none. The sidebar eases its grid track (180ms open, 150ms close) while keeping its 292px width under `justify-self: end`, so it slides out without rewrapping; the side panel keeps a 0px track when hidden (`:has(> .rail)`) and slides the same way. Route view transitions: the old page fades and lifts 6px in 100ms, the new one rises 10px over 200ms after 40ms. `@starting-style` entrances in lazy CSS (`enter.css`, `btw.css`, `split.css`): session rows, decisions, rail rows, composer image badges, the /btw pane and its answers, a new split pane. `ui.reduce_motion` sets `data-still` on the root from `GET /v1/settings` and stills everything like `prefers-reduced-motion`. Measured 60fps (worst frame 16.8ms) during sidebar and panel toggles. First-load budget 34.5 → 36 KB gzip: motion takes 396 B (35,721 bytes).
 - web: `@zovaris/sephiro` 1.6.1; its Checkbox containment and Table `text-align: start` replace smithy's `.scroll { position: relative }` and harness table header overrides.
 - Web page jumps are ⌥⇧1–8 in navigation order (was ⌥2–9), leaving ⌥1 and ⌥2 to the split panes; `GROUPS` in `web/src/lib/router.ts` and `navGroups` in `internal/tui/chat/nav.go` hold the shared labels, and `AUTOMATIONS` / `automationsCmd` point Automations at Workflows. `smithy stats`' "Needs you" view is named Decisions. The phone tab bar loads as its own chunk.
 

@@ -66,9 +66,10 @@ describe("view transitions", () => {
     expect(rule(".nav a")).not.toContain("transition");
     expect(app).toMatch(/::view-transition-old\(root\), ::view-transition-new\(root\) \{ animation: none; \}/);
   });
-  it("only crossfade the main column, without movement", () => {
+  it("move only the main column, a short fade and a few pixels of travel", () => {
     expect(app).toContain(".main { view-transition-name: main; }");
-    expect(app).not.toMatch(/@keyframes vt-[a-z]+ \{[^}]*transform/);
+    for (const m of app.matchAll(/@keyframes vt-[a-z]+ \{[^}]*translateY\((-?\d+)px\)/g)) expect(Math.abs(+m[1])).toBeLessThanOrEqual(10);
+    expect(app).toMatch(/::view-transition-new\(main\) \{ animation: \.2s /);
   });
 });
 
