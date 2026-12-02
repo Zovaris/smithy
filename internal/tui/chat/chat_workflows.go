@@ -179,7 +179,7 @@ func (m chatView) workflowsBox(screen []string, w, h int) []string {
 	t := m.th
 	bw, bh := m.boxSize(w, h)
 	st := m.flowSt
-	title := "Automations " + t.G.Dot + " [workflows] cron"
+	title := "Automations"
 	var items []boxItem
 	switch {
 	case st.err != "":
@@ -214,8 +214,8 @@ func (m chatView) workflowsBox(screen []string, w, h int) []string {
 		}
 	}
 	sel := max(m.flowSel(), 0)
-	foot := "  " + keyHints(t, "↑↓", "move", "r", "run", "enter", "steps · live · history", "e", "edit", "tab", "cron", "esc", "close")
-	return m.overBox(screen, m.floatBox(bw, bh, "", title, items, sel, foot), w)
+	foot := "  " + keyHints(t, "↑↓", "move", "r", "run", "enter", "steps · live · history", "e", "edit", "tab", "next tab", "esc", "close")
+	return m.overBox(screen, m.autoTabs(m.floatBox(bw, bh, "", title, items, sel, foot), autoWorkflows, bw), w)
 }
 
 func (m chatView) workflowsKey(k string) (tea.Model, tea.Cmd) {
@@ -226,8 +226,15 @@ func (m chatView) workflowsKey(k string) (tea.Model, tea.Cmd) {
 	case "esc", "q":
 		m.overlay = overlayNone
 		return m, nil
-	case "tab", "shift+tab":
+	case "tab":
 		return m.openScheduled()
+	case "shift+tab":
+		mm, cmd := m.openScheduled()
+		if v, ok := mm.(chatView); ok {
+			v.schedSt.tmpl = true
+			return v, cmd
+		}
+		return mm, cmd
 	case "up", "k":
 		if cur > 0 {
 			m.flowSt.name = names[cur-1]

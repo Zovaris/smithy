@@ -75,7 +75,7 @@ func TestWorkflowsModal(t *testing.T) {
 		t.Fatal("/workflows must open the modal")
 	}
 	out := screen(m)
-	for _, s := range []string{"Automations", "[workflows]", "dependabot-daily", "4 steps", "schedules dependabot-daily", "run"} {
+	for _, s := range []string{"Automations", " Workflows ", " Cron ", "dependabot-daily", "4 steps", "schedules dependabot-daily", "run"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("modal lacks %q:\n%s", s, out)
 		}
@@ -90,7 +90,7 @@ func TestWorkflowsModal(t *testing.T) {
 	}
 	m = cpress(m, ckey("backspace"))
 	m = cpress(m, ckey("tab"))
-	if out = screen(m); m.overlay != overlayScheduled || !strings.Contains(out, "[cron]") {
+	if out = screen(m); m.overlay != overlayScheduled || !strings.Contains(out, " Cron ") {
 		t.Fatalf("tab opens /cron:\n%s", out)
 	}
 }
@@ -120,7 +120,7 @@ func TestWorkflowsEmptyAddsExamples(t *testing.T) {
 	m.flows = f
 	m = cpress(typeIn(m, "/workflows"), ckey("enter"))
 	out := screen(m)
-	for _, s := range []string{"Automations", "[workflows]", "no workflows yet", "x: add the examples", "smithy workflow example"} {
+	for _, s := range []string{"Automations", " Workflows ", "no workflows yet", "x: add the examples", "smithy workflow example"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("empty box lacks %q:\n%s", s, out)
 		}
@@ -142,5 +142,33 @@ func TestSkippedWorkflowRunIsNotAFailure(t *testing.T) {
 	out := screen(m)
 	if !strings.Contains(out, "last skipped") || strings.Contains(out, m.th.G.Fail+"  dependabot-daily") {
 		t.Fatalf("a skipped run reads as a failure:\n%s", out)
+	}
+}
+
+func TestAutomationsTabsCycleLikeSettings(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.width, m.height = 160, 48
+	m.flows = &fakeFlows{}
+	m = cpress(typeIn(m, "/workflows"), ckey("enter"))
+	if out := screen(m); strings.Contains(out, "[workflows]") || !strings.Contains(out, " Workflows   Cron   Templates ") {
+		t.Fatalf("the tabs are not a tab bar:\n%s", out)
+	}
+	m = cpress(m, ckey("tab"))
+	m = cpress(m, ckey("tab"))
+	if m.overlay != overlayScheduled || !m.schedSt.tmpl {
+		t.Fatalf("tab tab must reach Templates: overlay %v tmpl %v", m.overlay, m.schedSt.tmpl)
+	}
+	m = cpress(m, ckey("tab"))
+	if m.overlay != overlayWorkflows {
+		t.Fatalf("tab on Templates must wrap to Workflows, got %v", m.overlay)
+	}
+	m = cpress(m, ckey("shift+tab"))
+	if m.overlay != overlayScheduled || !m.schedSt.tmpl {
+		t.Fatal("shift+tab on Workflows must open Templates")
+	}
+	m = cpress(m, ckey("shift+tab"))
+	if m.overlay != overlayScheduled || m.schedSt.tmpl {
+		t.Fatal("shift+tab on Templates must open Cron")
 	}
 }
