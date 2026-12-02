@@ -8,7 +8,7 @@ type Pending = [(r: unknown) => void, (e: Error) => void];
 
 export type Socket = {
   call<M extends keyof Methods>(method: M, params: Methods[M]["params"]): Promise<Methods[M]["result"]>;
-  on(topic: string, f: (m: Push) => void): () => void;
+  on(topic: string, f: (m: Push) => void, replay?: boolean): () => void;
   close(): void;
 };
 
@@ -70,11 +70,11 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
 
   return {
     call: (method, params) => send(method, params) as never,
-    on(topic, f) {
+    on(topic, f, replay = true) {
       let set = subs.get(topic);
       if (!set) {
         subs.set(topic, (set = new Set()));
-        if (!(topic in seq)) seq[topic] = 0;
+        if (replay && !(topic in seq)) seq[topic] = 0;
         if (ws?.readyState === 1) subscribe([topic]);
       }
       set.add(f);
@@ -92,3 +92,10 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
     },
   };
 }
+
+// watcher attaches a live.ts watch to its topic on s, live only, coalescing a burst into one call.
+export const watcher = (s: Socket) => (w: { t: string; f: () => void; off?: () => void }) => {
+  let k: ReturnType<typeof setTimeout>;
+  const off = s.on(w.t, () => (clearTimeout(k), (k = setTimeout(w.f, 100))), false);
+  w.off = () => (off(), clearTimeout(k));
+};
