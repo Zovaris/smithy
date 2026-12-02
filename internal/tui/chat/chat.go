@@ -120,17 +120,17 @@ type chatView struct {
 	schedSt      scheduledView      // the open /scheduled
 	opener       func(string) error // opens a URL; nil: the default browser
 	mcp          mcpPanel
-	queue        queuePanel          // /queue state
-	jobs         jobsPanel           // /tasks state
-	mem          memoryPanel         // /memory state
-	queues       map[string][]string // messages typed during a session's turn, sent in order when it ends
-	qEdit        bool                // the input holds a queued message taken back with up
-	runEdit      bool                // the input holds a suggested command being edited: enter runs it
-	pairRunEdit  bool                // the same for the other split pane's composer
-	stopAsked    bool                // ctrl+c interrupted this turn; a second one quits
-	selecting    bool                // ctrl+s: the mouse goes to the terminal so text can be selected
-	infoBack     chatOverlay         // where esc on the info panel goes back to
-	setupSt      *api.Setup          // last GET /v1/setup
+	queue        queuePanel  // /queue state
+	jobs         jobsPanel   // /tasks state
+	mem          memoryPanel // /memory state
+	queues       sendQueues  // messages typed during a session's turn, sent in order when it ends
+	qEdit        bool        // the input holds a queued message taken back with up
+	runEdit      bool        // the input holds a suggested command being edited: enter runs it
+	pairRunEdit  bool        // the same for the other split pane's composer
+	stopAsked    bool        // ctrl+c interrupted this turn; a second one quits
+	selecting    bool        // ctrl+s: the mouse goes to the terminal so text can be selected
+	infoBack     chatOverlay // where esc on the info panel goes back to
+	setupSt      *api.Setup  // last GET /v1/setup
 	setupSel     int
 	setupStep    setupStep
 	setupNote    string // a fix, an error or install output shown in the open overlay
