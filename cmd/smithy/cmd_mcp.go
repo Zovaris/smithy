@@ -39,7 +39,7 @@ An MCP server on stdin/stdout (harness build) that smithy agent gives every driv
                digested result arrives later as a message in the session
 --readonly keeps search, board_list, board_show and memory_search. Inputs are validated and output is capped.`
 
-func init() {
+func registerMcp() {
 	if exe, err := os.Executable(); err == nil {
 		agents.KitMCP = []string{exe, "mcp"}
 		agents.KitGuard = guard.HookSettings

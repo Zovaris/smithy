@@ -16,6 +16,7 @@ import (
 var bin string
 
 func TestMain(m *testing.M) {
+	registerAll()
 	dir, err := os.MkdirTemp("", "smithy-bin")
 	if err != nil {
 		panic(err)

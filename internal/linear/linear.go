@@ -45,7 +45,8 @@ const (
 // stateTypes are Linear's workflow state types.
 var stateTypes = []string{"triage", "backlog", "unstarted", "started", "completed", "canceled"}
 
-func init() {
+// RegisterSource adds Linear to auto's issue sources.
+func RegisterSource() {
 	auto.Sources["linear"] = func(s auto.Settings) (auto.Source, error) { return Open(s) }
 }
 

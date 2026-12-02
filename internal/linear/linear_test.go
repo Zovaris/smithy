@@ -52,6 +52,7 @@ func fake(t *testing.T, responses ...string) *[]call {
 
 func setup(t *testing.T, settings map[string]string) *bytes.Buffer {
 	t.Helper()
+	RegisterSource()
 	h := t.TempDir()
 	t.Setenv("SMITHY_HOME", h)
 	t.Setenv("SMITHY_CONFIG", filepath.Join(h, "config.json"))
@@ -284,7 +285,7 @@ func TestReportRefusesOtherTeam(t *testing.T) {
 }
 
 func TestRegistered(t *testing.T) {
-	t.Parallel()
+	RegisterSource()
 	if _, ok := auto.Sources["linear"]; !ok {
 		t.Error("linear not in auto.Sources")
 	}

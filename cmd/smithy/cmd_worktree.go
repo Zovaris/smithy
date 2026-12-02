@@ -14,7 +14,7 @@ Fetches origin and creates a worktree for <branch>, cut from origin/<from>, at t
 ` + "`smithy names worktree`" + ` gives (git.worktree), never inside the repo. Prints the path.
 Agents under the unattended profile can't run ` + "`git worktree add`" + `; they use this.`
 
-func init() {
+func registerWorktree() {
 	register("worktree", "create a task worktree at its standard path", worktreeUsage, "", worktreeMain)
 }
 

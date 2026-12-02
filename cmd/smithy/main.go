@@ -64,7 +64,7 @@ func atMost(name string, n int, run func(args []string) int) func(args []string)
 	}
 }
 
-func init() {
+func registerBuiltins() {
 	register("version", "print the version", "usage: smithy version [--verbose]\nPrints the version (also smithy --version).\n--verbose adds the binary path and whether it is a dev build.", "--verbose",
 		func(args []string) int {
 			verbose := false
@@ -250,7 +250,32 @@ func terminal(f *os.File) bool {
 	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
 
+// registerAll fills commands. main calls it first; nothing registers itself from init.
+func registerAll() {
+	registerBuiltins()
+	registerAgents()
+	registerAuth()
+	registerAuto()
+	registerBench()
+	registerCore()
+	registerDecide()
+	registerGit()
+	registerGuard()
+	registerLedger()
+	registerNotify()
+	registerPool()
+	registerProof()
+	registerProxy()
+	registerReport()
+	registerSmelt()
+	registerStats()
+	registerWarden()
+	registerWorktree()
+	registerHarness()
+}
+
 func main() {
+	registerAll()
 	warden.BinaryVersion = version
 	if len(os.Args) < 2 {
 		os.Exit(bare(noArgs, terminal(os.Stdin) && terminal(os.Stdout)))
