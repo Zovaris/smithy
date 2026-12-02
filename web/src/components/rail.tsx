@@ -1,6 +1,13 @@
 import { useMemo, useState } from "preact/hooks";
 import { parse, short, totals, type Comment, type File } from "../lib/diff";
+import { Button } from "@zovaris/sephiro/button";
 import { Icon } from "@zovaris/sephiro/icon";
+import { Textarea } from "@zovaris/sephiro/textarea";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/icon.css";
+import "@zovaris/sephiro/css/textarea.css";
+import { SectionHeader } from "@zovaris/sephiro/section-header";
+import "@zovaris/sephiro/css/section-header.css";
 import { href } from "../lib/router";
 import { ago, type Dec, type Diff, type Sess } from "../lib/store";
 import { label, St, split } from "./ui";
@@ -11,7 +18,7 @@ function Note({ c, onDrop }: { c: Comment; onDrop: () => void }) {
       {c.text}
       <br />
       <span class="t3">You · sent with the next message · </span>
-      <button class="t3" onClick={onDrop} style="text-decoration:underline">remove</button>
+      <Button variant="quiet" size="sm" onClick={onDrop}>Remove</Button>
     </div>
   );
 }
@@ -41,11 +48,11 @@ function FileDiff({ f, comments, onComment, onDrop }: { f: File; comments: Comme
             {mine.map((c) => <Note c={c} onDrop={() => onDrop(c)} />)}
             {at !== 0 && at === l.n && l.t !== "del" && (
               <div class="cm">
-                <textarea value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder={`Comment on line ${at}`} aria-label={`Comment on ${f.path} line ${at}`} ref={(t) => t?.focus()}
+                <Textarea size="sm" value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder={`Comment on line ${at}`} aria-label={`Comment on ${f.path} line ${at}`} ref={(t) => t?.focus()}
                   onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save(); if (e.key === "Escape") setAt(0); }} />
                 <div class="btns">
-                  <button class="btn sm primary" onClick={save} disabled={!text.trim()}>Add comment</button>
-                  <button class="btn sm" onClick={() => setAt(0)}>Cancel</button>
+                  <Button variant="primary" size="sm" onClick={save} disabled={!text.trim()}>Add comment</Button>
+                  <Button variant="quiet" size="sm" onClick={() => setAt(0)}>Cancel</Button>
                 </div>
               </div>
             )}
@@ -65,10 +72,7 @@ export function Changes({ diff, comments, onComment, onDrop }: { diff?: Diff; co
   const cur = open ?? files[0]?.path;
   return (
     <section aria-label="Changes">
-      <h2>
-        Changes<span class="sp" />
-        {!!files.length && <><span class="plus">+{t.add}</span><span class="minus">−{t.del}</span></>}
-      </h2>
+      <SectionHeader title="Changes" meta={files.length ? <><span class="plus">+{t.add}</span> <span class="minus">−{t.del}</span></> : undefined} />
       <div class="card">
         {!files.length && <p class="hint">No changes in this session's folder yet. They show after each turn.</p>}
         {files.map((f) => (
@@ -93,7 +97,7 @@ export function Decisions({ list, sessions }: { list: Dec[]; sessions: Record<st
   const done = list.filter((d) => d.answer != null).slice(-3).reverse();
   return (
     <section aria-label="Decisions">
-      <h2>Decisions<span class="sp" /><span class="mono t3">{open.length} open</span></h2>
+      <SectionHeader title="Decisions" meta={`${open.length} open`} />
       <div class="card">
         {!list.length && <p class="hint">Nothing waits on you.</p>}
         {[...open, ...done].map((d) => {
