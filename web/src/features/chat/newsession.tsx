@@ -143,7 +143,7 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
 
           <div class="ns-compose">
             <Composer
-              placeholder={`Ask ${ag} to…`}
+              placeholder={noProject ? `Add a project, then ask ${ag} to…` : `Ask ${ag} to…`}
               skills={skills}
               paths={setup?.paths}
               agent={cur?.name ?? ""}

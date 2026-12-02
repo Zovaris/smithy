@@ -12,6 +12,7 @@
 /* One section at a time: the side list on wide screens, a Select on narrow ones. */
 .set-page { max-width: 1120px; }
 .set-jump { display: none; }
+.set-page .set-filter { width: min(100%, 320px); }
 .set-tabs[data-orientation="vertical"] { align-items: flex-start; gap: 24px; }
 .set-tabs .sph-tabs__list { position: sticky; top: 0; width: 184px; }
 .set-tabs .sph-tabs__panel { flex: 1; min-width: 0; }

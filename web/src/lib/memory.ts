@@ -83,6 +83,9 @@ export function ago(t: string | undefined, now = Date.now()): string {
   return Math.floor(s / 86400) + "d ago";
 }
 
+// bare is a page with nothing to filter yet: the empty state's action is then the only add.
+export const bare = (n: number, proposals: number, f: Filter) => !n && !proposals && !f.project && !f.scope && !f.q.trim();
+
 // summary is the header line: how many memories the filter shows and how many await review.
 export function summary(n: number, proposals: number, q: string): string {
   const head = q.trim() ? `${n} match${n === 1 ? "" : "es"} for "${q.trim()}".` : n ? `${n} memor${n === 1 ? "y" : "ies"}.` : "No memories yet.";
