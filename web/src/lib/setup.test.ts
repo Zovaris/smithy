@@ -42,6 +42,19 @@ describe("model rows", () => {
   it("shows the price when the source gives one", () => {
     expect(modelRows(list, "oc/b", "cli")[0].hint).toBe("oc/b · $3.00/$15.00 per M");
   });
+  it("says which model an alias runs and finds it by that id", () => {
+    const claude: ModelList = { agent: "claude", source: "models.dev", fetched: "", models: [{ id: "opus", name: "Opus (latest)", alias: "claude-opus-5-5" }, { id: "claude-opus-5-5", name: "Claude Opus 5.5" }] };
+    expect(modelRows(claude, "", "cli")[1]).toEqual({ id: "opus", label: "Opus (latest)", hint: "alias → claude-opus-5-5" });
+    expect(modelRows(claude, "opus-5-5", "cli").map((r) => r.id)).toEqual(["opus", "claude-opus-5-5", "opus-5-5"]);
+  });
+  it("groups a long list by the provider in its ids", () => {
+    const models = Array.from({ length: 16 }, (_, i) => ({ id: (i < 10 ? "opencode/" : "kodo/") + "m" + i }));
+    const rows = modelRows({ agent: "opencode", source: "", fetched: "", models }, "", "cli");
+    expect(rows[0].group).toBeUndefined();
+    expect(rows[1].group).toBe("opencode");
+    expect(rows[11].group).toBe("kodo");
+    expect(modelRows(list, "", "cli")[1].group).toBeUndefined();
+  });
   it("labels a model by its display name and keeps the id beside it", () => {
     expect(modelRows(list, "", "api").map((r) => [r.label, r.hint])).toEqual([["Alpha", "oc/a"], ["Beta", "oc/b · $3.00/$15.00 per M"]]);
   });

@@ -4,9 +4,11 @@
 package limits
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +20,8 @@ const maxAge = 24 * time.Hour
 type limit struct {
 	context, output int64
 	family, release string
+	name            string
+	tools           bool
 }
 
 // catalog is models.dev's api.json: provider id → model id → limits.
@@ -31,6 +35,8 @@ var (
 func parseDev(b []byte) (catalog, error) {
 	var f map[string]struct {
 		Models map[string]struct {
+			Name        string `json:"name"`
+			ToolCall    bool   `json:"tool_call"`
 			Family      string `json:"family"`
 			ReleaseDate string `json:"release_date"`
 			Limit       struct {
@@ -51,7 +57,7 @@ func parseDev(b []byte) (catalog, error) {
 			if c[p] == nil {
 				c[p] = map[string]limit{}
 			}
-			c[p][id] = limit{m.Limit.Context, m.Limit.Output, m.Family, m.ReleaseDate}
+			c[p][id] = limit{m.Limit.Context, m.Limit.Output, m.Family, m.ReleaseDate, m.Name, m.ToolCall}
 		}
 	}
 	if len(c) == 0 {
@@ -180,4 +186,34 @@ func find(models map[string]limit, model string) (limit, bool) {
 		}
 	}
 	return best, best.context > 0
+}
+
+// Model is one models.dev model of a provider.
+type Model struct {
+	ID, Name, Family, Release string
+	Context                   int64
+}
+
+// Provider lists the models.dev models of provider (its models.dev id: anthropic, deepseek, xai)
+// that call tools, newest first; refresh fetches the catalog again first (offline, the cached
+// copy stays). nil when the catalog or the provider is unknown.
+func Provider(provider string, refresh bool) []Model {
+	get := devFeed.Get
+	if refresh {
+		get = devFeed.Refresh
+	}
+	dev, ok := get()
+	if !ok {
+		return nil
+	}
+	var out []Model
+	for id, l := range dev[provider] {
+		if l.tools {
+			out = append(out, Model{ID: id, Name: l.name, Family: l.family, Release: l.release, Context: l.context})
+		}
+	}
+	slices.SortFunc(out, func(a, b Model) int {
+		return cmp.Or(cmp.Compare(b.Release, a.Release), cmp.Compare(a.ID, b.ID))
+	})
+	return out
 }

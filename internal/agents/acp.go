@@ -110,7 +110,7 @@ func runACP(cmd *exec.Cmd, o Options, prompt string, out *os.File) int {
 	done := make(chan result, 1)
 	ended := make(chan struct{})
 	go func() {
-		r, err := acp.Run(outR, inW, acp.Session{Cwd: o.Cwd, Prompt: prompt, MCPServers: servers}, sink)
+		r, err := acp.Run(outR, inW, acp.Session{Cwd: o.Cwd, Prompt: prompt, MCPServers: servers, Model: o.Model}, sink)
 		inW.Close()
 		close(ended) // on a protocol error too, so the child is stopped after the grace
 		done <- result{r, err}

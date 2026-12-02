@@ -4,6 +4,8 @@
 package agents
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
@@ -11,6 +13,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -48,7 +51,7 @@ Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list be
   grok        grok --always-approve -p (xAI Grok Build; no auto-approve when read-only)
   cursor      agent -p --force (Cursor CLI)
   pi          pi -p (--tools read when read-only)
-  dsh         dsh headless --approval-policy never (DeepSeek Harness; model from its profile)
+  dsh         dsh headless --approval-policy never (DeepSeek Harness; model via a profile patch)
 AGENT_PROTOCOL=acp drives the CLI over the Agent Client Protocol instead: agy acp, copilot --acp,
   grok agent stdio, opencode acp, or an AGENT_CMD that speaks ACP. The prompt goes over the protocol; the answer goes
   to the log; finished tool calls and permission answers become events (tool, permission); usage
@@ -285,6 +288,7 @@ type Spec struct {
 	PromptStdin bool
 	Harness     string
 	ACP         bool
+	Model       string // an ACP run's model, set over the protocol after session/new
 }
 
 // Efforts are the reasoning efforts smithy passes on, lowest first; MaxEffort is the cap.
@@ -522,7 +526,15 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		opt("--model")
 		a = append(append(append(a, kit...), extra...), prompt)
 	case "dsh":
-		a = []string{"dsh", "headless", "--approval-policy", "never"}
+		a = []string{"dsh", "headless"}
+		if o.Model != "" {
+			patch, err := dshModelPatch(o.Model)
+			if err != nil {
+				return Spec{}, err
+			}
+			a = append(a, "--patch", patch)
+		}
+		a = append(a, "--approval-policy", "never")
 		if o.ReadOnly {
 			a = append(a, "--permission-mode", "read-only")
 		}
@@ -532,6 +544,43 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		return Spec{}, ErrNoCLI
 	}
 	return Spec{Argv: withPath(a, path), PromptStdin: stdin, Harness: cli}, nil
+}
+
+var dshModel = regexp.MustCompile(`^[A-Za-z0-9._:@-]+(/[A-Za-z0-9._:@-]+)*$`)
+
+// dshModelPatch writes the dsh patch layer that sets the agent's default model ([provider/]model,
+// provider deepseek-official when none is named), since dsh headless has no model flag, and
+// returns its path.
+func dshModelPatch(model string) (string, error) {
+	if !dshModel.MatchString(model) {
+		return "", fmt.Errorf("smithy agent: dsh model %q: want [provider/]model", model)
+	}
+	provider, id, ok := strings.Cut(model, "/")
+	if !ok {
+		provider, id = "deepseek-official", model
+	}
+	body := "- id: agent-default-model\n  config:\n    provider: " + provider + "\n    model: " + id + "\n"
+	sum := sha256.Sum256([]byte(body))
+	f := filepath.Join(os.TempDir(), "smithy-dsh-model-"+hex.EncodeToString(sum[:6])+".yml")
+	if b, err := os.ReadFile(f); err == nil && string(b) == body {
+		return f, nil
+	}
+	tmp, err := os.CreateTemp(os.TempDir(), "smithy-dsh-model-*.tmp")
+	if err != nil {
+		return "", err
+	}
+	_, err = tmp.WriteString(body)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), f)
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
+		return "", err
+	}
+	return f, nil
 }
 
 // ACPCLIs are the CLIs smithy can drive over the Agent Client Protocol, with their ACP command.
@@ -559,7 +608,7 @@ func buildACP(cli string, o Options, path string, extra []string, getenv func(st
 	}
 	a := slices.Clone(base)
 	a = append(a, extra...)
-	return Spec{Argv: withPath(a, path), Harness: cli, ACP: true}, nil
+	return Spec{Argv: withPath(a, path), Harness: cli, ACP: true, Model: o.Model}, nil
 }
 
 func hasArg(a []string, flag string) bool {
@@ -901,7 +950,9 @@ func Run(o Options) int {
 	}
 	var rc int
 	if s.ACP {
-		rc = runACP(cmd, o, prompt, out)
+		ao := o
+		ao.Model = s.Model
+		rc = runACP(cmd, ao, prompt, out)
 	} else {
 		rc = wait(cmd, o.Timeout, out)
 	}

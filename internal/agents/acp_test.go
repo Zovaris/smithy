@@ -225,8 +225,8 @@ func TestBuildACP(t *testing.T) {
 	}
 	for _, c := range cases {
 		s, err := Build(c.cli, c.o, "P", nil, "", acp)
-		if err != nil || !reflect.DeepEqual(s.Argv, c.want) || !s.ACP || s.PromptStdin {
-			t.Errorf("Build(%s) = %+v, %v; want %q over ACP", c.cli, s, err, c.want)
+		if err != nil || !reflect.DeepEqual(s.Argv, c.want) || !s.ACP || s.PromptStdin || s.Model != c.o.Model {
+			t.Errorf("Build(%s) = %+v, %v; want %q over ACP with model %q", c.cli, s, err, c.want, c.o.Model)
 		}
 	}
 	if _, err := Build("codex", Options{}, "P", nil, "", acp); err == nil || !strings.Contains(err.Error(), "ACP") {

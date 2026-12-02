@@ -1,6 +1,7 @@
 // Package models lists the models each agent offers, from what the agent itself reports: an ACP
-// agent's session/new answer, a CLI's own list command, Claude Code's aliases, or an API
-// provider's models endpoint. Lists are cached per agent for a day.
+// agent's session/new answer, a CLI's own list command, or an API provider's models endpoint;
+// Claude Code and CLIs with no list of their own get models.dev's list for their provider. Lists
+// are cached per agent for a day.
 package models
 
 import (
@@ -32,6 +33,7 @@ type Model struct {
 	ID            string   `json:"id"`
 	Name          string   `json:"name,omitempty"`
 	Default       bool     `json:"default,omitempty"`
+	Alias         string   `json:"alias,omitempty"` // the model an alias (opus) runs today
 	InPerM        *float64 `json:"in_per_m,omitempty"`
 	OutPerM       *float64 `json:"out_per_m,omitempty"`
 }
@@ -65,8 +67,11 @@ func (l List) Window(id string) int64 {
 const MaxAge = 24 * time.Hour
 
 // Deps is what discovery runs: a list command, an ACP probe, an HTTP GET, the stored API key for
-// a smithy auth service, and Claude Code's configured model. Dir holds the cache.
+// a smithy auth service, Claude Code's configured model and a provider's models.dev list (refresh
+// fetches models.dev again). Dir holds the cache; Refresh is set for a forced fetch.
 type Deps struct {
+	Catalog     func(provider string, refresh bool) []limits.Model
+	Refresh     bool
 	Dir         string
 	Now         func() time.Time
 	Output      func(ctx context.Context, argv ...string) ([]byte, error)
@@ -77,8 +82,26 @@ type Deps struct {
 	ClaudeModel func() string
 }
 
-// ClaudeAliases are the model names Claude Code accepts for its current models.
-var ClaudeAliases = []string{"sonnet", "opus", "haiku"}
+// ClaudeAliases are the model names Claude Code accepts for its newest model of a family.
+var ClaudeAliases = []string{"opus", "fable", "sonnet", "haiku"}
+
+// claudeKnown is Claude Code's current models as of claudeKnownAsOf, listed only when models.dev
+// was never reached; the one static model list in smithy.
+const claudeKnownAsOf = "2026-12-02"
+
+var claudeKnown = []limits.Model{
+	{ID: "claude-opus-5-5", Name: "Claude Opus 5.5", Family: "claude-opus"},
+	{ID: "claude-fable-5-2", Name: "Claude Fable 5.2", Family: "claude-fable"},
+	{ID: "claude-sonnet-5-5", Name: "Claude Sonnet 5.5", Family: "claude-sonnet"},
+	{ID: "claude-haiku-5-5", Name: "Claude Haiku 5.5", Family: "claude-haiku"},
+}
+
+// devProvider is the models.dev provider whose list a CLI with no list of its own shows, and
+// whose names fill in a list that gives only ids.
+var devProvider = map[string]string{"claude": "anthropic", "dsh": "deepseek", "grok": "xai", "codex": "openai", "agy": "google"}
+
+// devOnly are the CLIs whose models come from models.dev when they report none themselves.
+var devOnly = map[string]bool{"dsh": true}
 
 // listCmd is the command a CLI lists its models with, for the ones that have one.
 var listCmd = func() map[string][]string {
@@ -90,6 +113,9 @@ var listCmd = func() map[string][]string {
 	}
 	return m
 }()
+
+// dated is a snapshot date ending a model id (claude-opus-4-5-20251101).
+var dated = regexp.MustCompile(`-\d{8}$`)
 
 var validAgent = regexp.MustCompile(`^(api:)?[a-z][a-z0-9-]*$`)
 
@@ -112,17 +138,24 @@ func Discover(ctx context.Context, d Deps, agent string) (List, error) {
 		return l, fmt.Errorf("unknown agent %q", agent)
 	}
 	if agent == "claude" {
-		l.Source = "Claude Code aliases"
-		if d.ClaudeModel != nil {
-			if id := strings.TrimSpace(d.ClaudeModel()); id != "" && !slices.Contains(ClaudeAliases, id) {
-				l.Models = append(l.Models, Model{ID: id, Default: true})
-			}
-		}
-		for _, a := range ClaudeAliases {
-			l.Models = append(l.Models, Model{ID: a})
-		}
-		return l, nil
+		return claudeList(d, l), nil
 	}
+	l, err := discoverCLI(ctx, d, l)
+	if err == nil {
+		named(d, &l)
+	}
+	return l, err
+}
+
+func (d Deps) catalog(provider string) []limits.Model {
+	if d.Catalog == nil {
+		return nil
+	}
+	return d.Catalog(provider, d.Refresh)
+}
+
+func discoverCLI(ctx context.Context, d Deps, l List) (List, error) {
+	agent := l.Agent
 	if agent == "codex" && d.Codex != nil {
 		l.Source = "codex app-server"
 		ms, err := d.Codex(ctx)
@@ -144,38 +177,152 @@ func Discover(ctx context.Context, d Deps, agent string) (List, error) {
 		}
 		errs = append(errs, err)
 	}
-	if argv, ok := agents.ACPCLIs[agent]; ok {
-		ml, err := d.ACP(ctx, argv)
+	argv, hasList := listCmd[agent]
+	var viaACP []Model
+	if acpArgv, ok := agents.ACPCLIs[agent]; ok {
+		ml, err := d.ACP(ctx, acpArgv)
 		if err == nil && len(ml.Models) > 0 {
-			l.Source = "ACP session/new"
 			for _, m := range ml.Models {
-				l.Models = append(l.Models, Model{ID: m.ID, Name: m.Name, Default: m.ID == ml.Current})
+				viaACP = append(viaACP, Model{ID: m.ID, Name: m.Name, Default: m.ID == ml.Current})
 			}
-			l.Models = defaultFirst(l.Models)
-			return l, nil
+			viaACP = defaultFirst(viaACP)
+			if len(viaACP) > 1 || !hasList {
+				l.Source, l.Models = "ACP session/new", viaACP
+				return l, nil
+			}
 		}
 		if err != nil {
 			errs = append(errs, err)
 		}
 	}
-	if argv, ok := listCmd[agent]; ok {
+	if hasList {
 		out, err := d.Output(ctx, argv...)
 		if err == nil {
-			l.Source = strings.Join(argv, " ")
-			for _, line := range strings.Split(string(out), "\n") {
-				if id := strings.TrimSpace(line); id != "" && !strings.ContainsAny(id, " \t") {
-					l.Models = append(l.Models, Model{ID: id})
-				}
+			if ms := listed(string(out)); len(ms) > 0 {
+				l.Source, l.Models = strings.Join(argv, " "), ms
+				return l, nil
 			}
-			return l, nil
+			err = errors.New(strings.Join(argv, " ") + " listed no models")
 		}
 		errs = append(errs, err)
+	}
+	if viaACP != nil {
+		l.Source, l.Models = "ACP session/new", viaACP
+		return l, nil
+	}
+	if p := devProvider[agent]; devOnly[agent] {
+		l.Source = "models.dev (" + p + ")"
+		for _, m := range d.catalog(p) {
+			l.Models = append(l.Models, Model{ID: m.ID, Name: m.Name, ContextWindow: m.Context})
+		}
+		if len(l.Models) > 0 {
+			return l, nil
+		}
+		errs = append(errs, errors.New("models.dev not reached and nothing cached"))
 	}
 	if len(errs) > 0 {
 		return l, errors.Join(errs...)
 	}
 	l.Source = agent + " has no list command"
 	return l, nil
+}
+
+// listed parses a list command's output: one model a line, as "id", "id<TAB>name" (agy) or
+// "id - name" with a "(default)" or "(current)" mark (cursor; the current one runs, so it is the
+// default); other lines are skipped.
+func listed(out string) []Model {
+	var ms []Model
+	current := strings.Contains(out, "(current)")
+	for line := range strings.SplitSeq(out, "\n") {
+		line = strings.TrimSpace(line)
+		id, name, ok := strings.Cut(line, "\t")
+		if !ok {
+			id, name, _ = strings.Cut(line, " - ")
+		}
+		id, name = strings.TrimSpace(id), strings.TrimSpace(name)
+		if id == "" || strings.ContainsAny(id, " \t") {
+			continue
+		}
+		m := Model{ID: id}
+		if n, cut := strings.CutSuffix(name, "(current)"); cut {
+			name, m.Default = strings.TrimSpace(n), true
+		}
+		if n, cut := strings.CutSuffix(name, "(default)"); cut {
+			name, m.Default = strings.TrimSpace(n), !current
+		}
+		m.Name = name
+		ms = append(ms, m)
+	}
+	return defaultFirst(ms)
+}
+
+// named gives the models a list names only by id their models.dev name.
+func named(d Deps, l *List) {
+	p := devProvider[l.Agent]
+	if p == "" || !slices.ContainsFunc(l.Models, func(m Model) bool { return m.Name == "" }) {
+		return
+	}
+	names := map[string]string{}
+	for _, m := range d.catalog(p) {
+		names[m.ID] = m.Name
+	}
+	for i, m := range l.Models {
+		if m.Name == "" {
+			l.Models[i].Name = names[m.ID]
+		}
+	}
+}
+
+// claudeList is Claude Code's aliases, each naming the model it runs today, then every full model
+// id models.dev lists for Anthropic (claudeKnown when models.dev was never reached), with the
+// model set in Claude Code's settings first as the default.
+func claudeList(d Deps, l List) List {
+	known := d.catalog("anthropic")
+	l.Source = "models.dev (anthropic) and Claude Code aliases"
+	if len(known) == 0 {
+		known = claudeKnown
+		l.Source = "Claude Code aliases and smithy's built-in list of " + claudeKnownAsOf
+	}
+	rank := func(family string) int {
+		if i := slices.Index(ClaudeAliases, strings.TrimPrefix(family, "claude-")); i >= 0 {
+			return i
+		}
+		return len(ClaudeAliases)
+	}
+	have := map[string]bool{}
+	for _, k := range known {
+		have[k.ID] = true
+	}
+	var full []limits.Model
+	for _, k := range known {
+		if base := dated.ReplaceAllString(k.ID, ""); base == k.ID || !have[base] {
+			full = append(full, k)
+		}
+	}
+	slices.SortStableFunc(full, func(a, b limits.Model) int { return rank(a.Family) - rank(b.Family) })
+	for _, a := range ClaudeAliases {
+		m := Model{ID: a, Name: strings.ToUpper(a[:1]) + a[1:] + " (latest)"}
+		if i := slices.IndexFunc(full, func(k limits.Model) bool { return k.Family == "claude-"+a }); i >= 0 {
+			m.Alias = full[i].ID
+		}
+		l.Models = append(l.Models, m)
+	}
+	for _, k := range full {
+		l.Models = append(l.Models, Model{ID: k.ID, Name: k.Name, ContextWindow: k.Context})
+	}
+	if d.ClaudeModel == nil {
+		return l
+	}
+	id := strings.TrimSpace(d.ClaudeModel())
+	if id == "" {
+		return l
+	}
+	if i := slices.IndexFunc(l.Models, func(m Model) bool { return m.ID == id }); i >= 0 {
+		l.Models[i].Default = true
+	} else {
+		l.Models = append(l.Models, Model{ID: id, Default: true})
+	}
+	return List{Agent: l.Agent, Models: defaultFirst(l.Models), Source: l.Source, Fetched: l.Fetched}
 }
 
 func grokModels(out string) []Model {
@@ -342,6 +489,7 @@ func Get(ctx context.Context, d Deps, agent string, refresh bool) List {
 	if have && !refresh && (len(cached.Models) > 0 || (agent != "codex" && agent != "grok")) && d.Now().Sub(cached.Fetched) < MaxAge && d.Now().Sub(cached.Fetched) >= 0 {
 		return cached
 	}
+	d.Refresh = refresh
 	l, err := Discover(ctx, d, agent)
 	if err != nil {
 		if have {
