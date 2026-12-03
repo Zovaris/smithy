@@ -4,8 +4,6 @@ import (
 	"image/color"
 	"math"
 	"strings"
-
-	"charm.land/lipgloss/v2"
 )
 
 // The dither kit: a 4×4 Bayer threshold turns a level between two colors into a stable pattern,
@@ -68,82 +66,4 @@ func (t Theme) DitherBar(w int, frac float64) string {
 		b.WriteString(t.Fg(c).Render(g))
 	}
 	return b.String()
-}
-
-// loadingField is a w-cell field of ' ·░▒▓' whose levels drift with phase.
-func (t Theme) LoadingField(w, phase int) string {
-	lv := []string{" ", "·", "░", "▒", "▓"}
-	if !t.G.Unicode {
-		lv = []string{" ", ".", ":", "-", "="}
-	}
-	var b strings.Builder
-	for x := 0; x < w; x++ {
-		v := 0.5 + 0.5*math.Sin(float64(x+phase)/2.5)
-		i := int(v * float64(len(lv)-1))
-		if v*float64(len(lv)-1)-float64(i) > bayerAt(x, phase) && i < len(lv)-1 {
-			i++
-		}
-		b.WriteString(t.Fg(t.Dim).Render(lv[i]))
-	}
-	return b.String()
-}
-
-// plate is the header's flame in half blocks: w cells by rows text rows (two pixels each) in the
-// accent with a bright tongue, with ember sparks that cool into the ramp by age. Without unicode blocks or 256
-// colors it falls back to shade glyphs.
-func (t Theme) Plate(s Sprite, sparks []Spark) []string {
-	w, ph := s.W(), s.H()
-	rows := ph / 2
-	sp := map[[2]int]float64{}
-	for _, k := range sparks {
-		x, y := int(k.X), int(k.Y)
-		if x >= 0 && x < w && y >= 0 && y < ph && !s.On(x, y) {
-			sp[[2]int{x, y}] = k.Age / k.Life
-		}
-	}
-	rich := !t.Plain && t.Ramp != nil && t.G.Unicode
-	// px is one pixel's color, or nil where there is neither steel nor a spark.
-	px := func(x, y int) color.Color {
-		if age, ok := sp[[2]int{x, y}]; ok {
-			if !rich {
-				return t.Accent
-			}
-			return Dpick([]color.Color{t.Accent, t.Ramp[len(t.Ramp)-1]}, age, x, y)
-		}
-		if !s.On(x, y) {
-			return nil
-		}
-		return s.Tone(t, x, y)
-	}
-	out := make([]string, rows)
-	for row := range out {
-		var b strings.Builder
-		for x := 0; x < w; x++ {
-			top, bot := px(x, row*2), px(x, row*2+1)
-			switch {
-			case top == nil && bot == nil:
-				b.WriteByte(' ')
-			case !rich:
-				g := t.G.Shades[len(t.G.Shades)-1]
-				if _, ok := sp[[2]int{x, row * 2}]; ok {
-					g = "*"
-				} else if _, ok := sp[[2]int{x, row*2 + 1}]; ok {
-					g = "*"
-				}
-				c := top
-				if c == nil {
-					c = bot
-				}
-				b.WriteString(t.Fg(c).Render(g))
-			case bot == nil:
-				b.WriteString(lipgloss.NewStyle().Foreground(top).Render("▀"))
-			case top == nil:
-				b.WriteString(lipgloss.NewStyle().Foreground(bot).Render("▄"))
-			default:
-				b.WriteString(lipgloss.NewStyle().Foreground(top).Background(bot).Render("▀"))
-			}
-		}
-		out[row] = b.String()
-	}
-	return out
 }

@@ -3,10 +3,11 @@
 package chat
 
 import (
-	tea "charm.land/bubbletea/v2"
 	"strings"
 	"testing"
 	"time"
+
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/daemon"
@@ -153,10 +154,6 @@ func TestRunningCountShowsOnlyInTheHeaderPill(t *testing.T) {
 
 func TestChatFramesAreSquare(t *testing.T) {
 	t.Parallel()
-	g := frameGlyphs(true)
-	if got := g.tl + g.tr + g.bl + g.br; got != "┌┐└┘" {
-		t.Fatalf("chat frame corners %q, want square", got)
-	}
 	m := headerTest()
 	if box := strings.Join(m.overBox(make([]string, 40), []string{"x"}, 160), "\n"); strings.ContainsAny(box, "╭╮╰╯") {
 		t.Fatal("a chat overlay has rounded corners")

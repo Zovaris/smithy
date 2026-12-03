@@ -394,15 +394,6 @@ func groupName(g string) string {
 	return s
 }
 
-type boxFrame struct{ tl, tr, bl, br, lt, rt, h, v, sel string }
-
-func frameGlyphs(uni bool) boxFrame {
-	if uni {
-		return boxFrame{"┌", "┐", "└", "┘", "├", "┤", "─", "│", "▌"}
-	}
-	return boxFrame{"+", "+", "+", "+", "+", "+", "-", "|", ">"}
-}
-
 // overBox lays box over the dimmed screen, 15% from the top as in the mockup (higher when a tall
 // box would run past the last row), with a shade one cell right and half a row down for depth.
 // The last row, the footer's key hints, stays uncovered: a box taller than the room above it
