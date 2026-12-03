@@ -29,6 +29,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - Removed `smithy schedule` and `/schedules` (use `smithy cron` and `/cron`), `smithy config migrate` and the automatic move of `~/.agents` (pre-0.8), the repo's old `.agents/config.json`, the old `tasks add [dir] "<title>"` argument order and the old `tui.reduce_motion` setting name (use `ui.reduce_motion`).
 - `install.sh` no longer moves or removes a pre-0.21 `~/.smithy/bin`, and `--harness`/`--skills` are no longer accepted; `smithy cleanup` and `smithy uninstall` no longer look in `~/.smithy/bin`.
 - Workflow files with the pre-schedules `schedule`/`webhook` fields are no longer migrated, and a plaintext `auth.json` from before v0.22 is refused instead of sealed in place.
+- wait: a batch card changed in the same millisecond the wait started now wakes it (stamps are in milliseconds; `>` missed it and `TestBatchWatcherWakesOnDeadWorker` flaked).
 - Removed the old SSE endpoint `GET /v1/events` (TK-135, ADR 0018): the web app, the TUI and `smithy attach` follow events only over the live channel `/v1/live`. The web's SSE fallback (`lib/sse.ts`, `?transport=sse`) and the Go client's SSE reader are gone. A saved server's live channel now goes through this daemon's `/v1/servers/<name>` proxy (`?token=` moved into the header, foreign origins refused) instead of falling back to SSE.
 - Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
 
