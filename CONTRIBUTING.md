@@ -18,7 +18,9 @@
   (`bun check`, Oxlint, tests and the size budget). A Markdown- or `docs/`-only change skips the
   Go tests. For PRs that change only `web/`, Go runs the harness tests for `internal/web` and
   `internal/daemon`. The web checks run when `web/`, the TUI command list, or the check workflow
-  changes. Drafts run nothing. The build per release
+  changes. Drafts run nothing, and a new push cancels the PR's running checks. The race detector
+  and the 10s fuzz runs only for pull requests into `main` and pushes to `main`; PRs into
+  `release/*` run the same tests without `-race`. The build per release
   target, the demo and the Windows launcher run only for pull requests into `main` and pushes to
   `main`. A `v*` tag runs `release`: it checks the tag matches
   `shared/VERSION`, builds one binary per platform (darwin, linux arm64 and amd64, windows), gzips them,
