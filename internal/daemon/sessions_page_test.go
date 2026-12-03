@@ -11,13 +11,13 @@ import (
 	"time"
 )
 
-func fakeSessions(n int) []Session {
+func fakeSessions(n int) []*Session {
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	out := make([]Session, n)
+	out := make([]*Session, n)
 	st := []string{StatusWorking, "needs_you", StatusDone, "failed"}
 	ag := []string{"claude", "codex", "opencode"}
 	for i := range out {
-		out[i] = Session{ID: fmt.Sprintf("s%05d", i), Agent: ag[i%3], Status: st[i%4], Dir: fmt.Sprintf("/p/%d", i%5),
+		out[i] = &Session{ID: fmt.Sprintf("s%05d", i), Agent: ag[i%3], Status: st[i%4], Dir: fmt.Sprintf("/p/%d", i%5),
 			Title: fmt.Sprintf("task %d", i), Updated: base.Add(time.Duration(n-i/2) * time.Second), Archived: i%50 == 49}
 	}
 	return out
