@@ -38,6 +38,7 @@ import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, Serve, S
 import { Skeleton } from "../components/skeleton";
 
 const Roles = lazy(() => import("./roles"));
+const Providers = lazy(() => import("./providers"));
 
 type Guard = { enabled: boolean; block: string[]; allow: string[]; fetch_block: string[]; fetch_allow: string[]; suggested: { host: string; added: boolean }[] };
 
@@ -64,7 +65,7 @@ function AgentRow({ r, s, open, onOpen, onSaved }: { r: Ready; s: S; open: boole
     <>
       <button class="row2" aria-expanded={r.ready ? open : undefined} onClick={onOpen} disabled={!r.ready} style={r.ready ? "" : "cursor:default"}>
         <div class="top2">
-          <span style="font-weight:500">{agentName(r.name)}</span>
+          <span style="font-weight:500">{r.display || agentName(r.name)}</span>
           {cur && <Badge variant="accent">default{s.default.model ? " · " + s.default.model : ""}</Badge>}
           <span class="sp" />
           <St s={r.ready ? "ready" : "missing"} />
@@ -164,6 +165,7 @@ export default function Setup() {
       <>
         <div id="set-agents"><SectionHeader as="h3" title="Agent CLIs" />{rows(s.agents.filter((a) => a.kind === "cli"))}</div>
         <div><SectionHeader as="h3" title="API agents" />{rows(s.agents.filter((a) => a.kind === "api"))}</div>
+        {st && <Suspense fallback={null}><Providers st={st} onSaved={(m) => (saved(m), load())} /></Suspense>}
       </>
     );
   else if (sec === "kit")

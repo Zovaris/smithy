@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { connectTest, removeKey, unsetSetting } from "./actions";
+import { connectTest, removeKey, removeProvider, testProvider, unsetSetting } from "./actions";
 
 // daemonLike answers as the daemon's sameOrigin does: a body must be JSON, a body-less DELETE needs no type.
 function daemonLike(calls: { method: string; url: string }[]) {
@@ -33,5 +33,22 @@ describe("the chat channels test-send", () => {
     vi.stubGlobal("fetch", daemonLike(calls));
     await connectTest();
     expect(calls).toEqual([{ method: "POST", url: "/v1/connect/test" }]);
+  });
+});
+
+describe("a custom provider's connection test", () => {
+  it("posts a JSON body to /v1/providers/<name>/test and drops every setting on remove", async () => {
+    const calls: { method: string; url: string }[] = [];
+    vi.stubGlobal("fetch", daemonLike(calls));
+    await testProvider("kodo");
+    await removeProvider("kodo");
+    expect(calls).toEqual([
+      { method: "POST", url: "/v1/providers/kodo/test" },
+      { method: "DELETE", url: "/v1/settings/provider.kodo.url" },
+      { method: "DELETE", url: "/v1/settings/provider.kodo.protocol" },
+      { method: "DELETE", url: "/v1/settings/provider.kodo.models" },
+      { method: "DELETE", url: "/v1/settings/provider.kodo.harness" },
+      { method: "DELETE", url: "/v1/keys/provider-kodo" },
+    ]);
   });
 });

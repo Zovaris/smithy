@@ -40,6 +40,13 @@ export const setSetting = (k: string, v: string) => call("PUT", "/v1/settings/" 
 export const unsetSetting = (k: string) => call("DELETE", "/v1/settings/" + encodeURIComponent(k));
 export const setKey = (svc: string, key: string) => call("PUT", "/v1/keys/" + encodeURIComponent(svc), { key });
 export const removeKey = (svc: string) => call("DELETE", "/v1/keys/" + encodeURIComponent(svc));
+export type ProviderTest = { ok: boolean; models: string[]; error?: string };
+export const testProvider = (name: string): Promise<ProviderTest> => call("POST", "/v1/providers/" + encodeURIComponent(name) + "/test", {});
+// removeProvider drops a custom provider's settings, then its key.
+export async function removeProvider(name: string) {
+  for (const f of ["url", "protocol", "models", "harness"]) await unsetSetting("provider." + name + "." + f);
+  await removeKey("provider-" + name);
+}
 export const setServe = (on: boolean) => call("PUT", "/v1/serve", { on });
 export const runDoctor = (): Promise<{ lines: string[] }> => call("GET", "/v1/doctor");
 export const tokenUsage = <R,>(session: string): Promise<R> => call("GET", "/v1/usage?session=" + encodeURIComponent(session));
