@@ -47,6 +47,7 @@ part above `### Details`.
 
 ### Fixed
 
+- TUI: with thousands of sessions the chat and the sessions panel stay quick; a frame or a page down no longer filters and sorts every session again.
 - TUI: `/config` and Automations leave a blank line under their tabs, and every `/config` row sits under a topic heading ("Daemon idles out after" now shows under Daemon on Advanced).
 - Web: every button, field, select, tab, segment, chip and copy button is the same 32px height on every page (one `--control-h` token; Sephiro's sizes pinned to it). A check that opens every page at desktop and phone width fails CI when a control is any other height.
 - Web: a new Sessions page (Work > Sessions, `#/sessions`) lists every session with status, agent and project filters, search and 50 to a page; a session still opens at `#/s/<id>`. Usage now shows only spend, tokens and charts.
