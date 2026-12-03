@@ -338,7 +338,7 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 	}
 	switch {
 	case len(list) == 0 && m.sessFilterLabel() != "":
-		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "no session matches: esc clears the filters", static: true})
+		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: map[bool]string{true: "no session matches: esc clears the filters", false: "no session here matches: a looks in every project, esc clears the filters"}[m.allProj], static: true})
 	case len(list) == 0 && m.showArchived:
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "nothing archived here: x on a session archives it", static: true})
 	case len(list) == 0:

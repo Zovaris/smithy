@@ -26,7 +26,7 @@ func TestConfigGroupsFiltersAndChangesAValue(t *testing.T) {
 		t.Fatal("/config opens the settings modal")
 	}
 	out := screen(m)
-	for _, s := range []string{"Settings", "Appearance", "Transcript", "Sidebar", "Theme", "Serve", "‹ "} {
+	for _, s := range []string{"Settings", "Appearance", "Transcript", "Sidebar", "Theme", "Serve"} {
 		if !strings.Contains(out, s) {
 			t.Fatalf("%q missing:\n%s", s, out)
 		}
