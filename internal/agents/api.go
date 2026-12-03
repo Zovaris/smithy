@@ -18,6 +18,7 @@ import (
 	"github.com/Zovaris/smithy/internal/auth"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/events"
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/guard"
 	"github.com/Zovaris/smithy/internal/proof"
 	"github.com/Zovaris/smithy/internal/usage"
@@ -133,6 +134,24 @@ func (s apiSink) Permission(c apiloop.ToolCall, allowed bool, why string) {
 
 func (s apiSink) Usage(usage.Usage) {}
 
+// apiFailover is the reason a role chain moves past an API entry: a rejected key (401, 403), no
+// credit (402) or a rate limit that outlasted the loop's retries (429).
+func apiFailover(err error) (string, bool) {
+	var se *apiloop.StatusError
+	if !errors.As(err, &se) {
+		return "", false
+	}
+	switch se.Code {
+	case 401, 403:
+		return "auth", true
+	case 402:
+		return "quota", true
+	case 429:
+		return "usage limit", true
+	}
+	return "", false
+}
+
 func runAPI(o Options, cli string) int {
 	target, _ := APITarget(o, cli)
 	name, model, err := apiloop.ParseTarget(target)
@@ -149,11 +168,19 @@ func runAPI(o Options, cli string) int {
 		return 1
 	}
 	key := ""
-	if svc := apiloop.Providers[name].Service; svc != "" {
+	if info, _ := apiloop.Lookup(name); info.Service != "" {
+		svc := info.Service
 		if key = auth.Stored(svc); key == "" {
 			fmt.Fprintf(os.Stderr, "smithy agent: no %s key; store one with: smithy auth set %s\n", name, svc)
+			if o.fail != nil {
+				*o.fail = "auth"
+			}
 			return 2
 		}
+	}
+	roleStart := ""
+	if o.fail != nil && !o.ReadOnly {
+		roleStart = head(ghx.Exec{}, o.Cwd)
 	}
 	prompt, err := os.ReadFile(o.PromptFile)
 	if err != nil {
@@ -215,6 +242,9 @@ func runAPI(o Options, cli string) int {
 	case err != nil:
 		fmt.Fprintf(out, "smithy agent: %s\n", proof.Redact(err.Error()))
 		rc = 1
+		if why, ok := apiFailover(err); ok && o.fail != nil && (o.ReadOnly || untouched(ghx.Exec{}, o.Cwd, roleStart)) {
+			*o.fail = why
+		}
 	case res.Stop != apiloop.StopEnd:
 		fmt.Fprintf(out, "smithy agent: the agent stopped: %s\n", res.Stop)
 	}

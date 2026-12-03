@@ -33,6 +33,14 @@ type ConnectTestResult struct {
 	Error   string   `json:"error,omitempty"`
 }
 
+// ProviderTestResult is POST /v1/providers/{name}/test: the models the provider's endpoint
+// listed, or why it could not be reached.
+type ProviderTestResult struct {
+	OK     bool     `json:"ok"`
+	Models []string `json:"models"`
+	Error  string   `json:"error,omitempty"`
+}
+
 // Decision is a question waiting on (or answered by) someone.
 type Decision struct {
 	ID       string    `json:"id"`

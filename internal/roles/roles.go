@@ -177,7 +177,8 @@ type Provider struct{ Name, URL, Harness string }
 // KeyService is the auth store service (smithy auth set) that holds provider name's key.
 func KeyService(name string) string { return "provider-" + name }
 
-// LookupProvider is the provider name when provider.<name>.url is set and name is not a CLI.
+// LookupProvider is the CLI gateway name when provider.<name>.url is set, name is not a CLI and the
+// provider is no API provider (a protocol set without harness: those run as api:<name>/<model>).
 func LookupProvider(name string, get Source) (Provider, bool) {
 	if _, cli := catalog.Lookup(name); cli || !agentRe.MatchString(name) {
 		return Provider{}, false
@@ -187,6 +188,9 @@ func LookupProvider(name string, get Source) (Provider, bool) {
 		return Provider{}, false
 	}
 	h, _ := get("provider." + name + ".harness")
+	if proto, _ := get("provider." + name + ".protocol"); proto != "" && h == "" {
+		return Provider{}, false
+	}
 	if h == "" {
 		h = "claude"
 	}

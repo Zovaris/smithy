@@ -91,6 +91,7 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   and the web's Settings screen use these.
 - Settings (daemon token only): `GET /v1/settings` (every setting, API keys masked, serve on/off),
   `PUT|DELETE /v1/settings/{key}` (user file; secret keys refused), `PUT|DELETE /v1/keys/{service}`,
+  `POST /v1/providers/{name}/test` (a custom API provider's `/models`, no tokens spent),
   `PUT /v1/serve` and `GET /v1/doctor`.
 - Tend: `GET /v1/tend` lists the warden batch PRs the daemon tends (cards in `pr_open` or
   `ready`) and the PRs chat sessions opened (a `gh pr create` or `smithy pr create` the session

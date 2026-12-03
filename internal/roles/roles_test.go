@@ -131,6 +131,17 @@ func TestResolve(t *testing.T) {
 	}
 }
 
+func TestAnAPIProviderIsNoCLIGatewayUnlessAsked(t *testing.T) {
+	get := src(map[string]string{"provider.kodo.url": "https://kodo.example.com/v1", "provider.kodo.protocol": "openai"})
+	if p, ok := LookupProvider("kodo", get); ok {
+		t.Errorf("an API provider ran the claude CLI: %+v", p)
+	}
+	get = src(map[string]string{"provider.kodo.url": "https://kodo.example.com", "provider.kodo.protocol": "anthropic", "provider.kodo.harness": "claude"})
+	if _, ok := LookupProvider("kodo", get); !ok {
+		t.Error("harness claude set on an anthropic provider: the CLI gateway must stay available")
+	}
+}
+
 func writeLog(t *testing.T, s string) string {
 	p := filepath.Join(t.TempDir(), "run.log")
 	if err := os.WriteFile(p, []byte(s), 0o600); err != nil {

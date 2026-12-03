@@ -38,7 +38,8 @@ func NewAPIChat(target, cwd string) (*APIChat, error) {
 		return nil, fmt.Errorf("auto.sandbox: %v (fails closed)", err)
 	}
 	key := ""
-	if svc := apiloop.Providers[name].Service; svc != "" {
+	if info, _ := apiloop.Lookup(name); info.Service != "" {
+		svc := info.Service
 		if key = auth.Stored(svc); key == "" {
 			return nil, fmt.Errorf("no %s key; store one with: smithy auth set %s", name, svc)
 		}
