@@ -44,6 +44,7 @@ part above `### Details`.
 
 ### Fixed
 
+- Cursor is found by its own `cursor-agent` binary. smithy no longer takes another harness's `agent` (Grok installs one) for Cursor, so Settings stops showing Cursor ready when it is not installed.
 - Model pickers list every harness's real models. Claude Code shows its full model ids (Claude Opus 5.5, Fable 5.2, Sonnet 5.5, Haiku 5.5 and older) with their names, next to the opus, fable, sonnet and haiku aliases, each saying which model it runs today. Antigravity and Cursor use their own `models` command, dsh lists DeepSeek's models, and Grok's models get their names. Refresh models fetches the list again; offline the last list stays.
 - The model you pick now reaches dsh (it had no way to get one) and agents driven over ACP (the model was dropped there).
 - The web model picker groups a long list by provider.

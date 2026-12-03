@@ -73,14 +73,14 @@ func TestBuild(t *testing.T) {
 		{"copilot", Options{ReadOnly: true, Model: "m"}, nil, "", []string{"copilot", "--plan", "--no-ask-user", "--model", "m", "-p", "P"}, false, "copilot"},
 		{"grok", Options{}, nil, "", []string{"grok", "--always-approve", "-p", "P"}, false, "grok"},
 		{"grok", Options{ReadOnly: true, Model: "m"}, nil, "", []string{"grok", "-m", "m", "-p", "P"}, false, "grok"},
-		{"cursor", Options{Model: "m"}, nil, "", []string{"agent", "-p", "--force", "--model", "m", "P"}, false, "cursor"},
+		{"cursor", Options{Model: "m"}, nil, "", []string{"cursor-agent", "-p", "--force", "--model", "m", "P"}, false, "cursor"},
 		{"pi", Options{ReadOnly: true}, nil, "", []string{"pi", "-p", "--tools", "read", "P"}, false, "pi"},
 		{"claude", Options{Effort: "medium"}, nil, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--effort", "medium"}, true, "claude-cli"},
 		{"codex", Options{ReadOnly: true, Effort: "low"}, nil, "", []string{"codex", "exec", "--sandbox", "read-only", "-c", "model_reasoning_effort=low", "-"}, true, "codex"},
 		{"agy", Options{Effort: "medium"}, nil, "", []string{"agy", "--mode", "auto", "--dangerously-skip-permissions", "-p", "P"}, false, "agy"},
 		{"dsh", Options{ReadOnly: true}, nil, "", []string{"dsh", "headless", "--approval-policy", "never", "--permission-mode", "read-only", "-"}, true, "dsh"},
 		{"pi", Options{Model: "anthropic/claude-haiku-5-5"}, nil, "", []string{"pi", "-p", "--model", "anthropic/claude-haiku-5-5", "P"}, false, "pi"},
-		{"cursor", Options{Model: "sonnet-5.5"}, nil, "", []string{"agent", "-p", "--force", "--model", "sonnet-5.5", "P"}, false, "cursor"},
+		{"cursor", Options{Model: "sonnet-5.5"}, nil, "", []string{"cursor-agent", "-p", "--force", "--model", "sonnet-5.5", "P"}, false, "cursor"},
 		{"claude", Options{Model: "claude-fable-5-2"}, nil, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--model", "claude-fable-5-2"}, true, "claude-cli"},
 	}
 	for _, c := range cases {
@@ -173,7 +173,7 @@ func TestResolveCLI(t *testing.T) {
 			return false
 		}
 	}
-	if c := ResolveCLI(env(nil), only("agent", "pi")); c != "cursor" {
+	if c := ResolveCLI(env(nil), only("cursor-agent", "pi")); c != "cursor" {
 		t.Errorf("first installed = %q", c)
 	}
 	if c := ResolveCLI(env(map[string]string{"AGENT_CLI": "agy"}), only()); c != "agy" {
@@ -262,7 +262,7 @@ func TestRouteMainRejectsBadFlags(t *testing.T) {
 
 func TestConsultCLI(t *testing.T) {
 	t.Parallel()
-	have := func(b string) bool { return b == "codex" || b == "agent" }
+	have := func(b string) bool { return b == "codex" || b == "cursor-agent" }
 	for h, want := range map[string]string{"claude-cli": "codex", "cursor": "cursor", "pi": "codex", "unknown": "codex"} {
 		if got := ConsultCLI(h, have); got != want {
 			t.Errorf("ConsultCLI(%s) = %q, want %q", h, got, want)
