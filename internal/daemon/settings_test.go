@@ -5,6 +5,9 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -114,6 +117,46 @@ func TestSettingsListProvidersWithoutTheirKey(t *testing.T) {
 	}
 	if b, _ := json.Marshal(st); strings.Contains(string(b), key) {
 		t.Fatal("the provider key leaks into /v1/settings")
+	}
+}
+
+func TestSettingsListAPIProvidersAndTestTheirConnection(t *testing.T) {
+	_, c := settingsClient(t)
+	ctx := context.Background()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" || r.Header.Get("Authorization") != "Bearer kodo-placeholder" {
+			w.WriteHeader(401)
+			return
+		}
+		io.WriteString(w, `{"data":[{"id":"kodo-1"}]}`)
+	}))
+	defer srv.Close()
+	for k, v := range map[string]string{"provider.kodo.url": srv.URL + "/v1", "provider.kodo.protocol": "openai", "provider.kodo.models": "kodo-manual"} {
+		if err := c.SetSetting(ctx, k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, err := c.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k, want := range map[string]string{"provider.kodo.url": srv.URL + "/v1", "provider.kodo.protocol": "openai", "provider.kodo.models": "kodo-manual"} {
+		i := slices.IndexFunc(st.Settings, func(r SettingRow) bool { return r.Key == k })
+		if i < 0 || st.Settings[i].Value != want {
+			t.Errorf("%s row missing or wrong (a provider with no key yet still lists): %+v", k, st.Settings)
+		}
+	}
+	if r, err := c.TestProvider(ctx, "kodo"); err != nil || r.OK || !strings.Contains(r.Error, "smithy auth set provider-kodo") {
+		t.Fatalf("no key: %+v %v", r, err)
+	}
+	if err := c.SetKey(ctx, "provider-kodo", "kodo-placeholder"); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := c.TestProvider(ctx, "kodo"); err != nil || !r.OK || !slices.Equal(r.Models, []string{"kodo-1"}) {
+		t.Fatalf("reachable: %+v %v", r, err)
+	}
+	if _, err := c.TestProvider(ctx, "nope"); err == nil {
+		t.Fatal("an unknown provider must be a 404")
 	}
 }
 

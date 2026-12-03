@@ -368,6 +368,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("DELETE /v1/settings/{key}", sv.deleteSetting)
 	mux.HandleFunc("PUT /v1/keys/{service}", sv.putKey)
 	mux.HandleFunc("DELETE /v1/keys/{service}", sv.deleteKey)
+	mux.HandleFunc("POST /v1/providers/{name}/test", sv.testProvider)
 	mux.HandleFunc("PUT /v1/serve", sv.putServe)
 	mux.HandleFunc("GET /v1/doctor", sv.doctor)
 	mux.HandleFunc("GET /v1/usage", sv.tokenUsage)
