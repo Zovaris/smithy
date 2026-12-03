@@ -192,7 +192,7 @@ func TestTasksAfterTaskDir(t *testing.T) {
 	if out, e, code := run(t, repo, env, "tasks", "list"); code != 0 || !strings.Contains(out, "first") {
 		t.Fatalf("tasks list: exit %d, out %q, err %q", code, out, e)
 	}
-	out, e, code = run(t, repo, env, "tasks", "add", dir, "second", "--speed", "full")
+	out, e, code = run(t, repo, env, "tasks", "add", "second", dir, "--speed", "full")
 	if code != 0 {
 		t.Fatalf("tasks add --speed: exit %d, err %q", code, e)
 	}
@@ -203,10 +203,6 @@ func TestTasksAfterTaskDir(t *testing.T) {
 	out, e, code = run(t, repo, env, "tasks", "add", "Third task", other)
 	if code != 0 || filepath.Base(strings.TrimSpace(out)) != "01-third-task.md" || !strings.HasPrefix(strings.TrimSpace(out), other) {
 		t.Fatalf("tasks add <title> <new dir>: exit %d, out %q, err %q", code, out, e)
-	}
-	out, e, code = run(t, repo, env, "tasks", "add", other, "Fourth task")
-	if code != 0 || filepath.Base(strings.TrimSpace(out)) != "02-fourth-task.md" {
-		t.Fatalf("tasks add <existing dir> <title> (old order): exit %d, out %q, err %q", code, out, e)
 	}
 }
 
@@ -268,8 +264,8 @@ func TestValueFlagWithoutValue(t *testing.T) {
 	dir := filepath.Join(repo, "plan")
 	os.MkdirAll(dir, 0o755)
 	for _, args := range [][]string{
-		{"tasks", "add", dir, "x", "--blocked-by"},
-		{"tasks", "add", dir, "x", "--key", "--blocked-by", "01"},
+		{"tasks", "add", "x", dir, "--blocked-by"},
+		{"tasks", "add", "x", dir, "--key", "--blocked-by", "01"},
 		{"search", "q", "--max"},
 	} {
 		if out, e, code := run(t, repo, env, args...); code != 2 || !strings.Contains(e, "needs a value") {
@@ -367,7 +363,7 @@ func TestRepeatedValueFlagLastWins(t *testing.T) {
 	}
 	dir := filepath.Join(repo, "plan")
 	os.MkdirAll(dir, 0o755)
-	out, e, code := run(t, repo, env, "tasks", "add", dir, "x", "--key", "A-1", "--key", "B-2")
+	out, e, code := run(t, repo, env, "tasks", "add", "x", dir, "--key", "A-1", "--key", "B-2")
 	if code != 0 {
 		t.Fatalf("tasks add: exit %d, err %q", code, e)
 	}
