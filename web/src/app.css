@@ -119,7 +119,9 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .composer-wrap { padding: 8px 12px max(12px, env(safe-area-inset-bottom)); position: relative; }
 .composer { max-width: var(--w-content); margin: 0 auto; border: 1px solid var(--t-line-strong); background: var(--t-card); border-radius: 0; box-shadow: var(--sph-shadow-popover); padding: 8px; position: relative; transition: border-color .15s; }
 .composer:focus-within { border-color: color-mix(in srgb, var(--t-ember) 45%, var(--t-line-strong)); }
-.composer textarea { display: block; width: 100%; border: 0; background: none; resize: none; outline: none; padding: 4px 8px; min-height: 28px; max-height: 40dvh; line-height: 1.5; font-size: 16px; }
+.composer textarea { display: block; width: 100%; border: 0; background: none; resize: none; outline: none; padding: 8px; min-height: calc(2lh + 16px); max-height: 40dvh; line-height: 1.5; font-size: 16px; }
+/* The send and stop buttons sit in the 32px row as one more square control, icon at 14px. */
+.composer .send svg { width: 14px; height: 14px; }
 .composer textarea::placeholder { color: var(--t-text-3); }
 .hints { display: none; gap: 6px; align-items: center; color: var(--t-text-3); font-size: 12px; }
 /* A key hint beside the composer's buttons reads as text, not as one more control. */
