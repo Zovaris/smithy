@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -405,6 +406,10 @@ func Snapshot() func(key string) (string, string, error) {
 				return "", "", l.err
 			}
 			if v, ok := lookup(l.m, key); ok {
+				if l.src == "repo" && UserOnly(key) {
+					warnRepoKey(key)
+					continue
+				}
 				return str(v), l.src, nil
 			}
 		}
@@ -412,6 +417,21 @@ func Snapshot() func(key string) (string, string, error) {
 			return d, "default", nil
 		}
 		return "", "", ErrUnset
+	}
+}
+
+// UserOnly reports a key read from the user's settings only: it picks where a stored key goes
+// (provider.*, decide.url) or which env var is sent as one (*.key_env), so a checked-out repo
+// setting it could hand the user's key to another host.
+func UserOnly(key string) bool {
+	return strings.HasPrefix(key, "provider.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
+}
+
+var warnedRepo sync.Map
+
+func warnRepoKey(key string) {
+	if _, done := warnedRepo.LoadOrStore(key, true); !done {
+		fmt.Fprintf(os.Stderr, "smithy: %s in %s ignored: it is read from your own settings only (smithy config set %s …)\n", key, RepoFile(), key)
 	}
 }
 

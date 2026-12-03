@@ -151,11 +151,11 @@ func TestRoleChainFallsBackFromACustomAPIProvider(t *testing.T) {
 		t.Fatalf("rc=%d keys=%v model=%q", rc, keys, ok.got.Model)
 	}
 	for code, want := range map[int]string{401: "auth", 403: "auth", 402: "quota", 429: "usage limit"} {
-		if why, ok := apiFailover(&apiloop.StatusError{Code: code}); !ok || why != want {
+		if why, ok := APIFailover(&apiloop.StatusError{Code: code}); !ok || why != want {
 			t.Errorf("HTTP %d: %q %v, want %q", code, why, ok, want)
 		}
 	}
-	if _, ok := apiFailover(&apiloop.StatusError{Code: 500}); ok {
+	if _, ok := APIFailover(&apiloop.StatusError{Code: 500}); ok {
 		t.Error("a server error is no reason to change model")
 	}
 }

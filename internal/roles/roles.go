@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -246,7 +247,22 @@ var (
 	ansiRe  = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 	authRe  = regexp.MustCompile(`(?i)(invalid[ _-]?(x-)?api[ _-]?key|authentication_error|\b401\b.*unauthori[sz]ed|unauthori[sz]ed.*\b401\b|not logged in|please run /login|oauth token (has )?expired|invalid_api_key)`)
 	quotaRe = regexp.MustCompile(`(?i)(insufficient_quota|quota exceeded|exceeded your current quota|credit balance is too low|billing_hard_limit)`)
+	httpRe  = regexp.MustCompile(`^smithy agent: HTTP (\d{3})\b`)
 )
+
+// StatusFailover is the reason an API entry's HTTP status moves a chain on: a rejected key (401,
+// 403), no credit (402) or a rate limit that outlasted the loop's retries (429).
+func StatusFailover(code int) (reason string, ok bool) {
+	switch code {
+	case 401, 403:
+		return "auth", true
+	case 402:
+		return "quota", true
+	case 429:
+		return "usage limit", true
+	}
+	return "", false
+}
 
 // Failover reads a finished run's log: a usage limit (the pool's own detection), a quota or an
 // auth error means the next entry should run. Only a failed run counts (rc != 0, or claude's
@@ -270,6 +286,12 @@ func Failover(kind, log string, rc int) (reason string, ok bool) {
 		}
 		if !errorLine(l) {
 			continue
+		}
+		if m := httpRe.FindStringSubmatch(l); m != nil {
+			code, _ := strconv.Atoi(m[1])
+			if why, ok := StatusFailover(code); ok {
+				return why, true
+			}
 		}
 		switch {
 		case quotaRe.MatchString(l):

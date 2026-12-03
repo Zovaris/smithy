@@ -8,7 +8,7 @@ import { Notice } from "@zovaris/sephiro/notice";
 import "@zovaris/sephiro/css/icon.css";
 import "@zovaris/sephiro/css/notice.css";
 import { toolIcon } from "../../components/icons";
-import { prose, agentName, argLine, initials, type Dec, type Item, type Sess, type Tool } from "../../lib/store";
+import { prose, agentName, sessionModel, argLine, initials, type Dec, type Item, type Sess, type Tool } from "../../lib/store";
 import { Md } from "../../components/md";
 import { St } from "../../components/ui";
 import type { Detail } from "../../lib/detail";
@@ -73,7 +73,7 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
   };
   const who = (
     <div class="who">
-      {agentName(s.agent)} <span class="mono">{(s.model || "default model") + cost(s)}</span>
+      {agentName(s.agent)} <span class="mono">{(sessionModel(s.agent, s.model) || "default model") + cost(s)}</span>
     </div>
   );
   const first = items.findIndex((i) => i.kind === "agent");

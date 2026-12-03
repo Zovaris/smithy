@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ev } from "./model";
-import { agentName, ago, argLine, blank, fold, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
+import { agentName, sessionModel, ago, argLine, blank, fold, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
 import { parse, totals, withComments } from "./diff";
 import { fallbacks } from "./fallback";
 
@@ -134,6 +134,12 @@ describe("helpers", () => {
     expect(sessionOf("perm:s-9/2")).toBe("s-9");
     expect(sessionOf("guard:ab")).toBe("");
     expect(sessionOf("guard:ab", "s-3")).toBe("s-3");
+  });
+  it("reads an API session's model from its agent", () => {
+    expect(sessionModel("api:good/m2", "")).toBe("m2");
+    expect(sessionModel("api:good", "")).toBe("");
+    expect(sessionModel("claude", "")).toBe("");
+    expect(sessionModel("claude", "opus")).toBe("opus");
   });
   it("names agents by what the daemon serves, else the raw name", () => {
     setNames([]);
