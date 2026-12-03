@@ -11,10 +11,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand/v2"
+	"net/url"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/usage"
 )
 
@@ -298,16 +302,71 @@ func SinkFrom(ctx context.Context) Sink {
 	return s
 }
 
-// Providers smithy knows: the service name `smithy auth set` keeps the key under ("" for ollama,
-// which needs none) and the endpoint, always explicit so an SDK's *_BASE_URL env var can't
-// redirect the key.
-var Providers = map[string]struct{ Service, BaseURL string }{
-	"anthropic":  {"anthropic", "https://api.anthropic.com/"},
-	"openai":     {"openai", "https://api.openai.com/v1/"},
-	"gemini":     {"gemini", "https://generativelanguage.googleapis.com/"},
-	"openrouter": {"openrouter", "https://openrouter.ai/api/v1"},
-	"deepseek":   {"deepseek", "https://api.deepseek.com/v1"},
-	"ollama":     {"", "http://localhost:11434/v1"},
+// Wire protocols a provider speaks: each is one official SDK client.
+const (
+	ProtoAnthropic = "anthropic" // Anthropic Messages (anthropic-sdk-go)
+	ProtoOpenAI    = "openai"    // OpenAI Chat Completions (openai-go), the common compatible API
+	ProtoResponses = "responses" // OpenAI Responses (openai-go)
+	ProtoGemini    = "gemini"    // Gemini API (genai)
+)
+
+// ProviderInfo is one API provider: the service `smithy auth set` keeps its key under ("" when it
+// needs none), its endpoint (always explicit, so an SDK's *_BASE_URL env var can't redirect the
+// key), its protocol and, for a custom provider, the models to offer when its /models is silent.
+type ProviderInfo struct {
+	Service, BaseURL, Protocol string
+	Models                     []string
+	Custom                     bool
+}
+
+// Providers are the built-in presets; a custom provider is the same thing read from the user's
+// settings (provider.<name>.url and .protocol, see Lookup).
+var Providers = map[string]ProviderInfo{
+	"anthropic":  {Service: "anthropic", BaseURL: "https://api.anthropic.com/", Protocol: ProtoAnthropic},
+	"openai":     {Service: "openai", BaseURL: "https://api.openai.com/v1/", Protocol: ProtoResponses},
+	"gemini":     {Service: "gemini", BaseURL: "https://generativelanguage.googleapis.com/", Protocol: ProtoGemini},
+	"openrouter": {Service: "openrouter", BaseURL: "https://openrouter.ai/api/v1", Protocol: ProtoOpenAI},
+	"deepseek":   {Service: "deepseek", BaseURL: "https://api.deepseek.com/v1", Protocol: ProtoOpenAI},
+	"ollama":     {BaseURL: "http://localhost:11434/v1", Protocol: ProtoOpenAI},
+}
+
+// Lookup is provider name: a built-in preset, else a custom provider from the user's settings
+// file (never a repo's, so a checkout can't point a stored key elsewhere) with a valid url and
+// protocol. Its key is under provider-<name>, like a claude CLI gateway's.
+func Lookup(name string) (ProviderInfo, bool) {
+	if p, ok := Providers[name]; ok {
+		return p, true
+	}
+	get := func(k string) string { v, _ := config.UserGet("provider."+name+"."+k, ""); return strings.TrimSpace(v) }
+	proto := get("protocol")
+	if proto != ProtoOpenAI && proto != ProtoAnthropic {
+		return ProviderInfo{}, false
+	}
+	raw := get("url")
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && (u.Scheme != "http" || !config.Loopback(u.Hostname()))) {
+		return ProviderInfo{}, false
+	}
+	p := ProviderInfo{Service: "provider-" + name, BaseURL: raw, Protocol: proto, Custom: true}
+	for m := range strings.SplitSeq(get("models"), ",") {
+		if m = strings.TrimSpace(m); m != "" {
+			p.Models = append(p.Models, m)
+		}
+	}
+	return p, true
+}
+
+// Names are the built-in providers, sorted, then the custom ones.
+func Names() []string {
+	out := slices.Sorted(maps.Keys(Providers))
+	for _, n := range config.ProviderNames() {
+		if _, builtin := Providers[n]; !builtin {
+			if _, ok := Lookup(n); ok {
+				out = append(out, n)
+			}
+		}
+	}
+	return out
 }
 
 // ParseTarget splits "[api:]<provider>/<model>" (the model may hold slashes).
@@ -317,8 +376,8 @@ func ParseTarget(s string) (provider, model string, err error) {
 	if !ok || model == "" {
 		return "", "", fmt.Errorf("api backend: want <provider>/<model>, got %q", s)
 	}
-	if _, ok := Providers[provider]; !ok {
-		return "", "", fmt.Errorf("api backend: unknown provider %q (known: anthropic, openai, gemini, openrouter, deepseek, ollama)", provider)
+	if _, ok := Lookup(provider); !ok {
+		return "", "", fmt.Errorf("api backend: unknown provider %q (known: %s)", provider, strings.Join(Names(), ", "))
 	}
 	return provider, model, nil
 }

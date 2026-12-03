@@ -530,6 +530,13 @@ func (c *Client) ConnectTest(ctx context.Context) (ConnectTestResult, error) {
 	return r, err
 }
 
+// TestProvider is POST /v1/providers/{name}/test: lists the provider's models, spending no tokens.
+func (c *Client) TestProvider(ctx context.Context, name string) (ProviderTestResult, error) {
+	var r ProviderTestResult
+	err := c.call(ctx, "POST", "/v1/providers/"+url.PathEscape(name)+"/test", map[string]string{}, &r)
+	return r, err
+}
+
 // SetSetting is PUT /v1/settings/{key}: saves key in the user's file.
 func (c *Client) SetSetting(ctx context.Context, key, value string) error {
 	return c.call(ctx, "PUT", "/v1/settings/"+url.PathEscape(key), map[string]string{"value": value}, nil)

@@ -8,6 +8,10 @@
 .out-block { margin: 0 12px 12px; }
 .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--t-line); }
 .inline > .sph-select { width: 160px; }
+.provider-row { flex-wrap: wrap; row-gap: 6px; }
+.provider-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+.provider-row [role="status"] { order: 1; flex-basis: 100%; }
+.provider-fail { color: var(--sph-danger); }
 
 /* One section at a time: the side list on wide screens, a Select on narrow ones. */
 .set-page { max-width: 1120px; }

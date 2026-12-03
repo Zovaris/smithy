@@ -1,15 +1,13 @@
 // Model roles in Settings, its own lazy chunk: per role the chain as ordered chips (primary first,
 // reorder, remove), an agent-then-model picker to add an entry (the new-session model list), and the
-// custom providers an entry can name (URL here, key in the auth store).
+// claude CLI gateways an entry can name (set up in Settings → Agents, src/screens/providers.tsx).
 import { Button } from "@zovaris/sephiro/button";
 import { IconButton } from "@zovaris/sephiro/icon-button";
 import { Input } from "@zovaris/sephiro/input";
-import { PasswordField } from "@zovaris/sephiro/password-field";
-import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { Select } from "@zovaris/sephiro/select";
 import "@zovaris/sephiro/css/icon-button.css";
 import { useEffect, useState } from "preact/hooks";
-import { type Settings, setKey, setSetting, unsetSetting } from "../lib/actions";
+import { type Settings, setSetting, unsetSetting } from "../lib/actions";
 import { addEntry, chainOf, entryOf, moveEntry, providersOf, removeEntry, ROLES, validEntry } from "../lib/roles";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
@@ -83,47 +81,12 @@ function Role({ role, label, meaning, value, src, agents, provs, onSaved }: { ro
 }
 
 export default function Roles({ st, agents, onSaved }: { st: Settings; agents: Ready[]; onSaved: (m: string) => void }) {
-  const [f, setF] = useState({ name: "", url: "", key: "" });
-  const provs = providersOf(st.settings);
+  const gateways = providersOf(st.settings).filter((p) => !p.protocol);
   const row = (k: string) => st.settings.find((r) => r.key === k);
-  const addProvider = async (e: Event) => {
-    e.preventDefault();
-    const n = f.name.trim();
-    try {
-      await setSetting("provider." + n + ".url", f.url.trim());
-      await setKey("provider-" + n, f.key);
-      setF({ name: "", url: "", key: "" });
-      onSaved("added provider " + n);
-    } catch (x) {
-      onSaved("error: " + err(x));
-    }
-  };
   return (
-    <>
-      <div class="card" id="set-roles">
-        {ROLES.map((r) => <Role key={r.role} {...r} value={row("roles." + r.role)?.value ?? ""} src={row("roles." + r.role)?.src ?? "unset"} agents={agents} provs={provs.map((p) => p.name)} onSaved={onSaved} />)}
-        <p class="hint" style="padding:0 12px 12px">The first entry is the primary. On a usage limit, quota or auth error smithy moves to the next one and says so in the chat.</p>
-      </div>
-      <div id="set-providers">
-        <SectionHeader as="h3" title="Custom providers" />
-        <div class="card">
-          {provs.map((p) => (
-            <div class="kv">
-              <span class="mono" style="font-weight:500">{p.name}</span>
-              <span class="mono t3">{p.url}</span>
-              <span class="sp" />
-              <span class="t3">claude, key in API keys as provider-{p.name}</span>
-            </div>
-          ))}
-          {!provs.length && <p class="hint" style="padding:12px">No custom providers. A Claude-compatible service works with the claude agent.</p>}
-          <form class="inline" onSubmit={addProvider}>
-            <Input size="sm" aria-label="Provider name" placeholder="name (mygw)" value={f.name} onInput={(e) => setF({ ...f, name: e.currentTarget.value })} spellcheck={false} />
-            <Input size="sm" aria-label="Base URL" placeholder="https://gateway.example.com" value={f.url} onInput={(e) => setF({ ...f, url: e.currentTarget.value })} spellcheck={false} />
-            <PasswordField size="sm" aria-label="Provider key" placeholder="key" value={f.key} onInput={(e) => setF({ ...f, key: e.currentTarget.value })} autoComplete="off" />
-            <Button size="sm" type="submit" disabled={!/^[a-z][a-z0-9_-]*$/.test(f.name.trim()) || !f.url.trim() || !f.key}>Add provider</Button>
-          </form>
-        </div>
-      </div>
-    </>
+    <div class="card" id="set-roles">
+      {ROLES.map((r) => <Role key={r.role} {...r} value={row("roles." + r.role)?.value ?? ""} src={row("roles." + r.role)?.src ?? "unset"} agents={agents} provs={gateways.map((p) => p.name)} onSaved={onSaved} />)}
+      <p class="hint" style="padding:0 12px 12px">The first entry is the primary. On a usage limit, quota or auth error smithy moves to the next one and says so in the chat. Custom providers are in Agents.</p>
+    </div>
   );
 }

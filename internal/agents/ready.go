@@ -128,15 +128,13 @@ func DetectReady(d ReadyDeps) []Ready {
 		}
 		out = append(out, Ready{Name: c, Display: DisplayName(c), Kind: "cli", Detail: Bin(c) + " not found", Fix: InstallHint[c]})
 	}
-	ps := make([]string, 0, len(apiloop.Providers))
-	for p := range apiloop.Providers {
-		ps = append(ps, p)
-	}
-	slices.Sort(ps)
-	for _, p := range ps {
+	for _, p := range apiloop.Names() {
 		r := Ready{Name: "api:" + p, Display: DisplayName("api:" + p), Kind: "api"}
-		svc := apiloop.Providers[p].Service
+		info, _ := apiloop.Lookup(p)
+		svc := info.Service
 		switch {
+		case info.Custom && strings.TrimSpace(d.Stored(svc)) != "":
+			r.Ready, r.Detail = true, info.BaseURL
 		case svc == "":
 			if path, err := d.LookPath("ollama"); err == nil {
 				r.Ready, r.Detail = true, path
