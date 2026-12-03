@@ -222,7 +222,7 @@ jobs:
           for t in darwin/arm64 darwin/amd64 linux/arm64 linux/amd64 windows/amd64; do
             echo "::group::$t"
             GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /dev/null ./cmd/smithy
-            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags harness -trimpath -ldflags "-s -w" -o /dev/null ./cmd/smithy
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags harness,grpcnotrace -trimpath -ldflags "-s -w" -o /dev/null ./cmd/smithy
             echo "::endgroup::"
           done
   demo:
