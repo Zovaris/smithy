@@ -1,0 +1,151 @@
+// The control size check: every visible interactive control on every route is exactly
+// --control-h (32px) tall, at 1440 and 390 wide. Runs against a live daemon (tests/web/run.sh
+// starts `smithy daemon --demo` with a project and sessions) and exits 1 on any other height.
+// Waits on selectors, never networkidle: the event stream keeps the network busy.
+// Usage: node scripts/sizes.mjs <url-with-#token> [screenshot-dir]
+import { chromium } from "playwright";
+
+const [url, shots] = process.argv.slice(2);
+if (!url) {
+  console.error("usage: node scripts/sizes.mjs <url> [screenshot-dir]");
+  process.exit(2);
+}
+const H = 32;
+// Besides the interactive elements: a multi-select's field, and an empty state's command box
+// (it sits beside its copy button).
+const CONTROLS = 'button, a[role="button"], input, select, [role="tab"], [role="combobox"], .sph-combobox__control, .empty-cmd code';
+// ALLOW is every control that is not a 32px control on purpose, each with its reason.
+const ALLOW = [
+  // Checkboxes and switches are square marks next to their label, not a control in a row.
+  'input[type="checkbox"]', '[role="switch"]',
+  // The phone tab bar: a 52px touch target with its icon above the label (iOS/Android pattern).
+  ".tabbar button",
+  // Whole-row buttons in a list (an agent with its detail line, a recent session with its
+  // project): a row of text, not a control in a row of controls.
+  ".row2", ".sph-conversation-list *",
+  // Parts inside a 32px multi-select field (the field is measured): its chips and caret.
+  ".sph-combobox__control *",
+  // Day cells of the activity heatmap: a chart's marks, sized by the chart.
+  ".sph-heatmap__cell",
+];
+
+const browser = await chromium.launch(process.env.DEMO_CHROME ? { executablePath: process.env.DEMO_CHROME } : {});
+const base = url.replace(/#.*/, "").replace(/\/?$/, "/");
+const failures = [];
+const sections = [];
+const allowed = new Set();
+let checked = 0;
+
+async function measure(page, name) {
+  await page.waitForTimeout(400);
+  const bad = await page.evaluate(([sel, allow, h]) => {
+    const out = [];
+    let n = 0;
+    for (const el of document.querySelectorAll(sel)) {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (!r.width || !r.height || cs.visibility === "hidden" || cs.display === "none" || el.closest("[hidden],[inert]")) continue;
+      if (cs.position === "absolute" && (cs.clipPath === "inset(50%)" || r.width <= 1)) continue;
+      const a = allow.find((x) => el.matches(x));
+      if (a) window.__allowed = [...new Set([...(window.__allowed ?? []), a])];
+      if (el.matches('input[type="hidden"]') || a) continue;
+      n++;
+      const got = Math.round(r.height * 100) / 100;
+      if (Math.abs(got - h) > 0.5) {
+        const label = (el.getAttribute("aria-label") || el.textContent || el.getAttribute("placeholder") || "").trim().replace(/\s+/g, " ").slice(0, 40);
+        out.push(`${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : ""} "${label}" ${got}px`);
+      }
+    }
+    return { n, out, allowed: window.__allowed ?? [] };
+  }, [CONTROLS, ALLOW, H]);
+  checked += bad.n;
+  for (const a of bad.allowed) allowed.add(a);
+  if (bad.out.length) failures.push(`${name}:\n    ${bad.out.join("\n    ")}`);
+  console.log(`${bad.out.length ? "FAIL" : "ok  "} ${name} (${bad.n} controls)`);
+  if (shots) await page.screenshot({ path: `${shots}/${name.replace(/[^\w@-]+/g, "_")}.png` });
+}
+
+try {
+  for (const [w, hgt] of [[1440, 900], [390, 844]]) {
+    const page = await browser.newPage({ viewport: { width: w, height: hgt }, colorScheme: "dark" });
+    const goto = async (hash, wait = "main") => {
+      await page.goto(base + hash, { waitUntil: "domcontentloaded" });
+      await page.locator(wait).first().waitFor({ timeout: 20000 }).catch(() => failures.push(`${hash}@${w}: never showed ${wait}`));
+    };
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await goto("#/new", ".ns-sum, textarea");
+    await measure(page, `new@${w}`);
+    await page.keyboard.press("Control+k");
+    await page.getByRole("dialog").first().waitFor({ timeout: 10000 });
+    await measure(page, `palette@${w}`);
+    await page.keyboard.press("Escape");
+    if (w >= 1024) {
+      // The full sidebar: a hovered session row keeps both lines, and its archive button covers
+      // neither (the text truncates to make room).
+      for (const mode of ["full", "compact"]) {
+        await page.evaluate((m) => localStorage.setItem("smithy.sidebar", m), mode);
+        await page.reload({ waitUntil: "domcontentloaded" });
+        const row = page.locator(".side .sessrow").first();
+        await row.waitFor({ timeout: 20000 });
+        await row.hover();
+        await page.waitForTimeout(300);
+        await measure(page, `sidebar-${mode}-hover@${w}`);
+        const bad = await row.evaluate((r) => {
+          const b = r.querySelector(".arch").getBoundingClientRect();
+          const out = [];
+          for (const t of r.querySelectorAll(".sess .t, .sess .age")) {
+            const x = t.getBoundingClientRect();
+            if (getComputedStyle(t).visibility === "hidden" || !x.width) out.push(`${t.className} hidden`);
+            else if (x.right > b.left + 0.5) out.push(`${t.className} runs under the archive button (${Math.round(x.right)} > ${Math.round(b.left)})`);
+          }
+          return out;
+        });
+        if (bad.length) failures.push(`sidebar-${mode}-hover@${w}: ${bad.join("; ")}`);
+      }
+    }
+
+    const token = new URLSearchParams(url.split("#")[1] ?? "").get("token") ?? "";
+    const id = await fetch(base + "v1/sessions", { headers: { Authorization: "Bearer " + token } }).then((r) => r.json()).then((j) => j.sessions?.[0]?.id ?? "");
+    if (!id) throw new Error("no session to open: seed the daemon with one");
+    await goto("#/s/" + encodeURIComponent(id), "textarea");
+    await measure(page, `session@${w}`);
+    await page.locator("textarea").first().fill("/btw what changed?");
+    await page.locator("textarea").first().press("Enter");
+    await page.locator(".btw").first().waitFor({ timeout: 10000 });
+    await measure(page, `btw@${w}`);
+    await page.reload({ waitUntil: "domcontentloaded" });
+
+    for (const [hash, wait] of [["#/sessions", ".sess-page"], ["#/decisions", "main .page"], ["#/board", "main .page"], ["#/usage", "main .page"], ["#/bench", "main .page"],
+      ["#/automations/workflows", "main .page"], ["#/automations/cron", "main .page"], ["#/memory", "main .page"]]) {
+      await goto(hash, wait);
+      await measure(page, `${hash.slice(2).replace("/", "-")}@${w}`);
+    }
+    await goto("#/automations/workflows", "main .page");
+    await page.getByRole("button", { name: "New automation" }).click();
+    await page.getByRole("dialog").first().waitFor({ timeout: 10000 });
+    await measure(page, `automation-drawer@${w}`);
+
+    if (!sections.length) {
+      await goto("#/settings", ".set-page");
+      const tabs = page.locator('.set-tabs [role="tab"]');
+      for (let i = 0; i < (await tabs.count()); i++) {
+        await tabs.nth(i).click();
+        sections.push(new URL(page.url()).hash.split("/").pop());
+      }
+    }
+    for (const s of sections) {
+      await goto("#/settings/" + s, ".set-body");
+      await page.waitForTimeout(300);
+      await measure(page, `settings-${s}@${w}`);
+    }
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}
+console.log(`\n${checked} controls checked; allowlist entries in use: ${[...allowed].join(", ") || "none"}`);
+if (failures.length) {
+  console.error(`\ncontrols not ${H}px tall:\n  ${failures.join("\n  ")}`);
+  process.exit(1);
+}
+console.log(`every control is ${H}px tall`);
