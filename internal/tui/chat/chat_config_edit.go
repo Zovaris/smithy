@@ -14,24 +14,26 @@ import (
 	"github.com/Zovaris/smithy/internal/roles"
 )
 
-// advGroups are the topics the Advanced settings sit under, in order, by key prefix.
+// advGroups are the topics every /config row sits under, by key prefix; a tab lists the topics
+// that hold a curated setting first.
 var advGroups = []struct {
 	name     string
 	prefixes []string
 }{
 	{"Batches", []string{"tasks.", "git.", "warden.", "route.", "stack.", "ask."}},
+	{"Tend", []string{"tend."}},
 	{"Watch", []string{"watch."}},
 	{"Guard", []string{"guard."}},
 	{"Decisions", []string{"decide."}},
 	{"Sandbox", []string{"auto.sandbox"}},
-	{"Serve", []string{"auto.", "pool."}},
+	{"Serve", []string{"serve", "auto.", "pool."}},
 	{"Daemon", []string{"daemon.", "webhooks.", "schedule."}},
 	{"Model roles", []string{"roles."}},
 	{"Sessions", []string{"session.", "shell.", "btw."}},
 	{"Agent", []string{"agent.", "kit.", "models."}},
 	{"Chat apps", []string{"connect.", "notify."}},
 	{"Board and Linear", []string{"board.", "linear."}},
-	{"Look", []string{"ui."}},
+	{"Look", []string{"ui.", "chat."}},
 }
 
 // advGroup is the topic an Advanced setting is listed under; "Other" for an unknown prefix.

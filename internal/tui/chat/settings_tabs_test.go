@@ -160,5 +160,53 @@ func cfgOnTab(t *testing.T, m chatView, g string) chatView {
 	return m
 }
 
+func TestConfigTabsHaveABlankLineUnder(t *testing.T) {
+	t.Parallel()
+	m := configChat(knownRows()...)
+	for _, g := range m.cfgTabs() {
+		if out := screen(cfgOnTab(t, m, g)); !blankUnderTabs(t, out, "Appearance   Agent") {
+			t.Fatalf("%s: no blank line under the tabs:\n%s", g, out)
+		}
+	}
+}
+
+func TestConfigEveryRowSitsUnderAHeading(t *testing.T) {
+	t.Parallel()
+	m := configChat(knownRows()...)
+	heads := map[string]bool{}
+	for _, g := range advGroups {
+		heads[g.name] = true
+	}
+	for _, g := range m.cfgTabs() {
+		m := cfgOnTab(t, m, g)
+		lines := strings.Split(screen(m), "\n")
+		y := rowOf(t, m, "Appearance   Agent")
+		if s := strings.TrimSpace(lines[y+2]); !heads[s] {
+			t.Fatalf("%s: first row %q sits under no heading", g, s)
+		}
+		for _, l := range lines[y+2:] {
+			if strings.TrimSpace(l) == "Other" {
+				t.Fatalf("%s: a row falls under Other", g)
+			}
+		}
+	}
+}
+
+// blankUnderTabs reports whether the screen row under the line holding tabs is empty where the
+// tabs sit.
+func blankUnderTabs(t *testing.T, out, tabs string) bool {
+	t.Helper()
+	lines := strings.Split(out, "\n")
+	for y, l := range lines[:len(lines)-1] {
+		if i := strings.Index(l, tabs); i >= 0 {
+			x := len([]rune(l[:i]))
+			below := []rune(lines[y+1])
+			return strings.TrimSpace(string(below[x:min(len(below), x+len(tabs))])) == ""
+		}
+	}
+	t.Fatalf("no %q on screen:\n%s", tabs, out)
+	return false
+}
+
 var _ = config.Groups
 var _ api.SettingRow

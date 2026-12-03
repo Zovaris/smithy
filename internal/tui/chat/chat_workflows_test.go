@@ -154,6 +154,9 @@ func TestAutomationsTabsCycleLikeSettings(t *testing.T) {
 	if out := screen(m); strings.Contains(out, "[workflows]") || !strings.Contains(out, " Workflows   Cron   Templates ") {
 		t.Fatalf("the tabs are not a tab bar:\n%s", out)
 	}
+	if out := screen(m); !blankUnderTabs(t, out, "Workflows   Cron   Templates") {
+		t.Fatalf("no blank line under the Automations tabs:\n%s", out)
+	}
 	m = cpress(m, ckey("tab"))
 	m = cpress(m, ckey("tab"))
 	if m.overlay != overlayScheduled || !m.schedSt.tmpl {
