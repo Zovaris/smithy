@@ -1,6 +1,4 @@
 version: "2"
-run:
-  build-tags: [harness]
 linters:
   default: none
   enable:
