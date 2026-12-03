@@ -267,6 +267,9 @@ func (sv *Server) setStatusLocked(id, status, detail string) {
 	}
 	if _, err := sv.appendLocked(KindSessionStatus, id, map[string]string{"status": status, "detail": detail}); err == nil {
 		l.s.Status, l.s.Detail, l.s.Updated = status, detail, time.Now().UTC()
+		if status == StatusWorking {
+			sv.kickChanges(id)
+		}
 	}
 }
 
@@ -813,6 +816,7 @@ func (e *emitter) Tool(t ToolEvent) {
 	defer sv.mu.Unlock()
 	if _, err := sv.appendLocked(KindSessionTool, e.id, t); err == nil {
 		sv.notePRsLocked(e.id, t)
+		sv.kickChanges(e.id)
 	}
 }
 

@@ -21,6 +21,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 ### Fixed
 
 - The smithy binary is smaller: markdown in the TUI Plans reader is now drawn by a small `smithy-md` helper that installs and updates next to smithy. Without it the reader shows plain markdown.
+- An idle daemon does almost no work: it no longer rereads every session's folder, re-encodes live events or wakes every second to check for answers.
 - The TUI chat draws as fast with 10,000 sessions as with 1,000, and the daemon lists sessions in a few milliseconds instead of tens.
 
 ### Details
@@ -36,6 +37,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - wait: a batch card changed in the same millisecond the wait started now wakes it (stamps are in milliseconds; `>` missed it and `TestBatchWatcherWakesOnDeadWorker` flaked).
 - Removed the old SSE endpoint `GET /v1/events` (TK-135, ADR 0018): the web app, the TUI and `smithy attach` follow events only over the live channel `/v1/live`. The web's SSE fallback (`lib/sse.ts`, `?transport=sse`) and the Go client's SSE reader are gone. A saved server's live channel now goes through this daemon's `/v1/servers/<name>` proxy (`?token=` moved into the header, foreign origins refused) instead of falling back to SSE.
 - `cmd/smithy-md` renders markdown with glamour; `cmd/smithy` no longer links glamour (its `text/template` use kept every exported method alive): release-style build (`-tags harness,grpcnotrace -trimpath -ldflags "-s -w"`, darwin/arm64) 96.8 MB to 60.0 MB, 91.2 MB without `grpcnotrace`; `smithy-md` is 11.7 MB (3.9 MB gzipped). The release builds, gzips, checksums and attests `smithy-md-<os>-<arch>` per platform; `install.sh` installs it next to smithy like ripgrep (one `helper` function for both; on Windows both are also copied next to `smithy.exe`, so they are found there). `internal/mdrender` runs it with a 5 s timeout and 8 MB output cap, `SMITHY_MD` overrides it, and `smithy doctor` reports it (ADR 0009 amendment).
+- daemon (TK-138): the changes panel no longer runs `git diff` (and the gh lookup) every 20 s for every session. Each live session is read once at start, then when it is kicked (a tool ran, a turn started or ended) and on the 20 s tick only while it is working or waiting on you. 5 idle sessions over 20 ticks: 105 folder reads to 5 (`TestChangesSkipIdleSessionsAndRefreshOnKick`).
 - Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
 - `provider.<name>.protocol` (`openai` | `anthropic`) and `provider.<name>.models` settings; the built-in API providers are presets of the same `apiloop.ProviderInfo` (base URL + protocol), and `provider.New` picks the official SDK client by protocol. Custom providers are read only from the user's settings file. Models come from the endpoint's `/models`, else the manual list; `POST /v1/providers/{name}/test` probes `/models` with no fallback. An API entry in a role chain now fails over on 401/403 (auth), 402 (quota) and an exhausted 429. The web's custom providers moved from Model roles to Settings → Agents.
 

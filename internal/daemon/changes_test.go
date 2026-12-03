@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -109,4 +110,63 @@ func TestGHListPRChecks(t *testing.T) {
 	if c := p.change(); c.Checks != "failing" {
 		t.Fatalf("%+v", c)
 	}
+}
+
+func TestChangesSkipIdleSessionsAndRefreshOnKick(t *testing.T) {
+	sv, url, _ := sessionTest(t, func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) { return "ok", nil })
+	var ids []string
+	for range 5 {
+		code, m := post(t, url+"/v1/sessions", `{"agent":"claude","dir":"`+t.TempDir()+`","message":"hi"}`)
+		if code != 201 {
+			t.Fatalf("start %d", code)
+		}
+		ids = append(ids, m["id"].(string))
+	}
+	for _, id := range ids {
+		waitStatus(t, sv, id, StatusDone)
+	}
+	var mu sync.Mutex
+	calls := map[string]int{}
+	dirs := map[string]string{}
+	sv.mu.Lock()
+	for _, id := range ids {
+		dirs[sv.sessions[id].s.Dir] = id
+	}
+	sv.mu.Unlock()
+	sv.Changes = &Changes{
+		Git: func(dir string) (string, int, int, int, bool) {
+			mu.Lock()
+			calls[dirs[dir]]++
+			mu.Unlock()
+			return "main", 0, 0, 0, true
+		},
+		PRs: func(string, string) (*ChangePR, []ChangePR, error) { return nil, nil, errors.New("no gh") },
+	}
+	reads := func(id string) (n int) {
+		mu.Lock()
+		defer mu.Unlock()
+		for k, c := range calls {
+			if id == "" || k == id {
+				n += c
+			}
+		}
+		return n
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { sv.Changes.Run(ctx, sv, 5*time.Millisecond); close(done) }()
+	defer func() { cancel(); <-done }()
+	waitFor(t, func() bool { return reads("") == len(ids) })
+	time.Sleep(100 * time.Millisecond)
+	if n := reads(""); n != len(ids) {
+		t.Fatalf("%d folder reads over about 20 ticks with every session idle; want only the %d at start", n, len(ids))
+	}
+	sv.setStatus(ids[0], StatusWorking, "")
+	waitFor(t, func() bool { return reads(ids[0]) >= 4 })
+	if n := reads(ids[1]); n != 1 {
+		t.Fatalf("an idle session was read %d times while another worked", n)
+	}
+	sv.setStatus(ids[0], StatusDone, "")
+	sv.Changes.Kick(ids[2])
+	waitFor(t, func() bool { return reads(ids[2]) == 2 })
 }
