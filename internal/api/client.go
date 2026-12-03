@@ -322,21 +322,39 @@ func (c *Client) stream(ctx context.Context, last *int64, out chan<- ClientMsg) 
 	return true, sc.Err()
 }
 
+// readRetry is the first wait before a GET goes again after the connection failed (the daemon
+// restarting, a dropped keep-alive); the waits double up to readRetryMax, about 4s in all.
+const (
+	readRetry    = 125 * time.Millisecond
+	readRetryMax = 2 * time.Second
+)
+
 func (c *Client) call(ctx context.Context, method, path string, body, out any) error {
 	var b []byte
 	if body != nil {
 		b, _ = json.Marshal(body)
 	}
-	r, err := c.NewRequest(ctx, method, path, b)
-	if err != nil {
-		return err
-	}
-	if body != nil {
-		r.Header.Set("Content-Type", "application/json")
-	}
-	res, err := c.HTTPClient().Do(r)
-	if err != nil {
-		return err
+	var res *http.Response
+	for wait := readRetry; ; wait *= 2 {
+		r, err := c.NewRequest(ctx, method, path, b)
+		if err != nil {
+			return err
+		}
+		if body != nil {
+			r.Header.Set("Content-Type", "application/json")
+		}
+		res, err = c.HTTPClient().Do(r)
+		if err == nil {
+			break
+		}
+		if method != "GET" || wait > readRetryMax || ctx.Err() != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(wait):
+		}
 	}
 	defer res.Body.Close()
 	if res.StatusCode/100 != 2 {
