@@ -456,11 +456,7 @@ func (m Model) editBox(w int) string {
 		}
 		lines = append(lines, "", t.Fg(t.Border).Render(strings.Repeat("─", inner)), hint)
 	}
-	st := m.panelStyle(t.Accent).Width(bw)
-	if !t.Plain {
-		st = st.Background(t.Overlay)
-	}
-	return st.Render(strings.Join(lines, "\n"))
+	return m.surface(lines, bw)
 }
 
 // wrap breaks s into lines of at most w cells on spaces.

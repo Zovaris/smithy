@@ -39,6 +39,29 @@ func (m chatView) archiveSelected() (tea.Model, tea.Cmd) {
 	}
 }
 
+// archiveStale is X in the agents panel: it archives every finished or failed session the panel
+// folds as older, the same archive x does one at a time.
+func (m chatView) archiveStale() (tea.Model, tea.Cmd) {
+	ids := m.staleIDs()
+	a, ok := m.sess.(sessionArchiveAPI)
+	if len(ids) == 0 || !ok {
+		if !ok {
+			m.status("this daemon does not archive sessions")
+		}
+		return m, nil
+	}
+	cmds := make([]tea.Cmd, len(ids))
+	for i, id := range ids {
+		cmds[i] = func() tea.Msg {
+			ctx, cancel := daemonCtx()
+			defer cancel()
+			s, err := a.SetSessionArchived(ctx, id, true)
+			return sessionArchivedMsg{s: s, err: err}
+		}
+	}
+	return m, tea.Batch(cmds...)
+}
+
 func (m *chatView) sessionArchived(msg sessionArchivedMsg) {
 	if msg.err != nil {
 		m.status("archive: " + msg.err.Error())

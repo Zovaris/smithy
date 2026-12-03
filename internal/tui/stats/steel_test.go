@@ -120,14 +120,25 @@ func rgbOf(c interface{ RGBA() (r, g, b, a uint32) }) string {
 	return fmt.Sprintf("%d;%d;%d", r>>8, g>>8, b>>8)
 }
 
-func TestBordersOnlyOnFocus(t *testing.T) {
+func TestPanelsAreBorderlessSurfacesLikeChat(t *testing.T) {
 	m := demo(t, 100, 30)
 	r := rect{0, 0, 30, 5}
-	if got := ansi.Strip(m.box("T", "", false, nil, r, nil)); strings.ContainsAny(got, "╭╮╰╯│─") {
-		t.Fatalf("unfocused box has a border:\n%s", got)
+	for _, focused := range []bool{false, true} {
+		raw := m.box("T", "", focused, nil, r, []string{"x"})
+		if got := ansi.Strip(raw); strings.ContainsAny(got, "┌┐└┘│─╭╮╰╯+|") {
+			t.Fatalf("box (focused %v) draws a border:\n%s", focused, got)
+		}
+		if !strings.Contains(raw, "48;2;"+rgbOf(m.th.Raised)) {
+			t.Fatalf("box (focused %v) is not on the raised surface", focused)
+		}
 	}
-	if got := ansi.Strip(m.box("T", "", true, nil, r, nil)); !strings.Contains(got, "┌") {
-		t.Fatalf("focused box has no border:\n%s", got)
+	if got := ansi.Strip(m.box("T", "", true, nil, r, nil)); !strings.Contains(got, "▌") {
+		t.Fatalf("focused box has no accent rail:\n%s", got)
+	}
+	for _, s := range []string{m.helpBox(120, 40), m.textBox(), m.modalBox(120, 40)} {
+		if strings.ContainsAny(ansi.Strip(s), "┌┐└┘│╭╮╰╯") {
+			t.Fatalf("an overlay draws a border:\n%s", ansi.Strip(s))
+		}
 	}
 }
 
@@ -218,7 +229,7 @@ func TestDashboardBordersAreSquareAndTitlesBreathe(t *testing.T) {
 	}
 	m := demo(t, 160, 48)
 	got := strings.Split(ansi.Strip(m.box("T", "", true, nil, rect{0, 0, 20, 6}, []string{"x"})), "\n")
-	if strings.Trim(got[1], "│ ") != "" || !strings.Contains(got[2], "x") {
+	if strings.TrimSpace(got[1]) != "" || !strings.Contains(got[2], "x") {
 		t.Fatalf("no blank row under a box title: %q", got)
 	}
 	for _, s := range []string{m.helpBox(120, 40), m.textBox()} {
