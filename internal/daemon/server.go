@@ -125,13 +125,12 @@ func New(st *store.Store, token string, allow []string, log func(string)) (*Serv
 	sv := &Server{st: st, token: token, allow: allow, log: log, started: time.Now(),
 		decisions: map[string]*Decision{}, routed: map[string]bool{}, intakes: map[string]*intakePlan{}, wake: make(chan struct{}), sessions: map[string]*live{}}
 	sv.touch()
-	evs, err := st.Since(0)
-	if err != nil {
-		return nil, err
-	}
-	for _, e := range evs {
+	if err := st.Each(0, func(e store.Event) error {
 		sv.apply(e)
 		sv.lastSeq = e.Seq
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	sv.mu.Lock()
 	sv.failOrphans()
