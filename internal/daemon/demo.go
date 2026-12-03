@@ -35,6 +35,16 @@ type demoRunner struct{ dir string }
 
 func (demoRunner) Close() {}
 
+// Side gives /btw a canned answer, so the demo shows side questions with no CLI.
+func (demoRunner) Side(ctx context.Context, _ string, _ Emit) (string, error) {
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case <-time.After(400 * time.Millisecond):
+	}
+	return "It is adding a health check: " + demoFile + " answers the load balancer's probe with 200 ok, then the tests run. Nothing else in the repo changes.", nil
+}
+
 // demoFile is what the scripted Write fills in, so the session's Changes show a real diff: it is
 // created, or replaced only while it holds just demoStub (demo/run.sh commits that stub so git
 // diff HEAD shows the change). Any other content is left alone.

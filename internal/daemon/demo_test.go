@@ -27,6 +27,18 @@ func (r *demoEmit) Ask(_ context.Context, q string, _ []string) (string, error) 
 	return r.answer, nil
 }
 
+func TestDemoRunnerAnswersSideQuestions(t *testing.T) {
+	r, _ := DemoRunner("claude", "", t.TempDir(), t.TempDir())
+	side, ok := r.(sideAsker)
+	if !ok {
+		t.Fatal("the demo runner cannot answer /btw")
+	}
+	ans, err := side.Side(context.Background(), "what is it doing?", &demoEmit{})
+	if err != nil || !strings.Contains(ans, demoFile) {
+		t.Fatalf("ans=%q err=%v", ans, err)
+	}
+}
+
 func TestDemoRunnerShowsToolsAndAsks(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
