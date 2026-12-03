@@ -400,6 +400,9 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 		if m.cfgEd == nil {
 			chips = m.optionChips(r, val, room)
 		}
+		if chips != "" {
+			right = strings.Repeat(" ", 2+m.vb.shift(r.Key))
+		}
 		list = append(list, fill(focus, lw, spread(left+chips, right, lw)))
 		if m.cfgEd != nil && m.cfgEd.key == r.Key {
 			ed := m.editorRows(lw)
@@ -559,8 +562,9 @@ func (m chatView) configDetail(r *api.SettingRow, w, h int) []string {
 // cfgTabBar is the row of /config's tabs, w wide: the open one on the accent.
 func (m chatView) cfgTabBar(w int) string { return m.tabBar(m.cfgTabs(), m.cfgTabName(), w) }
 
-// tabBar is a box's row of tabs, w wide, the open one (cur) on the accent: /config and
-// Automations share it.
+// tabBar is a box's row of tabs, w wide, the open one (cur) on the accent and the rest as muted
+// text a gutter apart, so the tabs stay apart in any palette: /config and Automations share it,
+// like smithy stats' view pills.
 func (m chatView) tabBar(tabs []string, cur string, w int) string {
 	t := m.th
 	parts := []string{" "}
@@ -569,7 +573,7 @@ func (m chatView) tabBar(tabs []string, cur string, w int) string {
 			parts = append(parts, m.chip(" "+g+" ", t.Surface, t.Accent, true))
 			continue
 		}
-		parts = append(parts, m.chip(" "+g+" ", t.Muted, t.Overlay, false))
+		parts = append(parts, t.Fg(t.Muted).Render(" "+g+" "))
 	}
 	return ansi.Truncate(strings.Join(parts, " "), w, "…")
 }

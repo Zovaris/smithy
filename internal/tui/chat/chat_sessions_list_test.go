@@ -1,0 +1,157 @@
+//go:build harness
+
+package chat
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/Zovaris/smithy/internal/api"
+	"github.com/Zovaris/smithy/internal/daemon"
+	"github.com/charmbracelet/x/ansi"
+)
+
+// bigChat is a chat with n sessions in the agents panel: four states, three agents, two folders.
+func bigChat(n int) chatView {
+	m := newChatTest(0)
+	m.width, m.height = 120, 40
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	m.clock = func() time.Time { return now }
+	m.dir = "/p/here"
+	st := []string{"running", "waiting", "done", "failed"}
+	ag := []string{"claude", "codex", "opencode"}
+	m.sessions = make([]chatSession, n)
+	for i := range m.sessions {
+		dir := "/p/here"
+		if i%2 == 1 {
+			dir = "/p/other"
+		}
+		m.sessions[i] = chatSession{id: fmt.Sprintf("s%05d", i), state: st[i%4], agent: ag[i%3], dir: dir,
+			title: fmt.Sprintf("task number %d", i), active: now.Add(-time.Minute)}
+		if i > 0 && i%10 == 0 {
+			m.sessions[i].parent = m.sessions[i-1].id
+		}
+	}
+	m.overlay = overlayAgents
+	return m
+}
+
+func typeKeys(m chatView, s string) chatView {
+	for _, r := range s {
+		m = cpress(m, tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+	return m
+}
+
+func boxText(m chatView) string {
+	return ansi.Strip(strings.Join(m.agentsBox(make([]string, m.height), m.width, m.height), "\n"))
+}
+
+func TestSessionsPanelFiltersByStatusAndAgent(t *testing.T) {
+	t.Parallel()
+	m := bigChat(40)
+	m = typeKeys(m, "f")
+	if m.sessStatus != "running" {
+		t.Fatalf("f sets status %q", m.sessStatus)
+	}
+	for _, s := range m.listed() {
+		if s.state != "running" {
+			t.Fatalf("status filter leaks %+v", s)
+		}
+	}
+	m = typeKeys(m, "g")
+	for _, s := range m.listed() {
+		if s.state != "running" || s.agent != "claude" {
+			t.Fatalf("agent filter leaks %+v", s)
+		}
+	}
+	if out := boxText(m); !strings.Contains(out, "running - claude · 1 of 4") && !strings.Contains(out, "running · claude · 1 of 4") {
+		t.Fatalf("the filter is not shown:\n%s", boxText(m))
+	}
+	m = typeKeys(m, "ffff")
+	if m.sessStatus != "" {
+		t.Fatalf("f does not wrap to all: %q", m.sessStatus)
+	}
+}
+
+func TestSessionsPanelSearch(t *testing.T) {
+	t.Parallel()
+	m := bigChat(40)
+	m.allProj = true
+	m = typeKeys(m, "/")
+	if !m.sessSearch || m.overlay != overlayAgents {
+		t.Fatal("/ does not start a search in the panel")
+	}
+	m = typeKeys(m, "NUMBER 13")
+	l := m.listed()
+	if len(l) != 1 || l[0].id != "s00013" {
+		t.Fatalf("search lists %d", len(l))
+	}
+	m = cpress(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if m.sessSearch || m.sessQuery != "number 13" && m.sessQuery != "NUMBER 13" {
+		t.Fatalf("enter should keep the query and leave typing: %v %q", m.sessSearch, m.sessQuery)
+	}
+	m = cpress(m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	if m.sessQuery != "" || m.overlay != overlayAgents {
+		t.Fatalf("esc clears the query first: %q %v", m.sessQuery, m.overlay)
+	}
+}
+
+func TestSessionsPanelPagesTenThousand(t *testing.T) {
+	m := bigChat(10000)
+	m.allProj, m.showStale = true, true
+	start := time.Now()
+	out := boxText(m)
+	for range 50 {
+		m = cpress(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+		out = boxText(m)
+	}
+	if d := time.Since(start); d > 3*time.Second {
+		t.Errorf("51 renders and 50 page moves of 10k sessions took %v", d)
+	}
+	if m.agentSel < 1000 {
+		t.Fatalf("pgdown moved to %d", m.agentSel)
+	}
+	if !strings.Contains(out, fmt.Sprintf("%d of 10000", m.agentSel+1)) {
+		t.Fatalf("no position:\n%s", out)
+	}
+	m = cpress(m, tea.KeyPressMsg{Code: tea.KeyEnd})
+	if m.agentSel != 9999 || !strings.Contains(boxText(m), "10000 of 10000") {
+		t.Fatalf("end goes to %d", m.agentSel)
+	}
+	m = cpress(m, tea.KeyPressMsg{Code: tea.KeyHome})
+	if m.agentSel != 0 {
+		t.Fatalf("home goes to %d", m.agentSel)
+	}
+}
+
+func TestSessionsPanelIsOnlySessions(t *testing.T) {
+	t.Parallel()
+	m := bigChat(4)
+	m.pending = []api.Decision{{Question: "ship it?"}}
+	out := boxText(m)
+	if strings.Contains(out, "ship it?") || strings.Contains(out, "$") {
+		t.Fatalf("the sessions panel shows decisions or spend:\n%s", out)
+	}
+}
+
+func TestChatStaysFastWithTenThousandSessions(t *testing.T) {
+	m := newChatTest(0)
+	m.width, m.height = 140, 42
+	m.dir, m.root = "/p/here", "/p/here"
+	start := time.Now()
+	for i := range 10000 {
+		busEv(t, &m, daemon.KindSessionStarted, fmt.Sprintf("s%05d", i), api.Session{ID: fmt.Sprintf("s%05d", i), Title: fmt.Sprintf("task %d", i), Dir: "/p/here", Agent: "claude"})
+	}
+	ingest := time.Since(start)
+	start = time.Now()
+	for range 20 {
+		_ = m.View()
+	}
+	if frame := time.Since(start) / 20; ingest > 2*time.Second || frame > 50*time.Millisecond {
+		t.Errorf("10k sessions: ingest %v, a frame %v", ingest, frame)
+	}
+}

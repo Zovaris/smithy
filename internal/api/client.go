@@ -322,21 +322,39 @@ func (c *Client) stream(ctx context.Context, last *int64, out chan<- ClientMsg) 
 	return true, sc.Err()
 }
 
+// readRetry is the first wait before a GET goes again after the connection failed (the daemon
+// restarting, a dropped keep-alive); the waits double up to readRetryMax, about 4s in all.
+const (
+	readRetry    = 125 * time.Millisecond
+	readRetryMax = 2 * time.Second
+)
+
 func (c *Client) call(ctx context.Context, method, path string, body, out any) error {
 	var b []byte
 	if body != nil {
 		b, _ = json.Marshal(body)
 	}
-	r, err := c.NewRequest(ctx, method, path, b)
-	if err != nil {
-		return err
-	}
-	if body != nil {
-		r.Header.Set("Content-Type", "application/json")
-	}
-	res, err := c.HTTPClient().Do(r)
-	if err != nil {
-		return err
+	var res *http.Response
+	for wait := readRetry; ; wait *= 2 {
+		r, err := c.NewRequest(ctx, method, path, b)
+		if err != nil {
+			return err
+		}
+		if body != nil {
+			r.Header.Set("Content-Type", "application/json")
+		}
+		res, err = c.HTTPClient().Do(r)
+		if err == nil {
+			break
+		}
+		if method != "GET" || wait > readRetryMax || ctx.Err() != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(wait):
+		}
 	}
 	defer res.Body.Close()
 	if res.StatusCode/100 != 2 {
@@ -447,6 +465,14 @@ func (c *Client) SetSessionArchived(ctx context.Context, id string, archived boo
 func (c *Client) Sessions(ctx context.Context) (SessionList, error) {
 	var l SessionList
 	err := c.call(ctx, "GET", "/v1/sessions", nil, &l)
+	return l, err
+}
+
+// SessionPage is GET /v1/sessions?limit=&cursor=&status=&agent=&project=&q=: one page, newest
+// first; status "archived" lists the archived ones.
+func (c *Client) SessionPage(ctx context.Context, q url.Values) (SessionList, error) {
+	var l SessionList
+	err := c.call(ctx, "GET", "/v1/sessions?"+q.Encode(), nil, &l)
 	return l, err
 }
 

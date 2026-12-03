@@ -656,7 +656,12 @@ func (sv *Server) Sessions() []Session {
 	for _, l := range sv.sessions {
 		out = append(out, l.s)
 	}
-	slices.SortFunc(out, func(a, b Session) int { return b.Updated.Compare(a.Updated) })
+	slices.SortFunc(out, func(a, b Session) int {
+		if c := b.Updated.Compare(a.Updated); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
 	return out
 }
 
@@ -958,6 +963,17 @@ func (sv *Server) stopSession(w http.ResponseWriter, r *http.Request) {
 
 func (sv *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 	l := SessionList{Sessions: sv.Sessions()}
+	if q := r.URL.Query(); q.Has("limit") || q.Has("cursor") {
+		if p := q.Get("project"); p != "" {
+			if real, err := filepath.EvalSymlinks(p); err == nil {
+				q.Set("project", real)
+			}
+		}
+		l.Sessions, l.Next, l.Total = pageSessions(l.Sessions, q)
+		l.LastAgent, l.LastModel = sv.Defaults()
+		writeJSON(w, 200, l)
+		return
+	}
 	if d := r.URL.Query().Get("dir"); d != "" {
 		if real, err := filepath.EvalSymlinks(d); err == nil {
 			d = real

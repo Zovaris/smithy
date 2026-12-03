@@ -294,25 +294,40 @@ func dupTitles(ss []chatSession) map[string]bool {
 
 // recent is up to five other sessions, last active first: this folder's, then other projects'.
 func (m chatView) recent() []chatSession {
-	var in, out []chatSession
-	for _, s := range m.sessions {
+	const n = 5
+	var in, out []*chatSession
+	keep := func(top []*chatSession, s *chatSession) []*chatSession {
+		at := len(top)
+		for at > 0 && s.lastActive().After(top[at-1].lastActive()) {
+			at--
+		}
+		if at >= n {
+			return top
+		}
+		top = slices.Insert(top, at, s)
+		return top[:min(len(top), n)]
+	}
+	for i := range m.sessions {
+		s := &m.sessions[i]
 		switch {
 		case s.id == m.current || s.archived:
-		case m.here(s):
-			in = append(in, s)
+		case m.hereDir(s.dir):
+			in = keep(in, s)
 		default:
-			out = append(out, s)
+			out = keep(out, s)
 		}
 	}
-	byActive := func(a, b chatSession) int { return b.lastActive().Compare(a.lastActive()) }
-	slices.SortStableFunc(in, byActive)
-	slices.SortStableFunc(out, byActive)
-	in = append(in, out...)
-	return in[:min(len(in), 5)]
+	res := make([]chatSession, 0, n)
+	for _, s := range append(in, out...) {
+		if len(res) < n {
+			res = append(res, *s)
+		}
+	}
+	return res
 }
 
 // lastActive is when the session last had a turn or message, or when it started if unknown.
-func (s chatSession) lastActive() time.Time {
+func (s *chatSession) lastActive() time.Time {
 	if s.active.After(s.since) {
 		return s.active
 	}

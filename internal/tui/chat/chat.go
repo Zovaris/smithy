@@ -183,6 +183,10 @@ type chatView struct {
 	allProj       bool               // the agents panel lists every project, not only dir
 	showArchived  bool               // the agents panel lists the archived sessions instead
 	showStale     bool               // the agents panel also lists the finished and failed sessions older than staleAfter
+	sessStatus    string             // the sessions panel lists only this state ("" every state)
+	sessAgent     string             // the sessions panel lists only this agent ("" every agent)
+	sessQuery     string             // the sessions panel lists only titles, ids, agents and folders with this text
+	sessSearch    bool               // keys type into sessQuery
 	proj          projectPick        // the project modal a new session opens with
 	branch        string             // its git branch, for the footer
 	webURL        string             // the web UI with its token; "" when unknown
@@ -199,6 +203,7 @@ type chatView struct {
 	vb            valueBump          // the setting value that just changed, settling
 	usage         *events.Report     // /usage's report, nil while it loads
 	life          *events.LifeReport // /usage's lifetime report, nil while it loads
+	budget        *events.Budget     // /usage's spend today against the daily cap, nil while it loads
 	lifeSel       int                // the heatmap day /usage shows, an index into life.Series; -1 for today
 	cfgTab        int                // /config's open tab, an index into cfgTabs
 	modelTo       *modelTarget       // the model picker fills this /config setting; nil for the session default
@@ -679,6 +684,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case lifeMsg:
 		m.life = &msg.r
+		return m, nil
+	case budgetMsg:
+		m.budget = &msg.b
 		return m, nil
 	case contextMsg:
 		if m.contexts == nil {
