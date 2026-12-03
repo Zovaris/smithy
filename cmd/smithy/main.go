@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
 )
 
 // version is set at build time with -ldflags "-X main.version=<v>".

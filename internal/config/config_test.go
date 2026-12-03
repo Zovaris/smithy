@@ -131,15 +131,6 @@ func TestEffectiveBrokenFileReported(t *testing.T) {
 	}
 }
 
-func mustEval(t *testing.T, p string) string {
-	t.Helper()
-	r, err := filepath.EvalSymlinks(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r
-}
-
 func TestRepoFileOutsideRepo(t *testing.T) {
 	setup(t)
 	if got := RepoFile(); got != "" {
