@@ -8,6 +8,8 @@ part above `### Details`.
 
 ## Unreleased
 
+## v0.27.0 — 2026-12-03
+
 ### Highlights
 
 - Memory mode: every agent smithy launches shares one memory of facts about you and the project. Agents search and save it, and you review it in `/memory` or on the web Memory page. Agents can only propose memories about you; you approve them.
