@@ -4,7 +4,8 @@ One version for the whole repo, tagged `vX.Y.Z` (semver). Every change to a skil
 **Unreleased** first and moves into a version when it is tagged. Each version opens with short,
 plain notes for people (`### Highlights`, `### New`, `### Fixed`): what changed for them, in a
 sentence each. The technical bullets go under `### Details`. The GitHub release shows only the
-part above `### Details`.
+part above `### Details`. A version heading may end in a topic (`## vX.Y.Z — YYYY-MM-DD — Optimization
+update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ## Unreleased
 
@@ -15,6 +16,9 @@ part above `### Details`.
 ### Details
 
 - Removed the old SSE endpoint `GET /v1/events` (TK-135, ADR 0018): the web app, the TUI and `smithy attach` follow events only over the live channel `/v1/live`. The web's SSE fallback (`lib/sse.ts`, `?transport=sse`) and the Go client's SSE reader are gone. A saved server's live channel now goes through this daemon's `/v1/servers/<name>` proxy (`?token=` moved into the header, foreign origins refused) instead of falling back to SSE.
+### Details
+
+- Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
 
 ## v0.27.0 — 2026-12-03
 
