@@ -138,7 +138,7 @@ func TestProviderSettingsHoldNoKey(t *testing.T) {
 
 func TestProviderProtocolAndModels(t *testing.T) {
 	t.Parallel()
-	for in, want := range map[string]string{"openai": "openai", " Anthropic ": "anthropic"} {
+	for in, want := range map[string]string{"openai": "openai", "Anthropic\t": "anthropic"} {
 		if v, _, err := Normalize("provider.kodo.protocol", in); err != nil || v != want {
 			t.Errorf("protocol %q = %q %v", in, v, err)
 		}
