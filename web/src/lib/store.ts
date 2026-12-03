@@ -326,6 +326,14 @@ export function agentName(agent: string): string {
   return names[a] ?? (a.startsWith("api:") ? names[a.split("/")[0]] : undefined) ?? (a || "agent");
 }
 
+// sessionModel is the model a session runs: its own, else the one in an api:<provider>/<model>
+// agent ("" for a CLI's default).
+export function sessionModel(agent: string, model?: string): string {
+  if (model || !agent.startsWith("api:")) return model ?? "";
+  const i = agent.indexOf("/");
+  return i < 0 ? "" : agent.slice(i + 1);
+}
+
 export function initials(agent: string): string {
   const n = agentName(agent).replace(/ API$/, "").split(/\s+/);
   return (n.length > 1 ? n[0][0] + n[1][0] : n[0].slice(0, 2)).toUpperCase();

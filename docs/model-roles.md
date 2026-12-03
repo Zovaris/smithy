@@ -64,7 +64,9 @@ endpoint's `/models` when it answers, else from `provider.kodo.models`. For `ope
 the API's base, `/v1` included (smithy calls `<url>/chat/completions`); for `anthropic` it is the
 host (`<url>/v1/messages`). On the web, Settings → Agents → Custom providers adds, edits and
 removes one, and Test connection lists its models without spending a token. In a role chain a
-401 or 403 (auth), 402 (quota) or a 429 that outlasts the retries moves to the next entry.
+401 or 403 (auth), 402 (quota), a 429 that outlasts the retries or no stored key moves to the next
+entry, on every path that runs a turn: web and TUI chat sessions, `/btw`, `smithy agent --role`
+(with `--bg` too) and the workers that use it. The session then shows the entry that answered.
 
 A Claude-compatible gateway for the claude CLI (a proxy that speaks the Anthropic Messages API)
 is the same setting with no protocol:
