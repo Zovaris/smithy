@@ -39,7 +39,9 @@ jobs:
             os=${t%/*}; arch=${t#*/}
             out="dist/smithy-$os-$arch"; [ "$os" = windows ] && out="$out.exe"
             GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -tags harness,grpcnotrace -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME#v}" -o "$out" ./cmd/smithy
-            [ "$os" = windows ] || gzip -9 "$out"
+            md="dist/smithy-md-$os-$arch"; [ "$os" = windows ] && md="$md.exe"
+            GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$md" ./cmd/smithy-md
+            [ "$os" = windows ] || gzip -9 "$out" "$md"
           done
           sh scripts/fetch-ripgrep.sh dist
           tar -czf dist/smithy-skills.tar.gz -C skills --owner=0 --group=0 --numeric-owner hush ledger refine scout simple smelt tend use-smithy warden

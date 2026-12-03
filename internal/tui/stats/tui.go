@@ -13,11 +13,11 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
-	"charm.land/glamour/v2"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/decisions"
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/layout"
+	"github.com/Zovaris/smithy/internal/mdrender"
 	"github.com/Zovaris/smithy/internal/tui/kit"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/harmonica"
@@ -686,7 +686,8 @@ func (m Model) enter() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// showMarkdown opens the reader with markdown rendered by glamour (plain text without color).
+// showMarkdown opens the reader with markdown rendered by the smithy-md helper; without it, or
+// when it fails, the reader shows the markdown source as plain text.
 func (m *Model) showMarkdown(title, src string) {
 	w := max(min(m.width-8, 140), 20)
 	style := "dark"
@@ -697,10 +698,8 @@ func (m *Model) showMarkdown(title, src string) {
 		style = "light"
 	}
 	out := src
-	if r, err := glamour.NewTermRenderer(glamour.WithStandardStyle(style), glamour.WithWordWrap(w-4)); err == nil {
-		if s, err := r.Render(src); err == nil {
-			out = osc8.ReplaceAllString(s, "")
-		}
+	if s, err := mdrender.Render(mdrender.BinDir(), src, style, w-4); err == nil {
+		out = osc8.ReplaceAllString(s, "")
 	}
 	m.showText(title, strings.Split(strings.TrimRight(out, "\n"), "\n"))
 }

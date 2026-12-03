@@ -50,6 +50,21 @@ One command, two builds from the same source, commands and config:
 - Without it, `internal/search` falls back to rg on PATH, then `git ls-files`, then a stdlib walker,
   so smithy links no ripgrep code and keeps working when the binary is missing.
 
+## Amendment (2026-12-02): smithy-md markdown helper
+
+glamour renders markdown through `text/template`, which makes the Go linker keep every exported
+method of every type: linking it grew the release binary from about 60 MB to 97 MB. The one view
+that renders markdown (the TUI Plans reader) now runs a helper instead:
+
+- `cmd/smithy-md` (markdown on stdin, `--style dark|light|ascii`, `--width`) is the only code that
+  links glamour; it is a cmd of its own, so the Charm-in-`internal/tui` rule does not stretch to
+  `cmd/smithy`. glamour stays in `go.mod` for it.
+- It ships like ripgrep: `smithy-md-<os>-<arch>` per platform, in `checksums.txt` and the build
+  attestation; `install.sh` (and so `smithy update`) installs it next to smithy after the same
+  checks, best effort, and on Windows also copies it next to `smithy.exe`. `smithy doctor` reports it.
+- `internal/mdrender` finds it (`$SMITHY_MD`, next to the binary, then PATH) and runs it with a
+  timeout and capped output; without it the reader shows the markdown source as plain text.
+
 ## Amendment (2026-11-25): API backend and code mode
 
 The harness build also depends on the provider SDKs for the API backend (ADR 0012) and on

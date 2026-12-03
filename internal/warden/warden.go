@@ -24,6 +24,7 @@ import (
 	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/harness"
 	"github.com/Zovaris/smithy/internal/layout"
+	"github.com/Zovaris/smithy/internal/mdrender"
 )
 
 type plan struct {
@@ -320,6 +321,11 @@ func Doctor(args []string) int {
 		r.ok(layout.BinDir() + " is on PATH")
 	} else {
 		r.ok(layout.BinDir() + " is not on PATH (optional: smithy setup path add; the skills run smithy without it)")
+	}
+	if p := mdrender.Find(mdrender.BinDir()); p != "" {
+		r.ok("markdown helper: " + p)
+	} else {
+		r.ok("no smithy-md markdown helper (optional: smithy update installs it; the Plans reader shows plain markdown)")
 	}
 	if have("git") {
 		r.ok("git found")

@@ -36,6 +36,11 @@ another version they name `smithy update <version>`. It verifies two things befo
 - **GitHub build attestation:** this needs `gh`. Without `gh`, nothing is installed unless you set
   `SMITHY_ALLOW_UNATTESTED=1`, which accepts the checksum alone.
 
+The release also carries two optional helpers that land next to the binary after the same checks:
+ripgrep (`rg`, for `smithy search --code`) and `smithy-md` (renders markdown in the TUI Plans
+reader). A missing or rejected helper is skipped with one line; smithy falls back (git ls-files,
+plain markdown). `SMITHY_RG` and `SMITHY_MD` point at another copy, or `off`.
+
 Each skill ships a small launcher that runs the binary and never downloads anything. If the
 installed version doesn't match the skills, the agent asks whether to run `install.sh` for you.
 
