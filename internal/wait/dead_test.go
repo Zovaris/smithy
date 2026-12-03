@@ -62,3 +62,16 @@ func TestBatchWatcherKeepsLiveAndReportedWorkers(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestBatchWatcherSeesChangeInSameMillisecond(t *testing.T) {
+	sandbox(t)
+	writeCard(t, "b1", "ok", `{"state":"working","updated":"`+stamp(0)+`"}`)
+	w, err := newBatch("b1", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeCard(t, "b1", "a", `{"state":"failed","note":"x","updated":"`+w.since+`"}`)
+	if got, _ := w.poll(); len(got) != 1 || !strings.HasPrefix(got[0], "batch b1 a  stuck") {
+		t.Fatalf("got %q", got)
+	}
+}

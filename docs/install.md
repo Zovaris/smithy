@@ -10,8 +10,7 @@ curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh
 
 One install gets everything: the `smithy` binary (daemon, TUI, web and the CLI the skills call)
 and the skills, which it copies into every agent it finds with `smithy skills install` (no Node
-needed). `--no-skills` skips that step. `--harness` and `--skills` from older scripts are accepted
-and ignored (ADR 0014). `npx skills add Zovaris/smithy -g` still works if you prefer the skills CLI.
+needed). `--no-skills` skips that step. `npx skills add Zovaris/smithy -g` still works if you prefer the skills CLI.
 
 ## Update
 
@@ -30,8 +29,7 @@ binary that is not `~/.local/bin/smithy` (a dev build) unless you pass `--force`
 (`$XDG_BIN_HOME`) to it; on Windows `%LOCALAPPDATA%\smithy\versions\<version>\` and
 `%LOCALAPPDATA%\Programs\smithy\smithy.exe`. Keys, the db, config and plans stay in `~/.smithy`.
 It keeps the new version and the one it replaced, nothing older (a folder there not named like a
-version stays). An install from before v0.21 in `~/.smithy/bin` moves there once, its links and
-`~/.smithy/kind` go away (anything else in `~/.smithy/bin` stays); later runs say nothing about it. The skills never download: with no binary they print the install line, with
+version stays). The skills never download: with no binary they print the install line, with
 another version they name `smithy update <version>`. It verifies two things before installing:
 
 - **Checksum:** a mismatch always refuses.
@@ -58,7 +56,7 @@ curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/uninstall.sh | 
 ```
 
 It lists everything it would remove, with sizes, then asks (without a terminal it needs `--yes`):
-the installed versions and the `smithy` command (plus the old `~/.smithy/bin`), the skill folders
+the installed versions and the `smithy` command, the skill folders
 `smithy skills install` wrote (only those), a running daemon, `smithy-*` container images left by older versions, the
 `smithy-internal`/`smithy-egress` networks, and the PATH line install.sh or setup added.
 `~/.smithy` stays unless you pass `--purge`, and then only after you type `purge` (without a
@@ -67,7 +65,7 @@ terminal: `--purge --confirm-purge`). Skills installed with `npx skills` are rem
 
 ## Building from source
 
-`go build -tags harness ./cmd/smithy` builds what the release ships. `go build ./cmd/smithy`
+`go build -tags harness,grpcnotrace ./cmd/smithy` builds what the release ships. `go build ./cmd/smithy`
 without tags gives the standard-library-only build, kept for development; its harness-only
 commands print how to get the full build (ADR 0014).
 
@@ -81,7 +79,7 @@ commands print how to get the full build (ADR 0014).
 
 ## Keys
 
-API keys live in `~/.smithy/auth.json` (mode 0600, AES-GCM encrypted with `~/.smithy/auth.key`, kept next to it), never in a config file. A plaintext `auth.json` from an older smithy is encrypted in place on first use, keys kept. Back up `auth.key` with `auth.json`: without it the keys cannot be read (delete both and set the keys again). Set them with
+API keys live in `~/.smithy/auth.json` (mode 0600, AES-GCM encrypted with `~/.smithy/auth.key`, kept next to it), never in a config file. A plaintext `auth.json` from before v0.22 is refused: update through v0.27 first. Back up `auth.key` with `auth.json`: without it the keys cannot be read (delete both and set the keys again). Set them with
 `smithy auth set <name>`, for example `smithy auth set linear < keyfile`.
 
 Under `--profile auto` the allow-lists for claude and opencode deny reading both files, but any

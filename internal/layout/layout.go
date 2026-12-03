@@ -57,9 +57,6 @@ func Exe() string {
 // Link is the smithy command on PATH.
 func Link() string { return filepath.Join(BinDir(), Exe()) }
 
-// LegacyBin is the pre-0.21 install folder (~/.smithy/bin); install.sh and updates remove it (ADR 0015).
-func LegacyBin() string { return filepath.Join(Home(), "bin") }
-
 // SkillsManifest lists, one per line, the skill folders `smithy skills install` wrote.
 func SkillsManifest() string { return filepath.Join(Home(), "installed-skills") }
 

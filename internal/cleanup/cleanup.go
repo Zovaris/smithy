@@ -58,11 +58,6 @@ func duSize(p string) int64 {
 // devMaxAge is how long a per-checkout dev build (bin/dev/<key>) stays before cleanup lists it.
 const devMaxAge = 14 * 24 * time.Hour
 
-// Builds lists old builds in a pre-0.21 ~/.smithy/bin: BuildsIn(bin, bin/dev, bin/smithy).
-func Builds(bin string) []Item {
-	return BuildsIn(bin, filepath.Join(bin, "dev"), filepath.Join(bin, "smithy"))
-}
-
 // BuildsIn lists the version folders in bin (install.sh's <versions>/<version>/smithy) other than
 // the one link points at and the newest other release, plus dev builds (<dev>/<key>) untouched for
 // devMaxAge. Other folders, links and the folder of the running binary are never listed.
@@ -183,7 +178,7 @@ func Main(args []string) int {
 		}
 		yes = true
 	}
-	items := append(BuildsIn(layout.VersionsDir(), layout.DevDir(), layout.Link()), Builds(layout.LegacyBin())...)
+	items := BuildsIn(layout.VersionsDir(), layout.DevDir(), layout.Link())
 	cwd, _ := os.Getwd()
 	if common, err := gitIn(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil && filepath.Base(common) == ".git" {
 		repo := filepath.Dir(common)

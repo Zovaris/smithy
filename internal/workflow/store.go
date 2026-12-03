@@ -120,11 +120,6 @@ func writeAtomic(path string, b []byte) error {
 	return os.Rename(tmp, path)
 }
 
-func hash(b []byte) string {
-	h := sha256.Sum256(b)
-	return hex.EncodeToString(h[:])
-}
-
 // Get reads and parses one workflow file.
 func (s Store) Get(name string) (Workflow, []byte, error) {
 	f, err := s.file(name)
@@ -551,73 +546,4 @@ func (s Store) ScheduleHistory(name string, n int) ([]Record, error) {
 		return nil, err
 	}
 	return s.runs(sc.Workflow, func(r Record) bool { return r.Schedule == name }, n), nil
-}
-
-// Migrate turns workflow files from before schedules (with schedule or webhook fields) into a
-// workflow plus a schedule of the same name. A workflow that was enabled as it was gets its
-// schedule enabled, keeping its webhook token. It returns what it moved.
-func (s Store) Migrate(now time.Time) []string {
-	var moved []string
-	for _, n := range fileNames(s.Dir) {
-		f := filepath.Join(s.Dir, n+".json")
-		b, err := os.ReadFile(f)
-		if err != nil {
-			continue
-		}
-		var raw map[string]json.RawMessage
-		if json.Unmarshal(b, &raw) != nil {
-			continue
-		}
-		cronRaw, hasCron := raw["schedule"]
-		hookRaw, hasHook := raw["webhook"]
-		if !hasCron && !hasHook {
-			continue
-		}
-		sc := Schedule{Name: n, Workflow: n}
-		_ = json.Unmarshal(cronRaw, &sc.Cron)
-		_ = json.Unmarshal(hookRaw, &sc.Webhook)
-		wroteHook := false
-		if sc.Cron != "" && sc.Webhook {
-			sc.Webhook = false
-			hook := Schedule{Name: n + "-webhook", Workflow: n, Webhook: true}
-			if _, _, err := s.GetSchedule(hook.Name); err != nil && hook.Validate() == nil {
-				wroteHook = s.SaveSchedule(hook) == nil
-			}
-		}
-		delete(raw, "schedule")
-		delete(raw, "webhook")
-		nb, _ := json.MarshalIndent(raw, "", "  ")
-		if _, err := Parse(nb); err != nil {
-			continue
-		}
-		st := s.state()
-		wasOn := st.Enabled[n] == hash(b)
-		if sc.Cron == "" && !sc.Webhook {
-			continue
-		}
-		if _, _, err := s.GetSchedule(n); err == nil {
-			continue
-		}
-		if err := writeAtomic(f, append(nb, '\n')); err != nil {
-			continue
-		}
-		if err := s.SaveSchedule(sc); err != nil {
-			continue
-		}
-		mu.Lock()
-		st = s.load()
-		delete(st.Enabled, n)
-		mu.Unlock()
-		if err := s.save(st); err != nil {
-			continue
-		}
-		if wasOn {
-			_ = s.EnableSchedule(n, now)
-			if wroteHook {
-				_ = s.EnableSchedule(n+"-webhook", now)
-			}
-		}
-		moved = append(moved, n)
-	}
-	return moved
 }

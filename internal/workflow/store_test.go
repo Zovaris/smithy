@@ -1,7 +1,6 @@
 package workflow
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -82,8 +81,8 @@ func TestScheduleValidate(t *testing.T) {
 			t.Errorf("want error: %s", b)
 		}
 	}
-	if _, err := Parse([]byte(`{"name":"x","schedule":"@daily","steps":[{"id":"a","kind":"run","run":"ls"}]}`)); err == nil || !strings.Contains(err.Error(), "moved to schedules") {
-		t.Fatalf("legacy field: %v", err)
+	if _, err := Parse([]byte(`{"name":"x","schedule":"@daily","steps":[{"id":"a","kind":"run","run":"ls"}]}`)); err == nil {
+		t.Fatal("unknown field accepted")
 	}
 }
 
@@ -142,46 +141,3 @@ func TestHookToken(t *testing.T) {
 		t.Fatal("token should survive a re-enable")
 	}
 }
-
-func TestMigrate(t *testing.T) {
-	t.Parallel()
-	s := Store{Dir: t.TempDir()}
-	old := []byte(`{"name":"dep","schedule":"0 17 * * *","webhook":true,"steps":[{"id":"a","kind":"run","run":"ls"}]}`)
-	os.WriteFile(filepath.Join(s.Dir, "dep.json"), old, 0o600)
-	os.WriteFile(filepath.Join(s.Dir, "plain.json"), []byte(simple), 0o600)
-	st := state{Enabled: map[string]string{"dep": hash(old)}, Hooks: map[string]string{"dep": "tok-old-123456"}}
-	b, _ := json.Marshal(st)
-	os.WriteFile(filepath.Join(s.Dir, "state.json"), b, 0o600)
-	moved := s.Migrate(time.Now())
-	if len(moved) != 1 || moved[0] != "dep" {
-		t.Fatalf("moved %v", moved)
-	}
-	if _, _, err := s.Get("dep"); err != nil {
-		t.Fatalf("workflow after migrate: %v", err)
-	}
-	l, _ := s.Schedules()
-	if len(l) != 2 || l[0].Cron != "0 17 * * *" || !l[0].Enabled || !l[1].Webhook || !l[1].Enabled {
-		t.Fatalf("schedules: %+v", l)
-	}
-	if s.HookToken("dep") != "tok-old-123456" {
-		t.Fatal("token lost")
-	}
-	s2 := Store{Dir: t.TempDir()}
-	old2 := []byte(`{"name":"z","schedule":"@daily","webhook":true,"steps":[{"id":"a","kind":"run","run":"ls"}]}`)
-	os.WriteFile(filepath.Join(s2.Dir, "z.json"), old2, 0o600)
-	os.MkdirAll(filepath.Join(s2.Dir, "schedules"), 0o700)
-	os.WriteFile(filepath.Join(s2.Dir, "schedules", "z-webhook.json"), []byte(`{"name":"z-webhook","workflow":"z","webhook":true}`), 0o600)
-	b2, _ := json.Marshal(state{Enabled: map[string]string{"z": hash(old2)}})
-	os.WriteFile(filepath.Join(s2.Dir, "state.json"), b2, 0o600)
-	s2.Migrate(time.Now())
-	for _, in := range must(s2.Schedules()) {
-		if in.Name == "z-webhook" && in.Enabled {
-			t.Fatal("migrate enabled a schedule file it did not write")
-		}
-	}
-	if again := s.Migrate(time.Now()); len(again) != 0 {
-		t.Fatal("migrate twice")
-	}
-}
-
-func must[T any](v T, _ error) T { return v }

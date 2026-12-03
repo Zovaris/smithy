@@ -9,6 +9,10 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ## Unreleased
 
+### Highlights
+
+- Upgrading from a version before v0.27 now needs a stop at v0.27 first: the code that moved old settings, installs, workflow files and plaintext keys forward is gone.
+
 ### New
 
 - Custom API providers: any service that speaks the OpenAI or Anthropic API becomes an API agent of its own (`api:<name>/<model>`), next to the built-in ones in Settings → Agents and the TUI picker, and usable in model roles and fallback chains. Add, edit and remove one on the web, and Test connection lists its models without spending a token. See [docs/model-roles.md](docs/model-roles.md#custom-providers).
@@ -21,9 +25,14 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Details
 
+- Release builds use gRPC's `grpcnotrace` tag, dropping its unused debug tracing (and `html/template`) from the binary.
 - TUI: the session counts, parent map and home-screen recent list are kept in `listMemo` until a session changes, and the open session is found through the id index, so a frame no longer scans every session. A frame at 10k sessions went from 2.6 ms to 0.55 ms (same as 1k); `TestChatStaysFastWithTenThousandSessions` and `TestSessionsPanelPagesTenThousand` now allow 3x, down from 5x. Link updates now refresh the agents panel's rows.
 - config: `RepoFile` asks git once per folder for 2 s instead of on every read (three `git` runs, about 25 ms, per setting); `config.Get` went from about 25 ms to 10 µs, which took most of the time of every `GET /v1/sessions`.
 - daemon: `GET /v1/sessions?limit=` sorts pointers and copies only the page (10k sessions: 55 ms to 2.4 ms); start replays the event log through `store.Each` row by row instead of loading it whole (10k sessions: 65 MB to 38 MB allocated). Benchmarks in `internal/daemon/scale_test.go`.
+- Removed `smithy schedule` and `/schedules` (use `smithy cron` and `/cron`), `smithy config migrate` and the automatic move of `~/.agents` (pre-0.8), the repo's old `.agents/config.json`, the old `tasks add [dir] "<title>"` argument order and the old `tui.reduce_motion` setting name (use `ui.reduce_motion`).
+- `install.sh` no longer moves or removes a pre-0.21 `~/.smithy/bin`, and `--harness`/`--skills` are no longer accepted; `smithy cleanup` and `smithy uninstall` no longer look in `~/.smithy/bin`.
+- Workflow files with the pre-schedules `schedule`/`webhook` fields are no longer migrated, and a plaintext `auth.json` from before v0.22 is refused instead of sealed in place.
+- wait: a batch card changed in the same millisecond the wait started now wakes it (stamps are in milliseconds; `>` missed it and `TestBatchWatcherWakesOnDeadWorker` flaked).
 - Removed the old SSE endpoint `GET /v1/events` (TK-135, ADR 0018): the web app, the TUI and `smithy attach` follow events only over the live channel `/v1/live`. The web's SSE fallback (`lib/sse.ts`, `?transport=sse`) and the Go client's SSE reader are gone. A saved server's live channel now goes through this daemon's `/v1/servers/<name>` proxy (`?token=` moved into the header, foreign origins refused) instead of falling back to SSE.
 - `cmd/smithy-md` renders markdown with glamour; `cmd/smithy` no longer links glamour (its `text/template` use kept every exported method alive): release-style build (`-tags harness,grpcnotrace -trimpath -ldflags "-s -w"`, darwin/arm64) 96.8 MB to 60.0 MB, 91.2 MB without `grpcnotrace`; `smithy-md` is 11.7 MB (3.9 MB gzipped). The release builds, gzips, checksums and attests `smithy-md-<os>-<arch>` per platform; `install.sh` installs it next to smithy like ripgrep (one `helper` function for both; on Windows both are also copied next to `smithy.exe`, so they are found there). `internal/mdrender` runs it with a 5 s timeout and 8 MB output cap, `SMITHY_MD` overrides it, and `smithy doctor` reports it (ADR 0009 amendment).
 - Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).

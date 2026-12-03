@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Zovaris/smithy/internal/layout"
 )
 
 func mkbin(t *testing.T, dir, ver string, size int) {
@@ -42,11 +44,11 @@ func TestBuildsKeepsCurrentAndOnePrevious(t *testing.T) {
 	if err := os.Symlink(filepath.Join(bin, "0.18.0", "smithy"), filepath.Join(bin, "smithy")); err != nil {
 		t.Fatal(err)
 	}
-	got := strings.Join(paths(Builds(bin)), ",")
+	got := strings.Join(paths(builds(bin)), ",")
 	if got != "0.9.0,0.17.0,0.18.1,old" {
 		t.Fatalf("removable builds = %q, want 0.9.0,0.17.0,0.18.1,old (keep current 0.18.0, newest other 0.19.0-rc1, recent dev builds, unknown folders)", got)
 	}
-	for _, i := range Builds(bin) {
+	for _, i := range builds(bin) {
 		if i.Bytes != 10 {
 			t.Fatalf("%s size %d, want 10", i.Target, i.Bytes)
 		}
@@ -59,10 +61,10 @@ func TestBuildsNoSymlinkKeepsNewestTwo(t *testing.T) {
 	for _, v := range []string{"0.1.0", "0.2.0", "0.10.0"} {
 		mkbin(t, bin, v, 1)
 	}
-	if got := strings.Join(paths(Builds(bin)), ","); got != "0.1.0" {
+	if got := strings.Join(paths(builds(bin)), ","); got != "0.1.0" {
 		t.Fatalf("got %q, want 0.1.0", got)
 	}
-	if got := Builds(filepath.Join(bin, "missing")); len(got) != 0 {
+	if got := builds(filepath.Join(bin, "missing")); len(got) != 0 {
 		t.Fatalf("missing bin dir: %v", got)
 	}
 }
@@ -109,7 +111,10 @@ func TestWorktreesStaleOnlyCleanAndLanded(t *testing.T) {
 func TestMainDryRunDeletesNothingYesDeletes(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("SMITHY_HOME", home)
-	bin := filepath.Join(home, "bin")
+	t.Setenv("XDG_DATA_HOME", home)
+	t.Setenv("XDG_BIN_HOME", filepath.Join(home, "b"))
+	t.Setenv("LOCALAPPDATA", home)
+	bin := layout.VersionsDir()
 	for _, v := range []string{"0.1.0", "0.2.0", "0.3.0"} {
 		mkbin(t, bin, v, 2048)
 	}
@@ -152,7 +157,7 @@ func TestBuildsDevAgeFromBinaryNotFolder(t *testing.T) {
 		}
 		_ = os.Chtimes(d, old, old)
 	}
-	got := strings.Join(paths(Builds(bin)), ",")
+	got := strings.Join(paths(builds(bin)), ",")
 	if !strings.Contains(got, "stale") || strings.Contains(got, "inuse") {
 		t.Fatalf("got %q, want only the stale dev build", got)
 	}
@@ -175,4 +180,8 @@ func TestBuildsInStandardLayout(t *testing.T) {
 	if got := strings.Join(paths(BuildsIn(vers, dev, link)), ","); got != "0.20.0,old" {
 		t.Fatalf("got %q, want 0.20.0,old (keep the linked 0.19.0 and newest 0.21.0)", got)
 	}
+}
+
+func builds(bin string) []Item {
+	return BuildsIn(bin, filepath.Join(bin, "dev"), filepath.Join(bin, "smithy"))
 }

@@ -89,7 +89,7 @@ func SetAsk(svc string, on bool) error {
 
 func update(svc string, f func(*entry)) error {
 	return config.WithLock(File(), func() error {
-		m, _, err := read()
+		m, err := read()
 		if err != nil {
 			return err
 		}
@@ -109,7 +109,7 @@ func Secret(svc string) (ProxySecret, bool) {
 	if check(svc) != nil {
 		return ProxySecret{}, false
 	}
-	m, err := load()
+	m, err := read()
 	if err != nil {
 		return ProxySecret{}, false
 	}

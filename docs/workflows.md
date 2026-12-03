@@ -24,9 +24,6 @@ smithy cron hook webhook-reply           # a webhook entry's URL and token, once
 smithy cron rm brief
 ```
 
-`smithy schedule …` and `/schedules` are the old names of `smithy cron` and `/cron`; they print a
-note and go away in the next release.
-
 In the TUI, `/workflows` lists workflows (r runs one, with its inputs prefilled in the composer
 when it has any; enter shows the live run, the steps and past runs; e opens the file; with none,
 x adds the examples) and tab switches to `/cron`; both boxes are titled Automations. `/run <workflow|template> [input=value]…` runs one now, and `/run
