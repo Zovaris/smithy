@@ -16,6 +16,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Fixed
 
+- The smithy binary is smaller: markdown in the TUI Plans reader is now drawn by a small `smithy-md` helper that installs and updates next to smithy. Without it the reader shows plain markdown.
 - The TUI chat draws as fast with 10,000 sessions as with 1,000, and the daemon lists sessions in a few milliseconds instead of tens.
 
 ### Details
@@ -24,6 +25,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - config: `RepoFile` asks git once per folder for 2 s instead of on every read (three `git` runs, about 25 ms, per setting); `config.Get` went from about 25 ms to 10 µs, which took most of the time of every `GET /v1/sessions`.
 - daemon: `GET /v1/sessions?limit=` sorts pointers and copies only the page (10k sessions: 55 ms to 2.4 ms); start replays the event log through `store.Each` row by row instead of loading it whole (10k sessions: 65 MB to 38 MB allocated). Benchmarks in `internal/daemon/scale_test.go`.
 - Removed the old SSE endpoint `GET /v1/events` (TK-135, ADR 0018): the web app, the TUI and `smithy attach` follow events only over the live channel `/v1/live`. The web's SSE fallback (`lib/sse.ts`, `?transport=sse`) and the Go client's SSE reader are gone. A saved server's live channel now goes through this daemon's `/v1/servers/<name>` proxy (`?token=` moved into the header, foreign origins refused) instead of falling back to SSE.
+- `cmd/smithy-md` renders markdown with glamour; `cmd/smithy` no longer links glamour (its `text/template` use kept every exported method alive): release-style build (`-tags harness,grpcnotrace -trimpath -ldflags "-s -w"`, darwin/arm64) 96.8 MB to 60.0 MB, 91.2 MB without `grpcnotrace`; `smithy-md` is 11.7 MB (3.9 MB gzipped). The release builds, gzips, checksums and attests `smithy-md-<os>-<arch>` per platform; `install.sh` installs it next to smithy like ripgrep (one `helper` function for both; on Windows both are also copied next to `smithy.exe`, so they are found there). `internal/mdrender` runs it with a 5 s timeout and 8 MB output cap, `SMITHY_MD` overrides it, and `smithy doctor` reports it (ADR 0009 amendment).
 - Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
 - `provider.<name>.protocol` (`openai` | `anthropic`) and `provider.<name>.models` settings; the built-in API providers are presets of the same `apiloop.ProviderInfo` (base URL + protocol), and `provider.New` picks the official SDK client by protocol. Custom providers are read only from the user's settings file. Models come from the endpoint's `/models`, else the manual list; `POST /v1/providers/{name}/test` probes `/models` with no fallback. An API entry in a role chain now fails over on 401/403 (auth), 402 (quota) and an exhausted 429. The web's custom providers moved from Model roles to Settings → Agents.
 

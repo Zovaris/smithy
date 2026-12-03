@@ -1,8 +1,9 @@
 # Contributing
 
 - The binary's source is in `cmd/smithy` and `internal/` (Go, standard library only, except
-  `internal/tui`, which uses Charm's Bubble Tea, Lip Gloss, Bubbles and Glamour v2 under `charm.land/...` plus harmonica,
-  always at their latest release; keep `go.sum` committed). The harness build (`-tags harness`, ADR 0009) may also use
+  `internal/tui`, which uses Charm's Bubble Tea, Lip Gloss and Bubbles v2 under `charm.land/...` plus harmonica,
+  always at their latest release; keep `go.sum` committed). Glamour is linked only by the
+  `cmd/smithy-md` helper (ADR 0009), never by `cmd/smithy`. The harness build (`-tags harness`, ADR 0009) may also use
   `modernc.org/sqlite`, the provider SDKs for the API backend (ADR 0012) and `fastschema/qjs` with
   `wazero` for code mode (ADR 0013); files that need it carry `//go:build harness`. Inside a
   checkout the launcher builds it from source when a `.go` file changed, so symlinked skills
