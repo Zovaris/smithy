@@ -9,9 +9,14 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ## Unreleased
 
+### New
+
+- Custom API providers: any service that speaks the OpenAI or Anthropic API becomes an API agent of its own (`api:<name>/<model>`), next to the built-in ones in Settings → Agents and the TUI picker, and usable in model roles and fallback chains. Add, edit and remove one on the web, and Test connection lists its models without spending a token. See [docs/model-roles.md](docs/model-roles.md#custom-providers).
+
 ### Details
 
 - Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
+- `provider.<name>.protocol` (`openai` | `anthropic`) and `provider.<name>.models` settings; the built-in API providers are presets of the same `apiloop.ProviderInfo` (base URL + protocol), and `provider.New` picks the official SDK client by protocol. Custom providers are read only from the user's settings file. Models come from the endpoint's `/models`, else the manual list; `POST /v1/providers/{name}/test` probes `/models` with no fallback. An API entry in a role chain now fails over on 401/403 (auth), 402 (quota) and an exhausted 429. The web's custom providers moved from Model roles to Settings → Agents.
 
 ## v0.27.0 — 2026-12-03
 

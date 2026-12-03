@@ -20,6 +20,12 @@ smithy config set auto.agent api:openai/<model>
 | `openrouter` | `openrouter` |
 | `deepseek` | `deepseek` |
 | `ollama` | none (local, `localhost:11434`) |
+| any custom provider | `provider-<name>` |
+
+These are presets: each is a base URL and a protocol (Anthropic Messages, OpenAI Responses,
+Gemini, or OpenAI Chat Completions for the rest), run through the vendor's official SDK. A
+service not on the list is the same thing with your own URL and protocol: see
+[custom providers](model-roles.md#custom-providers).
 
 - Keys are read from `~/.smithy/auth.json`, encrypted at rest with `~/.smithy/auth.key` next to
   it. Any process running as you can read both unless the optional OS sandbox is on.

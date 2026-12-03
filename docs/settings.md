@@ -85,7 +85,9 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `session.agent` | (empty) | Agent a new session starts with when none is named: a CLI name, `acp:<cli>` or `api:<provider>/<model>`. The agent picker (`ctrl+l`, `/agent`, web Setup) sets it; empty is the last used, else the first installed CLI. |
 | `session.model` | (empty) | Model a new CLI session passes to its agent (`--model`); `/model` sets it; empty is the agent's own default. API agents carry the model in their name. |
 | `roles.main`, `roles.cheap`, `roles.strong`, `roles.decisions`, `roles.btw` | (empty) | Model chain per role: `<agent>:<model>` entries, primary first, fallbacks on a usage limit, quota or auth error; empty reads the older keys. See [model-roles.md](model-roles.md). |
-| `provider.<name>.url` | (empty) | Base URL of a custom Claude-compatible provider; its key goes in `smithy auth set provider-<name>`, never a setting. |
+| `provider.<name>.url` | (empty) | Base URL of a custom provider; its key goes in `smithy auth set provider-<name>`, never a setting. See [model-roles.md](model-roles.md#custom-providers). |
+| `provider.<name>.protocol` | (empty) | `openai` or `anthropic`: the provider is an API agent, `api:<name>/<model>`. Empty: a claude CLI gateway. Read only from your own settings file, never a repo's. |
+| `provider.<name>.models` | (empty) | Comma list of models to offer when the provider's `/models` lists none. |
 | `session.goal_max_turns` | `10` | Turns the daemon sends on its own toward a session's `/goal` before it stops and leaves it to you. |
 | `session.goal_max_cost` | `5` | USD of reported agent cost a `/goal` loop may spend before it stops (unknown cost counts as 0); `0` is no cap. |
 | `kit.mcp` | `true` | `false` stops giving driven CLIs smithy's own MCP server (`smithy mcp`). Toggled by `/skills` in the TUI and the web Setup screen. |
