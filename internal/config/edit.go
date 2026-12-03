@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"math"
+	"net"
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -89,7 +90,23 @@ func normalizeProvider(key, value string) (string, string, error) {
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil {
 		return "", "", fmt.Errorf("%s must be an http(s)://host… URL with no user or password in it", key)
 	}
+	if u.RawQuery != "" || u.ForceQuery || strings.Contains(v, "#") {
+		return "", "", fmt.Errorf("%s takes no ?query or #fragment: a key in the URL would show in settings; set it with smithy auth set provider-%s", key, m[1])
+	}
+	if u.Scheme == "http" && !Loopback(u.Hostname()) {
+		return "", "", fmt.Errorf("%s: plain http only on this machine (127.0.0.1, localhost); use https", key)
+	}
 	return v, "", nil
+}
+
+// Loopback reports whether host is this machine (localhost or a loopback IP), the only place a
+// provider may be reached over plain http.
+func Loopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // KindOf is the input a key takes: bool, enum (with its options), number, list (comma) or text.

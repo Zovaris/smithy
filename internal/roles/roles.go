@@ -7,7 +7,6 @@ package roles
 import (
 	"errors"
 	"fmt"
-	"net"
 	"net/url"
 	"os"
 	"regexp"
@@ -208,18 +207,10 @@ func (p Provider) Env(key string) ([]string, error) {
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 		return nil, fmt.Errorf("provider %s: url must be http(s)://host…", p.Name)
 	}
-	if u.Scheme == "http" && !loopback(u.Hostname()) {
+	if u.Scheme == "http" && !config.Loopback(u.Hostname()) {
 		return nil, fmt.Errorf("provider %s: plain http only on this machine (127.0.0.1, localhost); use https", p.Name)
 	}
 	return []string{"ANTHROPIC_BASE_URL=" + p.URL, "ANTHROPIC_AUTH_TOKEN=" + key, "ANTHROPIC_API_KEY=", "CLAUDE_CODE_OAUTH_TOKEN="}, nil
-}
-
-func loopback(h string) bool {
-	if h == "localhost" {
-		return true
-	}
-	ip := net.ParseIP(h)
-	return ip != nil && ip.IsLoopback()
 }
 
 // ProviderEnv is the env var `smithy agent` reads to run its CLI through a provider.
