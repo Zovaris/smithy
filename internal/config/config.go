@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/fsx"
 	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/harness"
 	"github.com/Zovaris/smithy/internal/layout"
@@ -493,23 +494,11 @@ func set(file, key, value string) error {
 
 func writeJSON(file string, m map[string]any) error {
 	b, _ := json.MarshalIndent(m, "", "  ")
-	f, err := os.CreateTemp(filepath.Dir(file), filepath.Base(file)+".*.tmp")
-	if err != nil {
-		return err
-	}
+	perm := os.FileMode(0o600)
 	if fi, err := os.Stat(file); err == nil {
-		_ = f.Chmod(fi.Mode().Perm())
+		perm = fi.Mode().Perm()
 	}
-	if _, err := f.Write(append(b, '\n')); err != nil {
-		f.Close()
-		os.Remove(f.Name())
-		return err
-	}
-	if err := f.Close(); err != nil {
-		os.Remove(f.Name())
-		return err
-	}
-	return os.Rename(f.Name(), file)
+	return fsx.WriteAtomic(file, append(b, '\n'), perm)
 }
 
 // Unset removes key from file; it reports whether the key was there.

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Zovaris/smithy/internal/agents/skills"
 	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/fsx"
 	"github.com/Zovaris/smithy/internal/layout"
 )
 
@@ -237,14 +238,11 @@ func mcpJSON(servers map[string]MCPServer, opencode bool) map[string]any {
 }
 
 func writeJSON(p string, v any) error {
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		return err
-	}
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(p, b, 0o600)
+	return fsx.WriteAtomic(p, b, 0o600)
 }
 
 // linkSkills links each skill folder into dst under its own name.

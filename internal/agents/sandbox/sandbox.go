@@ -19,6 +19,7 @@ import (
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/pool"
+	"github.com/Zovaris/smithy/internal/text"
 )
 
 // SandboxRoleEnv marks the orchestrator serve starts: it stays on the allow-list only, since a
@@ -146,14 +147,9 @@ func SandboxCheck(mode, cli string, p Probe) error {
 	}
 	if !versionAtLeast(out, MinClaudeSandbox) {
 		return fmt.Errorf("claude %s is older than %s, the oldest the sandbox settings were verified on (update claude)",
-			strings.TrimSpace(firstLine(out)), MinClaudeSandbox)
+			text.FirstLine(out), MinClaudeSandbox)
 	}
 	return nil
-}
-
-func firstLine(s string) string {
-	l, _, _ := strings.Cut(s, "\n")
-	return l
 }
 
 // SandboxDomains is DefaultSandboxDomains plus the comma list extra, without duplicates.

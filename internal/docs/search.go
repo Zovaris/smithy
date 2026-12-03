@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Zovaris/smithy/internal/fsx"
 	"github.com/Zovaris/smithy/internal/search"
 	"github.com/Zovaris/smithy/internal/text"
 )
@@ -50,14 +51,9 @@ func findMD(root string, keep func(p, name string) bool) []string {
 	return out
 }
 
-func isDir(p string) bool {
-	st, err := os.Stat(p)
-	return err == nil && st.IsDir()
-}
-
 // SearchADRs lists docs/adr/**/*.md, sorted.
 func SearchADRs() []string {
-	if !isDir("docs/adr") {
+	if !fsx.IsDir("docs/adr") {
 		return nil
 	}
 	return findMD("docs/adr", func(_, name string) bool { return strings.HasSuffix(name, ".md") })
@@ -111,7 +107,7 @@ func SearchModules() []string {
 // root README.md, AGENTS.md and CLAUDE.md.
 func SearchOthers() []string {
 	set := map[string]bool{}
-	if isDir("docs") {
+	if fsx.IsDir("docs") {
 		for _, p := range findMD("docs", func(p, name string) bool {
 			return strings.HasSuffix(name, ".md") && !strings.HasPrefix(p, "docs/adr/") && name != "GLOSSARY.md"
 		}) {

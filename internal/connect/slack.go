@@ -135,7 +135,7 @@ var slackEsc = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Repla
 var slackUnesc = strings.NewReplacer("&lt;", "<", "&gt;", ">", "&amp;", "&").Replace
 
 func slackText(n Note) string {
-	head := "*" + slackEsc(clip(strings.ReplaceAll(text.Clean(n.Title), "*", ""), 200)) + "*"
+	head := "*" + slackEsc(text.Clip(strings.ReplaceAll(text.Clean(n.Title), "*", ""), 200)) + "*"
 	if tag := tgTag[n.Kind]; tag != "" {
 		head = "`" + tag + "`  " + head
 	}
@@ -145,13 +145,13 @@ func slackText(n Note) string {
 	}
 	for _, l := range strings.Split(n.Text, "\n") {
 		if l = strings.TrimRight(text.Clean(l), " \t"); strings.TrimSpace(l) != "" || n.Kind == KindChat {
-			lines = append(lines, slackEsc(clip(l, lineCap(n))))
+			lines = append(lines, slackEsc(text.Clip(l, lineCap(n))))
 		}
 	}
 	if u, err := url.Parse(n.URL); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
-		lines = append(lines, "<"+strings.NewReplacer("|", "%7C", ">", "%3E", "<", "%3C").Replace(u.String())+"|"+slackEsc(clip(u.String(), 120))+">")
+		lines = append(lines, "<"+strings.NewReplacer("|", "%7C", ">", "%3E", "<", "%3C").Replace(u.String())+"|"+slackEsc(text.Clip(u.String(), 120))+">")
 	}
-	return clip(strings.Join(lines, "\n"), 2900)
+	return text.Clip(strings.Join(lines, "\n"), 2900)
 }
 
 func slackBlocks(n Note, buttons []Button) []any {
@@ -162,7 +162,7 @@ func slackBlocks(n Note, buttons []Button) []any {
 			if i == 100 {
 				break
 			}
-			label := clip(text.Clean(b.Label), 75)
+			label := text.Clip(text.Clean(b.Label), 75)
 			if label == "" {
 				label = "-"
 			}
@@ -178,7 +178,7 @@ func slackBlocks(n Note, buttons []Button) []any {
 			if i == 25 {
 				break
 			}
-			label := clip(text.Clean(b.Label), 70)
+			label := text.Clip(text.Clean(b.Label), 70)
 			if label == "" {
 				label = "-"
 			}
@@ -192,7 +192,7 @@ func slackBlocks(n Note, buttons []Button) []any {
 
 // Thread posts a root message naming the session; its ts is the thread.
 func (s *Slack) Thread(ctx context.Context, session, title string) (string, error) {
-	name := clip(text.Clean(title), 120)
+	name := text.Clip(text.Clean(title), 120)
 	if name == "" {
 		name = "smithy"
 	}
@@ -209,7 +209,7 @@ func (s *Slack) Thread(ctx context.Context, session, title string) (string, erro
 // Send posts n in thread ("" is the channel itself) with one button per option.
 func (s *Slack) Send(ctx context.Context, thread string, n Note, buttons []Button) (string, error) {
 	channel, thread := s.split(thread)
-	body := map[string]any{"channel": channel, "text": clip(text.Clean(n.Title+" "+line(n.Text, 120)), 200), "blocks": slackBlocks(n, buttons),
+	body := map[string]any{"channel": channel, "text": text.Clip(text.Clean(n.Title+" "+line(n.Text, 120)), 200), "blocks": slackBlocks(n, buttons),
 		"unfurl_links": false, "unfurl_media": false}
 	if thread != "" {
 		body["thread_ts"] = thread
@@ -227,7 +227,7 @@ func (s *Slack) Send(ctx context.Context, thread string, n Note, buttons []Butto
 func (s *Slack) Update(ctx context.Context, ref string, n Note) error {
 	channel, ref := s.split(ref)
 	return s.call(ctx, "chat.update", s.Token, map[string]any{"channel": channel, "ts": ref,
-		"text": clip(text.Clean(n.Title), 200), "blocks": slackBlocks(n, nil)}, nil)
+		"text": text.Clip(text.Clean(n.Title), 200), "blocks": slackBlocks(n, nil)}, nil)
 }
 
 func (s *Slack) poll() time.Duration {
@@ -323,10 +323,10 @@ func (s *Slack) inbound(e slackEnvelope) []Inbound {
 		}
 		chat := s.ChatChan != "" && ev.Channel == s.ChatChan
 		if ev.ThreadTS != "" && ev.ThreadTS != ev.TS {
-			return []Inbound{{Thread: s.tag(ev.Channel, ev.ThreadTS), Text: clip(slackUnesc(ev.Text), 4000), By: ev.User, Chat: chat}}
+			return []Inbound{{Thread: s.tag(ev.Channel, ev.ThreadTS), Text: text.Clip(slackUnesc(ev.Text), 4000), By: ev.User, Chat: chat}}
 		}
 		if chat {
-			return []Inbound{{Thread: s.tag(ev.Channel, ev.TS), Ref: s.tag(ev.Channel, ev.TS), Text: clip(slackUnesc(ev.Text), 4000), By: ev.User, Chat: true}}
+			return []Inbound{{Thread: s.tag(ev.Channel, ev.TS), Ref: s.tag(ev.Channel, ev.TS), Text: text.Clip(slackUnesc(ev.Text), 4000), By: ev.User, Chat: true}}
 		}
 	case "interactive":
 		if p.Type == "block_actions" && len(p.Actions) == 1 && p.Actions[0].Type == "multi_static_select" && s.allowed(p.Channel.ID, p.User.ID) {

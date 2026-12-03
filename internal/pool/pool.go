@@ -18,6 +18,7 @@ import (
 
 	"github.com/Zovaris/smithy/internal/agents/catalog"
 	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/fsx"
 	"github.com/Zovaris/smithy/internal/layout"
 )
 
@@ -103,29 +104,7 @@ func Load() ([]Account, error) {
 
 func save(as []Account) error {
 	b, _ := json.MarshalIndent(map[string]any{"accounts": as}, "", "  ")
-	return writeAtomic(File(), append(b, '\n'))
-}
-
-func writeAtomic(path string, b []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp*")
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(b)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		_ = os.Chmod(f.Name(), 0o600)
-		err = os.Rename(f.Name(), path)
-	}
-	if err != nil {
-		os.Remove(f.Name())
-	}
-	return err
+	return fsx.WriteAtomic(File(), append(b, '\n'), 0o600)
 }
 
 // Add records a new account; dir "" means ~/.smithy/accounts/<name>. The dir is created 0700.
@@ -224,7 +203,7 @@ func edit(f func(map[string]Status)) error {
 		st := State()
 		f(st)
 		b, _ := json.MarshalIndent(st, "", "  ")
-		return writeAtomic(StateFile(), append(b, '\n'))
+		return fsx.WriteAtomic(StateFile(), append(b, '\n'), 0o600)
 	})
 }
 

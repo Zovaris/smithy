@@ -92,7 +92,7 @@ func Week(es []events.Event, now time.Time) Report {
 		case e.Kind == "outcome":
 			r.Outcomes = append(r.Outcomes, Line{Batch: e.Batch, Item: e.Item, PR: e.PR, Detail: e.Detail})
 		case e.Kind == "orchestrator_failed":
-			r.Failed = append(r.Failed, Line{Detail: "orchestrator failed: " + clip(proof.Redact(e.Detail), 80)})
+			r.Failed = append(r.Failed, Line{Detail: "orchestrator failed: " + text.Clip(proof.Redact(e.Detail), 80)})
 		case e.Kind == "usage" && e.Usage != nil:
 			h := row(harness(e))
 			h.Runs++
@@ -203,14 +203,6 @@ func (r Report) Text() string {
 		}
 	}
 	return proof.Redact(b.String())
-}
-
-// clip cuts raw error detail to n runes, marking the cut.
-func clip(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n-1]) + "…"
-	}
-	return s
 }
 
 // Usage is the help for smithy report.
