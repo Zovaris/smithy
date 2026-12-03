@@ -32,16 +32,6 @@ func on(bg color.Color) lipgloss.Style {
 	return lipgloss.NewStyle().Background(bg)
 }
 
-// sessionRunning reports whether session id runs a turn.
-func (m chatView) sessionRunning(id string) bool {
-	for _, s := range m.sessions {
-		if s.id == id {
-			return s.state == "running"
-		}
-	}
-	return false
-}
-
 // railGlyph is the one-cell accent rail on the left of your messages, the input and asks.
 func railGlyph(uni bool) string {
 	if uni {

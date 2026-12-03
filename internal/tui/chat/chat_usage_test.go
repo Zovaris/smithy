@@ -50,3 +50,29 @@ func TestUsageWithoutReportsSaysSo(t *testing.T) {
 		t.Fatalf("%v", p.lines)
 	}
 }
+
+type fakeBudget struct {
+	fakeUsage
+	cap *float64
+}
+
+func (f *fakeBudget) Budget(context.Context) (events.Budget, error) {
+	return events.Budget{Today: 1.25, Cap: f.cap}, nil
+}
+
+func TestUsageShowsTheDailyCap(t *testing.T) {
+	t.Parallel()
+	c := 10.0
+	for _, tc := range []struct {
+		cap  *float64
+		want string
+	}{{&c, "$1.25 of $10.00 today"}, {nil, "no daily cap"}} {
+		m := newChatTest(0)
+		m.height = 50
+		m.cfg = &fakeBudget{cap: tc.cap}
+		m = cpress(typeIn(m, "/usage"), ckey("enter"))
+		if out := screen(m); !strings.Contains(out, "Daily cap") || !strings.Contains(out, tc.want) {
+			t.Fatalf("%q missing:\n%s", tc.want, out)
+		}
+	}
+}

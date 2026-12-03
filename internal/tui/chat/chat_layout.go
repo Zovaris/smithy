@@ -77,9 +77,9 @@ func turnFooter(agent, model string, took time.Duration, tps float64, sep string
 
 // session is the open session's state; ok false before the first message.
 func (m chatView) session() (chatSession, bool) {
-	for _, s := range m.sessions {
-		if s.id == m.current && s.id != "" {
-			return s, true
+	for i := range m.sessions {
+		if s := &m.sessions[i]; s.id == m.current && s.id != "" {
+			return *s, true
 		}
 	}
 	return chatSession{}, false
@@ -173,49 +173,62 @@ func (m chatView) tabStrip(w int) (string, []tabHit, int) {
 	t := m.th
 	p := strings.Repeat(" ", m.pad())
 	type tab struct{ id, text string }
-	var tabs []tab
-	for _, s := range m.listed() {
+	list := m.listed()
+	n, cur := len(list), 0
+	if m.current == "" {
+		n, cur = n+1, len(list)
+	}
+	for i := range list {
+		if list[i].id == m.current {
+			cur = i
+		}
+	}
+	at := func(i int) tab {
+		if i == len(list) {
+			return tab{"", " new "}
+		}
+		s := &list[i]
 		title := tabTitle(s.title)
 		if title == "" {
 			title = kit.Short(s.id, 8)
 		}
 		text := " " + title + " "
-		if m.sessionRunning(s.id) {
+		if s.state == "running" {
 			text = " " + t.Spinner(m.frame) + text
 		}
-		tabs = append(tabs, tab{s.id, text})
-	}
-	if m.current == "" {
-		tabs = append(tabs, tab{"", " new "})
-	}
-	cur := 0
-	for i, tb := range tabs {
-		if tb.id == m.current {
-			cur = i
-		}
+		return tab{s.id, text}
 	}
 	room := w - len(p) - 4 - 4
-	width := func(a, b int) int {
-		n := 0
-		for _, tb := range tabs[a:b] {
-			n += ansi.StringWidth(tb.text) + 1
-		}
-		return n
+	var tabs []tab
+	lo, hi, used := cur, cur, 0
+	if n > 0 {
+		tb := at(cur)
+		tabs, hi, used = []tab{tb}, cur+1, ansi.StringWidth(tb.text)+1
 	}
-	lo, hi := 0, len(tabs)
-	for width(lo, hi) > room && hi-lo > 1 {
-		if cur-lo > hi-1-cur {
-			lo++
+	for lo > 0 || hi < n {
+		right := hi < n && (lo == 0 || hi-1-cur <= cur-lo)
+		i := lo - 1
+		if right {
+			i = hi
+		}
+		tb := at(i)
+		if used+ansi.StringWidth(tb.text)+1 > room {
+			break
+		}
+		used += ansi.StringWidth(tb.text) + 1
+		if right {
+			tabs, hi = append(tabs, tb), hi+1
 		} else {
-			hi--
+			tabs, lo = append([]tab{tb}, tabs...), lo-1
 		}
 	}
+	total := n
 	row := p
 	if lo > 0 {
 		row += t.Fg(t.Accent).Render("« ")
 	}
 	var hits []tabHit
-	for _, tb := range tabs[lo:hi] {
+	for _, tb := range tabs {
 		x := ansi.StringWidth(row)
 		if tb.id == m.current {
 			row += m.chip(tb.text, t.Surface, t.Accent, true)
@@ -225,7 +238,7 @@ func (m chatView) tabStrip(w int) (string, []tabHit, int) {
 		hits = append(hits, tabHit{x, ansi.StringWidth(row), tb.id})
 		row += " "
 	}
-	if hi < len(tabs) {
+	if hi < total {
 		row += t.Fg(t.Accent).Render("» ")
 	}
 	x := ansi.StringWidth(row)

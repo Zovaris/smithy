@@ -21,6 +21,31 @@ type usageAPI interface {
 	Usage(ctx context.Context, session string) (events.Report, error)
 }
 
+// budgetAPI is the daemon's GET /v1/usage/budget: today's spend and auto.max_cost_per_day.
+type budgetAPI interface {
+	Budget(ctx context.Context) (events.Budget, error)
+}
+
+// budgetMsg carries the daily cap to /usage.
+type budgetMsg struct{ b events.Budget }
+
+// loadBudget asks for today's spend against the cap; nil when the daemon client cannot.
+func (m chatView) loadBudget() tea.Cmd {
+	a, ok := m.cfg.(budgetAPI)
+	if !ok {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := daemonCtx()
+		defer cancel()
+		b, err := a.Budget(ctx)
+		if err != nil {
+			return sessionErrMsg{what: "/usage", err: err}
+		}
+		return budgetMsg{b}
+	}
+}
+
 // usageMsg carries the daemon's token report to /usage.
 type usageMsg struct{ r events.Report }
 
@@ -31,12 +56,12 @@ func (m chatView) openUsage() (tea.Model, tea.Cmd) {
 		m.system("/usage needs a daemon this chat can reach")
 		return m, nil
 	}
-	m.usage, m.life, m.lifeSel, m.overlay, m.pal = nil, nil, -1, overlayUsage, palette{}
+	m.usage, m.life, m.budget, m.lifeSel, m.overlay, m.pal = nil, nil, nil, -1, overlayUsage, palette{}
 	if m.current == "" {
 		m.pal.sel = 1
 	}
 	id := m.current
-	return m, tea.Batch(m.loadLife(), func() tea.Msg {
+	return m, tea.Batch(m.loadLife(), m.loadBudget(), func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
 		r, err := a.Usage(ctx, id)
@@ -125,6 +150,10 @@ func (m chatView) usageBox(screen []string, w, h int) []string {
 	grow := 1.0
 	out = append(out, m.usageTiles(r, p, bw)...)
 	out = append(out, row(""))
+	if cp := m.usageCap(bw); cp != nil {
+		out = append(out, cp...)
+		out = append(out, row(""))
+	}
 	out = append(out, m.usageDays(r, bw, grow)...)
 	out = append(out, row(""))
 	out = append(out, m.usageSplit(p, bw, grow)...)
@@ -149,6 +178,35 @@ func (m chatView) usageBox(screen []string, w, h int) []string {
 	}
 	out = append(out, fill(on(t.Overlay), bw, "  "+keyHints(t, "←→", "period", "esc", "close")))
 	return m.overBox(screen, out, w)
+}
+
+// usageCap is today's spend against auto.max_cost_per_day as a line and a bar; nil while the
+// budget loads or when the daemon cannot say.
+func (m chatView) usageCap(bw int) []string {
+	if m.budget == nil {
+		return nil
+	}
+	t := m.th
+	bg := on(t.Raised)
+	head := "  " + t.Fg(t.Strong).Bold(true).Render("Daily cap") + "  "
+	b := *m.budget
+	if b.Cap == nil || *b.Cap <= 0 {
+		return []string{fill(bg, bw, head+t.Fg(t.Muted).Render(fmt.Sprintf("no daily cap %s $%.2f today %s auto.max_cost_per_day sets one", t.G.Dot, b.Today, t.G.Dot)))}
+	}
+	f := min(b.Today / *b.Cap, 1)
+	c := t.Ok
+	switch {
+	case f >= 1:
+		c = t.Err
+	case f >= 0.8:
+		c = t.Warn
+	}
+	n := bw - 4
+	k := int(f * float64(n))
+	return []string{
+		fill(bg, bw, head+t.Fg(t.Muted).Render(fmt.Sprintf("$%.2f of $%.2f today", b.Today, *b.Cap))),
+		fill(bg, bw, "  "+m.cells(k, c)+m.cells(n-k, t.Overlay)),
+	}
 }
 
 // cells is n flat cells in c; # without colour.

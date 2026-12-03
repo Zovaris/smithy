@@ -42,6 +42,8 @@ part above `### Details`.
 
 - The web's Workflows and Cron pages are one Automations page with a Workflows and a Cron tab (`#/automations/workflows`, `#/automations/cron`; old links still open them). One New automation form runs a prompt now or puts it on cron, and a disabled Run says why.
 - Every empty state (Board, Workflows, Cron, Memory, no agent CLI) has one main button and a command to copy. In the TUI, the Automations box adds the example workflows with x when there are none.
+- The TUI Sessions panel (`/sessions`, tab) lists only sessions and stays fast with thousands of them: `f` filters by status, `g` by agent, `a` by project, `/` searches titles, ids, agents and folders, and pgup, pgdn, home and end page through the list. Decisions stay on `/decisions`.
+- `/usage` shows today's spend against the daily cap (`auto.max_cost_per_day`) next to tokens, spend and the split per agent and model.
 
 ### Fixed
 
@@ -51,6 +53,9 @@ part above `### Details`.
 - Web Settings: group headings read as labels, not links; picking a section no longer scrolls the page to the top, and the section list stays in place with Doctor in reach.
 - Web: today's spend on New session has its own spot beside Options, and a dropped live connection that comes back within 1.5s no longer flashes "reconnecting"; after a daemon restart the page reconnects within 2s.
 
+- Opening `/config` right after the daemon restarted no longer shows "reading settings failed: Get http://127.0.0.1…": reads wait for the daemon to come back for a few seconds.
+- Tabs in `/config` and Automations keep a visible gap in every terminal palette, and the focused setting shows its value once instead of chips and `‹ value ›` together.
+- The TUI chat no longer stalls when the daemon holds thousands of sessions.
 - The cheap-model digest of a background task's output runs through the session's custom provider, as /btw does.
 - An old `#/schedules` link opens Automations on the Cron tab instead of New session.
 - A setting for an unknown role (`roles.mian`) is refused with the list of roles, in `smithy config set`, the TUI and the web.
@@ -113,6 +118,8 @@ part above `### Details`.
 
 - Control size check: `tests/web/run.sh` (part of `tests/run.sh`, skipped without the web build or Playwright's chromium; required in CI's web job) runs `web/scripts/sizes.mjs` on a demo daemon: every route at 1440 and 390, the palette, the /btw pane, the automation drawer and each settings section; the allowlist is commented in the script.
 - Sessions page filters and pages the live store client-side (`web/src/lib/sesslist.ts`); no daemon change.
+- `GET /v1/sessions?limit=&cursor=&status=&agent=&project=&q=` pages the session list (newest first, at most 500 a page) with `next_cursor` and `total`; `status=archived` lists archived ones. Without `limit` or `cursor` the endpoint answers as before.
+- `api.Client` retries a GET whose connection failed (refused, reset, EOF) with waits from 125ms doubling to 2s; writes are never retried.
 - Web first-load budget: 36 KB gzip (`web/scripts/budget.mjs`), the one budget for this release.
 - CI: pull requests into `release/*` run the Go tests without `-race` and skip the fuzz step; both still run for pull requests into `main` and pushes to `main`. Cuts the `go` job from about 5.4 to about 3.7 minutes per push.
 - `kit.Fill` is the shared background-fill helper for chat and stats surfaces; `smithy stats` reads `/v1/state` pending decisions from the running daemon (harness builds) with a 2 s timeout.
