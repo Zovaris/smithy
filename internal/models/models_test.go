@@ -3,7 +3,11 @@ package models
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -246,6 +250,61 @@ func TestAPIProviders(t *testing.T) {
 		if p == "openrouter" && (l.Models[0].InPerM == nil || *l.Models[0].InPerM != 3 || *l.Models[0].OutPerM != 15) {
 			t.Fatalf("openrouter prices %+v", l.Models[0])
 		}
+	}
+}
+
+func httpGet(ctx context.Context, u string, h http.Header) ([]byte, error) {
+	req, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
+	req.Header = h
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return io.ReadAll(resp.Body)
+}
+
+func TestCustomProviderModelsFromTheEndpointElseTheManualList(t *testing.T) {
+	answer := `{"data":[{"id":"kodo-b"},{"id":"kodo-a"}]}`
+	var auth, path string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth, path = r.Header.Get("Authorization")+r.Header.Get("X-Api-Key"), r.URL.Path
+		if answer == "" {
+			w.WriteHeader(404)
+			return
+		}
+		io.WriteString(w, answer)
+	}))
+	defer srv.Close()
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	os.WriteFile(cfg, []byte(`{"provider":{"kodo":{"url":"`+srv.URL+`/v1","protocol":"openai","models":"manual-1"},"claw":{"url":"`+srv.URL+`","protocol":"anthropic"}}}`), 0o600)
+	d := deps(t)
+	d.Get = httpGet
+	if _, err := Discover(context.Background(), d, "api:kodo"); err == nil || !strings.Contains(err.Error(), "smithy auth set provider-kodo") {
+		t.Fatalf("no key: %v", err)
+	}
+	d.Key = func(s string) string { return map[string]string{"provider-kodo": "k1", "provider-claw": "k2"}[s] }
+	l, err := Discover(context.Background(), d, "api:kodo")
+	if err != nil || ids(l) != "kodo-a,kodo-b" || path != "/v1/models" || auth != "Bearer k1" {
+		t.Fatalf("endpoint list: %q %v path %q auth %q", ids(l), err, path, auth)
+	}
+	if ms, err := Probe(context.Background(), d, "claw"); err != nil || len(ms) != 2 || path != "/v1/models" || auth != "k2" {
+		t.Fatalf("anthropic probe: %v %v path %q auth %q", ms, err, path, auth)
+	}
+	answer = ""
+	l, err = Discover(context.Background(), d, "api:kodo")
+	if err != nil || ids(l) != "manual-1" || l.Source != "provider.kodo.models" {
+		t.Fatalf("manual fallback: %q %q %v", ids(l), l.Source, err)
+	}
+	if _, err := Probe(context.Background(), d, "kodo"); err == nil || !strings.Contains(err.Error(), "404") {
+		t.Fatalf("a probe never falls back to the manual list: %v", err)
+	}
+	if _, err := Discover(context.Background(), d, "api:claw"); err == nil {
+		t.Fatal("no endpoint list and no manual list must fail")
 	}
 }
 

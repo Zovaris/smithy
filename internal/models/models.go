@@ -119,7 +119,7 @@ var listCmd = func() map[string][]string {
 // dated is a snapshot date ending a model id (claude-opus-4-5-20251101).
 var dated = regexp.MustCompile(`-\d{8}$`)
 
-var validAgent = regexp.MustCompile(`^(api:)?[a-z][a-z0-9-]*$`)
+var validAgent = regexp.MustCompile(`^(api:)?[a-z][a-z0-9_-]*$`)
 
 // Discover asks agent for its models now, without the cache.
 func Discover(ctx context.Context, d Deps, agent string) (List, error) {
@@ -128,8 +128,8 @@ func Discover(ctx context.Context, d Deps, agent string) (List, error) {
 		return l, fmt.Errorf("unknown agent %q", agent)
 	}
 	if p, ok := strings.CutPrefix(agent, "api:"); ok {
-		ms, err := apiModels(ctx, d, p)
-		l.Source = "the " + p + " models endpoint"
+		ms, src, err := apiModels(ctx, d, p)
+		l.Source = src
 		if err != nil {
 			return l, err
 		}
@@ -365,26 +365,50 @@ func defaultFirst(ms []Model) []Model {
 	return ms
 }
 
-func apiModels(ctx context.Context, d Deps, p string) ([]Model, error) {
-	prov, ok := apiloop.Providers[p]
+// apiModels is provider p's models: its endpoint's list, else for a custom provider the
+// provider.<p>.models list (with source naming it).
+func apiModels(ctx context.Context, d Deps, p string) ([]Model, string, error) {
+	src := "the " + p + " models endpoint"
+	ms, err := Probe(ctx, d, p)
+	prov, _ := apiloop.Lookup(p)
+	if !prov.Custom || (err == nil && len(ms) > 0) || len(prov.Models) == 0 || isKeyless(err) {
+		return ms, src, err
+	}
+	out := make([]Model, 0, len(prov.Models))
+	for _, id := range prov.Models {
+		out = append(out, Model{ID: id})
+	}
+	return out, "provider." + p + ".models", nil
+}
+
+type errNoKey struct{ error }
+
+func isKeyless(err error) bool {
+	var e errNoKey
+	return errors.As(err, &e)
+}
+
+// Probe asks provider p's models endpoint for its list, with no fallback: the connection test.
+func Probe(ctx context.Context, d Deps, p string) ([]Model, error) {
+	prov, ok := apiloop.Lookup(p)
 	if !ok {
 		return nil, fmt.Errorf("unknown provider %q", p)
 	}
 	key := ""
 	if prov.Service != "" {
 		if key = strings.TrimSpace(d.Key(prov.Service)); key == "" && p != "openrouter" {
-			return nil, fmt.Errorf("no %s key; store one with: smithy auth set %s", p, prov.Service)
+			return nil, errNoKey{fmt.Errorf("no %s key; store one with: smithy auth set %s", p, prov.Service)}
 		}
 	}
 	h := http.Header{}
 	base := strings.TrimRight(prov.BaseURL, "/")
 	var u string
-	switch p {
-	case "anthropic":
+	switch prov.Protocol {
+	case apiloop.ProtoAnthropic:
 		u = base + "/v1/models?limit=1000"
 		h.Set("X-Api-Key", key)
 		h.Set("Anthropic-Version", "2023-06-01")
-	case "gemini":
+	case apiloop.ProtoGemini:
 		u = base + "/v1beta/models?pageSize=1000"
 		h.Set("X-Goog-Api-Key", key)
 	default:
