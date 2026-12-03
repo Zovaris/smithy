@@ -81,6 +81,14 @@ func TestCLIRunnerFakeLimitSkipsTheEntry(t *testing.T) {
 	}
 }
 
+func TestCLIRunnerSideSkipsAnAgentThatCannotAnswer(t *testing.T) {
+	r, notes := limitRunner(t, "pi:x,opencode:y")
+	_, err := r.Side(context.Background(), "hi", &recEmit{})
+	if err != nil || r.agent != "opencode" || len(*notes) != 1 || !strings.Contains((*notes)[0], "pi cannot answer side questions → using opencode:y") {
+		t.Fatalf("agent=%q err=%v notes=%q", r.agent, err, *notes)
+	}
+}
+
 type roleFake struct {
 	fakeRunner
 	onSwitch func(agent, model, provider, note string)
@@ -161,7 +169,7 @@ func TestBtwChain(t *testing.T) {
 func TestBtwFallsBackAlongItsChain(t *testing.T) {
 	sv, url, _ := sessionTest(t, func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) { return "ok", nil })
 	cfg := filepath.Join(t.TempDir(), "config.json")
-	os.WriteFile(cfg, []byte(`{"roles":{"btw":"codex:gpt-x,acp:agy"}}`), 0o600)
+	os.WriteFile(cfg, []byte(`{"roles":{"btw":"codex:gpt-x,acp:agy,claude:haiku"}}`), 0o600)
 	t.Setenv("SMITHY_CONFIG", cfg)
 	code, m := post(t, url+"/v1/sessions", `{"agent":"claude","dir":"`+t.TempDir()+`","message":"hi"}`)
 	if code != 201 {
@@ -174,7 +182,7 @@ func TestBtwFallsBackAlongItsChain(t *testing.T) {
 		return &cliRunner{exe: r.exe, agent: agent, model: model, dir: dir, sdir: sdir}, nil
 	}
 	a, err := sv.Btw(id, "what now?", nil, true)
-	if err != nil || a.Error != "" || !strings.Contains(a.Answer, "answer from agy") {
+	if err != nil || a.Error != "" || a.Model != "haiku" {
 		t.Fatalf("answer = %+v %v", a, err)
 	}
 	if !strings.Contains(strings.Join(kinds(t, sv, id), " "), KindSessionNotice) {

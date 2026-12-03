@@ -172,6 +172,7 @@ type cliRunner struct {
 	n                            int
 	readonly                     bool
 	noTools                      bool // a /btw side question: claude runs with no tools at all
+	side                         bool // a /btw side question: an agent that cannot answer one fails over like a limit
 	agyDefault                   bool // agy said --mode auto is not available: later turns leave it out
 	init                         *claudeInit
 	provider                     string     // the custom provider the CLI reaches (roles), passed as SMITHY_PROVIDER
@@ -216,6 +217,8 @@ func (r *cliRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 		switch {
 		case roles.Faked(cur):
 			why = "usage limit (fake)"
+		case r.side && !sideAgent(r.agent):
+			why = "cannot answer side questions"
 		case r.provider != "":
 			if _, err := agents.ProviderEnv(r.provider); err != nil {
 				why = "auth"

@@ -77,6 +77,14 @@ describe("automations", () => {
     expect(canonical("/automations")).toBe("/automations/workflows");
     expect(canonical("/automations/cron")).toBeUndefined();
     expect(canonical("/board")).toBeUndefined();
+    expect(route("#/schedules")).toEqual({ name: "automations" });
+    expect(tabIn("#/schedules")).toBe("cron");
+    expect(canonical("/schedules")).toBe("/automations/cron");
+  });
+  it("never sends an old page to New session", () => {
+    const old: Record<string, string> = { agents: "usage", settings: "setup", workflows: "automations", cron: "automations", schedules: "automations" };
+    for (const [from, to] of Object.entries(old)) expect(route("#/" + from), from).toEqual({ name: to });
+    expect(route("#/sessions?s=abc")).toEqual({ name: "session", id: "abc" });
   });
 });
 

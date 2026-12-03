@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Zovaris/smithy/internal/roles"
 )
 
 func waitGot(t *testing.T, rec *busRec, id string, n int) []string {
@@ -149,5 +151,14 @@ func TestTaskDigestFallsBackToTheCheapModel(t *testing.T) {
 	}
 	if !strings.Contains(got, "the tests run with go test") || !strings.Contains(got, "cheap model") {
 		t.Fatalf("the model's digest is delivered: %q", got)
+	}
+}
+
+func TestTaskDigestRunsThroughTheSessionProvider(t *testing.T) {
+	if got := roles.Format([]roles.Entry{digestEntry(Session{Agent: "claude", Model: "opus", Provider: "mygw"})}); got != "mygw:haiku" {
+		t.Errorf("digest on a provider session = %q, want mygw:haiku", got)
+	}
+	if got := roles.Format([]roles.Entry{digestEntry(Session{Agent: "claude", Model: "opus"})}); got != "claude:haiku" {
+		t.Errorf("digest without a provider = %q", got)
 	}
 }

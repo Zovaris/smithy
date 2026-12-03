@@ -251,7 +251,7 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 			active++
 		}
 	}
-	sum := fmt.Sprintf("Agents · %d running · %d sessions", running, active)
+	sum := fmt.Sprintf("Sessions · %d running · %d session%s", running, active, plural(active))
 	if c := m.totalCost(); c > 0 {
 		sum += fmt.Sprintf(" · $%.2f", c)
 	}

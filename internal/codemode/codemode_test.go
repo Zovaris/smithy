@@ -100,7 +100,7 @@ func TestToolErrorBecomesCatchableException(t *testing.T) {
 }
 
 func TestTimeCapStopsInfiniteLoop(t *testing.T) {
-	if _, err := run(t, &fakeTools{}, `1`, Limits{}); err != nil {
+	if _, err := run(t, &fakeTools{}, `1`, Limits{Time: time.Minute}); err != nil {
 		t.Fatal(err)
 	}
 	start := time.Now()
