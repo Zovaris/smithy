@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"time"
 )
 
 // Asker is smithy mcp's ask tool backend: the running daemon records the question and holds the answer.
@@ -38,9 +39,12 @@ func (a *Asker) AskMulti(ctx context.Context, id, question string, options []str
 	return a.C.AskIn(ctx, a.Session, id, question, options, multi)
 }
 
-// Outcome reads the daemon's recorded answer.
+// OutcomeWait is how long one Outcome call waits on the daemon for the answer.
+const OutcomeWait = 25 * time.Second
+
+// Outcome reads the daemon's recorded answer, waiting up to OutcomeWait for it to arrive.
 func (a *Asker) Outcome(ctx context.Context, id string) (string, bool, error) {
-	d, err := a.C.Decision(ctx, id)
+	d, err := a.C.WaitDecision(ctx, id, OutcomeWait)
 	if err != nil || d.Outcome == nil {
 		return "", false, err
 	}
