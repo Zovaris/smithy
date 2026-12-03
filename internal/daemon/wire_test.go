@@ -119,8 +119,27 @@ func TestTailReadsOnlyWhenTheFileMoved(t *testing.T) {
 	os.Rename(f, f+".1")
 	line(t, f, events.Event{Kind: "poll", ID: "c"})
 	sv.tailIfChanged(tl, &seen)
-	if got := ids(tailed(t, sv)); got != "a,b,c" || seen == before {
+	if got := ids(tailed(t, sv)); got != "a,b,c" || !seen.read || seen.size != before.size {
 		t.Fatalf("got %q, want a,b,c", got)
+	}
+}
+
+func TestTailReadsARotationWithTheSameSizeAndTime(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	f := filepath.Join(dir, "events.jsonl")
+	sv := wired(t, filepath.Join(dir, "s.db"))
+	tl := &Tail{Path: f, Source: "tail:test"}
+	var seen tailSeen
+	line(t, f, events.Event{Kind: "poll", ID: "a"})
+	sv.tailIfChanged(tl, &seen)
+	fi, _ := os.Stat(f)
+	os.Rename(f, f+".1")
+	line(t, f, events.Event{Kind: "poll", ID: "b"})
+	os.Chtimes(f, fi.ModTime(), fi.ModTime())
+	sv.tailIfChanged(tl, &seen)
+	if got := ids(tailed(t, sv)); got != "a,b" {
+		t.Fatalf("got %q, want a,b (a rotation to a file of the same size and time was skipped)", got)
 	}
 }
 
