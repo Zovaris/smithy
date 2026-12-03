@@ -338,6 +338,11 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 
 /* TUI parity: clock, shell output, modal key hints, settings rows */
 .meta-bar .tag { flex: none; }
+/* The session title keeps room first: in a narrow center column (the /btw pane open) the host tag
+   and the clock go before the title is cut. */
+.meta-bar { container: bar / inline-size; }
+.meta-bar h1 { flex: 0 1 auto; min-width: min(14ch, 40%); }
+@container bar (max-width: 560px) { .meta-bar .tag, .meta-bar .clock { display: none; } }
 .meta-bar .clock { font-size: 12px; }
 .meta-bar .note { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; cursor: default; }
 .composer.bang { border-color: var(--t-wait); }
