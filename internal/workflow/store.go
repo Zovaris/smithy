@@ -120,11 +120,6 @@ func writeAtomic(path string, b []byte) error {
 	return os.Rename(tmp, path)
 }
 
-func hash(b []byte) string {
-	h := sha256.Sum256(b)
-	return hex.EncodeToString(h[:])
-}
-
 // Get reads and parses one workflow file.
 func (s Store) Get(name string) (Workflow, []byte, error) {
 	f, err := s.file(name)
@@ -552,4 +547,3 @@ func (s Store) ScheduleHistory(name string, n int) ([]Record, error) {
 	}
 	return s.runs(sc.Workflow, func(r Record) bool { return r.Schedule == name }, n), nil
 }
-

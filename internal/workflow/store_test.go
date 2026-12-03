@@ -141,5 +141,3 @@ func TestHookToken(t *testing.T) {
 		t.Fatal("token should survive a re-enable")
 	}
 }
-
-func must[T any](v T, _ error) T { return v }
