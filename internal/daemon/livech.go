@@ -76,9 +76,7 @@ func (sv *Server) Hub() *livech.Hub {
 			}
 			out := make([]livech.Item, 0, len(evs))
 			for _, e := range evs {
-				if sv.cleanCodexEvent(&e) {
-					out = append(out, livech.Item{Seq: e.Seq, Data: e})
-				}
+				out = append(out, livech.Item{Seq: e.Seq, Data: e})
 			}
 			return out, true
 		}
@@ -109,9 +107,7 @@ func (sv *Server) pumpEvents(last int64, wake chan struct{}) {
 			if t := kindTopics[e.Kind]; t != "" {
 				touched[t] = true
 			}
-			if sv.cleanCodexEvent(&e) {
-				sv.live.hub.PublishAt(TopicEvents, e.Seq, e)
-			}
+			sv.live.hub.PublishAt(TopicEvents, e.Seq, e)
 		}
 		for t := range touched {
 			sv.live.hub.Publish(t, struct{}{})

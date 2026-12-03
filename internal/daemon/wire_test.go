@@ -100,6 +100,67 @@ func TestTailAppendsEachLineOnceAcrossRestarts(t *testing.T) {
 	}
 }
 
+func TestTailReadsOnlyWhenTheFileMoved(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	f := filepath.Join(dir, "events.jsonl")
+	sv := wired(t, filepath.Join(dir, "s.db"))
+	tl := &Tail{Path: f, Source: "tail:test"}
+	var seen tailSeen
+	if err := sv.tailIfChanged(tl, &seen); err != nil {
+		t.Fatal(err)
+	}
+	line(t, f, events.Event{Kind: "poll", ID: "a"})
+	sv.tailIfChanged(tl, &seen)
+	before := seen
+	sv.tailIfChanged(tl, &seen)
+	line(t, f, events.Event{Kind: "poll", ID: "b"})
+	sv.tailIfChanged(tl, &seen)
+	os.Rename(f, f+".1")
+	line(t, f, events.Event{Kind: "poll", ID: "c"})
+	sv.tailIfChanged(tl, &seen)
+	if got := ids(tailed(t, sv)); got != "a,b,c" || seen == before {
+		t.Fatalf("got %q, want a,b,c", got)
+	}
+}
+
+// BenchmarkTailIdle is one tick of the events tail when nothing was written (a 1 MB log).
+func BenchmarkTailIdle(b *testing.B) {
+	dir := b.TempDir()
+	f := filepath.Join(dir, "events.jsonl")
+	st, err := store.Open(filepath.Join(dir, "s.db"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Cleanup(func() { st.Close() })
+	sv, err := New(st, testToken, nil, nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	fh, _ := os.Create(f)
+	for i := range 5000 {
+		fh.WriteString(`{"kind":"poll","id":"` + strings.Repeat("x", 180) + string(rune('a'+i%26)) + "\"}\n")
+	}
+	fh.Close()
+	tl := &Tail{Path: f, Source: "tail:bench"}
+	var seen tailSeen
+	if err := sv.tailIfChanged(tl, &seen); err != nil {
+		b.Fatal(err)
+	}
+	b.Run("read", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			_ = sv.TailOnce(tl)
+		}
+	})
+	b.Run("stat", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			_ = sv.tailIfChanged(tl, &seen)
+		}
+	})
+}
+
 func TestTailFollowsRotation(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

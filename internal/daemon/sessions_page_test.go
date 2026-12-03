@@ -73,6 +73,40 @@ func TestPageSessionsFilters(t *testing.T) {
 	}
 }
 
+func TestSortedSessionsFollowUpdatesAndNewSessions(t *testing.T) {
+	sv, u, _ := sessionTest(t, func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) { return "ok", nil })
+	var ids []string
+	for range 3 {
+		_, m := post(t, u+"/v1/sessions", `{"agent":"claude","dir":"`+t.TempDir()+`"}`)
+		ids = append(ids, m["id"].(string))
+	}
+	order := func() (out []string) {
+		for _, s := range sv.Sessions() {
+			out = append(out, s.ID)
+		}
+		return out
+	}
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	sv.mu.Lock()
+	for i, id := range ids {
+		sv.sessions[id].s.Updated = base.Add(time.Duration(i) * time.Second)
+	}
+	sv.mu.Unlock()
+	if got := order(); fmt.Sprint(got) != fmt.Sprint([]string{ids[2], ids[1], ids[0]}) {
+		t.Fatalf("order %v", got)
+	}
+	sv.mu.Lock()
+	sv.sessions[ids[0]].s.Updated = base.Add(time.Hour)
+	sv.mu.Unlock()
+	if got := order(); got[0] != ids[0] {
+		t.Fatalf("an updated session did not move first: %v", got)
+	}
+	_, m := post(t, u+"/v1/sessions", `{"agent":"claude","dir":"`+t.TempDir()+`"}`)
+	if got := order(); len(got) != 4 || got[0] != m["id"].(string) {
+		t.Fatalf("a new session is missing or not first: %v", got)
+	}
+}
+
 func TestListSessionsPaged(t *testing.T) {
 	_, u, _ := sessionTest(t, func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) { return "ok", nil })
 	for range 3 {

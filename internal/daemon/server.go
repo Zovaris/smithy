@@ -101,6 +101,7 @@ type Server struct {
 	lastSeq    int64
 	wake       chan struct{}
 	sessions   map[string]*live
+	sorted     []*Session // sortedLocked's order, kept across calls
 	busKeys    map[string]string
 	lastAgent  string
 	lastModel  string
@@ -587,21 +588,42 @@ func sameOrigin(r *http.Request) (int, string) {
 	return 0, ""
 }
 
-// decision is GET /v1/decisions/{id}: one decision with its outcome once answered.
+// MaxDecisionWait caps GET /v1/decisions/{id}?wait=.
+const MaxDecisionWait = time.Minute
+
+// decision is GET /v1/decisions/{id}: one decision with its outcome once answered. With
+// ?wait=<duration> (at most MaxDecisionWait) it holds the reply until the decision is answered
+// or the wait ends, so an asker waits on the answer instead of polling.
 func (sv *Server) decision(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	sv.mu.Lock()
-	d := sv.decisions[id]
-	var out Decision
-	if d != nil {
-		out = *d
+	wait, _ := time.ParseDuration(r.URL.Query().Get("wait"))
+	timer := time.NewTimer(min(max(wait, 0), MaxDecisionWait))
+	defer timer.Stop()
+	for {
+		sv.mu.Lock()
+		d := sv.decisions[id]
+		var out Decision
+		if d != nil {
+			out = *d
+		}
+		wake := sv.wake
+		sv.mu.Unlock()
+		if d == nil {
+			writeJSON(w, 404, map[string]string{"error": errNotFound.Error()})
+			return
+		}
+		if out.Outcome != nil || wait <= 0 {
+			writeJSON(w, 200, out)
+			return
+		}
+		select {
+		case <-wake:
+		case <-timer.C:
+			wait = 0
+		case <-r.Context().Done():
+			return
+		}
 	}
-	sv.mu.Unlock()
-	if d == nil {
-		writeJSON(w, 404, map[string]string{"error": errNotFound.Error()})
-		return
-	}
-	writeJSON(w, 200, out)
 }
 
 // ask is POST /v1/asks: smithy mcp's ask tool records a warden decision (decide:<batch>/<item>/<key>),

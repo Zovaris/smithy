@@ -168,8 +168,18 @@ func (c *Client) AskIn(ctx context.Context, session, id, question string, option
 
 // Decision is GET /v1/decisions/{id}; Outcome is nil until someone answers.
 func (c *Client) Decision(ctx context.Context, id string) (Decision, error) {
+	return c.WaitDecision(ctx, id, 0)
+}
+
+// WaitDecision is Decision held by the daemon for up to wait until someone answers (a daemon
+// from before ?wait= answers at once).
+func (c *Client) WaitDecision(ctx context.Context, id string, wait time.Duration) (Decision, error) {
 	var d Decision
-	r, err := c.NewRequest(ctx, "GET", "/v1/decisions/"+url.PathEscape(id), nil)
+	path := "/v1/decisions/" + url.PathEscape(id)
+	if wait > 0 {
+		path += "?wait=" + wait.String()
+	}
+	r, err := c.NewRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return d, err
 	}

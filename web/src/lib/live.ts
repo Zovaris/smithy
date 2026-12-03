@@ -9,6 +9,7 @@ import { apply, empty, type Ev, type Model } from "./model";
 import { blank, foldAll, seed, setNames, type Sess, type Store } from "./store";
 import { setEffortRules } from "./parity";
 import type { Setup } from "./setup";
+import { ready } from "./ready";
 
 // synced is true once the backlog replay has landed: until then an empty list may only be unread.
 export type Live = { store: Store; auto: Model; conn: "connecting" | "connected" | "reconnecting"; error: string; setup: Setup | null; host: string; synced?: boolean };
@@ -58,6 +59,10 @@ export function watch(t: string, f: () => void): () => void {
 
 // sock is the open live socket, for a lazy screen's own topics; undefined until it loads.
 export let sock: import("./socket").Socket | undefined;
+const sockReady = ready<import("./socket").Socket>();
+// withSock runs f with the live socket now or once it loads (the only transport, ADR 0018) and
+// returns the stop function.
+export const withSock = sockReady.use;
 
 // socket streams the events over the live channel. It loads as its own chunk, off the first-load
 // budget.
@@ -77,6 +82,7 @@ function socket() {
       onDown: () => cur.conn === "connecting" && set({ ...cur, conn: "reconnecting", error: "cannot reach the live channel" }),
     }));
     use(watcher(s));
+    sockReady.set(s);
     s.on("events", (m) => {
       if (m.method === "batch") (m.data as Ev[]).forEach((e) => push(e, true));
       else if (m.data) push(m.data as Ev);
