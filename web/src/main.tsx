@@ -19,7 +19,7 @@ import { sendMessage, start, stopSession, useLive } from "./lib/live";
 import type { Report } from "./lib/context";
 import { clock } from "./lib/parity";
 import { follow, go, GROUPS, NAV, PAGES, type Page, useView, type View } from "./lib/router";
-import { agentName, open, sessions as list, type Sess } from "./lib/store";
+import { agentName, sessionModel, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, toggleTheme, current, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
 import { pref, setPref, sidebarMode, usePref } from "./lib/prefs";
@@ -276,7 +276,7 @@ function App() {
           pills={
             <>
               <Button variant="quiet" size="sm" className="pill" aria-haspopup="dialog" title="Model and effort (/model, /effort)" onClick={() => setPick(true)}>
-                <I n="term" />{agentName(s.agent)}<span class="hide-s t3">{(s.model || "default") + (s.effort ? " · " + s.effort : "")}</span>
+                <I n="term" />{agentName(s.agent)}<span class="hide-s t3">{(sessionModel(s.agent, s.model) || "default") + (s.effort ? " · " + s.effort : "")}</span>
               </Button>
               {s.goal && <span class="pill" title={s.goal}>goal {s.goal_state || "on"}</span>}
             </>
