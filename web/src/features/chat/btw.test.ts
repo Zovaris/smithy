@@ -39,24 +39,17 @@ describe("btw", () => {
     expect(a.answer).toBe("fast");
   });
 
-  it("waits on the reply without a socket", async () => {
-    let path = "";
-    const a = await ask("s 1", "q", [], undefined, async (p, body) => {
-      path = p;
-      expect(body).toEqual({ question: "q", wait: true });
-      return ans("b-3", "from the reply");
-    });
-    expect(a.answer).toBe("from the reply");
-    expect(path).toBe("/v1/sessions/s%201/btw");
-  });
-
   it("sends a follow-up with the thread's earlier turns", async () => {
-    let sent: unknown;
-    await ask("s-1", "explain that", [{ question: "what did we talk about?", answer: "the login bug" }], undefined, async (_p, body) => {
+    const t = topic();
+    let sent: unknown, path = "";
+    await ask("s 1", "explain that", [{ question: "what did we talk about?", answer: "the login bug" }], t, async (p, body) => {
       sent = body;
-      return ans("b-4", "it was a nil check");
+      path = p;
+      t.push(ans("b-4", "it was a nil check"));
+      return { id: "b-4", session: "s 1", question: "explain that" };
     });
-    expect(sent).toEqual({ question: "explain that", wait: true, thread: [{ question: "what did we talk about?", answer: "the login bug" }] });
+    expect(sent).toEqual({ question: "explain that", thread: [{ question: "what did we talk about?", answer: "the login bug" }] });
+    expect(path).toBe("/v1/sessions/s%201/btw");
   });
 
   it("adds the question and answer as one message", () => {
