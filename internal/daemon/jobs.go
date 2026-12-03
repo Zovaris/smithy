@@ -180,10 +180,11 @@ func (sv *Server) StartJob(spec JobSpec) *Job {
 		case err != nil:
 			j.j.Code, j.j.Err = -1, text.Clean(err.Error())
 		}
-		if j.j.State == api.JobRunning {
-			j.j.State = api.JobDone
+		final := j.j.State
+		if final == api.JobRunning {
+			final = api.JobDone
 			if j.j.Code != 0 || j.j.Err != "" {
-				j.j.State = api.JobFailed
+				final = api.JobFailed
 			}
 		}
 		j.mu.Unlock()
@@ -193,6 +194,9 @@ func (sv *Server) StartJob(spec JobSpec) *Job {
 				sv.log("job " + id + ": " + err.Error())
 			}
 		}
+		j.mu.Lock()
+		j.j.State = final
+		j.mu.Unlock()
 		hub.Publish(TopicJobs, j.View(false))
 		close(j.done)
 	}()
