@@ -97,3 +97,25 @@ func benchList(b *testing.B, n int, query string) {
 func BenchmarkListSessionsPage1k(b *testing.B)  { benchList(b, 1000, "?limit=50") }
 func BenchmarkListSessionsPage10k(b *testing.B) { benchList(b, 10000, "?limit=50") }
 func BenchmarkListSessionsAll10k(b *testing.B)  { benchList(b, 10000, "") }
+
+// BenchmarkEventsBacklog is a client resuming the events topic from the start: 1200 stored
+// events of 200 Codex sessions.
+func BenchmarkEventsBacklog(b *testing.B) {
+	st := seedSessions(b, 200)
+	sv, err := New(st, testToken, nil, nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	sv.mu.Lock()
+	for _, l := range sv.sessions {
+		l.s.Agent = "codex"
+	}
+	sv.mu.Unlock()
+	h := sv.Hub()
+	b.ReportAllocs()
+	for b.Loop() {
+		if items, ok := h.Backlog(TopicEvents, 0); !ok || len(items) != 1200 {
+			b.Fatalf("backlog %d %v", len(items), ok)
+		}
+	}
+}

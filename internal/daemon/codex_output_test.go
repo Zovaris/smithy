@@ -2,25 +2,7 @@
 
 package daemon
 
-import (
-	"strings"
-	"testing"
-)
-
-func TestCodexLegacyReply(t *testing.T) {
-	t.Parallel()
-	log := "warning: configuration\nOpenAI Codex v0.172.0\n--------\nworkdir: /tmp\nsession id: test\n--------\nuser\nContext from smithy\n\ncodex\nhello\n\ntokens used\n1,234\nhello\n"
-	if got := codexLegacyReply(log); got != "hello" {
-		t.Fatalf("legacy reply: %q", got)
-	}
-	normal := "OpenAI Codex v0.172.0 is installed.\n\ntokens used\n123"
-	if got := codexLegacyReply(normal); got != normal {
-		t.Fatalf("normal answer changed: %q", got)
-	}
-	if got := codexLegacyReply(strings.Split(log, "\ntokens used")[0]); got != "" {
-		t.Fatalf("incomplete log leaked: %q", got)
-	}
-}
+import "testing"
 
 func TestCodexTurnUsageSeparatesCachedInput(t *testing.T) {
 	t.Parallel()

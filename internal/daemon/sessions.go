@@ -205,9 +205,6 @@ func (sv *Server) applySession(e store.Event) {
 	case KindSessionMessage:
 		var m struct{ Role, Text string }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &m) == nil {
-			if l.s.Agent == "codex" && m.Role == "agent" {
-				m.Text = codexLegacyReply(m.Text)
-			}
 			l.history = append(l.history, Exchange{m.Role, m.Text})
 			l.s.Updated, l.s.Active = e.Time, e.Time
 		}
