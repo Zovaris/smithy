@@ -49,6 +49,7 @@ part above `### Details`.
 
 - Web: every button, field, select, tab, segment, chip and copy button is the same 32px height on every page (one `--control-h` token; Sephiro's sizes pinned to it). A check that opens every page at desktop and phone width fails CI when a control is any other height.
 - Web: a new Sessions page (Work > Sessions, `#/sessions`) lists every session with status, agent and project filters, search and 50 to a page; a session still opens at `#/s/<id>`. Usage now shows only spend, tokens and charts.
+- Web: every button, tab and segment uses one font weight (no bold accent buttons; the size check fails on a second weight).
 - Web sidebar: hovering a session keeps its project and age; the archive button sits beside the text instead of over it.
 - Web Settings: group headings read as labels, not links; picking a section no longer scrolls the page to the top, and the section list stays in place with Doctor in reach.
 - Web: today's spend on New session has its own spot beside Options, and a dropped live connection that comes back within 1.5s no longer flashes "reconnecting"; after a daemon restart the page reconnects within 2s.

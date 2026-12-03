@@ -22,7 +22,7 @@
 .set-tabs .sph-tabs__group:first-child { padding-top: 0; }
 .set-tabs .sph-tabs__tab { font-size: 13px; color: var(--t-text-2); transition: background-color var(--sph-motion-fast) var(--sph-ease-standard), color var(--sph-motion-fast) var(--sph-ease-standard); }
 .set-tabs .sph-tabs__tab:hover { background: var(--t-raised); color: var(--t-text); }
-.set-tabs .sph-tabs__tab[aria-selected="true"] { background: var(--t-card); color: var(--t-text); font-weight: 500; }
+.set-tabs .sph-tabs__tab[aria-selected="true"] { background: var(--t-card); color: var(--t-text); }
 .set-tabs .sph-tabs__panel { flex: 1; min-width: 0; }
 .set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .set-body .sph-section-header { margin: 0; }

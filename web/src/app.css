@@ -13,7 +13,7 @@ body {
 }
 /* One content width: chat, new session and every page, the Board included, share --w-content;
    chat prose and your messages stay at a readable 76ch inside it (code and tools use the full width). */
-:root { --w-content: 1280px; --control-h: 32px; --sph-control-height-sm: var(--control-h); --sph-control-height-md: var(--control-h); --sph-control-height-lg: var(--control-h); }
+:root { --w-content: 1280px; --control-h: 32px; --sph-control-height-sm: var(--control-h); --sph-control-height-md: var(--control-h); --sph-control-height-lg: var(--control-h); --button-weight: 400; }
 h1, h2, h3, h4, p, pre, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -54,6 +54,9 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
   .sph-drawer__close, .sph-spring-toast__action, .sph-spring-toast__close, .sph-palette__input, button.sph-kbd, .sph-filter-menu__trigger) {
   --sph-control-density: 1; height: var(--control-h); min-height: var(--control-h); max-height: var(--control-h);
 }
+/* One button weight: Sephiro sets 500 or 550 per variant, which reads as bold on the accent fill.
+   Every button, tab and segment uses --button-weight; scripts/sizes.mjs checks every route. */
+:root:root :is(button, [role="button"], [role="tab"], .sph-button, .sph-icon-button, .sph-tabs__tab, .sph-segmented-control__option, .sph-filter-menu__trigger) { font-weight: var(--button-weight); }
 :root:root :is(.sph-icon-button, .sph-drawer__close, .sph-spring-toast__close) { width: var(--control-h); min-width: var(--control-h); }
 :root:root .sph-combobox__control { block-size: var(--control-h); min-block-size: var(--control-h); padding-block: 0; }
 /* A multi-select keeps one line: its chips scroll sideways instead of growing the field. */
