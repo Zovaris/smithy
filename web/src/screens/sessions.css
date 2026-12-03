@@ -3,5 +3,3 @@
 @media (min-width: 720px) { .sess-filters { grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(8rem, 1fr)); } }
 .sess-row .title { flex: 0 1 auto; }
 .pager { display: flex; align-items: center; gap: 8px; }
-/* While the first page loads the list keeps the room of a full screen of rows. */
-.sess-list[aria-busy="true"] { min-height: 360px; }

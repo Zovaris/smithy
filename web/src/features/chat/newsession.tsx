@@ -160,8 +160,8 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
           <div class="ns-opts">
             <Collapsible open={opts} onOpenChange={setOpts} trigger={
               <span class="ns-sum">
+                <span class="t3 small ns-toggle">{opts ? "Hide options" : "Options"}</span>
                 <Badge size="md" className="pill" title="What this session starts with"><Icon name="term" size={14} /><span class="ns-line">{summary}</span></Badge>
-                <span class="t3 small">{opts ? "Hide options" : "Options"}</span>
               </span>
             }>
               <div class="ns-body">
@@ -216,6 +216,8 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
             <Spend />
           </div>
 
+          {/* Until the replay lands, Recent keeps its room, so what is below it does not drop. */}
+          {!synced && <div class="ns-recent-wait" aria-hidden="true" />}
           {!!near.length && (
             <div>
               <ConversationList className="card" label="Recent" onSelect={(id) => go({ name: "session", id })}

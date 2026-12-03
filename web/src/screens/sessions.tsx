@@ -60,7 +60,7 @@ export default function Sessions() {
         <Select ariaLabel="Agent" value={f.agent} onValueChange={(agent) => set({ agent })} options={[{ value: "", label: "Any agent" }, ...agents.map((a) => ({ value: a, label: agentName(a) }))]} />
         <Select ariaLabel="Project" value={f.project} onValueChange={(project) => set({ project })} options={[{ value: "", label: "Any project" }, ...(pl?.projects ?? []).map((x) => ({ value: x.dir, label: x.name }))]} />
       </div>
-      <div class="card sess-list" aria-busy={!res}>
+      <div class="card sess-list" aria-busy={!res} style={res ? undefined : `min-height:${Math.min(live.length, PAGE_SIZE) * 37}px`}>
         {err && <p class="hint">Could not read the sessions: {err}</p>}
         {res && !rows.length && <p class="hint">{live.length ? "No session matches these filters." : <>No sessions yet. <a href="#/new">Start one</a>.</>}</p>}
         {rows.map((s) => (

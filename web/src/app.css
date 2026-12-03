@@ -233,6 +233,9 @@ button.row2 { width: 100%; text-align: left; }
 .ns-opts .sph-collapsible[data-state=open] .sph-collapsible__inner { overflow: visible; }
 .ns-sum { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .ns-sum > .t3 { flex: none; }
+/* Options leads the row so it never moves while the summary beside it fills in. */
+.ns-toggle { width: 5.5em; }
+.ns-recent-wait { height: 242px; }
 .ns-sum .pill { min-width: 0; max-width: 100%; }
 .ns-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ns-body { display: flex; flex-direction: column; gap: 20px; padding: 12px 0 4px; }
