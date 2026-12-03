@@ -21,6 +21,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 ### Fixed
 
 - Each release has one download per platform (`smithy-<os>-<arch>.tar.gz`, a compressed `.zip` on Windows) holding smithy and its helpers, instead of about 20 loose files; install and `smithy update` fetch and check that one archive.
+- A repo's `.smithy/config.json` can no longer point your stored keys at another host: every `provider.*` setting (a claude CLI gateway's url and harness too), `decide.url` and every `*.key_env` are read from your own settings only; a repo's copy is ignored with a warning and `smithy config set --repo` refuses them.
 - The smithy binary is smaller: markdown in the TUI Plans reader is now drawn by a small `smithy-md` helper that installs and updates next to smithy. Without it the reader shows plain markdown.
 - The TUI chat draws as fast with 10,000 sessions as with 1,000, and the daemon lists sessions in a few milliseconds instead of tens.
 
@@ -28,6 +29,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 - Release builds use gRPC's `grpcnotrace` tag, dropping its unused debug tracing (and `html/template`) from the binary.
 - TUI: the session counts, parent map and home-screen recent list are kept in `listMemo` until a session changes, and the open session is found through the id index, so a frame no longer scans every session. A frame at 10k sessions went from 2.6 ms to 0.55 ms (same as 1k); `TestChatStaysFastWithTenThousandSessions` and `TestSessionsPanelPagesTenThousand` now allow 3x, down from 5x. Link updates now refresh the agents panel's rows.
+- TUI tests: `TestChatStaysFastWithTenThousandSessions` and `TestSessionsPanelPagesTenThousand` count heap allocations instead of timing, so a busy machine no longer fails them; same bounds (frame and paging 3x, ingest 15x from 1k to 10k sessions). Wall-clock numbers stay in `BenchmarkChatFrame1k`/`10k`.
 - config: `RepoFile` asks git once per folder for 2 s instead of on every read (three `git` runs, about 25 ms, per setting); `config.Get` went from about 25 ms to 10 µs, which took most of the time of every `GET /v1/sessions`.
 - daemon: `GET /v1/sessions?limit=` sorts pointers and copies only the page (10k sessions: 55 ms to 2.4 ms); start replays the event log through `store.Each` row by row instead of loading it whole (10k sessions: 65 MB to 38 MB allocated). Benchmarks in `internal/daemon/scale_test.go`.
 - Removed `smithy schedule` and `/schedules` (use `smithy cron` and `/cron`), `smithy config migrate` and the automatic move of `~/.agents` (pre-0.8), the repo's old `.agents/config.json`, the old `tasks add [dir] "<title>"` argument order and the old `tui.reduce_motion` setting name (use `ui.reduce_motion`).
