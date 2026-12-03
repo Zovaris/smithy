@@ -69,10 +69,15 @@ func (c *Cache[T]) path() string {
 
 // Get is the feed's value, read once per cache path (a new SMITHY_HOME is read anew). The fetch
 // runs outside the lock: other callers meanwhile get the old value (or none) instead of waiting.
-func (c *Cache[T]) Get() (T, bool) {
+func (c *Cache[T]) Get() (T, bool) { return c.get(false) }
+
+// Refresh fetches the feed now, however fresh the cached copy; offline it keeps that copy.
+func (c *Cache[T]) Refresh() (T, bool) { return c.get(true) }
+
+func (c *Cache[T]) get(force bool) (T, bool) {
 	c.mu.Lock()
 	path := c.path()
-	if c.loaded == path {
+	if c.loaded == path && !force {
 		defer c.mu.Unlock()
 		return c.v, c.ok
 	}
@@ -81,7 +86,7 @@ func (c *Cache[T]) Get() (T, bool) {
 	if b, err := os.ReadFile(path); err == nil {
 		if v, err := c.Parse(b); err == nil {
 			c.v, c.ok = v, true
-			if st, err := os.Stat(path); err == nil && time.Since(st.ModTime()) < c.MaxAge {
+			if st, err := os.Stat(path); err == nil && time.Since(st.ModTime()) < c.MaxAge && !force {
 				defer c.mu.Unlock()
 				return c.v, true
 			}

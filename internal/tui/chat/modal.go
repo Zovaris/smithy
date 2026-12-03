@@ -126,6 +126,9 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 			if r.m.Name != "" && r.m.Name != r.m.ID {
 				parts = append(parts, r.m.Name)
 			}
+			if r.m.Alias != "" {
+				parts = append(parts, "alias → "+r.m.Alias)
+			}
 			if r.m.InPerM != nil && r.m.OutPerM != nil {
 				parts = append(parts, fmt.Sprintf("$%.2f/$%.2f per M", *r.m.InPerM, *r.m.OutPerM))
 			}
