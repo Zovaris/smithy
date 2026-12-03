@@ -13,4 +13,3 @@
 .mem-form .r .sph-input { flex: 1; min-width: 140px; }
 .mem-proposed { border-color: var(--t-primary); }
 .mem-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.mem-row .sph-button.mem-forget { color: var(--t-fail); border-color: color-mix(in srgb, var(--t-fail) 40%, transparent); }

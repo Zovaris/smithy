@@ -1,7 +1,7 @@
 // `smithy stats` for the web, drawn with Sephiro's text-glyph charts: the TUI's look.
 import { GlyphBars, GlyphSparkline } from "@zovaris/sephiro/glyph-chart";
 import "@zovaris/sephiro/css/glyph-chart.css";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { loadSettings } from "../lib/actions";
 import { capOf, count, type Stats, usd } from "../lib/stats";
 
@@ -19,11 +19,8 @@ export { glyphSparkline as spark } from "@zovaris/sephiro/glyph-chart";
 // StatsCharts is cost, tokens, tok/s and runs per hour.
 export function StatsCharts({ s }: { s: Stats }) {
   const cap = useCap();
-  const box = useRef<HTMLDivElement>(null);
-  // GlyphBars cuts long session titles; the full one shows on hover.
-  useEffect(() => box.current?.querySelectorAll(".sph-glyph-bars__label").forEach((e) => ((e as HTMLElement).title = e.textContent ?? "")));
   return (
-    <div class="charts" ref={box}>
+    <div class="charts">
       <figure class="gc">
         <figcaption>Runs per hour, last 24 h</figcaption>
         <GlyphSparkline label="Runs per hour, last 24 h" values={s.hourly} valueText={String(s.hourly.reduce((a, b) => a + b, 0))} empty="No runs yet." />
