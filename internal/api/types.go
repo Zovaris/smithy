@@ -204,6 +204,10 @@ type SessionList struct {
 	Sessions  []Session `json:"sessions"`
 	LastAgent string    `json:"last_agent"`
 	LastModel string    `json:"last_model,omitempty"`
+	// Next and Total come with a page (?limit= or ?cursor=): the cursor of the next page ("" on
+	// the last) and how many sessions match the filters.
+	Next  string `json:"next_cursor,omitempty"`
+	Total int    `json:"total,omitempty"`
 }
 
 // SettingRow is one known key with its effective value and where it comes from; secrets are masked.

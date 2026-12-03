@@ -450,6 +450,14 @@ func (c *Client) Sessions(ctx context.Context) (SessionList, error) {
 	return l, err
 }
 
+// SessionPage is GET /v1/sessions?limit=&cursor=&status=&agent=&project=&q=: one page, newest
+// first; status "archived" lists the archived ones.
+func (c *Client) SessionPage(ctx context.Context, q url.Values) (SessionList, error) {
+	var l SessionList
+	err := c.call(ctx, "GET", "/v1/sessions?"+q.Encode(), nil, &l)
+	return l, err
+}
+
 // Setup is GET /v1/setup: detected agents, the default agent/model, the kit and skills/MCP.
 func (c *Client) Setup(ctx context.Context) (Setup, error) {
 	var s Setup
