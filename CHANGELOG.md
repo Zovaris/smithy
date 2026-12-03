@@ -105,7 +105,7 @@ part above `### Details`.
 
 ### Details
 
-- Web first-load budget: 36 KB gzip (`web/scripts/budget.mjs`); this release ends at 35,755 of 36,864 bytes.
+- Web first-load budget: 36 KB gzip (`web/scripts/budget.mjs`), the one budget for this release.
 - CI: pull requests into `release/*` run the Go tests without `-race` and skip the fuzz step; both still run for pull requests into `main` and pushes to `main`. Cuts the `go` job from about 5.4 to about 3.7 minutes per push.
 - `kit.Fill` is the shared background-fill helper for chat and stats surfaces; `smithy stats` reads `/v1/state` pending decisions from the running daemon (harness builds) with a 2 s timeout.
 - Models: `limits.Provider` lists a models.dev provider's tool-calling models newest first from the cached `models-dev.json` (`feed.Cache.Refresh` refetches it for Refresh models, keeping the old copy offline). Claude: aliases first (`alias` field = the newest id of the family), then models.dev's anthropic ids grouped by family; with models.dev never reached, a dated built-in list (`claudeKnownAsOf`, the one static list); the model in `~/.claude/settings.json` is the default. ACP lists with one model fall through to the CLI's list command (agy). New list commands: `agy models` (id TAB name), `agent models` (cursor: `id - name`, `(current)` beats `(default)`). dsh: models.dev `deepseek`; the model goes in as `dsh headless --patch <tmp>/smithy-dsh-model-<hash>.yml` overriding `agent-default-model` (`[provider/]model`, provider `deepseek-official` by default). ACP runs send `session/set_config_option` (model option) or `session/set_model` after `session/new` when the model differs.
