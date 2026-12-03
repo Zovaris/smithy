@@ -56,18 +56,15 @@ func seedSessions(tb testing.TB, n int) *store.Store {
 func benchStart(b *testing.B, n int) {
 	st := seedSessions(b, n)
 	b.ReportAllocs()
-	var sv *Server
 	for b.Loop() {
-		var err error
-		if sv, err = New(st, testToken, nil, nil); err != nil {
+		if _, err := New(st, testToken, nil, nil); err != nil {
 			b.Fatal(err)
 		}
 	}
 	var before, after runtime.MemStats
-	sv = nil
 	runtime.GC()
 	runtime.ReadMemStats(&before)
-	sv, _ = New(st, testToken, nil, nil)
+	sv, _ := New(st, testToken, nil, nil)
 	runtime.GC()
 	runtime.ReadMemStats(&after)
 	b.ReportMetric(float64(after.HeapAlloc-before.HeapAlloc)/1e6, "MB-live")
