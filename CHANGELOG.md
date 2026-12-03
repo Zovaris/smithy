@@ -51,6 +51,7 @@ part above `### Details`.
 - Web: a new Sessions page (Work > Sessions, `#/sessions`) lists every session with status, agent and project filters, search and 50 to a page; a session still opens at `#/s/<id>`. Usage now shows only spend, tokens and charts.
 - Web: every button, tab and segment uses one font weight (no bold accent buttons; the size check fails on a second weight); the composer's send button carries a 14px icon in its 32px square, and its text box starts two lines tall with even padding.
 - Web: one thin, theme-colored scrollbar everywhere (chat, sidebar, panels, settings, lists, code), shown while the pointer is over it; long columns keep its room reserved so nothing jumps.
+- Web: Sephiro 1.6.5; controls take their 32px height from Sephiro's own size tokens, so smithy keeps only four overrides.
 - Web sidebar: hovering a session keeps its project and age; the archive button sits beside the text instead of over it.
 - Web Settings: group headings read as labels, not links; picking a section no longer scrolls the page to the top, and the section list stays in place with Doctor in reach.
 - Web: today's spend on New session has its own spot beside Options, and a dropped live connection that comes back within 1.5s no longer flashes "reconnecting"; after a daemon restart the page reconnects within 2s.
