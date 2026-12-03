@@ -111,9 +111,7 @@ func RunMain(args []string, stdout, stderr io.Writer) int {
 }
 
 func defaultStore() workflow.Store {
-	st := workflow.Store{Dir: workflow.Home()}
-	st.Migrate(time.Now())
-	return st
+	return workflow.Store{Dir: workflow.Home()}
 }
 
 type cliFlags struct {
