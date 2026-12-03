@@ -72,15 +72,22 @@ func btwChain(s Session) []roles.Entry {
 	var out []roles.Entry
 	for _, e := range roles.Chain("btw", roleSource) {
 		if e.Agent == roles.Session {
-			a, m := btwPick(roles.Session, s.Agent, s.Model)
-			if s.Provider != "" {
-				a = s.Provider
-			}
-			e = roles.Entry{Agent: a, Model: m}
+			e = onProvider(s)(btwPick(roles.Session, s.Agent, s.Model))
 		}
 		out = append(out, e)
 	}
 	return out
+}
+
+// onProvider makes the entry for an agent and model, run through the session's provider when it
+// has one.
+func onProvider(s Session) func(agent, model string) roles.Entry {
+	return func(agent, model string) roles.Entry {
+		if s.Provider != "" {
+			agent = s.Provider
+		}
+		return roles.Entry{Agent: agent, Model: model}
+	}
 }
 
 // btwPick is the agent and model a side question runs on from the btw.model setting: session (or
@@ -320,11 +327,18 @@ func (r *apiRunner) Side(ctx context.Context, prompt string, e Emit) (string, er
 // Side answers a side question with the CLI run one-shot and read-only at low effort, in an empty
 // folder, with no tools where the CLI allows it (claude).
 func (r *cliRunner) Side(ctx context.Context, prompt string, e Emit) (string, error) {
-	switch r.agent {
-	case "codex", "claude", "opencode":
-	default:
+	if r.role == nil && !sideAgent(r.agent) {
 		return "", errNoSide
 	}
-	r.readonly, r.effort, r.noTools = true, "low", true
+	r.readonly, r.effort, r.noTools, r.side = true, "low", true, true
 	return r.Turn(ctx, prompt, nil, quietEmit{e: e})
+}
+
+// sideAgent reports whether the CLI agent can answer a side question one-shot with no tools.
+func sideAgent(agent string) bool {
+	switch agent {
+	case "codex", "claude", "opencode":
+		return true
+	}
+	return false
 }

@@ -45,6 +45,9 @@ func TestSettingsListSetAndUnset(t *testing.T) {
 	if err := c.SetSetting(ctx, "warden.max", "many"); err == nil {
 		t.Fatal("an invalid value must be refused")
 	}
+	if err := c.SetSetting(ctx, "roles.mian", "claude:opus"); err == nil || !strings.Contains(err.Error(), "unknown role") {
+		t.Fatalf("an unknown role must be refused: %v", err)
+	}
 	if err := c.SetSetting(ctx, "notify.telegram.token", "x"); err == nil {
 		t.Fatal("a secret key never goes through settings")
 	}

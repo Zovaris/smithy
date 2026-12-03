@@ -95,6 +95,11 @@ func TestNormalizeRoleChains(t *testing.T) {
 			t.Errorf("Normalize(roles.btw, %q) accepted", in)
 		}
 	}
+	for _, key := range []string{"roles.mian", "roles.main.x", "roles.Main"} {
+		if _, _, err := Normalize(key, "claude:opus"); err == nil || !strings.Contains(err.Error(), "the roles are main, cheap, strong, decisions, btw") {
+			t.Errorf("Normalize(%s) err = %v, want an unknown role error listing the roles", key, err)
+		}
+	}
 	if k, _ := KindOf("roles.cheap"); k != "list" {
 		t.Errorf("roles.cheap kind = %s", k)
 	}
@@ -110,9 +115,19 @@ func TestProviderSettingsHoldNoKey(t *testing.T) {
 	if v, _, err := Normalize("provider.mygw.url", " https://gw.example.com/v1 "); err != nil || v != "https://gw.example.com/v1" {
 		t.Errorf("url = %q %v", v, err)
 	}
-	for _, bad := range []string{"ftp://x", "gw.example.com", "https://user:pw@gw.example.com"} {
-		if _, _, err := Normalize("provider.mygw.url", bad); err == nil {
+	for _, bad := range []string{"ftp://x", "gw.example.com", "https://user:pw@gw.example.com", "https://user@gw.example.com",
+		"https://gw.example.com/v1?api_key=sk-secret", "https://gw.example.com/v1?", "https://gw.example.com/v1#sk-secret",
+		"http://gw.example.com/v1", "http://10.0.0.5:4000"} {
+		_, _, err := Normalize("provider.mygw.url", bad)
+		if err == nil {
 			t.Errorf("url %q accepted", bad)
+		} else if strings.Contains(err.Error(), "sk-secret") {
+			t.Errorf("the error repeats the secret: %v", err)
+		}
+	}
+	for _, good := range []string{"http://127.0.0.1:4000", "http://localhost:4000/v1", "http://[::1]:4000"} {
+		if _, _, err := Normalize("provider.mygw.url", good); err != nil {
+			t.Errorf("url %q refused: %v", good, err)
 		}
 	}
 	if _, _, err := Normalize("provider.mygw.harness", "codex"); err == nil {

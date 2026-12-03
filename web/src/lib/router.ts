@@ -41,8 +41,8 @@ export function navActive(i: NavItem, v: View): boolean {
   return i.view.name === v.name;
 }
 
-// Old #/workflows and #/cron open Automations; its page reads the tab (lib/canonical).
-const ALIAS: Record<string, Page> = { settings: "setup", agents: "usage", workflows: "automations", cron: "automations" };
+// Old #/workflows, #/cron and #/schedules open Automations; its page reads the tab (lib/canonical).
+const ALIAS: Record<string, Page> = { settings: "setup", agents: "usage", workflows: "automations", cron: "automations", schedules: "automations" };
 
 // Old links (#/sessions?s=<id>) keep working.
 export function route(hash: string): View {

@@ -188,7 +188,7 @@ func TestChatAgentsOverlay(t *testing.T) {
 	t.Parallel()
 	m := chatStep(newChatScene(), ckey("tab"))
 	out := screen(m)
-	for _, s := range []string{"Agents", "1 running", "▪  TK-29", "✗  TES-9", "Waiting on you", "?  Merge #142"} {
+	for _, s := range []string{"Sessions · ", "1 running", "▪  TK-29", "✗  TES-9", "Waiting on you", "?  Merge #142"} {
 		if !strings.Contains(out, s) {
 			t.Fatalf("agents overlay missing %q:\n%s", s, out)
 		}
@@ -278,6 +278,21 @@ func TestChatModeChangeKeepsVirtualized(t *testing.T) {
 	}
 	if wrapped > 2*m.height {
 		t.Fatalf("wrapped %d messages for a %d-row screen", wrapped, m.height)
+	}
+}
+
+func TestSessionsPanelTitleCountsSessions(t *testing.T) {
+	m := newChatScene()
+	m = chatStep(m, ckey("tab"))
+	if s := screen(m); !strings.Contains(s, "Sessions · 1 running · 3 sessions") || strings.Contains(s, "Agents ·") {
+		t.Fatalf("panel title:\n%s", s)
+	}
+	m = newChatScene()
+	m.sessions = m.sessions[:1]
+	m.sessions[0].state, m.sessions[0].archived = "running", false
+	m = chatStep(m, ckey("tab"))
+	if s := screen(m); !strings.Contains(s, "Sessions · 1 running · 1 session ") {
+		t.Fatalf("one session is singular:\n%s", s)
 	}
 }
 

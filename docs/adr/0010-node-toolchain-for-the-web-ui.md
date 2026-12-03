@@ -17,7 +17,8 @@ harness build's exceptions), and `go build` must keep working on a machine witho
 - `npm run build` writes into `internal/web/dist`, which is committed and embedded with `go:embed`
   by `internal/web` (`//go:build harness`). `go build` needs no Node; the skills build embeds nothing.
 - CI rebuilds `web/` and fails when `internal/web/dist` differs from the commit (stale dist), and
-  when the gzipped JS+CSS of the first load is above 120 KB (`web/scripts/budget.mjs`).
+  when the gzipped JS+CSS of the first load is above its budget (`web/scripts/budget.mjs`; 120 KB when
+  this was decided, 36 KB now).
 - The page is static and holds no secret: the daemon serves it to loopback Hosts, and to `*.ts.net`
   Hosts only for a login in `daemon.allow`. API calls carry the token from the URL fragment
   (`smithy web`), or rely on the Tailscale login header, exactly as the API already does.
