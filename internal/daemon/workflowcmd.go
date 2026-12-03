@@ -54,11 +54,7 @@ entries; files are JSON in ~/.smithy/workflows/schedules.
   disable   stop it          rm   disable and delete it
   run       run it now (needs the daemon)
   history   the runs it started
-  hook      an enabled webhook entry's URL and token
-smithy schedule is the old name of smithy cron and goes away in the next release.`
-
-// ScheduleUsage is CronUsage; smithy schedule is its deprecated alias.
-const ScheduleUsage = CronUsage
+  hook      an enabled webhook entry's URL and token`
 
 // RunUsage is the text for `smithy run --help`.
 const RunUsage = `usage: smithy run <workflow|template> [--input k=v]... | smithy run "<prompt>" [--save <name>] [--dir <project>] [--agent <a>] [--model <m>] [--effort <e>]
@@ -68,12 +64,6 @@ in a new session. --save keeps the prompt as a workflow named <name> and runs th
 // WorkflowMain runs `smithy workflow`.
 func WorkflowMain(args []string, stdout, stderr io.Writer) int {
 	return workflowMain(defaultStore(), args, stdout, stderr)
-}
-
-// ScheduleMain runs `smithy schedule`, the deprecated name of smithy cron.
-func ScheduleMain(args []string, stdout, stderr io.Writer) int {
-	fmt.Fprintln(stderr, "note: smithy schedule is now smithy cron; the old name goes away in the next release")
-	return scheduleMain(defaultStore(), args, stdout, stderr)
 }
 
 // CronMain runs `smithy cron`.
@@ -121,9 +111,7 @@ func RunMain(args []string, stdout, stderr io.Writer) int {
 }
 
 func defaultStore() workflow.Store {
-	st := workflow.Store{Dir: workflow.Home()}
-	st.Migrate(time.Now())
-	return st
+	return workflow.Store{Dir: workflow.Home()}
 }
 
 type cliFlags struct {
@@ -321,7 +309,7 @@ func addExamples(st workflow.Store, rest []string, stdout, stderr io.Writer) int
 		}
 		line := "added " + what
 		if sw != "" {
-			line += " and " + sw + " (disabled: smithy schedule enable " + n + ")"
+			line += " and " + sw + " (disabled: smithy cron enable " + n + ")"
 		}
 		if w, _, err := st.Get(n); err == nil && w.Dir == "" && strings.Contains(workflow.Examples[n], "gh ") {
 			line += `; set "dir" to a repo checkout first`
@@ -353,7 +341,7 @@ func addExample(st workflow.Store, n string) (what, sw string, err error) {
 
 func scheduleMain(st workflow.Store, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
-		fmt.Fprintln(stdout, ScheduleUsage)
+		fmt.Fprintln(stdout, CronUsage)
 		return 0
 	}
 	f, ok := parseCLI(args[1:], []string{"workflow", "cron", "github", "label", "watch", "dir", "description", "prompt", "agent", "model", "effort", "when", "repo"}, []string{"webhook"}, stderr, "cron")

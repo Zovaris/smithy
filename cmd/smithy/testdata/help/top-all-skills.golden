@@ -36,8 +36,6 @@ Daily
   run           run a workflow, a cron template or a one-off prompt now (harness
                 build)
   scan          check a change's added lines and files for secrets
-  schedule      old name of smithy cron (goes away in the next release) (harness
-                build)
   search        search ADRs, glossary and docs, best sources first (--code: the
                 whole repo)
   servers       the daemons this machine talks to: list, add, use, discover

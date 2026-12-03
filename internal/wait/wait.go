@@ -696,7 +696,8 @@ func (w *batchWatcher) poll() ([]string, error) {
 	w.pending = nil
 	for _, r := range rows {
 		// A card the warden itself set to merged is not news.
-		if r.Updated != nil && *r.Updated > w.since && (w.all || (act[r.Stage] && r.State != "merged" && w.seen[r.ID] != mark(r))) {
+		// >=: stamps are in milliseconds, so a change in the millisecond the wait started still counts.
+		if r.Updated != nil && *r.Updated >= w.since && (w.all || (act[r.Stage] && r.State != "merged" && w.seen[r.ID] != mark(r))) {
 			out = append(out, fmt.Sprintf("batch %s %s  %s  %s  %s  %s", w.name, r.ID, r.Stage, r.Phase, r.Progress, r.Text))
 		}
 	}

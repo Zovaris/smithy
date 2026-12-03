@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/Zovaris/smithy/internal/config"
 )
 
 // version is set at build time with -ldflags "-X main.version=<v>".
@@ -303,6 +301,5 @@ func main() {
 	if done {
 		os.Exit(code)
 	}
-	config.AutoMigrate()
 	os.Exit(c.run(args))
 }

@@ -5,7 +5,7 @@
 #   ... | sh -s -- --purge                     # also ~/.smithy (keys, db, plans), asked twice
 #   ... | sh -s -- --yes --purge --confirm-purge   # the same without a terminal
 # It first lists what it would remove, with sizes: the installed versions and the smithy command
-# (~/.local/share/smithy, ~/.local/bin/smithy, the old ~/.smithy/bin), the skill folders
+# (~/.local/share/smithy, ~/.local/bin/smithy), the skill folders
 # `smithy skills install` wrote (listed in ~/.smithy/installed-skills), a running daemon, smithy-*
 # container images and the smithy-internal/smithy-egress networks, and the PATH line install.sh
 # added. ~/.smithy stays unless --purge. Nothing outside these paths is touched.
@@ -47,7 +47,6 @@ case $(uname -s 2>/dev/null) in MINGW*|MSYS*|CYGWIN*)
   [ -d "$lad/smithy/versions" ] && add "$lad/smithy"
   [ -f "$lad/Programs/smithy/smithy.exe" ] && add "$lad/Programs/smithy" ;;
 esac
-[ -d "$home/bin" ] || [ -L "$home/bin" ] && add "$home/bin"
 skills=
 if [ -f "$home/installed-skills" ]; then
   while IFS= read -r d; do

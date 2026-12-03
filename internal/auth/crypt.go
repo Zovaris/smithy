@@ -108,27 +108,27 @@ func seal(plain []byte) ([]byte, error) {
 	return json.MarshalIndent(sealed{V: 1, Nonce: hex.EncodeToString(n), Data: base64.StdEncoding.EncodeToString(g.Seal(nil, n, plain, []byte("smithy-auth-v1")))}, "", "  ")
 }
 
-// open returns the plaintext map JSON and whether b was sealed (false: a pre-v0.22 plaintext file).
-func open(b []byte) ([]byte, bool, error) {
+// open returns the plaintext map JSON of a sealed auth file.
+func open(b []byte) ([]byte, error) {
 	var s sealed
 	if json.Unmarshal(b, &s) != nil || s.V == 0 {
-		return b, false, nil
+		return nil, fmt.Errorf("%s is not sealed (written before smithy v0.22); update through v0.27 first, or remove it and set the keys again", File())
 	}
 	if s.V != 1 {
-		return nil, true, fmt.Errorf("%s: unknown format %d (newer smithy?)", File(), s.V)
+		return nil, fmt.Errorf("%s: unknown format %d (newer smithy?)", File(), s.V)
 	}
 	g, err := dataKey()
 	if err != nil {
-		return nil, true, err
+		return nil, err
 	}
 	n, err1 := hex.DecodeString(s.Nonce)
 	d, err2 := base64.StdEncoding.DecodeString(s.Data)
 	if err1 != nil || err2 != nil || len(n) != g.NonceSize() {
-		return nil, true, fmt.Errorf("%s: damaged", File())
+		return nil, fmt.Errorf("%s: damaged", File())
 	}
 	p, err := g.Open(nil, n, d, []byte("smithy-auth-v1"))
 	if err != nil {
-		return nil, true, fmt.Errorf("%s does not match %s; restore the key or set the keys again", File(), KeyFile())
+		return nil, fmt.Errorf("%s does not match %s; restore the key or set the keys again", File(), KeyFile())
 	}
-	return p, true, nil
+	return p, nil
 }
