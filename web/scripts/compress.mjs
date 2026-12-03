@@ -1,9 +1,9 @@
-// Writes name.br (brotli, max quality) and name.gz (gzip level 9) next to each compressible file of
-// the build, so the daemon serves the bytes as they are (internal/web picks one by Accept-Encoding).
+// Writes name.br (brotli, max quality) next to each compressible file of the build, so the daemon
+// serves the bytes as they are; it compresses the gzip variant itself (internal/web).
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { brotliCompressSync, constants, gzipSync } from "node:zlib";
+import { brotliCompressSync, constants } from "node:zlib";
 
 const COMPRESSIBLE = /\.(?:js|css|html|svg|json|webmanifest)$/;
 const MIN_BYTES = 1024;
@@ -21,8 +21,6 @@ export function compress(dir) {
       },
     });
     if (br.length < raw.length) writeFileSync(`${file}.br`, br);
-    const gz = gzipSync(raw, { level: 9 });
-    if (gz.length < raw.length) writeFileSync(`${file}.gz`, gz);
   }
 }
 
