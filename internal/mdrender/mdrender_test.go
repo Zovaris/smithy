@@ -1,0 +1,92 @@
+package mdrender
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+// fake writes a shell script named smithy-md into dir that runs body.
+func fake(t *testing.T, dir, body string) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("shell fake")
+	}
+	p := filepath.Join(dir, Name)
+	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil { // #nosec G306 -- test helper must be executable
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestRenderRunsTheHelperWithStyleAndWidth(t *testing.T) {
+	dir := t.TempDir()
+	fake(t, dir, `printf 'args=%s ' "$*"; cat`)
+	t.Setenv("SMITHY_MD", "")
+	got, err := Render(dir, "# hi\n", "light", 72)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "args=--style light --width 72 # hi\n" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestFindPrefersEnvThenBinDirThenPath(t *testing.T) {
+	bin, onPath := t.TempDir(), t.TempDir()
+	p := fake(t, onPath, "true")
+	t.Setenv("SMITHY_MD", "")
+	t.Setenv("PATH", onPath)
+	if got := Find(bin); got != p {
+		t.Fatalf("path: %q", got)
+	}
+	b := fake(t, bin, "true")
+	if got := Find(bin); got != b {
+		t.Fatalf("bin dir: %q", got)
+	}
+	t.Setenv("SMITHY_MD", "/x/md")
+	if got := Find(bin); got != "/x/md" {
+		t.Fatalf("env: %q", got)
+	}
+	t.Setenv("SMITHY_MD", "off")
+	if got := Find(bin); got != "" {
+		t.Fatalf("off: %q", got)
+	}
+}
+
+func TestRenderFailsWithoutHelper(t *testing.T) {
+	t.Setenv("SMITHY_MD", "")
+	t.Setenv("PATH", "")
+	if _, err := Render(t.TempDir(), "x", "dark", 80); err == nil {
+		t.Fatal("want an error")
+	}
+}
+
+func TestRenderFailsOnHelperError(t *testing.T) {
+	dir := t.TempDir()
+	fake(t, dir, "echo boom >&2; exit 1")
+	t.Setenv("SMITHY_MD", "")
+	if _, err := Render(dir, "x", "dark", 80); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestRenderBoundsOutputAndTime(t *testing.T) {
+	dir := t.TempDir()
+	fake(t, dir, "exec yes")
+	t.Setenv("SMITHY_MD", "")
+	if _, err := Render(dir, "x", "dark", 80); err == nil {
+		t.Fatal("endless output must fail")
+	}
+	fake(t, dir, "exec sleep 30")
+	old := Timeout
+	Timeout = 200 * time.Millisecond
+	defer func() { Timeout = old }()
+	s := time.Now()
+	if _, err := Render(dir, "x", "dark", 80); err == nil || time.Since(s) > 5*time.Second {
+		t.Fatalf("err %v after %v", err, time.Since(s))
+	}
+}
