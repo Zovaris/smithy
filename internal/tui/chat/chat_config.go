@@ -349,6 +349,7 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 	head = append(head, fill(focus, bw, spread("  "+t.Fg(t.Accent).Bold(true).Render("/")+" "+q+t.Fg(t.Accent).Render("▏"), t.Fg(t.Dim).Render(fmt.Sprintf("%d shown  ", len(rows))), bw)), fill(bg, bw, ""))
 	if m.pal.query == "" {
 		head[len(head)-1] = fill(bg, bw, m.cfgTabBar(bw))
+		head = append(head, fill(bg, bw, ""))
 	}
 	var list []string
 	selAt, group := 0, ""
@@ -413,9 +414,9 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 	if len(rows) == 0 {
 		list = append(list, row("  "+t.Fg(t.Muted).Render("no setting matches "+m.pal.query)))
 	}
-	body := bh - 8
+	body := bh - 5 - len(head)
 	if m.cfgFull {
-		body = bh - 5
+		body = bh - 2 - len(head)
 	}
 	start := scrollStart(selAt, len(list), body)
 	var mid []string

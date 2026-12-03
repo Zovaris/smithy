@@ -3,6 +3,7 @@
 package chat
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -227,10 +228,12 @@ const (
 	autoTemplates = "Templates"
 )
 
-// autoTabs puts the Automations tab bar on the blank row under the box's search line, as /config.
+// autoTabs puts the Automations tab bar on the blank row under the box's search line, a blank row
+// under it, as /config.
 func (m chatView) autoTabs(box []string, cur string, bw int) []string {
 	if len(box) > 2 {
 		box[2] = fill(on(m.th.Raised), bw, m.tabBar([]string{autoWorkflows, autoCron, autoTemplates}, cur, bw))
+		box = slices.Insert(box, 3, fill(on(m.th.Raised), bw, ""))
 	}
 	return box
 }
