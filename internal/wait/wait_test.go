@@ -670,11 +670,11 @@ func TestMainWatchAndBatch(t *testing.T) {
 	}
 
 	writeCard(t, "b1", "a", `{"state":"working"}`)
-	go func() {
-		time.Sleep(150 * time.Millisecond)
+	watching = func() {
 		writeCard(t, "b1", "a", `{"state":"failed","note":"boom","updated":"`+stamp(time.Minute)+`"}`)
-	}()
-	o, _, c := mainOut(t, "batch:b1", "--every", "0.05", "--max", "0.1")
+	}
+	t.Cleanup(func() { watching = func() {} })
+	o, _, c := mainOut(t, "batch:b1", "--every", "0.05", "--max", "1")
 	if c != 0 || !strings.Contains(o, "batch b1 a  stuck") || !strings.Contains(o, "boom") {
 		t.Errorf("batch: %d %q", c, o)
 	}
