@@ -25,6 +25,7 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
   let epoch = "";
   let fails = 0;
   let closed = false;
+  let was = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const send = (method: string, params: unknown) =>
@@ -40,7 +41,7 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
     const s = (ws = new WS(url));
     let up = false;
     s.onopen = () => {
-      up = true;
+      up = was = true;
       fails = 0;
       o.onState?.(true);
       subscribe([...subs.keys()]);
@@ -65,7 +66,8 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
       if (closed) return;
       if (up) o.onState?.(false);
       else if (++fails === (o.tries ?? 3)) o.onDown?.();
-      const d = Math.min(10000, 500 * 2 ** Math.min(fails, 5));
+      // Once it has been up, the daemon is likely restarting: retry every 2s at most, not 10s.
+      const d = Math.min(was ? 2000 : 10000, 500 * 2 ** Math.min(fails, 5));
       timer = setTimeout(open, d / 2 + Math.random() * (d / 2));
     };
   };

@@ -21,7 +21,7 @@ import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/radio-group.css";
 import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/segmented-control.css";
-import { startSession } from "../../lib/live";
+import { startSession, useLive } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
 import { addProject, loadProjects, startDir, type ProjectList } from "../../lib/projects";
 import { go } from "../../lib/router";
@@ -117,6 +117,8 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
     return "";
   };
 
+  // The welcome mark shows only once the replay says there are no sessions, never before data lands.
+  const synced = !!useLive().synced;
   const skills = setup?.skills ?? [];
   const starters = skills.filter((k) => STARTERS[k]);
   const ag = cur ? agentName(cur.name) : "an agent";
@@ -130,7 +132,7 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
       <div class="scroll">
         <section class="hello ns" aria-label="New session">
           <header>
-          {!recentList.length && <Suspense fallback={null}><Splash /></Suspense>}
+          {synced && !recentList.length && <Suspense fallback={null}><Splash /></Suspense>}
             <h2>New session</h2>
             <Badge size="md" className="host"><Icon name="server" size={14} />{host}</Badge>
           </header>

@@ -11,13 +11,15 @@ import { blank, fold, seed, setNames, type Sess, type Store } from "./store";
 import { setEffortRules } from "./parity";
 import type { Setup } from "./setup";
 
-export type Live = { store: Store; auto: Model; conn: "connecting" | "connected" | "reconnecting"; error: string; setup: Setup | null; host: string };
+// synced is true once the backlog replay has landed: until then an empty list may only be unread.
+export type Live = { store: Store; auto: Model; conn: "connecting" | "connected" | "reconnecting"; error: string; setup: Setup | null; host: string; synced?: boolean };
 
 let cur: Live = { store: blank(), auto: empty(), conn: "connecting", error: "", setup: null, host: "" };
 const subs = new Set<(l: Live) => void>();
 let started = false;
 let queued: Ev[] = [];
 let frame = 0;
+let hold: ReturnType<typeof setTimeout> | undefined;
 
 function set(l: Live) {
   cur = l;
@@ -26,14 +28,18 @@ function set(l: Live) {
 
 function flush() {
   frame = 0;
+  hold = undefined;
   const evs = queued;
   queued = [];
   const auto = evs.filter((e) => !e.kind.startsWith("session_")).reduce(apply, cur.auto);
-  set({ ...cur, store: evs.reduce(fold, cur.store), auto });
+  set({ ...cur, store: evs.reduce(fold, cur.store), auto, synced: true });
 }
 
-function push(e: Ev) {
+// The backlog replays in batch frames: they land as one render 80ms after the last batch, so the
+// lists never show the history's in-between states (rows appearing, regrouping, moving).
+function push(e: Ev, batch = false) {
   queued.push(e);
+  if (batch || hold) return void (clearTimeout(hold), (hold = setTimeout(flush, 80)));
   if (!frame) frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : (setTimeout(flush, 16) as unknown as number);
 }
 
@@ -64,8 +70,15 @@ function socket(): boolean {
   const url = liveURL();
   if (!url || typeof WebSocket !== "function" || /[?&]transport=sse\b/.test(location.search)) return false;
   import("./socket").then(({ connect, watcher }) => {
+    // A drop that is back within 1.5s never shows "reconnecting".
+    let lag: ReturnType<typeof setTimeout> | undefined;
     const s = (sock = connect(url, {
-      onState: (up) => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" }),
+      onState: (up) => {
+        clearTimeout(lag);
+        const to = () => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" });
+        if (up) (to(), setTimeout(() => cur.synced || hold || set({ ...cur, synced: true }), 300));
+        else lag = setTimeout(to, 1500);
+      },
       onDown: () => {
         if (cur.conn !== "connecting") return;
         s.close();
@@ -75,7 +88,7 @@ function socket(): boolean {
     }));
     use(watcher(s));
     s.on("events", (m) => {
-      if (m.method === "batch") (m.data as Ev[]).forEach(push);
+      if (m.method === "batch") (m.data as Ev[]).forEach((e) => push(e, true));
       else if (m.data) push(m.data as Ev);
     });
   }, stream);
