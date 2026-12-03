@@ -89,7 +89,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/sidebar` | show or hide the right sidebar |
 | `/links`, `/links add <url\|TK-123\|#12>`, `/links rm <n\|url>` | this session's links, live: PRs (state, CI, review), issues (status, assignee) and any URL. A PR or issue URL the agent or you mention, the branch's PR and a Linear id in the branch link themselves. In the modal `enter` opens, `c` copies, `x` removes; in the sidebar a click opens and `×` removes. A PR going red, green, merged or closed posts one line |
 | `/workflows` | run workflows and watch them live ([workflows.md](workflows.md)) |
-| `/cron` | a workflow or a prompt on time (weekdays at 7:30, every N hours, a cron line) or on an event (webhook, GitHub event, a merged PR, a file change); templates, run now, pause, history with cost ([workflows.md](workflows.md#cron)). `/schedules` is its old name |
+| `/cron` | a workflow or a prompt on time (weekdays at 7:30, every N hours, a cron line) or on an event (webhook, GitHub event, a merged PR, a file change); templates, run now, pause, history with cost ([workflows.md](workflows.md#cron)). |
 | `/run <workflow\|template> [input=value]…`, `/run "<prompt>" [--save <name>]` | run something now: a workflow, a template's prompt, or a prompt (a new session; `--save` keeps it as a workflow) |
 | `/setup` | every agent, ready or missing, with its fix |
 | `/help` | keys and commands |

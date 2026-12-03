@@ -212,7 +212,7 @@ func Parse(b []byte) (Workflow, error) {
 	d.DisallowUnknownFields()
 	if err := d.Decode(&w); err != nil {
 		if strings.Contains(err.Error(), `"schedule"`) || strings.Contains(err.Error(), `"webhook"`) {
-			return w, fmt.Errorf("workflow: schedule and webhook moved to schedules (smithy schedule add <name> --workflow <workflow> --cron …)")
+			return w, fmt.Errorf("workflow: schedule and webhook moved to schedules (smithy cron add <name> --workflow <workflow> --cron …)")
 		}
 		return w, fmt.Errorf("workflow: %w", err)
 	}

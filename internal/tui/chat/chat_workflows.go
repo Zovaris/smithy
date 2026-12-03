@@ -17,7 +17,7 @@ import (
 
 type apiRun = api.RunRequest
 
-// workflowAPI is the part of the daemon client /workflows and /schedules use.
+// workflowAPI is the part of the daemon client /workflows and /cron use.
 type workflowAPI interface {
 	Workflows(ctx context.Context) (api.WorkflowList, error)
 	Workflow(ctx context.Context, name string) (api.WorkflowDetail, error)
@@ -357,7 +357,7 @@ func (m chatView) workflowDetail(msg workflowDetailMsg) (tea.Model, tea.Cmd) {
 		}
 		lines = append(lines, "-> "+sd.Info.File)
 		if sd.Hook != "" {
-			lines = append(lines, "webhook\tPOST /v1/hooks/schedules/"+sd.Info.Name+" (smithy schedule hook "+sd.Info.Name+")")
+			lines = append(lines, "webhook\tPOST /v1/hooks/schedules/"+sd.Info.Name+" (smithy cron hook "+sd.Info.Name+")")
 		}
 		hist = sd.History
 	} else {
