@@ -473,3 +473,28 @@ func TestSnapshotMatchesEffective(t *testing.T) {
 		t.Error("a broken user file must be an error")
 	}
 }
+
+func TestRepoFileAsksGitOncePerFolder(t *testing.T) {
+	dir := t.TempDir()
+	if out, err := exec.Command("git", "init", "-q", dir).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	t.Chdir(dir)
+	before := repoLookups.Load()
+	first := RepoFile()
+	for range 5 {
+		if got := RepoFile(); got != first {
+			t.Fatalf("RepoFile changed: %s then %s", first, got)
+		}
+		Get("session.agent", "")
+	}
+	if n := repoLookups.Load() - before; n != 1 {
+		t.Fatalf("git ran for %d of 11 lookups in one folder, want 1", n)
+	}
+}
+
+func BenchmarkGet(b *testing.B) {
+	for b.Loop() {
+		Get("session.agent", "")
+	}
+}

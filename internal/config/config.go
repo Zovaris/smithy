@@ -144,21 +144,46 @@ func UserFile() string {
 // RepoFile is this repo's settings file ("" outside a repo). In a linked worktree it is the main
 // checkout's, unless the worktree tracks its own, so one setting holds for every worktree.
 func RepoFile() string {
-	cwd, _ := os.Getwd()
-	top := ghx.RepoRoot(cwd)
+	top := repoTop()
 	if top == "" {
 		return ""
 	}
-	f := filepath.Join(top, ".smithy", "config.json")
-	if _, err := ghx.Run("git", "-C", top, "ls-files", "--error-unmatch", ".smithy/config.json"); err != nil {
-		if common, err := ghx.Run("git", "-C", top, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil && filepath.Base(common) == ".git" {
-			if main := filepath.Dir(common); main != top {
-				top = main
-				f = filepath.Join(top, ".smithy", "config.json")
+	return filepath.Join(top, ".smithy", "config.json")
+}
+
+// repoTTL is how long repoTop reuses its answer for one folder: finding it runs git up to three
+// times, which made every settings read in the daemon cost tens of milliseconds.
+const repoTTL = 2 * time.Second
+
+type repoCache struct {
+	cwd, top string
+	at       time.Time
+}
+
+var (
+	repoMemo    atomic.Pointer[repoCache]
+	repoLookups atomic.Int64 // how many times repoTop asked git, for tests
+)
+
+// repoTop is the checkout whose .smithy holds this folder's repo settings ("" outside a repo).
+func repoTop() string {
+	cwd, _ := os.Getwd()
+	if c := repoMemo.Load(); c != nil && c.cwd == cwd && time.Since(c.at) < repoTTL {
+		return c.top
+	}
+	repoLookups.Add(1)
+	top := ghx.RepoRoot(cwd)
+	if top != "" {
+		if _, err := ghx.Run("git", "-C", top, "ls-files", "--error-unmatch", ".smithy/config.json"); err != nil {
+			if common, err := ghx.Run("git", "-C", top, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil && filepath.Base(common) == ".git" {
+				if main := filepath.Dir(common); main != top {
+					top = main
+				}
 			}
 		}
 	}
-	return f
+	repoMemo.Store(&repoCache{cwd: cwd, top: top, at: time.Now()})
+	return top
 }
 
 // loadFile reads a settings file; a missing or empty file is an empty object, and one that

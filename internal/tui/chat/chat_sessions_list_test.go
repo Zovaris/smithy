@@ -103,8 +103,8 @@ func TestSessionsPanelSearch(t *testing.T) {
 func pageThrough(n int) (chatView, string, time.Duration) {
 	m := bigChat(n)
 	m.allProj, m.showStale = true, true
-	start := time.Now()
 	out := boxText(m)
+	start := time.Now()
 	for range 50 {
 		m = cpress(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
 		out = boxText(m)
@@ -115,7 +115,8 @@ func pageThrough(n int) (chatView, string, time.Duration) {
 func TestSessionsPanelPagesTenThousand(t *testing.T) {
 	_, _, small := pageThrough(1000)
 	m, out, big := pageThrough(10000)
-	if big > 5*small+100*time.Millisecond {
+	t.Logf("paging: 1k %v, 10k %v (%.1fx)", small, big, float64(big)/float64(small))
+	if big > 3*small+20*time.Millisecond {
 		t.Errorf("paging does not stay flat: 1k sessions %v, 10k sessions %v", small, big)
 	}
 	if m.agentSel < 1000 {
@@ -153,6 +154,7 @@ func ingestAndDraw(t *testing.T, n int) (time.Duration, time.Duration) {
 		busEv(t, &m, daemon.KindSessionStarted, fmt.Sprintf("s%05d", i), api.Session{ID: fmt.Sprintf("s%05d", i), Title: fmt.Sprintf("task %d", i), Dir: "/p/here", Agent: "claude"})
 	}
 	ingest := time.Since(start)
+	_ = m.View()
 	start = time.Now()
 	for range 20 {
 		_ = m.View()
@@ -160,13 +162,53 @@ func ingestAndDraw(t *testing.T, n int) (time.Duration, time.Duration) {
 	return ingest, time.Since(start) / 20
 }
 
+// bestOf keeps the fastest of three runs, so a pause on a busy machine does not count as growth.
+func bestOf(t *testing.T, n int) (time.Duration, time.Duration) {
+	in, fr := ingestAndDraw(t, n)
+	for range 2 {
+		i, f := ingestAndDraw(t, n)
+		in, fr = min(in, i), min(fr, f)
+	}
+	return in, fr
+}
+
 func TestChatStaysFastWithTenThousandSessions(t *testing.T) {
-	smallIngest, smallFrame := ingestAndDraw(t, 1000)
-	bigIngest, bigFrame := ingestAndDraw(t, 10000)
-	if bigIngest > 25*smallIngest+200*time.Millisecond {
+	smallIngest, smallFrame := bestOf(t, 1000)
+	bigIngest, bigFrame := bestOf(t, 10000)
+	t.Logf("ingest: 1k %v, 10k %v (%.1fx); frame: 1k %v, 10k %v (%.1fx)", smallIngest, bigIngest, float64(bigIngest)/float64(smallIngest), smallFrame, bigFrame, float64(bigFrame)/float64(smallFrame))
+	if bigIngest > 15*smallIngest+100*time.Millisecond {
 		t.Errorf("ingest grows faster than linear: 1k %v, 10k %v", smallIngest, bigIngest)
 	}
-	if bigFrame > 5*smallFrame+20*time.Millisecond {
+	if bigFrame > 3*smallFrame+2*time.Millisecond {
 		t.Errorf("a frame grows with the session count: 1k %v, 10k %v", smallFrame, bigFrame)
 	}
 }
+
+func TestSessionsPanelShowsNewLinks(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.dir, m.root = "/p/here", "/p/here"
+	busEv(t, &m, daemon.KindSessionStarted, "s1", api.Session{ID: "s1", Title: "one", Dir: "/p/here", Agent: "claude"})
+	if l := m.listed(); len(l) != 1 || l[0].links != nil {
+		t.Fatalf("listed %+v", l)
+	}
+	busEv(t, &m, daemon.KindSessionLinks, "s1", api.SessionLinks{Issues: []api.LinkIssue{{}}})
+	if l := m.listed(); len(l) != 1 || l[0].links == nil {
+		t.Fatal("the panel keeps the rows from before the links arrived")
+	}
+}
+
+func benchFrame(b *testing.B, n int) {
+	m := newChatTest(0)
+	m.width, m.height = 140, 42
+	m.dir, m.root = "/p/here", "/p/here"
+	for i := range n {
+		busEv(b, &m, daemon.KindSessionStarted, fmt.Sprintf("s%05d", i), api.Session{ID: fmt.Sprintf("s%05d", i), Title: fmt.Sprintf("task %d", i), Dir: "/p/here", Agent: "claude"})
+	}
+	for b.Loop() {
+		_ = m.View()
+	}
+}
+
+func BenchmarkChatFrame1k(b *testing.B)  { benchFrame(b, 1000) }
+func BenchmarkChatFrame10k(b *testing.B) { benchFrame(b, 10000) }

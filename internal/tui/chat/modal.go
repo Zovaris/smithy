@@ -243,15 +243,8 @@ func (m chatView) skillsBox(screen []string, w, h int) []string {
 func (m chatView) agentsBox(screen []string, w, h int) []string {
 	t := m.th
 	bw, bh := m.boxSize(w, h)
-	running, active := 0, 0
-	for _, s := range m.sessions {
-		if s.state == "running" {
-			running++
-		}
-		if !s.archived {
-			active++
-		}
-	}
+	st := m.stats()
+	running, active := st.running, st.active
 	list := m.listed()
 	sum := fmt.Sprintf("Sessions · %d running · %d session%s", running, active, plural(active))
 	if f := m.sessFilterLabel(); f != "" {
@@ -275,7 +268,7 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 	if lo == 0 || m.here(list[lo]) {
 		items = append(items, boxItem{group: group})
 	}
-	parent := m.parents()
+	parent := st.parent
 	shownOther := lo > 0 && !m.here(list[lo])
 	if shownOther {
 		items = append(items, boxItem{group: "OTHER PROJECTS"})
@@ -330,12 +323,7 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 		}
 		items = append(items, boxItem{glyph: g, color: c, label: title, hint: strings.Join(parts, " "+t.G.Dot+" "), key: when})
 	}
-	shelf := 0
-	for _, s := range m.sessions {
-		if s.archived == m.showArchived {
-			shelf++
-		}
-	}
+	shelf := st.shelved[m.showArchived]
 	switch {
 	case len(list) == 0 && m.sessFilterLabel() != "":
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: map[bool]string{true: "no session matches: esc clears the filters", false: "no session here matches: a looks in every project, esc clears the filters"}[m.allProj], static: true})
