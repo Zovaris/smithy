@@ -21,7 +21,7 @@ Unattended runs also differ in their guard, sandbox support and limit detection;
 | Antigravity CLI (`agy`) | `~/.gemini/skills`, `~/.agents/skills` | ask: "use smelt" | `smithy agent` → `agy -p` | no: foreground watcher |
 | GitHub Copilot CLI | `~/.copilot/skills`, `~/.agents/skills` | ask: "use smelt" | `smithy agent` → `copilot -p` | no: foreground watcher |
 | Grok Build | `~/.grok/skills`, `~/.agents/skills` | ask: "use smelt" | `smithy agent` → `grok -p` | no: foreground watcher |
-| Cursor CLI | `~/.cursor/skills`, `~/.agents/skills` | `/smelt` | `smithy agent` → `agent -p` | no: foreground watcher |
+| Cursor CLI | `~/.cursor/skills`, `~/.agents/skills` | `/smelt` | `smithy agent` → `cursor-agent -p` | no: foreground watcher |
 
 ## Headless workers
 

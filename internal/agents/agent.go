@@ -515,7 +515,7 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		opt("-m")
 		a = append(append(append(a, kit...), extra...), "-p", prompt)
 	case "cursor":
-		a = []string{"agent", "-p", "--force"}
+		a = []string{"cursor-agent", "-p", "--force"}
 		opt("--model")
 		a = append(append(append(a, kit...), extra...), prompt)
 	case "pi":

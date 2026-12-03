@@ -557,11 +557,14 @@ func (m chatView) configDetail(r *api.SettingRow, w, h int) []string {
 }
 
 // cfgTabBar is the row of /config's tabs, w wide: the open one on the accent.
-func (m chatView) cfgTabBar(w int) string {
+func (m chatView) cfgTabBar(w int) string { return m.tabBar(m.cfgTabs(), m.cfgTabName(), w) }
+
+// tabBar is a box's row of tabs, w wide, the open one (cur) on the accent: /config and
+// Automations share it.
+func (m chatView) tabBar(tabs []string, cur string, w int) string {
 	t := m.th
-	cur := m.cfgTabName()
 	parts := []string{" "}
-	for _, g := range m.cfgTabs() {
+	for _, g := range tabs {
 		if g == cur {
 			parts = append(parts, m.chip(" "+g+" ", t.Surface, t.Accent, true))
 			continue

@@ -444,6 +444,23 @@ func (m Model) incomingRows() []row {
 func (m Model) needRows() []row {
 	t := m.th
 	var out []row
+	for _, d := range m.snap.Waiting {
+		from := "a workflow or warden"
+		if d.Session != "" {
+			from = "session " + d.Session
+		}
+		det := [][2]string{{"question", d.Question}, {"from", from}}
+		if len(d.Options) > 0 {
+			det = append(det, [2]string{"options", strings.Join(d.Options, " · ")})
+		}
+		if !d.Asked.IsZero() {
+			det = append(det, [2]string{"asked", text.Ago(m.snap.At.Sub(d.Asked))})
+		}
+		out = append(out, row{cells: []cell{{s: t.G.Wait, c: t.Warn, bold: true}, {s: "Answer: " + d.Question, c: t.Text}, {s: from, c: t.Muted}, {s: "y chat cmd", c: t.Accent}},
+			copy: d.Question, cmd: "smithy chat", title: "Waiting: " + d.Question, detail: det, search: "answer question waiting",
+			chip: "answer", chipC: t.Warn,
+			explain: []string{"An agent waits on this answer. Answer it in smithy chat (enter on an empty composer opens it)."}})
+	}
 	for n, d := range m.snap.Decisions {
 		f := strings.Split(d, " · ")
 		q, by, why, ref, rejected := d, "self", "", "", ""

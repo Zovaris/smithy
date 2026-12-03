@@ -716,6 +716,11 @@ func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 		m.agentSel = min(m.agentSel, max(len(m.listed())-1, 0))
 	case "x":
 		return m.archiveSelected()
+	case "o":
+		m.showStale = !m.showStale
+		m.agentSel = min(m.agentSel, max(len(m.listed())-1, 0))
+	case "X":
+		return m.archiveStale()
 	case "up", "k":
 		m.agentSel = wrapStep(m.agentSel, -1, len(m.listed()))
 	case "down", "j":

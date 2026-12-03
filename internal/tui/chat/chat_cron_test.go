@@ -59,7 +59,7 @@ func TestScheduledPanelListsRunsAndPauses(t *testing.T) {
 		t.Fatal("/scheduled must open the panel")
 	}
 	out := screen(m)
-	for _, s := range []string{"Automations", "[cron]", "[yours]", "brief", "weekdays at 08:30", "$0.04", "health", "paused"} {
+	for _, s := range []string{"Automations", " Workflows ", " Cron ", " Templates ", "brief", "weekdays at 08:30", "$0.04", "health", "paused"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("panel lacks %q:\n%s", s, out)
 		}
@@ -85,7 +85,7 @@ func TestScheduledTemplateToTask(t *testing.T) {
 	m = cpress(typeIn(m, "/cron"), ckey("enter"))
 	m = cpress(m, ckey("tab"))
 	out := screen(m)
-	for _, s := range []string{"[templates]", "Briefing", "Release notes drafter", "when a PR merges"} {
+	for _, s := range []string{" Templates ", "Briefing", "Release notes drafter", "when a PR merges"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("templates lack %q:\n%s", s, out)
 		}

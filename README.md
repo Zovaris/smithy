@@ -138,7 +138,7 @@ instructions.
 | Claude Code (desktop, CLI) | `/smelt` | app sessions, `claude --bg` |
 | Codex CLI | `$smelt` | `codex exec` |
 | OpenCode | `@smelt` | `opencode run` |
-| Cursor CLI | `/smelt` | `agent -p` |
+| Cursor CLI | `/smelt` | `cursor-agent -p` |
 | Antigravity CLI (`agy`) | "use smelt" | `agy -p` |
 | GitHub Copilot CLI | "use smelt" | `copilot -p` |
 | Grok Build | "use smelt" | `grok -p` |

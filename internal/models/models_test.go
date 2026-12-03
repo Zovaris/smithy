@@ -85,7 +85,7 @@ func TestCursorSaysWhenItsCommandListsNothing(t *testing.T) {
 	d.Output = func(context.Context, ...string) ([]byte, error) {
 		return []byte("Available models:\n  * other (default)\n"), nil
 	}
-	if _, err := Discover(context.Background(), d, "cursor"); err == nil || !strings.Contains(err.Error(), "agent models listed no models") {
+	if _, err := Discover(context.Background(), d, "cursor"); err == nil || !strings.Contains(err.Error(), "cursor-agent models listed no models") {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -141,7 +141,7 @@ func TestCursorParsesAgentModels(t *testing.T) {
 	t.Parallel()
 	d := deps(t)
 	d.Output = func(_ context.Context, argv ...string) ([]byte, error) {
-		if strings.Join(argv, " ") != "agent models" {
+		if strings.Join(argv, " ") != "cursor-agent models" {
 			t.Fatalf("argv %v", argv)
 		}
 		return []byte("Available models\n\nauto - Auto\ngpt-6 - GPT-6  (current)\nsonnet-5.5 - Claude 5.5 Sonnet (default)\n"), nil

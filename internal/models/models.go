@@ -1,6 +1,7 @@
 // Package models lists the models each agent offers, from what the agent itself reports: an ACP
 // agent's session/new answer, a CLI's own list command, or an API provider's models endpoint;
-// Claude Code and CLIs with no list of their own get models.dev's list for their provider. Lists
+// Claude Code answers its stream-json initialize request with its model picker's list; when that
+// fails, Claude Code and CLIs with no list of their own get models.dev's list for their provider. Lists
 // are cached per agent for a day.
 package models
 
@@ -80,6 +81,7 @@ type Deps struct {
 	Get         func(ctx context.Context, url string, h http.Header) ([]byte, error)
 	Key         func(service string) string
 	ClaudeModel func() string
+	Claude      func(ctx context.Context) ([]Model, error)
 }
 
 // ClaudeAliases are the model names Claude Code accepts for its newest model of a family.
@@ -138,6 +140,12 @@ func Discover(ctx context.Context, d Deps, agent string) (List, error) {
 		return l, fmt.Errorf("unknown agent %q", agent)
 	}
 	if agent == "claude" {
+		if d.Claude != nil {
+			if ms, err := d.Claude(ctx); err == nil {
+				l.Models, l.Source = ms, "claude (initialize)"
+				return l, nil
+			}
+		}
 		return claudeList(d, l), nil
 	}
 	l, err := discoverCLI(ctx, d, l)
@@ -273,7 +281,7 @@ func named(d Deps, l *List) {
 	}
 }
 
-// claudeList is Claude Code's aliases, each naming the model it runs today, then every full model
+// claudeList, used when Claude Code's own list can't be read, is its aliases, each naming the model it runs today, then every full model
 // id models.dev lists for Anthropic (claudeKnown when models.dev was never reached), with the
 // model set in Claude Code's settings first as the default.
 func claudeList(d Deps, l List) List {

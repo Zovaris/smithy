@@ -122,7 +122,7 @@ func (m Model) render() string {
 	layers = append(layers, m.body()...)
 	if m.toast != "" {
 		t := m.th
-		box := m.panelStyle(t.Accent).Render(t.Fg(t.Text).Render(m.toast))
+		box := m.surface([]string{t.Fg(t.Text).Render(m.toast)}, 0)
 		layers = append(layers, lipgloss.NewLayer(box).X(max(w-lipgloss.Width(box)-2, 0)).Y(max(footY-lipgloss.Height(box), 0)).Z(2))
 	}
 	var over string
@@ -151,16 +151,25 @@ func (m Model) render() string {
 	return strings.Join(out[:h], "\n")
 }
 
-func (m Model) panelStyle(border color.Color) lipgloss.Style {
+// surface lays lines on a borderless overlay surface bw cells wide (0 fits the widest line), with
+// two columns of padding each side and one row above and below, as the chat's boxes; with no
+// color it falls back to an ASCII frame so the edge still shows.
+func (m Model) surface(lines []string, bw int) string {
 	t := m.th
-	st := lipgloss.NewStyle().Border(lipgloss.NormalBorder()).Padding(0, 1)
-	if !t.G.Unicode {
-		st = st.Border(lipgloss.ASCIIBorder())
+	if bw <= 0 {
+		for _, l := range lines {
+			bw = max(bw, lipgloss.Width(l)+4)
+		}
 	}
-	if !t.Plain && border != nil {
-		st = st.BorderForeground(border)
+	if t.Plain {
+		return lipgloss.NewStyle().Border(lipgloss.ASCIIBorder()).Padding(0, 1).Width(bw).Render(strings.Join(lines, "\n"))
 	}
-	return st
+	bg := lipgloss.NewStyle().Background(t.Overlay)
+	out := []string{kit.Fill(bg, bw, "")}
+	for _, l := range lines {
+		out = append(out, kit.Fill(bg, bw, "  "+ansi.Truncate(l, bw-4, "…")))
+	}
+	return strings.Join(append(out, kit.Fill(bg, bw, "")), "\n")
 }
 
 // pad fits a styled line to exactly w cells.
@@ -169,46 +178,43 @@ func pad(s string, w int) string {
 	return s + strings.Repeat(" ", max(w-lipgloss.Width(s), 0))
 }
 
-// box draws a square panel with its title and a badge in the top border, a blank row under the
-// title, one blank column inside each side, and the given lines.
+// box draws a panel as the chat draws its blocks: a raised surface with no frame, the title on the
+// first row (an accent rail and title when focused), a blank row under it, two columns of padding,
+// and the last column and row left as the gap to the next panel.
 func (m Model) box(title, badge string, focused bool, border color.Color, r rect, lines []string) string {
 	t := m.th
-	bc := t.Border
-	if border != nil {
-		bc = border
-	}
-	if focused {
-		bc = t.Accent
-	}
-	bs := t.Fg(bc)
-	tl, tr, bl, br, hz, vt := "┌", "┐", "└", "┘", "─", "│"
-	if !t.G.Unicode {
-		tl, tr, bl, br, hz, vt = "+", "+", "+", "+", "-", "|"
-	}
-	if !focused {
-		tl, tr, bl, br, hz, vt = " ", " ", " ", " ", " ", " "
-	}
 	ts := t.Fg(t.Strong).Bold(!t.Plain)
-	if focused {
-		ts = t.Fg(t.Accent).Bold(true)
+	rail := "▌"
+	if !t.G.Unicode {
+		rail = "|"
 	}
-	head := bs.Render(tl+hz+" ") + ts.Render(title)
+	mark := " "
+	if focused {
+		ts, mark = t.Fg(t.Accent).Bold(true), t.Fg(t.Accent).Render(rail)
+	} else if border != nil {
+		mark = t.Fg(border).Render(rail)
+	}
+	head := mark + " " + ts.Render(title)
 	if badge != "" {
 		head += t.Fg(t.Muted).Render(" " + t.G.Dot + " " + badge)
 	}
-	head = ansi.Truncate(head+" ", r.w-1, "")
-	head += bs.Render(strings.Repeat(hz, max(r.w-1-lipgloss.Width(head), 0)) + tr)
+	bg := lipgloss.NewStyle()
+	if !t.Plain && t.Raised != nil {
+		bg = bg.Background(t.Raised)
+	}
+	sw := max(r.w-1, 1)
+	gap := strings.Repeat(" ", max(r.w-sw, 0))
 	inner := r.w - 4
 	lines = append([]string{""}, lines...)
-	out := []string{head}
+	out := []string{kit.Fill(bg, sw, head) + gap}
 	for i := 0; i < r.h-2; i++ {
 		l := ""
 		if i < len(lines) {
 			l = lines[i]
 		}
-		out = append(out, bs.Render(vt)+" "+pad(l, inner)+" "+bs.Render(vt))
+		out = append(out, kit.Fill(bg, sw, "  "+pad(l, inner))+gap)
 	}
-	out = append(out, bs.Render(bl+strings.Repeat(hz, max(r.w-2, 0))+br))
+	out = append(out, strings.Repeat(" ", r.w))
 	return strings.Join(out[:max(r.h, 1)], "\n")
 }
 
@@ -702,22 +708,14 @@ func (m Model) modalBox(w, h int) string {
 		lines = append(lines[:max(h-3-len(foot), 1)], t.Fg(t.Muted).Render("…"))
 	}
 	lines = append(lines, foot...)
-	st := m.panelStyle(t.Accent).Width(bw)
-	if !t.Plain {
-		st = st.Background(t.Overlay)
-	}
-	return st.Render(strings.Join(lines, "\n"))
+	return m.surface(lines, bw)
 }
 
 func (m Model) textBox() string {
 	t := m.th
 	title := t.Fg(t.Accent).Bold(true).Render(m.textTitle)
 	pct := t.Fg(t.Muted).Render(fmt.Sprintf("%3.0f%%", m.text.ScrollPercent()*100))
-	st := m.panelStyle(t.Accent)
-	if !t.Plain {
-		st = st.Background(t.Overlay)
-	}
-	return st.Render(title + "\n\n" + m.text.View() + "\n" + pct)
+	return m.surface(append(append([]string{title, ""}, strings.Split(m.text.View(), "\n")...), pct), 0)
 }
 
 func (m Model) helpBox(w, h int) string {
@@ -739,9 +737,5 @@ func (m Model) helpBox(w, h int) string {
 	for i := range lines {
 		lines[i] = ansi.Truncate(lines[i], bw-4, "…")
 	}
-	st := m.panelStyle(t.Accent).Width(bw)
-	if !t.Plain {
-		st = st.Background(t.Overlay)
-	}
-	return st.Render(strings.Join(lines, "\n"))
+	return m.surface(lines, bw)
 }
