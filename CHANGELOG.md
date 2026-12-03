@@ -45,6 +45,12 @@ part above `### Details`.
 
 ### Fixed
 
+- Web: every button, field, select, tab, segment, chip and copy button is the same 32px height on every page (one `--control-h` token; Sephiro's sizes pinned to it). A check that opens every page at desktop and phone width fails CI when a control is any other height.
+- Web: a new Sessions page (Work > Sessions, `#/sessions`) lists every session with status, agent and project filters, search and 50 to a page; a session still opens at `#/s/<id>`. Usage now shows only spend, tokens and charts.
+- Web sidebar: hovering a session keeps its project and age; the archive button sits beside the text instead of over it.
+- Web Settings: group headings read as labels, not links; picking a section no longer scrolls the page to the top, and the section list stays in place with Doctor in reach.
+- Web: today's spend on New session has its own spot beside Options, and a dropped live connection that comes back within 1.5s no longer flashes "reconnecting"; after a daemon restart the page reconnects within 2s.
+
 - The cheap-model digest of a background task's output runs through the session's custom provider, as /btw does.
 - An old `#/schedules` link opens Automations on the Cron tab instead of New session.
 - A setting for an unknown role (`roles.mian`) is refused with the list of roles, in `smithy config set`, the TUI and the web.
@@ -105,6 +111,8 @@ part above `### Details`.
 
 ### Details
 
+- Control size check: `tests/web/run.sh` (part of `tests/run.sh`, skipped without the web build or Playwright's chromium; required in CI's web job) runs `web/scripts/sizes.mjs` on a demo daemon: every route at 1440 and 390, the palette, the /btw pane, the automation drawer and each settings section; the allowlist is commented in the script.
+- Sessions page filters and pages the live store client-side (`web/src/lib/sesslist.ts`); no daemon change.
 - Web first-load budget: 36 KB gzip (`web/scripts/budget.mjs`), the one budget for this release.
 - CI: pull requests into `release/*` run the Go tests without `-race` and skip the fuzz step; both still run for pull requests into `main` and pushes to `main`. Cuts the `go` job from about 5.4 to about 3.7 minutes per push.
 - `kit.Fill` is the shared background-fill helper for chat and stats surfaces; `smithy stats` reads `/v1/state` pending decisions from the running daemon (harness builds) with a 2 s timeout.
