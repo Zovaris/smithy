@@ -24,9 +24,11 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - A repo's `.smithy/config.json` can no longer point your stored keys at another host: every `provider.*` setting (a claude CLI gateway's url and harness too), `decide.url` and every `*.key_env` are read from your own settings only; a repo's copy is ignored with a warning and `smithy config set --repo` refuses them.
 - The smithy binary is smaller: markdown in the TUI Plans reader is now drawn by a small `smithy-md` helper that installs and updates next to smithy. Without it the reader shows plain markdown.
 - The TUI chat draws as fast with 10,000 sessions as with 1,000, and the daemon lists sessions in a few milliseconds instead of tens.
+- The web app opens a daemon with 10,000 sessions in seconds instead of minutes: loading the session history no longer slows down with every session it holds.
 
 ### Details
 
+- web: the session backlog replays in one pass (`foldAll`: each map, list and turn copied once, the order rebuilt once) instead of copying the whole store per event; single live events fold as before. First render in Chromium with 1k sessions went from 1.1 s to 0.3 s and with 10k from 127 s (one long task) to 2.3 s. Equivalence and 10k/1k scaling tests in `web/src/lib/store.test.ts`.
 - Release builds use gRPC's `grpcnotrace` tag, dropping its unused debug tracing (and `html/template`) from the binary.
 - TUI: the session counts, parent map and home-screen recent list are kept in `listMemo` until a session changes, and the open session is found through the id index, so a frame no longer scans every session. A frame at 10k sessions went from 2.6 ms to 0.55 ms (same as 1k); `TestChatStaysFastWithTenThousandSessions` and `TestSessionsPanelPagesTenThousand` now allow 3x, down from 5x. Link updates now refresh the agents panel's rows.
 - TUI tests: `TestChatStaysFastWithTenThousandSessions` and `TestSessionsPanelPagesTenThousand` count heap allocations instead of timing, so a busy machine no longer fails them; same bounds (frame and paging 3x, ingest 15x from 1k to 10k sessions). Wall-clock numbers stay in `BenchmarkChatFrame1k`/`10k`.
