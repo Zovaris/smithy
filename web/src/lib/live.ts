@@ -19,7 +19,7 @@ const subs = new Set<(l: Live) => void>();
 let started = false;
 let queued: Ev[] = [];
 let frame = 0;
-let hold: ReturnType<typeof setTimeout> | undefined;
+let hold = false;
 
 function set(l: Live) {
   cur = l;
@@ -28,18 +28,18 @@ function set(l: Live) {
 
 function flush() {
   frame = 0;
-  hold = undefined;
+  hold = false;
   const evs = queued;
   queued = [];
   const auto = evs.filter((e) => !e.kind.startsWith("session_")).reduce(apply, cur.auto);
-  set({ ...cur, store: evs.reduce(fold, cur.store), auto, synced: true });
+  set({ ...cur, store: evs.reduce(fold, cur.store), auto, synced: cur.synced || !!evs.length });
 }
 
-// The backlog replays in batch frames: they land as one render 80ms after the last batch, so the
-// lists never show the history's in-between states (rows appearing, regrouping, moving).
+// The backlog replays in batch frames, held until the subscribe reply says it has all arrived
+// (synced), then rendered once: the lists never show the history's in-between states.
 function push(e: Ev, batch = false) {
   queued.push(e);
-  if (batch || hold) return void (clearTimeout(hold), (hold = setTimeout(flush, 80)));
+  if ((hold ||= batch)) return;
   if (!frame) frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : (setTimeout(flush, 16) as unknown as number);
 }
 
@@ -76,11 +76,10 @@ function socket(): boolean {
       onState: (up) => {
         clearTimeout(lag);
         const to = () => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" });
-        if (up) {
-          to();
-          setTimeout(() => void (cur.synced || hold || set({ ...cur, synced: true })), 300);
-        } else lag = setTimeout(to, 1500);
+        if (up) to();
+        else lag = setTimeout(to, 1500);
       },
+      onSynced: () => (flush(), set({ ...cur, synced: true })),
       onDown: () => {
         if (cur.conn !== "connecting") return;
         s.close();

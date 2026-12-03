@@ -75,6 +75,20 @@ describe("live socket", () => {
     }
   });
 
+  it("says when a subscribe's backlog has all arrived (its reply comes after the batches)", async () => {
+    const synced = vi.fn();
+    const s = connect("ws://x/v1/live", { WS, onSynced: synced });
+    s.on("events", () => {});
+    last().open();
+    last().push({ topic: "events", method: "batch", seq: 200, data: [] });
+    await Promise.resolve();
+    expect(synced).not.toHaveBeenCalled();
+    last().reply({ seq: { events: 200 } });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(synced).toHaveBeenCalledTimes(1);
+  });
+
   it("resolves and rejects typed calls", async () => {
     const s = connect("ws://x/v1/live", { WS });
     last().open();
