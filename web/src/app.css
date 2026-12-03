@@ -13,12 +13,26 @@ body {
 }
 /* One content width: chat, new session and every page, the Board included, share --w-content;
    chat prose and your messages stay at a readable 76ch inside it (code and tools use the full width). */
-:root { --w-content: 1280px; --control-h: 32px; --sph-control-height-sm: var(--control-h); --sph-control-height-md: var(--control-h); --sph-control-height-lg: var(--control-h); }
+:root { --w-content: 1280px; --control-h: 32px; --sph-control-height-sm: var(--control-h); --sph-control-height-md: var(--control-h); --sph-control-height-lg: var(--control-h); --button-weight: 400; }
 h1, h2, h3, h4, p, pre, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { background: none; border: 0; cursor: pointer; padding: 0; }
 a { color: inherit; }
+/* One thin scrollbar everywhere, from the theme: the thumb shows while the pointer is over the
+   scroller (touch shows the platform's overlay thumb while scrolling). No transition: WebKit
+   flickers when scrollbar-color changes. */
+* { --sb-thumb: transparent; --sb-track: transparent; scrollbar-width: thin; scrollbar-color: var(--sb-thumb) var(--sb-track); }
+*:hover, *:focus-within { --sb-thumb: var(--t-text-3); }
+@media (prefers-contrast: more) { *:hover, *:focus-within { --sb-thumb: var(--t-text); } }
+@supports not (scrollbar-color: auto) {
+  * { scrollbar-width: auto; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--sb-thumb); }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--sb-track); }
+}
+/* Long columns keep the scrollbar's room reserved, so content never jumps when it starts to scroll. */
+:is(.scroll, .side-list, .rail, .btw-list) { scrollbar-gutter: stable; }
 :focus-visible { outline: 2px solid var(--sph-focus-ring); outline-offset: 1px; border-radius: 0; }
 a.t3:hover { color: var(--t-text); }
 svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -46,19 +60,16 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .side, .rail { display: none; }
 .top { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: env(safe-area-inset-top) 8px 0 4px; border-bottom: 1px solid var(--t-line); }
 .top h1 { font-size: 14px; font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* One control height. Every button (each variant and size, icon buttons square), field, select,
-   combobox, tab, segment, chip and keycap button is --control-h tall; scripts/sizes.mjs checks
-   every route; --control-h is set on :root above. Sephiro's sm/md/lg differ (28 to 40px), so they are pinned here, once; the
-   :root:root prefix outranks Sephiro's [data-size] rules and its lazily loaded chunks. */
-:root:root :is(.sph-button, .sph-icon-button, .sph-input, .sph-select__trigger, .sph-search-field, .sph-tabs__tab, .sph-segmented-control__option,
-  .sph-drawer__close, .sph-spring-toast__action, .sph-spring-toast__close, .sph-palette__input, button.sph-kbd, .sph-filter-menu__trigger) {
+/* One control height: Sephiro 1.6.5 sizes every control from --sph-control-height-sm/md/lg, set to
+   --control-h on :root above; scripts/sizes.mjs checks every route. These few still size
+   themselves; the :root:root prefix outranks Sephiro's rules and its lazily loaded chunks. */
+:root:root :is(.sph-palette__input, button.sph-kbd, .sph-drawer__close, .sph-password-field__toggle) {
   --sph-control-density: 1; height: var(--control-h); min-height: var(--control-h); max-height: var(--control-h);
 }
+/* One button weight: Sephiro sets 500 or 550 per variant, which reads as bold on the accent fill.
+   Every button, tab and segment uses --button-weight; scripts/sizes.mjs checks every route. */
+:root:root :is(button, [role="button"], [role="tab"], .sph-button, .sph-icon-button, .sph-tabs__tab, .sph-segmented-control__option, .sph-filter-menu__trigger) { font-weight: var(--button-weight); }
 :root:root :is(.sph-icon-button, .sph-drawer__close, .sph-spring-toast__close) { width: var(--control-h); min-width: var(--control-h); }
-:root:root .sph-combobox__control { block-size: var(--control-h); min-block-size: var(--control-h); padding-block: 0; }
-/* A multi-select keeps one line: its chips scroll sideways instead of growing the field. */
-:root:root .sph-combobox__chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-:root:root .sph-combobox__chip { flex: none; }
 /* A segmented control's segments are the controls: no padding or border around them. */
 :root:root .sph-segmented-control { height: var(--control-h); padding: 0; border: 0; box-shadow: inset 0 0 0 1px var(--sph-border); }
 .msel .sph-button.refresh { flex: none; }
@@ -116,7 +127,9 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .composer-wrap { padding: 8px 12px max(12px, env(safe-area-inset-bottom)); position: relative; }
 .composer { max-width: var(--w-content); margin: 0 auto; border: 1px solid var(--t-line-strong); background: var(--t-card); border-radius: 0; box-shadow: var(--sph-shadow-popover); padding: 8px; position: relative; transition: border-color .15s; }
 .composer:focus-within { border-color: color-mix(in srgb, var(--t-ember) 45%, var(--t-line-strong)); }
-.composer textarea { display: block; width: 100%; border: 0; background: none; resize: none; outline: none; padding: 4px 8px; min-height: 28px; max-height: 40dvh; line-height: 1.5; font-size: 16px; }
+.composer textarea { display: block; width: 100%; border: 0; background: none; resize: none; outline: none; padding: 8px; min-height: calc(2lh + 16px); max-height: 40dvh; line-height: 1.5; font-size: 16px; }
+/* The send and stop buttons sit in the 32px row as one more square control, icon at 14px. */
+.composer .send svg { width: 14px; height: 14px; }
 .composer textarea::placeholder { color: var(--t-text-3); }
 .hints { display: none; gap: 6px; align-items: center; color: var(--t-text-3); font-size: 12px; }
 /* A key hint beside the composer's buttons reads as text, not as one more control. */

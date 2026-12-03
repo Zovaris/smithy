@@ -18,11 +18,12 @@ describe("flat design", () => {
     const radii = [...app.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim());
     expect(radii.filter((v) => v !== "0")).toEqual([]);
   });
-  it("defines one control height and pins every Sephiro control to it", () => {
+  it("defines one control height through Sephiro's tokens and pins only the controls that ignore them", () => {
     expect(px(rule(":root"), "--control-h")).toBe(32);
     for (const v of ["sm", "md", "lg"]) expect(rule(":root")).toContain(`--sph-control-height-${v}: var(--control-h)`);
     const pinned = /:root:root :is\(([^)]*)\) \{\s*--sph-control-density: 1; height: var\(--control-h\)/.exec(app)?.[1] ?? "";
-    for (const c of [".sph-button", ".sph-icon-button", ".sph-input", ".sph-select__trigger", ".sph-tabs__tab", ".sph-segmented-control__option", "button.sph-kbd"]) expect(pinned).toContain(c);
+    for (const c of [".sph-palette__input", "button.sph-kbd", ".sph-drawer__close", ".sph-password-field__toggle"]) expect(pinned).toContain(c);
+    expect(pinned).not.toContain(".sph-button,");
     expect(app).toMatch(/:root:root :is\(\.sph-icon-button[^)]*\) \{ width: var\(--control-h\)/);
   });
   it("sizes the shell's own controls with the token, never a second height", () => {
@@ -32,8 +33,8 @@ describe("flat design", () => {
   });
   it("insets the composer's text and its footer controls by the same padding on every side", () => {
     expect(rule(".composer")).toContain("padding: 8px;");
-    expect(rule(".composer textarea")).toContain("padding: 4px 8px;");
-    expect(readFileSync(new URL("./lib/args.css", import.meta.url), "utf8")).toContain("padding: 4px 8px;");
+    expect(rule(".composer textarea")).toContain("padding: 8px;");
+    expect(readFileSync(new URL("./lib/args.css", import.meta.url), "utf8")).toContain("padding: 8px;");
   });
   it("gives the chat and every page one content width past 720px", () => {
     expect(px(rule(":root"), "--w-content")).toBe(1280);

@@ -1,5 +1,6 @@
 // The control size check: every visible interactive control on every route is exactly
-// --control-h (32px) tall, at 1440 and 390 wide. Runs against a live daemon (tests/web/run.sh
+// --control-h (32px) tall, at 1440 and 390 wide, and every button, tab and segment (allowlisted
+// ones too) has the same font weight: no button is bold. Runs against a live daemon (tests/web/run.sh
 // starts `smithy daemon --demo` with a project and sessions) and exits 1 on any other height.
 // Waits on selectors, never networkidle: the event stream keeps the network busy.
 // Usage: node scripts/sizes.mjs <url-with-#token> [screenshot-dir]
@@ -35,10 +36,12 @@ const failures = [];
 const sections = [];
 const allowed = new Set();
 let checked = 0;
+const BUTTONS = 'button, a[role="button"], [role="tab"], .sph-button, .sph-icon-button, .sph-segmented-control__option';
+const weights = new Map();
 
 async function measure(page, name) {
   await page.waitForTimeout(400);
-  const bad = await page.evaluate(([sel, allow, h]) => {
+  const bad = await page.evaluate(([sel, allow, h, bsel]) => {
     const out = [];
     let n = 0;
     for (const el of document.querySelectorAll(sel)) {
@@ -56,8 +59,15 @@ async function measure(page, name) {
         out.push(`${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : ""} "${label}" ${got}px`);
       }
     }
-    return { n, out, allowed: window.__allowed ?? [] };
-  }, [CONTROLS, ALLOW, H]);
+    const w = {};
+    for (const el of document.querySelectorAll(bsel)) {
+      if (!el.getBoundingClientRect().width || el.closest("[hidden],[inert]")) continue;
+      const label = (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30);
+      (w[getComputedStyle(el).fontWeight] ??= []).push(`${el.tagName.toLowerCase()}.${String(el.className).trim().split(/\s+/).join(".")} "${label}"`);
+    }
+    return { n, out, allowed: window.__allowed ?? [], w };
+  }, [CONTROLS, ALLOW, H, BUTTONS]);
+  for (const [k, v] of Object.entries(bad.w)) if (!weights.has(k)) weights.set(k, `${name}: ${v[0]} (${v.length})`);
   checked += bad.n;
   for (const a of bad.allowed) allowed.add(a);
   if (bad.out.length) failures.push(`${name}:\n    ${bad.out.join("\n    ")}`);
@@ -144,6 +154,8 @@ try {
   await browser.close();
 }
 console.log(`\n${checked} controls checked; allowlist entries in use: ${[...allowed].join(", ") || "none"}`);
+if (weights.size > 1) failures.push(`buttons in more than one font weight (one each):\n    ${[...weights].map(([k, v]) => `${k}: ${v}`).join("\n    ")}`);
+else console.log(`every button is font-weight ${[...weights.keys()][0]}`);
 if (failures.length) {
   console.error(`\ncontrols not ${H}px tall:\n  ${failures.join("\n  ")}`);
   process.exit(1);
