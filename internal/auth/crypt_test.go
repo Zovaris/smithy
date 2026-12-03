@@ -28,21 +28,17 @@ func TestFileEncryptedAtRest(t *testing.T) {
 	}
 }
 
-func TestMigratesPlaintext(t *testing.T) {
+func TestPlaintextRefused(t *testing.T) {
 	h := home(t)
 	os.MkdirAll(h, 0o700)
-	if err := os.WriteFile(File(), []byte(`{"linear":{"key":"lin_api_oldkey1234","hosts":["api.linear.app"]}}`), 0o600); err != nil {
+	if err := os.WriteFile(File(), []byte(`{"linear":{"key":"lin_api_oldkey1234"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if k := Stored("linear"); k != "lin_api_oldkey1234" {
-		t.Fatalf("Stored = %q", k)
+	if _, _, err := Get("linear"); err == nil {
+		t.Fatal("read a plaintext auth file")
 	}
-	b, _ := os.ReadFile(File())
-	if bytes.Contains(b, []byte("lin_api_oldkey1234")) {
-		t.Fatalf("not migrated: %s", b)
-	}
-	if l, _ := List(); len(l) != 1 || !bytes.Contains([]byte(l[0]), []byte("api.linear.app")) {
-		t.Errorf("List = %v", l)
+	if b, _ := os.ReadFile(File()); !bytes.Contains(b, []byte("lin_api_oldkey1234")) {
+		t.Fatal("plaintext file was rewritten")
 	}
 }
 
