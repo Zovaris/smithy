@@ -3,17 +3,13 @@
 package daemon
 
 import (
-	"bufio"
-	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/Zovaris/smithy/internal/store"
 )
@@ -59,7 +55,7 @@ var auth = map[string]string{"Authorization": "Bearer " + testToken}
 func TestUnauthorized(t *testing.T) {
 	t.Parallel()
 	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
-	for _, p := range []string{"/v1/state", "/v1/events", "/v1/decisions"} {
+	for _, p := range []string{"/v1/state", "/v1/live", "/v1/decisions"} {
 		res := do(t, "GET", hs.URL+p, "", nil)
 		if res.StatusCode != 401 {
 			t.Errorf("%s: %d", p, res.StatusCode)
@@ -71,103 +67,6 @@ func TestUnauthorized(t *testing.T) {
 	}
 	if res := do(t, "GET", hs.URL+"/v1/state", "", map[string]string{LoginHeader: "me@example.com"}); res.StatusCode != 200 {
 		t.Errorf("allowed login: %d", res.StatusCode)
-	}
-}
-
-func readSSE(t *testing.T, res *http.Response, n int) []sse {
-	t.Helper()
-	var out []sse
-	sc := bufio.NewScanner(res.Body)
-	cur := sse{}
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		for sc.Scan() {
-			l := sc.Text()
-			switch {
-			case strings.HasPrefix(l, "id: "):
-				fmt.Sscan(l[4:], &cur.id)
-			case strings.HasPrefix(l, "event: "):
-				cur.kind = l[7:]
-			case l == "" && cur.kind != "":
-				out = append(out, cur)
-				cur = sse{}
-				if len(out) == n {
-					return
-				}
-			}
-		}
-	}()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatalf("got %d of %d events", len(out), n)
-	}
-	return out
-}
-
-type sse struct {
-	id   int64
-	kind string
-}
-
-func TestEventsSinceSurviveRestart(t *testing.T) {
-	t.Parallel()
-	path := filepath.Join(t.TempDir(), "s.db")
-	sv, hs := newTest(t, path)
-	for i := 0; i < 3; i++ {
-		if _, err := sv.Append("log", "", map[string]string{"line": fmt.Sprint(i)}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	hs.Close()
-	sv.st.Close()
-
-	sv2, hs2 := newTest(t, path)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	r, _ := http.NewRequestWithContext(ctx, "GET", hs2.URL+"/v1/events?since=1", nil)
-	r.Header.Set("Authorization", "Bearer "+testToken)
-	res, err := http.DefaultClient.Do(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ct := res.Header.Get("Content-Type"); ct != "text/event-stream" {
-		t.Fatalf("content type %q", ct)
-	}
-	go func() {
-		time.Sleep(100 * time.Millisecond)
-		sv2.Append("live", "", nil)
-	}()
-	got := readSSE(t, res, 3)
-	want := []int64{2, 3, 4}
-	for i, e := range got {
-		if e.id != want[i] {
-			t.Fatalf("got ids %v, want %v", got, want)
-		}
-	}
-	if got[2].kind != "live" {
-		t.Fatalf("live event: %v", got[2])
-	}
-}
-
-func TestLastEventIDWins(t *testing.T) {
-	t.Parallel()
-	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
-	for i := 0; i < 4; i++ {
-		sv.Append("log", "", nil)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	r, _ := http.NewRequestWithContext(ctx, "GET", hs.URL+"/v1/events?since=0", nil)
-	r.Header.Set("Authorization", "Bearer "+testToken)
-	r.Header.Set("Last-Event-ID", "3")
-	res, err := http.DefaultClient.Do(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := readSSE(t, res, 1); got[0].id != 4 {
-		t.Fatalf("resume from Last-Event-ID: %v", got)
 	}
 }
 

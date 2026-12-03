@@ -1,20 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { apply, board, empty, rows, say, sessionState, type Ev } from "./model";
-import { parseSSE } from "./sse";
 
 const ev = (seq: number, kind: string, data: unknown = {}, session = ""): Ev => ({ seq, time: "2026-11-24T10:00:00Z", kind, session, data });
 const tool = (seq: number, name: string, status = "ok", session = "s1") => ev(seq, "tool", { name, status, lines: ["out"] }, session);
-
-describe("parseSSE", () => {
-  it("splits frames, keeps the tail and ignores pings", () => {
-    const r = parseSSE('id: 1\nevent: log\ndata: {"seq":1}\n\n: ping\n\nid: 2\nda');
-    expect(r.frames).toEqual([{ id: "1", data: '{"seq":1}' }]);
-    expect(r.rest).toBe("id: 2\nda");
-  });
-  it("accepts CRLF", () => {
-    expect(parseSSE("id: 3\r\ndata: x\r\n\r\n").frames).toEqual([{ id: "3", data: "x" }]);
-  });
-});
 
 describe("apply", () => {
   it("ignores events at or below the last seq", () => {

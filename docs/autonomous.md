@@ -53,7 +53,7 @@ smithy daemon --bg                             # prints "<pid> <url>"; log ~/.sm
 curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/state
 ```
 
-- `GET /v1/state`, `GET /v1/events?since=<seq>` (SSE, resumes with `Last-Event-ID`),
+- `GET /v1/state`, `GET /v1/live` (the live channel, ADR 0018: subscribe to the `events` topic with `since` a seq),
   `POST /v1/decisions` (`{"id","answer"}`: the first answer wins; later ones get the outcome, 409).
 - Sessions: `POST /v1/sessions` (`{"agent","model","dir","message"}`; agent is a CLI name, `acp:<cli>`
   or `api:<provider>/<model>`, `""` the last used, else `session.agent`; `model` goes to a CLI's
@@ -63,7 +63,7 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   model and effort the next turns run with; effort `low` or `medium`, only for claude and codex;
   refused mid-turn and for `api:` sessions) and `GET /v1/sessions` (status `working`, `needs_you`, `done`,
   `failed`). Their events (`session_message`, `session_text`, `session_tool` with args and output,
-  `session_diff`, `session_usage`, `session_status`, `session_model`) stream on `/v1/events` with the session id.
+  `session_diff`, `session_usage`, `session_status`, `session_model`) stream on the live `events` topic with the session id.
   An `api:` session runs smithy's loop inside the daemon: a tool call the auto rules refuse becomes
   the decision `perm:<id>/<n>` (allow/deny) and the session shows `needs_you` until someone
   answers; the secret rules are never asked. Other agents run `smithy agent` once per turn with
@@ -76,7 +76,7 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   child, sibling) and only inside one project; anything else is 403. An idle receiver gets the
   message as a new turn, a busy one after its current turn (up to 8 queued); a session sends at most 20 messages a minute. The turn frames it as
   data from another agent that never overrides the receiver's rules. `session_mail`
-  (`{"n","from","to","text"}`) streams on `/v1/events`; `GET /v1/sessions/{id}/mail` lists a
+  (`{"n","from","to","text"}`) streams on the live `events` topic; `GET /v1/sessions/{id}/mail` lists a
   session's sent and received mail. The TUI agents panel and the web panel draw children under
   their parent; the TUI shows the message in both conversations (`←` received, `→` sent), the web where it was received.
   At most 16 sessions working at once and 8 queued messages each (429 past that); a permission question shows the whole call, and tool output and text are redacted before they are stored.
@@ -130,6 +130,9 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `Tailscale-User-Login` listed in `daemon.allow`; anything else gets 401. The token works only
   with a loopback `Host`, the login only with a `*.ts.net` one, so a DNS-rebound web page can't
   use the API.
+- `daemon.socket true` also serves the API on `~/.smithy/daemon.sock` (mode 0600, the same
+  token); `daemon.json` names it and the local TUI and `smithy attach` use it, falling back to
+  the port. Windows skips it.
 - Remote access: `tailscale serve --bg 7477` puts it on your tailnet over HTTPS with the
   identity header; smithy itself only reads `tailscale status --json` (for `smithy servers discover`). Any local process can send that header, so set
   `daemon.allow` only on a machine where every local user is trusted (the dedicated OS user above).

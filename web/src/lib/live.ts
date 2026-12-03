@@ -1,8 +1,7 @@
 // One live connection per tab: the live channel's "events" topic (ADR 0018) replays everything
 // from seq 0 (so the conversations rebuild on load) and resumes after the last seq on reconnect;
-// /v1/state seeds the decisions. When the socket never opens (3 tries), when a picked server is
-// proxied, or with ?transport=sse, /v1/events (SSE read with fetch) carries the same events. Screens subscribe with
-// useLive; the actions below call the sessions and decisions API.
+// /v1/state seeds the decisions. A picked server's socket goes through this daemon's proxy. Screens
+// subscribe with useLive; the actions below call the sessions and decisions API.
 import { useEffect, useState } from "preact/hooks";
 import { api, liveURL } from "./auth";
 import { get, getJSON, send } from "./client";
@@ -43,9 +42,8 @@ function push(e: Ev, batch = false) {
   if (!frame) frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : (setTimeout(flush, 16) as unknown as number);
 }
 
-// watch runs f when the daemon says topic changed (a live topic, ADR 0018); the transport that
-// loads attaches it (socket.ts: on the topic, a burst coalesced; sse.ts: every 30 s). It returns
-// the stop function.
+// watch runs f when the daemon says topic changed (a live topic, ADR 0018), a burst coalesced
+// once the socket loads. It returns the stop function.
 export type W = { t: string; f: () => void; off?: () => void };
 const watches = new Set<W>();
 let attach: ((w: W) => void) | undefined;
@@ -58,21 +56,17 @@ export function watch(t: string, f: () => void): () => void {
   return () => (watches.delete(w), w.off?.());
 }
 
-// stream is the SSE fallback, loaded only when the socket is not used.
-const stream = () => import("./sse").then((m) => (use(m.poll), m.stream(() => cur.store.last, push, (conn, error) => set({ ...cur, conn, error }))));
-
-// sock is the open live socket, for a lazy screen's own topics; undefined on SSE.
+// sock is the open live socket, for a lazy screen's own topics; undefined until it loads.
 export let sock: import("./socket").Socket | undefined;
 
-// socket streams the events over the live channel; false when it is not to be used here. Both
-// transports load as their own chunks, so neither counts against the first-load budget.
-function socket(): boolean {
-  const url = liveURL();
-  if (!url || typeof WebSocket !== "function" || /[?&]transport=sse\b/.test(location.search)) return false;
+// socket streams the events over the live channel. It loads as its own chunk, off the first-load
+// budget.
+function socket() {
+  if (typeof WebSocket !== "function") return set({ ...cur, error: "no WebSocket in this browser" });
   import("./socket").then(({ connect, watcher }) => {
     // A drop that is back within 1.5s never shows "reconnecting".
     let lag: ReturnType<typeof setTimeout> | undefined;
-    const s = (sock = connect(url, {
+    const s = (sock = connect(liveURL(), {
       onState: (up) => {
         clearTimeout(lag);
         const to = () => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" });
@@ -80,20 +74,14 @@ function socket(): boolean {
         else lag = setTimeout(to, 1500);
       },
       onSynced: () => (flush(), set({ ...cur, synced: true })),
-      onDown: () => {
-        if (cur.conn !== "connecting") return;
-        s.close();
-        sock = undefined;
-        stream();
-      },
+      onDown: () => cur.conn === "connecting" && set({ ...cur, conn: "reconnecting", error: "cannot reach the live channel" }),
     }));
     use(watcher(s));
     s.on("events", (m) => {
       if (m.method === "batch") (m.data as Ev[]).forEach((e) => push(e, true));
       else if (m.data) push(m.data as Ev);
     });
-  }, stream);
-  return true;
+  }, (e) => set({ ...cur, conn: "reconnecting", error: String(e) }));
 }
 
 export async function loadSetup(): Promise<Setup | null> {
@@ -113,7 +101,7 @@ export function start() {
     .then((st) => set({ ...cur, store: seed(cur.store, st.pending ?? []) }))
     .catch(() => {});
   loadSetup();
-  if (!socket()) stream();
+  socket();
 }
 
 export const live = () => cur;
