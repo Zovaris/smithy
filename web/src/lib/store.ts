@@ -77,171 +77,212 @@ export function sessionOf(id: string, session = ""): string {
   return m ? m[1] : "";
 }
 
-// touch moves a session to the top of the list: the most recently updated first, like the API.
-const touch = (s: Store, id: string) => [id, ...s.order.filter((x) => x !== id)];
+type Turn = Extract<Item, { kind: "agent" }>;
+type Keyed = "sessions" | "convo" | "diffs" | "changes" | "cache" | "ctx" | "links";
 
-function agentTurn(items: Item[], at: string): { items: Item[]; turn: Extract<Item, { kind: "agent" }> } {
-  const last = items[items.length - 1];
-  if (last?.kind === "agent") {
-    const turn = { ...last, parts: [...last.parts] };
-    return { items: [...items.slice(0, -1), turn], turn };
+// fold applies one event; a live event costs a copy of the maps it touches.
+export const fold = (s: Store, e: Ev): Store => foldAll(s, [e]);
+
+// foldAll applies a run of events as one draft: each map, list and turn it changes is copied once
+// and then written in place, and the order is rebuilt once, so a replayed backlog costs its length,
+// not its length times the sessions. The store passed in is never changed.
+export function foldAll(s: Store, evs: Ev[]): Store {
+  const n: Store = { ...s };
+  const mine = new WeakSet<object>();
+  const touched: string[] = [];
+  let at = "";
+  let idx: Map<string, number[]> | undefined;
+  const own = <K extends Keyed>(k: K): NonNullable<Store[K]> => {
+    let m = n[k] as object | undefined;
+    if (!m || !mine.has(m)) mine.add((m = (n as Record<string, unknown>)[k] = { ...m }));
+    return m as NonNullable<Store[K]>;
+  };
+  const list = <K extends "decisions" | "log" | "notes">(k: K): Store[K] => {
+    if (!mine.has(n[k])) mine.add(((n as Record<string, unknown>)[k] = [...n[k]]) as object);
+    return n[k];
+  };
+  const items = (id: string): Item[] => {
+    const c = own("convo");
+    let l = c[id];
+    if (!l || !mine.has(l)) mine.add((l = c[id] = [...(l ?? [])]));
+    return l;
+  };
+  const agentTurn = (id: string): Turn => {
+    const l = items(id);
+    let last = l[l.length - 1];
+    if (last?.kind === "agent") {
+      if (!mine.has(last)) mine.add((last = l[l.length - 1] = { ...last, parts: [...last.parts] }));
+      return last;
+    }
+    const turn: Turn = { kind: "agent", parts: [], at };
+    mine.add(turn);
+    l.push(turn);
+    return turn;
+  };
+  const decs = () => {
+    if (!idx) {
+      const m = (idx = new Map<string, number[]>());
+      n.decisions.forEach((x, i) => m.set(x.id, [...(m.get(x.id) ?? []), i]));
+    }
+    return idx;
+  };
+  for (const e of evs) {
+    if (e.seq <= n.last) continue;
+    n.last = e.seq;
+    at = e.time;
+    step(e);
   }
-  const turn: Extract<Item, { kind: "agent" }> = { kind: "agent", parts: [], at };
-  return { items: [...items, turn], turn };
-}
+  if (n.last === s.last) return s;
+  if (touched.length) {
+    const seen = new Set<string>(), order: string[] = [];
+    for (let i = touched.length - 1; i >= 0; i--) if (!seen.has(touched[i])) {
+      seen.add(touched[i]);
+      order.push(touched[i]);
+    }
+    for (const x of s.order) if (!seen.has(x)) order.push(x);
+    n.order = order;
+  }
+  if (n.log.length > 200) n.log = n.log.slice(-200);
+  if (n.notes.length > 20) n.notes = n.notes.slice(-20);
+  return n;
 
-export function fold(s: Store, e: Ev): Store {
-  if (e.seq <= s.last) return s;
-  const d = obj(e.data), id = e.session ?? "", at = e.time;
-  const next: Store = { ...s, last: e.seq };
-  const sess = s.sessions[id];
-  const convo = s.convo[id] ?? [];
-  switch (e.kind) {
-    case "session_started": {
-      const sid = str(d.id) || id;
-      if (!sid) return next;
-      next.sessions = { ...s.sessions, [sid]: { ...(d as Sess), id: sid, status: STATUSES.includes(d.status) ? d.status : "done", created: at, updated: at } };
-      next.order = [sid, ...s.order.filter((x) => x !== sid)];
-      next.convo = { ...s.convo, [sid]: s.convo[sid] ?? [] };
-      return next;
-    }
-    case "session_status": {
-      if (!sess) return next;
-      const st: Status = STATUSES.includes(d.status) ? d.status : sess.status;
-      next.sessions = { ...s.sessions, [id]: { ...sess, status: st, detail: str(d.detail), updated: at } };
-      next.order = touch(s, id);
-      return next;
-    }
-    case "session_archive": {
-      if (sess) next.sessions = { ...s.sessions, [id]: { ...sess, archived: d.archived === true } };
-      return next;
-    }
-    case "session_changes": {
-      next.changes = { ...s.changes, [id]: d as Changes };
-      return next;
-    }
-    case "session_cache": {
-      next.cache = { ...s.cache, [id]: d as Cache };
-      return next;
-    }
-    case "session_context": {
-      if (d.used) next.ctx = { ...s.ctx, [id]: d.estimated ? { used: d.used, est: true } : { used: d.used } };
-      return next;
-    }
-    case "session_links": {
-      next.links = { ...s.links, [id]: d as Links };
-      return next;
-    }
-    case "session_model": {
-      if (!sess) return next;
-      next.sessions = { ...s.sessions, [id]: { ...sess, model: str(d.model), effort: str(d.effort), agent: str(d.agent) || sess.agent } };
-      return next;
-    }
-    case "session_goal": {
-      if (!sess) return next;
-      const goal = str(d.goal), state = str(d.state);
-      next.sessions = { ...s.sessions, [id]: { ...sess, goal, goal_state: state } };
-      const { items, turn } = agentTurn(convo, at);
-      turn.parts.push({ kind: "text", text: "\n\ngoal " + (!goal ? "cleared" : state || "set: " + goal) });
-      next.convo = { ...s.convo, [id]: items };
-      return next;
-    }
-    case "session_usage": {
-      if (!sess) return next;
-      const u = sess.usage ?? {};
-      const cost = d.cost_usd == null && u.cost_usd == null ? undefined : (u.cost_usd ?? 0) + (d.cost_usd ?? 0);
-      const used = d.context_tokens || (d.input_tokens ?? 0) + (d.cache_read_tokens ?? 0) + (d.cache_write_tokens ?? 0);
-      if (used) next.ctx = { ...s.ctx, [id]: { used } };
-      next.sessions = { ...s.sessions, [id]: { ...sess, usage: { input_tokens: (u.input_tokens ?? 0) + (d.input_tokens ?? 0), output_tokens: (u.output_tokens ?? 0) + (d.output_tokens ?? 0), cost_usd: cost } } };
-      return next;
-    }
-    case "session_message": {
-      if (!sess) return next;
-      const text = str(d.text);
-      if (d.role === "user") next.convo = { ...s.convo, [id]: [...convo, { kind: "you", text, at }] };
-      else {
-        const { items, turn } = agentTurn(convo, at);
-        // The reply streams as session_text first. When the final message says something else (a
-        // CLI's log can stream noise), it replaces the streamed text and keeps the tools.
-        const streamed = turn.parts.flatMap((p) => (p.kind === "text" ? [p.text] : [])).join("");
-        if (text.trim() && streamed.trim() !== text.trim()) {
-          turn.parts = turn.parts.filter((p) => p.kind !== "text");
-          turn.parts.push({ kind: "text", text });
+  function step(e: Ev) {
+    const d = obj(e.data), id = e.session ?? "";
+    const sess = n.sessions[id];
+    switch (e.kind) {
+      case "session_started": {
+        const sid = str(d.id) || id;
+        if (!sid) return;
+        own("sessions")[sid] = { ...(d as Sess), id: sid, status: STATUSES.includes(d.status) ? d.status : "done", created: at, updated: at };
+        touched.push(sid);
+        if (!n.convo[sid]) own("convo")[sid] = [];
+        return;
+      }
+      case "session_status": {
+        if (!sess) return;
+        const st: Status = STATUSES.includes(d.status) ? d.status : sess.status;
+        own("sessions")[id] = { ...sess, status: st, detail: str(d.detail), updated: at };
+        touched.push(id);
+        return;
+      }
+      case "session_archive":
+        if (sess) own("sessions")[id] = { ...sess, archived: d.archived === true };
+        return;
+      case "session_changes":
+        own("changes")[id] = d as Changes;
+        return;
+      case "session_cache":
+        own("cache")[id] = d as Cache;
+        return;
+      case "session_context":
+        if (d.used) own("ctx")[id] = d.estimated ? { used: d.used, est: true } : { used: d.used };
+        return;
+      case "session_links":
+        own("links")[id] = d as Links;
+        return;
+      case "session_model":
+        if (sess) own("sessions")[id] = { ...sess, model: str(d.model), effort: str(d.effort), agent: str(d.agent) || sess.agent };
+        return;
+      case "session_goal": {
+        if (!sess) return;
+        const goal = str(d.goal), state = str(d.state);
+        own("sessions")[id] = { ...sess, goal, goal_state: state };
+        agentTurn(id).parts.push({ kind: "text", text: "\n\ngoal " + (!goal ? "cleared" : state || "set: " + goal) });
+        return;
+      }
+      case "session_usage": {
+        if (!sess) return;
+        const u = sess.usage ?? {};
+        const cost = d.cost_usd == null && u.cost_usd == null ? undefined : (u.cost_usd ?? 0) + (d.cost_usd ?? 0);
+        const used = d.context_tokens || (d.input_tokens ?? 0) + (d.cache_read_tokens ?? 0) + (d.cache_write_tokens ?? 0);
+        if (used) own("ctx")[id] = { used };
+        own("sessions")[id] = { ...sess, usage: { input_tokens: (u.input_tokens ?? 0) + (d.input_tokens ?? 0), output_tokens: (u.output_tokens ?? 0) + (d.output_tokens ?? 0), cost_usd: cost } };
+        return;
+      }
+      case "session_message": {
+        if (!sess) return;
+        const text = str(d.text);
+        if (d.role === "user") items(id).push({ kind: "you", text, at });
+        else {
+          const turn = agentTurn(id);
+          // The reply streams as session_text first. When the final message says something else (a
+          // CLI's log can stream noise), it replaces the streamed text and keeps the tools.
+          const streamed = turn.parts.flatMap((p) => (p.kind === "text" ? [p.text] : [])).join("");
+          if (text.trim() && streamed.trim() !== text.trim()) {
+            turn.parts = turn.parts.filter((p) => p.kind !== "text");
+            turn.parts.push({ kind: "text", text });
+          }
         }
-        next.convo = { ...s.convo, [id]: items };
+        own("sessions")[id] = { ...sess, updated: at, active: at };
+        touched.push(id);
+        return;
       }
-      next.sessions = { ...s.sessions, [id]: { ...sess, updated: at, active: at } };
-      next.order = touch(s, id);
-      return next;
-    }
-    case "session_text": {
-      const t = str(d.text);
-      if (!sess || !t) return next;
-      const { items, turn } = agentTurn(convo, at);
-      const p = turn.parts[turn.parts.length - 1];
-      if (p?.kind === "text") turn.parts[turn.parts.length - 1] = { kind: "text", text: p.text + t };
-      else turn.parts.push({ kind: "text", text: t });
-      next.convo = { ...s.convo, [id]: items };
-      return next;
-    }
-    case "session_tool": {
-      if (!sess || !str(d.name)) return next;
-      const { items, turn } = agentTurn(convo, at);
-      const p = turn.parts[turn.parts.length - 1];
-      if (p?.kind === "tools") turn.parts[turn.parts.length - 1] = { kind: "tools", tools: [...p.tools, d as Tool] };
-      else turn.parts.push({ kind: "tools", tools: [d as Tool] });
-      next.convo = { ...s.convo, [id]: items };
-      return next;
-    }
-    case "session_notice": {
-      if (!sess || !str(d.text)) return next;
-      next.convo = { ...s.convo, [id]: [...convo, { kind: "note", text: str(d.text), at }] };
-      return next;
-    }
-    case "session_shell": {
-      if (!sess || !str(d.cmd) || (d.id && convo.some((i) => i.kind === "shell" && i.x.id === d.id))) return next;
-      const x: Shell = { id: str(d.id), cmd: str(d.cmd), dir: str(d.dir), lines: Array.isArray(d.lines) ? d.lines : [], code: Number(d.code) || 0, error: str(d.error) || undefined, took_ms: Number(d.took_ms) || 0, cut: d.cut === true };
-      next.convo = { ...s.convo, [id]: [...convo, { kind: "shell", x, at }] };
-      return next;
-    }
-    case "session_diff": {
-      if (!sess) return next;
-      next.diffs = { ...s.diffs, [id]: { stat: str(d.stat), patch: str(d.patch), truncated: !!d.truncated, at } };
-      return next;
-    }
-    case "decision_asked": {
-      const did = str(d.id);
-      if (!did) return next;
-      const sid = sessionOf(did, id);
-      const known = s.decisions.find((x) => x.id === did);
-      // /v1/state may seed an open decision before the replay reaches it: keep the seeded one
-      // (with the event's session) and still put its card in the conversation.
-      if (known) next.decisions = s.decisions.map((x) => (x.id === did && !x.session && sid ? { ...x, session: sid } : x));
-      else next.decisions = [...s.decisions, { id: did, session: sid, question: str(d.question), options: Array.isArray(d.options) && d.options.length ? d.options : ["yes", "no"], asked: str(d.asked) || at, multi: d.multi === true, other: d.other === true }];
-      const shown = (s.convo[sid] ?? []).some((i) => i.kind === "agent" && i.parts.some((p) => p.kind === "decision" && p.id === did));
-      if (sid && s.sessions[sid] && !shown) {
-        const { items, turn } = agentTurn(s.convo[sid] ?? [], at);
-        turn.parts.push({ kind: "decision", id: did });
-        next.convo = { ...s.convo, [sid]: items };
+      case "session_text": {
+        const t = str(d.text);
+        if (!sess || !t) return;
+        const parts = agentTurn(id).parts;
+        const p = parts[parts.length - 1];
+        if (p?.kind === "text") parts[parts.length - 1] = { kind: "text", text: p.text + t };
+        else parts.push({ kind: "text", text: t });
+        return;
       }
-      return next;
-    }
-    case "workflow_note": {
-      next.notes = [...s.notes, { at, workflow: str(d.workflow), title: str(d.title), text: str(d.text) }].slice(-20);
-      return next;
-    }
-    case "log": {
-      if (str(d.line)) next.log = [...s.log, str(d.line)].slice(-200);
-      return next;
-    }
-    case "decision_answered": {
-      const did = str(d.id);
-      next.decisions = s.decisions.map((x) => (x.id === did ? { ...x, answer: str(d.answer), by: str(d.by) } : x));
-      return next;
+      case "session_tool": {
+        if (!sess || !str(d.name)) return;
+        const parts = agentTurn(id).parts;
+        const p = parts[parts.length - 1];
+        if (p?.kind === "tools" && mine.has(p)) p.tools.push(d as Tool);
+        else {
+          const q: Part = { kind: "tools", tools: p?.kind === "tools" ? [...p.tools, d as Tool] : [d as Tool] };
+          mine.add(q);
+          if (p?.kind === "tools") parts[parts.length - 1] = q;
+          else parts.push(q);
+        }
+        return;
+      }
+      case "session_notice":
+        if (sess && str(d.text)) items(id).push({ kind: "note", text: str(d.text), at });
+        return;
+      case "session_shell": {
+        if (!sess || !str(d.cmd) || (d.id && (n.convo[id] ?? []).some((i) => i.kind === "shell" && i.x.id === d.id))) return;
+        const x: Shell = { id: str(d.id), cmd: str(d.cmd), dir: str(d.dir), lines: Array.isArray(d.lines) ? d.lines : [], code: Number(d.code) || 0, error: str(d.error) || undefined, took_ms: Number(d.took_ms) || 0, cut: d.cut === true };
+        items(id).push({ kind: "shell", x, at });
+        return;
+      }
+      case "session_diff":
+        if (sess) own("diffs")[id] = { stat: str(d.stat), patch: str(d.patch), truncated: !!d.truncated, at };
+        return;
+      case "decision_asked": {
+        const did = str(d.id);
+        if (!did) return;
+        const sid = sessionOf(did, id);
+        const known = decs().get(did);
+        const l = list("decisions");
+        // /v1/state may seed an open decision before the replay reaches it: keep the seeded one
+        // (with the event's session) and still put its card in the conversation.
+        if (known) for (const i of known) l[i] = !l[i].session && sid ? { ...l[i], session: sid } : l[i];
+        else {
+          decs().set(did, [l.length]);
+          l.push({ id: did, session: sid, question: str(d.question), options: Array.isArray(d.options) && d.options.length ? d.options : ["yes", "no"], asked: str(d.asked) || at, multi: d.multi === true, other: d.other === true });
+        }
+        const shown = (n.convo[sid] ?? []).some((i) => i.kind === "agent" && i.parts.some((p) => p.kind === "decision" && p.id === did));
+        if (sid && n.sessions[sid] && !shown) agentTurn(sid).parts.push({ kind: "decision", id: did });
+        return;
+      }
+      case "workflow_note":
+        list("notes").push({ at, workflow: str(d.workflow), title: str(d.title), text: str(d.text) });
+        return;
+      case "log":
+        if (str(d.line)) list("log").push(str(d.line));
+        return;
+      case "decision_answered": {
+        const did = str(d.id), l = list("decisions");
+        for (const i of decs().get(did) ?? []) l[i] = { ...l[i], answer: str(d.answer), by: str(d.by) };
+        return;
+      }
     }
   }
-  return next;
 }
+
 
 // seed adds the pending decisions /v1/state lists that the stream has not shown yet.
 export function seed(s: Store, pending: { id: string; question: string; options?: string[]; asked?: string; multi?: boolean; other?: boolean }[]): Store {
