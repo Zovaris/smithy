@@ -4,7 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s 0.14.1   # pinned
 #   curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s -- --update  # same, as an update
 #   ... | sh -s -- --no-skills   # binary only, skip `smithy skills install`
-# Installs the one shipped build (the harness build), then runs `smithy skills install`, which copies the
+# Installs the smithy binary, then runs `smithy skills install`, which copies the
 # skills into every agent it finds.
 # Downloads smithy-<os>-<arch>.tar.gz (smithy-windows-amd64.zip) from the GitHub release, checks it
 # against the release's checksums.txt and its build attestation (gh), and unpacks smithy, smithy-md,

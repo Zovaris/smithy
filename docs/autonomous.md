@@ -26,7 +26,7 @@ agents and the cost of each issue, a History tab of past days' work with PR, cos
 edits settings in place. Every setting is listed in
 [settings.md](settings.md).
 
-## Daemon (harness build)
+## Daemon
 
 The daemon also tends PRs: it watches the warden batch PRs (cards in `pr_open` or `ready`) and the
 PRs chat sessions opened, every 2 minutes. Red CI, a conflict or open review threads start one tend
@@ -34,7 +34,7 @@ session (two tries per action, then `needs-you`). It never merges; merging stays
 `/tend` in the TUI and `GET /v1/tend` show every watched PR; `tend.daemon` (`off`, `watch`, `fix`)
 sets how far it goes.
 
-In the harness build, the serve loop runs inside `smithy daemon`, which also serves a local API
+The serve loop runs inside `smithy daemon`, which also serves a local API
 and writes every event to `~/.smithy/smithy.db`. `smithy auto serve` starts it in the foreground
 (same flags, same view) or, when one already runs, attaches and prints its events.
 
@@ -183,7 +183,7 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   decisions, agents, the board and the Bench screen (`smithy bench` runs and comparisons) in the
   browser.
 
-## Built-in tracker (harness build)
+## Built-in tracker
 
 `smithy board` keeps tasks in `~/.smithy/smithy.db`; `auto.sources board` makes the watcher
 read it like any source (the `auto` label and filters apply). A task is new work while it is
@@ -206,7 +206,7 @@ pushed back. A board task linked to Linear refuses local edits to the fields Lin
 
 ### Tools for the agents (smithy mcp)
 
-In the harness build, `smithy agent` gives every driven CLI a `smithy` MCP server through its
+`smithy agent` gives every driven CLI a `smithy` MCP server through its
 own per-run config (never your global one): `search` over the working folder, `board_list`,
 `board_show`, `board_claim` and `board_set`, `secret_call` to call an API with a key you bound
 with `smithy auth bind` (the agent never sees the key; writes follow the bind's methods and asks),
@@ -217,7 +217,7 @@ bus above). It also gets the memory tools below. `--readonly` runs get search, b
 
 ### Memory
 
-Memory mode (harness build, [ADR 0017](adr/0017-memory-mode-for-facts-and-preferences.md)) keeps
+Memory mode ([ADR 0017](adr/0017-memory-mode-for-facts-and-preferences.md)) keeps
 short facts and preferences that every agent smithy launches shares: claude, codex, opencode, pi
 and the API loop. Repo rules still belong in repo docs (ADR 0005).
 
@@ -245,7 +245,7 @@ smithy config set notify.telegram.chat <id>
 smithy notify test
 ```
 
-For the harness build's Telegram connector the chat must be a supergroup with topics on and the
+For the Telegram connector the chat must be a supergroup with topics on and the
 bot an admin with the Manage Topics right; a bot that is not an admin needs privacy mode off
 (BotFather `/setprivacy`) to hear topic replies and `idea:` messages.
 

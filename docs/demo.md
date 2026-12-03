@@ -29,7 +29,7 @@ the same session shown at 390 px.
 
 ## Record it yourself
 
-Needs a harness build's toolchain (Go, Node), [vhs](https://github.com/charmbracelet/vhs) and a
+Needs the build toolchain (Go, Node), [vhs](https://github.com/charmbracelet/vhs) and a
 Chromium: `npx playwright install chromium` in `web/`, or point `DEMO_CHROME` at an installed one.
 
 ```bash
