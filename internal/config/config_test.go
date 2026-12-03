@@ -131,23 +131,6 @@ func TestEffectiveBrokenFileReported(t *testing.T) {
 	}
 }
 
-func TestLegacyRepoFile(t *testing.T) {
-	e := setup(t)
-	gitInit(t, e.repo)
-	old := filepath.Join(e.repo, ".agents", "config.json")
-	write(t, old, `{"warden":{"max":9}}`)
-	if got, _ := filepath.EvalSymlinks(RepoFile()); got != mustEval(t, old) {
-		t.Fatalf("RepoFile = %q", got)
-	}
-	if v, src, _ := Effective("warden.max"); v != "9" || src != "repo" {
-		t.Fatalf("%q %q", v, src)
-	}
-	write(t, filepath.Join(e.repo, ".smithy", "config.json"), `{"warden":{"max":2}}`)
-	if v, _, _ := Effective("warden.max"); v != "2" {
-		t.Fatalf("new file should win, got %q", v)
-	}
-}
-
 func mustEval(t *testing.T, p string) string {
 	t.Helper()
 	r, err := filepath.EvalSymlinks(p)
@@ -315,23 +298,6 @@ func TestMainSetRepo(t *testing.T) {
 	}
 	if v, src, _ := Effective("warden.max"); v != "8" || src != "repo" {
 		t.Fatalf("%q %q", v, src)
-	}
-}
-
-func TestMainSetRepoLegacyRedirect(t *testing.T) {
-	e := setup(t)
-	gitInit(t, e.repo)
-	old := filepath.Join(e.repo, ".agents", "config.json")
-	write(t, old, `{"warden":{"max":9}}`)
-	_, _, code := capture(t, func() int { return Main([]string{"set", "--repo", "warden.cleanup", "ask"}) })
-	if code != 0 {
-		t.Fatal(code)
-	}
-	if got, _ := readKey(filepath.Join(e.repo, ".smithy", "config.json"), "warden.cleanup"); got != "ask" {
-		t.Fatalf("got %q", got)
-	}
-	if b, _ := os.ReadFile(old); strings.Contains(string(b), "cleanup") {
-		t.Fatal("legacy file must not be written")
 	}
 }
 

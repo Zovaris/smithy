@@ -5,7 +5,6 @@ import (
 	"math"
 	"net"
 	"net/url"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -192,9 +191,6 @@ func scopeFile(repo bool) (string, error) {
 	file := RepoFile()
 	if file == "" {
 		return "", fmt.Errorf("not in a git repo")
-	}
-	if strings.HasSuffix(file, filepath.Join(".agents", "config.json")) {
-		file = filepath.Join(filepath.Dir(filepath.Dir(file)), ".smithy", "config.json")
 	}
 	return file, nil
 }

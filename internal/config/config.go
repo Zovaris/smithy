@@ -142,8 +142,7 @@ func UserFile() string {
 }
 
 // RepoFile is this repo's settings file ("" outside a repo). In a linked worktree it is the main
-// checkout's, unless the worktree tracks its own, so one setting holds for every worktree. Before 0.8 it was
-// .agents/config.json, still read until someone moves it.
+// checkout's, unless the worktree tracks its own, so one setting holds for every worktree.
 func RepoFile() string {
 	cwd, _ := os.Getwd()
 	top := ghx.RepoRoot(cwd)
@@ -159,15 +158,8 @@ func RepoFile() string {
 			}
 		}
 	}
-	if _, err := os.Stat(f); err != nil {
-		if old := filepath.Join(top, ".agents", "config.json"); exists(old) {
-			return old
-		}
-	}
 	return f
 }
-
-func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 // loadFile reads a settings file; a missing or empty file is an empty object, and one that
 // exists but isn't a JSON object is an error naming the file, so it is never taken as unset.
