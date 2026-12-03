@@ -15,7 +15,7 @@ The same items, in the same order and groups, on both surfaces.
 | Work | Board | Board page | `/board` | the task files by status |
 | Watch | Usage | Usage page | `/usage` | tokens, cost, lifetime stats; agents not set up, with the command that sets each up |
 | Watch | Bench | Bench page | `/bench` (opens the web page) | the agent bench and its runs |
-| Automate | Automations | Workflows page for now | `/automations` (opens `/workflows` for now) | workflows and cron |
+| Automate | Automations | Automations page (Workflows and Cron tabs) | `/automations` (Automations panel: workflows and cron tabs) | workflows and cron |
 | Automate | Memory | Memory page | `/memory` | what agents remember about you and the project |
 | Configure | Settings | Settings page | `/settings` (`/config`) | every setting; the build version (About) |
 

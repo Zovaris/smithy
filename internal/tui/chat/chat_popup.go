@@ -59,7 +59,7 @@ var slashCommands = []slashCommand{
 	{"links", "[TK-123|#12|PR url]", "this session's PRs and issues, live; with a ref, link it"},
 	{"decisions", "", "what waits on you: answer each question and approval in turn"},
 	{"bench", "", "the agent bench, in the web UI"},
-	{"automations", "", "workflows and cron; for now it opens /workflows"},
+	{"automations", "", "workflows and cron"},
 	{"workflows", "", "workflows: run, watch a run live, steps, history, edit"},
 	{"cron", "", "cron: a workflow or a prompt on time or on an event; templates, run now, pause, history"},
 	{"schedules", "", "old name of /cron"},
