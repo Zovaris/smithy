@@ -81,7 +81,7 @@ export default function Sessions() {
           <Button size="sm" disabled={!res?.next_cursor} onClick={() => res?.next_cursor && setPg(nextPage(pg, res.next_cursor))}>Next</Button>
         </nav>
       )}
-      <Work />
+      {res && <Work />}
       {!!l.auto.sessions.length && (
         <div>
           <SectionHeader as="h3" title="Background runs" />
