@@ -111,7 +111,8 @@ type chatView struct {
 	held     []string // notes shown once the history replay reaches heldTo
 	heldTo   int64
 	sessions []chatSession
-	list     *listMemo // listed()'s cache, shared by the model's copies
+	list     *listMemo  // listed()'s cache, shared by the model's copies
+	sidx     *sessIndex // sessionAt's id index, shared by the model's copies
 	// decide posts an answer to /v1/decisions and returns a chatDecidedMsg.
 	decide func(id, answer string) tea.Cmd
 

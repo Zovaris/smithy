@@ -431,27 +431,25 @@ func (m *chatView) clearModelContext(id string) {
 func (m *chatView) meta(id string, s api.Session) {
 	m.list.drop()
 	m.track(id, s.Status)
-	for i := range m.sessions {
-		if m.sessions[i].id == id {
-			if m.sessions[i].model != s.Model {
-				m.clearModelContext(id)
-			}
-			m.sessions[i].title, m.sessions[i].agent, m.sessions[i].model, m.sessions[i].effort = s.Title, s.Agent, s.Model, s.Effort
-			if s.Dir != "" {
-				m.sessions[i].dir = s.Dir
-			}
-			m.sessions[i].prs = s.PRs
-			m.sessions[i].archived = s.Archived
-			if s.Parent != "" {
-				m.sessions[i].parent = s.Parent
-			}
-			m.sessions[i].goal, m.sessions[i].goalState = s.Goal, s.GoalState
-			if !s.Created.IsZero() {
-				m.sessions[i].since = s.Created
-			}
-			if !s.Active.IsZero() {
-				m.sessions[i].active = s.Active
-			}
+	if i := m.sessionAt(id); i >= 0 {
+		if m.sessions[i].model != s.Model {
+			m.clearModelContext(id)
+		}
+		m.sessions[i].title, m.sessions[i].agent, m.sessions[i].model, m.sessions[i].effort = s.Title, s.Agent, s.Model, s.Effort
+		if s.Dir != "" {
+			m.sessions[i].dir = s.Dir
+		}
+		m.sessions[i].prs = s.PRs
+		m.sessions[i].archived = s.Archived
+		if s.Parent != "" {
+			m.sessions[i].parent = s.Parent
+		}
+		m.sessions[i].goal, m.sessions[i].goalState = s.Goal, s.GoalState
+		if !s.Created.IsZero() {
+			m.sessions[i].since = s.Created
+		}
+		if !s.Active.IsZero() {
+			m.sessions[i].active = s.Active
 		}
 	}
 }
@@ -463,10 +461,8 @@ func (m *chatView) touch(id string) {
 	if at.IsZero() {
 		at = time.Now()
 	}
-	for i := range m.sessions {
-		if m.sessions[i].id == id && at.After(m.sessions[i].active) {
-			m.sessions[i].active = at
-		}
+	if i := m.sessionAt(id); i >= 0 && at.After(m.sessions[i].active) {
+		m.sessions[i].active = at
 	}
 }
 

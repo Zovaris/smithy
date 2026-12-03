@@ -164,35 +164,35 @@ func (m *chatView) track(id, kind string) {
 	case daemon.KindAsked, daemon.StatusNeedsYou:
 		state = "waiting"
 	}
-	for i := range m.sessions {
-		if s := &m.sessions[i]; s.id == id {
-			if state == "running" && s.state != "running" {
-				s.turn = time.Now()
-				delete(m.streamed, id)
-			}
-			if state == "done" && s.state == "running" && !s.turn.IsZero() && m.answered(id) {
-				agent, model := s.agent, s.model
-				if agent == "" && m.setupSt != nil {
-					agent, model = m.setupSt.Default.Agent, m.setupSt.Default.Model
-				}
-				foot := turnFooter(agent, model, time.Since(s.turn).Round(100*time.Millisecond), m.tokRate(id), " "+m.th.G.Dot+" ")
-				prev := m.convs[id]
-				if id == m.current {
-					prev = m.msgs
-				}
-				for j := len(prev) - 1; j >= 0; j-- {
-					if prev[j].who == "you" {
-						prev[j].lines = nil
-						break
-					}
-				}
-				m.into(id, chatMsg{who: "daemon", kind: "foot", text: foot})
-			}
-			s.kind, s.state = kind, state
-			return
+	if i := m.sessionAt(id); i >= 0 {
+		s := &m.sessions[i]
+		if state == "running" && s.state != "running" {
+			s.turn = time.Now()
+			delete(m.streamed, id)
 		}
+		if state == "done" && s.state == "running" && !s.turn.IsZero() && m.answered(id) {
+			agent, model := s.agent, s.model
+			if agent == "" && m.setupSt != nil {
+				agent, model = m.setupSt.Default.Agent, m.setupSt.Default.Model
+			}
+			foot := turnFooter(agent, model, time.Since(s.turn).Round(100*time.Millisecond), m.tokRate(id), " "+m.th.G.Dot+" ")
+			prev := m.convs[id]
+			if id == m.current {
+				prev = m.msgs
+			}
+			for j := len(prev) - 1; j >= 0; j-- {
+				if prev[j].who == "you" {
+					prev[j].lines = nil
+					break
+				}
+			}
+			m.into(id, chatMsg{who: "daemon", kind: "foot", text: foot})
+		}
+		s.kind, s.state = kind, state
+		return
 	}
 	m.sessions = append(m.sessions, chatSession{id: id, kind: kind, state: state, since: time.Now(), turn: time.Now()})
+	m.sidx.added(m.sessions)
 }
 
 // setPending replaces the decisions waiting on the user, keeping one per id in arrival order.
