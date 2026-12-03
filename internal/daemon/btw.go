@@ -72,15 +72,22 @@ func btwChain(s Session) []roles.Entry {
 	var out []roles.Entry
 	for _, e := range roles.Chain("btw", roleSource) {
 		if e.Agent == roles.Session {
-			a, m := btwPick(roles.Session, s.Agent, s.Model)
-			if s.Provider != "" {
-				a = s.Provider
-			}
-			e = roles.Entry{Agent: a, Model: m}
+			e = onProvider(s)(btwPick(roles.Session, s.Agent, s.Model))
 		}
 		out = append(out, e)
 	}
 	return out
+}
+
+// onProvider makes the entry for an agent and model, run through the session's provider when it
+// has one.
+func onProvider(s Session) func(agent, model string) roles.Entry {
+	return func(agent, model string) roles.Entry {
+		if s.Provider != "" {
+			agent = s.Provider
+		}
+		return roles.Entry{Agent: agent, Model: model}
+	}
 }
 
 // btwPick is the agent and model a side question runs on from the btw.model setting: session (or
