@@ -63,6 +63,32 @@ describe("live socket", () => {
     expect(last().sent[0].params).toEqual({ topics: ["events"], since: { events: 7 }, epoch: "e1" });
   });
 
+  it("retries a lost connection every 2s at most, so it is live again soon after a daemon restart", () => {
+    connect("ws://x/v1/live", { WS });
+    last().open();
+    last().close();
+    for (let i = 0; i < 8; i++) {
+      const n = Fake.all.length;
+      vi.advanceTimersByTime(2000);
+      expect(Fake.all.length).toBe(n + 1);
+      last().close();
+    }
+  });
+
+  it("says when a subscribe's backlog has all arrived (its reply comes after the batches)", async () => {
+    const synced = vi.fn();
+    const s = connect("ws://x/v1/live", { WS, onSynced: synced });
+    s.on("events", () => {});
+    last().open();
+    last().push({ topic: "events", method: "batch", seq: 200, data: [] });
+    await Promise.resolve();
+    expect(synced).not.toHaveBeenCalled();
+    last().reply({ seq: { events: 200 } });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(synced).toHaveBeenCalledTimes(1);
+  });
+
   it("resolves and rejects typed calls", async () => {
     const s = connect("ws://x/v1/live", { WS });
     last().open();

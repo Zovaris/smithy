@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Control size check (web/scripts/sizes.mjs): every route of the web UI at 1440 and 390 wide, on a
+# throwaway SMITHY_HOME and `smithy daemon --demo` with one project and a few sessions. Every
+# visible control must be 32px tall.
+# Needs the web build (internal/web/dist/app) and Playwright's chromium (npx playwright install
+# chromium in web/); without them it skips with a note, unless SMITHY_REQUIRE_SIZES=1 (CI).
+# DEMO_CHROME=<browser path> uses an installed browser instead of Playwright's chromium.
+set -uo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+skip() {
+  [ -n "${SMITHY_REQUIRE_SIZES:-}" ] && { echo "FAIL: control size check cannot run: $*" >&2; exit 1; }
+  echo "note: control size check skipped: $*" >&2
+  exit 0
+}
+[ -f "$root/internal/web/dist/app/index.html" ] || skip "no web build (cd web && npm run build)"
+[ -d "$root/web/node_modules/playwright" ] || skip "no web/node_modules (cd web && npm ci)"
+if [ -z "${DEMO_CHROME:-}" ]; then
+  (cd "$root/web" && node -e 'const fs=require("fs");process.exit(fs.existsSync(require("playwright").chromium.executablePath())?0:1)') ||
+    skip "no Playwright chromium (cd web && npx playwright install chromium)"
+fi
+work="$(mktemp -d)"
+trap '"$work/bin/smithy" stop >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+mkdir -p "$work/bin" "$work/home" "$work/repo"
+go build -tags harness -o "$work/bin/smithy" "$root/cmd/smithy" || exit 1
+# A stand-in claude so the demo daemon has one agent ready; --demo never runs it.
+printf '#!/bin/sh\necho "claude 2.0.0 (stand-in)"\n' >"$work/bin/claude" && chmod +x "$work/bin/claude"
+export SMITHY_HOME="$work/home" PATH="$work/bin:$PATH"
+port="${SIZES_PORT:-7598}"
+smithy daemon --bg --demo --port "$port" --idle-exit 10m >/dev/null || exit 1
+url="$(smithy web </dev/null)"
+token="${url##*token=}"
+api() { curl -fsS -H "Authorization: Bearer $token" -H "Content-Type: application/json" -X "$1" "http://127.0.0.1:$port$2" -d "$3"; }
+repo="$(cd "$work/repo" && pwd -P)"
+api PUT /v1/setup/default '{"agent":"claude"}' >/dev/null || exit 1
+api POST /v1/projects "{\"dir\":\"$repo\"}" >/dev/null || exit 1
+for i in 1 2 3; do
+  id="$(api POST /v1/sessions "{\"agent\":\"claude\",\"dir\":\"$repo\",\"message\":\"size check session $i\"}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
+  [ "$i" = 1 ] || api POST "/v1/sessions/$id/stop" '{}' >/dev/null
+done
+(cd "$root/web" && node scripts/sizes.mjs "$url" ${SIZES_SHOTS:+"$SIZES_SHOTS"})

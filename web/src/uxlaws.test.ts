@@ -33,7 +33,7 @@ describe("palette decisions", () => {
 
 describe("Fitts targets", () => {
   it("the composer's send and stop are at least 32px", () => {
-    expect(src("./app.css")).toContain(".row .sph-icon-button.send { width: 32px; height: 32px; }");
+    expect(src("./app.css")).toMatch(/:root:root :is\(\.sph-icon-button[^)]*\) \{ width: var\(--control-h\)/);
   });
   it("one Stop per session view: the composer's, not a second one in the header", () => {
     expect(src("./main.tsx")).not.toContain(">Stop<Kbd");
@@ -59,10 +59,10 @@ describe("feedback after an action is a toast, never content pushed above the pa
 });
 
 describe("usage page", () => {
-  it("leads with usage once an agent is set up; the missing list goes last", () => {
+  it("is usage only: spend and cap, stats, lifetime; no session or agent lists", () => {
     const t = src("./screens/agents.tsx");
-    expect(t).toContain("plural(g.clis.length + g.apis.length");
-    expect(t).toMatch(/const ready = g\.clis\.length \+ g\.apis\.length > 0/);
+    expect(t.indexOf("<Spend />")).toBeLessThan(t.indexOf('title="Stats"'));
+    expect(t).not.toContain("groupAgents");
   });
 });
 

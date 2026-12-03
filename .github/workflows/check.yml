@@ -179,6 +179,18 @@ jobs:
           bun check
           npm run lint
           npm run build
+      - uses: actions/setup-go@v7
+        if: steps.changes.outputs.web == 'true'
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Control size check (every route at 1440 and 390, every control 32px)
+        if: steps.changes.outputs.web == 'true'
+        env:
+          SMITHY_REQUIRE_SIZES: "1"
+        run: |
+          (cd web && npx playwright install --with-deps chromium)
+          bash tests/web/run.sh
   build:
     # every release target in one job; the Go build cache is shared across targets
     if: github.event_name == 'push' || (github.base_ref == 'main' && github.event.pull_request.draft != true)

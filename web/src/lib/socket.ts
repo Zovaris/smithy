@@ -15,7 +15,7 @@ export type Socket = {
 // last is the newest connection, for lazy chunks that add a topic to it (/btw).
 export let last: Socket | undefined;
 
-export function connect(url: string, o: { onState?: (up: boolean) => void; onDown?: () => void; tries?: number; WS?: typeof WebSocket } = {}): Socket {
+export function connect(url: string, o: { onState?: (up: boolean) => void; onDown?: () => void; onSynced?: () => void; tries?: number; WS?: typeof WebSocket } = {}): Socket {
   const WS = o.WS ?? WebSocket;
   const subs = new Map<string, Set<(m: Push) => void>>();
   const seq: Record<string, number> = {};
@@ -25,6 +25,7 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
   let epoch = "";
   let fails = 0;
   let closed = false;
+  let was = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const send = (method: string, params: unknown) =>
@@ -40,10 +41,11 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
     const s = (ws = new WS(url));
     let up = false;
     s.onopen = () => {
-      up = true;
+      up = was = true;
       fails = 0;
       o.onState?.(true);
-      subscribe([...subs.keys()]);
+      // The subscribe reply comes after its backlog batches: from then on everything is live.
+      Promise.resolve(subscribe([...subs.keys()])).then(() => o.onSynced?.());
     };
     s.onmessage = (e) => {
       const m = JSON.parse(e.data as string) as LiveMsg;
@@ -65,7 +67,8 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
       if (closed) return;
       if (up) o.onState?.(false);
       else if (++fails === (o.tries ?? 3)) o.onDown?.();
-      const d = Math.min(10000, 500 * 2 ** Math.min(fails, 5));
+      // Once it has been up, the daemon is likely restarting: retry every 2s at most, not 10s.
+      const d = Math.min(was ? 2000 : 10000, 500 * 2 ** Math.min(fails, 5));
       timer = setTimeout(open, d / 2 + Math.random() * (d / 2));
     };
   };

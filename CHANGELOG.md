@@ -47,6 +47,12 @@ part above `### Details`.
 
 ### Fixed
 
+- Web: every button, field, select, tab, segment, chip and copy button is the same 32px height on every page (one `--control-h` token; Sephiro's sizes pinned to it). A check that opens every page at desktop and phone width fails CI when a control is any other height.
+- Web: a new Sessions page (Work > Sessions, `#/sessions`) lists every session with status, agent and project filters, search and 50 to a page; a session still opens at `#/s/<id>`. Usage now shows only spend, tokens and charts.
+- Web sidebar: hovering a session keeps its project and age; the archive button sits beside the text instead of over it.
+- Web Settings: group headings read as labels, not links; picking a section no longer scrolls the page to the top, and the section list stays in place with Doctor in reach.
+- Web: today's spend on New session has its own spot beside Options, and a dropped live connection that comes back within 1.5s no longer flashes "reconnecting"; after a daemon restart the page reconnects within 2s.
+
 - Opening `/config` right after the daemon restarted no longer shows "reading settings failed: Get http://127.0.0.1…": reads wait for the daemon to come back for a few seconds.
 - Tabs in `/config` and Automations keep a visible gap in every terminal palette, and the focused setting shows its value once instead of chips and `‹ value ›` together.
 - The TUI chat no longer stalls when the daemon holds thousands of sessions.
@@ -110,6 +116,8 @@ part above `### Details`.
 
 ### Details
 
+- Control size check: `tests/web/run.sh` (part of `tests/run.sh`, skipped without the web build or Playwright's chromium; required in CI's web job) runs `web/scripts/sizes.mjs` on a demo daemon: every route at 1440 and 390, the palette, the /btw pane, the automation drawer and each settings section; the allowlist is commented in the script.
+- The web Sessions page reads `GET /v1/sessions?limit=50&cursor=…` (the daemon filters and pages; Previous keeps the cursors seen) and reads again when a session starts or changes.
 - The binary no longer embeds a `.gz` copy of each web file: the daemon gzips a file that has a `.br` variant on its first gzip request and keeps it in memory (same headers, ETag per encoding and `Vary`). The release binary is about 0.23 MB smaller.
 - `GET /v1/sessions?limit=&cursor=&status=&agent=&project=&q=` pages the session list (newest first, at most 500 a page) with `next_cursor` and `total`; `status=archived` lists archived ones. Without `limit` or `cursor` the endpoint answers as before.
 - `api.Client` retries a GET whose connection failed (refused, reset, EOF) with waits from 125ms doubling to 2s; writes are never retried.

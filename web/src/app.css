@@ -13,7 +13,7 @@ body {
 }
 /* One content width: chat, new session and every page, the Board included, share --w-content;
    chat prose and your messages stay at a readable 76ch inside it (code and tools use the full width). */
-:root { --w-content: 1280px; }
+:root { --w-content: 1280px; --control-h: 32px; --sph-control-height-sm: var(--control-h); --sph-control-height-md: var(--control-h); --sph-control-height-lg: var(--control-h); }
 h1, h2, h3, h4, p, pre, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -46,9 +46,22 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .side, .rail { display: none; }
 .top { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: env(safe-area-inset-top) 8px 0 4px; border-bottom: 1px solid var(--t-line); }
 .top h1 { font-size: 14px; font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Toolbar buttons at the shell's one control height: sm is 32px × .875 = 28px; fields keep Sephiro's 32px sm. */
-.sph-button[data-size="sm"], .sph-icon-button[data-size="sm"] { --sph-control-density: .875; }
-.msel .sph-button.refresh { height: 32px; flex: none; }
+/* One control height. Every button (each variant and size, icon buttons square), field, select,
+   combobox, tab, segment, chip and keycap button is --control-h tall; scripts/sizes.mjs checks
+   every route; --control-h is set on :root above. Sephiro's sm/md/lg differ (28 to 40px), so they are pinned here, once; the
+   :root:root prefix outranks Sephiro's [data-size] rules and its lazily loaded chunks. */
+:root:root :is(.sph-button, .sph-icon-button, .sph-input, .sph-select__trigger, .sph-search-field, .sph-tabs__tab, .sph-segmented-control__option,
+  .sph-drawer__close, .sph-spring-toast__action, .sph-spring-toast__close, .sph-palette__input, button.sph-kbd, .sph-filter-menu__trigger) {
+  --sph-control-density: 1; height: var(--control-h); min-height: var(--control-h); max-height: var(--control-h);
+}
+:root:root :is(.sph-icon-button, .sph-drawer__close, .sph-spring-toast__close) { width: var(--control-h); min-width: var(--control-h); }
+:root:root .sph-combobox__control { block-size: var(--control-h); min-block-size: var(--control-h); padding-block: 0; }
+/* A multi-select keeps one line: its chips scroll sideways instead of growing the field. */
+:root:root .sph-combobox__chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+:root:root .sph-combobox__chip { flex: none; }
+/* A segmented control's segments are the controls: no padding or border around them. */
+:root:root .sph-segmented-control { height: var(--control-h); padding: 0; border: 0; box-shadow: inset 0 0 0 1px var(--sph-border); }
+.msel .sph-button.refresh { flex: none; }
 .model { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 12px 12px; }
 .sph-button.delta { gap: 6px; font: 500 12px var(--sph-font-mono); padding: 0 8px; flex: none; }
 .sph-button__label { gap: inherit; }
@@ -106,10 +119,12 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .composer textarea { display: block; width: 100%; border: 0; background: none; resize: none; outline: none; padding: 4px 8px; min-height: 28px; max-height: 40dvh; line-height: 1.5; font-size: 16px; }
 .composer textarea::placeholder { color: var(--t-text-3); }
 .hints { display: none; gap: 6px; align-items: center; color: var(--t-text-3); font-size: 12px; }
+/* A key hint beside the composer's buttons reads as text, not as one more control. */
+.hints .sph-kbd { height: auto; min-width: 0; width: auto; padding: 0; border: 0; background: none; color: inherit; font-size: 12px; }
 .composer .row { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .composer .sph-notice { margin-top: 6px; }
 .cmts { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; }
-.pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 0; font-size: 13px; color: var(--t-text-2); transition: background-color .15s; white-space: nowrap; min-width: 0; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: var(--control-h); padding: 0 8px; border-radius: 0; font-size: 13px; color: var(--t-text-2); transition: background-color .15s; white-space: nowrap; min-width: 0; }
 .pill:hover, .pill[aria-expanded="true"] { background: var(--t-raised); }
 .pill .hide-s { display: none; }
 .pill[aria-haspopup="listbox"] .hide-s { display: inline; }
@@ -125,7 +140,7 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .side-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 16px -12px 0; padding: 0 12px 12px; }
 .brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 0 0 10px; font-weight: 600; font-size: 14px; }
 .mark { width: 20px; height: 20px; color: var(--t-ember); flex: none; }
-.newbtn { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 10px 0 12px; margin-top: 12px; border: 1px solid var(--t-line-strong); background: var(--t-card); font-weight: 500; font-size: 14px; text-decoration: none; transition: background-color .15s; }
+.newbtn { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--control-h); padding: 0 8px 0 10px; margin-top: 12px; border: 1px solid var(--t-line-strong); background: var(--t-card); font-weight: 500; font-size: 14px; text-decoration: none; transition: background-color .15s; }
 .newbtn:hover { background: var(--t-raised); }
 .newbtn .sph-kbd { margin-left: auto; }
 .grp { margin-top: 0; }
@@ -194,7 +209,7 @@ button.row2 { width: 100%; text-align: left; }
 /* top meta bar (laptop and wider) */
 .meta-bar { display: none; }
 .meta-bar h1 { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.tag { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--t-line); background: var(--t-card); font-size: 12px; color: var(--t-text-2); min-width: 0; max-width: 100%; }
+.tag { display: inline-flex; align-items: center; gap: 6px; padding: 0; font-size: 12px; color: var(--t-text-2); min-width: 0; max-width: 100%; }
 .tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag .i, .tag .sph-icon { width: 14px; height: 14px; color: var(--t-text-3); }
 
@@ -206,15 +221,21 @@ button.row2 { width: 100%; text-align: left; }
 .ns-compose .composer-wrap { padding: 0; }
 .ns-compose .menu { bottom: auto; top: calc(100% + 6px); left: 0; right: 0; }
 .ns-opts { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: -12px; }
+/* Today's spend has its own cell beside Options: nothing (the full-width trigger, its hover or focus
+   ring, the summary chip) sits under it. */
 .ns-opts .sph-collapsible { grid-area: 1 / 1 / 2 / 3; min-width: 0; }
-.ns-opts .spend { grid-area: 2 / 1 / 3 / 3; padding-left: 20px; white-space: nowrap; }
+.ns-opts .spend { grid-area: 2 / 1 / 3 / 3; padding-left: 20px; white-space: nowrap; background: none; }
 @media (min-width: 720px) {
-  .ns-opts .spend { grid-area: 1 / 2; padding-left: 0; line-height: 32px; }
-  .ns-opts:has(.spend) .ns-sum { max-width: calc(100% - 9.5rem); }
+  .ns-opts { column-gap: 16px; }
+  .ns-opts .sph-collapsible { grid-area: 1 / 1 / 2 / 2; }
+  .ns-opts .spend { grid-area: 1 / 2; padding-left: 0; line-height: var(--control-h); }
 }
 .ns-opts .sph-collapsible[data-state=open] .sph-collapsible__inner { overflow: visible; }
 .ns-sum { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .ns-sum > .t3 { flex: none; }
+/* Options leads the row so it never moves while the summary beside it fills in. */
+.ns-toggle { width: 5.5em; }
+.ns-recent-wait { height: 242px; }
 .ns-sum .pill { min-width: 0; max-width: 100%; }
 .ns-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ns-body { display: flex; flex-direction: column; gap: 20px; padding: 12px 0 4px; }
@@ -281,8 +302,8 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .gate { max-width: 520px; margin: 20dvh auto 0; padding: 0 16px; }
 .gate .sph-empty-state { padding-block: 16px; }
 .gate .sph-empty-state__icon { display: none; }
-.grp h4 .sph-button.lnk { height: 20px; padding: 0 6px; font-size: 12px; }
-.row .sph-icon-button.send { width: 32px; height: 32px; }
+.grp h4 .sph-button.lnk { padding: 0 6px; font-size: 12px; }
+
 .sph-button.pill { gap: 6px; padding: 0 8px; font-size: 13px; font-weight: 400; min-width: 0; }
 
 @media (min-width: 720px) {
@@ -354,14 +375,15 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 
 .sessrow { position: relative; }
 .sessrow + .sessrow { margin-top: 2px; }
-/* Archive: a small icon button over the row's right edge, shown on hover or keyboard focus; in the
-   compact layout it takes the age's place (the age hides, nothing moves). Always shown on touch. */
+/* Archive: a 32px icon button at the row's right edge, shown on hover or keyboard focus. It never
+   covers text: the row gives it room (title and project · age truncate) while it shows; both lines
+   stay. Always shown on touch, where the room is always kept. */
 /* Overrides of Sephiro classes carry an extra class: a lazy screen loads the same Sephiro CSS again, later. */
-.sessrow .arch { position: absolute; right: 6px; bottom: 7px; width: 22px; height: 22px; color: var(--t-text-3); opacity: 0; }
+.sessrow .arch { position: absolute; right: 4px; top: 50%; translate: 0 -50%; color: var(--t-text-3); opacity: 0; transition: opacity var(--sph-motion-fast) var(--sph-ease-standard); }
 .sessrow .arch:hover { background: var(--t-raised); color: var(--t-text); }
 .sessrow:hover .arch, .sessrow:focus-within .arch { opacity: 1; }
-.compact .sessrow:hover .age, .compact .sessrow:focus-within .age { visibility: hidden; }
-@media (hover: none) { .sessrow .arch { opacity: 1; } .compact .sessrow .age { visibility: hidden; } }
+.sessrow:hover .sess, .sessrow:focus-within .sess { padding-right: 40px; }
+@media (hover: none) { .sessrow .arch { opacity: 1; } .sessrow .sess { padding-right: 40px; } }
 
 /* View transitions on navigation: only the main column moves: the old page fades out and up 6px in
    100ms, the new one rises 10px and fades in over 200ms after 40ms (ease-out), 240ms in all.

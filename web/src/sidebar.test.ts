@@ -38,10 +38,11 @@ describe("header", () => {
     expect(main).toContain('<span class="t3">changes</span>');
     expect(app).toContain('.pill[aria-haspopup="listbox"] .hide-s { display: inline; }');
   });
-  it("Usage lists the agents not set up first; Tend says what its mode does", () => {
+  it("Usage shows only usage (the sessions list is its own page); Tend says what its mode does", () => {
     const usage = readFileSync(new URL("./screens/agents.tsx", import.meta.url), "utf8");
-    expect(usage.indexOf('title="Not set up"')).toBeGreaterThan(-1);
-    expect(usage.indexOf('title="Not set up"')).toBeLessThan(usage.indexOf('title="Stats"'));
+    expect(usage).toContain('title="Stats"');
+    expect(usage).toContain("<Spend />");
+    for (const gone of ['title="Sessions"', "<Work />", 'title="Not set up"', "CLIs set up"]) expect(usage).not.toContain(gone);
     const panel = readFileSync(new URL("./components/panel.tsx", import.meta.url), "utf8");
     expect(panel).toContain('class="hint tend-mode">{MODES.find((m) => m.id === l.mode)?.title}');
   });
@@ -85,9 +86,10 @@ describe("archive button", () => {
     expect(list).toContain('title={s.archived ? "Unarchive" : "Archive"}');
     expect(list).toContain('label={(s.archived ? "Unarchive " : "Archive ") + s.title}');
   });
-  it("shows on hover or focus in place of the age, always on touch", () => {
+  it("shows on hover or focus beside the text, never over it, always on touch", () => {
     expect(app).toMatch(/\.sessrow:hover \.arch, \.sessrow:focus-within \.arch \{[^}]*opacity: 1/);
-    expect(app).toMatch(/\.compact \.sessrow:hover \.age, \.compact \.sessrow:focus-within \.age \{ visibility: hidden; \}/);
+    expect(app).not.toMatch(/\.sessrow:hover \.age[^{]*\{[^}]*(visibility: hidden|display: none)/);
+    expect(app).toMatch(/\.sessrow:hover \.sess, \.sessrow:focus-within \.sess \{ padding-right: 40px; \}/);
     expect(app).toMatch(/@media \(hover: none\) \{[^}]*\.sessrow \.arch \{[^}]*opacity: 1/);
     expect(rule(".sessrow .arch:hover")).toContain("var(--t-raised)");
   });

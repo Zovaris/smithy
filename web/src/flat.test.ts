@@ -18,21 +18,17 @@ describe("flat design", () => {
     const radii = [...app.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim());
     expect(radii.filter((v) => v !== "0")).toEqual([]);
   });
-  it("gives the stop/send button, chips and small buttons one control height", () => {
-    const h = px(rule(".tag"), "height");
-    expect(h).toBeGreaterThan(0);
-    for (const sel of [".pill"]) {
-      const b = rule(sel);
-      expect([sel, px(b, "height")]).toEqual([sel, h]);
-    }
-    // Sephiro's sm controls are 32px; the shell scales them by its density to the same height.
-    const density = Number(/\.sph-button\[data-size="sm"\], \.sph-icon-button\[data-size="sm"\] \{ --sph-control-density: ([\d.]+); \}/.exec(app)?.[1]);
-    expect(32 * density).toBe(h);
+  it("defines one control height and pins every Sephiro control to it", () => {
+    expect(px(rule(":root"), "--control-h")).toBe(32);
+    for (const v of ["sm", "md", "lg"]) expect(rule(":root")).toContain(`--sph-control-height-${v}: var(--control-h)`);
+    const pinned = /:root:root :is\(([^)]*)\) \{\s*--sph-control-density: 1; height: var\(--control-h\)/.exec(app)?.[1] ?? "";
+    for (const c of [".sph-button", ".sph-icon-button", ".sph-input", ".sph-select__trigger", ".sph-tabs__tab", ".sph-segmented-control__option", "button.sph-kbd"]) expect(pinned).toContain(c);
+    expect(app).toMatch(/:root:root :is\(\.sph-icon-button[^)]*\) \{ width: var\(--control-h\)/);
   });
-  it("keeps text fields at Sephiro's 32px sm height", () => {
-    expect(app).not.toMatch(/\.sph-(input|select)\[data-size="sm"\]/);
+  it("sizes the shell's own controls with the token, never a second height", () => {
+    for (const sel of [".pill", ".newbtn"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("height: var(--control-h)")]);
+    expect(app).not.toMatch(/--sph-control-density: \.[0-9]/);
     expect(px(rule(".opts input#model, .msel input"), "height")).toBe(32);
-    expect(px(rule(".msel .sph-button.refresh"), "height")).toBe(32);
   });
   it("insets the composer's text and its footer controls by the same padding on every side", () => {
     expect(rule(".composer")).toContain("padding: 8px;");
@@ -57,6 +53,6 @@ describe("flat design", () => {
   it("leaves the empty palette's highlight to Sephiro (Zovaris/Sephiro#37)", () => {
     const pal = readFileSync(new URL("../node_modules/@zovaris/sephiro/dist/css/command-palette.css", import.meta.url), "utf8");
     expect(pal).toMatch(/\.sph-palette__indicator\{[^}]*opacity:0/);
-    expect(app).not.toMatch(/sph-palette__/);
+    expect(app).not.toMatch(/sph-palette__indicator/);
   });
 });

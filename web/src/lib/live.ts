@@ -11,13 +11,15 @@ import { blank, fold, seed, setNames, type Sess, type Store } from "./store";
 import { setEffortRules } from "./parity";
 import type { Setup } from "./setup";
 
-export type Live = { store: Store; auto: Model; conn: "connecting" | "connected" | "reconnecting"; error: string; setup: Setup | null; host: string };
+// synced is true once the backlog replay has landed: until then an empty list may only be unread.
+export type Live = { store: Store; auto: Model; conn: "connecting" | "connected" | "reconnecting"; error: string; setup: Setup | null; host: string; synced?: boolean };
 
 let cur: Live = { store: blank(), auto: empty(), conn: "connecting", error: "", setup: null, host: "" };
 const subs = new Set<(l: Live) => void>();
 let started = false;
 let queued: Ev[] = [];
 let frame = 0;
+let hold = false;
 
 function set(l: Live) {
   cur = l;
@@ -26,14 +28,18 @@ function set(l: Live) {
 
 function flush() {
   frame = 0;
+  hold = false;
   const evs = queued;
   queued = [];
   const auto = evs.filter((e) => !e.kind.startsWith("session_")).reduce(apply, cur.auto);
-  set({ ...cur, store: evs.reduce(fold, cur.store), auto });
+  set({ ...cur, store: evs.reduce(fold, cur.store), auto, synced: cur.synced || !!evs.length });
 }
 
-function push(e: Ev) {
+// The backlog replays in batch frames, held until the subscribe reply says it has all arrived
+// (synced), then rendered once: the lists never show the history's in-between states.
+function push(e: Ev, batch = false) {
   queued.push(e);
+  if ((hold ||= batch)) return;
   if (!frame) frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : (setTimeout(flush, 16) as unknown as number);
 }
 
@@ -64,8 +70,16 @@ function socket(): boolean {
   const url = liveURL();
   if (!url || typeof WebSocket !== "function" || /[?&]transport=sse\b/.test(location.search)) return false;
   import("./socket").then(({ connect, watcher }) => {
+    // A drop that is back within 1.5s never shows "reconnecting".
+    let lag: ReturnType<typeof setTimeout> | undefined;
     const s = (sock = connect(url, {
-      onState: (up) => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" }),
+      onState: (up) => {
+        clearTimeout(lag);
+        const to = () => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" });
+        if (up) to();
+        else lag = setTimeout(to, 1500);
+      },
+      onSynced: () => (flush(), set({ ...cur, synced: true })),
       onDown: () => {
         if (cur.conn !== "connecting") return;
         s.close();
@@ -75,7 +89,7 @@ function socket(): boolean {
     }));
     use(watcher(s));
     s.on("events", (m) => {
-      if (m.method === "batch") (m.data as Ev[]).forEach(push);
+      if (m.method === "batch") (m.data as Ev[]).forEach((e) => push(e, true));
       else if (m.data) push(m.data as Ev);
     });
   }, stream);

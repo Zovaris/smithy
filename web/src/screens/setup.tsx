@@ -111,7 +111,14 @@ export default function Setup() {
   };
   useEffect(load, []);
   const sid = sectionOf(loc);
-  useEffect(() => document.querySelector(".set-page")?.closest(".scroll")?.scrollTo(0, 0), [sid]);
+  // A new section keeps the page where it is (the side list is sticky); only when the reader had
+  // scrolled past the section's top does the content come back up to it, never further.
+  useEffect(() => {
+    const tabs = document.querySelector<HTMLElement>(".set-tabs");
+    const sc = tabs?.closest<HTMLElement>(".scroll");
+    const above = tabs && sc ? tabs.getBoundingClientRect().top - sc.getBoundingClientRect().top : 0;
+    if (sc && above < 0) sc.scrollTop += above;
+  }, [sid]);
   if (e && !s) return <section class="page"><Notice variant="danger">Could not read the agents: {e}</Notice></section>;
   if (!s) return <Skeleton shape="form" label="Reading the agents" />;
   const say = (m: string) => void notify(m);
