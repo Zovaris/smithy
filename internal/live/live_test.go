@@ -165,8 +165,15 @@ func TestRingKeepsLast(t *testing.T) {
 		h.Publish("s", i)
 	}
 	tp := h.topics["s"]
-	if len(tp.ring) != Keep || tp.ring[0].Seq != Keep+4 || tp.ring[Keep-1].Seq != 2*Keep+3 {
-		t.Fatalf("ring %d %d %d", len(tp.ring), tp.ring[0].Seq, tp.ring[Keep-1].Seq)
+	if len(tp.ring) != Keep || tp.at(0).seq != Keep+4 || tp.at(Keep-1).seq != 2*Keep+3 {
+		t.Fatalf("ring %d %d %d", len(tp.ring), tp.at(0).seq, tp.at(Keep-1).seq)
+	}
+	for i := range Keep {
+		f := tp.at(i)
+		var m Msg
+		if err := json.Unmarshal(f.b, &m); err != nil || m.Seq != f.seq || string(m.Data) != fmt.Sprint(Keep+3+i) || string(f.data()) != string(m.Data) {
+			t.Fatalf("frame %d: %+v %v", i, m, err)
+		}
 	}
 }
 
