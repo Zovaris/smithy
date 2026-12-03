@@ -44,6 +44,8 @@ part above `### Details`.
 
 ### Fixed
 
+- Claude Code's model picker shows the list Claude Code itself offers (the same names as its `/model` menu), read from its stream-json initialize answer without running a turn. models.dev stays the fallback when that answer can't be read.
+- Cursor is found by its own `cursor-agent` binary. smithy no longer takes another harness's `agent` (Grok installs one) for Cursor, so Settings stops showing Cursor ready when it is not installed.
 - `smithy stats` Decisions now counts the questions waiting on you in the running daemon, the same ones the chat shows, and lists them to answer in `smithy chat`.
 - `smithy stats` panels and pop-ups are borderless raised surfaces like the chat's, with an accent rail on the focused panel.
 - The TUI Automations box shows Workflows, Cron and Templates in the same tab bar as Settings; tab and shift+tab walk all three.
