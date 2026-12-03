@@ -1,6 +1,6 @@
 // The live channel's web client (ADR 0018): one WebSocket per tab, typed calls from the generated
 // method table, topics with resume (the last seq and epoch per topic) and reconnect with jittered
-// backoff. onDown runs after `tries` opens in a row fail, so the caller can fall back to SSE.
+// backoff. onDown runs after `tries` opens in a row fail, so the caller can say it is unreachable.
 import type { LiveMsg, Methods } from "./api.gen";
 
 export type Push = LiveMsg & { topic: string };

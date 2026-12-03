@@ -12,6 +12,9 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 ### Highlights
 
 - Upgrading from a version before v0.27 now needs a stop at v0.27 first: the code that moved old settings, installs, workflow files and plaintext keys forward is gone.
+### New
+
+- `smithy config set daemon.socket true` makes the background daemon also listen on a Unix socket (`~/.smithy/daemon.sock`, owner-only); the TUI on this machine connects through it and falls back to the port. Off by default, skipped on Windows.
 
 ### Fixed
 
@@ -28,6 +31,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - `install.sh` no longer moves or removes a pre-0.21 `~/.smithy/bin`, and `--harness`/`--skills` are no longer accepted; `smithy cleanup` and `smithy uninstall` no longer look in `~/.smithy/bin`.
 - Workflow files with the pre-schedules `schedule`/`webhook` fields are no longer migrated, and a plaintext `auth.json` from before v0.22 is refused instead of sealed in place.
 
+- Removed the old SSE endpoint `GET /v1/events` (TK-135, ADR 0018): the web app, the TUI and `smithy attach` follow events only over the live channel `/v1/live`. The web's SSE fallback (`lib/sse.ts`, `?transport=sse`) and the Go client's SSE reader are gone. A saved server's live channel now goes through this daemon's `/v1/servers/<name>` proxy (`?token=` moved into the header, foreign origins refused) instead of falling back to SSE.
 - Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
 
 ## v0.27.0 — 2026-12-03

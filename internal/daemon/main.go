@@ -45,8 +45,7 @@ foreground form is for hosts (systemd, a server); on a laptop bare smithy starts
 API (every request needs "Authorization: Bearer <~/.smithy/daemon.token>", or through tailscale
 serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   GET  /v1/state                 pid, last seq, pending decisions, the loop's heartbeat
-  GET  /v1/events?since=<seq>    SSE of every event after seq; resumes with Last-Event-ID
-  GET  /v1/live                  WebSocket live channel (ADR 0018): topic "events" = /v1/events; ?token= for browsers
+  GET  /v1/live                  WebSocket live channel (ADR 0018): topic "events" = every event, resumed by seq; ?token= for browsers
   POST /v1/hooks/github, /v1/hooks/linear   signed webhooks (secrets github_webhook, linear_webhook) published to gh/<repo>, linear/<team>
   GET  /v1/metrics               requests per route and live channel counters since start (this machine's token)
   POST /v1/decisions             {"id","answer"}: the first answer wins (200); later ones get
@@ -70,7 +69,7 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
                                  daemon sends the next turn until GOAL MET/BLOCKED or a cap
   PUT  /v1/sessions/{id}/archive {"archived"}: hide it from session lists, or bring it back
 Session events (session_* kinds, decision_asked for a permission) carry the session id on
-/v1/events. api: agents run in the daemon, so tool calls stream live and a call the auto rules
+the live events topic. api: agents run in the daemon, so tool calls stream live and a call the auto rules
 refuse becomes a decision (perm:<id>/<n>) until someone answers; other agents run smithy agent
 once per turn. A reply in a session's chat-connector thread is that session's next message.
 Worker events (events.jsonl, the proxy log) are tailed into the store; proxy secret asks,
@@ -358,6 +357,14 @@ func foreground(ctx context.Context, o runOpts) int {
 				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + rln.Addr().String() + " (bearer token or paired device only)"})
 			}
 			info := Info{PID: os.Getpid(), PIDStart: auto.ProcStart(os.Getpid()), Addr: ln.Addr().String(), Started: time.Now().UTC(), Log: os.Getenv("SMITHY_DAEMON_LOG")}
+			if o.writeInfo && SocketOn() {
+				if uln, err := ListenUnix(SocketFile()); err != nil {
+					_, _ = api.Append("log", "", map[string]string{"line": "daemon: " + err.Error()})
+				} else {
+					go func() { _ = hs.Serve(uln) }()
+					info.Socket = uln.Addr().String()
+				}
+			}
 			if o.writeInfo {
 				if err := WriteInfo(info); err != nil {
 					hs.Close()

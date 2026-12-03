@@ -13,7 +13,6 @@ import (
 	"net/url"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -320,7 +319,6 @@ var (
 func (sv *Server) apiMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/state", sv.state)
-	mux.HandleFunc("GET /v1/events", sv.events)
 	mux.HandleFunc("GET /v1/live", sv.liveSocket)
 	mux.HandleFunc("POST /v1/decisions", sv.decide)
 	mux.HandleFunc("GET /v1/decisions/{id...}", sv.decision)
@@ -672,67 +670,6 @@ func (sv *Server) decide(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 409, o)
 	}
 }
-
-func (sv *Server) events(w http.ResponseWriter, r *http.Request) {
-	from := r.Header.Get("Last-Event-ID")
-	if from == "" {
-		from = r.URL.Query().Get("since")
-	}
-	var last int64
-	if from != "" {
-		n, err := strconv.ParseInt(from, 10, 64)
-		if err != nil || n < 0 {
-			http.Error(w, "since must be a seq >= 0", 400)
-			return
-		}
-		last = n
-	}
-	fl, ok := w.(http.Flusher)
-	if !ok {
-		http.Error(w, "streaming unsupported", 500)
-		return
-	}
-	sv.clients.Add(1)
-	defer func() { sv.touch(); sv.clients.Add(-1) }()
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.WriteHeader(200)
-	fl.Flush()
-	ping := time.NewTicker(15 * time.Second)
-	defer ping.Stop()
-	for {
-		sv.mu.Lock()
-		wake := sv.wake
-		sv.mu.Unlock()
-		evs, err := sv.st.Since(last)
-		if err != nil {
-			return
-		}
-		for _, e := range evs {
-			last = e.Seq
-			if !sv.cleanCodexEvent(&e) {
-				continue
-			}
-			b, _ := json.Marshal(e)
-			if _, err := fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", e.Seq, sseSafe(e.Kind), b); err != nil {
-				return
-			}
-		}
-		fl.Flush()
-		select {
-		case <-r.Context().Done():
-			return
-		case <-wake:
-		case <-ping.C:
-			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
-				return
-			}
-			fl.Flush()
-		}
-	}
-}
-
-func sseSafe(s string) string { return strings.NewReplacer("\n", " ", "\r", " ").Replace(s) }
 
 // picked reports whether answer is one of d's options, or for a multi-select decision a ", "
 // list of them.

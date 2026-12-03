@@ -12,6 +12,7 @@ type Info struct {
 	Addr     string    `json:"addr"`
 	Started  time.Time `json:"started"`
 	Log      string    `json:"log,omitempty"`
+	Socket   string    `json:"socket,omitempty"` // the Unix socket with daemon.socket on
 }
 
 // URL is the daemon's base URL.
