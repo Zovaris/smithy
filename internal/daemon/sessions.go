@@ -661,19 +661,26 @@ func (sv *Server) Sessions() []Session {
 }
 
 // sortedLocked is every session newest first (ties by id), as pointers so a page copies only its
-// own rows; valid while sv.mu is held.
+// own rows; valid while sv.mu is held, and not to be changed. The order is kept between calls: a
+// call checks it in one pass and sorts again only when a session was added or moved.
 func (sv *Server) sortedLocked() []*Session {
-	out := make([]*Session, 0, len(sv.sessions))
-	for _, l := range sv.sessions {
-		out = append(out, &l.s)
-	}
-	slices.SortFunc(out, func(a, b *Session) int {
-		if c := b.Updated.Compare(a.Updated); c != 0 {
-			return c
+	if len(sv.sorted) != len(sv.sessions) {
+		sv.sorted = sv.sorted[:0]
+		for _, l := range sv.sessions {
+			sv.sorted = append(sv.sorted, &l.s)
 		}
-		return strings.Compare(a.ID, b.ID)
-	})
-	return out
+	}
+	if !slices.IsSortedFunc(sv.sorted, newestFirst) {
+		slices.SortFunc(sv.sorted, newestFirst)
+	}
+	return sv.sorted
+}
+
+func newestFirst(a, b *Session) int {
+	if c := b.Updated.Compare(a.Updated); c != 0 {
+		return c
+	}
+	return strings.Compare(a.ID, b.ID)
 }
 
 func (sv *Server) ctx() context.Context {

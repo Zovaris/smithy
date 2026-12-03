@@ -101,6 +101,7 @@ type Server struct {
 	lastSeq    int64
 	wake       chan struct{}
 	sessions   map[string]*live
+	sorted     []*Session // sortedLocked's order, kept across calls
 	busKeys    map[string]string
 	lastAgent  string
 	lastModel  string
