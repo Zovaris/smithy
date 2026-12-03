@@ -1,4 +1,4 @@
-//go:build harness && !windows
+//go:build !windows
 
 package daemon
 

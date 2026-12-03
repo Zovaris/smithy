@@ -1,5 +1,3 @@
-//go:build harness
-
 // Package provider adapts the official SDKs to apiloop.Provider (docs/adr/0012): Anthropic
 // (anthropic-sdk-go, prompt caching on), OpenAI (openai-go, Responses API), Gemini
 // (google.golang.org/genai) and OpenAI-compatible endpoints (openai-go Chat Completions on a

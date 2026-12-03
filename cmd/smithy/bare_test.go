@@ -13,6 +13,6 @@ func TestBareNeedsTerminal(t *testing.T) {
 		t.Fatalf("terminal: code %d, opened %v", code, called)
 	}
 	if code := bare(nil, true); code != 2 {
-		t.Fatalf("skills build: code %d, want 2", code)
+		t.Fatalf("no chat: code %d, want 2", code)
 	}
 }

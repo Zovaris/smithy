@@ -57,7 +57,7 @@ AGENT_PROTOCOL=acp drives the CLI over the Agent Client Protocol instead: agy ac
   to the log; finished tool calls and permission answers become events (tool, permission); usage
   goes to <log>.usage.json and a usage event. smithy allows each permission request, and rejects
   it on a read-only run with an entry in the decisions log.
---backend api (harness build): smithy's own loop calls the provider with your key instead of a CLI;
+--backend api: smithy's own loop calls the provider with your key instead of a CLI;
   --model is <provider>/<model> (anthropic, openai, gemini, openrouter, deepseek, ollama), and
   AGENT_CLI or auto.agent api:<provider>/<model> picks it too. The key comes from smithy auth set
   <provider> only (never an env var or argv; ollama needs none). Text goes to the log; tool calls,

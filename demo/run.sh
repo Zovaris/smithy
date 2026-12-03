@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Records the demo: a VHS tape of the TUI and Playwright screenshots of the web, both on a
 # throwaway SMITHY_HOME and `smithy daemon --demo` (a scripted agent: no CLI, key or network).
-# Needs a harness build with the web UI, vhs, and Playwright's chromium (npx playwright install chromium in web/).
+# Needs the web UI build, vhs, and Playwright's chromium (npx playwright install chromium in web/).
 # DEMO_CHROME=<browser path> uses an installed browser instead of Playwright's chromium.
 # Usage: demo/run.sh [out-dir]   (default demo/out)
 set -euo pipefail
@@ -10,7 +10,7 @@ out="$(mkdir -p "${1:-$root/demo/out}" && cd "${1:-$root/demo/out}" && pwd)"
 work="$(mktemp -d)"
 trap '"$work/bin/smithy" stop >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/home" "$work/repo"
-go build -tags harness -o "$work/bin/smithy" "$root/cmd/smithy"
+go build -o "$work/bin/smithy" "$root/cmd/smithy"
 # A stand-in claude on PATH so first-run detection finds one agent ready; --demo never runs it.
 printf '#!/bin/sh\necho "claude 2.0.0 (demo stand-in)"\n' >"$work/bin/claude"
 chmod +x "$work/bin/claude"

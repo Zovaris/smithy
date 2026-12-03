@@ -1,6 +1,4 @@
-//go:build harness
-
-// Package board is the built-in tracker of the harness build: tasks in the SQLite store, a
+// Package board is the built-in tracker: tasks in the SQLite store, a
 // `board` source for smithy auto, and a Linear sync by field ownership (Linear owns title,
 // body, priority and labels; the harness owns state, claims, PRs and branch).
 package board

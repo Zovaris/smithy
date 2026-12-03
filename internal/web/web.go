@@ -1,5 +1,3 @@
-//go:build harness
-
 // Package web embeds the built web shell (web/, built by Vite into dist) for the daemon to serve
 // at /. The build lands in dist/app and is not committed (docs/adr/0011); without it the
 // committed dist/placeholder.html is served, so `go build` needs no Node.

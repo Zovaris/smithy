@@ -1,0 +1,26 @@
+# 0020 · One build
+
+- Status: accepted
+- Date: 2026-12-03
+- Supersedes: [0014](0014-one-shipped-binary.md); the `harness` build tag of [0009](0009-harness-build-dependencies.md)
+
+## Context and Problem Statement
+
+ADR 0014 made the harness build the only binary we ship, but kept the untagged skills build for
+development. Every package still carried `//go:build harness`, CI vetted, linted and tested both
+builds, help printed "(harness build)" marks, and the launcher built the skills build in a
+checkout, so contributors ran a binary no user has.
+
+## Decision Outcome
+
+There is one build: `go build ./cmd/smithy`. The `harness` tag, the `!harness` stubs and the
+"needs the harness build" messages are gone. The dependency rules of ADRs 0009, 0012 and 0013
+stay, now for the module as a whole: the standard library, plus Charm in `internal/tui`, SQLite in
+the store, the provider SDKs in the API backend and QuickJS on wazero in code mode. Release builds
+add only `grpcnotrace`.
+
+## Consequences
+
+- Good: one binary to build, test and reason about; the checkout runs what users run; CI runs
+  vet, lint and tests once.
+- Bad: a development build always compiles SQLite, the SDKs and code mode (slower first build).

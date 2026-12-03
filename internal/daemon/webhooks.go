@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (

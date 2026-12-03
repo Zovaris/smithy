@@ -1,5 +1,3 @@
-//go:build harness
-
 package main
 
 import (
@@ -25,7 +23,7 @@ import (
 )
 
 const mcpUsage = `usage: smithy mcp [--readonly]
-An MCP server on stdin/stdout (harness build) that smithy agent gives every driven CLI:
+An MCP server on stdin/stdout that smithy agent gives every driven CLI:
   search       search the working folder (smithy search's engines and caps)
   board_*      list, show, claim and set tasks of the built-in tracker
   memory_*     search, add, update and forget smithy memory (user and project scope)

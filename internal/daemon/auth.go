@@ -1,5 +1,5 @@
 // Package daemon is smithy daemon's local API: auth, the loopback listener and the info file
-// (stdlib, in both builds, so doctor can read them) plus the store-backed server (harness build).
+// (stdlib, so doctor can read them) plus the store-backed server.
 package daemon
 
 import (

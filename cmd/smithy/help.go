@@ -36,23 +36,12 @@ func summary(name string, c command) string {
 	return harnessSummary[name]
 }
 
-func harnessOnlyHere(name string) bool {
-	_, ok := harnessSummary[name]
-	return ok && !harnessBuild
-}
-
 // topHelp is `smithy help`: what smithy is, then the commands people run by group; all adds
 // the commands the skills call.
 func topHelp(w io.Writer, all bool) {
 	s := styleFor(w)
-	build := "the skills build (this one)"
-	other := "the harness build"
-	if harnessBuild {
-		build, other = "the harness build (this one)", "the skills build"
-	}
 	intro := fmt.Sprintf("smithy %s turns your coding agent into a small engineering team. "+
-		"The skills call it for evidence, waits and batches; you run it to set up, check and watch the work. "+
-		"Two builds: %s and %s; the harness build adds the daemon, chat, web UI and board.", version, build, other)
+		"The skills call it for evidence, waits and batches; you run it to set up, check and watch the work.", version)
 	for _, l := range wrapText(intro, 0) {
 		fmt.Fprintln(w, l)
 	}
@@ -67,7 +56,6 @@ func topHelp(w io.Writer, all bool) {
 		}
 		byGroup[g] = append(byGroup[g], n)
 	}
-	marked := false
 	for _, g := range groupOrder {
 		if g == groupSkills && !all {
 			continue
@@ -81,10 +69,6 @@ func topHelp(w io.Writer, all bool) {
 		fmt.Fprintln(w, s.strong(g))
 		for _, n := range names {
 			text := summary(n, commands[n])
-			if harnessOnlyHere(n) {
-				text += " (harness build)"
-				marked = true
-			}
 			lines := wrapText(text, 0, width-16)
 			fmt.Fprintf(w, "  %s%s%s\n", s.strong(n), strings.Repeat(" ", max(1, 14-len(n))), s.dim(lines[0]))
 			for _, l := range lines[1:] {
@@ -93,12 +77,6 @@ func topHelp(w io.Writer, all bool) {
 		}
 	}
 	fmt.Fprintln(w)
-	if marked {
-		for _, l := range wrapText("(harness build): the release binary; install it with smithy update, "+
-			"or go build -tags harness ./cmd/smithy.", 0) {
-			fmt.Fprintln(w, l)
-		}
-	}
 	more := "Run smithy help <command> for usage and examples."
 	if !all {
 		more += " smithy help --all also lists the commands the skills call."
@@ -136,9 +114,6 @@ func commandHelp(w io.Writer, name string, rest []string) {
 			}
 			see = append([]string{"smithy help " + name}, see...)
 		}
-	}
-	if harnessOnlyHere(name) {
-		head += " (harness build)"
 	}
 	for i, l := range wrapText(title+": "+head, 0) {
 		if i == 0 {

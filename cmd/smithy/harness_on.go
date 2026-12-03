@@ -1,5 +1,3 @@
-//go:build harness
-
 package main
 
 import (
@@ -18,9 +16,7 @@ import (
 	"github.com/Zovaris/smithy/internal/tui/stats"
 )
 
-// harnessBuild is true in the harness build (docs/adr/0009); registerHarness adds its commands.
-const harnessBuild = true
-
+// registerHarness adds the daemon, chat, web, board and API commands (docs/adr/0009).
 func registerHarness() {
 	registerBoard()
 	registerMcp()

@@ -21,7 +21,7 @@ SMITHY_TARGETS=$targets sh "$root/scripts/fetch-ripgrep.sh" "$stage"
 for t in $targets; do
   os=${t%/*}; arch=${t#*/}; x=; [ "$os" = windows ] && x=.exe
   d="$stage/$os-$arch"; mkdir -p "$d"
-  (cd "$root" && GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -tags harness,grpcnotrace -trimpath -ldflags "-s -w -X main.version=$version" -o "$d/smithy$x" ./cmd/smithy)
+  (cd "$root" && GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -ldflags "-s -w -X main.version=$version" -o "$d/smithy$x" ./cmd/smithy)
   (cd "$root" && GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$d/smithy-md$x" ./cmd/smithy-md)
   cp "$root/LICENSE" "$d/LICENSE"; cp "$stage/ripgrep-LICENSE.txt" "$d/ripgrep-LICENSE.txt"
   files="smithy$x smithy-md$x rg$x LICENSE ripgrep-LICENSE.txt"

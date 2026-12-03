@@ -1,5 +1,3 @@
-//go:build harness
-
 package chat
 
 // sessIndex maps a session id to its position in chatView.sessions. It is valid while the slice it

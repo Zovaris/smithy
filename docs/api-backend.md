@@ -1,4 +1,4 @@
-# API backend and benchmark (harness build)
+# API backend and benchmark
 
 ## API backend
 

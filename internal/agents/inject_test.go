@@ -226,7 +226,7 @@ func TestRunKit(t *testing.T) {
 	t.Cleanup(func() { KitMCP = old })
 	KitMCP = nil
 	if in, err := RunKit("claude", Options{}, os.Getenv); in != nil || err != nil {
-		t.Fatalf("skills build injected: %v %v", in, err)
+		t.Fatalf("no MCP injected: %v %v", in, err)
 	}
 	KitMCP = []string{"/bin/smithy", "mcp"}
 	home := t.TempDir()

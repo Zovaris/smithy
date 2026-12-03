@@ -1,6 +1,4 @@
-//go:build harness
-
-// Package store is the harness build's SQLite database (docs/adr/0009): an append-only
+// Package store is the SQLite database (docs/adr/0009): an append-only
 // events log and the schema migrations later tables add to.
 package store
 

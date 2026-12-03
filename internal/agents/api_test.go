@@ -111,7 +111,7 @@ func TestAgentAPIBackendFailsWithoutKeyOrHarnessOrModel(t *testing.T) {
 	APIProvider = nil
 	t.Cleanup(func() { APIProvider = old })
 	if rc := runAPI(Options{Backend: "api", Model: "anthropic/x"}, ""); rc != 2 {
-		t.Fatalf("skills build: rc=%d", rc)
+		t.Fatalf("no provider: rc=%d", rc)
 	}
 }
 

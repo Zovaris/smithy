@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -202,7 +200,7 @@ func Standalone(ctx context.Context, ready func(Info)) int {
 	return foreground(ctx, runOpts{name: "smithy --standalone", port: 0, quiet: true, ready: ready})
 }
 
-// ServeOrAttach is `smithy auto serve` in the harness build: it attaches to a running daemon,
+// ServeOrAttach is `smithy auto serve`: it attaches to a running daemon,
 // else runs one in the foreground with the same flags.
 func ServeOrAttach(args []string, view auto.View) int {
 	for _, a := range args {

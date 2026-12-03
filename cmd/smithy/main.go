@@ -230,7 +230,7 @@ func isNumber(s string) bool {
 
 func usage(w io.Writer) { topHelp(w, false) }
 
-// noArgs runs for bare `smithy`; the harness build opens the chat, the skills build prints usage.
+// noArgs runs for bare `smithy`; it opens the chat.
 var noArgs func() int
 
 // bare runs `smithy` with no arguments: the chat when the build has one and both ends are a

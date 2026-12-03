@@ -1,6 +1,6 @@
 # 0014 · One shipped binary: harness plus skills
 
-- Status: accepted
+- Status: superseded by [0020](0020-one-build.md)
 - Date: 2026-11-25
 - Supersedes: the skills build as an install choice in [0009](0009-harness-build-dependencies.md)
 

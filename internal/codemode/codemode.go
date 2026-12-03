@@ -1,5 +1,3 @@
-//go:build harness
-
 // Package codemode lets the API loop's model write one short JavaScript program instead of many
 // tool calls. The program runs in QuickJS compiled to WebAssembly (fastschema/qjs on wazero, no
 // cgo) with a memory cap, a time cap, no filesystem and no network: its only way out is the

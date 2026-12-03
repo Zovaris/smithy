@@ -1,7 +1,7 @@
 // Package apiloop is smithy's own agent loop for `smithy agent --backend api`: it sends the
 // conversation to a provider, runs the tool calls the model asks for (each through a permission
 // check), feeds the results back and repeats until the model ends its turn. Providers (the
-// harness build's SDK adapters) stream text and report token usage; the loop retries 429 and 5xx
+// provider SDK adapters) stream text and report token usage; the loop retries 429 and 5xx
 // answers with backoff and prices the usage. It never sees or logs a key: providers are built
 // with one already.
 package apiloop

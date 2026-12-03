@@ -1,5 +1,3 @@
-//go:build harness
-
 package chat
 
 import (
@@ -332,7 +330,7 @@ func TestChatGolden(t *testing.T) {
 			t.Fatal(err)
 		}
 		if got != string(want) {
-			t.Errorf("%s differs (go test -tags harness ./internal/tui/chat -update):\n%s", file, got)
+			t.Errorf("%s differs (go test ./internal/tui/chat -update):\n%s", file, got)
 		}
 	}
 }
