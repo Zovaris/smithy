@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Ev } from "./model";
 import { agentName, ago, argLine, blank, fold, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
 import { parse, totals, withComments } from "./diff";
+import { fallbacks } from "./fallback";
 
 let seq = 0;
 const ev = (kind: string, data: unknown, session = "s-1", time = "2026-11-25T10:00:00Z"): Ev => ({ seq: ++seq, time, kind, session, data });
@@ -41,6 +42,16 @@ describe("fold", () => {
   it("keeps a session's model and effort when /model or /effort changes them", () => {
     const s = run(started(), ev("session_model", { model: "opus", effort: "low" }));
     expect([s.sessions["s-1"].model, s.sessions["s-1"].effort]).toEqual(["opus", "low"]);
+  });
+  it("moves a role session to its fallback agent and notes it", () => {
+    const note = "claude usage limit → using codex:gpt-5 (role main)";
+    const s = run(started(), ev("session_notice", { text: note, fallback: "true" }), ev("session_model", { model: "gpt-5", effort: "", agent: "codex" }));
+    expect([s.sessions["s-1"].agent, s.sessions["s-1"].model]).toEqual(["codex", "gpt-5"]);
+    expect(s.convo["s-1"].at(-1)).toMatchObject({ kind: "note", text: note });
+    const t = Date.parse("2026-11-25T10:00:00Z");
+    const w = run(started(), ev("session_notice", { text: "warning: x" }), ev("session_notice", { text: note, fallback: "true" }));
+    expect(fallbacks(w.convo["s-1"], t)).toEqual([note]);
+    expect(fallbacks(w.convo["s-1"], t + 1000)).toEqual([]);
   });
   it("starts a session and moves the latest updated to the top", () => {
     const s = run(started("s-1", "one"), started("s-2", "two"), ev("session_status", { status: "working" }, "s-1"));
@@ -83,6 +94,16 @@ describe("fold", () => {
     s = fold(s, ev("decision_answered", { id: "perm:s-1/1", answer: "deny", by: "me" }, ""));
     expect(open(s)).toEqual([]);
     expect(s.decisions[0]).toMatchObject({ answer: "deny", by: "me" });
+  });
+  it("shows a question card after a reload, when /v1/state seeded it before the replay", () => {
+    const seeded = seed(blank(), [{ id: "ask:q9", question: "Ship it?", options: ["yes", "no"] }]);
+    const evs = [started(), ev("decision_asked", { id: "ask:q9", question: "Ship it?", options: ["yes", "no"] })];
+    const s = evs.reduce(fold, seeded);
+    expect(s.decisions).toHaveLength(1);
+    expect(s.decisions[0].session).toBe("s-1");
+    expect(s.convo["s-1"][0]).toMatchObject({ kind: "agent", parts: [{ kind: "decision", id: "ask:q9" }] });
+    expect(fold(s, evs[1]).convo["s-1"][0]).toMatchObject({ parts: [{ kind: "decision", id: "ask:q9" }] });
+    expect((fold(s, evs[1]).convo["s-1"][0] as { parts: unknown[] }).parts).toHaveLength(1);
   });
   it("sums usage and keeps the latest diff", () => {
     const s = run(started(), ev("session_usage", { input_tokens: 10, output_tokens: 2, cost_usd: 0.1 }), ev("session_usage", { input_tokens: 5, output_tokens: 1 }), ev("session_diff", { stat: "1 file", patch: "p1" }), ev("session_diff", { stat: "2 files", patch: "p2" }));
@@ -200,6 +221,10 @@ import { blocks } from "../components/md";
 describe("md blocks", () => {
   it("splits paragraphs, lists and fences", () => {
     expect(blocks("Done.\n\n- one\n- two\n1. a\n```\nx := 1\n```\nend").map((b) => [b.t, b.lines.length])).toEqual([["p", 1], ["ul", 2], ["ol", 1], ["pre", 1], ["p", 1]]);
+  });
+  it("marks a ```bash run fence as runnable, plain fences not", () => {
+    const b = blocks("Try:\n```bash run\ngo test ./...\n```\n```bash\nls\n```\n```sh run\na\nb\n```");
+    expect(b.filter((x) => x.t === "pre").map((x) => [x.run, x.lines.join("\n")])).toEqual([[true, "go test ./..."], [undefined, "ls"], [true, "a\nb"]]);
   });
   it("keeps a !cmd run from session_shell once, in transcript order", () => {
     const sh = { id: "sh-1", cmd: "ls", dir: "/p", lines: [{ text: "a" }, { text: "b", err: true }], code: 2, took_ms: 40, cut: true };

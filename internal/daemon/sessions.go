@@ -17,13 +17,16 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/apiloop"
+	"github.com/Zovaris/smithy/internal/apiloop/tools"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/proof"
+	"github.com/Zovaris/smithy/internal/roles"
 	"github.com/Zovaris/smithy/internal/store"
 	"github.com/Zovaris/smithy/internal/text"
 	"github.com/Zovaris/smithy/internal/usage"
@@ -112,6 +115,7 @@ type live struct {
 	compactRequested bool
 	compactWake      chan struct{}
 	context          *ContextReport
+	partial          string // the running turn's reply so far, for /btw; empty between turns
 	changes          *SessionChanges
 }
 
@@ -176,9 +180,12 @@ func (sv *Server) applySession(e store.Event) {
 			sv.lastAgent, sv.lastModel = s.Agent, s.Model
 		}
 	case KindSessionModel:
-		var c struct{ Model, Effort string }
+		var c struct{ Model, Effort, Agent, Provider string }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &c) == nil {
 			l.s.Model, l.s.Effort, l.s.Updated = c.Model, c.Effort, e.Time
+			if c.Agent != "" {
+				l.s.Agent, l.s.Provider = c.Agent, c.Provider
+			}
 			l.context = nil
 		}
 	case KindSessionGoal:
@@ -280,13 +287,76 @@ func ValidModel(model string) error {
 // Defaults is the agent and model a session starts with when none is named: the last used, else
 // session.agent / session.model from the settings.
 func (sv *Server) Defaults() (agent, model string) {
+	agent, model, _, _ = sv.defaults()
+	return agent, model
+}
+
+// mainChain is roles.main when set: its primary starts every new session that names no agent,
+// over the last used, and its fallbacks take over on a usage limit.
+func mainChain() []roles.Entry {
+	c, err := roles.ParseChain(config.Get(roles.Key("main"), ""))
+	if err != nil {
+		return nil
+	}
+	var out []roles.Entry
+	for _, e := range c {
+		if e.Agent != roles.Session {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func (sv *Server) defaults() (agent, model, provider string, role bool) {
+	if c := mainChain(); len(c) > 0 {
+		agent, provider = roles.Resolve(c[0], roleSource)
+		return agent, c[0].Model, provider, true
+	}
 	sv.mu.Lock()
 	agent, model = sv.lastAgent, sv.lastModel
 	sv.mu.Unlock()
 	if agent == "" {
 		agent, model = config.Get("session.agent", ""), config.Get("session.model", "")
 	}
-	return agent, model
+	return agent, model, "", false
+}
+
+// roleRunner is a runner that can follow a role's chain (cliRunner).
+type roleRunner interface {
+	SetRole(role string, chain []roles.Entry, pos int, onSwitch func(agent, model, provider, note string))
+}
+
+// attachRole puts a role session's runner on its chain, at the entry the session runs now; a
+// session whose agent and model no longer match an entry (a /model pick) follows no chain.
+func (sv *Server) attachRole(r Runner, id string, s Session) {
+	rr, ok := r.(roleRunner)
+	if !ok || s.Role == "" {
+		return
+	}
+	c := mainChain()
+	for i, e := range c {
+		if a, p := roles.Resolve(e, roleSource); a == s.Agent && e.Model == s.Model && p == s.Provider {
+			rr.SetRole(s.Role, c, i, func(agent, model, provider, note string) { sv.roleSwitched(id, agent, model, provider, note) })
+			return
+		}
+	}
+}
+
+// roleSwitched records a fallback: a transcript notice (fallback: the clients also toast it), the
+// session's new agent and model, and a role_fallback event in smithy's own log.
+func (sv *Server) roleSwitched(id, agent, model, provider, note string) {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	l := sv.sessions[id]
+	if l == nil {
+		return
+	}
+	_, _ = sv.appendLocked(KindSessionNotice, id, map[string]string{"text": note, "fallback": "true"})
+	_, _ = sv.appendLocked(KindSessionModel, id, map[string]string{"model": model, "effort": l.s.Effort, "agent": agent, "provider": provider})
+	l.s.Agent, l.s.Model, l.s.Provider = agent, model, provider
+	l.context = nil
+	sv.lastAgent, sv.lastModel = agent, model
+	_ = events.Append(events.Event{Kind: "role_fallback", Agent: agent, Model: model, Detail: note})
 }
 
 // StartSession starts a session with agent ("" for the last used, else the default CLI) in dir
@@ -316,11 +386,15 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 	if err != nil {
 		return Session{}, fmt.Errorf("%w: %v", errBadRequest, err)
 	}
+	role, provider := "", ""
 	if agent == "" {
-		da, dm := sv.Defaults()
+		da, dm, dp, isRole := sv.defaults()
 		agent = da
 		if model == "" {
 			model = dm
+			if isRole {
+				role, provider = "main", dp
+			}
 		}
 	}
 	if err := ValidAgent(agent); err != nil {
@@ -365,7 +439,8 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 	}
 	sv.setBus(r, id)
 	now := time.Now().UTC()
-	s := Session{ID: id, Agent: agent, Model: model, Effort: effort, Dir: d, Title: titleOf(msg), Status: StatusDone, Created: now, Updated: now, Parent: parent}
+	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Title: titleOf(msg), Status: StatusDone, Created: now, Updated: now, Parent: parent}
+	sv.attachRole(r, id, s)
 	ctx, cancel := context.WithCancel(sv.ctx())
 	l := &live{s: s, runner: r, inbox: make(chan string, MaxQueued), cancel: cancel, done: make(chan struct{}), compactWake: make(chan struct{}, 1)}
 	sv.mu.Lock()
@@ -425,6 +500,7 @@ func (sv *Server) SendSession(id, msg, by string) error {
 			rf = DefaultRunner
 		}
 		agent, model, effort, dir := l.s.Agent, l.s.Model, l.s.Effort, l.s.Dir
+		snap := l.s
 		sv.mu.Unlock()
 		r, err := rf(agent, model, dir, filepath.Join(SessionsDir(), id))
 		if err != nil {
@@ -434,6 +510,7 @@ func (sv *Server) SendSession(id, msg, by string) error {
 			es.SetEffort(effort)
 		}
 		sv.setBus(r, id)
+		sv.attachRole(r, id, snap)
 		sv.mu.Lock()
 		if l.runner == nil || l.stopped {
 			ctx, cancel := context.WithCancel(sv.ctx())
@@ -579,7 +656,12 @@ func (sv *Server) Sessions() []Session {
 	for _, l := range sv.sessions {
 		out = append(out, l.s)
 	}
-	slices.SortFunc(out, func(a, b Session) int { return b.Updated.Compare(a.Updated) })
+	slices.SortFunc(out, func(a, b Session) int {
+		if c := b.Updated.Compare(a.Updated); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
 	return out
 }
 
@@ -622,10 +704,14 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 	if l.s.Goal != "" && l.s.GoalState == "" {
 		msg = goalPrompt(l.s.Goal, msg)
 	}
+	l.partial = ""
 	sv.mu.Unlock()
 	sv.setStatus(id, StatusWorking, "")
 	e := &emitter{sv: sv, id: id}
-	reply, err := r.Turn(ctx, msg, hist, e)
+	reply, err := r.Turn(tools.WithJobs(ctx, agentJobs{sv: sv, session: id}), msg, hist, e)
+	sv.mu.Lock()
+	l.partial = ""
+	sv.mu.Unlock()
 	if reply = strings.TrimSpace(reply); reply != "" {
 		sv.mu.Lock()
 		if _, aerr := sv.appendLocked(KindSessionMessage, id, map[string]string{"role": "agent", "text": reply}); aerr == nil {
@@ -671,9 +757,28 @@ type emitter struct {
 }
 
 func (e *emitter) Text(t string) {
-	if t != "" {
-		_, _ = e.sv.Append(KindSessionText, e.id, map[string]string{"text": proof.Redact(t)})
+	if t == "" {
+		return
 	}
+	t = proof.Redact(t)
+	_, _ = e.sv.Append(KindSessionText, e.id, map[string]string{"text": t})
+	e.sv.mu.Lock()
+	if l := e.sv.sessions[e.id]; l != nil {
+		l.partial = tailBytes(l.partial+t, btwPartial)
+	}
+	e.sv.mu.Unlock()
+}
+
+// tailBytes is the last n bytes of s, cut at a rune boundary.
+func tailBytes(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	s = s[len(s)-n:]
+	for len(s) > 0 && !utf8.RuneStart(s[0]) {
+		s = s[1:]
+	}
+	return s
 }
 
 // Notice is a CLI's note about the run (not the reply), shown muted in the conversation.
@@ -858,6 +963,17 @@ func (sv *Server) stopSession(w http.ResponseWriter, r *http.Request) {
 
 func (sv *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 	l := SessionList{Sessions: sv.Sessions()}
+	if q := r.URL.Query(); q.Has("limit") || q.Has("cursor") {
+		if p := q.Get("project"); p != "" {
+			if real, err := filepath.EvalSymlinks(p); err == nil {
+				q.Set("project", real)
+			}
+		}
+		l.Sessions, l.Next, l.Total = pageSessions(l.Sessions, q)
+		l.LastAgent, l.LastModel = sv.Defaults()
+		writeJSON(w, 200, l)
+		return
+	}
 	if d := r.URL.Query().Get("dir"); d != "" {
 		if real, err := filepath.EvalSymlinks(d); err == nil {
 			d = real

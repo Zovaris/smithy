@@ -10,6 +10,7 @@ import (
 )
 
 func TestResolveBasePrefersOrigin(t *testing.T) {
+	t.Parallel()
 	up, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -35,6 +36,7 @@ func TestResolveBasePrefersOrigin(t *testing.T) {
 }
 
 func TestResolveBaseWithoutRemoteIsWholeHistory(t *testing.T) {
+	t.Parallel()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -47,6 +49,7 @@ func TestResolveBaseWithoutRemoteIsWholeHistory(t *testing.T) {
 }
 
 func TestResolveBaseRejectsOptionLikeBase(t *testing.T) {
+	t.Parallel()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -59,6 +62,7 @@ func TestResolveBaseRejectsOptionLikeBase(t *testing.T) {
 }
 
 func TestResolveBaseLocalBranchWithoutOrigin(t *testing.T) {
+	t.Parallel()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -74,6 +78,7 @@ func TestResolveBaseLocalBranchWithoutOrigin(t *testing.T) {
 }
 
 func TestResolveBaseFallsBackToUpstream(t *testing.T) {
+	t.Parallel()
 	up, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

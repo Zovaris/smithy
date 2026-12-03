@@ -3,7 +3,7 @@
 // fill, when set, is the text picking the row puts in the composer.
 export type Cmd = { name: string; hint: string; kind: "action" | "skill"; fill?: string };
 
-// Each command and its hint, in the order the `/` menu lists them.
+// Each command and its hint ("": its name), in the order the `/` menu lists them.
 const HINTS: Record<string, string> = {
   new: "new session",
   sessions: "agents and sessions",
@@ -12,17 +12,21 @@ const HINTS: Record<string, string> = {
   model: "session model",
   effort: "session effort",
   goal: "session goal",
+  btw: "side question",
   skills: "skills and MCP",
   theme: "steel, frost, plum, moss, dune, dusk, rose, light or dark",
   mode: "transcript detail",
   connect: "servers",
   remote: "from another machine",
-  agents: "agents",
-  board: "board",
-  decisions: "decisions",
-  bench: "bench",
-  workflows: "workflows",
-  schedules: "schedules",
+  agents: "",
+  board: "",
+  tasks: "background tasks",
+  decisions: "",
+  bench: "",
+  workflows: "",
+  automations: "workflows and cron",
+  cron: "",
+  memory: "what agents remember: search, edit, approve",
   run: "<workflow> run it",
   log: "daemon log",
   welcome: "first-run steps",
@@ -43,11 +47,11 @@ const HINTS: Record<string, string> = {
   links: "PRs and issues",
   tend: "PRs kept green",
   channels: "chat channels, test-send",
-  settings: "settings",
+  settings: "",
   config: "every setting",
 };
 
-export const ACTIONS: Cmd[] = Object.entries(HINTS).map(([name, hint]) => ({ name, hint, kind: "action" }));
+export const ACTIONS: Cmd[] = Object.entries(HINTS).map(([name, hint]) => ({ name, hint: hint || name, kind: "action" }));
 
 // skillDir is where a skill lives, from its SKILL.md path, the home folder shown as ~ like the TUI.
 const skillDir = (p: string) => p.replace(/\/[^/]+\/[^/]+$/, "").replace(/^\/(?:Users|home)\/[^/]+(?=\/)/, "~");

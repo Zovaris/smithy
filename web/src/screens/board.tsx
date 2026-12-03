@@ -1,11 +1,20 @@
+import { Notice } from "@zovaris/sephiro/notice";
+import "@zovaris/sephiro/css/notice.css";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import "@zovaris/sephiro/css/segmented-control.css";
 import { TaskBoard as Tasks } from "@zovaris/sephiro/task-board";
 import "@zovaris/sephiro/css/task-board.css";
+import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
-import { api } from "../lib/auth";
+import { get } from "../lib/client";
 import { blocked, COLUMNS, loadTasks, moved, moveTask, rel, type TaskBoard, type TaskCard, type TaskList } from "../lib/tasks";
 import { Skeleton } from "../components/skeleton";
+import { addProject } from "../lib/projects";
+import { go } from "../lib/router";
+import { Empty } from "../components/empty";
+
+const FolderPicker = lazy(() => import("../components/folderpicker"));
+const ADD = 'smithy tasks add "<title>"';
 
 type Project = { dir: string; name: string };
 
@@ -17,9 +26,10 @@ export default function Board() {
   const [board, setBoard] = useState<TaskBoard | null>(null);
   const [list, setList] = useState("");
   const [err, setErr] = useState("");
+  const [browse, setBrowse] = useState(false);
 
   useEffect(() => {
-    api("/v1/projects").then((r) => (r.ok ? r.json() : null)).then((l) => l && setProjects(l.projects ?? [])).catch(() => {});
+    get("/v1/projects").then((l) => setProjects(l.projects ?? [])).catch(() => {});
   }, []);
   useEffect(() => {
     setErr("");
@@ -42,6 +52,13 @@ export default function Board() {
     }
   };
 
+  const add = async (d: string, def: boolean) => {
+    const l = await addProject(d, def);
+    setProjects(l.projects ?? []);
+    setProject(d);
+    return "";
+  };
+
   if (!board) return err ? <section class="page"><p class="t3">{err}</p></section> : <Skeleton shape="board" label="Reading the task files" />;
   const cur: TaskList | undefined = board.lists.find((l) => l.dir === list);
   const pname = projects.find((p) => p.dir === board.project)?.name ?? board.project.split("/").pop();
@@ -50,7 +67,7 @@ export default function Board() {
       <header>
         <h2>Board</h2>
         <p>
-          {!board.project ? "No project yet. Add one from New session or Settings." : cur ? `${cur.tasks.length} task${cur.tasks.length === 1 ? "" : "s"} in ${pname} / ${cur.name}` : `No task files in ${pname}.`}
+          {!board.project ? "No project yet." : cur ? `${cur.tasks.length} task${cur.tasks.length === 1 ? "" : "s"} in ${pname} / ${cur.name}` : `No task files in ${pname}.`}
         </p>
       </header>
       {(projects.length > 1 || board.lists.length > 1) && (
@@ -63,11 +80,12 @@ export default function Board() {
           )}
         </div>
       )}
-      {err && <p class="err" role="alert">{err}</p>}
+      {err && <Notice variant="danger">{err}</Notice>}
       {!cur ? (
-        <div class="card"><p class="hint" style="padding:16px">
-          The Board shows the Markdown task files <code>smithy tasks</code> reads: <code>docs/specs/&lt;list&gt;/NN-slug.md</code>, <code>.docs/specs/</code> or <code>~/.smithy/plans/&lt;repo&gt;/</code>. Make one with <code>smithy tasks add "&lt;title&gt;" [dir]</code>.
-        </p></div>
+        <Empty title={board.project ? "No task list here" : "No project yet"} command={ADD}
+          action={board.project ? "Plan it in a session" : "Add project"} onAction={() => (board.project ? go({ name: "new" }) : setBrowse(true))}>
+          The Board shows the Markdown task files <code>smithy tasks</code> reads: <code>docs/specs/&lt;list&gt;/NN-slug.md</code>, <code>.docs/specs/</code> or <code>~/.smithy/plans/&lt;repo&gt;/</code>. {board.project ? "Ask an agent to plan the work, or add the first task from a terminal in the project." : "Add a project, then add its first task from a terminal."}
+        </Empty>
       ) : (
         <Tasks
           label={`Tasks in ${cur.name}`}
@@ -85,6 +103,7 @@ export default function Board() {
           onMove={(id, col) => { const t = cur.tasks.find((x) => x.file === id); if (t) move(t, col); }}
         />
       )}
+      {browse && <Suspense fallback={null}><FolderPicker open={browse} host="this machine" onPick={add} onClose={() => setBrowse(false)} /></Suspense>}
     </section>
   );
 }

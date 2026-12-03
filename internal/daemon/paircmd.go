@@ -3,12 +3,9 @@
 package daemon
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
-	"net/http"
 	"time"
 
 	"github.com/Zovaris/smithy/internal/config"
@@ -68,22 +65,9 @@ func PairCmd(args []string, out, errw io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	r, _ := http.NewRequestWithContext(ctx, "POST", i.URL()+"/v1/pair/code", bytes.NewReader([]byte("{}")))
-	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("Authorization", "Bearer "+tok)
-	res, err := http.DefaultClient.Do(r)
+	b, err := (&Client{Base: i.URL(), Token: tok}).PairCode(ctx)
 	if err != nil {
 		return fail(err)
-	}
-	defer res.Body.Close()
-	var b struct {
-		Code    string    `json:"code"`
-		Expires time.Time `json:"expires"`
-		Error   string    `json:"error"`
-	}
-	_ = json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&b)
-	if res.StatusCode != 200 {
-		return fail(fmt.Errorf("%s %s", res.Status, b.Error))
 	}
 	fmt.Fprintf(out, "pairing code: %s  (one use, until %s)\n", b.Code, b.Expires.Local().Format("15:04:05"))
 	url := "http://<this machine's address>:<port>"

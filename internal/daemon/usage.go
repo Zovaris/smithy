@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/internal/apiloop"
+	"github.com/Zovaris/smithy/internal/auto"
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/usage"
 )
@@ -32,6 +33,22 @@ func (sv *Server) lifeUsage(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, 200, r)
+}
+
+// budget is GET /v1/usage/budget: today's reported spend and auto.max_cost_per_day, the figures
+// the TUI shows as "$x today · cap $y".
+func (sv *Server) budget(w http.ResponseWriter, _ *http.Request) {
+	t := time.Now()
+	es, err := events.Read(time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location()), 0)
+	if err != nil {
+		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	b := events.Budget{Today: events.Spend(es, t, 1)[0]}
+	if s, err := auto.LoadSettings(); err == nil {
+		b.Cap = s.MaxCostPerDay
+	}
+	writeJSON(w, 200, b)
 }
 
 // estimate prices a run that recorded no cost from the model feed, the provider read from the

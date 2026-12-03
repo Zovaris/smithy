@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 const fs = "node:fs";
 const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
 const main = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
+const list = readFileSync(new URL("./components/sidesessions.tsx", import.meta.url), "utf8");
 const app = readFileSync(new URL("./app.css", import.meta.url), "utf8");
 const rule = (sel: string) => app.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
 
@@ -14,10 +15,44 @@ describe("sidebar layout", () => {
     expect(at("{newBtn}")).toBeLessThan(at("{pages}"));
     expect(at("{pages}")).toBeLessThan(at("{list}"));
   });
-  it("compact: a 48px icon rail with labelled links beside the session list", () => {
-    expect(app).toMatch(/\.side\.compact \{[^}]*grid-template-columns: 48px/);
-    expect(main).toContain('aria-label={p.label}');
-    expect(main).toContain('title={p.label');
+  it("compact: a 76px rail whose links show their labels, grouped, beside the session list", () => {
+    expect(app).toMatch(/\.side\.compact \{[^}]*grid-template-columns: 76px/);
+    expect(app).not.toMatch(/\.compact \.nav \.nl \{[^}]*clip-path/);
+    expect(readFileSync(new URL("./components/navlink.tsx", import.meta.url), "utf8")).toContain('<span class="nl">{i.label}</span>');
+    expect(main).toContain('role="group" aria-label={g.label}');
+  });
+  it("phone: a bottom tab bar with labels, hidden at desktop widths", () => {
+    expect(readFileSync(new URL("./components/tabbar.tsx", import.meta.url), "utf8")).toContain('<nav class="tabbar" aria-label="Pages">');
+    const css = readFileSync(new URL("./components/tabbar.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.tabbar \{ display: grid;/);
+    expect(css).toContain("@media (min-width: 1024px) { .tabbar { display: none; } }");
+  });
+});
+
+describe("header", () => {
+  it("leaves the build out of the page header: it lives in Settings", () => {
+    expect(main).not.toContain("brandline");
+    expect(main).not.toContain("headerLine");
+  });
+  it("labels the diff chip and the Skills button on a phone", () => {
+    expect(main).toContain('<span class="t3">changes</span>');
+    expect(app).toContain('.pill[aria-haspopup="listbox"] .hide-s { display: inline; }');
+  });
+  it("Usage shows only usage (the sessions list is its own page); Tend says what its mode does", () => {
+    const usage = readFileSync(new URL("./screens/agents.tsx", import.meta.url), "utf8");
+    expect(usage).toContain('title="Stats"');
+    expect(usage).toContain("<Spend />");
+    for (const gone of ['title="Sessions"', "<Work />", 'title="Not set up"', "CLIs set up"]) expect(usage).not.toContain(gone);
+    const panel = readFileSync(new URL("./components/panel.tsx", import.meta.url), "utf8");
+    expect(panel).toContain('class="hint tend-mode">{MODES.find((m) => m.id === l.mode)?.title}');
+  });
+  it("jumps with Alt+Shift+digit, leaving Alt+1 and Alt+2 to the split panes", () => {
+    expect(main).toContain('const p = e.shiftKey && NAV.find((x) => "Digit" + x.key === e.code);');
+    const panes = readFileSync(new URL("./features/split/panes.tsx", import.meta.url), "utf8");
+    expect(panes).toContain("e.shiftKey ||");
+  });
+  it("shows the side panel only in a session", () => {
+    expect(main).toContain("const rail = !!s;");
   });
   it("scrolls only the session list", () => {
     expect(rule(".side")).toContain("overflow: hidden");
@@ -32,9 +67,10 @@ describe("view transitions", () => {
     expect(rule(".nav a")).not.toContain("transition");
     expect(app).toMatch(/::view-transition-old\(root\), ::view-transition-new\(root\) \{ animation: none; \}/);
   });
-  it("only crossfade the main column, without movement", () => {
+  it("move only the main column, a short fade and a few pixels of travel", () => {
     expect(app).toContain(".main { view-transition-name: main; }");
-    expect(app).not.toMatch(/@keyframes vt-[a-z]+ \{[^}]*transform/);
+    for (const m of app.matchAll(/@keyframes vt-[a-z]+ \{[^}]*translateY\((-?\d+)px\)/g)) expect(Math.abs(+m[1])).toBeLessThanOrEqual(10);
+    expect(app).toMatch(/::view-transition-new\(main\) \{ animation: \.2s /);
   });
 });
 
@@ -46,18 +82,30 @@ describe("session switch", () => {
 
 describe("archive button", () => {
   it("is an icon button with a tooltip and the session's name", () => {
-    expect(main).toContain('<I n="archive"');
-    expect(main).toContain('title={s.archived ? "Unarchive" : "Archive"}');
-    expect(main).toContain('aria-label={(s.archived ? "Unarchive " : "Archive ") + s.title}');
+    expect(list).toContain('<I n="archive"');
+    expect(list).toContain('title={s.archived ? "Unarchive" : "Archive"}');
+    expect(list).toContain('label={(s.archived ? "Unarchive " : "Archive ") + s.title}');
   });
-  it("shows on hover or focus in place of the age, always on touch", () => {
+  it("shows on hover or focus beside the text, never over it, always on touch", () => {
     expect(app).toMatch(/\.sessrow:hover \.arch, \.sessrow:focus-within \.arch \{[^}]*opacity: 1/);
-    expect(app).toMatch(/\.compact \.sessrow:hover \.age, \.compact \.sessrow:focus-within \.age \{ visibility: hidden; \}/);
+    expect(app).not.toMatch(/\.sessrow:hover \.age[^{]*\{[^}]*(visibility: hidden|display: none)/);
+    expect(app).toMatch(/\.sessrow:hover \.sess, \.sessrow:focus-within \.sess \{ padding-right: 40px; \}/);
     expect(app).toMatch(/@media \(hover: none\) \{[^}]*\.sessrow \.arch \{[^}]*opacity: 1/);
-    expect(rule(".arch:hover")).toContain("var(--t-raised)");
+    expect(rule(".sessrow .arch:hover")).toContain("var(--t-raised)");
   });
   it("offers Undo in a toast after archiving", () => {
-    expect(main).toContain('notifyUndo("Archived"');
+    expect(list).toContain('notifyUndo("Archived"');
+  });
+});
+
+describe("session list", () => {
+  it("loads after the first paint, with a filter once there are a few sessions", () => {
+    expect(main).toContain('lazy(() => import("./components/sidesessions"))');
+    expect(list).toMatch(/all\.length > 5 \|\| q\) && \(\s*<input class="sfind" type="search" aria-label="Filter sessions"/);
+  });
+  it("puts the project and age under each title, and names the status mark", () => {
+    expect(list).toContain("[place(s), ");
+    expect(readFileSync(new URL("./components/ui.tsx", import.meta.url), "utf8")).toContain('title={w}');
   });
 });
 
@@ -69,7 +117,7 @@ describe("panel toggles", () => {
     expect(bar.lastIndexOf("rail-toggle")).toBeGreaterThan(bar.indexOf("clock"));
     expect(main).toContain('aria-keyshortcuts="Alt+["');
     expect(main).toContain('aria-keyshortcuts="Alt+]"');
-    expect(rule(".rail-toggle")).toContain("scaleX(-1)");
+    expect(rule(".meta-bar .rail-toggle")).toContain("scaleX(-1)");
   });
   it("keep the layout choice out of the sidebar footer", () => {
     const foot = main.slice(main.indexOf("const foot ="), main.indexOf("const head ="));

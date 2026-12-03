@@ -6,10 +6,12 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/api"
+	"github.com/Zovaris/smithy/internal/apiloop"
 	"github.com/Zovaris/smithy/internal/auth"
 	"github.com/Zovaris/smithy/internal/board"
 	"github.com/Zovaris/smithy/internal/config"
@@ -17,6 +19,7 @@ import (
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/guard"
 	"github.com/Zovaris/smithy/internal/mcp"
+	"github.com/Zovaris/smithy/internal/memory"
 	"github.com/Zovaris/smithy/internal/proxy"
 	"github.com/Zovaris/smithy/internal/store"
 )
@@ -25,18 +28,24 @@ const mcpUsage = `usage: smithy mcp [--readonly]
 An MCP server on stdin/stdout (harness build) that smithy agent gives every driven CLI:
   search       search the working folder (smithy search's engines and caps)
   board_*      list, show, claim and set tasks of the built-in tracker
+  memory_*     search, add, update and forget smithy memory (user and project scope)
   secret_call  call an API with secret:<name> through the egress proxy; the key never returns
   ask          ask the user a decision through smithy daemon (on the run's card in warden) and wait
   send, inbox, start_session
                in a daemon session (SMITHY_SESSION_KEY): message its parent, children or siblings,
                read what they sent, start a child session in the same project
---readonly keeps search, board_list and board_show. Inputs are validated and output is capped.`
+  task_run, task_output
+               in a daemon session: run a test, build or long command in the background; its
+               digested result arrives later as a message in the session
+--readonly keeps search, board_list, board_show and memory_search. Inputs are validated and output is capped.`
 
-func init() {
+func registerMcp() {
 	if exe, err := os.Executable(); err == nil {
 		agents.KitMCP = []string{exe, "mcp"}
 		agents.KitGuard = guard.HookSettings
 	}
+	agents.KitMemory = memoryBlock
+	agents.APIMemory = apiMemory
 	guard.HookGuard = func() guard.Guard {
 		return guard.Guard{Connect: func() (guard.Asker, error) {
 			a, err := daemon.LocalAsker()
@@ -69,8 +78,11 @@ func init() {
 					tools = append(tools, t)
 				}
 			}
+			mem := memory.New(st)
+			src := memory.Source{Agent: os.Getenv("SMITHY_MEMORY_AGENT"), Session: os.Getenv("SMITHY_SESSION")}
+			tools = append(tools, mcp.MemoryTools(mem, memory.ProjectID(cwd), src, ro)...)
 		} else {
-			fmt.Fprintln(os.Stderr, "smithy mcp: board off:", err)
+			fmt.Fprintln(os.Stderr, "smithy mcp: board and memory off:", err)
 		}
 		if !ro {
 			p := &proxy.Proxy{Secrets: auth.Secret, Approve: proxy.EventsApprover(5*time.Minute, time.Second),
@@ -95,6 +107,13 @@ func init() {
 				}
 				return busAdapter{&api.BusClient{C: a.C, Key: key}}, nil
 			})...)
+			tools = append(tools, mcp.TaskTools(func() (mcp.Tasker, error) {
+				a, err := daemon.LocalAsker()
+				if err != nil {
+					return nil, err
+				}
+				return &api.BusClient{C: a.C, Key: key}, nil
+			})...)
 		}
 		s := &mcp.Server{Name: "smithy", Version: version, Tools: tools, Allowed: config.MCPToolAllowed}
 		if err := s.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
@@ -117,4 +136,41 @@ func (a busAdapter) Inbox(ctx context.Context, since int64) (any, error) {
 
 func (a busAdapter) Start(ctx context.Context, agent, dir, msg string) (any, error) {
 	return a.b.Start(ctx, api.BusStartReq{Agent: agent, Dir: dir, Message: msg})
+}
+
+// memoryBlock is the memory block for a run in cwd, ranked by its first message; "" when memory_search is turned off
+// (mcp.tools.memory_search false), the store can't open or there is nothing saved.
+func memoryBlock(cwd, first string) string {
+	if !config.MCPToolAllowed("memory_search") {
+		return ""
+	}
+	st, err := store.Open(store.DefaultPath())
+	if err != nil {
+		return ""
+	}
+	defer st.Close()
+	b, err := memory.New(st).Block(memory.ProjectID(cwd), memory.SessionHint(cwd, first), memory.Budget)
+	if err != nil {
+		return ""
+	}
+	return b
+}
+
+// apiMemory is the memory tools for an API run in cwd; nil when memory_search is off or the
+// store can't open. One store stays open for the process (a run, or the daemon's sessions).
+func apiMemory(cwd string, readonly bool) apiloop.Tools {
+	if !config.MCPToolAllowed("memory_search") {
+		return nil
+	}
+	apiStore.once.Do(func() { apiStore.st, apiStore.err = store.Open(store.DefaultPath()) })
+	if apiStore.err != nil {
+		return nil
+	}
+	return mcp.APITools(mcp.MemoryTools(memory.New(apiStore.st), memory.ProjectID(cwd), memory.Source{Agent: "api", Session: os.Getenv("SMITHY_SESSION")}, readonly))
+}
+
+var apiStore struct {
+	once sync.Once
+	st   *store.Store
+	err  error
 }

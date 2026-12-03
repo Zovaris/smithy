@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/internal/acp"
+	"github.com/Zovaris/smithy/internal/limits"
 )
 
 func deps(t *testing.T) Deps {
@@ -31,23 +32,156 @@ func ids(l List) string {
 	return strings.Join(s, ",")
 }
 
-func TestClaudeAliases(t *testing.T) {
-	l, err := Discover(context.Background(), deps(t), "claude")
-	if err != nil || ids(l) != "sonnet,opus,haiku" {
-		t.Fatalf("got %q %v", ids(l), err)
+var anthropic = []limits.Model{
+	{ID: "claude-fable-5-2", Name: "Claude Fable 5.2", Family: "claude-fable", Release: "2026-11-09"},
+	{ID: "claude-haiku-5-5", Name: "Claude Haiku 5.5", Family: "claude-haiku", Release: "2026-10-07"},
+	{ID: "claude-sonnet-5-5", Name: "Claude Sonnet 5.5", Family: "claude-sonnet", Release: "2026-09-28"},
+	{ID: "claude-opus-5-5", Name: "Claude Opus 5.5", Family: "claude-opus", Release: "2026-09-22"},
+	{ID: "claude-opus-5", Name: "Claude Opus 5", Family: "claude-opus", Release: "2026-07-24"},
+}
+
+func catalog(lists map[string][]limits.Model, refreshed *[]string) func(string, bool) []limits.Model {
+	return func(p string, refresh bool) []limits.Model {
+		if refresh && refreshed != nil {
+			*refreshed = append(*refreshed, p)
+		}
+		return lists[p]
 	}
 }
 
-func TestClaudeAddsConfiguredID(t *testing.T) {
+func TestClaudeListsAliasesThenFullIDsFromTheCatalog(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
-	d.ClaudeModel = func() string { return "claude-opus-x-1" }
+	d.Catalog = catalog(map[string][]limits.Model{"anthropic": anthropic}, nil)
+	l, err := Discover(context.Background(), d, "claude")
+	want := "opus,fable,sonnet,haiku,claude-opus-5-5,claude-opus-5,claude-fable-5-2,claude-sonnet-5-5,claude-haiku-5-5"
+	if err != nil || ids(l) != want || l.Source != "models.dev (anthropic) and Claude Code aliases" {
+		t.Fatalf("got %q from %q, %v", ids(l), l.Source, err)
+	}
+	if a := l.Models[0]; a.Alias != "claude-opus-5-5" || a.Name != "Opus (latest)" {
+		t.Fatalf("alias %+v", a)
+	}
+	if m := l.Models[5]; m.Name != "Claude Opus 5" {
+		t.Fatalf("family order %+v", m)
+	}
+	if m := l.Models[4]; m.Name != "Claude Opus 5.5" || m.Alias != "" {
+		t.Fatalf("full id %+v", m)
+	}
+}
+
+func TestClaudeSkipsADatedSnapshotOfAListedID(t *testing.T) {
+	t.Parallel()
+	d := deps(t)
+	d.Catalog = catalog(map[string][]limits.Model{"anthropic": {{ID: "claude-opus-4-5", Family: "claude-opus"}, {ID: "claude-opus-4-5-20251101", Family: "claude-opus"}, {ID: "claude-x-20250101", Family: "claude-x"}}}, nil)
 	l, _ := Discover(context.Background(), d, "claude")
-	if ids(l) != "claude-opus-x-1,sonnet,opus,haiku" || !l.Models[0].Default {
+	if got := ids(l); got != "opus,fable,sonnet,haiku,claude-opus-4-5,claude-x-20250101" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestCursorSaysWhenItsCommandListsNothing(t *testing.T) {
+	t.Parallel()
+	d := deps(t)
+	d.Output = func(context.Context, ...string) ([]byte, error) {
+		return []byte("Available models:\n  * other (default)\n"), nil
+	}
+	if _, err := Discover(context.Background(), d, "cursor"); err == nil || !strings.Contains(err.Error(), "cursor-agent models listed no models") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestClaudeOfflineFallsBackToTheDatedList(t *testing.T) {
+	t.Parallel()
+	l, err := Discover(context.Background(), deps(t), "claude")
+	if err != nil || !strings.HasPrefix(ids(l), "opus,fable,sonnet,haiku,claude-opus-5-5,claude-fable-5-2,claude-sonnet-5-5,claude-haiku-5-5") || !strings.Contains(l.Source, "built-in list of "+claudeKnownAsOf) {
+		t.Fatalf("got %q from %q, %v", ids(l), l.Source, err)
+	}
+}
+
+func TestClaudeMarksTheConfiguredModelDefault(t *testing.T) {
+	t.Parallel()
+	d := deps(t)
+	d.Catalog = catalog(map[string][]limits.Model{"anthropic": anthropic}, nil)
+	d.ClaudeModel = func() string { return "claude-sonnet-5-5" }
+	l, _ := Discover(context.Background(), d, "claude")
+	if l.Models[0].ID != "claude-sonnet-5-5" || !l.Models[0].Default || strings.Count(ids(l), "claude-sonnet-5-5") != 1 {
 		t.Fatalf("got %q", ids(l))
+	}
+	d.ClaudeModel = func() string { return "claude-opus-x-1" }
+	l, _ = Discover(context.Background(), d, "claude")
+	if l.Models[0].ID != "claude-opus-x-1" || !l.Models[0].Default {
+		t.Fatalf("unlisted configured id: %q", ids(l))
+	}
+	d.ClaudeModel = func() string { return "fable" }
+	l, _ = Discover(context.Background(), d, "claude")
+	if l.Models[0].ID != "fable" || !l.Models[0].Default || l.Models[0].Alias != "claude-fable-5-2" {
+		t.Fatalf("configured alias: %+v", l.Models[0])
+	}
+}
+
+func TestAgyUsesItsListCommandWhenACPOffersOneModel(t *testing.T) {
+	t.Parallel()
+	d := deps(t)
+	d.ACP = func(context.Context, []string) (acp.ModelList, error) {
+		return acp.ModelList{Current: "g", Models: []acp.Model{{ID: "g", Name: "G"}}}, nil
+	}
+	d.Output = func(_ context.Context, argv ...string) ([]byte, error) {
+		if strings.Join(argv, " ") != "agy models" {
+			t.Fatalf("argv %v", argv)
+		}
+		return []byte("Fetching available models...\ng-high\tG (High)\ng-low\tG (Low)\n"), nil
+	}
+	l, err := Discover(context.Background(), d, "agy")
+	if err != nil || ids(l) != "g-high,g-low" || l.Models[0].Name != "G (High)" || l.Source != "agy models" {
+		t.Fatalf("got %+v %v", l, err)
+	}
+}
+
+func TestCursorParsesAgentModels(t *testing.T) {
+	t.Parallel()
+	d := deps(t)
+	d.Output = func(_ context.Context, argv ...string) ([]byte, error) {
+		if strings.Join(argv, " ") != "cursor-agent models" {
+			t.Fatalf("argv %v", argv)
+		}
+		return []byte("Available models\n\nauto - Auto\ngpt-6 - GPT-6  (current)\nsonnet-5.5 - Claude 5.5 Sonnet (default)\n"), nil
+	}
+	l, err := Discover(context.Background(), d, "cursor")
+	if err != nil || ids(l) != "gpt-6,auto,sonnet-5.5" || !l.Models[0].Default || l.Models[2].Default || l.Models[2].Name != "Claude 5.5 Sonnet" || l.Models[0].Name != "GPT-6" {
+		t.Fatalf("got %+v %v", l, err)
+	}
+}
+
+func TestDshListsDeepSeekFromModelsDev(t *testing.T) {
+	t.Parallel()
+	d := deps(t)
+	var refreshed []string
+	d.Catalog = catalog(map[string][]limits.Model{"deepseek": {{ID: "deepseek-flash", Name: "DeepSeek Flash"}, {ID: "deepseek-v4-pro", Name: "DeepSeek V4 Pro"}}}, &refreshed)
+	l, err := Discover(context.Background(), d, "dsh")
+	if err != nil || ids(l) != "deepseek-flash,deepseek-v4-pro" || l.Source != "models.dev (deepseek)" || l.Models[1].Name != "DeepSeek V4 Pro" {
+		t.Fatalf("got %+v %v", l, err)
+	}
+	Get(context.Background(), d, "dsh", true)
+	if strings.Join(refreshed, ",") != "deepseek" {
+		t.Fatalf("refresh did not refetch models.dev: %v", refreshed)
+	}
+}
+
+func TestGrokModelsGetNamesFromModelsDev(t *testing.T) {
+	t.Parallel()
+	d := deps(t)
+	d.Catalog = catalog(map[string][]limits.Model{"xai": {{ID: "main", Name: "Main 1"}}}, nil)
+	d.Output = func(context.Context, ...string) ([]byte, error) {
+		return []byte("Available models:\n  * main (default)\n  - fast\n"), nil
+	}
+	l, _ := Discover(context.Background(), d, "grok")
+	if l.Models[0].Name != "Main 1" || l.Models[1].Name != "" {
+		t.Fatalf("got %+v", l.Models)
 	}
 }
 
 func TestACPAgentDefaultFirst(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	d.ACP = func(_ context.Context, argv []string) (acp.ModelList, error) {
 		if argv[0] != "agy" {
@@ -62,6 +196,7 @@ func TestACPAgentDefaultFirst(t *testing.T) {
 }
 
 func TestOpencodeFallsBackToListCommand(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	d.Output = func(_ context.Context, argv ...string) ([]byte, error) {
 		if strings.Join(argv, " ") != "opencode models" {
@@ -75,14 +210,16 @@ func TestOpencodeFallsBackToListCommand(t *testing.T) {
 	}
 }
 
-func TestNoListCommand(t *testing.T) {
-	l, err := Discover(context.Background(), deps(t), "cursor")
-	if err != nil || len(l.Models) != 0 {
+func TestNoSourceAtAll(t *testing.T) {
+	t.Parallel()
+	l, err := Discover(context.Background(), deps(t), "dsh")
+	if err == nil || len(l.Models) != 0 {
 		t.Fatalf("got %+v %v", l, err)
 	}
 }
 
 func TestAPIProviders(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct{ url, body, want, hdr string }{
 		"anthropic":  {"https://api.anthropic.com/v1/models?limit=1000", `{"data":[{"id":"c-1","display_name":"C One"}]}`, "c-1", "X-Api-Key"},
 		"openai":     {"https://api.openai.com/v1/models", `{"data":[{"id":"o-2"},{"id":"o-1"}]}`, "o-1,o-2", "Authorization"},
@@ -113,18 +250,21 @@ func TestAPIProviders(t *testing.T) {
 }
 
 func TestAPINeedsKey(t *testing.T) {
+	t.Parallel()
 	if _, err := Discover(context.Background(), deps(t), "api:openai"); err == nil || !strings.Contains(err.Error(), "smithy auth set openai") {
 		t.Fatalf("err %v", err)
 	}
 }
 
 func TestUnknownAgent(t *testing.T) {
+	t.Parallel()
 	if _, err := Discover(context.Background(), deps(t), "../x"); err == nil {
 		t.Fatal("want error")
 	}
 }
 
 func TestCacheDailyAndRefresh(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	n := 0
 	d.Output = func(context.Context, ...string) ([]byte, error) { n++; return []byte("oc/a\n"), nil }
@@ -150,6 +290,7 @@ func TestCacheDailyAndRefresh(t *testing.T) {
 }
 
 func TestCacheKeptWhenRefreshFails(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	d.Output = func(context.Context, ...string) ([]byte, error) { return []byte("oc/a\n"), nil }
 	ctx := context.Background()
@@ -163,6 +304,7 @@ func TestCacheKeptWhenRefreshFails(t *testing.T) {
 }
 
 func TestGrokUsesNativeModelList(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	d.Output = func(_ context.Context, argv ...string) ([]byte, error) {
 		if strings.Join(argv, " ") != "grok models" {
@@ -177,6 +319,7 @@ func TestGrokUsesNativeModelList(t *testing.T) {
 }
 
 func TestCodexAppServerListsSelectableModels(t *testing.T) {
+	t.Parallel()
 	replies := strings.NewReader(`{"id":1,"result":{}}
 {"method":"unrelated"}
 {"id":2,"result":{"data":[{"id":"internal","model":"fast","displayName":"Fast"},{"model":"hidden","hidden":true}],"nextCursor":"page2"}}
@@ -196,6 +339,7 @@ func TestCodexAppServerListsSelectableModels(t *testing.T) {
 }
 
 func TestCatalogContextWindow(t *testing.T) {
+	t.Parallel()
 	d := deps(t)
 	d.Get = func(context.Context, string, http.Header) ([]byte, error) {
 		return []byte(`{"data":[{"id":"provider/gpt-6-luna","context_length":312345}]}`), nil

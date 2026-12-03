@@ -128,16 +128,20 @@ type ScheduleList struct {
 
 // Session is one conversation with an agent in a folder.
 type Session struct {
-	ID      string    `json:"id"`
-	Agent   string    `json:"agent"`
-	Model   string    `json:"model,omitempty"`
-	Effort  string    `json:"effort,omitempty"`
-	Dir     string    `json:"dir"`
-	Title   string    `json:"title"`
-	Status  string    `json:"status"`
-	Detail  string    `json:"detail,omitempty"`
-	Created time.Time `json:"created"`
-	Updated time.Time `json:"updated"`
+	ID    string `json:"id"`
+	Agent string `json:"agent"`
+	Model string `json:"model,omitempty"`
+	// Role is the model role (roles.main) whose chain the session follows on a usage limit;
+	// Provider the custom provider its CLI reaches. Both empty for a session started on a named agent.
+	Role     string    `json:"role,omitempty"`
+	Provider string    `json:"provider,omitempty"`
+	Effort   string    `json:"effort,omitempty"`
+	Dir      string    `json:"dir"`
+	Title    string    `json:"title"`
+	Status   string    `json:"status"`
+	Detail   string    `json:"detail,omitempty"`
+	Created  time.Time `json:"created"`
+	Updated  time.Time `json:"updated"`
 	// Active is the last message in the session, you or the agent; its start before one.
 	Active time.Time    `json:"active,omitempty"`
 	Usage  *usage.Usage `json:"usage,omitempty"`
@@ -200,11 +204,16 @@ type SessionList struct {
 	Sessions  []Session `json:"sessions"`
 	LastAgent string    `json:"last_agent"`
 	LastModel string    `json:"last_model,omitempty"`
+	// Next and Total come with a page (?limit= or ?cursor=): the cursor of the next page ("" on
+	// the last) and how many sessions match the filters.
+	Next  string `json:"next_cursor,omitempty"`
+	Total int    `json:"total,omitempty"`
 }
 
 // SettingRow is one known key with its effective value and where it comes from; secrets are masked.
 type SettingRow struct {
 	Key     string   `json:"key"`
+	Label   string   `json:"label"` // how people read the key, the same in the TUI and the web
 	Value   string   `json:"value"`
 	Src     string   `json:"src"`
 	Default string   `json:"default"`
@@ -212,6 +221,7 @@ type SettingRow struct {
 	Secret  bool     `json:"secret,omitempty"`
 	Kind    string   `json:"kind"`
 	Options []string `json:"options,omitempty"`
+	Group   string   `json:"group"` // the section it shows under, one of config.Groups
 }
 
 // Settings is GET /v1/settings: every setting, the stored API keys and whether serve may launch.
@@ -335,6 +345,43 @@ type ShellRun struct {
 	TookMS int64       `json:"took_ms"`
 	Lines  []ShellLine `json:"lines"`
 	Cut    bool        `json:"cut,omitempty"`
+	// Running is the answer for a command that went to the background: ID is its job's; the
+	// session_shell event with the same ID brings the run when it ends.
+	Running bool `json:"running,omitempty"`
+	// Bg is a run that finished in the background.
+	Bg bool `json:"bg,omitempty"`
+}
+
+// Job states.
+const (
+	JobRunning = "running"
+	JobDone    = "done"
+	JobFailed  = "failed"
+	JobStopped = "stopped"
+)
+
+// Job is a command the daemon runs in the background: a `!cmd` sent there (or auto-backgrounded
+// past shell.background_after) or a long agent command. GET /v1/jobs lists them without Lines;
+// the live topic "jobs" carries each change and "job/<id>" its output.
+type Job struct {
+	ID      string      `json:"id"`
+	Session string      `json:"session,omitempty"`
+	Agent   bool        `json:"agent,omitempty"`
+	Cmd     string      `json:"cmd"`
+	Dir     string      `json:"dir,omitempty"`
+	State   string      `json:"state"`
+	Code    int         `json:"code"`
+	Err     string      `json:"error,omitempty"`
+	Started int64       `json:"started"`
+	TookMS  int64       `json:"took_ms"`
+	Lines   []ShellLine `json:"lines,omitempty"`
+	Cut     bool        `json:"cut,omitempty"`
+}
+
+// JobOutput is a job's output on its live topic: new lines as they are printed, or (a snapshot)
+// all it keeps.
+type JobOutput struct {
+	Lines []ShellLine `json:"lines"`
 }
 
 // ShellMaxLines and ShellMaxBytes cap what a `!cmd` keeps, half from the start, half from the end.
@@ -342,3 +389,75 @@ const (
 	ShellMaxLines = 500
 	ShellMaxBytes = 64 << 10
 )
+
+// BtwTurn is one earlier question and answer of a /btw side thread, sent with a follow-up.
+type BtwTurn struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
+}
+
+// BtwAnswer is a /btw side question and its answer, from the btw.model given a read-only snapshot
+// of the session; it never enters the session's transcript or context. Error is set when it failed.
+type BtwAnswer struct {
+	ID       string   `json:"id"`
+	Session  string   `json:"session"`
+	Question string   `json:"question"`
+	Answer   string   `json:"answer,omitempty"`
+	Model    string   `json:"model,omitempty"`
+	Error    string   `json:"error,omitempty"`
+	CostUSD  *float64 `json:"cost_usd,omitempty"`
+}
+
+// TaskRunReq is the task_run tool's request: a shell command or a workflow name, run in the
+// background in cwd (default: the session's folder) for at most timeout seconds; digest says
+// what of the output the result message keeps.
+type TaskRunReq struct {
+	Command  string `json:"command,omitempty"`
+	Workflow string `json:"workflow,omitempty"`
+	Cwd      string `json:"cwd,omitempty"`
+	Timeout  int    `json:"timeout,omitempty"`
+	Digest   string `json:"digest,omitempty"`
+}
+
+// TaskRunView is a started task: its job id.
+type TaskRunView struct {
+	ID    string `json:"id"`
+	State string `json:"state"`
+}
+
+// TaskOutput is a task's full kept output (task_output).
+type TaskOutput struct {
+	ID     string `json:"id"`
+	State  string `json:"state"`
+	Code   int    `json:"code"`
+	Output string `json:"output"`
+	Cut    bool   `json:"cut,omitempty"`
+}
+
+// CronList is GET /v1/cron: the scheduled tasks, the template gallery and the tasks
+// running now.
+type CronList struct {
+	Tasks     []workflow.TaskInfo `json:"cron"`
+	Templates []workflow.Template `json:"templates"`
+	Running   []string            `json:"running"`
+}
+
+// RunRequest is POST /v1/run: run something now. Workflow names a workflow or a template (a
+// template runs its prompt); Prompt is a one-off prompt, kept as workflow Save when set.
+type RunRequest struct {
+	Workflow string            `json:"workflow,omitempty"`
+	Prompt   string            `json:"prompt,omitempty"`
+	Save     string            `json:"save,omitempty"`
+	Dir      string            `json:"dir,omitempty"`
+	Agent    string            `json:"agent,omitempty"`
+	Model    string            `json:"model,omitempty"`
+	Effort   string            `json:"effort,omitempty"`
+	Inputs   map[string]string `json:"inputs,omitempty"`
+	Via      string            `json:"via,omitempty"`
+}
+
+// RunStarted is what POST /v1/run started: a workflow run, or a session for a one-off prompt.
+type RunStarted struct {
+	Workflow string `json:"workflow,omitempty"`
+	Session  string `json:"session,omitempty"`
+}

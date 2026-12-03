@@ -1,8 +1,12 @@
+import { FieldMessage } from "@zovaris/sephiro/field-message";
+import { Button } from "@zovaris/sephiro/button";
+import "@zovaris/sephiro/css/field-message.css";
+import "@zovaris/sephiro/css/button.css";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { loadModels, modelRows, type ModelList, type Ready } from "../../lib/setup";
+import { loadModels, modelRows, modelShown, type ModelList, type Ready } from "../../lib/setup";
 
-// ModelSelect is the Model field: a searchable list of what the agent reports, its default
-// first, and Other (the typed text) only when nothing matches.
+// ModelSelect is the Model field: a searchable list of what the agent reports by display name
+// with the id beside it, its default first, and Other (the typed text) only when nothing matches.
 export function ModelSelect({ agent, value, onChange, id = "model", label }: { agent: Ready; value: string; onChange: (m: string) => void; id?: string; label?: string }) {
   const [list, setList] = useState<ModelList | null>(null);
   const [err, setErr] = useState("");
@@ -42,7 +46,7 @@ export function ModelSelect({ agent, value, onChange, id = "model", label }: { a
     setQ("");
     setOpen(false);
   };
-  const shown = value || (agent.kind === "api" ? "" : "agent default");
+  const shown = modelShown(list, value, agent.kind);
   const key = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -75,30 +79,32 @@ export function ModelSelect({ agent, value, onChange, id = "model", label }: { a
         spellcheck={false}
         autoComplete="off"
       />
-      <button class="t3 refresh" title="Ask the agent for its models again" aria-label="Refresh models" disabled={busy} onClick={() => fetch(true)}>
-        {busy ? "…" : "↻"}
-      </button>
+      <Button variant="secondary" size="sm" className="refresh" title="Ask the agent for its models again" loading={busy} onClick={() => fetch(true)}>Refresh models</Button>
       {open && (
         <ul id={id + "-list"} role="listbox" class="msel-list">
-          {rows.map((r, i) => (
+          {rows.flatMap((r, i) => [
+            ...(r.group && r.group !== rows[i - 1]?.group
+              ? [<li key={"g:" + r.group} class="t3 grp" role="presentation" style={{ cursor: "default", paddingTop: 8 }}>{r.group}</li>]
+              : []),
             <li
+              key={r.id}
               role="option"
               aria-selected={i === sel}
               class={(i === sel ? "on" : "") + (r.other ? " other" : "")}
               onMouseDown={(e) => (e.preventDefault(), pick(i))}
               onMouseEnter={() => setSel(i)}
             >
-              <span class="mono">{r.label}</span>
+              <span class={r.label === r.id ? "mono" : undefined}>{r.label}</span>
               {r.isDefault && <span class="def">default</span>}
               <span class="sp" />
               <span class="t3">{r.hint}</span>
-            </li>
-          ))}
+            </li>,
+          ])}
           {!rows.length && <li class="t3">{busy ? "Asking the agent…" : "Type a model name"}</li>}
           <li class="t3 src" aria-hidden="true">{busy && !list ? "Asking " + agent.name + " for its models…" : list ? list.models.length + " from " + list.source : ""}</li>
         </ul>
       )}
-      {err && <span class="t3 msel-err" title={err}>{err}</span>}
+      {err && <FieldMessage className="msel-err" variant="error" title={err}>{err}</FieldMessage>}
     </div>
   );
 }

@@ -19,6 +19,7 @@ const (
 	TriggerWebhook  = "webhook"
 	TriggerGitHub   = "github"
 	TriggerWatch    = "watch"
+	TriggerManual   = "manual"
 )
 
 // Event is one GitHub item a schedule saw: an alert, a red PR or a labeled issue.
@@ -36,9 +37,11 @@ const MaxWatched = 5000
 // workflow's live record. GitHub reads events (nil: GitHub schedules never fire); PollEvery is
 // how often (default 5m). The first look at a GitHub or watch schedule only notes what is there.
 type Scheduler struct {
-	Store     Store
-	Env       Env
-	OnRun     func(Record)
+	Store Store
+	Env   Env
+	OnRun func(Record)
+	// OnChange, when set, runs when workflow name starts, makes progress or ends (outside sc.mu).
+	OnChange  func(name string)
 	GitHub    func(ctx context.Context, dir string, t GitHubTrigger) ([]Event, error)
 	PollEvery time.Duration
 
@@ -66,6 +69,7 @@ func (sc *Scheduler) claim(name string) bool {
 		return false
 	}
 	sc.running[name] = true
+	defer sc.changed(name)
 	return true
 }
 
@@ -74,6 +78,13 @@ func (sc *Scheduler) free(name string) {
 	delete(sc.running, name)
 	delete(sc.live, name)
 	sc.mu.Unlock()
+	sc.changed(name)
+}
+
+func (sc *Scheduler) changed(name string) {
+	if sc.OnChange != nil {
+		go sc.OnChange(name)
+	}
 }
 
 // Running lists the workflows running now.
@@ -105,6 +116,7 @@ func (sc *Scheduler) run(ctx context.Context, w Workflow, in Invocation) Record 
 		sc.mu.Lock()
 		sc.live[w.Name] = r
 		sc.mu.Unlock()
+		sc.changed(w.Name)
 	}
 	r := RunWith(ctx, w, env, in)
 	if err := sc.Store.Record(r); err != nil && r.Error == "" {
@@ -128,7 +140,7 @@ func merge(a, b map[string]string) map[string]string {
 }
 
 // fire starts schedule s's workflow in the background; false when it is already running.
-func (sc *Scheduler) fire(ctx context.Context, s Schedule, trigger string, inputs map[string]string, now time.Time) bool {
+func (sc *Scheduler) fire(ctx context.Context, s Schedule, trigger string, inputs map[string]string, note string, now time.Time) bool {
 	w, _, err := sc.Store.Get(s.Workflow)
 	if err != nil || !sc.claim(w.Name) {
 		return false
@@ -137,7 +149,7 @@ func (sc *Scheduler) fire(ctx context.Context, s Schedule, trigger string, input
 	sc.wg.Add(1)
 	go func() {
 		defer sc.wg.Done()
-		sc.run(ctx, w, Invocation{Trigger: trigger, Schedule: s.Name, Inputs: merge(s.Inputs, inputs)})
+		sc.run(ctx, w, Invocation{Trigger: trigger, Schedule: s.Name, Inputs: merge(s.Inputs, inputs), Note: note})
 	}()
 	return true
 }
@@ -145,7 +157,7 @@ func (sc *Scheduler) fire(ctx context.Context, s Schedule, trigger string, input
 // Tick fires every due cron schedule, then looks for new GitHub events and file changes.
 func (sc *Scheduler) Tick(ctx context.Context, now time.Time) {
 	for _, s := range sc.Store.Due(now) {
-		sc.fire(ctx, s, TriggerSchedule, nil, now)
+		sc.fire(ctx, s, TriggerSchedule, nil, "", now)
 	}
 	every := sc.PollEvery
 	if every <= 0 {
@@ -153,7 +165,7 @@ func (sc *Scheduler) Tick(ctx context.Context, now time.Time) {
 	}
 	for _, s := range sc.Store.Enabled() {
 		switch {
-		case s.GitHub != nil && sc.GitHub != nil:
+		case s.GitHub != nil && s.GitHub.Event != EventPRMerged && sc.GitHub != nil:
 			sc.mu.Lock()
 			sc.init()
 			due := now.Sub(sc.polled[s.Name]) >= every
@@ -201,7 +213,7 @@ func (sc *Scheduler) github(ctx context.Context, s Schedule, now time.Time) {
 		return
 	}
 	b, _ := json.Marshal(fresh)
-	if !sc.fire(ctx, s, TriggerGitHub, map[string]string{"event": string(b)}, now) {
+	if !sc.fire(ctx, s, TriggerGitHub, map[string]string{"event": string(b)}, "", now) {
 		sc.mu.Lock()
 		for _, e := range fresh {
 			delete(seen, e.ID)
@@ -261,7 +273,7 @@ func (sc *Scheduler) watch(ctx context.Context, s Schedule, now time.Time) {
 		return
 	}
 	sort.Strings(changed)
-	if !sc.fire(ctx, s, TriggerWatch, map[string]string{"changed": strings.Join(changed, "\n")}, now) {
+	if !sc.fire(ctx, s, TriggerWatch, map[string]string{"changed": strings.Join(changed, "\n")}, "", now) {
 		sc.mu.Lock()
 		sc.snaps[s.Name] = prev
 		sc.mu.Unlock()

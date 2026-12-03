@@ -17,6 +17,7 @@ import (
 )
 
 func TestSummarize(t *testing.T) {
+	t.Parallel()
 	if s := summarize(nil); s.state != "none" {
 		t.Errorf("no checks: %v", s)
 	}
@@ -238,12 +239,14 @@ func TestPRWatcherError(t *testing.T) {
 }
 
 func TestPRArgs(t *testing.T) {
+	t.Parallel()
 	if w := newPR("https://github.com/o/r/pull/12", allOpts()); w.ref != "https://github.com/o/r/pull/12" {
 		t.Errorf("ref %v", w.ref)
 	}
 }
 
 func TestSummarizeMore(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		in     []check
@@ -268,6 +271,7 @@ func TestSummarizeMore(t *testing.T) {
 }
 
 func TestHelpers(t *testing.T) {
+	t.Parallel()
 	if got := repoOf("https://github.com/o/r/pull/3"); got != "o/r" {
 		t.Errorf("repoOf %q", got)
 	}
@@ -666,11 +670,11 @@ func TestMainWatchAndBatch(t *testing.T) {
 	}
 
 	writeCard(t, "b1", "a", `{"state":"working"}`)
-	go func() {
-		time.Sleep(150 * time.Millisecond)
+	watching = func() {
 		writeCard(t, "b1", "a", `{"state":"failed","note":"boom","updated":"`+stamp(time.Minute)+`"}`)
-	}()
-	o, _, c := mainOut(t, "batch:b1", "--every", "0.05", "--max", "0.1")
+	}
+	t.Cleanup(func() { watching = func() {} })
+	o, _, c := mainOut(t, "batch:b1", "--every", "0.05", "--max", "1")
 	if c != 0 || !strings.Contains(o, "batch b1 a  stuck") || !strings.Contains(o, "boom") {
 		t.Errorf("batch: %d %q", c, o)
 	}
@@ -695,6 +699,7 @@ func (f *flaky) poll() ([]string, error) {
 }
 
 func TestFirstPollRetriesTransientErrors(t *testing.T) {
+	t.Parallel()
 	f := &flaky{fails: 2}
 	lines, err := firstPoll(context.Background(), f, 3, 0)
 	if err != nil || len(lines) != 1 || f.calls != 3 {
@@ -887,6 +892,7 @@ func TestRelaunchLineWhileCardsOpen(t *testing.T) {
 }
 
 func TestNoCILines(t *testing.T) {
+	t.Parallel()
 	none := &prWatcher{last: &prState{num: 1, state: "OPEN", url: "u1", checks: checks{state: "none"}}}
 	pend := &prWatcher{last: &prState{num: 2, state: "OPEN", url: "u2", checks: checks{state: "pending"}}}
 	got := noCILines([]watcher{none, pend, &prWatcher{}}, 9)

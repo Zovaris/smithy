@@ -15,6 +15,7 @@ import (
 )
 
 func TestClientAskAndReadDecision(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	c := &Client{Base: hs.URL, Token: testToken}
 	ctx := context.Background()
@@ -79,12 +80,14 @@ func (r *restartable) start() {
 }
 
 func (r *restartable) stop() {
+	r.sv.Hub().Close()
 	r.hs.CloseClientConnections()
 	r.hs.Close()
 	r.st.Close()
 }
 
 func TestFollowResumesAfterRestartWithoutDuplicates(t *testing.T) {
+	t.Parallel()
 	r := &restartable{t: t, path: filepath.Join(t.TempDir(), "s.db"), addr: "127.0.0.1:0"}
 	r.start()
 	defer func() { r.stop() }()

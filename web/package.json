@@ -3,14 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build && node scripts/budget.mjs",
+    "build": "vite build && node scripts/budget.mjs && node scripts/socketsize.mjs && node scripts/compress.mjs",
     "budget": "node scripts/budget.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings"
   },
   "dependencies": {
-    "@zovaris/sephiro": "1.5.0",
+    "@zovaris/sephiro": "^1.6.5",
     "preact": "11.2.0",
     "wouter-preact": "3.13.0"
   },

@@ -9,6 +9,7 @@ import (
 )
 
 func TestHarnessBuildLinksStore(t *testing.T) {
+	t.Parallel()
 	out, err := exec.Command("go", "list", "-tags", "harness", "-deps", ".").Output()
 	if err != nil {
 		t.Skip("go list unavailable:", err)
@@ -19,6 +20,7 @@ func TestHarnessBuildLinksStore(t *testing.T) {
 }
 
 func TestBareSmithyOpensChat(t *testing.T) {
+	t.Parallel()
 	if noArgs == nil {
 		t.Fatal("bare smithy does not open the chat in the harness build")
 	}

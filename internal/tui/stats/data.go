@@ -1,12 +1,12 @@
 // Package stats is `smithy stats`: a live, read-only dashboard of the auto watcher, warden batches,
-// task lists and pending decisions. It reads local files only.
+// task lists and pending decisions. It reads local files, and the questions waiting on you from the
+// running daemon (the same source as smithy chat).
 package stats
 
 import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -18,6 +18,7 @@ import (
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/decisions"
 	"github.com/Zovaris/smithy/internal/events"
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/tasks"
 	"github.com/Zovaris/smithy/internal/tui/kit"
@@ -31,6 +32,7 @@ type Snapshot struct {
 	Batches   []Batch
 	Tasks     []TaskList
 	Decisions []string
+	Waiting   []Waiting // questions waiting on you in the running daemon, as smithy chat shows them
 	Worktrees []Worktree
 	Activity  []Event
 	Events    []events.Event // the last 7 days of ~/.smithy/events.jsonl, oldest first
@@ -39,6 +41,13 @@ type Snapshot struct {
 	Repo      string
 	Demo      bool
 	Errors    []string
+}
+
+// Waiting is one question an agent waits on you to answer, as the daemon holds it.
+type Waiting struct {
+	ID, Question, Session string
+	Options               []string
+	Asked                 time.Time
 }
 
 // Worktree is one git worktree of a repo that has batch items.
@@ -108,14 +117,15 @@ var (
 	readEvents    = events.Read
 	scanWorktrees = worktrees
 	repoName      = sync.OnceValue(func() string {
-		out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
+		out, err := ghx.Git(ghx.Exec{}, "", "rev-parse", "--show-toplevel")
 		if err != nil {
 			return "-"
 		}
-		return filepath.Base(strings.TrimSpace(string(out)))
+		return filepath.Base(out)
 	})
 	decisionsFile    = sync.OnceValue(decisions.File)
 	pendingDecisions = func() ([]string, error) { return decisions.PendingIn(decisionsFile()) }
+	waitingQuestions = daemonWaiting
 )
 
 // Load reads the snapshot from local files; a part that fails to read is left empty and named in Errors.
@@ -219,6 +229,11 @@ func Load(now time.Time) Snapshot {
 	} else {
 		snap.Decisions = d
 	}
+	if w, err := waitingQuestions(); err != nil {
+		snap.Errors = append(snap.Errors, "daemon: "+err.Error())
+	} else {
+		snap.Waiting = w
+	}
 	return sanitize(snap)
 }
 
@@ -296,6 +311,11 @@ func sanitize(s Snapshot) Snapshot {
 	s.Watcher.Team = kit.Clean(s.Watcher.Team)
 	s.Repo = kit.Clean(s.Repo)
 	s.Decisions = cleanAll(s.Decisions)
+	for i := range s.Waiting {
+		d := &s.Waiting[i]
+		d.ID, d.Question, d.Session = kit.Clean(d.ID), kit.Clean(d.Question), kit.Clean(d.Session)
+		d.Options = cleanAll(append([]string(nil), d.Options...))
+	}
 	s.Errors = cleanAll(s.Errors)
 	return s
 }
@@ -401,15 +421,15 @@ func worktrees(batches []Batch, now time.Time) []Worktree {
 	}
 	roots := map[string]bool{}
 	for _, p := range paths {
-		out, err := exec.Command("git", "-C", p, "rev-parse", "--path-format=absolute", "--git-common-dir").Output()
+		out, err := ghx.Git(ghx.Exec{}, p, "rev-parse", "--path-format=absolute", "--git-common-dir")
 		if err == nil {
-			roots[filepath.Dir(strings.TrimSpace(string(out)))] = true
+			roots[filepath.Dir(out)] = true
 		}
 	}
 	var res []Worktree
 	seen := map[string]bool{}
 	for root := range roots {
-		out, err := exec.Command("git", "-C", root, "worktree", "list", "--porcelain").Output()
+		out, err := (ghx.Exec{}).Output(root, "git", "worktree", "list", "--porcelain")
 		if err != nil {
 			continue
 		}
@@ -453,10 +473,10 @@ func worktrees(batches []Batch, now time.Time) []Worktree {
 		}
 		if fi, err := os.Stat(w.Path); err == nil {
 			w.Age = now.Sub(fi.ModTime())
-			if out, err := exec.Command("git", "-C", w.Path, "rev-list", "--left-right", "--count", "@{upstream}...HEAD").Output(); err == nil {
+			if out, err := (ghx.Exec{}).Output(w.Path, "git", "rev-list", "--left-right", "--count", "@{upstream}...HEAD"); err == nil {
 				_, _ = fmt.Sscan(string(out), &w.Behind, &w.Ahead)
 			}
-			if out, err := exec.Command("git", "-C", w.Path, "status", "--short").Output(); err == nil {
+			if out, err := (ghx.Exec{}).Output(w.Path, "git", "status", "--short"); err == nil {
 				lines := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 				if lines[0] != "" {
 					w.Dirty = true

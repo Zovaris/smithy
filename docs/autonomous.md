@@ -105,11 +105,14 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   unset) and their `.md` tasks; `PUT /v1/tasks/status` (`{"file","status"}`, status `todo`,
   `doing`, `done` or `dropped`) rewrites a task file's Status line, only for files in a
   project's task dirs. The web's Board uses them.
+- Background tasks: `GET /v1/jobs` (newest first, no output), `GET /v1/jobs/{id}` (with output);
+  the live channel's `jobs` topic carries each change and `job/<id>` the output.
 - Bench: `GET /v1/bench`, `GET /v1/bench/compare`, `POST /v1/bench/run` (`{"agent","model"}`) and
   `GET /v1/bench/status`.
 - This machine's daemon token only: `POST /v1/pair/code` (a one-time pairing code), `GET|POST /v1/servers` (list, pair and save a server),
-  `DELETE /v1/servers/{name}`, `POST /v1/sessions/{id}/shell` (`{"cmd"}`, run in the session
-  folder, 2 min timeout) and `POST /v1/images` (`{"data"}`, up to 32 MiB, saved for the next
+  `DELETE /v1/servers/{name}`, `POST /v1/sessions/{id}/shell` (`{"cmd","background"}`, run in the
+  session folder as a background task: 200 with the run, or 202 `{id, running}` once it passes
+  `shell.background_after` or with `background`), `POST /v1/jobs/{id}/stop` and `POST /v1/images` (`{"data"}`, up to 32 MiB, saved for the next
   message).
 - Projects: `GET|POST|DELETE /v1/projects` keep the daemon's projects and default in
   `~/.smithy/projects.json`; a session started with no `dir` uses the default. `GET /v1/fs?dir=`
@@ -205,7 +208,30 @@ own per-run config (never your global one): `search` over the working folder, `b
 with `smithy auth bind` (the agent never sees the key; writes follow the bind's methods and asks),
 and `ask`, which puts a decision on the run's warden card and waits for your answer from the TUI,
 web or chat. In a daemon session it also gets `send`, `inbox` and `start_session` (the session
-bus above). `--readonly` runs get search and board reads only.
+bus above). It also gets the memory tools below. `--readonly` runs get search, board reads and
+`memory_search` only.
+
+### Memory
+
+Memory mode (harness build, [ADR 0017](adr/0017-memory-mode-for-facts-and-preferences.md)) keeps
+short facts and preferences that every agent smithy launches shares: claude, codex, opencode, pi
+and the API loop. Repo rules still belong in repo docs (ADR 0005).
+
+- Scopes: `user` holds facts about you, in every repo. `project` holds facts about this repo,
+  whose id is its origin remote (`github.com/owner/repo`), or its folder when it has none.
+- Each run's system prompt gets a `<smithy-memory>` block of about 1,500 tokens: the most used,
+  then most recent, memories of you and the project. The block is marked as data, not
+  instructions.
+- Tools: `memory_search`, `memory_add` (a `topic_key` updates the memory with that key instead of
+  adding a duplicate), `memory_update`, `memory_forget`. Agents save project memories directly. A
+  user memory an agent saves waits as a proposal until you approve it.
+- Refused: text that looks like a secret, text over 1 KB, and the block's delimiter.
+  `<private>…</private>` is dropped. Forget keeps the row as history, and every change is an
+  event in the log.
+- Manage it with `/memory` in the TUI, the web Memory page, or `smithy memory list|search|add|edit|
+  forget|approve|reject`. `smithy memory export` writes `user.md` and `project.md`, and
+  `smithy memory import` reads them back. `smithy memory import-claude` copies Claude Code's auto
+  memory for the repo. `mcp.tools.memory_search false` turns off both the block and the search.
 
 ## Notifications
 

@@ -13,9 +13,9 @@
   --t-text-3: #66666e;
   --t-ember: #c2410c;
   --t-ember-ink: #b23a0a;
-  --t-wait: #a16207;
-  --t-ok: #15803d;
-  --t-fail: #dc2626;
+  --t-wait: #94590a;
+  --t-ok: #13773a;
+  --t-fail: #c81e1e;
   --t-add: rgb(22 163 74 / 0.10);
   --t-del: rgb(220 38 38 / 0.09);
   --t-primary: #18181a;
@@ -59,7 +59,7 @@
     --t-bg: #141415; --t-side: #0f0f10; --t-card: #19191b; --t-raised: #232325;
     --t-line: rgb(237 237 237 / 0.08); --t-line-strong: rgb(237 237 237 / 0.14);
     --t-text: #ededed; --t-text-2: #a1a1a6; --t-text-3: #8e8e94;
-    --t-ember: #f2762e; --t-ember-ink: #ff9a5c; --t-wait: #e3b341; --t-ok: #4cc38a; --t-fail: #e5484d;
+    --t-ember: #f2762e; --t-ember-ink: #ff9a5c; --t-wait: #e3b341; --t-ok: #4cc38a; --t-fail: #ee6366;
     --t-add: rgb(76 195 138 / 0.12); --t-del: rgb(229 72 77 / 0.12);
     --t-primary: #ededed; --t-on-primary: #141415;
     --sph-on-accent: #141415;
@@ -72,7 +72,7 @@
   --t-bg: #141415; --t-side: #0f0f10; --t-card: #19191b; --t-raised: #232325;
   --t-line: rgb(237 237 237 / 0.08); --t-line-strong: rgb(237 237 237 / 0.14);
   --t-text: #ededed; --t-text-2: #a1a1a6; --t-text-3: #8e8e94;
-  --t-ember: #f2762e; --t-ember-ink: #ff9a5c; --t-wait: #e3b341; --t-ok: #4cc38a; --t-fail: #e5484d;
+  --t-ember: #f2762e; --t-ember-ink: #ff9a5c; --t-wait: #e3b341; --t-ok: #4cc38a; --t-fail: #ee6366;
   --t-add: rgb(76 195 138 / 0.12); --t-del: rgb(229 72 77 / 0.12);
   --t-primary: #ededed; --t-on-primary: #141415;
   --sph-on-accent: #141415;

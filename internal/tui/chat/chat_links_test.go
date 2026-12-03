@@ -29,6 +29,7 @@ func (f *fakeSettings) AddLink(_ context.Context, id, ref string) (api.SessionLi
 }
 
 func TestLinksModalShowsPRsAndIssues(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	f := &fakeSettings{}
@@ -49,6 +50,7 @@ func TestLinksModalShowsPRsAndIssues(t *testing.T) {
 }
 
 func TestLinksNeedAnOpenSession(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.cfg = &fakeSettings{}
 	m = cpress(typeIn(m, "/links"), ckey("enter"))
@@ -58,6 +60,7 @@ func TestLinksNeedAnOpenSession(t *testing.T) {
 }
 
 func TestAgentsPanelShowsLiveLinks(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	s, _ := json.Marshal(api.Session{ID: "s-1", Title: "build links", Dir: m.dir, Status: daemon.StatusDone})

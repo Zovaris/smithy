@@ -6,7 +6,7 @@ import (
 	"github.com/Zovaris/smithy/internal/auth"
 )
 
-func init() {
+func registerAuth() {
 	register("auth", "source API keys in ~/.smithy/auth.json: set (stdin only), list, remove, bind, ask", auth.Usage, "",
 		func(args []string) int { return auth.Main(args, os.Stdin, os.Stdout, os.Stderr) })
 	registerSub("auth", "set", "")

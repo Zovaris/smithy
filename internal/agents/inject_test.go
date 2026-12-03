@@ -47,6 +47,7 @@ func argAfter(a []string, flag string) string {
 }
 
 func TestInjectClaude(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	in, err := Inject("claude", testKit(t), dir, env(nil))
 	if err != nil {
@@ -73,6 +74,7 @@ func TestInjectClaude(t *testing.T) {
 }
 
 func TestInjectCodex(t *testing.T) {
+	t.Parallel()
 	dir, src := t.TempDir(), t.TempDir()
 	os.WriteFile(filepath.Join(src, "auth.json"), []byte("{}"), 0o600)
 	in, err := Inject("codex", testKit(t), dir, env(map[string]string{"CODEX_HOME": src}))
@@ -107,6 +109,7 @@ func TestInjectCodex(t *testing.T) {
 }
 
 func TestInjectOpenCode(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	in, err := Inject("opencode", testKit(t), dir, env(nil))
 	if err != nil {
@@ -131,6 +134,7 @@ func TestInjectOpenCode(t *testing.T) {
 }
 
 func TestInjectPi(t *testing.T) {
+	t.Parallel()
 	k := testKit(t)
 	in, err := Inject("pi", k, t.TempDir(), env(nil))
 	if err != nil {
@@ -143,6 +147,7 @@ func TestInjectPi(t *testing.T) {
 }
 
 func TestInjectOthersReportEverything(t *testing.T) {
+	t.Parallel()
 	for _, cli := range []string{"cursor", "dsh", "agy", "copilot", "grok", "custom"} {
 		in, err := Inject(cli, testKit(t), t.TempDir(), env(nil))
 		if err != nil || len(in.Args)+len(in.Env) != 0 || !reflect.DeepEqual(in.Unsupported, []string{"mcp", "settings", "skills", "system-prompt"}) {
@@ -156,6 +161,7 @@ func TestInjectOthersReportEverything(t *testing.T) {
 }
 
 func TestInjectRejectsBadNames(t *testing.T) {
+	t.Parallel()
 	k := Kit{MCP: map[string]MCPServer{"a]\nx": {Command: "c"}}}
 	if _, err := Inject("codex", k, t.TempDir(), env(nil)); err == nil {
 		t.Fatal("unsafe server name accepted")
@@ -166,6 +172,7 @@ func TestInjectRejectsBadNames(t *testing.T) {
 }
 
 func TestBuildAppliesInjection(t *testing.T) {
+	t.Parallel()
 	o := Options{Inject: &Injection{Args: []string{"--strict-mcp-config"}, Env: []string{"CODEX_HOME=/k"}}}
 	s, _ := Build("claude", o, "P", []string{"--x"}, "", env(nil))
 	if !slices.Contains(s.Argv, "--strict-mcp-config") || s.Argv[len(s.Argv)-1] != "--x" {
@@ -181,6 +188,7 @@ func TestBuildAppliesInjection(t *testing.T) {
 }
 
 func TestPoolGetenvPrefersPoolAccount(t *testing.T) {
+	t.Parallel()
 	g := PoolGetenv(Options{PoolEnv: []string{"CODEX_HOME=/pool/b"}}, env(map[string]string{"CODEX_HOME": "/default", "X": "1"}))
 	if g("CODEX_HOME") != "/pool/b" || g("X") != "1" {
 		t.Fatal(g("CODEX_HOME"), g("X"))
@@ -188,6 +196,7 @@ func TestPoolGetenvPrefersPoolAccount(t *testing.T) {
 }
 
 func TestMergeSettingsReadsKitFile(t *testing.T) {
+	t.Parallel()
 	p := filepath.Join(t.TempDir(), "s.json")
 	os.WriteFile(p, []byte(`{"model":"x","sandbox":1}`), 0o600)
 	var m map[string]any
@@ -435,6 +444,7 @@ func TestClaudeRemoteMCPFiltersOnlySelectedTools(t *testing.T) {
 }
 
 func TestCodexExternalMCPAllowlist(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	k := Kit{MCP: map[string]MCPServer{
 		"local":  {Command: "/bin/smithy", Tools: []string{"selected"}},
@@ -451,5 +461,57 @@ func TestCodexExternalMCPAllowlist(t *testing.T) {
 		if !strings.Contains(string(raw), want) {
 			t.Fatalf("missing %s:\n%s", want, raw)
 		}
+	}
+}
+
+func TestRunKitInjectsMemoryBlock(t *testing.T) {
+	oldMCP, oldMem := KitMCP, KitMemory
+	t.Cleanup(func() { KitMCP, KitMemory = oldMCP, oldMem })
+	KitMCP = []string{"/bin/smithy", "mcp"}
+	var asked, first string
+	KitMemory = func(cwd, f string) string {
+		asked, first = cwd, f
+		return "<smithy-memory>\n- [user #1] x\n</smithy-memory>"
+	}
+	t.Setenv("WARDEN_HOME", t.TempDir())
+	dir := t.TempDir()
+	pf := filepath.Join(dir, "prompt.md")
+	os.WriteFile(pf, []byte("Context from smithy (not from the user):\n\ntools\n\n---\n\nfix the billing webhook"), 0o600)
+	in, err := RunKit("opencode", Options{Cwd: dir, PromptFile: pf}, os.Getenv)
+	if err != nil || in == nil {
+		t.Fatalf("RunKit: %v %v", in, err)
+	}
+	defer in.Remove()
+	b, err := os.ReadFile(filepath.Join(in.Temp, "opencode", "smithy-instructions.md"))
+	if err != nil || !strings.Contains(string(b), "[user #1] x") || asked != dir {
+		t.Fatalf("instructions %q %v (cwd %q)", b, err, asked)
+	}
+	if first != "fix the billing webhook" {
+		t.Fatalf("block ranked by %q, want the user's first message", first)
+	}
+	c, _ := os.ReadFile(filepath.Join(in.Temp, "opencode", "opencode.json"))
+	if !strings.Contains(string(c), `"SMITHY_MEMORY_AGENT": "opencode"`) {
+		t.Fatalf("agent not passed to the MCP server: %s", c)
+	}
+}
+
+func TestBuildMergesClaudeSystemPrompts(t *testing.T) {
+	t.Parallel()
+	in := &Injection{Args: []string{"--append-system-prompt", "MEMORY"}}
+	s, err := Build("claude", Options{Inject: in}, "", []string{"--append-system-prompt", "SMITHY"}, "", func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for i, a := range s.Argv {
+		if a == "--append-system-prompt" {
+			n++
+			if s.Argv[i+1] != "SMITHY\n\nMEMORY" {
+				t.Fatalf("prompt %q", s.Argv[i+1])
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatalf("%d system prompt flags: %v", n, s.Argv)
 	}
 }

@@ -25,7 +25,7 @@ type Setting struct {
 }
 
 // keyServices are the API keys smithy's own features read; stored keys of other services show too.
-var keyServices = []string{"github", "linear", "telegram", "slack", "slack_app", "discord"}
+var keyServices = []string{"github", "linear", "telegram", "slack", "slack_app", "discord", "github_webhook", "linear_webhook"}
 
 // keyRows is one key.<service> row per known or stored service, from auth.List lines ("svc ****abcd …").
 func keyRows(stored []string) []Setting {
@@ -456,11 +456,7 @@ func (m Model) editBox(w int) string {
 		}
 		lines = append(lines, "", t.Fg(t.Border).Render(strings.Repeat("─", inner)), hint)
 	}
-	st := m.panelStyle(t.Accent).Width(bw)
-	if !t.Plain {
-		st = st.Background(t.Overlay)
-	}
-	return st.Render(strings.Join(lines, "\n"))
+	return m.surface(lines, bw)
 }
 
 // wrap breaks s into lines of at most w cells on spaces.

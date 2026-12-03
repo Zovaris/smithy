@@ -277,6 +277,7 @@ func TestStatusMasksToken(t *testing.T) {
 }
 
 func TestMessageTrimsTitle(t *testing.T) {
+	t.Parallel()
 	m, _ := render(item{kind: "pr_ready", key: "T-1", title: strings.Repeat("x", 200), pr: "https://x/pull/1", reason: strings.Repeat("y", 500)})
 	for _, l := range strings.Split(m, "\n") {
 		if len([]rune(l)) > 240 {
@@ -289,6 +290,7 @@ func TestMessageTrimsTitle(t *testing.T) {
 }
 
 func TestMessageEscapesUntrustedText(t *testing.T) {
+	t.Parallel()
 	m, _ := render(item{kind: "blocked", key: "<b>1</b>", title: `</i><a href="x">hi & bye`, reason: "<script>"})
 	for _, bad := range []string{"<script>", "<a href", "</i><a", "<b>1</b>"} {
 		if strings.Contains(m, bad) {
@@ -301,6 +303,7 @@ func TestMessageEscapesUntrustedText(t *testing.T) {
 }
 
 func TestButtonsOnlyHTTPURLs(t *testing.T) {
+	t.Parallel()
 	_, kb := render(item{kind: "pr_ready", key: "1", pr: "https://github.com/o/r/pull/1", issue: "javascript:alert(1)"})
 	if len(kb) != 1 || kb[0].Text != "Open PR" || kb[0].URL != "https://github.com/o/r/pull/1" {
 		t.Fatalf("buttons %+v", kb)
@@ -333,7 +336,7 @@ func TestSendUsesHTMLNoPreviewAndKeyboard(t *testing.T) {
 func TestDecisionShowsQuestionAndHowToAnswer(t *testing.T) {
 	setup(t)
 	m, _ := render(item{kind: "decision", key: "7", question: "Use <Postgres> or SQLite?"})
-	if !strings.Contains(m, "Use &lt;Postgres&gt; or SQLite?") || !strings.Contains(m, "smithy decisions") || !strings.Contains(m, "Needs you") {
+	if !strings.Contains(m, "Use &lt;Postgres&gt; or SQLite?") || !strings.Contains(m, "smithy decisions") || !strings.Contains(m, "› Decisions") {
 		t.Fatalf("msg %q", m)
 	}
 }
@@ -349,6 +352,7 @@ func TestTestAllSendsEveryKind(t *testing.T) {
 }
 
 func TestRenderPlainDefault(t *testing.T) {
+	t.Parallel()
 	c := 1.84
 	msg, kb := render(item{kind: "pr_ready", key: "#44", title: "Add <dark mode>", repo: "acme/web", stage: "ready", model: "strong", speed: "normal", cost: &c, pr: "https://github.com/acme/web/pull/44"})
 	for _, want := range []string{"<code>READY</code>", "Add &lt;dark mode&gt;", "<code>acme/web · ready · strong/normal · $1.84</code>"} {
@@ -362,6 +366,7 @@ func TestRenderPlainDefault(t *testing.T) {
 }
 
 func TestClassifyExported(t *testing.T) {
+	t.Parallel()
 	a, ok := Classify(events.Event{Kind: "stage", Batch: "b", Item: "i", Detail: "failed", PR: "javascript:x"})
 	if !ok || a.Kind != "blocked" || a.Label != "Blocked" || a.PR != "" || a.Dedupe == "" {
 		t.Fatalf("%+v %v", a, ok)
@@ -372,6 +377,7 @@ func TestClassifyExported(t *testing.T) {
 }
 
 func TestFlushPanicIsReportedNotHidden(t *testing.T) {
+	t.Parallel()
 	var got []string
 	n := New(func(l string) { got = append(got, l) })
 	func() {

@@ -1,7 +1,18 @@
+import { Badge } from "@zovaris/sephiro/badge";
+import { Button } from "@zovaris/sephiro/button";
+import { Input } from "@zovaris/sephiro/input";
+import { Kbd } from "@zovaris/sephiro/kbd";
+import { Notice } from "@zovaris/sephiro/notice";
+import "@zovaris/sephiro/css/badge.css";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/input.css";
+import "@zovaris/sephiro/css/kbd.css";
+import "@zovaris/sephiro/css/notice.css";
 import { useState } from "preact/hooks";
 import { decide } from "../lib/live";
-import { kindOf, picks, primary, type Dec } from "../lib/store";
+import { isSample, kindOf, picks, primary, type Dec } from "../lib/store";
 import { label, split, St } from "./ui";
+import "../enter.css";
 
 // Decision is the question card: numbered options (a click or its number answers; on a
 // multi-select question they toggle and Send answers), and a free-text "Other" when the asker takes one. The daemon keeps
@@ -12,17 +23,17 @@ export default function Decision({ d }: { d: Dec }) {
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [text, setText] = useState("");
   const { title, code } = split(d.question);
+  const sample = isSample(d) && <Badge size="sm" title="Pinned by /ask or the demo to show how decisions look">sample</Badge>;
   if (d.answer != null)
     return (
       <div class="decide done" role="group" aria-label={d.question}>
         <div class="hd">
           <St s="idle" word="answered" />
           <span class="t3">{kindOf(d)}</span>
+          {sample}
         </div>
-        <span class="t2">
-          {code ? <code>{code}</code> : d.question} · {label(d.answer)}
-          {d.by ? <span class="t3"> · {d.by}</span> : null}
-        </span>
+        <span class="t2">{code ? <code>{code}</code> : d.question}</span>
+        <span>Answered: <b>{label(d.answer)}</b>{d.by ? <span class="t3"> · by {d.by}</span> : null}</span>
       </div>
     );
   const go = async (a: string) => {
@@ -51,34 +62,35 @@ export default function Decision({ d }: { d: Dec }) {
       <div class="hd">
         <St s="needs_you" word="waiting on you" />
         <span class="t3">{kindOf(d)}{d.multi ? " · pick any" : ""}</span>
+        {sample}
       </div>
       <h3>{title}</h3>
       {code && <pre>{code}</pre>}
       <div class="btns">
         {opts.map((o, i) => (
           d.multi ? (
-            <button class={"btn" + (picked.has(i) ? " on" : "")} aria-pressed={picked.has(i)} disabled={!!busy} onClick={() => toggle(i)}>
-              <kbd>{i + 1}</kbd>{label(o)}
-            </button>
+            <Button className={picked.has(i) ? "on" : undefined} aria-pressed={picked.has(i)} disabled={!!busy} onClick={() => toggle(i)}>
+              <Kbd keys={String(i + 1)} variant="ghost" />{label(o)}
+            </Button>
           ) : (
-            <button class={"btn" + (o === p ? " primary" : "")} disabled={!!busy} onClick={() => go(o)} data-primary={o === p ? "" : undefined}>
-              <kbd>{i + 1}</kbd>{busy === o ? "…" : label(o)}
-            </button>
+            <Button variant={o === p ? "primary" : o === "deny" ? "danger" : "secondary"} loading={busy === o} disabled={!!busy && busy !== o} onClick={() => go(o)} data-primary={o === p ? "" : undefined}>
+              <Kbd keys={String(i + 1)} variant="ghost" />{label(o)}
+            </Button>
           )
         ))}
         {d.multi && (
-          <button class="btn primary" disabled={!!busy || !picked.size} onClick={() => go(picks(d.options, picked))}>
-            Send<kbd>↵</kbd>
-          </button>
+          <Button variant="primary" disabled={!!busy || !picked.size} onClick={() => go(picks(d.options, picked))}>
+            Send<Kbd keys="↵" variant="ghost" />
+          </Button>
         )}
       </div>
       {d.other && (
         <form class="other" onSubmit={(e) => { e.preventDefault(); go(text); }}>
-          <input aria-label="Other answer" placeholder="Other: your own answer" value={text} onInput={(e) => setText((e.target as HTMLInputElement).value)} disabled={!!busy} />
-          <button class="btn sm" disabled={!!busy || !text.trim()}>Answer</button>
+          <Input size="sm" aria-label="Other answer" placeholder="Other: your own answer" value={text} onInput={(e) => setText((e.target as HTMLInputElement).value)} disabled={!!busy} />
+          <Button size="sm" type="submit" disabled={!!busy || !text.trim()}>Answer</Button>
         </form>
       )}
-      {err && <p class="err" role="alert">{err}</p>}
+      {err && <Notice variant="danger">{err}</Notice>}
     </div>
   );
 }

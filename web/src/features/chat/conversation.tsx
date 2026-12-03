@@ -1,7 +1,13 @@
 import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
-import { useLayoutEffect, useRef } from "preact/hooks";
-import { I, toolIcon } from "../../components/icons";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { fallbacks } from "../../lib/fallback";
+import { notify } from "../../lib/notify";
+import { Icon } from "@zovaris/sephiro/icon";
+import { Notice } from "@zovaris/sephiro/notice";
+import "@zovaris/sephiro/css/icon.css";
+import "@zovaris/sephiro/css/notice.css";
+import { toolIcon } from "../../components/icons";
 import { prose, agentName, argLine, initials, type Dec, type Item, type Sess, type Tool } from "../../lib/store";
 import { Md } from "../../components/md";
 import { St } from "../../components/ui";
@@ -22,7 +28,7 @@ function Tools({ tools, detail }: { tools: Tool[]; detail: Detail }) {
   if (detail === "minimal")
     return (
       <details class="tool">
-        <summary><I n="term" /><span class="k">{tools.length} tools</span><span class="a">{tools.map((t) => t.name).join(", ")}</span></summary>
+        <summary><Icon name="term" /><span class="k">{tools.length} tools</span><span class="a">{tools.map((t) => t.name).join(", ")}</span></summary>
         <Tools tools={tools} detail="expandable" />
       </details>
     );
@@ -31,7 +37,7 @@ function Tools({ tools, detail }: { tools: Tool[]; detail: Detail }) {
       {tools.map((t) => (
         <details class={"tool" + (t.is_error ? " err" : "")} open={detail === "verbose"}>
           <summary>
-            <I n={toolIcon(t.name)} />
+            <Icon name={toolIcon(t.name)} />
             <span class="k">{t.name}</span>
             <span class="a">{argLine(t)}</span>
             {t.is_error && <span class="st fail">failed</span>}
@@ -48,6 +54,13 @@ function Tools({ tools, detail }: { tools: Tool[]; detail: Detail }) {
 // loose are open decisions no session claims (the command guard asks through the daemon with no
 // session id); they show in every session that is working, since any of them may have asked.
 export function Conversation({ s, items, decisions, loose, extra, detail = "expandable" }: { s: Sess; items: Item[]; decisions: Record<string, Dec>; loose: Dec[]; extra?: ComponentChildren; detail?: Detail }) {
+  const [since] = useState(Date.now);
+  const shown = useRef(0);
+  useEffect(() => {
+    const f = fallbacks(items, since);
+    f.slice(shown.current).forEach((t) => void notify(t));
+    shown.current = f.length;
+  }, [items]);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   useLayoutEffect(() => {
@@ -81,7 +94,7 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
               <div class="body">
                 {k === first && who}
                 {it.parts.map((p) =>
-                  p.kind === "text" ? prose(p.text).trim() ? <Md text={prose(p.text).trim()} /> : null : p.kind === "tools" ? <Tools tools={p.tools} detail={detail} /> : decisions[p.id] ? <Decision d={decisions[p.id]} /> : null,
+                  p.kind === "text" ? prose(p.text).trim() ? <Md text={prose(p.text).trim()} sid={s.id} /> : null : p.kind === "tools" ? <Tools tools={p.tools} detail={detail} /> : decisions[p.id] ? <Decision d={decisions[p.id]} /> : null,
                 )}
               </div>
             </div>
@@ -101,7 +114,7 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
           </div>
         )}
         {s.status === "failed" && s.detail && (
-          <p class="err" role="alert">The turn failed: {s.detail}</p>
+          <Notice variant="danger">The turn failed: {s.detail}</Notice>
         )}
       </div>
     </div>

@@ -63,6 +63,16 @@ export function initAuth(): void {
   if (r.hash !== location.hash) history.replaceState(null, "", location.pathname + location.search + r.hash);
 }
 
+// liveURL is this daemon's live channel, the token in the query (a WebSocket cannot send headers);
+// "" when a picked server is proxied, which only speaks plain HTTP.
+export function liveURL(): string {
+  if (server) return "";
+  const u = new URL("/v1/live", location.href);
+  u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
+  if (current) u.searchParams.set("token", current);
+  return u.toString();
+}
+
 export function api(path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(serverPath(path, server), { ...init, headers: { ...authHeaders(current), ...(init.headers as Record<string, string>) } });
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/usage"
 )
@@ -42,7 +43,23 @@ func TestLifeUsageServesTheDaySeries(t *testing.T) {
 }
 
 func TestEstimateKnowsModelFamiliesOnly(t *testing.T) {
+	t.Parallel()
 	if estimate("llama3", usage.Usage{Input: 1}) != nil || estimate("", usage.Usage{}) != nil {
 		t.Fatal("unknown family priced")
+	}
+}
+
+func TestBudgetServesTodaysSpendAndCap(t *testing.T) {
+	_, url, _ := sessionTest(t, nil)
+	if err := config.Set(config.UserFile(), "auto.max_cost_per_day", "5"); err != nil {
+		t.Fatal(err)
+	}
+	cost := 1.25
+	if err := events.Append(events.Event{Kind: "usage", Model: "local", Usage: &usage.Usage{Input: 1, CostUSD: &cost}}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := (&Client{Base: url, Token: testToken}).Budget(context.Background())
+	if err != nil || b.Today != 1.25 || b.Cap == nil || *b.Cap != 5 {
+		t.Fatalf("%+v %v", b, err)
 	}
 }

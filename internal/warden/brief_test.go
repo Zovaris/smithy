@@ -10,6 +10,7 @@ import (
 )
 
 func TestRender(t *testing.T) {
+	t.Parallel()
 	tmpl := "a {{x}}[if y] Y[end].\n[if !y]\nnot y\n[end]\n[if y]\n[if z]\nz\n[end]\ny\n[end]\nend\n"
 	got, err := render(tmpl, map[string]string{"x": "1"}, map[string]bool{"y": true, "z": false})
 	if err != nil || got != "a 1 Y.\ny\nend\n" {
@@ -23,6 +24,7 @@ func TestRender(t *testing.T) {
 }
 
 func TestChannelLine(t *testing.T) {
+	t.Parallel()
 	md, err := os.ReadFile(filepath.Join("..", "..", "skills", "warden", "references", "harness.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -276,6 +278,7 @@ func TestBriefBoardDebugRisky(t *testing.T) {
 }
 
 func TestSpecLineFirstToken(t *testing.T) {
+	t.Parallel()
 	f := filepath.Join(t.TempDir(), "01-a.md")
 	for in, want := range map[string]string{
 		"./spec.md":                     "./spec.md",
@@ -293,6 +296,7 @@ func TestSpecLineFirstToken(t *testing.T) {
 }
 
 func TestSpecLineWithSpace(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	f := filepath.Join(dir, "01-a.md")
 	writeFile(t, filepath.Join(dir, "my spec.md"), "x")

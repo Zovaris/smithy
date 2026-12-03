@@ -18,7 +18,8 @@ import (
 	"github.com/Zovaris/smithy/internal/layout"
 )
 
-// CatchUp is how late a missed scheduled run may still start (the daemon was down or asleep).
+// CatchUp is how late a missed scheduled run may still start (the daemon was down or asleep)
+// when the store sets no Grace.
 const CatchUp = time.Hour
 
 // Home is ~/.smithy/workflows: workflow files, schedules/ and runs/.
@@ -30,6 +31,8 @@ func Home() string { return filepath.Join(layout.Home(), "workflows") }
 type Store struct {
 	Dir  string
 	Keep int
+	// Grace is how late a missed cron run may still start (0: CatchUp); older ones are skipped.
+	Grace time.Duration
 }
 
 // Info is one workflow as listed: Schedules names the schedules attached to it; Err says the
@@ -305,7 +308,7 @@ func (s Store) next(sc Schedule, since, now time.Time) time.Time {
 		return time.Time{}
 	}
 	n := c.Next(since)
-	for !n.IsZero() && n.Add(CatchUp).Before(now) {
+	for !n.IsZero() && n.Add(s.grace()).Before(now) {
 		n = c.Next(n)
 	}
 	return n
@@ -391,6 +394,9 @@ func (s Store) RemoveSchedule(name string) error {
 	}
 	if err := s.DisableSchedule(name); err != nil {
 		return err
+	}
+	if sc, _, err := s.GetSchedule(name); err == nil {
+		removeIfTask(s, sc)
 	}
 	return os.Remove(f)
 }

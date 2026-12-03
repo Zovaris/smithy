@@ -11,7 +11,6 @@ import (
 	"fmt"
 	neturl "net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -19,12 +18,14 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/textarea"
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/daemon"
 	"github.com/Zovaris/smithy/internal/events"
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/models"
 	"github.com/Zovaris/smithy/internal/remote"
 	"github.com/Zovaris/smithy/internal/tui/kit"
@@ -41,7 +42,7 @@ Keys: enter send; pgup/pgdn, wheel or ctrl+u/ctrl+d scroll; home/end top/bottom;
 to open it; ctrl+o cycles minimal / expandable / verbose; tab agents; ctrl+k palette; a
 question waiting on you opens as a card (a number, arrows and enter, or your own words; esc for later);
 / opens every command, /name or $name runs an installed skill, @ a file, ? then enter help; !cmd runs a shell
-command in the session folder; ctrl+v attaches a clipboard image; esc clears the input; ctrl+c quits.
+command in the session folder (!&cmd in the background; ctrl+t lists the tasks); ctrl+v attaches a clipboard image; esc clears the input; ctrl+c quits.
   url           default: the local daemon (token from ~/.smithy/daemon.token), started in the
                 background when none runs; it outlives the chat and exits after daemon.idle_exit
                 (default 30m) with no clients and no running work, or on smithy stop. A
@@ -73,7 +74,9 @@ type chatMsg struct {
 	tool                *chatTool
 	sh                  *shellBlock
 	open                bool
+	ran                 int // ```bash run suggestions handled (run, edited or dismissed)
 	ans                 string
+	times               int // how many identical notes in a row this one stands for
 	width, ver          int
 	lines               []string
 }
@@ -95,6 +98,7 @@ type chatView struct {
 	offset        int     // rows scrolled up from the bottom
 	at            *anchor // where offset last landed, so a frame walks only from there
 	input         textarea.Model
+	argNudge      bool // enter found a command without the argument it needs: its hint turns warn
 	width, height int
 
 	mode     chatMode
@@ -107,6 +111,8 @@ type chatView struct {
 	held     []string // notes shown once the history replay reaches heldTo
 	heldTo   int64
 	sessions []chatSession
+	list     *listMemo  // listed()'s cache, shared by the model's copies
+	sidx     *sessIndex // sessionAt's id index, shared by the model's copies
 	// decide posts an answer to /v1/decisions and returns a chatDecidedMsg.
 	decide func(id, answer string) tea.Cmd
 
@@ -116,15 +122,20 @@ type chatView struct {
 	boardSt      boardView          // the open /board
 	flows        workflowAPI        // the daemon's workflow endpoints; nil: none
 	flowSt       workflowsView      // the open /workflows
+	schedSt      scheduledView      // the open /scheduled
 	opener       func(string) error // opens a URL; nil: the default browser
 	mcp          mcpPanel
-	queue        queuePanel          // /queue state
-	queues       map[string][]string // messages typed during a session's turn, sent in order when it ends
-	qEdit        bool                // the input holds a queued message taken back with up
-	stopAsked    bool                // ctrl+c interrupted this turn; a second one quits
-	selecting    bool                // ctrl+s: the mouse goes to the terminal so text can be selected
-	infoBack     chatOverlay         // where esc on the info panel goes back to
-	setupSt      *api.Setup          // last GET /v1/setup
+	queue        queuePanel  // /queue state
+	jobs         jobsPanel   // /tasks state
+	mem          memoryPanel // /memory state
+	queues       sendQueues  // messages typed during a session's turn, sent in order when it ends
+	qEdit        bool        // the input holds a queued message taken back with up
+	runEdit      bool        // the input holds a suggested command being edited: enter runs it
+	pairRunEdit  bool        // the same for the other split pane's composer
+	stopAsked    bool        // ctrl+c interrupted this turn; a second one quits
+	selecting    bool        // ctrl+s: the mouse goes to the terminal so text can be selected
+	infoBack     chatOverlay // where esc on the info panel goes back to
+	setupSt      *api.Setup  // last GET /v1/setup
 	setupSel     int
 	setupStep    setupStep
 	setupNote    string // a fix, an error or install output shown in the open overlay
@@ -154,6 +165,11 @@ type chatView struct {
 	context       *usage.ContextReport
 	contexts      map[string]usage.ContextReport
 	contextOffset int
+	btws          []*btwState
+	btwFocus      bool
+	btwSeq        int
+	btwSel        int             // the picked pair, 1-based; 0 while typing in the pane
+	btwIn         textinput.Model // the side thread's own input
 	sideOff       bool
 	sent          map[string]string
 	streamed      map[string]int     // characters of agent text since the turn began, for tok/s
@@ -168,6 +184,11 @@ type chatView struct {
 	root          string             // dir with symlinks resolved, as the daemon records it
 	allProj       bool               // the agents panel lists every project, not only dir
 	showArchived  bool               // the agents panel lists the archived sessions instead
+	showStale     bool               // the agents panel also lists the finished and failed sessions older than staleAfter
+	sessStatus    string             // the sessions panel lists only this state ("" every state)
+	sessAgent     string             // the sessions panel lists only this agent ("" every agent)
+	sessQuery     string             // the sessions panel lists only titles, ids, agents and folders with this text
+	sessSearch    bool               // keys type into sessQuery
 	proj          projectPick        // the project modal a new session opens with
 	branch        string             // its git branch, for the footer
 	webURL        string             // the web UI with its token; "" when unknown
@@ -184,8 +205,10 @@ type chatView struct {
 	vb            valueBump          // the setting value that just changed, settling
 	usage         *events.Report     // /usage's report, nil while it loads
 	life          *events.LifeReport // /usage's lifetime report, nil while it loads
+	budget        *events.Budget     // /usage's spend today against the daily cap, nil while it loads
 	lifeSel       int                // the heatmap day /usage shows, an index into life.Series; -1 for today
-	cfgAdv        bool               // /config shows its Advanced settings
+	cfgTab        int                // /config's open tab, an index into cfgTabs
+	modelTo       *modelTarget       // the model picker fills this /config setting; nil for the session default
 	cfgEd         *cfgEditor         // /config's inline editor under the focused row; nil when closed
 	cfgFull       bool               // /config fills the screen with a detail pane
 	evAt          time.Time          // when the event being applied happened
@@ -204,6 +227,10 @@ type chatView struct {
 	clip     func() ([]byte, error)                                      // reads a clipboard image; nil: readClipImage
 	pasteDir string                                                      // where pasted images are saved; "": temp dir
 	images   []string                                                    // pasted images waiting for the next message
+
+	pair      string         // the session in the pane beside the focused one; "" without a split
+	pairIn    textarea.Model // that pane's composer
+	pairRight bool           // the pair pane is the right one
 }
 
 // infoPanel is what a read-only box shows: /connect, /remote, /web, /log.
@@ -216,7 +243,7 @@ type infoPanel struct {
 }
 
 func newChatView(stream <-chan api.ClientMsg, url string, th kit.Theme) chatView {
-	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}}
+	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}}
 }
 
 // newComposer is the input pinned at the bottom: a textarea on the raised tier behind the
@@ -255,6 +282,7 @@ func composerStyles(th kit.Theme) textarea.Styles {
 			s.Text, s.Placeholder = base, base
 		}
 	}
+	st.Cursor.Blink = cursorBlink
 	return st
 }
 
@@ -546,6 +574,11 @@ func (m chatView) wait() tea.Cmd {
 }
 
 func (m *chatView) push(c chatMsg) {
+	if n := len(m.msgs); n > 0 && repeats(m.msgs[n-1], &c) {
+		p := m.msgs[n-1]
+		p.times, p.lines = max(p.times, 1)+1, nil
+		return
+	}
 	m.msgs = append(m.msgs, &c)
 	stale := false
 	for i := len(m.msgs) - 2; c.tool != nil && i >= 0 && m.msgs[i].tool != nil; i-- {
@@ -559,6 +592,15 @@ func (m *chatView) push(c chatMsg) {
 	if m.offset == 0 || stale {
 		*m.at = anchor{}
 	}
+}
+
+// repeats reports whether c is the same daemon note as p, which then counts it instead of
+// adding a row; your prompts, agent replies, tools and thinking always get their own.
+func repeats(p, c *chatMsg) bool {
+	plain := func(x *chatMsg) bool {
+		return x.tool == nil && x.sh == nil && x.who != "you" && x.who != "agent" && x.kind != "thinking" && x.kind != "qa" && x.kind != "foot"
+	}
+	return plain(p) && plain(c) && p.who == c.who && p.kind == c.kind && p.text == c.text && p.at == c.at
 }
 
 func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -575,12 +617,22 @@ func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if _, key := msg.(tea.KeyPressMsg); !key {
+		m.list.drop()
+	}
 	if next, cmd, ok := m.setupUpdate(msg); ok {
 		return next, cmd
 	}
 	switch msg := msg.(type) {
 	case clockMsg:
 		return m, tea.Batch(clockTick(), m.loadTend())
+	case jobsMsg:
+		return m.jobsLoaded(msg)
+	case jobsTickMsg:
+		if msg.seq != m.jobs.seq || m.overlay != overlayJobs {
+			return m, nil
+		}
+		return m, m.loadJobs()
 	case tendStateMsg:
 		m.tendMode, m.tendPRs = msg.l.Mode, len(msg.l.PRs)
 		return m, nil
@@ -617,6 +669,8 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.boardMoved(msg)
 	case workflowsMsg:
 		return m.workflowsLoaded(msg)
+	case scheduledMsg:
+		return m.scheduledLoaded(msg)
 	case workflowDoneMsg:
 		return m.workflowDone(msg)
 	case workflowDetailMsg:
@@ -627,11 +681,17 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case paletteSettingsMsg:
 		m.palSet = msg.rows
 		return m, nil
+	case memoryMsg:
+		m = m.memoryLoaded(msg)
+		return m, nil
 	case usageMsg:
 		m.usage = &msg.r
 		return m, nil
 	case lifeMsg:
 		m.life = &msg.r
+		return m, nil
+	case budgetMsg:
+		m.budget = &msg.b
 		return m, nil
 	case contextMsg:
 		if m.contexts == nil {
@@ -685,6 +745,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.last >= m.heldTo {
 				m.release()
 			}
+			if m.overlay == overlayScheduled && msg.Event.Kind == daemon.KindWorkflowRun {
+				return m, tea.Batch(m.wait(), m.drain(), m.loadCron())
+			}
 		}
 		return m, tea.Batch(m.wait(), m.drain())
 	case connectLoadedMsg:
@@ -692,6 +755,11 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case chatDecidedMsg:
 		m.decided(msg)
+		return m, nil
+	case suggestionDoneMsg:
+		if msg.err != nil {
+			m.system(m.th.G.Fail + " suggestion: " + msg.err.Error())
+		}
 		return m, nil
 	case shellDoneMsg:
 		m.shellDone(msg)
@@ -705,7 +773,7 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.retheme(m.th.ForTerminal(m.th.Dark(), msg.Profile)), nil
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.input.SetWidth(max(m.width-2*m.pad()-4, 1))
+		m.sizeInputs()
 		m.scroll(0)
 		return m, m.startSplash()
 	case splashMsg:
@@ -718,6 +786,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.PasteMsg:
 		if m.overlay == overlayQueue {
 			return m.queueInput(msg)
+		}
+		if m.overlay == overlayMemory {
+			return m.memoryInput(msg)
 		}
 	case tea.MouseClickMsg:
 		return m.click(msg)
@@ -737,6 +808,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.overlay != overlayNone {
 			return m.overlayKey(msg)
 		}
+		if m.btwFocus {
+			return m.btwKey(msg)
+		}
 		if items := m.popup(); len(items) > 0 {
 			if n, cmd, ok := m.popupKey(msg, items); ok {
 				return n, cmd
@@ -744,6 +818,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if done, cmd := m.shortcut(msg); done {
 			return m, cmd
+		}
+		if n, cmd, ok := m.runKey(msg.String()); ok {
+			return n, cmd
 		}
 		page := max(m.rows()-1, 1)
 		switch msg.String() {
@@ -768,6 +845,7 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if m.input.Value() != "" || m.qEdit {
 				m.input.SetValue("")
+				m.runEdit = false
 				if m.qEdit {
 					m.qEdit = false
 					return m, m.drain()
@@ -800,8 +878,19 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if !m.input.Focused() && m.focus >= 0 {
 				return m.toggle(m.focus), nil
 			}
+			if cmd, rest, _, ok := commandArg(t); ok && strings.TrimSpace(rest) == "" && slices.Contains(argNeeded, cmd[1:]) {
+				m.argNudge = true
+				return m, nil
+			}
 			m.input.SetValue("")
 			m.popSel = 0
+			if m.runEdit {
+				m.runEdit = false
+				if t != "" {
+					return m, m.runSuggestion(t)
+				}
+				return m, nil
+			}
 			if t == "" && len(m.images) == 0 && m.qEdit {
 				m.qEdit = false
 				return m, m.drain()
@@ -820,8 +909,11 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if strings.HasPrefix(t, "/") {
 				return m.command(t)
 			}
+			if strings.HasPrefix(t, "!&") {
+				return m.bang(strings.TrimSpace(t[2:]), true)
+			}
 			if strings.HasPrefix(t, "!") {
-				return m.bang(strings.TrimSpace(t[1:]))
+				return m.bang(strings.TrimSpace(t[1:]), false)
 			}
 			if name, arg, _ := strings.Cut(t, " "); strings.HasPrefix(name, "$") {
 				if p := m.skillPrompt(name[1:], strings.TrimSpace(arg)); p != "" {
@@ -837,7 +929,7 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if !m.input.Focused() && msg.Text != "" {
 			m.setFocus(-1)
 		}
-		m.popSel = 0
+		m.popSel, m.argNudge = 0, false
 	}
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
@@ -908,6 +1000,10 @@ func (m chatView) rows() int {
 	if len(m.queues[m.current]) > 0 {
 		n--
 	}
+	if m.splitOn() || m.btwOn() {
+		n--
+	}
+	n -= len(m.btwBlock(m.tw()))
 	return max(n, 1)
 }
 
@@ -979,6 +1075,9 @@ func (m chatView) textRows(c *chatMsg, w int) []string {
 	if c.at != "" && c.who != "agent" {
 		text = c.at + " " + text
 	}
+	if c.times > 1 {
+		text += fmt.Sprintf(" ×%d", c.times)
+	}
 	var lines []string
 	for _, l := range strings.Split(ansi.Wrap(text, bw, ""), "\n") {
 		lines = append(lines, m.lane(w, "", m.railMark(false), t.Border, m.linkify(l, body), nil))
@@ -1025,7 +1124,7 @@ var pathLike = regexp.MustCompile(`^[\w.~-]*(/[\w.-]+)+\.[A-Za-z]\w{0,5}$|^[\w-]
 // costs the rows scrolled since the previous one, not the whole transcript.
 func (m chatView) seek() (i, r int) {
 	a := m.at
-	if a.width != m.tw() || (a.offset == 0 && a.i != len(m.msgs)-1) {
+	if a.width != m.tw() || a.i >= len(m.msgs) || (a.offset == 0 && a.i != len(m.msgs)-1) {
 		*a = anchor{i: len(m.msgs) - 1, width: m.tw()}
 	}
 	i, r = a.i, a.r+m.offset-a.offset
@@ -1062,7 +1161,6 @@ func (m chatView) visible() (out []string, idx []int) {
 }
 
 func (m chatView) View() tea.View {
-	t := m.th
 	if m.splash != nil && m.overlay != overlaySetup && m.welcome == welcomeOff {
 		v := tea.NewView(m.splash[0])
 		v.AltScreen = true
@@ -1071,6 +1169,20 @@ func (m chatView) View() tea.View {
 	w := max(m.width, 20)
 	out := make([]string, 0, m.height)
 	out = append(out, m.header(w)...)
+	if m.splitOn() {
+		out = append(out, m.splitBody()...)
+	} else if m.btwOn() {
+		out = append(out, m.btwBody()...)
+	} else {
+		out = append(out, m.body()...)
+	}
+	out = append(out, m.footer(w))
+	return m.finish(out, w)
+}
+
+// body is the transcript, the status line and the composer, beside the sidebar when it shows.
+func (m chatView) body() []string {
+	w := max(m.width, 20)
 	vis, _ := m.visible()
 	body := make([]string, 0, m.rows()+2)
 	if m.fresh() && !m.working() && m.offset == 0 {
@@ -1095,7 +1207,7 @@ func (m chatView) View() tea.View {
 		body = append(body, r, "")
 	}
 	if items := m.popup(); len(items) > 0 {
-		pw := min(w-2*m.pad(), 72)
+		pw := popupWidth(w - 2*m.pad())
 		pr := m.popupRows(items, pw)
 		n := min(len(pr), len(body))
 		for i, r := range pr[len(pr)-n:] {
@@ -1108,11 +1220,16 @@ func (m chatView) View() tea.View {
 	} else {
 		body = append(body, "")
 	}
+	body = append(body, m.btwBlock(m.tw())...)
 	body = append(body, m.composer(m.tw())...)
 	band := len(body) - len(m.composerQueue(m.tw()))
 	body = append(body, "")
-	out = append(out, m.besideSide(body, band)...)
-	out = append(out, m.footer(w))
+	return m.besideSide(body, band)
+}
+
+// finish draws the welcome walk or the open overlay over the screen.
+func (m chatView) finish(out []string, w int) tea.View {
+	t := m.th
 	if m.welcome != welcomeOff {
 		out = m.welcomeView(w, m.height)
 	}
@@ -1139,6 +1256,10 @@ func (m chatView) View() tea.View {
 		out = m.mcpBox(out, w, m.height)
 	case overlayQueue:
 		out = m.queueBox(out, w, m.height)
+	case overlayJobs:
+		out = m.jobsBox(out, w, m.height)
+	case overlayMemory:
+		out = m.memoryBox(out, w, m.height)
 	case overlayUsage:
 		out = m.usageBox(out, w, m.height)
 	case overlayContext:
@@ -1147,6 +1268,8 @@ func (m chatView) View() tea.View {
 		out = m.boardBox(out, w, m.height)
 	case overlayWorkflows:
 		out = m.workflowsBox(out, w, m.height)
+	case overlayScheduled:
+		out = m.scheduledBox(out, w, m.height)
 	}
 	if len(out) > m.height {
 		out = out[len(out)-m.height:]
@@ -1214,15 +1337,52 @@ func (m chatView) composer(w int) []string {
 		out = append(out, row("", c+"  esc drops"))
 	}
 	out = append(out, row("", ""))
-	for n, l := range strings.Split(m.input.View(), "\n") {
-		if m.shimmer > 0 {
-			l = t.Shimmer(ansi.Strip(l), float64(bw)*float64(shimmerFrames-m.shimmer)/shimmerFrames)
-		}
-		_ = n
+	if l, ok := m.commandLine(); ok {
 		out = append(out, row("", l))
+	} else {
+		for _, l := range strings.Split(m.input.View(), "\n") {
+			if m.shimmer > 0 {
+				l = t.Shimmer(ansi.Strip(l), float64(bw)*float64(shimmerFrames-m.shimmer)/shimmerFrames)
+			}
+			out = append(out, row("", l))
+		}
 	}
-	out = append(out, row("", ""), row("", spread(m.metaChips(), m.telemetry(), bw)))
+	out = append(out, row("", ""), row("", spread(m.metaChips(), m.telemetry(), bw-1)))
 	return append(out, m.composerQueue(w)...)
+}
+
+// commandLine draws a one-line composer that starts with a command or an installed skill: the
+// name as a pill (the accent on its wash; a skill in the ok colour, as on the web), the argument
+// as typed, and while it is empty the argument hint, dim (in the warn color once enter found it
+// missing). ok is false when the plain textarea draws the line.
+func (m chatView) commandLine() (string, bool) {
+	v := m.input.Value()
+	cmd, rest, hint, ok := commandArg(v)
+	tone := m.th.Accent
+	if !ok {
+		cmd, rest, hint, ok = m.skillArg(v)
+		tone = m.th.Ok
+	}
+	if !ok || !m.input.Focused() || m.input.Column() != len([]rune(v)) {
+		return "", false
+	}
+	t := m.th
+	bg := func(s lipgloss.Style) lipgloss.Style {
+		if t.Focus != nil {
+			return s.Background(t.Focus)
+		}
+		return s
+	}
+	hs := bg(t.Fg(t.Dim))
+	if m.argNudge {
+		hs = bg(t.Fg(t.Warn))
+	}
+	cur, h := " ", []rune(hint)
+	if len(h) > 0 {
+		cur, h = string(h[0]), h[1:]
+	}
+	return m.chip(cmd, tone, m.wash(tone), true) + bg(t.Fg(t.Strong)).Render(rest) +
+		bg(lipgloss.NewStyle().Reverse(true)).Render(cur) + hs.Render(string(h)), true
 }
 
 func (m chatView) composerQueue(w int) []string {
@@ -1249,19 +1409,26 @@ func (m chatView) metaChips() string {
 		}
 		out = append(out, m.chip(" "+s+" ", fg, t.Overlay, false))
 	}
-	if s, ok := m.session(); ok && s.effort != "" {
+	s, ok := m.session()
+	if ok && s.effort != "" {
 		out = append(out, m.chip(" effort ", t.Muted, t.Overlay, false)+m.chip(s.effort+" ", t.Accent, t.Overlay, true))
+	}
+	if !ok && len(out) > 0 {
+		if len(out) == 1 {
+			out = append(out, m.chip(" default model ", t.Muted, t.Overlay, false))
+		}
+		out = append(out, m.chip(" "+cmp.Or(m.effort, "default")+" effort ", t.Text, t.Overlay, false), on(t.Focus).Inherit(t.Fg(t.Dim)).Render("ctrl+l options"))
 	}
 	return strings.Join(out, on(t.Focus).Render(" "))
 }
 
 // gitBranch is dir's current branch, "" outside a repo.
 func gitBranch(dir string) string {
-	out, err := exec.Command("git", "-C", dir, "rev-parse", "--abbrev-ref", "HEAD").Output()
+	out, err := ghx.Git(ghx.Exec{}, dir, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(out))
+	return out
 }
 
 // daemonCallTimeout bounds one daemon call made from a command, so a hung daemon cannot leave
@@ -1275,11 +1442,11 @@ func daemonCtx() (context.Context, context.CancelFunc) {
 
 // gitDirty is how many files git reports changed in dir, -1 outside a repo.
 func gitDirty(dir string) int {
-	out, err := exec.Command("git", "-C", dir, "status", "--porcelain").Output()
+	s, err := ghx.Git(ghx.Exec{}, dir, "status", "--porcelain")
 	if err != nil {
 		return -1
 	}
-	if s := strings.TrimSpace(string(out)); s != "" {
+	if s != "" {
 		return len(strings.Split(s, "\n"))
 	}
 	return 0

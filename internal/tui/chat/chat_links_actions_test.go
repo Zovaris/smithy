@@ -20,6 +20,7 @@ func (f *fakeSettings) RemoveLink(_ context.Context, id, ref string) (api.Sessio
 }
 
 func TestLinksAddRemoveOpenAndCopy(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	f := &fakeSettings{}
@@ -74,6 +75,7 @@ func TestLinkStatusChangePostsOneLine(t *testing.T) {
 }
 
 func TestSidebarLinkClickOpens(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 40
 	started(&m, "s-1", "one")

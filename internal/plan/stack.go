@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/Zovaris/smithy/internal/ghx"
 )
 
 // Line is one `key: value` line of `smithy stack`; an empty Value prints as none.
@@ -294,13 +296,13 @@ func Stack(dir string) []Line {
 	out("property", pbt)
 	out("coverage", cov)
 	out("dev", dev)
-	b, _ := exec.Command("git", "-C", dir, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD").Output()
-	base := strings.TrimPrefix(strings.TrimSpace(string(b)), "origin/")
+	b, _ := ghx.Git(ghx.Exec{}, dir, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD")
+	base := strings.TrimPrefix(b, "origin/")
 	for _, c := range []string{"main", "master"} {
 		if base != "" {
 			break
 		}
-		if exec.Command("git", "-C", dir, "rev-parse", "-q", "--verify", "refs/remotes/origin/"+c).Run() == nil {
+		if ghx.GitOK(ghx.Exec{}, dir, "rev-parse", "-q", "--verify", "refs/remotes/origin/"+c) {
 			base = c
 		}
 	}
@@ -326,15 +328,15 @@ func Stack(dir string) []Line {
 // trustedConfig is the repo config as the default branch has it, or, when no branch tracks it,
 // the main checkout's local file. A branch's own edits never set the commands smelt runs.
 func trustedConfig(dir string) []byte {
-	if b, err := exec.Command("git", "-C", dir, "show", "refs/remotes/origin/HEAD:.smithy/config.json").Output(); err == nil {
+	if b, err := (ghx.Exec{}).Output(dir, "git", "show", "refs/remotes/origin/HEAD:.smithy/config.json"); err == nil {
 		return b
 	}
-	if exec.Command("git", "-C", dir, "ls-files", "--error-unmatch", ".smithy/config.json").Run() == nil {
+	if ghx.GitOK(ghx.Exec{}, dir, "ls-files", "--error-unmatch", ".smithy/config.json") {
 		return nil
 	}
 	top := dir
-	if c, err := exec.Command("git", "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir").Output(); err == nil && filepath.Base(strings.TrimSpace(string(c))) == ".git" {
-		top = filepath.Dir(strings.TrimSpace(string(c)))
+	if c, err := ghx.Git(ghx.Exec{}, dir, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil && filepath.Base(c) == ".git" {
+		top = filepath.Dir(c)
 	}
 	b, _ := os.ReadFile(filepath.Join(top, ".smithy", "config.json"))
 	return b

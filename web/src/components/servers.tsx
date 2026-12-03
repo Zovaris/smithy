@@ -2,8 +2,10 @@
 // status, ready agents and sessions. Picking one points this tab's API at it through the
 // daemon's /v1/servers proxy; the choice lasts for the tab.
 import { useEffect, useState } from "preact/hooks";
-import { api, currentServer, pickServer } from "../lib/auth";
-import { I } from "./icons";
+import { currentServer, pickServer } from "../lib/auth";
+import { getJSON } from "../lib/client";
+import { watch } from "../lib/live";
+import { Icon } from "@zovaris/sephiro/icon";
 import { agentName, type Status } from "../lib/store";
 import { St } from "./ui";
 
@@ -28,13 +30,12 @@ export function useServers(tick = 0): ServerRow[] {
   useEffect(() => {
     let on = true;
     const load = () =>
-      api("/v1/servers")
-        .then((r) => (r.ok ? r.json() : { servers: [] }))
-        .then((x: { servers: ServerRow[] }) => on && set(x.servers ?? []))
+      getJSON<{ servers: ServerRow[] }>("/v1/servers")
+        .then((x) => on && set(x.servers ?? []))
         .catch(() => {});
     load();
-    const t = setInterval(load, 30000);
-    return () => ((on = false), clearInterval(t));
+    const off = watch("servers", load);
+    return () => ((on = false), off());
   }, [tick]);
   return rows;
 }
@@ -47,14 +48,14 @@ export function Servers({ rows }: { rows: ServerRow[] }) {
     <>
       {cur && (
         <div class="grp">
-          <h4><I n="server" sm />This machine<span class="sp" /></h4>
+          <h4><Icon name="server" size={14} />This machine<span class="sp" /></h4>
           <button class="sess srv" onClick={() => pickServer("")}><span class="t">Switch back</span><span class="s">local daemon</span></button>
         </div>
       )}
       {others.map((r) => (
         <div class="grp" aria-label={`Server ${r.name}`}>
           <h4 title={r.url}>
-            <I n="server" sm />{r.name}<span class="sp" />
+            <Icon name="server" size={14} />{r.name}<span class="sp" />
             <span class={"st " + (r.online ? "done" : "need")}>{r.online ? "online" : "offline"}</span>
           </h4>
           <button class="sess srv" onClick={() => pickServer(r.name)} disabled={!r.online} title={r.url}>

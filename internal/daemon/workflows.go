@@ -56,16 +56,19 @@ func (sv *Server) NewWorkflows(st workflow.Store) *workflow.Scheduler {
 		GitHub: workflow.GitHubEvents,
 		Env: workflow.Env{Shell: workflow.Shell, Agent: workflow.Agent, Guard: workflow.Guard, Ask: sv.workflowAsk, Code: workflowCode,
 			Secret: workflowSecret,
-			Session: func(_ context.Context, dir, agent, prompt string) (string, error) {
-				s, err := sv.StartSession(agent, dir, prompt, "workflow")
+			Session: func(_ context.Context, c workflow.SessionCall) (string, error) {
+				s, err := sv.StartSessionEffort(c.Agent, c.Model, c.Effort, c.Dir, c.Prompt, "workflow")
 				return s.ID, err
 			},
+			SessionWait: sv.sessionWait,
 			Notify: func(wf, title, text string) error {
 				_, err := sv.Append(KindWorkflowNote, "", workflowNote{Workflow: wf, Title: title, Text: text})
 				return err
 			}},
+		OnChange: func(name string) { sv.Hub().Publish(TopicWorkflows, map[string]string{"workflow": name}) },
 		OnRun: func(r workflow.Record) {
 			_, _ = sv.Append(KindWorkflowRun, "", workflowRun{Workflow: r.Workflow, Schedule: r.Schedule, Status: r.Status, Trigger: r.Trigger, Error: r.Error, CostUSD: r.CostUSD})
+			sv.taskNote(r)
 		},
 	}
 }
@@ -152,6 +155,26 @@ func (sv *Server) lifetime() context.Context {
 		return sv.Ctx
 	}
 	return context.Background()
+}
+
+// workflowExamples is POST /v1/workflows/examples: add the shipped examples that are not there
+// yet, as `smithy workflow example` does; added names the ones it added.
+func (sv *Server) workflowExamples(w http.ResponseWriter, r *http.Request) {
+	if !writeGuard(w, r) || !sv.workflowsOn(w) {
+		return
+	}
+	added := []string{}
+	for _, n := range workflow.ExampleNames() {
+		if _, _, err := sv.Workflows.Store.Get(n); err == nil {
+			continue
+		}
+		if _, _, err := addExample(sv.Workflows.Store, n); err != nil {
+			writeJSON(w, 500, map[string]string{"error": err.Error()})
+			return
+		}
+		added = append(added, n)
+	}
+	writeJSON(w, 200, map[string]any{"added": added})
 }
 
 // runWorkflow is POST /v1/workflows/{name}/run with {"inputs": {...}}: start one run now.

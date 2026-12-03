@@ -59,9 +59,6 @@ func TestRunWaitsForCycleOnCancel(t *testing.T) {
 func TestRunOwnsACycleThatOutlastsTheGrace(t *testing.T) {
 	home(t)
 	fakeSmithy(t)
-	old := cycleGrace
-	cycleGrace = 20 * time.Millisecond
-	t.Cleanup(func() { cycleGrace = old })
 	src := &blockingSource{started: make(chan struct{}), release: make(chan struct{})}
 	Sources["slow"] = func(Settings) (Source, error) { return src, nil }
 	t.Cleanup(func() { delete(Sources, "slow") })
@@ -72,6 +69,7 @@ func TestRunOwnsACycleThatOutlastsTheGrace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sv.grace = 20 * time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
 	ret := make(chan error, 1)
 	go func() { ret <- sv.Run(ctx) }()
@@ -91,11 +89,7 @@ func TestRunOwnsACycleThatOutlastsTheGrace(t *testing.T) {
 func TestRunStopsAfterTheCycleCap(t *testing.T) {
 	home(t)
 	fakeSmithy(t)
-	oldG, oldC := cycleGrace, cycleCap
-	cycleGrace, cycleCap = 20*time.Millisecond, 50*time.Millisecond
-	t.Cleanup(func() { cycleGrace, cycleCap = oldG, oldC })
 	src := &blockingSource{started: make(chan struct{}), release: make(chan struct{})}
-	t.Cleanup(func() { close(src.release) })
 	Sources["slow"] = func(Settings) (Source, error) { return src, nil }
 	t.Cleanup(func() { delete(Sources, "slow") })
 	if err := config.Set(config.UserFile(), "auto.sources", "slow"); err != nil {
@@ -107,6 +101,8 @@ func TestRunStopsAfterTheCycleCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sv.grace, sv.capWait = 20*time.Millisecond, 50*time.Millisecond
+	t.Cleanup(func() { close(src.release); sv.cycles.Wait() })
 	ctx, cancel := context.WithCancel(context.Background())
 	ret := make(chan error, 1)
 	go func() { ret <- sv.Run(ctx) }()

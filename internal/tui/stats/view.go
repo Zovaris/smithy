@@ -122,7 +122,7 @@ func (m Model) render() string {
 	layers = append(layers, m.body()...)
 	if m.toast != "" {
 		t := m.th
-		box := m.panelStyle(t.Accent).Render(t.Fg(t.Text).Render(m.toast))
+		box := m.surface([]string{t.Fg(t.Text).Render(m.toast)}, 0)
 		layers = append(layers, lipgloss.NewLayer(box).X(max(w-lipgloss.Width(box)-2, 0)).Y(max(footY-lipgloss.Height(box), 0)).Z(2))
 	}
 	var over string
@@ -151,16 +151,25 @@ func (m Model) render() string {
 	return strings.Join(out[:h], "\n")
 }
 
-func (m Model) panelStyle(border color.Color) lipgloss.Style {
+// surface lays lines on a borderless overlay surface bw cells wide (0 fits the widest line), with
+// two columns of padding each side and one row above and below, as the chat's boxes; with no
+// color it falls back to an ASCII frame so the edge still shows.
+func (m Model) surface(lines []string, bw int) string {
 	t := m.th
-	st := lipgloss.NewStyle().Border(lipgloss.NormalBorder()).Padding(0, 1)
-	if !t.G.Unicode {
-		st = st.Border(lipgloss.ASCIIBorder())
+	if bw <= 0 {
+		for _, l := range lines {
+			bw = max(bw, lipgloss.Width(l)+4)
+		}
 	}
-	if !t.Plain && border != nil {
-		st = st.BorderForeground(border)
+	if t.Plain {
+		return lipgloss.NewStyle().Border(lipgloss.ASCIIBorder()).Padding(0, 1).Width(bw).Render(strings.Join(lines, "\n"))
 	}
-	return st
+	bg := lipgloss.NewStyle().Background(t.Overlay)
+	out := []string{kit.Fill(bg, bw, "")}
+	for _, l := range lines {
+		out = append(out, kit.Fill(bg, bw, "  "+ansi.Truncate(l, bw-4, "…")))
+	}
+	return strings.Join(append(out, kit.Fill(bg, bw, "")), "\n")
 }
 
 // pad fits a styled line to exactly w cells.
@@ -169,46 +178,43 @@ func pad(s string, w int) string {
 	return s + strings.Repeat(" ", max(w-lipgloss.Width(s), 0))
 }
 
-// box draws a square panel with its title and a badge in the top border, a blank row under the
-// title, one blank column inside each side, and the given lines.
+// box draws a panel as the chat draws its blocks: a raised surface with no frame, the title on the
+// first row (an accent rail and title when focused), a blank row under it, two columns of padding,
+// and the last column and row left as the gap to the next panel.
 func (m Model) box(title, badge string, focused bool, border color.Color, r rect, lines []string) string {
 	t := m.th
-	bc := t.Border
-	if border != nil {
-		bc = border
-	}
-	if focused {
-		bc = t.Accent
-	}
-	bs := t.Fg(bc)
-	tl, tr, bl, br, hz, vt := "┌", "┐", "└", "┘", "─", "│"
-	if !t.G.Unicode {
-		tl, tr, bl, br, hz, vt = "+", "+", "+", "+", "-", "|"
-	}
-	if !focused {
-		tl, tr, bl, br, hz, vt = " ", " ", " ", " ", " ", " "
-	}
 	ts := t.Fg(t.Strong).Bold(!t.Plain)
-	if focused {
-		ts = t.Fg(t.Accent).Bold(true)
+	rail := "▌"
+	if !t.G.Unicode {
+		rail = "|"
 	}
-	head := bs.Render(tl+hz+" ") + ts.Render(title)
+	mark := " "
+	if focused {
+		ts, mark = t.Fg(t.Accent).Bold(true), t.Fg(t.Accent).Render(rail)
+	} else if border != nil {
+		mark = t.Fg(border).Render(rail)
+	}
+	head := mark + " " + ts.Render(title)
 	if badge != "" {
 		head += t.Fg(t.Muted).Render(" " + t.G.Dot + " " + badge)
 	}
-	head = ansi.Truncate(head+" ", r.w-1, "")
-	head += bs.Render(strings.Repeat(hz, max(r.w-1-lipgloss.Width(head), 0)) + tr)
+	bg := lipgloss.NewStyle()
+	if !t.Plain && t.Raised != nil {
+		bg = bg.Background(t.Raised)
+	}
+	sw := max(r.w-1, 1)
+	gap := strings.Repeat(" ", max(r.w-sw, 0))
 	inner := r.w - 4
 	lines = append([]string{""}, lines...)
-	out := []string{head}
+	out := []string{kit.Fill(bg, sw, head) + gap}
 	for i := 0; i < r.h-2; i++ {
 		l := ""
 		if i < len(lines) {
 			l = lines[i]
 		}
-		out = append(out, bs.Render(vt)+" "+pad(l, inner)+" "+bs.Render(vt))
+		out = append(out, kit.Fill(bg, sw, "  "+pad(l, inner))+gap)
 	}
-	out = append(out, bs.Render(bl+strings.Repeat(hz, max(r.w-2, 0))+br))
+	out = append(out, strings.Repeat(" ", r.w))
 	return strings.Join(out[:max(r.h, 1)], "\n")
 }
 
@@ -265,7 +271,14 @@ func (m Model) body() []*lipgloss.Layer {
 		case vIncoming:
 			rs := m.rows2(v)
 			title, badge = "Ignored", fmt.Sprint(len(rs))
-			lines, _ = m.table([]col{{"issue", 9, false, 0}, {"title", 0, true, 0}, {"why", 24, false, 1}, {"seen", 8, false, 2}}, rs, m.sel2[v], m.pane[v] == 1, r.w-4, r.h-3,
+			why := 3
+			for _, x := range rs {
+				if len(x.cells) > 2 {
+					why = max(why, len([]rune(x.cells[2].s)))
+				}
+			}
+			why = max(min(why, r.w-4-2-11-12-2), 12)
+			lines, _ = m.table([]col{{"issue", 9, false, 0}, {"title", 10, true, 0}, {"why", why, false, 0}, {"seen", 8, false, 2}}, rs, m.sel2[v], m.pane[v] == 1, r.w-4, r.h-3,
 				[]string{"", t.Fg(t.Muted).Italic(true).Render("Nothing ignored lately: every issue seen was started or queued.")})
 			lines = append([]string{t.Fg(t.Muted).Italic(true).Render("Seen but not started: not labeled " + "auto" + ", or outside the filters.")}, lines...)
 		case vPlans:
@@ -309,6 +322,27 @@ func (m Model) empty(v view) []string {
 	return []string{"", mut.Render(meaning[v]), cmd(`smithy tasks add "<title>" [dir]`)}
 }
 
+// shortKeep shortens s to n cells; a "question → answer" cell loses its question first.
+func shortKeep(s string, n int) string {
+	q, a, ok := strings.Cut(s, " → ")
+	if !ok || len([]rune(s)) <= n {
+		return kit.Short(s, n)
+	}
+	a = " → " + a
+	if room := n - len([]rune(a)); room >= 8 {
+		return kit.Short(q, room) + a
+	}
+	return kit.Short(s, n)
+}
+
+// flexMin is the room a flex column needs: its w when set, else 24.
+func flexMin(c col) int {
+	if c.w > 0 {
+		return c.w + 2
+	}
+	return 24
+}
+
 // fitCols keeps the columns that fit w, most important first, in their original order.
 func fitCols(cols []col, w int) ([]col, []int) {
 	keep := make([]bool, len(cols))
@@ -320,7 +354,7 @@ func fitCols(cols []col, w int) ([]col, []int) {
 			}
 			need := c.w + 2
 			if c.flex {
-				need = 24
+				need = flexMin(c)
 			}
 			if used+need <= w {
 				keep[i] = true
@@ -330,11 +364,10 @@ func fitCols(cols []col, w int) ([]col, []int) {
 	}
 	var out []col
 	var idx []int
-	flexW := w - used + 24
 	for i, c := range cols {
 		if keep[i] {
 			if c.flex {
-				c.w = max(flexW-2, 8)
+				c.w = max(w-used+flexMin(c)-2, 8)
 			}
 			out = append(out, c)
 			idx = append(idx, i)
@@ -348,7 +381,11 @@ func fitCols(cols []col, w int) ([]col, []int) {
 func (m Model) table(cols []col, rs []row, sel int, focused bool, w, h int, empty []string) ([]string, int) {
 	t := m.th
 	if len(rs) == 0 {
-		return empty, 0
+		var out []string
+		for _, l := range empty {
+			out = append(out, strings.Split(ansi.Wrap(l, max(w, 1), " "), "\n")...)
+		}
+		return out, 0
 	}
 	cs, idx := fitCols(cols, w)
 	var hb strings.Builder
@@ -373,7 +410,7 @@ func (m Model) table(cols []col, rs []row, sel int, focused bool, w, h int, empt
 				if idx[k] < len(r.cells) {
 					s = r.cells[idx[k]].s
 				}
-				p.WriteString(pad(kit.Short(s, c.w), c.w) + "  ")
+				p.WriteString(pad(shortKeep(s, c.w), c.w) + "  ")
 			}
 			st := lipgloss.NewStyle().Reverse(true).Bold(true)
 			if !t.Plain {
@@ -392,7 +429,7 @@ func (m Model) table(cols []col, rs []row, sel int, focused bool, w, h int, empt
 			if cl.bold && !t.Plain {
 				st = st.Bold(true)
 			}
-			b.WriteString(st.Render(pad(kit.Short(cl.s, c.w), c.w)) + "  ")
+			b.WriteString(st.Render(pad(shortKeep(cl.s, c.w), c.w)) + "  ")
 		}
 		lines = append(lines, b.String())
 	}
@@ -486,26 +523,46 @@ func (m Model) sourceLines(w int) []string {
 	return out
 }
 
-func (m Model) tabLabel(v view) string {
+func (m Model) tabLabel(v view) string { return m.tabLabels()[v] }
+
+// tabLabels fits the view pills to the width: inactive names shorten together, with an ellipsis,
+// before any is dropped; the active name and the Needs you count always show.
+func (m Model) tabLabels() [nViews]string {
 	badge := ""
-	if v == vNeeds {
-		if n := len(m.rows(vNeeds)); n > 0 {
-			badge = fmt.Sprintf(" %s %d", m.th.G.Wait, n)
+	if n := len(m.rows(vNeeds)); n > 0 {
+		badge = fmt.Sprintf(" (%d)", n)
+	}
+	fit := func(budget int) ([nViews]string, int) {
+		var out [nViews]string
+		total := 1
+		for v := view(0); v < nViews; v++ {
+			name := viewNames[v]
+			if v != m.view && len([]rune(name)) > budget {
+				name = ""
+				if budget >= 2 {
+					name = kit.Short(viewNames[v], budget)
+				}
+			}
+			l := fmt.Sprintf(" %d", (v+1)%10)
+			if name != "" {
+				l += " " + name
+			}
+			if v == vNeeds {
+				l += badge
+			}
+			out[v] = l + " "
+			total += lipgloss.Width(out[v]) + 1
+		}
+		return out, total
+	}
+	w, _ := m.size()
+	for budget := 11; budget > 0; budget-- {
+		if out, total := fit(budget); total <= w {
+			return out
 		}
 	}
-	if m.compactTabs() && v != m.view {
-		return fmt.Sprintf(" %d%s ", v+1, badge)
-	}
-	return fmt.Sprintf(" %d %s%s ", (v+1)%10, viewNames[v], badge)
-}
-
-func (m Model) compactTabs() bool {
-	w, _ := m.size()
-	n := 2
-	for v := view(0); v < nViews; v++ {
-		n += len([]rune(viewNames[v])) + 6
-	}
-	return n > w
+	out, _ := fit(0)
+	return out
 }
 
 // tabbar is the row of view pills under the header: the active one filled.
@@ -651,22 +708,14 @@ func (m Model) modalBox(w, h int) string {
 		lines = append(lines[:max(h-3-len(foot), 1)], t.Fg(t.Muted).Render("…"))
 	}
 	lines = append(lines, foot...)
-	st := m.panelStyle(t.Accent).Width(bw)
-	if !t.Plain {
-		st = st.Background(t.Overlay)
-	}
-	return st.Render(strings.Join(lines, "\n"))
+	return m.surface(lines, bw)
 }
 
 func (m Model) textBox() string {
 	t := m.th
 	title := t.Fg(t.Accent).Bold(true).Render(m.textTitle)
 	pct := t.Fg(t.Muted).Render(fmt.Sprintf("%3.0f%%", m.text.ScrollPercent()*100))
-	st := m.panelStyle(t.Accent)
-	if !t.Plain {
-		st = st.Background(t.Overlay)
-	}
-	return st.Render(title + "\n\n" + m.text.View() + "\n" + pct)
+	return m.surface(append(append([]string{title, ""}, strings.Split(m.text.View(), "\n")...), pct), 0)
 }
 
 func (m Model) helpBox(w, h int) string {
@@ -688,9 +737,5 @@ func (m Model) helpBox(w, h int) string {
 	for i := range lines {
 		lines[i] = ansi.Truncate(lines[i], bw-4, "…")
 	}
-	st := m.panelStyle(t.Accent).Width(bw)
-	if !t.Plain {
-		st = st.Background(t.Overlay)
-	}
-	return st.Render(strings.Join(lines, "\n"))
+	return m.surface(lines, bw)
 }

@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/harness"
 	"github.com/Zovaris/smithy/internal/layout"
 )
@@ -160,11 +160,11 @@ func briefTemplate(md string) (string, error) {
 func isFile(p string) bool { st, err := os.Stat(p); return err == nil && !st.IsDir() }
 
 func gitOut(dir string, args ...string) string {
-	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).Output()
+	out, err := ghx.Git(ghx.Exec{}, dir, args...)
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(out))
+	return out
 }
 
 func realPath(p string) string {
@@ -393,7 +393,7 @@ func Brief(args []string) int {
 		isTask = true
 		spec = source + " (read it first: its acceptance criteria are the spec)"
 		if rel, err := filepath.Rel(realPath(bt.Repo), realPath(source)); err == nil && !strings.HasPrefix(rel, "..") {
-			taskfile = exec.Command("git", "-C", bt.Repo, "cat-file", "-e", "origin/"+it.Base+":"+filepath.ToSlash(rel)).Run() == nil
+			taskfile = ghx.GitOK(ghx.Exec{}, bt.Repo, "cat-file", "-e", "origin/"+it.Base+":"+filepath.ToSlash(rel))
 			if inWT := filepath.Join(it.Worktree, rel); isFile(inWT) {
 				read = inWT
 				spec = inWT + " (in your worktree; read it first: its acceptance criteria are the spec)"

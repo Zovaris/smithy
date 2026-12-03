@@ -1,0 +1,4 @@
+.empty-cmd { display: flex; align-items: center; gap: 8px; margin-top: 8px; min-width: 0; }
+/* The command box is as tall as the copy button beside it. */
+.empty-cmd code { display: flex; align-items: center; height: var(--control-h); padding: 0 10px; overflow-x: auto; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+.sph-empty-state__description:has(.empty-cmd) { width: 100%; }

@@ -34,10 +34,12 @@ var slashCommands = []slashCommand{
 	{"connect", "", "which daemon this chat talks to, and how to reach another"},
 	{"web", "", "open the web UI in your browser"},
 	{"remote", "", "reach this daemon from your phone or another machine"},
+	{"tasks", "", "background tasks (ctrl+t): output, stop; !&cmd starts one, a long !cmd moves there"},
 	{"queue", "", "reorder, edit or remove this session’s queued messages"},
 	{"compact", "", "compact the open session's context"},
 	{"context", "", "current prompt use, context window and token breakdown"},
 	{"stop", "", "stop the open session's turn"},
+	{"btw", "<question>", "a side thread about the open session: follow up in its pane; the turn goes on, answers stay out of its context"},
 	{"goal", "[text|clear]", "pin a goal on the open session: the daemon continues it until met (session.goal_max_*)"},
 	{"mode", "[minimal|expandable|verbose]", "how much of each turn the transcript shows"},
 	{"log", "", "daemon events kept out of the transcript"},
@@ -49,18 +51,89 @@ var slashCommands = []slashCommand{
 	{"keys", "", "stored API keys, masked, and how to add or remove one"},
 	{"key", "rm <service>", "remove a stored API key"},
 	{"doctor", "", "run smithy doctor on the daemon's machine"},
+	{"memory", "", "what agents remember about this project and you: search, edit, forget, approve proposals"},
 	{"usage", "", "tokens in, out and cached, and cost: this session, today, this week, all time, per agent and model"},
 	{"channels", "[test]", "chat connectors' notifications and chat channels; test sends a test message to each"},
 	{"board", "[task dir]", "the task files by status: move, filter by task dir, open a file or its PR"},
 	{"sidebar", "", "show or hide the right sidebar: context, cost and linked PRs"},
 	{"links", "[TK-123|#12|PR url]", "this session's PRs and issues, live; with a ref, link it"},
+	{"decisions", "", "what waits on you: answer each question and approval in turn"},
+	{"bench", "", "the agent bench, in the web UI"},
+	{"automations", "", "workflows and cron"},
 	{"workflows", "", "workflows: run, watch a run live, steps, history, edit"},
-	{"schedules", "", "schedules: cron, webhook, GitHub and file triggers; on/off, history"},
+	{"cron", "", "cron: a workflow or a prompt on time or on an event; templates, run now, pause, history"},
+	{"schedules", "", "old name of /cron"},
 	{"run", "<workflow> [input=value]", "run a workflow now with these inputs"},
 	{"tend", "", "the batch PRs the daemon keeps green, and what it is doing on each"},
 	{"detach", "", "quit and leave the daemon running"},
 	{"quit", "", "leave; a background daemon keeps running"},
 	{"exit", "", "alias of /quit"},
+}
+
+// argHints is the ghost text the composer shows after a command while its argument is empty;
+// the web's lib/args.ts keeps the same words.
+var argHints = map[string]string{
+	"btw":      "ask a side question…",
+	"goal":     "what done looks like, or clear",
+	"model":    "model name",
+	"effort":   "level, or off",
+	"theme":    "theme name, light or dark",
+	"mode":     "minimal, expandable or verbose",
+	"links":    "TK-123, #12 or a PR url",
+	"run":      "workflow [input=value]",
+	"set":      "key value",
+	"unset":    "key",
+	"key":      "rm service",
+	"serve":    "on or off",
+	"sessions": "session id",
+	"agent":    "agent name",
+	"config":   "filter",
+	"board":    "task dir",
+}
+
+// argNeeded are the commands that do nothing without their argument: enter waits for it.
+var argNeeded = []string{"btw"}
+
+// commandArg splits a composer line that starts with a command into the command, the rest and
+// the hint to show while the rest is empty; ok is false for anything else.
+func commandArg(v string) (cmd, rest, hint string, ok bool) {
+	if !strings.HasPrefix(v, "/") || strings.Contains(v, "\n") {
+		return "", "", "", false
+	}
+	name, _, _ := strings.Cut(v[1:], " ")
+	if !isCommand(name) {
+		return "", "", "", false
+	}
+	cmd, rest = "/"+name, v[1+len(name):]
+	if strings.TrimSpace(rest) == "" {
+		hint = argHints[name]
+		if hint != "" && rest == "" {
+			hint = " " + hint
+		}
+	}
+	return cmd, rest, hint, true
+}
+
+// skillHint is the ghost text after a skill name: a skill reads the rest of the message.
+const skillHint = "add a message…"
+
+// skillArg is commandArg for an installed skill: the skill, the rest and its hint.
+func (m chatView) skillArg(v string) (cmd, rest, hint string, ok bool) {
+	if m.setupSt == nil || !strings.HasPrefix(v, "/") || strings.Contains(v, "\n") {
+		return "", "", "", false
+	}
+	name, _, _ := strings.Cut(v[1:], " ")
+	if m.setupSt.Paths[name] == "" || isCommand(name) {
+		return "", "", "", false
+	}
+	cmd, rest = "/"+name, v[1+len(name):]
+	switch {
+	case rest == "":
+		hint = " " + skillHint
+	case strings.TrimSpace(rest) == "":
+		hint = skillHint
+	}
+	return cmd, rest, hint, true
 }
 
 func isCommand(name string) bool {
@@ -330,12 +403,12 @@ func (m chatView) popupRows(items []popupItem, w int) []string {
 	t := m.th
 	bg, focus := on(t.Raised), on(t.Focus)
 	bar := railGlyph(t.G.Unicode)
-	lw := 0
-	for _, it := range items {
-		lw = max(lw, ansi.StringWidth(it.label))
-	}
 	room := max(min(len(items), popupMax, m.rows()), 1)
 	start := max(0, min(m.popSel-room+1, len(items)-room))
+	lw := 0
+	for _, it := range items[start:min(start+room, len(items))] {
+		lw = max(lw, ansi.StringWidth(it.label))
+	}
 	var out []string
 	for i := start; i < len(items) && i < start+room; i++ {
 		it := items[i]
@@ -362,6 +435,9 @@ func (m chatView) popupRows(items []popupItem, w int) []string {
 	}
 	return out
 }
+
+// popupWidth is the / and @ popup's width in a row of w: wide enough for whole descriptions.
+func popupWidth(w int) int { return min(w, 100) }
 
 // wrapStep moves i by d in a list of n, wrapping past either end.
 func wrapStep(i, d, n int) int {

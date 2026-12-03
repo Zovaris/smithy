@@ -65,7 +65,19 @@ func TestModelListFromTheAgent(t *testing.T) {
 	}
 }
 
+func TestModelListSaysWhatAnAliasRuns(t *testing.T) {
+	t.Parallel()
+	f, m := modelsScene()
+	f.catalogs = map[string][]models.Model{"claude": {{ID: "opus", Name: "Opus (latest)", Alias: "claude-opus-5-5"}, {ID: "claude-opus-5-5", Name: "Claude Opus 5.5"}}}
+	m2, cmd := m.modelCommand("")
+	m = run(m2.(chatView), cmd)
+	if out := screen(m); !strings.Contains(out, "alias → claude-opus-5-5") || !strings.Contains(out, "Claude Opus 5.5") {
+		t.Fatalf("model list:\n%s", out)
+	}
+}
+
 func TestModelListDefaultRowAndOther(t *testing.T) {
+	t.Parallel()
 	f, m := modelsScene()
 	m2, cmd := m.modelCommand("")
 	m = run(m2.(chatView), cmd)
@@ -86,6 +98,7 @@ func TestModelListDefaultRowAndOther(t *testing.T) {
 }
 
 func TestModelListRefresh(t *testing.T) {
+	t.Parallel()
 	f, m := modelsScene()
 	m2, cmd := m.modelCommand("")
 	m = run(m2.(chatView), cmd)
@@ -106,6 +119,7 @@ func TestCtrlLEnterOpensModelsForCLI(t *testing.T) {
 }
 
 func TestModelPickerExplainsCatalogFailureAndAcceptsManualID(t *testing.T) {
+	t.Parallel()
 	f, m := modelsScene()
 	m.width = 112
 	m.askModel("grok")

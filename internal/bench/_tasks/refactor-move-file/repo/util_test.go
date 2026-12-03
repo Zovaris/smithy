@@ -7,6 +7,7 @@ import (
 )
 
 func TestGreetingMoved(t *testing.T) {
+	t.Parallel()
 	if Greeting("Ana") != "Hello, Ana!" || Shout("hi") != "HI" {
 		t.Fatal("behaviour changed")
 	}

@@ -12,7 +12,7 @@ import (
 	"github.com/Zovaris/smithy/internal/wait"
 )
 
-func init() {
+func registerCore() {
 	register("config", "settings and models (smithy config list)", config.Usage, "--repo", configMain)
 	register("harness", `"<harness> <adapter>" for this shell`,
 		"usage: smithy harness\nPrints \"<harness> <adapter>\" for the agent harness this shell runs in.", "",

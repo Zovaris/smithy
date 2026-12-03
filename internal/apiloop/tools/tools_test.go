@@ -32,13 +32,14 @@ func newSet(t *testing.T) (*Set, string) {
 
 func run(t *testing.T, s *Set, c apiloop.ToolCall) (string, error) {
 	t.Helper()
-	if ok, why := s.Permit(c); !ok {
+	if ok, why := s.Permit(context.Background(), c); !ok {
 		t.Fatalf("%s not permitted: %s", c.Name, why)
 	}
 	return s.Call(context.Background(), c)
 }
 
 func TestReadNumbersAndPages(t *testing.T) {
+	t.Parallel()
 	s, dir := newSet(t)
 	var b strings.Builder
 	for i := 1; i <= 2500; i++ {
@@ -62,6 +63,7 @@ func TestReadNumbersAndPages(t *testing.T) {
 }
 
 func TestReadByteCap(t *testing.T) {
+	t.Parallel()
 	s, dir := newSet(t)
 	long := strings.Repeat("x", 1000) + "\n"
 	os.WriteFile(filepath.Join(dir, "big.txt"), []byte(strings.Repeat(long, 200)), 0o644)
@@ -72,6 +74,7 @@ func TestReadByteCap(t *testing.T) {
 }
 
 func TestWriteAndEdit(t *testing.T) {
+	t.Parallel()
 	s, dir := newSet(t)
 	if _, err := run(t, s, call("write", map[string]any{"path": "sub/f.go", "content": "a := 1\nb := 1\n"})); err != nil {
 		t.Fatal(err)
@@ -95,6 +98,7 @@ func TestWriteAndEdit(t *testing.T) {
 }
 
 func TestApplyPatchOnlyForOpenAI(t *testing.T) {
+	t.Parallel()
 	s, dir := newSet(t)
 	has := func() bool {
 		for _, sp := range s.Specs() {
@@ -127,6 +131,7 @@ func TestApplyPatchOnlyForOpenAI(t *testing.T) {
 }
 
 func TestShellTimeoutAndOverflow(t *testing.T) {
+	t.Parallel()
 	s, _ := newSet(t)
 	out, err := run(t, s, call("shell", map[string]any{"command": "echo hi"}))
 	if err != nil || strings.TrimSpace(out) != "hi" {
@@ -149,6 +154,7 @@ func TestShellTimeoutAndOverflow(t *testing.T) {
 }
 
 func TestGlobAndGrepCap(t *testing.T) {
+	t.Parallel()
 	s, dir := newSet(t)
 	for i := 0; i < 150; i++ {
 		os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%03d.go", i)), []byte("needle\n"), 0o644)
@@ -165,6 +171,7 @@ func TestGlobAndGrepCap(t *testing.T) {
 }
 
 func TestPermitFollowsAutoRules(t *testing.T) {
+	t.Parallel()
 	s, _ := newSet(t)
 	cases := []struct {
 		c  apiloop.ToolCall
@@ -192,40 +199,42 @@ func TestPermitFollowsAutoRules(t *testing.T) {
 		{call("nope", map[string]any{}), false},
 	}
 	for _, c := range cases {
-		if ok, why := s.Permit(c.c); ok != c.ok {
+		if ok, why := s.Permit(context.Background(), c.c); ok != c.ok {
 			t.Errorf("%s %s: permit=%v (%s), want %v", c.c.Name, c.c.Args, ok, why, c.ok)
 		}
 	}
 }
 
 func TestReadDenyFollowsSymlink(t *testing.T) {
+	t.Parallel()
 	s, dir := newSet(t)
 	os.MkdirAll(filepath.Join(s.Home, ".ssh"), 0o700)
 	os.WriteFile(filepath.Join(s.Home, ".ssh", "id_ed25519"), []byte("k"), 0o600)
 	os.Symlink(filepath.Join(s.Home, ".ssh", "id_ed25519"), filepath.Join(dir, "link"))
-	if ok, _ := s.Permit(call("read", map[string]any{"path": "link"})); ok {
+	if ok, _ := s.Permit(context.Background(), call("read", map[string]any{"path": "link"})); ok {
 		t.Fatal("a symlink into a denied path must be denied")
 	}
 }
 
 func TestFetchAllowedHost(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "hello") }))
 	defer srv.Close()
 	s, _ := newSet(t)
 	s.Hosts = []string{"example.test"}
 	s.Wrap = func(a []string) []string { return a }
 	s.Client = srv.Client()
-	if ok, _ := s.Permit(call("fetch", map[string]any{"url": "https://other.test/x"})); ok {
+	if ok, _ := s.Permit(context.Background(), call("fetch", map[string]any{"url": "https://other.test/x"})); ok {
 		t.Fatal("sandboxed fetch left the egress allow-list")
 	}
-	if ok, why := s.Permit(call("fetch", map[string]any{"url": "https://example.test/x"})); !ok {
+	if ok, why := s.Permit(context.Background(), call("fetch", map[string]any{"url": "https://example.test/x"})); !ok {
 		t.Fatalf("allowed host refused: %s", why)
 	}
-	if ok, _ := s.Permit(call("fetch", map[string]any{"url": "http://example.test/x"})); ok {
+	if ok, _ := s.Permit(context.Background(), call("fetch", map[string]any{"url": "http://example.test/x"})); ok {
 		t.Fatal("plain http must be refused")
 	}
 	s.Hosts = []string{"127.0.0.1"}
-	if ok, _ := s.Permit(call("fetch", map[string]any{"url": srv.URL})); ok {
+	if ok, _ := s.Permit(context.Background(), call("fetch", map[string]any{"url": srv.URL})); ok {
 		t.Fatal("an IP host must be refused")
 	}
 }
@@ -238,7 +247,7 @@ func TestSecretRootsAndCaseAndDanglingLinks(t *testing.T) {
 		call("grep", map[string]any{"path": "~/.ssh", "pattern": "."}),
 		call("glob", map[string]any{"path": "~/.ssh", "pattern": "*"}),
 	} {
-		if ok, _ := s.Permit(c); ok {
+		if ok, _ := s.Permit(context.Background(), c); ok {
 			t.Errorf("%s on a denied root permitted", c.Name)
 		}
 	}
@@ -248,12 +257,12 @@ func TestSecretRootsAndCaseAndDanglingLinks(t *testing.T) {
 		t.Fatalf("grep leaked a denied file: %q", out)
 	}
 	if foldCase {
-		if ok, _ := s.Permit(call("write", map[string]any{"path": ".GIT/hooks/pre-commit", "content": "x"})); ok {
+		if ok, _ := s.Permit(context.Background(), call("write", map[string]any{"path": ".GIT/hooks/pre-commit", "content": "x"})); ok {
 			t.Error("case-folded .GIT/hooks permitted")
 		}
 	}
 	os.Symlink(filepath.Join(dir, "nowhere", "target"), filepath.Join(dir, "dangling"))
-	if ok, _ := s.Permit(call("write", map[string]any{"path": "dangling", "content": "x"})); ok {
+	if ok, _ := s.Permit(context.Background(), call("write", map[string]any{"path": "dangling", "content": "x"})); ok {
 		t.Error("write through a dangling symlink permitted")
 	}
 	t.Setenv("GH_TOKEN", "tok-placeholder")
@@ -264,13 +273,14 @@ func TestSecretRootsAndCaseAndDanglingLinks(t *testing.T) {
 }
 
 func TestPermitShellAsksGuard(t *testing.T) {
+	t.Parallel()
 	s, _ := newSet(t)
 	var seen []string
 	s.Guard = func(cmd string) (bool, string) { seen = append(seen, cmd); return cmd != "ls", "guarded" }
-	if ok, _ := s.Permit(call("shell", map[string]any{"command": "ls"})); ok {
+	if ok, _ := s.Permit(context.Background(), call("shell", map[string]any{"command": "ls"})); ok {
 		t.Fatal("guard verdict ignored")
 	}
-	if ok, why := s.Permit(call("shell", map[string]any{"command": "echo $(x)"})); ok || why == "guarded" {
+	if ok, why := s.Permit(context.Background(), call("shell", map[string]any{"command": "echo $(x)"})); ok || why == "guarded" {
 		t.Fatal("guard ran before the rules")
 	}
 	if len(seen) != 1 {
@@ -279,16 +289,17 @@ func TestPermitShellAsksGuard(t *testing.T) {
 }
 
 func TestFetchOpenWithGuard(t *testing.T) {
+	t.Parallel()
 	s, _ := newSet(t)
 	var asked []string
 	s.FetchGuard = func(h string) (bool, string) { asked = append(asked, h); return h != "evil.example", "fetch guard" }
-	if ok, why := s.Permit(call("fetch", map[string]any{"url": "https://docs.example/x"})); !ok {
+	if ok, why := s.Permit(context.Background(), call("fetch", map[string]any{"url": "https://docs.example/x"})); !ok {
 		t.Fatalf("open fetch refused: %s", why)
 	}
-	if ok, why := s.Permit(call("fetch", map[string]any{"url": "https://evil.example/x"})); ok || why != "fetch guard" {
+	if ok, why := s.Permit(context.Background(), call("fetch", map[string]any{"url": "https://evil.example/x"})); ok || why != "fetch guard" {
 		t.Fatalf("guard verdict ignored: %v %s", ok, why)
 	}
-	if ok, _ := s.Permit(call("fetch", map[string]any{"url": "http://docs.example/x"})); ok || len(asked) != 2 {
+	if ok, _ := s.Permit(context.Background(), call("fetch", map[string]any{"url": "http://docs.example/x"})); ok || len(asked) != 2 {
 		t.Fatalf("http reached the guard: %v", asked)
 	}
 }

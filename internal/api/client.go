@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,10 +17,12 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/internal/events"
+	livech "github.com/Zovaris/smithy/internal/live"
 	"github.com/Zovaris/smithy/internal/models"
 	"github.com/Zovaris/smithy/internal/store"
 	"github.com/Zovaris/smithy/internal/usage"
 	"github.com/Zovaris/smithy/internal/workflow"
+	"github.com/Zovaris/smithy/internal/wsframe"
 )
 
 // Client talks to a daemon's API. Token may be empty behind tailscale serve.
@@ -171,8 +174,19 @@ func (c *Client) Follow(ctx context.Context, since int64, out chan<- ClientMsg) 
 	}
 	first := wait
 	last := since
+	sse := c.HTTP != nil
 	for ctx.Err() == nil {
-		got, err := c.stream(ctx, &last, out)
+		var got bool
+		var err error
+		if !sse {
+			got, err = c.live(ctx, &last, out)
+			if errors.Is(err, errNoLive) {
+				sse = true
+				continue
+			}
+		} else {
+			got, err = c.stream(ctx, &last, out)
+		}
 		if ctx.Err() != nil {
 			return
 		}
@@ -193,6 +207,76 @@ func (c *Client) Follow(ctx context.Context, since int64, out chan<- ClientMsg) 
 			return
 		}
 		wait = min(wait*2, 30*time.Second)
+	}
+}
+
+var errNoLive = errors.New("daemon has no live channel")
+
+// live reads the event log over one live channel connection (ADR 0018); errNoLive when the
+// daemon refuses the upgrade (an older daemon), so Follow uses SSE from then on.
+func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (connected bool, err error) {
+	u, err := url.Parse(strings.TrimRight(c.Base, "/") + "/v1/live")
+	if err != nil {
+		return false, err
+	}
+	u.Scheme = strings.Replace(u.Scheme, "http", "ws", 1)
+	h := http.Header{}
+	if c.Token != "" {
+		h.Set("Authorization", "Bearer "+c.Token)
+	}
+	for k, v := range c.Header {
+		h.Set(k, v)
+	}
+	conn, err := wsframe.Dial(ctx, u, h)
+	if err != nil {
+		if strings.Contains(err.Error(), "handshake refused") {
+			return false, fmt.Errorf("%w: %v", errNoLive, err)
+		}
+		return false, err
+	}
+	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop()
+	id := int64(1)
+	sub, _ := json.Marshal(livech.SubscribeParams{Topics: []string{"events"}, Since: map[string]int64{"events": *last}})
+	req, _ := json.Marshal(livech.Msg{ID: &id, Method: "subscribe", Params: sub})
+	if err := conn.WriteText(req); err != nil {
+		return false, err
+	}
+	select {
+	case out <- ClientMsg{Connected: true}:
+	case <-ctx.Done():
+		return true, nil
+	}
+	for {
+		b, err := conn.Read(time.Time{})
+		if err != nil {
+			return true, err
+		}
+		var m livech.Msg
+		if json.Unmarshal(b, &m) != nil || m.Topic != "events" || len(m.Data) == 0 {
+			continue
+		}
+		var evs []store.Event
+		if m.Method == "batch" {
+			_ = json.Unmarshal(m.Data, &evs)
+		} else {
+			var e store.Event
+			if json.Unmarshal(m.Data, &e) == nil {
+				evs = append(evs, e)
+			}
+		}
+		for _, e := range evs {
+			if e.Seq <= *last {
+				continue
+			}
+			*last = e.Seq
+			select {
+			case out <- ClientMsg{Event: &e}:
+			case <-ctx.Done():
+				return true, nil
+			}
+		}
 	}
 }
 
@@ -238,21 +322,39 @@ func (c *Client) stream(ctx context.Context, last *int64, out chan<- ClientMsg) 
 	return true, sc.Err()
 }
 
+// readRetry is the first wait before a GET goes again after the connection failed (the daemon
+// restarting, a dropped keep-alive); the waits double up to readRetryMax, about 4s in all.
+const (
+	readRetry    = 125 * time.Millisecond
+	readRetryMax = 2 * time.Second
+)
+
 func (c *Client) call(ctx context.Context, method, path string, body, out any) error {
 	var b []byte
 	if body != nil {
 		b, _ = json.Marshal(body)
 	}
-	r, err := c.NewRequest(ctx, method, path, b)
-	if err != nil {
-		return err
-	}
-	if body != nil {
-		r.Header.Set("Content-Type", "application/json")
-	}
-	res, err := c.HTTPClient().Do(r)
-	if err != nil {
-		return err
+	var res *http.Response
+	for wait := readRetry; ; wait *= 2 {
+		r, err := c.NewRequest(ctx, method, path, b)
+		if err != nil {
+			return err
+		}
+		if body != nil {
+			r.Header.Set("Content-Type", "application/json")
+		}
+		res, err = c.HTTPClient().Do(r)
+		if err == nil {
+			break
+		}
+		if method != "GET" || wait > readRetryMax || ctx.Err() != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(wait):
+		}
 	}
 	defer res.Body.Close()
 	if res.StatusCode/100 != 2 {
@@ -269,6 +371,18 @@ func (c *Client) call(ctx context.Context, method, path string, body, out any) e
 	return json.NewDecoder(res.Body).Decode(out)
 }
 
+// PairCode is POST /v1/pair/code: a one-use code another machine trades for a device token.
+func (c *Client) PairCode(ctx context.Context) (PairCode, error) {
+	var p PairCode
+	return p, c.call(ctx, "POST", "/v1/pair/code", struct{}{}, &p)
+}
+
+// PairCode is a pairing code and when it stops working.
+type PairCode struct {
+	Code    string    `json:"code"`
+	Expires time.Time `json:"expires"`
+}
+
 // StartSession is POST /v1/sessions: agent "" is the last used one; msg may be empty.
 func (c *Client) StartSession(ctx context.Context, agent, dir, msg string) (Session, error) {
 	var s Session
@@ -282,11 +396,31 @@ func (c *Client) SendSession(ctx context.Context, id, text string) error {
 }
 
 // Shell is POST /v1/sessions/{id}/shell: cmd runs in the session folder and lands in its
-// transcript as a session_shell event.
-func (c *Client) Shell(ctx context.Context, id, cmd string) (ShellRun, error) {
+// transcript as a session_shell event. With bg, or once it runs past shell.background_after, the
+// answer has Running set and its job's ID: the event with that ID brings the run.
+func (c *Client) Shell(ctx context.Context, id, cmd string, bg bool) (ShellRun, error) {
 	var r ShellRun
-	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/shell", map[string]string{"cmd": cmd}, &r)
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/shell", map[string]any{"cmd": cmd, "background": bg}, &r)
 	return r, err
+}
+
+// Jobs is GET /v1/jobs: the background tasks, newest first, without their output.
+func (c *Client) Jobs(ctx context.Context) ([]Job, error) {
+	var js []Job
+	err := c.call(ctx, "GET", "/v1/jobs", nil, &js)
+	return js, err
+}
+
+// Job is GET /v1/jobs/{id}: one background task with its output.
+func (c *Client) Job(ctx context.Context, id string) (Job, error) {
+	var j Job
+	err := c.call(ctx, "GET", "/v1/jobs/"+url.PathEscape(id), nil, &j)
+	return j, err
+}
+
+// StopJob is POST /v1/jobs/{id}/stop.
+func (c *Client) StopJob(ctx context.Context, id string) error {
+	return c.call(ctx, "POST", "/v1/jobs/"+url.PathEscape(id)+"/stop", map[string]string{}, nil)
 }
 
 // StopSession is POST /v1/sessions/{id}/stop.
@@ -296,6 +430,14 @@ func (c *Client) StopSession(ctx context.Context, id string) error {
 
 func (c *Client) CompactSession(ctx context.Context, id string) error {
 	return c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/compact", nil, nil)
+}
+
+// Btw is POST /v1/sessions/{id}/btw waiting for the answer: a side question about the session,
+// after the side thread's earlier turns, that never enters its transcript or context.
+func (c *Client) Btw(ctx context.Context, id, question string, thread []BtwTurn) (BtwAnswer, error) {
+	var a BtwAnswer
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/btw", map[string]any{"question": question, "wait": true, "thread": thread}, &a)
+	return a, err
 }
 
 // SetSessionModel is PUT /v1/sessions/{id}/model: the model and effort its next turns run with.
@@ -323,6 +465,14 @@ func (c *Client) SetSessionArchived(ctx context.Context, id string, archived boo
 func (c *Client) Sessions(ctx context.Context) (SessionList, error) {
 	var l SessionList
 	err := c.call(ctx, "GET", "/v1/sessions", nil, &l)
+	return l, err
+}
+
+// SessionPage is GET /v1/sessions?limit=&cursor=&status=&agent=&project=&q=: one page, newest
+// first; status "archived" lists the archived ones.
+func (c *Client) SessionPage(ctx context.Context, q url.Values) (SessionList, error) {
+	var l SessionList
+	err := c.call(ctx, "GET", "/v1/sessions?"+q.Encode(), nil, &l)
 	return l, err
 }
 
@@ -517,6 +667,46 @@ func (c *Client) SetSchedule(ctx context.Context, name string, on bool) (workflo
 	return in, err
 }
 
+// Scheduled is GET /v1/cron: the scheduled tasks and the template gallery.
+func (c *Client) Cron(ctx context.Context) (CronList, error) {
+	var l CronList
+	err := c.call(ctx, "GET", "/v1/cron", nil, &l)
+	return l, err
+}
+
+// SaveCron is PUT /v1/cron/{name}: a new or changed task.
+func (c *Client) SaveCron(ctx context.Context, sc workflow.Schedule) (workflow.SchedInfo, error) {
+	var in workflow.SchedInfo
+	err := c.call(ctx, "PUT", "/v1/cron/"+url.PathEscape(sc.Name), sc, &in)
+	return in, err
+}
+
+// AddExamples is POST /v1/workflows/examples: the shipped examples that were not there yet.
+func (c *Client) AddExamples(ctx context.Context) ([]string, error) {
+	var out struct {
+		Added []string `json:"added"`
+	}
+	err := c.call(ctx, "POST", "/v1/workflows/examples", map[string]string{}, &out)
+	return out.Added, err
+}
+
+// RunCron is POST /v1/cron/{name}/run: the task runs now.
+func (c *Client) RunCron(ctx context.Context, name string) error {
+	return c.call(ctx, "POST", "/v1/cron/"+url.PathEscape(name)+"/run", map[string]string{}, nil)
+}
+
+// Run is POST /v1/run: a workflow, a template or a one-off prompt now.
+func (c *Client) Run(ctx context.Context, req RunRequest) (RunStarted, error) {
+	var out RunStarted
+	err := c.call(ctx, "POST", "/v1/run", req, &out)
+	return out, err
+}
+
+// RemoveSchedule is DELETE /v1/schedules/{name} (a task's workflow goes with it).
+func (c *Client) RemoveSchedule(ctx context.Context, name string) error {
+	return c.call(ctx, "DELETE", "/v1/schedules/"+url.PathEscape(name), nil, nil)
+}
+
 // BusClient speaks on the session bus for the session whose key it holds.
 type BusClient struct {
 	C   *Client
@@ -550,6 +740,27 @@ func (b *BusClient) Start(ctx context.Context, req BusStartReq) (Session, error)
 	return s, err
 }
 
+// TaskRun is POST /v1/bus/task: a background task for this session.
+func (b *BusClient) TaskRun(ctx context.Context, req TaskRunReq) (TaskRunView, error) {
+	var v TaskRunView
+	err := b.call(ctx, "POST", "/v1/bus/task", req, &v)
+	return v, err
+}
+
+// TaskOutput is GET /v1/bus/task/{id}: a task's full output.
+func (b *BusClient) TaskOutput(ctx context.Context, id string) (TaskOutput, error) {
+	var o TaskOutput
+	err := b.call(ctx, "GET", "/v1/bus/task/"+url.PathEscape(id), nil, &o)
+	return o, err
+}
+
+// RunSuggestion is POST /v1/sessions/{id}/suggestion: run a command the agent proposed.
+func (c *Client) RunSuggestion(ctx context.Context, session, command string) (TaskRunView, error) {
+	var v TaskRunView
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(session)+"/suggestion", map[string]string{"command": command}, &v)
+	return v, err
+}
+
 // Mail is GET /v1/sessions/{id}/mail.
 func (c *Client) Mail(ctx context.Context, id string) ([]Mail, error) {
 	var ms []Mail
@@ -568,6 +779,13 @@ func (c *Client) Tend(ctx context.Context) (TendList, error) {
 func (c *Client) Usage(ctx context.Context, session string) (events.Report, error) {
 	var out events.Report
 	err := c.call(ctx, "GET", "/v1/usage?session="+url.QueryEscape(session), nil, &out)
+	return out, err
+}
+
+// Budget is GET /v1/usage/budget: today's reported spend and the daily cap.
+func (c *Client) Budget(ctx context.Context) (events.Budget, error) {
+	var out events.Budget
+	err := c.call(ctx, "GET", "/v1/usage/budget", nil, &out)
 	return out, err
 }
 

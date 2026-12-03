@@ -57,6 +57,7 @@ func do(t *testing.T, method, url, body string, hdr map[string]string) *http.Res
 var auth = map[string]string{"Authorization": "Bearer " + testToken}
 
 func TestUnauthorized(t *testing.T) {
+	t.Parallel()
 	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	for _, p := range []string{"/v1/state", "/v1/events", "/v1/decisions"} {
 		res := do(t, "GET", hs.URL+p, "", nil)
@@ -111,6 +112,7 @@ type sse struct {
 }
 
 func TestEventsSinceSurviveRestart(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "s.db")
 	sv, hs := newTest(t, path)
 	for i := 0; i < 3; i++ {
@@ -150,6 +152,7 @@ func TestEventsSinceSurviveRestart(t *testing.T) {
 }
 
 func TestLastEventIDWins(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	for i := 0; i < 4; i++ {
 		sv.Append("log", "", nil)
@@ -169,6 +172,7 @@ func TestLastEventIDWins(t *testing.T) {
 }
 
 func TestDecisionFirstAnswerWins(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "s.db")
 	sv, hs := newTest(t, path)
 	if err := sv.Ask("d1", "merge?", []string{"yes", "no"}); err != nil {
@@ -217,6 +221,7 @@ func TestDecisionFirstAnswerWins(t *testing.T) {
 }
 
 func TestDecisionCSRF(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.Ask("d3", "pick", []string{"a", "b"})
 	body := `{"id":"d3","answer":"a"}`
@@ -242,6 +247,7 @@ func TestDecisionCSRF(t *testing.T) {
 }
 
 func TestDecisionValidation(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.Ask("d2", "pick", []string{"a", "b"})
 	cases := map[string]int{
@@ -267,6 +273,7 @@ func TestDecisionValidation(t *testing.T) {
 }
 
 func TestState(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.Ask("d3", "q", []string{"a"})
 	res := do(t, "GET", hs.URL+"/v1/state", "", auth)

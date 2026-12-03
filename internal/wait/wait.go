@@ -480,6 +480,9 @@ type batchWatcher struct {
 	pending                  []string
 }
 
+// watching runs once every target has taken its baseline; tests change a target from it.
+var watching = func() {}
+
 // prEvery spaces the PR reads of a batch wait apart; card reads stay at the batch interval.
 var prEvery = 30 * time.Second
 
@@ -984,6 +987,7 @@ func Run(ctx context.Context, args []string) int {
 		}
 		ws = append(ws, w)
 	}
+	watching()
 	end := time.Now().Add(time.Duration(max * float64(time.Minute)))
 	step := time.Duration(every * float64(time.Second))
 	for first := true; ; first = false {

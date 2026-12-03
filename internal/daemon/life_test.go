@@ -19,6 +19,7 @@ import (
 )
 
 func TestStateReportsVersion(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.Version = "v9.9.9"
 	res := do(t, "GET", hs.URL+"/v1/state", "", auth)
@@ -33,6 +34,7 @@ func TestStateReportsVersion(t *testing.T) {
 }
 
 func TestIdleCountsOpenStreams(t *testing.T) {
+	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	if n := sv.Clients(); n != 0 {
 		t.Fatalf("clients before any stream = %d", n)
@@ -51,6 +53,7 @@ func TestIdleCountsOpenStreams(t *testing.T) {
 }
 
 func TestWatchIdleStopsOnlyWhenIdle(t *testing.T) {
+	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	var busy atomic.Bool
 	busy.Store(true)
@@ -80,6 +83,7 @@ func TestWatchIdleStopsOnlyWhenIdle(t *testing.T) {
 }
 
 func TestWatchIdleZeroNeverStops(t *testing.T) {
+	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
@@ -87,6 +91,7 @@ func TestWatchIdleZeroNeverStops(t *testing.T) {
 }
 
 func TestParseIdle(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]time.Duration{"30m": 30 * time.Minute, "0": 0, "off": 0, "90s": 90 * time.Second} {
 		got, err := ParseIdle(in)
 		if err != nil || got != want {

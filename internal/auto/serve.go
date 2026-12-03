@@ -155,9 +155,6 @@ type ServeOptions struct {
 	Cwd      string
 }
 
-// selfExe is the smithy binary serve runs `smithy agent` with; tests replace it.
-var selfExe = os.Executable
-
 // DefaultAgent is auto.agent, else the CLI smithy agent would pick ("" when none). An
 // api:<provider>/<model> agent spends the user's key, so it counts only from the user settings.
 func DefaultAgent() string {
@@ -204,6 +201,16 @@ type Server struct {
 	capDay  string // local day a cap_reached event was last recorded (issue cap or spend cap)
 	// limitedAt is the reset time a "limited" event was last recorded for (smithy pool).
 	limitedAt time.Time
+	// cycles counts cycle goroutines, including one Run stopped waiting for.
+	cycles sync.WaitGroup
+	// exe is the smithy binary launch runs.
+	exe func() (string, error)
+	// sandboxReady fails closed before an orchestrator starts when auto.sandbox can't sandbox
+	// the workers it would launch with an agent.
+	sandboxReady func(agent string) error
+	// grace is how long Run waits for a cycle still in flight when it stops; capWait is how much
+	// longer it waits after grace for a cycle that is still running.
+	grace, capWait time.Duration
 }
 
 // NewServer checks no other serve is running and writes the first heartbeat.
@@ -234,6 +241,7 @@ func NewServer(o ServeOptions, log func(string)) (*Server, error) {
 	}
 	s, _ := LoadSettings()
 	sv := &Server{Opt: o, Log: log, mkdr: taskDir, note: notify.New(log),
+		exe: os.Executable, sandboxReady: sandboxReadyFor, grace: 30 * time.Second, capWait: 2 * time.Minute,
 		hb: Heartbeat{PID: os.Getpid(), PIDStart: procStart(os.Getpid()), Started: now(), Agent: o.Agent, Every: s.Every, State: "idle"}}
 	sv.adopt()
 	return sv, sv.beat()
@@ -357,7 +365,8 @@ func (sv *Server) Run(ctx context.Context) error {
 	sv.logf("serve started: pid %d, agent %s", sv.hb.PID, sv.hb.Agent)
 	for {
 		res := make(chan time.Duration, 1)
-		go func() { res <- sv.Cycle() }()
+		sv.cycles.Add(1)
+		go func() { defer sv.cycles.Done(); res <- sv.Cycle() }()
 		var every time.Duration
 		select {
 		case every = <-res:
@@ -388,26 +397,20 @@ func (sv *Server) Run(ctx context.Context) error {
 	}
 }
 
-// cycleGrace is how long Run waits for a cycle still in flight when it stops.
-var cycleGrace = 30 * time.Second
-
-// cycleCap is how much longer Run waits, after cycleGrace, for a cycle that is still running.
-var cycleCap = 2 * time.Minute
-
 // finishCycle waits for the cycle in flight so Run never returns while it still reads settings
-// or sources. A cycle still running after cycleGrace is logged and waited for up to cycleCap
+// or sources. A cycle still running after sv.grace is logged and waited for up to sv.capWait
 // more; past that Run stops anyway and says so, rather than hang.
 func (sv *Server) finishCycle(res <-chan time.Duration) {
 	select {
 	case <-res:
 		return
-	case <-time.After(cycleGrace):
-		sv.logf("serve: a cycle was still running %s after stop; waiting up to %s more", cycleGrace, cycleCap)
+	case <-time.After(sv.grace):
+		sv.logf("serve: a cycle was still running %s after stop; waiting up to %s more", sv.grace, sv.capWait)
 	}
 	select {
 	case <-res:
-	case <-time.After(cycleCap):
-		sv.logf("serve: a cycle was still running %s after stop; stopping without it", cycleGrace+cycleCap)
+	case <-time.After(sv.capWait):
+		sv.logf("serve: a cycle was still running %s after stop; stopping without it", sv.grace+sv.capWait)
 	}
 }
 
@@ -601,11 +604,11 @@ var _ io.Writer = logWriter{}
 
 // launch starts the orchestrator for dir with smithy agent --bg --profile auto.
 func (sv *Server) launch(dir string) error {
-	exe, err := selfExe()
+	exe, err := sv.exe()
 	if err != nil {
 		return err
 	}
-	if err := sandboxReady(sv.hb.Agent); err != nil {
+	if err := sv.sandboxReady(sv.hb.Agent); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(SessionsDir(), 0o700); err != nil {
@@ -647,11 +650,7 @@ func (sv *Server) launch(dir string) error {
 	return writeAtomic(LockFile(), append(b, '\n'))
 }
 
-// sandboxReady fails closed before an orchestrator starts when auto.sandbox can't sandbox the
-// workers it would launch with agent.
-var sandboxReady = defaultSandboxReady
-
-func defaultSandboxReady(agent string) error {
+func sandboxReadyFor(agent string) error {
 	mode, err := sandbox.SandboxMode()
 	if err == nil {
 		err = sandbox.SandboxCheckAgent(mode, agent, sandbox.HostProbe())
@@ -671,8 +670,6 @@ type View func(done <-chan struct{}, sv *Server, logs <-chan string) error
 type Hooks struct {
 	Tap     func(line string)
 	Started func(sv *Server) (stop func(), err error)
-	// Ctx, when set, is the loop's parent context: cancelling it stops serve like a signal does.
-	Ctx context.Context
 	// Quiet drops the plain log lines printed when there is no view (an in-process daemon under a TUI).
 	Quiet bool
 }
@@ -680,11 +677,12 @@ type Hooks struct {
 // ServeMain runs `smithy auto serve`. view is used when stdout is a terminal; otherwise (or with
 // a nil view) each event is one plain line.
 func ServeMain(args []string, view View) int {
-	return ServeMainHooks("smithy auto serve", args, view, Hooks{})
+	return ServeMainHooks(context.Background(), "smithy auto serve", args, view, Hooks{})
 }
 
-// ServeMainHooks is ServeMain under another command name, with hooks.
-func ServeMainHooks(name string, args []string, view View, h Hooks) int {
+// ServeMainHooks is ServeMain under another command name, with hooks. Cancelling ctx stops serve
+// like a signal does.
+func ServeMainHooks(parent context.Context, name string, args []string, view View, h Hooks) int {
 	var o ServeOptions
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; a {
@@ -739,10 +737,6 @@ func ServeMainHooks(name string, args []string, view View, h Hooks) int {
 		case logs <- l:
 		default:
 		}
-	}
-	parent := h.Ctx
-	if parent == nil {
-		parent = context.Background()
 	}
 	ctx, cancel := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 	defer cancel()

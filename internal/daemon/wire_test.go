@@ -101,6 +101,7 @@ func TestTailAppendsEachLineOnceAcrossRestarts(t *testing.T) {
 }
 
 func TestTailFollowsRotation(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	f := filepath.Join(dir, "events.jsonl")
 	sv := wired(t, filepath.Join(dir, "s.db"))
@@ -152,6 +153,7 @@ func TestSecretAskBecomesDecisionAndAnswerReachesProxy(t *testing.T) {
 }
 
 func TestProxyAnsweredElsewhereClosesDecisionWithoutRouting(t *testing.T) {
+	t.Parallel()
 	sv := wired(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.Ingest(events.Event{Kind: "secret_ask", ID: "zz9"}, ProxySource)
 	sv.Ingest(events.Event{Kind: "secret_denied", ID: "zz9", Detail: "timed out"}, ProxySource)
@@ -165,6 +167,7 @@ func TestProxyAnsweredElsewhereClosesDecisionWithoutRouting(t *testing.T) {
 }
 
 func TestReadyCardBecomesMergeDecisionRoutedToCard(t *testing.T) {
+	t.Parallel()
 	sv := wired(t, filepath.Join(t.TempDir(), "s.db"))
 	if _, err := cards.Set("b1", "i1", []string{"state=pr_open", "pr=https://github.com/o/r/pull/9"}); err != nil {
 		t.Fatal(err)
@@ -191,6 +194,7 @@ func TestReadyCardBecomesMergeDecisionRoutedToCard(t *testing.T) {
 }
 
 func TestDecideCardBecomesDecision(t *testing.T) {
+	t.Parallel()
 	sv := wired(t, filepath.Join(t.TempDir(), "s.db"))
 	if _, err := cards.Set("b2", "i3", []string{"state=needs_decision", "decision_key=queue", "question=Postgres or Redis?", `options=["postgres","redis"]`, "impact=low"}); err != nil {
 		t.Fatal(err)
@@ -235,12 +239,14 @@ func TestUnroutedAnswerIsRoutedOnResume(t *testing.T) {
 }
 
 func TestDecisionIDMatchesNotify(t *testing.T) {
+	t.Parallel()
 	if got := events.DecisionID(events.Event{Kind: "stage", Batch: "b", Item: "i", Detail: "ready"}, ""); got != "merge:b/i" {
 		t.Fatal(got)
 	}
 }
 
 func TestSecretKindsOnlyFromTheProxyLog(t *testing.T) {
+	t.Parallel()
 	sv := wired(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.Ingest(events.Event{Kind: "secret_ask", ID: "f1", Detail: "harmless"}, "tail:events")
 	if len(sv.Pending()) != 0 {
@@ -254,6 +260,7 @@ func TestSecretKindsOnlyFromTheProxyLog(t *testing.T) {
 }
 
 func TestQuestionAndOptionsAreCleaned(t *testing.T) {
+	t.Parallel()
 	sv := wired(t, filepath.Join(t.TempDir(), "s.db"))
 	cards.Set("b3", "i4", []string{"state=needs_decision", "decision_key=k", "question=ok\u001b[2Jhidden\nline", `options=["a\u001b]0;x","b"]`, "impact=low"})
 	sv.Ingest(events.Event{Kind: "stage", Batch: "b3", Item: "i4", Detail: "needs_decision"}, "tail:events")

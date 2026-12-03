@@ -20,6 +20,7 @@ const trickyDiff = "diff --git a/x.go b/x.go\n" +
 	"+func Bar() {}\n"
 
 func TestAddedLinesHeaderOnlyAfterDiffGit(t *testing.T) {
+	t.Parallel()
 	got := AddedLines(trickyDiff)
 	want := map[string]map[int]bool{
 		"x.go":         {1: true, 2: true, 5: true},
@@ -31,6 +32,7 @@ func TestAddedLinesHeaderOnlyAfterDiffGit(t *testing.T) {
 }
 
 func TestAddedAPIHeaderOnlyAfterDiffGit(t *testing.T) {
+	t.Parallel()
 	got := AddedAPI(trickyDiff)
 	want := []string{"x.go: Foo", "new\nline.go: Bar"}
 	if !reflect.DeepEqual(got, want) {

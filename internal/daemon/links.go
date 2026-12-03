@@ -8,7 +8,6 @@ import (
 	"errors"
 	"net/http"
 	neturl "net/url"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -53,6 +52,8 @@ type Linker struct {
 	Base     time.Duration
 	Max      time.Duration
 	Now      func() time.Time
+	// Slow, when set and true, refreshes at Max only: webhooks bring changes (TK-12).
+	Slow func() bool
 
 	run     sync.Mutex
 	mu      sync.Mutex
@@ -91,19 +92,19 @@ func NewLinker() *Linker {
 }
 
 func gitBranch(dir string) string {
-	b, err := exec.Command("git", "-C", dir, "branch", "--show-current").Output()
+	b, err := ghx.Git(ghx.Exec{}, dir, "branch", "--show-current")
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(b))
+	return b
 }
 
 func gitRepoName(dir string) string {
-	b, err := exec.Command("git", "-C", dir, "remote", "get-url", "origin").Output()
+	b, err := ghx.Git(ghx.Exec{}, dir, "remote", "get-url", "origin")
 	if err != nil {
 		return ""
 	}
-	r := repoOf(strings.TrimSpace(string(b)))
+	r := repoOf(b)
 	if _, rest, ok := strings.Cut(r, "/"); ok {
 		return rest
 	}
@@ -136,7 +137,17 @@ func (k *Linker) schedule(id string, changed bool) {
 	if prev, ok := k.backoff[id]; ok && !changed {
 		d = min(prev*2, k.Max)
 	}
+	if k.Slow != nil && k.Slow() {
+		d = k.Max
+	}
 	k.backoff[id], k.next[id] = d, k.now().Add(d)
+}
+
+// Kick makes every session due for a refresh on the next tick (a webhook said something changed).
+func (k *Linker) Kick() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	clear(k.next)
 }
 
 func (k *Linker) due(id string) bool {

@@ -12,13 +12,15 @@ import (
 	"github.com/Zovaris/smithy/internal/agents/catalog"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/harness"
+	"github.com/Zovaris/smithy/internal/roles"
 )
 
 const consultUsage = `One cheap, tool-less call to the user's strongest model to settle a decision without the user.
   smithy consult "<question>" "<options, verbatim and in neutral order>" [--context <file>]
 Prints the answer (≤5 lines). It may start with NEED-INFO: <what> (send the question back with
 that) or ESCALATE: <why> (only the hard floor: the user decides). Callers log what they decided and why.
-Model: $CONSULT_MODEL, else the judge tier (the smartest model you have, optional), else strong,
+Model: $CONSULT_MODEL, else the roles.decisions chain (each entry in turn on a usage limit,
+quota or auth error), else the judge tier (the smartest model you have, optional), else strong,
 else the CLI default.
 CLI: $CONSULT_CMD (prompt on stdin) if set; else the CLI of the harness you're in (smithy harness),
 else the first installed one. Claude runs with no tools, MCP, settings or session (~1k tokens);
@@ -131,6 +133,11 @@ func ConsultMain(args []string) int {
 	}
 	if c := os.Getenv("CONSULT_CMD"); c != "" {
 		return shell(c, pf, "")
+	}
+	if os.Getenv("CONSULT_MODEL") == "" {
+		if v, ok := configSource(roles.Key("decisions")); ok && strings.TrimSpace(v) != "" {
+			return RunRole(Options{Cwd: tmp, Effort: DefaultEffort(), ReadOnly: true, PromptFile: pf, Role: "decisions"})
+		}
 	}
 	h, _ := harness.Detect()
 	cli := ConsultCLI(h, installed)

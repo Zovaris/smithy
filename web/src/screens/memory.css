@@ -1,0 +1,15 @@
+.mem-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mem-bar .mem-search { flex: 1; min-width: 160px; }
+.mem-form .sph-textarea, .mem-row .sph-textarea { width: 100%; resize: vertical; min-height: 56px; }
+.mem-list { display: flex; flex-direction: column; gap: 8px; }
+.mem-row { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+.mem-row .hd { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 12px; }
+.mem-row .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mem-row .ft { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+.mem-row .ft .btns { margin-left: auto; display: flex; gap: 6px; }
+.mem-tag { font-size: 12px; color: var(--t-text-2); }
+.mem-form { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.mem-form .r { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mem-form .r .sph-input { flex: 1; min-width: 140px; }
+.mem-proposed { border-color: var(--t-primary); }
+.mem-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

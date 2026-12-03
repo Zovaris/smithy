@@ -58,3 +58,18 @@ export function count(n: number): string {
   if (n >= 1e3) return (n / 1e3).toFixed(1) + "k";
   return String(Math.round(n));
 }
+
+// benchEstimate is what a bench run on agent took before: the average time and reported cost.
+export function benchEstimate(runs: { agent: string; seconds: number; usage: { cost_usd?: number } }[], agent: string) {
+  const mine = runs.filter((r) => r.agent === agent);
+  const costs = mine.map((r) => r.usage.cost_usd).filter((c): c is number => c != null);
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  return { runs: mine.length, seconds: mine.length ? avg(mine.map((r) => r.seconds)) : 0, cost: costs.length ? avg(costs) : null };
+}
+
+// capOf is auto.max_cost_per_day in USD, or null when unset or not a number.
+export function capOf(rows: { key: string; value: string }[]): number | null {
+  const v = rows.find((r) => r.key === "auto.max_cost_per_day")?.value.trim() ?? "";
+  const n = Number(v);
+  return v && Number.isFinite(n) && n >= 0 ? n : null;
+}

@@ -23,6 +23,9 @@ func TestComposerTelemetrySitsRightOfTheChips(t *testing.T) {
 	if !strings.Contains(chips, " claude ") || !strings.HasSuffix(strings.TrimRight(chips, " |"), "28% ctx "+m.th.G.Dot+" cache 13%") {
 		t.Fatalf("telemetry is not right of the chips: %q", chips)
 	}
+	if _, _, right := m.grid(140); ansi.StringWidth(strings.TrimRight(chips, " ")) != right-1 {
+		t.Fatalf("telemetry touches the composer's right edge, want the 1-cell inset of the left side: %q", chips)
+	}
 	all := ansi.Strip(strings.Join(comp, "\n"))
 	for _, bad := range []string{"unavailable", "unknown", "context 56"} {
 		if strings.Contains(all, bad) {
@@ -32,6 +35,7 @@ func TestComposerTelemetrySitsRightOfTheChips(t *testing.T) {
 }
 
 func TestCacheIndicatorOmitsUnknownParts(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	now := time.Unix(1000, 0)
 	m.clock = func() time.Time { return now }
@@ -54,6 +58,7 @@ func TestCacheIndicatorOmitsUnknownParts(t *testing.T) {
 }
 
 func TestFooterDropsTheUnlabelledContext(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	m.ctx = map[string]int64{"s1": 29400}
 	if foot := ansi.Strip(m.footer(140)); strings.Contains(foot, "29.4K") || strings.Contains(foot, "15%") {
@@ -85,6 +90,7 @@ func TestEverySurfaceReadsOneContext(t *testing.T) {
 }
 
 func TestMeterShowsAnyUse(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	if got := m.meter(20, 0.01); !strings.HasPrefix(got, "#") || len(got) != 20 {
 		t.Fatalf("1%% shows an empty bar: %q", got)
@@ -95,6 +101,7 @@ func TestMeterShowsAnyUse(t *testing.T) {
 }
 
 func TestContextModalIsTidy(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	m.ctx = map[string]int64{"s1": 56400}
 	m.context = &usage.ContextReport{Model: "haiku", Used: 56400, Window: 200000, Breakdown: true, System: 2000, History: 40000}
@@ -131,6 +138,7 @@ func TestContextModalIsTidy(t *testing.T) {
 }
 
 func TestContextModalSplitsEveryCategory(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	m.ctx = map[string]int64{"s1": 100000}
 	m.context = &usage.ContextReport{Model: "haiku", Used: 90000, Window: 1000000, Breakdown: true, Reserved: 33000, Parts: []usage.ContextItem{
@@ -149,6 +157,7 @@ func TestContextModalSplitsEveryCategory(t *testing.T) {
 }
 
 func TestSegmentBarFillsItsWidth(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	parts := []usage.ContextItem{{Name: usage.PartSystem, Tokens: 10}, {Name: usage.PartMessages, Tokens: 30}}
 	got := m.segBar(40, parts, 100, 20)
@@ -161,6 +170,7 @@ func TestSegmentBarFillsItsWidth(t *testing.T) {
 }
 
 func TestModelChangeDropsStaleContext(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	m.context = &usage.ContextReport{Model: "haiku", Used: 1200, Window: 64000}
 	m.sessions[0].model = "gpt-6-luna"
@@ -170,6 +180,7 @@ func TestModelChangeDropsStaleContext(t *testing.T) {
 }
 
 func TestContextUsedIsThePromptNotTheOutput(t *testing.T) {
+	t.Parallel()
 	m := layoutView(140)
 	busEv(t, &m, daemon.KindSessionUsage, "s1", usage.Usage{Input: 6, CacheRead: 75060, CacheWrite: 38176, Output: 548, Context: 38178})
 	if m.ctx["s1"] != 38178 {

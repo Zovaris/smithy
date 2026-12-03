@@ -22,6 +22,7 @@ func askScene() (chatView, *[]string) {
 }
 
 func TestAskCardOpensOnEnterAndAnswersByNumber(t *testing.T) {
+	t.Parallel()
 	m, got := askScene()
 	if strings.Contains(screen(m), "Questions") {
 		t.Fatal("card open before asked")
@@ -45,6 +46,7 @@ func TestAskCardOpensOnEnterAndAnswersByNumber(t *testing.T) {
 }
 
 func TestAskCardArrowsAndEnter(t *testing.T) {
+	t.Parallel()
 	m, got := askScene()
 	m = chatStep(m, ckey("enter"))
 	m = chatStep(m, ckey("down"))
@@ -55,6 +57,7 @@ func TestAskCardArrowsAndEnter(t *testing.T) {
 }
 
 func TestAskCardFreeTextOther(t *testing.T) {
+	t.Parallel()
 	m, got := askScene()
 	m = chatStep(m, ckey("enter"))
 	m = typeIn(m, "wait for CI 3")
@@ -68,6 +71,7 @@ func TestAskCardFreeTextOther(t *testing.T) {
 }
 
 func TestAskCardMultiSelect(t *testing.T) {
+	t.Parallel()
 	m, got := askScene()
 	m.setPending([]api.Decision{{ID: "d9", Question: "Which checks?", Options: []string{"lint", "test", "e2e"}, Multi: true}})
 	m = chatStep(m, ckey("enter"))
@@ -109,6 +113,7 @@ func TestAskArrivingOpensCardOnlyWhenNotTyping(t *testing.T) {
 }
 
 func TestAskCardShowsOtherOnMultiSelect(t *testing.T) {
+	t.Parallel()
 	m, _ := askScene()
 	m.setPending([]api.Decision{{ID: "d9", Question: "Which checks?", Options: []string{"lint", "unit tests", "e2e", "screenshots"}, Multi: true}})
 	m.width, m.height = 140, 40

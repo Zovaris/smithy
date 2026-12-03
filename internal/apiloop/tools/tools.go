@@ -109,8 +109,10 @@ func (s *Set) Specs() []apiloop.ToolSpec {
 			Schema: schema(`"path":{"type":"string"},"content":{"type":"string"}`, "path", "content")},
 		{Name: "edit", Description: "Replace the exact text old with new in a file; old must match once unless replace_all.",
 			Schema: schema(`"path":{"type":"string"},"old":{"type":"string"},"new":{"type":"string"},"replace_all":{"type":"boolean"}`, "path", "old", "new")},
-		{Name: "shell", Description: fmt.Sprintf("Run a shell command in the working folder; timeout in seconds (default %d, at most %d). Long output is cut and saved to a file.", int(DefaultTimeout.Seconds()), int(MaxTimeout.Seconds())),
-			Schema: schema(`"command":{"type":"string"},"timeout":{"type":"integer"}`, "command")},
+		{Name: "shell", Description: fmt.Sprintf("Run a shell command in the working folder; timeout in seconds (default %d, at most %d). Long output is cut and saved to a file. Under the smithy daemon a command still running after shell.background_after moves to a background task (background true starts it there); the job tool reads or stops it.", int(DefaultTimeout.Seconds()), int(MaxTimeout.Seconds())),
+			Schema: schema(`"command":{"type":"string"},"timeout":{"type":"integer"},"background":{"type":"boolean"}`, "command")},
+		{Name: "job", Description: "A background task's state and output so far; wait up to wait seconds for it to end first, or stop it.",
+			Schema: schema(`"id":{"type":"string"},"wait":{"type":"integer"},"stop":{"type":"boolean"}`, "id")},
 		{Name: "glob", Description: fmt.Sprintf("List files matching a glob (** spans folders), at most %d.", MaxResults),
 			Schema: schema(`"pattern":{"type":"string"},"path":{"type":"string"}`, "pattern")},
 		{Name: "grep", Description: fmt.Sprintf("Search file contents for a regular expression, at most %d matches as path:line:text.", MaxResults),
@@ -146,7 +148,9 @@ func openAIModel(m string) bool {
 
 type args struct {
 	Path, Content, Old, New, Command, Pattern, URL, Patch string
-	Offset, Limit, Timeout                                int
+	ID                                                    string
+	Offset, Limit, Timeout, Wait                          int
+	Background, Stop                                      bool
 	ReplaceAll                                            bool `json:"replace_all"`
 	IgnoreCase                                            bool `json:"ignore_case"`
 	Fixed                                                 bool
@@ -163,7 +167,7 @@ func parse(c apiloop.ToolCall) (args, error) {
 }
 
 // Permit checks c against the deny rules, then the allow rules.
-func (s *Set) Permit(c apiloop.ToolCall) (bool, string) {
+func (s *Set) Permit(_ context.Context, c apiloop.ToolCall) (bool, string) {
 	a, err := parse(c)
 	if err != nil {
 		return false, err.Error()
@@ -198,6 +202,8 @@ func (s *Set) Permit(c apiloop.ToolCall) (bool, string) {
 			return ok, why
 		}
 		return s.Guard(a.Command)
+	case "job":
+		return true, ""
 	case "fetch":
 		u, err := url.Parse(a.URL)
 		if err != nil || u.Scheme != "https" || u.Host == "" {
@@ -421,6 +427,8 @@ func (s *Set) Call(ctx context.Context, c apiloop.ToolCall) (string, error) {
 		return s.applyPatch(a.Patch)
 	case "shell":
 		return s.shell(ctx, a)
+	case "job":
+		return s.job(ctx, a)
 	case "glob":
 		return s.glob(a)
 	case "grep":
@@ -520,8 +528,6 @@ func (s *Set) shell(ctx context.Context, a args) (string, error) {
 	if a.Timeout > 0 {
 		d = min(time.Duration(a.Timeout)*time.Second, MaxTimeout)
 	}
-	ctx, cancel := context.WithTimeout(ctx, d)
-	defer cancel()
 	argv := []string{"sh", "-c", a.Command}
 	if runtime.GOOS == "windows" {
 		argv = []string{"cmd", "/C", a.Command}
@@ -529,9 +535,14 @@ func (s *Set) shell(ctx context.Context, a args) (string, error) {
 	if s.Wrap != nil {
 		argv = s.Wrap(argv)
 	}
+	if jobs := jobsFrom(ctx); jobs != nil {
+		return s.shellJob(ctx, jobs, argv, a, d)
+	}
+	ctx, cancel := context.WithTimeout(ctx, d)
+	defer cancel()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = s.Cwd
-	cmd.Env = scrubEnv(os.Environ())
+	cmd.Env = ScrubEnv(os.Environ())
 	cmd.WaitDelay = 2 * time.Second
 	proc.Tree(cmd)
 	out, err := cmd.CombinedOutput()
@@ -550,8 +561,8 @@ func (s *Set) shell(ctx context.Context, a args) (string, error) {
 
 var secretEnv = regexp.MustCompile(`(?i)(TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE|SESSION)`)
 
-// scrubEnv drops variables whose names look like they hold a secret.
-func scrubEnv(env []string) []string {
+// ScrubEnv drops variables whose names look like they hold a secret.
+func ScrubEnv(env []string) []string {
 	out := env[:0:0]
 	for _, kv := range env {
 		name, _, _ := strings.Cut(kv, "=")

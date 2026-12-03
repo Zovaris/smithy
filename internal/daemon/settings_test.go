@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -33,8 +34,19 @@ func TestSettingsListSetAndUnset(t *testing.T) {
 	if i < 0 || st.Settings[i].Value != "eng" || st.Settings[i].Src != "user" || st.Settings[i].Meaning == "" {
 		t.Fatalf("linear.team row: %+v", st.Settings)
 	}
+	if st.Settings[i].Label != "Linear teams" {
+		t.Fatalf("linear.team label %q", st.Settings[i].Label)
+	}
+	for _, r := range st.Settings {
+		if r.Label == "" {
+			t.Errorf("%s has no label", r.Key)
+		}
+	}
 	if err := c.SetSetting(ctx, "warden.max", "many"); err == nil {
 		t.Fatal("an invalid value must be refused")
+	}
+	if err := c.SetSetting(ctx, "roles.mian", "claude:opus"); err == nil || !strings.Contains(err.Error(), "unknown role") {
+		t.Fatalf("an unknown role must be refused: %v", err)
 	}
 	if err := c.SetSetting(ctx, "notify.telegram.token", "x"); err == nil {
 		t.Fatal("a secret key never goes through settings")
@@ -79,6 +91,32 @@ func TestSettingsAPIKeysMaskedAndRemovable(t *testing.T) {
 	}
 }
 
+func TestSettingsListProvidersWithoutTheirKey(t *testing.T) {
+	_, c := settingsClient(t)
+	ctx := context.Background()
+	key := "sk-gw-" + strings.Repeat("s", 20) + "9876"
+	if err := c.SetKey(ctx, "provider-mygw", key); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetSetting(ctx, "provider.mygw.url", "https://gw.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetSetting(ctx, "provider.mygw.key", key); err == nil {
+		t.Fatal("a provider key never goes through settings")
+	}
+	st, err := c.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(st.Settings, func(r SettingRow) bool { return r.Key == "provider.mygw.url" })
+	if i < 0 || st.Settings[i].Value != "https://gw.example.com" {
+		t.Fatalf("no provider row: %+v", st.Settings)
+	}
+	if b, _ := json.Marshal(st); strings.Contains(string(b), key) {
+		t.Fatal("the provider key leaks into /v1/settings")
+	}
+}
+
 func TestServeModeToggle(t *testing.T) {
 	_, c := settingsClient(t)
 	ctx := context.Background()
@@ -103,6 +141,20 @@ func TestDoctorRunsThroughTheDaemon(t *testing.T) {
 	lines, err := c.Doctor(context.Background())
 	if err != nil || len(lines) != 2 || lines[0] != "ok   git found" {
 		t.Fatalf("doctor: %v %v", lines, err)
+	}
+}
+
+// Every row names the section it shows under, so the TUI and the web group alike.
+func TestSettingsRowsCarryTheirGroup(t *testing.T) {
+	settingsClient(t)
+	s, err := loadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range s.Settings {
+		if !slices.Contains(config.Groups, r.Group) {
+			t.Fatalf("%s: group %q", r.Key, r.Group)
+		}
 	}
 }
 

@@ -49,6 +49,7 @@ func (f *fakeSettings) Doctor(context.Context) ([]string, error) {
 }
 
 func TestDetachQuitsAndLeavesTheDaemon(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.where = whereBackground
 	m = typeIn(m, "/detach")
@@ -74,6 +75,7 @@ func TestDetachQuitsAndLeavesTheDaemon(t *testing.T) {
 }
 
 func TestSettingsCommandsGoThroughTheDaemon(t *testing.T) {
+	t.Parallel()
 	f := &fakeSettings{}
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
@@ -107,6 +109,7 @@ func (f *fakeSettings) Tend(context.Context) (api.TendList, error) {
 }
 
 func TestTendPanelShowsEveryWatchedPR(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	m.cfg = &fakeSettings{}

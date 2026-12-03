@@ -47,7 +47,9 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `pgup` `pgdn`, `ctrl+u` `ctrl+d`, wheel | scroll; `home` and `end` jump |
 | click | open a tool block or a folded line |
 | `1`-`9`, arrows, `enter` | answer the question card; `space` picks several, `esc` later |
-| `!cmd` | run a shell command in the session folder |
+| `!cmd` | run a shell command in the session folder; still running after 30s (`shell.background_after`), it moves to a background task |
+| `!&cmd` | run it as a background task right away |
+| `ctrl+t` | background tasks (`/tasks`): output, `x` stops one |
 | `ctrl+v` | attach a clipboard image |
 | `esc` | clear the input or close a modal |
 | `?` | every key and command |
@@ -58,10 +60,11 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | Command | What it does |
 |---|---|
 | `/new` | start a new session; your next message opens it |
-| `/sessions`, `/agents` | agents and sessions: open, stop, see what waits on you (in the web, `/agents` opens the Agents page) |
+| `/sessions`, `/agents` | agents and sessions: open, stop, see what waits on you (in the web, `/agents` opens the Usage page) |
 | `/agent [name]` | the agent new sessions start with |
 | `/model [name]` | the model of the open session, else new sessions |
 | `/effort [off\|low\|medium…]` | reasoning effort: the open session's, else the next session's (`agent.effort`) |
+| `/btw <question>` | a side conversation about the open session, answered from its recent messages and changes while the turn goes on; the pane's own input asks follow-ups that keep the side thread (TUI: ctrl+\ or alt+2 focuses it, since macOS terminals send no alt without "Option as Meta"; ctrl+] or alt+1 focuses the left pane, in a split too; enter asks, up/down pick a pair, `a` adds it, esc goes back, ctrl+x closes). Nothing reaches the session unless you add a pair. `btw.model` picks the model: `session` (default) or `<harness>:<model>`, e.g. `claude:haiku` |
 | `/goal [text\|clear]` | pin a goal on the open session; the daemon continues it until the agent ends a reply with `GOAL MET: <evidence>` or `GOAL BLOCKED: <question>`, or a cap (`session.goal_max_turns`, `session.goal_max_cost`) stops it |
 | `/config [filter]`, `/settings` | every setting in one modal, filtered as you type; in the web, `/settings` opens the Settings page |
 | `/skills` | skills and MCP injected into every session |
@@ -81,11 +84,13 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/doctor` | `smithy doctor` on the daemon's machine, in a modal: problems with their fix first, then things worth a look, then what is fine |
 | `/usage` | tokens in, out and cached, and cost: this session, today, 7 days, all time, per agent and model |
 | `/channels [test]` | chat connectors' notifications and chat channels; `test` sends to each |
+| `/memory` | what agents remember about you and this project: search (`/`), edit (`e`), forget (`x`), and approve (`a`) or reject (`r`) the user memories agents propose ([autonomous.md](autonomous.md#memory)) |
 | `/board [task dir]` | task files by status: move with left/right, open a file or its PR |
 | `/sidebar` | show or hide the right sidebar |
 | `/links`, `/links add <url\|TK-123\|#12>`, `/links rm <n\|url>` | this session's links, live: PRs (state, CI, review), issues (status, assignee) and any URL. A PR or issue URL the agent or you mention, the branch's PR and a Linear id in the branch link themselves. In the modal `enter` opens, `c` copies, `x` removes; in the sidebar a click opens and `×` removes. A PR going red, green, merged or closed posts one line |
-| `/workflows`, `/schedules` | run workflows and watch them live; turn schedules on or off ([workflows.md](workflows.md)) |
-| `/run <workflow> [input=value]…` | run a workflow now |
+| `/workflows` | run workflows and watch them live ([workflows.md](workflows.md)) |
+| `/cron` | a workflow or a prompt on time (weekdays at 7:30, every N hours, a cron line) or on an event (webhook, GitHub event, a merged PR, a file change); templates, run now, pause, history with cost ([workflows.md](workflows.md#cron)). `/schedules` is its old name |
+| `/run <workflow\|template> [input=value]…`, `/run "<prompt>" [--save <name>]` | run something now: a workflow, a template's prompt, or a prompt (a new session; `--save` keeps it as a workflow) |
 | `/setup` | every agent, ready or missing, with its fix |
 | `/help` | keys and commands |
 | `/decisions`, `/bench` | web only: open that page of the web UI |
@@ -118,11 +123,14 @@ The web does what the TUI does:
   agent, its model and effort.
 - **Session**: the chat, with `!cmd`, pasted or dropped images and every TUI command
   under `/`; `ctrl+k` opens the palette. Shell commands and questions render as in the TUI.
-- **Decisions** (`2`), **Agents** (`3`: sessions, ready and missing agents, cost, tokens, tok/s
-  and runs per hour as text charts), **Board** (`4`: local task files by status; moving a card
-  updates the file), **Bench** (`5`: runs, comparisons, start a run), **Settings** (`6`),
-  **Workflows** (`7`) and **Schedules** (`8`) ([workflows.md](workflows.md)).
-- The session side panel shows the session's linked PRs and issues, live; the Agents page has a
+- The pages, grouped as in the TUI ([GLOSSARY.md](GLOSSARY.md)), each a jump with ⌥⇧ and its number:
+  Work: **Sessions** (`1`), **Decisions** (`2`), **Board** (`3`: local task files by status; moving
+  a card updates the file); Watch: **Usage** (`4`: agents not set up with the command that sets
+  each up, cost, tokens, tok/s and runs per hour as text charts, sessions), **Bench** (`5`: runs,
+  comparisons, start a run); Automate: **Automations** (`6`: Workflows and Cron for now,
+  [workflows.md](workflows.md)), **Memory** (`7`); Configure: **Settings** (`8`, with the build
+  version). On a phone the first four and More sit in a bottom tab bar.
+- The session side panel (only beside a session) shows the session's linked PRs and issues, live; the Usage page has a
   Work section with them. The composer takes `/goal`, `/usage`, `/effort` (also before a session)
   and `/refine`.
 - A side panel on every page shows running agents, what waits on you and the cost.

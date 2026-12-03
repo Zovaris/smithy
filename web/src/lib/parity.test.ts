@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, controlOf, effortMax, effortOptions, effortSuggest, setEffortRules, groupSettings, headerLine, intent, modelEditable, withImages } from "./parity";
+import { clock, controlOf, effortMax, effortOptions, effortSuggest, setEffortRules, versionLine, intent, modelEditable, withImages } from "./parity";
 
 describe("effort, the same rules as the TUI", () => {
   it("completes /effort with the agent's levels, default first, like the TUI", () => {
@@ -37,7 +37,9 @@ describe("effort, the same rules as the TUI", () => {
 
 describe("intent", () => {
   it("runs !cmd in the shell, never sends it", () => {
-    expect(intent("!git status")).toEqual({ kind: "shell", cmd: "git status" });
+    expect(intent("!git status")).toEqual({ kind: "shell", cmd: "git status", bg: false });
+    expect(intent("!& make build")).toEqual({ kind: "shell", cmd: "make build", bg: true });
+    expect(intent("!&")).toEqual({ kind: "send", text: "!&" });
     expect(intent("!  ")).toEqual({ kind: "send", text: "!" });
   });
   it("runs a smithy command with its argument here", () => {
@@ -68,21 +70,14 @@ describe("settings", () => {
     expect(controlOf(row("linear.team", "text"))).toBe("text");
     expect(controlOf(row("notify.telegram.token", "text", { secret: true }))).toBe("secret");
   });
-  it("groups keys by their first word, in first-seen order", () => {
-    const g = groupSettings([row("warden.max", "number"), row("agent.effort", "enum"), row("warden.mode", "text")]);
-    expect(g.map((x) => [x.group, x.rows.map((r) => r.key)])).toEqual([
-      ["warden", ["warden.max", "warden.mode"]],
-      ["agent", ["agent.effort"]],
-    ]);
-  });
 });
 
 describe("header", () => {
-  it("reads like the TUI's: ◆ smithy version · project", () => {
-    expect(headerLine("0.25.0", "/home/me/code/skills")).toBe("◆ smithy v0.25.0 · skills");
-    expect(headerLine("", "")).toBe("◆ smithy");
-    expect(headerLine("v0.25.0", "")).toBe("◆ smithy v0.25.0");
-    expect(headerLine("dev", "")).toBe("◆ smithy dev");
+  it("names the build for Settings: smithy version", () => {
+    expect(versionLine("0.25.0")).toBe("smithy v0.25.0");
+    expect(versionLine("v0.25.0")).toBe("smithy v0.25.0");
+    expect(versionLine("dev")).toBe("smithy dev");
+    expect(versionLine("")).toBe("smithy");
   });
   it("shows the clock as HH:MM", () => {
     expect(clock(new Date(2026, 0, 2, 9, 5))).toBe("09:05");

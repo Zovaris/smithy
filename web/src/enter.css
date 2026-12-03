@@ -1,0 +1,8 @@
+/* Entrances for things that appear while you watch: a new session row, a decision, an attached
+   image. They fade in and settle 4px (180ms, ease-out); removal is instant. Lazy: only the screens
+   that show them load this file. Reduced motion (either switch) stills them with the rest. */
+.sessrow, .rail .row2, .decide, .cmts .sph-badge { transition: opacity var(--sph-motion-normal) var(--sph-ease-emphasis), translate var(--sph-motion-normal) var(--sph-ease-emphasis), scale var(--sph-motion-normal) var(--sph-ease-emphasis); }
+@starting-style {
+  .sessrow, .rail .row2, .decide { opacity: 0; translate: 0 -4px; }
+  .cmts .sph-badge { opacity: 0; scale: .9; }
+}

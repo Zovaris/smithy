@@ -17,6 +17,20 @@ const modelsDev = `{
  "google":{"id":"google","models":{"gemini-2.5-pro":{"id":"gemini-2.5-pro","limit":{"context":1048576,"output":65536}}}}
 }`
 
+func TestProviderListsToolModelsNewestFirstWithNames(t *testing.T) {
+	use(t, `{"anthropic":{"models":{
+  "claude-haiku-5-5":{"name":"Claude Haiku 5.5","family":"claude-haiku","release_date":"2026-10-07","tool_call":true,"limit":{"context":1000000,"output":128000}},
+  "claude-opus-5-5":{"name":"Claude Opus 5.5","family":"claude-opus","release_date":"2026-09-22","tool_call":true,"limit":{"context":1000000,"output":128000}},
+  "claude-embed":{"name":"Embed","release_date":"2026-11-01","limit":{"context":8000,"output":0}}}}}`, "")
+	got := Provider("anthropic", false)
+	if len(got) != 2 || got[0].ID != "claude-haiku-5-5" || got[0].Name != "Claude Haiku 5.5" || got[1].Family != "claude-opus" || got[1].Context != 1000000 {
+		t.Fatalf("got %+v", got)
+	}
+	if Provider("nobody", false) != nil {
+		t.Fatal("unknown provider listed models")
+	}
+}
+
 const openRouter = `{"data":[
  {"id":"anthropic/claude-sonnet-4.5","context_length":1000000},
  {"id":"meta-llama/llama-4-maverick","context_length":1048576},

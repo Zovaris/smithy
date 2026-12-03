@@ -449,6 +449,7 @@ func TestBatchesNewestFirst(t *testing.T) {
 }
 
 func TestTable(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		in   [][]string
@@ -680,6 +681,7 @@ func TestGate(t *testing.T) {
 }
 
 func TestIsCardFile(t *testing.T) {
+	t.Parallel()
 	for n, want := range map[string]bool{"01-a.json": true, "batch.json": false, "01-a.log.usage.json": false, "01-a.log": false} {
 		if IsCardFile(n) != want {
 			t.Fatalf("IsCardFile(%q) = %v", n, !want)

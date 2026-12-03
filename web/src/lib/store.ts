@@ -134,7 +134,7 @@ export function fold(s: Store, e: Ev): Store {
     }
     case "session_model": {
       if (!sess) return next;
-      next.sessions = { ...s.sessions, [id]: { ...sess, model: str(d.model), effort: str(d.effort) } };
+      next.sessions = { ...s.sessions, [id]: { ...sess, model: str(d.model), effort: str(d.effort), agent: str(d.agent) || sess.agent } };
       return next;
     }
     case "session_goal": {
@@ -211,10 +211,15 @@ export function fold(s: Store, e: Ev): Store {
     }
     case "decision_asked": {
       const did = str(d.id);
-      if (!did || s.decisions.some((x) => x.id === did)) return next;
+      if (!did) return next;
       const sid = sessionOf(did, id);
-      next.decisions = [...s.decisions, { id: did, session: sid, question: str(d.question), options: Array.isArray(d.options) && d.options.length ? d.options : ["yes", "no"], asked: str(d.asked) || at, multi: d.multi === true, other: d.other === true }];
-      if (sid && s.sessions[sid]) {
+      const known = s.decisions.find((x) => x.id === did);
+      // /v1/state may seed an open decision before the replay reaches it: keep the seeded one
+      // (with the event's session) and still put its card in the conversation.
+      if (known) next.decisions = s.decisions.map((x) => (x.id === did && !x.session && sid ? { ...x, session: sid } : x));
+      else next.decisions = [...s.decisions, { id: did, session: sid, question: str(d.question), options: Array.isArray(d.options) && d.options.length ? d.options : ["yes", "no"], asked: str(d.asked) || at, multi: d.multi === true, other: d.other === true }];
+      const shown = (s.convo[sid] ?? []).some((i) => i.kind === "agent" && i.parts.some((p) => p.kind === "decision" && p.id === did));
+      if (sid && s.sessions[sid] && !shown) {
         const { items, turn } = agentTurn(s.convo[sid] ?? [], at);
         turn.parts.push({ kind: "decision", id: did });
         next.convo = { ...s.convo, [sid]: items };
@@ -313,3 +318,16 @@ function safe(s: string): unknown {
 
 // The sidebar's two groups: sessions at work or waiting on you, then the rest; order is kept.
 export const groupSessions = (ss: Sess[]) => ({ running: ss.filter((s) => s.status === "working" || s.status === "needs_you"), recent: ss.filter((s) => s.status !== "working" && s.status !== "needs_you") });
+
+
+// place is the session's project: its folder's last name.
+export const place = (s: Sess) => s.dir.replace(/\/+$/, "").split("/").pop() ?? "";
+
+// filterSessions keeps the sessions whose title, project or agent holds q.
+export function filterSessions(list: Sess[], q: string): Sess[] {
+  const f = q.trim().toLowerCase();
+  return f ? list.filter((s) => (s.title + " " + place(s) + " " + s.agent + " " + agentName(s.agent)).toLowerCase().includes(f)) : list;
+}
+
+// isSample is a question /ask or the demo pinned to show how decisions look, not real work.
+export const isSample = (d: Dec) => /^ask:(web-|demo)/.test(d.id);

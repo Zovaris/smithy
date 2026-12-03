@@ -1,5 +1,5 @@
 // The smithy commands the composer and the palette run here, loaded on first use: the TUI's
-// /model, /effort, /goal, /theme, /mode, /ask, /answer, /serve, /set, /unset, /key rm, the panels (/help,
+// /model, /effort, /goal, /btw, /theme, /mode, /ask, /answer, /serve, /set, /unset, /key rm, the panels (/help,
 // /log, /remote, /tend, /links, /sidebar, /context) and the ones that open Settings.
 import { addLink, removeKey, sampleAsk, setServe, setSessionGoal, setSessionModel, setSetting, unsetSetting } from "../../lib/actions";
 import { ACTIONS } from "../../lib/commands";
@@ -8,7 +8,7 @@ import type { Info } from "../../components/info";
 import { api } from "../../lib/auth";
 import { decide, stopSession } from "../../lib/live";
 import { effortLevels, effortMax, effortOptions } from "../../lib/parity";
-import { go } from "../../lib/router";
+import { AUTOMATIONS, go } from "../../lib/router";
 import type { Dec, Sess } from "../../lib/store";
 import { current, saveAccent, THEMES, toggleTheme, type ThemeName } from "../../lib/theme";
 
@@ -85,6 +85,10 @@ export function run(a: string, arg: string, ctx: Ctx): void {
   if (a === "stop" && s) stopSession(s.id).catch(() => {});
   else if (a === "effort") effort(arg, ctx);
   else if (a === "goal") goal(arg, ctx);
+  else if (a === "btw") {
+    if (!s || !arg) setNote(s ? "usage: /btw <question>" : "open a session first: /btw asks about the open session");
+    else import("./btw").then((b) => b.open(s.id, arg));
+  }
   else if (a === "model") {
     if (s) setPick(true);
     else toSettings("agents");
@@ -138,9 +142,18 @@ export function run(a: string, arg: string, ctx: Ctx): void {
   else if (a === "connect") toSettings("servers");
   else if (a === "agent" || a === "setup") toSettings("agents");
   else if (a === "welcome") go({ name: "setup" });
-  else if (a === "sessions") go({ name: "agents" });
+  else if (a === "sessions") go({ name: "new" });
+  else if (a === "agents") go({ name: "usage" });
+  else if (a === "automations") go({ name: AUTOMATIONS });
   else if (a === "settings" || a === "config") go({ name: "setup" });
-  else if (a === "agents" || a === "board" || a === "decisions" || a === "bench" || a === "workflows" || a === "schedules") go({ name: a });
-  else if (a === "run") go({ name: "workflows" });
+  else if (a === "board" || a === "decisions" || a === "bench" || a === "memory") go({ name: a });
+  else if (a === "workflows" || a === "cron" || a === "run") location.hash = "#/automations/" + (a === "cron" ? a : "workflows");
+  else if (a === "tasks") {
+    const t = document.getElementById("tasks");
+    if (t) {
+      t.scrollIntoView({ block: "nearest" });
+      t.focus();
+    } else setNote("no background tasks yet: !&cmd starts one");
+  }
 }
 

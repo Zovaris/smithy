@@ -55,6 +55,7 @@ func TestRepoRoot(t *testing.T) {
 }
 
 func TestRun(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		script  string

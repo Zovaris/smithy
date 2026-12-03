@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Zovaris/smithy/internal/bench"
@@ -70,7 +71,68 @@ var (
 	argRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:/._@-]*$`)
 )
 
-func (sv *Server) benchLog() string { return filepath.Join(sv.benchDir(), "web-run.log") }
+// benchRun is the one bench run the web may start at a time.
+type benchRun struct {
+	mu  sync.Mutex
+	now BenchStatus
+}
+
+// start marks a run going and returns it; false when one already is.
+func (b *benchRun) start(agent, model string, at time.Time) (BenchStatus, bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.now.Running {
+		return b.now, false
+	}
+	b.now = BenchStatus{Running: true, Agent: agent, Model: model, Started: at.UTC().Format(time.RFC3339)}
+	return b.now, true
+}
+
+// finish marks the run ended with msg ("" when it passed a task).
+func (b *benchRun) finish(msg string) {
+	b.mu.Lock()
+	b.now.Running, b.now.Error = false, msg
+	b.mu.Unlock()
+}
+
+func (b *benchRun) status() BenchStatus {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.now
+}
+
+// benchRuns are the saved runs in one bench dir.
+type benchRuns string
+
+func (d benchRuns) log() string { return filepath.Join(string(d), "web-run.log") }
+
+func (d benchRuns) ids() map[string]bool {
+	rs, _ := bench.Runs(string(d))
+	ids := map[string]bool{}
+	for _, r := range rs {
+		ids[r.ID] = true
+	}
+	return ids
+}
+
+// outcome is why a finished run has no passing task, "" when it passed any: its exit status,
+// no saved result, or a result where every task failed. The web shows it over the log's last lines.
+func (d benchRuns) outcome(err error, before map[string]bool) string {
+	if err != nil {
+		return err.Error()
+	}
+	rs, _ := bench.Runs(string(d))
+	for _, r := range rs {
+		if before[r.ID] {
+			continue
+		}
+		if r.Passed == 0 {
+			return fmt.Sprintf("no task passed (%d/%d)", r.Passed, r.Total)
+		}
+		return ""
+	}
+	return "the run ended with no result saved"
+}
 
 // benchExec runs `smithy <args>` with this binary, its output in the bench dir's web-run.log.
 func (sv *Server) benchExec(args []string) error {
@@ -84,7 +146,7 @@ func (sv *Server) benchExec(args []string) error {
 	if err := os.MkdirAll(sv.benchDir(), 0o755); err != nil {
 		return err
 	}
-	f, err := os.Create(sv.benchLog())
+	f, err := os.Create(benchRuns(sv.benchDir()).log())
 	if err != nil {
 		return err
 	}
@@ -92,34 +154,6 @@ func (sv *Server) benchExec(args []string) error {
 	cmd := exec.CommandContext(sv.ctx(), self, args...)
 	cmd.Stdout, cmd.Stderr = f, f
 	return cmd.Run()
-}
-
-func (sv *Server) benchIDs() map[string]bool {
-	rs, _ := bench.Runs(sv.benchDir())
-	ids := map[string]bool{}
-	for _, r := range rs {
-		ids[r.ID] = true
-	}
-	return ids
-}
-
-// benchOutcome is why a finished run has no passing task, "" when it passed any: its exit status,
-// no saved result, or a result where every task failed. The web shows it over the log's last lines.
-func (sv *Server) benchOutcome(err error, before map[string]bool) string {
-	if err != nil {
-		return err.Error()
-	}
-	rs, _ := bench.Runs(sv.benchDir())
-	for _, r := range rs {
-		if before[r.ID] {
-			continue
-		}
-		if r.Passed == 0 {
-			return fmt.Sprintf("no task passed (%d/%d)", r.Passed, r.Total)
-		}
-		return ""
-	}
-	return "the run ended with no result saved"
 }
 
 // benchStart is POST /v1/bench/run: `smithy bench run --agent <a> [--model <m>]` in the
@@ -137,35 +171,50 @@ func (sv *Server) benchStart(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "body must be {\"agent\":…,\"model\":…} with plain names"})
 		return
 	}
-	sv.benchMu.Lock()
-	if sv.benchNow.Running {
-		sv.benchMu.Unlock()
+	run, ok := sv.bench.start(req.Agent, req.Model, time.Now())
+	if !ok {
 		writeJSON(w, 409, map[string]string{"error": "a bench run is already going"})
 		return
 	}
-	sv.benchNow = BenchStatus{Running: true, Agent: req.Agent, Model: req.Model, Started: time.Now().UTC().Format(time.RFC3339)}
-	sv.benchMu.Unlock()
 	args := []string{"bench", "run", "--agent", req.Agent}
 	if req.Model != "" {
 		args = append(args, "--model", req.Model)
 	}
-	before := sv.benchIDs()
+	runs := benchRuns(sv.benchDir())
+	before := runs.ids()
+	done := make(chan struct{})
+	sv.Changed(TopicBench, "start "+run.Started)
+	go sv.benchWatch(done)
 	go func() {
+		defer close(done)
 		err := sv.benchExec(args)
-		msg := sv.benchOutcome(err, before)
-		sv.benchMu.Lock()
-		defer sv.benchMu.Unlock()
-		sv.benchNow.Running = false
-		sv.benchNow.Error = msg
+		msg := runs.outcome(err, before)
+		sv.bench.finish(msg)
+		sv.Changed(TopicBench, "end "+msg+" "+time.Now().String())
 	}()
 	writeJSON(w, 202, map[string]string{"status": "started"})
 }
 
+// benchWatch pushes the bench topic while a run goes, whenever its log grew (checked every 2 s on
+// the daemon, so no page has to poll).
+func (sv *Server) benchWatch(done <-chan struct{}) {
+	t := time.NewTicker(2 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-t.C:
+			if fi, err := os.Stat(benchRuns(sv.benchDir()).log()); err == nil {
+				sv.Changed(TopicBench, fi.Size())
+			}
+		}
+	}
+}
+
 func (sv *Server) benchStatus(w http.ResponseWriter, r *http.Request) {
-	sv.benchMu.Lock()
-	s := sv.benchNow
-	sv.benchMu.Unlock()
-	if b, err := os.ReadFile(sv.benchLog()); err == nil {
+	s := sv.bench.status()
+	if b, err := os.ReadFile(benchRuns(sv.benchDir()).log()); err == nil {
 		if len(b) > 2000 {
 			b = b[len(b)-2000:]
 		}

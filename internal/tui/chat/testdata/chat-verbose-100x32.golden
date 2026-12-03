@@ -1,4 +1,4 @@
-   ◆ smithy dev                                  agents 3   ? waiting on you   | 1 running  09:07   
+   ◆ smithy dev                                sessions 3   ? waiting on you   | 1 running  09:07   
 
    │ 
    │ thinking · Pi's limit errors are typed classes; match their names, not prose.
@@ -27,6 +27,6 @@
    ┃ 
    ┃ Ask, or / for commands                  
    ┃ 
-   ┃                                                                                             
+   ┃                                                                                            
 
    enter send   shift+enter newline   ctrl+o mode   tab agents          verbose   ctrl+k palette    

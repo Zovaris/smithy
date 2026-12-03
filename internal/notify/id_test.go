@@ -10,6 +10,7 @@ import (
 )
 
 func TestDecisionNotificationsCarryTheDaemonID(t *testing.T) {
+	t.Parallel()
 	it, ok := classify(events.Event{Kind: "stage", Batch: "nb", Item: "n1", PR: "https://github.com/o/r/pull/3", Detail: "ready"})
 	if !ok {
 		t.Fatal("not classified")

@@ -11,6 +11,7 @@ import (
 )
 
 func TestTickCronOnce(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	addSched(t, s, `{"name":"daily","workflow":"hello","cron":"0 17 * * *","inputs":{"x":"1"}}`)
 	s.EnableSchedule("daily", at("2026-11-27 10:00"))
@@ -27,6 +28,7 @@ func TestTickCronOnce(t *testing.T) {
 }
 
 func TestTickGitHubNewEventsOnly(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	addSched(t, s, `{"name":"dep","workflow":"hello","github":{"event":"dependabot_alert"}}`)
 	s.EnableSchedule("dep", time.Now())
@@ -55,6 +57,7 @@ func TestTickGitHubNewEventsOnly(t *testing.T) {
 }
 
 func TestTickWatch(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("1"), 0o600)
@@ -75,6 +78,7 @@ func TestTickWatch(t *testing.T) {
 }
 
 func TestStartAndWebhook(t *testing.T) {
+	t.Parallel()
 	s := store(t)
 	os.WriteFile(filepath.Join(s.Dir, "greet.json"), []byte(`{"name":"greet","inputs":{"who":"x"},"outputs":{"o":"hi {{inputs.who}}"},"steps":[{"id":"a","kind":"set","vars":{"v":"1"}}]}`), 0o600)
 	addSched(t, s, `{"name":"hook","workflow":"greet","webhook":true}`)
@@ -91,5 +95,33 @@ func TestStartAndWebhook(t *testing.T) {
 	sc.claim("greet")
 	if _, err := sc.Start(context.Background(), "greet", Invocation{}); err == nil {
 		t.Fatal("busy")
+	}
+}
+
+func TestOnChangeAtStartProgressAndEnd(t *testing.T) {
+	t.Parallel()
+	s := store(t)
+	addSched(t, s, `{"name":"daily","workflow":"hello","cron":"0 17 * * *"}`)
+	s.EnableSchedule("daily", at("2026-11-27 10:00"))
+	f := &fake{shell: map[string]shellOut{"echo hi": {"hi\n", 0}}}
+	var mu sync.Mutex
+	var got []string
+	sc := &Scheduler{Store: s, Env: f.env(), OnChange: func(name string) { mu.Lock(); got = append(got, name); mu.Unlock() }}
+	sc.Tick(context.Background(), at("2026-11-27 17:00"))
+	sc.Wait()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		mu.Lock()
+		n := len(got)
+		mu.Unlock()
+		if n >= 2 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) < 2 || got[0] != "hello" {
+		t.Fatalf("changes %v", got)
 	}
 }

@@ -1,21 +1,51 @@
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 
 // A view is what the center column shows: a session's conversation, the new-session page, or one
-// of the overview pages (agents, board, decisions, setup, bench).
-export type Page = "agents" | "board" | "decisions" | "setup" | "bench" | "workflows" | "schedules";
+// of the overview pages. Automations holds two tabs (lib/canonical).
+export type Page = "sessions" | "usage" | "board" | "decisions" | "setup" | "bench" | "automations" | "memory";
 export type View = { name: "session"; id: string } | { name: "new" } | { name: Page };
 
-export const PAGES: { id: Page; label: string; key: string }[] = [
-  { id: "decisions", label: "Decisions", key: "2" },
-  { id: "agents", label: "Agents", key: "3" },
-  { id: "board", label: "Board", key: "4" },
-  { id: "bench", label: "Bench", key: "5" },
-  { id: "setup", label: "Settings", key: "6" },
-  { id: "workflows", label: "Workflows", key: "7" },
-  { id: "schedules", label: "Schedules", key: "8" },
+// PAGES is every routed page and its title.
+export const PAGES: { id: Page; label: string }[] = [
+  { id: "sessions", label: "Sessions" },
+  { id: "decisions", label: "Decisions" },
+  { id: "board", label: "Board" },
+  { id: "usage", label: "Usage" },
+  { id: "bench", label: "Bench" },
+  { id: "automations", label: "Automations" },
+  { id: "memory", label: "Memory" },
+  { id: "setup", label: "Settings" },
 ];
 
-// Old links (#/sessions?s=<id>) keep working.
+// AUTOMATIONS is the page the Automations item opens (#/automations/<tab>).
+export const AUTOMATIONS: Page = "automations";
+
+// The navigation the web and the TUI share (docs/GLOSSARY.md): the same labels, order and groups;
+// key is the web's Alt+Shift+<key> jump (Alt+1 and Alt+2 focus the split panes).
+export type NavId = "sessions" | "decisions" | "board" | "usage" | "bench" | "automations" | "memory" | "settings";
+export type NavItem = { id: NavId; label: string; view: View; key: string };
+const item = (id: NavId, label: string, view: View): Omit<NavItem, "key"> => ({ id, label, view });
+const groups: { label: string; items: Omit<NavItem, "key">[] }[] = [
+  { label: "Work", items: [item("sessions", "Sessions", { name: "sessions" }), item("decisions", "Decisions", { name: "decisions" }), item("board", "Board", { name: "board" })] },
+  { label: "Watch", items: [item("usage", "Usage", { name: "usage" }), item("bench", "Bench", { name: "bench" })] },
+  { label: "Automate", items: [item("automations", "Automations", { name: AUTOMATIONS }), item("memory", "Memory", { name: "memory" })] },
+  { label: "Configure", items: [item("settings", "Settings", { name: "setup" })] },
+];
+let n = 0;
+export const GROUPS: { label: string; items: NavItem[] }[] = groups.map((g) => ({ label: g.label, items: g.items.map((i) => ({ ...i, key: String(++n) })) }));
+export const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
+
+// navActive says whether a nav item is the one the view belongs to: Sessions holds its list, a
+// session and New session.
+export function navActive(i: NavItem, v: View): boolean {
+  if (i.id === "sessions") return v.name === "sessions" || v.name === "new" || v.name === "session";
+  return i.view.name === v.name;
+}
+
+// Old #/workflows, #/cron and #/schedules open Automations; its page reads the tab (lib/canonical).
+const ALIAS: Record<string, Page> = { settings: "setup", agents: "usage", workflows: "automations", cron: "automations", schedules: "automations" };
+
+// Old links (#/sessions?s=<id>) keep working; a bare #/sessions is the Sessions list.
 export function route(hash: string): View {
   const h = hash.replace(/^#?\/?/, "");
   const [head, ...rest] = h.split("/");
@@ -23,9 +53,9 @@ export function route(hash: string): View {
   if (name === "s" && rest[0]) return { name: "session", id: decodeURIComponent(rest.join("/")) };
   if (name === "sessions") {
     const s = new URLSearchParams(h.split("?")[1] ?? "").get("s");
-    return s ? { name: "session", id: s } : { name: "new" };
+    return s ? { name: "session", id: s } : { name: "sessions" };
   }
-  const p = PAGES.find((x) => x.id === name);
+  const p = PAGES.find((x) => x.id === (ALIAS[name] ?? name));
   return p ? { name: p.id } : { name: "new" };
 }
 

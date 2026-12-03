@@ -49,6 +49,12 @@ Target layout for later releases, each in its own PR:
 - v0.26 drops the `smithy tui` alias of `smithy stats`. Done, with the `tui` settings group:
   `tui.reduce_motion` is `ui.reduce_motion`, and the old key is still read.
 
+- v0.27 passes `context.Context` as the first argument instead of keeping it in a struct:
+  `apiloop.Tools.Permit` takes the call's context, `auto.ServeMainHooks` takes its parent and the
+  daemon's `foreground` its own. One exception stays: `daemon.Server.Ctx` is the daemon's lifetime,
+  which background work started by a request (planning, intake, workflow runs) must outlive the
+  request's own context with; the server is built as a struct literal and has no call to pass it to.
+
 ## Consequences
 
 - Good: one place to add an agent CLI, change a home path or the effort cap; tests stop copying

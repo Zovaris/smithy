@@ -12,67 +12,65 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Zovaris/smithy/internal/api"
+	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/tui/kit"
 )
 
-// configGroups names the groups /config shows, in order, by a setting key's first part.
-var configGroups = []struct {
-	name     string
-	prefixes []string
-}{
-	{"Look", []string{"ui", "chat"}},
-	{"Agent", []string{"agent", "models", "kit"}},
-	{"Tend", []string{"tend"}},
-	{"Serve", []string{"auto", "serve", "daemon"}},
-	{"Notify", []string{"notify", "connect"}},
+// rowGroup is the tab r sits on: the daemon's group (config.Groups, the same as the web's), else
+// the key's; the chat's own rows sit on Appearance and serve on Serve.
+func rowGroup(r api.SettingRow) string {
+	switch r.Key {
+	case "chat.transcript", "chat.sidebar":
+		return "Appearance"
+	case "serve":
+		return "Serve"
+	}
+	return cmp.Or(r.Group, config.GroupOf(r.Key))
 }
 
-// configGroup is the group key k is listed under; "Other" for the rest.
-func configGroup(k string) string {
-	if k == advancedKey || !slices.ContainsFunc(configMain, func(c struct{ key, label string }) bool { return c.key == k }) {
-		return "Advanced"
+// cfgAll is every row /config can list: the chat's own, then the daemon's.
+func (m chatView) cfgAll() []api.SettingRow { return append(m.localRows(), m.palSet...) }
+
+// cfgTabs are the groups that hold a setting, in config.Groups order: /config's tabs.
+func (m chatView) cfgTabs() []string {
+	has := map[string]bool{}
+	for _, r := range m.cfgAll() {
+		has[rowGroup(r)] = true
 	}
-	head, _, _ := strings.Cut(k, ".")
-	for _, g := range configGroups {
-		if slices.Contains(g.prefixes, head) {
-			return g.name
+	var out []string
+	for _, g := range config.Groups {
+		if has[g] {
+			out = append(out, g)
 		}
 	}
-	return "Other"
+	if len(out) == 0 {
+		out = []string{config.Groups[0]}
+	}
+	return out
 }
 
-// configMain is the curated /config list: the settings people change, each with its label, in
-// the order shown. Every other setting sits under Advanced, which filtering still searches.
-var configMain = []struct{ key, label string }{
-	{"ui.theme", "Theme"}, {"chat.transcript", "Transcript"}, {"chat.sidebar", "Sidebar"}, {"ui.agent_tabs", "Show agent tabs"}, {"ui.reduce_motion", "Reduce motion"}, {"ui.splash", "Splash"},
-	{"agent.effort", "Effort"}, {"agent.code_mode", "Code mode"}, {"agent.timeout", "Turn timeout"}, {"kit.mcp", "smithy MCP server"},
-	{"tend.daemon", "Tend"}, {"tend.watch", "Tend watches"}, {"tend.label", "Tend label"},
-	{"serve", "Serve"}, {"auto.agent", "Serve agent"}, {"auto.max_per_day", "Runs a day"}, {"auto.max_cost_per_day", "Spend a day"}, {"daemon.idle_exit", "Daemon idles out after"},
-	{"notify.kinds", "Notify about"}, {"notify.style", "Message style"}, {"notify.telegram.chat", "Telegram chat"},
+// cfgTabName is the open tab.
+func (m chatView) cfgTabName() string {
+	tabs := m.cfgTabs()
+	return tabs[min(max(m.cfgTab, 0), len(tabs)-1)]
 }
 
-// advancedKey is the collapsed Advanced row.
-const advancedKey = "\x00advanced"
+// configMain is the curated /config list: the settings people change, each with its label, first
+// on their tab in this order; the tab's other settings follow under their topics.
+var configMain = config.Curated
 
 // configLabel is how /config names key k: its curated label, else its last part in words.
+// configNameW is the label column of a settings list lw wide: about half of it, so labels read
+// whole and the value still fits.
+func configNameW(lw int, full bool) int {
+	if full {
+		return 34
+	}
+	return max(24, min(44, lw/2-10))
+}
+
 func configLabel(k string) string {
-	for _, c := range configMain {
-		if c.key == k {
-			return c.label
-		}
-	}
-	if k == advancedKey {
-		return "Advanced"
-	}
-	if l, ok := advLabels[k]; ok {
-		return l
-	}
-	parts := strings.Split(k, ".")
-	l := strings.ReplaceAll(parts[len(parts)-1], "_", " ")
-	if len(parts) > 2 {
-		l = parts[len(parts)-2] + " " + l
-	}
-	return strings.ToUpper(l[:1]) + l[1:]
+	return config.Label(k)
 }
 
 // shownValue is a setting's value as /config reads it: booleans as on and off.
@@ -86,28 +84,12 @@ func shownValue(v string) string {
 	return v
 }
 
-// configRows is what /config lists: the curated settings by group, then Advanced, collapsed until
-// opened; a query searches every setting by label, key or meaning.
+// configRows is what /config lists: the open tab's settings by topic, the topics with a curated
+// setting first and the curated settings first in theirs; a query searches every tab by label, key or meaning.
 func (m chatView) configRows() []api.SettingRow {
 	q := strings.ToLower(m.pal.query)
-	all := append(m.localRows(), m.palSet...)
-	byKey := map[string]api.SettingRow{}
-	for _, r := range all {
-		byKey[r.Key] = r
-	}
-	var main, adv []api.SettingRow
-	for _, c := range configMain {
-		if r, ok := byKey[c.key]; ok {
-			main = append(main, r)
-			delete(byKey, c.key)
-		}
-	}
-	for _, r := range all {
-		if _, ok := byKey[r.Key]; ok {
-			adv = append(adv, r)
-		}
-	}
-	advRank := func(k string) int {
+	tabs := m.cfgTabs()
+	advAt := func(k string) int {
 		return slices.IndexFunc(advGroups, func(g struct {
 			name     string
 			prefixes []string
@@ -115,31 +97,48 @@ func (m chatView) configRows() []api.SettingRow {
 			return g.name == advGroup(k)
 		})
 	}
-	slices.SortStableFunc(adv, func(a, b api.SettingRow) int { return cmp.Compare(advRank(a.Key), advRank(b.Key)) })
-	if q != "" {
-		var rows []api.SettingRow
-		for _, r := range append(main, adv...) {
-			if strings.Contains(strings.ToLower(configLabel(r.Key)+" "+r.Key+" "+r.Meaning), q) {
-				rows = append(rows, r)
-			}
+	curAt := func(k string) int {
+		if c := slices.IndexFunc(configMain, func(c config.Named) bool { return c.Key == k }); c >= 0 {
+			return c
 		}
-		return rows
+		return len(configMain)
 	}
-	rank := func(k string) int {
-		g := configGroup(k)
-		for i, c := range configGroups {
-			if c.name == g {
-				return i
-			}
+	var rows []api.SettingRow
+	for _, r := range m.cfgAll() {
+		if r.Key == "auto.paused" {
+			continue
 		}
-		return len(configGroups)
+		if q != "" && strings.Contains(strings.ToLower(configLabel(r.Key)+" "+r.Key+" "+r.Meaning), q) || q == "" && rowGroup(r) == m.cfgTabName() {
+			rows = append(rows, r)
+		}
 	}
-	slices.SortStableFunc(main, func(a, b api.SettingRow) int { return cmp.Compare(rank(a.Key), rank(b.Key)) })
-	main = append(main, api.SettingRow{Key: advancedKey, Value: fmt.Sprint(len(adv)), Meaning: "every other setting, by its config key; typing searches them too"})
-	if m.cfgAdv {
-		main = append(main, adv...)
+	topic := map[string]int{}
+	for _, r := range rows {
+		k := rowGroup(r) + "/" + advGroup(r.Key)
+		at, ok := topic[k]
+		if c := curAt(r.Key); c < len(configMain) && (!ok || c < at) {
+			topic[k] = c
+		} else if !ok {
+			topic[k] = len(configMain) + advAt(r.Key)
+		}
 	}
-	return main
+	rank := func(r api.SettingRow) [4]int {
+		return [4]int{slices.Index(tabs, rowGroup(r)), topic[rowGroup(r)+"/"+advGroup(r.Key)], curAt(r.Key), advAt(r.Key)}
+	}
+	slices.SortStableFunc(rows, func(a, b api.SettingRow) int {
+		x, y := rank(a), rank(b)
+		return cmp.Or(cmp.Compare(x[0], y[0]), cmp.Compare(x[1], y[1]), cmp.Compare(x[2], y[2]), cmp.Compare(x[3], y[3]))
+	})
+	return rows
+}
+
+// scrollStart is the first of n rows a body rows tall window shows so that sel keeps context on
+// both sides: the cursor stays centred, like vim's scrolloff, until a list end comes into view.
+func scrollStart(sel, n, body int) int {
+	if n <= body || body <= 0 {
+		return 0
+	}
+	return min(max(sel-body/2, 0), n-body)
 }
 
 // localRows are the settings of this chat /config lists beside the daemon's: the transcript mode,
@@ -217,8 +216,15 @@ func (m chatView) configKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "up":
 		m.pal.sel = wrapStep(m.pal.sel, -1, len(rows))
 		return m, nil
-	case "down", "tab":
+	case "down":
 		m.pal.sel = wrapStep(m.pal.sel, 1, len(rows))
+		return m, nil
+	case "tab", "shift+tab":
+		d := 1
+		if k == "shift+tab" {
+			d = -1
+		}
+		m.cfgTab, m.pal = wrapStep(m.cfgTab, d, len(m.cfgTabs())), palette{}
 		return m, nil
 	case "ctrl+u":
 		m.pal = palette{}
@@ -236,19 +242,15 @@ func (m chatView) configKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if k == "left" {
 			dir = -1
 		}
-		if rows[m.pal.sel].Key == advancedKey {
-			m.cfgAdv = k == "right"
-			return m, nil
-		}
 		return m.cycleSetting(rows[m.pal.sel], dir)
 	case "enter":
 		if m.pal.sel < len(rows) {
 			r := rows[m.pal.sel]
-			if r.Key == advancedKey {
-				m.cfgAdv = !m.cfgAdv
-				return m, nil
+			e := editorFor(r)
+			if e.kind == "model" {
+				return m.openModelTarget(r.Key)
 			}
-			m.cfgEd = editorFor(r)
+			m.cfgEd = e
 		}
 		return m, nil
 	}
@@ -265,6 +267,9 @@ func (m chatView) configKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 // this chat at once.
 func (m chatView) cycleSetting(r api.SettingRow, dir int) (tea.Model, tea.Cmd) {
 	e := editorFor(r)
+	if e.kind == "model" {
+		return m.openModelTarget(r.Key)
+	}
 	if e.kind != "pick" {
 		m.cfgEd = e
 		return m, nil
@@ -337,7 +342,7 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 	row := func(s string) string { return fill(bg, lw, s) }
 	rows := m.configRows()
 	sel := min(m.pal.sel, max(len(rows)-1, 0))
-	all := append(m.localRows(), m.palSet...)
+	all := m.cfgAll()
 	n := 0
 	for _, r := range all {
 		if edited(r) {
@@ -351,41 +356,26 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 		q = t.Fg(t.Strong).Bold(true).Render(m.pal.query)
 	}
 	head = append(head, fill(focus, bw, spread("  "+t.Fg(t.Accent).Bold(true).Render("/")+" "+q+t.Fg(t.Accent).Render("▏"), t.Fg(t.Dim).Render(fmt.Sprintf("%d shown  ", len(rows))), bw)), fill(bg, bw, ""))
+	if m.pal.query == "" {
+		head[len(head)-1] = fill(bg, bw, m.cfgTabBar(bw))
+		head = append(head, fill(bg, bw, ""))
+	}
 	var list []string
 	selAt, group := 0, ""
-	nameW := 24
-	if m.cfgFull {
-		nameW = 34
-	}
+	nameW := configNameW(lw, m.cfgFull)
 	heading := func(g string) {
-		if group != "" {
+		if len(list) > 0 {
 			list = append(list, row(""))
 		}
 		group = g
 		list = append(list, row("  "+t.Fg(t.Accent).Bold(true).Render(g)))
 	}
 	for i, r := range rows {
-		if r.Key == advancedKey {
-			if group != "" {
-				list = append(list, row(""))
-			}
-			group = "Advanced"
-			mark, st := "  ", bg
-			if i == sel {
-				mark, st, selAt = t.Fg(t.Accent).Render(railGlyph(t.G.Unicode))+" ", focus, len(list)
-			}
-			open := "›"
-			if m.cfgAdv {
-				open = "‹"
-			}
-			list = append(list, fill(st, lw, spread(mark+t.Fg(t.Accent).Bold(true).Render("Advanced")+t.Fg(t.Dim).Render(" ("+r.Value+")"), t.Fg(t.Muted).Render(open)+"    ", lw)))
-			continue
+		g := rowGroup(r)
+		if m.pal.query == "" {
+			g = advGroup(r.Key)
 		}
-		g := configGroup(r.Key)
-		if g == "Advanced" {
-			g = "Advanced · " + advGroup(r.Key)
-		}
-		if g != group && (m.pal.query == "" || !strings.HasPrefix(g, "Advanced")) {
+		if g != group && g != "" {
 			heading(g)
 		}
 		val := shownValue(cmp.Or(r.Value, r.Default, "not set"))
@@ -410,12 +400,15 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 		left := t.Fg(t.Accent).Render(railGlyph(t.G.Unicode)) + " " + mark + t.Fg(t.Strong).Bold(true).Render(name)
 		right := t.Fg(t.Accent).Bold(true).Render("‹ ") + t.Fg(t.Strong).Bold(true).Render(kit.Short(val, 24)) + t.Fg(t.Accent).Bold(true).Render(" ›") + strings.Repeat(" ", 2+m.vb.shift(r.Key))
 		if e.kind != "pick" {
-			right = t.Fg(t.Strong).Render(kit.Short(val, 30)) + t.Fg(t.Dim).Render("  enter edits") + "  "
+			right = t.Fg(t.Strong).Render(kit.Short(val, 30)) + t.Fg(t.Dim).Render(map[bool]string{true: "  enter picks", false: "  enter edits"}[e.kind == "model"]) + "  "
 		}
 		room := lw - ansi.StringWidth(left) - ansi.StringWidth(right) - 2
 		chips := ""
 		if m.cfgEd == nil {
 			chips = m.optionChips(r, val, room)
+		}
+		if chips != "" {
+			right = strings.Repeat(" ", 2+m.vb.shift(r.Key))
 		}
 		list = append(list, fill(focus, lw, spread(left+chips, right, lw)))
 		if m.cfgEd != nil && m.cfgEd.key == r.Key {
@@ -427,14 +420,11 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 	if len(rows) == 0 {
 		list = append(list, row("  "+t.Fg(t.Muted).Render("no setting matches "+m.pal.query)))
 	}
-	body := bh - 8
+	body := bh - 5 - len(head)
 	if m.cfgFull {
-		body = bh - 5
+		body = bh - 2 - len(head)
 	}
-	start := 0
-	if selAt >= body {
-		start = selAt - body + 1
-	}
+	start := scrollStart(selAt, len(list), body)
 	var mid []string
 	for i := start; i < len(list) && i < start+body; i++ {
 		mid = append(mid, list[i])
@@ -446,7 +436,7 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 	if sel < len(rows) {
 		cur = &rows[sel]
 	}
-	hints := "  " + keyHints(t, "↑↓", "move", "←→", "change", "enter", "pick or edit", "f", "fullscreen", "type", "filter", "esc", "close") + "   " + t.Fg(t.Accent).Render("•") + t.Fg(t.Dim).Render(" changed")
+	hints := "  " + keyHints(t, "↑↓", "move", "tab", "section", "←→", "change", "enter", "pick or edit", "f", "fullscreen", "type", "filter", "esc", "close") + "   " + t.Fg(t.Accent).Render("•") + t.Fg(t.Dim).Render(" changed")
 	if m.cfgEd != nil {
 		hints = "  " + keyHints(t, "↑↓", "move", "enter", "save", "esc", "cancel")
 		if m.cfgEd.kind == "multi" {
@@ -454,6 +444,9 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 		}
 		if m.cfgEd.kind == "text" {
 			hints = "  " + keyHints(t, "type", "edit", "ctrl+u", "clear", "enter", "save", "esc", "cancel")
+		}
+		if m.cfgEd.kind == "chain" {
+			hints = "  " + keyHints(t, "enter on add", "pick a model", "type+enter", "add by name", "shift+↑↓", "reorder", "ctrl+t", "primary", "del", "remove", "enter", "save", "esc", "cancel")
 		}
 	}
 	out := head
@@ -470,9 +463,7 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 	if cur != nil {
 		r := *cur
 		desc = t.Fg(t.Accent).Bold(true).Render(configLabel(r.Key)) + "  " + t.Fg(t.Text).Render(r.Meaning)
-		if r.Key != advancedKey {
-			meta = t.Fg(t.Muted).Render(r.Key) + t.Fg(t.Dim).Render("  "+t.G.Dot+" default "+shownValue(cmp.Or(r.Default, "none"))+" "+t.G.Dot+" from "+cmp.Or(r.Src, "default"))
-		}
+		meta = t.Fg(t.Muted).Render(r.Key) + t.Fg(t.Dim).Render("  "+t.G.Dot+" default "+shownValue(cmp.Or(r.Default, "none"))+" "+t.G.Dot+" from "+cmp.Or(r.Src, "default"))
 	}
 	ov := on(t.Overlay)
 	out = append(out, fill(ov, bw, "  "+ansi.Truncate(desc, bw-4, "…")), fill(ov, bw, "  "+meta), row(""))
@@ -492,6 +483,30 @@ func (m chatView) editorRows(w int) []string {
 		return []string{fill(ov, w, ind+field)}
 	}
 	var out []string
+	if e.kind == "chain" {
+		for i, o := range e.opts {
+			tag := t.Fg(t.Dim).Render("  fallback " + fmt.Sprint(i))
+			if i == 0 {
+				tag = t.Fg(t.Accent).Render("  primary")
+			}
+			if i == e.sel {
+				out = append(out, fill(focus, w, ind[:4]+t.Fg(t.Accent).Render(railGlyph(t.G.Unicode))+" "+t.Fg(t.Strong).Bold(true).Render(o)+tag))
+				continue
+			}
+			out = append(out, fill(ov, w, ind+t.Fg(t.Text).Render(o)+tag))
+		}
+		if len(e.opts) == 0 {
+			out = append(out, fill(ov, w, ind+t.Fg(t.Dim).Render("no entries: the older setting or the agent's default applies")))
+		}
+		add := t.Fg(t.Accent).Render("+") + " " + t.Fg(t.Text).Render("add a model…") + t.Fg(t.Dim).Render("  enter picks one from the installed agents")
+		if e.text != "" {
+			add = t.Fg(t.Muted).Render("add ") + t.Fg(t.Strong).Render(e.text) + t.Fg(t.Accent).Render("▏") + t.Fg(t.Dim).Render("  <agent>:<model>, <agent> or session")
+		}
+		if e.sel >= len(e.opts) {
+			return append(out, fill(focus, w, ind[:4]+t.Fg(t.Accent).Render(railGlyph(t.G.Unicode))+" "+add))
+		}
+		return append(out, fill(ov, w, ind+add))
+	}
 	for i, o := range e.opts {
 		label := shownValue(o)
 		if o == "" {
@@ -525,20 +540,18 @@ func (m chatView) configDetail(r *api.SettingRow, w, h int) []string {
 		for _, l := range strings.Split(ansi.Wrap(r.Meaning, iw, ""), "\n") {
 			lines = append(lines, t.Fg(t.Text).Render(l))
 		}
-		if r.Key != advancedKey {
-			lines = append(lines, "", t.Fg(t.Muted).Render("Key      ")+t.Fg(t.Strong).Render(r.Key),
-				t.Fg(t.Muted).Render("Default  ")+t.Fg(t.Strong).Render(shownValue(cmp.Or(r.Default, "none"))),
-				t.Fg(t.Muted).Render("From     ")+t.Fg(t.Strong).Render(cmp.Or(r.Src, "default")))
-			e := editorFor(*r)
-			if e.kind != "text" {
-				vals := make([]string, 0, len(e.opts))
-				for _, o := range e.opts {
-					vals = append(vals, shownValue(cmp.Or(o, "detect")))
-				}
-				lines = append(lines, "", t.Fg(t.Muted).Render("Values"))
-				for _, l := range strings.Split(ansi.Wrap(strings.Join(vals, ", "), iw, ""), "\n") {
-					lines = append(lines, t.Fg(t.Text).Render(l))
-				}
+		lines = append(lines, "", t.Fg(t.Muted).Render("Key      ")+t.Fg(t.Strong).Render(r.Key),
+			t.Fg(t.Muted).Render("Default  ")+t.Fg(t.Strong).Render(shownValue(cmp.Or(r.Default, "none"))),
+			t.Fg(t.Muted).Render("From     ")+t.Fg(t.Strong).Render(cmp.Or(r.Src, "default")))
+		e := editorFor(*r)
+		if e.kind != "text" && e.kind != "model" {
+			vals := make([]string, 0, len(e.opts))
+			for _, o := range e.opts {
+				vals = append(vals, shownValue(cmp.Or(o, "detect")))
+			}
+			lines = append(lines, "", t.Fg(t.Muted).Render("Values"))
+			for _, l := range strings.Split(ansi.Wrap(strings.Join(vals, ", "), iw, ""), "\n") {
+				lines = append(lines, t.Fg(t.Text).Render(l))
 			}
 		}
 	}
@@ -551,6 +564,25 @@ func (m chatView) configDetail(r *api.SettingRow, w, h int) []string {
 		out[i] = fill(ov, w, "  "+ansi.Truncate(l, iw, "…"))
 	}
 	return out
+}
+
+// cfgTabBar is the row of /config's tabs, w wide: the open one on the accent.
+func (m chatView) cfgTabBar(w int) string { return m.tabBar(m.cfgTabs(), m.cfgTabName(), w) }
+
+// tabBar is a box's row of tabs, w wide, the open one (cur) on the accent and the rest as muted
+// text a gutter apart, so the tabs stay apart in any palette: /config and Automations share it,
+// like smithy stats' view pills.
+func (m chatView) tabBar(tabs []string, cur string, w int) string {
+	t := m.th
+	parts := []string{" "}
+	for _, g := range tabs {
+		if g == cur {
+			parts = append(parts, m.chip(" "+g+" ", t.Surface, t.Accent, true))
+			continue
+		}
+		parts = append(parts, t.Fg(t.Muted).Render(" "+g+" "))
+	}
+	return ansi.Truncate(strings.Join(parts, " "), w, "…")
 }
 
 // optionChips is every option of r as a flat chip, the current one in the accent, within room

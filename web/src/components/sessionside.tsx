@@ -1,3 +1,9 @@
+import { Button } from "@zovaris/sephiro/button";
+import { ContextMeter } from "@zovaris/sephiro/context-meter";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/context-meter.css";
+import { SectionHeader } from "@zovaris/sephiro/section-header";
+import "@zovaris/sephiro/css/section-header.css";
 import { href } from "../lib/router";
 import { usd } from "../lib/stats";
 import { agentName, type Changes, type PR, type Sess, type Store } from "../lib/store";
@@ -18,7 +24,7 @@ function Family({ store, s }: { store: Store; s: Sess }) {
   );
   return (
     <section aria-label="Sessions">
-      <h2>Sessions<span class="sp" /><span class="mono t3">{kids.length} sub</span></h2>
+      <SectionHeader title="Sessions" meta={`${kids.length} sub`} />
       <div class="card">
         {up && row(up, "↑")}
         <div class="row2 here" aria-current="page"><div class="top2"><span class="t3 mono" aria-hidden="true">{up ? "└" : "▪"}</span><span class="tt1">{s.title}</span></div></div>
@@ -35,16 +41,17 @@ function Context({ store, s, report, onOpen }: { store: Store; s: Sess; report?:
   const share = used && w ? pct(used, w) : undefined;
   return (
     <section aria-label="Context">
-      <h2>Context<span class="sp" /><button class="lnk mono" onClick={onOpen} title="/context">details</button></h2>
+      <SectionHeader title="Context" actions={<Button variant="quiet" size="sm" onClick={onOpen} title="/context">details</Button>} />
       <div class="card pad ctx">
-        {w > 0 && (
-          <div class="meter" role="meter" aria-label="Context used" aria-valuemin={0} aria-valuemax={w} aria-valuenow={used}>
-            <span style={{ width: used ? `max(4px, ${Math.min(100, (used * 100) / w)}%)` : 0 }} />
-          </div>
+        {w > 0 ? (
+          <ContextMeter used={used} limit={w} label="Context used" format={(n) => (c?.est && n === used ? "~" : "") + kilo(n)} cost={cost ?? undefined} costLabel="spent" />
+        ) : (
+          <>
+            <div class="top2"><span class="mono">{used ? (c?.est ? "~" : "") + kilo(used) + " tokens" : "—"}</span><span class="sp" /><b class="mono">{share != null ? share + "%" : ""}</b></div>
+            <div class="top2 t3"><span>spent</span><span class="sp" /><span class="mono">{cost != null ? usd(cost) : "—"}</span></div>
+          </>
         )}
-        <div class="top2"><span class="mono">{used ? (c?.est ? "~" : "") + kilo(used) : "—"}{w ? " of " + kilo(w) : ""}</span><span class="sp" /><b class="mono">{share != null ? share + "%" : ""}</b></div>
         <div class="top2 t3"><span>cache</span><span class="sp" /><span class="mono">{h != null ? h + "%" : "—"}</span></div>
-        <div class="top2 t3"><span>spent</span><span class="sp" /><span class="mono">{cost != null ? usd(cost) : "—"}</span></div>
       </div>
     </section>
   );
@@ -71,7 +78,7 @@ function ChangesBlock({ c }: { c: Changes }) {
   const mine = (c.mine ?? []).filter((p) => p.number !== c.pr?.number);
   return (
     <section aria-label="Branch">
-      <h2>Branch<span class="sp" /><span class="mono t3">{c.branch}</span></h2>
+      <SectionHeader title="Branch" meta={c.branch} />
       <div class="card">
         <div class="row2 t3">
           {c.files ? <span class="mono"><span class="add">+{c.added}</span> <span class="del">−{c.removed}</span> · {c.files} file{c.files === 1 ? "" : "s"}</span> : <span>no uncommitted changes</span>}

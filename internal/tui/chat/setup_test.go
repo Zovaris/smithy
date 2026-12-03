@@ -5,6 +5,7 @@ package chat
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -57,8 +58,17 @@ func firstRunSetup() *fakeSetup {
 	}}
 }
 
-// run feeds cmd's message (and the ones it leads to) back into m; a command that doesn't answer
-// at once (a cursor blink tick) is dropped.
+// run feeds cmd's message (and the ones it leads to) back into m. Timers are off in tests
+// (TestMain), so every command answers; one that blocks on purpose (the event stream) is
+// dropped after runWait, which is long enough that a loaded machine never drops a real one.
+const runWait = 2 * time.Second
+
+func TestMain(m *testing.M) {
+	tick = func(time.Duration, func(time.Time) tea.Msg) tea.Cmd { return nil }
+	cursorBlink = false
+	os.Exit(m.Run())
+}
+
 func run(m chatView, cmd tea.Cmd) chatView {
 	for i := 0; cmd != nil && i < 8; i++ {
 		got := make(chan tea.Msg, 1)
@@ -66,7 +76,7 @@ func run(m chatView, cmd tea.Cmd) chatView {
 		var msg tea.Msg
 		select {
 		case msg = <-got:
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(runWait):
 		}
 		if b, ok := msg.(tea.BatchMsg); ok {
 			for _, c := range b {
@@ -92,6 +102,7 @@ func setupScene(f *fakeSetup) chatView {
 }
 
 func TestFirstRunShowsEveryAgentReadyOrMissingWithItsFix(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	m := sendKey(setupScene(f), ckey("enter"))
 	if m.overlay != overlaySetup {
@@ -113,6 +124,7 @@ func TestFirstRunShowsEveryAgentReadyOrMissingWithItsFix(t *testing.T) {
 }
 
 func TestFirstRunSkippedOnceChosen(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	f.s.Chosen = true
 	if m := setupScene(f); m.overlay != overlayNone {
@@ -121,6 +133,7 @@ func TestFirstRunSkippedOnceChosen(t *testing.T) {
 }
 
 func TestAgentPickerAndModel(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	f.s.Chosen = true
 	m := setupScene(f)
@@ -163,6 +176,7 @@ func TestAgentPickerAndModel(t *testing.T) {
 }
 
 func TestSkillsOverlayTogglesAndInstalls(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	f.s.Chosen = true
 	m := setupScene(f)
@@ -194,6 +208,7 @@ func TestSkillsOverlayTogglesAndInstalls(t *testing.T) {
 }
 
 func TestSetupErrorIsShown(t *testing.T) {
+	t.Parallel()
 	f := firstRunSetup()
 	f.s.Chosen = true
 	m := setupScene(f)

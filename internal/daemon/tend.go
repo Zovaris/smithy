@@ -24,6 +24,7 @@ import (
 	"github.com/Zovaris/smithy/internal/auto"
 	"github.com/Zovaris/smithy/internal/cards"
 	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/gitx"
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/text"
@@ -53,9 +54,15 @@ type Tender struct {
 	Fetch   func(r TendRef) (gitx.PRState, error)
 	Launch  func(r TendRef, action string) (pid int, log string, err error)
 	Alive   func(pid int) bool
+	// OnTick, when set, runs after each Tick (the daemon publishes the tend topic from it).
+	OnTick func()
 
-	mu  sync.Mutex
-	prs map[string]*TendPR
+	// Slow, when set and true, stretches Run's interval to the webhook fallback (TK-12).
+	Slow func() bool
+
+	mu   sync.Mutex
+	prs  map[string]*TendPR
+	kick chan struct{}
 }
 
 // NewTender is the daemon's tender over the real cards, gh and smithy agent.
@@ -78,6 +85,9 @@ func TendMode() string {
 
 // Tick reads every PR once and starts the tend sessions fix mode calls for.
 func (t *Tender) Tick() {
+	if t.OnTick != nil {
+		defer t.OnTick()
+	}
 	mode := t.Mode()
 	if mode == "off" {
 		t.mu.Lock()
@@ -173,14 +183,42 @@ func (t *Tender) List() []TendPR {
 	return out
 }
 
-// Run ticks every interval until ctx ends.
+// SlowEvery is how often tend still polls GitHub while webhooks deliver (a missed-delivery net).
+const SlowEvery = 30 * time.Minute
+
+// Kick makes Run tick now (a webhook said a PR changed).
+func (t *Tender) Kick() {
+	t.mu.Lock()
+	if t.kick == nil {
+		t.kick = make(chan struct{}, 1)
+	}
+	k := t.kick
+	t.mu.Unlock()
+	select {
+	case k <- struct{}{}:
+	default:
+	}
+}
+
+// Run ticks every interval (SlowEvery while Slow says webhooks deliver) or on Kick, until ctx ends.
 func (t *Tender) Run(ctx context.Context, every time.Duration) {
+	t.mu.Lock()
+	if t.kick == nil {
+		t.kick = make(chan struct{}, 1)
+	}
+	k := t.kick
+	t.mu.Unlock()
 	for {
 		t.Tick()
+		d := every
+		if t.Slow != nil && t.Slow() {
+			d = SlowEvery
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(every):
+		case <-k:
+		case <-time.After(d):
 		}
 	}
 }
@@ -259,8 +297,8 @@ func (sv *Server) SessionTendRefs() []TendRef {
 		if fi, err := os.Stat(s.dir); err != nil || !fi.IsDir() {
 			continue
 		}
-		b, err := exec.Command("git", "-C", s.dir, "remote", "get-url", "origin").Output()
-		repo := repoOf(strings.TrimSpace(string(b)))
+		b, err := ghx.Git(ghx.Exec{}, s.dir, "remote", "get-url", "origin")
+		repo := repoOf(b)
 		if err != nil || repo == "" {
 			continue
 		}
@@ -385,6 +423,18 @@ func launchTend(r TendRef, action string) (int, string, error) {
 		return 0, "", fmt.Errorf("smithy agent printed %q, not <pid> <log>", strings.TrimSpace(string(out)))
 	}
 	return pid, f[1], nil
+}
+
+// tendChanged publishes the tend topic when the mode or a PR's state moved (checked times aside).
+func (sv *Server) tendChanged() {
+	if sv.Tend == nil {
+		return
+	}
+	prs := sv.Tend.List()
+	for i := range prs {
+		prs[i].Checked = time.Time{}
+	}
+	sv.Changed(TopicTend, TendList{Mode: sv.Tend.Mode(), PRs: prs})
 }
 
 // tendView is GET /v1/tend.

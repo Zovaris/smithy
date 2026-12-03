@@ -28,6 +28,7 @@ func paths(items []Item) []string {
 }
 
 func TestBuildsKeepsCurrentAndOnePrevious(t *testing.T) {
+	t.Parallel()
 	bin := t.TempDir()
 	for _, v := range []string{"0.9.0", "0.17.0", "0.18.0", "0.18.1", "0.19.0-rc1", "dev/old", "dev/new", "tools"} {
 		mkbin(t, bin, v, 10)
@@ -53,6 +54,7 @@ func TestBuildsKeepsCurrentAndOnePrevious(t *testing.T) {
 }
 
 func TestBuildsNoSymlinkKeepsNewestTwo(t *testing.T) {
+	t.Parallel()
 	bin := t.TempDir()
 	for _, v := range []string{"0.1.0", "0.2.0", "0.10.0"} {
 		mkbin(t, bin, v, 1)
@@ -78,6 +80,7 @@ func run(t *testing.T, dir string, args ...string) string {
 }
 
 func TestWorktreesStaleOnlyCleanAndLanded(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	repo := filepath.Join(root, "repo")
 	os.MkdirAll(repo, 0o755)
@@ -132,6 +135,7 @@ func TestMainDryRunDeletesNothingYesDeletes(t *testing.T) {
 }
 
 func TestBuildsDevAgeFromBinaryNotFolder(t *testing.T) {
+	t.Parallel()
 	bin := t.TempDir()
 	old := time.Now().Add(-30 * 24 * time.Hour)
 	for _, k := range []string{"stale", "inuse"} {
@@ -155,6 +159,7 @@ func TestBuildsDevAgeFromBinaryNotFolder(t *testing.T) {
 }
 
 func TestBuildsInStandardLayout(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	vers, dev, link := filepath.Join(data, "versions"), filepath.Join(data, "dev"), filepath.Join(t.TempDir(), "smithy")
 	for _, v := range []string{"0.19.0", "0.20.0", "0.21.0"} {

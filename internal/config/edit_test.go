@@ -7,7 +7,8 @@ import (
 )
 
 func TestKindOf(t *testing.T) {
-	for key, want := range map[string]string{"auto.paused": "bool", "warden.max": "number", "auto.mode": "enum",
+	t.Parallel()
+	for key, want := range map[string]string{"auto.paused": "bool", "kit.mcp": "bool", "ui.splash": "bool", "warden.max": "number", "auto.mode": "enum",
 		"auto.sources": "list", "linear.team": "list", "git.branch": "text", "models.claude.cheap": "text", "linear.key_env": "text"} {
 		if got, _ := KindOf(key); got != want {
 			t.Errorf("KindOf(%s) = %s, want %s", key, got, want)
@@ -19,6 +20,7 @@ func TestKindOf(t *testing.T) {
 }
 
 func TestNormalizeTyped(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ key, in, out string }{
 		{"auto.paused", "TRUE", "true"}, {"warden.max", " 7 ", "7"}, {"auto.mode", "all", "all"}, {"auto.sources", "github, linear", "github,linear"}, {"auto.max_cost_per_day", "12.5", "12.5"}, {"watch.every", "0.5", "0.5"}, {"watch.max", "2.5", "2.5"},
 		{"auto.session_hours", "1.5", "1.5"}, {"warden.stuck_minutes", "7.5", "7.5"}, {"agent.timeout", "0", "0"},
@@ -69,7 +71,66 @@ func TestApplyAndRemove(t *testing.T) {
 }
 
 func TestSecret(t *testing.T) {
+	t.Parallel()
 	if Secret("linear.key_env") || Secret("warden.max") || !Secret("notify.telegram.token") || !Secret("x.api_key") {
 		t.Fatal("Secret misclassifies")
+	}
+}
+
+func TestNormalizeRoleChains(t *testing.T) {
+	t.Parallel()
+	for in, out := range map[string]string{
+		"claude:opus, codex:gpt-5":   "claude:opus,codex:gpt-5",
+		"session":                    "session",
+		"mygw:sonnet,api:openai/x":   "mygw:sonnet,api:openai/x",
+		" pi , opencode:anthropic/y": "pi,opencode:anthropic/y",
+	} {
+		got, _, err := Normalize("roles.main", in)
+		if err != nil || got != out {
+			t.Errorf("Normalize(roles.main, %q) = %q %v", in, got, err)
+		}
+	}
+	for _, in := range []string{"Claude:x", "claude:-x", "claude:a b", "session:x", "claude:"} {
+		if _, _, err := Normalize("roles.btw", in); err == nil {
+			t.Errorf("Normalize(roles.btw, %q) accepted", in)
+		}
+	}
+	for _, key := range []string{"roles.mian", "roles.main.x", "roles.Main"} {
+		if _, _, err := Normalize(key, "claude:opus"); err == nil || !strings.Contains(err.Error(), "the roles are main, cheap, strong, decisions, btw") {
+			t.Errorf("Normalize(%s) err = %v, want an unknown role error listing the roles", key, err)
+		}
+	}
+	if k, _ := KindOf("roles.cheap"); k != "list" {
+		t.Errorf("roles.cheap kind = %s", k)
+	}
+}
+
+func TestProviderSettingsHoldNoKey(t *testing.T) {
+	t.Parallel()
+	for _, k := range []string{"provider.mygw.key", "provider.mygw.api_key", "provider.mygw.token", "provider.mygw.auth"} {
+		if _, _, err := Normalize(k, "sk-secret"); err == nil || !strings.Contains(err.Error(), "smithy auth set provider-mygw") {
+			t.Errorf("Normalize(%s) = %v, want a refusal pointing at smithy auth", k, err)
+		}
+	}
+	if v, _, err := Normalize("provider.mygw.url", " https://gw.example.com/v1 "); err != nil || v != "https://gw.example.com/v1" {
+		t.Errorf("url = %q %v", v, err)
+	}
+	for _, bad := range []string{"ftp://x", "gw.example.com", "https://user:pw@gw.example.com", "https://user@gw.example.com",
+		"https://gw.example.com/v1?api_key=sk-secret", "https://gw.example.com/v1?", "https://gw.example.com/v1#sk-secret",
+		"http://gw.example.com/v1", "http://10.0.0.5:4000"} {
+		_, _, err := Normalize("provider.mygw.url", bad)
+		if err == nil {
+			t.Errorf("url %q accepted", bad)
+		} else if strings.Contains(err.Error(), "sk-secret") {
+			t.Errorf("the error repeats the secret: %v", err)
+		}
+	}
+	for _, good := range []string{"http://127.0.0.1:4000", "http://localhost:4000/v1", "http://[::1]:4000"} {
+		if _, _, err := Normalize("provider.mygw.url", good); err != nil {
+			t.Errorf("url %q refused: %v", good, err)
+		}
+	}
+	if _, _, err := Normalize("provider.mygw.harness", "codex"); err == nil {
+		t.Error("only claude takes a custom provider")
 	}
 }

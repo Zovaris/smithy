@@ -30,9 +30,12 @@ var harnessSummary = map[string]string{
 	"board":    "built-in tracker: add, list, show, set, claim, sync",
 	"pair":     "one-time code another machine trades for a device token",
 	"servers":  "the daemons this machine talks to: list, add, use, discover",
-	"mcp":      "MCP server (stdio) for driven CLIs: board, ask, secret calls, search",
+	"mcp":      "MCP server (stdio) for driven CLIs: board, memory, ask, secret calls, search",
+	"memory":   "memory every agent shares: list, search, add, edit, forget, approve, export, import",
 	"workflow": "workflows: flows of steps you run: list, show, add, example, run, history, validate",
-	"schedule": "start workflows on a cron, webhook, GitHub event or file change",
+	"cron":     "run a workflow or a prompt on time (weekdays at 7:30, a cron line) or on a webhook, GitHub event or file change",
+	"schedule": "old name of smithy cron (goes away in the next release)",
+	"run":      "run a workflow, a cron template or a one-off prompt now",
 }
 
 var helpDocs = map[string]helpDoc{
@@ -49,8 +52,11 @@ var helpDocs = map[string]helpDoc{
 	"servers":  {groupDaily, []string{"smithy servers", "smithy servers discover", "smithy servers add home http://100.64.0.2:7478 --code ABCD-2345", "smithy servers use home"}, []string{"pair", "chat"}},
 	"pair":     {groupDaily, []string{"smithy pair", "smithy pair list", "smithy pair revoke laptop"}, []string{"servers", "daemon"}},
 	"web":      {groupDaily, []string{"smithy web", "smithy web open"}, []string{"daemon"}},
-	"workflow": {groupDaily, []string{"smithy workflow example", "smithy workflow run repo-health", "smithy workflow history repo-health"}, []string{"schedule", "guard"}},
-	"schedule": {groupDaily, []string{`smithy schedule add nightly --workflow repo-health --cron "0 9 * * 1-5"`, "smithy schedule enable nightly", "smithy schedule list"}, []string{"workflow", "daemon"}},
+	"workflow": {groupDaily, []string{"smithy workflow example", "smithy workflow run repo-health", "smithy workflow history repo-health"}, []string{"cron", "run", "guard"}},
+	"cron":     {groupDaily, []string{`smithy cron add brief --prompt "Sum up my open PRs" --when "weekdays at 7:30"`, `smithy cron add nightly --workflow repo-health --cron "0 9 * * 1-5"`, "smithy cron enable nightly", "smithy cron list"}, []string{"workflow", "run", "daemon"}},
+	"schedule": {groupDaily, []string{"smithy schedule list"}, []string{"cron"}},
+	"run":      {groupDaily, []string{"smithy run repo-health", `smithy run "Sum up my open PRs"`, `smithy run "Sum up my open PRs" --save pr-sum`, "smithy run briefing"}, []string{"workflow", "cron"}},
+	"memory":   {groupDaily, []string{"smithy memory list", `smithy memory add "Use Postgres for new services" --tags "database db"`, "smithy memory approve 12", "smithy memory export"}, []string{"mcp", "board"}},
 	"board":    {groupDaily, []string{`smithy board add "Fix login" --priority 1`, "smithy board list --state todo", "smithy board show B-1"}, []string{"auto", "tasks"}},
 	"bench":    {groupMaint, []string{"smithy bench list", "smithy bench run --agent claude --skills v0.22.0", "smithy bench run --agent codex --task bug-sum-last"}, []string{"agent", "receipt"}},
 	"report":   {groupDaily, []string{"smithy report week"}, []string{"stats", "decisions"}},

@@ -3,7 +3,11 @@ package config
 import (
 	"fmt"
 	"math"
+	"net"
+	"net/url"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -20,24 +24,90 @@ var enums = map[string][]string{
 	"auto.sandbox":   {"off", "native"},
 	"tend.daemon":    {"off", "watch", "fix"},
 	"notify.style":   {"emoji", "plain"},
+	"auto.merge":     {"manual", "auto"},
 	"ui.theme":       {"steel", "frost", "plum", "moss", "dune", "dusk", "rose"},
 }
 
-var bools = map[string]bool{"auto.paused": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true}
+var bools = map[string]bool{"auto.paused": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true}
 
 var numbers = map[string]bool{"warden.max": true, "warden.stuck_minutes": true, "ask.timeout": true, "agent.timeout": true,
 	"watch.every": true, "watch.max": true, "decide.timeout": true, "auto.max_per_day": true, "auto.every": true, "auto.session_hours": true,
-	"auto.max_cost_per_day": true, "session.goal_max_turns": true, "session.goal_max_cost": true, "session.auto_compact_percent": true}
+	"auto.max_cost_per_day": true, "session.goal_max_turns": true, "session.goal_max_cost": true, "session.auto_compact_percent": true, "schedule.grace": true}
 
 // decimals are read with ParseFloat; the other numbers with Atoi.
 var decimals = map[string]bool{"auto.max_cost_per_day": true, "session.goal_max_cost": true, "watch.every": true, "watch.max": true, "auto.session_hours": true,
 	"warden.stuck_minutes": true, "agent.timeout": true, "ask.timeout": true}
 
 // atLeastOne are whole numbers the code rejects below 1.
-var atLeastOne = map[string]bool{"warden.max": true, "auto.every": true, "session.auto_compact_percent": true}
+var atLeastOne = map[string]bool{"warden.max": true, "auto.every": true, "session.auto_compact_percent": true, "schedule.grace": true}
 
 var lists = map[string]bool{"route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
 	"linear.team": true, "linear.project": true, "linear.states": true}
+
+var (
+	chainEntryRe = regexp.MustCompile(`^(session|api:[A-Za-z0-9._/@+-]{1,160}|acp:[a-z][a-z0-9_-]{0,63}|[a-z][a-z0-9_-]{0,63}(:[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127})?)$`)
+	providerRe   = regexp.MustCompile(`^provider\.([a-z][a-z0-9_-]{0,63})\.(url|harness)$`)
+)
+
+// normalizeChain checks a roles.<role> value: a comma list of <agent>:<model>, <agent> or session
+// (the grammar internal/roles parses).
+// RoleNames are the roles a roles.<name> setting can name, in the order the settings show them.
+var RoleNames = []string{"main", "cheap", "strong", "decisions", "btw"}
+
+func normalizeChain(key, value string) (string, string, error) {
+	if !slices.Contains(RoleNames, strings.TrimPrefix(key, "roles.")) {
+		return "", "", fmt.Errorf("%s: unknown role; the roles are %s", key, strings.Join(RoleNames, ", "))
+	}
+	var parts []string
+	for _, p := range strings.Split(value, ",") {
+		if p = strings.TrimSpace(p); p == "" {
+			continue
+		}
+		if !chainEntryRe.MatchString(p) || strings.HasPrefix(p, "session:") {
+			return "", "", fmt.Errorf("%s: bad entry %q: <agent>:<model>, <agent> or session, comma separated", key, p)
+		}
+		parts = append(parts, p)
+	}
+	return strings.Join(parts, ","), "", nil
+}
+
+// normalizeProvider checks provider.<name>.url and provider.<name>.harness; the provider's key is
+// never a setting: it lives in smithy's auth store.
+func normalizeProvider(key, value string) (string, string, error) {
+	m := providerRe.FindStringSubmatch(key)
+	if m == nil {
+		name := strings.Split(key+"..", ".")[1]
+		return "", "", fmt.Errorf("%s: a provider takes only url and harness settings; its key goes in smithy auth set provider-%s", key, name)
+	}
+	v := strings.TrimSpace(value)
+	if m[2] == "harness" {
+		if v != "claude" {
+			return "", "", fmt.Errorf("%s: only claude takes a custom provider (docs/model-roles.md)", key)
+		}
+		return v, "", nil
+	}
+	u, err := url.Parse(v)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil {
+		return "", "", fmt.Errorf("%s must be an http(s)://host… URL with no user or password in it", key)
+	}
+	if u.RawQuery != "" || u.ForceQuery || strings.Contains(v, "#") {
+		return "", "", fmt.Errorf("%s takes no ?query or #fragment: a key in the URL would show in settings; set it with smithy auth set provider-%s", key, m[1])
+	}
+	if u.Scheme == "http" && !Loopback(u.Hostname()) {
+		return "", "", fmt.Errorf("%s: plain http only on this machine (127.0.0.1, localhost); use https", key)
+	}
+	return v, "", nil
+}
+
+// Loopback reports whether host is this machine (localhost or a loopback IP), the only place a
+// provider may be reached over plain http.
+func Loopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
 
 // KindOf is the input a key takes: bool, enum (with its options), number, list (comma) or text.
 func KindOf(key string) (string, []string) {
@@ -48,7 +118,7 @@ func KindOf(key string) (string, []string) {
 		return "enum", enums[key]
 	case numbers[key]:
 		return "number", nil
-	case lists[key]:
+	case lists[key], strings.HasPrefix(key, "roles."):
 		return "list", nil
 	}
 	return "text", nil

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choice, isDefault, modelRows, toggleSkill, type ModelList, type Ready } from "./setup";
+import { choice, defaultsLine, isDefault, modelRows, toggleSkill, type ModelList, type Ready } from "./setup";
 
 const claude: Ready = { name: "claude", kind: "cli", ready: true, detail: "/bin/claude" };
 const anth: Ready = { name: "api:anthropic", kind: "api", ready: true, detail: "smithy auth" };
@@ -40,6 +40,29 @@ describe("model rows", () => {
     expect(modelRows(null, "mine", "cli")).toEqual([{ id: "mine", label: "Other: mine", hint: "use this name as typed", other: true }]);
   });
   it("shows the price when the source gives one", () => {
-    expect(modelRows(list, "oc/b", "cli")[0].hint).toBe("Beta · $3.00/$15.00 per M");
+    expect(modelRows(list, "oc/b", "cli")[0].hint).toBe("oc/b · $3.00/$15.00 per M");
+  });
+  it("says which model an alias runs and finds it by that id", () => {
+    const claude: ModelList = { agent: "claude", source: "models.dev", fetched: "", models: [{ id: "opus", name: "Opus (latest)", alias: "claude-opus-5-5" }, { id: "claude-opus-5-5", name: "Claude Opus 5.5" }] };
+    expect(modelRows(claude, "", "cli")[1]).toEqual({ id: "opus", label: "Opus (latest)", hint: "alias → claude-opus-5-5" });
+    expect(modelRows(claude, "opus-5-5", "cli").map((r) => r.id)).toEqual(["opus", "claude-opus-5-5", "opus-5-5"]);
+  });
+  it("groups a long list by the provider in its ids", () => {
+    const models = Array.from({ length: 16 }, (_, i) => ({ id: (i < 10 ? "opencode/" : "kodo/") + "m" + i }));
+    const rows = modelRows({ agent: "opencode", source: "", fetched: "", models }, "", "cli");
+    expect(rows[0].group).toBeUndefined();
+    expect(rows[1].group).toBe("opencode");
+    expect(rows[11].group).toBe("kodo");
+    expect(modelRows(list, "", "cli")[1].group).toBeUndefined();
+  });
+  it("labels a model by its display name and keeps the id beside it", () => {
+    expect(modelRows(list, "", "api").map((r) => [r.label, r.hint])).toEqual([["Alpha", "oc/a"], ["Beta", "oc/b · $3.00/$15.00 per M"]]);
+  });
+});
+
+describe("defaults line", () => {
+  it("says the agent, model, effort and project in one row", () => {
+    expect(defaultsLine({ agent: "Claude Code", model: "haiku", effort: "", project: "skills" })).toBe("Claude Code · haiku · default effort · skills");
+    expect(defaultsLine({ agent: "Codex", model: "", effort: "high", project: "" })).toBe("Codex · default model · high effort");
   });
 });

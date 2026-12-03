@@ -525,6 +525,7 @@ func TestRepoFileInWorktreeIsTheMainCheckouts(t *testing.T) {
 }
 
 func TestAskTimeoutDefault(t *testing.T) {
+	t.Parallel()
 	for _, s := range Known {
 		if s.Key == "ask.timeout" {
 			if s.Default != "10" {
@@ -537,6 +538,7 @@ func TestAskTimeoutDefault(t *testing.T) {
 }
 
 func TestAskTimeoutValidated(t *testing.T) {
+	t.Parallel()
 	for _, v := range []string{"0", "10", "2.5"} {
 		if _, _, err := Normalize("ask.timeout", v); err != nil {
 			t.Errorf("%s: %v", v, err)
@@ -550,6 +552,7 @@ func TestAskTimeoutValidated(t *testing.T) {
 }
 
 func TestConnectorSettingsKnown(t *testing.T) {
+	t.Parallel()
 	want := map[string]bool{"connect.slack.channel": true, "connect.discord.channel": true}
 	for _, c := range []string{"telegram", "slack", "discord"} {
 		want["connect."+c+".users"], want["connect."+c+".kinds"] = true, true
@@ -566,6 +569,7 @@ func TestConnectorSettingsKnown(t *testing.T) {
 }
 
 func TestThemeIsAnEnumWithSteelDefault(t *testing.T) {
+	t.Parallel()
 	kind, opts := KindOf("ui.theme")
 	if kind != "enum" || len(opts) == 0 || opts[0] != "steel" || defaultOf("ui.theme") != "steel" {
 		t.Fatalf("ui.theme: %s %v default %q", kind, opts, defaultOf("ui.theme"))

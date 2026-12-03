@@ -3,6 +3,7 @@
 package chat
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,7 @@ func headerTest() chatView {
 }
 
 func TestHeaderIsNameProjectStatePillAndClock(t *testing.T) {
+	t.Parallel()
 	m := headerTest()
 	c := 0.12
 	m = chatStep(m, sev(1, daemon.KindSessionUsage, "s-1", usage.Usage{Input: 1000, Output: 234, CostUSD: &c}))
@@ -49,6 +51,7 @@ func TestHeaderIsNameProjectStatePillAndClock(t *testing.T) {
 }
 
 func TestEachFactShowsOnceAcrossHeaderStatusAndFooter(t *testing.T) {
+	t.Parallel()
 	m := headerTest()
 	c := 0.12
 	m = chatStep(m, sev(1, daemon.KindSessionUsage, "s-1", usage.Usage{Input: 1000, Output: 234, CostUSD: &c}))
@@ -63,6 +66,7 @@ func TestEachFactShowsOnceAcrossHeaderStatusAndFooter(t *testing.T) {
 }
 
 func TestHeaderPillCountsRunningAndBreathesWithoutToolText(t *testing.T) {
+	t.Parallel()
 	m := newChatView(nil, "http://127.0.0.1:7477", kit.NewTheme(false, colorprofile.TrueColor, true))
 	m.width, m.height = 120, 30
 	m.clock = func() time.Time { return time.Date(2026, 11, 25, 9, 7, 0, 0, time.Local) }
@@ -93,6 +97,7 @@ func TestHeaderPillCountsRunningAndBreathesWithoutToolText(t *testing.T) {
 }
 
 func TestHeaderFitsNarrowTerminals(t *testing.T) {
+	t.Parallel()
 	m := headerTest()
 	for _, w := range []int{80, 60, 40, 24} {
 		bar := m.header(w)[0]
@@ -103,6 +108,7 @@ func TestHeaderFitsNarrowTerminals(t *testing.T) {
 }
 
 func TestLoaderIsOneSmallRowWithLiveTokRate(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 100, 30
 	m.current = "s-1"
@@ -127,6 +133,8 @@ func TestClockTicksOncePerMinute(t *testing.T) {
 	if d := untilMinute(at); d != 18*time.Second {
 		t.Fatalf("next tick in %v, want 18s", d)
 	}
+	defer func(f func(time.Duration, func(time.Time) tea.Msg) tea.Cmd) { tick = f }(tick)
+	tick = tea.Tick
 	m := headerTest()
 	if _, cmd := m.Update(clockMsg{}); cmd == nil {
 		t.Fatal("the clock stops after one tick")
@@ -134,6 +142,7 @@ func TestClockTicksOncePerMinute(t *testing.T) {
 }
 
 func TestRunningCountShowsOnlyInTheHeaderPill(t *testing.T) {
+	t.Parallel()
 	m := headerTest()
 	m.setPending([]api.Decision{{ID: "d1", Question: "Commit?", Options: []string{"commit", "not yet"}}})
 	m.sessions = []chatSession{{id: "s-1", state: "running", title: "add a health endpoint"}}
@@ -143,6 +152,7 @@ func TestRunningCountShowsOnlyInTheHeaderPill(t *testing.T) {
 }
 
 func TestChatFramesAreSquare(t *testing.T) {
+	t.Parallel()
 	g := frameGlyphs(true)
 	if got := g.tl + g.tr + g.bl + g.br; got != "┌┐└┘" {
 		t.Fatalf("chat frame corners %q, want square", got)

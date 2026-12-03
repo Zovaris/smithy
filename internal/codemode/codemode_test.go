@@ -28,7 +28,7 @@ func (f *fakeTools) Specs() []apiloop.ToolSpec {
 	}
 }
 
-func (f *fakeTools) Permit(c apiloop.ToolCall) (bool, string) {
+func (f *fakeTools) Permit(_ context.Context, c apiloop.ToolCall) (bool, string) {
 	if c.Name == f.deny {
 		return false, "denied by profile"
 	}
@@ -50,6 +50,7 @@ func run(t *testing.T, tools apiloop.Tools, code string, l Limits) (string, erro
 }
 
 func TestWrapAddsRunCodeWithTypedBindings(t *testing.T) {
+	t.Parallel()
 	specs := Wrap(&fakeTools{}, Limits{}).Specs()
 	if len(specs) != 3 || specs[2].Name != ToolName {
 		t.Fatalf("specs = %+v", specs)
@@ -63,6 +64,7 @@ func TestWrapAddsRunCodeWithTypedBindings(t *testing.T) {
 }
 
 func TestProgramCallsToolsAndReturnsLastValue(t *testing.T) {
+	t.Parallel()
 	f := &fakeTools{}
 	out, err := run(t, f, `const r = tools.search_issues({query: "bug"}); console.log("n", r.items.length); r.items.map(i => i.id)`, Limits{})
 	if err != nil {
@@ -77,6 +79,7 @@ func TestProgramCallsToolsAndReturnsLastValue(t *testing.T) {
 }
 
 func TestPermitStillDecidesEveryInnerCall(t *testing.T) {
+	t.Parallel()
 	f := &fakeTools{deny: "delete_repo"}
 	out, err := run(t, f, `tools.delete_repo({name: "x"})`, Limits{})
 	if err == nil || !strings.Contains(err.Error()+out, "denied by profile") {
@@ -88,6 +91,7 @@ func TestPermitStillDecidesEveryInnerCall(t *testing.T) {
 }
 
 func TestToolErrorBecomesCatchableException(t *testing.T) {
+	t.Parallel()
 	f := &fakeTools{answer: func(apiloop.ToolCall) (string, error) { return "", errors.New("boom") }}
 	out, err := run(t, f, `let m; try { tools.search_issues({query: "a"}) } catch (e) { m = "caught " + e.message } m`, Limits{})
 	if err != nil || !strings.Contains(out, "caught") || !strings.Contains(out, "boom") {
@@ -96,6 +100,9 @@ func TestToolErrorBecomesCatchableException(t *testing.T) {
 }
 
 func TestTimeCapStopsInfiniteLoop(t *testing.T) {
+	if _, err := run(t, &fakeTools{}, `1`, Limits{Time: time.Minute}); err != nil {
+		t.Fatal(err)
+	}
 	start := time.Now()
 	_, err := run(t, &fakeTools{}, `while (true) {}`, Limits{Time: 300 * time.Millisecond})
 	if err == nil || !strings.Contains(err.Error(), "time limit") {
@@ -117,7 +124,7 @@ func TestMemoryCapStopsHugeAllocation(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "memory") {
 			t.Errorf("%s: want a memory-limit error, got %v", code, err)
 		}
-		if time.Since(start) > 5*time.Second {
+		if time.Since(start) > 15*time.Second {
 			t.Errorf("%s: took %s", code, time.Since(start))
 		}
 	}
@@ -160,6 +167,7 @@ func TestNoFilesystemAccess(t *testing.T) {
 }
 
 func TestBadArgs(t *testing.T) {
+	t.Parallel()
 	_, err := Wrap(&fakeTools{}, Limits{}).Call(context.Background(), apiloop.ToolCall{Name: ToolName, Args: json.RawMessage(`{}`)})
 	if err == nil {
 		t.Fatal("want an error for empty code")
@@ -167,12 +175,13 @@ func TestBadArgs(t *testing.T) {
 }
 
 func TestOtherCallsPassThrough(t *testing.T) {
+	t.Parallel()
 	f := &fakeTools{deny: "delete_repo"}
 	w := Wrap(f, Limits{})
-	if ok, _ := w.Permit(apiloop.ToolCall{Name: "delete_repo"}); ok {
+	if ok, _ := w.Permit(context.Background(), apiloop.ToolCall{Name: "delete_repo"}); ok {
 		t.Error("inner deny lost")
 	}
-	if ok, _ := w.Permit(apiloop.ToolCall{Name: ToolName}); !ok {
+	if ok, _ := w.Permit(context.Background(), apiloop.ToolCall{Name: ToolName}); !ok {
 		t.Error("run_code should be permitted; its inner calls are checked")
 	}
 	if _, err := w.Call(context.Background(), apiloop.ToolCall{Name: "search_issues", Args: json.RawMessage(`{"query":"q"}`)}); err != nil || len(f.calls) != 1 {

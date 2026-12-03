@@ -21,6 +21,7 @@ func splashChat() chatView {
 }
 
 func TestSplashIsShortPrecomputedDitherAndFlame(t *testing.T) {
+	t.Parallel()
 	th := kit.NewTheme(true, colorprofile.TrueColor, true)
 	frames := splashFrames(th, 120, 32)
 	if d := time.Duration(len(frames)) * time.Second / kit.Fps; d < 600*time.Millisecond || d > 900*time.Millisecond {
@@ -48,6 +49,7 @@ func TestSplashIsShortPrecomputedDitherAndFlame(t *testing.T) {
 }
 
 func TestSplashPlaysOnOpenThenStops(t *testing.T) {
+	t.Parallel()
 	m := splashChat()
 	m = chatStep(m, tea.WindowSizeMsg{Width: 120, Height: 32})
 	if m.splash == nil {
@@ -75,6 +77,7 @@ func TestSplashPlaysOnOpenThenStops(t *testing.T) {
 }
 
 func TestAnyKeySkipsSplashWithoutTyping(t *testing.T) {
+	t.Parallel()
 	m := splashChat()
 	m = chatStep(m, tea.WindowSizeMsg{Width: 120, Height: 32})
 	m = chatStep(m, tea.KeyPressMsg{Code: 'x', Text: "x"})
@@ -84,6 +87,7 @@ func TestAnyKeySkipsSplashWithoutTyping(t *testing.T) {
 }
 
 func TestSplashSkippedWhenNarrowOrOff(t *testing.T) {
+	t.Parallel()
 	m := splashChat()
 	m = chatStep(m, tea.WindowSizeMsg{Width: 70, Height: 32})
 	if m.splash != nil {
@@ -104,6 +108,7 @@ func TestSplashSkippedWhenNarrowOrOff(t *testing.T) {
 }
 
 func TestSplashWantedOnlyOnAColorTTYWithMotionAndSetting(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		tty               bool
 		noColor, reduce   string
@@ -124,6 +129,7 @@ func TestSplashWantedOnlyOnAColorTTYWithMotionAndSetting(t *testing.T) {
 }
 
 func TestFirstRunWelcomeReplacesTheSplash(t *testing.T) {
+	t.Parallel()
 	m := splashChat()
 	m = chatStep(m, tea.WindowSizeMsg{Width: 120, Height: 32})
 	m.openWelcome()
@@ -133,6 +139,7 @@ func TestFirstRunWelcomeReplacesTheSplash(t *testing.T) {
 }
 
 func TestSplashAndWelcomeShareOneDitherField(t *testing.T) {
+	t.Parallel()
 	if fieldAt(10, 4, 0) != fieldAt(10, 4, 0) || fieldAt(10, 4, 0) == fieldAt(10, 4, 1) {
 		t.Fatal("fieldAt is not a drifting function of the phase")
 	}

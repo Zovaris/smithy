@@ -27,7 +27,20 @@ func (r *demoEmit) Ask(_ context.Context, q string, _ []string) (string, error) 
 	return r.answer, nil
 }
 
+func TestDemoRunnerAnswersSideQuestions(t *testing.T) {
+	r, _ := DemoRunner("claude", "", t.TempDir(), t.TempDir())
+	side, ok := r.(sideAsker)
+	if !ok {
+		t.Fatal("the demo runner cannot answer /btw")
+	}
+	ans, err := side.Side(context.Background(), "what is it doing?", &demoEmit{})
+	if err != nil || !strings.Contains(ans, demoFile) {
+		t.Fatalf("ans=%q err=%v", ans, err)
+	}
+}
+
 func TestDemoRunnerShowsToolsAndAsks(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, demoFile), []byte(demoStub), 0o644)
 	r, err := DemoRunner("claude", "", dir, t.TempDir())
@@ -55,6 +68,7 @@ func TestDemoRunnerShowsToolsAndAsks(t *testing.T) {
 }
 
 func TestDemoFlag(t *testing.T) {
+	t.Parallel()
 	f, rest, err := splitFlags([]string{"--demo", "--port", "0"})
 	if err != nil || !f.demo || len(rest) != 0 {
 		t.Fatalf("flags %+v rest %v err %v", f, rest, err)
@@ -62,6 +76,7 @@ func TestDemoFlag(t *testing.T) {
 }
 
 func TestDemoRunnerLeavesOtherFilesAlone(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mine := "package main\n\nfunc mine() {}\n"
 	os.WriteFile(filepath.Join(dir, demoFile), []byte(mine), 0o644)
@@ -94,6 +109,7 @@ func TestDemoReadyLooksOnlyOnPath(t *testing.T) {
 }
 
 func TestDemoRunnerRefineEndsWithARefinedBlock(t *testing.T) {
+	t.Parallel()
 	r, _ := DemoRunner("claude", "", t.TempDir(), t.TempDir())
 	defer r.Close()
 	e := &demoEmit{}
@@ -104,6 +120,7 @@ func TestDemoRunnerRefineEndsWithARefinedBlock(t *testing.T) {
 }
 
 func TestDemoLinkerLinksAPRAndIssuesWithoutNetwork(t *testing.T) {
+	t.Parallel()
 	k := DemoLinker()
 	l := k.collect("s-1", t.TempDir(), nil, nil, []string{"fix the health check"})
 	if len(l.PRs) != 1 || l.PRs[0].Number != 42 || len(l.Issues) != 2 || l.Issues[0].ID != "TK-112" || l.Issues[1].ID != "#12" || l.Error != "" {

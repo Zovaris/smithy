@@ -1,10 +1,16 @@
+import { SectionHeader } from "@zovaris/sephiro/section-header";
+import "@zovaris/sephiro/css/section-header.css";
+import { Select } from "@zovaris/sephiro/select";
+import "@zovaris/sephiro/css/select.css";
 import { useEffect, useState } from "preact/hooks";
 import { issueHint, loadWork, prHint, prTone, type Work as W } from "../lib/links";
 import { loadProjects, projectOf, type ProjectList } from "../lib/projects";
 import { href } from "../lib/router";
+import { watch } from "../lib/live";
 
 // Work is a project's linked work across its sessions on the Agents page: open PRs and linked
-// issues, each with the sessions that link it. The daemon keeps links live; this reads them every 15s.
+// issues, each with the sessions that link it. The daemon keeps links live; this reads them again
+// when the links topic says they changed.
 export function Work() {
   const [pl, setPl] = useState<ProjectList | null>(null);
   const [dir, setDir] = useState("");
@@ -16,20 +22,16 @@ export function Work() {
   useEffect(() => {
     const get = () => loadWork(dir).then((x) => (set(x), setErr("")), (e) => setErr(String((e as Error).message ?? e)));
     get();
-    const i = setInterval(get, 15000);
-    return () => clearInterval(i);
+    return watch("links", get);
   }, [dir]);
   const sess = (ids: string[]) => ids.map((id) => <a class="mono" href={href({ name: "session", id })}> {id}</a>);
   return (
     <div id="work" aria-label="Work">
-      <div class="lbl">Work<span class="sp" />
-        {pl && pl.projects.length > 0 ? (
-          <select aria-label="Project" value={dir} onChange={(e) => setDir((e.target as HTMLSelectElement).value)}>
-            <option value="">All projects</option>
-            {pl.projects.map((p) => <option value={p.dir}>{projectOf(pl, p.dir)}</option>)}
-          </select>
-        ) : <span class="mono">{w ? w.prs.length + " open PRs · " + w.issues.length + " issues" : ""}</span>}
-      </div>
+      <SectionHeader as="h3" title="Work" meta={pl && pl.projects.length > 0 ? undefined : w ? w.prs.length + " open PRs · " + w.issues.length + " issues" : undefined}
+        actions={pl && pl.projects.length > 0 ? (
+          <Select size="sm" ariaLabel="Project" value={dir} onValueChange={setDir}
+            options={[{ value: "", label: "All projects" }, ...pl.projects.map((p) => ({ value: p.dir, label: projectOf(pl, p.dir) }))]} />
+        ) : undefined} />
       <div class="card">
         {err && <p class="hint err">{err}</p>}
         {w && !w.prs.length && !w.issues.length && <p class="hint">No open PR or linked issue yet. Sessions link the PRs they open and the issues named in their branch, PRs or prompts, or with <code>/links TK-123</code>.</p>}
@@ -41,7 +43,7 @@ export function Work() {
               <span class="sp" />
               <span class={"st " + prTone(p)}>{p.checks || p.state.toLowerCase()}</span>
             </div>
-            <span class="t3" style="font-size:12px">{prHint(p)} ·{sess(p.sessions)}</span>
+            <span class="t3 small">{prHint(p)} ·{sess(p.sessions)}</span>
           </div>
         ))}
         {w?.issues.map((i) => (
@@ -50,7 +52,7 @@ export function Work() {
               <a class="tt1 mono" href={i.url} target="_blank" rel="noreferrer">{i.id}</a>
               <span class="t3">{i.title}</span>
             </div>
-            <span class="t3" style="font-size:12px">{issueHint(i)} ·{sess(i.sessions)}</span>
+            <span class="t3 small">{issueHint(i)} ·{sess(i.sessions)}</span>
           </div>
         ))}
       </div>

@@ -1,19 +1,19 @@
-   ◆ smithy dev                                  agents 3   ? waiting on you   | 1 running  09:07   
+   ◆ smithy dev                                sessions 3   ? waiting on you   | 1 running  09:07   
 
      
      new session
                                                                                               
-        › Agents · 1 running · 3 sessions                                                esc  
+        › Sessions · 1 running · 3 sessions · 1 of 3                                     esc  
    ┃ A                                                                                        .0s
    │     This project                                                                         
    ✓ ▪▌  ✓  › TK-6  TK-6 · turn                                                         done     
    │     ▪  TK-29  TK-29 · running                                                       now  
    │ P   ✗  TES-9  TES-9 · failed                                                     failed  of
    │ a                                                                                        
-   │     Waiting on you  1                                                                    
-   ✓ ▪   ?  Merge #142 into release/v0.17?  merge · later                                     .5s
-   │                                                                                          
-   │ D  ↑↓ move   enter open   s stop   x archive   v archived   n new   a all   tab close    
+   │    ↑↓ move   / search   f status   g agent   x archive   v archived   a all   enter open…
+   ✓ ▪ 1 command  ▪ 1 edit  ▪ 2 reads                                                        4.5s
+   │ 
+   │ Done: a Pi limit now marks the account limited until its reset.
    │ 
 
 
@@ -27,6 +27,6 @@
    ┃ 
    ┃ Ask, or / for commands                  
    ┃ 
-   ┃                                                                                             
+   ┃                                                                                            
 
    enter send   shift+enter newline   ctrl+o mode   tab agents          minimal   ctrl+k palette    

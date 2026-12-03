@@ -11,6 +11,7 @@ import (
 )
 
 func TestModelSpaceCompletesTheAgentsModels(t *testing.T) {
+	t.Parallel()
 	_, m := noSessionScene()
 	m = typeIn(m, "/model")
 	n, cmd := m.Update(ckey(" "))
@@ -36,6 +37,7 @@ func paletteScene(t *testing.T) (*fakeSettings, chatView) {
 }
 
 func TestPaletteFindsSettingsByKeyAndLabel(t *testing.T) {
+	t.Parallel()
 	_, m := paletteScene(t)
 	m = typeIn(m, "sett")
 	if len(m.palItems()) < 3 {
@@ -49,6 +51,7 @@ func TestPaletteFindsSettingsByKeyAndLabel(t *testing.T) {
 }
 
 func TestPaletteSettingCyclesWithLeftRight(t *testing.T) {
+	t.Parallel()
 	fs, m := paletteScene(t)
 	m.pal.query = "chat.mode"
 	before := m.mode
@@ -78,6 +81,7 @@ func TestPaletteSettingCyclesWithLeftRight(t *testing.T) {
 }
 
 func TestBareSetOpensTheSettingsList(t *testing.T) {
+	t.Parallel()
 	_, m := noSessionScene()
 	m = typeIn(m, "/set")
 	n, cmd := m.Update(ckey("enter"))
@@ -93,6 +97,7 @@ func TestBareSetOpensTheSettingsList(t *testing.T) {
 }
 
 func TestEscFromANestedViewClosesTheStack(t *testing.T) {
+	t.Parallel()
 	w, _ := workflow.Parse([]byte(workflow.Example))
 	f := &fakeFlows{l: api.WorkflowList{Workflows: []workflow.Info{{Workflow: w, File: "/nowhere/x.json"}}}}
 	m := newChatTest(0)
@@ -114,6 +119,7 @@ func TestEscFromANestedViewClosesTheStack(t *testing.T) {
 }
 
 func TestSlashOnAListGoesToTheInput(t *testing.T) {
+	t.Parallel()
 	w, _ := workflow.Parse([]byte(workflow.Example))
 	f := &fakeFlows{l: api.WorkflowList{Workflows: []workflow.Info{{Workflow: w, File: "/nowhere/x.json"}}}}
 	m := newChatTest(0)
@@ -127,6 +133,7 @@ func TestSlashOnAListGoesToTheInput(t *testing.T) {
 }
 
 func TestGoalMetMarkerIsHidden(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 120, 30
 	m.push(chatMsg{who: "agent", text: "all tests pass\nGOAL MET: go test ./... ok"})
@@ -137,6 +144,7 @@ func TestGoalMetMarkerIsHidden(t *testing.T) {
 }
 
 func TestStatusLineNamesEventsInWords(t *testing.T) {
+	t.Parallel()
 	cases := map[string][2]string{
 		"workflow_run": {`{"workflow":"repo-health","status":"running","trigger":"tui"}`, "workflow repo-health running"},
 		"event":        {`{"kind":"ci","item":"TK-1","detail":"red"}`, "TK-1 · ci red"},

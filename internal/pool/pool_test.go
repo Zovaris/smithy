@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Zovaris/smithy/internal/events"
+	"github.com/Zovaris/smithy/internal/usage"
 )
 
 func home(t *testing.T) string {
@@ -84,6 +87,7 @@ func TestAddRejectsUnknownHarnessAndDuplicates(t *testing.T) {
 }
 
 func TestReset(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
 	for text, want := range map[string]time.Time{
 		"You've hit your limit · resets 3pm (UTC)":                         time.Date(2026, 11, 23, 15, 0, 0, 0, time.UTC),
@@ -109,6 +113,7 @@ func TestReset(t *testing.T) {
 }
 
 func TestDetectOnlyCountsErrorResults(t *testing.T) {
+	t.Parallel()
 	d := t.TempDir()
 	log := filepath.Join(d, "l")
 	now := time.Now()
@@ -130,6 +135,7 @@ func TestDetectOnlyCountsErrorResults(t *testing.T) {
 }
 
 func TestDetectIgnoresRateLimitInATestLog(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "l")
 	now := time.Now()
 	os.WriteFile(log, []byte("--- FAIL: TestRetry (0.01s)\n    client_test.go:40: got error rate_limit, want nil\nFAIL\nexit status 1\n"), 0o600)
@@ -227,7 +233,7 @@ func TestEveryHarnessLogsInWithItsOwnDir(t *testing.T) {
 		"opencode": {"opencode", "XDG_DATA_HOME"},
 		"copilot":  {"copilot", "COPILOT_HOME"},
 		"grok":     {"grok", "GROK_HOME"},
-		"cursor":   {"agent", "CURSOR_CONFIG_DIR"},
+		"cursor":   {"cursor-agent", "CURSOR_CONFIG_DIR"},
 		"pi":       {"pi", "PI_CODING_AGENT_DIR"},
 		"dsh":      {"dsh", "DSH_HOME"},
 	}
@@ -258,6 +264,7 @@ func TestEveryHarnessLogsInWithItsOwnDir(t *testing.T) {
 // The texts below are copied from each CLI's source, at the commits named, so a reworded message
 // shows up here as a failing fixture rather than as accounts that never rotate.
 func TestDetectOpenCodePi(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "l")
 	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
 	cases := []struct {
@@ -333,5 +340,36 @@ func TestPreferredIsTheFirstOrderedHarnessWithAnAccount(t *testing.T) {
 	}
 	if h := Preferred(nil); h != "" {
 		t.Fatalf("preferred with no order = %q", h)
+	}
+}
+
+func TestRowsCountRunsWithoutUsageEvents(t *testing.T) {
+	home(t)
+	Add("oc", "opencode", "")
+	Add("cl", "claude", "")
+	cost := 0.5
+	for _, e := range []events.Event{
+		{Kind: "run", Account: "oc", Agent: "opencode"},
+		{Kind: "run", Account: "oc", Agent: "opencode"},
+		{Kind: "run", Account: "cl", Agent: "claude"},
+		{Kind: "usage", Account: "cl", Agent: "claude", Usage: &usage.Usage{CostUSD: &cost}},
+	} {
+		if err := events.Append(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rs, err := Rows(time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Row{}
+	for _, r := range rs {
+		got[r.Name] = r
+	}
+	if got["oc"].Runs != 2 || got["oc"].Cost != nil {
+		t.Fatalf("opencode row = %+v", got["oc"])
+	}
+	if got["cl"].Runs != 1 || got["cl"].Cost == nil || *got["cl"].Cost != 0.5 {
+		t.Fatalf("claude row = %+v", got["cl"])
 	}
 }

@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestBareNeedsTerminal(t *testing.T) {
+	t.Parallel()
 	called := false
 	open := func() int { called = true; return 0 }
 	if code := bare(open, false); code != 2 || called {

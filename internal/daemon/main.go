@@ -46,6 +46,9 @@ API (every request needs "Authorization: Bearer <~/.smithy/daemon.token>", or th
 serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   GET  /v1/state                 pid, last seq, pending decisions, the loop's heartbeat
   GET  /v1/events?since=<seq>    SSE of every event after seq; resumes with Last-Event-ID
+  GET  /v1/live                  WebSocket live channel (ADR 0018): topic "events" = /v1/events; ?token= for browsers
+  POST /v1/hooks/github, /v1/hooks/linear   signed webhooks (secrets github_webhook, linear_webhook) published to gh/<repo>, linear/<team>
+  GET  /v1/metrics               requests per route and live channel counters since start (this machine's token)
   POST /v1/decisions             {"id","answer"}: the first answer wins (200); later ones get
                                  the recorded outcome (409)
   GET  /v1/guard                 the command and fetch guard lists and the suggested fetch allowlist
@@ -53,10 +56,16 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   POST /v1/sessions              {"agent","dir","message"}: start a session (agent: a CLI name,
                                  acp:<cli> or api:<provider>/<model>; "" the last used); 201
   GET  /v1/sessions              every session with status working, needs_you, done or failed;
-                                 ?dir= keeps the ones started in that folder or below
+                                 ?dir= keeps the ones started in that folder or below;
+                                 ?limit=&cursor=&status=&agent=&project=&q= pages them (max 500),
+                                 with next_cursor and total; status=archived lists archived ones
   POST /v1/sessions/{id}/messages  {"text"}: the next user message (queued behind a turn); 202
   POST /v1/sessions/{id}/stop    cancel the turn; a later message goes on with the history
   POST /v1/sessions/{id}/compact summarize earlier context between turns; 202
+  POST /v1/sessions/{id}/btw     {"question","wait","thread"}: a side question btw.model answers
+                                 from a snapshot after the thread's earlier {"question","answer"}
+                                 turns, with no tools and outside the transcript; the answer
+                                 goes to the live topic btw (and the reply with wait); 202 or 200
   PUT  /v1/sessions/{id}/goal    {"goal"}: pin a goal ("" clears); each turn carries it and the
                                  daemon sends the next turn until GOAL MET/BLOCKED or a cap
   PUT  /v1/sessions/{id}/archive {"archived"}: hide it from session lists, or bring it back
@@ -170,7 +179,7 @@ func Main(args []string, view auto.View) int {
 		fmt.Println(i.PID, i.URL())
 		return 0
 	}
-	return foreground(runOpts{name: "smithy daemon", port: f.port, args: rest, view: view, idle: f.idle, writeInfo: true, demo: f.demo})
+	return foreground(context.Background(), runOpts{name: "smithy daemon", port: f.port, args: rest, view: view, idle: f.idle, writeInfo: true, demo: f.demo})
 }
 
 // ConfigIdle is daemon.idle_exit (default 30m).
@@ -191,7 +200,7 @@ func ConfigPort() (int, error) {
 // no daemon.json (other clients never find it) and no log lines on stdout. ready gets its
 // address once it listens; the return is serve's exit code.
 func Standalone(ctx context.Context, ready func(Info)) int {
-	return foreground(runOpts{name: "smithy --standalone", port: 0, ctx: ctx, quiet: true, ready: ready})
+	return foreground(ctx, runOpts{name: "smithy --standalone", port: 0, quiet: true, ready: ready})
 }
 
 // ServeOrAttach is `smithy auto serve` in the harness build: it attaches to a running daemon,
@@ -212,7 +221,7 @@ func ServeOrAttach(args []string, view auto.View) int {
 		fmt.Fprintln(os.Stderr, "smithy auto serve: daemon.port takes a port number")
 		return 2
 	}
-	return foreground(runOpts{name: "smithy auto serve", port: port, args: args, view: view, writeInfo: true})
+	return foreground(context.Background(), runOpts{name: "smithy auto serve", port: port, args: args, view: view, writeInfo: true})
 }
 
 type runOpts struct {
@@ -221,7 +230,6 @@ type runOpts struct {
 	args  []string
 	view  auto.View
 	idle  time.Duration // 0: never exit when idle
-	ctx   context.Context
 	quiet bool
 	// writeInfo publishes ~/.smithy/daemon.json so bare smithy, chat and web find this daemon.
 	writeInfo bool
@@ -241,7 +249,7 @@ func waitBounded(wg *sync.WaitGroup, d time.Duration) bool {
 	}
 }
 
-func foreground(o runOpts) int {
+func foreground(ctx context.Context, o runOpts) int {
 	name, port := o.name, o.port
 	st, err := store.Open(store.DefaultPath())
 	if err != nil {
@@ -262,6 +270,7 @@ func foreground(o runOpts) int {
 	api.Version = Version
 	SweepPastes(PasteRoot(), 24*time.Hour)
 	defer api.ClosePastes()
+	defer api.StopJobs()
 	if o.demo {
 		api.Runners = DemoRunner
 		api.Ready = DemoReady
@@ -286,16 +295,21 @@ func foreground(o runOpts) int {
 	})
 	api.Tend = NewTender()
 	api.Tend.Sources = func() []TendRef { return mergeRefs(TendSources(), api.SessionTendRefs()) }
+	api.Tend.Slow = func() bool { return api.HooksLive("github") }
+	api.Tend.OnTick = api.tendChanged
 	spawn(func() { api.Tend.Run(tctx, 2*time.Minute) })
 	if api.Links == nil {
 		api.Links = NewLinker()
 	}
+	api.Links.Slow = func() bool { return api.HooksLive("github") && (api.HooksLive("linear") || !linearConfigured()) }
 	spawn(func() { api.Links.Run(tctx, api, 15*time.Second) })
+	spawn(func() { api.WatchServers(tctx, 30*time.Second) })
 	if !o.demo {
 		api.Changes = NewChanges()
 		spawn(func() { api.Changes.Run(tctx, api, 20*time.Second) })
 	}
-	api.Workflows = api.NewWorkflows(workflow.Store{Dir: workflow.Home()})
+	api.Workflows = api.NewWorkflows(workflow.Store{Dir: workflow.Home(), Grace: scheduleGrace()})
+	api.Workflows.Missed(time.Now())
 	spawn(func() { api.Workflows.Loop(tctx) })
 	conns, cerr := connect.FromConfig()
 	if cerr != nil {
@@ -310,14 +324,9 @@ func foreground(o runOpts) int {
 		spawn(func() { RunReport(tctx, hub, time.Hour) })
 		spawn(func() { hub.Run(tctx) })
 	}
-	parent := o.ctx
-	if parent == nil {
-		parent = context.Background()
-	}
-	life, quit := context.WithCancel(parent)
+	life, quit := context.WithCancel(ctx)
 	defer quit()
 	h := auto.Hooks{
-		Ctx:   life,
 		Quiet: o.quiet,
 		Tap:   func(l string) { _, _ = api.Append("log", "", map[string]string{"line": l}) },
 		Started: func(sv *auto.Server) (func(), error) {
@@ -330,7 +339,9 @@ func foreground(o runOpts) int {
 			}
 			api.ServeState = func() any { return sv.Heartbeat() }
 			hs := &http.Server{Handler: api.Handler(), ReadHeaderTimeout: 10 * time.Second}
+			hs.RegisterOnShutdown(api.Hub().Close)
 			go func() { _ = hs.Serve(ln) }()
+			go api.ForwardGitHub(api.Ctx, port)
 			var rs *http.Server
 			if addr := config.Get("daemon.listen", ""); addr != "" && o.writeInfo {
 				if err := CheckRemoteListen(addr); err != nil {
@@ -355,7 +366,10 @@ func foreground(o runOpts) int {
 			}
 			_, _ = api.Append("daemon_up", "", map[string]any{"pid": info.PID, "addr": info.Addr})
 			if o.idle > 0 {
-				busy := func() bool { hb := sv.Heartbeat(); return hb.SessionRunning() || api.WorkflowsScheduled() }
+				busy := func() bool {
+					hb := sv.Heartbeat()
+					return hb.SessionRunning() || api.WorkflowsScheduled() || api.JobsRunning()
+				}
 				go api.WatchIdle(life, o.idle, 15*time.Second, busy, func() {
 					_, _ = api.Append("log", "", map[string]string{"line": fmt.Sprintf("daemon: idle for %s with no clients and no running work; exiting", o.idle)})
 					quit()
@@ -381,7 +395,7 @@ func foreground(o runOpts) int {
 			}, nil
 		},
 	}
-	return auto.ServeMainHooks(name, o.args, o.view, h)
+	return auto.ServeMainHooks(life, name, o.args, o.view, h)
 }
 
 // StartBackground starts `smithy daemon` detached (log in ~/.smithy/daemon.log) and returns its
@@ -448,21 +462,8 @@ func attach(i *Info) int {
 }
 
 func lastSeq(ctx context.Context, base, tok string) (int64, error) {
-	r, _ := http.NewRequestWithContext(ctx, "GET", base+"/v1/state", nil)
-	r.Header.Set("Authorization", "Bearer "+tok)
-	res, err := http.DefaultClient.Do(r)
-	if err != nil {
-		return 0, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != 200 {
-		return 0, fmt.Errorf("daemon state: %s", res.Status)
-	}
-	var st State
-	if err := json.NewDecoder(res.Body).Decode(&st); err != nil {
-		return 0, err
-	}
-	return st.LastSeq, nil
+	st, err := (&Client{Base: base, Token: tok}).State(ctx)
+	return st.LastSeq, err
 }
 
 func follow(ctx context.Context, base, tok string, since int64, w io.Writer) error {

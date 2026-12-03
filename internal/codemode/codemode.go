@@ -63,11 +63,11 @@ func (w *wrapped) Specs() []apiloop.ToolSpec {
 	})
 }
 
-func (w *wrapped) Permit(c apiloop.ToolCall) (bool, string) {
+func (w *wrapped) Permit(ctx context.Context, c apiloop.ToolCall) (bool, string) {
 	if c.Name == ToolName {
 		return true, ""
 	}
-	return w.inner.Permit(c)
+	return w.inner.Permit(ctx, c)
 }
 
 func (w *wrapped) Call(ctx context.Context, c apiloop.ToolCall) (string, error) {
@@ -220,7 +220,7 @@ func (w *wrapped) exec(ctx context.Context, code string) (out string, err error)
 			return nil, fmt.Errorf("unknown tool %q", c.Name)
 		}
 		sink := apiloop.SinkFrom(ctx)
-		if ok, why := w.inner.Permit(c); !ok {
+		if ok, why := w.inner.Permit(ctx, c); !ok {
 			if sink != nil {
 				sink.Permission(c, false, why)
 			}
@@ -294,7 +294,7 @@ func sandbox(ctx context.Context, l Limits, logs *bytes.Buffer) (*qjs.Runtime, f
 	})
 	if err != nil {
 		done()
-		return nil, nil, fmt.Errorf("code mode: %w", err)
+		return nil, nil, limitErr(ctx, err)
 	}
 	return rt, done, nil
 }

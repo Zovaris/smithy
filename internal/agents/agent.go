@@ -4,6 +4,8 @@
 package agents
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
@@ -11,6 +13,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,12 +28,15 @@ import (
 	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/pool"
+	"github.com/Zovaris/smithy/internal/roles"
 	"github.com/Zovaris/smithy/internal/usage"
 )
 
 const agentUsage = `Harness-agnostic agent runner: runs one headless coding agent on a prompt file.
   smithy agent [--bg] [--cwd <dir>] [--log <file>] [--model <m>] [--effort low|medium] [--timeout <min>]
-               [--readonly] [--profile auto] [--backend cli|api] <prompt-file>
+               [--readonly] [--profile auto] [--backend cli|api] [--role <role>] <prompt-file>
+--role main|cheap|strong|decisions|btw runs the role's chain (roles.<role>): the next entry on a
+usage limit, quota or auth error, each fallback said on stderr (docs/model-roles.md).
 Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list below.
   AGENT_CMD   any shell command; gets the prompt on stdin and in $AGENT_PROMPT_FILE, the model
               in $AGENT_MODEL, and $AGENT_READONLY=1 for read-only runs
@@ -45,7 +51,7 @@ Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list be
   grok        grok --always-approve -p (xAI Grok Build; no auto-approve when read-only)
   cursor      agent -p --force (Cursor CLI)
   pi          pi -p (--tools read when read-only)
-  dsh         dsh headless --approval-policy never (DeepSeek Harness; model from its profile)
+  dsh         dsh headless --approval-policy never (DeepSeek Harness; model via a profile patch)
 AGENT_PROTOCOL=acp drives the CLI over the Agent Client Protocol instead: agy acp, copilot --acp,
   grok agent stdio, opencode acp, or an AGENT_CMD that speaks ACP. The prompt goes over the protocol; the answer goes
   to the log; finished tool calls and permission answers become events (tool, permission); usage
@@ -114,6 +120,9 @@ type Options struct {
 	poolSkip                 []string   // accounts already tried (limited) in this run
 	poolStart                string     // the worktree's HEAD before the first attempt ("" when not a git repo)
 	Inject                   *Injection // the run's injection kit (Inject), added before $AGENT_ARGS
+	Role                     string     // the model role (roles.Names) whose chain the run follows (RunRole)
+	Provider                 string     // the custom provider the CLI reaches (provider.<name>.url), "" for its vendor
+	fail                     *string    // set by RunRole: gets the failover reason instead of the failed run's output
 }
 
 // ProfileEnv carries --profile to every smithy agent an agent starts, so workers under an
@@ -174,6 +183,7 @@ func AutoDenied(smithy []string) []string {
 		"Bash(gh extension *)", "Bash(smithy auth *)", "Bash(smithy config set *)", "Bash(smithy config set-model *)", "Bash(curl *)", "Bash(wget *)",
 		// remote-exec and URL options of fetch/push, and file output of any git command
 		"Bash(git * --upload-pack*)", "Bash(git * --receive-pack*)", "Bash(git * --exec*)", "Bash(git * --repo*)", "Bash(git * --output*)",
+		"Bash(git remote add *)", "Bash(git remote set-url *)", "Bash(git remote rename *)",
 		"Bash(git push * http*)", "Bash(git push * git@*)", "Bash(git push * ssh*)", "Bash(git push * file*)", "Bash(git checkout * -- /*)",
 		// every shell redirect and tee: workers write files with Edit/Write, never through the shell
 		"Bash(*>*)", "Bash(* | tee *)", "Bash(*|tee *)",
@@ -189,6 +199,10 @@ func AutoDenied(smithy []string) []string {
 			continue
 		}
 		d = append(d, "Bash("+b+" proxy approve *)", "Bash("+b+" proxy deny *)")
+		// memory writes from the shell would skip the user's approval of user memories (MCP only)
+		for _, c := range []string{"add", "edit", "forget", "approve", "reject", "pin", "unpin", "import", "import-claude"} {
+			d = append(d, "Bash("+b+" memory "+c+" *)", "Bash("+b+" memory "+c+")")
+		}
 		for _, c := range []string{"chat", "attach", "web", "stats", "tui"} {
 			d = append(d, "Bash("+b+" "+c+")", "Bash("+b+" "+c+" *)")
 		}
@@ -243,6 +257,9 @@ func supervisor(o Options, log string) (*exec.Cmd, error) {
 	if o.Profile != "" {
 		a = append(a, "--profile", o.Profile)
 	}
+	if o.Role != "" {
+		a = append(a, "--role", o.Role)
+	}
 	if o.Backend != "" {
 		a = append(a, "--backend", o.Backend)
 	}
@@ -271,6 +288,7 @@ type Spec struct {
 	PromptStdin bool
 	Harness     string
 	ACP         bool
+	Model       string // an ACP run's model, set over the protocol after session/new
 }
 
 // Efforts are the reasoning efforts smithy passes on, lowest first; MaxEffort is the cap.
@@ -406,6 +424,9 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		}
 		a = append(a, "--permission-mode", perm)
 		kit, kitPrompt := takeArg(kit, "--append-system-prompt")
+		if e, p := takeArg(extra, "--append-system-prompt"); p != "" {
+			extra, kitPrompt = e, strings.TrimSpace(p+"\n\n"+kitPrompt)
+		}
 		kit, kitSettings := takeArg(kit, "--settings")
 		if o.Profile == "auto" && !o.ReadOnly {
 			tools, denied, note := AutoTools(o.SmithyBins), AutoDenied(o.SmithyBins), AutoNote
@@ -494,7 +515,7 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		opt("-m")
 		a = append(append(append(a, kit...), extra...), "-p", prompt)
 	case "cursor":
-		a = []string{"agent", "-p", "--force"}
+		a = []string{"cursor-agent", "-p", "--force"}
 		opt("--model")
 		a = append(append(append(a, kit...), extra...), prompt)
 	case "pi":
@@ -505,7 +526,15 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		opt("--model")
 		a = append(append(append(a, kit...), extra...), prompt)
 	case "dsh":
-		a = []string{"dsh", "headless", "--approval-policy", "never"}
+		a = []string{"dsh", "headless"}
+		if o.Model != "" {
+			patch, err := dshModelPatch(o.Model)
+			if err != nil {
+				return Spec{}, err
+			}
+			a = append(a, "--patch", patch)
+		}
+		a = append(a, "--approval-policy", "never")
 		if o.ReadOnly {
 			a = append(a, "--permission-mode", "read-only")
 		}
@@ -515,6 +544,43 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		return Spec{}, ErrNoCLI
 	}
 	return Spec{Argv: withPath(a, path), PromptStdin: stdin, Harness: cli}, nil
+}
+
+var dshModel = regexp.MustCompile(`^[A-Za-z0-9._:@-]+(/[A-Za-z0-9._:@-]+)*$`)
+
+// dshModelPatch writes the dsh patch layer that sets the agent's default model ([provider/]model,
+// provider deepseek-official when none is named), since dsh headless has no model flag, and
+// returns its path.
+func dshModelPatch(model string) (string, error) {
+	if !dshModel.MatchString(model) {
+		return "", fmt.Errorf("smithy agent: dsh model %q: want [provider/]model", model)
+	}
+	provider, id, ok := strings.Cut(model, "/")
+	if !ok {
+		provider, id = "deepseek-official", model
+	}
+	body := "- id: agent-default-model\n  config:\n    provider: " + provider + "\n    model: " + id + "\n"
+	sum := sha256.Sum256([]byte(body))
+	f := filepath.Join(os.TempDir(), "smithy-dsh-model-"+hex.EncodeToString(sum[:6])+".yml")
+	if b, err := os.ReadFile(f); err == nil && string(b) == body {
+		return f, nil
+	}
+	tmp, err := os.CreateTemp(os.TempDir(), "smithy-dsh-model-*.tmp")
+	if err != nil {
+		return "", err
+	}
+	_, err = tmp.WriteString(body)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), f)
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
+		return "", err
+	}
+	return f, nil
 }
 
 // ACPCLIs are the CLIs smithy can drive over the Agent Client Protocol, with their ACP command.
@@ -542,7 +608,7 @@ func buildACP(cli string, o Options, path string, extra []string, getenv func(st
 	}
 	a := slices.Clone(base)
 	a = append(a, extra...)
-	return Spec{Argv: withPath(a, path), Harness: cli, ACP: true}, nil
+	return Spec{Argv: withPath(a, path), Harness: cli, ACP: true, Model: o.Model}, nil
 }
 
 func hasArg(a []string, flag string) bool {
@@ -597,7 +663,7 @@ func withPath(a []string, path string) []string {
 // Env is the worker's environment: base without the parent harness's variables, with
 // WARDEN_HARNESS and the AGENT_* run variables set.
 func Env(base []string, s Spec, o Options) []string {
-	drop := map[string]bool{ProfileEnv: true, sandbox.SandboxRoleEnv: true, WorkerEnv: true, "WARDEN_HARNESS": true, "AGENT_PROMPT_FILE": true, "AGENT_MODEL": true, "AGENT_READONLY": true, "AGENT_EFFORT": true}
+	drop := map[string]bool{roles.ProviderEnv: true, ProfileEnv: true, sandbox.SandboxRoleEnv: true, WorkerEnv: true, "WARDEN_HARNESS": true, "AGENT_PROMPT_FILE": true, "AGENT_MODEL": true, "AGENT_READONLY": true, "AGENT_EFFORT": true}
 	if len(o.PoolEnv) > 0 {
 		for _, k := range PoolDropEnv {
 			drop[k] = true
@@ -713,6 +779,10 @@ func Run(o Options) int {
 		o.AddDirs = AutoDirs(o.SmithyBins)
 	}
 	gitDir := ""
+	roleStart := ""
+	if o.fail != nil && !o.ReadOnly {
+		roleStart = head(ghx.Exec{}, o.Cwd)
+	}
 	ph := PoolHarness(cli)
 	var acct pool.Account
 	switch {
@@ -729,7 +799,7 @@ func Run(o Options) int {
 			return rc
 		}
 		if len(o.poolSkip) == 0 {
-			o.poolStart = head(o.Cwd)
+			o.poolStart = head(ghx.Exec{}, o.Cwd)
 		}
 		if cli == "pool" && acct.Name != "" {
 			cli = acct.Harness
@@ -788,6 +858,17 @@ func Run(o Options) int {
 	}
 	asJSON := jsonResult(s.Argv)
 	env := Env(os.Environ(), s, o)
+	if o.Provider != "" {
+		pe, err := ProviderEnv(o.Provider)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "smithy agent:", err)
+			if o.fail != nil {
+				*o.fail = "auth"
+			}
+			return 1
+		}
+		env = append(env, pe...)
+	}
 	if gocache != "" {
 		env = append(env, "GOCACHE="+gocache)
 	}
@@ -869,17 +950,22 @@ func Run(o Options) int {
 	}
 	var rc int
 	if s.ACP {
-		rc = runACP(cmd, o, prompt, out)
+		ao := o
+		ao.Model = s.Model
+		rc = runACP(cmd, ao, prompt, out)
 	} else {
 		rc = wait(cmd, o.Timeout, out)
 	}
 	out.Close()
+	if acct.Name != "" {
+		_ = events.Append(events.Event{Kind: "run", Account: acct.Name, Agent: Kind(cli), Model: o.Model})
+	}
 	hit := acct.Name != "" && limited(acct, out.Name(), Kind(cli), rc)
 	if asJSON {
 		finish(out.Name(), o.Log != "", events.Event{Account: o.Account, Agent: Kind(cli), Model: o.Model})
 	}
 	if hit {
-		if len(o.poolSkip) == 0 && (o.ReadOnly || untouched(o.Cwd, o.poolStart)) {
+		if len(o.poolSkip) == 0 && (o.ReadOnly || untouched(ghx.Exec{}, o.Cwd, o.poolStart)) {
 			if o.Log == "" {
 				os.Remove(out.Name())
 			}
@@ -889,6 +975,19 @@ func Run(o Options) int {
 		}
 		blockCard(o, acct.Name)
 		rc = ExitLimited
+	}
+	if o.fail != nil && rc != 0 {
+		why, ok := roles.Failover(Kind(cli), out.Name(), rc)
+		if !ok && rc == ExitLimited {
+			why, ok = "usage limit", true
+		}
+		if ok && (o.ReadOnly || untouched(ghx.Exec{}, o.Cwd, roleStart)) {
+			*o.fail = why
+			if o.Log == "" {
+				os.Remove(out.Name())
+			}
+			return rc
+		}
 	}
 	if b, err := os.ReadFile(out.Name()); err == nil {
 		os.Stdout.Write(b)
@@ -992,6 +1091,12 @@ loop:
 			o.Model = args[1]
 		case "--effort":
 			o.Effort = args[1]
+		case "--role":
+			if !roles.Valid(args[1]) {
+				fmt.Fprintf(os.Stderr, "smithy agent: unknown role %q (known: %s)\n", args[1], strings.Join(roles.Names, ", "))
+				return 2
+			}
+			o.Role = args[1]
 		case "--timeout":
 			o.Timeout = ParseTimeout(args[1])
 		case "--backend":
@@ -1025,6 +1130,10 @@ loop:
 	if o.Effort, capped = ClampEffort(o.Effort); capped {
 		fmt.Fprintf(os.Stderr, "smithy agent: effort %q capped at %s\n", asked, o.Effort)
 	}
+	if o.Role != "" {
+		return RunRole(o)
+	}
+	o.Provider = os.Getenv(roles.ProviderEnv)
 	return Run(o)
 }
 
@@ -1095,8 +1204,8 @@ func AutoDirs(bins []string) []string {
 		}
 	}
 	if wd, err := os.Getwd(); err == nil {
-		if top, err := exec.Command("git", "-C", wd, "rev-parse", "--show-toplevel").Output(); err == nil {
-			add(filepath.Dir(strings.TrimSpace(string(top))))
+		if top, err := ghx.Git(ghx.Exec{}, wd, "rev-parse", "--show-toplevel"); err == nil {
+			add(filepath.Dir(top))
 		}
 	}
 	return out

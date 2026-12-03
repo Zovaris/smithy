@@ -6,7 +6,7 @@ import (
 	"github.com/Zovaris/smithy/internal/report"
 )
 
-func init() {
+func registerReport() {
 	register("report", "weekly report: shipped, failed, time and cost per harness, open decisions", report.Usage, "",
 		func(args []string) int { return report.Main(args, os.Stdout, os.Stderr) })
 	registerSub("report", "week", "")

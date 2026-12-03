@@ -86,6 +86,9 @@ type Server struct {
 	Pair *Pairing
 	// Servers lists the saved servers the web switcher reaches through this daemon; nil: none.
 	Servers func() ([]RemoteServer, error)
+	// JobAfter is how long a `!cmd` runs in place before it moves to the background (negative:
+	// never); 0: the shell.background_after setting.
+	JobAfter time.Duration
 	// ServersFile is servers.json: the web adds and removes servers there, and lists it when Servers is nil.
 	ServersFile string
 
@@ -95,8 +98,7 @@ type Server struct {
 	intakes    map[string]*intakePlan
 	planning   atomic.Bool
 	installing atomic.Bool
-	benchMu    sync.Mutex
-	benchNow   BenchStatus
+	bench      benchRun
 	lastSeq    int64
 	wake       chan struct{}
 	sessions   map[string]*live
@@ -105,7 +107,14 @@ type Server struct {
 	lastModel  string
 	starting   int
 	clients    atomic.Int64 // open event streams
+	live       liveHub
+	hooks      hookState
+	routes     routeCounts
+	jobs       jobs
+	taskRuns   taskRuns
 	seen       atomic.Int64 // unix nanos of the last API request or stream end
+	// Now, when set, replaces the clock for webhook timestamps (tests).
+	Now func() time.Time
 }
 
 // New loads the decisions recorded in st. log may be nil.
@@ -313,6 +322,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/state", sv.state)
 	mux.HandleFunc("GET /v1/events", sv.events)
+	mux.HandleFunc("GET /v1/live", sv.liveSocket)
 	mux.HandleFunc("POST /v1/decisions", sv.decide)
 	mux.HandleFunc("GET /v1/decisions/{id...}", sv.decision)
 	mux.HandleFunc("POST /v1/asks", sv.ask)
@@ -324,6 +334,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/sessions/{id}/messages", sv.sendSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/stop", sv.stopSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/compact", sv.compactSession)
+	mux.HandleFunc("POST /v1/sessions/{id}/btw", sv.btw)
 	mux.HandleFunc("GET /v1/sessions/{id}/context", sv.getSessionContext)
 	mux.HandleFunc("PUT /v1/sessions/{id}/model", sv.setSessionModel)
 	mux.HandleFunc("GET /v1/sessions/{id}/links", sv.getLinks)
@@ -334,6 +345,8 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/bus/send", sv.busSend)
 	mux.HandleFunc("GET /v1/bus/inbox", sv.busInbox)
 	mux.HandleFunc("POST /v1/bus/start", sv.busStart)
+	mux.HandleFunc("POST /v1/bus/task", sv.busTaskRun)
+	mux.HandleFunc("GET /v1/bus/task/{id}", sv.busTaskOutput)
 	mux.HandleFunc("PUT /v1/sessions/{id}/goal", sv.setSessionGoal)
 	mux.HandleFunc("PUT /v1/sessions/{id}/archive", sv.archiveSession)
 	mux.HandleFunc("GET /v1/projects", sv.listProjects)
@@ -359,21 +372,34 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/doctor", sv.doctor)
 	mux.HandleFunc("GET /v1/usage", sv.tokenUsage)
 	mux.HandleFunc("GET /v1/usage/life", sv.lifeUsage)
+	mux.HandleFunc("GET /v1/usage/budget", sv.budget)
 	mux.HandleFunc("GET /v1/tend", sv.tendView)
 	mux.HandleFunc("GET /v1/workflows", sv.listWorkflows)
 	mux.HandleFunc("GET /v1/workflows/{name}", sv.getWorkflow)
 	mux.HandleFunc("PUT /v1/workflows/{name}", sv.saveWorkflow)
 	mux.HandleFunc("POST /v1/workflows/validate", sv.validateWorkflow)
+	mux.HandleFunc("POST /v1/workflows/examples", sv.workflowExamples)
 	mux.HandleFunc("POST /v1/workflows/{name}/run", sv.runWorkflow)
 	mux.HandleFunc("GET /v1/schedules", sv.listSchedules)
 	mux.HandleFunc("POST /v1/schedules", sv.addSchedule)
 	mux.HandleFunc("GET /v1/schedules/{name}", sv.getSchedule)
 	mux.HandleFunc("DELETE /v1/schedules/{name}", sv.removeSchedule)
 	mux.HandleFunc("POST /v1/schedules/{name}/{op}", sv.setSchedule)
+	mux.HandleFunc("GET /v1/cron", sv.listCron)
+	mux.HandleFunc("POST /v1/run", sv.runNow)
+	mux.HandleFunc("PUT /v1/cron/{name}", sv.saveCron)
+	mux.HandleFunc("POST /v1/cron/{name}/run", sv.runCron)
 	mux.HandleFunc("GET /v1/bench/compare", sv.benchCompare)
 	mux.HandleFunc("POST /v1/bench/run", sv.benchStart)
 	mux.HandleFunc("GET /v1/bench/status", sv.benchStatus)
 	mux.HandleFunc("GET /v1/tasks", sv.listTasks)
+	mux.HandleFunc("GET /v1/memory", sv.listMemory)
+	mux.HandleFunc("POST /v1/memory", sv.addMemory)
+	mux.HandleFunc("GET /v1/memory/export", sv.exportMemory)
+	mux.HandleFunc("POST /v1/memory/import", sv.importMemory)
+	mux.HandleFunc("PUT /v1/memory/{id}", sv.editMemory)
+	mux.HandleFunc("DELETE /v1/memory/{id}", sv.forgetMemory)
+	mux.HandleFunc("POST /v1/memory/{id}/{op}", sv.decideMemory)
 	mux.HandleFunc("PUT /v1/tasks/status", sv.moveTask)
 	return mux
 }
@@ -385,6 +411,10 @@ func (sv *Server) public(w http.ResponseWriter, r *http.Request) bool {
 		writeJSON(w, 200, map[string]any{"smithy": true, "version": sv.Version})
 	case r.Method == "POST" && r.URL.Path == "/v1/pair":
 		sv.redeem(w, r)
+	case r.Method == "POST" && r.URL.Path == "/v1/hooks/github":
+		sv.githubHook(w, r)
+	case r.Method == "POST" && r.URL.Path == "/v1/hooks/linear":
+		sv.linearHook(w, r)
 	case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/v1/hooks/schedules/"):
 		sv.scheduleHook(w, r, strings.TrimPrefix(r.URL.Path, "/v1/hooks/schedules/"))
 	default:
@@ -397,10 +427,15 @@ func (sv *Server) public(w http.ResponseWriter, r *http.Request) bool {
 func (sv *Server) Handler() http.Handler {
 	mux := sv.apiMux()
 	mux.HandleFunc("POST /v1/pair/code", sv.pairCode)
+	mux.HandleFunc("GET /v1/metrics", sv.metrics)
 	mux.HandleFunc("GET /v1/servers", sv.listServers)
 	mux.HandleFunc("POST /v1/servers", sv.addServer)
 	mux.HandleFunc("DELETE /v1/servers/{name}", sv.removeServer)
 	mux.HandleFunc("POST /v1/sessions/{id}/shell", sv.sessionShell)
+	mux.HandleFunc("GET /v1/jobs", sv.listJobs)
+	mux.HandleFunc("GET /v1/jobs/{id}", sv.getJob)
+	mux.HandleFunc("POST /v1/jobs/{id}/stop", sv.stopJob)
+	mux.HandleFunc("POST /v1/sessions/{id}/suggestion", sv.runSuggestion)
 	mux.HandleFunc("POST /v1/images", sv.saveImage)
 	mux.HandleFunc("/v1/servers/{name}/{rest...}", sv.proxyServer)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -415,6 +450,7 @@ func (sv *Server) Handler() http.Handler {
 		if sv.public(w, r) {
 			return
 		}
+		liveToken(r)
 		who, ok := Authorize(r, sv.token, sv.allow)
 		if !ok {
 			if loopback, _ := hostKind(r); loopback {
@@ -428,7 +464,7 @@ func (sv *Server) Handler() http.Handler {
 		}
 		r.Header.Set("X-Smithy-Who", who)
 		sv.touch()
-		mux.ServeHTTP(w, r)
+		sv.counted(mux, w, r)
 	})
 }
 
@@ -445,6 +481,7 @@ func (sv *Server) RemoteHandler() http.Handler {
 		if sv.public(w, r) {
 			return
 		}
+		liveToken(r)
 		who, ok := sv.device(r)
 		if !ok {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="smithy"`)
@@ -453,7 +490,7 @@ func (sv *Server) RemoteHandler() http.Handler {
 		}
 		r.Header.Set("X-Smithy-Who", who)
 		sv.touch()
-		mux.ServeHTTP(w, r)
+		sv.counted(mux, w, r)
 	})
 }
 

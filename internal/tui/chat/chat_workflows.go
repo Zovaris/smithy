@@ -15,28 +15,32 @@ import (
 	"github.com/Zovaris/smithy/internal/workflow"
 )
 
+type apiRun = api.RunRequest
+
 // workflowAPI is the part of the daemon client /workflows and /schedules use.
 type workflowAPI interface {
 	Workflows(ctx context.Context) (api.WorkflowList, error)
 	Workflow(ctx context.Context, name string) (api.WorkflowDetail, error)
 	RunWorkflow(ctx context.Context, name, via string, inputs map[string]string) error
-	Schedules(ctx context.Context) (api.ScheduleList, error)
+	AddExamples(ctx context.Context) ([]string, error)
 	Schedule(ctx context.Context, name string) (api.ScheduleDetail, error)
 	SetSchedule(ctx context.Context, name string, on bool) (workflow.SchedInfo, error)
+	Cron(ctx context.Context) (api.CronList, error)
+	SaveCron(ctx context.Context, sc workflow.Schedule) (workflow.SchedInfo, error)
+	RunCron(ctx context.Context, name string) error
+	RemoveSchedule(ctx context.Context, name string) error
+	Run(ctx context.Context, req api.RunRequest) (api.RunStarted, error)
 }
 
-// workflowsView is the open /workflows or /schedules (tab switches): the lists and the selection.
+// workflowsView is the open /workflows: the list and the selection (tab goes to /cron).
 type workflowsView struct {
-	sched bool
-	wl    *api.WorkflowList
-	sl    *api.ScheduleList
-	name  string
-	err   string
+	wl   *api.WorkflowList
+	name string
+	err  string
 }
 
 type workflowsMsg struct {
 	wl  api.WorkflowList
-	sl  api.ScheduleList
 	err error
 }
 
@@ -51,22 +55,49 @@ type workflowDetailMsg struct {
 	err error
 }
 
-// openWorkflows is /workflows (or /schedules with sched): the lists in the shared modal.
-func (m chatView) openWorkflows(sched bool) (tea.Model, tea.Cmd) {
+// openWorkflows is /workflows: the list in the shared modal.
+func (m chatView) openWorkflows() (tea.Model, tea.Cmd) {
 	if m.flows == nil {
 		m.system("/workflows needs the daemon")
 		return m, nil
 	}
-	m.overlay, m.flowSt = overlayWorkflows, workflowsView{sched: sched}
+	m.overlay, m.flowSt = overlayWorkflows, workflowsView{}
 	return m, m.loadWorkflows()
 }
 
-// runWorkflowCmd is /run <name> [k=v]...: start a workflow with those inputs.
+// runWorkflowCmd is /run <workflow|template> [k=v]... or /run "<prompt>" [--save <name>]: run it
+// now. A prompt opens a session in this project; --save keeps it as a workflow.
 func (m chatView) runWorkflowCmd(arg string) (tea.Model, tea.Cmd) {
 	f := strings.Fields(arg)
 	if m.flows == nil || len(f) == 0 {
-		m.system("usage: /run <workflow> [input=value]…  (/workflows lists them)")
+		m.system(`usage: /run <workflow|template> [input=value]…  or  /run "<prompt>" [--save <name>]`)
 		return m, nil
+	}
+	if q := strings.TrimSpace(arg); strings.HasPrefix(q, `"`) {
+		end := strings.LastIndex(q, `"`)
+		if end <= 0 {
+			m.system(`usage: /run "<prompt>" [--save <name>]`)
+			return m, nil
+		}
+		req := api.RunRequest{Prompt: q[1:end], Dir: m.dir, Via: "tui"}
+		if rest := strings.Fields(q[end+1:]); len(rest) == 2 && rest[0] == "--save" {
+			req.Save = rest[1]
+		} else if len(rest) > 0 {
+			m.system(`usage: /run "<prompt>" [--save <name>]`)
+			return m, nil
+		}
+		c := m.flows
+		m.status("running the prompt")
+		return m, func() tea.Msg {
+			ctx, cancel := daemonCtx()
+			defer cancel()
+			out, err := c.Run(ctx, req)
+			what, name := "saved and started: /workflows shows it", out.Workflow
+			if out.Session != "" {
+				what, name = "started: /sessions opens it", "session "+out.Session
+			}
+			return workflowDoneMsg{what: what, name: name, err: err}
+		}
 	}
 	in := map[string]string{}
 	for _, kv := range f[1:] {
@@ -74,12 +105,17 @@ func (m chatView) runWorkflowCmd(arg string) (tea.Model, tea.Cmd) {
 			in[k] = v
 		}
 	}
-	api, name := m.flows, f[0]
+	api, name, dir := m.flows, f[0], m.dir
 	m.status("running " + name)
 	return m, func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
-		return workflowDoneMsg{what: "started: /workflows shows it live", name: name, err: api.RunWorkflow(ctx, name, "tui", in)}
+		out, err := api.Run(ctx, apiRun{Workflow: name, Inputs: in, Dir: dir, Via: "tui"})
+		what := "started: /workflows shows it live"
+		if out.Session != "" {
+			what = "started as session " + out.Session
+		}
+		return workflowDoneMsg{what: what, name: name, err: err}
 	}
 }
 
@@ -89,11 +125,7 @@ func (m chatView) loadWorkflows() tea.Cmd {
 		ctx, cancel := daemonCtx()
 		defer cancel()
 		wl, err := api.Workflows(ctx)
-		if err != nil {
-			return workflowsMsg{err: err}
-		}
-		sl, err := api.Schedules(ctx)
-		return workflowsMsg{wl: wl, sl: sl, err: err}
+		return workflowsMsg{wl: wl, err: err}
 	}
 }
 
@@ -102,7 +134,7 @@ func (m chatView) workflowsLoaded(msg workflowsMsg) (tea.Model, tea.Cmd) {
 		m.flowSt.err = msg.err.Error()
 		return m, nil
 	}
-	m.flowSt.wl, m.flowSt.sl, m.flowSt.err = &msg.wl, &msg.sl, ""
+	m.flowSt.wl, m.flowSt.err = &msg.wl, ""
 	if m.flowSel() < 0 {
 		m.flowSt.name = ""
 		if n := m.flowNames(); len(n) > 0 {
@@ -114,12 +146,7 @@ func (m chatView) workflowsLoaded(msg workflowsMsg) (tea.Model, tea.Cmd) {
 
 func (m chatView) flowNames() []string {
 	var out []string
-	switch {
-	case m.flowSt.sched && m.flowSt.sl != nil:
-		for _, s := range m.flowSt.sl.Schedules {
-			out = append(out, s.Name)
-		}
-	case !m.flowSt.sched && m.flowSt.wl != nil:
+	if m.flowSt.wl != nil {
 		for _, w := range m.flowSt.wl.Workflows {
 			out = append(out, w.Name)
 		}
@@ -152,40 +179,15 @@ func (m chatView) workflowsBox(screen []string, w, h int) []string {
 	t := m.th
 	bw, bh := m.boxSize(w, h)
 	st := m.flowSt
-	title := "Workflows " + t.G.Dot + " [workflows] schedules"
-	if st.sched {
-		title = "Schedules " + t.G.Dot + " workflows [schedules]"
-	}
+	title := "Automations"
 	var items []boxItem
 	switch {
 	case st.err != "":
 		items = append(items, boxItem{glyph: t.G.Off, color: t.Err, label: st.err, static: true})
 	case st.wl == nil:
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "reading the workflows…", static: true})
-	case len(m.flowNames()) == 0 && st.sched:
-		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "no schedules yet", hint: `smithy schedule add <name> --workflow <w> --cron "0 9 * * *"`, static: true})
 	case len(m.flowNames()) == 0:
-		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "no workflows yet", hint: "smithy workflow example", static: true})
-	case st.sched:
-		for _, in := range st.sl.Schedules {
-			g, col, key := t.G.Off, t.Muted, "off"
-			switch {
-			case in.Err != "":
-				g, col, key = t.G.Fail, t.Err, "error"
-			case in.Changed:
-				g, col, key = t.G.Wait, t.Warn, "changed"
-			case in.Enabled:
-				g, col, key = t.G.On, t.Ok, "on"
-			}
-			hint := []string{in.Trigger() + " → " + in.Workflow}
-			if in.Next != nil {
-				hint = append(hint, "next "+in.Next.Local().Format("Mon 15:04"))
-			}
-			if in.Last != nil {
-				hint = append(hint, "last "+in.Last.Status)
-			}
-			items = append(items, boxItem{glyph: g, color: col, label: in.Name, hint: strings.Join(hint, " "+t.G.Dot+" "), key: key})
-		}
+		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "no workflows yet", hint: "x: add the examples " + t.G.Dot + " smithy workflow example", static: true})
 	default:
 		for _, in := range st.wl.Workflows {
 			g, col, key := t.G.Off, t.Muted, ""
@@ -196,10 +198,12 @@ func (m chatView) workflowsBox(screen []string, w, h int) []string {
 				g, col, key = t.G.Fail, t.Err, "error"
 			case in.Last != nil && in.Last.Status == workflow.StatusOK:
 				g, col = t.G.Pass, t.Ok
+			case in.Last != nil && in.Last.Status == workflow.StatusSkipped:
+				g, col = t.G.Dot, t.Muted
 			case in.Last != nil:
 				g, col = t.G.Fail, t.Warn
 			}
-			hint := []string{fmt.Sprintf("%d steps", len(in.Steps))}
+			hint := []string{fmt.Sprintf("%d step%s", len(in.Steps), plural(len(in.Steps)))}
 			if len(in.Schedules) > 0 {
 				hint = append(hint, "schedules "+strings.Join(in.Schedules, ", "))
 			}
@@ -210,11 +214,8 @@ func (m chatView) workflowsBox(screen []string, w, h int) []string {
 		}
 	}
 	sel := max(m.flowSel(), 0)
-	foot := "  " + keyHints(t, "↑↓", "move", "r", "run", "enter", "steps · live · history", "e", "edit", "tab", "schedules", "esc", "close")
-	if st.sched {
-		foot = "  " + keyHints(t, "↑↓", "move", "←→", "on/off", "enter", "history", "tab", "workflows", "esc", "close")
-	}
-	return m.overBox(screen, m.floatBox(bw, bh, "", title, items, sel, foot), w)
+	foot := "  " + keyHints(t, "↑↓", "move", "r", "run", "enter", "steps · live · history", "e", "edit", "tab", "next tab", "esc", "close")
+	return m.overBox(screen, m.autoTabs(m.floatBox(bw, bh, "", title, items, sel, foot), autoWorkflows, bw), w)
 }
 
 func (m chatView) workflowsKey(k string) (tea.Model, tea.Cmd) {
@@ -225,12 +226,15 @@ func (m chatView) workflowsKey(k string) (tea.Model, tea.Cmd) {
 	case "esc", "q":
 		m.overlay = overlayNone
 		return m, nil
-	case "tab", "shift+tab":
-		m.flowSt.sched, m.flowSt.name = !m.flowSt.sched, ""
-		if n := m.flowNames(); len(n) > 0 {
-			m.flowSt.name = n[0]
+	case "tab":
+		return m.openScheduled()
+	case "shift+tab":
+		mm, cmd := m.openScheduled()
+		if v, ok := mm.(chatView); ok {
+			v.schedSt.tmpl = true
+			return v, cmd
 		}
-		return m, nil
+		return mm, cmd
 	case "up", "k":
 		if cur > 0 {
 			m.flowSt.name = names[cur-1]
@@ -241,36 +245,22 @@ func (m chatView) workflowsKey(k string) (tea.Model, tea.Cmd) {
 			m.flowSt.name = names[cur+1]
 		}
 		return m, nil
+	case "x":
+		if len(names) > 0 {
+			return m, nil
+		}
+		m.status("adding the example workflows")
+		return m, func() tea.Msg {
+			ctx, cancel := daemonCtx()
+			defer cancel()
+			added, err := api.AddExamples(ctx)
+			return workflowDoneMsg{what: "added", name: strings.Join(added, ", "), err: err}
+		}
 	}
 	if cur < 0 {
 		return m, nil
 	}
 	name := names[cur]
-	if m.flowSt.sched {
-		in := m.flowSt.sl.Schedules[cur]
-		switch k {
-		case "left", "right", "h", "l", "space":
-			on := !in.Enabled
-			return m, func() tea.Msg {
-				ctx, cancel := daemonCtx()
-				defer cancel()
-				_, err := api.SetSchedule(ctx, name, on)
-				what := "disabled"
-				if on {
-					what = "enabled"
-				}
-				return workflowDoneMsg{what: what, name: name, err: err}
-			}
-		case "enter":
-			return m, func() tea.Msg {
-				ctx, cancel := daemonCtx()
-				defer cancel()
-				d, err := api.Schedule(ctx, name)
-				return workflowDetailMsg{sd: &d, err: err}
-			}
-		}
-		return m, nil
-	}
 	in := m.flowSt.wl.Workflows[cur]
 	switch k {
 	case "r":
@@ -345,6 +335,9 @@ func (m chatView) workflowDone(msg workflowDoneMsg) (tea.Model, tea.Cmd) {
 	if m.overlay == overlayWorkflows {
 		return m, m.loadWorkflows()
 	}
+	if m.overlay == overlayScheduled {
+		return m, m.loadCron()
+	}
 	return m, nil
 }
 
@@ -359,6 +352,9 @@ func (m chatView) workflowDetail(msg workflowDetailMsg) (tea.Model, tea.Cmd) {
 	var hist []workflow.Record
 	if sd := msg.sd; sd != nil {
 		title = sd.Info.Name + " · " + sd.Info.Trigger() + " → " + sd.Info.Workflow
+		if sd.Info.Task != nil {
+			title = sd.Info.Name + " · " + sd.Info.Words()
+		}
 		lines = append(lines, "-> "+sd.Info.File)
 		if sd.Hook != "" {
 			lines = append(lines, "webhook\tPOST /v1/hooks/schedules/"+sd.Info.Name+" (smithy schedule hook "+sd.Info.Name+")")
@@ -389,6 +385,9 @@ func (m chatView) workflowDetail(msg workflowDetailMsg) (tea.Model, tea.Cmd) {
 			trig += ":" + r.Schedule
 		}
 		head := fmt.Sprintf("%s %s %s\t%s", r.Started.Local().Format("Jan 2 15:04"), r.Status, trig, r.Ended.Sub(r.Started).Round(time.Second))
+		if r.CostUSD > 0 {
+			head += " · " + workflow.Cost(r.CostUSD)
+		}
 		if r.Error != "" {
 			head += " · " + r.Error
 		}
@@ -396,7 +395,11 @@ func (m chatView) workflowDetail(msg workflowDetailMsg) (tea.Model, tea.Cmd) {
 		lines = append(lines, resultLines(r.Steps, "  ")...)
 	}
 	m.info = infoPanel{title: title, lines: lines, scroll: true}
-	m.overlay, m.infoBack = overlayInfo, overlayWorkflows
+	back := overlayWorkflows
+	if m.overlay == overlayScheduled {
+		back = overlayScheduled
+	}
+	m.overlay, m.infoBack = overlayInfo, back
 	return m, nil
 }
 

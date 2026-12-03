@@ -4,7 +4,6 @@ package chat
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 
@@ -30,6 +29,7 @@ func chatStep(m chatView, msg tea.Msg) chatView {
 }
 
 func TestChatInputPinnedFullscreen(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(3)
 	v := m.View()
 	if !v.AltScreen {
@@ -48,6 +48,7 @@ func TestChatInputPinnedFullscreen(t *testing.T) {
 }
 
 func TestChatEnterAddsUserMessage(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	for _, r := range "hello" {
 		m = chatStep(m, tea.KeyPressMsg{Code: r, Text: string(r)})
@@ -59,6 +60,7 @@ func TestChatEnterAddsUserMessage(t *testing.T) {
 }
 
 func TestChatVirtualizedRendersOnlyVisible(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(10000)
 	m.View()
 	wrapped := 0
@@ -73,6 +75,7 @@ func TestChatVirtualizedRendersOnlyVisible(t *testing.T) {
 }
 
 func TestChatScrollUpAndClampAtTop(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(100)
 	m = chatStep(m, tea.KeyPressMsg{Code: tea.KeyPgUp})
 	if m.offset == 0 || strings.Contains(m.View().Content, "message 99") {
@@ -95,6 +98,7 @@ func TestChatScrollUpAndClampAtTop(t *testing.T) {
 }
 
 func TestChatStreamResumesAfterLastSeq(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m = chatStep(m, api.ClientMsg{Connected: true})
 	m = chatStep(m, ev(1, "log", map[string]string{"line": "cycle started"}))
@@ -116,13 +120,22 @@ func BenchmarkChatView10k(b *testing.B) {
 	}
 }
 
+// TestChatView10kFast checks the transcript is virtualized by the work a frame does, not the
+// time it takes (which depends on machine load): a frame of a 10k-message chat allocates about
+// as much as one of a 100-message chat. BenchmarkChatView10k measures the real time.
 func TestChatView10kFast(t *testing.T) {
-	limit := int64(5_000_000)
-	if os.Getenv("CI") != "" {
-		limit = 25_000_000 // shared runners are noisy; still catches a non-virtualized transcript
+	allocs := func(n int) float64 {
+		m := newChatTest(n)
+		m.width, m.height = 120, 50
+		i := 0
+		return testing.AllocsPerRun(50, func() {
+			m.offset = (i * 7) % (2 * n)
+			i++
+			m.View()
+		})
 	}
-	r := testing.Benchmark(BenchmarkChatView10k)
-	if ns := r.NsPerOp(); ns > limit {
-		t.Fatalf("a frame of a 10k-message chat took %dns, want < %dns", ns, limit)
+	small, big := allocs(100), allocs(10000)
+	if big > 2*small {
+		t.Fatalf("a frame of a 10k-message chat made %.0f allocations, of a 100-message one %.0f: the transcript is not virtualized", big, small)
 	}
 }

@@ -91,6 +91,8 @@ func ckey(s string) tea.KeyPressMsg {
 		return tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl}
 	case "ctrl+o":
 		return tea.KeyPressMsg{Code: 'o', Mod: tea.ModCtrl}
+	case "ctrl+s":
+		return tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl}
 	}
 	r := []rune(s)[0]
 	return tea.KeyPressMsg{Code: r, Text: s}
@@ -118,6 +120,7 @@ func rowOf(t *testing.T, m chatView, s string) int {
 }
 
 func TestChatModesCycleWithCtrlO(t *testing.T) {
+	t.Parallel()
 	m := newChatScene()
 	if m.mode != modeMinimal {
 		t.Fatalf("starts in %v", m.mode)
@@ -147,6 +150,7 @@ func TestChatModesCycleWithCtrlO(t *testing.T) {
 }
 
 func TestChatClickExpandsToolBlock(t *testing.T) {
+	t.Parallel()
 	m := chatStep(newChatScene(), ckey("ctrl+o"))
 	m = chatStep(m, tea.MouseClickMsg{X: 5, Y: rowOf(t, m, "Grep"), Button: tea.MouseLeft})
 	if !strings.Contains(screen(m), "class GoUsageLimitError") || m.input.Focused() {
@@ -163,6 +167,7 @@ func TestChatClickExpandsToolBlock(t *testing.T) {
 }
 
 func TestChatClickMinimalSummaryOpensRun(t *testing.T) {
+	t.Parallel()
 	m := newChatScene()
 	m = chatStep(m, tea.MouseClickMsg{X: 5, Y: rowOf(t, m, "1 command"), Button: tea.MouseLeft})
 	if out := screen(m); !strings.Contains(out, "Bash") {
@@ -171,6 +176,7 @@ func TestChatClickMinimalSummaryOpensRun(t *testing.T) {
 }
 
 func TestChatDecideErrorIsShown(t *testing.T) {
+	t.Parallel()
 	m := newChatScene()
 	m = chatStep(m, chatDecidedMsg{id: "d1", err: fmt.Errorf("daemon decisions: 500")})
 	if len(m.pending) != 1 || !strings.Contains(screen(m), "answer failed: daemon decisions: 500") {
@@ -179,12 +185,16 @@ func TestChatDecideErrorIsShown(t *testing.T) {
 }
 
 func TestChatAgentsOverlay(t *testing.T) {
+	t.Parallel()
 	m := chatStep(newChatScene(), ckey("tab"))
 	out := screen(m)
-	for _, s := range []string{"Agents", "1 running", "▪  TK-29", "✗  TES-9", "Waiting on you", "?  Merge #142"} {
+	for _, s := range []string{"Sessions · ", "1 running", "▪  TK-29", "✗  TES-9"} {
 		if !strings.Contains(out, s) {
 			t.Fatalf("agents overlay missing %q:\n%s", s, out)
 		}
+	}
+	if strings.Contains(out, "Waiting on you") {
+		t.Fatalf("the sessions panel lists decisions; /decisions holds them:\n%s", out)
 	}
 	if m = chatStep(m, ckey("tab")); m.overlay != overlayNone {
 		t.Fatal("tab does not close the overlay")
@@ -196,15 +206,20 @@ func TestChatAgentsOverlay(t *testing.T) {
 }
 
 func TestChatPalette(t *testing.T) {
+	t.Parallel()
 	m := chatStep(newChatScene(), ckey("ctrl+k"))
 	out := screen(m)
-	for _, s := range []string{"Waiting on you", "Actions", "Sessions", "Settings", "Merge #142", "Verbosity: minimal", "TK-29"} {
+	for _, s := range []string{"Waiting on you", "Actions", "Go to", "Sessions", "Merge #142", "Verbosity: minimal", "Decisions"} {
 		if !strings.Contains(out, s) {
 			t.Fatalf("palette missing %q:\n%s", s, out)
 		}
 	}
+	if m.pal.query = "tk-29"; len(m.palItems()) == 0 {
+		t.Fatal("the palette does not find session TK-29")
+	}
+	m.pal.query = ""
 	m = typeIn(m, "verb")
-	if out = screen(m); len(m.palItems()) != 1 || !strings.Contains(out, "Verbosity") || !strings.Contains(out, "1 results") {
+	if out = screen(m); len(m.palItems()) != 1 || !strings.Contains(out, "Verbosity") || !strings.Contains(out, "1 result ") {
 		t.Fatalf("filter:\n%s", out)
 	}
 	m = chatStep(m, ckey("enter"))
@@ -225,6 +240,7 @@ func TestChatPalette(t *testing.T) {
 }
 
 func TestChatSlashCommands(t *testing.T) {
+	t.Parallel()
 	m := newChatScene()
 	m = chatStep(typeIn(m, "/mode verbose"), ckey("enter"))
 	if m.mode != modeVerbose {
@@ -248,6 +264,7 @@ func TestChatSlashCommands(t *testing.T) {
 }
 
 func TestChatModeChangeKeepsVirtualized(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(10000)
 	for i := range 10000 {
 		if i%3 == 0 {
@@ -267,7 +284,23 @@ func TestChatModeChangeKeepsVirtualized(t *testing.T) {
 	}
 }
 
+func TestSessionsPanelTitleCountsSessions(t *testing.T) {
+	m := newChatScene()
+	m = chatStep(m, ckey("tab"))
+	if s := screen(m); !strings.Contains(s, "Sessions · 1 running · 3 sessions") || strings.Contains(s, "Agents ·") {
+		t.Fatalf("panel title:\n%s", s)
+	}
+	m = newChatScene()
+	m.sessions = m.sessions[:1]
+	m.sessions[0].state, m.sessions[0].archived = "running", false
+	m = chatStep(m, ckey("tab"))
+	if s := screen(m); !strings.Contains(s, "Sessions · 1 running · 1 session ") {
+		t.Fatalf("one session is singular:\n%s", s)
+	}
+}
+
 func TestChatGolden(t *testing.T) {
+	t.Parallel()
 	for _, g := range []struct {
 		name string
 		keys []string

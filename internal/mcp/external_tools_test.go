@@ -58,6 +58,7 @@ func TestFilteredExternalToolsRejectDirectCalls(t *testing.T) {
 }
 
 func TestExternalCatalogSupportsHTTPAndSSEPagination(t *testing.T) {
+	t.Parallel()
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var input request
 		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
@@ -91,6 +92,7 @@ func TestExternalCatalogSupportsHTTPAndSSEPagination(t *testing.T) {
 }
 
 func TestFilteredExternalHTTPListsAndDeniesTools(t *testing.T) {
+	t.Parallel()
 	var deniedCalls, allowedCalls int
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var input request

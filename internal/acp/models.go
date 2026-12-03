@@ -27,6 +27,8 @@ type configOption struct {
 	} `json:"options"`
 }
 
+func isModelOption(o configOption) bool { return o.Category == "model" || o.ID == "model" }
+
 type nopSink struct{}
 
 func (nopSink) Text(string)              {}
@@ -50,7 +52,7 @@ func Models(from io.Reader, to io.Writer, cwd string) (ModelList, error) {
 	if err := newClient(from, to, nopSink{}).open(cwd, nil, &sess); err != nil {
 		return out, err
 	}
-	if i := slices.IndexFunc(sess.ConfigOptions, func(o configOption) bool { return o.Category == "model" || o.ID == "model" }); i >= 0 {
+	if i := slices.IndexFunc(sess.ConfigOptions, isModelOption); i >= 0 {
 		o := sess.ConfigOptions[i]
 		out.Current = o.CurrentValue
 		for _, v := range o.Options {

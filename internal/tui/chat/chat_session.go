@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -107,6 +108,10 @@ func (m *chatView) open(id string) {
 	if id == m.current {
 		return
 	}
+	if id != "" && id == m.pair {
+		m.swapPane()
+		return
+	}
 	if m.convs == nil {
 		m.convs = map[string][]*chatMsg{}
 	}
@@ -132,7 +137,8 @@ func (m *chatView) open(id string) {
 // newSession clears the screen; the next message starts a session.
 func (m *chatView) newSession() {
 	m.open("")
-	m.msgs = nil
+	m.msgs, m.offset = nil, 0
+	*m.at = anchor{}
 }
 
 // into appends c to session id's conversation, on screen when it is the open one.
@@ -144,11 +150,17 @@ func (m *chatView) into(id string, c chatMsg) {
 	if m.convs == nil {
 		m.convs = map[string][]*chatMsg{}
 	}
+	if cv := m.convs[id]; len(cv) > 0 && repeats(cv[len(cv)-1], &c) {
+		p := cv[len(cv)-1]
+		p.times, p.lines = max(p.times, 1)+1, nil
+		return
+	}
 	m.convs[id] = append(m.convs[id], &c)
 }
 
 // sessionEvent handles the session_* kinds; false for any other kind.
 func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
+	m.list.drop()
 	switch kind {
 	case daemon.KindSessionStarted:
 		var s api.Session
@@ -188,7 +200,7 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			m.goalSeen(id, g.Goal, g.State)
 		}
 	case daemon.KindSessionModel:
-		var change struct{ Model, Effort string }
+		var change struct{ Model, Effort, Agent string }
 		if json.Unmarshal(data, &change) == nil {
 			for i := range m.sessions {
 				if s := &m.sessions[i]; s.id == id {
@@ -196,6 +208,9 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 						m.clearModelContext(id)
 					}
 					s.model, s.effort = change.Model, change.Effort
+					if change.Agent != "" {
+						s.agent = change.Agent
+					}
 					break
 				}
 			}
@@ -235,9 +250,12 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 		}
 		return true
 	case daemon.KindSessionNotice:
-		var n struct{ Text string }
+		var n struct{ Text, Fallback string }
 		if json.Unmarshal(data, &n) == nil && strings.TrimSpace(n.Text) != "" {
 			m.into(id, chatMsg{who: "daemon", kind: "system", text: kit.Clean(n.Text)})
+			if n.Fallback == "true" {
+				m.status(kit.Clean(n.Text))
+			}
 		}
 	case daemon.KindSessionCompaction:
 		var c struct{ State, Detail string }
@@ -411,68 +429,177 @@ func (m *chatView) clearModelContext(id string) {
 }
 
 func (m *chatView) meta(id string, s api.Session) {
+	m.list.drop()
 	m.track(id, s.Status)
-	for i := range m.sessions {
-		if m.sessions[i].id == id {
-			if m.sessions[i].model != s.Model {
-				m.clearModelContext(id)
-			}
-			m.sessions[i].title, m.sessions[i].agent, m.sessions[i].model, m.sessions[i].effort = s.Title, s.Agent, s.Model, s.Effort
-			if s.Dir != "" {
-				m.sessions[i].dir = s.Dir
-			}
-			m.sessions[i].prs = s.PRs
-			m.sessions[i].archived = s.Archived
-			if s.Parent != "" {
-				m.sessions[i].parent = s.Parent
-			}
-			m.sessions[i].goal, m.sessions[i].goalState = s.Goal, s.GoalState
-			if !s.Created.IsZero() {
-				m.sessions[i].since = s.Created
-			}
-			if !s.Active.IsZero() {
-				m.sessions[i].active = s.Active
-			}
+	if i := m.sessionAt(id); i >= 0 {
+		if m.sessions[i].model != s.Model {
+			m.clearModelContext(id)
+		}
+		m.sessions[i].title, m.sessions[i].agent, m.sessions[i].model, m.sessions[i].effort = s.Title, s.Agent, s.Model, s.Effort
+		if s.Dir != "" {
+			m.sessions[i].dir = s.Dir
+		}
+		m.sessions[i].prs = s.PRs
+		m.sessions[i].archived = s.Archived
+		if s.Parent != "" {
+			m.sessions[i].parent = s.Parent
+		}
+		m.sessions[i].goal, m.sessions[i].goalState = s.Goal, s.GoalState
+		if !s.Created.IsZero() {
+			m.sessions[i].since = s.Created
+		}
+		if !s.Active.IsZero() {
+			m.sessions[i].active = s.Active
 		}
 	}
 }
 
 // touch moves session id's last activity to the event being applied.
 func (m *chatView) touch(id string) {
+	m.list.drop()
 	at := m.evAt
 	if at.IsZero() {
 		at = time.Now()
 	}
-	for i := range m.sessions {
-		if m.sessions[i].id == id && at.After(m.sessions[i].active) {
-			m.sessions[i].active = at
-		}
+	if i := m.sessionAt(id); i >= 0 && at.After(m.sessions[i].active) {
+		m.sessions[i].active = at
 	}
 }
 
 // here reports whether s belongs to the folder the chat runs in.
-func (m chatView) here(s chatSession) bool {
-	return s.dir == "" || daemon.InProject(s.dir, m.dir) || daemon.InProject(s.dir, m.root)
+func (m chatView) here(s chatSession) bool { return m.hereDir(s.dir) }
+
+// hereDir reports whether a session started in dir belongs to this chat's folder.
+func (m *chatView) hereDir(dir string) bool {
+	return dir == "" || daemon.InProject(dir, m.dir) || daemon.InProject(dir, m.root)
+}
+
+// staleAfter is how long a finished or failed session stays in the agents panel before it folds
+// into one "older finished or failed" row.
+const staleAfter = 24 * time.Hour
+
+// stale reports a done or failed session with no activity for staleAfter; the open one never is.
+func (m *chatView) stale(s *chatSession) bool {
+	if s.archived || s.id == m.current || (s.state != "done" && s.state != "failed") {
+		return false
+	}
+	at := s.active
+	if at.IsZero() {
+		at = s.since
+	}
+	return !at.IsZero() && m.clockNow().Sub(at) > staleAfter
+}
+
+// staleIDs is the sessions listed() folds away, in panel scope (this folder, or all with allProj).
+func (m *chatView) staleIDs() []string {
+	key := listKey{dir: m.dir, root: m.root, current: m.current, allProj: m.allProj}
+	if c := m.list; c != nil && c.staleOK && c.fresh(m, key, c.staleKey) {
+		return c.staleIDs
+	}
+	var ids []string
+	for i := range m.sessions {
+		if s := &m.sessions[i]; m.stale(s) && (m.allProj || m.hereDir(s.dir)) {
+			ids = append(ids, s.id)
+		}
+	}
+	if c := m.list; c != nil {
+		c.keep(m)
+		c.staleOK, c.staleKey, c.staleIDs = true, key, slices.Clip(ids)
+	}
+	return ids
 }
 
 // listed is the agents panel's rows: this folder's sessions, then the other projects' when
-// allProj is on.
-func (m chatView) listed() []chatSession {
+// allProj is on; old finished and failed ones only when showStale is on.
+func (m *chatView) listed() []chatSession {
+	key := listKey{m.dir, m.root, m.current, m.sessStatus, m.sessAgent, m.sessQuery, m.showArchived, m.showStale, m.allProj}
+	if c := m.list; c != nil && c.rowsOK && c.fresh(m, key, c.rowsKey) {
+		return c.rows
+	}
 	var in, out []chatSession
-	for _, s := range m.sessions {
-		if s.archived != m.showArchived {
+	for i := range m.sessions {
+		s := &m.sessions[i]
+		if s.archived != m.showArchived || (!m.showStale && m.stale(s)) || !m.sessMatch(s) {
 			continue
 		}
-		if m.here(s) {
-			in = append(in, s)
-		} else {
-			out = append(out, s)
+		if m.hereDir(s.dir) {
+			in = append(in, *s)
+		} else if m.allProj {
+			out = append(out, *s)
 		}
 	}
+	rows := tree(in)
 	if m.allProj {
-		return append(tree(in), tree(out)...)
+		rows = append(rows, tree(out)...)
 	}
-	return tree(in)
+	if c := m.list; c != nil {
+		c.keep(m)
+		c.rowsOK, c.rowsKey, c.rows = true, key, slices.Clip(rows)
+	}
+	return rows
+}
+
+// listMemo caches listed() and staleIDs() between session changes, so a frame or a keypress
+// does not filter and sort every session again. drop clears it; every write to a session calls it.
+type listMemo struct {
+	first    *chatSession
+	n        int
+	until    time.Time // the next moment a done or failed session turns stale
+	rowsOK   bool
+	rowsKey  listKey
+	rows     []chatSession
+	staleOK  bool
+	staleKey listKey
+	staleIDs []string
+}
+
+type listKey struct {
+	dir, root, current, status, agent, query string
+	showArchived, showStale, allProj         bool
+}
+
+func (c *listMemo) drop() {
+	if c != nil {
+		*c = listMemo{}
+	}
+}
+
+// fresh reports whether a cached result made under had still holds for want.
+func (c *listMemo) fresh(m *chatView, want, had listKey) bool {
+	return want == had && c.n == len(m.sessions) && c.first == firstOf(m.sessions) && !m.clockNow().After(c.until)
+}
+
+// keep records the sessions a result is computed from; a different slice drops the old results.
+func (c *listMemo) keep(m *chatView) {
+	if c.n != len(m.sessions) || c.first != firstOf(m.sessions) || m.clockNow().After(c.until) {
+		*c = listMemo{first: firstOf(m.sessions), n: len(m.sessions), until: m.staleFlip()}
+	}
+}
+
+func firstOf(ss []chatSession) *chatSession {
+	if len(ss) == 0 {
+		return nil
+	}
+	return &ss[0]
+}
+
+// staleFlip is the next moment a done or failed session turns stale; far ahead when none will.
+func (m *chatView) staleFlip() time.Time {
+	until := time.Unix(1<<62, 0)
+	for i := range m.sessions {
+		s := &m.sessions[i]
+		if s.archived || (s.state != "done" && s.state != "failed") {
+			continue
+		}
+		at := s.active
+		if at.IsZero() {
+			at = s.since
+		}
+		if !at.IsZero() && at.Add(staleAfter).Before(until) {
+			until = at.Add(staleAfter)
+		}
+	}
+	return until
 }
 
 func tree(ss []chatSession) []chatSession {
@@ -512,10 +639,20 @@ func tree(ss []chatSession) []chatSession {
 }
 
 func (m chatView) depth(id string) int {
-	parent := map[string]string{}
+	return depthIn(m.parents(), id)
+}
+
+// parents maps each session to its parent, for depthIn.
+func (m chatView) parents() map[string]string {
+	parent := make(map[string]string, len(m.sessions))
 	for _, s := range m.sessions {
 		parent[s.id] = s.parent
 	}
+	return parent
+}
+
+// depthIn is how many listed ancestors id has in parent, at most 8.
+func depthIn(parent map[string]string, id string) int {
 	n := 0
 	for p := parent[id]; p != "" && n < 8; p = parent[p] {
 		if _, ok := parent[p]; !ok {
@@ -544,6 +681,7 @@ func (m chatView) listedAt(id string) int {
 }
 
 func (m *chatView) now(id, what string) {
+	m.list.drop()
 	for i := range m.sessions {
 		if m.sessions[i].id == id {
 			m.sessions[i].now = what

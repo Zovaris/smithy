@@ -24,6 +24,7 @@ func newRepo(t *testing.T) string {
 }
 
 func TestRunRecordsExitDigestAndCommit(t *testing.T) {
+	t.Parallel()
 	dir := newRepo(t)
 	var out bytes.Buffer
 	r, err := Run(dir, "suite passes", []string{"sh", "-c", "echo hi; exit 3"}, &out)
@@ -40,6 +41,7 @@ func TestRunRecordsExitDigestAndCommit(t *testing.T) {
 }
 
 func TestRunMarksDirtyTreeAndStale(t *testing.T) {
+	t.Parallel()
 	dir := newRepo(t)
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("b\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -51,6 +53,7 @@ func TestRunMarksDirtyTreeAndStale(t *testing.T) {
 }
 
 func TestAppendLoadMarkdown(t *testing.T) {
+	t.Parallel()
 	dir := newRepo(t)
 	a := Receipt{Claim: "a|b", Command: []string{"go", "test"}, Exit: 0, Commit: "1111111111", Digest: "d"}
 	b := Receipt{Claim: "lint", Command: []string{"lint"}, Exit: 1, Commit: "2222222222", Digest: "e"}
@@ -70,6 +73,7 @@ func TestAppendLoadMarkdown(t *testing.T) {
 }
 
 func TestLoadMissingIsEmpty(t *testing.T) {
+	t.Parallel()
 	rs, err := Load(t.TempDir())
 	if err != nil || rs != nil {
 		t.Fatalf("got %v %v", rs, err)
@@ -77,6 +81,7 @@ func TestLoadMissingIsEmpty(t *testing.T) {
 }
 
 func TestScanDiffFindsSecretsOnAddedLinesOnly(t *testing.T) {
+	t.Parallel()
 	diff := strings.Join([]string{
 		"diff --git a/app/config.go b/app/config.go",
 		"+++ b/app/config.go",
@@ -107,6 +112,7 @@ func TestScanDiffFindsSecretsOnAddedLinesOnly(t *testing.T) {
 }
 
 func TestScanFiles(t *testing.T) {
+	t.Parallel()
 	fs := ScanFiles([]string{".env", "deploy/.env.production", ".env.example", "certs/server.pem", "src/key.go", "id_ed25519", ""})
 	var got []string
 	for _, f := range fs {
@@ -118,6 +124,7 @@ func TestScanFiles(t *testing.T) {
 }
 
 func TestMask(t *testing.T) {
+	t.Parallel()
 	if mask("abc") != "***" || mask("abcdefghij") != "abcd**ghij" {
 		t.Fatal(mask("abcdefghij"))
 	}
@@ -167,6 +174,7 @@ func TestMainsEndToEnd(t *testing.T) {
 }
 
 func TestReceiptStateAndQuote(t *testing.T) {
+	t.Parallel()
 	r := Receipt{Commit: "abc", Command: []string{"sh", "-c", "bun run test"}}
 	if r.State("abc", false) != "fresh" || r.State("def", false) != "stale" {
 		t.Fatal("fresh/stale")
@@ -187,6 +195,7 @@ func TestReceiptStateAndQuote(t *testing.T) {
 }
 
 func TestAppendIgnoresItsOwnFolder(t *testing.T) {
+	t.Parallel()
 	dir := newRepo(t)
 	if err := Append(dir, Receipt{Claim: "x"}); err != nil {
 		t.Fatal(err)
@@ -198,6 +207,7 @@ func TestAppendIgnoresItsOwnFolder(t *testing.T) {
 }
 
 func TestRedactKeepsTokensOutOfPRBodies(t *testing.T) {
+	t.Parallel()
 	tok := "ghp_" + strings.Repeat("a", 36)
 	md := Markdown([]Receipt{{Commit: "c", Command: []string{"curl", "-H", "Authorization: token " + tok}}}, "c", false)
 	if strings.Contains(md, tok) {
@@ -297,6 +307,7 @@ func TestHostileFindings(t *testing.T) {
 }
 
 func TestRedactMasksSecretFlagsAndBearer(t *testing.T) {
+	t.Parallel()
 	got := Redact(Quote([]string{"tool", "--token", "sup3rs3cretvalue123", "--api-key=abcdefghij12", "Authorization: Bearer abcdef1234567890xyz"}))
 	for _, leak := range []string{"sup3rs3cretvalue123", "abcdefghij12", "abcdef1234567890xyz"} {
 		if strings.Contains(got, leak) {
@@ -306,6 +317,7 @@ func TestRedactMasksSecretFlagsAndBearer(t *testing.T) {
 }
 
 func TestUntrackedFileMakesReceiptDirtyButIgnoredAndSmeltDoNot(t *testing.T) {
+	t.Parallel()
 	dir := newRepo(t)
 	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("ignored.txt\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -325,6 +337,7 @@ func TestUntrackedFileMakesReceiptDirtyButIgnoredAndSmeltDoNot(t *testing.T) {
 }
 
 func TestScanBinariesFlagsBinaryAndRiskyExtensions(t *testing.T) {
+	t.Parallel()
 	fs := ScanBinaries([]string{"a.txt", "x.PYC", "lib/y.so", "doc.docx", "ok.go", "blob.bin", ""}, map[string]bool{"blob.bin": true})
 	got := []string{}
 	for _, f := range fs {
@@ -337,6 +350,7 @@ func TestScanBinariesFlagsBinaryAndRiskyExtensions(t *testing.T) {
 }
 
 func TestNumstatBinaries(t *testing.T) {
+	t.Parallel()
 	got := numstatBinaries("1\t2\ta.txt\x00-\t-\tb.bin\x00-\t-\t\x00old.bin\x00new.bin\x00")
 	if !got["b.bin"] || !got["new.bin"] || got["a.txt"] || got["old.bin"] {
 		t.Fatalf("%v", got)
@@ -344,6 +358,7 @@ func TestNumstatBinaries(t *testing.T) {
 }
 
 func TestScanFailsOnConflictMarkersOutsideDocFences(t *testing.T) {
+	t.Parallel()
 	diff := "diff --git a/CHANGELOG.md b/CHANGELOG.md\n+++ b/CHANGELOG.md\n@@ -0,0 +1,8 @@\n" +
 		"+<<<<<<< HEAD\n+text\n+=======\n+other\n+>>>>>>> origin/x\n" +
 		"+```\n+<<<<<<< shown in docs\n+```\n"
@@ -383,6 +398,7 @@ func TestScanMainReportsBinaryFile(t *testing.T) {
 }
 
 func TestBareSeparatorNeedsAConflictStart(t *testing.T) {
+	t.Parallel()
 	banner := "diff --git a/x.txt b/x.txt\n+++ b/x.txt\n@@ -0,0 +1,2 @@\n+=======\n+title\n"
 	if fs, _ := scanDiff(banner); len(fs) != 0 {
 		t.Fatalf("a bare ======= with no <<<<<<< is not a conflict: %v", fs)
@@ -394,6 +410,7 @@ func TestBareSeparatorNeedsAConflictStart(t *testing.T) {
 }
 
 func TestRunSplitsOneQuotedCommandLine(t *testing.T) {
+	t.Parallel()
 	dir := newRepo(t)
 	var out bytes.Buffer
 	r, err := Run(dir, "", []string{"echo one two"}, &out)
@@ -403,6 +420,7 @@ func TestRunSplitsOneQuotedCommandLine(t *testing.T) {
 }
 
 func TestMarkdownEditsNeitherDirtyNorStale(t *testing.T) {
+	t.Parallel()
 	dir := newRepo(t)
 	os.MkdirAll(filepath.Join(dir, "docs", "specs"), 0o755)
 	md := filepath.Join(dir, "docs", "specs", "01-task.md")

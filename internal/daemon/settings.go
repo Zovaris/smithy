@@ -27,11 +27,12 @@ func loadSettings() (Settings, error) {
 		if err != nil {
 			v, src = "", "unset"
 		}
-		r := SettingRow{Key: k.Key, Value: text.Clean(v), Src: src, Default: k.Default, Meaning: k.Meaning, Secret: config.Secret(k.Key)}
+		r := SettingRow{Key: k.Key, Label: config.Label(k.Key), Value: text.Clean(v), Src: src, Default: k.Default, Meaning: k.Meaning, Secret: config.Secret(k.Key)}
 		if r.Secret && r.Value != "" {
 			r.Value = "****"
 		}
 		r.Kind, r.Options = config.KindOf(k.Key)
+		r.Group = config.GroupOf(k.Key)
 		out.Settings = append(out.Settings, r)
 	}
 	lines, err := authstore.List()
@@ -44,6 +45,18 @@ func loadSettings() (Settings, error) {
 		out.Keys = append(out.Keys, KeyRow{Service: svc, Masked: masked})
 	}
 	sort.Slice(out.Keys, func(i, j int) bool { return out.Keys[i].Service < out.Keys[j].Service })
+	for _, k := range out.Keys {
+		name, ok := strings.CutPrefix(k.Service, "provider-")
+		if !ok {
+			continue
+		}
+		key := "provider." + name + ".url"
+		v, src, err := eff(key)
+		if err != nil {
+			v, src = "", "unset"
+		}
+		out.Settings = append(out.Settings, SettingRow{Key: key, Label: name + " base URL", Value: text.Clean(v), Src: src, Meaning: "base URL of custom provider " + name + " (key: smithy auth set " + k.Service + ")", Kind: "text", Group: config.GroupOf(key)})
+	}
 	paused, _, err := eff("auto.paused")
 	out.Serve = err != nil || paused != "true"
 	return out, nil

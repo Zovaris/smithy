@@ -9,6 +9,7 @@ import (
 )
 
 func TestWaitBoundedWaitsThenGivesUp(t *testing.T) {
+	t.Parallel()
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() { time.Sleep(20 * time.Millisecond); wg.Done() }()

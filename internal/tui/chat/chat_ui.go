@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -46,11 +47,14 @@ const (
 	overlayAsk       // the question card for the first decision waiting on you
 	overlayBoard     // /board: the task files by status
 	overlayWorkflows // /workflows and /schedules
+	overlayScheduled // /cron: entries and templates
 	overlayConfig    // /config: every setting, grouped and searchable
 	overlayMCP       // /tools and /mcps
 	overlayQueue     // /queue: pending messages
 	overlayUsage     // /usage: tokens and spend
+	overlayMemory    // /memory: memories and proposals
 	overlayContext   // /context: current prompt use and breakdown
+	overlayJobs      // /tasks: background tasks
 )
 
 // chatTool is the data of a "tool" event: one tool call of a session's turn.
@@ -150,6 +154,7 @@ func (m *chatView) event(kind, session string, at time.Time, data json.RawMessag
 }
 
 func (m *chatView) track(id, kind string) {
+	m.list.drop()
 	state := "running"
 	switch kind {
 	case "failed", "error":
@@ -159,35 +164,35 @@ func (m *chatView) track(id, kind string) {
 	case daemon.KindAsked, daemon.StatusNeedsYou:
 		state = "waiting"
 	}
-	for i := range m.sessions {
-		if s := &m.sessions[i]; s.id == id {
-			if state == "running" && s.state != "running" {
-				s.turn = time.Now()
-				delete(m.streamed, id)
-			}
-			if state == "done" && s.state == "running" && !s.turn.IsZero() && m.answered(id) {
-				agent, model := s.agent, s.model
-				if agent == "" && m.setupSt != nil {
-					agent, model = m.setupSt.Default.Agent, m.setupSt.Default.Model
-				}
-				foot := turnFooter(agent, model, time.Since(s.turn).Round(100*time.Millisecond), m.tokRate(id), " "+m.th.G.Dot+" ")
-				prev := m.convs[id]
-				if id == m.current {
-					prev = m.msgs
-				}
-				for j := len(prev) - 1; j >= 0; j-- {
-					if prev[j].who == "you" {
-						prev[j].lines = nil
-						break
-					}
-				}
-				m.into(id, chatMsg{who: "daemon", kind: "foot", text: foot})
-			}
-			s.kind, s.state = kind, state
-			return
+	if i := m.sessionAt(id); i >= 0 {
+		s := &m.sessions[i]
+		if state == "running" && s.state != "running" {
+			s.turn = time.Now()
+			delete(m.streamed, id)
 		}
+		if state == "done" && s.state == "running" && !s.turn.IsZero() && m.answered(id) {
+			agent, model := s.agent, s.model
+			if agent == "" && m.setupSt != nil {
+				agent, model = m.setupSt.Default.Agent, m.setupSt.Default.Model
+			}
+			foot := turnFooter(agent, model, time.Since(s.turn).Round(100*time.Millisecond), m.tokRate(id), " "+m.th.G.Dot+" ")
+			prev := m.convs[id]
+			if id == m.current {
+				prev = m.msgs
+			}
+			for j := len(prev) - 1; j >= 0; j-- {
+				if prev[j].who == "you" {
+					prev[j].lines = nil
+					break
+				}
+			}
+			m.into(id, chatMsg{who: "daemon", kind: "foot", text: foot})
+		}
+		s.kind, s.state = kind, state
+		return
 	}
 	m.sessions = append(m.sessions, chatSession{id: id, kind: kind, state: state, since: time.Now(), turn: time.Now()})
+	m.sidx.added(m.sessions)
 }
 
 // setPending replaces the decisions waiting on the user, keeping one per id in arrival order.
@@ -318,6 +323,9 @@ func (m chatView) toggle(i int) chatView {
 // shortcut handles the chat's chord keys. A printable key always goes to the input, so typing
 // never loses a letter; a lone ? or option letter acts on enter instead.
 func (m *chatView) shortcut(msg tea.KeyPressMsg) (bool, tea.Cmd) {
+	if m.splitKey(msg.String()) || m.btwShortcut(msg.String()) {
+		return true, nil
+	}
 	switch msg.String() {
 	case "ctrl+o":
 		m.setMode((m.mode + 1) % 3)
@@ -341,6 +349,10 @@ func (m *chatView) shortcut(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 		return true, nil
 	case "ctrl+k":
 		return true, m.openPalette("")
+	case "ctrl+t":
+		n, cmd := m.openJobs()
+		*m = n
+		return true, cmd
 	case "ctrl+l":
 		m.openPicker(overlayPicker)
 		return true, m.loadSetup(false)
@@ -377,6 +389,12 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.overlay, m.agentSel = overlayAgents, max(m.listedAt(m.current), 0)
+	case "decisions":
+		m.openAsk()
+	case "automations":
+		return m.command("/" + automationsCmd)
+	case "bench":
+		return m.openWebAt("bench")
 	case "new":
 		m.newSession()
 		m.status("new session: your next message starts it with " + m.agentLabel())
@@ -400,6 +418,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.effortCommand(arg)
 	case "goal":
 		return m.goalCommand(arg)
+	case "btw":
+		return m.btwCommand(arg)
 	case "theme":
 		return m.themeCommand(arg)
 	case "skills":
@@ -410,8 +430,10 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m, m.loadSetup(false)
 	case "detach":
 		return m.detach()
-	case "board", "tasks":
+	case "board":
 		return m.openBoard(arg)
+	case "tasks":
+		return m.openJobs()
 	case "queue":
 		return m.openQueue(), nil
 	case "compact":
@@ -423,15 +445,20 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 	case "links":
 		return m.linksCommand(arg)
 	case "workflows", "workflow":
-		return m.openWorkflows(false)
+		return m.openWorkflows()
+	case "cron":
+		return m.openScheduled()
 	case "schedules", "schedule":
-		return m.openWorkflows(true)
+		m.system("/schedules is now /cron; the old name goes away in the next release")
+		return m.openScheduled()
 	case "run":
 		return m.runWorkflowCmd(arg)
 	case "serve", "set", "unset", "key", "keys", "doctor", "tend", "channels":
 		return m.settingsCommand(name, arg)
 	case "usage":
 		return m.openUsage()
+	case "memory":
+		return m.openMemory()
 	case "context":
 		return m.openContext()
 	case "config", "settings":
@@ -481,6 +508,10 @@ func skillDir(path string) string {
 // focuses its message (and opens or closes a tool block), the input row focuses the input.
 func (m chatView) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	if msg.Button != tea.MouseLeft {
+		return m, nil
+	}
+	msg, done := m.splitClick(msg)
+	if done {
 		return m, nil
 	}
 	const head = headRows
@@ -552,7 +583,12 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if k == "ctrl+c" {
 		return m.quit()
 	}
-	if k == "/" && (m.overlay == overlayWorkflows || m.overlay == overlayBoard || m.overlay == overlayAgents) {
+	if m.overlay == overlayAgents {
+		if n, cmd, ok := m.sessionsKey(msg); ok {
+			return n, cmd
+		}
+	}
+	if k == "/" && (m.overlay == overlayWorkflows || m.overlay == overlayBoard) {
 		m.overlay, m.infoBack = overlayNone, overlayNone
 		m.input.SetValue("/")
 		m.input.CursorEnd()
@@ -570,8 +606,12 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.mcpKey(k)
 	case overlayQueue:
 		return m.queueKey(msg)
+	case overlayJobs:
+		return m.jobsKey(msg)
 	case overlayUsage:
 		return m.usageKey(msg)
+	case overlayMemory:
+		return m.memoryKey(msg)
 	case overlayContext:
 		return m.contextKey(msg)
 	case overlayAgents:
@@ -582,6 +622,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.boardKey(k)
 	case overlayWorkflows:
 		return m.workflowsKey(k)
+	case overlayScheduled:
+		return m.scheduledKey(msg)
 	case overlayHelp, overlayInfo:
 		if m.overlay == overlayInfo && m.info.urls != nil {
 			if n, cmd, ok := m.linksKey(k); ok {
@@ -672,7 +714,7 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 	switch k {
 	case "tab", "esc":
-		m.overlay, m.showArchived = overlayNone, false
+		m.overlay, m.showArchived, m.sessSearch = overlayNone, false, false
 	case "ctrl+k":
 		return m, m.openPalette("")
 	case "v":
@@ -680,6 +722,11 @@ func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 		m.agentSel = min(m.agentSel, max(len(m.listed())-1, 0))
 	case "x":
 		return m.archiveSelected()
+	case "o":
+		m.showStale = !m.showStale
+		m.agentSel = min(m.agentSel, max(len(m.listed())-1, 0))
+	case "X":
+		return m.archiveStale()
 	case "up", "k":
 		m.agentSel = wrapStep(m.agentSel, -1, len(m.listed()))
 	case "down", "j":
@@ -690,6 +737,11 @@ func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 	case "enter":
 		if l := m.listed(); m.agentSel < len(l) {
 			m.open(l[m.agentSel].id)
+		}
+		m.overlay, m.showArchived = overlayNone, false
+	case "|":
+		if l := m.listed(); m.agentSel < len(l) {
+			m.openPair(l[m.agentSel].id)
 		}
 		m.overlay, m.showArchived = overlayNone, false
 	case "n":
@@ -711,6 +763,9 @@ func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// palWaiting is how many waiting items the bare palette lists before one row opens the rest.
+const palWaiting = 3
+
 // palItems are the palette's rows after the query filter, in group order.
 func (m chatView) palItems() []palItem {
 	t := m.th
@@ -719,9 +774,15 @@ func (m chatView) palItems() []palItem {
 	}
 	var all []palItem
 	for i, d := range m.pending {
+		if m.pal.query == "" && i == palWaiting && len(m.pending) > palWaiting+1 {
+			all = append(all, palItem{group: "WAITING ON YOU", glyph: t.G.Wait, color: t.Warn, label: fmt.Sprintf("%d more waiting", len(m.pending)-i), hint: "answer them in turn", key: "/decisions",
+				run: func(m *chatView) tea.Cmd { m.openAsk(); return nil }})
+			break
+		}
 		all = append(all, palItem{group: "WAITING ON YOU", glyph: t.G.Wait, color: t.Warn, label: d.Question, hint: strings.Join(d.Options, " "+t.G.Dot+" "),
 			run: func(m *chatView) tea.Cmd {
 				m.pending[0], m.pending[i] = m.pending[i], m.pending[0]
+				m.openAsk()
 				return nil
 			}})
 	}
@@ -737,13 +798,14 @@ func (m chatView) palItems() []palItem {
 		}},
 		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Verbosity: " + m.mode.String(), hint: "minimal · expandable · verbose", key: "ctrl+o", run: cycle},
 		palItem{group: "ACTIONS", glyph: t.G.On, color: t.Muted, label: "Agents panel", hint: "sessions and waiting items", key: "tab", run: agents},
-		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Board", hint: "the task files by status", key: "/board", run: func(m *chatView) tea.Cmd { n, c := m.openBoard(""); *m = n.(chatView); return c }},
+		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Background tasks", hint: "!&cmd starts one", key: "ctrl+t", run: func(m *chatView) tea.Cmd { n, c := m.openJobs(); *m = n; return c }},
 		palItem{group: "ACTIONS", glyph: "→", color: t.Muted, label: "Open the web UI", hint: "same sessions in the browser", key: "/web", run: func(m *chatView) tea.Cmd { _, c := m.openWeb(); return c }},
 		palItem{group: "ACTIONS", glyph: "→", color: t.Muted, label: "Connect", hint: strings.TrimPrefix(m.server+" "+t.G.Dot+" "+m.url, " "+t.G.Dot+" "), key: "/connect", run: func(m *chatView) tea.Cmd { return m.showConnect() }},
 		palItem{group: "ACTIONS", glyph: t.G.Dot, color: t.Muted, label: "Daemon log", hint: fmt.Sprintf("%d events", len(m.noise)), key: "/log", run: func(m *chatView) tea.Cmd { m.showLog(); return nil }},
 		palItem{group: "ACTIONS", glyph: "↓", color: t.Muted, label: "Jump to latest", key: "end", run: func(m *chatView) tea.Cmd { m.offset = 0; return nil }},
 		palItem{group: "ACTIONS", glyph: t.G.Fail, color: t.Muted, label: "Quit", key: "ctrl+c", run: func(m *chatView) tea.Cmd { m.quitting = true; return tea.Quit }},
 	)
+	all = append(all, m.navItems()...)
 	for _, s := range m.sessions {
 		if s.archived {
 			continue
@@ -763,8 +825,13 @@ func (m chatView) palItems() []palItem {
 		all = append(all, m.settingItem(r))
 	}
 	q := strings.ToLower(m.pal.query)
+	// A query that names a group (settings, go to) lists that group alone.
+	group := slices.ContainsFunc(all, func(it palItem) bool { return strings.ToLower(it.group) == q })
 	var out []palItem
 	for _, it := range all {
+		if group && strings.ToLower(it.group) != q {
+			continue
+		}
 		if q == "" || strings.Contains(strings.ToLower(it.group+" "+it.label+" "+it.hint), q) {
 			out = append(out, it)
 		}
@@ -825,7 +892,11 @@ func (m chatView) render(i, w int) []string {
 		if (c.kind == "thinking" || c.kind == "turn") && m.mode != modeVerbose {
 			return []string{}
 		}
-		return m.textRows(c, w)
+		rows := m.textRows(c, w)
+		if h, ok := m.runHint(i, w); ok && len(rows) > 0 {
+			rows = append(append(rows[:len(rows)-1:len(rows)-1], h), rows[len(rows)-1])
+		}
+		return rows
 	}
 	a, b := m.runOf(i)
 	switch m.mode {

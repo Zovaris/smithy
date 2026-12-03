@@ -1,13 +1,43 @@
+import { Badge } from "@zovaris/sephiro/badge";
+import { Button } from "@zovaris/sephiro/button";
+import { Checkbox } from "@zovaris/sephiro/checkbox";
+import { Input } from "@zovaris/sephiro/input";
+import { Kbd } from "@zovaris/sephiro/kbd";
+import { CodeBlock } from "@zovaris/sephiro/code-block";
+import { Notice } from "@zovaris/sephiro/notice";
+import { SectionHeader } from "@zovaris/sephiro/section-header";
+import { Select } from "@zovaris/sephiro/select";
+import { Table } from "@zovaris/sephiro/table";
+import { Tabs } from "@zovaris/sephiro/tabs";
+import "@zovaris/sephiro/css/badge.css";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/checkbox.css";
+import "@zovaris/sephiro/css/input.css";
+import "@zovaris/sephiro/css/kbd.css";
+import "@zovaris/sephiro/css/code-block.css";
+import "@zovaris/sephiro/css/notice.css";
+import "@zovaris/sephiro/css/section-header.css";
+import "@zovaris/sephiro/css/select.css";
+import "@zovaris/sephiro/css/table.css";
+import "@zovaris/sephiro/css/tabs.css";
+import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
-import { api } from "../lib/auth";
+import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
+import { getJSON, postJSON } from "../lib/client";
 import { loadSetup as refresh } from "../lib/live";
+import { loadSettings, type Settings } from "../lib/actions";
 import { choice, installSkills, isDefault, loadSetup, type Ready, setDefault, setKit, type Setup as S, toggleSkill } from "../lib/setup";
+import { configGroups, matchesRow, sectionOf, sections } from "../lib/settingsnav";
+import { notify } from "../lib/notify";
 import { ModelSelect } from "../features/chat/modelselect";
 import { agentName } from "../lib/store";
+import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
 import Splash from "../components/splash";
-import { More } from "./settingsparts";
+import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, Serve, Servers } from "./settingsparts";
 import { Skeleton } from "../components/skeleton";
+
+const Roles = lazy(() => import("./roles"));
 
 type Guard = { enabled: boolean; block: string[]; allow: string[]; fetch_block: string[]; fetch_allow: string[]; suggested: { host: string; added: boolean }[] };
 
@@ -15,18 +45,18 @@ function AgentRow({ r, s, open, onOpen, onSaved }: { r: Ready; s: S; open: boole
   const cur = s.chosen && isDefault(r, s.default);
   const [model, setModel] = useState(cur ? (r.kind === "api" ? s.default.agent.split("/").slice(1).join("/") : s.default.model ?? "") : "");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const use = async (e: Event) => {
-    e.preventDefault();
+  const [e, setE] = useState("");
+  const use = async (ev: Event) => {
+    ev.preventDefault();
     const c = choice(r, model);
-    if (!c) return setErr("An API agent needs a model.");
+    if (!c) return setE("An API agent needs a model.");
     setBusy(true);
-    setErr("");
+    setE("");
     try {
       await setDefault(c);
       onSaved();
     } catch (x) {
-      setErr(String((x as Error).message ?? x));
+      setE(err(x));
     }
     setBusy(false);
   };
@@ -35,58 +65,86 @@ function AgentRow({ r, s, open, onOpen, onSaved }: { r: Ready; s: S; open: boole
       <button class="row2" aria-expanded={r.ready ? open : undefined} onClick={onOpen} disabled={!r.ready} style={r.ready ? "" : "cursor:default"}>
         <div class="top2">
           <span style="font-weight:500">{agentName(r.name)}</span>
-          {cur && <span class="tag" style="height:20px;font-size:11px;padding:0 6px">default{s.default.model ? " · " + s.default.model : ""}</span>}
+          {cur && <Badge variant="accent">default{s.default.model ? " · " + s.default.model : ""}</Badge>}
           <span class="sp" />
           <St s={r.ready ? "ready" : "missing"} />
         </div>
-        <span class="mono t3" style="font-size:12px">{r.ready ? r.detail : r.fix || r.detail}</span>
+        <span class="mono t3 small">{r.ready ? r.detail : r.fix || r.detail}</span>
       </button>
       {open && r.ready && (
-        <form class="model" onSubmit={use} style="padding-left:12px;flex-wrap:wrap">
+        <form class="model" onSubmit={use}>
           <ModelSelect agent={r} value={model} onChange={setModel} id={"model-" + r.name} label={`Model for ${agentName(r.name)}`} />
-          <button class="btn sm primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Use for new sessions"}</button>
-          {err && <span class="err" role="alert">{err}</span>}
+          <Button variant="primary" size="sm" type="submit" loading={busy} labels={{ loading: "Saving" }}>Use for new sessions</Button>
+          {e && <Notice variant="danger">{e}</Notice>}
         </form>
       )}
     </>
   );
 }
 
+const NEEDS_TOKEN = new Set(["models", "keys", "serve", "notify", "doctor"]);
+
 // Settings is first run and the agent/model picker (ctrl+l in the TUI), what goes into every
-// session (smithy's MCP server and skills), what each harness has installed, and the guard.
+// session (smithy's MCP server and skills), what each harness has installed, the guard, model roles,
+// keys and every config key: one section at a time, picked from the side list (#/settings/<id>).
 export default function Setup() {
   const [s, setS] = useState<S | null>(null);
   const [g, setG] = useState<Guard | null>(null);
-  const [err, setErr] = useState("");
+  const [st, setSt] = useState<Settings | null>(null);
+  const [stErr, setStErr] = useState("");
+  const [e, setE] = useState("");
+  const [q, setQ] = useState("");
+  const [version, setVersion] = useState("");
   const [open, setOpen] = useState("");
   const [out, setOut] = useState("");
   const [busy, setBusy] = useState("");
+  const [loc] = useHashLocation();
+  const loadSt = () => loadSettings().then(setSt, (x) => setStErr(err(x)));
   const load = () => {
-    loadSetup().then(setS, (e) => setErr(String(e.message ?? e)));
-    api("/v1/guard")
-      .then((r) => (r.ok ? r.json() : null))
+    loadSetup().then(setS, (x) => setE(err(x)));
+    getJSON<Partial<Guard>>("/v1/guard")
       .then((x) => x && setG({ enabled: !!x.enabled, block: x.block ?? [], allow: x.allow ?? [], fetch_block: x.fetch_block ?? [], fetch_allow: x.fetch_allow ?? [], suggested: x.suggested ?? [] }))
       .catch(() => {});
+    loadSt();
+    getJSON<{ version?: string }>("/v1/state").then((x) => setVersion(x?.version ?? ""), () => {});
     refresh();
   };
   useEffect(load, []);
-  if (err && !s) return <section class="page"><p class="err" role="alert">Could not read the agents: {err}</p></section>;
+  const sid = sectionOf(loc);
+  // A new section keeps the page where it is (the side list is sticky); only when the reader had
+  // scrolled past the section's top does the content come back up to it, never further.
+  useEffect(() => {
+    const tabs = document.querySelector<HTMLElement>(".set-tabs");
+    const sc = tabs?.closest<HTMLElement>(".scroll");
+    const above = tabs && sc ? tabs.getBoundingClientRect().top - sc.getBoundingClientRect().top : 0;
+    if (sc && above < 0) sc.scrollTop += above;
+  }, [sid]);
+  if (e && !s) return <section class="page"><Notice variant="danger">Could not read the agents: {e}</Notice></section>;
   if (!s) return <Skeleton shape="form" label="Reading the agents" />;
+  const say = (m: string) => void notify(m);
+  const saved = (m: string) => (say(m), loadSt());
+  const ctx: Ctx = { agents: s.agents, rows: st?.settings ?? [], onSaved: saved };
+  const groups = configGroups(st?.settings ?? []);
+  const nav = sections(groups);
+  const sec = nav.find((x) => x.id === sectionOf(loc))?.id ?? "agents";
+  const pick = (id: string) => (setQ(""), navigate("/settings/" + id, { replace: true }));
+  const found = groups.flatMap((x) => x.rows).filter((r) => matchesRow(r, q));
+  const rowsOf = (id: string) => groups.find((x) => x.id === id)?.rows ?? [];
   const kit = async (k: S["kit"]) => {
     setS({ ...s, kit: k });
-    await setKit(k).catch((e) => setErr(String((e as Error).message ?? e)));
+    await setKit(k).catch((x) => setE(err(x)));
     load();
   };
   const install = async () => {
     setBusy("install");
     setOut("Installing smithy skills into every detected harness…");
-    setOut(await installSkills().then((r) => r.output.trim() || "Done.", (e) => "Install failed: " + String((e as Error).message ?? e)));
+    setOut(await installSkills().then((r) => r.output.trim() || "Done.", (x) => "Install failed: " + err(x)));
     setBusy("");
     load();
   };
   const addHosts = async () => {
     setBusy("hosts");
-    await api("/v1/guard/suggested", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
+    await postJSON("/v1/guard/suggested").catch(() => {});
     setBusy("");
     load();
   };
@@ -97,68 +155,63 @@ export default function Setup() {
     </div>
   );
   const missing = g?.suggested.filter((h) => !h.added) ?? [];
-  return (
-    <section class="page" aria-label="Settings">
-      <header>
-        {s.chosen ? (
-          <><h2>Settings</h2><p>{ready} of {s.agents.length} agents ready · new sessions start with {agentName(s.default.agent)}{s.default.model ? " · " + s.default.model : ""}</p></>
-        ) : (
-          <><Splash /><h2>Welcome to smithy</h2><p>These are the agents on this machine. Pick the one new sessions start with; you can change it here or with <kbd>ctrl+l</kbd> in the TUI.</p></>
-        )}
-      </header>
-      {err && <p class="err" role="alert">{err}</p>}
-      <div id="set-agents"><div class="lbl">Agent CLIs</div>{rows(s.agents.filter((a) => a.kind === "cli"))}</div>
-      <div><div class="lbl">API keys</div>{rows(s.agents.filter((a) => a.kind === "api"))}</div>
-      <div id="set-skills">
-        <div class="lbl">Injected into every session</div>
-        <div class="card">
-          <label class="kv">
-            <input type="checkbox" checked={s.kit.mcp} onChange={() => kit({ ...s.kit, mcp: !s.kit.mcp })} />
-            <span style="font-weight:500">smithy MCP server</span>
-            <span class="t3">board, cards and decisions as tools</span>
-          </label>
-          {s.skills.map((k) => (
-            <label class="kv">
-              <input type="checkbox" checked={s.kit.skills.includes(k)} onChange={() => kit(toggleSkill(s.kit, k))} />
-              <span class="mono" style="font-weight:500">{k}</span>
-              <span class="t3">skill</span>
-            </label>
-          ))}
-          {!s.skills.length && <p class="hint" style="padding:12px">No smithy skills installed yet.</p>}
+  const label = nav.find((x) => x.id === sec)?.label ?? "";
+
+  let body;
+  if (NEEDS_TOKEN.has(sec) && !st) body = <p class="t3">{stErr ? "This section needs this machine's daemon token: " + stErr : "Reading the settings…"}</p>;
+  else if (sec === "agents")
+    body = (
+      <>
+        <div id="set-agents"><SectionHeader as="h3" title="Agent CLIs" />{rows(s.agents.filter((a) => a.kind === "cli"))}</div>
+        <div><SectionHeader as="h3" title="API agents" />{rows(s.agents.filter((a) => a.kind === "api"))}</div>
+      </>
+    );
+  else if (sec === "kit")
+    body = (
+      <div class="card" id="set-skills">
+        <div class="kv">
+          <Checkbox checked={s.kit.mcp} onChange={() => kit({ ...s.kit, mcp: !s.kit.mcp })}
+            label={<><span style="font-weight:500">smithy MCP server</span> <span class="t3">board, cards and decisions as tools</span></>} />
         </div>
+        {s.skills.map((k) => (
+          <div class="kv">
+            <Checkbox checked={s.kit.skills.includes(k)} onChange={() => kit(toggleSkill(s.kit, k))}
+              label={<><span class="mono" style="font-weight:500">{k}</span> <span class="t3">skill</span></>} />
+          </div>
+        ))}
+        {!s.skills.length && <p class="hint">No smithy skills installed yet.</p>}
       </div>
+    );
+  else if (sec === "harnesses")
+    body = (
       <div>
-        <div class="lbl">Installed per harness</div>
-        <div class="card scrollx">
-          <table class="tbl">
-            <thead><tr><th>Harness</th><th>smithy skills</th><th>Other skills</th><th>MCP servers</th></tr></thead>
-            <tbody>
-              {s.harnesses.map((h) => (
-                <tr class={h.present ? "" : "t3"}>
-                  <td style="white-space:nowrap">{h.present ? <St s={h.missing.length ? "needs_you" : "ready"} word={h.harness} /> : <St s="idle" word={h.harness} />}</td>
-                  {h.present ? (
-                    <>
-                      <td title={h.missing.length ? "missing: " + h.missing.join(", ") : ""}>{h.smithy.length}/{h.smithy.length + h.missing.length}</td>
-                      <td>{h.other.length}</td>
-                      <td class={h.mcp_error ? "err" : "t2"}>{h.mcp_error ?? (h.mcp.join(", ") || "none")}</td>
-                    </>
-                  ) : (
-                    <td colSpan={3}>not installed</td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div class="card scrollx harness-table">
+          <Table density="compact" rowKey="harness" rows={s.harnesses}
+            columns={[
+              { key: "harness", label: "Harness", width: "22%", render: (h) => (h.present ? <St s={h.missing.length ? "needs_you" : "ready"} word={h.harness} /> : <St s="idle" word={h.harness} />) },
+              { key: "smithy", label: "smithy skills", width: "14%", align: "end", render: (h) => (h.present ? <span title={h.missing.length ? "missing: " + h.missing.join(", ") : ""}>{h.smithy.length}/{h.smithy.length + h.missing.length}</span> : <span class="t3">not installed</span>) },
+              { key: "other", label: "Other skills", width: "14%", align: "end", render: (h) => (h.present ? h.other.length : "") },
+              { key: "mcp", label: "MCP servers", render: (h) => (h.present ? <span class={h.mcp_error ? "mcp-err" : "t2"} title={h.mcp_error}>{h.mcp_error ?? (h.mcp.join(", ") || "none")}</span> : "") },
+            ]} />
         </div>
         <div class="btns" style="margin-top:12px;align-items:center">
-          <button class="btn" disabled={busy === "install"} onClick={install}>{busy === "install" ? "Installing…" : "Install or update smithy skills"}</button>
-          <span class="t3" style="font-size:12px">checksum-checked, into every detected harness</span>
+          <Button size="sm" loading={busy === "install"} labels={{ loading: "Installing" }} onClick={install}>Install or update smithy skills</Button>
+          <span class="t3 small">checksum-checked, into every detected harness</span>
         </div>
-        {out && <pre class="out" role="status" style="margin-top:12px">{out}</pre>}
+        {out && <div role="status" style="margin-top:12px"><CodeBlock code={out} wrap /></div>}
       </div>
-      {g && (
-        <div>
-          <div class="lbl">Guard</div>
+    );
+  else if (sec === "keys") body = <Keys st={st!} onSaved={saved} />;
+  else if (sec === "doctor") body = <Doctor />;
+  else
+    body = (
+      <>
+        {sec === "appearance" && <Appearance st={st} onMsg={say} />}
+        {sec === "serve" && <Serve st={st!} onSaved={saved} />}
+        {sec === "notify" && <Channels />}
+        {sec === "models" && <Suspense fallback={null}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
+        {sec === "servers" && <Servers onSaved={say} />}
+        {sec === "advanced" && g && (
           <div class="card">
             <div class="kv"><St s={g.enabled ? "ready" : "idle"} word={g.enabled ? "on" : "off"} /><span>Dangerous-command guard</span><span class="sp" /><span class="mono t3">{g.block.length} blocked · {g.allow.length} allowed</span></div>
             <div class="kv"><span style="width:52px" /><span>Fetch allowlist</span><span class="sp" /><span class="mono t3">{g.fetch_allow.length} hosts · {g.fetch_block.length} blocked</span></div>
@@ -166,13 +219,42 @@ export default function Setup() {
               <div class="kv" style="flex-wrap:wrap">
                 <span class="t2">Suggested hosts not allowed yet: <span class="mono">{missing.slice(0, 4).map((h) => h.host).join(", ")}{missing.length > 4 ? ` and ${missing.length - 4} more` : ""}</span></span>
                 <span class="sp" />
-                <button class="btn sm" disabled={busy === "hosts"} onClick={addHosts}>Add {missing.length} suggested</button>
+                <Button size="sm" loading={busy === "hosts"} onClick={addHosts}>Add {missing.length} suggested</Button>
               </div>
             )}
           </div>
+        )}
+        <ConfigRows id={sec} rows={rowsOf(sec)} ctx={ctx} />
+      </>
+    );
+
+  return (
+    <section class="page set-page" aria-label="Settings">
+      <header>
+        {s.chosen ? (
+          <><h2>Settings</h2><p>{ready} of {s.agents.length} agents ready · new sessions start with {agentName(s.default.agent)}{s.default.model ? " · " + s.default.model : ""}</p></>
+        ) : (
+          <><Splash /><h2>Welcome to smithy</h2><p>These are the agents on this machine. Pick the one new sessions start with; you can change it here or with <Kbd keys="ctrl+l" /> in the TUI.</p></>
+        )}
+      </header>
+      {e && <Notice variant="danger">{e}</Notice>}
+      <div class="set-jump">
+        <Select size="sm" ariaLabel="Settings section" value={sec} options={nav.map((x) => ({ value: x.id, label: x.label }))} onValueChange={pick} />
+      </div>
+      <Input size="sm" className="set-filter" type="search" aria-label="Filter settings" placeholder="Filter settings by name or key" value={q} onInput={(x) => setQ(x.currentTarget.value)} spellcheck={false} />
+      {q.trim() ? (
+        <div class="set-body">
+          {found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>}
         </div>
+      ) : (
+        <Tabs className="set-tabs" orientation="vertical" ariaLabel="Settings sections" value={sec} onValueChange={pick} items={nav.map((x) => ({ value: x.id, label: x.label, group: x.group }))}>
+          <div class="set-body">
+            <SectionHeader as="h3" title={label} />
+            {body}
+          </div>
+        </Tabs>
       )}
-      <More />
+      <p class="t3 small mono about" aria-label="About">{versionLine(version)}</p>
     </section>
   );
 }

@@ -40,6 +40,7 @@ func openLife(t *testing.T, width int) chatView {
 }
 
 func TestUsageLifetimeShowsTilesHeatmapAndWeek(t *testing.T) {
+	t.Parallel()
 	m := openLife(t, 140)
 	out := ansi.Strip(screen(m))
 	for _, s := range []string{"lifetime", "tokens", "peak day", "days used", "streak", "first used", "Last 7 days", "Messages", "Cache read", "2026-11-27", "Mon", "less", "more"} {
@@ -58,6 +59,7 @@ func TestUsageLifetimeShowsTilesHeatmapAndWeek(t *testing.T) {
 }
 
 func TestUsageLifetimeFitsANarrowTerminal(t *testing.T) {
+	t.Parallel()
 	m := openLife(t, 60)
 	for _, l := range strings.Split(screen(m), "\n") {
 		if ansi.StringWidth(l) > 60 {
@@ -70,6 +72,7 @@ func TestUsageLifetimeFitsANarrowTerminal(t *testing.T) {
 }
 
 func TestMixRGBKeepsTheEndsAndGoesStraight(t *testing.T) {
+	t.Parallel()
 	a, b := color.RGBA{0, 0, 0, 255}, color.RGBA{200, 100, 0, 255}
 	if mixRGB(a, b, 0) != a || mixRGB(a, b, 1) != b || mixRGB(a, b, 0.5) != (color.RGBA{100, 50, 0, 255}) {
 		t.Fatal(mixRGB(a, b, 0.5))
@@ -77,6 +80,7 @@ func TestMixRGBKeepsTheEndsAndGoesStraight(t *testing.T) {
 }
 
 func TestNearHueKeepsADimOrangeOrange(t *testing.T) {
+	t.Parallel()
 	accent := color.RGBA{0xF2, 0x76, 0x2E, 255}
 	h0, _ := hueOf(accent)
 	c := nearHue(mixRGB(color.RGBA{0x1a, 0x1a, 0x1a, 255}, accent, 0.35), accent)

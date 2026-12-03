@@ -1,5 +1,9 @@
 import { Dialog } from "@zovaris/sephiro/dialog";
+import { Checkbox } from "@zovaris/sephiro/checkbox";
 import { FileBrowser } from "@zovaris/sephiro/file-browser";
+import { Notice } from "@zovaris/sephiro/notice";
+import "@zovaris/sephiro/css/checkbox.css";
+import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/dialog.css";
 import "@zovaris/sephiro/css/file-browser.css";
 import { useEffect, useState } from "preact/hooks";
@@ -44,7 +48,7 @@ export default function FolderPicker({ open, host, start, onPick, onClose }: { o
       title="Add a project"
       description={host}
       escHint
-      footer={<label class="t2"><input type="checkbox" checked={def} onChange={(e) => setDef(e.currentTarget.checked)} /> Make it the default</label>}
+      footer={<Checkbox checked={def} onChange={(e) => setDef(e.currentTarget.checked)} label="Make it the default" />}
     >
       <FileBrowser
         path={list?.dir ?? ""}
@@ -57,7 +61,7 @@ export default function FolderPicker({ open, host, start, onPick, onClose }: { o
         label="Folders"
         labels={{ filter: "Filter folders", pick: busy ? "Adding…" : "Add " + name, loading: "Reading folders…", empty: "No folders here.", noMatch: "No folder matches." }}
       />
-      {err && <p class="err" role="alert">{err}</p>}
+      {err && <Notice variant="danger">{err}</Notice>}
     </Dialog>
   );
 }

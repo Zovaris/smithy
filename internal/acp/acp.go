@@ -24,6 +24,7 @@ type Session struct {
 	Cwd        string
 	Prompt     string
 	MCPServers []MCPServer
+	Model      string // the model the session runs; "" leaves the agent's own
 }
 
 type MCPServer struct {
@@ -114,13 +115,30 @@ type client struct {
 func Run(from io.Reader, to io.Writer, s Session, sink Sink) (Result, error) {
 	c := newClient(from, to, sink)
 	var sess struct {
-		SessionID string `json:"sessionId"`
+		SessionID     string         `json:"sessionId"`
+		ConfigOptions []configOption `json:"configOptions"`
+		Models        *struct {
+			Current string `json:"currentModelId"`
+		} `json:"models"`
 	}
 	if err := c.open(s.Cwd, s.MCPServers, &sess); err != nil {
 		return c.res, err
 	}
 	if sess.SessionID == "" {
 		return c.res, errors.New("acp: session/new returned no sessionId")
+	}
+	if s.Model != "" {
+		var err error
+		if i := slices.IndexFunc(sess.ConfigOptions, isModelOption); i >= 0 {
+			if o := sess.ConfigOptions[i]; o.CurrentValue != s.Model {
+				err = c.call("session/set_config_option", map[string]any{"sessionId": sess.SessionID, "configId": o.ID, "value": s.Model}, nil)
+			}
+		} else if sess.Models == nil || sess.Models.Current != s.Model {
+			err = c.call("session/set_model", map[string]any{"sessionId": sess.SessionID, "modelId": s.Model}, nil)
+		}
+		if err != nil {
+			return c.res, fmt.Errorf("acp: set model %s: %w", s.Model, err)
+		}
 	}
 	var done struct {
 		StopReason string `json:"stopReason"`

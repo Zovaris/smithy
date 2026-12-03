@@ -3,6 +3,7 @@ package p
 import "testing"
 
 func TestPeek(t *testing.T) {
+	t.Parallel()
 	var s Stack
 	if _, ok := s.Peek(); ok {
 		t.Fatal("Peek on empty stack")

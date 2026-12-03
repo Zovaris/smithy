@@ -16,6 +16,7 @@ import (
 )
 
 func TestReadOnlyOffersAndPermitsOnlyReads(t *testing.T) {
+	t.Parallel()
 	s, _ := newSet(t)
 	s.Model = "gpt-5"
 	s.ReadOnly = true
@@ -28,16 +29,17 @@ func TestReadOnlyOffersAndPermitsOnlyReads(t *testing.T) {
 	}
 	for _, c := range []apiloop.ToolCall{call("write", map[string]any{"path": "a", "content": "x"}), call("edit", map[string]any{"path": "a", "old": "x", "new": "y"}),
 		call("shell", map[string]any{"command": "echo hi"}), call("fetch", map[string]any{"url": "https://example.test/"}), call("apply_patch", map[string]any{"patch": ""})} {
-		if ok, _ := s.Permit(c); ok {
+		if ok, _ := s.Permit(context.Background(), c); ok {
 			t.Errorf("%s permitted in a read-only run", c.Name)
 		}
 	}
-	if ok, why := s.Permit(call("read", map[string]any{"path": "a"})); !ok {
+	if ok, why := s.Permit(context.Background(), call("read", map[string]any{"path": "a"})); !ok {
 		t.Fatalf("read refused: %s", why)
 	}
 }
 
 func TestReadRefusesDevicesFast(t *testing.T) {
+	t.Parallel()
 	if _, err := os.Stat("/dev/zero"); err != nil {
 		t.Skip("no /dev/zero")
 	}
@@ -78,6 +80,7 @@ func TestShellTimeoutKillsBackgroundChildren(t *testing.T) {
 }
 
 func TestOverflowFilesLiveInTheRunTempDir(t *testing.T) {
+	t.Parallel()
 	s, _ := newSet(t)
 	out, _ := run(t, s, call("shell", map[string]any{"command": "seq 1 40000"}))
 	path := strings.TrimSpace(out[strings.LastIndex(out, "full output in ")+len("full output in "):])
@@ -92,6 +95,7 @@ func TestOverflowFilesLiveInTheRunTempDir(t *testing.T) {
 }
 
 func TestFetchRefusesPrivateAddressesWithoutProxy(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "hello") }))
 	defer srv.Close()
 	s, _ := newSet(t)

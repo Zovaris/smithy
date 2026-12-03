@@ -49,6 +49,7 @@ func (r *rec) Usage(u usage.Usage) { r.usage = append(r.usage, u) }
 func noSleep(context.Context, time.Duration) error { return nil }
 
 func TestRunAnswersWithoutTools(t *testing.T) {
+	t.Parallel()
 	p := &fakeProvider{steps: []step{{text: "hi", reply: Reply{Parts: []Part{{Text: "hi"}}, Stop: StopEnd, Usage: usage.Usage{Input: 10, Output: 2}}}}}
 	var r rec
 	res, err := Run(context.Background(), p, Request{Model: "m", Messages: []Message{UserText("q")}}, nil, &r, Options{Sleep: noSleep})
@@ -63,7 +64,7 @@ func TestRunAnswersWithoutTools(t *testing.T) {
 type echoTools struct{ deny string }
 
 func (e echoTools) Specs() []ToolSpec { return []ToolSpec{{Name: "echo"}, {Name: "rm"}} }
-func (e echoTools) Permit(c ToolCall) (bool, string) {
+func (e echoTools) Permit(_ context.Context, c ToolCall) (bool, string) {
 	if c.Name == e.deny {
 		return false, "not allowed"
 	}
@@ -79,6 +80,7 @@ func (e echoTools) Call(_ context.Context, c ToolCall) (string, error) {
 }
 
 func TestRunFeedsToolResultsBackAndSumsUsage(t *testing.T) {
+	t.Parallel()
 	call := ToolCall{ID: "1", Name: "echo", Args: json.RawMessage(`{"S":"pong"}`)}
 	bad := ToolCall{ID: "2", Name: "rm", Args: json.RawMessage(`{}`)}
 	p := &fakeProvider{steps: []step{
@@ -107,6 +109,7 @@ func TestRunFeedsToolResultsBackAndSumsUsage(t *testing.T) {
 }
 
 func TestRunRejectedPermissionBecomesDecisionAndErrorResult(t *testing.T) {
+	t.Parallel()
 	bad := ToolCall{ID: "1", Name: "rm"}
 	p := &fakeProvider{steps: []step{
 		{reply: Reply{Parts: []Part{{ToolCall: &bad}}, Stop: StopTool}},
@@ -126,6 +129,7 @@ func TestRunRejectedPermissionBecomesDecisionAndErrorResult(t *testing.T) {
 }
 
 func TestRunRetriesRateLimitsAndServerErrors(t *testing.T) {
+	t.Parallel()
 	p := &fakeProvider{steps: []step{
 		{err: &StatusError{Code: 429, RetryAfter: 3 * time.Second}},
 		{err: &StatusError{Code: 503}},
@@ -142,6 +146,7 @@ func TestRunRetriesRateLimitsAndServerErrors(t *testing.T) {
 }
 
 func TestRunDoesNotRetryClientErrorsAndGivesUpAfterRetries(t *testing.T) {
+	t.Parallel()
 	p := &fakeProvider{steps: []step{{err: &StatusError{Code: 400, Err: errors.New("bad")}}}}
 	if _, err := Run(context.Background(), p, Request{}, nil, &rec{}, Options{Sleep: noSleep, Retries: 3}); err == nil || len(p.seen) != 1 {
 		t.Fatalf("err=%v calls=%d", err, len(p.seen))
@@ -153,6 +158,7 @@ func TestRunDoesNotRetryClientErrorsAndGivesUpAfterRetries(t *testing.T) {
 }
 
 func TestRunStopsAtMaxTurns(t *testing.T) {
+	t.Parallel()
 	call := ToolCall{ID: "1", Name: "echo", Args: json.RawMessage(`{}`)}
 	loop := step{reply: Reply{Parts: []Part{{ToolCall: &call}}, Stop: StopTool}}
 	p := &fakeProvider{steps: []step{loop, loop, loop}}
@@ -163,6 +169,7 @@ func TestRunStopsAtMaxTurns(t *testing.T) {
 }
 
 func TestBackoffGrowsAndIsCapped(t *testing.T) {
+	t.Parallel()
 	if Backoff(0) <= 0 || Backoff(1) <= Backoff(0)/2 || Backoff(20) > 60*time.Second {
 		t.Fatalf("%v %v %v", Backoff(0), Backoff(1), Backoff(20))
 	}
@@ -181,6 +188,7 @@ func TestCost(t *testing.T) {
 }
 
 func TestParseTarget(t *testing.T) {
+	t.Parallel()
 	p, m, err := ParseTarget("api:openrouter/anthropic/claude-sonnet-4.5")
 	if err != nil || p != "openrouter" || m != "anthropic/claude-sonnet-4.5" {
 		t.Fatalf("%q %q %v", p, m, err)

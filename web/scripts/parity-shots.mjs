@@ -1,5 +1,5 @@
 // Playwright screenshots of what the web shares with the TUI, against `smithy daemon --demo`:
-// Settings (typed keys, API keys, serve, doctor, servers), the session header, the model and effort
+// Settings sections (appearance, API keys, doctor, servers), the session header, the model and effort
 // dialog, `!cmd` output, /ask, the frost theme and the phone width.
 // Usage: node scripts/parity-shots.mjs <url-with-#token> <repo-dir> <out-dir>
 import { chromium } from "playwright";
@@ -18,15 +18,17 @@ try {
   await settings.getByText("ready").first().waitFor({ timeout: 20000 });
   await settings.getByRole("button", { name: /Claude Code/ }).first().click();
   await settings.getByRole("button", { name: "Use for new sessions" }).click();
-  await page.locator("#set-keys").waitFor({ timeout: 20000 });
-  await page.locator("#set-theme").scrollIntoViewIfNeeded();
+  const section = async (id, sel) => (await page.goto(url.replace(/#.*/, "#/settings/" + id)), await page.locator(sel).waitFor({ timeout: 20000 }));
+  await section("appearance", "#set-theme");
   await shot("settings-1440");
-  await page.locator("#set-keys").scrollIntoViewIfNeeded();
+  await section("keys", "#set-keys");
   await shot("settings-keys-1440");
+  await section("doctor", "#set-doctor");
   await page.locator("#set-doctor").getByRole("button", { name: "Run" }).click();
   await page.locator("#set-doctor pre").waitFor({ timeout: 30000 });
-  await page.locator("#set-servers").scrollIntoViewIfNeeded();
-  await shot("settings-doctor-servers-1440");
+  await shot("settings-doctor-1440");
+  await section("servers", "#set-servers");
+  await shot("settings-servers-1440");
 
   await page.goto(url.replace(/#.*/, "#/"), { waitUntil: "domcontentloaded" });
   await page.getByLabel("Folder").fill(repo);

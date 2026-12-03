@@ -1,6 +1,6 @@
 // What the web needs to do what the TUI does: the effort and model rules, what a composer line
 // means (`!cmd`, a smithy command, or a message), images in a message, typed settings and the
-// header line.
+// version line.
 import { ACTIONS, type Cmd } from "./commands";
 
 // Which agents take an effort and the levels (new session and the session picker) come from the
@@ -38,11 +38,12 @@ export function effortSuggest(input: string, agent: string): Cmd[] {
 
 export const modelEditable = (agent: string) => !agent.startsWith("api:");
 
-export type Intent = { kind: "shell"; cmd: string } | { kind: "action"; name: string; arg: string } | { kind: "send"; text: string };
+export type Intent = { kind: "shell"; cmd: string; bg: boolean } | { kind: "action"; name: string; arg: string } | { kind: "send"; text: string };
 
 export function intent(input: string): Intent {
   const t = input.trim();
-  if (t.startsWith("!") && t.slice(1).trim()) return { kind: "shell", cmd: t.slice(1).trim() };
+  const bg = t.startsWith("!&"), cmd = t.slice(bg ? 2 : 1).trim();
+  if (t[0] == "!" && cmd) return { kind: "shell", cmd, bg };
   const m = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(t);
   if (m && ACTIONS.some((a) => a.name === m[1])) return { kind: "action", name: m[1], arg: (m[2] ?? "").trim() };
   return { kind: "send", text: t };
@@ -52,7 +53,7 @@ export function withImages(text: string, paths: string[]): string {
   return paths.length ? text + "\n\nAttached images:" + paths.map((p) => "\n" + p).join("") : text;
 }
 
-export type SettingRow = { key: string; value: string; src: string; default: string; meaning: string; kind: string; options?: string[]; secret?: boolean };
+export type SettingRow = { key: string; label?: string; value: string; src: string; default: string; meaning: string; kind: string; options?: string[]; secret?: boolean; group?: string };
 export type Control = "toggle" | "select" | "number" | "list" | "text" | "secret";
 
 export function controlOf(r: SettingRow): Control {
@@ -63,21 +64,7 @@ export function controlOf(r: SettingRow): Control {
   return "text";
 }
 
-export function groupSettings(rows: SettingRow[]): { group: string; rows: SettingRow[] }[] {
-  const out: { group: string; rows: SettingRow[] }[] = [];
-  for (const r of rows) {
-    const g = r.key.split(".")[0];
-    const at = out.find((x) => x.group === g);
-    if (at) at.rows.push(r);
-    else out.push({ group: g, rows: [r] });
-  }
-  return out;
-}
-
-export function headerLine(version: string, dir: string): string {
-  const v = version ? " " + version.replace(/^(?=\d)/, "v") : "";
-  const p = dir.split("/").filter(Boolean).pop() ?? "";
-  return "◆ smithy" + v + (p ? " · " + p : "");
-}
+// versionLine is the build Settings shows: smithy and the daemon's version.
+export const versionLine = (version: string) => "smithy" + (version ? " " + version.replace(/^(?=\d)/, "v") : "");
 
 export const clock = (d: Date) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");

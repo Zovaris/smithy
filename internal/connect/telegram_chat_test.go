@@ -6,6 +6,7 @@ import (
 )
 
 func TestTelegramChatChannel(t *testing.T) {
+	t.Parallel()
 	api := &botAPI{updates: `[
 {"update_id":1,"message":{"message_id":3,"chat":{"id":-100600},"from":{"id":5},"text":"new task"}},
 {"update_id":2,"message":{"message_id":4,"message_thread_id":12,"is_topic_message":true,"chat":{"id":-100600},"from":{"id":5},"text":"more"}},
@@ -49,6 +50,7 @@ func TestTelegramChatChannel(t *testing.T) {
 }
 
 func TestTelegramSameChatForBothHasNoPrefix(t *testing.T) {
+	t.Parallel()
 	api := &botAPI{updates: `[{"update_id":1,"message":{"message_id":3,"chat":{"id":-100500},"from":{"id":5},"text":"hi"}}]`}
 	c := tg(t, api)
 	c.ChatID = "-100500"

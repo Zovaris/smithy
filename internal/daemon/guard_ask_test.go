@@ -12,6 +12,7 @@ import (
 )
 
 func TestGuardAskRoundTrip(t *testing.T) {
+	t.Parallel()
 	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	c := &Client{Base: hs.URL, Token: testToken}
 	a := &Asker{C: c}
@@ -64,6 +65,7 @@ func TestGuardSettingsAPI(t *testing.T) {
 }
 
 func TestChatAskRoundTrip(t *testing.T) {
+	t.Parallel()
 	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	c := &Client{Base: hs.URL, Token: testToken}
 	a := &Asker{C: c}
@@ -85,6 +87,7 @@ func TestChatAskRoundTrip(t *testing.T) {
 }
 
 func TestAskMultiAndOther(t *testing.T) {
+	t.Parallel()
 	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	c := &Client{Base: hs.URL, Token: testToken}
 	a := &Asker{C: c}

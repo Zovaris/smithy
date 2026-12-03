@@ -56,6 +56,7 @@ func boardFixture(t *testing.T) (*fakeBoard, string) {
 func pressCode(code rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: code} }
 
 func TestBoardShowsColumnsDepsAndPRs(t *testing.T) {
+	t.Parallel()
 	f, _ := boardFixture(t)
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
@@ -130,6 +131,7 @@ func TestBoardMovesFiltersAndOpens(t *testing.T) {
 }
 
 func TestBoardArgPicksTheTaskDir(t *testing.T) {
+	t.Parallel()
 	f, _ := boardFixture(t)
 	m := newChatTest(0)
 	m.width, m.height = 160, 48

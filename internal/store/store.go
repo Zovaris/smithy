@@ -69,6 +69,38 @@ var migrations = []string{
 		UNIQUE (task_id, source)
 	)`,
 	`CREATE TABLE sync_cursors (source TEXT PRIMARY KEY, cursor TEXT NOT NULL)`,
+	`CREATE TABLE memories (
+		id             INTEGER PRIMARY KEY AUTOINCREMENT,
+		scope          TEXT NOT NULL CHECK (scope IN ('user','project')),
+		project        TEXT NOT NULL DEFAULT '',
+		topic_key      TEXT NOT NULL DEFAULT '',
+		body           TEXT NOT NULL,
+		tags           TEXT NOT NULL DEFAULT '',
+		status         TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','proposed','forgotten')),
+		source_agent   TEXT NOT NULL DEFAULT '',
+		source_session TEXT NOT NULL DEFAULT '',
+		created_at     TEXT NOT NULL,
+		updated_at     TEXT NOT NULL,
+		last_used_at   TEXT NOT NULL DEFAULT '',
+		use_count      INTEGER NOT NULL DEFAULT 0,
+		embedding      BLOB
+	)`,
+	`CREATE UNIQUE INDEX memories_topic ON memories (scope, project, topic_key) WHERE topic_key <> '' AND status = 'active'`,
+	`CREATE VIRTUAL TABLE memories_fts USING fts5 (body, tags, topic_key, content = 'memories', content_rowid = 'id', tokenize = 'porter unicode61')`,
+	`CREATE TRIGGER memories_ai AFTER INSERT ON memories BEGIN
+		INSERT INTO memories_fts (rowid, body, tags, topic_key) VALUES (new.id, new.body, new.tags, new.topic_key);
+	END`,
+	`CREATE TRIGGER memories_ad AFTER DELETE ON memories BEGIN
+		INSERT INTO memories_fts (memories_fts, rowid, body, tags, topic_key) VALUES ('delete', old.id, old.body, old.tags, old.topic_key);
+	END`,
+	`CREATE TRIGGER memories_au AFTER UPDATE OF body, tags, topic_key ON memories BEGIN
+		INSERT INTO memories_fts (memories_fts, rowid, body, tags, topic_key) VALUES ('delete', old.id, old.body, old.tags, old.topic_key);
+		INSERT INTO memories_fts (rowid, body, tags, topic_key) VALUES (new.id, new.body, new.tags, new.topic_key);
+	END`,
+	`DROP TABLE memories_fts`,
+	`CREATE VIRTUAL TABLE memories_fts USING fts5 (body, tags, topic_key, content = 'memories', content_rowid = 'id', tokenize = 'porter unicode61 remove_diacritics 2')`,
+	`INSERT INTO memories_fts (memories_fts) VALUES ('rebuild')`,
+	`ALTER TABLE memories ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0`,
 }
 
 // DefaultPath is <smithy home>/smithy.db.

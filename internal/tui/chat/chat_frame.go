@@ -19,8 +19,14 @@ import (
 // chatFrameMsg advances the motion one frame; frames run only while something works.
 type chatFrameMsg struct{}
 
+// tick is tea.Tick; tests replace it so no timer reaches their command runner.
+var tick = tea.Tick
+
+// cursorBlink makes the composer's cursor blink; tests turn it off for the same reason.
+var cursorBlink = true
+
 func frameTick() tea.Cmd {
-	return tea.Tick(time.Second/kit.Fps, func(time.Time) tea.Msg { return chatFrameMsg{} })
+	return tick(time.Second/kit.Fps, func(time.Time) tea.Msg { return chatFrameMsg{} })
 }
 
 // animating reports whether anything on screen moves: a session working or a tool running.
@@ -104,7 +110,7 @@ func untilMinute(t time.Time) time.Duration {
 }
 
 func clockTick() tea.Cmd {
-	return tea.Tick(untilMinute(time.Now()), func(time.Time) tea.Msg { return clockMsg{} })
+	return tick(untilMinute(time.Now()), func(time.Time) tea.Msg { return clockMsg{} })
 }
 
 // clockNow is the header clock's time.
@@ -251,7 +257,7 @@ func (m chatView) footer(w int) string {
 		return t.Fg(t.Text).Render(k) + t.Fg(t.Dim).Render(" "+what)
 	}
 	p := strings.Repeat(" ", m.pad())
-	hints := []string{hint("enter", "send"), hint("shift+enter", "newline"), hint("ctrl+o", "mode"), hint("tab", "agents"), hint("ctrl+n/p", map[bool]string{true: "tabs", false: "sessions"}[m.tabsOn]), hint("?", "help"), hint("ctrl+s", "select")}
+	hints := []string{hint("enter", "send"), hint("shift+enter", "newline"), hint("ctrl+o", "mode"), hint("tab", "agents"), hint("ctrl+n/p", map[bool]string{true: "tabs", false: "sessions"}[m.tabsOn]), hint("? enter", "help"), hint("ctrl+s", "select")}
 	if m.busy(m.current) {
 		hints = append([]string{hint("esc", "interrupt")}, hints...)
 	}
@@ -364,10 +370,7 @@ func (m chatView) floatBox(w, h int, query, placeholder string, items []boxItem,
 			n++
 		}
 	}
-	start := 0
-	if selRow >= body {
-		start = selRow - body + 1
-	}
+	start := scrollStart(selRow, len(rows), body)
 	out = append(out, row(""))
 	for i := start; i < len(rows) && i < start+body; i++ {
 		out = append(out, rows[i])
@@ -402,8 +405,13 @@ func frameGlyphs(uni bool) boxFrame {
 
 // overBox lays box over the dimmed screen, 15% from the top as in the mockup (higher when a tall
 // box would run past the last row), with a shade one cell right and half a row down for depth.
-// While it opens it rises into place on the spring.
+// The last row, the footer's key hints, stays uncovered: a box taller than the room above it
+// loses rows from its body, never its own hints row, and the shade is left out when it would land
+// on the footer.
 func (m chatView) overBox(screen []string, box []string, w int) []string {
+	if room := len(screen) - 2; room >= 2 && len(box) > room {
+		box = append(append([]string(nil), box[:room-1]...), box[len(box)-1])
+	}
 	t := m.th
 	out := make([]string, len(screen))
 	for i, r := range screen {
@@ -427,14 +435,15 @@ func (m chatView) overBox(screen []string, box []string, w int) []string {
 		}
 		out[y+i] = splice(out[y+i], b, x, w)
 	}
-	if sh != nil && y+len(box) < len(out) && t.G.Unicode {
+	if sh != nil && y+len(box) < len(out)-1 && t.G.Unicode {
 		out[y+len(box)] = splice(out[y+len(box)], t.Fg(sh).Render(strings.Repeat("▀", bw)), x+1, w)
 	}
 	return out
 }
 
 func (m chatView) boxSize(w, h int) (int, int) {
-	return max(min(88, w-6, w*9/10), min(w, 20)), max(min(h-2, 32), 12)
+	capW := max(88, min(120, w*55/100))
+	return max(min(capW, w-6, w*9/10), min(w, 20)), max(min(h-2, 32), 12)
 }
 
 func keyHints(t kit.Theme, pairs ...string) string {
@@ -459,7 +468,7 @@ func (m chatView) paletteBox(screen []string, w, h int) []string {
 		}
 		items = append(items, boxItem{glyph: it.glyph, color: it.color, label: it.label, hint: it.hint, key: it.key})
 	}
-	foot := spread("  "+keyHints(t, "↑↓", "move", "enter", "run", "tab", "next group"), t.Fg(t.Dim).Render(fmt.Sprintf("%d results", len(pal)))+"  ", bw-2)
+	foot := spread("  "+keyHints(t, "↑↓", "move", "enter", "run", "tab", "next group"), t.Fg(t.Dim).Render(fmt.Sprintf("%d result%s", len(pal), plural(len(pal))))+"  ", bw-2)
 	title := "Search actions, sessions, settings"
 	if m.picker != nil {
 		title = m.connectTitle()
@@ -474,12 +483,13 @@ func (m chatView) helpBox(screen []string, w, h int) []string {
 	bw, bh := m.boxSize(w, h)
 	items := []boxItem{{group: "KEYS"}}
 	for _, k := range [][2]string{
-		{"enter", "send; shift+enter or alt+enter for a new line"}, {"/", "commands"}, {"@", "a file from this folder"},
+		{"enter", "send; shift+enter or ctrl+j for a new line (ctrl+j works in every terminal)"}, {"/", "commands"}, {"@", "a file from this folder"},
 		{"tab", "agents and sessions"}, {"ctrl+k", "palette"}, {"ctrl+l", "agent and model"},
 		{"ctrl+o", "minimal · expandable · verbose"}, {"? enter", "this help (or /help)"}, {"pgup pgdn", "scroll; wheel too, home and end"}, {"click", "open a tool block or answer a decision"},
 		{"enter", "on an empty composer opens the question waiting on you"},
 		{"/name or $name", "run an installed skill on the rest of the line"},
 		{"ctrl+n ctrl+p", "session tabs (click a tab, + for new)"}, {"esc in a turn", "interrupt; enter queues, ↑ edits the next"},
+		{"| in tab", "open the session beside this one (160+ columns)"}, {paneKey(1) + " " + paneKey(2), "focus the left or right pane (alt+1 alt+2 too); ctrl+x closes the focused one"},
 		{"ctrl+s", "select mode to copy text (or shift+drag)"}, {"ctrl+c", "quit"},
 	} {
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: k[0], hint: k[1]})
@@ -588,15 +598,4 @@ func (m chatView) spinRow(w int) string {
 
 // fill lays s on st's background w cells wide, cut to fit. Unlike Style.Width it keeps the
 // background behind text that carries its own styles: every reset inside s re-applies it.
-func fill(st lipgloss.Style, w int, s string) string {
-	s = ansi.Truncate(s, w, "")
-	pad := strings.Repeat(" ", max(w-ansi.StringWidth(s), 0))
-	c := st.GetBackground()
-	if _, none := c.(lipgloss.NoColor); none {
-		return s + pad
-	}
-	r, g, b, _ := c.RGBA()
-	on := fmt.Sprintf("\x1b[48;2;%d;%d;%dm", r>>8, g>>8, b>>8)
-	s = strings.ReplaceAll(strings.ReplaceAll(s, "\x1b[0m", "\x1b[m"), "\x1b[m", "\x1b[m"+on)
-	return on + s + pad + "\x1b[m"
-}
+func fill(st lipgloss.Style, w int, s string) string { return kit.Fill(st, w, s) }

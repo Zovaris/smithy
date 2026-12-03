@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/layout"
 
 	"github.com/Zovaris/smithy/internal/apiloop"
@@ -47,6 +48,15 @@ func SystemPrompt(agent string, codeMode bool) string {
 		b.WriteString("off. The user turns it on with smithy config set agent.code_mode true.")
 	}
 	return b.String()
+}
+
+// withMemory appends the smithy memory block for dir, ranked by the session's first message, to an API session's system prompt; CLI
+// turns get it from smithy agent's kit instead.
+func withMemory(system, dir, first string) string {
+	if b := agents.MemoryBlock(dir, first); b != "" {
+		return system + "\n\n" + b
+	}
+	return system
 }
 
 // withSystem puts the system prompt before the message for CLIs that take no system-prompt

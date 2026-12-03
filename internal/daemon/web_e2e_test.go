@@ -21,6 +21,7 @@ import (
 // asset, each lazy screen chunk, the event stream the screens fold, and an answer from the
 // decisions screen.
 func TestWebScreensServed(t *testing.T) {
+	t.Parallel()
 	if !web.Built() {
 		if os.Getenv("SMITHY_REQUIRE_WEB_BUILD") != "" {
 			t.Fatal("SMITHY_REQUIRE_WEB_BUILD is set but the web UI is the placeholder: build it (npm ci && npm run build in web/) before the harness tests")

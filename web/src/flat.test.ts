@@ -18,13 +18,23 @@ describe("flat design", () => {
     const radii = [...app.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim());
     expect(radii.filter((v) => v !== "0")).toEqual([]);
   });
-  it("gives the stop/send button, chips and small buttons one control height", () => {
-    const h = px(rule(".tag"), "height");
-    expect(h).toBeGreaterThan(0);
-    for (const sel of [".send", ".pill", ".delta", ".btn.sm", ".icon.s", ".meta-bar .btn"]) {
-      const b = rule(sel);
-      expect([sel, px(b, "height")]).toEqual([sel, h]);
-    }
+  it("defines one control height through Sephiro's tokens and pins only the controls that ignore them", () => {
+    expect(px(rule(":root"), "--control-h")).toBe(32);
+    for (const v of ["sm", "md", "lg"]) expect(rule(":root")).toContain(`--sph-control-height-${v}: var(--control-h)`);
+    const pinned = /:root:root :is\(([^)]*)\) \{\s*--sph-control-density: 1; height: var\(--control-h\)/.exec(app)?.[1] ?? "";
+    for (const c of [".sph-palette__input", "button.sph-kbd", ".sph-drawer__close", ".sph-password-field__toggle"]) expect(pinned).toContain(c);
+    expect(pinned).not.toContain(".sph-button,");
+    expect(app).toMatch(/:root:root :is\(\.sph-icon-button[^)]*\) \{ width: var\(--control-h\)/);
+  });
+  it("sizes the shell's own controls with the token, never a second height", () => {
+    for (const sel of [".pill", ".newbtn"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("height: var(--control-h)")]);
+    expect(app).not.toMatch(/--sph-control-density: \.[0-9]/);
+    expect(px(rule(".opts input#model, .msel input"), "height")).toBe(32);
+  });
+  it("insets the composer's text and its footer controls by the same padding on every side", () => {
+    expect(rule(".composer")).toContain("padding: 8px;");
+    expect(rule(".composer textarea")).toContain("padding: 8px;");
+    expect(readFileSync(new URL("./lib/args.css", import.meta.url), "utf8")).toContain("padding: 8px;");
   });
   it("gives the chat and every page one content width past 720px", () => {
     expect(px(rule(":root"), "--w-content")).toBe(1280);
@@ -44,6 +54,6 @@ describe("flat design", () => {
   it("leaves the empty palette's highlight to Sephiro (Zovaris/Sephiro#37)", () => {
     const pal = readFileSync(new URL("../node_modules/@zovaris/sephiro/dist/css/command-palette.css", import.meta.url), "utf8");
     expect(pal).toMatch(/\.sph-palette__indicator\{[^}]*opacity:0/);
-    expect(app).not.toMatch(/sph-palette__/);
+    expect(app).not.toMatch(/sph-palette__indicator/);
   });
 });

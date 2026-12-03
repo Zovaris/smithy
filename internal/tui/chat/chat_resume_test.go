@@ -8,6 +8,7 @@ import (
 )
 
 func TestChatViewCarriesProgramResume(t *testing.T) {
+	t.Parallel()
 	m := newChatTest(0)
 	m.resume = []string{"/bin/smithy", "chat", "--server", "home"}
 	m.resumeDir = "/work"
@@ -31,6 +32,7 @@ func TestChatViewCarriesProgramResume(t *testing.T) {
 }
 
 func TestParseChatArgsSession(t *testing.T) {
+	t.Parallel()
 	a, err := parseChatArgs([]string{"--session", "s-1"})
 	if err != nil || a.open != "s-1" {
 		t.Fatalf("--session: %+v %v", a, err)

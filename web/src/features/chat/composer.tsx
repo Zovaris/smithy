@@ -1,8 +1,20 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { suggest, type Cmd } from "../../lib/commands";
 import { effortSuggest, intent, withImages } from "../../lib/parity";
-import { I } from "../../components/icons";
+import { Badge } from "@zovaris/sephiro/badge";
+import { Button } from "@zovaris/sephiro/button";
+import { Icon } from "@zovaris/sephiro/icon";
+import { IconButton } from "@zovaris/sephiro/icon-button";
+import { Kbd } from "@zovaris/sephiro/kbd";
+import { Notice } from "@zovaris/sephiro/notice";
+import "@zovaris/sephiro/css/badge.css";
+import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/icon.css";
+import "@zovaris/sephiro/css/icon-button.css";
+import "@zovaris/sephiro/css/kbd.css";
+import "@zovaris/sephiro/css/notice.css";
+import "../../enter.css";
 
 type Props = {
   placeholder: string;
@@ -14,13 +26,11 @@ type Props = {
   canSend?: boolean;
   draft?: string;
   pills?: ComponentChildren;
-  // tele is the context and cache figure right of the chips, "12% ctx · cache 85%".
-  tele?: string;
   above?: ComponentChildren;
   onSend: (text: string) => Promise<string>;
   onAction: (name: string, arg?: string) => void;
   onStop?: () => void;
-  onShell?: (cmd: string) => Promise<void>;
+  onShell?: (cmd: string, bg: boolean) => Promise<void>;
   onImage?: (f: Blob) => Promise<string>;
 };
 
@@ -28,7 +38,7 @@ type Props = {
 // installed skills, and `/effort ` the agent's levels. A smithy command runs here, `!cmd` runs in the session folder and pasted or
 // dropped images go with the next message; anything else goes to the agent. A new shimmer count
 // plays a short shimmer, the TUI's sign of the top effort.
-export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, working, canSend = true, draft, pills, tele, above, onSend, onAction, onStop, onShell, onImage }: Props) {
+export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, working, canSend = true, draft, pills, above, onSend, onAction, onStop, onShell, onImage }: Props) {
   const [imgs, setImgs] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [sel, setSel] = useState(0);
@@ -36,7 +46,11 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
   const [err, setErr] = useState("");
   const [menu, setMenu] = useState<"" | "skills">("");
   const [glow, setGlow] = useState(false);
+  const [ax, setAx] = useState<typeof import("../../lib/args")>();
+  const [nudge, setNudge] = useState(false);
+  const c = ax?.chip(text, skills);
   const ta = useRef<HTMLTextAreaElement>(null);
+  const id = useId();
   const list: Cmd[] = menu === "skills" ? skills.map((s) => ({ name: s, hint: "skill", kind: "skill" })) : [...suggest(text, skills, paths), ...effortSuggest(text, agent)];
 
   useEffect(() => {
@@ -52,6 +66,8 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
     t.style.height = t.scrollHeight + "px";
   }, [text]);
   useEffect(() => setSel(0), [list.length, menu]);
+  useEffect(() => setNudge(false), [text]);
+  useEffect(() => void import("../../lib/args").then(setAx), []);
   useEffect(() => {
     if (!shimmer) return;
     setGlow(true);
@@ -61,7 +77,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const a = document.activeElement;
-      if (e.key === "/" && !e.metaKey && !e.ctrlKey && (!a || a === document.body)) {
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && (!a || a === document.body) && !ta.current?.closest(".sph-resizable .pane:not(.on)")) {
         e.preventDefault();
         ta.current?.focus();
         setText("/");
@@ -78,7 +94,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
       ta.current?.focus();
       return;
     }
-    if (c.kind === "action") {
+    if (c.kind === "action" && !ax?.chip("/" + c.name)?.need) {
       setText("");
       onAction(c.name);
       return;
@@ -87,9 +103,13 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
     ta.current?.focus();
   };
 
-  const submit = async () => {
+  const submit = async (bg = false) => {
     const t = text.trim();
     const it = intent(t);
+    if (c?.need && !c.rest.trim()) {
+      setNudge(true);
+      return;
+    }
     if (it.kind === "action") {
       setText("");
       onAction(it.name, it.arg);
@@ -99,7 +119,7 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
     if (it.kind === "shell" && onShell) {
       setText("");
       setBusy(true);
-      await onShell(it.cmd).catch((x) => setErr(String((x as Error).message ?? x)));
+      await onShell(it.cmd, it.bg || bg).catch((x) => setErr(String((x as Error).message ?? x)));
       setBusy(false);
       return;
     }
@@ -189,17 +209,20 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
         {!!imgs.length && (
           <div class="cmts">
             {imgs.map((p, i) => (
-              <span class="tag" title={p}>
-                <I n="file" />image {i + 1}
-                <button class="icon s" aria-label={"Remove image " + (i + 1)} onClick={() => setImgs(imgs.filter((x) => x !== p))}>×</button>
-              </span>
+              <Badge size="md" title={p} removeLabel={"Remove image " + (i + 1)} onRemove={() => setImgs(imgs.filter((x) => x !== p))}>
+                <Icon name="file" size={14} />image {i + 1}
+              </Badge>
             ))}
           </div>
         )}
-        <label class="sr" for="msg">Message</label>
+        <label class="sr" for={id}>Message</label>
+        <div class="field">
+        {c && <div class="mirror" aria-hidden="true"><span class={c.skill ? "chip skill" : "chip"}>{c.cmd}</span>{c.rest}<span class={nudge ? "nudge" : "ghost"}>{c.ghost}</span></div>}
         <textarea
-          id="msg"
+          id={id}
           ref={ta}
+          class={c ? "cmd" : undefined}
+          aria-invalid={nudge || undefined}
           rows={1}
           value={text}
           placeholder={placeholder}
@@ -209,28 +232,31 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
           enterkeyhint="send"
           autoComplete="off"
         />
+        </div>
         <div class="row">
           {pills}
           {!!skills.length && (
-            <button class="pill" aria-haspopup="listbox" aria-expanded={menu === "skills"} onClick={() => setMenu(menu ? "" : "skills")}>
-              <I n="layers" />
+            <Button variant="quiet" size="sm" className="pill" aria-haspopup="listbox" aria-expanded={menu === "skills"} onClick={() => setMenu(menu ? "" : "skills")}>
+              <Icon name="layers" />
               <span class="hide-s">Skills</span>
-            </button>
+            </Button>
           )}
           <span class="sp" />
-          {tele && <span class="tele mono" title="context used of the window · cache hit rate">{tele}</span>}
-          <span class="hints" aria-hidden="true"><kbd>/</kbd> commands{onShell && <> · <kbd>!</kbd> shell</>}</span>
+          <span class="hints" aria-hidden="true"><Kbd keys="/" /> commands</span>
+          {onShell && intent(text).kind === "shell" && (
+            <Button variant="quiet" size="sm" className="pill" title="Run as a background task (!&cmd)" disabled={busy || !canSend} onClick={() => submit(true)}>
+              <Icon name="clock" />
+              <span class="hide-s">Background</span>
+            </Button>
+          )}
           {working && onStop && !text.trim() ? (
-            <button class="send stop" aria-label="Stop" title="Stop (esc)" onClick={onStop}>
-              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" fill="currentColor" stroke="none" /></svg>
-            </button>
+            <IconButton variant="outline" size="sm" className="send" label="Stop" title="Stop (esc)" onClick={onStop}
+              icon={<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" fill="currentColor" stroke="none" /></svg>} />
           ) : (
-            <button class="send" aria-label="Send" disabled={(!text.trim() && !imgs.length) || busy || !canSend} onClick={submit}>
-              <I n="up" />
-            </button>
+            <IconButton variant="solid" size="sm" className="send" label="Send" disabled={(!text.trim() && !imgs.length) || busy || !canSend} onClick={() => submit()} icon={<Icon name="up" />} />
           )}
         </div>
-        {err && <p class="err" role="alert">{err}</p>}
+        {err && <Notice variant="danger" className="composer-err">{err}</Notice>}
       </div>
     </div>
   );

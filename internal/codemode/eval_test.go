@@ -11,6 +11,7 @@ import (
 )
 
 func TestEvalReturnsJSONFromStepsInputsAndVars(t *testing.T) {
+	t.Parallel()
 	in := `{"steps":{"prs":{"output":"[{\"n\":1,\"age\":40},{\"n\":2,\"age\":3}]","json":[{"n":1,"age":40},{"n":2,"age":3}],"exit":0}},"inputs":{"days":"30"},"vars":{"who":"me"}}`
 	out, err := Eval(context.Background(), `const d = Number(inputs.days);
 return steps.prs.json.filter(p => p.age > d).map(p => ({n: p.n, who: vars.who}));`, in, Limits{})
@@ -20,6 +21,7 @@ return steps.prs.json.filter(p => p.age > d).map(p => ({n: p.n, who: vars.who}))
 }
 
 func TestEvalHelpersAndBareStrings(t *testing.T) {
+	t.Parallel()
 	in := `{"steps":{"ls":{"output":"a\n\nb\n","exit":0}},"inputs":{},"vars":{}}`
 	out, err := Eval(context.Background(), `return lines(steps.ls.output).join("+") + json('{"x":2}').x`, in, Limits{})
 	if err != nil || out != "a+b2" {
@@ -31,6 +33,7 @@ func TestEvalHelpersAndBareStrings(t *testing.T) {
 }
 
 func TestEvalErrorNamesMessageAndLine(t *testing.T) {
+	t.Parallel()
 	_, err := Eval(context.Background(), "const a = 1;\nconst b = 2;\nthrow new Error(\"too old\");", `{}`, Limits{})
 	if err == nil || !strings.Contains(err.Error(), "too old") || !strings.Contains(err.Error(), "line 3") {
 		t.Fatalf("err = %v", err)
@@ -86,6 +89,7 @@ func TestEvalLimits(t *testing.T) {
 }
 
 func TestEvalLastExpressionAndTrueLines(t *testing.T) {
+	t.Parallel()
 	in := `{"steps":{"a":{"output":"x\ny"}}}`
 	out, err := Eval(context.Background(), "const l = lines(steps.a.output);\nawait 0;\nl.length", in, Limits{})
 	if err != nil || out != "2" {

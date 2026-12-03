@@ -18,6 +18,7 @@ import (
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
 func TestReadOnlyClaudeCannotReadSecrets(t *testing.T) {
+	t.Parallel()
 	s, err := Build("claude", Options{ReadOnly: true}, "P", nil, "", env(nil))
 	if err != nil {
 		t.Fatal(err)
@@ -28,7 +29,28 @@ func TestReadOnlyClaudeCannotReadSecrets(t *testing.T) {
 	}
 }
 
+func TestBuildDshPassesTheModelAsAPatch(t *testing.T) {
+	t.Parallel()
+	for model, want := range map[string]string{
+		"deepseek-v4-pro":            "provider: deepseek-official\n    model: deepseek-v4-pro\n",
+		"openrouter/deepseek/r2-max": "provider: openrouter\n    model: deepseek/r2-max\n",
+	} {
+		s, err := Build("dsh", Options{Model: model}, "P", nil, "", env(nil))
+		if err != nil || len(s.Argv) < 4 || s.Argv[1] != "headless" || s.Argv[2] != "--patch" {
+			t.Fatalf("%s: argv %q, %v", model, s.Argv, err)
+		}
+		b, err := os.ReadFile(s.Argv[3])
+		if err != nil || !strings.Contains(string(b), "- id: agent-default-model\n  config:\n    "+want) {
+			t.Fatalf("%s: patch %q, %v", model, b, err)
+		}
+	}
+	if _, err := Build("dsh", Options{Model: "x\n- id: evil"}, "P", nil, "", env(nil)); err == nil {
+		t.Fatal("a model with a newline reached the patch")
+	}
+}
+
 func TestBuild(t *testing.T) {
+	t.Parallel()
 	none := env(nil)
 	cases := []struct {
 		cli   string
@@ -51,12 +73,15 @@ func TestBuild(t *testing.T) {
 		{"copilot", Options{ReadOnly: true, Model: "m"}, nil, "", []string{"copilot", "--plan", "--no-ask-user", "--model", "m", "-p", "P"}, false, "copilot"},
 		{"grok", Options{}, nil, "", []string{"grok", "--always-approve", "-p", "P"}, false, "grok"},
 		{"grok", Options{ReadOnly: true, Model: "m"}, nil, "", []string{"grok", "-m", "m", "-p", "P"}, false, "grok"},
-		{"cursor", Options{Model: "m"}, nil, "", []string{"agent", "-p", "--force", "--model", "m", "P"}, false, "cursor"},
+		{"cursor", Options{Model: "m"}, nil, "", []string{"cursor-agent", "-p", "--force", "--model", "m", "P"}, false, "cursor"},
 		{"pi", Options{ReadOnly: true}, nil, "", []string{"pi", "-p", "--tools", "read", "P"}, false, "pi"},
 		{"claude", Options{Effort: "medium"}, nil, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--effort", "medium"}, true, "claude-cli"},
 		{"codex", Options{ReadOnly: true, Effort: "low"}, nil, "", []string{"codex", "exec", "--sandbox", "read-only", "-c", "model_reasoning_effort=low", "-"}, true, "codex"},
 		{"agy", Options{Effort: "medium"}, nil, "", []string{"agy", "--mode", "auto", "--dangerously-skip-permissions", "-p", "P"}, false, "agy"},
-		{"dsh", Options{ReadOnly: true, Model: "ignored"}, nil, "", []string{"dsh", "headless", "--approval-policy", "never", "--permission-mode", "read-only", "-"}, true, "dsh"},
+		{"dsh", Options{ReadOnly: true}, nil, "", []string{"dsh", "headless", "--approval-policy", "never", "--permission-mode", "read-only", "-"}, true, "dsh"},
+		{"pi", Options{Model: "anthropic/claude-haiku-5-5"}, nil, "", []string{"pi", "-p", "--model", "anthropic/claude-haiku-5-5", "P"}, false, "pi"},
+		{"cursor", Options{Model: "sonnet-5.5"}, nil, "", []string{"cursor-agent", "-p", "--force", "--model", "sonnet-5.5", "P"}, false, "cursor"},
+		{"claude", Options{Model: "claude-fable-5-2"}, nil, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--model", "claude-fable-5-2"}, true, "claude-cli"},
 	}
 	for _, c := range cases {
 		s, err := Build(c.cli, c.o, "P", c.extra, c.git, none)
@@ -109,6 +134,7 @@ func TestBuild(t *testing.T) {
 }
 
 func TestClampEffort(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string][2]any{
 		"": {"medium", false}, "low": {"low", false}, "minimal": {"low", false}, " Medium ": {"medium", false}, //nolint:gocritic // mapKey: the padded key is the case under test
 		"high": {"medium", true}, "xhigh": {"medium", true}, "max": {"medium", true}, "bogus": {"medium", true},
@@ -136,6 +162,7 @@ func TestDefaultEffort(t *testing.T) {
 }
 
 func TestResolveCLI(t *testing.T) {
+	t.Parallel()
 	only := func(bins ...string) func(string) bool {
 		return func(b string) bool {
 			for _, x := range bins {
@@ -146,7 +173,7 @@ func TestResolveCLI(t *testing.T) {
 			return false
 		}
 	}
-	if c := ResolveCLI(env(nil), only("agent", "pi")); c != "cursor" {
+	if c := ResolveCLI(env(nil), only("cursor-agent", "pi")); c != "cursor" {
 		t.Errorf("first installed = %q", c)
 	}
 	if c := ResolveCLI(env(map[string]string{"AGENT_CLI": "agy"}), only()); c != "agy" {
@@ -158,6 +185,7 @@ func TestResolveCLI(t *testing.T) {
 }
 
 func TestEnv(t *testing.T) {
+	t.Parallel()
 	got := Env([]string{"CLAUDECODE=1", "AI_AGENT=x", "PATH=/bin", "WARDEN_HARNESS=old"}, Spec{Harness: "pi"}, Options{PromptFile: "/p", ReadOnly: true, Effort: "low"})
 	want := []string{"PATH=/bin", "AGENT_PROMPT_FILE=/p", "AGENT_MODEL=", "AGENT_EFFORT=low", "AGENT_READONLY=1", "WARDEN_HARNESS=pi"}
 	if !reflect.DeepEqual(got, want) {
@@ -181,6 +209,7 @@ func TestEnvDropsLinearKey(t *testing.T) {
 }
 
 func TestSplitArgs(t *testing.T) {
+	t.Parallel()
 	got := SplitArgs(`--a 'b c' "d \"e\"" f\ g  `)
 	want := []string{"--a", "b c", `d "e"`, "f g"}
 	if !reflect.DeepEqual(got, want) {
@@ -189,6 +218,7 @@ func TestSplitArgs(t *testing.T) {
 }
 
 func TestRoute(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ text, kind, speed, want string }{
 		{"fix typo in README", "ship", "normal", "cheap"},
 		{"regenerate the lockfile after the upgrade", "ship", "normal", "mid"},
@@ -213,6 +243,7 @@ func TestRoute(t *testing.T) {
 }
 
 func TestRouteMainRejectsBadFlags(t *testing.T) {
+	t.Parallel()
 	for _, args := range [][]string{
 		{"--text", "x", "--kind", "bogus"},
 		{"--text", "x", "--speed", "turbo"},
@@ -230,7 +261,8 @@ func TestRouteMainRejectsBadFlags(t *testing.T) {
 }
 
 func TestConsultCLI(t *testing.T) {
-	have := func(b string) bool { return b == "codex" || b == "agent" }
+	t.Parallel()
+	have := func(b string) bool { return b == "codex" || b == "cursor-agent" }
 	for h, want := range map[string]string{"claude-cli": "codex", "cursor": "cursor", "pi": "codex", "unknown": "codex"} {
 		if got := ConsultCLI(h, have); got != want {
 			t.Errorf("ConsultCLI(%s) = %q, want %q", h, got, want)
@@ -242,6 +274,7 @@ func TestConsultCLI(t *testing.T) {
 }
 
 func TestConsultPrompt(t *testing.T) {
+	t.Parallel()
 	p := ConsultPrompt("Q1", "A; B", "ctx-line")
 	if !strings.Contains(p, "Question: Q1\nOptions (neutral order): A; B\nContext:\nctx-line\nPick one") || !strings.HasSuffix(p, "Do not use tools.\n") {
 		t.Errorf("prompt = %q", p)
@@ -293,6 +326,7 @@ func TestSkills(t *testing.T) {
 }
 
 func TestExtractBlock(t *testing.T) {
+	t.Parallel()
 	doc := "# Setup\n\n<!-- use-smithy:start -->\n## Agent skills\n<!-- use-smithy:end -->\nafter\n"
 	if got := ExtractBlock(doc); got != "<!-- use-smithy:start -->\n## Agent skills\n<!-- use-smithy:end -->\n" {
 		t.Fatalf("extract: %q", got)
@@ -303,6 +337,7 @@ func TestExtractBlock(t *testing.T) {
 }
 
 func TestBlock(t *testing.T) {
+	t.Parallel()
 	blk := "<!-- use-smithy:start -->\nhi\n<!-- use-smithy:end -->\n"
 	once := AddBlock("# Rules\n", blk)
 	if twice := AddBlock(once, blk); twice != once || strings.Count(twice, "use-smithy:start") != 1 {
@@ -326,6 +361,7 @@ func TestBlock(t *testing.T) {
 }
 
 func TestAgentKind(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"spec-check": "review", "skills/smelt/agents/reviewer.md": "review", "skills/smelt/agents/security.md": "review",
 		"hostile.md": "test", "adversary": "test", "implementer": "ship",
@@ -362,6 +398,7 @@ func TestAgentFloorLiftsAdversaryAndSecurity(t *testing.T) {
 }
 
 func TestParseTimeout(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]time.Duration{"90": 90 * time.Minute, "0": 0, "0.5": 30 * time.Second, "": 90 * time.Minute, "x": 90 * time.Minute, "Inf": 90 * time.Minute} {
 		if got := ParseTimeout(in); got != want {
 			t.Errorf("ParseTimeout(%q) = %v, want %v", in, got, want)
@@ -428,12 +465,14 @@ func advPrompt(t *testing.T) (string, string, string) {
 }
 
 func TestConsultPrefersJudgeTier(t *testing.T) {
+	t.Parallel()
 	if !strings.Contains(consultUsage, "judge tier") {
 		t.Fatal("consult usage must name the judge tier")
 	}
 }
 
 func TestRouteProseTaskIsCheapEvenWhenItMentionsMoney(t *testing.T) {
+	t.Parallel()
 	tier, why := Route("Write CONTRIBUTING doc\nExplain that money is integer cents.", "ship", "fast")
 	if tier != "cheap" {
 		t.Fatalf("tier = %s (%v)", tier, why)
@@ -455,12 +494,14 @@ func TestAgentBackgroundReportsAnImmediateFailure(t *testing.T) {
 }
 
 func TestRouteDocWordsAreWholeWords(t *testing.T) {
+	t.Parallel()
 	if tier, why := Route("Fix doctor exit code on docker hosts", "ship", "normal"); tier == "cheap" {
 		t.Fatalf("doctor/docker routed cheap: %v", why)
 	}
 }
 
 func TestRouteReadsNegationAndTokenMeaning(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]string{
 		"Add a CI workflow. No secrets needed.":           "mid",
 		"Context meter shows stale context tokens":        "mid",
@@ -478,6 +519,7 @@ func TestRouteReadsNegationAndTokenMeaning(t *testing.T) {
 }
 
 func TestRouteNotDoesNotNegateRisk(t *testing.T) {
+	t.Parallel()
 	for _, text := range []string{"Do not store the secret in logs", "Ensure the change does not break auth"} {
 		if tier, why := Route(text, "ship", "normal"); tier != "strong" {
 			t.Errorf("%q → %s %v", text, tier, why)
@@ -486,6 +528,7 @@ func TestRouteNotDoesNotNegateRisk(t *testing.T) {
 }
 
 func TestRouteDomainNounsAreNotRisk(t *testing.T) {
+	t.Parallel()
 	text := "Scan files for secrets and print each secret masked"
 	if tier, _ := Route(text, "ship", "normal"); tier != "strong" {
 		t.Errorf("no domain: %s, want strong", tier)
@@ -538,6 +581,7 @@ func TestRouteBoardAndBatchFloor(t *testing.T) {
 }
 
 func TestRouteRiskWordsAreSpecific(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]string{
 		"show the author name on the list":      "mid",
 		"fix auth redirect":                     "strong",
@@ -555,6 +599,7 @@ func TestRouteRiskWordsAreSpecific(t *testing.T) {
 }
 
 func TestConsultModelUsesTheCLIsOwnHarness(t *testing.T) {
+	t.Parallel()
 	saved := map[string]string{"claude-desktop/strong": "opus", "opencode/judge": "anthropic/claude-opus",
 		"opencode/strong": "other", "claude-cli/strong": "sonnet"}
 	mf := func(h, tier string) (string, error) {
@@ -580,6 +625,7 @@ func TestConsultModelUsesTheCLIsOwnHarness(t *testing.T) {
 }
 
 func TestConsultPromptEscalatesOnlyTheHardFloor(t *testing.T) {
+	t.Parallel()
 	p := ConsultPrompt("Cap amount digits?", "18, 28", "")
 	for _, want := range []string{"ESCALATE: <why> only when", "production branch", "irreversibly rewrites user data",
 		"credentials, secrets or logins", "moves or charges real money"} {
@@ -632,6 +678,7 @@ func TestAutoDirsIncludesSmithyHomeAndSkillsRoot(t *testing.T) {
 }
 
 func TestBuildKeepsAnOutputFormatFromAgentArgs(t *testing.T) {
+	t.Parallel()
 	s, _ := Build("claude", Options{}, "", []string{"--output-format", "stream-json"}, "", env(nil))
 	if strings.Count(strings.Join(s.Argv, " "), "--output-format") != 1 {
 		t.Errorf("argv = %q", s.Argv)
@@ -751,6 +798,7 @@ func TestAgentWithoutEffortFlagIgnoresEffortSilently(t *testing.T) {
 }
 
 func TestAgyDefaultModeDropsAuto(t *testing.T) {
+	t.Parallel()
 	s, err := Build("agy", Options{}, "P", nil, "", env(map[string]string{"AGENT_AGY_MODE": "default"}))
 	if err != nil || !slices.Equal(s.Argv, []string{"agy", "--dangerously-skip-permissions", "-p", "P"}) {
 		t.Fatalf("argv %q, err %v", s.Argv, err)

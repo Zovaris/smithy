@@ -1,3 +1,5 @@
+import { SectionHeader } from "@zovaris/sephiro/section-header";
+import "@zovaris/sephiro/css/section-header.css";
 import { useEffect, useState } from "preact/hooks";
 import { issueHint, loadLinks, prHint, prTone, type Links } from "../lib/links";
 
@@ -16,7 +18,7 @@ export function SessionLinks({ id, links, hide }: { id: string; links?: Links; h
   const none = l && !l.prs.length && !l.issues.length;
   return (
     <section aria-label="Links" id="links">
-      <h2>Links<span class="sp" />{l && <span class="mono t3">{l.prs.length} PR · {l.issues.length} issue{l.issues.length === 1 ? "" : "s"}</span>}</h2>
+      <SectionHeader title="Links" meta={l ? `${l.prs.length} PR · ${l.issues.length} issue${l.issues.length === 1 ? "" : "s"}` : undefined} />
       <div class="card">
         {err && <p class="hint err">{err}</p>}
         {!l && !err && <p class="hint">Loading…</p>}
@@ -29,7 +31,7 @@ export function SessionLinks({ id, links, hide }: { id: string; links?: Links; h
               <span class="sp" />
               <span class={"st " + prTone(p)}>{p.checks || p.state.toLowerCase()}</span>
             </div>
-            <span class="t3" style="font-size:12px">{prHint(p)}</span>
+            <span class="t3 small">{prHint(p)}</span>
           </div>
         ))}
         {l?.issues.map((i) => (
@@ -38,7 +40,7 @@ export function SessionLinks({ id, links, hide }: { id: string; links?: Links; h
               <a class="tt1 mono" href={i.url} target="_blank" rel="noreferrer">{i.id}</a>
               <span class="t3">{i.title}</span>
             </div>
-            <span class="t3" style="font-size:12px">{issueHint(i)}</span>
+            <span class="t3 small">{issueHint(i)}</span>
           </div>
         ))}
         {l?.error && <p class="hint err">{l.error}</p>}

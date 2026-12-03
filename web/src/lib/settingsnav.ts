@@ -1,0 +1,100 @@
+// Settings as sections (#/settings/<id>): the fixed panels (agents, skills, harnesses, roles, keys,
+// doctor, servers) around the config keys grouped by the daemon's `group`, else by key prefix.
+import { controlOf, type Control, type SettingRow } from "./parity";
+
+// The daemon's groups (config.Groups), in its order; an older daemon without `group` gets Advanced.
+const ORDER = ["Appearance", "Agent", "Models", "Workflow", "Tend", "Serve", "Notify", "Servers", "Advanced"];
+// Groups that hold a panel besides keys (theme, roles, serve, channels, servers, guard) are always listed.
+const PANELS = ["Appearance", "Models", "Serve", "Notify", "Servers", "Advanced"];
+
+export const slug = (s: string) => s.toLowerCase().replace(/\W+/g, "-");
+
+export const groupOf = (r: SettingRow) => r.group || "Advanced";
+
+// PANELED are keys a panel already edits (the theme picker, the Serve toggle, the default agent,
+// the session kit); they get no second row.
+const PANELED = ["ui.theme", "auto.paused", "session.agent", "kit.mcp", "kit.skills"];
+
+const own = (r: SettingRow) => !r.key.startsWith("roles.") && !r.key.startsWith("provider.") && !PANELED.includes(r.key);
+
+// titleOf is how a row reads: the daemon's label (the TUI's too), else the key.
+export const titleOf = (r: SettingRow) => r.label || r.key;
+
+// matchesRow is the settings filter: the label, the key or the meaning, ignoring case.
+export function matchesRow(r: SettingRow, q: string): boolean {
+  const t = q.trim().toLowerCase();
+  return !t || [r.label, r.key, r.meaning].some((x) => x?.toLowerCase().includes(t));
+}
+
+export type ConfigGroup = { id: string; label: string; rows: SettingRow[] };
+
+export function configGroups(rows: SettingRow[]): ConfigGroup[] {
+  const out: ConfigGroup[] = [];
+  for (const r of rows.filter(own)) {
+    const label = groupOf(r);
+    const g = out.find((x) => x.label === label);
+    if (g) g.rows.push(r);
+    else out.push({ id: slug(label), label, rows: [r] });
+  }
+  const at = (l: string) => (ORDER.includes(l) ? ORDER.indexOf(l) : ORDER.length);
+  return out.sort((a, b) => at(a.label) - at(b.label));
+}
+
+export type Section = { id: string; label: string; group?: string };
+
+// HEADINGS put the sections under a few headings in the side list; a section not named here
+// (a group a newer daemon adds) sits under System.
+const HEADINGS: [string, string[]][] = [
+  ["Agents & models", ["agents", "kit", "harnesses", "keys", "agent", "models"]],
+  ["Interface", ["appearance"]],
+  ["Automation", ["workflow", "tend", "serve"]],
+  ["Connections", ["notify", "servers"]],
+  ["System", ["advanced", "doctor"]],
+];
+const headingOf = (id: string) => HEADINGS.findIndex(([, ids]) => ids.includes(id));
+
+const HEAD: Section[] = [
+  { id: "agents", label: "Agents" },
+  { id: "kit", label: "Session kit" },
+  { id: "harnesses", label: "Harnesses" },
+  { id: "keys", label: "API keys" },
+];
+const TAIL: Section[] = [{ id: "doctor", label: "Doctor" }];
+
+export function sections(groups: ConfigGroup[]): Section[] {
+  const mid: Section[] = groups.map((g) => ({ id: g.id, label: g.label }));
+  for (const p of PANELS) {
+    if (mid.some((s) => s.id === slug(p))) continue;
+    const i = mid.findIndex((s) => ORDER.indexOf(s.label) > ORDER.indexOf(p) || !ORDER.includes(s.label));
+    mid.splice(i < 0 ? mid.length : i, 0, { id: slug(p), label: p });
+  }
+  const at = (id: string) => (headingOf(id) < 0 ? HEADINGS.length - 1 : headingOf(id));
+  return [...HEAD, ...mid, ...TAIL]
+    .map((x, i) => ({ ...x, group: HEADINGS[at(x.id)][0], i }))
+    .sort((a, b) => at(a.id) - at(b.id) || a.i - b.i)
+    .map(({ id, label, group }) => ({ id, label, group }));
+}
+
+// sectionOf is the <id> of #/settings/<id> or #/setup/<id>; "" is the first section.
+export const sectionOf = (loc: string) => loc.replace(/^#?\/?/, "").split("?")[0].split("/")[1] ?? "";
+
+const KINDS = ["pr_ready", "blocked", "stuck", "decision", "orchestrator_failed", "serve_down", "cap_reached", "limited"];
+// VOCAB are the list keys whose entries come from a fixed set.
+export function vocabOf(key: string): string[] | undefined {
+  if (key === "notify.kinds" || /^connect\.\w+\.kinds$/.test(key)) return KINDS;
+  if (key === "auto.sources") return ["github", "linear", "board"];
+  if (key === "linear.states") return ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
+  if (key === "watch.events") return ["checks", "merged", "closed", "conflict", "review", "comment", "push", "new", "updated"];
+  return undefined;
+}
+
+export type SettingControl = Control | "agent" | "model" | "multi";
+
+// controlFor picks the editor: a fixed value is a toggle, select or multi-select, never free text.
+export function controlFor(r: SettingRow): SettingControl {
+  if (r.secret) return "secret";
+  if (r.key === "session.agent" || r.key === "auto.agent") return "agent";
+  if (r.key === "session.model") return "model";
+  if (vocabOf(r.key)) return "multi";
+  return controlOf(r);
+}
