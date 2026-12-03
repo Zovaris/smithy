@@ -12,7 +12,7 @@ describe("route", () => {
   });
   it("keeps old session links working", () => {
     expect(route("#/sessions?s=s-1")).toEqual({ name: "session", id: "s-1" });
-    expect(route("#/sessions")).toEqual({ name: "new" });
+    expect(route("#/sessions")).toEqual({ name: "sessions" });
   });
   it("defaults to a new session for empty or unknown hashes", () => {
     expect(route("")).toEqual({ name: "new" });
@@ -29,6 +29,10 @@ describe("route", () => {
   it("opens Usage from the old #/agents links", () => {
     expect(route("#/agents")).toEqual({ name: "usage" });
     expect(route("#/usage")).toEqual({ name: "usage" });
+  });
+  it("opens the Sessions list at #/sessions; a session stays at #/s/<id>", () => {
+    expect(route(href({ name: "sessions" }))).toEqual({ name: "sessions" });
+    expect(PAGES.find((p) => p.id === "sessions")?.label).toBe("Sessions");
   });
   it("labels every routed page", () => {
     expect(PAGES.find((p) => p.id === "usage")?.label).toBe("Usage");
@@ -47,7 +51,7 @@ describe("navigation", () => {
   });
   it("numbers the items Alt+Shift+1 to 8 in that order", () => {
     expect(NAV.map((n) => n.key)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
-    expect(NAV[0].view).toEqual({ name: "new" });
+    expect(NAV[0].view).toEqual({ name: "sessions" });
   });
   it("points Automations at one constant", () => {
     expect(NAV.find((n) => n.id === "automations")?.view).toEqual({ name: AUTOMATIONS });
