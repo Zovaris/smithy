@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/daemon"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -130,9 +131,27 @@ func TestSessionsPanelPagesTenThousand(t *testing.T) {
 func TestSessionsPanelIsOnlySessions(t *testing.T) {
 	t.Parallel()
 	m := bigChat(4)
-	m.pending = []daemon.Decision{{Question: "ship it?"}}
+	m.pending = []api.Decision{{Question: "ship it?"}}
 	out := boxText(m)
 	if strings.Contains(out, "ship it?") || strings.Contains(out, "$") {
 		t.Fatalf("the sessions panel shows decisions or spend:\n%s", out)
+	}
+}
+
+func TestChatStaysFastWithTenThousandSessions(t *testing.T) {
+	m := newChatTest(0)
+	m.width, m.height = 140, 42
+	m.dir, m.root = "/p/here", "/p/here"
+	start := time.Now()
+	for i := range 10000 {
+		busEv(t, &m, daemon.KindSessionStarted, fmt.Sprintf("s%05d", i), api.Session{ID: fmt.Sprintf("s%05d", i), Title: fmt.Sprintf("task %d", i), Dir: "/p/here", Agent: "claude"})
+	}
+	ingest := time.Since(start)
+	start = time.Now()
+	for range 20 {
+		_ = m.View()
+	}
+	if frame := time.Since(start) / 20; ingest > 2*time.Second || frame > 50*time.Millisecond {
+		t.Errorf("10k sessions: ingest %v, a frame %v", ingest, frame)
 	}
 }
