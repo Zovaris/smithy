@@ -320,11 +320,18 @@ func (r *apiRunner) Side(ctx context.Context, prompt string, e Emit) (string, er
 // Side answers a side question with the CLI run one-shot and read-only at low effort, in an empty
 // folder, with no tools where the CLI allows it (claude).
 func (r *cliRunner) Side(ctx context.Context, prompt string, e Emit) (string, error) {
-	switch r.agent {
-	case "codex", "claude", "opencode":
-	default:
+	if r.role == nil && !sideAgent(r.agent) {
 		return "", errNoSide
 	}
-	r.readonly, r.effort, r.noTools = true, "low", true
+	r.readonly, r.effort, r.noTools, r.side = true, "low", true, true
 	return r.Turn(ctx, prompt, nil, quietEmit{e: e})
+}
+
+// sideAgent reports whether the CLI agent can answer a side question one-shot with no tools.
+func sideAgent(agent string) bool {
+	switch agent {
+	case "codex", "claude", "opencode":
+		return true
+	}
+	return false
 }
