@@ -51,8 +51,12 @@ jobs:
       - name: Release notes from CHANGELOG
         run: |
           awk -v v="## ${GITHUB_REF_NAME} " 'index($0, v) == 1 {on=1; next} /^## v/ || /^### Details/ {on=0} on' CHANGELOG.md > notes.md
+          topic=$(awk -v v="## ${GITHUB_REF_NAME} " 'index($0, v) == 1 {n=split($0, f, " — "); if (n >= 3) print f[3]; exit}' CHANGELOG.md)
+          title="$GITHUB_REF_NAME"
+          [ -n "$topic" ] && title="$GITHUB_REF_NAME: $topic"
+          echo "RELEASE_TITLE=$title" >> "$GITHUB_ENV"
           printf '\n**Full details:** [CHANGELOG.md](https://github.com/%s/blob/%s/CHANGELOG.md)\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$RELEASE_TITLE" --notes-file notes.md --verify-tag
