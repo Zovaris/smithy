@@ -26,6 +26,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - The smithy binary is smaller: markdown in the TUI Plans reader is now drawn by a small `smithy-md` helper that installs and updates next to smithy. Without it the reader shows plain markdown.
 - An idle daemon does almost no work: it no longer rereads every session's folder, re-encodes live events or wakes every second to check for answers.
 - The TUI chat draws as fast with 10,000 sessions as with 1,000, and the daemon lists sessions in a few milliseconds instead of tens.
+- The web app stays smooth with long chats and many sessions: the chat and the sidebar's session list draw only the rows on screen once they pass 150.
 - The web app opens a daemon with 10,000 sessions in seconds instead of minutes: loading the session history no longer slows down with every session it holds.
 
 ### Details

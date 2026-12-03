@@ -12,6 +12,7 @@ import { prose, agentName, sessionModel, argLine, initials, type Dec, type Item,
 import { Md } from "../../components/md";
 import { St } from "../../components/ui";
 import type { Detail } from "../../lib/detail";
+import { at, atBottom, useRows } from "../../lib/virtual";
 
 // The question card loads on the first question, off the first-load budget (ADR 0011).
 const Card = lazy(() => import("../../components/decision"));
@@ -67,39 +68,57 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
     const b = box.current;
     if (b && stick.current) b.scrollTop = b.scrollHeight;
   });
+  // Content that grows without a render here (a question card or code block loading, a measured
+  // row) keeps the bottom in view too.
+  useEffect(() => {
+    const b = box.current, c = b?.firstElementChild;
+    if (!b || !c) return;
+    const o = new ResizeObserver(() => { if (stick.current) b.scrollTop = b.scrollHeight; });
+    o.observe(c);
+    return () => o.disconnect();
+  }, []);
   const onScroll = () => {
-    const b = box.current!;
-    stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 48;
+    stick.current = atBottom(box.current!);
   };
+  // A long session renders the turns in view; each turn's measured height replaces the estimate,
+  // and a reply that grows while it streams re-measures, so the bottom stays in place.
+  const list = useRef<HTMLDivElement>(null);
+  const rows = useRows({ count: items.length, scroller: box, list, estimate: (i) => (items[i]?.kind === "agent" ? 96 : 48), gap: 24, end: true });
   const who = (
     <div class="who">
       {agentName(s.agent)} <span class="mono">{(sessionModel(s.agent, s.model) || "default model") + cost(s)}</span>
     </div>
   );
   const first = items.findIndex((i) => i.kind === "agent");
+  const turn = (it: Item, k: number) =>
+    it.kind === "you" ? (
+      <div class="you">{it.text}</div>
+    ) : it.kind === "note" ? (
+      <p class="note-line t3" role="note">{it.text}</p>
+    ) : it.kind === "shell" ? (
+      <Suspense fallback={null}><ShellBlock x={it.x} /></Suspense>
+    ) : (
+      <div class="agent">
+        <Av agent={s.agent} />
+        <div class="body">
+          {k === first && who}
+          {it.parts.map((p) =>
+            p.kind === "text" ? prose(p.text).trim() ? <Md text={prose(p.text).trim()} sid={s.id} /> : null : p.kind === "tools" ? <Tools tools={p.tools} detail={detail} /> : decisions[p.id] ? <Decision d={decisions[p.id]} /> : null,
+          )}
+        </div>
+      </div>
+    );
   return (
     <div class="scroll" ref={box} onScroll={onScroll} role="log" aria-label="Conversation" aria-live="polite" tabIndex={0}>
       <div class="conv">
         {!items.length && <p class="t3">The session is ready. Send the first message below.</p>}
-        {items.map((it, k) =>
-          it.kind === "you" ? (
-            <div class="you">{it.text}</div>
-          ) : it.kind === "note" ? (
-            <p class="note-line t3" role="note">{it.text}</p>
-          ) : it.kind === "shell" ? (
-            <Suspense fallback={null}><ShellBlock x={it.x} /></Suspense>
-          ) : (
-            <div class="agent">
-              <Av agent={s.agent} />
-              <div class="body">
-                {k === first && who}
-                {it.parts.map((p) =>
-                  p.kind === "text" ? prose(p.text).trim() ? <Md text={prose(p.text).trim()} sid={s.id} /> : null : p.kind === "tools" ? <Tools tools={p.tools} detail={detail} /> : decisions[p.id] ? <Decision d={decisions[p.id]} /> : null,
-                )}
-              </div>
-            </div>
-          ),
-        )}
+        {rows.on ? (
+          <div ref={list} style={`position:relative;height:${rows.size}px`}>
+            {rows.items.map((r) => (
+              <div key={r.key} data-index={r.index} ref={rows.v.measureElement} style={at(r, rows.v.options.scrollMargin)}>{turn(items[r.index], r.index)}</div>
+            ))}
+          </div>
+        ) : items.map(turn)}
         {extra}
         {loose.map((d) => (
           <div class="agent">
