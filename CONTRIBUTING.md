@@ -24,8 +24,8 @@
   `release/*` run the same tests without `-race`. The build per release
   target, the demo and the Windows launcher run only for pull requests into `main` and pushes to
   `main`. A `v*` tag runs `release`: it checks the tag matches
-  `shared/VERSION`, builds one binary per platform (darwin, linux arm64 and amd64, windows), gzips them,
-  writes `checksums.txt`, attests the build and publishes the GitHub release with the
+  `shared/VERSION`, packs one archive per platform (darwin, linux arm64 and amd64, windows: smithy, smithy-md and rg;
+  `scripts/release-build.sh`), writes `checksums.txt`, attests the build and publishes the GitHub release with the
   CHANGELOG section's plain notes (everything above `### Details`) as notes.
 - `shared/` holds the launcher (`smithy`, `smithy.cmd`) and `VERSION`; edit them there and run
   `go run ./tools/sync-shared`, which copies them into each skill (each skill installs on its own).

@@ -4,6 +4,7 @@ package chat
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -100,24 +101,35 @@ func TestSessionsPanelSearch(t *testing.T) {
 	}
 }
 
-func pageThrough(n int) (chatView, string, time.Duration) {
+// allocs counts the heap allocations f makes: a measure of work that a busy machine does not change.
+func allocs(f func()) uint64 {
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	f()
+	runtime.ReadMemStats(&after)
+	return after.Mallocs - before.Mallocs
+}
+
+func pageThrough(n int) (chatView, string, uint64) {
 	m := bigChat(n)
 	m.allProj, m.showStale = true, true
 	out := boxText(m)
-	start := time.Now()
-	for range 50 {
-		m = cpress(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
-		out = boxText(m)
-	}
-	return m, out, time.Since(start)
+	work := allocs(func() {
+		for range 50 {
+			m = cpress(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+			out = boxText(m)
+		}
+	})
+	return m, out, work
 }
 
 func TestSessionsPanelPagesTenThousand(t *testing.T) {
 	_, _, small := pageThrough(1000)
 	m, out, big := pageThrough(10000)
-	t.Logf("paging: 1k %v, 10k %v (%.1fx)", small, big, float64(big)/float64(small))
-	if big > 3*small+20*time.Millisecond {
-		t.Errorf("paging does not stay flat: 1k sessions %v, 10k sessions %v", small, big)
+	t.Logf("paging allocations: 1k %d, 10k %d (%.2fx)", small, big, float64(big)/float64(small))
+	if big > 3*small {
+		t.Errorf("paging does not stay flat: 1k sessions %d allocations, 10k sessions %d", small, big)
 	}
 	if m.agentSel < 1000 {
 		t.Fatalf("pgdown moved to %d", m.agentSel)
@@ -145,42 +157,33 @@ func TestSessionsPanelIsOnlySessions(t *testing.T) {
 	}
 }
 
-func ingestAndDraw(t *testing.T, n int) (time.Duration, time.Duration) {
+func ingestAndDraw(t *testing.T, n int) (uint64, uint64) {
 	m := newChatTest(0)
 	m.width, m.height = 140, 42
 	m.dir, m.root = "/p/here", "/p/here"
-	start := time.Now()
-	for i := range n {
-		busEv(t, &m, daemon.KindSessionStarted, fmt.Sprintf("s%05d", i), api.Session{ID: fmt.Sprintf("s%05d", i), Title: fmt.Sprintf("task %d", i), Dir: "/p/here", Agent: "claude"})
-	}
-	ingest := time.Since(start)
+	ingest := allocs(func() {
+		for i := range n {
+			busEv(t, &m, daemon.KindSessionStarted, fmt.Sprintf("s%05d", i), api.Session{ID: fmt.Sprintf("s%05d", i), Title: fmt.Sprintf("task %d", i), Dir: "/p/here", Agent: "claude"})
+		}
+	})
 	_ = m.View()
-	start = time.Now()
-	for range 20 {
-		_ = m.View()
-	}
-	return ingest, time.Since(start) / 20
-}
-
-// bestOf keeps the fastest of three runs, so a pause on a busy machine does not count as growth.
-func bestOf(t *testing.T, n int) (time.Duration, time.Duration) {
-	in, fr := ingestAndDraw(t, n)
-	for range 2 {
-		i, f := ingestAndDraw(t, n)
-		in, fr = min(in, i), min(fr, f)
-	}
-	return in, fr
+	frame := allocs(func() {
+		for range 20 {
+			_ = m.View()
+		}
+	})
+	return ingest, frame / 20
 }
 
 func TestChatStaysFastWithTenThousandSessions(t *testing.T) {
-	smallIngest, smallFrame := bestOf(t, 1000)
-	bigIngest, bigFrame := bestOf(t, 10000)
-	t.Logf("ingest: 1k %v, 10k %v (%.1fx); frame: 1k %v, 10k %v (%.1fx)", smallIngest, bigIngest, float64(bigIngest)/float64(smallIngest), smallFrame, bigFrame, float64(bigFrame)/float64(smallFrame))
-	if bigIngest > 15*smallIngest+100*time.Millisecond {
-		t.Errorf("ingest grows faster than linear: 1k %v, 10k %v", smallIngest, bigIngest)
+	smallIngest, smallFrame := ingestAndDraw(t, 1000)
+	bigIngest, bigFrame := ingestAndDraw(t, 10000)
+	t.Logf("ingest allocations: 1k %d, 10k %d (%.2fx); frame: 1k %d, 10k %d (%.2fx)", smallIngest, bigIngest, float64(bigIngest)/float64(smallIngest), smallFrame, bigFrame, float64(bigFrame)/float64(smallFrame))
+	if bigIngest > 15*smallIngest {
+		t.Errorf("ingest grows faster than linear: 1k %d allocations, 10k %d", smallIngest, bigIngest)
 	}
-	if bigFrame > 3*smallFrame+2*time.Millisecond {
-		t.Errorf("a frame grows with the session count: 1k %v, 10k %v", smallFrame, bigFrame)
+	if bigFrame > 3*smallFrame {
+		t.Errorf("a frame grows with the session count: 1k %d allocations, 10k %d", smallFrame, bigFrame)
 	}
 }
 

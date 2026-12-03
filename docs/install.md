@@ -24,8 +24,9 @@ smithy update --check    # print the current and latest version, change nothing
 checksum and attestation checks apply (`curl ... | sh -s -- --update` does the same). It refuses a
 binary that is not `~/.local/bin/smithy` (a dev build) unless you pass `--force`.
 
-[`install.sh`](../install.sh) downloads the binary for your platform from the GitHub release into
-`~/.local/share/smithy/versions/<version>/` (`$XDG_DATA_HOME`) and links `~/.local/bin/smithy`
+[`install.sh`](../install.sh) downloads one archive for your platform from the GitHub release
+(`smithy-<os>-<arch>.tar.gz`, `smithy-windows-amd64.zip` on Windows) and unpacks smithy, its
+helpers and their licenses into `~/.local/share/smithy/versions/<version>/` (`$XDG_DATA_HOME`), then links `~/.local/bin/smithy`
 (`$XDG_BIN_HOME`) to it; on Windows `%LOCALAPPDATA%\smithy\versions\<version>\` and
 `%LOCALAPPDATA%\Programs\smithy\smithy.exe`. Keys, the db, config and plans stay in `~/.smithy`.
 It keeps the new version and the one it replaced, nothing older (a folder there not named like a
@@ -36,10 +37,9 @@ another version they name `smithy update <version>`. It verifies two things befo
 - **GitHub build attestation:** this needs `gh`. Without `gh`, nothing is installed unless you set
   `SMITHY_ALLOW_UNATTESTED=1`, which accepts the checksum alone.
 
-The release also carries two optional helpers that land next to the binary after the same checks:
-ripgrep (`rg`, for `smithy search --code`) and `smithy-md` (renders markdown in the TUI Plans
-reader). A missing or rejected helper is skipped with one line; smithy falls back (git ls-files,
-plain markdown). `SMITHY_RG` and `SMITHY_MD` point at another copy, or `off`.
+The archive also holds two optional helpers that land next to the binary: ripgrep (`rg`, for
+`smithy search --code`) and `smithy-md` (renders markdown in the TUI Plans reader). A missing
+helper is skipped with one line; smithy falls back (git ls-files, plain markdown). `SMITHY_RG` and `SMITHY_MD` point at another copy, or `off`.
 
 Each skill ships a small launcher that runs the binary and never downloads anything. If the
 installed version doesn't match the skills, the agent asks whether to run `install.sh` for you.

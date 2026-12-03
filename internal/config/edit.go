@@ -243,6 +243,10 @@ func Apply(repo bool, key, value string) (file, saved, note string, err error) {
 	if err = ValidKey(key); err != nil {
 		return
 	}
+	if repo && UserOnly(key) {
+		err = fmt.Errorf("%s is read from your user settings only, so a repo can't send your keys elsewhere: drop --repo", key)
+		return
+	}
 	if file, err = scopeFile(repo); err != nil {
 		return
 	}

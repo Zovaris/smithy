@@ -1,15 +1,17 @@
 #!/bin/sh
-# Downloads ripgrep for every release target, checks each archive against the sha256 pinned
-# below and writes dist/smithy-rg-<os>-<arch>(.exe, else .gz) plus dist/ripgrep-LICENSE.txt
-# (ripgrep is MIT or Unlicense). The release workflow runs it; bump version and sums together.
+# Downloads ripgrep for every release target (or those in SMITHY_TARGETS, e.g. "darwin/arm64"),
+# checks each archive against the sha256 pinned below and writes <out>/<os>-<arch>/rg(.exe) plus
+# <out>/ripgrep-LICENSE.txt (ripgrep is MIT or Unlicense). scripts/release-build.sh runs it; bump
+# version and sums together.
 set -eu
 version=14.1.1
-out=${1:-dist}
+out=${1:-stage}
 base=https://github.com/BurntSushi/ripgrep/releases/download/$version
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/rg.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$out"
 while read -r target triple ext sum; do
   os=${target%/*}; arch=${target#*/}
+  case " ${SMITHY_TARGETS:-$target} " in *" $target "*) ;; *) continue ;; esac
   name=ripgrep-$version-$triple
   curl -fsSL --proto "=https" --retry 3 -o "$tmp/$name.$ext" "$base/$name.$ext"
   got=$( (command -v sha256sum >/dev/null 2>&1 && sha256sum "$tmp/$name.$ext" || shasum -a 256 "$tmp/$name.$ext") | awk '{print $1}')
@@ -18,11 +20,8 @@ while read -r target triple ext sum; do
     zip) unzip -q -o "$tmp/$name.$ext" -d "$tmp" ;;
     *) tar -xzf "$tmp/$name.$ext" -C "$tmp" ;;
   esac
-  if [ "$os" = windows ]; then
-    cp "$tmp/$name/rg.exe" "$out/smithy-rg-$os-$arch.exe"
-  else
-    gzip -9 -c "$tmp/$name/rg" > "$out/smithy-rg-$os-$arch.gz"
-  fi
+  x=; [ "$os" = windows ] && x=.exe
+  mkdir -p "$out/$os-$arch"; cp "$tmp/$name/rg$x" "$out/$os-$arch/rg$x"
   if [ ! -f "$out/ripgrep-LICENSE.txt" ]; then
     { echo "ripgrep $version, https://github.com/BurntSushi/ripgrep, dual-licensed MIT or Unlicense."
       echo; cat "$tmp/$name/LICENSE-MIT"; echo; cat "$tmp/$name/UNLICENSE"; } > "$out/ripgrep-LICENSE.txt"

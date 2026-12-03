@@ -28,14 +28,18 @@ func TestRendersLikeGlamour(t *testing.T) {
 }
 
 func TestReleaseBuildsTheHelperForEveryTarget(t *testing.T) {
-	b, err := os.ReadFile("../../.github/workflows/release.yml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := string(b)
-	for _, want := range []string{`-o "$md" ./cmd/smithy-md`, `md="dist/smithy-md-$os-$arch"`, `gzip -9 "$out" "$md"`, "subject-path: 'dist/smithy-*'"} {
-		if !strings.Contains(s, want) {
-			t.Errorf("release.yml lacks %q", want)
+	for file, wants := range map[string][]string{
+		"../../scripts/release-build.sh":      {`-o "$d/smithy-md$x" ./cmd/smithy-md`, `files="smithy$x smithy-md$x rg$x LICENSE ripgrep-LICENSE.txt"`},
+		"../../.github/workflows/release.yml": {"scripts/release-build.sh", "subject-path: 'dist/smithy-*'"},
+	} {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range wants {
+			if !strings.Contains(string(b), want) {
+				t.Errorf("%s lacks %q", file, want)
+			}
 		}
 	}
 }
