@@ -9,7 +9,15 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ## Unreleased
 
+### Highlights
+
+- Upgrading from a version before v0.27 now needs a stop at v0.27 first: the code that moved old settings, installs, workflow files and plaintext keys forward is gone.
+
 ### Details
+
+- Removed `smithy schedule` and `/schedules` (use `smithy cron` and `/cron`), `smithy config migrate` and the automatic move of `~/.agents` (pre-0.8), the repo's old `.agents/config.json`, the old `tasks add [dir] "<title>"` argument order and the old `tui.reduce_motion` setting name (use `ui.reduce_motion`).
+- `install.sh` no longer moves or removes a pre-0.21 `~/.smithy/bin`, and `--harness`/`--skills` are no longer accepted; `smithy cleanup` and `smithy uninstall` no longer look in `~/.smithy/bin`.
+- Workflow files with the pre-schedules `schedule`/`webhook` fields are no longer migrated, and a plaintext `auth.json` from before v0.22 is refused instead of sealed in place.
 
 - Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
 
