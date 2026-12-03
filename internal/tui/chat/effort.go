@@ -30,10 +30,8 @@ func (m *chatView) openSession() *chatSession {
 
 func (m *chatView) sessionByID(id string) *chatSession {
 	m.list.drop()
-	for i := range m.sessions {
-		if m.sessions[i].id == id {
-			return &m.sessions[i]
-		}
+	if i := m.sessionAt(id); i >= 0 {
+		return &m.sessions[i]
 	}
 	return nil
 }
