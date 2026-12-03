@@ -4,7 +4,8 @@ One version for the whole repo, tagged `vX.Y.Z` (semver). Every change to a skil
 **Unreleased** first and moves into a version when it is tagged. Each version opens with short,
 plain notes for people (`### Highlights`, `### New`, `### Fixed`): what changed for them, in a
 sentence each. The technical bullets go under `### Details`. The GitHub release shows only the
-part above `### Details`.
+part above `### Details`. A version heading may end in a topic (`## vX.Y.Z — YYYY-MM-DD — Optimization
+update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ## Unreleased
 
@@ -17,6 +18,9 @@ part above `### Details`.
 - TUI: the session counts, parent map and home-screen recent list are kept in `listMemo` until a session changes, and the open session is found through the id index, so a frame no longer scans every session. A frame at 10k sessions went from 2.6 ms to 0.55 ms (same as 1k); `TestChatStaysFastWithTenThousandSessions` and `TestSessionsPanelPagesTenThousand` now allow 3x, down from 5x. Link updates now refresh the agents panel's rows.
 - config: `RepoFile` asks git once per folder for 2 s instead of on every read (three `git` runs, about 25 ms, per setting); `config.Get` went from about 25 ms to 10 µs, which took most of the time of every `GET /v1/sessions`.
 - daemon: `GET /v1/sessions?limit=` sorts pointers and copies only the page (10k sessions: 55 ms to 2.4 ms); start replays the event log through `store.Each` row by row instead of loading it whole (10k sessions: 65 MB to 38 MB allocated). Benchmarks in `internal/daemon/scale_test.go`.
+### Details
+
+- Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
 
 ## v0.27.0 — 2026-12-03
 
