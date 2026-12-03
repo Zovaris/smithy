@@ -6,7 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, liveURL } from "./auth";
 import { get, getJSON, send } from "./client";
 import { apply, empty, type Ev, type Model } from "./model";
-import { blank, fold, seed, setNames, type Sess, type Store } from "./store";
+import { blank, foldAll, seed, setNames, type Sess, type Store } from "./store";
 import { setEffortRules } from "./parity";
 import type { Setup } from "./setup";
 
@@ -31,7 +31,7 @@ function flush() {
   const evs = queued;
   queued = [];
   const auto = evs.filter((e) => !e.kind.startsWith("session_")).reduce(apply, cur.auto);
-  set({ ...cur, store: evs.reduce(fold, cur.store), auto, synced: cur.synced || !!evs.length });
+  set({ ...cur, store: foldAll(cur.store, evs), auto, synced: cur.synced || !!evs.length });
 }
 
 // The backlog replays in batch frames, held until the subscribe reply says it has all arrived
