@@ -12,6 +12,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 ### Highlights
 
 - Upgrading from a version before v0.27 now needs a stop at v0.27 first: the code that moved old settings, installs, workflow files and plaintext keys forward is gone.
+
 ### New
 
 - `smithy config set daemon.socket true` makes the background daemon also listen on a Unix socket (`~/.smithy/daemon.sock`, owner-only); the TUI on this machine connects through it and falls back to the port. Off by default, skipped on Windows.
@@ -25,12 +26,9 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - TUI: the session counts, parent map and home-screen recent list are kept in `listMemo` until a session changes, and the open session is found through the id index, so a frame no longer scans every session. A frame at 10k sessions went from 2.6 ms to 0.55 ms (same as 1k); `TestChatStaysFastWithTenThousandSessions` and `TestSessionsPanelPagesTenThousand` now allow 3x, down from 5x. Link updates now refresh the agents panel's rows.
 - config: `RepoFile` asks git once per folder for 2 s instead of on every read (three `git` runs, about 25 ms, per setting); `config.Get` went from about 25 ms to 10 µs, which took most of the time of every `GET /v1/sessions`.
 - daemon: `GET /v1/sessions?limit=` sorts pointers and copies only the page (10k sessions: 55 ms to 2.4 ms); start replays the event log through `store.Each` row by row instead of loading it whole (10k sessions: 65 MB to 38 MB allocated). Benchmarks in `internal/daemon/scale_test.go`.
-### Details
-
 - Removed `smithy schedule` and `/schedules` (use `smithy cron` and `/cron`), `smithy config migrate` and the automatic move of `~/.agents` (pre-0.8), the repo's old `.agents/config.json`, the old `tasks add [dir] "<title>"` argument order and the old `tui.reduce_motion` setting name (use `ui.reduce_motion`).
 - `install.sh` no longer moves or removes a pre-0.21 `~/.smithy/bin`, and `--harness`/`--skills` are no longer accepted; `smithy cleanup` and `smithy uninstall` no longer look in `~/.smithy/bin`.
 - Workflow files with the pre-schedules `schedule`/`webhook` fields are no longer migrated, and a plaintext `auth.json` from before v0.22 is refused instead of sealed in place.
-
 - Removed the old SSE endpoint `GET /v1/events` (TK-135, ADR 0018): the web app, the TUI and `smithy attach` follow events only over the live channel `/v1/live`. The web's SSE fallback (`lib/sse.ts`, `?transport=sse`) and the Go client's SSE reader are gone. A saved server's live channel now goes through this daemon's `/v1/servers/<name>` proxy (`?token=` moved into the header, foreign origins refused) instead of falling back to SSE.
 - Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
 
