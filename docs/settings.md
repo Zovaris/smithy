@@ -98,9 +98,6 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `git.worktree` | `{parent}/worktrees/{repo}-{branch}` | Where worktrees go. |
 | `watch.events` / `watch.every` / `watch.max` | `checks,merged,closed,conflict,review,comment,push,new,updated` / `30` / `50` | What wakes a waiting agent on `pr:` and list targets (`actions`, `base` and `alerts` always report), seconds between polls, minutes before a heartbeat. |
 
-Coming from 0.7 (`~/.agents/`): the first run moves your settings, plans and batches to
-`~/.smithy/` (`smithy config migrate` does it by hand).
-
 ## System prompt
 
 Every chat agent the daemon runs gets a short system prompt about smithy: its tools, its commands

@@ -235,81 +235,6 @@ func TestModel(t *testing.T) {
 	}
 }
 
-func TestMigrate(t *testing.T) {
-	e := setup(t)
-	if got := Migrate(); len(got) != 0 {
-		t.Fatalf("nothing to move: %v", got)
-	}
-	old := filepath.Join(e.home, ".agents")
-	write(t, filepath.Join(old, "config.json"), `{"x":1}`)
-	write(t, filepath.Join(old, "plans", "p.md"), "p")
-	write(t, filepath.Join(old, "foreman", "b", "a.json"), "{}")
-	write(t, filepath.Join(old, "tend", "t"), "t")
-	smithy := filepath.Join(e.home, ".smithy")
-	write(t, filepath.Join(smithy, "tend", "keep"), "k")
-
-	moved := Migrate()
-	if len(moved) != 3 {
-		t.Fatalf("moved = %v", moved)
-	}
-	for _, p := range []string{"config.json", "plans/p.md", "warden/b/a.json", "tend/keep"} {
-		if !exists(filepath.Join(smithy, p)) {
-			t.Fatalf("missing %s", p)
-		}
-	}
-	if !exists(filepath.Join(old, "tend", "t")) {
-		t.Fatal("existing destination must not be overwritten")
-	}
-	if exists(filepath.Join(old, "config.json")) {
-		t.Fatal("source should be moved")
-	}
-}
-
-func TestAutoMigrate(t *testing.T) {
-	t.Run("runs once", func(t *testing.T) {
-		e := setup(t)
-		t.Setenv("SMITHY_CONFIG", "")
-		write(t, filepath.Join(e.home, ".agents", "config.json"), `{}`)
-		_, se, _ := capture(t, func() int { AutoMigrate(); return 0 })
-		if !strings.Contains(se, "moved") {
-			t.Fatalf("stderr = %q", se)
-		}
-		if !exists(filepath.Join(e.home, ".smithy", "config.json")) {
-			t.Fatal("not migrated")
-		}
-		_, se, _ = capture(t, func() int { AutoMigrate(); return 0 })
-		if se != "" {
-			t.Fatalf("second run: %q", se)
-		}
-	})
-	t.Run("skipped with SMITHY_CONFIG", func(t *testing.T) {
-		e := setup(t)
-		write(t, filepath.Join(e.home, ".agents", "config.json"), `{}`)
-		AutoMigrate()
-		if exists(filepath.Join(e.home, ".smithy")) {
-			t.Fatal("should not migrate")
-		}
-	})
-	t.Run("skipped when smithy home exists", func(t *testing.T) {
-		e := setup(t)
-		t.Setenv("SMITHY_CONFIG", "")
-		write(t, filepath.Join(e.home, ".agents", "config.json"), `{}`)
-		write(t, filepath.Join(e.home, ".smithy", "x"), "")
-		AutoMigrate()
-		if exists(filepath.Join(e.home, ".smithy", "config.json")) {
-			t.Fatal("should not migrate")
-		}
-	})
-	t.Run("skipped without old config", func(t *testing.T) {
-		e := setup(t)
-		t.Setenv("SMITHY_CONFIG", "")
-		AutoMigrate()
-		if exists(filepath.Join(e.home, ".smithy")) {
-			t.Fatal("should not create")
-		}
-	})
-}
-
 func TestMain_(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -334,7 +259,6 @@ func TestMain_(t *testing.T) {
 		{name: "set usage", args: []string{"set", "onlykey"}, code: 2, errHas: "usage: smithy config set"},
 		{name: "set", args: []string{"set", "warden.max", "4"}, code: 0, outHas: "saved warden.max = 4"},
 		{name: "set --repo outside repo", args: []string{"set", "--repo", "k", "v"}, code: 2, errHas: "not in a git repo"},
-		{name: "migrate nothing", args: []string{"migrate"}, code: 0, outHas: "nothing to migrate"},
 		{name: "list", args: []string{"list"}, code: 0, outHas: "models.cheap"},
 	}
 	for _, tc := range tests {
@@ -408,15 +332,6 @@ func TestMainSetRepoLegacyRedirect(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(old); strings.Contains(string(b), "cleanup") {
 		t.Fatal("legacy file must not be written")
-	}
-}
-
-func TestMainMigrate(t *testing.T) {
-	e := setup(t)
-	write(t, filepath.Join(e.home, ".agents", "plans", "p"), "p")
-	so, _, code := capture(t, func() int { return Main([]string{"migrate"}) })
-	if code != 0 || !strings.Contains(so, "moved ") {
-		t.Fatalf("%d %q", code, so)
 	}
 }
 

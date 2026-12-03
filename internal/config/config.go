@@ -569,34 +569,6 @@ func ModelFor(h, t string) (string, error) {
 	return "", ErrUnset
 }
 
-// Migrate moves pre-0.8 state (~/.agents/{config.json,plans,foreman,tend}) to ~/.smithy.
-func Migrate() []string {
-	home := layout.UserHome()
-	old := filepath.Join(home, ".agents")
-	var moved []string
-	for _, p := range [][2]string{{"config.json", "config.json"}, {"plans", "plans"}, {"foreman", "warden"}, {"tend", "tend"}} {
-		a, b := filepath.Join(old, p[0]), filepath.Join(layout.Home(), p[1])
-		if exists(a) && !exists(b) {
-			_ = os.MkdirAll(layout.Home(), 0o755)
-			if os.Rename(a, b) == nil {
-				moved = append(moved, a+" -> "+b)
-			}
-		}
-	}
-	return moved
-}
-
-// AutoMigrate runs Migrate once, the first time smithy runs after an upgrade.
-func AutoMigrate() {
-	home := layout.UserHome()
-	if os.Getenv("SMITHY_CONFIG") != "" || exists(layout.Home()) || !exists(filepath.Join(home, ".agents", "config.json")) {
-		return
-	}
-	for _, m := range Migrate() {
-		fmt.Fprintln(os.Stderr, "moved", m)
-	}
-}
-
 const usage = `usage: smithy config <command>
   model <cheap|mid|strong|judge>              model for this harness; exit 3 when unset
   set-model <cheap|mid|strong|judge> <name> [harness]
@@ -604,7 +576,6 @@ const usage = `usage: smithy config <command>
   set [--repo] <key> <value>            value stored as JSON when it is JSON
   unset [--repo] <key>                  remove a saved value (back to the default)
   list                                  every setting: value, source, what it does
-  migrate                               move pre-0.8 state from ~/.agents to ~/.smithy
 Unset with no default: ask the user once, then save with set (--repo when it only applies here).`
 
 // readFail returns 3 for an unset value, else prints err and returns 1.
@@ -720,14 +691,6 @@ func Main(args []string) int {
 			return 1
 		}
 		fmt.Printf("saved %s = %s (%s)\n", rest[0], val, file)
-	case "migrate":
-		moved := Migrate()
-		if len(moved) == 0 {
-			fmt.Println("nothing to migrate")
-		}
-		for _, m := range moved {
-			fmt.Println("moved", m)
-		}
 	case "list":
 		for _, f := range []string{RepoFile(), UserFile()} {
 			if _, err := loadFile(f); err != nil {
