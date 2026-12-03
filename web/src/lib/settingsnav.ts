@@ -40,7 +40,18 @@ export function configGroups(rows: SettingRow[]): ConfigGroup[] {
   return out.sort((a, b) => at(a.label) - at(b.label));
 }
 
-export type Section = { id: string; label: string };
+export type Section = { id: string; label: string; group?: string };
+
+// HEADINGS put the sections under a few headings in the side list; a section not named here
+// (a group a newer daemon adds) sits under System.
+const HEADINGS: [string, string[]][] = [
+  ["Agents & models", ["agents", "kit", "harnesses", "keys", "agent", "models"]],
+  ["Interface", ["appearance"]],
+  ["Automation", ["workflow", "tend", "serve"]],
+  ["Connections", ["notify", "servers"]],
+  ["System", ["advanced", "doctor"]],
+];
+const headingOf = (id: string) => HEADINGS.findIndex(([, ids]) => ids.includes(id));
 
 const HEAD: Section[] = [
   { id: "agents", label: "Agents" },
@@ -57,7 +68,11 @@ export function sections(groups: ConfigGroup[]): Section[] {
     const i = mid.findIndex((s) => ORDER.indexOf(s.label) > ORDER.indexOf(p) || !ORDER.includes(s.label));
     mid.splice(i < 0 ? mid.length : i, 0, { id: slug(p), label: p });
   }
-  return [...HEAD, ...mid, ...TAIL];
+  const at = (id: string) => (headingOf(id) < 0 ? HEADINGS.length - 1 : headingOf(id));
+  return [...HEAD, ...mid, ...TAIL]
+    .map((x, i) => ({ ...x, group: HEADINGS[at(x.id)][0], i }))
+    .sort((a, b) => at(a.id) - at(b.id) || a.i - b.i)
+    .map(({ id, label, group }) => ({ id, label, group }));
 }
 
 // sectionOf is the <id> of #/settings/<id> or #/setup/<id>; "" is the first section.

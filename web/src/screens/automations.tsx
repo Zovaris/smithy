@@ -30,12 +30,15 @@ export default function Automations() {
   }, [loc]);
   const tab: Tab = tabIn(loc);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [shown, setShown] = useState(0);
   const [projects, setProjects] = useState<ProjectList | null>(null);
   useEffect(() => {
     loadProjects().then(setProjects).catch(() => {});
   }, []);
   const def = projects?.default ?? "";
-  const open = (d?: Draft) => setDraft(d ?? blank(def, tab === "cron" ? "daily" : "now"));
+  // shown counts opens (a fresh form each time) and is negative while the drawer plays its exit.
+  const open = (d?: Draft) => { setDraft(d ?? blank(def, tab === "cron" ? "daily" : "now")); setShown(Math.abs(shown) + 1); };
+  const close = () => setShown(-Math.abs(shown));
   return (
     <section class="page" aria-label="Automations">
       <header class="sched-top">
@@ -51,9 +54,9 @@ export default function Automations() {
           {tab === "workflows" ? <Workflows /> : <Cron projects={projects} onEdit={open} />}
         </Suspense>
       </Tabs>
-      {draft && <Suspense fallback={null}><NewAutomation draft={draft} projects={projects} aside={<Spend />} onClose={() => setDraft(null)}
-        onRan={(s) => { setDraft(null); if (s) navigate(href({ name: "session", id: s })); }}
-        onSaved={() => { setDraft(null); navigate(tabPath("cron")); }} /></Suspense>}
+      {draft && <Suspense fallback={null}><NewAutomation key={Math.abs(shown)} open={shown > 0} draft={draft} projects={projects} aside={<Spend />} onClose={close}
+        onRan={(s) => { close(); if (s) navigate(href({ name: "session", id: s })); }}
+        onSaved={() => { close(); navigate(tabPath("cron")); }} /></Suspense>}
     </section>
   );
 }

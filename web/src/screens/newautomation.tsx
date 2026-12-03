@@ -43,8 +43,8 @@ export function fromTask(t: TaskInfo & { task: Task }): Draft {
 
 // NewAutomation is the one way to make an automation: a prompt that runs now (kept as a workflow
 // when named) or on a schedule. aside is shown under the prompt (today's spend and cap).
-export function NewAutomation({ draft, projects, aside, onClose, onRan, onSaved }: {
-  draft: Draft; projects: ProjectList | null; aside?: ComponentChildren; onClose: () => void; onRan: (session?: string) => void; onSaved: (name: string) => void;
+export function NewAutomation({ open = true, draft, projects, aside, onClose, onRan, onSaved }: {
+  open?: boolean; draft: Draft; projects: ProjectList | null; aside?: ComponentChildren; onClose: () => void; onRan: (session?: string) => void; onSaved: (name: string) => void;
 }) {
   const [f, setF] = useState(draft);
   const [err, setErr] = useState("");
@@ -74,7 +74,7 @@ export function NewAutomation({ draft, projects, aside, onClose, onRan, onSaved 
   const n = f.kind === "hours" ? f.when.hours : f.when.minutes;
   const label = f.edit ? "Save" : now ? (f.name ? "Save and run" : "Run now") : "Put on cron";
   return (
-    <Drawer open onClose={onClose} side="right" size="md" title={f.edit ? "Edit " + f.name : "New automation"}
+    <Drawer open={open} onClose={onClose} side="right" size="md" title={f.edit ? "Edit " + f.name : "New automation"}
       description="A prompt that opens a session now, or on its schedule; you get a notification and the run lands in its history."
       footer={<div class="auto-foot">
         <span class="btns">
