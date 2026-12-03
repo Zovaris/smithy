@@ -76,8 +76,10 @@ function socket(): boolean {
       onState: (up) => {
         clearTimeout(lag);
         const to = () => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" });
-        if (up) (to(), setTimeout(() => cur.synced || hold || set({ ...cur, synced: true }), 300));
-        else lag = setTimeout(to, 1500);
+        if (up) {
+          to();
+          setTimeout(() => void (cur.synced || hold || set({ ...cur, synced: true })), 300);
+        } else lag = setTimeout(to, 1500);
       },
       onDown: () => {
         if (cur.conn !== "connecting") return;
