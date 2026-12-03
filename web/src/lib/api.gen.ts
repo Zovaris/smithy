@@ -147,6 +147,8 @@ export type SessionList = {
   sessions: Session[];
   last_agent: string;
   last_model?: string;
+  next_cursor?: string;
+  total?: number;
 };
 
 export type Setup = {
