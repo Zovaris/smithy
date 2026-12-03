@@ -95,6 +95,11 @@ func TestNormalizeRoleChains(t *testing.T) {
 			t.Errorf("Normalize(roles.btw, %q) accepted", in)
 		}
 	}
+	for _, key := range []string{"roles.mian", "roles.main.x", "roles.Main"} {
+		if _, _, err := Normalize(key, "claude:opus"); err == nil || !strings.Contains(err.Error(), "the roles are main, cheap, strong, decisions, btw") {
+			t.Errorf("Normalize(%s) err = %v, want an unknown role error listing the roles", key, err)
+		}
+	}
 	if k, _ := KindOf("roles.cheap"); k != "list" {
 		t.Errorf("roles.cheap kind = %s", k)
 	}

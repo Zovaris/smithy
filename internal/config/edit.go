@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -49,7 +50,13 @@ var (
 
 // normalizeChain checks a roles.<role> value: a comma list of <agent>:<model>, <agent> or session
 // (the grammar internal/roles parses).
+// RoleNames are the roles a roles.<name> setting can name, in the order the settings show them.
+var RoleNames = []string{"main", "cheap", "strong", "decisions", "btw"}
+
 func normalizeChain(key, value string) (string, string, error) {
+	if !slices.Contains(RoleNames, strings.TrimPrefix(key, "roles.")) {
+		return "", "", fmt.Errorf("%s: unknown role; the roles are %s", key, strings.Join(RoleNames, ", "))
+	}
 	var parts []string
 	for _, p := range strings.Split(value, ",") {
 		if p = strings.TrimSpace(p); p == "" {

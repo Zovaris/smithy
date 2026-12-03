@@ -15,12 +15,13 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/internal/agents/catalog"
+	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/harness"
 	"github.com/Zovaris/smithy/internal/pool"
 )
 
 // Names are the roles, in the order the settings show them.
-var Names = []string{"main", "cheap", "strong", "decisions", "btw"}
+var Names = config.RoleNames
 
 // Meaning is what each role picks the model for.
 var Meaning = map[string]string{
