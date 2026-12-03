@@ -356,9 +356,6 @@ func defaultOf(key string) string {
 	return ""
 }
 
-// renamed maps a setting to its old name, still read when only the old one is saved.
-var renamed = map[string]string{"ui.reduce_motion": "tui.reduce_motion"}
-
 // Effective returns a key's value and where it came from (repo, user or default); a settings
 // file that isn't a JSON object is an error, not ErrUnset.
 func Effective(key string) (string, string, error) { return Snapshot()(key) }
@@ -383,11 +380,6 @@ func Snapshot() func(key string) (string, string, error) {
 			}
 			if v, ok := lookup(l.m, key); ok {
 				return str(v), l.src, nil
-			}
-			if old, ok := renamed[key]; ok {
-				if v, ok := lookup(l.m, old); ok {
-					return str(v), l.src, nil
-				}
 			}
 		}
 		if d := defaultOf(key); d != "" && d != "ask" {
