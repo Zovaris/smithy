@@ -15,7 +15,7 @@ const maxSessionPage = 500
 // pageSessions is one page of all (newest first, ties by id) for GET /v1/sessions?limit=&cursor=&
 // status=&agent=&project=&q=: archived ones only with status=archived; the cursor is the last
 // row's update time and id, so paging holds while sessions start or change.
-func pageSessions(all []Session, q url.Values) (page []Session, next string, total int) {
+func pageSessions(all []*Session, q url.Values) (page []Session, next string, total int) {
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	if limit <= 0 || limit > maxSessionPage {
 		limit = maxSessionPage
@@ -44,7 +44,7 @@ func pageSessions(all []Session, q url.Values) (page []Session, next string, tot
 			continue
 		}
 		if len(page) < limit {
-			page = append(page, s)
+			page = append(page, *s)
 		} else if next == "" {
 			l := page[len(page)-1]
 			next = strconv.FormatInt(l.Updated.UnixNano(), 10) + "_" + l.ID
@@ -54,7 +54,7 @@ func pageSessions(all []Session, q url.Values) (page []Session, next string, tot
 }
 
 // pastCursor reports whether s sorts after the cursor row (updated at, id) newest first.
-func pastCursor(s Session, at time.Time, id string) bool {
+func pastCursor(s *Session, at time.Time, id string) bool {
 	if c := s.Updated.Compare(at); c != 0 {
 		return c < 0
 	}

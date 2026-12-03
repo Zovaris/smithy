@@ -652,11 +652,22 @@ const stopWait = 10 * time.Second
 func (sv *Server) Sessions() []Session {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
-	out := make([]Session, 0, len(sv.sessions))
-	for _, l := range sv.sessions {
-		out = append(out, l.s)
+	ps := sv.sortedLocked()
+	out := make([]Session, len(ps))
+	for i, p := range ps {
+		out[i] = *p
 	}
-	slices.SortFunc(out, func(a, b Session) int {
+	return out
+}
+
+// sortedLocked is every session newest first (ties by id), as pointers so a page copies only its
+// own rows; valid while sv.mu is held.
+func (sv *Server) sortedLocked() []*Session {
+	out := make([]*Session, 0, len(sv.sessions))
+	for _, l := range sv.sessions {
+		out = append(out, &l.s)
+	}
+	slices.SortFunc(out, func(a, b *Session) int {
 		if c := b.Updated.Compare(a.Updated); c != 0 {
 			return c
 		}
@@ -962,18 +973,21 @@ func (sv *Server) stopSession(w http.ResponseWriter, r *http.Request) {
 }
 
 func (sv *Server) listSessions(w http.ResponseWriter, r *http.Request) {
-	l := SessionList{Sessions: sv.Sessions()}
+	var l SessionList
 	if q := r.URL.Query(); q.Has("limit") || q.Has("cursor") {
 		if p := q.Get("project"); p != "" {
 			if real, err := filepath.EvalSymlinks(p); err == nil {
 				q.Set("project", real)
 			}
 		}
-		l.Sessions, l.Next, l.Total = pageSessions(l.Sessions, q)
+		sv.mu.Lock()
+		l.Sessions, l.Next, l.Total = pageSessions(sv.sortedLocked(), q)
+		sv.mu.Unlock()
 		l.LastAgent, l.LastModel = sv.Defaults()
 		writeJSON(w, 200, l)
 		return
 	}
+	l.Sessions = sv.Sessions()
 	if d := r.URL.Query().Get("dir"); d != "" {
 		if real, err := filepath.EvalSymlinks(d); err == nil {
 			d = real
