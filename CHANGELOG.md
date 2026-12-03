@@ -110,6 +110,7 @@ part above `### Details`.
 
 ### Details
 
+- The binary no longer embeds a `.gz` copy of each web file: the daemon gzips a file that has a `.br` variant on its first gzip request and keeps it in memory (same headers, ETag per encoding and `Vary`). The release binary is about 0.23 MB smaller.
 - `GET /v1/sessions?limit=&cursor=&status=&agent=&project=&q=` pages the session list (newest first, at most 500 a page) with `next_cursor` and `total`; `status=archived` lists archived ones. Without `limit` or `cursor` the endpoint answers as before.
 - `api.Client` retries a GET whose connection failed (refused, reset, EOF) with waits from 125ms doubling to 2s; writes are never retried.
 - Web first-load budget: 36 KB gzip (`web/scripts/budget.mjs`), the one budget for this release.

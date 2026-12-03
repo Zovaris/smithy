@@ -3,8 +3,11 @@
 package web
 
 import (
+	"compress/gzip"
+	"io"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -115,38 +118,57 @@ func TestHandlerServesPWAFiles(t *testing.T) {
 	}
 }
 
+var (
+	bigJS    = strings.Repeat("const plain = 'js';\n", 100)
+	bigIndex = `<div id="app"></div>` + strings.Repeat("<!-- pad -->", 100)
+)
+
 func encodedFS() fstest.MapFS {
 	return fstest.MapFS{
-		"dist/app/index.html":            {Data: []byte(`<div id="app"></div>`)},
-		"dist/app/index.html.br":         {Data: []byte("BR-INDEX")},
-		"dist/app/index.html.gz":         {Data: []byte("GZ-INDEX")},
-		"dist/app/assets/a.js":           {Data: []byte("plain js")},
-		"dist/app/assets/a.js.br":        {Data: []byte("BR-JS")},
-		"dist/app/assets/a.js.gz":        {Data: []byte("GZ-JS")},
-		"dist/app/assets/only-gz.css":    {Data: []byte("plain css")},
-		"dist/app/assets/only-gz.css.gz": {Data: []byte("GZ-CSS")},
-		"dist/app/sw.js":                 {Data: []byte("self")},
-		"dist/app/sw.js.br":              {Data: []byte("BR-SW")},
+		"dist/app/index.html":       {Data: []byte(bigIndex)},
+		"dist/app/index.html.br":    {Data: []byte("BR-INDEX")},
+		"dist/app/assets/a.js":      {Data: []byte(bigJS)},
+		"dist/app/assets/a.js.br":   {Data: []byte("BR-JS")},
+		"dist/app/assets/plain.css": {Data: []byte(strings.Repeat("a{}", 500))},
+		"dist/app/assets/a.js.gz":   {Data: []byte("STALE-GZ")},
+		"dist/app/sw.js":            {Data: []byte("self")},
+		"dist/app/sw.js.br":         {Data: []byte("BR-SW")},
 	}
+}
+
+// body returns the response body, gunzipped when it was sent gzip-encoded.
+func body(t *testing.T, w *httptest.ResponseRecorder) string {
+	t.Helper()
+	if w.Header().Get("Content-Encoding") != "gzip" {
+		return w.Body.String()
+	}
+	zr, err := gzip.NewReader(w.Body)
+	if err != nil {
+		t.Fatalf("gzip body: %v", err)
+	}
+	b, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatalf("gzip body: %v", err)
+	}
+	return string(b)
 }
 
 func TestHandlerServesPrecompressed(t *testing.T) {
 	h := handler(encodedFS())
 	cases := []struct{ path, accept, body, enc, ct string }{
 		{"/assets/a.js", "gzip, deflate, br", "BR-JS", "br", "javascript"},
-		{"/assets/a.js", "gzip", "GZ-JS", "gzip", "javascript"},
-		{"/assets/a.js", "", "plain js", "", "javascript"},
-		{"/assets/a.js", "br;q=0, gzip", "GZ-JS", "gzip", "javascript"},
-		{"/assets/a.js", "br;q=0.5, gzip;q=0.9", "GZ-JS", "gzip", "javascript"},
-		{"/assets/a.js", "br;q=0, gzip;q=0", "plain js", "", "javascript"},
+		{"/assets/a.js", "gzip", bigJS, "gzip", "javascript"},
+		{"/assets/a.js", "", bigJS, "", "javascript"},
+		{"/assets/a.js", "br;q=0, gzip", bigJS, "gzip", "javascript"},
+		{"/assets/a.js", "br;q=0.5, gzip;q=0.9", bigJS, "gzip", "javascript"},
+		{"/assets/a.js", "br;q=0, gzip;q=0", bigJS, "", "javascript"},
 		{"/assets/a.js", "*", "BR-JS", "br", "javascript"},
-		{"/assets/a.js", "*, br;q=0", "GZ-JS", "gzip", "javascript"},
+		{"/assets/a.js", "*, br;q=0", bigJS, "gzip", "javascript"},
 		{"/assets/a.js", "BR", "BR-JS", "br", "javascript"},
-		{"/assets/a.js", "identity", "plain js", "", "javascript"},
-		{"/assets/only-gz.css", "br", "plain css", "", "text/css"},
-		{"/assets/only-gz.css", "br, gzip", "GZ-CSS", "gzip", "text/css"},
+		{"/assets/a.js", "identity", bigJS, "", "javascript"},
+		{"/assets/plain.css", "br, gzip", strings.Repeat("a{}", 500), "", "text/css"},
 		{"/", "br", "BR-INDEX", "br", "text/html"},
-		{"/board", "gzip", "GZ-INDEX", "gzip", "text/html"},
+		{"/board", "gzip", bigIndex, "gzip", "text/html"},
 		{"/sw.js", "br", "BR-SW", "br", "javascript"},
 		{"/sw.js", "gzip", "self", "", "javascript"},
 	}
@@ -158,10 +180,10 @@ func TestHandlerServesPrecompressed(t *testing.T) {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		hd := w.Header()
-		if w.Code != 200 || w.Body.String() != c.body || hd.Get("Content-Encoding") != c.enc ||
+		if w.Code != 200 || body(t, w) != c.body || hd.Get("Content-Encoding") != c.enc ||
 			!strings.Contains(hd.Get("Content-Type"), c.ct) || hd.Get("Vary") != "Accept-Encoding" ||
 			hd.Get("Content-Security-Policy") != CSP || hd.Get("ETag") == "" {
-			t.Errorf("%s %q: %d %q enc=%q ct=%q vary=%q etag=%q", c.path, c.accept, w.Code, w.Body.String(), hd.Get("Content-Encoding"), hd.Get("Content-Type"), hd.Get("Vary"), hd.Get("ETag"))
+			t.Errorf("%s %q: %d %.20q enc=%q ct=%q vary=%q etag=%q", c.path, c.accept, w.Code, body(t, w), hd.Get("Content-Encoding"), hd.Get("Content-Type"), hd.Get("Vary"), hd.Get("ETag"))
 		}
 	}
 }
@@ -196,14 +218,38 @@ func TestHandlerPrecompressedETagHEADAndVariants(t *testing.T) {
 			t.Errorf("%s served directly: %d", p, w.Code)
 		}
 	}
-	if w := get("GET", "/sw.js.br", "", ""); w.Body.String() != `<div id="app"></div>` {
+	if w := get("GET", "/sw.js.br", "", ""); w.Body.String() != bigIndex {
 		t.Errorf("/sw.js.br served directly: %q", w.Body.String())
 	}
 	r := httptest.NewRequest("GET", "/assets/a.js", nil)
 	r.Header.Set("Range", "bytes=0-1")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
-	if w.Code != 206 || w.Body.String() != "pl" {
+	if w.Code != 206 || w.Body.String() != "co" {
 		t.Errorf("Range: %d %q", w.Code, w.Body.String())
+	}
+}
+
+func TestHandlerGzipIsCompressedOnceAndStable(t *testing.T) {
+	h := handler(encodedFS())
+	get := func(inm string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/assets/a.js", nil)
+		r.Header.Set("Accept-Encoding", "gzip")
+		if inm != "" {
+			r.Header.Set("If-None-Match", inm)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	a, b := get(""), get("")
+	if a.Body.String() != b.Body.String() || a.Header().Get("ETag") != b.Header().Get("ETag") {
+		t.Fatalf("gzip not stable across requests")
+	}
+	if a.Body.Len() >= len(bigJS) || a.Header().Get("Content-Length") != strconv.Itoa(a.Body.Len()) {
+		t.Errorf("gzip size %d of %d, Content-Length %q", a.Body.Len(), len(bigJS), a.Header().Get("Content-Length"))
+	}
+	if w := get(a.Header().Get("ETag")); w.Code != 304 {
+		t.Errorf("If-None-Match gzip: %d", w.Code)
 	}
 }
