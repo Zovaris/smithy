@@ -41,7 +41,8 @@ One command, two builds from the same source, commands and config:
 
 `smithy search --code` needs fast repo search, so releases now bundle ripgrep:
 
-- ripgrep ships per platform as `smithy-rg-<os>-<arch>`, next to the smithy binaries, in
+- ripgrep ships per platform as `smithy-rg-<os>-<arch>` (since v0.28 as `rg` inside the platform
+  archive, ADR 0015), next to the smithy binaries, in
   `checksums.txt` and the build attestation; `install.sh` installs it next to smithy after the same
   checks, best effort.
 - The version is pinned (14.1.1) with one sha256 per upstream archive in `scripts/fetch-ripgrep.sh`;
@@ -59,7 +60,7 @@ that renders markdown (the TUI Plans reader) now runs a helper instead:
 - `cmd/smithy-md` (markdown on stdin, `--style dark|light|ascii`, `--width`) is the only code that
   links glamour; it is a cmd of its own, so the Charm-in-`internal/tui` rule does not stretch to
   `cmd/smithy`. glamour stays in `go.mod` for it.
-- It ships like ripgrep: `smithy-md-<os>-<arch>` per platform, in `checksums.txt` and the build
+- It ships like ripgrep (inside the platform archive, ADR 0015): `smithy-md-<os>-<arch>` per platform, in `checksums.txt` and the build
   attestation; `install.sh` (and so `smithy update`) installs it next to smithy after the same
   checks, best effort, and on Windows also copies it next to `smithy.exe`. `smithy doctor` reports it.
 - `internal/mdrender` finds it (`$SMITHY_MD`, next to the binary, then PATH) and runs it with a
