@@ -186,7 +186,7 @@ function Row({ m, project, proposed, onApprove, onReject, onSave, onForget, onPi
             <>
               <Button size="sm" aria-pressed={!!m.pinned} onClick={onPin}>{m.pinned ? "Unpin" : "Pin"}</Button>
               <Button size="sm" onClick={() => setEdit({ body: m.body, tags: m.tags ?? "" })}>Edit</Button>
-              <Button size="sm" className="mem-forget" onClick={() => setSure(true)}>Forget</Button>
+              <Button size="sm" variant="danger-outline" onClick={() => setSure(true)}>Forget</Button>
             </>
           )}
           {!proposed && sure && (
