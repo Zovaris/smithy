@@ -188,10 +188,13 @@ func TestChatAgentsOverlay(t *testing.T) {
 	t.Parallel()
 	m := chatStep(newChatScene(), ckey("tab"))
 	out := screen(m)
-	for _, s := range []string{"Sessions · ", "1 running", "▪  TK-29", "✗  TES-9", "Waiting on you", "?  Merge #142"} {
+	for _, s := range []string{"Sessions · ", "1 running", "▪  TK-29", "✗  TES-9"} {
 		if !strings.Contains(out, s) {
 			t.Fatalf("agents overlay missing %q:\n%s", s, out)
 		}
+	}
+	if strings.Contains(out, "Waiting on you") {
+		t.Fatalf("the sessions panel lists decisions; /decisions holds them:\n%s", out)
 	}
 	if m = chatStep(m, ckey("tab")); m.overlay != overlayNone {
 		t.Fatal("tab does not close the overlay")

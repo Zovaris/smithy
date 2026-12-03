@@ -183,6 +183,10 @@ type chatView struct {
 	allProj       bool               // the agents panel lists every project, not only dir
 	showArchived  bool               // the agents panel lists the archived sessions instead
 	showStale     bool               // the agents panel also lists the finished and failed sessions older than staleAfter
+	sessStatus    string             // the sessions panel lists only this state ("" every state)
+	sessAgent     string             // the sessions panel lists only this agent ("" every agent)
+	sessQuery     string             // the sessions panel lists only titles, ids, agents and folders with this text
+	sessSearch    bool               // keys type into sessQuery
 	proj          projectPick        // the project modal a new session opens with
 	branch        string             // its git branch, for the footer
 	webURL        string             // the web UI with its token; "" when unknown

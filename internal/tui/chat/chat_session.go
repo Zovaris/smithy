@@ -467,8 +467,11 @@ func (m *chatView) touch(id string) {
 }
 
 // here reports whether s belongs to the folder the chat runs in.
-func (m chatView) here(s chatSession) bool {
-	return s.dir == "" || daemon.InProject(s.dir, m.dir) || daemon.InProject(s.dir, m.root)
+func (m chatView) here(s chatSession) bool { return m.hereDir(s.dir) }
+
+// hereDir reports whether a session started in dir belongs to this chat's folder.
+func (m *chatView) hereDir(dir string) bool {
+	return dir == "" || daemon.InProject(dir, m.dir) || daemon.InProject(dir, m.root)
 }
 
 // staleAfter is how long a finished or failed session stays in the agents panel before it folds
@@ -476,7 +479,7 @@ func (m chatView) here(s chatSession) bool {
 const staleAfter = 24 * time.Hour
 
 // stale reports a done or failed session with no activity for staleAfter; the open one never is.
-func (m chatView) stale(s chatSession) bool {
+func (m *chatView) stale(s *chatSession) bool {
 	if s.archived || s.id == m.current || (s.state != "done" && s.state != "failed") {
 		return false
 	}
@@ -488,10 +491,10 @@ func (m chatView) stale(s chatSession) bool {
 }
 
 // staleIDs is the sessions listed() folds away, in panel scope (this folder, or all with allProj).
-func (m chatView) staleIDs() []string {
+func (m *chatView) staleIDs() []string {
 	var ids []string
-	for _, s := range m.sessions {
-		if m.stale(s) && (m.allProj || m.here(s)) {
+	for i := range m.sessions {
+		if s := &m.sessions[i]; m.stale(s) && (m.allProj || m.hereDir(s.dir)) {
 			ids = append(ids, s.id)
 		}
 	}
@@ -500,16 +503,17 @@ func (m chatView) staleIDs() []string {
 
 // listed is the agents panel's rows: this folder's sessions, then the other projects' when
 // allProj is on; old finished and failed ones only when showStale is on.
-func (m chatView) listed() []chatSession {
+func (m *chatView) listed() []chatSession {
 	var in, out []chatSession
-	for _, s := range m.sessions {
-		if s.archived != m.showArchived || (!m.showStale && m.stale(s)) {
+	for i := range m.sessions {
+		s := &m.sessions[i]
+		if s.archived != m.showArchived || (!m.showStale && m.stale(s)) || !m.sessMatch(s) {
 			continue
 		}
-		if m.here(s) {
-			in = append(in, s)
-		} else {
-			out = append(out, s)
+		if m.hereDir(s.dir) {
+			in = append(in, *s)
+		} else if m.allProj {
+			out = append(out, *s)
 		}
 	}
 	if m.allProj {
@@ -555,10 +559,20 @@ func tree(ss []chatSession) []chatSession {
 }
 
 func (m chatView) depth(id string) int {
-	parent := map[string]string{}
+	return depthIn(m.parents(), id)
+}
+
+// parents maps each session to its parent, for depthIn.
+func (m chatView) parents() map[string]string {
+	parent := make(map[string]string, len(m.sessions))
 	for _, s := range m.sessions {
 		parent[s.id] = s.parent
 	}
+	return parent
+}
+
+// depthIn is how many listed ancestors id has in parent, at most 8.
+func depthIn(parent map[string]string, id string) int {
 	n := 0
 	for p := parent[id]; p != "" && n < 8; p = parent[p] {
 		if _, ok := parent[p]; !ok {

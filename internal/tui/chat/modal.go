@@ -238,7 +238,8 @@ func (m chatView) skillsBox(screen []string, w, h int) []string {
 	return m.overBox(screen, m.floatBox(bw, bh, "", "Skills and MCP", items, m.setupSel, foot), w)
 }
 
-// agentsBox is tab: every session with what it does now, then what waits on you.
+// agentsBox is tab: the sessions that pass the filters, with what each does now. Only the rows
+// around the selection are built, so thousands of sessions draw as fast as a few.
 func (m chatView) agentsBox(screen []string, w, h int) []string {
 	t := m.th
 	bw, bh := m.boxSize(w, h)
@@ -251,17 +252,35 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 			active++
 		}
 	}
+	list := m.listed()
 	sum := fmt.Sprintf("Sessions · %d running · %d session%s", running, active, plural(active))
-	if c := m.totalCost(); c > 0 {
-		sum += fmt.Sprintf(" · $%.2f", c)
+	if f := m.sessFilterLabel(); f != "" {
+		sum += " · " + f
+	}
+	if len(list) > 0 {
+		sum += fmt.Sprintf(" · %d of %d", min(m.agentSel, len(list)-1)+1, len(list))
+	}
+	query := ""
+	if m.sessSearch {
+		query = "/" + m.sessQuery + "▏"
 	}
 	group := "THIS PROJECT"
 	if m.showArchived {
 		group = "ARCHIVED IN THIS PROJECT"
 	}
-	items := []boxItem{{group: group}}
-	list, shownOther := m.listed(), false
-	for _, s := range list {
+	body := max(bh-8, 1)
+	lo := scrollStart(m.agentSel, len(list), body)
+	hi := min(lo+body, len(list))
+	var items []boxItem
+	if lo == 0 || m.here(list[lo]) {
+		items = append(items, boxItem{group: group})
+	}
+	parent := m.parents()
+	shownOther := lo > 0 && !m.here(list[lo])
+	if shownOther {
+		items = append(items, boxItem{group: "OTHER PROJECTS"})
+	}
+	for _, s := range list[lo:hi] {
 		if !m.here(s) && !shownOther {
 			shownOther = true
 			items = append(items, boxItem{group: "OTHER PROJECTS"})
@@ -306,7 +325,7 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 		if s.id == m.current && m.current != "" {
 			title = t.G.Prompt + " " + title
 		}
-		if d := m.depth(s.id); d > 0 {
+		if d := depthIn(parent, s.id); d > 0 {
 			title = strings.Repeat("  ", d-1) + "└ " + title
 		}
 		items = append(items, boxItem{glyph: g, color: c, label: title, hint: strings.Join(parts, " "+t.G.Dot+" "), key: when})
@@ -318,31 +337,27 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 		}
 	}
 	switch {
+	case len(list) == 0 && m.sessFilterLabel() != "":
+		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "no session matches: esc clears the filters", static: true})
 	case len(list) == 0 && m.showArchived:
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "nothing archived here: x on a session archives it", static: true})
 	case len(list) == 0:
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "no sessions in this folder yet: type a message to start one", static: true})
 	}
-	if other := shelf - len(list); other > 0 {
+	if other := shelf - len(list); other > 0 && hi == len(list) && m.sessFilterLabel() == "" {
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: fmt.Sprintf("%d in other projects", other), hint: "a shows them", static: true})
 	}
-	if n := len(m.staleIDs()); n > 0 && !m.showArchived {
+	if n := len(m.staleIDs()); n > 0 && !m.showArchived && hi == len(list) {
 		hint := "o shows them " + t.G.Dot + " X archives them"
 		if m.showStale {
 			hint = "listed above " + t.G.Dot + " o folds them " + t.G.Dot + " X archives them"
 		}
 		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: fmt.Sprintf("%d older finished or failed", n), hint: hint, static: true})
 	}
-	if len(m.pending) > 0 {
-		items = append(items, boxItem{group: fmt.Sprintf("WAITING ON YOU  %d", len(m.pending))})
-		for _, d := range m.pending {
-			items = append(items, boxItem{glyph: t.G.Wait, color: t.Warn, label: d.Question, hint: strings.Join(d.Options, " "+t.G.Dot+" "), static: true})
-		}
-	}
 	archive, shelfHint := "archive", "archived"
 	if m.showArchived {
 		archive, shelfHint = "unarchive", "active"
 	}
-	foot := "  " + keyHints(t, "↑↓", "move", "enter", "open", "s", "stop", "x", archive, "v", shelfHint, "n", "new", "a", projHint(m.allProj), "tab", "close")
-	return m.overBox(screen, m.floatBox(bw, bh, "", sum, items, m.agentSel, foot), w)
+	foot := "  " + keyHints(t, "↑↓", "move", "/", "search", "f", "status", "g", "agent", "x", archive, "v", shelfHint, "a", projHint(m.allProj), "enter", "open", "s", "stop", "n", "new")
+	return m.overBox(screen, m.floatBox(bw, bh, query, sum, items, m.agentSel-lo, foot), w)
 }

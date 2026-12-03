@@ -582,7 +582,12 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if k == "ctrl+c" {
 		return m.quit()
 	}
-	if k == "/" && (m.overlay == overlayWorkflows || m.overlay == overlayBoard || m.overlay == overlayAgents) {
+	if m.overlay == overlayAgents {
+		if n, cmd, ok := m.sessionsKey(msg); ok {
+			return n, cmd
+		}
+	}
+	if k == "/" && (m.overlay == overlayWorkflows || m.overlay == overlayBoard) {
 		m.overlay, m.infoBack = overlayNone, overlayNone
 		m.input.SetValue("/")
 		m.input.CursorEnd()
@@ -708,7 +713,7 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 	switch k {
 	case "tab", "esc":
-		m.overlay, m.showArchived = overlayNone, false
+		m.overlay, m.showArchived, m.sessSearch = overlayNone, false, false
 	case "ctrl+k":
 		return m, m.openPalette("")
 	case "v":
