@@ -39,9 +39,10 @@ describe("settings sections", () => {
     const g = configGroups([row("roles.main", { group: "Models" }), row("provider.x.url", { group: "Models" }), row("tasks.location", { group: "Workflow" }), row("ui.splash", { group: "Appearance" })]);
     expect(g.map((x) => [x.id, x.rows.map((r) => r.key)])).toEqual([["appearance", ["ui.splash"]], ["workflow", ["tasks.location"]]]);
   });
-  it("lists the daemon's groups in its order between the fixed sections", () => {
-    const ids = sections(configGroups([row("warden.max", { group: "Workflow" }), row("guard.enabled", { group: "Advanced" })])).map((s) => s.id);
-    expect(ids).toEqual(["agents", "kit", "harnesses", "keys", "appearance", "models", "workflow", "serve", "notify", "servers", "advanced", "doctor"]);
+  it("lists the sections under their headings, the daemon's groups in its order", () => {
+    const nav = sections(configGroups([row("warden.max", { group: "Workflow" }), row("guard.enabled", { group: "Advanced" }), row("x.y", { group: "Labs" })]));
+    expect(nav.map((s) => s.id)).toEqual(["agents", "kit", "harnesses", "keys", "models", "appearance", "workflow", "serve", "notify", "servers", "advanced", "labs", "doctor"]);
+    expect([...new Set(nav.map((s) => s.group))]).toEqual(["Agents & models", "Interface", "Automation", "Connections", "System"]);
   });
 });
 

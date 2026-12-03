@@ -15,6 +15,7 @@ part above `### Details`.
 
 ### New
 
+- Web Settings lists its sections under five headings: Agents & models, Interface, Automation, Connections and System. Section links stay the same.
 - One navigation for the web and the TUI, in four groups: Work (Sessions, Decisions, Board), Watch (Usage, Bench), Automate (Automations, Memory), Configure (Settings). The web's sidebar shows each page's name, a phone gets a bottom tab bar with labels, and the TUI palette has the same items under Go to. [docs/GLOSSARY.md](docs/GLOSSARY.md) lists the words and keys.
 - The web's Agents page is now Usage, and the agents not set up come first, each with its install command and a Copy button; old `#/agents` links land there.
 - `/decisions`, `/bench` and `/automations` in the TUI chat (Bench opens the web page; Automations opens Workflows until it gets its own view).

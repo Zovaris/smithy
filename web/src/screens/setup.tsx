@@ -240,7 +240,7 @@ export default function Setup() {
           {found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>}
         </div>
       ) : (
-        <Tabs className="set-tabs" orientation="vertical" ariaLabel="Settings sections" value={sec} onValueChange={pick} items={nav.map((x) => ({ value: x.id, label: x.label }))}>
+        <Tabs className="set-tabs" orientation="vertical" ariaLabel="Settings sections" value={sec} onValueChange={pick} items={nav.map((x) => ({ value: x.id, label: x.label, group: x.group }))}>
           <div class="set-body">
             <SectionHeader as="h3" title={label} />
             {body}
