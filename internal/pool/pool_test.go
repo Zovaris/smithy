@@ -233,7 +233,7 @@ func TestEveryHarnessLogsInWithItsOwnDir(t *testing.T) {
 		"opencode": {"opencode", "XDG_DATA_HOME"},
 		"copilot":  {"copilot", "COPILOT_HOME"},
 		"grok":     {"grok", "GROK_HOME"},
-		"cursor":   {"agent", "CURSOR_CONFIG_DIR"},
+		"cursor":   {"cursor-agent", "CURSOR_CONFIG_DIR"},
 		"pi":       {"pi", "PI_CODING_AGENT_DIR"},
 		"dsh":      {"dsh", "DSH_HOME"},
 	}
