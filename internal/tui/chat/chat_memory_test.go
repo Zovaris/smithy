@@ -1,5 +1,3 @@
-//go:build harness
-
 package chat
 
 import (
@@ -32,7 +30,7 @@ func (f *fakeMemory) Memories(_ context.Context, dir, q string) (memoryView, err
 	}
 	v := memoryView{
 		Memories: []memory.Memory{
-			{ID: 1, Scope: "project", Topic: "build", Body: "Run tests with -tags harness", Tags: "go", Status: "active", Agent: "claude", Uses: 3},
+			{ID: 1, Scope: "project", Topic: "build", Body: "Run tests with -race", Tags: "go", Status: "active", Agent: "claude", Uses: 3},
 			{ID: 2, Scope: "user", Body: "Prefers short replies", Status: "active", Uses: 1},
 		},
 	}
@@ -121,7 +119,7 @@ func TestMemoryListsProposalsAndMemories(t *testing.T) {
 		t.Fatalf("dir %q overlay %v", f.dir, m.overlay)
 	}
 	out := screen(m)
-	for _, s := range []string{"Memory", "Proposals", "#3", "Likes tables", "by codex", "#1", "Run tests with -tags harness", "project · by claude · 3 uses", "1 use", "user", "approve", "reject", "smithy memory export"} {
+	for _, s := range []string{"Memory", "Proposals", "#3", "Likes tables", "by codex", "#1", "Run tests with -race", "project · by claude · 3 uses", "1 use", "user", "approve", "reject", "smithy memory export"} {
 		if !strings.Contains(out, s) {
 			t.Fatalf("%q missing:\n%s", s, out)
 		}
@@ -170,7 +168,7 @@ func TestMemorySearchEditAndForget(t *testing.T) {
 	}
 	m = typeIn(m, " now")
 	m = cpress(m, ckey("enter"))
-	if f.edited != "Run tests with -tags harness now" {
+	if f.edited != "Run tests with -race now" {
 		t.Fatalf("edited %q", f.edited)
 	}
 	m = cpress(m, ckey("x"))

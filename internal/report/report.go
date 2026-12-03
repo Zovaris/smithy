@@ -209,7 +209,7 @@ func (r Report) Text() string {
 const Usage = `usage: smithy report week
 
 week   what shipped (PRs merged), what failed, time and known cost per harness, and the
-       decisions still waiting, for the last full week (Monday to Sunday). The harness build's
+       decisions still waiting, for the last full week (Monday to Sunday). The daemon's
        daemon posts the same report to the enabled chat connectors every Monday from 09:00.
 `
 

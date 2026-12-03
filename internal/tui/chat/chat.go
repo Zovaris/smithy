@@ -1,5 +1,3 @@
-//go:build harness
-
 // Package chat is the fullscreen chat over a smithy daemon, with its first-run walk, modals and attach.
 package chat
 
@@ -367,7 +365,7 @@ func shortDur(d time.Duration) string {
 	return s
 }
 
-// Chat runs `smithy chat` (and bare `smithy` in the harness build). With no url it attaches to
+// Chat runs `smithy chat` (and bare `smithy`). With no url it attaches to
 // the local daemon, starting it in the background first when none runs; --standalone runs a
 // private daemon inside this process that stops with it.
 func Chat(args []string) int {

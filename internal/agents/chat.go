@@ -34,7 +34,7 @@ func NewAPIChat(target, cwd string) (*APIChat, error) {
 		return nil, err
 	}
 	if APIProvider == nil {
-		return nil, errors.New("the api backend needs the harness build")
+		return nil, errors.New("no API provider in this binary")
 	}
 	mode, err := sandbox.SandboxMode()
 	if err != nil {

@@ -19,7 +19,7 @@ type helpDoc struct {
 	see      []string
 }
 
-// harnessSummary is the one-line help of each harness-only command, shared by both builds.
+// harnessSummary is the one-line help of each harness-only command, registered by registerHarness.
 var harnessSummary = map[string]string{
 	"daemon":   "run the auto loop with a local API (events, decisions)",
 	"attach":   "watch a daemon live: events, decisions, reconnect and resume",

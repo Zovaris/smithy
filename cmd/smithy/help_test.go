@@ -11,13 +11,6 @@ import (
 
 var update = flag.Bool("update", false, "rewrite the help golden files")
 
-func build() string {
-	if harnessBuild {
-		return "harness"
-	}
-	return "skills"
-}
-
 func golden(t *testing.T, name, got string) {
 	t.Helper()
 	path := filepath.Join("testdata", "help", name+".golden")
@@ -30,7 +23,7 @@ func golden(t *testing.T, name, got string) {
 	}
 	want, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("%v (run go test -run TestHelp -update, both builds)", err)
+		t.Fatalf("%v (run go test -run TestHelp -update)", err)
 	}
 	if got != string(want) {
 		t.Errorf("%s differs from %s:\n%s", name, path, got)
@@ -50,12 +43,12 @@ func TestHelpGoldenFiles(t *testing.T) {
 	t.Parallel()
 	repo, env := sandbox(t)
 	cases := map[string][]string{
-		"top-" + build():     {"help"},
-		"top-all-" + build(): {"help", "--all"},
-		"cmd-doctor":         {"help", "doctor"},
-		"cmd-receipt":        {"receipt", "--help"},
-		"cmd-config-get":     {"config", "get", "--help"},
-		"cmd-auth-set":       {"help", "auth", "set"},
+		"top":            {"help"},
+		"top-all":        {"help", "--all"},
+		"cmd-doctor":     {"help", "doctor"},
+		"cmd-receipt":    {"receipt", "--help"},
+		"cmd-config-get": {"config", "get", "--help"},
+		"cmd-auth-set":   {"help", "auth", "set"},
 	}
 	for name, args := range cases {
 		out, errOut, code := run(t, repo, env, args...)

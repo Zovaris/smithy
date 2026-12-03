@@ -457,6 +457,6 @@ func Main(args []string) int {
 	return 2
 }
 
-// HookGuard is the Guard smithy guard hook and the API shell tool use; the harness build sets
+// HookGuard is the Guard smithy guard hook and the API shell tool use; registerHarness sets
 // Connect to the local daemon's asker.
 var HookGuard = func() Guard { return Guard{} }

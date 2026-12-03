@@ -1,5 +1,3 @@
-//go:build harness
-
 package board
 
 import (
@@ -18,7 +16,7 @@ import (
 // Usage is the help text of smithy board.
 const Usage = `usage: smithy board <add|list|show|set|claim|sync> ...
 
-The built-in tracker (harness build), in ~/.smithy/smithy.db. smithy auto reads it with
+The built-in tracker, in ~/.smithy/smithy.db. smithy auto reads it with
 auto.sources board; the auto label and filters apply as for any source.
 
   add "<title>" [--body <text>] [--priority 0-4] [--labels a,b] [--blocked-by 3,4]
