@@ -159,10 +159,7 @@ func (m chatView) scheduledBox(screen []string, w, h int) []string {
 	t := m.th
 	bw, bh := m.boxSize(w, h)
 	st := m.schedSt
-	title := "Automations " + t.G.Dot + " workflows [cron] " + t.G.Dot + " [yours] templates"
-	if st.tmpl {
-		title = "Automations " + t.G.Dot + " workflows [cron] " + t.G.Dot + " yours [templates]"
-	}
+	title := "Automations"
 	if !st.tmpl {
 		title += " " + t.G.Dot + " " + schedFilters[st.filter] + " by " + schedOrders[st.order]
 	}
@@ -208,15 +205,34 @@ func (m chatView) scheduledBox(screen []string, w, h int) []string {
 			items = append(items, boxItem{glyph: g, color: col, label: in.Name, hint: strings.Join(hint, " "+t.G.Dot+" "), key: key})
 		}
 	}
-	foot := "  " + keyHints(t, "r", "run now", "p", "pause", "enter", "runs", "n", "new", "e", "edit", "D", "delete", "/", "search", "f", "filter", "s", "sort", "tab", "templates")
+	foot := "  " + keyHints(t, "r", "run now", "p", "pause", "enter", "runs", "n", "new", "e", "edit", "D", "delete", "/", "search", "f", "filter", "s", "sort", "tab", "next tab")
 	if st.tmpl {
-		foot = "  " + keyHints(t, "↑↓", "move", "enter", "use", "r", "run once", "/", "search", "tab", "yours", "esc", "close")
+		foot = "  " + keyHints(t, "↑↓", "move", "enter", "use", "r", "run once", "/", "search", "tab", "next tab", "esc", "close")
 	}
 	q := ""
 	if st.searching || st.query != "" {
 		q = "/" + st.query
 	}
-	return m.overBox(screen, m.floatBox(bw, bh, q, title, items, st.sel, foot), w)
+	cur := autoCron
+	if st.tmpl {
+		cur = autoTemplates
+	}
+	return m.overBox(screen, m.autoTabs(m.floatBox(bw, bh, q, title, items, st.sel, foot), cur, bw), w)
+}
+
+// The Automations box's tabs: tab and shift+tab walk them in this order.
+const (
+	autoWorkflows = "Workflows"
+	autoCron      = "Cron"
+	autoTemplates = "Templates"
+)
+
+// autoTabs puts the Automations tab bar on the blank row under the box's search line, as /config.
+func (m chatView) autoTabs(box []string, cur string, bw int) []string {
+	if len(box) > 2 {
+		box[2] = fill(on(m.th.Raised), bw, m.tabBar([]string{autoWorkflows, autoCron, autoTemplates}, cur, bw))
+	}
+	return box
 }
 
 func (m chatView) scheduledKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
@@ -254,6 +270,9 @@ func (m chatView) scheduledKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.overlay = overlayNone
 		return m, nil
 	case "tab", "shift+tab":
+		if (k == "tab") == st.tmpl {
+			return m.openWorkflows()
+		}
 		st.tmpl, st.sel = !st.tmpl, 0
 		return m, nil
 	case "/":
