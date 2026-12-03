@@ -100,8 +100,8 @@ func TestSessionsPanelSearch(t *testing.T) {
 	}
 }
 
-func TestSessionsPanelPagesTenThousand(t *testing.T) {
-	m := bigChat(10000)
+func pageThrough(n int) (chatView, string, time.Duration) {
+	m := bigChat(n)
 	m.allProj, m.showStale = true, true
 	start := time.Now()
 	out := boxText(m)
@@ -109,8 +109,14 @@ func TestSessionsPanelPagesTenThousand(t *testing.T) {
 		m = cpress(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
 		out = boxText(m)
 	}
-	if d := time.Since(start); d > 3*time.Second {
-		t.Errorf("51 renders and 50 page moves of 10k sessions took %v", d)
+	return m, out, time.Since(start)
+}
+
+func TestSessionsPanelPagesTenThousand(t *testing.T) {
+	_, _, small := pageThrough(1000)
+	m, out, big := pageThrough(10000)
+	if big > 5*small+100*time.Millisecond {
+		t.Errorf("paging does not stay flat: 1k sessions %v, 10k sessions %v", small, big)
 	}
 	if m.agentSel < 1000 {
 		t.Fatalf("pgdown moved to %d", m.agentSel)
@@ -138,12 +144,12 @@ func TestSessionsPanelIsOnlySessions(t *testing.T) {
 	}
 }
 
-func TestChatStaysFastWithTenThousandSessions(t *testing.T) {
+func ingestAndDraw(t *testing.T, n int) (time.Duration, time.Duration) {
 	m := newChatTest(0)
 	m.width, m.height = 140, 42
 	m.dir, m.root = "/p/here", "/p/here"
 	start := time.Now()
-	for i := range 10000 {
+	for i := range n {
 		busEv(t, &m, daemon.KindSessionStarted, fmt.Sprintf("s%05d", i), api.Session{ID: fmt.Sprintf("s%05d", i), Title: fmt.Sprintf("task %d", i), Dir: "/p/here", Agent: "claude"})
 	}
 	ingest := time.Since(start)
@@ -151,7 +157,16 @@ func TestChatStaysFastWithTenThousandSessions(t *testing.T) {
 	for range 20 {
 		_ = m.View()
 	}
-	if frame := time.Since(start) / 20; ingest > 2*time.Second || frame > 50*time.Millisecond {
-		t.Errorf("10k sessions: ingest %v, a frame %v", ingest, frame)
+	return ingest, time.Since(start) / 20
+}
+
+func TestChatStaysFastWithTenThousandSessions(t *testing.T) {
+	smallIngest, smallFrame := ingestAndDraw(t, 1000)
+	bigIngest, bigFrame := ingestAndDraw(t, 10000)
+	if bigIngest > 25*smallIngest+200*time.Millisecond {
+		t.Errorf("ingest grows faster than linear: 1k %v, 10k %v", smallIngest, bigIngest)
+	}
+	if bigFrame > 5*smallFrame+20*time.Millisecond {
+		t.Errorf("a frame grows with the session count: 1k %v, 10k %v", smallFrame, bigFrame)
 	}
 }
