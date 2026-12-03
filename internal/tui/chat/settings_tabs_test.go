@@ -170,6 +170,28 @@ func TestConfigTabsHaveABlankLineUnder(t *testing.T) {
 	}
 }
 
+func TestConfigEveryRowSitsUnderAHeading(t *testing.T) {
+	t.Parallel()
+	m := configChat(knownRows()...)
+	heads := map[string]bool{}
+	for _, g := range advGroups {
+		heads[g.name] = true
+	}
+	for _, g := range m.cfgTabs() {
+		m := cfgOnTab(t, m, g)
+		lines := strings.Split(screen(m), "\n")
+		y := rowOf(t, m, "Appearance   Agent")
+		if s := strings.TrimSpace(lines[y+2]); !heads[s] {
+			t.Fatalf("%s: first row %q sits under no heading", g, s)
+		}
+		for _, l := range lines[y+2:] {
+			if strings.TrimSpace(l) == "Other" {
+				t.Fatalf("%s: a row falls under Other", g)
+			}
+		}
+	}
+}
+
 // blankUnderTabs reports whether the screen row under the line holding tabs is empty where the
 // tabs sit.
 func blankUnderTabs(t *testing.T, out, tabs string) bool {

@@ -84,23 +84,24 @@ func shownValue(v string) string {
 	return v
 }
 
-// configRows is what /config lists: the open tab's settings, the curated ones first, then the
-// rest by topic; a query searches every tab by label, key or meaning.
+// configRows is what /config lists: the open tab's settings by topic, the topics with a curated
+// setting first and the curated settings first in theirs; a query searches every tab by label, key or meaning.
 func (m chatView) configRows() []api.SettingRow {
 	q := strings.ToLower(m.pal.query)
 	tabs := m.cfgTabs()
-	rank := func(r api.SettingRow) [3]int {
-		c := slices.IndexFunc(configMain, func(c config.Named) bool { return c.Key == r.Key })
-		if c < 0 {
-			c = len(configMain)
-		}
-		a := slices.IndexFunc(advGroups, func(g struct {
+	advAt := func(k string) int {
+		return slices.IndexFunc(advGroups, func(g struct {
 			name     string
 			prefixes []string
 		}) bool {
-			return g.name == advGroup(r.Key)
+			return g.name == advGroup(k)
 		})
-		return [3]int{slices.Index(tabs, rowGroup(r)), c, a}
+	}
+	curAt := func(k string) int {
+		if c := slices.IndexFunc(configMain, func(c config.Named) bool { return c.Key == k }); c >= 0 {
+			return c
+		}
+		return len(configMain)
 	}
 	var rows []api.SettingRow
 	for _, r := range m.cfgAll() {
@@ -111,16 +112,24 @@ func (m chatView) configRows() []api.SettingRow {
 			rows = append(rows, r)
 		}
 	}
+	topic := map[string]int{}
+	for _, r := range rows {
+		k := rowGroup(r) + "/" + advGroup(r.Key)
+		at, ok := topic[k]
+		if c := curAt(r.Key); c < len(configMain) && (!ok || c < at) {
+			topic[k] = c
+		} else if !ok {
+			topic[k] = len(configMain) + advAt(r.Key)
+		}
+	}
+	rank := func(r api.SettingRow) [4]int {
+		return [4]int{slices.Index(tabs, rowGroup(r)), topic[rowGroup(r)+"/"+advGroup(r.Key)], curAt(r.Key), advAt(r.Key)}
+	}
 	slices.SortStableFunc(rows, func(a, b api.SettingRow) int {
 		x, y := rank(a), rank(b)
-		return cmp.Or(cmp.Compare(x[0], y[0]), cmp.Compare(x[1], y[1]), cmp.Compare(x[2], y[2]))
+		return cmp.Or(cmp.Compare(x[0], y[0]), cmp.Compare(x[1], y[1]), cmp.Compare(x[2], y[2]), cmp.Compare(x[3], y[3]))
 	})
 	return rows
-}
-
-// curated reports whether k is on the curated list.
-func curated(k string) bool {
-	return slices.ContainsFunc(configMain, func(c config.Named) bool { return c.Key == k })
 }
 
 // scrollStart is the first of n rows a body rows tall window shows so that sel keeps context on
@@ -364,10 +373,7 @@ func (m chatView) configBox(screen []string, w, h int) []string {
 	for i, r := range rows {
 		g := rowGroup(r)
 		if m.pal.query == "" {
-			g = ""
-			if !curated(r.Key) {
-				g = advGroup(r.Key)
-			}
+			g = advGroup(r.Key)
 		}
 		if g != group && g != "" {
 			heading(g)
