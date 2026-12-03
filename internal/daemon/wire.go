@@ -145,14 +145,16 @@ func (sv *Server) commit(e events.Event, source, cursor string) error {
 	return nil
 }
 
-// tailSeen is a tail's file size and time when it was last read.
+// tailSeen is a tail's file, size and time when it was last read; the file itself counts
+// because a rotation can leave a new file of the same size and time.
 type tailSeen struct {
+	fi   os.FileInfo
 	size int64
 	mod  time.Time
 	read bool
 }
 
-// tailIfChanged runs TailOnce only when the file's size or time moved since the last read, so
+// tailIfChanged runs TailOnce only when the file, its size or its time moved since the last read, so
 // an idle tick is one stat instead of a store query and a read of the file's first line.
 func (sv *Server) tailIfChanged(t *Tail, seen *tailSeen) error {
 	fi, err := os.Stat(t.Path)
@@ -161,9 +163,9 @@ func (sv *Server) tailIfChanged(t *Tail, seen *tailSeen) error {
 	}
 	var now tailSeen
 	if err == nil {
-		now = tailSeen{size: fi.Size(), mod: fi.ModTime(), read: true}
+		now = tailSeen{fi: fi, size: fi.Size(), mod: fi.ModTime(), read: true}
 	}
-	if seen.read && now.read && now.size == seen.size && now.mod.Equal(seen.mod) {
+	if seen.read && now.read && now.size == seen.size && now.mod.Equal(seen.mod) && os.SameFile(now.fi, seen.fi) {
 		return nil
 	}
 	if err := sv.TailOnce(t); err != nil {

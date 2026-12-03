@@ -18,9 +18,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Zovaris/smithy/internal/apiloop"
 	"github.com/fastschema/qjs"
 	"github.com/tetratelabs/wazero/experimental"
+
+	"github.com/Zovaris/smithy/internal/apiloop"
+	"github.com/Zovaris/smithy/internal/text"
 )
 
 // ToolName is the tool the model calls with its program.
@@ -89,14 +91,9 @@ func describe(specs []apiloop.ToolSpec) string {
 		"console.log is captured. Calls are synchronous and return parsed JSON (or the text); a failed call throws. " +
 		"The last expression is the result. Available:\n")
 	for _, s := range specs {
-		fmt.Fprintf(&b, "- tools.%s(args: %s): %s\n", s.Name, tsType(s.Schema), firstLine(s.Description))
+		fmt.Fprintf(&b, "- tools.%s(args: %s): %s\n", s.Name, tsType(s.Schema), text.FirstLine(s.Description))
 	}
 	return b.String()
-}
-
-func firstLine(s string) string {
-	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
-	return s
 }
 
 type schema struct {

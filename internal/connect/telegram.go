@@ -210,13 +210,6 @@ func (t *Telegram) topic(ctx context.Context, chat, title string) (string, error
 
 var tgEsc = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace
 
-func clip(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n-1]) + "…"
-	}
-	return s
-}
-
 var tgTag = map[string]string{"pr_ready": "READY", "blocked": "BLOCKED", "stuck": "STUCK", "decision": "DECIDE",
 	"orchestrator_failed": "FAILED", "serve_down": "STOPPED", "cap_reached": "CAP", "limited": "LIMITED", "pr_merged": "MERGED", "ci_red": "CI RED"}
 
@@ -229,7 +222,7 @@ func lineCap(n Note) int {
 }
 
 func render(n Note) string {
-	head := "<b>" + tgEsc(clip(text.Clean(n.Title), 200)) + "</b>"
+	head := "<b>" + tgEsc(text.Clip(text.Clean(n.Title), 200)) + "</b>"
 	if tag := tgTag[n.Kind]; tag != "" {
 		head = "<code>" + tag + "</code>  " + head
 	}
@@ -239,11 +232,11 @@ func render(n Note) string {
 	}
 	for _, l := range strings.Split(n.Text, "\n") {
 		if l = strings.TrimRight(text.Clean(l), " \t"); strings.TrimSpace(l) != "" || n.Kind == KindChat {
-			lines = append(lines, tgEsc(clip(l, lineCap(n))))
+			lines = append(lines, tgEsc(text.Clip(l, lineCap(n))))
 		}
 	}
 	if u, err := url.Parse(n.URL); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
-		lines = append(lines, `<a href="`+tgEsc(strings.ReplaceAll(u.String(), `"`, "%22"))+`">`+tgEsc(clip(u.String(), 120))+"</a>")
+		lines = append(lines, `<a href="`+tgEsc(strings.ReplaceAll(u.String(), `"`, "%22"))+`">`+tgEsc(text.Clip(u.String(), 120))+"</a>")
 	}
 	return strings.Join(lines, "\n")
 }
@@ -275,7 +268,7 @@ func tgKeyboard(buttons []Button) string {
 	}
 	var rows [][]kb
 	for _, b := range buttons {
-		rows = append(rows, []kb{{Text: clip(text.Clean(b.Label), 60), Data: b.Data}})
+		rows = append(rows, []kb{{Text: text.Clip(text.Clean(b.Label), 60), Data: b.Data}})
 	}
 	mk, _ := json.Marshal(map[string]any{"inline_keyboard": rows})
 	return string(mk)
@@ -369,7 +362,7 @@ func (t *Telegram) Receive(ctx context.Context) ([]Inbound, error) {
 				continue
 			}
 			chat := strconv.FormatInt(m.Chat.ID, 10)
-			in := Inbound{Text: clip(m.Text, 4000), By: strconv.FormatInt(m.From.ID, 10), Chat: chat == t.ChatID}
+			in := Inbound{Text: text.Clip(m.Text, 4000), By: strconv.FormatInt(m.From.ID, 10), Chat: chat == t.ChatID}
 			if in.Chat {
 				in.Ref = t.tag(chat, strconv.FormatInt(m.ID, 10))
 			}

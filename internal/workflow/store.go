@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/fsx"
 	"github.com/Zovaris/smithy/internal/layout"
 )
 
@@ -100,24 +101,13 @@ func (s Store) load() state {
 
 func (s Store) save(st state) error {
 	b, _ := json.MarshalIndent(st, "", "  ")
-	return writeAtomic(filepath.Join(s.Dir, "state.json"), b)
+	return fsx.WriteAtomic(filepath.Join(s.Dir, "state.json"), b, 0o600)
 }
 
 func (s Store) state() state {
 	mu.Lock()
 	defer mu.Unlock()
 	return s.load()
-}
-
-func writeAtomic(path string, b []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
 }
 
 // Get reads and parses one workflow file.
@@ -406,7 +396,7 @@ func (s Store) SaveSchedule(sc Schedule) error {
 		return err
 	}
 	b, _ := json.MarshalIndent(sc, "", "  ")
-	return writeAtomic(f, append(b, '\n'))
+	return fsx.WriteAtomic(f, append(b, '\n'), 0o600)
 }
 
 // Load reads name for a call step. A scheduled run's whole call tree is pinned when its
@@ -447,7 +437,7 @@ func (s Store) Save(w Workflow) error {
 		return err
 	}
 	b, _ := json.MarshalIndent(w, "", "  ")
-	return writeAtomic(f, append(b, '\n'))
+	return fsx.WriteAtomic(f, append(b, '\n'), 0o600)
 }
 
 // Add copies a workflow or schedule file (a repo's, say) into the store; a schedule lands disabled.
@@ -469,7 +459,7 @@ func (s Store) Add(src string) (string, error) {
 		if _, err := os.Stat(f); err == nil {
 			return "", fmt.Errorf("schedule %s already exists", sc.Name)
 		}
-		if err := writeAtomic(f, b); err != nil {
+		if err := fsx.WriteAtomic(f, b, 0o600); err != nil {
 			return "", err
 		}
 		return "schedule " + sc.Name, s.DisableSchedule(sc.Name)
@@ -485,7 +475,7 @@ func (s Store) Add(src string) (string, error) {
 	if _, err := os.Stat(f); err == nil {
 		return "", fmt.Errorf("workflow %s already exists", w.Name)
 	}
-	return "workflow " + w.Name, writeAtomic(f, b)
+	return "workflow " + w.Name, fsx.WriteAtomic(f, b, 0o600)
 }
 
 // Record saves a run and drops the oldest past Keep.
@@ -495,7 +485,7 @@ func (s Store) Record(r Record) error {
 	}
 	d := filepath.Join(s.Dir, "runs", r.Workflow)
 	b, _ := json.MarshalIndent(r, "", "  ")
-	if err := writeAtomic(filepath.Join(d, r.Started.UTC().Format("20060102T150405.000000000Z")+".json"), b); err != nil {
+	if err := fsx.WriteAtomic(filepath.Join(d, r.Started.UTC().Format("20060102T150405.000000000Z")+".json"), b, 0o600); err != nil {
 		return err
 	}
 	keep := s.Keep

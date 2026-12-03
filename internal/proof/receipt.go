@@ -21,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/fsx"
 	"github.com/Zovaris/smithy/internal/ghx"
 )
 
@@ -279,7 +280,7 @@ func (r Receipt) State(head string, dirtyNow bool) string {
 // prints bare, since the shell split it, unless it names an existing path (a program with a
 // space in its name); anything else is quoted like Quote.
 func Shown(argv []string) string {
-	if len(argv) == 1 && strings.ContainsAny(argv[0], " \t") && !exists(argv[0]) {
+	if len(argv) == 1 && strings.ContainsAny(argv[0], " \t") && !fsx.Exists(argv[0]) {
 		return argv[0]
 	}
 	return Quote(argv)
@@ -492,5 +493,3 @@ func ReceiptMain(args []string) int {
 	fmt.Fprintln(os.Stderr, receiptUsage)
 	return 2
 }
-
-func exists(p string) bool { _, err := os.Stat(p); return err == nil }

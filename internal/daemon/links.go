@@ -257,9 +257,9 @@ func (sv *Server) refreshLinks(id string) (SessionLinks, bool) {
 	var texts []string
 	for _, h := range l.history {
 		if h.Role == "user" && len(texts) < 8 {
-			texts = append(texts, clip(h.Text, linkTextMax))
+			texts = append(texts, text.Cut(h.Text, linkTextMax))
 		}
-		for _, u := range mentionRe.FindAllString(clip(h.Text, linkTextMax), -1) {
+		for _, u := range mentionRe.FindAllString(text.Cut(h.Text, linkTextMax), -1) {
 			if !slices.Contains(refs, u) && len(refs) < 2*linksMax {
 				refs = append(refs, u)
 			}
@@ -358,7 +358,7 @@ func (k *Linker) collectIn(id, repo, branch string, prs, refs, texts []string) S
 			continue
 		}
 		out.PRs = append(out.PRs, p)
-		texts = append(texts, p.Title, clip(p.Body, linkTextMax))
+		texts = append(texts, p.Title, text.Cut(p.Body, linkTextMax))
 	}
 	var lrefs []string
 	for _, r := range refs {
@@ -672,11 +672,4 @@ func (sv *Server) projectWork(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, out)
-}
-
-func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }

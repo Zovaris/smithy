@@ -8,9 +8,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/internal/fsx"
 )
 
 // Usage is the token use of one run (or a sum of runs) and its cost in USD when known.
@@ -125,26 +126,6 @@ func FromClaude(line []byte) (u Usage, text string, ok bool) {
 	return u, text, true
 }
 
-// writeAtomic replaces file through a temp file and a rename, so a reader never sees half a log.
-func writeAtomic(file string, b []byte) error {
-	f, err := os.CreateTemp(filepath.Dir(file), filepath.Base(file)+".tmp*")
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(b)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		_ = os.Chmod(f.Name(), 0o600)
-		err = os.Rename(f.Name(), file)
-	}
-	if err != nil {
-		os.Remove(f.Name())
-	}
-	return err
-}
-
 // Sidecar is the usage file of a log.
 func Sidecar(log string) string { return log + ".usage.json" }
 
@@ -167,11 +148,11 @@ func Finish(log string) (Usage, bool) {
 		if !strings.HasSuffix(out, "\n") {
 			out += "\n"
 		}
-		if err := writeAtomic(log, []byte(out)); err != nil {
+		if err := fsx.WriteAtomic(log, []byte(out), 0o600); err != nil {
 			return Usage{}, false
 		}
 		j, _ := json.Marshal(u)
-		if writeAtomic(Sidecar(log), append(j, '\n')) != nil {
+		if fsx.WriteAtomic(Sidecar(log), append(j, '\n'), 0o600) != nil {
 			return u, false
 		}
 		return u, true
@@ -185,7 +166,7 @@ func Write(log string, u Usage) error {
 	if err != nil {
 		return err
 	}
-	return writeAtomic(Sidecar(log), append(j, '\n'))
+	return fsx.WriteAtomic(Sidecar(log), append(j, '\n'), 0o600)
 }
 
 // Read loads a log's sidecar; ok is false when there is none.

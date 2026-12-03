@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Zovaris/smithy/internal/fsx"
 	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/gitx"
 )
@@ -134,7 +135,7 @@ func MissingRefs(p, text string, corpus func() string) []string {
 			if i := strings.LastIndexByte(p, '/'); i >= 0 {
 				dir = p[:i]
 			}
-			if !exists(t) && !exists(joinPath(dir, t)) {
+			if !fsx.Exists(t) && !fsx.Exists(joinPath(dir, t)) {
 				missing = append(missing, fmt.Sprintf("%s: path `%s`", p, tok))
 			}
 		} else if strings.HasSuffix(tok, "()") && identRx.MatchString(t) {
@@ -320,7 +321,7 @@ func Drift(args []string) int {
 	}
 	for _, f := range changedSrc {
 		syms := map[string]bool{}
-		if exists(f) {
+		if fsx.Exists(f) {
 			syms = Symbols(readOrEmpty(f))
 		}
 		var hits []string
@@ -389,7 +390,7 @@ func Drift(args []string) int {
 	fmt.Println("\n## Always-loaded files")
 	anySize := false
 	for _, p := range alwaysLoaded {
-		if exists(p) {
+		if fsx.Exists(p) {
 			anySize = true
 			fmt.Println("- " + SizeLine(p, readOrEmpty(p)))
 		}

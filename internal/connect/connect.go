@@ -22,6 +22,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Zovaris/smithy/internal/text"
 )
 
 // Note is one notification. Key makes it unique (sent once per connector); Session groups it in
@@ -535,8 +537,7 @@ func (h *Hub) startChat(ctx context.Context, c Connector, in Inbound, text, by s
 
 // line is the first line of s, at most n runes.
 func line(s string, n int) string {
-	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
-	return clip(s, n)
+	return text.Clip(text.FirstLine(s), n)
 }
 
 // ChatChunk is the most runes of a session answer sent in one message; a longer answer is split.
