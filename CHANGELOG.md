@@ -117,7 +117,7 @@ part above `### Details`.
 ### Details
 
 - Control size check: `tests/web/run.sh` (part of `tests/run.sh`, skipped without the web build or Playwright's chromium; required in CI's web job) runs `web/scripts/sizes.mjs` on a demo daemon: every route at 1440 and 390, the palette, the /btw pane, the automation drawer and each settings section; the allowlist is commented in the script.
-- Sessions page filters and pages the live store client-side (`web/src/lib/sesslist.ts`); no daemon change.
+- The web Sessions page reads `GET /v1/sessions?limit=50&cursor=…` (the daemon filters and pages; Previous keeps the cursors seen) and reads again when a session starts or changes.
 - `GET /v1/sessions?limit=&cursor=&status=&agent=&project=&q=` pages the session list (newest first, at most 500 a page) with `next_cursor` and `total`; `status=archived` lists archived ones. Without `limit` or `cursor` the endpoint answers as before.
 - `api.Client` retries a GET whose connection failed (refused, reset, EOF) with waits from 125ms doubling to 2s; writes are never retried.
 - Web first-load budget: 36 KB gzip (`web/scripts/budget.mjs`), the one budget for this release.

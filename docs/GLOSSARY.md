@@ -10,10 +10,10 @@ The same items, in the same order and groups, on both surfaces.
 
 | Group | Item | Web | TUI chat | Holds |
 |---|---|---|---|---|
-| Work | Sessions | sidebar list, New session | `/sessions` (tab) | every session, running first |
+| Work | Sessions | Sessions page (`#/sessions`: every session, filters, pages); sidebar list, New session; a session at `#/s/<id>` | `/sessions` (tab) | every session, running first |
 | Work | Decisions | Decisions page | `/decisions` | questions and approvals that wait on you |
 | Work | Board | Board page | `/board` | the task files by status |
-| Watch | Usage | Usage page | `/usage` | tokens, cost, lifetime stats; agents not set up, with the command that sets each up |
+| Watch | Usage | Usage page | `/usage` | usage only: today's spend and cap, tokens, stats charts, lifetime |
 | Watch | Bench | Bench page | `/bench` (opens the web page) | the agent bench and its runs |
 | Automate | Automations | Automations page (Workflows and Cron tabs) | `/automations` (Automations panel: workflows and cron tabs) | workflows and cron |
 | Automate | Memory | Memory page | `/memory` | what agents remember about you and the project |
