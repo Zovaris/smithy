@@ -142,28 +142,32 @@ for d in "$vdir"/*/; do
   case $n in [0-9]*.[0-9]*) ;; *) continue ;; esac  # only release versions; a folder of yours stays
   [ "$n" = "$version" ] || [ "$n" = "$prev" ] || rm -rf "$d"
 done
-rgx=; [ "$os" = windows ] && rgx=.exe
-rgasset="smithy-rg-$os-$arch${rgx:-.gz}"
-rgok=
-if have_gh; then
-  watch gh release download "v$version" -R "$repo" -p "$rgasset" -D "$tmp" >/dev/null 2>&1 && rgok=1
-else
-  fetch -o "$tmp/$rgasset" "$url/$rgasset" 2>/dev/null && rgok=1
-fi
-if [ -n "$rgok" ] && [ -s "$tmp/$rgasset" ]; then
-  want=$(awk -v a="$rgasset" '$2 == a || $2 == "*"a {print $1}' "$tmp/checksums.txt")
-  got=$( (command -v sha256sum >/dev/null 2>&1 && sha256sum "$tmp/$rgasset" || shasum -a 256 "$tmp/$rgasset") | awk '{print $1}')
-  if [ -z "$want" ] || [ "$want" != "$got" ]; then
-    say "ripgrep checksum mismatch, not installed"
-  elif have_gh && gh attestation verify --help >/dev/null 2>&1 && ! watch gh attestation verify "$tmp/$rgasset" -R "$repo" >/dev/null 2>&1; then
-    say "ripgrep has no valid build attestation, not installed"
+hx=; [ "$os" = windows ] && hx=.exe
+# helper <asset prefix> <installed name> <label> <fallback>: an optional helper binary, checked like
+# smithy itself and put next to it (on Windows also next to the copy in $bindir); a miss only says so.
+helper() {
+  ha="$1-$os-$arch${hx:-.gz}"; hok=
+  if have_gh; then
+    watch gh release download "v$version" -R "$repo" -p "$ha" -D "$tmp" >/dev/null 2>&1 && hok=1
   else
-    case $rgasset in *.gz) gunzip -f "$tmp/$rgasset"; rgsrc="$tmp/${rgasset%.gz}" ;; *) rgsrc="$tmp/$rgasset" ;; esac
-    chmod +x "$rgsrc"; mv "$rgsrc" "$vdir/$version/rg$rgx"
+    fetch -o "$tmp/$ha" "$url/$ha" 2>/dev/null && hok=1
   fi
-else
-  say "this release ships no ripgrep for $os/$arch; smithy search --code uses git ls-files or rg on PATH"
-fi
+  if [ -z "$hok" ] || [ ! -s "$tmp/$ha" ]; then say "this release ships no $3 for $os/$arch; $4"; return 0; fi
+  want=$(awk -v a="$ha" '$2 == a || $2 == "*"a {print $1}' "$tmp/checksums.txt")
+  got=$( (command -v sha256sum >/dev/null 2>&1 && sha256sum "$tmp/$ha" || shasum -a 256 "$tmp/$ha") | awk '{print $1}')
+  if [ -z "$want" ] || [ "$want" != "$got" ]; then
+    say "$3 checksum mismatch, not installed"
+  elif have_gh && gh attestation verify --help >/dev/null 2>&1 && ! watch gh attestation verify "$tmp/$ha" -R "$repo" >/dev/null 2>&1; then
+    say "$3 has no valid build attestation, not installed"
+  else
+    case $ha in *.gz) gunzip -f "$tmp/$ha"; hsrc="$tmp/${ha%.gz}" ;; *) hsrc="$tmp/$ha" ;; esac
+    chmod +x "$hsrc"; mv "$hsrc" "$vdir/$version/$2$hx"
+    if [ "$os" = windows ]; then cp -f "$vdir/$version/$2$hx" "$bindir/$2$hx"; fi
+  fi
+  return 0
+}
+helper smithy-rg rg ripgrep "smithy search --code uses git ls-files or rg on PATH"
+helper smithy-md smithy-md "the markdown helper" "the Plans reader shows plain markdown"
 [ -e "$home" ] || { mkdir -p "$home" && : > "$home/.smithy-home"; }  # the marker lets uninstall --purge know the folder is smithy's
 say "installed v$version to $vdir/$version/$exe, command $bindir/$exe"
 tty=${SMITHY_TTY:-/dev/tty}

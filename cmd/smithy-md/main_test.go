@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 
@@ -22,6 +23,19 @@ func TestRendersLikeGlamour(t *testing.T) {
 		}
 		if out.String() != want {
 			t.Fatalf("%s: output differs from glamour", style)
+		}
+	}
+}
+
+func TestReleaseBuildsTheHelperForEveryTarget(t *testing.T) {
+	b, err := os.ReadFile("../../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, want := range []string{`-o "$md" ./cmd/smithy-md`, `md="dist/smithy-md-$os-$arch"`, `gzip -9 "$out" "$md"`, "subject-path: 'dist/smithy-*'"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("release.yml lacks %q", want)
 		}
 	}
 }
