@@ -8,10 +8,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Zovaris/smithy/internal/events"
@@ -29,8 +31,15 @@ type Client struct {
 	Token string
 	HTTP  *http.Client
 	Retry time.Duration // first reconnect wait (default 1s), doubling to 30s
+	// Socket is the daemon's Unix socket (daemon.socket), tried before Base's TCP address.
+	Socket string
 	// Header is added to every request (the bus key of a BusClient).
 	Header map[string]string
+}
+
+// Client is an API client for this daemon: its Unix socket first when it has one, else TCP.
+func (i Info) Client(token string) *Client {
+	return &Client{Base: i.URL(), Token: token, Socket: i.Socket}
 }
 
 // ClientMsg is one thing Follow reports: an event, a (re)connect, or a lost stream.
@@ -50,7 +59,27 @@ func (c *Client) HTTPClient() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
+	if c.Socket != "" {
+		h, _ := viaSocket.LoadOrStore(c.Socket, &http.Client{Timeout: DefaultTimeout, Transport: &http.Transport{DialContext: socketDial(c.Socket)}})
+		return h.(*http.Client)
+	}
 	return boundedHTTP
+}
+
+// viaSocket holds one HTTP client per Unix socket path, so connections are reused.
+var viaSocket sync.Map
+
+// socketDial opens the Unix socket at path when it answers, else addr over TCP.
+func socketDial(path string) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		d := &net.Dialer{Timeout: 15 * time.Second}
+		if path != "" {
+			if conn, err := d.DialContext(ctx, "unix", path); err == nil {
+				return conn, nil
+			}
+		}
+		return d.DialContext(ctx, network, addr)
+	}
 }
 
 // NewRequest builds an authenticated request to path on the daemon.
@@ -203,7 +232,7 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 	for k, v := range c.Header {
 		h.Set(k, v)
 	}
-	conn, err := wsframe.Dial(ctx, u, h)
+	conn, err := wsframe.DialVia(ctx, u, h, socketDial(c.Socket))
 	if err != nil {
 		return false, err
 	}

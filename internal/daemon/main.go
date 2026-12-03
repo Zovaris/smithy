@@ -357,6 +357,14 @@ func foreground(ctx context.Context, o runOpts) int {
 				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + rln.Addr().String() + " (bearer token or paired device only)"})
 			}
 			info := Info{PID: os.Getpid(), PIDStart: auto.ProcStart(os.Getpid()), Addr: ln.Addr().String(), Started: time.Now().UTC(), Log: os.Getenv("SMITHY_DAEMON_LOG")}
+			if o.writeInfo && SocketOn() {
+				if uln, err := ListenUnix(SocketFile()); err != nil {
+					_, _ = api.Append("log", "", map[string]string{"line": "daemon: " + err.Error()})
+				} else {
+					go func() { _ = hs.Serve(uln) }()
+					info.Socket = uln.Addr().String()
+				}
+			}
 			if o.writeInfo {
 				if err := WriteInfo(info); err != nil {
 					hs.Close()

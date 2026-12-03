@@ -129,6 +129,9 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `Tailscale-User-Login` listed in `daemon.allow`; anything else gets 401. The token works only
   with a loopback `Host`, the login only with a `*.ts.net` one, so a DNS-rebound web page can't
   use the API.
+- `daemon.socket true` also serves the API on `~/.smithy/daemon.sock` (mode 0600, the same
+  token); `daemon.json` names it and the local TUI and `smithy attach` use it, falling back to
+  the port. Windows skips it.
 - Remote access: `tailscale serve --bg 7477` puts it on your tailnet over HTTPS with the
   identity header; smithy itself only reads `tailscale status --json` (for `smithy servers discover`). Any local process can send that header, so set
   `daemon.allow` only on a machine where every local user is trusted (the dedicated OS user above).

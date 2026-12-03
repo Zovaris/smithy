@@ -60,6 +60,9 @@ Go or npm dependencies and no protobuf.
   tool, it would be allowed a dependency, but it does not need one.
 - **TUI.** The TUI uses the same WebSocket through the Go client in the shared frame package. A
   Unix domain socket for it may come later: it only changes the dialer, not the protocol.
+  *Update (v0.28, TK-135):* `daemon.socket` (off by default) adds `daemon.sock` in the smithy
+  home, mode 0600, with the same token rules; the local TUI dials it first and falls back to
+  TCP. Windows skips it.
 - **Fallback polling.** When TK-12 webhooks are configured, GitHub and Linear changes arrive as
   pushes. Without them, one slow daemon-side poll publishes to the `gh/*` and `linear/*` topics.
   Clients never poll.

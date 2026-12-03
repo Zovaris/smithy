@@ -65,6 +65,11 @@ func acceptKey(key string) string {
 
 // Dial opens a client connection to a ws:// or wss:// URL; header is added to the handshake.
 func Dial(ctx context.Context, u *url.URL, header http.Header) (*Conn, error) {
+	return DialVia(ctx, u, header, nil)
+}
+
+// DialVia is Dial with dial opening the ws:// connection (a Unix socket, say); nil dials TCP.
+func DialVia(ctx context.Context, u *url.URL, header http.Header, dial func(ctx context.Context, network, addr string) (net.Conn, error)) (*Conn, error) {
 	host := u.Host
 	if u.Port() == "" {
 		if u.Scheme == "wss" {
@@ -74,12 +79,15 @@ func Dial(ctx context.Context, u *url.URL, header http.Header) (*Conn, error) {
 		}
 	}
 	d := &net.Dialer{Timeout: 15 * time.Second}
+	if dial == nil {
+		dial = d.DialContext
+	}
 	var c net.Conn
 	var err error
 	if u.Scheme == "wss" {
 		c, err = (&tls.Dialer{NetDialer: d, Config: &tls.Config{ServerName: u.Hostname(), MinVersion: tls.VersionTLS12}}).DialContext(ctx, "tcp", host)
 	} else {
-		c, err = d.DialContext(ctx, "tcp", host)
+		c, err = dial(ctx, "tcp", host)
 	}
 	if err != nil {
 		return nil, err

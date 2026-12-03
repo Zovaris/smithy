@@ -105,10 +105,15 @@ func TestMetricsCountRoutes(t *testing.T) {
 
 func followOne(t *testing.T, base string) *store.Event {
 	t.Helper()
+	return followOneVia(t, &Client{Base: base, Token: testToken, Retry: 20 * time.Millisecond})
+}
+
+func followOneVia(t *testing.T, c *Client) *store.Event {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	got := make(chan ClientMsg, 16)
-	go (&Client{Base: base, Token: testToken, Retry: 20 * time.Millisecond}).Follow(ctx, 0, got)
+	go c.Follow(ctx, 0, got)
 	for {
 		select {
 		case m := <-got:

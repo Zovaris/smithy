@@ -410,6 +410,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		}
 	}
 	url, tok, where := a.url, srv.Token, whereRemote
+	sock := ""
 	serverName := serverKey(srv)
 	if a.standalone {
 		serverName = "standalone"
@@ -455,7 +456,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		if fresh {
 			notes = append(notes, startedNote(i, idle))
 		}
-		url, where = i.URL(), whereBackground
+		url, sock, where = i.URL(), i.Socket, whereBackground
 	}
 	if tok == "" && (where != whereRemote || loopbackURL(url)) {
 		t, terr := daemon.LoadToken(daemon.TokenFile(), false)
@@ -465,7 +466,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		}
 		tok = t
 	}
-	c := &api.Client{Base: url, Token: tok}
+	c := &api.Client{Base: url, Token: tok, Socket: sock}
 	st, err := c.State(ctx)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "smithy chat: %s: %v\n", serverName, err)
