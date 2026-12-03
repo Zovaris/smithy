@@ -62,7 +62,7 @@ terminal: `--purge --confirm-purge`). Skills installed with `npx skills` are rem
 
 ## Building from source
 
-`go build -tags harness ./cmd/smithy` builds what the release ships. `go build ./cmd/smithy`
+`go build -tags harness,grpcnotrace ./cmd/smithy` builds what the release ships. `go build ./cmd/smithy`
 without tags gives the standard-library-only build, kept for development; its harness-only
 commands print how to get the full build (ADR 0014).
 

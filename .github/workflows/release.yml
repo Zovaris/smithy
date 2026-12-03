@@ -38,7 +38,7 @@ jobs:
           for t in darwin/arm64 darwin/amd64 linux/arm64 linux/amd64 windows/amd64; do
             os=${t%/*}; arch=${t#*/}
             out="dist/smithy-$os-$arch"; [ "$os" = windows ] && out="$out.exe"
-            GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -tags harness -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME#v}" -o "$out" ./cmd/smithy
+            GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -tags harness,grpcnotrace -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME#v}" -o "$out" ./cmd/smithy
             [ "$os" = windows ] || gzip -9 "$out"
           done
           sh scripts/fetch-ripgrep.sh dist
