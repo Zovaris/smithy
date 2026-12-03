@@ -1,7 +1,7 @@
 // Tasks is the sidebar's background tasks: commands the daemon keeps running past the chat
 // (`!&cmd`, a `!cmd` past shell.background_after, a long agent command). The live channel's
 // "jobs" topic keeps the list and a toast says when one ends; opening one streams its output
-// ("job/<id>"); stop kills it. Without the socket (SSE) it polls. Nothing shows while there are
+// ("job/<id>"); stop kills it. Before the socket opens it polls. Nothing shows while there are
 // no tasks.
 import { Button } from "@zovaris/sephiro/button";
 import "@zovaris/sephiro/css/button.css";

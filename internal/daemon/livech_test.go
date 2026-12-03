@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -137,22 +136,11 @@ func TestFollowUsesTheLiveChannel(t *testing.T) {
 	}
 }
 
-func TestFollowFallsBackToSSEOnAnOlderDaemon(t *testing.T) {
+func TestEventsSSEIsGone(t *testing.T) {
 	t.Parallel()
-	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
-	old := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/live" {
-			http.NotFound(w, r)
-			return
-		}
-		sv.Handler().ServeHTTP(w, r)
-	}))
-	defer old.Close()
-	if _, err := sv.Append("log", "", map[string]string{"line": "one"}); err != nil {
-		t.Fatal(err)
-	}
-	if e := followOne(t, old.URL); e.Seq != 1 {
-		t.Fatalf("event %+v", e)
+	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	if res := do(t, "GET", hs.URL+"/v1/events", "", auth); res.StatusCode != 404 {
+		t.Fatalf("/v1/events: %d, want 404", res.StatusCode)
 	}
 }
 

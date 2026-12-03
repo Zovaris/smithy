@@ -3,11 +3,9 @@
 package api
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -42,7 +40,7 @@ type ClientMsg struct {
 	Err       error
 }
 
-// DefaultTimeout bounds one request when Client.HTTP is unset; the event stream has no bound.
+// DefaultTimeout bounds one request when Client.HTTP is unset; the live channel has no bound.
 const DefaultTimeout = 5 * time.Minute
 
 var boundedHTTP = &http.Client{Timeout: DefaultTimeout}
@@ -53,14 +51,6 @@ func (c *Client) HTTPClient() *http.Client {
 		return c.HTTP
 	}
 	return boundedHTTP
-}
-
-// streamClient is HTTPClient without the default timeout, for the long-lived event stream.
-func (c *Client) streamClient() *http.Client {
-	if c.HTTP != nil {
-		return c.HTTP
-	}
-	return http.DefaultClient
 }
 
 // NewRequest builds an authenticated request to path on the daemon.
@@ -174,19 +164,8 @@ func (c *Client) Follow(ctx context.Context, since int64, out chan<- ClientMsg) 
 	}
 	first := wait
 	last := since
-	sse := c.HTTP != nil
 	for ctx.Err() == nil {
-		var got bool
-		var err error
-		if !sse {
-			got, err = c.live(ctx, &last, out)
-			if errors.Is(err, errNoLive) {
-				sse = true
-				continue
-			}
-		} else {
-			got, err = c.stream(ctx, &last, out)
-		}
+		got, err := c.live(ctx, &last, out)
 		if ctx.Err() != nil {
 			return
 		}
@@ -210,10 +189,7 @@ func (c *Client) Follow(ctx context.Context, since int64, out chan<- ClientMsg) 
 	}
 }
 
-var errNoLive = errors.New("daemon has no live channel")
-
-// live reads the event log over one live channel connection (ADR 0018); errNoLive when the
-// daemon refuses the upgrade (an older daemon), so Follow uses SSE from then on.
+// live reads the event log over one live channel connection (ADR 0018).
 func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (connected bool, err error) {
 	u, err := url.Parse(strings.TrimRight(c.Base, "/") + "/v1/live")
 	if err != nil {
@@ -229,9 +205,6 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 	}
 	conn, err := wsframe.Dial(ctx, u, h)
 	if err != nil {
-		if strings.Contains(err.Error(), "handshake refused") {
-			return false, fmt.Errorf("%w: %v", errNoLive, err)
-		}
 		return false, err
 	}
 	defer conn.Close()
@@ -278,48 +251,6 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 			}
 		}
 	}
-}
-
-// stream reads one SSE connection; connected reports whether it got a 200.
-func (c *Client) stream(ctx context.Context, last *int64, out chan<- ClientMsg) (connected bool, err error) {
-	r, err := c.NewRequest(ctx, "GET", "/v1/events?since="+strconv.FormatInt(*last, 10), nil)
-	if err != nil {
-		return false, err
-	}
-	r.Header.Set("Accept", "text/event-stream")
-	r.Header.Set("Last-Event-ID", strconv.FormatInt(*last, 10))
-	res, err := c.streamClient().Do(r)
-	if err != nil {
-		return false, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != 200 {
-		return false, fmt.Errorf("daemon events: %s", res.Status)
-	}
-	select {
-	case out <- ClientMsg{Connected: true}:
-	case <-ctx.Done():
-		return true, nil
-	}
-	sc := bufio.NewScanner(res.Body)
-	sc.Buffer(make([]byte, 64<<10), 1<<20)
-	for sc.Scan() {
-		data, ok := strings.CutPrefix(sc.Text(), "data: ")
-		if !ok {
-			continue
-		}
-		var e store.Event
-		if json.Unmarshal([]byte(data), &e) != nil || e.Seq <= *last {
-			continue
-		}
-		*last = e.Seq
-		select {
-		case out <- ClientMsg{Event: &e}:
-		case <-ctx.Done():
-			return true, nil
-		}
-	}
-	return true, sc.Err()
 }
 
 // readRetry is the first wait before a GET goes again after the connection failed (the daemon

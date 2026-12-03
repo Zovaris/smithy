@@ -1,6 +1,6 @@
 // /btw <question>: a side thread about the open session, answered by btw.model from a snapshot
 // while the turn goes on. Each answer comes over the live channel's "btw" topic (or the reply
-// itself on the SSE fallback) into a side pane that never blocks the chat: no backdrop, the
+// itself before the socket opens) into a side pane that never blocks the chat: no backdrop, the
 // composer keeps working. The pane's own input asks follow-ups with the thread's earlier pairs. A
 // pair reaches the session only on its "Add to session". Its own chunk, loaded on first use, so
 // the first load does not grow.

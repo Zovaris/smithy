@@ -52,7 +52,8 @@ Go or npm dependencies and no protobuf.
   would be a later, separate decision.
 - **SSE stays one release.** `/v1/events` remains as the fallback. The web client switches to it
   after 3 failed WebSocket attempts, and it can be forced with `?transport=sse`. It is removed in
-  the release after the one that ships `/v1/live`.
+  the release after the one that ships `/v1/live`. *Update (v0.28, TK-135):* removed. Every client
+  uses `/v1/live`; a saved server's socket goes through the `/v1/servers/<name>` proxy.
 - **Types.** Go structs are the source. `tools/gen-ts` uses only the standard library (`go/ast`,
   `go/types`). It writes `web/src/lib/api.gen.ts` from the envelope, the method table and the
   REST payload types. CI runs it and fails when `git diff` is not empty. Because this is a build

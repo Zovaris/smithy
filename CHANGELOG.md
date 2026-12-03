@@ -8,6 +8,10 @@ part above `### Details`.
 
 ## Unreleased
 
+### Details
+
+- Removed the old SSE endpoint `GET /v1/events` (TK-135, ADR 0018): the web app, the TUI and `smithy attach` follow events only over the live channel `/v1/live`. The web's SSE fallback (`lib/sse.ts`, `?transport=sse`) and the Go client's SSE reader are gone. A saved server's live channel now goes through this daemon's `/v1/servers/<name>` proxy (`?token=` moved into the header, foreign origins refused) instead of falling back to SSE.
+
 ## v0.27.0 — 2026-12-03
 
 ### Highlights
