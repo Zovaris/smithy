@@ -414,7 +414,7 @@ func TestMainCommands(t *testing.T) {
 	if c != 0 || filepath.Base(strings.TrimSpace(o)) != "01-first.md" {
 		t.Fatalf("add: %d %q", c, o)
 	}
-	o, _, c = run(t, "add", dir, "Second", "--blocked-by", "01")
+	o, _, c = run(t, "add", "Second", dir, "--blocked-by", "01")
 	if c != 0 || filepath.Base(strings.TrimSpace(o)) != "02-second.md" {
 		t.Fatalf("add 2: %d %q", c, o)
 	}
