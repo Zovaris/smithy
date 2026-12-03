@@ -5,7 +5,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s -- --update  # same, as an update
 #   ... | sh -s -- --no-skills   # binary only, skip `smithy skills install`
 # Installs the one shipped build (smithy-<os>-<arch>, the harness build), then runs `smithy skills install`, which copies the
-# skills into every agent it finds. --harness and --skills are accepted and ignored (older scripts).
+# skills into every agent it finds.
 # Downloads smithy-<os>-<arch> from the GitHub release, checks it against the release's
 # checksums.txt and its build attestation (gh), and puts it in ~/.local/share/smithy/versions/<version>/
 # ($XDG_DATA_HOME), with ~/.local/bin/smithy ($XDG_BIN_HOME) linking to it; on Windows
@@ -23,7 +23,6 @@ for a in "$@"; do
   case $a in
     --update) ;;
     --no-skills) noskills=1 ;;
-    --harness|--skills) echo "smithy install: $a is ignored; smithy ships one build (harness) with the skills" >&2 ;;
     *) version=$a ;;
   esac
 done

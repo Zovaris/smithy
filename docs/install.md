@@ -10,8 +10,7 @@ curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh
 
 One install gets everything: the `smithy` binary (daemon, TUI, web and the CLI the skills call)
 and the skills, which it copies into every agent it finds with `smithy skills install` (no Node
-needed). `--no-skills` skips that step. `--harness` and `--skills` from older scripts are accepted
-and ignored (ADR 0014). `npx skills add Zovaris/smithy -g` still works if you prefer the skills CLI.
+needed). `--no-skills` skips that step. `npx skills add Zovaris/smithy -g` still works if you prefer the skills CLI.
 
 ## Update
 
