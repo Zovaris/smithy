@@ -162,6 +162,8 @@ func TestFailover(t *testing.T) {
 		{"codex", "error: 401 Unauthorized: invalid_api_key", 1, "auth"},
 		{"opencode", "Error: insufficient_quota: You exceeded your current quota", 1, "quota"},
 		{"claude", `{"type":"result","is_error":true,"result":"Credit balance is too low"}`, 1, "quota"},
+		{"api:kodo/k1", "smithy agent: HTTP 401: invalid key", 1, "auth"},
+		{"api:kodo/k1", "smithy agent: HTTP 402: payment required", 1, "quota"},
 	}
 	for _, c := range cases {
 		why, ok := Failover(c.kind, writeLog(t, c.log), c.rc)
@@ -176,6 +178,7 @@ func TestFailover(t *testing.T) {
 		{"codex", "error: 401 Unauthorized", 0},
 		{"claude", "the test checks rate_limit handling and an invalid api key message\nok", 1},
 		{"codex", "compile error: undefined: foo", 1},
+		{"api:kodo/k1", "smithy agent: HTTP 500: overloaded", 1},
 	} {
 		if why, ok := Failover(c.kind, writeLog(t, c.log), c.rc); ok {
 			t.Errorf("Failover(%s, %q, %d) = %q, want no failover", c.kind, c.log, c.rc, why)

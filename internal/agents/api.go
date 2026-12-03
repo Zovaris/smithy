@@ -21,6 +21,7 @@ import (
 	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/guard"
 	"github.com/Zovaris/smithy/internal/proof"
+	"github.com/Zovaris/smithy/internal/roles"
 	"github.com/Zovaris/smithy/internal/usage"
 )
 
@@ -134,22 +135,14 @@ func (s apiSink) Permission(c apiloop.ToolCall, allowed bool, why string) {
 
 func (s apiSink) Usage(usage.Usage) {}
 
-// apiFailover is the reason a role chain moves past an API entry: a rejected key (401, 403), no
-// credit (402) or a rate limit that outlasted the loop's retries (429).
-func apiFailover(err error) (string, bool) {
+// APIFailover is the reason a role chain moves past an API entry whose turn ended in err
+// (roles.StatusFailover on its HTTP status).
+func APIFailover(err error) (string, bool) {
 	var se *apiloop.StatusError
 	if !errors.As(err, &se) {
 		return "", false
 	}
-	switch se.Code {
-	case 401, 403:
-		return "auth", true
-	case 402:
-		return "quota", true
-	case 429:
-		return "usage limit", true
-	}
-	return "", false
+	return roles.StatusFailover(se.Code)
 }
 
 func runAPI(o Options, cli string) int {
@@ -196,7 +189,9 @@ func runAPI(o Options, cli string) int {
 		return 1
 	}
 	if o.Bg {
-		o.Backend, o.Model = "api", name+"/"+model
+		if o.Role == "" {
+			o.Backend, o.Model = "api", name+"/"+model
+		}
 		cmd, err := supervisor(o, out.Name())
 		if err == nil {
 			detach(cmd)
@@ -242,7 +237,7 @@ func runAPI(o Options, cli string) int {
 	case err != nil:
 		fmt.Fprintf(out, "smithy agent: %s\n", proof.Redact(err.Error()))
 		rc = 1
-		if why, ok := apiFailover(err); ok && o.fail != nil && (o.ReadOnly || untouched(ghx.Exec{}, o.Cwd, roleStart)) {
+		if why, ok := APIFailover(err); ok && o.fail != nil && (o.ReadOnly || untouched(ghx.Exec{}, o.Cwd, roleStart)) {
 			*o.fail = why
 		}
 	case res.Stop != apiloop.StopEnd:

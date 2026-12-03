@@ -342,6 +342,35 @@ func (sv *Server) attachRole(r Runner, id string, s Session) {
 	}
 }
 
+// chainRunner makes the runner for chain[pos] (resolved through its provider), moving along the
+// chain past an API entry with no key as a turn moves past a rejected one; moved hears of each
+// move and pos is the entry the runner is on.
+func (sv *Server) chainRunner(role string, chain []roles.Entry, pos int, dir, sdir string, moved func(agent, model, provider, note string)) (Runner, int, error) {
+	rf := sv.Runners
+	if rf == nil {
+		rf = DefaultRunner
+	}
+	var tried []roles.Tried
+	for ; pos < len(chain); pos++ {
+		e := chain[pos]
+		agent, _ := roles.Resolve(e, roleSource)
+		r, err := rf(agent, e.Model, dir, sdir)
+		if err == nil {
+			return r, pos, nil
+		}
+		if !errors.Is(err, agents.ErrNoKey) || role == "" {
+			return nil, pos, err
+		}
+		tried = append(tried, roles.Tried{Entry: e, Reason: "auth"})
+		if pos+1 < len(chain) && moved != nil {
+			next := chain[pos+1]
+			a, p := roles.Resolve(next, roleSource)
+			moved(a, next.Model, p, roles.Note(role, e, next, "auth"))
+		}
+	}
+	return nil, pos, roles.Exhausted(role, tried)
+}
+
 // roleSwitched records a fallback: a transcript notice (fallback: the clients also toast it), the
 // session's new agent and model, and a role_fallback event in smithy's own log.
 func (sv *Server) roleSwitched(id, agent, model, provider, note string) {
@@ -426,7 +455,16 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 	}
 	sv.starting++
 	sv.mu.Unlock()
-	r, err := rf(agent, model, d, sdir)
+	var notes []string
+	var r Runner
+	if role != "" {
+		r, _, err = sv.chainRunner(role, mainChain(), 0, d, sdir, func(a, m, p, note string) {
+			agent, model, provider = a, m, p
+			notes = append(notes, note)
+		})
+	} else {
+		r, err = rf(agent, model, d, sdir)
+	}
 	if err != nil {
 		sv.mu.Lock()
 		sv.starting--
@@ -452,6 +490,10 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 		return Session{}, err
 	}
 	sv.sessions[id] = l
+	for _, n := range notes {
+		_, _ = sv.appendLocked(KindSessionNotice, id, map[string]string{"text": n, "fallback": "true"})
+		_ = events.Append(events.Event{Kind: "role_fallback", Agent: agent, Model: model, Detail: n})
+	}
 	sv.lastAgent, sv.lastModel = agent, model
 	var qerr error
 	if strings.TrimSpace(msg) != "" {
