@@ -5,7 +5,7 @@
     "": {
       "name": "smithy-web",
       "dependencies": {
-        "@zovaris/sephiro": "^1.6.2",
+        "@zovaris/sephiro": "^1.6.3",
         "preact": "11.2.0",
         "wouter-preact": "3.13.0",
       },
@@ -208,7 +208,7 @@
 
     "@vitest/spy": ["@vitest/spy@5.1.2", "", {}, "sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA=="],
 
-    "@zovaris/sephiro": ["@zovaris/sephiro@1.6.2", "", { "dependencies": { "cn": "0.4.0", "sonner": "2.0.8" }, "peerDependencies": { "react": ">=18", "react-dom": ">=18" }, "optionalPeers": ["react", "react-dom"] }, "sha512-wCG4fCMX/SptdsNMunv5qBib9meGed3uIYs2V0I0nkziixp/7lj6Hc+mTJ90SLbhW/V2BW8mAPMjoWlgJympuw=="],
+    "@zovaris/sephiro": ["@zovaris/sephiro@1.6.3", "", { "dependencies": { "cn": "0.4.0", "sonner": "2.0.8" }, "peerDependencies": { "react": ">=18", "react-dom": ">=18" }, "optionalPeers": ["react", "react-dom"] }, "sha512-c68Mnvwp/KsWCVkqvU/yo58k/AUluya1E2jV1gFp1RGOWIEH4wFoThLJzr2u3Jzmp3XPsWCkBfctDxkL4/5dnw=="],
 
     "assertion-error": ["assertion-error@2.0.1", "", {}, "sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA=="],
 
