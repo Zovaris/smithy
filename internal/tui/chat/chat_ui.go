@@ -154,6 +154,7 @@ func (m *chatView) event(kind, session string, at time.Time, data json.RawMessag
 }
 
 func (m *chatView) track(id, kind string) {
+	m.list.drop()
 	state := "running"
 	switch kind {
 	case "failed", "error":

@@ -111,6 +111,7 @@ type chatView struct {
 	held     []string // notes shown once the history replay reaches heldTo
 	heldTo   int64
 	sessions []chatSession
+	list     *listMemo // listed()'s cache, shared by the model's copies
 	// decide posts an answer to /v1/decisions and returns a chatDecidedMsg.
 	decide func(id, answer string) tea.Cmd
 
@@ -241,7 +242,7 @@ type infoPanel struct {
 }
 
 func newChatView(stream <-chan api.ClientMsg, url string, th kit.Theme) chatView {
-	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}}
+	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}}
 }
 
 // newComposer is the input pinned at the bottom: a textarea on the raised tier behind the
@@ -615,6 +616,9 @@ func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if _, key := msg.(tea.KeyPressMsg); !key {
+		m.list.drop()
+	}
 	if next, cmd, ok := m.setupUpdate(msg); ok {
 		return next, cmd
 	}
