@@ -17,6 +17,7 @@ import (
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/auth"
 	"github.com/Zovaris/smithy/internal/layout"
+	"github.com/Zovaris/smithy/internal/limits"
 )
 
 const probeTimeout = 30 * time.Second
@@ -32,6 +33,7 @@ func DefaultDeps() Deps {
 		Get:         get,
 		Key:         auth.Stored,
 		ClaudeModel: claudeModel,
+		Catalog:     limits.Provider,
 	}
 }
 

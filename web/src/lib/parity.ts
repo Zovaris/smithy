@@ -53,7 +53,7 @@ export function withImages(text: string, paths: string[]): string {
   return paths.length ? text + "\n\nAttached images:" + paths.map((p) => "\n" + p).join("") : text;
 }
 
-export type SettingRow = { key: string; value: string; src: string; default: string; meaning: string; kind: string; options?: string[]; secret?: boolean; group?: string };
+export type SettingRow = { key: string; label?: string; value: string; src: string; default: string; meaning: string; kind: string; options?: string[]; secret?: boolean; group?: string };
 export type Control = "toggle" | "select" | "number" | "list" | "text" | "secret";
 
 export function controlOf(r: SettingRow): Control {

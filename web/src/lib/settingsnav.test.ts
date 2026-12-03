@@ -1,6 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { configGroups, controlFor, groupOf, sectionOf, sections } from "./settingsnav";
+import { configGroups, controlFor, groupOf, matchesRow, sectionOf, sections, titleOf } from "./settingsnav";
 import type { SettingRow } from "./parity";
+
+describe("settings labels and filter", () => {
+  const row = (key: string, more: Partial<SettingRow> = {}): SettingRow => ({ key, value: "", src: "default", default: "", meaning: "", kind: "text", ...more });
+  it("leaves out rows a panel above already edits", () => {
+    const g = configGroups([row("ui.theme", { group: "Appearance" }), row("ui.splash", { group: "Appearance" }), row("auto.paused", { group: "Serve" })]);
+    expect(g.flatMap((x) => x.rows.map((r) => r.key))).toEqual(["ui.splash"]);
+  });
+  it("matches the label, the key or the meaning, ignoring case", () => {
+    const r = row("agent.effort", { label: "Effort", meaning: "how hard the agent thinks" });
+    expect(matchesRow(r, "EFFORT")).toBe(true);
+    expect(matchesRow(r, "agent.eff")).toBe(true);
+    expect(matchesRow(r, "thinks")).toBe(true);
+    expect(matchesRow(r, "telegram")).toBe(false);
+    expect(matchesRow(r, "  ")).toBe(true);
+  });
+  it("titles a row by its label, else its key", () => {
+    expect(titleOf(row("agent.effort", { label: "Effort" }))).toBe("Effort");
+    expect(titleOf(row("x.y"))).toBe("x.y");
+  });
+});
 
 const row = (key: string, more: Partial<SettingRow> = {}): SettingRow => ({ key, value: "", src: "default", default: "", meaning: "", kind: "text", ...more });
 

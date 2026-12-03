@@ -139,7 +139,6 @@ function useClock(): string {
 function App() {
   const now = useClock();
   const [pick, setPick] = useState(false);
-  const [note, setNote] = useState("");
   const [shim, setShim] = useState(0);
   const v = useView();
   const auth = useAuth();
@@ -181,14 +180,14 @@ function App() {
     if (!location.hash.replace(/^#\/?/, ""))
       get("/v1/setup").then((x) => !x.chosen && go({ name: "setup" })).catch(() => {});
   }, [auth.state]);
-  useEffect(() => (setSheet(""), setNote(""), setPal(false)), [v]);
+  useEffect(() => (setSheet(""), setPal(false)), [v]);
 
   const onAction = (a: string, arg = "") => {
     if (a === "new") go({ name: "new" });
     else if (a.startsWith("sidebar:")) setPref("sidebar", a.slice(8));
     else if (a === "panel:left") toggleSide();
     else if (a === "panel:right") toggleRail();
-    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote, setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
+    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote: (m: string) => void (m && import("./lib/notify").then((n) => n.notify(m))), setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
   };
 
   useEffect(() => {
@@ -307,13 +306,9 @@ function App() {
             aria-pressed={!collapsed} aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />
           <h1>{title}</h1>
           {s ? <St s={s.status} /> : <span class={"st " + (l.conn === "connected" ? "done" : "need")}>{l.conn === "connected" ? "live" : l.conn}</span>}
-          {note && <span class="t3 note" role="status" onClick={() => setNote("")}>{note}</span>}
           <span class="sp" />
           {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span class="mono">{host()}</span></span>}
           {delta("rail-btn")}
-          {s && (s.status === "working" || s.status === "needs_you") && (
-            <Button size="sm" onClick={() => stopSession(s.id).catch(() => {})}>Stop<Kbd keys="esc" variant="ghost" /></Button>
-          )}
           <span class="mono t3 clock" aria-label="Time">{now}</span>
           {rail && (
             <IconButton size="sm" className="rail-toggle" label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (⌥])"}

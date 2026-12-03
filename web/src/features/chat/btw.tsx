@@ -78,7 +78,7 @@ function Card({ it }: { it: Item }) {
       ) : <p class="btw-wait">Thinking… the turn goes on meanwhile.</p>}
       <div class="btw-acts">
         <Button variant="quiet" size="sm" onClick={() => set(drop(items, it.key))}>Dismiss</Button>
-        <Button variant="primary" size="sm" disabled={!it.a || it.added} onClick={add}>{it.added ? "Added" : "Add to session"}</Button>
+        {!it.err && <Button variant="primary" size="sm" disabled={!it.a || it.added} onClick={add}>{it.added ? "Added" : "Add to session"}</Button>}
       </div>
     </section>
   );

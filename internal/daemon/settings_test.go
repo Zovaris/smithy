@@ -34,6 +34,14 @@ func TestSettingsListSetAndUnset(t *testing.T) {
 	if i < 0 || st.Settings[i].Value != "eng" || st.Settings[i].Src != "user" || st.Settings[i].Meaning == "" {
 		t.Fatalf("linear.team row: %+v", st.Settings)
 	}
+	if st.Settings[i].Label != "Linear teams" {
+		t.Fatalf("linear.team label %q", st.Settings[i].Label)
+	}
+	for _, r := range st.Settings {
+		if r.Label == "" {
+			t.Errorf("%s has no label", r.Key)
+		}
+	}
 	if err := c.SetSetting(ctx, "warden.max", "many"); err == nil {
 		t.Fatal("an invalid value must be refused")
 	}

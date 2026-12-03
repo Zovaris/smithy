@@ -82,8 +82,12 @@ export function ModelSelect({ agent, value, onChange, id = "model", label }: { a
       <Button variant="secondary" size="sm" className="refresh" title="Ask the agent for its models again" loading={busy} onClick={() => fetch(true)}>Refresh models</Button>
       {open && (
         <ul id={id + "-list"} role="listbox" class="msel-list">
-          {rows.map((r, i) => (
+          {rows.flatMap((r, i) => [
+            ...(r.group && r.group !== rows[i - 1]?.group
+              ? [<li key={"g:" + r.group} class="t3 grp" role="presentation" style={{ cursor: "default", paddingTop: 8 }}>{r.group}</li>]
+              : []),
             <li
+              key={r.id}
               role="option"
               aria-selected={i === sel}
               class={(i === sel ? "on" : "") + (r.other ? " other" : "")}
@@ -94,8 +98,8 @@ export function ModelSelect({ agent, value, onChange, id = "model", label }: { a
               {r.isDefault && <span class="def">default</span>}
               <span class="sp" />
               <span class="t3">{r.hint}</span>
-            </li>
-          ))}
+            </li>,
+          ])}
           {!rows.length && <li class="t3">{busy ? "Asking the agent…" : "Type a model name"}</li>}
           <li class="t3 src" aria-hidden="true">{busy && !list ? "Asking " + agent.name + " for its models…" : list ? list.models.length + " from " + list.source : ""}</li>
         </ul>

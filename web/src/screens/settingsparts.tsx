@@ -24,7 +24,7 @@ import { useEffect, useState } from "preact/hooks";
 import { addServer, connectTest, removeKey, removeServer, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
 import { api, currentServer, pickServer } from "../lib/auth";
 import type { SettingRow } from "../lib/parity";
-import { controlFor, vocabOf } from "../lib/settingsnav";
+import { controlFor, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
 import { ModelSelect } from "../features/chat/modelselect";
@@ -58,8 +58,8 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
   useEffect(() => setV(r.value), [r.value]);
   const c = controlFor(r);
   const { onSaved } = ctx;
-  const save = (x: string) => (x === "" && r.src === "user" ? unsetSetting(r.key) : setSetting(r.key, x)).then(() => onSaved("saved " + r.key), (e) => onSaved("error: " + err(e)));
-  const reset = () => unsetSetting(r.key).then(() => onSaved(r.key + " is back to its default"), (e) => onSaved("error: " + err(e)));
+  const save = (x: string) => (x === "" && r.src === "user" ? unsetSetting(r.key) : setSetting(r.key, x)).then(() => onSaved("Saved " + titleOf(r)), (e) => onSaved("error: " + err(e)));
+  const reset = () => unsetSetting(r.key).then(() => onSaved(titleOf(r) + " is back to its default"), (e) => onSaved("error: " + err(e)));
   const id = rowId(r);
   const pick = (x: string) => (setV(x), save(x));
   const agentOf = () => {
@@ -67,15 +67,15 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
     return ctx.agents.find((x) => x.name === a);
   };
   let el;
-  if (c === "toggle") el = <Toggle id={id} label={r.key} checked={(v || r.default) === "true"} onCheckedChange={(on) => pick(String(on))} />;
-  else if (c === "select") el = <Select id={id} ariaLabel={r.key} value={v || (r.options?.includes(r.default) ? r.default : "")} options={options(r)} onValueChange={pick} size="sm" />;
-  else if (c === "agent") el = <Select id={id} ariaLabel={r.key} value={v} options={agentOptions(r, ctx.agents)} onValueChange={pick} size="sm" />;
+  if (c === "toggle") el = <Toggle id={id} label={titleOf(r)} checked={(v || r.default) === "true"} onCheckedChange={(on) => pick(String(on))} />;
+  else if (c === "select") el = <Select id={id} ariaLabel={titleOf(r)} value={v || (r.options?.includes(r.default) ? r.default : "")} options={options(r)} onValueChange={pick} size="sm" />;
+  else if (c === "agent") el = <Select id={id} ariaLabel={titleOf(r)} value={v} options={agentOptions(r, ctx.agents)} onValueChange={pick} size="sm" />;
   else if (c === "multi") {
     const vals = (v || r.default).split(",").map((x) => x.trim()).filter(Boolean);
     const all = [...new Set([...(vocabOf(r.key) ?? []), ...vals])];
-    el = <Combobox id={id} ariaLabel={r.key} size="sm" values={vals} options={all.map((x) => ({ value: x, label: x }))} placeholder={r.default || "none"} onValuesChange={(xs) => pick(xs.join(","))} />;
+    el = <Combobox id={id} ariaLabel={titleOf(r)} size="sm" values={vals} options={all.map((x) => ({ value: x, label: x }))} placeholder={r.default || "none"} onValuesChange={(xs) => pick(xs.join(","))} />;
   } else if (c === "secret") el = <span class="mono t3">{r.value || "unset"} · set it under API keys</span>;
-  else if (c === "model" && agentOf()) el = <ModelSelect agent={agentOf()!} value={v} onChange={pick} id={id} label={r.key} />;
+  else if (c === "model" && agentOf()) el = <ModelSelect agent={agentOf()!} value={v} onChange={pick} id={id} label={titleOf(r)} />;
   else
     el = (
       <form onSubmit={(e) => (e.preventDefault(), save(v))} style="display:flex;gap:6px">
@@ -101,7 +101,8 @@ export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
         id,
         items: rows.map((r) => ({
           id: r.key,
-          label: <label class="mono" for={rowId(r)}>{r.key}{r.src !== "default" && r.src !== "unset" && <span class="t3"> · {r.src}</span>}</label>,
+          label: <label for={rowId(r)}>{titleOf(r)}{r.src !== "default" && r.src !== "unset" && <span class="t3"> · {r.src}</span>}</label>,
+          configKey: r.key,
           description: r.meaning + (r.default ? ` (default ${r.default})` : ""),
           control: <Control key={r.key} r={r} ctx={ctx} />,
         })),

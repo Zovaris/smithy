@@ -27,7 +27,7 @@ func loadSettings() (Settings, error) {
 		if err != nil {
 			v, src = "", "unset"
 		}
-		r := SettingRow{Key: k.Key, Value: text.Clean(v), Src: src, Default: k.Default, Meaning: k.Meaning, Secret: config.Secret(k.Key)}
+		r := SettingRow{Key: k.Key, Label: config.Label(k.Key), Value: text.Clean(v), Src: src, Default: k.Default, Meaning: k.Meaning, Secret: config.Secret(k.Key)}
 		if r.Secret && r.Value != "" {
 			r.Value = "****"
 		}
@@ -55,7 +55,7 @@ func loadSettings() (Settings, error) {
 		if err != nil {
 			v, src = "", "unset"
 		}
-		out.Settings = append(out.Settings, SettingRow{Key: key, Value: text.Clean(v), Src: src, Meaning: "base URL of custom provider " + name + " (key: smithy auth set " + k.Service + ")", Kind: "text", Group: config.GroupOf(key)})
+		out.Settings = append(out.Settings, SettingRow{Key: key, Label: name + " base URL", Value: text.Clean(v), Src: src, Meaning: "base URL of custom provider " + name + " (key: smithy auth set " + k.Service + ")", Kind: "text", Group: config.GroupOf(key)})
 	}
 	paused, _, err := eff("auto.paused")
 	out.Serve = err != nil || paused != "true"

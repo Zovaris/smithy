@@ -209,6 +209,7 @@ type SessionList struct {
 // SettingRow is one known key with its effective value and where it comes from; secrets are masked.
 type SettingRow struct {
 	Key     string   `json:"key"`
+	Label   string   `json:"label"` // how people read the key, the same in the TUI and the web
 	Value   string   `json:"value"`
 	Src     string   `json:"src"`
 	Default string   `json:"default"`
