@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -64,6 +65,24 @@ func TestFilesListsOneLevel(t *testing.T) {
 	}
 	if c := getJSONAt(t, u+"/v1/sessions/"+id+"/files?path=a", &l); c != 200 || len(l.Entries) != 1 || l.Entries[0].Name != "deep" {
 		t.Fatalf("a: %d %+v", c, l.Entries)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "empty"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if c := getJSONAt(t, u+"/v1/sessions/"+id+"/files?path=empty", &l); c != 200 || len(l.Entries) != 0 {
+		t.Fatalf("empty: %d %+v", c, l.Entries)
+	}
+	if c := getJSONAt(t, u+"/v1/sessions/"+id+"/files?path=b.txt", nil); c != 400 {
+		t.Fatalf("a file is not a folder: %d", c)
+	}
+	for i := range 5 {
+		write(t, filepath.Join(dir, "wide", strconv.Itoa(i)), "")
+	}
+	old := MaxDirEntries
+	MaxDirEntries = 3
+	t.Cleanup(func() { MaxDirEntries = old })
+	if getJSONAt(t, u+"/v1/sessions/"+id+"/files?path=wide", &l); len(l.Entries) != 3 || !l.Truncated {
+		t.Fatalf("wide: %+v", l)
 	}
 }
 

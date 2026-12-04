@@ -114,8 +114,8 @@ func (sv *Server) listFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
-	des, err := f.ReadDir(-1)
-	if err != nil {
+	des, err := f.ReadDir(MaxDirEntries + 1)
+	if err != nil && !errors.Is(err, io.EOF) {
 		writeJSON(w, 400, map[string]string{"error": "not a folder"})
 		return
 	}
