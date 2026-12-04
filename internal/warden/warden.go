@@ -187,6 +187,20 @@ func WaitTurn(args []string) int {
 type report struct {
 	quiet, failed bool
 	fixes         []fix
+	// checks counts the checks that reported (ok, warn or FAIL): zero is never "ready".
+	checks int
+}
+
+// verdict is the doctor's last line and exit code: ready only when at least one check ran and
+// none failed.
+func (r *report) verdict() (string, int) {
+	switch {
+	case r.failed:
+		return "not ready", 1
+	case r.checks == 0:
+		return "not ready: no checks ran", 1
+	}
+	return "ready", 0
 }
 
 func (r *report) offer(change string, apply func() error) {
@@ -198,12 +212,17 @@ func (r *report) offerGrant(change string, apply func() error) {
 }
 
 func (r *report) ok(msg string) {
+	r.checks++
 	if !r.quiet {
 		fmt.Printf("  ok    %s\n", msg)
 	}
 }
-func (r *report) warn(msg, fix string) { fmt.Printf("  warn  %s\n        fix: %s\n", msg, fix) }
+func (r *report) warn(msg, fix string) {
+	r.checks++
+	fmt.Printf("  warn  %s\n        fix: %s\n", msg, fix)
+}
 func (r *report) bad(msg, fix string) {
+	r.checks++
 	fmt.Printf("  FAIL  %s\n        fix: %s\n", msg, fix)
 	r.failed = true
 }
@@ -473,12 +492,9 @@ func Doctor(args []string) int {
 	if fixing {
 		applyFixes(r.fixes, yes, os.Stdin)
 	}
-	if r.failed {
-		fmt.Println("not ready")
-		return 1
-	}
-	fmt.Println("ready")
-	return 0
+	line, code := r.verdict()
+	fmt.Println(line)
+	return code
 }
 
 func writable(dir string) bool {
