@@ -77,6 +77,8 @@ type chatMsg struct {
 	times               int // how many identical notes in a row this one stands for
 	width, ver          int
 	lines               []string
+	mdSrc               string // the source mdSum hashes
+	mdSum               uint64
 }
 
 // anchor maps an offset to message i with r of its rows hidden below the screen; width is the
@@ -110,6 +112,7 @@ type chatView struct {
 	heldTo   int64
 	sessions []chatSession
 	list     *listMemo  // listed()'s cache, shared by the model's copies
+	mdc      *mdCache   // agent replies drawn as markdown, shared by the model's copies
 	sidx     *sessIndex // sessionAt's id index, shared by the model's copies
 	// decide posts an answer to /v1/decisions and returns a chatDecidedMsg.
 	decide func(id, answer string) tea.Cmd
@@ -242,7 +245,7 @@ type infoPanel struct {
 }
 
 func newChatView(stream <-chan api.ClientMsg, url string, th kit.Theme) chatView {
-	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}, sidx: &sessIndex{}}
+	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}, sidx: &sessIndex{}, mdc: newMDCache()}
 }
 
 // newComposer is the input pinned at the bottom: a textarea on the raised tier behind the
@@ -604,8 +607,19 @@ func repeats(p, c *chatMsg) bool {
 }
 
 func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch d := msg.(type) {
+	case mdDoneMsg:
+		m.mdDone(d)
+		return m, m.mdScan()
+	case mdSettleMsg:
+		if d.seq == m.mdc.seq {
+			m.mdc.settling = false
+		}
+		return m, m.mdScan()
+	}
 	n, cmd := m.update(msg)
 	m = n.(chatView)
+	cmd = tea.Batch(cmd, m.mdScan())
 	if k, ok := msg.(tea.KeyPressMsg); ok && (k.String() == "ctrl+k" || k.String() == "ctrl+l") {
 		cmd = tea.Batch(cmd, tea.ClearScreen)
 	}
@@ -1059,6 +1073,9 @@ func (m chatView) textRows(c *chatMsg, w int) []string {
 			lines = append(lines, m.lane(w, "", m.railMark(true), t.Accent, ansi.Truncate(res, bw, "…"), nil))
 		}
 		return append(lines, m.gap(w))
+	}
+	if rows, ok := m.mdRows(c, bw); ok {
+		return m.mdLanes(rows, w)
 	}
 	body := t.Fg(t.Text)
 	text := c.text
