@@ -529,6 +529,8 @@ func (m chatView) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch {
+	case m.overlay == overlayPlans:
+		return m.plansClick(msg)
 	case m.overlay == overlayPR:
 		return m.prClick(msg)
 	case m.overlay == overlayFiles:

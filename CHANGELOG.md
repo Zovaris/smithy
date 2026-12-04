@@ -16,6 +16,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### New
 
+- `/plans` in the TUI opens a plan or task with a click, and the wheel moves through the list or the open file.
 - `/pr` in the TUI and the web picks any PR of the repo: on a branch with no PR (main, say) it lists the open PRs and the recently merged ones, `p` opens that list from any PR, and `/pr 42` opens PR 42 directly. A picked PR is fetched read-only into smithy's own refs; your branches and files are never touched. The picker, the file, commit and check list and the diff also take mouse clicks and the wheel.
 - `/files` in the TUI works with the mouse: click a folder to open it, a file to open it, a tab to switch to it and its × to close it; the wheel scrolls the tree or the file under the pointer. Tabs are drawn as raised chips so they look clickable. The keys work as before.
 - `/files` in the TUI and the web opens markdown files (README.md and the like) rendered in your theme; `m` or the rendered / source switch on the tab row shows the source.
@@ -50,6 +51,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Details
 
+- TUI `/plans` mouse: `plansRows` is the box `plansBox` lays over the screen; `plansClick` maps a click on a table row to the plan or task and `plansWheel` sends three arrow keys a notch.
 - web `/pr` picker: a PRs button (32px) and `needsPick` open the list from `loadPRs`; a choice reloads with `prQuery`'s `number`.
 - TUI `/pr` picker (`chat_prpick.go`): `prState.number` is the picked PR (0 the branch) and rides on every `prFetch` (`PROf` when the client has `prPickAPI`); a branch view with no PR, no notice and GitHub reachable opens `prPick` once per `/pr`; `prClick`/`prWheel` map the mouse through `boxOrigin`.
 - PR picker: daemon `GET /v1/sessions/{id}/prs` lists the origin repo's open PRs (30) then recently merged ones (10) through `ghx.PRs` (gh, or the token API); `GET /pr?number=N` reviews PR N whatever the folder is on: `git fetch --no-tags --no-write-fetch-head origin +refs/pull/N/head:refs/smithy/pr/N +refs/heads/<base>:refs/smithy/pr/N-base` (no prompt, 60 s cap), diffed from their merge-base (for a merged PR, from before the merge); branches, remote-tracking refs and the worktree are untouched (`TestPRViewByNumberFetchesIntoSmithyRefsOnly`). `Changes.List` is the test seam; `api.Client.PRs` and `PROf` read them.

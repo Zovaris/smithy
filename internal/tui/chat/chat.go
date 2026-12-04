@@ -837,6 +837,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseClickMsg:
 		return m.click(msg)
 	case tea.MouseWheelMsg:
+		if m.overlay == overlayPlans {
+			return m.plansWheel(msg)
+		}
 		if m.overlay == overlayPR {
 			return m.prWheel(msg)
 		}

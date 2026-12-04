@@ -66,6 +66,29 @@ func TestFilesMouseOpensTreeRowsAndTabs(t *testing.T) {
 	}
 }
 
+func TestPlansMouseOpensRows(t *testing.T) {
+	plainMarkdown(t)
+	f := &plansSessions{}
+	m := newChatTest(0)
+	m.width, m.height = 140, 40
+	m.cfg = f
+	m = cpress(typeIn(m, "/plans"), ckey("enter"))
+	x, y := cellOf(t, m, "smithy/v029", 0)
+	m = clickAt(m, x, y)
+	if f.asked[len(f.asked)-1] != "smithy/v029" {
+		t.Fatalf("a click on a plan opens it: %v", f.asked)
+	}
+	x, y = cellOf(t, m, "TUI view", 0)
+	m = clickAt(m, x, y)
+	if f.asked[len(f.asked)-1] != "smithy/v029/02-tui.md" {
+		t.Fatalf("a click on a task opens its file: %v", f.asked)
+	}
+	m = cpress(m, tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelDown})
+	if m.plans.file == nil {
+		t.Fatalf("the wheel scrolls the file")
+	}
+}
+
 func TestFilesMouseTogglesMarkdown(t *testing.T) {
 	m := layoutView(140)
 	m.cfg = &fakeFiles{}
