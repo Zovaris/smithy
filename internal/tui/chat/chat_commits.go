@@ -66,17 +66,14 @@ type (
 )
 
 func (m chatView) openCommits() (tea.Model, tea.Cmd) {
-	if m.current == "" {
-		m.system("open a session first to see its history")
-		return m, nil
-	}
+	id := m.viewRoot()
 	a, ok := m.cfg.(commitsAPI)
 	if !ok {
 		m.system("/commits needs a daemon this chat can reach")
 		return m, nil
 	}
-	if m.commits == nil || m.commits.session != m.current {
-		m.commits = &commitsState{session: m.current}
+	if m.commits == nil || m.commits.session != id {
+		m.commits = &commitsState{session: id}
 	}
 	m.overlay = overlayCommits
 	return m, m.commitsReload(a)

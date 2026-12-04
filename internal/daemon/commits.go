@@ -51,9 +51,9 @@ func splitRefs(d string) []string {
 }
 
 func (sv *Server) commitLog(w http.ResponseWriter, r *http.Request) {
-	dir, ok := sv.sessionDir(r.PathValue("id"))
-	if !ok {
-		sessionErr(w, errNoSession)
+	dir, derr := sv.sessionDir(r)
+	if derr != nil {
+		sessionErr(w, derr)
 		return
 	}
 	q := r.URL.Query()
@@ -120,9 +120,9 @@ func (sv *Server) commitLog(w http.ResponseWriter, r *http.Request) {
 }
 
 func (sv *Server) commitRefs(w http.ResponseWriter, r *http.Request) {
-	dir, ok := sv.sessionDir(r.PathValue("id"))
-	if !ok {
-		sessionErr(w, errNoSession)
+	dir, derr := sv.sessionDir(r)
+	if derr != nil {
+		sessionErr(w, derr)
 		return
 	}
 	ctx := r.Context()
@@ -163,9 +163,9 @@ func prNumber(subject string) int {
 
 func (sv *Server) commitDetail(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	dir, ok := sv.sessionDir(id)
-	if !ok {
-		sessionErr(w, errNoSession)
+	dir, derr := sv.sessionDir(r)
+	if derr != nil {
+		sessionErr(w, derr)
 		return
 	}
 	ctx := r.Context()

@@ -497,6 +497,12 @@ func (c *Client) AddProject(ctx context.Context, dir string, def bool) (ProjectL
 	return l, err
 }
 
+// RegisterFolder is POST /v1/folders: a client on the daemon's machine names the folder it runs
+// in, so the views can read it before a session starts. The daemon refuses remote clients.
+func (c *Client) RegisterFolder(ctx context.Context, dir string) error {
+	return c.call(ctx, "POST", "/v1/folders", map[string]string{"dir": dir}, nil)
+}
+
 // RemoveProject is DELETE /v1/projects.
 func (c *Client) RemoveProject(ctx context.Context, dir string) (ProjectList, error) {
 	var l ProjectList

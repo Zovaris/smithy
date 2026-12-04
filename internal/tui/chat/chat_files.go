@@ -49,6 +49,9 @@ type filesState struct {
 	ghidden  int
 	gtrunc   bool
 	gnote    string
+	gx, gy   int // where the box was drawn, for the mouse
+	tw, body int
+	tabHits  []paneHit // the tab row's clickable cells
 }
 
 // searchAPI is the whole-folder search /files offers on ctrl+f.
@@ -66,6 +69,12 @@ type fileTab struct {
 	split    bool // the diff side by side
 	diffTop  int
 	search   string
+	md       bool     // a markdown file shown rendered (m toggles)
+	mdLines  []string // the rendered lines, nil until drawn
+	mdNote   string
+	mdTop    int
+	mdW      int
+	mdBusy   bool
 }
 
 type fileRow struct {
@@ -135,6 +144,9 @@ func (m chatView) openFileAt(a filesAPI, p string, line int) tea.Cmd {
 	cmd := m.openFileTab(a, p)
 	t := fx.tabs[fx.tab]
 	t.showDiff = false
+	if line > 1 {
+		t.md = false
+	}
 	if line <= 1 {
 		return cmd
 	}
@@ -155,21 +167,38 @@ func searchFiles(a searchAPI, id, q string) tea.Cmd {
 	}
 }
 
-func (m chatView) openFiles() (tea.Model, tea.Cmd) {
-	if m.current == "" {
-		m.system("open a session first to browse its files")
-		return m, nil
+// viewRoot is the id /files, /pr and /commits read through: the open session, else the folder
+// the chat started in (api.Folder), so a chat with no session yet still sees its own project.
+func (m chatView) viewRoot() string {
+	if m.current != "" {
+		return m.current
 	}
+	return api.Folder(m.dir)
+}
+
+// viewDir is the folder viewRoot reads, for titles.
+func (m chatView) viewDir() string {
+	if s, ok := m.session(); ok {
+		return s.dir
+	}
+	if m.current != "" {
+		return ""
+	}
+	return m.dir
+}
+
+func (m chatView) openFiles() (tea.Model, tea.Cmd) {
+	id := m.viewRoot()
 	a, ok := m.cfg.(filesAPI)
 	if !ok {
 		m.system("/files needs a daemon this chat can reach")
 		return m, nil
 	}
-	if m.explorer == nil || m.explorer.session != m.current {
-		m.explorer = &filesState{session: m.current, kids: map[string][]api.FileEntry{}, open: map[string]bool{"": true}, marks: map[string]string{}}
+	if m.explorer == nil || m.explorer.session != id {
+		m.explorer = &filesState{session: id, kids: map[string][]api.FileEntry{}, open: map[string]bool{"": true}, marks: map[string]string{}}
 	}
 	m.overlay = overlayFiles
-	return m, tea.Batch(listFiles(a, m.current, ""), fileMarks(a, m.current))
+	return m, tea.Batch(listFiles(a, id, ""), fileMarks(a, id))
 }
 
 func listFiles(a filesAPI, id, p string) tea.Cmd {
@@ -258,6 +287,13 @@ func (m chatView) filesUpdate(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 				t.diff = []string{"no changes against HEAD"}
 			}
 		}
+	case fileMDMsg:
+		if t := fx.tabFor(msg.path); msg.session == fx.session && t != nil {
+			t.mdBusy, t.mdLines, t.mdNote, t.mdW = false, msg.lines, msg.note, msg.width
+			if msg.lines == nil {
+				t.md = false
+			}
+		}
 	case filesFindMsg:
 		if msg.session == fx.session && msg.q == fx.query {
 			fx.hits, fx.hit = msg.paths, 0
@@ -324,8 +360,12 @@ func (m chatView) openFileTab(a filesAPI, p string) tea.Cmd {
 			return nil
 		}
 	}
-	fx.tabs = append(fx.tabs, &fileTab{path: p, loading: true})
+	t := &fileTab{path: p, loading: true, md: isMD(p)}
+	fx.tabs = append(fx.tabs, t)
 	fx.tab = len(fx.tabs) - 1
+	if t.md {
+		return tea.Batch(fileWin(a, fx.session, p, 0), m.renderMD(a, t))
+	}
 	return fileWin(a, fx.session, p, 0)
 }
 
@@ -538,6 +578,35 @@ func (m chatView) fileTabKey(a filesAPI, t *fileTab, k string) tea.Cmd {
 		}
 		return nil
 	}
+	if k == "m" {
+		return m.toggleMD(a, t)
+	}
+	if t.mdShown() {
+		n := len(t.mdLines)
+		switch k {
+		case "up", "k":
+			t.mdTop--
+		case "down", "j":
+			t.mdTop++
+		case "pgup":
+			t.mdTop -= rows
+		case "pgdown", "space":
+			t.mdTop += rows
+		case "g", "home":
+			t.mdTop = 0
+		case "G", "end":
+			t.mdTop = n
+		case "left", "h":
+			m.explorer.inFile = false
+		case "d":
+			t.showDiff = true
+			if t.diff == nil {
+				return fileDiff(a, m.explorer.session, t.path)
+			}
+		}
+		t.mdTop = max(min(t.mdTop, n-rows), 0)
+		return nil
+	}
 	total := 0
 	if t.win != nil {
 		total = t.win.Total
@@ -718,8 +787,8 @@ func (m chatView) filesBox(screen []string, w, h int) []string {
 	body := bh - 3
 	row := func(s string) string { return fill(on(t.Raised), bw, s) }
 	title := " Files"
-	if s, ok := m.session(); ok && s.dir != "" {
-		title += "  " + t.Fg(t.Surface).Render(s.dir)
+	if d := m.viewDir(); d != "" {
+		title += "  " + t.Fg(t.Surface).Render(d)
 	}
 	out := []string{fill(on(t.Accent), bw, spread(t.Fg(t.Surface).Bold(true).Render(title), t.Fg(t.Surface).Render("read-only  esc  "), bw))}
 	left := m.filesTree(fx, tw, body)
@@ -729,6 +798,8 @@ func (m chatView) filesBox(screen []string, w, h int) []string {
 		out = append(out, row(fill(on(t.Raised), tw, left[i])+sep+fill(on(t.Raised), pw, right[i])))
 	}
 	out = append(out, row(""), row("  "+m.filesHint(fx)))
+	fx.gx, fx.gy = boxOrigin(len(screen), len(out), bw, w)
+	fx.tw, fx.body = tw, body
 	return m.overBox(screen, out, w)
 }
 
@@ -745,6 +816,8 @@ func (m chatView) filesHint(fx *filesState) string {
 		return t.Fg(t.Accent).Render("/") + t.Fg(t.Strong).Render(fx.find) + t.Fg(t.Muted).Render("▏") + "   " + keyHints(t, "enter", "search", "esc", "cancel")
 	case fx.inFile && len(fx.tabs) > 0 && fx.tabs[fx.tab].showDiff:
 		return keyHints(t, "j/k", "scroll", "[ ]", "hunk", "s", "split", "/ n", "search", "d", "file", "{ }", "tabs", "tab", "tree", "esc", "close")
+	case fx.inFile && len(fx.tabs) > 0 && isMD(fx.tabs[fx.tab].path):
+		return keyHints(t, "j/k", "scroll", "m", map[bool]string{true: "source", false: "rendered"}[fx.tabs[fx.tab].md], "/ n", "search", "d", "diff", "{ }", "tabs", "x", "close tab", "tab", "tree", "esc", "close")
 	case fx.inFile && len(fx.tabs) > 0:
 		return keyHints(t, "j/k", "scroll", "g/G", "top/end", "/ n", "search", "d", "diff", "{ }", "tabs", "x", "close tab", "tab", "tree", "esc", "close")
 	}
@@ -831,21 +904,22 @@ func (m chatView) filesPane(fx *filesState, w, h int) []string {
 		out[1] = "  " + t.Fg(t.Muted).Render("pick a file on the left, or ctrl+p to jump to one")
 		return out
 	}
-	var tabs []string
-	for i, tb := range fx.tabs {
-		name := path.Base(tb.path)
-		if mk := fx.marks[tb.path]; mk != "" {
-			name += " " + t.Fg(m.markColor(mk)).Render(mk)
-		}
-		if i == fx.tab {
-			tabs = append(tabs, t.Fg(t.Strong).Bold(true).Underline(true).Render(" "+name+" "))
-		} else {
-			tabs = append(tabs, t.Fg(t.Muted).Render(" "+name+" "))
-		}
-	}
-	out[0] = ansi.Truncate(strings.Join(tabs, t.Fg(t.Border).Render("│")), w, "…")
 	tb := fx.tabs[fx.tab]
+	out[0] = m.filesTabRow(fx, tb, w)
 	body := out[1:]
+	if tb.mdShown() {
+		for i := range body {
+			j := tb.mdTop + i
+			if j >= len(tb.mdLines) {
+				break
+			}
+			body[i] = " " + ansi.Truncate(tb.mdLines[j], w-1, "")
+		}
+		if tb.mdNote != "" && len(body) > 0 {
+			body[len(body)-1] = "  " + t.Fg(t.Muted).Render(ansi.Truncate(tb.mdNote, w-3, "…"))
+		}
+		return out
+	}
 	if tb.showDiff {
 		if tb.diff == nil {
 			body[0] = "  " + t.Fg(t.Muted).Render("reading the diff…")

@@ -19,9 +19,11 @@ type fakeCommits struct {
 	total   int
 	pr      int
 	session bool
+	ids     []string
 }
 
-func (f *fakeCommits) Commits(_ context.Context, _ string, q api.CommitQuery) (api.CommitLog, error) {
+func (f *fakeCommits) Commits(_ context.Context, id string, q api.CommitQuery) (api.CommitLog, error) {
+	f.ids = append(f.ids, id)
 	f.queries = append(f.queries, q)
 	out := api.CommitLog{Ref: q.Ref, Skip: q.Skip}
 	for i := q.Skip; i < min(q.Skip+q.Limit, f.total); i++ {
@@ -183,5 +185,17 @@ func TestCommitsMouseClickAndWheel(t *testing.T) {
 	m = cpress(m, tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 	if m.overlay != overlayPR || m.prv.fixed == nil {
 		t.Fatalf("a click on the selected row opens it: %v", m.overlay)
+	}
+}
+
+func TestCommitsWithoutSessionReadTheChatsFolder(t *testing.T) {
+	t.Parallel()
+	m := layoutView(150)
+	m.current, m.dir = "", "/w/skills"
+	f := &fakeCommits{total: 3}
+	m.cfg = f
+	m = cpress(typeIn(m, "/commits"), ckey("enter"))
+	if m.overlay != overlayCommits || len(f.ids) == 0 || f.ids[0] != api.Folder("/w/skills") {
+		t.Fatalf("/commits with no session reads the chat folder: %v", f.ids)
 	}
 }

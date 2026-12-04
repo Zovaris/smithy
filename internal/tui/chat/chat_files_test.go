@@ -13,11 +13,50 @@ import (
 type fakeFiles struct {
 	fakeSettings
 	listed []string
+	ids    []string
 	offset []int
 }
 
-func (f *fakeFiles) Files(_ context.Context, _, p string) (api.FileList, error) {
+type folderFiles struct {
+	fakeFiles
+	registered []string
+}
+
+func (f *folderFiles) RegisterFolder(_ context.Context, dir string) error {
+	f.registered = append(f.registered, dir)
+	return nil
+}
+
+func TestChatRegistersItsFolderOnStart(t *testing.T) {
+	t.Parallel()
+	m := layoutView(140)
+	m.dir = "/w/skills"
+	f := &folderFiles{}
+	m.cfg = f
+	_ = run(m, m.registerFolder())
+	if len(f.registered) != 1 || f.registered[0] != "/w/skills" {
+		t.Fatalf("the chat registers its folder: %v", f.registered)
+	}
+}
+
+func TestFilesWithoutSessionBrowseTheChatsFolder(t *testing.T) {
+	t.Parallel()
+	m := layoutView(140)
+	m.current, m.dir = "", "/w/skills"
+	f := &fakeFiles{}
+	m.cfg = f
+	m = cpress(typeIn(m, "/files"), ckey("enter"))
+	if m.overlay != overlayFiles || len(f.ids) != 1 || f.ids[0] != api.Folder("/w/skills") {
+		t.Fatalf("/files with no session reads the chat's folder: overlay %v ids %v", m.overlay, f.ids)
+	}
+	if out := screen(m); !strings.Contains(out, "/w/skills") {
+		t.Fatalf("the title names the folder:\n%s", out)
+	}
+}
+
+func (f *fakeFiles) Files(_ context.Context, id, p string) (api.FileList, error) {
 	f.listed = append(f.listed, p)
+	f.ids = append(f.ids, id)
 	switch p {
 	case "":
 		return api.FileList{Entries: []api.FileEntry{{Name: "internal", Dir: true}, {Name: "main.go", Size: 40}}}, nil
@@ -29,6 +68,9 @@ func (f *fakeFiles) Files(_ context.Context, _, p string) (api.FileList, error) 
 
 func (f *fakeFiles) File(_ context.Context, _, p string, offset, limit int, _ bool) (api.FileWindow, error) {
 	f.offset = append(f.offset, offset)
+	if p == "README.md" {
+		return api.FileWindow{Path: p, Total: 3, Lines: []string{"# Title", "", "## Usage"}}, nil
+	}
 	if p == "internal/x.go" {
 		return api.FileWindow{Path: p, Binary: true, Notice: "This is a binary file, so it is not shown."}, nil
 	}

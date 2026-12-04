@@ -109,7 +109,43 @@ type PRDiffPage struct {
 // PR is GET /v1/sessions/{id}/pr: its files are commit's when set; refresh asks GitHub again when
 // it was not asked just now.
 func (c *Client) PR(ctx context.Context, session, commit string, refresh bool) (PRView, error) {
+	return c.PROf(ctx, session, 0, commit, refresh)
+}
+
+// PRSummary is one PR of the folder's GitHub repo in the /pr picker.
+type PRSummary struct {
+	Number  int    `json:"number"`
+	Title   string `json:"title"`
+	URL     string `json:"url"`
+	State   string `json:"state"`
+	Draft   bool   `json:"draft,omitempty"`
+	Head    string `json:"head"`
+	Base    string `json:"base"`
+	Author  string `json:"author,omitempty"`
+	Updated string `json:"updated,omitempty"`
+}
+
+// PRList is GET /v1/sessions/{id}/prs: the repo's open PRs, then its recently merged ones;
+// GitHub says why they could not be read.
+type PRList struct {
+	PRs    []PRSummary `json:"prs"`
+	GitHub string      `json:"github,omitempty"`
+}
+
+// PRs is GET /v1/sessions/{id}/prs.
+func (c *Client) PRs(ctx context.Context, session string) (PRList, error) {
+	var out PRList
+	err := c.call(ctx, "GET", filesPath(session, "prs", url.Values{}), nil, &out)
+	return out, err
+}
+
+// PROf is PR for PR number of the repo (0: the folder's branch): its head and base are fetched
+// read-only into refs/smithy/pr/<number>, never into a branch.
+func (c *Client) PROf(ctx context.Context, session string, number int, commit string, refresh bool) (PRView, error) {
 	q := url.Values{}
+	if number > 0 {
+		q.Set("number", strconv.Itoa(number))
+	}
 	if commit != "" {
 		q.Set("commit", commit)
 	}

@@ -33,6 +33,71 @@ func PRForBranch(repo, branch string) (string, error) {
 	return prs[0].URL, nil
 }
 
+// PRURL is the web URL of PR n of repo on the GitHub host.
+func PRURL(repo string, n int) string {
+	return "https://" + host() + "/" + repo + "/pull/" + strconv.Itoa(n)
+}
+
+// PRBrief is one PR of a repo as the /pr picker lists it.
+type PRBrief struct {
+	Number int    `json:"number"`
+	Title  string `json:"title"`
+	URL    string `json:"url"`
+	State  string `json:"state"`
+	Draft  bool   `json:"isDraft"`
+	Head   string `json:"headRefName"`
+	Base   string `json:"baseRefName"`
+	Author struct {
+		Login string `json:"login"`
+	} `json:"author"`
+	Updated string `json:"updatedAt"`
+}
+
+// PRs is up to limit PRs of repo in state open or merged, most recently updated first.
+func PRs(repo, state string, limit int) ([]PRBrief, error) {
+	o, n, err := splitRepo(repo)
+	if err != nil {
+		return nil, err
+	}
+	if state != "open" && state != "merged" {
+		return nil, fmt.Errorf("state %q: open or merged", state)
+	}
+	var out []PRBrief
+	err = via(func() error {
+		return GH(&out, "pr", "list", "-R", repo, "--state", state, "--limit", strconv.Itoa(limit),
+			"--json", "number,title,url,state,isDraft,headRefName,baseRefName,author,updatedAt")
+	}, func() error {
+		q := "state=open"
+		if state == "merged" {
+			q = "state=closed&sort=updated&direction=desc"
+		}
+		var raw []struct {
+			Number    int    `json:"number"`
+			Title     string `json:"title"`
+			HTMLURL   string `json:"html_url"`
+			Draft     bool   `json:"draft"`
+			MergedAt  string `json:"merged_at"`
+			UpdatedAt string `json:"updated_at"`
+			Head      struct{ Ref string }
+			Base      struct{ Ref string }
+			User      struct{ Login string }
+		}
+		if err := call("GET", "/repos/"+o+"/"+n+"/pulls?"+q+"&per_page="+strconv.Itoa(min(limit*2, 100)), nil, &raw); err != nil {
+			return err
+		}
+		for _, p := range raw {
+			if state == "merged" && p.MergedAt == "" || len(out) >= limit {
+				continue
+			}
+			b := PRBrief{Number: p.Number, Title: p.Title, URL: p.HTMLURL, State: strings.ToUpper(state), Draft: p.Draft, Head: p.Head.Ref, Base: p.Base.Ref, Updated: p.UpdatedAt}
+			b.Author.Login = p.User.Login
+			out = append(out, b)
+		}
+		return nil
+	})
+	return out, err
+}
+
 // ThreadComment is one comment of a review thread.
 type ThreadComment struct {
 	Author string `json:"author"`

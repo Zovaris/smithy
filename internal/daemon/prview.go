@@ -29,6 +29,7 @@ var shaRe = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
 func (sv *Server) prRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/sessions/{id}/pr", sv.prView)
 	mux.HandleFunc("GET /v1/sessions/{id}/pr/diff", sv.prDiff)
+	mux.HandleFunc("GET /v1/sessions/{id}/prs", sv.prList)
 }
 
 type prCache struct {
@@ -107,7 +108,10 @@ func ghReview(dir, branch, known string) (*PRInfo, error) {
 			return nil, errNotGitHub
 		}
 		var err error
-		if u, err = ghx.PRForBranch(repo, branch); err != nil || u == "" {
+		if n, ok := strings.CutPrefix(branch, "#"); ok {
+			k, _ := strconv.Atoi(n)
+			u = ghx.PRURL(repo, k)
+		} else if u, err = ghx.PRForBranch(repo, branch); err != nil || u == "" {
 			return nil, err
 		}
 	}
@@ -273,14 +277,21 @@ func changedFiles(dir, a, b string) []PRFile {
 
 func (sv *Server) prView(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	dir, ok := sv.sessionDir(id)
-	if !ok {
-		sessionErr(w, errNoSession)
+	dir, derr := sv.sessionDir(r)
+	if derr != nil {
+		sessionErr(w, derr)
 		return
 	}
 	commit := r.URL.Query().Get("commit")
 	if commit != "" && !shaRe.MatchString(commit) {
 		writeJSON(w, 400, map[string]string{"error": "not a commit"})
+		return
+	}
+	if n := prNumberOf(r); n < 0 {
+		writeJSON(w, 400, map[string]string{"error": "number is a PR number"})
+		return
+	} else if n > 0 {
+		sv.prViewNumber(w, r, dir, n, commit)
 		return
 	}
 	out := PRView{Commits: []PRCommit{}, Files: []PRFile{}, Checked: time.Now().UTC()}
@@ -312,35 +323,14 @@ func (sv *Server) prView(w http.ResponseWriter, r *http.Request) {
 	if out.BaseSHA == gitx.EmptyTree && out.Notice == "" {
 		out.Notice = "No base branch found (no PR base, origin/HEAD, upstream, origin/main or origin/master), so every file of the branch shows as added."
 	}
-	if out.Base != "" {
-		if n, err := runIn(dir, "git", "rev-list", "--left-right", "--count", out.Base+"...HEAD"); err == nil {
-			if f := strings.Fields(n); len(f) == 2 {
-				out.Behind, _ = strconv.Atoi(f[0])
-				out.Ahead, _ = strconv.Atoi(f[1])
-			}
-		}
-	}
-	rng := out.BaseSHA + "..HEAD"
-	if out.BaseSHA == gitx.EmptyTree {
-		rng = "HEAD"
-	}
-	if lg, _, err := gitOut(dir, "log", "-z", "-n", strconv.Itoa(prCommitsMax), "--format=%H%x1f%h%x1f%s%x1f%an%x1f%cI", rng); err == nil {
-		for rec := range strings.SplitSeq(lg, "\x00") {
-			f := strings.Split(strings.TrimLeft(rec, "\n"), "\x1f")
-			if len(f) == 5 {
-				out.Commits = append(out.Commits, PRCommit{SHA: f[0], Short: f[1], Subject: f[2], Author: f[3], Date: f[4]})
-			}
-		}
-	}
-	a, z := rangeOf(dir, out.BaseSHA, out.Head, commit)
-	out.Files = changedFiles(dir, a, z)
+	fillRange(dir, &out, out.Base, commit)
 	writeJSON(w, 200, out)
 }
 
 func (sv *Server) prDiff(w http.ResponseWriter, r *http.Request) {
-	dir, ok := sv.sessionDir(r.PathValue("id"))
-	if !ok {
-		sessionErr(w, errNoSession)
+	dir, derr := sv.sessionDir(r)
+	if derr != nil {
+		sessionErr(w, derr)
 		return
 	}
 	q := r.URL.Query()

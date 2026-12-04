@@ -315,6 +315,11 @@ func (m chatView) plansBody() int { return max(max(m.height-2, 12)-8, 3) }
 
 // plansBox draws /plans: the list, the open plan, or the open file.
 func (m chatView) plansBox(screen []string, w int) []string {
+	return m.overBox(screen, m.plansRows(), w)
+}
+
+// plansRows is the /plans box, row by row.
+func (m chatView) plansRows() []string {
 	t := m.th
 	p := m.plans
 	bw := m.plansWidth()
@@ -366,7 +371,7 @@ func (m chatView) plansBox(screen []string, w int) []string {
 		out = append(out, m.planListRows(bw, body)...)
 		foot = keyHints(t, "↑↓", "plan", "enter", "open", "r", "reload", "esc", "close")
 	}
-	return m.overBox(screen, append(out, row(""), fill(on(t.Overlay), bw, "  "+foot)), w)
+	return append(out, row(""), fill(on(t.Overlay), bw, "  "+foot))
 }
 
 // planTable lays rows of cells out in columns fitted to bw, the selected one on the focus rail.
@@ -467,4 +472,50 @@ func (m chatView) planRows(bw, body int) []string {
 		tones = append(tones, []string{"muted", "", tone, "accent", "muted"})
 	}
 	return m.planTable(bw, body, m.plans.row, []string{"#", "task", "status", "PR", "blocked by"}, rows, tones)
+}
+
+// plansClick opens the plan or task row under a left click, as enter does.
+func (m chatView) plansClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
+	p := &m.plans
+	if p.file != nil || p.err != "" {
+		return m, nil
+	}
+	_, y := boxOrigin(m.height, len(m.plansRows()), m.plansWidth(), m.width)
+	sel, n := p.sel, 0
+	if p.list != nil {
+		n = len(p.list.Plans)
+	}
+	if p.plan != nil {
+		sel, n = p.row, len(p.plan.Tasks)+1
+	}
+	body := m.plansBody() - 1
+	start := 0
+	if sel >= body {
+		start = sel - body + 1
+	}
+	j := start + msg.Y - y - 4
+	if msg.Y-y-4 < 0 || msg.Y-y-4 >= body || j >= n {
+		return m, nil
+	}
+	if p.plan != nil {
+		p.row = j
+	} else {
+		p.sel = j
+	}
+	return m.plansKey(enterKey)
+}
+
+// plansWheel moves the selection, or scrolls an open file, three rows a notch.
+func (m chatView) plansWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
+	k, ok := map[tea.MouseButton]tea.KeyPressMsg{tea.MouseWheelUp: upKey, tea.MouseWheelDown: downKey}[msg.Button]
+	if !ok {
+		return m, nil
+	}
+	var cmds []tea.Cmd
+	for range 3 {
+		var c tea.Cmd
+		m, c = m.plansKey(k)
+		cmds = append(cmds, c)
+	}
+	return m, tea.Batch(cmds...)
 }

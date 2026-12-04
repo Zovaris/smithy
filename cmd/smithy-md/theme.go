@@ -40,10 +40,21 @@ func themed(raw string) (ansi.StyleConfig, error) {
 		}
 	}
 	set(&s.Document.Color, p.Text)
-	set(&s.Text.Color, p.Text)
 	set(&s.Heading.Color, p.Accent)
 	set(&s.H1.Color, p.OnAccent)
 	set(&s.H1.BackgroundColor, p.Accent)
+	bold := true
+	for i, h := range []*ansi.StyleBlock{&s.H2, &s.H3, &s.H4, &s.H5, &s.H6} {
+		h.Prefix = ""
+		h.Bold = &bold
+		if i == 0 {
+			set(&h.Color, p.Accent)
+		} else if i == 1 {
+			set(&h.Color, p.Strong)
+		} else {
+			set(&h.Color, p.Text)
+		}
+	}
 	set(&s.Strong.Color, p.Strong)
 	set(&s.Emph.Color, p.Strong)
 	set(&s.Link.Color, p.Info)

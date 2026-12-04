@@ -954,6 +954,8 @@ func SessionsDir() string { return filepath.Join(layout.Home(), "sessions") }
 
 func sessionErr(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, errUnknownFolder):
+		writeJSON(w, 403, map[string]string{"error": err.Error()})
 	case errors.Is(err, errNoSession):
 		writeJSON(w, 404, map[string]string{"error": err.Error()})
 	case errors.Is(err, errBadRequest):

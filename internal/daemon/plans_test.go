@@ -91,6 +91,15 @@ func TestPlanShowsItsSpecAndTasks(t *testing.T) {
 	}
 }
 
+func TestPlanFileMarksEmptySections(t *testing.T) {
+	f := planFile("01-x.md", "# 01 · X\nStatus: todo\n\n## Acceptance\n\n- [ ]\n\n## Files\n\n- create:  · modify:\n")
+	for _, s := range []string{f.Body, f.Text} {
+		if strings.Count(s, "> (empty)") != 2 || strings.Contains(s, "- [ ]") {
+			t.Fatalf("empty sections not marked: %q", s)
+		}
+	}
+}
+
 func TestPlanRefusesPathsOutsideThePlansFolder(t *testing.T) {
 	_, u, _ := sessionTest(t, nil)
 	home := plansHome(t)

@@ -1,12 +1,12 @@
 import { Dialog } from "@zovaris/sephiro/dialog";
 import "@zovaris/sephiro/css/dialog.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { CommitDetail, PRFileDiff, PRThread, PRView } from "../../lib/api.gen";
+import type { CommitDetail, PRFileDiff, PRList, PRThread, PRView } from "../../lib/api.gen";
 import { loadCommit } from "../../lib/commits";
 import { diffClass } from "../../lib/files";
 import { openFiles, openTool, type PRAt, type Tool } from "../../lib/jump";
 import { useLive } from "../../lib/live";
-import { fileAt, loadPage, loadPR, next, PAGE, pages, rows, text, type Row } from "../../lib/pr";
+import { fileAt, loadPage, loadPR, loadPRs, needsPick, next, PAGE, pages, rows, text, type Row } from "../../lib/pr";
 import { at, useRows } from "../../lib/virtual";
 import "../files/explorer.css";
 import "./pr.css";
@@ -52,18 +52,29 @@ export default function PRViewer({ id, dir, at: back, sha, back: from, onClose }
   const [query, setQuery] = useState("");
   const [note, setNote] = useState("");
   const [tick, setTick] = useState(0);
+  const [number, setNumber] = useState(0);
+  const [pick, setPick] = useState<PRList | "loading" | null>(null);
+  const picked = useRef(false);
   const diffs = useRef<Record<number, PRFileDiff>>({}), asked = useRef(new Set<number>()), key = useRef("");
   const scroller = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), find = useRef<HTMLInputElement>(null);
   const checked = (useLive().store.changes?.[id] as { checked?: string } | undefined)?.checked;
 
   const one = (x: CommitDetail): PRView => (setD(x), { branch: "", head: x.sha, base: "", base_sha: x.sha, ahead: 0, behind: 0, commits: [], files: x.files, checked: "" });
   const load = (refresh = false) =>
-    (sha ? loadCommit(id, sha).then(one) : loadPR(id, commit, refresh)).then((nv) => {
+    (sha ? loadCommit(id, sha).then(one) : loadPR(id, commit, refresh, number)).then((nv) => {
       const k = nv.base_sha + nv.head + commit + nv.files.length;
       if (k !== key.current) { key.current = k; diffs.current = {}; asked.current = new Set(); }
       setErr(""); setV(nv); setTick((n) => n + 1);
+      if (!sha && !picked.current && needsPick(nv, number)) openPick();
     }, (e) => setErr(String((e as Error).message ?? e)));
-  useEffect(() => { load(); }, [id, commit, checked]);
+  useEffect(() => { load(); }, [id, commit, checked, number]);
+  // openPick shows the repo's PRs over the diff; choosing one reviews it (fetched read-only).
+  function openPick() {
+    picked.current = true;
+    setPick("loading");
+    loadPRs(id).then(setPick, (e) => setPick({ prs: [], github: "Can't list PRs: " + String((e as Error).message ?? e) }));
+  }
+  const choose = (n: number) => { setPick(null); setCommit(""); setCur(0); setV(null); setNumber(n); };
 
   const rs = useMemo(() => (v ? rows(v, diffs.current, splitOn) : []), [v, splitOn, tick]);
   const virt = useRows({ count: rs.length, scroller, list, estimate: (i) => (rs[i]?.k === "thread" ? 64 : rs[i]?.k === "file" ? 32 : 20), overscan: 40 });
@@ -229,10 +240,26 @@ export default function PRViewer({ id, dir, at: back, sha, back: from, onClose }
             onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void search(e.shiftKey ? -1 : 1, true); } else if (e.key === "Escape") { e.stopPropagation(); (e.target as HTMLInputElement).blur(); } }} />
           <button type="button" class="fx-btn" aria-pressed={splitOn} onClick={() => setSplit(!splitOn)}>{splitOn ? "Unified" : "Split"}</button>
+          {!sha && <button type="button" class="fx-btn" aria-pressed={pick !== null} onClick={() => (pick ? setPick(null) : openPick())}>PRs</button>}
           {!sha && <button type="button" class="fx-btn" onClick={() => load(true)}>Refresh</button>}
         </span>
       </div>
-      <div class="fx pr">
+      {pick !== null && (
+        <section class="pr-pick" aria-label="Pick a PR">
+          <p class="pr-head">Pick a PR to review · open first, then recently merged</p>
+          {pick === "loading" && <p class="t3 fx-pad">Reading the repo's PRs…</p>}
+          {pick !== "loading" && pick.prs.length === 0 && <p class="t3 fx-pad">{pick.github || "No open or recently merged PRs."}</p>}
+          {pick !== "loading" && pick.prs.map((p) => (
+            <button type="button" class={"fx-row pr-pick-row" + (p.number === number ? " on" : "")} onClick={() => choose(p.number)} title={p.head + " → " + p.base}>
+              <span class="mono">#{p.number}</span><span class="fx-name">{p.title}</span>
+              <span class="t3 mono">{p.head} → {p.base}</span>
+              <span class={"pr-state s-" + (p.draft ? "draft" : p.state.toLowerCase())}>{p.draft ? "draft" : p.state.toLowerCase()}</span>
+              <span class="t3">{p.author}</span>
+            </button>
+          ))}
+        </section>
+      )}
+      <div class="fx pr" hidden={pick !== null}>
         <nav class="fx-tree" aria-label="Files, commits and checks">
           <p class="pr-head">Files {v?.files.length ?? ""}</p>
           {v?.files.map((f, i) => (

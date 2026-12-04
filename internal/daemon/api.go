@@ -50,6 +50,8 @@ type (
 	PRView            = api.PRView
 	PRFileDiff        = api.PRFileDiff
 	PRDiffPage        = api.PRDiffPage
+	PRSummary         = api.PRSummary
+	PRList            = api.PRList
 	CommitRow         = api.CommitRow
 	CommitLog         = api.CommitLog
 	CommitRefs        = api.CommitRefs

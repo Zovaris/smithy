@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 // FileEntry is one child of a listed folder.
@@ -73,7 +74,15 @@ type FileSearch struct {
 	Notice    string    `json:"notice,omitempty"` // why the search stopped short (timed out, failed)
 }
 
+// Folder is the session id that makes the files and PR calls read dir itself, for a client with
+// no session yet: the daemon serves it as /v1/sessions/-/...?dir=.
+func Folder(dir string) string { return "-" + dir }
+
 func filesPath(session, sub string, q url.Values) string {
+	if d, ok := strings.CutPrefix(session, "-"); ok {
+		q.Set("dir", d)
+		session = "-"
+	}
 	return "/v1/sessions/" + url.PathEscape(session) + "/" + sub + "?" + q.Encode()
 }
 

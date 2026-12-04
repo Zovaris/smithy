@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { CHUNK, diffClass, mark, missing, rows, split } from "./files";
+import { CHUNK, diffClass, isMd, mark, missing, rows, split } from "./files";
 
 describe("files", () => {
+  it("opens markdown files rendered", () => {
+    expect(["README.md", "a/b.MARKDOWN", "x.go", "md", "notes.mdx"].map(isMd)).toEqual([true, true, false, false, false]);
+  });
   it("flattens only open folders", () => {
     const kids = { "": [{ name: "a", dir: true }, { name: "b.go" }], a: [{ name: "c", dir: true }], "a/c": [{ name: "d.go" }] };
     expect(rows(kids, new Set()).map((r) => r.path)).toEqual(["a", "b.go"]);

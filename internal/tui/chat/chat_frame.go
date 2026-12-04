@@ -407,6 +407,15 @@ func groupName(g string) string {
 // The last row, the footer's key hints, stays uncovered: a box taller than the room above it
 // loses rows from its body, never its own hints row, and the shade is left out when it would land
 // on the footer.
+// boxOrigin is where overBox puts a box of bh rows (after trimming to the room) and bw cells on a
+// screen of sh rows and w cells; mouse handlers use it to map a click into the box.
+func boxOrigin(sh, bh, bw, w int) (int, int) {
+	if room := sh - 2; room >= 2 && bh > room {
+		bh = room
+	}
+	return (w - bw) / 2, max(min(sh*120/800, sh-bh-1), 1)
+}
+
 func (m chatView) overBox(screen []string, box []string, w int) []string {
 	if room := len(screen) - 2; room >= 2 && len(box) > room {
 		box = append(append([]string(nil), box[:room-1]...), box[len(box)-1])
@@ -423,7 +432,7 @@ func (m chatView) overBox(screen []string, box []string, w int) []string {
 	if len(box) > 0 {
 		bw = ansi.StringWidth(box[0])
 	}
-	x, y := (w-bw)/2, max(min(len(screen)*120/800, len(screen)-len(box)-1), 1)
+	x, y := boxOrigin(len(screen), len(box), bw, w)
 	sh := t.Shade()
 	for i, b := range box {
 		if y+i >= len(out) {

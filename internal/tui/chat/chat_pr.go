@@ -49,6 +49,10 @@ type prState struct {
 	pending  int // a search waiting for every file's diff: its step
 	pendHere bool
 	back     chatOverlay       // where esc goes back to (/plans opened it)
+	number   int               // a PR picked by number, 0 for the folder's branch
+	pick     *prPick           // the PR picker, over the view
+	picked   bool              // the picker opened once already: no PR does not open it again
+	gx, gy   int               // where the box was drawn, for the mouse
 	fixed    *api.CommitDetail // /commits opened one commit: its message on top, no branch or PR
 }
 
@@ -84,6 +88,7 @@ type prItem struct {
 type (
 	prViewMsg struct {
 		session, commit string
+		number          int
 		view            api.PRView
 		err             error
 	}
@@ -95,21 +100,18 @@ type (
 )
 
 func (m chatView) openPR() (tea.Model, tea.Cmd) {
-	if m.current == "" {
-		m.system("open a session first to see its branch and PR")
-		return m, nil
-	}
+	id := m.viewRoot()
 	a, ok := m.cfg.(prAPI)
 	if !ok {
 		m.system("/pr needs a daemon this chat can reach")
 		return m, nil
 	}
-	if m.prv == nil || m.prv.session != m.current || m.prv.fixed != nil {
-		m.prv = &prState{session: m.current, diffs: map[int]*api.PRFileDiff{}, asked: map[int]bool{}}
+	if m.prv == nil || m.prv.session != id || m.prv.number != 0 || m.prv.fixed != nil {
+		m.prv = &prState{session: id, diffs: map[int]*api.PRFileDiff{}, asked: map[int]bool{}}
 	}
 	m.overlay = overlayPR
-	m.prv.loading, m.prv.back = true, overlayNone
-	return m, prFetch(a, m.current, m.prv.commit, false)
+	m.prv.loading, m.prv.back, m.prv.picked, m.prv.pick = true, overlayNone, false, nil
+	return m, prFetch(a, id, 0, m.prv.commit, false)
 }
 
 // openPRByURL is the jump into /pr from a PR link (a plan's task): the session whose branch
@@ -132,12 +134,19 @@ func (m chatView) openPRByURL(u string, back chatOverlay) (tea.Model, tea.Cmd) {
 	return m, m.openLink(u)
 }
 
-func prFetch(a prAPI, id, commit string, refresh bool) tea.Cmd {
+// prFetch reads the view: the folder's branch, or PR number of its repo when number > 0.
+func prFetch(a prAPI, id string, number int, commit string, refresh bool) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
-		v, err := a.PR(ctx, id, commit, refresh)
-		return prViewMsg{session: id, commit: commit, view: v, err: err}
+		var v api.PRView
+		var err error
+		if pa, ok := a.(prPickAPI); ok && number > 0 {
+			v, err = pa.PROf(ctx, id, number, commit, refresh)
+		} else {
+			v, err = a.PR(ctx, id, commit, refresh)
+		}
+		return prViewMsg{session: id, number: number, commit: commit, view: v, err: err}
 	}
 }
 
@@ -159,7 +168,7 @@ func (m chatView) prUpdate(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	}
 	switch msg := msg.(type) {
 	case prViewMsg:
-		if msg.session != p.session || msg.commit != p.commit {
+		if msg.session != p.session || msg.commit != p.commit || msg.number != p.number {
 			return m, nil, true
 		}
 		p.loading = false
@@ -174,6 +183,10 @@ func (m chatView) prUpdate(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			p.key, p.diffs, p.asked = key, map[int]*api.PRFileDiff{}, map[int]bool{}
 		}
 		p.rv++
+		if v.PR == nil && p.number == 0 && !p.picked && v.Notice == "" && v.GitHub == "" {
+			m.ver++
+			return m, tea.Batch(m.openPick(), m.prNeed()), true
+		}
 	case prDiffMsg:
 		if msg.session != p.session || msg.key != p.key {
 			return m, nil, true
@@ -207,7 +220,7 @@ func (m chatView) prPoll() tea.Cmd {
 		return nil
 	}
 	p.stale, p.loading = false, true
-	return prFetch(a, p.session, p.commit, false)
+	return prFetch(a, p.session, p.number, p.commit, false)
 }
 
 // prNeed asks for the diff pages of the files around the cursor that are not loaded.
@@ -478,6 +491,14 @@ func (m chatView) prKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
 	m.ver++
 	p.note = ""
+	if p.pick != nil {
+		return m.pickKey(k)
+	}
+	if k == "p" && !p.finding {
+		if _, ok := m.cfg.(prPickAPI); ok {
+			return m, m.openPick()
+		}
+	}
 	if p.finding {
 		switch k {
 		case "esc":
@@ -536,7 +557,7 @@ func (m chatView) prKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "r":
 		p.loading = true
-		return m, prFetch(a, p.session, p.commit, true)
+		return m, prFetch(a, p.session, p.number, p.commit, true)
 	case "t":
 		p.resolved = !p.resolved
 		return m, nil
@@ -576,7 +597,7 @@ func (m chatView) prKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				p.commit, p.cur, p.top, p.loading = c, 0, 0, true
-				return m, prFetch(a, p.session, c, false)
+				return m, prFetch(a, p.session, p.number, c, false)
 			case "check":
 				if u := p.view.PR.Checks[it.index].URL; u != "" {
 					return m, m.openLink(u)
@@ -730,14 +751,23 @@ func (m chatView) prBox(screen []string, w, h int) []string {
 		}
 	}
 	out := []string{fill(on(t.Accent), bw, spread(t.Fg(t.Surface).Bold(true).Render(title), t.Fg(t.Surface).Render("read-only  esc  "), bw))}
-	out = append(out, row(" "+ansi.Truncate(m.prStatus(), bw-2, "…")))
-	left := m.prList(tw, body)
-	right := m.prPane(pw, body)
-	sep := t.Fg(t.Border).Render("│")
-	for i := range body {
-		out = append(out, row(fill(on(t.Raised), tw, left[i])+sep+fill(on(t.Raised), pw, right[i])))
+	if p.pick != nil {
+		out = append(out, row(" "+t.Fg(t.Strong).Bold(true).Render("Pick a PR to review")+t.Fg(t.Muted).Render("  open first, then recently merged")))
+		for _, l := range m.pickRows(bw, body) {
+			out = append(out, row(l))
+		}
+		out = append(out, row(""), row("  "+keyHints(t, "j/k", "move", "enter", "review", "click", "review", "r", "reload", "esc", "back")))
+	} else {
+		out = append(out, row(" "+ansi.Truncate(m.prStatus(), bw-2, "…")))
+		left := m.prList(tw, body)
+		right := m.prPane(pw, body)
+		sep := t.Fg(t.Border).Render("│")
+		for i := range body {
+			out = append(out, row(fill(on(t.Raised), tw, left[i])+sep+fill(on(t.Raised), pw, right[i])))
+		}
+		out = append(out, row(""), row("  "+m.prHint()))
 	}
-	out = append(out, row(""), row("  "+m.prHint()))
+	p.gx, p.gy = boxOrigin(len(screen), len(out), bw, w)
 	return m.overBox(screen, out, w)
 }
 
@@ -841,7 +871,7 @@ func (m chatView) prHint() string {
 	case p.fixed != nil:
 		return keyHints(t, "j/k", "scroll", "{ }", "file", "[ ]", "hunk", "/ n", "search", "s", "split", "p", "pr", "o", "open file", "tab", "files", "esc", "back")
 	}
-	return keyHints(t, "j/k", "scroll", "{ }", "file", "[ ]", "hunk", "/ n", "search", "s", "split", "t", "resolved", "c", "commits", "o", "open file", "tab", "list", "esc", "close")
+	return keyHints(t, "j/k", "scroll", "{ }", "file", "[ ]", "hunk", "/ n", "search", "s", "split", "t", "resolved", "c", "commits", "o", "open file", "p", "PRs", "tab", "list", "esc", "close")
 }
 
 func (m chatView) prList(w, h int) []string {

@@ -70,9 +70,10 @@ func TestNewSessionAsksWhichProject(t *testing.T) {
 			t.Errorf("modal lacks %q:\n%s", s, out)
 		}
 	}
-	if r := m.projRows(); r[m.proj.sel].dir != "/w/alpha" {
-		t.Errorf("default preselected, got %+v", r[m.proj.sel])
+	if r := m.projRows(); r[m.proj.sel].dir != "/w/here" {
+		t.Errorf("the chat's own folder is preselected over the daemon default, got %+v", r[m.proj.sel])
 	}
+	m = cpress(m, ckey("down"))
 	m = cpress(m, ckey("down"))
 	m = cpress(m, ckey("enter"))
 	if len(f.dirs) != 1 || f.dirs[0] != "/w/beta" || f.started[0] != "hello" || m.overlay != overlayNone || m.current != "s-1" {

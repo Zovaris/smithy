@@ -578,7 +578,27 @@ func (m *chatView) release() {
 }
 
 func (m chatView) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend(), m.startStats())
+	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend(), m.startStats(), m.registerFolder())
+}
+
+// folderAPI registers the chat's folder with a daemon on this machine, so /files, /pr and
+// /commits can read it before a session starts.
+type folderAPI interface {
+	RegisterFolder(ctx context.Context, dir string) error
+}
+
+func (m chatView) registerFolder() tea.Cmd {
+	a, ok := m.cfg.(folderAPI)
+	if !ok || m.dir == "" {
+		return nil
+	}
+	dir := m.dir
+	return func() tea.Msg {
+		ctx, cancel := daemonCtx()
+		defer cancel()
+		_ = a.RegisterFolder(ctx, dir)
+		return nil
+	}
 }
 
 func (m chatView) wait() tea.Cmd {
@@ -730,7 +750,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case budgetMsg:
 		m.budget = &msg.b
 		return m, nil
-	case filesListMsg, filesMarksMsg, fileWinMsg, fileDiffMsg, filesFindMsg, filesSearchMsg:
+	case prListMsg:
+		return m.pickUpdate(msg)
+	case filesListMsg, filesMarksMsg, fileWinMsg, fileDiffMsg, filesFindMsg, filesSearchMsg, fileMDMsg:
 		n, c, _ := m.filesUpdate(msg)
 		return n, c
 	case prViewMsg, prDiffMsg:
@@ -839,6 +861,15 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseClickMsg:
 		return m.click(msg)
 	case tea.MouseWheelMsg:
+		if m.overlay == overlayPlans {
+			return m.plansWheel(msg)
+		}
+		if m.overlay == overlayPR {
+			return m.prWheel(msg)
+		}
+		if m.overlay == overlayFiles {
+			return m.filesWheel(msg)
+		}
 		if m.overlay == overlayCommits {
 			return m.commitsWheel(msg)
 		}
