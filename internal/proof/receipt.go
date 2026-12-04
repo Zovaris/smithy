@@ -29,7 +29,9 @@ const receiptUsage = `usage:
   smithy receipt run [--claim "<claim>"] -- <command> [args...]
       runs the command in the repo root, streams its output and records a receipt:
       claim, command, exit code, output digest, commit, dirty tree, duration, platform.
-      Exits with the command's exit code; 127 when the command can't start (nothing recorded);
+      Exits with the command's exit code; 1 when it exited 0 but its test runner said no test
+      ran (go, pytest, jest, vitest, cargo, unittest, mocha: recorded as "no tests ran", never a
+      pass); 127 when the command can't start (nothing recorded);
       128+signal when it was killed by a signal, or when smithy itself was interrupted (then
       nothing is recorded).
   smithy receipt list [--md] [--all] [--claim <c>]
@@ -56,6 +58,8 @@ type Receipt struct {
 	At       string   `json:"at"`
 	Millis   int64    `json:"ms"`
 	Platform string   `json:"platform"`
+	// NoTests: the command exited 0 but its test runner said it ran no test, so it proves nothing.
+	NoTests bool `json:"no_tests,omitempty"`
 	// sameCode: taken on an earlier commit, but only Markdown changed since.
 	sameCode bool
 	// redFirst: a failing repro on an earlier commit, the red half of red-then-green.
@@ -90,7 +94,7 @@ func CheckRed(root string, rs []Receipt, claim string) string {
 		if r.Exit != 0 && r.Dirty {
 			dirtyRed = true
 		}
-		if r.Exit == 0 && (r.Commit == sha || docsOnlySince(root, r.Commit, sha)) && !r.Dirty && !dirty {
+		if r.Exit == 0 && !r.NoTests && (r.Commit == sha || docsOnlySince(root, r.Commit, sha)) && !r.Dirty && !dirty {
 			green = true
 		}
 	}
@@ -129,7 +133,8 @@ func Run(root, claim string, argv []string, out io.Writer) (Receipt, error) {
 	}
 	cmd.Dir = root
 	h := sha256.New()
-	w := io.MultiWriter(out, h)
+	tc := &testCount{}
+	w := io.MultiWriter(out, h, tc)
 	cmd.Stdout, cmd.Stderr = w, w
 	ownGroup(cmd)
 	sigs := make(chan os.Signal, 1)
@@ -177,6 +182,7 @@ wait:
 		Digest: hex.EncodeToString(h.Sum(nil))[:16], Commit: sha, Dirty: dirty,
 		At: start.UTC().Format(time.RFC3339), Millis: time.Since(start).Milliseconds(),
 		Platform: runtime.GOOS + "/" + runtime.GOARCH,
+		NoTests:  exit == 0 && tc.empty(),
 	}, nil
 }
 
@@ -262,6 +268,8 @@ func Markdown(rs []Receipt, head string, dirtyNow bool) string {
 // or "stale" (another commit). dirtyNow is whether the working tree has uncommitted changes.
 func (r Receipt) State(head string, dirtyNow bool) string {
 	switch {
+	case r.NoTests:
+		return "no tests ran"
 	case r.redFirst:
 		return "red before fix"
 	case r.holdout && r.Exit != 0:
@@ -400,6 +408,10 @@ func ReceiptMain(args []string) int {
 		state := "fresh"
 		if r.Dirty {
 			state = "dirty tree: commit, then run it again for a fresh receipt (a failing run with uncommitted changes doesn't count as a repro)"
+		}
+		if r.NoTests {
+			fmt.Fprintf(os.Stderr, "receipt: %q exit 0 at %s but no tests ran: an empty run proves nothing (exit 1); check the test command and its filters\n", r.Claim, short(r.Commit))
+			return 1
 		}
 		fmt.Fprintf(os.Stderr, "receipt: %q exit %d at %s (%s)\n", r.Claim, r.Exit, short(r.Commit), state)
 		return r.Exit
