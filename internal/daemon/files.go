@@ -317,7 +317,16 @@ func countLines(r io.Reader) int {
 
 // gitOut runs a read-only git command in dir, keeping at most MaxDiff bytes.
 func gitOut(dir string, args ...string) (string, bool, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	return gitOutCtx(context.Background(), dir, args...)
+}
+
+// gitTimeout caps one read-only git run; a var so tests can shorten it.
+var gitTimeout = 20 * time.Second
+
+// gitOutCtx is gitOut stopped when ctx ends (a request the client gave up on) or after
+// gitTimeout.
+func gitOutCtx(ctx context.Context, dir string, args ...string) (string, bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
 	c := exec.CommandContext(ctx, "git", append([]string{"--no-pager", "-c", "core.quotepath=off"}, args...)...) // #nosec G204 -- fixed git subcommands; paths go after -- as :(literal) pathspecs
 	c.Dir = dir

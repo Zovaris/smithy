@@ -21,6 +21,48 @@ export type BtwTurn = {
   answer: string;
 };
 
+export type CommitDetail = {
+  sha: string;
+  short: string;
+  parents: string[];
+  subject: string;
+  body: string;
+  author: string;
+  email: string;
+  date: string;
+  refs: string[];
+  files: PRFile[];
+  pr?: number;
+  pr_url?: string;
+  session_pr?: boolean;
+};
+
+export type CommitLog = {
+  ref: string;
+  skip: number;
+  more: boolean;
+  notice?: string;
+  commits: CommitRow[];
+};
+
+export type CommitRefs = {
+  head: string;
+  local: string[];
+  remote: string[];
+  tags: string[];
+};
+
+export type CommitRow = {
+  sha: string;
+  short: string;
+  parents: string[];
+  subject: string;
+  author: string;
+  date: string;
+  refs: string[];
+  graph: string;
+};
+
 export type Decision = {
   id: string;
   question: string;
