@@ -136,6 +136,7 @@ func TestCycleSkipsGitHubOutsideRepo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(sv.flushes.Wait)
 	sv.Cycle()
 	if polled {
 		t.Error("github polled outside a git repository")
