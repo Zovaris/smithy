@@ -29,6 +29,12 @@ type (
 	SessionLinks      = api.SessionLinks
 	SessionChanges    = api.SessionChanges
 	ChangePR          = api.ChangePR
+	FileEntry         = api.FileEntry
+	FileList          = api.FileList
+	FileWindow        = api.FileWindow
+	FileMarks         = api.FileMarks
+	FileDiff          = api.FileDiff
+	FileFind          = api.FileFind
 	SessionList       = api.SessionList
 	SettingRow        = api.SettingRow
 	Settings          = api.Settings
