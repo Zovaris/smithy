@@ -28,7 +28,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 - Custom API providers: any service that speaks the OpenAI or Anthropic API becomes an API agent of its own (`api:<name>/<model>`), next to the built-in ones in Settings → Agents and the TUI picker, and usable in model roles and fallback chains. Add, edit and remove one on the web, and Test connection lists its models without spending a token. See [docs/model-roles.md](docs/model-roles.md#custom-providers).
 - Stats moved into the harness: `/stats` in the TUI (and `smithy stats`, which now opens it) and the Stats page on the web show Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System and History in the harness's own look. The separate stats dashboard is gone; its actions (accept or reject a decision, pause intake, edit settings) live in Decisions, `smithy auto` and Settings.
-- Markdown in the TUI (plan specs in the Plans reader, task files on the chat's board) is drawn in your theme's colours, light or dark, instead of a stock style. Without the `smithy-md` helper it still shows as plain text.
+- Markdown in the TUI (task files on the chat's board; plan views will use the same `kit.Markdown` via TK-149) is drawn in your theme's colours, light or dark, instead of a stock style. Without the `smithy-md` helper it still shows as plain text.
 - `smithy config set daemon.socket true` makes the background daemon also listen on a Unix socket (`~/.smithy/daemon.sock`, owner-only); the TUI on this machine connects through it and falls back to the port. Off by default, skipped on Windows.
 
 ### Fixed
@@ -36,7 +36,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - Web and TUI chat sessions and `/btw` on an API agent now follow the role's fallback chain: a rejected key, no credit, a lasting rate limit or no stored key moves the turn to the next entry, and the session shows the agent and model that answered.
 - Each release has one download per platform (`smithy-<os>-<arch>.tar.gz`, a compressed `.zip` on Windows) holding smithy and its helpers, instead of about 20 loose files; install and `smithy update` fetch and check that one archive.
 - A repo's `.smithy/config.json` can no longer point your stored keys at another host: every `provider.*` setting (a claude CLI gateway's url and harness too), `decide.url` and every `*.key_env` are read from your own settings only; a repo's copy is ignored with a warning and `smithy config set --repo` refuses them.
-- The smithy binary is smaller: markdown in the TUI Plans reader is now drawn by a small `smithy-md` helper that installs and updates next to smithy. Without it the reader shows plain markdown.
+- The smithy binary is smaller: markdown in the TUI is now drawn by a small `smithy-md` helper that installs and updates next to smithy. Without it markdown shows as plain text.
 - An idle daemon does almost no work: it no longer rereads every session's folder, re-encodes live events or wakes every second to check for answers.
 - The TUI chat draws as fast with 10,000 sessions as with 1,000, and the daemon lists sessions in a few milliseconds instead of tens.
 - The web app stays smooth with long chats and many sessions: the chat and the sidebar's session list draw only the rows on screen once they pass 150.
