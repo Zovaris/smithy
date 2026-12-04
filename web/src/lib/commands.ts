@@ -7,7 +7,6 @@ export type Cmd = { name: string; hint: string; kind: "action" | "skill"; fill?:
 const HINTS: Record<string, string> = {
   new: "new session",
   sessions: "agents and sessions",
-  projects: "switch, add or remove a project",
   agent: "default agent",
   stop: "stop the turn",
   model: "session model",
@@ -48,6 +47,7 @@ const HINTS: Record<string, string> = {
   files: "session folder, read-only",
   pr: "branch and PR, read-only",
   commits: "git history, read-only",
+  projects: "switch, add or remove a project",
   prompt: "system prompt file",
   sidebar: "side panel: changes and links",
   links: "PRs and issues",
