@@ -578,7 +578,27 @@ func (m *chatView) release() {
 }
 
 func (m chatView) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend(), m.startStats())
+	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend(), m.startStats(), m.registerFolder())
+}
+
+// folderAPI registers the chat's folder with a daemon on this machine, so /files, /pr and
+// /commits can read it before a session starts.
+type folderAPI interface {
+	RegisterFolder(ctx context.Context, dir string) error
+}
+
+func (m chatView) registerFolder() tea.Cmd {
+	a, ok := m.cfg.(folderAPI)
+	if !ok || m.dir == "" {
+		return nil
+	}
+	dir := m.dir
+	return func() tea.Msg {
+		ctx, cancel := daemonCtx()
+		defer cancel()
+		_ = a.RegisterFolder(ctx, dir)
+		return nil
+	}
 }
 
 func (m chatView) wait() tea.Cmd {

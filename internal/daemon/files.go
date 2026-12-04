@@ -4,9 +4,12 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
+	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -45,6 +48,7 @@ const (
 
 func (sv *Server) filesRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/sessions/{id}/files", sv.listFiles)
+	mux.HandleFunc("POST /v1/folders", sv.registerFolder)
 	mux.HandleFunc("GET /v1/sessions/{id}/file", sv.readFile)
 	mux.HandleFunc("GET /v1/sessions/{id}/files/marks", sv.fileMarks)
 	mux.HandleFunc("GET /v1/sessions/{id}/files/diff", sv.fileDiff)
@@ -52,21 +56,101 @@ func (sv *Server) filesRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/sessions/{id}/files/search", sv.searchFiles)
 }
 
-// sessionDir is the folder a files or PR request reads: the session's, or for the id "-" (no
-// session yet) the client's folder in ?dir=, which must be a clean absolute path to an existing
-// directory other than the filesystem root.
-func (sv *Server) sessionDir(r *http.Request) (string, bool) {
+// errUnknownFolder refuses a ?dir= the daemon does not know (403).
+var errUnknownFolder = errors.New("this folder is not a session's folder or a known project (open a session there, or add it as a project)")
+
+// sessionDir is the folder a files, PR or commits request reads: the session's, or for the id "-"
+// (no session yet) the client's folder in ?dir=. That folder must be a clean absolute path to an
+// existing directory that is, after symlinks, a session's folder, a saved project, a folder this
+// machine's TUI registered (POST /v1/folders), or inside one of them; any other is errUnknownFolder.
+func (sv *Server) sessionDir(r *http.Request) (string, error) {
 	id := r.PathValue("id")
 	if id == "-" {
-		return folderDir(r.URL.Query().Get("dir"))
+		d, ok := folderDir(r.URL.Query().Get("dir"))
+		if !ok || !sv.knownFolder(d) {
+			return "", errUnknownFolder
+		}
+		return d, nil
 	}
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	l := sv.sessions[id]
 	if l == nil {
-		return "", false
+		return "", errNoSession
 	}
-	return l.s.Dir, true
+	return l.s.Dir, nil
+}
+
+// knownFolder reports whether real (symlinks resolved) is a known folder or inside one.
+func (sv *Server) knownFolder(real string) bool {
+	var roots []string
+	sv.mu.Lock()
+	for _, l := range sv.sessions {
+		roots = append(roots, l.s.Dir)
+	}
+	for d := range sv.folders {
+		roots = append(roots, d)
+	}
+	sv.mu.Unlock()
+	for _, p := range Projects().Projects {
+		roots = append(roots, p.Dir)
+	}
+	for _, root := range roots {
+		if root == "" {
+			continue
+		}
+		if rr, err := filepath.EvalSymlinks(root); err == nil {
+			root = rr
+		}
+		if rel, err := filepath.Rel(root, real); err == nil && (rel == "." || filepath.IsLocal(rel)) {
+			return true
+		}
+	}
+	return false
+}
+
+// fromThisMachine reports a request from this machine: a loopback Host (not a tailnet name a proxy
+// forwards) over a loopback or Unix socket connection.
+func fromThisMachine(r *http.Request) bool {
+	if loopback, _ := hostKind(r); !loopback {
+		return false
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr == "" || r.RemoteAddr == "@"
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// registerFolder is POST /v1/folders {"dir"}: a TUI on this machine names the folder it runs in,
+// so /files, /pr and /commits can read it before any session starts. Remote clients get 403.
+// The set lives in memory and is logged.
+func (sv *Server) registerFolder(w http.ResponseWriter, r *http.Request) {
+	if !fromThisMachine(r) {
+		writeJSON(w, 403, map[string]string{"error": "only a client on this machine can register its folder"})
+		return
+	}
+	var req struct {
+		Dir string `json:"dir"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&req); err != nil {
+		writeJSON(w, 400, map[string]string{"error": "want {\"dir\": \"/abs/path\"}"})
+		return
+	}
+	d, ok := folderDir(req.Dir)
+	if !ok {
+		writeJSON(w, 400, map[string]string{"error": "dir must be a clean absolute path to a folder other than /"})
+		return
+	}
+	sv.mu.Lock()
+	if sv.folders == nil {
+		sv.folders = map[string]bool{}
+	}
+	sv.folders[d] = true
+	sv.mu.Unlock()
+	log.Printf("smithy daemon: registered folder %s for a local client", d)
+	writeJSON(w, 200, map[string]string{"dir": d})
 }
 
 func folderDir(d string) (string, bool) {
@@ -100,9 +184,9 @@ func localPath(p string) (string, error) {
 // openRoot is the session's folder as an os.Root and the request's path inside it; it answers
 // the request itself (404 or 400) and returns ok false on failure.
 func (sv *Server) openRoot(w http.ResponseWriter, r *http.Request) (*os.Root, string, string, bool) {
-	dir, ok := sv.sessionDir(r)
-	if !ok {
-		sessionErr(w, errNoSession)
+	dir, derr := sv.sessionDir(r)
+	if derr != nil {
+		sessionErr(w, derr)
 		return nil, "", "", false
 	}
 	rel, err := localPath(r.URL.Query().Get("path"))
@@ -360,9 +444,9 @@ func gitOutCtx(ctx context.Context, dir string, args ...string) (string, bool, e
 }
 
 func (sv *Server) fileMarks(w http.ResponseWriter, r *http.Request) {
-	dir, ok := sv.sessionDir(r)
-	if !ok {
-		sessionErr(w, errNoSession)
+	dir, derr := sv.sessionDir(r)
+	if derr != nil {
+		sessionErr(w, derr)
 		return
 	}
 	writeJSON(w, 200, FileMarks{Marks: gitMarks(dir)})
@@ -535,9 +619,9 @@ func fuzzy(p, q string) int {
 }
 
 func (sv *Server) findFiles(w http.ResponseWriter, r *http.Request) {
-	dir, ok := sv.sessionDir(r)
-	if !ok {
-		sessionErr(w, errNoSession)
+	dir, derr := sv.sessionDir(r)
+	if derr != nil {
+		sessionErr(w, derr)
 		return
 	}
 	q := strings.ToLower(strings.ReplaceAll(r.URL.Query().Get("q"), " ", ""))
@@ -568,9 +652,9 @@ var searchTimeout = 20 * time.Second
 // (else git ls-files or a walk): literal text, case-insensitive unless q has a capital, and
 // never a sensitive file's lines unless files.show_sensitive is true.
 func (sv *Server) searchFiles(w http.ResponseWriter, r *http.Request) {
-	dir, ok := sv.sessionDir(r)
-	if !ok {
-		sessionErr(w, errNoSession)
+	dir, derr := sv.sessionDir(r)
+	if derr != nil {
+		sessionErr(w, derr)
 		return
 	}
 	q := r.URL.Query().Get("q")

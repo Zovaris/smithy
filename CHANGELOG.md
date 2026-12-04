@@ -52,6 +52,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Details
 
+- Folder reads are limited to known folders: session id `-` with `?dir=` serves only a session's folder, a saved project, a folder a local TUI registered, or a subfolder of one (after symlinks); anything else is 403 `errUnknownFolder`. `POST /v1/folders` registers the TUI's folder in memory and logs it; it answers 403 unless the Host is loopback and the connection is loopback or the Unix socket, so a tailnet client cannot add folders. The TUI calls it on start (`registerFolder`).
 - `/commits` reads through `viewRoot()` too, and its daemon routes through `sessionDir(r)`, so with no session it shows the chat's folder.
 - TUI `/plans` mouse: `plansRows` is the box `plansBox` lays over the screen; `plansClick` maps a click on a table row to the plan or task and `plansWheel` sends three arrow keys a notch.
 - web `/pr` picker: a PRs button (32px) and `needsPick` open the list from `loadPRs`; a choice reloads with `prQuery`'s `number`.

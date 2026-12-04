@@ -92,6 +92,7 @@ type Server struct {
 	ServersFile string
 
 	mu         sync.Mutex
+	folders    map[string]bool // folders local TUIs registered (POST /v1/folders), under mu
 	decisions  map[string]*Decision
 	routed     map[string]bool
 	intakes    map[string]*intakePlan

@@ -17,6 +17,28 @@ type fakeFiles struct {
 	offset []int
 }
 
+type folderFiles struct {
+	fakeFiles
+	registered []string
+}
+
+func (f *folderFiles) RegisterFolder(_ context.Context, dir string) error {
+	f.registered = append(f.registered, dir)
+	return nil
+}
+
+func TestChatRegistersItsFolderOnStart(t *testing.T) {
+	t.Parallel()
+	m := layoutView(140)
+	m.dir = "/w/skills"
+	f := &folderFiles{}
+	m.cfg = f
+	_ = run(m, m.registerFolder())
+	if len(f.registered) != 1 || f.registered[0] != "/w/skills" {
+		t.Fatalf("the chat registers its folder: %v", f.registered)
+	}
+}
+
 func TestFilesWithoutSessionBrowseTheChatsFolder(t *testing.T) {
 	t.Parallel()
 	m := layoutView(140)

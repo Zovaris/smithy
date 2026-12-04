@@ -26,9 +26,9 @@ const (
 
 // prList is GET /v1/sessions/{id}/prs.
 func (sv *Server) prList(w http.ResponseWriter, r *http.Request) {
-	dir, ok := sv.sessionDir(r)
-	if !ok {
-		sessionErr(w, errNoSession)
+	dir, derr := sv.sessionDir(r)
+	if derr != nil {
+		sessionErr(w, derr)
 		return
 	}
 	fn := ghPRList
