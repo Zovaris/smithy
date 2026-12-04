@@ -188,6 +188,9 @@ func Load(dir string) []Task {
 	return load(dir)
 }
 
+// Read reads every task in a dir, in NN order, without remembering the dir.
+func Read(dir string) []Task { return load(dir) }
+
 func load(dir string) []Task {
 	entries, _ := os.ReadDir(dir)
 	var out []Task

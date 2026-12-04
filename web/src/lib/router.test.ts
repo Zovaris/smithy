@@ -8,6 +8,7 @@ describe("route", () => {
     expect(route("#/board")).toEqual({ name: "board" });
     expect(route("#/setup")).toEqual({ name: "setup" });
     expect(route("#/memory")).toEqual({ name: "memory" });
+    expect(route("#/plans/smithy/v029/02-tui.md")).toEqual({ name: "plans" });
     expect(route("#/new")).toEqual({ name: "new" });
   });
   it("keeps old session links working", () => {
@@ -43,14 +44,14 @@ describe("route", () => {
 describe("navigation", () => {
   it("groups the pages the way the TUI does: Work, Watch, Automate, Configure", () => {
     expect(GROUPS.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
-      ["Work", ["Sessions", "Decisions", "Board"]],
+      ["Work", ["Sessions", "Decisions", "Board", "Plans"]],
       ["Watch", ["Stats", "Usage", "Bench"]],
       ["Automate", ["Automations", "Memory"]],
       ["Configure", ["Settings"]],
     ]);
   });
-  it("numbers the items Alt+Shift+1 to 9 in that order", () => {
-    expect(NAV.map((n) => n.key)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+  it("numbers the items Alt+Shift+1 to 9, then 0, in that order", () => {
+    expect(NAV.map((n) => n.key)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]);
     expect(NAV[0].view).toEqual({ name: "sessions" });
   });
   it("points Automations at one constant", () => {

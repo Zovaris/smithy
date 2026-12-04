@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/internal/events"
+	"github.com/Zovaris/smithy/internal/tasks"
 	"github.com/Zovaris/smithy/internal/usage"
 )
 
@@ -86,5 +87,14 @@ func TestCountsByStage(t *testing.T) {
 	s.Batches[0].Items[5].Stage, s.Batches[0].Items[5].CI = "verify", "red"
 	if w, _, _, r, ci := Counts(s); w != 1 || r != 2 || ci != 2 {
 		t.Fatalf("counts %d %d %d: a PR with no CI yet is not ready", w, r, ci)
+	}
+}
+
+func TestPlanRowsCountTodoTasksWaitingOnABlocker(t *testing.T) {
+	ts := []tasks.Task{{File: "a/01-a.md", NN: "01", Status: "doing"}, {File: "a/02-b.md", NN: "02", Status: "todo", Blockers: []string{"01"}},
+		{File: "a/03-c.md", NN: "03", Status: "todo"}}
+	rs := planRows(Snapshot{Tasks: []TaskList{{Dir: "/p/smithy/v2", Total: 3, Counts: map[string]int{"doing": 1, "todo": 2}, Tasks: ts}}})
+	if got := strings.Join(rs[0].Cells, "|"); got != "v2|0/3|1|2|1" {
+		t.Fatalf("row %s", got)
 	}
 }

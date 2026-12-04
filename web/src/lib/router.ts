@@ -2,39 +2,29 @@ import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 
 // A view is what the center column shows: a session's conversation, the new-session page, or one
 // of the overview pages. Automations holds two tabs (lib/canonical).
-export type Page = "sessions" | "stats" | "usage" | "board" | "decisions" | "setup" | "bench" | "automations" | "memory";
+export type Page = "sessions" | "stats" | "usage" | "board" | "plans" | "decisions" | "setup" | "bench" | "automations" | "memory";
 export type View = { name: "session"; id: string } | { name: "new" } | { name: Page };
-
-// PAGES is every routed page and its title.
-export const PAGES: { id: Page; label: string }[] = [
-  { id: "sessions", label: "Sessions" },
-  { id: "decisions", label: "Decisions" },
-  { id: "board", label: "Board" },
-  { id: "stats", label: "Stats" },
-  { id: "usage", label: "Usage" },
-  { id: "bench", label: "Bench" },
-  { id: "automations", label: "Automations" },
-  { id: "memory", label: "Memory" },
-  { id: "setup", label: "Settings" },
-];
 
 // AUTOMATIONS is the page the Automations item opens (#/automations/<tab>).
 export const AUTOMATIONS: Page = "automations";
 
 // The navigation the web and the TUI share (docs/GLOSSARY.md): the same labels, order and groups;
-// key is the web's Alt+Shift+<key> jump (Alt+1 and Alt+2 focus the split panes).
-export type NavId = "sessions" | "decisions" | "board" | "stats" | "usage" | "bench" | "automations" | "memory" | "settings";
+// key is the web's Alt+Shift+<key> jump, 1 to 9 then 0 (Alt+1 and Alt+2 focus the split panes).
+export type NavId = "sessions" | "decisions" | "board" | "plans" | "stats" | "usage" | "bench" | "automations" | "memory" | "settings";
 export type NavItem = { id: NavId; label: string; view: View; key: string };
-const item = (id: NavId, label: string, view: View): Omit<NavItem, "key"> => ({ id, label, view });
+const item = (label: string, page: Page, id = page as NavId): Omit<NavItem, "key"> => ({ id, label, view: { name: page } });
 const groups: { label: string; items: Omit<NavItem, "key">[] }[] = [
-  { label: "Work", items: [item("sessions", "Sessions", { name: "sessions" }), item("decisions", "Decisions", { name: "decisions" }), item("board", "Board", { name: "board" })] },
-  { label: "Watch", items: [item("stats", "Stats", { name: "stats" }), item("usage", "Usage", { name: "usage" }), item("bench", "Bench", { name: "bench" })] },
-  { label: "Automate", items: [item("automations", "Automations", { name: AUTOMATIONS }), item("memory", "Memory", { name: "memory" })] },
-  { label: "Configure", items: [item("settings", "Settings", { name: "setup" })] },
+  { label: "Work", items: [item("Sessions", "sessions"), item("Decisions", "decisions"), item("Board", "board"), item("Plans", "plans")] },
+  { label: "Watch", items: [item("Stats", "stats"), item("Usage", "usage"), item("Bench", "bench")] },
+  { label: "Automate", items: [item("Automations", AUTOMATIONS), item("Memory", "memory")] },
+  { label: "Configure", items: [item("Settings", "setup", "settings")] },
 ];
 let n = 0;
-export const GROUPS: { label: string; items: NavItem[] }[] = groups.map((g) => ({ label: g.label, items: g.items.map((i) => ({ ...i, key: String(++n) })) }));
+export const GROUPS: { label: string; items: NavItem[] }[] = groups.map((g) => ({ label: g.label, items: g.items.map((i) => ({ ...i, key: String(++n % 10) })) }));
 export const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
+
+// PAGES is every routed page and its title: each navigation item's page.
+export const PAGES: { id: Page; label: string }[] = NAV.map((i) => ({ id: (i.view as { name: Page }).name, label: i.label }));
 
 // navActive says whether a nav item is the one the view belongs to: Sessions holds its list, a
 // session and New session.

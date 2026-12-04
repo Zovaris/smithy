@@ -1,0 +1,14 @@
+.md .md-h { margin: 6px 0 0; color: var(--t-text); font-weight: 600; line-height: 1.35; }
+.md .md-h1 { font-size: 16px; } .md .md-h2 { font-size: 14px; } .md .md-h3 { font-size: 13px; }
+.md .md-h4, .md .md-h5, .md .md-h6 { font-size: 13px; font-weight: 500; color: var(--t-text-2); }
+.md em { font-style: italic; }
+.md a { color: var(--t-text); text-decoration: underline; text-decoration-color: var(--t-text-3); text-underline-offset: 2px; }
+.md a:hover { text-decoration-color: var(--t-text); }
+.md blockquote { margin: 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--t-line-strong); color: var(--t-text-2); display: flex; flex-direction: column; gap: 8px; }
+.md hr { width: 100%; border: 0; border-top: 1px solid var(--t-line); margin: 4px 0; }
+.md .md-table { max-width: 100%; overflow-x: auto; }
+.md table { border-collapse: collapse; font-size: 13px; }
+.md th, .md td { border: 1px solid var(--t-line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.md th { background: var(--t-raised); font-weight: 600; }
+.md .md-task { list-style: none; margin-left: -20px; display: flex; gap: 8px; }
+.md .md-check { color: var(--t-text-3); }
