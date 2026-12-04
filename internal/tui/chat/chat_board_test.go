@@ -4,11 +4,14 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/Zovaris/smithy/internal/api"
+	"github.com/Zovaris/smithy/internal/tui/kit"
+	"github.com/charmbracelet/colorprofile"
 )
 
 type fakeBoard struct {
@@ -52,6 +55,31 @@ func boardFixture(t *testing.T) (*fakeBoard, string) {
 }
 
 func pressCode(code rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: code} }
+
+func TestTaskFileRendersThroughTheThemedHelper(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell fake")
+	}
+	_, f1 := boardFixture(t)
+	p := filepath.Join(t.TempDir(), "smithy-md")
+	if err := os.WriteFile(p, []byte("#!/bin/sh\necho RENDERED; echo \"$*\" | grep -o 'theme {\"dark\"'\n"), 0o755); err != nil { // #nosec G306 -- fake helper must be executable
+		t.Fatal(err)
+	}
+	t.Setenv("SMITHY_MD", p)
+	m := newChatTest(0)
+	m.width, m.height = 160, 48
+	m.th = kit.NamedTheme("steel", true, colorprofile.TrueColor, true)
+	card := api.TaskCard{File: f1, NN: "01", Title: "Schema"}
+	v, _ := m.openTaskFile(card)
+	if out := screen(v.(chatView)); !strings.Contains(out, "RENDERED") || !strings.Contains(out, `theme {"dark"`) {
+		t.Fatalf("the task file goes through smithy-md with the theme:\n%s", out)
+	}
+	t.Setenv("SMITHY_MD", "off")
+	v, _ = m.openTaskFile(card)
+	if out := screen(v.(chatView)); !strings.Contains(out, "the tables") {
+		t.Fatalf("without the helper the file shows as text:\n%s", out)
+	}
+}
 
 func TestBoardShowsColumnsDepsAndPRs(t *testing.T) {
 	t.Parallel()
