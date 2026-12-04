@@ -60,6 +60,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | Command | What it does |
 |---|---|
 | `/new` | start a new session; your next message opens it |
+| `/projects` | every project the daemon knows: switch (`enter`), add a folder, remove from the list (`x`) |
 | `/sessions`, `/agents` | agents and sessions: open, stop, see what waits on you (in the web, `/agents` opens the Usage page) |
 | `/agent [name]` | the agent new sessions start with |
 | `/model [name]` | the model of the open session, else new sessions |
@@ -105,8 +106,20 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 
 ## Projects
 
-A session runs in one project folder. `tab` lists the sessions of this folder; `a` shows every
-project. A new session asks which project it works in.
+The project is the folder smithy was opened in, resolved to its git root. The status bar names it;
+home, `/new` and `tab` list its sessions first, then the other projects' (`a` shows every project).
+A folder with no sessions yet works as is: the home says so and lists recent sessions elsewhere.
+
+`/projects` (the Projects page on the web, `#/projects`) lists every project the daemon knows: the
+pinned ones (added with a folder browser), folders a TUI on this machine opened, and the folders of
+sessions, with session counts and last activity. `enter` switches to one (new chats start there;
+`/files`, `/pr` and `/commits` follow), `x` removes one from the list (files are never touched;
+opening or adding it again brings it back). Opening a session from another project switches too.
+
+A folder that is no git repo but holds repos one level down (say `~/Codes`) is a parent project:
+its repos are listed under it, its sessions include theirs, `/files` shows the whole folder, and
+`/pr` and `/commits` first ask which repo (with its branch and changes). Without `.git`, `/files`
+shows no marks and `/pr` and `/commits` say the folder is not a git repository.
 
 ## Settings
 

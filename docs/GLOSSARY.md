@@ -42,6 +42,10 @@ alt+1 and alt+2 already focus the split panes. `smithy stats` keeps 1–9 and 0 
 ## Terms
 
 - **Session**: one conversation with one agent in one folder.
+- **Project**: the folder smithy is open in, resolved to its git root. The daemon owns the list
+  (`/projects`, the Projects page): pinned projects, folders a local TUI opened (recent, kept in
+  memory) and the folders of sessions. A folder holding repos is a **parent project**; its repos
+  nest under it.
 - **Decision**: a question or approval an agent or smithy waits on you for. The web's Decisions
   page and the TUI's `/decisions` and `smithy stats` Decisions view list the same ones.
 - **Agent**: a CLI (Claude Code, Codex, …) or an API model smithy can start a session with.

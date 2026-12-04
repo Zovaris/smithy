@@ -16,6 +16,8 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### New
 
+- One project model in the TUI and the web: the project is the folder smithy opened in (its git root), the status bar names it, and home, `/new` and the sessions list show its sessions first. `/projects` (the Projects page on the web) lists every project the daemon knows with session counts and last activity, and switches to one, adds a folder or removes one from the list without touching files. Opening `~/Codes` or any folder of repos lists the repos under it, and `/pr` and `/commits` there first ask which repo.
+
 - `/plans` in the TUI opens a plan or task with a click, and the wheel moves through the list or the open file.
 - `/pr` in the TUI and the web picks any PR of the repo: on a branch with no PR (main, say) it lists the open PRs and the recently merged ones, `p` opens that list from any PR, and `/pr 42` opens PR 42 directly. A picked PR is fetched read-only into smithy's own refs; your branches and files are never touched. The picker, the file, commit and check list and the diff also take mouse clicks and the wheel.
 - `/files` in the TUI works with the mouse: click a folder to open it, a file to open it, a tab to switch to it and its × to close it; the wheel scrolls the tree or the file under the pointer. Tabs are drawn as raised chips so they look clickable. The keys work as before.
@@ -51,6 +53,8 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - The smithy binary is smaller: markdown in the TUI is now drawn by a small `smithy-md` helper that installs and updates next to smithy. Without it markdown shows as plain text.
 
 ### Details
+
+- Projects: `GET /v1/projects` (and its POST and DELETE answers) adds `known` (`api.Known`: dir, name, sessions, last, saved, git, parent, repos), built by `knownProjects` from the saved projects (pinned), the folders local TUIs registered (recent, in memory) and the git roots (`daemon.ProjectRoot`) of sessions not archived; a known non-git folder with repos one level down (`ChildRepos`) is their `parent` and counts their sessions. `DELETE /v1/projects` also records the folder in `hidden` (projects.json) and drops its registered folders, so it leaves `known` and, without a session there, `?dir=` reads (403); adding it or a local TUI registering it again unhides it. Remote clients still read only folders the daemon already knows. TUI: `chatView.projDir`, `switchProject`, `/projects` (`projManage`) and the repo picker (`projRepo`, `gitRoot()`); web: lazy `screens/projects.tsx`, `nestKnown`, `currentOf`.
 
 - Folder reads are limited to known folders: session id `-` with `?dir=` serves only a session's folder, a saved project, a folder a local TUI registered, or a subfolder of one (after symlinks); anything else is 403 `errUnknownFolder`. `POST /v1/folders` registers the TUI's folder in memory and logs it; it answers 403 unless the Host is loopback and the connection is loopback or the Unix socket, so a tailnet client cannot add folders. The TUI calls it on start (`registerFolder`).
 - `/commits` reads through `viewRoot()` too, and its daemon routes through `sessionDir(r)`, so with no session it shows the chat's folder.
