@@ -132,6 +132,9 @@ func ghReview(dir, branch, known string) (*PRInfo, error) {
 
 var errNotGitHub = errors.New("origin is not a GitHub remote")
 
+// reviewOnly caches the PR viewer's GitHub reads when the daemon tracks no changes (--demo).
+var reviewOnly = NewChanges()
+
 // checkState is a check's pass, fail, pending or skip from its conclusion (a check run) or
 // state (a status context); a run still going has neither.
 func checkState(outcome string) string {
@@ -267,7 +270,7 @@ func (sv *Server) prView(w http.ResponseWriter, r *http.Request) {
 		sv.mu.Unlock()
 		c := sv.Changes
 		if c == nil {
-			c = &Changes{}
+			c = reviewOnly
 		}
 		out.PR, out.GitHub = c.review(dir, out.Branch, known, r.URL.Query().Get("refresh") == "1")
 	} else {
