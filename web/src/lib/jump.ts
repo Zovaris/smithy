@@ -3,8 +3,9 @@ import type { Changes, Item } from "./store";
 // The session tools (the file explorer and the PR viewer) open through one window event, so any
 // view can jump into them without the shell holding their code: /files and /pr, a PR line to its
 // file, a `path:line` in the chat, a plan task's PR (prSession finds the session working on it).
-// back is the tool closing this one returns to.
-export type Tool = { kind: "files"; id: string; path?: string; line?: number; back?: Tool } | { kind: "pr"; id: string; back?: Tool };
+// back is the tool closing this one returns to; a /pr to return to keeps where it was (at).
+export type PRAt = { cur: number; top: number; commit: string; split: boolean };
+export type Tool = { kind: "files"; id: string; path?: string; line?: number; back?: Tool } | { kind: "pr"; id: string; back?: Tool; at?: PRAt };
 
 export const TOOL_EVENT = "smithy:tool";
 

@@ -3,7 +3,7 @@ import "@zovaris/sephiro/css/dialog.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PRFileDiff, PRThread, PRView } from "../../lib/api.gen";
 import { diffClass } from "../../lib/files";
-import { openFiles } from "../../lib/jump";
+import { openFiles, type PRAt } from "../../lib/jump";
 import { useLive } from "../../lib/live";
 import { fileAt, loadPage, loadPR, next, PAGE, pages, rows, text, type Row } from "../../lib/pr";
 import { at, useRows } from "../../lib/virtual";
@@ -33,12 +33,13 @@ function Thread({ t }: { t: PRThread }) {
   );
 }
 
-export default function PRViewer({ id, dir, onClose }: { id: string; dir?: string; onClose: () => void }) {
+// at, when coming back from /files, is the cursor, scroll, commit and layout to restore.
+export default function PRViewer({ id, dir, at: back, onClose }: { id: string; dir?: string; at?: PRAt; onClose: () => void }) {
   const [v, setV] = useState<PRView | null>(null);
   const [err, setErr] = useState("");
-  const [commit, setCommit] = useState("");
-  const [splitOn, setSplit] = useState(false);
-  const [cur, setCur] = useState(0);
+  const [commit, setCommit] = useState(back?.commit ?? "");
+  const [splitOn, setSplit] = useState(back?.split ?? false);
+  const [cur, setCur] = useState(back?.cur ?? 0);
   const [query, setQuery] = useState("");
   const [note, setNote] = useState("");
   const [tick, setTick] = useState(0);
@@ -84,6 +85,14 @@ export default function PRViewer({ id, dir, onClose }: { id: string; dir?: strin
     if (virt.on) virt.v.scrollToIndex(j, { align: "center" });
     else list.current?.querySelector(`[data-index="${j}"]`)?.scrollIntoView({ block: "nearest" });
   }, [rs, cur]);
+  // The scroll a return from /files left is restored once the rows are there to hold it.
+  const restore = useRef(back ? back.top : -1);
+  useEffect(() => {
+    const s = scroller.current;
+    if (restore.current < 0 || !s || !rs.length) return;
+    s.scrollTop = restore.current;
+    if (s.scrollTop >= restore.current - 1 || s.scrollHeight - s.clientHeight <= s.scrollTop + 1) restore.current = -1;
+  }, [rs, virt.on && virt.size]);
   const toFile = (f: number) => go(rs.findIndex((r) => r.k === "file" && r.f === f));
   // search finds the next row holding the query; files not read yet are read first, so it
   // covers the whole PR.
@@ -104,7 +113,7 @@ export default function PRViewer({ id, dir, onClose }: { id: string; dir?: strin
     if (!file) return;
     if (file.status === "D") return setNote("This file is deleted on the branch.");
     const line = r && (r.k === "line" || r.k === "pair") ? r.new || r.old : r?.k === "thread" ? r.t.line : 1;
-    openFiles(id, file.path, line, { kind: "pr", id });
+    openFiles(id, file.path, line, { kind: "pr", id, at: { cur: i, top: scroller.current?.scrollTop ?? 0, commit, split: splitOn } });
   };
 
   useEffect(() => {
