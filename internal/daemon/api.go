@@ -50,6 +50,8 @@ type (
 	PRView            = api.PRView
 	PRFileDiff        = api.PRFileDiff
 	PRDiffPage        = api.PRDiffPage
+	PRSummary         = api.PRSummary
+	PRList            = api.PRList
 	SessionList       = api.SessionList
 	SettingRow        = api.SettingRow
 	Settings          = api.Settings

@@ -49,6 +49,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Details
 
+- PR picker: daemon `GET /v1/sessions/{id}/prs` lists the origin repo's open PRs (30) then recently merged ones (10) through `ghx.PRs` (gh, or the token API); `GET /pr?number=N` reviews PR N whatever the folder is on: `git fetch --no-tags --no-write-fetch-head origin +refs/pull/N/head:refs/smithy/pr/N +refs/heads/<base>:refs/smithy/pr/N-base` (no prompt, 60 s cap), diffed from their merge-base (for a merged PR, from before the merge); branches, remote-tracking refs and the worktree are untouched (`TestPRViewByNumberFetchesIntoSmithyRefsOnly`). `Changes.List` is the test seam; `api.Client.PRs` and `PROf` read them.
 - TUI mouse in `/files` (`chat_files_mouse.go`): `boxOrigin` is `overBox`'s placement, which `filesBox` records with the tree width and body rows; `filesTabRow` records each tab's, ×'s and markdown switch's cells (`paneHit`); `filesClick` and `filesWheel` map clicks and the wheel through them.
 - web `/files`: a markdown tab (`isMd`) opens rendered with `Md` from its first chunk and a Source / Rendered button beside Diff; a `path:line` jump opens the source.
 - TUI `/files`: a `.md`/`.markdown` tab reads its first 2000 lines and draws them with `kit.Markdown` at the pane width off the UI loop (`fileMDMsg`); `m` toggles rendered and source, a `path:line` jump opens the source, and a longer file says only its head is rendered.

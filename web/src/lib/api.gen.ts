@@ -173,6 +173,23 @@ export type PRInfo = {
   threads: PRThread[];
 };
 
+export type PRList = {
+  prs: PRSummary[];
+  github?: string;
+};
+
+export type PRSummary = {
+  number: number;
+  title: string;
+  url: string;
+  state: string;
+  draft?: boolean;
+  head: string;
+  base: string;
+  author?: string;
+  updated?: string;
+};
+
 export type PRThread = {
   path: string;
   line: number;

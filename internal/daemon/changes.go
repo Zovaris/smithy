@@ -24,7 +24,9 @@ type Changes struct {
 	PRs func(dir, branch string) (pr *ChangePR, mine []ChangePR, err error)
 	// Review reads the branch's PR (any state) for the PR viewer; known is its URL when PRs
 	// found it. It shares GHEvery and GHGap.
-	Review  func(dir, branch, known string) (*PRInfo, error)
+	Review func(dir, branch, known string) (*PRInfo, error)
+	// List reads the folder's repo's open and recently merged PRs for the /pr picker.
+	List    func(dir string) ([]PRSummary, error)
 	GHEvery time.Duration
 	GHGap   time.Duration
 	// ReviewWait is how long the PR viewer waits on Review before it shows the branch without
