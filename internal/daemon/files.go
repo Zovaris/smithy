@@ -52,7 +52,14 @@ func (sv *Server) filesRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/sessions/{id}/files/search", sv.searchFiles)
 }
 
-func (sv *Server) sessionDir(id string) (string, bool) {
+// sessionDir is the folder a files or PR request reads: the session's, or for the id "-" (no
+// session yet) the client's folder in ?dir=, which must be a clean absolute path to an existing
+// directory other than the filesystem root.
+func (sv *Server) sessionDir(r *http.Request) (string, bool) {
+	id := r.PathValue("id")
+	if id == "-" {
+		return folderDir(r.URL.Query().Get("dir"))
+	}
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	l := sv.sessions[id]
@@ -62,7 +69,21 @@ func (sv *Server) sessionDir(id string) (string, bool) {
 	return l.s.Dir, true
 }
 
-var errBadPath = errors.New("path is outside the session folder")
+func folderDir(d string) (string, bool) {
+	if d == "" || !filepath.IsAbs(d) || filepath.Clean(d) != d || filepath.Dir(d) == d {
+		return "", false
+	}
+	real, err := filepath.EvalSymlinks(d)
+	if err != nil {
+		return "", false
+	}
+	if st, err := os.Stat(real); err != nil || !st.IsDir() {
+		return "", false
+	}
+	return real, true
+}
+
+var errBadPath =errors.New("path is outside the session folder")
 
 // localPath is the slash path p as a path inside the folder ("." for the folder), or errBadPath.
 func localPath(p string) (string, error) {
@@ -79,7 +100,7 @@ func localPath(p string) (string, error) {
 // openRoot is the session's folder as an os.Root and the request's path inside it; it answers
 // the request itself (404 or 400) and returns ok false on failure.
 func (sv *Server) openRoot(w http.ResponseWriter, r *http.Request) (*os.Root, string, string, bool) {
-	dir, ok := sv.sessionDir(r.PathValue("id"))
+	dir, ok := sv.sessionDir(r)
 	if !ok {
 		sessionErr(w, errNoSession)
 		return nil, "", "", false
@@ -330,7 +351,7 @@ func gitOut(dir string, args ...string) (string, bool, error) {
 }
 
 func (sv *Server) fileMarks(w http.ResponseWriter, r *http.Request) {
-	dir, ok := sv.sessionDir(r.PathValue("id"))
+	dir, ok := sv.sessionDir(r)
 	if !ok {
 		sessionErr(w, errNoSession)
 		return
@@ -505,7 +526,7 @@ func fuzzy(p, q string) int {
 }
 
 func (sv *Server) findFiles(w http.ResponseWriter, r *http.Request) {
-	dir, ok := sv.sessionDir(r.PathValue("id"))
+	dir, ok := sv.sessionDir(r)
 	if !ok {
 		sessionErr(w, errNoSession)
 		return
@@ -538,7 +559,7 @@ var searchTimeout = 20 * time.Second
 // (else git ls-files or a walk): literal text, case-insensitive unless q has a capital, and
 // never a sensitive file's lines unless files.show_sensitive is true.
 func (sv *Server) searchFiles(w http.ResponseWriter, r *http.Request) {
-	dir, ok := sv.sessionDir(r.PathValue("id"))
+	dir, ok := sv.sessionDir(r)
 	if !ok {
 		sessionErr(w, errNoSession)
 		return

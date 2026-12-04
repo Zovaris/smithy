@@ -273,7 +273,7 @@ func changedFiles(dir, a, b string) []PRFile {
 
 func (sv *Server) prView(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	dir, ok := sv.sessionDir(id)
+	dir, ok := sv.sessionDir(r)
 	if !ok {
 		sessionErr(w, errNoSession)
 		return
@@ -338,7 +338,7 @@ func (sv *Server) prView(w http.ResponseWriter, r *http.Request) {
 }
 
 func (sv *Server) prDiff(w http.ResponseWriter, r *http.Request) {
-	dir, ok := sv.sessionDir(r.PathValue("id"))
+	dir, ok := sv.sessionDir(r)
 	if !ok {
 		sessionErr(w, errNoSession)
 		return
