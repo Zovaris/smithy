@@ -287,13 +287,13 @@ func prNumber(ref string) (string, int, error) {
 	return repo, prs[0].Number, nil
 }
 
-const viewFields = "number,url,state,mergeable,reviewDecision,statusCheckRollup,headRefName,baseRefName,headRefOid,isDraft,headRepositoryOwner,comments,reviews"
+const viewFields = "number,title,url,state,mergeable,reviewDecision,statusCheckRollup,headRefName,baseRefName,headRefOid,isDraft,headRepositoryOwner,comments,reviews,mergeCommit"
 
 const viewQuery = `query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){
-  url number state mergeable reviewDecision isDraft headRefName baseRefName headRefOid
+  url number title state mergeable reviewDecision isDraft headRefName baseRefName headRefOid mergeCommit{oid}
   headRepositoryOwner{login} comments{totalCount} reviews{totalCount}
   commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
-    __typename ... on CheckRun{name status conclusion startedAt completedAt} ... on StatusContext{context state}}}}}}}}}}`
+    __typename ... on CheckRun{name status conclusion startedAt completedAt detailsUrl} ... on StatusContext{context state targetUrl}}}}}}}}}}`
 
 // PRView is `gh pr view <ref> --json <all fields smithy reads>`; ref is a number, URL or branch.
 func PRView(ref string, v any) error {
@@ -318,6 +318,8 @@ func PRView(ref string, v any) error {
 					PullRequest *struct {
 						URL                 string          `json:"url"`
 						Number              int             `json:"number"`
+						Title               string          `json:"title"`
+						MergeCommit         json.RawMessage `json:"mergeCommit"`
 						State               string          `json:"state"`
 						Mergeable           string          `json:"mergeable"`
 						ReviewDecision      *string         `json:"reviewDecision"`
@@ -355,7 +357,7 @@ func PRView(ref string, v any) error {
 			}
 		}
 		return reshape(map[string]any{
-			"url": p.URL, "number": p.Number, "state": p.State, "mergeable": p.Mergeable,
+			"url": p.URL, "number": p.Number, "title": p.Title, "mergeCommit": p.MergeCommit, "state": p.State, "mergeable": p.Mergeable,
 			"reviewDecision": p.ReviewDecision, "isDraft": p.IsDraft, "headRefName": p.HeadRefName,
 			"baseRefName": p.BaseRefName, "headRefOid": p.HeadRefOid, "headRepositoryOwner": p.HeadRepositoryOwner,
 			"comments": make([]struct{}, p.Comments.TotalCount), "reviews": make([]struct{}, p.Reviews.TotalCount),

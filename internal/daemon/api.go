@@ -39,6 +39,17 @@ type (
 	FileMarks         = api.FileMarks
 	FileDiff          = api.FileDiff
 	FileFind          = api.FileFind
+	FileHit           = api.FileHit
+	FileSearch        = api.FileSearch
+	PRCheck           = api.PRCheck
+	PRComment         = api.PRComment
+	PRThread          = api.PRThread
+	PRInfo            = api.PRInfo
+	PRCommit          = api.PRCommit
+	PRFile            = api.PRFile
+	PRView            = api.PRView
+	PRFileDiff        = api.PRFileDiff
+	PRDiffPage        = api.PRDiffPage
 	SessionList       = api.SessionList
 	SettingRow        = api.SettingRow
 	Settings          = api.Settings

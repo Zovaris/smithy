@@ -54,6 +54,7 @@ const (
 	overlayContext   // /context: current prompt use and breakdown
 	overlayJobs      // /tasks: background tasks
 	overlayFiles     // /files: the session folder, read-only
+	overlayPR        // /pr: the session's branch and PR, read-only
 	overlayStats     // /stats: the forge's views
 	overlayPlans     // /plans: plans, their spec and tasks, read-only
 )
@@ -462,7 +463,9 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 	case "memory":
 		return m.openMemory()
 	case "files":
-		return m.openFiles()
+		return m.openFilesArg(arg)
+	case "pr":
+		return m.openPR()
 	case "context":
 		return m.openContext()
 	case "config", "settings":
@@ -622,6 +625,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.memoryKey(msg)
 	case overlayFiles:
 		return m.filesKey(msg)
+	case overlayPR:
+		return m.prKey(msg)
 	case overlayContext:
 		return m.contextKey(msg)
 	case overlayAgents:

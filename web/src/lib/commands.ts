@@ -45,6 +45,7 @@ const HINTS: Record<string, string> = {
   usage: "tokens and cost",
   context: "context window and what fills it",
   files: "session folder, read-only",
+  pr: "branch and PR, read-only",
   prompt: "system prompt file",
   sidebar: "side panel: changes and links",
   links: "PRs and issues",

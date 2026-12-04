@@ -300,3 +300,26 @@ func TestFilesFindMatchesPaths(t *testing.T) {
 		t.Fatalf("empty query lists every file, shortest first: %+v", f.Paths)
 	}
 }
+
+func TestSearchFilesFindsLinesAndHidesSecrets(t *testing.T) {
+	u, id, dir := filesTest(t)
+	write(t, filepath.Join(dir, "a.go"), "package a\n// needle here\n")
+	write(t, filepath.Join(dir, "sub", "b.txt"), "x\nNeedle again\n")
+	write(t, filepath.Join(dir, "id_rsa"), "needle in a key\n")
+	var s FileSearch
+	if c := getJSONAt(t, u+"/v1/sessions/"+id+"/files/search?q=needle", &s); c != 200 {
+		t.Fatalf("code %d", c)
+	}
+	if len(s.Hits) != 2 || s.Hits[0].Path != "a.go" || s.Hits[0].Line != 2 || s.Hits[1].Path != "sub/b.txt" || s.Hits[1].Line != 2 || s.Hidden != 1 {
+		t.Fatalf("hits %+v", s)
+	}
+	if getJSONAt(t, u+"/v1/sessions/"+id+"/files/search?q=Needle", &s); len(s.Hits) != 1 || s.Hits[0].Path != "sub/b.txt" {
+		t.Fatalf("a capital makes it case-sensitive: %+v", s)
+	}
+	if getJSONAt(t, u+"/v1/sessions/"+id+"/files/search?q=", &s); len(s.Hits) != 0 {
+		t.Fatalf("empty query: %+v", s)
+	}
+	if getJSONAt(t, u+"/v1/sessions/"+id+"/files/search?q=(", &s); len(s.Hits) != 0 {
+		t.Fatalf("the query is literal text: %+v", s)
+	}
+}

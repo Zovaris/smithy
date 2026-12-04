@@ -1,15 +1,16 @@
 import { Dialog } from "@zovaris/sephiro/dialog";
 import "@zovaris/sephiro/css/dialog.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { CHUNK, diff, diffClass, find, listDir, mark, marks as loadMarks, missing, readChunk, rows as flatten, split, type Entry, type Span, type Win } from "../../lib/files";
+import { CHUNK, diff, diffClass, find, listDir, search, mark, marks as loadMarks, missing, readChunk, rows as flatten, split, type Entry, type Span, type Win } from "../../lib/files";
 import { at, useRows } from "../../lib/virtual";
+import type { FileHit } from "../../lib/api.gen";
 import "./explorer.css";
 
 // Explorer is /files: the open session's folder, read-only. The tree loads one level per opened
 // folder; each open file is a tab that loads its lines in windows as you scroll, highlighted by
 // the daemon; changed files carry their git mark and open their diff. Nothing here writes.
 
-type Tab = { path: string; total?: number; notice?: string; chunks: Record<number, Win>; asked: Set<number>; diff?: string[]; showDiff: boolean; split?: boolean };
+type Tab = { path: string; goto?: number; mark?: number; total?: number; notice?: string; chunks: Record<number, Win>; asked: Set<number>; diff?: string[]; showDiff: boolean; split?: boolean };
 
 const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const LINE = 20;
@@ -30,10 +31,17 @@ function Lines({ id, tab, bump }: { id: string; tab: Tab; bump: () => void }) {
       readChunk(id, tab.path, c).then((w) => { tab.chunks[c] = w; bump(); }, () => tab.asked.delete(c));
     }
   }, [first, last, tab]);
+  useEffect(() => {
+    const g = tab.goto;
+    if (!g || !total) return;
+    tab.goto = undefined;
+    if (v.on) v.v.scrollToIndex(g - 1, { align: "center" });
+    else if (scroller.current) scroller.current.scrollTop = Math.max((g - 1) * LINE - scroller.current.clientHeight / 3, 0);
+  }, [total, v.on]);
   const line = (i: number) => {
     const w = tab.chunks[Math.floor(i / CHUNK)], k = i - (w?.offset ?? 0);
     return (
-      <div class="fx-line" data-index={i}>
+      <div class={"fx-line" + (i === tab.mark ? " on" : "")} data-index={i}>
         <span class="fx-num">{i + 1}</span>
         <span class="fx-code">{w ? <Code spans={w.spans?.[k]} line={w.lines[k] ?? ""} /> : " "}</span>
       </div>
@@ -104,29 +112,74 @@ function Jump({ id, onOpen, onClose }: { id: string; onOpen: (p: string) => void
   );
 }
 
-export default function Explorer({ id, dir, onClose }: { id: string; dir?: string; onClose: () => void }) {
+function Grep({ id, onOpen, onClose }: { id: string; onOpen: (h: FileHit) => void; onClose: () => void }) {
+  const [query, setQuery] = useState(""), [res, setRes] = useState<{ q: string; hits: FileHit[]; hidden?: number; truncated?: boolean } | null>(null), [i, setI] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { setTimeout(() => input.current?.focus()); }, []);
+  useEffect(() => {
+    if (!query.trim()) return setRes(null);
+    let live = true;
+    const t = setTimeout(() => search(id, query).then((r) => { if (live) { setRes({ q: query, ...r }); setI(0); } }, () => {}), 200);
+    return () => { live = false; clearTimeout(t); };
+  }, [query]);
+  const hits = res?.hits ?? [];
+  const key = (e: KeyboardEvent) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); setI((n) => Math.min(n + 1, hits.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setI((n) => Math.max(n - 1, 0)); }
+    else if (e.key === "Enter" && hits[i]) { e.preventDefault(); onOpen(hits[i]); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); }
+  };
+  const foot = [res?.truncated ? "only the first " + hits.length + " matches" : "", res?.hidden ? res.hidden + " sensitive file" + (res.hidden === 1 ? "" : "s") + " hidden" : ""].filter(Boolean).join(" · ");
+  return (
+    <div class="fx-jump" role="dialog" aria-label="Search the folder">
+      <input ref={input} class="mono" placeholder="Search every file" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} onKeyDown={key} role="combobox" aria-expanded="true" aria-controls="fx-grep" />
+      <ul id="fx-grep" role="listbox">
+        {hits.map((h, n) => (
+          <li role="option" aria-selected={n === i} class={n === i ? "on" : ""} onMouseDown={(e) => { e.preventDefault(); onOpen(h); }}>
+            <span class="mono fx-hit">{h.path}:{h.line}</span> <span class="mono t3">{h.text.trim()}</span>
+          </li>
+        ))}
+        {res && !hits.length && <li class="t3">No matching lines.</li>}
+        {foot && <li class="t3">{foot}</li>}
+      </ul>
+    </div>
+  );
+}
+
+export default function Explorer({ id, dir, path, line, onClose }: { id: string; dir?: string; path?: string; line?: number; onClose: () => void }) {
   const [kids, setKids] = useState<Record<string, Entry[]>>({});
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [marks, setMarks] = useState<Record<string, string>>({});
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [cur, setCur] = useState(0);
   const [jump, setJump] = useState(false);
+  const [grep, setGrep] = useState(false);
+  const pane = useRef<HTMLElement>(null);
+  const back = () => (setJump(false), setGrep(false), setTimeout(() => pane.current?.focus()));
   const [, setTick] = useState(0);
   const bump = () => setTick((n) => n + 1);
   const load = (p: string) => listDir(id, p).then((e) => setKids((k) => ({ ...k, [p]: e })), () => setKids((k) => ({ ...k, [p]: [] })));
-  useEffect(() => { load(""); loadMarks(id).then(setMarks, () => {}); }, [id]);
+  useEffect(() => { load(""); loadMarks(id).then(setMarks, () => {}); if (path) openFile(path, false, line); }, [id]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") { e.preventDefault(); setJump(true); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") { e.preventDefault(); setGrep(false); setJump(true); }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); setJump(false); setGrep(true); }
     };
     addEventListener("keydown", k, true);
     return () => removeEventListener("keydown", k, true);
   }, []);
-  const openFile = (p: string, withDiff = false) => {
+  const openFile = (p: string, withDiff = false, ln?: number) => {
     setJump(false);
+    setGrep(false);
     const at = tabs.findIndex((t) => t.path === p);
-    if (at >= 0) { setCur(at); return; }
-    const t: Tab = { path: p, chunks: {}, asked: new Set([0]), showDiff: withDiff };
+    if (at >= 0) {
+      if (ln) { tabs[at].mark = ln - 1; tabs[at].showDiff = false; tabs[at] = { ...tabs[at], goto: ln }; setTabs([...tabs]); }
+      setCur(at);
+      return;
+    }
+    const c = ln ? Math.floor((ln - 1) / CHUNK) : 0;
+    const t: Tab = { path: p, goto: ln, mark: ln ? ln - 1 : undefined, chunks: {}, asked: new Set([c]), showDiff: withDiff };
+    if (c) readChunk(id, p, c).then((w) => { t.chunks[c] = w; bump(); }, () => t.asked.delete(c));
     readChunk(id, p, 0).then((w) => { t.chunks[0] = w; t.total = w.notice ? 0 : w.total; t.notice = w.notice; bump(); }, (e) => { t.notice = "Can't read this file: " + String((e as Error).message ?? e); t.total = 0; bump(); });
     if (withDiff) toggleDiff(t, true);
     setTabs([...tabs, t]);
@@ -151,10 +204,10 @@ export default function Explorer({ id, dir, onClose }: { id: string; dir?: strin
   };
   const t = tabs[cur];
   return (
-    <Dialog open onClose={jump ? () => setJump(false) : onClose} title={<span>Files <span class="t3 mono fx-dir" title={dir}>{dir?.split("/").slice(-2).join("/")}</span></span>} className="fx-dialog" keys={[{ key: "⌃P", label: "go to file" }, { key: "esc", label: "close" }]}>
+    <Dialog open onClose={jump || grep ? back : onClose} title={<span>Files <span class="t3 mono fx-dir" title={dir}>{dir?.split("/").slice(-2).join("/")}</span></span>} className="fx-dialog" keys={[{ key: "⌃P", label: "go to file" }, { key: "⌃⇧F", label: "search" }, { key: "esc", label: "close" }]}>
       <div class="fx">
         <Tree kids={kids} open={open} sel={t?.path ?? ""} marks={marks} onPick={pick} />
-        <section class="fx-pane" aria-label="File">
+        <section class="fx-pane" aria-label="File" ref={pane} tabIndex={-1}>
           {tabs.length > 0 && (
             <div class="fx-tabs" role="tablist">
               {tabs.map((x, i) => (
@@ -176,7 +229,7 @@ export default function Explorer({ id, dir, onClose }: { id: string; dir?: strin
               </span>
             </div>
           )}
-          {!t && <p class="t3 fx-pad">Pick a file, or press ⌃P to go to one.</p>}
+          {!t && <p class="t3 fx-pad">Pick a file, press ⌃P to go to one, or ⌃⇧F to search every file. <button type="button" class="fx-btn" onClick={() => setGrep(true)}>Search</button></p>}
           {t && t.showDiff && (
             <div class="fx-scroll mono fx-diff">
               {!t.diff && <p class="t3 fx-pad">Reading the diff…</p>}
@@ -191,7 +244,8 @@ export default function Explorer({ id, dir, onClose }: { id: string; dir?: strin
             </div>
           )}
           {t && !t.showDiff && (t.notice ? <p class="fx-notice fx-pad">{t.notice}</p> : t.total === undefined ? <p class="t3 fx-pad">Reading…</p> : <Lines key={t.path} id={id} tab={t} bump={bump} />)}
-          {jump && <Jump id={id} onOpen={(p) => openFile(p)} onClose={() => setJump(false)} />}
+          {jump && <Jump id={id} onOpen={(p) => openFile(p)} onClose={back} />}
+          {grep && <Grep id={id} onOpen={(h) => openFile(h.path, false, h.line)} onClose={back} />}
         </section>
       </div>
     </Dialog>

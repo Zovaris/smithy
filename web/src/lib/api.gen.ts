@@ -38,6 +38,19 @@ export type EffortRules = {
   max: string;
 };
 
+export type FileHit = {
+  path: string;
+  line: number;
+  text: string;
+};
+
+export type FileSearch = {
+  hits: FileHit[];
+  truncated?: boolean;
+  hidden?: number;
+  engine?: string;
+};
+
 export type HarnessInventory = {
   harness: string;
   present: boolean;
@@ -98,6 +111,89 @@ export type Outcome = {
   by: string;
   at: string;
   won: boolean;
+};
+
+export type PRCheck = {
+  name: string;
+  state: string;
+  url?: string;
+};
+
+export type PRComment = {
+  author: string;
+  body: string;
+  at?: string;
+  url?: string;
+};
+
+export type PRCommit = {
+  sha: string;
+  short: string;
+  subject: string;
+  author: string;
+  date: string;
+};
+
+export type PRDiffPage = {
+  offset: number;
+  total: number;
+  files: PRFileDiff[];
+};
+
+export type PRFile = {
+  path: string;
+  old?: string;
+  status: string;
+  added: number;
+  removed: number;
+  binary?: boolean;
+};
+
+export type PRFileDiff = {
+  path: string;
+  diff: string;
+  truncated?: boolean;
+  hidden?: boolean;
+  notice?: string;
+};
+
+export type PRInfo = {
+  number: number;
+  title: string;
+  url: string;
+  state: string;
+  draft?: boolean;
+  review?: string;
+  mergeable?: string;
+  base: string;
+  head: string;
+  merge_commit?: string;
+  checks: PRCheck[];
+  threads: PRThread[];
+};
+
+export type PRThread = {
+  path: string;
+  line: number;
+  side: string;
+  resolved?: boolean;
+  outdated?: boolean;
+  comments: PRComment[];
+};
+
+export type PRView = {
+  branch: string;
+  head: string;
+  base: string;
+  base_sha: string;
+  ahead: number;
+  behind: number;
+  pr?: PRInfo;
+  github?: string;
+  notice?: string;
+  commits: PRCommit[];
+  files: PRFile[];
+  checked: string;
 };
 
 export type Plan = {

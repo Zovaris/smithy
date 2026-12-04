@@ -13,6 +13,15 @@ import { Md } from "../../components/md";
 import { St } from "../../components/ui";
 import type { Detail } from "../../lib/detail";
 import { at, atBottom, useRows } from "../../lib/virtual";
+import { mention, openFiles } from "../../lib/jump";
+
+// codeAt is the inline `path:line` code under the pointer, and what it names: a click opens the
+// file at that line in /files.
+function codeAt(e: Event) {
+  const c = (e.target as HTMLElement).closest?.("code");
+  const m = c && !c.closest("pre") ? mention(" " + c.textContent) : null;
+  return m && c ? { c, m } : null;
+}
 
 // The question card loads on the first question, off the first-load budget (ADR 0011).
 const Card = lazy(() => import("../../components/decision"));
@@ -109,7 +118,10 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
       </div>
     );
   return (
-    <div class="scroll" ref={box} onScroll={onScroll} role="log" aria-label="Conversation" aria-live="polite" tabIndex={0}>
+    <div class="scroll" ref={box} onScroll={onScroll}
+      onMouseOver={(e) => { const h = codeAt(e); if (h && !h.c.dataset.jump) { h.c.dataset.jump = "1"; h.c.title = "Open in Files"; h.c.style.cursor = "pointer"; h.c.style.textDecoration = "underline dotted"; } }}
+      onClick={(e) => { const h = codeAt(e); if (h) openFiles(s.id, h.m.path, h.m.line); }}
+      role="log" aria-label="Conversation" aria-live="polite" tabIndex={0}>
       <div class="conv">
         {!items.length && <p class="t3">The session is ready. Send the first message below.</p>}
         {rows.on ? (

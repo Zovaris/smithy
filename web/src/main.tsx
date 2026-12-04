@@ -25,6 +25,7 @@ import { St } from "./components/ui";
 import { pref, setPref, sidebarMode, usePref } from "./lib/prefs";
 import type { Info } from "./components/info";
 import type { Detail } from "./lib/detail";
+import type { Tool } from "./lib/jump";
 
 // The rail (diff viewer, decisions) loads after the first paint: it sits beside the chat.
 const Changes = lazy(() => import("./components/rail").then((m) => ({ default: m.Changes })));
@@ -57,7 +58,7 @@ const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
 const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
 const ContextView = lazy(() => import("./features/chat/contextview"));
-const Explorer = lazy(() => import("./features/files/explorer"));
+const SessionTool = lazy(() => import("./features/files/tool"));
 // The chat itself loads with the first session view: a first visit lands on New session.
 const Conversation = lazy(() => import("./features/chat/conversation").then((m) => ({ default: m.Conversation })));
 const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ default: m.Composer })));
@@ -159,7 +160,12 @@ function App() {
   const [info, setInfo] = useState<Info | null>(null);
   const [detail, setDetail] = useState<Detail>("expandable");
   const [ctxOpen, setCtxOpen] = useState(false);
-  const [filesOpen, setFilesOpen] = useState(false);
+  const [tool, setTool] = useState<Tool | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setTool((e as CustomEvent<Tool>).detail);
+    addEventListener("smithy:tool", on);
+    return () => removeEventListener("smithy:tool", on);
+  }, []);
   const ss = list(l.store);
   const [f, setF] = useState(0);
   const ids = v.name === "session" ? v.id.split("+") : [];
@@ -192,7 +198,7 @@ function App() {
     else if (a.startsWith("sidebar:")) setPref("sidebar", a.slice(8));
     else if (a === "panel:left") toggleSide();
     else if (a === "panel:right") toggleRail();
-    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote: (m: string) => void (m && import("./lib/notify").then((n) => n.notify(m))), setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true), openFiles: () => setFilesOpen(true) }));
+    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote: (m: string) => void (m && import("./lib/notify").then((n) => n.notify(m))), setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
   };
 
   useEffect(() => {
@@ -341,9 +347,9 @@ function App() {
           <ContextView c={l.store.ctx?.[s.id]} cache={l.store.cache?.[s.id]} report={report} onClose={() => setCtxOpen(false)} />
         </Suspense>
       )}
-      {filesOpen && s && (
+      {tool && (
         <Suspense fallback={null}>
-          <Explorer id={s.id} dir={s.dir} onClose={() => setFilesOpen(false)} />
+          <SessionTool tool={tool} dir={l.store.sessions[tool.id]?.dir} onClose={() => setTool(tool.back ?? null)} />
         </Suspense>
       )}
       {info && (
