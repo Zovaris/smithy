@@ -3,12 +3,21 @@
 One version for the whole repo, tagged `vX.Y.Z` (semver). Every change to a skill lands under
 **Unreleased** first and moves into a version when it is tagged. Each version opens with short,
 plain notes for people (`### Highlights`, `### New`, `### Fixed`): what changed for them, in a
-sentence each. The technical bullets go under `### Details`.- `smithy-md --theme <json>` recolours glamour's dark or light style with the harness palette (accent, text tiers, info, code background, rule; true-colour code blocks). `mdrender.RenderTheme` passes `kit.Theme.MarkdownPalette()`; `kit.Markdown` is the one TUI entry point (ascii without colour or Unicode, stock style when the helper predates `--theme`, source when it is missing) and drops OSC 8 links. The chat board's task file uses it (`infoPanel.md`). The web's `.md` already draws from the `--t-*` tokens (TK-150).
- The GitHub release shows only the
+sentence each. The technical bullets go under `### Details`. The GitHub release shows only the
 part above `### Details`. A version heading may end in a topic (`## vX.Y.Z — YYYY-MM-DD — Optimization
 update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ## Unreleased
+
+### Highlights
+
+- Plans and task files in the TUI now draw markdown in the harness theme.
+
+### Details
+
+- `smithy-md --theme <json>` recolours glamour's dark or light style with the harness palette (accent, text tiers, info, code background, rule; true-colour code blocks). `mdrender.RenderTheme` passes `kit.Theme.MarkdownPalette()`; `kit.Markdown` is the one TUI entry point (ascii without colour or Unicode, stock style when the helper predates `--theme`, source when it is missing) and drops OSC 8 links. The chat board's task file uses it (`infoPanel.md`). The web's `.md` already draws from the `--t-*` tokens (TK-150).
+
+## v0.28.0 — 2026-12-03 — Optimization update
 
 ### Highlights
 
