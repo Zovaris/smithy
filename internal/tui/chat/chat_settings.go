@@ -80,7 +80,9 @@ func (m chatView) saveSetting(p panelSetting) tea.Cmd {
 		} else {
 			ctx, cancel := daemonCtx()
 			defer cancel()
-			if p.key == "tend.daemon" {
+			if sa, ok := api.(servicesAPI); ok && p.key == "auto.enabled" {
+				_, err = sa.SetAuto(ctx, v == "on")
+			} else if p.key == "tend.daemon" {
 				err = putTend(ctx, api, v)
 			} else {
 				err = api.SetSetting(ctx, p.key, v)
@@ -114,6 +116,25 @@ func servePanel(on bool) *infoPanel {
 	}
 	return &infoPanel{title: "Serve", set: &panelSetting{key: "serve", opts: []string{"on", "off"}, sel: sel},
 		lines: []string{"#SERVE", "off launches no new work (auto.paused); running work goes on"}}
+}
+
+// autoPanel is /auto: auto mode on or off, cycled with left/right, and what it polls.
+func autoPanel(a api.ServiceAuto) *infoPanel {
+	sel := 1
+	if a.Enabled {
+		sel = 0
+	}
+	hours := a.Hours
+	if hours == "" {
+		hours = "any time"
+	}
+	src := strings.Join(a.Sources, ", ")
+	if src == "" {
+		src = "none (smithy config set auto.sources github,linear)"
+	}
+	return &infoPanel{title: "Auto", set: &panelSetting{key: "auto.enabled", opts: []string{"on", "off"}, sel: sel},
+		lines: []string{"#AUTO", "on builds issues labeled auto from " + src,
+			"max " + strconv.Itoa(a.MaxPerDay) + "/day · hours " + hours + " · running " + strconv.Itoa(a.Running)}}
 }
 
 // doctorPanel is /doctor: the checks grouped by what they need, each problem with its fix.
@@ -219,6 +240,21 @@ func (m chatView) settingsCommand(name, arg string) (tea.Model, tea.Cmd) {
 				return sessionErrMsg{what: "/serve", err: err}
 			}
 			return settingsDoneMsg{panel: servePanel(st.Serve)}
+		}
+	case name == "auto":
+		sa, ok := api.(servicesAPI)
+		if !ok {
+			m.system("auto needs a daemon with /v1/services")
+			return m, nil
+		}
+		return m, func() tea.Msg {
+			ctx, cancel := daemonCtx()
+			defer cancel()
+			s, err := sa.Services(ctx)
+			if err != nil {
+				return sessionErrMsg{what: "/auto", err: err}
+			}
+			return settingsDoneMsg{panel: autoPanel(s.Auto)}
 		}
 	case name == "tend":
 		return m, func() tea.Msg {
