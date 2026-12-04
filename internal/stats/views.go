@@ -102,7 +102,9 @@ func watchWord(w Watcher) string {
 	return "not running"
 }
 
-// Counts is the workers by card stage: working, waiting, stuck, ready and CI running.
+// Counts is the workers by card stage: working, waiting, stuck, ready and CI running. A PR
+// counts ready only when the warden set its card ready or its CI is green: no CI yet is never
+// ready, it counts with CI running.
 func Counts(s Snapshot) (working, waiting, stuck, ready, ciRunning int) {
 	for _, b := range s.Batches {
 		for _, it := range b.Items {
@@ -114,12 +116,12 @@ func Counts(s Snapshot) (working, waiting, stuck, ready, ciRunning int) {
 			case "stuck", "decide":
 				stuck++
 			case "verify":
-				switch it.CI {
-				case "pending", "running", "queued", "in_progress":
-					ciRunning++
-				case "red", "fail", "failure":
-				default:
+				switch {
+				case it.CI == "red" || it.CI == "fail" || it.CI == "failure":
+				case it.State == "ready" || ciWord(it.CI) == "green":
 					ready++
+				default:
+					ciRunning++
 				}
 			}
 		}
