@@ -23,6 +23,29 @@ func TestMarkdownPaletteFollowsTheTheme(t *testing.T) {
 	}
 }
 
+// TestMarkdownContrast holds inline code to WCAG AA on its background (clear of the overlay panel
+// colour) and the table rules to 3:1 on the screen, in every theme, dark and light.
+func TestMarkdownContrast(t *testing.T) {
+	for _, n := range append([]string{"steel"}, Themes...) {
+		for _, dark := range []bool{true, false} {
+			th := NamedTheme(n, dark, colorprofile.TrueColor, true)
+			p := th.MarkdownPalette()
+			if c := contrast(p.Strong, p.CodeBg); c < 4.5 {
+				t.Errorf("%s dark=%v: inline code %s on %s is %.2f:1, want 4.5", n, dark, p.Strong, p.CodeBg, c)
+			}
+			if p.CodeBg == hexOf(th.Overlay) || p.CodeBg == hexOf(th.Focus) {
+				t.Errorf("%s dark=%v: code background %s is a panel colour", n, dark, p.CodeBg)
+			}
+			if p.TableRule == "" || p.TableRule == p.Rule {
+				t.Errorf("%s dark=%v: table rule %q", n, dark, p.TableRule)
+			}
+			if c := contrast(p.TableRule, hexOf(th.Surface)); c < 3 {
+				t.Errorf("%s dark=%v: table rule %s on screen is %.2f:1, want 3", n, dark, p.TableRule, c)
+			}
+		}
+	}
+}
+
 // fakeMD puts a shell smithy-md on SMITHY_MD that prints its args.
 func fakeMD(t *testing.T, body string) {
 	t.Helper()

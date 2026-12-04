@@ -62,15 +62,16 @@ func BinDir() string {
 // Palette is the harness theme smithy-md draws with: hex colours for one background. Empty
 // fields keep the stock style's colour.
 type Palette struct {
-	Dark     bool   `json:"dark"`
-	Accent   string `json:"accent,omitempty"`    // headings, emphasis
-	OnAccent string `json:"on_accent,omitempty"` // text on the accent (the h1 badge)
-	Text     string `json:"text,omitempty"`
-	Strong   string `json:"strong,omitempty"`
-	Muted    string `json:"muted,omitempty"` // list marks, quotes
-	Info     string `json:"info,omitempty"`  // links
-	CodeBg   string `json:"code_bg,omitempty"`
-	Rule     string `json:"rule,omitempty"`
+	Dark      bool   `json:"dark"`
+	Accent    string `json:"accent,omitempty"`    // headings, emphasis
+	OnAccent  string `json:"on_accent,omitempty"` // text on the accent (the h1 badge)
+	Text      string `json:"text,omitempty"`
+	Strong    string `json:"strong,omitempty"`
+	Muted     string `json:"muted,omitempty"` // list marks, quotes
+	Info      string `json:"info,omitempty"`  // links
+	CodeBg    string `json:"code_bg,omitempty"`
+	Rule      string `json:"rule,omitempty"`
+	TableRule string `json:"table_rule,omitempty"` // table lines
 }
 
 // Render returns src rendered as ANSI text in style (dark, light or ascii) wrapped at width.

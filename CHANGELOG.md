@@ -13,8 +13,13 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 - Plans and task files in the TUI now draw markdown in the harness theme.
 
+### Fixed
+
+- In the light theme, markdown tables keep visible lines on any terminal background, and inline code is readable on a clearly different background.
+
 ### Details
 
+- Themed markdown: `Palette.TableRule` (`kit.Theme.Dim`) colours table separators by tinting glamour's `│ ─ ┼` strings, which carry no colour of their own; inline code is drawn in `Strong` on `Border` (was accent on `Focus`, 3.4:1 in steel light), at least 4.5:1 in every theme, held by `TestMarkdownContrast`.
 - `smithy-md --theme <json>` recolours glamour's dark or light style with the harness palette (accent, text tiers, info, code background, rule; true-colour code blocks). `mdrender.RenderTheme` passes `kit.Theme.MarkdownPalette()`; `kit.Markdown` is the one TUI entry point (ascii without colour or Unicode, stock style when the helper predates `--theme`, source when it is missing) and drops OSC 8 links. The chat board's task file uses it (`infoPanel.md`). The web's `.md` already draws from the `--t-*` tokens (TK-150).
 
 ## v0.28.0 — 2026-12-03 — Optimization update
