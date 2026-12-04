@@ -11,7 +11,7 @@ import (
 // MarkdownPalette is t as the colours smithy-md draws markdown with.
 func (t Theme) MarkdownPalette() mdrender.Palette {
 	return mdrender.Palette{Dark: t.dark, Accent: hexOf(t.Accent), OnAccent: hexOf(t.Surface), Text: hexOf(t.Text),
-		Strong: hexOf(t.Strong), Muted: hexOf(t.Muted), Info: hexOf(t.Info), CodeBg: hexOf(t.Focus), Rule: hexOf(t.Border)}
+		Strong: hexOf(t.Strong), Muted: hexOf(t.Muted), Info: hexOf(t.Info), CodeBg: hexOf(t.Border), Rule: hexOf(t.Border), TableRule: hexOf(t.Dim)}
 }
 
 // Markdown is src rendered by smithy-md in t's palette, wrapped at width. A theme without colour
