@@ -1,0 +1,188 @@
+import { Dialog } from "@zovaris/sephiro/dialog";
+import "@zovaris/sephiro/css/dialog.css";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { CHUNK, diff, diffClass, find, listDir, mark, marks as loadMarks, missing, readChunk, rows as flatten, type Entry, type Span, type Win } from "../../lib/files";
+import { at, useRows } from "../../lib/virtual";
+import "./explorer.css";
+
+// Explorer is /files: the open session's folder, read-only. The tree loads one level per opened
+// folder; each open file is a tab that loads its lines in windows as you scroll, highlighted by
+// the daemon; changed files carry their git mark and open their diff. Nothing here writes.
+
+type Tab = { path: string; total?: number; notice?: string; chunks: Record<number, Win>; asked: Set<number>; diff?: string[]; showDiff: boolean };
+
+const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+const LINE = 20;
+
+function Code({ spans, line }: { spans?: Span[]; line: string }) {
+  if (!spans) return <>{line || " "}</>;
+  return <>{spans.length ? spans.map(([c, t]) => (c ? <span class={"hl-" + c}>{t}</span> : t)) : " "}</>;
+}
+
+function Lines({ id, tab, bump }: { id: string; tab: Tab; bump: () => void }) {
+  const scroller = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null);
+  const total = tab.total ?? 0;
+  const v = useRows({ count: total, scroller, list, estimate: () => LINE, overscan: 30 });
+  const first = v.on ? (v.items[0]?.index ?? 0) : 0, last = v.on ? (v.items[v.items.length - 1]?.index ?? 0) + 1 : total;
+  useEffect(() => {
+    for (const c of missing(first, last, tab.asked)) {
+      tab.asked.add(c);
+      readChunk(id, tab.path, c).then((w) => { tab.chunks[c] = w; bump(); }, () => tab.asked.delete(c));
+    }
+  }, [first, last, tab]);
+  const line = (i: number) => {
+    const w = tab.chunks[Math.floor(i / CHUNK)], k = i - (w?.offset ?? 0);
+    return (
+      <div class="fx-line" data-index={i}>
+        <span class="fx-num">{i + 1}</span>
+        <span class="fx-code">{w ? <Code spans={w.spans?.[k]} line={w.lines[k] ?? ""} /> : " "}</span>
+      </div>
+    );
+  };
+  const gutter = String(Math.max(total, 1)).length;
+  return (
+    <div class="fx-scroll mono" ref={scroller} style={{ "--gutter": gutter + 1 + "ch" }}>
+      <div ref={list} style={v.on ? { height: v.size + "px", position: "relative" } : undefined}>
+        {v.on ? v.items.map((it) => <div key={it.key} style={at(it, 0) + `;height:${LINE}px`}>{line(it.index)}</div>) : Array.from({ length: total }, (_, i) => line(i))}
+      </div>
+    </div>
+  );
+}
+
+function Tree({ kids, open, sel, marks, onPick }: { kids: Record<string, Entry[]>; open: Set<string>; sel: string; marks: Record<string, string>; onPick: (p: string, dir: boolean) => void }) {
+  const scroller = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null);
+  const all = useMemo(() => flatten(kids, open), [kids, open]);
+  const v = useRows({ count: all.length, scroller, list, estimate: () => 32, key: (i) => all[i]?.path ?? i, overscan: 12 });
+  const row = (i: number) => {
+    const r = all[i], m = mark(r, marks);
+    return (
+      <button type="button" class={"fx-row" + (r.path === sel ? " on" : "")} data-index={i} style={{ paddingLeft: 8 + r.depth * 14 + "px" }} aria-expanded={r.dir ? open.has(r.path) : undefined} onClick={() => onPick(r.path, r.dir)} title={r.path}>
+        <span class="fx-twist" aria-hidden="true">{r.dir ? (open.has(r.path) ? "▾" : "▸") : ""}</span>
+        <span class={"fx-name" + (r.dir ? " dir" : "")}>{r.name}</span>
+        {m && <span class={"fx-mark m-" + (m === "•" ? "dot" : m)} aria-label={m === "•" ? "has changes" : "change " + m}>{m}</span>}
+      </button>
+    );
+  };
+  return (
+    <nav class="fx-tree" ref={scroller} aria-label="Files">
+      <div ref={list} style={v.on ? { height: v.size + "px", position: "relative" } : undefined}>
+        {!kids[""] && <p class="t3 fx-pad">Reading…</p>}
+        {kids[""]?.length === 0 && <p class="t3 fx-pad">Empty folder.</p>}
+        {v.on ? v.items.map((it) => <div key={it.key} style={at(it, 0)}>{row(it.index)}</div>) : all.map((_, i) => row(i))}
+      </div>
+    </nav>
+  );
+}
+
+function Jump({ id, onOpen, onClose }: { id: string; onOpen: (p: string) => void; onClose: () => void }) {
+  const [query, setQuery] = useState(""), [hits, setHits] = useState<string[]>([]), [i, setI] = useState(0);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => find(id, query).then((p) => { if (live) { setHits(p); setI(0); } }, () => {}), 80);
+    return () => { live = false; clearTimeout(t); };
+  }, [query]);
+  const key = (e: KeyboardEvent) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); setI((n) => Math.min(n + 1, hits.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setI((n) => Math.max(n - 1, 0)); }
+    else if (e.key === "Enter" && hits[i]) { e.preventDefault(); onOpen(hits[i]); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); }
+  };
+  return (
+    <div class="fx-jump" role="dialog" aria-label="Go to file">
+      <input class="mono" autoFocus placeholder="Go to file" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} onKeyDown={key} role="combobox" aria-expanded="true" aria-controls="fx-hits" />
+      <ul id="fx-hits" role="listbox">
+        {hits.map((p, n) => (
+          <li role="option" aria-selected={n === i} class={n === i ? "on" : ""} onMouseDown={(e) => { e.preventDefault(); onOpen(p); }}>
+            <b>{base(p)}</b> <span class="t3">{p}</span>
+          </li>
+        ))}
+        {!hits.length && <li class="t3">No matching files.</li>}
+      </ul>
+    </div>
+  );
+}
+
+export default function Explorer({ id, dir, onClose }: { id: string; dir?: string; onClose: () => void }) {
+  const [kids, setKids] = useState<Record<string, Entry[]>>({});
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [marks, setMarks] = useState<Record<string, string>>({});
+  const [tabs, setTabs] = useState<Tab[]>([]);
+  const [cur, setCur] = useState(0);
+  const [jump, setJump] = useState(false);
+  const [, setTick] = useState(0);
+  const bump = () => setTick((n) => n + 1);
+  const load = (p: string) => listDir(id, p).then((e) => setKids((k) => ({ ...k, [p]: e })), () => setKids((k) => ({ ...k, [p]: [] })));
+  useEffect(() => { load(""); loadMarks(id).then(setMarks, () => {}); }, [id]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") { e.preventDefault(); setJump(true); }
+    };
+    addEventListener("keydown", k, true);
+    return () => removeEventListener("keydown", k, true);
+  }, []);
+  const openFile = (p: string, withDiff = false) => {
+    setJump(false);
+    const at = tabs.findIndex((t) => t.path === p);
+    if (at >= 0) { setCur(at); return; }
+    const t: Tab = { path: p, chunks: {}, asked: new Set([0]), showDiff: withDiff };
+    readChunk(id, p, 0).then((w) => { t.chunks[0] = w; t.total = w.notice ? 0 : w.total; t.notice = w.notice; bump(); }, (e) => { t.notice = "Can't read this file: " + String((e as Error).message ?? e); t.total = 0; bump(); });
+    if (withDiff) toggleDiff(t, true);
+    setTabs([...tabs, t]);
+    setCur(tabs.length);
+  };
+  const toggleDiff = (t: Tab, on = !t.showDiff) => {
+    t.showDiff = on;
+    if (on && !t.diff) diff(id, t.path).then((d) => { t.diff = d.trim() ? d.replace(/\n$/, "").split("\n") : []; bump(); }, () => { t.diff = []; bump(); });
+    bump();
+  };
+  const pick = (p: string, isDir: boolean) => {
+    if (!isDir) return openFile(p);
+    const n = new Set(open);
+    if (n.has(p)) n.delete(p);
+    else { n.add(p); if (!kids[p]) load(p); }
+    setOpen(n);
+  };
+  const close = (i: number) => {
+    const n = tabs.filter((_, j) => j !== i);
+    setTabs(n);
+    setCur(Math.min(cur, Math.max(n.length - 1, 0)));
+  };
+  const t = tabs[cur];
+  return (
+    <Dialog open onClose={jump ? () => setJump(false) : onClose} title={<span>Files <span class="t3 mono fx-dir">{dir}</span></span>} className="fx-dialog" keys={[{ key: "⌃P", label: "go to file" }, { key: "esc", label: "close" }]}>
+      <div class="fx">
+        <Tree kids={kids} open={open} sel={t?.path ?? ""} marks={marks} onPick={pick} />
+        <section class="fx-pane" aria-label="File">
+          {tabs.length > 0 && (
+            <div class="fx-tabs" role="tablist">
+              {tabs.map((x, i) => (
+                <span class={"fx-tab" + (i === cur ? " on" : "")}>
+                  <button type="button" role="tab" aria-selected={i === cur} onClick={() => setCur(i)} title={x.path}>
+                    {base(x.path)}{marks[x.path] && <span class={"fx-mark m-" + marks[x.path]}>{marks[x.path]}</span>}
+                  </button>
+                  <button type="button" class="fx-x" aria-label={"Close " + base(x.path)} onClick={() => close(i)}>×</button>
+                </span>
+              ))}
+            </div>
+          )}
+          {t && (
+            <div class="fx-bar">
+              <span class="mono t3 fx-path">{t.path}{t.total ? " · " + t.total.toLocaleString() + " lines" : ""}</span>
+              <button type="button" class="fx-btn" aria-pressed={t.showDiff} onClick={() => toggleDiff(t)}>{t.showDiff ? "File" : "Diff"}</button>
+            </div>
+          )}
+          {!t && <p class="t3 fx-pad">Pick a file, or press ⌃P to go to one.</p>}
+          {t && t.showDiff && (
+            <div class="fx-scroll mono fx-diff">
+              {!t.diff && <p class="t3 fx-pad">Reading the diff…</p>}
+              {t.diff?.length === 0 && <p class="t3 fx-pad">No changes against HEAD.</p>}
+              {t.diff?.map((l) => <div class={"fx-dline " + diffClass(l)}>{l || " "}</div>)}
+            </div>
+          )}
+          {t && !t.showDiff && (t.notice ? <p class="fx-notice fx-pad">{t.notice}</p> : t.total === undefined ? <p class="t3 fx-pad">Reading…</p> : <Lines key={t.path} id={id} tab={t} bump={bump} />)}
+          {jump && <Jump id={id} onOpen={(p) => openFile(p)} onClose={() => setJump(false)} />}
+        </section>
+      </div>
+    </Dialog>
+  );
+}

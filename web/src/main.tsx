@@ -55,6 +55,7 @@ const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
 const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
 const ContextView = lazy(() => import("./features/chat/contextview"));
+const Explorer = lazy(() => import("./features/files/explorer"));
 // The chat itself loads with the first session view: a first visit lands on New session.
 const Conversation = lazy(() => import("./features/chat/conversation").then((m) => ({ default: m.Conversation })));
 const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ default: m.Composer })));
@@ -156,6 +157,7 @@ function App() {
   const [info, setInfo] = useState<Info | null>(null);
   const [detail, setDetail] = useState<Detail>("expandable");
   const [ctxOpen, setCtxOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   const ss = list(l.store);
   const [f, setF] = useState(0);
   const ids = v.name === "session" ? v.id.split("+") : [];
@@ -188,7 +190,7 @@ function App() {
     else if (a.startsWith("sidebar:")) setPref("sidebar", a.slice(8));
     else if (a === "panel:left") toggleSide();
     else if (a === "panel:right") toggleRail();
-    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote: (m: string) => void (m && import("./lib/notify").then((n) => n.notify(m))), setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
+    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote: (m: string) => void (m && import("./lib/notify").then((n) => n.notify(m))), setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true), openFiles: () => setFilesOpen(true) }));
   };
 
   useEffect(() => {
@@ -335,6 +337,11 @@ function App() {
       {ctxOpen && s && (
         <Suspense fallback={null}>
           <ContextView c={l.store.ctx?.[s.id]} cache={l.store.cache?.[s.id]} report={report} onClose={() => setCtxOpen(false)} />
+        </Suspense>
+      )}
+      {filesOpen && s && (
+        <Suspense fallback={null}>
+          <Explorer id={s.id} dir={s.dir} onClose={() => setFilesOpen(false)} />
         </Suspense>
       )}
       {info && (

@@ -1,0 +1,58 @@
+import { getJSON } from "./client";
+
+// The read-only file explorer's data: one tree level per request, files as windows of lines with
+// spans pre-highlighted by the daemon (smithy-md), changed-file marks and per-file diffs.
+export type Entry = { name: string; dir?: boolean; link?: boolean; size?: number };
+export type Span = [cls: string, text: string];
+export type Win = { path: string; offset: number; total: number; size: number; lines: string[]; spans?: Span[][]; binary?: boolean; too_big?: boolean; notice?: string };
+export type Row = { path: string; name: string; depth: number; dir: boolean };
+
+export const CHUNK = 400;
+
+const base = (id: string) => "/v1/sessions/" + encodeURIComponent(id);
+const q = (o: Record<string, string | number>) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString();
+
+export const listDir = (id: string, path: string) => getJSON<{ entries: Entry[] }>(base(id) + "/files?" + q({ path })).then((r) => r.entries);
+export const readChunk = (id: string, path: string, chunk: number) => getJSON<Win>(base(id) + "/file?" + q({ path, offset: chunk * CHUNK, limit: CHUNK, hl: 1 }));
+export const marks = (id: string) => getJSON<{ marks: Record<string, string> }>(base(id) + "/files/marks").then((r) => r.marks ?? {});
+export const diff = (id: string, path: string) => getJSON<{ diff: string }>(base(id) + "/files/diff?" + q({ path })).then((r) => r.diff);
+export const find = (id: string, query: string) => getJSON<{ paths: string[] }>(base(id) + "/files/find?" + q({ q: query })).then((r) => r.paths);
+
+const join = (dir: string, name: string) => (dir ? dir + "/" + name : name);
+
+// rows is the tree as shown: each open folder's loaded children under it.
+export function rows(kids: Record<string, Entry[]>, open: Set<string>): Row[] {
+  const out: Row[] = [];
+  const walk = (dir: string, depth: number) => {
+    for (const e of kids[dir] ?? []) {
+      const p = join(dir, e.name);
+      out.push({ path: p, name: e.name, depth, dir: !!e.dir });
+      if (e.dir && open.has(p)) walk(p, depth + 1);
+    }
+  };
+  walk("", 0);
+  return out;
+}
+
+// mark is a file's change mark (M A D U R), or "•" for a folder holding a changed file.
+export function mark(r: Row, m: Record<string, string>): string {
+  if (!r.dir) return m[r.path] ?? "";
+  const pre = r.path + "/";
+  return Object.keys(m).some((p) => p.startsWith(pre)) ? "•" : "";
+}
+
+// missing is the chunks lines [from, to) need that are not loaded or loading.
+export function missing(from: number, to: number, have: Set<number>): number[] {
+  const out: number[] = [];
+  for (let c = Math.floor(Math.max(0, from) / CHUNK); c * CHUNK < to; c++) if (!have.has(c)) out.push(c);
+  return out;
+}
+
+// diffClass colors a unified diff line.
+export function diffClass(l: string): string {
+  if (/^(\+\+\+|---|diff |index )/.test(l)) return "meta";
+  if (l.startsWith("+")) return "add";
+  if (l.startsWith("-")) return "del";
+  if (l.startsWith("@@")) return "hunk";
+  return "";
+}

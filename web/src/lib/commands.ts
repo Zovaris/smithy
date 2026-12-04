@@ -42,6 +42,7 @@ const HINTS: Record<string, string> = {
   doctor: "smithy doctor",
   usage: "tokens and cost",
   context: "context window and what fills it",
+  files: "session folder, read-only",
   prompt: "system prompt file",
   sidebar: "side panel: changes and links",
   links: "PRs and issues",
