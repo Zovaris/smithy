@@ -334,6 +334,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/sessions/{id}/compact", sv.compactSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/btw", sv.btw)
 	mux.HandleFunc("GET /v1/sessions/{id}/context", sv.getSessionContext)
+	sv.filesRoutes(mux)
 	mux.HandleFunc("PUT /v1/sessions/{id}/model", sv.setSessionModel)
 	mux.HandleFunc("GET /v1/sessions/{id}/links", sv.getLinks)
 	mux.HandleFunc("POST /v1/sessions/{id}/links", sv.addLink)

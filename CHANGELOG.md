@@ -11,6 +11,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Highlights
 
+- `internal/auto` tests that call `Server.Cycle` directly now wait for its background notification flush (`sv.flushes`) in cleanup. The flush wrote `notify.json` under `$SMITHY_HOME` after the test returned, either into the temp home being removed or into the next test's home, which made `TestSpendCapSetting` and its neighbours fail with `TempDir RemoveAll cleanup: directory not empty`. The diagnostic that found it is removed.
 - Plans and task files in the TUI now draw markdown in the harness theme.
 
 ### New
@@ -21,9 +22,13 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 ### Fixed
 
 - Stats → Plans counts the todo tasks still waiting on a blocker in its blocked column (it always showed 0).
+### Fixed
+
+- In the light theme, markdown tables keep visible lines on any terminal background, and inline code is readable on a clearly different background.
 
 ### Details
 
+- Themed markdown: `Palette.TableRule` (`kit.Theme.Dim`) colours table separators by tinting glamour's `│ ─ ┼` strings, which carry no colour of their own; inline code is drawn in `Strong` on `Border` (was accent on `Focus`, 3.4:1 in steel light), at least 4.5:1 in every theme, held by `TestMarkdownContrast`.
 - `smithy-md --theme <json>` recolours glamour's dark or light style with the harness palette (accent, text tiers, info, code background, rule; true-colour code blocks). `mdrender.RenderTheme` passes `kit.Theme.MarkdownPalette()`; `kit.Markdown` is the one TUI entry point (ascii without colour or Unicode, stock style when the helper predates `--theme`, source when it is missing) and drops OSC 8 links. The chat board's task file uses it (`infoPanel.md`). The web's `.md` already draws from the `--t-*` tokens (TK-150).
 - daemon: `GET /v1/plans`, `GET /v1/plans/{repo}/{plan}` and `GET /v1/plans/{repo}/{plan}/{file}` (spec.md or a task file, 1 MiB cap) read `layout.PlansHome()`; each name must be one non-hidden path element, so nothing outside the plans folder is reachable. `TaskCard` gains `pr_url` (the PR when it is an http(s) link) and `blocked`; `tasks.Read` loads a dir without remembering it. `smithy daemon --demo` serves the demo world's plans. Types in `api.gen.ts` (TK-149).
 - TUI: `/plans` overlay (`chat_plans.go`) with list, plan and file levels; files are drawn off the UI loop with `kit.Markdown` at the box width. Plans joins `navGroups` (Work) (TK-149).
@@ -38,6 +43,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### New
 
+- `/files` in the TUI and the web browses the open session's folder, read-only: a tree that loads one folder at a time, files in tabs with syntax highlighting (large files open as fast as small ones), Ctrl+P to jump to a file, M/A/D/U/R marks on changed files and each file's diff, unified or side by side. Binary and very large files show a notice instead, and so do files that may hold secrets (`.env*`, keys, credential files, or anything the secret scanner flags) unless you turn on `files.show_sensitive` in Settings.
 - Custom API providers: any service that speaks the OpenAI or Anthropic API becomes an API agent of its own (`api:<name>/<model>`), next to the built-in ones in Settings → Agents and the TUI picker, and usable in model roles and fallback chains. Add, edit and remove one on the web, and Test connection lists its models without spending a token. See [docs/model-roles.md](docs/model-roles.md#custom-providers).
 - Stats moved into the harness: `/stats` in the TUI (and `smithy stats`, which now opens it) and the Stats page on the web show Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System and History in the harness's own look. The separate stats dashboard is gone; its actions (accept or reject a decision, pause intake, edit settings) live in Decisions, `smithy auto` and Settings.
 - Markdown in the TUI (task files on the chat's board; plan views will use the same `kit.Markdown` via TK-149) is drawn in your theme's colours, light or dark, instead of a stock style. Without the `smithy-md` helper it still shows as plain text.
@@ -57,6 +63,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Details
 
+- File explorer (TK-146): daemon `GET /v1/sessions/{id}/files` (one level, at most 10,000 entries), `/file` (an offset/limit window of lines plus the total, highlighted spans with `hl=1`; over 64 MB or binary gives a notice), `/files/marks` (`git status --porcelain -z`), `/files/diff` (`git diff HEAD`, `--no-index` for untracked) and `/files/find` (fuzzy over `git ls-files -co --exclude-standard`, cached 10 s). Every route is a GET; paths go through `filepath.IsLocal` and `os.Root`, so `..`, absolute paths and symlinks out of the session folder are refused, and git gets `:(literal)` pathspecs. Highlighting runs in `smithy-md --code NAME` (Chroma, ADR 0021) through `mdrender.Highlight`, returning classed spans the TUI and web color from the theme; any error shows plain text. TUI keys: `{`/`}` tabs, `[`/`]` hunks, `s` split diff, `/` and `n`/`N` search (the loaded window), a footer per view. Web rows are virtualized with `useRows`; the explorer is a lazy chunk. Sensitive files stay listed but `/file` and `/files/diff` return `hidden` and a notice instead of content: by name (`.env*`, `*.pem`, `*.key`, `*.p12`/`.pfx`/`.jks`, `id_*`, `credentials`, `.netrc`, `.git-credentials`, `.npmrc`, `.pypirc`, `.htpasswd`, `auth.json`), or when `proof.Secret` flags the file's first MB, the requested window or the diff. `files.show_sensitive` (default false, Settings → Agent) turns this off for every client.
 - One shared helper each instead of local copies: `fsx.WriteAtomic` (temp file plus rename; auto, usage, workflow, pool, config, and agent config injection, which was not atomic before), `fsx.Exists`/`fsx.IsDir`, `text.Clip` (runes, ends in …; guard prompts no longer cut a multi-byte character), `text.Cut` and `text.FirstLine`. The workflow output cap keeps its own `clip` (fixed size and note). Removed code only tests used (`Theme.Plate`, `Theme.LoadingField`, `frameGlyphs`; `applySolution` moved into the bench test) and `web/bun.lock` (CI installs with `npm ci`).
 - One build (ADR 0020, supersedes 0014): the `harness` build tag, the `!harness` stubs, help's "(harness build)" marks and the "needs the harness build" messages are gone; `go build ./cmd/smithy` and the checkout launcher build what the release ships (release adds only `grpcnotrace`). CI vets, lints and tests once.
 - daemon: the events tail also compares the file itself (`os.SameFile`), so a rotation to a new file of the same size and time is no longer skipped (`TestTailReadsARotationWithTheSameSizeAndTime`).

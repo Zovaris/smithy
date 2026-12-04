@@ -25,10 +25,19 @@ func run(args []string, in io.Reader, out, errw io.Writer) int {
 	fs.SetOutput(errw)
 	style := fs.String("style", "dark", "dark, light or ascii")
 	width := fs.Int("width", 80, "word wrap column")
+	code := fs.String("code", "", "highlight stdin as source file NAME: JSON lines of classed spans")
 	theme := fs.String("theme", "", `harness palette as JSON ({"dark":true,"accent":"#F2762E",...}); recolours the dark or light style`)
 	batch := fs.Bool("batch", false, "stdin is a JSON array of markdown documents; stdout is a JSON array of their renders")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if *code != "" {
+		src, err := io.ReadAll(io.LimitReader(in, maxInput+1))
+		if err != nil || len(src) > maxInput {
+			fmt.Fprintln(errw, "smithy-md: can't read stdin (or it is over 8 MB)")
+			return 1
+		}
+		return runCode(*code, src, out, errw)
 	}
 	switch *style {
 	case "dark", "light", "ascii":

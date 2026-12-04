@@ -45,6 +45,20 @@ func TestThemeColorsTheOutput(t *testing.T) {
 	}
 }
 
+func TestThemeColoursTableRules(t *testing.T) {
+	src := "| a | b |\n|---|---|\n| 1 | 2 |\n"
+	for _, dark := range []string{"true", "false"} {
+		theme := `{"dark":` + dark + `,"text":"#2C3746","table_rule":"#75808F"}`
+		var out, errb bytes.Buffer
+		if c := run([]string{"--width", "40", "--theme", theme}, strings.NewReader(src), &out, &errb); c != 0 {
+			t.Fatalf("exit %d %s", c, errb.String())
+		}
+		if !strings.Contains(out.String(), "38;2;117;128;143") {
+			t.Fatalf("dark=%s: table rules lack the theme colour: %q", dark, out.String())
+		}
+	}
+}
+
 func TestReleaseBuildsTheHelperForEveryTarget(t *testing.T) {
 	for file, wants := range map[string][]string{
 		"../../scripts/release-build.sh":      {`-o "$d/smithy-md$x" ./cmd/smithy-md`, `files="smithy$x smithy-md$x rg$x LICENSE ripgrep-LICENSE.txt"`},
