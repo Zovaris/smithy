@@ -135,6 +135,15 @@ try {
     await page.getByRole("tab", { name: "Agents", exact: true }).click();
     await page.locator(".fg-open").first().waitFor({ timeout: 10000 });
     await measure(page, `stats-agents@${w}`);
+    // Plans: the list, a plan (tasks and spec) and a task file, from the demo daemon's plans.
+    await goto("#/plans", "main .pl-name");
+    await measure(page, `plans@${w}`);
+    await page.locator("main .pl-name").first().click();
+    await page.locator("main .pl-doc").first().waitFor({ timeout: 10000 });
+    await measure(page, `plan@${w}`);
+    await page.locator("main .pl-sec td a").first().click();
+    await page.locator("main .pl-meta").first().waitFor({ timeout: 10000 });
+    await measure(page, `plan-file@${w}`);
     await goto("#/automations/workflows", "main .page");
     await page.getByRole("button", { name: "New automation" }).click();
     await page.getByRole("dialog").first().waitFor({ timeout: 10000 });
