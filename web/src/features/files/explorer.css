@@ -61,3 +61,6 @@
 .fx-acts { display: flex; gap: 6px; }
 .fx-split { display: grid; grid-template-columns: 1fr 1fr; }
 .fx-split > .fx-dline { overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--t-line); }
+.fx-line.on { background: color-mix(in srgb, var(--t-ember) 12%, transparent); }
+.fx-hit { color: var(--t-primary); }
+.fx-dialog .sph-dialog__close { width: var(--control-h); height: var(--control-h); }
