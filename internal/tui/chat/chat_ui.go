@@ -621,6 +621,9 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.setFocus(-1)
 		return m, nil
 	}
+	if n, cmd, ok := m.scopeKey(k); ok {
+		return n, cmd
+	}
 	switch m.overlay {
 	case overlaySetup, overlayPicker, overlaySkills, overlayWelcome:
 		return m.setupKey(msg)

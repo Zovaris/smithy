@@ -214,6 +214,9 @@ func (m chatView) homeStack(w int) []string {
 			}
 			out = append(out, row(deep, ""))
 		}
+		if f := m.homeFold(); f != "" {
+			out = append(out, row(deep, f), row(deep, ""))
+		}
 	}
 	out = append(out, row(panel, ""), row(panel, m.homeTip()), row(panel, ""))
 	return out
@@ -271,6 +274,10 @@ func (m chatView) homeSplit(w int) []string {
 		addR(t.Fg(t.Text).Render("Nothing here yet: your first message starts a session."))
 		addR("")
 	}
+	if f := m.homeFold(); f != "" {
+		addR(f)
+		addR("")
+	}
 	for len(l) < len(r) {
 		addL("")
 	}
@@ -282,6 +289,41 @@ func (m chatView) homeSplit(w int) []string {
 		out[i] = l[i] + "  " + r[i]
 	}
 	return append(out, "", "  "+m.homeTip())
+}
+
+// homeFolded is how many other projects' sessions home keeps folded: all of them while this
+// project has sessions and every project is not shown.
+func (m chatView) homeFolded() int {
+	if m.allProj {
+		return 0
+	}
+	here, other := 0, 0
+	for i := range m.sessions {
+		s := &m.sessions[i]
+		switch {
+		case s.id == m.current || s.archived:
+		case m.hereDir(s.dir):
+			here++
+		default:
+			other++
+		}
+	}
+	if here == 0 {
+		return 0
+	}
+	return other
+}
+
+// homeFold is the line under home's sessions that says what is folded, or how to fold it again.
+func (m chatView) homeFold() string {
+	t := m.th
+	if n := m.homeFolded(); n > 0 {
+		return t.Fg(t.Muted).Render(fmt.Sprintf("%d in other projects", n)) + t.Fg(t.Dim).Render("  a + enter shows them")
+	}
+	if m.allProj {
+		return t.Fg(t.Dim).Render("every project · a + enter shows this one")
+	}
+	return ""
 }
 
 // recentHead is the line over rec[i] when it is the first from another project: "other
@@ -312,7 +354,7 @@ func dupTitles(ss []chatSession) map[string]bool {
 
 // recent is up to five other sessions, last active first: this folder's, then other projects'.
 func (m chatView) recent() []chatSession {
-	key := listKey{dir: m.dir, root: m.root, current: m.current}
+	key := listKey{dir: m.dir, root: m.root, current: m.current, allProj: m.allProj}
 	if c := m.list; c != nil && c.recentOK && c.fresh(&m, key, c.recentAt) {
 		return c.recent
 	}
@@ -347,6 +389,9 @@ func (m chatView) recentScan() []chatSession {
 		default:
 			out = keep(out, s)
 		}
+	}
+	if !m.allProj && len(in) > 0 {
+		out = nil
 	}
 	res := make([]chatSession, 0, n)
 	for _, s := range append(in, out...) {

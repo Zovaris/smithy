@@ -59,7 +59,7 @@ func (m chatView) loadStats() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
-		r, err := a.Stats(ctx)
+		r, err := a.Stats(m.scopeCtx(ctx))
 		return statsMsg{seq: seq, r: r, err: err}
 	}
 }
@@ -226,7 +226,7 @@ func (m chatView) statsBox(screen []string, w, h int) []string {
 			sub += " " + t.G.Dot + " demo"
 		}
 	}
-	title := "  " + t.Fg(t.Strong).Bold(true).Render("Stats") + t.Fg(t.Muted).Render("   "+kit.Clean(sub))
+	title := "  " + t.Fg(t.Strong).Bold(true).Render("Stats") + t.Fg(t.Muted).Render("   "+kit.Clean(sub)+" · "+m.scopeTag())
 	out := []string{top, fill(focus, bw, spread(title, t.Fg(t.Dim).Render("esc")+"  ", bw))}
 	chips := "  "
 	for i, n := range stats.Names {
