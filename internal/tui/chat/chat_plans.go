@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"fmt"
+	"image/color"
 	"path"
 	"regexp"
 	"strings"
@@ -103,9 +104,43 @@ func (m chatView) loadPlanFile(repo, name, file string) tea.Cmd {
 		if err != nil {
 			return planFileMsg{seq: seq, err: err}
 		}
-		out, _ := planMarkdown(th, f.Text, w)
-		return planFileMsg{seq: seq, f: f, lines: strings.Split(strings.TrimRight(out, "\n"), "\n")}
+		return planFileMsg{seq: seq, f: f, lines: planFileLines(th, f, w)}
 	}
+}
+
+// planFileLines draws a plan file: a task file's title and header lines (Status, Blocked by, PR…)
+// as a block of their own, then its body as markdown; a file without header lines is all markdown.
+func planFileLines(th kit.Theme, f api.PlanFile, w int) []string {
+	if len(f.Fields) == 0 {
+		out, _ := planMarkdown(th, f.Text, w)
+		return strings.Split(strings.TrimRight(out, "\n"), "\n")
+	}
+	var lines []string
+	if f.Title != "" {
+		lines = append(lines, " "+th.Fg(th.Strong).Bold(true).Render(ansi.Truncate(kit.Clean(f.Title), w-1, "…")), "")
+	}
+	kw := 0
+	for _, kv := range f.Fields {
+		kw = max(kw, ansi.StringWidth(kv[0]))
+	}
+	for _, kv := range f.Fields {
+		v := th.Fg(th.Text).Render(ansi.Truncate(kit.Clean(kv[1]), max(w-kw-3, 8), "…"))
+		if strings.EqualFold(kv[0], "status") {
+			_, tone := planStatus(api.TaskCard{Status: strings.ToLower(kv[1])})
+			v = th.Fg(toneOf(th, tone)).Render(kit.Clean(kv[1]))
+		}
+		lines = append(lines, " "+th.Fg(th.Muted).Render(padCell(kv[0], kw))+"  "+v)
+	}
+	if strings.TrimSpace(f.Body) != "" {
+		out, _ := planMarkdown(th, f.Body, w)
+		lines = append(append(lines, ""), strings.Split(strings.TrimRight(out, "\n"), "\n")...)
+	}
+	return lines
+}
+
+// toneOf is a row tone's colour in th, the way toneColor colours /stats rows.
+func toneOf(th kit.Theme, tone string) color.Color {
+	return chatView{th: th}.toneColor(tone)
 }
 
 func (m chatView) plansUpdate(msg tea.Msg) (chatView, tea.Cmd) {

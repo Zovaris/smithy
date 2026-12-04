@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -40,7 +41,11 @@ func (f *plansSessions) Plan(_ context.Context, repo, plan string) (api.Plan, er
 
 func (f *plansSessions) PlanFile(_ context.Context, repo, plan, file string) (api.PlanFile, error) {
 	f.asked = append(f.asked, repo+"/"+plan+"/"+file)
-	return api.PlanFile{Name: file, Text: "# " + file + "\n\nBody of " + file + "\n"}, nil
+	if file == "spec.md" {
+		return api.PlanFile{Name: file, Text: "# spec.md\n\nBody of spec.md\n", Title: "spec.md", Fields: [][2]string{}, Body: "Body of spec.md\n"}, nil
+	}
+	return api.PlanFile{Name: file, Text: "# 02 · TUI view\nStatus: doing\nBlocked by: 01\n\nBody of " + file + "\n", Title: "02 · TUI view",
+		Fields: [][2]string{{"Status", "doing"}, {"Blocked by", "01"}}, Body: "Body of " + file + "\n"}, nil
 }
 
 func plainMarkdown(t *testing.T) {
@@ -81,8 +86,14 @@ func TestPlansListOpensAPlanThenATaskFile(t *testing.T) {
 	m = cpress(m, ckey("down"))
 	m = cpress(m, ckey("down"))
 	m = cpress(m, ckey("enter"))
-	if out = screen(m); !strings.Contains(out, "Body of 02-tui.md") || f.asked[len(f.asked)-1] != "smithy/v029/02-tui.md" {
+	if out = screen(m); !strings.Contains(out, "MD:Body of 02-tui.md") || f.asked[len(f.asked)-1] != "smithy/v029/02-tui.md" {
 		t.Fatalf("task file %v:\n%s", f.asked, out)
+	}
+	if !regexp.MustCompile(`Status\s+doing`).MatchString(out) || !regexp.MustCompile(`Blocked by\s+01`).MatchString(out) || strings.Contains(out, "MD:# 02") {
+		t.Fatalf("header not a block of its own:\n%s", out)
+	}
+	if strings.Index(out, "02 · TUI view") > strings.Index(out, "Status") || strings.Index(out, "Blocked by") > strings.Index(out, "MD:Body") {
+		t.Fatalf("header out of order:\n%s", out)
 	}
 	m = cpress(m, ckey("esc"))
 	if m.plans.file != nil || m.plans.plan == nil {
