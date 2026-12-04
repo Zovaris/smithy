@@ -422,12 +422,12 @@ func (m chatView) planListRows(bw, body int) []string {
 
 func (m chatView) planRows(bw, body int) []string {
 	p := m.plans.plan
-	spec := "no spec.md"
-	if p.Spec != "" {
-		spec = or(p.Info.Title, "spec")
+	spec, tone := "spec.md", "accent"
+	if p.Spec == "" {
+		spec, tone = "no spec.md", "muted"
 	}
-	rows := [][]string{{"", "spec.md", spec, "", ""}}
-	tones := [][]string{{"accent", "accent", "", "", ""}}
+	rows := [][]string{{"", spec, "spec", "", ""}}
+	tones := [][]string{{"", tone, "muted", "", ""}}
 	for _, tk := range p.Tasks {
 		st, tone := planStatus(tk)
 		rows = append(rows, []string{tk.NN, tk.Title, st, prLabel(tk.PR), strings.Join(tk.Blockers, ", ")})
