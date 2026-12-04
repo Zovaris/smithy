@@ -35,6 +35,7 @@ Daily
                 activity
   stop          stop the local background daemon
   tasks         the shared task list (smithy tasks board --all)
+  tend          how the daemon tends batch PRs: off, watch or fix (default off)
   wait          wait without tokens for PRs, runs, branches, issues or a batch
   web           print or open the daemon's web UI link
   workflow      workflows: flows of steps you run: list, show, add, example,
