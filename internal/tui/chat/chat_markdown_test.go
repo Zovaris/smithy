@@ -2,10 +2,13 @@ package chat
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/Zovaris/smithy/internal/daemon"
@@ -213,5 +216,38 @@ func TestMarkdownRowsDropGlamourMargin(t *testing.T) {
 	got := mdLines("\n  \x1b[1mHi\x1b[0m  \n    - x\n\n")
 	if len(got) != 2 || ansi.Strip(got[0]) != "Hi  " || ansi.Strip(got[1]) != "  - x" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+// A smithy-md that never answers: the chat keeps drawing the plain replies at once, and the
+// render it asked for gives up at mdrender.Timeout and leaves them plain.
+func TestMarkdownHangingHelperNeverFreezesTheChat(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell stand-in")
+	}
+	hang := filepath.Join(t.TempDir(), "smithy-md")
+	if err := os.WriteFile(hang, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SMITHY_MD", hang)
+	old := mdrender.Timeout
+	mdrender.Timeout = 200 * time.Millisecond
+	t.Cleanup(func() { mdrender.Timeout = old })
+	m := longChat(5)
+	runs := mdrender.Runs()
+	cmd := m.mdScan()
+	m = chatStep(m, ckey("up"))
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "answer **4**") || mdrender.Runs() != runs {
+		t.Fatalf("the UI loop ran the helper (%d runs) or lost the plain replies:\n%s", mdrender.Runs()-runs, v)
+	}
+	done := make(chan chatView, 1)
+	go func() { done <- mdApply(m, cmd) }()
+	select {
+	case m = <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the render did not give up on a hanging helper")
+	}
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "answer **4**") {
+		t.Fatalf("a failed render loses the plain reply:\n%s", v)
 	}
 }
