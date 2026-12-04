@@ -79,3 +79,6 @@ export function diffClass(l: string): string {
   if (l.startsWith("@@")) return "hunk";
   return "";
 }
+
+// isMd reports a file /files opens rendered: .md and .markdown.
+export const isMd = (p: string) => /\.(md|markdown)$/i.test(p);

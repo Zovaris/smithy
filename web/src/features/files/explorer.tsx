@@ -1,16 +1,17 @@
 import { Dialog } from "@zovaris/sephiro/dialog";
 import "@zovaris/sephiro/css/dialog.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { CHUNK, diff, diffClass, find, listDir, search, mark, marks as loadMarks, missing, readChunk, rows as flatten, split, type Entry, type Span, type Win } from "../../lib/files";
+import { CHUNK, diff, diffClass, find, isMd, listDir, search, mark, marks as loadMarks, missing, readChunk, rows as flatten, split, type Entry, type Span, type Win } from "../../lib/files";
 import { at, useRows } from "../../lib/virtual";
 import type { FileHit } from "../../lib/api.gen";
 import "./explorer.css";
+import { Md } from "../../components/md";
 
 // Explorer is /files: the open session's folder, read-only. The tree loads one level per opened
 // folder; each open file is a tab that loads its lines in windows as you scroll, highlighted by
 // the daemon; changed files carry their git mark and open their diff. Nothing here writes.
 
-type Tab = { path: string; goto?: number; mark?: number; total?: number; notice?: string; chunks: Record<number, Win>; asked: Set<number>; diff?: string[]; showDiff: boolean; split?: boolean };
+type Tab = { path: string; goto?: number; mark?: number; total?: number; notice?: string; chunks: Record<number, Win>; asked: Set<number>; diff?: string[]; showDiff: boolean; split?: boolean; rendered?: boolean };
 
 const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const LINE = 20;
@@ -173,12 +174,12 @@ export default function Explorer({ id, dir, path, line, onClose }: { id: string;
     setGrep(false);
     const at = tabs.findIndex((t) => t.path === p);
     if (at >= 0) {
-      if (ln) { tabs[at].mark = ln - 1; tabs[at].showDiff = false; tabs[at] = { ...tabs[at], goto: ln }; setTabs([...tabs]); }
+      if (ln) { tabs[at].mark = ln - 1; tabs[at].showDiff = false; tabs[at].rendered = false; tabs[at] = { ...tabs[at], goto: ln }; setTabs([...tabs]); }
       setCur(at);
       return;
     }
     const c = ln ? Math.floor((ln - 1) / CHUNK) : 0;
-    const t: Tab = { path: p, goto: ln, mark: ln ? ln - 1 : undefined, chunks: {}, asked: new Set([c]), showDiff: withDiff };
+    const t: Tab = { path: p, goto: ln, mark: ln ? ln - 1 : undefined, chunks: {}, asked: new Set([c]), showDiff: withDiff, rendered: isMd(p) && !ln };
     if (c) readChunk(id, p, c).then((w) => { t.chunks[c] = w; bump(); }, () => t.asked.delete(c));
     readChunk(id, p, 0).then((w) => { t.chunks[0] = w; t.total = w.notice ? 0 : w.total; t.notice = w.notice; bump(); }, (e) => { t.notice = "Can't read this file: " + String((e as Error).message ?? e); t.total = 0; bump(); });
     if (withDiff) toggleDiff(t, true);
@@ -225,6 +226,7 @@ export default function Explorer({ id, dir, path, line, onClose }: { id: string;
               <span class="mono t3 fx-path">{t.path}{t.total ? " · " + t.total.toLocaleString() + " lines" : ""}</span>
               <span class="fx-acts">
                 {t.showDiff && <button type="button" class="fx-btn" aria-pressed={!!t.split} onClick={() => { t.split = !t.split; bump(); }}>{t.split ? "Unified" : "Split"}</button>}
+                {isMd(t.path) && !t.showDiff && <button type="button" class="fx-btn" aria-pressed={!t.rendered} onClick={() => { t.rendered = !t.rendered; bump(); }}>{t.rendered ? "Source" : "Rendered"}</button>}
                 <button type="button" class="fx-btn" aria-pressed={t.showDiff} onClick={() => toggleDiff(t)}>{t.showDiff ? "File" : "Diff"}</button>
               </span>
             </div>
@@ -243,7 +245,12 @@ export default function Explorer({ id, dir, path, line, onClose }: { id: string;
               ))}
             </div>
           )}
-          {t && !t.showDiff && (t.notice ? <p class="fx-notice fx-pad">{t.notice}</p> : t.total === undefined ? <p class="t3 fx-pad">Reading…</p> : <Lines key={t.path} id={id} tab={t} bump={bump} />)}
+          {t && !t.showDiff && (t.notice ? <p class="fx-notice fx-pad">{t.notice}</p> : t.total === undefined ? <p class="t3 fx-pad">Reading…</p> : t.rendered && t.chunks[0] ? (
+            <div class="fx-scroll fx-pad fx-md">
+              <Md text={t.chunks[0].lines.join("\n")} />
+              {t.total > t.chunks[0].lines.length && <p class="t3">The first {t.chunks[0].lines.length} lines are rendered; Source shows the whole file.</p>}
+            </div>
+          ) : <Lines key={t.path} id={id} tab={t} bump={bump} />)}
           {jump && <Jump id={id} onOpen={(p) => openFile(p)} onClose={back} />}
           {grep && <Grep id={id} onOpen={(h) => openFile(h.path, false, h.line)} onClose={back} />}
         </section>
