@@ -43,7 +43,7 @@ PR target: {{base}}. Merge mode: {{merge}}.[if stack] Stacked on {{prereq}}: mer
 [end][if smelt]
 - Workflow: read {{smelt}} and follow it yourself at speed fast, the phases 0 context, build, check,
   ship in order (build test-first; check the diff against the Spec-check list in its
-  agents/reviewer.md yourself; ship with `smithy receipt run`, `smithy scan --base {{base}}`, PR body
+  agents/reviewer.md yourself; ship with `smithy receipt run`, `smithy scan --base {{base}}` (exit 3: nothing scanned, check the base), PR body
   with `smithy receipt list --md`). No test or review agents (a security agent only if the change
   is risky): the warden checks the merged batch once. A missing phase is a failed task; its references/, agents/ and scripts/ paths are relative to its folder. Not a slash command.
 [end][if debug]- Bug: smelt fast via the debug path (its references/DEBUG.md): commit the repro test alone, then on that

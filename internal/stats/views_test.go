@@ -47,6 +47,22 @@ func TestDecisionsListWaitingFirst(t *testing.T) {
 	}
 }
 
+func TestReviewHintUsesTheGatedMerge(t *testing.T) {
+	s := Demo(fixedNow)
+	found := false
+	for _, r := range needRows(s) {
+		if r.Cells[0] == "review" {
+			found = true
+			if !strings.HasPrefix(r.Cells[3], "smithy pr merge ") {
+				t.Fatalf("review hint %q bypasses smithy pr merge's green gate", r.Cells[3])
+			}
+		}
+	}
+	if !found {
+		t.Fatal("demo has no review row")
+	}
+}
+
 func TestHistoryGroupsPastDays(t *testing.T) {
 	time.Local = time.UTC
 	cost := 1.25
@@ -78,12 +94,15 @@ func TestHistoryGroupsPastDays(t *testing.T) {
 }
 
 func TestCountsByStage(t *testing.T) {
-	s := Snapshot{Batches: []Batch{{Items: []Item{{}, {}, {}}}}}
+	s := Snapshot{Batches: []Batch{{Items: []Item{{}, {}, {}, {}, {}, {}}}}}
 	s.Batches[0].Items[0].Stage = "working"
-	s.Batches[0].Items[1].Stage = "verify"
+	s.Batches[0].Items[1].Stage, s.Batches[0].Items[1].State = "verify", "ready"
 	s.Batches[0].Items[2].Stage, s.Batches[0].Items[2].CI = "verify", "pending"
-	if w, _, _, r, ci := Counts(s); w != 1 || r != 1 || ci != 1 {
-		t.Fatalf("counts %d %d %d", w, r, ci)
+	s.Batches[0].Items[3].Stage, s.Batches[0].Items[3].State, s.Batches[0].Items[3].CI = "verify", "pr_open", "-"
+	s.Batches[0].Items[4].Stage, s.Batches[0].Items[4].State, s.Batches[0].Items[4].CI = "verify", "pr_open", "green"
+	s.Batches[0].Items[5].Stage, s.Batches[0].Items[5].CI = "verify", "red"
+	if w, _, _, r, ci := Counts(s); w != 1 || r != 2 || ci != 2 {
+		t.Fatalf("counts %d %d %d: a PR with no CI yet is not ready", w, r, ci)
 	}
 }
 

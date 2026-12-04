@@ -18,7 +18,7 @@ var advGroups = []struct {
 	name     string
 	prefixes []string
 }{
-	{"Batches", []string{"tasks.", "git.", "warden.", "route.", "stack.", "ask."}},
+	{"Batches", []string{"tasks.", "git.", "warden.", "route.", "stack.", "ci.", "ask."}},
 	{"Tend", []string{"tend."}},
 	{"Watch", []string{"watch."}},
 	{"Guard", []string{"guard."}},

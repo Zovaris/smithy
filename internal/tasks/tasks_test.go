@@ -289,7 +289,7 @@ func TestSummary(t *testing.T) {
 	if got, want := Summary(ts), "1/4 done, 1 doing, 1 ready"; got != want {
 		t.Errorf("got %q want %q", got, want)
 	}
-	if got, want := Summary(nil), "0/0 done, 0 doing, 0 ready"; got != want {
+	if got, want := Summary(nil), "no tasks"; got != want {
 		t.Errorf("empty: %q", got)
 	}
 }

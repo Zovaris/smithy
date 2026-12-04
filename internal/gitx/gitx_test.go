@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -117,7 +116,8 @@ func TestVerdict(t *testing.T) {
 		{"OPEN", "pending", "MERGEABLE", false, "", no, "pending"},
 		{"OPEN", "green", "CONFLICTING", false, "", no, "conflict"},
 		{"OPEN", "red", "CONFLICTING", false, "", no, "conflict"},
-		{"OPEN", "none", "MERGEABLE", false, "head", no, "green"},
+		{"OPEN", "none", "MERGEABLE", false, "head", no, "pending"},
+		{"OPEN", "none", "MERGEABLE", true, "head", no, "pending"},
 		{"OPEN", "green", "UNKNOWN", false, "", no, "pending"},
 		{"OPEN", "green", "UNKNOWN", true, "", no, "pending"},
 		{"OPEN", "red", "UNKNOWN", false, "", no, "red"},
@@ -127,7 +127,7 @@ func TestVerdict(t *testing.T) {
 			t.Errorf("Verdict(%+v) = %s, want %s", c, got, c.want)
 		}
 	}
-	if Checks([]Rollup{{Conclusion: "success"}, {Conclusion: "", State: ""}}, failRe, pendingRe) != "pending" {
+	if Checks([]Rollup{{Conclusion: "success"}, {Conclusion: "", State: ""}}) != "pending" {
 		t.Error("missing outcome counts as pending")
 	}
 }
@@ -167,7 +167,7 @@ func TestSummarize(t *testing.T) {
 	}
 	s, _ := Summarize([]byte(`{"url":"u","state":"OPEN"}`), []byte(`{}`), []byte(`{}`))
 	b, _ := json.Marshal(s)
-	if string(b) != `{"url":"u","state":"OPEN","checks":"none","mergeable":"UNKNOWN","review":"none","unresolved":0,"behind":0,"head":null,"base":null,"action":"wait"}` {
+	if string(b) != `{"url":"u","state":"OPEN","checks":"none","why":"no checks yet","mergeable":"UNKNOWN","review":"none","unresolved":0,"behind":0,"head":null,"base":null,"action":"wait"}` {
 		t.Errorf("defaults: %s", b)
 	}
 }
@@ -265,30 +265,6 @@ func TestCommitFailurePrintsErrorLast(t *testing.T) {
 	}
 }
 
-func TestCIPending(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	if CIPending(dir) {
-		t.Error("no workflows dir: want false")
-	}
-	wf := filepath.Join(dir, ".github", "workflows")
-	if err := os.MkdirAll(wf, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(wf, "README.md"), []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if CIPending(dir) {
-		t.Error("no workflow file: want false")
-	}
-	if err := os.WriteFile(filepath.Join(wf, "ci.yml"), []byte("on: push"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if !CIPending(dir) {
-		t.Error("ci.yml: want true")
-	}
-}
-
 func TestVerifyConflictExit4(t *testing.T) {
 	for _, checks := range []string{"PENDING", "FAILURE", "SUCCESS"} {
 		dir := t.TempDir()
@@ -320,14 +296,13 @@ func TestWithoutPRHint(t *testing.T) {
 
 func TestChecksAllSkippedIsNotGreen(t *testing.T) {
 	t.Parallel()
-	fail, pend := regexp.MustCompile(`FAILURE|ERROR|CANCELLED|TIMED_OUT`), regexp.MustCompile(`PENDING|QUEUED|IN_PROGRESS`)
-	if g := Checks([]Rollup{{Conclusion: "SKIPPED"}, {Conclusion: "NEUTRAL"}}, fail, pend); g != "none" {
+	if g := Checks([]Rollup{{Conclusion: "SKIPPED"}, {Conclusion: "NEUTRAL"}}); g != "none" {
 		t.Fatalf("all skipped = %q", g)
 	}
-	if g := Checks([]Rollup{{Conclusion: "SKIPPED"}, {Conclusion: "SUCCESS"}}, fail, pend); g != "green" {
+	if g := Checks([]Rollup{{Conclusion: "SKIPPED"}, {Conclusion: "SUCCESS"}}); g != "green" {
 		t.Fatalf("skipped + success = %q", g)
 	}
-	if g := Checks([]Rollup{{State: "SUCCESS"}}, fail, pend); g != "green" {
+	if g := Checks([]Rollup{{State: "SUCCESS"}}); g != "green" {
 		t.Fatalf("status success = %q", g)
 	}
 }
