@@ -1,11 +1,26 @@
 package main
 
 import (
-	"github.com/Zovaris/smithy/internal/tui/kit"
-	"github.com/Zovaris/smithy/internal/tui/stats"
+	"fmt"
+
+	"github.com/Zovaris/smithy/internal/tui/chat"
 )
 
+const statsUsage = `usage: smithy stats [url | --server <name|url>]
+Opens the harness (smithy chat) on /stats: the forge's views, Overview, Agents, Incoming,
+Decisions, Done, Activity, Worktrees, Plans, System and History, read from the daemon. The web UI
+shows the same views under Stats. Keys: left/right or 1-9, 0 switch views; up/down move; enter
+details; o open the link; r reload; esc close.`
+
 func registerStats() {
-	register("stats", "live stats of the forge: agents, incoming issues, what needs you, activity", stats.Usage, "--no-anim --demo",
-		func(args []string) int { kit.Version = version; return stats.Main(args) })
+	register("stats", "the harness on /stats: agents, incoming issues, what needs you, activity", statsUsage, "--server=",
+		func(args []string) int {
+			for _, a := range args {
+				if a == "-h" || a == "--help" {
+					fmt.Println(statsUsage)
+					return 0
+				}
+			}
+			return chat.Chat(append([]string{"--stats"}, args...))
+		})
 }

@@ -512,6 +512,10 @@ func (m chatView) infoBox(screen []string, w, h int) []string {
 		lines = append([]string{"#SETTING", "-> " + settingRow(*p)}, lines...)
 	}
 	for _, l := range lines {
+		if m.info.md {
+			items = append(items, boxItem{label: l + " "})
+			continue
+		}
 		if strings.HasPrefix(l, "#") {
 			items = append(items, boxItem{group: strings.TrimPrefix(l, "#")})
 			continue

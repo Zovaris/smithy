@@ -77,6 +77,8 @@ type chatMsg struct {
 	times               int // how many identical notes in a row this one stands for
 	width, ver          int
 	lines               []string
+	mdSrc               string // the source mdSum hashes
+	mdSum               uint64
 }
 
 // anchor maps an offset to message i with r of its rows hidden below the screen; width is the
@@ -110,6 +112,7 @@ type chatView struct {
 	heldTo   int64
 	sessions []chatSession
 	list     *listMemo  // listed()'s cache, shared by the model's copies
+	mdc      *mdCache   // agent replies drawn as markdown, shared by the model's copies
 	sidx     *sessIndex // sessionAt's id index, shared by the model's copies
 	// decide posts an answer to /v1/decisions and returns a chatDecidedMsg.
 	decide func(id, answer string) tea.Cmd
@@ -125,6 +128,7 @@ type chatView struct {
 	mcp          mcpPanel
 	queue        queuePanel  // /queue state
 	jobs         jobsPanel   // /tasks state
+	forge        statsPanel  // /stats state
 	mem          memoryPanel // /memory state
 	queues       sendQueues  // messages typed during a session's turn, sent in order when it ends
 	qEdit        bool        // the input holds a queued message taken back with up
@@ -237,12 +241,13 @@ type infoPanel struct {
 	title  string
 	lines  []string
 	scroll bool
+	md     bool          // lines are markdown smithy-md already drew; shown as they are
 	set    *panelSetting // a setting row on top, cycled with left/right; nil: none
 	urls   []string      // per line: the link it opens, copies or removes; /links only
 }
 
 func newChatView(stream <-chan api.ClientMsg, url string, th kit.Theme) chatView {
-	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}, sidx: &sessIndex{}}
+	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}, sidx: &sessIndex{}, mdc: newMDCache()}
 }
 
 // newComposer is the input pinned at the bottom: a textarea on the raised tier behind the
@@ -291,6 +296,7 @@ type chatArgs struct {
 	server     string
 	standalone bool
 	welcome    bool
+	stats      bool   // open on /stats (smithy stats)
 	open       string // a session to open once connected (after /connect)
 }
 
@@ -301,6 +307,8 @@ func parseChatArgs(args []string) (chatArgs, error) {
 		switch {
 		case x == "--welcome":
 			a.welcome = true
+		case x == "--stats":
+			a.stats = true
 		case x == "--standalone":
 			a.standalone = true
 		case x == "--server":
@@ -509,6 +517,9 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	if a.welcome {
 		m.welcome = welcomeSplash
 	}
+	if a.stats {
+		m.overlay = overlayStats
+	}
 	m.hold(notes, st.LastSeq)
 	m.setPending(st.Pending)
 	m.offerAsk()
@@ -563,7 +574,7 @@ func (m *chatView) release() {
 }
 
 func (m chatView) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend())
+	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend(), m.startStats())
 }
 
 func (m chatView) wait() tea.Cmd {
@@ -604,8 +615,19 @@ func repeats(p, c *chatMsg) bool {
 }
 
 func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch d := msg.(type) {
+	case mdDoneMsg:
+		m.mdDone(d)
+		return m, m.mdScan()
+	case mdSettleMsg:
+		if d.seq == m.mdc.seq {
+			m.mdc.settling = false
+		}
+		return m, m.mdScan()
+	}
 	n, cmd := m.update(msg)
 	m = n.(chatView)
+	cmd = tea.Batch(cmd, m.mdScan())
 	if k, ok := msg.(tea.KeyPressMsg); ok && (k.String() == "ctrl+k" || k.String() == "ctrl+l") {
 		cmd = tea.Batch(cmd, tea.ClearScreen)
 	}
@@ -626,6 +648,13 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case clockMsg:
 		return m, tea.Batch(clockTick(), m.loadTend())
+	case statsMsg:
+		return m.statsLoaded(msg)
+	case statsTickMsg:
+		if msg.seq != m.forge.seq || m.overlay != overlayStats {
+			return m, nil
+		}
+		return m, m.loadStats()
 	case jobsMsg:
 		return m.jobsLoaded(msg)
 	case jobsTickMsg:
@@ -1063,6 +1092,9 @@ func (m chatView) textRows(c *chatMsg, w int) []string {
 		}
 		return append(lines, m.gap(w))
 	}
+	if rows, ok := m.mdRows(c, bw); ok {
+		return m.mdLanes(rows, w)
+	}
 	body := t.Fg(t.Text)
 	text := c.text
 	switch {
@@ -1261,6 +1293,8 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.queueBox(out, w, m.height)
 	case overlayJobs:
 		out = m.jobsBox(out, w, m.height)
+	case overlayStats:
+		out = m.statsBox(out, w, m.height)
 	case overlayMemory:
 		out = m.memoryBox(out, w, m.height)
 	case overlayUsage:

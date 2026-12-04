@@ -11,20 +11,34 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Highlights
 
+- Plans and task files in the TUI now draw markdown in the harness theme.
+
+### Details
+
+- `smithy-md --theme <json>` recolours glamour's dark or light style with the harness palette (accent, text tiers, info, code background, rule; true-colour code blocks). `mdrender.RenderTheme` passes `kit.Theme.MarkdownPalette()`; `kit.Markdown` is the one TUI entry point (ascii without colour or Unicode, stock style when the helper predates `--theme`, source when it is missing) and drops OSC 8 links. The chat board's task file uses it (`infoPanel.md`). The web's `.md` already draws from the `--t-*` tokens (TK-150).
+
+## v0.28.0 — 2026-12-03 — Optimization update
+
+### Highlights
+
 - Upgrading from a version before v0.27 now needs a stop at v0.27 first: the code that moved old settings, installs, workflow files and plaintext keys forward is gone.
+- Upgrading from a version before v0.28 needs a stop at v0.28 first (`smithy update 0.28.0`, then `smithy update`): releases now ship only the per-platform archives, and the installer and `smithy update` refuse an older version with a message saying so.
 
 ### New
 
 - `/files` in the TUI and the web browses the open session's folder, read-only: a tree that loads one folder at a time, files in tabs with syntax highlighting (large files open as fast as small ones), Ctrl+P to jump to a file, M/A/D/U/R marks on changed files and each file's diff, unified or side by side. Binary and very large files show a notice instead.
 - Custom API providers: any service that speaks the OpenAI or Anthropic API becomes an API agent of its own (`api:<name>/<model>`), next to the built-in ones in Settings → Agents and the TUI picker, and usable in model roles and fallback chains. Add, edit and remove one on the web, and Test connection lists its models without spending a token. See [docs/model-roles.md](docs/model-roles.md#custom-providers).
+- Stats moved into the harness: `/stats` in the TUI (and `smithy stats`, which now opens it) and the Stats page on the web show Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System and History in the harness's own look. The separate stats dashboard is gone; its actions (accept or reject a decision, pause intake, edit settings) live in Decisions, `smithy auto` and Settings.
+- Markdown in the TUI (task files on the chat's board; plan views will use the same `kit.Markdown` via TK-149) is drawn in your theme's colours, light or dark, instead of a stock style. Without the `smithy-md` helper it still shows as plain text.
 - `smithy config set daemon.socket true` makes the background daemon also listen on a Unix socket (`~/.smithy/daemon.sock`, owner-only); the TUI on this machine connects through it and falls back to the port. Off by default, skipped on Windows.
+- Agent replies in the TUI chat are drawn as markdown in your theme (headings, **bold**, *italics*, `code`, lists, code blocks). A reply still streaming shows as plain text until it finishes; scrolling stays instant. Without the `smithy-md` helper replies stay plain text.
 
 ### Fixed
 
 - Web and TUI chat sessions and `/btw` on an API agent now follow the role's fallback chain: a rejected key, no credit, a lasting rate limit or no stored key moves the turn to the next entry, and the session shows the agent and model that answered.
 - Each release has one download per platform (`smithy-<os>-<arch>.tar.gz`, a compressed `.zip` on Windows) holding smithy and its helpers, instead of about 20 loose files; install and `smithy update` fetch and check that one archive.
 - A repo's `.smithy/config.json` can no longer point your stored keys at another host: every `provider.*` setting (a claude CLI gateway's url and harness too), `decide.url` and every `*.key_env` are read from your own settings only; a repo's copy is ignored with a warning and `smithy config set --repo` refuses them.
-- The smithy binary is smaller: markdown in the TUI Plans reader is now drawn by a small `smithy-md` helper that installs and updates next to smithy. Without it the reader shows plain markdown.
+- The smithy binary is smaller: markdown in the TUI is now drawn by a small `smithy-md` helper that installs and updates next to smithy. Without it markdown shows as plain text.
 - An idle daemon does almost no work: it no longer rereads every session's folder, re-encodes live events or wakes every second to check for answers.
 - The TUI chat draws as fast with 10,000 sessions as with 1,000, and the daemon lists sessions in a few milliseconds instead of tens.
 - The web app stays smooth with long chats and many sessions: the chat and the sidebar's session list draw only the rows on screen once they pass 150.
@@ -56,8 +70,11 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - daemon: the sessions' newest-first order is kept between requests; a request checks it in one pass and sorts again only when a session was added or moved. `GET /v1/sessions?limit=50`: 10k sessions 1.85 ms to 0.18 ms, 1k 0.15 ms to 0.06 ms; the whole list at 10k 8.9 ms to 7.3 ms (`BenchmarkListSessionsPage10k`, `TestSortedSessionsFollowUpdatesAndNewSessions`).
 - Role fallback for API entries (TK-143): one rule, `roleChain.walk`, runs a turn along the chain for both daemon runners; `apiRunner` now takes `SetRole` (it had none, so sessions and `/btw` on an `api:` primary never moved on) and can move to an API or a CLI entry. `roles.StatusFailover` is the one HTTP status mapping, used by `agents.APIFailover` and by `roles.Failover` for an `api:` entry's `smithy agent: HTTP nnn` log line (a CLI runner moving onto an API entry). A role session or `/btw` whose first API entry has no key (`agents.ErrNoKey`) starts on the next one (`Server.chainRunner`). `smithy agent --bg --role` on an API primary no longer pins the supervisor to `--backend api --model <first>`, so the detached run walks the chain. The web reads an API session's model from its `api:<provider>/<model>` agent.
 - Release assets: `scripts/release-build.sh` (run by `release.yml`, runnable locally with `SMITHY_TARGETS`) packs `smithy`, `smithy-md`, `rg`, `LICENSE` and `ripgrep-LICENSE.txt` per platform into `smithy-<os>-<arch>.tar.gz` / `smithy-windows-amd64.zip`; `scripts/fetch-ripgrep.sh` now writes raw `rg` per platform. `install.sh` downloads `checksums.txt`, then the archive, checks and attests it, unpacks it (refuses one without smithy, skips a missing helper with one line), and falls back to the loose `.gz` assets for releases before v0.28. Transition: v0.28 also publishes the loose `smithy-<os>-<arch>.gz` (`.exe`), `smithy-rg-*` and `ripgrep-LICENSE.txt` that v0.27's install.sh fetches; **v0.29: delete the marked block in `scripts/release-build.sh`** (ADR 0015 amendment). Darwin/arm64 archive 21.8 MB; Windows zip 23.2 MB instead of a 63 MB raw `.exe`.
+- Stats in the harness (TK-148): the snapshot and its views moved from `internal/tui/stats` to `internal/stats` (standard library only), which shapes each view into a table (`stats.Build`); the daemon serves it at `GET /v1/stats` (the questions it holds open Decisions; `smithy daemon --demo` serves the demo world) and `api.Client.Stats` reads it. The TUI's `/stats` box and the web's `#/stats` page render the same rows; `smithy stats` runs `smithy chat --stats`. The serve view moved to `internal/tui/serveview`; the old dashboard (`internal/tui/stats`, its `--demo` and `--no-anim`) is deleted. Plans stays a one-row-per-task-list table; TK-149 owns plans.
 - Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
 - `provider.<name>.protocol` (`openai` | `anthropic`) and `provider.<name>.models` settings; the built-in API providers are presets of the same `apiloop.ProviderInfo` (base URL + protocol), and `provider.New` picks the official SDK client by protocol. Custom providers are read only from the user's settings file. Models come from the endpoint's `/models`, else the manual list; `POST /v1/providers/{name}/test` probes `/models` with no fallback. An API entry in a role chain now fails over on 401/403 (auth), 402 (quota) and an exhausted 429. The web's custom providers moved from Model roles to Settings → Agents.
+- TUI chat markdown (TK-150): finished agent replies render through `kit.MarkdownBatch`, cached by (content hash, text width, theme) in `mdCache`, off the UI goroutine. Opening a chat renders all its replies in one `smithy-md --batch` run (stdin a JSON array of documents, stdout a JSON array of renders); a resize or theme change renders the visible replies first and the rest in one batch 300 ms after it settles; scrolling only reads the cache. `mdrender.Runs` counts helper runs. Apple M1, real helper: 500 replies open in one run, 0.41 s; a scrolled frame 1.6 ms with no run; one finished reply 15 ms (`BenchmarkChatMarkdown`; `TestMarkdown*` prove one batch on open, zero renders on scroll, one render per finished reply).
+- Releases drop the v0.28 transition assets (`smithy-<os>-<arch>.gz`, `smithy-windows-amd64.exe`, `smithy-rg-*`, `ripgrep-LICENSE.txt`): `scripts/release-build.sh` writes the five archives, `smithy-skills.tar.gz` and `checksums.txt`. `install.sh` loses the loose-asset path and exits 3 when `checksums.txt` lists no archive; `smithy update <pin>` refuses a pin before 0.28 (exit 2) before downloading anything (ADR 0015).
 
 ## v0.27.0 — 2026-12-03
 

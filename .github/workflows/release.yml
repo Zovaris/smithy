@@ -33,8 +33,7 @@ jobs:
       - name: Tests
         run: tests/run.sh
       - name: Build
-        # One archive per platform plus smithy-skills.tar.gz and checksums.txt; until v0.29 also the
-        # loose smithy-<os>-<arch>.gz and smithy-rg-* that v0.27's install.sh fetches (see the script).
+        # One archive per platform plus smithy-skills.tar.gz and checksums.txt, nothing else.
         run: |
           command -v zip >/dev/null || sudo apt-get install -y zip
           sh scripts/release-build.sh "${GITHUB_REF_NAME#v}" dist

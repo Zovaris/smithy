@@ -154,7 +154,7 @@ func Demo(now time.Time) Snapshot {
 				"[git] commit: feat: " + titles[k],
 			}
 			if row.PR != "-" {
-				it.LogTail = append(it.LogTail, "[gh] opened PR "+shortPR(row.PR), "[ci] checks "+sp.ci)
+				it.LogTail = append(it.LogTail, "[gh] opened PR "+ShortPR(row.PR), "[ci] checks "+sp.ci)
 			}
 			b.Items = append(b.Items, it)
 			if sp.state != "" {
@@ -270,13 +270,13 @@ func Demo(now time.Time) Snapshot {
 	spendCap := 120.0
 	w.SpendCap = &spendCap
 	snap := Snapshot{At: now, Watcher: w, Queue: queue, Batches: batches, Tasks: lists, Worktrees: wts, Events: evs, History: evs,
-		Rates: map[string]int{"linear": 1342}, Repo: "smithy", Demo: true,
+		Rates: map[string]int{"linear": 1342}, Repo: "smithy", Demo: true, System: demoSystem(),
 		Decisions: []string{
 			"2026-11-23 · timeout · Retry the export with backoff? → yes, 3 tries · keeps the API polite · ref: https://github.com/acme/atlas/pull/2004",
 			"2026-11-23 · self · Split billing into two services? → not yet · too risky this week",
 			"2026-11-23 · consult · Pin Go 1.27 in CI? → yes · matches go.mod · ref: https://github.com/acme/smithy/pull/2012 · rejected: wait for the 1.27.5 security fix",
 		}}
-	return sanitize(snap)
+	return Sanitize(snap)
 }
 
 func derefS(p *string) string {

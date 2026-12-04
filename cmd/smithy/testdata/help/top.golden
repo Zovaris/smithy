@@ -31,8 +31,8 @@ Daily
   search        search ADRs, glossary and docs, best sources first (--code: the
                 whole repo)
   servers       the daemons this machine talks to: list, add, use, discover
-  stats         live stats of the forge: agents, incoming issues, what needs
-                you, activity
+  stats         the harness on /stats: agents, incoming issues, what needs you,
+                activity
   stop          stop the local background daemon
   tasks         the shared task list (smithy tasks board --all)
   wait          wait without tokens for PRs, runs, branches, issues or a batch

@@ -1,4 +1,4 @@
-package stats
+package serveview
 
 import (
 	"strings"
@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/Zovaris/smithy/internal/auto"
+	"github.com/Zovaris/smithy/internal/stats"
 	"github.com/Zovaris/smithy/internal/tui/kit"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
@@ -28,7 +29,7 @@ func TestServeViewStopConfirm(t *testing.T) {
 	done := make(chan struct{})
 	n := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	m := newServeView(done, nil, make(chan string), kit.NewTheme(true, colorprofile.Ascii, false), func() time.Time { return n },
-		func(time.Time) Snapshot { return Snapshot{} })
+		func(time.Time) stats.Snapshot { return stats.Snapshot{} })
 	var tm tea.Model = m
 	tm, _ = tm.Update(serveLog("orchestrator started: pid 5150"))
 	out := ansi.Strip(strings.Join(tm.(serveView).lines(), "\n"))

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -75,6 +76,10 @@ func Run(args []string, o Options) int {
 		fmt.Fprintf(o.Stdout, "current %s\nlatest  %s\n", vtag(o.Version), tag)
 		return 0
 	}
+	if pin != "" && beforeArchives(pin) {
+		fmt.Fprintf(o.Stderr, "smithy update: v%s is from before v0.28, and its release format can't be installed by this updater; pick v0.28.0 or later (smithy update 0.28.0)\n", pin)
+		return 2
+	}
 	if !force && !isInstalled(o.Exe) {
 		fmt.Fprintf(o.Stderr, "smithy update: this binary (%s) is not the installed one (%s); run that one, or pass --force\n", o.Exe, installedPath())
 		return 2
@@ -100,6 +105,18 @@ func Run(args []string, o Options) int {
 		return 1
 	}
 	return 0
+}
+
+// beforeArchives reports whether v (major.minor[.patch]) predates v0.28, the first release
+// packed as one archive per platform.
+func beforeArchives(v string) bool {
+	f := strings.SplitN(v, ".", 3)
+	if len(f) < 2 {
+		return false
+	}
+	major, err1 := strconv.Atoi(f[0])
+	minor, err2 := strconv.Atoi(f[1])
+	return err1 == nil && err2 == nil && major == 0 && minor < 28
 }
 
 func vtag(v string) string {

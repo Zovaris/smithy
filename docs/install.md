@@ -4,7 +4,7 @@
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh                  # latest
-curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s 0.27.0        # pinned
+curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s 0.28.0        # pinned
 curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s -- --no-skills  # binary only
 ```
 
@@ -16,13 +16,17 @@ needed). `--no-skills` skips that step. `npx skills add Zovaris/smithy -g` still
 
 ```bash
 smithy update            # binary + skills to the latest release
-smithy update 0.27.0     # pin a version
+smithy update 0.28.0     # pin a version
 smithy update --check    # print the current and latest version, change nothing
 ```
 
 `smithy update` downloads `install.sh` from `main` and runs it with `--update`, so the same
 checksum and attestation checks apply (`curl ... | sh -s -- --update` does the same). It refuses a
 binary that is not `~/.local/bin/smithy` (a dev build) unless you pass `--force`.
+
+Versions before v0.28 can't be installed or pinned: their releases have no archive, and both
+`install.sh` and `smithy update` refuse them with a message. To upgrade from before v0.28, stop at
+v0.28 first (`smithy update 0.28.0`), then update to the latest.
 
 [`install.sh`](../install.sh) downloads one archive for your platform from the GitHub release
 (`smithy-<os>-<arch>.tar.gz`, `smithy-windows-amd64.zip` on Windows) and unpacks smithy, its
