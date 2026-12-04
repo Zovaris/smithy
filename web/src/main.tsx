@@ -92,6 +92,13 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
 }) {
   const [mode, setMode] = useState(current);
   const compact = sidebarMode(usePref("sidebar", "compact")) === "compact";
+  let pn = "";
+  try {
+    pn = (localStorage.getItem("smithy.dir") ?? "").split("/").filter(Boolean).pop() ?? "";
+  } catch {
+    /* no project remembered */
+  }
+  const proj = <a class="newbtn side-proj" href="#/projects" title="Projects: switch, add or remove"><I n="layers" />{pn || "Pick a project"}</a>;
   const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys="⌥N" /></a>;
   const pages = (
     <nav class="nav" aria-label="Pages">
@@ -125,11 +132,11 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
       {sheet && <IconButton size="sm" label="Close sessions" onClick={onClose} icon={<I n="x" />} />}
     </div>
   );
-  const full = <>{head}{newBtn}{pages}{list}{foot}</>;
+  const full = <>{head}{newBtn}{proj}{pages}{list}{foot}</>;
   return (
     <aside class={"side" + (sheet ? " sheet" : "") + (compact ? " compact" : "")} aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
       <div class="grab" />
-      {compact ? <>{pages}<div class="side-main">{head}{newBtn}{list}{foot}</div></> : full}
+      {compact ? <>{pages}<div class="side-main">{head}{newBtn}{proj}{list}{foot}</div></> : full}
     </aside>
   );
 }

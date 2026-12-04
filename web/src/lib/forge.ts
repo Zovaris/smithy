@@ -1,9 +1,10 @@
 // The forge's views from GET /v1/stats (Overview, Agents, Incoming, Decisions…): the tables
 // /stats shows in the TUI, shaped by the daemon so both render the same rows.
-import { get } from "./client";
-import type { StatsRow } from "./api.gen";
+import { getJSON } from "./client";
+import type { StatsReport, StatsRow } from "./api.gen";
+import { scoped } from "./scope";
 
-export const loadForge = () => get("/v1/stats");
+export const loadForge = (all?: boolean) => getJSON<StatsReport>(scoped("/v1/stats", all));
 
 const TONES = new Set(["ok", "warn", "err", "accent", "muted"]);
 

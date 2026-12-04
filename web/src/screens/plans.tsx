@@ -1,3 +1,4 @@
+import { Scope, useScope } from "../components/scope";
 import { Notice } from "@zovaris/sephiro/notice";
 import { Table } from "@zovaris/sephiro/table";
 import "@zovaris/sephiro/css/notice.css";
@@ -66,7 +67,8 @@ function PR({ t }: { t: TaskCard }) {
 type LR = Record<string, unknown> & { id: string; p: PlanInfo };
 
 function ListPage() {
-  const { v: l, err } = useLoad<PlanList>("list", loadPlans);
+  const [all, setAll] = useScope();
+  const { v: l, err } = useLoad<PlanList>("list" + all, () => loadPlans(all));
   if (!l) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading the plans" />;
   const rows: LR[] = l.plans.map((p) => ({ id: p.repo + "/" + p.name, p }));
   const n = (p: PlanInfo, s: string) => p.counts[s] ?? 0;
@@ -75,6 +77,7 @@ function ListPage() {
       <header>
         <h2>Plans</h2>
         <p>{l.plans.length ? `${l.plans.length} plan${l.plans.length === 1 ? "" : "s"} in ${l.home}` : `No plans in ${l.home} yet.`}</p>
+        <Scope all={all} onChange={setAll} />
       </header>
       {l.plans.length === 0 ? (
         <Empty title="No plans yet" action="New session" onAction={() => go({ name: "new" })} command={ADD}>

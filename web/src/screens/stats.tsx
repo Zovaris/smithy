@@ -1,3 +1,4 @@
+import { Scope, useScope } from "../components/scope";
 import { Button } from "@zovaris/sephiro/button";
 import { Dialog } from "@zovaris/sephiro/dialog";
 import { Notice } from "@zovaris/sephiro/notice";
@@ -20,17 +21,18 @@ const EVERY = 5000;
 // Decisions, Done, Activity, Worktrees, Plans, System and History, read from GET /v1/stats every
 // few seconds. Each row opens its details.
 export default function Stats() {
+  const [all, setAll] = useScope();
   const [rep, setRep] = useState<StatsReport | null>(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("Overview");
   const [open, setOpen] = useState<StatsRow | null>(null);
   useEffect(() => {
     let live = true;
-    const load = () => loadForge().then((r) => live && (setRep(r), setErr("")), (e) => live && setErr(String(e?.message ?? e)));
+    const load = () => loadForge(all).then((r) => live && (setRep(r), setErr("")), (e) => live && setErr(String(e?.message ?? e)));
     load();
     const t = setInterval(load, EVERY);
     return () => ((live = false), clearInterval(t));
-  }, []);
+  }, [all]);
   if (!rep) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading the forge" />;
   const view = rep.views.find((v) => v.name === tab) ?? rep.views[0];
   return (
@@ -38,6 +40,7 @@ export default function Stats() {
       <header>
         <h2>Stats</h2>
         <p>{rep.repo} · {rep.watch}{rep.demo ? " · demo" : ""}</p>
+        <Scope all={all} onChange={setAll} />
       </header>
       {err && <Notice variant="danger">{err}</Notice>}
       <Tabs ariaLabel="Stats views" value={view.name} onValueChange={setTab} items={rep.views.map((v) => ({ value: v.name, label: v.name }))}>

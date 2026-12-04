@@ -1,6 +1,7 @@
 // The Plans page's data: every plan in ~/.smithy/plans/<repo>/<plan>, one plan's spec and tasks,
 // and one file of it, read-only through the daemon (the same data /plans shows in the TUI). The
 // page's address names what is open: #/plans, #/plans/<repo>/<plan>, #/plans/<repo>/<plan>/<file>.
+import { scoped } from "./scope";
 import { getJSON } from "./client";
 import { safeHref } from "../components/md";
 import type { Plan, PlanFile, PlanList, TaskCard } from "./api.gen";
@@ -23,7 +24,7 @@ export type { Plan, PlanFile, PlanInfo, PlanList, TaskCard } from "./api.gen";
 
 const e = encodeURIComponent;
 
-export const loadPlans = () => getJSON<PlanList>("/v1/plans");
+export const loadPlans = (all?: boolean) => getJSON<PlanList>(scoped("/v1/plans", all));
 export const loadPlan = (repo: string, plan: string) => getJSON<Plan>(`/v1/plans/${e(repo)}/${e(plan)}`);
 export const loadPlanFile = (repo: string, plan: string, file: string) => getJSON<PlanFile>(`/v1/plans/${e(repo)}/${e(plan)}/${e(file)}`);
 

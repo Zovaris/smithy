@@ -12,6 +12,7 @@ import type { SessionList } from "../lib/api.gen";
 import { getJSON } from "../lib/client";
 import { useLive } from "../lib/live";
 import { loadProjects, type ProjectList } from "../lib/projects";
+import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
 import { go, href } from "../lib/router";
 import { firstPage, nextPage, PAGE_SIZE, pageURL, prevPage, type Filter } from "../lib/sesslist";
 import { agentName, ago, place, sessions, STATUS_WORD, type Sess } from "../lib/store";
@@ -26,7 +27,7 @@ const STATUSES = [{ value: "", label: "Any status" }, ...Object.entries(STATUS_W
 export default function Sessions() {
   const l = useLive();
   const live = sessions(l.store);
-  const [f, setF] = useState<Filter>({ q: "", status: "", agent: "", project: "" });
+  const [f, setF] = useState<Filter>(() => ({ q: "", status: "", agent: "", project: scopeAll() ? "" : current() }));
   const [pg, setPg] = useState(firstPage);
   const [res, setRes] = useState<SessionList | null>(null);
   const [err, setErr] = useState("");
@@ -58,7 +59,7 @@ export default function Sessions() {
         <Input type="search" aria-label="Search sessions" placeholder="Search title, project or agent" value={f.q} onInput={(e) => set({ q: e.currentTarget.value })} spellcheck={false} />
         <Select ariaLabel="Status" value={f.status} onValueChange={(status) => set({ status })} options={STATUSES} />
         <Select ariaLabel="Agent" value={f.agent} onValueChange={(agent) => set({ agent })} options={[{ value: "", label: "Any agent" }, ...agents.map((a) => ({ value: a, label: agentName(a) }))]} />
-        <Select ariaLabel="Project" value={f.project} onValueChange={(project) => set({ project })} options={[{ value: "", label: "Any project" }, ...(pl?.projects ?? []).map((x) => ({ value: x.dir, label: x.name }))]} />
+        <Select ariaLabel="Project" value={f.project} onValueChange={(project) => (setScopeAll(!project), set({ project }))} options={[{ value: "", label: "All projects" }, ...[...new Set([current(), ...(pl?.known ?? pl?.projects ?? []).map((x) => x.dir)])].filter(Boolean).map((d) => ({ value: d, label: projectName(d) }))]} />
       </div>
       <div class="card sess-list" aria-busy={!res} style={res ? undefined : `min-height:${Math.min(live.length, PAGE_SIZE) * 37}px`}>
         {err && <p class="hint">Could not read the sessions: {err}</p>}
