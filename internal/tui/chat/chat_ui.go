@@ -169,7 +169,7 @@ func (m *chatView) track(id, kind string) {
 	if i := m.sessionAt(id); i >= 0 {
 		s := &m.sessions[i]
 		if state == "running" && s.state != "running" {
-			s.turn = time.Now()
+			s.turn = m.clockNow()
 			delete(m.streamed, id)
 		}
 		if state == "done" && s.state == "running" && !s.turn.IsZero() && m.answered(id) {
@@ -177,7 +177,7 @@ func (m *chatView) track(id, kind string) {
 			if agent == "" && m.setupSt != nil {
 				agent, model = m.setupSt.Default.Agent, m.setupSt.Default.Model
 			}
-			foot := turnFooter(agent, model, time.Since(s.turn).Round(100*time.Millisecond), m.tokRate(id), " "+m.th.G.Dot+" ")
+			foot := turnFooter(agent, model, m.since(s.turn).Round(100*time.Millisecond), m.tokRate(id), " "+m.th.G.Dot+" ")
 			prev := m.convs[id]
 			if id == m.current {
 				prev = m.msgs
@@ -193,7 +193,7 @@ func (m *chatView) track(id, kind string) {
 		s.kind, s.state = kind, state
 		return
 	}
-	m.sessions = append(m.sessions, chatSession{id: id, kind: kind, state: state, since: time.Now(), turn: time.Now()})
+	m.sessions = append(m.sessions, chatSession{id: id, kind: kind, state: state, since: m.clockNow(), turn: m.clockNow()})
 	m.sidx.added(m.sessions)
 }
 

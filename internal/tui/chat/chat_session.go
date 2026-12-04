@@ -458,7 +458,7 @@ func (m *chatView) touch(id string) {
 	m.list.drop()
 	at := m.evAt
 	if at.IsZero() {
-		at = time.Now()
+		at = m.clockNow()
 	}
 	if i := m.sessionAt(id); i >= 0 && at.After(m.sessions[i].active) {
 		m.sessions[i].active = at
@@ -797,7 +797,7 @@ func diffStat(patch string) string {
 }
 
 // status puts text on the status line and in the log.
-func (m *chatView) status(text string) { m.logNoise(noise{at: time.Now(), text: text}) }
+func (m *chatView) status(text string) { m.logNoise(noise{at: m.clockNow(), text: text}) }
 
 // logNoise keeps n for /log, once per text; the status line shows it unless it is quiet.
 func (m *chatView) logNoise(n noise) {

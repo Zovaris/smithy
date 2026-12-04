@@ -283,7 +283,7 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 		}
 		when := s.state
 		if !s.since.IsZero() && s.state == "running" {
-			if when = shortDur(time.Since(s.since).Truncate(time.Minute)); when == "0s" {
+			if when = shortDur(m.since(s.since).Truncate(time.Minute)); when == "0s" {
 				when = "now"
 			}
 		}
