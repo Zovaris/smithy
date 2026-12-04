@@ -9,11 +9,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/gitx"
 )
 
 // /commits reads the session repo's history and never writes it: every route is a GET, git runs
-// only log, show, diff, for-each-ref and rev-parse, refs are resolved to a commit id before they
+// only log, show, diff, for-each-ref, rev-parse and remote get-url, refs are resolved to a commit id before they
 // reach log, paths follow the explorer's rules (inside the session folder, literal pathspecs) and
 // every run stops with the request or after gitTimeout. A commit's diff is /pr/diff?commit=.
 
@@ -192,23 +193,31 @@ func (sv *Server) commitDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Files = changedFiles(dir, from, out.SHA)
 	out.PR = prNumber(out.Subject)
+	if out.PR > 0 {
+		if origin, _, err := gitOutCtx(ctx, dir, "remote", "get-url", "origin"); err == nil {
+			if repo := ghx.RemoteRepo(strings.TrimSpace(origin)); repo != "" {
+				out.PRURL = "https://github.com/" + repo + "/pull/" + strconv.Itoa(out.PR)
+			}
+		}
+	}
 	sv.mu.Lock()
 	var pr *ChangePR
+	branch := ""
 	if l := sv.sessions[id]; l != nil && l.changes != nil && l.changes.PR != nil {
 		p := *l.changes.PR
-		pr = &p
+		pr, branch = &p, l.changes.Branch
 	}
 	sv.mu.Unlock()
 	if pr == nil {
 		writeJSON(w, 200, out)
 		return
 	}
-	if out.PR > 0 && pullRe.MatchString(pr.URL) {
+	if out.PRURL == "" && out.PR > 0 && pullRe.MatchString(pr.URL) {
 		out.PRURL = pullRe.ReplaceAllString(pr.URL, "/pull/"+strconv.Itoa(out.PR))
 	}
 	out.SessionPR = out.PR == pr.Number
 	if !out.SessionPR && out.PR == 0 {
-		if base, ok := commitOf(ctx, dir, "refs/remotes/origin/HEAD"); ok {
+		if base, ok := commitOf(ctx, dir, sv.prBaseRef(dir, branch, pr.URL)); ok {
 			lg, _, _ := gitOutCtx(ctx, dir, "log", "--format=%H", "-n", strconv.Itoa(prCommitsMax), base+"..HEAD")
 			out.SessionPR = slices.Contains(strings.Fields(lg), out.SHA)
 		}
@@ -217,4 +226,19 @@ func (sv *Server) commitDetail(w http.ResponseWriter, r *http.Request) {
 		out.PR, out.PRURL = pr.Number, pr.URL
 	}
 	writeJSON(w, 200, out)
+}
+
+// prBaseRef is the remote ref of the session PR's base branch, from GitHub's PR data (cached like
+// /pr's), else origin/HEAD.
+func (sv *Server) prBaseRef(dir, branch, known string) string {
+	c := sv.Changes
+	if c == nil {
+		c = reviewOnly
+	}
+	if branch != "" {
+		if info, _ := c.review(dir, branch, known, false); info != nil && info.Base != "" && !strings.HasPrefix(info.Base, "-") {
+			return "refs/remotes/origin/" + info.Base
+		}
+	}
+	return "refs/remotes/origin/HEAD"
 }

@@ -115,6 +115,42 @@ func headOf(t *testing.T, dir string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// Without a session PR, a PR the message names links through origin's GitHub repo.
+func TestCommitDetailLinksThePRThroughOrigin(t *testing.T) {
+	u, id, dir, _ := prTest(t, nil)
+	git(t, dir, "remote", "set-url", "origin", "git@github.com:o/r.git")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Squashed (#9)")
+	var d CommitDetail
+	getJSONAt(t, u+"/v1/sessions/"+id+"/commit?sha="+headOf(t, dir), &d)
+	if d.PR != 9 || d.PRURL != "https://github.com/o/r/pull/9" || d.SessionPR {
+		t.Fatalf("pr %+v", d)
+	}
+}
+
+// A commit is on the session's PR when it is between the PR's own base and HEAD, not origin/HEAD.
+func TestCommitOnTheSessionPRUsesThePRBase(t *testing.T) {
+	u, id, dir, sv := prTest(t, func(d, branch, known string) (*PRInfo, error) {
+		return &PRInfo{Number: 5, URL: "https://github.com/o/r/pull/5", Base: "rel", Head: branch}, nil
+	})
+	git(t, dir, "branch", "rel", "HEAD~1")
+	git(t, dir, "update-ref", "refs/remotes/origin/rel", "HEAD~1")
+	sv.mu.Lock()
+	sv.sessions[id].changes = &SessionChanges{Branch: "feat", PR: &ChangePR{Number: 5, URL: "https://github.com/o/r/pull/5"}}
+	sv.mu.Unlock()
+	var lg CommitLog
+	getJSONAt(t, u+"/v1/sessions/"+id+"/commits", &lg)
+	var d CommitDetail
+	getJSONAt(t, u+"/v1/sessions/"+id+"/commit?sha="+lg.Commits[0].SHA, &d)
+	if !d.SessionPR || d.PR != 5 {
+		t.Fatalf("top commit is on the PR: %+v", d)
+	}
+	d = CommitDetail{}
+	getJSONAt(t, u+"/v1/sessions/"+id+"/commit?sha="+lg.Commits[1].SHA, &d)
+	if d.SessionPR {
+		t.Fatalf("the base's own commit is not (origin/HEAD would say it is): %+v", d)
+	}
+}
+
 // A repo of 10k commits opens its first page in under 300 ms.
 func TestCommitsFirstPageOfALargeRepoIsFast(t *testing.T) {
 	if testing.Short() {
