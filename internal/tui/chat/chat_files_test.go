@@ -50,8 +50,8 @@ func (f *fakeFiles) FileDiff(_ context.Context, _, p string) (api.FileDiff, erro
 }
 
 func (f *fakeFiles) FindFiles(_ context.Context, _, q string) (api.FileFind, error) {
-	if strings.Contains("internal/x.go", q) {
-		return api.FileFind{Paths: []string{"internal/x.go"}}, nil
+	if p := "internal/x.go"; strings.Contains(p, q) {
+		return api.FileFind{Paths: []string{p}}, nil
 	}
 	return api.FileFind{Paths: []string{}}, nil
 }
