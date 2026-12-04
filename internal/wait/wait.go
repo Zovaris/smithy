@@ -22,8 +22,12 @@ import (
 	"github.com/Zovaris/smithy/internal/cards"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/ghx"
+	"github.com/Zovaris/smithy/internal/gitx"
 	"github.com/Zovaris/smithy/internal/layout"
 )
+
+// clock is the wait's time source (tests move it).
+var clock = time.Now
 
 var allEvents = []string{"checks", "merged", "closed", "conflict", "review", "comment", "push", "new", "updated"}
 
@@ -89,13 +93,16 @@ func fingerprint(rollup []check) string {
 }
 
 type checks struct {
-	state  string
-	failed []string
+	state, why string
+	failed     []string
 }
 
-func summarize(rollup []check) checks {
+// summarize sums a rollup; it waits for every check to finish before calling it red. Empty is
+// never green (gitx.Evaluate): no checks or only skipped ones are none, and a required check of
+// the base branch that hasn't reported keeps it pending.
+func summarize(rollup []check, required ...string) checks {
 	if len(rollup) == 0 {
-		return checks{state: "none"}
+		return checks{state: "none", why: "no checks yet"}
 	}
 	var failed []string
 	for _, c := range rollup {
@@ -104,7 +111,7 @@ func summarize(rollup []check) checks {
 			status = "COMPLETED"
 		}
 		if status != "COMPLETED" || c.State == "PENDING" || c.State == "EXPECTED" {
-			return checks{state: "pending"}
+			return checks{state: "pending", why: "checks running"}
 		}
 		res := c.Conclusion
 		if res == "" {
@@ -124,11 +131,16 @@ func summarize(rollup []check) checks {
 	if len(failed) > 0 {
 		return checks{state: "red", failed: failed}
 	}
-	return checks{state: "green"}
+	up := make([]gitx.Rollup, len(rollup))
+	for i, c := range rollup {
+		up[i] = gitx.Rollup{Name: c.Name, Context: c.Context, Status: c.Status, Conclusion: c.Conclusion, State: c.State}
+	}
+	ci := gitx.Evaluate(up, required)
+	return checks{state: ci.State, why: ci.Why}
 }
 
 type prState struct {
-	url, state, mergeable, review, head, branch string
+	url, state, mergeable, review, head, branch, base string
 	num, comments, reviews                      int
 	checks                                      checks
 	fp                                          string
@@ -139,6 +151,11 @@ type prWatcher struct {
 	last  *prState
 	stale string
 	o     opts
+	// required is the base branch's required checks, read once; headSeen is when this wait saw
+	// the head change, the push time when the checkout doesn't know it.
+	required []string
+	reqRead  bool
+	headSeen time.Time
 }
 
 func newPR(ref string, o opts) *prWatcher {
@@ -154,6 +171,7 @@ func (w *prWatcher) read() (*prState, error) {
 		ReviewDecision    string
 		HeadRefOid        string
 		HeadRefName       string
+		BaseRefName       string
 		StatusCheckRollup []check
 		Comments          []json.RawMessage
 		Reviews           []json.RawMessage
@@ -161,8 +179,12 @@ func (w *prWatcher) read() (*prState, error) {
 	if err := ghx.PRView(w.ref, &p); err != nil {
 		return nil, err
 	}
+	if !w.reqRead {
+		w.required, w.reqRead = gitx.Required(repoOf(p.URL), p.BaseRefName), true
+	}
 	return &prState{url: p.URL, num: p.Number, state: p.State, mergeable: p.Mergeable, review: p.ReviewDecision, head: p.HeadRefOid,
-		comments: len(p.Comments), reviews: len(p.Reviews), checks: summarize(p.StatusCheckRollup), fp: fingerprint(p.StatusCheckRollup), branch: p.HeadRefName}, nil
+		comments: len(p.Comments), reviews: len(p.Reviews), checks: summarize(p.StatusCheckRollup, w.required...), fp: fingerprint(p.StatusCheckRollup),
+		branch: p.HeadRefName, base: p.BaseRefName}, nil
 }
 
 func checksLine(s *prState) string {
@@ -191,15 +213,27 @@ func (w *prWatcher) poll() ([]string, error) {
 	var out []string
 	if pushedAhead(s) {
 		// Right after a push GitHub may still report the old head and its checks.
-		s.checks = checks{state: "pending"}
+		s.checks = checks{state: "pending", why: "push not shown on GitHub yet"}
 	}
 	o, last := w.o, w.last
+	if last != nil && s.head != last.head {
+		w.headSeen = clock()
+	}
+	if s.checks.state == "green" {
+		pushed := gitx.PushedAt(".", s.branch, s.head)
+		if w.headSeen.After(pushed) {
+			pushed = w.headSeen
+		}
+		if ci := gitx.InGrace(gitx.CI{State: "green"}, pushed, clock()); ci.State != "green" {
+			s.checks = checks{state: ci.State, why: ci.Why}
+		}
+	}
 	if last != nil && s.head != last.head && last.fp != "" {
 		w.stale = last.fp
 	}
 	if w.stale != "" {
 		if s.fp == w.stale {
-			s.checks = checks{state: "pending"}
+			s.checks = checks{state: "pending", why: "checks of the previous head"}
 		} else if s.fp != "" {
 			w.stale = ""
 		}
@@ -301,6 +335,7 @@ func (w branchWatcher) poll() ([]string, error) {
 	sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt > runs[j].CreatedAt })
 	sha := runs[0].HeadSha
 	var failed []string
+	passed := false
 	for _, r := range runs {
 		if r.HeadSha != sha {
 			continue
@@ -311,10 +346,15 @@ func (w branchWatcher) poll() ([]string, error) {
 		if !ok(r.Conclusion) {
 			failed = append(failed, dash(r.Name))
 		}
+		passed = passed || r.Conclusion == "success"
 	}
+	// Only skipped or neutral runs prove nothing: "skipped", never "success".
 	res, f := "success", ""
-	if len(failed) > 0 {
+	switch {
+	case len(failed) > 0:
 		res, f = "failure", " failed="+strings.Join(failed, ",")
+	case !passed:
+		res = "skipped"
 	}
 	if len(sha) > 7 {
 		sha = sha[:7]
@@ -668,6 +708,9 @@ func newBatch(name string, all bool) (*batchWatcher, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(rows) == 0 {
+		return nil, fmt.Errorf("batch %s has no items: nothing to wait for, and not done", name)
+	}
 	seen := map[string]string{}
 	for _, r := range rows {
 		seen[r.ID] = mark(r)
@@ -739,7 +782,11 @@ func relaunchLines(ws []watcher) []string {
 }
 
 // open reports whether any card is not final (merged, reported, dropped): the warden must wait again.
+// A batch with no cards is not done.
 func open(rows []cards.Row) bool {
+	if len(rows) == 0 {
+		return true
+	}
 	for _, r := range rows {
 		if r.State != "merged" && r.State != "reported" && r.State != "dropped" {
 			return true
@@ -752,15 +799,18 @@ const usage = `usage: smithy wait <target>... [--events a,b] [--all] [--every <s
 Blocks until a target has an event, prints one line per event and exits. Run it in the
 background where the harness wakes on exit, else in the foreground; never sleep-then-check.
 Targets (any mix):
-  pr:<number|url>     checks finished (green/red + failed names), merged, closed, conflict, review, comment, push
+  pr:<number|url>     checks finished (green/red + failed names), merged, closed, conflict, review, comment, push;
+                      never green while empty: no checks or only skipped ones wait (pending: no checks yet),
+                      so does a missing required check of the base or a push under 90s old
   run:<id|url>        a workflow run finished
-  branch:<name>       every workflow run on the branch's latest commit finished
+  branch:<name>       every workflow run on the branch's latest commit finished (success, failure, or
+                      skipped when every run was skipped or neutral)
   prs[:<label>]       a PR opened or updated: yours, a warden batch's, or with the label
   issues[:<label>]    an issue opened or updated with the label (default agent)
   batch:<name>        a warden card needs the warden (--all: any card change), or a card's PR
                       turned green/red, conflicts, merged or closed (already so at the start: only for
                       merge-auto cards not ready, else red/conflict only; events in the batch's .wait-seen are skipped);
-                      a card whose worker pid (set by a background smithy agent) is gone before it
+                      a batch with no items is an error, never done; a card whose worker pid (set by a background smithy agent) is gone before it
                       reported is set failed ("worker exited: <last log line>") and wakes it;
                       polls cards every 10 s, PRs every 30 s; while a card is not final the
                       output ends with "relaunch: smithy wait batch:<name>"
@@ -776,7 +826,7 @@ Targets (any mix):
                       when ask.timeout is 0 skip the timer (wait for the answer)
   watch[:<scopes>]    tend's watch mode; scopes is a comma list of prs, issues, actions, base,
                       alerts, or all (default tend.watch; issue label from tend.label)
-Finished checks are reported at once. Exit 0 = events, 4 = heartbeat (plus "pr <n> no-ci" for a PR whose head never got a check), 2 = bad target, 3 = no GitHub access (gh missing or signed out and no GH_TOKEN).
+Finished checks are reported at once. Exit 0 = events, 4 = heartbeat (plus "pr <n> no-ci: pending: <why>" for a PR whose head never got a check that ran), 2 = bad target, 3 = no GitHub access (gh missing or signed out and no GH_TOKEN).
 Defaults: settings watch.events, watch.every (30 s), watch.max (50 min).`
 
 // expandWatch turns `watch[:<scopes>]` into targets, the scopes and issue label coming from
@@ -1038,7 +1088,7 @@ func noCILines(ws []watcher, max float64) []string {
 	var out []string
 	for _, w := range ws {
 		if p, ok := w.(*prWatcher); ok && p.last != nil && p.last.state == "OPEN" && p.last.checks.state == "none" {
-			out = append(out, fmt.Sprintf("pr %d no-ci: no check ran in %gm; check the repo's Actions settings and minutes %s", p.last.num, max, p.last.url))
+			out = append(out, fmt.Sprintf("pr %d no-ci: pending: %s; no check ran in %gm; check the repo's Actions settings and minutes %s", p.last.num, p.last.checks.why, max, p.last.url))
 		}
 	}
 	return out

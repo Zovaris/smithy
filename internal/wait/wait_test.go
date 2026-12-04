@@ -8,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Zovaris/smithy/internal/cards"
+	"github.com/Zovaris/smithy/internal/gitx"
 )
 
 func TestSummarize(t *testing.T) {
@@ -257,7 +259,8 @@ func TestSummarizeMore(t *testing.T) {
 		{"pending context", []check{{Context: "ci", State: "PENDING"}}, "pending", nil},
 		{"failed context", []check{{Context: "ci/legacy", State: "FAILURE"}}, "red", []string{"ci/legacy"}},
 		{"nameless", []check{{Status: "COMPLETED", Conclusion: "CANCELLED"}}, "red", []string{"?"}},
-		{"skipped and neutral", []check{{Name: "a", Conclusion: "SKIPPED"}, {Name: "b", Conclusion: "NEUTRAL"}}, "green", nil},
+		{"skipped and neutral", []check{{Name: "a", Conclusion: "SKIPPED"}, {Name: "b", Conclusion: "NEUTRAL"}}, "none", nil},
+		{"skipped and success", []check{{Name: "a", Conclusion: "SKIPPED"}, {Name: "b", Conclusion: "SUCCESS"}}, "green", nil},
 		{"pending beats red", []check{{Name: "a", Conclusion: "FAILURE"}, {Name: "b", Status: "QUEUED"}}, "pending", nil},
 	}
 	for _, c := range cases {
@@ -336,6 +339,9 @@ func TestBranchWatcher(t *testing.T) {
 			{"status":"completed","conclusion":"success","name":"lint","headSha":"cccccccccc","createdAt":"2026-01-03"},
 			{"status":"completed","conclusion":"cancelled","name":"e2e","headSha":"cccccccccc","createdAt":"2026-01-03"}]`,
 			[]string{"branch feat failure failed=unit-tests,e2e head=ccccccc"}},
+		{"skipped only is not success", `[
+			{"status":"completed","conclusion":"skipped","name":"ci","headSha":"dddddddddd","createdAt":"2026-01-04"}]`,
+			[]string{"branch feat skipped head=ddddddd"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -771,8 +777,48 @@ func TestPRWatcherLegacyStatusesAreNotHeldBack(t *testing.T) {
 	w.poll()
 	e.put(t, "pr.json", prFixture{head: "fff9999000", rollup: legacy}.json())
 	got, _ := w.poll()
-	if !reflect.DeepEqual(got, []string{"pr 5 push head=fff9999 u5", "pr 5 checks=green u5"}) {
-		t.Errorf("got %v", got)
+	if !reflect.DeepEqual(got, []string{"pr 5 push head=fff9999 u5"}) {
+		t.Errorf("inside the grace window: got %v", got)
+	}
+	later := time.Now().Add(gitx.Grace + time.Second)
+	clock = func() time.Time { return later }
+	t.Cleanup(func() { clock = time.Now })
+	got, _ = w.poll()
+	if !reflect.DeepEqual(got, []string{"pr 5 checks=green u5"}) {
+		t.Errorf("after the grace window: got %v", got)
+	}
+}
+
+func TestPRWatcherJustPushedIsNotGreen(t *testing.T) {
+	e := sandbox(t)
+	e.put(t, "pr.json", prFixture{rollup: pending}.json())
+	w := newPR("5", allOpts())
+	w.poll()
+	e.put(t, "pr.json", prFixture{head: "fff9999000", rollup: "[]"}.json())
+	if got, _ := w.poll(); slices.ContainsFunc(got, func(l string) bool { return strings.Contains(l, "checks=") }) {
+		t.Fatalf("no checks registered yet: %v", got)
+	}
+	if w.last.checks.state != "none" || w.last.checks.why != "no checks yet" {
+		t.Fatalf("state %+v", w.last.checks)
+	}
+	e.put(t, "pr.json", prFixture{head: "fff9999000", rollup: `[{"name":"lint","status":"COMPLETED","conclusion":"SUCCESS","completedAt":"t9"}]`}.json())
+	if got, _ := w.poll(); slices.ContainsFunc(got, func(l string) bool { return strings.Contains(l, "checks=green") }) {
+		t.Fatalf("first check green inside the grace window: %v", got)
+	}
+	if w.last.checks.state != "pending" || !strings.Contains(w.last.checks.why, "may still register") {
+		t.Fatalf("state %+v", w.last.checks)
+	}
+}
+
+func TestPRWatcherSkippedOnlyIsNotGreen(t *testing.T) {
+	e := sandbox(t)
+	e.put(t, "pr.json", prFixture{rollup: `[{"name":"go","status":"COMPLETED","conclusion":"SKIPPED"}]`}.json())
+	w := newPR("5", allOpts())
+	if got, _ := w.poll(); len(got) != 0 {
+		t.Fatalf("skipped only reported: %v", got)
+	}
+	if lines := noCILines([]watcher{w}, 1); len(lines) != 1 || !strings.Contains(lines[0], "pending: only skipped checks") {
+		t.Fatalf("heartbeat: %q", lines)
 	}
 }
 
@@ -891,12 +937,27 @@ func TestRelaunchLineWhileCardsOpen(t *testing.T) {
 	}
 }
 
+func TestEmptyBatchIsNotDone(t *testing.T) {
+	sandbox(t)
+	dir := filepath.Join(os.Getenv("WARDEN_HOME"), "b0")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(dir, "batch.json"), []byte(`{"items":[]}`), 0o644)
+	if _, err := newBatch("b0", false); err == nil || !strings.Contains(err.Error(), "no items") {
+		t.Fatalf("an empty batch must not read as all final: %v", err)
+	}
+	if open(nil) != true {
+		t.Fatal("zero cards is not all final")
+	}
+}
+
 func TestNoCILines(t *testing.T) {
 	t.Parallel()
-	none := &prWatcher{last: &prState{num: 1, state: "OPEN", url: "u1", checks: checks{state: "none"}}}
+	none := &prWatcher{last: &prState{num: 1, state: "OPEN", url: "u1", checks: checks{state: "none", why: "no checks yet"}}}
 	pend := &prWatcher{last: &prState{num: 2, state: "OPEN", url: "u2", checks: checks{state: "pending"}}}
 	got := noCILines([]watcher{none, pend, &prWatcher{}}, 9)
-	if len(got) != 1 || !strings.Contains(got[0], "pr 1 no-ci: no check ran in 9m") {
+	if len(got) != 1 || !strings.Contains(got[0], "pr 1 no-ci: pending: no checks yet; no check ran in 9m") {
 		t.Fatalf("%q", got)
 	}
 }
