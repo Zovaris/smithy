@@ -4,7 +4,7 @@
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh                  # latest
-curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s 0.27.0        # pinned
+curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s 0.28.0        # pinned
 curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s -- --no-skills  # binary only
 ```
 
@@ -16,7 +16,7 @@ needed). `--no-skills` skips that step. `npx skills add Zovaris/smithy -g` still
 
 ```bash
 smithy update            # binary + skills to the latest release
-smithy update 0.27.0     # pin a version
+smithy update 0.28.0     # pin a version
 smithy update --check    # print the current and latest version, change nothing
 ```
 
