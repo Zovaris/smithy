@@ -230,3 +230,15 @@ func TestOpenPRByURLAndPolling(t *testing.T) {
 		t.Fatalf("a PR no session works on opens in the browser: %v", opened)
 	}
 }
+
+func TestPRSearchReadsFilesNotLoadedYet(t *testing.T) {
+	t.Parallel()
+	m, _ := prView(t)
+	delete(m.prv.diffs, 1)
+	m.prv.asked = map[int]bool{}
+	m.prv.rv++
+	m = cpress(typeIn(cpress(m, ckey("/")), "+two"), ckey("enter"))
+	if r := m.prv.rows(m); r[m.prv.cur].text != "+two" {
+		t.Fatalf("the search reads the rest and finds it: %q (%s)", r[m.prv.cur].text, m.prv.note)
+	}
+}

@@ -46,6 +46,8 @@ type prState struct {
 	find     string
 	search   string
 	note     string
+	pending  int // a search waiting for every file's diff: its step
+	pendHere bool
 	back     chatOverlay // where esc goes back to (/plans opened it)
 }
 
@@ -182,6 +184,9 @@ func (m chatView) prUpdate(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			p.diffs[msg.page.Offset+i] = &f
 		}
 		p.rv++
+		if p.pending != 0 && len(p.diffs) >= len(p.view.Files) {
+			m.prSearch(p.pending, p.pendHere)
+		}
 	default:
 		return m, nil, false
 	}
@@ -415,7 +420,7 @@ func fileOf(rows []prRow, i int) int {
 	return -1
 }
 
-// items is the left list: the files, every commit, the checks.
+// items is the left list: the files, the checks, every commit.
 func (p *prState) items() []prItem {
 	var out []prItem
 	if p.view == nil {
@@ -426,15 +431,15 @@ func (p *prState) items() []prItem {
 	for i, f := range v.Files {
 		out = append(out, prItem{kind: "file", index: i, text: f.Status + " " + f.Path})
 	}
-	out = append(out, prItem{kind: "head", text: "Commits " + strconv.Itoa(len(v.Commits))}, prItem{kind: "commit", index: -1, text: "all commits"})
-	for i, c := range v.Commits {
-		out = append(out, prItem{kind: "commit", index: i, text: c.Short + " " + c.Subject})
-	}
-	if v.PR != nil {
+	if v.PR != nil && len(v.PR.Checks) > 0 {
 		out = append(out, prItem{kind: "head", text: "Checks " + strconv.Itoa(len(v.PR.Checks))})
 		for i, c := range v.PR.Checks {
 			out = append(out, prItem{kind: "check", index: i, text: c.Name})
 		}
+	}
+	out = append(out, prItem{kind: "head", text: "Commits " + strconv.Itoa(len(v.Commits))}, prItem{kind: "commit", index: -1, text: "all commits"})
+	for i, c := range v.Commits {
+		out = append(out, prItem{kind: "commit", index: i, text: c.Short + " " + c.Subject})
 	}
 	return out
 }
@@ -464,7 +469,7 @@ func (m chatView) prKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			p.finding = false
 		case "enter":
 			p.finding, p.search = false, p.find
-			m.prSearch(1, true)
+			return m, m.prSearch(1, true)
 		case "backspace":
 			if p.find != "" {
 				p.find = p.find[:len(p.find)-1]
@@ -588,7 +593,7 @@ func (m chatView) prKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		p.finding, p.find = true, ""
 		return m, nil
 	case "n", "N":
-		m.prSearch(map[string]int{"n": 1, "N": -1}[k], false)
+		return m, m.prSearch(map[string]int{"n": 1, "N": -1}[k], false)
 	case "o", "enter":
 		return m.prOpenLine(rows)
 	}
@@ -608,13 +613,30 @@ func (m chatView) prKeepFile(old []prRow) int {
 	return 0
 }
 
-// prSearch moves the cursor to the next row holding the search, case-insensitive.
-func (m chatView) prSearch(step int, here bool) {
+// prSearch moves the cursor to the next row holding the search, case-insensitive. Files not
+// read yet are read first (the search runs again when they arrive), so it covers the whole PR.
+func (m chatView) prSearch(step int, here bool) tea.Cmd {
 	p := m.prv
 	q := strings.ToLower(p.search)
-	if q == "" {
-		return
+	if q == "" || p.view == nil {
+		return nil
 	}
+	if len(p.diffs) < len(p.view.Files) {
+		a, ok := m.cfg.(prAPI)
+		if !ok {
+			return nil
+		}
+		p.pending, p.pendHere, p.note = step, here, "reading every file to search…"
+		var cmds []tea.Cmd
+		for pg := 0; pg*prDiffPage < len(p.view.Files); pg++ {
+			if !p.asked[pg] {
+				p.asked[pg] = true
+				cmds = append(cmds, prPage(a, p.session, p.view, p.commit, p.key, pg))
+			}
+		}
+		return tea.Batch(cmds...)
+	}
+	p.pending = 0
 	rows := p.rows(m)
 	start := p.cur + step
 	if here {
@@ -624,10 +646,12 @@ func (m chatView) prSearch(step int, here bool) {
 		if strings.Contains(strings.ToLower(rows[i].text), q) {
 			p.cur = i
 			p.follow(m.prBodyH())
-			return
+			p.note = ""
+			return nil
 		}
 	}
 	p.note = "no more matches for " + p.search
+	return nil
 }
 
 // prOpenLine opens the cursor's file in /files at its line: the new line, else the old one's
@@ -880,7 +904,7 @@ func (m chatView) prPane(w, h int) []string {
 			line = strings.Repeat(" ", gut) + t.Fg(t.Muted).Render(ansi.Truncate(r.text, w-gut-1, "…"))
 		}
 		if j == p.cur && !p.list {
-			line = fill(on(t.Focus), w, line)
+			line = t.Fg(t.Accent).Bold(true).Render("▌") + fill(on(t.Focus), w-1, ansi.Cut(line, 1, w))
 		}
 		out[i] = line
 	}
