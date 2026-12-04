@@ -308,6 +308,13 @@ func (m chatView) applySetting(r api.SettingRow, v string) (tea.Model, tea.Cmd) 
 		m.ver++
 		*m.at = anchor{}
 		return m, nil
+	case "auto.enabled":
+		if m.autoKnown {
+			n, cmd := m.setAuto(v == "true")
+			return n, cmd
+		}
+	case "tend.daemon":
+		m.tendMode = v
 	case "serve":
 		for j := range m.palSet {
 			if m.palSet[j].Key == "auto.paused" {
