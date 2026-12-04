@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -81,6 +83,15 @@ func TestAutoServeSIGTERM(t *testing.T) {
 	}
 	repo, env := sandbox(t)
 	home := strings.TrimPrefix(env[1], "SMITHY_HOME=")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+	ln.Close()
+	if _, e, code := run(t, repo, env, "config", "set", "daemon.port", port); code != 0 {
+		t.Fatalf("set daemon.port: %s", e)
+	}
 	c := exec.Command(bin, "auto", "serve", "--agent", "claude")
 	c.Dir, c.Env = repo, env
 	var o bytes.Buffer
