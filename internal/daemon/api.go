@@ -52,6 +52,10 @@ type (
 	PRDiffPage        = api.PRDiffPage
 	PRSummary         = api.PRSummary
 	PRList            = api.PRList
+	CommitRow         = api.CommitRow
+	CommitLog         = api.CommitLog
+	CommitRefs        = api.CommitRefs
+	CommitDetail      = api.CommitDetail
 	SessionList       = api.SessionList
 	SettingRow        = api.SettingRow
 	Settings          = api.Settings

@@ -85,7 +85,7 @@ func TestViewEndpointsLeakNoGoroutines(t *testing.T) {
 	t.Setenv("SMITHY_MD", hangingTool(t, "smithy-md"))
 	s := "/v1/sessions/" + id
 	paths := []string{s + "/files", s + "/file?path=a.go&hl=1", s + "/files/marks", s + "/files/diff?path=a.go",
-		s + "/files/find?q=a", s + "/files/search?q=B", s + "/pr", s + "/pr/diff?page=0", "/v1/plans", "/v1/stats"}
+		s + "/files/find?q=a", s + "/files/search?q=B", s + "/pr", s + "/pr/diff?page=0", s + "/commits", s + "/commits/refs", s + "/commits?q=a&path=a.go", "/v1/plans", "/v1/stats"}
 	round := func(giveUp time.Duration) {
 		for _, p := range paths {
 			ctx, cancel := context.WithTimeout(context.Background(), giveUp)

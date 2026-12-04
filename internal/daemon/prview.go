@@ -287,7 +287,7 @@ func (sv *Server) prView(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "not a commit"})
 		return
 	}
-	if n := prNumber(r); n < 0 {
+	if n := prNumberOf(r); n < 0 {
 		writeJSON(w, 400, map[string]string{"error": "number is a PR number"})
 		return
 	} else if n > 0 {

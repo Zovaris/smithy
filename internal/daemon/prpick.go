@@ -73,8 +73,8 @@ func ghPRList(dir string) ([]PRSummary, error) {
 	return out, nil
 }
 
-// prNumber is ?number=: 0 when absent, -1 when it is not a positive decimal.
-func prNumber(r *http.Request) int {
+// prNumberOf is ?number=: 0 when absent, -1 when it is not a positive decimal.
+func prNumberOf(r *http.Request) int {
 	s := r.URL.Query().Get("number")
 	if s == "" {
 		return 0

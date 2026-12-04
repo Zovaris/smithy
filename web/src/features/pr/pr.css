@@ -1,4 +1,6 @@
 /* /pr reuses the explorer's dialog, tree and diff colors (explorer.css); these are its own parts. */
+.cm-msg { margin: 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--sph-font-mono); font-size: 13px; color: var(--t-text); border-bottom: 1px solid var(--t-line); }
+.cm-ref { font-size: 12px; padding: 1px 6px; border: 1px solid var(--t-line); color: var(--t-text-2); }
 .pr-dialog .sph-dialog__content { flex-direction: column; gap: 8px; }
 .pr-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .pr-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
