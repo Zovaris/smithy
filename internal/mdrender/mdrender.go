@@ -5,6 +5,7 @@ package mdrender
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -57,15 +58,46 @@ func BinDir() string {
 	return filepath.Dir(exe)
 }
 
+// Palette is the harness theme smithy-md draws with: hex colours for one background. Empty
+// fields keep the stock style's colour.
+type Palette struct {
+	Dark     bool   `json:"dark"`
+	Accent   string `json:"accent,omitempty"`    // headings, emphasis
+	OnAccent string `json:"on_accent,omitempty"` // text on the accent (the h1 badge)
+	Text     string `json:"text,omitempty"`
+	Strong   string `json:"strong,omitempty"`
+	Muted    string `json:"muted,omitempty"` // list marks, quotes
+	Info     string `json:"info,omitempty"`  // links
+	CodeBg   string `json:"code_bg,omitempty"`
+	Rule     string `json:"rule,omitempty"`
+}
+
 // Render returns src rendered as ANSI text in style (dark, light or ascii) wrapped at width.
 func Render(binDir, src, style string, width int) (string, error) {
+	return run(binDir, src, "--style", style, "--width", strconv.Itoa(width))
+}
+
+// RenderTheme renders src in the harness palette p.
+func RenderTheme(binDir, src string, p Palette, width int) (string, error) {
+	j, err := json.Marshal(p)
+	if err != nil {
+		return "", err
+	}
+	style := "light"
+	if p.Dark {
+		style = "dark"
+	}
+	return run(binDir, src, "--style", style, "--width", strconv.Itoa(width), "--theme", string(j))
+}
+
+func run(binDir, src string, args ...string) (string, error) {
 	bin := Find(binDir)
 	if bin == "" {
 		return "", errors.New("mdrender: smithy-md not found")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), Timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "--style", style, "--width", strconv.Itoa(width)) // #nosec G204 -- our helper, fixed args
+	cmd := exec.CommandContext(ctx, bin, args...) // #nosec G204 -- our helper, fixed flags
 	cmd.Stdin = strings.NewReader(src)
 	out, errb := &capped{max: MaxOutput}, &capped{max: 4096}
 	cmd.Stdout, cmd.Stderr = out, errb

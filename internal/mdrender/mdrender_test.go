@@ -90,3 +90,17 @@ func TestRenderBoundsOutputAndTime(t *testing.T) {
 		t.Fatalf("err %v after %v", err, time.Since(s))
 	}
 }
+
+func TestRenderThemePassesThePaletteAsJSON(t *testing.T) {
+	dir := t.TempDir()
+	fake(t, dir, `printf '%s|' "$@"; cat`)
+	t.Setenv("SMITHY_MD", "")
+	got, err := RenderTheme(dir, "x", Palette{Accent: "#C2541A"}, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `--style|light|--width|50|--theme|{"dark":false,"accent":"#C2541A"}|x`
+	if got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}

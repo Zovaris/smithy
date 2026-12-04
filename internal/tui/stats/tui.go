@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -17,7 +16,6 @@ import (
 	"github.com/Zovaris/smithy/internal/decisions"
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/layout"
-	"github.com/Zovaris/smithy/internal/mdrender"
 	"github.com/Zovaris/smithy/internal/tui/kit"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/harmonica"
@@ -690,17 +688,7 @@ func (m Model) enter() (tea.Model, tea.Cmd) {
 // when it fails, the reader shows the markdown source as plain text.
 func (m *Model) showMarkdown(title, src string) {
 	w := max(min(m.width-8, 140), 20)
-	style := "dark"
-	switch {
-	case m.th.Plain || !m.unicode:
-		style = "ascii"
-	case !m.dark:
-		style = "light"
-	}
-	out := src
-	if s, err := mdrender.Render(mdrender.BinDir(), src, style, w-4); err == nil {
-		out = osc8.ReplaceAllString(s, "")
-	}
+	out, _ := kit.Markdown(m.th, src, w-4)
 	m.showText(title, strings.Split(strings.TrimRight(out, "\n"), "\n"))
 }
 
@@ -837,9 +825,6 @@ func webURL(u string) bool {
 	p, err := url.Parse(u)
 	return err == nil && (p.Scheme == "http" || p.Scheme == "https") && p.Host != ""
 }
-
-// osc8 matches terminal hyperlink sequences, dropped so a link's shown text never hides its target.
-var osc8 = regexp.MustCompile("\x1b\\]8;[^\x07\x1b]*(?:\x07|\x1b\\\\)")
 
 // sh quotes s for a POSIX shell when it holds anything beyond a safe set.
 func sh(s string) string {
