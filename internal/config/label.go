@@ -40,7 +40,7 @@ var labels = map[string]string{
 	"auto.sources": "Serve takes issues from", "auto.mode": "Serve takes which issues", "auto.label": "Label that opts an issue in",
 	"auto.model_prefix": "Label prefix for the model tier", "auto.speed_prefix": "Label prefix for the speed",
 	"auto.retry_stronger": "Retry blocked issues on a stronger model", "auto.hours": "Serve launches only between",
-	"auto.every": "Serve polls each source every (s)", "auto.paused": "Serve paused", "pool.order": "Pool tries harnesses in order",
+	"auto.every": "Serve polls each source every (s)", "auto.enabled": "Auto mode on", "auto.paused": "Serve paused", "pool.order": "Pool tries harnesses in order",
 	"auto.session_hours": "Orchestrator session ends after (h)", "auto.merge": "Auto batches merge",
 	"auto.sandbox": "Unattended workers' sandbox", "auto.sandbox_domains": "Sandbox may also reach",
 	"auto.sandbox_weaker_net": "Sandbox lets Go CLIs verify TLS",
