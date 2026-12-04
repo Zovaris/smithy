@@ -16,6 +16,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### New
 
+- The TUI header shows `auto on|off` next to the tend state, and home shows both as switches: `u` then enter turns auto on or off, `t` then enter moves tend through off, watch and fix, live through the daemon. `/config` lists Auto under Serve and switches Tend the same way. The first time a session opens a PR while tend is off, one line offers to set tend to fix (`y` or `n`, then enter); a no is kept in `tend.offer` and the offer never comes back. With an older daemon the header shows tend alone and tend switches through the `tend.daemon` setting as before.
 - One project model in the TUI and the web: the project is the folder smithy opened in (its git root), the status bar names it, and home, `/new` and the sessions list show its sessions first. `/projects` (the Projects page on the web) lists every project the daemon knows with session counts and last activity, and switches to one, adds a folder or removes one from the list without touching files. Opening `~/Codes` or any folder of repos lists the repos under it, and `/pr` and `/commits` there first ask which repo.
 - Board, Plans, Stats, Decisions, Memory and Automations show this project by default, with an "all projects" switch (`A` in the TUI, the header switch on the web); Usage shows every project with a project filter. Each header says its scope. Home folds other projects' sessions (`a` then enter shows them), the web sidebar names the current project, and the Sessions page opens on it.
 
