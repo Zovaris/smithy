@@ -51,6 +51,7 @@ const HINTS: Record<string, string> = {
   prompt: "system prompt file",
   sidebar: "side panel: changes and links",
   links: "PRs and issues",
+  auto: "auto mode on or off",
   tend: "PRs kept green",
   channels: "chat channels, test-send",
   settings: "",

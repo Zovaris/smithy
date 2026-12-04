@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/ghx"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // fakeServicesDaemon serves /v1/services, PUT /v1/auto and PUT /v1/tend, or 404s them when old.
@@ -176,5 +178,32 @@ func TestTendOfferYesSetsFix(t *testing.T) {
 	}
 	if !gainedPR(nil, prLinks("x")) || gainedPR(&api.SessionLinks{PRs: prLinks("x").PRs}, prLinks("x")) {
 		t.Fatal("gainedPR: a first PR counts, a known one does not")
+	}
+}
+
+func TestAutoChipOpensPanelThatSwitchesAuto(t *testing.T) {
+	t.Parallel()
+	f := &fakeServicesDaemon{tend: "off"}
+	m := servicesChat(t, f)
+	line := strings.Split(ansi.Strip(m.View().Content), "\n")[0]
+	i := strings.LastIndex(line, "auto off")
+	if i < 0 {
+		t.Fatalf("no auto chip: %q", line)
+	}
+	n, cmd, ok := m.chipClick(ansi.StringWidth(line[:i])+1, 0)
+	if !ok || cmd == nil {
+		t.Fatal("auto chip click did nothing")
+	}
+	m = run(n.(chatView), cmd)
+	if m.info.set == nil || m.info.set.key != "auto.enabled" || m.info.title != "Auto" {
+		t.Fatalf("auto chip opened %+v", m.info)
+	}
+	p := *m.info.set
+	p.sel = slices.Index(p.opts, "on")
+	run(m, m.saveSetting(p))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.auto {
+		t.Fatal("saving the auto panel did not switch auto on")
 	}
 }

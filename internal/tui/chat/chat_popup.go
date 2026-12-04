@@ -67,6 +67,7 @@ var slashCommands = []slashCommand{
 	{"workflows", "", "workflows: run, watch a run live, steps, history, edit"},
 	{"cron", "", "cron: a workflow or a prompt on time or on an event; templates, run now, pause, history"},
 	{"run", "<workflow> [input=value]", "run a workflow now with these inputs"},
+	{"auto", "", "auto mode: on builds issues labeled auto, off stops new work"},
 	{"tend", "", "the batch PRs the daemon keeps green, and what it is doing on each"},
 	{"detach", "", "quit and leave the daemon running"},
 	{"quit", "", "leave; a background daemon keeps running"},

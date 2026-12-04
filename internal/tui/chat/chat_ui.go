@@ -453,7 +453,7 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openScheduled()
 	case "run":
 		return m.runWorkflowCmd(arg)
-	case "serve", "set", "unset", "key", "keys", "doctor", "tend", "channels":
+	case "serve", "set", "unset", "key", "keys", "doctor", "tend", "auto", "channels":
 		return m.settingsCommand(name, arg)
 	case "usage":
 		return m.openUsage()
@@ -1139,6 +1139,8 @@ func (m chatView) chipClick(x, y int) (tea.Model, tea.Cmd, bool) {
 		return m, nil, true
 	case y == 0 && hit(m.tendTag()):
 		return run("/tend")
+	case y == 0 && hit(m.autoTag()):
+		return run("/auto")
 	case y == 0 && len(m.pending) > 0 && hit("waiting on you"):
 		m.openAsk()
 		return m, nil, true
