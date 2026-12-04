@@ -50,3 +50,6 @@ alt+1 and alt+2 already focus the split panes. `smithy stats` keeps 1–9 and 0 
 - **Tend**: smithy watching your PRs. Off leaves them alone, Watch tells you when one goes red or
   conflicts, Fix also starts a session to make it green.
 - **Automation**: a workflow or a prompt that runs on its own, on time or on an event (cron).
+- **Session tools**: read-only views of the open session's folder, the same command in the web and
+  the TUI: `/files` (the folder), `/pr` (the branch and its PR) and `/commits` (the git history:
+  graph, refs, a ref picker, path and text filters; a commit opens in the `/pr` diff view).
