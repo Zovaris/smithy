@@ -4,6 +4,7 @@
 import { mention, openCommits, openFiles, openPR } from "../../lib/jump";
 import { addLink, removeKey, sampleAsk, setServe, setSessionGoal, setSessionModel, setSetting, unsetSetting } from "../../lib/actions";
 import { ACTIONS } from "../../lib/commands";
+import { setAuto } from "../../lib/services";
 import { nextDetail, type Detail } from "../../lib/detail";
 import type { Info } from "../../components/info";
 import { api } from "../../lib/auth";
@@ -130,6 +131,8 @@ export function run(a: string, arg: string, ctx: Ctx): void {
     if (!d || !arg) setNote(d ? "usage: /answer <text>" : "no open decision");
     else say(decide(d.id, arg), "answered: " + arg);
   } else if (a === "serve" && (arg === "on" || arg === "off")) say(setServe(arg === "on"), "serve " + arg);
+  else if (a === "auto" && (arg === "on" || arg === "off")) say(setAuto(arg === "on"), "auto " + arg);
+  else if (a === "auto") toSettings("serve");
   else if (a === "set" && arg.includes(" ")) {
     const [k, ...v] = arg.split(/\s+/);
     say(setSetting(k, v.join(" ")), "saved " + k);
