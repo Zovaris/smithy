@@ -1,6 +1,6 @@
 # 0017 · Memory mode for facts and preferences
 
-- Status: accepted
+- Status: accepted; superseded in part by [0020](0020-one-build.md) (one build): there is no `-tags harness` build any more
 - Date: 2026-12-01
 - Narrows: [0005](0005-learning-lives-in-repo-docs-not-a-memory-service.md)
 

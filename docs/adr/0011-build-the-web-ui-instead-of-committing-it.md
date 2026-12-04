@@ -1,6 +1,6 @@
 # 0011 · Build the web UI where it is needed instead of committing it
 
-- Status: accepted
+- Status: accepted; superseded in part by [0020](0020-one-build.md) (one build): there is no `-tags harness` build any more
 - Date: 2026-11-24
 - Supersedes: the "commit `internal/web/dist`" part of ADR 0010
 
