@@ -93,21 +93,18 @@ type (
 )
 
 func (m chatView) openPR() (tea.Model, tea.Cmd) {
-	if m.current == "" {
-		m.system("open a session first to see its branch and PR")
-		return m, nil
-	}
+	id := m.viewRoot()
 	a, ok := m.cfg.(prAPI)
 	if !ok {
 		m.system("/pr needs a daemon this chat can reach")
 		return m, nil
 	}
-	if m.prv == nil || m.prv.session != m.current {
-		m.prv = &prState{session: m.current, diffs: map[int]*api.PRFileDiff{}, asked: map[int]bool{}}
+	if m.prv == nil || m.prv.session != id {
+		m.prv = &prState{session: id, diffs: map[int]*api.PRFileDiff{}, asked: map[int]bool{}}
 	}
 	m.overlay = overlayPR
 	m.prv.loading, m.prv.back = true, overlayNone
-	return m, prFetch(a, m.current, m.prv.commit, false)
+	return m, prFetch(a, id, m.prv.commit, false)
 }
 
 // openPRByURL is the jump into /pr from a PR link (a plan's task): the session whose branch

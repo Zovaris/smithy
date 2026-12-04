@@ -66,7 +66,7 @@ func (m chatView) projectsLoaded(msg projectsMsg) (tea.Model, tea.Cmd) {
 	}
 	m.proj.list = &msg.l
 	m.proj.sel = 0
-	pick := msg.l.Default
+	pick := m.dir
 	for _, p := range msg.l.Projects {
 		if p.Dir == m.root {
 			pick = p.Dir

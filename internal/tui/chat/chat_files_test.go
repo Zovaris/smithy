@@ -13,11 +13,28 @@ import (
 type fakeFiles struct {
 	fakeSettings
 	listed []string
+	ids    []string
 	offset []int
 }
 
-func (f *fakeFiles) Files(_ context.Context, _, p string) (api.FileList, error) {
+func TestFilesWithoutSessionBrowseTheChatsFolder(t *testing.T) {
+	t.Parallel()
+	m := layoutView(140)
+	m.current, m.dir = "", "/w/skills"
+	f := &fakeFiles{}
+	m.cfg = f
+	m = cpress(typeIn(m, "/files"), ckey("enter"))
+	if m.overlay != overlayFiles || len(f.ids) != 1 || f.ids[0] != api.Folder("/w/skills") {
+		t.Fatalf("/files with no session reads the chat's folder: overlay %v ids %v", m.overlay, f.ids)
+	}
+	if out := screen(m); !strings.Contains(out, "/w/skills") {
+		t.Fatalf("the title names the folder:\n%s", out)
+	}
+}
+
+func (f *fakeFiles) Files(_ context.Context, id, p string) (api.FileList, error) {
 	f.listed = append(f.listed, p)
+	f.ids = append(f.ids, id)
 	switch p {
 	case "":
 		return api.FileList{Entries: []api.FileEntry{{Name: "internal", Dir: true}, {Name: "main.go", Size: 40}}}, nil

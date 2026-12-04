@@ -155,21 +155,38 @@ func searchFiles(a searchAPI, id, q string) tea.Cmd {
 	}
 }
 
-func (m chatView) openFiles() (tea.Model, tea.Cmd) {
-	if m.current == "" {
-		m.system("open a session first to browse its files")
-		return m, nil
+// viewRoot is the id /files, /pr and /commits read through: the open session, else the folder
+// the chat started in (api.Folder), so a chat with no session yet still sees its own project.
+func (m chatView) viewRoot() string {
+	if m.current != "" {
+		return m.current
 	}
+	return api.Folder(m.dir)
+}
+
+// viewDir is the folder viewRoot reads, for titles.
+func (m chatView) viewDir() string {
+	if s, ok := m.session(); ok {
+		return s.dir
+	}
+	if m.current != "" {
+		return ""
+	}
+	return m.dir
+}
+
+func (m chatView) openFiles() (tea.Model, tea.Cmd) {
+	id := m.viewRoot()
 	a, ok := m.cfg.(filesAPI)
 	if !ok {
 		m.system("/files needs a daemon this chat can reach")
 		return m, nil
 	}
-	if m.explorer == nil || m.explorer.session != m.current {
-		m.explorer = &filesState{session: m.current, kids: map[string][]api.FileEntry{}, open: map[string]bool{"": true}, marks: map[string]string{}}
+	if m.explorer == nil || m.explorer.session != id {
+		m.explorer = &filesState{session: id, kids: map[string][]api.FileEntry{}, open: map[string]bool{"": true}, marks: map[string]string{}}
 	}
 	m.overlay = overlayFiles
-	return m, tea.Batch(listFiles(a, m.current, ""), fileMarks(a, m.current))
+	return m, tea.Batch(listFiles(a, id, ""), fileMarks(a, id))
 }
 
 func listFiles(a filesAPI, id, p string) tea.Cmd {
@@ -718,8 +735,8 @@ func (m chatView) filesBox(screen []string, w, h int) []string {
 	body := bh - 3
 	row := func(s string) string { return fill(on(t.Raised), bw, s) }
 	title := " Files"
-	if s, ok := m.session(); ok && s.dir != "" {
-		title += "  " + t.Fg(t.Surface).Render(s.dir)
+	if d := m.viewDir(); d != "" {
+		title += "  " + t.Fg(t.Surface).Render(d)
 	}
 	out := []string{fill(on(t.Accent), bw, spread(t.Fg(t.Surface).Bold(true).Render(title), t.Fg(t.Surface).Render("read-only  esc  "), bw))}
 	left := m.filesTree(fx, tw, body)
