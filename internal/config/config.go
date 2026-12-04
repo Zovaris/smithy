@@ -49,6 +49,7 @@ var Known = []Setting{
 	{"watch.max", "50", "smithy wait", "minutes before a heartbeat exit (4) when nothing happened"},
 	{"tend.watch", "prs", "tend", "what /tend watch follows: a comma list of prs, issues, actions, base, alerts, or all"},
 	{"tend.daemon", "fix", "smithy daemon", "how the daemon tends warden batch PRs: off, watch (show state only) or fix (start one tend session, auto profile, for red CI, a conflict or review threads; never merges); read from the user settings only; auto.paused holds fix to watch"},
+	{"tend.offer", "true", "smithy", "true lets the TUI offer once, when a session opens a PR while tend is off, to set tend to fix; answering no sets it false"},
 	{"tend.label", "agent", "tend", "label of issues tend may queue for warden"},
 	{"stack.test", "", "smelt warden", "this repo's test command when smithy stack can't detect it (also stack.single, stack.lint, stack.typecheck, stack.dev, …); set with --repo"},
 	{"shell.background_after", "30s", "smithy daemon", "how long a !cmd from the chat runs in place before it moves to a background task (/tasks lists it, its output streams there and the chat gets the run when it ends); a duration like 30s or 2m, 0 or off never (it is then killed after 2m)"},
