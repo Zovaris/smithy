@@ -16,7 +16,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### New
 
-- Plans in the harness: `/plans` in the TUI and the Plans page on the web (Work group) list every plan in `~/.smithy/plans`, open one to see its tasks (status, blocked, PR link, blockers) and its spec, and open any task file. Read-only; a plan or file on the web has its own link (`#/plans/<repo>/<plan>/<file>`).
+- Plans in the harness: `/plans` in the TUI and the Plans page on the web (Work group) list every plan in `~/.smithy/plans`, open one to see its tasks (status, blocked, PR link, blockers) and its spec, and open any task file, its Status, Blocked by and PR lines shown as a header block above the text. Read-only; a plan or file on the web has its own link (`#/plans/<repo>/<plan>/<file>`).
 - Markdown on the web (chat replies, plans) now draws headings, *italics*, links, tables, quotes, rules and `[ ]` / `[x]` items. Links open only for http, https and mailto, in a new tab.
 
 ### Fixed
@@ -33,6 +33,8 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - daemon: `GET /v1/plans`, `GET /v1/plans/{repo}/{plan}` and `GET /v1/plans/{repo}/{plan}/{file}` (spec.md or a task file, 1 MiB cap) read `layout.PlansHome()`; each name must be one non-hidden path element, so nothing outside the plans folder is reachable. `TaskCard` gains `pr_url` (the PR when it is an http(s) link) and `blocked`; `tasks.Read` loads a dir without remembering it. `smithy daemon --demo` serves the demo world's plans. Types in `api.gen.ts` (TK-149).
 - TUI: `/plans` overlay (`chat_plans.go`) with list, plan and file levels; files are drawn off the UI loop with `kit.Markdown` at the box width. Plans joins `navGroups` (Work) (TK-149).
 - web: `screens/plans.tsx` reads what to show from the address (`lib/plans.ts` `plansAt`); `PAGES` derives from the navigation; the tenth nav item takes Alt+Shift+0. `components/md.tsx` adds headings, italics, links (`safeHref`: http, https, mailto only; `rel="noopener noreferrer"`), tables with alignment, quotes, rules and task items; its new rules live in `md.css`, loaded with the component, so the first load stays in budget. `sizes.mjs` measures `#/plans`, a plan and a task file (TK-149).
+- Plan files: `tasks.Header` splits a task file's `# ` title, the `Key: value` lines right under it and the body; `PlanFile` carries `title`, `fields` and `body`, and the TUI and web draw the fields as a block (status toned, an http(s) value as a link) above the markdown body (TK-149).
+- web: `intent` moves from `lib/parity` to `lib/commands`; `parity` is in the first load, and through `intent` it pulled the whole command table in (first load 36885 to 36009 bytes gzip of 36864, after the TK-146 merge).
 
 ## v0.28.0 — 2026-12-03 — Optimization update
 
