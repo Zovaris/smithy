@@ -66,6 +66,10 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   PUT  /v1/sessions/{id}/goal    {"goal"}: pin a goal ("" clears); each turn carries it and the
                                  daemon sends the next turn until GOAL MET/BLOCKED or a cap
   PUT  /v1/sessions/{id}/archive {"archived"}: hide it from session lists, or bring it back
+  GET  /v1/services              {"daemon":{pid,port},"auto":{enabled,sources,max_per_day,hours,running},
+                                 "tend":{mode,prs},"tailscale":{serving,url},"webhooks":{github,linear}}
+  PUT  /v1/auto                  {"enabled":bool}: auto.enabled; 200 with the auto object (next tick)
+  PUT  /v1/tend                  {"mode":"off|watch|fix"}: tend.daemon; 200 with the tend object, 400 on a bad mode
 Session events (session_* kinds, decision_asked for a permission) carry the session id on
 the live events topic. api: agents run in the daemon, so tool calls stream live and a call the auto rules
 refuse becomes a decision (perm:<id>/<n>) until someone answers; other agents run smithy agent
@@ -209,6 +213,10 @@ func ServeOrAttach(args []string, view auto.View) int {
 			fmt.Println("Harness build: serve runs inside smithy daemon (local API, events in ~/.smithy/smithy.db); with a daemon running, it attaches and prints its events (Ctrl+C detaches).")
 			return 0
 		}
+	}
+	if err := auto.SetEnabled(true); err != nil {
+		fmt.Fprintln(os.Stderr, "smithy auto serve:", text.Clean(err.Error()))
+		return 1
 	}
 	if i := Running(); i != nil {
 		return attach(i)
