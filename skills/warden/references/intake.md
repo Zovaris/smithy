@@ -12,7 +12,7 @@ Work out what you were given, in this order, and say in the plan line which it w
 1. **A task dir or task file** (`docs/specs/<slug>/`, `.docs/specs/<slug>/`,
    `~/.smithy/plans/<repo>/<slug>/`; `smithy tasks where` lists them; an `NN-*.md`; or "the tasks we
    just planned"): `smithy tasks ready <dir>` gives what can start; blocked ones wait for their
-   blockers. Id = `<slug>-NN`. Source = the file. An `auto-<date>-<n>` dir from tend `auto` comes
+   blockers. Id = `<slug>-NN`. Source = the file. An `auto-<date>-<n>` dir (the user turned on `smithy auto on` or `smithy auto serve`: their yes) comes
    with its batch values pre-answered (merge, cleanup, each item's `Model:`/`Speed:`): no plan-line
    question, launch it. It launches only workers that outlive the session (`smithy agent` or app
    sessions); with only the subagent fallback, end `blocked` and tell the user. One file of `## NN · Title` sections:
