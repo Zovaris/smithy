@@ -7,6 +7,9 @@ import (
 	"strings"
 )
 
+// RemoteRepo is owner/name of a git remote URL on the GitHub host (GH_HOST), or "".
+func RemoteRepo(remote string) string { return repoFromRemote(remote) }
+
 // PRForBranch is the URL of the newest PR (any state) whose head is branch in repo, or "" when
 // there is none. It names the repo, so it works from any folder.
 func PRForBranch(repo, branch string) (string, error) {

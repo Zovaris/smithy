@@ -21,6 +21,7 @@ import (
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/mdrender"
 	"github.com/Zovaris/smithy/internal/proof"
+	"github.com/Zovaris/smithy/internal/search"
 )
 
 // The file explorer reads a session's folder and never writes it: every route is a GET, files
@@ -48,6 +49,7 @@ func (sv *Server) filesRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/sessions/{id}/files/marks", sv.fileMarks)
 	mux.HandleFunc("GET /v1/sessions/{id}/files/diff", sv.fileDiff)
 	mux.HandleFunc("GET /v1/sessions/{id}/files/find", sv.findFiles)
+	mux.HandleFunc("GET /v1/sessions/{id}/files/search", sv.searchFiles)
 }
 
 func (sv *Server) sessionDir(id string) (string, bool) {
@@ -523,6 +525,63 @@ func (sv *Server) findFiles(w http.ResponseWriter, r *http.Request) {
 	out := FileFind{Paths: []string{}}
 	for _, h := range hits[:min(len(hits), findMax)] {
 		out.Paths = append(out.Paths, h.p)
+	}
+	writeJSON(w, 200, out)
+}
+
+const searchMax = 500
+
+// searchFiles finds the lines holding q across the session folder with the bundled ripgrep
+// (else git ls-files or a walk): literal text, case-insensitive unless q has a capital, and
+// never a sensitive file's lines unless files.show_sensitive is true.
+func (sv *Server) searchFiles(w http.ResponseWriter, r *http.Request) {
+	dir, ok := sv.sessionDir(r.PathValue("id"))
+	if !ok {
+		sessionErr(w, errNoSession)
+		return
+	}
+	q := r.URL.Query().Get("q")
+	out := FileSearch{Hits: []FileHit{}}
+	if strings.TrimSpace(q) == "" || strings.ContainsRune(q, 0) {
+		writeJSON(w, 200, out)
+		return
+	}
+	res, err := search.Run(search.Options{Root: dir, Pattern: q, Fixed: true, IgnoreCase: strings.ToLower(q) == q,
+		MaxMatches: searchMax, MaxBytes: 1 << 20, Rg: search.FindRg(mdrender.BinDir())})
+	if err != nil {
+		writeJSON(w, 200, out)
+		return
+	}
+	out.Engine, out.Truncated = res.Engine, res.Truncated
+	show := showSensitive()
+	hidden := map[string]bool{}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		writeJSON(w, 404, map[string]string{"error": "session folder is gone"})
+		return
+	}
+	defer root.Close()
+	for _, m := range res.Matches {
+		p := strings.TrimPrefix(m.Path, "./")
+		if !show {
+			h, seen := hidden[p]
+			if !seen {
+				var head []byte
+				if f, err := root.Open(filepath.FromSlash(p)); err == nil {
+					head, _ = io.ReadAll(io.LimitReader(f, secretScan))
+					f.Close()
+				}
+				h = sensitive(p, head)
+				hidden[p] = h
+				if h {
+					out.Hidden++
+				}
+			}
+			if h {
+				continue
+			}
+		}
+		out.Hits = append(out.Hits, FileHit{Path: p, Line: m.Line, Text: m.Text})
 	}
 	writeJSON(w, 200, out)
 }
