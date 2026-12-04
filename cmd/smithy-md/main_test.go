@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -58,6 +59,29 @@ func TestReleaseBuildsTheHelperForEveryTarget(t *testing.T) {
 				t.Errorf("%s lacks %q", file, want)
 			}
 		}
+	}
+}
+
+func TestBatchRendersEachDocLikeOneRun(t *testing.T) {
+	docs := []string{"# One\n\n**a**\n", "- x\n- y\n", ""}
+	in, _ := json.Marshal(docs)
+	var out, errb bytes.Buffer
+	if c := run([]string{"--style", "dark", "--width", "50", "--batch"}, bytes.NewReader(in), &out, &errb); c != 0 {
+		t.Fatalf("exit %d %s", c, errb.String())
+	}
+	var got []string
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil || len(got) != len(docs) {
+		t.Fatalf("got %q (%v)", out.String(), err)
+	}
+	for i, d := range docs {
+		var one bytes.Buffer
+		run([]string{"--style", "dark", "--width", "50"}, strings.NewReader(d), &one, &errb)
+		if got[i] != one.String() {
+			t.Fatalf("doc %d differs: %q vs %q", i, got[i], one.String())
+		}
+	}
+	if c := run([]string{"--batch"}, strings.NewReader("not json"), &out, &errb); c != 1 {
+		t.Fatalf("bad batch input: exit %d", c)
 	}
 }
 

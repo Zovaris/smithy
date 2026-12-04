@@ -36,6 +36,31 @@ func Markdown(t Theme, src string, width int) (out string, ok bool) {
 	return src, false
 }
 
+// MarkdownBatch is Markdown for many sources in one helper run; ok is false (and out nil) when
+// the helper is missing or fails, so callers keep the plain sources.
+func MarkdownBatch(t Theme, srcs []string, width int) (out []string, ok bool) {
+	bin := mdrender.BinDir()
+	var err error
+	if t.Plain || !t.Uni {
+		out, err = mdrender.RenderBatch(bin, srcs, "ascii", nil, width)
+	} else {
+		p := t.MarkdownPalette()
+		out, err = mdrender.RenderBatch(bin, srcs, "", &p, width)
+	}
+	if err != nil {
+		return nil, false
+	}
+	for i := range out {
+		out[i] = osc8.ReplaceAllString(out[i], "")
+	}
+	return out, true
+}
+
+// MarkdownKey names what t renders markdown with, for caching renders across theme changes.
+func (t Theme) MarkdownKey() string {
+	return fmt.Sprint(t.Plain, t.Uni, t.MarkdownPalette())
+}
+
 func hexOf(c color.Color) string {
 	if c == nil {
 		return ""
