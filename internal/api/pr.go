@@ -106,9 +106,13 @@ type PRDiffPage struct {
 	Files  []PRFileDiff `json:"files"`
 }
 
-// PR is GET /v1/sessions/{id}/pr; refresh asks GitHub again when it was not asked just now.
-func (c *Client) PR(ctx context.Context, session string, refresh bool) (PRView, error) {
+// PR is GET /v1/sessions/{id}/pr: its files are commit's when set; refresh asks GitHub again when
+// it was not asked just now.
+func (c *Client) PR(ctx context.Context, session, commit string, refresh bool) (PRView, error) {
 	q := url.Values{}
+	if commit != "" {
+		q.Set("commit", commit)
+	}
 	if refresh {
 		q.Set("refresh", "1")
 	}

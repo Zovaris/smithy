@@ -189,6 +189,9 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			if s := m.sessionByID(id); s != nil {
 				s.changes = &c
 			}
+			if m.prv != nil && m.prv.session == id {
+				m.prv.stale = true
+			}
 		}
 	case daemon.KindSessionGoal:
 		var g struct{ Goal, State string }

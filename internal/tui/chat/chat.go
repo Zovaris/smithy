@@ -168,6 +168,8 @@ type chatView struct {
 	contexts      map[string]usage.ContextReport
 	contextOffset int
 	explorer      *filesState
+	filesBack     chatOverlay // where esc in /files goes back to (/pr opened it)
+	prv           *prState
 	btws          []*btwState
 	btwFocus      bool
 	btwSeq        int
@@ -627,7 +629,7 @@ func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	n, cmd := m.update(msg)
 	m = n.(chatView)
-	cmd = tea.Batch(cmd, m.mdScan())
+	cmd = tea.Batch(cmd, m.mdScan(), m.prPoll())
 	if k, ok := msg.(tea.KeyPressMsg); ok && (k.String() == "ctrl+k" || k.String() == "ctrl+l") {
 		cmd = tea.Batch(cmd, tea.ClearScreen)
 	}
@@ -722,8 +724,11 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case budgetMsg:
 		m.budget = &msg.b
 		return m, nil
-	case filesListMsg, filesMarksMsg, fileWinMsg, fileDiffMsg, filesFindMsg:
+	case filesListMsg, filesMarksMsg, fileWinMsg, fileDiffMsg, filesFindMsg, filesSearchMsg:
 		n, c, _ := m.filesUpdate(msg)
+		return n, c
+	case prViewMsg, prDiffMsg:
+		n, c, _ := m.prUpdate(msg)
 		return n, c
 	case contextMsg:
 		if m.contexts == nil {
@@ -853,6 +858,11 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if n, cmd, ok := m.runKey(msg.String()); ok {
 			return n, cmd
+		}
+		if msg.String() == "o" && !m.input.Focused() && m.focus >= 0 && m.focus < len(m.msgs) {
+			if ms := mentions(m.msgs[m.focus].text); len(ms) > 0 {
+				return m.openFilesAt(ms[0].path, ms[0].line, overlayNone)
+			}
 		}
 		page := max(m.rows()-1, 1)
 		switch msg.String() {
@@ -1301,6 +1311,8 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.usageBox(out, w, m.height)
 	case overlayFiles:
 		out = m.filesBox(out, w, m.height)
+	case overlayPR:
+		out = m.prBox(out, w, m.height)
 	case overlayContext:
 		out = m.contextBox(out, w, m.height)
 	case overlayBoard:
