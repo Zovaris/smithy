@@ -104,13 +104,13 @@ func pathErr(w http.ResponseWriter, err error) {
 	writeJSON(w, 400, map[string]string{"error": errBadPath.Error()})
 }
 
-// hiddenNotice replaces a sensitive file's content and diff unless files.show_secrets is true.
-const hiddenNotice = "This file may hold secrets, so its content is hidden. Set files.show_secrets to true (Settings) to show it."
+// hiddenNotice replaces a sensitive file's content and diff unless files.show_sensitive is true.
+const hiddenNotice = "This file may hold secrets, so its content is hidden. Set files.show_sensitive to true (Settings) to show it."
 
 // secretScan is how much of a file the secret scanner reads to decide it is sensitive.
 const secretScan = 1 << 20
 
-func showSecrets() bool { return config.Get("files.show_secrets", "false") == "true" }
+func showSensitive() bool { return config.Get("files.show_sensitive", "false") == "true" }
 
 // sensitiveName reports whether a file's name marks it as holding secrets: .env*, *.pem, *.key,
 // id_* (ssh keys), and credential files.
@@ -226,7 +226,7 @@ func (sv *Server) readFile(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, out)
 		return
 	}
-	if !showSecrets() {
+	if !showSensitive() {
 		head, _ := br.Peek(secretScan)
 		if sensitive(rel, head) {
 			out.Hidden, out.Notice = true, hiddenNotice
@@ -235,7 +235,7 @@ func (sv *Server) readFile(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	out.Lines, out.Total = window(br, offset, limit)
-	if !showSecrets() && proof.Secret(strings.Join(out.Lines, "\n")) != "" {
+	if !showSensitive() && proof.Secret(strings.Join(out.Lines, "\n")) != "" {
 		out.Lines, out.Total, out.Hidden, out.Notice = []string{}, 0, true, hiddenNotice
 		writeJSON(w, 200, out)
 		return
@@ -399,7 +399,7 @@ func (sv *Server) fileDiff(w http.ResponseWriter, r *http.Request) {
 	}
 	slash := filepath.ToSlash(rel)
 	out := FileDiff{Path: slash}
-	if !showSecrets() {
+	if !showSensitive() {
 		var head []byte
 		if f, err := root.Open(rel); err == nil {
 			head, _ = io.ReadAll(io.LimitReader(f, secretScan))
@@ -417,7 +417,7 @@ func (sv *Server) fileDiff(w http.ResponseWriter, r *http.Request) {
 			out.Diff, out.Truncated, _ = gitOut(dir, "diff", "--no-index", "--no-color", "--no-ext-diff", "--", os.DevNull, slash)
 		}
 	}
-	if !showSecrets() && proof.Secret(out.Diff) != "" {
+	if !showSensitive() && proof.Secret(out.Diff) != "" {
 		out.Diff, out.Truncated, out.Hidden, out.Notice = "", false, true, hiddenNotice
 	}
 	writeJSON(w, 200, out)

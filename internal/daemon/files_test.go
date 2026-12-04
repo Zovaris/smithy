@@ -273,13 +273,16 @@ func TestSensitiveFilesListButHideContent(t *testing.T) {
 	if f.Hidden || len(f.Lines) != 1 {
 		t.Fatalf("plain file hidden: %+v", f)
 	}
-	if err := config.Set(config.UserFile(), "files.show_secrets", "true"); err != nil {
+	if config.Secret("files.show_sensitive") {
+		t.Fatal("the setting is a switch, not a secret value: Settings must show it")
+	}
+	if err := config.Set(config.UserFile(), "files.show_sensitive", "true"); err != nil {
 		t.Fatal(err)
 	}
 	f = FileWindow{}
 	getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=.env", &f)
 	if f.Hidden || len(f.Lines) != 1 || f.Lines[0] != "hunter2" {
-		t.Fatalf("files.show_secrets true shows them: %+v", f)
+		t.Fatalf("files.show_sensitive true shows them: %+v", f)
 	}
 }
 
