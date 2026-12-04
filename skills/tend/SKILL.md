@@ -1,7 +1,7 @@
 ---
 name: tend
 description: "Use for open PRs that must get green and mergeable (red CI, rebases, review comments), a warden batch's PRs, or watching a GitHub repo for red runs, labeled issues, base moves and Dependabot alerts; smelt hands it red CI, conflicts or review comments; warden only PRs whose worker has ended."
-argument-hint: "<pr-url|number|branch> [...] | batch <warden batch> | watch [<scopes>|all] [--fix] [--label <l>] [--model <m>] [--fix-model <m>] [--card <batch> <id>] [--max-hours <h>] | auto [once <dir>]"
+argument-hint: "<pr-url|number|branch> [...] | batch <warden batch> | watch [<scopes>|all] [--fix] [--label <l>] [--model <m>] [--fix-model <m>] [--card <batch> <id>] [--max-hours <h>] | auto once <dir>"
 compatibility: "Needs git and the smithy binary (installed once by the user with the repo's install.sh); gh (or GH_TOKEN) for GitHub steps."
 ---
 
@@ -37,9 +37,8 @@ compatibility: "Needs git and the smithy binary (installed once by the user with
 ## Input
 At the first PR: read `references/PR.md` (the loop every PR goes through).
 - PR urls, numbers or branches: one loop per PR, then stop.
-- `batch <name>`: only the items its launcher hands it (red CI, a conflict, review comments), as each
-  reaches `pr_open` or `ready` (`smithy
-  cards board <name> --json`; the PR is the card's `pr`, the repo its `origin`). Between PRs
+- `batch <name>`: only the items its launcher hands it (red CI, a conflict, review comments), as
+  each reaches `pr_open` or `ready` (`smithy cards board <name> --json`; the PR is the card's `pr`, the repo its `origin`). Between PRs
   `smithy wait batch:<name>`; stop when every item is merged, dropped or reported. A PR with
   a warden card (batch input, a `watch prs` PR of a batch, or `--card`): `references/PR.md`, green.
 - `watch [<scopes>]`: tend matching PRs, then `smithy wait watch[:<scopes>]` and handle each
@@ -47,11 +46,13 @@ At the first PR: read `references/PR.md` (the loop every PR goes through).
   `smithy config get tend.watch`, else `prs`): `prs` (the user's, a batch's; `--label` adds
   `prs:<label>`), `issues` (label default `agent`), `actions` (red runs on the default branch),
   `base` (default branch moved), `alerts` (Dependabot).
-- `auto`: build qualified Linear/GitHub issues unattended until stopped (`smithy auto`); `auto
-  once <dir>`: one task dir, then end (`smithy auto serve` starts it). Read `references/AUTO.md` first.
+- `auto once <dir>`: only from `smithy auto serve` (`references/AUTO.md`); unattended builds are the user's `smithy auto on`.
 - `stay until merged`: at green, `smithy wait pr:<pr-url>` until it merges or closes, then act
   as **merged / closed**; red, conflicts or new threads meanwhile go back through the loop.
 - `--card <batch> <id>`: mirror your state on that card (`smithy cards set <batch> <id> key=value…`).
+
+- Binary present and `smithy config get tend.daemon` is `off`: offer once, one line, to run
+  `smithy tend fix` (the daemon tends PRs in the background); only on a yes, else go on here.
 
 ## Events
 At the first `actions`, `issue`, `base` or `alert` line: read `references/ACTIONS.md` (one
