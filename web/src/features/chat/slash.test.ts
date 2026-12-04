@@ -7,6 +7,12 @@ vi.mock("../../lib/actions", () => ({
   setSessionModel: async (id: string, m: string, e: string) => void calls.push("session " + id + " " + m + " " + e),
   setSessionGoal: async (id: string, g: string) => void calls.push("goal " + id + " " + g),
 }));
+const tools: unknown[] = [];
+vi.mock("../../lib/jump", async (real) => ({
+  ...(await real<typeof import("../../lib/jump")>()),
+  openFiles: (id: string, path?: string, line?: number) => void tools.push({ kind: "files", id, path, line }),
+  openPR: (id: string) => void tools.push({ kind: "pr", id }),
+}));
 vi.mock("../../lib/router", () => ({ go: (r: { name: string }) => void calls.push("go " + r.name) }));
 
 const { run } = await import("./slash");
@@ -16,7 +22,7 @@ function ctx(s?: { id: string; agent: string; model?: string }) {
   const c = {
     s: s as never, pend: [], log: [], detail: "expandable" as const,
     setPick: (o: boolean) => (out.pick = o), setNote: (n: string) => (out.note = n), setAccent: () => {},
-    setDetail: () => {}, setInfo: () => {}, showTend: () => {}, shimmer: () => out.shimmer++, openContext: () => void (out.context = true), openFiles: () => void (out.files = true),
+    setDetail: () => {}, setInfo: () => {}, showTend: () => {}, shimmer: () => out.shimmer++, openContext: () => void (out.context = true),
   };
   return { c, out };
 }
@@ -99,13 +105,19 @@ describe("/context", () => {
   });
 });
 
-describe("/files", () => {
-  it("opens the explorer for the open session and says why not without one", () => {
+describe("/files and /pr", () => {
+  it("open the session tools for the open session and say why not without one", () => {
+    const got = tools;
     const a = ctx({ id: "s-1", agent: "claude" });
     run("files", "", a.c);
-    expect(a.out.files).toBe(true);
+    run("files", "web/a.ts:12", a.c);
+    run("pr", "", a.c);
+    expect(got).toEqual([{ kind: "files", id: "s-1" }, { kind: "files", id: "s-1", path: "web/a.ts", line: 12 }, { kind: "pr", id: "s-1" }]);
     const b = ctx();
     run("files", "", b.c);
-    expect([b.out.files, b.out.note]).toEqual([false, "open a session first to browse its files"]);
+    expect(b.out.note).toBe("open a session first to browse its files");
+    run("pr", "", b.c);
+    expect(b.out.note).toBe("open a session first to see its branch and PR");
+    expect(got.length).toBe(3);
   });
 });
