@@ -357,8 +357,8 @@ function App() {
         </Suspense>
       )}
       {tool && (
-        <Boundary key={tool.kind + ":" + tool.id} what={tool.kind === "pr" ? "/pr" : "/files"}>
-          <Suspense fallback={<Pending what={tool.kind === "pr" ? "the PR" : "Files"} />}>
+        <Boundary key={tool.kind + ":" + tool.id} what={"/" + tool.kind}>
+          <Suspense fallback={<Pending what={tool.kind === "files" ? "Files" : tool.kind === "pr" ? "the PR" : "Commits"} />}>
             <SessionTool tool={tool} dir={l.store.sessions[tool.id]?.dir} onClose={() => setTool(tool.back ?? null)} />
           </Suspense>
         </Boundary>

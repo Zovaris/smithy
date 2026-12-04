@@ -89,6 +89,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/plans` | every plan's spec and tasks, their status and PRs; open a task file (read-only) |
 | `/files [path:line]` | the open session's folder, read-only: tree, tabs, ctrl+p jump, ctrl+f search, marks and diffs |
 | `/pr` | the open session's branch and PR, read-only: every file's diff, review threads, commits and checks |
+| `/commits` | the open session's git history, read-only: graph, refs, author and age, a page at a time; `b` picks a branch or tag, `f` filters by path, `/` by message text; `enter` opens a commit (message, files, diff with the `/pr` keys), `p` goes to its PR, `o` opens a line in `/files`. Clicks and the wheel work in the list |
 | `/board [task dir]` | task files by status: move with left/right, open a file or its PR |
 | `/sidebar` | show or hide the right sidebar |
 | `/links`, `/links add <url\|TK-123\|#12>`, `/links rm <n\|url>` | this session's links, live: PRs (state, CI, review), issues (status, assignee) and any URL. A PR or issue URL the agent or you mention, the branch's PR and a Linear id in the branch link themselves. In the modal `enter` opens, `c` copies, `x` removes; in the sidebar a click opens and `×` removes. A PR going red, green, merged or closed posts one line |

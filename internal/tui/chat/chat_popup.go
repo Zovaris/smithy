@@ -38,6 +38,7 @@ var slashCommands = []slashCommand{
 	{"context", "", "current prompt use, context window and token breakdown"},
 	{"files", "[path:line]", "the open session's folder, read-only: tree, tabs, ctrl+p jump, ctrl+f search, marks and diffs"},
 	{"pr", "", "the open session's branch and PR, read-only: every file's diff, review threads, commits and checks"},
+	{"commits", "", "the open session's git history, read-only: graph, refs, ref picker, path and text filters, each commit's diff"},
 	{"stop", "", "stop the open session's turn"},
 	{"btw", "<question>", "a side thread about the open session: follow up in its pane; the turn goes on, answers stay out of its context"},
 	{"goal", "[text|clear]", "pin a goal on the open session: the daemon continues it until met (session.goal_max_*)"},

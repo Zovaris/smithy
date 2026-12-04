@@ -5,13 +5,16 @@ import type { Changes, Item } from "./store";
 // file, a `path:line` in the chat, a plan task's PR (prSession finds the session working on it).
 // back is the tool closing this one returns to; a /pr to return to keeps where it was (at).
 export type PRAt = { cur: number; top: number; commit: string; split: boolean };
-export type Tool = { kind: "files"; id: string; path?: string; line?: number; back?: Tool } | { kind: "pr"; id: string; back?: Tool; at?: PRAt };
+// /commits opens a commit as a pr tool with sha: the PR viewer showing that one commit.
+export type LogAt = { ref: string; path: string; text: string; sel: number };
+export type Tool = { kind: "files"; id: string; path?: string; line?: number; back?: Tool } | { kind: "pr"; id: string; back?: Tool; at?: PRAt; sha?: string } | { kind: "commits"; id: string; back?: Tool; at?: LogAt };
 
 export const TOOL_EVENT = "smithy:tool";
 
 export const openTool = (t: Tool) => void dispatchEvent(new CustomEvent(TOOL_EVENT, { detail: t }));
 export const openFiles = (id: string, path?: string, line?: number, back?: Tool) => openTool({ kind: "files", id, path, line, back });
 export const openPR = (id: string) => openTool({ kind: "pr", id });
+export const openCommits = (id: string) => openTool({ kind: "commits", id });
 
 const MENTION = /(?:^|[\s(["'`])((?:[\w.-]+\/)*[\w-][\w.-]*\.[A-Za-z]\w*):(\d+)/;
 

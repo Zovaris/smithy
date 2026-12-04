@@ -1,20 +1,25 @@
 import { Dialog } from "@zovaris/sephiro/dialog";
 import "@zovaris/sephiro/css/dialog.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { PRFileDiff, PRThread, PRView } from "../../lib/api.gen";
+import type { CommitDetail, PRFileDiff, PRThread, PRView } from "../../lib/api.gen";
+import { loadCommit } from "../../lib/commits";
 import { diffClass } from "../../lib/files";
-import { openFiles, type PRAt } from "../../lib/jump";
+import { openFiles, openTool, type PRAt, type Tool } from "../../lib/jump";
 import { useLive } from "../../lib/live";
 import { fileAt, loadPage, loadPR, next, PAGE, pages, rows, text, type Row } from "../../lib/pr";
 import { at, useRows } from "../../lib/virtual";
 import "../files/explorer.css";
 import "./pr.css";
 
+const open_ = (u: string) => void window.open(u, "_blank", "noopener,noreferrer");
+
 // PRViewer is /pr: the open session's branch against its base, read-only, the way the TUI's /pr
 // shows it. Every file's diff sits in one scroll (a page of files loads as it comes into view)
 // with review threads under their line, resolved ones folded; the left list goes to a file,
 // filters the diff to one commit, and opens a check's log. A line opens its file in /files.
 // Keys: j/k move, { } file, [ ] hunk, / search and n/N, s split, o open in Files.
+// With sha (opened from /commits) it shows that one commit: its message on top, its files, and
+// p goes to its PR; esc goes back to the log.
 
 // RESTORE_MS is how long a return from /files holds the scroll it left.
 const RESTORE_MS = 3000;
@@ -37,10 +42,11 @@ function Thread({ t }: { t: PRThread }) {
 }
 
 // at, when coming back from /files, is the cursor, scroll, commit and layout to restore.
-export default function PRViewer({ id, dir, at: back, onClose }: { id: string; dir?: string; at?: PRAt; onClose: () => void }) {
+export default function PRViewer({ id, dir, at: back, sha, back: from, onClose }: { id: string; dir?: string; at?: PRAt; sha?: string; back?: Tool; onClose: () => void }) {
   const [v, setV] = useState<PRView | null>(null);
   const [err, setErr] = useState("");
-  const [commit, setCommit] = useState(back?.commit ?? "");
+  const [commit, setCommit] = useState(back?.commit ?? sha ?? "");
+  const [d, setD] = useState<CommitDetail | null>(null);
   const [splitOn, setSplit] = useState(back?.split ?? false);
   const [cur, setCur] = useState(back?.cur ?? 0);
   const [query, setQuery] = useState("");
@@ -50,8 +56,9 @@ export default function PRViewer({ id, dir, at: back, onClose }: { id: string; d
   const scroller = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), find = useRef<HTMLInputElement>(null);
   const checked = (useLive().store.changes?.[id] as { checked?: string } | undefined)?.checked;
 
+  const one = (x: CommitDetail): PRView => (setD(x), { branch: "", head: x.sha, base: "", base_sha: x.sha, ahead: 0, behind: 0, commits: [], files: x.files, checked: "" });
   const load = (refresh = false) =>
-    loadPR(id, commit, refresh).then((nv) => {
+    (sha ? loadCommit(id, sha).then(one) : loadPR(id, commit, refresh)).then((nv) => {
       const k = nv.base_sha + nv.head + commit + nv.files.length;
       if (k !== key.current) { key.current = k; diffs.current = {}; asked.current = new Set(); }
       setErr(""); setV(nv); setTick((n) => n + 1);
@@ -137,9 +144,15 @@ export default function PRViewer({ id, dir, at: back, onClose }: { id: string; d
     if (!file) return;
     if (file.status === "D") return setNote("This file is deleted on the branch.");
     const line = r && (r.k === "line" || r.k === "pair") ? r.new || r.old : r?.k === "thread" ? r.t.line : 1;
-    openFiles(id, file.path, line, { kind: "pr", id, at: { cur: i, top: scroller.current?.scrollTop ?? 0, commit, split: splitOn } });
+    openFiles(id, file.path, line, { kind: "pr", id, sha, back: from, at: { cur: i, top: scroller.current?.scrollTop ?? 0, commit, split: splitOn } });
   };
 
+  // toPR goes from the commit to its PR: /pr when it is the session's, else GitHub.
+  const toPR = () => {
+    if (d?.session_pr) openTool({ kind: "pr", id, back: { kind: "pr", id, sha, back: from } });
+    else if (d?.pr_url) open_(d.pr_url);
+    else setNote(d?.pr ? "Names PR #" + d.pr + ", but the repo is unknown without the session's own PR." : "No PR found for this commit.");
+  };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -149,6 +162,7 @@ export default function PRViewer({ id, dir, at: back, onClose }: { id: string; d
         "}": () => go(next(rs, cur, 1, (r) => r.k === "file")), "{": () => go(next(rs, cur, -1, (r) => r.k === "file")),
         "]": () => go(next(rs, cur, 1, (r) => r.k === "hunk")), "[": () => go(next(rs, cur, -1, (r) => r.k === "hunk")),
         s: () => setSplit((x) => !x), "/": () => find.current?.focus(), n: () => void search(1), N: () => void search(-1), o: () => open(rs[cur], cur),
+        ...(sha ? { p: toPR } : {}),
       };
       const f = act[e.key];
       if (f) { e.preventDefault(); f(); }
@@ -193,17 +207,20 @@ export default function PRViewer({ id, dir, at: back, onClose }: { id: string; d
   };
 
   const title = (
+    d ? <span>Commit <span class="mono">{d.short}</span></span> :
     <span>PR <span class="mono">{v?.branch || "…"}</span>{v?.base && <span class="t3 fx-dir mono" title={dir}>→ {v.base} ↑{v.ahead} ↓{v.behind}</span>}</span>
   );
   return (
-    <Dialog open onClose={onClose} title={title} className="fx-dialog pr-dialog" keys={[{ key: "j k", label: "move" }, { key: "{ }", label: "file" }, { key: "[ ]", label: "hunk" }, { key: "/ n", label: "search" }, { key: "s", label: "split" }, { key: "o", label: "open in Files" }, { key: "esc", label: "close" }]}>
+    <Dialog open onClose={onClose} title={title} className="fx-dialog pr-dialog" keys={[{ key: "j k", label: "move" }, { key: "{ }", label: "file" }, { key: "[ ]", label: "hunk" }, { key: "/ n", label: "search" }, { key: "s", label: "split" }, { key: "o", label: "open in Files" }, ...(sha ? [{ key: "p", label: "PR" }] : []), { key: "esc", label: sha ? "back" : "close" }]}>
       <div class="pr-bar">
         <span class="pr-status">
           {err && <span class="m-D">Can't read the branch: {err}</span>}
           {v?.notice && <span class="fx-notice">{v.notice}</span>}
+          {d && <><b>{d.author}</b> <span class="t3 mono">{d.date.replace("T", " ").slice(0, 16)}</span>{d.refs.map((x) => <span class="mono cm-ref">{x}</span>)}
+            <button type="button" class="fx-btn" onClick={toPR}>{d.pr ? "PR #" + d.pr : "Find PR"}</button></>}
           {pr && <><a href={pr.url} target="_blank" rel="noopener noreferrer">#{pr.number} {pr.title}</a> <span class={"pr-state s-" + (pr.draft ? "draft" : pr.state.toLowerCase())}>{pr.draft ? "draft" : pr.state.toLowerCase()}</span></>}
           {pr && pr.threads.length > 0 && <span class={openThreads ? "m-M" : "t3"}>{plural(openThreads, "open thread")}</span>}
-          {v && !pr && !v.github && !v.notice && <span class="t3">No PR for this branch yet.</span>}
+          {v && !d && !pr && !v.github && !v.notice && <span class="t3">No PR for this branch yet.</span>}
           {v?.github && <span class="fx-notice">{v.github}</span>}
           {note && <span class="fx-notice">{note}</span>}
         </span>
@@ -212,7 +229,7 @@ export default function PRViewer({ id, dir, at: back, onClose }: { id: string; d
             onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void search(e.shiftKey ? -1 : 1, true); } else if (e.key === "Escape") { e.stopPropagation(); (e.target as HTMLInputElement).blur(); } }} />
           <button type="button" class="fx-btn" aria-pressed={splitOn} onClick={() => setSplit(!splitOn)}>{splitOn ? "Unified" : "Split"}</button>
-          <button type="button" class="fx-btn" onClick={() => load(true)}>Refresh</button>
+          {!sha && <button type="button" class="fx-btn" onClick={() => load(true)}>Refresh</button>}
         </span>
       </div>
       <div class="fx pr">
@@ -229,8 +246,8 @@ export default function PRViewer({ id, dir, at: back, onClose }: { id: string; d
               <span class="pr-glyph" aria-label={c.state}>{{ pass: "✓", fail: "✗", skip: "–" }[c.state] ?? "…"}</span><span class="fx-name">{c.name}</span>
             </a>
           ))}
-          <p class="pr-head">Commits {v?.commits.length ?? ""}</p>
-          {v && [{ sha: "", short: "", subject: "All commits" }, ...v.commits].map((c) => (
+          {!sha && <p class="pr-head">Commits {v?.commits.length ?? ""}</p>}
+          {v && !sha && [{ sha: "", short: "", subject: "All commits" }, ...v.commits].map((c) => (
             <button type="button" class={"fx-row" + (c.sha === commit ? " on" : "")} aria-pressed={c.sha === commit} onClick={() => { setCommit(c.sha); setCur(0); }} title={c.subject}>
               <span class="fx-name"><span class="mono t3">{c.short}</span> {c.subject}</span>
             </button>
@@ -239,10 +256,11 @@ export default function PRViewer({ id, dir, at: back, onClose }: { id: string; d
         <section class="fx-pane" aria-label="Diff">
           <div class="fx-scroll fx-diff" ref={scroller} tabIndex={0}>
             {!v && !err && <p class="t3 fx-pad">Reading…</p>}
+            {d && <pre class="cm-msg"><b>{d.subject}</b>{d.body && "\n\n" + d.body}</pre>}
             {v && !rs.length && <p class="t3 fx-pad">Nothing changes against the base.</p>}
             <div ref={list} style={virt.on ? { height: virt.size + "px", position: "relative" } : undefined}>
               {virt.on
-                ? virt.items.map((it) => <div key={it.key} data-index={it.index} ref={virt.v.measureElement} style={at(it, 0)}>{row(it.index)}</div>)
+                ? virt.items.map((it) => <div key={it.key} data-index={it.index} ref={virt.v.measureElement} style={at(it, virt.v.options.scrollMargin)}>{row(it.index)}</div>)
                 : rs.map((_, i) => <div key={i} data-index={i}>{row(i)}</div>)}
             </div>
           </div>

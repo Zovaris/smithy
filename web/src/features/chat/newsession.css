@@ -1,0 +1,22 @@
+/* New session's options row, loaded with it (moved out of app.css). */
+.ns-compose .composer-wrap { padding: 0; }
+.ns-compose .menu { bottom: auto; top: calc(100% + 6px); left: 0; right: 0; }
+.ns-opts { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: -12px; }
+/* Today's spend has its own cell beside Options: nothing (the full-width trigger, its hover or focus
+   ring, the summary chip) sits under it. */
+.ns-opts .sph-collapsible { grid-area: 1 / 1 / 2 / 3; min-width: 0; }
+.ns-opts .spend { grid-area: 2 / 1 / 3 / 3; padding-left: 20px; white-space: nowrap; background: none; }
+@media (min-width: 720px) {
+  .ns-opts { column-gap: 16px; }
+  .ns-opts .sph-collapsible { grid-area: 1 / 1 / 2 / 2; }
+  .ns-opts .spend { grid-area: 1 / 2; padding-left: 0; line-height: var(--control-h); }
+}
+.ns-opts .sph-collapsible[data-state=open] .sph-collapsible__inner { overflow: visible; }
+.ns-sum { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.ns-sum > .t3 { flex: none; }
+/* Options leads the row so it never moves while the summary beside it fills in. */
+.ns-toggle { width: 5.5em; }
+.ns-recent-wait { height: 242px; }
+.ns-sum .pill { min-width: 0; max-width: 100%; }
+.ns-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-body { display: flex; flex-direction: column; gap: 20px; padding: 12px 0 4px; }

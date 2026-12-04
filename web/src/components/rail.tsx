@@ -12,6 +12,7 @@ import { href } from "../lib/router";
 import { ago, type Dec, type Diff, type Sess } from "../lib/store";
 import { label, St, split } from "./ui";
 import "../enter.css";
+import "./rail.css";
 
 function Note({ c, onDrop }: { c: Comment; onDrop: () => void }) {
   return (

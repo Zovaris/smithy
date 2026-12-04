@@ -48,7 +48,8 @@ type prState struct {
 	note     string
 	pending  int // a search waiting for every file's diff: its step
 	pendHere bool
-	back     chatOverlay // where esc goes back to (/plans opened it)
+	back     chatOverlay       // where esc goes back to (/plans opened it)
+	fixed    *api.CommitDetail // /commits opened one commit: its message on top, no branch or PR
 }
 
 type prRowKind int
@@ -61,6 +62,7 @@ const (
 	prMetaRow
 	prThreadRow
 	prNoteRow
+	prMsgRow
 )
 
 type prRow struct {
@@ -102,7 +104,7 @@ func (m chatView) openPR() (tea.Model, tea.Cmd) {
 		m.system("/pr needs a daemon this chat can reach")
 		return m, nil
 	}
-	if m.prv == nil || m.prv.session != m.current {
+	if m.prv == nil || m.prv.session != m.current || m.prv.fixed != nil {
 		m.prv = &prState{session: m.current, diffs: map[int]*api.PRFileDiff{}, asked: map[int]bool{}}
 	}
 	m.overlay = overlayPR
@@ -197,7 +199,7 @@ func (m chatView) prUpdate(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 // prPoll reads the view again when the session's changes moved while /pr is open.
 func (m chatView) prPoll() tea.Cmd {
 	p := m.prv
-	if p == nil || m.overlay != overlayPR || !p.stale || p.loading {
+	if p == nil || m.overlay != overlayPR || !p.stale || p.loading || p.fixed != nil {
 		return nil
 	}
 	a, ok := m.cfg.(prAPI)
@@ -261,6 +263,16 @@ func (p *prState) rows(m chatView) []prRow {
 	var out []prRow
 	if p.view == nil {
 		return out
+	}
+	if d := p.fixed; d != nil {
+		out = append(out, prRow{kind: prMsgRow, file: -1, text: d.Subject})
+		if d.Body != "" {
+			out = append(out, prRow{kind: prMsgRow, file: -1})
+			for _, l := range strings.Split(ansi.Wrap(d.Body, max(w-4, 20), ""), "\n") {
+				out = append(out, prRow{kind: prMsgRow, file: -1, text: l})
+			}
+		}
+		out = append(out, prRow{kind: prMsgRow, file: -1})
 	}
 	var threads []api.PRThread
 	if p.view.PR != nil {
@@ -437,6 +449,9 @@ func (p *prState) items() []prItem {
 			out = append(out, prItem{kind: "check", index: i, text: c.Name})
 		}
 	}
+	if p.fixed != nil {
+		return out
+	}
 	out = append(out, prItem{kind: "head", text: "Commits " + strconv.Itoa(len(v.Commits))}, prItem{kind: "commit", index: -1, text: "all commits"})
 	for i, c := range v.Commits {
 		out = append(out, prItem{kind: "commit", index: i, text: c.Short + " " + c.Subject})
@@ -494,6 +509,22 @@ func (m chatView) prKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "tab":
 		p.list = !p.list
 		return m, nil
+	case "p", "r", "c":
+		if p.fixed == nil {
+			break
+		}
+		if k == "p" {
+			d := *p.fixed
+			n, cmd, _ := m.commitPR(d)
+			v := n.(chatView)
+			if v.overlay == overlayPR && v.prv == p && v.commits != nil {
+				p.note, v.commits.note = v.commits.note, ""
+			}
+			return v, cmd
+		}
+		return m, nil
+	}
+	switch k {
 	case "c":
 		p.list = true
 		for i, it := range p.items() {
@@ -690,7 +721,9 @@ func (m chatView) prBox(screen []string, w, h int) []string {
 	body := m.prBodyH()
 	row := func(s string) string { return fill(on(t.Raised), bw, s) }
 	title := " PR"
-	if v := p.view; v != nil {
+	if d := p.fixed; d != nil {
+		title = " Commit  " + t.Fg(t.Surface).Bold(true).Render(d.Short)
+	} else if v := p.view; v != nil {
 		title += "  " + t.Fg(t.Surface).Bold(true).Render(v.Branch)
 		if v.Base != "" {
 			title += t.Fg(t.Surface).Render(" → " + v.Base + fmt.Sprintf("  ↑%d ↓%d", v.Ahead, v.Behind))
@@ -723,6 +756,19 @@ func (m chatView) prStatus() string {
 		return t.Fg(t.Warn).Render(v.Notice)
 	}
 	var parts []string
+	if d := p.fixed; d != nil {
+		parts = append(parts, t.Fg(t.Text).Render(d.Author), t.Fg(t.Muted).Render(strings.Replace(d.Date, "T", " ", 1)))
+		for _, r := range d.Refs {
+			parts = append(parts, m.commitRef(r))
+		}
+		if d.PR > 0 {
+			parts = append(parts, t.Fg(t.Info).Render(fmt.Sprintf("PR #%d", d.PR)))
+		}
+		if p.note != "" {
+			parts = append(parts, t.Fg(t.Warn).Render(p.note))
+		}
+		return strings.Join(parts, t.Fg(t.Dim).Render(" · "))
+	}
 	if pr := v.PR; pr != nil {
 		state := strings.ToLower(pr.State)
 		c := t.Ok
@@ -792,6 +838,8 @@ func (m chatView) prHint() string {
 		return t.Fg(t.Accent).Render("/") + t.Fg(t.Strong).Render(p.find) + t.Fg(t.Muted).Render("▏") + "   " + keyHints(t, "enter", "search", "esc", "cancel")
 	case p.list:
 		return keyHints(t, "j/k", "move", "enter", "go / filter / open check", "tab", "diff", "r", "refresh", "esc", "back")
+	case p.fixed != nil:
+		return keyHints(t, "j/k", "scroll", "{ }", "file", "[ ]", "hunk", "/ n", "search", "s", "split", "p", "pr", "o", "open file", "tab", "files", "esc", "back")
 	}
 	return keyHints(t, "j/k", "scroll", "{ }", "file", "[ ]", "hunk", "/ n", "search", "s", "split", "t", "resolved", "c", "commits", "o", "open file", "tab", "list", "esc", "close")
 }
@@ -902,6 +950,12 @@ func (m chatView) prPane(w, h int) []string {
 			line = strings.Repeat(" ", gut) + t.Fg(bar).Render("┃ ") + t.Fg(text).Render(ansi.Truncate(r.text, w-gut-3, "…"))
 		case prNoteRow:
 			line = strings.Repeat(" ", gut) + t.Fg(t.Muted).Render(ansi.Truncate(r.text, w-gut-1, "…"))
+		case prMsgRow:
+			st := t.Fg(t.Text)
+			if j == 0 {
+				st = t.Fg(t.Strong).Bold(true)
+			}
+			line = "  " + st.Render(ansi.Truncate(r.text, w-3, "…"))
 		}
 		if j == p.cur && !p.list {
 			line = t.Fg(t.Accent).Bold(true).Render("▌") + fill(on(t.Focus), w-1, ansi.Cut(line, 1, w))

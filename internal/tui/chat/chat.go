@@ -171,6 +171,7 @@ type chatView struct {
 	explorer      *filesState
 	filesBack     chatOverlay // where esc in /files goes back to (/pr opened it)
 	prv           *prState
+	commits       *commitsState
 	btws          []*btwState
 	btwFocus      bool
 	btwSeq        int
@@ -735,6 +736,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case prViewMsg, prDiffMsg:
 		n, c, _ := m.prUpdate(msg)
 		return n, c
+	case commitsMsg, commitRefsMsg, commitMsg:
+		n, c, _ := m.commitsUpdate(msg)
+		return n, c
 	case contextMsg:
 		if m.contexts == nil {
 			m.contexts = map[string]usage.ContextReport{}
@@ -835,6 +839,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseClickMsg:
 		return m.click(msg)
 	case tea.MouseWheelMsg:
+		if m.overlay == overlayCommits {
+			return m.commitsWheel(msg)
+		}
 		switch msg.Button {
 		case tea.MouseWheelUp:
 			m.scroll(3)
@@ -1320,6 +1327,8 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.filesBox(out, w, m.height)
 	case overlayPR:
 		out = m.prBox(out, w, m.height)
+	case overlayCommits:
+		out = m.commitsBox(out, w, m.height)
 	case overlayContext:
 		out = m.contextBox(out, w, m.height)
 	case overlayBoard:

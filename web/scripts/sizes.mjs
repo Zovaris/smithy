@@ -124,8 +124,9 @@ try {
     await page.locator(".btw").first().waitFor({ timeout: 10000 });
     await measure(page, `btw@${w}`);
     await page.reload({ waitUntil: "domcontentloaded" });
-    // The session tools: /files (and its folder search) and /pr, each a dialog over the session.
-    for (const [cmd, wait, name] of [["/files", ".fx-tree", "files"], ["/pr", ".pr-bar", "pr"]]) {
+    // The session tools: /files (and its folder search), /pr and /commits (and a commit opened from
+    // it), each a dialog over the session.
+    for (const [cmd, wait, name] of [["/files", ".fx-tree", "files"], ["/pr", ".pr-bar", "pr"], ["/commits", ".cm-row", "commits"]]) {
       await page.locator("textarea").first().waitFor({ timeout: 20000 });
       await page.locator("textarea").first().fill(cmd);
       await page.locator("textarea").first().press("Enter");
@@ -135,6 +136,11 @@ try {
         await page.keyboard.press("Control+Shift+F");
         await page.locator(".fx-jump input").first().fill("smithy");
         await measure(page, `files-search@${w}`);
+      }
+      if (name === "commits") {
+        await page.locator(".cm-row").first().dblclick();
+        await page.locator(".cm-msg").first().waitFor({ timeout: 10000 }).catch(() => failures.push(`commit@${w}: never showed .cm-msg`));
+        await measure(page, `commit@${w}`);
       }
       await page.reload({ waitUntil: "domcontentloaded" });
     }
