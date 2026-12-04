@@ -6,10 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -58,9 +55,7 @@ func (f *fakeSource) Report(id, state, pr string) error {
 
 func home(t *testing.T) string {
 	t.Helper()
-	var h string
-	t.Cleanup(func() { lateHome(t, h) })
-	h = t.TempDir()
+	h := t.TempDir()
 	t.Setenv("SMITHY_HOME", h)
 	t.Setenv("SMITHY_CONFIG", filepath.Join(h, "config.json"))
 	t.Chdir(t.TempDir())
@@ -565,29 +560,4 @@ func TestRetryStrongerSettingDefaultsOn(t *testing.T) {
 	if s, _ := LoadSettings(); s.RetryStronger {
 		t.Fatal("off not honoured")
 	}
-}
-
-// lateHome is a diagnostic: when the temp home survives its cleanup, it prints what is left in
-// it and this test process's children.
-func lateHome(t *testing.T, h string) {
-	if _, err := os.Stat(h); err != nil {
-		return
-	}
-	var left []string
-	filepath.Walk(h, func(p string, fi os.FileInfo, err error) error {
-		if fi != nil {
-			left = append(left, fmt.Sprintf("%s %v %s", p, fi.ModTime().Format("15:04:05.000000"), fi.Mode()))
-		}
-		return nil
-	})
-	ps, _ := exec.Command("ps", "-A", "-o", "pid,ppid,etime,command").Output()
-	var kids []string
-	for _, l := range strings.Split(string(ps), "\n") {
-		if f := strings.Fields(l); len(f) > 1 && f[1] == strconv.Itoa(os.Getpid()) {
-			kids = append(kids, l)
-		}
-	}
-	buf := make([]byte, 1<<20)
-	n := runtime.Stack(buf, true)
-	t.Logf("DIAG late home at %s: %q; children: %q; goroutines:\n%s", time.Now().Format("15:04:05.000000"), left, kids, buf[:n])
 }
