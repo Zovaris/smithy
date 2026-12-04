@@ -534,6 +534,38 @@ func splitDiff(lines []string) [][2]string {
 	return out
 }
 
+// diffColor is the theme color of a unified diff line: headers muted, hunks info, added ok,
+// removed err. side keeps a split row's other side plain: -1 is the old side, 1 the new, 0 both.
+func (m chatView) diffColor(l string, side int) color.Color {
+	t := m.th
+	switch {
+	case strings.HasPrefix(l, "+++"), strings.HasPrefix(l, "---"), strings.HasPrefix(l, "diff "), strings.HasPrefix(l, "index "):
+		return t.Muted
+	case strings.HasPrefix(l, "@@"):
+		return t.Info
+	case side >= 0 && strings.HasPrefix(l, "+"):
+		return t.Ok
+	case side <= 0 && strings.HasPrefix(l, "-"):
+		return t.Err
+	}
+	return t.Text
+}
+
+// diffLine draws one unified diff line w cells wide.
+func (m chatView) diffLine(l string, w int) string {
+	return " " + m.th.Fg(m.diffColor(l, 0)).Render(ansi.Truncate(strings.ReplaceAll(l, "\t", "    "), w-1, "…"))
+}
+
+// splitLine draws a split diff row: the old line and the new line side by side, w cells wide.
+func (m chatView) splitLine(r [2]string, w int) string {
+	t := m.th
+	half := (w - 3) / 2
+	side := func(l string, s int) string {
+		return fill(on(t.Raised), half, " "+t.Fg(m.diffColor(l, s)).Render(ansi.Truncate(strings.ReplaceAll(l, "\t", "    "), half-1, "…")))
+	}
+	return side(r[0], -1) + t.Fg(t.Border).Render("│") + side(r[1], 1)
+}
+
 // hlColor is the theme color of a highlight class from smithy-md.
 func (m chatView) hlColor(class string) color.Color {
 	t := m.th
@@ -708,26 +740,11 @@ func (m chatView) filesPane(fx *filesState, w, h int) []string {
 		}
 		if tb.split {
 			rows := splitDiff(tb.diff[tb.diffTop:])
-			half := (w - 3) / 2
-			side := func(l string, add bool) string {
-				c := t.Text
-				switch {
-				case strings.HasPrefix(l, "+++"), strings.HasPrefix(l, "---"), strings.HasPrefix(l, "diff "), strings.HasPrefix(l, "index "):
-					c = t.Muted
-				case strings.HasPrefix(l, "@@"):
-					c = t.Info
-				case add && strings.HasPrefix(l, "+"):
-					c = t.Ok
-				case !add && strings.HasPrefix(l, "-"):
-					c = t.Err
-				}
-				return fill(on(t.Raised), half, " "+t.Fg(c).Render(ansi.Truncate(strings.ReplaceAll(l, "\t", "    "), half-1, "…")))
-			}
 			for i := range body {
 				if i >= len(rows) {
 					break
 				}
-				body[i] = side(rows[i][0], false) + t.Fg(t.Border).Render("│") + side(rows[i][1], true)
+				body[i] = m.splitLine(rows[i], w)
 			}
 			return out
 		}
@@ -736,19 +753,7 @@ func (m chatView) filesPane(fx *filesState, w, h int) []string {
 			if j >= len(tb.diff) {
 				break
 			}
-			l := ansi.Truncate(strings.ReplaceAll(tb.diff[j], "\t", "    "), w-1, "…")
-			c := t.Text
-			switch {
-			case strings.HasPrefix(l, "+++"), strings.HasPrefix(l, "---"), strings.HasPrefix(l, "diff "), strings.HasPrefix(l, "index "):
-				c = t.Muted
-			case strings.HasPrefix(l, "+"):
-				c = t.Ok
-			case strings.HasPrefix(l, "-"):
-				c = t.Err
-			case strings.HasPrefix(l, "@@"):
-				c = t.Info
-			}
-			body[i] = " " + t.Fg(c).Render(l)
+			body[i] = m.diffLine(tb.diff[j], w)
 		}
 		return out
 	}
