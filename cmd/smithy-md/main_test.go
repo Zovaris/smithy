@@ -27,6 +27,23 @@ func TestRendersLikeGlamour(t *testing.T) {
 	}
 }
 
+func TestThemeColorsTheOutput(t *testing.T) {
+	src := "# Plan\n\n## Steps\n\nSome **bold** and `code` and a [link](http://x.example).\n"
+	for _, dark := range []string{"true", "false"} {
+		theme := `{"dark":` + dark + `,"accent":"#F2762E","text":"#B4C0CE","strong":"#E6EDF5","muted":"#8593A6","info":"#6CB6FF","on_accent":"#0E1116","code_bg":"#1A212B","rule":"#2C3746"}`
+		var out, errb bytes.Buffer
+		if c := run([]string{"--width", "60", "--theme", theme}, strings.NewReader(src), &out, &errb); c != 0 {
+			t.Fatalf("exit %d %s", c, errb.String())
+		}
+		s := out.String()
+		for _, want := range []string{"38;2;242;118;46", "48;2;242;118;46", "38;2;180;192;206", "38;2;108;182;255", "48;2;26;33;43"} {
+			if !strings.Contains(s, want) {
+				t.Fatalf("dark=%s: missing %s in %q", dark, want, s)
+			}
+		}
+	}
+}
+
 func TestReleaseBuildsTheHelperForEveryTarget(t *testing.T) {
 	for file, wants := range map[string][]string{
 		"../../scripts/release-build.sh":      {`-o "$d/smithy-md$x" ./cmd/smithy-md`, `files="smithy$x smithy-md$x rg$x LICENSE ripgrep-LICENSE.txt"`},
@@ -45,7 +62,7 @@ func TestReleaseBuildsTheHelperForEveryTarget(t *testing.T) {
 }
 
 func TestRejectsBadFlags(t *testing.T) {
-	for _, a := range [][]string{{"--style", "neon"}, {"--width", "0"}, {"--nope"}} {
+	for _, a := range [][]string{{"--style", "neon"}, {"--width", "0"}, {"--nope"}, {"--theme", "{"}} {
 		var out, errb bytes.Buffer
 		if c := run(a, strings.NewReader("x"), &out, &errb); c != 2 || out.Len() != 0 {
 			t.Fatalf("%v: exit %d", a, c)
