@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -25,6 +26,7 @@ func run(args []string, in io.Reader, out, errw io.Writer) int {
 	style := fs.String("style", "dark", "dark, light or ascii")
 	width := fs.Int("width", 80, "word wrap column")
 	theme := fs.String("theme", "", `harness palette as JSON ({"dark":true,"accent":"#F2762E",...}); recolours the dark or light style`)
+	batch := fs.Bool("batch", false, "stdin is a JSON array of markdown documents; stdout is a JSON array of their renders")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -59,6 +61,22 @@ func run(args []string, in io.Reader, out, errw io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(errw, "smithy-md:", err)
 		return 1
+	}
+	if *batch {
+		var docs []string
+		if err := json.Unmarshal(src, &docs); err != nil {
+			fmt.Fprintln(errw, "smithy-md: --batch wants a JSON array of strings:", err)
+			return 1
+		}
+		outs := make([]string, len(docs))
+		for i, d := range docs {
+			if outs[i], err = r.Render(d); err != nil {
+				fmt.Fprintln(errw, "smithy-md:", err)
+				return 1
+			}
+		}
+		_ = json.NewEncoder(out).Encode(outs)
+		return 0
 	}
 	s, err := r.Render(string(src))
 	if err != nil {

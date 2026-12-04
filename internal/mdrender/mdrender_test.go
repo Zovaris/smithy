@@ -104,3 +104,36 @@ func TestRenderThemePassesThePaletteAsJSON(t *testing.T) {
 		t.Fatalf("got %q want %q", got, want)
 	}
 }
+
+func TestRenderBatchRunsTheHelperOnce(t *testing.T) {
+	dir := t.TempDir()
+	fake(t, dir, `printf '%s' "$*" > "$(dirname "$0")/args"; cat`)
+	t.Setenv("SMITHY_MD", "")
+	before := Runs()
+	got, err := RenderBatch(dir, []string{"a", "b"}, "dark", nil, 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0] != "a" || got[1] != "b" {
+		t.Fatalf("got %q", got)
+	}
+	if n := Runs() - before; n != 1 {
+		t.Fatalf("%d runs, want 1", n)
+	}
+	args, _ := os.ReadFile(filepath.Join(dir, "args"))
+	if string(args) != "--style dark --width 40 --batch" {
+		t.Fatalf("args %q", args)
+	}
+	if out, err := RenderBatch(dir, nil, "dark", nil, 40); err != nil || len(out) != 0 || Runs()-before != 1 {
+		t.Fatalf("empty batch ran the helper: %v", err)
+	}
+}
+
+func TestRenderBatchRejectsAShortReply(t *testing.T) {
+	dir := t.TempDir()
+	fake(t, dir, `echo '["only"]'`)
+	t.Setenv("SMITHY_MD", "")
+	if _, err := RenderBatch(dir, []string{"a", "b"}, "dark", nil, 40); err == nil {
+		t.Fatal("want an error")
+	}
+}
