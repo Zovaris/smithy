@@ -40,6 +40,7 @@ const HINTS: Record<string, string> = {
   keys: "API keys",
   key: "rm <service>",
   doctor: "smithy doctor",
+  plans: "specs and tasks",
   stats: "the forge: agents, decisions, activity",
   usage: "tokens and cost",
   context: "context window and what fills it",

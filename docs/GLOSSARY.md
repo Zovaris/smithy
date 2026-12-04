@@ -13,6 +13,7 @@ The same items, in the same order and groups, on both surfaces.
 | Work | Sessions | Sessions page (`#/sessions`: every session, filters, pages); sidebar list, New session; a session at `#/s/<id>` | `/sessions` (tab) | every session, running first |
 | Work | Decisions | Decisions page | `/decisions` | questions and approvals that wait on you |
 | Work | Board | Board page | `/board` | the task files by status |
+| Work | Plans | Plans page (`#/plans`, a plan at `#/plans/<repo>/<plan>`, a file after it) | `/plans` | each plan's spec and tasks, read-only |
 | Watch | Usage | Usage page | `/usage` | usage only: today's spend and cap, tokens, stats charts, lifetime |
 | Watch | Bench | Bench page | `/bench` (opens the web page) | the agent bench and its runs |
 | Automate | Automations | Automations page (Workflows and Cron tabs) | `/automations` (Automations panel: workflows and cron tabs) | workflows and cron |
@@ -26,7 +27,7 @@ was "Needs you".
 
 | Action | Web | TUI chat |
 |---|---|---|
-| Jump to the Nth navigation item | ⌥⇧1 … ⌥⇧8 (Alt+Shift+1 … 8) | palette (ctrl+k), Go to group, or the `/` command |
+| Jump to the Nth navigation item | ⌥⇧1 … ⌥⇧9 (Alt+Shift+1 … 9) | palette (ctrl+k), Go to group, or the `/` command |
 | New session | ⌥N | `/new` |
 | Command palette | ⌘K / ctrl+k | ctrl+k |
 | Focus split pane 1 or 2 | ⌥1, ⌥2 | alt+1, alt+2 |
