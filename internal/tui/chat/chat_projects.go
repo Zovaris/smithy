@@ -141,7 +141,7 @@ func (m chatView) projRows() []projRow {
 			h := gitBranch(r)
 			switch n := gitDirty(r); {
 			case n > 0:
-				h += fmt.Sprintf(" · %d changes", n)
+				h += fmt.Sprintf(" · %d change%s", n, plural(n))
 			case n == 0:
 				h += " · clean"
 			}
