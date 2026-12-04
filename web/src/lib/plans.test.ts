@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { ago, fileHref, planHref, plansAt, prLabel, statusOf } from "./plans";
+import { ago, fieldOf, fileHref, fileParts, planHref, plansAt, prLabel, statusOf } from "./plans";
+
+describe("plan file header", () => {
+  const f = { name: "02-tui.md", text: "# 02 · TUI\nStatus: doing\nPR: https://github.com/o/r/pull/7\n\nBody", title: "02 · TUI", fields: [["Status", "doing"], ["PR", "https://github.com/o/r/pull/7"], ["Spec", "./spec.md"]] as [string, string][], body: "Body" };
+  it("shows the header lines as fields and the body as markdown", () => {
+    expect(fileParts(f)).toEqual({ title: "02 · TUI", fields: f.fields, md: "Body" });
+  });
+  it("keeps a file without header lines whole", () => {
+    expect(fileParts({ ...f, fields: [], body: "x" })).toEqual({ title: "", fields: [], md: f.text });
+  });
+  it("links a field only when its value is a web link", () => {
+    expect(fieldOf("PR", "https://github.com/o/r/pull/7")).toEqual({ label: "#7", href: "https://github.com/o/r/pull/7", tone: "" });
+    expect(fieldOf("Spec", "./spec.md")).toEqual({ label: "./spec.md", href: "", tone: "" });
+    expect(fieldOf("PR", "javascript:alert(1)")).toEqual({ label: "javascript:alert(1)", href: "", tone: "" });
+    expect(fieldOf("Status", "done")).toEqual({ label: "done", href: "", tone: "ok" });
+  });
+});
 
 describe("plans addresses", () => {
   it("reads the plan and file a location names", () => {

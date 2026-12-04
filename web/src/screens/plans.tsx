@@ -8,7 +8,7 @@ import { Md } from "../components/md";
 import { Empty } from "../components/empty";
 import { Skeleton } from "../components/skeleton";
 import { go } from "../lib/router";
-import { ago, fileHref, fileOf, loadPlan, loadPlanFile, loadPlans, planHref, plansAt, PLANS_HREF, prLabel, statusOf, type At, type Plan, type PlanFile, type PlanInfo, type PlanList, type TaskCard } from "../lib/plans";
+import { ago, fieldOf, fileHref, fileOf, fileParts, loadPlan, loadPlanFile, loadPlans, planHref, plansAt, PLANS_HREF, prLabel, statusOf, type At, type Plan, type PlanFile, type PlanInfo, type PlanList, type TaskCard } from "../lib/plans";
 import "./plans.css";
 
 const ADD = 'smithy tasks add "<title>"';
@@ -140,14 +140,23 @@ function FilePage({ at }: { at: Required<At> }) {
   const t = p?.tasks.find((x) => fileOf(x) === at.file);
   const crumbs = [{ label: "Plans", href: PLANS_HREF }, { label: `${at.repo}/${at.plan}`, href: planHref(at.repo, at.plan) }, { label: at.file }];
   if (!f) return err ? <section class="page pl"><Crumbs items={crumbs} /><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading the file" />;
+  const parts = fileParts(f);
   return (
-    <section class="page pl" aria-label={at.file}>
+    <section class="page pl pl-file-page" aria-label={at.file}>
       <header>
         <Crumbs items={crumbs} />
-        <h2>{t ? `${t.nn} · ${t.title}` : at.file}</h2>
-        {t && <p class="pl-meta"><Status t={t} />{t.pr && <> · PR <PR t={t} /></>}{t.blockers.length > 0 && <> · after {t.blockers.join(", ")}</>}</p>}
+        <h2>{t ? `${t.nn} · ${t.title}` : parts.title || at.file}</h2>
+        {parts.fields.length === 0 && t && <p class="pl-meta"><Status t={t} />{t.pr && <> · PR <PR t={t} /></>}{t.blockers.length > 0 && <> · after {t.blockers.join(", ")}</>}</p>}
       </header>
-      <div class="card pl-doc"><Md text={f.text} /></div>
+      {parts.fields.length > 0 && (
+        <dl class="card pl-fields" aria-label="Header">
+          {parts.fields.map(([k, v], i) => {
+            const x = fieldOf(k, v);
+            return <div key={i}><dt>{k}</dt><dd class={x.tone ? "tone-" + x.tone : ""}>{x.href ? <a href={x.href} target="_blank" rel="noopener noreferrer">{x.label}</a> : x.label || "-"}</dd></div>;
+          })}
+        </dl>
+      )}
+      {parts.md.trim() && <div class="card pl-doc"><Md text={parts.md} /></div>}
     </section>
   );
 }

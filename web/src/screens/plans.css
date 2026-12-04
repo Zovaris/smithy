@@ -21,3 +21,8 @@
 .pl-meta { display: flex; flex-wrap: wrap; gap: 6px; }
 .pl-doc { padding: 16px 20px; }
 @media (max-width: 720px) { .pl-doc { padding: 12px; } }
+.pl-fields { margin: 0; padding: 12px 20px; display: grid; gap: 6px; font-size: 13px; }
+.pl-fields div { display: grid; grid-template-columns: 120px 1fr; gap: 12px; }
+.pl-fields dt { color: var(--t-text-3); }
+.pl-fields dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 720px) { .pl-fields { padding: 12px; } .pl-fields div { grid-template-columns: 96px 1fr; } }

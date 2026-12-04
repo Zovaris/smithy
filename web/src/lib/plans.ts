@@ -2,7 +2,22 @@
 // and one file of it, read-only through the daemon (the same data /plans shows in the TUI). The
 // page's address names what is open: #/plans, #/plans/<repo>/<plan>, #/plans/<repo>/<plan>/<file>.
 import { getJSON } from "./client";
+import { safeHref } from "../components/md";
 import type { Plan, PlanFile, PlanList, TaskCard } from "./api.gen";
+
+// fileParts is what the file page shows: a task file's title and header lines (Status, Blocked by,
+// PR…) as fields above its body; a file without header lines is all markdown.
+export function fileParts(f: PlanFile): { title: string; fields: [string, string][]; md: string } {
+  return f.fields.length ? { title: f.title, fields: f.fields as [string, string][], md: f.body } : { title: "", fields: [], md: f.text };
+}
+
+// fieldOf is how one header line's value shows: a status in its tone, a web link as a link (a pull
+// request as #N), anything else as written.
+export function fieldOf(key: string, value: string): { label: string; href: string; tone: string } {
+  if (key.toLowerCase() === "status") return { label: value, href: "", tone: statusOf({ status: value.toLowerCase() }).tone };
+  const href = /^https?:/i.test(value.trim()) ? safeHref(value) : "";
+  return { label: href ? prLabel(value) : value, href, tone: "" };
+}
 
 export type { Plan, PlanFile, PlanInfo, PlanList, TaskCard } from "./api.gen";
 
