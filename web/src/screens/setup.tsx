@@ -36,6 +36,7 @@ import { St } from "../components/ui";
 import Splash from "../components/splash";
 import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, Serve, Servers } from "./settingsparts";
 import { Skeleton } from "../components/skeleton";
+import { ServiceSwitches } from "../components/services";
 
 const Roles = lazy(() => import("./roles"));
 const Providers = lazy(() => import("./providers"));
@@ -209,7 +210,7 @@ export default function Setup() {
     body = (
       <>
         {sec === "appearance" && <Appearance st={st} onMsg={say} />}
-        {sec === "serve" && <Serve st={st!} onSaved={saved} />}
+        {sec === "serve" && <><ServiceSwitches wide /><Serve st={st!} onSaved={saved} /></>}
         {sec === "notify" && <Channels />}
         {sec === "models" && <Suspense fallback={null}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
         {sec === "servers" && <Servers onSaved={say} />}

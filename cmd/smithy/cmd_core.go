@@ -6,6 +6,7 @@ import (
 
 	"github.com/Zovaris/smithy/internal/cards"
 	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/daemon"
 	"github.com/Zovaris/smithy/internal/harness"
 	"github.com/Zovaris/smithy/internal/names"
 	"github.com/Zovaris/smithy/internal/tasks"
@@ -26,8 +27,12 @@ func registerCore() {
 	registerSub("tasks", "add", "--blocked-by= --key= --speed=")
 	registerSub("tasks", "board", "--all")
 	register("status", "every task list and batch on this machine",
-		"usage: smithy status\nEvery task list and warden batch on this machine (smithy tasks board --all).", "",
-		func([]string) int { return tasks.Main([]string{"board", "--all"}) })
+		"usage: smithy status\nThe daemon's services (daemon, auto, tend, tailscale, webhooks), one line each, then every task list\nand warden batch on this machine (smithy tasks board --all).", "",
+		func([]string) int {
+			daemon.PrintServices(os.Stdout, daemon.LocalServices())
+			fmt.Println()
+			return tasks.Main([]string{"board", "--all"})
+		})
 	register("cards", "warden status cards", cards.Usage, "--changed-since= --every= --json", cards.Main)
 	register("wait", "wait without tokens for PRs, runs, branches, issues or a batch", wait.Usage,
 		"--all --events= --every= --max=", wait.Main)

@@ -58,6 +58,9 @@ const SideServers = lazy(() => import("./components/servers").then((m) => ({ def
 const Refined = lazy(() => import("./features/chat/refined"));
 const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
+// The auto and tend switches (header) and the one-time tend offer (above a session's composer).
+const ServiceSwitches = lazy(() => import("./components/services").then((m) => ({ default: m.ServiceSwitches })));
+const TendOffer = lazy(() => import("./components/services").then((m) => ({ default: m.TendOffer })));
 const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
 const ContextView = lazy(() => import("./features/chat/contextview"));
 const SessionTool = lazy(() => import("./features/files/tool"));
@@ -294,7 +297,7 @@ function App() {
             await (await import("./lib/actions")).runShell(s.id, cmd, bg);
           }}
           onImage={currentServer() ? undefined : async (f) => (await import("./lib/actions")).uploadImage(f)}
-          above={!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}
+          above={<><Suspense fallback={null}><TendOffer hasPR={!!l.store.changes?.[id]?.pr} /></Suspense>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
           onSend={async (text) => {
             await sendMessage(s.id, withComments(text, mine));
             setNotes({ ...notes, [id]: [] });
@@ -335,6 +338,7 @@ function App() {
           <h1>{title}</h1>
           {s ? <St s={s.status} /> : <span class={"st " + (l.conn === "connected" ? "done" : "need")}>{l.conn === "connected" ? "live" : l.conn}</span>}
           <span class="sp" />
+          {!currentServer() && <Suspense fallback={null}><ServiceSwitches /></Suspense>}
           {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span class="mono">{host()}</span></span>}
           {delta("rail-btn")}
           <span class="mono t3 clock" aria-label="Time">{now}</span>

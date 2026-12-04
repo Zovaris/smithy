@@ -46,6 +46,7 @@ var helpDocs = map[string]helpDoc{
 	"chat":     {groupDaily, []string{"smithy chat", "smithy chat --standalone", "smithy chat http://127.0.0.1:7477"}, []string{"stop", "daemon", "attach"}},
 	"stop":     {groupDaily, []string{"smithy stop"}, []string{"chat", "daemon"}},
 	"welcome":  {groupStart, []string{"smithy welcome"}, []string{"chat", "doctor"}},
+	"tend":     {groupDaily, []string{"smithy tend", "smithy tend watch", "smithy tend off"}, []string{"auto", "daemon", "status"}},
 	"daemon":   {groupDaily, []string{"smithy daemon", "smithy daemon --bg", "smithy daemon --once"}, []string{"chat", "stop", "web", "auto"}},
 	"attach":   {groupDaily, []string{"smithy attach"}, []string{"daemon", "chat"}},
 	"servers":  {groupDaily, []string{"smithy servers", "smithy servers discover", "smithy servers add home http://100.64.0.2:7478 --code ABCD-2345", "smithy servers use home"}, []string{"pair", "chat"}},
