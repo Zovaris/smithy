@@ -42,7 +42,7 @@ another version they name `smithy update <version>`. It verifies two things befo
   `SMITHY_ALLOW_UNATTESTED=1`, which accepts the checksum alone.
 
 The archive also holds two optional helpers that land next to the binary: ripgrep (`rg`, for
-`smithy search --code`) and `smithy-md` (renders markdown in the TUI Plans reader). A missing
+`smithy search --code`) and `smithy-md` (renders markdown in the TUI Plans view). A missing
 helper is skipped with one line; smithy falls back (git ls-files, plain markdown). `SMITHY_RG` and `SMITHY_MD` point at another copy, or `off`.
 
 Each skill ships a small launcher that runs the binary and never downloads anything. If the
