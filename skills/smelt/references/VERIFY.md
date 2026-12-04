@@ -13,15 +13,15 @@ No claim without fresh evidence ("should work" is not evidence). This gate close
 
 | Claim | Evidence |
 |---|---|
-| Tests pass | full suite just now, exit 0, no new skips |
+| Tests pass | full suite just now, exit 0, at least one test ran (a receipt marked `no tests ran` is not a pass), no new skips |
 | Bug fixed | regression test failing before the fix, passing after (both runs) |
 | Types / lint clean | `smithy stack` typecheck and lint, exit 0 |
 | Criterion met | a named, passing test that exercises it |
 | It runs | something that starts (server, CLI, worker): start it once (`dev` line of `smithy stack`, or `go run ./cmd/…`, `node bin/…`) and hit the changed path, output shown |
 | An agent did it | its VCS diff, read, plus its tests passing when you run them |
 | Refactor safe | suite green before and after, no snapshot or assertion changed |
-| Ready to open a PR | `smithy scan` clean (each binary warning looked at), `smithy receipt list` fresh for HEAD (the holdout receipt may be behind, `references/CHECK.md`), diff matches the task; a bug fix also `smithy receipt check-red` (repro red on an earlier commit, green now) |
-| PR ready to merge | the above, and `smithy verify <repo-dir> <branch> <pr-url>` says `green` |
+| Ready to open a PR | `smithy scan` clean, exit 0 (exit 3 scanned nothing: check the base; each binary warning looked at), `smithy receipt list` fresh for HEAD (the holdout receipt may be behind, `references/CHECK.md`), diff matches the task; a bug fix also `smithy receipt check-red` (repro red on an earlier commit, green now) |
+| PR ready to merge | the above, and `smithy verify <repo-dir> <branch> <pr-url>` says `green`; `pending: no checks yet` (or only skipped checks) is not green |
 | Docs updated | the docs diff, every symbol it names still exists |
 
 | Thought | Reality |
