@@ -49,6 +49,7 @@ export type FileSearch = {
   truncated?: boolean;
   hidden?: number;
   engine?: string;
+  notice?: string;
 };
 
 export type HarnessInventory = {

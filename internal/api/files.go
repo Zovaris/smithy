@@ -70,6 +70,7 @@ type FileSearch struct {
 	Truncated bool      `json:"truncated,omitempty"`
 	Hidden    int       `json:"hidden,omitempty"`
 	Engine    string    `json:"engine,omitempty"`
+	Notice    string    `json:"notice,omitempty"` // why the search stopped short (timed out, failed)
 }
 
 func filesPath(session, sub string, q url.Values) string {

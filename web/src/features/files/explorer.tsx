@@ -119,7 +119,7 @@ function Grep({ id, onOpen, onClose }: { id: string; onOpen: (h: FileHit) => voi
   useEffect(() => {
     if (!query.trim()) return setRes(null);
     let live = true;
-    const t = setTimeout(() => search(id, query).then((r) => { if (live) { setRes({ q: query, ...r }); setI(0); } }, () => {}), 200);
+    const t = setTimeout(() => search(id, query).then((r) => { if (live) { setRes({ q: query, ...r }); setI(0); } }, (e) => { if (live) { setRes({ q: query, hits: [], notice: "can't search: " + String((e as Error).message ?? e) }); setI(0); } }), 200);
     return () => { live = false; clearTimeout(t); };
   }, [query]);
   const hits = res?.hits ?? [];
@@ -129,7 +129,7 @@ function Grep({ id, onOpen, onClose }: { id: string; onOpen: (h: FileHit) => voi
     else if (e.key === "Enter" && hits[i]) { e.preventDefault(); onOpen(hits[i]); }
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); }
   };
-  const foot = [res?.truncated ? "only the first " + hits.length + " matches" : "", res?.hidden ? res.hidden + " sensitive file" + (res.hidden === 1 ? "" : "s") + " hidden" : ""].filter(Boolean).join(" · ");
+  const foot = [res?.truncated ? "only the first " + hits.length + " matches" : "", res?.hidden ? res.hidden + " sensitive file" + (res.hidden === 1 ? "" : "s") + " hidden" : "", res?.notice ?? ""].filter(Boolean).join(" · ");
   return (
     <div class="fx-jump" role="dialog" aria-label="Search the folder">
       <input ref={input} class="mono" placeholder="Search every file" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} onKeyDown={key} role="combobox" aria-expanded="true" aria-controls="fx-grep" />

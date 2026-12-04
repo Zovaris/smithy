@@ -531,6 +531,9 @@ func (sv *Server) findFiles(w http.ResponseWriter, r *http.Request) {
 
 const searchMax = 500
 
+// searchTimeout caps one folder search; a var so tests can shorten it.
+var searchTimeout = 20 * time.Second
+
 // searchFiles finds the lines holding q across the session folder with the bundled ripgrep
 // (else git ls-files or a walk): literal text, case-insensitive unless q has a capital, and
 // never a sensitive file's lines unless files.show_sensitive is true.
@@ -546,9 +549,15 @@ func (sv *Server) searchFiles(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, out)
 		return
 	}
-	res, err := search.Run(search.Options{Root: dir, Pattern: q, Fixed: true, IgnoreCase: strings.ToLower(q) == q,
+	ctx, cancel := context.WithTimeout(r.Context(), searchTimeout)
+	defer cancel()
+	res, err := search.Run(search.Options{Ctx: ctx, Root: dir, Pattern: q, Fixed: true, IgnoreCase: strings.ToLower(q) == q,
 		MaxMatches: searchMax, MaxBytes: 1 << 20, Rg: search.FindRg(mdrender.BinDir())})
 	if err != nil {
+		out.Notice = "the search failed"
+		if errors.Is(err, context.DeadlineExceeded) {
+			out.Notice = "the search took over " + searchTimeout.String() + " and stopped"
+		}
 		writeJSON(w, 200, out)
 		return
 	}
