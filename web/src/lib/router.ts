@@ -2,7 +2,7 @@ import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 
 // A view is what the center column shows: a session's conversation, the new-session page, or one
 // of the overview pages. Automations holds two tabs (lib/canonical).
-export type Page = "sessions" | "stats" | "usage" | "board" | "plans" | "decisions" | "setup" | "bench" | "automations" | "memory";
+export type Page = "sessions" | "stats" | "usage" | "board" | "plans" | "decisions" | "setup" | "bench" | "automations" | "memory" | "projects";
 export type View = { name: "session"; id: string } | { name: "new" } | { name: Page };
 
 // AUTOMATIONS is the page the Automations item opens (#/automations/<tab>).
@@ -24,7 +24,7 @@ export const GROUPS: { label: string; items: NavItem[] }[] = groups.map((g) => (
 export const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
 
 // PAGES is every routed page and its title: each navigation item's page.
-export const PAGES: { id: Page; label: string }[] = NAV.map((i) => ({ id: (i.view as { name: Page }).name, label: i.label }));
+export const PAGES: { id: Page; label: string }[] = [...NAV.map((i) => ({ id: (i.view as { name: Page }).name, label: i.label })), { id: "projects", label: "Projects" }];
 
 // navActive says whether a nav item is the one the view belongs to: Sessions holds its list, a
 // session and New session.

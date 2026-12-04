@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupAgents, projectOf, startDir } from "./projects";
+import { currentOf, groupAgents, nestKnown, projectOf, startDir, type Known } from "./projects";
 import type { Ready } from "./setup";
 import type { Sess } from "./store";
 
@@ -30,5 +30,20 @@ describe("projects", () => {
     expect(startDir(l, "/gone")).toBe("/w/b");
     expect(startDir({ projects: l.projects }, "")).toBe("/w/a");
     expect(startDir({ projects: [] }, "")).toBe("");
+  });
+});
+
+describe("known projects", () => {
+  const k = (dir: string, extra: Partial<Known> = {}): Known => ({ dir, name: dir.split("/").pop() ?? dir, sessions: 0, ...extra });
+  const l = { projects: [], known: [k("/c", { repos: ["/c/a"] }), k("/b", { git: true }), k("/c/a", { git: true, parent: "/c" })] };
+  it("nests each repo under its parent folder", () => {
+    expect(nestKnown(l.known).map((r) => [r.k.dir, r.nested])).toEqual([["/c", false], ["/c/a", true], ["/b", false]]);
+  });
+  it("starts in a switched-to project even when it is not pinned", () => {
+    expect(startDir(l, "/c/a")).toBe("/c/a");
+  });
+  it("finds the current project of a folder inside it", () => {
+    expect(currentOf(l.known, "/c/a/sub")).toBe("/c/a");
+    expect(currentOf(l.known, "/elsewhere")).toBe("");
   });
 });

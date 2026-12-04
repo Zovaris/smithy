@@ -44,6 +44,7 @@ const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
   automations: lazy(() => import("./screens/automations")),
   memory: lazy(() => import("./screens/memory")),
   setup: lazy(() => import("./screens/setup")),
+  projects: lazy(() => import("./screens/projects")),
 };
 const Palette = lazy(() => import("./components/palette"));
 // The phone's tab bar and its More sheet load after the first paint.

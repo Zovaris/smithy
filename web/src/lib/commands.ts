@@ -7,6 +7,7 @@ export type Cmd = { name: string; hint: string; kind: "action" | "skill"; fill?:
 const HINTS: Record<string, string> = {
   new: "new session",
   sessions: "agents and sessions",
+  projects: "switch, add or remove a project",
   agent: "default agent",
   stop: "stop the turn",
   model: "session model",

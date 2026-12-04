@@ -2,8 +2,8 @@ import { api } from "./auth";
 import type { Ready } from "./setup";
 import type { Sess } from "./store";
 
-export type { Project, ProjectList } from "./api.gen";
-import type { ProjectList } from "./api.gen";
+export type { Known, Project, ProjectList } from "./api.gen";
+import type { Known, ProjectList } from "./api.gen";
 export type DirList = { dir: string; parent?: string; dirs: string[] };
 
 
@@ -24,9 +24,20 @@ export function groupAgents(agents: Ready[], sessions: Sess[]) {
 export const projectOf = (l: ProjectList, dir: string) => l.projects.find((p) => p.dir === dir)?.name ?? dir.split(/[\\/]/).filter(Boolean).pop() ?? dir;
 
 export function startDir(l: ProjectList, remembered: string): string {
-  if (remembered && l.projects.some((p) => p.dir === remembered)) return remembered;
+  if (remembered && [...l.projects, ...(l.known ?? [])].some((p) => p.dir === remembered)) return remembered;
   return l.default || l.projects[0]?.dir || "";
 }
+
+// nestKnown is /projects' rows: each top project in the daemon's order, its repos under it.
+export const nestKnown = (ks: Known[]) => ks.filter((k) => !k.parent).flatMap((k) => [{ k, nested: false }, ...ks.filter((c) => c.parent === k.dir).map((c) => ({ k: c, nested: true }))]);
+
+const inside = (dir: string, root: string) => dir === root || dir.startsWith(root.replace(/\/$/, "") + "/");
+
+// currentOf is the known project dir sits in, the deepest one; "" when none holds it.
+export const currentOf = (ks: Known[], dir: string) => ks.filter((k) => dir && inside(dir, k.dir)).sort((a, b) => b.dir.length - a.dir.length)[0]?.dir ?? "";
+
+// PROJECT is where the web keeps the current project: new sessions start there.
+export const PROJECT = "smithy.dir";
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await api(path, body === undefined ? { method } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
