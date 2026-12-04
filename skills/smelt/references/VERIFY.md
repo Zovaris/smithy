@@ -21,7 +21,7 @@ No claim without fresh evidence ("should work" is not evidence). This gate close
 | An agent did it | its VCS diff, read, plus its tests passing when you run them |
 | Refactor safe | suite green before and after, no snapshot or assertion changed |
 | Ready to open a PR | `smithy scan` clean, exit 0 (exit 3 scanned nothing: check the base; each binary warning looked at), `smithy receipt list` fresh for HEAD (the holdout receipt may be behind, `references/CHECK.md`), diff matches the task; a bug fix also `smithy receipt check-red` (repro red on an earlier commit, green now) |
-| PR ready to merge | the above, and `smithy verify <repo-dir> <branch> <pr-url>` says `green`; `pending: no checks yet` (or only skipped checks) is not green |
+| PR ready to merge | the above, and `smithy verify <repo-dir> <branch> <pr-url>` says `green`; `pending: no checks yet` (or only skipped checks) is not green; a repo with no CI sets `ci.none`, then green is a fresh passing receipt for the head |
 | Docs updated | the docs diff, every symbol it names still exists |
 
 | Thought | Reality |
