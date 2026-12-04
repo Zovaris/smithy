@@ -120,6 +120,9 @@ func (m *chatView) open(id string) {
 		m.overlay, m.queue = overlayNone, queuePanel{}
 	}
 	m.current, m.msgs, m.offset, m.focus = id, m.convs[id], 0, -1
+	if s, ok := m.session(); ok && s.dir != "" && !m.hereDir(s.dir) {
+		m.switchProject(daemon.ProjectRoot(s.dir))
+	}
 	m.context = nil
 	if r, ok := m.contexts[id]; ok {
 		m.context = &r
@@ -470,7 +473,7 @@ func (m chatView) here(s chatSession) bool { return m.hereDir(s.dir) }
 
 // hereDir reports whether a session started in dir belongs to this chat's folder.
 func (m *chatView) hereDir(dir string) bool {
-	return dir == "" || daemon.InProject(dir, m.dir) || daemon.InProject(dir, m.root)
+	return dir == "" || daemon.InProject(dir, m.dir) || daemon.InProject(dir, m.root) || daemon.InProject(dir, m.projDir)
 }
 
 // staleAfter is how long a finished or failed session stays in the agents panel before it folds

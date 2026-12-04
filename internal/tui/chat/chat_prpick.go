@@ -62,7 +62,7 @@ func (m chatView) openPRNumber(n int) (tea.Model, tea.Cmd) {
 		m.system("/pr needs a daemon this chat can reach")
 		return m, nil
 	}
-	id := m.viewRoot()
+	id := m.gitRoot()
 	back := overlayNone
 	if m.prv != nil && m.overlay == overlayPR {
 		back = m.prv.back

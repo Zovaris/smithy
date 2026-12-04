@@ -189,6 +189,8 @@ type chatView struct {
 	noise         []noise            // daemon events kept out of the transcript
 	dir           string             // the folder sessions start in and @ lists
 	root          string             // dir with symlinks resolved, as the daemon records it
+	projDir       string             // the current project: root's git root, or root outside a repo
+	repo          string             // the child repo /pr or /commits reads in a parent project; "" asks
 	allProj       bool               // the agents panel lists every project, not only dir
 	showArchived  bool               // the agents panel lists the archived sessions instead
 	showStale     bool               // the agents panel also lists the finished and failed sessions older than staleAfter
@@ -530,6 +532,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	m.setup, m.sess, m.cfg, m.board, m.flows = c, c, c, c, c
 	m.dir, _ = os.Getwd()
 	m.root, _ = filepath.EvalSymlinks(m.dir)
+	m.projDir = daemon.ProjectRoot(m.root)
 	m.branch = gitBranch(m.dir)
 	m.dirty = gitDirty(m.dir)
 	m.homeIn = valueBump{key: "home", still: m.still}.start()

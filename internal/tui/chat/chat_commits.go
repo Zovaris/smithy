@@ -66,7 +66,7 @@ type (
 )
 
 func (m chatView) openCommits() (tea.Model, tea.Cmd) {
-	id := m.viewRoot()
+	id := m.gitRoot()
 	a, ok := m.cfg.(commitsAPI)
 	if !ok {
 		m.system("/commits needs a daemon this chat can reach")

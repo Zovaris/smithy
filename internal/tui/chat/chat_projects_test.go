@@ -12,10 +12,11 @@ import (
 // fakeProjects is a daemon with saved projects and a folder tree to browse.
 type fakeProjects struct {
 	fakeSessions
-	list  api.ProjectList
-	tree  map[string][]string
-	dirs  []string
-	added []string
+	list    api.ProjectList
+	tree    map[string][]string
+	dirs    []string
+	added   []string
+	removed []string
 }
 
 func (f *fakeProjects) StartSession(ctx context.Context, agent, dir, msg string) (api.Session, error) {

@@ -206,6 +206,9 @@ func (m chatView) homeStack(w int) []string {
 	} else {
 		out = append(out, row(deep, ""))
 		for i, s := range rec {
+			if h := m.recentHead(rec, i); h != "" {
+				out = append(out, row(deep, h), row(deep, ""))
+			}
 			for _, l := range m.homeRow(i, s, w-4, dup[s.title]) {
 				out = append(out, row(deep, l))
 			}
@@ -255,6 +258,10 @@ func (m chatView) homeSplit(w int) []string {
 	rec := m.recent()
 	dup := dupTitles(rec)
 	for i, s := range rec {
+		if h := m.recentHead(rec, i); h != "" {
+			addR(h)
+			addR("")
+		}
 		for _, x := range m.homeRow(i, s, rw-4, dup[s.title]) {
 			addR(x)
 		}
@@ -275,6 +282,19 @@ func (m chatView) homeSplit(w int) []string {
 		out[i] = l[i] + "  " + r[i]
 	}
 	return append(out, "", "  "+m.homeTip())
+}
+
+// recentHead is the line over rec[i] when it is the first from another project: "other
+// projects", or, when this project has none, that it has no sessions yet.
+func (m chatView) recentHead(rec []chatSession, i int) string {
+	if m.here(rec[i]) || (i > 0 && !m.here(rec[i-1])) {
+		return ""
+	}
+	t := m.th
+	if i == 0 {
+		return t.Fg(t.Text).Render("No sessions here yet.") + t.Fg(t.Dim).Render("  Recent in other projects · /projects switches")
+	}
+	return t.Fg(t.Dim).Render("other projects")
 }
 
 // dupTitles marks the titles more than one recent session shares.
