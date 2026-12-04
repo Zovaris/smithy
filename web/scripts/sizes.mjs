@@ -130,6 +130,11 @@ try {
       await goto(hash, wait);
       await measure(page, `${hash.slice(2).replace("/", "-")}@${w}`);
     }
+    await goto("#/stats", "main .fg");
+    await measure(page, `stats@${w}`);
+    await page.getByRole("tab", { name: "Agents", exact: true }).click();
+    await page.locator(".fg-open").first().waitFor({ timeout: 10000 });
+    await measure(page, `stats-agents@${w}`);
     await goto("#/automations/workflows", "main .page");
     await page.getByRole("button", { name: "New automation" }).click();
     await page.getByRole("dialog").first().waitFor({ timeout: 10000 });
