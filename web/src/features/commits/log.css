@@ -1,0 +1,21 @@
+/* /commits reuses the explorer's dialog and the PR viewer's bar (explorer.css, pr.css). */
+.fx.cm { grid-template-columns: 1fr; }
+.cm-row { display: grid; grid-template-columns: 8ch minmax(3ch, max-content) 1fr minmax(0, 16ch) 8ch; align-items: center; gap: 10px; width: 100%; height: var(--control-h); padding: 0 12px; border: 0; background: none; color: var(--t-text-2); font-size: 13px; text-align: left; cursor: pointer; }
+.cm-row:hover { background: var(--t-raised); }
+.cm-row.on { background: var(--t-raised); color: var(--t-text); box-shadow: inset 2px 0 var(--t-ember); }
+.cm-sha { color: var(--t-ember); }
+.cm-graph { white-space: pre; color: var(--t-text-3); }
+.cm-subj { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+.cm-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t-text); }
+.cm-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t-text-3); }
+.cm-age { color: var(--t-text-3); text-align: right; }
+.cm-subj .cm-ref { flex: none; }
+.r-head { color: var(--t-ember); border-color: var(--t-ember); }
+.r-tag { color: var(--t-wait); }
+.r-remote { color: var(--t-primary); }
+.r-branch { color: var(--t-ok); }
+.cm-pick { height: var(--control-h); max-width: 220px; border: 1px solid var(--t-line); background: var(--t-card); color: var(--t-text); font-size: 12px; padding: 0 6px; }
+@media (max-width: 640px) {
+  .cm-row { grid-template-columns: 8ch 1fr 7ch; }
+  .cm-graph, .cm-who { display: none; }
+}

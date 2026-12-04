@@ -1,7 +1,7 @@
 // The smithy commands the composer and the palette run here, loaded on first use: the TUI's
 // /model, /effort, /goal, /btw, /theme, /mode, /ask, /answer, /serve, /set, /unset, /key rm, the panels (/help,
-// /log, /remote, /tend, /links, /sidebar, /context, /files, /pr) and the ones that open Settings.
-import { mention, openFiles, openPR } from "../../lib/jump";
+// /log, /remote, /tend, /links, /sidebar, /context, /files, /pr, /commits) and the ones that open Settings.
+import { mention, openCommits, openFiles, openPR } from "../../lib/jump";
 import { addLink, removeKey, sampleAsk, setServe, setSessionGoal, setSessionModel, setSetting, unsetSetting } from "../../lib/actions";
 import { ACTIONS } from "../../lib/commands";
 import { nextDetail, type Detail } from "../../lib/detail";
@@ -135,7 +135,10 @@ export function run(a: string, arg: string, ctx: Ctx): void {
     say(setSetting(k, v.join(" ")), "saved " + k);
   } else if (a === "unset" && arg) say(unsetSetting(arg), arg + " is back to its default");
   else if (a === "set" || a === "unset") toSettings("settings");
-  else if (a === "files" || a === "pr") {
+  else if (a === "commits") {
+    if (s) openCommits(s.id);
+    else setNote("open a session first to see its history");
+  } else if (a === "files" || a === "pr") {
     if (!s) setNote(a === "pr" ? "open a session first to see its branch and PR" : "open a session first to browse its files");
     else if (a === "pr") openPR(s.id);
     else {

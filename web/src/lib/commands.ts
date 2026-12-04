@@ -46,6 +46,7 @@ const HINTS: Record<string, string> = {
   context: "context window and what fills it",
   files: "session folder, read-only",
   pr: "branch and PR, read-only",
+  commits: "git history, read-only",
   prompt: "system prompt file",
   sidebar: "side panel: changes and links",
   links: "PRs and issues",
