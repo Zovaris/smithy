@@ -465,7 +465,7 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 	case "files":
 		return m.openFilesArg(arg)
 	case "pr":
-		return m.openPR()
+		return m.openPRArg(arg)
 	case "context":
 		return m.openContext()
 	case "config", "settings":
@@ -529,6 +529,8 @@ func (m chatView) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch {
+	case m.overlay == overlayPR:
+		return m.prClick(msg)
 	case m.overlay == overlayFiles:
 		return m.filesClick(msg)
 	case m.overlay != overlayNone:

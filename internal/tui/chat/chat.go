@@ -729,6 +729,8 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case budgetMsg:
 		m.budget = &msg.b
 		return m, nil
+	case prListMsg:
+		return m.pickUpdate(msg)
 	case filesListMsg, filesMarksMsg, fileWinMsg, fileDiffMsg, filesFindMsg, filesSearchMsg, fileMDMsg:
 		n, c, _ := m.filesUpdate(msg)
 		return n, c
@@ -835,6 +837,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseClickMsg:
 		return m.click(msg)
 	case tea.MouseWheelMsg:
+		if m.overlay == overlayPR {
+			return m.prWheel(msg)
+		}
 		if m.overlay == overlayFiles {
 			return m.filesWheel(msg)
 		}
