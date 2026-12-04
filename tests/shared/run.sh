@@ -179,7 +179,7 @@ t "install.sh: curl 404 exits 3 with one line" 'LR "$L/curl"; [ $? -eq 3 ] && [ 
 t "install.sh: curl has timeouts" 'grep -q -- "--connect-timeout 10 --max-time 120" "$L/curl.args"'
 t "install.sh: gh failure exits 3 with one line" 'LR "$L/gh"; [ $? -eq 3 ] && grep -q "^smithy install: can.t download v0.0.0 (smithy-.*\.tar\.gz): release not found" "$L/err" && ! grep -q awk "$L/err"'
 
-# A fake release dir per case (FAKE_REL): one archive per platform, or a pre-0.28 release of loose .gz files.
+# A fake release dir per case (FAKE_REL): one archive per platform, or a pre-0.28 release of loose .gz files (refused).
 hos=$(uname -s | tr '[:upper:]' '[:lower:]'); case $(uname -m) in arm64|aarch64) harch=arm64 ;; *) harch=amd64 ;; esac
 sha() { (sha256sum "$1" 2>/dev/null || shasum -a 256 "$1") | awk '{print $1}'; }
 # mkrel <dir> [nomd|nosmithy|legacy|badsum|emptysum]
@@ -230,7 +230,7 @@ t "install.sh: downloads one archive and attests it" 'rm -f "$L/rel-full.gets" "
 t "install.sh: the archive puts smithy, smithy-md, rg and the licenses side by side" 'v="$L/Hc2/.local/share/smithy/versions/0.0.0"; [ "$("$v/smithy-md")" = fake-md ] && [ "$("$v/rg")" = fake-rg ] && [ -f "$v/LICENSE" ] && [ -f "$v/ripgrep-LICENSE.txt" ]'
 t "install.sh: a helper missing from the archive is skipped with one line" 'FAKE_REL="$L/rel-nomd" LW "$L/okgh" c3 "" >/dev/null && v="$L/Hc3/.local/share/smithy/versions/0.0.0" && [ -x "$v/smithy" ] && [ -x "$v/rg" ] && [ ! -e "$v/smithy-md" ] && [ "$(grep -c "ships no markdown helper" "$L/err")" -eq 1 ]'
 t "install.sh: an archive without smithy refuses" 'FAKE_REL="$L/rel-nosmithy" LW "$L/okgh" c4 ""; [ $? -eq 3 ] && grep -q "has no smithy" "$L/err" && [ ! -e "$L/Hc4/.local/share/smithy/versions/0.0.0" ]'
-t "install.sh: a release before v0.28 (loose .gz files) still installs with its helpers" 'rm -f "$L/rel-legacy.gets"; [ "$(FAKE_REL="$L/rel-legacy" LW "$L/okgh" c5 "")" = fake-smithy ] && v="$L/Hc5/.local/share/smithy/versions/0.0.0" && [ "$("$v/rg")" = fake-rg ] && [ "$("$v/smithy-md")" = fake-md ] && grep -qx "smithy-$hos-$harch.gz" "$L/rel-legacy.gets"'
+t "install.sh: a release before v0.28 (loose .gz files) is refused with the v0.28 stop" 'rm -f "$L/rel-legacy.gets"; FAKE_REL="$L/rel-legacy" LW "$L/okgh" c5 ""; [ $? -eq 3 ] && [ "$(wc -l < "$L/err")" -eq 1 ] && grep -q "before v0.28" "$L/err" && grep -q "sh -s 0.28.0" "$L/err" && ! grep -q "[.]gz$" "$L/rel-legacy.gets" && [ ! -e "$L/Hc5/.local/share/smithy/versions/0.0.0" ]'
 
 # launcher without gh: curl download, refused unless SMITHY_ALLOW_UNATTESTED=1
 mkdir -p "$L/nogh"
@@ -246,7 +246,7 @@ LN() { env -u SMITHY_BIN -u SMITHY_ALLOW_UNATTESTED -u XDG_DATA_HOME -u XDG_BIN_
 t "install.sh: no gh refuses an unattested install" 'LN "$L/nogh" d ""; [ $? -eq 3 ] && grep -q "can.t verify the build attestation" "$L/err" && [ ! -e "$L/Hd/.local/share/smithy/versions/0.0.0/smithy" ]'
 LA() { env -u SMITHY_BIN -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/H$2" SMITHY_ALLOW_UNATTESTED=1 SMITHY_HOME="$L/home$2" TMPDIR="$L/tmp" FAKE_REL="$L/rel-${3:-full}" PATH="$1:$L/sys" "$L/install.sh" 0.0.0 2>"$L/err" && env -u SMITHY_BIN HOME="$L/H$2" SMITHY_HOME="$L/home$2" "$L/smithy" version; }
 t "install.sh: no gh + SMITHY_ALLOW_UNATTESTED=1 installs on checksum with one warning" '[ "$(LA "$L/nogh" f "")" = fake-smithy ] && [ "$(grep -c "installing on checksum only" "$L/err")" -eq 1 ] && [ -x "$L/Hf/.local/share/smithy/versions/0.0.0/smithy-md" ]'
-t "install.sh: no gh + a release before v0.28 installs on checksum" '[ "$(LA "$L/nogh" f2 legacy)" = fake-smithy ] && [ -x "$L/Hf2/.local/share/smithy/versions/0.0.0/rg" ]'
+t "install.sh: no gh + a release before v0.28 is refused" 'LA "$L/nogh" f2 legacy; [ $? -eq 3 ] && grep -q "before v0.28" "$L/err" && [ ! -e "$L/Hf2/.local/share/smithy/versions/0.0.0" ]'
 t "launcher: installed binary runs silently" '[ "$(env -u SMITHY_BIN HOME="$L/Hf" SMITHY_HOME="$L/homef" "$L/smithy" version 2>"$L/err")" = fake-smithy ] && [ ! -s "$L/err" ]'
 t "install.sh: no gh + bad checksum refuses" 'LA "$L/nogh" e badsum; [ $? -eq 3 ] && grep -q "checksum mismatch for smithy-$hos-$harch.tar.gz" "$L/err" && [ ! -e "$L/He/.local/share/smithy/versions/0.0.0/smithy" ]'
 t "install.sh: no gh + empty checksums.txt refuses" 'LA "$L/nogh" g emptysum; [ $? -eq 3 ] && [ ! -e "$L/Hg/.local/share/smithy/versions/0.0.0/smithy" ]'

@@ -48,3 +48,6 @@ and attestations per install, and a raw 97 MB `.exe` on Windows.
   fetches `smithy-<os>-<arch>.gz` (`.exe` on Windows) and `smithy-rg-<os>-<arch>.gz`. v0.28 also
   publishes those loose files and `ripgrep-LICENSE.txt` (no `smithy-md-*`: no released install.sh
   fetches it). The block that writes them is marked in `release-build.sh`; v0.29 deletes it.
+- v0.29: done. A release is the five archives, `smithy-skills.tar.gz` and `checksums.txt`.
+  `install.sh` and `smithy update` refuse a version before v0.28 with a message to stop at v0.28
+  first; the loose-asset install path is gone.

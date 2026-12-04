@@ -3,8 +3,7 @@
 One version for the whole repo, tagged `vX.Y.Z` (semver). Every change to a skill lands under
 **Unreleased** first and moves into a version when it is tagged. Each version opens with short,
 plain notes for people (`### Highlights`, `### New`, `### Fixed`): what changed for them, in a
-sentence each. The technical bullets go under `### Details`.- `smithy-md --theme <json>` recolours glamour's dark or light style with the harness palette (accent, text tiers, info, code background, rule; true-colour code blocks). `mdrender.RenderTheme` passes `kit.Theme.MarkdownPalette()`; `kit.Markdown` is the one TUI entry point (ascii without colour or Unicode, stock style when the helper predates `--theme`, source when it is missing) and drops OSC 8 links. The chat board's task file uses it (`infoPanel.md`). The web's `.md` already draws from the `--t-*` tokens (TK-150).
- The GitHub release shows only the
+sentence each. The technical bullets go under `### Details`. The GitHub release shows only the
 part above `### Details`. A version heading may end in a topic (`## vX.Y.Z — YYYY-MM-DD — Optimization
 update`); the release is then titled `vX.Y.Z: <topic>`.
 
@@ -12,7 +11,18 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Highlights
 
+- Plans and task files in the TUI now draw markdown in the harness theme.
+
+### Details
+
+- `smithy-md --theme <json>` recolours glamour's dark or light style with the harness palette (accent, text tiers, info, code background, rule; true-colour code blocks). `mdrender.RenderTheme` passes `kit.Theme.MarkdownPalette()`; `kit.Markdown` is the one TUI entry point (ascii without colour or Unicode, stock style when the helper predates `--theme`, source when it is missing) and drops OSC 8 links. The chat board's task file uses it (`infoPanel.md`). The web's `.md` already draws from the `--t-*` tokens (TK-150).
+
+## v0.28.0 — 2026-12-03 — Optimization update
+
+### Highlights
+
 - Upgrading from a version before v0.27 now needs a stop at v0.27 first: the code that moved old settings, installs, workflow files and plaintext keys forward is gone.
+- Upgrading from a version before v0.28 needs a stop at v0.28 first (`smithy update 0.28.0`, then `smithy update`): releases now ship only the per-platform archives, and the installer and `smithy update` refuse an older version with a message saying so.
 
 ### New
 
@@ -60,6 +70,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - Stats in the harness (TK-148): the snapshot and its views moved from `internal/tui/stats` to `internal/stats` (standard library only), which shapes each view into a table (`stats.Build`); the daemon serves it at `GET /v1/stats` (the questions it holds open Decisions; `smithy daemon --demo` serves the demo world) and `api.Client.Stats` reads it. The TUI's `/stats` box and the web's `#/stats` page render the same rows; `smithy stats` runs `smithy chat --stats`. The serve view moved to `internal/tui/serveview`; the old dashboard (`internal/tui/stats`, its `--demo` and `--no-anim`) is deleted. Plans stays a one-row-per-task-list table; TK-149 owns plans.
 - Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
 - `provider.<name>.protocol` (`openai` | `anthropic`) and `provider.<name>.models` settings; the built-in API providers are presets of the same `apiloop.ProviderInfo` (base URL + protocol), and `provider.New` picks the official SDK client by protocol. Custom providers are read only from the user's settings file. Models come from the endpoint's `/models`, else the manual list; `POST /v1/providers/{name}/test` probes `/models` with no fallback. An API entry in a role chain now fails over on 401/403 (auth), 402 (quota) and an exhausted 429. The web's custom providers moved from Model roles to Settings → Agents.
+- Releases drop the v0.28 transition assets (`smithy-<os>-<arch>.gz`, `smithy-windows-amd64.exe`, `smithy-rg-*`, `ripgrep-LICENSE.txt`): `scripts/release-build.sh` writes the five archives, `smithy-skills.tar.gz` and `checksums.txt`. `install.sh` loses the loose-asset path and exits 3 when `checksums.txt` lists no archive; `smithy update <pin>` refuses a pin before 0.28 (exit 2) before downloading anything (ADR 0015).
 
 ## v0.27.0 — 2026-12-03
 
