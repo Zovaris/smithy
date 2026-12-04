@@ -13,9 +13,21 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 - Plans and task files in the TUI now draw markdown in the harness theme.
 
+### New
+
+- Plans in the harness: `/plans` in the TUI and the Plans page on the web (Work group) list every plan in `~/.smithy/plans`, open one to see its tasks (status, blocked, PR link, blockers) and its spec, and open any task file. Read-only; a plan or file on the web has its own link (`#/plans/<repo>/<plan>/<file>`).
+- Markdown on the web (chat replies, plans) now draws headings, *italics*, links, tables, quotes, rules and `[ ]` / `[x]` items. Links open only for http, https and mailto, in a new tab.
+
+### Fixed
+
+- Stats → Plans counts the todo tasks still waiting on a blocker in its blocked column (it always showed 0).
+
 ### Details
 
 - `smithy-md --theme <json>` recolours glamour's dark or light style with the harness palette (accent, text tiers, info, code background, rule; true-colour code blocks). `mdrender.RenderTheme` passes `kit.Theme.MarkdownPalette()`; `kit.Markdown` is the one TUI entry point (ascii without colour or Unicode, stock style when the helper predates `--theme`, source when it is missing) and drops OSC 8 links. The chat board's task file uses it (`infoPanel.md`). The web's `.md` already draws from the `--t-*` tokens (TK-150).
+- daemon: `GET /v1/plans`, `GET /v1/plans/{repo}/{plan}` and `GET /v1/plans/{repo}/{plan}/{file}` (spec.md or a task file, 1 MiB cap) read `layout.PlansHome()`; each name must be one non-hidden path element, so nothing outside the plans folder is reachable. `TaskCard` gains `pr_url` (the PR when it is an http(s) link) and `blocked`; `tasks.Read` loads a dir without remembering it. `smithy daemon --demo` serves the demo world's plans. Types in `api.gen.ts` (TK-149).
+- TUI: `/plans` overlay (`chat_plans.go`) with list, plan and file levels; files are drawn off the UI loop with `kit.Markdown` at the box width. Plans joins `navGroups` (Work) (TK-149).
+- web: `screens/plans.tsx` reads what to show from the address (`lib/plans.ts` `plansAt`); `PAGES` derives from the navigation; the tenth nav item takes Alt+Shift+0. `components/md.tsx` adds headings, italics, links (`safeHref`: http, https, mailto only; `rel="noopener noreferrer"`), tables with alignment, quotes, rules and task items; its new rules live in `md.css`, loaded with the component, so the first load stays in budget. `sizes.mjs` measures `#/plans`, a plan and a task file (TK-149).
 
 ## v0.28.0 — 2026-12-03 — Optimization update
 
