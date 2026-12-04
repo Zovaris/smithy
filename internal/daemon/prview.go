@@ -39,6 +39,9 @@ type prCache struct {
 
 // review is the branch's PR from GitHub, cached like the sidebar's PRs: asked again after
 // GHEvery, or on refresh once GHGap has passed.
+// reviewWait is how long /pr waits on GitHub before it answers without the PR.
+const reviewWait = 8 * time.Second
+
 func (c *Changes) review(dir, branch, known string, refresh bool) (*PRInfo, string) {
 	fn := c.Review
 	if fn == nil {
@@ -47,23 +50,47 @@ func (c *Changes) review(dir, branch, known string, refresh bool) (*PRInfo, stri
 	key := dir + "\x00" + branch
 	c.mu.Lock()
 	prev, seen := c.reviews[key]
-	c.mu.Unlock()
 	age := c.now().Sub(prev.at)
-	if seen && (age < c.GHGap || !refresh && age < c.GHEvery) {
+	if seen && (age < c.GHGap || !refresh && age < c.GHEvery) || c.asking[key] {
+		c.mu.Unlock()
+		if !seen {
+			return nil, "GitHub is slow to answer; the PR shows once it does"
+		}
 		return prev.pr, prev.err
 	}
-	pr, err := fn(dir, branch, known)
-	next := prCache{at: c.now(), pr: pr}
-	if err != nil {
-		next.err = "GitHub: " + err.Error()
+	if c.asking == nil {
+		c.asking = map[string]bool{}
 	}
-	c.mu.Lock()
-	if c.reviews == nil {
-		c.reviews = map[string]prCache{}
-	}
-	c.reviews[key] = next
+	c.asking[key] = true
 	c.mu.Unlock()
-	return next.pr, next.err
+	done := make(chan prCache, 1)
+	go func() {
+		pr, err := fn(dir, branch, known)
+		next := prCache{at: c.now(), pr: pr}
+		if err != nil {
+			next.err = "GitHub: " + err.Error()
+		}
+		c.mu.Lock()
+		if c.reviews == nil {
+			c.reviews = map[string]prCache{}
+		}
+		c.reviews[key] = next
+		delete(c.asking, key)
+		c.mu.Unlock()
+		done <- next
+	}()
+	wait := c.ReviewWait
+	if wait <= 0 {
+		wait = reviewWait
+	}
+	t := time.NewTimer(wait)
+	defer t.Stop()
+	select {
+	case next := <-done:
+		return next.pr, next.err
+	case <-t.C:
+		return prev.pr, "GitHub is slow to answer; the PR shows once it does"
+	}
 }
 
 // ghReview reads branch's newest PR in the folder's origin repo (known is its URL when the
@@ -168,6 +195,11 @@ func prBase(dir string, pr *PRInfo) (ref, sha string) {
 	if ref == "" {
 		if r, err := runIn(dir, "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"); err == nil {
 			ref = strings.TrimSpace(r)
+		}
+	}
+	for _, b := range []string{"main", "master"} {
+		if ref == "" && ok("refs/remotes/origin/"+b) {
+			ref = "origin/" + b
 		}
 	}
 	if pr != nil && pr.State == "MERGED" && shaRe.MatchString(pr.MergeCommit) && ok(pr.MergeCommit+"^1") {
@@ -277,6 +309,9 @@ func (sv *Server) prView(w http.ResponseWriter, r *http.Request) {
 		out.GitHub = "HEAD is detached, so there is no branch to find a PR for."
 	}
 	out.Base, out.BaseSHA = prBase(dir, out.PR)
+	if out.BaseSHA == gitx.EmptyTree && out.Notice == "" {
+		out.Notice = "No base branch found (no PR base, origin/HEAD, upstream, origin/main or origin/master), so every file of the branch shows as added."
+	}
 	if out.Base != "" {
 		if n, err := runIn(dir, "git", "rev-list", "--left-right", "--count", out.Base+"...HEAD"); err == nil {
 			if f := strings.Fields(n); len(f) == 2 {

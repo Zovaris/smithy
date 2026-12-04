@@ -120,6 +120,10 @@ func (m chatView) clockNow() time.Time {
 	return time.Now()
 }
 
+// since is how long ago t was by the chat's clock, so a test with a fixed clock renders the same
+// however long it takes to run.
+func (m chatView) since(t time.Time) time.Duration { return m.clockNow().Sub(t) }
+
 // pill is "● waiting on you" (with "· N running" when sessions run) while a decision waits on
 // you, else "idle" or "● N running"
 // with the dot breathing between dim and the accent.
@@ -168,7 +172,7 @@ func (m *chatView) addStreamed(id string, n int) {
 func (m chatView) tokRate(id string) float64 {
 	for _, s := range m.sessions {
 		if s.id == id && !s.turn.IsZero() {
-			if el := time.Since(s.turn).Seconds(); el >= 1 {
+			if el := m.since(s.turn).Seconds(); el >= 1 {
 				return float64(m.streamed[id]) / 4 / el
 			}
 		}
@@ -207,7 +211,7 @@ func (m chatView) statusLine(w int) string {
 	left := ""
 	for i := len(m.noise) - 1; i >= 0; i-- {
 		if n := m.noise[i]; !n.quiet {
-			if time.Since(n.at) < noiseShown {
+			if m.since(n.at) < noiseShown {
 				left = dim.Render(n.text)
 			}
 			break
@@ -585,7 +589,7 @@ func (m chatView) spinRow(w int) string {
 		right = append(right, fmt.Sprintf("~%.0f tok/s avg", r))
 	}
 	if !since.IsZero() {
-		right = append(right, fmt.Sprintf("%.1fs", time.Since(since).Seconds()))
+		right = append(right, fmt.Sprintf("%.1fs", m.since(since).Seconds()))
 	}
 	frame := m.frame
 	if m.still {

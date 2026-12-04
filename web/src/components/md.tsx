@@ -1,5 +1,8 @@
 import type { ComponentChildren } from "preact";
+import { createContext } from "preact";
 import { lazy, Suspense } from "preact/compat";
+import { useContext } from "preact/hooks";
+import { mentions } from "../lib/jump";
 import "./md.css";
 
 // A runnable block (```bash run) loads its Run / Edit / Dismiss card on first use (ADR 0011).
@@ -28,12 +31,38 @@ function link(text: ComponentChildren, u: string): ComponentChildren {
 
 const INLINE = /`([^`]+)`|\*\*(.+?)\*\*|__(.+?)__|(?<![\w*])\*(?![\s*])(.+?)(?<![\s*])\*(?![\w*])|(?<![\w_])_(?![\s_])(.+?)(?<![\s_])_(?![\w_])|\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<(https?:\/\/[^>\s]+)>/g;
 
+// Known, when provided, says which paths are real in this session: a plain-text path:line naming
+// one renders as a link that opens it in /files (data-path and data-line; the host handles the
+// click). Without it, or for any other path, the text stays plain.
+export const Known = createContext<((path: string) => boolean) | null>(null);
+
+// linked is t with each path:line that known accepts as a link; any other text stays a string.
+export function linked(t: string, known: ((path: string) => boolean) | null): ComponentChildren[] {
+  if (!known) return [t];
+  const out: ComponentChildren[] = [];
+  let last = 0;
+  for (const m of mentions(t)) {
+    if (!known(m.path)) continue;
+    out.push(t.slice(last, m.at));
+    out.push(<span class="md-jump" role="link" tabIndex={0} title="Open in Files" data-path={m.path} data-line={m.line}>{t.slice(m.at, m.end)}</span>);
+    last = m.end;
+  }
+  out.push(t.slice(last));
+  return out;
+}
+
+function Plain({ t }: { t: string }) {
+  return <>{linked(t, useContext(Known))}</>;
+}
+
+const plain = (t: string): ComponentChildren => (mentions(t).length ? <Plain t={t} /> : t);
+
 export function inline(t: string): ComponentChildren[] {
   const out: ComponentChildren[] = [];
   const re = new RegExp(INLINE);
   let last = 0, m: RegExpExecArray | null;
   while ((m = re.exec(t))) {
-    if (m.index > last) out.push(t.slice(last, m.index));
+    if (m.index > last) out.push(plain(t.slice(last, m.index)));
     if (m[1] != null) out.push(<code>{m[1]}</code>);
     else if (m[2] != null || m[3] != null) out.push(<strong>{inline(m[2] ?? m[3])}</strong>);
     else if (m[4] != null || m[5] != null) out.push(<em>{inline(m[4] ?? m[5])}</em>);
@@ -41,7 +70,7 @@ export function inline(t: string): ComponentChildren[] {
     else out.push(link(m[8], m[8]));
     last = m.index + m[0].length;
   }
-  if (last < t.length) out.push(t.slice(last));
+  if (last < t.length) out.push(plain(t.slice(last)));
   return out;
 }
 

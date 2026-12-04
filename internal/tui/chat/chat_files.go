@@ -48,6 +48,7 @@ type filesState struct {
 	gsel     int
 	ghidden  int
 	gtrunc   bool
+	gnote    string
 }
 
 // searchAPI is the whole-folder search /files offers on ctrl+f.
@@ -263,7 +264,7 @@ func (m chatView) filesUpdate(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		}
 	case filesSearchMsg:
 		if msg.session == fx.session && msg.q == fx.gq {
-			fx.gran, fx.ghits, fx.gsel, fx.ghidden, fx.gtrunc = msg.q, msg.res.Hits, 0, msg.res.Hidden, msg.res.Truncated
+			fx.gran, fx.ghits, fx.gsel, fx.ghidden, fx.gtrunc, fx.gnote = msg.q, msg.res.Hits, 0, msg.res.Hidden, msg.res.Truncated, msg.res.Notice
 			if msg.err != nil {
 				fx.err = "can't search: " + msg.err.Error()
 			}
@@ -921,6 +922,9 @@ func (m chatView) grepPane(fx *filesState, w, h int) []string {
 	}
 	if fx.ghidden > 0 {
 		foot = strings.TrimPrefix(foot+" · ", " · ") + strconv.Itoa(fx.ghidden) + " sensitive file" + plural(fx.ghidden) + " hidden"
+	}
+	if fx.gnote != "" {
+		foot = strings.TrimPrefix(foot+" · ", " · ") + fx.gnote
 	}
 	if foot != "" {
 		out[1] = "   " + t.Fg(t.Muted).Render(foot)

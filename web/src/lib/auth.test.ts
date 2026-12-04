@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { authHeaders, serverPath, takeToken } from "./auth";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api, authHeaders, serverPath, takeToken, UNREACHABLE } from "./auth";
 
 function mem() {
   const m = new Map<string, string>();
@@ -42,5 +42,17 @@ describe("serverPath", () => {
   it("never proxies the server list itself or non-API paths", () => {
     expect(serverPath("/v1/servers", "home")).toBe("/v1/servers");
     expect(serverPath("/assets/x.js", "home")).toBe("/assets/x.js");
+  });
+});
+
+describe("api when the daemon is down", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("says the daemon is not reachable instead of the browser's fetch error", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
+    await expect(api("/v1/state")).rejects.toThrow(UNREACHABLE);
+  });
+  it("keeps an abort an abort", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new DOMException("gone", "AbortError")));
+    await expect(api("/v1/state")).rejects.toMatchObject({ name: "AbortError" });
   });
 });

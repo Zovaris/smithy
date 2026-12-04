@@ -10,7 +10,7 @@ import "@zovaris/sephiro/css/kbd.css";
 // The app CSS loads after Sephiro's so the shell's layout rules win at equal specificity.
 import "./theme/temper.css";
 import "./app.css";
-import { api, currentServer, initAuth } from "./lib/auth";
+import { api, currentServer, initAuth, UNREACHABLE } from "./lib/auth";
 import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Flame, I } from "./components/icons";
@@ -26,6 +26,7 @@ import { pref, setPref, sidebarMode, usePref } from "./lib/prefs";
 import type { Info } from "./components/info";
 import type { Detail } from "./lib/detail";
 import type { Tool } from "./lib/jump";
+import { Boundary, Pending } from "./components/boundary";
 
 // The rail (diff viewer, decisions) loads after the first paint: it sits beside the chat.
 const Changes = lazy(() => import("./components/rail").then((m) => ({ default: m.Changes })));
@@ -158,6 +159,14 @@ function App() {
   const toggleRail = () => setRailOn((o) => (setPref("rail", o ? "closed" : "open"), !o));
   const [notes, setNotes] = useState<Record<string, Comment[]>>({});
   const [info, setInfo] = useState<Info | null>(null);
+  // failed is a command whose code could not load (the daemon or the network is gone), said in
+  // the app itself since the usual notes load the same way.
+  const [failed, setFailed] = useState("");
+  useEffect(() => {
+    if (!failed) return;
+    const t = setTimeout(() => setFailed(""), 8000);
+    return () => clearTimeout(t);
+  }, [failed]);
   const [detail, setDetail] = useState<Detail>("expandable");
   const [ctxOpen, setCtxOpen] = useState(false);
   const [tool, setTool] = useState<Tool | null>(null);
@@ -198,7 +207,7 @@ function App() {
     else if (a.startsWith("sidebar:")) setPref("sidebar", a.slice(8));
     else if (a === "panel:left") toggleSide();
     else if (a === "panel:right") toggleRail();
-    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote: (m: string) => void (m && import("./lib/notify").then((n) => n.notify(m))), setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
+    else import("./features/chat/slash").catch(() => { setFailed("/" + a + " could not load: " + UNREACHABLE + "."); return null; }).then((m) => m?.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote: (m: string) => void (m && import("./lib/notify").then((n) => n.notify(m))), setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
   };
 
   useEffect(() => {
@@ -326,7 +335,7 @@ function App() {
               aria-pressed={railOn} aria-keyshortcuts="Alt+]" onClick={toggleRail} icon={<I n="panel" />} />
           )}
         </div>
-        {center}
+        <Boundary key={v.name} what="This view">{center}</Boundary>
       </main>
       {v.name !== "session" && <Suspense fallback={null}><Tabs v={v} pending={pend.length} onSessions={() => setSheet("side")} onMore={() => setSheet("more")} /></Suspense>}
       {sheet === "more" && <Suspense fallback={null}><More v={v} pending={pend.length} onClose={() => setSheet("")} /></Suspense>}
@@ -348,15 +357,18 @@ function App() {
         </Suspense>
       )}
       {tool && (
-        <Suspense fallback={null}>
-          <SessionTool tool={tool} dir={l.store.sessions[tool.id]?.dir} onClose={() => setTool(tool.back ?? null)} />
-        </Suspense>
+        <Boundary key={tool.kind + ":" + tool.id} what={tool.kind === "pr" ? "/pr" : "/files"}>
+          <Suspense fallback={<Pending what={tool.kind === "pr" ? "the PR" : "Files"} />}>
+            <SessionTool tool={tool} dir={l.store.sessions[tool.id]?.dir} onClose={() => setTool(tool.back ?? null)} />
+          </Suspense>
+        </Boundary>
       )}
       {info && (
         <Suspense fallback={null}>
           <InfoPanel info={info} onClose={() => setInfo(null)} />
         </Suspense>
       )}
+      {failed && <div class="view-wait now" role="alert">{failed}</div>}
       {palUsed && (
         <Suspense fallback={null}>
           <Palette open={pal} onOpenChange={setPal} onAction={onAction} theme={accent} />

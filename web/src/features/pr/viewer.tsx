@@ -3,7 +3,7 @@ import "@zovaris/sephiro/css/dialog.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PRFileDiff, PRThread, PRView } from "../../lib/api.gen";
 import { diffClass } from "../../lib/files";
-import { openFiles } from "../../lib/jump";
+import { openFiles, type PRAt } from "../../lib/jump";
 import { useLive } from "../../lib/live";
 import { fileAt, loadPage, loadPR, next, PAGE, pages, rows, text, type Row } from "../../lib/pr";
 import { at, useRows } from "../../lib/virtual";
@@ -15,6 +15,9 @@ import "./pr.css";
 // with review threads under their line, resolved ones folded; the left list goes to a file,
 // filters the diff to one commit, and opens a check's log. A line opens its file in /files.
 // Keys: j/k move, { } file, [ ] hunk, / search and n/N, s split, o open in Files.
+
+// RESTORE_MS is how long a return from /files holds the scroll it left.
+const RESTORE_MS = 3000;
 
 const plural = (n: number, w: string) => n + " " + w + (n === 1 ? "" : "s");
 
@@ -33,12 +36,13 @@ function Thread({ t }: { t: PRThread }) {
   );
 }
 
-export default function PRViewer({ id, dir, onClose }: { id: string; dir?: string; onClose: () => void }) {
+// at, when coming back from /files, is the cursor, scroll, commit and layout to restore.
+export default function PRViewer({ id, dir, at: back, onClose }: { id: string; dir?: string; at?: PRAt; onClose: () => void }) {
   const [v, setV] = useState<PRView | null>(null);
   const [err, setErr] = useState("");
-  const [commit, setCommit] = useState("");
-  const [splitOn, setSplit] = useState(false);
-  const [cur, setCur] = useState(0);
+  const [commit, setCommit] = useState(back?.commit ?? "");
+  const [splitOn, setSplit] = useState(back?.split ?? false);
+  const [cur, setCur] = useState(back?.cur ?? 0);
   const [query, setQuery] = useState("");
   const [note, setNote] = useState("");
   const [tick, setTick] = useState(0);
@@ -84,6 +88,35 @@ export default function PRViewer({ id, dir, onClose }: { id: string; dir?: strin
     if (virt.on) virt.v.scrollToIndex(j, { align: "center" });
     else list.current?.querySelector(`[data-index="${j}"]`)?.scrollIntoView({ block: "nearest" });
   }, [rs, cur]);
+  // The scroll a return from /files left is held while the diff pages it shows load and the rows
+  // take their measured heights (they move it), until the user scrolls, clicks or types, or
+  // RESTORE_MS pass. A virtual list scrolls through its virtualizer, which would put back its own
+  // offset otherwise.
+  const ready = rs.length > 0;
+  const vNow = useRef(virt);
+  vNow.current = virt;
+  useEffect(() => {
+    if (!back || !ready) return;
+    let f = 0, stop = false;
+    const quit = () => void (stop = true);
+    const end = performance.now() + RESTORE_MS;
+    const tick = () => {
+      const s = scroller.current, vr = vNow.current;
+      if (stop || !s || performance.now() > end) return;
+      if (Math.abs(s.scrollTop - back.top) > 1) {
+        if (vr.on) vr.v.scrollToOffset(back.top);
+        else s.scrollTop = back.top;
+      }
+      f = requestAnimationFrame(tick);
+    };
+    const evs = ["wheel", "pointerdown", "keydown", "touchstart"] as const;
+    evs.forEach((e) => addEventListener(e, quit, { capture: true, passive: true }));
+    tick();
+    return () => {
+      cancelAnimationFrame(f);
+      evs.forEach((e) => removeEventListener(e, quit, { capture: true }));
+    };
+  }, [ready]);
   const toFile = (f: number) => go(rs.findIndex((r) => r.k === "file" && r.f === f));
   // search finds the next row holding the query; files not read yet are read first, so it
   // covers the whole PR.
@@ -104,7 +137,7 @@ export default function PRViewer({ id, dir, onClose }: { id: string; dir?: strin
     if (!file) return;
     if (file.status === "D") return setNote("This file is deleted on the branch.");
     const line = r && (r.k === "line" || r.k === "pair") ? r.new || r.old : r?.k === "thread" ? r.t.line : 1;
-    openFiles(id, file.path, line, { kind: "pr", id });
+    openFiles(id, file.path, line, { kind: "pr", id, at: { cur: i, top: scroller.current?.scrollTop ?? 0, commit, split: splitOn } });
   };
 
   useEffect(() => {

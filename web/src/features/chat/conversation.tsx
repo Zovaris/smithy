@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { fallbacks } from "../../lib/fallback";
 import { notify } from "../../lib/notify";
 import { Icon } from "@zovaris/sephiro/icon";
@@ -9,11 +9,11 @@ import "@zovaris/sephiro/css/icon.css";
 import "@zovaris/sephiro/css/notice.css";
 import { toolIcon } from "../../components/icons";
 import { prose, agentName, sessionModel, argLine, initials, type Dec, type Item, type Sess, type Tool } from "../../lib/store";
-import { Md } from "../../components/md";
+import { Known, Md } from "../../components/md";
 import { St } from "../../components/ui";
 import type { Detail } from "../../lib/detail";
 import { at, atBottom, useRows } from "../../lib/virtual";
-import { mention, openFiles } from "../../lib/jump";
+import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
 
 // codeAt is the inline `path:line` code under the pointer, and what it names: a click opens the
 // file at that line in /files.
@@ -21,6 +21,12 @@ function codeAt(e: Event) {
   const c = (e.target as HTMLElement).closest?.("code");
   const m = c && !c.closest("pre") ? mention(" " + c.textContent) : null;
   return m && c ? { c, m } : null;
+}
+
+// jumpAt is the plain-text path:line link under the pointer (Md marks only the session's paths).
+function jumpAt(e: Event) {
+  const j = (e.target as HTMLElement).closest?.<HTMLElement>(".md-jump");
+  return j?.dataset.path ? { path: j.dataset.path, line: +(j.dataset.line ?? 0) || undefined } : null;
 }
 
 // The question card loads on the first question, off the first-load budget (ADR 0011).
@@ -99,6 +105,8 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
     </div>
   );
   const first = items.findIndex((i) => i.kind === "agent");
+  const paths = useMemo(() => sessionPaths(items), [items]);
+  const known = useMemo(() => (p: string) => knownPath(paths, p), [paths]);
   const turn = (it: Item, k: number) =>
     it.kind === "you" ? (
       <div class="you">{it.text}</div>
@@ -120,8 +128,10 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
   return (
     <div class="scroll" ref={box} onScroll={onScroll}
       onMouseOver={(e) => { const h = codeAt(e); if (h && !h.c.dataset.jump) { h.c.dataset.jump = "1"; h.c.title = "Open in Files"; h.c.style.cursor = "pointer"; h.c.style.textDecoration = "underline dotted"; } }}
-      onClick={(e) => { const h = codeAt(e); if (h) openFiles(s.id, h.m.path, h.m.line); }}
+      onClick={(e) => { const h = codeAt(e), j = jumpAt(e); if (h) openFiles(s.id, h.m.path, h.m.line); else if (j) openFiles(s.id, j.path, j.line); }}
+      onKeyDown={(e) => { const j = e.key === "Enter" ? jumpAt(e) : null; if (j) openFiles(s.id, j.path, j.line); }}
       role="log" aria-label="Conversation" aria-live="polite" tabIndex={0}>
+      <Known.Provider value={known}>
       <div class="conv">
         {!items.length && <p class="t3">The session is ready. Send the first message below.</p>}
         {rows.on ? (
@@ -148,6 +158,7 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
           <Notice variant="danger">The turn failed: {s.detail}</Notice>
         )}
       </div>
+      </Known.Provider>
     </div>
   );
 }

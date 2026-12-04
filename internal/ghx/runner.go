@@ -1,9 +1,22 @@
 package ghx
 
 import (
+	"context"
 	"os/exec"
 	"strings"
+	"time"
 )
+
+// Timeout caps one git or gh run, so a hung network call cannot hold a caller forever.
+var Timeout = 5 * time.Minute
+
+// command is name with args, killed after Timeout; cancel releases it once the run is over.
+func command(name string, args ...string) (*exec.Cmd, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), Timeout)
+	cmd := exec.CommandContext(ctx, name, args...) // #nosec G204 -- callers pass git or gh with fixed subcommands
+	cmd.WaitDelay = time.Second
+	return cmd, cancel
+}
 
 // Runner runs an external program in dir and returns its stdout. Exec runs it for real; tests
 // pass ghxtest.Fake.
@@ -17,7 +30,8 @@ type Exec struct{}
 
 // Output runs name with args in dir ("" is the current directory).
 func (Exec) Output(dir, name string, args ...string) ([]byte, error) {
-	cmd := exec.Command(name, args...)
+	cmd, cancel := command(name, args...)
+	defer cancel()
 	cmd.Dir = dir
 	return cmd.Output()
 }

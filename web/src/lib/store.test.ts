@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ev } from "./model";
-import { agentName, sessionModel, ago, argLine, blank, fold, foldAll, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
+import { agentName, sessionModel, ago, argLine, blank, copied, fold, foldAll, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
 import { parse, totals, withComments } from "./diff";
 import { fallbacks } from "./fallback";
 
@@ -340,18 +340,18 @@ describe("foldAll", () => {
     expect(foldAll(one, evs.slice(half - 5))).toEqual(evs.reduce(fold, start()));
     expect(foldAll(one, evs.slice(0, 3))).toBe(one);
   });
-  it("replays 10k sessions in about ten times the time of 1k, not a hundred", () => {
-    const time = (n: number) => {
+  it("replays 10k sessions copying each entry about once, not once per event", () => {
+    for (const n of [1000, 10000]) {
       const evs = backlog(n);
-      let best = Infinity;
-      for (let i = 0; i < 3; i++) {
-        const t = performance.now();
-        foldAll(blank(), evs);
-        best = Math.min(best, performance.now() - t);
-      }
-      return best;
+      copied.n = 0;
+      foldAll(blank(), evs);
+      expect(copied.n).toBeLessThan(evs.length);
+    }
+    const perEvent = (evs: Ev[]) => {
+      copied.n = 0;
+      evs.reduce(fold, blank());
+      return copied.n;
     };
-    time(1000);
-    expect(time(10000) / time(1000)).toBeLessThan(40);
+    expect(perEvent(backlog(200))).toBeGreaterThan(200 * 100);
   });
 });

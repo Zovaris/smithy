@@ -1,9 +1,11 @@
 package gitx
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -160,9 +162,7 @@ func PRMain(args []string) int {
 	}
 	// GitHub's "Create a pull request for ..." hint is dropped (the PR URL printed below is the one
 	// to use); every other line of the push's output is kept.
-	push := exec.Command("git", "push", "-q", "-u", "origin", branch)
-	push.Stdin = os.Stdin
-	out, err := push.CombinedOutput()
+	out, err := gitPush(branch)
 	os.Stderr.WriteString(withoutPRHint(string(out)))
 	if err != nil {
 		return code(err)
@@ -261,4 +261,24 @@ func withoutPRHint(out string) string {
 		keep = append(keep, l)
 	}
 	return strings.Join(keep, "")
+}
+
+// PushTimeout caps the push smithy pr create runs; a var so tests can shorten it.
+var PushTimeout = 10 * time.Minute
+
+// gitPush pushes branch to origin with its upstream set. It stops at PushTimeout or on Ctrl+C,
+// killing git, so a hung remote never holds the command.
+func gitPush(branch string) ([]byte, error) {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, PushTimeout)
+	defer cancel()
+	push := exec.CommandContext(ctx, "git", "push", "-q", "-u", "origin", branch) // #nosec G204 -- fixed git push; branch is the current branch name
+	push.Stdin = os.Stdin
+	push.WaitDelay = time.Second
+	out, err := push.CombinedOutput()
+	if ctx.Err() != nil {
+		return out, fmt.Errorf("git push stopped: %w", ctx.Err())
+	}
+	return out, err
 }

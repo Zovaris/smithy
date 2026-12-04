@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { VNode } from "preact";
-import { blocks, inline, safeHref } from "./md";
+import { blocks, inline, linked, safeHref } from "./md";
 
 type N = VNode<Record<string, unknown> & { children?: unknown }>;
 const tags = (xs: unknown[]) => xs.map((x) => (typeof x === "string" ? x : (x as N).type));
@@ -54,5 +54,21 @@ describe("md inline", () => {
   it("links a bare <https://…> autolink", () => {
     const out = inline("see <https://x.dev>") as unknown[];
     expect(tags(out)).toEqual(["see ", "a"]);
+  });
+});
+
+describe("plain path:line links", () => {
+  const known = (p: string) => p === "internal/x.go";
+  it("links only a path the session knows, keeping the text around it", () => {
+    const out = linked("see internal/x.go:12 and other/y.go:3 now", known);
+    const spans = out.filter((x) => typeof x !== "string") as N[];
+    expect(spans).toHaveLength(1);
+    expect(spans[0].props).toMatchObject({ "data-path": "internal/x.go", "data-line": 12, children: "internal/x.go:12" });
+    expect(out.filter((x) => typeof x === "string").join("")).toBe("see  and other/y.go:3 now");
+  });
+  it("stays plain text without a session or a mention", () => {
+    expect(linked("internal/x.go:12", null)).toEqual(["internal/x.go:12"]);
+    expect(inline("no paths here")).toEqual(["no paths here"]);
+    expect(typeof inline("at internal/x.go:4")[0]).not.toBe("string");
   });
 });

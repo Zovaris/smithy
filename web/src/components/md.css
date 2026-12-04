@@ -12,3 +12,5 @@
 .md th { background: var(--t-raised); font-weight: 600; }
 .md .md-task { list-style: none; margin-left: -20px; display: flex; gap: 8px; }
 .md .md-check { color: var(--t-text-3); }
+.md .md-jump { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.md .md-jump:focus-visible { outline: 2px solid var(--t-line-strong); outline-offset: 1px; }

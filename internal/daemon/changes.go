@@ -27,12 +27,16 @@ type Changes struct {
 	Review  func(dir, branch, known string) (*PRInfo, error)
 	GHEvery time.Duration
 	GHGap   time.Duration
-	Now     func() time.Time
+	// ReviewWait is how long the PR viewer waits on Review before it shows the branch without
+	// the PR (0: reviewWait); the read goes on and the next look shows it.
+	ReviewWait time.Duration
+	Now        func() time.Time
 
 	run     sync.Mutex
 	mu      sync.Mutex
 	gh      map[string]ghPRs
 	reviews map[string]prCache
+	asking  map[string]bool
 	pending map[string]bool
 	wake    chan struct{}
 }

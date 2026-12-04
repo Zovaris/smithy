@@ -7,9 +7,11 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/Zovaris/smithy/internal/api"
+	"github.com/Zovaris/smithy/internal/mdrender"
 	"github.com/Zovaris/smithy/internal/tui/kit"
 	"github.com/charmbracelet/colorprofile"
 )
@@ -70,7 +72,8 @@ func TestTaskFileRendersThroughTheThemedHelper(t *testing.T) {
 	m.width, m.height = 160, 48
 	m.th = kit.NamedTheme("steel", true, colorprofile.TrueColor, true)
 	card := api.TaskCard{File: f1, NN: "01", Title: "Schema"}
-	v, _ := m.openTaskFile(card)
+	v, cmd := m.openTaskFile(card)
+	v = chatStep(v.(chatView), cmd())
 	if out := screen(v.(chatView)); !strings.Contains(out, "RENDERED") || !strings.Contains(out, `theme {"dark"`) {
 		t.Fatalf("the task file goes through smithy-md with the theme:\n%s", out)
 	}
@@ -168,5 +171,40 @@ func TestBoardArgPicksTheTaskDir(t *testing.T) {
 	}
 	if len(f.project) != 1 || f.project[0] != m.dir {
 		t.Fatalf("the board reads this chat's folder: %v", f.project)
+	}
+}
+
+// A smithy-md that never answers: the task file opens as plain text at once, the UI loop never
+// runs the helper, and the render it asked for gives up and keeps the text.
+func TestBoardTaskFileHangingHelperNeverBlocks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell fake")
+	}
+	_, f1 := boardFixture(t)
+	p := filepath.Join(t.TempDir(), "smithy-md")
+	if err := os.WriteFile(p, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil { // #nosec G306 -- fake helper must be executable
+		t.Fatal(err)
+	}
+	t.Setenv("SMITHY_MD", p)
+	old := mdrender.Timeout
+	mdrender.Timeout = 200 * time.Millisecond
+	t.Cleanup(func() { mdrender.Timeout = old })
+	m := newChatTest(0)
+	m.width, m.height = 160, 48
+	runs := mdrender.Runs()
+	v, cmd := m.openTaskFile(api.TaskCard{File: f1, NN: "01", Title: "Schema"})
+	if out := screen(v.(chatView)); !strings.Contains(out, "the tables") || mdrender.Runs() != runs || cmd == nil {
+		t.Fatalf("the UI loop ran the helper (%d runs) or shows no text:\n%s", mdrender.Runs()-runs, out)
+	}
+	done := make(chan tea.Msg, 1)
+	go func() { done <- cmd() }()
+	select {
+	case msg := <-done:
+		v = chatStep(v.(chatView), msg)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the render did not give up on a hanging helper")
+	}
+	if out := screen(v.(chatView)); !strings.Contains(out, "the tables") {
+		t.Fatalf("a failed render loses the text:\n%s", out)
 	}
 }

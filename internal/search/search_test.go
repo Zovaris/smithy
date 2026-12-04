@@ -1,11 +1,14 @@
 package search
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Zovaris/smithy/internal/testkit"
 )
@@ -191,5 +194,34 @@ func TestFindRg(t *testing.T) {
 	t.Setenv("SMITHY_RG", "off")
 	if got := FindRg(dir); got != "" {
 		t.Fatalf("off: %q", got)
+	}
+}
+
+func TestHangingRgStopsWithItsContext(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell stand-in")
+	}
+	root := t.TempDir()
+	write(t, root, "a.txt", "needle\n")
+	rg := filepath.Join(t.TempDir(), "rg")
+	if err := os.WriteFile(rg, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := Run(Options{Ctx: ctx, Root: root, Pattern: "needle", Rg: rg})
+	if err == nil || time.Since(start) > 5*time.Second {
+		t.Fatalf("a hanging rg: err %v after %v, want an error within the deadline", err, time.Since(start))
+	}
+}
+
+func TestWalkStopsWithItsContext(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "a.txt", "needle\n")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := Run(Options{Ctx: ctx, Root: root, Pattern: "needle", Engine: EngineWalk}); err == nil {
+		t.Fatal("a canceled walk searched anyway")
 	}
 }
