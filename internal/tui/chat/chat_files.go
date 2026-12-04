@@ -40,6 +40,8 @@ type filesState struct {
 	hits     []string
 	hit      int
 	err      string
+	finding  bool // "/": typing a search for the open file or diff
+	find     string
 }
 
 type fileTab struct {
@@ -49,7 +51,9 @@ type fileTab struct {
 	loading  bool
 	diff     []string
 	showDiff bool
+	split    bool // the diff side by side
 	diffTop  int
+	search   string
 }
 
 type fileRow struct {
@@ -281,6 +285,28 @@ func (m chatView) filesKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
+	if fx.finding {
+		switch k {
+		case "esc":
+			fx.finding = false
+		case "enter":
+			fx.finding = false
+			if len(fx.tabs) > 0 {
+				t := fx.tabs[fx.tab]
+				t.search = fx.find
+				m.searchNext(t, 1, true)
+			}
+		case "backspace":
+			if fx.find != "" {
+				fx.find = fx.find[:len(fx.find)-1]
+			}
+		default:
+			if t := msg.Text; t != "" && !strings.ContainsAny(t, "\n\r\t") {
+				fx.find += t
+			}
+		}
+		return m, nil
+	}
 	switch k {
 	case "esc", "q":
 		m.overlay = overlayNone
@@ -291,12 +317,12 @@ func (m chatView) filesKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "tab":
 		fx.inFile = !fx.inFile && len(fx.tabs) > 0
 		return m, nil
-	case "]":
+	case "}":
 		if len(fx.tabs) > 0 {
 			fx.tab = (fx.tab + 1) % len(fx.tabs)
 		}
 		return m, nil
-	case "[":
+	case "{":
 		if len(fx.tabs) > 0 {
 			fx.tab = (fx.tab + len(fx.tabs) - 1) % len(fx.tabs)
 		}
@@ -319,6 +345,10 @@ func (m chatView) filesKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(cmds...)
 	}
 	if fx.inFile && len(fx.tabs) > 0 {
+		if k == "/" {
+			fx.finding, fx.find = true, ""
+			return m, nil
+		}
 		return m, m.fileTabKey(a, fx.tabs[fx.tab], k)
 	}
 	rows := fx.rows()
@@ -382,6 +412,18 @@ func (m chatView) fileTabKey(a filesAPI, t *fileTab, k string) tea.Cmd {
 			t.diffTop = max(t.diffTop-rows, 0)
 		case "pgdown", "space":
 			t.diffTop = min(t.diffTop+rows, max(len(t.diff)-1, 0))
+		case "s":
+			t.split = !t.split
+		case "]", "[":
+			step := map[string]int{"]": 1, "[": -1}[k]
+			for i := t.diffTop + step; i >= 0 && i < len(t.diff); i += step {
+				if strings.HasPrefix(t.diff[i], "@@") {
+					t.diffTop = i
+					break
+				}
+			}
+		case "n", "N":
+			m.searchNext(t, map[string]int{"n": 1, "N": -1}[k], false)
 		}
 		return nil
 	}
@@ -411,6 +453,8 @@ func (m chatView) fileTabKey(a filesAPI, t *fileTab, k string) tea.Cmd {
 	case "left", "h":
 		m.explorer.inFile = false
 		return nil
+	case "n", "N":
+		m.searchNext(t, map[string]int{"n": 1, "N": -1}[k], false)
 	}
 	t.top = max(min(t.top, total-rows), 0)
 	if w := t.win; w != nil && !t.loading && total > 0 && (t.top < w.Offset || t.top+rows > w.Offset+len(w.Lines) && w.Offset+len(w.Lines) < total) {
@@ -418,6 +462,73 @@ func (m chatView) fileTabKey(a filesAPI, t *fileTab, k string) tea.Cmd {
 		return fileWin(a, m.explorer.session, t.path, max(t.top-fileWindowLines/4, 0))
 	}
 	return nil
+}
+
+// searchNext moves the open file (its loaded window) or diff to the next line holding the
+// search, case-insensitive; from the current line itself when here is set.
+func (m chatView) searchNext(t *fileTab, step int, here bool) {
+	q := strings.ToLower(t.search)
+	if q == "" {
+		return
+	}
+	lines, top, base := t.diff, t.diffTop, 0
+	if !t.showDiff {
+		if t.win == nil {
+			return
+		}
+		lines, top, base = t.win.Lines, t.top-t.win.Offset, t.win.Offset
+	}
+	start := top + step
+	if here {
+		start = top
+	}
+	for i := start; i >= 0 && i < len(lines); i += step {
+		if strings.Contains(strings.ToLower(lines[i]), q) {
+			if t.showDiff {
+				t.diffTop = i
+			} else {
+				t.top = base + i
+			}
+			return
+		}
+	}
+	m.explorer.err = "no more matches for " + t.search
+}
+
+// splitDiff pairs a unified diff's removed and added runs side by side: each row is the old
+// line and the new line ("" where a side has none); context lines sit on both sides.
+func splitDiff(lines []string) [][2]string {
+	var out [][2]string
+	var del, add []string
+	flush := func() {
+		for i := range max(len(del), len(add)) {
+			var r [2]string
+			if i < len(del) {
+				r[0] = del[i]
+			}
+			if i < len(add) {
+				r[1] = add[i]
+			}
+			out = append(out, r)
+		}
+		del, add = nil, nil
+	}
+	for _, l := range lines {
+		switch {
+		case strings.HasPrefix(l, "---"), strings.HasPrefix(l, "+++"):
+			flush()
+			out = append(out, [2]string{l, l})
+		case strings.HasPrefix(l, "-"):
+			del = append(del, l)
+		case strings.HasPrefix(l, "+"):
+			add = append(add, l)
+		default:
+			flush()
+			out = append(out, [2]string{l, l})
+		}
+	}
+	flush()
+	return out
 }
 
 // hlColor is the theme color of a highlight class from smithy-md.
@@ -474,12 +585,25 @@ func (m chatView) filesBox(screen []string, w, h int) []string {
 	for i := range body {
 		out = append(out, row(fill(on(t.Raised), tw, left[i])+sep+fill(on(t.Raised), pw, right[i])))
 	}
-	hint := "↑↓ move  enter open  d diff  tab pane  [ ] tabs  x close  ctrl+p jump  r reload"
-	if fx.jump {
-		hint = "type to filter  ↑↓ pick  enter open  esc back"
-	}
-	out = append(out, row(""), row("  "+t.Fg(t.Muted).Render(hint)))
+	out = append(out, row(""), row("  "+m.filesHint(fx)))
 	return m.overBox(screen, out, w)
+}
+
+// filesHint is the key footer for what /files shows now: the tree, a file, a diff, the jump
+// box or a search being typed.
+func (m chatView) filesHint(fx *filesState) string {
+	t := m.th
+	switch {
+	case fx.jump:
+		return keyHints(t, "type", "filter", "↑↓", "pick", "enter", "open", "esc", "back")
+	case fx.finding:
+		return t.Fg(t.Accent).Render("/") + t.Fg(t.Strong).Render(fx.find) + t.Fg(t.Muted).Render("▏") + "   " + keyHints(t, "enter", "search", "esc", "cancel")
+	case fx.inFile && len(fx.tabs) > 0 && fx.tabs[fx.tab].showDiff:
+		return keyHints(t, "j/k", "scroll", "[ ]", "hunk", "s", "split", "/ n", "search", "d", "file", "{ }", "tabs", "tab", "tree", "esc", "close")
+	case fx.inFile && len(fx.tabs) > 0:
+		return keyHints(t, "j/k", "scroll", "g/G", "top/end", "/ n", "search", "d", "diff", "{ }", "tabs", "x", "close tab", "tab", "tree", "esc", "close")
+	}
+	return keyHints(t, "j/k", "move", "enter", "open", "d", "diff", "tab", "file", "{ }", "tabs", "ctrl+p", "jump", "r", "reload", "esc", "close")
 }
 
 func (m chatView) filesTree(fx *filesState, w, h int) []string {
@@ -577,6 +701,31 @@ func (m chatView) filesPane(fx *filesState, w, h int) []string {
 	if tb.showDiff {
 		if tb.diff == nil {
 			body[0] = "  " + t.Fg(t.Muted).Render("reading the diff…")
+			return out
+		}
+		if tb.split {
+			rows := splitDiff(tb.diff[tb.diffTop:])
+			half := (w - 3) / 2
+			side := func(l string, add bool) string {
+				c := t.Text
+				switch {
+				case strings.HasPrefix(l, "+++"), strings.HasPrefix(l, "---"), strings.HasPrefix(l, "diff "), strings.HasPrefix(l, "index "):
+					c = t.Muted
+				case strings.HasPrefix(l, "@@"):
+					c = t.Info
+				case add && strings.HasPrefix(l, "+"):
+					c = t.Ok
+				case !add && strings.HasPrefix(l, "-"):
+					c = t.Err
+				}
+				return fill(on(t.Raised), half, " "+t.Fg(c).Render(ansi.Truncate(strings.ReplaceAll(l, "\t", "    "), half-1, "…")))
+			}
+			for i := range body {
+				if i >= len(rows) {
+					break
+				}
+				body[i] = side(rows[i][0], false) + t.Fg(t.Border).Render("│") + side(rows[i][1], true)
+			}
 			return out
 		}
 		for i := range body {

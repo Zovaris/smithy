@@ -88,6 +88,26 @@ func TestFilesExplorerBrowsesReadOnly(t *testing.T) {
 	if out := screen(m); !strings.Contains(out, "-old line") || !strings.Contains(out, "+new line") {
 		t.Fatalf("diff:\n%s", out)
 	}
+	if out := screen(m); !strings.Contains(out, "[ ] hunk") || !strings.Contains(out, "s split") {
+		t.Fatalf("diff footer:\n%s", out)
+	}
+	m = cpress(m, ckey("s"))
+	if out := screen(m); !strings.Contains(out, "-old line") || !strings.Contains(out, "│ +new line") {
+		t.Fatalf("split diff pairs the lines:\n%s", out)
+	}
+	m = cpress(m, ckey("]"))
+	if tb := m.explorer.tabs[m.explorer.tab]; tb.diffTop != 2 {
+		t.Fatalf("] goes to the hunk: %d", tb.diffTop)
+	}
+	m = cpress(cpress(m, ckey("d")), ckey("g"))
+	m = cpress(typeIn(cpress(m, ckey("/")), "line 30"), ckey("enter"))
+	if tb := m.explorer.tabs[m.explorer.tab]; tb.top != 29 {
+		t.Fatalf("/ finds the line: top %d", tb.top)
+	}
+	m = cpress(m, ckey("n"))
+	if tb := m.explorer.tabs[m.explorer.tab]; tb.top != 299 {
+		t.Fatalf("n finds the next: top %d", tb.top)
+	}
 	m = cpress(m, ckey("ctrl+p"))
 	m = cpress(typeIn(m, "x.go"), ckey("enter"))
 	if out := screen(m); !strings.Contains(out, "binary file") || !strings.Contains(out, "x.go A") {
