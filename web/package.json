@@ -10,8 +10,8 @@
     "lint": "oxlint --deny-warnings"
   },
   "dependencies": {
-    "@tanstack/virtual-core": "3.19.16",
-    "@zovaris/sephiro": "^1.6.5",
+    "@tanstack/virtual-core": "3.19.17",
+    "@zovaris/sephiro": "^1.6.6",
     "preact": "11.2.0",
     "wouter-preact": "3.13.0"
   },
