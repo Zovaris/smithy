@@ -102,6 +102,23 @@ More options: [docs/install.md](docs/install.md).
 
 ## Skills
 
+```mermaid
+flowchart LR
+    you([You]) --> router["use-smithy<br/>router + shared rules"]
+    router --> smelt["smelt<br/>plan → build → check → ship"]
+    router --> warden["warden<br/>parallel workers"]
+    router --> scout["scout<br/>read-only answers"]
+    router --> ledger["ledger<br/>ADRs, docs"]
+    router --> tend["tend<br/>green PRs, repo watch"]
+    smelt -- task list --> warden
+    smelt -- "red CI, conflict" --> tend
+    warden -- each worker --> smelt
+    warden -- PR whose worker ended --> tend
+    tend -- accepted issue --> warden
+    hush(["hush"]) -. silences .-> smelt
+    hush -. silences .-> warden
+```
+
 | Skill | What it does |
 |---|---|
 | [use-smithy](skills/use-smithy/README.md) | Routes work to the other skills. **Install it.** |
@@ -120,9 +137,14 @@ Label an issue `auto` on GitHub or Linear, and smithy builds it unattended and r
 
 ![How autonomous mode works](docs/auto.svg)
 
+Autonomous mode and the repo watcher are off by default; you turn each on.
+
 ```bash
 smithy config set auto.sources github,linear
-smithy auto serve      # Esc/q stops it
+smithy auto on         # builds labeled issues in the daemon; smithy auto off stops it
+smithy auto serve      # the same without the harness; Esc/q stops it
+smithy tend fix        # the daemon fixes batch PRs; smithy tend watch only shows them, smithy tend off stops it
+smithy status          # the daemon's services, one line each
 smithy stats           # the harness on /stats: agents, decisions, activity
 ```
 
@@ -167,6 +189,21 @@ examples for one (`smithy help --all` adds the commands the skills call).
 ## Chat and TUI
 
 ![How the smithy harness works](docs/harness.svg)
+
+```mermaid
+flowchart LR
+    tui[TUI] --> api
+    web[Web] --> api
+    remote["Remote clients<br/>(phone, other machine)"] --> api
+    subgraph daemon["smithy daemon"]
+        api["local API :7477"] --> sessions[Sessions]
+        api --> auto["auto<br/>off by default · smithy auto on"]
+        api --> tendsvc["tend<br/>off by default · smithy tend fix"]
+        sessions --> db[("smithy.db")]
+        auto --> db
+        tendsvc --> db
+    end
+```
 
 Run `smithy` to open a chat with any agent CLI above. A local daemon runs the sessions, and the
 TUI and the web are two views of it, so you can leave and come back, or open the same sessions

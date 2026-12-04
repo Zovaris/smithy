@@ -6,7 +6,7 @@ never reused: add `-2`, `-3` to the name. `smithy batch init <tasks_dir> --repo 
 writes it from a task dir as `<repo>-<task dir name>` (merge stays empty without `--merge`: set the user's plan-line answer); `smithy batch add <batch> --id --title --intent [--base] [--speed]` appends an item.
 Change `merge`, `production`, `cleanup`, `mode` and `base_sha` only with
 `smithy batch set <batch> key=value…` (validated; `base_sha=<base>:<sha>`), never by hand or jq.
-An `auto-*` task dir (tend auto) comes pre-answered: merge from `auto.merge`, each item's
+An `auto-*` task dir (from `smithy auto on`/`smithy auto serve`, the user's yes) comes pre-answered: merge from `auto.merge`, each item's
 `model` and `speed` from its headers (`route` left to `smithy route`), `production` set.
 
 ## batch.json (yours)
