@@ -83,7 +83,7 @@ func folderDir(d string) (string, bool) {
 	return real, true
 }
 
-var errBadPath =errors.New("path is outside the session folder")
+var errBadPath = errors.New("path is outside the session folder")
 
 // localPath is the slash path p as a path inside the folder ("." for the folder), or errBadPath.
 func localPath(p string) (string, error) {
