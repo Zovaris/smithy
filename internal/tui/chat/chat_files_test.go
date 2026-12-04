@@ -46,6 +46,9 @@ func (f *fakeFiles) Files(_ context.Context, id, p string) (api.FileList, error)
 
 func (f *fakeFiles) File(_ context.Context, _, p string, offset, limit int, _ bool) (api.FileWindow, error) {
 	f.offset = append(f.offset, offset)
+	if p == "README.md" {
+		return api.FileWindow{Path: p, Total: 3, Lines: []string{"# Title", "", "## Usage"}}, nil
+	}
 	if p == "internal/x.go" {
 		return api.FileWindow{Path: p, Binary: true, Notice: "This is a binary file, so it is not shown."}, nil
 	}

@@ -16,6 +16,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### New
 
+- `/files` in the TUI opens markdown files (README.md and the like) rendered in your theme; `m` or the rendered / source switch on the tab row shows the source.
 - `/pr` in the TUI and the web shows the open session's branch read-only, the way lazygit does: branch, base, ahead and behind, the PR's state; every changed file's diff in one scroll with review threads under their line (resolved ones folded); the files, the checks (pass, fail, pending, with their log) and the commits on the left, a commit filtering the diff to itself. Keys as in `/files`: `{ }` file, `[ ]` hunk, `/` and `n` search, `s` split. A diff line opens its file at that line in `/files`, a plan task's PR opens in `/pr` when a session works on it, and a `path:line` in the chat opens in `/files` (`o` on a focused message in the TUI, a click on inline code on the web, `/files path:line` in both). Without the GitHub CLI or a token the branch still shows, with a note saying what is missing.
 - `/files` searches every file of the folder (Ctrl+F in the TUI, Ctrl+Shift+F on the web) with the bundled ripgrep and opens a match at its line; sensitive files stay out of the results unless `files.show_sensitive` is on.
 - Plans in the harness: `/plans` in the TUI and the Plans page on the web (Work group) list every plan in `~/.smithy/plans`, open one to see its tasks (status, blocked, PR link, blockers) and its spec, and open any task file, its Status, Blocked by and PR lines shown as a header block above the text. Read-only; a plan or file on the web has its own link (`#/plans/<repo>/<plan>/<file>`).
@@ -47,6 +48,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Details
 
+- TUI `/files`: a `.md`/`.markdown` tab reads its first 2000 lines and draws them with `kit.Markdown` at the pane width off the UI loop (`fileMDMsg`); `m` toggles rendered and source, a `path:line` jump opens the source, and a longer file says only its head is rendered.
 - `tasks.MarkEmpty` replaces a section holding only blank lines, empty list or check items or label-only items (`- create:  · modify:`) with `> (empty)` (a quote, muted in both renderers); a heading followed by a deeper one and fenced code are left alone. The daemon applies it to plan file `text`/`body` and the plan `spec`; the TUI board to the task file it reads.
 - Files and PR endpoints accept the session id `-` with `?dir=` (a clean absolute path to an existing directory other than `/`, symlinks resolved): a client with no session reads its own folder. `api.Folder(dir)` builds that id; the TUI's `viewRoot()` is the open session or `api.Folder(m.dir)` and feeds `/files` and `/pr` (and is what `/commits` should call). The new-session project modal preselects the chat's folder, not the daemon's default project.
 - `smithy-md --theme` drops glamour's `## ` heading prefixes: H2 to H6 are bold, H2 in `accent`, H3 in `strong`, the rest in `text`; `Text.Color` is no longer set so headings keep their own colour (`TestThemeHeadingsHaveNoHashes`).

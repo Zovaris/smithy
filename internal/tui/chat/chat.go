@@ -729,7 +729,7 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case budgetMsg:
 		m.budget = &msg.b
 		return m, nil
-	case filesListMsg, filesMarksMsg, fileWinMsg, fileDiffMsg, filesFindMsg, filesSearchMsg:
+	case filesListMsg, filesMarksMsg, fileWinMsg, fileDiffMsg, filesFindMsg, filesSearchMsg, fileMDMsg:
 		n, c, _ := m.filesUpdate(msg)
 		return n, c
 	case prViewMsg, prDiffMsg:
