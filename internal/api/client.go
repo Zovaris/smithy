@@ -772,6 +772,27 @@ func (c *Client) Stats(ctx context.Context) (stats.Report, error) {
 	return out, err
 }
 
+// Plans is GET /v1/plans: every plan in the plans folder, the most recently changed first.
+func (c *Client) Plans(ctx context.Context) (PlanList, error) {
+	var out PlanList
+	err := c.call(ctx, "GET", "/v1/plans", nil, &out)
+	return out, err
+}
+
+// Plan is GET /v1/plans/{repo}/{plan}: one plan's spec and tasks.
+func (c *Client) Plan(ctx context.Context, repo, plan string) (Plan, error) {
+	var out Plan
+	err := c.call(ctx, "GET", "/v1/plans/"+url.PathEscape(repo)+"/"+url.PathEscape(plan), nil, &out)
+	return out, err
+}
+
+// PlanFile is GET /v1/plans/{repo}/{plan}/{file}: the text of a plan's spec.md or a task file.
+func (c *Client) PlanFile(ctx context.Context, repo, plan, file string) (PlanFile, error) {
+	var out PlanFile
+	err := c.call(ctx, "GET", "/v1/plans/"+url.PathEscape(repo)+"/"+url.PathEscape(plan)+"/"+url.PathEscape(file), nil, &out)
+	return out, err
+}
+
 // Life is GET /v1/usage/life: lifetime totals, streaks and the day-by-day series.
 func (c *Client) Life(ctx context.Context) (events.LifeReport, error) {
 	var out events.LifeReport

@@ -100,6 +100,35 @@ export type Outcome = {
   won: boolean;
 };
 
+export type Plan = {
+  info: PlanInfo;
+  spec: string;
+  tasks: TaskCard[];
+};
+
+export type PlanFile = {
+  name: string;
+  text: string;
+  title: string;
+  fields: unknown[][];
+  body: string;
+};
+
+export type PlanInfo = {
+  repo: string;
+  name: string;
+  title: string;
+  updated: string;
+  total: number;
+  counts: Record<string, number>;
+  blocked: number;
+};
+
+export type PlanList = {
+  home: string;
+  plans: PlanInfo[];
+};
+
 export type Project = {
   dir: string;
   name: string;
@@ -223,6 +252,8 @@ export type TaskCard = {
   title: string;
   status: string;
   pr?: string;
+  pr_url?: string;
+  blocked?: boolean;
   blockers: string[];
 };
 

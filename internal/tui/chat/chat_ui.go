@@ -55,6 +55,7 @@ const (
 	overlayJobs      // /tasks: background tasks
 	overlayFiles     // /files: the session folder, read-only
 	overlayStats     // /stats: the forge's views
+	overlayPlans     // /plans: plans, their spec and tasks, read-only
 )
 
 // chatTool is the data of a "tool" event: one tool call of a session's turn.
@@ -456,6 +457,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openUsage()
 	case "stats":
 		return m.openStats()
+	case "plans":
+		return m.openPlans()
 	case "memory":
 		return m.openMemory()
 	case "files":
@@ -609,6 +612,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.queueKey(msg)
 	case overlayStats:
 		return m.statsKey(msg)
+	case overlayPlans:
+		return m.plansKey(msg)
 	case overlayJobs:
 		return m.jobsKey(msg)
 	case overlayUsage:
