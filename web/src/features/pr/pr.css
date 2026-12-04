@@ -32,3 +32,7 @@
 .pr-thread summary { cursor: pointer; color: var(--t-text-2); }
 .pr-comment { margin-top: 6px; }
 .pr-comment p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--t-text); }
+.fx.pr[hidden] { display: none; }
+.pr-pick { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px; }
+.pr-pick-row { gap: 10px; padding-left: 8px; }
+.pr-pick-row .fx-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t-text); }

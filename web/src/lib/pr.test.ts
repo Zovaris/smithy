@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PRView } from "./api.gen";
-import { fileAt, next, pages, rows, text } from "./pr";
+import { fileAt, needsPick, next, pages, prQuery, rows, text } from "./pr";
 import { mention, prSession } from "./jump";
 
 const A = "diff --git a/a.go b/a.go\nindex 1..2 100644\n--- a/a.go\n+++ b/a.go\n@@ -1,3 +1,3 @@\n package a\n \n-func A() {}\n+func A() { B() }\n";
@@ -47,5 +47,17 @@ describe("jump", () => {
   it("finds the session working on a PR", () => {
     expect(prSession({ s1: { added: 0, removed: 0, files: 0, gh: true, pr: { number: 1, title: "", url: "u" } } }, "u")).toBe("s1");
     expect(prSession({}, "u")).toBeUndefined();
+  });
+});
+
+describe("PR picker", () => {
+  it("asks for a PR by number only when one is picked", () => {
+    expect(prQuery("", false, 0)).toBe("commit=&refresh=");
+    expect(prQuery("c1", true, 12)).toBe("commit=c1&refresh=1&number=12");
+  });
+  it("opens on a branch with no PR when GitHub answered", () => {
+    expect(needsPick({ ...v, pr: undefined }, 0)).toBe(true);
+    expect(needsPick({ ...v, pr: undefined, github: "GitHub: no token" }, 0)).toBe(false);
+    expect(needsPick({ ...v, pr: undefined }, 7)).toBe(false);
   });
 });

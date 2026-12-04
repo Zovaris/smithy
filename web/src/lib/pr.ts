@@ -1,4 +1,4 @@
-import type { PRDiffPage, PRFileDiff, PRThread, PRView } from "./api.gen";
+import type { PRDiffPage, PRFileDiff, PRList, PRThread, PRView } from "./api.gen";
 import { getJSON } from "./client";
 import { split } from "./files";
 
@@ -10,8 +10,17 @@ export const PAGE = 20;
 
 const base = (id: string) => "/v1/sessions/" + encodeURIComponent(id) + "/pr";
 
-export const loadPR = (id: string, commit = "", refresh = false) =>
-  getJSON<PRView>(base(id) + "?" + new URLSearchParams({ commit, refresh: refresh ? "1" : "" }));
+// prQuery is GET /pr's query: number asks for that PR of the repo instead of the folder's branch.
+export const prQuery = (commit: string, refresh: boolean, number: number) => {
+  const q = new URLSearchParams({ commit, refresh: refresh ? "1" : "" });
+  if (number > 0) q.set("number", String(number));
+  return q.toString();
+};
+export const loadPR = (id: string, commit = "", refresh = false, number = 0) => getJSON<PRView>(base(id) + "?" + prQuery(commit, refresh, number));
+// loadPRs is the picker's list: the repo's open PRs, then its recently merged ones.
+export const loadPRs = (id: string) => getJSON<PRList>("/v1/sessions/" + encodeURIComponent(id) + "/prs");
+// needsPick: the folder's branch has no PR and GitHub answered, so /pr opens on the picker.
+export const needsPick = (v: PRView, number: number) => number === 0 && !v.pr && !v.github && !v.notice;
 export const loadPage = (id: string, v: PRView, commit: string, page: number) =>
   getJSON<PRDiffPage>(base(id) + "/diff?" + new URLSearchParams({ base: v.base_sha, head: v.head, commit, offset: String(page * PAGE), limit: String(PAGE) }));
 
