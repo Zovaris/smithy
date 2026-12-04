@@ -1,6 +1,7 @@
 // The smithy commands the composer and the palette run here, loaded on first use: the TUI's
 // /model, /effort, /goal, /btw, /theme, /mode, /ask, /answer, /serve, /set, /unset, /key rm, the panels (/help,
-// /log, /remote, /tend, /links, /sidebar, /context, /files) and the ones that open Settings.
+// /log, /remote, /tend, /links, /sidebar, /context, /files, /pr) and the ones that open Settings.
+import { mention, openFiles, openPR } from "../../lib/jump";
 import { addLink, removeKey, sampleAsk, setServe, setSessionGoal, setSessionModel, setSetting, unsetSetting } from "../../lib/actions";
 import { ACTIONS } from "../../lib/commands";
 import { nextDetail, type Detail } from "../../lib/detail";
@@ -15,7 +16,7 @@ import { current, saveAccent, THEMES, toggleTheme, type ThemeName } from "../../
 type Ctx = {
   s?: Sess; pend: Dec[]; log: string[]; detail: Detail;
   setPick: (o: boolean) => void; setNote: (n: string) => void; setAccent: (t: ThemeName) => void;
-  setDetail: (d: Detail) => void; setInfo: (i: Info) => void; showTend: () => void; shimmer: () => void; openContext: () => void; openFiles: () => void;
+  setDetail: (d: Detail) => void; setInfo: (i: Info) => void; showTend: () => void; shimmer: () => void; openContext: () => void;
 };
 
 const help = (): Info => ({
@@ -134,9 +135,13 @@ export function run(a: string, arg: string, ctx: Ctx): void {
     say(setSetting(k, v.join(" ")), "saved " + k);
   } else if (a === "unset" && arg) say(unsetSetting(arg), arg + " is back to its default");
   else if (a === "set" || a === "unset") toSettings("settings");
-  else if (a === "files") {
-    if (s) ctx.openFiles();
-    else setNote("open a session first to browse its files");
+  else if (a === "files" || a === "pr") {
+    if (!s) setNote(a === "pr" ? "open a session first to see its branch and PR" : "open a session first to browse its files");
+    else if (a === "pr") openPR(s.id);
+    else {
+      const m = mention(" " + arg);
+      openFiles(s.id, m?.path ?? (arg || undefined), m?.line);
+    }
   } else if (a === "context") {
     if (s) ctx.openContext();
     else setNote("open a session first to inspect its context");

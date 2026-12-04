@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -258,6 +259,11 @@ func (m chatView) footer(w int) string {
 	hints := []string{hint("enter", "send"), hint("shift+enter", "newline"), hint("ctrl+o", "mode"), hint("tab", "agents"), hint("ctrl+n/p", map[bool]string{true: "tabs", false: "sessions"}[m.tabsOn]), hint("? enter", "help"), hint("ctrl+s", "select")}
 	if m.busy(m.current) {
 		hints = append([]string{hint("esc", "interrupt")}, hints...)
+	}
+	if !m.input.Focused() && m.focus >= 0 && m.focus < len(m.msgs) {
+		if ms := mentions(m.msgs[m.focus].text); len(ms) > 0 {
+			hints = append([]string{hint("o", "open "+ms[0].path+":"+strconv.Itoa(ms[0].line))}, hints...)
+		}
 	}
 	if m.selecting {
 		hints = []string{t.Fg(t.Warn).Render("select mode") + dim.Render(": drag to select, the terminal copies"), hint("ctrl+s", "back")}

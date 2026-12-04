@@ -42,6 +42,17 @@ type filesState struct {
 	err      string
 	finding  bool // "/": typing a search for the open file or diff
 	find     string
+	grep     bool // ctrl+f: searching the whole folder
+	gq, gran string
+	ghits    []api.FileHit
+	gsel     int
+	ghidden  int
+	gtrunc   bool
+}
+
+// searchAPI is the whole-folder search /files offers on ctrl+f.
+type searchAPI interface {
+	SearchFiles(ctx context.Context, session, q string) (api.FileSearch, error)
 }
 
 type fileTab struct {
@@ -85,7 +96,63 @@ type (
 		session, q string
 		paths      []string
 	}
+	filesSearchMsg struct {
+		session, q string
+		res        api.FileSearch
+		err        error
+	}
 )
+
+// openFilesArg is /files [path[:line]]: the explorer, at that file's line when one is named.
+func (m chatView) openFilesArg(arg string) (tea.Model, tea.Cmd) {
+	if arg == "" {
+		return m.openFiles()
+	}
+	p, line := arg, 0
+	if ms := mentions(" " + arg); len(ms) == 1 {
+		p, line = ms[0].path, ms[0].line
+	}
+	return m.openFilesAt(p, line, overlayNone)
+}
+
+// openFilesAt opens /files on p at line (1-based; 0 is the top); esc there goes back to back.
+// It is the jump target for a PR diff line and a path:line a message names.
+func (m chatView) openFilesAt(p string, line int, back chatOverlay) (tea.Model, tea.Cmd) {
+	n, cmd := m.openFiles()
+	m = n.(chatView)
+	a, ok := m.cfg.(filesAPI)
+	if m.overlay != overlayFiles || !ok {
+		return m, cmd
+	}
+	m.filesBack = back
+	return m, tea.Batch(cmd, m.openFileAt(a, p, line))
+}
+
+// openFileAt opens p as a tab with line (1-based) at the top, reading the window around it.
+func (m chatView) openFileAt(a filesAPI, p string, line int) tea.Cmd {
+	fx := m.explorer
+	cmd := m.openFileTab(a, p)
+	t := fx.tabs[fx.tab]
+	t.showDiff = false
+	if line <= 1 {
+		return cmd
+	}
+	t.top = line - 1
+	if w := t.win; w == nil || t.top < w.Offset || t.top >= w.Offset+len(w.Lines) {
+		t.loading = true
+		return fileWin(a, fx.session, p, max(t.top-fileWindowLines/4, 0))
+	}
+	return cmd
+}
+
+func searchFiles(a searchAPI, id, q string) tea.Cmd {
+	return func() tea.Msg {
+		ctx, cancel := daemonCtx()
+		defer cancel()
+		r, err := a.SearchFiles(ctx, id, q)
+		return filesSearchMsg{session: id, q: q, res: r, err: err}
+	}
+}
 
 func (m chatView) openFiles() (tea.Model, tea.Cmd) {
 	if m.current == "" {
@@ -194,6 +261,13 @@ func (m chatView) filesUpdate(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		if msg.session == fx.session && msg.q == fx.query {
 			fx.hits, fx.hit = msg.paths, 0
 		}
+	case filesSearchMsg:
+		if msg.session == fx.session && msg.q == fx.gq {
+			fx.gran, fx.ghits, fx.gsel, fx.ghidden, fx.gtrunc = msg.q, msg.res.Hits, 0, msg.res.Hidden, msg.res.Truncated
+			if msg.err != nil {
+				fx.err = "can't search: " + msg.err.Error()
+			}
+		}
 	default:
 		return m, nil, false
 	}
@@ -288,6 +362,34 @@ func (m chatView) filesKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
+	if fx.grep {
+		switch k {
+		case "esc":
+			fx.grep = false
+		case "enter":
+			if fx.gran == fx.gq && fx.gsel < len(fx.ghits) {
+				h := fx.ghits[fx.gsel]
+				fx.grep = false
+				return m, m.openFileAt(a, h.Path, h.Line)
+			}
+			if s, ok := m.cfg.(searchAPI); ok && strings.TrimSpace(fx.gq) != "" {
+				return m, searchFiles(s, fx.session, fx.gq)
+			}
+		case "up", "ctrl+k":
+			fx.gsel = max(fx.gsel-1, 0)
+		case "down", "ctrl+j":
+			fx.gsel = min(fx.gsel+1, max(len(fx.ghits)-1, 0))
+		case "backspace":
+			if fx.gq != "" {
+				fx.gq = fx.gq[:len(fx.gq)-1]
+			}
+		default:
+			if t := msg.Text; t != "" && !strings.ContainsAny(t, "\n\r\t") {
+				fx.gq += t
+			}
+		}
+		return m, nil
+	}
 	if fx.finding {
 		switch k {
 		case "esc":
@@ -312,7 +414,12 @@ func (m chatView) filesKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	switch k {
 	case "esc", "q":
-		m.overlay = overlayNone
+		m.overlay, m.filesBack = m.filesBack, overlayNone
+		return m, nil
+	case "ctrl+f":
+		if _, ok := m.cfg.(searchAPI); ok {
+			fx.grep, fx.jump = true, false
+		}
 		return m, nil
 	case "ctrl+p":
 		fx.jump, fx.query, fx.hits, fx.hit = true, "", nil, 0
@@ -534,6 +641,38 @@ func splitDiff(lines []string) [][2]string {
 	return out
 }
 
+// diffColor is the theme color of a unified diff line: headers muted, hunks info, added ok,
+// removed err. side keeps a split row's other side plain: -1 is the old side, 1 the new, 0 both.
+func (m chatView) diffColor(l string, side int) color.Color {
+	t := m.th
+	switch {
+	case strings.HasPrefix(l, "+++"), strings.HasPrefix(l, "---"), strings.HasPrefix(l, "diff "), strings.HasPrefix(l, "index "):
+		return t.Muted
+	case strings.HasPrefix(l, "@@"):
+		return t.Info
+	case side >= 0 && strings.HasPrefix(l, "+"):
+		return t.Ok
+	case side <= 0 && strings.HasPrefix(l, "-"):
+		return t.Err
+	}
+	return t.Text
+}
+
+// diffLine draws one unified diff line w cells wide.
+func (m chatView) diffLine(l string, w int) string {
+	return " " + m.th.Fg(m.diffColor(l, 0)).Render(ansi.Truncate(strings.ReplaceAll(l, "\t", "    "), w-1, "…"))
+}
+
+// splitLine draws a split diff row: the old line and the new line side by side, w cells wide.
+func (m chatView) splitLine(r [2]string, w int) string {
+	t := m.th
+	half := (w - 3) / 2
+	side := func(l string, s int) string {
+		return fill(on(t.Raised), half, " "+t.Fg(m.diffColor(l, s)).Render(ansi.Truncate(strings.ReplaceAll(l, "\t", "    "), half-1, "…")))
+	}
+	return side(r[0], -1) + t.Fg(t.Border).Render("│") + side(r[1], 1)
+}
+
 // hlColor is the theme color of a highlight class from smithy-md.
 func (m chatView) hlColor(class string) color.Color {
 	t := m.th
@@ -597,6 +736,8 @@ func (m chatView) filesBox(screen []string, w, h int) []string {
 func (m chatView) filesHint(fx *filesState) string {
 	t := m.th
 	switch {
+	case fx.grep:
+		return keyHints(t, "type", "text", "enter", "search / open", "↑↓", "pick", "esc", "back")
 	case fx.jump:
 		return keyHints(t, "type", "filter", "↑↓", "pick", "enter", "open", "esc", "back")
 	case fx.finding:
@@ -606,7 +747,7 @@ func (m chatView) filesHint(fx *filesState) string {
 	case fx.inFile && len(fx.tabs) > 0:
 		return keyHints(t, "j/k", "scroll", "g/G", "top/end", "/ n", "search", "d", "diff", "{ }", "tabs", "x", "close tab", "tab", "tree", "esc", "close")
 	}
-	return keyHints(t, "j/k", "move", "enter", "open", "d", "diff", "tab", "file", "{ }", "tabs", "ctrl+p", "jump", "r", "reload", "esc", "close")
+	return keyHints(t, "j/k", "move", "enter", "open", "d", "diff", "tab", "file", "{ }", "tabs", "ctrl+p", "jump", "ctrl+f", "search", "r", "reload", "esc", "close")
 }
 
 func (m chatView) filesTree(fx *filesState, w, h int) []string {
@@ -665,6 +806,9 @@ func (m chatView) filesTree(fx *filesState, w, h int) []string {
 func (m chatView) filesPane(fx *filesState, w, h int) []string {
 	t := m.th
 	out := make([]string, h)
+	if fx.grep {
+		return m.grepPane(fx, w, h)
+	}
 	if fx.jump {
 		out[0] = " " + t.Fg(t.Accent).Render("›") + " " + t.Fg(t.Strong).Render(fx.query) + t.Fg(t.Muted).Render("▏")
 		for i, p := range fx.hits {
@@ -708,26 +852,11 @@ func (m chatView) filesPane(fx *filesState, w, h int) []string {
 		}
 		if tb.split {
 			rows := splitDiff(tb.diff[tb.diffTop:])
-			half := (w - 3) / 2
-			side := func(l string, add bool) string {
-				c := t.Text
-				switch {
-				case strings.HasPrefix(l, "+++"), strings.HasPrefix(l, "---"), strings.HasPrefix(l, "diff "), strings.HasPrefix(l, "index "):
-					c = t.Muted
-				case strings.HasPrefix(l, "@@"):
-					c = t.Info
-				case add && strings.HasPrefix(l, "+"):
-					c = t.Ok
-				case !add && strings.HasPrefix(l, "-"):
-					c = t.Err
-				}
-				return fill(on(t.Raised), half, " "+t.Fg(c).Render(ansi.Truncate(strings.ReplaceAll(l, "\t", "    "), half-1, "…")))
-			}
 			for i := range body {
 				if i >= len(rows) {
 					break
 				}
-				body[i] = side(rows[i][0], false) + t.Fg(t.Border).Render("│") + side(rows[i][1], true)
+				body[i] = m.splitLine(rows[i], w)
 			}
 			return out
 		}
@@ -736,19 +865,7 @@ func (m chatView) filesPane(fx *filesState, w, h int) []string {
 			if j >= len(tb.diff) {
 				break
 			}
-			l := ansi.Truncate(strings.ReplaceAll(tb.diff[j], "\t", "    "), w-1, "…")
-			c := t.Text
-			switch {
-			case strings.HasPrefix(l, "+++"), strings.HasPrefix(l, "---"), strings.HasPrefix(l, "diff "), strings.HasPrefix(l, "index "):
-				c = t.Muted
-			case strings.HasPrefix(l, "+"):
-				c = t.Ok
-			case strings.HasPrefix(l, "-"):
-				c = t.Err
-			case strings.HasPrefix(l, "@@"):
-				c = t.Info
-			}
-			body[i] = " " + t.Fg(c).Render(l)
+			body[i] = m.diffLine(tb.diff[j], w)
 		}
 		return out
 	}
@@ -782,6 +899,55 @@ func (m chatView) filesPane(fx *filesState, w, h int) []string {
 			b.WriteString(t.Fg(t.Text).Render(strings.ReplaceAll(win.Lines[k], "\t", "    ")))
 		}
 		body[i] = num + ansi.Truncate(b.String(), w-gw-3, "…")
+	}
+	return out
+}
+
+// grepPane is ctrl+f in /files: the search box and the matching lines, path:line first.
+func (m chatView) grepPane(fx *filesState, w, h int) []string {
+	t := m.th
+	out := make([]string, h)
+	out[0] = " " + t.Fg(t.Accent).Render("⌕") + " " + t.Fg(t.Strong).Render(fx.gq) + t.Fg(t.Muted).Render("▏")
+	if fx.gran == "" || fx.gran != fx.gq {
+		out[2] = "   " + t.Fg(t.Muted).Render("enter searches every file of the folder (sensitive files are left out)")
+		return out
+	}
+	foot := ""
+	switch {
+	case fx.gtrunc:
+		foot = "only the first " + strconv.Itoa(len(fx.ghits)) + " matches"
+	case len(fx.ghits) > 0:
+		foot = strconv.Itoa(len(fx.ghits)) + " match" + map[bool]string{true: "es"}[len(fx.ghits) != 1]
+	}
+	if fx.ghidden > 0 {
+		foot = strings.TrimPrefix(foot+" · ", " · ") + strconv.Itoa(fx.ghidden) + " sensitive file" + plural(fx.ghidden) + " hidden"
+	}
+	if foot != "" {
+		out[1] = "   " + t.Fg(t.Muted).Render(foot)
+	}
+	if len(fx.ghits) == 0 {
+		out[2] = "   " + t.Fg(t.Muted).Render("no matching lines")
+		return out
+	}
+	room := h - 2
+	top := 0
+	if fx.gsel >= room {
+		top = fx.gsel - room + 1
+	}
+	for i := range room {
+		j := top + i
+		if j >= len(fx.ghits) {
+			break
+		}
+		hit := fx.ghits[j]
+		where := hit.Path + ":" + strconv.Itoa(hit.Line)
+		l := t.Fg(t.Info).Render(where) + "  " + t.Fg(t.Text).Render(strings.TrimSpace(strings.ReplaceAll(hit.Text, "\t", " ")))
+		l = ansi.Truncate(l, w-4, "…")
+		if j == fx.gsel {
+			out[i+2] = fill(on(t.Focus), w, " "+t.Fg(t.Accent).Render("›")+" "+l)
+		} else {
+			out[i+2] = "   " + l
+		}
 	}
 	return out
 }

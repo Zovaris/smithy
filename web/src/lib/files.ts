@@ -1,3 +1,4 @@
+import type { FileSearch } from "./api.gen";
 import { getJSON } from "./client";
 
 // The read-only file explorer's data: one tree level per request, files as windows of lines with
@@ -16,6 +17,9 @@ export const listDir = (id: string, path: string) => getJSON<{ entries: Entry[] 
 export const readChunk = (id: string, path: string, chunk: number) => getJSON<Win>(base(id) + "/file?" + q({ path, offset: chunk * CHUNK, limit: CHUNK, hl: 1 }));
 export const marks = (id: string) => getJSON<{ marks: Record<string, string> }>(base(id) + "/files/marks").then((r) => r.marks ?? {});
 export const diff = (id: string, path: string) => getJSON<{ diff: string; notice?: string }>(base(id) + "/files/diff?" + q({ path })).then((r) => r.notice || r.diff);
+// search is the lines holding query across the folder (the daemon's bundled ripgrep), sensitive
+// files left out.
+export const search = (id: string, query: string) => getJSON<FileSearch>(base(id) + "/files/search?" + q({ q: query }));
 export const find = (id: string, query: string) => getJSON<{ paths: string[] }>(base(id) + "/files/find?" + q({ q: query })).then((r) => r.paths);
 
 const join = (dir: string, name: string) => (dir ? dir + "/" + name : name);

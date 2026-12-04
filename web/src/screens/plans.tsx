@@ -8,6 +8,8 @@ import { Md } from "../components/md";
 import { Empty } from "../components/empty";
 import { Skeleton } from "../components/skeleton";
 import { go } from "../lib/router";
+import { openPR, prSession } from "../lib/jump";
+import { live } from "../lib/live";
 import { ago, fieldOf, fileHref, fileOf, fileParts, loadPlan, loadPlanFile, loadPlans, planHref, plansAt, PLANS_HREF, prLabel, statusOf, type At, type Plan, type PlanFile, type PlanInfo, type PlanList, type TaskCard } from "../lib/plans";
 import "./plans.css";
 
@@ -51,7 +53,14 @@ function Status({ t }: { t: Pick<TaskCard, "status" | "blocked"> }) {
 
 function PR({ t }: { t: TaskCard }) {
   if (!t.pr) return <span class="t3">-</span>;
-  return t.pr_url ? <a href={t.pr_url} target="_blank" rel="noopener noreferrer">{prLabel(t.pr)}</a> : <span>{t.pr}</span>;
+  const u = t.pr_url;
+  if (!u) return <span>{t.pr}</span>;
+  // The session working on the PR opens it in /pr; otherwise the link goes to GitHub.
+  const open = (e: MouseEvent) => {
+    const id = prSession(live().store.changes, u);
+    if (id && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) { e.preventDefault(); openPR(id); }
+  };
+  return <a href={u} target="_blank" rel="noopener noreferrer" onClick={open}>{prLabel(t.pr)}</a>;
 }
 
 type LR = Record<string, unknown> & { id: string; p: PlanInfo };

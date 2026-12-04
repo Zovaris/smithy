@@ -56,6 +56,22 @@ type FileFind struct {
 	Paths []string `json:"paths"`
 }
 
+// FileHit is one line matching a folder search.
+type FileHit struct {
+	Path string `json:"path"`
+	Line int    `json:"line"`
+	Text string `json:"text"`
+}
+
+// FileSearch is GET /v1/sessions/{id}/files/search?q=: the lines holding q across the session
+// folder (case-insensitive unless q has a capital), sensitive files left out (Hidden counts them).
+type FileSearch struct {
+	Hits      []FileHit `json:"hits"`
+	Truncated bool      `json:"truncated,omitempty"`
+	Hidden    int       `json:"hidden,omitempty"`
+	Engine    string    `json:"engine,omitempty"`
+}
+
 func filesPath(session, sub string, q url.Values) string {
 	return "/v1/sessions/" + url.PathEscape(session) + "/" + sub + "?" + q.Encode()
 }
@@ -96,5 +112,12 @@ func (c *Client) FileDiff(ctx context.Context, session, p string) (FileDiff, err
 func (c *Client) FindFiles(ctx context.Context, session, q string) (FileFind, error) {
 	var out FileFind
 	err := c.call(ctx, "GET", filesPath(session, "files/find", url.Values{"q": {q}}), nil, &out)
+	return out, err
+}
+
+// SearchFiles is GET /v1/sessions/{id}/files/search: the lines holding q in the session folder.
+func (c *Client) SearchFiles(ctx context.Context, session, q string) (FileSearch, error) {
+	var out FileSearch
+	err := c.call(ctx, "GET", filesPath(session, "files/search", url.Values{"q": {q}}), nil, &out)
 	return out, err
 }

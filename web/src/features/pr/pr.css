@@ -1,0 +1,34 @@
+/* /pr reuses the explorer's dialog, tree and diff colors (explorer.css); these are its own parts. */
+.pr-dialog .sph-dialog__content { flex-direction: column; gap: 8px; }
+.pr-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.pr-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.pr-state { font-family: var(--sph-font-mono); font-size: 12px; padding: 1px 6px; border: 1px solid var(--t-line); }
+.pr-state.s-open { color: var(--t-ok); border-color: var(--t-ok); }
+.pr-state.s-merged { color: var(--t-primary); border-color: var(--t-primary); }
+.pr-state.s-closed { color: var(--t-fail); border-color: var(--t-fail); }
+.pr-state.s-draft { color: var(--t-text-3); }
+.pr-find { height: var(--control-h); width: 200px; border: 1px solid var(--t-line); background: var(--t-card); color: var(--t-text); padding: 0 8px; box-sizing: border-box; font-size: 12px; }
+.pr-head { margin: 0; padding: 10px 8px 4px; font-size: 11px; font-weight: 600; color: var(--t-text-3); text-transform: none; }
+.pr-check { text-decoration: none; padding-left: 8px; }
+.pr-glyph { width: 14px; flex: none; text-align: center; }
+.c-pass .pr-glyph { color: var(--t-ok); }
+.c-fail .pr-glyph { color: var(--t-fail); }
+.c-pending .pr-glyph { color: var(--t-wait); }
+.c-skip .pr-glyph { color: var(--t-text-3); }
+.pr-file { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; background: var(--t-raised); border-top: 1px solid var(--t-line); border-bottom: 1px solid var(--t-line); position: sticky; top: 0; }
+.pr-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t-text); font-weight: 600; }
+.pr-stat { font-size: 12px; }
+.pr-row { display: grid; grid-template-columns: 5ch 5ch 1fr; line-height: 20px; }
+.pr-pair { grid-template-columns: 5ch 1fr 5ch 1fr; }
+.pr-pair > .fx-dline { overflow: hidden; text-overflow: ellipsis; }
+.pr-ln { text-align: right; padding-right: 6px; color: var(--t-text-3); text-decoration: none; user-select: none; font-size: 12px; }
+.pr-ln:hover { color: var(--t-ember); text-decoration: underline; }
+.pr-indent { padding-left: calc(10ch + 12px); }
+.pr .on { box-shadow: inset 2px 0 var(--t-ember); background-color: color-mix(in srgb, var(--t-ember) 6%, transparent); }
+.pr .fx-row.on { background: var(--t-raised); }
+.pr-trow { padding: 4px 12px 4px calc(10ch + 12px); }
+.pr-thread { border-left: 2px solid var(--t-wait); background: var(--t-card); padding: 4px 10px; font-family: var(--sph-font-sans, inherit); font-size: 13px; }
+.pr-thread.resolved, .pr-thread.outdated { border-left-color: var(--t-line-strong); }
+.pr-thread summary { cursor: pointer; color: var(--t-text-2); }
+.pr-comment { margin-top: 6px; }
+.pr-comment p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--t-text); }
