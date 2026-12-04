@@ -65,7 +65,7 @@ export default function PRViewer({ id, dir, at: back, sha, back: from, onClose }
       const k = nv.base_sha + nv.head + commit + nv.files.length;
       if (k !== key.current) { key.current = k; diffs.current = {}; asked.current = new Set(); }
       setErr(""); setV(nv); setTick((n) => n + 1);
-      if (!picked.current && needsPick(nv, number)) openPick();
+      if (!sha && !picked.current && needsPick(nv, number)) openPick();
     }, (e) => setErr(String((e as Error).message ?? e)));
   useEffect(() => { load(); }, [id, commit, checked, number]);
   // openPick shows the repo's PRs over the diff; choosing one reviews it (fetched read-only).
