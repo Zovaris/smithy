@@ -59,6 +59,9 @@ func home(t *testing.T) string {
 	t.Setenv("SMITHY_HOME", h)
 	t.Setenv("SMITHY_CONFIG", filepath.Join(h, "config.json"))
 	t.Chdir(t.TempDir())
+	if err := SetEnabled(true); err != nil {
+		t.Fatal(err)
+	}
 	return h
 }
 

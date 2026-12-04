@@ -17,8 +17,8 @@ import (
 // them with api.ErrNotFound and the chat falls back to /v1/tend and the tend.daemon setting.
 type servicesAPI interface {
 	Services(ctx context.Context) (api.Services, error)
-	SetAuto(ctx context.Context, on bool) error
-	SetTend(ctx context.Context, mode string) error
+	SetAuto(ctx context.Context, on bool) (api.ServiceAuto, error)
+	SetTend(ctx context.Context, mode string) (api.ServiceTend, error)
 }
 
 // servicesMsg is a fresh read of the daemon's auto and tend state.
@@ -52,7 +52,7 @@ func (m chatView) loadServices() tea.Cmd {
 // putTend sets the tend mode live through PUT /v1/tend, else through the tend.daemon setting.
 func putTend(ctx context.Context, cfg settingsAPI, mode string) error {
 	if sa, ok := cfg.(servicesAPI); ok {
-		if err := sa.SetTend(ctx, mode); !errors.Is(err, api.ErrNotFound) {
+		if _, err := sa.SetTend(ctx, mode); !errors.Is(err, api.ErrNotFound) {
 			return err
 		}
 	}
@@ -67,13 +67,18 @@ func (m chatView) setAuto(on bool) (chatView, tea.Cmd) {
 		return m, nil
 	}
 	m.autoOn = on
+	for j := range m.palSet {
+		if m.palSet[j].Key == "auto.enabled" {
+			m.palSet[j].Value = map[bool]string{true: "true", false: "false"}[on]
+		}
+	}
 	v := m.autoWord()
 	m.status("auto " + v)
 	reload := m.loadServices()
 	return m, func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
-		if err := sa.SetAuto(ctx, on); err != nil {
+		if _, err := sa.SetAuto(ctx, on); err != nil {
 			return sessionErrMsg{what: "switching auto " + v, err: err}
 		}
 		return reload()
@@ -131,46 +136,48 @@ func gainedPR(prev *api.SessionLinks, l api.SessionLinks) bool {
 	return false
 }
 
-// maybeOfferTend raises the tend offer when a session gained a PR while tend is off, once per
-// chat, and never after a no (tend.offer false).
+// maybeOfferTend raises the tend offer when a session gained a PR while tend is off: once per
+// chat, and never once tend.offered is true (the TUI or the web had an answer).
 func (m *chatView) maybeOfferTend(gained bool) {
 	if !gained || m.tendOffer || m.tendOffered || m.tendMode != "off" {
 		return
 	}
 	for _, r := range m.palSet {
-		if r.Key == "tend.offer" && cmp.Or(r.Value, r.Default) == "false" {
+		if r.Key == "tend.offered" && cmp.Or(r.Value, r.Default) == "true" {
 			return
 		}
 	}
 	m.tendOffer, m.tendOffered = true, true
 }
 
-// answerOffer takes y or n to the tend offer: yes sets tend to fix, no remembers it in the user
-// settings so the offer never comes back.
+// answerOffer takes y or n to the tend offer: yes sets tend to fix; either answer sets
+// tend.offered in the user settings so neither front end offers it again.
 func (m chatView) answerOffer(yes bool) (chatView, tea.Cmd) {
 	m.tendOffer = false
 	m.input.SetValue("")
-	if yes {
-		return m.setTend("fix")
-	}
 	for j := range m.palSet {
-		if m.palSet[j].Key == "tend.offer" {
-			m.palSet[j].Value = "false"
+		if m.palSet[j].Key == "tend.offered" {
+			m.palSet[j].Value = "true"
 		}
 	}
-	m.status("tend stays off; smithy will not offer it again (tend.offer)")
+	var cmd tea.Cmd
+	if yes {
+		m, cmd = m.setTend("fix")
+	} else {
+		m.status("tend stays off; smithy will not offer it again (tend.offered)")
+	}
 	if m.cfg == nil {
-		return m, nil
+		return m, cmd
 	}
 	cfg := m.cfg
-	return m, func() tea.Msg {
+	return m, tea.Batch(cmd, func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
-		if err := cfg.SetSetting(ctx, "tend.offer", "false"); err != nil {
-			return sessionErrMsg{what: "saving tend.offer", err: err}
+		if err := cfg.SetSetting(ctx, "tend.offered", "true"); err != nil {
+			return sessionErrMsg{what: "saving tend.offered", err: err}
 		}
 		return nil
-	}
+	})
 }
 
 // offerFresh is how old a links event may be to raise the offer: a replayed one is not news.

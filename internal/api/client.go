@@ -768,23 +768,6 @@ func (c *Client) Tend(ctx context.Context) (TendList, error) {
 // ErrNotFound is a route the daemon does not have: an older daemon.
 var ErrNotFound = errors.New("404 Not Found")
 
-// Services is GET /v1/services: the daemon, auto, tend, tailscale and webhooks at a glance.
-func (c *Client) Services(ctx context.Context) (Services, error) {
-	var out Services
-	err := c.call(ctx, "GET", "/v1/services", nil, &out)
-	return out, err
-}
-
-// SetAuto is PUT /v1/auto: auto on or off, live.
-func (c *Client) SetAuto(ctx context.Context, on bool) error {
-	return c.call(ctx, "PUT", "/v1/auto", map[string]bool{"enabled": on}, nil)
-}
-
-// SetTend is PUT /v1/tend: the tend mode (off, watch or fix), live.
-func (c *Client) SetTend(ctx context.Context, mode string) error {
-	return c.call(ctx, "PUT", "/v1/tend", map[string]string{"mode": mode}, nil)
-}
-
 // Usage is GET /v1/usage: the token report for session ("" for none).
 func (c *Client) Usage(ctx context.Context, session string) (events.Report, error) {
 	var out events.Report

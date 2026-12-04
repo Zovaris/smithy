@@ -43,6 +43,9 @@ func (f *fakeServicesDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var b struct{ Value string }
 		_ = json.NewDecoder(r.Body).Decode(&b)
 		f.set[strings.TrimPrefix(r.URL.Path, "/v1/settings/")] = b.Value
+		if r.URL.Path == "/v1/settings/auto.enabled" {
+			f.auto = b.Value == "true"
+		}
 		if r.URL.Path == "/v1/settings/tend.daemon" {
 			f.tend = b.Value
 		}
@@ -94,22 +97,14 @@ func TestConfigSwitchesAutoLive(t *testing.T) {
 	t.Parallel()
 	f := &fakeServicesDaemon{tend: "off"}
 	m := servicesChat(t, f)
-	var row api.SettingRow
-	for _, r := range m.cfgAll() {
-		if r.Key == "auto" {
-			row = r
-		}
-	}
-	if row.Key == "" || rowGroup(row) != "Serve" {
-		t.Fatalf("/config has no auto row on Serve: %+v", row)
-	}
-	n, cmd := m.applySetting(row, "on")
+	row := api.SettingRow{Key: "auto.enabled", Value: "false"}
+	n, cmd := m.applySetting(row, "true")
 	run(n.(chatView), cmd)
 	n, cmd = m.applySetting(api.SettingRow{Key: "tend.daemon", Value: "off"}, "fix")
 	run(n.(chatView), cmd)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if !f.auto || f.tend != "fix" || f.set["tend.daemon"] != "" {
+	if !f.auto || f.tend != "fix" || f.set["tend.daemon"] != "" || f.set["auto.enabled"] != "" {
 		t.Fatalf("want PUTs to /v1/auto and /v1/tend, got auto=%v tend=%q set=%v", f.auto, f.tend, f.set)
 	}
 }
@@ -152,13 +147,13 @@ func TestTendOfferAsksOnceAndRemembersNo(t *testing.T) {
 		t.Fatal("offer still shows after no")
 	}
 	f.mu.Lock()
-	saved := f.set["tend.offer"]
+	saved := f.set["tend.offered"]
 	f.mu.Unlock()
-	if saved != "false" {
+	if saved != "true" {
 		t.Fatalf("no was not remembered: %v", f.set)
 	}
 	m.tendOffered = false
-	m.palSet = []api.SettingRow{{Key: "tend.offer", Value: "false"}}
+	m.palSet = []api.SettingRow{{Key: "tend.offered", Value: "true"}}
 	m.maybeOfferTend(true)
 	if m.tendOffer {
 		t.Fatal("asked again after a no")

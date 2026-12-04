@@ -343,33 +343,6 @@ type PlanFile struct {
 	Body   string      `json:"body"`
 }
 
-// Services is GET /v1/services.
-type Services struct {
-	Daemon struct {
-		PID  int `json:"pid"`
-		Port int `json:"port"`
-	} `json:"daemon"`
-	Auto struct {
-		Enabled   bool     `json:"enabled"`
-		Sources   []string `json:"sources"`
-		MaxPerDay int      `json:"max_per_day"`
-		Hours     string   `json:"hours"`
-		Running   int      `json:"running"`
-	} `json:"auto"`
-	Tend struct {
-		Mode string `json:"mode"`
-		PRs  int    `json:"prs"`
-	} `json:"tend"`
-	Tailscale struct {
-		Serving bool   `json:"serving"`
-		URL     string `json:"url"`
-	} `json:"tailscale"`
-	Webhooks struct {
-		GitHub bool `json:"github"`
-		Linear bool `json:"linear"`
-	} `json:"webhooks"`
-}
-
 // TendList is GET /v1/tend.
 type TendList struct {
 	Mode string   `json:"mode"`

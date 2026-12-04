@@ -370,6 +370,19 @@ type Settings struct {
 	RetryStronger                         bool     // auto.retry_stronger
 }
 
+// Enabled is auto.enabled from the user settings only (a repo must not start launches that spend
+// the user's agent): the switch for auto mode, off by default.
+func Enabled() bool {
+	v, err := config.UserGet("auto.enabled", "false")
+	return err == nil && v == "true"
+}
+
+// SetEnabled writes auto.enabled to the user settings.
+func SetEnabled(on bool) error {
+	_, _, _, err := config.Apply(false, "auto.enabled", strconv.FormatBool(on))
+	return err
+}
+
 // LoadSettings reads the auto.* settings.
 func LoadSettings() (Settings, error) {
 	s := Settings{

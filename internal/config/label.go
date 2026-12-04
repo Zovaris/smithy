@@ -19,8 +19,8 @@ var Curated = []Named{
 	{"ui.theme", "Theme"}, {"chat.transcript", "Transcript"}, {"chat.sidebar", "Sidebar"}, {"ui.agent_tabs", "Show agent tabs"}, {"ui.reduce_motion", "Reduce motion"}, {"ui.splash", "Splash"},
 	{"session.model", "New sessions start with model"}, {"btw.model", "Side questions (/btw) run on"}, {"roles.main", "Main model chain"}, {"roles.cheap", "Cheap model chain"}, {"roles.strong", "Strong model chain"}, {"roles.decisions", "Decisions model chain"}, {"roles.btw", "/btw model chain"},
 	{"agent.effort", "Effort"}, {"agent.code_mode", "Code mode"}, {"agent.timeout", "Turn timeout"}, {"kit.mcp", "smithy MCP server"},
-	{"tend.daemon", "Tend"}, {"tend.watch", "Tend watches"}, {"tend.label", "Tend label"}, {"tend.offer", "Offer tend fix on a new PR"},
-	{"serve", "Serve"}, {"auto", "Auto"}, {"auto.agent", "Serve agent"}, {"auto.max_per_day", "Runs a day"}, {"auto.max_cost_per_day", "Spend a day"}, {"daemon.idle_exit", "Daemon idles out after"},
+	{"tend.daemon", "Tend"}, {"tend.watch", "Tend watches"}, {"tend.label", "Tend label"}, {"tend.offered", "Tend fix offer answered"},
+	{"serve", "Serve"}, {"auto.enabled", "Auto mode on"}, {"auto.agent", "Serve agent"}, {"auto.max_per_day", "Runs a day"}, {"auto.max_cost_per_day", "Spend a day"}, {"daemon.idle_exit", "Daemon idles out after"},
 	{"notify.kinds", "Notify about"}, {"notify.style", "Message style"}, {"notify.telegram.chat", "Telegram chat"},
 }
 
@@ -40,7 +40,7 @@ var labels = map[string]string{
 	"auto.sources": "Serve takes issues from", "auto.mode": "Serve takes which issues", "auto.label": "Label that opts an issue in",
 	"auto.model_prefix": "Label prefix for the model tier", "auto.speed_prefix": "Label prefix for the speed",
 	"auto.retry_stronger": "Retry blocked issues on a stronger model", "auto.hours": "Serve launches only between",
-	"auto.every": "Serve polls each source every (s)", "auto.paused": "Serve paused", "pool.order": "Pool tries harnesses in order",
+	"auto.every": "Serve polls each source every (s)", "auto.enabled": "Auto mode on", "auto.paused": "Serve paused", "pool.order": "Pool tries harnesses in order",
 	"auto.session_hours": "Orchestrator session ends after (h)", "auto.merge": "Auto batches merge",
 	"auto.sandbox": "Unattended workers' sandbox", "auto.sandbox_domains": "Sandbox may also reach",
 	"auto.sandbox_weaker_net": "Sandbox lets Go CLIs verify TLS",

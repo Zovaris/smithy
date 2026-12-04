@@ -20,7 +20,7 @@ func rowGroup(r api.SettingRow) string {
 	switch r.Key {
 	case "chat.transcript", "chat.sidebar":
 		return "Appearance"
-	case "serve", "auto":
+	case "serve":
 		return "Serve"
 	}
 	return cmp.Or(r.Group, config.GroupOf(r.Key))
@@ -152,7 +152,7 @@ func (m chatView) localRows() []api.SettingRow {
 			serve = "off"
 		}
 	}
-	rows := []api.SettingRow{
+	return []api.SettingRow{
 		{Key: "chat.transcript", Value: m.mode.String(), Default: "minimal", Src: "this chat", Kind: "enum", Options: []string{"minimal", "expandable", "verbose"},
 			Meaning: "how much of each turn the transcript shows: minimal folds tools into one line, verbose shows every output (ctrl+o)"},
 		{Key: "chat.sidebar", Value: side, Default: "shown", Src: "this chat", Kind: "enum", Options: []string{"shown", "hidden"},
@@ -160,11 +160,6 @@ func (m chatView) localRows() []api.SettingRow {
 		{Key: "serve", Value: serve, Default: "on", Src: "auto.paused", Kind: "enum", Options: []string{"on", "off"},
 			Meaning: "serve mode: on launches sessions for labeled issues, off launches nothing new (/serve)"},
 	}
-	if m.autoKnown {
-		rows = append(rows, api.SettingRow{Key: "auto", Value: m.autoWord(), Default: "off", Src: "/v1/auto",
-			Kind: "enum", Options: []string{"on", "off"}, Meaning: "auto: on lets the daemon start work from its sources (auto.sources) by itself; switches live (u on home)"})
-	}
-	return rows
 }
 
 // openConfig is /config: the settings modal, filtered by arg when given.
@@ -313,9 +308,11 @@ func (m chatView) applySetting(r api.SettingRow, v string) (tea.Model, tea.Cmd) 
 		m.ver++
 		*m.at = anchor{}
 		return m, nil
-	case "auto":
-		n, cmd := m.setAuto(v == "on")
-		return n, cmd
+	case "auto.enabled":
+		if m.autoKnown {
+			n, cmd := m.setAuto(v == "true")
+			return n, cmd
+		}
 	case "tend.daemon":
 		m.tendMode = v
 	case "serve":

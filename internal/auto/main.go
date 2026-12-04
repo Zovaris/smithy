@@ -14,8 +14,10 @@ import (
 )
 
 // Usage is the text for `smithy auto --help`.
-const Usage = `usage: smithy auto poll [--source <s>] | take [--max <n>] | report <source:id> <state> [--pr <url>] | status [--json] | serve [--agent <cli>] [--once] [--max-hours <n>]
+const Usage = `usage: smithy auto on | off | poll [--source <s>] | take [--max <n>] | report <source:id> <state> [--pr <url>] | status [--json] | serve [--agent <cli>] [--once] [--max-hours <n>]
 Autonomous intake (settings auto.*; state in ~/.smithy/auto/state.json).
+  on, off turns auto mode on or off (auto.enabled, user settings; default off): the daemon polls and
+          launches only while it is on, from its next tick; auto.paused holds launches while on
   poll    polls each source in auto.sources once and queues new qualified issues, one line each:
           auto <source> <id> queued <model|-> <speed|-> <url>
   take    moves the issues the daily cap (auto.max_per_day) and window (auto.hours) allow into a
@@ -41,6 +43,14 @@ func Main(args []string) int {
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, Usage)
 		return 2
+	}
+	if (args[0] == "on" || args[0] == "off") && len(args) == 1 {
+		if err := SetEnabled(args[0] == "on"); err != nil {
+			fmt.Fprintln(os.Stderr, "smithy auto:", errText(err))
+			return 1
+		}
+		fmt.Println("auto", args[0])
+		return 0
 	}
 	s, err := LoadSettings()
 	if err != nil {
