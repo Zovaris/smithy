@@ -54,5 +54,14 @@ func themed(raw string) (ansi.StyleConfig, error) {
 	set(&s.Item.Color, p.Muted)
 	set(&s.Enumeration.Color, p.Muted)
 	set(&s.HorizontalRule.Color, p.Rule)
+	set(&s.Table.Color, p.Text)
+	if s.CodeBlock.Chroma != nil {
+		ch := *s.CodeBlock.Chroma
+		set(&ch.Text.Color, p.Text)
+		set(&ch.Name.Color, p.Text)
+		set(&ch.Comment.Color, p.Muted)
+		set(&ch.Background.BackgroundColor, p.CodeBg)
+		s.CodeBlock.Chroma = &ch
+	}
 	return s, nil
 }

@@ -28,7 +28,7 @@ func TestRendersLikeGlamour(t *testing.T) {
 }
 
 func TestThemeColorsTheOutput(t *testing.T) {
-	src := "# Plan\n\n## Steps\n\nSome **bold** and `code` and a [link](http://x.example).\n"
+	src := "# Plan\n\n## Steps\n\nSome **bold** and `code` and a [link](http://x.example).\n\n```sh\nsmithy warden status\n```\n"
 	for _, dark := range []string{"true", "false"} {
 		theme := `{"dark":` + dark + `,"accent":"#F2762E","text":"#B4C0CE","strong":"#E6EDF5","muted":"#8593A6","info":"#6CB6FF","on_accent":"#0E1116","code_bg":"#1A212B","rule":"#2C3746"}`
 		var out, errb bytes.Buffer
@@ -36,7 +36,7 @@ func TestThemeColorsTheOutput(t *testing.T) {
 			t.Fatalf("exit %d %s", c, errb.String())
 		}
 		s := out.String()
-		for _, want := range []string{"38;2;242;118;46", "48;2;242;118;46", "38;2;180;192;206", "38;2;108;182;255", "48;2;26;33;43"} {
+		for _, want := range []string{"38;2;242;118;46", "48;2;242;118;46", "38;2;180;192;206", "38;2;108;182;255", "48;2;26;33;43", "38;2;180;192;206msmithy"} {
 			if !strings.Contains(s, want) {
 				t.Fatalf("dark=%s: missing %s in %q", dark, want, s)
 			}

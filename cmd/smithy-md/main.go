@@ -51,11 +51,11 @@ func run(args []string, in io.Reader, out, errw io.Writer) int {
 		fmt.Fprintln(errw, "smithy-md: can't read stdin (or it is over 8 MB)")
 		return 1
 	}
-	opt := glamour.WithStandardStyle(*style)
+	opts := []glamour.TermRendererOption{glamour.WithStandardStyle(*style), glamour.WithWordWrap(*width)}
 	if *theme != "" && *style != "ascii" {
-		opt = glamour.WithStyles(sc)
+		opts = append(opts, glamour.WithStyles(sc), glamour.WithChromaFormatter("terminal16m"))
 	}
-	r, err := glamour.NewTermRenderer(opt, glamour.WithWordWrap(*width))
+	r, err := glamour.NewTermRenderer(opts...)
 	if err != nil {
 		fmt.Fprintln(errw, "smithy-md:", err)
 		return 1
