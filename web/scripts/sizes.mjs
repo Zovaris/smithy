@@ -124,6 +124,21 @@ try {
     await page.locator(".btw").first().waitFor({ timeout: 10000 });
     await measure(page, `btw@${w}`);
     await page.reload({ waitUntil: "domcontentloaded" });
+    // The session tools: /files (and its folder search) and /pr, each a dialog over the session.
+    for (const [cmd, wait, name] of [["/files", ".fx-tree", "files"], ["/pr", ".pr-bar", "pr"]]) {
+      await page.locator("textarea").first().waitFor({ timeout: 20000 });
+      await page.locator("textarea").first().fill(cmd);
+      await page.locator("textarea").first().press("Enter");
+      await page.locator(wait).first().waitFor({ timeout: 10000 }).catch(() => failures.push(`${name}@${w}: never showed ${wait}`));
+      await measure(page, `${name}@${w}`);
+      if (name === "files") {
+        await page.keyboard.press("Control+Shift+F");
+        await page.locator(".fx-jump input").first().fill("smithy");
+        await measure(page, `files-search@${w}`);
+      }
+      await page.reload({ waitUntil: "domcontentloaded" });
+    }
+    await page.reload({ waitUntil: "domcontentloaded" });
 
     for (const [hash, wait] of [["#/sessions", ".sess-page"], ["#/decisions", "main .page"], ["#/board", "main .page"], ["#/usage", "main .page"], ["#/bench", "main .page"],
       ["#/automations/workflows", "main .page"], ["#/automations/cron", "main .page"], ["#/memory", "main .page"]]) {
