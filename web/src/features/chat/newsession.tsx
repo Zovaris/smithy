@@ -31,6 +31,7 @@ import { choice, defaultsLine, isDefault, type Ready, type Setup } from "../../l
 import { Spend } from "../../components/spend";
 import { agentName, ago, type Sess } from "../../lib/store";
 import { Skeleton } from "../../components/skeleton";
+import "./newsession.css";
 
 const STARTERS: Record<string, string> = {
   smelt: "Fix the failing CI on this branch",
