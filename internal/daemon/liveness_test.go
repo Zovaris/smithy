@@ -74,13 +74,15 @@ func TestSearchFilesStopsAHangingRg(t *testing.T) {
 // stats) with hanging helpers and with requests the client gives up on, then checks the daemon
 // is back to the goroutines it had before.
 func TestViewEndpointsLeakNoGoroutines(t *testing.T) {
+	// Set the globals before the server starts: cleanups run last-in first-out, so the restore
+	// runs only after the server has closed and its abandoned handlers have returned.
+	oldMD, oldSearch := mdrender.Timeout, searchTimeout
+	mdrender.Timeout, searchTimeout = 200*time.Millisecond, 300*time.Millisecond
+	t.Cleanup(func() { mdrender.Timeout, searchTimeout = oldMD, oldSearch })
 	u, id, _, sv := prTest(t, func(d, branch, known string) (*PRInfo, error) { return &PRInfo{Number: 1}, nil })
 	sv.Changes.ReviewWait = 100 * time.Millisecond
 	t.Setenv("SMITHY_RG", hangingTool(t, "rg"))
 	t.Setenv("SMITHY_MD", hangingTool(t, "smithy-md"))
-	oldMD, oldSearch := mdrender.Timeout, searchTimeout
-	mdrender.Timeout, searchTimeout = 200*time.Millisecond, 300*time.Millisecond
-	t.Cleanup(func() { mdrender.Timeout, searchTimeout = oldMD, oldSearch })
 	s := "/v1/sessions/" + id
 	paths := []string{s + "/files", s + "/file?path=a.go&hl=1", s + "/files/marks", s + "/files/diff?path=a.go",
 		s + "/files/find?q=a", s + "/files/search?q=B", s + "/pr", s + "/pr/diff?page=0", "/v1/plans", "/v1/stats"}
