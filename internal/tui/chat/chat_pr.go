@@ -46,6 +46,7 @@ type prState struct {
 	find     string
 	search   string
 	note     string
+	back     chatOverlay // where esc goes back to (/plans opened it)
 }
 
 type prRowKind int
@@ -103,19 +104,24 @@ func (m chatView) openPR() (tea.Model, tea.Cmd) {
 		m.prv = &prState{session: m.current, diffs: map[int]*api.PRFileDiff{}, asked: map[int]bool{}}
 	}
 	m.overlay = overlayPR
-	m.prv.loading = true
+	m.prv.loading, m.prv.back = true, overlayNone
 	return m, prFetch(a, m.current, m.prv.commit, false)
 }
 
 // openPRByURL is the jump into /pr from a PR link (a plan's task): the session whose branch
-// has that PR opens on it; with none, the PR opens in the browser.
-func (m chatView) openPRByURL(u string) (tea.Model, tea.Cmd) {
+// has that PR opens on it, and esc goes back to back; with none, the PR opens in the browser.
+func (m chatView) openPRByURL(u string, back chatOverlay) (tea.Model, tea.Cmd) {
 	for _, s := range m.sessions {
 		if s.changes != nil && s.changes.PR != nil && s.changes.PR.URL == u {
 			if s.id != m.current {
 				m.open(s.id)
 			}
-			return m.openPR()
+			n, cmd := m.openPR()
+			if v := n.(chatView); v.prv != nil {
+				v.prv.back = back
+				return v, cmd
+			}
+			return n, cmd
 		}
 	}
 	m.system("no open session works on " + u + "; opening it in the browser")
@@ -478,7 +484,7 @@ func (m chatView) prKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			p.list = false
 			return m, nil
 		}
-		m.overlay = overlayNone
+		m.overlay, p.back = p.back, overlayNone
 		return m, nil
 	case "tab":
 		p.list = !p.list

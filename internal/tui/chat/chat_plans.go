@@ -207,7 +207,8 @@ func (m chatView) plansKey(msg tea.KeyPressMsg) (chatView, tea.Cmd) {
 		case "end", "G":
 			p.scroll = max(len(p.lines)-page, 0)
 		case "o":
-			return m.planOpenPR()
+			n, c := m.planOpenPR()
+			return n.(chatView), c
 		}
 	case p.plan != nil:
 		n := len(p.plan.Tasks) + 1
@@ -229,7 +230,8 @@ func (m chatView) plansKey(msg tea.KeyPressMsg) (chatView, tea.Cmd) {
 			p.seq++
 			return m, m.loadPlanFile(p.plan.Info.Repo, p.plan.Info.Name, file)
 		case "o":
-			return m.planOpenPR()
+			n, c := m.planOpenPR()
+			return n.(chatView), c
 		case "r":
 			p.seq++
 			return m, m.loadPlan(p.plan.Info.Repo, p.plan.Info.Name)
@@ -262,8 +264,9 @@ func (m chatView) plansKey(msg tea.KeyPressMsg) (chatView, tea.Cmd) {
 	return m, nil
 }
 
-// planOpenPR opens the PR of the selected task, or of the open task file.
-func (m chatView) planOpenPR() (chatView, tea.Cmd) {
+// planOpenPR opens the PR of the selected task, or of the open task file: in /pr when a session
+// works on it (esc comes back here), else in the browser.
+func (m chatView) planOpenPR() (tea.Model, tea.Cmd) {
 	p := m.plans
 	if p.plan == nil {
 		return m, nil
@@ -277,12 +280,7 @@ func (m chatView) planOpenPR() (chatView, tea.Cmd) {
 	if u == "" {
 		return m, nil
 	}
-	return m, func() tea.Msg {
-		if err := kit.OpenURL(u); err != nil {
-			return sessionErrMsg{what: "open " + u, err: err}
-		}
-		return nil
-	}
+	return m.openPRByURL(u, overlayPlans)
 }
 
 var prPull = regexp.MustCompile(`/pull/(\d+)/?$`)

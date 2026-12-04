@@ -206,7 +206,7 @@ func TestOpenPRByURLAndPolling(t *testing.T) {
 	f := &fakePR{}
 	m.cfg = f
 	m.sessions[0].changes = &api.SessionChanges{PR: &api.ChangePR{URL: "https://github.com/o/r/pull/4"}}
-	n, cmd := m.openPRByURL("https://github.com/o/r/pull/4")
+	n, cmd := m.openPRByURL("https://github.com/o/r/pull/4", overlayPlans)
 	m = run(n.(chatView), cmd)
 	if m.overlay != overlayPR || m.prv == nil || m.prv.view == nil {
 		t.Fatalf("a PR link opens its session's /pr: %v", m.overlay)
@@ -216,5 +216,17 @@ func TestOpenPRByURLAndPolling(t *testing.T) {
 	m = cpress(m, ckey("j"))
 	if len(f.refresh) != calls+1 {
 		t.Fatalf("the session's changes read the view again: %d -> %d", calls, len(f.refresh))
+	}
+	if m = cpress(m, ckey("esc")); m.overlay != overlayPlans {
+		t.Fatalf("esc goes back to /plans: %v", m.overlay)
+	}
+	var opened []string
+	m.opener = func(u string) error { opened = append(opened, u); return nil }
+	n, cmd = m.openPRByURL("https://github.com/o/r/pull/99", overlayPlans)
+	if cmd != nil {
+		cmd()
+	}
+	if len(opened) != 1 || n.(chatView).overlay == overlayPR {
+		t.Fatalf("a PR no session works on opens in the browser: %v", opened)
 	}
 }
