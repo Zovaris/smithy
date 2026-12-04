@@ -44,7 +44,7 @@ var labels = map[string]string{
 	"auto.session_hours": "Orchestrator session ends after (h)", "auto.merge": "Auto batches merge",
 	"auto.sandbox": "Unattended workers' sandbox", "auto.sandbox_domains": "Sandbox may also reach",
 	"auto.sandbox_weaker_net": "Sandbox lets Go CLIs verify TLS",
-	"daemon.port":             "Daemon port on this machine", "daemon.socket": "Daemon Unix socket", "daemon.listen": "Daemon Tailscale address",
+	"daemon.port":             "Daemon port on this machine", "daemon.socket": "Daemon Unix socket", "files.show_secrets": "File explorer shows secret files", "daemon.listen": "Daemon Tailscale address",
 	"webhooks.github_forward": "Forward GitHub webhooks for", "webhooks.github_events": "GitHub webhook events", "daemon.allow": "Tailscale logins allowed",
 	"roles.main": "New sessions run on (role chain)", "roles.cheap": "Cheap workers run on (role chain)", "roles.strong": "Strong workers run on (role chain)",
 	"roles.decisions": "Decisions are settled by (role chain)", "roles.btw": "Side questions run on (role chain)",

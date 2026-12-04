@@ -32,6 +32,7 @@ type FileWindow struct {
 	Spans  [][][2]string `json:"spans,omitempty"`
 	Binary bool          `json:"binary,omitempty"`
 	TooBig bool          `json:"too_big,omitempty"`
+	Hidden bool          `json:"hidden,omitempty"`
 	Notice string        `json:"notice,omitempty"`
 }
 
@@ -46,6 +47,8 @@ type FileDiff struct {
 	Path      string `json:"path"`
 	Diff      string `json:"diff"`
 	Truncated bool   `json:"truncated,omitempty"`
+	Hidden    bool   `json:"hidden,omitempty"`
+	Notice    string `json:"notice,omitempty"`
 }
 
 // FileFind is GET /v1/sessions/{id}/files/find?q=: the best fuzzy path matches.

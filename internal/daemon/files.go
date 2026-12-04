@@ -18,7 +18,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/mdrender"
+	"github.com/Zovaris/smithy/internal/proof"
 )
 
 // The file explorer reads a session's folder and never writes it: every route is a GET, files
@@ -100,6 +102,38 @@ func pathErr(w http.ResponseWriter, err error) {
 		return
 	}
 	writeJSON(w, 400, map[string]string{"error": errBadPath.Error()})
+}
+
+// hiddenNotice replaces a sensitive file's content and diff unless files.show_secrets is true.
+const hiddenNotice = "This file may hold secrets, so its content is hidden. Set files.show_secrets to true (Settings) to show it."
+
+// secretScan is how much of a file the secret scanner reads to decide it is sensitive.
+const secretScan = 1 << 20
+
+func showSecrets() bool { return config.Get("files.show_secrets", "false") == "true" }
+
+// sensitiveName reports whether a file's name marks it as holding secrets: .env*, *.pem, *.key,
+// id_* (ssh keys), and credential files.
+func sensitiveName(p string) bool {
+	b := strings.ToLower(path.Base(filepath.ToSlash(p)))
+	switch b {
+	case "credentials", "credentials.json", ".netrc", "_netrc", ".git-credentials", ".npmrc", ".pypirc", ".htpasswd", "auth.json", "daemon.token":
+		return true
+	}
+	if strings.HasPrefix(b, ".env") || strings.HasPrefix(b, "id_") {
+		return true
+	}
+	switch path.Ext(b) {
+	case ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore":
+		return true
+	}
+	return false
+}
+
+// sensitive reports whether rel (opened as f) should be hidden: by name, or when the secret
+// scanner flags its first MB.
+func sensitive(rel string, head []byte) bool {
+	return sensitiveName(rel) || proof.Secret(string(head)) != ""
 }
 
 func (sv *Server) listFiles(w http.ResponseWriter, r *http.Request) {
@@ -192,7 +226,20 @@ func (sv *Server) readFile(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, out)
 		return
 	}
+	if !showSecrets() {
+		head, _ := br.Peek(secretScan)
+		if sensitive(rel, head) {
+			out.Hidden, out.Notice = true, hiddenNotice
+			writeJSON(w, 200, out)
+			return
+		}
+	}
 	out.Lines, out.Total = window(br, offset, limit)
+	if !showSecrets() && proof.Secret(strings.Join(out.Lines, "\n")) != "" {
+		out.Lines, out.Total, out.Hidden, out.Notice = []string{}, 0, true, hiddenNotice
+		writeJSON(w, 200, out)
+		return
+	}
 	if r.URL.Query().Get("hl") == "1" && len(out.Lines) > 0 {
 		if spans, err := mdrender.Highlight(mdrender.BinDir(), rel, strings.Join(out.Lines, "\n")); err == nil && len(spans) >= len(out.Lines) {
 			for _, l := range spans[:len(out.Lines)] {
@@ -352,11 +399,26 @@ func (sv *Server) fileDiff(w http.ResponseWriter, r *http.Request) {
 	}
 	slash := filepath.ToSlash(rel)
 	out := FileDiff{Path: slash}
+	if !showSecrets() {
+		var head []byte
+		if f, err := root.Open(rel); err == nil {
+			head, _ = io.ReadAll(io.LimitReader(f, secretScan))
+			f.Close()
+		}
+		if sensitive(rel, head) {
+			out.Hidden, out.Notice = true, hiddenNotice
+			writeJSON(w, 200, out)
+			return
+		}
+	}
 	out.Diff, out.Truncated, _ = gitOut(dir, "diff", "HEAD", "--no-color", "--no-ext-diff", "--", ":(literal)"+slash)
 	if out.Diff == "" && err == nil {
 		if m := gitMarks(dir)[slash]; m == "U" {
 			out.Diff, out.Truncated, _ = gitOut(dir, "diff", "--no-index", "--no-color", "--no-ext-diff", "--", os.DevNull, slash)
 		}
+	}
+	if !showSecrets() && proof.Secret(out.Diff) != "" {
+		out.Diff, out.Truncated, out.Hidden, out.Notice = "", false, true, hiddenNotice
 	}
 	writeJSON(w, 200, out)
 }

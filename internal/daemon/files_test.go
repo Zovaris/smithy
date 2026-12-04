@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Zovaris/smithy/internal/config"
 )
 
 // filesTest starts a session in a fresh folder and returns the daemon URL, the session id and the folder.
@@ -234,6 +236,50 @@ func TestFileHighlightsOrFallsBackToPlain(t *testing.T) {
 	getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=a.go&hl=1", &f)
 	if f.Spans != nil || len(f.Lines) != 2 {
 		t.Fatalf("fallback: %+v", f)
+	}
+}
+
+func TestSensitiveFilesListButHideContent(t *testing.T) {
+	u, id, dir := filesTest(t)
+	names := []string{".env", ".env.local", "server.pem", "tls.key", "id_ed25519", ".ssh/id_rsa", "credentials.json", ".aws/credentials", ".netrc", ".git-credentials"}
+	for _, n := range names {
+		write(t, filepath.Join(dir, n), "hunter2\n")
+	}
+	write(t, filepath.Join(dir, "config.go"), "package x\nconst token = \"ghp_"+strings.Repeat("a", 36)+"\"\n")
+	write(t, filepath.Join(dir, "plain.go"), "package x\n")
+	var l FileList
+	getJSONAt(t, u+"/v1/sessions/"+id+"/files", &l)
+	listed := map[string]bool{}
+	for _, e := range l.Entries {
+		listed[e.Name] = true
+	}
+	if !listed[".env"] || !listed["server.pem"] {
+		t.Fatalf("sensitive files stay in the tree: %+v", l.Entries)
+	}
+	for _, n := range append(names, "config.go") {
+		var f FileWindow
+		getJSONAt(t, u+"/v1/sessions/"+id+"/file?path="+url.QueryEscape(n), &f)
+		if !f.Hidden || f.Notice == "" || len(f.Lines) != 0 || f.Spans != nil {
+			t.Errorf("%s: content shown: %+v", n, f)
+		}
+		var d FileDiff
+		getJSONAt(t, u+"/v1/sessions/"+id+"/files/diff?path="+url.QueryEscape(n), &d)
+		if d.Diff != "" || !d.Hidden {
+			t.Errorf("%s: diff shown: %+v", n, d)
+		}
+	}
+	var f FileWindow
+	getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=plain.go", &f)
+	if f.Hidden || len(f.Lines) != 1 {
+		t.Fatalf("plain file hidden: %+v", f)
+	}
+	if err := config.Set(config.UserFile(), "files.show_secrets", "true"); err != nil {
+		t.Fatal(err)
+	}
+	f = FileWindow{}
+	getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=.env", &f)
+	if f.Hidden || len(f.Lines) != 1 || f.Lines[0] != "hunter2" {
+		t.Fatalf("files.show_secrets true shows them: %+v", f)
 	}
 }
 
