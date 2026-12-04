@@ -1,0 +1,230 @@
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// filesTest starts a session in a fresh folder and returns the daemon URL, the session id and the folder.
+func filesTest(t *testing.T) (string, string, string) {
+	t.Helper()
+	t.Setenv("SMITHY_MD", "off")
+	dir := t.TempDir()
+	_, u, _ := sessionTest(t, func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) { return "ok", nil })
+	code, m := post(t, u+"/v1/sessions", `{"agent":"claude","dir":"`+dir+`"}`)
+	if code != 201 && code != 200 {
+		t.Fatalf("start: %d %v", code, m)
+	}
+	real, _ := filepath.EvalSymlinks(dir)
+	return u, m["id"].(string), real
+}
+
+func getJSONAt(t *testing.T, u string, v any) int {
+	t.Helper()
+	res := do(t, "GET", u, "", auth)
+	defer res.Body.Close()
+	if v != nil && res.StatusCode == 200 {
+		if err := json.NewDecoder(res.Body).Decode(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return res.StatusCode
+}
+
+func write(t *testing.T, p, s string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFilesListsOneLevel(t *testing.T) {
+	u, id, dir := filesTest(t)
+	write(t, filepath.Join(dir, "b.txt"), "b")
+	write(t, filepath.Join(dir, "a", "deep", "x.go"), "package x")
+	write(t, filepath.Join(dir, ".git", "HEAD"), "ref")
+	var l FileList
+	if c := getJSONAt(t, u+"/v1/sessions/"+id+"/files", &l); c != 200 {
+		t.Fatalf("code %d", c)
+	}
+	if len(l.Entries) != 2 || l.Entries[0].Name != "a" || !l.Entries[0].Dir || l.Entries[1].Name != "b.txt" || l.Entries[1].Size != 1 {
+		t.Fatalf("root: %+v", l.Entries)
+	}
+	if c := getJSONAt(t, u+"/v1/sessions/"+id+"/files?path=a", &l); c != 200 || len(l.Entries) != 1 || l.Entries[0].Name != "deep" {
+		t.Fatalf("a: %d %+v", c, l.Entries)
+	}
+}
+
+func TestFilesRejectsPathsOutsideTheWorktree(t *testing.T) {
+	u, id, dir := filesTest(t)
+	outside := t.TempDir()
+	write(t, filepath.Join(outside, "secret"), "s")
+	if err := os.Symlink(outside, filepath.Join(dir, "out")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "secret"), filepath.Join(dir, "s")); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"..", "../x", "a/../../x", "/etc/passwd", outside, "out", "out/secret", "s", "x\x00y"} {
+		for _, ep := range []string{"files", "file", "files/diff"} {
+			if c := getJSONAt(t, u+"/v1/sessions/"+id+"/"+ep+"?path="+url.QueryEscape(p), nil); c != 400 && c != 404 {
+				t.Errorf("%s %q: code %d, want 400 or 404", ep, p, c)
+			}
+		}
+	}
+}
+
+func TestFilesAreReadOnly(t *testing.T) {
+	u, id, dir := filesTest(t)
+	write(t, filepath.Join(dir, "a.txt"), "a")
+	for _, ep := range []string{"files", "file", "files/diff", "files/marks", "files/find"} {
+		for _, m := range []string{"POST", "PUT", "PATCH", "DELETE"} {
+			res := do(t, m, u+"/v1/sessions/"+id+"/"+ep+"?path=a.txt", "{}", auth)
+			res.Body.Close()
+			if res.StatusCode != http.StatusMethodNotAllowed && res.StatusCode != 404 {
+				t.Errorf("%s %s: %d", m, ep, res.StatusCode)
+			}
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "a" {
+		t.Fatal("file changed")
+	}
+}
+
+func TestFileOpensAWindow(t *testing.T) {
+	u, id, dir := filesTest(t)
+	var b strings.Builder
+	for i := range 400_000 {
+		fmt.Fprintf(&b, "line %d\n", i)
+	}
+	write(t, filepath.Join(dir, "big.txt"), b.String())
+	write(t, filepath.Join(dir, "small.txt"), "one\ntwo")
+	var f FileWindow
+	start := time.Now()
+	if c := getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=big.txt&offset=0&limit=100", &f); c != 200 {
+		t.Fatalf("code %d", c)
+	}
+	if took := time.Since(start); took > 500*time.Millisecond {
+		t.Errorf("big file took %v", took)
+	}
+	if len(f.Lines) != 100 || f.Lines[99] != "line 99" || f.Total != 400_000 {
+		t.Fatalf("window: %d lines, total %d", len(f.Lines), f.Total)
+	}
+	getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=big.txt&offset=399998&limit=100", &f)
+	if len(f.Lines) != 2 || f.Lines[1] != "line 399999" || f.Offset != 399998 {
+		t.Fatalf("tail window: %+v", f.Lines)
+	}
+	getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=small.txt", &f)
+	if len(f.Lines) != 2 || f.Lines[1] != "two" || f.Total != 2 {
+		t.Fatalf("small: %+v", f)
+	}
+}
+
+func TestFileBinaryAndOverCapShowANotice(t *testing.T) {
+	u, id, dir := filesTest(t)
+	write(t, filepath.Join(dir, "bin"), "ab\x00cd")
+	var f FileWindow
+	getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=bin", &f)
+	if !f.Binary || f.Notice == "" || len(f.Lines) != 0 {
+		t.Fatalf("binary: %+v", f)
+	}
+	old := MaxFileBytes
+	MaxFileBytes = 10
+	t.Cleanup(func() { MaxFileBytes = old })
+	write(t, filepath.Join(dir, "big"), strings.Repeat("x", 11))
+	getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=big", &f)
+	if !f.TooBig || f.Notice == "" || len(f.Lines) != 0 {
+		t.Fatalf("too big: %+v", f)
+	}
+}
+
+func git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	c := exec.Command("git", append([]string{"-C", dir, "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false"}, args...)...)
+	if out, err := c.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v %s", args, err, out)
+	}
+}
+
+func TestFileMarksAndDiff(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	u, id, dir := filesTest(t)
+	git(t, dir, "init", "-q")
+	write(t, filepath.Join(dir, "m.txt"), "one\n")
+	write(t, filepath.Join(dir, "d.txt"), "gone\n")
+	write(t, filepath.Join(dir, "r.txt"), "rename me please, a long enough line\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-qm", "init")
+	write(t, filepath.Join(dir, "m.txt"), "two\n")
+	os.Remove(filepath.Join(dir, "d.txt"))
+	write(t, filepath.Join(dir, "sub", "u.txt"), "new\n")
+	write(t, filepath.Join(dir, "a.txt"), "added\n")
+	git(t, dir, "add", "a.txt")
+	git(t, dir, "mv", "r.txt", "r2.txt")
+	var m FileMarks
+	if c := getJSONAt(t, u+"/v1/sessions/"+id+"/files/marks", &m); c != 200 {
+		t.Fatalf("code %d", c)
+	}
+	want := map[string]string{"m.txt": "M", "d.txt": "D", "sub/u.txt": "U", "a.txt": "A", "r2.txt": "R"}
+	for p, w := range want {
+		if m.Marks[p] != w {
+			t.Errorf("%s: %q, want %q (%v)", p, m.Marks[p], w, m.Marks)
+		}
+	}
+	var d FileDiff
+	getJSONAt(t, u+"/v1/sessions/"+id+"/files/diff?path=m.txt", &d)
+	if !strings.Contains(d.Diff, "-one") || !strings.Contains(d.Diff, "+two") {
+		t.Fatalf("diff: %q", d.Diff)
+	}
+	getJSONAt(t, u+"/v1/sessions/"+id+"/files/diff?path=sub/u.txt", &d)
+	if !strings.Contains(d.Diff, "+new") {
+		t.Fatalf("untracked diff: %q", d.Diff)
+	}
+}
+
+func TestFileHighlightsOrFallsBackToPlain(t *testing.T) {
+	u, id, dir := filesTest(t)
+	write(t, filepath.Join(dir, "a.go"), "package a\nvar x\n")
+	bin := filepath.Join(t.TempDir(), "smithy-md")
+	write(t, bin, "#!/bin/sh\ncat >/dev/null\necho '[[[\"k\",\"package\"],[\"\",\" a\"]],[[\"k\",\"var\"],[\"\",\" x\"]]]'\n")
+	if err := os.Chmod(bin, 0o755); err != nil { // #nosec G302 -- test helper must be executable
+		t.Fatal(err)
+	}
+	t.Setenv("SMITHY_MD", bin)
+	var f FileWindow
+	getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=a.go&hl=1", &f)
+	if len(f.Spans) != 2 || f.Spans[1][0] != [2]string{"k", "var"} {
+		t.Fatalf("spans: %+v", f.Spans)
+	}
+	write(t, bin, "#!/bin/sh\nexit 3\n")
+	f = FileWindow{}
+	getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=a.go&hl=1", &f)
+	if f.Spans != nil || len(f.Lines) != 2 {
+		t.Fatalf("fallback: %+v", f)
+	}
+}
+
+func TestFilesFindMatchesPaths(t *testing.T) {
+	u, id, dir := filesTest(t)
+	write(t, filepath.Join(dir, "internal", "daemon", "files.go"), "x")
+	write(t, filepath.Join(dir, "README.md"), "x")
+	var f FileFind
+	getJSONAt(t, u+"/v1/sessions/"+id+"/files/find?q=dfiles", &f)
+	if len(f.Paths) != 1 || f.Paths[0] != "internal/daemon/files.go" {
+		t.Fatalf("find: %+v", f.Paths)
+	}
+}
