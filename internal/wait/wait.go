@@ -141,9 +141,9 @@ func summarize(rollup []check, required ...string) checks {
 
 type prState struct {
 	url, state, mergeable, review, head, branch, base string
-	num, comments, reviews                      int
-	checks                                      checks
-	fp                                          string
+	num, comments, reviews                            int
+	checks                                            checks
+	fp                                                string
 }
 
 type prWatcher struct {
