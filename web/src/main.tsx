@@ -26,6 +26,7 @@ import { pref, setPref, sidebarMode, usePref } from "./lib/prefs";
 import type { Info } from "./components/info";
 import type { Detail } from "./lib/detail";
 import type { Tool } from "./lib/jump";
+import { Boundary, Pending } from "./components/boundary";
 
 // The rail (diff viewer, decisions) loads after the first paint: it sits beside the chat.
 const Changes = lazy(() => import("./components/rail").then((m) => ({ default: m.Changes })));
@@ -326,7 +327,7 @@ function App() {
               aria-pressed={railOn} aria-keyshortcuts="Alt+]" onClick={toggleRail} icon={<I n="panel" />} />
           )}
         </div>
-        {center}
+        <Boundary key={v.name} what="This view">{center}</Boundary>
       </main>
       {v.name !== "session" && <Suspense fallback={null}><Tabs v={v} pending={pend.length} onSessions={() => setSheet("side")} onMore={() => setSheet("more")} /></Suspense>}
       {sheet === "more" && <Suspense fallback={null}><More v={v} pending={pend.length} onClose={() => setSheet("")} /></Suspense>}
@@ -348,9 +349,11 @@ function App() {
         </Suspense>
       )}
       {tool && (
-        <Suspense fallback={null}>
-          <SessionTool tool={tool} dir={l.store.sessions[tool.id]?.dir} onClose={() => setTool(tool.back ?? null)} />
-        </Suspense>
+        <Boundary key={tool.kind + ":" + tool.id} what={tool.kind === "pr" ? "/pr" : "/files"}>
+          <Suspense fallback={<Pending what={tool.kind === "pr" ? "the PR" : "Files"} />}>
+            <SessionTool tool={tool} dir={l.store.sessions[tool.id]?.dir} onClose={() => setTool(tool.back ?? null)} />
+          </Suspense>
+        </Boundary>
       )}
       {info && (
         <Suspense fallback={null}>
