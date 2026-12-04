@@ -14,7 +14,8 @@ The same items, in the same order and groups, on both surfaces.
 | Work | Decisions | Decisions page | `/decisions` | questions and approvals that wait on you |
 | Work | Board | Board page | `/board` | the task files by status |
 | Work | Plans | Plans page (`#/plans`, a plan at `#/plans/<repo>/<plan>`, a file after it) | `/plans` | each plan's spec and tasks, read-only |
-| Watch | Usage | Usage page | `/usage` | usage only: today's spend and cap, tokens, stats charts, lifetime |
+| Watch | Stats | Stats page | `/stats` (`smithy stats`) | the forge at a glance: Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System, History |
+| Watch | Usage | Usage page | `/usage` | usage only: today's spend and cap, tokens, usage charts, lifetime |
 | Watch | Bench | Bench page | `/bench` (opens the web page) | the agent bench and its runs |
 | Automate | Automations | Automations page (Workflows and Cron tabs) | `/automations` (Automations panel: workflows and cron tabs) | workflows and cron |
 | Automate | Memory | Memory page | `/memory` | what agents remember about you and the project |
@@ -27,11 +28,12 @@ was "Needs you".
 
 | Action | Web | TUI chat |
 |---|---|---|
-| Jump to the Nth navigation item | ⌥⇧1 … ⌥⇧9 (Alt+Shift+1 … 9) | palette (ctrl+k), Go to group, or the `/` command |
+| Jump to the Nth navigation item | ⌥⇧1 … ⌥⇧9, and ⌥⇧0 for Settings (Alt+Shift+1 … 9, 0) | palette (ctrl+k), Go to group, or the `/` command |
 | New session | ⌥N | `/new` |
 | Command palette | ⌘K / ctrl+k | ctrl+k |
 | Focus split pane 1 or 2 | ⌥1, ⌥2 | alt+1, alt+2 |
 | Show or hide the sidebar, side panel | ⌥[, ⌥] | `/sidebar` |
+| Search every file of the folder (in `/files`) | Ctrl+Shift+F | Ctrl+F |
 
 The web reads `KeyboardEvent.code`, so ⌥⇧digit works on macOS whatever character Option types.
 The TUI has no page-jump keys: terminals send Alt+Shift+digit as layout-specific symbols, and
@@ -44,7 +46,7 @@ alt+1 and alt+2 already focus the split panes. `smithy stats` keeps 1–9 and 0 
   page and the TUI's `/decisions` and `smithy stats` Decisions view list the same ones.
 - **Agent**: a CLI (Claude Code, Codex, …) or an API model smithy can start a session with.
   "Agents" in the TUI's tab panel and the web's side panel is the list of running ones; usage
-  stats live on Usage.
+  usage charts live on Usage.
 - **Tend**: smithy watching your PRs. Off leaves them alone, Watch tells you when one goes red or
   conflicts, Fix also starts a session to make it green.
 - **Automation**: a workflow or a prompt that runs on its own, on time or on an event (cron).

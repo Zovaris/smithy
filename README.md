@@ -186,8 +186,8 @@ from your phone.
 | **Palette (`ctrl+k`)** | **Same session on the web** |
 | ![Command palette](docs/demo/modal-steel-palette.png) | ![Web view](docs/demo/web-session-1440.png) |
 
-The web does everything the TUI does: sessions, a board of your task files, agents with cost and
-speed charts, bench, decisions and every setting. `smithy web open` opens it; install it as an
+The web has the same pages as the TUI: Sessions, Decisions, Board, Plans, Stats, Usage, Bench,
+Automations, Memory and Settings. `smithy web open` opens it; install it as an
 app from Chrome, or with Add to Home Screen on iOS.
 
 | Board | Agents | New session |

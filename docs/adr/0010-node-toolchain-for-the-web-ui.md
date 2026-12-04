@@ -1,6 +1,6 @@
 # 0010 · A Node toolchain for the web UI, in web/ only
 
-- Status: accepted; committing `internal/web/dist` superseded by ADR 0011
+- Status: accepted; committing `internal/web/dist` superseded by ADR 0011; superseded in part by [0020](0020-one-build.md) (one build): there is no `-tags harness` build any more
 - Date: 2026-11-24
 
 ## Context and Problem Statement

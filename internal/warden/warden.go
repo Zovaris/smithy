@@ -345,7 +345,7 @@ func Doctor(args []string) int {
 	if p := mdrender.Find(mdrender.BinDir()); p != "" {
 		r.ok("markdown helper: " + p)
 	} else {
-		r.ok("no smithy-md markdown helper (optional: smithy update installs it; the Plans reader shows plain markdown)")
+		r.ok("no smithy-md markdown helper (optional: smithy update installs it; the Plans view shows plain markdown)")
 	}
 	if have("git") {
 		r.ok("git found")

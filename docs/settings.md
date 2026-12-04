@@ -47,6 +47,9 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `webhooks.github_forward` | empty | Comma list of `owner/repo` the daemon receives GitHub webhooks for through `gh webhook forward` (needs `gh extension install cli/gh-webhook` and the `github_webhook` secret). See [Webhooks](#webhooks). |
 | `webhooks.github_events` | `pull_request,pull_request_review,check_suite,check_run,status,issues,issue_comment` | The GitHub events `webhooks.github_forward` asks for. |
 | `daemon.allow` | empty | Comma list of Tailscale logins allowed through `tailscale serve` (the `Tailscale-User-Login` header). Empty: only the local token (`~/.smithy/daemon.token`). |
+| `daemon.socket` | `false` | `true`: the background daemon also listens on the Unix socket `daemon.sock` in the smithy home (mode 0600, same token as the port) and the local TUI uses it, falling back to the port. Skipped on Windows. |
+| `files.show_sensitive` | `false` | `true`: the read-only file explorer (`/files`) shows the content and diff of sensitive files (`.env*`, `*.pem`, `*.key`, `id_*` ssh keys, credential files, and files the secret scanner flags); `false` lists them with a notice instead. |
+| `ci.none` | `false` | `true`: this repo has no CI, so `smithy verify`, `smithy wait` and `smithy pr merge` take a fresh passing local test receipt (`smithy receipt run`: clean tree, tests ran) on the PR's head commit as green instead of PR checks; without one the PR stays pending. `false`: PR checks only, and no checks is never green. |
 | `guard.enabled` | `true` | The dangerous-command guard: a shell command matching `guard.block` (or the built-in list) asks the user; nothing else asks. Read from your user config only. |
 | `guard.block` | empty | Regexes the guard also blocks, added to its defaults (`smithy guard list`): a JSON list or one per line. |
 | `guard.allow` | empty | Regexes that skip the guard; "always allow this pattern" adds to it. Read from your user config only. |
@@ -95,7 +98,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `ui.splash` | `true` | `false` skips the short dither-and-flame animation when `smithy` opens; it never plays without a terminal, color or motion, or under 80×24, and any key skips it. |
 | `ui.agent_tabs` | `false` | `true` shows the open sessions as tabs under the chat header; `false` puts an `agents N` chip in the header that opens the agents panel (`tab`, `/agents`). Shown as "Show agent tabs" in `/config`. |
 | `ui.theme` | `steel` | Color theme the TUI and web share: `steel`, `frost`, `plum`, `moss`, `dune`, `dusk` or `rose`. `/theme` in the TUI and the web palette set it. |
-| `ui.reduce_motion` | `false` | `true` draws every `smithy` and `smithy stats` frame still: no sparks, shimmer or sliding bars (like `--no-anim` or `SMITHY_REDUCE_MOTION`). |
+| `ui.reduce_motion` | `false` | `true` draws every `smithy` and `smithy stats` frame still: no sparks, shimmer or sliding bars (like `SMITHY_REDUCE_MOTION`). |
 | `git.branch` | `{type}/{key}-{slug}` | Branch names (`smithy names`); e.g. `agent/{key}-{slug}`. |
 | `git.worktree` | `{parent}/worktrees/{repo}-{branch}` | Where worktrees go. |
 | `watch.events` / `watch.every` / `watch.max` | `checks,merged,closed,conflict,review,comment,push,new,updated` / `30` / `50` | What wakes a waiting agent on `pr:` and list targets (`actions`, `base` and `alerts` always report), seconds between polls, minutes before a heartbeat. |
@@ -124,7 +127,9 @@ The token goes only in the `Authorization` header to `api.github.com`, or to `ht
 when `GH_HOST` names a GitHub Enterprise host; it is never printed, logged or written to receipts.
 `smithy pr merge <pr> [--rebase|--merge|--squash]` merges through whichever mode is active, so
 skills don't need to call `gh pr merge` themselves. It refuses a PR whose checks aren't green:
-no checks yet, only skipped ones, a required check missing or a push under 90s old.
+no checks yet, only skipped ones, a required check missing or a push under 90s old. The one
+exception is a repo with `ci.none` on: there a fresh passing test receipt for the PR's head
+commit counts as green, and without one the PR stays pending.
 
 ## Webhooks
 
