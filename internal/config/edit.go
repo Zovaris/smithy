@@ -27,7 +27,7 @@ var enums = map[string][]string{
 	"ui.theme":       {"steel", "frost", "plum", "moss", "dune", "dusk", "rose"},
 }
 
-var bools = map[string]bool{"auto.paused": true, "tend.offered": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true}
+var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.offered": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true}
 
 var numbers = map[string]bool{"warden.max": true, "warden.stuck_minutes": true, "ask.timeout": true, "agent.timeout": true,
 	"watch.every": true, "watch.max": true, "decide.timeout": true, "auto.max_per_day": true, "auto.every": true, "auto.session_hours": true,

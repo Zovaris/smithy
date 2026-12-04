@@ -156,3 +156,31 @@ func (f *brokenGitHub) Poll(time.Time) ([]Issue, error) {
 	return nil, errors.New("failed to run git: fatal: not a git repository")
 }
 func (*brokenGitHub) Report(string, string, string) error { return nil }
+
+func TestCycleIdlesWhileAutoIsOff(t *testing.T) {
+	home(t)
+	polled := false
+	Sources["probe"] = func(Settings) (Source, error) { polled = true; return nil, errors.New("probe") }
+	t.Cleanup(func() { delete(Sources, "probe") })
+	if err := config.Set(config.UserFile(), "auto.sources", "probe"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetEnabled(false); err != nil {
+		t.Fatal(err)
+	}
+	sv, err := NewServer(ServeOptions{Agent: "claude"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sv.Cycle()
+	if polled || sv.Heartbeat().State != "off" {
+		t.Fatalf("off: polled=%v state=%q", polled, sv.Heartbeat().State)
+	}
+	if err := SetEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	sv.Cycle()
+	if !polled {
+		t.Fatal("on: the next cycle must poll")
+	}
+}

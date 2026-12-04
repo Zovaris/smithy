@@ -33,8 +33,8 @@ import (
 
 // ServeUsage is the text for `smithy auto serve --help`.
 const ServeUsage = `usage: smithy auto serve [--agent <cli>] [--once] [--max-hours <n>]
-Runs the auto loop in the foreground with no tokens (it starts smithy daemon,
-which runs this loop, or attaches to it): polls auto.sources every auto.every seconds and,
+Turns auto mode on (auto.enabled, as smithy auto on) and runs the auto loop in the foreground with no
+tokens and no harness (it starts smithy daemon, which runs this loop, or attaches to it): polls auto.sources every auto.every seconds and,
 when auto take yields a task dir, starts one headless orchestrator session (smithy agent --bg
 --profile auto) that runs tend auto once on it. At most one orchestrator at a time; new issues stay
 queued until it ends. Outside a git checkout the github source is skipped. Its output goes to ~/.smithy/auto/sessions/<time>.log.
@@ -51,7 +51,7 @@ type Heartbeat struct {
 	Agent      string    `json:"agent"`
 	Every      int       `json:"every"`
 	LastCycle  time.Time `json:"last_cycle"`
-	State      string    `json:"state"` // idle, polling or orchestrating
+	State      string    `json:"state"` // off, idle, polling or orchestrating
 	SessionLog string    `json:"session_log,omitempty"`
 	SessionPID int       `json:"session_pid,omitempty"`
 	PIDStart   string    `json:"pid_start,omitempty"`     // the process's start time, so a reused pid reads as dead
@@ -427,6 +427,11 @@ func (sv *Server) Cycle() time.Duration {
 		sv.hb.LastCycle, sv.hb.State = now(), "idle"
 		_ = sv.beat()
 		return 60 * time.Second
+	}
+	if !Enabled() {
+		sv.hb.Every, sv.hb.State, sv.hb.LastCycle = s.Every, "off", now()
+		_ = sv.beat()
+		return time.Duration(s.Every) * time.Second
 	}
 	sv.hb.Every, sv.hb.State = s.Every, "polling"
 	_ = sv.beat()
