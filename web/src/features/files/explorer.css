@@ -1,5 +1,10 @@
-.fx-dialog { width: min(1280px, 96vw); max-width: none; }
-.fx { display: grid; grid-template-columns: minmax(180px, 28%) 1fr; height: min(calc(100dvh - 320px), 900px); border: 1px solid var(--t-line); font-size: 13px; }
+/* The dialog fills the viewport height (less the backdrop's padding) as header, body, key footer:
+   the body shrinks, so the footer always shows. */
+.sph-dialog.fx-dialog { width: min(1280px, 96vw); max-width: none; height: min(calc(100dvh - 2rem), 1000px); max-height: calc(100dvh - 2rem); grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+.fx-dialog .sph-dialog__content { display: flex; min-height: 0; }
+.fx-dialog .sph-dialog__heading { min-width: 0; flex: 1; }
+.fx-dialog .sph-dialog__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx { flex: 1; min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(180px, 28%) 1fr; border: 1px solid var(--t-line); font-size: 13px; }
 .fx-dir { font-weight: 400; margin-left: 8px; }
 .fx-pad { padding: 12px; margin: 0; }
 .fx-tree { overflow: auto; border-right: 1px solid var(--t-line); background: var(--t-side); }
@@ -49,7 +54,8 @@
 .fx-jump li { padding: 4px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-jump li.on { background: var(--t-raised); box-shadow: inset 2px 0 var(--t-ember); }
 @media (max-width: 720px) {
-  .fx { grid-template-columns: 1fr; grid-template-rows: 35% 1fr; height: 78vh; }
+  .fx { grid-template-columns: 1fr; grid-template-rows: 35% minmax(0, 1fr); }
+  .fx-dialog .sph-dialog__content { padding: 8px; }
   .fx-tree { border-right: 0; border-bottom: 1px solid var(--t-line); }
 }
 .fx-acts { display: flex; gap: 6px; }
