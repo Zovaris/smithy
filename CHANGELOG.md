@@ -9,6 +9,8 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ## Unreleased
 
+## v0.28.0 — 2026-12-03 — Optimization update
+
 ### Highlights
 
 - Upgrading from a version before v0.27 now needs a stop at v0.27 first: the code that moved old settings, installs, workflow files and plaintext keys forward is gone.
