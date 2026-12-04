@@ -22,6 +22,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 ### Highlights
 
 - Upgrading from a version before v0.27 now needs a stop at v0.27 first: the code that moved old settings, installs, workflow files and plaintext keys forward is gone.
+- Upgrading from a version before v0.28 needs a stop at v0.28 first (`smithy update 0.28.0`, then `smithy update`): releases now ship only the per-platform archives, and the installer and `smithy update` refuse an older version with a message saying so.
 
 ### New
 
@@ -67,6 +68,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - Release assets: `scripts/release-build.sh` (run by `release.yml`, runnable locally with `SMITHY_TARGETS`) packs `smithy`, `smithy-md`, `rg`, `LICENSE` and `ripgrep-LICENSE.txt` per platform into `smithy-<os>-<arch>.tar.gz` / `smithy-windows-amd64.zip`; `scripts/fetch-ripgrep.sh` now writes raw `rg` per platform. `install.sh` downloads `checksums.txt`, then the archive, checks and attests it, unpacks it (refuses one without smithy, skips a missing helper with one line), and falls back to the loose `.gz` assets for releases before v0.28. Transition: v0.28 also publishes the loose `smithy-<os>-<arch>.gz` (`.exe`), `smithy-rg-*` and `ripgrep-LICENSE.txt` that v0.27's install.sh fetches; **v0.29: delete the marked block in `scripts/release-build.sh`** (ADR 0015 amendment). Darwin/arm64 archive 21.8 MB; Windows zip 23.2 MB instead of a 63 MB raw `.exe`.
 - Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
 - `provider.<name>.protocol` (`openai` | `anthropic`) and `provider.<name>.models` settings; the built-in API providers are presets of the same `apiloop.ProviderInfo` (base URL + protocol), and `provider.New` picks the official SDK client by protocol. Custom providers are read only from the user's settings file. Models come from the endpoint's `/models`, else the manual list; `POST /v1/providers/{name}/test` probes `/models` with no fallback. An API entry in a role chain now fails over on 401/403 (auth), 402 (quota) and an exhausted 429. The web's custom providers moved from Model roles to Settings → Agents.
+- Releases drop the v0.28 transition assets (`smithy-<os>-<arch>.gz`, `smithy-windows-amd64.exe`, `smithy-rg-*`, `ripgrep-LICENSE.txt`): `scripts/release-build.sh` writes the five archives, `smithy-skills.tar.gz` and `checksums.txt`. `install.sh` loses the loose-asset path and exits 3 when `checksums.txt` lists no archive; `smithy update <pin>` refuses a pin before 0.28 (exit 2) before downloading anything (ADR 0015).
 
 ## v0.27.0 — 2026-12-03
 

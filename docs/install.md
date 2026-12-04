@@ -24,6 +24,10 @@ smithy update --check    # print the current and latest version, change nothing
 checksum and attestation checks apply (`curl ... | sh -s -- --update` does the same). It refuses a
 binary that is not `~/.local/bin/smithy` (a dev build) unless you pass `--force`.
 
+Versions before v0.28 can't be installed or pinned: their releases have no archive, and both
+`install.sh` and `smithy update` refuse them with a message. To upgrade from before v0.28, stop at
+v0.28 first (`smithy update 0.28.0`), then update to the latest.
+
 [`install.sh`](../install.sh) downloads one archive for your platform from the GitHub release
 (`smithy-<os>-<arch>.tar.gz`, `smithy-windows-amd64.zip` on Windows) and unpacks smithy, its
 helpers and their licenses into `~/.local/share/smithy/versions/<version>/` (`$XDG_DATA_HOME`), then links `~/.local/bin/smithy`

@@ -55,7 +55,7 @@ This downloads the `smithy` binary, checks its checksum and build attestation, a
 skills into every agent it finds. No Node needed.
 
 - Binary only: `curl ... | sh -s -- --no-skills` (add the skills later with `smithy skills install`).
-- Pin a version: `curl ... | sh -s 0.28.0`.
+- Pin a version: `curl ... | sh -s 0.28.0` (v0.28 or later).
 - The binary lands in `~/.local/bin/smithy`. If that folder is not on PATH, the script prints the line to add.
 - Requires git. The attestation check needs [`gh`](https://cli.github.com); without `gh`, PRs fall
   back to `GH_TOKEN` or a compare URL.

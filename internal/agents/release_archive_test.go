@@ -31,6 +31,19 @@ func TestReleaseArchiveListsEveryKnownSkill(t *testing.T) {
 	}
 }
 
+func TestReleaseBuildsOnlyArchives(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile("../../scripts/release-build.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, legacy := range []string{"smithy-rg-", "gzip ", `"$out/ripgrep-LICENSE.txt"`, `"$out/smithy-$os-$arch.exe"`} {
+		if strings.Contains(string(b), legacy) {
+			t.Errorf("release-build.sh still writes a pre-0.28 loose asset (%s)", legacy)
+		}
+	}
+}
+
 func containsField(fs []string, s string) bool {
 	for _, f := range fs {
 		if f == s {
