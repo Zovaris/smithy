@@ -56,6 +56,7 @@ func newTestServer(t *testing.T, logs *[]string, fake string) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(sv.flushes.Wait)
 	sv.exe = func() (string, error) { return filepath.Join(fake, "smithy"), nil }
 	sv.mkdr = func(slug string) (string, error) {
 		d := filepath.Join(plans, slug)
