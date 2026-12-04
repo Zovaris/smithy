@@ -317,6 +317,42 @@ export type Ready = {
   fix?: string;
 };
 
+export type ServiceAuto = {
+  enabled: boolean;
+  sources: string[];
+  max_per_day: number;
+  hours: string;
+  running: number;
+};
+
+export type ServiceDaemon = {
+  pid: number;
+  port: number;
+};
+
+export type ServiceTailscale = {
+  serving: boolean;
+  url: string;
+};
+
+export type ServiceTend = {
+  mode: string;
+  prs: number;
+};
+
+export type ServiceWebhooks = {
+  github: boolean;
+  linear: boolean;
+};
+
+export type Services = {
+  daemon: ServiceDaemon;
+  auto: ServiceAuto;
+  tend: ServiceTend;
+  tailscale: ServiceTailscale;
+  webhooks: ServiceWebhooks;
+};
+
 export type Session = {
   id: string;
   agent: string;

@@ -400,3 +400,12 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 @keyframes view-wait { to { opacity: 1; } }
 .view-wait.now { animation: none; opacity: 1; }
 .side-proj { margin-top: 4px; color: var(--t-text-2); font-weight: 400; }
+
+/* The auto and tend switches: a chip each, its state beside its control (components/services). */
+.svc { display: flex; align-items: center; gap: 8px; flex: none; }
+.svc-chip { display: inline-flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 0 0 8px; border: 1px solid var(--t-line); font-size: 12px; white-space: nowrap; }
+.svc-chip:has(.sph-toggle) { padding: 0 10px 0 8px; }
+.svc.wide { margin-bottom: 12px; }
+@container bar (max-width: 900px) { .meta-bar:has(.svc) .tag, .meta-bar:has(.svc) .clock { display: none; } }
+@container bar (max-width: 640px) { .meta-bar .svc { display: none; } }
+.tend-offer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--t-line); font-size: 13px; margin-bottom: 8px; }
