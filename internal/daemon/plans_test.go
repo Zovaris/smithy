@@ -83,6 +83,9 @@ func TestPlanShowsItsSpecAndTasks(t *testing.T) {
 	if err != nil || !strings.HasPrefix(f.Text, "# 02 · TUI view") || f.Name != "02-tui.md" {
 		t.Fatalf("file %+v %v", f, err)
 	}
+	if f.Title != "02 · TUI view" || len(f.Fields) != 3 || f.Fields[0] != [2]string{"Status", "doing"} || f.Fields[2] != [2]string{"PR", "-"} || f.Body != "" {
+		t.Fatalf("header %q %q %q", f.Title, f.Fields, f.Body)
+	}
 	if f, err = c.PlanFile(context.Background(), "smithy", "v2", "spec.md"); err != nil || !strings.Contains(f.Text, "Read-only.") {
 		t.Fatalf("spec %+v %v", f, err)
 	}

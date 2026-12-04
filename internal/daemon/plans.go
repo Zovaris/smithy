@@ -212,7 +212,7 @@ func (sv *Server) getPlanFile(w http.ResponseWriter, r *http.Request) {
 	if sv.StatsDemo {
 		if d, ok := sv.demoPlan(repo, name); ok {
 			if t, ok := d.text[file]; ok {
-				writeJSON(w, 200, PlanFile{Name: file, Text: t})
+				writeJSON(w, 200, planFile(file, t))
 			} else {
 				missing()
 			}
@@ -229,7 +229,16 @@ func (sv *Server) getPlanFile(w http.ResponseWriter, r *http.Request) {
 		missing()
 		return
 	}
-	writeJSON(w, 200, PlanFile{Name: file, Text: text})
+	writeJSON(w, 200, planFile(file, text))
+}
+
+// planFile is a file's text with its title, header lines and body split out.
+func planFile(name, text string) PlanFile {
+	title, fields, body := tasks.Header(text)
+	if fields == nil {
+		fields = [][2]string{}
+	}
+	return PlanFile{Name: name, Text: text, Title: title, Fields: fields, Body: body}
 }
 
 // readPlanFile reads a regular file of dir, at most planFileMax bytes.

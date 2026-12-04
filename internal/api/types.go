@@ -314,10 +314,15 @@ type Plan struct {
 	Tasks []TaskCard `json:"tasks"`
 }
 
-// PlanFile is GET /v1/plans/{repo}/{plan}/{file}: the text of the plan's spec.md or one task file.
+// PlanFile is GET /v1/plans/{repo}/{plan}/{file}: the text of the plan's spec.md or one task file,
+// and the same text split into its "# " title, the `Key: value` header lines under it (Status,
+// Blocked by, PR…) and the body after them, so clients show the header as a block of its own.
 type PlanFile struct {
-	Name string `json:"name"`
-	Text string `json:"text"`
+	Name   string      `json:"name"`
+	Text   string      `json:"text"`
+	Title  string      `json:"title"`
+	Fields [][2]string `json:"fields"`
+	Body   string      `json:"body"`
 }
 
 // TendList is GET /v1/tend.

@@ -109,6 +109,9 @@ export type Plan = {
 export type PlanFile = {
   name: string;
   text: string;
+  title: string;
+  fields: unknown[][];
+  body: string;
 };
 
 export type PlanInfo = {
