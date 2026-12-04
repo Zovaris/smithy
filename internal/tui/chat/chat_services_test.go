@@ -123,6 +123,9 @@ func TestOldDaemonFallsBackToTendSetting(t *testing.T) {
 	if f.set["tend.daemon"] != "off" {
 		t.Fatalf("fallback did not write tend.daemon: %v", f.set)
 	}
+	if h := strings.Join(m.header(160), ""); !strings.Contains(h, "tend off") {
+		t.Fatalf("header did not follow the fallback switch: %q", h)
+	}
 }
 
 func prLinks(urls ...string) api.SessionLinks {
