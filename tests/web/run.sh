@@ -31,6 +31,10 @@ url="$(smithy web </dev/null)"
 token="${url##*token=}"
 api() { curl -fsS -H "Authorization: Bearer $token" -H "Content-Type: application/json" -X "$1" "http://127.0.0.1:$port$2" -d "$3"; }
 repo="$(cd "$work/repo" && pwd -P)"
+# A git history, so /commits and a commit's diff are measured too.
+g() { git -C "$repo" -c user.name=size -c user.email=size@example.com -c commit.gpgsign=false "$@" >/dev/null; }
+g init -q -b main && printf 'one\n' >"$repo/a.txt" && g add -A && g commit -q -m "first" &&
+  printf 'two\n' >"$repo/a.txt" && g commit -q -am "second" && g tag v1 || exit 1
 api PUT /v1/setup/default '{"agent":"claude"}' >/dev/null || exit 1
 api POST /v1/projects "{\"dir\":\"$repo\"}" >/dev/null || exit 1
 # One custom API provider, so its row's buttons are measured too.

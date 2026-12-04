@@ -111,7 +111,7 @@ export default function CommitLog({ id, at, onClose }: { id: string; at?: LogAt;
           {(q.ref || q.path || q.text) && <button type="button" class="fx-btn" onClick={() => { setPath(""); setText(""); apply({ ref: "", path: "", text: "" }); }}>Clear</button>}
         </span>
       </div>
-      <div class="fx cm">
+      <div class="fx cm-log">
         <section class="fx-pane" aria-label="Commits">
           <div class="fx-scroll" ref={scroller} tabIndex={0}>
             {!busy && !err && !notice && !log.length && <p class="t3 fx-pad">No commits match.</p>}

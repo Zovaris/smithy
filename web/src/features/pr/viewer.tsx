@@ -260,7 +260,7 @@ export default function PRViewer({ id, dir, at: back, sha, back: from, onClose }
             {v && !rs.length && <p class="t3 fx-pad">Nothing changes against the base.</p>}
             <div ref={list} style={virt.on ? { height: virt.size + "px", position: "relative" } : undefined}>
               {virt.on
-                ? virt.items.map((it) => <div key={it.key} data-index={it.index} ref={virt.v.measureElement} style={at(it, 0)}>{row(it.index)}</div>)
+                ? virt.items.map((it) => <div key={it.key} data-index={it.index} ref={virt.v.measureElement} style={at(it, virt.v.options.scrollMargin)}>{row(it.index)}</div>)
                 : rs.map((_, i) => <div key={i} data-index={i}>{row(i)}</div>)}
             </div>
           </div>
