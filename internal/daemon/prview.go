@@ -197,6 +197,11 @@ func prBase(dir string, pr *PRInfo) (ref, sha string) {
 			ref = strings.TrimSpace(r)
 		}
 	}
+	for _, b := range []string{"main", "master"} {
+		if ref == "" && ok("refs/remotes/origin/"+b) {
+			ref = "origin/" + b
+		}
+	}
 	if pr != nil && pr.State == "MERGED" && shaRe.MatchString(pr.MergeCommit) && ok(pr.MergeCommit+"^1") {
 		if mb, err := runIn(dir, "git", "merge-base", pr.MergeCommit+"^1", "HEAD"); err == nil {
 			return ref, strings.TrimSpace(mb)
@@ -304,6 +309,9 @@ func (sv *Server) prView(w http.ResponseWriter, r *http.Request) {
 		out.GitHub = "HEAD is detached, so there is no branch to find a PR for."
 	}
 	out.Base, out.BaseSHA = prBase(dir, out.PR)
+	if out.BaseSHA == gitx.EmptyTree && out.Notice == "" {
+		out.Notice = "No base branch found (no PR base, origin/HEAD, upstream, origin/main or origin/master), so every file of the branch shows as added."
+	}
 	if out.Base != "" {
 		if n, err := runIn(dir, "git", "rev-list", "--left-right", "--count", out.Base+"...HEAD"); err == nil {
 			if f := strings.Fields(n); len(f) == 2 {

@@ -122,3 +122,21 @@ func settle(want int) int {
 	}
 	return n
 }
+
+// A branch with no PR, no origin/HEAD and no upstream still diffs against origin/main, and with
+// no base at all the view says why every file shows as added.
+func TestPRViewFindsABaseWithoutGitHubOrSaysWhy(t *testing.T) {
+	u, id, dir, _ := prTest(t, func(d, branch, known string) (*PRInfo, error) { return nil, nil })
+	git(t, dir, "remote", "set-head", "origin", "-d")
+	var v PRView
+	getJSONAt(t, u+"/v1/sessions/"+id+"/pr", &v)
+	if v.Base != "origin/main" || v.Ahead != 2 || v.Notice != "" {
+		t.Fatalf("base: %+v", v)
+	}
+	git(t, dir, "update-ref", "-d", "refs/remotes/origin/main")
+	v = PRView{}
+	getJSONAt(t, u+"/v1/sessions/"+id+"/pr", &v)
+	if v.Base != "" || !strings.Contains(v.Notice, "No base branch") {
+		t.Fatalf("no base: %+v", v)
+	}
+}
