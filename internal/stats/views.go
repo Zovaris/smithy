@@ -9,6 +9,7 @@ import (
 
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/layout"
+	"github.com/Zovaris/smithy/internal/tasks"
 	"github.com/Zovaris/smithy/internal/text"
 	"github.com/Zovaris/smithy/internal/usage"
 )
@@ -53,7 +54,7 @@ var meanings = map[string]string{
 	"Done":      "Finished work: issue, title, PR, result, how long it took, cost and when.",
 	"Activity":  "Every event of the last 7 days, newest first.",
 	"Worktrees": "Every smithy worktree on disk: branch, item, age, dirty, ahead/behind, orphaned.",
-	"Plans":     "Task lists and their progress. Plans get their own view in a later release.",
+	"Plans":     "Task lists and their progress: done, doing, todo, and todo tasks waiting on a blocker. /plans opens each plan.",
 	"System":    "Versions, paths, keys, notifications and the account pool.",
 	"History":   "Past days' finished work from the last 30 days of events, by day.",
 }
@@ -553,8 +554,9 @@ func planRows(s Snapshot) []Row {
 		for _, st := range statuses(tl.Counts) {
 			d = append(d, [2]string{st, fmt.Sprint(tl.Counts[st])})
 		}
+		blocked := tl.Counts["blocked"] + tl.Counts["todo"] - len(tasks.Unblocked(tl.Tasks))
 		out = append(out, Row{Cells: []string{filepath.Base(tl.Dir), fmt.Sprintf("%d/%d", tl.Counts["done"], tl.Total),
-			fmt.Sprint(tl.Counts["doing"]), fmt.Sprint(tl.Counts["todo"]), fmt.Sprint(tl.Counts["blocked"])}, Tone: tone, Detail: d})
+			fmt.Sprint(tl.Counts["doing"]), fmt.Sprint(tl.Counts["todo"]), fmt.Sprint(blocked)}, Tone: tone, Detail: d})
 	}
 	return out
 }

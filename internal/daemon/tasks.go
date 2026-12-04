@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/Zovaris/smithy/internal/tasks"
 )
@@ -13,6 +14,9 @@ func card(t tasks.Task) TaskCard {
 	c := TaskCard{File: t.File, NN: t.NN, Title: t.Title, Status: t.Status, Blockers: t.Blockers}
 	if t.PR != "-" {
 		c.PR = t.PR
+	}
+	if (strings.HasPrefix(c.PR, "https://") || strings.HasPrefix(c.PR, "http://")) && !strings.ContainsAny(c.PR, " \t") {
+		c.PRURL = c.PR
 	}
 	if c.Blockers == nil {
 		c.Blockers = []string{}

@@ -17,6 +17,10 @@ type (
 	Outcome           = api.Outcome
 	Project           = api.Project
 	ProjectList       = api.ProjectList
+	Plan              = api.Plan
+	PlanFile          = api.PlanFile
+	PlanInfo          = api.PlanInfo
+	PlanList          = api.PlanList
 	PromptState       = api.PromptState
 	ScheduleDetail    = api.ScheduleDetail
 	ScheduleList      = api.ScheduleList

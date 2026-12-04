@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clock, controlOf, effortMax, effortOptions, effortSuggest, setEffortRules, versionLine, intent, modelEditable, withImages } from "./parity";
+import { clock, controlOf, effortMax, effortOptions, effortSuggest, setEffortRules, versionLine, modelEditable, withImages } from "./parity";
+import { intent } from "./commands";
 
 describe("effort, the same rules as the TUI", () => {
   it("completes /effort with the agent's levels, default first, like the TUI", () => {

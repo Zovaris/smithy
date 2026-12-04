@@ -1,7 +1,7 @@
 import { I, type ShellIcon } from "./icons";
 import { follow, href, navActive, type NavId, type NavItem, type View } from "../lib/router";
 
-export const ICON: Record<NavId, ShellIcon> = { sessions: "msg", decisions: "inbox", board: "grid", stats: "layers", usage: "chart", bench: "gauge", automations: "bolt", memory: "book", settings: "gear" };
+export const ICON: Record<NavId, ShellIcon> = { sessions: "msg", decisions: "inbox", board: "grid", plans: "plan", stats: "layers", usage: "chart", bench: "gauge", automations: "bolt", memory: "book", settings: "gear" };
 
 // NavLink is one navigation item: its icon and its label, always visible.
 export function NavLink({ i, v, pending }: { i: NavItem; v: View; pending: number }) {

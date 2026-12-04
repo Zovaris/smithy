@@ -14,6 +14,14 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - `internal/auto` tests that call `Server.Cycle` directly now wait for its background notification flush (`sv.flushes`) in cleanup. The flush wrote `notify.json` under `$SMITHY_HOME` after the test returned, either into the temp home being removed or into the next test's home, which made `TestSpendCapSetting` and its neighbours fail with `TempDir RemoveAll cleanup: directory not empty`. The diagnostic that found it is removed.
 - Plans and task files in the TUI now draw markdown in the harness theme.
 
+### New
+
+- Plans in the harness: `/plans` in the TUI and the Plans page on the web (Work group) list every plan in `~/.smithy/plans`, open one to see its tasks (status, blocked, PR link, blockers) and its spec, and open any task file, its Status, Blocked by and PR lines shown as a header block above the text. Read-only; a plan or file on the web has its own link (`#/plans/<repo>/<plan>/<file>`).
+- Markdown on the web (chat replies, plans) now draws headings, *italics*, links, tables, quotes, rules and `[ ]` / `[x]` items. Links open only for http, https and mailto, in a new tab.
+
+### Fixed
+
+- Stats → Plans counts the todo tasks still waiting on a blocker in its blocked column (it always showed 0).
 ### Fixed
 
 - In the light theme, markdown tables keep visible lines on any terminal background, and inline code is readable on a clearly different background.
@@ -22,6 +30,11 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 - Themed markdown: `Palette.TableRule` (`kit.Theme.Dim`) colours table separators by tinting glamour's `│ ─ ┼` strings, which carry no colour of their own; inline code is drawn in `Strong` on `Border` (was accent on `Focus`, 3.4:1 in steel light), at least 4.5:1 in every theme, held by `TestMarkdownContrast`.
 - `smithy-md --theme <json>` recolours glamour's dark or light style with the harness palette (accent, text tiers, info, code background, rule; true-colour code blocks). `mdrender.RenderTheme` passes `kit.Theme.MarkdownPalette()`; `kit.Markdown` is the one TUI entry point (ascii without colour or Unicode, stock style when the helper predates `--theme`, source when it is missing) and drops OSC 8 links. The chat board's task file uses it (`infoPanel.md`). The web's `.md` already draws from the `--t-*` tokens (TK-150).
+- daemon: `GET /v1/plans`, `GET /v1/plans/{repo}/{plan}` and `GET /v1/plans/{repo}/{plan}/{file}` (spec.md or a task file, 1 MiB cap) read `layout.PlansHome()`; each name must be one non-hidden path element, so nothing outside the plans folder is reachable. `TaskCard` gains `pr_url` (the PR when it is an http(s) link) and `blocked`; `tasks.Read` loads a dir without remembering it. `smithy daemon --demo` serves the demo world's plans. Types in `api.gen.ts` (TK-149).
+- TUI: `/plans` overlay (`chat_plans.go`) with list, plan and file levels; files are drawn off the UI loop with `kit.Markdown` at the box width. Plans joins `navGroups` (Work) (TK-149).
+- web: `screens/plans.tsx` reads what to show from the address (`lib/plans.ts` `plansAt`); `PAGES` derives from the navigation; the tenth nav item takes Alt+Shift+0. `components/md.tsx` adds headings, italics, links (`safeHref`: http, https, mailto only; `rel="noopener noreferrer"`), tables with alignment, quotes, rules and task items; its new rules live in `md.css`, loaded with the component, so the first load stays in budget. `sizes.mjs` measures `#/plans`, a plan and a task file (TK-149).
+- Plan files: `tasks.Header` splits a task file's `# ` title, the `Key: value` lines right under it and the body; `PlanFile` carries `title`, `fields` and `body`, and the TUI and web draw the fields as a block (status toned, an http(s) value as a link) above the markdown body (TK-149).
+- web: `intent` moves from `lib/parity` to `lib/commands`; `parity` is in the first load, and through `intent` it pulled the whole command table in (first load 36885 to 36009 bytes gzip of 36864, after the TK-146 merge).
 
 ## v0.28.0 — 2026-12-03 — Optimization update
 
