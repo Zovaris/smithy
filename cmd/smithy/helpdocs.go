@@ -58,7 +58,7 @@ var helpDocs = map[string]helpDoc{
 	"board":    {groupDaily, []string{`smithy board add "Fix login" --priority 1`, "smithy board list --state todo", "smithy board show B-1"}, []string{"auto", "tasks"}},
 	"bench":    {groupMaint, []string{"smithy bench list", "smithy bench run --agent claude --skills v0.22.0", "smithy bench run --agent codex --task bug-sum-last"}, []string{"agent", "receipt"}},
 	"report":   {groupDaily, []string{"smithy report week"}, []string{"stats", "decisions"}},
-	"stats":    {groupDaily, []string{"smithy stats", "smithy stats --no-anim"}, []string{"auto", "report"}},
+	"stats":    {groupDaily, []string{"smithy stats", "smithy stats --server work"}, []string{"auto", "report"}},
 	"auto":     {groupDaily, []string{"smithy auto serve", "smithy auto status", "smithy auto poll --source github"}, []string{"config", "stats", "notify"}},
 	"tasks":    {groupDaily, []string{"smithy tasks board --all", "smithy tasks next"}, []string{"status"}},
 	"wait":     {groupDaily, []string{"smithy wait pr:42", "smithy wait pr:42 run:123 --all"}, []string{"status"}},

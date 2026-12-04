@@ -2,7 +2,7 @@ import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 
 // A view is what the center column shows: a session's conversation, the new-session page, or one
 // of the overview pages. Automations holds two tabs (lib/canonical).
-export type Page = "sessions" | "usage" | "board" | "decisions" | "setup" | "bench" | "automations" | "memory";
+export type Page = "sessions" | "stats" | "usage" | "board" | "decisions" | "setup" | "bench" | "automations" | "memory";
 export type View = { name: "session"; id: string } | { name: "new" } | { name: Page };
 
 // PAGES is every routed page and its title.
@@ -10,6 +10,7 @@ export const PAGES: { id: Page; label: string }[] = [
   { id: "sessions", label: "Sessions" },
   { id: "decisions", label: "Decisions" },
   { id: "board", label: "Board" },
+  { id: "stats", label: "Stats" },
   { id: "usage", label: "Usage" },
   { id: "bench", label: "Bench" },
   { id: "automations", label: "Automations" },
@@ -22,12 +23,12 @@ export const AUTOMATIONS: Page = "automations";
 
 // The navigation the web and the TUI share (docs/GLOSSARY.md): the same labels, order and groups;
 // key is the web's Alt+Shift+<key> jump (Alt+1 and Alt+2 focus the split panes).
-export type NavId = "sessions" | "decisions" | "board" | "usage" | "bench" | "automations" | "memory" | "settings";
+export type NavId = "sessions" | "decisions" | "board" | "stats" | "usage" | "bench" | "automations" | "memory" | "settings";
 export type NavItem = { id: NavId; label: string; view: View; key: string };
 const item = (id: NavId, label: string, view: View): Omit<NavItem, "key"> => ({ id, label, view });
 const groups: { label: string; items: Omit<NavItem, "key">[] }[] = [
   { label: "Work", items: [item("sessions", "Sessions", { name: "sessions" }), item("decisions", "Decisions", { name: "decisions" }), item("board", "Board", { name: "board" })] },
-  { label: "Watch", items: [item("usage", "Usage", { name: "usage" }), item("bench", "Bench", { name: "bench" })] },
+  { label: "Watch", items: [item("stats", "Stats", { name: "stats" }), item("usage", "Usage", { name: "usage" }), item("bench", "Bench", { name: "bench" })] },
   { label: "Automate", items: [item("automations", "Automations", { name: AUTOMATIONS }), item("memory", "Memory", { name: "memory" })] },
   { label: "Configure", items: [item("settings", "Settings", { name: "setup" })] },
 ];

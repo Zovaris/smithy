@@ -10,10 +10,11 @@ import (
 	"github.com/Zovaris/smithy/internal/codemode"
 	"github.com/Zovaris/smithy/internal/daemon"
 	"github.com/Zovaris/smithy/internal/remote"
+	"github.com/Zovaris/smithy/internal/stats"
 	_ "github.com/Zovaris/smithy/internal/store"
 	"github.com/Zovaris/smithy/internal/tui/chat"
 	"github.com/Zovaris/smithy/internal/tui/kit"
-	"github.com/Zovaris/smithy/internal/tui/stats"
+	"github.com/Zovaris/smithy/internal/tui/serveview"
 )
 
 // registerHarness adds the daemon, chat, web, board and API commands (docs/adr/0009).
@@ -22,11 +23,11 @@ func registerHarness() {
 	registerMcp()
 	registerMemory()
 	registerWorkflow()
-	kit.Version, daemon.Version = version, version
+	kit.Version, daemon.Version, stats.Version = version, version, version
 	agents.APIProvider = provider.New
 	agents.CodeMode = func(t apiloop.Tools) apiloop.Tools { return codemode.Wrap(t, codemode.Limits{}) }
 	register("daemon", harnessSummary["daemon"], daemon.Usage, "--bg --port= --idle-exit= --demo --agent= --once --max-hours=", func(args []string) int {
-		return daemon.Main(args, stats.RunServeView)
+		return daemon.Main(args, serveview.RunServeView)
 	})
 	register("stop", harnessSummary["stop"], daemon.StopUsage, "", func([]string) int {
 		return daemon.Stop(os.Stdout, 10*time.Second)

@@ -103,17 +103,3 @@ func percentile(ds []time.Duration, p float64) time.Duration {
 	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
 	return s[min(int(p*float64(len(s)-1)+0.5), len(s)-1)]
 }
-
-// histogram buckets durations into n bins from 0 to the p95.
-func histogram(ds []time.Duration, n int) []int {
-	out := make([]int, n)
-	hi := percentile(ds, 0.95)
-	if hi <= 0 {
-		return out
-	}
-	for _, d := range ds {
-		i := int(float64(d) / float64(hi) * float64(n-1))
-		out[max(min(i, n-1), 0)]++
-	}
-	return out
-}

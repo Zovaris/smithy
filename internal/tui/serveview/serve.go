@@ -1,4 +1,5 @@
-package stats
+// Package serveview is the compact live view smithy auto serve and the daemon draw in a terminal.
+package serveview
 
 import (
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/Zovaris/smithy/internal/auto"
 	"github.com/Zovaris/smithy/internal/layout"
+	"github.com/Zovaris/smithy/internal/stats"
 	"github.com/Zovaris/smithy/internal/tui/kit"
 	"github.com/charmbracelet/colorprofile"
 )
@@ -25,8 +27,8 @@ type serveView struct {
 	now     func() time.Time
 	hb      *auto.Heartbeat
 	st      auto.Status
-	snap    Snapshot
-	load    func(time.Time) Snapshot
+	snap    stats.Snapshot
+	load    func(time.Time) stats.Snapshot
 	loaded  time.Time
 	recent  []string
 	confirm bool
@@ -50,12 +52,12 @@ func RunServeView(done <-chan struct{}, sv *auto.Server, logs <-chan string) err
 	if os.Getenv("NO_COLOR") != "" {
 		p = colorprofile.Ascii
 	}
-	m := newServeView(done, sv, logs, kit.NewTheme(true, p, kit.Utf8Locale()), time.Now, Load)
+	m := newServeView(done, sv, logs, kit.NewTheme(true, p, kit.Utf8Locale()), time.Now, stats.Load)
 	_, err := tea.NewProgram(m).Run()
 	return err
 }
 
-func newServeView(done <-chan struct{}, sv *auto.Server, logs <-chan string, th kit.Theme, now func() time.Time, load func(time.Time) Snapshot) serveView {
+func newServeView(done <-chan struct{}, sv *auto.Server, logs <-chan string, th kit.Theme, now func() time.Time, load func(time.Time) stats.Snapshot) serveView {
 	m := serveView{th: th, sv: sv, done: done, logs: logs, now: now, load: load, width: 80}
 	m.refresh()
 	return m
@@ -157,13 +159,16 @@ func (m serveView) lines() []string {
 	switch health {
 	case "running":
 		state = t.Fg(t.Ok).Render(t.G.On+" running") + dot + val.Render(fmt.Sprintf("pid %d", hb.PID)) + dot +
-			val.Render("agent "+hb.Agent) + dot + mut.Render("up "+dur(now.Sub(hb.Started)))
+			val.Render("agent "+hb.Agent) + dot + mut.Render("up "+stats.Dur(now.Sub(hb.Started)))
 	case "stale":
 		state = t.Fg(t.Warn).Render(t.G.Half+" stale") + dot + mut.Render(fmt.Sprintf("pid %d", hb.PID))
 	}
 	out := []string{" " + t.Fg(t.Accent).Bold(!t.Plain).Render("smithy serve") + "  " + state}
 
-	src := or(strings.Join(m.st.Sources, ", "))
+	src := strings.Join(m.st.Sources, ", ")
+	if src == "" {
+		src = "-"
+	}
 	next := "-"
 	loop := "-"
 	if hb != nil {
@@ -186,10 +191,10 @@ func (m serveView) lines() []string {
 	sess := mut.Render("none")
 	if hb.SessionRunning() {
 		sess = val.Render(fmt.Sprintf("pid %d", hb.SessionPID)) + dot + val.Render(hb.Agent) + dot +
-			mut.Render(dur(now.Sub(hb.SessionAt))) + dot + mut.Render(kit.Short(layout.Tilde(hb.SessionLog), max(w-40, 20)))
+			mut.Render(stats.Dur(now.Sub(hb.SessionAt))) + dot + mut.Render(kit.Short(layout.Tilde(hb.SessionLog), max(w-40, 20)))
 	}
 	out = append(out, label("session")+sess)
-	working, waiting, stuck, ready, ci := Model{snap: m.snap}.counts()
+	working, waiting, stuck, ready, ci := stats.Counts(m.snap)
 	out = append(out, label("workers")+val.Render(fmt.Sprintf("%d working", working))+dot+val.Render(fmt.Sprintf("%d waiting", waiting))+dot+
 		val.Render(fmt.Sprintf("%d stuck", stuck))+dot+val.Render(fmt.Sprintf("%d ready", ready))+dot+val.Render(fmt.Sprintf("%d CI running", ci)))
 	out = append(out, "", label("recent"))
@@ -205,7 +210,7 @@ func (m serveView) lines() []string {
 	} else if m.confirm {
 		out = append(out, " "+t.Fg(t.Warn).Bold(!t.Plain).Render("stop serve? running agents keep going (y/n)"))
 	} else {
-		out = append(out, mut.Render(" esc/q stop "+t.G.Dot+" smithy stats for the full dashboard"))
+		out = append(out, mut.Render(" esc/q stop "+t.G.Dot+" /stats in smithy for the full dashboard"))
 	}
 	return out
 }

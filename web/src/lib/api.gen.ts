@@ -176,6 +176,30 @@ export type State = {
   version?: string;
 };
 
+export type StatsReport = {
+  at: string;
+  repo: string;
+  watch: string;
+  demo?: boolean;
+  views: StatsView[];
+  errors?: string[];
+};
+
+export type StatsRow = {
+  cells: string[];
+  tone?: string;
+  head?: boolean;
+  url?: string;
+  detail?: unknown[][];
+};
+
+export type StatsView = {
+  name: string;
+  meaning: string;
+  cols: string[];
+  rows: StatsRow[];
+};
+
 export type SubscribeParams = {
   topics: string[];
   since?: Record<string, number>;

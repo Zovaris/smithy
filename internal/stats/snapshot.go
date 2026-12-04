@@ -1,6 +1,6 @@
-// Package stats is `smithy stats`: a live, read-only dashboard of the auto watcher, warden batches,
-// task lists and pending decisions. It reads local files, and the questions waiting on you from the
-// running daemon (the same source as smithy chat).
+// Package stats reads the forge's state (the auto watcher, warden batches, task lists, events and
+// pending decisions) and shapes it into the read-only views the harness shows under /stats and the
+// web's Stats screen. The daemon serves them at GET /v1/stats and adds the questions it holds.
 package stats
 
 import (
@@ -21,7 +21,7 @@ import (
 	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/tasks"
-	"github.com/Zovaris/smithy/internal/tui/kit"
+	"github.com/Zovaris/smithy/internal/text"
 )
 
 // Snapshot is everything the dashboard shows, read at one moment.
@@ -40,6 +40,7 @@ type Snapshot struct {
 	Rates     map[string]int // API requests left per source, when the source reports it
 	Repo      string
 	Demo      bool
+	System    System
 	Errors    []string
 }
 
@@ -125,10 +126,10 @@ var (
 	})
 	decisionsFile    = sync.OnceValue(decisions.File)
 	pendingDecisions = func() ([]string, error) { return decisions.PendingIn(decisionsFile()) }
-	waitingQuestions = daemonWaiting
 )
 
-// Load reads the snapshot from local files; a part that fails to read is left empty and named in Errors.
+// Load reads the snapshot from local files; a part that fails to read is left empty and named in
+// Errors. Waiting is left to the caller, the daemon that holds the questions.
 func Load(now time.Time) Snapshot {
 	snap := Snapshot{At: now}
 	s, err := auto.LoadSettings()
@@ -160,7 +161,7 @@ func Load(now time.Time) Snapshot {
 	}
 	w.Alive = w.Polled && now.Sub(w.LastPoll) <= time.Duration(3*s.Every)*time.Second
 	w.Serve = auto.ServeOf(now)
-	w.Serve.Agent, w.Serve.SessionLog, w.Serve.Loop, w.Serve.SessionDir = kit.Clean(w.Serve.Agent), kit.Clean(w.Serve.SessionLog), kit.Clean(w.Serve.Loop), kit.Clean(w.Serve.SessionDir)
+	w.Serve.Agent, w.Serve.SessionLog, w.Serve.Loop, w.Serve.SessionDir = text.Clean(w.Serve.Agent), text.Clean(w.Serve.SessionLog), text.Clean(w.Serve.Loop), text.Clean(w.Serve.SessionDir)
 	snap.Watcher = w
 	snap.Queue = st.Queue
 
@@ -223,68 +224,64 @@ func Load(now time.Time) Snapshot {
 	}
 	snap.Watcher.SpendCap = s.MaxCostPerDay
 	snap.Repo = repoName()
+	snap.System = LoadSystem(now)
 
 	if d, err := pendingDecisions(); err != nil {
 		snap.Errors = append(snap.Errors, "decisions: "+err.Error())
 	} else {
 		snap.Decisions = d
 	}
-	if w, err := waitingQuestions(); err != nil {
-		snap.Errors = append(snap.Errors, "daemon: "+err.Error())
-	} else {
-		snap.Waiting = w
-	}
-	return sanitize(snap)
+	return Sanitize(snap)
 }
 
 func cleanAll(l []string) []string {
 	for i := range l {
-		l[i] = kit.Clean(l[i])
+		l[i] = text.Clean(l[i])
 	}
 	return l
 }
 
-// sanitize cleans every string in the snapshot.
-func sanitize(s Snapshot) Snapshot {
+// Sanitize cleans every string in the snapshot.
+func Sanitize(s Snapshot) Snapshot {
 	s.Watcher.Sources = cleanAll(s.Watcher.Sources)
-	s.Watcher.Hours = kit.Clean(s.Watcher.Hours)
+	s.Watcher.Hours = text.Clean(s.Watcher.Hours)
 	for i := range s.Queue {
 		q := &s.Queue[i]
 		q.Source, q.Key, q.ID, q.Title, q.URL, q.Body, q.Model, q.Speed =
-			kit.Clean(q.Source), kit.Clean(q.Key), kit.Clean(q.ID), kit.Clean(q.Title), kit.Clean(q.URL), kit.Clean(q.Body), kit.Clean(q.Model), kit.Clean(q.Speed)
+			text.Clean(q.Source), text.Clean(q.Key), text.Clean(q.ID), text.Clean(q.Title), text.Clean(q.URL), text.Clean(q.Body), text.Clean(q.Model), text.Clean(q.Speed)
 	}
 	for i := range s.Batches {
 		b := &s.Batches[i]
-		b.Name = kit.Clean(b.Name)
+		b.Name = text.Clean(b.Name)
 		for j := range b.Items {
 			it := &b.Items[j]
 			it.ID, it.Stage, it.State, it.Phase, it.Progress, it.PR, it.CI, it.Age, it.Text, it.Title, it.Model =
-				kit.Clean(it.ID), kit.Clean(it.Stage), kit.Clean(it.State), kit.Clean(it.Phase), kit.Clean(it.Progress), kit.Clean(it.PR),
-				kit.Clean(it.CI), kit.Clean(it.Age), kit.Clean(it.Text), kit.Clean(it.Title), kit.Clean(it.Model)
+				text.Clean(it.ID), text.Clean(it.Stage), text.Clean(it.State), text.Clean(it.Phase), text.Clean(it.Progress), text.Clean(it.PR),
+				text.Clean(it.CI), text.Clean(it.Age), text.Clean(it.Text), text.Clean(it.Title), text.Clean(it.Model)
 			it.Batch, it.Source, it.Branch, it.Worktree, it.LastBeat, it.Log =
-				kit.Clean(it.Batch), kit.Clean(it.Source), kit.Clean(it.Branch), kit.Clean(it.Worktree), kit.Clean(it.LastBeat), kit.Clean(it.Log)
-			it.Repo, it.Speed = kit.Clean(it.Repo), kit.Clean(it.Speed)
+				text.Clean(it.Batch), text.Clean(it.Source), text.Clean(it.Branch), text.Clean(it.Worktree), text.Clean(it.LastBeat), text.Clean(it.Log)
+			it.Repo, it.Speed = text.Clean(it.Repo), text.Clean(it.Speed)
 			it.LogTail = cleanAll(it.LogTail)
 			for k := range it.Card {
-				it.Card[k] = [2]string{kit.Clean(it.Card[k][0]), kit.Clean(it.Card[k][1])}
+				it.Card[k] = [2]string{text.Clean(it.Card[k][0]), text.Clean(it.Card[k][1])}
 			}
 			if it.Updated != nil {
-				u := kit.Clean(*it.Updated)
+				u := text.Clean(*it.Updated)
 				it.Updated = &u
 			}
 		}
 	}
 	for i := range s.Tasks {
 		tl := &s.Tasks[i]
-		tl.Dir = kit.Clean(tl.Dir)
+		tl.Dir = text.Clean(tl.Dir)
 		counts := map[string]int{}
 		for k, v := range tl.Counts {
-			counts[kit.Clean(k)] += v
+			counts[text.Clean(k)] += v
 		}
 		tl.Counts = counts
 		for j := range tl.Tasks {
 			t := &tl.Tasks[j]
-			t.File, t.NN, t.Title, t.Status, t.PR = kit.Clean(t.File), kit.Clean(t.NN), kit.Clean(t.Title), kit.Clean(t.Status), kit.Clean(t.PR)
+			t.File, t.NN, t.Title, t.Status, t.PR = text.Clean(t.File), text.Clean(t.NN), text.Clean(t.Title), text.Clean(t.Status), text.Clean(t.PR)
 			t.Blockers = cleanAll(t.Blockers)
 		}
 		for k, v := range tl.Text {
@@ -293,27 +290,27 @@ func sanitize(s Snapshot) Snapshot {
 	}
 	for i := range s.Worktrees {
 		w := &s.Worktrees[i]
-		w.Path, w.Branch, w.Item = kit.Clean(w.Path), kit.Clean(w.Branch), kit.Clean(w.Item)
+		w.Path, w.Branch, w.Item = text.Clean(w.Path), text.Clean(w.Branch), text.Clean(w.Item)
 		w.Status = cleanAll(w.Status)
 	}
 	for i := range s.History {
 		e := &s.History[i]
-		e.Kind, e.Batch, e.Item, e.Source, e.ID, e.PR, e.Detail = kit.Clean(e.Kind), kit.Clean(e.Batch), kit.Clean(e.Item), kit.Clean(e.Source), kit.Clean(e.ID), kit.Clean(e.PR), kit.Clean(e.Detail)
+		e.Kind, e.Batch, e.Item, e.Source, e.ID, e.PR, e.Detail = text.Clean(e.Kind), text.Clean(e.Batch), text.Clean(e.Item), text.Clean(e.Source), text.Clean(e.ID), text.Clean(e.PR), text.Clean(e.Detail)
 	}
 	for i := range s.Events {
 		e := &s.Events[i]
-		e.Kind, e.Batch, e.Item, e.Source, e.ID, e.PR, e.Detail = kit.Clean(e.Kind), kit.Clean(e.Batch), kit.Clean(e.Item), kit.Clean(e.Source), kit.Clean(e.ID), kit.Clean(e.PR), kit.Clean(e.Detail)
+		e.Kind, e.Batch, e.Item, e.Source, e.ID, e.PR, e.Detail = text.Clean(e.Kind), text.Clean(e.Batch), text.Clean(e.Item), text.Clean(e.Source), text.Clean(e.ID), text.Clean(e.PR), text.Clean(e.Detail)
 	}
 	for i := range s.Activity {
 		e := &s.Activity[i]
-		e.Kind, e.Text, e.URL = kit.Clean(e.Kind), kit.Clean(e.Text), kit.Clean(e.URL)
+		e.Kind, e.Text, e.URL = text.Clean(e.Kind), text.Clean(e.Text), text.Clean(e.URL)
 	}
-	s.Watcher.Team = kit.Clean(s.Watcher.Team)
-	s.Repo = kit.Clean(s.Repo)
+	s.Watcher.Team = text.Clean(s.Watcher.Team)
+	s.Repo = text.Clean(s.Repo)
 	s.Decisions = cleanAll(s.Decisions)
 	for i := range s.Waiting {
 		d := &s.Waiting[i]
-		d.ID, d.Question, d.Session = kit.Clean(d.ID), kit.Clean(d.Question), kit.Clean(d.Session)
+		d.ID, d.Question, d.Session = text.Clean(d.ID), text.Clean(d.Question), text.Clean(d.Session)
 		d.Options = cleanAll(append([]string(nil), d.Options...))
 	}
 	s.Errors = cleanAll(s.Errors)
@@ -377,7 +374,7 @@ func activity(st *auto.State, batches []Batch) []Event {
 			text := b.Name + "/" + it.ID + " " + it.State
 			url := ""
 			if it.PR != "-" {
-				text += " · PR " + shortPR(it.PR)
+				text += " · PR " + ShortPR(it.PR)
 				url = it.PR
 			}
 			if it.CI != "-" {

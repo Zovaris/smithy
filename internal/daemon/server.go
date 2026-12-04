@@ -71,6 +71,8 @@ type Server struct {
 	Version string
 	// Ready, when set, replaces agent detection (tests).
 	Ready func() []agents.Ready
+	// StatsDemo serves GET /v1/stats from the demo world (smithy daemon --demo).
+	StatsDemo bool
 	// Doctor, when set, replaces running `smithy doctor` (tests).
 	Doctor func(context.Context) []string
 	// Models, when set, replaces model discovery (tests).
@@ -370,6 +372,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/usage", sv.tokenUsage)
 	mux.HandleFunc("GET /v1/usage/life", sv.lifeUsage)
 	mux.HandleFunc("GET /v1/usage/budget", sv.budget)
+	mux.HandleFunc("GET /v1/stats", sv.forgeStats)
 	mux.HandleFunc("GET /v1/tend", sv.tendView)
 	mux.HandleFunc("GET /v1/workflows", sv.listWorkflows)
 	mux.HandleFunc("GET /v1/workflows/{name}", sv.getWorkflow)
