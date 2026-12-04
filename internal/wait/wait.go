@@ -228,6 +228,10 @@ func (w *prWatcher) poll() ([]string, error) {
 			s.checks = checks{state: ci.State, why: ci.Why}
 		}
 	}
+	if gitx.NoCI() && s.state == "OPEN" {
+		ci := gitx.WithNoCI(gitx.CI{}, ".", s.head)
+		s.checks = checks{state: ci.State, why: ci.Why}
+	}
 	if last != nil && s.head != last.head && last.fp != "" {
 		w.stale = last.fp
 	}

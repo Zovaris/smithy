@@ -937,6 +937,21 @@ func TestRelaunchLineWhileCardsOpen(t *testing.T) {
 	}
 }
 
+func TestNoCIWaitsForAReceiptNotChecks(t *testing.T) {
+	e := sandbox(t)
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	os.WriteFile(cfg, []byte(`{"ci":{"none":true}}`), 0o644)
+	t.Setenv("SMITHY_CONFIG", cfg)
+	e.put(t, "pr.json", prFixture{rollup: green}.json())
+	w := newPR("5", allOpts())
+	if got, _ := w.poll(); len(got) != 0 {
+		t.Fatalf("ci.none without a receipt for head reported: %v", got)
+	}
+	if !strings.Contains(w.last.checks.why, "no passing test receipt") {
+		t.Fatalf("why %q", w.last.checks.why)
+	}
+}
+
 func TestEmptyBatchIsNotDone(t *testing.T) {
 	sandbox(t)
 	dir := filepath.Join(os.Getenv("WARDEN_HOME"), "b0")

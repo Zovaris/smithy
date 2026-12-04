@@ -12,7 +12,7 @@ import (
 	"github.com/Zovaris/smithy/internal/ghx"
 )
 
-const verifyUsage = "usage: smithy verify <repo-dir> <branch> [pr-url|number]\n  a PR URL is checked against <repo-dir>'s origin (exit 2 on a mismatch); prefer it over a number\n  <repo-dir> is the local checkout path (\".\" for here), not owner/name\nverdicts: green or merged (exit 0); draft, everything green but still a draft (exit 3);\nconflict, the PR can't merge into its base (exit 4: rebase or merge the base, then re-verify);\npending (with why: checks running, no checks yet, only skipped checks, required checks not reported yet, just pushed, or GitHub has not computed mergeable yet), red, unpushed, closed, no-pr (exit 1).\nchecks= is green, red, pending or none (no checks, or only skipped or neutral ones). Empty is never green: none is pending: no checks yet,\na base branch's required checks must all be present and passing, and for 90s after a push a green read stays pending (checks may still register)."
+const verifyUsage = "usage: smithy verify <repo-dir> <branch> [pr-url|number]\n  a PR URL is checked against <repo-dir>'s origin (exit 2 on a mismatch); prefer it over a number\n  <repo-dir> is the local checkout path (\".\" for here), not owner/name\nverdicts: green or merged (exit 0); draft, everything green but still a draft (exit 3);\nconflict, the PR can't merge into its base (exit 4: rebase or merge the base, then re-verify);\npending (with why: checks running, no checks yet, only skipped checks, required checks not reported yet, just pushed, or GitHub has not computed mergeable yet), red, unpushed, closed, no-pr (exit 1).\nchecks= is green, red, pending or none (no checks, or only skipped or neutral ones). Empty is never green: none is pending: no checks yet,\na base branch's required checks must all be present and passing, and for 90s after a push a green read stays pending (checks may still register).\nci.none true (a repo with no CI): PR checks are ignored; green is a fresh passing receipt for the head (smithy receipt run), else pending."
 
 var (
 	prURLRe  = regexp.MustCompile(`github\.com/([^/\s]+/[^/\s]+)/pull/\d+`)
@@ -129,7 +129,7 @@ func VerifyMain(args []string) int {
 		return 1
 	}
 	state, head, mergeable, draft := jqText(v.State), jqText(v.HeadRefOid), jqText(v.Mergeable), jqText(v.IsDraft)
-	ci := InGrace(Evaluate(v.StatusCheckRollup, Required(PRRepo(jqText(v.URL)), v.BaseRefName)), PushedAt(".", branch, head), time.Now())
+	ci := WithNoCI(InGrace(Evaluate(v.StatusCheckRollup, Required(PRRepo(jqText(v.URL)), v.BaseRefName)), PushedAt(".", branch, head), time.Now()), ".", head)
 	checks := ci.State
 	local := git("rev-parse", "--verify", "-q", "refs/heads/"+branch)
 	verdict := Verdict(state, checks, mergeable, draft == "true", local, head, func() bool {

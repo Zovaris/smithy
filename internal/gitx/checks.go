@@ -1,11 +1,15 @@
 package gitx
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/ghx"
 )
 
@@ -166,6 +170,50 @@ func PushedAt(dir, branch, head string) time.Time {
 		}
 	}
 	return t
+}
+
+// NoCI reports the repo's ci.none opt-in: no CI, so a local test receipt stands in for checks.
+func NoCI() bool { return config.Get("ci.none", "false") == "true" }
+
+// WithNoCI is ci unchanged unless ci.none is on; then PR checks are ignored and the green signal
+// is a fresh passing receipt for head in the checkout at dir (smithy receipt run: exit 0, clean
+// tree, tests ran). No such receipt is pending.
+func WithNoCI(ci CI, dir, head string) CI {
+	if !NoCI() {
+		return ci
+	}
+	if ReceiptPasses(dir, head) {
+		return CI{State: "green", Why: "ci.none: passing receipt for head"}
+	}
+	return CI{State: "pending", Why: "ci.none: no passing test receipt for head " + shortSHA(head)}
+}
+
+// ReceiptPasses reports a receipt in <repo>/.smelt/receipts.jsonl taken on head with exit 0, a
+// clean tree and tests that ran.
+func ReceiptPasses(dir, head string) bool {
+	if head == "" {
+		return false
+	}
+	root := ghx.RepoRoot(dir)
+	if root == "" {
+		return false
+	}
+	b, err := os.ReadFile(filepath.Join(root, ".smelt", "receipts.jsonl"))
+	if err != nil {
+		return false
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		var r struct {
+			Commit  string `json:"commit"`
+			Exit    int    `json:"exit"`
+			Dirty   bool   `json:"dirty"`
+			NoTests bool   `json:"no_tests"`
+		}
+		if json.Unmarshal([]byte(l), &r) == nil && r.Commit == head && r.Exit == 0 && !r.Dirty && !r.NoTests {
+			return true
+		}
+	}
+	return false
 }
 
 // Required is the base branch's required check names (branch protection and rulesets); nil when

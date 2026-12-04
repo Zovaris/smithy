@@ -228,7 +228,7 @@ func mergeBlock(ref string) string {
 	head := jqText(v.HeadRefOid)
 	repo := PRRepo(jqText(v.URL))
 	cwd, _ := os.Getwd()
-	ci := InGrace(Evaluate(v.StatusCheckRollup, Required(repo, v.BaseRefName)), PushedAt(cwd, v.HeadRefName, head), time.Now())
+	ci := WithNoCI(InGrace(Evaluate(v.StatusCheckRollup, Required(repo, v.BaseRefName)), PushedAt(cwd, v.HeadRefName, head), time.Now()), cwd, head)
 	switch {
 	case ci.State == "red":
 		return "checks red: " + strings.Join(ci.Failed, ",")
