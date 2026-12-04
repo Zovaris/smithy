@@ -119,7 +119,7 @@ func TestPRDiffPagesHidesSecretsAndFiltersByCommit(t *testing.T) {
 	}
 	q.Set("offset", "2")
 	p2 := page(q)
-	all := append(p.Files, p2.Files...)
+	all := append(append([]PRFileDiff{}, p.Files...), p2.Files...)
 	for _, f := range all {
 		if f.Path == "server.pem" && (!f.Hidden || f.Diff != "" || f.Notice == "") {
 			t.Fatalf("a key's diff is hidden: %+v", f)
