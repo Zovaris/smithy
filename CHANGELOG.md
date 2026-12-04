@@ -33,7 +33,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 ### Fixed
 
 - A plan or task file section with nothing filled in (only `- [ ]` or `- create:  · modify:` placeholders, or nothing) shows a dimmed "(empty)" under its heading in the TUI and the web, instead of looking broken.
-- Started in a folder with no session yet, `/files` and `/pr` in the TUI show that folder, and a new chat starts there by default, instead of the daemon's default project.
+- Started in a folder with no session yet, `/files`, `/pr` and `/commits` in the TUI show that folder, and a new chat starts there by default, instead of the daemon's default project.
 - Markdown headings in the TUI no longer show their `##` markers: they are bold, in the accent colour for the second level and stronger text below it.
 - Stats → Plans counts the todo tasks still waiting on a blocker in its blocked column (it always showed 0).
 - Going back from `/files` to `/pr` on the web keeps your place: the same line, scroll, commit and layout.
@@ -52,6 +52,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Details
 
+- `/commits` reads through `viewRoot()` too, and its daemon routes through `sessionDir(r)`, so with no session it shows the chat's folder.
 - TUI `/plans` mouse: `plansRows` is the box `plansBox` lays over the screen; `plansClick` maps a click on a table row to the plan or task and `plansWheel` sends three arrow keys a notch.
 - web `/pr` picker: a PRs button (32px) and `needsPick` open the list from `loadPRs`; a choice reloads with `prQuery`'s `number`.
 - TUI `/pr` picker (`chat_prpick.go`): `prState.number` is the picked PR (0 the branch) and rides on every `prFetch` (`PROf` when the client has `prPickAPI`); a branch view with no PR, no notice and GitHub reachable opens `prPick` once per `/pr`; `prClick`/`prWheel` map the mouse through `boxOrigin`.
