@@ -57,6 +57,7 @@ const (
 	overlayPR        // /pr: the session's branch and PR, read-only
 	overlayStats     // /stats: the forge's views
 	overlayPlans     // /plans: plans, their spec and tasks, read-only
+	overlayCommits   // /commits: the session repo's log, read-only
 )
 
 // chatTool is the data of a "tool" event: one tool call of a session's turn.
@@ -466,6 +467,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openFilesArg(arg)
 	case "pr":
 		return m.openPR()
+	case "commits":
+		return m.openCommits()
 	case "context":
 		return m.openContext()
 	case "config", "settings":
@@ -529,6 +532,8 @@ func (m chatView) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch {
+	case m.overlay == overlayCommits:
+		return m.commitsClick(msg)
 	case m.overlay != overlayNone:
 		return m, nil
 	case msg.Y == head+m.rows() && m.refined() != "" && !m.working():
@@ -627,6 +632,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.filesKey(msg)
 	case overlayPR:
 		return m.prKey(msg)
+	case overlayCommits:
+		return m.commitsKey(msg)
 	case overlayContext:
 		return m.contextKey(msg)
 	case overlayAgents:
