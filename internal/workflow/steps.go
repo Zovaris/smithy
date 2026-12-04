@@ -358,7 +358,12 @@ func (r *runner) github(ctx context.Context, s Step, sc *scope, res *StepResult)
 		}
 		runs = [][]string{{"git", "push", "-u", "origin", "HEAD"}, {"gh", "pr", "create", "--title", title, "--body", body}}
 	case "merge":
-		runs = [][]string{{"gh", "pr", "merge", pr, "--squash"}}
+		// smithy pr merge refuses a PR whose checks aren't green (none, skipped-only or just pushed).
+		self, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		runs = [][]string{{self, "pr", "merge", pr, "--squash"}}
 	}
 	exe := r.env.Exec
 	if exe == nil {

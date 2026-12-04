@@ -187,6 +187,24 @@ func TestGitHubSteps(t *testing.T) {
 	}
 }
 
+func TestGitHubMergeGoesThroughTheGreenGate(t *testing.T) {
+	t.Parallel()
+	w := parse(t, `{"name":"m","allow_write":true,"steps":[
+	 {"id":"q","kind":"ask","question":"merge?","options":["yes","no"]},
+	 {"id":"m","kind":"github","action":"merge","pr":"12","when":{"step":"q","equals":"yes"}}]}`)
+	f := &fake{reply: "yes"}
+	env := f.env()
+	var argvs [][]string
+	env.Exec = func(_ context.Context, _ string, argv []string) (string, int, error) {
+		argvs = append(argvs, argv)
+		return "", 0, nil
+	}
+	r := Run(context.Background(), w, env)
+	if r.Status != StatusOK || len(argvs) != 1 || argvs[0][0] == "gh" || strings.Join(argvs[0][1:], " ") != "pr merge 12 --squash" {
+		t.Fatalf("%s %s %q", r.Status, r.Error, argvs)
+	}
+}
+
 func TestValidateAISteps(t *testing.T) {
 	t.Parallel()
 	bad := []string{

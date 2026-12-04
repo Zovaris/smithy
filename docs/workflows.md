@@ -158,7 +158,7 @@ on yes a `github pr` step pushes the branch and opens the PR.
 | `http` | `method`, `url`, `headers`, `body`; `{{secret.name}}` (a key from `smithy auth set`) works in headers and body only | the response body; `exit` is the status, 400 and up fails |
 | `parallel` | `branches`: lists of steps run at the same time; their results and variables join the run after | a JSON array of each branch's last output |
 | `wait` | `for` (a duration), or `check` (a command polled every `every`, default 30s, until it exits 0; `timeout` caps it) | the check's last output |
-| `github` | `action`: `alerts`, `prs`, `issues` (read), `comment` and `label` (with `pr`), `issue` (`title`, `body`), `pr` (pushes the branch and opens a PR with `title`, `body`), `merge` (with `pr`). Run with `gh`, no shell | gh's output |
+| `github` | `action`: `alerts`, `prs`, `issues` (read), `comment` and `label` (with `pr`), `issue` (`title`, `body`), `pr` (pushes the branch and opens a PR with `title`, `body`), `merge` (with `pr`, through `smithy pr merge`: refused unless the PR's checks are green; no checks, only skipped ones or a push under 90s old are not). Run with `gh`, no shell | gh's output |
 | `file` | `op`: `read`, `write` or `append`; `path`; `content`. Only inside the workflow's `files` folders (symlinks resolved) | the text read, or the bytes written |
 | `code` | `code`: JavaScript that reads `steps`, `inputs` and `vars` (no templates) | its `return` value, or else its last expression: strings bare, the rest as JSON |
 
