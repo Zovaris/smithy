@@ -4,20 +4,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
-	"regexp"
+		"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Zovaris/smithy/internal/ghx"
 )
 
-const verifyUsage = "usage: smithy verify <repo-dir> <branch> [pr-url|number]\n  a PR URL is checked against <repo-dir>'s origin (exit 2 on a mismatch); prefer it over a number\n  <repo-dir> is the local checkout path (\".\" for here), not owner/name\nverdicts: green or merged (exit 0); draft, everything green but still a draft (exit 3);\nconflict, the PR can't merge into its base (exit 4: rebase or merge the base, then re-verify);\npending (checks running, or GitHub has not computed mergeable yet), red, unpushed, closed, no-pr (exit 1). checks= is green, red, pending or none (no checks, or only skipped or neutral ones);\nnone counts as pending when .github/workflows holds a workflow (CI has not registered yet); with no workflow there, none counts green (no CI configured), and a PR whose checks are all skipped is none."
-
-var (
-	failRe    = regexp.MustCompile(`(?i)FAIL|ERROR|CANCEL|TIMED_OUT|ACTION_REQUIRED`)
-	pendingRe = regexp.MustCompile(`(?i)PENDING|QUEUED|IN_PROGRESS|EXPECTED|WAITING`)
-)
+const verifyUsage = "usage: smithy verify <repo-dir> <branch> [pr-url|number]\n  a PR URL is checked against <repo-dir>'s origin (exit 2 on a mismatch); prefer it over a number\n  <repo-dir> is the local checkout path (\".\" for here), not owner/name\nverdicts: green or merged (exit 0); draft, everything green but still a draft (exit 3);\nconflict, the PR can't merge into its base (exit 4: rebase or merge the base, then re-verify);\npending (with why: checks running, no checks yet, only skipped checks, required checks not reported yet, just pushed, or GitHub has not computed mergeable yet), red, unpushed, closed, no-pr (exit 1).\nchecks= is green, red, pending or none (no checks, or only skipped or neutral ones). Empty is never green: none is pending: no checks yet,\na base branch's required checks must all be present and passing, and for " + "90s after a push a green read stays pending (checks may still register)."
 
 var (
 	prURLRe  = regexp.MustCompile(`github\.com/([^/\s]+/[^/\s]+)/pull/\d+`)
@@ -47,65 +42,14 @@ func or(s, def string) string {
 	return s
 }
 
-// Rollup is one entry of a PR's statusCheckRollup.
-type Rollup struct {
-	Conclusion string `json:"conclusion"`
-	State      string `json:"state"`
-}
-
-func (r Rollup) outcome() string {
-	switch {
-	case r.Conclusion != "":
-		return r.Conclusion
-	case r.State != "":
-		return r.State
-	}
-	return "PENDING"
-}
-
-// Checks sums a statusCheckRollup into green, red, pending or none, using these patterns.
-func Checks(rollup []Rollup, fail, pending *regexp.Regexp) string {
-	if len(rollup) == 0 {
-		return "none"
-	}
-	anyOf := func(re *regexp.Regexp) bool {
-		for _, r := range rollup {
-			if re.MatchString(r.outcome()) {
-				return true
-			}
-		}
-		return false
-	}
-	switch {
-	case anyOf(fail):
-		return "red"
-	case anyOf(pending):
-		return "pending"
-	case !anyOf(regexp.MustCompile(`^SUCCESS$`)):
-		// Only skipped or neutral checks: nothing ran, so there is no proof yet.
-		return "none"
-	}
-	return "green"
-}
-
-// CIPending reports whether checks "none" must count as pending: the repo at dir has a
-// workflow file in .github/workflows, so CI will register checks soon.
-func CIPending(dir string) bool {
-	entries, _ := os.ReadDir(filepath.Join(dir, ".github", "workflows"))
-	for _, e := range entries {
-		if n := e.Name(); !e.IsDir() && (strings.HasSuffix(n, ".yml") || strings.HasSuffix(n, ".yaml")) {
-			return true
-		}
-	}
-	return false
-}
-
 type prView struct {
 	URL               any      `json:"url"`
 	State             any      `json:"state"`
 	HeadRefOid        any      `json:"headRefOid"`
 	Mergeable         any      `json:"mergeable"`
 	IsDraft           any      `json:"isDraft"`
+	BaseRefName       string   `json:"baseRefName"`
+	HeadRefName       string   `json:"headRefName"`
 	StatusCheckRollup []Rollup `json:"statusCheckRollup"`
 }
 
@@ -139,7 +83,7 @@ func Verdict(state, checks, mergeable string, draft bool, local, head string, an
 		return "conflict"
 	case checks == "red":
 		return "red"
-	case checks == "pending" || mergeable == "UNKNOWN":
+	case checks != "green" || mergeable == "UNKNOWN":
 		return "pending"
 	case draft:
 		return "draft"
@@ -185,10 +129,8 @@ func VerifyMain(args []string) int {
 		return 1
 	}
 	state, head, mergeable, draft := jqText(v.State), jqText(v.HeadRefOid), jqText(v.Mergeable), jqText(v.IsDraft)
-	checks := Checks(v.StatusCheckRollup, failRe, pendingRe)
-	if checks == "none" && CIPending(".") {
-		checks = "pending"
-	}
+	ci := InGrace(Evaluate(v.StatusCheckRollup, Required(PRRepo(jqText(v.URL)), v.BaseRefName)), PushedAt(".", branch, head), time.Now())
+	checks := ci.State
 	local := git("rev-parse", "--verify", "-q", "refs/heads/"+branch)
 	verdict := Verdict(state, checks, mergeable, draft == "true", local, head, func() bool {
 		return quiet("git", "merge-base", "--is-ancestor", local, head) == nil
@@ -197,7 +139,7 @@ func VerifyMain(args []string) int {
 	if len(short) > 7 {
 		short = short[:7]
 	}
-	fmt.Printf("%s pr=%s state=%s head=%s checks=%s mergeable=%s draft=%s\n", verdict, jqText(v.URL), state, short, checks, mergeable, draft)
+	fmt.Printf("%s pr=%s state=%s head=%s checks=%s mergeable=%s draft=%s\n", Reason(verdict, ci), jqText(v.URL), state, short, checks, mergeable, draft)
 	switch verdict {
 	case "green", "merged":
 		return 0

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/Zovaris/smithy/internal/ghx"
 )
@@ -20,7 +21,10 @@ const prUsage = `Pull requests that follow the repo's PR template.
                                             exit 3 when origin is not a GitHub remote (no PR opened,
                                             branch not pushed)
   smithy pr merge <pr> [--rebase|--merge|--squash]
-                                            merge a PR (default --merge) with gh or the GitHub API
+                                            merge a PR (default --merge) with gh or the GitHub API;
+                                            refused (exit 1) unless its checks are green as smithy
+                                            verify reads them: no checks, only skipped ones, a missing
+                                            required check or a push under 90s old is not green
 With a template, the body must keep every heading of the template (fill them, write "N/A" when
 one doesn't apply). The title follows the commit style (smithy commit check).`
 
@@ -200,11 +204,38 @@ func prMerge(args []string) int {
 		die(p, use)
 		return 2
 	}
+	if why := mergeBlock(ref); why != "" {
+		return die(p, "not merging %s: %s", ref, why)
+	}
 	if err := ghx.PRMerge(ref, method); err != nil {
 		return die(p, "%s", err)
 	}
 	fmt.Println("merged " + ref)
 	return 0
+}
+
+// mergeBlock says why a PR must not merge yet ("" when its checks are green): the same rule as
+// smithy verify, so no checks, only skipped ones, a required check missing or a push younger
+// than Grace is never green.
+func mergeBlock(ref string) string {
+	var v prView
+	if err := ghx.PRView(ref, &v); err != nil {
+		return err.Error()
+	}
+	if jqText(v.State) != "OPEN" {
+		return "it is " + strings.ToLower(jqText(v.State))
+	}
+	head := jqText(v.HeadRefOid)
+	repo := PRRepo(jqText(v.URL))
+	cwd, _ := os.Getwd()
+	ci := InGrace(Evaluate(v.StatusCheckRollup, Required(repo, v.BaseRefName)), PushedAt(cwd, v.HeadRefName, head), time.Now())
+	switch {
+	case ci.State == "red":
+		return "checks red: " + strings.Join(ci.Failed, ",")
+	case !ci.Green():
+		return "pending: " + ci.Why
+	}
+	return ""
 }
 
 // withoutPRHint drops the remote's "Create a pull request" hint block from git push output.

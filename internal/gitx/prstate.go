@@ -5,24 +5,19 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"regexp"
-	"strings"
+	"time"
 
 	"github.com/Zovaris/smithy/internal/ghx"
 )
 
 const prStateUsage = "usage: smithy pr-state <pr-url|number|branch>"
 
-var (
-	stateFailRe    = regexp.MustCompile(`FAIL|ERROR|CANCEL|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE`)
-	statePendingRe = regexp.MustCompile(`PENDING|QUEUED|IN_PROGRESS|EXPECTED|WAITING|REQUESTED`)
-)
-
 // PRState is the compact state of one PR that tend decides from.
 type PRState struct {
 	URL        any    `json:"url"`
 	State      any    `json:"state"`
 	Checks     string `json:"checks"`
+	Why        string `json:"why,omitempty"`
 	Mergeable  any    `json:"mergeable"`
 	Review     any    `json:"review"`
 	Unresolved int    `json:"unresolved"`
@@ -35,7 +30,8 @@ type PRState struct {
 // Action is the first step tend takes on a PR in this state, in tend's order: cleanup (merged
 // or closed), fix-ci, sync-base (conflicting or behind), answer-review, wait (checks pending),
 // needs-you (changes requested or review required with no open thread, or not mergeable for
-// another reason), done (green, mergeable, approved or no review required).
+// another reason), done (green, mergeable, approved or no review required). Checks none (no
+// checks yet, or only skipped ones) is never done: it waits like pending.
 func Action(s PRState) string {
 	switch {
 	case s.State == "MERGED" || s.State == "CLOSED":
@@ -46,7 +42,7 @@ func Action(s PRState) string {
 		return "sync-base"
 	case s.Unresolved > 0:
 		return "answer-review"
-	case s.Checks == "pending" || s.Mergeable == "UNKNOWN":
+	case s.Checks != "green" || s.Mergeable == "UNKNOWN":
 		return "wait"
 	case s.Review == "CHANGES_REQUESTED" || s.Review == "REVIEW_REQUIRED" || s.Mergeable != "MERGEABLE":
 		return "needs-you"
@@ -113,8 +109,14 @@ func decode(b []byte, v any) error {
 }
 
 // Summarize builds the PR state from the raw JSON of `gh pr view`, the review-threads GraphQL
-// query and the compare API.
+// query and the compare API, with no required checks and no push time.
 func Summarize(view, thr, cmp []byte) (PRState, error) {
+	return SummarizeAt(view, thr, cmp, nil, time.Time{}, time.Now())
+}
+
+// SummarizeAt is Summarize with the base branch's required checks and the head's push time:
+// a missing required check keeps the PR pending, and so does a push younger than Grace.
+func SummarizeAt(view, thr, cmp []byte, required []string, pushed, now time.Time) (PRState, error) {
 	var v stateView
 	var t threads
 	var c compare
@@ -127,10 +129,7 @@ func Summarize(view, thr, cmp []byte) (PRState, error) {
 	if err := decode(cmp, &c); err != nil {
 		return PRState{}, fmt.Errorf("compare: %w", err)
 	}
-	up := make([]Rollup, len(v.StatusCheckRollup))
-	for i, r := range v.StatusCheckRollup {
-		up[i] = Rollup{Conclusion: strings.ToUpper(r.outcome())}
-	}
+	ci := InGrace(Evaluate(v.StatusCheckRollup, required), pushed, now)
 	unresolved := 0
 	for _, n := range t.Data.Repository.PullRequest.ReviewThreads.Nodes {
 		if !n.IsResolved {
@@ -144,7 +143,8 @@ func Summarize(view, thr, cmp []byte) (PRState, error) {
 	st := PRState{
 		URL:        v.URL,
 		State:      v.State,
-		Checks:     Checks(up, stateFailRe, statePendingRe),
+		Checks:     ci.State,
+		Why:        ci.Why,
 		Mergeable:  orElse(v.Mergeable, "UNKNOWN"),
 		Review:     review,
 		Unresolved: unresolved,
@@ -228,10 +228,19 @@ func PRStateMain(args []string) int {
 	if err != nil {
 		cmp = []byte(`{"behind_by":0}`)
 	}
-	s, err := Summarize(view, thr, cmp)
+	cwd, _ := os.Getwd()
+	s, err := SummarizeAt(view, thr, cmp, Required(repo, jqText(v.BaseRefName)), PushedAt(cwd, jqText(v.HeadRefName), headOid(view)), time.Now())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "smithy pr-state:", err)
 		return 1
 	}
 	return printState(s)
+}
+
+func headOid(view []byte) string {
+	var h struct {
+		HeadRefOid string `json:"headRefOid"`
+	}
+	_ = json.Unmarshal(view, &h)
+	return h.HeadRefOid
 }
