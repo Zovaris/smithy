@@ -10,7 +10,7 @@ import "@zovaris/sephiro/css/kbd.css";
 // The app CSS loads after Sephiro's so the shell's layout rules win at equal specificity.
 import "./theme/temper.css";
 import "./app.css";
-import { api, currentServer, initAuth } from "./lib/auth";
+import { api, currentServer, initAuth, UNREACHABLE } from "./lib/auth";
 import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Flame, I } from "./components/icons";
@@ -159,6 +159,14 @@ function App() {
   const toggleRail = () => setRailOn((o) => (setPref("rail", o ? "closed" : "open"), !o));
   const [notes, setNotes] = useState<Record<string, Comment[]>>({});
   const [info, setInfo] = useState<Info | null>(null);
+  // failed is a command whose code could not load (the daemon or the network is gone), said in
+  // the app itself since the usual notes load the same way.
+  const [failed, setFailed] = useState("");
+  useEffect(() => {
+    if (!failed) return;
+    const t = setTimeout(() => setFailed(""), 8000);
+    return () => clearTimeout(t);
+  }, [failed]);
   const [detail, setDetail] = useState<Detail>("expandable");
   const [ctxOpen, setCtxOpen] = useState(false);
   const [tool, setTool] = useState<Tool | null>(null);
@@ -199,7 +207,7 @@ function App() {
     else if (a.startsWith("sidebar:")) setPref("sidebar", a.slice(8));
     else if (a === "panel:left") toggleSide();
     else if (a === "panel:right") toggleRail();
-    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote: (m: string) => void (m && import("./lib/notify").then((n) => n.notify(m))), setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
+    else import("./features/chat/slash").catch(() => { setFailed("/" + a + " could not load: " + UNREACHABLE + "."); return null; }).then((m) => m?.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote: (m: string) => void (m && import("./lib/notify").then((n) => n.notify(m))), setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
   };
 
   useEffect(() => {
@@ -360,6 +368,7 @@ function App() {
           <InfoPanel info={info} onClose={() => setInfo(null)} />
         </Suspense>
       )}
+      {failed && <div class="view-wait now" role="alert">{failed}</div>}
       {palUsed && (
         <Suspense fallback={null}>
           <Palette open={pal} onOpenChange={setPal} onAction={onAction} theme={accent} />

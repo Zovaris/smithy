@@ -1,4 +1,8 @@
 import { Component, type ComponentChildren } from "preact";
+import { UNREACHABLE } from "../lib/auth";
+
+// A chunk the browser cannot fetch reads as the daemon being unreachable, not the loader's words.
+const LOAD = /dynamically imported module|preload CSS|Importing a module script failed|error loading dynamically/i;
 
 // Boundary keeps a view that fails to load or draw (its code chunk unreachable with the daemon
 // down, a render error) from blanking the app: the view's place says what happened and how to
@@ -6,7 +10,8 @@ import { Component, type ComponentChildren } from "preact";
 export class Boundary extends Component<{ children: ComponentChildren; what: string }, { err: string }> {
   state = { err: "" };
   componentDidCatch(e: unknown) {
-    this.setState({ err: String((e as Error)?.message ?? e) });
+    const m = String((e as Error)?.message ?? e);
+    this.setState({ err: LOAD.test(m) ? UNREACHABLE : m });
   }
   render() {
     if (!this.state.err) return this.props.children;
