@@ -113,7 +113,7 @@ function Jump({ id, onOpen, onClose }: { id: string; onOpen: (p: string) => void
 }
 
 function Grep({ id, onOpen, onClose }: { id: string; onOpen: (h: FileHit) => void; onClose: () => void }) {
-  const [query, setQuery] = useState(""), [res, setRes] = useState<{ q: string; hits: FileHit[]; hidden?: number; truncated?: boolean } | null>(null), [i, setI] = useState(0);
+  const [query, setQuery] = useState(""), [res, setRes] = useState<{ q: string; hits: FileHit[]; hidden?: number; truncated?: boolean; notice?: string } | null>(null), [i, setI] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { setTimeout(() => input.current?.focus()); }, []);
   useEffect(() => {
