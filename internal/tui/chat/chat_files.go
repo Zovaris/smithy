@@ -139,6 +139,9 @@ func fileDiff(a filesAPI, id, p string) tea.Cmd {
 		if err != nil {
 			return fileDiffMsg{session: id, path: p, diff: "can't read the diff: " + err.Error()}
 		}
+		if d.Notice != "" {
+			return fileDiffMsg{session: id, path: p, diff: d.Notice}
+		}
 		return fileDiffMsg{session: id, path: p, diff: d.Diff}
 	}
 }

@@ -15,7 +15,7 @@ const q = (o: Record<string, string | number>) => new URLSearchParams(Object.ent
 export const listDir = (id: string, path: string) => getJSON<{ entries: Entry[] }>(base(id) + "/files?" + q({ path })).then((r) => r.entries);
 export const readChunk = (id: string, path: string, chunk: number) => getJSON<Win>(base(id) + "/file?" + q({ path, offset: chunk * CHUNK, limit: CHUNK, hl: 1 }));
 export const marks = (id: string) => getJSON<{ marks: Record<string, string> }>(base(id) + "/files/marks").then((r) => r.marks ?? {});
-export const diff = (id: string, path: string) => getJSON<{ diff: string }>(base(id) + "/files/diff?" + q({ path })).then((r) => r.diff);
+export const diff = (id: string, path: string) => getJSON<{ diff: string; notice?: string }>(base(id) + "/files/diff?" + q({ path })).then((r) => r.notice || r.diff);
 export const find = (id: string, query: string) => getJSON<{ paths: string[] }>(base(id) + "/files/find?" + q({ q: query })).then((r) => r.paths);
 
 const join = (dir: string, name: string) => (dir ? dir + "/" + name : name);

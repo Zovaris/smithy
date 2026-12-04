@@ -46,6 +46,9 @@ func (f *fakeFiles) FileMarks(context.Context, string) (api.FileMarks, error) {
 }
 
 func (f *fakeFiles) FileDiff(_ context.Context, _, p string) (api.FileDiff, error) {
+	if p == ".env" {
+		return api.FileDiff{Path: p, Hidden: true, Notice: "This file may hold secrets, so its content is hidden."}, nil
+	}
 	return api.FileDiff{Path: p, Diff: "--- a/main.go\n+++ b/main.go\n@@ -1 +1 @@\n-old line\n+new line\n"}, nil
 }
 
@@ -54,6 +57,22 @@ func (f *fakeFiles) FindFiles(_ context.Context, _, q string) (api.FileFind, err
 		return api.FileFind{Paths: []string{p}}, nil
 	}
 	return api.FileFind{Paths: []string{}}, nil
+}
+
+func TestFilesSecretDiffShowsTheNotice(t *testing.T) {
+	t.Parallel()
+	m := layoutView(140)
+	m.cfg = &fakeFiles{}
+	m = cpress(typeIn(m, "/files"), ckey("enter"))
+	m.explorer.tabs = []*fileTab{{path: ".env", win: &api.FileWindow{Path: ".env", Hidden: true, Notice: "This file may hold secrets, so its content is hidden."}}}
+	m.explorer.inFile = true
+	if out := screen(m); !strings.Contains(out, "may hold secrets") {
+		t.Fatalf("file notice:\n%s", out)
+	}
+	m = cpress(m, ckey("d"))
+	if out := screen(m); !strings.Contains(out, "may hold secrets") || strings.Contains(out, "+new line") {
+		t.Fatalf("diff notice:\n%s", out)
+	}
 }
 
 func TestFilesExplorerBrowsesReadOnly(t *testing.T) {
