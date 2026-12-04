@@ -655,6 +655,8 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.statsLoaded(msg)
 	case plansMsg, planMsg, planFileMsg:
 		return m.plansUpdate(msg)
+	case taskMDMsg:
+		return m.taskMD(msg), nil
 	case statsTickMsg:
 		if msg.seq != m.forge.seq || m.overlay != overlayStats {
 			return m, nil

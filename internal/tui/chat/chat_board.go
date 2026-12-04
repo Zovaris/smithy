@@ -310,10 +310,10 @@ func (m chatView) openTaskFile(c api.TaskCard) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	bw, _ := m.boxSize(m.width, m.height)
-	if out, ok := kit.Markdown(m.th, string(b), max(bw-8, 20)); ok {
-		m.info = infoPanel{title: c.NN + " · " + c.Title, lines: strings.Split(strings.TrimRight(out, "\n"), "\n"), scroll: true, md: true}
-		m.overlay, m.infoBack, m.pal = overlayInfo, overlayBoard, palette{}
-		return m, nil
+	th, src, w, title := m.th, string(b), max(bw-8, 20), c.NN+" · "+c.Title
+	render := func() tea.Msg {
+		out, ok := taskMarkdown(th, src, w)
+		return taskMDMsg{title: title, out: out, ok: ok}
 	}
 	lines := []string{"-> " + c.File}
 	for _, l := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
@@ -325,7 +325,24 @@ func (m chatView) openTaskFile(c api.TaskCard) (tea.Model, tea.Cmd) {
 			lines = append(lines, strings.ReplaceAll(l, "\t", "  "))
 		}
 	}
-	m.info = infoPanel{title: c.NN + " · " + c.Title, lines: lines, scroll: true}
+	m.info = infoPanel{title: title, lines: lines, scroll: true}
 	m.overlay, m.infoBack, m.pal = overlayInfo, overlayBoard, palette{}
-	return m, nil
+	return m, render
+}
+
+// taskMarkdown draws a task file; tests swap it.
+var taskMarkdown = kit.Markdown
+
+// taskMDMsg is a task file drawn as markdown off the UI loop; it replaces the plain text shown
+// meanwhile when that file is still open, and a failed render keeps the plain text.
+type taskMDMsg struct {
+	title, out string
+	ok         bool
+}
+
+func (m chatView) taskMD(msg taskMDMsg) chatView {
+	if msg.ok && m.overlay == overlayInfo && m.infoBack == overlayBoard && m.info.title == msg.title && !m.info.md {
+		m.info.lines, m.info.md = strings.Split(strings.TrimRight(msg.out, "\n"), "\n"), true
+	}
+	return m
 }
