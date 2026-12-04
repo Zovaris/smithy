@@ -1,7 +1,7 @@
-// What the web needs to do what the TUI does: the effort and model rules, what a composer line
-// means (`!cmd`, a smithy command, or a message), images in a message, typed settings and the
-// version line.
-import { ACTIONS, type Cmd } from "./commands";
+// What the web needs to do what the TUI does: the effort and model rules, images in a message,
+// typed settings and the version line. What a composer line means lives in lib/commands (intent),
+// so the command list stays out of the first load.
+import type { Cmd } from "./commands";
 
 // Which agents take an effort and the levels (new session and the session picker) come from the
 // daemon's GET /v1/setup `effort`; an older daemon without it gets smithy's own rule: claude and
@@ -37,17 +37,6 @@ export function effortSuggest(input: string, agent: string): Cmd[] {
 }
 
 export const modelEditable = (agent: string) => !agent.startsWith("api:");
-
-export type Intent = { kind: "shell"; cmd: string; bg: boolean } | { kind: "action"; name: string; arg: string } | { kind: "send"; text: string };
-
-export function intent(input: string): Intent {
-  const t = input.trim();
-  const bg = t.startsWith("!&"), cmd = t.slice(bg ? 2 : 1).trim();
-  if (t[0] == "!" && cmd) return { kind: "shell", cmd, bg };
-  const m = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(t);
-  if (m && ACTIONS.some((a) => a.name === m[1])) return { kind: "action", name: m[1], arg: (m[2] ?? "").trim() };
-  return { kind: "send", text: t };
-}
 
 export function withImages(text: string, paths: string[]): string {
   return paths.length ? text + "\n\nAttached images:" + paths.map((p) => "\n" + p).join("") : text;

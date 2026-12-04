@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { suggest, type Cmd } from "../../lib/commands";
-import { effortSuggest, intent, withImages } from "../../lib/parity";
+import { intent, suggest, type Cmd } from "../../lib/commands";
+import { effortSuggest, withImages } from "../../lib/parity";
 import { Badge } from "@zovaris/sephiro/badge";
 import { Button } from "@zovaris/sephiro/button";
 import { Icon } from "@zovaris/sephiro/icon";

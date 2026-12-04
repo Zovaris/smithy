@@ -81,3 +81,16 @@ export function action(input: string): string {
   const m = /^\/([\w-]+)\s*$/.exec(input.trim());
   return m && ACTIONS.some((a) => a.name === m[1]) ? m[1] : "";
 }
+
+// intent is what a composer line means: `!cmd` (`!&cmd` in the background), a smithy command, or a
+// message.
+export type Intent = { kind: "shell"; cmd: string; bg: boolean } | { kind: "action"; name: string; arg: string } | { kind: "send"; text: string };
+
+export function intent(input: string): Intent {
+  const t = input.trim();
+  const bg = t.startsWith("!&"), cmd = t.slice(bg ? 2 : 1).trim();
+  if (t[0] == "!" && cmd) return { kind: "shell", cmd, bg };
+  const m = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(t);
+  if (m && ACTIONS.some((a) => a.name === m[1])) return { kind: "action", name: m[1], arg: (m[2] ?? "").trim() };
+  return { kind: "send", text: t };
+}
