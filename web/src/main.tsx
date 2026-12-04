@@ -34,6 +34,7 @@ const Decisions = lazy(() => import("./components/rail").then((m) => ({ default:
 const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
   sessions: lazy(() => import("./screens/sessions")),
   decisions: lazy(() => import("./screens/decisions")),
+  stats: lazy(() => import("./screens/stats")),
   usage: lazy(() => import("./screens/agents")),
   board: lazy(() => import("./screens/board")),
   bench: lazy(() => import("./screens/bench")),

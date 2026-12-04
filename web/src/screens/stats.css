@@ -1,0 +1,12 @@
+.fg-meaning { margin: 12px 0 8px; font-size: 13px; }
+.fg .tone-ok { color: var(--t-ok); }
+.fg .tone-warn { color: var(--t-wait); }
+.fg .tone-err { color: var(--t-fail); }
+.fg .tone-accent { color: var(--t-ember); }
+.fg .tone-muted { color: var(--t-text-3); }
+.fg-head { color: var(--t-text-2); font-weight: 500; }
+.fg .fg-open { padding: 0 6px; margin-left: -6px; font-size: inherit; }
+.fg-detail { display: grid; gap: 4px; margin: 0; font-size: 13px; }
+.fg-detail div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
+.fg-detail dt { color: var(--t-text-3); }
+.fg-detail dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
