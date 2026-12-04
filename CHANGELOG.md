@@ -27,6 +27,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Fixed
 
+- Markdown headings in the TUI no longer show their `##` markers: they are bold, in the accent colour for the second level and stronger text below it.
 - Stats → Plans counts the todo tasks still waiting on a blocker in its blocked column (it always showed 0).
 - Going back from `/files` to `/pr` on the web keeps your place: the same line, scroll, commit and layout.
 - A `path:line` in a chat reply opens in `/files` on the web when it names a file the session worked on, also outside inline code.
@@ -44,6 +45,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Details
 
+- `smithy-md --theme` drops glamour's `## ` heading prefixes: H2 to H6 are bold, H2 in `accent`, H3 in `strong`, the rest in `text`; `Text.Color` is no longer set so headings keep their own colour (`TestThemeHeadingsHaveNoHashes`).
 - Docs coherence (v0.29 audit): the glossary, harness guide and settings reference list Stats, Plans, `/files`, `/pr`, the ⌥⇧0 jump, folder search, `ci.none`, `files.show_sensitive` and `daemon.socket`; the removed `--no-anim` flag and "Plans reader" are gone from docs and help text; ADRs 0010, 0011, 0012, 0013 and 0017 are marked superseded in part by 0020.
 - `internal/auto` tests that call `Server.Cycle` directly wait for its background notification flush (`sv.flushes`) in cleanup; the flush wrote `notify.json` under `$SMITHY_HOME` after the test returned, into the temp home being removed or the next test's home, so `TestSpendCapSetting` and its neighbours failed with `TempDir RemoveAll cleanup: directory not empty`. The diagnostic that found it is removed.
 - web: `@zovaris/sephiro` 1.6.6 makes the dialog close button and the other small icon buttons 32px at the source, so the local `.fx-dialog .sph-dialog__close` size override in `explorer.css` is removed; `@tanstack/virtual-core` 3.19.17.

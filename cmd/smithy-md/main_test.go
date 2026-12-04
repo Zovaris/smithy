@@ -99,6 +99,25 @@ func TestBatchRendersEachDocLikeOneRun(t *testing.T) {
 	}
 }
 
+func TestThemeHeadingsHaveNoHashes(t *testing.T) {
+	src := "# One\n\n## Two\n\n### Three\n\n#### Four\n\n##### Five\n\n###### Six\n"
+	for _, dark := range []string{"true", "false"} {
+		theme := `{"dark":` + dark + `,"accent":"#F2762E","text":"#B4C0CE","strong":"#E6EDF5","on_accent":"#0E1116"}`
+		var out, errb bytes.Buffer
+		if c := run([]string{"--width", "60", "--theme", theme}, strings.NewReader(src), &out, &errb); c != 0 {
+			t.Fatalf("exit %d %s", c, errb.String())
+		}
+		if strings.Contains(out.String(), "#") {
+			t.Fatalf("dark=%s: heading markers left in %q", dark, out.String())
+		}
+		for _, w := range []string{"Two", "Three", "Six", ";1mTwo"} {
+			if !strings.Contains(out.String(), w) {
+				t.Fatalf("dark=%s: missing %q", dark, w)
+			}
+		}
+	}
+}
+
 func TestRejectsBadFlags(t *testing.T) {
 	for _, a := range [][]string{{"--style", "neon"}, {"--width", "0"}, {"--nope"}, {"--theme", "{"}} {
 		var out, errb bytes.Buffer
