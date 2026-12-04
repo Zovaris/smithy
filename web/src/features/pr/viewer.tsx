@@ -5,7 +5,7 @@ import type { PRFileDiff, PRThread, PRView } from "../../lib/api.gen";
 import { diffClass } from "../../lib/files";
 import { openFiles } from "../../lib/jump";
 import { useLive } from "../../lib/live";
-import { fileAt, loadPage, loadPR, next, pages, rows, text, type Row } from "../../lib/pr";
+import { fileAt, loadPage, loadPR, next, PAGE, pages, rows, text, type Row } from "../../lib/pr";
 import { at, useRows } from "../../lib/virtual";
 import "../files/explorer.css";
 import "./pr.css";
@@ -57,32 +57,47 @@ export default function PRViewer({ id, dir, onClose }: { id: string; dir?: strin
   const rs = useMemo(() => (v ? rows(v, diffs.current, splitOn) : []), [v, splitOn, tick]);
   const virt = useRows({ count: rs.length, scroller, list, estimate: (i) => (rs[i]?.k === "thread" ? 64 : rs[i]?.k === "file" ? 32 : 20), overscan: 40 });
   const first = virt.on ? (virt.items[0]?.index ?? 0) : 0, last = virt.on ? (virt.items[virt.items.length - 1]?.index ?? 0) + 1 : rs.length;
-  useEffect(() => {
-    if (!v) return;
+  // fetch reads one page of diffs unless it is asked already; a reply for an older view is dropped.
+  const fetch = (p: number): Promise<void> => {
+    if (!v || asked.current.has(p)) return Promise.resolve();
     const k = key.current;
-    for (const p of pages(rs, first - 40, last + 40, asked.current)) {
-      asked.current.add(p);
-      loadPage(id, v, commit, p).then((pg) => {
-        if (k !== key.current) return;
-        pg.files.forEach((f, i) => (diffs.current[pg.offset + i] = f));
-        setTick((n) => n + 1);
-      }, (e) => { asked.current.delete(p); setNote("Can't read the diff: " + String((e as Error).message ?? e)); });
-    }
-  }, [rs, first, last]);
-
-  const go = (i: number) => {
-    const j = Math.max(0, Math.min(i, rs.length - 1));
-    setCur(j);
-    if (virt.on) virt.v.scrollToIndex(j, { align: "auto" });
-    else list.current?.querySelector(`[data-index="${j}"]`)?.scrollIntoView({ block: "nearest" });
+    asked.current.add(p);
+    return loadPage(id, v, commit, p).then((pg) => {
+      if (k !== key.current) return;
+      pg.files.forEach((f, i) => (diffs.current[pg.offset + i] = f));
+      setTick((n) => n + 1);
+    }, (e) => { asked.current.delete(p); setNote("Can't read the diff: " + String((e as Error).message ?? e)); });
   };
+  useEffect(() => { for (const p of pages(rs, first - 40, last + 40, asked.current)) void fetch(p); }, [rs, first, last]);
+
+  // go moves the cursor to row i (of n rows) and scrolls it into view once that row is drawn.
+  const pend = useRef(-1);
+  const go = (i: number, n = rs.length) => {
+    const j = Math.max(0, Math.min(i, n - 1));
+    pend.current = j;
+    setCur(j);
+  };
+  useEffect(() => {
+    const j = pend.current;
+    if (j < 0 || j >= rs.length) return;
+    pend.current = -1;
+    if (virt.on) virt.v.scrollToIndex(j, { align: "center" });
+    else list.current?.querySelector(`[data-index="${j}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [rs, cur]);
   const toFile = (f: number) => go(rs.findIndex((r) => r.k === "file" && r.f === f));
-  const search = (step: 1 | -1, here = false) => {
+  // search finds the next row holding the query; files not read yet are read first, so it
+  // covers the whole PR.
+  const search = async (step: 1 | -1, here = false) => {
     const q = query.toLowerCase();
     if (!q || !v) return;
-    const j = next(rs, here ? cur - step : cur, step, (r) => text(r, v).toLowerCase().includes(q));
-    if (j === (here ? cur - step : cur)) setNote("No more matches for " + query + ".");
-    else { setNote(""); go(j); }
+    if (v.files.some((_, f) => !diffs.current[f])) {
+      setNote("Reading every file to search…");
+      await Promise.all(Array.from({ length: Math.ceil(v.files.length / PAGE) }, (_, p) => fetch(p)));
+    }
+    const all = rows(v, diffs.current, splitOn), from = here ? cur - step : cur;
+    const j = next(all, from, step, (r) => text(r, v).toLowerCase().includes(q));
+    if (j === from) setNote("No more matches for " + query + ".");
+    else { setNote(""); go(j, all.length); }
   };
   const open = (r: Row | undefined, i: number) => {
     const f = fileAt(rs, i), file = v?.files[f];
@@ -100,7 +115,7 @@ export default function PRViewer({ id, dir, onClose }: { id: string; dir?: strin
         j: () => go(cur + 1), k: () => go(cur - 1), g: () => go(0), G: () => go(rs.length - 1),
         "}": () => go(next(rs, cur, 1, (r) => r.k === "file")), "{": () => go(next(rs, cur, -1, (r) => r.k === "file")),
         "]": () => go(next(rs, cur, 1, (r) => r.k === "hunk")), "[": () => go(next(rs, cur, -1, (r) => r.k === "hunk")),
-        s: () => setSplit((x) => !x), "/": () => find.current?.focus(), n: () => search(1), N: () => search(-1), o: () => open(rs[cur], cur),
+        s: () => setSplit((x) => !x), "/": () => find.current?.focus(), n: () => void search(1), N: () => void search(-1), o: () => open(rs[cur], cur),
       };
       const f = act[e.key];
       if (f) { e.preventDefault(); f(); }
@@ -162,7 +177,7 @@ export default function PRViewer({ id, dir, onClose }: { id: string; dir?: strin
         <span class="fx-acts">
           <input ref={find} class="pr-find mono" placeholder="Search the diff" value={query} aria-label="Search the diff"
             onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); search(e.shiftKey ? -1 : 1, true); } else if (e.key === "Escape") { e.stopPropagation(); (e.target as HTMLInputElement).blur(); } }} />
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void search(e.shiftKey ? -1 : 1, true); } else if (e.key === "Escape") { e.stopPropagation(); (e.target as HTMLInputElement).blur(); } }} />
           <button type="button" class="fx-btn" aria-pressed={splitOn} onClick={() => setSplit(!splitOn)}>{splitOn ? "Unified" : "Split"}</button>
           <button type="button" class="fx-btn" onClick={() => load(true)}>Refresh</button>
         </span>
@@ -175,17 +190,17 @@ export default function PRViewer({ id, dir, onClose }: { id: string; dir?: strin
               <span class={"fx-mark m-" + f.status}>{f.status}</span><span class="fx-name">{f.path}</span>
             </button>
           ))}
+          {pr && pr.checks.length > 0 && <p class="pr-head">Checks {pr.checks.length}</p>}
+          {pr?.checks.map((c) => (
+            <a class={"fx-row pr-check c-" + c.state} href={c.url || undefined} target="_blank" rel="noopener noreferrer" title={c.state}>
+              <span class="pr-glyph" aria-label={c.state}>{{ pass: "✓", fail: "✗", skip: "–" }[c.state] ?? "…"}</span><span class="fx-name">{c.name}</span>
+            </a>
+          ))}
           <p class="pr-head">Commits {v?.commits.length ?? ""}</p>
           {v && [{ sha: "", short: "", subject: "All commits" }, ...v.commits].map((c) => (
             <button type="button" class={"fx-row" + (c.sha === commit ? " on" : "")} aria-pressed={c.sha === commit} onClick={() => { setCommit(c.sha); setCur(0); }} title={c.subject}>
               <span class="fx-name"><span class="mono t3">{c.short}</span> {c.subject}</span>
             </button>
-          ))}
-          {pr && <p class="pr-head">Checks {pr.checks.length}</p>}
-          {pr?.checks.map((c) => (
-            <a class={"fx-row pr-check c-" + c.state} href={c.url || undefined} target="_blank" rel="noopener noreferrer" title={c.state}>
-              <span class="pr-glyph" aria-label={c.state}>{{ pass: "✓", fail: "✗", skip: "–" }[c.state] ?? "…"}</span><span class="fx-name">{c.name}</span>
-            </a>
           ))}
         </nav>
         <section class="fx-pane" aria-label="Diff">
