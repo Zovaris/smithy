@@ -109,7 +109,7 @@ func TestCommitsRefPickerAndFilters(t *testing.T) {
 	if out := screen(m); !strings.Contains(out, "web/src") || !strings.Contains(out, "\"fix\"") {
 		t.Fatalf("filters show:\n%s", out)
 	}
-	m = cpress(m, ckey("x"))
+	cpress(m, ckey("x"))
 	if q := f.queries[len(f.queries)-1]; q.Ref != "" || q.Path != "" || q.Text != "" {
 		t.Fatalf("x clears: %+v", q)
 	}
