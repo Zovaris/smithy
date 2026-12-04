@@ -210,6 +210,10 @@ type chatView struct {
 	info          infoPanel          // the open read-only panel
 	tendMode      string             // the daemon's tend mode for the header; "" until read
 	tendPRs       int                // the PRs it tends
+	autoKnown     bool               // the daemon answered /v1/services, so autoOn is real
+	autoOn        bool               // auto launches work from its sources
+	tendOffer     bool               // the one-line tend fix offer shows
+	tendOffered   bool               // the offer came up once this chat
 	frame         int                // motion frame, advanced only while something runs
 	ticking       bool               // a frame tick is scheduled
 	vb            valueBump          // the setting value that just changed, settling
@@ -582,7 +586,7 @@ func (m *chatView) release() {
 }
 
 func (m chatView) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend(), m.startStats(), m.registerFolder())
+	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadServices(), m.startStats(), m.registerFolder())
 }
 
 // folderAPI registers the chat's folder with a daemon on this machine, so /files, /pr and
@@ -675,7 +679,7 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	switch msg := msg.(type) {
 	case clockMsg:
-		return m, tea.Batch(clockTick(), m.loadTend())
+		return m, tea.Batch(clockTick(), m.loadServices())
 	case statsMsg:
 		return m.statsLoaded(msg)
 	case plansMsg, planMsg, planFileMsg:
@@ -694,6 +698,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m, m.loadJobs()
+	case servicesMsg:
+		m.autoKnown, m.autoOn = true, msg.s.Auto.Enabled
+		m.tendMode, m.tendPRs = msg.s.Tend.Mode, msg.s.Tend.PRs
+		return m, nil
 	case tendStateMsg:
 		m.tendMode, m.tendPRs = msg.l.Mode, len(msg.l.PRs)
 		return m, nil
@@ -990,6 +998,16 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if o, ok := m.refineOption(t); ok && len(m.images) == 0 {
 				return m.refineAct(o)
+			}
+			if (t == "y" || t == "n") && len(m.images) == 0 && m.tendOffer {
+				return m.answerOffer(t == "y")
+			}
+			if (t == "t" || t == "u") && len(m.images) == 0 && m.fresh() && m.current == "" && m.cfg != nil {
+				m.input.SetValue("")
+				if t == "u" {
+					return m.setAuto(!m.autoOn)
+				}
+				return m.setTend(m.nextTend())
 			}
 			if t == "a" && len(m.images) == 0 && m.fresh() && m.current == "" && (m.homeFolded() > 0 || m.allProj) {
 				m.allProj = !m.allProj

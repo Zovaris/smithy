@@ -36,23 +36,6 @@ type settingsDoneMsg struct {
 // tendStateMsg is the tend mode and PR count the header shows.
 type tendStateMsg struct{ l api.TendList }
 
-// loadTend reads the tend state for the header; nil without a daemon.
-func (m chatView) loadTend() tea.Cmd {
-	if m.cfg == nil {
-		return nil
-	}
-	api := m.cfg
-	return func() tea.Msg {
-		ctx, cancel := daemonCtx()
-		defer cancel()
-		l, err := api.Tend(ctx)
-		if err != nil {
-			return nil
-		}
-		return tendStateMsg{l: l}
-	}
-}
-
 // tendTag is the header's tend state: "tend fix · 2 PRs"; "" before the first read.
 func (m chatView) tendTag() string {
 	if m.tendMode == "" {
@@ -97,7 +80,11 @@ func (m chatView) saveSetting(p panelSetting) tea.Cmd {
 		} else {
 			ctx, cancel := daemonCtx()
 			defer cancel()
-			err = api.SetSetting(ctx, p.key, v)
+			if p.key == "tend.daemon" {
+				err = putTend(ctx, api, v)
+			} else {
+				err = api.SetSetting(ctx, p.key, v)
+			}
 		}
 		if err != nil {
 			return sessionErrMsg{what: "saving " + p.key, err: err}

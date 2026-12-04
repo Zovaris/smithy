@@ -181,6 +181,7 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 				for _, n := range linkChanges(s.links, l) {
 					m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " " + n})
 				}
+				m.maybeOfferTend(m.since(m.evAt) < offerFresh && gainedPR(s.links, l))
 				if s = m.sessionByID(id); s != nil {
 					s.links = &l
 				}

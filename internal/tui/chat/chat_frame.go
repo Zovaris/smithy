@@ -85,7 +85,7 @@ func (m chatView) header(w int) []string {
 	if !m.tabsOn {
 		pill = func(bar lipgloss.Style) string { return m.agentsChip() + bar.Render(" ") + m.pill(bar) }
 	}
-	if tag := strings.TrimPrefix(strings.Join([]string{m.goalTag(), m.tendTag()}, "  "), "  "); strings.TrimSpace(tag) != "" {
+	if tag := strings.TrimPrefix(strings.Join([]string{m.goalTag(), m.autoTag(), m.tendTag()}, "  "), "  "); strings.TrimSpace(tag) != "" {
 		tag = strings.TrimSpace(tag)
 		pill = func(bar lipgloss.Style) string {
 			if !m.tabsOn {
@@ -224,6 +224,9 @@ func (m chatView) statusLine(w int) string {
 				break
 			}
 		}
+	}
+	if m.tendOffer {
+		left = t.Fg(t.Warn).Render(tendOfferText)
 	}
 	if m.offset > 0 {
 		left = t.Fg(t.Info).Render(fmt.Sprintf("→ %d rows up · end jumps back", m.offset))

@@ -131,8 +131,11 @@ func (m chatView) homePulse() []string {
 	case m.dirty > 0:
 		out = append(out, chip("tree", fmt.Sprintf("%d changed", m.dirty), t.Warn))
 	}
+	if m.autoKnown {
+		out = append(out, chip("auto", m.autoWord()+"  u", m.switchTone(m.autoOn)))
+	}
 	if m.tendMode != "" {
-		out = append(out, chip("tend", fmt.Sprintf("%s %s %d PR%s", m.tendMode, t.G.Dot, m.tendPRs, plural(m.tendPRs)), t.Info))
+		out = append(out, chip("tend", fmt.Sprintf("%s %s %d PR%s  t", m.tendMode, t.G.Dot, m.tendPRs, plural(m.tendPRs)), m.switchTone(m.tendMode != "off")))
 	}
 	return out
 }
@@ -249,8 +252,11 @@ func (m chatView) homeSplit(w int) []string {
 	case m.dirty > 0:
 		tile("working tree", fmt.Sprintf("%d changed", m.dirty), t.Warn)
 	}
+	if m.autoKnown {
+		tile("auto  "+t.Fg(t.Muted).Render("u switches"), m.autoWord(), m.switchTone(m.autoOn))
+	}
 	if m.tendMode != "" {
-		tile("tend", fmt.Sprintf("%s %s %d PR%s", m.tendMode, t.G.Dot, m.tendPRs, plural(m.tendPRs)), t.Info)
+		tile("tend  "+t.Fg(t.Muted).Render("t switches"), fmt.Sprintf("%s %s %d PR%s", m.tendMode, t.G.Dot, m.tendPRs, plural(m.tendPRs)), m.switchTone(m.tendMode != "off"))
 	}
 	tile("agent", m.agentModel(), t.Text)
 	var r []string

@@ -58,7 +58,7 @@ func TestHeaderShowsTendState(t *testing.T) {
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	m.cfg = &fakeSettings{}
-	m = run(m, m.loadTend())
+	m = run(m, m.loadServices())
 	if h := strings.Join(m.header(160), ""); !strings.Contains(h, "tend fix · 3 PRs") {
 		t.Fatalf("header lacks the tend state: %q", h)
 	}
