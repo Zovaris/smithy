@@ -310,7 +310,7 @@ func (m chatView) openTaskFile(c api.TaskCard) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	bw, _ := m.boxSize(m.width, m.height)
-	th, src, w, title := m.th, string(b), max(bw-8, 20), c.NN+" · "+c.Title
+	th, src, w, title := m.th, tasks.MarkEmpty(string(b)), max(bw-8, 20), c.NN+" · "+c.Title
 	render := func() tea.Msg {
 		out, ok := taskMarkdown(th, src, w)
 		return taskMDMsg{title: title, out: out, ok: ok}

@@ -196,7 +196,7 @@ func (sv *Server) getPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	info, cs := planInfo(repo, name, dir)
 	spec, _ := readPlanFile(dir, "spec.md")
-	writeJSON(w, 200, Plan{Info: info, Spec: spec, Tasks: cs})
+	writeJSON(w, 200, Plan{Info: info, Spec: tasks.MarkEmpty(spec), Tasks: cs})
 }
 
 // getPlanFile is GET /v1/plans/{repo}/{plan}/{file}: spec.md or one task file, read-only.
@@ -234,6 +234,7 @@ func (sv *Server) getPlanFile(w http.ResponseWriter, r *http.Request) {
 
 // planFile is a file's text with its title, header lines and body split out.
 func planFile(name, text string) PlanFile {
+	text = tasks.MarkEmpty(text)
 	title, fields, body := tasks.Header(text)
 	if fields == nil {
 		fields = [][2]string{}

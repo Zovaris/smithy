@@ -27,6 +27,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Fixed
 
+- A plan or task file section with nothing filled in (only `- [ ]` or `- create:  · modify:` placeholders, or nothing) shows a dimmed "(empty)" under its heading in the TUI and the web, instead of looking broken.
 - Started in a folder with no session yet, `/files` and `/pr` in the TUI show that folder, and a new chat starts there by default, instead of the daemon's default project.
 - Markdown headings in the TUI no longer show their `##` markers: they are bold, in the accent colour for the second level and stronger text below it.
 - Stats → Plans counts the todo tasks still waiting on a blocker in its blocked column (it always showed 0).
@@ -46,6 +47,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Details
 
+- `tasks.MarkEmpty` replaces a section holding only blank lines, empty list or check items or label-only items (`- create:  · modify:`) with `> (empty)` (a quote, muted in both renderers); a heading followed by a deeper one and fenced code are left alone. The daemon applies it to plan file `text`/`body` and the plan `spec`; the TUI board to the task file it reads.
 - Files and PR endpoints accept the session id `-` with `?dir=` (a clean absolute path to an existing directory other than `/`, symlinks resolved): a client with no session reads its own folder. `api.Folder(dir)` builds that id; the TUI's `viewRoot()` is the open session or `api.Folder(m.dir)` and feeds `/files` and `/pr` (and is what `/commits` should call). The new-session project modal preselects the chat's folder, not the daemon's default project.
 - `smithy-md --theme` drops glamour's `## ` heading prefixes: H2 to H6 are bold, H2 in `accent`, H3 in `strong`, the rest in `text`; `Text.Color` is no longer set so headings keep their own colour (`TestThemeHeadingsHaveNoHashes`).
 - Docs coherence (v0.29 audit): the glossary, harness guide and settings reference list Stats, Plans, `/files`, `/pr`, the ⌥⇧0 jump, folder search, `ci.none`, `files.show_sensitive` and `daemon.socket`; the removed `--no-anim` flag and "Plans reader" are gone from docs and help text; ADRs 0010, 0011, 0012, 0013 and 0017 are marked superseded in part by 0020.
