@@ -18,13 +18,15 @@ import (
 	"github.com/Zovaris/smithy/internal/auth"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/events"
+	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/guard"
 	"github.com/Zovaris/smithy/internal/proof"
+	"github.com/Zovaris/smithy/internal/roles"
 	"github.com/Zovaris/smithy/internal/usage"
 )
 
-// APIProvider builds a provider for `smithy agent --backend api`; the harness build sets it
-// (internal/apiloop/provider), the skills build leaves it nil.
+// APIProvider builds a provider for `smithy agent --backend api`; registerHarness sets it
+// (internal/apiloop/provider); nil when unset.
 var APIProvider func(name, key, baseURL string) (apiloop.Provider, error)
 
 // CodeMode adds run_code (a sandboxed JS program over the tools) to the loop's tools; the harness
@@ -32,7 +34,7 @@ var APIProvider func(name, key, baseURL string) (apiloop.Provider, error)
 var CodeMode func(apiloop.Tools) apiloop.Tools
 
 // APIMemory is smithy memory's tools for an API run in cwd (memory_search only when readonly);
-// the harness build sets it, nil or a nil result means none.
+// registerHarness sets it, nil or a nil result means none.
 var APIMemory func(cwd string, readonly bool) apiloop.Tools
 
 // withMemory adds the memory tools to an API run's tools.
@@ -133,6 +135,16 @@ func (s apiSink) Permission(c apiloop.ToolCall, allowed bool, why string) {
 
 func (s apiSink) Usage(usage.Usage) {}
 
+// APIFailover is the reason a role chain moves past an API entry whose turn ended in err
+// (roles.StatusFailover on its HTTP status).
+func APIFailover(err error) (string, bool) {
+	var se *apiloop.StatusError
+	if !errors.As(err, &se) {
+		return "", false
+	}
+	return roles.StatusFailover(se.Code)
+}
+
 func runAPI(o Options, cli string) int {
 	target, _ := APITarget(o, cli)
 	name, model, err := apiloop.ParseTarget(target)
@@ -141,7 +153,8 @@ func runAPI(o Options, cli string) int {
 		return 2
 	}
 	if APIProvider == nil {
-		return needsHarness("agent --backend api")
+		fmt.Fprintln(os.Stderr, "smithy agent --backend api: no API provider in this binary")
+		return 2
 	}
 	mode, err := sandbox.SandboxMode()
 	if err != nil {
@@ -149,11 +162,19 @@ func runAPI(o Options, cli string) int {
 		return 1
 	}
 	key := ""
-	if svc := apiloop.Providers[name].Service; svc != "" {
+	if info, _ := apiloop.Lookup(name); info.Service != "" {
+		svc := info.Service
 		if key = auth.Stored(svc); key == "" {
 			fmt.Fprintf(os.Stderr, "smithy agent: no %s key; store one with: smithy auth set %s\n", name, svc)
+			if o.fail != nil {
+				*o.fail = "auth"
+			}
 			return 2
 		}
+	}
+	roleStart := ""
+	if o.fail != nil && !o.ReadOnly {
+		roleStart = head(ghx.Exec{}, o.Cwd)
 	}
 	prompt, err := os.ReadFile(o.PromptFile)
 	if err != nil {
@@ -169,7 +190,9 @@ func runAPI(o Options, cli string) int {
 		return 1
 	}
 	if o.Bg {
-		o.Backend, o.Model = "api", name+"/"+model
+		if o.Role == "" {
+			o.Backend, o.Model = "api", name+"/"+model
+		}
 		cmd, err := supervisor(o, out.Name())
 		if err == nil {
 			detach(cmd)
@@ -215,6 +238,9 @@ func runAPI(o Options, cli string) int {
 	case err != nil:
 		fmt.Fprintf(out, "smithy agent: %s\n", proof.Redact(err.Error()))
 		rc = 1
+		if why, ok := APIFailover(err); ok && o.fail != nil && (o.ReadOnly || untouched(ghx.Exec{}, o.Cwd, roleStart)) {
+			*o.fail = why
+		}
 	case res.Stop != apiloop.StopEnd:
 		fmt.Fprintf(out, "smithy agent: the agent stopped: %s\n", res.Stop)
 	}
@@ -279,9 +305,4 @@ func openLog(o Options) (*os.File, string, error) {
 	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	return f, o.Log, err
-}
-
-func needsHarness(what string) int {
-	fmt.Fprintf(os.Stderr, "smithy %s needs the harness build; this is the skills build. Build it: go build -tags harness ./cmd/smithy\n", what)
-	return 2
 }

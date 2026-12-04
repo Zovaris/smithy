@@ -7,6 +7,7 @@ import (
 
 	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/names"
+	"github.com/Zovaris/smithy/internal/text"
 )
 
 const worktreeUsage = `usage: smithy worktree add <repo> <branch> <from>
@@ -40,20 +41,13 @@ func worktreeMain(args []string) int {
 		return 1
 	}
 	if _, err := ghx.Run("git", "-C", repo, "fetch", "origin"); err != nil {
-		fmt.Fprintln(os.Stderr, "smithy worktree: fetch origin:", firstLine(err.Error()))
+		fmt.Fprintln(os.Stderr, "smithy worktree: fetch origin:", text.FirstLine(err.Error()))
 		return 1
 	}
 	if _, err := ghx.Run("git", "-C", repo, "worktree", "add", "--no-track", "-b", branch, path, "origin/"+from); err != nil {
-		fmt.Fprintln(os.Stderr, "smithy worktree:", firstLine(err.Error()))
+		fmt.Fprintln(os.Stderr, "smithy worktree:", text.FirstLine(err.Error()))
 		return 1
 	}
 	fmt.Println(path)
 	return 0
-}
-
-func firstLine(s string) string {
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		return s[:i]
-	}
-	return s
 }

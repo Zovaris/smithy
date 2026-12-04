@@ -36,7 +36,7 @@ describe("serverPath", () => {
     expect(serverPath("/v1/state", "")).toBe("/v1/state");
   });
   it("sends a picked server's API through this daemon", () => {
-    expect(serverPath("/v1/events", "home")).toBe("/v1/servers/home/v1/events");
+    expect(serverPath("/v1/live", "home")).toBe("/v1/servers/home/v1/live");
     expect(serverPath("/v1/sessions/s1/stop", "mac mini")).toBe("/v1/servers/mac%20mini/v1/sessions/s1/stop");
   });
   it("never proxies the server list itself or non-API paths", () => {

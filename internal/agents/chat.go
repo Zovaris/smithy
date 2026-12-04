@@ -23,6 +23,9 @@ type APIChat struct {
 	Close       func()
 }
 
+// ErrNoKey means an API agent has no key in smithy's auth store; a role chain moves past it.
+var ErrNoKey = errors.New("no key")
+
 // NewAPIChat builds an APIChat for target in cwd, with the same key, sandbox and tool rules as
 // `smithy agent --backend api`.
 func NewAPIChat(target, cwd string) (*APIChat, error) {
@@ -31,16 +34,17 @@ func NewAPIChat(target, cwd string) (*APIChat, error) {
 		return nil, err
 	}
 	if APIProvider == nil {
-		return nil, errors.New("the api backend needs the harness build")
+		return nil, errors.New("no API provider in this binary")
 	}
 	mode, err := sandbox.SandboxMode()
 	if err != nil {
 		return nil, fmt.Errorf("auto.sandbox: %v (fails closed)", err)
 	}
 	key := ""
-	if svc := apiloop.Providers[name].Service; svc != "" {
+	if info, _ := apiloop.Lookup(name); info.Service != "" {
+		svc := info.Service
 		if key = auth.Stored(svc); key == "" {
-			return nil, fmt.Errorf("no %s key; store one with: smithy auth set %s", name, svc)
+			return nil, fmt.Errorf("%w for %s; store one with: smithy auth set %s", ErrNoKey, name, svc)
 		}
 	}
 	p, err := APIProvider(name, key, "")

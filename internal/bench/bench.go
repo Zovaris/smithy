@@ -106,10 +106,6 @@ func Prepare(id, dir string) error {
 	return git(dir, "commit", "-q", "-m", "fixture "+id)
 }
 
-func applySolution(id, dir string) error {
-	return copyTree(path.Join("_tasks", id, "solution"), dir, all)
-}
-
 // OracleTimeout caps one task's test run.
 var OracleTimeout = 2 * time.Minute
 

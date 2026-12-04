@@ -1,6 +1,4 @@
-//go:build harness
-
-// Package store is the harness build's SQLite database (docs/adr/0009): an append-only
+// Package store is the SQLite database (docs/adr/0009): an append-only
 // events log and the schema migrations later tables add to.
 package store
 
@@ -182,25 +180,37 @@ func (s *Store) Append(e Event) (int64, error) {
 
 // Since returns every event with seq > after, oldest first.
 func (s *Store) Since(after int64) ([]Event, error) {
+	var out []Event
+	err := s.Each(after, func(e Event) error {
+		out = append(out, e)
+		return nil
+	})
+	return out, err
+}
+
+// Each calls fn on every event with seq > after, oldest first, without holding them all at once;
+// an error from fn stops it.
+func (s *Store) Each(after int64, fn func(Event) error) error {
 	rows, err := s.db.Query(`SELECT seq, time, kind, session, data FROM events WHERE seq > ? ORDER BY seq`, after)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
-	var out []Event
 	for rows.Next() {
 		var e Event
 		var ts, data string
 		if err := rows.Scan(&e.Seq, &ts, &e.Kind, &e.Session, &data); err != nil {
-			return nil, err
+			return err
 		}
 		if e.Time, err = time.Parse(time.RFC3339Nano, ts); err != nil {
-			return nil, err
+			return err
 		}
 		e.Data = json.RawMessage(data)
-		out = append(out, e)
+		if err := fn(e); err != nil {
+			return err
+		}
 	}
-	return out, rows.Err()
+	return rows.Err()
 }
 
 func now() string { return time.Now().UTC().Format(time.RFC3339Nano) }

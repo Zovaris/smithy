@@ -47,7 +47,7 @@ Target layout for later releases, each in its own PR:
 - Shorten the longest functions: `warden.Brief`, `plan.Stack`, `agents.Run`, `warden.Doctor`,
   `chatView.update`, `Model.key`.
 - v0.26 drops the `smithy tui` alias of `smithy stats`. Done, with the `tui` settings group:
-  `tui.reduce_motion` is `ui.reduce_motion`, and the old key is still read.
+  `tui.reduce_motion` is `ui.reduce_motion`; v0.28 stops reading the old key.
 
 - v0.27 passes `context.Context` as the first argument instead of keeping it in a struct:
   `apiloop.Tools.Permit` takes the call's context, `auto.ServeMainHooks` takes its parent and the

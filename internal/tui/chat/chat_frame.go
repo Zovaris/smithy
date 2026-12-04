@@ -1,5 +1,3 @@
-//go:build harness
-
 package chat
 
 import (
@@ -392,15 +390,6 @@ func groupName(g string) string {
 		s = strings.ToUpper(s[:1]) + s[1:]
 	}
 	return s
-}
-
-type boxFrame struct{ tl, tr, bl, br, lt, rt, h, v, sel string }
-
-func frameGlyphs(uni bool) boxFrame {
-	if uni {
-		return boxFrame{"┌", "┐", "└", "┘", "├", "┤", "─", "│", "▌"}
-	}
-	return boxFrame{"+", "+", "+", "+", "+", "+", "-", "|", ">"}
 }
 
 // overBox lays box over the dimmed screen, 15% from the top as in the mockup (higher when a tall

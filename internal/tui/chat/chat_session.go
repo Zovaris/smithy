@@ -1,5 +1,3 @@
-//go:build harness
-
 package chat
 
 import (
@@ -176,22 +174,20 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 	case daemon.KindSessionLinks:
 		var l api.SessionLinks
 		if json.Unmarshal(data, &l) == nil {
-			for i := range m.sessions {
-				if m.sessions[i].id == id {
-					for _, n := range linkChanges(m.sessions[i].links, l) {
-						m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " " + n})
-					}
-					m.sessions[i].links = &l
+			if s := m.sessionByID(id); s != nil {
+				for _, n := range linkChanges(s.links, l) {
+					m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " " + n})
+				}
+				if s = m.sessionByID(id); s != nil {
+					s.links = &l
 				}
 			}
 		}
 	case daemon.KindSessionChanges:
 		var c api.SessionChanges
 		if json.Unmarshal(data, &c) == nil {
-			for i := range m.sessions {
-				if m.sessions[i].id == id {
-					m.sessions[i].changes = &c
-				}
+			if s := m.sessionByID(id); s != nil {
+				s.changes = &c
 			}
 		}
 	case daemon.KindSessionGoal:
@@ -551,6 +547,46 @@ type listMemo struct {
 	staleOK  bool
 	staleKey listKey
 	staleIDs []string
+	stats    *sessStats
+	recentOK bool
+	recentAt listKey
+	recent   []chatSession
+}
+
+// sessStats is what a frame counts over every session, kept in listMemo until a session changes.
+type sessStats struct {
+	running, active int
+	shelved         map[bool]int // sessions per archived flag
+	parent          map[string]string
+	hasKid          map[string]bool
+}
+
+// stats counts the sessions once per change instead of once per frame.
+func (m *chatView) stats() *sessStats {
+	c := m.list
+	if c != nil && c.stats != nil && c.fresh(m, listKey{}, listKey{}) {
+		return c.stats
+	}
+	st := &sessStats{shelved: map[bool]int{}, parent: make(map[string]string, len(m.sessions)), hasKid: map[string]bool{}}
+	for i := range m.sessions {
+		s := &m.sessions[i]
+		if s.state == "running" {
+			st.running++
+		}
+		if !s.archived {
+			st.active++
+		}
+		st.shelved[s.archived]++
+		st.parent[s.id] = s.parent
+		if s.parent != "" {
+			st.hasKid[s.parent] = true
+		}
+	}
+	if c != nil {
+		c.keep(m)
+		c.stats = st
+	}
+	return st
 }
 
 type listKey struct {
@@ -644,11 +680,7 @@ func (m chatView) depth(id string) int {
 
 // parents maps each session to its parent, for depthIn.
 func (m chatView) parents() map[string]string {
-	parent := make(map[string]string, len(m.sessions))
-	for _, s := range m.sessions {
-		parent[s.id] = s.parent
-	}
-	return parent
+	return m.stats().parent
 }
 
 // depthIn is how many listed ancestors id has in parent, at most 8.
@@ -681,11 +713,8 @@ func (m chatView) listedAt(id string) int {
 }
 
 func (m *chatView) now(id, what string) {
-	m.list.drop()
-	for i := range m.sessions {
-		if m.sessions[i].id == id {
-			m.sessions[i].now = what
-		}
+	if s := m.sessionByID(id); s != nil {
+		s.now = what
 	}
 }
 

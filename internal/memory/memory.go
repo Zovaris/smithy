@@ -1,5 +1,3 @@
-//go:build harness
-
 // Package memory is smithy's memory mode (docs/adr/0017): short facts and preferences in the
 // harness store, in two scopes (user and project), searched with SQLite FTS5 and injected into
 // every launched agent as a delimited data block. Every change is also an event in the log.

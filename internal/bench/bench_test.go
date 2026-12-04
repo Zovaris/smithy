@@ -3,6 +3,7 @@ package bench
 import (
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -139,4 +140,8 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
+}
+
+func applySolution(id, dir string) error {
+	return copyTree(path.Join("_tasks", id, "solution"), dir, all)
 }

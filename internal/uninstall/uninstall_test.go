@@ -28,8 +28,6 @@ func setup(t *testing.T) fixture {
 	os.MkdirAll(f.bin, 0o755)
 	os.Symlink(filepath.Join(f.data, "versions", "0.21.0", "smithy"), filepath.Join(f.bin, "smithy"))
 	w(filepath.Join(f.bin, "other-tool"), "keep")
-	os.MkdirAll(filepath.Join(f.sh, "bin"), 0o755)
-	os.Symlink(filepath.Join(f.bin, "smithy"), filepath.Join(f.sh, "bin", "smithy"))
 	mine := filepath.Join(h, ".claude", "skills", "smelt")
 	f.other = filepath.Join(h, ".claude", "skills", "my-own")
 	f.kept = filepath.Join(h, ".claude", "skills", "tend") // installed by someone else: not in the manifest
@@ -52,7 +50,7 @@ func TestNonTTYWithoutYesRemovesNothing(t *testing.T) {
 	if c := Run(nil, strings.NewReader(""), false, &out, ""); c != 1 {
 		t.Fatalf("exit %d\n%s", c, out.String())
 	}
-	for _, p := range []string{f.data, filepath.Join(f.bin, "smithy"), filepath.Join(f.sh, "bin"), filepath.Join(f.home, ".claude", "skills", "smelt")} {
+	for _, p := range []string{f.data, filepath.Join(f.bin, "smithy"), filepath.Join(f.home, ".claude", "skills", "smelt")} {
 		if !exists(p) {
 			t.Fatalf("%s removed", p)
 		}
@@ -68,7 +66,7 @@ func TestYesRemovesOnlyListed(t *testing.T) {
 	if c := Run([]string{"--yes"}, strings.NewReader(""), false, &out, ""); c != 0 {
 		t.Fatalf("exit %d\n%s", c, out.String())
 	}
-	for _, p := range []string{f.data, filepath.Join(f.bin, "smithy"), filepath.Join(f.sh, "bin"), filepath.Join(f.home, ".claude", "skills", "smelt")} {
+	for _, p := range []string{f.data, filepath.Join(f.bin, "smithy"), filepath.Join(f.home, ".claude", "skills", "smelt")} {
 		if exists(p) {
 			t.Fatalf("%s kept", p)
 		}

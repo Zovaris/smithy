@@ -31,6 +31,11 @@ describe("role chains", () => {
   });
   it("finds custom providers from their rows, never a key", () => {
     const rows = [{ key: "provider.mygw.url", value: "https://gw", src: "user", default: "", meaning: "", kind: "text" }, { key: "roles.main", value: "", src: "default", default: "", meaning: "", kind: "list" }];
-    expect(providersOf(rows)).toEqual([{ name: "mygw", url: "https://gw" }]);
+    expect(providersOf(rows)).toEqual([{ name: "mygw", url: "https://gw", protocol: "", models: "" }]);
+  });
+  it("reads an API provider's protocol and models", () => {
+    const row = (key: string, value: string) => ({ key, value, src: "user", default: "", meaning: "", kind: "text" });
+    const rows = [row("provider.kodo.url", "https://kodo/v1"), row("provider.kodo.protocol", "openai"), row("provider.kodo.models", "k-1,k-2")];
+    expect(providersOf(rows)).toEqual([{ name: "kodo", url: "https://kodo/v1", protocol: "openai", models: "k-1,k-2" }]);
   });
 });

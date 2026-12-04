@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -241,28 +239,26 @@ func (sv *Server) Btw(id, q string, thread []BtwTurn, wait bool) (BtwAnswer, err
 // its usage to session id; on a usage limit the next entry answers (noted in the session), and
 // used is the model that did when it moved.
 func (sv *Server) cheapSide(id string, chain []roles.Entry, prompt string) (string, *float64, string, error) {
-	agent, _ := roles.Resolve(chain[0], roleSource)
-	model := chain[0].Model
 	tmp, err := os.MkdirTemp("", "smithy-btw-")
 	if err != nil {
 		return "", nil, "", err
 	}
 	defer os.RemoveAll(tmp)
-	rf := sv.Runners
-	if rf == nil {
-		rf = DefaultRunner
+	used := ""
+	moved := func(agent, model, _, note string) {
+		used = model
+		if strings.HasPrefix(agent, "api:") {
+			_, used, _ = apiloop.ParseTarget(agent)
+		}
+		_, _ = sv.Append(KindSessionNotice, id, map[string]string{"text": note, "fallback": "true"})
 	}
-	r, err := rf(agent, model, tmp, tmp)
+	r, pos, err := sv.chainRunner("btw", chain, 0, tmp, tmp, moved)
 	if err != nil {
 		return "", nil, "", err
 	}
 	defer r.Close()
-	used := ""
 	if rr, ok := r.(roleRunner); ok {
-		rr.SetRole("btw", chain, 0, func(_, model, _, note string) {
-			used = model
-			_, _ = sv.Append(KindSessionNotice, id, map[string]string{"text": note, "fallback": "true"})
-		})
+		rr.SetRole("btw", chain, pos, moved)
 	}
 	side, ok := r.(sideAsker)
 	if !ok {
@@ -303,8 +299,24 @@ func (sv *Server) btw(w http.ResponseWriter, r *http.Request) {
 
 var errNoSide = errors.New("this agent cannot answer side questions")
 
-// Side answers a side question on the API with no tools.
+// Side answers a side question on the API with no tools; on a role chain it moves along it as
+// a turn does.
 func (r *apiRunner) Side(ctx context.Context, prompt string, e Emit) (string, error) {
+	r.side = true
+	if r.role == nil {
+		return r.sideOnce(ctx, prompt, e)
+	}
+	return r.role.walk(func() (string, string, error) {
+		return r.attempt(ctx, func() (string, error) {
+			if r.cli != nil {
+				return r.cli.turnOnce(ctx, prompt, nil, quietEmit{e: e})
+			}
+			return r.sideOnce(ctx, prompt, e)
+		})
+	}, r.moveTo)
+}
+
+func (r *apiRunner) sideOnce(ctx context.Context, prompt string, e Emit) (string, error) {
 	req := apiloop.Request{Model: r.chat.Model, Messages: []apiloop.Message{apiloop.UserText(prompt)}, MaxTokens: 1024}
 	var out strings.Builder
 	rep, err := r.chat.Provider.Stream(ctx, req, func(s string) { out.WriteString(s) })

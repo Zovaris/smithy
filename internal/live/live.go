@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -120,9 +121,76 @@ type Stats struct {
 }
 
 type topic struct {
-	seq  int64
-	ring []Msg // up to Keep, oldest first
-	subs map[*sub]struct{}
+	seq    int64
+	ring   []frame // circular, up to Keep; the oldest is at head once full
+	head   int
+	quoted []byte // the topic name as a JSON string
+	subs   map[*sub]struct{}
+}
+
+// frame is one event encoded once: the whole envelope, with its data at b[off:len(b)-1].
+type frame struct {
+	seq int64
+	b   []byte
+	off int
+}
+
+func (f frame) data() []byte { return f.b[f.off : len(f.b)-1] }
+
+// add keeps f, overwriting the oldest once the ring holds Keep.
+func (t *topic) add(f frame) {
+	if len(t.ring) < Keep {
+		t.ring = append(t.ring, f)
+		return
+	}
+	t.ring[t.head] = f
+	t.head = (t.head + 1) % Keep
+}
+
+// at is the i-th oldest frame kept.
+func (t *topic) at(i int) frame { return t.ring[(t.head+i)%len(t.ring)] }
+
+// find is the kept frame with seq, if any.
+func (t *topic) find(seq int64) (frame, bool) {
+	n := len(t.ring)
+	if n == 0 {
+		return frame{}, false
+	}
+	if i := seq - t.at(0).seq; i >= 0 && i < int64(n) {
+		if f := t.at(int(i)); f.seq == seq {
+			return f, true
+		}
+	}
+	for j := range n {
+		if f := t.at(j); f.seq == seq {
+			return f, true
+		}
+	}
+	return frame{}, false
+}
+
+// encode builds a pushed event's envelope around raw, the same bytes json.Marshal of
+// Msg{Topic, Seq, Epoch, TS, Data: raw} gives, without encoding raw again.
+func (h *Hub) encode(t *topic, seq, ts int64, raw []byte) frame {
+	epoch, _ := json.Marshal(h.Epoch)
+	b := make([]byte, 0, len(raw)+len(t.quoted)+len(epoch)+64)
+	b = append(b, `{"topic":`...)
+	b = append(b, t.quoted...)
+	b = append(b, `,"seq":`...)
+	b = strconv.AppendInt(b, seq, 10)
+	if h.Epoch != "" {
+		b = append(b, `,"epoch":`...)
+		b = append(b, epoch...)
+	}
+	if ts != 0 {
+		b = append(b, `,"ts":`...)
+		b = strconv.AppendInt(b, ts, 10)
+	}
+	b = append(b, `,"data":`...)
+	off := len(b)
+	b = append(b, raw...)
+	b = append(b, '}')
+	return frame{seq: seq, b: b, off: off}
 }
 
 type sub struct {
@@ -148,7 +216,8 @@ func NewHub() *Hub {
 func (h *Hub) topic(name string) *topic {
 	t := h.topics[name]
 	if t == nil {
-		t = &topic{subs: map[*sub]struct{}{}}
+		q, _ := json.Marshal(name)
+		t = &topic{subs: map[*sub]struct{}{}, quoted: q}
 		h.topics[name] = t
 	}
 	return t
@@ -177,17 +246,12 @@ func (h *Hub) PublishAt(name string, seq int64, data any) int64 {
 	default:
 		t.seq = seq
 	}
-	m := Msg{Topic: name, Seq: t.seq, Epoch: h.Epoch, TS: h.Now().UnixMilli(), Data: raw}
-	if len(t.ring) == Keep {
-		copy(t.ring, t.ring[1:])
-		t.ring = t.ring[:Keep-1]
-	}
-	t.ring = append(t.ring, m)
+	f := h.encode(t, t.seq, h.Now().UnixMilli(), raw)
+	t.add(f)
 	h.stats.Published++
-	b, _ := json.Marshal(m)
 	for s := range t.subs {
 		if t.seq > s.after[name] {
-			h.send(s, b)
+			h.send(s, f.b)
 		}
 	}
 	return t.seq
@@ -267,12 +331,11 @@ func (h *Hub) subscribe(s *sub, p SubscribeParams) SubscribeResult {
 		switch {
 		case !has:
 		case same && since >= 0 && since >= t.seq:
-		case same && since >= 0 && len(t.ring) > 0 && since >= t.ring[0].Seq-1:
+		case same && since >= 0 && len(t.ring) > 0 && since >= t.at(0).seq-1:
 			h.stats.Resumes++
-			for _, m := range t.ring {
-				if m.Seq > since {
-					b, _ := json.Marshal(m)
-					h.send(s, b)
+			for i := range len(t.ring) {
+				if f := t.at(i); f.seq > since {
+					h.send(s, f.b)
 				}
 			}
 		case h.Backlog != nil && h.backlog(s, name, since):
@@ -319,8 +382,12 @@ func (h *Hub) backlog(s *sub, name string, since int64) bool {
 		part, size = nil, 0
 	}
 	for _, it := range items {
-		raw, err := json.Marshal(it.Data)
-		if err != nil {
+		var raw []byte
+		if f, ok := t.find(it.Seq); ok {
+			raw = f.data()
+		} else if b, err := json.Marshal(it.Data); err == nil {
+			raw = b
+		} else {
 			continue
 		}
 		if len(part) == Batch || size+len(raw) > BatchBytes {

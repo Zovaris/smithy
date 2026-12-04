@@ -4,14 +4,14 @@
 #   curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s 0.14.1   # pinned
 #   curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s -- --update  # same, as an update
 #   ... | sh -s -- --no-skills   # binary only, skip `smithy skills install`
-# Installs the one shipped build (smithy-<os>-<arch>, the harness build), then runs `smithy skills install`, which copies the
-# skills into every agent it finds. --harness and --skills are accepted and ignored (older scripts).
-# Downloads smithy-<os>-<arch> from the GitHub release, checks it against the release's
-# checksums.txt and its build attestation (gh), and puts it in ~/.local/share/smithy/versions/<version>/
+# Installs the smithy binary, then runs `smithy skills install`, which copies the
+# skills into every agent it finds.
+# Downloads smithy-<os>-<arch>.tar.gz (smithy-windows-amd64.zip) from the GitHub release, checks it
+# against the release's checksums.txt and its build attestation (gh), and unpacks smithy, smithy-md,
+# rg and their licenses into ~/.local/share/smithy/versions/<version>/
 # ($XDG_DATA_HOME), with ~/.local/bin/smithy ($XDG_BIN_HOME) linking to it; on Windows
 # %LOCALAPPDATA%\smithy\versions and %LOCALAPPDATA%\Programs\smithy. It keeps the new version and the
-# one it replaces, nothing older (folders not named like a version stay). An old ~/.smithy/bin
-# install moves there once and its links and ~/.smithy/kind go away; later runs say nothing about it. ~/.smithy keeps data and config. Without gh (or a gh too old for `gh attestation`) nothing
+# one it replaces, nothing older (folders not named like a version stay). ~/.smithy keeps data and config. Without gh (or a gh too old for `gh attestation`) nothing
 # is installed unless SMITHY_ALLOW_UNATTESTED=1 (checksum only). The skills never download it.
 set -eu
 repo=Zovaris/smithy
@@ -24,7 +24,6 @@ for a in "$@"; do
   case $a in
     --update) ;;
     --no-skills) noskills=1 ;;
-    --harness|--skills) echo "smithy install: $a is ignored; smithy ships one build (harness) with the skills" >&2 ;;
     *) version=$a ;;
   esac
 done
@@ -41,13 +40,15 @@ esac
 case "$(uname -m)" in
   arm64|aarch64) arch=arm64 ;; x86_64|amd64) arch=amd64 ;; *) die "unsupported CPU $(uname -m)" ;;
 esac
-pre=smithy
 if [ "$os" = windows ]; then
   lad=${LOCALAPPDATA:-$HOME/AppData/Local}; command -v cygpath >/dev/null 2>&1 && lad=$(cygpath -u "$lad")
   data="$lad/smithy"; bindir="$lad/Programs/smithy"
 fi
 vdir="$data/versions"
-if [ "$os" = windows ]; then asset="$pre-windows-amd64.exe"; exe=smithy.exe; else asset="$pre-$os-$arch.gz"; exe=smithy; fi
+hx=; [ "$os" = windows ] && hx=.exe
+exe=smithy$hx
+# One archive per platform holds smithy, smithy-md, rg and their licenses (v0.28 on).
+if [ "$os" = windows ]; then asset=smithy-windows-amd64.zip; else asset="smithy-$os-$arch.tar.gz"; fi
 
 case $version in ""|*[!0-9A-Za-z.-]*|.*) [ -z "$version" ] || die "bad version: $version" ;; esac
 
@@ -65,6 +66,18 @@ watch() {
 fail() { why=$(tr '\n' ' ' < "$tmp/err" 2>/dev/null | sed 's/  */ /g; s/ $//'); die "can't download v$version ($asset): ${why:-unknown error}"; }
 fetch() { curl -fsSL --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time "$limit" "$@"; }
 have_gh() { command -v gh >/dev/null 2>&1; }
+# get <asset>: downloads one release asset into $tmp; on failure $tmp/err says why.
+get() {
+  if have_gh; then
+    rc=0; watch gh release download "v$version" -R "$repo" -p "$1" -D "$tmp" >/dev/null 2>"$tmp/err" || rc=$?
+    [ $rc -eq 124 ] && echo "timed out after ${limit}s" > "$tmp/err"
+    return $rc
+  fi
+  fetch -o "$tmp/$1" "https://github.com/$repo/releases/download/v$version/$1" 2>"$tmp/err"
+}
+sum() { awk -v a="$1" '$2 == a || $2 == "*"a {print $1}' "$tmp/checksums.txt"; }
+sha() { (command -v sha256sum >/dev/null 2>&1 && sha256sum "$1" || shasum -a 256 "$1") | awk '{print $1}'; }
+attest() { have_gh && gh attestation verify --help >/dev/null 2>&1; }
 
 if [ -z "$version" ]; then
   if have_gh; then version=$(gh release view -R "$repo" --json tagName --jq .tagName 2>/dev/null || true); fi
@@ -73,19 +86,16 @@ if [ -z "$version" ]; then
   [ -n "$version" ] || die "can't find the latest release; pass a version: sh -s 0.14.1"
 fi
 
+get checksums.txt || fail
+[ -s "$tmp/checksums.txt" ] || { echo "release is missing checksums.txt" > "$tmp/err"; fail; }
+# Releases before v0.28 ship loose binaries (smithy-<os>-<arch>.gz, .exe on Windows) instead.
+loose=; [ -n "$(sum "$asset")" ] || { loose=1; if [ "$os" = windows ]; then asset=smithy-windows-amd64.exe; else asset="smithy-$os-$arch.gz"; fi; }
 say "downloading v$version ($asset)"
-if have_gh; then
-  rc=0; watch gh release download "v$version" -R "$repo" -p "$asset" -p checksums.txt -D "$tmp" >/dev/null 2>"$tmp/err" || rc=$?
-  case $rc in 0) ;; 124) echo "timed out after ${limit}s" > "$tmp/err"; fail ;; *) fail ;; esac
-else
-  url="https://github.com/$repo/releases/download/v$version"
-  for f in "$asset" checksums.txt; do fetch -o "$tmp/$f" "$url/$f" 2>"$tmp/err" || fail; done
-fi
-[ -s "$tmp/$asset" ] && [ -s "$tmp/checksums.txt" ] || { echo "release is missing $asset or checksums.txt" > "$tmp/err"; fail; }
-want=$(awk -v a="$asset" '$2 == a || $2 == "*"a {print $1}' "$tmp/checksums.txt")
-got=$( (command -v sha256sum >/dev/null 2>&1 && sha256sum "$tmp/$asset" || shasum -a 256 "$tmp/$asset") | awk '{print $1}')
-[ -n "$want" ] && [ "$want" = "$got" ] || die "checksum mismatch for $asset, not installed"
-if have_gh && gh attestation verify --help >/dev/null 2>&1; then
+get "$asset" || fail
+[ -s "$tmp/$asset" ] || { echo "release is missing $asset" > "$tmp/err"; fail; }
+want=$(sum "$asset")
+[ -n "$want" ] && [ "$want" = "$(sha "$tmp/$asset")" ] || die "checksum mismatch for $asset, not installed"
+if attest; then
   rc=0; watch gh attestation verify "$tmp/$asset" -R "$repo" >/dev/null 2>&1 || rc=$?
   case $rc in
     0) ;;
@@ -98,42 +108,28 @@ else
   die "can't verify the build attestation of $asset: install or update gh (https://cli.github.com) and sign in, or set SMITHY_ALLOW_UNATTESTED=1 to accept a checksum-only install; not installed"
 fi
 
-case $asset in *.gz) gunzip -f "$tmp/$asset"; src="$tmp/${asset%.gz}" ;; *) src="$tmp/$asset" ;; esac
-chmod +x "$src"
-prev=$(readlink "$bindir/$exe" 2>/dev/null || true); prev=${prev%/*}; prev=${prev##*/}
-mkdir -p "$vdir/$version" "$bindir"; mv "$src" "$vdir/$version/$exe"
-if [ "$os" = windows ]; then cp -f "$vdir/$version/$exe" "$bindir/$exe"; else ln -sfn "$vdir/$version/$exe" "$bindir/$exe"; fi
-# Migration, once and after the new binary is in place: an old ~/.smithy/bin/<version> moves to
-# $vdir (a version already there wins and the old copy goes), its dev builds move to $data/dev,
-# and the links and ~/.smithy/kind smithy wrote go away. Anything else in ~/.smithy/bin stays.
-moved=
-if [ -d "$home/bin" ] && [ ! -L "$home/bin" ]; then
-  for d in "$home"/bin/*; do
-    n=${d##*/}
-    case $n in
-      dev) continue ;;
-      smithy) [ -L "$d" ] && rm -f "$d" && moved=1; continue ;;
-      smithy.exe) rm -f "$d"; moved=1; continue ;;  # the old Windows copy
-      [0-9]*.[0-9]*) ;;
-      *) continue ;;
-    esac
-    if [ -L "$d" ]; then rm -f "$d"
-    elif [ -d "$d" ]; then mkdir -p "$vdir"; if [ -e "$vdir/$n" ]; then rm -rf "$d"; else mv "$d" "$vdir/$n"; fi
-    else continue; fi
-    moved=1
-  done
-  if [ -d "$home/bin/dev" ] && [ ! -L "$home/bin/dev" ]; then
-    for d in "$home"/bin/dev/*/; do
-      d=${d%/}; [ -d "$d" ] && [ ! -L "$d" ] || continue
-      mkdir -p "$data/dev"; if [ -e "$data/dev/${d##*/}" ]; then rm -rf "$d"; else mv "$d" "$data/dev/${d##*/}"; fi
-    done
-    rmdir "$home/bin/dev" 2>/dev/null && moved=1
-  fi
-  rmdir "$home/bin" 2>/dev/null || true
-elif [ -L "$home/bin" ]; then rm -f "$home/bin"; moved=1
+x="$tmp/x"; mkdir "$x"
+if [ -n "$loose" ]; then
+  case $asset in *.gz) gunzip -c "$tmp/$asset" > "$x/$exe" ;; *) mv "$tmp/$asset" "$x/$exe" ;; esac
+elif [ "$os" = windows ]; then
+  if command -v unzip >/dev/null 2>&1; then unzip -q "$tmp/$asset" -d "$x"; else tar.exe -xf "$(cygpath -w "$tmp/$asset")" -C "$(cygpath -w "$x")"; fi || die "can't unpack $asset, not installed"
+else
+  tar -xzf "$tmp/$asset" -C "$x" || die "can't unpack $asset, not installed"
 fi
-[ -e "$home/kind" ] && { rm -f "$home/kind"; moved=1; }
-[ -z "$moved" ] || say "moved the old install from $home/bin to $vdir and removed its links (once)"
+[ -f "$x/$exe" ] || die "$asset has no $exe, not installed"
+# loose_helper <asset prefix> <installed name>: a pre-0.28 helper, checked like smithy and unpacked into $x.
+loose_helper() {
+  ha="$1-$os-$arch${hx:-.gz}"
+  get "$ha" && [ -s "$tmp/$ha" ] && [ "$(sum "$ha")" = "$(sha "$tmp/$ha")" ] || return 0
+  if attest && ! watch gh attestation verify "$tmp/$ha" -R "$repo" >/dev/null 2>&1; then return 0; fi
+  case $ha in *.gz) gunzip -c "$tmp/$ha" > "$x/$2$hx" ;; *) mv "$tmp/$ha" "$x/$2$hx" ;; esac
+}
+[ -z "$loose" ] || { loose_helper smithy-rg rg; loose_helper smithy-md smithy-md; }
+prev=$(readlink "$bindir/$exe" 2>/dev/null || true); prev=${prev%/*}; prev=${prev##*/}
+mkdir -p "$vdir/$version" "$bindir"
+for f in "$x"/*; do [ -f "$f" ] && mv -f "$f" "$vdir/$version/"; done
+chmod +x "$vdir/$version/$exe"
+if [ "$os" = windows ]; then cp -f "$vdir/$version/$exe" "$bindir/$exe"; else ln -sfn "$vdir/$version/$exe" "$bindir/$exe"; fi
 # Keep the current version and the one it replaces (else the newest other one); drop the rest.
 [ -n "$prev" ] && [ "$prev" != "$version" ] && [ -d "$vdir/$prev" ] ||
   prev=$(ls "$vdir" | grep -vxF "$version" | grep -E '^[0-9]+\.[0-9]+' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
@@ -142,28 +138,15 @@ for d in "$vdir"/*/; do
   case $n in [0-9]*.[0-9]*) ;; *) continue ;; esac  # only release versions; a folder of yours stays
   [ "$n" = "$version" ] || [ "$n" = "$prev" ] || rm -rf "$d"
 done
-rgx=; [ "$os" = windows ] && rgx=.exe
-rgasset="smithy-rg-$os-$arch${rgx:-.gz}"
-rgok=
-if have_gh; then
-  watch gh release download "v$version" -R "$repo" -p "$rgasset" -D "$tmp" >/dev/null 2>&1 && rgok=1
-else
-  fetch -o "$tmp/$rgasset" "$url/$rgasset" 2>/dev/null && rgok=1
-fi
-if [ -n "$rgok" ] && [ -s "$tmp/$rgasset" ]; then
-  want=$(awk -v a="$rgasset" '$2 == a || $2 == "*"a {print $1}' "$tmp/checksums.txt")
-  got=$( (command -v sha256sum >/dev/null 2>&1 && sha256sum "$tmp/$rgasset" || shasum -a 256 "$tmp/$rgasset") | awk '{print $1}')
-  if [ -z "$want" ] || [ "$want" != "$got" ]; then
-    say "ripgrep checksum mismatch, not installed"
-  elif have_gh && gh attestation verify --help >/dev/null 2>&1 && ! watch gh attestation verify "$tmp/$rgasset" -R "$repo" >/dev/null 2>&1; then
-    say "ripgrep has no valid build attestation, not installed"
-  else
-    case $rgasset in *.gz) gunzip -f "$tmp/$rgasset"; rgsrc="$tmp/${rgasset%.gz}" ;; *) rgsrc="$tmp/$rgasset" ;; esac
-    chmod +x "$rgsrc"; mv "$rgsrc" "$vdir/$version/rg$rgx"
-  fi
-else
-  say "this release ships no ripgrep for $os/$arch; smithy search --code uses git ls-files or rg on PATH"
-fi
+# helper <installed name> <label> <fallback>: an optional helper next to smithy (on Windows also
+# next to the copy in $bindir, so it is found there); a missing one only says so.
+helper() {
+  if [ ! -f "$vdir/$version/$1$hx" ]; then say "this release ships no $2 for $os/$arch; $3"; return 0; fi
+  chmod +x "$vdir/$version/$1$hx"
+  if [ "$os" = windows ]; then cp -f "$vdir/$version/$1$hx" "$bindir/$1$hx"; fi
+}
+helper rg ripgrep "smithy search --code uses git ls-files or rg on PATH"
+helper smithy-md "markdown helper" "the Plans reader shows plain markdown"
 [ -e "$home" ] || { mkdir -p "$home" && : > "$home/.smithy-home"; }  # the marker lets uninstall --purge know the folder is smithy's
 say "installed v$version to $vdir/$version/$exe, command $bindir/$exe"
 tty=${SMITHY_TTY:-/dev/tty}

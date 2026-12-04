@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -145,13 +143,45 @@ func (sv *Server) commit(e events.Event, source, cursor string) error {
 	return nil
 }
 
-// RunTails polls every tail each interval until ctx ends.
+// tailSeen is a tail's file, size and time when it was last read; the file itself counts
+// because a rotation can leave a new file of the same size and time.
+type tailSeen struct {
+	fi   os.FileInfo
+	size int64
+	mod  time.Time
+	read bool
+}
+
+// tailIfChanged runs TailOnce only when the file, its size or its time moved since the last read, so
+// an idle tick is one stat instead of a store query and a read of the file's first line.
+func (sv *Server) tailIfChanged(t *Tail, seen *tailSeen) error {
+	fi, err := os.Stat(t.Path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	var now tailSeen
+	if err == nil {
+		now = tailSeen{fi: fi, size: fi.Size(), mod: fi.ModTime(), read: true}
+	}
+	if seen.read && now.read && now.size == seen.size && now.mod.Equal(seen.mod) && os.SameFile(now.fi, seen.fi) {
+		return nil
+	}
+	if err := sv.TailOnce(t); err != nil {
+		return err
+	}
+	*seen = now
+	return nil
+}
+
+// RunTails reads every tail that changed, checking each interval (one stat per tail) until ctx
+// ends; the files are written by other processes (this one's events arrive through events.Tap).
 func (sv *Server) RunTails(ctx context.Context, every time.Duration, ts ...*Tail) {
 	tk := time.NewTicker(every)
 	defer tk.Stop()
+	seen := make([]tailSeen, len(ts))
 	for {
-		for _, t := range ts {
-			if err := sv.TailOnce(t); err != nil && sv.log != nil {
+		for i, t := range ts {
+			if err := sv.tailIfChanged(t, &seen[i]); err != nil && sv.log != nil {
 				sv.log("tail " + t.Source + ": " + err.Error())
 			}
 		}

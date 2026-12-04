@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -45,12 +43,8 @@ type workflowRun struct {
 
 // NewWorkflows is the daemon's workflow scheduler over st: shell steps behind the guard, agent
 // steps through `smithy agent --profile auto`, ask steps as decisions, notify steps as store
-// events (TUI, web and the chat connectors), GitHub events through gh. Files from before
-// schedules are migrated first.
+// events (TUI, web and the chat connectors), GitHub events through gh.
 func (sv *Server) NewWorkflows(st workflow.Store) *workflow.Scheduler {
-	if moved := st.Migrate(time.Now()); len(moved) > 0 && sv.log != nil {
-		sv.log("workflows: moved schedules out of " + strings.Join(moved, ", "))
-	}
 	return &workflow.Scheduler{
 		Store:  st,
 		GitHub: workflow.GitHubEvents,

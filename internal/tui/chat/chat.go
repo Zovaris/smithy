@@ -1,5 +1,3 @@
-//go:build harness
-
 // Package chat is the fullscreen chat over a smithy daemon, with its first-run walk, modals and attach.
 package chat
 
@@ -243,7 +241,7 @@ type infoPanel struct {
 }
 
 func newChatView(stream <-chan api.ClientMsg, url string, th kit.Theme) chatView {
-	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}}
+	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}, sidx: &sessIndex{}}
 }
 
 // newComposer is the input pinned at the bottom: a textarea on the raised tier behind the
@@ -367,7 +365,7 @@ func shortDur(d time.Duration) string {
 	return s
 }
 
-// Chat runs `smithy chat` (and bare `smithy` in the harness build). With no url it attaches to
+// Chat runs `smithy chat` (and bare `smithy`). With no url it attaches to
 // the local daemon, starting it in the background first when none runs; --standalone runs a
 // private daemon inside this process that stops with it.
 func Chat(args []string) int {
@@ -410,6 +408,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		}
 	}
 	url, tok, where := a.url, srv.Token, whereRemote
+	sock := ""
 	serverName := serverKey(srv)
 	if a.standalone {
 		serverName = "standalone"
@@ -455,7 +454,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		if fresh {
 			notes = append(notes, startedNote(i, idle))
 		}
-		url, where = i.URL(), whereBackground
+		url, sock, where = i.URL(), i.Socket, whereBackground
 	}
 	if tok == "" && (where != whereRemote || loopbackURL(url)) {
 		t, terr := daemon.LoadToken(daemon.TokenFile(), false)
@@ -465,7 +464,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		}
 		tok = t
 	}
-	c := &api.Client{Base: url, Token: tok}
+	c := &api.Client{Base: url, Token: tok, Socket: sock}
 	st, err := c.State(ctx)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "smithy chat: %s: %v\n", serverName, err)

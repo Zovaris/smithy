@@ -1,5 +1,3 @@
-//go:build harness
-
 package chat
 
 import (
@@ -77,10 +75,11 @@ func turnFooter(agent, model string, took time.Duration, tps float64, sep string
 
 // session is the open session's state; ok false before the first message.
 func (m chatView) session() (chatSession, bool) {
-	for i := range m.sessions {
-		if s := &m.sessions[i]; s.id == m.current && s.id != "" {
-			return *s, true
-		}
+	if m.current == "" {
+		return chatSession{}, false
+	}
+	if i := m.sessionAt(m.current); i >= 0 {
+		return m.sessions[i], true
 	}
 	return chatSession{}, false
 }
@@ -135,7 +134,7 @@ func (m chatView) sideOn() bool {
 	}
 	s, _ := m.session()
 	_, used, _, _ := m.activeContext()
-	return len(m.pulse()) > 0 || used > 0 || s.links != nil || s.changes != nil || len(s.prs) > 0 || len(m.queues[m.current]) > 0 || (m.current != "" && (s.parent != "" || slices.ContainsFunc(m.sessions, func(session chatSession) bool { return session.parent == m.current })))
+	return len(m.pulse()) > 0 || used > 0 || s.links != nil || s.changes != nil || len(s.prs) > 0 || len(m.queues[m.current]) > 0 || (m.current != "" && (s.parent != "" || m.stats().hasKid[m.current]))
 }
 
 // tw is the transcript's width: the screen less the sidebar when it shows.

@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -39,7 +37,7 @@ func DefaultRunner(agent, model, dir, sessionDir string) (Runner, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &apiRunner{chat: c, dir: dir}, nil
+		return &apiRunner{chat: c, dir: dir, sdir: sessionDir}, nil
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -49,14 +47,67 @@ func DefaultRunner(agent, model, dir, sessionDir string) (Runner, error) {
 }
 
 type apiRunner struct {
-	chat  *agents.APIChat
-	dir   string
-	msgs  []apiloop.Message
-	first string // the session's first message, which ranks its memory block
-	tasks apiloop.Tools
+	chat    *agents.APIChat
+	chatErr error // the role chain moved to an API entry whose chat could not be built
+	dir     string
+	sdir    string
+	msgs    []apiloop.Message
+	first   string // the session's first message, which ranks its memory block
+	tasks   apiloop.Tools
+	role    *roleChain // the chain a role session falls back along; nil for a named agent
+	cli     *cliRunner // the CLI entry the chain moved to, which runs the turns from then on
+	side    bool       // a /btw side question
 }
 
 func (r *apiRunner) Close() { r.chat.Close() }
+
+// SetRole makes the runner follow role's chain from pos, as cliRunner does.
+func (r *apiRunner) SetRole(role string, chain []roles.Entry, pos int, onSwitch func(agent, model, provider, note string)) {
+	if pos < 0 || pos >= len(chain) {
+		return
+	}
+	r.role = &roleChain{name: role, chain: chain, pos: pos, onSwitch: onSwitch}
+}
+
+// moveTo puts the runner on entry e: a new chat for an API entry, else a CLI runner that takes
+// the turns from then on.
+func (r *apiRunner) moveTo(e roles.Entry) {
+	agent, provider := roles.Resolve(e, roleSource)
+	if strings.HasPrefix(agent, "api:") {
+		r.cli = nil
+		c, err := agents.NewAPIChat(agent, r.dir)
+		if r.chatErr = err; err == nil {
+			r.chat.Close()
+			r.chat = c
+		}
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		r.chatErr = err
+		return
+	}
+	r.cli = &cliRunner{exe: exe, agent: agent, model: e.Model, provider: provider, dir: r.dir, sdir: r.sdir, side: r.side}
+	if r.side {
+		r.cli.readonly, r.cli.effort, r.cli.noTools = true, "low", true
+	}
+}
+
+// attempt runs one try on the entry the runner is on and says why the chain should move on.
+func (r *apiRunner) attempt(ctx context.Context, try func() (string, error)) (string, string, error) {
+	if r.cli != nil {
+		return r.cli.attempt(ctx, try)
+	}
+	if r.chatErr != nil {
+		return "", "auth", r.chatErr
+	}
+	reply, err := try()
+	if err == nil || ctx.Err() != nil {
+		return reply, "", err
+	}
+	why, _ := agents.APIFailover(err)
+	return reply, why, err
+}
 
 func (r *apiRunner) Compact(ctx context.Context, history []Exchange, e Emit) (string, error) {
 	var in strings.Builder
@@ -99,6 +150,20 @@ func (r *apiRunner) ResetContext(history []Exchange) {
 }
 
 func (r *apiRunner) Turn(ctx context.Context, msg string, history []Exchange, e Emit) (string, error) {
+	if r.role == nil {
+		return r.turnOnce(ctx, msg, history, e)
+	}
+	return r.role.walk(func() (string, string, error) {
+		return r.attempt(ctx, func() (string, error) {
+			if r.cli != nil {
+				return r.cli.turnOnce(ctx, msg, history, e)
+			}
+			return r.turnOnce(ctx, msg, history, e)
+		})
+	}, r.moveTo)
+}
+
+func (r *apiRunner) turnOnce(ctx context.Context, msg string, history []Exchange, e Emit) (string, error) {
 	if len(r.msgs) == 0 && len(history) > 0 {
 		r.ResetContext(history)
 	}
@@ -210,41 +275,61 @@ func (r *cliRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 	if r.role == nil {
 		return r.turnOnce(ctx, msg, history, e)
 	}
+	return r.role.walk(func() (string, string, error) {
+		return r.attempt(ctx, func() (string, error) { return r.turnOnce(ctx, msg, history, e) })
+	}, func(next roles.Entry) {
+		r.agent, r.provider = roles.Resolve(next, roleSource)
+		r.model, r.init, r.agyDefault = next.Model, nil, false
+	})
+}
+
+// attempt runs one try on the runner's CLI and says why the chain should move on: an agent that
+// cannot answer a side question, a provider with no key, or a usage limit, quota or auth error in
+// the turn's log (an api: entry's HTTP status among them).
+func (r *cliRunner) attempt(ctx context.Context, try func() (string, error)) (string, string, error) {
+	switch {
+	case r.side && !sideAgent(r.agent):
+		return "", "cannot answer side questions", errNoSide
+	case r.provider != "":
+		if _, err := agents.ProviderEnv(r.provider); err != nil {
+			return "", "auth", err
+		}
+	}
+	reply, err := try()
+	if err == nil || ctx.Err() != nil {
+		return reply, "", err
+	}
+	why, _ := roles.Failover(agents.Kind(strings.TrimPrefix(r.agent, "acp:")), r.lastLog, 1)
+	return reply, why, err
+}
+
+// walk runs one turn along the chain, the one fallback rule every runner follows: attempt tries
+// the entry the chain is on and gives the reason to move on ("" when its answer or error
+// stands); move puts the runner on the next entry, and onSwitch hears of it. A faked entry
+// (roles.FakeEnv) counts as limited before it runs; when every entry failed, it names them all.
+func (c *roleChain) walk(attempt func() (string, string, error), move func(roles.Entry)) (string, error) {
 	var tried []roles.Tried
 	for {
-		cur := r.role.chain[r.role.pos]
-		why := ""
-		switch {
-		case roles.Faked(cur):
-			why = "usage limit (fake)"
-		case r.side && !sideAgent(r.agent):
-			why = "cannot answer side questions"
-		case r.provider != "":
-			if _, err := agents.ProviderEnv(r.provider); err != nil {
-				why = "auth"
-			}
-		}
-		if why == "" {
-			reply, err := r.turnOnce(ctx, msg, history, e)
-			if err == nil || ctx.Err() != nil {
-				return reply, err
-			}
-			var ok bool
-			if why, ok = roles.Failover(agents.Kind(strings.TrimPrefix(r.agent, "acp:")), r.lastLog, 1); !ok {
+		cur := c.chain[c.pos]
+		why := "usage limit (fake)"
+		if !roles.Faked(cur) {
+			var reply string
+			var err error
+			if reply, why, err = attempt(); why == "" {
 				return reply, err
 			}
 		}
 		tried = append(tried, roles.Tried{Entry: cur, Reason: why})
-		if r.role.pos+1 >= len(r.role.chain) {
-			return "", roles.Exhausted(r.role.name, tried)
+		if c.pos+1 >= len(c.chain) {
+			return "", roles.Exhausted(c.name, tried)
 		}
-		next := r.role.chain[r.role.pos+1]
-		note := roles.Note(r.role.name, cur, next, why)
-		r.role.pos++
-		r.agent, r.provider = roles.Resolve(next, roleSource)
-		r.model, r.init, r.agyDefault = next.Model, nil, false
-		if r.role.onSwitch != nil {
-			r.role.onSwitch(r.agent, r.model, r.provider, note)
+		next := c.chain[c.pos+1]
+		note := roles.Note(c.name, cur, next, why)
+		c.pos++
+		move(next)
+		if c.onSwitch != nil {
+			agent, provider := roles.Resolve(next, roleSource)
+			c.onSwitch(agent, next.Model, provider, note)
 		}
 	}
 }

@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -160,7 +158,7 @@ func (sv *Server) servers() ([]RemoteServer, error) {
 
 // proxyServer is /v1/servers/{name}/v1/...: the same API on a saved server, sent with its token.
 func (sv *Server) proxyServer(w http.ResponseWriter, r *http.Request) {
-	if !localOnly(w, r) {
+	if !localOnly(w, r) || !ownOrigin(w, r) {
 		return
 	}
 	rest := "/" + r.PathValue("rest")

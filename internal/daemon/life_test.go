@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -7,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -39,16 +36,12 @@ func TestIdleCountsOpenStreams(t *testing.T) {
 	if n := sv.Clients(); n != 0 {
 		t.Fatalf("clients before any stream = %d", n)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	r, _ := http.NewRequestWithContext(ctx, "GET", hs.URL+"/v1/events", nil)
-	r.Header.Set("Authorization", "Bearer "+testToken)
-	res, err := http.DefaultClient.Do(r)
+	c, err := liveDial(t, hs.URL, "?token="+testToken, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, func() bool { return sv.Clients() == 1 })
-	cancel()
-	res.Body.Close()
+	c.Close()
 	waitFor(t, func() bool { return sv.Clients() == 0 })
 }
 

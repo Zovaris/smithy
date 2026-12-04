@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import "github.com/Zovaris/smithy/internal/api"

@@ -1,5 +1,3 @@
-//go:build harness
-
 // Package provider adapts the official SDKs to apiloop.Provider (docs/adr/0012): Anthropic
 // (anthropic-sdk-go, prompt caching on), OpenAI (openai-go, Responses API), Gemini
 // (google.golang.org/genai) and OpenAI-compatible endpoints (openai-go Chat Completions on a
@@ -32,23 +30,24 @@ import (
 // DefaultMaxTokens caps one reply when the request sets none.
 const DefaultMaxTokens = 16384
 
-// New builds the provider name with key; baseURL overrides the endpoint ("" = apiloop.Providers').
+// New builds the provider name (a preset or a custom provider, apiloop.Lookup) with key; baseURL
+// overrides the endpoint ("" = the provider's own). Its protocol picks the SDK client.
 func New(name, key, baseURL string) (apiloop.Provider, error) {
-	info, ok := apiloop.Providers[name]
+	info, ok := apiloop.Lookup(name)
 	if !ok {
 		return nil, fmt.Errorf("unknown provider %q", name)
 	}
 	if baseURL == "" {
 		baseURL = info.BaseURL
 	}
-	switch name {
-	case "anthropic":
+	switch info.Protocol {
+	case apiloop.ProtoAnthropic:
 		opts := []aoption.RequestOption{aoption.WithAPIKey(key), aoption.WithMaxRetries(0)}
 		if baseURL != "" {
 			opts = append(opts, aoption.WithBaseURL(baseURL))
 		}
 		return anthropicP{anthropic.NewClient(opts...)}, nil
-	case "gemini":
+	case apiloop.ProtoGemini:
 		cc := &genai.ClientConfig{APIKey: key, Backend: genai.BackendGeminiAPI}
 		if baseURL != "" {
 			cc.HTTPOptions.BaseURL = baseURL
@@ -63,7 +62,7 @@ func New(name, key, baseURL string) (apiloop.Provider, error) {
 	if baseURL != "" {
 		opts = append(opts, ooption.WithBaseURL(baseURL))
 	}
-	if name == "openai" {
+	if info.Protocol == apiloop.ProtoResponses {
 		return responsesP{openai.NewClient(opts...)}, nil
 	}
 	return chatP{openai.NewClient(opts...), name == "openrouter"}, nil

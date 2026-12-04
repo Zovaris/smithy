@@ -23,6 +23,7 @@ import (
 	"github.com/Zovaris/smithy/internal/agents/skills"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/events"
+	"github.com/Zovaris/smithy/internal/fsx"
 	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/notify"
@@ -32,7 +33,7 @@ import (
 
 // ServeUsage is the text for `smithy auto serve --help`.
 const ServeUsage = `usage: smithy auto serve [--agent <cli>] [--once] [--max-hours <n>]
-Runs the auto loop in the foreground with no tokens (in the harness build it starts smithy daemon,
+Runs the auto loop in the foreground with no tokens (it starts smithy daemon,
 which runs this loop, or attaches to it): polls auto.sources every auto.every seconds and,
 when auto take yields a task dir, starts one headless orchestrator session (smithy agent --bg
 --profile auto) that runs tend auto once on it. At most one orchestrator at a time; new issues stay
@@ -282,15 +283,6 @@ func acquire(path string, held func([]byte) bool) error {
 	}
 }
 
-// writeAtomic replaces path through a temp file and a rename.
-func writeAtomic(path string, b []byte) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
-}
-
 // LockFile is the orchestrator lock's path.
 func LockFile() string { return filepath.Join(layout.Home(), "auto", "orchestrator.json") }
 
@@ -335,7 +327,7 @@ func (sv *Server) beat() error {
 	if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
 		return err
 	}
-	return writeAtomic(f, append(b, '\n'))
+	return fsx.WriteAtomic(f, append(b, '\n'), 0o600)
 }
 
 func (sv *Server) logf(format string, a ...any) {
@@ -509,7 +501,7 @@ func (sv *Server) Cycle() time.Duration {
 			if err := sv.launch(r.Dir); err != nil {
 				os.Remove(LockFile())
 				if before != nil {
-					_ = writeAtomic(StateFile(), before)
+					_ = fsx.WriteAtomic(StateFile(), before, 0o600)
 				}
 				os.RemoveAll(r.Dir)
 				sv.logf("serve: orchestrator did not start, %d issue(s) back in the queue: %v", r.Count, err)
@@ -647,7 +639,7 @@ func (sv *Server) launch(dir string) error {
 	}
 	sv.hb.SessionPID, sv.hb.SessionLog, sv.hb.SessionAt, sv.hb.SessionDir, sv.hb.SessionPS = pid, f[1], now(), dir, procStart(pid)
 	b, _ := json.Marshal(Session{PID: pid, Log: f[1], Dir: dir, At: sv.hb.SessionAt, Start: sv.hb.SessionPS})
-	return writeAtomic(LockFile(), append(b, '\n'))
+	return fsx.WriteAtomic(LockFile(), append(b, '\n'), 0o600)
 }
 
 func sandboxReadyFor(agent string) error {

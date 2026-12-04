@@ -240,7 +240,7 @@ var mdEsc = strings.NewReplacer(`\`, `\\`, "*", `\*`, "_", `\_`, "~", `\~`, "`",
 	"#", `\#`, "[", `\[`, "]", `\]`, "(", `\(`, ")", `\)`, "<", `\<`, "@", "@\u200b")
 
 func renderDiscord(n Note) string {
-	head := "**" + mdEsc.Replace(clip(text.Clean(n.Title), 200)) + "**"
+	head := "**" + mdEsc.Replace(text.Clip(text.Clean(n.Title), 200)) + "**"
 	if tag := tgTag[n.Kind]; tag != "" {
 		head = "`" + tag + "`  " + head
 	}
@@ -250,7 +250,7 @@ func renderDiscord(n Note) string {
 	}
 	for _, l := range strings.Split(n.Text, "\n") {
 		if l = strings.TrimRight(text.Clean(l), " \t"); strings.TrimSpace(l) != "" || n.Kind == KindChat {
-			lines = append(lines, mdEsc.Replace(clip(l, lineCap(n))))
+			lines = append(lines, mdEsc.Replace(text.Clip(l, lineCap(n))))
 		}
 	}
 	if u, err := url.Parse(n.URL); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
@@ -259,7 +259,7 @@ func renderDiscord(n Note) string {
 			lines = append(lines, "<"+s+">")
 		}
 	}
-	return clip(strings.Join(lines, "\n"), 2000)
+	return text.Clip(strings.Join(lines, "\n"), 2000)
 }
 
 func (d *Discord) message(n Note, buttons []Button) map[string]any {
@@ -271,7 +271,7 @@ func (d *Discord) message(n Note, buttons []Button) map[string]any {
 			if i == 25 {
 				break
 			}
-			label := clip(text.Clean(b.Label), 100)
+			label := text.Clip(text.Clean(b.Label), 100)
 			if label == "" {
 				label = "-"
 			}
@@ -287,7 +287,7 @@ func (d *Discord) message(n Note, buttons []Button) map[string]any {
 		if i == 25 {
 			break
 		}
-		row = append(row, map[string]any{"type": 2, "style": 1, "label": clip(text.Clean(b.Label), 80), "custom_id": b.Data})
+		row = append(row, map[string]any{"type": 2, "style": 1, "label": text.Clip(text.Clean(b.Label), 80), "custom_id": b.Data})
 		if len(row) == 5 {
 			rows = append(rows, map[string]any{"type": 1, "components": row})
 			row = nil
@@ -497,7 +497,7 @@ func (d *Discord) event(ev dEvent, done <-chan struct{}) (Inbound, bool) {
 		if json.Unmarshal(ev.D, &m) != nil || m.Hook != "" || m.Content == "" || !snowflakeRe.MatchString(m.Channel) || !d.allowed(m.Guild, m.Author) {
 			return Inbound{}, false
 		}
-		in := Inbound{Thread: m.Channel, Text: clip(m.Content, 4000), By: m.Author.ID}
+		in := Inbound{Thread: m.Channel, Text: text.Clip(m.Content, 4000), By: m.Author.ID}
 		if d.ChatChan != "" && m.Channel == d.ChatChan {
 			in.Thread, in.Ref, in.Chat = "", m.ID, true
 		}

@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -99,7 +97,7 @@ func lines(s string, n int) string {
 	for i, l := range ls {
 		ls[i] = strings.Repeat(" ", len(l)-len(strings.TrimLeft(l, " "))) + text.Clean(l)
 	}
-	return clipRunes(strings.Join(ls, "\n"), n)
+	return text.Cut(strings.Join(ls, "\n"), n)
 }
 
 // Input records text from a chat thread as the session's user input.

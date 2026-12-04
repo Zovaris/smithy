@@ -63,11 +63,10 @@ export function initAuth(): void {
   if (r.hash !== location.hash) history.replaceState(null, "", location.pathname + location.search + r.hash);
 }
 
-// liveURL is this daemon's live channel, the token in the query (a WebSocket cannot send headers);
-// "" when a picked server is proxied, which only speaks plain HTTP.
+// liveURL is the live channel, the token in the query (a WebSocket cannot send headers); a picked
+// server's goes through this daemon's proxy, which swaps in that server's token.
 export function liveURL(): string {
-  if (server) return "";
-  const u = new URL("/v1/live", location.href);
+  const u = new URL(serverPath("/v1/live", server), location.href);
   u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
   if (current) u.searchParams.set("token", current);
   return u.toString();

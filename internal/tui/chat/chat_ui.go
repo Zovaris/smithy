@@ -1,5 +1,3 @@
-//go:build harness
-
 package chat
 
 import (
@@ -46,7 +44,7 @@ const (
 	overlayWelcome
 	overlayAsk       // the question card for the first decision waiting on you
 	overlayBoard     // /board: the task files by status
-	overlayWorkflows // /workflows and /schedules
+	overlayWorkflows // /workflows
 	overlayScheduled // /cron: entries and templates
 	overlayConfig    // /config: every setting, grouped and searchable
 	overlayMCP       // /tools and /mcps
@@ -447,9 +445,6 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 	case "workflows", "workflow":
 		return m.openWorkflows()
 	case "cron":
-		return m.openScheduled()
-	case "schedules", "schedule":
-		m.system("/schedules is now /cron; the old name goes away in the next release")
 		return m.openScheduled()
 	case "run":
 		return m.runWorkflowCmd(arg)

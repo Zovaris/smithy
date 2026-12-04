@@ -131,32 +131,6 @@ func TestEffectiveBrokenFileReported(t *testing.T) {
 	}
 }
 
-func TestLegacyRepoFile(t *testing.T) {
-	e := setup(t)
-	gitInit(t, e.repo)
-	old := filepath.Join(e.repo, ".agents", "config.json")
-	write(t, old, `{"warden":{"max":9}}`)
-	if got, _ := filepath.EvalSymlinks(RepoFile()); got != mustEval(t, old) {
-		t.Fatalf("RepoFile = %q", got)
-	}
-	if v, src, _ := Effective("warden.max"); v != "9" || src != "repo" {
-		t.Fatalf("%q %q", v, src)
-	}
-	write(t, filepath.Join(e.repo, ".smithy", "config.json"), `{"warden":{"max":2}}`)
-	if v, _, _ := Effective("warden.max"); v != "2" {
-		t.Fatalf("new file should win, got %q", v)
-	}
-}
-
-func mustEval(t *testing.T, p string) string {
-	t.Helper()
-	r, err := filepath.EvalSymlinks(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r
-}
-
 func TestRepoFileOutsideRepo(t *testing.T) {
 	setup(t)
 	if got := RepoFile(); got != "" {
@@ -235,81 +209,6 @@ func TestModel(t *testing.T) {
 	}
 }
 
-func TestMigrate(t *testing.T) {
-	e := setup(t)
-	if got := Migrate(); len(got) != 0 {
-		t.Fatalf("nothing to move: %v", got)
-	}
-	old := filepath.Join(e.home, ".agents")
-	write(t, filepath.Join(old, "config.json"), `{"x":1}`)
-	write(t, filepath.Join(old, "plans", "p.md"), "p")
-	write(t, filepath.Join(old, "foreman", "b", "a.json"), "{}")
-	write(t, filepath.Join(old, "tend", "t"), "t")
-	smithy := filepath.Join(e.home, ".smithy")
-	write(t, filepath.Join(smithy, "tend", "keep"), "k")
-
-	moved := Migrate()
-	if len(moved) != 3 {
-		t.Fatalf("moved = %v", moved)
-	}
-	for _, p := range []string{"config.json", "plans/p.md", "warden/b/a.json", "tend/keep"} {
-		if !exists(filepath.Join(smithy, p)) {
-			t.Fatalf("missing %s", p)
-		}
-	}
-	if !exists(filepath.Join(old, "tend", "t")) {
-		t.Fatal("existing destination must not be overwritten")
-	}
-	if exists(filepath.Join(old, "config.json")) {
-		t.Fatal("source should be moved")
-	}
-}
-
-func TestAutoMigrate(t *testing.T) {
-	t.Run("runs once", func(t *testing.T) {
-		e := setup(t)
-		t.Setenv("SMITHY_CONFIG", "")
-		write(t, filepath.Join(e.home, ".agents", "config.json"), `{}`)
-		_, se, _ := capture(t, func() int { AutoMigrate(); return 0 })
-		if !strings.Contains(se, "moved") {
-			t.Fatalf("stderr = %q", se)
-		}
-		if !exists(filepath.Join(e.home, ".smithy", "config.json")) {
-			t.Fatal("not migrated")
-		}
-		_, se, _ = capture(t, func() int { AutoMigrate(); return 0 })
-		if se != "" {
-			t.Fatalf("second run: %q", se)
-		}
-	})
-	t.Run("skipped with SMITHY_CONFIG", func(t *testing.T) {
-		e := setup(t)
-		write(t, filepath.Join(e.home, ".agents", "config.json"), `{}`)
-		AutoMigrate()
-		if exists(filepath.Join(e.home, ".smithy")) {
-			t.Fatal("should not migrate")
-		}
-	})
-	t.Run("skipped when smithy home exists", func(t *testing.T) {
-		e := setup(t)
-		t.Setenv("SMITHY_CONFIG", "")
-		write(t, filepath.Join(e.home, ".agents", "config.json"), `{}`)
-		write(t, filepath.Join(e.home, ".smithy", "x"), "")
-		AutoMigrate()
-		if exists(filepath.Join(e.home, ".smithy", "config.json")) {
-			t.Fatal("should not migrate")
-		}
-	})
-	t.Run("skipped without old config", func(t *testing.T) {
-		e := setup(t)
-		t.Setenv("SMITHY_CONFIG", "")
-		AutoMigrate()
-		if exists(filepath.Join(e.home, ".smithy")) {
-			t.Fatal("should not create")
-		}
-	})
-}
-
 func TestMain_(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -334,7 +233,6 @@ func TestMain_(t *testing.T) {
 		{name: "set usage", args: []string{"set", "onlykey"}, code: 2, errHas: "usage: smithy config set"},
 		{name: "set", args: []string{"set", "warden.max", "4"}, code: 0, outHas: "saved warden.max = 4"},
 		{name: "set --repo outside repo", args: []string{"set", "--repo", "k", "v"}, code: 2, errHas: "not in a git repo"},
-		{name: "migrate nothing", args: []string{"migrate"}, code: 0, outHas: "nothing to migrate"},
 		{name: "list", args: []string{"list"}, code: 0, outHas: "models.cheap"},
 	}
 	for _, tc := range tests {
@@ -391,32 +289,6 @@ func TestMainSetRepo(t *testing.T) {
 	}
 	if v, src, _ := Effective("warden.max"); v != "8" || src != "repo" {
 		t.Fatalf("%q %q", v, src)
-	}
-}
-
-func TestMainSetRepoLegacyRedirect(t *testing.T) {
-	e := setup(t)
-	gitInit(t, e.repo)
-	old := filepath.Join(e.repo, ".agents", "config.json")
-	write(t, old, `{"warden":{"max":9}}`)
-	_, _, code := capture(t, func() int { return Main([]string{"set", "--repo", "warden.cleanup", "ask"}) })
-	if code != 0 {
-		t.Fatal(code)
-	}
-	if got, _ := readKey(filepath.Join(e.repo, ".smithy", "config.json"), "warden.cleanup"); got != "ask" {
-		t.Fatalf("got %q", got)
-	}
-	if b, _ := os.ReadFile(old); strings.Contains(string(b), "cleanup") {
-		t.Fatal("legacy file must not be written")
-	}
-}
-
-func TestMainMigrate(t *testing.T) {
-	e := setup(t)
-	write(t, filepath.Join(e.home, ".agents", "plans", "p"), "p")
-	so, _, code := capture(t, func() int { return Main([]string{"migrate"}) })
-	if code != 0 || !strings.Contains(so, "moved ") {
-		t.Fatalf("%d %q", code, so)
 	}
 }
 
@@ -602,17 +474,27 @@ func TestSnapshotMatchesEffective(t *testing.T) {
 	}
 }
 
-func TestRenamedKeyKeepsOldValue(t *testing.T) {
-	e := setup(t)
-	if v, src, _ := Effective("ui.reduce_motion"); v != "false" || src != "default" {
-		t.Fatalf("default: %q %q", v, src)
+func TestRepoFileAsksGitOncePerFolder(t *testing.T) {
+	dir := t.TempDir()
+	if out, err := exec.Command("git", "init", "-q", dir).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
 	}
-	write(t, e.user, `{"tui":{"reduce_motion":true}}`)
-	if v, src, _ := Effective("ui.reduce_motion"); v != "true" || src != "user" {
-		t.Fatalf("old key: %q %q", v, src)
+	t.Chdir(dir)
+	before := repoLookups.Load()
+	first := RepoFile()
+	for range 5 {
+		if got := RepoFile(); got != first {
+			t.Fatalf("RepoFile changed: %s then %s", first, got)
+		}
+		Get("session.agent", "")
 	}
-	write(t, e.user, `{"tui":{"reduce_motion":true},"ui":{"reduce_motion":false}}`)
-	if v, _, _ := Effective("ui.reduce_motion"); v != "false" {
-		t.Fatalf("new key wins: %q", v)
+	if n := repoLookups.Load() - before; n != 1 {
+		t.Fatalf("git ran for %d of 11 lookups in one folder, want 1", n)
+	}
+}
+
+func BenchmarkGet(b *testing.B) {
+	for b.Loop() {
+		Get("session.agent", "")
 	}
 }

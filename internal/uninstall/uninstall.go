@@ -139,7 +139,7 @@ func lines(file string) []string {
 // Gather builds the plan from the machine; engine is "" to skip images and networks.
 func Gather(purge bool, engine string) Plan {
 	var p Plan
-	data, legacy := layout.DataDir(), layout.LegacyBin()
+	data := layout.DataDir()
 	if fi, err := os.Stat(data); err == nil && fi.IsDir() {
 		p.Paths = append(p.Paths, data)
 	}
@@ -147,16 +147,13 @@ func Gather(purge bool, engine string) Plan {
 		if !filepath.IsAbs(t) {
 			t = filepath.Join(layout.BinDir(), t)
 		}
-		if inside(t, data) || inside(t, legacy) {
+		if inside(t, data) {
 			p.Paths = append(p.Paths, layout.Link())
 		}
 	} else if fi, err := os.Stat(layout.BinDir()); runtime.GOOS == "windows" && err == nil && fi.IsDir() && filepath.Base(layout.BinDir()) == "smithy" {
 		p.Paths = append(p.Paths, layout.BinDir()) // Windows: %LOCALAPPDATA%\Programs\smithy is ours
 	} else if copiedFrom(layout.Link(), data) {
 		p.Paths = append(p.Paths, layout.Link()) // a copy (not a link) of one of smithy's installed versions
-	}
-	if _, err := os.Lstat(legacy); err == nil {
-		p.Paths = append(p.Paths, legacy)
 	}
 	for _, d := range lines(layout.SkillsManifest()) {
 		fi, err := os.Lstat(d)

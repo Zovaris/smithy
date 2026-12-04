@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -13,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -102,6 +99,7 @@ type Server struct {
 	lastSeq    int64
 	wake       chan struct{}
 	sessions   map[string]*live
+	sorted     []*Session // sortedLocked's order, kept across calls
 	busKeys    map[string]string
 	lastAgent  string
 	lastModel  string
@@ -125,13 +123,12 @@ func New(st *store.Store, token string, allow []string, log func(string)) (*Serv
 	sv := &Server{st: st, token: token, allow: allow, log: log, started: time.Now(),
 		decisions: map[string]*Decision{}, routed: map[string]bool{}, intakes: map[string]*intakePlan{}, wake: make(chan struct{}), sessions: map[string]*live{}}
 	sv.touch()
-	evs, err := st.Since(0)
-	if err != nil {
-		return nil, err
-	}
-	for _, e := range evs {
+	if err := st.Each(0, func(e store.Event) error {
 		sv.apply(e)
 		sv.lastSeq = e.Seq
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	sv.mu.Lock()
 	sv.failOrphans()
@@ -321,7 +318,6 @@ var (
 func (sv *Server) apiMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/state", sv.state)
-	mux.HandleFunc("GET /v1/events", sv.events)
 	mux.HandleFunc("GET /v1/live", sv.liveSocket)
 	mux.HandleFunc("POST /v1/decisions", sv.decide)
 	mux.HandleFunc("GET /v1/decisions/{id...}", sv.decision)
@@ -368,6 +364,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("DELETE /v1/settings/{key}", sv.deleteSetting)
 	mux.HandleFunc("PUT /v1/keys/{service}", sv.putKey)
 	mux.HandleFunc("DELETE /v1/keys/{service}", sv.deleteKey)
+	mux.HandleFunc("POST /v1/providers/{name}/test", sv.testProvider)
 	mux.HandleFunc("PUT /v1/serve", sv.putServe)
 	mux.HandleFunc("GET /v1/doctor", sv.doctor)
 	mux.HandleFunc("GET /v1/usage", sv.tokenUsage)
@@ -589,21 +586,42 @@ func sameOrigin(r *http.Request) (int, string) {
 	return 0, ""
 }
 
-// decision is GET /v1/decisions/{id}: one decision with its outcome once answered.
+// MaxDecisionWait caps GET /v1/decisions/{id}?wait=.
+const MaxDecisionWait = time.Minute
+
+// decision is GET /v1/decisions/{id}: one decision with its outcome once answered. With
+// ?wait=<duration> (at most MaxDecisionWait) it holds the reply until the decision is answered
+// or the wait ends, so an asker waits on the answer instead of polling.
 func (sv *Server) decision(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	sv.mu.Lock()
-	d := sv.decisions[id]
-	var out Decision
-	if d != nil {
-		out = *d
+	wait, _ := time.ParseDuration(r.URL.Query().Get("wait"))
+	timer := time.NewTimer(min(max(wait, 0), MaxDecisionWait))
+	defer timer.Stop()
+	for {
+		sv.mu.Lock()
+		d := sv.decisions[id]
+		var out Decision
+		if d != nil {
+			out = *d
+		}
+		wake := sv.wake
+		sv.mu.Unlock()
+		if d == nil {
+			writeJSON(w, 404, map[string]string{"error": errNotFound.Error()})
+			return
+		}
+		if out.Outcome != nil || wait <= 0 {
+			writeJSON(w, 200, out)
+			return
+		}
+		select {
+		case <-wake:
+		case <-timer.C:
+			wait = 0
+		case <-r.Context().Done():
+			return
+		}
 	}
-	sv.mu.Unlock()
-	if d == nil {
-		writeJSON(w, 404, map[string]string{"error": errNotFound.Error()})
-		return
-	}
-	writeJSON(w, 200, out)
 }
 
 // ask is POST /v1/asks: smithy mcp's ask tool records a warden decision (decide:<batch>/<item>/<key>),
@@ -673,67 +691,6 @@ func (sv *Server) decide(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 409, o)
 	}
 }
-
-func (sv *Server) events(w http.ResponseWriter, r *http.Request) {
-	from := r.Header.Get("Last-Event-ID")
-	if from == "" {
-		from = r.URL.Query().Get("since")
-	}
-	var last int64
-	if from != "" {
-		n, err := strconv.ParseInt(from, 10, 64)
-		if err != nil || n < 0 {
-			http.Error(w, "since must be a seq >= 0", 400)
-			return
-		}
-		last = n
-	}
-	fl, ok := w.(http.Flusher)
-	if !ok {
-		http.Error(w, "streaming unsupported", 500)
-		return
-	}
-	sv.clients.Add(1)
-	defer func() { sv.touch(); sv.clients.Add(-1) }()
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.WriteHeader(200)
-	fl.Flush()
-	ping := time.NewTicker(15 * time.Second)
-	defer ping.Stop()
-	for {
-		sv.mu.Lock()
-		wake := sv.wake
-		sv.mu.Unlock()
-		evs, err := sv.st.Since(last)
-		if err != nil {
-			return
-		}
-		for _, e := range evs {
-			last = e.Seq
-			if !sv.cleanCodexEvent(&e) {
-				continue
-			}
-			b, _ := json.Marshal(e)
-			if _, err := fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", e.Seq, sseSafe(e.Kind), b); err != nil {
-				return
-			}
-		}
-		fl.Flush()
-		select {
-		case <-r.Context().Done():
-			return
-		case <-wake:
-		case <-ping.C:
-			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
-				return
-			}
-			fl.Flush()
-		}
-	}
-}
-
-func sseSafe(s string) string { return strings.NewReplacer("\n", " ", "\r", " ").Replace(s) }
 
 // picked reports whether answer is one of d's options, or for a multi-select decision a ", "
 // list of them.

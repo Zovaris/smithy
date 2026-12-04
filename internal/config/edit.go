@@ -5,7 +5,6 @@ import (
 	"math"
 	"net"
 	"net/url"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -28,7 +27,7 @@ var enums = map[string][]string{
 	"ui.theme":       {"steel", "frost", "plum", "moss", "dune", "dusk", "rose"},
 }
 
-var bools = map[string]bool{"auto.paused": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true}
+var bools = map[string]bool{"auto.paused": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true}
 
 var numbers = map[string]bool{"warden.max": true, "warden.stuck_minutes": true, "ask.timeout": true, "agent.timeout": true,
 	"watch.every": true, "watch.max": true, "decide.timeout": true, "auto.max_per_day": true, "auto.every": true, "auto.session_hours": true,
@@ -46,8 +45,30 @@ var lists = map[string]bool{"route.domain": true, "watch.events": true, "tend.wa
 
 var (
 	chainEntryRe = regexp.MustCompile(`^(session|api:[A-Za-z0-9._/@+-]{1,160}|acp:[a-z][a-z0-9_-]{0,63}|[a-z][a-z0-9_-]{0,63}(:[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127})?)$`)
-	providerRe   = regexp.MustCompile(`^provider\.([a-z][a-z0-9_-]{0,63})\.(url|harness)$`)
+	providerRe   = regexp.MustCompile(`^provider\.([a-z][a-z0-9_-]{0,63})\.(url|harness|protocol|models)$`)
+	modelIDRe    = regexp.MustCompile(`^[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127}$`)
 )
+
+// ProviderProtocols are the wire protocols a custom API provider may speak.
+var ProviderProtocols = []string{"openai", "anthropic"}
+
+// ProviderNames are the custom providers the user's settings file names (provider.<name>.*),
+// sorted. Only the user's file: a repo's settings never add a provider a key could be sent to.
+func ProviderNames() []string {
+	m, err := loadFile(UserFile())
+	if err != nil {
+		return nil
+	}
+	ps, _ := m["provider"].(map[string]any)
+	var out []string
+	for n, v := range ps {
+		if _, ok := v.(map[string]any); ok && providerRe.MatchString("provider."+n+".url") {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
 
 // normalizeChain checks a roles.<role> value: a comma list of <agent>:<model>, <agent> or session
 // (the grammar internal/roles parses).
@@ -71,15 +92,35 @@ func normalizeChain(key, value string) (string, string, error) {
 	return strings.Join(parts, ","), "", nil
 }
 
-// normalizeProvider checks provider.<name>.url and provider.<name>.harness; the provider's key is
+// normalizeProvider checks provider.<name>.url, .protocol, .models and .harness; the provider's key is
 // never a setting: it lives in smithy's auth store.
 func normalizeProvider(key, value string) (string, string, error) {
 	m := providerRe.FindStringSubmatch(key)
 	if m == nil {
 		name := strings.Split(key+"..", ".")[1]
-		return "", "", fmt.Errorf("%s: a provider takes only url and harness settings; its key goes in smithy auth set provider-%s", key, name)
+		return "", "", fmt.Errorf("%s: a provider takes only url, protocol, models and harness settings; its key goes in smithy auth set provider-%s", key, name)
 	}
 	v := strings.TrimSpace(value)
+	switch m[2] {
+	case "protocol":
+		v = strings.ToLower(v)
+		if !slices.Contains(ProviderProtocols, v) {
+			return "", "", fmt.Errorf("%s must be openai or anthropic, got %q", key, value)
+		}
+		return v, "", nil
+	case "models":
+		var ids []string
+		for _, id := range strings.Split(v, ",") {
+			if id = strings.TrimSpace(id); id == "" {
+				continue
+			}
+			if !modelIDRe.MatchString(id) {
+				return "", "", fmt.Errorf("%s: bad model %q (letters, digits and ._:/@+- only)", key, id)
+			}
+			ids = append(ids, id)
+		}
+		return strings.Join(ids, ","), "", nil
+	}
 	if m[2] == "harness" {
 		if v != "claude" {
 			return "", "", fmt.Errorf("%s: only claude takes a custom provider (docs/model-roles.md)", key)
@@ -193,9 +234,6 @@ func scopeFile(repo bool) (string, error) {
 	if file == "" {
 		return "", fmt.Errorf("not in a git repo")
 	}
-	if strings.HasSuffix(file, filepath.Join(".agents", "config.json")) {
-		file = filepath.Join(filepath.Dir(filepath.Dir(file)), ".smithy", "config.json")
-	}
 	return file, nil
 }
 
@@ -203,6 +241,10 @@ func scopeFile(repo bool) (string, error) {
 // takes; it returns the file, the saved value and a note for the user.
 func Apply(repo bool, key, value string) (file, saved, note string, err error) {
 	if err = ValidKey(key); err != nil {
+		return
+	}
+	if repo && UserOnly(key) {
+		err = fmt.Errorf("%s is read from your user settings only, so a repo can't send your keys elsewhere: drop --repo", key)
 		return
 	}
 	if file, err = scopeFile(repo); err != nil {

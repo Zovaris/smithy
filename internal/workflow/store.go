@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/fsx"
 	"github.com/Zovaris/smithy/internal/layout"
 )
 
@@ -100,29 +101,13 @@ func (s Store) load() state {
 
 func (s Store) save(st state) error {
 	b, _ := json.MarshalIndent(st, "", "  ")
-	return writeAtomic(filepath.Join(s.Dir, "state.json"), b)
+	return fsx.WriteAtomic(filepath.Join(s.Dir, "state.json"), b, 0o600)
 }
 
 func (s Store) state() state {
 	mu.Lock()
 	defer mu.Unlock()
 	return s.load()
-}
-
-func writeAtomic(path string, b []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
-}
-
-func hash(b []byte) string {
-	h := sha256.Sum256(b)
-	return hex.EncodeToString(h[:])
 }
 
 // Get reads and parses one workflow file.
@@ -411,7 +396,7 @@ func (s Store) SaveSchedule(sc Schedule) error {
 		return err
 	}
 	b, _ := json.MarshalIndent(sc, "", "  ")
-	return writeAtomic(f, append(b, '\n'))
+	return fsx.WriteAtomic(f, append(b, '\n'), 0o600)
 }
 
 // Load reads name for a call step. A scheduled run's whole call tree is pinned when its
@@ -452,7 +437,7 @@ func (s Store) Save(w Workflow) error {
 		return err
 	}
 	b, _ := json.MarshalIndent(w, "", "  ")
-	return writeAtomic(f, append(b, '\n'))
+	return fsx.WriteAtomic(f, append(b, '\n'), 0o600)
 }
 
 // Add copies a workflow or schedule file (a repo's, say) into the store; a schedule lands disabled.
@@ -474,7 +459,7 @@ func (s Store) Add(src string) (string, error) {
 		if _, err := os.Stat(f); err == nil {
 			return "", fmt.Errorf("schedule %s already exists", sc.Name)
 		}
-		if err := writeAtomic(f, b); err != nil {
+		if err := fsx.WriteAtomic(f, b, 0o600); err != nil {
 			return "", err
 		}
 		return "schedule " + sc.Name, s.DisableSchedule(sc.Name)
@@ -490,7 +475,7 @@ func (s Store) Add(src string) (string, error) {
 	if _, err := os.Stat(f); err == nil {
 		return "", fmt.Errorf("workflow %s already exists", w.Name)
 	}
-	return "workflow " + w.Name, writeAtomic(f, b)
+	return "workflow " + w.Name, fsx.WriteAtomic(f, b, 0o600)
 }
 
 // Record saves a run and drops the oldest past Keep.
@@ -500,7 +485,7 @@ func (s Store) Record(r Record) error {
 	}
 	d := filepath.Join(s.Dir, "runs", r.Workflow)
 	b, _ := json.MarshalIndent(r, "", "  ")
-	if err := writeAtomic(filepath.Join(d, r.Started.UTC().Format("20060102T150405.000000000Z")+".json"), b); err != nil {
+	if err := fsx.WriteAtomic(filepath.Join(d, r.Started.UTC().Format("20060102T150405.000000000Z")+".json"), b, 0o600); err != nil {
 		return err
 	}
 	keep := s.Keep
@@ -551,73 +536,4 @@ func (s Store) ScheduleHistory(name string, n int) ([]Record, error) {
 		return nil, err
 	}
 	return s.runs(sc.Workflow, func(r Record) bool { return r.Schedule == name }, n), nil
-}
-
-// Migrate turns workflow files from before schedules (with schedule or webhook fields) into a
-// workflow plus a schedule of the same name. A workflow that was enabled as it was gets its
-// schedule enabled, keeping its webhook token. It returns what it moved.
-func (s Store) Migrate(now time.Time) []string {
-	var moved []string
-	for _, n := range fileNames(s.Dir) {
-		f := filepath.Join(s.Dir, n+".json")
-		b, err := os.ReadFile(f)
-		if err != nil {
-			continue
-		}
-		var raw map[string]json.RawMessage
-		if json.Unmarshal(b, &raw) != nil {
-			continue
-		}
-		cronRaw, hasCron := raw["schedule"]
-		hookRaw, hasHook := raw["webhook"]
-		if !hasCron && !hasHook {
-			continue
-		}
-		sc := Schedule{Name: n, Workflow: n}
-		_ = json.Unmarshal(cronRaw, &sc.Cron)
-		_ = json.Unmarshal(hookRaw, &sc.Webhook)
-		wroteHook := false
-		if sc.Cron != "" && sc.Webhook {
-			sc.Webhook = false
-			hook := Schedule{Name: n + "-webhook", Workflow: n, Webhook: true}
-			if _, _, err := s.GetSchedule(hook.Name); err != nil && hook.Validate() == nil {
-				wroteHook = s.SaveSchedule(hook) == nil
-			}
-		}
-		delete(raw, "schedule")
-		delete(raw, "webhook")
-		nb, _ := json.MarshalIndent(raw, "", "  ")
-		if _, err := Parse(nb); err != nil {
-			continue
-		}
-		st := s.state()
-		wasOn := st.Enabled[n] == hash(b)
-		if sc.Cron == "" && !sc.Webhook {
-			continue
-		}
-		if _, _, err := s.GetSchedule(n); err == nil {
-			continue
-		}
-		if err := writeAtomic(f, append(nb, '\n')); err != nil {
-			continue
-		}
-		if err := s.SaveSchedule(sc); err != nil {
-			continue
-		}
-		mu.Lock()
-		st = s.load()
-		delete(st.Enabled, n)
-		mu.Unlock()
-		if err := s.save(st); err != nil {
-			continue
-		}
-		if wasOn {
-			_ = s.EnableSchedule(n, now)
-			if wroteHook {
-				_ = s.EnableSchedule(n+"-webhook", now)
-			}
-		}
-		moved = append(moved, n)
-	}
-	return moved
 }

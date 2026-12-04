@@ -30,12 +30,17 @@ export const primary = (c: string[], i: number) => [c[i], ...c.filter((_, k) => 
 
 export const removeEntry = (c: string[], i: number) => c.filter((_, k) => k !== i);
 
-// providersOf lists the custom providers /v1/settings names (provider.<name>.url); their key stays
-// in the daemon's auth store.
-export function providersOf(rows: SettingRow[]): { name: string; url: string }[] {
+export type Provider = { name: string; url: string; protocol: string; models: string };
+
+// providersOf lists the custom providers /v1/settings names (provider.<name>.url, with .protocol
+// for an API provider and its manual .models); their key stays in the daemon's auth store.
+export function providersOf(rows: SettingRow[]): Provider[] {
+  const val = (k: string) => rows.find((r) => r.key === k)?.value ?? "";
   return rows.flatMap((r) => {
     const m = /^provider\.([a-z][a-z0-9_-]*)\.url$/.exec(r.key);
-    return m ? [{ name: m[1], url: r.value }] : [];
+    if (!m) return [];
+    const p = "provider." + m[1] + ".";
+    return [{ name: m[1], url: r.value, protocol: val(p + "protocol"), models: val(p + "models") }];
   });
 }
 

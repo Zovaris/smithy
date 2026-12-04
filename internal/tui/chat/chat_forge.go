@@ -1,5 +1,3 @@
-//go:build harness
-
 package chat
 
 import (
@@ -294,6 +292,19 @@ func dupTitles(ss []chatSession) map[string]bool {
 
 // recent is up to five other sessions, last active first: this folder's, then other projects'.
 func (m chatView) recent() []chatSession {
+	key := listKey{dir: m.dir, root: m.root, current: m.current}
+	if c := m.list; c != nil && c.recentOK && c.fresh(&m, key, c.recentAt) {
+		return c.recent
+	}
+	res := m.recentScan()
+	if c := m.list; c != nil {
+		c.keep(&m)
+		c.recentOK, c.recentAt, c.recent = true, key, res
+	}
+	return res
+}
+
+func (m chatView) recentScan() []chatSession {
 	const n = 5
 	var in, out []*chatSession
 	keep := func(top []*chatSession, s *chatSession) []*chatSession {

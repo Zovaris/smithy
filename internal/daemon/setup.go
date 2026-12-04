@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -55,7 +53,7 @@ func installedSkills() ([]string, map[string]string) {
 func (sv *Server) agentModels(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimPrefix(r.PathValue("id"), "acp:")
 	p, api := strings.CutPrefix(id, "api:")
-	if _, known := apiloop.Providers[p]; !(api && known) && !slices.Contains(agents.CLIs, id) {
+	if _, known := apiloop.Lookup(p); !(api && known) && !slices.Contains(agents.CLIs, id) {
 		writeJSON(w, 404, map[string]string{"error": "no such agent: " + text.Clean(id)})
 		return
 	}

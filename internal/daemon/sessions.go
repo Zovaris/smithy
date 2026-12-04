@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -205,9 +203,6 @@ func (sv *Server) applySession(e store.Event) {
 	case KindSessionMessage:
 		var m struct{ Role, Text string }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &m) == nil {
-			if l.s.Agent == "codex" && m.Role == "agent" {
-				m.Text = codexLegacyReply(m.Text)
-			}
 			l.history = append(l.history, Exchange{m.Role, m.Text})
 			l.s.Updated, l.s.Active = e.Time, e.Time
 		}
@@ -267,6 +262,9 @@ func (sv *Server) setStatusLocked(id, status, detail string) {
 	}
 	if _, err := sv.appendLocked(KindSessionStatus, id, map[string]string{"status": status, "detail": detail}); err == nil {
 		l.s.Status, l.s.Detail, l.s.Updated = status, detail, time.Now().UTC()
+		if status == StatusWorking {
+			sv.kickChanges(id)
+		}
 	}
 }
 
@@ -340,6 +338,35 @@ func (sv *Server) attachRole(r Runner, id string, s Session) {
 			return
 		}
 	}
+}
+
+// chainRunner makes the runner for chain[pos] (resolved through its provider), moving along the
+// chain past an API entry with no key as a turn moves past a rejected one; moved hears of each
+// move and pos is the entry the runner is on.
+func (sv *Server) chainRunner(role string, chain []roles.Entry, pos int, dir, sdir string, moved func(agent, model, provider, note string)) (Runner, int, error) {
+	rf := sv.Runners
+	if rf == nil {
+		rf = DefaultRunner
+	}
+	var tried []roles.Tried
+	for ; pos < len(chain); pos++ {
+		e := chain[pos]
+		agent, _ := roles.Resolve(e, roleSource)
+		r, err := rf(agent, e.Model, dir, sdir)
+		if err == nil {
+			return r, pos, nil
+		}
+		if !errors.Is(err, agents.ErrNoKey) || role == "" {
+			return nil, pos, err
+		}
+		tried = append(tried, roles.Tried{Entry: e, Reason: "auth"})
+		if pos+1 < len(chain) && moved != nil {
+			next := chain[pos+1]
+			a, p := roles.Resolve(next, roleSource)
+			moved(a, next.Model, p, roles.Note(role, e, next, "auth"))
+		}
+	}
+	return nil, pos, roles.Exhausted(role, tried)
 }
 
 // roleSwitched records a fallback: a transcript notice (fallback: the clients also toast it), the
@@ -426,7 +453,16 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 	}
 	sv.starting++
 	sv.mu.Unlock()
-	r, err := rf(agent, model, d, sdir)
+	var notes []string
+	var r Runner
+	if role != "" {
+		r, _, err = sv.chainRunner(role, mainChain(), 0, d, sdir, func(a, m, p, note string) {
+			agent, model, provider = a, m, p
+			notes = append(notes, note)
+		})
+	} else {
+		r, err = rf(agent, model, d, sdir)
+	}
 	if err != nil {
 		sv.mu.Lock()
 		sv.starting--
@@ -452,6 +488,10 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 		return Session{}, err
 	}
 	sv.sessions[id] = l
+	for _, n := range notes {
+		_, _ = sv.appendLocked(KindSessionNotice, id, map[string]string{"text": n, "fallback": "true"})
+		_ = events.Append(events.Event{Kind: "role_fallback", Agent: agent, Model: model, Detail: n})
+	}
 	sv.lastAgent, sv.lastModel = agent, model
 	var qerr error
 	if strings.TrimSpace(msg) != "" {
@@ -652,17 +692,35 @@ const stopWait = 10 * time.Second
 func (sv *Server) Sessions() []Session {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
-	out := make([]Session, 0, len(sv.sessions))
-	for _, l := range sv.sessions {
-		out = append(out, l.s)
+	ps := sv.sortedLocked()
+	out := make([]Session, len(ps))
+	for i, p := range ps {
+		out[i] = *p
 	}
-	slices.SortFunc(out, func(a, b Session) int {
-		if c := b.Updated.Compare(a.Updated); c != 0 {
-			return c
-		}
-		return strings.Compare(a.ID, b.ID)
-	})
 	return out
+}
+
+// sortedLocked is every session newest first (ties by id), as pointers so a page copies only its
+// own rows; valid while sv.mu is held, and not to be changed. The order is kept between calls: a
+// call checks it in one pass and sorts again only when a session was added or moved.
+func (sv *Server) sortedLocked() []*Session {
+	if len(sv.sorted) != len(sv.sessions) {
+		sv.sorted = sv.sorted[:0]
+		for _, l := range sv.sessions {
+			sv.sorted = append(sv.sorted, &l.s)
+		}
+	}
+	if !slices.IsSortedFunc(sv.sorted, newestFirst) {
+		slices.SortFunc(sv.sorted, newestFirst)
+	}
+	return sv.sorted
+}
+
+func newestFirst(a, b *Session) int {
+	if c := b.Updated.Compare(a.Updated); c != 0 {
+		return c
+	}
+	return strings.Compare(a.ID, b.ID)
 }
 
 func (sv *Server) ctx() context.Context {
@@ -802,6 +860,7 @@ func (e *emitter) Tool(t ToolEvent) {
 	defer sv.mu.Unlock()
 	if _, err := sv.appendLocked(KindSessionTool, e.id, t); err == nil {
 		sv.notePRsLocked(e.id, t)
+		sv.kickChanges(e.id)
 	}
 }
 
@@ -962,18 +1021,21 @@ func (sv *Server) stopSession(w http.ResponseWriter, r *http.Request) {
 }
 
 func (sv *Server) listSessions(w http.ResponseWriter, r *http.Request) {
-	l := SessionList{Sessions: sv.Sessions()}
+	var l SessionList
 	if q := r.URL.Query(); q.Has("limit") || q.Has("cursor") {
 		if p := q.Get("project"); p != "" {
 			if real, err := filepath.EvalSymlinks(p); err == nil {
 				q.Set("project", real)
 			}
 		}
-		l.Sessions, l.Next, l.Total = pageSessions(l.Sessions, q)
+		sv.mu.Lock()
+		l.Sessions, l.Next, l.Total = pageSessions(sv.sortedLocked(), q)
+		sv.mu.Unlock()
 		l.LastAgent, l.LastModel = sv.Defaults()
 		writeJSON(w, 200, l)
 		return
 	}
+	l.Sessions = sv.Sessions()
 	if d := r.URL.Query().Get("dir"); d != "" {
 		if real, err := filepath.EvalSymlinks(d); err == nil {
 			d = real

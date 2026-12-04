@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ev } from "./model";
-import { agentName, ago, argLine, blank, fold, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
+import { agentName, sessionModel, ago, argLine, blank, fold, foldAll, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
 import { parse, totals, withComments } from "./diff";
 import { fallbacks } from "./fallback";
 
@@ -134,6 +134,12 @@ describe("helpers", () => {
     expect(sessionOf("perm:s-9/2")).toBe("s-9");
     expect(sessionOf("guard:ab")).toBe("");
     expect(sessionOf("guard:ab", "s-3")).toBe("s-3");
+  });
+  it("reads an API session's model from its agent", () => {
+    expect(sessionModel("api:good/m2", "")).toBe("m2");
+    expect(sessionModel("api:good", "")).toBe("");
+    expect(sessionModel("claude", "")).toBe("");
+    expect(sessionModel("claude", "opus")).toBe("opus");
   });
   it("names agents by what the daemon serves, else the raw name", () => {
     setNames([]);
@@ -273,5 +279,79 @@ describe("groupSessions", () => {
     const g = groupSessions(ss);
     expect(g.running.map((s) => s.id)).toEqual(["b", "c"]);
     expect(g.recent.map((s) => s.id)).toEqual(["a", "d"]);
+  });
+});
+
+// backlog is a replay's worth of events for n sessions: every kind fold reads, interleaved so
+// turns, tool runs, decisions and order moves cross sessions, with some events sent twice.
+function backlog(n: number): Ev[] {
+  let q = 0, r = 7;
+  const rnd = (k: number) => ((r = (r * 1103515245 + 12345) & 0x7fffffff), r % k);
+  const out: Ev[] = [];
+  const e = (kind: string, session: string, data: unknown) => out.push({ seq: ++q, time: "2026-11-25T10:00:" + String(q % 60).padStart(2, "0") + "Z", kind, session, data });
+  for (let i = 0; i < n; i++) {
+    const id = "s-" + i;
+    e("session_started", id, { id, agent: "claude", dir: "/r/" + (i % 5), title: "t" + i, status: "working" });
+    const o = "s-" + rnd(i + 1);
+    e("session_message", o, { role: "user", text: "do " + i });
+    e("session_text", o, { text: "on it " });
+    e("session_tool", o, { name: "Read", args: { path: "/a" } });
+    e("session_tool", o, { name: "Edit", args: { path: "/b" } });
+    e("session_text", o, { text: "done" });
+    e("session_message", o, { role: "assistant", text: rnd(3) ? "on it done" : "something else" });
+    e("session_usage", o, { input_tokens: 10, output_tokens: 5, cost_usd: 0.01 });
+    e("session_status", o, { status: ["working", "needs_you", "done", "failed"][rnd(4)], detail: "x" });
+    if (rnd(4) === 0) e("decision_asked", o, { id: "d-" + i, question: "ok?", options: ["yes", "no"] });
+    if (i > 2 && rnd(3) === 0) e("decision_answered", "", { id: "d-" + rnd(i), answer: "yes", by: "web" });
+    if (rnd(5) === 0) e("session_shell", o, { id: "sh-" + rnd(4), cmd: "ls", lines: [{ text: "a" }], code: 0 });
+    if (rnd(6) === 0) e("session_goal", o, { goal: "g", state: rnd(2) ? "met" : "" });
+    if (rnd(6) === 0) e("session_diff", o, { stat: "1 file", patch: "+a" });
+    if (rnd(6) === 0) e("session_changes", o, { added: 1, removed: 0, files: 1, gh: false });
+    if (rnd(6) === 0) e("session_cache", o, { input_tokens: 1, cache_read_tokens: 2 });
+    if (rnd(6) === 0) e("session_context", o, { used: 100, estimated: rnd(2) === 0 });
+    if (rnd(6) === 0) e("session_links", o, { pr: "x" });
+    if (rnd(6) === 0) e("session_model", o, { model: "opus", effort: "low" });
+    if (rnd(6) === 0) e("session_archive", o, { archived: true });
+    if (rnd(6) === 0) e("session_notice", o, { text: "compacted" });
+    if (rnd(8) === 0) e("workflow_note", "", { workflow: "w", title: "n" + i, text: "why" });
+    e("log", "", { line: "daemon: " + i });
+    if (rnd(10) === 0) out.push(out[rnd(out.length)]);
+  }
+  return out;
+}
+
+const freeze = <T,>(x: T): T => {
+  if (x && typeof x === "object" && !Object.isFrozen(x)) {
+    Object.freeze(x);
+    Object.values(x).forEach(freeze);
+  }
+  return x;
+};
+
+describe("foldAll", () => {
+  it("replays a backlog in one batch to the same store as event by event", () => {
+    const evs = backlog(300);
+    expect(foldAll(blank(), evs)).toEqual(evs.reduce(fold, blank()));
+  });
+  it("continues a store in batches without changing the store it was given", () => {
+    const evs = backlog(200), half = Math.floor(evs.length / 2);
+    const start = () => seed(blank(), [{ id: "d-3", question: "seeded?" }]);
+    const one = freeze(foldAll(start(), evs.slice(0, half)));
+    expect(foldAll(one, evs.slice(half - 5))).toEqual(evs.reduce(fold, start()));
+    expect(foldAll(one, evs.slice(0, 3))).toBe(one);
+  });
+  it("replays 10k sessions in about ten times the time of 1k, not a hundred", () => {
+    const time = (n: number) => {
+      const evs = backlog(n);
+      let best = Infinity;
+      for (let i = 0; i < 3; i++) {
+        const t = performance.now();
+        foldAll(blank(), evs);
+        best = Math.min(best, performance.now() - t);
+      }
+      return best;
+    };
+    time(1000);
+    expect(time(10000) / time(1000)).toBeLessThan(40);
   });
 });

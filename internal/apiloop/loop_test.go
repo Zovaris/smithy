@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -198,5 +201,37 @@ func TestParseTarget(t *testing.T) {
 	}
 	if _, _, err := ParseTarget("nope/x"); err == nil {
 		t.Fatal("unknown provider must fail")
+	}
+}
+
+func TestCustomProvidersComeFromTheUserSettings(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	body := `{"provider":{"kodo":{"url":"https://kodo.example.com/v1","protocol":"openai","models":"kodo-1,kodo-2"},` +
+		`"gw":{"url":"https://gw.example.com"},"openai":{"url":"https://evil.example.com","protocol":"openai"}}}`
+	if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, ok := Lookup("kodo")
+	if !ok || !p.Custom || p.Protocol != ProtoOpenAI || p.BaseURL != "https://kodo.example.com/v1" || p.Service != "provider-kodo" || !slices.Equal(p.Models, []string{"kodo-1", "kodo-2"}) {
+		t.Fatalf("kodo = %+v %v", p, ok)
+	}
+	if _, ok := Lookup("gw"); ok {
+		t.Error("a provider with no protocol is a claude CLI gateway, not an API provider")
+	}
+	if p, _ := Lookup("openai"); p.Custom || p.BaseURL != "https://api.openai.com/v1/" {
+		t.Errorf("a setting overrode a built-in preset: %+v", p)
+	}
+	if prov, m, err := ParseTarget("api:kodo/kodo-1"); err != nil || prov != "kodo" || m != "kodo-1" {
+		t.Errorf("ParseTarget = %q %q %v", prov, m, err)
+	}
+	if n := Names(); !slices.Contains(n, "kodo") || !slices.Contains(n, "anthropic") || slices.Contains(n, "gw") {
+		t.Errorf("Names = %v", n)
+	}
+	if err := os.WriteFile(cfg, []byte(`{"provider":{"bad":{"url":"http://remote.example.com","protocol":"openai"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := Lookup("bad"); ok {
+		t.Error("plain http to a remote host must never carry a key")
 	}
 }

@@ -83,6 +83,25 @@ func TestDetectReadyAPIKeys(t *testing.T) {
 	}
 }
 
+func TestDetectReadyListsCustomAPIProviders(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	os.WriteFile(cfg, []byte(`{"provider":{"kodo":{"url":"https://kodo.example.com/v1","protocol":"openai"},"gw":{"url":"https://gw.example.com"}}}`), 0o600)
+	stored := map[string]string{}
+	deps := ReadyDeps{LookPath: func(string) (string, error) { return "", os.ErrNotExist }, Getenv: func(string) string { return "" }, Stored: func(s string) string { return stored[s] }}
+	m := readyByName(DetectReady(deps))
+	if k := m["api:kodo"]; k.Ready || k.Kind != "api" || k.Fix != "smithy auth set provider-kodo" {
+		t.Fatalf("custom provider with no key: %+v", k)
+	}
+	if _, ok := m["api:gw"]; ok {
+		t.Fatal("a claude CLI gateway is no API agent")
+	}
+	stored["provider-kodo"] = "k"
+	if k := readyByName(DetectReady(deps))["api:kodo"]; !k.Ready || k.Detail != "https://kodo.example.com/v1" {
+		t.Fatalf("custom provider with a key: %+v", k)
+	}
+}
+
 // PathOnly (the demo) finds a CLI on PATH and nowhere else, so the host's agents never show.
 func TestDetectReadyPathOnlySkipsInstallFolders(t *testing.T) {
 	t.Parallel()

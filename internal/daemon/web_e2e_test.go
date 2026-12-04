@@ -1,18 +1,12 @@
-//go:build harness
-
 package daemon
 
 import (
-	"bufio"
-	"context"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Zovaris/smithy/internal/web"
 )
@@ -62,27 +56,16 @@ func TestWebScreensServed(t *testing.T) {
 	if _, err := sv.Append("tool", "TK-6", map[string]any{"name": "Read", "status": "ok"}); err != nil {
 		t.Fatal(err)
 	}
-	auth := map[string]string{"Authorization": "Bearer " + testToken, "Last-Event-ID": "0"}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	r, _ := http.NewRequestWithContext(ctx, "GET", hs.URL+"/v1/events", nil)
-	for k, v := range auth {
-		r.Header.Set(k, v)
-	}
-	res, err := http.DefaultClient.Do(r)
+	auth := map[string]string{"Authorization": "Bearer " + testToken}
+	c, err := liveDial(t, hs.URL, "?token="+testToken, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sc := bufio.NewScanner(res.Body)
-	seen := map[string]bool{}
-	for sc.Scan() && !(seen["decision_asked"] && seen["tool"]) {
-		if k, ok := strings.CutPrefix(sc.Text(), "event: "); ok {
-			seen[k] = true
-		}
-	}
-	cancel()
-	if !seen["decision_asked"] || !seen["tool"] {
-		t.Fatalf("stream events: %v", seen)
+	_ = c.WriteText([]byte(`{"id":1,"method":"subscribe","params":{"topics":["events"],"since":{"events":0}}}`))
+	m := liveNext(t, c)
+	c.Close()
+	if d := string(m.Data); m.Method != "batch" || !strings.Contains(d, `"decision_asked"`) || !strings.Contains(d, `"tool"`) {
+		t.Fatalf("live events: %+v %s", m, d)
 	}
 
 	if res := do(t, "POST", hs.URL+"/v1/decisions", `{"id":"d1","answer":"merge"}`, auth); res.StatusCode != 200 {

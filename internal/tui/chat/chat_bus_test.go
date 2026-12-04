@@ -1,5 +1,3 @@
-//go:build harness
-
 package chat
 
 import (
@@ -11,7 +9,7 @@ import (
 	"github.com/Zovaris/smithy/internal/daemon"
 )
 
-func busEv(t *testing.T, m *chatView, kind, id string, v any) {
+func busEv(t testing.TB, m *chatView, kind, id string, v any) {
 	t.Helper()
 	b, _ := json.Marshal(v)
 	if !m.sessionEvent(kind, id, b) {

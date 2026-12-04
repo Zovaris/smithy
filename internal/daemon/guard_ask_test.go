@@ -1,12 +1,14 @@
-//go:build harness
-
 package daemon
 
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Zovaris/smithy/internal/guard"
 )
@@ -25,7 +27,7 @@ func TestGuardAskRoundTrip(t *testing.T) {
 			t.Errorf("accepted %q", bad)
 		}
 	}
-	if _, ok, _ := a.Outcome(ctx, "guard:ab12cd34"); ok {
+	if d, _ := c.Decision(ctx, "guard:ab12cd34"); d.Outcome != nil {
 		t.Fatal("answered before anyone answered")
 	}
 	if _, err := c.Decide(ctx, "guard:ab12cd34", "deny"); err != nil {
@@ -33,6 +35,43 @@ func TestGuardAskRoundTrip(t *testing.T) {
 	}
 	if ans, ok, err := a.Outcome(ctx, "guard:ab12cd34"); !ok || ans != "deny" || err != nil {
 		t.Fatalf("%q %v %v", ans, ok, err)
+	}
+}
+
+func TestOutcomeWaitsOnTheAnswer(t *testing.T) {
+	t.Parallel()
+	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	var reqs atomic.Int64
+	h := sv.Handler()
+	hs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" {
+			reqs.Add(1)
+		}
+		h.ServeHTTP(w, r)
+	}))
+	t.Cleanup(hs.Close)
+	a := &Asker{C: &Client{Base: hs.URL, Token: testToken}}
+	ctx := context.Background()
+	if err := a.Ask(ctx, "ask:wait1234", "Which db?", nil); err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		_, _ = sv.Answer("ask:wait1234", "sqlite", "me")
+	}()
+	start := time.Now()
+	ans, ok, err := a.Outcome(ctx, "ask:wait1234")
+	took := time.Since(start)
+	if !ok || ans != "sqlite" || err != nil {
+		t.Fatalf("%q %v %v", ans, ok, err)
+	}
+	if n := reqs.Load(); n != 1 || took < 250*time.Millisecond || took > 2*time.Second {
+		t.Fatalf("%d requests, answer after %v; want one request returning as the answer lands", n, took)
+	}
+	short, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+	defer cancel()
+	if _, _, err := a.Outcome(short, "ask:nobody"); err == nil {
+		t.Fatal("unknown decision answered")
 	}
 }
 

@@ -1,9 +1,8 @@
-//go:build harness
-
 package daemon
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
@@ -97,6 +96,38 @@ func TestRemoteListenerWithoutPairing(t *testing.T) {
 	}
 	if res := do(t, "GET", remote.URL+"/v1/state", "", auth); res.StatusCode != 401 {
 		t.Fatalf("only device tokens: %d", res.StatusCode)
+	}
+}
+
+func TestServersProxyLive(t *testing.T) {
+	other, _ := newTest(t, filepath.Join(t.TempDir(), "o.db"))
+	other.Pair = &Pairing{File: filepath.Join(t.TempDir(), "devices.json")}
+	oc, _ := other.Pair.NewCode()
+	devTok, err := other.Pair.Redeem(oc, "this")
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherRemote := httptest.NewServer(other.RemoteHandler())
+	defer otherRemote.Close()
+	if _, err := other.Append("note", "", map[string]string{"n": "from home"}); err != nil {
+		t.Fatal(err)
+	}
+	sv, local, _ := newRemoteTest(t)
+	sv.Servers = func() ([]RemoteServer, error) {
+		return []RemoteServer{{Name: "home", URL: otherRemote.URL, Token: devTok}}, nil
+	}
+	base := local.URL + "/v1/servers/home"
+	if _, err := liveDial(t, base, "?token="+testToken, http.Header{"Origin": {"http://evil.example"}}); err == nil {
+		t.Fatal("foreign origin accepted through the proxy")
+	}
+	c, err := liveDial(t, base, "?token="+testToken, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_ = c.WriteText([]byte(`{"id":1,"method":"subscribe","params":{"topics":["events"],"since":{"events":0}}}`))
+	if m := liveNext(t, c); m.Method != "batch" || !strings.Contains(string(m.Data), "from home") {
+		t.Fatalf("proxied live: %+v %s", m, m.Data)
 	}
 }
 

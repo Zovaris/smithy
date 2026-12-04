@@ -1,6 +1,5 @@
 // /btw <question>: a side thread about the open session, answered by btw.model from a snapshot
-// while the turn goes on. Each answer comes over the live channel's "btw" topic (or the reply
-// itself on the SSE fallback) into a side pane that never blocks the chat: no backdrop, the
+// while the turn goes on. Each answer comes over the live channel's "btw" topic into a side pane that never blocks the chat: no backdrop, the
 // composer keeps working. The pane's own input asks follow-ups with the thread's earlier pairs. A
 // pair reaches the session only on its "Add to session". Its own chunk, loaded on first use, so
 // the first load does not grow.
@@ -10,18 +9,17 @@ import { Button } from "@zovaris/sephiro/button";
 import "@zovaris/sephiro/css/button.css";
 import type { BtwAnswer, BtwTurn } from "../../lib/api.gen";
 import { postJSON } from "../../lib/client";
-import { sendMessage } from "../../lib/live";
+import { sendMessage, withSock } from "../../lib/live";
 import { Md } from "../../components/md";
 import "./btw.css";
 
 type Topic = { on(topic: string, f: (m: { data?: unknown }) => void): () => void };
 
-// ask posts the question and resolves with its answer: from the topic when a live socket is up
-// (subscribed first, so an answer that beats the reply is kept), else from a waiting reply.
-export async function ask(id: string, q: string, turns: BtwTurn[], sock: Topic | undefined, post: (path: string, body: unknown) => Promise<BtwAnswer>): Promise<BtwAnswer> {
+// ask posts the question and resolves with its answer from the live topic (subscribed first, so
+// an answer that beats the reply is kept).
+export async function ask(id: string, q: string, turns: BtwTurn[], sock: Topic, post: (path: string, body: unknown) => Promise<BtwAnswer>): Promise<BtwAnswer> {
   const path = "/v1/sessions/" + encodeURIComponent(id) + "/btw";
   const th = turns.length ? { thread: turns } : {};
-  if (!sock) return post(path, { question: q, wait: true, ...th });
   const got = new Map<string, BtwAnswer>();
   let want = "", done: (a: BtwAnswer) => void = () => {};
   const answer = new Promise<BtwAnswer>((ok) => (done = ok));
@@ -128,7 +126,7 @@ export function open(id: string, q: string) {
   const prev = items.length && items[0].id !== id ? [] : items;
   const turns = thread(prev);
   set(push(prev, { key, id, q }));
-  import("../../lib/socket")
-    .then((s) => ask(id, q, turns, s.last, postJSON))
+  new Promise<Topic>((ok) => withSock((s) => (ok(s), () => {})))
+    .then((s) => ask(id, q, turns, s, postJSON))
     .then((a) => set(settle(items, key, a.error ? { err: a.error } : { a })), (e) => set(settle(items, key, { err: String((e as Error).message ?? e) })));
 }

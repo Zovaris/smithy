@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -8,14 +6,19 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/api"
+	"github.com/Zovaris/smithy/internal/apiloop"
 	authstore "github.com/Zovaris/smithy/internal/auth"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/connect"
+	"github.com/Zovaris/smithy/internal/models"
+	"github.com/Zovaris/smithy/internal/proof"
 	"github.com/Zovaris/smithy/internal/text"
 )
 
@@ -45,17 +48,30 @@ func loadSettings() (Settings, error) {
 		out.Keys = append(out.Keys, KeyRow{Service: svc, Masked: masked})
 	}
 	sort.Slice(out.Keys, func(i, j int) bool { return out.Keys[i].Service < out.Keys[j].Service })
+	names := config.ProviderNames()
 	for _, k := range out.Keys {
-		name, ok := strings.CutPrefix(k.Service, "provider-")
-		if !ok {
-			continue
+		if name, ok := strings.CutPrefix(k.Service, "provider-"); ok && !slices.Contains(names, name) {
+			names = append(names, name)
 		}
-		key := "provider." + name + ".url"
-		v, src, err := eff(key)
-		if err != nil {
-			v, src = "", "unset"
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		svc := "provider-" + name
+		for _, f := range []struct{ field, label, meaning string }{
+			{"url", " base URL", "base URL of custom provider " + name + " (key: smithy auth set " + svc + ")"},
+			{"protocol", " protocol", "openai or anthropic: provider " + name + " runs as the API agent api:" + name + "/<model>; unset, it is a claude CLI gateway"},
+			{"models", " models", "models of provider " + name + " to offer when its /models endpoint lists none"},
+		} {
+			key := "provider." + name + "." + f.field
+			v, src, err := eff(key)
+			if err != nil {
+				v, src = "", "unset"
+			}
+			if f.field != "url" && v == "" {
+				continue
+			}
+			out.Settings = append(out.Settings, SettingRow{Key: key, Label: name + f.label, Value: text.Clean(v), Src: src, Meaning: f.meaning, Kind: "text", Group: config.GroupOf(key)})
 		}
-		out.Settings = append(out.Settings, SettingRow{Key: key, Label: name + " base URL", Value: text.Clean(v), Src: src, Meaning: "base URL of custom provider " + name + " (key: smithy auth set " + k.Service + ")", Kind: "text", Group: config.GroupOf(key)})
 	}
 	paused, _, err := eff("auto.paused")
 	out.Serve = err != nil || paused != "true"
@@ -149,6 +165,32 @@ func (sv *Server) putKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]string{"masked": authstore.Mask(strings.TrimSpace(req.Key))})
+}
+
+// testProvider is POST /v1/providers/{name}/test: asks the API provider's models endpoint for its
+// list, the one call that proves the URL, protocol and key without spending a token.
+func (sv *Server) testProvider(w http.ResponseWriter, r *http.Request) {
+	if !settingsGuard(w, r) {
+		return
+	}
+	name := r.PathValue("name")
+	if _, ok := apiloop.Lookup(name); !ok {
+		writeJSON(w, 404, map[string]string{"error": "no such API provider: " + text.Clean(name)})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	ms, err := models.Probe(ctx, models.DefaultDeps(), name)
+	res := api.ProviderTestResult{Models: []string{}}
+	if err != nil {
+		res.Error = text.Clean(proof.Redact(err.Error()))
+	} else {
+		res.OK = true
+		for _, m := range ms {
+			res.Models = append(res.Models, m.ID)
+		}
+	}
+	writeJSON(w, 200, res)
 }
 
 func (sv *Server) deleteKey(w http.ResponseWriter, r *http.Request) {

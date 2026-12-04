@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/Zovaris/smithy/internal/config"
 )
 
 // version is set at build time with -ldflags "-X main.version=<v>".
@@ -232,7 +230,7 @@ func isNumber(s string) bool {
 
 func usage(w io.Writer) { topHelp(w, false) }
 
-// noArgs runs for bare `smithy`; the harness build opens the chat, the skills build prints usage.
+// noArgs runs for bare `smithy`; it opens the chat.
 var noArgs func() int
 
 // bare runs `smithy` with no arguments: the chat when the build has one and both ends are a
@@ -303,6 +301,5 @@ func main() {
 	if done {
 		os.Exit(code)
 	}
-	config.AutoMigrate()
 	os.Exit(c.run(args))
 }

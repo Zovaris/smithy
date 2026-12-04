@@ -1,5 +1,3 @@
-//go:build harness
-
 package chat
 
 import (
@@ -72,6 +70,7 @@ func Attach(args []string) int {
 		}
 	}
 	tok, terr := daemon.LoadToken(daemon.TokenFile(), false)
+	sock := ""
 	if url == "" {
 		i := daemon.Running()
 		if i == nil {
@@ -82,11 +81,11 @@ func Attach(args []string) int {
 			fmt.Fprintln(os.Stderr, "smithy attach: token:", terr)
 			return 1
 		}
-		url = i.URL()
+		url, sock = i.URL(), i.Socket
 	} else if !loopbackURL(url) {
 		tok = "" // the token stays on this machine; remote access goes by daemon.allow
 	}
-	c := &api.Client{Base: url, Token: tok}
+	c := &api.Client{Base: url, Token: tok, Socket: sock}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st, err := c.State(ctx)

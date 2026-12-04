@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -46,13 +44,6 @@ type intakePlan struct {
 	Tasks []PlanTask `json:"tasks"`
 }
 
-func clipRunes(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n])
-	}
-	return s
-}
-
 // ParsePlan keeps the `TASK: <title> | <body>` lines of a planner's output, cleaned and capped.
 func ParsePlan(out string) []PlanTask {
 	var ts []PlanTask
@@ -62,11 +53,11 @@ func ParsePlan(out string) []PlanTask {
 			continue
 		}
 		title, body, _ := strings.Cut(rest, "|")
-		title = clipRunes(text.Clean(title), 120)
+		title = text.Cut(text.Clean(title), 120)
 		if title == "" {
 			continue
 		}
-		ts = append(ts, PlanTask{Title: title, Body: clipRunes(text.Clean(body), 2000)})
+		ts = append(ts, PlanTask{Title: title, Body: text.Cut(text.Clean(body), 2000)})
 		if len(ts) == MaxPlanTasks {
 			break
 		}
@@ -116,7 +107,7 @@ func AgentPlan(ctx context.Context, idea string) ([]PlanTask, error) {
 	if err := cmd.Run(); err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
-			return nil, fmt.Errorf("planner: %v: %s", err, clipRunes(text.Clean(errOut.b.String()), 300))
+			return nil, fmt.Errorf("planner: %v: %s", err, text.Cut(text.Clean(errOut.b.String()), 300))
 		}
 		return nil, fmt.Errorf("planner: %v", err)
 	}
@@ -146,7 +137,7 @@ func (sv *Server) IntakeNow(ctx context.Context, idea, by string) error {
 	if plan == nil {
 		plan = AgentPlan
 	}
-	idea = clipRunes(strings.TrimSpace(idea), 2000)
+	idea = text.Cut(strings.TrimSpace(idea), 2000)
 	tasks, err := plan(ctx, idea)
 	if err != nil {
 		return err
@@ -167,11 +158,11 @@ func (sv *Server) IntakeNow(ctx context.Context, idea, by string) error {
 	sv.mu.Lock()
 	sv.intakes[p.ID] = &p
 	sv.mu.Unlock()
-	q := []string{"Plan for: " + text.Clean(clipRunes(idea, 300))}
+	q := []string{"Plan for: " + text.Clean(text.Cut(idea, 300))}
 	for i, t := range tasks {
 		q = append(q, strconv.Itoa(i+1)+". "+t.Title)
 		if t.Body != "" {
-			b := clipRunes(t.Body, 300)
+			b := text.Cut(t.Body, 300)
 			if b != t.Body {
 				b += "…"
 			}
@@ -188,7 +179,7 @@ func (sv *Server) Intake(idea, by string) error {
 	if !sv.planning.CompareAndSwap(false, true) {
 		return errors.New("intake: a plan is already being made; send the idea again when it is posted")
 	}
-	idea = clipRunes(idea, 2000)
+	idea = text.Cut(idea, 2000)
 	ctx := sv.Ctx
 	if ctx == nil {
 		ctx = context.Background()

@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,7 +111,52 @@ func TestAgentAPIBackendFailsWithoutKeyOrHarnessOrModel(t *testing.T) {
 	APIProvider = nil
 	t.Cleanup(func() { APIProvider = old })
 	if rc := runAPI(Options{Backend: "api", Model: "anthropic/x"}, ""); rc != 2 {
-		t.Fatalf("skills build: rc=%d", rc)
+		t.Fatalf("no provider: rc=%d", rc)
+	}
+}
+
+type failFake struct{ code int }
+
+func (f failFake) Stream(context.Context, apiloop.Request, func(string)) (apiloop.Reply, error) {
+	return apiloop.Reply{}, &apiloop.StatusError{Code: f.code, Err: errors.New("denied")}
+}
+
+func TestRoleChainFallsBackFromACustomAPIProvider(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	os.WriteFile(cfg, []byte(`{"roles":{"cheap":"api:kodo/kodo-1,api:anthropic/m"},"provider":{"kodo":{"url":"https://kodo.example.com/v1","protocol":"openai"}}}`), 0o600)
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	if err := auth.Set("provider-kodo", "kodo-placeholder"); err != nil {
+		t.Fatal(err)
+	}
+	ok := &apiFake{}
+	var keys []string
+	old := APIProvider
+	APIProvider = func(name, key, _ string) (apiloop.Provider, error) {
+		keys = append(keys, name+"="+key)
+		if name == "kodo" {
+			return failFake{401}, nil
+		}
+		return ok, nil
+	}
+	t.Cleanup(func() { APIProvider = old })
+	if err := auth.Set("anthropic", "stored-placeholder"); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	p := filepath.Join(dir, "prompt.md")
+	os.WriteFile(p, []byte("fix it\n"), 0o644)
+	rc := AgentMain([]string{"--readonly", "--role", "cheap", "--log", filepath.Join(dir, "run.log"), p})
+	if rc != 0 || strings.Join(keys, " ") != "kodo=kodo-placeholder anthropic=stored-placeholder" || ok.got.Model != "m" {
+		t.Fatalf("rc=%d keys=%v model=%q", rc, keys, ok.got.Model)
+	}
+	for code, want := range map[int]string{401: "auth", 403: "auth", 402: "quota", 429: "usage limit"} {
+		if why, ok := APIFailover(&apiloop.StatusError{Code: code}); !ok || why != want {
+			t.Errorf("HTTP %d: %q %v, want %q", code, why, ok, want)
+		}
+	}
+	if _, ok := APIFailover(&apiloop.StatusError{Code: 500}); ok {
+		t.Error("a server error is no reason to change model")
 	}
 }
 

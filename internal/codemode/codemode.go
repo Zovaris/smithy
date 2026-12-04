@@ -1,5 +1,3 @@
-//go:build harness
-
 // Package codemode lets the API loop's model write one short JavaScript program instead of many
 // tool calls. The program runs in QuickJS compiled to WebAssembly (fastschema/qjs on wazero, no
 // cgo) with a memory cap, a time cap, no filesystem and no network: its only way out is the
@@ -18,9 +16,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Zovaris/smithy/internal/apiloop"
 	"github.com/fastschema/qjs"
 	"github.com/tetratelabs/wazero/experimental"
+
+	"github.com/Zovaris/smithy/internal/apiloop"
+	"github.com/Zovaris/smithy/internal/text"
 )
 
 // ToolName is the tool the model calls with its program.
@@ -89,14 +89,9 @@ func describe(specs []apiloop.ToolSpec) string {
 		"console.log is captured. Calls are synchronous and return parsed JSON (or the text); a failed call throws. " +
 		"The last expression is the result. Available:\n")
 	for _, s := range specs {
-		fmt.Fprintf(&b, "- tools.%s(args: %s): %s\n", s.Name, tsType(s.Schema), firstLine(s.Description))
+		fmt.Fprintf(&b, "- tools.%s(args: %s): %s\n", s.Name, tsType(s.Schema), text.FirstLine(s.Description))
 	}
 	return b.String()
-}
-
-func firstLine(s string) string {
-	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
-	return s
 }
 
 type schema struct {

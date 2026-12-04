@@ -1,20 +1,21 @@
 # Contributing
 
 - The binary's source is in `cmd/smithy` and `internal/` (Go, standard library only, except
-  `internal/tui`, which uses Charm's Bubble Tea, Lip Gloss, Bubbles and Glamour v2 under `charm.land/...` plus harmonica,
-  always at their latest release; keep `go.sum` committed). The harness build (`-tags harness`, ADR 0009) may also use
+  `internal/tui`, which uses Charm's Bubble Tea, Lip Gloss and Bubbles v2 under `charm.land/...` plus harmonica,
+  always at their latest release; keep `go.sum` committed). Glamour is linked only by the
+  `cmd/smithy-md` helper (ADR 0009), never by `cmd/smithy`. smithy may also use
   `modernc.org/sqlite`, the provider SDKs for the API backend (ADR 0012) and `fastschema/qjs` with
-  `wazero` for code mode (ADR 0013); files that need it carry `//go:build harness`. Inside a
+  `wazero` for code mode (ADR 0013). There is one build, `go build ./cmd/smithy` (ADR 0020). Inside a
   checkout the launcher builds it from source when a `.go` file changed, so symlinked skills
-  always run your working copy (the skills build: run `go build -tags harness ./cmd/smithy` to try harness commands).
+  always run your working copy.
 - `web/` is the one Node toolchain (ADR 0010): the web UI (Preact, Vite). Run
-  `npm ci && npm run build` in `web/` to embed it in the harness build; the output
+  `npm ci && npm run build` in `web/` to embed it in the binary; the output
   (`internal/web/dist/app`) is not committed (ADR 0011), and without it the binary serves a
   placeholder page. The CI `web` job runs tests, typecheck, `bun check` (type check), Oxlint
   (`npm run lint`, warnings fail) and the size budget; run `bun check` and `npm run lint` in `web/`
   to check locally.
 - Pull requests run `check`, the one gate, as two jobs on 2 vCPU runners: `go` (gofmt, vet,
-  golangci-lint, `go test` in both builds, every offline test through the binary) and `web`
+  golangci-lint, `go test`, every offline test through the binary) and `web`
   (`bun check`, Oxlint, tests and the size budget). A Markdown- or `docs/`-only change skips the
   Go tests. For PRs that change only `web/`, Go runs the harness tests for `internal/web` and
   `internal/daemon`. The web checks run when `web/`, the TUI command list, or the check workflow
@@ -23,8 +24,8 @@
   `release/*` run the same tests without `-race`. The build per release
   target, the demo and the Windows launcher run only for pull requests into `main` and pushes to
   `main`. A `v*` tag runs `release`: it checks the tag matches
-  `shared/VERSION`, builds one binary per platform (darwin, linux arm64 and amd64, windows), gzips them,
-  writes `checksums.txt`, attests the build and publishes the GitHub release with the
+  `shared/VERSION`, packs one archive per platform (darwin, linux arm64 and amd64, windows: smithy, smithy-md and rg;
+  `scripts/release-build.sh`), writes `checksums.txt`, attests the build and publishes the GitHub release with the
   CHANGELOG section's plain notes (everything above `### Details`) as notes.
 - `shared/` holds the launcher (`smithy`, `smithy.cmd`) and `VERSION`; edit them there and run
   `go run ./tools/sync-shared`, which copies them into each skill (each skill installs on its own).

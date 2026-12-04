@@ -131,6 +131,17 @@ func TestResolve(t *testing.T) {
 	}
 }
 
+func TestAnAPIProviderIsNoCLIGatewayUnlessAsked(t *testing.T) {
+	get := src(map[string]string{"provider.kodo.url": "https://kodo.example.com/v1", "provider.kodo.protocol": "openai"})
+	if p, ok := LookupProvider("kodo", get); ok {
+		t.Errorf("an API provider ran the claude CLI: %+v", p)
+	}
+	get = src(map[string]string{"provider.kodo.url": "https://kodo.example.com", "provider.kodo.protocol": "anthropic", "provider.kodo.harness": "claude"})
+	if _, ok := LookupProvider("kodo", get); !ok {
+		t.Error("harness claude set on an anthropic provider: the CLI gateway must stay available")
+	}
+}
+
 func writeLog(t *testing.T, s string) string {
 	p := filepath.Join(t.TempDir(), "run.log")
 	if err := os.WriteFile(p, []byte(s), 0o600); err != nil {
@@ -151,6 +162,8 @@ func TestFailover(t *testing.T) {
 		{"codex", "error: 401 Unauthorized: invalid_api_key", 1, "auth"},
 		{"opencode", "Error: insufficient_quota: You exceeded your current quota", 1, "quota"},
 		{"claude", `{"type":"result","is_error":true,"result":"Credit balance is too low"}`, 1, "quota"},
+		{"api:kodo/k1", "smithy agent: HTTP 401: invalid key", 1, "auth"},
+		{"api:kodo/k1", "smithy agent: HTTP 402: payment required", 1, "quota"},
 	}
 	for _, c := range cases {
 		why, ok := Failover(c.kind, writeLog(t, c.log), c.rc)
@@ -165,6 +178,7 @@ func TestFailover(t *testing.T) {
 		{"codex", "error: 401 Unauthorized", 0},
 		{"claude", "the test checks rate_limit handling and an invalid api key message\nok", 1},
 		{"codex", "compile error: undefined: foo", 1},
+		{"api:kodo/k1", "smithy agent: HTTP 500: overloaded", 1},
 	} {
 		if why, ok := Failover(c.kind, writeLog(t, c.log), c.rc); ok {
 			t.Errorf("Failover(%s, %q, %d) = %q, want no failover", c.kind, c.log, c.rc, why)

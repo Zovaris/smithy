@@ -22,8 +22,8 @@ jobs:
       - name: Build the web UI
         working-directory: web
         run: npm ci && npm run build
-      - name: Harness build embeds the real web UI, not the placeholder
-        run: go test -tags harness -run 'TestReleaseEmbedsBuild' ./internal/web/
+      - name: The binary embeds the real web UI, not the placeholder
+        run: go test -run 'TestReleaseEmbedsBuild' ./internal/web/
         env:
           SMITHY_REQUIRE_WEB_BUILD: "1"
       - name: Tag matches VERSION
@@ -33,26 +33,23 @@ jobs:
       - name: Tests
         run: tests/run.sh
       - name: Build
+        # One archive per platform plus smithy-skills.tar.gz and checksums.txt; until v0.29 also the
+        # loose smithy-<os>-<arch>.gz and smithy-rg-* that v0.27's install.sh fetches (see the script).
         run: |
-          mkdir dist
-          for t in darwin/arm64 darwin/amd64 linux/arm64 linux/amd64 windows/amd64; do
-            os=${t%/*}; arch=${t#*/}
-            out="dist/smithy-$os-$arch"; [ "$os" = windows ] && out="$out.exe"
-            GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -tags harness -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME#v}" -o "$out" ./cmd/smithy
-            [ "$os" = windows ] || gzip -9 "$out"
-          done
-          sh scripts/fetch-ripgrep.sh dist
-          tar -czf dist/smithy-skills.tar.gz -C skills --owner=0 --group=0 --numeric-owner hush ledger refine scout simple smelt tend use-smithy warden
-          (cd dist && sha256sum * > checksums.txt)
-          ls -la dist
+          command -v zip >/dev/null || sudo apt-get install -y zip
+          sh scripts/release-build.sh "${GITHUB_REF_NAME#v}" dist
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'dist/smithy-*'
       - name: Release notes from CHANGELOG
         run: |
           awk -v v="## ${GITHUB_REF_NAME} " 'index($0, v) == 1 {on=1; next} /^## v/ || /^### Details/ {on=0} on' CHANGELOG.md > notes.md
+          topic=$(awk -v v="## ${GITHUB_REF_NAME} " 'index($0, v) == 1 {n=split($0, f, " — "); if (n >= 3) print f[3]; exit}' CHANGELOG.md)
+          title="$GITHUB_REF_NAME"
+          [ -n "$topic" ] && title="$GITHUB_REF_NAME: $topic"
+          echo "RELEASE_TITLE=$title" >> "$GITHUB_ENV"
           printf '\n**Full details:** [CHANGELOG.md](https://github.com/%s/blob/%s/CHANGELOG.md)\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$RELEASE_TITLE" --notes-file notes.md --verify-tag

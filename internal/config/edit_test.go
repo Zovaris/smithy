@@ -2,6 +2,7 @@ package config
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -132,5 +133,41 @@ func TestProviderSettingsHoldNoKey(t *testing.T) {
 	}
 	if _, _, err := Normalize("provider.mygw.harness", "codex"); err == nil {
 		t.Error("only claude takes a custom provider")
+	}
+}
+
+func TestProviderProtocolAndModels(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{"openai": "openai", "Anthropic\t": "anthropic"} {
+		if v, _, err := Normalize("provider.kodo.protocol", in); err != nil || v != want {
+			t.Errorf("protocol %q = %q %v", in, v, err)
+		}
+	}
+	for _, bad := range []string{"gemini", "responses", "claude", ""} {
+		if _, _, err := Normalize("provider.kodo.protocol", bad); err == nil {
+			t.Errorf("protocol %q accepted", bad)
+		}
+	}
+	if v, _, err := Normalize("provider.kodo.models", " kodo-large, kodo-small ,,"); err != nil || v != "kodo-large,kodo-small" {
+		t.Errorf("models = %q %v", v, err)
+	}
+	if _, _, err := Normalize("provider.kodo.models", "ok,bad model"); err == nil {
+		t.Error("a model id with a space accepted")
+	}
+}
+
+func TestProviderNamesReadsTheUserFileOnly(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("SMITHY_CONFIG", filepath.Join(dir, "config.json"))
+	if got := ProviderNames(); len(got) != 0 {
+		t.Fatalf("names before any provider = %v", got)
+	}
+	for _, kv := range [][2]string{{"provider.zeta.url", "https://z.example.com"}, {"provider.alpha.protocol", "openai"}} {
+		if err := Set(UserFile(), kv[0], kv[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := ProviderNames(); !slices.Equal(got, []string{"alpha", "zeta"}) {
+		t.Errorf("names = %v, want [alpha zeta]", got)
 	}
 }

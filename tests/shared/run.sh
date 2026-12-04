@@ -175,9 +175,33 @@ for p in /bin/* /usr/bin/*; do
   n=${p##*/}; [ "$n" = gh ] || [ "$n" = curl ] || [ -e "$L/sys/$n" ] || ln -s "$p" "$L/sys/$n"
 done
 LR() { env -u SMITHY_BIN -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/H" SMITHY_HOME="$L/home" PATH="$1:$L/sys" "$L/install.sh" 0.0.0 2>"$L/err"; }
-t "install.sh: curl 404 exits 3 with one line" 'LR "$L/curl"; [ $? -eq 3 ] && [ "$(wc -l < "$L/err")" -eq 2 ] && grep -q "^smithy install: can.t download v0.0.0 (smithy-.*\.gz): .*404" "$L/err" && ! grep -q awk "$L/err"'
+t "install.sh: curl 404 exits 3 with one line" 'LR "$L/curl"; [ $? -eq 3 ] && [ "$(wc -l < "$L/err")" -eq 1 ] && grep -q "^smithy install: can.t download v0.0.0 (smithy-.*\.tar\.gz): .*404" "$L/err" && ! grep -q awk "$L/err"'
 t "install.sh: curl has timeouts" 'grep -q -- "--connect-timeout 10 --max-time 120" "$L/curl.args"'
-t "install.sh: gh failure exits 3 with one line" 'LR "$L/gh"; [ $? -eq 3 ] && grep -q "^smithy install: can.t download v0.0.0 (smithy-.*\.gz): release not found" "$L/err" && ! grep -q awk "$L/err"'
+t "install.sh: gh failure exits 3 with one line" 'LR "$L/gh"; [ $? -eq 3 ] && grep -q "^smithy install: can.t download v0.0.0 (smithy-.*\.tar\.gz): release not found" "$L/err" && ! grep -q awk "$L/err"'
+
+# A fake release dir per case (FAKE_REL): one archive per platform, or a pre-0.28 release of loose .gz files.
+hos=$(uname -s | tr '[:upper:]' '[:lower:]'); case $(uname -m) in arm64|aarch64) harch=arm64 ;; *) harch=amd64 ;; esac
+sha() { (sha256sum "$1" 2>/dev/null || shasum -a 256 "$1") | awk '{print $1}'; }
+# mkrel <dir> [nomd|nosmithy|legacy|badsum|emptysum]
+mkrel() {
+  r=$1; rm -rf "$r"; mkdir -p "$r/x"
+  printf '#!/bin/sh\n[ -d "$HOME" ] && echo "$*" >> "$HOME/calls" 2>/dev/null\n[ "$*" = "skills install" ] && [ -n "${FAKE_SKILLS_FAIL:-}" ] && { echo "no harness found" >&2; exit 1; }\necho fake-smithy\n' > "$r/x/smithy"
+  printf '#!/bin/sh\necho fake-md\n' > "$r/x/smithy-md"; printf '#!/bin/sh\necho fake-rg\n' > "$r/x/rg"
+  echo MIT > "$r/x/LICENSE"; echo ripgrep > "$r/x/ripgrep-LICENSE.txt"; chmod +x "$r/x/smithy" "$r/x/smithy-md" "$r/x/rg"
+  case ${2:-} in nomd) rm "$r/x/smithy-md" ;; nosmithy) rm "$r/x/smithy" ;; esac
+  if [ "${2:-}" = legacy ]; then
+    for b in smithy smithy-md smithy-rg; do s=$b; [ $b = smithy-rg ] && s=rg; gzip -c "$r/x/$s" > "$r/$b-$hos-$harch.gz"; done
+  else
+    (cd "$r/x" && tar -czf "../smithy-$hos-$harch.tar.gz" ./*)
+  fi
+  rm -rf "$r/x"
+  for f in "$r"/smithy-*; do echo "$(sha "$f")  ${f##*/}"; done > "$r/checksums.txt"
+  [ "${2:-}" = badsum ] && sed -i.bak 's/^[0-9a-f]*/0000000000000000000000000000000000000000000000000000000000000000/' "$r/checksums.txt"
+  [ "${2:-}" = emptysum ] && : > "$r/checksums.txt"
+  rm -f "$r/checksums.txt.bak"
+}
+for k in full nomd nosmithy legacy badsum emptysum; do mkrel "$L/rel-$k" "$k"; done
+export FAKE_REL="$L/rel-full"
 
 # launcher watchdog: a hanging gh is stopped (SMITHY_DOWNLOAD_TIMEOUT shortens the wait)
 mkdir -p "$L/hang" "$L/slowatt" "$L/okgh" "$L/tmp"
@@ -185,77 +209,69 @@ printf '#!/bin/sh\nexec sleep 30\n' > "$L/hang/gh"
 cat > "$L/fakegh" <<'EOF'
 #!/bin/sh
 if [ "$1" = release ]; then
-  d=; a=; while [ $# -gt 0 ]; do case $1 in -D) d=$2; shift ;; -p) [ -z "$a" ] && a=$2; shift ;; esac; shift; done
-  printf '#!/bin/sh\n[ -d "$HOME" ] && echo "$*" >> "$HOME/calls" 2>/dev/null\n[ "$*" = "skills install" ] && [ -n "${FAKE_SKILLS_FAIL:-}" ] && { echo "no harness found" >&2; exit 1; }\necho fake-smithy\n' | gzip > "$d/$a"
-  echo "$( (command -v sha256sum >/dev/null 2>&1 && sha256sum "$d/$a" || shasum -a 256 "$d/$a") | awk '{print $1}')  $a" > "$d/checksums.txt"
+  d=; fs=; while [ $# -gt 0 ]; do case $1 in -D) d=$2; shift ;; -p) fs="$fs $2"; shift ;; esac; shift; done
+  for f in $fs; do
+    [ -f "$FAKE_REL/$f" ] || { echo "no assets match the file pattern" >&2; exit 1; }
+    cp "$FAKE_REL/$f" "$d/$f"; echo "$f" >> "$FAKE_REL.gets"
+  done
   exit 0
 fi
 [ "$3" = --help ] && exit 0
 [ -n "$HANG_ATTEST" ] && exec sleep 30
+echo "$3" >> "$FAKE_REL.attested"
 exit 0
 EOF
 cp "$L/fakegh" "$L/slowatt/gh"; cp "$L/fakegh" "$L/okgh/gh"; chmod +x "$L/hang/gh" "$L/slowatt/gh" "$L/okgh/gh"
 LW() { env -u SMITHY_BIN -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/H$2" SMITHY_HOME="$L/home$2" TMPDIR="$L/tmp" SMITHY_DOWNLOAD_TIMEOUT=1 HANG_ATTEST="$3" PATH="$1:$L/sys" "$L/install.sh" 0.0.0 2>"$L/err" && env -u SMITHY_BIN HOME="$L/H$2" SMITHY_HOME="$L/home$2" "$L/smithy" version; }
-t "install.sh: hanging gh download times out with exit 3" 's=$(date +%s); LW "$L/hang" a ""; c=$?; [ $c -eq 3 ] && [ $(( $(date +%s) - s )) -lt 10 ] && grep -q "^smithy install: can.t download v0.0.0 (smithy-.*\.gz): timed out" "$L/err"'
+t "install.sh: hanging gh download times out with exit 3" 's=$(date +%s); LW "$L/hang" a ""; c=$?; [ $c -eq 3 ] && [ $(( $(date +%s) - s )) -lt 10 ] && grep -q "^smithy install: can.t download v0.0.0 (smithy-.*\.tar\.gz): timed out" "$L/err"'
 t "install.sh: hanging attestation times out with exit 3" 'LW "$L/slowatt" b 1; [ $? -eq 3 ] && grep -q "^smithy install: can.t verify .*timed out" "$L/err"'
 t "install.sh: install leaves no temp dir" 'rm -rf "$L/tmp"/*; [ "$(LW "$L/okgh" c "")" = fake-smithy ] && [ -z "$(ls "$L/tmp")" ]'
+t "install.sh: downloads one archive and attests it" 'rm -f "$L/rel-full.gets" "$L/rel-full.attested"; LW "$L/okgh" c2 "" >/dev/null && [ "$(sort "$L/rel-full.gets" | tr "\n" " ")" = "checksums.txt smithy-$hos-$harch.tar.gz " ] && [ "$(sed "s|.*/||" "$L/rel-full.attested")" = "smithy-$hos-$harch.tar.gz" ]'
+t "install.sh: the archive puts smithy, smithy-md, rg and the licenses side by side" 'v="$L/Hc2/.local/share/smithy/versions/0.0.0"; [ "$("$v/smithy-md")" = fake-md ] && [ "$("$v/rg")" = fake-rg ] && [ -f "$v/LICENSE" ] && [ -f "$v/ripgrep-LICENSE.txt" ]'
+t "install.sh: a helper missing from the archive is skipped with one line" 'FAKE_REL="$L/rel-nomd" LW "$L/okgh" c3 "" >/dev/null && v="$L/Hc3/.local/share/smithy/versions/0.0.0" && [ -x "$v/smithy" ] && [ -x "$v/rg" ] && [ ! -e "$v/smithy-md" ] && [ "$(grep -c "ships no markdown helper" "$L/err")" -eq 1 ]'
+t "install.sh: an archive without smithy refuses" 'FAKE_REL="$L/rel-nosmithy" LW "$L/okgh" c4 ""; [ $? -eq 3 ] && grep -q "has no smithy" "$L/err" && [ ! -e "$L/Hc4/.local/share/smithy/versions/0.0.0" ]'
+t "install.sh: a release before v0.28 (loose .gz files) still installs with its helpers" 'rm -f "$L/rel-legacy.gets"; [ "$(FAKE_REL="$L/rel-legacy" LW "$L/okgh" c5 "")" = fake-smithy ] && v="$L/Hc5/.local/share/smithy/versions/0.0.0" && [ "$("$v/rg")" = fake-rg ] && [ "$("$v/smithy-md")" = fake-md ] && grep -qx "smithy-$hos-$harch.gz" "$L/rel-legacy.gets"'
 
 # launcher without gh: curl download, refused unless SMITHY_ALLOW_UNATTESTED=1
-mkdir -p "$L/nogh" "$L/nogh-bad"
-cat > "$L/fakecurl" <<'EOF'
+mkdir -p "$L/nogh"
+cat > "$L/nogh/curl" <<'EOF'
 #!/bin/sh
 o=; u=; while [ $# -gt 0 ]; do case $1 in -o) o=$2; shift ;; http*) u=$1 ;; esac; shift; done
 f=${u##*/}
-case $f in
-  checksums.txt)
-    d=$(dirname "$o"); a=$(ls "$d" | grep '\.gz$' | head -n 1)
-    h=$( (command -v sha256sum >/dev/null 2>&1 && sha256sum "$d/$a" || shasum -a 256 "$d/$a") | awk '{print $1}')
-    [ "$BAD_SUM" = empty ] && : > "$o" && exit 0
-    [ -n "$BAD_SUM" ] && h=0000000000000000000000000000000000000000000000000000000000000000
-    echo "$h  $a" > "$o" ;;
-  *) printf '#!/bin/sh\necho fake-smithy\n' | gzip > "$o" ;;
-esac
+[ -f "$FAKE_REL/$f" ] || { echo "curl: (22) The requested URL returned error: 404" >&2; exit 22; }
+cp "$FAKE_REL/$f" "$o"
 EOF
-cp "$L/fakecurl" "$L/nogh/curl"; cp "$L/fakecurl" "$L/nogh-bad/curl"; chmod +x "$L/nogh/curl" "$L/nogh-bad/curl"
-LN() { env -u SMITHY_BIN -u SMITHY_ALLOW_UNATTESTED -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/H$2" SMITHY_HOME="$L/home$2" TMPDIR="$L/tmp" BAD_SUM="$3" PATH="$1:$L/sys" "$L/install.sh" 0.0.0 2>"$L/err" && env -u SMITHY_BIN HOME="$L/H$2" SMITHY_HOME="$L/home$2" "$L/smithy" version; }
+chmod +x "$L/nogh/curl"
+LN() { env -u SMITHY_BIN -u SMITHY_ALLOW_UNATTESTED -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/H$2" SMITHY_HOME="$L/home$2" TMPDIR="$L/tmp" FAKE_REL="$L/rel-${3:-full}" PATH="$1:$L/sys" "$L/install.sh" 0.0.0 2>"$L/err" && env -u SMITHY_BIN HOME="$L/H$2" SMITHY_HOME="$L/home$2" "$L/smithy" version; }
 t "install.sh: no gh refuses an unattested install" 'LN "$L/nogh" d ""; [ $? -eq 3 ] && grep -q "can.t verify the build attestation" "$L/err" && [ ! -e "$L/Hd/.local/share/smithy/versions/0.0.0/smithy" ]'
-LA() { env -u SMITHY_BIN -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/H$2" SMITHY_ALLOW_UNATTESTED=1 SMITHY_HOME="$L/home$2" TMPDIR="$L/tmp" BAD_SUM="$3" PATH="$1:$L/sys" "$L/install.sh" 0.0.0 2>"$L/err" && env -u SMITHY_BIN HOME="$L/H$2" SMITHY_HOME="$L/home$2" "$L/smithy" version; }
-t "install.sh: no gh + SMITHY_ALLOW_UNATTESTED=1 installs on checksum with one warning" '[ "$(LA "$L/nogh" f "")" = fake-smithy ] && [ "$(grep -c "installing on checksum only" "$L/err")" -eq 1 ]'
+LA() { env -u SMITHY_BIN -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/H$2" SMITHY_ALLOW_UNATTESTED=1 SMITHY_HOME="$L/home$2" TMPDIR="$L/tmp" FAKE_REL="$L/rel-${3:-full}" PATH="$1:$L/sys" "$L/install.sh" 0.0.0 2>"$L/err" && env -u SMITHY_BIN HOME="$L/H$2" SMITHY_HOME="$L/home$2" "$L/smithy" version; }
+t "install.sh: no gh + SMITHY_ALLOW_UNATTESTED=1 installs on checksum with one warning" '[ "$(LA "$L/nogh" f "")" = fake-smithy ] && [ "$(grep -c "installing on checksum only" "$L/err")" -eq 1 ] && [ -x "$L/Hf/.local/share/smithy/versions/0.0.0/smithy-md" ]'
+t "install.sh: no gh + a release before v0.28 installs on checksum" '[ "$(LA "$L/nogh" f2 legacy)" = fake-smithy ] && [ -x "$L/Hf2/.local/share/smithy/versions/0.0.0/rg" ]'
 t "launcher: installed binary runs silently" '[ "$(env -u SMITHY_BIN HOME="$L/Hf" SMITHY_HOME="$L/homef" "$L/smithy" version 2>"$L/err")" = fake-smithy ] && [ ! -s "$L/err" ]'
-t "install.sh: no gh + bad checksum refuses" 'LN "$L/nogh-bad" e 1; [ $? -eq 3 ] && grep -q "checksum mismatch" "$L/err" && [ ! -e "$L/He/.local/share/smithy/versions/0.0.0/smithy" ]'
-t "install.sh: no gh + empty checksums.txt refuses" 'LN "$L/nogh-bad" g empty; [ $? -eq 3 ] && [ ! -e "$L/Hg/.local/share/smithy/versions/0.0.0/smithy" ]'
+t "install.sh: no gh + bad checksum refuses" 'LA "$L/nogh" e badsum; [ $? -eq 3 ] && grep -q "checksum mismatch for smithy-$hos-$harch.tar.gz" "$L/err" && [ ! -e "$L/He/.local/share/smithy/versions/0.0.0/smithy" ]'
+t "install.sh: no gh + empty checksums.txt refuses" 'LA "$L/nogh" g emptysum; [ $? -eq 3 ] && [ ! -e "$L/Hg/.local/share/smithy/versions/0.0.0/smithy" ]'
 
 # install.sh: one build (harness) plus the skills
 mkdir -p "$L/kind"; cp "$L/fakegh" "$L/kind/gh"; printf '#!/bin/sh\nexit 0\n' > "$L/kind/npx"; chmod +x "$L/kind/gh" "$L/kind/npx"
 LK() { h=$1; shift; env -u SMITHY_BIN -u SMITHY_TTY -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/kh$h" SMITHY_HOME="$L/k$h" TMPDIR="$L/tmp" PATH="$L/kind:$L/sys" "$@" 2>"$L/err"; }
-t "install.sh: default installs harness and runs skills install" 'LK a "$L/install.sh" 0.0.0 </dev/null && grep -q "(smithy-[a-z]*-[a-z0-9]*\.gz)" "$L/err" && ! grep -q harness- "$L/err" && grep -qx "skills install" "$L/kha/calls" && [ ! -e "$L/ka/kind" ]'
-t "install.sh: --no-skills skips skills install" 'LK b "$L/install.sh" --no-skills 0.0.0 </dev/null && grep -q "(smithy-[a-z]*-[a-z0-9]*\.gz)" "$L/err" && ! grep -q harness- "$L/err" && ! grep -q "skills install" "$L/khb/calls" 2>/dev/null && grep -q -- "--no-skills" "$L/err"'
-t "install.sh: --skills is an ignored old flag" 'LK c "$L/install.sh" --skills 0.0.0 </dev/null && grep -q -- "--skills is ignored" "$L/err" && grep -q "(smithy-[a-z]*-[a-z0-9]*\.gz)" "$L/err" && ! grep -q harness- "$L/err"'
+t "install.sh: default installs harness and runs skills install" 'LK a "$L/install.sh" 0.0.0 </dev/null && grep -q "(smithy-[a-z]*-[a-z0-9]*\.tar\.gz)" "$L/err" && ! grep -q harness- "$L/err" && grep -qx "skills install" "$L/kha/calls" && [ ! -e "$L/ka/kind" ]'
+t "install.sh: --no-skills skips skills install" 'LK b "$L/install.sh" --no-skills 0.0.0 </dev/null && grep -q "(smithy-[a-z]*-[a-z0-9]*\.tar\.gz)" "$L/err" && ! grep -q harness- "$L/err" && ! grep -q "skills install" "$L/khb/calls" 2>/dev/null && grep -q -- "--no-skills" "$L/err"'
 t "install.sh: no agent found still installs the binary" 'FAKE_SKILLS_FAIL=1 LK e "$L/install.sh" 0.0.0 </dev/null && grep -q "no harness found" "$L/err" && grep -q "skills install" "$L/err"'
-t "install.sh: --update installs harness and the skills" 'LK d "$L/install.sh" --update 0.0.0 </dev/null && grep -q "(smithy-[a-z]*-[a-z0-9]*\.gz)" "$L/err" && ! grep -q harness- "$L/err" && grep -qx "skills install" "$L/khd/calls"'
+t "install.sh: --update installs harness and the skills" 'LK d "$L/install.sh" --update 0.0.0 </dev/null && grep -q "(smithy-[a-z]*-[a-z0-9]*\.tar\.gz)" "$L/err" && ! grep -q harness- "$L/err" && grep -qx "skills install" "$L/khd/calls"'
 t "install.sh: no build question on a tty" ': > "$L/ans"; LK e env SMITHY_TTY="$L/ans" "$L/install.sh" 0.0.0 && ! grep -q "which build" "$L/err"'
 t "install.sh: rejects a bad version" 'env -u SMITHY_BIN HOME="$L/Hbad" SMITHY_HOME="$L/bad" PATH="$L/sys" "$L/install.sh" "../x" 2>"$L/err"; [ $? -eq 3 ] && grep -q "bad version" "$L/err"'
-# standard layout: ~/.local/share/smithy/versions + ~/.local/bin/smithy, migration, uninstall
+# standard layout: ~/.local/share/smithy/versions + ~/.local/bin/smithy, uninstall
 LI() { h=$1; shift; env -u SMITHY_BIN -u SMITHY_TTY -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/I$h" SMITHY_HOME="$L/I$h/.smithy" SHELL=/bin/zsh TMPDIR="$L/tmp" PATH="$L/kind:$L/sys" "$@" 2>"$L/err"; }
 t "install.sh: fresh install lands in ~/.local/bin" 'LI a "$L/install.sh" 0.0.0 </dev/null && [ -L "$L/Ia/.local/bin/smithy" ] && [ "$("$L/Ia/.local/bin/smithy")" = fake-smithy ] && [ -x "$L/Ia/.local/share/smithy/versions/0.0.0/smithy" ] && [ ! -e "$L/Ia/.smithy/bin" ]'
+t "install.sh: verified helpers land next to smithy" '[ -x "$L/Ia/.local/share/smithy/versions/0.0.0/smithy-md" ] && [ -x "$L/Ia/.local/share/smithy/versions/0.0.0/rg" ]'
 t "install.sh: prints the exact PATH line for zsh" "grep -qF 'export PATH=\"$L/Ia/.local/bin:\$PATH\"' \"\$L/err\" && grep -q 'add this line to .*\.zshrc' \"\$L/err\""
 t "install.sh: respects XDG_DATA_HOME and XDG_BIN_HOME" 'LI x env XDG_DATA_HOME="$L/Ix/d" XDG_BIN_HOME="$L/Ix/b" "$L/install.sh" 0.0.0 </dev/null && [ -x "$L/Ix/d/smithy/versions/0.0.0/smithy" ] && [ -L "$L/Ix/b/smithy" ]'
 t "install.sh: tty yes adds the PATH line once and records it" 'echo y > "$L/ans"; LI y env SMITHY_TTY="$L/ans" "$L/install.sh" 0.0.0 && grep -qF "/Iy/.local/bin:" "$L/Iy/.zshrc" && [ "$(cat "$L/Iy/.smithy/path-added")" = "$L/Iy/.zshrc" ]'
 t "install.sh: PATH offer defaults to no" ': > "$L/ans"; LI n env SMITHY_TTY="$L/ans" "$L/install.sh" 0.0.0 && [ ! -e "$L/In/.zshrc" ]'
 t "install.sh: --update keeps working in the new layout" 'LI a "$L/install.sh" --update 0.0.0 && [ "$("$L/Ia/.local/bin/smithy")" = fake-smithy ]'
-mkdir -p "$L/Im/.smithy/bin/0.0.1" "$L/Im/.smithy/bin/dev/k"; printf '#!/bin/sh\necho old-smithy\n' > "$L/Im/.smithy/bin/0.0.1/smithy"; chmod +x "$L/Im/.smithy/bin/0.0.1/smithy"; ln -s "$L/Im/.smithy/bin/0.0.1/smithy" "$L/Im/.smithy/bin/smithy"
-echo harness > "$L/Im/.smithy/kind"
-t "install.sh: migrates ~/.smithy/bin once and says so" 'LI m "$L/install.sh" 0.0.0 </dev/null && [ "$(grep -c "moved the old install" "$L/err")" -eq 1 ] && [ -x "$L/Im/.local/share/smithy/versions/0.0.1/smithy" ] && [ -d "$L/Im/.local/share/smithy/dev/k" ]'
-t "install.sh: drops ~/.smithy/bin and ~/.smithy/kind" '[ ! -e "$L/Im/.smithy/bin" ] && [ ! -L "$L/Im/.smithy/bin" ] && [ ! -e "$L/Im/.smithy/kind" ]'
-t "install.sh: a second run is silent about migration" 'LI m "$L/install.sh" 0.0.0 </dev/null && ! grep -qi "moved\|migrat\|\.smithy/bin" "$L/err"'
-J="$L/Ij"; mkdir -p "$J/.smithy/bin/0.0.1" "$J/.smithy/bin/dev/k1" "$J/.smithy/bin/dev/k2" "$J/.local/share/smithy/versions/0.0.1" "$J/.local/share/smithy/dev/k2"
-echo old > "$J/.smithy/bin/0.0.1/smithy"; echo new > "$J/.local/share/smithy/versions/0.0.1/smithy"; echo a > "$J/.smithy/bin/dev/k1/smithy"; echo b > "$J/.smithy/bin/dev/k2/smithy"; echo c > "$J/.local/share/smithy/dev/k2/smithy"
-t "install.sh: migration keeps what already sits at the target" 'LI j "$L/install.sh" 0.0.0 </dev/null && [ "$(cat "$J/.local/share/smithy/versions/0.0.1/smithy")" = new ] && [ "$(cat "$J/.local/share/smithy/dev/k2/smithy")" = c ] && [ "$(cat "$J/.local/share/smithy/dev/k1/smithy")" = a ] && [ ! -e "$J/.smithy/bin" ]'
-K="$L/Ik"; mkdir -p "$K/.smithy/bin/0.0.1" "$K/.local/share/smithy/versions/mybuild"; echo mine > "$K/.smithy/bin/my-script"; echo old > "$K/.smithy/bin/0.0.1/smithy"
-t "install.sh: migration and prune leave files smithy did not write" 'LI k "$L/install.sh" 0.0.0 </dev/null && [ "$(cat "$K/.smithy/bin/my-script")" = mine ] && [ ! -e "$K/.smithy/bin/0.0.1" ] && [ -d "$K/.local/share/smithy/versions/mybuild" ] && LI k "$L/install.sh" 0.0.0 </dev/null && ! grep -q "moved" "$L/err"'
+LI m "$L/install.sh" 0.0.0 </dev/null
 P="$L/Ip"; mkdir -p "$P/.local/share/smithy/versions/0.0.1" "$P/.local/share/smithy/versions/0.0.2" "$P/.local/share/smithy/versions/0.0.3" "$P/.local/bin"; ln -s "$P/.local/share/smithy/versions/0.0.2/smithy" "$P/.local/bin/smithy"
 t "install.sh: keeps the current and the previous version only" 'LI p "$L/install.sh" 0.0.0 </dev/null && [ "$(ls "$P/.local/share/smithy/versions" | tr "\n" " ")" = "0.0.0 0.0.2 " ]'
-t "launcher: an old 0.0.1 skill still finds its binary after migration" 'echo 0.0.1 > "$L/VERSION"; [ "$(env -u SMITHY_BIN HOME="$L/Im" SMITHY_HOME="$L/Im/.smithy" "$L/smithy" 2>"$L/err")" = old-smithy ] && [ ! -s "$L/err" ]'
 echo 0.0.0 > "$L/VERSION"
 t "launcher: finds the new layout" '[ "$(env -u SMITHY_BIN HOME="$L/Ia" SMITHY_HOME="$L/Ia/.smithy" "$L/smithy" 2>"$L/err")" = fake-smithy ] && [ ! -s "$L/err" ]'
 t "launcher: falls back to ~/.local/bin/smithy naming smithy update" 'echo 9.9.9 > "$L/VERSION"; [ "$(env -u SMITHY_BIN HOME="$L/Ia" SMITHY_HOME="$L/Ia/.smithy" "$L/smithy" 2>"$L/err")" = fake-smithy ] && grep -q "using $L/Ia/.local/bin/smithy" "$L/err" && grep -q "smithy update 9.9.9" "$L/err"'
@@ -270,7 +286,7 @@ for h in y m; do mkdir -p "$L/I$h/.claude/skills/smelt" "$L/I$h/.claude/skills/m
 t "uninstall.sh: non-tty without --yes lists and removes nothing" 'U y </dev/null; [ $? -eq 1 ] && grep -q "would remove" "$L/err" && grep -q "/Iy/.local/share/smithy$" "$L/err" && grep -q "PATH line in" "$L/err" && [ -L "$L/Iy/.local/bin/smithy" ] && [ -d "$L/Iy/.claude/skills/smelt" ]'
 t "uninstall.sh: --yes removes what it listed, keeps ~/.smithy" 'U y --yes && [ ! -e "$L/Iy/.local/share/smithy" ] && [ ! -e "$L/Iy/.local/bin/smithy" ] && [ ! -e "$L/Iy/.claude/skills/smelt" ] && ! grep -qF "/Iy/.local/bin:" "$L/Iy/.zshrc" && grep -q "kept .*\.smithy" "$L/err"'
 t "uninstall.sh: never touches what it did not install" '[ -d "$L/Iy/.claude/skills/mine" ] && [ -e "$L/Iy/.local/bin/other" ] && [ -e "$L/Iy/.smithy/auth.json" ]'
-t "uninstall.sh: --purge without a terminal needs --confirm-purge" 'U m --yes --purge && [ -e "$L/Im/.smithy/auth.json" ] && [ ! -e "$L/Im/.smithy/bin" ] && grep -q "confirm-purge" "$L/err"'
+t "uninstall.sh: --purge without a terminal needs --confirm-purge" 'U m --yes --purge && [ -e "$L/Im/.smithy/auth.json" ] && grep -q "confirm-purge" "$L/err"'
 t "uninstall.sh: tty purge asks twice and names the contents" 'printf "y\n" > "$L/ans"; U m --purge </dev/null; printf "purge\n" > "$L/ans"; env -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/Im" SMITHY_HOME="$L/Im/.smithy" SMITHY_TTY="$L/ans" PATH="$L/sys" sh "$L/uninstall.sh" --yes --purge 2>"$L/err"; grep -q "holds: .*auth.json" "$L/err" && [ ! -e "$L/Im/.smithy" ] && [ -d "$L/Im/.claude/skills/mine" ]'
 mkdir -p "$L/Ic/.local/share/smithy/versions/0.0.0" "$L/Ic/.local/bin" "$L/Id/.local/share/smithy/versions/0.0.0" "$L/Id/.local/bin"
 for h in c d; do echo bin > "$L/I$h/.local/share/smithy/versions/0.0.0/smithy"; done

@@ -1,7 +1,6 @@
 // Package auth keeps source API keys in $SMITHY_HOME/auth.json (mode 0600, outside any repo),
 // keyed by service name: {"linear": {"key": "..."}}, sealed with AES-GCM under auth.key, which
-// only smithy and its proxy read and every agent sandbox denies. A plaintext auth.json from an
-// older smithy is sealed on first read. The env var named by <service>.key_env wins when it is
+// only smithy and its proxy read and every agent sandbox denies. The env var named by <service>.key_env wins when it is
 // set. A full key is never printed. A process running as you outside a sandbox can still read
 // both files, so store a test or least-privilege key.
 package auth
@@ -55,52 +54,35 @@ func EnvVar(svc string) string {
 	return config.Get(svc+".key_env", strings.ToUpper(svc)+"_API_KEY")
 }
 
-// load reads the auth file and seals a plaintext one from an older smithy, under the write lock.
-// Callers already holding the lock use read.
-func load() (map[string]entry, error) {
-	m, sealed, err := read()
-	if err != nil || sealed || len(m) == 0 {
-		return m, err
-	}
-	// a read-only mount (the proxy sidecar) can't be sealed and keeps reading the plaintext
-	_ = config.WithLock(File(), func() error {
-		if m2, sealed, err := read(); err == nil && !sealed && len(m2) > 0 {
-			return save(m2)
-		}
-		return nil
-	})
-	return m, nil
-}
-
-func read() (map[string]entry, bool, error) {
+func read() (map[string]entry, error) {
 	m := map[string]entry{}
 	f := File()
 	fi, err := os.Stat(f)
 	if os.IsNotExist(err) {
-		return m, true, nil
+		return m, nil
 	}
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 {
-		return nil, false, fmt.Errorf("%s is readable by others; not reading it (chmod 600 %s)", f, f)
+		return nil, fmt.Errorf("%s is readable by others; not reading it (chmod 600 %s)", f, f)
 	}
 	b, err := os.ReadFile(f)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if len(bytes.TrimSpace(b)) == 0 {
 		// an empty file (a write cut short before fsync) holds no secrets; a .bak next to it is left alone
-		return m, true, nil
+		return m, nil
 	}
-	p, wasSealed, err := open(b)
+	p, err := open(b)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if err := json.Unmarshal(p, &m); err != nil {
-		return nil, false, fmt.Errorf("%s: not valid JSON", f)
+		return nil, fmt.Errorf("%s: not valid JSON", f)
 	}
-	return m, wasSealed, nil
+	return m, nil
 }
 
 func save(m map[string]entry) error {
@@ -169,7 +151,7 @@ func Get(svc string) (key, from string, err error) {
 	if k := strings.TrimSpace(os.Getenv(env)); k != "" {
 		return k, env, nil
 	}
-	m, err := load()
+	m, err := read()
 	if err != nil {
 		return "", "", err
 	}
@@ -185,7 +167,7 @@ func Stored(svc string) string {
 	if check(svc) != nil {
 		return ""
 	}
-	m, err := load()
+	m, err := read()
 	if err != nil {
 		return ""
 	}
@@ -211,7 +193,7 @@ func Set(svc, key string) error {
 		return err
 	}
 	return config.WithLock(File(), func() error {
-		m, _, err := read()
+		m, err := read()
 		if err != nil {
 			return err
 		}
@@ -229,7 +211,7 @@ func Remove(svc string) (bool, error) {
 	}
 	found := false
 	err := config.WithLock(File(), func() error {
-		m, _, err := read()
+		m, err := read()
 		if err != nil {
 			return err
 		}
@@ -252,7 +234,7 @@ func Mask(key string) string {
 
 // List is one "<service> ****abcd" line per stored key, sorted.
 func List() ([]string, error) {
-	m, err := load()
+	m, err := read()
 	if err != nil {
 		return nil, err
 	}

@@ -70,14 +70,13 @@ jobs:
           path: ${{ steps.go-cache.outputs.build }}
           key: ${{ steps.go-cache.outputs.prefix }}build-${{ github.run_id }}
           restore-keys: ${{ steps.go-cache.outputs.prefix }}build-
-      - name: Go format and vet (both builds), launcher syntax
+      - name: Go format and vet, launcher syntax
         if: steps.changes.outputs.code == 'true'
         run: |
           test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
           go vet ./...
-          go vet -tags harness ./...
           sh -n shared/smithy
-      - name: golangci-lint (both builds, config in .golangci.yml)
+      - name: golangci-lint (config in .golangci.yml)
         if: steps.changes.outputs.code == 'true'
         uses: golangci/golangci-lint-action@v9
         with:
@@ -87,21 +86,6 @@ jobs:
         run: |
           go test -run='^$' -fuzz=FuzzReadMessage -fuzztime=10s ./internal/wsframe
           go test -run='^$' -fuzz=FuzzCall -fuzztime=10s ./internal/live
-      - name: Go tests, skills build (coverage; race detector into main)
-        if: steps.changes.outputs.code == 'true'
-        env:
-          COVERAGE_MIN: "60"
-        run: |
-          go test $RACE -vet=off -covermode=atomic -coverprofile=cover.out ./...
-          total="$(go tool cover -func=cover.out | awk '/^total:/ {print $3}')"
-          {
-            echo "## Go coverage: $total"
-            echo
-            echo '| Package | Coverage |'
-            echo '|---|---|'
-            go tool cover -func=cover.out | awk '$1 != "total:" {split($1,f,":"); pkg=f[1]; sub("/[^/]*$","",pkg); sub("github.com/Zovaris/smithy/","",pkg); n[pkg]++; s[pkg]+=$3} END {for (p in n) printf "| %s | %.1f%% |\n", p, s[p]/n[p]}' | sort
-          } >> "$GITHUB_STEP_SUMMARY"
-          awk -v t="${total%\%}" -v min="$COVERAGE_MIN" 'BEGIN { if (t+0 < min+0) { print "coverage " t "% is below " min "%"; exit 1 } }'
       - name: Cache the embedded web UI
         id: web-build
         uses: actions/cache@v6
@@ -115,20 +99,31 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Build the web UI (embedded by the harness build)
+      - name: Build the web UI (embedded in the binary)
         if: (steps.changes.outputs.code == 'true' || steps.changes.outputs.web_only == 'true') && steps.web-build.outputs.cache-hit != 'true'
         working-directory: web
         run: npm ci && npm run build
-      - name: Go tests, harness build (race detector into main)
+      - name: Go tests (coverage; race detector into main)
         if: steps.changes.outputs.code == 'true'
         env:
+          COVERAGE_MIN: "60"
           SMITHY_REQUIRE_WEB_BUILD: "1" # the web e2e test runs on the real build, never skips
-        run: go test $RACE -vet=off -tags harness ./...
+        run: |
+          go test $RACE -vet=off -covermode=atomic -coverprofile=cover.out ./...
+          total="$(go tool cover -func=cover.out | awk '/^total:/ {print $3}')"
+          {
+            echo "## Go coverage: $total"
+            echo
+            echo '| Package | Coverage |'
+            echo '|---|---|'
+            go tool cover -func=cover.out | awk '$1 != "total:" {split($1,f,":"); pkg=f[1]; sub("/[^/]*$","",pkg); sub("github.com/Zovaris/smithy/","",pkg); n[pkg]++; s[pkg]+=$3} END {for (p in n) printf "| %s | %.1f%% |\n", p, s[p]/n[p]}' | sort
+          } >> "$GITHUB_STEP_SUMMARY"
+          awk -v t="${total%\%}" -v min="$COVERAGE_MIN" 'BEGIN { if (t+0 < min+0) { print "coverage " t "% is below " min "%"; exit 1 } }'
       - name: Go tests for the embedded web UI (race detector into main)
         if: steps.changes.outputs.web_only == 'true'
         env:
           SMITHY_REQUIRE_WEB_BUILD: "1"
-        run: go test $RACE -tags harness ./internal/web ./internal/daemon
+        run: go test $RACE ./internal/web ./internal/daemon
       - name: Integration tests (skill lint, CLI tests through the binary)
         if: steps.changes.outputs.web_only != 'true'
         env:
@@ -213,16 +208,15 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Build the web UI (embedded by the harness build)
+      - name: Build the web UI (embedded in the binary)
         if: steps.web-build.outputs.cache-hit != 'true'
         working-directory: web
         run: npm ci && npm run build
-      - name: Build both builds for every release target
+      - name: Build every release target
         run: |
           for t in darwin/arm64 darwin/amd64 linux/arm64 linux/amd64 windows/amd64; do
             echo "::group::$t"
-            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /dev/null ./cmd/smithy
-            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags harness -trimpath -ldflags "-s -w" -o /dev/null ./cmd/smithy
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -ldflags "-s -w" -o /dev/null ./cmd/smithy
             echo "::endgroup::"
           done
   demo:

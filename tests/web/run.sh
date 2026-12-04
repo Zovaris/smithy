@@ -21,7 +21,7 @@ fi
 work="$(mktemp -d)"
 trap '"$work/bin/smithy" stop >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/home" "$work/repo"
-go build -tags harness -o "$work/bin/smithy" "$root/cmd/smithy" || exit 1
+go build -o "$work/bin/smithy" "$root/cmd/smithy" || exit 1
 # A stand-in claude so the demo daemon has one agent ready; --demo never runs it.
 printf '#!/bin/sh\necho "claude 2.0.0 (stand-in)"\n' >"$work/bin/claude" && chmod +x "$work/bin/claude"
 export SMITHY_HOME="$work/home" PATH="$work/bin:$PATH"
@@ -33,6 +33,9 @@ api() { curl -fsS -H "Authorization: Bearer $token" -H "Content-Type: applicatio
 repo="$(cd "$work/repo" && pwd -P)"
 api PUT /v1/setup/default '{"agent":"claude"}' >/dev/null || exit 1
 api POST /v1/projects "{\"dir\":\"$repo\"}" >/dev/null || exit 1
+# One custom API provider, so its row's buttons are measured too.
+api PUT /v1/settings/provider.demo.url '{"value":"https://api.example.com/v1"}' >/dev/null || exit 1
+api PUT /v1/settings/provider.demo.protocol '{"value":"openai"}' >/dev/null || exit 1
 for i in 1 2 3; do
   id="$(api POST /v1/sessions "{\"agent\":\"claude\",\"dir\":\"$repo\",\"message\":\"size check session $i\"}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
   [ "$i" = 1 ] || api POST "/v1/sessions/$id/stop" '{}' >/dev/null

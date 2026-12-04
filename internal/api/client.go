@@ -1,19 +1,17 @@
-//go:build harness
-
 package api
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Zovaris/smithy/internal/events"
@@ -31,8 +29,15 @@ type Client struct {
 	Token string
 	HTTP  *http.Client
 	Retry time.Duration // first reconnect wait (default 1s), doubling to 30s
+	// Socket is the daemon's Unix socket (daemon.socket), tried before Base's TCP address.
+	Socket string
 	// Header is added to every request (the bus key of a BusClient).
 	Header map[string]string
+}
+
+// Client is an API client for this daemon: its Unix socket first when it has one, else TCP.
+func (i Info) Client(token string) *Client {
+	return &Client{Base: i.URL(), Token: token, Socket: i.Socket}
 }
 
 // ClientMsg is one thing Follow reports: an event, a (re)connect, or a lost stream.
@@ -42,7 +47,7 @@ type ClientMsg struct {
 	Err       error
 }
 
-// DefaultTimeout bounds one request when Client.HTTP is unset; the event stream has no bound.
+// DefaultTimeout bounds one request when Client.HTTP is unset; the live channel has no bound.
 const DefaultTimeout = 5 * time.Minute
 
 var boundedHTTP = &http.Client{Timeout: DefaultTimeout}
@@ -52,15 +57,27 @@ func (c *Client) HTTPClient() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
+	if c.Socket != "" {
+		h, _ := viaSocket.LoadOrStore(c.Socket, &http.Client{Timeout: DefaultTimeout, Transport: &http.Transport{DialContext: socketDial(c.Socket)}})
+		return h.(*http.Client)
+	}
 	return boundedHTTP
 }
 
-// streamClient is HTTPClient without the default timeout, for the long-lived event stream.
-func (c *Client) streamClient() *http.Client {
-	if c.HTTP != nil {
-		return c.HTTP
+// viaSocket holds one HTTP client per Unix socket path, so connections are reused.
+var viaSocket sync.Map
+
+// socketDial opens the Unix socket at path when it answers, else addr over TCP.
+func socketDial(path string) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		d := &net.Dialer{Timeout: 15 * time.Second}
+		if path != "" {
+			if conn, err := d.DialContext(ctx, "unix", path); err == nil {
+				return conn, nil
+			}
+		}
+		return d.DialContext(ctx, network, addr)
 	}
-	return http.DefaultClient
 }
 
 // NewRequest builds an authenticated request to path on the daemon.
@@ -149,8 +166,18 @@ func (c *Client) AskIn(ctx context.Context, session, id, question string, option
 
 // Decision is GET /v1/decisions/{id}; Outcome is nil until someone answers.
 func (c *Client) Decision(ctx context.Context, id string) (Decision, error) {
+	return c.WaitDecision(ctx, id, 0)
+}
+
+// WaitDecision is Decision held by the daemon for up to wait until someone answers (a daemon
+// from before ?wait= answers at once).
+func (c *Client) WaitDecision(ctx context.Context, id string, wait time.Duration) (Decision, error) {
 	var d Decision
-	r, err := c.NewRequest(ctx, "GET", "/v1/decisions/"+url.PathEscape(id), nil)
+	path := "/v1/decisions/" + url.PathEscape(id)
+	if wait > 0 {
+		path += "?wait=" + wait.String()
+	}
+	r, err := c.NewRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return d, err
 	}
@@ -174,19 +201,8 @@ func (c *Client) Follow(ctx context.Context, since int64, out chan<- ClientMsg) 
 	}
 	first := wait
 	last := since
-	sse := c.HTTP != nil
 	for ctx.Err() == nil {
-		var got bool
-		var err error
-		if !sse {
-			got, err = c.live(ctx, &last, out)
-			if errors.Is(err, errNoLive) {
-				sse = true
-				continue
-			}
-		} else {
-			got, err = c.stream(ctx, &last, out)
-		}
+		got, err := c.live(ctx, &last, out)
 		if ctx.Err() != nil {
 			return
 		}
@@ -210,10 +226,7 @@ func (c *Client) Follow(ctx context.Context, since int64, out chan<- ClientMsg) 
 	}
 }
 
-var errNoLive = errors.New("daemon has no live channel")
-
-// live reads the event log over one live channel connection (ADR 0018); errNoLive when the
-// daemon refuses the upgrade (an older daemon), so Follow uses SSE from then on.
+// live reads the event log over one live channel connection (ADR 0018).
 func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (connected bool, err error) {
 	u, err := url.Parse(strings.TrimRight(c.Base, "/") + "/v1/live")
 	if err != nil {
@@ -227,11 +240,8 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 	for k, v := range c.Header {
 		h.Set(k, v)
 	}
-	conn, err := wsframe.Dial(ctx, u, h)
+	conn, err := wsframe.DialVia(ctx, u, h, socketDial(c.Socket))
 	if err != nil {
-		if strings.Contains(err.Error(), "handshake refused") {
-			return false, fmt.Errorf("%w: %v", errNoLive, err)
-		}
 		return false, err
 	}
 	defer conn.Close()
@@ -278,48 +288,6 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 			}
 		}
 	}
-}
-
-// stream reads one SSE connection; connected reports whether it got a 200.
-func (c *Client) stream(ctx context.Context, last *int64, out chan<- ClientMsg) (connected bool, err error) {
-	r, err := c.NewRequest(ctx, "GET", "/v1/events?since="+strconv.FormatInt(*last, 10), nil)
-	if err != nil {
-		return false, err
-	}
-	r.Header.Set("Accept", "text/event-stream")
-	r.Header.Set("Last-Event-ID", strconv.FormatInt(*last, 10))
-	res, err := c.streamClient().Do(r)
-	if err != nil {
-		return false, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != 200 {
-		return false, fmt.Errorf("daemon events: %s", res.Status)
-	}
-	select {
-	case out <- ClientMsg{Connected: true}:
-	case <-ctx.Done():
-		return true, nil
-	}
-	sc := bufio.NewScanner(res.Body)
-	sc.Buffer(make([]byte, 64<<10), 1<<20)
-	for sc.Scan() {
-		data, ok := strings.CutPrefix(sc.Text(), "data: ")
-		if !ok {
-			continue
-		}
-		var e store.Event
-		if json.Unmarshal([]byte(data), &e) != nil || e.Seq <= *last {
-			continue
-		}
-		*last = e.Seq
-		select {
-		case out <- ClientMsg{Event: &e}:
-		case <-ctx.Done():
-			return true, nil
-		}
-	}
-	return true, sc.Err()
 }
 
 // readRetry is the first wait before a GET goes again after the connection failed (the daemon
@@ -567,6 +535,13 @@ func (c *Client) Settings(ctx context.Context) (Settings, error) {
 func (c *Client) ConnectTest(ctx context.Context) (ConnectTestResult, error) {
 	var r ConnectTestResult
 	err := c.call(ctx, "POST", "/v1/connect/test", map[string]string{}, &r)
+	return r, err
+}
+
+// TestProvider is POST /v1/providers/{name}/test: lists the provider's models, spending no tokens.
+func (c *Client) TestProvider(ctx context.Context, name string) (ProviderTestResult, error) {
+	var r ProviderTestResult
+	err := c.call(ctx, "POST", "/v1/providers/"+url.PathEscape(name)+"/test", map[string]string{}, &r)
 	return r, err
 }
 

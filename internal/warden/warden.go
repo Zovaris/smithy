@@ -24,6 +24,8 @@ import (
 	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/harness"
 	"github.com/Zovaris/smithy/internal/layout"
+	"github.com/Zovaris/smithy/internal/mdrender"
+	"github.com/Zovaris/smithy/internal/text"
 )
 
 type plan struct {
@@ -321,6 +323,11 @@ func Doctor(args []string) int {
 	} else {
 		r.ok(layout.BinDir() + " is not on PATH (optional: smithy setup path add; the skills run smithy without it)")
 	}
+	if p := mdrender.Find(mdrender.BinDir()); p != "" {
+		r.ok("markdown helper: " + p)
+	} else {
+		r.ok("no smithy-md markdown helper (optional: smithy update installs it; the Plans reader shows plain markdown)")
+	}
 	if have("git") {
 		r.ok("git found")
 	} else {
@@ -380,9 +387,9 @@ func Doctor(args []string) int {
 			out, err := exec.CommandContext(ctx, b, "--version").CombinedOutput()
 			cancel()
 			if err != nil {
-				r.warn("auto.agent "+a+" --version failed: "+strings.TrimSpace(firstLine(string(out))), "check the install, or smithy config set auto.agent <cli>")
+				r.warn("auto.agent "+a+" --version failed: "+firstLine(string(out)), "check the install, or smithy config set auto.agent <cli>")
 			} else {
-				r.ok("auto.agent: " + a + " (" + strings.TrimSpace(firstLine(string(out))) + ")")
+				r.ok("auto.agent: " + a + " (" + firstLine(string(out)) + ")")
 			}
 			if kind == "codex" {
 				r.warn("auto.agent codex: workspace-write sandbox with network on and approvals off; nothing stops it sending data out",
@@ -504,7 +511,7 @@ func allowsMerge(rule string) bool {
 }
 
 func firstLine(s string) string {
-	l, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
+	l := text.FirstLine(s)
 	if len(l) > 120 {
 		l = l[:120]
 	}

@@ -12,9 +12,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/fsx"
 	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/harness"
 	"github.com/Zovaris/smithy/internal/layout"
@@ -60,7 +62,7 @@ var Known = []Setting{
 	{"decide.key_env", "", "smithy decide", "name of the env var holding the key (never the key); empty for a local model"},
 	{"decide.enabled", "true", "smithy decide", "false after three failed calls in a row; set true to turn it back on"},
 	{"decide.timeout", "3000", "smithy decide", "milliseconds before a decide call is dropped"},
-	{"auto.sources", "github", "smithy auto", "comma list of issue sources to poll: github, linear, board (harness build)"},
+	{"auto.sources", "github", "smithy auto", "comma list of issue sources to poll: github, linear, board"},
 	{"auto.mode", "labeled", "smithy auto", "labeled: only issues with the auto.label label; all: every issue that passes the source's filters"},
 	{"auto.label", "auto", "smithy auto", "label that opts an issue in (auto.mode labeled)"},
 	{"auto.model_prefix", "model:", "smithy auto", "label prefix for the worker tier (model:cheap, model:mid, model:strong)"},
@@ -71,14 +73,15 @@ var Known = []Setting{
 	{"auto.hours", "", "smithy auto", "launch window HH:MM-HH:MM in local time (22:00-07:00 wraps midnight); empty = always"},
 	{"auto.every", "60", "smithy auto", "seconds between polls of each source"},
 	{"schedule.grace", "60", "smithy daemon", "minutes (at least 1) a scheduled run missed while the daemon was down may still start late, once, when it starts; an older miss is kept in the task's history as skipped"},
-	{"daemon.port", "7477", "smithy daemon", "loopback-only port (127.0.0.1) of the daemon's API (harness build); daemon.listen adds a second listener on a Tailscale address only"},
+	{"daemon.port", "7477", "smithy daemon", "loopback-only port (127.0.0.1) of the daemon's API; daemon.listen adds a second listener on a Tailscale address only"},
+	{"daemon.socket", "false", "smithy daemon", "true: the background daemon also listens on the Unix socket daemon.sock in the smithy home (mode 0600, same token as the port) and the local TUI uses it, falling back to the port; skipped on Windows"},
 	{"daemon.idle_exit", "30m", "smithy daemon", "how long the background daemon bare smithy starts stays up with no clients (TUI, web, attach) and no running work before it exits on its own; a duration like 30m or 2h, 0 or off never"},
 	{"daemon.listen", "", "smithy daemon", "this machine's Tailscale ip:port (e.g. 100.x.y.z:7478; any other address is refused, the listener is plain HTTP) the background daemon also listens on for other machines; every request there needs a paired device's token (smithy pair), never the daemon token or the Tailscale login header; empty: loopback only"},
 	{"webhooks.github_forward", "", "smithy daemon", "comma list of owner/repo the daemon receives GitHub webhooks for through `gh webhook forward` (needs `gh extension install cli/gh-webhook` and the github_webhook secret); while deliveries arrive, tend and link polling drop to every 30 and 10 minutes"},
 	{"webhooks.github_events", "pull_request,pull_request_review,check_suite,check_run,status,issues,issue_comment", "smithy daemon", "the GitHub events webhooks.github_forward asks for"},
 	{"daemon.allow", "", "smithy daemon", "comma list of Tailscale logins (Tailscale-User-Login via tailscale serve) allowed to use the daemon's API; empty: only the local token. Set, it trusts any local user on this machine (the header is not authenticated past tailscale serve), so smithy doctor warns"},
 	{"auto.paused", "false", "smithy auto", "true holds smithy auto take: nothing launches until it is false again (p in smithy stats)"},
-	{"auto.agent", "", "smithy auto serve", "agent CLI for serve's orchestrator (claude, codex, opencode…, pool: any smithy pool account, or api:<provider>/<model>: smithy's own loop on your key, harness build, read from the user settings only); empty = the one smithy agent detects"},
+	{"auto.agent", "", "smithy auto serve", "agent CLI for serve's orchestrator (claude, codex, opencode…, pool: any smithy pool account, or api:<provider>/<model>: smithy's own loop on your key, read from the user settings only); empty = the one smithy agent detects"},
 	{"pool.order", "", "smithy agent", "comma list of harnesses a pool run (AGENT_CLI or auto.agent pool) tries in order, e.g. claude,codex: it stays on the first with a free account, falls back when all of that harness's accounts are limited (logged as pool_fallback) and goes back once a limit resets; empty = least recently used account of any harness"},
 	{"auto.session_hours", "3", "smithy auto serve", "hours one orchestrator session may run before smithy agent ends it (its workers keep going)"},
 	{"auto.sandbox", "off", "smithy agent", "isolation for unattended workers (--profile auto) on top of the allow-list: off or native (the OS sandbox: Seatbelt on macOS, bubblewrap on Linux; claude, codex and the api loop shell); fails closed: a worker whose sandbox can't start is not started; auto.sandbox* are read from the user settings only, never a repo's"},
@@ -142,32 +145,49 @@ func UserFile() string {
 }
 
 // RepoFile is this repo's settings file ("" outside a repo). In a linked worktree it is the main
-// checkout's, unless the worktree tracks its own, so one setting holds for every worktree. Before 0.8 it was
-// .agents/config.json, still read until someone moves it.
+// checkout's, unless the worktree tracks its own, so one setting holds for every worktree.
 func RepoFile() string {
-	cwd, _ := os.Getwd()
-	top := ghx.RepoRoot(cwd)
+	top := repoTop()
 	if top == "" {
 		return ""
 	}
-	f := filepath.Join(top, ".smithy", "config.json")
-	if _, err := ghx.Run("git", "-C", top, "ls-files", "--error-unmatch", ".smithy/config.json"); err != nil {
-		if common, err := ghx.Run("git", "-C", top, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil && filepath.Base(common) == ".git" {
-			if main := filepath.Dir(common); main != top {
-				top = main
-				f = filepath.Join(top, ".smithy", "config.json")
+	return filepath.Join(top, ".smithy", "config.json")
+}
+
+// repoTTL is how long repoTop reuses its answer for one folder: finding it runs git up to three
+// times, which made every settings read in the daemon cost tens of milliseconds.
+const repoTTL = 2 * time.Second
+
+type repoCache struct {
+	cwd, top string
+	at       time.Time
+}
+
+var (
+	repoMemo    atomic.Pointer[repoCache]
+	repoLookups atomic.Int64 // how many times repoTop asked git, for tests
+)
+
+// repoTop is the checkout whose .smithy holds this folder's repo settings ("" outside a repo).
+func repoTop() string {
+	cwd, _ := os.Getwd()
+	if c := repoMemo.Load(); c != nil && c.cwd == cwd && time.Since(c.at) < repoTTL {
+		return c.top
+	}
+	repoLookups.Add(1)
+	top := ghx.RepoRoot(cwd)
+	if top != "" {
+		if _, err := ghx.Run("git", "-C", top, "ls-files", "--error-unmatch", ".smithy/config.json"); err != nil {
+			if common, err := ghx.Run("git", "-C", top, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil && filepath.Base(common) == ".git" {
+				if main := filepath.Dir(common); main != top {
+					top = main
+				}
 			}
 		}
 	}
-	if _, err := os.Stat(f); err != nil {
-		if old := filepath.Join(top, ".agents", "config.json"); exists(old) {
-			return old
-		}
-	}
-	return f
+	repoMemo.Store(&repoCache{cwd: cwd, top: top, at: time.Now()})
+	return top
 }
-
-func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 // loadFile reads a settings file; a missing or empty file is an empty object, and one that
 // exists but isn't a JSON object is an error naming the file, so it is never taken as unset.
@@ -364,9 +384,6 @@ func defaultOf(key string) string {
 	return ""
 }
 
-// renamed maps a setting to its old name, still read when only the old one is saved.
-var renamed = map[string]string{"ui.reduce_motion": "tui.reduce_motion"}
-
 // Effective returns a key's value and where it came from (repo, user or default); a settings
 // file that isn't a JSON object is an error, not ErrUnset.
 func Effective(key string) (string, string, error) { return Snapshot()(key) }
@@ -390,18 +407,32 @@ func Snapshot() func(key string) (string, string, error) {
 				return "", "", l.err
 			}
 			if v, ok := lookup(l.m, key); ok {
-				return str(v), l.src, nil
-			}
-			if old, ok := renamed[key]; ok {
-				if v, ok := lookup(l.m, old); ok {
-					return str(v), l.src, nil
+				if l.src == "repo" && UserOnly(key) {
+					warnRepoKey(key)
+					continue
 				}
+				return str(v), l.src, nil
 			}
 		}
 		if d := defaultOf(key); d != "" && d != "ask" {
 			return d, "default", nil
 		}
 		return "", "", ErrUnset
+	}
+}
+
+// UserOnly reports a key read from the user's settings only: it picks where a stored key goes
+// (provider.*, decide.url) or which env var is sent as one (*.key_env), so a checked-out repo
+// setting it could hand the user's key to another host.
+func UserOnly(key string) bool {
+	return strings.HasPrefix(key, "provider.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
+}
+
+var warnedRepo sync.Map
+
+func warnRepoKey(key string) {
+	if _, done := warnedRepo.LoadOrStore(key, true); !done {
+		fmt.Fprintf(os.Stderr, "smithy: %s in %s ignored: it is read from your own settings only (smithy config set %s …)\n", key, RepoFile(), key)
 	}
 }
 
@@ -463,23 +494,11 @@ func set(file, key, value string) error {
 
 func writeJSON(file string, m map[string]any) error {
 	b, _ := json.MarshalIndent(m, "", "  ")
-	f, err := os.CreateTemp(filepath.Dir(file), filepath.Base(file)+".*.tmp")
-	if err != nil {
-		return err
-	}
+	perm := os.FileMode(0o600)
 	if fi, err := os.Stat(file); err == nil {
-		_ = f.Chmod(fi.Mode().Perm())
+		perm = fi.Mode().Perm()
 	}
-	if _, err := f.Write(append(b, '\n')); err != nil {
-		f.Close()
-		os.Remove(f.Name())
-		return err
-	}
-	if err := f.Close(); err != nil {
-		os.Remove(f.Name())
-		return err
-	}
-	return os.Rename(f.Name(), file)
+	return fsx.WriteAtomic(file, append(b, '\n'), perm)
 }
 
 // Unset removes key from file; it reports whether the key was there.
@@ -569,34 +588,6 @@ func ModelFor(h, t string) (string, error) {
 	return "", ErrUnset
 }
 
-// Migrate moves pre-0.8 state (~/.agents/{config.json,plans,foreman,tend}) to ~/.smithy.
-func Migrate() []string {
-	home := layout.UserHome()
-	old := filepath.Join(home, ".agents")
-	var moved []string
-	for _, p := range [][2]string{{"config.json", "config.json"}, {"plans", "plans"}, {"foreman", "warden"}, {"tend", "tend"}} {
-		a, b := filepath.Join(old, p[0]), filepath.Join(layout.Home(), p[1])
-		if exists(a) && !exists(b) {
-			_ = os.MkdirAll(layout.Home(), 0o755)
-			if os.Rename(a, b) == nil {
-				moved = append(moved, a+" -> "+b)
-			}
-		}
-	}
-	return moved
-}
-
-// AutoMigrate runs Migrate once, the first time smithy runs after an upgrade.
-func AutoMigrate() {
-	home := layout.UserHome()
-	if os.Getenv("SMITHY_CONFIG") != "" || exists(layout.Home()) || !exists(filepath.Join(home, ".agents", "config.json")) {
-		return
-	}
-	for _, m := range Migrate() {
-		fmt.Fprintln(os.Stderr, "moved", m)
-	}
-}
-
 const usage = `usage: smithy config <command>
   model <cheap|mid|strong|judge>              model for this harness; exit 3 when unset
   set-model <cheap|mid|strong|judge> <name> [harness]
@@ -604,7 +595,6 @@ const usage = `usage: smithy config <command>
   set [--repo] <key> <value>            value stored as JSON when it is JSON
   unset [--repo] <key>                  remove a saved value (back to the default)
   list                                  every setting: value, source, what it does
-  migrate                               move pre-0.8 state from ~/.agents to ~/.smithy
 Unset with no default: ask the user once, then save with set (--repo when it only applies here).`
 
 // readFail returns 3 for an unset value, else prints err and returns 1.
@@ -720,14 +710,6 @@ func Main(args []string) int {
 			return 1
 		}
 		fmt.Printf("saved %s = %s (%s)\n", rest[0], val, file)
-	case "migrate":
-		moved := Migrate()
-		if len(moved) == 0 {
-			fmt.Println("nothing to migrate")
-		}
-		for _, m := range moved {
-			fmt.Println("moved", m)
-		}
 	case "list":
 		for _, f := range []string{RepoFile(), UserFile()} {
 			if _, err := loadFile(f); err != nil {

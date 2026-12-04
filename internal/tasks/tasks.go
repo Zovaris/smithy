@@ -613,14 +613,10 @@ const usage = `usage: smithy tasks <command>
   where                             task dirs found for this repo
 Status: todo | doing | done | dropped. Blocked by: 01, 03 | none. PR: <url> | -`
 
-// addArgs is `tasks add`'s title and folder: "<title>" [dir], or the old [dir] "<title>" when the
-// first argument is a folder that exists.
+// addArgs is `tasks add`'s title and folder: "<title>" [dir].
 func addArgs(rest []string) (title, dir string) {
 	if len(rest) < 2 {
 		return rest[0], ""
-	}
-	if fi, err := os.Stat(rest[0]); err == nil && fi.IsDir() {
-		return rest[len(rest)-1], rest[0]
 	}
 	return rest[0], rest[1]
 }

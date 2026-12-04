@@ -107,7 +107,7 @@ export const saveWorkflow = (name: string, source: string) => call<Workflow>(at(
 export const addExamples = () => call<{ added: string[] }>("/v1/workflows/examples", json("POST", "{}"));
 export const validateWorkflow = (source: string) => call<{ ok: boolean; error?: string }>("/v1/workflows/validate", json("POST", source));
 
-// state is a schedule's one-word state, the way the TUI and `smithy schedule list` name it.
+// state is a schedule's one-word state, the way the TUI and `smithy cron list` name it.
 export function state(s: Schedule): "error" | "changed" | "on" | "off" {
   if (s.error) return "error";
   if (s.changed) return "changed";

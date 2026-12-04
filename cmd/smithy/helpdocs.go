@@ -19,7 +19,7 @@ type helpDoc struct {
 	see      []string
 }
 
-// harnessSummary is the one-line help of each harness-only command, shared by both builds.
+// harnessSummary is the one-line help of each harness-only command, registered by registerHarness.
 var harnessSummary = map[string]string{
 	"daemon":   "run the auto loop with a local API (events, decisions)",
 	"attach":   "watch a daemon live: events, decisions, reconnect and resume",
@@ -34,7 +34,6 @@ var harnessSummary = map[string]string{
 	"memory":   "memory every agent shares: list, search, add, edit, forget, approve, export, import",
 	"workflow": "workflows: flows of steps you run: list, show, add, example, run, history, validate",
 	"cron":     "run a workflow or a prompt on time (weekdays at 7:30, a cron line) or on a webhook, GitHub event or file change",
-	"schedule": "old name of smithy cron (goes away in the next release)",
 	"run":      "run a workflow, a cron template or a one-off prompt now",
 }
 
@@ -54,7 +53,6 @@ var helpDocs = map[string]helpDoc{
 	"web":      {groupDaily, []string{"smithy web", "smithy web open"}, []string{"daemon"}},
 	"workflow": {groupDaily, []string{"smithy workflow example", "smithy workflow run repo-health", "smithy workflow history repo-health"}, []string{"cron", "run", "guard"}},
 	"cron":     {groupDaily, []string{`smithy cron add brief --prompt "Sum up my open PRs" --when "weekdays at 7:30"`, `smithy cron add nightly --workflow repo-health --cron "0 9 * * 1-5"`, "smithy cron enable nightly", "smithy cron list"}, []string{"workflow", "run", "daemon"}},
-	"schedule": {groupDaily, []string{"smithy schedule list"}, []string{"cron"}},
 	"run":      {groupDaily, []string{"smithy run repo-health", `smithy run "Sum up my open PRs"`, `smithy run "Sum up my open PRs" --save pr-sum`, "smithy run briefing"}, []string{"workflow", "cron"}},
 	"memory":   {groupDaily, []string{"smithy memory list", `smithy memory add "Use Postgres for new services" --tags "database db"`, "smithy memory approve 12", "smithy memory export"}, []string{"mcp", "board"}},
 	"board":    {groupDaily, []string{`smithy board add "Fix login" --priority 1`, "smithy board list --state todo", "smithy board show B-1"}, []string{"auto", "tasks"}},

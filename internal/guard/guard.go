@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/internal/config"
+	"github.com/Zovaris/smithy/internal/text"
 )
 
 // Defaults is the built-in blocklist; guard.block adds to it.
@@ -182,7 +183,7 @@ func (g Guard) Check(ctx context.Context, cmd string) (bool, string) {
 	if rem == nil {
 		rem = Remember
 	}
-	return g.ask(ctx, "blocked by the dangerous-command guard ("+pat+")", "Run this command? "+oneLine(cmd, 300), func() error { return rem(pat) })
+	return g.ask(ctx, "blocked by the dangerous-command guard ("+pat+")", "Run this command? "+text.Clip(strings.Join(strings.Fields(cmd), " "), 301), func() error { return rem(pat) })
 }
 
 // CheckFetch reports whether a fetch to host may go out: open unless guard.fetch_block matches
@@ -206,7 +207,7 @@ func (g Guard) CheckFetch(ctx context.Context, host string) (bool, string) {
 		rem = RememberHost
 	}
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
-	return g.ask(ctx, "blocked by the fetch guard ("+pat+")", "Fetch from "+oneLine(host, 253)+"?", func() error { return rem(host) })
+	return g.ask(ctx, "blocked by the fetch guard ("+pat+")", "Fetch from "+text.Clip(strings.Join(strings.Fields(host), " "), 254)+"?", func() error { return rem(host) })
 }
 
 func (g Guard) ask(ctx context.Context, why, q string, always func() error) (bool, string) {
@@ -295,14 +296,6 @@ func appendList(key, v string, parse func(string) ([]string, error)) error {
 		b, _ := json.Marshal(append(l, pattern))
 		return config.Set(file, key, string(b))
 	})
-}
-
-func oneLine(s string, n int) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if len(s) > n {
-		s = s[:n] + "…"
-	}
-	return s
 }
 
 // Hook is a Claude Code PreToolUse hook: it reads the event on in and, for a Bash call the guard
@@ -464,6 +457,6 @@ func Main(args []string) int {
 	return 2
 }
 
-// HookGuard is the Guard smithy guard hook and the API shell tool use; the harness build sets
+// HookGuard is the Guard smithy guard hook and the API shell tool use; registerHarness sets
 // Connect to the local daemon's asker.
 var HookGuard = func() Guard { return Guard{} }

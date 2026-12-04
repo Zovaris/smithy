@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -500,6 +501,38 @@ func TestMarkdownLinksShowTheirTarget(t *testing.T) {
 	c := m.text.GetContent()
 	if strings.Contains(c, "\x1b]8") || !strings.Contains(ansi.Strip(c), "evil.example/x") {
 		t.Fatalf("hyperlink hides its target: %q", c)
+	}
+}
+
+func TestMarkdownRendersThroughHelper(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell fake")
+	}
+	p := filepath.Join(t.TempDir(), "smithy-md")
+	body := "#!/bin/sh\nprintf 'RENDERED %s\\n\\033]8;;http://x\\007link\\033]8;;\\007\\n' \"$*\"\n"
+	if err := os.WriteFile(p, []byte(body), 0o755); err != nil { // #nosec G306 -- fake helper must be executable
+		t.Fatal(err)
+	}
+	t.Setenv("SMITHY_MD", p)
+	m := demo(t, 160, 48)
+	m.showMarkdown("t", "# hi")
+	c := m.text.GetContent()
+	if !strings.Contains(c, "RENDERED --style ") || !strings.Contains(c, "--width 136") || strings.Contains(c, "\x1b]8") {
+		t.Fatalf("content %q", c)
+	}
+}
+
+func TestMarkdownWithoutHelperShowsSource(t *testing.T) {
+	t.Setenv("SMITHY_MD", "off")
+	m := demo(t, 160, 48)
+	m.showMarkdown("t", "# hi\n\n- one")
+	if c := m.text.GetContent(); c != "# hi\n\n- one" {
+		t.Fatalf("content %q", c)
+	}
+	t.Setenv("SMITHY_MD", filepath.Join(t.TempDir(), "missing"))
+	m.showMarkdown("t", "# hi")
+	if c := m.text.GetContent(); c != "# hi" {
+		t.Fatalf("broken helper: %q", c)
 	}
 }
 

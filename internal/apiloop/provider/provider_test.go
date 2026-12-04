@@ -1,5 +1,3 @@
-//go:build harness
-
 package provider
 
 import (
@@ -9,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -158,6 +158,52 @@ func TestGeminiStreamsAndParsesToolCalls(t *testing.T) {
 	check(t, p, apiloop.StopTool)
 	if !strings.Contains(got.path, "m-1:streamGenerateContent") || got.auth != testKey {
 		t.Fatalf("path %q auth %q", got.path, got.auth)
+	}
+}
+
+func TestCustomProvidersSpeakTheirProtocol(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	var chat, msgs seen
+	chatSrv := sse(t, []string{
+		`data: {"id":"x","choices":[{"index":0,"delta":{"role":"assistant","content":"hello"}}]}`,
+		`data: {"id":"x","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"echo","arguments":"{\"s\":1}"}}]},"finish_reason":"tool_calls"}]}`,
+		`data: {"id":"x","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":4}}}`,
+		`data: [DONE]`,
+	}, &chat)
+	msgSrv := sse(t, []string{
+		`event: message_start` + "\n" + `data: {"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"m-1","content":[],"usage":{"input_tokens":6,"output_tokens":0,"cache_read_input_tokens":4}}}`,
+		`event: content_block_start` + "\n" + `data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
+		`event: content_block_delta` + "\n" + `data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"hello"}}`,
+		`event: content_block_stop` + "\n" + `data: {"type":"content_block_stop","index":0}`,
+		`event: content_block_start` + "\n" + `data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t1","name":"echo","input":{}}}`,
+		`event: content_block_delta` + "\n" + `data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"s\":1}"}}`,
+		`event: content_block_stop` + "\n" + `data: {"type":"content_block_stop","index":1}`,
+		`event: message_delta` + "\n" + `data: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":5}}`,
+		`event: message_stop` + "\n" + `data: {"type":"message_stop"}`,
+	}, &msgs)
+	body := `{"provider":{"kodo":{"url":"` + chatSrv.URL + `/v1","protocol":"openai"},"claw":{"url":"` + msgSrv.URL + `","protocol":"anthropic"}}}`
+	if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := New("kodo", testKey, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, p, apiloop.StopTool)
+	if chat.path != "/v1/chat/completions" || chat.auth != "Bearer "+testKey {
+		t.Fatalf("openai-compatible: path %q auth %q", chat.path, chat.auth)
+	}
+	p, err = New("claw", testKey, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, p, apiloop.StopTool)
+	if msgs.path != "/v1/messages" || msgs.auth != testKey {
+		t.Fatalf("anthropic-compatible: path %q auth %q", msgs.path, msgs.auth)
+	}
+	if _, err := New("nope", testKey, ""); err == nil {
+		t.Fatal("an unknown provider must fail")
 	}
 }
 

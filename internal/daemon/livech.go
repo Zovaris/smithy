@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -13,7 +11,7 @@ import (
 	livech "github.com/Zovaris/smithy/internal/live"
 )
 
-// TopicEvents is the live topic carrying the whole event log, as /v1/events streams it; its seq
+// TopicEvents is the live topic carrying the whole event log; its seq
 // is the store's, so a client resumes from the last event it has, across daemon restarts.
 const TopicEvents = "events"
 
@@ -76,9 +74,7 @@ func (sv *Server) Hub() *livech.Hub {
 			}
 			out := make([]livech.Item, 0, len(evs))
 			for _, e := range evs {
-				if sv.cleanCodexEvent(&e) {
-					out = append(out, livech.Item{Seq: e.Seq, Data: e})
-				}
+				out = append(out, livech.Item{Seq: e.Seq, Data: e})
 			}
 			return out, true
 		}
@@ -109,9 +105,7 @@ func (sv *Server) pumpEvents(last int64, wake chan struct{}) {
 			if t := kindTopics[e.Kind]; t != "" {
 				touched[t] = true
 			}
-			if sv.cleanCodexEvent(&e) {
-				sv.live.hub.PublishAt(TopicEvents, e.Seq, e)
-			}
+			sv.live.hub.PublishAt(TopicEvents, e.Seq, e)
 		}
 		for t := range touched {
 			sv.live.hub.Publish(t, struct{}{})
@@ -123,21 +117,31 @@ func (sv *Server) pumpEvents(last int64, wake chan struct{}) {
 // the token as ?token= (moved into the Authorization header before the usual check) and must
 // come from this page's own origin.
 func (sv *Server) liveSocket(w http.ResponseWriter, r *http.Request) {
-	if o := r.Header.Get("Origin"); o != "" {
-		u, err := url.Parse(o)
-		if err != nil || !strings.EqualFold(u.Host, r.Host) {
-			http.Error(w, "foreign origin", http.StatusForbidden)
-			return
-		}
+	if !ownOrigin(w, r) {
+		return
 	}
 	sv.clients.Add(1)
 	defer func() { sv.touch(); sv.clients.Add(-1) }()
 	sv.Hub().ServeHTTP(w, r)
 }
 
-// liveToken moves a /v1/live ?token= into the Authorization header and out of the URL.
+// ownOrigin refuses, with a 403, a browser request from another page's origin.
+func ownOrigin(w http.ResponseWriter, r *http.Request) bool {
+	if o := r.Header.Get("Origin"); o != "" {
+		u, err := url.Parse(o)
+		if err != nil || !strings.EqualFold(u.Host, r.Host) {
+			http.Error(w, "foreign origin", http.StatusForbidden)
+			return false
+		}
+	}
+	return true
+}
+
+// liveToken moves a /v1/live ?token= into the Authorization header and out of the URL, also for
+// a saved server's live channel through the proxy (/v1/servers/<name>/v1/live).
 func liveToken(r *http.Request) {
-	if r.URL.Path != "/v1/live" || r.Header.Get("Authorization") != "" {
+	p := r.URL.Path
+	if p != "/v1/live" && !(strings.HasPrefix(p, "/v1/servers/") && strings.HasSuffix(p, "/v1/live")) || r.Header.Get("Authorization") != "" {
 		return
 	}
 	q := r.URL.Query()

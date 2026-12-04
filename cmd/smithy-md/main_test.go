@@ -1,0 +1,54 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"strings"
+	"testing"
+
+	"charm.land/glamour/v2"
+)
+
+func TestRendersLikeGlamour(t *testing.T) {
+	src := "# Plan\n\nSome **bold** text and a [link](http://x.example).\n\n- one\n- two\n"
+	for _, style := range []string{"dark", "light", "ascii"} {
+		r, err := glamour.NewTermRenderer(glamour.WithStandardStyle(style), glamour.WithWordWrap(60))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, _ := r.Render(src)
+		var out, errb bytes.Buffer
+		if c := run([]string{"--style", style, "--width", "60"}, strings.NewReader(src), &out, &errb); c != 0 {
+			t.Fatalf("%s: exit %d %s", style, c, errb.String())
+		}
+		if out.String() != want {
+			t.Fatalf("%s: output differs from glamour", style)
+		}
+	}
+}
+
+func TestReleaseBuildsTheHelperForEveryTarget(t *testing.T) {
+	for file, wants := range map[string][]string{
+		"../../scripts/release-build.sh":      {`-o "$d/smithy-md$x" ./cmd/smithy-md`, `files="smithy$x smithy-md$x rg$x LICENSE ripgrep-LICENSE.txt"`},
+		"../../.github/workflows/release.yml": {"scripts/release-build.sh", "subject-path: 'dist/smithy-*'"},
+	} {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range wants {
+			if !strings.Contains(string(b), want) {
+				t.Errorf("%s lacks %q", file, want)
+			}
+		}
+	}
+}
+
+func TestRejectsBadFlags(t *testing.T) {
+	for _, a := range [][]string{{"--style", "neon"}, {"--width", "0"}, {"--nope"}} {
+		var out, errb bytes.Buffer
+		if c := run(a, strings.NewReader("x"), &out, &errb); c != 2 || out.Len() != 0 {
+			t.Fatalf("%v: exit %d", a, c)
+		}
+	}
+}

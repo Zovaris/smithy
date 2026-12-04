@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -13,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Zovaris/smithy/internal/fsx"
 	"github.com/Zovaris/smithy/internal/layout"
 )
 
@@ -106,17 +105,12 @@ func ListDirs(dir string) (DirList, error) {
 		if strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		if e.IsDir() || (e.Type()&os.ModeSymlink != 0 && isDir(filepath.Join(d, e.Name()))) {
+		if e.IsDir() || (e.Type()&os.ModeSymlink != 0 && fsx.IsDir(filepath.Join(d, e.Name()))) {
 			l.Dirs = append(l.Dirs, e.Name())
 		}
 	}
 	sort.Strings(l.Dirs)
 	return l, nil
-}
-
-func isDir(p string) bool {
-	fi, err := os.Stat(p)
-	return err == nil && fi.IsDir()
 }
 
 func (sv *Server) listProjects(w http.ResponseWriter, r *http.Request) {

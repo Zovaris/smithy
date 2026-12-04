@@ -1,5 +1,3 @@
-//go:build harness
-
 package chat
 
 import (
@@ -62,7 +60,6 @@ var slashCommands = []slashCommand{
 	{"automations", "", "workflows and cron"},
 	{"workflows", "", "workflows: run, watch a run live, steps, history, edit"},
 	{"cron", "", "cron: a workflow or a prompt on time or on an event; templates, run now, pause, history"},
-	{"schedules", "", "old name of /cron"},
 	{"run", "<workflow> [input=value]", "run a workflow now with these inputs"},
 	{"tend", "", "the batch PRs the daemon keeps green, and what it is doing on each"},
 	{"detach", "", "quit and leave the daemon running"},

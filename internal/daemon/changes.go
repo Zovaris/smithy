@@ -1,5 +1,3 @@
-//go:build harness
-
 package daemon
 
 import (
@@ -19,8 +17,8 @@ const KindSessionChanges = "session_changes"
 // mineMax is how many of your other open PRs a session's changes keep.
 const mineMax = 20
 
-// Changes keeps each session's git and PR state current for the sidebar. Git is read on every
-// tick; gh at most every GHEvery per folder and branch, or after a turn once GHGap has passed.
+// Changes keeps each session's git and PR state current for the sidebar. Git is read when a
+// session is kicked and on each tick while it is working; gh at most every GHEvery per folder and branch, or after a turn once GHGap has passed.
 type Changes struct {
 	Git     func(dir string) (branch string, added, removed, files int, ok bool)
 	PRs     func(dir, branch string) (pr *ChangePR, mine []ChangePR, err error)
@@ -28,9 +26,11 @@ type Changes struct {
 	GHGap   time.Duration
 	Now     func() time.Time
 
-	run sync.Mutex
-	mu  sync.Mutex
-	gh  map[string]ghPRs
+	run     sync.Mutex
+	mu      sync.Mutex
+	gh      map[string]ghPRs
+	pending map[string]bool
+	wake    chan struct{}
 }
 
 type ghPRs struct {
@@ -73,21 +73,78 @@ func (c *Changes) prs(dir, branch string, force bool) ghPRs {
 	return next
 }
 
-// Run refreshes every live session's changes each interval until ctx ends.
+// Kick asks Run to refresh one session's changes soon (a tool ran, a turn started or ended);
+// kicks for the same session coalesce and never block the caller.
+func (c *Changes) Kick(id string) {
+	c.mu.Lock()
+	if c.pending == nil {
+		c.pending = map[string]bool{}
+	}
+	c.pending[id] = true
+	wake := c.wake
+	c.mu.Unlock()
+	if wake != nil {
+		select {
+		case wake <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// Run reads every live session's changes once, then refreshes a session when it is kicked, and
+// each interval only for the sessions that are working (an idle or finished session's folder is not read again) until ctx ends.
 func (c *Changes) Run(ctx context.Context, sv *Server, interval time.Duration) {
+	wake := make(chan struct{}, 1)
+	c.mu.Lock()
+	c.wake = wake
+	if len(c.pending) > 0 {
+		wake <- struct{}{}
+	}
+	c.mu.Unlock()
+	for _, s := range sv.Sessions() {
+		if !s.Archived && ctx.Err() == nil {
+			sv.refreshChanges(s.ID, false)
+		}
+	}
 	t := time.NewTicker(interval)
 	defer t.Stop()
 	for {
-		for _, s := range sv.Sessions() {
-			if !s.Archived {
-				sv.refreshChanges(s.ID, false)
-			}
-		}
 		select {
 		case <-ctx.Done():
 			return
+		case <-wake:
+			c.mu.Lock()
+			ids := c.pending
+			c.pending = nil
+			c.mu.Unlock()
+			for id := range ids {
+				sv.refreshChanges(id, false)
+			}
 		case <-t.C:
+			for _, id := range sv.workingSessions() {
+				sv.refreshChanges(id, false)
+			}
 		}
+	}
+}
+
+// workingSessions are the ids of the live sessions whose turn is running.
+func (sv *Server) workingSessions() []string {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	var ids []string
+	for id, l := range sv.sessions {
+		if !l.s.Archived && (l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// kickChanges is Changes.Kick when changes are tracked.
+func (sv *Server) kickChanges(id string) {
+	if c := sv.Changes; c != nil {
+		c.Kick(id)
 	}
 }
 
