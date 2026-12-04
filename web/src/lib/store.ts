@@ -86,6 +86,9 @@ export const fold = (s: Store, e: Ev): Store => foldAll(s, [e]);
 // foldAll applies a run of events as one draft: each map, list and turn it changes is copied once
 // and then written in place, and the order is rebuilt once, so a replayed backlog costs its length,
 // not its length times the sessions. The store passed in is never changed.
+// copied counts the entries foldAll copies, so a test can check a replay stays linear without a clock.
+export const copied = { n: 0 };
+
 export function foldAll(s: Store, evs: Ev[]): Store {
   const n: Store = { ...s };
   const mine = new WeakSet<object>();
@@ -94,24 +97,36 @@ export function foldAll(s: Store, evs: Ev[]): Store {
   let idx: Map<string, number[]> | undefined;
   const own = <K extends Keyed>(k: K): NonNullable<Store[K]> => {
     let m = n[k] as object | undefined;
-    if (!m || !mine.has(m)) mine.add((m = (n as Record<string, unknown>)[k] = { ...m }));
+    if (!m || !mine.has(m)) {
+      copied.n += m ? Object.keys(m).length : 0;
+      mine.add((m = (n as Record<string, unknown>)[k] = { ...m }));
+    }
     return m as NonNullable<Store[K]>;
   };
   const list = <K extends "decisions" | "log" | "notes">(k: K): Store[K] => {
-    if (!mine.has(n[k])) mine.add(((n as Record<string, unknown>)[k] = [...n[k]]) as object);
+    if (!mine.has(n[k])) {
+      copied.n += n[k].length;
+      mine.add(((n as Record<string, unknown>)[k] = [...n[k]]) as object);
+    }
     return n[k];
   };
   const items = (id: string): Item[] => {
     const c = own("convo");
     let l = c[id];
-    if (!l || !mine.has(l)) mine.add((l = c[id] = [...(l ?? [])]));
+    if (!l || !mine.has(l)) {
+      copied.n += l?.length ?? 0;
+      mine.add((l = c[id] = [...(l ?? [])]));
+    }
     return l;
   };
   const agentTurn = (id: string): Turn => {
     const l = items(id);
     let last = l[l.length - 1];
     if (last?.kind === "agent") {
-      if (!mine.has(last)) mine.add((last = l[l.length - 1] = { ...last, parts: [...last.parts] }));
+      if (!mine.has(last)) {
+        copied.n += last.parts.length;
+        mine.add((last = l[l.length - 1] = { ...last, parts: [...last.parts] }));
+      }
       return last;
     }
     const turn: Turn = { kind: "agent", parts: [], at };
