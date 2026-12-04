@@ -129,6 +129,7 @@ type chatView struct {
 	queue        queuePanel  // /queue state
 	jobs         jobsPanel   // /tasks state
 	forge        statsPanel  // /stats state
+	plans        plansPanel  // /plans state
 	mem          memoryPanel // /memory state
 	queues       sendQueues  // messages typed during a session's turn, sent in order when it ends
 	qEdit        bool        // the input holds a queued message taken back with up
@@ -649,6 +650,8 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(clockTick(), m.loadTend())
 	case statsMsg:
 		return m.statsLoaded(msg)
+	case plansMsg, planMsg, planFileMsg:
+		return m.plansUpdate(msg)
 	case statsTickMsg:
 		if msg.seq != m.forge.seq || m.overlay != overlayStats {
 			return m, nil
@@ -1291,6 +1294,8 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.jobsBox(out, w, m.height)
 	case overlayStats:
 		out = m.statsBox(out, w, m.height)
+	case overlayPlans:
+		out = m.plansBox(out, w)
 	case overlayMemory:
 		out = m.memoryBox(out, w, m.height)
 	case overlayUsage:

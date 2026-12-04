@@ -23,10 +23,10 @@
          →  Sessions  work · every session, running first                          /sessions  
          →  Decisions  work · what waits on you                                   /decisions  
          →  Board  work · the task files by status                                    /board  477   
-         →  Stats  watch · the forge at a glance                                      /stats  
-   ┃     →  Usage  watch · tokens and cost                                            /usage  
-   ┃ A   →  Bench  watch · opens in the web UI                                        /bench  
-   ┃     →  Automations  automate · workflows and cron                          /automations  
+         →  Plans  work · each plan's spec and tasks                                  /plans  
+   ┃     →  Stats  watch · the forge at a glance                                      /stats  
+   ┃ A   →  Usage  watch · tokens and cost                                            /usage  
+   ┃     →  Bench  watch · opens in the web UI                                        /bench  
    ┃                                                                                            
-        ↑↓ move   enter run   tab next group                                    26 results    
+        ↑↓ move   enter run   tab next group                                    27 results    
    enter send   shift+enter newline   ctrl+o mode   tab agents          minimal   ctrl+k palette    
