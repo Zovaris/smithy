@@ -11,6 +11,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Highlights
 
+- `internal/auto` tests that call `Server.Cycle` directly now wait for its background notification flush (`sv.flushes`) in cleanup. The flush wrote `notify.json` under `$SMITHY_HOME` after the test returned, either into the temp home being removed or into the next test's home, which made `TestSpendCapSetting` and its neighbours fail with `TempDir RemoveAll cleanup: directory not empty`. The diagnostic that found it is removed.
 - Plans and task files in the TUI now draw markdown in the harness theme.
 
 ### Details
