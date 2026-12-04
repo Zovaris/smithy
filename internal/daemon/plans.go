@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -133,8 +134,8 @@ type demoPlan struct {
 	text map[string]string
 }
 
-// demoPlans are the demo world's task lists as plans; its "blocked" tasks become todo tasks
-// waiting on the task before them.
+// demoPlans are the demo world's task lists as plans: its "blocked" tasks become todo tasks
+// waiting on the task before them, and its done tasks get a PR.
 func demoPlans() []demoPlan {
 	now := time.Now()
 	var out []demoPlan
@@ -143,6 +144,9 @@ func demoPlans() []demoPlan {
 		for j := range ts {
 			if ts[j].Status == "blocked" && j > 0 {
 				ts[j].Status, ts[j].Blockers = "todo", []string{ts[j-1].NN}
+			}
+			if ts[j].Status == "done" {
+				ts[j].PR = fmt.Sprintf("https://github.com/acme/atlas/pull/%d", 480+i*10+j)
 			}
 		}
 		cs := planCards(ts)

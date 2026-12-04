@@ -132,7 +132,7 @@ func TestPlansDemoServesTheDemoWorld(t *testing.T) {
 		t.Fatalf("%+v %v", l, err)
 	}
 	p, err := c.Plan(context.Background(), l.Plans[0].Repo, l.Plans[0].Name)
-	if err != nil || p.Spec == "" || p.Info.Title == "" || len(p.Tasks) == 0 {
+	if err != nil || p.Spec == "" || p.Info.Title == "" || len(p.Tasks) == 0 || p.Tasks[0].PRURL == "" {
 		t.Fatalf("%+v %v", p, err)
 	}
 	f, err := c.PlanFile(context.Background(), p.Info.Repo, p.Info.Name, filepath.Base(p.Tasks[0].File))
