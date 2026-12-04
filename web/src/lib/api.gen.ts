@@ -130,6 +130,17 @@ export type KitChoice = {
   skills: string[];
 };
 
+export type Known = {
+  dir: string;
+  name: string;
+  sessions: number;
+  last?: string;
+  saved?: boolean;
+  git?: boolean;
+  parent?: string;
+  repos?: string[];
+};
+
 export type LiveError = {
   code: number;
   message: string;
@@ -293,6 +304,8 @@ export type Project = {
 export type ProjectList = {
   projects: Project[];
   default?: string;
+  known?: Known[];
+  hidden?: string[];
 };
 
 export type Ready = {
