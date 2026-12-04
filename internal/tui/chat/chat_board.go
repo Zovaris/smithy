@@ -309,6 +309,12 @@ func (m chatView) openTaskFile(c api.TaskCard) (tea.Model, tea.Cmd) {
 		m.overlay, m.infoBack = overlayInfo, overlayBoard
 		return m, nil
 	}
+	bw, _ := m.boxSize(m.width, m.height)
+	if out, ok := kit.Markdown(m.th, string(b), max(bw-8, 20)); ok {
+		m.info = infoPanel{title: c.NN + " · " + c.Title, lines: strings.Split(strings.TrimRight(out, "\n"), "\n"), scroll: true, md: true}
+		m.overlay, m.infoBack, m.pal = overlayInfo, overlayBoard, palette{}
+		return m, nil
+	}
 	lines := []string{"-> " + c.File}
 	for _, l := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
 		switch {

@@ -517,7 +517,7 @@ func TestMarkdownRendersThroughHelper(t *testing.T) {
 	m := demo(t, 160, 48)
 	m.showMarkdown("t", "# hi")
 	c := m.text.GetContent()
-	if !strings.Contains(c, "RENDERED --style ") || !strings.Contains(c, "--width 136") || strings.Contains(c, "\x1b]8") {
+	if !strings.Contains(c, "RENDERED --style ") || !strings.Contains(c, "--width 136") || !strings.Contains(c, "--theme {") || strings.Contains(c, "\x1b]8") {
 		t.Fatalf("content %q", c)
 	}
 }

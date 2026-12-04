@@ -236,6 +236,7 @@ type infoPanel struct {
 	title  string
 	lines  []string
 	scroll bool
+	md     bool          // lines are markdown smithy-md already drew; shown as they are
 	set    *panelSetting // a setting row on top, cycled with left/right; nil: none
 	urls   []string      // per line: the link it opens, copies or removes; /links only
 }
