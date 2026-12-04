@@ -452,7 +452,7 @@ func needRows(s Snapshot) []Row {
 			if st == "pr_open" && it.CI != "green" {
 				continue
 			}
-			out = append(out, Row{Cells: []string{"review", "Review PR " + ShortPR(it.PR) + ": " + or(it.Title), it.Batch + "/" + it.ID, "gh pr merge " + it.PR},
+			out = append(out, Row{Cells: []string{"review", "Review PR " + ShortPR(it.PR) + ": " + or(it.Title), it.Batch + "/" + it.ID, "smithy pr merge " + it.PR},
 				Tone: "ok", URL: webURL(it.PR), Detail: itemDetail(s, it)})
 		case "blocked":
 			out = append(out, Row{Cells: []string{"blocked", "Unblock " + it.ID + ": " + or(it.Text), it.Batch + "/" + it.ID, "smithy cards set " + it.Batch + " " + it.ID + " state=working"},

@@ -47,6 +47,22 @@ func TestDecisionsListWaitingFirst(t *testing.T) {
 	}
 }
 
+func TestReviewHintUsesTheGatedMerge(t *testing.T) {
+	s := Demo(fixedNow)
+	found := false
+	for _, r := range needRows(s) {
+		if r.Cells[0] == "review" {
+			found = true
+			if !strings.HasPrefix(r.Cells[3], "smithy pr merge ") {
+				t.Fatalf("review hint %q bypasses smithy pr merge's green gate", r.Cells[3])
+			}
+		}
+	}
+	if !found {
+		t.Fatal("demo has no review row")
+	}
+}
+
 func TestHistoryGroupsPastDays(t *testing.T) {
 	time.Local = time.UTC
 	cost := 1.25
