@@ -3,16 +3,11 @@
 // a daemon without it (404) hides the controls. One shared copy keeps every switch in step.
 import { useEffect, useState } from "preact/hooks";
 import { api } from "./auth";
+import type { Services } from "./api.gen";
 import { send } from "./client";
 
 export type TendMode = "off" | "watch" | "fix";
-export type Services = {
-  daemon: { pid: number; port: number };
-  auto: { enabled: boolean; sources: string[]; max_per_day: number; hours: string; running: number };
-  tend: { mode: TendMode; prs: number };
-  tailscale: { serving: boolean; url: string };
-  webhooks: { github: boolean; linear: boolean };
-};
+export type { Services };
 export const TEND_MODES: TendMode[] = ["off", "watch", "fix"];
 export const OFFERED = "tend.offered";
 

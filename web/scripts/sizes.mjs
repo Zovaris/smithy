@@ -78,13 +78,6 @@ async function measure(page, name) {
 try {
   for (const [w, hgt] of [[1440, 900], [390, 844]]) {
     const page = await browser.newPage({ viewport: { width: w, height: hgt }, colorScheme: "dark" });
-    // A daemon without GET /v1/services hides the auto and tend switches: answer it, so they are
-    // measured too (the daemon's own answer passes through when it has one).
-    await page.route("**/v1/services", async (r) => {
-      const got = await r.fetch().catch(() => null);
-      if (got && got.ok()) return r.fulfill({ response: got });
-      r.fulfill({ json: { daemon: { pid: 1, port: 0 }, auto: { enabled: false, sources: [], max_per_day: 5, hours: "", running: 0 }, tend: { mode: "off", prs: 0 }, tailscale: { serving: false, url: "" }, webhooks: { github: false, linear: false } } });
-    });
     const goto = async (hash, wait = "main") => {
       await page.goto(base + hash, { waitUntil: "domcontentloaded" });
       await page.locator(wait).first().waitFor({ timeout: 20000 }).catch(() => failures.push(`${hash}@${w}: never showed ${wait}`));
