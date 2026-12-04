@@ -36,6 +36,7 @@ var slashCommands = []slashCommand{
 	{"queue", "", "reorder, edit or remove this session’s queued messages"},
 	{"compact", "", "compact the open session's context"},
 	{"context", "", "current prompt use, context window and token breakdown"},
+	{"files", "", "the open session's folder, read-only: tree, tabs, ctrl+p jump, changed-file marks and diffs"},
 	{"stop", "", "stop the open session's turn"},
 	{"btw", "<question>", "a side thread about the open session: follow up in its pane; the turn goes on, answers stay out of its context"},
 	{"goal", "[text|clear]", "pin a goal on the open session: the daemon continues it until met (session.goal_max_*)"},

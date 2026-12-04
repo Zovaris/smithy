@@ -163,6 +163,7 @@ type chatView struct {
 	context       *usage.ContextReport
 	contexts      map[string]usage.ContextReport
 	contextOffset int
+	explorer      *filesState
 	btws          []*btwState
 	btwFocus      bool
 	btwSeq        int
@@ -692,6 +693,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case budgetMsg:
 		m.budget = &msg.b
 		return m, nil
+	case filesListMsg, filesMarksMsg, fileWinMsg, fileDiffMsg, filesFindMsg:
+		n, c, _ := m.filesUpdate(msg)
+		return n, c
 	case contextMsg:
 		if m.contexts == nil {
 			m.contexts = map[string]usage.ContextReport{}
@@ -1261,6 +1265,8 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.memoryBox(out, w, m.height)
 	case overlayUsage:
 		out = m.usageBox(out, w, m.height)
+	case overlayFiles:
+		out = m.filesBox(out, w, m.height)
 	case overlayContext:
 		out = m.contextBox(out, w, m.height)
 	case overlayBoard:
