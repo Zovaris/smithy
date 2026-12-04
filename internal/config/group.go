@@ -29,6 +29,7 @@ var groupPrefixes = map[string]string{
 	"warden.":             "Workflow",
 	"route.":              "Workflow",
 	"stack.":              "Workflow",
+	"ci.":                 "Workflow",
 	"board.":              "Workflow",
 	"linear.":             "Workflow",
 	"tend.":               "Tend",

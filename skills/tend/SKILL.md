@@ -28,7 +28,7 @@ compatibility: "Needs git and the smithy binary (installed once by the user with
 | Command | Does |
 |---|---|
 | `smithy pr-state <pr>` | checks, mergeable, review, unresolved threads, behind, `action` |
-| `smithy verify <repo-dir> <branch> [pr-url]` | pushed head, checks, mergeable; `draft` (exit 3) when green but a draft; `conflict` (exit 4) when it can't merge; `pending`/`red` exit 1; a URL not of that checkout exits 2 |
+| `smithy verify <repo-dir> <branch> [pr-url]` | pushed head, checks, mergeable; `draft` (exit 3) when green but a draft; `conflict` (exit 4) when it can't merge; `pending: <why>` (`pending: no checks yet` when it has none: never green) or `red` exit 1; a URL not of that checkout exits 2 |
 | `smithy wait <target>…` | `pr:<url>` (bare number: this checkout's repo), `run:<id>`, `branch:<name>`, `prs`, `issues:<label>`, `batch:<name>` |
 | `smithy wait watch[:<scopes>]` | one wait over `prs`, `issues`, `actions`, `base`, `alerts` (default `tend.watch`) |
 | `smithy commit` · `smithy names` · `smithy consult` · `smithy config` | commits, worktree path, judge call, settings |

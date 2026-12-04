@@ -11,7 +11,8 @@ inside the repo). Then repeat:
 0. A PR you or the user didn't author: `gh pr view <pr> --json author`, then read
    `git show origin/<base>:AGENTS.md` (and CLAUDE.md) before touching it.
 1. `smithy pr-state <pr>` → `{state, checks, mergeable, review, unresolved, behind, action}`;
-   `checks` is `green`, `red`, `pending` or `none`, the same words `smithy wait` and `smithy verify` use.
+   `checks` is `green`, `red`, `pending` or `none`, the same words `smithy wait` and `smithy verify` use;
+   `why` says why it isn't green. `none` (no checks yet, or only skipped ones) is never green: its action is `wait`.
 2. Do what `action` names (it is the first row below that applies; the rows say how):
    - **merged / closed** (`cleanup`) → stop this PR. Remove the worktree you created, and the branch and
      worktree the launcher names as its own (`smithy cleanup <repo> <branch> [<worktree>]`,

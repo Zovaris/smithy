@@ -123,7 +123,8 @@ smithy reaches GitHub (open, merge, verify and watch PRs, read CI runs) in one o
 The token goes only in the `Authorization` header to `api.github.com`, or to `https://<GH_HOST>/api/v3`
 when `GH_HOST` names a GitHub Enterprise host; it is never printed, logged or written to receipts.
 `smithy pr merge <pr> [--rebase|--merge|--squash]` merges through whichever mode is active, so
-skills don't need to call `gh pr merge` themselves.
+skills don't need to call `gh pr merge` themselves. It refuses a PR whose checks aren't green:
+no checks yet, only skipped ones, a required check missing or a push under 90s old.
 
 ## Webhooks
 

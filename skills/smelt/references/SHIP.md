@@ -23,7 +23,8 @@ else update the docs the change touched (`references/DOCS.md`). Then:
   A skeleton task lands as one buildable commit, so it passes too.
 - **Scan** with `smithy scan --base <base>` (a branch name resolves to `origin/<base>`) before
   anything leaves the machine: a finding is removed (and the secret rotated if it was ever pushed)
-  or marked `smithy:allow` with the user's yes. Never push past a finding.
+  or marked `smithy:allow` with the user's yes. Never push past a finding. Exit 3 means nothing was
+  scanned (no change against that base): fix the base, never read it as clean.
 - **Close, one of three.** (1) **PR**, the default, with `smithy pr create`: if `smithy pr
   template` finds one, fill every heading (N/A when one doesn't apply); otherwise what and why,
   tests added, commands run with results (paste `smithy receipt list --md`), agents run and what

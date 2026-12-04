@@ -21,7 +21,8 @@ included, and the files it adds, for secrets and private keys, git conflict mark
 code in docs exempt; a bare ======= only next to a <<<<<<< or |||||||), and binary or archive
 files, printed as warnings for a human look.
 Prints file:line, the rule and a masked match; exit 1 on any finding (warnings don't count),
-0 when clean.
+0 when clean, 3 when there was nothing to scan (no changed or new file since the base: an empty
+scan is not a clean one; check the base).
 A line that is a known false positive can carry "smithy:allow" to be skipped (only with the user's yes).`
 
 type rule struct {
@@ -277,6 +278,20 @@ func ScanMain(args []string) int {
 		fmt.Fprintf(os.Stderr, "scan: %d finding(s); fix them; smithy:allow only on a false positive the user approved\n", len(fs))
 		return 1
 	}
+	if scanned := nonEmpty(strings.Split(changed, "\x00")) + nonEmpty(news); scanned == 0 && strings.TrimSpace(diff) == "" {
+		fmt.Fprintf(os.Stderr, "scan: nothing to scan against %s: no changed or new files (not a clean result; is the base right?)\n", label)
+		return 3
+	}
 	fmt.Fprintf(os.Stderr, "scan: clean against %s\n", label)
 	return 0
+}
+
+func nonEmpty(names []string) int {
+	n := 0
+	for _, s := range names {
+		if s != "" {
+			n++
+		}
+	}
+	return n
 }

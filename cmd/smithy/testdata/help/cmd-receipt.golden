@@ -6,8 +6,11 @@ usage:
       receipt:
       claim, command, exit code, output digest, commit, dirty tree, duration,
       platform.
-      Exits with the command's exit code; 127 when the command can't start
-      (nothing recorded);
+      Exits with the command's exit code; 1 when it exited 0 but its test runner
+      said no test
+      ran (go, pytest, jest, vitest, cargo, unittest, mocha: recorded as "no
+      tests ran", never a
+      pass); 127 when the command can't start (nothing recorded);
       128+signal when it was killed by a signal, or when smithy itself was
       interrupted (then
       nothing is recorded).
