@@ -106,9 +106,19 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 
 ## Projects
 
-The project is the folder smithy was opened in, resolved to its git root. The status bar names it;
-home, `/new` and `tab` list its sessions first, then the other projects' (`a` shows every project).
-A folder with no sessions yet works as is: the home says so and lists recent sessions elsewhere.
+The project is the folder smithy was opened in, resolved to its git root. The status bar names it
+(the web sidebar too, under New session). Home, `/new` and `tab` list its sessions; the other
+projects' are folded (`a` in `tab`, or `a` then enter on home, shows every project). A folder with
+no sessions yet works as is: the home says so and lists recent sessions elsewhere.
+
+Every view says its scope in its header:
+
+- **This project, `A` for all projects:** Sessions, Board, Plans, Stats, Decisions (this project's
+  first), Memory and Automations. The web has the same switch in each page's header; one choice
+  holds for every view. Workflows and cron entries with no folder count in every project.
+- **Always this project:** `/files`, `/pr` and `/commits`.
+- **Every project, `A` narrows to this one:** Usage. Bench runs belong to no project.
+- **Settings:** the user and project tabs, as before.
 
 `/projects` (the Projects page on the web, `#/projects`) lists every project the daemon knows: the
 pinned ones (added with a folder browser), folders a TUI on this machine opened, and the folders of
