@@ -437,7 +437,7 @@ func fuzzy(p, q string) int {
 	if j < len(q) {
 		return -1
 	}
-	return score*1000 - len(p)
+	return score*1000 + 999 - min(len(p), 999)
 }
 
 func (sv *Server) findFiles(w http.ResponseWriter, r *http.Request) {

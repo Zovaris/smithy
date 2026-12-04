@@ -1,5 +1,5 @@
 .fx-dialog { width: min(1280px, 96vw); max-width: none; }
-.fx { display: grid; grid-template-columns: minmax(180px, 28%) 1fr; height: min(72vh, 900px); border: 1px solid var(--t-line); font-size: 13px; }
+.fx { display: grid; grid-template-columns: minmax(180px, 28%) 1fr; height: min(calc(100dvh - 320px), 900px); border: 1px solid var(--t-line); font-size: 13px; }
 .fx-dir { font-weight: 400; margin-left: 8px; }
 .fx-pad { padding: 12px; margin: 0; }
 .fx-tree { overflow: auto; border-right: 1px solid var(--t-line); background: var(--t-side); }
@@ -52,3 +52,6 @@
   .fx { grid-template-columns: 1fr; grid-template-rows: 35% 1fr; height: 78vh; }
   .fx-tree { border-right: 0; border-bottom: 1px solid var(--t-line); }
 }
+.fx-acts { display: flex; gap: 6px; }
+.fx-split { display: grid; grid-template-columns: 1fr 1fr; }
+.fx-split > .fx-dline { overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--t-line); }

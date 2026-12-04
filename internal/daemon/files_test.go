@@ -246,4 +246,8 @@ func TestFilesFindMatchesPaths(t *testing.T) {
 	if len(f.Paths) != 1 || f.Paths[0] != "internal/daemon/files.go" {
 		t.Fatalf("find: %+v", f.Paths)
 	}
+	getJSONAt(t, u+"/v1/sessions/"+id+"/files/find?q=", &f)
+	if len(f.Paths) != 2 || f.Paths[0] != "README.md" {
+		t.Fatalf("empty query lists every file, shortest first: %+v", f.Paths)
+	}
 }

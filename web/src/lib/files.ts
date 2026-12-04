@@ -48,6 +48,25 @@ export function missing(from: number, to: number, have: Set<number>): number[] {
   return out;
 }
 
+// split pairs a unified diff's removed and added runs side by side: [old, new] per row, "" where
+// a side has none; headers and context sit on both sides.
+export function split(lines: string[]): [string, string][] {
+  const out: [string, string][] = [];
+  let del: string[] = [], add: string[] = [];
+  const flush = () => {
+    for (let i = 0; i < Math.max(del.length, add.length); i++) out.push([del[i] ?? "", add[i] ?? ""]);
+    del = []; add = [];
+  };
+  for (const l of lines) {
+    if (/^(\+\+\+|---)/.test(l)) { flush(); out.push([l, l]); }
+    else if (l.startsWith("-")) del.push(l);
+    else if (l.startsWith("+")) add.push(l);
+    else { flush(); out.push([l, l]); }
+  }
+  flush();
+  return out;
+}
+
 // diffClass colors a unified diff line.
 export function diffClass(l: string): string {
   if (/^(\+\+\+|---|diff |index )/.test(l)) return "meta";

@@ -1,7 +1,7 @@
 import { Dialog } from "@zovaris/sephiro/dialog";
 import "@zovaris/sephiro/css/dialog.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { CHUNK, diff, diffClass, find, listDir, mark, marks as loadMarks, missing, readChunk, rows as flatten, type Entry, type Span, type Win } from "../../lib/files";
+import { CHUNK, diff, diffClass, find, listDir, mark, marks as loadMarks, missing, readChunk, rows as flatten, split, type Entry, type Span, type Win } from "../../lib/files";
 import { at, useRows } from "../../lib/virtual";
 import "./explorer.css";
 
@@ -9,7 +9,7 @@ import "./explorer.css";
 // folder; each open file is a tab that loads its lines in windows as you scroll, highlighted by
 // the daemon; changed files carry their git mark and open their diff. Nothing here writes.
 
-type Tab = { path: string; total?: number; notice?: string; chunks: Record<number, Win>; asked: Set<number>; diff?: string[]; showDiff: boolean };
+type Tab = { path: string; total?: number; notice?: string; chunks: Record<number, Win>; asked: Set<number>; diff?: string[]; showDiff: boolean; split?: boolean };
 
 const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const LINE = 20;
@@ -76,6 +76,8 @@ function Tree({ kids, open, sel, marks, onPick }: { kids: Record<string, Entry[]
 
 function Jump({ id, onOpen, onClose }: { id: string; onOpen: (p: string) => void; onClose: () => void }) {
   const [query, setQuery] = useState(""), [hits, setHits] = useState<string[]>([]), [i, setI] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { setTimeout(() => input.current?.focus()); }, []);
   useEffect(() => {
     let live = true;
     const t = setTimeout(() => find(id, query).then((p) => { if (live) { setHits(p); setI(0); } }, () => {}), 80);
@@ -89,7 +91,7 @@ function Jump({ id, onOpen, onClose }: { id: string; onOpen: (p: string) => void
   };
   return (
     <div class="fx-jump" role="dialog" aria-label="Go to file">
-      <input class="mono" autoFocus placeholder="Go to file" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} onKeyDown={key} role="combobox" aria-expanded="true" aria-controls="fx-hits" />
+      <input ref={input} class="mono" placeholder="Go to file" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} onKeyDown={key} role="combobox" aria-expanded="true" aria-controls="fx-hits" />
       <ul id="fx-hits" role="listbox">
         {hits.map((p, n) => (
           <li role="option" aria-selected={n === i} class={n === i ? "on" : ""} onMouseDown={(e) => { e.preventDefault(); onOpen(p); }}>
@@ -149,7 +151,7 @@ export default function Explorer({ id, dir, onClose }: { id: string; dir?: strin
   };
   const t = tabs[cur];
   return (
-    <Dialog open onClose={jump ? () => setJump(false) : onClose} title={<span>Files <span class="t3 mono fx-dir">{dir}</span></span>} className="fx-dialog" keys={[{ key: "⌃P", label: "go to file" }, { key: "esc", label: "close" }]}>
+    <Dialog open onClose={jump ? () => setJump(false) : onClose} title={<span>Files <span class="t3 mono fx-dir" title={dir}>{dir?.split("/").slice(-2).join("/")}</span></span>} className="fx-dialog" keys={[{ key: "⌃P", label: "go to file" }, { key: "esc", label: "close" }]}>
       <div class="fx">
         <Tree kids={kids} open={open} sel={t?.path ?? ""} marks={marks} onPick={pick} />
         <section class="fx-pane" aria-label="File">
@@ -168,7 +170,10 @@ export default function Explorer({ id, dir, onClose }: { id: string; dir?: strin
           {t && (
             <div class="fx-bar">
               <span class="mono t3 fx-path">{t.path}{t.total ? " · " + t.total.toLocaleString() + " lines" : ""}</span>
-              <button type="button" class="fx-btn" aria-pressed={t.showDiff} onClick={() => toggleDiff(t)}>{t.showDiff ? "File" : "Diff"}</button>
+              <span class="fx-acts">
+                {t.showDiff && <button type="button" class="fx-btn" aria-pressed={!!t.split} onClick={() => { t.split = !t.split; bump(); }}>{t.split ? "Unified" : "Split"}</button>}
+                <button type="button" class="fx-btn" aria-pressed={t.showDiff} onClick={() => toggleDiff(t)}>{t.showDiff ? "File" : "Diff"}</button>
+              </span>
             </div>
           )}
           {!t && <p class="t3 fx-pad">Pick a file, or press ⌃P to go to one.</p>}
@@ -176,7 +181,13 @@ export default function Explorer({ id, dir, onClose }: { id: string; dir?: strin
             <div class="fx-scroll mono fx-diff">
               {!t.diff && <p class="t3 fx-pad">Reading the diff…</p>}
               {t.diff?.length === 0 && <p class="t3 fx-pad">No changes against HEAD.</p>}
-              {t.diff?.map((l) => <div class={"fx-dline " + diffClass(l)}>{l || " "}</div>)}
+              {t.diff && !t.split && t.diff.map((l) => <div class={"fx-dline " + diffClass(l)}>{l || " "}</div>)}
+              {t.diff && t.split && split(t.diff).map(([a, b]) => (
+                <div class="fx-split">
+                  <div class={"fx-dline " + (a.startsWith("+") ? "" : diffClass(a))}>{a || " "}</div>
+                  <div class={"fx-dline " + (b.startsWith("-") ? "" : diffClass(b))}>{b || " "}</div>
+                </div>
+              ))}
             </div>
           )}
           {t && !t.showDiff && (t.notice ? <p class="fx-notice fx-pad">{t.notice}</p> : t.total === undefined ? <p class="t3 fx-pad">Reading…</p> : <Lines key={t.path} id={id} tab={t} bump={bump} />)}
