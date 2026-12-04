@@ -16,6 +16,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### New
 
+- `/files` in the TUI works with the mouse: click a folder to open it, a file to open it, a tab to switch to it and its × to close it; the wheel scrolls the tree or the file under the pointer. Tabs are drawn as raised chips so they look clickable. The keys work as before.
 - `/files` in the TUI and the web opens markdown files (README.md and the like) rendered in your theme; `m` or the rendered / source switch on the tab row shows the source.
 - `/pr` in the TUI and the web shows the open session's branch read-only, the way lazygit does: branch, base, ahead and behind, the PR's state; every changed file's diff in one scroll with review threads under their line (resolved ones folded); the files, the checks (pass, fail, pending, with their log) and the commits on the left, a commit filtering the diff to itself. Keys as in `/files`: `{ }` file, `[ ]` hunk, `/` and `n` search, `s` split. A diff line opens its file at that line in `/files`, a plan task's PR opens in `/pr` when a session works on it, and a `path:line` in the chat opens in `/files` (`o` on a focused message in the TUI, a click on inline code on the web, `/files path:line` in both). Without the GitHub CLI or a token the branch still shows, with a note saying what is missing.
 - `/files` searches every file of the folder (Ctrl+F in the TUI, Ctrl+Shift+F on the web) with the bundled ripgrep and opens a match at its line; sensitive files stay out of the results unless `files.show_sensitive` is on.
@@ -48,6 +49,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Details
 
+- TUI mouse in `/files` (`chat_files_mouse.go`): `boxOrigin` is `overBox`'s placement, which `filesBox` records with the tree width and body rows; `filesTabRow` records each tab's, ×'s and markdown switch's cells (`paneHit`); `filesClick` and `filesWheel` map clicks and the wheel through them.
 - web `/files`: a markdown tab (`isMd`) opens rendered with `Md` from its first chunk and a Source / Rendered button beside Diff; a `path:line` jump opens the source.
 - TUI `/files`: a `.md`/`.markdown` tab reads its first 2000 lines and draws them with `kit.Markdown` at the pane width off the UI loop (`fileMDMsg`); `m` toggles rendered and source, a `path:line` jump opens the source, and a longer file says only its head is rendered.
 - `tasks.MarkEmpty` replaces a section holding only blank lines, empty list or check items or label-only items (`- create:  · modify:`) with `> (empty)` (a quote, muted in both renderers); a heading followed by a deeper one and fenced code are left alone. The daemon applies it to plan file `text`/`body` and the plan `spec`; the TUI board to the task file it reads.

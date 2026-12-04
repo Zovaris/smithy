@@ -529,6 +529,8 @@ func (m chatView) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch {
+	case m.overlay == overlayFiles:
+		return m.filesClick(msg)
 	case m.overlay != overlayNone:
 		return m, nil
 	case msg.Y == head+m.rows() && m.refined() != "" && !m.working():

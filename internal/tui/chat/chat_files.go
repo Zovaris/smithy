@@ -49,6 +49,9 @@ type filesState struct {
 	ghidden  int
 	gtrunc   bool
 	gnote    string
+	gx, gy   int // where the box was drawn, for the mouse
+	tw, body int
+	tabHits  []paneHit // the tab row's clickable cells
 }
 
 // searchAPI is the whole-folder search /files offers on ctrl+f.
@@ -795,6 +798,8 @@ func (m chatView) filesBox(screen []string, w, h int) []string {
 		out = append(out, row(fill(on(t.Raised), tw, left[i])+sep+fill(on(t.Raised), pw, right[i])))
 	}
 	out = append(out, row(""), row("  "+m.filesHint(fx)))
+	fx.gx, fx.gy = boxOrigin(len(screen), len(out), bw, w)
+	fx.tw, fx.body = tw, body
 	return m.overBox(screen, out, w)
 }
 
@@ -899,30 +904,8 @@ func (m chatView) filesPane(fx *filesState, w, h int) []string {
 		out[1] = "  " + t.Fg(t.Muted).Render("pick a file on the left, or ctrl+p to jump to one")
 		return out
 	}
-	var tabs []string
-	for i, tb := range fx.tabs {
-		name := path.Base(tb.path)
-		if mk := fx.marks[tb.path]; mk != "" {
-			name += " " + t.Fg(m.markColor(mk)).Render(mk)
-		}
-		if i == fx.tab {
-			tabs = append(tabs, t.Fg(t.Strong).Bold(true).Underline(true).Render(" "+name+" "))
-		} else {
-			tabs = append(tabs, t.Fg(t.Muted).Render(" "+name+" "))
-		}
-	}
 	tb := fx.tabs[fx.tab]
-	toggle := ""
-	if isMD(tb.path) && !tb.showDiff {
-		mode := func(s string, on bool) string {
-			if on {
-				return m.chip(" "+s+" ", t.Surface, t.Accent, true)
-			}
-			return m.chip(" "+s+" ", t.Muted, t.Overlay, false)
-		}
-		toggle = mode("rendered", tb.md) + mode("source", !tb.md) + " "
-	}
-	out[0] = spread(ansi.Truncate(strings.Join(tabs, t.Fg(t.Border).Render("│")), w-ansi.StringWidth(toggle)-1, "…"), toggle, w)
+	out[0] = m.filesTabRow(fx, tb, w)
 	body := out[1:]
 	if tb.mdShown() {
 		for i := range body {

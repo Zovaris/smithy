@@ -835,6 +835,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseClickMsg:
 		return m.click(msg)
 	case tea.MouseWheelMsg:
+		if m.overlay == overlayFiles {
+			return m.filesWheel(msg)
+		}
 		switch msg.Button {
 		case tea.MouseWheelUp:
 			m.scroll(3)
