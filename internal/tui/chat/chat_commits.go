@@ -473,6 +473,10 @@ func (m chatView) commitsList(w, h int) []string {
 		return out
 	}
 	c.follow(h)
+	gw := 1
+	for _, r := range c.log[c.top:min(c.top+h, len(c.log))] {
+		gw = min(max(gw, ansi.StringWidth(r.Graph)), 24)
+	}
 	now := time.Now()
 	if m.clock != nil {
 		now = m.clock()
@@ -491,7 +495,7 @@ func (m chatView) commitsList(w, h int) []string {
 			age = ago(now.Sub(at))
 		}
 		right := t.Fg(t.Muted).Render(ansi.Truncate(r.Author, 18, "…")) + " " + t.Fg(t.Dim).Render(padW(age, 9)) + " "
-		left := " " + t.Fg(t.Accent).Render(r.Short) + " " + t.Fg(t.Muted).Render(padW(r.Graph, 6)) + " "
+		left := " " + t.Fg(t.Accent).Render(r.Short) + " " + t.Fg(t.Muted).Render(padW(ansi.Truncate(r.Graph, gw, ""), gw)) + " "
 		for _, ref := range r.Refs {
 			left += t.Fg(t.Dim).Render("(") + m.commitRef(ref) + t.Fg(t.Dim).Render(") ")
 		}
