@@ -69,9 +69,9 @@ func NewTender() *Tender {
 }
 
 // TendMode is tend.daemon from the user settings only (a repo must not turn on sessions that
-// spend the user's agent): off, watch or fix. auto.paused holds fix to watch.
+// spend the user's agent): off (the default), watch or fix. auto.paused holds fix to watch.
 func TendMode() string {
-	m, err := config.UserGet("tend.daemon", "fix")
+	m, err := config.UserGet("tend.daemon", "off")
 	if err != nil || (m != "off" && m != "watch" && m != "fix") {
 		return "watch"
 	}
