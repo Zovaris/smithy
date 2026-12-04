@@ -143,8 +143,8 @@ Autonomous mode and the repo watcher are off by default; you turn each on.
 smithy config set auto.sources github,linear
 smithy auto on         # builds labeled issues in the daemon; smithy auto off stops it
 smithy auto serve      # the same without the harness; Esc/q stops it
-smithy tend fix        # the daemon keeps your PRs green; smithy tend watch only reports, smithy tend off stops it
-smithy status          # the active services
+smithy tend fix        # the daemon fixes batch PRs; smithy tend watch only shows them, smithy tend off stops it
+smithy status          # the daemon's services, one line each
 smithy stats           # the harness on /stats: agents, decisions, activity
 ```
 
