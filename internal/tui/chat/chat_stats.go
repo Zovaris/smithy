@@ -73,7 +73,7 @@ func (m chatView) statsLoaded(msg statsMsg) (chatView, tea.Cmd) {
 		m.forge.err = msg.err.Error()
 	} else {
 		m.forge.rep = &msg.r
-		m.forge.sel = min(m.forge.sel, max(len(m.statsRows())-1, 0))
+		m.forge.sel = m.statsStep(min(m.forge.sel, max(len(m.statsRows())-1, 0)), 0)
 	}
 	seq := m.forge.seq
 	return m, tea.Tick(statsEvery, func(time.Time) tea.Msg { return statsTickMsg{seq: seq} })
@@ -108,13 +108,15 @@ func (m chatView) statsKey(msg tea.KeyPressMsg) (chatView, tea.Cmd) {
 		m.overlay = overlayNone
 		m.forge.seq++
 	case "right", "l", "tab":
-		m.forge.tab, m.forge.sel = (m.forge.tab+1)%len(stats.Names), 0
+		m.forge.tab = (m.forge.tab + 1) % len(stats.Names)
+		m.forge.sel = m.statsStep(0, 0)
 	case "left", "h", "shift+tab":
-		m.forge.tab, m.forge.sel = (m.forge.tab+len(stats.Names)-1)%len(stats.Names), 0
+		m.forge.tab = (m.forge.tab + len(stats.Names) - 1) % len(stats.Names)
+		m.forge.sel = m.statsStep(0, 0)
 	case "up", "k":
-		m.forge.sel = wrapStep(m.forge.sel, -1, max(n, 1))
+		m.forge.sel = m.statsStep(m.forge.sel, -1)
 	case "down", "j":
-		m.forge.sel = wrapStep(m.forge.sel, 1, max(n, 1))
+		m.forge.sel = m.statsStep(m.forge.sel, 1)
 	case "enter":
 		if m.forge.sel < n && len(m.statsRows()[m.forge.sel].Detail) > 0 {
 			m.forge.open = true
@@ -130,7 +132,8 @@ func (m chatView) statsKey(msg tea.KeyPressMsg) (chatView, tea.Cmd) {
 			if i < 0 {
 				i = 9
 			}
-			m.forge.tab, m.forge.sel = i, 0
+			m.forge.tab = i
+			m.forge.sel = m.statsStep(0, 0)
 		}
 	}
 	return m, nil
@@ -326,4 +329,27 @@ func (m chatView) startStats() tea.Cmd {
 		return nil
 	}
 	return m.loadStats()
+}
+
+// statsStep moves the selection d rows (0: stay), wrapping and skipping heading rows; it lands on
+// i itself when i is not a heading, else the next row that is not.
+func (m chatView) statsStep(i, d int) int {
+	rs := m.statsRows()
+	n := len(rs)
+	if n == 0 {
+		return 0
+	}
+	step := d
+	if step == 0 {
+		step = 1
+	} else {
+		i = wrapStep(i, d, n)
+	}
+	for range n {
+		if !rs[i].Head {
+			return i
+		}
+		i = wrapStep(i, step, n)
+	}
+	return i
 }

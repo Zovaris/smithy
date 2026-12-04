@@ -59,6 +59,31 @@ func TestStatsOverlayShowsEveryViewAndItsRows(t *testing.T) {
 	}
 }
 
+func TestStatsRowsSkipHeadings(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.width, m.height = 160, 44
+	m.cfg = &statsSessions{}
+	m = typeIn(m, "/stats")
+	m = cpress(m, ckey("enter"))
+	rs := m.statsRows()
+	if rs[m.forge.sel].Head {
+		t.Fatalf("selection starts on heading %q", rs[m.forge.sel].Cells)
+	}
+	for range len(rs) + 2 {
+		m = cpress(m, ckey("down"))
+		if rs[m.forge.sel].Head {
+			t.Fatalf("down landed on heading %q", rs[m.forge.sel].Cells)
+		}
+	}
+	for range len(rs) + 2 {
+		m = cpress(m, ckey("up"))
+		if rs[m.forge.sel].Head {
+			t.Fatalf("up landed on heading %q", rs[m.forge.sel].Cells)
+		}
+	}
+}
+
 func TestStatsFlagOpensTheOverlay(t *testing.T) {
 	t.Parallel()
 	a, err := parseChatArgs([]string{"--stats"})
