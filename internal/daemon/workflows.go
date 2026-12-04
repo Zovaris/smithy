@@ -88,7 +88,14 @@ func (sv *Server) listWorkflows(w http.ResponseWriter, r *http.Request) {
 	if !sv.workflowsOn(w) {
 		return
 	}
+	sc, ok := sv.scoped(w, r)
+	if !ok {
+		return
+	}
 	l, _ := sv.Workflows.Store.List()
+	if sc != nil {
+		l = sc.workflows(l)
+	}
 	out := WorkflowList{Workflows: l, Running: []string{}}
 	if out.Workflows == nil {
 		out.Workflows = []workflow.Info{}
@@ -259,7 +266,14 @@ func (sv *Server) listSchedules(w http.ResponseWriter, r *http.Request) {
 	if !sv.workflowsOn(w) {
 		return
 	}
+	sc, ok := sv.scoped(w, r)
+	if !ok {
+		return
+	}
 	l, _ := sv.Workflows.Store.Schedules()
+	if sc != nil {
+		l = sc.schedules(l)
+	}
 	if l == nil {
 		l = []workflow.SchedInfo{}
 	}

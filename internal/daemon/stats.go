@@ -9,7 +9,11 @@ import (
 
 // forgeStats is GET /v1/stats: the views of the forge read from local files, with the questions
 // this daemon holds as the first rows of Decisions.
-func (sv *Server) forgeStats(w http.ResponseWriter, _ *http.Request) {
+func (sv *Server) forgeStats(w http.ResponseWriter, r *http.Request) {
+	sc, ok := sv.scoped(w, r)
+	if !ok {
+		return
+	}
 	now := time.Now()
 	var s stats.Snapshot
 	if sv.StatsDemo {
@@ -19,6 +23,9 @@ func (sv *Server) forgeStats(w http.ResponseWriter, _ *http.Request) {
 	}
 	for _, d := range sv.Pending() {
 		s.Waiting = append(s.Waiting, stats.Waiting{ID: d.ID, Question: d.Question, Session: d.Session, Options: d.Options, Asked: d.Asked})
+	}
+	if sc != nil {
+		s = sc.snapshot(s)
 	}
 	writeJSON(w, 200, stats.Build(stats.Sanitize(s)))
 }
