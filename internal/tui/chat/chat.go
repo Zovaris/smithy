@@ -125,6 +125,7 @@ type chatView struct {
 	mcp          mcpPanel
 	queue        queuePanel  // /queue state
 	jobs         jobsPanel   // /tasks state
+	forge        statsPanel  // /stats state
 	mem          memoryPanel // /memory state
 	queues       sendQueues  // messages typed during a session's turn, sent in order when it ends
 	qEdit        bool        // the input holds a queued message taken back with up
@@ -290,6 +291,7 @@ type chatArgs struct {
 	server     string
 	standalone bool
 	welcome    bool
+	stats      bool   // open on /stats (smithy stats)
 	open       string // a session to open once connected (after /connect)
 }
 
@@ -300,6 +302,8 @@ func parseChatArgs(args []string) (chatArgs, error) {
 		switch {
 		case x == "--welcome":
 			a.welcome = true
+		case x == "--stats":
+			a.stats = true
 		case x == "--standalone":
 			a.standalone = true
 		case x == "--server":
@@ -508,6 +512,9 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	if a.welcome {
 		m.welcome = welcomeSplash
 	}
+	if a.stats {
+		m.overlay = overlayStats
+	}
 	m.hold(notes, st.LastSeq)
 	m.setPending(st.Pending)
 	m.offerAsk()
@@ -562,7 +569,7 @@ func (m *chatView) release() {
 }
 
 func (m chatView) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend())
+	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend(), m.startStats())
 }
 
 func (m chatView) wait() tea.Cmd {
@@ -625,6 +632,13 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case clockMsg:
 		return m, tea.Batch(clockTick(), m.loadTend())
+	case statsMsg:
+		return m.statsLoaded(msg)
+	case statsTickMsg:
+		if msg.seq != m.forge.seq || m.overlay != overlayStats {
+			return m, nil
+		}
+		return m, m.loadStats()
 	case jobsMsg:
 		return m.jobsLoaded(msg)
 	case jobsTickMsg:
@@ -1257,6 +1271,8 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.queueBox(out, w, m.height)
 	case overlayJobs:
 		out = m.jobsBox(out, w, m.height)
+	case overlayStats:
+		out = m.statsBox(out, w, m.height)
 	case overlayMemory:
 		out = m.memoryBox(out, w, m.height)
 	case overlayUsage:

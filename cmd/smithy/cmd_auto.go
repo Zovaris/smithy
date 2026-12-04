@@ -4,7 +4,7 @@ import (
 	"github.com/Zovaris/smithy/internal/auto"
 	"github.com/Zovaris/smithy/internal/linear"
 	"github.com/Zovaris/smithy/internal/tui/kit"
-	"github.com/Zovaris/smithy/internal/tui/stats"
+	"github.com/Zovaris/smithy/internal/tui/serveview"
 )
 
 func registerAuto() {
@@ -22,7 +22,7 @@ var serveMain = auto.ServeMain
 func autoMain(args []string) int {
 	if len(args) > 0 && args[0] == "serve" {
 		kit.Version = version
-		return serveMain(args[1:], stats.RunServeView)
+		return serveMain(args[1:], serveview.RunServeView)
 	}
 	return auto.Main(args)
 }

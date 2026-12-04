@@ -1,0 +1,803 @@
+package stats
+
+import (
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/Zovaris/smithy/internal/events"
+	"github.com/Zovaris/smithy/internal/layout"
+	"github.com/Zovaris/smithy/internal/text"
+	"github.com/Zovaris/smithy/internal/usage"
+)
+
+// Report is what GET /v1/stats returns: every view, already shaped into tables, so the TUI and
+// the web render the same rows.
+type Report struct {
+	At     time.Time `json:"at"`
+	Repo   string    `json:"repo"`
+	Watch  string    `json:"watch"` // watching, paused, stale or not running
+	Demo   bool      `json:"demo,omitempty"`
+	Views  []View    `json:"views"`
+	Errors []string  `json:"errors,omitempty"`
+}
+
+// View is one stats view: a name, what it holds, and a table.
+type View struct {
+	Name    string   `json:"name"`
+	Meaning string   `json:"meaning"`
+	Cols    []string `json:"cols"`
+	Rows    []Row    `json:"rows"`
+}
+
+// Row is one table line. Tone colors it (ok, warn, err, accent, muted, or "" for plain text);
+// Head marks a section heading row; Detail is what opening the row shows.
+type Row struct {
+	Cells  []string    `json:"cells"`
+	Tone   string      `json:"tone,omitempty"`
+	Head   bool        `json:"head,omitempty"`
+	URL    string      `json:"url,omitempty"`
+	Detail [][2]string `json:"detail,omitempty"`
+}
+
+// Names are the views in order.
+var Names = []string{"Overview", "Agents", "Incoming", "Decisions", "Done", "Activity", "Worktrees", "Plans", "System", "History"}
+
+var meanings = map[string]string{
+	"Overview":  "The forge at a glance: the watcher, the daily cap, workers by stage, CI health, lead time and spend.",
+	"Agents":    "Every worker: issue, title, repo, branch, model, stage, CI, PR, heartbeat, age and cost.",
+	"Incoming":  "Issues waiting to start, and the ones recently skipped and why.",
+	"Decisions": "What waits on you: questions, decisions agents took alone, PRs ready for review, blocked work.",
+	"Done":      "Finished work: issue, title, PR, result, how long it took, cost and when.",
+	"Activity":  "Every event of the last 7 days, newest first.",
+	"Worktrees": "Every smithy worktree on disk: branch, item, age, dirty, ahead/behind, orphaned.",
+	"Plans":     "Task lists and their progress. Plans get their own view in a later release.",
+	"System":    "Versions, paths, keys, notifications and the account pool.",
+	"History":   "Past days' finished work from the last 30 days of events, by day.",
+}
+
+// Build shapes a snapshot into the report.
+func Build(s Snapshot) Report {
+	r := Report{At: s.At, Repo: s.Repo, Watch: watchWord(s.Watcher), Demo: s.Demo, Errors: s.Errors}
+	for _, n := range Names {
+		v := View{Name: n, Meaning: meanings[n]}
+		switch n {
+		case "Overview":
+			v.Cols, v.Rows = []string{"", ""}, overviewRows(s)
+		case "Agents":
+			v.Cols, v.Rows = []string{"issue", "title", "repo", "branch", "model", "stage", "CI", "PR", "beat", "age", "cost"}, agentRows(s)
+		case "Incoming":
+			v.Cols, v.Rows = []string{"issue", "title", "source", "model", "speed", "queued"}, incomingRows(s)
+		case "Decisions":
+			v.Cols, v.Rows = []string{"", "what", "where", "how"}, needRows(s)
+		case "Done":
+			v.Cols, v.Rows = []string{"issue", "title", "PR", "result", "took", "cost", "when"}, doneRows(s)
+		case "Activity":
+			v.Cols, v.Rows = []string{"when", "kind", "what", "where"}, activityRows(s)
+		case "Worktrees":
+			v.Cols, v.Rows = []string{"path", "branch", "item", "age", "dirty", "ahead/behind", "state"}, worktreeRows(s)
+		case "Plans":
+			v.Cols, v.Rows = []string{"plan", "done", "doing", "todo", "blocked"}, planRows(s)
+		case "System":
+			v.Cols, v.Rows = []string{"", ""}, systemRows(s)
+		case "History":
+			v.Cols, v.Rows = []string{"issue", "title", "PR", "outcome", "cost", "at"}, historyRows(s)
+		}
+		r.Views = append(r.Views, v)
+	}
+	return r
+}
+
+func watchWord(w Watcher) string {
+	switch {
+	case w.Paused:
+		return "paused"
+	case w.Alive:
+		return "watching"
+	case w.Polled:
+		return "stale"
+	}
+	return "not running"
+}
+
+// Counts is the workers by card stage: working, waiting, stuck, ready and CI running.
+func Counts(s Snapshot) (working, waiting, stuck, ready, ciRunning int) {
+	for _, b := range s.Batches {
+		for _, it := range b.Items {
+			switch it.Stage {
+			case "working", "starting":
+				working++
+			case "waiting":
+				waiting++
+			case "stuck", "decide":
+				stuck++
+			case "verify":
+				switch it.CI {
+				case "pending", "running", "queued", "in_progress":
+					ciRunning++
+				case "red", "fail", "failure":
+				default:
+					ready++
+				}
+			}
+		}
+	}
+	return
+}
+
+func kv(k, v, tone string) Row { return Row{Cells: []string{k, v}, Tone: tone} }
+
+func head(s string) Row { return Row{Cells: []string{s, ""}, Head: true} }
+
+func overviewRows(s Snapshot) []Row {
+	w := s.Watcher
+	tone := map[string]string{"watching": "ok", "paused": "warn", "stale": "warn"}[watchWord(w)]
+	poll := "never"
+	if w.Polled {
+		poll = text.Ago(s.At.Sub(w.LastPoll))
+	}
+	hours := "any time"
+	if w.Hours != "" {
+		hours = w.Hours
+	}
+	capTone := ""
+	if w.Cap > 0 && w.Today >= w.Cap {
+		capTone = "warn"
+	}
+	out := []Row{head("Watcher"),
+		kv("state", watchWord(w), tone),
+		kv("sources", or(strings.Join(w.Sources, ", ")), ""),
+		kv("last poll", poll, "muted"),
+		kv("hours", hours, "muted"),
+		kv("launched today", fmt.Sprintf("%d / %d", w.Today, w.Cap), capTone)}
+	if w.Spend != nil {
+		sp := w.Spend[len(w.Spend)-1]
+		v := usage.Cost(&sp)
+		if w.SpendCap != nil {
+			v += " / " + usage.Cost(w.SpendCap)
+		}
+		out = append(out, kv("spend today", v, ""))
+	}
+	launched, done := throughput(s.Events, s.At)
+	working, waiting, stuck, ready, ci := Counts(s)
+	out = append(out, head("Workers"),
+		kv("working", fmt.Sprint(working), "accent"),
+		kv("waiting", fmt.Sprint(waiting), ""),
+		kv("stuck", fmt.Sprint(stuck), map[bool]string{true: "err"}[stuck > 0]),
+		kv("ready", fmt.Sprint(ready), map[bool]string{true: "ok"}[ready > 0]),
+		kv("CI running", fmt.Sprint(ci), ""),
+		kv("launched, last 24 h", fmt.Sprint(sum(launched)), ""),
+		kv("done, last 24 h", fmt.Sprint(sum(done)), ""))
+	out = append(out, head("CI"))
+	runs := ciRuns(s.Events, 20)
+	if len(runs) == 0 {
+		out = append(out, kv("runs", "no CI results yet", "muted"))
+	} else {
+		green := 0
+		var took []time.Duration
+		for _, r := range runs {
+			if r.green {
+				green++
+			}
+			if r.took > 0 {
+				took = append(took, r.took)
+			}
+		}
+		rate := green * 100 / len(runs)
+		t := "ok"
+		if rate < 80 {
+			t = "warn"
+		}
+		if rate < 50 {
+			t = "err"
+		}
+		out = append(out, kv("green", fmt.Sprintf("%d%% of the last %d runs", rate, len(runs)), t),
+			kv("CI time", fmt.Sprintf("median %s, p90 %s", Dur(percentile(took, 0.5)), Dur(percentile(took, 0.9))), ""))
+	}
+	toReady, toMerge := leadTimes(s.Events)
+	lead := func(ds []time.Duration) string {
+		if len(ds) == 0 {
+			return "no data yet"
+		}
+		return fmt.Sprintf("median %s, slowest 10%% %s, %d items", Dur(percentile(ds, 0.5)), Dur(percentile(ds, 0.9)), len(ds))
+	}
+	out = append(out, head("Lead time, last 7 days"), kv("issue → PR ready", lead(toReady), ""), kv("PR ready → merged", lead(toMerge), ""))
+	n := len(needRows(s))
+	out = append(out, head("Needs you"))
+	if n == 0 {
+		out = append(out, kv("waiting", "nothing needs you", "ok"))
+	} else {
+		out = append(out, kv("waiting", text.Plural(n, "item waits", "items wait")+" for you, in Decisions", "warn"))
+	}
+	return out
+}
+
+func sum(l []int) int {
+	n := 0
+	for _, v := range l {
+		n += v
+	}
+	return n
+}
+
+func items(s Snapshot) []Item {
+	var out []Item
+	for _, b := range s.Batches {
+		out = append(out, b.Items...)
+	}
+	return out
+}
+
+func beatAge(s Snapshot, it Item) (time.Duration, bool) {
+	b := it.LastBeat
+	if b == "" && it.Updated != nil {
+		b = *it.Updated
+	}
+	if tm, err := time.Parse(time.RFC3339, b); err == nil {
+		return s.At.Sub(tm), true
+	}
+	return 1 << 62, false
+}
+
+// stageOf is the stage a worker shows: queued, building, checking, pr_open, ready, blocked, merged.
+func stageOf(it Item) string {
+	switch {
+	case it.Stage == "queued" || it.Stage == "held" || it.Stage == "starting":
+		return "queued"
+	case it.Stage == "stuck" || it.Stage == "decide":
+		return "blocked"
+	case it.Stage == "merged" || it.Stage == "reported" || it.Stage == "dropped":
+		return "merged"
+	case it.State == "ready":
+		return "ready"
+	case it.State == "pr_open":
+		return "pr_open"
+	case strings.Contains(it.Phase, "check") || strings.Contains(it.Phase, "verify") || strings.Contains(it.Phase, "test"):
+		return "checking"
+	}
+	return "building"
+}
+
+var stageOrder = []string{"blocked", "ready", "pr_open", "checking", "building", "queued", "merged"}
+
+func stageTone(st string) string {
+	switch st {
+	case "ready", "merged":
+		return "ok"
+	case "pr_open", "checking", "building":
+		return "accent"
+	case "blocked":
+		return "err"
+	}
+	return "muted"
+}
+
+func ciWord(s string) string {
+	switch s {
+	case "green", "pass", "success":
+		return "green"
+	case "red", "fail", "failure":
+		return "red"
+	case "pending", "running", "queued", "in_progress":
+		return "running"
+	}
+	return "-"
+}
+
+func timeline(s Snapshot, it Item) [][2]string {
+	var out [][2]string
+	for _, e := range s.Events {
+		if e.Batch == it.Batch && e.Item == it.ID || (e.Kind == "queued" && it.Source != "" && e.ID == it.Source) {
+			what := e.Kind
+			if e.Detail != "" && e.Kind != "queued" && e.Kind != "launched" {
+				what += " " + e.Detail
+			}
+			out = append(out, [2]string{e.T.Local().Format("15:04"), what})
+		}
+	}
+	return out
+}
+
+func itemDetail(s Snapshot, it Item) [][2]string {
+	beat := "-"
+	if d, ok := beatAge(s, it); ok {
+		beat = text.Ago(d)
+	}
+	d := [][2]string{{"batch", it.Batch}, {"item", it.ID}, {"title", or(it.Title)}, {"issue", or(it.Source)}, {"repo", or(it.Repo)},
+		{"branch", or(it.Branch)}, {"worktree", or(it.Worktree)}, {"stage", stageOf(it)}, {"state", it.State},
+		{"phase", it.Phase}, {"model", it.Model}, {"speed", or(it.Speed)}, {"ci", it.CI}, {"pr", it.PR},
+		{"last beat", beat}, {"note", or(it.Text)}, {"usage", usageOf(it.Usage)}}
+	for i, e := range timeline(s, it) {
+		k := ""
+		if i == 0 {
+			k = "timeline"
+		}
+		d = append(d, [2]string{k, e[0] + "  " + e[1]})
+	}
+	lines := it.LogTail
+	if it.Log != "" && !s.Demo {
+		lines = tail(it.Log, 15)
+	}
+	for i, l := range lines {
+		k := ""
+		if i == 0 {
+			k = "log"
+		}
+		d = append(d, [2]string{k, l})
+	}
+	return d
+}
+
+func agentRows(s Snapshot) []Row {
+	its := items(s)
+	sort.SliceStable(its, func(i, j int) bool {
+		return indexOf(stageOrder, stageOf(its[i])) < indexOf(stageOrder, stageOf(its[j]))
+	})
+	var out []Row
+	if sv := s.Watcher.Serve; sv.SessionOn && sv.SessionPID > 0 {
+		elapsed := "-"
+		if !sv.SessionAt.IsZero() {
+			elapsed = Dur(s.At.Sub(sv.SessionAt))
+		}
+		out = append(out, Row{Cells: []string{"serve", fmt.Sprintf("orchestrator · %s · pid %d", or(sv.Agent), sv.SessionPID), "-", "-", "-", "orchestrator", "-", "-", "-", elapsed, "-"},
+			Tone: "accent", Detail: [][2]string{{"kind", "orchestrator"}, {"agent", or(sv.Agent)}, {"pid", fmt.Sprint(sv.SessionPID)}, {"elapsed", elapsed},
+				{"task dir", or(layout.Tilde(sv.SessionDir))}, {"session log", or(layout.Tilde(sv.SessionLog))}}})
+	}
+	for _, it := range its {
+		st := stageOf(it)
+		issue := it.Source
+		if issue == "" || strings.Contains(issue, "/") {
+			issue = it.ID
+		}
+		branch := it.Branch
+		if i := strings.LastIndex(branch, "/"); i >= 0 {
+			branch = branch[i+1:]
+		}
+		beat := "-"
+		if d, ok := beatAge(s, it); ok {
+			beat = text.Ago(d)
+		}
+		out = append(out, Row{Cells: []string{issue, or(it.Title), or(it.Repo), or(branch), it.Model, st, ciWord(it.CI), ShortPR(it.PR), beat, it.Age, costOf(it.Usage)},
+			Tone: stageTone(st), URL: webURL(it.PR), Detail: itemDetail(s, it)})
+	}
+	return out
+}
+
+func indexOf(l []string, s string) int {
+	for i, x := range l {
+		if x == s {
+			return i
+		}
+	}
+	return len(l)
+}
+
+func incomingRows(s Snapshot) []Row {
+	var out []Row
+	for _, q := range s.Queue {
+		out = append(out, Row{Cells: []string{q.ID, q.Title, q.Source, or(q.Model), or(q.Speed), text.Ago(s.At.Sub(q.QueuedAt))}, URL: webURL(q.URL),
+			Detail: [][2]string{{"source", q.Source}, {"issue", q.ID}, {"title", q.Title}, {"queued", q.QueuedAt.Local().Format("2006-01-02 15:04")}, {"url", q.URL}, {"text", q.Body}}})
+	}
+	skipped := false
+	for i := len(s.Events) - 1; i >= 0 && len(out) < 60; i-- {
+		e := s.Events[i]
+		if e.Kind != "skipped" {
+			continue
+		}
+		if !skipped {
+			out = append(out, Row{Cells: []string{"Skipped", "", "", "", "", ""}, Head: true})
+			skipped = true
+		}
+		reason, title, _ := strings.Cut(e.Detail, ": ")
+		out = append(out, Row{Cells: []string{e.ID, title, e.Source, "-", "-", text.Ago(s.At.Sub(e.T))}, Tone: "muted",
+			Detail: [][2]string{{"issue", e.Source + " " + e.ID}, {"title", title}, {"why", reason}, {"seen", e.T.Local().Format("2006-01-02 15:04")}}})
+	}
+	return out
+}
+
+func needRows(s Snapshot) []Row {
+	var out []Row
+	for _, d := range s.Waiting {
+		from := "a workflow or warden"
+		if d.Session != "" {
+			from = "session " + d.Session
+		}
+		det := [][2]string{{"question", d.Question}, {"from", from}}
+		if len(d.Options) > 0 {
+			det = append(det, [2]string{"options", strings.Join(d.Options, " · ")})
+		}
+		out = append(out, Row{Cells: []string{"answer", "Answer: " + d.Question, from, "answer it in its session"}, Tone: "warn", Detail: det})
+	}
+	for n, d := range s.Decisions {
+		f := strings.Split(d, " · ")
+		q, by, why, ref, rejected := d, "self", "", "", ""
+		for j, v := range f {
+			switch {
+			case j == 1:
+				by = strings.TrimPrefix(v, "by ")
+			case j == 2:
+				q = v
+			case strings.HasPrefix(v, "why: "):
+				why = strings.TrimPrefix(v, "why: ")
+			case strings.HasPrefix(v, "ref: "):
+				ref = strings.TrimPrefix(v, "ref: ")
+			case strings.HasPrefix(v, "rejected: "):
+				rejected = strings.TrimPrefix(v, "rejected: ")
+			case j == 3:
+				why = v
+			}
+		}
+		question, choice, _ := strings.Cut(q, " → ")
+		chip, tone, what := "decide", "warn", "Keep this decision? "+q
+		if rejected != "" {
+			chip, tone, what = "rejected", "err", "Rejected, waiting for the agent: "+q
+		}
+		det := [][2]string{{"question", question}, {"decided", or(choice)}, {"by", by}, {"why", or(why)}}
+		if ref != "" {
+			det = append(det, [2]string{"ref", ref})
+		}
+		if rejected != "" {
+			det = append(det, [2]string{"you said", rejected})
+		}
+		out = append(out, Row{Cells: []string{chip, what, "decided by " + by, fmt.Sprintf("smithy decisions confirm %d", n+1)}, Tone: tone, URL: webURL(ref), Detail: det})
+	}
+	for _, it := range items(s) {
+		switch st := stageOf(it); st {
+		case "ready", "pr_open":
+			if st == "pr_open" && it.CI != "green" {
+				continue
+			}
+			out = append(out, Row{Cells: []string{"review", "Review PR " + ShortPR(it.PR) + ": " + or(it.Title), it.Batch + "/" + it.ID, "gh pr merge " + it.PR},
+				Tone: "ok", URL: webURL(it.PR), Detail: itemDetail(s, it)})
+		case "blocked":
+			out = append(out, Row{Cells: []string{"blocked", "Unblock " + it.ID + ": " + or(it.Text), it.Batch + "/" + it.ID, "smithy cards set " + it.Batch + " " + it.ID + " state=working"},
+				Tone: "err", URL: webURL(it.PR), Detail: itemDetail(s, it)})
+		}
+	}
+	return out
+}
+
+func activityRows(s Snapshot) []Row {
+	es := s.Events
+	if len(es) == 0 {
+		for i := len(s.Activity) - 1; i >= 0; i-- {
+			a := s.Activity[i]
+			es = append(es, events.Event{T: a.At, Kind: a.Kind, Detail: a.Text, PR: a.URL})
+		}
+	}
+	var out []Row
+	for i := len(es) - 1; i >= 0 && len(out) < 500; i-- {
+		e := es[i]
+		what := e.Detail
+		switch e.Kind {
+		case "queued", "launched", "skipped", "report":
+			what = strings.TrimSpace(e.ID + " " + e.Detail)
+		case "stage", "ci", "merged":
+			what = e.Item + " " + e.Detail
+			if e.PR != "" {
+				what += " " + ShortPR(e.PR)
+			}
+		}
+		where := e.Source
+		if e.Batch != "" {
+			where = e.Batch
+		}
+		out = append(out, Row{Cells: []string{text.Ago(s.At.Sub(e.T)), e.Kind, what, where}, Tone: kindTone(e.Kind, e.Detail), URL: webURL(e.PR),
+			Detail: [][2]string{{"time", e.T.Local().Format("2006-01-02 15:04:05")}, {"kind", e.Kind}, {"what", what}, {"source", or(e.Source)},
+				{"issue", or(e.ID)}, {"batch", or(e.Batch)}, {"item", or(e.Item)}, {"pr", or(e.PR)}}})
+	}
+	return out
+}
+
+func kindTone(k, detail string) string {
+	switch k {
+	case "poll", "skipped":
+		return "muted"
+	case "queued", "launched":
+		return "accent"
+	case "ci":
+		return map[string]string{"green": "ok", "red": "err", "running": "accent"}[ciWord(detail)]
+	case "merged", "report":
+		return "ok"
+	case "stage":
+		switch detail {
+		case "needs_decision":
+			return "warn"
+		case "blocked", "failed":
+			return "err"
+		}
+		return "accent"
+	}
+	return ""
+}
+
+func worktreeRows(s Snapshot) []Row {
+	var out []Row
+	for _, w := range s.Worktrees {
+		dirty, state, tone := "clean", "live", ""
+		if w.Dirty {
+			dirty, tone = "dirty", "warn"
+		}
+		if w.Orphan {
+			state, tone = "orphaned", "warn"
+		}
+		age := "-"
+		if w.Age > 0 {
+			age = text.Ago(w.Age)
+		}
+		d := [][2]string{{"path", w.Path}, {"remove", "git worktree remove " + w.Path}}
+		for i, l := range w.Status {
+			k := ""
+			if i == 0 {
+				k = "git status"
+			}
+			d = append(d, [2]string{k, l})
+		}
+		out = append(out, Row{Cells: []string{layout.Tilde(w.Path), or(w.Branch), or(w.Item), age, dirty, fmt.Sprintf("%d↑ %d↓", w.Ahead, w.Behind), state}, Tone: tone, Detail: d})
+	}
+	return out
+}
+
+func planRows(s Snapshot) []Row {
+	var out []Row
+	for _, tl := range s.Tasks {
+		tone := ""
+		if tl.Counts["doing"] > 0 {
+			tone = "warn"
+		} else if tl.Total > 0 && tl.Counts["done"] == tl.Total {
+			tone = "ok"
+		}
+		d := [][2]string{{"dir", tl.Dir}}
+		for _, st := range statuses(tl.Counts) {
+			d = append(d, [2]string{st, fmt.Sprint(tl.Counts[st])})
+		}
+		out = append(out, Row{Cells: []string{filepath.Base(tl.Dir), fmt.Sprintf("%d/%d", tl.Counts["done"], tl.Total),
+			fmt.Sprint(tl.Counts["doing"]), fmt.Sprint(tl.Counts["todo"]), fmt.Sprint(tl.Counts["blocked"])}, Tone: tone, Detail: d})
+	}
+	return out
+}
+
+func systemRows(s Snapshot) []Row {
+	sy := s.System
+	out := []Row{head("Versions"), kv("binary", or(sy.Binary), ""), kv("skills", or(sy.Skills), map[bool]string{true: "err"}[sy.Skills != "-" && sy.Skills != sy.Binary]),
+		head("Serve")}
+	sv := s.Watcher.Serve
+	state := or(sv.State)
+	out = append(out, kv("state", state, map[string]string{"running": "ok", "stale": "warn"}[sv.State]))
+	if sv.SessionLog != "" {
+		out = append(out, kv("session log", layout.Tilde(sv.SessionLog), "muted"))
+	}
+	out = append(out, head("Paths"), kv("home", or(sy.Home), ""), kv("events", or(sy.Events), ""), head("Keys"))
+	if len(sy.Auth) == 0 {
+		out = append(out, kv("keys", "none stored", "muted"))
+	}
+	for _, a := range sy.Auth {
+		k, v, _ := strings.Cut(a, " ")
+		out = append(out, kv(k, v, ""))
+	}
+	out = append(out, head("Notify"))
+	for _, l := range sy.Notify {
+		k, v, _ := strings.Cut(strings.TrimSpace(l), " ")
+		out = append(out, kv(k, strings.TrimSpace(v), ""))
+	}
+	if len(sy.Pool) > 0 {
+		out = append(out, head("Pool"))
+	}
+	for _, p := range sy.Pool {
+		tone := map[string]string{"ok": "ok", "limited": "warn"}[p.Status]
+		out = append(out, kv(text.Clean(p.Name), fmt.Sprintf("%s · %s · resets %s · %d runs · %s", p.Harness, p.Status, p.Resets, p.Runs, usage.Cost(p.Cost)), tone))
+	}
+	if len(sy.Err) > 0 {
+		out = append(out, head("Errors"))
+		for _, e := range sy.Err {
+			out = append(out, kv("error", e, "err"))
+		}
+	}
+	return out
+}
+
+// job is one finished run: what started it, how it ended, its PR and its reported usage.
+type job struct {
+	issue, title, pr, result, batch, item string
+	start, end                            time.Time
+	use                                   *usage.Usage
+}
+
+// doneJobs is the finished runs in es, newest first; with cards, finished cards es lacks too.
+func doneJobs(s Snapshot, es []events.Event, cards bool) []*job {
+	used := map[string]*usage.Usage{}
+	titles := map[string]string{}
+	issues := map[string]string{}
+	starts := map[string]time.Time{}
+	jobs := map[string]*job{}
+	var order []string
+	for _, e := range es {
+		k := e.Batch + "/" + e.Item
+		if e.Kind == "usage" && e.Usage != nil && e.Item != "" {
+			sum := *e.Usage
+			if u := used[k]; u != nil {
+				sum = u.Add(sum)
+			}
+			used[k] = &sum
+		}
+		switch {
+		case e.Kind == "queued":
+			titles[e.Source+":"+e.ID] = e.Detail
+		case e.Kind == "launched":
+			starts[k] = e.T
+			issues[k] = e.ID
+			if tt := titles[e.Source+":"+e.ID]; tt != "" {
+				titles[k] = tt
+			} else if e.Detail != "" {
+				titles[k] = e.Detail
+			}
+		case e.Kind == "merged" || e.Kind == "outcome" || (e.Kind == "stage" && (e.Detail == "ready" || e.Detail == "blocked" || e.Detail == "dropped" || e.Detail == "failed")):
+			res := map[string]string{"merged": "merged", "ready": "ready", "blocked": "blocked", "failed": "blocked", "dropped": "closed"}[e.Detail]
+			switch e.Kind {
+			case "merged":
+				res = "merged"
+			case "outcome":
+				res = strings.ReplaceAll(e.Detail, "_", " ")
+			}
+			j, ok := jobs[k]
+			if !ok {
+				j = &job{batch: e.Batch, item: e.Item}
+				jobs[k] = j
+				order = append(order, k)
+			}
+			j.result, j.end = res, e.T
+			if e.PR != "" {
+				j.pr = e.PR
+			}
+		}
+	}
+	if cards {
+		for _, it := range items(s) {
+			k := it.Batch + "/" + it.ID
+			res := map[string]string{"merged": "merged", "reported": "merged", "dropped": "closed"}[it.Stage]
+			if _, ok := jobs[k]; ok || res == "" || it.Updated == nil {
+				continue
+			}
+			end, _ := time.Parse(time.RFC3339, *it.Updated)
+			jobs[k] = &job{batch: it.Batch, item: it.ID, result: res, end: end, pr: it.PR}
+			order = append(order, k)
+		}
+	}
+	var js []*job
+	for _, k := range order {
+		j := jobs[k]
+		j.issue, j.title, j.start, j.use = issues[k], titles[k], starts[k], used[k]
+		for _, it := range items(s) {
+			if it.Batch == j.batch && it.ID == j.item && j.title == "" {
+				j.title = it.Title
+			}
+			if it.Batch == j.batch && it.ID == j.item && j.use == nil {
+				j.use = it.Usage
+			}
+		}
+		js = append(js, j)
+	}
+	sort.SliceStable(js, func(a, b int) bool { return js[a].end.After(js[b].end) })
+	return js
+}
+
+func resultTone(r string) string {
+	return map[string]string{"merged": "ok", "ready": "accent", "closed": "muted", "blocked": "err", "changes requested": "warn"}[r]
+}
+
+func jobRow(j *job) Row {
+	took := "-"
+	if !j.start.IsZero() && j.end.After(j.start) {
+		took = Dur(j.end.Sub(j.start))
+	}
+	issue := or(j.issue)
+	if issue == "-" {
+		issue = j.item
+	}
+	return Row{Cells: []string{issue, or(j.title), ShortPR(or(j.pr)), j.result, took, costOf(j.use)}, Tone: resultTone(j.result), URL: webURL(j.pr),
+		Detail: [][2]string{{"issue", issue}, {"title", or(j.title)}, {"batch", j.batch}, {"item", j.item}, {"pr", or(j.pr)},
+			{"result", j.result}, {"started", stampOr(j.start)}, {"finished", stampOr(j.end)}, {"took", took}, {"usage", usageOf(j.use)}}}
+}
+
+func doneRows(s Snapshot) []Row {
+	var out []Row
+	for _, j := range doneJobs(s, s.Events, true) {
+		r := jobRow(j)
+		r.Cells = append(r.Cells, text.Ago(s.At.Sub(j.end)))
+		out = append(out, r)
+	}
+	return out
+}
+
+// historyRows is past days' finished work, newest day first, each day under a heading row with its
+// count and known cost. Today's work stays in Done.
+func historyRows(s Snapshot) []Row {
+	now := s.At.Local()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	var out []Row
+	head := -1
+	var n int
+	var spent float64
+	var known bool
+	flush := func() {
+		if head < 0 {
+			return
+		}
+		sum := fmt.Sprintf("%d finished", n)
+		if known {
+			sum += " · " + usage.Cost(&spent)
+		}
+		out[head].Cells[1] = sum
+	}
+	day := ""
+	for _, j := range doneJobs(s, s.History, false) {
+		if !j.end.Before(today) {
+			continue
+		}
+		if d := j.end.Local().Format("2006-01-02 Mon"); d != day {
+			flush()
+			day, n, spent, known = d, 0, 0, false
+			head = len(out)
+			out = append(out, Row{Cells: []string{d[:10], "", "", "", "", d[11:]}, Head: true})
+		}
+		n++
+		if j.use != nil && j.use.CostUSD != nil {
+			spent += *j.use.CostUSD
+			known = true
+		}
+		r := jobRow(j)
+		r.Cells = append(r.Cells[:4], r.Cells[5], j.end.Local().Format("15:04"))
+		out = append(out, r)
+	}
+	flush()
+	return out
+}
+
+func costOf(u *usage.Usage) string {
+	if u == nil {
+		return "-"
+	}
+	return usage.Cost(u.CostUSD)
+}
+
+func usageOf(u *usage.Usage) string {
+	if u == nil {
+		return "-"
+	}
+	return u.String()
+}
+
+func stampOr(t time.Time) string {
+	if t.IsZero() {
+		return "-"
+	}
+	return t.Local().Format("2006-01-02 15:04")
+}
+
+func webURL(u string) string {
+	if strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "http://") {
+		return u
+	}
+	return ""
+}
+
+// Dur is a short duration: 42s, 7m, 3h05m.
+func Dur(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%ds", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	}
+	return fmt.Sprintf("%dh%02dm", int(d.Hours()), int(d.Minutes())%60)
+}
+
+// ShortPR is a PR URL as #N.
+func ShortPR(pr string) string {
+	if i := strings.LastIndex(pr, "/pull/"); i >= 0 {
+		return "#" + pr[i+len("/pull/"):]
+	}
+	return pr
+}

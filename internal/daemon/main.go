@@ -272,6 +272,7 @@ func foreground(ctx context.Context, o runOpts) int {
 		api.Runners = DemoRunner
 		api.Ready = DemoReady
 		api.Links = DemoLinker()
+		api.StatsDemo = true
 	}
 	api.Pair = &Pairing{File: DevicesFile()}
 	api.ServersFile = remote.File()

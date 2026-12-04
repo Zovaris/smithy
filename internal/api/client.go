@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Zovaris/smithy/internal/stats"
 	"io"
 	"net"
 	"net/http"
@@ -761,6 +762,13 @@ func (c *Client) Usage(ctx context.Context, session string) (events.Report, erro
 func (c *Client) Budget(ctx context.Context) (events.Budget, error) {
 	var out events.Budget
 	err := c.call(ctx, "GET", "/v1/usage/budget", nil, &out)
+	return out, err
+}
+
+// Stats is GET /v1/stats: the forge's views (agents, incoming, decisions, activity…) as tables.
+func (c *Client) Stats(ctx context.Context) (stats.Report, error) {
+	var out stats.Report
+	err := c.call(ctx, "GET", "/v1/stats", nil, &out)
 	return out, err
 }
 

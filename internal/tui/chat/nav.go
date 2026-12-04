@@ -18,7 +18,7 @@ var navGroups = []struct {
 	items []navItem
 }{
 	{"Work", []navItem{{"Sessions", "sessions", "every session, running first"}, {"Decisions", "decisions", "what waits on you"}, {"Board", "board", "the task files by status"}}},
-	{"Watch", []navItem{{"Usage", "usage", "tokens and cost"}, {"Bench", "bench", "opens in the web UI"}}},
+	{"Watch", []navItem{{"Stats", "stats", "the forge at a glance"}, {"Usage", "usage", "tokens and cost"}, {"Bench", "bench", "opens in the web UI"}}},
 	{"Automate", []navItem{{"Automations", "automations", "workflows and cron"}, {"Memory", "memory", "what is remembered"}}},
 	{"Configure", []navItem{{"Settings", "settings", "every setting"}}},
 }
