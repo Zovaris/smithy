@@ -19,7 +19,7 @@ export type Memory = {
 };
 export type MemoryProject = { id: string; dir: string };
 export type MemoryView = { memories: Memory[] | null; proposals: Memory[] | null; projects: MemoryProject[] | null; pinned_over?: boolean };
-export type Filter = { project: string; scope: "" | "user" | "project"; q: string };
+export type Filter = { project: string; scope: "" | "user" | "project"; q: string; dir?: string };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await api(path, init);
@@ -35,6 +35,7 @@ const at = (id: number) => "/v1/memory/" + id;
 export function listPath(f: Filter): string {
   const p = new URLSearchParams();
   if (f.project) p.set("project", f.project);
+  else if (f.dir) p.set("dir", f.dir);
   if (f.scope) p.set("scope", f.scope);
   if (f.q.trim()) p.set("q", f.q.trim());
   const s = p.toString();

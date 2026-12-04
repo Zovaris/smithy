@@ -54,7 +54,7 @@ func (m chatView) loadCron() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
-		l, err := api.Cron(ctx)
+		l, err := api.Cron(m.scopeCtx(ctx))
 		return scheduledMsg{l: l, err: err}
 	}
 }
@@ -158,7 +158,7 @@ func (m chatView) scheduledBox(screen []string, w, h int) []string {
 	t := m.th
 	bw, bh := m.boxSize(w, h)
 	st := m.schedSt
-	title := "Automations"
+	title := "Automations · " + m.scopeTag()
 	if !st.tmpl {
 		title += " " + t.G.Dot + " " + schedFilters[st.filter] + " by " + schedOrders[st.order]
 	}

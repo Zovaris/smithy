@@ -76,7 +76,7 @@ func (m chatView) loadPlans() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
-		l, err := a.Plans(ctx)
+		l, err := a.Plans(m.scopeCtx(ctx))
 		return plansMsg{seq: seq, l: l, err: err}
 	}
 }
@@ -329,7 +329,7 @@ func (m chatView) plansRows() []string {
 	if t.Plain || !t.G.Unicode {
 		top = row("")
 	}
-	crumb, sub := "Plans", ""
+	crumb, sub := "Plans", m.scopeTag()
 	if p.list != nil {
 		sub = layout.Tilde(p.list.Home)
 	}

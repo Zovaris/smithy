@@ -1,3 +1,4 @@
+import { Scope, useScope } from "../components/scope";
 import { Button } from "@zovaris/sephiro/button";
 import { Tabs } from "@zovaris/sephiro/tabs";
 import "@zovaris/sephiro/css/button.css";
@@ -23,6 +24,7 @@ const NewAutomation = lazy(() => import("./newautomation").then((m) => ({ defaul
 // run here) and the Cron tab (prompts and workflows on a schedule), at #/automations/<tab>.
 // Everything new starts from the one New automation form.
 export default function Automations() {
+  const [all, setAll] = useScope();
   const loc = useHashLocation()[0];
   useEffect(() => {
     const to = canonical(loc);
@@ -45,13 +47,14 @@ export default function Automations() {
         <div>
           <h2>Automations</h2>
           <p>Prompts and workflows that run now or on their own.</p>
+          <Scope all={all} onChange={setAll} />
         </div>
         <Button variant="primary" onClick={() => open()}>New automation</Button>
       </header>
       <Tabs ariaLabel="Automations" value={tab} onValueChange={(t) => navigate(tabPath(t as Tab))}
         items={[{ value: "workflows", label: "Workflows" }, { value: "cron", label: "Cron" }]}>
         <Suspense fallback={null}>
-          {tab === "workflows" ? <Workflows /> : <Cron projects={projects} onEdit={open} />}
+          {tab === "workflows" ? <Workflows key={String(all)} all={all} /> : <Cron key={String(all)} all={all} projects={projects} onEdit={open} />}
         </Suspense>
       </Tabs>
       {draft && <Suspense fallback={null}><NewAutomation key={Math.abs(shown)} open={shown > 0} draft={draft} projects={projects} aside={<Spend />} onClose={close}

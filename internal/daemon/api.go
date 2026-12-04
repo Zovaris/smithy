@@ -17,6 +17,7 @@ type (
 	Outcome           = api.Outcome
 	Project           = api.Project
 	ProjectList       = api.ProjectList
+	Known             = api.Known
 	Plan              = api.Plan
 	PlanFile          = api.PlanFile
 	PlanInfo          = api.PlanInfo

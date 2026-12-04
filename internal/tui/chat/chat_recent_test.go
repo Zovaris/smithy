@@ -40,8 +40,12 @@ func TestRecentPrefersThisProjectThenFills(t *testing.T) {
 		ss = append(ss, chatSession{id: string(rune('a' + i)), dir: d, since: now.Add(-48 * time.Hour), active: now.Add(-time.Duration(i) * time.Minute)})
 	}
 	m := chatView{dir: "/p", sessions: ss}
+	if got, want := recentIDs(m), []string{"b", "d"}; !slices.Equal(got, want) {
+		t.Fatalf("recent folds other projects = %v, want %v", got, want)
+	}
+	m.allProj = true
 	if got, want := recentIDs(m), []string{"b", "d", "a", "c", "e"}; !slices.Equal(got, want) {
-		t.Fatalf("recent = %v, want %v", got, want)
+		t.Fatalf("recent with every project = %v, want %v", got, want)
 	}
 }
 

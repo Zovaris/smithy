@@ -47,6 +47,7 @@ const HINTS: Record<string, string> = {
   files: "session folder, read-only",
   pr: "branch and PR, read-only",
   commits: "git history, read-only",
+  projects: "switch, add or remove a project",
   prompt: "system prompt file",
   sidebar: "side panel: changes and links",
   links: "PRs and issues",

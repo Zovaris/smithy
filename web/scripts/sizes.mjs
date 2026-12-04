@@ -147,7 +147,7 @@ try {
     await page.reload({ waitUntil: "domcontentloaded" });
 
     for (const [hash, wait] of [["#/sessions", ".sess-page"], ["#/decisions", "main .page"], ["#/board", "main .page"], ["#/usage", "main .page"], ["#/bench", "main .page"],
-      ["#/automations/workflows", "main .page"], ["#/automations/cron", "main .page"], ["#/memory", "main .page"]]) {
+      ["#/automations/workflows", "main .page"], ["#/automations/cron", "main .page"], ["#/memory", "main .page"], ["#/projects", "main .page"]]) {
       await goto(hash, wait);
       await measure(page, `${hash.slice(2).replace("/", "-")}@${w}`);
     }

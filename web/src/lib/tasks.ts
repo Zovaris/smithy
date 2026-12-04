@@ -13,7 +13,7 @@ export const COLUMNS = [
 ];
 
 export async function loadTasks(project = ""): Promise<TaskBoard> {
-  const r = await api("/v1/tasks" + (project ? "?project=" + encodeURIComponent(project) : ""));
+  const r = await api("/v1/tasks" + (project === "*" ? "?all=1" : project ? "?project=" + encodeURIComponent(project) : ""));
   if (!r.ok) throw new Error(`tasks: HTTP ${r.status}`);
   return r.json();
 }

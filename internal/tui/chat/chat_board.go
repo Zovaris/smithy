@@ -54,6 +54,12 @@ func (m chatView) openBoard(want string) (tea.Model, tea.Cmd) {
 	}
 	m.overlay, m.boardSt = overlayBoard, boardView{}
 	api, dir := m.board, m.project()
+	if m.proj.dir == "" && m.projDir != "" {
+		dir = m.projDir
+	}
+	if m.allProj {
+		dir = apiAll
+	}
 	return m, func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
@@ -140,7 +146,7 @@ func (m chatView) boardBox(screen []string, w, h int) []string {
 	bw, bh := m.boxSize(w, h)
 	st := m.boardSt
 	l := m.boardList()
-	title := "Board"
+	title := "Board · " + m.scopeTag()
 	var items []boxItem
 	switch {
 	case st.err != "":
@@ -157,7 +163,7 @@ func (m chatView) boardBox(screen []string, w, h int) []string {
 				names[i] = "[" + x.Name + "]"
 			}
 		}
-		title = "Board " + t.G.Dot + " " + filepath.Base(st.b.Project) + " " + t.G.Dot + " " + strings.Join(names, " ")
+		title = "Board " + t.G.Dot + " " + m.scopeTag() + " " + t.G.Dot + " " + strings.Join(names, " ")
 	}
 	sel := len(items)
 	if l != nil {

@@ -153,6 +153,9 @@ func (m chatView) openMemory() (tea.Model, tea.Cmd) {
 func (m chatView) memoryDo(note string, change func(context.Context, memoryAPI) error) tea.Cmd {
 	a, _ := m.memoryAPI()
 	dir, q := m.memoryDir(), m.mem.query
+	if m.allProj {
+		dir = ""
+	}
 	return func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
@@ -399,7 +402,7 @@ func (m chatView) memoryBox(screen []string, w, h int) []string {
 		}
 		items = append(items, boxItem{label: "smithy memory export saves them as markdown", static: true})
 	}
-	title := "Memory"
+	title := "Memory · " + m.scopeTag()
 	if p.query != "" || p.searching {
 		title = "/" + p.query
 	}

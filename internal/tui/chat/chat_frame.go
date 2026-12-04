@@ -273,6 +273,9 @@ func (m chatView) footer(w int) string {
 		hints = []string{t.Fg(t.Warn).Render("select mode") + dim.Render(": drag to select, the terminal copies"), hint("ctrl+s", "back")}
 	}
 	var info []string
+	if m.projDir != "" {
+		info = append(info, t.Fg(t.Muted).Render(projectName(m.projDir)))
+	}
 	if m.branch != "" {
 		info = append(info, dim.Render(m.branch))
 	}

@@ -100,7 +100,7 @@ type (
 )
 
 func (m chatView) openPR() (tea.Model, tea.Cmd) {
-	id := m.viewRoot()
+	id := m.gitRoot()
 	a, ok := m.cfg.(prAPI)
 	if !ok {
 		m.system("/pr needs a daemon this chat can reach")

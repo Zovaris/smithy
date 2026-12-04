@@ -189,7 +189,10 @@ type chatView struct {
 	noise         []noise            // daemon events kept out of the transcript
 	dir           string             // the folder sessions start in and @ lists
 	root          string             // dir with symlinks resolved, as the daemon records it
-	allProj       bool               // the agents panel lists every project, not only dir
+	projDir       string             // the current project: root's git root, or root outside a repo
+	repo          string             // the child repo /pr or /commits reads in a parent project; "" asks
+	allProj       bool               // the agents panel, home and the scoped views show every project, not only this one
+	usageProj     bool               // /usage shows only this project
 	showArchived  bool               // the agents panel lists the archived sessions instead
 	showStale     bool               // the agents panel also lists the finished and failed sessions older than staleAfter
 	sessStatus    string             // the sessions panel lists only this state ("" every state)
@@ -530,6 +533,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	m.setup, m.sess, m.cfg, m.board, m.flows = c, c, c, c, c
 	m.dir, _ = os.Getwd()
 	m.root, _ = filepath.EvalSymlinks(m.dir)
+	m.projDir = daemon.ProjectRoot(m.root)
 	m.branch = gitBranch(m.dir)
 	m.dirty = gitDirty(m.dir)
 	m.homeIn = valueBump{key: "home", still: m.still}.start()
@@ -986,6 +990,11 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if o, ok := m.refineOption(t); ok && len(m.images) == 0 {
 				return m.refineAct(o)
+			}
+			if t == "a" && len(m.images) == 0 && m.fresh() && m.current == "" && (m.homeFolded() > 0 || m.allProj) {
+				m.allProj = !m.allProj
+				m.input.SetValue("")
+				return m, nil
 			}
 			if t == "?" && len(m.images) == 0 {
 				m.overlay, m.pal = overlayHelp, palette{}

@@ -57,7 +57,7 @@ export const runHead = (r: RunRecord) => `${when(r.started)} · ${r.status} · $
 // Workflows is the Automations page's Workflows tab: run one (a form for its inputs), watch the
 // run live, read past runs step by step, or edit its file with validation. New ones come from
 // the page's one New automation form; the Cron tab runs them on their own.
-export default function Workflows() {
+export default function Workflows({ all }: { all?: boolean }) {
   const [l, setL] = useState<WorkflowList | null>(null);
   const [open, setOpen] = useState("");
   const [d, setD] = useState<WorkflowDetail | null>(null);
@@ -67,7 +67,7 @@ export default function Workflows() {
   const [form, setForm] = useState<{ name: string; inputs: Record<string, string> } | null>(null);
   const notes = useLive().store.notes.slice(-5).reverse();
 
-  const reload = () => loadWorkflows().then(setL).catch((e) => setErr(String(e.message ?? e)));
+  const reload = () => loadWorkflows(all).then(setL).catch((e) => setErr(String(e.message ?? e)));
   const detail = (name: string) => loadWorkflow(name).then(setD).catch((e) => setErr(String(e.message ?? e)));
   useEffect(() => {
     reload();

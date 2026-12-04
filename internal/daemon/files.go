@@ -149,6 +149,7 @@ func (sv *Server) registerFolder(w http.ResponseWriter, r *http.Request) {
 	}
 	sv.folders[d] = true
 	sv.mu.Unlock()
+	unhide(ProjectRoot(d))
 	log.Printf("smithy daemon: registered folder %s for a local client", d)
 	writeJSON(w, 200, map[string]string{"dir": d})
 }

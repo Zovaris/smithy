@@ -167,7 +167,11 @@ func (sv *Server) demoPlan(repo, name string) (demoPlan, bool) {
 }
 
 // listPlans is GET /v1/plans.
-func (sv *Server) listPlans(w http.ResponseWriter, _ *http.Request) {
+func (sv *Server) listPlans(w http.ResponseWriter, r *http.Request) {
+	sc, ok := sv.scoped(w, r)
+	if !ok {
+		return
+	}
 	home := layout.PlansHome()
 	if sv.StatsDemo {
 		l := PlanList{Home: "/home/dev/.smithy/plans", Plans: []PlanInfo{}}
@@ -177,7 +181,11 @@ func (sv *Server) listPlans(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, l)
 		return
 	}
-	writeJSON(w, 200, PlanList{Home: home, Plans: plansIn(home)})
+	ps := plansIn(home)
+	if sc != nil {
+		ps = sc.plans(ps)
+	}
+	writeJSON(w, 200, PlanList{Home: home, Plans: ps})
 }
 
 // getPlan is GET /v1/plans/{repo}/{plan}: the plan's spec and its tasks.

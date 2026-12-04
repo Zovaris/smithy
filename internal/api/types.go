@@ -105,10 +105,28 @@ type Project struct {
 	Name string `json:"name"`
 }
 
-// ProjectList is GET /v1/projects: this daemon's projects in the order added, and the default.
+// ProjectList is GET /v1/projects: this daemon's saved (pinned) projects in the order added, the
+// default, and Known: every project it knows (saved ones, folders local clients opened, the
+// folders of its sessions), last active first. Hidden is the folders removed from that list.
 type ProjectList struct {
 	Projects []Project `json:"projects"`
 	Default  string    `json:"default,omitempty"`
+	Known    []Known   `json:"known,omitempty"`
+	Hidden   []string  `json:"hidden,omitempty"`
+}
+
+// Known is one project the daemon knows: a folder, resolved to its git root. A folder that is no
+// git repo but holds repos one level down is a parent: Repos lists them, and the known projects
+// inside it name it as their Parent. Sessions counts its sessions (a parent's include its repos').
+type Known struct {
+	Dir      string    `json:"dir"`
+	Name     string    `json:"name"`
+	Sessions int       `json:"sessions"`
+	Last     time.Time `json:"last,omitzero"`
+	Saved    bool      `json:"saved,omitempty"`
+	Git      bool      `json:"git,omitempty"`
+	Parent   string    `json:"parent,omitempty"`
+	Repos    []string  `json:"repos,omitempty"`
 }
 
 // PromptState says which file the system prompt's base text comes from: the user file at Path

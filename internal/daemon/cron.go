@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -20,7 +21,14 @@ func (sv *Server) listCron(w http.ResponseWriter, r *http.Request) {
 	if !sv.workflowsOn(w) {
 		return
 	}
+	sc, ok := sv.scoped(w, r)
+	if !ok {
+		return
+	}
 	l, _ := sv.Workflows.Store.Tasks()
+	if sc != nil {
+		l = slices.DeleteFunc(l, func(t workflow.TaskInfo) bool { return t.Dir != "" && !sc.in(t.Dir) })
+	}
 	out := CronList{Tasks: l, Templates: workflow.Templates, Running: []string{}}
 	run := sv.Workflows.Running()
 	for _, t := range l {

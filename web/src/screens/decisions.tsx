@@ -4,17 +4,23 @@ import { useLive } from "../lib/live";
 import { href } from "../lib/router";
 import { open } from "../lib/store";
 import Decision from "../components/decision";
+import { Scope, useScope } from "../components/scope";
+import { current, decisionHere } from "../lib/scope";
 
 // Decisions lists every question waiting on you across sessions, then the ones answered lately.
 export default function Decisions() {
   const l = useLive();
-  const waiting = open(l.store);
+  const [all, setAll] = useScope();
+  const cur = current();
+  const every = open(l.store);
+  const waiting = all || !cur ? every : every.filter((d) => decisionHere(cur, l.store.sessions, d.session));
   const done = l.store.decisions.filter((d) => d.answer != null).slice(-10).reverse();
   return (
     <section class="page" aria-label="Decisions">
       <header>
         <h2>Decisions</h2>
-        <p>{waiting.length ? `${waiting.length} waiting on you. Any client can answer; the first answer counts.` : "Nothing waits on you."}</p>
+        <p>{waiting.length ? `${waiting.length} waiting on you. Any client can answer; the first answer counts.` : "Nothing waits on you here."}{every.length > waiting.length ? ` ${every.length - waiting.length} more in other projects.` : ""}</p>
+        <Scope all={all} onChange={setAll} />
       </header>
       {waiting.map((d) => (
         <div>

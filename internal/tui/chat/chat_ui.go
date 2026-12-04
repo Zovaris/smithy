@@ -466,9 +466,17 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 	case "files":
 		return m.openFilesArg(arg)
 	case "pr":
+		if m.askRepo("pr " + arg) {
+			return m, nil
+		}
 		return m.openPRArg(arg)
 	case "commits":
+		if m.askRepo("commits") {
+			return m, nil
+		}
 		return m.openCommits()
+	case "projects":
+		return m.openProjects()
 	case "context":
 		return m.openContext()
 	case "config", "settings":
@@ -612,6 +620,9 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.input.CursorEnd()
 		m.setFocus(-1)
 		return m, nil
+	}
+	if n, cmd, ok := m.scopeKey(k); ok {
+		return n, cmd
 	}
 	switch m.overlay {
 	case overlaySetup, overlayPicker, overlaySkills, overlayWelcome:

@@ -5,7 +5,9 @@ import { useLive } from "../lib/live";
 import { sessions } from "../lib/store";
 import { StatsCharts } from "../components/charts";
 import { Spend } from "../components/spend";
+import { Scope } from "../components/scope";
 import { stats } from "../lib/stats";
+import { current, inside } from "../lib/scope";
 
 // Lifetime loads as its own chunk once the page is open.
 function Lifetime() {
@@ -15,22 +17,26 @@ function Lifetime() {
 }
 
 // Usage is what the agents cost and used: today's spend against the daily cap, the stats charts
-// and lifetime tokens. The sessions themselves are on the Sessions page (#/sessions), the agents in
-// Settings.
+// and lifetime tokens. It is global; the project filter narrows the charts to this project's
+// sessions. The sessions themselves are on the Sessions page (#/sessions), the agents in Settings.
 export default function Usage() {
   const l = useLive();
+  const [all, setAll] = useState(true);
+  const cur = current();
+  const st = all || !cur ? l.store : { ...l.store, order: l.store.order.filter((id) => inside(l.store.sessions[id]?.dir ?? "", cur)) };
   return (
     <section class="page agents-page" aria-label="Usage">
       <header>
         <h2>Usage</h2>
-        <p>Spend, tokens and activity across {sessions(l.store).length} sessions. <Spend /></p>
+        <p>Spend, tokens and activity across {sessions(st).length} sessions. <Spend /></p>
+        <Scope all={all} onChange={setAll} label="Project filter" />
       </header>
       <div>
         <SectionHeader as="h3" title="Stats" meta="smithy stats" />
-        <StatsCharts s={stats(l.store)} />
+        <StatsCharts s={stats(st)} />
       </div>
       <div>
-        <SectionHeader as="h3" title="Lifetime" meta="/usage" />
+        <SectionHeader as="h3" title="Lifetime" meta="/usage · every project" />
         <Lifetime />
       </div>
     </section>

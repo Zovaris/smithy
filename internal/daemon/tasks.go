@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Zovaris/smithy/internal/fsx"
 	"github.com/Zovaris/smithy/internal/tasks"
 )
 
@@ -37,14 +38,37 @@ func boardOf(dir string) TaskBoard {
 	if dir == "" {
 		return b
 	}
+	b.Lists = append(b.Lists, taskLists(dir, "")...)
+	if !fsx.Exists(filepath.Join(dir, ".git")) {
+		for _, r := range ChildRepos(dir) {
+			b.Lists = append(b.Lists, taskLists(r, filepath.Base(r)+"/")...)
+		}
+	}
+	return b
+}
+
+// boardOfAll is every known project's task lists, each named <project>/<list>.
+func boardOfAll(ks []Known) TaskBoard {
+	b := TaskBoard{Statuses: tasks.Statuses, Lists: []TaskList{}}
+	for _, k := range ks {
+		if k.Git {
+			b.Lists = append(b.Lists, taskLists(k.Dir, k.Name+"/")...)
+		}
+	}
+	return b
+}
+
+// taskLists is the task dirs of one folder, their names after prefix.
+func taskLists(dir, prefix string) []TaskList {
+	var out []TaskList
 	for _, d := range tasks.DirsIn(dir) {
-		l := TaskList{Dir: d, Name: filepath.Base(d), Tasks: []TaskCard{}}
+		l := TaskList{Dir: d, Name: prefix + filepath.Base(d), Tasks: []TaskCard{}}
 		for _, t := range tasks.Load(d) {
 			l.Tasks = append(l.Tasks, card(t))
 		}
-		b.Lists = append(b.Lists, l)
+		out = append(out, l)
 	}
-	return b
+	return out
 }
 
 // knownTaskFile reports whether file is a task file inside a task dir of one of this daemon's
@@ -66,6 +90,10 @@ func knownTaskFile(file string) bool {
 }
 
 func (sv *Server) listTasks(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("all") != "" {
+		writeJSON(w, 200, boardOfAll(sv.withKnown(Projects()).Known))
+		return
+	}
 	writeJSON(w, 200, boardOf(r.URL.Query().Get("project")))
 }
 
