@@ -85,6 +85,10 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/usage` | tokens in, out and cached, and cost: this session, today, 7 days, all time, per agent and model |
 | `/channels [test]` | chat connectors' notifications and chat channels; `test` sends to each |
 | `/memory` | what agents remember about you and this project: search (`/`), edit (`e`), forget (`x`), and approve (`a`) or reject (`r`) the user memories agents propose ([autonomous.md](autonomous.md#memory)) |
+| `/stats` | the forge at a glance: Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System, History (`smithy stats` opens it) |
+| `/plans` | every plan's spec and tasks, their status and PRs; open a task file (read-only) |
+| `/files [path:line]` | the open session's folder, read-only: tree, tabs, ctrl+p jump, ctrl+f search, marks and diffs |
+| `/pr` | the open session's branch and PR, read-only: every file's diff, review threads, commits and checks |
 | `/board [task dir]` | task files by status: move with left/right, open a file or its PR |
 | `/sidebar` | show or hide the right sidebar |
 | `/links`, `/links add <url\|TK-123\|#12>`, `/links rm <n\|url>` | this session's links, live: PRs (state, CI, review), issues (status, assignee) and any URL. A PR or issue URL the agent or you mention, the branch's PR and a Linear id in the branch link themselves. In the modal `enter` opens, `c` copies, `x` removes; in the sidebar a click opens and `×` removes. A PR going red, green, merged or closed posts one line |
@@ -93,7 +97,8 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/run <workflow\|template> [input=value]…`, `/run "<prompt>" [--save <name>]` | run something now: a workflow, a template's prompt, or a prompt (a new session; `--save` keeps it as a workflow) |
 | `/setup` | every agent, ready or missing, with its fix |
 | `/help` | keys and commands |
-| `/decisions`, `/bench` | web only: open that page of the web UI |
+| `/decisions` | what waits on you: answer each question and approval in turn |
+| `/bench` | opens the Bench page of the web UI |
 | `/detach` | quit and leave the daemon running |
 | `/quit` | leave; a background daemon keeps running |
 
@@ -125,10 +130,11 @@ The web does what the TUI does:
   under `/`; `ctrl+k` opens the palette. Shell commands and questions render as in the TUI.
 - The pages, grouped as in the TUI ([GLOSSARY.md](GLOSSARY.md)), each a jump with ⌥⇧ and its number:
   Work: **Sessions** (`1`), **Decisions** (`2`), **Board** (`3`: local task files by status; moving
-  a card updates the file); Watch: **Usage** (`4`: agents not set up with the command that sets
-  each up, cost, tokens, tok/s and runs per hour as text charts, sessions), **Bench** (`5`: runs,
-  comparisons, start a run); Automate: **Automations** (`6`: Workflows and Cron for now,
-  [workflows.md](workflows.md)), **Memory** (`7`); Configure: **Settings** (`8`, with the build
+  a card updates the file), **Plans** (`4`: each plan's spec and tasks, read-only); Watch:
+  **Stats** (`5`: the forge at a glance), **Usage** (`6`: agents not set up with the command that
+  sets each up, cost, tokens, tok/s and runs per hour as text charts, sessions), **Bench** (`7`:
+  runs, comparisons, start a run); Automate: **Automations** (`8`: Workflows and Cron for now,
+  [workflows.md](workflows.md)), **Memory** (`9`); Configure: **Settings** (`0`, with the build
   version). On a phone the first four and More sit in a bottom tab bar.
 - The session side panel (only beside a session) shows the session's linked PRs and issues, live; the Usage page has a
   Work section with them. The composer takes `/goal`, `/usage`, `/effort` (also before a session)

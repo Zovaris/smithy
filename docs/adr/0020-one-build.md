@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-03
-- Supersedes: [0014](0014-one-shipped-binary.md); the `harness` build tag of [0009](0009-harness-build-dependencies.md)
+- Supersedes: [0014](0014-one-shipped-binary.md); the `harness` build tag of [0009](0009-harness-build-dependencies.md); the live `-tags harness` build described in [0010](0010-node-toolchain-for-the-web-ui.md), [0011](0011-build-the-web-ui-instead-of-committing-it.md), [0012](0012-provider-sdks-for-the-api-backend.md), [0013](0013-quickjs-wasm-for-code-mode.md) and [0017](0017-memory-mode-for-facts-and-preferences.md)
 
 ## Context and Problem Statement
 

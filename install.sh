@@ -136,7 +136,7 @@ helper() {
   if [ "$os" = windows ]; then cp -f "$vdir/$version/$1$hx" "$bindir/$1$hx"; fi
 }
 helper rg ripgrep "smithy search --code uses git ls-files or rg on PATH"
-helper smithy-md "markdown helper" "the Plans reader shows plain markdown"
+helper smithy-md "markdown helper" "the Plans view shows plain markdown"
 [ -e "$home" ] || { mkdir -p "$home" && : > "$home/.smithy-home"; }  # the marker lets uninstall --purge know the folder is smithy's
 say "installed v$version to $vdir/$version/$exe, command $bindir/$exe"
 tty=${SMITHY_TTY:-/dev/tty}
