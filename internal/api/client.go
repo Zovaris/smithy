@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/Zovaris/smithy/internal/stats"
 	"io"
@@ -331,6 +332,9 @@ func (c *Client) call(ctx context.Context, method, path string, body, out any) e
 		_ = json.NewDecoder(io.LimitReader(res.Body, 4<<10)).Decode(&e)
 		if e.Error != "" {
 			return fmt.Errorf("daemon %s: %s", path, e.Error)
+		}
+		if res.StatusCode == http.StatusNotFound {
+			return fmt.Errorf("daemon %s: %w", path, ErrNotFound)
 		}
 		return fmt.Errorf("daemon %s: %s", path, res.Status)
 	}
@@ -759,6 +763,26 @@ func (c *Client) Tend(ctx context.Context) (TendList, error) {
 	var out TendList
 	err := c.call(ctx, "GET", "/v1/tend", nil, &out)
 	return out, err
+}
+
+// ErrNotFound is a route the daemon does not have: an older daemon.
+var ErrNotFound = errors.New("404 Not Found")
+
+// Services is GET /v1/services: the daemon, auto, tend, tailscale and webhooks at a glance.
+func (c *Client) Services(ctx context.Context) (Services, error) {
+	var out Services
+	err := c.call(ctx, "GET", "/v1/services", nil, &out)
+	return out, err
+}
+
+// SetAuto is PUT /v1/auto: auto on or off, live.
+func (c *Client) SetAuto(ctx context.Context, on bool) error {
+	return c.call(ctx, "PUT", "/v1/auto", map[string]bool{"enabled": on}, nil)
+}
+
+// SetTend is PUT /v1/tend: the tend mode (off, watch or fix), live.
+func (c *Client) SetTend(ctx context.Context, mode string) error {
+	return c.call(ctx, "PUT", "/v1/tend", map[string]string{"mode": mode}, nil)
 }
 
 // Usage is GET /v1/usage: the token report for session ("" for none).
