@@ -45,8 +45,8 @@ func TestWebShellHostCheck(t *testing.T) {
 	if res.StatusCode != 401 {
 		t.Errorf("rebound host: %d", res.StatusCode)
 	}
-	if res := do(t, "GET", hs.URL+"/", "", map[string]string{LoginHeader: "evil@example.com"}); res.StatusCode != 401 {
-		t.Errorf("tailnet login not in allow: %d", res.StatusCode)
+	if res := do(t, "GET", hs.URL+"/", "", map[string]string{LoginHeader: "evil@example.com"}); res.StatusCode != 200 {
+		t.Errorf("the shell holds no secret, so any tailnet Host gets it (a paired device brings its token): %d", res.StatusCode)
 	}
 	if res := do(t, "GET", hs.URL+"/", "", map[string]string{LoginHeader: "me@example.com"}); res.StatusCode != 200 {
 		t.Errorf("allowed tailnet login: %d", res.StatusCode)

@@ -113,15 +113,17 @@ func (sv *Server) pumpEvents(last int64, wake chan struct{}) {
 	}
 }
 
-// liveSocket is GET /v1/live. A browser cannot set headers on a WebSocket, so the route takes
-// the token as ?token= (moved into the Authorization header before the usual check) and must
-// come from this page's own origin.
+// liveSocket is GET /v1/live. A browser cannot set headers on a WebSocket, so it opens the route
+// with a ticket from POST /v1/live/ticket (or, deprecated, ?token=), and must come from this
+// page's own origin. Revoking a paired device closes its sockets.
 func (sv *Server) liveSocket(w http.ResponseWriter, r *http.Request) {
 	if !ownOrigin(w, r) {
 		return
 	}
 	sv.clients.Add(1)
 	defer func() { sv.touch(); sv.clients.Add(-1) }()
+	r, done := sv.trackSocket(r)
+	defer done()
 	sv.Hub().ServeHTTP(w, r)
 }
 
@@ -136,19 +138,4 @@ func ownOrigin(w http.ResponseWriter, r *http.Request) bool {
 		}
 	}
 	return true
-}
-
-// liveToken moves a /v1/live ?token= into the Authorization header and out of the URL, also for
-// a saved server's live channel through the proxy (/v1/servers/<name>/v1/live).
-func liveToken(r *http.Request) {
-	p := r.URL.Path
-	if p != "/v1/live" && !(strings.HasPrefix(p, "/v1/servers/") && strings.HasSuffix(p, "/v1/live")) || r.Header.Get("Authorization") != "" {
-		return
-	}
-	q := r.URL.Query()
-	if t := q.Get("token"); t != "" {
-		r.Header.Set("Authorization", "Bearer "+t)
-		q.Del("token")
-		r.URL.RawQuery = q.Encode()
-	}
 }

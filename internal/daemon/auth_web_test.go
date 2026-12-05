@@ -7,7 +7,6 @@ import (
 
 func TestShellAllowed(t *testing.T) {
 	t.Parallel()
-	allow := []string{"me@example.com"}
 	cases := []struct {
 		host, login string
 		want        bool
@@ -16,8 +15,8 @@ func TestShellAllowed(t *testing.T) {
 		{"localhost:7477", "", true},
 		{"[::1]:7477", "", true},
 		{"evil.example.com", "", false},
-		{"box.tail1.ts.net", "", false},
-		{"box.tail1.ts.net", "other@example.com", false},
+		{"box.tail1.ts.net", "", true},
+		{"box.tail1.ts.net", "other@example.com", true},
 		{"box.tail1.ts.net", "Me@Example.com", true},
 	}
 	for _, c := range cases {
@@ -26,7 +25,7 @@ func TestShellAllowed(t *testing.T) {
 		if c.login != "" {
 			r.Header.Set(LoginHeader, c.login)
 		}
-		if got := ShellAllowed(r, allow); got != c.want {
+		if got := ShellAllowed(r); got != c.want {
 			t.Errorf("%s %q: %v", c.host, c.login, got)
 		}
 	}

@@ -80,27 +80,18 @@ func AllowList(s string) []string {
 	return out
 }
 
-// Authorize accepts a request to a loopback Host with the bearer token, or one to a *.ts.net Host
-// (as tailscale serve forwards it) whose Tailscale login is in allow; any other Host is refused,
-// so a DNS-rebound page cannot use the API. It returns who asked: "local" for the token, else the login.
-func Authorize(r *http.Request, token string, allow []string) (string, bool) {
-	loopback, tailnet := hostKind(r)
-	if !loopback {
-		if !tailnet {
-			return "", false
-		}
-		token = ""
-	}
-	if token != "" {
-		if got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok &&
-			subtle.ConstantTimeCompare([]byte(strings.TrimSpace(got)), []byte(token)) == 1 {
-			return "local", true
-		}
-	}
-	if loopback {
+// Authorize accepts a request to a loopback Host with the daemon token and returns "local". Any
+// other Host is refused, so a DNS-rebound page cannot use the API. Paired devices and Tailscale
+// logins are the Server's to check (authenticate).
+func Authorize(r *http.Request, token string) (string, bool) {
+	if loopback, _ := hostKind(r); !loopback || token == "" {
 		return "", false
 	}
-	return allowedLogin(r, allow)
+	if got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok &&
+		subtle.ConstantTimeCompare([]byte(strings.TrimSpace(got)), []byte(token)) == 1 {
+		return "local", true
+	}
+	return "", false
 }
 
 func hostKind(r *http.Request) (loopback, tailnet bool) {
@@ -129,19 +120,12 @@ func allowedLogin(r *http.Request, allow []string) (string, bool) {
 	return "", false
 }
 
-// ShellAllowed gates the web shell's static files: any loopback Host (the page itself holds no
-// secret; its API calls carry the token from the URL fragment), or a *.ts.net Host with an allowed
-// login. Any other Host is refused, as in Authorize, so a DNS-rebound page gets nothing.
-func ShellAllowed(r *http.Request, allow []string) bool {
+// ShellAllowed gates the web shell's static files: a loopback or *.ts.net Host. The page holds no
+// secret (its API calls carry a device token from the URL fragment, or tailscale serve's verified
+// login); any other Host is refused, as in Authorize, so a DNS-rebound page gets nothing.
+func ShellAllowed(r *http.Request) bool {
 	loopback, tailnet := hostKind(r)
-	if loopback {
-		return true
-	}
-	if !tailnet {
-		return false
-	}
-	_, ok := allowedLogin(r, allow)
-	return ok
+	return loopback || tailnet
 }
 
 // CheckLoopback refuses any listen address that is not a loopback IP or localhost.
