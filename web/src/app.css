@@ -339,6 +339,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 
 /* TUI parity: clock, shell output, modal key hints, settings rows */
 .meta-bar .tag { flex: none; }
+.meta-bar .tag.close-warn { flex: 0 1 auto; color: var(--t-wait); }
 /* The session title keeps room first: in a narrow center column (the /btw pane open) the host tag
    and the clock go before the title is cut. */
 .meta-bar { container: bar / inline-size; }

@@ -12,7 +12,7 @@ import type { Setup } from "./setup";
 import { ready } from "./ready";
 
 // synced is true once the backlog replay has landed: until then an empty list may only be unread.
-export type Live = { store: Store; auto: Model; conn: "connecting" | "connected" | "reconnecting"; error: string; setup: Setup | null; host: string; synced?: boolean };
+export type Live = { store: Store; auto: Model; conn: "connecting" | "connected" | "reconnecting"; error: string; setup: Setup | null; host: string; synced?: boolean; mode?: string };
 
 let cur: Live = { store: blank(), auto: empty(), conn: "connecting", error: "", setup: null, host: "" };
 const subs = new Set<(l: Live) => void>();
@@ -104,7 +104,7 @@ export function start() {
   if (started) return;
   started = true;
   get("/v1/state")
-    .then((st) => set({ ...cur, store: seed(cur.store, st.pending ?? []) }))
+    .then((st) => set({ ...cur, mode: st.mode, store: seed(cur.store, st.pending ?? []) }))
     .catch(() => {});
   loadSetup();
   socket();
