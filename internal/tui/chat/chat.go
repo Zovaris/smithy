@@ -234,12 +234,11 @@ type chatView struct {
 	homeIn        valueBump          // the empty screen's entrance
 	tabsOn        bool               // ui.agent_tabs: the sessions as tabs under the header
 
-	server      string                    // the saved server name, local or URL this chat talks to
-	picker      *connectPicker            // /connect's state while its box is open
-	connectLoad func() tea.Msg            // loads /connect's servers; nil: none
-	connectUse  func(string) error        // saves the default server
-	connectAdd  func(remote.Server) error // saves a discovered server
-	switchTo    *chatSwitch               // set when /connect picked another server
+	server      string                                     // the saved server name, local or URL this chat talks to
+	picker      *connectPicker                             // /connect's state while its box is open
+	connectLoad func() tea.Msg                             // loads /connect's servers; nil: none
+	connectJoin func(remote.Invite) (remote.Server, error) // pairs and saves a server, the default untouched
+	switchTo    *chatSwitch                                // set when /connect picked another server
 
 	shell    func(ctx context.Context, dir, line string) daemon.ShellRun // runs !cmd; nil: daemon.RunShell
 	clip     func() ([]byte, error)                                      // reads a clipboard image; nil: readClipImage
@@ -424,7 +423,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		}
 		srv = s
 		if srv.Name != remote.Local {
-			a.url = srv.URL
+			a.url = remote.FirstRoute(ctx, srv, 2*time.Second)
 		}
 	}
 	url, tok, where := a.url, srv.Token, whereRemote
@@ -491,6 +490,9 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	c := &api.Client{Base: url, Token: tok, Socket: sock}
 	st, err := c.State(ctx)
 	if err != nil {
+		if where == whereRemote && isTTY(os.Stdout) && isTTY(os.Stdin) {
+			return runOffline(serverName, url, err)
+		}
 		fmt.Fprintf(os.Stderr, "smithy chat: %s: %v\n", serverName, err)
 		if serverName != remote.Local && a.server == "" && env == "" {
 			fmt.Fprintln(os.Stderr, "smithy chat: the default server is unreachable; smithy servers use local goes back to this machine")
@@ -524,8 +526,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		t, _ := daemon.LoadToken(daemon.TokenFile(), false)
 		return i.URL(), t
 	})
-	m.connectUse = func(n string) error { return remote.Use(remote.File(), n) }
-	m.connectAdd = func(s remote.Server) error { return remote.Add(remote.File(), s) }
+	m.connectJoin = connectJoin
 	m.resume, m.resumeDir = resumeArgs(a, where), cwd()
 	if a.open != "" {
 		m.open(a.open)
@@ -838,6 +839,8 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case connectLoadedMsg:
 		m.connectLoaded(msg)
 		return m, nil
+	case connectJoinedMsg:
+		return m, m.joined(msg)
 	case chatDecidedMsg:
 		m.decided(msg)
 		return m, nil
