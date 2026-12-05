@@ -29,12 +29,11 @@ const help = (): Info => ({
 // remote is /remote as the TUI shows it, for the address this page was opened on.
 function remote(): Info {
   const at = new URL(getTarget().base || location.href);
-  const port = at.port || "7477";
   const lines = ["#FROM ANOTHER MACHINE"];
   if (at.hostname.endsWith(".ts.net")) lines.push("ok " + at.origin + "\tserved on your tailnet; daemon.allow decides who gets in");
-  else lines.push("-> tailscale serve --bg " + port + "\tserves this daemon on your tailnet, nothing exposed to the internet",
-    "-> smithy config set daemon.allow <login>\tthe tailnet logins let in, comma separated",
-    "then open https://<this machine>.<tailnet>.ts.net\ton your phone, or smithy attach it from a laptop");
+  else lines.push("-> smithy remote on\tserves this daemon on your tailnet (asks first) and prints a join string",
+    "-> smithy join <string>\ton the other machine: pairs, saves and opens smithy there",
+    "then open https://<this machine>.<tailnet>.ts.net\ton your phone, or /connect from another smithy");
   return { title: "Remote", lines };
 }
 
