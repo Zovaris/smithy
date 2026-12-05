@@ -103,6 +103,32 @@ func TestJoinPairsSavesAndMakesDefault(t *testing.T) {
 	}
 }
 
+func TestJoinRetriesATakenDeviceName(t *testing.T) {
+	t.Parallel()
+	var names []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/hello":
+			json.NewEncoder(w).Encode(Hello{Smithy: true, ID: "id1"})
+		case "/v1/pair":
+			var b struct{ Name string }
+			json.NewDecoder(r.Body).Decode(&b)
+			names = append(names, b.Name)
+			if b.Name == "laptop" {
+				w.WriteHeader(http.StatusBadRequest)
+				w.Write([]byte(`{"error":"a device named \"laptop\" is already paired"}`))
+				return
+			}
+			w.Write([]byte(`{"token":"smd_dev"}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	s, err := Join(context.Background(), tmpStore(t), Invite{Routes: []string{srv.URL}, Code: "ABCD-2345", ID: "id1", Name: "box"}, "laptop", true)
+	if err != nil || s.Token != "smd_dev" || strings.Join(names, " ") != "laptop laptop-2" {
+		t.Fatalf("a machine joining again pairs as laptop-2: %v %v", names, err)
+	}
+}
+
 func TestJoinRefusesAnotherDaemon(t *testing.T) {
 	t.Parallel()
 	d := fakeDaemon(t, "other", "ABCD-2345", false)

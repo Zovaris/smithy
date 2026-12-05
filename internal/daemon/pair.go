@@ -214,6 +214,7 @@ func (p *Pairing) RedeemFrom(addr, code, name string) (string, error) {
 		p.mu.Unlock()
 		return "", errBadCode
 	}
+	held := p.codes[hit]
 	delete(p.codes, hit)
 	p.mu.Unlock()
 	b := make([]byte, 32)
@@ -228,6 +229,9 @@ func (p *Pairing) RedeemFrom(addr, code, name string) (string, error) {
 		return append(ds, Device{ID: newDeviceID(ds), Name: name, Hash: hashToken(tok), Scope: scope, Created: now.UTC()}), nil
 	})
 	if err != nil {
+		p.mu.Lock()
+		p.codes[hit] = held
+		p.mu.Unlock()
 		return "", err
 	}
 	return tok, nil

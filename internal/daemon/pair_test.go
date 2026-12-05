@@ -48,6 +48,22 @@ func TestPairCodeIsOneTimeAndShortLived(t *testing.T) {
 	}
 }
 
+func TestPairNameClashKeepsTheCode(t *testing.T) {
+	t.Parallel()
+	p, _ := newPairing(t)
+	c1, _ := p.NewCode()
+	if _, err := p.Redeem(c1, "laptop"); err != nil {
+		t.Fatal(err)
+	}
+	c2, _ := p.NewCode()
+	if _, err := p.Redeem(c2, "laptop"); err == nil || !strings.Contains(err.Error(), "already paired") {
+		t.Fatalf("a taken name is refused: %v", err)
+	}
+	if _, err := p.Redeem(c2, "laptop-2"); err != nil {
+		t.Fatalf("the code survives a name clash, so join can retry another name: %v", err)
+	}
+}
+
 func TestPairFailuresLockOutPerAddress(t *testing.T) {
 	t.Parallel()
 	p, now := newPairing(t)

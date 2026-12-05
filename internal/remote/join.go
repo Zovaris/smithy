@@ -135,6 +135,9 @@ func Join(ctx context.Context, path string, inv Invite, host string, makeDefault
 	}
 	if inv.Code != "" {
 		tok, err := Pair(ctx, picked, inv.Code, host)
+		for n := 2; err != nil && strings.Contains(err.Error(), "already paired") && n <= 9; n++ {
+			tok, err = Pair(ctx, picked, inv.Code, host+"-"+strconv.Itoa(n))
+		}
 		if err != nil {
 			return Server{}, err
 		}
