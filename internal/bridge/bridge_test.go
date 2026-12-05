@@ -132,7 +132,7 @@ func TestDialFailureSaysWhy(t *testing.T) {
 	t.Setenv("SMITHY_SSH", p)
 	tg, _ := Parse("ssh://box")
 	for script, want := range map[string]string{
-		"echo 'sh: smithy: command not found' >&2\nexit 127": "smithy not found on the host",
+		"echo 'sh: smithy: command not found' >&2\nexit 127":  "smithy not found on the host",
 		"echo 'Permission denied (publickey).' >&2\nexit 255": "Permission denied",
 	} {
 		_ = os.WriteFile(p, []byte("#!/bin/sh\n"+script+"\n"), 0o700)
