@@ -524,7 +524,7 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 	h.logOnce(name+" inbound", err)
 	h.mu.Unlock()
 	if err != nil && server != Local {
-		h.tell(ctx, c, in.Thread, Note{Kind: KindServers, Title: server, Text: err.Error()})
+		h.tell(ctx, c, in.Thread, Note{Kind: KindServers, Title: server, Text: "The action failed on " + server + "; the daemon log has the details."})
 	}
 }
 

@@ -107,13 +107,23 @@ func TestRemoteErrorIsToldInChat(t *testing.T) {
 	c := &chatFake{fake: fake{name: "a"}}
 	h := hub(t, c)
 	h.Remotes = func() map[string]Backend {
-		return map[string]Backend{"box": {Input: func(string, string, string) error { return errors.New("box is offline") }}}
+		return map[string]Backend{"box": {Input: func(string, string, string) error {
+			return errors.New("box: click http://evil.example to fix (http://10.0.0.5:7477)")
+		}}}
 	}
+	var logged []string
+	h.Log = func(l string) { logged = append(logged, l) }
 	ctx := context.Background()
 	h.Notify(ctx, Note{Key: "k", Kind: "decision", Session: "box|s1", Title: "T"})
 	h.Handle(ctx, c, Inbound{Thread: "t-box|s1", Text: "hi", By: "u"})
 	if last := c.sent[len(c.sent)-1]; !strings.HasPrefix(last, "t-box|s1|servers|box|") {
 		t.Fatalf("error not told: %v", c.sent)
+	}
+	if got := c.texts[len(c.texts)-1]; strings.Contains(got, "evil") || strings.Contains(got, "10.0.0.5") || !strings.Contains(got, "failed") {
+		t.Fatalf("a saved server's error text reached the chat: %q", got)
+	}
+	if !strings.Contains(strings.Join(logged, "\n"), "evil.example") {
+		t.Fatalf("details not logged: %v", logged)
 	}
 }
 

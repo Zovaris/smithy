@@ -206,8 +206,8 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   (`servers.json`, `smithy join`) and relays its decisions, notes and chat answers, each resuming
   from its own cursor. With more than one server, titles start with `[server]`. In the main chat
   `/servers` lists them and `/server <name>` picks where your new chats and `idea:`s go (`/server
-  local` goes back); replies and buttons always reach the server they came from. An offline server
-  answers in chat with its error. Run the bot on one daemon only: a token has one receiver.
+  local` goes back); replies and buttons always reach the server they came from. A failed action on a server
+  says so in chat (details in the daemon log). Run the bot on one daemon only: a token has one receiver.
 - Weekly report: `smithy report week` prints what shipped, what failed, time and cost per harness
   and the decisions still waiting. The daemon posts it on Mondays only when you add the `report`
   kind to a connector's kinds.
