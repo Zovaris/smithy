@@ -50,7 +50,7 @@ var helpDocs = map[string]helpDoc{
 	"daemon":   {groupDaily, []string{"smithy daemon", "smithy daemon --bg", "smithy daemon --once"}, []string{"chat", "stop", "web", "auto"}},
 	"attach":   {groupDaily, []string{"smithy attach"}, []string{"daemon", "chat"}},
 	"servers":  {groupDaily, []string{"smithy servers", "smithy servers discover", "smithy servers add home http://100.64.0.2:7478 --code ABCD-2345", "smithy servers use home"}, []string{"pair", "chat"}},
-	"pair":     {groupDaily, []string{"smithy pair", "smithy pair list", "smithy pair revoke laptop"}, []string{"servers", "daemon"}},
+	"pair":     {groupDaily, []string{"smithy pair", "smithy pair --ro", "smithy pair list", "smithy pair revoke laptop"}, []string{"servers", "daemon"}},
 	"web":      {groupDaily, []string{"smithy web", "smithy web open"}, []string{"daemon"}},
 	"workflow": {groupDaily, []string{"smithy workflow example", "smithy workflow run repo-health", "smithy workflow history repo-health"}, []string{"cron", "run", "guard"}},
 	"cron":     {groupDaily, []string{`smithy cron add brief --prompt "Sum up my open PRs" --when "weekdays at 7:30"`, `smithy cron add nightly --workflow repo-health --cron "0 9 * * 1-5"`, "smithy cron enable nightly", "smithy cron list"}, []string{"workflow", "run", "daemon"}},

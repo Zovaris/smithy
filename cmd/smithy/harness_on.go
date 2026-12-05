@@ -44,7 +44,7 @@ func registerHarness() {
 		tok := func() (string, error) { return daemon.LoadToken(daemon.TokenFile(), false) }
 		return daemon.Web(args, daemon.Running, tok, kit.OpenURL, os.Stdout, os.Stderr)
 	})
-	register("pair", harnessSummary["pair"], daemon.PairUsage, "list revoke", func(args []string) int {
+	register("pair", harnessSummary["pair"], daemon.PairUsage, "--ro list revoke", func(args []string) int {
 		return daemon.PairCmd(args, os.Stdout, os.Stderr)
 	})
 	register("servers", harnessSummary["servers"], remote.Usage, "list add rm use discover --code", func(args []string) int {
