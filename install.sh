@@ -4,8 +4,11 @@
 #   curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s 0.14.1   # pinned
 #   curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s -- --update  # same, as an update
 #   ... | sh -s -- --no-skills   # binary only, skip `smithy skills install`
+#   ... | sh -s -- --server|--client|--both [--yes] [--dry-run]   # pick the role without the question
 # Installs the smithy binary, then runs `smithy skills install`, which copies the
-# skills into every agent it finds.
+# skills into every agent it finds. On a terminal it first asks the role: server (the daemon runs
+# here as a service, smithy daemon install, plus the skills), client (binary only, it connects to a
+# server elsewhere) or both (the default). --yes asks nothing; --dry-run prints the plan only.
 # Downloads smithy-<os>-<arch>.tar.gz (smithy-windows-amd64.zip) from the GitHub release, checks it
 # against the release's checksums.txt and its build attestation (gh), and unpacks smithy, smithy-md,
 # rg and their licenses into ~/.local/share/smithy/versions/<version>/
@@ -19,11 +22,16 @@ home=${SMITHY_HOME:-$HOME/.smithy}
 case ${XDG_DATA_HOME:-} in /*) data=$XDG_DATA_HOME/smithy ;; *) data=$HOME/.local/share/smithy ;; esac
 case ${XDG_BIN_HOME:-} in /*) bindir=$XDG_BIN_HOME ;; *) bindir=$HOME/.local/bin ;; esac
 limit=${SMITHY_DOWNLOAD_TIMEOUT:-120}
-noskills=; version=
+noskills=; version=; role=; yes=; dry=; update=
 for a in "$@"; do
   case $a in
-    --update) ;;
+    --update) update=1 ;;
     --no-skills) noskills=1 ;;
+    --server) role=server ;;
+    --client) role=client ;;
+    --both) role=both ;;
+    --yes|-y) yes=1 ;;
+    --dry-run) dry=1 ;;
     *) version=$a ;;
   esac
 done
@@ -32,6 +40,19 @@ version=${version#v}
 
 say() { echo "smithy install: $*" >&2; }
 die() { say "$*"; exit 3; }
+tty=${SMITHY_TTY:-/dev/tty}
+ontty() { [ -z "$yes" ] && { [ -n "${SMITHY_TTY:-}" ] || [ -t 2 ]; } && { : < "$tty"; } 2>/dev/null; }
+
+# The role: server runs the daemon here as a service (smithy daemon install) and gets the skills;
+# client only connects to a server elsewhere (binary only); both, the default, gets the skills and
+# lets bare smithy start the daemon when you need it. Asked on a terminal unless a flag says.
+if [ -z "$role" ] && [ -z "$update" ] && ontty; then
+  printf 'smithy install: install for [1] server (daemon as a service + skills)  [2] client (connects to a server)  [3] both? [3] ' >&2
+  ans=; read -r ans < "$tty" || true
+  case $ans in 1|server|s) role=server ;; 2|client|c) role=client ;; *) role=both ;; esac
+fi
+role=${role:-both}
+[ "$role" = client ] && noskills=1
 
 case "$(uname -s)" in
   Darwin) os=darwin ;; Linux) os=linux ;; MINGW*|MSYS*|CYGWIN*) os=windows ;;
@@ -51,6 +72,15 @@ exe=smithy$hx
 if [ "$os" = windows ]; then asset=smithy-windows-amd64.zip; else asset="smithy-$os-$arch.tar.gz"; fi
 
 case $version in ""|*[!0-9A-Za-z.-]*|.*) [ -z "$version" ] || die "bad version: $version" ;; esac
+
+if [ -n "$dry" ]; then
+  say "dry run, nothing changes; role $role"
+  say "would download ${version:+v$version}${version:-the latest release} ($asset), check its checksum and attestation, unpack it into $vdir and link $bindir/$exe"
+  if [ -n "$noskills" ]; then say "would skip the skills"; else say "would run: smithy skills install"; fi
+  [ "$role" = server ] && say "would run: smithy daemon install (the daemon as a service of this user, mode persistent)"
+  [ "$role" = client ] && say "then point it at your server: smithy servers add <name> <url>"
+  exit 0
+fi
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/smithy.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
 
@@ -139,8 +169,6 @@ helper rg ripgrep "smithy search --code uses git ls-files or rg on PATH"
 helper smithy-md "markdown helper" "the Plans view shows plain markdown"
 [ -e "$home" ] || { mkdir -p "$home" && : > "$home/.smithy-home"; }  # the marker lets uninstall --purge know the folder is smithy's
 say "installed v$version to $vdir/$version/$exe, command $bindir/$exe"
-tty=${SMITHY_TTY:-/dev/tty}
-ontty() { { [ -n "${SMITHY_TTY:-}" ] || [ -t 2 ]; } && { : < "$tty"; } 2>/dev/null; }
 case ":$PATH:" in
   *":$bindir:"*) ;;
   *)
@@ -169,9 +197,17 @@ case ":$PATH:" in
     fi ;;
 esac
 if [ -n "$noskills" ]; then
-  say "skills not installed (--no-skills); install them with: $bindir/$exe skills install"
+  [ "$role" = client ] || say "skills not installed (--no-skills); install them with: $bindir/$exe skills install"
 else
   say "installing the skills into every agent found (smithy skills install)"
   "$vdir/$version/$exe" skills install >&2 ||
     say "skills not installed yet (no agent found?); once an agent is installed run: $bindir/$exe skills install"
 fi
+case $role in
+  server)
+    say "installing the daemon as a service of this user (smithy daemon install)"
+    "$vdir/$version/$exe" daemon install >&2 ||
+      say "the service did not install; run it again with: $bindir/$exe daemon install" ;;
+  client) say "client only: point it at your server with: $bindir/$exe servers add <name> <url>" ;;
+  both) [ -n "$update" ] || say "bare smithy starts the daemon when you need it; to keep it always on: $bindir/$exe daemon install" ;;
+esac
