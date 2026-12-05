@@ -358,6 +358,8 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/live", sv.liveSocket)
 	mux.HandleFunc("POST /v1/live/ticket", sv.liveTicket)
 	mux.HandleFunc("POST /v1/decisions", sv.decide)
+	mux.HandleFunc("POST /v1/chat/input", sv.chatInput)
+	mux.HandleFunc("POST /v1/chat/intake", sv.chatIntake)
 	mux.HandleFunc("GET /v1/decisions/{id...}", sv.decision)
 	mux.HandleFunc("POST /v1/asks", sv.ask)
 	mux.HandleFunc("GET /v1/guard", sv.guardView)
