@@ -143,25 +143,40 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 - `daemon.socket true` also serves the API on `~/.smithy/daemon.sock` (mode 0600, the same
   token); `daemon.json` names it and the local TUI and `smithy attach` use it, falling back to
   the port. Windows skips it.
-- Remote access: `tailscale serve --bg 7477` puts it on your tailnet over HTTPS with the
-  identity header; smithy itself only reads `tailscale status --json` (for `smithy servers discover`). Any local process can send that header, so set
+- Remote access, two steps: `smithy remote on` here, `smithy join <string>` on the other machine.
+  `remote on` checks that Tailscale runs and is logged in (it finds the macOS and Windows app's CLI
+  off PATH, or `SMITHY_TAILSCALE`), asks before it runs `tailscale serve --bg <port>` (HTTPS on
+  this machine's `*.ts.net` name), offers your own Tailscale login for `daemon.allow` (applied
+  without a restart), starts the daemon if none runs and prints a join string
+  `smithy://pair?u=<url>&c=<code>&id=<daemon id>&n=<name>` plus a QR code. The code is the one
+  `smithy pair` makes: one use, 5 minutes. `join` tries each url, refuses a daemon whose hello
+  answers another id, pairs, saves the server (name, url, every route, id, device token) and makes
+  it the default, then opens smithy there. `remote status` and `remote off` (which asks, then
+  `tailscale serve --https=443 off`) round it out; `--tailnet`, `--ssh` and `--cloudflare`
+  (ADR 0023) are not available yet. Any local process can send the identity header, so set
   `daemon.allow` only on a machine where every local user is trusted (the dedicated OS user above).
+  A refused login gets a 401 that names `daemon.allow`.
 - Another machine without tailscale serve: set `daemon.listen` to this machine's Tailscale
   `ip:port` (100.64.0.0/10 or fd7a:115c:a1e0::/48; the listener is plain HTTP, so any other address
   is refused, and off a tailnet you put a TLS proxy such as `tailscale serve` in front of the
-  loopback port instead), run `smithy pair` here and `smithy servers add <name> http://<ip>:<port>
-  --code <code>` there. That listener takes only paired devices' bearer tokens (revoked with `smithy
+  loopback port instead), run `smithy pair` here and `smithy join http://<ip>:<port> <code>`
+  there (`remote on` adds this route to its join string when `daemon.listen` is set). That listener takes only paired devices' bearer tokens (revoked with `smithy
   pair revoke`), never the daemon token or the login header. Settings routes (`/v1/guard/suggested`,
   `/v1/setup/kit`, `/v1/setup/skills/install`) and `/v1/servers` need the daemon token, so a device
   cannot change them. `smithy servers` lists saved daemons with their status,
   `smithy servers discover` finds Tailscale peers running smithy, and `/connect` in the chat or
-  the web sidebar switches between them; `--server` / `SMITHY_SERVER` pick one for a run.
+  the web sidebar switches between them; `--server` / `SMITHY_SERVER` pick one for a run. A pick in
+  `/connect` no longer changes the saved default (`smithy servers use` does); a peer or a typed url
+  that needs pairing asks for the code there, and "Enter host" takes a join string. When the server
+  bare smithy opens does not answer, it shows why (offline, not paired, another error) and the
+  servers to switch to (`r` retry, `l` local) instead of exiting.
 - `smithy attach [url]` follows it in a terminal UI: live events, the decisions waiting on you
   (keys 1-9 answer; the first answer wins, a later one shows the recorded outcome), and on a lost
   connection it retries and resumes after the last event seen, so a daemon restart neither
   repeats nor drops events. Without a url it uses the local daemon and its token; a non-loopback
   url sends no token (`daemon.allow` decides).
-- `smithy doctor` reports whether it runs, a stale `daemon.json`, and a token readable by others.
+- `smithy doctor` reports whether it runs, a stale `daemon.json`, and a token readable by others;
+  with `daemon.allow` set it also checks that Tailscale runs, is logged in and serves the daemon.
 
 ![How remote access works](remote.svg)
 

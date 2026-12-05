@@ -17,7 +17,7 @@ On a terminal it first asks what this machine is for:
 | Role | What it installs |
 |---|---|
 | `server` | the binary, the skills, and the daemon as a service of this user (`smithy daemon install`) |
-| `client` | the binary only; point it at your server with `smithy servers add <name> <url>` |
+| `client` | the binary only; point it at your server with `smithy join <string>` (`smithy remote on` prints it there) |
 | `both` (default) | the binary and the skills; bare `smithy` starts the daemon when you need it |
 
 Scripts pick the role with `--server`, `--client` or `--both`; `--yes` asks nothing (role `both`
