@@ -585,7 +585,7 @@ func (sv *Server) redeem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	tok, err := sv.Pair.RedeemFrom(clientIP(r, sv.TrustedProxies), b.Code, b.Name)
+	tok, err := sv.Pair.RedeemFrom(sv.clientAddr(r), b.Code, b.Name)
 	if locked, ok := errors.AsType[*LockedError](err); ok {
 		w.Header().Set("Retry-After", retryAfter(locked.RetryAfter))
 		writeJSON(w, 429, map[string]string{"error": err.Error()})

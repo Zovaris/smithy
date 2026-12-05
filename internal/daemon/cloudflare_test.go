@@ -14,6 +14,7 @@ import (
 	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/remote"
 	"github.com/Zovaris/smithy/internal/tunnel"
+	"github.com/Zovaris/smithy/internal/workflow"
 )
 
 // fakeCloudflared is a script that prints a quick tunnel URL and waits, as cloudflared does.
@@ -178,5 +179,51 @@ func TestRemoteCloudflareStatusAndOff(t *testing.T) {
 	}
 	if strings.Join(*ran, "|") != "GET |DELETE " {
 		t.Fatalf("%v", *ran)
+	}
+}
+
+// tunnelTarget starts a tunnel with the fake cloudflared and returns the listener it forwards to.
+func tunnelTarget(t *testing.T, sv *Server, local string) string {
+	t.Helper()
+	bin := fakeCloudflared(t)
+	var target string
+	sv.Cloudflared = func(ctx context.Context, tg string) (*tunnel.Tunnel, error) {
+		target = tg
+		return tunnel.Start(ctx, bin, tg, 5*time.Second)
+	}
+	t.Cleanup(func() { sv.StopTunnel() })
+	if code, b := status(t, do(t, "POST", local+"/v1/remote/cloudflare", "{}", bearer(testToken))); code != 200 {
+		t.Fatalf("%d %s", code, b)
+	}
+	return target
+}
+
+func TestTunnelNeverOpensScheduleHooks(t *testing.T) {
+	sv, u, _ := workflowTest(t)
+	sv.Workflows.Store.SaveSchedule(workflow.Schedule{Name: "hook", Workflow: "askme", Webhook: true})
+	sv.Workflows.Store.EnableSchedule("hook", time.Now())
+	tok := sv.Workflows.Store.HookToken("hook")
+	target := tunnelTarget(t, sv, u)
+	if code, b := status(t, do(t, "POST", target+"/v1/hooks/schedules/hook", `{}`, map[string]string{"X-Smithy-Hook": tok})); code != 404 {
+		t.Fatalf("a schedule hook is for this machine only, never through the tunnel: %d %s", code, b)
+	}
+}
+
+func TestTunnelPairingLimitsAreKeyedByTheRealClient(t *testing.T) {
+	t.Parallel()
+	sv, local, _ := newRemoteTest(t)
+	target := tunnelTarget(t, sv, local.URL)
+	try := func(ip string) int {
+		code, _ := status(t, do(t, "POST", target+"/v1/pair", `{"code":"WRNG-CODE","name":"x"}`, map[string]string{"CF-Connecting-IP": ip}))
+		return code
+	}
+	for range PairMaxFails {
+		try("203.0.113.7")
+	}
+	if code := try("203.0.113.7"); code != 429 {
+		t.Fatalf("the attacker is locked: %d", code)
+	}
+	if code := try("198.51.100.9"); code == 429 {
+		t.Fatal("another client through the tunnel is not locked by one attacker")
 	}
 }

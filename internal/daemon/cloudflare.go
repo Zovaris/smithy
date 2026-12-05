@@ -80,7 +80,11 @@ func (sv *Server) startTunnel(bin string) error {
 	if err != nil {
 		return err
 	}
-	srv := &http.Server{Handler: sv.RemoteHandler(), ReadHeaderTimeout: 10 * time.Second}
+	rh := sv.RemoteHandler()
+	via := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rh.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), tunnelKey{}, true)))
+	})
+	srv := &http.Server{Handler: via, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
 	run := sv.Cloudflared
 	if run == nil {
@@ -123,6 +127,27 @@ func (sv *Server) cloudflareOff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"stopped": sv.StopTunnel()})
+}
+
+type tunnelKey struct{}
+
+// viaTunnel reports a request that came in through the quick tunnel: from cloudflared on
+// loopback, but from anyone on the internet.
+func viaTunnel(r *http.Request) bool {
+	ok, _ := r.Context().Value(tunnelKey{}).(bool)
+	return ok
+}
+
+// cloudflaredNet is cloudflared's address on the tunnel listener: there CF-Connecting-IP, which
+// Cloudflare's edge sets, names the client.
+var cloudflaredNet = []*net.IPNet{{IP: net.IPv4(127, 0, 0, 1).To4(), Mask: net.CIDRMask(32, 32)}}
+
+// clientAddr is the request's client for the pairing limits and last-seen addresses.
+func (sv *Server) clientAddr(r *http.Request) string {
+	if viaTunnel(r) {
+		return clientIP(r, cloudflaredNet)
+	}
+	return clientIP(r, sv.TrustedProxies)
 }
 
 // StopTunnel ends the quick tunnel, if one runs, and reports whether one did.
