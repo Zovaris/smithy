@@ -56,7 +56,7 @@ func cloudflareOn(ctx context.Context, e *RemoteEnv) int {
 	}
 	fmt.Fprintf(e.Out, "tunnel: %s -> this daemon (paired devices only)\n", t.URL)
 	id := e.ID()
-	if err := reach(ctx, e, t.URL, id); err != nil {
+	if err := reachTunnel(ctx, e, t.URL, id); err != nil {
 		fmt.Fprintf(e.Out, "warning: %s does not answer yet (%v); Cloudflare can take a minute, the join string below may still work\n", t.URL, err)
 	}
 	c, err := e.Code(ctx, i)
@@ -75,8 +75,8 @@ func cloudflareOn(ctx context.Context, e *RemoteEnv) int {
 	return 0
 }
 
-// reach waits until the public URL answers hello as this daemon.
-func reach(ctx context.Context, e *RemoteEnv, url, id string) error {
+// reachTunnel waits until the public URL answers hello as this daemon.
+func reachTunnel(ctx context.Context, e *RemoteEnv, url, id string) error {
 	ctx, cancel := context.WithTimeout(ctx, cfReachWait)
 	defer cancel()
 	for {
