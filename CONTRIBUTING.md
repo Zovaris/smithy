@@ -44,7 +44,10 @@
 
 - `main` is protected: changes land through a pull request with green `check` and
   `windows-launcher`; no direct pushes, force-pushes or deletion. A release is a PR that bumps
-  `shared/VERSION` and the CHANGELOG, then a `v*` tag on the merged commit.
+  `shared/VERSION` and the CHANGELOG, then a `v*` tag on the merged commit. It also moves the
+  cloudflared pin in `internal/tunnel/cloudflared.go` to the latest release: each asset's sha256
+  from `gh api repos/cloudflare/cloudflared/releases/latest`, checked by downloading it, and for
+  a `.tgz` the sha256 of the `cloudflared` inside.
 - Pull requests follow `.github/pull_request_template.md`.
 - Dependabot (`.github/dependabot.yml`) opens one weekly PR per ecosystem (Go modules, `web/`
   packages, GitHub Actions) for minor and patch updates, and a separate PR for each major. They

@@ -475,6 +475,7 @@ func foreground(ctx context.Context, o runOpts) int {
 				_, _ = api.Append("daemon_down", "", map[string]any{"pid": info.PID})
 				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 				defer cancel()
+				api.StopTunnel()
 				_ = hs.Shutdown(ctx)
 				if rs != nil {
 					_ = rs.Shutdown(ctx)
