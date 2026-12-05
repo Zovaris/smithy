@@ -23,6 +23,7 @@ import (
 	"github.com/Zovaris/smithy/internal/models"
 	"github.com/Zovaris/smithy/internal/remote"
 	"github.com/Zovaris/smithy/internal/store"
+	"github.com/Zovaris/smithy/internal/tunnel"
 	"github.com/Zovaris/smithy/internal/web"
 	"github.com/Zovaris/smithy/internal/workflow"
 )
@@ -91,9 +92,14 @@ type Server struct {
 	Ctx context.Context
 	// Pair hands out pairing codes and checks device tokens; nil: pairing is off.
 	Pair *Pairing
+	// Push keeps Web Push subscriptions and sends to them; nil: push is off.
+	Push *Pusher
 	// TrustedProxies (daemon.trusted_proxies) are the proxies whose X-Forwarded-For or
 	// CF-Connecting-IP names the real client, for the pairing limits and last-seen addresses.
 	TrustedProxies []*net.IPNet
+	// Cloudflared, when set, replaces running cloudflared for a quick tunnel to target (tests).
+	Cloudflared func(ctx context.Context, target string) (*tunnel.Tunnel, error)
+	cf          cfState
 	// Whois, when set, replaces `tailscale whois` to verify a Tailscale-User-Login (tests).
 	Whois func(ctx context.Context, ip string) (string, error)
 	node  tailnetNode
@@ -346,6 +352,9 @@ var (
 func (sv *Server) apiMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/state", sv.state)
+	mux.HandleFunc("GET /v1/push/key", sv.pushKey)
+	mux.HandleFunc("POST /v1/push/subscriptions", sv.pushSubscribe)
+	mux.HandleFunc("DELETE /v1/push/subscriptions", sv.pushUnsubscribe)
 	mux.HandleFunc("GET /v1/live", sv.liveSocket)
 	mux.HandleFunc("POST /v1/live/ticket", sv.liveTicket)
 	mux.HandleFunc("POST /v1/decisions", sv.decide)
@@ -483,6 +492,9 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/devices", sv.listDevices)
 	mux.HandleFunc("DELETE /v1/devices/{id}", sv.revokeDevice)
 	mux.HandleFunc("/v1/remote/tailnet", sv.tailnetAPI)
+	mux.HandleFunc("GET /v1/remote/cloudflare", sv.cloudflareStatus)
+	mux.HandleFunc("POST /v1/remote/cloudflare", sv.cloudflareOn)
+	mux.HandleFunc("DELETE /v1/remote/cloudflare", sv.cloudflareOff)
 	return sv.guarded(mux, false)
 }
 
@@ -518,6 +530,7 @@ func (sv *Server) guarded(mux *http.ServeMux, remote bool) http.Handler {
 		}
 		r.Header.Set("X-Smithy-Who", c.who)
 		r.Header.Set("X-Smithy-Scope", c.scope)
+		r.Header.Set("X-Smithy-Device", c.device)
 		sv.touch()
 		sv.counted(mux, w, r)
 	})
@@ -592,7 +605,7 @@ func (sv *Server) redeem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	tok, err := sv.Pair.RedeemFrom(clientIP(r, sv.TrustedProxies), b.Code, b.Name)
+	tok, err := sv.Pair.RedeemFrom(sv.clientAddr(r), b.Code, b.Name)
 	if locked, ok := errors.AsType[*LockedError](err); ok {
 		w.Header().Set("Retry-After", retryAfter(locked.RetryAfter))
 		writeJSON(w, 429, map[string]string{"error": err.Error()})

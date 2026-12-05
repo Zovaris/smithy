@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -21,10 +22,11 @@ import (
 	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/qr"
 	"github.com/Zovaris/smithy/internal/remote"
+	"github.com/Zovaris/smithy/internal/tunnel"
 )
 
 // RemoteUsage is the text for `smithy remote --help`.
-const RemoteUsage = `usage: smithy remote [on | status | off] [--yes] [--no-qr] [--tailnet ...]
+const RemoteUsage = `usage: smithy remote [on | status | off] [--yes] [--no-qr] [--tailnet ... | --cloudflare]
 Lets your other machines use this daemon, over your tailnet (system Tailscale):
   on       checks Tailscale is running and logged in, asks before it runs tailscale serve in the
            background (HTTPS on this machine's *.ts.net name), offers your own Tailscale login for
@@ -39,7 +41,13 @@ Lets your other machines use this daemon, over your tailnet (system Tailscale):
            unless --auth-key-file <file> (or TS_AUTHKEY) holds an auth key; --name <device>,
            --tag tag:x (repeat), --ephemeral, --control-url <url> (Headscale, best effort).
            off --tailnet stops the node; status shows it.
-Other transports (--ssh; --cloudflare) are not available yet.`
+--cloudflare  no account needed: a Cloudflare quick tunnel instead of Tailscale, after asking. It
+           gives a temporary public https://*.trycloudflare.com URL (Cloudflare: for testing);
+           devices still need the pairing code. It runs cloudflared from PATH or
+           SMITHY_CLOUDFLARED; with none, it asks before it downloads cloudflared ` + tunnel.Version + `
+           (sha256 pinned in smithy) to ~/.smithy/bin. The URL changes every time the tunnel
+           starts; it stops with the daemon or smithy remote off --cloudflare.
+Other transports (--ssh) are not available yet.`
 
 // RemoteEnv is what RemoteCmd reads and does; zero fields take the real ones.
 type RemoteEnv struct {
@@ -58,6 +66,12 @@ type RemoteEnv struct {
 	Node func(ctx context.Context, i *Info, method string, o *api.TailnetStart) (api.TailnetStatus, error)
 	Poll time.Duration // how often remote on --tailnet checks the node; 0: 1s
 	Wait time.Duration // how long it waits for login and HTTPS; 0: 10 minutes
+	// Cloudflare picks the quick tunnel (--cloudflare) instead of Tailscale.
+	Cloudflare bool
+	FindCF     func() (string, error)                                                            // the cloudflared to run; tunnel.ErrNotFound: none
+	FetchCF    func(ctx context.Context) (string, error)                                         // downloads the pinned cloudflared
+	CF         func(ctx context.Context, i *Info, method string, bin string) (api.Tunnel, error) // /v1/remote/cloudflare
+	Reach      func(ctx context.Context, url string) (remote.Hello, error)                       // hello through the public URL
 }
 
 // IDFile is <smithy home>/daemon.id.
@@ -153,6 +167,28 @@ func (e *RemoteEnv) defaults() {
 	if e.Host == "" {
 		e.Host, _ = os.Hostname()
 	}
+	if e.FindCF == nil {
+		e.FindCF = func() (string, error) { return tunnel.Find(BinDir()) }
+	}
+	if e.FetchCF == nil {
+		e.FetchCF = func(ctx context.Context) (string, error) {
+			return tunnel.Download(ctx, &http.Client{Timeout: 5 * time.Minute}, tunnel.ReleaseBase, BinDir())
+		}
+	}
+	if e.CF == nil {
+		e.CF = func(ctx context.Context, i *Info, method, bin string) (api.Tunnel, error) {
+			tok, err := LoadToken(TokenFile(), false)
+			if err != nil {
+				return api.Tunnel{}, err
+			}
+			return (&Client{Base: i.URL(), Token: tok}).Cloudflare(ctx, method, bin)
+		}
+	}
+	if e.Reach == nil {
+		e.Reach = func(ctx context.Context, url string) (remote.Hello, error) {
+			return remote.HelloAt(ctx, url, 10*time.Second)
+		}
+	}
 }
 
 // allowReader reads daemon.allow at most once per ttl.
@@ -225,7 +261,9 @@ func RemoteCmd(args []string, e *RemoteEnv) int {
 		case "--no-qr":
 			e.NoQR = true
 		case "--tailscale":
-		case "--ssh", "--cloudflare", "--public":
+		case "--cloudflare":
+			e.Cloudflare = true
+		case "--ssh", "--public":
 			if e.Out == nil {
 				e.Out = os.Stdout
 			}
@@ -256,6 +294,14 @@ func RemoteCmd(args []string, e *RemoteEnv) int {
 		case "off":
 			return tailnetOff(ctx, e)
 		}
+	}
+	switch {
+	case e.Cloudflare && sub == "on":
+		return cloudflareOn(ctx, e)
+	case e.Cloudflare && sub == "status":
+		return cloudflareStatus(ctx, e)
+	case e.Cloudflare && sub == "off":
+		return cloudflareOff(ctx, e)
 	}
 	switch sub {
 	case "on":

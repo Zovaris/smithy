@@ -55,6 +55,7 @@ var labels = map[string]string{
 	"connect.telegram.notify": "Telegram alerts channel", "connect.telegram.chat": "Telegram chat channel",
 	"connect.telegram.kinds": "Telegram sends these kinds", "connect.telegram.users": "Telegram users who may answer",
 	"connect.slack.notify": "Slack alerts channel", "connect.slack.chat": "Slack chat channel", "connect.slack.channel": "Slack channel to post in",
+	"connect.push.kinds":  "Web Push sends these kinds",
 	"connect.slack.kinds": "Slack sends these kinds", "connect.slack.users": "Slack users who may answer",
 	"connect.discord.notify": "Discord alerts channel", "connect.discord.chat": "Discord chat channel", "connect.discord.channel": "Discord channel to post in",
 	"connect.discord.users": "Discord users who may answer", "connect.discord.kinds": "Discord sends these kinds",

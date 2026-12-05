@@ -411,6 +411,11 @@ func getJSON(ctx context.Context, hc *http.Client, base, path, token string, tim
 	return json.NewDecoder(http.MaxBytesReader(nil, res.Body, 4<<20)).Decode(v)
 }
 
+// HelloAt is GET base/v1/hello, refused when the answer is not a smithy daemon's.
+func HelloAt(ctx context.Context, base string, timeout time.Duration) (Hello, error) {
+	return hello(ctx, nil, base, timeout)
+}
+
 func hello(ctx context.Context, hc *http.Client, base string, timeout time.Duration) (Hello, error) {
 	var h Hello
 	if err := getJSON(ctx, hc, base, "/v1/hello", "", timeout, &h); err != nil {

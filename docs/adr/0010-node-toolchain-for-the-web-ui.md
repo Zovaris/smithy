@@ -29,3 +29,10 @@ harness build's exceptions), and `go build` must keep working on a machine witho
   bundle budget CI enforces.
 - Bad: a web change needs Node locally and a committed rebuild of `dist`; generated files show in
   diffs; npm dependencies need their own updates.
+
+## Amendment (2026-12-04): per-build first-load budget
+
+The embedded build keeps 36 KB (36864 bytes gzip). The app build (`npm run build:app`,
+`web/dist-app`) gets 40 KB (40960 bytes): it carries the transport seam and server picker the
+embedded page does not need. `budget.mjs` picks the budget from the build it checks. Lazy-loading
+stays the rule: a screen that is not on the first load is a lazy chunk in both builds.

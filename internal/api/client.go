@@ -409,6 +409,24 @@ func (c *Client) Tailnet(ctx context.Context, method string, st *TailnetStart) (
 	return s, c.call(ctx, method, "/v1/remote/tailnet", body, &s)
 }
 
+// Tunnel is the daemon's Cloudflare quick tunnel (GET /v1/remote/cloudflare).
+type Tunnel struct {
+	On      bool      `json:"on"`
+	URL     string    `json:"url,omitempty"`
+	Started time.Time `json:"started,omitzero"`
+}
+
+// Cloudflare is /v1/remote/cloudflare: GET reads the tunnel, POST starts it (running bin, or the
+// cloudflared the daemon finds when bin is empty), DELETE stops it.
+func (c *Client) Cloudflare(ctx context.Context, method, bin string) (Tunnel, error) {
+	var t Tunnel
+	var body any
+	if method == "POST" {
+		body = map[string]string{"bin": bin}
+	}
+	return t, c.call(ctx, method, "/v1/remote/cloudflare", body, &t)
+}
+
 // PairCode is a pairing code, when it stops working and the scope its device gets.
 type PairCode struct {
 	Code    string    `json:"code"`
