@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/bridge"
 	"github.com/Zovaris/smithy/internal/events"
 	livech "github.com/Zovaris/smithy/internal/live"
 	"github.com/Zovaris/smithy/internal/models"
@@ -59,6 +60,9 @@ func (c *Client) HTTPClient() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
+	if t, ok := c.ssh(); ok {
+		return bridge.HTTPClient(t, DefaultTimeout)
+	}
 	if c.Socket != "" {
 		h, _ := viaSocket.LoadOrStore(c.Socket, &http.Client{Timeout: DefaultTimeout, Transport: &http.Transport{DialContext: socketDial(c.Socket)}})
 		return h.(*http.Client)
@@ -82,9 +86,26 @@ func socketDial(path string) func(ctx context.Context, network, addr string) (ne
 	}
 }
 
+// ssh is the target when Base is ssh://user@host: requests go through `smithy bridge` there.
+func (c *Client) ssh() (bridge.Target, bool) {
+	if !bridge.Is(c.Base) {
+		return bridge.Target{}, false
+	}
+	t, err := bridge.Parse(c.Base)
+	return t, err == nil
+}
+
+// base is the URL requests are built on: an ssh server's daemon sees a loopback Host.
+func (c *Client) base() string {
+	if bridge.Is(c.Base) {
+		return bridge.Base
+	}
+	return strings.TrimRight(c.Base, "/")
+}
+
 // NewRequest builds an authenticated request to path on the daemon.
 func (c *Client) NewRequest(ctx context.Context, method, path string, body []byte) (*http.Request, error) {
-	r, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(c.Base, "/")+path, bytes.NewReader(body))
+	r, err := http.NewRequestWithContext(ctx, method, c.base()+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +251,7 @@ func (c *Client) Follow(ctx context.Context, since int64, out chan<- ClientMsg) 
 
 // live reads the event log over one live channel connection (ADR 0018).
 func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (connected bool, err error) {
-	u, err := url.Parse(strings.TrimRight(c.Base, "/") + "/v1/live")
+	u, err := url.Parse(c.base() + "/v1/live")
 	if err != nil {
 		return false, err
 	}
@@ -242,7 +263,11 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 	for k, v := range c.Header {
 		h.Set(k, v)
 	}
-	conn, err := wsframe.DialVia(ctx, u, h, socketDial(c.Socket))
+	dial := socketDial(c.Socket)
+	if t, ok := c.ssh(); ok {
+		dial = bridge.Dialer(t)
+	}
+	conn, err := wsframe.DialVia(ctx, u, h, dial)
 	if err != nil {
 		return false, err
 	}

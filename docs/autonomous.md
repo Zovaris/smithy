@@ -154,7 +154,17 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   answers another id, pairs, saves the server (name, url, every route, id, device token) and makes
   it the default, then opens smithy there. `remote status` and `remote off` (which asks, then
   `tailscale serve --https=443 off`) round it out; `--tailnet`, `--ssh` and `--cloudflare`
-  (ADR 0023) are not available yet. Any local process can send the identity header, so set
+  (ADR 0023) are not available yet.
+- Over SSH, nothing to set up on the host but `smithy` on its non-interactive PATH:
+  `smithy join ssh://me@box[:port]` runs your own `ssh` (`SMITHY_SSH` overrides it), so
+  `~/.ssh/config`, the agent, ProxyJump and hardware keys work, and ssh may ask for the host key
+  or a passphrase the first time. It runs `smithy bridge --pair <this host>` there, which mints a
+  device token over that session (no pairing code: ssh already checked you are the daemon's OS
+  user) and saves the server as `ssh://me@box` with it. From then on each connection runs
+  `ssh -T -o BatchMode=yes box smithy bridge`: it starts the daemon if needed, writes
+  `SMITHY-BRIDGE/1` (login banners before it are skipped) and copies stdio to the daemon's
+  loopback port, so the chat, `smithy servers`, `/connect` and the web switcher work unchanged and
+  reconnect the same way. Nothing listens on the network. `smithy pair revoke` removes the device. Any local process can send the identity header, so set
   `daemon.allow` only on a machine where every local user is trusted (the dedicated OS user above).
   A refused login gets a 401 that names `daemon.allow`.
 - Another machine without tailscale serve: set `daemon.listen` to this machine's Tailscale
