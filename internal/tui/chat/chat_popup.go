@@ -31,6 +31,7 @@ var slashCommands = []slashCommand{
 	{"config", "[filter]", "every setting in one place: grouped, searchable, ←→ changes a value"},
 	{"theme", "[steel|frost|plum|moss|dune|dusk|rose]", "the color theme this TUI and the web share (ui.theme)"},
 	{"connect", "", "which daemon this chat talks to, and how to reach another"},
+	{"servers", "", "saved servers: add, rename, make default, remove; this machine's devices"},
 	{"web", "", "open the web UI in your browser"},
 	{"remote", "", "reach this daemon from your phone or another machine"},
 	{"tasks", "", "background tasks (ctrl+t): output, stop; !&cmd starts one, a long !cmd moves there"},

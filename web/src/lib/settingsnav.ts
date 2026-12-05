@@ -45,10 +45,11 @@ export type Section = { id: string; label: string; group?: string };
 // HEADINGS put the sections under a few headings in the side list; a section not named here
 // (a group a newer daemon adds) sits under System.
 const HEADINGS: [string, string[]][] = [
+  ["This device", ["servers"]],
   ["Agents & models", ["agents", "kit", "harnesses", "keys", "agent", "models"]],
   ["Interface", ["appearance"]],
   ["Automation", ["workflow", "tend", "serve"]],
-  ["Connections", ["notify", "servers"]],
+  ["Connections", ["notify", "devices"]],
   ["System", ["advanced", "doctor"]],
 ];
 const headingOf = (id: string) => HEADINGS.findIndex(([, ids]) => ids.includes(id));
@@ -59,7 +60,7 @@ const HEAD: Section[] = [
   { id: "harnesses", label: "Harnesses" },
   { id: "keys", label: "API keys" },
 ];
-const TAIL: Section[] = [{ id: "doctor", label: "Doctor" }];
+const TAIL: Section[] = [{ id: "devices", label: "Devices" }, { id: "doctor", label: "Doctor" }];
 
 export function sections(groups: ConfigGroup[]): Section[] {
   const mid: Section[] = groups.map((g) => ({ id: g.id, label: g.label }));
