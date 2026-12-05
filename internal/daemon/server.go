@@ -41,9 +41,13 @@ type Server struct {
 	st         *store.Store
 	token      string
 	allow      []string
-	log        func(string)
-	started    time.Time
-	life       events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
+	// AllowFrom, when set, is daemon.allow read now, so smithy remote on applies without a restart.
+	AllowFrom func() []string
+	// ID is this daemon's id (daemon.id), in hello so a client notices another daemon at its URL.
+	ID      string
+	log     func(string)
+	started time.Time
+	life    events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
 	// Tend, when set, is the PR tender GET /v1/tend reports.
 	Tend *Tender
 	// Links, when set, keeps each session's PR and issue links live (GET /v1/sessions/{id}/links).
@@ -425,7 +429,11 @@ func (sv *Server) apiMux() *http.ServeMux {
 func (sv *Server) public(w http.ResponseWriter, r *http.Request) bool {
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/v1/hello":
-		writeJSON(w, 200, map[string]any{"smithy": true, "version": sv.Version})
+		h := map[string]any{"smithy": true, "version": sv.Version}
+		if sv.ID != "" {
+			h["id"] = sv.ID
+		}
+		writeJSON(w, 200, h)
 	case r.Method == "POST" && r.URL.Path == "/v1/pair":
 		sv.redeem(w, r)
 	case r.Method == "POST" && r.URL.Path == "/v1/hooks/github":
@@ -457,7 +465,7 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("/v1/servers/{name}/{rest...}", sv.proxyServer)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1" && !strings.HasPrefix(r.URL.Path, "/v1/") {
-			if !ShellAllowed(r, sv.allow) {
+			if !ShellAllowed(r, sv.allowed()) {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
@@ -469,7 +477,7 @@ func (sv *Server) Handler() http.Handler {
 			return
 		}
 		liveToken(r)
-		who, ok := Authorize(r, sv.token, sv.allow)
+		who, ok := Authorize(r, sv.token, sv.allowed())
 		if !ok {
 			if loopback, _ := hostKind(r); loopback {
 				who, ok = sv.device(r)
@@ -477,13 +485,30 @@ func (sv *Server) Handler() http.Handler {
 		}
 		if !ok {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="smithy"`)
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			http.Error(w, unauthorizedText(r), http.StatusUnauthorized)
 			return
 		}
 		r.Header.Set("X-Smithy-Who", who)
 		sv.touch()
 		sv.counted(mux, w, r)
 	})
+}
+
+// allowed is daemon.allow: read now when AllowFrom is set, else as it was at start.
+func (sv *Server) allowed() []string {
+	if sv.AllowFrom != nil {
+		return sv.AllowFrom()
+	}
+	return sv.allow
+}
+
+// unauthorizedText says why a request through tailscale serve was refused.
+func unauthorizedText(r *http.Request) string {
+	login := strings.ToLower(strings.TrimSpace(r.Header.Get(LoginHeader)))
+	if _, tailnet := hostKind(r); tailnet && login != "" && r.Header.Get("Authorization") == "" {
+		return "unauthorized: the Tailscale login " + login + " is not in this daemon's daemon.allow; its owner runs smithy remote on (which offers their own login) or smithy config set daemon.allow " + login + ", or pairs this device: smithy join with the string smithy remote on prints"
+	}
+	return "unauthorized"
 }
 
 // RemoteHandler is the daemon.listen API: a paired device's bearer token (never the daemon's) on
