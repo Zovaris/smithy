@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/url"
 	"os"
-	"os/exec"
 	"strings"
 	"time"
 )
@@ -36,7 +35,7 @@ type Env struct {
 func TailscaleStatus(ctx context.Context) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	return exec.CommandContext(ctx, "tailscale", "status", "--json").Output()
+	return Tailscale(ctx, "status", "--json")
 }
 
 // Cmd runs `smithy servers`.

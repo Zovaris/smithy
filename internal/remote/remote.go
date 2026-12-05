@@ -208,36 +208,21 @@ type Peer struct {
 	OS   string `json:"os,omitempty"`
 }
 
-// ParseTailscale reads `tailscale status --json`: the online peers, sorted by host.
+// ParseTailscale reads `tailscale status --json`: the online peers, sorted by host. A machine that
+// is logged out, stopped or waiting for approval is an error that says so, not "no peers".
 func ParseTailscale(b []byte) ([]Peer, error) {
-	var st struct {
-		Peer map[string]struct {
-			HostName     string
-			DNSName      string
-			TailscaleIPs []string
-			Online       bool
-			OS           string
-		}
+	st, err := ParseStatus(b)
+	if err != nil {
+		return nil, err
 	}
-	if err := json.Unmarshal(b, &st); err != nil {
-		return nil, fmt.Errorf("tailscale status: %w", err)
+	if p := st.Problem(); p != "" {
+		return nil, errors.New(p)
 	}
-	var out []Peer
-	for _, p := range st.Peer {
-		if !p.Online {
-			continue
-		}
-		ip := ""
-		for _, a := range p.TailscaleIPs {
-			if !strings.Contains(a, ":") {
-				ip = a
-				break
-			}
-		}
-		out = append(out, Peer{Host: p.HostName, DNS: strings.TrimSuffix(p.DNSName, "."), IP: ip, OS: p.OS})
-	}
-	slices.SortFunc(out, func(a, b Peer) int { return strings.Compare(a.Host, b.Host) })
-	return out, nil
+	return st.Peers, nil
+}
+
+func sortPeers(ps []Peer) {
+	slices.SortFunc(ps, func(a, b Peer) int { return strings.Compare(a.Host, b.Host) })
 }
 
 // Found is a peer that answered as a smithy daemon at URL.
