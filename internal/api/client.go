@@ -376,6 +376,39 @@ func (c *Client) PairCode(ctx context.Context, scope string) (PairCode, error) {
 	return p, c.call(ctx, "POST", "/v1/pair/code", map[string]string{"scope": scope}, &p)
 }
 
+// TailnetStart is what POST /v1/remote/tailnet starts the embedded tailnet node with. AuthKey
+// is used once and never stored.
+type TailnetStart struct {
+	Name       string   `json:"name,omitempty"`
+	Tags       []string `json:"tags,omitempty"`
+	Ephemeral  bool     `json:"ephemeral,omitempty"`
+	ControlURL string   `json:"control_url,omitempty"`
+	AuthKey    string   `json:"auth_key,omitempty"`
+}
+
+// TailnetStatus is the embedded tailnet node's state: State is "off", "starting",
+// "NeedsLogin" (open AuthURL), "Running" or "failed" (Error says why); Serving is true once
+// HTTPS on DNSName answers.
+type TailnetStatus struct {
+	State   string `json:"state"`
+	AuthURL string `json:"auth_url,omitempty"`
+	DNSName string `json:"dns_name,omitempty"`
+	Login   string `json:"login,omitempty"`
+	Tagged  bool   `json:"tagged,omitempty"`
+	Serving bool   `json:"serving,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
+// Tailnet is GET, POST (start, with st) or DELETE (stop) /v1/remote/tailnet.
+func (c *Client) Tailnet(ctx context.Context, method string, st *TailnetStart) (TailnetStatus, error) {
+	var s TailnetStatus
+	var body any
+	if st != nil {
+		body = st
+	}
+	return s, c.call(ctx, method, "/v1/remote/tailnet", body, &s)
+}
+
 // Tunnel is the daemon's Cloudflare quick tunnel (GET /v1/remote/cloudflare).
 type Tunnel struct {
 	On      bool      `json:"on"`
