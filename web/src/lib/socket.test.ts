@@ -129,6 +129,24 @@ describe("live socket", () => {
     expect(Fake.all.length).toBe(n);
   });
 
+  it("asks a URL function for a fresh URL on every open and retries when it fails", async () => {
+    let n = 0;
+    const url = vi.fn(() => (++n === 2 ? Promise.reject(new Error("no ticket")) : Promise.resolve(`ws://x/v1/live?ticket=t${n}`)));
+    const s = connect(url, { WS });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(last().url).toBe("ws://x/v1/live?ticket=t1");
+    last().close();
+    await vi.advanceTimersByTimeAsync(20000);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(url.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(Fake.all.map((f) => f.url)).toEqual(["ws://x/v1/live?ticket=t1", ...Fake.all.slice(1).map((f) => f.url)]);
+    expect(Fake.all.slice(1).every((f) => f.url !== "ws://x/v1/live?ticket=t1")).toBe(true);
+    const k = Fake.all.length;
+    s.close();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(Fake.all.length).toBe(k);
+  });
+
   it("watches a topic live only and coalesces a burst into one call", () => {
     const s = connect("ws://x/v1/live", { WS });
     last().open();
