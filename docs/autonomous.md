@@ -202,6 +202,12 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 - `idea:` intake: write `idea: <what you want>` in the main Telegram chat and smithy plans it and
   posts the plan back. Nothing runs without your yes; on yes the tasks land on the board with the
   `intake` label and wait there for your review.
+- One bot for many servers: the daemon with the bot also follows every saved server
+  (`servers.json`, `smithy join`) and relays its decisions, notes and chat answers, each resuming
+  from its own cursor. With more than one server, titles start with `[server]`. In the main chat
+  `/servers` lists them and `/server <name>` picks where your new chats and `idea:`s go (`/server
+  local` goes back); replies and buttons always reach the server they came from. An offline server
+  answers in chat with its error. Run the bot on one daemon only: a token has one receiver.
 - Weekly report: `smithy report week` prints what shipped, what failed, time and cost per harness
   and the decisions still waiting. The daemon posts it on Mondays only when you add the `report`
   kind to a connector's kinds.
