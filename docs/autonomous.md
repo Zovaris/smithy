@@ -148,7 +148,8 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   off PATH, or `SMITHY_TAILSCALE`), asks before it runs `tailscale serve --bg <port>` (HTTPS on
   this machine's `*.ts.net` name), offers your own Tailscale login for `daemon.allow` (applied
   without a restart), starts the daemon if none runs and prints a join string
-  `smithy://pair?u=<url>&c=<code>&id=<daemon id>&n=<name>` plus a QR code. The code is the one
+  `smithy://pair/<code>/<daemon id>/<name>/<url>[,<url>]` (no character a shell needs quoted)
+  plus a QR code. The code is the one
   `smithy pair` makes: one use, 5 minutes. `join` tries each url, refuses a daemon whose hello
   answers another id, pairs, saves the server (name, url, every route, id, device token) and makes
   it the default, then opens smithy there. `remote status` and `remote off` (which asks, then

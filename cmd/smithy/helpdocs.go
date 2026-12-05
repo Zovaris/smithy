@@ -54,7 +54,7 @@ var helpDocs = map[string]helpDoc{
 	"servers":  {groupDaily, []string{"smithy servers", "smithy servers discover", "smithy servers add home http://100.64.0.2:7478 --code ABCD-2345", "smithy servers use home"}, []string{"pair", "chat"}},
 	"pair":     {groupDaily, []string{"smithy pair", "smithy pair list", "smithy pair revoke laptop"}, []string{"servers", "daemon"}},
 	"remote":   {groupDaily, []string{"smithy remote on", "smithy remote status", "smithy remote off"}, []string{"join", "pair"}},
-	"join":     {groupDaily, []string{"smithy join smithy://pair?u=https%3A%2F%2Fbox.tail1234.ts.net&c=ABCD-2345", "smithy join https://box.tail1234.ts.net ABCD-2345"}, []string{"remote", "servers"}},
+	"join":     {groupDaily, []string{"smithy join smithy://pair/ABCD-2345/0123abcd/box/https://box.tail1234.ts.net", "smithy join https://box.tail1234.ts.net ABCD-2345"}, []string{"remote", "servers"}},
 	"web":      {groupDaily, []string{"smithy web", "smithy web open"}, []string{"daemon"}},
 	"workflow": {groupDaily, []string{"smithy workflow example", "smithy workflow run repo-health", "smithy workflow history repo-health"}, []string{"cron", "run", "guard"}},
 	"cron":     {groupDaily, []string{`smithy cron add brief --prompt "Sum up my open PRs" --when "weekdays at 7:30"`, `smithy cron add nightly --workflow repo-health --cron "0 9 * * 1-5"`, "smithy cron enable nightly", "smithy cron list"}, []string{"workflow", "run", "daemon"}},

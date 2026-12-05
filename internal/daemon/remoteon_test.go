@@ -113,7 +113,7 @@ func TestRemoteOnServesAllowsAndPrintsJoin(t *testing.T) {
 	if cfg["daemon.allow"] != "me@example.com" {
 		t.Fatalf("own login offered for daemon.allow: %v", cfg)
 	}
-	i := strings.Index(o, "smithy join smithy://pair?")
+	i := strings.Index(o, "smithy join smithy://pair/")
 	if i < 0 {
 		t.Fatalf("prints the join string: %s", o)
 	}

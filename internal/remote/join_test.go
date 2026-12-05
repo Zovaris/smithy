@@ -14,8 +14,8 @@ func TestJoinStringRoundTrip(t *testing.T) {
 	t.Parallel()
 	j := Invite{Routes: []string{"https://box.tail1.ts.net", "http://100.64.0.9:7478"}, Code: "ABCD-2345", ID: "0123abcd", Name: "box"}
 	s := j.String()
-	if !strings.HasPrefix(s, "smithy://pair?") || strings.ContainsAny(s, " \n") {
-		t.Fatalf("one pasteable word: %q", s)
+	if !strings.HasPrefix(s, "smithy://pair/") || strings.ContainsAny(s, " \n?&*'\"$;|<>()[]{}~!#") {
+		t.Fatalf("one word a shell takes unquoted: %q", s)
 	}
 	got, err := ParseInvite(s, "")
 	if err != nil {
@@ -38,7 +38,7 @@ func TestParseInviteForms(t *testing.T) {
 	if _, err := ParseInvite("ssh://me@box", ""); err == nil || !strings.Contains(err.Error(), "ssh") {
 		t.Fatalf("ssh is named, not a bad url: %v", err)
 	}
-	for _, bad := range []string{"", "smithy://pair?c=ABCD-2345", "smithy://other?u=https://x", "smithy://pair?u=ftp://x&c=A", "nonsense"} {
+	for _, bad := range []string{"", "smithy://pair/ABCD-2345", "smithy://other/A/b/c/https://x", "smithy://pair/A/b/c/ftp://x", "smithy://pair/A/b/c/", "nonsense"} {
 		if _, err := ParseInvite(bad, ""); err == nil {
 			t.Errorf("%q is refused", bad)
 		}

@@ -40,7 +40,7 @@ const JoinUsage = `usage: smithy join <join string | url [code]>
 Connects this machine to a smithy daemon on another one, in one step: it reaches the daemon,
 pairs with the one-time code, saves it (smithy servers lists it), makes it the default and opens
 smithy on it. Bare smithy goes there from then on; /connect switches, local is this machine.
-  join string   what smithy remote on prints there: smithy://pair?u=...&c=...
+  join string   what smithy remote on prints there: smithy://pair/<code>/...
   url [code]    a daemon url, with a code from smithy pair there; without one smithy asks for it
                 when the daemon does not let this machine in already (daemon.allow)
 Saved in ~/.smithy/servers.json (0600: it holds the device token).`

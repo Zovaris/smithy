@@ -21,22 +21,10 @@ type Invite struct {
 	Name   string
 }
 
-// String is the join string: smithy://pair?u=<url>&u=<url>&c=<code>&id=<id>&n=<name>.
+// String is the join string: smithy://pair/<code>/<id>/<name>/<url>,<url>. It holds only
+// letters, digits and - . : / , so a shell takes it pasted bare (no ? or & to quote).
 func (i Invite) String() string {
-	q := url.Values{}
-	for _, r := range i.Routes {
-		q.Add("u", r)
-	}
-	if i.Code != "" {
-		q.Set("c", i.Code)
-	}
-	if i.ID != "" {
-		q.Set("id", i.ID)
-	}
-	if i.Name != "" {
-		q.Set("n", i.Name)
-	}
-	return "smithy://pair?" + q.Encode()
+	return "smithy://pair/" + i.Code + "/" + i.ID + "/" + i.Name + "/" + strings.Join(i.Routes, ",")
 }
 
 // ErrNeedsCode is a daemon that answers but does not let this machine in without pairing.
@@ -50,19 +38,18 @@ func ParseInvite(s, code string) (Invite, error) {
 	}
 	var inv Invite
 	if rest, ok := strings.CutPrefix(s, "smithy://"); ok {
-		u, err := url.Parse("smithy://" + rest)
-		if err != nil || u.Host != "pair" {
-			return Invite{}, fmt.Errorf("bad join string %q: smithy://pair?u=<url>&c=<code>", s)
+		parts := strings.SplitN(strings.TrimPrefix(rest, "pair/"), "/", 4)
+		if !strings.HasPrefix(rest, "pair/") || len(parts) != 4 {
+			return Invite{}, fmt.Errorf("bad join string %q: smithy://pair/<code>/<id>/<name>/<url>", s)
 		}
-		q := u.Query()
-		for _, r := range q["u"] {
+		inv.Code, inv.ID, inv.Name = parts[0], parts[1], parts[2]
+		for _, r := range strings.Split(parts[3], ",") {
 			c, err := CleanURL(r)
 			if err != nil {
 				return Invite{}, err
 			}
 			inv.Routes = append(inv.Routes, c)
 		}
-		inv.Code, inv.ID, inv.Name = q.Get("c"), q.Get("id"), q.Get("n")
 	} else {
 		c, err := CleanURL(s)
 		if err != nil {
