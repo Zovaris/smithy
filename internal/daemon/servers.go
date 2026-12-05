@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/bridge"
 	"github.com/Zovaris/smithy/internal/qr"
 	"github.com/Zovaris/smithy/internal/remote"
 	"github.com/Zovaris/smithy/internal/text"
@@ -277,12 +278,23 @@ func (sv *Server) proxyServer(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, map[string]string{"error": "no saved server " + r.PathValue("name")})
 		return
 	}
-	u, err := url.Parse(target.URL)
+	raw := target.URL
+	var via http.RoundTripper
+	if bridge.Is(raw) {
+		t, err := bridge.Parse(raw)
+		if err != nil {
+			writeJSON(w, 502, map[string]string{"error": "bad server url"})
+			return
+		}
+		raw, via = bridge.Base, bridge.HTTPClient(t, 0).Transport
+	}
+	u, err := url.Parse(raw)
 	if err != nil {
 		writeJSON(w, 502, map[string]string{"error": "bad server url"})
 		return
 	}
 	rp := &httputil.ReverseProxy{
+		Transport:     via,
 		FlushInterval: -1,
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme, pr.Out.URL.Host = u.Scheme, u.Host

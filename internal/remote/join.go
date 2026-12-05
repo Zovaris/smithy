@@ -1,15 +1,21 @@
 package remote
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/internal/bridge"
 )
 
 // Invite is what smithy remote on prints for another machine: the URLs that reach the daemon
@@ -33,8 +39,15 @@ var ErrNeedsCode = errors.New("this daemon needs a pairing code: run smithy remo
 // ParseInvite reads a join string, or a daemon URL with the code as a second argument.
 func ParseInvite(s, code string) (Invite, error) {
 	s = strings.TrimSpace(s)
-	if strings.HasPrefix(s, "ssh://") {
-		return Invite{}, errors.New("ssh joins are not available yet; use the join string smithy remote on prints")
+	if bridge.Is(s) {
+		t, err := bridge.Parse(s)
+		if err != nil {
+			return Invite{}, err
+		}
+		if code != "" {
+			return Invite{}, errors.New("an ssh join needs no pairing code: ssh already checked who you are")
+		}
+		return Invite{Routes: []string{t.String()}, Name: nameFor("http://" + t.Host)}, nil
 	}
 	var inv Invite
 	if rest, ok := strings.CutPrefix(s, "smithy://"); ok {
@@ -111,6 +124,13 @@ func cleanName(n string) string {
 // invite's id), pairs with the code (or checks this machine is let in without one), saves it
 // with every route and, with makeDefault, makes it the default. host names this machine there.
 func Join(ctx context.Context, path string, inv Invite, host string, makeDefault bool) (Server, error) {
+	if len(inv.Routes) == 1 && bridge.Is(inv.Routes[0]) {
+		s, err := PairSSH(ctx, inv.Routes[0], inv.Name, host, false)
+		if err != nil {
+			return Server{}, err
+		}
+		return s, SaveJoined(path, &s, makeDefault)
+	}
 	var picked string
 	var h Hello
 	var tried []string
@@ -151,17 +171,51 @@ func Join(ctx context.Context, path string, inv Invite, host string, makeDefault
 			return Server{}, err
 		}
 	}
-	err := edit(path, func(l *List) error {
+	return s, SaveJoined(path, &s, makeDefault)
+}
+
+// PairSSH runs `smithy bridge --pair <host>` on the ssh target, so the device token is minted
+// over the session ssh already authenticated: no pairing code. interactive lets ssh ask on this
+// terminal (host key, passphrase) the first time.
+func PairSSH(ctx context.Context, raw, name, host string, interactive bool) (Server, error) {
+	t, err := bridge.Parse(raw)
+	if err != nil {
+		return Server{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	var errw io.Writer
+	if interactive {
+		errw = os.Stderr
+	}
+	out, err := bridge.Run(ctx, t, interactive, errw, "bridge", "--pair", cleanName(host))
+	if err != nil {
+		return Server{}, err
+	}
+	var p struct {
+		Token string `json:"token"`
+		ID    string `json:"id"`
+	}
+	if err := json.Unmarshal(bytes.TrimSpace(out), &p); err != nil || p.Token == "" {
+		return Server{}, fmt.Errorf("smithy bridge --pair on %s answered no token", t.Host)
+	}
+	return Server{Name: cleanName(name), URL: t.String(), Token: p.Token, ID: p.ID}, nil
+}
+
+// SaveJoined saves s (a name another daemon holds becomes name-2...) and, with makeDefault,
+// makes it the default.
+func SaveJoined(path string, s *Server, makeDefault bool) error {
+	return edit(path, func(l *List) error {
 		base, n := s.Name, 2
 		for {
 			i := slices.IndexFunc(l.Servers, func(x Server) bool { return x.Name == s.Name })
 			if i < 0 {
-				l.Servers = append(l.Servers, s)
+				l.Servers = append(l.Servers, *s)
 				break
 			}
 			old := l.Servers[i]
 			if old.URL == s.URL || (s.ID != "" && old.ID == s.ID) {
-				l.Servers[i] = s
+				l.Servers[i] = *s
 				break
 			}
 			s.Name = base + "-" + strconv.Itoa(n)
@@ -172,7 +226,6 @@ func Join(ctx context.Context, path string, inv Invite, host string, makeDefault
 		}
 		return nil
 	})
-	return s, err
 }
 
 // FirstRoute is the first of s's URLs that answers hello within timeout, or s.URL when none does.
