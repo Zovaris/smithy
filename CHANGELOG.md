@@ -19,6 +19,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - Tailscale errors say what to do: logged out or stopped instead of "no peers", the macOS app's CLI is found off PATH, a refused login names `daemon.allow`, and `smithy doctor` checks Tailscale.
 - One credential for remote access (ADR 0022): a paired device's token now works through `tailscale serve` too; `smithy pair --ro` pairs a read-only device; `smithy pair list` shows each device's scope and when and where it was last seen; revoking a device closes its open connections. The web opens its live channel with a one-use ticket instead of putting the token in the URL. A forged `Tailscale-User-Login` header no longer gets in.
 - A paired device can configure its server: an rw device reads and changes the server's settings, a read-only device only reads them; secrets stay masked.
+- Connect over SSH with nothing else installed: `smithy join ssh://me@box` uses your own `ssh` (config, agent, ProxyJump), pairs without a code and opens smithy on that server; nothing listens on the network there.
 
 ### Details
 
@@ -52,6 +53,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - daemon: `daemon.origins` (comma list of exact `https://host[:port]` origins, http only on localhost; wildcards, paths and plain http refused at start) adds CORS for exactly those origins on the API and the live channel: the origin is echoed, never `*`, no credentials, preflight answered with `Authorization, Content-Type`. Listed origins pass the same-origin and live-channel origin guards; every other origin is refused as before. The token or a `daemon.allow` login is still required.
 - daemon: `GET /v1/state` reports `api` (the API version, 1); the app build checks it before it talks.
 - web: the first-load budget is per build (ADR 0010 amendment): 36864 bytes gzip for the embedded build, 40960 for `build:app` (first load 36800 bytes now); lazy-loading stays the rule.
+- SSH transport (TK-168, ADR 0023, `internal/bridge`, `internal/daemon/bridgecmd.go`): `smithy bridge` (hidden from the top help) ensures the daemon, writes `SMITHY-BRIDGE/1` and copies stdio to its loopback port; `--pair <name>` mints a code with the daemon token, redeems it (`name-2`... on a clash) and prints `{token, name, id}`. `smithy join ssh://[user@]host[:port]` runs `ssh` (`SMITHY_SSH` overrides) with the terminal for the first run (host key, passphrase), saves `ssh://...` with the device token and makes it the default. Every client path (the TUI's REST and live channel with its reconnects, `smithy servers`, `/connect`, the daemon's `/v1/servers/{name}` proxy) dials `ssh -T -o BatchMode=yes -o ServerAliveInterval=30 ... -- host smithy bridge`, one process per pooled connection, closed after 60 s idle; the daemon sees a loopback Host and the device token. Host and user are checked (no leading `-`, no password, path or query) and `--` ends ssh's options. Exit 127 says to put smithy on the host's non-interactive PATH; banners before the magic line are skipped (64 KB at most).
 
 ## v0.29.0 — 2026-12-04 — Explorer update
 
