@@ -63,7 +63,9 @@ func TestServersRenameAndRemoveAsk(t *testing.T) {
 		t.Fatalf("remove asks once more: %v\n%s", *ran, screen(m))
 	}
 	m, c = pick(t, m, "Remove cloud")
-	m = runCmd(m, c)
+	if m = runCmd(m, c); m.picker == nil || !strings.Contains(screen(m), "removed cloud") {
+		t.Fatalf("the box stays with what it did:\n%s", screen(m))
+	}
 	if strings.Join(*ran, ",") != "rename home studio,remove cloud" {
 		t.Fatalf("%v", *ran)
 	}
