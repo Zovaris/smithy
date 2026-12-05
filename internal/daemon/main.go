@@ -343,6 +343,8 @@ func foreground(ctx context.Context, o runOpts) int {
 		api.StatsDemo = true
 	}
 	api.Pair = &Pairing{File: DevicesFile()}
+	host, _ := os.Hostname()
+	api.Push = &Pusher{File: PushFile(), KeyFile: VAPIDFile(), Server: host, Devices: api.Pair.cached}
 	if api.TrustedProxies, err = TrustedProxyList(config.Get("daemon.trusted_proxies", "")); err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
 		return 1
@@ -385,6 +387,9 @@ func foreground(ctx context.Context, o runOpts) int {
 	conns, cerr := connect.FromConfig()
 	if cerr != nil {
 		fmt.Fprintf(os.Stderr, "%s: chat connectors: %s\n", name, text.Clean(cerr.Error()))
+	}
+	if api.Push != nil {
+		conns = append(conns, api.Push)
 	}
 	if len(conns) > 0 {
 		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: connect.Kinds, Input: api.Input, Intake: api.Intake,

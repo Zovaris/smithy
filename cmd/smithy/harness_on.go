@@ -49,6 +49,9 @@ func registerHarness() {
 	register("pair", harnessSummary["pair"], daemon.PairUsage, "--ro list revoke", func(args []string) int {
 		return daemon.PairCmd(args, os.Stdout, os.Stderr)
 	})
+	register("push", harnessSummary["push"], daemon.PushUsage, "list revoke", func(args []string) int {
+		return daemon.PushCmd(args, os.Stdout, os.Stderr)
+	})
 	register("servers", harnessSummary["servers"], remote.Usage, "list add rm use discover --code", func(args []string) int {
 		return remote.Cmd(args, remote.Env{})
 	})

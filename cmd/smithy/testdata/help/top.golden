@@ -25,6 +25,8 @@ Daily
   memory        memory every agent shares: list, search, add, edit, forget,
                 approve, export, import
   pair          one-time code another machine trades for a device token
+  push          browsers that get this daemon's Web Push notifications: list,
+                revoke
   receipt       run a command and record it as evidence for a claim
   remote        let your other machines in over Tailscale: on prints a join
                 string
