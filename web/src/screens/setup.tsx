@@ -34,7 +34,7 @@ import { agentName } from "../lib/store";
 import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
 import Splash from "../components/splash";
-import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, Serve } from "./settingsparts";
+import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, PushDevice, Serve } from "./settingsparts";
 import { Skeleton } from "../components/skeleton";
 import { ServiceSwitches } from "../components/services";
 
@@ -213,7 +213,7 @@ export default function Setup() {
       <>
         {sec === "appearance" && <Appearance st={st} onMsg={say} />}
         {sec === "serve" && <><ServiceSwitches wide /><Serve st={st!} onSaved={saved} /></>}
-        {sec === "notify" && <Channels />}
+        {sec === "notify" && <><PushDevice onMsg={say} /><Channels /></>}
         {sec === "models" && <Suspense fallback={null}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
         {sec === "servers" && <Suspense fallback={null}><ServersSection onSaved={say} /></Suspense>}
         {sec === "devices" && <Suspense fallback={null}><DevicesSection onSaved={say} /></Suspense>}
