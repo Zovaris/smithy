@@ -73,7 +73,7 @@ function socket() {
   import("./socket").then(({ connect, watcher }) => {
     // A drop that is back within 1.5s never shows "reconnecting".
     let lag: ReturnType<typeof setTimeout> | undefined;
-    const s = (sock = connect(liveURL(), {
+    const s = (sock = connect(liveURL, {
       WS,
       onState: (up) => {
         clearTimeout(lag);

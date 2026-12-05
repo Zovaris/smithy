@@ -114,7 +114,7 @@ func (e *RemoteEnv) defaults() {
 			if err != nil {
 				return api.PairCode{}, err
 			}
-			return (&Client{Base: i.URL(), Token: tok}).PairCode(ctx)
+			return (&Client{Base: i.URL(), Token: tok}).PairCode(ctx, ScopeRW)
 		}
 	}
 	if e.ID == nil {

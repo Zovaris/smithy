@@ -52,7 +52,7 @@ var helpDocs = map[string]helpDoc{
 	"daemon":   {groupDaily, []string{"smithy daemon", "smithy daemon --bg", "smithy daemon --once"}, []string{"chat", "stop", "web", "auto"}},
 	"attach":   {groupDaily, []string{"smithy attach"}, []string{"daemon", "chat"}},
 	"servers":  {groupDaily, []string{"smithy servers", "smithy servers discover", "smithy servers add home http://100.64.0.2:7478 --code ABCD-2345", "smithy servers use home"}, []string{"pair", "chat"}},
-	"pair":     {groupDaily, []string{"smithy pair", "smithy pair list", "smithy pair revoke laptop"}, []string{"servers", "daemon"}},
+	"pair":     {groupDaily, []string{"smithy pair", "smithy pair --ro", "smithy pair list", "smithy pair revoke laptop"}, []string{"servers", "daemon"}},
 	"remote":   {groupDaily, []string{"smithy remote on", "smithy remote status", "smithy remote off"}, []string{"join", "pair"}},
 	"join":     {groupDaily, []string{"smithy join smithy://pair/ABCD-2345/0123abcd/box/https://box.tail1234.ts.net", "smithy join https://box.tail1234.ts.net ABCD-2345"}, []string{"remote", "servers"}},
 	"web":      {groupDaily, []string{"smithy web", "smithy web open"}, []string{"daemon"}},

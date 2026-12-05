@@ -20,8 +20,7 @@ func TestAuthorize(t *testing.T) {
 		{"no credentials", "", "", nil, false},
 		{"valid token", tok, "", nil, true},
 		{"wrong token", "nope", "", nil, false},
-		{"allowed login", "", "me@example.com", []string{"me@example.com"}, true},
-		{"login case-insensitive", "", "Me@Example.com", []string{"me@example.com"}, true},
+		{"a login alone is not the token", "", "me@example.com", []string{"me@example.com"}, false},
 		{"login not allowed", "", "x@example.com", []string{"me@example.com"}, false},
 		{"login with empty allow list", "", "me@example.com", nil, false},
 		{"empty allow entry never matches", "", " ", []string{""}, false},
@@ -36,11 +35,11 @@ func TestAuthorize(t *testing.T) {
 			r.Host = "box.tail1234.ts.net"
 			r.Header.Set(LoginHeader, c.login)
 		}
-		if _, got := Authorize(r, tok, c.allow); got != c.want {
+		if _, got := Authorize(r, tok); got != c.want {
 			t.Errorf("%s: got %v want %v", c.name, got, c.want)
 		}
 	}
-	if _, ok := Authorize(httptest.NewRequest("GET", "/", nil), "", nil); ok {
+	if _, ok := Authorize(httptest.NewRequest("GET", "/", nil), ""); ok {
 		t.Error("an empty token must never authorize")
 	}
 }
@@ -110,7 +109,8 @@ func TestAuthorizeHost(t *testing.T) {
 		{"127.0.0.1:7477", tok, "", true},
 		{"localhost:7477", tok, "", true},
 		{"evil.example:7477", tok, "", false},
-		{"box.tail1234.ts.net", "", "me@example.com", true},
+		{"box.tail1234.ts.net", "", "me@example.com", false},
+		{"box.tail1234.ts.net", tok, "", false},
 		{"127.0.0.1:7477", "", "me@example.com", false},
 		{"evil.example", "", "me@example.com", false},
 	}
@@ -123,7 +123,7 @@ func TestAuthorizeHost(t *testing.T) {
 		if c.login != "" {
 			r.Header.Set(LoginHeader, c.login)
 		}
-		if _, got := Authorize(r, tok, []string{"me@example.com"}); got != c.want {
+		if _, got := Authorize(r, tok); got != c.want {
 			t.Errorf("%+v: got %v", c, got)
 		}
 	}

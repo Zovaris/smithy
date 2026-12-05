@@ -343,6 +343,10 @@ func foreground(ctx context.Context, o runOpts) int {
 		api.StatsDemo = true
 	}
 	api.Pair = &Pairing{File: DevicesFile()}
+	if api.TrustedProxies, err = TrustedProxyList(config.Get("daemon.trusted_proxies", "")); err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
+		return 1
+	}
 	api.ServersFile = remote.File()
 	api.Route = api.RouteIntake(RouteBack)
 	_ = api.Resume()
@@ -370,6 +374,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	api.Links.Slow = func() bool { return api.HooksLive("github") && (api.HooksLive("linear") || !linearConfigured()) }
 	spawn(func() { api.Links.Run(tctx, api, 15*time.Second) })
 	spawn(func() { api.WatchServers(tctx, 30*time.Second) })
+	spawn(func() { api.WatchDevices(tctx, 10*time.Second) })
 	if !o.demo {
 		api.Changes = NewChanges()
 		spawn(func() { api.Changes.Run(tctx, api, 20*time.Second) })

@@ -10,23 +10,33 @@ import (
 )
 
 // PairUsage is the text for `smithy pair --help`.
-const PairUsage = `usage: smithy pair [list | revoke <name>]
+const PairUsage = `usage: smithy pair [--ro | list | revoke <name|id>]
 Makes a one-time code (5 minutes, one use) another machine trades for its own device token:
   there: smithy join <url> <code>
 The url is this daemon's tailscale serve URL or its daemon.listen address (a Tailscale IP);
 smithy remote on does all of it and prints one join string instead.
-  list     the paired devices
-  revoke   forget a device; its token stops working at once`
+The device gets full access (rw: browse the disk, add projects, run sessions) unless:
+  --ro     the device may only read
+  list     the paired devices: id, scope, last seen and from where
+  revoke   forget a device by name or id; its token stops working at once and its open
+           live connections close`
 
 // PairCmd runs `smithy pair` against the local daemon.
 func PairCmd(args []string, out, errw io.Writer) int {
 	p := &Pairing{File: DevicesFile()}
 	fail := func(err error) int { fmt.Fprintln(errw, "smithy pair:", err); return 1 }
+	scope := ScopeRW
 	if len(args) > 0 {
 		switch args[0] {
 		case "-h", "--help":
 			fmt.Fprintln(out, PairUsage)
 			return 0
+		case "--ro":
+			if len(args) != 1 {
+				fmt.Fprintln(errw, PairUsage)
+				return 2
+			}
+			scope = ScopeRO
 		case "list":
 			ds, err := p.Devices()
 			if err != nil {
@@ -36,18 +46,26 @@ func PairCmd(args []string, out, errw io.Writer) int {
 				fmt.Fprintln(out, "no paired devices")
 			}
 			for _, d := range ds {
-				fmt.Fprintf(out, "%-20s paired %s\n", d.Name, d.Created.Local().Format("2006-01-02 15:04"))
+				seen := "never seen"
+				if !d.LastSeen.IsZero() {
+					seen = "seen " + d.LastSeen.Local().Format("2006-01-02 15:04")
+					if d.LastAddr != "" {
+						seen += " from " + d.LastAddr
+					}
+				}
+				fmt.Fprintf(out, "%-8s %-20s %s  paired %s  %s\n", d.ID, d.Name, d.Scope, d.Created.Local().Format("2006-01-02 15:04"), seen)
 			}
 			return 0
 		case "revoke":
 			if len(args) != 2 {
-				fmt.Fprintln(errw, "smithy pair revoke <name>")
+				fmt.Fprintln(errw, "smithy pair revoke <name|id>")
 				return 2
 			}
-			if err := p.Revoke(args[1]); err != nil {
+			d, err := p.Revoke(args[1])
+			if err != nil {
 				return fail(err)
 			}
-			fmt.Fprintln(out, "revoked", args[1])
+			fmt.Fprintln(out, "revoked", d.Name, "("+d.ID+")")
 			return 0
 		default:
 			fmt.Fprintln(errw, PairUsage)
@@ -64,11 +82,11 @@ func PairCmd(args []string, out, errw io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	b, err := (&Client{Base: i.URL(), Token: tok}).PairCode(ctx)
+	b, err := (&Client{Base: i.URL(), Token: tok}).PairCode(ctx, scope)
 	if err != nil {
 		return fail(err)
 	}
-	fmt.Fprintf(out, "pairing code: %s  (one use, until %s)\n", b.Code, b.Expires.Local().Format("15:04:05"))
+	fmt.Fprintf(out, "pairing code: %s  (%s, one use, until %s)\n", b.Code, scope, b.Expires.Local().Format("15:04:05"))
 	url := "<this daemon's url>"
 	if l := config.Get("daemon.listen", ""); l != "" {
 		url = "http://" + l

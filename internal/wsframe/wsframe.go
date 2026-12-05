@@ -37,6 +37,7 @@ const (
 // Close codes this package sends.
 const (
 	CloseNormal   = 1000
+	ClosePolicy   = 1008
 	CloseTooBig   = 1009
 	CloseTryLater = 1013
 )

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net"
 	"net/http"
@@ -89,6 +90,11 @@ type Server struct {
 	Ctx context.Context
 	// Pair hands out pairing codes and checks device tokens; nil: pairing is off.
 	Pair *Pairing
+	// TrustedProxies (daemon.trusted_proxies) are the proxies whose X-Forwarded-For or
+	// CF-Connecting-IP names the real client, for the pairing limits and last-seen addresses.
+	TrustedProxies []*net.IPNet
+	// Whois, when set, replaces `tailscale whois` to verify a Tailscale-User-Login (tests).
+	Whois func(ctx context.Context, ip string) (string, error)
 	// Servers lists the saved servers the web switcher reaches through this daemon; nil: none.
 	Servers func() ([]RemoteServer, error)
 	// JobAfter is how long a `!cmd` runs in place before it moves to the background (negative:
@@ -115,6 +121,7 @@ type Server struct {
 	starting   int
 	clients    atomic.Int64 // open event streams
 	live       liveHub
+	auth       authState
 	hooks      hookState
 	routes     routeCounts
 	jobs       jobs
@@ -333,6 +340,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/state", sv.state)
 	mux.HandleFunc("GET /v1/live", sv.liveSocket)
+	mux.HandleFunc("POST /v1/live/ticket", sv.liveTicket)
 	mux.HandleFunc("POST /v1/decisions", sv.decide)
 	mux.HandleFunc("GET /v1/decisions/{id...}", sv.decision)
 	mux.HandleFunc("POST /v1/asks", sv.ask)
@@ -463,9 +471,22 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/sessions/{id}/suggestion", sv.runSuggestion)
 	mux.HandleFunc("POST /v1/images", sv.saveImage)
 	mux.HandleFunc("/v1/servers/{name}/{rest...}", sv.proxyServer)
+	mux.HandleFunc("GET /v1/devices", sv.listDevices)
+	mux.HandleFunc("DELETE /v1/devices/{id}", sv.revokeDevice)
+	return sv.guarded(mux, false)
+}
+
+// RemoteHandler is the daemon.listen API: a paired device's bearer token (never the daemon's) on
+// every route but hello and pair, whatever the Host, and the Tailscale login header is ignored
+// (anyone on the network could send it). Codes are minted only on the loopback listener.
+func (sv *Server) RemoteHandler() http.Handler { return sv.guarded(sv.apiMux(), true) }
+
+// guarded serves the web shell and, behind authenticate, the API: a read-only device gets reads
+// only.
+func (sv *Server) guarded(mux *http.ServeMux, remote bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1" && !strings.HasPrefix(r.URL.Path, "/v1/") {
-			if !ShellAllowed(r, sv.allowed()) {
+			if !remote && !ShellAllowed(r) {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
@@ -476,19 +497,17 @@ func (sv *Server) Handler() http.Handler {
 		if done || sv.public(w, r) {
 			return
 		}
-		liveToken(r)
-		who, ok := Authorize(r, sv.token, sv.allowed())
-		if !ok {
-			if loopback, _ := hostKind(r); loopback {
-				who, ok = sv.device(r)
-			}
-		}
+		c, ok := sv.authenticate(r, remote)
 		if !ok {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="smithy"`)
 			http.Error(w, unauthorizedText(r), http.StatusUnauthorized)
 			return
 		}
-		r.Header.Set("X-Smithy-Who", who)
+		if readOnlyRefused(w, r, c) {
+			return
+		}
+		r.Header.Set("X-Smithy-Who", c.who)
+		r.Header.Set("X-Smithy-Scope", c.scope)
 		sv.touch()
 		sv.counted(mux, w, r)
 	})
@@ -511,46 +530,6 @@ func unauthorizedText(r *http.Request) string {
 	return "unauthorized"
 }
 
-// RemoteHandler is the daemon.listen API: a paired device's bearer token (never the daemon's) on
-// every route but hello and pair, whatever the Host, and the Tailscale login header is ignored
-// (anyone on the network could send it). Codes are minted only on the loopback listener.
-func (sv *Server) RemoteHandler() http.Handler {
-	mux := sv.apiMux()
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1" && !strings.HasPrefix(r.URL.Path, "/v1/") {
-			web.Handler().ServeHTTP(w, r)
-			return
-		}
-		r, done := sv.cors(w, r)
-		if done || sv.public(w, r) {
-			return
-		}
-		liveToken(r)
-		who, ok := sv.device(r)
-		if !ok {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="smithy"`)
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		r.Header.Set("X-Smithy-Who", who)
-		sv.touch()
-		sv.counted(mux, w, r)
-	})
-}
-
-// device is the paired device whose token the request carries.
-func (sv *Server) device(r *http.Request) (string, bool) {
-	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok {
-		return "", false
-	}
-	name, ok := sv.Pair.Who(strings.TrimSpace(got))
-	if !ok {
-		return "", false
-	}
-	return "device:" + name, true
-}
-
 // pairCode is POST /v1/pair/code: a one-time code, for the daemon token holder only.
 func (sv *Server) pairCode(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("X-Smithy-Who") != "local" {
@@ -565,9 +544,22 @@ func (sv *Server) pairCode(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 503, map[string]string{"error": "pairing is off"})
 		return
 	}
-	c, exp := sv.Pair.NewCode()
-	_, _ = sv.Append("log", "", map[string]string{"line": "daemon: pairing code made, valid until " + exp.Local().Format("15:04:05")})
-	writeJSON(w, 200, map[string]any{"code": c, "expires": exp})
+	var b struct{ Scope string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&b); err != nil && !errors.Is(err, io.EOF) {
+		writeJSON(w, 400, map[string]string{"error": "bad request"})
+		return
+	}
+	if b.Scope == "" {
+		b.Scope = ScopeRW
+	}
+	if b.Scope != ScopeRW && b.Scope != ScopeRO {
+		writeJSON(w, 400, map[string]string{"error": "scope is rw or ro"})
+		return
+	}
+	c, exp := sv.Pair.NewScopedCode(b.Scope)
+	_, _ = sv.Append("log", "", map[string]string{"line": "daemon: " + b.Scope + " pairing code made, valid until " + exp.Local().Format("15:04:05")})
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, map[string]any{"code": c, "expires": exp, "scope": b.Scope})
 }
 
 // redeem is POST /v1/pair {code, name}: trades a code for a device token.
@@ -585,8 +577,13 @@ func (sv *Server) redeem(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 403, map[string]string{"error": "pairing is off"})
 		return
 	}
-	addr, _, _ := net.SplitHostPort(r.RemoteAddr)
-	tok, err := sv.Pair.RedeemFrom(addr, b.Code, b.Name)
+	w.Header().Set("Cache-Control", "no-store")
+	tok, err := sv.Pair.RedeemFrom(clientIP(r, sv.TrustedProxies), b.Code, b.Name)
+	if locked, ok := errors.AsType[*LockedError](err); ok {
+		w.Header().Set("Retry-After", retryAfter(locked.RetryAfter))
+		writeJSON(w, 429, map[string]string{"error": err.Error()})
+		return
+	}
 	if err != nil {
 		writeJSON(w, 403, map[string]string{"error": err.Error()})
 		return

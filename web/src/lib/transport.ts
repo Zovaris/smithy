@@ -21,13 +21,5 @@ export function setTransport(t: Partial<Transport> | null): void {
   custom = t ?? {};
 }
 
-// wsURL is a WebSocket URL on the target (the page's origin without a base); the token rides in
-// the query since a WebSocket cannot send headers.
-export function wsURL(t: Target, path: string, here: string): string {
-  const u = new URL(t.base + path, here);
-  u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
-  if (t.token) u.searchParams.set("token", t.token);
-  return u.toString();
-}
 
 export const compatible = (api: number | undefined): boolean => api === API_VERSION;
