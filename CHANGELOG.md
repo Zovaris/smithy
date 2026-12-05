@@ -9,6 +9,8 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ## Unreleased
 
+## v0.29.0 — 2026-12-04 — Explorer update
+
 ### Highlights
 
 - Plans and task files in the TUI now draw markdown in the harness theme.
