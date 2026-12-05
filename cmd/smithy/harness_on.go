@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bufio"
+	"fmt"
 	"os"
 	"time"
 
@@ -50,6 +52,28 @@ func registerHarness() {
 	register("servers", harnessSummary["servers"], remote.Usage, "list add rm use discover --code", func(args []string) int {
 		return remote.Cmd(args, remote.Env{})
 	})
+	register("remote", harnessSummary["remote"], daemon.RemoteUsage, "on status off --yes --no-qr --tailscale --tailnet --ssh --cloudflare --public", func(args []string) int {
+		return daemon.RemoteCmd(args, &daemon.RemoteEnv{})
+	})
+	register("join", harnessSummary["join"], remote.JoinUsage, "--", func(args []string) int {
+		return remote.JoinCmd(args, joinEnv())
+	})
 	noArgs = func() int { return chat.Chat(nil) }
 	serveMain = daemon.ServeOrAttach
+}
+
+// joinEnv asks for a missing pairing code on the terminal and opens the chat on the joined server.
+func joinEnv() remote.Env {
+	var e remote.Env
+	if terminal(os.Stdin) {
+		in := bufio.NewReader(os.Stdin)
+		e.Ask = func(q string) (string, error) {
+			fmt.Fprint(os.Stdout, q)
+			return in.ReadString('\n')
+		}
+	}
+	if terminal(os.Stdin) && terminal(os.Stdout) {
+		e.Open = func(name string) int { return chat.Chat([]string{"--server", name}) }
+	}
+	return e
 }

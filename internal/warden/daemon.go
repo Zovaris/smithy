@@ -2,6 +2,7 @@ package warden
 
 import (
 	"errors"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -34,6 +35,13 @@ func daemonDoctor(r *report) {
 	if a := strings.TrimSpace(config.Get("daemon.allow", "")); a != "" {
 		r.warn("daemon.allow is set ("+a+"): the daemon checks the Tailscale-User-Login header with tailscale whois, but a local user who knows an allowed peer's tailnet address can still pose as it",
 			"keep it only on a single-user machine, or smithy config unset daemon.allow and pair each device instead (smithy pair)")
+		port, _ := daemon.ConfigPort()
+		if i != nil {
+			if _, p, err := net.SplitHostPort(i.Addr); err == nil {
+				port, _ = strconv.Atoi(p)
+			}
+		}
+		tailscaleDoctor(r, tsRun, port)
 	}
 	if tp := strings.TrimSpace(config.Get("daemon.trusted_proxies", "")); tp != "" {
 		nets, err := daemon.TrustedProxyList(tp)

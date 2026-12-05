@@ -325,6 +325,10 @@ func foreground(ctx context.Context, o runOpts) int {
 		return 1
 	}
 	api.Version = Version
+	if api.ID, err = LoadID(IDFile()); err != nil {
+		fmt.Fprintf(os.Stderr, "%s: id: %v\n", name, err)
+	}
+	api.AllowFrom = allowReader(2 * time.Second)
 	if api.Origins, err = OriginList(config.Get("daemon.origins", "")); err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
 		return 1

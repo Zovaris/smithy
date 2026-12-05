@@ -12,8 +12,9 @@ import (
 // PairUsage is the text for `smithy pair --help`.
 const PairUsage = `usage: smithy pair [--ro | list | revoke <name|id>]
 Makes a one-time code (5 minutes, one use) another machine trades for its own device token:
-  there: smithy servers add <name> <url>, passing the code with its code flag
-The url is this daemon's daemon.listen address, a Tailscale IP, or its tailscale serve URL.
+  there: smithy join <url> <code>
+The url is this daemon's tailscale serve URL or its daemon.listen address (a Tailscale IP);
+smithy remote on does all of it and prints one join string instead.
 The device gets full access (rw: browse the disk, add projects, run sessions) unless:
   --ro     the device may only read
   list     the paired devices: id, scope, last seen and from where
@@ -86,12 +87,12 @@ func PairCmd(args []string, out, errw io.Writer) int {
 		return fail(err)
 	}
 	fmt.Fprintf(out, "pairing code: %s  (%s, one use, until %s)\n", b.Code, scope, b.Expires.Local().Format("15:04:05"))
-	url := "http://<this machine's address>:<port>"
+	url := "<this daemon's url>"
 	if l := config.Get("daemon.listen", ""); l != "" {
 		url = "http://" + l
 	} else {
-		fmt.Fprintln(out, "note: daemon.listen is empty, so other machines cannot reach this daemon directly;\n      smithy config set daemon.listen <tailscale ip>:7478, then smithy stop and smithy")
+		fmt.Fprintln(out, "note: smithy remote on serves this daemon over Tailscale and prints a join string with a code in it")
 	}
-	fmt.Fprintf(out, "on the other machine: smithy servers add <name> %s --code %s\n", url, b.Code)
+	fmt.Fprintf(out, "on the other machine: smithy join %s %s\n", url, b.Code)
 	return 0
 }

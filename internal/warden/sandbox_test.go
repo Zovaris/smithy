@@ -1,6 +1,7 @@
 package warden
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -63,6 +64,9 @@ func TestSandboxDoctor(t *testing.T) {
 func TestDaemonAllowWarns(t *testing.T) {
 	t.Setenv("SMITHY_HOME", t.TempDir())
 	t.Setenv("SMITHY_CONFIG", filepath.Join(t.TempDir(), "c.json"))
+	was := tsRun
+	tsRun = func(context.Context, ...string) ([]byte, error) { return []byte(`{"BackendState":"Running"}`), nil }
+	t.Cleanup(func() { tsRun = was })
 	r := &report{}
 	if o, _, _ := capture(t, func() int { daemonDoctor(r); return 0 }); strings.Contains(o, "warn") {
 		t.Fatalf("warned with daemon.allow empty:\n%s", o)

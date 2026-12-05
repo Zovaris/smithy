@@ -20,10 +20,14 @@ Daily
   cron          run a workflow or a prompt on time (weekdays at 7:30, a cron
                 line) or on a webhook, GitHub event or file change
   daemon        run the auto loop with a local API (events, decisions)
+  join          connect this machine to another one's daemon with its join
+                string
   memory        memory every agent shares: list, search, add, edit, forget,
                 approve, export, import
   pair          one-time code another machine trades for a device token
   receipt       run a command and record it as evidence for a claim
+  remote        let your other machines in over Tailscale: on prints a join
+                string
   report        weekly report: shipped, failed, time and cost per harness, open
                 decisions
   run           run a workflow, a cron template or a one-off prompt now

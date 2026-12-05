@@ -331,7 +331,7 @@ func (sv *Server) revokeDevice(w http.ResponseWriter, r *http.Request) {
 // is in daemon.allow and a whois of the peer tailscale serve names (X-Forwarded-For, over
 // loopback) returns the same login. An unverified header counts for nothing.
 func (sv *Server) verifiedLogin(r *http.Request) (string, bool) {
-	login, ok := allowedLogin(r, sv.allow)
+	login, ok := allowedLogin(r, sv.allowed())
 	if !ok {
 		return "", false
 	}

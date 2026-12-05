@@ -26,10 +26,14 @@ import (
 const Local = "local"
 
 // Server is one saved daemon. Token is the device token pairing gave; empty behind tailscale serve.
+// Routes are every URL that reaches it, URL first; ID is what its hello answered when it joined,
+// so another daemon at the same address is noticed.
 type Server struct {
-	Name  string `json:"name"`
-	URL   string `json:"url"`
-	Token string `json:"token,omitempty"`
+	Name   string   `json:"name"`
+	URL    string   `json:"url"`
+	Token  string   `json:"token,omitempty"`
+	ID     string   `json:"id,omitempty"`
+	Routes []string `json:"routes,omitempty"`
 }
 
 // List is the servers file.
@@ -198,6 +202,7 @@ func Resolve(path, flag, env string) (Server, error) {
 type Hello struct {
 	Smithy  bool   `json:"smithy"`
 	Version string `json:"version"`
+	ID      string `json:"id,omitempty"`
 }
 
 // Peer is an online Tailscale peer.
@@ -208,36 +213,21 @@ type Peer struct {
 	OS   string `json:"os,omitempty"`
 }
 
-// ParseTailscale reads `tailscale status --json`: the online peers, sorted by host.
+// ParseTailscale reads `tailscale status --json`: the online peers, sorted by host. A machine that
+// is logged out, stopped or waiting for approval is an error that says so, not "no peers".
 func ParseTailscale(b []byte) ([]Peer, error) {
-	var st struct {
-		Peer map[string]struct {
-			HostName     string
-			DNSName      string
-			TailscaleIPs []string
-			Online       bool
-			OS           string
-		}
+	st, err := ParseStatus(b)
+	if err != nil {
+		return nil, err
 	}
-	if err := json.Unmarshal(b, &st); err != nil {
-		return nil, fmt.Errorf("tailscale status: %w", err)
+	if p := st.Problem(); p != "" {
+		return nil, errors.New(p)
 	}
-	var out []Peer
-	for _, p := range st.Peer {
-		if !p.Online {
-			continue
-		}
-		ip := ""
-		for _, a := range p.TailscaleIPs {
-			if !strings.Contains(a, ":") {
-				ip = a
-				break
-			}
-		}
-		out = append(out, Peer{Host: p.HostName, DNS: strings.TrimSuffix(p.DNSName, "."), IP: ip, OS: p.OS})
-	}
-	slices.SortFunc(out, func(a, b Peer) int { return strings.Compare(a.Host, b.Host) })
-	return out, nil
+	return st.Peers, nil
+}
+
+func sortPeers(ps []Peer) {
+	slices.SortFunc(ps, func(a, b Peer) int { return strings.Compare(a.Host, b.Host) })
 }
 
 // Found is a peer that answered as a smithy daemon at URL.
@@ -407,23 +397,43 @@ type Status struct {
 	Err      string
 }
 
-// Probe asks s for its version, ready agents and sessions within timeout.
+// Probe asks s for its version, ready agents and sessions within timeout (default 2s). When s.URL
+// does not answer it tries s's other routes, and the status carries the one that did.
 func Probe(ctx context.Context, s Server, timeout time.Duration) Status {
+	if timeout == 0 {
+		timeout = 2 * time.Second
+	}
 	st := Status{Server: s}
-	h, err := hello(ctx, nil, s.URL, timeout)
-	if err != nil {
-		st.Err = err.Error()
+	var h Hello
+	var first error
+	for _, u := range append([]string{s.URL}, s.Routes...) {
+		got, err := hello(ctx, nil, u, timeout)
+		if err == nil {
+			h, st.Server.URL, first = got, u, nil
+			break
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	if first != nil {
+		st.Err = first.Error()
 		return st
 	}
 	st.Online, st.Version = true, h.Version
+	if s.ID != "" && h.ID != "" && h.ID != s.ID {
+		st.Err = "another daemon answers here (id " + h.ID + "); join it again with smithy join"
+		return st
+	}
+	base, tok := st.Server.URL, s.Token
 	var setup struct {
 		Agents []struct {
 			Name  string `json:"name"`
 			Ready bool   `json:"ready"`
 		} `json:"agents"`
 	}
-	if err := getJSON(ctx, nil, s.URL, "/v1/setup", s.Token, timeout, &setup); err != nil {
-		st.Err = err.Error()
+	if err := getJSON(ctx, nil, base, "/v1/setup", tok, timeout, &setup); err != nil {
+		st.Err = explain(err)
 		return st
 	}
 	for _, a := range setup.Agents {
@@ -434,12 +444,20 @@ func Probe(ctx context.Context, s Server, timeout time.Duration) Status {
 	var sl struct {
 		Sessions []SessionRow `json:"sessions"`
 	}
-	if err := getJSON(ctx, nil, s.URL, "/v1/sessions", s.Token, timeout, &sl); err != nil {
-		st.Err = err.Error()
+	if err := getJSON(ctx, nil, base, "/v1/sessions", tok, timeout, &sl); err != nil {
+		st.Err = explain(err)
 		return st
 	}
 	st.Sessions = sl.Sessions
 	return st
+}
+
+// explain turns a 401 into what to do about it.
+func explain(err error) string {
+	if strings.Contains(err.Error(), "401") {
+		return "not paired: run smithy remote on there, then smithy join here (or add your Tailscale login to its daemon.allow)"
+	}
+	return err.Error()
 }
 
 // ProbeAll probes every server at once, keeping their order.
