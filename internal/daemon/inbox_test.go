@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/connect"
 	"github.com/Zovaris/smithy/internal/store"
 )
@@ -63,6 +65,40 @@ func TestInboxKeepsNotesAndReadsArePerDevice(t *testing.T) {
 	h.Resolve(context.Background(), "decide:b/i/1", "a", "ana")
 	if l := notices(t, u, local); l.Notices[1].Answered != "a (by ana)" {
 		t.Fatalf("the answer is not on the notice: %+v", l.Notices[1])
+	}
+}
+
+func TestClientFollowsTheInbox(t *testing.T) {
+	sv, u := pushServer(t)
+	c := &api.Client{Base: u, Token: testToken}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out := make(chan api.ClientMsg, 64)
+	go c.Follow(ctx, 0, out)
+	for m := range out {
+		if m.Connected {
+			break
+		}
+	}
+	h := &connect.Hub{Conns: []connect.Connector{sv.Inbox()}, File: filepath.Join(t.TempDir(), "hub.json")}
+	h.Notify(ctx, connect.Note{Key: "k", Kind: "stuck", Title: "Stuck"})
+	for {
+		select {
+		case m := <-out:
+			if !m.Notices {
+				continue
+			}
+			l, err := c.Notices(ctx)
+			if err != nil || l.Unread != 1 || l.Notices[0].Title != "Stuck" {
+				t.Fatalf("%+v %v", l, err)
+			}
+			if n, err := c.ReadNotices(ctx, nil); err != nil || n != 0 {
+				t.Fatalf("read all: %d %v", n, err)
+			}
+			return
+		case <-ctx.Done():
+			t.Fatal("no notices message on the live channel")
+		}
 	}
 }
 

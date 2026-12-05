@@ -48,6 +48,8 @@ type ClientMsg struct {
 	Event     *store.Event
 	Connected bool
 	Err       error
+	// Notices is set when the inbox changed: a new notice, or read marks or an answer moved.
+	Notices bool
 }
 
 // DefaultTimeout bounds one request when Client.HTTP is unset; the live channel has no bound.
@@ -275,7 +277,7 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
 	id := int64(1)
-	sub, _ := json.Marshal(livech.SubscribeParams{Topics: []string{"events"}, Since: map[string]int64{"events": *last}})
+	sub, _ := json.Marshal(livech.SubscribeParams{Topics: []string{"events", "notices"}, Since: map[string]int64{"events": *last}})
 	req, _ := json.Marshal(livech.Msg{ID: &id, Method: "subscribe", Params: sub})
 	if err := conn.WriteText(req); err != nil {
 		return false, err
@@ -291,7 +293,18 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 			return true, err
 		}
 		var m livech.Msg
-		if json.Unmarshal(b, &m) != nil || m.Topic != "events" || len(m.Data) == 0 {
+		if json.Unmarshal(b, &m) != nil || len(m.Data) == 0 {
+			continue
+		}
+		if m.Topic == "notices" {
+			select {
+			case out <- ClientMsg{Notices: true}:
+			case <-ctx.Done():
+				return true, nil
+			}
+			continue
+		}
+		if m.Topic != "events" {
 			continue
 		}
 		var evs []store.Event
@@ -398,6 +411,43 @@ type Device struct {
 func (c *Client) Devices(ctx context.Context) ([]Device, error) {
 	var ds []Device
 	return ds, c.call(ctx, "GET", "/v1/devices", nil, &ds)
+}
+
+// Notice is one inbox entry (GET /v1/notices); Read is the caller's own mark.
+type Notice struct {
+	ID       int64     `json:"id"`
+	Time     time.Time `json:"time"`
+	Kind     string    `json:"kind"`
+	Server   string    `json:"server,omitempty"`
+	Session  string    `json:"session,omitempty"`
+	Title    string    `json:"title"`
+	Text     string    `json:"text,omitempty"`
+	URL      string    `json:"url,omitempty"`
+	Decision string    `json:"decision,omitempty"`
+	Answered string    `json:"answered,omitempty"`
+	Read     bool      `json:"read,omitempty"`
+}
+
+// NoticeList is the inbox, newest first, and how many the caller has not read.
+type NoticeList struct {
+	Notices []Notice `json:"notices"`
+	Unread  int      `json:"unread"`
+}
+
+// Notices is GET /v1/notices.
+func (c *Client) Notices(ctx context.Context) (NoticeList, error) {
+	var l NoticeList
+	return l, c.call(ctx, "GET", "/v1/notices", nil, &l)
+}
+
+// ReadNotices is POST /v1/notices/read: marks ids read for this caller (none: all); it returns
+// how many stay unread.
+func (c *Client) ReadNotices(ctx context.Context, ids []int64) (int, error) {
+	var r struct {
+		Unread int `json:"unread"`
+	}
+	err := c.call(ctx, "POST", "/v1/notices/read", map[string][]int64{"ids": ids}, &r)
+	return r.Unread, err
 }
 
 // RevokeDevice is DELETE /v1/devices/{id}: the device's token stops working at once.
