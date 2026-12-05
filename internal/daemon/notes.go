@@ -134,6 +134,9 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 	for _, e := range evs {
 		if e.Kind == KindSessionText || e.Kind == KindSessionStatus {
 			sv.chatNote(ctx, h, e)
+			if n, ok := sessionNote(e, sv.sessionTitle(e.Session)); e.Kind == KindSessionStatus && ok {
+				h.Notify(ctx, n)
+			}
 		} else if e.Kind == KindAnswered {
 			var o Outcome
 			if json.Unmarshal(e.Data, &o) == nil {
