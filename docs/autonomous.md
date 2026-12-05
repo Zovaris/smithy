@@ -153,10 +153,20 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `smithy pair` makes: one use, 5 minutes. `join` tries each url, refuses a daemon whose hello
   answers another id, pairs, saves the server (name, url, every route, id, device token) and makes
   it the default, then opens smithy there. `remote status` and `remote off` (which asks, then
-  `tailscale serve --https=443 off`) round it out; `--tailnet`, `--ssh` and `--cloudflare`
-  (ADR 0023) are not available yet. Any local process can send the identity header, so set
+  `tailscale serve --https=443 off`) round it out; `--ssh` and `--cloudflare` (ADR 0023) are
+  not available yet. Any local process can send the identity header, so set
   `daemon.allow` only on a machine where every local user is trusted (the dedicated OS user above).
   A refused login gets a 401 that names `daemon.allow`.
+- No system Tailscale (a VPS, a NAS, a container): `smithy remote on --tailnet` asks, then the
+  daemon joins your tailnet itself as a new device (an embedded `tailscale.com/tsnet` node, keys
+  in `~/.smithy/tsnet`, mode 0700) and serves HTTPS on port 443 of its own `*.ts.net` name. It
+  prints a login URL to open once, or logs in with `--auth-key-file <file>` (or `TS_AUTHKEY`; the
+  key is sent once and never saved). `--name`, `--tag tag:x`, `--ephemeral` and `--control-url`
+  (Headscale, best effort) are saved as `remote.tailnet*`, so the daemon starts the node again on
+  its next start. On the node a peer's login comes from WhoIs on its connection, never a header,
+  so `daemon.allow` cannot be spoofed there; a tagged peer has no login, a Host other than the node's names is
+  refused and the daemon token does not work. `remote status --tailnet` and `remote off --tailnet`
+  show and stop it.
 - Another machine without tailscale serve: set `daemon.listen` to this machine's Tailscale
   `ip:port` (100.64.0.0/10 or fd7a:115c:a1e0::/48; the listener is plain HTTP, so any other address
   is refused, and off a tailnet you put a TLS proxy such as `tailscale serve` in front of the
