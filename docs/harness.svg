@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" role="img" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title>How the smithy harness works</title>
-  <desc>One smithy daemon per machine runs every session; the TUI, the web and paired devices are views onto it; sessions run agent CLIs or API backends, each in one of the daemon projects.</desc>
+  <desc>One smithy daemon per machine runs every session; the TUI, the web and paired devices are views onto it; sessions run agent CLIs or API backends, each in one of the daemon projects; the daemon also hosts two services, off by default: Auto (smithy auto on) and Tend (smithy tend fix).</desc>
   <style>
     .t { font-size: 15px; font-weight: 600; fill: #1f2328; }
     .s { font-size: 12px; fill: #59636e; }
@@ -55,7 +55,7 @@
   <path class="l" d="M480 112V158" marker-start="url(#a)" marker-end="url(#a)"/>
   <path class="l" d="M800 112V158" marker-start="url(#a)" marker-end="url(#a)"/>
   <text class="e" x="488" y="140" text-anchor="start">events stream · resume after the last one seen</text>
-  <rect class="r" x="20" y="160" width="920" height="120"/>
+  <rect class="r" x="20" y="160" width="920" height="210"/>
   <text class="k" x="36" y="180" text-anchor="start">DAEMON · ONE PER MACHINE</text>
   <text class="t" x="170" y="212" text-anchor="middle">smithy daemon</text>
   <text class="s" x="170" y="232" text-anchor="middle">127.0.0.1:7477 · token</text>
@@ -72,15 +72,21 @@
   <text class="t" x="835.0" y="207.0" text-anchor="middle">Skills · MCP</text>
   <text class="s" x="835.0" y="228.0" text-anchor="middle">injected into</text>
   <text class="s" x="835.0" y="245.0" text-anchor="middle">every session</text>
-  <path class="l" d="M420 282V318" marker-end="url(#a)"/>
-  <path class="l" d="M720 282V318" marker-end="url(#a)"/>
-  <rect class="sm" x="20" y="320" width="540" height="86"/>
-  <text class="t" x="290.0" y="350.0" text-anchor="middle">Agent CLIs</text>
-  <text class="s" x="290.0" y="371.0" text-anchor="middle">claude · codex · opencode · cursor · agy</text>
-  <text class="s" x="290.0" y="388.0" text-anchor="middle">copilot · grok · pi · dsh</text>
-  <text class="k" x="20" y="312" text-anchor="start">RUNS</text>
-  <rect class="w" x="600" y="320" width="340" height="86"/>
-  <text class="t" x="770.0" y="350.0" text-anchor="middle">API backends</text>
-  <text class="c" x="770.0" y="371.0" text-anchor="middle">api:&lt;provider&gt;/&lt;model&gt;</text>
-  <text class="s" x="770.0" y="388.0" text-anchor="middle">smithy's own tool loop</text>
+  <rect class="n" x="330" y="280" width="285" height="70"/>
+  <text class="t" x="472.5" y="307" text-anchor="middle">Auto</text>
+  <text class="s" x="472.5" y="328" text-anchor="middle">off by default · smithy auto on</text>
+  <rect class="td" x="635" y="280" width="285" height="70"/>
+  <text class="t" x="777.5" y="307" text-anchor="middle">Tend</text>
+  <text class="s" x="777.5" y="328" text-anchor="middle">off by default · smithy tend fix</text>
+  <path class="l" d="M420 372V408" marker-end="url(#a)"/>
+  <path class="l" d="M720 372V408" marker-end="url(#a)"/>
+  <rect class="sm" x="20" y="410" width="540" height="86"/>
+  <text class="t" x="290.0" y="440" text-anchor="middle">Agent CLIs</text>
+  <text class="s" x="290.0" y="461" text-anchor="middle">claude · codex · opencode · cursor · agy</text>
+  <text class="s" x="290.0" y="478" text-anchor="middle">copilot · grok · pi · dsh</text>
+  <text class="k" x="20" y="402" text-anchor="start">RUNS</text>
+  <rect class="w" x="600" y="410" width="340" height="86"/>
+  <text class="t" x="770.0" y="440" text-anchor="middle">API backends</text>
+  <text class="c" x="770.0" y="461" text-anchor="middle">api:&lt;provider&gt;/&lt;model&gt;</text>
+  <text class="s" x="770.0" y="478" text-anchor="middle">smithy's own tool loop</text>
 </svg>

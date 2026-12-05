@@ -35,7 +35,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - Markdown in the TUI (task files on the chat's board; plan views will use the same `kit.Markdown` via TK-149) is drawn in your theme's colours, light or dark, instead of a stock style. Without the `smithy-md` helper it still shows as plain text.
 - Agent replies in the TUI chat are drawn as markdown in your theme (headings, **bold**, *italics*, `code`, lists, code blocks). A reply still streaming shows as plain text until it finishes; scrolling stays instant. Without the `smithy-md` helper replies stay plain text.
 
-- The README shows two diagrams: how the skills hand work to each other, and how the harness, daemon and its services fit together.
+- README diagrams are SVG only: `docs/flow.svg` shows how use-smithy routes to each skill and how they hand work to each other, and `docs/harness.svg` shows the Auto and Tend daemon services (off by default).
 
 ### Fixed
 
