@@ -55,3 +55,16 @@
   .sph-settings .c { justify-content: flex-start; width: 100%; }
   .sph-settings .sph-input, .inline .sph-input, .inline .sph-password-field, .inline > .sph-select, .role-pick > .sph-select { width: 100%; }
 }
+
+/* Servers and Devices: one row per server or device; the url line gives way first. */
+.srv-row { flex-wrap: wrap; row-gap: 6px; }
+.srv-line { min-width: 60px; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srv-rename { display: flex; gap: 6px; align-items: center; }
+.inline .srv-join { width: min(100%, 380px); }
+.srv-hint { padding: 12px; }
+.srv-peers { display: flex; flex-direction: column; padding: 4px 0 8px; border-top: 1px solid var(--t-line); }
+.srv-peers > .t3 { padding: 8px 12px 0; }
+.srv-code { display: flex; gap: 16px; align-items: flex-start; padding: 0 12px 12px; flex-wrap: wrap; }
+.srv-qr { width: 168px; height: 168px; flex: none; border-radius: 4px; }
+.srv-code-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 260px; }
+.srv-big { font-size: 16px; letter-spacing: 0.08em; }
