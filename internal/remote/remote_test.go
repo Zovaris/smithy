@@ -70,6 +70,26 @@ func TestStoreAddUseRemove(t *testing.T) {
 	}
 }
 
+func TestRenameKeepsTheDefault(t *testing.T) {
+	t.Parallel()
+	f := tmpStore(t)
+	Add(f, Server{Name: "home", URL: "http://10.0.0.2:7478", Token: "t1"})
+	Add(f, Server{Name: "mac", URL: "http://10.0.0.3:7478"})
+	Use(f, "home")
+	if err := Rename(f, "home", "Studio"); err != nil {
+		t.Fatal(err)
+	}
+	l, _ := Load(f)
+	if l.Default != "studio" || l.Servers[0].Name != "studio" || l.Servers[0].Token != "t1" {
+		t.Fatalf("renamed: %+v", l)
+	}
+	for _, bad := range [][2]string{{"studio", "mac"}, {"studio", "local"}, {"studio", "two words"}, {"nope", "x"}} {
+		if err := Rename(f, bad[0], bad[1]); err == nil {
+			t.Fatalf("rename %v should fail", bad)
+		}
+	}
+}
+
 func TestLoadRefusesOpenFile(t *testing.T) {
 	t.Parallel()
 	f := tmpStore(t)
@@ -282,7 +302,10 @@ func TestCmd(t *testing.T) {
 	if strings.Contains(o, "smd_x") {
 		t.Fatal("list never prints tokens")
 	}
-	if c, _ := run("rm", "home"); c != 0 {
+	if c, o := run("rename", "home", "studio"); c != 0 || !strings.Contains(o, "studio") {
+		t.Fatalf("%d %s", c, o)
+	}
+	if c, _ := run("rm", "studio"); c != 0 {
 		t.Fatal(c)
 	}
 	if c, _ := run("bogus"); c != 2 {

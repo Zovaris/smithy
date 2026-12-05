@@ -120,8 +120,8 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   the live channel's `jobs` topic carries each change and `job/<id>` the output.
 - Bench: `GET /v1/bench`, `GET /v1/bench/compare`, `POST /v1/bench/run` (`{"agent","model"}`) and
   `GET /v1/bench/status`.
-- This machine's daemon token only: `POST /v1/pair/code` (a one-time pairing code), `GET|POST /v1/servers` (list, pair and save a server),
-  `DELETE /v1/servers/{name}`, `POST /v1/sessions/{id}/shell` (`{"cmd","background"}`, run in the
+- This machine's daemon token only: `POST /v1/pair/code` (a one-time pairing code, with `join` and `qr` when the daemon knows a route others reach it on), `GET|POST /v1/servers` (list with `default`; pair and save from `{join}` or `{name,url,code}`, 409 `needs_code`),
+  `PATCH|DELETE /v1/servers/{name}` (`{"name","default"}` renames and sets the default), `GET /v1/peers` (Tailscale peers running smithy, not saved yet), `POST /v1/sessions/{id}/shell` (`{"cmd","background"}`, run in the
   session folder as a background task: 200 with the run, or 202 `{id, running}` once it passes
   `shell.background_after` or with `background`), `POST /v1/jobs/{id}/stop` and `POST /v1/images` (`{"data"}`, up to 32 MiB, saved for the next
   message).

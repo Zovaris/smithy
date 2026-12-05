@@ -22,6 +22,13 @@ type connectPicker struct {
 	code     *remote.Invite // a daemon that needs a pairing code: the box asks for it
 	joining  bool
 	joinErr  string
+	// /servers: enter on a server opens its actions (detail) instead of switching there.
+	manage   bool
+	detail   string
+	renaming bool
+	confirm  string       // the action waiting for a second enter: "remove" or a device id
+	devices  *devicesView // this machine's devices page, when open
+	note     string       // what the last change did
 }
 
 // connectJoinedMsg is a join from /connect: the saved server, or why not (remote.ErrNeedsCode
@@ -36,6 +43,7 @@ type connectJoinedMsg struct {
 // Tailscale peers not saved yet.
 type connectLoadedMsg struct {
 	statuses []remote.Status
+	def      string // the saved default ("" is local)
 	found    []remote.Found
 	ferr     error
 	err      error
@@ -82,7 +90,7 @@ func defaultConnectLoad(local func() (string, string)) func() tea.Msg {
 				fresh = append(fresh, f)
 			}
 		}
-		return connectLoadedMsg{statuses: sts, found: fresh, ferr: d.err}
+		return connectLoadedMsg{statuses: sts, def: l.Default, found: fresh, ferr: d.err}
 	}
 }
 
@@ -177,6 +185,9 @@ func (m chatView) connectItems() []palItem {
 			return nil
 		}}}
 	}
+	if p.note != "" {
+		errRow = append(errRow, palItem{group: "DONE", glyph: t.G.On, color: t.Ok, label: p.note, run: func(m *chatView) tea.Cmd { m.keep(); return nil }})
+	}
 	if p.joining {
 		return []palItem{{group: "CONNECTING", glyph: t.G.Dot, color: t.Dim, label: "pairing…", run: func(m *chatView) tea.Cmd { m.overlay = overlayPalette; return nil }}}
 	}
@@ -198,6 +209,9 @@ func (m chatView) connectItems() []palItem {
 				return m.join(inv)
 			}})
 	}
+	if rows := m.serversItems(errRow); rows != nil {
+		return rows
+	}
 	if p.entering {
 		host := strings.TrimSpace(m.pal.query)
 		label, hint := "Connect to "+kit.Short(host, 60), "a join string from smithy remote on, or http(s)://host:port"
@@ -214,7 +228,7 @@ func (m chatView) connectItems() []palItem {
 			return m.join(inv)
 		}})
 	}
-	var all []palItem
+	all := append([]palItem(nil), errRow...)
 	if p.loading {
 		all = append(all, palItem{group: "SERVERS", glyph: t.G.Dot, color: t.Dim, label: "checking servers…", run: func(*chatView) tea.Cmd { return nil }})
 	}
@@ -231,13 +245,23 @@ func (m chatView) connectItems() []palItem {
 		if key == m.server {
 			label += "  (this chat)"
 		}
+		if key == p.loaded.def || key == remote.Local && p.loaded.def == "" {
+			label += "  ★ default"
+		}
 		hint := remote.StatusLine(st)
 		if key == remote.Local {
 			hint = "this machine " + t.G.Dot + " " + hint
 		} else {
 			hint = st.Server.URL + " " + t.G.Dot + " " + hint
 		}
-		all = append(all, palItem{group: "SERVERS", glyph: g, color: c, label: label, hint: hint, run: func(m *chatView) tea.Cmd { return m.switchServer(key, "") }})
+		all = append(all, palItem{group: "SERVERS", glyph: g, color: c, label: label, hint: hint, run: func(m *chatView) tea.Cmd {
+			if m.picker.manage {
+				m.keep()
+				m.picker.detail, m.picker.note = key, ""
+				return nil
+			}
+			return m.switchServer(key, "")
+		}})
 		for _, s := range st.Sessions {
 			sg, sc := m.sessionGlyph(s.Status)
 			title, id := kit.Short(s.Title, 44), s.ID
@@ -276,6 +300,16 @@ func (m chatView) connectItems() []palItem {
 
 // connectTitle is the picker box's placeholder.
 func (m chatView) connectTitle() string {
+	switch p := m.picker; {
+	case p.renaming:
+		return "Type the new name for " + p.detail
+	case p.devices != nil:
+		return "Devices paired with this machine"
+	case p.detail != "":
+		return "Server " + p.detail
+	case p.manage && p.code == nil && !p.entering:
+		return "Servers: enter opens one, Enter host adds one"
+	}
 	if m.picker.code != nil {
 		return "Type the pairing code"
 	}

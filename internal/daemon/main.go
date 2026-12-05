@@ -348,6 +348,8 @@ func foreground(ctx context.Context, o runOpts) int {
 		return 1
 	}
 	api.ServersFile = remote.File()
+	api.Reach = func(ctx context.Context) remote.Invite { return reach(ctx, port) }
+	api.Peers = remote.Discoverer{Status: remote.TailscaleStatus}.Discover
 	api.Route = api.RouteIntake(RouteBack)
 	_ = api.Resume()
 	tctx, stopTails := context.WithCancel(context.Background())
