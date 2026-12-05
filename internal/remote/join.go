@@ -122,8 +122,8 @@ func cleanName(n string) string {
 
 // Join reaches the daemon an invite names on its first route that answers (and carries the
 // invite's id), pairs with the code (or checks this machine is let in without one), saves it
-// with every route and makes it the default. host names this machine on the daemon.
-func Join(ctx context.Context, path string, inv Invite, host string) (Server, error) {
+// with every route and, with makeDefault, makes it the default. host names this machine there.
+func Join(ctx context.Context, path string, inv Invite, host string, makeDefault bool) (Server, error) {
 	var picked string
 	var h Hello
 	var tried []string
@@ -177,8 +177,23 @@ func Join(ctx context.Context, path string, inv Invite, host string) (Server, er
 			s.Name = base + "-" + strconv.Itoa(n)
 			n++
 		}
-		l.Default = s.Name
+		if makeDefault {
+			l.Default = s.Name
+		}
 		return nil
 	})
 	return s, err
+}
+
+// FirstRoute is the first of s's URLs that answers hello within timeout, or s.URL when none does.
+func FirstRoute(ctx context.Context, s Server, timeout time.Duration) string {
+	if len(s.Routes) == 0 {
+		return s.URL
+	}
+	for _, u := range append([]string{s.URL}, s.Routes...) {
+		if _, err := hello(ctx, nil, u, timeout); err == nil {
+			return u
+		}
+	}
+	return s.URL
 }

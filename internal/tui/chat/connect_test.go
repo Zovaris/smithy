@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -91,22 +92,16 @@ func pick(t *testing.T, m chatView, label string) (chatView, tea.Cmd) {
 	return m, nil
 }
 
-func TestConnectPickSwitchesAndSaves(t *testing.T) {
+func TestConnectPickSwitchesWithoutChangingTheDefault(t *testing.T) {
 	t.Parallel()
 	m := connectScene(t)
-	var saved []string
-	m.connectUse = func(name string) error { saved = append(saved, name); return nil }
 	m = runCmd(m, m.showConnect())
 	m, c := pick(t, m, "nightly docs")
 	if c == nil || m.switchTo == nil || m.switchTo.server != "home" || m.switchTo.open != "h1" {
 		t.Fatalf("picking a session on another server switches there and opens it: %+v", m.switchTo)
 	}
-	if len(saved) != 1 || saved[0] != "home" {
-		t.Fatalf("the choice is saved as default: %v", saved)
-	}
 
 	m = connectScene(t)
-	m.connectUse = func(string) error { return nil }
 	m = runCmd(m, m.showConnect())
 	m, c = pick(t, m, "local")
 	if c != nil || m.switchTo != nil || m.overlay != overlayNone {
@@ -114,36 +109,88 @@ func TestConnectPickSwitchesAndSaves(t *testing.T) {
 	}
 }
 
-func TestConnectPickTailscalePeer(t *testing.T) {
+// joinScene's join needs a code for every invite without one; with code 2345-ABCD it pairs.
+func joinScene(t *testing.T) (chatView, *[]remote.Invite) {
+	t.Helper()
 	m := connectScene(t)
-	var added []remote.Server
-	m.connectAdd = func(s remote.Server) error { added = append(added, s); return nil }
-	m.connectUse = func(string) error { return nil }
+	var tried []remote.Invite
+	m.connectJoin = func(inv remote.Invite) (remote.Server, error) {
+		tried = append(tried, inv)
+		if inv.Code == "" {
+			return remote.Server{}, remote.ErrNeedsCode
+		}
+		if inv.Code != "2345-ABCD" {
+			return remote.Server{}, errors.New("pairing refused: unknown or expired code")
+		}
+		return remote.Server{Name: inv.Name, URL: inv.Routes[0], Token: "smd_x"}, nil
+	}
+	return m, &tried
+}
+
+func typeInBox(m chatView, s string) chatView {
+	for _, r := range s {
+		mm, _ := m.overlayKey(tea.KeyPressMsg{Code: r, Text: string(r)})
+		m = mm.(chatView)
+	}
+	return m
+}
+
+func TestConnectPickTailscalePeerAsksForCode(t *testing.T) {
+	m, tried := joinScene(t)
 	m = runCmd(m, m.showConnect())
-	m, _ = pick(t, m, "mac")
-	if len(added) != 1 || added[0].Name != "mac" || added[0].URL != "https://mac.tail1.ts.net" || m.switchTo == nil || m.switchTo.server != "mac" {
-		t.Fatalf("a tailscale peer is saved and connected: %+v %+v", added, m.switchTo)
+	m, c := pick(t, m, "mac")
+	m = runCmd(m, c)
+	if m.switchTo != nil || m.picker == nil || m.picker.code == nil || m.overlay != overlayPalette {
+		t.Fatalf("a peer that needs pairing asks for the code instead of saving it tokenless: %+v", m.picker)
+	}
+	if !strings.Contains(screen(m), "smithy remote on") {
+		t.Fatalf("says where the code comes from:\n%s", screen(m))
+	}
+	m = typeInBox(m, "wrong")
+	m, c = pick(t, m, "Pair")
+	m = runCmd(m, c)
+	if m.switchTo != nil || m.picker == nil || !strings.Contains(screen(m), "unknown or expired") {
+		t.Fatalf("a refused code stays in the box with the reason:\n%s", screen(m))
+	}
+	m = typeInBox(m, "2345abcd")
+	m, c = pick(t, m, "Pair")
+	m = runCmd(m, c)
+	if m.switchTo == nil || m.switchTo.server != "mac" {
+		t.Fatalf("a good code pairs, saves and switches: %+v %+v", m.switchTo, *tried)
+	}
+	last := (*tried)[len(*tried)-1]
+	if last.Routes[0] != "https://mac.tail1.ts.net" || last.Code != "2345-ABCD" {
+		t.Fatalf("%+v", last)
 	}
 }
 
-func TestConnectEnterHost(t *testing.T) {
-	m := connectScene(t)
-	m.connectUse = func(string) error { return nil }
+func TestConnectEnterHostTakesAJoinString(t *testing.T) {
+	m, tried := joinScene(t)
 	m = runCmd(m, m.showConnect())
 	m, _ = pick(t, m, "Enter host")
 	if m.overlay != overlayPalette || m.picker == nil || !m.picker.entering {
 		t.Fatal("enter host keeps the box open for typing")
 	}
-	for _, r := range "http://10.0.0.9:7478" {
-		mm, _ := m.overlayKey(tea.KeyPressMsg{Code: r, Text: string(r)})
-		m = mm.(chatView)
+	m = typeInBox(m, remote.Invite{Routes: []string{"https://box.tail1.ts.net"}, Code: "2345-ABCD", Name: "box"}.String())
+	m, c := pick(t, m, "Connect to")
+	m = runCmd(m, c)
+	if m.switchTo == nil || m.switchTo.server != "box" || len(*tried) != 1 {
+		t.Fatalf("a join string pairs in one go: %+v %+v", m.switchTo, *tried)
 	}
+}
+
+func TestConnectEnterHostURLAsksForCode(t *testing.T) {
+	m, _ := joinScene(t)
+	m = runCmd(m, m.showConnect())
+	m, _ = pick(t, m, "Enter host")
+	m = typeInBox(m, "http://10.0.0.9:7478")
 	if !strings.Contains(screen(m), "10.0.0.9") {
 		t.Fatal("the typed host shows")
 	}
-	m, _ = pick(t, m, "Connect to")
-	if m.switchTo == nil || m.switchTo.server != "http://10.0.0.9:7478" {
-		t.Fatalf("%+v", m.switchTo)
+	m, c := pick(t, m, "Connect to")
+	m = runCmd(m, c)
+	if m.picker == nil || m.picker.code == nil || m.switchTo != nil {
+		t.Fatalf("a url that answers 401 asks for the code: %+v", m.picker)
 	}
 }
 

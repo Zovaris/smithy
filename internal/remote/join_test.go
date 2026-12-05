@@ -81,7 +81,7 @@ func TestJoinPairsSavesAndMakesDefault(t *testing.T) {
 	d := fakeDaemon(t, "id1", "ABCD-2345", false)
 	f := tmpStore(t)
 	inv := Invite{Routes: []string{"http://127.0.0.1:1", d.URL}, Code: "ABCD-2345", ID: "id1", Name: "Box"}
-	s, err := Join(context.Background(), f, inv, "laptop")
+	s, err := Join(context.Background(), f, inv, "laptop", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,11 +93,11 @@ func TestJoinPairsSavesAndMakesDefault(t *testing.T) {
 		t.Fatalf("saved as default: %+v", l)
 	}
 	again := fakeDaemon(t, "id2", "WXYZ-2345", false)
-	s2, err := Join(context.Background(), f, Invite{Routes: []string{again.URL}, Code: "WXYZ-2345", ID: "id2", Name: "box"}, "laptop")
+	s2, err := Join(context.Background(), f, Invite{Routes: []string{again.URL}, Code: "WXYZ-2345", ID: "id2", Name: "box"}, "laptop", true)
 	if err != nil || s2.Name != "box-2" {
 		t.Fatalf("another daemon named box does not replace the first: %+v %v", s2, err)
 	}
-	s3, err := Join(context.Background(), f, Invite{Routes: []string{d.URL}, Code: "ABCD-2345", ID: "id1", Name: "box"}, "laptop")
+	s3, err := Join(context.Background(), f, Invite{Routes: []string{d.URL}, Code: "ABCD-2345", ID: "id1", Name: "box"}, "laptop", true)
 	if err != nil || s3.Name != "box" {
 		t.Fatalf("the same daemon again keeps its name: %+v %v", s3, err)
 	}
@@ -106,7 +106,7 @@ func TestJoinPairsSavesAndMakesDefault(t *testing.T) {
 func TestJoinRefusesAnotherDaemon(t *testing.T) {
 	t.Parallel()
 	d := fakeDaemon(t, "other", "ABCD-2345", false)
-	_, err := Join(context.Background(), tmpStore(t), Invite{Routes: []string{d.URL}, Code: "ABCD-2345", ID: "id1", Name: "box"}, "laptop")
+	_, err := Join(context.Background(), tmpStore(t), Invite{Routes: []string{d.URL}, Code: "ABCD-2345", ID: "id1", Name: "box"}, "laptop", true)
 	if err == nil || !strings.Contains(err.Error(), "another") {
 		t.Fatalf("the code never goes to a daemon with another id: %v", err)
 	}
@@ -115,11 +115,11 @@ func TestJoinRefusesAnotherDaemon(t *testing.T) {
 func TestJoinWithoutCode(t *testing.T) {
 	t.Parallel()
 	open := fakeDaemon(t, "id1", "X", true)
-	if s, err := Join(context.Background(), tmpStore(t), Invite{Routes: []string{open.URL}, Name: "box"}, "laptop"); err != nil || s.Token != "" {
+	if s, err := Join(context.Background(), tmpStore(t), Invite{Routes: []string{open.URL}, Name: "box"}, "laptop", true); err != nil || s.Token != "" {
 		t.Fatalf("a daemon that lets this login in needs no code: %+v %v", s, err)
 	}
 	closed := fakeDaemon(t, "id1", "X", false)
-	_, err := Join(context.Background(), tmpStore(t), Invite{Routes: []string{closed.URL}, Name: "box"}, "laptop")
+	_, err := Join(context.Background(), tmpStore(t), Invite{Routes: []string{closed.URL}, Name: "box"}, "laptop", true)
 	if !errors.Is(err, ErrNeedsCode) {
 		t.Fatalf("401 asks for a code: %v", err)
 	}
@@ -127,7 +127,7 @@ func TestJoinWithoutCode(t *testing.T) {
 
 func TestJoinOffline(t *testing.T) {
 	t.Parallel()
-	_, err := Join(context.Background(), tmpStore(t), Invite{Routes: []string{"http://127.0.0.1:1"}, Code: "ABCD-2345", Name: "box"}, "laptop")
+	_, err := Join(context.Background(), tmpStore(t), Invite{Routes: []string{"http://127.0.0.1:1"}, Code: "ABCD-2345", Name: "box"}, "laptop", true)
 	if err == nil || !strings.Contains(err.Error(), "no route") {
 		t.Fatalf("got %v", err)
 	}

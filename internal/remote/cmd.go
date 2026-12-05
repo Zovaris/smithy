@@ -73,14 +73,14 @@ func JoinCmd(args []string, e Env) int {
 		fmt.Fprintln(e.Err, "smithy join: warning: every url is plain http off loopback and Tailscale; the device token crosses the network unencrypted")
 	}
 	ctx := context.Background()
-	s, err := Join(ctx, e.File, inv, e.Host())
+	s, err := Join(ctx, e.File, inv, e.Host(), true)
 	if errors.Is(err, ErrNeedsCode) && e.Ask != nil {
 		c, aerr := e.Ask("pairing code from smithy pair on " + inv.Name + ": ")
 		if aerr != nil || strings.TrimSpace(c) == "" {
 			return fail(errors.New("no pairing code given; run smithy remote on there and paste its join string"))
 		}
 		inv.Code = NormalizeCode(c)
-		s, err = Join(ctx, e.File, inv, e.Host())
+		s, err = Join(ctx, e.File, inv, e.Host(), true)
 	}
 	if err != nil {
 		return fail(err)
