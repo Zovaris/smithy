@@ -337,6 +337,9 @@ func (sv *Server) verifiedLogin(r *http.Request) (string, bool) {
 	if !ok {
 		return "", false
 	}
+	if node, ok := viaNode(r); ok {
+		return login, node != "" && node == login
+	}
 	peer := servePeer(r)
 	if peer == "" {
 		return "", false

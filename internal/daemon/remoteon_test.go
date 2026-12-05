@@ -177,7 +177,7 @@ func TestRemoteOnTailscaleProblems(t *testing.T) {
 
 func TestRemoteOnOtherTransportsNotYet(t *testing.T) {
 	t.Parallel()
-	for _, f := range []string{"--tailnet", "--ssh"} {
+	for _, f := range []string{"--ssh"} {
 		e, out, _ := remoteEnv(t, &fakeTS{})
 		if code := RemoteCmd([]string{"on", f}, e); code != 2 || !strings.Contains(out.String(), "not available yet") {
 			t.Errorf("%s: %d %s", f, code, out)
