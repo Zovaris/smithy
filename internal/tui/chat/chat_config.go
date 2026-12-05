@@ -168,15 +168,6 @@ func (m chatView) openConfig(arg string) (tea.Model, tea.Cmd) {
 	return m, m.openPaletteLoad()
 }
 
-// startSettings is the settings read at start; a remote server keeps its settings to its owner
-// (ADR 0022), so a joined client does not ask and get a 403 in its status line.
-func (m chatView) startSettings() tea.Cmd {
-	if m.onJoined {
-		return nil
-	}
-	return m.openPaletteLoad()
-}
-
 // openPaletteLoad fetches the daemon's settings for the palette and /config.
 func (m chatView) openPaletteLoad() tea.Cmd {
 	a := m.cfg
