@@ -102,6 +102,17 @@ func TestClientFollowsTheInbox(t *testing.T) {
 	}
 }
 
+func TestInboxTagsASavedServersNotice(t *testing.T) {
+	sv, u := pushServer(t)
+	h := &connect.Hub{Conns: []connect.Connector{sv.Inbox()}, File: filepath.Join(t.TempDir(), "hub.json")}
+	b, _ := json.Marshal(Decision{ID: "ask:k", Question: "Which db?", Options: []string{"pg"}})
+	noteEvent(context.Background(), h, "box", map[string]string{}, store.Event{Kind: KindAsked, Data: b})
+	l := notices(t, u, bearer(testToken))
+	if len(l.Notices) != 1 || l.Notices[0].Server != "box" || l.Notices[0].Decision != "ask:k" {
+		t.Fatalf("%+v", l.Notices)
+	}
+}
+
 func TestInboxTakesSessionEnds(t *testing.T) {
 	for _, k := range []string{KindSessionDone, KindSessionFailed, "decision", "ci_red"} {
 		if !inboxKinds("inbox")[k] {

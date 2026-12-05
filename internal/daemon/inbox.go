@@ -58,8 +58,8 @@ func (in *Inbox) Send(_ context.Context, _ string, n connect.Note, _ []connect.B
 	for _, hint := range chatHints {
 		body = strings.TrimSpace(strings.TrimSuffix(body, hint))
 	}
-	got, err := in.sv.st.AddNotice(store.Notice{Key: n.Key, Kind: n.Kind, Session: n.Session, Title: text.Cut(n.Title, 200),
-		Text: text.Cut(body, 2000), URL: n.URL, Decision: n.Decision})
+	got, err := in.sv.st.AddNotice(store.Notice{Key: n.Key, Kind: n.Kind, Server: n.Server, Session: unqualify(n.Server, n.Session),
+		Title: text.Cut(n.Title, 200), Text: text.Cut(body, 2000), URL: n.URL, Decision: unqualify(n.Server, n.Decision)})
 	if err != nil {
 		return "", err
 	}
@@ -88,6 +88,15 @@ func (in *Inbox) Update(_ context.Context, ref string, n connect.Note) error {
 func (in *Inbox) Receive(ctx context.Context) ([]connect.Inbound, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()
+}
+
+// unqualify is id as server itself names it: the hub keys a saved server's ids "<server>|<id>",
+// and a client opens them on that server.
+func unqualify(server, id string) string {
+	if server == "" {
+		return id
+	}
+	return strings.TrimPrefix(id, server+"|")
 }
 
 // sessionNote is a session's turn end as a note: done or failed, keyed by its event.
