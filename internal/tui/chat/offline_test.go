@@ -72,7 +72,7 @@ func TestOfflineKeys(t *testing.T) {
 	}
 	o = offlineScene()
 	o, _ = offStep(o, o.load())
-	o, c = offStep(o, tea.KeyPressMsg{Code: 'l', Text: "l"})
+	o, _ = offStep(o, tea.KeyPressMsg{Code: 'l', Text: "l"})
 	if o.switchTo == nil || o.switchTo.server != remote.Local {
 		t.Fatalf("l goes to this machine: %+v", o.switchTo)
 	}
