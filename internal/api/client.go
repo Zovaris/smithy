@@ -344,16 +344,18 @@ func (c *Client) call(ctx context.Context, method, path string, body, out any) e
 	return json.NewDecoder(res.Body).Decode(out)
 }
 
-// PairCode is POST /v1/pair/code: a one-use code another machine trades for a device token.
-func (c *Client) PairCode(ctx context.Context) (PairCode, error) {
+// PairCode is POST /v1/pair/code: a one-use code another machine trades for a device token with
+// scope ("rw" or "ro"; "" is rw).
+func (c *Client) PairCode(ctx context.Context, scope string) (PairCode, error) {
 	var p PairCode
-	return p, c.call(ctx, "POST", "/v1/pair/code", struct{}{}, &p)
+	return p, c.call(ctx, "POST", "/v1/pair/code", map[string]string{"scope": scope}, &p)
 }
 
-// PairCode is a pairing code and when it stops working.
+// PairCode is a pairing code, when it stops working and the scope its device gets.
 type PairCode struct {
 	Code    string    `json:"code"`
 	Expires time.Time `json:"expires"`
+	Scope   string    `json:"scope"`
 }
 
 // StartSession is POST /v1/sessions: agent "" is the last used one; msg may be empty.

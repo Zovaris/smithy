@@ -2,7 +2,7 @@
 // a server log or Referer. It is kept in sessionStorage and stripped from the address bar.
 // Behind tailscale serve there is no token: the proxy's login header authorizes each request.
 // The app build (--mode app) reads its daemon from the target instead (transport.ts).
-import { transport, wsURL, type Target } from "./transport";
+import { transport, type Target } from "./transport";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 const KEY = "smithy.token";
@@ -75,11 +75,9 @@ export function initAuth(app?: { target: Target; hash: string }): void {
   if (r.hash !== location.hash) history.replaceState(null, "", location.pathname + location.search + r.hash);
 }
 
-// liveURL is the live channel, the token in the query (a WebSocket cannot send headers); a picked
-// server's goes through this daemon's proxy, which swaps in that server's token.
-export function liveURL(): string {
-  return wsURL(target, serverPath("/v1/live", server), location.href);
-}
+// liveURL is the live channel with a fresh one-use ticket (socket.ts ticketURL); a picked server's
+// goes through this daemon's proxy, which swaps in that server's token.
+export const liveURL = () => import("./socket").then((m) => m.ticketURL(target, serverPath("/v1/live", server)));
 
 export const UNREACHABLE = "the daemon is not reachable; start it with smithy daemon, then retry";
 

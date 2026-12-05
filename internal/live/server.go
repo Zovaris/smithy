@@ -54,6 +54,9 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			case <-s.gone:
 				_ = c.CloseWith(wsframe.CloseTryLater, "too slow, resume")
 				return
+			case <-r.Context().Done():
+				_ = c.CloseWith(wsframe.ClosePolicy, "access revoked")
+				return
 			}
 		}
 	}()

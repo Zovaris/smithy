@@ -24,6 +24,7 @@ func newTest(t *testing.T, path string) (*Server, *httptest.Server) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sv.Whois = fakeWhois
 	hs := httptest.NewServer(sv.Handler())
 	t.Cleanup(func() { hs.Close(); st.Close() })
 	return sv, hs
@@ -40,6 +41,9 @@ func do(t *testing.T, method, url, body string, hdr map[string]string) *http.Res
 	}
 	if r.Header.Get(LoginHeader) != "" {
 		r.Host = "box.tail1234.ts.net"
+		if r.Header.Get("X-Forwarded-For") == "" {
+			r.Header.Set("X-Forwarded-For", servePeerIP)
+		}
 	}
 	res, err := http.DefaultClient.Do(r)
 	if err != nil {

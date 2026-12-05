@@ -71,7 +71,31 @@ func TestDaemonAllowWarns(t *testing.T) {
 		t.Fatal(err)
 	}
 	o, _, _ := capture(t, func() int { daemonDoctor(r); return 0 })
-	if !strings.Contains(o, "warn") || !strings.Contains(o, "trusts any local user on this machine") || r.failed {
+	if !strings.Contains(o, "warn") || !strings.Contains(o, "a local user") || !strings.Contains(o, "smithy pair") || r.failed {
 		t.Fatalf("daemon.allow set must warn, not fail:\n%s", o)
+	}
+}
+
+func TestDaemonTrustedProxiesWarn(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	t.Setenv("SMITHY_CONFIG", filepath.Join(t.TempDir(), "c.json"))
+	for _, c := range []struct {
+		val, want string
+		failed    bool
+	}{
+		{"127.0.0.1", "", false},
+		{"10.0.0.0/8, 127.0.0.1", "", false},
+		{"0.0.0.0/0", "any client", false},
+		{"::/0", "any client", false},
+		{"nope", "not an IP", true},
+	} {
+		if err := config.Set(config.UserFile(), "daemon.trusted_proxies", c.val); err != nil {
+			t.Fatal(err)
+		}
+		r := &report{}
+		o, _, _ := capture(t, func() int { daemonDoctor(r); return 0 })
+		if c.want == "" && strings.Contains(o, "trusted_proxies") || c.want != "" && !strings.Contains(o, c.want) || r.failed != c.failed {
+			t.Errorf("%q: failed=%v\n%s", c.val, r.failed, o)
+		}
 	}
 }

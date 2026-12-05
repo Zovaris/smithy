@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { API_VERSION, compatible, setTransport, transport, wsURL } from "./transport";
+import { API_VERSION, compatible, setTransport, transport } from "./transport";
+import { ticketURL } from "./socket";
 import { appAuth, checkBase, daemonUI, readTarget, saveTarget } from "./target";
 import { api, liveURL, setTarget, UNREACHABLE } from "./auth";
 
@@ -42,10 +43,41 @@ describe("transport seam", () => {
     await expect(api("/v1/state")).rejects.toThrow(UNREACHABLE);
   });
 
-  it("liveURL points the socket at the target with the token in the query", () => {
+  it("liveURL opens the socket on the target with a one-use ticket, never the token", async () => {
     vi.stubGlobal("location", { href: "https://pwa.example/" });
+    const calls: [string, RequestInit][] = [];
+    setTransport({
+      fetch: ((u: string, init: RequestInit) => {
+        calls.push([u, init]);
+        return Promise.resolve(new Response(JSON.stringify({ ticket: "abc", expires_in: 30 }), { status: 200 }));
+      }) as typeof fetch,
+    });
     setTarget({ base: "https://box.example:8443", token: "t k" });
-    expect(liveURL()).toBe("wss://box.example:8443/v1/live?token=t+k");
+    expect(await liveURL()).toBe("wss://box.example:8443/v1/live?ticket=abc");
+    expect(calls[0][0]).toBe("https://box.example:8443/v1/live/ticket");
+    expect(calls[0][1].method).toBe("POST");
+    expect((calls[0][1].headers as Record<string, string>).Authorization).toBe("Bearer t k");
+  });
+
+  it("liveURL falls back to the token on a daemon without tickets", async () => {
+    vi.stubGlobal("location", { href: "https://pwa.example/" });
+    setTransport({ fetch: (() => Promise.resolve(new Response("404 page not found", { status: 404 }))) as typeof fetch });
+    setTarget({ base: "https://box.example:8443", token: "t k" });
+    expect(await liveURL()).toBe("wss://box.example:8443/v1/live?token=t+k");
+  });
+
+  it("liveURL needs no ticket without a token (tailscale serve's login)", async () => {
+    vi.stubGlobal("location", { href: "https://m.ts.net/" });
+    setTransport({ fetch: (() => Promise.reject(new Error("no fetch expected"))) as typeof fetch });
+    setTarget({ base: "", token: "" });
+    expect(await liveURL()).toBe("wss://m.ts.net/v1/live");
+  });
+
+  it("a failed ticket request fails liveURL, so the socket retries", async () => {
+    vi.stubGlobal("location", { href: "https://pwa.example/" });
+    setTransport({ fetch: (() => Promise.resolve(new Response("unauthorized", { status: 401 }))) as typeof fetch });
+    setTarget({ base: "https://box.example", token: "bad" });
+    await expect(liveURL()).rejects.toThrow();
   });
 
   it("the live channel uses the injected WebSocket", async () => {
@@ -69,10 +101,10 @@ describe("transport seam", () => {
   });
 });
 
-describe("wsURL", () => {
+describe("ticketURL", () => {
   it("is same-origin without a base", () => {
-    expect(wsURL({ base: "", token: "" }, "/v1/live", "http://127.0.0.1:7477/#/new")).toBe("ws://127.0.0.1:7477/v1/live");
-    expect(wsURL({ base: "", token: "x" }, "/v1/live", "https://m.ts.net/")).toBe("wss://m.ts.net/v1/live?token=x");
+    vi.stubGlobal("location", { href: "http://127.0.0.1:7477/#/new" });
+    return expect(ticketURL({ base: "", token: "" }, "/v1/live")).resolves.toBe("ws://127.0.0.1:7477/v1/live");
   });
 });
 
