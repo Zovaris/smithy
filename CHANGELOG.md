@@ -9,6 +9,22 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ## Unreleased
 
+### Highlights
+
+- Choose how long the background daemon lives with `daemon.mode`: `attached` (it closes with your last window), `linger` (the new default: it stays 5 minutes after, `daemon.linger`), or `persistent` (until `smithy stop`). It never stops running work: quitting the TUI on an attached daemon with sessions working asks whether to keep them going, stop them, or cancel, and the web warns before you close the tab.
+- `smithy daemon install` runs the daemon as a service that starts at login (launchd, systemd or Task Scheduler); `smithy update` restarts it on the new binary.
+- The installer asks whether this machine is a server, a client or both (`--server`, `--client`, `--both`, `--yes`, `--dry-run` for scripts).
+
+### Details
+
+- `internal/daemon/life.go`: `Lifecycle{Mode, Linger}`, `ParseMode`, `ParseLinger`, `ConfigLifecycle`; `WatchLife` replaces `WatchIdle` with one rule: exit when no client is connected, no work runs and now is past `ExitAt` = the later of last client activity + grace and the end of the last work (attached: 10s grace, again after the work ends). Work no longer pushes the exit time; only client activity does.
+- Default changes from 30m idle to linger 5m. `daemon.idle_exit` is deprecated and read for one release when `daemon.mode` and `daemon.linger` are unset (a duration is linger, `0`/`off` is persistent), with a warning; `--idle-exit` stays as an alias next to the new `--mode`, `--linger` and `--persist`.
+- Enabled schedules no longer count as running work (`WorkflowsScheduled` split into `WorkflowsRunning` and `SchedulesEnabled`): before, one enabled schedule kept a background daemon alive forever. An attached or linger daemon with schedules logs that they only run while it runs.
+- `GET /v1/state` adds `mode`, `linger`, `exit_at` (only with no client and no work), `working` and `service`; `daemon.json` records `mode` and `linger`.
+- `smithy daemon install|uninstall|status`: launchd user agent (`AbandonProcessGroup`), systemd user or `--system` unit (`KillMode=process`, `Restart=on-failure`, `loginctl enable-linger` hint), Windows `schtasks /SC ONLOGON`; PATH captured at install, logs in `~/.smithy/daemon.log`, `--dry-run` prints the unit and commands.
+- TUI: the quit confirm (`[k]` keep going, default; `[s]` stop the working sessions and quit; `[c]` cancel) on an attached daemon; after quitting it prints what the daemon does next for its mode. Web: a header badge and a `beforeunload` confirm only on an attached daemon with sessions working.
+- `install.sh`: role question (server: skills + `smithy daemon install`; client: binary only; both: default), `--server|--client|--both|--yes|--dry-run`.
+
 ## v0.29.0 — 2026-12-04 — Explorer update
 
 ### Highlights

@@ -13,8 +13,9 @@ smithy stop            # stop the background daemon
 smithy chat --session <id>   # open one session directly
 ```
 
-The daemon outlives the chat. It exits after `daemon.idle_exit` (default 30m) with no clients
-and no running work, or on `smithy stop`. `smithy chat --standalone` runs a private daemon that
+The daemon outlives the chat as `daemon.mode` says: `linger` (default) exits 5m (`daemon.linger`)
+after the last client closes, `attached` about 10s after, `persistent` only on `smithy stop`; running
+work always holds the exit until it ends. `smithy chat --standalone` runs a private daemon that
 stops with the chat. Where the terminal supports it (OSC 7577), a restarted terminal reopens the
 chat on the same server and session.
 
@@ -138,7 +139,8 @@ shows no marks and `/pr` and `/commits` say the folder is not a git repository.
 | `ui.theme` | `steel` | `steel`, `frost`, `plum`, `moss`, `dune`, `dusk` or `rose`, for TUI and web |
 | `ui.reduce_motion` | `false` | `true` stills the animations |
 | `ui.splash` | `true` | `false` skips the opening animation |
-| `daemon.idle_exit` | `30m` | how long an idle daemon waits before it exits |
+| `daemon.mode` | `linger` | attached (exits with the last window), linger or persistent (until smithy stop) |
+| `daemon.linger` | `5m` | with linger: how long the daemon stays after the last window closes |
 
 Set them with `/set` or `smithy config set`. Every setting: [settings.md](settings.md).
 
