@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build && node scripts/budget.mjs && node scripts/socketsize.mjs && node scripts/compress.mjs",
+    "build:app": "vite build --mode app && node scripts/budget.mjs dist-app",
     "budget": "node scripts/budget.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

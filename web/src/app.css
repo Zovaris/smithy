@@ -279,9 +279,6 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .rail .row2[aria-current="page"] { background: var(--t-raised); }
 .rail .tt1 { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .need-n { color: var(--t-wait); }
-.gate { max-width: 520px; margin: 20dvh auto 0; padding: 0 16px; }
-.gate .sph-empty-state { padding-block: 16px; }
-.gate .sph-empty-state__icon { display: none; }
 .grp h4 .sph-button.lnk { padding: 0 6px; font-size: 12px; }
 
 .sph-button.pill { gap: 6px; padding: 0 8px; font-size: 13px; font-weight: 400; min-width: 0; }

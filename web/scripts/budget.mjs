@@ -5,9 +5,10 @@ import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { join } from "node:path";
 
 const BUDGET = 36 * 1024;
-const dist = new URL("../../internal/web/dist/app/", import.meta.url).pathname;
+// The daemon's build by default; `node scripts/budget.mjs dist-app` checks the app build.
+const dist = process.argv[2] ? new URL("../" + process.argv[2] + "/", import.meta.url).pathname : new URL("../../internal/web/dist/app/", import.meta.url).pathname;
 const html = readFileSync(join(dist, "index.html"), "utf8");
-const refs = [...html.matchAll(/(?:src|href)="\/?(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
+const refs = [...html.matchAll(/(?:src|href)="(?:\.\/|\/)?(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
 const kb = (n) => `${(n / 1024).toFixed(2).padStart(7)} KB`;
 let total = 0;
 let brTotal = 0;

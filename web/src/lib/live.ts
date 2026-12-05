@@ -4,6 +4,7 @@
 // subscribe with useLive; the actions below call the sessions and decisions API.
 import { useEffect, useState } from "preact/hooks";
 import { api, liveURL } from "./auth";
+import { transport } from "./transport";
 import { get, getJSON, send } from "./client";
 import { apply, empty, type Ev, type Model } from "./model";
 import { blank, foldAll, seed, setNames, type Sess, type Store } from "./store";
@@ -67,11 +68,13 @@ export const withSock = sockReady.use;
 // socket streams the events over the live channel. It loads as its own chunk, off the first-load
 // budget.
 function socket() {
-  if (typeof WebSocket !== "function") return set({ ...cur, error: "no WebSocket in this browser" });
+  const WS = transport().WebSocket;
+  if (typeof WS !== "function") return set({ ...cur, error: "no WebSocket in this browser" });
   import("./socket").then(({ connect, watcher }) => {
     // A drop that is back within 1.5s never shows "reconnecting".
     let lag: ReturnType<typeof setTimeout> | undefined;
     const s = (sock = connect(liveURL(), {
+      WS,
       onState: (up) => {
         clearTimeout(lag);
         const to = () => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" });

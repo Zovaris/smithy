@@ -413,6 +413,7 @@ export type State = {
   exit_at?: string;
   working: boolean;
   service?: boolean;
+  api: number;
 };
 
 export type StatsReport = {

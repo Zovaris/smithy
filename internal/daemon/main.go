@@ -325,6 +325,10 @@ func foreground(ctx context.Context, o runOpts) int {
 		return 1
 	}
 	api.Version = Version
+	if api.Origins, err = OriginList(config.Get("daemon.origins", "")); err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
+		return 1
+	}
 	SweepPastes(PasteRoot(), 24*time.Hour)
 	defer api.ClosePastes()
 	defer api.StopJobs()

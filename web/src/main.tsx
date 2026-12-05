@@ -10,7 +10,8 @@ import "@zovaris/sephiro/css/kbd.css";
 // The app CSS loads after Sephiro's so the shell's layout rules win at equal specificity.
 import "./theme/temper.css";
 import "./app.css";
-import { api, currentServer, initAuth, UNREACHABLE } from "./lib/auth";
+import { api, currentServer, getTarget, initAuth, UNREACHABLE } from "./lib/auth";
+import type { AppAuth } from "./lib/target";
 import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Flame, I } from "./components/icons";
@@ -60,7 +61,6 @@ const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
 // The auto and tend switches (header) and the one-time tend offer (above a session's composer).
 const ServiceSwitches = lazy(() => import("./components/services").then((m) => ({ default: m.ServiceSwitches })));
-const CloseGuard = lazy(() => import("./components/services").then((m) => ({ default: m.CloseGuard })));
 const TendOffer = lazy(() => import("./components/services").then((m) => ({ default: m.TendOffer })));
 const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
 const ContextView = lazy(() => import("./features/chat/contextview"));
@@ -71,11 +71,15 @@ const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ de
 const Panes = lazy(() => import("./features/split/panes"));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
-type Auth = { state: "checking" } | { state: "ok" } | { state: "denied" } | { state: "down"; error: string };
+type Auth = { state: "checking" } | { state: "ok" } | { state: "denied" } | { state: "down"; error: string } | AppAuth;
 
 function useAuth(): Auth {
   const [a, set] = useState<Auth>({ state: "checking" });
   useEffect(() => {
+    if (import.meta.env.MODE === "app") {
+      import("./lib/target").then((m) => m.appAuth()).then(set, (e) => set({ state: "down", error: String(e) }));
+      return;
+    }
     status("/v1/state")
       .then((c) => set(c === 200 ? { state: "ok" } : c === 401 ? { state: "denied" } : { state: "down", error: `HTTP ${c}` }))
       .catch((e) => set({ state: "down", error: String(e) }));
@@ -85,11 +89,11 @@ function useAuth(): Auth {
 
 function Gate({ auth }: { auth: Auth }) {
   if (auth.state === "checking") return null;
-  return <Suspense fallback={null}><GateView denied={auth.state === "denied"} error={auth.state === "down" ? auth.error : ""} /></Suspense>;
+  return <Suspense fallback={null}><GateView auth={auth} /></Suspense>;
 }
 
-const MACHINE = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname === "[::1]" ? "This machine" : location.hostname;
-const host = () => currentServer() || MACHINE;
+const machine = (h = new URL(getTarget().base || location.href).hostname) => (h === "localhost" || h === "127.0.0.1" || h === "[::1]" ? "This machine" : h);
+const host = () => currentServer() || machine();
 
 function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   ss: Sess[]; v: View; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void;
@@ -339,7 +343,6 @@ function App() {
           <h1>{title}</h1>
           {s ? <St s={s.status} /> : <span class={"st " + (l.conn === "connected" ? "done" : "need")}>{l.conn === "connected" ? "live" : l.conn}</span>}
           <span class="sp" />
-          {!currentServer() && <Suspense fallback={null}><CloseGuard /></Suspense>}
           {!currentServer() && <Suspense fallback={null}><ServiceSwitches /></Suspense>}
           {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span class="mono">{host()}</span></span>}
           {delta("rail-btn")}
@@ -393,7 +396,12 @@ function App() {
 }
 
 initTheme();
-initAuth();
-render(<App />, document.getElementById("app")!);
+const show = () => render(<App />, document.getElementById("app")!);
+// The app build finds its daemon first (lib/target, off the daemon build's first load).
+if (import.meta.env.MODE === "app") import("./lib/target").then((m) => (m.initApp(), show()));
+else {
+  initAuth();
+  show();
+}
 
-if (import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+if (import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js").catch(() => {});

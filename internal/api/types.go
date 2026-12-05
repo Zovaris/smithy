@@ -285,6 +285,7 @@ type State struct {
 	Working bool `json:"working"`
 	// Service is true when the daemon runs under an installed service (smithy daemon install).
 	Service bool `json:"service,omitempty"`
+	API     int  `json:"api"` // the API version (daemon.APIVersion) a bundled client checks before it talks
 }
 
 // TaskBoard is GET /v1/tasks: a project's task lists, the files `smithy tasks` reads.

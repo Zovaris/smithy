@@ -1,6 +1,6 @@
 # 0018 · One live channel per client: stdlib WebSocket with topics and resume
 
-- Status: accepted
+- Status: accepted; Auth bullet amended by [0022](0022-one-device-credential-for-remote-access.md) (ticket instead of `?token=`)
 - Date: 2026-12-01
 
 ## Context and Problem Statement

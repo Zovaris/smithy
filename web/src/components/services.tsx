@@ -19,10 +19,11 @@ const modes = TEND_MODES.map((m) => ({ value: m, label: m }));
 // state; the header and Settings show the same pair. Nothing renders when the daemon lacks them.
 export function ServiceSwitches({ wide = false }: { wide?: boolean }) {
   const s = useServices();
-  if (!s) return null;
+  const guard = wide ? null : <CloseGuard />;
+  if (!s) return guard;
   const auto = s.auto.enabled;
   return (
-    <div class={"svc" + (wide ? " wide" : "")} role="group" aria-label="Background services">
+    <>{guard}<div class={"svc" + (wide ? " wide" : "")} role="group" aria-label="Background services">
       <span class="svc-chip" title={auto ? `auto on: ${s.auto.running} running, up to ${s.auto.max_per_day} a day` : "auto off: nothing starts on its own"}>
         <Toggle size="sm" label="Auto" checked={auto} onCheckedChange={(on) => setAuto(on).catch(fail)} />
         <span class={auto ? "" : "t3"}>auto {auto ? (s.auto.running ? `· ${s.auto.running}` : "on") : "off"}</span>
@@ -31,7 +32,7 @@ export function ServiceSwitches({ wide = false }: { wide?: boolean }) {
         <span class={s.tend.mode === "off" ? "t3" : ""}>tend</span>
         <SegmentedControl ariaLabel="Tend" size="sm" value={s.tend.mode} onValueChange={(m) => setTend(m as TendMode).catch(fail)} options={modes} />
       </span>
-    </div>
+    </div></>
   );
 }
 

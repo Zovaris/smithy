@@ -24,6 +24,19 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - `smithy daemon install|uninstall|status`: launchd user agent (`AbandonProcessGroup`), systemd user or `--system` unit (`KillMode=process`, `Restart=on-failure`, `loginctl enable-linger` hint), Windows `schtasks /SC ONLOGON`; PATH captured at install, logs in `~/.smithy/daemon.log`, `--dry-run` prints the unit and commands.
 - TUI: the quit confirm (`[k]` keep going, default; `[s]` stop the working sessions and quit; `[c]` cancel) on an attached daemon; after quitting it prints what the daemon does next for its mode. Web: a header badge and a `beforeunload` confirm only on an attached daemon with sessions working.
 - `install.sh`: role question (server: skills + `smithy daemon install`; client: binary only; both: default), `--server|--client|--both|--yes|--dry-run`.
+### Details
+
+- ADRs 0022-0024 record the v0.30 Remote decisions. 0022: one device token for every remote client, the Tailscale header checked by whois, `rw` and `ro` scopes, tickets for the live channel, `?token=` deprecated until v0.31, and pairing caps with trusted proxies. 0023: the transports: system Tailscale, opt-in embedded tsnet, an SSH bridge and a Cloudflare quick tunnel, with no relay. 0024: the Tauri 2 desktop app, unsigned, with its own updater key.
+### New
+
+- The web UI can run away from the daemon: a second build (`npm run build:app` in `web/`) is the bundle for the desktop app and a detached PWA hosted anywhere. It asks for a server (an https daemon and a device token, or `#server=…&token=…` once) and offers the server's own page when the two speak different API versions. A daemon lets such a page in only when `daemon.origins` lists its exact origin (off by default).
+
+### Details
+
+- web: `lib/transport.ts` is the seam: a `Target {base, token}` and an injectable `fetch` and `WebSocket` that `api()`, `liveURL()` and the live socket use. Served by the daemon, `base` is empty and every call stays same-origin as before. `lib/target.ts` (app build only, off the daemon build's first load) reads the target from the desktop shell's `window.__SMITHY_TARGET__`, else `#server=`, else the one kept in localStorage; only https targets, http only between localhost pages.
+- web: `vite build --mode app` writes `web/dist-app` with relative asset URLs and its own CSP whose `connect-src` is https/wss only, or exactly the origins in `SMITHY_APP_TARGETS` at build time. The manifest and service worker use paths relative to where they are hosted (cache `smithy-shell-v4`). The 36 KB first-load budget applies to both builds; CI builds both.
+- daemon: `daemon.origins` (comma list of exact `https://host[:port]` origins, http only on localhost; wildcards, paths and plain http refused at start) adds CORS for exactly those origins on the API and the live channel: the origin is echoed, never `*`, no credentials, preflight answered with `Authorization, Content-Type`. Listed origins pass the same-origin and live-channel origin guards; every other origin is refused as before. The token or a `daemon.allow` login is still required.
+- daemon: `GET /v1/state` reports `api` (the API version, 1); the app build checks it before it talks.
 
 ## v0.29.0 — 2026-12-04 — Explorer update
 
