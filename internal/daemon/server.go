@@ -109,7 +109,7 @@ type Server struct {
 	// Peers lists the Tailscale peers running smithy for the web's Add server; nil: none.
 	Peers func(ctx context.Context) ([]remote.Found, error)
 
-	mu        sync.Mutex
+	mu         sync.Mutex
 	folders    map[string]bool // folders local TUIs registered (POST /v1/folders), under mu
 	decisions  map[string]*Decision
 	routed     map[string]bool
