@@ -34,7 +34,7 @@ func (sv *Server) HubRemotes() map[string]connect.Backend {
 }
 
 func remoteBackend(s RemoteServer) connect.Backend {
-	c := &Client{Base: s.URL, Token: s.Token, HTTP: &http.Client{Timeout: remoteCall}}
+	c := &Client{Base: s.URL, Token: s.Token}
 	wrap := func(err error) error {
 		if err == nil {
 			return nil
