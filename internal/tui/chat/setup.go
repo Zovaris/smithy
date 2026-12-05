@@ -124,7 +124,7 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		m.setupSt = &msg.s
-		if msg.first && (!msg.s.Chosen || m.welcome == welcomeSplash) && m.overlay == overlayNone {
+		if msg.first && (!m.onJoined && !msg.s.Chosen || m.welcome == welcomeSplash) && m.overlay == overlayNone {
 			if m.input.Value() == "" {
 				m.openWelcome()
 				return m, m.loadWelcomeSettings(), true

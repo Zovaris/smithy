@@ -55,6 +55,24 @@ func TestOfflineCauses(t *testing.T) {
 	}
 }
 
+func TestJoinedClientSkipsWelcomeAndSettings(t *testing.T) {
+	t.Parallel()
+	m := newChatScene()
+	m.onJoined = true
+	if m.startSettings() != nil {
+		t.Fatal("a remote server's settings are its owner's; no read at start")
+	}
+	m, _, _ = m.setupUpdate(setupLoadedMsg{first: true})
+	if m.welcome != welcomeOff || m.overlay != overlayNone {
+		t.Fatal("the server's first-run walk is not the joined client's")
+	}
+	l := newChatScene()
+	l, _, _ = l.setupUpdate(setupLoadedMsg{first: true})
+	if l.welcome == welcomeOff {
+		t.Fatal("this machine's first run still walks")
+	}
+}
+
 func TestOfflineKeys(t *testing.T) {
 	t.Parallel()
 	o := offlineScene()
