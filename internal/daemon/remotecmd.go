@@ -24,7 +24,7 @@ import (
 )
 
 // RemoteUsage is the text for `smithy remote --help`.
-const RemoteUsage = `usage: smithy remote [on | status | off] [--yes] [--no-qr]
+const RemoteUsage = `usage: smithy remote [on | status | off] [--yes] [--no-qr] [--tailnet ...]
 Lets your other machines use this daemon, over your tailnet (system Tailscale):
   on       checks Tailscale is running and logged in, asks before it runs tailscale serve in the
            background (HTTPS on this machine's *.ts.net name), offers your own Tailscale login for
@@ -34,7 +34,12 @@ Lets your other machines use this daemon, over your tailnet (system Tailscale):
   status   Tailscale's state, whether serve points at the daemon, daemon.allow
   off      asks, then stops tailscale serve on port 443 (paired devices stay; smithy pair revoke)
 --yes answers yes to every question; --no-qr skips the QR code.
-Other transports (--tailnet, an embedded node; --ssh; --cloudflare) are not available yet.`
+--tailnet  no system Tailscale: the daemon joins your tailnet itself as a new device (embedded
+           node, state and keys in ~/.smithy/tsnet) and serves HTTPS there; it prints a login URL
+           unless --auth-key-file <file> (or TS_AUTHKEY) holds an auth key; --name <device>,
+           --tag tag:x (repeat), --ephemeral, --control-url <url> (Headscale, best effort).
+           off --tailnet stops the node; status shows it.
+Other transports (--ssh; --cloudflare) are not available yet.`
 
 // RemoteEnv is what RemoteCmd reads and does; zero fields take the real ones.
 type RemoteEnv struct {
@@ -49,6 +54,10 @@ type RemoteEnv struct {
 	Set       func(key, value string) error // user config
 	Host      string
 	NoQR      bool
+	// Node asks the daemon about its embedded tailnet node (GET, POST to start, DELETE).
+	Node func(ctx context.Context, i *Info, method string, o *api.TailnetStart) (api.TailnetStatus, error)
+	Poll time.Duration // how often remote on --tailnet checks the node; 0: 1s
+	Wait time.Duration // how long it waits for login and HTTPS; 0: 10 minutes
 }
 
 // IDFile is <smithy home>/daemon.id.
@@ -117,6 +126,21 @@ func (e *RemoteEnv) defaults() {
 			return (&Client{Base: i.URL(), Token: tok}).PairCode(ctx, ScopeRW)
 		}
 	}
+	if e.Node == nil {
+		e.Node = func(ctx context.Context, i *Info, method string, o *api.TailnetStart) (api.TailnetStatus, error) {
+			tok, err := LoadToken(TokenFile(), false)
+			if err != nil {
+				return api.TailnetStatus{}, err
+			}
+			return (&Client{Base: i.URL(), Token: tok}).Tailnet(ctx, method, o)
+		}
+	}
+	if e.Poll == 0 {
+		e.Poll = time.Second
+	}
+	if e.Wait == 0 {
+		e.Wait = 10 * time.Minute
+	}
 	if e.ID == nil {
 		e.ID = func() string { id, _ := LoadID(IDFile()); return id }
 	}
@@ -155,7 +179,43 @@ func isTerminal(f *os.File) bool {
 func RemoteCmd(args []string, e *RemoteEnv) int {
 	sub, yes := "status", false
 	var rest []string
-	for _, a := range args {
+	var tn *tailnetFlags
+	for k := 0; k < len(args); k++ {
+		a := args[k]
+		value := func() (string, bool) {
+			if k+1 >= len(args) || args[k+1] == "" {
+				return "", false
+			}
+			k++
+			return args[k], true
+		}
+		switch a {
+		case "--tailnet":
+			tn = &tailnetFlags{}
+			continue
+		case "--name", "--tag", "--auth-key-file", "--control-url":
+			v, ok := value()
+			if !ok || tn == nil {
+				return badRemoteArgs(e)
+			}
+			switch a {
+			case "--name":
+				tn.Name = v
+			case "--tag":
+				tn.Tags = append(tn.Tags, v)
+			case "--auth-key-file":
+				tn.keyFile = v
+			case "--control-url":
+				tn.ControlURL = v
+			}
+			continue
+		case "--ephemeral":
+			if tn == nil {
+				return badRemoteArgs(e)
+			}
+			tn.Ephemeral = true
+			continue
+		}
 		switch a {
 		case "-h", "--help", "help":
 			fmt.Fprintln(os.Stdout, RemoteUsage)
@@ -165,7 +225,7 @@ func RemoteCmd(args []string, e *RemoteEnv) int {
 		case "--no-qr":
 			e.NoQR = true
 		case "--tailscale":
-		case "--tailnet", "--ssh", "--cloudflare", "--public":
+		case "--ssh", "--cloudflare", "--public":
 			if e.Out == nil {
 				e.Out = os.Stdout
 			}
@@ -187,6 +247,16 @@ func RemoteCmd(args []string, e *RemoteEnv) int {
 		return 2
 	}
 	ctx := context.Background()
+	if tn != nil {
+		switch sub {
+		case "on":
+			return tailnetOn(ctx, e, tn)
+		case "status":
+			return tailnetStatus(ctx, e)
+		case "off":
+			return tailnetOff(ctx, e)
+		}
+	}
 	switch sub {
 	case "on":
 		return remoteOn(ctx, e)
@@ -255,20 +325,26 @@ func remoteOn(ctx context.Context, e *RemoteEnv) int {
 		}
 		fmt.Fprintf(e.Out, "serving %s -> 127.0.0.1:%d\n", base, p)
 	}
+	return e.invite(ctx, i, base, st.SelfLogin, shortHost(st.SelfHost, e.Host))
+}
+
+// invite offers login for daemon.allow, then prints a join string for base.
+func (e *RemoteEnv) invite(ctx context.Context, i *Info, base, login, name string) int {
+	fail := func(err error) int { fmt.Fprintln(e.Err, "smithy remote:", err); return 1 }
 	allow := AllowList(e.Get("daemon.allow"))
-	if st.SelfLogin != "" && !contains(allow, st.SelfLogin) {
-		if e.Ask(fmt.Sprintf("let your own Tailscale login %s in from your other machines without pairing (daemon.allow)?", st.SelfLogin)) {
-			if err := e.Set("daemon.allow", strings.Join(append(allow, st.SelfLogin), ",")); err != nil {
+	if login != "" && !contains(allow, login) {
+		if e.Ask(fmt.Sprintf("let your own Tailscale login %s in from your other machines without pairing (daemon.allow)?", login)) {
+			if err := e.Set("daemon.allow", strings.Join(append(allow, login), ",")); err != nil {
 				return fail(err)
 			}
-			fmt.Fprintf(e.Out, "daemon.allow: %s\n", strings.Join(append(allow, st.SelfLogin), ","))
+			fmt.Fprintf(e.Out, "daemon.allow: %s\n", strings.Join(append(allow, login), ","))
 		}
 	}
 	c, err := e.Code(ctx, i)
 	if err != nil {
 		return fail(fmt.Errorf("pairing code: %w", err))
 	}
-	inv := remote.Invite{Routes: []string{base}, Code: c.Code, ID: e.ID(), Name: shortHost(st.SelfHost, e.Host)}
+	inv := remote.Invite{Routes: []string{base}, Code: c.Code, ID: e.ID(), Name: name}
 	if l := e.Get("daemon.listen"); l != "" {
 		inv.Routes = append(inv.Routes, "http://"+l)
 	}

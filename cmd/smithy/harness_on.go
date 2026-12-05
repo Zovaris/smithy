@@ -52,7 +52,7 @@ func registerHarness() {
 	register("servers", harnessSummary["servers"], remote.Usage, "list add rm use discover --code", func(args []string) int {
 		return remote.Cmd(args, remote.Env{})
 	})
-	register("remote", harnessSummary["remote"], daemon.RemoteUsage, "on status off --yes --no-qr --tailscale --tailnet --ssh --cloudflare --public", func(args []string) int {
+	register("remote", harnessSummary["remote"], daemon.RemoteUsage, "on status off --yes --no-qr --tailscale --tailnet --auth-key-file --ephemeral --tag --control-url --name --ssh --cloudflare --public", func(args []string) int {
 		return daemon.RemoteCmd(args, &daemon.RemoteEnv{})
 	})
 	register("join", harnessSummary["join"], remote.JoinUsage, "--", func(args []string) int {
