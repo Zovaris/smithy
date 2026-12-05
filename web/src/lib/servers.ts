@@ -1,0 +1,44 @@
+// The Servers section's calls and helpers: saved servers (this device's list), the devices paired
+// with this machine's daemon, and pairing a new one (join string and QR).
+import { api } from "./auth";
+import { ago } from "./store";
+
+async function call<T = any>(method: string, path: string, body?: unknown): Promise<T> {
+  const r = await api(path, body === undefined ? { method } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { status: r.status, body: j });
+  return j;
+}
+
+export type Device = { id: string; name: string; scope: "rw" | "ro"; created: string; last_seen?: string; last_addr?: string };
+export type Peer = { host: string; url: string; version: string };
+export type Pairing = { code: string; expires: string; scope: string; join?: string; qr?: string[] };
+
+const srv = (n: string) => "/v1/servers/" + encodeURIComponent(n);
+
+export const joinServer = (join: string, code = "", name = ""): Promise<{ name: string; url: string }> => call("POST", "/v1/servers", { join, code, name });
+export const renameServer = (name: string, to: string) => call("PATCH", srv(name), { name: to });
+export const makeDefault = (name: string) => call("PATCH", srv(name), { default: true });
+export const removeServer = (name: string) => call("DELETE", srv(name));
+export const listPeers = (): Promise<{ peers: Peer[]; error?: string }> => call("GET", "/v1/peers");
+export const listDevices = (): Promise<Device[]> => call("GET", "/v1/devices");
+export const revokeDevice = (id: string) => call("DELETE", "/v1/devices/" + encodeURIComponent(id));
+export const pairDevice = (scope: "rw" | "ro"): Promise<Pairing> => call("POST", "/v1/pair/code", { scope });
+
+// needsCode says a join failed only for want of a pairing code.
+export const needsCode = (e: unknown) => (e as { status?: number }).status === 409;
+
+// qrPath is one SVG path over the QR's dark modules (rows of 0 and 1).
+export function qrPath(rows: string[]): string {
+  let d = "";
+  rows.forEach((r, y) => {
+    for (let x = 0; x < r.length; x++) if (r[x] === "1") d += `M${x} ${y}h1v1h-1z`;
+  });
+  return d;
+}
+
+export function sortServers<T extends { name: string }>(rows: T[], def: string): T[] {
+  return [...rows].sort((a, b) => Number(b.name === def) - Number(a.name === def) || a.name.localeCompare(b.name));
+}
+
+export const lastSeen = (iso?: string) => (iso ? ago(iso) : "never");

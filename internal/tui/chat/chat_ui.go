@@ -407,6 +407,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openWeb()
 	case "connect":
 		return m, m.showConnect()
+	case "servers":
+		return m, m.showServers()
 	case "remote":
 		m.showRemote()
 	case "log":

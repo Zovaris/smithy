@@ -3,6 +3,7 @@ package daemon
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -167,38 +168,43 @@ func (sv *Server) saveImage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]string{"path": p})
 }
 
-// addServer is POST /v1/servers {name, url, code}: `smithy servers add --code` from the web,
-// pairing with that daemon and saving its device token in servers.json.
+// addServer is POST /v1/servers {join} or {name, url, code}: `smithy join` from the web. It
+// reaches the daemon a join string (or a URL and code) names, pairs and saves it in
+// servers.json; a daemon that needs a code it was not given answers 409 {needs_code}.
 func (sv *Server) addServer(w http.ResponseWriter, r *http.Request) {
 	if !writeGuard(w, r) {
 		return
 	}
-	var req struct{ Name, URL, Code string }
-	if !readBody(w, r, &req, `{"name":…,"url":…,"code":…}`) {
+	var req struct{ Name, URL, Code, Join string }
+	if !readBody(w, r, &req, `{"join":…} or {"name":…,"url":…,"code":…}`) {
 		return
 	}
 	if sv.ServersFile == "" {
 		writeJSON(w, 503, map[string]string{"error": "saved servers are off"})
 		return
 	}
-	u, err := remote.CleanURL(req.URL)
+	inv, err := remote.ParseInvite(cmp.Or(req.Join, req.URL), strings.TrimSpace(req.Code))
 	if err != nil {
-		writeJSON(w, 400, map[string]string{"error": err.Error()})
+		writeJSON(w, 400, map[string]string{"error": text.Clean(err.Error())})
 		return
+	}
+	if n := strings.TrimSpace(req.Name); n != "" {
+		inv.Name = n
 	}
 	me, _ := os.Hostname()
 	if me == "" {
 		me = "web"
 	}
-	tok, err := remote.Pair(r.Context(), u, req.Code, me)
-	if err == nil {
-		err = remote.Add(sv.ServersFile, remote.Server{Name: req.Name, URL: u, Token: tok})
+	s, err := remote.Join(r.Context(), sv.ServersFile, inv, me, false)
+	if errors.Is(err, remote.ErrNeedsCode) {
+		writeJSON(w, 409, map[string]any{"error": err.Error(), "needs_code": true, "name": inv.Name})
+		return
 	}
 	if err != nil {
 		writeJSON(w, 400, map[string]string{"error": text.Clean(err.Error())})
 		return
 	}
-	writeJSON(w, 200, map[string]string{"name": strings.ToLower(strings.TrimSpace(req.Name)), "url": u})
+	writeJSON(w, 200, map[string]string{"name": s.Name, "url": s.URL})
 }
 
 // removeServer is DELETE /v1/servers/{name}.

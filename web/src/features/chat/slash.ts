@@ -154,7 +154,7 @@ export function run(a: string, arg: string, ctx: Ctx): void {
     else setNote("open a session first to inspect its context");
   } else if (a === "usage") import("./usage").then((u) => u.loadUsage(s?.id)).then(setInfo, (e) => setNote("error: " + String((e as Error).message ?? e)));
   else if (a === "skills" || a === "keys" || a === "doctor" || a === "serve" || a === "prompt" || a === "channels") toSettings(a);
-  else if (a === "connect") toSettings("servers");
+  else if (a === "connect" || a === "servers") toSettings("servers");
   else if (a === "agent" || a === "setup") toSettings("agents");
   else if (a === "welcome") go({ name: "setup" });
   else if (a === "sessions") go({ name: "new" });

@@ -13,7 +13,7 @@ const names = ACTIONS.map((a) => a.name);
 describe("commands", () => {
   it("suggests actions and skills for a bare /word, prefix matches first", () => {
     expect(suggest("/st", ["smelt", "tend"]).map((c) => c.name)).toEqual(["stop", "stats"]);
-    expect(suggest("/se", ["smelt", "scout"]).map((c) => c.name)).toEqual(["sessions", "setup", "serve", "set", "settings", "unset"]);
+    expect(suggest("/se", ["smelt", "scout"]).map((c) => c.name)).toEqual(["sessions", "servers", "setup", "serve", "set", "settings", "unset"]);
     expect(suggest("/", []).length).toBe(ACTIONS.length);
   });
   it("lists the commands first, then the skills marked as skills", () => {

@@ -170,6 +170,28 @@ func Use(path, name string) error {
 	})
 }
 
+// Rename gives a saved server a new name, keeping it the default when it was.
+func Rename(path, old, name string) error {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == Local || !nameRe.MatchString(name) {
+		return fmt.Errorf("bad server name %q: one lower-case word, not %q", name, Local)
+	}
+	return edit(path, func(l *List) error {
+		i := slices.IndexFunc(l.Servers, func(x Server) bool { return x.Name == old })
+		if i < 0 {
+			return fmt.Errorf("no saved server %q", old)
+		}
+		if name != old && slices.ContainsFunc(l.Servers, func(x Server) bool { return x.Name == name }) {
+			return fmt.Errorf("a server is already named %q", name)
+		}
+		l.Servers[i].Name = name
+		if l.Default == old {
+			l.Default = name
+		}
+		return nil
+	})
+}
+
 // Resolve picks the server: flag (--server), then env (SMITHY_SERVER), then the saved default,
 // then local. Each is a saved name, "local" or a URL. Local comes back as Server{Name: "local"}.
 func Resolve(path, flag, env string) (Server, error) {

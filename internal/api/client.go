@@ -399,6 +399,28 @@ type PairCode struct {
 	Code    string    `json:"code"`
 	Expires time.Time `json:"expires"`
 	Scope   string    `json:"scope"`
+	Join    string    `json:"join,omitempty"`
+}
+
+// Device is a device paired with the daemon: its scope and when and where it was last seen.
+type Device struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Scope    string    `json:"scope"`
+	Created  time.Time `json:"created"`
+	LastSeen time.Time `json:"last_seen,omitzero"`
+	LastAddr string    `json:"last_addr,omitempty"`
+}
+
+// Devices is GET /v1/devices (the daemon token only).
+func (c *Client) Devices(ctx context.Context) ([]Device, error) {
+	var ds []Device
+	return ds, c.call(ctx, "GET", "/v1/devices", nil, &ds)
+}
+
+// RevokeDevice is DELETE /v1/devices/{id}: the device's token stops working at once.
+func (c *Client) RevokeDevice(ctx context.Context, id string) error {
+	return c.call(ctx, "DELETE", "/v1/devices/"+url.PathEscape(id), nil, nil)
 }
 
 // StartSession is POST /v1/sessions: agent "" is the last used one; msg may be empty.
