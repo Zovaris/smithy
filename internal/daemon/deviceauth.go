@@ -104,7 +104,8 @@ func readOnlyRefused(w http.ResponseWriter, r *http.Request, c caller) bool {
 	}
 	switch {
 	case r.Method == http.MethodGet, r.Method == http.MethodHead,
-		r.Method == http.MethodPost && r.URL.Path == "/v1/live/ticket":
+		r.Method == http.MethodPost && r.URL.Path == "/v1/live/ticket",
+		r.URL.Path == "/v1/push/subscriptions":
 		return false
 	}
 	writeJSON(w, 403, map[string]string{"error": "this device is read-only; pair it again with smithy pair (no --ro) for full access"})
