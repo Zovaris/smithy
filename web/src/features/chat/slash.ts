@@ -163,6 +163,7 @@ export function run(a: string, arg: string, ctx: Ctx): void {
   else if (a === "settings" || a === "config") go({ name: "setup" });
   else if (a === "board" || a === "decisions" || a === "bench" || a === "memory" || a === "stats" || a === "plans" || a === "projects") go({ name: a });
   else if (a === "workflows" || a === "cron" || a === "run") location.hash = "#/automations/" + (a === "cron" ? a : "workflows");
+  else if (a === "inbox") document.querySelector<HTMLElement>(".inbox .sph-popover__trigger")?.click();
   else if (a === "tasks") {
     const t = document.getElementById("tasks");
     if (t) {

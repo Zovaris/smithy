@@ -18,6 +18,7 @@ const HINTS: Record<string, string> = {
   mode: "transcript detail",
   connect: "servers",
   servers: "add, rename, default, devices",
+  inbox: "notices: decisions, sessions, CI",
   remote: "from another machine",
   agents: "",
   board: "",
