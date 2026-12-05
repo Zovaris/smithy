@@ -35,8 +35,14 @@ func TestParseInviteForms(t *testing.T) {
 	if j, err := ParseInvite("http://100.64.0.9:7478", ""); err != nil || j.Code != "" || j.Name != "100-64-0-9" {
 		t.Fatalf("a bare url, no code yet: %+v %v", j, err)
 	}
-	if _, err := ParseInvite("ssh://me@box", ""); err == nil || !strings.Contains(err.Error(), "ssh") {
-		t.Fatalf("ssh is named, not a bad url: %v", err)
+	if j, err := ParseInvite("ssh://me@box.lan:2222/", ""); err != nil || j.Routes[0] != "ssh://me@box.lan:2222" || j.Name != "box" || j.Code != "" {
+		t.Fatalf("an ssh url: %+v %v", j, err)
+	}
+	if _, err := ParseInvite("ssh://me@box", "ABCD-2345"); err == nil || !strings.Contains(err.Error(), "no pairing code") {
+		t.Fatalf("an ssh join takes no code: %v", err)
+	}
+	if _, err := ParseInvite("ssh://-oProxyCommand=x", ""); err == nil {
+		t.Fatal("an option as the host is refused")
 	}
 	for _, bad := range []string{"", "smithy://pair/ABCD-2345", "smithy://other/A/b/c/https://x", "smithy://pair/A/b/c/ftp://x", "smithy://pair/A/b/c/", "nonsense"} {
 		if _, err := ParseInvite(bad, ""); err == nil {

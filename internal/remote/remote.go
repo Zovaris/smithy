@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/bridge"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/layout"
 )
@@ -47,8 +48,16 @@ func File() string { return filepath.Join(layout.Home(), "servers.json") }
 
 var nameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,39}$`)
 
-// CleanURL checks an http(s) daemon URL and drops a trailing slash.
+// CleanURL checks an http(s) daemon URL and drops a trailing slash; ssh://[user@]host[:port]
+// comes back in its canonical form.
 func CleanURL(s string) (string, error) {
+	if bridge.Is(s) {
+		t, err := bridge.Parse(s)
+		if err != nil {
+			return "", err
+		}
+		return t.String(), nil
+	}
 	u, err := url.Parse(strings.TrimSpace(s))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
 		return "", fmt.Errorf("bad server url %q: http(s)://host[:port]", s)
@@ -347,17 +356,29 @@ func client(c *http.Client) *http.Client {
 	return http.DefaultClient
 }
 
+// via is the client and base URL for a daemon URL: an ssh:// one goes through `smithy bridge`.
+func via(hc *http.Client, base string) (*http.Client, string) {
+	if t, err := bridge.Parse(base); err == nil && bridge.Is(base) {
+		return bridge.HTTPClient(t, 0), bridge.Base
+	}
+	return client(hc), strings.TrimRight(base, "/")
+}
+
 func getJSON(ctx context.Context, hc *http.Client, base, path, token string, timeout time.Duration, v any) error {
+	if bridge.Is(base) {
+		timeout = max(timeout, 8*time.Second)
+	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	r, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(base, "/")+path, nil)
+	hc, base = via(hc, base)
+	r, err := http.NewRequestWithContext(ctx, "GET", base+path, nil)
 	if err != nil {
 		return err
 	}
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
 	}
-	res, err := client(hc).Do(r)
+	res, err := hc.Do(r)
 	if err != nil {
 		return err
 	}
@@ -491,12 +512,13 @@ func Pair(ctx context.Context, base, code, name string) (string, error) {
 	b, _ := json.Marshal(map[string]string{"code": NormalizeCode(code), "name": name})
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	r, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(base, "/")+"/v1/pair", bytes.NewReader(b))
+	hc, base := via(nil, base)
+	r, err := http.NewRequestWithContext(ctx, "POST", base+"/v1/pair", bytes.NewReader(b))
 	if err != nil {
 		return "", err
 	}
 	r.Header.Set("Content-Type", "application/json")
-	res, err := http.DefaultClient.Do(r)
+	res, err := hc.Do(r)
 	if err != nil {
 		return "", err
 	}
