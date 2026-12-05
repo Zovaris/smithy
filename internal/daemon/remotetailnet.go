@@ -44,6 +44,9 @@ func (f *tailnetFlags) authKey() (string, error) {
 
 func tailnetOn(ctx context.Context, e *RemoteEnv, f *tailnetFlags) int {
 	fail := func(err error) int { fmt.Fprintln(e.Err, "smithy remote:", err); return 1 }
+	if err := CheckTailnetStart(f.TailnetStart); err != nil {
+		return fail(err)
+	}
 	key, err := f.authKey()
 	if err != nil {
 		return fail(fmt.Errorf("auth key: %w", err))

@@ -8,8 +8,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -96,6 +98,25 @@ func TailnetFromConfig() (api.TailnetStart, bool) {
 	}, true
 }
 
+var tagRE = regexp.MustCompile(`^tag:[a-z0-9][a-z0-9-]*$`)
+
+// CheckTailnetStart refuses a control URL that is not https (the node sends its keys there) and
+// a tag that is not tag:<name>.
+func CheckTailnetStart(o api.TailnetStart) error {
+	if o.ControlURL != "" {
+		u, err := url.Parse(o.ControlURL)
+		if err != nil || u.Scheme != "https" || u.Host == "" {
+			return fmt.Errorf("--control-url must be an https URL: %q", o.ControlURL)
+		}
+	}
+	for _, t := range o.Tags {
+		if !tagRE.MatchString(t) {
+			return fmt.Errorf("--tag must look like tag:server: %q", t)
+		}
+	}
+	return nil
+}
+
 // StartTailnet starts the embedded node and serves the API on its HTTPS port 443, in the
 // background; TailnetState says how far it got. Starting a running node does nothing.
 func (sv *Server) StartTailnet(o api.TailnetStart) error {
@@ -104,6 +125,9 @@ func (sv *Server) StartTailnet(o api.TailnetStart) error {
 	defer n.mu.Unlock()
 	if n.srv != nil {
 		return nil
+	}
+	if err := CheckTailnetStart(o); err != nil {
+		return err
 	}
 	dir := TailnetDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -174,7 +198,7 @@ func (sv *Server) serveTailnet(s *tsnet.Server) {
 		}
 		return w.UserProfile.LoginName, false, nil
 	}
-	hs := &http.Server{Handler: nodeHandler(sv.Handler(), s.CertDomains, whois), ReadHeaderTimeout: 10 * time.Second}
+	hs := &http.Server{Handler: nodeHandler(sv.Handler(), s.CertDomains, whois), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10}
 	n.mu.Lock()
 	if n.srv != s {
 		n.mu.Unlock()

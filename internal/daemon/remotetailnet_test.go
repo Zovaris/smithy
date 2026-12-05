@@ -111,3 +111,14 @@ func TestRemoteOffTailnetStopsNode(t *testing.T) {
 		t.Fatalf("%d %s %v", code, out, cfg)
 	}
 }
+
+func TestRemoteOnTailnetRefusesPlainControlURLAndBadTags(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{"--control-url", "http://hs.example"}, {"--tag", "server"}} {
+		e, out, cfg := remoteEnv(t, &fakeTS{}, "y")
+		e.Node = (&fakeNode{}).call
+		if code := RemoteCmd(append([]string{"on", "--tailnet"}, args...), e); code != 1 || cfg["remote.tailnet"] != "" {
+			t.Errorf("%v: %d %s", args, code, out)
+		}
+	}
+}
