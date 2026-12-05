@@ -186,6 +186,9 @@ func (m chatView) statusLine(w int) string {
 	t := m.th
 	dim, key := t.Fg(t.Dim), t.Fg(t.Text)
 	p := strings.Repeat(" ", m.pad())
+	if m.quitAsk {
+		return p + ansi.Truncate(t.Fg(t.Warn).Render(quitPrompt(len(m.workingIDs()))), max(w-2*m.pad(), 1), "…")
+	}
 	right := ""
 	switch m.conn {
 	case "connecting":

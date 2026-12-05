@@ -842,7 +842,7 @@ func (m chatView) palItems() []palItem {
 		palItem{group: "ACTIONS", glyph: "→", color: t.Muted, label: "Connect", hint: strings.TrimPrefix(m.server+" "+t.G.Dot+" "+m.url, " "+t.G.Dot+" "), key: "/connect", run: func(m *chatView) tea.Cmd { return m.showConnect() }},
 		palItem{group: "ACTIONS", glyph: t.G.Dot, color: t.Muted, label: "Daemon log", hint: fmt.Sprintf("%d events", len(m.noise)), key: "/log", run: func(m *chatView) tea.Cmd { m.showLog(); return nil }},
 		palItem{group: "ACTIONS", glyph: "↓", color: t.Muted, label: "Jump to latest", key: "end", run: func(m *chatView) tea.Cmd { m.offset = 0; return nil }},
-		palItem{group: "ACTIONS", glyph: t.G.Fail, color: t.Muted, label: "Quit", key: "ctrl+c", run: func(m *chatView) tea.Cmd { m.quitting = true; return tea.Quit }},
+		palItem{group: "ACTIONS", glyph: t.G.Fail, color: t.Muted, label: "Quit", key: "ctrl+c", run: func(m *chatView) tea.Cmd { n, cmd := m.quit(); *m = n.(chatView); return cmd }},
 	)
 	all = append(all, m.navItems()...)
 	for _, s := range m.sessions {

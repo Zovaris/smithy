@@ -276,6 +276,15 @@ type State struct {
 	Pending []Decision `json:"pending"`
 	Serve   any        `json:"serve,omitempty"`
 	Version string     `json:"version,omitempty"`
+	// Mode is the daemon's lifecycle (attached, linger, persistent); Linger its duration in linger.
+	Mode   string `json:"mode,omitempty"`
+	Linger string `json:"linger,omitempty"`
+	// ExitAt is when the daemon exits on its own, set only with no client and no running work.
+	ExitAt *time.Time `json:"exit_at,omitempty"`
+	// Working is true while work runs that closing the last client would not stop.
+	Working bool `json:"working"`
+	// Service is true when the daemon runs under an installed service (smithy daemon install).
+	Service bool `json:"service,omitempty"`
 }
 
 // TaskBoard is GET /v1/tasks: a project's task lists, the files `smithy tasks` reads.
