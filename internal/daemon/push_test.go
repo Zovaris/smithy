@@ -195,6 +195,73 @@ func TestPushRefusesLocalEndpoints(t *testing.T) {
 	}
 }
 
+func TestPushClientRefusesLocalAddressesAfterDNS(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(201) }))
+	defer srv.Close()
+	_, port, _ := strings.Cut(srv.URL, "127.0.0.1:")
+	res, err := publicClient().Post("http://localhost:"+port+"/x", "text/plain", nil)
+	if err == nil {
+		res.Body.Close()
+		t.Fatal("the push client reached a loopback address")
+	}
+	if !strings.Contains(err.Error(), "non-public") {
+		t.Fatal(err)
+	}
+	for _, h := range []string{"100.100.1.1", "224.0.0.1", "fe80::1"} {
+		if !localHost(h) {
+			t.Errorf("%s counts as public", h)
+		}
+	}
+}
+
+func TestPushSubsCappedPerCaller(t *testing.T) {
+	p := &Pusher{File: filepath.Join(t.TempDir(), "p.json")}
+	for i := range MaxPushSubsEach {
+		if _, err := p.Add(PushSub{Who: "device:a", Subscription: pushSubOf("https://push.example/" + strings.Repeat("x", i+1))}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := p.Add(PushSub{Who: "device:a", Subscription: pushSubOf("https://push.example/more")}); err == nil {
+		t.Fatal("no per-caller cap")
+	}
+	if _, err := p.Add(PushSub{Who: "device:b", Subscription: pushSubOf("https://push.example/more")}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPushDevicesErrorDropsDeviceSubs(t *testing.T) {
+	p := &Pusher{File: filepath.Join(t.TempDir(), "p.json")}
+	p.Add(PushSub{Device: "d1", Subscription: pushSubOf("https://push.example/1")})
+	p.Add(PushSub{Subscription: pushSubOf("https://push.example/2")})
+	p.Devices = func() ([]Device, error) { return nil, os.ErrPermission }
+	if ss, _ := p.Subs(); len(ss) != 1 || ss[0].Device != "" {
+		t.Fatalf("an unreadable devices file keeps device pushes: %+v", ss)
+	}
+}
+
+func TestPushSendKeepsARevokeMadeMeanwhile(t *testing.T) {
+	sv, u := pushServer(t)
+	b := newBrowser(t)
+	status(t, do(t, "POST", u+"/v1/push/subscriptions", b.sub(), auth))
+	ss, _ := sv.Push.Subs()
+	sv.Push.Client = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		if _, err := sv.Push.Remove(ss[0].ID); err != nil {
+			t.Error(err)
+		}
+		return b.srv.Client().Transport.RoundTrip(r)
+	})}
+	if _, err := sv.Push.Send(context.Background(), "", connect.Note{Key: "k", Kind: "blocked", Title: "Blocked"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if ss, _ := sv.Push.Subs(); len(ss) != 0 {
+		t.Fatalf("a send undid a revoke: %+v", ss)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 func TestPushUnsubscribeByEndpointOnly(t *testing.T) {
 	sv, u := pushServer(t)
 	b := newBrowser(t)

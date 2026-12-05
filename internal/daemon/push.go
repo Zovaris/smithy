@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/Zovaris/smithy/internal/connect"
@@ -30,8 +32,11 @@ func PushFile() string { return filepath.Join(layout.Home(), "daemon.push.json")
 // VAPIDFile is <smithy home>/daemon.vapid.key: the daemon's VAPID private key (mode 0600).
 func VAPIDFile() string { return filepath.Join(layout.Home(), "daemon.vapid.key") }
 
-// MaxPushSubs caps how many subscriptions one daemon keeps.
-const MaxPushSubs = 50
+// MaxPushSubs caps how many subscriptions one daemon keeps; MaxPushSubsEach caps one caller's.
+const (
+	MaxPushSubs     = 50
+	MaxPushSubsEach = 10
+)
 
 // PushSub is one browser that asked this daemon for Web Push. Device is the paired device it
 // came through ("" for this machine's token or a Tailscale login); revoking that device drops it.
@@ -153,21 +158,53 @@ func (p *Pusher) live(ss []PushSub) []PushSub {
 		return ss
 	}
 	ds, err := p.Devices()
-	if err != nil {
-		return ss
-	}
 	return slices.DeleteFunc(ss, func(s PushSub) bool {
-		return s.Device != "" && !slices.ContainsFunc(ds, func(d Device) bool { return d.ID == s.Device })
+		return s.Device != "" && (err != nil || !slices.ContainsFunc(ds, func(d Device) bool { return d.ID == s.Device }))
 	})
 }
 
-// localHost reports whether h is localhost or a loopback, private, link-local or unspecified IP.
+// cgnat is 100.64.0.0/10, the shared address space Tailscale hands out.
+var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
+// localHost reports whether h is localhost or an IP that is not a public unicast address.
 func localHost(h string) bool {
 	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
 		return true
 	}
 	ip, err := netip.ParseAddr(h)
-	return err == nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || ip.Is4In6() && localHost(ip.Unmap().String()))
+	return err == nil && localIP(ip)
+}
+
+func localIP(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() || cgnat.Contains(ip)
+}
+
+// PushTimeout bounds one delivery to one push service.
+const PushTimeout = 10 * time.Second
+
+// publicClient posts only to public addresses, checked after DNS on every connection, and
+// follows no redirects.
+func publicClient() *http.Client {
+	d := &net.Dialer{Timeout: PushTimeout, Control: func(_, address string, _ syscall.RawConn) error {
+		ap, err := netip.ParseAddrPort(address)
+		if err != nil || localIP(ap.Addr()) {
+			return fmt.Errorf("push endpoint resolves to a non-public address %s", address)
+		}
+		return nil
+	}}
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.Proxy, t.DialContext = nil, d.DialContext
+	return &http.Client{Timeout: PushTimeout, Transport: t, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+func (p *Pusher) client() *http.Client {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.Client == nil {
+		p.Client = publicClient()
+	}
+	return p.Client
 }
 
 func subID(endpoint string) string {
@@ -198,6 +235,9 @@ func (p *Pusher) Add(s PushSub) (PushSub, error) {
 		return PushSub{}, err
 	}
 	ss = p.live(slices.DeleteFunc(ss, func(o PushSub) bool { return o.Endpoint == s.Endpoint }))
+	if s.Who != "" && len(slices.DeleteFunc(slices.Clone(ss), func(o PushSub) bool { return o.Who != s.Who })) >= MaxPushSubsEach {
+		return PushSub{}, fmt.Errorf("%s already has %d push subscriptions; turn one off or smithy push revoke it", s.Who, MaxPushSubsEach)
+	}
 	if len(ss) >= MaxPushSubs {
 		return PushSub{}, fmt.Errorf("this daemon already has %d push subscriptions; smithy push revoke one", MaxPushSubs)
 	}
@@ -236,7 +276,7 @@ func (p *Pusher) remove(key string, match func(PushSub) bool) ([]PushSub, error)
 	return gone, p.save(ss)
 }
 
-// pushMsg is all a push carries: no agent text, so the push service sees as little as can be.
+// pushMsg is all a push carries: no message text, so the push service sees as little as can be.
 type pushMsg struct {
 	Server   string `json:"server,omitempty"`
 	Kind     string `json:"kind"`
@@ -261,39 +301,65 @@ func (p *Pusher) Receive(ctx context.Context) ([]connect.Inbound, error) {
 	return nil, ctx.Err()
 }
 
-// Send pushes n to every subscription; a gone one is forgotten. The error is the last failure
-// when none was delivered, so the hub tries again later.
+// Send pushes n to every subscription at once, without holding the lock over the network; a
+// gone one is forgotten. The error is the last failure when none was delivered, so the hub tries
+// again later.
 func (p *Pusher) Send(ctx context.Context, _ string, n connect.Note, _ []connect.Button) (string, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	ss, err := p.load()
+	ss, err := p.Subs()
 	if err != nil || len(ss) == 0 {
 		return "", err
 	}
-	ss = p.live(ss)
-	k, err := p.keyLocked()
+	k, err := p.Key()
 	if err != nil {
 		return "", err
 	}
+	c := p.client()
 	tag := subID(n.Key)
 	body, _ := json.Marshal(pushMsg{Server: p.Server, Kind: n.Kind, Title: text.Cut(n.Title, 120), Session: n.Session, Decision: n.Decision, Tag: tag})
 	o := webpush.Options{TTL: 24 * time.Hour, Topic: tag, Urgency: "normal"}
 	if n.Kind == "decision" || n.Kind == "pr_ready" || n.Kind == "blocked" {
 		o.Urgency = "high"
 	}
+	errs := make([]error, len(ss))
+	var wg sync.WaitGroup
+	for i, s := range ss {
+		wg.Go(func() {
+			sctx, cancel := context.WithTimeout(ctx, PushTimeout)
+			defer cancel()
+			errs[i] = k.Send(sctx, c, s.Subscription, body, o)
+		})
+	}
+	wg.Wait()
+	byID := map[string]error{}
 	var last error
 	sent := 0
-	keep := ss[:0]
-	for _, s := range ss {
-		err := k.Send(ctx, p.Client, s.Subscription, body, o)
+	for i, s := range ss {
+		byID[s.ID] = errs[i]
 		switch {
+		case errs[i] == nil:
+			sent++
+		case !errors.Is(errs[i], webpush.ErrGone):
+			last = errs[i]
+		}
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	cur, err := p.load()
+	if err != nil {
+		return "", err
+	}
+	now := p.now().UTC()
+	keep := cur[:0]
+	for _, s := range cur {
+		err, tried := byID[s.ID]
+		switch {
+		case !tried:
 		case errors.Is(err, webpush.ErrGone):
 			continue
 		case err != nil:
-			last, s.LastFail = err, text.Cut(text.Clean(err.Error()), 200)
+			s.LastFail = text.Cut(text.Clean(err.Error()), 200)
 		default:
-			sent++
-			s.LastOK, s.LastFail = p.now().UTC(), ""
+			s.LastOK, s.LastFail = now, ""
 		}
 		keep = append(keep, s)
 	}
@@ -373,7 +439,7 @@ func (sv *Server) pushUnsubscribe(w http.ResponseWriter, r *http.Request) {
 const PushUsage = `usage: smithy push [list | revoke <id|name>]
 Web Push: a browser or installed web app that turned on "Notify this device" in Settings gets
 this daemon's notifications (kinds: connect.push.kinds) even with its tab closed. A push carries
-only the server, kind, title and session, never agent text.
+only the server, kind, title and session, never message text.
   list     the subscriptions: id, name, who added it, last delivery
   revoke   forget a subscription by id or name; that browser gets no more pushes`
 

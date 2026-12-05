@@ -54,7 +54,7 @@ self.addEventListener("fetch", (e) => {
   );
 });
 
-// Web Push from a daemon: {server, kind, title, session, decision, tag}, never agent text. A click
+// Web Push from a daemon: {server, kind, title, session, decision, tag}, never message text. A click
 // focuses an open smithy window (or opens one) on the decision, else the session, else Decisions.
 const KIND = { decision: "Decision", pr_ready: "PR ready", blocked: "Blocked", ci_red: "CI red", pr_merged: "Merged" };
 

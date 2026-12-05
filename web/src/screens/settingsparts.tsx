@@ -253,7 +253,7 @@ export function Serve({ st, onSaved }: { st: Settings; onSaved: (m: string) => v
 const PUSH_HINT: Record<PushState, string> = {
   unsupported: "This browser has no Web Push here: it needs https (or localhost); on iPhone and iPad, add smithy to the Home Screen first.",
   denied: "Notifications are blocked for this site; allow them in the browser's site settings, then turn this on.",
-  off: "Decisions, ready PRs and blocked work reach this device even with the tab closed. A push carries the title only, never agent text.",
+  off: "Decisions, ready PRs and blocked work reach this device even with the tab closed. A push carries the title only, never message text.",
   on: "This device gets this server's notifications (connect.push.kinds). smithy push list shows every subscribed device.",
 };
 
