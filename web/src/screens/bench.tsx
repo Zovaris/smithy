@@ -96,7 +96,7 @@ export default function Bench() {
   );
   return (
     <section class="page" aria-label="Bench">
-      <header><h2>Bench</h2><p>{runs.length ? plural(runs.length, "saved run", "saved runs") : "No runs yet. Start one below; its result shows here when it ends."}</p></header>
+      <header><h2>Bench</h2><p>{runs.length ? plural(runs.length, "saved run", "saved runs") : "No runs yet. Start one below; its result shows here when it ends."}</p><p class="t3">All projects: bench runs use smithy's own tasks, not a project.</p></header>
       {runner}
       {!!runs.length && (
         <div class="card">

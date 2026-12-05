@@ -23,7 +23,8 @@ else update the docs the change touched (`references/DOCS.md`). Then:
   A skeleton task lands as one buildable commit, so it passes too.
 - **Scan** with `smithy scan --base <base>` (a branch name resolves to `origin/<base>`) before
   anything leaves the machine: a finding is removed (and the secret rotated if it was ever pushed)
-  or marked `smithy:allow` with the user's yes. Never push past a finding.
+  or marked `smithy:allow` with the user's yes. Never push past a finding. Exit 3 means nothing was
+  scanned (no change against that base): fix the base, never read it as clean.
 - **Close, one of three.** (1) **PR**, the default, with `smithy pr create`: if `smithy pr
   template` finds one, fill every heading (N/A when one doesn't apply); otherwise what and why,
   tests added, commands run with results (paste `smithy receipt list --md`), agents run and what
@@ -33,11 +34,12 @@ else update the docs the change touched (`references/DOCS.md`). Then:
   the worktree. From a task file: once the PR exists, `smithy tasks set <file> status=done pr=<url>`
   and commit that change as a follow-up commit on the PR branch. A warden worker ends
   here (its brief). Alone, wait
-  with `smithy wait pr:<pr-url>` (use-smithy's wait rule). Run `smithy verify <repo-dir> <branch> <pr-url>` only after it ends: right after a push GitHub still shows the old head. A red CI whose log points at this change: fix it here, test-first (red that the base has too:
-  say so in the PR body). Otherwise, when it reports red CI, a
-  conflict (`smithy verify` says `conflict`, exit 4) or a review comment, hand that PR to **tend** (`smithy skills tend` prints its path)
-  as one silent **subagent**: "Read <tend-skill> and follow it for <pr-url>; never merge" plus the
-  report contract; it fixes that and ends. Waiting never needs an agent. On merge, clean up.
+  with `smithy wait pr:<pr-url>` (use-smithy's wait rule). Run `smithy verify <repo-dir> <branch> <pr-url>` only after it ends: right after a push GitHub still shows the old head. Red CI, a conflict (`smithy verify` says `conflict`, exit 4)
+  or a review comment: getting the PR green is **tend**'s (`smithy skills tend` prints its path);
+  hand it the PR as one silent **subagent**: "Read <tend-skill> and follow it for <pr-url>; never
+  merge" plus the report contract; it fixes that and ends. Without tend: fix a red whose log
+  points at this change here, test-first (red the base has too: say so in the PR body), and
+  report the rest. Waiting never needs an agent. On merge, clean up.
   GitHub modes, one line each: with `gh`, `smithy pr create` opens the PR (best experience);
   without `gh` but with `GH_TOKEN`/`GITHUB_TOKEN`, it uses the GitHub API; with neither, it
   pushes the branch and prints the compare URL: end there, report the branch and URL, and skip

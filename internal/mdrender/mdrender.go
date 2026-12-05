@@ -5,6 +5,7 @@ package mdrender
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -57,15 +59,85 @@ func BinDir() string {
 	return filepath.Dir(exe)
 }
 
+// Palette is the harness theme smithy-md draws with: hex colours for one background. Empty
+// fields keep the stock style's colour.
+type Palette struct {
+	Dark      bool   `json:"dark"`
+	Accent    string `json:"accent,omitempty"`    // headings, emphasis
+	OnAccent  string `json:"on_accent,omitempty"` // text on the accent (the h1 badge)
+	Text      string `json:"text,omitempty"`
+	Strong    string `json:"strong,omitempty"`
+	Muted     string `json:"muted,omitempty"` // list marks, quotes
+	Info      string `json:"info,omitempty"`  // links
+	CodeBg    string `json:"code_bg,omitempty"`
+	Rule      string `json:"rule,omitempty"`
+	TableRule string `json:"table_rule,omitempty"` // table lines
+}
+
 // Render returns src rendered as ANSI text in style (dark, light or ascii) wrapped at width.
 func Render(binDir, src, style string, width int) (string, error) {
+	return run(binDir, src, "--style", style, "--width", strconv.Itoa(width))
+}
+
+// RenderTheme renders src in the harness palette p.
+func RenderTheme(binDir, src string, p Palette, width int) (string, error) {
+	j, err := json.Marshal(p)
+	if err != nil {
+		return "", err
+	}
+	style := "light"
+	if p.Dark {
+		style = "dark"
+	}
+	return run(binDir, src, "--style", style, "--width", strconv.Itoa(width), "--theme", string(j))
+}
+
+// RenderBatch renders every doc in srcs with one helper run: in p's palette when p is set,
+// otherwise in style. An empty srcs runs nothing.
+func RenderBatch(binDir string, srcs []string, style string, p *Palette, width int) ([]string, error) {
+	if len(srcs) == 0 {
+		return nil, nil
+	}
+	args := []string{"--style", style, "--width", strconv.Itoa(width)}
+	if p != nil {
+		j, err := json.Marshal(p)
+		if err != nil {
+			return nil, err
+		}
+		args = []string{"--style", map[bool]string{true: "dark", false: "light"}[p.Dark], "--width", strconv.Itoa(width), "--theme", string(j)}
+	}
+	in, err := json.Marshal(srcs)
+	if err != nil {
+		return nil, err
+	}
+	out, err := run(binDir, string(in), append(args, "--batch")...)
+	if err != nil {
+		return nil, err
+	}
+	var got []string
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		return nil, fmt.Errorf("mdrender: batch reply: %w", err)
+	}
+	if len(got) != len(srcs) {
+		return nil, fmt.Errorf("mdrender: batch reply has %d docs, want %d", len(got), len(srcs))
+	}
+	return got, nil
+}
+
+var runs atomic.Int64
+
+// Runs counts helper processes started, so tests can prove a view spawns none.
+func Runs() int64 { return runs.Load() }
+
+func run(binDir, src string, args ...string) (string, error) {
 	bin := Find(binDir)
 	if bin == "" {
 		return "", errors.New("mdrender: smithy-md not found")
 	}
+	runs.Add(1)
 	ctx, cancel := context.WithTimeout(context.Background(), Timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "--style", style, "--width", strconv.Itoa(width)) // #nosec G204 -- our helper, fixed args
+	cmd := exec.CommandContext(ctx, bin, args...) // #nosec G204 -- our helper, fixed flags
 	cmd.Stdin = strings.NewReader(src)
 	out, errb := &capped{max: MaxOutput}, &capped{max: 4096}
 	cmd.Stdout, cmd.Stderr = out, errb

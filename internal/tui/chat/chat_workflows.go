@@ -122,7 +122,7 @@ func (m chatView) loadWorkflows() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
-		wl, err := api.Workflows(ctx)
+		wl, err := api.Workflows(m.scopeCtx(ctx))
 		return workflowsMsg{wl: wl, err: err}
 	}
 }
@@ -177,7 +177,7 @@ func (m chatView) workflowsBox(screen []string, w, h int) []string {
 	t := m.th
 	bw, bh := m.boxSize(w, h)
 	st := m.flowSt
-	title := "Automations"
+	title := "Automations · " + m.scopeTag()
 	var items []boxItem
 	switch {
 	case st.err != "":

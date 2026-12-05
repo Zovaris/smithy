@@ -21,6 +21,48 @@ export type BtwTurn = {
   answer: string;
 };
 
+export type CommitDetail = {
+  sha: string;
+  short: string;
+  parents: string[];
+  subject: string;
+  body: string;
+  author: string;
+  email: string;
+  date: string;
+  refs: string[];
+  files: PRFile[];
+  pr?: number;
+  pr_url?: string;
+  session_pr?: boolean;
+};
+
+export type CommitLog = {
+  ref: string;
+  skip: number;
+  more: boolean;
+  notice?: string;
+  commits: CommitRow[];
+};
+
+export type CommitRefs = {
+  head: string;
+  local: string[];
+  remote: string[];
+  tags: string[];
+};
+
+export type CommitRow = {
+  sha: string;
+  short: string;
+  parents: string[];
+  subject: string;
+  author: string;
+  date: string;
+  refs: string[];
+  graph: string;
+};
+
 export type Decision = {
   id: string;
   question: string;
@@ -36,6 +78,20 @@ export type EffortRules = {
   agents: string[];
   levels: string[];
   max: string;
+};
+
+export type FileHit = {
+  path: string;
+  line: number;
+  text: string;
+};
+
+export type FileSearch = {
+  hits: FileHit[];
+  truncated?: boolean;
+  hidden?: number;
+  engine?: string;
+  notice?: string;
 };
 
 export type HarnessInventory = {
@@ -74,6 +130,17 @@ export type KitChoice = {
   skills: string[];
 };
 
+export type Known = {
+  dir: string;
+  name: string;
+  sessions: number;
+  last?: string;
+  saved?: boolean;
+  git?: boolean;
+  parent?: string;
+  repos?: string[];
+};
+
 export type LiveError = {
   code: number;
   message: string;
@@ -100,6 +167,135 @@ export type Outcome = {
   won: boolean;
 };
 
+export type PRCheck = {
+  name: string;
+  state: string;
+  url?: string;
+};
+
+export type PRComment = {
+  author: string;
+  body: string;
+  at?: string;
+  url?: string;
+};
+
+export type PRCommit = {
+  sha: string;
+  short: string;
+  subject: string;
+  author: string;
+  date: string;
+};
+
+export type PRDiffPage = {
+  offset: number;
+  total: number;
+  files: PRFileDiff[];
+};
+
+export type PRFile = {
+  path: string;
+  old?: string;
+  status: string;
+  added: number;
+  removed: number;
+  binary?: boolean;
+};
+
+export type PRFileDiff = {
+  path: string;
+  diff: string;
+  truncated?: boolean;
+  hidden?: boolean;
+  notice?: string;
+};
+
+export type PRInfo = {
+  number: number;
+  title: string;
+  url: string;
+  state: string;
+  draft?: boolean;
+  review?: string;
+  mergeable?: string;
+  base: string;
+  head: string;
+  merge_commit?: string;
+  checks: PRCheck[];
+  threads: PRThread[];
+};
+
+export type PRList = {
+  prs: PRSummary[];
+  github?: string;
+};
+
+export type PRSummary = {
+  number: number;
+  title: string;
+  url: string;
+  state: string;
+  draft?: boolean;
+  head: string;
+  base: string;
+  author?: string;
+  updated?: string;
+};
+
+export type PRThread = {
+  path: string;
+  line: number;
+  side: string;
+  resolved?: boolean;
+  outdated?: boolean;
+  comments: PRComment[];
+};
+
+export type PRView = {
+  branch: string;
+  head: string;
+  base: string;
+  base_sha: string;
+  ahead: number;
+  behind: number;
+  pr?: PRInfo;
+  github?: string;
+  notice?: string;
+  commits: PRCommit[];
+  files: PRFile[];
+  checked: string;
+};
+
+export type Plan = {
+  info: PlanInfo;
+  spec: string;
+  tasks: TaskCard[];
+};
+
+export type PlanFile = {
+  name: string;
+  text: string;
+  title: string;
+  fields: unknown[][];
+  body: string;
+};
+
+export type PlanInfo = {
+  repo: string;
+  name: string;
+  title: string;
+  updated: string;
+  total: number;
+  counts: Record<string, number>;
+  blocked: number;
+};
+
+export type PlanList = {
+  home: string;
+  plans: PlanInfo[];
+};
+
 export type Project = {
   dir: string;
   name: string;
@@ -108,6 +304,8 @@ export type Project = {
 export type ProjectList = {
   projects: Project[];
   default?: string;
+  known?: Known[];
+  hidden?: string[];
 };
 
 export type Ready = {
@@ -117,6 +315,42 @@ export type Ready = {
   ready: boolean;
   detail: string;
   fix?: string;
+};
+
+export type ServiceAuto = {
+  enabled: boolean;
+  sources: string[];
+  max_per_day: number;
+  hours: string;
+  running: number;
+};
+
+export type ServiceDaemon = {
+  pid: number;
+  port: number;
+};
+
+export type ServiceTailscale = {
+  serving: boolean;
+  url: string;
+};
+
+export type ServiceTend = {
+  mode: string;
+  prs: number;
+};
+
+export type ServiceWebhooks = {
+  github: boolean;
+  linear: boolean;
+};
+
+export type Services = {
+  daemon: ServiceDaemon;
+  auto: ServiceAuto;
+  tend: ServiceTend;
+  tailscale: ServiceTailscale;
+  webhooks: ServiceWebhooks;
 };
 
 export type Session = {
@@ -176,6 +410,30 @@ export type State = {
   version?: string;
 };
 
+export type StatsReport = {
+  at: string;
+  repo: string;
+  watch: string;
+  demo?: boolean;
+  views: StatsView[];
+  errors?: string[];
+};
+
+export type StatsRow = {
+  cells: string[];
+  tone?: string;
+  head?: boolean;
+  url?: string;
+  detail?: unknown[][];
+};
+
+export type StatsView = {
+  name: string;
+  meaning: string;
+  cols: string[];
+  rows: StatsRow[];
+};
+
 export type SubscribeParams = {
   topics: string[];
   since?: Record<string, number>;
@@ -199,6 +457,8 @@ export type TaskCard = {
   title: string;
   status: string;
   pr?: string;
+  pr_url?: string;
+  blocked?: boolean;
   blockers: string[];
 };
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -84,7 +85,7 @@ func (m chatView) header(w int) []string {
 	if !m.tabsOn {
 		pill = func(bar lipgloss.Style) string { return m.agentsChip() + bar.Render(" ") + m.pill(bar) }
 	}
-	if tag := strings.TrimPrefix(strings.Join([]string{m.goalTag(), m.tendTag()}, "  "), "  "); strings.TrimSpace(tag) != "" {
+	if tag := strings.TrimPrefix(strings.Join([]string{m.goalTag(), m.autoTag(), m.tendTag()}, "  "), "  "); strings.TrimSpace(tag) != "" {
 		tag = strings.TrimSpace(tag)
 		pill = func(bar lipgloss.Style) string {
 			if !m.tabsOn {
@@ -118,6 +119,10 @@ func (m chatView) clockNow() time.Time {
 	}
 	return time.Now()
 }
+
+// since is how long ago t was by the chat's clock, so a test with a fixed clock renders the same
+// however long it takes to run.
+func (m chatView) since(t time.Time) time.Duration { return m.clockNow().Sub(t) }
 
 // pill is "● waiting on you" (with "· N running" when sessions run) while a decision waits on
 // you, else "idle" or "● N running"
@@ -167,7 +172,7 @@ func (m *chatView) addStreamed(id string, n int) {
 func (m chatView) tokRate(id string) float64 {
 	for _, s := range m.sessions {
 		if s.id == id && !s.turn.IsZero() {
-			if el := time.Since(s.turn).Seconds(); el >= 1 {
+			if el := m.since(s.turn).Seconds(); el >= 1 {
 				return float64(m.streamed[id]) / 4 / el
 			}
 		}
@@ -206,7 +211,7 @@ func (m chatView) statusLine(w int) string {
 	left := ""
 	for i := len(m.noise) - 1; i >= 0; i-- {
 		if n := m.noise[i]; !n.quiet {
-			if time.Since(n.at) < noiseShown {
+			if m.since(n.at) < noiseShown {
 				left = dim.Render(n.text)
 			}
 			break
@@ -219,6 +224,9 @@ func (m chatView) statusLine(w int) string {
 				break
 			}
 		}
+	}
+	if m.tendOffer {
+		left = t.Fg(t.Warn).Render(tendOfferText)
 	}
 	if m.offset > 0 {
 		left = t.Fg(t.Info).Render(fmt.Sprintf("→ %d rows up · end jumps back", m.offset))
@@ -259,10 +267,18 @@ func (m chatView) footer(w int) string {
 	if m.busy(m.current) {
 		hints = append([]string{hint("esc", "interrupt")}, hints...)
 	}
+	if !m.input.Focused() && m.focus >= 0 && m.focus < len(m.msgs) {
+		if ms := mentions(m.msgs[m.focus].text); len(ms) > 0 {
+			hints = append([]string{hint("o", "open "+ms[0].path+":"+strconv.Itoa(ms[0].line))}, hints...)
+		}
+	}
 	if m.selecting {
 		hints = []string{t.Fg(t.Warn).Render("select mode") + dim.Render(": drag to select, the terminal copies"), hint("ctrl+s", "back")}
 	}
 	var info []string
+	if m.projDir != "" {
+		info = append(info, t.Fg(t.Muted).Render(projectName(m.projDir)))
+	}
 	if m.branch != "" {
 		info = append(info, dim.Render(m.branch))
 	}
@@ -397,6 +413,15 @@ func groupName(g string) string {
 // The last row, the footer's key hints, stays uncovered: a box taller than the room above it
 // loses rows from its body, never its own hints row, and the shade is left out when it would land
 // on the footer.
+// boxOrigin is where overBox puts a box of bh rows (after trimming to the room) and bw cells on a
+// screen of sh rows and w cells; mouse handlers use it to map a click into the box.
+func boxOrigin(sh, bh, bw, w int) (int, int) {
+	if room := sh - 2; room >= 2 && bh > room {
+		bh = room
+	}
+	return (w - bw) / 2, max(min(sh*120/800, sh-bh-1), 1)
+}
+
 func (m chatView) overBox(screen []string, box []string, w int) []string {
 	if room := len(screen) - 2; room >= 2 && len(box) > room {
 		box = append(append([]string(nil), box[:room-1]...), box[len(box)-1])
@@ -413,7 +438,7 @@ func (m chatView) overBox(screen []string, box []string, w int) []string {
 	if len(box) > 0 {
 		bw = ansi.StringWidth(box[0])
 	}
-	x, y := (w-bw)/2, max(min(len(screen)*120/800, len(screen)-len(box)-1), 1)
+	x, y := boxOrigin(len(screen), len(box), bw, w)
 	sh := t.Shade()
 	for i, b := range box {
 		if y+i >= len(out) {
@@ -512,6 +537,10 @@ func (m chatView) infoBox(screen []string, w, h int) []string {
 		lines = append([]string{"#SETTING", "-> " + settingRow(*p)}, lines...)
 	}
 	for _, l := range lines {
+		if m.info.md {
+			items = append(items, boxItem{label: l + " "})
+			continue
+		}
 		if strings.HasPrefix(l, "#") {
 			items = append(items, boxItem{group: strings.TrimPrefix(l, "#")})
 			continue
@@ -575,7 +604,7 @@ func (m chatView) spinRow(w int) string {
 		right = append(right, fmt.Sprintf("~%.0f tok/s avg", r))
 	}
 	if !since.IsZero() {
-		right = append(right, fmt.Sprintf("%.1fs", time.Since(since).Seconds()))
+		right = append(right, fmt.Sprintf("%.1fs", m.since(since).Seconds()))
 	}
 	frame := m.frame
 	if m.still {

@@ -297,6 +297,21 @@ func TestSessionsPanelTitleCountsSessions(t *testing.T) {
 	}
 }
 
+func TestChatTimesComeFromItsClock(t *testing.T) {
+	t.Parallel()
+	m := newChatScene()
+	m.status("saved")
+	now := m.clockNow()
+	for _, s := range m.sessions {
+		if !s.since.Equal(now) || !s.turn.Equal(now) {
+			t.Fatalf("session %s times %v %v, want the chat clock %v", s.id, s.since, s.turn, now)
+		}
+	}
+	if n := m.noise[len(m.noise)-1]; !n.at.Equal(now) {
+		t.Fatalf("status at %v, want %v", n.at, now)
+	}
+}
+
 func TestChatGolden(t *testing.T) {
 	t.Parallel()
 	for _, g := range []struct {

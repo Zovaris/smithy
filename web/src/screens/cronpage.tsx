@@ -149,11 +149,11 @@ function Templates({ l, onUse, onRun }: { l: CronList; onUse: (t: Template) => v
 
 // Cron is the Automations page's Cron tab: every cron entry (a prompt or a workflow on a trigger)
 // and the template gallery. New and edited entries open the page's one form (onEdit).
-export default function Cron({ projects, onEdit }: { projects: ProjectList | null; onEdit: (d: Draft) => void }) {
+export default function Cron({ projects, onEdit, all }: { projects: ProjectList | null; onEdit: (d: Draft) => void; all?: boolean }) {
   const [l, setL] = useState<CronList | null>(null);
   const [tab, setTab] = useState("yours");
   const [err, setErr] = useState("");
-  const reload = () => loadCron().then(setL).catch((e) => setErr(msg(e)));
+  const reload = () => loadCron(all).then(setL).catch((e) => setErr(msg(e)));
   useEffect(() => {
     reload();
     return watch("workflows", reload);

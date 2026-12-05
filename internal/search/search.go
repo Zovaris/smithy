@@ -6,6 +6,7 @@ package search
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -17,6 +18,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Zovaris/smithy/internal/ghx"
 	"github.com/Zovaris/smithy/internal/text"
@@ -37,7 +39,9 @@ var exeSuffix = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
 
 // Options says what to search. Zero caps take the defaults; Engine "" picks the fastest one
 // available; Rg is the ripgrep binary to use ("" means none).
+// Ctx, when set, bounds the search: rg is killed and the scan stops once it is done.
 type Options struct {
+	Ctx                           context.Context
 	Root, Pattern                 string
 	Fixed, IgnoreCase             bool
 	MaxMatches, MaxLine, MaxBytes int
@@ -158,6 +162,9 @@ func Run(opts Options) (Result, error) {
 			engine = EngineWalk
 		}
 	}
+	if opts.Ctx == nil {
+		opts.Ctx = context.Background()
+	}
 	c := &collector{opts: opts, res: Result{Engine: engine}}
 	switch engine {
 	case EngineRg:
@@ -174,6 +181,9 @@ func Run(opts Options) (Result, error) {
 		scanFiles(c, re, walkFiles(opts.Root))
 	default:
 		return Result{}, fmt.Errorf("search: unknown engine %q (rg, git or walk)", engine)
+	}
+	if err == nil {
+		err = opts.Ctx.Err()
 	}
 	if err != nil {
 		return Result{}, err
@@ -229,6 +239,9 @@ func walkFiles(root string) []string {
 
 func scanFiles(c *collector, re *regexp.Regexp, files []string) {
 	for _, rel := range files {
+		if c.opts.Ctx.Err() != nil {
+			return
+		}
 		p := filepath.Join(c.opts.Root, filepath.FromSlash(rel))
 		// a tracked symlink can point outside the root: only regular files are read
 		if li, err := os.Lstat(p); err != nil || !li.Mode().IsRegular() {
@@ -270,8 +283,9 @@ func runRg(c *collector) error {
 		args = append(args, "--ignore-case")
 	}
 	args = append(args, "--regexp", c.opts.Pattern, "--", ".")
-	cmd := exec.Command(c.opts.Rg, args...)
+	cmd := exec.CommandContext(c.opts.Ctx, c.opts.Rg, args...) // #nosec G204 -- rg with fixed flags; the pattern goes after --regexp
 	cmd.Dir = c.opts.Root
+	cmd.WaitDelay = time.Second
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
@@ -299,6 +313,9 @@ func runRg(c *collector) error {
 		}
 	}
 	err = cmd.Wait()
+	if c.opts.Ctx.Err() != nil {
+		return fmt.Errorf("search: rg: %w", c.opts.Ctx.Err())
+	}
 	if stopped {
 		return nil
 	}

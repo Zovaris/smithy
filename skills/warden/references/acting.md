@@ -38,8 +38,8 @@ Before merging a risky item, `smithy cards gate <batch> <id>` (exit 1 without `s
   **tell** its worker to merge the base and push (works in token mode too), then verify them again. Refused → list
   it with the doctor's permission hint.
   Production without that yes, or merge manual → card `state=ready`, listed for the user.
-- `pending`: nothing to start; the running `smithy wait batch:<batch>` also wakes when a card's
-  PR turns green, red or conflicting, then verify the ones it names.
+- `pending: <why>` (`no checks yet`: never green, never merge; a repo with no CI sets `ci.none`,
+  `smithy config set --repo ci.none true`): nothing to start; `smithy wait batch:<batch>` wakes when a PR turns green, red or conflicting.
 - A `ready` card with `note=no-github-pr` has no PR to verify: list its branch for the user.
 - `draft`: green but still a draft; list it for the user, never merge it.
 - `conflict` (exit 4; this is the batch's one rule for conflicts): the PR can't merge into its

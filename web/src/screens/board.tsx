@@ -1,3 +1,5 @@
+import { Scope, useScope } from "../components/scope";
+import { current } from "../lib/scope";
 import { Notice } from "@zovaris/sephiro/notice";
 import "@zovaris/sephiro/css/notice.css";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
@@ -22,7 +24,8 @@ type Project = { dir: string; name: string };
 // Shift+Arrow on it, to move it; the move writes the file's Status line through the daemon.
 export default function Board() {
   const [projects, setProjects] = useState<Project[]>([]);
-  const [project, setProject] = useState("");
+  const [all, setAll] = useScope();
+  const [project, setProject] = useState(current);
   const [board, setBoard] = useState<TaskBoard | null>(null);
   const [list, setList] = useState("");
   const [err, setErr] = useState("");
@@ -33,11 +36,11 @@ export default function Board() {
   }, []);
   useEffect(() => {
     setErr("");
-    loadTasks(project).then((b) => {
+    loadTasks(all ? "*" : project).then((b) => {
       setBoard(b);
       setList((cur) => (b.lists.some((l) => l.dir === cur) ? cur : b.lists[0]?.dir ?? ""));
     }).catch((e) => setErr(String(e.message ?? e)));
-  }, [project]);
+  }, [project, all]);
 
   const move = async (t: TaskCard, status: string) => {
     if (!board || !status || status === t.status) return;
@@ -67,12 +70,13 @@ export default function Board() {
       <header>
         <h2>Board</h2>
         <p>
-          {!board.project ? "No project yet." : cur ? `${cur.tasks.length} task${cur.tasks.length === 1 ? "" : "s"} in ${pname} / ${cur.name}` : `No task files in ${pname}.`}
+          {all ? `${board.lists.length} task list${board.lists.length === 1 ? "" : "s"} across projects` : !board.project ? "No project yet." : cur ? `${cur.tasks.length} task${cur.tasks.length === 1 ? "" : "s"} in ${pname} / ${cur.name}` : `No task files in ${pname}.`}
         </p>
+        <Scope all={all} onChange={setAll} />
       </header>
       {(projects.length > 1 || board.lists.length > 1) && (
         <div class="seg-row">
-          {projects.length > 1 && (
+          {projects.length > 1 && !all && (
             <SegmentedControl ariaLabel="Project" size="sm" value={board.project} onValueChange={setProject} options={projects.map((p) => ({ value: p.dir, label: p.name }))} />
           )}
           {board.lists.length > 1 && (

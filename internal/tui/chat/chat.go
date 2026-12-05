@@ -77,6 +77,8 @@ type chatMsg struct {
 	times               int // how many identical notes in a row this one stands for
 	width, ver          int
 	lines               []string
+	mdSrc               string // the source mdSum hashes
+	mdSum               uint64
 }
 
 // anchor maps an offset to message i with r of its rows hidden below the screen; width is the
@@ -110,6 +112,7 @@ type chatView struct {
 	heldTo   int64
 	sessions []chatSession
 	list     *listMemo  // listed()'s cache, shared by the model's copies
+	mdc      *mdCache   // agent replies drawn as markdown, shared by the model's copies
 	sidx     *sessIndex // sessionAt's id index, shared by the model's copies
 	// decide posts an answer to /v1/decisions and returns a chatDecidedMsg.
 	decide func(id, answer string) tea.Cmd
@@ -125,6 +128,8 @@ type chatView struct {
 	mcp          mcpPanel
 	queue        queuePanel  // /queue state
 	jobs         jobsPanel   // /tasks state
+	forge        statsPanel  // /stats state
+	plans        plansPanel  // /plans state
 	mem          memoryPanel // /memory state
 	queues       sendQueues  // messages typed during a session's turn, sent in order when it ends
 	qEdit        bool        // the input holds a queued message taken back with up
@@ -163,6 +168,10 @@ type chatView struct {
 	context       *usage.ContextReport
 	contexts      map[string]usage.ContextReport
 	contextOffset int
+	explorer      *filesState
+	filesBack     chatOverlay // where esc in /files goes back to (/pr opened it)
+	prv           *prState
+	commits       *commitsState
 	btws          []*btwState
 	btwFocus      bool
 	btwSeq        int
@@ -180,7 +189,10 @@ type chatView struct {
 	noise         []noise            // daemon events kept out of the transcript
 	dir           string             // the folder sessions start in and @ lists
 	root          string             // dir with symlinks resolved, as the daemon records it
-	allProj       bool               // the agents panel lists every project, not only dir
+	projDir       string             // the current project: root's git root, or root outside a repo
+	repo          string             // the child repo /pr or /commits reads in a parent project; "" asks
+	allProj       bool               // the agents panel, home and the scoped views show every project, not only this one
+	usageProj     bool               // /usage shows only this project
 	showArchived  bool               // the agents panel lists the archived sessions instead
 	showStale     bool               // the agents panel also lists the finished and failed sessions older than staleAfter
 	sessStatus    string             // the sessions panel lists only this state ("" every state)
@@ -198,6 +210,10 @@ type chatView struct {
 	info          infoPanel          // the open read-only panel
 	tendMode      string             // the daemon's tend mode for the header; "" until read
 	tendPRs       int                // the PRs it tends
+	autoKnown     bool               // the daemon answered /v1/services, so autoOn is real
+	autoOn        bool               // auto launches work from its sources
+	tendOffer     bool               // the one-line tend fix offer shows
+	tendOffered   bool               // the offer came up once this chat
 	frame         int                // motion frame, advanced only while something runs
 	ticking       bool               // a frame tick is scheduled
 	vb            valueBump          // the setting value that just changed, settling
@@ -236,12 +252,13 @@ type infoPanel struct {
 	title  string
 	lines  []string
 	scroll bool
+	md     bool          // lines are markdown smithy-md already drew; shown as they are
 	set    *panelSetting // a setting row on top, cycled with left/right; nil: none
 	urls   []string      // per line: the link it opens, copies or removes; /links only
 }
 
 func newChatView(stream <-chan api.ClientMsg, url string, th kit.Theme) chatView {
-	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}, sidx: &sessIndex{}}
+	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}, sidx: &sessIndex{}, mdc: newMDCache()}
 }
 
 // newComposer is the input pinned at the bottom: a textarea on the raised tier behind the
@@ -290,6 +307,7 @@ type chatArgs struct {
 	server     string
 	standalone bool
 	welcome    bool
+	stats      bool   // open on /stats (smithy stats)
 	open       string // a session to open once connected (after /connect)
 }
 
@@ -300,6 +318,8 @@ func parseChatArgs(args []string) (chatArgs, error) {
 		switch {
 		case x == "--welcome":
 			a.welcome = true
+		case x == "--stats":
+			a.stats = true
 		case x == "--standalone":
 			a.standalone = true
 		case x == "--server":
@@ -508,12 +528,16 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	if a.welcome {
 		m.welcome = welcomeSplash
 	}
+	if a.stats {
+		m.overlay = overlayStats
+	}
 	m.hold(notes, st.LastSeq)
 	m.setPending(st.Pending)
 	m.offerAsk()
 	m.setup, m.sess, m.cfg, m.board, m.flows = c, c, c, c, c
 	m.dir, _ = os.Getwd()
 	m.root, _ = filepath.EvalSymlinks(m.dir)
+	m.projDir = daemon.ProjectRoot(m.root)
 	m.branch = gitBranch(m.dir)
 	m.dirty = gitDirty(m.dir)
 	m.homeIn = valueBump{key: "home", still: m.still}.start()
@@ -562,7 +586,27 @@ func (m *chatView) release() {
 }
 
 func (m chatView) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadTend())
+	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadServices(), m.startStats(), m.registerFolder())
+}
+
+// folderAPI registers the chat's folder with a daemon on this machine, so /files, /pr and
+// /commits can read it before a session starts.
+type folderAPI interface {
+	RegisterFolder(ctx context.Context, dir string) error
+}
+
+func (m chatView) registerFolder() tea.Cmd {
+	a, ok := m.cfg.(folderAPI)
+	if !ok || m.dir == "" {
+		return nil
+	}
+	dir := m.dir
+	return func() tea.Msg {
+		ctx, cancel := daemonCtx()
+		defer cancel()
+		_ = a.RegisterFolder(ctx, dir)
+		return nil
+	}
 }
 
 func (m chatView) wait() tea.Cmd {
@@ -603,8 +647,19 @@ func repeats(p, c *chatMsg) bool {
 }
 
 func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch d := msg.(type) {
+	case mdDoneMsg:
+		m.mdDone(d)
+		return m, m.mdScan()
+	case mdSettleMsg:
+		if d.seq == m.mdc.seq {
+			m.mdc.settling = false
+		}
+		return m, m.mdScan()
+	}
 	n, cmd := m.update(msg)
 	m = n.(chatView)
+	cmd = tea.Batch(cmd, m.mdScan(), m.prPoll())
 	if k, ok := msg.(tea.KeyPressMsg); ok && (k.String() == "ctrl+k" || k.String() == "ctrl+l") {
 		cmd = tea.Batch(cmd, tea.ClearScreen)
 	}
@@ -624,7 +679,18 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	switch msg := msg.(type) {
 	case clockMsg:
-		return m, tea.Batch(clockTick(), m.loadTend())
+		return m, tea.Batch(clockTick(), m.loadServices())
+	case statsMsg:
+		return m.statsLoaded(msg)
+	case plansMsg, planMsg, planFileMsg:
+		return m.plansUpdate(msg)
+	case taskMDMsg:
+		return m.taskMD(msg), nil
+	case statsTickMsg:
+		if msg.seq != m.forge.seq || m.overlay != overlayStats {
+			return m, nil
+		}
+		return m, m.loadStats()
 	case jobsMsg:
 		return m.jobsLoaded(msg)
 	case jobsTickMsg:
@@ -632,6 +698,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m, m.loadJobs()
+	case servicesMsg:
+		m.autoKnown, m.autoOn = true, msg.s.Auto.Enabled
+		m.tendMode, m.tendPRs = msg.s.Tend.Mode, msg.s.Tend.PRs
+		return m, nil
 	case tendStateMsg:
 		m.tendMode, m.tendPRs = msg.l.Mode, len(msg.l.PRs)
 		return m, nil
@@ -692,6 +762,17 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case budgetMsg:
 		m.budget = &msg.b
 		return m, nil
+	case prListMsg:
+		return m.pickUpdate(msg)
+	case filesListMsg, filesMarksMsg, fileWinMsg, fileDiffMsg, filesFindMsg, filesSearchMsg, fileMDMsg:
+		n, c, _ := m.filesUpdate(msg)
+		return n, c
+	case prViewMsg, prDiffMsg:
+		n, c, _ := m.prUpdate(msg)
+		return n, c
+	case commitsMsg, commitRefsMsg, commitMsg:
+		n, c, _ := m.commitsUpdate(msg)
+		return n, c
 	case contextMsg:
 		if m.contexts == nil {
 			m.contexts = map[string]usage.ContextReport{}
@@ -792,6 +873,18 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseClickMsg:
 		return m.click(msg)
 	case tea.MouseWheelMsg:
+		if m.overlay == overlayPlans {
+			return m.plansWheel(msg)
+		}
+		if m.overlay == overlayPR {
+			return m.prWheel(msg)
+		}
+		if m.overlay == overlayFiles {
+			return m.filesWheel(msg)
+		}
+		if m.overlay == overlayCommits {
+			return m.commitsWheel(msg)
+		}
 		switch msg.Button {
 		case tea.MouseWheelUp:
 			m.scroll(3)
@@ -820,6 +913,11 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if n, cmd, ok := m.runKey(msg.String()); ok {
 			return n, cmd
+		}
+		if msg.String() == "o" && !m.input.Focused() && m.focus >= 0 && m.focus < len(m.msgs) {
+			if ms := mentions(m.msgs[m.focus].text); len(ms) > 0 {
+				return m.openFilesAt(ms[0].path, ms[0].line, overlayNone)
+			}
 		}
 		page := max(m.rows()-1, 1)
 		switch msg.String() {
@@ -900,6 +998,21 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if o, ok := m.refineOption(t); ok && len(m.images) == 0 {
 				return m.refineAct(o)
+			}
+			if (t == "y" || t == "n") && len(m.images) == 0 && m.tendOffer {
+				return m.answerOffer(t == "y")
+			}
+			if (t == "t" || t == "u") && len(m.images) == 0 && m.fresh() && m.current == "" && m.cfg != nil {
+				m.input.SetValue("")
+				if t == "u" {
+					return m.setAuto(!m.autoOn)
+				}
+				return m.setTend(m.nextTend())
+			}
+			if t == "a" && len(m.images) == 0 && m.fresh() && m.current == "" && (m.homeFolded() > 0 || m.allProj) {
+				m.allProj = !m.allProj
+				m.input.SetValue("")
+				return m, nil
 			}
 			if t == "?" && len(m.images) == 0 {
 				m.overlay, m.pal = overlayHelp, palette{}
@@ -1058,6 +1171,9 @@ func (m chatView) textRows(c *chatMsg, w int) []string {
 			lines = append(lines, m.lane(w, "", m.railMark(true), t.Accent, ansi.Truncate(res, bw, "…"), nil))
 		}
 		return append(lines, m.gap(w))
+	}
+	if rows, ok := m.mdRows(c, bw); ok {
+		return m.mdLanes(rows, w)
 	}
 	body := t.Fg(t.Text)
 	text := c.text
@@ -1257,10 +1373,20 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.queueBox(out, w, m.height)
 	case overlayJobs:
 		out = m.jobsBox(out, w, m.height)
+	case overlayStats:
+		out = m.statsBox(out, w, m.height)
+	case overlayPlans:
+		out = m.plansBox(out, w)
 	case overlayMemory:
 		out = m.memoryBox(out, w, m.height)
 	case overlayUsage:
 		out = m.usageBox(out, w, m.height)
+	case overlayFiles:
+		out = m.filesBox(out, w, m.height)
+	case overlayPR:
+		out = m.prBox(out, w, m.height)
+	case overlayCommits:
+		out = m.commitsBox(out, w, m.height)
 	case overlayContext:
 		out = m.contextBox(out, w, m.height)
 	case overlayBoard:

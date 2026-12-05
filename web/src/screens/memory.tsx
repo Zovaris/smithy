@@ -1,3 +1,5 @@
+import { Scope, useScope } from "../components/scope";
+import { current } from "../lib/scope";
 import { Badge } from "@zovaris/sephiro/badge";
 import { Button } from "@zovaris/sephiro/button";
 import { EmptyState } from "@zovaris/sephiro/empty-state";
@@ -31,6 +33,7 @@ const msg = (e: unknown) => String((e as Error)?.message ?? e);
 // Memory is what agents and you keep across sessions: user-wide or per project. Agents propose,
 // you approve; you can add, edit, forget, export and import.
 export default function MemoryPage() {
+  const [all, setAll] = useScope();
   const [f, setF] = useState<Filter>({ project: "", scope: "", q: "" });
   const [q, setQ] = useState("");
   const [data, setData] = useState<{ memories: Memory[]; proposals: Memory[]; projects: MemoryProject[]; pinnedOver: boolean } | null>(null);
@@ -38,10 +41,10 @@ export default function MemoryPage() {
   const [adding, setAdding] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
-  const reload = () => loadMemory(f).then((d) => (setData(d), setErr("")), (e) => setErr(msg(e)));
+  const reload = () => loadMemory(all ? f : { ...f, dir: current() }).then((d) => (setData(d), setErr("")), (e) => setErr(msg(e)));
   useEffect(() => {
     reload();
-  }, [f]);
+  }, [f, all]);
   useEffect(() => {
     const t = setTimeout(() => setF((x) => (x.q === q ? x : { ...x, q })), 250);
     return () => clearTimeout(t);
@@ -81,6 +84,7 @@ export default function MemoryPage() {
       <header>
         <h2>Memory</h2>
         <p>{summary(data.memories.length, data.proposals.length, f.q)}</p>
+        <Scope all={all} onChange={setAll} />
       </header>
 
       <div class="mem-bar">

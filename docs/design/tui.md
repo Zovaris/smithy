@@ -210,7 +210,7 @@ rule under any heading. No box-drawing characters anywhere.
 | Modal open / close | none | the panel appears and goes at once (the web keeps its own) |
 | `‹ value ›`, meters | ~180ms spring | value eases to target |
 
-Motion never delays input. `ui.reduce_motion`, `--no-anim` or `SMITHY_REDUCE_MOTION`: no springs,
+Motion never delays input. `ui.reduce_motion` or `SMITHY_REDUCE_MOTION`: no springs,
 instant changes, a still spinner frame plus the word "working".
 
 ## Voice

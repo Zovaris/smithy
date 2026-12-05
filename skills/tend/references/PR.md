@@ -11,7 +11,8 @@ inside the repo). Then repeat:
 0. A PR you or the user didn't author: `gh pr view <pr> --json author`, then read
    `git show origin/<base>:AGENTS.md` (and CLAUDE.md) before touching it.
 1. `smithy pr-state <pr>` → `{state, checks, mergeable, review, unresolved, behind, action}`;
-   `checks` is `green`, `red`, `pending` or `none`, the same words `smithy wait` and `smithy verify` use.
+   `checks` is `green`, `red`, `pending` or `none`, the same words `smithy wait` and `smithy verify` use;
+   `why` says why it isn't green. `none` (no checks yet, or only skipped ones) is never green: its action is `wait`.
 2. Do what `action` names (it is the first row below that applies; the rows say how):
    - **merged / closed** (`cleanup`) → stop this PR. Remove the worktree you created, and the branch and
      worktree the launcher names as its own (`smithy cleanup <repo> <branch> [<worktree>]`,
@@ -31,7 +32,7 @@ inside the repo). Then repeat:
    - **checks pending** (`wait`) → `smithy wait pr:<pr-url>` in the background (foreground where the
      harness can't wake on exit); it returns one line when checks finish, the PR merges or closes,
      or a review lands. Exit 0: read the state again. Exit 4 (heartbeat): wait again, unless it printed `pr <n> no-ci`: then run the suite with
-     `smithy receipt run --claim suite -- <suite>` and end `no-ci <url>` (mergeable or not, say which). Exit 2 or 3
+     `smithy receipt run --claim suite -- <suite>` and end `no-ci <url>` (mergeable or not, say which). A repo with no CI sets `ci.none` (`smithy config set --repo ci.none true`): the receipt then makes the PR green. Exit 2 or 3
      (bad target, no gh and no token, or signed out): "needs you". Never sleep-then-check turns.
    - **changes requested or review still required with no open thread, or blocked** (`needs-you`)
      → "needs you <url>: <why>" (a card: `state=blocked`).

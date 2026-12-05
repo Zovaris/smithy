@@ -55,7 +55,7 @@ This downloads the `smithy` binary, checks its checksum and build attestation, a
 skills into every agent it finds. No Node needed.
 
 - Binary only: `curl ... | sh -s -- --no-skills` (add the skills later with `smithy skills install`).
-- Pin a version: `curl ... | sh -s 0.28.0`.
+- Pin a version: `curl ... | sh -s 0.28.0` (v0.28 or later).
 - The binary lands in `~/.local/bin/smithy`. If that folder is not on PATH, the script prints the line to add.
 - Requires git. The attestation check needs [`gh`](https://cli.github.com); without `gh`, PRs fall
   back to `GH_TOKEN` or a compare URL.
@@ -120,10 +120,15 @@ Label an issue `auto` on GitHub or Linear, and smithy builds it unattended and r
 
 ![How autonomous mode works](docs/auto.svg)
 
+Autonomous mode and the repo watcher are off by default; you turn each on.
+
 ```bash
 smithy config set auto.sources github,linear
-smithy auto serve      # Esc/q stops it
-smithy stats           # queue, running agents, cost, settings
+smithy auto on         # builds labeled issues in the daemon; smithy auto off stops it
+smithy auto serve      # the same without the harness; Esc/q stops it
+smithy tend fix        # the daemon fixes batch PRs; smithy tend watch only shows them, smithy tend off stops it
+smithy status          # the daemon's services, one line each
+smithy stats           # the harness on /stats: agents, decisions, activity
 ```
 
 The spend is bounded by a daily cap and an hours window. Workers can run in a sandbox, and an
@@ -186,8 +191,8 @@ from your phone.
 | **Palette (`ctrl+k`)** | **Same session on the web** |
 | ![Command palette](docs/demo/modal-steel-palette.png) | ![Web view](docs/demo/web-session-1440.png) |
 
-The web does everything the TUI does: sessions, a board of your task files, agents with cost and
-speed charts, bench, decisions and every setting. `smithy web open` opens it; install it as an
+The web has the same pages as the TUI: Sessions, Decisions, Board, Plans, Stats, Usage, Bench,
+Automations, Memory and Settings. `smithy web open` opens it; install it as an
 app from Chrome, or with Add to Home Screen on iOS.
 
 | Board | Agents | New session |

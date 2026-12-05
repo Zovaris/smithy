@@ -105,10 +105,28 @@ type Project struct {
 	Name string `json:"name"`
 }
 
-// ProjectList is GET /v1/projects: this daemon's projects in the order added, and the default.
+// ProjectList is GET /v1/projects: this daemon's saved (pinned) projects in the order added, the
+// default, and Known: every project it knows (saved ones, folders local clients opened, the
+// folders of its sessions), last active first. Hidden is the folders removed from that list.
 type ProjectList struct {
 	Projects []Project `json:"projects"`
 	Default  string    `json:"default,omitempty"`
+	Known    []Known   `json:"known,omitempty"`
+	Hidden   []string  `json:"hidden,omitempty"`
+}
+
+// Known is one project the daemon knows: a folder, resolved to its git root. A folder that is no
+// git repo but holds repos one level down is a parent: Repos lists them, and the known projects
+// inside it name it as their Parent. Sessions counts its sessions (a parent's include its repos').
+type Known struct {
+	Dir      string    `json:"dir"`
+	Name     string    `json:"name"`
+	Sessions int       `json:"sessions"`
+	Last     time.Time `json:"last,omitzero"`
+	Saved    bool      `json:"saved,omitempty"`
+	Git      bool      `json:"git,omitempty"`
+	Parent   string    `json:"parent,omitempty"`
+	Repos    []string  `json:"repos,omitempty"`
 }
 
 // PromptState says which file the system prompt's base text comes from: the user file at Path
@@ -267,13 +285,16 @@ type TaskBoard struct {
 	Lists    []TaskList `json:"lists"`
 }
 
-// TaskCard is one task file.
+// TaskCard is one task file. PRURL is PR when it is a web link; Blocked is a todo task still
+// waiting on a blocker that is not done or dropped.
 type TaskCard struct {
 	File     string   `json:"file"`
 	NN       string   `json:"nn"`
 	Title    string   `json:"title"`
 	Status   string   `json:"status"`
 	PR       string   `json:"pr,omitempty"`
+	PRURL    string   `json:"pr_url,omitempty"`
+	Blocked  bool     `json:"blocked,omitempty"`
 	Blockers []string `json:"blockers"`
 }
 
@@ -282,6 +303,44 @@ type TaskList struct {
 	Dir   string     `json:"dir"`
 	Name  string     `json:"name"`
 	Tasks []TaskCard `json:"tasks"`
+}
+
+// PlanList is GET /v1/plans: every plan in the plans folder (Home, <home>/<repo>/<plan>), the
+// most recently changed first.
+type PlanList struct {
+	Home  string     `json:"home"`
+	Plans []PlanInfo `json:"plans"`
+}
+
+// PlanInfo is one plan: its repo and name, its spec's title, when a file in it last changed, and
+// its tasks per status; Blocked counts the todo tasks still waiting on a blocker.
+type PlanInfo struct {
+	Repo    string         `json:"repo"`
+	Name    string         `json:"name"`
+	Title   string         `json:"title"`
+	Updated time.Time      `json:"updated"`
+	Total   int            `json:"total"`
+	Counts  map[string]int `json:"counts"`
+	Blocked int            `json:"blocked"`
+}
+
+// Plan is GET /v1/plans/{repo}/{plan}: the plan, its spec.md ("" when it has none) and its tasks
+// in NN order.
+type Plan struct {
+	Info  PlanInfo   `json:"info"`
+	Spec  string     `json:"spec"`
+	Tasks []TaskCard `json:"tasks"`
+}
+
+// PlanFile is GET /v1/plans/{repo}/{plan}/{file}: the text of the plan's spec.md or one task file,
+// and the same text split into its "# " title, the `Key: value` header lines under it (Status,
+// Blocked by, PR…) and the body after them, so clients show the header as a block of its own.
+type PlanFile struct {
+	Name   string      `json:"name"`
+	Text   string      `json:"text"`
+	Title  string      `json:"title"`
+	Fields [][2]string `json:"fields"`
+	Body   string      `json:"body"`
 }
 
 // TendList is GET /v1/tend.

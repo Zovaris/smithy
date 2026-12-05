@@ -1,13 +1,16 @@
 package gitx
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/Zovaris/smithy/internal/ghx"
 )
@@ -20,7 +23,10 @@ const prUsage = `Pull requests that follow the repo's PR template.
                                             exit 3 when origin is not a GitHub remote (no PR opened,
                                             branch not pushed)
   smithy pr merge <pr> [--rebase|--merge|--squash]
-                                            merge a PR (default --merge) with gh or the GitHub API
+                                            merge a PR (default --merge) with gh or the GitHub API;
+                                            refused (exit 1) unless its checks are green as smithy
+                                            verify reads them: no checks, only skipped ones, a missing
+                                            required check or a push under 90s old is not green
 With a template, the body must keep every heading of the template (fill them, write "N/A" when
 one doesn't apply). The title follows the commit style (smithy commit check).`
 
@@ -156,9 +162,7 @@ func PRMain(args []string) int {
 	}
 	// GitHub's "Create a pull request for ..." hint is dropped (the PR URL printed below is the one
 	// to use); every other line of the push's output is kept.
-	push := exec.Command("git", "push", "-q", "-u", "origin", branch)
-	push.Stdin = os.Stdin
-	out, err := push.CombinedOutput()
+	out, err := gitPush(branch)
 	os.Stderr.WriteString(withoutPRHint(string(out)))
 	if err != nil {
 		return code(err)
@@ -200,11 +204,38 @@ func prMerge(args []string) int {
 		die(p, use)
 		return 2
 	}
+	if why := mergeBlock(ref); why != "" {
+		return die(p, "not merging %s: %s", ref, why)
+	}
 	if err := ghx.PRMerge(ref, method); err != nil {
 		return die(p, "%s", err)
 	}
 	fmt.Println("merged " + ref)
 	return 0
+}
+
+// mergeBlock says why a PR must not merge yet ("" when its checks are green): the same rule as
+// smithy verify, so no checks, only skipped ones, a required check missing or a push younger
+// than Grace is never green.
+func mergeBlock(ref string) string {
+	var v prView
+	if err := ghx.PRView(ref, &v); err != nil {
+		return err.Error()
+	}
+	if jqText(v.State) != "OPEN" {
+		return "it is " + strings.ToLower(jqText(v.State))
+	}
+	head := jqText(v.HeadRefOid)
+	repo := PRRepo(jqText(v.URL))
+	cwd, _ := os.Getwd()
+	ci := WithNoCI(InGrace(Evaluate(v.StatusCheckRollup, Required(repo, v.BaseRefName)), PushedAt(cwd, v.HeadRefName, head), time.Now()), cwd, head)
+	switch {
+	case ci.State == "red":
+		return "checks red: " + strings.Join(ci.Failed, ",")
+	case !ci.Green():
+		return "pending: " + ci.Why
+	}
+	return ""
 }
 
 // withoutPRHint drops the remote's "Create a pull request" hint block from git push output.
@@ -230,4 +261,24 @@ func withoutPRHint(out string) string {
 		keep = append(keep, l)
 	}
 	return strings.Join(keep, "")
+}
+
+// PushTimeout caps the push smithy pr create runs; a var so tests can shorten it.
+var PushTimeout = 10 * time.Minute
+
+// gitPush pushes branch to origin with its upstream set. It stops at PushTimeout or on Ctrl+C,
+// killing git, so a hung remote never holds the command.
+func gitPush(branch string) ([]byte, error) {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, PushTimeout)
+	defer cancel()
+	push := exec.CommandContext(ctx, "git", "push", "-q", "-u", "origin", branch) // #nosec G204 -- fixed git push; branch is the current branch name
+	push.Stdin = os.Stdin
+	push.WaitDelay = time.Second
+	out, err := push.CombinedOutput()
+	if ctx.Err() != nil {
+		return out, fmt.Errorf("git push stopped: %w", ctx.Err())
+	}
+	return out, err
 }

@@ -33,20 +33,33 @@ var roots = []struct{ pkg, name string }{
 	{"internal/live", "UnsubscribeParams"},
 	{"internal/api", "ProjectList"},
 	{"internal/api", "State"},
+	{"internal/api", "Services"},
 	{"internal/api", "SessionList"},
 	{"internal/api", "TaskBoard"},
+	{"internal/api", "PlanList"},
+	{"internal/api", "Plan"},
+	{"internal/api", "PlanFile"},
 	{"internal/api", "Setup"},
 	{"internal/api", "Job"},
 	{"internal/api", "JobOutput"},
 	{"internal/api", "BtwAnswer"},
 	{"internal/api", "BtwTurn"},
+	{"internal/api", "PRView"},
+	{"internal/api", "PRDiffPage"},
+	{"internal/api", "PRList"},
+	{"internal/api", "CommitLog"},
+	{"internal/api", "CommitRefs"},
+	{"internal/api", "CommitDetail"},
+	{"internal/api", "FileSearch"},
+	{"internal/stats", "Report"},
 }
 
 // methods is the live method table: package and variable name.
 var methods = struct{ pkg, name string }{"internal/live", "Methods"}
 
 // rename gives a type a different TypeScript name (to avoid shadowing a global).
-var rename = map[string]string{"internal/live.Error": "LiveError", "internal/live.Msg": "LiveMsg"}
+var rename = map[string]string{"internal/live.Error": "LiveError", "internal/live.Msg": "LiveMsg",
+	"internal/stats.Report": "StatsReport", "internal/stats.View": "StatsView", "internal/stats.Row": "StatsRow"}
 
 // external types with a fixed TypeScript shape.
 var external = map[string]string{

@@ -71,6 +71,8 @@ type Server struct {
 	Version string
 	// Ready, when set, replaces agent detection (tests).
 	Ready func() []agents.Ready
+	// StatsDemo serves GET /v1/stats from the demo world (smithy daemon --demo).
+	StatsDemo bool
 	// Doctor, when set, replaces running `smithy doctor` (tests).
 	Doctor func(context.Context) []string
 	// Models, when set, replaces model discovery (tests).
@@ -90,6 +92,7 @@ type Server struct {
 	ServersFile string
 
 	mu         sync.Mutex
+	folders    map[string]bool // folders local TUIs registered (POST /v1/folders), under mu
 	decisions  map[string]*Decision
 	routed     map[string]bool
 	intakes    map[string]*intakePlan
@@ -332,6 +335,9 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/sessions/{id}/compact", sv.compactSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/btw", sv.btw)
 	mux.HandleFunc("GET /v1/sessions/{id}/context", sv.getSessionContext)
+	sv.filesRoutes(mux)
+	sv.prRoutes(mux)
+	sv.commitRoutes(mux)
 	mux.HandleFunc("PUT /v1/sessions/{id}/model", sv.setSessionModel)
 	mux.HandleFunc("GET /v1/sessions/{id}/links", sv.getLinks)
 	mux.HandleFunc("POST /v1/sessions/{id}/links", sv.addLink)
@@ -370,7 +376,11 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/usage", sv.tokenUsage)
 	mux.HandleFunc("GET /v1/usage/life", sv.lifeUsage)
 	mux.HandleFunc("GET /v1/usage/budget", sv.budget)
+	mux.HandleFunc("GET /v1/stats", sv.forgeStats)
 	mux.HandleFunc("GET /v1/tend", sv.tendView)
+	mux.HandleFunc("PUT /v1/tend", sv.putTend)
+	mux.HandleFunc("GET /v1/services", sv.getServices)
+	mux.HandleFunc("PUT /v1/auto", sv.putAuto)
 	mux.HandleFunc("GET /v1/workflows", sv.listWorkflows)
 	mux.HandleFunc("GET /v1/workflows/{name}", sv.getWorkflow)
 	mux.HandleFunc("PUT /v1/workflows/{name}", sv.saveWorkflow)
@@ -390,6 +400,9 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/bench/run", sv.benchStart)
 	mux.HandleFunc("GET /v1/bench/status", sv.benchStatus)
 	mux.HandleFunc("GET /v1/tasks", sv.listTasks)
+	mux.HandleFunc("GET /v1/plans", sv.listPlans)
+	mux.HandleFunc("GET /v1/plans/{repo}/{plan}", sv.getPlan)
+	mux.HandleFunc("GET /v1/plans/{repo}/{plan}/{file}", sv.getPlanFile)
 	mux.HandleFunc("GET /v1/memory", sv.listMemory)
 	mux.HandleFunc("POST /v1/memory", sv.addMemory)
 	mux.HandleFunc("GET /v1/memory/export", sv.exportMemory)

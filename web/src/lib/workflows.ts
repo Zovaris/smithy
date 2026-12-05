@@ -1,5 +1,6 @@
 // Workflows (`smithy workflow`): listed, run, turned on or off, validated, edited and their runs
 // read through the daemon.
+import { scoped } from "./scope";
 import { api } from "./auth";
 
 export type Cond = { value?: string; step?: string; exit?: number; match?: string; equals?: string; path?: string; op?: string; to?: string };
@@ -96,7 +97,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 const json = (method: string, body: string): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body });
 const at = (name: string) => "/v1/workflows/" + encodeURIComponent(name);
 
-export const loadWorkflows = () => call<WorkflowList>("/v1/workflows");
+export const loadWorkflows = (all?: boolean) => call<WorkflowList>(scoped("/v1/workflows", all));
 export const loadWorkflow = (name: string) => call<WorkflowDetail>(at(name));
 export const runWorkflow = (name: string, inputs: Record<string, string> = {}) => call<{ status: string }>(at(name) + "/run", json("POST", JSON.stringify({ inputs })));
 const sat = (name: string) => "/v1/schedules/" + encodeURIComponent(name);
@@ -177,7 +178,7 @@ export type CronList = { cron: TaskInfo[]; templates: Template[]; running: strin
 export type TaskBody = { name: string; dir?: string; cron?: string; github?: { event: string; repo: string }; task: Task };
 
 const tat = (name: string) => "/v1/cron/" + encodeURIComponent(name);
-export const loadCron = () => call<CronList>("/v1/cron");
+export const loadCron = (all?: boolean) => call<CronList>(scoped("/v1/cron", all));
 export const saveTask = (t: TaskBody) => call<Schedule>(tat(t.name), json("PUT", JSON.stringify(t)));
 export const runTask = (name: string) => call<{ status: string }>(tat(name) + "/run", json("POST", "{}"));
 export type RunRequest = { workflow?: string; prompt?: string; save?: string; dir?: string; inputs?: Record<string, string> };

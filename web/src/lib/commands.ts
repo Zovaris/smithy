@@ -40,11 +40,18 @@ const HINTS: Record<string, string> = {
   keys: "API keys",
   key: "rm <service>",
   doctor: "smithy doctor",
+  plans: "specs and tasks",
+  stats: "the forge: agents, decisions, activity",
   usage: "tokens and cost",
   context: "context window and what fills it",
+  files: "session folder, read-only",
+  pr: "branch and PR, read-only",
+  commits: "git history, read-only",
+  projects: "switch, add or remove a project",
   prompt: "system prompt file",
   sidebar: "side panel: changes and links",
   links: "PRs and issues",
+  auto: "auto mode on or off",
   tend: "PRs kept green",
   channels: "chat channels, test-send",
   settings: "",
@@ -77,4 +84,17 @@ export function suggest(input: string, skills: string[], paths: Record<string, s
 export function action(input: string): string {
   const m = /^\/([\w-]+)\s*$/.exec(input.trim());
   return m && ACTIONS.some((a) => a.name === m[1]) ? m[1] : "";
+}
+
+// intent is what a composer line means: `!cmd` (`!&cmd` in the background), a smithy command, or a
+// message.
+export type Intent = { kind: "shell"; cmd: string; bg: boolean } | { kind: "action"; name: string; arg: string } | { kind: "send"; text: string };
+
+export function intent(input: string): Intent {
+  const t = input.trim();
+  const bg = t.startsWith("!&"), cmd = t.slice(bg ? 2 : 1).trim();
+  if (t[0] == "!" && cmd) return { kind: "shell", cmd, bg };
+  const m = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(t);
+  if (m && ACTIONS.some((a) => a.name === m[1])) return { kind: "action", name: m[1], arg: (m[2] ?? "").trim() };
+  return { kind: "send", text: t };
 }

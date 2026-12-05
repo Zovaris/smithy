@@ -24,6 +24,10 @@ smithy update --check    # print the current and latest version, change nothing
 checksum and attestation checks apply (`curl ... | sh -s -- --update` does the same). It refuses a
 binary that is not `~/.local/bin/smithy` (a dev build) unless you pass `--force`.
 
+Versions before v0.28 can't be installed or pinned: their releases have no archive, and both
+`install.sh` and `smithy update` refuse them with a message. To upgrade from before v0.28, stop at
+v0.28 first (`smithy update 0.28.0`), then update to the latest.
+
 [`install.sh`](../install.sh) downloads one archive for your platform from the GitHub release
 (`smithy-<os>-<arch>.tar.gz`, `smithy-windows-amd64.zip` on Windows) and unpacks smithy, its
 helpers and their licenses into `~/.local/share/smithy/versions/<version>/` (`$XDG_DATA_HOME`), then links `~/.local/bin/smithy`
@@ -38,7 +42,7 @@ another version they name `smithy update <version>`. It verifies two things befo
   `SMITHY_ALLOW_UNATTESTED=1`, which accepts the checksum alone.
 
 The archive also holds two optional helpers that land next to the binary: ripgrep (`rg`, for
-`smithy search --code`) and `smithy-md` (renders markdown in the TUI Plans reader). A missing
+`smithy search --code`) and `smithy-md` (renders markdown in the TUI Plans view). A missing
 helper is skipped with one line; smithy falls back (git ls-files, plain markdown). `SMITHY_RG` and `SMITHY_MD` point at another copy, or `off`.
 
 Each skill ships a small launcher that runs the binary and never downloads anything. If the

@@ -58,10 +58,20 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
   useEffect(() => setV(r.value), [r.value]);
   const c = controlFor(r);
   const { onSaved } = ctx;
-  const save = (x: string) => (x === "" && r.src === "user" ? unsetSetting(r.key) : setSetting(r.key, x)).then(() => onSaved("Saved " + titleOf(r)), (e) => onSaved("error: " + err(e)));
+  // save writes x; a pick shows it at once (was is what it showed before) and goes back to was,
+  // with the error, when the daemon refuses it or cannot be reached.
+  const save = (x: string, was?: string) =>
+    (x === "" && r.src === "user" ? unsetSetting(r.key) : setSetting(r.key, x)).then(() => onSaved("Saved " + titleOf(r)), (e) => {
+      if (was !== undefined) setV(was);
+      onSaved("error: " + err(e) + (was !== undefined ? "; " + titleOf(r) + " is back to " + (was || "its default") : ""));
+    });
   const reset = () => unsetSetting(r.key).then(() => onSaved(titleOf(r) + " is back to its default"), (e) => onSaved("error: " + err(e)));
   const id = rowId(r);
-  const pick = (x: string) => (setV(x), save(x));
+  const pick = (x: string) => {
+    const was = v;
+    setV(x);
+    void save(x, was);
+  };
   const agentOf = () => {
     const a = ctx.rows.find((x) => x.key === "session.agent")?.value || ctx.agents.find((x) => x.ready && x.kind === "cli")?.name;
     return ctx.agents.find((x) => x.name === a);

@@ -124,12 +124,47 @@ try {
     await page.locator(".btw").first().waitFor({ timeout: 10000 });
     await measure(page, `btw@${w}`);
     await page.reload({ waitUntil: "domcontentloaded" });
+    // The session tools: /files (and its folder search), /pr and /commits (and a commit opened from
+    // it), each a dialog over the session.
+    for (const [cmd, wait, name] of [["/files", ".fx-tree", "files"], ["/pr", ".pr-bar", "pr"], ["/commits", ".cm-row", "commits"]]) {
+      await page.locator("textarea").first().waitFor({ timeout: 20000 });
+      await page.locator("textarea").first().fill(cmd);
+      await page.locator("textarea").first().press("Enter");
+      await page.locator(wait).first().waitFor({ timeout: 10000 }).catch(() => failures.push(`${name}@${w}: never showed ${wait}`));
+      await measure(page, `${name}@${w}`);
+      if (name === "files") {
+        await page.keyboard.press("Control+Shift+F");
+        await page.locator(".fx-jump input").first().fill("smithy");
+        await measure(page, `files-search@${w}`);
+      }
+      if (name === "commits") {
+        await page.locator(".cm-row").first().dblclick();
+        await page.locator(".cm-msg").first().waitFor({ timeout: 10000 }).catch(() => failures.push(`commit@${w}: never showed .cm-msg`));
+        await measure(page, `commit@${w}`);
+      }
+      await page.reload({ waitUntil: "domcontentloaded" });
+    }
+    await page.reload({ waitUntil: "domcontentloaded" });
 
     for (const [hash, wait] of [["#/sessions", ".sess-page"], ["#/decisions", "main .page"], ["#/board", "main .page"], ["#/usage", "main .page"], ["#/bench", "main .page"],
-      ["#/automations/workflows", "main .page"], ["#/automations/cron", "main .page"], ["#/memory", "main .page"]]) {
+      ["#/automations/workflows", "main .page"], ["#/automations/cron", "main .page"], ["#/memory", "main .page"], ["#/projects", "main .page"]]) {
       await goto(hash, wait);
       await measure(page, `${hash.slice(2).replace("/", "-")}@${w}`);
     }
+    await goto("#/stats", "main .fg");
+    await measure(page, `stats@${w}`);
+    await page.getByRole("tab", { name: "Agents", exact: true }).click();
+    await page.locator(".fg-open").first().waitFor({ timeout: 10000 });
+    await measure(page, `stats-agents@${w}`);
+    // Plans: the list, a plan (tasks and spec) and a task file, from the demo daemon's plans.
+    await goto("#/plans", "main .pl-name");
+    await measure(page, `plans@${w}`);
+    await page.locator("main .pl-name").first().click();
+    await page.locator("main .pl-doc").first().waitFor({ timeout: 10000 });
+    await measure(page, `plan@${w}`);
+    await page.locator("main .pl-sec td a").first().click();
+    await page.locator("main .pl-file-page").first().waitFor({ timeout: 10000 });
+    await measure(page, `plan-file@${w}`);
     await goto("#/automations/workflows", "main .page");
     await page.getByRole("button", { name: "New automation" }).click();
     await page.getByRole("dialog").first().waitFor({ timeout: 10000 });

@@ -1,8 +1,10 @@
 // The smithy commands the composer and the palette run here, loaded on first use: the TUI's
 // /model, /effort, /goal, /btw, /theme, /mode, /ask, /answer, /serve, /set, /unset, /key rm, the panels (/help,
-// /log, /remote, /tend, /links, /sidebar, /context) and the ones that open Settings.
+// /log, /remote, /tend, /links, /sidebar, /context, /files, /pr, /commits) and the ones that open Settings.
+import { mention, openCommits, openFiles, openPR } from "../../lib/jump";
 import { addLink, removeKey, sampleAsk, setServe, setSessionGoal, setSessionModel, setSetting, unsetSetting } from "../../lib/actions";
 import { ACTIONS } from "../../lib/commands";
+import { setAuto } from "../../lib/services";
 import { nextDetail, type Detail } from "../../lib/detail";
 import type { Info } from "../../components/info";
 import { api } from "../../lib/auth";
@@ -129,12 +131,24 @@ export function run(a: string, arg: string, ctx: Ctx): void {
     if (!d || !arg) setNote(d ? "usage: /answer <text>" : "no open decision");
     else say(decide(d.id, arg), "answered: " + arg);
   } else if (a === "serve" && (arg === "on" || arg === "off")) say(setServe(arg === "on"), "serve " + arg);
+  else if (a === "auto" && (arg === "on" || arg === "off")) say(setAuto(arg === "on"), "auto " + arg);
+  else if (a === "auto") toSettings("serve");
   else if (a === "set" && arg.includes(" ")) {
     const [k, ...v] = arg.split(/\s+/);
     say(setSetting(k, v.join(" ")), "saved " + k);
   } else if (a === "unset" && arg) say(unsetSetting(arg), arg + " is back to its default");
   else if (a === "set" || a === "unset") toSettings("settings");
-  else if (a === "context") {
+  else if (a === "commits") {
+    if (s) openCommits(s.id);
+    else setNote("open a session first to see its history");
+  } else if (a === "files" || a === "pr") {
+    if (!s) setNote(a === "pr" ? "open a session first to see its branch and PR" : "open a session first to browse its files");
+    else if (a === "pr") openPR(s.id);
+    else {
+      const m = mention(" " + arg);
+      openFiles(s.id, m?.path ?? (arg || undefined), m?.line);
+    }
+  } else if (a === "context") {
     if (s) ctx.openContext();
     else setNote("open a session first to inspect its context");
   } else if (a === "usage") import("./usage").then((u) => u.loadUsage(s?.id)).then(setInfo, (e) => setNote("error: " + String((e as Error).message ?? e)));
@@ -146,7 +160,7 @@ export function run(a: string, arg: string, ctx: Ctx): void {
   else if (a === "agents") go({ name: "usage" });
   else if (a === "automations") go({ name: AUTOMATIONS });
   else if (a === "settings" || a === "config") go({ name: "setup" });
-  else if (a === "board" || a === "decisions" || a === "bench" || a === "memory") go({ name: a });
+  else if (a === "board" || a === "decisions" || a === "bench" || a === "memory" || a === "stats" || a === "plans" || a === "projects") go({ name: a });
   else if (a === "workflows" || a === "cron" || a === "run") location.hash = "#/automations/" + (a === "cron" ? a : "workflows");
   else if (a === "tasks") {
     const t = document.getElementById("tasks");

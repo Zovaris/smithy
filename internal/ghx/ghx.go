@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 )
 
@@ -24,7 +23,8 @@ func RepoRoot(dir string) string {
 
 // Run runs a command and returns trimmed stdout; the error carries stderr's first line.
 func Run(name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...)
+	cmd, cancel := command(name, args...)
+	defer cancel()
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

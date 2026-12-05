@@ -188,6 +188,9 @@ func Load(dir string) []Task {
 	return load(dir)
 }
 
+// Read reads every task in a dir, in NN order, without remembering the dir.
+func Read(dir string) []Task { return load(dir) }
+
 func load(dir string) []Task {
 	entries, _ := os.ReadDir(dir)
 	var out []Task
@@ -522,8 +525,11 @@ func remember(dir string) {
 	writeIndex(idx)
 }
 
-// Summary is "3/7 done, 1 doing, 2 ready".
+// Summary is "3/7 done, 1 doing, 2 ready", or "no tasks" for an empty list (never "0/0 done").
 func Summary(ts []Task) string {
+	if len(ts) == 0 {
+		return "no tasks"
+	}
 	n := func(st string) int {
 		c := 0
 		for _, t := range ts {

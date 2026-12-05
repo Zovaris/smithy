@@ -60,6 +60,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | Command | What it does |
 |---|---|
 | `/new` | start a new session; your next message opens it |
+| `/projects` | every project the daemon knows: switch (`enter`), add a folder, remove from the list (`x`) |
 | `/sessions`, `/agents` | agents and sessions: open, stop, see what waits on you (in the web, `/agents` opens the Usage page) |
 | `/agent [name]` | the agent new sessions start with |
 | `/model [name]` | the model of the open session, else new sessions |
@@ -85,6 +86,11 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/usage` | tokens in, out and cached, and cost: this session, today, 7 days, all time, per agent and model |
 | `/channels [test]` | chat connectors' notifications and chat channels; `test` sends to each |
 | `/memory` | what agents remember about you and this project: search (`/`), edit (`e`), forget (`x`), and approve (`a`) or reject (`r`) the user memories agents propose ([autonomous.md](autonomous.md#memory)) |
+| `/stats` | the forge at a glance: Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System, History (`smithy stats` opens it) |
+| `/plans` | every plan's spec and tasks, their status and PRs; open a task file (read-only) |
+| `/files [path:line]` | the open session's folder, read-only: tree, tabs, ctrl+p jump, ctrl+f search, marks and diffs |
+| `/pr` | the open session's branch and PR, read-only: every file's diff, review threads, commits and checks |
+| `/commits` | the open session's git history, read-only: graph, refs, author and age, a page at a time; `b` picks a branch or tag, `f` filters by path, `/` by message text; `enter` opens a commit (message, files, diff with the `/pr` keys), `p` goes to its PR, `o` opens a line in `/files`. Clicks and the wheel work in the list |
 | `/board [task dir]` | task files by status: move with left/right, open a file or its PR |
 | `/sidebar` | show or hide the right sidebar |
 | `/links`, `/links add <url\|TK-123\|#12>`, `/links rm <n\|url>` | this session's links, live: PRs (state, CI, review), issues (status, assignee) and any URL. A PR or issue URL the agent or you mention, the branch's PR and a Linear id in the branch link themselves. In the modal `enter` opens, `c` copies, `x` removes; in the sidebar a click opens and `×` removes. A PR going red, green, merged or closed posts one line |
@@ -93,14 +99,37 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/run <workflow\|template> [input=value]…`, `/run "<prompt>" [--save <name>]` | run something now: a workflow, a template's prompt, or a prompt (a new session; `--save` keeps it as a workflow) |
 | `/setup` | every agent, ready or missing, with its fix |
 | `/help` | keys and commands |
-| `/decisions`, `/bench` | web only: open that page of the web UI |
+| `/decisions` | what waits on you: answer each question and approval in turn |
+| `/bench` | opens the Bench page of the web UI |
 | `/detach` | quit and leave the daemon running |
 | `/quit` | leave; a background daemon keeps running |
 
 ## Projects
 
-A session runs in one project folder. `tab` lists the sessions of this folder; `a` shows every
-project. A new session asks which project it works in.
+The project is the folder smithy was opened in, resolved to its git root. The status bar names it
+(the web sidebar too, under New session). Home, `/new` and `tab` list its sessions; the other
+projects' are folded (`a` in `tab`, or `a` then enter on home, shows every project). A folder with
+no sessions yet works as is: the home says so and lists recent sessions elsewhere.
+
+Every view says its scope in its header:
+
+- **This project, `A` for all projects:** Sessions, Board, Plans, Stats, Decisions (this project's
+  first), Memory and Automations. The web has the same switch in each page's header; one choice
+  holds for every view. Workflows and cron entries with no folder count in every project.
+- **Always this project:** `/files`, `/pr` and `/commits`.
+- **Every project, `A` narrows to this one:** Usage. Bench runs belong to no project.
+- **Settings:** the user and project tabs, as before.
+
+`/projects` (the Projects page on the web, `#/projects`) lists every project the daemon knows: the
+pinned ones (added with a folder browser), folders a TUI on this machine opened, and the folders of
+sessions, with session counts and last activity. `enter` switches to one (new chats start there;
+`/files`, `/pr` and `/commits` follow), `x` removes one from the list (files are never touched;
+opening or adding it again brings it back). Opening a session from another project switches too.
+
+A folder that is no git repo but holds repos one level down (say `~/Codes`) is a parent project:
+its repos are listed under it, its sessions include theirs, `/files` shows the whole folder, and
+`/pr` and `/commits` first ask which repo (with its branch and changes). Without `.git`, `/files`
+shows no marks and `/pr` and `/commits` say the folder is not a git repository.
 
 ## Settings
 
@@ -125,10 +154,11 @@ The web does what the TUI does:
   under `/`; `ctrl+k` opens the palette. Shell commands and questions render as in the TUI.
 - The pages, grouped as in the TUI ([GLOSSARY.md](GLOSSARY.md)), each a jump with ⌥⇧ and its number:
   Work: **Sessions** (`1`), **Decisions** (`2`), **Board** (`3`: local task files by status; moving
-  a card updates the file); Watch: **Usage** (`4`: agents not set up with the command that sets
-  each up, cost, tokens, tok/s and runs per hour as text charts, sessions), **Bench** (`5`: runs,
-  comparisons, start a run); Automate: **Automations** (`6`: Workflows and Cron for now,
-  [workflows.md](workflows.md)), **Memory** (`7`); Configure: **Settings** (`8`, with the build
+  a card updates the file), **Plans** (`4`: each plan's spec and tasks, read-only); Watch:
+  **Stats** (`5`: the forge at a glance), **Usage** (`6`: agents not set up with the command that
+  sets each up, cost, tokens, tok/s and runs per hour as text charts, sessions), **Bench** (`7`:
+  runs, comparisons, start a run); Automate: **Automations** (`8`: Workflows and Cron for now,
+  [workflows.md](workflows.md)), **Memory** (`9`); Configure: **Settings** (`0`, with the build
   version). On a phone the first four and More sit in a bottom tab bar.
 - The session side panel (only beside a session) shows the session's linked PRs and issues, live; the Usage page has a
   Work section with them. The composer takes `/goal`, `/usage`, `/effort` (also before a session)

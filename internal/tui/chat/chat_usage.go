@@ -58,10 +58,16 @@ func (m chatView) openUsage() (tea.Model, tea.Cmd) {
 	if m.current == "" {
 		m.pal.sel = 1
 	}
-	id := m.current
+	id, proj := m.current, ""
+	if m.usageProj {
+		proj = m.projDir
+	}
 	return m, tea.Batch(m.loadLife(), m.loadBudget(), func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
+		if proj != "" {
+			ctx = apiInProject(ctx, proj)
+		}
 		r, err := a.Usage(ctx, id)
 		if err != nil {
 			return sessionErrMsg{what: "/usage", err: err}
@@ -118,7 +124,7 @@ func (m chatView) usageBox(screen []string, w, h int) []string {
 	if t.Plain || !t.G.Unicode {
 		top = row("")
 	}
-	title := "  " + t.Fg(t.Strong).Bold(true).Render("Usage") + t.Fg(t.Muted).Render("   tokens and spend from the events log")
+	title := "  " + t.Fg(t.Strong).Bold(true).Render("Usage") + t.Fg(t.Muted).Render("   tokens and spend from the events log · "+m.usageTag())
 	out := []string{top, fill(on(t.Focus), bw, spread(title, t.Fg(t.Dim).Render("esc")+"  ", bw)), row("")}
 	chips := "  "
 	for i, p := range usagePeriods {

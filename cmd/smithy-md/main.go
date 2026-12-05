@@ -4,12 +4,14 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 
 	"charm.land/glamour/v2"
+	"charm.land/glamour/v2/ansi"
 )
 
 const maxInput = 8 << 20
@@ -23,8 +25,19 @@ func run(args []string, in io.Reader, out, errw io.Writer) int {
 	fs.SetOutput(errw)
 	style := fs.String("style", "dark", "dark, light or ascii")
 	width := fs.Int("width", 80, "word wrap column")
+	code := fs.String("code", "", "highlight stdin as source file NAME: JSON lines of classed spans")
+	theme := fs.String("theme", "", `harness palette as JSON ({"dark":true,"accent":"#F2762E",...}); recolours the dark or light style`)
+	batch := fs.Bool("batch", false, "stdin is a JSON array of markdown documents; stdout is a JSON array of their renders")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if *code != "" {
+		src, err := io.ReadAll(io.LimitReader(in, maxInput+1))
+		if err != nil || len(src) > maxInput {
+			fmt.Fprintln(errw, "smithy-md: can't read stdin (or it is over 8 MB)")
+			return 1
+		}
+		return runCode(*code, src, out, errw)
 	}
 	switch *style {
 	case "dark", "light", "ascii":
@@ -36,15 +49,43 @@ func run(args []string, in io.Reader, out, errw io.Writer) int {
 		fmt.Fprintln(errw, "smithy-md: --width must be positive")
 		return 2
 	}
+	var sc ansi.StyleConfig
+	if *theme != "" {
+		var err error
+		if sc, err = themed(*theme); err != nil {
+			fmt.Fprintln(errw, "smithy-md: bad --theme:", err)
+			return 2
+		}
+	}
 	src, err := io.ReadAll(io.LimitReader(in, maxInput+1))
 	if err != nil || len(src) > maxInput {
 		fmt.Fprintln(errw, "smithy-md: can't read stdin (or it is over 8 MB)")
 		return 1
 	}
-	r, err := glamour.NewTermRenderer(glamour.WithStandardStyle(*style), glamour.WithWordWrap(*width))
+	opts := []glamour.TermRendererOption{glamour.WithStandardStyle(*style), glamour.WithWordWrap(*width)}
+	if *theme != "" && *style != "ascii" {
+		opts = append(opts, glamour.WithStyles(sc), glamour.WithChromaFormatter("terminal16m"))
+	}
+	r, err := glamour.NewTermRenderer(opts...)
 	if err != nil {
 		fmt.Fprintln(errw, "smithy-md:", err)
 		return 1
+	}
+	if *batch {
+		var docs []string
+		if err := json.Unmarshal(src, &docs); err != nil {
+			fmt.Fprintln(errw, "smithy-md: --batch wants a JSON array of strings:", err)
+			return 1
+		}
+		outs := make([]string, len(docs))
+		for i, d := range docs {
+			if outs[i], err = r.Render(d); err != nil {
+				fmt.Fprintln(errw, "smithy-md:", err)
+				return 1
+			}
+		}
+		_ = json.NewEncoder(out).Encode(outs)
+		return 0
 	}
 	s, err := r.Render(string(src))
 	if err != nil {

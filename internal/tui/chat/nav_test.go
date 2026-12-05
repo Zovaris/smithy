@@ -15,7 +15,7 @@ func TestNavMatchesTheWeb(t *testing.T) {
 		}
 		got = append(got, g.label+": "+strings.Join(l, ", "))
 	}
-	want := []string{"Work: Sessions, Decisions, Board", "Watch: Usage, Bench", "Automate: Automations, Memory", "Configure: Settings"}
+	want := []string{"Work: Sessions, Decisions, Board, Plans", "Watch: Stats, Usage, Bench", "Automate: Automations, Memory", "Configure: Settings"}
 	if strings.Join(got, "; ") != strings.Join(want, "; ") {
 		t.Fatalf("nav = %q, want %q", got, want)
 	}

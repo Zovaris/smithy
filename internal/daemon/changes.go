@@ -20,15 +20,25 @@ const mineMax = 20
 // Changes keeps each session's git and PR state current for the sidebar. Git is read when a
 // session is kicked and on each tick while it is working; gh at most every GHEvery per folder and branch, or after a turn once GHGap has passed.
 type Changes struct {
-	Git     func(dir string) (branch string, added, removed, files int, ok bool)
-	PRs     func(dir, branch string) (pr *ChangePR, mine []ChangePR, err error)
+	Git func(dir string) (branch string, added, removed, files int, ok bool)
+	PRs func(dir, branch string) (pr *ChangePR, mine []ChangePR, err error)
+	// Review reads the branch's PR (any state) for the PR viewer; known is its URL when PRs
+	// found it. It shares GHEvery and GHGap.
+	Review func(dir, branch, known string) (*PRInfo, error)
+	// List reads the folder's repo's open and recently merged PRs for the /pr picker.
+	List    func(dir string) ([]PRSummary, error)
 	GHEvery time.Duration
 	GHGap   time.Duration
-	Now     func() time.Time
+	// ReviewWait is how long the PR viewer waits on Review before it shows the branch without
+	// the PR (0: reviewWait); the read goes on and the next look shows it.
+	ReviewWait time.Duration
+	Now        func() time.Time
 
 	run     sync.Mutex
 	mu      sync.Mutex
 	gh      map[string]ghPRs
+	reviews map[string]prCache
+	asking  map[string]bool
 	pending map[string]bool
 	wake    chan struct{}
 }
@@ -42,7 +52,7 @@ type ghPRs struct {
 
 // NewChanges reads git and gh in the session's folder.
 func NewChanges() *Changes {
-	return &Changes{Git: gitChanges, PRs: ghChanges, GHEvery: 2 * time.Minute, GHGap: 10 * time.Second}
+	return &Changes{Git: gitChanges, PRs: ghChanges, Review: ghReview, GHEvery: 2 * time.Minute, GHGap: 10 * time.Second}
 }
 
 func (c *Changes) now() time.Time {

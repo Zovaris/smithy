@@ -29,6 +29,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `warden.max` / `warden.mode` | `5` / `smelt normal` | Parallel workers; the speed of the one check wave warden runs on the whole batch (`smelt fast`, `smelt normal`, `smelt full`) or `plain`. Workers always build at `fast`. |
 | `tend.watch` / `tend.label` | `prs` / `agent` | What `/tend watch` follows (comma list of `prs`, `issues`, `actions`, `base`, `alerts`, or `all`); the issue label it may queue. |
 | `tend.daemon` | `fix` | How the daemon tends warden batch and chat-session PRs: `off`, `watch` (state only) or `fix` (one tend session, auto profile, for red CI, a conflict or review threads; never merges). User settings only; `auto.paused` holds `fix` to `watch`. |
+| `tend.offered` | `false` | `true` once the one-time offer to set `tend.daemon` to `fix` (shown when a session first opens a PR while tend is off) was answered, yes or no; it is never asked again. |
 | `stack.<key>` | unset | A command `smithy stack` can't detect (`stack.test`, `stack.single`, `stack.lint`, `stack.dev`…), set with `--repo`. Read from the default branch's committed config or the main checkout's local file, never a branch's own edit. |
 | `decide.url` / `decide.model` | unset (off) | Optional decision model for `smithy decide`, on once both are set. `decide.url` and every `*.key_env` are read from your user settings only (a repo's are ignored with a warning), like `provider.*`, so a repo can't send a key elsewhere. A URL ending in `/scores` uses Respan's behavior format; anything else System One (Jev, Kev local, Clef, span-02). `decide.key_env` names the env var with the key (never the key), `decide.timeout` is in ms (3000). Three failed calls in a row set `decide.enabled` false; set it `true` to turn it back on. |
 | `auto.sources` | `github` | Comma list of issue sources `smithy auto` polls: `github`, `linear`, `board` (the built-in tracker). |
@@ -40,13 +41,16 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `auto.hours` | unset (always) | Launch window `HH:MM-HH:MM` in local time (`22:00-07:00` wraps midnight). |
 | `auto.every` | `60` | Seconds between polls of each source. |
 | `auto.retry_stronger` | `true` | `smithy auto report <ref> blocked` on a launched issue puts it back at the head of the queue once, on the next model tier (cheap → mid → strong; unlabeled → strong), instead of reporting it blocked; the retry is a `retry_stronger` event. A second failure, or one already on strong, is reported blocked. |
-| `auto.paused` | `false` | `true` holds `smithy auto take`: nothing launches until it is `false` again (`p` in `smithy stats`). |
+| `auto.paused` | `false` | `true` holds `smithy auto take`: nothing launches until it is `false` again. |
 | `daemon.port` | `7477` | Port of `smithy daemon`'s API. This listener binds `127.0.0.1` only; `daemon.listen` adds a second one on a Tailscale address. |
 | `daemon.idle_exit` | `30m` | How long the background daemon bare `smithy` starts stays up with no clients (TUI, web, attach) and no running work before it exits on its own. A duration like `30m` or `2h`; `0` or `off`: never. |
 | `daemon.listen` | empty | This machine's Tailscale `ip:port` (100.64.0.0/10 or fd7a:115c:a1e0::/48, e.g. `100.x.y.z:7478`) the daemon also listens on for other machines. The listener is plain HTTP, so any other address is refused: off a tailnet, leave it empty and put a TLS proxy such as `tailscale serve` in front of the loopback port. Every request there needs a paired device's token (`smithy pair`); the daemon token and the Tailscale login header are refused. Empty: loopback only. |
 | `webhooks.github_forward` | empty | Comma list of `owner/repo` the daemon receives GitHub webhooks for through `gh webhook forward` (needs `gh extension install cli/gh-webhook` and the `github_webhook` secret). See [Webhooks](#webhooks). |
 | `webhooks.github_events` | `pull_request,pull_request_review,check_suite,check_run,status,issues,issue_comment` | The GitHub events `webhooks.github_forward` asks for. |
 | `daemon.allow` | empty | Comma list of Tailscale logins allowed through `tailscale serve` (the `Tailscale-User-Login` header). Empty: only the local token (`~/.smithy/daemon.token`). |
+| `daemon.socket` | `false` | `true`: the background daemon also listens on the Unix socket `daemon.sock` in the smithy home (mode 0600, same token as the port) and the local TUI uses it, falling back to the port. Skipped on Windows. |
+| `files.show_sensitive` | `false` | `true`: the read-only file explorer (`/files`) shows the content and diff of sensitive files (`.env*`, `*.pem`, `*.key`, `id_*` ssh keys, credential files, and files the secret scanner flags); `false` lists them with a notice instead. |
+| `ci.none` | `false` | `true`: this repo has no CI, so `smithy verify`, `smithy wait` and `smithy pr merge` take a fresh passing local test receipt (`smithy receipt run`: clean tree, tests ran) on the PR's head commit as green instead of PR checks; without one the PR stays pending. `false`: PR checks only, and no checks is never green. |
 | `guard.enabled` | `true` | The dangerous-command guard: a shell command matching `guard.block` (or the built-in list) asks the user; nothing else asks. Read from your user config only. |
 | `guard.block` | empty | Regexes the guard also blocks, added to its defaults (`smithy guard list`): a JSON list or one per line. |
 | `guard.allow` | empty | Regexes that skip the guard; "always allow this pattern" adds to it. Read from your user config only. |
@@ -95,7 +99,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `ui.splash` | `true` | `false` skips the short dither-and-flame animation when `smithy` opens; it never plays without a terminal, color or motion, or under 80×24, and any key skips it. |
 | `ui.agent_tabs` | `false` | `true` shows the open sessions as tabs under the chat header; `false` puts an `agents N` chip in the header that opens the agents panel (`tab`, `/agents`). Shown as "Show agent tabs" in `/config`. |
 | `ui.theme` | `steel` | Color theme the TUI and web share: `steel`, `frost`, `plum`, `moss`, `dune`, `dusk` or `rose`. `/theme` in the TUI and the web palette set it. |
-| `ui.reduce_motion` | `false` | `true` draws every `smithy` and `smithy stats` frame still: no sparks, shimmer or sliding bars (like `--no-anim` or `SMITHY_REDUCE_MOTION`). |
+| `ui.reduce_motion` | `false` | `true` draws every `smithy` and `smithy stats` frame still: no sparks, shimmer or sliding bars (like `SMITHY_REDUCE_MOTION`). |
 | `git.branch` | `{type}/{key}-{slug}` | Branch names (`smithy names`); e.g. `agent/{key}-{slug}`. |
 | `git.worktree` | `{parent}/worktrees/{repo}-{branch}` | Where worktrees go. |
 | `watch.events` / `watch.every` / `watch.max` | `checks,merged,closed,conflict,review,comment,push,new,updated` / `30` / `50` | What wakes a waiting agent on `pr:` and list targets (`actions`, `base` and `alerts` always report), seconds between polls, minutes before a heartbeat. |
@@ -123,7 +127,10 @@ smithy reaches GitHub (open, merge, verify and watch PRs, read CI runs) in one o
 The token goes only in the `Authorization` header to `api.github.com`, or to `https://<GH_HOST>/api/v3`
 when `GH_HOST` names a GitHub Enterprise host; it is never printed, logged or written to receipts.
 `smithy pr merge <pr> [--rebase|--merge|--squash]` merges through whichever mode is active, so
-skills don't need to call `gh pr merge` themselves.
+skills don't need to call `gh pr merge` themselves. It refuses a PR whose checks aren't green:
+no checks yet, only skipped ones, a required check missing or a push under 90s old. The one
+exception is a repo with `ci.none` on: there a fresh passing test receipt for the PR's head
+commit counts as green, and without one the PR stays pending.
 
 ## Webhooks
 

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/Zovaris/smithy/internal/stats"
 	"io"
 	"net"
 	"net/http"
@@ -331,6 +333,9 @@ func (c *Client) call(ctx context.Context, method, path string, body, out any) e
 		if e.Error != "" {
 			return fmt.Errorf("daemon %s: %s", path, e.Error)
 		}
+		if res.StatusCode == http.StatusNotFound {
+			return fmt.Errorf("daemon %s: %w", path, ErrNotFound)
+		}
 		return fmt.Errorf("daemon %s: %s", path, res.Status)
 	}
 	if out == nil {
@@ -496,6 +501,12 @@ func (c *Client) AddProject(ctx context.Context, dir string, def bool) (ProjectL
 	return l, err
 }
 
+// RegisterFolder is POST /v1/folders: a client on the daemon's machine names the folder it runs
+// in, so the views can read it before a session starts. The daemon refuses remote clients.
+func (c *Client) RegisterFolder(ctx context.Context, dir string) error {
+	return c.call(ctx, "POST", "/v1/folders", map[string]string{"dir": dir}, nil)
+}
+
 // RemoveProject is DELETE /v1/projects.
 func (c *Client) RemoveProject(ctx context.Context, dir string) (ProjectList, error) {
 	var l ProjectList
@@ -506,7 +517,11 @@ func (c *Client) RemoveProject(ctx context.Context, dir string) (ProjectList, er
 // Tasks is GET /v1/tasks: the task lists of the project at dir ("" is the default project).
 func (c *Client) Tasks(ctx context.Context, dir string) (TaskBoard, error) {
 	var b TaskBoard
-	err := c.call(ctx, "GET", "/v1/tasks?project="+url.QueryEscape(dir), nil, &b)
+	p := "/v1/tasks?project=" + url.QueryEscape(dir)
+	if dir == AllProjects {
+		p = "/v1/tasks?all=1"
+	}
+	err := c.call(ctx, "GET", p, nil, &b)
 	return b, err
 }
 
@@ -601,7 +616,7 @@ func (c *Client) RemoveLink(ctx context.Context, id, ref string) (SessionLinks, 
 // Workflows is GET /v1/workflows.
 func (c *Client) Workflows(ctx context.Context) (WorkflowList, error) {
 	var l WorkflowList
-	err := c.call(ctx, "GET", "/v1/workflows", nil, &l)
+	err := c.call(ctx, "GET", scoped(ctx, "/v1/workflows"), nil, &l)
 	return l, err
 }
 
@@ -620,7 +635,7 @@ func (c *Client) RunWorkflow(ctx context.Context, name, via string, inputs map[s
 // Schedules is GET /v1/schedules.
 func (c *Client) Schedules(ctx context.Context) (ScheduleList, error) {
 	var l ScheduleList
-	err := c.call(ctx, "GET", "/v1/schedules", nil, &l)
+	err := c.call(ctx, "GET", scoped(ctx, "/v1/schedules"), nil, &l)
 	return l, err
 }
 
@@ -645,7 +660,7 @@ func (c *Client) SetSchedule(ctx context.Context, name string, on bool) (workflo
 // Scheduled is GET /v1/cron: the scheduled tasks and the template gallery.
 func (c *Client) Cron(ctx context.Context) (CronList, error) {
 	var l CronList
-	err := c.call(ctx, "GET", "/v1/cron", nil, &l)
+	err := c.call(ctx, "GET", scoped(ctx, "/v1/cron"), nil, &l)
 	return l, err
 }
 
@@ -750,10 +765,13 @@ func (c *Client) Tend(ctx context.Context) (TendList, error) {
 	return out, err
 }
 
+// ErrNotFound is a route the daemon does not have: an older daemon.
+var ErrNotFound = errors.New("404 Not Found")
+
 // Usage is GET /v1/usage: the token report for session ("" for none).
 func (c *Client) Usage(ctx context.Context, session string) (events.Report, error) {
 	var out events.Report
-	err := c.call(ctx, "GET", "/v1/usage?session="+url.QueryEscape(session), nil, &out)
+	err := c.call(ctx, "GET", scoped(ctx, "/v1/usage?session="+url.QueryEscape(session)), nil, &out)
 	return out, err
 }
 
@@ -761,6 +779,34 @@ func (c *Client) Usage(ctx context.Context, session string) (events.Report, erro
 func (c *Client) Budget(ctx context.Context) (events.Budget, error) {
 	var out events.Budget
 	err := c.call(ctx, "GET", "/v1/usage/budget", nil, &out)
+	return out, err
+}
+
+// Stats is GET /v1/stats: the forge's views (agents, incoming, decisions, activity…) as tables.
+func (c *Client) Stats(ctx context.Context) (stats.Report, error) {
+	var out stats.Report
+	err := c.call(ctx, "GET", scoped(ctx, "/v1/stats"), nil, &out)
+	return out, err
+}
+
+// Plans is GET /v1/plans: every plan in the plans folder, the most recently changed first.
+func (c *Client) Plans(ctx context.Context) (PlanList, error) {
+	var out PlanList
+	err := c.call(ctx, "GET", scoped(ctx, "/v1/plans"), nil, &out)
+	return out, err
+}
+
+// Plan is GET /v1/plans/{repo}/{plan}: one plan's spec and tasks.
+func (c *Client) Plan(ctx context.Context, repo, plan string) (Plan, error) {
+	var out Plan
+	err := c.call(ctx, "GET", "/v1/plans/"+url.PathEscape(repo)+"/"+url.PathEscape(plan), nil, &out)
+	return out, err
+}
+
+// PlanFile is GET /v1/plans/{repo}/{plan}/{file}: the text of a plan's spec.md or a task file.
+func (c *Client) PlanFile(ctx context.Context, repo, plan, file string) (PlanFile, error) {
+	var out PlanFile
+	err := c.call(ctx, "GET", "/v1/plans/"+url.PathEscape(repo)+"/"+url.PathEscape(plan)+"/"+url.PathEscape(file), nil, &out)
 	return out, err
 }
 

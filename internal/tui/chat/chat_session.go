@@ -120,6 +120,9 @@ func (m *chatView) open(id string) {
 		m.overlay, m.queue = overlayNone, queuePanel{}
 	}
 	m.current, m.msgs, m.offset, m.focus = id, m.convs[id], 0, -1
+	if s, ok := m.session(); ok && s.dir != "" && !m.hereDir(s.dir) {
+		m.switchProject(daemon.ProjectRoot(s.dir))
+	}
 	m.context = nil
 	if r, ok := m.contexts[id]; ok {
 		m.context = &r
@@ -178,6 +181,7 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 				for _, n := range linkChanges(s.links, l) {
 					m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " " + n})
 				}
+				m.maybeOfferTend(m.since(m.evAt) < offerFresh && gainedPR(s.links, l))
 				if s = m.sessionByID(id); s != nil {
 					s.links = &l
 				}
@@ -188,6 +192,9 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 		if json.Unmarshal(data, &c) == nil {
 			if s := m.sessionByID(id); s != nil {
 				s.changes = &c
+			}
+			if m.prv != nil && m.prv.session == id {
+				m.prv.stale = true
 			}
 		}
 	case daemon.KindSessionGoal:
@@ -455,7 +462,7 @@ func (m *chatView) touch(id string) {
 	m.list.drop()
 	at := m.evAt
 	if at.IsZero() {
-		at = time.Now()
+		at = m.clockNow()
 	}
 	if i := m.sessionAt(id); i >= 0 && at.After(m.sessions[i].active) {
 		m.sessions[i].active = at
@@ -467,7 +474,7 @@ func (m chatView) here(s chatSession) bool { return m.hereDir(s.dir) }
 
 // hereDir reports whether a session started in dir belongs to this chat's folder.
 func (m *chatView) hereDir(dir string) bool {
-	return dir == "" || daemon.InProject(dir, m.dir) || daemon.InProject(dir, m.root)
+	return dir == "" || daemon.InProject(dir, m.dir) || daemon.InProject(dir, m.root) || daemon.InProject(dir, m.projDir)
 }
 
 // staleAfter is how long a finished or failed session stays in the agents panel before it folds
@@ -794,7 +801,7 @@ func diffStat(patch string) string {
 }
 
 // status puts text on the status line and in the log.
-func (m *chatView) status(text string) { m.logNoise(noise{at: time.Now(), text: text}) }
+func (m *chatView) status(text string) { m.logNoise(noise{at: m.clockNow(), text: text}) }
 
 // logNoise keeps n for /log, once per text; the status line shows it unless it is quiet.
 func (m *chatView) logNoise(n noise) {

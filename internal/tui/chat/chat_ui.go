@@ -53,6 +53,11 @@ const (
 	overlayMemory    // /memory: memories and proposals
 	overlayContext   // /context: current prompt use and breakdown
 	overlayJobs      // /tasks: background tasks
+	overlayFiles     // /files: the session folder, read-only
+	overlayPR        // /pr: the session's branch and PR, read-only
+	overlayStats     // /stats: the forge's views
+	overlayPlans     // /plans: plans, their spec and tasks, read-only
+	overlayCommits   // /commits: the session repo's log, read-only
 )
 
 // chatTool is the data of a "tool" event: one tool call of a session's turn.
@@ -165,7 +170,7 @@ func (m *chatView) track(id, kind string) {
 	if i := m.sessionAt(id); i >= 0 {
 		s := &m.sessions[i]
 		if state == "running" && s.state != "running" {
-			s.turn = time.Now()
+			s.turn = m.clockNow()
 			delete(m.streamed, id)
 		}
 		if state == "done" && s.state == "running" && !s.turn.IsZero() && m.answered(id) {
@@ -173,7 +178,7 @@ func (m *chatView) track(id, kind string) {
 			if agent == "" && m.setupSt != nil {
 				agent, model = m.setupSt.Default.Agent, m.setupSt.Default.Model
 			}
-			foot := turnFooter(agent, model, time.Since(s.turn).Round(100*time.Millisecond), m.tokRate(id), " "+m.th.G.Dot+" ")
+			foot := turnFooter(agent, model, m.since(s.turn).Round(100*time.Millisecond), m.tokRate(id), " "+m.th.G.Dot+" ")
 			prev := m.convs[id]
 			if id == m.current {
 				prev = m.msgs
@@ -189,7 +194,7 @@ func (m *chatView) track(id, kind string) {
 		s.kind, s.state = kind, state
 		return
 	}
-	m.sessions = append(m.sessions, chatSession{id: id, kind: kind, state: state, since: time.Now(), turn: time.Now()})
+	m.sessions = append(m.sessions, chatSession{id: id, kind: kind, state: state, since: m.clockNow(), turn: m.clockNow()})
 	m.sidx.added(m.sessions)
 }
 
@@ -448,12 +453,30 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openScheduled()
 	case "run":
 		return m.runWorkflowCmd(arg)
-	case "serve", "set", "unset", "key", "keys", "doctor", "tend", "channels":
+	case "serve", "set", "unset", "key", "keys", "doctor", "tend", "auto", "channels":
 		return m.settingsCommand(name, arg)
 	case "usage":
 		return m.openUsage()
+	case "stats":
+		return m.openStats()
+	case "plans":
+		return m.openPlans()
 	case "memory":
 		return m.openMemory()
+	case "files":
+		return m.openFilesArg(arg)
+	case "pr":
+		if m.askRepo("pr " + arg) {
+			return m, nil
+		}
+		return m.openPRArg(arg)
+	case "commits":
+		if m.askRepo("commits") {
+			return m, nil
+		}
+		return m.openCommits()
+	case "projects":
+		return m.openProjects()
 	case "context":
 		return m.openContext()
 	case "config", "settings":
@@ -517,6 +540,14 @@ func (m chatView) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch {
+	case m.overlay == overlayPlans:
+		return m.plansClick(msg)
+	case m.overlay == overlayPR:
+		return m.prClick(msg)
+	case m.overlay == overlayFiles:
+		return m.filesClick(msg)
+	case m.overlay == overlayCommits:
+		return m.commitsClick(msg)
 	case m.overlay != overlayNone:
 		return m, nil
 	case msg.Y == head+m.rows() && m.refined() != "" && !m.working():
@@ -590,6 +621,9 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.setFocus(-1)
 		return m, nil
 	}
+	if n, cmd, ok := m.scopeKey(k); ok {
+		return n, cmd
+	}
 	switch m.overlay {
 	case overlaySetup, overlayPicker, overlaySkills, overlayWelcome:
 		return m.setupKey(msg)
@@ -601,12 +635,22 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.mcpKey(k)
 	case overlayQueue:
 		return m.queueKey(msg)
+	case overlayStats:
+		return m.statsKey(msg)
+	case overlayPlans:
+		return m.plansKey(msg)
 	case overlayJobs:
 		return m.jobsKey(msg)
 	case overlayUsage:
 		return m.usageKey(msg)
 	case overlayMemory:
 		return m.memoryKey(msg)
+	case overlayFiles:
+		return m.filesKey(msg)
+	case overlayPR:
+		return m.prKey(msg)
+	case overlayCommits:
+		return m.commitsKey(msg)
 	case overlayContext:
 		return m.contextKey(msg)
 	case overlayAgents:
@@ -1095,6 +1139,8 @@ func (m chatView) chipClick(x, y int) (tea.Model, tea.Cmd, bool) {
 		return m, nil, true
 	case y == 0 && hit(m.tendTag()):
 		return run("/tend")
+	case y == 0 && hit(m.autoTag()):
+		return run("/auto")
 	case y == 0 && len(m.pending) > 0 && hit("waiting on you"):
 		m.openAsk()
 		return m, nil, true

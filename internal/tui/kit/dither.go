@@ -45,25 +45,3 @@ func (t Theme) Shimmer(s string, pos float64) string {
 	}
 	return b.String()
 }
-
-// ditherBar is a w-cell progress bar: █ filled in base text, a three-cell ▓▒░ edge with the
-// ember at its front, ░ for the rest.
-func (t Theme) DitherBar(w int, frac float64) string {
-	n := int(Clamp01(frac)*float64(w) + 0.5)
-	sh := t.G.Shades
-	var b strings.Builder
-	for x := 0; x < w; x++ {
-		g, c := sh[0], t.Border
-		switch {
-		case x < n:
-			g, c = sh[3], t.Text
-		case n > 0 && x < n+3:
-			g, c = sh[2-(x-n)], t.Dim
-			if x == n {
-				c = t.Accent
-			}
-		}
-		b.WriteString(t.Fg(c).Render(g))
-	}
-	return b.String()
-}

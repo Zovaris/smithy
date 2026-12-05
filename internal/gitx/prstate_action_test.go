@@ -22,7 +22,8 @@ func TestActionFollowsTendOrder(t *testing.T) {
 		{PRState{State: "OPEN", Checks: "none", Mergeable: "UNKNOWN"}, "wait"},
 		{PRState{State: "OPEN", Checks: "green", Mergeable: "MERGEABLE", Review: "CHANGES_REQUESTED"}, "needs-you"},
 		{PRState{State: "OPEN", Checks: "green", Mergeable: "BLOCKED"}, "needs-you"},
-		{PRState{State: "OPEN", Checks: "none", Mergeable: "MERGEABLE", Review: "APPROVED"}, "done"},
+		{PRState{State: "OPEN", Checks: "none", Mergeable: "MERGEABLE", Review: "APPROVED"}, "wait"},
+		{PRState{State: "OPEN", Checks: "none", Mergeable: "MERGEABLE"}, "wait"},
 	}
 	for _, c := range cases {
 		if got := Action(c.s); got != c.want {

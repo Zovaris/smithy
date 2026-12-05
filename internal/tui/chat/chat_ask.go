@@ -47,6 +47,7 @@ func (m *chatView) openAsk() {
 		m.system("nothing waits on you")
 		return
 	}
+	m.sortPending()
 	m.card = askCard{id: m.pending[0].ID, picked: map[int]bool{}}
 	m.overlay = overlayAsk
 }
@@ -142,7 +143,7 @@ func (m chatView) askBox(screen []string, w, h int) []string {
 	rail := t.Fg(t.Warn).Render(m.railMark(true))
 	row := func(st lipgloss.Style, s string) string { return gut + fill(st, bw, rail+s) + gut }
 	title := t.Fg(t.Warn).Bold(true).Render("Questions")
-	count := t.Fg(t.Dim).Render(fmt.Sprintf("1 of %d  ", len(m.pending)))
+	count := t.Fg(t.Dim).Render(fmt.Sprintf("%s   1 of %d  ", m.askScope(), len(m.pending)))
 	rows := []string{row(bg, ""), row(bg, spread(" "+title, count, bw-1)), row(bg, "")}
 	for _, l := range strings.Split(ansi.Wrap(d.Question, max(bw-8, 10), ""), "\n") {
 		rows = append(rows, row(bg, " "+t.Fg(t.Strong).Bold(true).Render(l)))

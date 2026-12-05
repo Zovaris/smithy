@@ -10,7 +10,7 @@ import "@zovaris/sephiro/css/kbd.css";
 // The app CSS loads after Sephiro's so the shell's layout rules win at equal specificity.
 import "./theme/temper.css";
 import "./app.css";
-import { api, currentServer, initAuth } from "./lib/auth";
+import { api, currentServer, initAuth, UNREACHABLE } from "./lib/auth";
 import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Flame, I } from "./components/icons";
@@ -25,6 +25,8 @@ import { St } from "./components/ui";
 import { pref, setPref, sidebarMode, usePref } from "./lib/prefs";
 import type { Info } from "./components/info";
 import type { Detail } from "./lib/detail";
+import type { Tool } from "./lib/jump";
+import { Boundary, Pending } from "./components/boundary";
 
 // The rail (diff viewer, decisions) loads after the first paint: it sits beside the chat.
 const Changes = lazy(() => import("./components/rail").then((m) => ({ default: m.Changes })));
@@ -34,12 +36,15 @@ const Decisions = lazy(() => import("./components/rail").then((m) => ({ default:
 const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
   sessions: lazy(() => import("./screens/sessions")),
   decisions: lazy(() => import("./screens/decisions")),
+  stats: lazy(() => import("./screens/stats")),
+  plans: lazy(() => import("./screens/plans")),
   usage: lazy(() => import("./screens/agents")),
   board: lazy(() => import("./screens/board")),
   bench: lazy(() => import("./screens/bench")),
   automations: lazy(() => import("./screens/automations")),
   memory: lazy(() => import("./screens/memory")),
   setup: lazy(() => import("./screens/setup")),
+  projects: lazy(() => import("./screens/projects")),
 };
 const Palette = lazy(() => import("./components/palette"));
 // The phone's tab bar and its More sheet load after the first paint.
@@ -53,8 +58,12 @@ const SideServers = lazy(() => import("./components/servers").then((m) => ({ def
 const Refined = lazy(() => import("./features/chat/refined"));
 const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
+// The auto and tend switches (header) and the one-time tend offer (above a session's composer).
+const ServiceSwitches = lazy(() => import("./components/services").then((m) => ({ default: m.ServiceSwitches })));
+const TendOffer = lazy(() => import("./components/services").then((m) => ({ default: m.TendOffer })));
 const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
 const ContextView = lazy(() => import("./features/chat/contextview"));
+const SessionTool = lazy(() => import("./features/files/tool"));
 // The chat itself loads with the first session view: a first visit lands on New session.
 const Conversation = lazy(() => import("./features/chat/conversation").then((m) => ({ default: m.Conversation })));
 const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ default: m.Composer })));
@@ -86,6 +95,13 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
 }) {
   const [mode, setMode] = useState(current);
   const compact = sidebarMode(usePref("sidebar", "compact")) === "compact";
+  let pn = "";
+  try {
+    pn = (localStorage.getItem("smithy.dir") ?? "").split("/").filter(Boolean).pop() ?? "";
+  } catch {
+    /* no project remembered */
+  }
+  const proj = <a class="newbtn side-proj" href="#/projects" title="Projects: switch, add or remove"><I n="layers" />{pn || "Pick a project"}</a>;
   const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys="⌥N" /></a>;
   const pages = (
     <nav class="nav" aria-label="Pages">
@@ -119,11 +135,11 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
       {sheet && <IconButton size="sm" label="Close sessions" onClick={onClose} icon={<I n="x" />} />}
     </div>
   );
-  const full = <>{head}{newBtn}{pages}{list}{foot}</>;
+  const full = <>{head}{newBtn}{proj}{pages}{list}{foot}</>;
   return (
     <aside class={"side" + (sheet ? " sheet" : "") + (compact ? " compact" : "")} aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
       <div class="grab" />
-      {compact ? <>{pages}<div class="side-main">{head}{newBtn}{list}{foot}</div></> : full}
+      {compact ? <>{pages}<div class="side-main">{head}{newBtn}{proj}{list}{foot}</div></> : full}
     </aside>
   );
 }
@@ -154,8 +170,22 @@ function App() {
   const toggleRail = () => setRailOn((o) => (setPref("rail", o ? "closed" : "open"), !o));
   const [notes, setNotes] = useState<Record<string, Comment[]>>({});
   const [info, setInfo] = useState<Info | null>(null);
+  // failed is a command whose code could not load (the daemon or the network is gone), said in
+  // the app itself since the usual notes load the same way.
+  const [failed, setFailed] = useState("");
+  useEffect(() => {
+    if (!failed) return;
+    const t = setTimeout(() => setFailed(""), 8000);
+    return () => clearTimeout(t);
+  }, [failed]);
   const [detail, setDetail] = useState<Detail>("expandable");
   const [ctxOpen, setCtxOpen] = useState(false);
+  const [tool, setTool] = useState<Tool | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setTool((e as CustomEvent<Tool>).detail);
+    addEventListener("smithy:tool", on);
+    return () => removeEventListener("smithy:tool", on);
+  }, []);
   const ss = list(l.store);
   const [f, setF] = useState(0);
   const ids = v.name === "session" ? v.id.split("+") : [];
@@ -188,7 +218,7 @@ function App() {
     else if (a.startsWith("sidebar:")) setPref("sidebar", a.slice(8));
     else if (a === "panel:left") toggleSide();
     else if (a === "panel:right") toggleRail();
-    else import("./features/chat/slash").then((m) => m.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote: (m: string) => void (m && import("./lib/notify").then((n) => n.notify(m))), setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
+    else import("./features/chat/slash").catch(() => { setFailed("/" + a + " could not load: " + UNREACHABLE + "."); return null; }).then((m) => m?.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote: (m: string) => void (m && import("./lib/notify").then((n) => n.notify(m))), setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
   };
 
   useEffect(() => {
@@ -267,7 +297,7 @@ function App() {
             await (await import("./lib/actions")).runShell(s.id, cmd, bg);
           }}
           onImage={currentServer() ? undefined : async (f) => (await import("./lib/actions")).uploadImage(f)}
-          above={!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}
+          above={<><Suspense fallback={null}><TendOffer hasPR={!!l.store.changes?.[id]?.pr} /></Suspense>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
           onSend={async (text) => {
             await sendMessage(s.id, withComments(text, mine));
             setNotes({ ...notes, [id]: [] });
@@ -308,6 +338,7 @@ function App() {
           <h1>{title}</h1>
           {s ? <St s={s.status} /> : <span class={"st " + (l.conn === "connected" ? "done" : "need")}>{l.conn === "connected" ? "live" : l.conn}</span>}
           <span class="sp" />
+          {!currentServer() && <Suspense fallback={null}><ServiceSwitches /></Suspense>}
           {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span class="mono">{host()}</span></span>}
           {delta("rail-btn")}
           <span class="mono t3 clock" aria-label="Time">{now}</span>
@@ -316,7 +347,7 @@ function App() {
               aria-pressed={railOn} aria-keyshortcuts="Alt+]" onClick={toggleRail} icon={<I n="panel" />} />
           )}
         </div>
-        {center}
+        <Boundary key={v.name} what="This view">{center}</Boundary>
       </main>
       {v.name !== "session" && <Suspense fallback={null}><Tabs v={v} pending={pend.length} onSessions={() => setSheet("side")} onMore={() => setSheet("more")} /></Suspense>}
       {sheet === "more" && <Suspense fallback={null}><More v={v} pending={pend.length} onClose={() => setSheet("")} /></Suspense>}
@@ -337,11 +368,19 @@ function App() {
           <ContextView c={l.store.ctx?.[s.id]} cache={l.store.cache?.[s.id]} report={report} onClose={() => setCtxOpen(false)} />
         </Suspense>
       )}
+      {tool && (
+        <Boundary key={tool.kind + ":" + tool.id} what={"/" + tool.kind}>
+          <Suspense fallback={<Pending what={tool.kind === "files" ? "Files" : tool.kind === "pr" ? "the PR" : "Commits"} />}>
+            <SessionTool tool={tool} dir={l.store.sessions[tool.id]?.dir} onClose={() => setTool(tool.back ?? null)} />
+          </Suspense>
+        </Boundary>
+      )}
       {info && (
         <Suspense fallback={null}>
           <InfoPanel info={info} onClose={() => setInfo(null)} />
         </Suspense>
       )}
+      {failed && <div class="view-wait now" role="alert">{failed}</div>}
       {palUsed && (
         <Suspense fallback={null}>
           <Palette open={pal} onOpenChange={setPal} onAction={onAction} theme={accent} />

@@ -1,0 +1,13 @@
+/* The Changes rail's diff and its comments, loaded with the rail (moved out of app.css). */
+.cm .sph-textarea { width: 100%; resize: vertical; min-height: 56px; }
+.diff { font: 12px/20px var(--sph-font-mono); border-top: 1px solid var(--t-line); padding: 4px 0; overflow: auto; max-height: 440px; }
+.diff .l { display: flex; white-space: pre; width: 100%; text-align: left; font: inherit; }
+.diff button.l:hover .ln { color: var(--t-ember); }
+.diff .ln { flex: none; width: 40px; padding-right: 8px; text-align: right; color: var(--t-text-3); user-select: none; }
+.diff .tx { padding-right: 12px; }
+.diff .h { color: var(--t-text-3); }
+.diff .ad { background: var(--t-add); } .diff .ad .tx::first-letter { color: var(--t-ok); }
+.diff .dl { background: var(--t-del); } .diff .dl .tx::first-letter { color: var(--t-fail); }
+.cm { display: block; margin: 6px 12px 6px 48px; padding: 8px 12px; border: 1px solid var(--t-line); background: var(--t-raised); font: 13px/1.5 var(--sph-font-sans); white-space: normal; }
+.cm .t3 { font-size: 12px; }
+.cm .btns { margin-top: 6px; }

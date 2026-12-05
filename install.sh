@@ -47,7 +47,7 @@ fi
 vdir="$data/versions"
 hx=; [ "$os" = windows ] && hx=.exe
 exe=smithy$hx
-# One archive per platform holds smithy, smithy-md, rg and their licenses (v0.28 on).
+# One archive per platform holds smithy, smithy-md, rg and their licenses (v0.28 on; older releases are refused).
 if [ "$os" = windows ]; then asset=smithy-windows-amd64.zip; else asset="smithy-$os-$arch.tar.gz"; fi
 
 case $version in ""|*[!0-9A-Za-z.-]*|.*) [ -z "$version" ] || die "bad version: $version" ;; esac
@@ -88,8 +88,8 @@ fi
 
 get checksums.txt || fail
 [ -s "$tmp/checksums.txt" ] || { echo "release is missing checksums.txt" > "$tmp/err"; fail; }
-# Releases before v0.28 ship loose binaries (smithy-<os>-<arch>.gz, .exe on Windows) instead.
-loose=; [ -n "$(sum "$asset")" ] || { loose=1; if [ "$os" = windows ]; then asset=smithy-windows-amd64.exe; else asset="smithy-$os-$arch.gz"; fi; }
+# Releases before v0.28 ship loose binaries instead of the archive; this installer no longer reads them.
+[ -n "$(sum "$asset")" ] || die "v$version is from before v0.28 and has no $asset; this installer needs v0.28 or later. To upgrade from before v0.28, stop at v0.28 first: sh -s 0.28.0, then update"
 say "downloading v$version ($asset)"
 get "$asset" || fail
 [ -s "$tmp/$asset" ] || { echo "release is missing $asset" > "$tmp/err"; fail; }
@@ -109,22 +109,12 @@ else
 fi
 
 x="$tmp/x"; mkdir "$x"
-if [ -n "$loose" ]; then
-  case $asset in *.gz) gunzip -c "$tmp/$asset" > "$x/$exe" ;; *) mv "$tmp/$asset" "$x/$exe" ;; esac
-elif [ "$os" = windows ]; then
+if [ "$os" = windows ]; then
   if command -v unzip >/dev/null 2>&1; then unzip -q "$tmp/$asset" -d "$x"; else tar.exe -xf "$(cygpath -w "$tmp/$asset")" -C "$(cygpath -w "$x")"; fi || die "can't unpack $asset, not installed"
 else
   tar -xzf "$tmp/$asset" -C "$x" || die "can't unpack $asset, not installed"
 fi
 [ -f "$x/$exe" ] || die "$asset has no $exe, not installed"
-# loose_helper <asset prefix> <installed name>: a pre-0.28 helper, checked like smithy and unpacked into $x.
-loose_helper() {
-  ha="$1-$os-$arch${hx:-.gz}"
-  get "$ha" && [ -s "$tmp/$ha" ] && [ "$(sum "$ha")" = "$(sha "$tmp/$ha")" ] || return 0
-  if attest && ! watch gh attestation verify "$tmp/$ha" -R "$repo" >/dev/null 2>&1; then return 0; fi
-  case $ha in *.gz) gunzip -c "$tmp/$ha" > "$x/$2$hx" ;; *) mv "$tmp/$ha" "$x/$2$hx" ;; esac
-}
-[ -z "$loose" ] || { loose_helper smithy-rg rg; loose_helper smithy-md smithy-md; }
 prev=$(readlink "$bindir/$exe" 2>/dev/null || true); prev=${prev%/*}; prev=${prev##*/}
 mkdir -p "$vdir/$version" "$bindir"
 for f in "$x"/*; do [ -f "$f" ] && mv -f "$f" "$vdir/$version/"; done
@@ -146,7 +136,7 @@ helper() {
   if [ "$os" = windows ]; then cp -f "$vdir/$version/$1$hx" "$bindir/$1$hx"; fi
 }
 helper rg ripgrep "smithy search --code uses git ls-files or rg on PATH"
-helper smithy-md "markdown helper" "the Plans reader shows plain markdown"
+helper smithy-md "markdown helper" "the Plans view shows plain markdown"
 [ -e "$home" ] || { mkdir -p "$home" && : > "$home/.smithy-home"; }  # the marker lets uninstall --purge know the folder is smithy's
 say "installed v$version to $vdir/$version/$exe, command $bindir/$exe"
 tty=${SMITHY_TTY:-/dev/tty}

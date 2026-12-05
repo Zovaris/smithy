@@ -1,25 +1,91 @@
 import type { ComponentChildren } from "preact";
+import { createContext } from "preact";
 import { lazy, Suspense } from "preact/compat";
+import { useContext } from "preact/hooks";
+import { mentions } from "../lib/jump";
+import "./md.css";
 
 // A runnable block (```bash run) loads its Run / Edit / Dismiss card on first use (ADR 0011).
 const RunBlock = lazy(() => import("./runblock"));
 
-// Md renders the small markdown agents write (paragraphs, - and 1. lists, ``` fences, **bold**,
-// `code`) as elements, never as HTML, so agent text cannot inject markup.
-function inline(t: string): ComponentChildren[] {
-  const out: ComponentChildren[] = [];
-  const re = /`([^`]+)`|\*\*([^*]+)\*\*/g;
-  let last = 0, m: RegExpExecArray | null;
-  while ((m = re.exec(t))) {
-    if (m.index > last) out.push(t.slice(last, m.index));
-    out.push(m[1] != null ? <code>{m[1]}</code> : <strong>{m[2]}</strong>);
-    last = m.index + m[0].length;
+// Md renders the markdown agents and plans write (headings, paragraphs, - and 1. lists with
+// [ ] and [x] items, > quotes, tables, --- rules, ``` fences, **bold**, *italics*, `code` and
+// links) as elements, never as HTML, so the text cannot inject markup. A link opens only when it
+// is http, https or mailto, in a new tab without access to this page.
+
+const SAFE = new Set(["http:", "https:", "mailto:"]);
+
+// safeHref is u when it is an absolute http, https or mailto URL, else "".
+export function safeHref(u: string): string {
+  try {
+    return SAFE.has(new URL(u.trim()).protocol) ? u.trim() : "";
+  } catch {
+    return "";
   }
-  if (last < t.length) out.push(t.slice(last));
+}
+
+function link(text: ComponentChildren, u: string): ComponentChildren {
+  const href = safeHref(u);
+  return href ? <a href={href} target="_blank" rel="noopener noreferrer">{text}</a> : <span>{text}</span>;
+}
+
+const INLINE = /`([^`]+)`|\*\*(.+?)\*\*|__(.+?)__|(?<![\w*])\*(?![\s*])(.+?)(?<![\s*])\*(?![\w*])|(?<![\w_])_(?![\s_])(.+?)(?<![\s_])_(?![\w_])|\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<(https?:\/\/[^>\s]+)>/g;
+
+// Known, when provided, says which paths are real in this session: a plain-text path:line naming
+// one renders as a link that opens it in /files (data-path and data-line; the host handles the
+// click). Without it, or for any other path, the text stays plain.
+export const Known = createContext<((path: string) => boolean) | null>(null);
+
+// linked is t with each path:line that known accepts as a link; any other text stays a string.
+export function linked(t: string, known: ((path: string) => boolean) | null): ComponentChildren[] {
+  if (!known) return [t];
+  const out: ComponentChildren[] = [];
+  let last = 0;
+  for (const m of mentions(t)) {
+    if (!known(m.path)) continue;
+    out.push(t.slice(last, m.at));
+    out.push(<span class="md-jump" role="link" tabIndex={0} title="Open in Files" data-path={m.path} data-line={m.line}>{t.slice(m.at, m.end)}</span>);
+    last = m.end;
+  }
+  out.push(t.slice(last));
   return out;
 }
 
-export type Block = { t: "p" | "ul" | "ol" | "pre"; lines: string[]; run?: boolean };
+function Plain({ t }: { t: string }) {
+  return <>{linked(t, useContext(Known))}</>;
+}
+
+const plain = (t: string): ComponentChildren => (mentions(t).length ? <Plain t={t} /> : t);
+
+export function inline(t: string): ComponentChildren[] {
+  const out: ComponentChildren[] = [];
+  const re = new RegExp(INLINE);
+  let last = 0, m: RegExpExecArray | null;
+  while ((m = re.exec(t))) {
+    if (m.index > last) out.push(plain(t.slice(last, m.index)));
+    if (m[1] != null) out.push(<code>{m[1]}</code>);
+    else if (m[2] != null || m[3] != null) out.push(<strong>{inline(m[2] ?? m[3])}</strong>);
+    else if (m[4] != null || m[5] != null) out.push(<em>{inline(m[4] ?? m[5])}</em>);
+    else if (m[6] != null) out.push(link(inline(m[6]), m[7]));
+    else out.push(link(m[8], m[8]));
+    last = m.index + m[0].length;
+  }
+  if (last < t.length) out.push(plain(t.slice(last)));
+  return out;
+}
+
+type Align = "left" | "center" | "right" | undefined;
+export type Block = { t: "p" | "ul" | "ol" | "pre" | "h" | "quote" | "hr" | "table"; lines: string[]; run?: boolean; level?: number; rows?: string[][]; align?: Align[] };
+
+const HEAD = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
+const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
+const SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+
+// cells splits a table row on its pipes (a \| stays in the cell).
+function cells(l: string): string[] {
+  const s = l.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "");
+  return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+}
 
 export function blocks(src: string): Block[] {
   const out: Block[] = [];
@@ -33,7 +99,31 @@ export function blocks(src: string): Block[] {
       continue;
     }
     if (!l.trim()) continue;
-    const ul = /^\s*[-*] (.*)$/.exec(l), ol = /^\s*\d+[.)] (.*)$/.exec(l);
+    const h = HEAD.exec(l);
+    if (h) {
+      out.push({ t: "h", level: h[1].length, lines: [h[2]] });
+      continue;
+    }
+    if (RULE.test(l)) {
+      out.push({ t: "hr", lines: [] });
+      continue;
+    }
+    if (l.includes("|") && SEP.test(ls[i + 1] ?? "") && ls[i + 1].includes("-")) {
+      const rows = [cells(l)];
+      const align: Align[] = cells(ls[i + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : undefined));
+      for (i += 2; i < ls.length && ls[i].includes("|") && ls[i].trim(); i++) rows.push(cells(ls[i]));
+      i--;
+      out.push({ t: "table", lines: [], rows, align });
+      continue;
+    }
+    const q = /^\s{0,3}> ?(.*)$/.exec(l);
+    if (q) {
+      const prev = out[out.length - 1];
+      if (prev?.t === "quote" && /^\s{0,3}>/.test(ls[i - 1] ?? "")) prev.lines.push(q[1]);
+      else out.push({ t: "quote", lines: [q[1]] });
+      continue;
+    }
+    const ul = /^\s*[-*+] (.*)$/.exec(l), ol = /^\s*\d+[.)] (.*)$/.exec(l);
     const t = ul ? "ul" : ol ? "ol" : "p";
     const text = ul ? ul[1] : ol ? ol[1] : l;
     const prev = out[out.length - 1];
@@ -43,16 +133,48 @@ export function blocks(src: string): Block[] {
   return out;
 }
 
+// item is a list item; a [ ] or [x] start shows as an unchecked or checked mark.
+function item(l: string) {
+  const c = /^\[([ xX])\] (.*)$/.exec(l);
+  if (!c) return <li>{inline(l)}</li>;
+  const done = c[1] !== " ";
+  return <li class="md-task"><span class="md-check" role="img" aria-label={done ? "done" : "not done"}>{done ? "☑" : "☐"}</span>{inline(c[2])}</li>;
+}
+
+function block(b: Block, sid?: string): ComponentChildren {
+  switch (b.t) {
+    case "pre":
+      return b.run && sid ? <Suspense fallback={<pre>{b.lines.join("\n")}</pre>}><RunBlock sid={sid} code={b.lines.join("\n")} /></Suspense> : <pre>{b.lines.join("\n")}</pre>;
+    case "h": {
+      const H = `h${Math.min((b.level ?? 1) + 2, 6)}` as "h3";
+      return <H class={"md-h md-h" + b.level}>{inline(b.lines[0])}</H>;
+    }
+    case "hr":
+      return <hr />;
+    case "quote":
+      return <blockquote>{blocks(b.lines.join("\n")).map((x) => block(x, sid))}</blockquote>;
+    case "table": {
+      const [head, ...rows] = b.rows ?? [];
+      const st = (i: number) => (b.align?.[i] ? { textAlign: b.align[i] } : undefined);
+      return (
+        <div class="md-table">
+          <table>
+            <thead><tr>{head.map((c, i) => <th style={st(i)}>{inline(c)}</th>)}</tr></thead>
+            <tbody>{rows.map((r) => <tr>{head.map((_, i) => <td style={st(i)}>{inline(r[i] ?? "")}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      );
+    }
+    case "p":
+      return <p>{b.lines.flatMap((l, i) => (i ? [<br />, ...inline(l)] : inline(l)))}</p>;
+    case "ul":
+      return <ul>{b.lines.map(item)}</ul>;
+    case "ol":
+      return <ol>{b.lines.map(item)}</ol>;
+  }
+}
+
 // sid, when given, lets a runnable block run in that session.
 export function Md({ text, sid }: { text: string; sid?: string }) {
-  return (
-    <div class="md">
-      {blocks(text).map((b) =>
-        b.t === "pre" ? b.run && sid ? <Suspense fallback={<pre>{b.lines.join("\n")}</pre>}><RunBlock sid={sid} code={b.lines.join("\n")} /></Suspense> : <pre>{b.lines.join("\n")}</pre>
-        : b.t === "p" ? <p>{b.lines.flatMap((l, i) => (i ? [<br />, ...inline(l)] : inline(l)))}</p>
-        : b.t === "ul" ? <ul>{b.lines.map((l) => <li>{inline(l)}</li>)}</ul>
-        : <ol>{b.lines.map((l) => <li>{inline(l)}</li>)}</ol>,
-      )}
-    </div>
-  );
+  return <div class="md">{blocks(text).map((b) => block(b, sid))}</div>;
 }

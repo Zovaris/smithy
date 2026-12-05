@@ -32,16 +32,6 @@ for t in $targets; do
     # shellcheck disable=SC2086
     pack "$out/smithy-$os-$arch.tar.gz" "$d" $files
   fi
-  # Transition, delete in v0.29: the loose assets v0.27's install.sh downloads (smithy-<os>-<arch>.gz
-  # and smithy-rg-<os>-<arch>.gz; raw .exe on Windows), so an older install.sh still installs this
-  # release. v0.27 never fetches smithy-md, so it gets no loose copy.
-  if [ "$os" = windows ]; then
-    cp "$d/smithy.exe" "$out/smithy-$os-$arch.exe"; cp "$d/rg.exe" "$out/smithy-rg-$os-$arch.exe"
-  else
-    gzip -9 -c "$d/smithy" > "$out/smithy-$os-$arch.gz"; gzip -9 -c "$d/rg" > "$out/smithy-rg-$os-$arch.gz"
-  fi
-  cp "$stage/ripgrep-LICENSE.txt" "$out/ripgrep-LICENSE.txt"
-  # End of the transition block.
 done
 pack "$out/smithy-skills.tar.gz" "$root/skills" hush ledger refine scout simple smelt tend use-smithy warden
 rm -f "$out/checksums.txt"
