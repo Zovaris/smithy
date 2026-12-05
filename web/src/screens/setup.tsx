@@ -34,12 +34,14 @@ import { agentName } from "../lib/store";
 import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
 import Splash from "../components/splash";
-import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, Serve, Servers } from "./settingsparts";
+import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, Serve } from "./settingsparts";
 import { Skeleton } from "../components/skeleton";
 import { ServiceSwitches } from "../components/services";
 
 const Roles = lazy(() => import("./roles"));
 const Providers = lazy(() => import("./providers"));
+const ServersSection = lazy(() => import("./servers").then((m) => ({ default: m.ServersSection })));
+const DevicesSection = lazy(() => import("./servers").then((m) => ({ default: m.DevicesSection })));
 
 type Guard = { enabled: boolean; block: string[]; allow: string[]; fetch_block: string[]; fetch_allow: string[]; suggested: { host: string; added: boolean }[] };
 
@@ -213,7 +215,8 @@ export default function Setup() {
         {sec === "serve" && <><ServiceSwitches wide /><Serve st={st!} onSaved={saved} /></>}
         {sec === "notify" && <Channels />}
         {sec === "models" && <Suspense fallback={null}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
-        {sec === "servers" && <Servers onSaved={say} />}
+        {sec === "servers" && <Suspense fallback={null}><ServersSection onSaved={say} /></Suspense>}
+        {sec === "devices" && <Suspense fallback={null}><DevicesSection onSaved={say} /></Suspense>}
         {sec === "advanced" && g && (
           <div class="card">
             <div class="kv"><St s={g.enabled ? "ready" : "idle"} word={g.enabled ? "on" : "off"} /><span>Dangerous-command guard</span><span class="sp" /><span class="mono t3">{g.block.length} blocked · {g.allow.length} allowed</span></div>

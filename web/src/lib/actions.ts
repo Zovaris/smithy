@@ -1,5 +1,5 @@
 // The daemon calls behind the TUI commands the web now has: a session's model and effort, `!cmd`,
-// pasted images, /ask, settings, API keys, serve, doctor and saved servers.
+// pasted images, /ask, settings, API keys, serve, and doctor.
 import { api } from "./auth";
 import type { SettingRow } from "./parity";
 import type { Sess } from "./store";
@@ -51,5 +51,3 @@ export const setServe = (on: boolean) => call("PUT", "/v1/serve", { on });
 export const runDoctor = (): Promise<{ lines: string[] }> => call("GET", "/v1/doctor");
 export const tokenUsage = <R,>(session: string): Promise<R> => call("GET", "/v1/usage?session=" + encodeURIComponent(session));
 export const connectTest = (): Promise<{ results: string[]; error?: string }> => call("POST", "/v1/connect/test", {});
-export const addServer = (name: string, url: string, code: string) => call("POST", "/v1/servers", { name, url, code });
-export const removeServer = (name: string) => call("DELETE", "/v1/servers/" + encodeURIComponent(name));
