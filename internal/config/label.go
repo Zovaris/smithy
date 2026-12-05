@@ -20,7 +20,7 @@ var Curated = []Named{
 	{"session.model", "New sessions start with model"}, {"btw.model", "Side questions (/btw) run on"}, {"roles.main", "Main model chain"}, {"roles.cheap", "Cheap model chain"}, {"roles.strong", "Strong model chain"}, {"roles.decisions", "Decisions model chain"}, {"roles.btw", "/btw model chain"},
 	{"agent.effort", "Effort"}, {"agent.code_mode", "Code mode"}, {"agent.timeout", "Turn timeout"}, {"kit.mcp", "smithy MCP server"},
 	{"tend.daemon", "Tend"}, {"tend.watch", "Tend watches"}, {"tend.label", "Tend label"},
-	{"serve", "Serve"}, {"auto.enabled", "Auto mode on"}, {"auto.agent", "Serve agent"}, {"auto.max_per_day", "Runs a day"}, {"auto.max_cost_per_day", "Spend a day"}, {"daemon.idle_exit", "Daemon idles out after"},
+	{"serve", "Serve"}, {"auto.enabled", "Auto mode on"}, {"auto.agent", "Serve agent"}, {"auto.max_per_day", "Runs a day"}, {"auto.max_cost_per_day", "Spend a day"}, {"daemon.mode", "Daemon lifecycle"}, {"daemon.linger", "Daemon lingers after the last window"},
 	{"notify.kinds", "Notify about"}, {"notify.style", "Message style"}, {"notify.telegram.chat", "Telegram chat"},
 }
 
@@ -44,7 +44,7 @@ var labels = map[string]string{
 	"auto.session_hours": "Orchestrator session ends after (h)", "auto.merge": "Auto batches merge",
 	"auto.sandbox": "Unattended workers' sandbox", "auto.sandbox_domains": "Sandbox may also reach",
 	"auto.sandbox_weaker_net": "Sandbox lets Go CLIs verify TLS",
-	"daemon.port":             "Daemon port on this machine", "daemon.socket": "Daemon Unix socket", "files.show_sensitive": "File explorer shows secret files", "daemon.listen": "Daemon Tailscale address",
+	"daemon.port":             "Daemon port on this machine", "daemon.socket": "Daemon Unix socket", "daemon.idle_exit": "Daemon idle exit (deprecated)", "files.show_sensitive": "File explorer shows secret files", "daemon.listen": "Daemon Tailscale address",
 	"webhooks.github_forward": "Forward GitHub webhooks for", "webhooks.github_events": "GitHub webhook events", "daemon.allow": "Tailscale logins allowed", "daemon.origins": "Web origins allowed",
 	"roles.main": "New sessions run on (role chain)", "roles.cheap": "Cheap workers run on (role chain)", "roles.strong": "Strong workers run on (role chain)",
 	"roles.decisions": "Decisions are settled by (role chain)", "roles.btw": "Side questions run on (role chain)",

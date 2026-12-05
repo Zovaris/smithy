@@ -42,8 +42,8 @@ question waiting on you opens as a card (a number, arrows and enter, or your own
 / opens every command, /name or $name runs an installed skill, @ a file, ? then enter help; !cmd runs a shell
 command in the session folder (!&cmd in the background; ctrl+t lists the tasks); ctrl+v attaches a clipboard image; esc clears the input; ctrl+c quits.
   url           default: the local daemon (token from ~/.smithy/daemon.token), started in the
-                background when none runs; it outlives the chat and exits after daemon.idle_exit
-                (default 30m) with no clients and no running work, or on smithy stop. A
+                background when none runs; it outlives the chat as daemon.mode says (default linger:
+                5m after the last client, or until running work ends), or until smithy stop. A
                 tailscale serve URL needs no token (daemon.allow decides)
   --server      a saved server (smithy servers), local or a URL; default: SMITHY_SERVER, then the
                 default /connect or smithy servers use saved, then this machine
@@ -90,6 +90,10 @@ type chatView struct {
 	resume        []string // the command that reopens this chat (OSC 7577); the open session is appended
 	resumeDir     string
 	quitting      bool
+	quitAsk       bool   // quit found work running on an attached daemon: k, s or c answers
+	keptWork      int    // sessions left working when the chat quit
+	daemonMode    string // the daemon's lifecycle from /v1/state: attached, linger, persistent
+	daemonLinger  string
 	url           string
 	stream        <-chan api.ClientMsg
 	conn, connErr string
@@ -365,25 +369,21 @@ func versionNote(daemonV, mine string) string {
 }
 
 // startedNote is the first transcript line after bare smithy started the daemon itself.
-func startedNote(i *api.Info, idle time.Duration) string {
-	when := "until smithy stop"
-	if idle > 0 {
-		when = "until " + shortDur(idle) + " with no clients and no running work, or smithy stop"
+func startedNote(i *api.Info, l daemon.Lifecycle) string {
+	var when string
+	switch l.Mode {
+	case daemon.Attached:
+		when = "it exits about 10s after the last window closes, once running work ends (daemon.mode attached)"
+	case daemon.Linger:
+		when = "it keeps running " + shortDur(l.Linger) + " after you quit, or until running work ends (daemon.mode linger), or smithy stop"
+	default:
+		when = "it keeps running after you quit, until smithy stop (daemon.mode persistent)"
 	}
-	return fmt.Sprintf("started the smithy daemon in the background (pid %d, %s); it keeps running after you quit, %s", i.PID, i.Addr, when)
+	return fmt.Sprintf("started the smithy daemon in the background (pid %d, %s); %s", i.PID, i.Addr, when)
 }
 
 // shortDur is d without trailing zero units: 30m, 1h, 1h30m, 90s.
-func shortDur(d time.Duration) string {
-	s := d.String()
-	if strings.HasSuffix(s, "m0s") {
-		s = strings.TrimSuffix(s, "0s")
-	}
-	if strings.HasSuffix(s, "h0m") {
-		s = strings.TrimSuffix(s, "0m")
-	}
-	return s
-}
+func shortDur(d time.Duration) string { return daemon.ShortDur(d) }
 
 // Chat runs `smithy chat` (and bare `smithy`). With no url it attaches to
 // the local daemon, starting it in the background first when none runs; --standalone runs a
@@ -455,24 +455,28 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		defer func() { cancel(); <-ended }()
 		where = whereStandalone
 	case url == "":
-		var idle time.Duration
+		var life daemon.Lifecycle
 		i, fresh, err := daemon.Ensure(daemon.Running, func() (*api.Info, error) {
 			port, err := daemon.ConfigPort()
 			if err != nil {
 				return nil, err
 			}
-			if idle, err = daemon.ConfigIdle(); err != nil {
+			var warn string
+			if life, warn, err = daemon.ConfigLifecycle(); err != nil {
 				return nil, err
 			}
+			if warn != "" {
+				notes = append(notes, warn)
+			}
 			fmt.Fprintln(os.Stderr, "smithy: starting the daemon in the background…")
-			return daemon.StartBackground(port, idle, nil)
+			return daemon.StartBackground(port, life, nil)
 		})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy: could not start the daemon:", err)
 			return 1, nil
 		}
 		if fresh {
-			notes = append(notes, startedNote(i, idle))
+			notes = append(notes, startedNote(i, life))
 		}
 		url, sock, where = i.URL(), i.Socket, whereBackground
 	}
@@ -507,6 +511,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	m.still = os.Getenv("SMITHY_REDUCE_MOTION") != "" || config.Get("ui.reduce_motion", "false") == "true"
 	m.tabsOn = config.Get("ui.agent_tabs", "false") == "true"
 	m.where = where
+	m.daemonMode, m.daemonLinger = st.Mode, st.Linger
 	m.server = serverName
 	m.connectLoad = defaultConnectLoad(func() (string, string) {
 		if where == whereBackground || where == whereStandalone {
@@ -564,8 +569,8 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	if fm, ok := fm.(chatView); ok && fm.switchTo != nil {
 		return 0, fm.switchTo
 	}
-	if where == whereBackground {
-		fmt.Fprintln(os.Stderr, "smithy: the daemon keeps running in the background; smithy stop ends it")
+	if fm, ok := fm.(chatView); ok && where == whereBackground {
+		fmt.Fprintln(os.Stderr, "smithy: "+fm.quitNote())
 	}
 	return 0, nil
 }
@@ -896,6 +901,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.splash != nil {
 			m.splash = nil
 			return m, nil
+		}
+		if m.quitAsk {
+			return m.quitKey(msg)
 		}
 		if m.overlay != overlayNone {
 			return m.overlayKey(msg)
@@ -1419,8 +1427,16 @@ func (m chatView) finish(out []string, w int) tea.View {
 }
 
 // quit ends the program and withdraws the resume command, so a terminal restart does not reopen it.
+// On an attached local daemon with sessions working it asks first (quitKey answers), since the
+// daemon exits once they finish.
 func (m chatView) quit() (tea.Model, tea.Cmd) {
-	m.quitting = true
+	n := len(m.workingIDs())
+	if !m.quitAsk && n > 0 && m.where == whereBackground && m.daemonMode == "attached" {
+		m.quitAsk = true
+		m.system(quitPrompt(n))
+		return m, nil
+	}
+	m.quitting, m.keptWork = true, n
 	return m, tea.Quit
 }
 

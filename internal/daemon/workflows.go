@@ -380,14 +380,19 @@ func (sv *Server) removeSchedule(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]string{"removed": name})
 }
 
-// WorkflowsScheduled reports whether a workflow runs or a schedule is enabled: the idle exit must
-// wait, or the schedule would never fire.
-func (sv *Server) WorkflowsScheduled() bool {
-	if sv.Workflows == nil {
-		return false
-	}
-	return len(sv.Workflows.Running()) > 0 || len(sv.Workflows.Store.Enabled()) > 0
+// WorkflowsRunning reports whether a workflow run is in progress: running work the exit waits for.
+// An enabled schedule is not running work, or a daemon with one would never exit.
+func (sv *Server) WorkflowsRunning() bool {
+	return sv.Workflows != nil && len(sv.Workflows.Running()) > 0
 }
+
+// SchedulesEnabled reports whether any schedule is enabled.
+func (sv *Server) SchedulesEnabled() bool {
+	return sv.Workflows != nil && len(sv.Workflows.Store.Enabled()) > 0
+}
+
+// ScheduleNote is logged when an attached or linger daemon has enabled schedules.
+const ScheduleNote = "schedules only run while the daemon runs: use daemon.mode persistent or smithy daemon install"
 
 // HookWait is how long a webhook call waits for its run before answering 202.
 var HookWait = 2 * time.Minute

@@ -116,6 +116,11 @@ type Server struct {
 	jobs       jobs
 	taskRuns   taskRuns
 	seen       atomic.Int64 // unix nanos of the last API request or stream end
+	workEnd    atomic.Int64 // unix nanos running work last ended, for the exit rule
+	// Life is when this daemon exits on its own (WatchLife); the zero value never does.
+	Life Lifecycle
+	// Busy, when set, reports running work besides sessions and planning (the loop, jobs, runs).
+	Busy func() bool
 	// Now, when set, replaces the clock for webhook timestamps (tests).
 	Now func() time.Time
 }
@@ -578,6 +583,15 @@ func (sv *Server) state(w http.ResponseWriter, r *http.Request) {
 	st := State{PID: os.Getpid(), Started: sv.started, LastSeq: last, Pending: sv.Pending(), Version: sv.Version, API: APIVersion}
 	if sv.ServeState != nil {
 		st.Serve = sv.ServeState()
+	}
+	st.Mode, st.Service = string(sv.Life.Mode), os.Getenv(ServiceEnv) != ""
+	if sv.Life.Mode == Linger {
+		st.Linger = ShortDur(sv.Life.Linger)
+	}
+	st.Working = sv.working()
+	if at := sv.exitAt(st.Working); !at.IsZero() {
+		at = at.UTC()
+		st.ExitAt = &at
 	}
 	writeJSON(w, 200, st)
 }

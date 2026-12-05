@@ -39,11 +39,21 @@ and writes every event to `~/.smithy/smithy.db`. `smithy auto serve` starts it i
 (same flags, same view) or, when one already runs, attaches and prints its events.
 
 Bare `smithy` is the one command: it attaches to the local daemon, or starts it in the
-background first. The daemon outlives the chat so work and the web keep going, and exits on its
-own after `daemon.idle_exit` (default `30m`, `0` never) with no clients and no running work;
-`smithy stop` stops it. `smithy --standalone` runs a private daemon inside the chat process that
+background first. How long it outlives the chat is `daemon.mode`: `linger` (default) exits
+`daemon.linger` (5m) after the last client (TUI, web, app) closes, `attached` about 10s after (a
+reload or reconnect inside that keeps it), `persistent` runs until `smithy stop`. Running work holds
+the exit until it ends in every mode, and quitting the TUI on an attached daemon with sessions
+working asks first (keep going, stop them and quit, or cancel); the web shows a badge and a
+leave-page confirm then. Enabled schedules are not running work: they only fire while the daemon
+runs, so use `persistent` or a service for them. `smithy stop` stops it. `smithy --standalone` runs a private daemon inside the chat process that
 stops with it (tests, CI, one-off). `smithy daemon` stays the foreground server for hosts
-(systemd) and never idle-exits unless given `--idle-exit`. `GET /v1/state` reports the daemon's
+(it is persistent unless given `--mode`). `smithy daemon install` runs it as a service of this user
+instead: a launchd user agent on macOS, a systemd user unit on Linux (`--system` for a system unit;
+a user unit needs `loginctl enable-linger` to outlive the login), a Task Scheduler ONLOGON task on
+Windows. The service records PATH at install, keeps workers running across a restart
+(`KillMode=process`, launchd `AbandonProcessGroup`), logs to `~/.smithy/daemon.log`, and
+`smithy update` restarts it on the new binary (asking first when `api:` sessions work inside it).
+`smithy daemon status` shows the mode and, in attached or linger, when it exits. `GET /v1/state` reports the daemon's
 `version`; the chat warns when it differs from its own.
 
 ```

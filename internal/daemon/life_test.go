@@ -2,13 +2,11 @@ package daemon
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -43,59 +41,6 @@ func TestIdleCountsOpenStreams(t *testing.T) {
 	waitFor(t, func() bool { return sv.Clients() == 1 })
 	c.Close()
 	waitFor(t, func() bool { return sv.Clients() == 0 })
-}
-
-func TestWatchIdleStopsOnlyWhenIdle(t *testing.T) {
-	t.Parallel()
-	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
-	var busy atomic.Bool
-	busy.Store(true)
-	stopped := make(chan struct{})
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go sv.WatchIdle(ctx, 60*time.Millisecond, 10*time.Millisecond, busy.Load, func() { close(stopped) })
-	select {
-	case <-stopped:
-		t.Fatal("stopped while work was running")
-	case <-time.After(200 * time.Millisecond):
-	}
-	busy.Store(false)
-	sv.clients.Add(1)
-	select {
-	case <-stopped:
-		t.Fatal("stopped while a client was connected")
-	case <-time.After(200 * time.Millisecond):
-	}
-	sv.clients.Add(-1)
-	sv.touch()
-	select {
-	case <-stopped:
-	case <-time.After(2 * time.Second):
-		t.Fatal("did not stop after the idle time with no clients and no work")
-	}
-}
-
-func TestWatchIdleZeroNeverStops(t *testing.T) {
-	t.Parallel()
-	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
-	sv.WatchIdle(ctx, 0, time.Millisecond, func() bool { return false }, func() { t.Fatal("idle_exit 0 stopped the daemon") })
-}
-
-func TestParseIdle(t *testing.T) {
-	t.Parallel()
-	for in, want := range map[string]time.Duration{"30m": 30 * time.Minute, "0": 0, "off": 0, "90s": 90 * time.Second} {
-		got, err := ParseIdle(in)
-		if err != nil || got != want {
-			t.Errorf("ParseIdle(%q) = %v, %v; want %v", in, got, err, want)
-		}
-	}
-	for _, bad := range []string{"soon", "-5m"} {
-		if _, err := ParseIdle(bad); err == nil {
-			t.Errorf("ParseIdle(%q) accepted", bad)
-		}
-	}
 }
 
 func TestStopEndsTheDaemonProcess(t *testing.T) {

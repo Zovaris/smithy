@@ -26,7 +26,7 @@ go build -o "$work/bin/smithy" "$root/cmd/smithy" || exit 1
 printf '#!/bin/sh\necho "claude 2.0.0 (stand-in)"\n' >"$work/bin/claude" && chmod +x "$work/bin/claude"
 export SMITHY_HOME="$work/home" PATH="$work/bin:$PATH"
 port="${SIZES_PORT:-7598}"
-smithy daemon --bg --demo --port "$port" --idle-exit 10m >/dev/null || exit 1
+smithy daemon --bg --demo --port "$port" --mode linger --linger 10m >/dev/null || exit 1
 url="$(smithy web </dev/null)"
 token="${url##*token=}"
 api() { curl -fsS -H "Authorization: Bearer $token" -H "Content-Type: application/json" -X "$1" "http://127.0.0.1:$port$2" -d "$3"; }

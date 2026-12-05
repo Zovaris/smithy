@@ -408,6 +408,11 @@ export type State = {
   pending: Decision[];
   serve?: unknown;
   version?: string;
+  mode?: string;
+  linger?: string;
+  exit_at?: string;
+  working: boolean;
+  service?: boolean;
   api: number;
 };
 
