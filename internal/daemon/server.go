@@ -92,6 +92,8 @@ type Server struct {
 	Ctx context.Context
 	// Pair hands out pairing codes and checks device tokens; nil: pairing is off.
 	Pair *Pairing
+	// Push keeps Web Push subscriptions and sends to them; nil: push is off.
+	Push *Pusher
 	// TrustedProxies (daemon.trusted_proxies) are the proxies whose X-Forwarded-For or
 	// CF-Connecting-IP names the real client, for the pairing limits and last-seen addresses.
 	TrustedProxies []*net.IPNet
@@ -349,6 +351,9 @@ var (
 func (sv *Server) apiMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/state", sv.state)
+	mux.HandleFunc("GET /v1/push/key", sv.pushKey)
+	mux.HandleFunc("POST /v1/push/subscriptions", sv.pushSubscribe)
+	mux.HandleFunc("DELETE /v1/push/subscriptions", sv.pushUnsubscribe)
 	mux.HandleFunc("GET /v1/live", sv.liveSocket)
 	mux.HandleFunc("POST /v1/live/ticket", sv.liveTicket)
 	mux.HandleFunc("POST /v1/decisions", sv.decide)
@@ -523,6 +528,7 @@ func (sv *Server) guarded(mux *http.ServeMux, remote bool) http.Handler {
 		}
 		r.Header.Set("X-Smithy-Who", c.who)
 		r.Header.Set("X-Smithy-Scope", c.scope)
+		r.Header.Set("X-Smithy-Device", c.device)
 		sv.touch()
 		sv.counted(mux, w, r)
 	})
