@@ -86,3 +86,53 @@ describe("flame mark", () => {
     expect(sw).toMatch(/const CACHE = "smithy-shell-v[3-9]/);
   });
 });
+
+describe("service worker push", () => {
+  type Win = { url: string; navigate: (u: string) => Promise<unknown>; focus: () => Promise<unknown> };
+  function pushSW(windows: Win[] = []) {
+    const on: Record<string, Listener> = {};
+    const shown: { title: string; opts: any }[] = [];
+    const opened: string[] = [];
+    const self = {
+      addEventListener: (t: string, f: Listener) => (on[t] = f),
+      location: { origin: "https://h", href: "https://h/sw.js" },
+      skipWaiting: () => {},
+      registration: { showNotification: (title: string, opts: any) => (shown.push({ title, opts }), Promise.resolve()) },
+      clients: { claim: () => {}, matchAll: () => Promise.resolve(windows), openWindow: (u: string) => (opened.push(u), Promise.resolve()) },
+    };
+    const pending = () => new Promise(() => {});
+    new Function("self", "caches", "fetch", sw)(self, { match: pending, open: pending, keys: pending }, pending);
+    const run = async (t: string, e: any) => {
+      let p: Promise<unknown> = Promise.resolve();
+      on[t]({ ...e, waitUntil: (x: Promise<unknown>) => (p = x) });
+      await p;
+    };
+    return { run, shown, opened };
+  }
+  const data = (d: object) => ({ data: { json: () => d } });
+
+  it("shows the title with the server name and opens the decisions on click", async () => {
+    const { run, shown, opened } = pushSW();
+    await run("push", data({ server: "box", kind: "decision", title: "Decision needed", session: "b/i", decision: "decide:b/i/1", tag: "t1" }));
+    expect(shown[0].title).toBe("Decision needed · box");
+    expect(shown[0].opts.tag).toBe("t1");
+    await run("notificationclick", { notification: { close: () => {}, data: shown[0].opts.data } });
+    expect(opened).toEqual(["https://h/#/decisions"]);
+  });
+
+  it("opens a session's note on its session, in a window already open", async () => {
+    const went: string[] = [];
+    const w: Win = { url: "https://h/#/stats", focus: () => Promise.resolve(w), navigate: (u) => (went.push(u), Promise.resolve(w)) };
+    const { run, shown, opened } = pushSW([w]);
+    await run("push", data({ kind: "ci_red", title: "CI red · x", session: "b/i" }));
+    await run("notificationclick", { notification: { close: () => {}, data: shown[0].opts.data } });
+    expect(went).toEqual(["https://h/#/s/b%2Fi"]);
+    expect(opened).toEqual([]);
+  });
+
+  it("still shows something for a push it cannot read", async () => {
+    const { run, shown } = pushSW();
+    await run("push", { data: { json: () => { throw new Error("x"); } } });
+    expect(shown[0].title).toBe("smithy");
+  });
+});

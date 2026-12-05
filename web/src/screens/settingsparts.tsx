@@ -21,6 +21,7 @@ import "@zovaris/sephiro/css/settings-list.css";
 import "@zovaris/sephiro/css/toggle.css";
 import "./settings.css";
 import { useEffect, useState } from "preact/hooks";
+import { type PushState, pushState, turnOff, turnOn } from "../lib/push";
 import { addServer, connectTest, removeKey, removeServer, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
 import { api, currentServer, pickServer } from "../lib/auth";
 import type { SettingRow } from "../lib/parity";
@@ -245,6 +246,41 @@ export function Serve({ st, onSaved }: { st: Settings; onSaved: (m: string) => v
           <span class="t3">{st.prompt.active ? "override active: replaces the default" : "no override: the default is in use"}</span>
         </div>
       )}
+    </div>
+  );
+}
+
+const PUSH_HINT: Record<PushState, string> = {
+  unsupported: "This browser has no Web Push here: it needs https (or localhost); on iPhone and iPad, add smithy to the Home Screen first.",
+  denied: "Notifications are blocked for this site; allow them in the browser's site settings, then turn this on.",
+  off: "Decisions, ready PRs and blocked work reach this device even with the tab closed. A push carries the title only, never agent text.",
+  on: "This device gets this server's notifications (connect.push.kinds). smithy push list shows every subscribed device.",
+};
+
+export function PushDevice({ onMsg }: { onMsg: (m: string) => void }) {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => void pushState().then(setState, () => setState("unsupported")), []);
+  const flip = async (on: boolean) => {
+    setBusy(true);
+    try {
+      const s = await (on ? turnOn() : turnOff());
+      setState(s);
+      onMsg(s === "on" ? "notifications on for this device" : s === "off" ? "notifications off for this device" : "notifications blocked");
+    } catch (x) {
+      onMsg("error: " + err(x));
+    }
+    setBusy(false);
+  };
+  if (!state) return null;
+  return (
+    <div class="card" id="set-push">
+      <div class="kv">
+        <span style="font-weight:500">Notify this device</span>
+        <span class="sp" />
+        <Toggle label="Notify this device" checked={state === "on"} disabled={busy || state === "unsupported" || state === "denied"} onCheckedChange={flip} />
+      </div>
+      <p class="hint" style="padding:0 12px 12px">{PUSH_HINT[state]}</p>
     </div>
   );
 }
