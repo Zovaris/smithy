@@ -97,7 +97,8 @@ func (sv *Server) device(r *http.Request) (Device, bool) {
 }
 
 // readOnlyRefused answers 403 when a read-only caller asks for anything but a read. Minting a
-// live ticket is a read: the socket it opens only subscribes.
+// live ticket is a read: the socket it opens only subscribes; marking notices read touches only
+// the device's own marks.
 func readOnlyRefused(w http.ResponseWriter, r *http.Request, c caller) bool {
 	if c.scope != ScopeRO {
 		return false
@@ -105,7 +106,7 @@ func readOnlyRefused(w http.ResponseWriter, r *http.Request, c caller) bool {
 	switch {
 	case r.Method == http.MethodGet, r.Method == http.MethodHead,
 		r.Method == http.MethodPost && r.URL.Path == "/v1/live/ticket",
-		r.URL.Path == "/v1/push/subscriptions":
+		r.URL.Path == "/v1/push/subscriptions", r.Method == http.MethodPost && r.URL.Path == "/v1/notices/read":
 		return false
 	}
 	writeJSON(w, 403, map[string]string{"error": "this device is read-only; pair it again with smithy pair (no --ro) for full access"})

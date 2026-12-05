@@ -58,6 +58,7 @@ const (
 	overlayStats     // /stats: the forge's views
 	overlayPlans     // /plans: plans, their spec and tasks, read-only
 	overlayCommits   // /commits: the session repo's log, read-only
+	overlayInbox     // /inbox: what the daemon told you, newest first
 )
 
 // chatTool is the data of a "tool" event: one tool call of a session's turn.
@@ -394,6 +395,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		m.overlay, m.agentSel = overlayAgents, max(m.listedAt(m.current), 0)
 	case "decisions":
 		m.openAsk()
+	case "inbox":
+		return m.openInbox()
 	case "automations":
 		return m.command("/" + automationsCmd)
 	case "bench":
@@ -643,6 +646,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.plansKey(msg)
 	case overlayJobs:
 		return m.jobsKey(msg)
+	case overlayInbox:
+		return m.inboxKey(msg)
 	case overlayUsage:
 		return m.usageKey(msg)
 	case overlayMemory:

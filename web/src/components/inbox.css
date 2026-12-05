@@ -1,0 +1,6 @@
+/* The bell sits in the 32px row like every other control; its panel's buttons keep the app's
+   one button weight. */
+.inbox .sph-popover__trigger:where(:not([data-as-child])) { width: var(--control-h); height: var(--control-h); }
+.sph-notification-inbox__action { height: var(--control-h); font-size: 12px; font-weight: var(--button-weight); }
+.sph-notification-inbox__item { min-height: var(--control-h); font-weight: var(--button-weight); }
+.sph-notification-inbox__list { max-height: min(60dvh, 480px); overflow: auto; }

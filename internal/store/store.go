@@ -99,6 +99,24 @@ var migrations = []string{
 	`CREATE VIRTUAL TABLE memories_fts USING fts5 (body, tags, topic_key, content = 'memories', content_rowid = 'id', tokenize = 'porter unicode61 remove_diacritics 2')`,
 	`INSERT INTO memories_fts (memories_fts) VALUES ('rebuild')`,
 	`ALTER TABLE memories ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0`,
+	`CREATE TABLE IF NOT EXISTS notices (
+		id       INTEGER PRIMARY KEY AUTOINCREMENT,
+		key      TEXT NOT NULL UNIQUE,
+		time     TEXT NOT NULL,
+		kind     TEXT NOT NULL,
+		server   TEXT NOT NULL DEFAULT '',
+		session  TEXT NOT NULL DEFAULT '',
+		title    TEXT NOT NULL,
+		text     TEXT NOT NULL DEFAULT '',
+		url      TEXT NOT NULL DEFAULT '',
+		decision TEXT NOT NULL DEFAULT '',
+		answered TEXT NOT NULL DEFAULT ''
+	)`,
+	`CREATE TABLE IF NOT EXISTS notice_reads (
+		reader TEXT NOT NULL,
+		notice INTEGER NOT NULL REFERENCES notices(id) ON DELETE CASCADE,
+		PRIMARY KEY (reader, notice)
+	)`,
 }
 
 // DefaultPath is <smithy home>/smithy.db.

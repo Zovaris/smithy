@@ -390,11 +390,12 @@ func foreground(ctx context.Context, o runOpts) int {
 	if cerr != nil {
 		fmt.Fprintf(os.Stderr, "%s: chat connectors: %s\n", name, text.Clean(cerr.Error()))
 	}
+	conns = append(conns, api.Inbox())
 	if api.Push != nil {
 		conns = append(conns, api.Push)
 	}
 	if len(conns) > 0 {
-		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: connect.Kinds, Input: api.Input, Intake: api.Intake,
+		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: inboxKinds, Input: api.Input, Intake: api.Intake,
 			Start: api.ChatStart, Free: FreeAnswer, Remotes: api.HubRemotes,
 			Answer: func(id, answer, by string) error { _, err := api.Answer(id, answer, by); return err },
 			Log:    func(l string) { _, _ = api.Append("log", "", map[string]string{"line": l}) }}

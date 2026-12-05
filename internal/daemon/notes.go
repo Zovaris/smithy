@@ -136,6 +136,9 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 	}
 	for _, e := range evs {
 		noteEvent(ctx, h, "", sv.chatBuf, e)
+		if n, ok := sessionNote(e, sv.sessionTitle(e.Session)); e.Kind == KindSessionStatus && ok {
+			h.Notify(ctx, n)
+		}
 		if _, err := sv.st.AppendCursor(nil, notesSource, strconv.FormatInt(e.Seq, 10)); err != nil {
 			return err
 		}

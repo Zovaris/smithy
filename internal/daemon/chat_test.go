@@ -19,7 +19,7 @@ func TestChatSessionAnswerGoesBackToItsThread(t *testing.T) {
 	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	c := &chatRec{}
-	h := &connect.Hub{Conns: []connect.Connector{c}, File: filepath.Join(t.TempDir(), "c.json"),
+	h := &connect.Hub{Conns: []connect.Connector{c}, File: filepath.Join(t.TempDir(), "c.json"), Kinds: inboxKinds,
 		Start: func(text, by string) (string, error) { return "s-1", nil }}
 	ctx := context.Background()
 	sv.NotesOnce(ctx, h)

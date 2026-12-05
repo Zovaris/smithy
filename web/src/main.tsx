@@ -59,6 +59,7 @@ const SideServers = lazy(() => import("./components/servers").then((m) => ({ def
 const Refined = lazy(() => import("./features/chat/refined"));
 const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
+const Inbox = lazy(() => import("./components/inbox"));
 // The auto and tend switches (header) and the one-time tend offer (above a session's composer).
 const ServiceSwitches = lazy(() => import("./components/services").then((m) => ({ default: m.ServiceSwitches })));
 const TendOffer = lazy(() => import("./components/services").then((m) => ({ default: m.TendOffer })));
@@ -332,6 +333,7 @@ function App() {
         <h1>{title}</h1>
         {s && <St s={s.status} />}
         {delta("")}
+        <Suspense fallback={null}><Inbox /></Suspense>
       </header>
       {sheet === "side" && <div class="scrim for-side" onClick={() => setSheet("")} />}
       <Sidebar ss={ss} v={v} cur={sid || v.name} pending={pend.length} conn={l.conn} sheet={sheet === "side"} onClose={() => setSheet("")}
@@ -346,6 +348,7 @@ function App() {
           {!currentServer() && <Suspense fallback={null}><ServiceSwitches /></Suspense>}
           {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span class="mono">{host()}</span></span>}
           {delta("rail-btn")}
+          <Suspense fallback={null}><Inbox /></Suspense>
           <span class="mono t3 clock" aria-label="Time">{now}</span>
           {rail && (
             <IconButton size="sm" className="rail-toggle" label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (⌥])"}

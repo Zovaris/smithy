@@ -94,6 +94,10 @@ func (m chatView) header(w int) []string {
 			return m.chip(" "+tag+" ", m.th.Muted, m.th.Overlay, false) + bar.Render(" ") + m.pill(bar)
 		}
 	}
+	if m.inbox.unread > 0 {
+		inner := pill
+		pill = func(bar lipgloss.Style) string { return m.inboxChip(bar) + inner(bar) }
+	}
 	tabs, _, _ := m.tabStrip(w)
 	if !m.tabsOn {
 		tabs = ""

@@ -132,6 +132,7 @@ type chatView struct {
 	mcp          mcpPanel
 	queue        queuePanel  // /queue state
 	jobs         jobsPanel   // /tasks state
+	inbox        inboxPanel  // /inbox and the header unread chip
 	forge        statsPanel  // /stats state
 	plans        plansPanel  // /plans state
 	mem          memoryPanel // /memory state
@@ -704,6 +705,8 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.loadStats()
 	case jobsMsg:
 		return m.jobsLoaded(msg)
+	case inboxMsg:
+		return m.inboxLoaded(msg), nil
 	case jobsTickMsg:
 		if msg.seq != m.jobs.seq || m.overlay != overlayJobs {
 			return m, nil
@@ -828,6 +831,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch {
 		case msg.Connected:
 			m.conn, m.connErr = "connected", ""
+			return m, tea.Batch(m.wait(), m.drain(), m.loadInbox())
+		case msg.Notices:
+			return m, tea.Batch(m.wait(), m.drain(), m.loadInbox())
 		case msg.Err != nil:
 			m.conn, m.connErr = "reconnecting", msg.Err.Error()
 		case msg.Event != nil && msg.Event.Seq > m.last:
@@ -1397,6 +1403,8 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.queueBox(out, w, m.height)
 	case overlayJobs:
 		out = m.jobsBox(out, w, m.height)
+	case overlayInbox:
+		out = m.inboxBox(out, w, m.height)
 	case overlayStats:
 		out = m.statsBox(out, w, m.height)
 	case overlayPlans:
