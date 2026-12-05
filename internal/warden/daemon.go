@@ -2,6 +2,7 @@ package warden
 
 import (
 	"errors"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -34,6 +35,13 @@ func daemonDoctor(r *report) {
 	if a := strings.TrimSpace(config.Get("daemon.allow", "")); a != "" {
 		r.warn("daemon.allow is set ("+a+"): the daemon trusts the Tailscale-User-Login header on *.ts.net requests, so it trusts any local user on this machine who can reach its port",
 			"keep it only on a single-user machine, or smithy config unset daemon.allow and use the token link (smithy web)")
+		port, _ := daemon.ConfigPort()
+		if i != nil {
+			if _, p, err := net.SplitHostPort(i.Addr); err == nil {
+				port, _ = strconv.Atoi(p)
+			}
+		}
+		tailscaleDoctor(r, tsRun, port)
 	}
 	if _, err := os.Stat(daemon.TokenFile()); err == nil {
 		if _, err := daemon.LoadToken(daemon.TokenFile(), false); err != nil {
