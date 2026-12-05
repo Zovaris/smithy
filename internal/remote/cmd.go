@@ -17,13 +17,14 @@ import (
 )
 
 // Usage is the text for `smithy servers --help`.
-const Usage = `usage: smithy servers [list | add <name> <url> [--code <code>] | rm <name> | use <name|local> | discover]
+const Usage = `usage: smithy servers [list | add <name> <url> [--code <code>] | rm <name> | rename <name> <new> | use <name|local> | discover]
 The smithy daemons this machine talks to: bare smithy, smithy chat and the web switcher use the
 default one (SMITHY_SERVER=<name|url>, or smithy chat's server flag, overrides it for one run).
   list       every saved server with its status (online, version, ready agents); * marks the default
   add        save a server; --code trades a one-time code from smithy pair on that machine for a
              device token (a tailscale serve URL needs none: daemon.allow decides there)
   rm         forget a server
+  rename     give a saved server another name (it stays the default when it was)
   use        make it the default; local goes back to this machine
   discover   the Tailscale peers running smithy (tailscale status, a 2s probe each, cached 5m)
 Saved in ~/.smithy/servers.json (0600: it holds device tokens).`
@@ -221,6 +222,15 @@ func Cmd(args []string, e Env) int {
 			return fail(err)
 		}
 		fmt.Fprintln(e.Out, "removed", args[0])
+	case "rename":
+		if len(args) != 2 {
+			fmt.Fprintln(e.Err, "smithy servers rename <name> <new name>")
+			return 2
+		}
+		if err := Rename(e.File, args[0], args[1]); err != nil {
+			return fail(err)
+		}
+		fmt.Fprintln(e.Out, "renamed", args[0], "to", strings.ToLower(strings.TrimSpace(args[1])))
 	case "use":
 		if len(args) != 1 {
 			fmt.Fprintln(e.Err, "smithy servers use <name|local>")

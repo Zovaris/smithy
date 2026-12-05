@@ -239,6 +239,7 @@ type chatView struct {
 	picker      *connectPicker                             // /connect's state while its box is open
 	connectLoad func() tea.Msg                             // loads /connect's servers; nil: none
 	connectJoin func(remote.Invite) (remote.Server, error) // pairs and saves a server, the default untouched
+	serverOps   serversOps                                 // /servers' changes
 	switchTo    *chatSwitch                                // set when /connect picked another server
 
 	shell    func(ctx context.Context, dir, line string) daemon.ShellRun // runs !cmd; nil: daemon.RunShell
@@ -517,7 +518,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	m.onJoined = srv.Name != remote.Local && srv.Name != ""
 	m.daemonMode, m.daemonLinger = st.Mode, st.Linger
 	m.server = serverName
-	m.connectLoad = defaultConnectLoad(func() (string, string) {
+	localDaemon := func() (string, string) {
 		if where == whereBackground || where == whereStandalone {
 			return url, tok
 		}
@@ -527,7 +528,9 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		}
 		t, _ := daemon.LoadToken(daemon.TokenFile(), false)
 		return i.URL(), t
-	})
+	}
+	m.connectLoad = defaultConnectLoad(localDaemon)
+	m.serverOps = defaultServersOps(localDaemon)
 	m.connectJoin = connectJoin
 	m.resume, m.resumeDir = resumeArgs(a, where), cwd()
 	if a.open != "" {
@@ -843,6 +846,14 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case connectJoinedMsg:
 		return m, m.joined(msg)
+	case serversDoneMsg:
+		return m, m.serversDone(msg)
+	case devicesLoadedMsg:
+		m.devicesLoaded(msg)
+		return m, nil
+	case pairedMsg:
+		m.paired(msg)
+		return m, nil
 	case chatDecidedMsg:
 		m.decided(msg)
 		return m, nil
