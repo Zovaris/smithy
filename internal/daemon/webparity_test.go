@@ -166,6 +166,78 @@ func TestServersAddPairsAndRemoves(t *testing.T) {
 	}
 }
 
+func TestServersJoinRenameDefaultAndPeers(t *testing.T) {
+	t.Parallel()
+	other, _ := newTest(t, filepath.Join(t.TempDir(), "o.db"))
+	other.Pair = &Pairing{File: filepath.Join(t.TempDir(), "devices.json")}
+	otherRemote := httptest.NewServer(other.RemoteHandler())
+	defer otherRemote.Close()
+
+	sv, local, _ := newRemoteTest(t)
+	sv.ServersFile = filepath.Join(t.TempDir(), "servers.json")
+	code, m := post(t, local.URL+"/v1/servers", `{"join":"`+otherRemote.URL+`"}`)
+	if code != 409 || m["needs_code"] != true {
+		t.Fatalf("a daemon that wants a code: %d %v", code, m)
+	}
+	oc, _ := other.Pair.NewCode()
+	js := remote.Invite{Routes: []string{otherRemote.URL}, Code: oc, Name: "box"}.String()
+	if code, m := post(t, local.URL+"/v1/servers", `{"join":"`+js+`"}`); code != 200 || m["name"] != "box" {
+		t.Fatalf("join string: %d %v", code, m)
+	}
+	res := do(t, "PATCH", local.URL+"/v1/servers/box", `{"name":"studio","default":true}`, auth)
+	if res.StatusCode != 200 {
+		t.Fatalf("rename: %d", res.StatusCode)
+	}
+	if l, _ := remote.Load(sv.ServersFile); l.Default != "studio" || l.Servers[0].Name != "studio" {
+		t.Fatalf("renamed and default: %+v", l)
+	}
+	var list struct{ Default string }
+	json.NewDecoder(do(t, "GET", local.URL+"/v1/servers", "", auth).Body).Decode(&list)
+	if list.Default != "studio" {
+		t.Fatalf("the list names the default: %+v", list)
+	}
+	if res := do(t, "PATCH", local.URL+"/v1/servers/local", `{"default":true}`, auth); res.StatusCode != 200 {
+		t.Fatalf("local default: %d", res.StatusCode)
+	}
+	if l, _ := remote.Load(sv.ServersFile); l.Default != "" {
+		t.Fatalf("local is the default again: %+v", l)
+	}
+	if res := do(t, "PATCH", local.URL+"/v1/servers/nope", `{"default":true}`, auth); res.StatusCode != 404 {
+		t.Fatalf("unknown server: %d", res.StatusCode)
+	}
+	sv.Peers = func(context.Context) ([]remote.Found, error) {
+		return []remote.Found{{Host: "studio", URL: otherRemote.URL}, {Host: "lab", URL: "https://lab.ts.net"}}, nil
+	}
+	var p struct{ Peers []remote.Found }
+	json.NewDecoder(do(t, "GET", local.URL+"/v1/peers", "", auth).Body).Decode(&p)
+	if len(p.Peers) != 1 || p.Peers[0].Host != "lab" {
+		t.Fatalf("saved peers are left out: %+v", p)
+	}
+	if res := do(t, "GET", local.URL+"/v1/peers", "", map[string]string{LoginHeader: "me@example.com"}); res.StatusCode != 403 && res.StatusCode != 401 {
+		t.Fatalf("a tailnet login cannot list peers: %d", res.StatusCode)
+	}
+}
+
+func TestPairCodeComesWithAJoinStringAndQR(t *testing.T) {
+	t.Parallel()
+	sv, local, _ := newRemoteTest(t)
+	var b struct {
+		Code, Join string
+		QR         []string
+	}
+	json.NewDecoder(do(t, "POST", local.URL+"/v1/pair/code", "{}", auth).Body).Decode(&b)
+	if b.Code == "" || b.Join != "" {
+		t.Fatalf("no route: the code alone: %+v", b)
+	}
+	sv.Reach = func(context.Context) remote.Invite {
+		return remote.Invite{Routes: []string{"https://box.tail1.ts.net"}, ID: "abc", Name: "box"}
+	}
+	json.NewDecoder(do(t, "POST", local.URL+"/v1/pair/code", "{}", auth).Body).Decode(&b)
+	if b.Join != "smithy://pair/"+b.Code+"/abc/box/https://box.tail1.ts.net" || len(b.QR) < 21 || len(b.QR[0]) != len(b.QR) {
+		t.Fatalf("join and qr: %+v", b)
+	}
+}
+
 func TestPastedImagesLiveUnderHomeAndAreRemoved(t *testing.T) {
 	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
