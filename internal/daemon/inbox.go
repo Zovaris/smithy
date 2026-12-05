@@ -49,10 +49,17 @@ func (in *Inbox) Name() string { return "inbox" }
 // Thread keeps the session as its own thread.
 func (in *Inbox) Thread(_ context.Context, session, _ string) (string, error) { return session, nil }
 
+// chatHints are what the hub and NoteOf add for chat threads; the inbox answers elsewhere.
+var chatHints = []string{"Or reply to this message to answer in your own words.", "Reply in this thread to answer."}
+
 // Send keeps n and publishes it; the ref is the notice id.
 func (in *Inbox) Send(_ context.Context, _ string, n connect.Note, _ []connect.Button) (string, error) {
+	body := n.Text
+	for _, hint := range chatHints {
+		body = strings.TrimSpace(strings.TrimSuffix(body, hint))
+	}
 	got, err := in.sv.st.AddNotice(store.Notice{Key: n.Key, Kind: n.Kind, Session: n.Session, Title: text.Cut(n.Title, 200),
-		Text: text.Cut(n.Text, 2000), URL: n.URL, Decision: n.Decision})
+		Text: text.Cut(body, 2000), URL: n.URL, Decision: n.Decision})
 	if err != nil {
 		return "", err
 	}

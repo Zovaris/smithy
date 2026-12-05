@@ -31,7 +31,7 @@ func TestInboxKeepsNotesAndReadsArePerDevice(t *testing.T) {
 	sv, u := pushServer(t)
 	ro, _ := pairDevice(t, sv, "phone", ScopeRO)
 	in := sv.Inbox()
-	h := &connect.Hub{Conns: []connect.Connector{in}, File: filepath.Join(t.TempDir(), "hub.json")}
+	h := &connect.Hub{Conns: []connect.Connector{in}, File: filepath.Join(t.TempDir(), "hub.json"), Free: func(string) bool { return true }}
 
 	n := connect.Note{Key: "asked|decide:b/i/1", Kind: "decision", Session: "b/i", Title: "Decision needed", Text: "which?", Decision: "decide:b/i/1", Options: []string{"a", "b"}}
 	h.Notify(context.Background(), n)
@@ -43,7 +43,7 @@ func TestInboxKeepsNotesAndReadsArePerDevice(t *testing.T) {
 
 	local := bearer(testToken)
 	l := notices(t, u, local)
-	if len(l.Notices) != 2 || l.Unread != 2 || l.Notices[1].Decision != "decide:b/i/1" || l.Notices[1].Session != "b/i" {
+	if len(l.Notices) != 2 || l.Unread != 2 || l.Notices[1].Decision != "decide:b/i/1" || l.Notices[1].Session != "b/i" || l.Notices[1].Text != "which?" {
 		t.Fatalf("%+v", l)
 	}
 	if code, body := status(t, do(t, "POST", u+"/v1/notices/read", `{"ids":[`+itoa(l.Notices[1].ID)+`]}`, local)); code != 200 {
