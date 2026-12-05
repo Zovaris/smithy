@@ -7,11 +7,10 @@ import "@zovaris/sephiro/css/toggle.css";
 import { useEffect, useState } from "preact/hooks";
 import { loadSettings, setSetting } from "../lib/actions";
 import { notify } from "../lib/notify";
-import { closeWarning, useCloseGuard } from "../lib/closing";
-import { useLive } from "../lib/live";
-import { sessions } from "../lib/store";
+import { lazy, Suspense } from "preact/compat";
 import { OFFERED, setAuto, setTend, shouldOffer, TEND_MODES, type TendMode, useServices } from "../lib/services";
 
+const CloseGuard = lazy(() => import("./closeguard"));
 const fail = (x: unknown) => void notify("error: " + (x instanceof Error ? x.message : String(x)));
 const modes = TEND_MODES.map((m) => ({ value: m, label: m }));
 
@@ -19,7 +18,7 @@ const modes = TEND_MODES.map((m) => ({ value: m, label: m }));
 // state; the header and Settings show the same pair. Nothing renders when the daemon lacks them.
 export function ServiceSwitches({ wide = false }: { wide?: boolean }) {
   const s = useServices();
-  const guard = wide ? null : <CloseGuard />;
+  const guard = wide ? null : <Suspense fallback={null}><CloseGuard /></Suspense>;
   if (!s) return guard;
   const auto = s.auto.enabled;
   return (
@@ -64,11 +63,3 @@ export function TendOffer({ hasPR }: { hasPR: boolean }) {
   );
 }
 
-// CloseGuard is the header badge and the leave-page confirm while this tab is a client of an
-// attached daemon with sessions working: closing it does not stop them, the daemon exits after.
-export function CloseGuard() {
-  const l = useLive();
-  const warn = closeWarning(l.mode, sessions(l.store).filter((x) => x.status === "working" || x.status === "needs_you").length);
-  useCloseGuard(warn);
-  return warn ? <span class="tag close-warn" role="status" title={warn}><span>{warn}</span></span> : null;
-}
