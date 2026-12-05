@@ -78,11 +78,17 @@ func loadSettings() (Settings, error) {
 	return out, nil
 }
 
-// settingsGuard lets only this machine's daemon token write or read settings, from no other origin.
+// settingsGuard lets only this machine's daemon token touch keys and providers, from no other origin.
 func settingsGuard(w http.ResponseWriter, r *http.Request) bool {
 	if !localOnly(w, r) {
 		return false
 	}
+	return configGuard(w, r)
+}
+
+// configGuard lets any caller the API let in read settings (secrets masked) and change them from
+// no other origin; an ro device was already refused its writes (ADR 0022 amendment).
+func configGuard(w http.ResponseWriter, r *http.Request) bool {
 	if r.Method == http.MethodGet {
 		return true
 	}
@@ -94,7 +100,7 @@ func settingsGuard(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (sv *Server) listSettings(w http.ResponseWriter, r *http.Request) {
-	if !settingsGuard(w, r) {
+	if !configGuard(w, r) {
 		return
 	}
 	s, err := loadSettings()
@@ -115,7 +121,7 @@ func readBody(w http.ResponseWriter, r *http.Request, v any, shape string) bool 
 
 // putSetting saves a key in the user's file (the daemon has no repo of its own); secrets go through /v1/keys.
 func (sv *Server) putSetting(w http.ResponseWriter, r *http.Request) {
-	if !settingsGuard(w, r) {
+	if !configGuard(w, r) {
 		return
 	}
 	key := r.PathValue("key")
@@ -136,7 +142,7 @@ func (sv *Server) putSetting(w http.ResponseWriter, r *http.Request) {
 }
 
 func (sv *Server) deleteSetting(w http.ResponseWriter, r *http.Request) {
-	if !settingsGuard(w, r) {
+	if !configGuard(w, r) {
 		return
 	}
 	key := r.PathValue("key")

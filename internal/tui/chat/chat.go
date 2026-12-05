@@ -158,7 +158,7 @@ type chatView struct {
 	themeSel     int
 
 	welcome      welcomeStep
-	onJoined     bool // on a saved server of another machine: its settings and first run are its owner's
+	onJoined     bool // on a saved server of another machine: its first run is its owner's
 	welcomeAgent string
 	welcomeNote  string // the walk's last saved pick, printed once when it ends
 	welcomeSet   *api.Settings
@@ -597,7 +597,7 @@ func (m *chatView) release() {
 }
 
 func (m chatView) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.startSettings(), clockTick(), m.loadServices(), m.startStats(), m.registerFolder())
+	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadServices(), m.startStats(), m.registerFolder())
 }
 
 // folderAPI registers the chat's folder with a daemon on this machine, so /files, /pr and

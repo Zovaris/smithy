@@ -50,6 +50,11 @@ desktop app. A device gets its token by redeeming a one-time pairing code.
   proxied clients share one bucket, and the global cap bounds it.
 - **Local-only stays local-only.** These still require the local owner: minting pairing codes,
   other devices' records, saved servers, settings, setup and metrics.
+- **Amendment (2026-12-04): settings follow the device scope.** A client must be able to configure
+  its server: an rw device (or a verified Tailscale login) reads and changes settings (`GET`, `PUT`, `DELETE /v1/settings`), from
+  no foreign origin. An ro device reads them and gets 403 on writes. Secrets are never returned to
+  anyone (masked as in the local UI) and never written through settings; keys (`/v1/keys`) and
+  provider tests stay local-only.
 
 ### Considered and rejected
 
