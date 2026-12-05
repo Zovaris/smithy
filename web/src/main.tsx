@@ -333,6 +333,7 @@ function App() {
         <h1>{title}</h1>
         {s && <St s={s.status} />}
         {delta("")}
+        <Suspense fallback={null}><Inbox /></Suspense>
       </header>
       {sheet === "side" && <div class="scrim for-side" onClick={() => setSheet("")} />}
       <Sidebar ss={ss} v={v} cur={sid || v.name} pending={pend.length} conn={l.conn} sheet={sheet === "side"} onClose={() => setSheet("")}
