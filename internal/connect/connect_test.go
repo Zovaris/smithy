@@ -14,6 +14,7 @@ type fake struct {
 	name    string
 	threads map[string]string
 	sent    []string
+	texts   []string
 	updated []string
 	failT   bool
 	failS   int
@@ -41,6 +42,7 @@ func (f *fake) Send(_ context.Context, thread string, n Note, buttons []Button) 
 		bs = append(bs, b.Label+"="+b.Data)
 	}
 	f.sent = append(f.sent, thread+"|"+n.Kind+"|"+n.Title+"|"+strings.Join(bs, ","))
+	f.texts = append(f.texts, n.Text)
 	return "m" + string(rune('0'+len(f.sent))), nil
 }
 func (f *fake) Update(_ context.Context, ref string, n Note) error {

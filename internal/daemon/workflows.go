@@ -407,7 +407,7 @@ func (sv *Server) scheduleHook(w http.ResponseWriter, r *http.Request, name stri
 		notFound()
 		return
 	}
-	if host, _, err := net.SplitHostPort(r.RemoteAddr); err != nil || !net.ParseIP(host).IsLoopback() {
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err != nil || !net.ParseIP(host).IsLoopback() || viaTunnel(r) {
 		notFound()
 		return
 	}

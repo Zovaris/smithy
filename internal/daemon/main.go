@@ -396,10 +396,11 @@ func foreground(ctx context.Context, o runOpts) int {
 	}
 	if len(conns) > 0 {
 		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: inboxKinds, Input: api.Input, Intake: api.Intake,
-			Start: api.ChatStart, Free: FreeAnswer,
+			Start: api.ChatStart, Free: FreeAnswer, Remotes: api.HubRemotes,
 			Answer: func(id, answer, by string) error { _, err := api.Answer(id, answer, by); return err },
 			Log:    func(l string) { _, _ = api.Append("log", "", map[string]string{"line": l}) }}
 		spawn(func() { api.RunNotes(tctx, hub, 30*time.Second) })
+		spawn(func() { api.RunRemoteNotes(tctx, hub, 30*time.Second) })
 		spawn(func() { RunReport(tctx, hub, time.Hour) })
 		spawn(func() { hub.Run(tctx) })
 	}
@@ -476,6 +477,7 @@ func foreground(ctx context.Context, o runOpts) int {
 				_, _ = api.Append("daemon_down", "", map[string]any{"pid": info.PID})
 				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 				defer cancel()
+				api.StopTunnel()
 				_ = hs.Shutdown(ctx)
 				if rs != nil {
 					_ = rs.Shutdown(ctx)

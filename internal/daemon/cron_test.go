@@ -131,4 +131,5 @@ func TestRunNowWorkflowTemplateAndPrompt(t *testing.T) {
 	if res := do(t, "POST", u+"/v1/run", `{"workflow":"nope"}`, auth); res.StatusCode != 404 {
 		t.Fatalf("unknown: %d", res.StatusCode)
 	}
+	sv.Workflows.Wait()
 }

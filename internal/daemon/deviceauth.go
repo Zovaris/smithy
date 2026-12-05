@@ -75,7 +75,7 @@ func (sv *Server) authenticate(r *http.Request, remote bool) (caller, bool) {
 		}
 	}
 	if d, ok := sv.device(r); ok {
-		sv.Pair.Seen(d.ID, clientIP(r, sv.TrustedProxies))
+		sv.Pair.Seen(d.ID, sv.clientAddr(r))
 		return caller{who: "device:" + d.Name, scope: d.Scope, device: d.ID}, true
 	}
 	if remote || !tailnet {

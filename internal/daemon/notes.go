@@ -131,18 +131,12 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 	if err != nil {
 		return err
 	}
+	if sv.chatBuf == nil {
+		sv.chatBuf = map[string]string{}
+	}
 	for _, e := range evs {
-		if e.Kind == KindSessionText || e.Kind == KindSessionStatus {
-			sv.chatNote(ctx, h, e)
-			if n, ok := sessionNote(e, sv.sessionTitle(e.Session)); e.Kind == KindSessionStatus && ok {
-				h.Notify(ctx, n)
-			}
-		} else if e.Kind == KindAnswered {
-			var o Outcome
-			if json.Unmarshal(e.Data, &o) == nil {
-				h.Resolve(ctx, o.ID, line1(o.Answer, 200), line1(o.By, 80))
-			}
-		} else if n, ok := NoteOf(e); ok {
+		noteEvent(ctx, h, "", sv.chatBuf, e)
+		if n, ok := sessionNote(e, sv.sessionTitle(e.Session)); e.Kind == KindSessionStatus && ok {
 			h.Notify(ctx, n)
 		}
 		if _, err := sv.st.AppendCursor(nil, notesSource, strconv.FormatInt(e.Seq, 10)); err != nil {
@@ -152,35 +146,58 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 	return nil
 }
 
+// noteEvent sends one event of server ("" is this daemon) through h: a chat session's text,
+// an answered decision (editing its messages) or a note. A saved server's sessions, decisions and
+// keys are qualified with its name, so they never meet this daemon's.
+func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[string]string, e store.Event) {
+	switch {
+	case e.Kind == KindSessionText || e.Kind == KindSessionStatus:
+		chatNote(ctx, h, server, buf, e)
+	case e.Kind == KindAnswered:
+		var o Outcome
+		if json.Unmarshal(e.Data, &o) == nil {
+			h.Resolve(ctx, connect.Qualify(server, o.ID), line1(o.Answer, 200), line1(o.By, 80))
+		}
+	default:
+		n, ok := NoteOf(e)
+		if !ok {
+			return
+		}
+		if server != "" && server != connect.Local {
+			n.Server, n.Key = server, server+"|"+n.Key
+			n.Session, n.Decision = connect.Qualify(server, n.Session), connect.Qualify(server, n.Decision)
+		}
+		h.Notify(ctx, n)
+	}
+}
+
 // maxChatBuf caps how much of one turn's answer is kept for the chat thread (the end is kept).
 const maxChatBuf = 64 << 10
 
-// chatNote collects a chat session's text and sends it back through h once its turn ends (the
-// session stops working). Sessions not started from a chat channel are skipped.
-func (sv *Server) chatNote(ctx context.Context, h *connect.Hub, e store.Event) {
-	if e.Session == "" || !h.IsChat(e.Session) {
+// chatNote collects a chat session's text in buf and sends it back through h once its turn ends
+// (the session stops working). Sessions not started from a chat channel are skipped.
+func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string]string, e store.Event) {
+	s := connect.Qualify(server, e.Session)
+	if e.Session == "" || !h.IsChat(s) {
 		return
 	}
 	var d map[string]string
 	if json.Unmarshal(e.Data, &d) != nil {
 		return
 	}
-	if sv.chatBuf == nil {
-		sv.chatBuf = map[string]string{}
-	}
 	if e.Kind == KindSessionText {
-		b := sv.chatBuf[e.Session] + d["text"]
+		b := buf[s] + d["text"]
 		if len(b) > maxChatBuf {
 			b = b[len(b)-maxChatBuf:]
 		}
-		sv.chatBuf[e.Session] = b
+		buf[s] = b
 		return
 	}
-	if d["status"] == StatusWorking || sv.chatBuf[e.Session] == "" {
+	if d["status"] == StatusWorking || buf[s] == "" {
 		return
 	}
-	h.Reply(ctx, e.Session, strconv.FormatInt(e.Seq, 10), strings.ToValidUTF8(sv.chatBuf[e.Session], ""))
-	delete(sv.chatBuf, e.Session)
+	h.Reply(ctx, s, strconv.FormatInt(e.Seq, 10), strings.ToValidUTF8(buf[s], ""))
+	delete(buf, s)
 }
 
 // ChatStart starts a session for a message in a chat channel, in the default project with the
