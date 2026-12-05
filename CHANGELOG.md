@@ -9,6 +9,10 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ## Unreleased
 
+### Details
+
+- ADRs 0022-0024 record the v0.30 Remote decisions. 0022: one device token for every remote client, the Tailscale header checked by whois, `rw` and `ro` scopes, tickets for the live channel, `?token=` deprecated until v0.31, and pairing caps with trusted proxies. 0023: the transports: system Tailscale, opt-in embedded tsnet, an SSH bridge and a Cloudflare quick tunnel, with no relay. 0024: the Tauri 2 desktop app, unsigned, with its own updater key.
+
 ## v0.29.0 — 2026-12-04 — Explorer update
 
 ### Highlights
