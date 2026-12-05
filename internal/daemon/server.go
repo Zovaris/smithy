@@ -69,6 +69,8 @@ type Server struct {
 	Runners RunnerFor
 	// Version is the daemon binary's version, reported in State so a client can warn on a mismatch.
 	Version string
+	// Origins are the page origins (daemon.origins) a detached client may call the API from.
+	Origins []string
 	// Ready, when set, replaces agent detection (tests).
 	Ready func() []agents.Ready
 	// StatsDemo serves GET /v1/stats from the demo world (smithy daemon --demo).
@@ -457,7 +459,8 @@ func (sv *Server) Handler() http.Handler {
 			web.Handler().ServeHTTP(w, r)
 			return
 		}
-		if sv.public(w, r) {
+		r, done := sv.cors(w, r)
+		if done || sv.public(w, r) {
 			return
 		}
 		liveToken(r)
@@ -488,7 +491,8 @@ func (sv *Server) RemoteHandler() http.Handler {
 			web.Handler().ServeHTTP(w, r)
 			return
 		}
-		if sv.public(w, r) {
+		r, done := sv.cors(w, r)
+		if done || sv.public(w, r) {
 			return
 		}
 		liveToken(r)
@@ -571,7 +575,7 @@ func (sv *Server) state(w http.ResponseWriter, r *http.Request) {
 	sv.mu.Lock()
 	last := sv.lastSeq
 	sv.mu.Unlock()
-	st := State{PID: os.Getpid(), Started: sv.started, LastSeq: last, Pending: sv.Pending(), Version: sv.Version}
+	st := State{PID: os.Getpid(), Started: sv.started, LastSeq: last, Pending: sv.Pending(), Version: sv.Version, API: APIVersion}
 	if sv.ServeState != nil {
 		st.Serve = sv.ServeState()
 	}
@@ -579,13 +583,17 @@ func (sv *Server) state(w http.ResponseWriter, r *http.Request) {
 }
 
 // sameOrigin refuses a request a browser could forge from another site: the body must be JSON
-// (not a simple form or text post), the fetch not cross-site and any Origin the daemon's own host.
+// (not a simple form or text post), the fetch not cross-site and any Origin the daemon's own host
+// or one listed in daemon.origins.
 // A body-less DELETE needs no Content-Type: DELETE is never a CORS simple request, so a browser
 // preflights it cross-site, and the Sec-Fetch-Site and Origin checks below still apply.
 func sameOrigin(r *http.Request) (int, string) {
 	bodyless := r.Method == http.MethodDelete && r.ContentLength == 0
 	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" && !bodyless {
 		return 415, "Content-Type must be application/json"
+	}
+	if allowedOrigin(r) {
+		return 0, ""
 	}
 	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 		return 403, "cross-site request"
