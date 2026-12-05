@@ -276,6 +276,7 @@ type State struct {
 	Pending []Decision `json:"pending"`
 	Serve   any        `json:"serve,omitempty"`
 	Version string     `json:"version,omitempty"`
+	API     int        `json:"api"` // the API version (daemon.APIVersion) a bundled client checks before it talks
 }
 
 // TaskBoard is GET /v1/tasks: a project's task lists, the files `smithy tasks` reads.

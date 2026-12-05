@@ -7,7 +7,7 @@ import { ACTIONS } from "../../lib/commands";
 import { setAuto } from "../../lib/services";
 import { nextDetail, type Detail } from "../../lib/detail";
 import type { Info } from "../../components/info";
-import { api } from "../../lib/auth";
+import { api, getTarget } from "../../lib/auth";
 import { decide, stopSession } from "../../lib/live";
 import { effortLevels, effortMax, effortOptions } from "../../lib/parity";
 import { AUTOMATIONS, go } from "../../lib/router";
@@ -28,9 +28,10 @@ const help = (): Info => ({
 
 // remote is /remote as the TUI shows it, for the address this page was opened on.
 function remote(): Info {
-  const port = location.port || "7477";
+  const at = new URL(getTarget().base || location.href);
+  const port = at.port || "7477";
   const lines = ["#FROM ANOTHER MACHINE"];
-  if (location.hostname.endsWith(".ts.net")) lines.push("ok " + location.origin + "\tserved on your tailnet; daemon.allow decides who gets in");
+  if (at.hostname.endsWith(".ts.net")) lines.push("ok " + at.origin + "\tserved on your tailnet; daemon.allow decides who gets in");
   else lines.push("-> tailscale serve --bg " + port + "\tserves this daemon on your tailnet, nothing exposed to the internet",
     "-> smithy config set daemon.allow <login>\tthe tailnet logins let in, comma separated",
     "then open https://<this machine>.<tailnet>.ts.net\ton your phone, or smithy attach it from a laptop");

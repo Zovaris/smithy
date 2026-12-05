@@ -125,9 +125,10 @@ func (sv *Server) liveSocket(w http.ResponseWriter, r *http.Request) {
 	sv.Hub().ServeHTTP(w, r)
 }
 
-// ownOrigin refuses, with a 403, a browser request from another page's origin.
+// ownOrigin refuses, with a 403, a browser request from another page's origin unless it is listed
+// in daemon.origins.
 func ownOrigin(w http.ResponseWriter, r *http.Request) bool {
-	if o := r.Header.Get("Origin"); o != "" {
+	if o := r.Header.Get("Origin"); o != "" && !allowedOrigin(r) {
 		u, err := url.Parse(o)
 		if err != nil || !strings.EqualFold(u.Host, r.Host) {
 			http.Error(w, "foreign origin", http.StatusForbidden)

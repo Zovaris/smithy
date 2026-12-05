@@ -408,6 +408,7 @@ export type State = {
   pending: Decision[];
   serve?: unknown;
   version?: string;
+  api: number;
 };
 
 export type StatsReport = {
