@@ -175,6 +175,9 @@ func (m chatView) inboxBox(screen []string, w, h int) []string {
 		}
 		hint = append(hint, ago(m.since(n.Time)))
 		label := kit.Clean(n.Title)
+		if first, _, _ := strings.Cut(n.Text, "\n"); first != "" {
+			label += " · " + kit.Short(kit.Clean(first), 60)
+		}
 		if n.Read {
 			c = t.Dim
 		} else {
