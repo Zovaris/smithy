@@ -58,6 +58,9 @@ func registerHarness() {
 	register("join", harnessSummary["join"], remote.JoinUsage, "--", func(args []string) int {
 		return remote.JoinCmd(args, joinEnv())
 	})
+	register("bridge", harnessSummary["bridge"], daemon.BridgeUsage, "--pair", func(args []string) int {
+		return daemon.BridgeCmd(args, daemon.BridgeEnv{})
+	})
 	noArgs = func() int { return chat.Chat(nil) }
 	serveMain = daemon.ServeOrAttach
 }

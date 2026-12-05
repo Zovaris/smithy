@@ -2,6 +2,7 @@ package remote
 
 import (
 	"context"
+
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/internal/bridge"
 )
 
 // Usage is the text for `smithy servers --help`.
@@ -36,13 +39,15 @@ type Env struct {
 }
 
 // JoinUsage is the text for `smithy join --help`.
-const JoinUsage = `usage: smithy join <join string | url [code]>
+const JoinUsage = `usage: smithy join <join string | url [code] | ssh://[user@]host[:port]>
 Connects this machine to a smithy daemon on another one, in one step: it reaches the daemon,
 pairs with the one-time code, saves it (smithy servers lists it), makes it the default and opens
 smithy on it. Bare smithy goes there from then on; /connect switches, local is this machine.
   join string   what smithy remote on prints there: smithy://pair/<code>/...
   url [code]    a daemon url, with a code from smithy pair there; without one smithy asks for it
                 when the daemon does not let this machine in already (daemon.allow)
+  ssh://...     runs your own ssh (~/.ssh/config, agent, ProxyJump work) and smithy bridge on the
+                host: no pairing code, nothing listening there; smithy must be on its PATH
 Saved in ~/.smithy/servers.json (0600: it holds the device token).`
 
 // JoinCmd runs `smithy join`.
@@ -73,7 +78,15 @@ func JoinCmd(args []string, e Env) int {
 		fmt.Fprintln(e.Err, "smithy join: warning: every url is plain http off loopback and Tailscale; the device token crosses the network unencrypted")
 	}
 	ctx := context.Background()
-	s, err := Join(ctx, e.File, inv, e.Host(), true)
+	var s Server
+	if bridge.Is(inv.Routes[0]) {
+		s, err = PairSSH(ctx, inv.Routes[0], inv.Name, e.Host(), e.Ask != nil)
+		if err == nil {
+			err = SaveJoined(e.File, &s, true)
+		}
+	} else {
+		s, err = Join(ctx, e.File, inv, e.Host(), true)
+	}
 	if errors.Is(err, ErrNeedsCode) && e.Ask != nil {
 		c, aerr := e.Ask("pairing code from smithy pair on " + inv.Name + ": ")
 		if aerr != nil || strings.TrimSpace(c) == "" {
@@ -86,7 +99,9 @@ func JoinCmd(args []string, e Env) int {
 		return fail(err)
 	}
 	how := "paired"
-	if s.Token == "" {
+	if bridge.Is(s.URL) {
+		how = "paired over ssh"
+	} else if s.Token == "" {
 		how = "let in by its daemon.allow"
 	}
 	fmt.Fprintf(e.Out, "joined %s (%s, %s); it is the default now: bare smithy opens it, smithy servers use local goes back\n", s.Name, s.URL, how)
@@ -240,7 +255,7 @@ func PrivateURL(u string) bool {
 	if err != nil {
 		return false
 	}
-	if p.Scheme == "https" {
+	if p.Scheme == "https" || p.Scheme == "ssh" {
 		return true
 	}
 	h := p.Hostname()

@@ -21,7 +21,7 @@ Daily
                 line) or on a webhook, GitHub event or file change
   daemon        run the auto loop with a local API (events, decisions)
   join          connect this machine to another one's daemon with its join
-                string
+                string or ssh://
   memory        memory every agent shares: list, search, add, edit, forget,
                 approve, export, import
   pair          one-time code another machine trades for a device token
