@@ -446,6 +446,13 @@ func foreground(ctx context.Context, o runOpts) int {
 					return nil, err
 				}
 			}
+			if o.writeInfo {
+				if opts, on := TailnetFromConfig(); on {
+					if err := api.StartTailnet(opts); err != nil {
+						_, _ = api.Append("log", "", map[string]string{"line": "daemon: embedded tailnet node: " + err.Error()})
+					}
+				}
+			}
 			_, _ = api.Append("daemon_up", "", map[string]any{"pid": info.PID, "addr": info.Addr})
 			api.Life = o.life
 			api.Busy = func() bool {
@@ -469,6 +476,7 @@ func foreground(ctx context.Context, o runOpts) int {
 				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 				defer cancel()
 				_ = hs.Shutdown(ctx)
+				api.StopTailnet()
 				if rs != nil {
 					_ = rs.Shutdown(ctx)
 				}

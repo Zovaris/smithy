@@ -95,6 +95,9 @@ func Authorize(r *http.Request, token string) (string, bool) {
 }
 
 func hostKind(r *http.Request) (loopback, tailnet bool) {
+	if _, ok := viaNode(r); ok {
+		return false, true
+	}
 	host := strings.ToLower(r.Host)
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h

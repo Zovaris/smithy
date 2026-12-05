@@ -95,6 +95,7 @@ type Server struct {
 	TrustedProxies []*net.IPNet
 	// Whois, when set, replaces `tailscale whois` to verify a Tailscale-User-Login (tests).
 	Whois func(ctx context.Context, ip string) (string, error)
+	node  tailnetNode
 	// Servers lists the saved servers the web switcher reaches through this daemon; nil: none.
 	Servers func() ([]RemoteServer, error)
 	// JobAfter is how long a `!cmd` runs in place before it moves to the background (negative:
@@ -473,6 +474,7 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("/v1/servers/{name}/{rest...}", sv.proxyServer)
 	mux.HandleFunc("GET /v1/devices", sv.listDevices)
 	mux.HandleFunc("DELETE /v1/devices/{id}", sv.revokeDevice)
+	mux.HandleFunc("/v1/remote/tailnet", sv.tailnetAPI)
 	return sv.guarded(mux, false)
 }
 
