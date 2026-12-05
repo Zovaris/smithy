@@ -17,6 +17,7 @@ const HINTS: Record<string, string> = {
   theme: "steel, frost, plum, moss, dune, dusk, rose, light or dark",
   mode: "transcript detail",
   connect: "servers",
+  servers: "add, rename, default, devices",
   remote: "from another machine",
   agents: "",
   board: "",

@@ -21,6 +21,7 @@ import (
 	"github.com/Zovaris/smithy/internal/connect"
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/models"
+	"github.com/Zovaris/smithy/internal/remote"
 	"github.com/Zovaris/smithy/internal/store"
 	"github.com/Zovaris/smithy/internal/web"
 	"github.com/Zovaris/smithy/internal/workflow"
@@ -103,6 +104,11 @@ type Server struct {
 	JobAfter time.Duration
 	// ServersFile is servers.json: the web adds and removes servers there, and lists it when Servers is nil.
 	ServersFile string
+	// Reach names how another machine reaches this daemon (routes, id, name) for the join string
+	// a pairing code comes with; nil or no routes: the code comes alone.
+	Reach func(ctx context.Context) remote.Invite
+	// Peers lists the Tailscale peers running smithy for the web's Add server; nil: none.
+	Peers func(ctx context.Context) ([]remote.Found, error)
 
 	mu         sync.Mutex
 	folders    map[string]bool // folders local TUIs registered (POST /v1/folders), under mu
@@ -465,6 +471,8 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/servers", sv.listServers)
 	mux.HandleFunc("POST /v1/servers", sv.addServer)
 	mux.HandleFunc("DELETE /v1/servers/{name}", sv.removeServer)
+	mux.HandleFunc("PATCH /v1/servers/{name}", sv.editServer)
+	mux.HandleFunc("GET /v1/peers", sv.listPeers)
 	mux.HandleFunc("POST /v1/sessions/{id}/shell", sv.sessionShell)
 	mux.HandleFunc("GET /v1/jobs", sv.listJobs)
 	mux.HandleFunc("GET /v1/jobs/{id}", sv.getJob)
@@ -561,7 +569,11 @@ func (sv *Server) pairCode(w http.ResponseWriter, r *http.Request) {
 	c, exp := sv.Pair.NewScopedCode(b.Scope)
 	_, _ = sv.Append("log", "", map[string]string{"line": "daemon: " + b.Scope + " pairing code made, valid until " + exp.Local().Format("15:04:05")})
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, 200, map[string]any{"code": c, "expires": exp, "scope": b.Scope})
+	out := map[string]any{"code": c, "expires": exp, "scope": b.Scope}
+	if js, q := sv.joinFor(r.Context(), c); js != "" {
+		out["join"], out["qr"] = js, q
+	}
+	writeJSON(w, 200, out)
 }
 
 // redeem is POST /v1/pair {code, name}: trades a code for a device token.

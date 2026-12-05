@@ -359,6 +359,24 @@ func (e *RemoteEnv) invite(ctx context.Context, i *Info, base, login, name strin
 	return 0
 }
 
+// reach is how another machine reaches the daemon on port: its tailscale serve URL when this
+// machine serves it, then daemon.listen; the id and a short host name come with it.
+func reach(ctx context.Context, port int) remote.Invite {
+	e := &RemoteEnv{}
+	e.defaults()
+	inv := remote.Invite{ID: e.ID(), Name: shortHost(e.Host)}
+	if st, err := e.tailnet(ctx); err == nil {
+		inv.Name = shortHost(st.SelfHost, e.Host)
+		if e.served(ctx, port) {
+			inv.Routes = append(inv.Routes, "https://"+st.SelfDNS)
+		}
+	}
+	if l := e.Get("daemon.listen"); l != "" {
+		inv.Routes = append(inv.Routes, "http://"+l)
+	}
+	return inv
+}
+
 func shortHost(names ...string) string {
 	for _, n := range names {
 		if n, _, _ = strings.Cut(strings.TrimSpace(n), "."); n != "" {

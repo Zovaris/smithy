@@ -1,6 +1,6 @@
-// The Settings sections the TUI reaches with /set, /keys, /serve, /doctor, /prompt, /theme and /connect:
-// every config key with a typed control, stored API keys, serve, doctor, the color theme and the
-// saved servers this daemon reaches. Setup shows one section at a time.
+// The Settings sections the TUI reaches with /set, /keys, /serve, /doctor, /prompt and /theme
+// (/connect and /servers are ./servers): every config key with a typed control, stored API keys, serve, doctor and the
+// color theme. Setup shows one section at a time.
 import { Button } from "@zovaris/sephiro/button";
 import { CodeBlock } from "@zovaris/sephiro/code-block";
 import { Combobox } from "@zovaris/sephiro/combobox";
@@ -21,16 +21,14 @@ import "@zovaris/sephiro/css/settings-list.css";
 import "@zovaris/sephiro/css/toggle.css";
 import "./settings.css";
 import { useEffect, useState } from "preact/hooks";
-import { addServer, connectTest, removeKey, removeServer, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
-import { api, currentServer, pickServer } from "../lib/auth";
+import { connectTest, removeKey, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
+import { api } from "../lib/auth";
 import type { SettingRow } from "../lib/parity";
 import { controlFor, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
 import { ModelSelect } from "../features/chat/modelselect";
-import { statusLine, useServers } from "../components/servers";
 import { saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
-import { St } from "../components/ui";
 import { setPref, sidebarMode, usePref } from "../lib/prefs";
 
 export const err = (e: unknown) => String((e as Error).message ?? e);
@@ -156,56 +154,6 @@ export function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => vo
         <PasswordField size="sm" aria-label="Key" placeholder="key" value={key} onInput={(e) => setK(e.currentTarget.value)} autoComplete="off" />
         <Button size="sm" type="submit" disabled={!name || !key}>Store</Button>
       </form>
-    </div>
-  );
-}
-
-export function Servers({ onSaved }: { onSaved: (m: string) => void }) {
-  const [tick, setTick] = useState(0);
-  const rows = useServers(tick);
-  const [f, setF] = useState({ name: "", url: "", code: "" });
-  const [busy, setBusy] = useState(false);
-  const cur = currentServer();
-  const add = async (e: Event) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      await addServer(f.name.trim(), f.url.trim(), f.code.trim());
-      onSaved("paired with " + f.name.trim());
-      setF({ name: "", url: "", code: "" });
-      setTick(tick + 1);
-    } catch (x) {
-      onSaved("error: " + err(x));
-    }
-    setBusy(false);
-  };
-  return (
-    <div class="card" id="set-servers">
-      <div class="kv">
-        <St s={cur ? "idle" : "ready"} word={cur ? "" : "on"} />
-        <span style="font-weight:500">This machine</span>
-        <span class="sp" />
-        {cur ? <Button size="sm" onClick={() => pickServer("")}>Switch</Button> : <span class="t3">this tab</span>}
-      </div>
-      {rows.map((r) => (
-        <div class="kv">
-          <St s={r.online ? "ready" : "missing"} word={r.name === cur ? "on" : r.online ? "online" : "offline"} />
-          <span style="font-weight:500">{r.name}</span>
-          <span class="mono t3" title={r.url}>{statusLine(r)}</span>
-          <span class="sp" />
-          {r.name !== cur && <Button size="sm" disabled={!r.online} onClick={() => pickServer(r.name)}>Switch</Button>}
-          {!cur && <Button variant="danger" size="sm" onClick={() => removeServer(r.name).then(() => (onSaved("removed " + r.name), setTick(tick + 1)), (e) => onSaved("error: " + err(e)))}>Remove</Button>}
-        </div>
-      ))}
-      {!cur && (
-        <form class="inline" onSubmit={add}>
-          <Input size="sm" aria-label="Name" placeholder="name (home)" value={f.name} onInput={(e) => setF({ ...f, name: e.currentTarget.value })} spellcheck={false} />
-          <Input size="sm" aria-label="URL" placeholder="http://100.x.y.z:7478" value={f.url} onInput={(e) => setF({ ...f, url: e.currentTarget.value })} spellcheck={false} />
-          <Input size="sm" aria-label="Pairing code" placeholder="code from smithy pair" value={f.code} onInput={(e) => setF({ ...f, code: e.currentTarget.value })} spellcheck={false} autoComplete="off" />
-          <Button size="sm" type="submit" loading={busy} labels={{ loading: "Pairing" }} disabled={!f.name || !f.url || !f.code}>Add server</Button>
-        </form>
-      )}
-      <p class="hint" style="padding:0 12px 12px">Run <code>smithy pair</code> on the other machine for a one-time code; its sessions then show here and in the sidebar.</p>
     </div>
   );
 }
