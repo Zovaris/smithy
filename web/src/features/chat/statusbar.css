@@ -1,0 +1,5 @@
+/* The usage bar above the composer: one quiet row, wrapping on a phone. */
+.usage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 0 2px 6px; font-size: 12px; color: var(--t-text-2); }
+.usage-bar .ub { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.usage-bar .ub-m { width: 40px; }
+.usage-bar .ub-p.ahead { color: var(--t-wait); }

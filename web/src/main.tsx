@@ -64,6 +64,7 @@ const Inbox = lazy(() => import("./components/inbox"));
 const ServiceSwitches = lazy(() => import("./components/services").then((m) => ({ default: m.ServiceSwitches })));
 const TendOffer = lazy(() => import("./components/services").then((m) => ({ default: m.TendOffer })));
 const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
+const StatusBar = lazy(() => import("./features/chat/statusbar"));
 const ContextView = lazy(() => import("./features/chat/contextview"));
 const SessionTool = lazy(() => import("./features/files/tool"));
 // The chat itself loads with the first session view: a first visit lands on New session.
@@ -305,7 +306,7 @@ function App() {
             await (await import("./lib/actions")).runShell(s.id, cmd, bg);
           }}
           onImage={currentServer() ? undefined : async (f) => (await import("./lib/actions")).uploadImage(f)}
-          above={<><Suspense fallback={null}><TendOffer hasPR={!!l.store.changes?.[id]?.pr} /></Suspense>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
+          above={<><Suspense fallback={null}><TendOffer hasPR={!!l.store.changes?.[id]?.pr} /><StatusBar store={l.store} s={s} window={id === sid ? report?.window : undefined} /></Suspense>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
           onSend={async (text) => {
             await sendMessage(s.id, withComments(text, mine));
             setNotes({ ...notes, [id]: [] });
