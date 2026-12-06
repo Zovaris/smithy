@@ -158,7 +158,7 @@ func TestResolveClient(t *testing.T) {
 	}
 }
 
-const tsStatus =`{"Self":{"DNSName":"me.tail1.ts.net.","TailscaleIPs":["100.64.0.1"],"Online":true},
+const tsStatus = `{"Self":{"DNSName":"me.tail1.ts.net.","TailscaleIPs":["100.64.0.1"],"Online":true},
 "Peer":{
  "k1":{"HostName":"homebox","DNSName":"homebox.tail1.ts.net.","TailscaleIPs":["100.64.0.2","fd7a::2"],"Online":true,"OS":"linux"},
  "k2":{"HostName":"phone","DNSName":"phone.tail1.ts.net.","TailscaleIPs":["100.64.0.3"],"Online":false,"OS":"iOS"},
