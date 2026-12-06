@@ -41,4 +41,22 @@ export function sortServers<T extends { name: string }>(rows: T[], def: string):
   return [...rows].sort((a, b) => Number(b.name === def) - Number(a.name === def) || a.name.localeCompare(b.name));
 }
 
-export const lastSeen = (iso?: string) => (iso ? ago(iso) : "never");
+// transportOf names how a saved server is reached, from its URL: the sidebar's badge.
+export function transportOf(url: string): string {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return "";
+  }
+  const h = u.hostname;
+  if (u.protocol === "ssh:") return "SSH";
+  if (h.endsWith(".ts.net") || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)) return "tailnet";
+  if (h.endsWith(".trycloudflare.com") || h.endsWith(".cfargotunnel.com")) return "cloudflare";
+  if (h === "localhost" || h === "127.0.0.1" || h === "[::1]") return "local";
+  return u.protocol.replace(":", "");
+}
+
+export const connectingLabel = (transport: string) => (transport ? `Connecting over ${transport}…` : "Connecting…");
+
+export const lastSeen =(iso?: string) => (iso ? ago(iso) : "never");

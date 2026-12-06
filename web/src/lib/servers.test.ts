@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastSeen, qrPath, sortServers } from "./servers";
+import { connectingLabel, lastSeen, qrPath, sortServers, transportOf } from "./servers";
 
 describe("servers", () => {
   it("draws each dark module once", () => {
@@ -12,5 +12,22 @@ describe("servers", () => {
   it("says never for a device not seen yet", () => {
     expect(lastSeen(undefined)).toBe("never");
     expect(lastSeen(new Date(Date.now() - 120_000).toISOString())).toBe("2 min ago");
+  });
+});
+
+describe("transportOf", () => {
+  it("names how a server is reached from its URL", () => {
+    expect(transportOf("ssh://me@box")).toBe("SSH");
+    expect(transportOf("https://box.tail1234.ts.net")).toBe("tailnet");
+    expect(transportOf("http://100.101.2.3:7478")).toBe("tailnet");
+    expect(transportOf("https://odd-words.trycloudflare.com")).toBe("cloudflare");
+    expect(transportOf("http://127.0.0.1:7480")).toBe("local");
+    expect(transportOf("https://smithy.example.com")).toBe("https");
+    expect(transportOf("http://192.168.1.4:7478")).toBe("http");
+    expect(transportOf("not a url")).toBe("");
+  });
+  it("says what a connecting row waits on", () => {
+    expect(connectingLabel("SSH")).toBe("Connecting over SSH…");
+    expect(connectingLabel("")).toBe("Connecting…");
   });
 });

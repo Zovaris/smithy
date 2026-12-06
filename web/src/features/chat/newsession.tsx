@@ -58,6 +58,7 @@ const modelOf = (r: Ready, s: Setup) => (!s.chosen || !isDefault(r, s.default) ?
 // (agent, model, effort, project, from the last choice and the set default), and one Options
 // disclosure to change any of them.
 const Splash = lazy(() => import("../../components/splash"));
+const ServersHome = lazy(() => import("../../components/servers").then((m) => ({ default: m.ServersHome })));
 
 export function NewSession({ setup, recent: recentList, host, shimmer, onAction }: { setup: Setup | null; recent: Sess[]; host: string; shimmer?: number; onAction: (a: string) => void }) {
   const [projects, setProjects] = useState<ProjectList | null>(null);
@@ -230,6 +231,8 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
                 }))} />
             </div>
           )}
+
+          <Suspense fallback={null}><ServersHome /></Suspense>
 
           {!!starters.length && (
             <div>
