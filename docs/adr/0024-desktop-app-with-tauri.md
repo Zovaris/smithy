@@ -64,6 +64,10 @@ TK-163 (apps, tauri3).
   `~/.local/bin`, `/opt/homebrew/bin`, `%LOCALAPPDATA%\smithy\bin`) only while
   `client.local_daemon` is on (default; the installer's client role sets off). No binary: remote
   servers only, with a hint to install smithy.
+- **Title bar.** macOS: overlay title bar with a hidden title, the traffic lights inside the
+  app's top-left corner and the headers as drag regions (double-click zooms). Windows and Linux
+  keep native decorations: custom buttons would lose Snap layouts, the system menu and the
+  desktop's own look, for little gain. Minimum window 900 x 600.
 - **Identifier** `com.justcallmebryan.smithy`.
 - **Notifications.** macOS notifications go through `UNUserNotificationCenter` (objc2 crates):
   the notification plugin's macOS path uses `NSUserNotificationCenter`, which current macOS no
