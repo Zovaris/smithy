@@ -72,11 +72,17 @@ async function measure(page, name) {
   for (const a of bad.allowed) allowed.add(a);
   if (bad.out.length) failures.push(`${name}:\n    ${bad.out.join("\n    ")}`);
   console.log(`${bad.out.length ? "FAIL" : "ok  "} ${name} (${bad.n} controls)`);
+  // No horizontal scrollbar on the page frame: the window, the main scroller, the sidebars and
+  // the settings side list are never wider than their box.
+  const wide = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".scroll, .main, .side, .set-tabs .sph-tabs__list")]
+    .filter((e) => e.getBoundingClientRect().width && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "hidden" && getComputedStyle(e).overflowX !== "clip")
+    .map((e) => `${e.tagName.toLowerCase()}.${String(e.className).trim().split(/\s+/).join(".")} ${e.scrollWidth} > ${e.clientWidth}`));
+  if (wide.length) failures.push(`${name}: scrolls sideways: ${wide.join("; ")}`);
   if (shots) await page.screenshot({ path: `${shots}/${name.replace(/[^\w@-]+/g, "_")}.png` });
 }
 
 try {
-  for (const [w, hgt] of [[1440, 900], [390, 844]]) {
+  for (const [w, hgt] of [[1440, 900], [1024, 640], [390, 844]]) {
     const page = await browser.newPage({ viewport: { width: w, height: hgt }, colorScheme: "dark" });
     const goto = async (hash, wait = "main") => {
       await page.goto(base + hash, { waitUntil: "domcontentloaded" });
@@ -182,6 +188,20 @@ try {
       await goto("#/settings/" + s, ".set-body");
       await page.waitForTimeout(300);
       await measure(page, `settings-${s}@${w}`);
+    }
+    if (w > 760) {
+      // The settings side list fits the window and scrolls on its own: its last section (Doctor)
+      // is reachable without scrolling the page, on a window shorter than the list.
+      await page.setViewportSize({ width: w, height: 600 });
+      await goto("#/settings/" + sections[0], ".set-body");
+      const miss = await page.evaluate(() => {
+        const l = document.querySelector(".set-tabs .sph-tabs__list");
+        l.scrollTop = l.scrollHeight;
+        const t = [...l.querySelectorAll('[role="tab"]')].pop().getBoundingClientRect();
+        return t.bottom > innerHeight + 0.5 || t.top < 0 ? `last section at ${Math.round(t.top)}-${Math.round(t.bottom)}, window ${innerHeight}` : "";
+      });
+      if (miss) failures.push(`settings-nav@${w}: ${miss}`);
+      await page.setViewportSize({ width: w, height: hgt });
     }
     await page.close();
   }
