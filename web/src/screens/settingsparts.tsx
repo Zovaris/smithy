@@ -31,6 +31,7 @@ import { agentName } from "../lib/store";
 import { ModelSelect } from "../features/chat/modelselect";
 import { saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
 import { setPref, sidebarMode, usePref } from "../lib/prefs";
+import { type Choice, choice, setChoice } from "../lib/mode";
 
 export const err = (e: unknown) => String((e as Error).message ?? e);
 
@@ -163,8 +164,14 @@ export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: stri
   const [theme, setTheme] = useState<ThemeName>(st ? themeOf(st) : "steel");
   useEffect(() => void (st && setTheme(themeOf(st))), [st]);
   const sidebar = sidebarMode(usePref("sidebar", "compact"));
+  const [mode, setMode] = useState(choice);
   return (
     <div class="card" id="set-appearance">
+      <div class="kv" id="set-mode">
+        <SegmentedControl ariaLabel="Mode" value={mode} onValueChange={(c) => (setChoice(c as Choice), setMode(c as Choice))}
+          options={[{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
+        <span class="t3">mode: System follows the OS as it changes; this browser only</span>
+      </div>
       <div class="kv" id="set-theme">
         <SegmentedControl ariaLabel="Color theme" value={theme} onValueChange={(n) => (setTheme(n as ThemeName), saveAccent(api, n as ThemeName).then(() => onMsg("theme " + n), (x) => onMsg("error: " + err(x))))}
           options={THEMES.map((t) => ({ value: t.name, label: t.name }))} />

@@ -21,7 +21,7 @@ import type { Report } from "./lib/context";
 import { clock } from "./lib/parity";
 import { follow, go, GROUPS, NAV, PAGES, type Page, useView, type View } from "./lib/router";
 import { agentName, sessionModel, open, sessions as list, type Sess } from "./lib/store";
-import { initTheme, toggleTheme, current, loadAccent, type ThemeName } from "./lib/theme";
+import { initTheme, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
 import { pref, setPref, sidebarMode, usePref } from "./lib/prefs";
 import type { Info } from "./components/info";
@@ -64,6 +64,7 @@ const Inbox = lazy(() => import("./components/inbox"));
 const ServiceSwitches = lazy(() => import("./components/services").then((m) => ({ default: m.ServiceSwitches })));
 const TendOffer = lazy(() => import("./components/services").then((m) => ({ default: m.TendOffer })));
 const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
+const StatusBar = lazy(() => import("./features/chat/statusbar"));
 const ContextView = lazy(() => import("./features/chat/contextview"));
 const SessionTool = lazy(() => import("./features/files/tool"));
 // The chat itself loads with the first session view: a first visit lands on New session.
@@ -99,7 +100,6 @@ const host = () => currentServer() || machine();
 function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   ss: Sess[]; v: View; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void;
 }) {
-  const [mode, setMode] = useState(current);
   const compact = sidebarMode(usePref("sidebar", "compact")) === "compact";
   let pn = "";
   try {
@@ -129,10 +129,9 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   );
   const foot = (
     <div class="foot">
-      <span class={"st conn " + (conn === "connected" ? "done" : "need")}>{conn === "connected" ? "live" : conn}</span>
+      <span class={"st conn " + (conn === "connected" ? "done q" : "need")} role="status" title={conn === "connected" ? "Connected" : undefined}>{conn === "connected" ? "" : conn}</span>
       <span class="sp" />
       <Button variant="quiet" size="sm" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><Kbd keys="⌘K" /></Button>
-      <IconButton size="sm" label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => setMode(toggleTheme())} icon={<I n={mode === "dark" ? "sun" : "moon"} />} />
     </div>
   );
   const head = (
@@ -303,7 +302,7 @@ function App() {
             await (await import("./lib/actions")).runShell(s.id, cmd, bg);
           }}
           onImage={currentServer() ? undefined : async (f) => (await import("./lib/actions")).uploadImage(f)}
-          above={<><Suspense fallback={null}><TendOffer hasPR={!!l.store.changes?.[id]?.pr} /></Suspense>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
+          above={<><Suspense fallback={null}><TendOffer hasPR={!!l.store.changes?.[id]?.pr} /><StatusBar store={l.store} s={s} window={id === sid ? report?.window : undefined} /></Suspense>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
           onSend={async (text) => {
             await sendMessage(s.id, withComments(text, mine));
             setNotes({ ...notes, [id]: [] });
@@ -343,7 +342,7 @@ function App() {
           <IconButton size="sm" className="side-toggle" label={collapsed ? "Show sidebar" : "Hide sidebar"} title={(collapsed ? "Show" : "Hide") + " sidebar (⌥[)"}
             aria-pressed={!collapsed} aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />
           <h1>{title}</h1>
-          {s ? <St s={s.status} /> : <span class={"st " + (l.conn === "connected" ? "done" : "need")}>{l.conn === "connected" ? "live" : l.conn}</span>}
+          {s && <St s={s.status} />}
           <span class="sp" />
           {!currentServer() && <Suspense fallback={null}><ServiceSwitches /></Suspense>}
           {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span class="mono">{host()}</span></span>}

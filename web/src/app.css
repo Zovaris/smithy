@@ -180,6 +180,7 @@ button.sess:disabled { opacity: .5; cursor: default; }
 
 .foot { flex: none; display: flex; align-items: center; gap: 4px; padding-top: 12px; border-top: 1px solid var(--t-line); }
 .conn { font-size: 12px; }
+.conn.q { opacity: .6; }
 .muted-empty { padding: 4px 10px; font-size: 13px; color: var(--t-text-3); }
 
 /* sheets (phone): sessions from the left button, changes from the delta chip */
@@ -350,17 +351,6 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 @media (prefers-reduced-motion: reduce) { .composer.shimmer::before { display: none; } }
 
-.sessrow { position: relative; }
-.sessrow + .sessrow { margin-top: 2px; }
-/* Archive: a 32px icon button at the row's right edge, shown on hover or keyboard focus. It never
-   covers text: the row gives it room (title and project · age truncate) while it shows; both lines
-   stay. Always shown on touch, where the room is always kept. */
-/* Overrides of Sephiro classes carry an extra class: a lazy screen loads the same Sephiro CSS again, later. */
-.sessrow .arch { position: absolute; right: 4px; top: 50%; translate: 0 -50%; color: var(--t-text-3); opacity: 0; transition: opacity var(--sph-motion-fast) var(--sph-ease-standard); }
-.sessrow .arch:hover { background: var(--t-raised); color: var(--t-text); }
-.sessrow:hover .arch, .sessrow:focus-within .arch { opacity: 1; }
-.sessrow:hover .sess, .sessrow:focus-within .sess { padding-right: 40px; }
-@media (hover: none) { .sessrow .arch { opacity: 1; } .sessrow .sess { padding-right: 40px; } }
 
 /* View transitions on navigation: only the main column moves: the old page fades out and up 6px in
    100ms, the new one rises 10px and fades in over 200ms after 40ms (ease-out), 240ms in all.
@@ -374,7 +364,7 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 @keyframes vt-out { to { opacity: 0; transform: translateY(-6px); } }
 @keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
 
-/* Compact sidebar (default): a 76px rail for the pages, each an icon over its label, grouped by a
+/* Compact sidebar (default): a 72px rail for the pages, each an icon over its label, grouped by a
    rule, beside New session and the sessions, one line each (title, status mark, age). */
 .mark-top { display: grid; place-items: center; height: 36px; margin-bottom: 8px; }
 .side-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 12px; }
@@ -384,12 +374,13 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .compact .sess .st::before { font-size: 12px; }
 .sfind { width: 100%; height: 32px; margin: 0 0 6px; padding: 0 10px; border: 1px solid var(--t-line); background: var(--t-card); color: inherit; font: inherit; font-size: 13px; }
 @media (min-width: 1024px) {
-  .side.compact { display: grid; grid-template-columns: 76px minmax(0, 1fr); padding: 0; }
-  .compact .nav { margin: 0; padding: 10px 6px; gap: 0; border-right: 1px solid var(--t-line); overflow: auto; }
-  .compact .navg + .navg { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--t-line); }
-  .compact .nav a { flex-direction: column; gap: 3px; height: 48px; padding: 0; justify-content: center; position: relative; }
+  .side.compact { display: grid; grid-template-columns: 72px minmax(0, 1fr); padding: 0; }
+  .compact .nav { margin: 0; padding: 8px 4px; gap: 0; border-right: 1px solid var(--t-line); overflow: auto; }
+  .compact .navg + .navg { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--t-line); }
+  .compact .nav a { flex-direction: column; gap: 2px; height: 40px; padding: 0; justify-content: center; position: relative; }
   .compact .nav .nl { font-size: 11px; line-height: 1.1; }
-  .compact .nav .n { position: absolute; top: 3px; right: 8px; margin: 0; font-size: 11px; }
+  .compact .nav svg.i { width: 14px; height: 14px; }
+  .compact .nav .n { position: absolute; top: 2px; right: 6px; margin: 0; font-size: 11px; }
 }
 .view-fail { margin: 24px; display: flex; flex-direction: column; gap: 6px; max-width: 60ch; }
 .view-fail a { color: var(--t-text); text-decoration: underline; }
