@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_VERSION, compatible, setTransport, transport } from "./transport";
 import { ticketURL } from "./socket";
-import { appAuth, checkBase, daemonUI, readTarget, saveTarget, shellTransport } from "./target";
+import { appAuth, checkBase, daemonUI, readTarget, saveTarget, shellTitlebar, shellTransport } from "./target";
 import { api, liveURL, setTarget, UNREACHABLE } from "./auth";
 
 function mem() {
@@ -200,5 +200,13 @@ describe("appAuth", () => {
     setTarget({ base: "https://box.example", token: "old" });
     reply(401, {});
     expect((await appAuth()).state).toBe("unset");
+  });
+});
+
+describe("shellTitlebar", () => {
+  it("is overlay only when the desktop shell says so", () => {
+    expect(shellTitlebar({})).toBe("");
+    expect(shellTitlebar({ __SMITHY_SHELL__: { titlebar: "overlay" } })).toBe("overlay");
+    expect(shellTitlebar({ __SMITHY_SHELL__: { titlebar: "<x>" } })).toBe("");
   });
 });

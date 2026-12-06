@@ -142,7 +142,7 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   );
   const full = <>{head}{newBtn}{proj}{pages}{list}{foot}</>;
   return (
-    <aside class={"side" + (sheet ? " sheet" : "") + (compact ? " compact" : "")} aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
+    <aside class={"side" + (sheet ? " sheet" : "") + (compact ? " compact" : "")} data-tauri-drag-region aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
       <div class="grab" />
       {compact ? <>{pages}<div class="side-main">{head}{newBtn}{proj}{list}{foot}</div></> : full}
     </aside>
@@ -327,9 +327,9 @@ function App() {
   return (
     <div class={"app" + (rail && railOn ? " with-rail" : "") + (collapsed ? " collapsed" : "")}>
       <a class="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}>Skip to content</a>
-      <header class="top">
+      <header class="top" data-tauri-drag-region>
         <IconButton size="sm" label="Sessions" onClick={() => setSheet("side")} icon={<I n="menu" />} />
-        <h1>{title}</h1>
+        <h1 data-tauri-drag-region>{title}</h1>
         {s && <St s={s.status} />}
         {delta("")}
         <Suspense fallback={null}><Inbox /></Suspense>
@@ -338,10 +338,10 @@ function App() {
       <Sidebar ss={ss} v={v} cur={sid || v.name} pending={pend.length} conn={l.conn} sheet={sheet === "side"} onClose={() => setSheet("")}
         onPalette={() => (setPalUsed(true), setPal(true))} />
       <main class="main" id="main" tabIndex={-1}>
-        <div class="meta-bar">
+        <div class="meta-bar" data-tauri-drag-region>
           <IconButton size="sm" className="side-toggle" label={collapsed ? "Show sidebar" : "Hide sidebar"} title={(collapsed ? "Show" : "Hide") + " sidebar (⌥[)"}
             aria-pressed={!collapsed} aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />
-          <h1>{title}</h1>
+          <h1 data-tauri-drag-region>{title}</h1>
           {s && <St s={s.status} />}
           <span class="sp" />
           {!currentServer() && <Suspense fallback={null}><ServiceSwitches /></Suspense>}

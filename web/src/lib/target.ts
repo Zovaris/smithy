@@ -3,6 +3,7 @@
 // first load: only the app build and the gate read it.
 import { api, getTarget, initAuth, storage } from "./auth";
 import { compatible, setTransport, type Target, type Transport } from "./transport";
+import "./titlebar.css";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 const KEY = "smithy.target";
@@ -79,10 +80,16 @@ export function shellTransport(w: { __SMITHY_TRANSPORT__?: Partial<Transport> })
   return true;
 }
 
+// shellTitlebar is the desktop shell's title bar style: "overlay" when the window draws none of
+// its own (macOS), so the page makes room for the window buttons and lets its header drag.
+export const shellTitlebar = (w: { __SMITHY_SHELL__?: { titlebar?: string } }) => (w.__SMITHY_SHELL__?.titlebar === "overlay" ? "overlay" : "");
+
 // initApp starts the app build: the shell's __SMITHY_TARGET__ and transport, else #server= or the
 // kept target.
 export function initApp(): void {
   const shell = shellTransport(window as { __SMITHY_TRANSPORT__?: Partial<Transport> });
+  const bar = shell && shellTitlebar(window as { __SMITHY_SHELL__?: { titlebar?: string } });
+  if (bar) document.documentElement.dataset.titlebar = bar;
   const t = readTarget({ injected: (window as { __SMITHY_TARGET__?: unknown }).__SMITHY_TARGET__, shell, hash: location.hash, store: storage(() => localStorage), page: location.href });
   unset = t.target ? "" : (t.error ?? "no server set");
   initAuth({ target: t.target ?? { base: "", token: "" }, hash: t.hash });

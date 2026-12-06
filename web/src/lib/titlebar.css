@@ -1,0 +1,9 @@
+/* Desktop app on macOS: the window draws no title bar (initApp sets data-titlebar), so its buttons
+   sit over the top-left corner; the sidebar starts below them and a hidden sidebar leaves the
+   header room for them. */
+[data-titlebar="overlay"] .top { padding-left: 80px; }
+@media (min-width: 1024px) {
+  [data-titlebar="overlay"] .side { padding-top: 40px; }
+  [data-titlebar="overlay"] .side.compact { padding-top: 28px; }
+  [data-titlebar="overlay"] .app.collapsed .meta-bar { padding-left: 84px; }
+}
