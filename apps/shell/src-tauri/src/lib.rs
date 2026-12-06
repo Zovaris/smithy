@@ -41,7 +41,14 @@ struct Shell {
 // WebSocket.
 pub fn init_script(base: &str, token: &str) -> String {
     let target = serde_json::json!({ "base": base, "token": token });
-    format!("window.__SMITHY_TARGET__ = {target};\n{BRIDGE}")
+    let bar = if cfg!(target_os = "macos") {
+        "overlay"
+    } else {
+        "native"
+    };
+    format!(
+        "window.__SMITHY_TARGET__ = {target};\nwindow.__SMITHY_SHELL__ = {{\"titlebar\":\"{bar}\"}};\n{BRIDGE}"
+    )
 }
 
 fn client() -> reqwest::Client {
@@ -192,12 +199,19 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
                 .unwrap_or_default()
         }
     };
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("smithy")
         .inner_size(1280.0, 820.0)
-        .min_inner_size(720.0, 480.0)
-        .initialization_script(init_script(&base, &token))
-        .build()?;
+        .min_inner_size(900.0, 600.0)
+        .initialization_script(init_script(&base, &token));
+    // macOS: no title bar of its own; the traffic lights sit over the page's top-left corner and
+    // the page's headers carry data-tauri-drag-region. Windows and Linux keep native decorations.
+    #[cfg(target_os = "macos")]
+    let w = w
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0));
+    w.build()?;
     Ok(())
 }
 
