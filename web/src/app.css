@@ -396,4 +396,5 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 .svc.wide { margin-bottom: 12px; }
 @container bar (max-width: 900px) { .meta-bar:has(.svc) .tag, .meta-bar:has(.svc) .clock { display: none; } }
 @container bar (max-width: 640px) { .meta-bar .svc { display: none; } }
+@container bar (max-width: 800px) { .meta-bar:has(.delta) .svc { display: none; } }
 .tend-offer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--t-line); font-size: 13px; margin-bottom: 8px; }
