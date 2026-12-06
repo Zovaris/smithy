@@ -129,7 +129,7 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   );
   const foot = (
     <div class="foot">
-      <span class={"st conn " + (conn === "connected" ? "done" : "need")}>{conn === "connected" ? "live" : conn}</span>
+      {conn !== "connected" && <span class="st conn need" role="status">{conn}</span>}
       <span class="sp" />
       <Button variant="quiet" size="sm" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><Kbd keys="⌘K" /></Button>
       <IconButton size="sm" label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => setMode(toggleTheme())} icon={<I n={mode === "dark" ? "sun" : "moon"} />} />
@@ -343,7 +343,7 @@ function App() {
           <IconButton size="sm" className="side-toggle" label={collapsed ? "Show sidebar" : "Hide sidebar"} title={(collapsed ? "Show" : "Hide") + " sidebar (⌥[)"}
             aria-pressed={!collapsed} aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />
           <h1>{title}</h1>
-          {s ? <St s={s.status} /> : <span class={"st " + (l.conn === "connected" ? "done" : "need")}>{l.conn === "connected" ? "live" : l.conn}</span>}
+          {s && <St s={s.status} />}
           <span class="sp" />
           {!currentServer() && <Suspense fallback={null}><ServiceSwitches /></Suspense>}
           {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span class="mono">{host()}</span></span>}
