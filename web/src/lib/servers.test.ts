@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { connectingLabel, lastSeen, qrPath, sortServers, transportOf } from "./servers";
+import { connectingLabel, desktopShell, lastSeen, localDaemonOn, qrPath, sortServers, transportOf } from "./servers";
+
+describe("local daemon (desktop only)", () => {
+  it("finds the desktop shell only when it set its transport and offers invoke", () => {
+    expect(desktopShell({})).toBe(null);
+    expect(desktopShell({ __SMITHY_TRANSPORT__: {} })).toBe(null);
+    const invoke = () => Promise.resolve();
+    expect(desktopShell({ __SMITHY_TRANSPORT__: {}, __TAURI__: { core: { invoke } } })).toBe(invoke);
+  });
+  it("reads client.local_daemon: on unless off", () => {
+    expect(localDaemonOn(undefined)).toBe(true);
+    expect(localDaemonOn({ value: "", default: "on" })).toBe(true);
+    expect(localDaemonOn({ value: "off", default: "on" })).toBe(false);
+    expect(localDaemonOn({ value: " OFF ", default: "on" })).toBe(false);
+  });
+});
 
 describe("servers", () => {
   it("draws each dark module once", () => {

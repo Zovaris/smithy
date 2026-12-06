@@ -60,4 +60,14 @@ export function transportOf(url: string): string {
 
 export const connectingLabel = (transport: string) => (transport ? `Connecting over ${transport}…` : "Connecting…");
 
-export const lastSeen = (iso?: string) => (iso ? ago(iso) : "never");
+type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+// desktopShell is the desktop app's command call, null in a browser (the shell sets its transport).
+export function desktopShell(w: { __SMITHY_TRANSPORT__?: unknown; __TAURI__?: { core?: { invoke?: Invoke } } }): Invoke | null {
+  return w.__SMITHY_TRANSPORT__ ? (w.__TAURI__?.core?.invoke ?? null) : null;
+}
+
+// localDaemonOn reads client.local_daemon: on unless set off.
+export const localDaemonOn = (r?: { value: string; default: string }) => !["off", "false", "0", "no"].includes((r?.value || r?.default || "on").trim().toLowerCase());
+
+export const lastSeen =(iso?: string) => (iso ? ago(iso) : "never");

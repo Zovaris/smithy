@@ -18,7 +18,10 @@ import "./settings.css";
 import { useEffect, useState } from "preact/hooks";
 import { currentServer, pickServer } from "../lib/auth";
 import { getJSON } from "../lib/client";
-import { type Device, joinServer, lastSeen, listDevices, listPeers, makeDefault, needsCode, type Pairing, pairDevice, type Peer, qrPath, removeServer, renameServer, revokeDevice, sortServers } from "../lib/servers";
+import { Toggle } from "@zovaris/sephiro/toggle";
+import "@zovaris/sephiro/css/toggle.css";
+import { loadSettings, setSetting } from "../lib/actions";
+import { type Device, desktopShell, localDaemonOn, joinServer, lastSeen, listDevices, listPeers, makeDefault, needsCode, type Pairing, pairDevice, type Peer, qrPath, removeServer, renameServer, revokeDevice, sortServers } from "../lib/servers";
 import { type ServerRow, statusLine } from "../components/servers";
 import { St } from "../components/ui";
 
@@ -126,6 +129,26 @@ function Add({ onDone, say }: { onDone: () => void; say: Say }) {
   );
 }
 
+// LocalDaemon is the desktop app's say over this machine's daemon: start it when the app opens
+// (client.local_daemon) and stop it now. A browser tab never shows it.
+function LocalDaemon({ say }: { say: Say }) {
+  const invoke = desktopShell(window as never);
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (invoke) loadSettings().then((s) => setOn(localDaemonOn(s.settings.find((r) => r.key === "client.local_daemon"))), () => setOn(true));
+  }, []);
+  if (!invoke || on === null) return null;
+  const pick = (v: boolean) => setSetting("client.local_daemon", v ? "on" : "off").then(() => (setOn(v), say("client.local_daemon " + (v ? "on" : "off"))), (e) => say("error: " + msg(e)));
+  const stop = () => invoke("stop_daemon").then(() => say("local daemon stopped"), (e) => say("error: " + msg(e)));
+  return (
+    <div class="kv srv-row">
+      <Toggle label="Start smithy on this machine when the app opens" checked={on} onCheckedChange={pick} />
+      <span class="sp" />
+      <Button size="sm" variant="quiet" onClick={stop}>Stop local daemon</Button>
+    </div>
+  );
+}
+
 export function ServersSection({ onSaved }: { onSaved: Say }) {
   const [tick, setTick] = useState(0);
   const l = useList(tick);
@@ -143,6 +166,7 @@ export function ServersSection({ onSaved }: { onSaved: Say }) {
         {cur && <Button size="sm" onClick={() => pickServer("")}>Switch</Button>}
         {l && !local && <Button size="sm" variant="quiet" onClick={() => makeDefault("local").then(() => (onSaved("this machine is the default"), done()), (e) => onSaved("error: " + msg(e)))}>Make default</Button>}
       </div>
+      {!cur && <LocalDaemon say={onSaved} />}
       {l?.error && <div class="srv-hint"><Notice variant="danger">{l.error}</Notice></div>}
       {l && sortServers(l.servers, l.default).map((r) => <Row key={r.name} r={r} def={l.default} cur={cur} onDone={done} say={onSaved} />)}
       <Add onDone={done} say={onSaved} />
