@@ -839,6 +839,11 @@ func tailBytes(s string, n int) string {
 	return s
 }
 
+// Limits records the plan's usage windows claude reported during the turn.
+func (e *emitter) Limits(p PlanLimits) {
+	_, _ = e.sv.Append(KindSessionLimits, e.id, p)
+}
+
 // Notice is a CLI's note about the run (not the reply), shown muted in the conversation.
 func (e *emitter) Notice(t string) {
 	_, _ = e.sv.Append(KindSessionNotice, e.id, map[string]string{"text": proof.Redact(t)})
