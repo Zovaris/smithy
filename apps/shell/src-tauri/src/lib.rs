@@ -33,6 +33,7 @@ struct Shell {
     file: Mutex<servers::File>,
     hub: Mutex<Option<Hub>>,
     names: Mutex<Vec<String>>,
+    no_bin: bool,
 }
 
 // init_script is what the window runs before the web app: its target (the token stays in the
@@ -100,20 +101,33 @@ async fn alive(h: &Hub) -> bool {
 
 // find_hub reads this machine's daemon; when none answers and smithy is installed it starts one
 // (smithy daemon --bg: it lives as daemon.mode says) and waits a few seconds for it.
-async fn find_hub() -> Option<Hub> {
-    let home = hub::smithy_home()?;
+// find_hub is this machine's running daemon; with client.local_daemon on it starts one through the
+// installed smithy. The flag says no smithy binary was found (the tray then shows a hint).
+async fn find_hub() -> (Option<Hub>, bool) {
+    let Some(home) = hub::smithy_home() else {
+        return (None, false);
+    };
     if let Some(h) = hub::read(&home)
         && alive(&h).await
     {
-        return Some(h);
+        return (Some(h), false);
     }
-    let bin = hub::smithy_bin()?;
+    if !hub::local_daemon_on(&home) {
+        return (None, false);
+    }
+    match hub::smithy_bin() {
+        Some(bin) => (start_hub(&home, bin).await, false),
+        None => (None, true),
+    }
+}
+
+async fn start_hub(home: &std::path::Path, bin: PathBuf) -> Option<Hub> {
     let _ = std::process::Command::new(bin)
         .args(["daemon", "--bg"])
         .stdin(std::process::Stdio::null())
         .output();
     for _ in 0..20 {
-        if let Some(h) = hub::read(&home)
+        if let Some(h) = hub::read(home)
             && alive(&h).await
         {
             return Some(h);
@@ -121,6 +135,22 @@ async fn find_hub() -> Option<Hub> {
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
     None
+}
+
+// stop_daemon is Settings > Servers' "Stop local daemon": smithy stop, the CLI's own way.
+#[tauri::command]
+fn stop_daemon() -> Result<(), String> {
+    let bin = hub::smithy_bin().ok_or("smithy is not installed on this machine")?;
+    let out = std::process::Command::new(bin)
+        .arg("stop")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(|e| e.to_string())?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
 }
 
 fn shell(app: &AppHandle) -> tauri::State<'_, Shell> {
@@ -257,6 +287,15 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             format!("srv:{n}"),
             label,
             true,
+            None::<&str>,
+        )?)?;
+    }
+    if shell(app).no_bin {
+        menu.append(&MenuItem::with_id(
+            app,
+            "hint",
+            "Install smithy to run agents on this machine",
+            false,
             None::<&str>,
         )?)?;
     }
@@ -412,6 +451,7 @@ fn handle_links(app: &AppHandle, urls: Vec<String>) {
 
 pub fn run() {
     let app = tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![stop_daemon])
         .plugin(tauri_plugin_single_instance::init(|app, argv, _| {
             let _ = open_main(app);
             handle_links(app, argv.into_iter().skip(1).collect());
@@ -425,10 +465,11 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             macnotify::init();
             let path = app.path().app_data_dir()?.join("servers.json");
-            let found = tauri::async_runtime::block_on(find_hub());
+            let (found, no_bin) = tauri::async_runtime::block_on(find_hub());
             app.manage(Shell {
                 file: Mutex::new(servers::load(&path)),
                 path,
+                no_bin,
                 hub: Mutex::new(found),
                 names: Mutex::new(vec![]),
             });
