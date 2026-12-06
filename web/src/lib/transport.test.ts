@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_VERSION, compatible, setTransport, transport } from "./transport";
 import { ticketURL } from "./socket";
-import { appAuth, checkBase, daemonUI, readTarget, saveTarget } from "./target";
+import { appAuth, checkBase, daemonUI, readTarget, saveTarget, shellTransport } from "./target";
 import { api, liveURL, setTarget, UNREACHABLE } from "./auth";
 
 function mem() {
@@ -144,10 +144,28 @@ describe("readTarget", () => {
     expect(r.target).toBeNull();
     expect(r.error).toMatch(/https/);
   });
+  it("takes an http target from the shell, whose native transport has no mixed-content rule", () => {
+    const r = readTarget({ injected: { base: "http://100.64.0.1:7478", token: "k" }, shell: true, hash: "", store: mem(), page: "http://tauri.localhost/app/index.html" });
+    expect(r.target).toEqual({ base: "http://100.64.0.1:7478", token: "k" });
+    expect(readTarget({ injected: { base: "http://h/x", token: "k" }, shell: true, hash: "", store: mem(), page }).target).toBeNull();
+  });
   it("saveTarget trims a trailing slash", () => {
     const s = mem();
     saveTarget(s, { base: "https://box.example/", token: "t" });
     expect(readTarget({ hash: "", store: s, page }).target).toEqual({ base: "https://box.example", token: "t" });
+  });
+});
+
+describe("shellTransport", () => {
+  afterEach(() => setTransport(null));
+  it("swaps in the desktop shell's fetch and WebSocket when it gives both", () => {
+    const f = vi.fn() as unknown as typeof fetch;
+    const W = class {} as unknown as typeof WebSocket;
+    expect(shellTransport({})).toBe(false);
+    expect(shellTransport({ __SMITHY_TRANSPORT__: { fetch: f } })).toBe(false);
+    expect(shellTransport({ __SMITHY_TRANSPORT__: { fetch: f, WebSocket: W } })).toBe(true);
+    expect(transport().fetch).toBe(f);
+    expect(transport().WebSocket).toBe(W);
   });
 });
 
