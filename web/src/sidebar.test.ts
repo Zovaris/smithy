@@ -15,8 +15,8 @@ describe("sidebar layout", () => {
     expect(at("{newBtn}")).toBeLessThan(at("{pages}"));
     expect(at("{pages}")).toBeLessThan(at("{list}"));
   });
-  it("compact: a 76px rail whose links show their labels, grouped, beside the session list", () => {
-    expect(app).toMatch(/\.side\.compact \{[^}]*grid-template-columns: 76px/);
+  it("compact: a 72px rail whose links show their labels, grouped, beside the session list", () => {
+    expect(app).toMatch(/\.side\.compact \{[^}]*grid-template-columns: 72px/);
     expect(app).not.toMatch(/\.compact \.nav \.nl \{[^}]*clip-path/);
     expect(readFileSync(new URL("./components/navlink.tsx", import.meta.url), "utf8")).toContain('<span class="nl">{i.label}</span>');
     expect(main).toContain('role="group" aria-label={g.label}');
