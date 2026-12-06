@@ -18,10 +18,15 @@
 .set-jump { display: none; }
 .set-page .set-filter { width: min(100%, 320px); }
 .set-tabs[data-orientation="vertical"] { align-items: flex-start; gap: 24px; }
-/* The side list stays put while sections change: sticky, scrolling on its own when taller than
-   the window (Doctor, last, stays reachable). Group headings are plain muted labels; the tabs under
-   them are the only things that react to the pointer. */
-.set-tabs .sph-tabs__list { position: sticky; top: 16px; gap: 0; width: 184px; max-height: calc(100dvh - 104px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+/* The page fits the window: the side list and the section beside it scroll on their own (Doctor,
+   last, stays reachable on a short window), and nothing scrolls sideways. Group headings are plain
+   muted labels; the tabs under them are the only things that react to the pointer. */
+.set-tabs .sph-tabs__list { gap: 0; width: 184px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+@media (min-width: 761px) {
+  .set-page { height: 100%; padding-bottom: 16px; }
+  .set-tabs { flex: 1 1 0; min-height: 0; }
+  .set-tabs .sph-tabs__list, .set-tabs .sph-tabs__panel { max-height: 100%; overflow-y: auto; }
+}
 .set-tabs .sph-tabs__group { padding: 12px 12px 4px; }
 .set-tabs .sph-tabs__group:first-child { padding-top: 0; }
 .set-tabs .sph-tabs__tab { font-size: 13px; color: var(--t-text-2); transition: background-color var(--sph-motion-fast) var(--sph-ease-standard), color var(--sph-motion-fast) var(--sph-ease-standard); }
@@ -30,6 +35,8 @@
 .set-tabs .sph-tabs__panel { flex: 1; min-width: 0; }
 .set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .set-body .sph-section-header { margin: 0; }
+.sph-settings__row > * { min-width: 0; max-width: 100%; }
+.sph-settings__text, .set-body .t3 { overflow-wrap: anywhere; }
 
 /* Harness table: the MCP column wraps. */
 .harness-table td:last-child { white-space: normal; overflow-wrap: anywhere; }
