@@ -1,14 +1,16 @@
-// The server switcher: this machine plus every saved server (smithy servers) as sidebar groups,
+// The servers tree: this machine (named by its host) and every saved server (smithy servers),
 // each with a status dot and how it is reached (SSH, tailnet, cloudflare), opening to its
-// projects. Picking one points this tab's API at it through the daemon's /v1/servers proxy; the
-// choice lasts for the tab. A server still being reached spins, an offline one is muted with a
-// retry, and neither holds up the others. ServersHome is the same list on the home page.
+// projects and each project's sessions. Opening a server lists without switching; picking a
+// project or a session points this tab's API at that server through the daemon's /v1/servers
+// proxy. A saved server that is this daemon shows once. A server still being reached spins, an
+// offline one is muted with a retry, and neither holds up the others.
 import { useEffect, useState } from "preact/hooks";
-import { currentServer, pickServer } from "../lib/auth";
+import { authHeaders, currentServer, getTarget, pickServer } from "../lib/auth";
 import { getJSON } from "../lib/client";
 import { watch } from "../lib/live";
+import { transport } from "../lib/transport";
 import { Icon } from "@zovaris/sephiro/icon";
-import { agentName, ago, type Status } from "../lib/store";
+import { agentName, type Sess, type Status } from "../lib/store";
 import { connectingLabel, transportOf } from "../lib/servers";
 import type { ProjectList } from "../lib/projects";
 import { St } from "./ui";
@@ -16,13 +18,15 @@ import "./servers.css";
 
 export type ServerRow = {
   name: string;
+  id?: string;
   url: string;
   online: boolean;
   version?: string;
   agents: string[];
-  sessions: { id: string; title: string; status: Status; agent: string; updated?: string }[];
+  sessions: { id: string; title: string; status: Status; agent: string }[];
   error?: string;
 };
+type List = { servers: ServerRow[]; self?: { id?: string; host?: string } };
 
 export function statusLine(s: ServerRow): string {
   if (!s.online) return "offline";
@@ -30,142 +34,123 @@ export function statusLine(s: ServerRow): string {
   return `${s.version ?? ""} · ${agents}`;
 }
 
-// useServers is the saved servers, null until the daemon first answered; retry asks again.
-export function useServers(): [ServerRow[] | null, () => void] {
-  const [rows, set] = useState<ServerRow[] | null>(null);
+// useServers is the saved servers and this daemon, null until it first answered; retry asks again.
+export function useServers(): [List | null, () => void] {
+  const [l, set] = useState<List | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let on = true;
     const load = () =>
-      getJSON<{ servers: ServerRow[] }>("/v1/servers")
-        .then((x) => on && set(x.servers ?? []))
-        .catch(() => on && set((r) => r ?? []));
+      getJSON<List>("/v1/servers")
+        .then((x) => on && set({ servers: x.servers ?? [], self: x.self }))
+        .catch(() => on && set((r) => r ?? { servers: [] }));
     load();
     const off = watch("servers", load);
     return () => ((on = false), off());
   }, [tick]);
-  return [rows, () => setTick((n) => n + 1)];
+  return [l, () => setTick((n) => n + 1)];
 }
 
-// projectsOf is a server's projects: this machine's own when the tab is on it, a saved server's
-// through the proxy. null while loading, [] when it cannot say.
-function useProjects(name: string, on: boolean) {
-  const [list, set] = useState<ProjectList["projects"] | null>(null);
+// read is a GET on a server: this machine's daemon straight (not through the tab's picked
+// server), a saved one through the /v1/servers proxy.
+async function read<T>(server: string, path: string): Promise<T> {
+  if (server) return getJSON<T>(`/v1/servers/${encodeURIComponent(server)}${path}`);
+  const t = getTarget();
+  const r = await transport().fetch(t.base + path, { headers: authHeaders(t.token) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json() as Promise<T>;
+}
+
+type Tree = { projects: ProjectList["projects"]; sessions: Sess[] };
+
+function useTree(server: string, on: boolean): Tree | null | "error" {
+  const [t, set] = useState<Tree | null | "error">(null);
   useEffect(() => {
     if (!on) return;
-    const path = name ? `/v1/servers/${encodeURIComponent(name)}/v1/projects` : "/v1/projects";
-    getJSON<ProjectList>(path).then((l) => set(l.projects ?? []), () => set([]));
-  }, [name, on]);
-  return list;
+    Promise.all([read<ProjectList>(server, "/v1/projects"), read<{ sessions: Sess[] }>(server, "/v1/sessions?limit=50")]).then(
+      ([p, s]) => set({ projects: p.projects ?? [], sessions: (s.sessions ?? []).filter((x) => !x.archived) }),
+      () => set("error"),
+    );
+  }, [server, on]);
+  return t;
 }
 
-function open(server: string, dir?: string) {
+function go(server: string, hash: string, dir?: string) {
   try {
     if (dir) localStorage.setItem("smithy.dir", dir);
   } catch {
     /* no storage: the project is picked again */
   }
-  pickServer(server, "#/new");
+  if (server === currentServer()) {
+    location.hash = hash;
+    if (dir) location.reload();
+  } else pickServer(server, hash);
 }
 
-function Projects({ name, here }: { name: string; here: boolean }) {
-  const ps = useProjects(name, true);
-  if (!here && name === "") return <span class="srv-note">Switch to this machine to see its projects</span>;
-  if (ps === null) return <span class="srv-note"><span class="st run" />Reading projects…</span>;
-  if (!ps.length) return <span class="srv-note">No projects yet</span>;
+function Projects({ server }: { server: string }) {
+  const t = useTree(server, true);
+  if (t === null) return <span class="srv-note"><span class="st run" />Reading projects…</span>;
+  if (t === "error") return <span class="srv-note">Could not read its projects</span>;
+  if (!t.projects.length) return <span class="srv-note">No projects yet</span>;
+  const cur = location.hash.startsWith("#/s/") ? decodeURIComponent(location.hash.slice(4)) : "";
   return (
     <>
-      {ps.map((p) => (
-        <button class="sess srv-proj" onClick={() => open(name, p.dir)} title={p.dir}>
-          <span class="t"><Icon name="folder" size={14} />{p.name}</span>
-        </button>
+      {t.projects.map((p) => (
+        <div class="srv-proj">
+          <button class="srv-row" onClick={() => go(server, "#/new", p.dir)} title={p.dir}>
+            <Icon name="folder" size={14} /><span class="t">{p.name}</span>
+          </button>
+          {t.sessions.filter((s) => s.dir === p.dir).slice(0, 8).map((s) => (
+            <button class="srv-row srv-sess" onClick={() => go(server, `#/s/${encodeURIComponent(s.id)}`)} aria-current={server === currentServer() && s.id === cur ? "page" : undefined} title={s.title || s.id}>
+              <St s={s.status} word="" /><span class="t">{s.title || s.id}</span>
+            </button>
+          ))}
+        </div>
       ))}
     </>
   );
 }
 
-// Group is one server: a header that switches to it, a toggle that shows its projects.
-function Group({ name, url, online, here, loading, onRetry }: { name: string; url: string; online: boolean; here: boolean; loading: boolean; onRetry: () => void }) {
-  const [openList, setOpen] = useState(here);
+function Group({ name, label, url, online, here, loading, onRetry }: { name: string; label: string; url: string; online: boolean; here: boolean; loading: boolean; onRetry: () => void }) {
+  const [open, setOpen] = useState(here);
   const via = name ? transportOf(url) : "";
-  const label = name || "This machine";
   const st = loading ? "working" : online ? "ready" : "missing";
   return (
-    <div class={"grp srv-grp" + (online || loading ? "" : " off")} aria-label={`Server ${label}`}>
-      <div class="srv-head">
-        <button class="srv-tog" aria-expanded={openList} aria-label={(openList ? "Hide" : "Show") + ` projects on ${label}`} onClick={() => setOpen(!openList)} disabled={!online || loading}>
-          <Icon name="down" size={14} />
-        </button>
-        <button class="srv-name" onClick={() => !here && open(name)} disabled={here || !online || loading} aria-current={here ? "true" : undefined} title={url || "this machine's daemon"}>
-          <St s={st} word="" />
-          <span class="t">{label}</span>
-          {via && <span class="srv-via">{via}</span>}
-        </button>
-      </div>
+    <div class={"srv-grp" + (online || loading ? "" : " off")} aria-label={`Server ${label}`}>
+      <button class="srv-name" aria-expanded={open} aria-current={here ? "true" : undefined} onClick={() => setOpen(!open)} disabled={!online || loading} title={url || label}>
+        <Icon name="down" size={14} />
+        <St s={st} word="" />
+        <span class="t">{label}</span>
+        {via && <span class="srv-via">{via}</span>}
+      </button>
       {loading && <span class="srv-note"><span class="st run" />{connectingLabel(via)}</span>}
       {!loading && !online && (
         <span class="srv-note">
           offline<button class="srv-retry" onClick={onRetry}>Retry</button>
         </span>
       )}
-      {openList && online && !loading && <Projects name={name} here={here} />}
+      {open && online && !loading && <Projects server={name} />}
     </div>
   );
 }
 
-// Servers is the sidebar's server groups. With no saved server it shows nothing, as before.
-export function Servers({ rows }: { rows: [ServerRow[] | null, () => void] }) {
-  const [list, retry] = rows;
-  return <Groups list={list} retry={retry} />;
-}
-
-// Groups is this machine then each saved server; a retried one spins until the daemon answers.
-function Groups({ list, retry }: { list: ServerRow[] | null; retry: () => void }) {
+// Servers is the sidebar tree. With no saved server it shows nothing and the session list stays
+// as it was; with one, the tree replaces that list.
+export function Servers({ rows }: { rows: [List | null, () => void] }) {
+  const [l, retry] = rows;
   const cur = currentServer();
   const [busy, setBusy] = useState("");
-  useEffect(() => setBusy(""), [list]);
-  if (list !== null && !list.length) return null;
+  useEffect(() => setBusy(""), [l]);
+  const others = (l?.servers ?? []).filter((r) => !(r.id && r.id === l?.self?.id));
+  if (l !== null && !others.length) return null;
   return (
     <div class="srv-list" aria-label="Servers">
       <h5 class="srv-h">Servers</h5>
-      <Group name="" url="" online here={cur === ""} loading={false} onRetry={retry} />
-      {list === null ? (
+      <Group name="" label={l?.self?.host?.split(".")[0] || "This machine"} url="" online here={cur === ""} loading={false} onRetry={retry} />
+      {l === null ? (
         <span class="srv-note"><span class="st run" />{connectingLabel("")}</span>
       ) : (
-        list.map((r) => <Group name={r.name} url={r.url} online={r.online} here={r.name === cur} loading={busy === r.name} onRetry={() => (setBusy(r.name), retry())} />)
-      )}
-    </div>
-  );
-}
-
-// ServersHome is the home page's view over every server: each one's projects and the newest
-// sessions across all of them. It shows only when servers are saved.
-export function ServersHome() {
-  const [list, retry] = useServers();
-  if (!list?.length) return null;
-  const recent = list
-    .filter((r) => r.online)
-    .flatMap((r) => r.sessions.map((s) => ({ ...s, server: r.name })))
-    .sort((a, b) => (b.updated ?? "").localeCompare(a.updated ?? ""))
-    .slice(0, 8);
-  return (
-    <div class="srv-home">
-      <h3 class="srv-home-h">Servers</h3>
-      <div class="card srv-cards">
-        <Groups list={list} retry={retry} />
-      </div>
-      {!!recent.length && (
-        <>
-          <h3 class="srv-home-h">Recent on every server</h3>
-          <div class="card">
-            {recent.map((s) => (
-              <button class="sess" onClick={() => pickServer(s.server, `#/s/${encodeURIComponent(s.id)}`)}>
-                <span class="t">{s.title || s.id}</span>
-                <span class="s"><St s={s.status} /><span>{s.server} · {agentName(s.agent)}{s.updated ? " · " + ago(s.updated) : ""}</span></span>
-              </button>
-            ))}
-          </div>
-        </>
+        others.map((r) => <Group name={r.name} label={r.name} url={r.url} online={r.online} here={r.name === cur} loading={busy === r.name} onRetry={() => (setBusy(r.name), retry())} />)
       )}
     </div>
   );

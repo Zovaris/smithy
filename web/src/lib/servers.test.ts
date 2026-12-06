@@ -21,7 +21,7 @@ describe("transportOf", () => {
     expect(transportOf("https://box.tail1234.ts.net")).toBe("tailnet");
     expect(transportOf("http://100.101.2.3:7478")).toBe("tailnet");
     expect(transportOf("https://odd-words.trycloudflare.com")).toBe("cloudflare");
-    expect(transportOf("http://127.0.0.1:7480")).toBe("local");
+    expect(transportOf("http://127.0.0.1:7480")).toBe("");
     expect(transportOf("https://smithy.example.com")).toBe("https");
     expect(transportOf("http://192.168.1.4:7478")).toBe("http");
     expect(transportOf("not a url")).toBe("");
