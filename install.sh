@@ -78,7 +78,7 @@ if [ -n "$dry" ]; then
   say "would download ${version:+v$version}${version:-the latest release} ($asset), check its checksum and attestation, unpack it into $vdir and link $bindir/$exe"
   if [ -n "$noskills" ]; then say "would skip the skills"; else say "would run: smithy skills install"; fi
   [ "$role" = server ] && say "would run: smithy daemon install (the daemon as a service of this user, mode persistent)"
-  [ "$role" = client ] && say "then point it at your server: smithy servers add <name> <url>"
+  [ "$role" = client ] && say "would run: smithy config set client.local_daemon off" && say "then point it at your server: smithy servers add <name> <url>"
   exit 0
 fi
 
@@ -208,6 +208,10 @@ case $role in
     say "installing the daemon as a service of this user (smithy daemon install)"
     "$vdir/$version/$exe" daemon install >&2 ||
       say "the service did not install; run it again with: $bindir/$exe daemon install" ;;
-  client) say "client only: point it at your server with: $bindir/$exe servers add <name> <url>" ;;
+  client)
+    "$vdir/$version/$exe" config set client.local_daemon off >/dev/null 2>&1 ||
+      say "could not set client.local_daemon off; run: $bindir/$exe config set client.local_daemon off"
+    say "client only: smithy and the desktop app will not start a daemon here (client.local_daemon off)"
+    say "point it at your server with: $bindir/$exe servers add <name> <url>" ;;
   both) [ -n "$update" ] || say "bare smithy starts the daemon when you need it; to keep it always on: $bindir/$exe daemon install" ;;
 esac

@@ -41,4 +41,33 @@ export function sortServers<T extends { name: string }>(rows: T[], def: string):
   return [...rows].sort((a, b) => Number(b.name === def) - Number(a.name === def) || a.name.localeCompare(b.name));
 }
 
-export const lastSeen = (iso?: string) => (iso ? ago(iso) : "never");
+// transportOf names how a saved server is reached, from its URL: the sidebar's badge (none for
+// one on this machine).
+export function transportOf(url: string): string {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return "";
+  }
+  const h = u.hostname;
+  if (u.protocol === "ssh:") return "SSH";
+  if (h.endsWith(".ts.net") || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)) return "tailnet";
+  if (h.endsWith(".trycloudflare.com") || h.endsWith(".cfargotunnel.com")) return "cloudflare";
+  if (h === "localhost" || h === "127.0.0.1" || h === "[::1]") return "";
+  return u.protocol.replace(":", "");
+}
+
+export const connectingLabel = (transport: string) => (transport ? `Connecting over ${transport}…` : "Connecting…");
+
+type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+// desktopShell is the desktop app's command call, null in a browser (the shell sets its transport).
+export function desktopShell(w: { __SMITHY_TRANSPORT__?: unknown; __TAURI__?: { core?: { invoke?: Invoke } } }): Invoke | null {
+  return w.__SMITHY_TRANSPORT__ ? (w.__TAURI__?.core?.invoke ?? null) : null;
+}
+
+// localDaemonOn reads client.local_daemon: on unless set off.
+export const localDaemonOn = (r?: { value: string; default: string }) => !["off", "false", "0", "no"].includes((r?.value || r?.default || "on").trim().toLowerCase());
+
+export const lastSeen =(iso?: string) => (iso ? ago(iso) : "never");

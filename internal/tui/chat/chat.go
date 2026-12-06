@@ -419,7 +419,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	defer cancel()
 	srv := remote.Server{Name: remote.Local}
 	if a.url == "" && !a.standalone {
-		s, err := remote.Resolve(remote.File(), a.server, env)
+		s, err := remote.ResolveClient(remote.File(), a.server, env, daemon.LocalDaemonOn())
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy chat:", err)
 			return 1, nil
@@ -459,6 +459,9 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	case url == "":
 		var life daemon.Lifecycle
 		i, fresh, err := daemon.Ensure(daemon.Running, func() (*api.Info, error) {
+			if !daemon.LocalDaemonOn() {
+				return nil, errors.New("client.local_daemon is off: start it with smithy daemon --bg, or smithy config set client.local_daemon on")
+			}
 			port, err := daemon.ConfigPort()
 			if err != nil {
 				return nil, err

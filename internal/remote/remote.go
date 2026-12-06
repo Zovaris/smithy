@@ -194,6 +194,26 @@ func Rename(path, old, name string) error {
 
 // Resolve picks the server: flag (--server), then env (SMITHY_SERVER), then the saved default,
 // then local. Each is a saved name, "local" or a URL. Local comes back as Server{Name: "local"}.
+// ResolveClient is Resolve for a client that may not start this machine's daemon (local false,
+// client.local_daemon off): with no pick it takes the default saved server, else the first one.
+// An explicit local stays local.
+func ResolveClient(path, flag, env string, local bool) (Server, error) {
+	if local || flag != "" || env != "" {
+		return Resolve(path, flag, env)
+	}
+	l, err := Load(path)
+	if err != nil {
+		return Server{}, err
+	}
+	if l.Default != "" && l.Default != Local {
+		return Resolve(path, l.Default, "")
+	}
+	if len(l.Servers) == 0 {
+		return Server{}, errors.New("client.local_daemon is off and no server is saved: run smithy join <string>, or smithy config set client.local_daemon on")
+	}
+	return l.Servers[0], nil
+}
+
 func Resolve(path, flag, env string) (Server, error) {
 	l, err := Load(path)
 	if err != nil {

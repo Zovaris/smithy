@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -134,6 +135,7 @@ func TestServersProxyLive(t *testing.T) {
 func TestServersProxy(t *testing.T) {
 	other, otherHS := newTest(t, filepath.Join(t.TempDir(), "o.db"))
 	other.Version = "9.9.9"
+	other.ID = "other-id"
 	_ = otherHS
 	other.Pair = &Pairing{File: filepath.Join(t.TempDir(), "devices.json")}
 	oc, _ := other.Pair.NewCode()
@@ -144,20 +146,25 @@ func TestServersProxy(t *testing.T) {
 	otherRemote := httptest.NewServer(other.RemoteHandler())
 	defer otherRemote.Close()
 	sv, local, remote := newRemoteTest(t)
+	sv.ID = "self-id"
 	sv.Servers = func() ([]RemoteServer, error) {
 		return []RemoteServer{{Name: "home", URL: otherRemote.URL, Token: devTok}}, nil
 	}
 	res := do(t, "GET", local.URL+"/v1/servers", "", auth)
 	var l struct {
 		Servers []struct {
-			Name, URL, Version string
-			Online             bool
-			Token              string
+			Name, URL, Version, ID string
+			Online                 bool
+			Token                  string
 		}
+		Self struct{ ID, Host string }
 	}
 	json.NewDecoder(res.Body).Decode(&l)
-	if res.StatusCode != 200 || len(l.Servers) != 1 || !l.Servers[0].Online || l.Servers[0].Version != "9.9.9" || l.Servers[0].Token != "" {
+	if res.StatusCode != 200 || len(l.Servers) != 1 || !l.Servers[0].Online || l.Servers[0].Version != "9.9.9" || l.Servers[0].Token != "" || l.Servers[0].ID != "other-id" {
 		t.Fatalf("%d %+v", res.StatusCode, l)
+	}
+	if h, _ := os.Hostname(); l.Self.ID != "self-id" || l.Self.Host != h {
+		t.Fatalf("self: %+v", l.Self)
 	}
 	res = do(t, "GET", local.URL+"/v1/servers/home/v1/state", "", auth)
 	var st State
