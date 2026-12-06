@@ -134,7 +134,31 @@ func TestResolve(t *testing.T) {
 	}
 }
 
-const tsStatus = `{"Self":{"DNSName":"me.tail1.ts.net.","TailscaleIPs":["100.64.0.1"],"Online":true},
+func TestResolveClient(t *testing.T) {
+	t.Parallel()
+	f := tmpStore(t)
+	if s, err := ResolveClient(f, "", "", true); err != nil || s.Name != Local {
+		t.Fatalf("on: local %+v %v", s, err)
+	}
+	if _, err := ResolveClient(f, "", "", false); err == nil || !strings.Contains(err.Error(), "client.local_daemon") {
+		t.Fatalf("off with no saved server: %v", err)
+	}
+	Add(f, Server{Name: "home", URL: "http://10.0.0.2:7478", Token: "t"})
+	Add(f, Server{Name: "mac", URL: "https://mac.tail1.ts.net"})
+	Use(f, "local")
+	if s, _ := ResolveClient(f, "", "", false); s.Name != "home" {
+		t.Fatalf("off, default local: the first saved server, got %+v", s)
+	}
+	Use(f, "mac")
+	if s, _ := ResolveClient(f, "", "", false); s.Name != "mac" {
+		t.Fatalf("off: the default saved server, got %+v", s)
+	}
+	if s, _ := ResolveClient(f, "local", "", false); s.Name != Local {
+		t.Fatalf("an explicit local still means local, got %+v", s)
+	}
+}
+
+const tsStatus =`{"Self":{"DNSName":"me.tail1.ts.net.","TailscaleIPs":["100.64.0.1"],"Online":true},
 "Peer":{
  "k1":{"HostName":"homebox","DNSName":"homebox.tail1.ts.net.","TailscaleIPs":["100.64.0.2","fd7a::2"],"Online":true,"OS":"linux"},
  "k2":{"HostName":"phone","DNSName":"phone.tail1.ts.net.","TailscaleIPs":["100.64.0.3"],"Online":false,"OS":"iOS"},
