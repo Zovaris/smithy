@@ -180,6 +180,7 @@ button.sess:disabled { opacity: .5; cursor: default; }
 
 .foot { flex: none; display: flex; align-items: center; gap: 4px; padding-top: 12px; border-top: 1px solid var(--t-line); }
 .conn { font-size: 12px; }
+.conn.q { opacity: .6; }
 .muted-empty { padding: 4px 10px; font-size: 13px; color: var(--t-text-3); }
 
 /* sheets (phone): sessions from the left button, changes from the delta chip */

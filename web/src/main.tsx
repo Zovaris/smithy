@@ -21,7 +21,7 @@ import type { Report } from "./lib/context";
 import { clock } from "./lib/parity";
 import { follow, go, GROUPS, NAV, PAGES, type Page, useView, type View } from "./lib/router";
 import { agentName, sessionModel, open, sessions as list, type Sess } from "./lib/store";
-import { initTheme, toggleTheme, current, loadAccent, type ThemeName } from "./lib/theme";
+import { initTheme, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
 import { pref, setPref, sidebarMode, usePref } from "./lib/prefs";
 import type { Info } from "./components/info";
@@ -100,9 +100,6 @@ const host = () => currentServer() || machine();
 function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   ss: Sess[]; v: View; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void;
 }) {
-  // The mode is read on each render: Settings > Appearance may have changed it.
-  const [n, bump] = useState(0);
-  const mode = current();
   const compact = sidebarMode(usePref("sidebar", "compact")) === "compact";
   let pn = "";
   try {
@@ -132,10 +129,9 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   );
   const foot = (
     <div class="foot">
-      {conn !== "connected" && <span class="st conn need" role="status">{conn}</span>}
+      <span class={"st conn " + (conn === "connected" ? "done q" : "need")} role="status" title={conn === "connected" ? "Connected" : undefined}>{conn === "connected" ? "" : conn}</span>
       <span class="sp" />
       <Button variant="quiet" size="sm" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><Kbd keys="⌘K" /></Button>
-      <IconButton size="sm" label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => (toggleTheme(), bump(n + 1))} icon={<I n={mode === "dark" ? "sun" : "moon"} />} />
     </div>
   );
   const head = (
