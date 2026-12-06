@@ -4,7 +4,7 @@ const fs = "node:fs";
 const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
 const main = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
 const list = readFileSync(new URL("./components/sidesessions.tsx", import.meta.url), "utf8");
-const app = readFileSync(new URL("./app.css", import.meta.url), "utf8");
+const app = readFileSync(new URL("./app.css", import.meta.url), "utf8") + readFileSync(new URL("./components/sidesessions.css", import.meta.url), "utf8");
 const rule = (sel: string) => app.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
 
 describe("sidebar layout", () => {
