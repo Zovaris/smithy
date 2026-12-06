@@ -14,6 +14,14 @@
   placeholder page. The CI `web` job runs tests, typecheck, `bun check` (type check), Oxlint
   (`npm run lint`, warnings fail) and the size budget; run `bun check` and `npm run lint` in `web/`
   to check locally.
+- `apps/shell` is the desktop app (ADR 0024), the one place Rust is allowed: Tauri 2 and its
+  official plugins, `serde`, `tokio` and, on macOS, the `objc2` notification crates, always at
+  their latest release. `src-tauri/` is the thin shell (the window, tray, deep links, the inbox
+  watcher, notifications, updater); `bridge.js` gives the web app the plugins' fetch and
+  WebSocket; the window runs `web/`'s `npm run build:app`. Run `npm ci && npm test` there,
+  `cargo test` in `src-tauri/`, and `npx tauri build` for a local app. The `apps` workflow checks
+  pull requests that touch `apps/` (tests, type check, rustfmt) and builds the three OSes only on
+  a `v*` tag; the `go` job skips an `apps/`-only change.
 - Pull requests run `check`, the one gate, as two jobs on 2 vCPU runners: `go` (gofmt, vet,
   golangci-lint, `go test`, every offline test through the binary) and `web`
   (`bun check`, Oxlint, tests and the size budget). A Markdown- or `docs/`-only change skips the

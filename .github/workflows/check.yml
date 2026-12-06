@@ -38,7 +38,7 @@ jobs:
               web_only=true
               code=false
             else
-              echo "$files" | grep -qvE '(\.md$|^docs/)' || code=false
+              echo "$files" | grep -qvE '(\.md$|^docs/|^apps/|^\.github/workflows/apps\.yml$)' || code=false
             fi
           fi
           {

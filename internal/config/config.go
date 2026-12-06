@@ -74,6 +74,7 @@ var Known = []Setting{
 	{"auto.hours", "", "smithy auto", "launch window HH:MM-HH:MM in local time (22:00-07:00 wraps midnight); empty = always"},
 	{"auto.every", "60", "smithy auto", "seconds between polls of each source"},
 	{"schedule.grace", "60", "smithy daemon", "minutes (at least 1) a scheduled run missed while the daemon was down may still start late, once, when it starts; an older miss is kept in the task's history as skipped"},
+	{"client.local_daemon", "on", "smithy, desktop app", "on: bare smithy and the desktop app start this machine's daemon when none runs; off: they only connect, to the default saved server (else the first one); the installer's client role sets off"},
 	{"daemon.port", "7477", "smithy daemon", "loopback-only port (127.0.0.1) of the daemon's API; daemon.listen adds a second listener on a Tailscale address only"},
 	{"daemon.socket", "false", "smithy daemon", "true: the background daemon also listens on the Unix socket daemon.sock in the smithy home (mode 0600, same token as the port) and the local TUI uses it, falling back to the port; skipped on Windows"},
 	{"files.show_sensitive", "false", "smithy daemon", "true: the read-only file explorer (/files) shows the content and diff of sensitive files (.env*, *.pem, *.key, id_* ssh keys, credential files, and files the secret scanner flags); false lists them with a notice instead"},

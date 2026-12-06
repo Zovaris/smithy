@@ -17,8 +17,9 @@ TK-163 (apps, tauri3).
   - The app bundles the `web/` build, made with a second Vite mode.
   - It talks to daemons through Tauri's native HTTP and WebSocket plugins, so no browser Origin
     or CORS rules apply.
-  - Each server gets its own window.
-  - Device tokens (ADR 0022) live in the OS keychain.
+  - One window (amended 2026-12-06, see below).
+  - Device tokens (ADR 0022) live in a 0600 file in the app's data folder, as the CLI keeps them
+    (amended 2026-12-06, see below).
   - The Rust code stays thin: windows, tray, keychain, the watcher and notifications.
 - **Tauri 3.** Stay on 2.x until two things are true: Tauri 3 is stable, and the http,
   websocket, notification and updater plugins have non-alpha 3.x releases. Then migrate with the
@@ -47,6 +48,32 @@ TK-163 (apps, tauri3).
 - **A shell that only loads each daemon's own UI from its URL.** It would not work offline and
   could not watch many servers from one place. It stays as the fallback when a daemon is newer
   than the app.
+
+### Amendment (2026-12-06)
+
+- **No OS keychain.** An ad-hoc signed app's signature changes with every build, so the macOS
+  keychain asks for the login password on every launch and after every update. Tokens the app
+  pairs itself go in `servers.json` (0600) in its data folder on all three OSes; no Keychain,
+  Credential Manager or Secret Service.
+- **One window, no launcher.** The app opens straight into this machine's daemon (started with
+  `smithy daemon --bg` when smithy is installed and none runs) and shows every saved server in
+  the web sidebar, switching in place like `smithy web`. Without smithy on the machine it opens
+  on the last server it paired itself. A `smithy://pair/...` link adds the server (on the daemon,
+  or paired by the app) and switches to it in the same window.
+- **No sidecar; `client.local_daemon`.** The app runs the smithy the user installed (PATH,
+  `~/.local/bin`, `/opt/homebrew/bin`, `%LOCALAPPDATA%\smithy\bin`) only while
+  `client.local_daemon` is on (default; the installer's client role sets off). No binary: remote
+  servers only, with a hint to install smithy.
+- **Title bar.** macOS: overlay title bar with a hidden title, the traffic lights inside the
+  app's top-left corner and the headers as drag regions (double-click zooms). Windows and Linux
+  keep native decorations: custom buttons would lose Snap layouts, the system menu and the
+  desktop's own look, for little gain. Minimum window 900 x 600.
+- **Identifier** `com.justcallmebryan.smithy`.
+- **Notifications.** macOS notifications go through `UNUserNotificationCenter` (objc2 crates):
+  the notification plugin's macOS path uses `NSUserNotificationCenter`, which current macOS no
+  longer shows. Web Push is not used in the app: WKWebView, WebView2 and WebKitGTK give an
+  embedded webview no push service, so notifications are native and only while the app runs
+  (the tray keeps it running when the window is closed).
 
 ## Consequences
 

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ type RemoteServer struct{ Name, URL, Token string }
 
 type serverRow struct {
 	Name     string            `json:"name"`
+	ID       string            `json:"id,omitempty"`
 	URL      string            `json:"url"`
 	Online   bool              `json:"online"`
 	Version  string            `json:"version,omitempty"`
@@ -55,7 +57,10 @@ func (sv *Server) listServers(w http.ResponseWriter, r *http.Request) {
 		l, _ := remote.Load(sv.ServersFile)
 		def = l.Default
 	}
-	writeJSON(w, 200, map[string]any{"servers": probeAll(r.Context(), ss), "default": def})
+	host, _ := os.Hostname()
+	// self is this daemon, so a client shows a saved server that is this machine once.
+	self := map[string]string{"id": sv.ID, "host": host}
+	writeJSON(w, 200, map[string]any{"servers": probeAll(r.Context(), ss), "default": def, "self": self})
 }
 
 // editServer is PATCH /v1/servers/{name} {name?, default?}: renames a saved server and makes it
@@ -200,12 +205,13 @@ func probeServer(ctx context.Context, s RemoteServer) serverRow {
 	var h struct {
 		Smithy  bool   `json:"smithy"`
 		Version string `json:"version"`
+		ID      string `json:"id"`
 	}
 	if err := get("/v1/hello", &h); err != nil || !h.Smithy {
 		row.Err = "offline"
 		return row
 	}
-	row.Online, row.Version = true, h.Version
+	row.Online, row.Version, row.ID = true, h.Version, h.ID
 	var setup struct {
 		Agents []struct {
 			Name  string `json:"name"`
