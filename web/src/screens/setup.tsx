@@ -33,7 +33,6 @@ import { ModelSelect } from "../features/chat/modelselect";
 import { agentName } from "../lib/store";
 import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
-import Splash from "../components/splash";
 import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, PushDevice, Serve } from "./settingsparts";
 import { Skeleton } from "../components/skeleton";
 import { ServiceSwitches } from "../components/services";
@@ -237,10 +236,11 @@ export default function Setup() {
   return (
     <section class="page set-page" aria-label="Settings">
       <header>
+        <h2>Settings</h2>
         {s.chosen ? (
-          <><h2>Settings</h2><p>{ready} of {s.agents.length} agents ready · new sessions start with {agentName(s.default.agent)}{s.default.model ? " · " + s.default.model : ""}</p></>
+          <p>{ready} of {s.agents.length} agents ready · new sessions start with {agentName(s.default.agent)}{s.default.model ? " · " + s.default.model : ""}</p>
         ) : (
-          <><Splash /><h2>Welcome to smithy</h2><p>These are the agents on this machine. Pick the one new sessions start with; you can change it here or with <Kbd keys="ctrl+l" /> in the TUI.</p></>
+          <p>{ready} of {s.agents.length} agents ready · pick the one new sessions start with under Agents (or <Kbd keys="ctrl+l" /> in the TUI)</p>
         )}
       </header>
       {e && <Notice variant="danger">{e}</Notice>}

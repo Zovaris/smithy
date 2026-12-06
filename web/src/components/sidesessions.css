@@ -1,0 +1,12 @@
+/* The sidebar's session rows, loaded with the list (moved out of app.css for the first-load budget). */
+.sessrow { position: relative; }
+.sessrow + .sessrow { margin-top: 2px; }
+/* Archive: a 32px icon button at the row's right edge, shown on hover or keyboard focus. It never
+   covers text: the row gives it room (title and project · age truncate) while it shows; both lines
+   stay. Always shown on touch, where the room is always kept. */
+/* Overrides of Sephiro classes carry an extra class: a lazy screen loads the same Sephiro CSS again, later. */
+.sessrow .arch { position: absolute; right: 4px; top: 50%; translate: 0 -50%; color: var(--t-text-3); opacity: 0; transition: opacity var(--sph-motion-fast) var(--sph-ease-standard); }
+.sessrow .arch:hover { background: var(--t-raised); color: var(--t-text); }
+.sessrow:hover .arch, .sessrow:focus-within .arch { opacity: 1; }
+.sessrow:hover .sess, .sessrow:focus-within .sess { padding-right: 40px; }
+@media (hover: none) { .sessrow .arch { opacity: 1; } .sessrow .sess { padding-right: 40px; } }
