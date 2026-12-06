@@ -99,7 +99,9 @@ const host = () => currentServer() || machine();
 function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   ss: Sess[]; v: View; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void;
 }) {
-  const [mode, setMode] = useState(current);
+  // The mode is read on each render: Settings > Appearance may have changed it.
+  const [n, bump] = useState(0);
+  const mode = current();
   const compact = sidebarMode(usePref("sidebar", "compact")) === "compact";
   let pn = "";
   try {
@@ -132,7 +134,7 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
       {conn !== "connected" && <span class="st conn need" role="status">{conn}</span>}
       <span class="sp" />
       <Button variant="quiet" size="sm" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><Kbd keys="⌘K" /></Button>
-      <IconButton size="sm" label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => setMode(toggleTheme())} icon={<I n={mode === "dark" ? "sun" : "moon"} />} />
+      <IconButton size="sm" label={mode === "dark" ? "Light mode" : "Dark mode"} title="Toggle theme" onClick={() => (toggleTheme(), bump(n + 1))} icon={<I n={mode === "dark" ? "sun" : "moon"} />} />
     </div>
   );
   const head = (
