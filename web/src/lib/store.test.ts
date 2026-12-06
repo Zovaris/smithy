@@ -270,6 +270,8 @@ describe("v0.26 session events", () => {
     expect(s.ctx?.["s-1"]).toEqual({ used: 900, est: true });
     s = fold(s, ev("session_cache", { input_tokens: 20, cache_read_tokens: 80, cache_read_known: true }));
     expect(s.cache?.["s-1"]).toMatchObject({ cache_read_tokens: 80 });
+    s = fold(s, ev("session_limits", { five_hour: { utilization: 0.04, resets_at: 9 } }));
+    expect(s.limits?.["s-1"]?.five_hour?.utilization).toBe(0.04);
   });
 });
 

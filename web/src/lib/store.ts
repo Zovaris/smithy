@@ -13,6 +13,9 @@ export type Sess = {
 };
 // Cache is a turn's token split (session_cache), for the cache hit rate.
 export type Cache = { input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number; cache_read_known?: boolean; cache_read_incomplete?: boolean };
+// Limits is the plan's 5-hour and weekly windows claude last reported (session_limits): the share used (0 to 1) and the reset in Unix seconds.
+export type Window = { utilization: number; resets_at?: number; status?: string };
+export type Limits = { five_hour?: Window; seven_day?: Window };
 export type PR = { number: number; title: string; url: string; branch?: string; checks?: string; draft?: boolean };
 // Changes is session_changes: the folder's branch, uncommitted lines and open PRs.
 export type Changes = { branch?: string; added: number; removed: number; files: number; gh: boolean; pr?: PR; mine?: PR[] };
@@ -41,6 +44,7 @@ export type Store = {
   // ctx is the context in use: the last measured turn, or a later estimate (est) after a compaction.
   ctx?: Record<string, { used: number; est?: boolean }>;
   cache?: Record<string, Cache>;
+  limits?: Record<string, Limits>;
 };
 
 export type Note = { at: string; workflow: string; title: string; text: string };
@@ -78,7 +82,7 @@ export function sessionOf(id: string, session = ""): string {
 }
 
 type Turn = Extract<Item, { kind: "agent" }>;
-type Keyed = "sessions" | "convo" | "diffs" | "changes" | "cache" | "ctx" | "links";
+type Keyed = "sessions" | "convo" | "diffs" | "changes" | "cache" | "ctx" | "links" | "limits";
 
 // fold applies one event; a live event costs a copy of the maps it touches.
 export const fold = (s: Store, e: Ev): Store => foldAll(s, [e]);
@@ -188,6 +192,9 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         return;
       case "session_cache":
         own("cache")[id] = d as Cache;
+        return;
+      case "session_limits":
+        own("limits")[id] = d as Limits;
         return;
       case "session_context":
         if (d.used) own("ctx")[id] = d.estimated ? { used: d.used, est: true } : { used: d.used };
