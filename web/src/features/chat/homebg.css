@@ -1,6 +1,7 @@
-/* The Home background (desktop app): the painting fills the whole view, uncut. The one thing on
-   it is the new-session panel, a solid surface in the page colour. */
+/* The Home background: the painting (desktop app) or the generated field (a browser, or art off)
+   fills the whole view, uncut. On a painting the new-session panel is a solid surface in the page
+   colour; on the field (data-gen) it stays the card it is. */
 .ns-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .6s ease-out; }
-.ns-bg[data-ready] { opacity: 1; }
+.ns-bg:is([data-ready], [data-gen]) { opacity: 1; }
 .ns-bg[data-ready] ~ .ns .ns-panel { background: var(--t-bg); box-shadow: 0 1px 2px rgb(0 0 0 / .2), 0 16px 40px -16px rgb(0 0 0 / .5); }
 @media (prefers-reduced-motion: reduce) { .ns-bg { transition: none; } }

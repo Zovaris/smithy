@@ -2,13 +2,15 @@ import { useEffect, useRef } from "preact/hooks";
 import { loadSettings } from "../../lib/actions";
 import "./homebg.css";
 import { ART_COUNT, artBytes, type HomeArt, homeArtOf, pickArt } from "../../lib/homeart";
+import { drawField } from "./homefield";
 
 // The Home background (desktop app only): a public-domain painting re-drawn as a dense colour
 // stipple in a canvas after first paint. This module is imported on idle and only inside the
 // desktop shell, so it never counts against the first-load budget, and the paintings come from the
 // shell's bundle resources (home_art command), never the web build. Dots keep the painting's
 // colour, pulled toward the theme: its ink for the body, its accent for fire. It fills the whole
-// view; the new-session panel is the one solid thing on it (homebg.css).
+// view; the new-session panel is the one solid thing on it (homebg.css). With ui.home_art off it
+// draws the generated field a browser gets (homefield).
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
@@ -131,12 +133,14 @@ export function HomeBg() {
     let img: ImageBitmap | null = null;
     let vis = 0;
     let alive = true;
-    const run = () => alive && img && draw(cv, img, vis);
+    let off = false;
+    // Off: no painting, the generated field (homefield) instead.
+    const run = () => alive && (off ? drawField(cv, vis) : img && draw(cv, img, vis));
     void (async () => {
       const a = homeArtOf(await loadSettings().catch(() => null));
-      if (a.mode === "off") return;
       vis = a.vis / 100;
-      img = await loadArt(launchArt(a));
+      off = a.mode === "off";
+      if (!off) img = await loadArt(launchArt(a));
       run();
     })().catch(() => {});
     let t = 0;

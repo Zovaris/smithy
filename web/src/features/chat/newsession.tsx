@@ -21,13 +21,13 @@ import { agentName, type Sess } from "../../lib/store";
 import "./newsession.css";
 import { isDesktop } from "../../lib/homeart";
 
-// The Home background: desktop app only (in a browser the chunk is never fetched), on idle after
-// first paint; the module itself reads ui.home_art and draws nothing when it is off.
+// The Home background, on idle after first paint: the desktop app's painting (homebg, which draws
+// the generated field itself when ui.home_art is off) or, in a browser, the generated field alone
+// (homefield), so a browser never fetches the painting code.
 function useHomeBg() {
   const [C, setC] = useState<typeof import("./homebg").HomeBg | null>(null);
   useEffect(() => {
-    if (!isDesktop(window)) return;
-    const go = () => void import("./homebg").then((m) => setC(() => m.HomeBg));
+    const go = () => void (isDesktop(window) ? import("./homebg").then((m) => m.HomeBg) : import("./homefield").then((m) => m.HomeField)).then((c) => setC(() => c));
     if ("requestIdleCallback" in window) requestIdleCallback(go, { timeout: 1200 });
     else setTimeout(go, 200);
   }, []);
@@ -124,7 +124,7 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
   const pl = projects?.projects ?? [];
   const proj = pl.find((p) => p.dir === dir)?.name ?? "";
   const noProject = !!projects && !pl.length;
-  // One panel in the middle of the view, the only thing on the painting the desktop app draws
+  // One panel in the middle of the view, the only thing on the background drawn
   // behind it: the composer asks the question itself and lies flat in the panel, the pickers ride
   // in its own row (project first, the only bordered one), the starters are the panel's last rows.
   const picks = (
