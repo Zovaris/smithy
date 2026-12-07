@@ -272,7 +272,7 @@ function App() {
     <Suspense fallback={null}>
       <SessionSide store={l.store} s={s} report={report ?? undefined} onContext={() => setCtxOpen(true)} />
       <Changes diff={diff} comments={mine} onComment={(c) => setNotes({ ...notes, [sid]: [...mine, c] })} onDrop={(c) => setNotes({ ...notes, [sid]: mine.filter((x) => x !== c) })} />
-      <Decisions list={l.store.decisions.filter((d) => d.session === s.id || (!d.session && d.answer == null))} sessions={l.store.sessions} />
+      <Decisions list={l.store.decisions} cur={s.id} sessions={l.store.sessions} />
       <AgentsPanel store={l.store} project={s.dir} cur={s.id} host={host()} />
     </Suspense>
   );
@@ -291,8 +291,8 @@ function App() {
     const mine = notes[id] ?? [];
     return s && (
       <Suspense fallback={null}>
-        <Conversation key={s.id} s={s} detail={detail} items={l.store.convo[s.id] ?? []} decisions={decs} loose={s.status === "working" || s.status === "needs_you" ? pend.filter((d) => !d.session) : []}
-          extra={[<Suspense fallback={null}><Refined s={s} items={l.store.convo[s.id]} /></Suspense>]} />
+        <Conversation key={s.id} s={s} detail={detail} items={l.store.convo[s.id] ?? []} decisions={decs}
+          extra={<Suspense fallback={null}><Refined s={s} items={l.store.convo[s.id]} /><TendOffer hasPR={!!l.store.changes?.[id]?.pr} /></Suspense>} />
         <Composer
           placeholder={`Reply to ${agentName(s.agent)}`}
           skills={skills}
@@ -307,7 +307,7 @@ function App() {
             await (await import("./lib/actions")).runShell(s.id, cmd, bg);
           }}
           onImage={currentServer() ? undefined : async (f) => (await import("./lib/actions")).uploadImage(f)}
-          above={<><Suspense fallback={null}><TendOffer hasPR={!!l.store.changes?.[id]?.pr} /><StatusBar store={l.store} s={s} window={id === sid ? report?.window : undefined} /></Suspense>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
+          above={<><Suspense fallback={null}><StatusBar store={l.store} s={s} window={id === sid ? report?.window : undefined} /></Suspense>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
           onSend={async (text) => {
             await sendMessage(s.id, withComments(text, mine));
             setNotes({ ...notes, [id]: [] });

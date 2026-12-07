@@ -11,9 +11,9 @@ describe("undo toast", () => {
     o.action.onClick();
     expect(undo).toHaveBeenCalledOnce();
   });
-  it("sits top-right, under the 56px header", () => {
-    expect(TOAST_OFFSET.right).toBe(16);
-    expect(TOAST_OFFSET.top).toBeGreaterThanOrEqual(56);
+  it("sits bottom-left of the main column", () => {
+    expect(TOAST_OFFSET.left).toBe(16);
+    expect(TOAST_OFFSET.bottom).toBeGreaterThanOrEqual(56);
   });
   it("counts a repeat on the toast already showing", () => {
     expect(counted("Copied.", 0)).toEqual({ id: "Copied.", text: "Copied." });

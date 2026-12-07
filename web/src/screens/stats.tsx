@@ -15,6 +15,7 @@ import { cellsOf, change, loadForge, sections, toneClass, usedCols } from "../li
 import { EmptyState } from "@zovaris/sephiro/empty-state";
 import "@zovaris/sephiro/css/empty-state.css";
 import { Skeleton } from "../components/skeleton";
+import { LoadError } from "../components/loaderr";
 import { PageHead } from "../components/pagehead";
 import { LogTable } from "../components/logtable";
 import "./stats.css";
@@ -29,6 +30,7 @@ export default function Stats() {
   const [all, setAll] = useScope();
   const [rep, setRep] = useState<StatsReport | null>(null);
   const [err, setErr] = useState("");
+  const [n, setN] = useState(0);
   const [tab, setTab] = useState("Overview");
   const [open, setOpen] = useState<StatsRow | null>(null);
   useEffect(() => {
@@ -37,8 +39,8 @@ export default function Stats() {
     load();
     const t = setInterval(load, EVERY);
     return () => ((live = false), clearInterval(t));
-  }, [all]);
-  if (!rep) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading the forge" />;
+  }, [all, n]);
+  if (!rep) return err ? <section class="page"><PageHead title="Stats" /><LoadError what="stats" err={err} onRetry={() => (setErr(""), setN(n + 1))} /></section> : <Skeleton shape="list" label="Reading the forge" />;
   const view = rep.views.find((v) => v.name === tab) ?? rep.views[0];
   if (!view) return <section class="page"><Notice>The daemon sent no stats views.</Notice></section>;
   return (
