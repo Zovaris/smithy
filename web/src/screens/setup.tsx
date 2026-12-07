@@ -33,7 +33,7 @@ import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
 import { I } from "../components/icons";
 import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, PushDevice, Serve } from "./settingsparts";
-import { Skeleton } from "../components/skeleton";
+import { Rows, Skeleton } from "../components/skeleton";
 import { ServiceSwitches } from "../components/services";
 
 const Roles = lazy(() => import("./roles"));
@@ -182,7 +182,7 @@ export default function Setup() {
   const label = nav.find((x) => x.id === sec)?.label ?? "";
 
   let body;
-  if (NEEDS_TOKEN.has(sec) && !st) body = <p class="t3">{stErr ? "This section needs this machine's daemon token: " + stErr : "Reading the settings…"}</p>;
+  if (NEEDS_TOKEN.has(sec) && !st) body = stErr ? <p class="t3">{"This section needs this machine's daemon token: " + stErr}</p> : <Rows n={6} label="Reading the settings" />;
   else if (sec === "agents")
     body = (
       <>
@@ -234,9 +234,9 @@ export default function Setup() {
         {sec === "appearance" && <Appearance st={st} onMsg={say} />}
         {sec === "serve" && <><ServiceSwitches wide /><Serve st={st!} onSaved={saved} /></>}
         {sec === "notify" && <><PushDevice onMsg={say} /><Channels /></>}
-        {sec === "models" && <Suspense fallback={null}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
-        {sec === "servers" && <Suspense fallback={null}><ServersSection onSaved={say} /></Suspense>}
-        {sec === "devices" && <Suspense fallback={null}><DevicesSection onSaved={say} /></Suspense>}
+        {sec === "models" && <Suspense fallback={<Rows label="Reading the roles" />}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
+        {sec === "servers" && <Suspense fallback={<Rows label="Reading the servers" />}><ServersSection onSaved={say} /></Suspense>}
+        {sec === "devices" && <Suspense fallback={<Rows label="Reading the devices" />}><DevicesSection onSaved={say} /></Suspense>}
         {sec === "advanced" && g && (
           <div class="card">
             <div class="kv"><St s={g.enabled ? "ready" : "idle"} word={g.enabled ? "on" : "off"} /><span>Dangerous-command guard</span><span class="sp" /><span class="mono t3">{g.block.length} blocked · {g.allow.length} allowed</span></div>

@@ -6,6 +6,7 @@ import { useLive } from "../lib/live";
 import { sessions } from "../lib/store";
 import { StatsCharts } from "../components/charts";
 import { Spend } from "../components/spend";
+import { Rows } from "../components/skeleton";
 import { Scope } from "../components/scope";
 import { stats } from "../lib/stats";
 import { current, inside } from "../lib/scope";
@@ -14,7 +15,7 @@ import { current, inside } from "../lib/scope";
 function Lifetime() {
   const [C, setC] = useState<(() => preact.JSX.Element) | null>(null);
   useEffect(() => void import("../features/lifetime/lifetime").then((m) => setC(() => m.default)), []);
-  return C ? <C /> : <p class="hint">Reading the events log…</p>;
+  return C ? <C /> : <Rows n={3} label="Reading the events log" />;
 }
 
 // Usage is what the agents cost and used: today's spend against the daily cap, the stats charts
@@ -33,7 +34,7 @@ export default function Usage() {
       </PageHead>
       <div>
         <SectionHeader as="h3" title="Stats" meta="smithy stats" />
-        <StatsCharts s={stats(st)} />
+        {l.synced ? <StatsCharts s={stats(st)} /> : <Rows n={4} label="Reading the sessions" />}
       </div>
       <div>
         <SectionHeader as="h3" title="Lifetime" meta="/usage · every project" />

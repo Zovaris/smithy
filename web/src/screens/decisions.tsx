@@ -5,6 +5,7 @@ import { useLive } from "../lib/live";
 import { href } from "../lib/router";
 import { open } from "../lib/store";
 import Decision from "../components/decision";
+import { Rows } from "../components/skeleton";
 import { Scope, useScope } from "../components/scope";
 import { current, decisionHere } from "../lib/scope";
 
@@ -21,6 +22,7 @@ export default function Decisions() {
       <PageHead title="Decisions" sub={<>{waiting.length ? `${waiting.length} waiting on you. Any client can answer; the first answer counts.` : "Nothing waits on you here."}{every.length > waiting.length ? ` ${every.length - waiting.length} more in other projects.` : ""}</>}>
         <Scope all={all} onChange={setAll} />
       </PageHead>
+      {!l.synced && !waiting.length && <Rows n={4} label="Reading the decisions" />}
       {waiting.map((d) => (
         <div>
           {l.store.sessions[d.session] && <SectionHeader as="h3" title={<a href={href({ name: "session", id: d.session })}>{l.store.sessions[d.session].title}</a>} />}
