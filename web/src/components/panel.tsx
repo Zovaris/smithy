@@ -12,6 +12,7 @@ import { loadTend, MODES, tendRows, type TendList } from "../lib/tend";
 import { TendButton } from "./services";
 import { SessionLinks } from "./links";
 import { capText, useCap } from "./charts";
+import { safeHref } from "../lib/href";
 
 // Tend is /tend beside a session, with one line on what the chosen mode does: tend.daemon's mode and each session's or batch item's PR.
 function Tend({ store }: { store: Store }) {
@@ -35,7 +36,7 @@ function Tend({ store }: { store: Store }) {
           return (
             <div class="row2">
               <div class="top2">
-                <a class="tt1 mono" href={r.url} target="_blank" rel="noreferrer">{r.label}</a>
+                <a class="tt1 mono" href={safeHref(r.url)} target="_blank" rel="noreferrer">{r.label}</a>
                 <span class="t3">{s ? <a href={href({ name: "session", id: s.id })}>{s.title}</a> : r.from}</span>
                 <span class="sp" />
                 <span class={"st " + r.tone}>{r.status}</span>

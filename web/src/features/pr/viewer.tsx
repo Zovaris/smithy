@@ -10,8 +10,9 @@ import { fileAt, loadPage, loadPR, loadPRs, needsPick, next, PAGE, pages, rows, 
 import { at, useRows } from "../../lib/virtual";
 import "../files/explorer.css";
 import "./pr.css";
+import { openExternal, safeHref } from "../../lib/href";
 
-const open_ = (u: string) => void window.open(u, "_blank", "noopener,noreferrer");
+const open_ = openExternal;
 
 // PRViewer is /pr: the open session's branch against its base, read-only, the way the TUI's /pr
 // shows it. Every file's diff sits in one scroll (a page of files loads as it comes into view)
@@ -229,7 +230,7 @@ export default function PRViewer({ id, dir, at: back, sha, back: from, onClose }
           {v?.notice && <span class="fx-notice">{v.notice}</span>}
           {d && <><b>{d.author}</b> <span class="t3 mono">{d.date.replace("T", " ").slice(0, 16)}</span>{d.refs.map((x) => <span class="mono cm-ref">{x}</span>)}
             <button type="button" class="fx-btn" onClick={toPR}>{d.pr ? "PR #" + d.pr : "Find PR"}</button></>}
-          {pr && <><a href={pr.url} target="_blank" rel="noopener noreferrer">#{pr.number} {pr.title}</a> <span class={"pr-state s-" + (pr.draft ? "draft" : pr.state.toLowerCase())}>{pr.draft ? "draft" : pr.state.toLowerCase()}</span></>}
+          {pr && <><a href={safeHref(pr.url)} target="_blank" rel="noopener noreferrer">#{pr.number} {pr.title}</a> <span class={"pr-state s-" + (pr.draft ? "draft" : pr.state.toLowerCase())}>{pr.draft ? "draft" : pr.state.toLowerCase()}</span></>}
           {pr && pr.threads.length > 0 && <span class={openThreads ? "m-M" : "t3"}>{plural(openThreads, "open thread")}</span>}
           {v && !d && !pr && !v.github && !v.notice && <span class="t3">No PR for this branch yet.</span>}
           {v?.github && <span class="fx-notice">{v.github}</span>}
@@ -269,7 +270,7 @@ export default function PRViewer({ id, dir, at: back, sha, back: from, onClose }
           ))}
           {pr && pr.checks.length > 0 && <p class="pr-head">Checks {pr.checks.length}</p>}
           {pr?.checks.map((c) => (
-            <a class={"fx-row pr-check c-" + c.state} href={c.url || undefined} target="_blank" rel="noopener noreferrer" title={c.state}>
+            <a class={"fx-row pr-check c-" + c.state} href={safeHref(c.url) || undefined} target="_blank" rel="noopener noreferrer" title={c.state}>
               <span class="pr-glyph" aria-label={c.state}>{{ pass: "✓", fail: "✗", skip: "–" }[c.state] ?? "…"}</span><span class="fx-name">{c.name}</span>
             </a>
           ))}

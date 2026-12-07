@@ -14,6 +14,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/fastschema/qjs"
@@ -179,6 +180,7 @@ const prelude = `(() => {
 })();`
 
 func (w *wrapped) exec(ctx context.Context, code string) (out string, err error) {
+	compileEngine()
 	ctx, cancel := context.WithTimeoutCause(ctx, w.lim.Time, errTime)
 	defer cancel()
 	var logs bytes.Buffer
@@ -269,6 +271,20 @@ var errTime = errors.New("time limit reached")
 
 // sandbox starts a QuickJS runtime under l's memory cap whose "/" is an empty read-only temp dir
 // and whose console writes to logs; done removes that dir.
+var engine sync.Once
+
+// compileEngine compiles QuickJS once per process before any program's time limit starts: the
+// compile takes seconds (far longer under the race detector) and is not the program's time. It
+// goes through sandbox because qjs keeps the first runtime's options for every later one.
+func compileEngine() {
+	engine.Do(func() {
+		if rt, done, err := sandbox(context.Background(), Limits{Memory: defaultMemory}, &bytes.Buffer{}); err == nil {
+			rt.Close()
+			done()
+		}
+	})
+}
+
 func sandbox(ctx context.Context, l Limits, logs *bytes.Buffer) (*qjs.Runtime, func(), error) {
 	jail, err := os.MkdirTemp("", "smithy-codemode-")
 	if err != nil {

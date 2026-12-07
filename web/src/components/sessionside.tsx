@@ -11,6 +11,7 @@ import { hit, kilo, pct, type Report } from "../lib/context";
 import { St } from "./ui";
 import { Timeline } from "./timeline";
 import "./sessionside.css";
+import { safeHref } from "../lib/href";
 
 // Family is the open session's parent (↑) or the session it was forked from (⑂), its sub-sessions
 // (└) and its forks (⑂); hidden when it has none.
@@ -69,7 +70,7 @@ function PRRow({ p }: { p: PR }) {
   const fail = p.checks === "failing";
   const under = [p.draft && "draft", fail && "failing"].filter(Boolean).join(" · ");
   return (
-    <a class="row2" href={p.url} target="_blank" rel="noreferrer">
+    <a class="row2" href={safeHref(p.url)} target="_blank" rel="noreferrer">
       <div class="top2"><span class="tt1"><span class="mono">#{p.number}</span> {p.title}</span><span class="sp" />
         {p.checks && <span class={"mono " + (fail ? "fail" : "t3")} aria-label={"checks " + p.checks}>{MARK[p.checks] ?? ""}</span>}
       </div>

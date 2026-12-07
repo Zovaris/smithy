@@ -199,9 +199,9 @@ func (sv *Server) runWorkflow(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": `body must be {"inputs": {name: value}}`})
 		return
 	}
-	go func() {
+	sv.Workflows.Go(func() {
 		_, _ = sv.Workflows.Start(sv.lifetime(), name, workflow.Invocation{Trigger: trigger, Inputs: req.Inputs})
-	}()
+	})
 	writeJSON(w, 202, map[string]string{"status": "started"})
 }
 
@@ -443,14 +443,14 @@ func (sv *Server) scheduleHook(w http.ResponseWriter, r *http.Request, name stri
 	}
 	done := make(chan workflow.Record, 1)
 	errc := make(chan error, 1)
-	go func() {
+	sv.Workflows.Go(func() {
 		rec, err := sv.Workflows.Webhook(sv.lifetime(), sc, body)
 		if err != nil {
 			errc <- err
 			return
 		}
 		done <- rec
-	}()
+	})
 	select {
 	case rec := <-done:
 		writeJSON(w, 200, map[string]any{"status": rec.Status, "outputs": rec.Outputs, "error": rec.Error})

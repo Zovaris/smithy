@@ -15,6 +15,7 @@ import { Skeleton } from "../components/skeleton";
 import { addProject } from "../lib/projects";
 import { go } from "../lib/router";
 import { Empty } from "../components/empty";
+import { openExternal } from "../lib/href";
 
 const FolderPicker = lazy(() => import("../components/folderpicker"));
 const ADD = 'smithy tasks add "<title>"';
@@ -102,7 +103,7 @@ export default function Board() {
             status: t.status === "doing" ? "running" : blocked(cur, t) ? "attention" : undefined,
             statusLabel: t.status === "doing" ? "In progress" : blocked(cur, t) ? "Blocked" : undefined,
           }))}
-          onOpen={(id) => { const t = cur.tasks.find((x) => x.file === id); if (t?.pr) open(t.pr, "_blank", "noreferrer"); }}
+          onOpen={(id) => { const t = cur.tasks.find((x) => x.file === id); if (t?.pr) openExternal(t.pr); }}
           onMove={(id, col) => { const t = cur.tasks.find((x) => x.file === id); if (t) move(t, col); }}
         />
       )}

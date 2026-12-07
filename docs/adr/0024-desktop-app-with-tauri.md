@@ -59,7 +59,8 @@ TK-163 (apps, tauri3).
   `smithy daemon --bg` when smithy is installed and none runs) and shows every saved server in
   the web sidebar, switching in place like `smithy web`. Without smithy on the machine it opens
   on the last server it paired itself. A `smithy://pair/...` link adds the server (on the daemon,
-  or paired by the app) and switches to it in the same window.
+  or paired by the app) and switches to it in the same window, after a native yes/no that names
+  the server and its addresses: any web page can open such a link.
 - **No sidecar; `client.local_daemon`.** The app runs the smithy the user installed (PATH,
   `~/.local/bin`, `/opt/homebrew/bin`, `%LOCALAPPDATA%\smithy\bin`) only while
   `client.local_daemon` is on (default; the installer's client role sets off). No binary: remote

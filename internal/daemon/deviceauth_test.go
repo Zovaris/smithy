@@ -294,6 +294,30 @@ func TestRevokeFromTheCLIClosesSocketsOnTheNextTick(t *testing.T) {
 	}
 }
 
+func TestRevokedDeviceStaysOutWhenItsNameIsReused(t *testing.T) {
+	t.Parallel()
+	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	tok, _ := pairDevice(t, sv, "phone", ScopeRW)
+	c, err := liveDial(t, hs.URL, "?ticket="+ticketFor(t, hs.URL, bearer(tok)), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	unused := ticketFor(t, hs.URL, bearer(tok))
+	other := &Pairing{File: sv.Pair.File}
+	if _, err := other.Revoke("phone"); err != nil {
+		t.Fatal(err)
+	}
+	pairDevice(t, sv, "phone", ScopeRO)
+	sv.kickRevoked()
+	if _, err := c.Read(time.Now().Add(3 * time.Second)); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("the revoked device's socket closes though a new device took its name: %v", err)
+	}
+	if _, err := liveDial(t, hs.URL, "?ticket="+unused, nil); err == nil {
+		t.Fatal("the revoked device's ticket fails though a new device took its name")
+	}
+}
+
 func TestPairLockoutAnswers429(t *testing.T) {
 	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
