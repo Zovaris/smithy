@@ -26,7 +26,7 @@ export type Part = { kind: "text"; text: string } | { kind: "tools"; tools: Tool
 // cut …" line sits between them.
 export type ShellLine = { text: string; err?: boolean };
 export type Shell = { id?: string; cmd: string; dir?: string; lines: ShellLine[]; code: number; error?: string; took_ms?: number; cut?: boolean };
-export type Item = { kind: "you"; text: string; at: string } | { kind: "agent"; parts: Part[]; at: string } | { kind: "shell"; x: Shell; at: string } | { kind: "note"; text: string; at: string };
+export type Item = { kind: "you"; text: string; at: string } | { kind: "agent"; parts: Part[]; at: string; end?: string; out?: number } | { kind: "shell"; x: Shell; at: string } | { kind: "note"; text: string; at: string };
 
 export type Diff = { stat: string; patch: string; truncated: boolean; at: string };
 // multi: several options may be picked (the answer joins them with ", "); other: free text is taken.
@@ -132,9 +132,10 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         copied.n += last.parts.length;
         mine.add((last = l[l.length - 1] = { ...last, parts: [...last.parts] }));
       }
+      last.end = at;
       return last;
     }
-    const turn: Turn = { kind: "agent", parts: [], at };
+    const turn: Turn = { kind: "agent", parts: [], at, end: at };
     mine.add(turn);
     l.push(turn);
     return turn;
@@ -219,6 +220,11 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         const cost = d.cost_usd == null && u.cost_usd == null ? undefined : (u.cost_usd ?? 0) + (d.cost_usd ?? 0);
         const used = d.context_tokens || (d.input_tokens ?? 0) + (d.cache_read_tokens ?? 0) + (d.cache_write_tokens ?? 0);
         if (used) own("ctx")[id] = { used };
+        const cv = n.convo[id];
+        if (d.output_tokens && cv?.[cv.length - 1]?.kind === "agent") {
+          const t = agentTurn(id);
+          t.out = (t.out ?? 0) + d.output_tokens;
+        }
         own("sessions")[id] = { ...sess, usage: { input_tokens: (u.input_tokens ?? 0) + (d.input_tokens ?? 0), output_tokens: (u.output_tokens ?? 0) + (d.output_tokens ?? 0), cost_usd: cost } };
         return;
       }

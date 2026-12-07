@@ -60,6 +60,9 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .side, .rail { display: none; }
 .top { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: env(safe-area-inset-top) 8px 0 4px; border-bottom: 1px solid var(--t-line); }
 .top h1 { font-size: 14px; font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Headers and toolbars are controls, not text: a click or drag on them never selects a label. */
+:is(.top, .meta-bar, .tabbar, .pane-bar, .fx-bar, .fx-tabs, .msgbar, .ns-opts, .svc-btn, .pill, [role="toolbar"]), button, [role="button"], [role="tab"] { -webkit-user-select: none; user-select: none; }
+:is(.top, .meta-bar, .tabbar, .pane-bar, .fx-bar, [role="toolbar"]) :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; }
 /* One control height: Sephiro 1.6.6 sizes every control from --sph-control-height-sm/md/lg, set to
    --control-h on :root above; scripts/sizes.mjs checks every route. These few still size
    themselves; the :root:root prefix outranks Sephiro's rules and its lazily loaded chunks. */
@@ -231,8 +234,6 @@ button.row2 { width: 100%; text-align: left; }
 /* new session */
 .hello { max-width: var(--w-content); width: 100%; margin: 0 auto; padding: 32px 16px 24px; display: flex; flex-direction: column; gap: 24px; }
 .hello > header h2 { font-size: 22px; font-weight: 500; letter-spacing: -.01em; }
-.ns > header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.ns > header .host { margin-left: auto; }
 .spend.over { color: var(--t-fail); }
 .hello .sph-section-header { margin-bottom: 8px; }
 .app .sph-badge { gap: 6px; }
@@ -252,7 +253,6 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 @media (min-width: 720px) { .cols2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .row1.miss code { color: var(--t-text-2); background: none; }
 @media (max-width: 480px) { .hide-xs { display: none; } }
-.starts .row2 { flex-direction: row; align-items: center; gap: 12px; }
 
 /* overview pages */
 .page { max-width: var(--w-content); margin: 0 auto; padding: 32px 16px 48px; display: flex; flex-direction: column; gap: 24px; }

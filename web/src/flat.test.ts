@@ -14,6 +14,16 @@ describe("flat design", () => {
     expect(tokens.length).toBeGreaterThanOrEqual(3);
     expect(tokens.every((v) => /^var\(--radius(-sm|-lg)?\)$/.test(v))).toBe(true);
   });
+  it("keeps hairline rows square, so a divider never curves at its ends", () => {
+    const css = ["./screens/projects.css", "./components/sessionside.css", "./app.css"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
+    const bad = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /border-(top|bottom):\s*1px/.test(m[2]) && /border-radius:\s*var/.test(m[2])).map((m) => m[1].trim());
+    expect(bad).toEqual([]);
+    expect(css).not.toMatch(/\.(pj-row|row2)[^{]*\{[^}]*border-radius:\s*var/);
+  });
+  it("never lets a header or toolbar label be selected", () => {
+    const r = /:is\(([^)]*)\)[^{]*\{ -webkit-user-select: none; user-select: none; \}/.exec(app)?.[1] ?? "";
+    for (const c of [".top", ".meta-bar", ".svc-btn", ".pill", '[role="toolbar"]']) expect(r).toContain(c);
+  });
   it("rounds the app's own corners only through the radius tokens", () => {
     const radii = [...app.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim());
     expect(radii.filter((v) => !/^var\(--radius(-sm|-lg)?\)$/.test(v))).toEqual([]);

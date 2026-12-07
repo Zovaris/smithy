@@ -110,7 +110,6 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
     </div>
   );
   const first = items.findIndex((i) => i.kind === "agent");
-  const lastAgent = items.map((i) => i.kind).lastIndexOf("agent");
   const paths = useMemo(() => sessionPaths(items), [items]);
   const known = useMemo(() => (p: string) => knownPath(paths, p), [paths]);
   const turn = (it: Item, k: number) =>
@@ -130,7 +129,7 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
           )}
           {!(k === items.length - 1 && s.status === "working") && (() => {
             const m = turnMeta(items, k, s.updated, s.status === "working");
-            return <MsgBar id={s.id + "@" + it.at} text={turnText(it)} who={agentName(s.agent) + " · " + (sessionModel(s.agent, s.model) || "default model")} took={m.took} tps={m.tps} at={it.at} last={k === lastAgent} />;
+            return <MsgBar id={s.id + "@" + it.at} text={turnText(it)} who={agentName(s.agent) + " · " + (sessionModel(s.agent, s.model) || "default model")} took={m.took} tps={m.tps} at={it.at} />;
           })()}
         </div>
       </div>

@@ -504,7 +504,7 @@ pub fn run() {
             });
             open_main(app.handle())?;
             TrayIconBuilder::with_id("main")
-                .icon(app.default_window_icon().cloned().ok_or("no icon")?)
+                .icon_templated(tauri::include_image!("icons/tray@2x.png"))
                 .tooltip("smithy")
                 .menu(&tray_menu(app.handle())?)
                 .on_menu_event(|app, e| match e.id().as_ref() {

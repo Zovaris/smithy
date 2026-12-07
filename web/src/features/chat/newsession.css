@@ -1,17 +1,21 @@
-/* New session: one calm column. Under the composer, one row of quiet 32px pickers that open
-   menus, today's spend muted on the right; then Recent and the skill starters as flat lists. */
+/* New session: one calm column a little above the middle of the view. A short question, the
+   composer as the hero, one row of quiet 32px pickers attached under it (host and today's spend
+   muted on the right), then up to three skill starters as small chips. Nothing else. */
+.hello.ns { max-width: 760px; min-height: 100%; justify-content: center; gap: 16px; padding-top: 48px; padding-bottom: 15vh; }
+.ns-q { font-size: 22px; font-weight: 500; color: var(--t-text); text-align: center; margin-bottom: 8px; }
 .ns-compose .composer-wrap { padding: 0; }
 .ns-compose .menu { bottom: auto; top: calc(100% + 6px); left: 0; right: 0; }
-.ns-opts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: -16px; min-width: 0; }
+.ns-opts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: -12px; min-width: 0; }
 .ns-pick { gap: 6px; max-width: 100%; color: var(--t-text-2); font-weight: 400; }
 .ns-pick svg.i { width: 14px; height: 14px; color: var(--t-text-3); }
 .ns-hint { display: inline-flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 8px; font-size: 13px; color: var(--t-text-3); }
 .ns-hint svg.i { width: 14px; height: 14px; }
-.ns-opts .spend { white-space: nowrap; background: none; font-size: 12px; color: var(--t-text-3); }
+.ns-host, .ns-opts .spend { white-space: nowrap; background: none; font-size: 12px; color: var(--t-text-3); }
+.ns-host { overflow: hidden; text-overflow: ellipsis; max-width: 160px; padding: 0 4px; }
 .ns-model .sph-popover__content { width: min(360px, 90vw); padding: 8px; }
 .ns-model .msel input { font-family: inherit; }
-.ns-recent-wait { height: 242px; }
-/* Recent and Start from a skill: rows on the page under their titles, no frame. */
-.starts, .sph-conversation-list.flat { border: 0; background: none; border-radius: 0; }
-.starts .row2 { padding-left: 0; padding-right: 0; }
-.starts .row2 + .row2 { border-top: 1px solid var(--t-line); }
+/* Skill starters: one wrapping row of small hairline chips, the full /command in the tooltip. */
+.ns-starts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.ns-chip { height: var(--control-h); max-width: 100%; padding: 0 12px; border: 1px solid var(--t-line); border-radius: var(--radius); background: none; color: var(--t-text-2); font: inherit; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background-color .12s, color .12s; }
+.ns-chip:hover { background: var(--t-raised); color: var(--t-text); }
+@media (max-width: 719px) { .hello.ns { padding-bottom: 24px; justify-content: flex-start; padding-top: 24px; } .ns-host { display: none; } }

@@ -1,6 +1,7 @@
 // The forge's numbers from the session events, the ones `smithy stats` shows: cost, tokens,
 // tok/s and runs per hour over the last 24 h.
-import type { Sess, Store } from "./store";
+import type { Item, Sess, Store } from "./store";
+import { sessionRate } from "./turnmeta";
 import { sessions } from "./store";
 
 export type Stats = {
@@ -20,8 +21,10 @@ export type Stats = {
 
 const HOUR = 3600_000;
 
-// rate is a finished session's output tokens per second of wall time, or null when unknown.
-export function rate(s: Sess): number | null {
+// rate is a session's output tokens per second: over its turns' streaming time (sessionRate, the
+// figure the session's status line shows) when its conversation is loaded, else over wall time.
+export function rate(s: Sess, items?: Item[]): number | null {
+  if (items?.length) return sessionRate(items, s.updated, s.status === "working")?.rate ?? null;
   const out = s.usage?.output_tokens ?? 0;
   const secs = (Date.parse(s.updated) - Date.parse(s.created)) / 1000;
   return out > 0 && secs >= 1 ? out / secs : null;
@@ -38,7 +41,7 @@ export function stats(st: Store, now = Date.now()): Stats {
     if (s.status === "failed") failed[h]++;
   }
   const costs = ss.filter((s) => s.usage?.cost_usd != null);
-  const rates = ss.map(rate).filter((r): r is number => r != null);
+  const rates = ss.map((s) => rate(s, st.convo[s.id])).filter((r): r is number => r != null);
   const top = (f: (s: Sess) => number) =>
     ss.map((s) => ({ id: s.id, label: s.title, value: f(s) })).filter((x) => x.value > 0).sort((a, b) => b.value - a.value).slice(0, 6);
   return {
@@ -53,7 +56,7 @@ export function stats(st: Store, now = Date.now()): Stats {
     failed,
     costBy: top((s) => s.usage?.cost_usd ?? 0),
     tokensBy: top((s) => (s.usage?.input_tokens ?? 0) + (s.usage?.output_tokens ?? 0)),
-    tpsSeries: [...ss].reverse().map(rate).filter((r): r is number => r != null).slice(-24),
+    tpsSeries: [...ss].reverse().map((s) => rate(s, st.convo[s.id])).filter((r): r is number => r != null).slice(-24),
   };
 }
 

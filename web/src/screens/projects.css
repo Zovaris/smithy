@@ -1,7 +1,7 @@
-/* Projects: one 44px row per project on the page, hairlines between; repos sit under their
+/* Projects: one 44px row per project on the page, straight full-width hairlines between (no radius, so their ends stay square); repos sit under their
    project on a tree guide. Actions show on hover or focus. */
 .pj-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.pj-row { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; padding-right: 4px; border-top: 1px solid var(--t-line); border-radius: var(--radius); }
+.pj-row { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; padding-right: 4px; border-top: 1px solid var(--t-line); }
 .pj-row:first-child { border-top: 0; }
 .pj-row:hover { background: color-mix(in srgb, var(--t-text) 4%, transparent); }
 .pj-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }

@@ -14,9 +14,9 @@ const pins = (): string[] => {
 };
 
 // MsgBar is the row under an answer: copy, pin and read aloud (when the browser speaks) as quiet
-// icons, then agent · model · duration · tok/s · time, muted. It shows on hover and always on the
-// last answer. A pin is kept on this device.
-export function MsgBar({ id, text, who, took, tps, at, last }: { id: string; text: string; who: string; took: string; tps: string; at: string; last: boolean }) {
+// icons, then agent · model · duration · tok/s · time, muted. It shows on hover or focus of its
+// answer, and stays while pinned or read aloud. A pin is kept on this device.
+export function MsgBar({ id, text, who, took, tps, at }: { id: string; text: string; who: string; took: string; tps: string; at: string }) {
   const [pinned, setPinned] = useState(() => pins().includes(id));
   const [talking, setTalking] = useState(false);
   const speech = typeof speechSynthesis !== "undefined";
@@ -39,7 +39,7 @@ export function MsgBar({ id, text, who, took, tps, at, last }: { id: string; tex
     speechSynthesis.speak(u);
   };
   return (
-    <div class={"msgbar" + (last || pinned || talking ? " on" : "")}>
+    <div class={"msgbar" + (pinned || talking ? " on" : "")}>
       <button class="mb" aria-label="Copy" title="Copy" onClick={copy} disabled={!text}><G n="copy" /></button>
       <button class="mb" aria-label={pinned ? "Unpin" : "Pin"} title={pinned ? "Unpin" : "Pin"} aria-pressed={pinned} onClick={pin}><G n="pin" /></button>
       {speech && <button class="mb" aria-label={talking ? "Stop reading" : "Read aloud"} title={talking ? "Stop reading" : "Read aloud"} aria-pressed={talking} onClick={say} disabled={!text}><G n="speak" /></button>}

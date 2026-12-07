@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, turnMeta, turnText } from "./turnmeta";
+import { clock, rateText, sessionRate, turnMeta, turnText } from "./turnmeta";
 import type { Item } from "./store";
 
 const agent = (text: string, at: string): Item => ({ kind: "agent", at, parts: [{ kind: "text", text }] as never });
@@ -19,5 +19,27 @@ describe("turn meta", () => {
     expect(turnText(agent("a", "x"))).toBe("a");
     expect(clock(new Date(1000).toISOString(), 30_000)).toBe("Just now");
     expect(clock("nope")).toBe("");
+  });
+  it("never divides by a near-zero time: under a second the rate is hidden", () => {
+    const fast: Item = { kind: "agent", at: "2026-01-01T10:00:00.000Z", end: "2026-01-01T10:00:00.010Z", parts: [{ kind: "text", text: "x".repeat(21244) }] as never };
+    expect(turnMeta([fast], 0, "", false)).toEqual({ took: "", tps: "" });
+    expect(rateText(5000, 0.2, true)).toBe("");
+    expect(rateText(5000, 0, false)).toBe("");
+    expect(rateText(500000, 10, true)).toBe("");
+    expect(rateText(400, 10, false)).toBe("~40 tok/s");
+  });
+  it("prefers the daemon's token count and times the stream, counting the prompt wait in took", () => {
+    const items: Item[] = [you("2026-01-01T10:00:00Z"), { kind: "agent", at: "2026-01-01T10:00:02Z", end: "2026-01-01T10:00:12Z", out: 400, parts: [] }, you("2026-01-01T10:05:00Z")];
+    expect(turnMeta(items, 1, "", false)).toEqual({ took: "12.0s", tps: "40 tok/s" });
+  });
+  it("averages a session's rate over its timed turns only", () => {
+    const items: Item[] = [
+      { kind: "agent", at: "2026-01-01T10:00:00Z", end: "2026-01-01T10:00:10Z", out: 300, parts: [] },
+      { kind: "agent", at: "2026-01-01T10:01:00Z", end: "2026-01-01T10:01:00.100Z", out: 9000, parts: [] },
+      { kind: "agent", at: "2026-01-01T10:02:00Z", end: "2026-01-01T10:02:10Z", out: 100, parts: [] },
+    ];
+    expect(sessionRate(items, "", false)).toEqual({ rate: 20, real: true });
+    expect(sessionRate([], "", false)).toBeNull();
+    expect(sessionRate(items.slice(1, 2), "", false)).toBeNull();
   });
 });
