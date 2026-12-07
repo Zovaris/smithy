@@ -20,6 +20,7 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_http::reqwest;
 #[cfg(not(target_os = "macos"))]
 use tauri_plugin_notification::NotificationExt;
@@ -461,10 +462,34 @@ async fn add_from_link(app: &AppHandle, link: &str) -> Result<String, String> {
     Err(last)
 }
 
+// ask_add is the native yes/no before a link adds a server (join::accept); it blocks, so it runs
+// off the main thread.
+fn ask_add(app: &AppHandle, question: &str) -> bool {
+    app.dialog()
+        .message(question)
+        .title("Add a smithy server?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Add server".into(),
+            "Cancel".into(),
+        ))
+        .blocking_show()
+}
+
 fn handle_links(app: &AppHandle, urls: Vec<String>) {
     for u in urls.into_iter().filter(|u| u.starts_with("smithy://pair/")) {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
+            let h = app.clone();
+            let link = u.clone();
+            let ok = tauri::async_runtime::spawn_blocking(move || {
+                join::accept(&link, |q| ask_add(&h, q)).is_some()
+            })
+            .await
+            .unwrap_or(false);
+            if !ok {
+                return;
+            }
             match add_from_link(&app, &u).await {
                 Ok(name) => {
                     notify(&app, "smithy", &format!("Added {name}"));
@@ -486,6 +511,7 @@ pub fn run() {
             handle_links(app, argv.into_iter().skip(1).collect());
         }))
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_websocket::init())
         .plugin(tauri_plugin_notification::init())

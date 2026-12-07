@@ -36,6 +36,19 @@ pub fn parse(s: &str) -> Result<Invite, String> {
     })
 }
 
+// accept is the invite a smithy://pair link names, once ask said yes to the question it gets. Any
+// web page can open such a link, so nothing is paired or saved on the link alone; a bad link is
+// dropped without asking.
+pub fn accept(link: &str, ask: impl FnOnce(&str) -> bool) -> Option<Invite> {
+    let inv = parse(link).ok()?;
+    let q = format!(
+        "Add the server \"{}\" at {}?\n\nThis pairs this app with that server and switches to it. Only add a server you trust: a link on any web page can ask for this. A server already saved with the same id is replaced.",
+        inv.name,
+        inv.routes.join(", ")
+    );
+    ask(&q).then_some(inv)
+}
+
 // clean_url is an http(s) origin with no path, user, query or fragment.
 pub fn clean_url(s: &str) -> Result<String, String> {
     let s = s.trim().trim_end_matches('/');
@@ -103,6 +116,33 @@ mod tests {
         assert!(parse("smithy://pair/CODE/id/name/ftp://x").is_err());
         assert!(parse("smithy://pair/CODE/id/name/https://u@x").is_err());
         assert!(parse("smithy://pair//id/name/https://x").is_err());
+    }
+
+    #[test]
+    fn a_link_is_added_only_after_a_yes() {
+        let link = "smithy://pair/ABCD2345/0123abcd/Box/https://box.ts.net,http://10.0.0.5:7478";
+        let mut asked = String::new();
+        assert_eq!(
+            accept(link, |q| {
+                asked = q.to_string();
+                false
+            }),
+            None
+        );
+        assert!(asked.contains("box"), "{asked}");
+        assert!(asked.contains("https://box.ts.net"), "{asked}");
+        assert!(asked.contains("http://10.0.0.5:7478"), "{asked}");
+        assert!(asked.contains("trust"), "{asked}");
+        assert_eq!(accept(link, |_| true).map(|i| i.name), Some("box".into()));
+        let mut asked_bad = false;
+        assert_eq!(
+            accept("smithy://pair/x/y/z/ftp://evil", |_| {
+                asked_bad = true;
+                true
+            }),
+            None
+        );
+        assert!(!asked_bad, "a bad link is dropped without asking");
     }
 
     #[test]

@@ -52,7 +52,7 @@ Silicon), `smithy-desktop-darwin-x86_64.dmg`, `smithy-desktop-linux-x86_64.AppIm
 and `smithy-desktop-windows-x86_64.setup.exe`. It is one window on smithy: with smithy installed
 it opens this machine's daemon (starting it if needed) and lists every saved server in the
 sidebar; without it, open a `smithy://pair/...` link (`smithy remote on` prints one) and it pairs
-and opens that server. Clicking such a link later adds the server and switches to it. While it
+and opens that server. Clicking such a link later asks first, then adds the server and switches to it. While it
 runs (closing the window keeps it in the tray) it shows a native notification for each new inbox
 notice. It updates itself from the tray (Check for updates).
 
