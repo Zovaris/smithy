@@ -292,6 +292,7 @@ function App() {
           placeholder={`Reply to ${agentName(s.agent)}`}
           skills={skills}
           paths={l.setup?.paths}
+          descs={l.setup?.descs}
           agent={s.agent}
           shimmer={shim}
           working={s.status === "working" || s.status === "needs_you"}

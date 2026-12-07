@@ -138,6 +138,7 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
               placeholder={noProject ? `Add a project, then ask ${ag} to…` : `Ask ${ag} to…`}
               skills={skills}
               paths={setup?.paths}
+              descs={setup?.descs}
               agent={cur?.name ?? ""}
               shimmer={shimmer}
               draft={draft}
