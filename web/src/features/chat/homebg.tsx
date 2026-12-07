@@ -136,28 +136,58 @@ function draw(cv: HTMLCanvasElement, img: ImageBitmap, vis: number) {
   cv.dataset.ready = "";
 }
 
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-still");
+const ease = () => getComputedStyle(document.documentElement).getPropertyValue("--sph-ease-emphasis").trim() || "ease-out";
+
+// swap crossfades host's other children out (from wherever they are, so a click mid-fade never
+// jumps) while `next`, already appended, fades in: opacity only, 400ms, 120ms under reduced motion.
+function swap(host: HTMLElement, next: HTMLElement) {
+  const duration = still() ? 120 : 400, easing = ease();
+  for (const o of Array.from(host.children) as HTMLElement[]) {
+    if (o === next) continue;
+    const from = getComputedStyle(o).opacity;
+    o.getAnimations().forEach((a) => a.cancel());
+    o.setAttribute("aria-hidden", "true");
+    o.animate([{ opacity: from }, { opacity: 0 }], { duration, easing, fill: "forwards" }).onfinish = () => o.remove();
+  }
+  next.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing });
+}
+
 // HomeBg draws the background and, once a painting shows, names it in the view's corner (artist,
 // title, year) beside a small button that swaps it for another: for this launch when ui.home_art
 // is random, and as the new fixed painting when it is one.
 export function HomeBg() {
   const ref = useRef<HTMLCanvasElement>(null);
+  const credit = useRef<HTMLParagraphElement>(null);
+  const text = useRef<HTMLSpanElement>(null);
   const [n, setN] = useState(-1);
   const another = useRef(() => {});
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return;
+    let layer = cv;
+    let seq = 0;
+    let spin = 0;
     let img: ImageBitmap | null = null;
     let vis = 0;
     let alive = true;
     let off = false;
     // Off: no painting, the generated field (homefield) instead.
-    const run = () => alive && (off ? drawField(cv, vis) : img && draw(cv, img, vis));
+    const run = () => alive && (off ? drawField(layer, vis) : img && draw(layer, img, vis));
     const show = async (k: number) => {
+      const mine = ++seq;
       const next = await loadArt(k);
-      if (!alive) return;
+      if (!alive || mine !== seq) return;
       img = next;
       setN(k);
+      if (!("ready" in layer.dataset)) return run();
+      const fresh = document.createElement("canvas");
+      fresh.className = layer.className;
+      fresh.setAttribute("aria-hidden", "true");
+      layer.parentElement!.append(fresh);
+      layer = fresh;
       run();
+      swap(fresh.parentElement!, fresh);
     };
     void (async () => {
       const a = homeArtOf(await loadSettings().catch(() => null));
@@ -167,6 +197,12 @@ export function HomeBg() {
       let cur = launchArt(a);
       another.current = () => {
         cur = pickArt(cur, Math.random());
+        const icon = credit.current?.querySelector("button svg") as SVGElement | null;
+        if (icon && !still()) {
+          spin += 360;
+          icon.style.transition = `transform 500ms ${ease()}`;
+          icon.style.transform = `rotate(${spin}deg)`;
+        }
         if (a.mode === "fixed") void setSetting("ui.home_art", String(cur)).catch(fails("Could not keep this painting"));
         else keepArt(cur);
         void show(cur).catch(fails("Could not load the painting"));
@@ -181,14 +217,22 @@ export function HomeBg() {
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-accent"] });
     const onVis = (e: Event) => { vis = (e as CustomEvent<number>).detail / 100; run(); };
     addEventListener(HOME_VIS_EVENT, onVis);
-    return () => { alive = false; ro.disconnect(); mo.disconnect(); clearTimeout(t); removeEventListener(HOME_VIS_EVENT, onVis); };
+    return () => { alive = false; seq++; ro.disconnect(); mo.disconnect(); clearTimeout(t); removeEventListener(HOME_VIS_EVENT, onVis); };
   }, []);
+  useEffect(() => {
+    const h = text.current;
+    if (!h || n < 0) return;
+    const s = document.createElement("span");
+    s.textContent = artCredit(n);
+    h.append(s);
+    if (h.children.length > 1) swap(h, s);
+  }, [n]);
   return (
     <>
-      <canvas ref={ref} class="ns-bg" aria-hidden="true" />
+      <div class="ns-art" aria-hidden="true"><canvas ref={ref} class="ns-layer" /></div>
       {n >= 0 && (
-        <p class="ns-credit">
-          <span aria-live="polite">{artCredit(n)}</span>
+        <p class="ns-credit" ref={credit}>
+          <span class="ns-text" ref={text} aria-live="polite" />
           <IconButton size="sm" variant="ghost" label="Show another painting" title="Show another painting" onClick={() => another.current()} icon={<G n="refresh" />} />
         </p>
       )}

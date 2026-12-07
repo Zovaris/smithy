@@ -9,7 +9,7 @@ import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { get } from "../lib/client";
 import { blocked, COLUMNS, latest, loadTasks, moved, moveTask, next, type TaskBoard, type TaskCard, type TaskList } from "../lib/tasks";
-import { BoardSk } from "../components/pagehead";
+import { Loading } from "../components/loading";
 import "./board.css";
 import { addProject } from "../lib/projects";
 import { go } from "../lib/router";
@@ -122,7 +122,7 @@ export default function Board() {
     return "";
   };
 
-  if (!board) return err ? <section class="page"><p class="t3">{err}</p></section> : <BoardSk />;
+  if (!board) return err ? <section class="page"><p class="t3">{err}</p></section> : <Loading label="Reading the task files" />;
   const pickList = (d: string) => (setList(d), save(d));
   const cur: TaskList | undefined = board.lists.find((l) => l.dir === list);
   const pname = projects.find((p) => p.dir === board.project)?.name ?? board.project.split("/").pop();

@@ -21,7 +21,7 @@ import { useLive, watch } from "../lib/live";
 import { agentName } from "../lib/store";
 import { St } from "../components/ui";
 import { plural, tail } from "../lib/text";
-import { Skeleton } from "../components/skeleton";
+import { Loading } from "../components/loading";
 import { benchEstimate } from "../lib/stats";
 
 type Usage = { cost_usd?: number };
@@ -91,7 +91,7 @@ export default function Bench() {
     if (!a || !b) return;
     getJSON<Cmp>(`/v1/bench/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`).catch(() => null).then(setCmp);
   }, [a, b]);
-  if (!runs) return <Skeleton shape="list" label="Reading the runs" />;
+  if (!runs) return <Loading label="Reading the runs" />;
   const pick = (v: string, set: (s: string) => void) => (
     <Select size="sm" ariaLabel="Run" value={v} onValueChange={set} options={runs.map((r) => ({ value: r.id, label: r.id }))} />
   );

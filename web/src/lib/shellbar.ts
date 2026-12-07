@@ -11,15 +11,26 @@ export type AgentLimits = { agent: string; source?: string; at?: number; windows
 // agentName is an agent without its kind: api:openkodo is openkodo.
 export const agentName = (agent: string) => agent.replace(/^(acp|api):/, "");
 
-// barAgent is the agent whose limits the bar shows: the agent of the session in front, else the
-// most used agent that has reported a limit, else the most used one. A window past its reset and
-// a limit that has lifted are left out; an agent with no report has no window (the bar then says
-// so, it never draws a number).
-export function barAgent(agents: AgentLimits[] | undefined, current: string | undefined, now: number): AgentLimits | undefined {
-  const name = current?.replace(/^acp:/, "");
-  const all = (agents ?? []).map((a) => ({ ...a, windows: a.windows.filter((w) => !w.resets_at || w.resets_at > now), limited_until: a.limited_until && a.limited_until > now ? a.limited_until : undefined }));
-  if (name) return all.find((x) => x.agent === name) ?? { agent: name, windows: [], turns: 0 };
-  return all.find((x) => x.windows.length || x.limited_until) ?? all[0];
+// usageAgents is every agent the bar's usage popover lists, most used first: the daemon's list
+// (GET /v1/usage/limits) with windows past their reset and lifted limits left out. When the
+// daemon gave no list (an older one without the route), claude's windows from its sessions' own
+// reports (session_limits, newest last) stand in, so a running claude session still shows them.
+export function usageAgents(agents: AgentLimits[] | undefined, reported: Record<string, { five_hour?: LimitWindow | Omit<LimitWindow, "id">; seven_day?: LimitWindow | Omit<LimitWindow, "id"> }> | undefined, now: number): AgentLimits[] {
+  let list = agents;
+  if (!list) {
+    const last = Object.values(reported ?? {}).at(-1);
+    const ws = last ? ([["five_hour", 300, last.five_hour], ["seven_day", 10080, last.seven_day]] as const).flatMap(([id, minutes, w]) => (w ? [{ ...w, id, minutes }] : [])) : [];
+    list = ws.length ? [{ agent: "claude", source: "session", windows: ws, turns: 0 }] : [];
+  }
+  return list.map((a) => ({ ...a, windows: a.windows.filter((w) => !w.resets_at || w.resets_at > now), limited_until: a.limited_until && a.limited_until > now ? a.limited_until : undefined }));
+}
+
+// topWindow is the bar's one-line summary: the fullest 5-hour window of any agent (else its
+// fullest window of any kind) and whose it is; nothing when no agent reported one.
+export function topWindow(agents: AgentLimits[]): { a: AgentLimits; w: LimitWindow } | undefined {
+  const all = agents.flatMap((a) => a.windows.map((w) => ({ a, w })));
+  const five = all.filter((x) => x.w.id === "five_hour");
+  return (five.length ? five : all).reduce<{ a: AgentLimits; w: LimitWindow } | undefined>((m, x) => (!m || x.w.utilization > m.w.utilization ? x : m), undefined);
 }
 
 // windowName is a window's short label and its full name; a usage script's own label is the full

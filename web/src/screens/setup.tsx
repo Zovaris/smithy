@@ -34,7 +34,7 @@ import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
 import { I } from "../components/icons";
 import { Appearance, Channels, ConfigRows, type Ctx, DesktopNotify, Doctor, err, Keys, PushDevice, Serve } from "./settingsparts";
-import { Rows, Skeleton } from "../components/skeleton";
+import { Loading } from "../components/loading";
 import { ServiceSwitches } from "../components/services";
 
 const Roles = lazy(() => import("./roles"));
@@ -162,7 +162,7 @@ export default function Setup() {
     <Input size="sm" className={cls} type="search" aria-label="Filter settings" placeholder="Filter settings" value={q} onInput={(x) => setQ(x.currentTarget.value)} spellcheck={false} />
   );
   if (e && !s) return <section class="page"><Notice variant="danger">Could not read the agents: {e}</Notice></section>;
-  if (!s) return <Skeleton shape="form" label="Reading the agents" />;
+  if (!s) return <Loading label="Reading the agents" />;
   const say = (m: string) => void notify(m);
   const saved = (m: string) => (say(m), loadSt());
   const ctx: Ctx = { agents: s.agents, rows: st?.settings ?? [], onSaved: saved };
@@ -203,7 +203,7 @@ export default function Setup() {
   const saves = !!q.trim() || sec === "appearance" || sec === "kit" || !!rowsOf(sec).length;
 
   let body;
-  if (NEEDS_TOKEN.has(sec) && !st) body = stErr ? <p class="t3">{"This section needs this machine's daemon token: " + stErr}</p> : <Rows n={6} label="Reading the settings" />;
+  if (NEEDS_TOKEN.has(sec) && !st) body = stErr ? <p class="t3">{"This section needs this machine's daemon token: " + stErr}</p> : <Loading page={false} label="Reading the settings" />;
   else if (sec === "agents")
     body = (
       <>
@@ -255,10 +255,10 @@ export default function Setup() {
         {sec === "appearance" && <Appearance st={st} rows={rowsOf(sec)} ctx={ctx} onMsg={say} />}
         {sec === "serve" && <><ServiceSwitches wide /><Serve st={st!} onSaved={saved} /></>}
         {sec === "notify" && <><DesktopNotify onMsg={say} /><PushDevice onMsg={say} /><Channels /></>}
-        {sec === "models" && <Suspense fallback={<Rows label="Reading the roles" />}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
-        {sec === "servers" && (servers ? <servers.ServersSection onSaved={say} /> : <Suspense fallback={<Rows label="Reading the servers" />}><ServersSection onSaved={say} /></Suspense>)}
-        {sec === "devices" && <Suspense fallback={<Rows label="Reading the devices" />}><DevicesSection onSaved={say} /></Suspense>}
-        {sec === "storage" && <Suspense fallback={<Rows label="Measuring the storage" />}><Storage onMsg={say} /></Suspense>}
+        {sec === "models" && <Suspense fallback={<Loading page={false} label="Reading the roles" />}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
+        {sec === "servers" && (servers ? <servers.ServersSection onSaved={say} /> : <Suspense fallback={<Loading page={false} label="Reading the servers" />}><ServersSection onSaved={say} /></Suspense>)}
+        {sec === "devices" && <Suspense fallback={<Loading page={false} label="Reading the devices" />}><DevicesSection onSaved={say} /></Suspense>}
+        {sec === "storage" && <Suspense fallback={<Loading page={false} label="Measuring the storage" />}><Storage onMsg={say} /></Suspense>}
         {sec === "advanced" && g && (
           <div class="card">
             <div class="kv"><St s={g.enabled ? "ready" : "idle"} word={g.enabled ? "on" : "off"} /><span>Dangerous-command guard</span><span class="sp" /><span class="mono t3">{g.block.length} blocked · {g.allow.length} allowed</span></div>

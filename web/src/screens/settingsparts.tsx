@@ -38,7 +38,7 @@ import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
 import { ModelSelect } from "../features/chat/modelselect";
 import { LogTable, type LogRow } from "../components/logtable";
-import { Rows } from "../components/skeleton";
+import { Loading } from "../components/loading";
 import { applyAccent, current, saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
 import { swatches } from "../lib/palettes";
 import { G } from "../components/glyphs";
@@ -417,7 +417,7 @@ export function Doctor() {
         <Button variant="quiet" size="sm" loading={busy} labels={{ loading: "Running" }} onClick={run}>Run again</Button>
         <Button variant="quiet" size="sm" disabled={!doc} onClick={() => doc && navigator.clipboard.writeText(doc.join("\n")).then(() => void notify("Doctor output copied"), fails("Could not copy"))}>Copy as text</Button>
       </div>
-      {!doc && <Rows n={8} label="Running doctor" />}
+      {!doc && <Loading page={false} label="Running doctor" />}
       {doc && (
         <>
           <LogTable label="Doctor findings" noun="finding" cols={["level", "check"]} rows={log(rows.filter((r) => r.level !== "ok"), "n")} empty="Every check passed." />

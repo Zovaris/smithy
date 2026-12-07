@@ -27,7 +27,7 @@ import {
   addMemory, ago, approveMemory, bare, editMemory, pinMemory, exportMemory, forgetMemory, importMemory, loadMemory, projectName, rejectMemory, summary, tagList,
   type Filter, type Memory, type MemoryProject,
 } from "../lib/memory";
-import { Skeleton } from "../components/skeleton";
+import { Loading } from "../components/loading";
 import { Empty } from "../components/empty";
 import { G } from "../components/glyphs";
 import "./memory.css";
@@ -76,7 +76,7 @@ export default function MemoryPage() {
     });
   };
 
-  if (!data) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading memory" />;
+  if (!data) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Loading label="Reading memory" />;
   const projects = data.projects;
   const name = (id?: string) => {
     const p = projects.find((x) => x.id === id);
