@@ -114,6 +114,23 @@ export type HarnessInventory = {
   mcp_error?: string;
 };
 
+export type ImportableSession = {
+  harness: string;
+  id: string;
+  title: string;
+  dir?: string;
+  updated: string;
+  resume: string;
+};
+
+export type ImportedSession = {
+  session: string;
+  harness: string;
+  source: string;
+  resume: string;
+  dir: string;
+};
+
 export type Job = {
   id: string;
   session?: string;

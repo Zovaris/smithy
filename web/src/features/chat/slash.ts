@@ -104,6 +104,7 @@ export function run(a: string, arg: string, ctx: Ctx): void {
     if (!s) setNote("open a session first: /handoff writes the open session's handoff");
     else import("./handoff").then((h) => h.run(s.id, arg, setNote));
   }
+  else if (a === "import") import("../import/importpick").then((i) => i.open(arg.trim()));
   else if (a === "model") {
     if (s) setPick(true);
     else toSettings("agents");

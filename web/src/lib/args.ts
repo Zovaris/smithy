@@ -19,6 +19,7 @@ export const ARGS: Record<string, string> = {
   serve: "on or off",
   ask: "a sample question",
   handoff: "to agent, or a path",
+  import: "agent to start it on",
 };
 
 // NEED are the commands that do nothing without their argument: Enter waits for it.

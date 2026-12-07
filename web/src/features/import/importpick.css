@@ -1,0 +1,10 @@
+.imp { display: grid; gap: 4px; max-height: 60vh; overflow: auto; font-size: 13px; }
+.imp-to { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.imp-err { margin: 0; color: var(--t-fail-text); }
+.imp .sph-section-header { margin-top: 8px; }
+.imp-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; align-items: center; gap: 12px; min-height: 32px; padding: 0 8px; font: inherit; color: var(--t-text); text-align: left; background: none; border: 0; border-radius: var(--radius); cursor: pointer; }
+.imp-row:hover:not(:disabled), .imp-row:focus-visible { background: var(--t-raised); }
+.imp-row:focus-visible { outline: 2px solid var(--t-ember); outline-offset: -2px; }
+.imp-row:disabled { opacity: 0.6; cursor: default; }
+.imp-title, .imp-dir { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-dir { direction: rtl; text-align: left; }

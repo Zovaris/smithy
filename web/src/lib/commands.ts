@@ -50,6 +50,7 @@ const HINTS: Record<string, string> = {
   usage: "tokens and cost",
   context: "context window and what fills it",
   handoff: "handoff file, or migrate to an agent",
+  import: "start a session from Claude Code, Codex or OpenCode",
   files: "session folder, read-only",
   pr: "branch and PR, read-only",
   commits: "git history, read-only",
