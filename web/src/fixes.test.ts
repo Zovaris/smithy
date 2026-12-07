@@ -19,6 +19,8 @@ describe("plan pages", () => {
     const plans = read("./screens/plans.tsx");
     expect(plans).toContain('className="pl-back"');
     expect(plans).toContain('e.key !== "Escape"');
+    expect(plans).toMatch(/function PlanBody[^]*useEscUp\(PLANS_HREF\)/);
+    expect(read("./main.tsx")).toContain('<a class="h1-up" href="#/plans"');
   });
 });
 

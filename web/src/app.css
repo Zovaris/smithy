@@ -61,6 +61,8 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
    components/pagehead.tsx), then the view's actions. 44px; a control in it stays 32px. */
 .head { display: flex; align-items: center; gap: 8px; flex: none; height: calc(var(--head-h) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0 4px; border-bottom: 1px solid var(--t-line); container: bar / inline-size; }
 .head h1 { font-size: 14px; font-weight: 500; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head h1 .h1-up { color: var(--t-text-2); text-decoration: underline; text-decoration-color: var(--t-line-strong); text-underline-offset: 3px; }
+.head h1 .h1-up:hover { color: var(--t-text); }
 .head-slot { flex: 1 1 0; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 8px; }
 .head .st { flex: none; }
 /* Headers and toolbars are controls, not text: a click or drag on them never selects a label. */
