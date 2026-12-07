@@ -3,7 +3,7 @@
 // ones too) has the same font weight: no button is bold. Runs against a live daemon (tests/web/run.sh
 // starts `smithy daemon --demo` with a project and sessions) and exits 1 on any other height.
 // Waits on selectors, never networkidle: the event stream keeps the network busy.
-// SIZES_BROWSER=webkit (or firefox) runs it in that engine instead of chromium; an uncaught page
+// SIZES_WIDTHS=1440,390 walks only those windows. SIZES_BROWSER=webkit (or firefox) runs it in that engine instead of chromium; an uncaught page
 // error fails the check in any engine.
 // Usage: node scripts/sizes.mjs <url-with-#token> [screenshot-dir]
 import * as engines from "playwright";
@@ -46,6 +46,10 @@ if (!engines[engine]?.launch) {
 // ChatInput autosize (WebKit has no field-sizing) as a ResizeObserver loop now and then: the
 // rest is delivered on the next frame, so it is not a failure.
 const UNLOAD = engine === "webkit" ? /due to access control checks|^Unable to preload CSS|^ResizeObserver loop completed/ : /(?!)/;
+// SIZES_WIDTHS=1440,390 walks only those windows (CI runs one per job); default is all three.
+const ALL = [[1440, 900], [1024, 640], [390, 844]];
+const only = (process.env.SIZES_WIDTHS ?? "").split(",").filter(Boolean).map(Number);
+const VIEWPORTS = only.length ? ALL.filter(([w]) => only.includes(w)) : ALL;
 const browser = await engines[engine].launch(engine === "chromium" && process.env.DEMO_CHROME ? { executablePath: process.env.DEMO_CHROME } : {});
 const base = url.replace(/#.*/, "").replace(/\/?$/, "/");
 const failures = [];
@@ -104,7 +108,17 @@ async function measure(page, name) {
 }
 
 try {
-  for (const [w, hgt] of [[1440, 900], [1024, 640], [390, 844]]) {
+  // The settings sections come from a wide window's side list (a phone has none).
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await page.goto(base + "#/settings", { waitUntil: "domcontentloaded" });
+    await page.locator(".set-nav a").first().waitFor({ timeout: 20000 }).catch(() => {});
+    sections.push(...(await page.locator('.set-nav a[href^="#/settings/"]').evaluateAll((as) => as.map((a) => a.getAttribute("href").split("/").pop()))));
+    if (!sections.length) failures.push("settings: no section links in .set-nav");
+    await page.close();
+  }
+  for (const [w, hgt] of VIEWPORTS) {
     const page = await browser.newPage({ viewport: { width: w, height: hgt }, colorScheme: "dark" });
     // Playwright's WebKit has no push service: pushManager.getSubscription() freezes the page
     // (Settings > Notifications), so the walk sees the "no Web Push here" state instead.
@@ -202,13 +216,6 @@ try {
     await page.getByRole("dialog").first().waitFor({ timeout: 10000 });
     await measure(page, `automation-drawer@${w}`);
 
-    if (!sections.length) {
-      // The section links in Settings' side list (the app sidebar's place on a wide window).
-      await goto("#/settings", ".set-page");
-      await page.locator(".set-nav a").first().waitFor({ timeout: 10000 }).catch(() => {});
-      sections.push(...(await page.locator('.set-nav a[href^="#/settings/"]').evaluateAll((as) => as.map((a) => a.getAttribute("href").split("/").pop()))));
-      if (!sections.length) failures.push(`settings@${w}: no section links in .set-nav`);
-    }
     for (const s of sections) {
       await goto("#/settings/" + s, ".set-body");
       await page.waitForTimeout(300);
