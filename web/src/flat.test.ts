@@ -58,8 +58,8 @@ describe("flat design", () => {
     expect(app).not.toMatch(/--w-wide|\.page\.wide/);
     const board = readFileSync(new URL("./screens/board.tsx", import.meta.url), "utf8");
     expect(board).toContain('<section class="page bd" aria-label="Board">');
-    const tb = readFileSync(new URL("../node_modules/@zovaris/sephiro/dist/css/task-board.css", import.meta.url), "utf8");
-    expect(tb).toMatch(/\.sph-task-board\{[^}]*overflow-x:auto/);
+    const css = readFileSync(new URL("./screens/board.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.bd-lanes \{[^}]*overflow-x: auto/);
   });
   it("leaves the empty palette's highlight to Sephiro (Zovaris/Sephiro#37)", () => {
     const pal = readFileSync(new URL("../node_modules/@zovaris/sephiro/dist/css/command-palette.css", import.meta.url), "utf8");
