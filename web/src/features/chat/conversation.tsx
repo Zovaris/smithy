@@ -16,6 +16,8 @@ import { at, atBottom, useRows } from "../../lib/virtual";
 import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
 import { useLive } from "../../lib/live";
 import { Rows } from "../../components/skeleton";
+import { turnMeta, turnText } from "../../lib/turnmeta";
+import { MsgBar } from "./msgbar";
 
 // codeAt is the inline `path:line` code under the pointer, and what it names: a click opens the
 // file at that line in /files.
@@ -108,6 +110,7 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
     </div>
   );
   const first = items.findIndex((i) => i.kind === "agent");
+  const lastAgent = items.map((i) => i.kind).lastIndexOf("agent");
   const paths = useMemo(() => sessionPaths(items), [items]);
   const known = useMemo(() => (p: string) => knownPath(paths, p), [paths]);
   const turn = (it: Item, k: number) =>
@@ -125,6 +128,10 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
           {it.parts.map((p) =>
             p.kind === "text" ? prose(p.text).trim() ? <Md text={prose(p.text).trim()} sid={s.id} /> : null : p.kind === "tools" ? <Tools tools={p.tools} detail={detail} /> : decisions[p.id] ? <Decision d={decisions[p.id]} /> : null,
           )}
+          {!(k === items.length - 1 && s.status === "working") && (() => {
+            const m = turnMeta(items, k, s.updated, s.status === "working");
+            return <MsgBar id={s.id + "@" + it.at} text={turnText(it)} who={agentName(s.agent) + " · " + (sessionModel(s.agent, s.model) || "default model")} took={m.took} tps={m.tps} at={it.at} last={k === lastAgent} />;
+          })()}
         </div>
       </div>
     );
