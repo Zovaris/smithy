@@ -234,8 +234,6 @@ button.row2 { width: 100%; text-align: left; }
 /* new session */
 .hello { max-width: var(--w-content); width: 100%; margin: 0 auto; padding: 32px 16px 24px; display: flex; flex-direction: column; gap: 24px; }
 .hello > header h2 { font-size: 22px; font-weight: 500; letter-spacing: -.01em; }
-.ns > header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.ns > header .host { margin-left: auto; }
 .spend.over { color: var(--t-fail); }
 .hello .sph-section-header { margin-bottom: 8px; }
 .app .sph-badge { gap: 6px; }
@@ -255,7 +253,6 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 @media (min-width: 720px) { .cols2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .row1.miss code { color: var(--t-text-2); background: none; }
 @media (max-width: 480px) { .hide-xs { display: none; } }
-.starts .row2 { flex-direction: row; align-items: center; gap: 12px; }
 
 /* overview pages */
 .page { max-width: var(--w-content); margin: 0 auto; padding: 32px 16px 48px; display: flex; flex-direction: column; gap: 24px; }
