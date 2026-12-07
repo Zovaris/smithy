@@ -17,6 +17,8 @@ import { LoadError } from "../components/loaderr";
 import { PageHead } from "../components/pagehead";
 import { LogTable } from "../components/logtable";
 import "./stats.css";
+import { Dots, Meter, Mk } from "../components/ledger";
+import { launches, markOf, sentence, share } from "../lib/ledger";
 import { openExternal, safeHref } from "../lib/href";
 
 const EVERY = 5000;
@@ -49,9 +51,9 @@ export default function Stats() {
         <Scope all={all} onChange={setAll} />
       </PageHead>
       {err && <Notice variant="danger">{err}</Notice>}
-      <div class="tab-panel" role="tabpanel" aria-label={view.name}>
-        <p class="t3 fg-meaning">{view.meaning}</p>
+      <div class="tab-panel" role="tabpanel" aria-label={view.name} title={view.meaning}>
         <Metrics view={view} />
+        {view.name === "Overview" && <Launches rep={rep} />}
         <ViewTable view={view} onOpen={setOpen} />
       </div>
       {open && <Detail row={open} onClose={() => setOpen(null)} />}
@@ -64,20 +66,56 @@ type R = Record<string, unknown> & { id: string; row: StatsRow };
 // RANGE is the time a view's numbers cover, shown in the head.
 const RANGE: Record<string, string> = { Overview: "last 24 h", Activity: "last 7 days", History: "last 30 days" };
 
-// Metrics puts a label/value view's plain counts (a whole number, nothing else) in one row of
-// big numbers split by hairlines, up to six. A count the daemon also sends for the period before
-// shows its change under it.
+// counts are a label/value view's plain counts (a whole number, nothing else), up to eight.
+const counts = (view: StatsView) => view.cols.every((c) => c === "") ? view.rows.filter((r) => !r.head && /^\d[\d,]*$/.test(String(r.cells[1] ?? "").trim())).slice(0, 8) : [];
+
+// Metrics puts those counts in one row of big numbers split by hairlines, the worker states with
+// their square mark. A count the daemon also sends for the period before shows its change under it.
 function Metrics({ view }: { view: StatsView }) {
-  if (!view.cols.every((c) => c === "")) return null;
-  const m = view.rows.filter((r) => !r.head && /^\d[\d,]*$/.test(String(r.cells[1] ?? "").trim())).slice(0, 6);
+  const m = counts(view);
   if (m.length < 2) return null;
   return (
-    <dl class="fg-metrics">
+    <dl class="lg-kpis fg-metrics">
       {m.map((r, i) => (
-        <div key={i}><dt>{r.cells[0]}</dt><dd class={r.tone === "err" ? toneClass(r.tone) : ""}>{r.cells[1]}</dd>
-          {r.prev != null && <dd class="fg-prev">{change(Number(String(r.cells[1]).replace(/,/g, "")), Number(r.prev))}</dd>}</div>
+        <div class="lg-kpi" key={i}><dt>{markOf(r.cells[0]) && <Mk c={markOf(r.cells[0])} />}{sentence(r.cells[0])}</dt><dd class="v">{r.cells[1]}</dd>
+          {r.prev != null && <dd class="d">{change(Number(String(r.cells[1]).replace(/,/g, "")), Number(r.prev))}</dd>}</div>
       ))}
     </dl>
+  );
+}
+
+// Launches is the Overview's dot chart: sessions launched per 15 minutes over the last 24 hours,
+// one square each, read from the Activity view's events. Nothing launched, no chart.
+function Launches({ rep }: { rep: StatsReport }) {
+  const rows = rep.views.find((v) => v.name === "Activity")?.rows ?? [];
+  const now = Date.parse(rep.at) || Date.now();
+  const c = launches(rows, now);
+  const n = c.reduce((a, b) => a + b, 0);
+  if (!n) return null;
+  const hh = (t: number) => new Date(t).toTimeString().slice(0, 5);
+  return (
+    <section class="lg-sec" aria-label="Sessions launched">
+      <h3 class="lg-h">Sessions launched, per 15 minutes<span class="sp" /><span class="n">{n} in 24 h</span></h3>
+      <div class="fg-chart"><Dots fill values={c} label={`${n} sessions launched in the last 24 hours, per 15 minutes`} /></div>
+      <div class="lg-axis">{[24, 18, 12, 6].map((h, i) => <span key={h}>{hh(now - h * 3600000)}{i ? "" : " yesterday"}</span>)}<span>now</span></div>
+    </section>
+  );
+}
+
+// MT is the mark a row's tone gives its status: the same square the sidebar draws.
+const MT: Record<string, string> = { ok: "done", warn: "need", err: "fail", accent: "run" };
+const mt = (t?: string) => MT[t ?? ""] ?? "";
+
+// Kv is one label/value row: a part of a whole gets its dot meter, a toned value its colour.
+function Kv({ r }: { r: StatsRow }) {
+  const v = String(r.cells[1] ?? "");
+  const sh = share(v);
+  const tone = mt(r.tone);
+  return (
+    <div class="lg-kv">
+      <span>{sentence(String(r.cells[0] ?? ""))}</span>
+      <span>{sh && <Meter v={sh.v} n={24} tone={tone} />}<span class={tone ? "lg-w " + tone : ""}>{sh ? sh.text : v}</span></span>
+    </div>
   );
 }
 
@@ -96,20 +134,38 @@ function ViewTable({ view, onOpen }: { view: StatsView; onOpen: (r: StatsRow) =>
       label: c,
       render: (r: R) => {
         const s = String(r["c" + i] ?? "");
-        const cls = (i === 0 || status(c)) ? toneClass(r.row.tone) : "";
+        const cls = status(c) && i > 0 ? toneClass(r.row.tone) : "";
         if (i === 0 && r.row.detail?.length) return <Button variant="quiet" size="sm" className={"fg-open " + cls} onClick={() => onOpen(r.row)}>{s}</Button>;
         if (r.row.url && /^#\d+$/.test(s)) return <a href={safeHref(r.row.url)} target="_blank" rel="noreferrer">{s}</a>;
+        if (i > 0 && status(c) && mt(r.row.tone) && s && s !== "-") return <span class={"fg-st " + cls}><Mk c={mt(r.row.tone)} />{s}</span>;
         return <span class={cls}>{s === "-" ? "" : s}</span>;
       },
     };
   });
   const labels = view.cols.every((c) => c === "");
+  if (labels) {
+    const shown = new Set(counts(view).length >= 2 ? counts(view) : []);
+    return (
+      <div class="lg-cols fg-parts">
+        {parts.filter((p) => !p.rows.every((r) => shown.has(r))).map((p, k) => {
+          const state = p.rows[0]?.cells[0] === "state" ? p.rows[0] : null;
+          const st = mt(state?.tone);
+          return (
+            <section class="lg-sec fg-part" key={k} aria-label={p.title || view.name}>
+              <h3 class="lg-h">{p.title || view.name}<span class="sp" />{state && <span class={"lg-w " + st}>{state.cells[1]}</span>}</h3>
+              {p.rows.filter((r) => r !== state).map((r, j) => <Kv key={j} r={r} />)}
+            </section>
+          );
+        })}
+      </div>
+    );
+  }
   return (
-    <div class={"fg-parts" + (labels ? " kv" : "")}>
+    <div class="fg-parts">
       {parts.map((p, k) => (
         <section class="fg-part" key={k} aria-label={p.title || view.name}>
-          {(p.title || parts.length > 1) && <h3 class="fg-title">{p.title || view.name}<span class="t3">{p.rows.length}</span></h3>}
-          <div class={"card scrollx" + (labels ? " fg-kv" : "")}>
+          {(p.title || parts.length > 1) && <h3 class="lg-h">{p.title || view.name}<span class="n">{p.rows.length}</span></h3>}
+          <div class="scrollx">
             <Table density="compact" rowKey="id" rows={p.rows.map((r, j) => ({ id: String(j), row: r, ...cellsOf(r, view.cols.length) }))} columns={columns} emptyMessage="Nothing here yet." />
           </div>
         </section>
