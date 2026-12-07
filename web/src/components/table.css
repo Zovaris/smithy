@@ -1,0 +1,13 @@
+/* Dense tables, the same on every page: flat (no box), 32px rows in 13px, a 12px header over a
+   hairline, hairlines between rows only, numbers right-aligned in tabular mono, hover 6% ink and a
+   selected row 10% with a 2px ink mark. Load after the Sephiro table CSS. */
+.sph-table-wrap { margin-inline: -8px; border: 0; border-radius: 0; background: none; }
+.sph-table { min-width: 0; font-size: 13px; line-height: 18px; }
+.sph-table :is(th, td), .sph-table[data-density] :is(th, td) { height: var(--control-h); padding: 0 12px; border-color: var(--t-line); }
+.sph-table :is(th, td):first-child { padding-left: 8px; }
+.sph-table :is(th, td):last-child { padding-right: 8px; }
+.sph-table th { background: none; font-size: 12px; font-weight: 500; color: var(--t-text-2); }
+.sph-table td[data-align="end"] { font: 12px var(--sph-font-mono); font-variant-numeric: tabular-nums; }
+.sph-table tbody tr:hover { --sph-table-tint: var(--t-hover); }
+.sph-table tbody tr[data-selected="true"]:nth-child(n) { --sph-table-tint: var(--t-sel); }
+.sph-table tbody tr[data-selected="true"] td:first-child { box-shadow: inset 2px 0 0 var(--t-text); }

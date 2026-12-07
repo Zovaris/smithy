@@ -115,7 +115,7 @@ function ListPage() {
                 {!!p.blocked && <span class="pl-st"><Mk c="fail" />{p.blocked} blocked</span>}
                 {!!(n(p, "todo") - p.blocked) && <span class="pl-st"><Mk c="idle" />{n(p, "todo") - p.blocked} todo</span>}
               </span>
-              <span class="pl-c5 c num">{ago(p.updated)}</span>
+              <span class="pl-c5 c">{ago(p.updated)}</span>
             </a>
           ))}
         </div>

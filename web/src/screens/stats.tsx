@@ -7,6 +7,7 @@ import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/dialog.css";
 import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/table.css";
+import "../components/table.css";
 import { useEffect, useState } from "preact/hooks";
 import type { StatsReport, StatsRow, StatsView } from "../lib/api.gen";
 import { cellsOf, change, loadForge, sections, toneClass, usedCols } from "../lib/forge";
