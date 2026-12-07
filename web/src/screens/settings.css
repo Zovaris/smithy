@@ -11,7 +11,7 @@
 .provider-row { flex-wrap: wrap; row-gap: 6px; }
 .provider-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
 .provider-row [role="status"] { order: 1; flex-basis: 100%; }
-.provider-fail { color: var(--sph-danger); }
+.provider-fail { color: var(--t-fail-text); }
 
 .set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .set-body .sph-section-header { margin: 0; }
@@ -21,7 +21,7 @@
 /* Harness table: the MCP column wraps. */
 .harness-table td:last-child { white-space: normal; overflow-wrap: anywhere; }
 .harness-table .mcp-err { display: inline-flex; gap: 6px; align-items: baseline; color: var(--t-text-3); font-size: 12px; line-height: 1.45; }
-.harness-table .mcp-err > span { color: var(--t-wait); }
+.harness-table .mcp-err > span { color: var(--t-wait-text); }
 .harness-table td, .harness-table th { height: 44px; vertical-align: middle; }
 .harness-table .hn { display: inline-flex; align-items: center; gap: 8px; }
 .harness-table .num { font-variant-numeric: tabular-nums; }
@@ -117,9 +117,9 @@
 .doc { display: flex; flex-direction: column; gap: 12px; }
 .doc-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; }
 .doc-ic { color: var(--t-text-3); }
-.doc-ic.ok { color: var(--t-ok); }
-.doc-ic.warn { color: var(--t-wait); }
-.doc-ic.fail { color: var(--t-fail); }
+.doc-ic.ok { color: var(--t-ok-text); }
+.doc-ic.warn { color: var(--t-wait-text); }
+.doc-ic.fail { color: var(--t-fail-text); }
 .doc-ok summary { cursor: pointer; padding: 8px 0; font-size: 13px; color: var(--t-text-2); border-top: 1px solid var(--t-line); }
 /* Flat sections: no frame around a group of settings; rows keep their hairlines. Only the agent
    list, an interactive list, keeps its surface. */

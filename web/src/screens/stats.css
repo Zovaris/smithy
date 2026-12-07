@@ -1,7 +1,7 @@
 .fg-meaning { margin: 12px 0 8px; font-size: 13px; }
-.fg .tone-ok { color: var(--t-ok); }
-.fg .tone-warn { color: var(--t-wait); }
-.fg .tone-err { color: var(--t-fail); }
+.fg .tone-ok { color: var(--t-ok-text); }
+.fg .tone-warn { color: var(--t-wait-text); }
+.fg .tone-err { color: var(--t-fail-text); }
 .fg .tone-accent { color: var(--t-ember); }
 .fg .tone-muted { color: var(--t-text-3); }
 .fg-head { color: var(--t-text-2); font-weight: 500; }

@@ -1,7 +1,7 @@
-/* Run timeline: an uppercase mono strip, then one hairline row per step: name, a bar on the run's
+/* Run timeline: a sentence-case heading, then one hairline row per step: name, a bar on the run's
    clock, the duration and a status mark. Bars are the text colour; only a failed step is red. */
 .tl { display: flex; flex-direction: column; }
-.tl-h { margin: 0 0 6px; font-family: var(--sph-font-mono); font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--t-text-3); }
+.tl-h { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--t-text-3); }
 .tl-l { margin: 0; padding: 0; list-style: none; }
 .tl-r { display: grid; grid-template-columns: minmax(0, 1fr) 64px 48px 12px; align-items: center; gap: 8px; height: 28px; border-top: 1px solid var(--t-line); font-family: var(--sph-font-mono); font-size: 11px; }
 .tl-r:first-child { border-top: 0; }
@@ -15,6 +15,6 @@
 .tl-bar.run { background: var(--t-ember); }
 .tl-d { text-align: right; color: var(--t-text-2); font-variant-numeric: tabular-nums; }
 .tl-s { text-align: center; color: var(--t-text-3); }
-.tl-r.err .tl-s, .tl-r.err .tl-n b { color: var(--t-fail); }
+.tl-r.err .tl-s, .tl-r.err .tl-n b { color: var(--t-fail-text); }
 .tl-more { align-self: flex-start; height: var(--control-h); padding: 0; font-size: 12px; color: var(--t-text-2); }
 .tl-more:hover { color: var(--t-text); }

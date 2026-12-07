@@ -12,5 +12,5 @@
 .mm-list svg.i { width: 14px; height: 14px; color: var(--t-text-2); }
 .mm-grp { padding: 8px 8px 2px; font-size: 11px; color: var(--t-text-3); }
 .mm-none { padding: 8px; font-size: 13px; }
-.mm-err { padding: 0 8px; font-size: 12px; color: var(--t-fail); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-err { padding: 0 8px; font-size: 12px; color: var(--t-fail-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-eff { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 0; border-top: 1px solid var(--t-line); font-size: 12px; }
