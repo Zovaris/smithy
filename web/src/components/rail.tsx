@@ -75,16 +75,16 @@ export function Changes({ diff, comments, onComment, onDrop }: { diff?: Diff; co
   const cur = open ?? files[0]?.path;
   return (
     <section aria-label="Changes">
-      <SectionHeader title="Changes" meta={files.length ? <><span class="plus">+{t.add}</span> <span class="minus">−{t.del}</span></> : undefined} />
+      <h3 class="lg-h">Files<span class="sp" />{!!files.length && <span class="n"><span class="plus">+{t.add}</span>{!!t.del && <> <span class="minus">−{t.del}</span></>}</span>}</h3>
       <div class="card">
         {!files.length && <p class="hint">No changes in this session's folder yet. They show after each turn.</p>}
         {files.map((f) => (
           <>
             <button class="file" aria-expanded={cur === f.path} onClick={() => setOpen(cur === f.path ? "" : f.path)} title={f.path}>
-              <Icon name="file" />
+              <Icon name="down" />
               <span class="n">{short(f.path)}</span>
               <span class="plus">+{f.add}</span>
-              <span class="minus">−{f.del}</span>
+              {!!f.del && <span class="minus">−{f.del}</span>}
             </button>
             {cur === f.path && <FileDiff f={f} comments={comments} onComment={onComment} onDrop={onDrop} />}
           </>

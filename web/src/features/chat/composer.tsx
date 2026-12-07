@@ -27,6 +27,7 @@ type Props = {
   draft?: string;
   pills?: ComponentChildren;
   above?: ComponentChildren;
+  notice?: ComponentChildren;
   onSend: (text: string) => Promise<string>;
   onAction: (name: string, arg?: string) => void;
   onStop?: () => void;
@@ -38,7 +39,7 @@ type Props = {
 // installed skills, and `/effort ` the agent's levels. A smithy command runs here, `!cmd` runs in the session folder and pasted or
 // dropped images go with the next message; anything else goes to the agent. A new shimmer count
 // plays a short shimmer, the TUI's sign of the top effort.
-export function Composer({ placeholder, skills, paths, descs, agent = "", shimmer = 0, working, canSend = true, draft, pills, above, onSend, onAction, onStop, onShell, onImage }: Props) {
+export function Composer({ placeholder, skills, paths, descs, agent = "", shimmer = 0, working, canSend = true, draft, pills, above, notice, onSend, onAction, onStop, onShell, onImage }: Props) {
   const [imgs, setImgs] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [sel, setSel] = useState(0);
@@ -196,6 +197,7 @@ export function Composer({ placeholder, skills, paths, descs, agent = "", shimme
 
   return (
     <div class="composer-wrap">
+      {notice && <div class="notices">{notice}</div>}
       {!!list.length && (
         <div class="menu" role="listbox" aria-label={menu === "skills" ? "Skills" : "Commands"}>
           {list.map((c, i) => (
@@ -241,13 +243,11 @@ export function Composer({ placeholder, skills, paths, descs, agent = "", shimme
         </div>
         <div class="row">
           {pills}
-          {!!skills.length && (
-            <Button variant="quiet" size="sm" className="pill" aria-haspopup="listbox" aria-expanded={menu === "skills"} onClick={() => setMenu(menu ? "" : "skills")}>
-              <Icon name="layers" />
-              <span class="hide-s">Skills</span>
-            </Button>
-          )}
           <span class="sp" />
+          <Button variant="quiet" size="sm" className="pill cmds" aria-haspopup="listbox" aria-expanded={!!list.length} title="Commands and skills" onClick={() => (list.length ? setMenu("") : text ? setMenu("skills") : setText("/"), ta.current?.focus())}>
+            <kbd class="sph-kbd">/</kbd>
+            <span class="hide-s">commands</span>
+          </Button>
           {onShell && intent(text).kind === "shell" && (
             <Button variant="quiet" size="sm" className="pill" title="Run as a background task (!&cmd)" disabled={busy || !canSend} onClick={() => submit(true)}>
               <Icon name="clock" />

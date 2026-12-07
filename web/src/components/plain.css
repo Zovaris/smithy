@@ -1,6 +1,4 @@
-/* Sephiro sets these group labels in uppercase with tracking; smithy writes labels in sentence case. */
-:root:root :is(.sph-palette__heading, .sph-notification-inbox__heading, .sph-heatmap__months, .sph-filter-menu__group legend, .sph-task-board__title) { text-transform: none; letter-spacing: 0; }
-/* The board's columns are flat: no border or fill; the cards keep the only border. */
-:root:root .sph-task-board__column { border: 0; background: none; padding: 0; min-width: 176px; }
+/* The board's columns sit flush and narrower than Sephiro's; the cards keep the only border. */
+:root:root .sph-task-board__column { padding: 0; min-width: 176px; }
 :root:root .sph-task-board__title { font-family: var(--sph-font-sans); font-size: 13px; }
 :root:root .sph-task-board__column[data-drop] { outline: 1px solid var(--sph-accent); outline-offset: 2px; }

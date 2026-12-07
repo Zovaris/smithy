@@ -110,7 +110,8 @@ function ServiceMenu({ auto, mode, running }: { auto: boolean; mode: TendMode; r
 
 // TendOffer asks once, the first time a session has a PR while tend is off, whether tend should
 // fix it. Either answer sets tend.offered, the same key the TUI reads, so it is never asked again.
-export function TendOffer({ hasPR }: { hasPR: boolean }) {
+export function TendOffer({ pr }: { pr?: number }) {
+  const hasPR = pr != null;
   const s = useServices();
   const [offered, setOffered] = useState<string | undefined>("true");
   useEffect(() => {
@@ -127,10 +128,9 @@ export function TendOffer({ hasPR }: { hasPR: boolean }) {
     }
   };
   return (
-    <div class="tend-offer" role="status">
-      <span>This session opened a PR.</span>
-      <span class="sp" />
-      <Button size="sm" onClick={() => answer(true)}>Let tend fix it</Button>
+    <div class="note" role="status">
+      <span class="t">This session opened PR #{pr}. Let tend fix red CI, conflicts and review comments?</span>
+      <Button variant="secondary" size="sm" onClick={() => answer(true)}>Let tend fix it</Button>
       <Button size="sm" variant="quiet" onClick={() => answer(false)}>Dismiss</Button>
     </div>
   );

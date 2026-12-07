@@ -6,12 +6,10 @@ import { SectionHeader } from "@zovaris/sephiro/section-header";
 import "@zovaris/sephiro/css/section-header.css";
 import { href } from "../lib/router";
 import { usd } from "../lib/stats";
-import { agentName, type Changes, type PR, type Sess, type Store } from "../lib/store";
+import { agentName, type Sess, type Store } from "../lib/store";
 import { hit, kilo, pct, type Report } from "../lib/context";
 import { St } from "./ui";
-import { Timeline } from "./timeline";
 import "./sessionside.css";
-import { safeHref } from "../lib/href";
 
 // Family is the open session's parent (↑) or the session it was forked from (⑂), its sub-sessions
 // (└) and its forks (⑂); hidden when it has none.
@@ -68,51 +66,12 @@ function Context({ store, s, report, onOpen }: { store: Store; s: Sess; report?:
   );
 }
 
-const MARK: Record<string, string> = { ok: "✓", failing: "✗", pending: "…" };
-
-function PRRow({ p }: { p: PR }) {
-  const fail = p.checks === "failing";
-  const under = [p.draft && "draft", fail && "failing"].filter(Boolean).join(" · ");
-  return (
-    <a class="row2" href={safeHref(p.url)} target="_blank" rel="noreferrer">
-      <div class="top2"><span class="tt1"><span class="mono">#{p.number}</span> {p.title}</span><span class="sp" />
-        {p.checks && <span class={"mono " + (fail ? "fail" : "t3")} aria-label={"checks " + p.checks}>{MARK[p.checks] ?? ""}</span>}
-      </div>
-      {under && <span class={"sm " + (fail ? "fail" : "t3")}>{under}</span>}
-    </a>
-  );
-}
-
-// ChangesBlock is the folder's branch and uncommitted lines, the branch's PR and up to three of
-// your other open PRs; only failing checks take colour.
-function ChangesBlock({ c }: { c: Changes }) {
-  const mine = (c.mine ?? []).filter((p) => p.number !== c.pr?.number);
-  return (
-    <section aria-label="Branch">
-      <SectionHeader title="Branch" meta={c.branch} />
-      <div class="card">
-        <div class="row2 t3">
-          {c.files ? <span class="mono"><span class="add">+{c.added}</span> <span class="del">−{c.removed}</span> · {c.files} file{c.files === 1 ? "" : "s"}</span> : <span>no uncommitted changes</span>}
-        </div>
-        {c.pr && <PRRow p={c.pr} />}
-        {!!mine.length && <div class="sub">your open PRs</div>}
-        {mine.slice(0, 3).map((p) => <PRRow p={p} />)}
-        {mine.length > 3 && <div class="row2 t3 sm">+{mine.length - 3} more</div>}
-      </div>
-    </section>
-  );
-}
-
-// SessionSide is the open session's blocks at the top of the side panel: family, context, the run
-// timeline, changes.
+// SessionSide is the open session's family and context window, the Context tab's first blocks.
 export function SessionSide({ store, s, report, onContext }: { store: Store; s: Sess; report?: Report; onContext: () => void }) {
-  const c = store.changes?.[s.id];
   return (
     <>
       <Family store={store} s={s} />
       <Context store={store} s={s} report={report} onOpen={onContext} />
-      <Timeline store={store} s={s} />
-      {c && <ChangesBlock c={c} />}
     </>
   );
 }

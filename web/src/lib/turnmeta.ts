@@ -60,8 +60,6 @@ export function sessionRate(items: Item[] | undefined, updated: string, running:
   return rate >= 1 && rate <= MAX_TPS ? { rate, real } : null;
 }
 
-export const rateLabel = (r: { rate: number; real: boolean } | null) => (r ? (r.real ? "" : "~") + Math.round(r.rate) + " tok/s" : "");
-
 // clock is when a turn happened: "Just now" in its first minute, else the local time of day.
 export function clock(at: string, now = Date.now()): string {
   const t = Date.parse(at);

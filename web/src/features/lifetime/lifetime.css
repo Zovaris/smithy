@@ -6,7 +6,7 @@
 .life-heat { display: grid; gap: 8px; }
 .life-heat p { margin: 0; }
 .life-heat :is(.sph-heatmap__cell, .sph-heatmap__swatch) { border-radius: 1px; }
-.lifetime .sph-metric-table__th { height: var(--control-h); padding-block: 0; font-size: 12px; font-weight: 500; color: var(--t-text-2); text-transform: none; letter-spacing: 0; }
+.lifetime .sph-metric-table__th { height: var(--control-h); padding-block: 0; font-size: 12px; font-weight: 500; color: var(--t-text-2); }
 .lifetime .sph-metric-table__th::first-letter { text-transform: uppercase; }
 .lifetime :is(.sph-metric-table__name, .sph-metric-table__cell) { height: var(--control-h); padding-block: 0; font-size: 13px; }
 .lifetime :is(.sph-metric-table__head, .sph-metric-table__row) { border-color: var(--t-line); }

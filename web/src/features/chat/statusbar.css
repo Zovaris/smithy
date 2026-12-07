@@ -1,13 +1,19 @@
-.stray-bar { display: flex; align-items: center; gap: 8px; min-height: var(--control-h); padding: 0 4px 0 12px; background: var(--t-raised); font-size: 13px; margin-bottom: 8px; border-radius: var(--radius); }
-.stray-bar .sp { flex: 1; }
-/* The usage bar above the composer: one quiet row, wrapping on a phone. */
-.usage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 0 2px 6px; font-size: 12px; color: var(--t-text-2); }
-.usage-bar .ub { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.usage-bar .ub-m { width: 40px; }
-.usage-bar .ub-p.ahead { color: var(--t-wait-text); }
-/* On a phone the bar is one line: the first two numbers, no meters. */
-@media (max-width: 719px) {
-  .usage-bar { flex-wrap: nowrap; overflow: hidden; gap: 12px; }
-  .usage-bar .ub:nth-child(n+3), .usage-bar .ub-m, .usage-bar .ub-p { display: none; }
-}
+/* Notices: one line each above the composer, on the raised colour, with their 32px actions. */
+.note { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px 4px 4px 12px; margin-bottom: 8px; background: var(--t-raised); border-radius: var(--radius); font-size: 13px; }
+.note .t { flex: 1; min-width: 0; padding-right: 8px; }
+/* The context meter in the composer row: a ghost control, 32px. */
+.ctx-pill { display: inline-flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 8px; font-size: 13px; color: var(--t-text-2); white-space: nowrap; }
+.ctx-pill .lg-mono { color: var(--t-text-2); }
+@media (max-width: 719px) { .ctx-pill .dm { display: none; } .note { flex-wrap: wrap; } }
 @media (max-width: 719px) { .composer textarea { min-height: 40px; max-height: calc(5lh + 16px); } .composer-wrap { padding-top: 4px; } }
+/* The composer row: agent and model as ghost selects, the context meter, then commands and send. */
+.composer .pill .pk { display: inline-flex; align-items: center; gap: 6px; }
+.composer .pill .pk + .pk { margin-left: 12px; }
+.composer .pill .pk .i { rotate: 90deg; color: var(--t-text-2); }
+.composer .pill .pk .t3 { margin-left: 6px; color: var(--t-text-2); }
+.composer .cmds { color: var(--t-text-2); }
+.composer .cmds .sph-kbd { min-width: 18px; }
+/* A session's reading column: the transcript, its notices and the composer are 760px wide. */
+.pane .conv, .pane .composer-wrap { --w-content: 760px; }
+.pane .conv { max-width: calc(760px + 64px); }
+.notices { max-width: var(--w-content); margin: 0 auto; }

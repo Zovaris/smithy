@@ -332,3 +332,8 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 @keyframes view-wait { to { opacity: 1; } }
 .view-wait.now { animation: none; opacity: 1; }
 
+/* Session head: the branch and the PR with its checks, as quiet mono chips. */
+.head .hc { height: var(--control-h); padding: 0 8px; border-radius: var(--radius); text-decoration: none; }
+.head a.hc:hover { background: var(--t-hover); color: var(--t-text); }
+.head .hc .ck { margin-left: 6px; } .head .hc .ck.failing { color: var(--t-fail-text); } .head .hc .ck.pending { color: var(--t-ember-ink, var(--t-ember)); } .head .hc .ck.ok { color: var(--t-ok-text); }
+@media (max-width: 1099px) { .head .hc:not(a) { display: none; } }

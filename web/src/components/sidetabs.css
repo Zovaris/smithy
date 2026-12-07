@@ -1,0 +1,30 @@
+/* The side panel as tabs (Changes, Timeline, Context) in a 44px head, then flat ledgers: a 12px
+   label over a hairline, 32px rows, mono only for paths and numbers. */
+.app > .rail:not(.sheet):has(> .stabs) { gap: 0; padding-top: 0; }
+.stabs { display: flex; align-items: center; gap: 2px; flex: none; height: var(--head-h); margin: 0 -10px; position: sticky; top: 0; z-index: 1; background: inherit; }
+.stabs [role="tab"] { position: relative; display: inline-flex; align-items: center; gap: 6px; height: var(--control-h); padding: 0 10px; font-size: 13px; color: var(--t-text-2); }
+.stabs [role="tab"]:hover { color: var(--t-text); }
+.stabs [role="tab"][aria-selected="true"] { color: var(--t-text); }
+.stabs [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; background: var(--t-text); }
+.stabs .n { font: 400 12px var(--sph-font-mono); color: var(--t-text-2); }
+.rail.sheet .stabs { margin: 0 0 4px; }
+.stab-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.stab-body .lg-h { border-color: var(--t-line-strong); }
+.stab-body .lg-h .n .plus, .stab-body .lg-h .n .minus { font-family: var(--sph-font-mono); }
+.stab-body .lg-r { font-size: 13px; }
+.stab-body .lg-r .c.lg-mono { color: var(--t-text-2); }
+/* Older blocks in the tabs read as ledgers too: Sephiro's section header as the 12px label. */
+.stab-body .sph-section-header { height: var(--control-h); margin: 0; padding: 0; border-bottom: 1px solid var(--t-line-strong); }
+.stab-body .sph-section-header :is(h2, h3, .sph-section-header__title) { font-size: 12px; font-weight: 500; color: var(--t-text-2); }
+.stab-body .card > .row2 { padding: 8px; margin: 0 -8px; }
+/* Files: one 32px row a file, a chevron that turns, the open diff under it. */
+.stab-body .card > .file { min-height: var(--control-h); padding: 0 8px; margin: 0; border-top: 0; border-radius: var(--radius); font-size: 13px; }
+.stab-body .card > .file[aria-expanded="true"] { background: var(--t-sel); }
+.stab-body .file .sph-icon { width: 14px; height: 14px; transition: rotate var(--sph-motion-fast) var(--sph-ease-emphasis); }
+.stab-body .file[aria-expanded="false"] .sph-icon { rotate: -90deg; }
+.stab-body .file .n { font-size: 12px; }
+.stab-body .diff { border-top: 0; margin: 0 -14px; }
+.stab-body .hint { padding: 8px 0; }
+.stab-body .tl { padding-top: 0; }
+/* The phone's changes drawer shows only the Changes tab's files. */
+@media (min-width: 760px) { .rail.sheet.chg .stabs, .rail.sheet.chg .stab-body > :not([aria-label="Changes"]) { display: none; } }

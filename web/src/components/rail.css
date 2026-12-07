@@ -15,5 +15,4 @@
    bottom sheet with the whole side panel is the phone's. */
 @media (min-width: 760px) {
   .rail.sheet.chg { left: auto; top: 0; width: min(480px, 92vw); max-height: none; padding: 16px; border-left: 1px solid var(--t-line); box-shadow: -8px 0 32px rgb(0 0 0 / .16); animation-name: fade; }
-  .rail.sheet.chg > :not([aria-label="Changes"]) { display: none; }
 }
