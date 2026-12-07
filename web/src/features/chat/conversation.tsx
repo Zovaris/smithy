@@ -14,6 +14,8 @@ import { St } from "../../components/ui";
 import type { Detail } from "../../lib/detail";
 import { at, atBottom, useRows } from "../../lib/virtual";
 import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
+import { useLive } from "../../lib/live";
+import { Rows } from "../../components/skeleton";
 
 // codeAt is the inline `path:line` code under the pointer, and what it names: a click opens the
 // file at that line in /files.
@@ -71,6 +73,7 @@ function Tools({ tools, detail }: { tools: Tool[]; detail: Detail }) {
 // session id); they show in every session that is working, since any of them may have asked.
 export function Conversation({ s, items, decisions, loose, extra, detail = "expandable" }: { s: Sess; items: Item[]; decisions: Record<string, Dec>; loose: Dec[]; extra?: ComponentChildren; detail?: Detail }) {
   const [since] = useState(Date.now);
+  const synced = !!useLive().synced;
   const shown = useRef(0);
   useEffect(() => {
     const f = fallbacks(items, since);
@@ -133,7 +136,7 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
       role="log" aria-label="Conversation" aria-live="polite" tabIndex={0}>
       <Known.Provider value={known}>
       <div class="conv">
-        {!items.length && <p class="t3">The session is ready. Send the first message below.</p>}
+        {!items.length && (synced ? <p class="t3">The session is ready. Send the first message below.</p> : <Rows kind="text" n={6} label="Reading the conversation" />)}
         {rows.on ? (
           <div ref={list} style={`position:relative;height:${rows.size}px`}>
             {rows.items.map((r) => (
