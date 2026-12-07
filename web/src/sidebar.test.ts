@@ -104,8 +104,9 @@ describe("session list", () => {
     expect(main).toContain('lazy(() => import("./components/sidesessions"))');
     expect(list).toMatch(/all\.length > 5 \|\| q\) && \(\s*<input class="sfind" type="search" aria-label="Filter sessions"/);
   });
-  it("groups sessions under their project, one line each with the age, and names the status mark", () => {
-    expect(list).toContain("projectGroups(shown)");
+  it("folds Working above Idle, the idle ones under their project, one line each with the age, and names the status mark", () => {
+    expect(list).toContain("projectGroups(idle)");
+    expect(list.indexOf("WORKING, n: busy.length")).toBeLessThan(list.indexOf("IDLE, n: idle.length"));
     expect(list).toContain('aria-expanded={open}');
     expect(list).toContain('<span class="age"');
     expect(readFileSync(new URL("./components/ui.tsx", import.meta.url), "utf8")).toContain('title={w}');
