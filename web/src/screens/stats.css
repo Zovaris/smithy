@@ -12,9 +12,8 @@
    a dot chart, then flat sections (a label over a hairline, then rows). Tables lose their frame:
    a 12px header over a hairline, 32px rows split by hairlines. */
 .page.fg { gap: 8px; }
-.fg .lg-kpis { margin: -20px -16px 0; }
-.fg .lg-kpi:first-child { padding-left: 16px; }
-@media (min-width: 720px) { .fg .lg-kpis { margin-inline: -24px; } .fg .lg-kpi:first-child { padding-left: 24px; } }
+.fg .lg-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
+@media (min-width: 720px) { .fg .lg-kpis { margin: -20px -24px 0; } .fg .lg-kpi:first-child { padding-left: 24px; } }
 .fg-chart { margin-top: 12px; }
 .fg-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .fg-parts.lg-cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 40px; }
