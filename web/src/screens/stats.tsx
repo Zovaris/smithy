@@ -11,7 +11,9 @@ import "@zovaris/sephiro/css/table.css";
 import "@zovaris/sephiro/css/tabs.css";
 import { useEffect, useState } from "preact/hooks";
 import type { StatsReport, StatsRow, StatsView } from "../lib/api.gen";
-import { cellsOf, loadForge, toneClass } from "../lib/forge";
+import { cellsOf, loadForge, sections, toneClass, usedCols } from "../lib/forge";
+import { EmptyState } from "@zovaris/sephiro/empty-state";
+import "@zovaris/sephiro/css/empty-state.css";
 import { Skeleton } from "../components/skeleton";
 import "./stats.css";
 
@@ -35,6 +37,7 @@ export default function Stats() {
   }, [all]);
   if (!rep) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading the forge" />;
   const view = rep.views.find((v) => v.name === tab) ?? rep.views[0];
+  if (!view) return <section class="page"><Notice>The daemon sent no stats views.</Notice></section>;
   return (
     <section class="page fg" aria-label="Stats">
       <header>
@@ -54,25 +57,38 @@ export default function Stats() {
 
 type R = Record<string, unknown> & { id: string; row: StatsRow };
 
+// ViewTable shows a view as one card per section (the rows under each heading row, the heading as
+// the card's title and count), leaving out the columns no row fills. A view with no rows says so.
 function ViewTable({ view, onOpen }: { view: StatsView; onOpen: (r: StatsRow) => void }) {
-  const n = view.cols.length;
-  const rows: R[] = view.rows.map((r, i) => ({ id: String(i), row: r, ...cellsOf(r, n) }));
+  const parts = sections(view.rows);
+  if (!parts.length) return <EmptyState className="card fg-empty" compact title={"Nothing in " + view.name + " yet"} description="It fills in as the forge works." />;
+  const keep = usedCols(view.cols, view.rows.filter((r) => !r.head));
   const status = (c: string) => c === "" || ["stage", "result", "outcome", "state", "kind"].includes(c);
-  const columns = view.cols.map((c, i) => ({
-    key: "c" + i,
-    label: c,
-    render: (r: R) => {
-      const s = String(r["c" + i] ?? "");
-      if (r.row.head) return i === 0 ? <strong class="fg-head">{r.row.cells.filter(Boolean).join("  ")}</strong> : null;
-      const cls = (i === 0 || status(c)) ? toneClass(r.row.tone) : "";
-      if (i === 0 && r.row.detail?.length) return <Button variant="quiet" size="sm" className={"fg-open " + cls} onClick={() => onOpen(r.row)}>{s}</Button>;
-      if (r.row.url && /^#\d+$/.test(s)) return <a href={r.row.url} target="_blank" rel="noreferrer">{s}</a>;
-      return <span class={cls}>{s}</span>;
-    },
-  }));
+  const columns = keep.map((i) => {
+    const c = view.cols[i];
+    return {
+      key: "c" + i,
+      label: c,
+      render: (r: R) => {
+        const s = String(r["c" + i] ?? "");
+        const cls = (i === 0 || status(c)) ? toneClass(r.row.tone) : "";
+        if (i === 0 && r.row.detail?.length) return <Button variant="quiet" size="sm" className={"fg-open " + cls} onClick={() => onOpen(r.row)}>{s}</Button>;
+        if (r.row.url && /^#\d+$/.test(s)) return <a href={r.row.url} target="_blank" rel="noreferrer">{s}</a>;
+        return <span class={cls}>{s === "-" ? "" : s}</span>;
+      },
+    };
+  });
+  const labels = view.cols.every((c) => c === "");
   return (
-    <div class="card scrollx">
-      <Table density="compact" rowKey="id" rows={rows} columns={columns} emptyMessage="Nothing here yet." />
+    <div class={"fg-parts" + (labels ? " kv" : "")}>
+      {parts.map((p, k) => (
+        <section class="fg-part" key={k} aria-label={p.title || view.name}>
+          {(p.title || parts.length > 1) && <h3 class="fg-title">{p.title || view.name}<span class="t3">{p.rows.length}</span></h3>}
+          <div class={"card scrollx" + (labels ? " fg-kv" : "")}>
+            <Table density="compact" rowKey="id" rows={p.rows.map((r, j) => ({ id: String(j), row: r, ...cellsOf(r, view.cols.length) }))} columns={columns} emptyMessage="Nothing here yet." />
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

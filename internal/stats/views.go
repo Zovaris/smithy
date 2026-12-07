@@ -86,6 +86,9 @@ func Build(s Snapshot) Report {
 		case "History":
 			v.Cols, v.Rows = []string{"issue", "title", "PR", "outcome", "cost", "at"}, historyRows(s)
 		}
+		if v.Rows == nil {
+			v.Rows = []Row{}
+		}
 		r.Views = append(r.Views, v)
 	}
 	return r

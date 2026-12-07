@@ -1,6 +1,7 @@
 package stats
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -112,5 +113,15 @@ func TestPlanRowsCountTodoTasksWaitingOnABlocker(t *testing.T) {
 	rs := planRows(Snapshot{Tasks: []TaskList{{Dir: "/p/smithy/v2", Total: 3, Counts: map[string]int{"doing": 1, "todo": 2}, Tasks: ts}}})
 	if got := strings.Join(rs[0].Cells, "|"); got != "v2|0/3|1|2|1" {
 		t.Fatalf("row %s", got)
+	}
+}
+
+func TestEmptyViewsSendRowsAsAnEmptyList(t *testing.T) {
+	b, err := json.Marshal(Build(Snapshot{At: fixedNow}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), `"rows":null`) {
+		t.Fatalf("a view sent null rows: %s", b)
 	}
 }
