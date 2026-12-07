@@ -209,16 +209,16 @@ export default function Setup() {
   else if (sec === "harnesses")
     body = (
       <div>
-        <div class="card scrollx harness-table">
-          <Table density="compact" rowKey="harness" rows={s.harnesses}
+        <div class="scrollx harness-table">
+          <Table density="comfortable" rowKey="harness" rows={s.harnesses}
             columns={[
-              { key: "harness", label: "Harness", width: "22%", render: (h) => (h.present ? <St s={h.missing.length ? "needs_you" : "ready"} word={h.harness} /> : <St s="idle" word={h.harness} />) },
-              { key: "smithy", label: "smithy skills", width: "14%", align: "end", render: (h) => (h.present ? <span title={h.missing.length ? "missing: " + h.missing.join(", ") : ""}>{h.smithy.length}/{h.smithy.length + h.missing.length}</span> : <span class="t3">not installed</span>) },
-              { key: "other", label: "Other skills", width: "14%", align: "end", render: (h) => (h.present ? h.other.length : "") },
-              { key: "mcp", label: "MCP servers", render: (h) => (h.present ? <span class={h.mcp_error ? "mcp-err" : "t2"} title={h.mcp_error}>{h.mcp_error ?? (h.mcp.join(", ") || "none")}</span> : "") },
+              { key: "harness", label: "Harness", width: "24%", render: (h) => <span class="hn">{h.harness}<Badge variant={!h.present ? "neutral" : h.missing.length ? "warning" : "success"}>{!h.present ? "not installed" : h.missing.length ? "needs skills" : "ready"}</Badge></span> },
+              { key: "smithy", label: "smithy skills", width: "14%", align: "end", render: (h) => (h.present ? <span class="num" title={h.missing.length ? "missing: " + h.missing.join(", ") : ""}>{h.smithy.length}/{h.smithy.length + h.missing.length}</span> : <span class="t3">–</span>) },
+              { key: "other", label: "Other skills", width: "14%", align: "end", render: (h) => (h.present ? <span class="num">{h.other.length}</span> : <span class="t3">–</span>) },
+              { key: "mcp", label: "MCP servers", render: (h) => (h.present ? (h.mcp_error ? <span class="mcp-err" title={h.mcp_error}><span aria-hidden="true">⚠</span>{h.mcp_error}</span> : <span class="t2">{h.mcp.join(", ") || "none"}</span>) : "") },
             ]} />
         </div>
-        <div class="btns" style="margin-top:12px;align-items:center">
+        <div class="btns harness-act">
           <Button size="sm" loading={busy === "install"} labels={{ loading: "Installing" }} onClick={install}>Install or update smithy skills</Button>
           <span class="t3 small">checksum-checked, into every detected harness</span>
         </div>

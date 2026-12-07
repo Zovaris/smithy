@@ -20,7 +20,12 @@
 
 /* Harness table: the MCP column wraps. */
 .harness-table td:last-child { white-space: normal; overflow-wrap: anywhere; }
-.harness-table .mcp-err { color: var(--sph-danger); font-size: 12px; line-height: 1.45; }
+.harness-table .mcp-err { display: inline-flex; gap: 6px; align-items: baseline; color: var(--t-text-3); font-size: 12px; line-height: 1.45; }
+.harness-table .mcp-err > span { color: var(--t-wait); }
+.harness-table td, .harness-table th { height: 44px; vertical-align: middle; }
+.harness-table .hn { display: inline-flex; align-items: center; gap: 8px; }
+.harness-table .num { font-variant-numeric: tabular-nums; }
+.harness-act { margin-top: 20px; align-items: center; gap: 12px; }
 
 /* Model roles: the chain as ordered chips, then the agent → model picker. */
 .role { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: 1px solid var(--t-line); }
