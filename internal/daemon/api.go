@@ -32,6 +32,7 @@ type (
 	BtwAnswer         = api.BtwAnswer
 	BtwTurn           = api.BtwTurn
 	Handoff           = api.Handoff
+	ImportedSession   = api.ImportedSession
 	SessionLinks      = api.SessionLinks
 	SessionChanges    = api.SessionChanges
 	ChangePR          = api.ChangePR
