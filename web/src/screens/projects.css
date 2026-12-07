@@ -1,19 +1,23 @@
-/* Projects: one 44px row per project on the page, straight full-width hairlines between (no radius, so their ends stay square); repos sit under their
-   project on a tree guide. Actions show on hover or focus. */
-.pj-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+/* Projects: one 44px row per project on a hairline grid; every row shares the same columns (name,
+   folder, sessions, last used, kind, pinned) so the meta lines up. Repos sit under their project on
+   a tree guide. The row's actions stay visible at low emphasis and come up on hover or focus. */
+.pj-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--t-line); border-bottom: 1px solid var(--t-line); }
 .pj-row { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; padding-right: 4px; border-top: 1px solid var(--t-line); }
 .pj-row:first-child { border-top: 0; }
 .pj-row:hover { background: color-mix(in srgb, var(--t-text) 4%, transparent); }
-.pj-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.pj-main > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 44px; }
-.pj-name { flex: none; max-width: 40%; font-weight: 500; }
-.pj-dir { flex: 1 1 0; min-width: 0; font-size: 12px; color: var(--t-text-3); }
-.pj-hint { flex: none; font-size: 12px; color: var(--t-text-2); }
+.pj-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr) 84px 72px 64px 48px; align-items: center; column-gap: 16px; height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.pj-main > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-name { font-weight: 500; }
+.pj-dir { font: 12px var(--sph-font-mono); color: var(--t-text-3); }
+.pj-col { font-size: 12px; color: var(--t-text-2); font-variant-numeric: tabular-nums; }
 .pj-cur { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--t-text-3); }
-.pj-nested { margin-left: 20px; border-top: 0; }
-.pj-nested::before { content: ""; position: absolute; left: -12px; top: 0; bottom: 50%; width: 8px; border-left: 1px solid var(--t-line-strong); border-bottom: 1px solid var(--t-line-strong); }
-.pj-nested + .pj-nested::after { content: ""; position: absolute; left: -12px; top: -22px; height: 22px; border-left: 1px solid var(--t-line-strong); }
-.pj-acts { display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity .12s; }
-.pj-row:hover .pj-acts, .pj-row:focus-within .pj-acts, .pj-acts.on { opacity: 1; }
-@media (hover: none) { .pj-acts { opacity: 1; } }
-@media (max-width: 719px) { .pj-dir { display: none; } .pj-hint { flex: 1 1 auto; min-width: 0; } }
+.pj-nested { border-top: 0; }
+.pj-nested .pj-main { grid-template-columns: minmax(100px, 200px) minmax(0, 1fr) 84px 72px 64px 48px; padding-left: 28px; }
+.pj-nested .pj-name { font-weight: 400; color: var(--t-text-2); }
+.pj-nested::before { content: ""; position: absolute; left: 12px; top: 0; bottom: 50%; width: 8px; border-left: 1px solid var(--t-line-strong); border-bottom: 1px solid var(--t-line-strong); }
+.pj-nested + .pj-nested::after { content: ""; position: absolute; left: 12px; top: -22px; height: 22px; border-left: 1px solid var(--t-line-strong); }
+.pj-acts { display: flex; align-items: center; gap: 4px; width: 68px; justify-content: flex-end; }
+.pj-acts .sph-icon-button { color: var(--t-text-3); }
+.pj-row:hover .pj-acts .sph-icon-button, .pj-row:focus-within .pj-acts .sph-icon-button { color: var(--t-text-2); }
+.pj-acts.on { width: auto; }
+@media (max-width: 719px) { .pj-main { grid-template-columns: minmax(0, 1fr) auto; } .pj-dir, .pj-col:nth-of-type(n+4) { display: none; } }
