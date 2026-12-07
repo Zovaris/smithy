@@ -2,6 +2,7 @@ import { FieldMessage } from "@zovaris/sephiro/field-message";
 import { Button } from "@zovaris/sephiro/button";
 import "@zovaris/sephiro/css/field-message.css";
 import "@zovaris/sephiro/css/button.css";
+import "./modelselect.css";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { loadModels, modelRows, modelShown, type ModelList, type Ready } from "../../lib/setup";
 

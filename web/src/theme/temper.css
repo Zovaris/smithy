@@ -45,11 +45,14 @@
   --sph-focus-ring: color-mix(in srgb, var(--t-ember) 30%, transparent);
   --sph-font-sans: "Geist", ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
   --sph-font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --sph-radius-xs: 0;
-  --sph-radius-sm: 0;
-  --sph-radius-md: 0;
-  --sph-radius-lg: 0;
-  --sph-radius-full: 0;
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --sph-radius-xs: var(--radius-sm);
+  --sph-radius-sm: var(--radius);
+  --sph-radius-md: var(--radius);
+  --sph-radius-lg: var(--radius-lg);
+  --sph-radius-full: var(--radius);
   --sph-shadow-popover: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.06);
   color-scheme: light;
 }

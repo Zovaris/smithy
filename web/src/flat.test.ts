@@ -9,14 +9,14 @@ const rule = (sel: string) => app.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[
 const px = (block: string, prop: string) => Number(block.match(new RegExp(`(?:^|[;\\s])${prop}:\\s*(\\d+)px`))?.[1]);
 
 describe("flat design", () => {
-  it("sets every Sephiro radius token to 0", () => {
+  it("points every Sephiro radius token at the app's three radius tokens", () => {
     const tokens = [...temper.matchAll(/--sph-radius-[a-z]+:\s*([^;]+);/g)].map((m) => m[1].trim());
     expect(tokens.length).toBeGreaterThanOrEqual(3);
-    expect(tokens.every((v) => v === "0")).toBe(true);
+    expect(tokens.every((v) => /^var\(--radius(-sm|-lg)?\)$/.test(v))).toBe(true);
   });
-  it("has no rounded corner in the app's own CSS", () => {
+  it("rounds the app's own corners only through the radius tokens", () => {
     const radii = [...app.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim());
-    expect(radii.filter((v) => v !== "0")).toEqual([]);
+    expect(radii.filter((v) => !/^var\(--radius(-sm|-lg)?\)$/.test(v))).toEqual([]);
   });
   it("defines one control height through Sephiro's tokens and pins only the controls that ignore them", () => {
     expect(px(rule(":root"), "--control-h")).toBe(32);

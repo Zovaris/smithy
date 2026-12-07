@@ -4,6 +4,7 @@ import { Toggle } from "@zovaris/sephiro/toggle";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/segmented-control.css";
 import "@zovaris/sephiro/css/toggle.css";
+import "./services.css";
 import { useEffect, useState } from "preact/hooks";
 import { loadSettings, setSetting } from "../lib/actions";
 import { notify } from "../lib/notify";

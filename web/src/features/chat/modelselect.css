@@ -1,0 +1,10 @@
+.msel .sph-button.refresh { flex: none; }
+.msel .msel-err { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msel { position: relative; flex: 1; min-width: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.msel input { flex: 1; }
+.msel-list { position: absolute; z-index: 20; top: 36px; left: 0; right: 38px; max-height: 280px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--t-card); border: 1px solid var(--t-line-strong); box-shadow: var(--sph-shadow-popover); border-radius: var(--radius-lg); }
+.msel-list li { display: flex; gap: 8px; align-items: center; padding: 6px 8px; font-size: 12px; cursor: pointer; }
+.msel-list li.on { background: var(--t-raised); }
+.msel-list li .t3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msel-list li.src { cursor: default; font-size: 11px; border-top: 1px dashed var(--t-line); margin-top: 4px; }
+.msel-list .def { font-size: 11px; color: var(--t-primary); }
