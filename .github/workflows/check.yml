@@ -108,6 +108,7 @@ jobs:
         env:
           COVERAGE_MIN: "60"
           SMITHY_REQUIRE_WEB_BUILD: "1" # the web e2e test runs on the real build, never skips
+          SMITHY_REQUIRE_SSH: "1" # the ssh remote test runs a real sshd, never skips
         run: |
           go test $RACE -vet=off -covermode=atomic -coverprofile=cover.out ./...
           total="$(go tool cover -func=cover.out | awk '/^total:/ {print $3}')"
@@ -186,6 +187,14 @@ jobs:
           SMITHY_REQUIRE_SIZES: "1"
         run: |
           (cd web && npx playwright install --with-deps chromium)
+          bash tests/web/run.sh
+      - name: The same walk in WebKit (Safari's engine); a page error fails it
+        if: steps.changes.outputs.web == 'true'
+        env:
+          SMITHY_REQUIRE_SIZES: "1"
+          SIZES_BROWSER: webkit
+        run: |
+          (cd web && npx playwright install --with-deps webkit)
           bash tests/web/run.sh
   build:
     # every release target in one job; the Go build cache is shared across targets
