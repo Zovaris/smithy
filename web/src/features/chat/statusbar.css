@@ -1,5 +1,13 @@
+.stray-bar { display: flex; align-items: center; gap: 8px; min-height: var(--control-h); padding: 0 4px 0 12px; background: var(--t-raised); font-size: 13px; margin-bottom: 8px; border-radius: var(--radius); }
+.stray-bar .sp { flex: 1; }
 /* The usage bar above the composer: one quiet row, wrapping on a phone. */
 .usage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 0 2px 6px; font-size: 12px; color: var(--t-text-2); }
 .usage-bar .ub { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .usage-bar .ub-m { width: 40px; }
 .usage-bar .ub-p.ahead { color: var(--t-wait); }
+/* On a phone the bar is one line: the first two numbers, no meters. */
+@media (max-width: 719px) {
+  .usage-bar { flex-wrap: nowrap; overflow: hidden; gap: 12px; }
+  .usage-bar .ub:nth-child(n+3), .usage-bar .ub-m, .usage-bar .ub-p { display: none; }
+}
+@media (max-width: 719px) { .composer textarea { min-height: 40px; max-height: calc(5lh + 16px); } .composer-wrap { padding-top: 4px; } }

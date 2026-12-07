@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Ev } from "./model";
 import { agentName, sessionModel, ago, argLine, blank, copied, fold, foldAll, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, projectGroups, type Sess, type Store } from "./store";
 import { parse, totals, withComments } from "./diff";
+import { strays } from "./strays";
 import { fallbacks } from "./fallback";
 
 let seq = 0;
@@ -176,6 +177,13 @@ describe("helpers", () => {
     expect(kindOf(d)).toBe("guard · blocked command");
     expect(primary(d)).toBe("deny");
     expect(primary({ ...d, options: ["merge", "later"] })).toBe("merge");
+  });
+  it("keeps decisions no session asked out of the session's transcript", () => {
+    const own = { id: "perm:1", session: "s-1", question: "Edit a.go?", options: ["yes"], asked: "" };
+    const guard = { id: "guard:1", session: "", question: "Run rm -rf dist?", options: ["deny"], asked: "" };
+    const done = { ...guard, id: "guard:2", answer: "deny" };
+    expect(strays([own, guard, done]).map((d) => d.id)).toEqual(["guard:1"]);
+    expect(strays([own])).toEqual([]);
   });
   it("reads a tool's main argument", () => {
     expect(argLine({ name: "Bash", args: { command: "go test ./..." } })).toBe("go test ./...");

@@ -127,10 +127,10 @@ export function TendOffer({ hasPR }: { hasPR: boolean }) {
   };
   return (
     <div class="tend-offer" role="status">
-      <span>This session opened a PR. Let tend fix red CI, conflicts and review comments on it?</span>
+      <span>This session opened a PR.</span>
       <span class="sp" />
-      <Button size="sm" variant="primary" onClick={() => answer(true)}>Set tend to fix</Button>
-      <Button size="sm" variant="quiet" onClick={() => answer(false)}>No</Button>
+      <Button size="sm" onClick={() => answer(true)}>Let tend fix it</Button>
+      <Button size="sm" variant="quiet" onClick={() => answer(false)}>Dismiss</Button>
     </div>
   );
 }
