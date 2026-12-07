@@ -27,6 +27,8 @@ import { type PushState, pushState, turnOff, turnOn } from "../lib/push";
 import { connectTest, removeKey, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
 import { api } from "../lib/auth";
 import type { SettingRow } from "../lib/parity";
+import { type DoctorRow, doctorRows } from "../lib/doctor";
+import { notify } from "../lib/notify";
 import { controlFor, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
@@ -270,10 +272,34 @@ export function Doctor() {
     setDoc(await runDoctor().then((r) => r.lines, (x) => ["doctor: " + err(x)]));
     setBusy(false);
   };
+  useEffect(() => void run(), []);
+  const rows = doc ? doctorRows(doc) : [];
+  const ok = rows.filter((r) => r.level === "ok");
+  const row = (r: DoctorRow, i: number) => (
+    <li key={i} class={"doc-row " + r.level}>
+      <span class="doc-ic" aria-label={r.level}>{r.level === "ok" ? "✓" : r.level === "warn" ? "!" : r.level === "fail" ? "✕" : "·"}</span>
+      <span class="doc-tx">{r.text}{r.fix && <span class="doc-fix mono">{r.fix}</span>}</span>
+    </li>
+  );
   return (
-    <div class="card" id="set-doctor">
-      <div class="kv"><span>smithy doctor on the daemon's machine</span><span class="sp" /><Button size="sm" loading={busy} labels={{ loading: "Running" }} onClick={run}>{doc ? "Run again" : "Run"}</Button></div>
-      {doc && <CodeBlock className="out-block" code={doc.join("\n")} wrap />}
+    <div class="doc" id="set-doctor">
+      <div class="doc-head">
+        <span class="t3">smithy doctor on the daemon's machine{doc && ` · ${rows.filter((r) => r.level === "fail").length} failing, ${rows.filter((r) => r.level === "warn").length} warnings`}</span>
+        <span class="sp" />
+        <Button variant="quiet" size="sm" loading={busy} labels={{ loading: "Running" }} onClick={run}>Run again</Button>
+        <Button variant="quiet" size="sm" disabled={!doc} onClick={() => doc && navigator.clipboard.writeText(doc.join("\n")).then(() => void notify("Doctor output copied"), () => {})}>Copy as text</Button>
+      </div>
+      {doc && (
+        <>
+          <ul class="doc-list">{rows.filter((r) => r.level !== "ok").map(row)}</ul>
+          {!!ok.length && (
+            <details class="doc-ok">
+              <summary>{ok.length} checks passed</summary>
+              <ul class="doc-list">{ok.map(row)}</ul>
+            </details>
+          )}
+        </>
+      )}
     </div>
   );
 }
