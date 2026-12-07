@@ -5,7 +5,7 @@
 /* Sephiro's motion tokens, loaded here because smithy's own transitions (sidebar, rail, sheet,
    rows, panes) use them too; Sephiro's components fall back to the same defaults without them. */
 html { --sph-motion-fast: 120ms; --sph-motion-normal: 180ms; --sph-motion-slow: 240ms; --sph-motion-panel: 280ms; --sph-motion-stagger: 40ms; --sph-ease-standard: cubic-bezier(.25, .1, .25, 1); --sph-ease-emphasis: cubic-bezier(.23, 1, .32, 1); --sph-ease-exit: cubic-bezier(.4, 0, .2, 1); --sph-ease-spring: cubic-bezier(.34, 1.06, .5, 1); --sph-ease-settle: cubic-bezier(.22, 1, .36, 1); --sph-ease-drawer: cubic-bezier(.32, .72, 0, 1); }
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 body {
   background: var(--sph-bg); color: var(--sph-text);
   font: 14px/1.6 var(--sph-font-sans); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
@@ -23,12 +23,12 @@ a { color: inherit; }
    scroller (touch shows the platform's overlay thumb while scrolling). No transition: WebKit
    flickers when scrollbar-color changes. */
 * { --sb-thumb: transparent; --sb-track: transparent; scrollbar-width: thin; scrollbar-color: var(--sb-thumb) var(--sb-track); }
-*:hover, *:focus-within { --sb-thumb: var(--t-text-3); }
+*:hover, *:focus-within { --sb-thumb: color-mix(in srgb, var(--t-text-3) 60%, transparent); }
 @media (prefers-contrast: more) { *:hover, *:focus-within { --sb-thumb: var(--t-text); } }
 @supports not (scrollbar-color: auto) {
   * { scrollbar-width: auto; }
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-thumb { background: var(--sb-thumb); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--sb-thumb) padding-box; border: 3px solid transparent; border-radius: var(--radius-lg); }
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--sb-track); }
 }
 /* Long columns keep the scrollbar's room reserved, so content never jumps when it starts to scroll. */
@@ -179,7 +179,8 @@ button.sess:disabled { opacity: .5; cursor: default; }
 
 .foot { flex: none; display: flex; align-items: center; gap: 4px; padding-top: 12px; border-top: 1px solid var(--t-line); }
 .conn { font-size: 12px; }
-.conn.q { opacity: .6; }
+.conn.q { color: var(--t-text-3); }
+.conn.q::before { background: var(--t-ok); }
 .muted-empty { padding: 4px 10px; font-size: 13px; color: var(--t-text-3); }
 
 /* sheets (phone): sessions from the left button, changes from the delta chip */
@@ -321,14 +322,14 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 [data-still] *, [data-still] *::before, [data-still] *::after { animation: none !important; transition: none !important; }
 [data-still]::view-transition-group(*), [data-still]::view-transition-old(*), [data-still]::view-transition-new(*) { animation: none !important; }
 
-/* TUI parity: clock, shell output, modal key hints, settings rows */
+/* TUI parity: shell output, modal key hints, settings rows */
 .meta-bar .tag { flex: none; }
 /* The session title keeps room first: in a narrow center column (the /btw pane open) the host tag
-   and the clock go before the title is cut. */
+   go before the title is cut. */
 .meta-bar { container: bar / inline-size; }
 .meta-bar h1 { flex: 0 1 auto; min-width: min(14ch, 40%); }
-@container bar (max-width: 560px) { .meta-bar .tag, .meta-bar .clock { display: none; } }
-.meta-bar .clock { font-size: 12px; }
+@container bar (max-width: 560px) { .meta-bar .tag { display: none; } }
+.meta-bar h1 + .st { margin-left: -4px; }
 .meta-bar .note { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; cursor: default; }
 .composer.bang { border-color: var(--t-wait); }
 .menu .skill .sk { color: var(--t-ember); }

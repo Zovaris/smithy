@@ -114,7 +114,8 @@ describe("panel toggles", () => {
     const bar = main.slice(main.indexOf('<div class="meta-bar" data-tauri-drag-region>'), main.indexOf("{center}"));
     expect(bar.indexOf("side-toggle")).toBeGreaterThan(-1);
     expect(bar.indexOf("side-toggle")).toBeLessThan(bar.indexOf("<h1 data-tauri-drag-region>"));
-    expect(bar.lastIndexOf("rail-toggle")).toBeGreaterThan(bar.indexOf("clock"));
+    expect(bar.lastIndexOf("rail-toggle")).toBeGreaterThan(bar.indexOf("<Inbox"));
+    expect(bar).not.toContain("clock");
     expect(main).toContain('aria-keyshortcuts="Alt+["');
     expect(main).toContain('aria-keyshortcuts="Alt+]"');
     expect(rule(".meta-bar .rail-toggle")).toContain("scaleX(-1)");
