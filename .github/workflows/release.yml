@@ -30,6 +30,8 @@ jobs:
         run: |
           v="${GITHUB_REF_NAME#v}"
           [ "$v" = "$(cat shared/VERSION)" ] || { echo "tag $GITHUB_REF_NAME but shared/VERSION is $(cat shared/VERSION)"; exit 1; }
+      - name: No changelog fragments left
+        run: go run ./tools/changes check --released
       - name: Tests
         run: tests/run.sh
       - name: Build
