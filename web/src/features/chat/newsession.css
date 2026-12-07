@@ -59,7 +59,7 @@
 /* Sending: the panel travels to the session composer's place at the foot (one shared name for
    the two, only while sending), the painting fades and the rest fades in as any page. */
 [data-vt] :is(.ns-panel, .pane .composer) { view-transition-name: composer; }
-[data-vt] .ns-bg { view-transition-name: art; }
+[data-vt] :is(.ns-bg, .ns-art) { view-transition-name: art; }
 ::view-transition-group(composer) { animation-duration: var(--sph-motion-slow); animation-timing-function: var(--sph-ease-drawer); }
 /* Neither face is stretched while the box changes size: each keeps its own scale, cut at the box. */
 ::view-transition-old(composer), ::view-transition-new(composer) { height: 100%; object-fit: none; object-position: left top; overflow: clip; }
