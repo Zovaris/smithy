@@ -115,7 +115,17 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
   );
 }
 
-// ConfigRows is one group of config keys.
+// help is a row's description. A toggle's config text says what "true" does ("true shows ..."); its
+// row says what the on state does, in one sentence, and the toggle itself shows the default.
+export function help(meaning: string, toggle: boolean): string {
+  if (!toggle) return meaning;
+  const off = /^false(?: skips |: driven CLIs don't get )(.+?)\s*(?:\(|;|$)/.exec(meaning);
+  if (off) return (meaning.startsWith("false:") ? "Gives driven CLIs " : "Plays ") + off[1] + ".";
+  const on = /^true\s+(.+?)\s*(?:;|$)/.exec(meaning);
+  return on ? on[1][0].toUpperCase() + on[1].slice(1).replace(/\s*\([^)]*\)\s*$/, "") + "." : meaning;
+}
+
+// ConfigRows is one group of config keys. Keys show on a filtered list only: a name to search for, not clutter.
 export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; ctx: Ctx }) {
   if (!rows.length) return null;
   return (
@@ -127,8 +137,8 @@ export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
           id: r.key,
           label: <label for={rowId(r)}>{titleOf(r)}{r.src === "user" && <span class="mod" title="Modified from its default" aria-label="modified" />}
             {r.src !== "default" && r.src !== "unset" && r.src !== "user" && <span class="t3"> · {r.src}</span>}</label>,
-          configKey: r.key,
-          description: <span class="desc" title={r.default ? "Default: " + r.default : undefined}>{r.meaning}{r.default && <span class="dflt"> · default {r.default}</span>}</span>,
+          configKey: id === "filter" ? r.key : undefined,
+          description: <span class="desc" title={r.default ? "Default: " + r.default : undefined}>{help(r.meaning, controlFor(r) === "toggle")}{r.default && controlFor(r) !== "toggle" && <span class="dflt"> · default {r.default}</span>}</span>,
           control: <Control key={r.key} r={r} ctx={ctx} />,
         })),
       }]}
@@ -191,11 +201,12 @@ export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: stri
   return (
     <div class="card" id="set-appearance">
       <div class="kv" id="set-mode">
+        <span class="lbl"><b>Mode</b><span class="t3">System follows the OS as it changes. Saved in this browser only.</span></span>
         <SegmentedControl ariaLabel="Mode" value={mode} onValueChange={(c) => (setChoice(c as Choice), setMode(c as Choice))}
           options={[{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
-        <span class="t3">mode: System follows the OS as it changes; this browser only</span>
       </div>
       <div class="kv" id="set-theme">
+        <span class="lbl"><b>Theme</b><span class="t3">Shared with the terminal app.</span></span>
         <div class="tiles" role="radiogroup" aria-label="Color theme">
           {THEMES.map((t) => {
             const w = sw[t.name];
@@ -209,13 +220,12 @@ export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: stri
             );
           })}
         </div>
-        <span class="t3">theme, shared with the TUI (ui.theme)</span>
       </div>
       {isDesktop(window) && <HomeArtRow st={st} onMsg={onMsg} />}
       <div class="kv" id="set-sidebar">
+        <span class="lbl"><b>Sidebar</b><span class="t3">Compact keeps the pages in a slim icon rail. Saved in this browser only.</span></span>
         <SegmentedControl ariaLabel="Sidebar" value={sidebar} onValueChange={(n) => setPref("sidebar", n)}
           options={[{ value: "compact", label: "Compact" }, { value: "full", label: "Full" }]} />
-        <span class="t3">sidebar: compact keeps the pages in a slim icon rail; this browser only</span>
       </div>
     </div>
   );
@@ -236,6 +246,7 @@ function HomeArtRow({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => 
   };
   return (
     <div class="kv" id="set-homeart">
+      <span class="lbl"><b>Home background</b><span class="t3">A public-domain painting behind the new-session screen. Random picks another each launch.</span></span>
       <SegmentedControl ariaLabel="Home background" value={a.mode} onValueChange={(m) => art({ ...a, mode: m as HomeArt["mode"] })}
         options={[{ value: "random", label: "Random" }, { value: "fixed", label: "Fixed" }, { value: "off", label: "Off" }]} />
       {a.mode === "fixed" && (
@@ -243,7 +254,6 @@ function HomeArtRow({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => 
           options={ART_TITLES.map((label, i) => ({ value: String(i), label }))} />
       )}
       <Slider size="sm" className="homeart-vis" label="Visibility" min={0} max={100} step={5} value={a.vis} valueLabel={String(a.vis)} disabled={a.mode === "off"} onValueChange={vis} />
-      <span class="t3">home background: a public-domain painting behind the new-session screen; Random picks another each launch (ui.home_art, ui.home_art_vis)</span>
     </div>
   );
 }
