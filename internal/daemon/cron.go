@@ -174,9 +174,9 @@ func (sv *Server) startRun(req RunRequest) (RunStarted, int, error) {
 			if sv.Workflows.Running()[req.Workflow] {
 				return RunStarted{}, 409, fmt.Errorf("workflow %s is already running", req.Workflow)
 			}
-			go func() {
+			sv.Workflows.Go(func() {
 				_, _ = sv.Workflows.Start(sv.lifetime(), req.Workflow, workflow.Invocation{Trigger: trigger, Inputs: req.Inputs})
-			}()
+			})
 			return RunStarted{Workflow: req.Workflow}, 0, nil
 		}
 		t, ok := workflow.TemplateByID(req.Workflow)
@@ -203,8 +203,8 @@ func (sv *Server) startRun(req RunRequest) (RunStarted, int, error) {
 		return RunStarted{}, 400, err
 	}
 	sv.Hub().Publish(TopicWorkflows, map[string]string{"workflow": req.Save})
-	go func() {
+	sv.Workflows.Go(func() {
 		_, _ = sv.Workflows.Start(sv.lifetime(), req.Save, workflow.Invocation{Trigger: trigger})
-	}()
+	})
 	return RunStarted{Workflow: req.Save}, 0, nil
 }
