@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func taskProject(t *testing.T) (proj, file string) {
@@ -74,5 +75,18 @@ func TestTasksListAndMove(t *testing.T) {
 	}
 	if raw, _ := os.ReadFile(outside); !strings.Contains(string(raw), "Status: todo") {
 		t.Errorf("outside file was changed")
+	}
+}
+
+func TestTaskListUpdatedIsNewestFile(t *testing.T) {
+	proj, file := taskProject(t)
+	when := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	for _, f := range []string{file, filepath.Join(filepath.Dir(file), "02-logout.md")} {
+		os.Chtimes(f, when, when)
+	}
+	os.Chtimes(file, when, when.Add(time.Hour))
+	ls := taskLists(proj, "")
+	if len(ls) != 1 || !ls[0].Updated.Equal(when.Add(time.Hour)) {
+		t.Fatalf("updated: %+v", ls)
 	}
 }

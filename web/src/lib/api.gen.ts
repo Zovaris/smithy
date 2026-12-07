@@ -560,6 +560,7 @@ export type TaskCard = {
 export type TaskList = {
   dir: string;
   name: string;
+  updated: string;
   tasks: TaskCard[];
 };
 
