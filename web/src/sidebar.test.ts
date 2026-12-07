@@ -15,11 +15,12 @@ describe("sidebar layout", () => {
     expect(at("{newBtn}")).toBeLessThan(at("{pages}"));
     expect(at("{pages}")).toBeLessThan(at("{list}"));
   });
-  it("compact: a 72px rail whose links show their labels, grouped, beside the session list", () => {
+  it("compact: a 72px rail whose links show their labels, Work then More, beside the session list", () => {
     expect(app).toMatch(/\.side\.compact \{[^}]*grid-template-columns: 72px/);
     expect(app).not.toMatch(/\.compact \.nav \.nl \{[^}]*clip-path/);
     expect(readFileSync(new URL("./components/navlink.tsx", import.meta.url), "utf8")).toContain('<span class="nl">{i.label}</span>');
-    expect(main).toContain('role="group" aria-label={g.label}');
+    expect(main).toContain('{GROUPS[0].items.map((i) => <NavLink i={i} v={v} pending={pending} />)}');
+    expect(main).toContain('<MoreMenu v={v} onPalette={onPalette} />');
   });
   it("phone: a bottom tab bar with labels, hidden at desktop widths", () => {
     expect(readFileSync(new URL("./components/tabbar.tsx", import.meta.url), "utf8")).toContain('<nav class="tabbar" aria-label="Pages">');

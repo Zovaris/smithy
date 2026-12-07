@@ -152,7 +152,7 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .side-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 16px -12px 0; padding: 0 12px 12px; }
 .brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 0 0 10px; font-weight: 600; font-size: 14px; }
 .mark { width: 20px; height: 20px; color: var(--t-ember); flex: none; }
-.newbtn { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--control-h); padding: 0 8px 0 10px; margin-top: 12px;  font-weight: 500; color: var(--t-text-2); font-size: 14px; text-decoration: none; transition: background-color .15s; border-radius: var(--radius); }
+.newbtn { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--control-h); padding: 0 8px 0 10px; margin-top: 2px; font-weight: 500; color: var(--t-text-2); font-size: 13px; text-decoration: none; transition: background-color .15s; border-radius: var(--radius); }
 .newbtn:hover, .newbtn[aria-current="page"] { background: var(--t-raised); color: var(--t-text); }
 .newbtn .sph-kbd { margin-left: auto; }
 .grp { margin-top: 0; }
@@ -168,14 +168,11 @@ button.sess:disabled { opacity: .5; cursor: default; }
 .sess .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .sess .s { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--t-text-3); min-width: 0; }
 .sess .s span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav { margin-top: 12px; flex: none; display: flex; flex-direction: column; gap: 2px; }
-.nav a { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 10px; font-size: 13px; color: var(--t-text-2); text-decoration: none; }
+.nav { margin-top: 2px; flex: none; display: flex; flex-direction: column; gap: 2px; }
+.nav a { display: flex; align-items: center; gap: 10px; height: var(--control-h); padding: 0 10px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
 .nav a:hover { background: var(--t-raised); color: var(--t-text); }
-.nav a[aria-current="page"] { background: var(--t-card); color: var(--t-text); box-shadow: 0 0 0 1px var(--t-line); }
+.nav a[aria-current="page"], .gear[aria-current="page"] { background: var(--t-raised); color: var(--t-text); }
 .nav .n { margin-left: auto; font: 500 11px var(--sph-font-mono); color: var(--t-wait); }
-/* Navigation groups (docs/GLOSSARY.md): Work, Watch, Automate, Configure. */
-.navg { display: grid; gap: 2px; }
-.navg h5 { margin: 0; padding: 8px 10px 4px; font-size: 11px; font-weight: 500; color: var(--t-text-3); }
 
 .foot { flex: none; display: flex; align-items: center; gap: 4px; padding-top: 12px; border-top: 1px solid var(--t-line); }
 .conn { font-size: 12px; }
@@ -363,7 +360,6 @@ a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised)
 @media (min-width: 1024px) {
   .side.compact { display: grid; grid-template-columns: 72px minmax(0, 1fr); padding: 0; }
   .compact .nav { margin: 0; padding: 8px 4px; gap: 0; border-right: 1px solid var(--t-line); overflow: auto; }
-  .compact .navg + .navg { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--t-line); }
   .compact .nav a { flex-direction: column; gap: 2px; height: 40px; padding: 0; justify-content: center; position: relative; }
   .compact .nav .nl { font-size: 11px; line-height: 1.1; }
   .compact .nav svg.i { width: 14px; height: 14px; }
