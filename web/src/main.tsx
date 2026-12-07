@@ -373,7 +373,8 @@ function App() {
 }
 
 initTheme();
-const show = () => render(<App />, document.getElementById("app")!);
+// Geist arrives after the app is on screen (theme/fonts.css): the first paint never waits on it.
+const show = () => (render(<App />, document.getElementById("app")!), void import("./theme/fonts.css"));
 // The app build finds its daemon first (lib/target, off the daemon build's first load).
 if (import.meta.env.MODE === "app") import("./lib/target").then((m) => (m.initApp(), show()));
 else {

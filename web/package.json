@@ -17,6 +17,8 @@
     "wouter-preact": "3.13.0"
   },
   "devDependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
     "@preact/preset-vite": "2.10.6",
     "oxlint": "1.96.0",
     "playwright": "1.65.2",
