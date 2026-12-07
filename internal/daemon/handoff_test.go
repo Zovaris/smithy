@@ -97,6 +97,9 @@ func TestHandoffWritesASelfContainedFileUnderTheSessionFolder(t *testing.T) {
 	if k := kinds(t, sv, id); k[len(k)-1] != KindSessionNotice {
 		t.Errorf("no notice on the session: %v", k)
 	}
+	if ig, err := os.ReadFile(filepath.Join(filepath.Dir(want), ".gitignore")); err != nil || string(ig) != "*\n" {
+		t.Errorf("handoffs are not kept out of git: %q %v", ig, err)
+	}
 	code, h2, _ := handoffPost(t, url, id, `{}`)
 	if code != 200 || h2.Path != strings.TrimSuffix(want, ".md")+"-2.md" {
 		t.Errorf("second handoff the same day: %d %+v", code, h2)
@@ -108,6 +111,9 @@ func TestHandoffChosenPathStaysInTheFolder(t *testing.T) {
 	code, h, body := handoffPost(t, url, id, `{"path":"notes/next.md"}`)
 	if code != 200 || h.Path != filepath.Join(dir, "notes", "next.md") {
 		t.Fatalf("chosen path: %d %s", code, body)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "notes", ".gitignore")); err == nil {
+		t.Errorf("a chosen folder got a .gitignore")
 	}
 	if code, _, _ := handoffPost(t, url, id, `{"path":"notes/next.md"}`); code != 400 {
 		t.Errorf("an existing file was overwritten: %d", code)

@@ -195,7 +195,8 @@ func within(dir, p string) bool {
 }
 
 // writeHandoff creates the file without replacing one; the default name moves to -2, -3, … when
-// taken. It returns where it wrote.
+// taken, and the default folder gets a .gitignore of * so handoffs stay local. It returns where it
+// wrote.
 func writeHandoff(dir, p string, chosen bool, body string) (string, error) {
 	parent := filepath.Dir(p)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
@@ -204,7 +205,13 @@ func writeHandoff(dir, p string, chosen bool, body string) (string, error) {
 	if real, err := filepath.EvalSymlinks(parent); err != nil || !within(dir, real) {
 		return "", fmt.Errorf("%w: path must be a file inside the session's folder %s", errBadRequest, dir)
 	}
-	base := strings.TrimSuffix(p, ".md")
+	if !chosen {
+		ignore := filepath.Join(parent, ".gitignore")
+		if _, err := os.Lstat(ignore); errors.Is(err, os.ErrNotExist) {
+			_ = os.WriteFile(ignore, []byte("*\n"), 0o644)
+		}
+	}
+	base :=strings.TrimSuffix(p, ".md")
 	for n := 1; n < 100; n++ {
 		at := p
 		if n > 1 {
