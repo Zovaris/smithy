@@ -204,13 +204,13 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
         .inner_size(1280.0, 820.0)
         .min_inner_size(900.0, 600.0)
         .initialization_script(init_script(&base, &token));
-    // macOS: no title bar of its own; the traffic lights sit over the page's top-left corner and
-    // the page's headers carry data-tauri-drag-region. Windows and Linux keep native decorations.
+    // macOS: no title bar of its own; the traffic lights sit over the page's top-left corner, centered
+    // on its 56px header row, and the page's headers carry data-tauri-drag-region. Windows and Linux keep native decorations.
     #[cfg(target_os = "macos")]
     let w = w
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0));
+        .traffic_light_position(tauri::LogicalPosition::new(18.0, 31.0));
     w.build()?;
     Ok(())
 }
