@@ -42,8 +42,10 @@ if (!engines[engine]?.launch) {
   process.exit(2);
 }
 // WebKit reports the requests and CSS preloads a reload cuts off as errors of the page being left;
-// the walk reloads often, and a page that is gone shows nothing.
-const UNLOAD = engine === "webkit" ? /due to access control checks|^Unable to preload CSS/ : /(?!)/;
+// the walk reloads often, and a page that is gone shows nothing. It also reports Sephiro's
+// ChatInput autosize (WebKit has no field-sizing) as a ResizeObserver loop now and then: the
+// rest is delivered on the next frame, so it is not a failure.
+const UNLOAD = engine === "webkit" ? /due to access control checks|^Unable to preload CSS|^ResizeObserver loop completed/ : /(?!)/;
 const browser = await engines[engine].launch(engine === "chromium" && process.env.DEMO_CHROME ? { executablePath: process.env.DEMO_CHROME } : {});
 const base = url.replace(/#.*/, "").replace(/\/?$/, "/");
 const failures = [];
@@ -55,6 +57,12 @@ const weights = new Map();
 
 async function measure(page, name) {
   await page.waitForTimeout(400);
+  // An entrance still scaling a dialog in measures it short (31.36px at scale .98) on a slow
+  // runner: wait for every finite animation to end, 2s at most.
+  await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))),
+    new Promise((r) => setTimeout(r, 2000)),
+  ]));
   const bad = await page.evaluate(([sel, allow, h, bsel]) => {
     const out = [];
     let n = 0;
