@@ -27,6 +27,9 @@
 - Sheet radius: `--sheet-r` is `--radius-lg`; in the desktop window it is the window's radius less
   the gap (`--win-r`, 16px unless `__SMITHY_SHELL__.radius` says otherwise), so the corners are
   concentric.
+- Glass windows (`glass.css`): the bench material is `.app`'s own background, so the sidebar, the
+  side panel and the status bar share it and the sheet stays solid; the current row there is
+  `--t-sel` at 8% to keep its words at 4.5:1.
 - Status bar (`components/shellbar.tsx`, `lib/shellbar.ts`): limits come from the `session_limits`
   events already in the store (the most recently active session that reported each window; a
   window past its reset is dropped), spend from `GET /v1/usage/budget`. No number is ever a
