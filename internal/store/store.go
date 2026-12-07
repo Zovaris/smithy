@@ -27,7 +27,8 @@ type Event struct {
 
 // Store is an open database.
 type Store struct {
-	db *sql.DB
+	db   *sql.DB
+	path string
 }
 
 // migrations run in order, once each; append new ones, never edit a shipped one.
@@ -132,7 +133,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: db}
+	s := &Store{db: db, path: path}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err

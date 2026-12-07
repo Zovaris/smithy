@@ -60,6 +60,8 @@ Maintenance
   cleanup       remove a finished task's worktree and local branch, or old
                 builds, images and worktrees
   skills        find installed skills (smithy skills --list)
+  storage       what smithy keeps on disk, its clean actions and project
+                worktrees
   uninstall     remove smithy: binaries, the skills it installed, daemon,
                 images, PATH line (lists first)
   update        update the binary and the skills to the latest release
