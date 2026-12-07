@@ -1,8 +1,6 @@
-// `smithy stats` for the web, drawn with Sephiro's text-glyph charts: the TUI's look.
-import { GlyphBars, GlyphSparkline } from "@zovaris/sephiro/glyph-chart";
-import "@zovaris/sephiro/css/glyph-chart.css";
+// `smithy stats` for the web, drawn as dot charts and ledger rows.
 import "./charts.css";
-import { Area } from "./area";
+import { Dots, Meter } from "./ledger";
 import { useEffect, useState } from "preact/hooks";
 import { loadSettings } from "../lib/actions";
 import { capOf, count, type Stats, usd } from "../lib/stats";
@@ -16,28 +14,36 @@ export function useCap(): number | null {
 
 export const capText = (cap: number | null) => (cap == null ? "" : " · auto cap " + usd(cap) + "/day");
 
-export { glyphSparkline as spark } from "@zovaris/sephiro/glyph-chart";
+// Share is a top-N list as ledger rows: the label, a dot meter against the largest, the value.
+function Share({ title, items, fmt, empty }: { title: string; items: { id: string; label: string; value: number }[]; fmt: (n: number) => string; empty: string }) {
+  const max = Math.max(0, ...items.map((i) => i.value));
+  return (
+    <section class="lg-sec" aria-label={title}>
+      <h3 class="lg-h">{title}</h3>
+      {items.length ? items.map((i) => (
+        <div class="lg-kv" key={i.id}><span class="gc-l">{i.label}</span><span><Meter v={max ? i.value / max : 0} n={24} /><span class="lg-mono">{fmt(i.value)}</span></span></div>
+      )) : <p class="gc-empty">{empty}</p>}
+    </section>
+  );
+}
 
-// StatsCharts is runs per hour (an area, failed runs in red), tok/s, cost and tokens.
+// StatsCharts is runs per hour and tok/s by run as dot charts (failed runs in red), then cost and
+// tokens by session as ledger rows with dot meters.
 export function StatsCharts({ s }: { s: Stats }) {
   const cap = useCap();
+  const runs = s.hourly.reduce((a, b) => a + b, 0);
   return (
-    <div class="charts">
-      <div class="gc">
-        <Area title={`Runs per hour · ${s.hourly.reduce((a, b) => a + b, 0)} in 24 h`} values={s.hourly} errors={s.failed} unit=" this hour" empty="No runs yet." />
-      </div>
-      <figure class="gc">
-        <figcaption>tok/s by run</figcaption>
-        <GlyphSparkline label="tok/s by run" values={s.tpsSeries} valueText={s.tps == null ? "?" : s.tps.toFixed(0) + " avg"} empty="No finished runs yet." />
-      </figure>
-      <figure class="gc">
-        <figcaption>Cost · {usd(s.cost)}{capText(cap)}</figcaption>
-        <GlyphBars label="Cost by session" items={s.costBy} width={16} formatValue={(n) => usd(n)} empty="No cost reported yet." />
-      </figure>
-      <figure class="gc">
-        <figcaption>Tokens · {count(s.input)} in · {count(s.output)} out</figcaption>
-        <GlyphBars label="Tokens by session" items={s.tokensBy} width={16} formatValue={count} empty="No tokens yet." />
-      </figure>
+    <div class="lg-cols charts">
+      <section class="lg-sec" aria-label="Runs per hour">
+        <h3 class="lg-h">Runs per hour<span class="sp" /><span class="n">{runs} in 24 h{s.failed.some((f) => f > 0) ? ` · ${s.failed.reduce((a, b) => a + b, 0)} failed` : ""}</span></h3>
+        {runs ? <div class="gc-dots"><Dots values={s.hourly} bad={s.failed} rows={6} label={`Runs per hour: ${runs} in 24 hours`} /><div class="lg-axis"><span>24 h ago</span><span>12 h</span><span>now</span></div></div> : <p class="gc-empty">No runs yet.</p>}
+      </section>
+      <section class="lg-sec" aria-label="tok/s by run">
+        <h3 class="lg-h">tok/s by run<span class="sp" /><span class="n">{s.tps == null ? "" : s.tps.toFixed(0) + " avg"}</span></h3>
+        {s.tpsSeries.length ? <div class="gc-dots"><Dots values={s.tpsSeries} rows={6} label={`tok/s of the last ${s.tpsSeries.length} runs`} /></div> : <p class="gc-empty">No finished runs yet.</p>}
+      </section>
+      <Share title={`Cost · ${usd(s.cost)}${capText(cap)}`} items={s.costBy} fmt={usd} empty="No cost reported yet." />
+      <Share title={`Tokens · ${count(s.input)} in · ${count(s.output)} out`} items={s.tokensBy} fmt={count} empty="No tokens yet." />
     </div>
   );
 }

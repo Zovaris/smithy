@@ -1,3 +1,4 @@
-.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
-.gc { margin: 0; border: 1px solid var(--t-line); background: var(--t-card); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; border-radius: var(--radius-lg); }
-.gc figcaption { font-size: 12px; font-weight: 500; color: var(--t-text-3); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 40px; align-items: start; }
+.gc-dots { width: fit-content; max-width: 100%; margin-top: 12px; }
+.gc-empty { margin: 0; padding: 8px 0; font-size: 12px; color: var(--t-text-2); }
+.gc-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

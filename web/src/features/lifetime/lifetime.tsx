@@ -6,12 +6,11 @@ import { MetricTable } from "@zovaris/sephiro/metric-table";
 import { Notice } from "@zovaris/sephiro/notice";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { LifetimeSk } from "../../components/pagehead";
-import { Stat } from "@zovaris/sephiro/stat";
+import "../../components/ledger.css";
 import "@zovaris/sephiro/css/activity-heatmap.css";
 import "@zovaris/sephiro/css/metric-table.css";
 import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/section-header.css";
-import "@zovaris/sephiro/css/stat.css";
 import "./lifetime.css";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { columns, type Day, kilo, type Life, loadLife, tiles, total, weekRows, weeksFor } from "./model";
@@ -68,12 +67,12 @@ export default function Lifetime() {
   if (!life) return <LifetimeSk />;
   return (
     <div class="lifetime">
-      <div class="life-stats">
-        {tiles(life).map((t) => <Stat className="card" label={t.label} value={t.value} hint={t.hint} />)}
-      </div>
+      <dl class="lg-kpis life-stats">
+        {tiles(life).map((t) => <div class="lg-kpi"><dt>{t.label}</dt><dd class="v">{t.value}</dd>{t.hint && <dd class="d">{t.hint}</dd>}</div>)}
+      </dl>
       <div>
       <SectionHeader as="h3" title="Activity" actions={<span class="t3 small">{life.days_used} active days since {life.first ?? "today"}</span>} />
-      <div class="card life-heat" ref={box}>
+      <div class="life-heat" ref={box}>
         <Heat series={life.series} weeks={weeks} />
         <p class="t3 small">Each level is a quarter of your active days, by tokens.</p>
       </div>

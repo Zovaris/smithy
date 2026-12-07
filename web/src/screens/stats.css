@@ -1,30 +1,32 @@
-.fg-meaning { margin: 12px 0 8px; font-size: 13px; }
 .fg .tone-ok { color: var(--t-ok-text); }
 .fg .tone-warn { color: var(--t-wait-text); }
 .fg .tone-err { color: var(--t-fail-text); }
-.fg .tone-accent { color: var(--t-ember); }
-.fg .tone-muted { color: var(--t-text-3); }
-.fg-head { color: var(--t-text-2); font-weight: 500; }
+.fg .tone-accent { color: var(--t-ember-ink); }
+.fg .tone-muted { color: var(--t-text-2); }
 .fg .fg-open { padding: 0 6px; margin-left: -6px; font-size: inherit; }
 .fg-detail { display: grid; gap: 4px; margin: 0; font-size: 13px; }
 .fg-detail div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
-.fg-detail dt { color: var(--t-text-3); }
+.fg-detail dt { color: var(--t-text-2); }
 .fg-detail dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+/* Stats is one sheet of ledgers: the counts in a hairline row flush with the head, the launches as
+   a dot chart, then flat sections (a label over a hairline, then rows). Tables lose their frame:
+   a 12px header over a hairline, 32px rows split by hairlines. */
+.page.fg { gap: 8px; }
+.fg .lg-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
+@media (min-width: 720px) { .fg .lg-kpis { margin: -20px -24px 0; } .fg .lg-kpi:first-child { padding-left: 24px; } }
+.fg-chart { margin-top: 12px; }
 .fg-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.fg-parts.lg-cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 40px; }
 .fg-part { min-width: 0; }
-.fg-parts.kv { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); align-items: start; }
-.fg-title { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 500; }
-.fg-title .t3 { font-size: 12px; font-weight: 400; }
+.fg-part > .lg-h { margin-bottom: 0; }
+.fg-st { display: inline-flex; align-items: center; gap: 6px; }
+.fg .sph-table { border: 0; border-radius: 0; background: none; }
+.fg .sph-table th { height: var(--control-h); padding-block: 0; background: none; font-size: 12px; font-weight: 500; color: var(--t-text-2); text-transform: none; letter-spacing: 0; border-bottom: 1px solid var(--t-line); }
+.fg .sph-table th::first-letter { text-transform: uppercase; }
+.fg .sph-table td { height: var(--control-h); padding-block: 0; border-bottom: 1px solid var(--t-line); }
+.fg .sph-table :is(th, td):first-child { padding-left: 0; }
 .fg .sph-table td, .fg .sph-table th { white-space: nowrap; }
 .fg .sph-table td:nth-child(2) { white-space: normal; min-width: 16ch; }
-.fg-kv .sph-table thead { display: none; }
-.fg-kv .sph-table td:first-child { width: 30%; color: var(--t-text-2); }
-/* Flat sections: each view part is a title over its rows on the page, no frame. */
-.fg .card { border: 0; background: none; border-radius: 0; }
-/* Metrics: one row of big numbers, each with its change against the period before. */
-.fg-metrics dd.fg-prev { margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--t-text-3); }
-.fg-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin: 0 0 20px; border-top: 1px solid var(--t-line); border-bottom: 1px solid var(--t-line); }
-.fg-metrics div { padding: 12px 16px; border-left: 1px solid var(--t-line); }
-.fg-metrics div:first-child { border-left: 0; padding-left: 0; }
-.fg-metrics dt { font-size: 12px; color: var(--t-text-3); }
-.fg-metrics dd { margin: 4px 0 0; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fg .sph-table-wrap { border: 0; border-radius: 0; background: none; }
+.fg .sph-table { font-size: 13px; }
+.fg .sph-table td:first-child { font: 12px var(--sph-font-mono); }
