@@ -3,8 +3,10 @@
 // ones too) has the same font weight: no button is bold. Runs against a live daemon (tests/web/run.sh
 // starts `smithy daemon --demo` with a project and sessions) and exits 1 on any other height.
 // Waits on selectors, never networkidle: the event stream keeps the network busy.
+// SIZES_BROWSER=webkit (or firefox) runs it in that engine instead of chromium; an uncaught page
+// error fails the check in any engine.
 // Usage: node scripts/sizes.mjs <url-with-#token> [screenshot-dir]
-import { chromium } from "playwright";
+import * as engines from "playwright";
 
 const [url, shots] = process.argv.slice(2);
 if (!url) {
@@ -30,9 +32,19 @@ const ALLOW = [
   ".sph-heatmap__cell",
   // The compact rail's More tile: 40px like the rail's page links beside it, icon over label.
   ".compact .more-pop .sph-popover__trigger",
+  // Settings > Appearance's theme tiles: a preview of each theme over its name, picked as a card.
+  ".tiles .tile",
 ];
 
-const browser = await chromium.launch(process.env.DEMO_CHROME ? { executablePath: process.env.DEMO_CHROME } : {});
+const engine = process.env.SIZES_BROWSER || "chromium";
+if (!engines[engine]?.launch) {
+  console.error(`SIZES_BROWSER: no Playwright engine ${engine}`);
+  process.exit(2);
+}
+// WebKit reports the requests and CSS preloads a reload cuts off as errors of the page being left;
+// the walk reloads often, and a page that is gone shows nothing.
+const UNLOAD = engine === "webkit" ? /due to access control checks|^Unable to preload CSS/ : /(?!)/;
+const browser = await engines[engine].launch(engine === "chromium" && process.env.DEMO_CHROME ? { executablePath: process.env.DEMO_CHROME } : {});
 const base = url.replace(/#.*/, "").replace(/\/?$/, "/");
 const failures = [];
 const sections = [];
@@ -86,6 +98,10 @@ async function measure(page, name) {
 try {
   for (const [w, hgt] of [[1440, 900], [1024, 640], [390, 844]]) {
     const page = await browser.newPage({ viewport: { width: w, height: hgt }, colorScheme: "dark" });
+    // Playwright's WebKit has no push service: pushManager.getSubscription() freezes the page
+    // (Settings > Notifications), so the walk sees the "no Web Push here" state instead.
+    if (engine === "webkit") await page.addInitScript(() => delete globalThis.PushManager);
+    page.on("pageerror", (e) => UNLOAD.test(e.message) || failures.push(`${engine}@${w} ${new URL(page.url()).hash}: page error: ${e.message}`));
     const goto = async (hash, wait = "main") => {
       await page.goto(base + hash, { waitUntil: "domcontentloaded" });
       await page.locator(wait).first().waitFor({ timeout: 20000 }).catch(() => failures.push(`${hash}@${w}: never showed ${wait}`));
@@ -179,12 +195,11 @@ try {
     await measure(page, `automation-drawer@${w}`);
 
     if (!sections.length) {
+      // The section links in Settings' side list (the app sidebar's place on a wide window).
       await goto("#/settings", ".set-page");
-      const tabs = page.locator('.set-tabs [role="tab"]');
-      for (let i = 0; i < (await tabs.count()); i++) {
-        await tabs.nth(i).click();
-        sections.push(new URL(page.url()).hash.split("/").pop());
-      }
+      await page.locator(".set-nav a").first().waitFor({ timeout: 10000 }).catch(() => {});
+      sections.push(...(await page.locator('.set-nav a[href^="#/settings/"]').evaluateAll((as) => as.map((a) => a.getAttribute("href").split("/").pop()))));
+      if (!sections.length) failures.push(`settings@${w}: no section links in .set-nav`);
     }
     for (const s of sections) {
       await goto("#/settings/" + s, ".set-body");

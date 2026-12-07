@@ -187,6 +187,14 @@ jobs:
         run: |
           (cd web && npx playwright install --with-deps chromium)
           bash tests/web/run.sh
+      - name: The same walk in WebKit (Safari's engine); a page error fails it
+        if: steps.changes.outputs.web == 'true'
+        env:
+          SMITHY_REQUIRE_SIZES: "1"
+          SIZES_BROWSER: webkit
+        run: |
+          (cd web && npx playwright install --with-deps webkit)
+          bash tests/web/run.sh
   build:
     # every release target in one job; the Go build cache is shared across targets
     if: github.event_name == 'push' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
