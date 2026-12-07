@@ -68,19 +68,24 @@ func (m chatView) loadStorage() tea.Cmd {
 		return nil
 	}
 	days := m.storage.days
-	return func() tea.Msg {
+	// The usage shows at once; the worktrees (git and gh per worktree) follow when they are read.
+	return tea.Batch(func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
 		r, err := sa.Storage(ctx, days)
 		if err != nil {
 			return storageMsg{err: err}
 		}
+		return storageMsg{rep: &r}
+	}, func() tea.Msg {
+		ctx, cancel := daemonCtx()
+		defer cancel()
 		w, err := sa.StorageWorktrees(ctx)
 		if err != nil {
-			return storageMsg{rep: &r, err: err}
+			return storageMsg{err: err}
 		}
-		return storageMsg{rep: &r, wts: &w}
-	}
+		return storageMsg{wts: &w}
+	})
 }
 
 func (m chatView) openStorage() (chatView, tea.Cmd) {
@@ -315,6 +320,9 @@ func (m chatView) storageBox(screen []string, w, h int) []string {
 			}
 			items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: p.Label, hint: hint, key: text.Bytes(p.Bytes), static: p.Clean == ""})
 		}
+	}
+	if m.storage.wts == nil && m.storage.rep != nil {
+		items = append(items, boxItem{group: "Worktrees"}, boxItem{label: "Listing the worktrees…", static: true})
 	}
 	if wt := m.storage.wts; wt != nil {
 		auto := "auto-remove off"
