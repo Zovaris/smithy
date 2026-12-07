@@ -13,6 +13,7 @@ import { effortLevels, effortMax, effortOptions } from "../../lib/parity";
 import { AUTOMATIONS, go } from "../../lib/router";
 import type { Dec, Sess } from "../../lib/store";
 import { current, saveAccent, THEMES, toggleTheme, type ThemeName } from "../../lib/theme";
+import { fails } from "../../lib/notify";
 
 type Ctx = {
   s?: Sess; pend: Dec[]; log: string[]; detail: Detail;
@@ -85,7 +86,7 @@ export function run(a: string, arg: string, ctx: Ctx): void {
     arg = a.slice(6);
     a = "theme";
   }
-  if (a === "stop" && s) stopSession(s.id).catch(() => {});
+  if (a === "stop" && s) stopSession(s.id).catch(fails("Could not stop the session"));
   else if (a === "effort") effort(arg, ctx);
   else if (a === "goal") goal(arg, ctx);
   else if (a === "btw") {
