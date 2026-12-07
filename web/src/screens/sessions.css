@@ -3,3 +3,16 @@
 @media (min-width: 720px) { .sess-filters { grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(8rem, 1fr)); } }
 .sess-row .title { flex: 0 1 auto; }
 .pager { display: flex; align-items: center; gap: 8px; }
+/* The age and the meta never wrap: the meta gives way first, with an ellipsis. */
+.sess-list { container-type: inline-size; }
+.sess-row .meta { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sess-row .age { flex: none; min-width: 3ch; text-align: right; white-space: nowrap; }
+/* In a narrow column a row is two lines at a fixed 52px: status and title, then project, agent and age. */
+@container (max-width: 640px) {
+  .sess-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "st title title" ". meta age"; align-content: center; gap: 2px 10px; height: 52px; }
+  .sess-row > :first-child { grid-area: st; }
+  .sess-row .title { grid-area: title; }
+  .sess-row .sp { display: none; }
+  .sess-row .meta { grid-area: meta; max-width: none; }
+  .sess-row .age { grid-area: age; }
+}

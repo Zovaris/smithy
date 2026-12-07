@@ -20,3 +20,14 @@ export type Pages = { cursors: string[]; at: number };
 export const firstPage = (): Pages => ({ cursors: [""], at: 0 });
 export const nextPage = (p: Pages, next: string): Pages => ({ cursors: [...p.cursors.slice(0, p.at + 1), next], at: p.at + 1 });
 export const prevPage = (p: Pages): Pages => ({ ...p, at: Math.max(0, p.at - 1) });
+
+// ageShort is "now", "6m", "2h" or "3d": a session row's age in a few characters, so it never wraps.
+export function ageShort(iso: string, now = Date.now()): string {
+  const t = Date.parse(iso);
+  if (isNaN(t)) return "";
+  const s = Math.max(0, Math.round((now - t) / 1000));
+  return s < 45 ? "now" : s < 3600 ? Math.round(s / 60) + "m" : s < 86400 ? Math.round(s / 3600) + "h" : Math.round(s / 86400) + "d";
+}
+
+// runWord is a background run's state in words for the Sessions page ("waiting" is you).
+export const runWord = (state: string) => (state === "waiting" ? "waiting on you" : state);
