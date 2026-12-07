@@ -130,7 +130,7 @@ function PlanPage({ repo, plan }: { repo: string; plan: string }) {
         <LogTable label="Tasks" noun="task" empty="No task files in this plan." cols={["#", "status", "PR", "task"]} rows={rows.map((r) => ({
           key: r.id,
           level: statusOf(r.t).tone === "err" ? "err" : r.t.blocked ? "warn" : "",
-          cells: [r.t.nn, <Status t={r.t} />, <PR t={r.t} />, <a href={fileHref(repo, plan, fileOf(r.t))}>{r.t.title || fileOf(r.t)}</a>],
+          cells: [r.t.nn, <Status t={r.t} />, <PR t={r.t} />, <a class="pl-task" href={fileHref(repo, plan, fileOf(r.t))}>{r.t.title || fileOf(r.t)}</a>],
           detail: r.t.blockers.length ? "blocked by " + r.t.blockers.join(", ") + "\n" + fileOf(r.t) : undefined,
         }))} />
       </section>

@@ -26,7 +26,7 @@ export function LogTable({ cols, rows, label, noun = "item", empty = "Nothing he
         return (
           <>
             <div class={"lt-r" + (r.level ? " " + r.level : "") + (r.detail != null ? " can" : "")} role="row" key={r.key}
-              onClick={r.detail != null ? () => flip(r.key) : undefined}>
+              onClick={r.detail != null ? (e) => !(e.target as HTMLElement).closest("a, button") && flip(r.key) : undefined}>
               {any && (
                 <span role="cell">{r.detail != null && (
                   <button type="button" class="lt-ch" aria-expanded={on} aria-label={(on ? "Close " : "Open ") + "details"} onClick={(e) => (e.stopPropagation(), flip(r.key))}><I n="chev" sm /></button>
