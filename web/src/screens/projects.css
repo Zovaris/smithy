@@ -1,23 +1,33 @@
-/* Projects: one 44px row per project on a hairline grid; every row shares the same columns (name,
-   folder, sessions, last used, kind, pinned) so the meta lines up. Repos sit under their project on
-   a tree guide. The row's actions stay visible at low emphasis and come up on hover or focus. */
-.pj-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--t-line); border-bottom: 1px solid var(--t-line); }
-.pj-row { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; padding-right: 4px; border-top: 1px solid var(--t-line); }
-.pj-row:first-child { border-top: 0; }
-.pj-row:hover { background: color-mix(in srgb, var(--t-text) 4%, transparent); }
-.pj-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr) 84px 72px 64px 48px; align-items: center; column-gap: 16px; height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.pj-main > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pj-name { font-weight: 500; }
-.pj-dir { font: 12px var(--sph-font-mono); color: var(--t-text-3); }
+/* Projects: one two-line ledger row per project (name over folder) on hairlines, every row sharing
+   the label row's columns: branch, open sessions by state, a 14-day dot strip, spend and last use.
+   Repos sit under their project on a tree guide. Actions come up on hover or focus. */
+.pj-wrap { --pj-cols: minmax(0, 1fr) 180px 236px 96px 64px 52px; }
+.pj-wrap.nobranch { --pj-cols: minmax(0, 1fr) 236px 96px 64px 52px; }
+.nobranch .pj-br { display: none; }
+.pj-wrap { margin-inline: -8px; }
+.pj-head { display: grid; grid-template-columns: var(--pj-cols); column-gap: 16px; padding: 0 76px 0 8px; border-bottom: 0; }
+.pj-head .num, .pj-main .num { text-align: right; }
+.pj-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pj-row { position: relative; display: flex; align-items: center; gap: 0; min-height: 52px; padding-right: 0; border-radius: var(--radius); }
+.pj-row + .pj-row::before { content: ""; position: absolute; left: 8px; right: 8px; top: 0; border-top: 1px solid var(--t-line); }
+.pj-row:hover, .pj-row[aria-current] { background: var(--t-hover); }
+.pj-row:hover::before, .pj-row:hover + .pj-row::before, .pj-row[aria-current]::before, .pj-row[aria-current] + .pj-row::before { border-color: transparent; }
+.pj-main { flex: 1; min-width: 0; display: grid; grid-template-columns: var(--pj-cols); align-items: center; column-gap: 16px; min-height: 52px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.pj-main > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-id { display: flex; flex-direction: column; gap: 1px; }
+.pj-name { display: flex; align-items: center; gap: 8px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.pj-dir { font: 12px var(--sph-font-mono); color: var(--t-text-2); overflow: hidden; text-overflow: ellipsis; }
 .pj-col { font-size: 12px; color: var(--t-text-2); font-variant-numeric: tabular-nums; }
-.pj-cur { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--t-text-3); }
-.pj-nested { border-top: 0; }
-.pj-nested .pj-main { grid-template-columns: minmax(100px, 200px) minmax(0, 1fr) 84px 72px 64px 48px; padding-left: 28px; }
+.pj-col.num { font-family: var(--sph-font-mono); }
+.pj-ss { display: flex; gap: 10px; align-items: center; }
+.pj-s { display: inline-flex; gap: 5px; align-items: center; }
+.pj-cur { font-weight: 400; }
+.pj-nested .pj-main { padding-left: 28px; }
 .pj-nested .pj-name { font-weight: 400; color: var(--t-text-2); }
-.pj-nested::before { content: ""; position: absolute; left: 12px; top: 0; bottom: 50%; width: 8px; border-left: 1px solid var(--t-line-strong); border-bottom: 1px solid var(--t-line-strong); }
-.pj-nested + .pj-nested::after { content: ""; position: absolute; left: 12px; top: -22px; height: 22px; border-left: 1px solid var(--t-line-strong); }
-.pj-acts { display: flex; align-items: center; gap: 4px; width: 68px; justify-content: flex-end; }
-.pj-acts .sph-icon-button { color: var(--t-text-3); }
-.pj-row:hover .pj-acts .sph-icon-button, .pj-row:focus-within .pj-acts .sph-icon-button { color: var(--t-text-2); }
+.pj-nested::after { content: ""; position: absolute; left: 12px; top: 0; bottom: 50%; width: 8px; border-left: 1px solid var(--t-line-strong); border-bottom: 1px solid var(--t-line-strong); }
+.pj-acts { display: flex; align-items: center; gap: 4px; width: 68px; justify-content: flex-end; padding-right: 4px; }
+.pj-acts .sph-icon-button { color: var(--t-text-2); opacity: 0; }
+.pj-row:hover .pj-acts .sph-icon-button, .pj-row:focus-within .pj-acts .sph-icon-button { opacity: 1; }
+@media (hover: none) { .pj-acts .sph-icon-button { opacity: 1; } }
 .pj-acts.on { width: auto; }
-@media (max-width: 719px) { .pj-main { grid-template-columns: minmax(0, 1fr) auto; } .pj-dir, .pj-col:nth-of-type(n+4) { display: none; } }
+@media (max-width: 719px) { .pj-head { display: none; } .pj-main { grid-template-columns: minmax(0, 1fr) auto; } .pj-main > .pj-col:not(.pj-ss) { display: none; } }

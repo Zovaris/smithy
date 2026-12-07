@@ -18,7 +18,8 @@ describe("flat design", () => {
     const css = ["./screens/projects.css", "./components/sessionside.css", "./app.css"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
     const bad = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /border-(top|bottom):\s*1px/.test(m[2]) && /border-radius:\s*var/.test(m[2])).map((m) => m[1].trim());
     expect(bad).toEqual([]);
-    expect(css).not.toMatch(/\.(pj-row|row2)[^{]*\{[^}]*border-radius:\s*var/);
+    expect(css).not.toMatch(/\.row2[^{]*\{[^}]*border-radius:\s*var/);
+    expect(css).toMatch(/\.pj-row \+ \.pj-row::before \{[^}]*left: 8px; right: 8px;[^}]*border-top: 1px solid/);
   });
   it("never lets a header or toolbar label be selected", () => {
     const r = /:is\(([^)]*)\)[^{]*\{ -webkit-user-select: none; user-select: none; \}/.exec(app)?.[1] ?? "";
