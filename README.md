@@ -211,7 +211,7 @@ Every key and command: [docs/harness-guide.md](docs/harness-guide.md).
 - [Workflows and cron](docs/workflows.md)
 - [For AI agents](docs/agents.md)
 - [API backend and benchmark](docs/api-backend.md)
-- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md) ([older](changelogs/archive.md)) · [Contributing](CONTRIBUTING.md)
 
 GitHub is the only forge today; GitLab and Bitbucket come later.
 
