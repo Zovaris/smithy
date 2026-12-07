@@ -517,7 +517,9 @@ fn home_art(app: AppHandle, n: u8) -> Result<tauri::ipc::Response, String> {
         .path()
         .resolve(format!("art/{n}.jpg"), tauri::path::BaseDirectory::Resource)
         .map_err(|e| e.to_string())?;
-    std::fs::read(path).map(tauri::ipc::Response::new).map_err(|e| e.to_string())
+    std::fs::read(path)
+        .map(tauri::ipc::Response::new)
+        .map_err(|e| e.to_string())
 }
 
 pub fn run() {
