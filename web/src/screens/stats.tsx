@@ -121,7 +121,7 @@ function ViewTable({ view, onOpen }: { view: StatsView; onOpen: (r: StatsRow) =>
 function Activity({ view }: { view: StatsView }) {
   const rows = view.rows.filter((r) => !r.head);
   return (
-    <LogTable label="Activity" noun="event" cols={view.cols} rows={rows.map((r, i) => ({
+    <LogTable label="Activity" noun="event" cols={view.cols} grow={view.cols.indexOf("what")} rows={rows.map((r, i) => ({
       key: String(i),
       level: r.tone === "err" ? "err" : r.tone === "warn" ? "warn" : "",
       cells: r.cells.map((c) => (c === "-" ? "" : c)),
