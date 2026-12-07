@@ -47,6 +47,7 @@ const HINTS: Record<string, string> = {
   stats: "the forge: agents, decisions, activity",
   usage: "tokens and cost",
   context: "context window and what fills it",
+  handoff: "handoff file, or migrate to an agent",
   files: "session folder, read-only",
   pr: "branch and PR, read-only",
   commits: "git history, read-only",

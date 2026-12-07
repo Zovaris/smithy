@@ -39,6 +39,7 @@ var slashCommands = []slashCommand{
 	{"tasks", "", "background tasks (ctrl+t): output, stop; !&cmd starts one, a long !cmd moves there"},
 	{"queue", "", "reorder, edit or remove this session’s queued messages"},
 	{"compact", "", "compact the open session's context"},
+	{"handoff", "[to <agent>] [path]", "a subagent writes the open session's handoff file (.smithy/handoffs/); to <agent> starts a session there from it"},
 	{"context", "", "current prompt use, context window and token breakdown"},
 	{"files", "[path:line]", "the open session's folder, read-only: tree, tabs, ctrl+p jump, ctrl+f search, marks and diffs"},
 	{"pr", "[number]", "the branch and its PR, or any PR of the repo (p picks one), read-only: diffs, review threads, commits and checks"},
@@ -81,6 +82,7 @@ var slashCommands = []slashCommand{
 // the web's lib/args.ts keeps the same words.
 var argHints = map[string]string{
 	"btw":      "ask a side question…",
+	"handoff":  "to agent, or a path",
 	"goal":     "what done looks like, or clear",
 	"model":    "model name",
 	"effort":   "level, or off",

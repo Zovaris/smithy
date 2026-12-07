@@ -563,6 +563,15 @@ func (c *Client) Btw(ctx context.Context, id, question string, thread []BtwTurn)
 	return a, err
 }
 
+// Handoff is POST /v1/sessions/{id}/handoff: write the session's handoff file (to path, else
+// .smithy/handoffs/) and, with to (<harness>[:<model>] or api:<provider>/<model>), start a session
+// there from it.
+func (c *Client) Handoff(ctx context.Context, id, to, path string) (Handoff, error) {
+	var h Handoff
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/handoff", map[string]string{"to": to, "path": path}, &h)
+	return h, err
+}
+
 // SetSessionModel is PUT /v1/sessions/{id}/model: the model and effort its next turns run with.
 func (c *Client) SetSessionModel(ctx context.Context, id, model, effort string) (Session, error) {
 	var s Session

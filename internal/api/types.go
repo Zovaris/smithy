@@ -484,6 +484,17 @@ type BtwAnswer struct {
 	CostUSD  *float64 `json:"cost_usd,omitempty"`
 }
 
+// Handoff is POST /v1/sessions/{id}/handoff: the Markdown file a subagent wrote from the session
+// for another session, agent or harness to continue it, and, when it migrated, the session started
+// on Agent and Model with the file as its first message.
+type Handoff struct {
+	Session  string `json:"session"`
+	Path     string `json:"path"`
+	Agent    string `json:"agent,omitempty"`
+	Model    string `json:"model,omitempty"`
+	Migrated string `json:"migrated,omitempty"`
+}
+
 // TaskRunReq is the task_run tool's request: a shell command or a workflow name, run in the
 // background in cwd (default: the session's folder) for at most timeout seconds; digest says
 // what of the output the result message keeps.
