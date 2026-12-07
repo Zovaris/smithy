@@ -1,11 +1,11 @@
 /* The side panel as tabs (Changes, Timeline, Context) in a 44px head, then flat ledgers: a 12px
    label over a hairline, 32px rows, mono only for paths and numbers. */
 .app > .rail:not(.sheet):has(> .stabs) { gap: 0; padding-top: 0; }
-.stabs { display: flex; gap: 2px; flex: none; height: var(--head-h); margin: 0 -10px; position: sticky; top: 0; z-index: 1; background: inherit; }
-.stabs [role="tab"] { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0 10px; font-size: 13px; color: var(--t-text-2); }
+.stabs { display: flex; align-items: center; gap: 2px; flex: none; height: var(--head-h); margin: 0 -10px; position: sticky; top: 0; z-index: 1; background: inherit; }
+.stabs [role="tab"] { position: relative; display: inline-flex; align-items: center; gap: 6px; height: var(--control-h); padding: 0 10px; font-size: 13px; color: var(--t-text-2); }
 .stabs [role="tab"]:hover { color: var(--t-text); }
-.stabs [role="tab"][aria-selected="true"] { color: var(--t-text); font-weight: 500; }
-.stabs [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 8px; height: 2px; background: var(--t-text); }
+.stabs [role="tab"][aria-selected="true"] { color: var(--t-text); }
+.stabs [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; background: var(--t-text); }
 .stabs .n { font: 400 12px var(--sph-font-mono); color: var(--t-text-2); }
 .rail.sheet .stabs { margin: 0 0 4px; }
 .stab-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
