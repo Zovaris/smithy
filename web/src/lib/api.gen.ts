@@ -431,6 +431,7 @@ export type StatsRow = {
   head?: boolean;
   url?: string;
   detail?: unknown[][];
+  prev?: string;
 };
 
 export type StatsView = {
