@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addText, ask, drop, push, settle, thread, type Item } from "./btw";
+import { addText, ask, inSession, drop, push, settle, thread, type Item } from "./btw";
 import type { BtwAnswer } from "../../lib/api.gen";
 
 const ans = (id: string, answer: string): BtwAnswer => ({ id, session: "s-1", question: "what now?", answer, model: "haiku" });
@@ -17,6 +17,12 @@ function topic() {
 }
 
 describe("btw", () => {
+  it("shows only on the session it was asked in", () => {
+    expect(inSession("#/s/s-1", "s-1")).toBe(true);
+    expect(inSession("#/s/s-2", "s-1")).toBe(false);
+    for (const h of ["#/board", "#/plans", "#/sessions", "#/s/nope"]) expect(inSession(h, "s-1")).toBe(false);
+  });
+
   it("takes the answer from the live topic, ignoring other questions", async () => {
     const t = topic();
     const bodies: unknown[] = [];

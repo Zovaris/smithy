@@ -67,8 +67,8 @@ describe("usage page", () => {
 });
 
 describe("/btw pane", () => {
-  it("hides the side panel where the pane and the rail cannot both fit", () => {
-    expect(src("./features/chat/btw.css")).toMatch(/max-width: 1599px[^}]*html\.btw-on \.rail \{ display: none; \}/s);
+  it("takes the side panel's column instead of adding a third one", () => {
+    expect(src("./features/chat/btw.css")).toMatch(/min-width: 1280px[^}]*html\.btw-on \.app\.with-rail \{ margin-right: 0; \}[^}]*html\.btw-on \.app\.with-rail > \.rail:not\(\.sheet\) \{ visibility: hidden/s);
   });
   it("offers no Add to session for a failed answer", () => {
     expect(src("./features/chat/btw.tsx")).toContain("{!it.err && <Button");
