@@ -555,6 +555,14 @@ func (c *Client) CompactSession(ctx context.Context, id string) error {
 	return c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/compact", nil, nil)
 }
 
+// ForkSession is POST /v1/sessions/{id}/fork: a new session with the conversation up to message
+// at (its event seq; 0 for the last), linked to its parent.
+func (c *Client) ForkSession(ctx context.Context, id string, at int64) (Session, error) {
+	var s Session
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/fork", map[string]int64{"at": at}, &s)
+	return s, err
+}
+
 // Btw is POST /v1/sessions/{id}/btw waiting for the answer: a side question about the session,
 // after the side thread's earlier turns, that never enters its transcript or context.
 func (c *Client) Btw(ctx context.Context, id, question string, thread []BtwTurn) (BtwAnswer, error) {

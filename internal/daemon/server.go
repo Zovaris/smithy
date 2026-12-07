@@ -371,6 +371,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/sessions/{id}", sv.getSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/messages", sv.sendSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/stop", sv.stopSession)
+	mux.HandleFunc("POST /v1/sessions/{id}/fork", sv.forkSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/compact", sv.compactSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/btw", sv.btw)
 	mux.HandleFunc("GET /v1/sessions/{id}/context", sv.getSessionContext)
