@@ -102,9 +102,11 @@ describe("view transitions", () => {
     expect(app).toMatch(/::view-transition-new\(main\) \{ animation: var\(--sph-motion-fast\) var\(--sph-ease-emphasis\) both fade; \}/);
     expect(app).not.toMatch(/@keyframes vt-/);
   });
-  it("panels open with transform and opacity only, the grid track never animates", () => {
-    expect(app).not.toMatch(/transition:[^;]*grid-template-columns/);
-    expect(rule(".app.collapsed > .side")).toContain("transition: none");
+  it("panels open and close by their track over 180ms ease-out, contents fading in 120ms; still under reduced motion", () => {
+    expect(app).toContain("background: var(--t-bench, var(--t-side)); overflow: clip; transition: grid-template-columns var(--sph-motion-normal) var(--sph-ease-emphasis)");
+    expect(rule(".app > .side")).toContain("transition: opacity var(--sph-motion-fast) ease-out");
+    expect(rule(".app.collapsed > .side")).toContain("visibility 0s var(--sph-motion-normal)");
+    expect(app).toMatch(/prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important; transition: none !important; \}/);
   });
 });
 
