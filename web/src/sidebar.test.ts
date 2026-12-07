@@ -176,6 +176,7 @@ describe("the sheet", () => {
     expect(app).toMatch(/\.main \{ grid-area: 1 \/ 2; margin: var\(--sheet-gap\) var\(--sheet-gap\) 0 0; border: 1px solid var\(--t-line-strong\); border-radius: var\(--sheet-r\);/);
     const tb = readFileSync(new URL("./lib/titlebar.css", import.meta.url), "utf8");
     expect(tb).toContain("--sheet-r: max(var(--radius-sm), calc(var(--win-r, 16px) - var(--sheet-gap)))");
+    expect(readFileSync(new URL("./lib/target.ts", import.meta.url), "utf8")).toContain('style.setProperty("--win-r", r + "px")');
   });
   it("sits on the bench: the app's own background, the glass tint when the shell has one", () => {
     expect(app).toMatch(/\.app \{ grid-template-columns: var\(--side-w\) minmax\(0, 1fr\); grid-template-rows: minmax\(0, 1fr\) var\(--bar-h\); background: var\(--t-bench, var\(--t-side\)\);/);

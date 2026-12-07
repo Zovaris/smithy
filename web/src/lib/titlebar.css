@@ -1,15 +1,15 @@
 /* Desktop app on macOS: the window draws no title bar (initApp sets data-titlebar), so its buttons
-   sit over the top-left corner, centered at x 16, y 24 (the shell's trafficLightPosition). The
-   sidebar's top strip is 48px there so its icons share that line, and it is a drag region. The
-   buttons own the first 80px: with the sidebar hidden the sheet head starts right of them. Full
-   screen hides the buttons (data-fullscreen) and the room goes.
+   sit over the top-left corner, on the line of the sidebar's own top strip (Search and the sidebar
+   toggle), which is a drag region. The buttons own the first 80px: with the sidebar hidden, or in
+   Settings, what starts there makes room for them. Full screen hides the buttons
+   (data-fullscreen) and the room goes.
    The sheet's corner is concentric with the window's: its radius is the window's less the gap
-   between them (--win-r: the shell's own number when it gives one, else macOS's 16px). */
-:root[data-titlebar="overlay"] { --strip: 48px; --lights: 80px; }
+   between them (--win-r: the shell's own number when it gives one, else 16px, measured on a
+   macOS 26 and later window; 16 - 6 is the 10px the sheet has everywhere else). */
+:root[data-titlebar="overlay"] { --strip: 44px; --lights: 80px; }
 :root[data-titlebar="overlay"]:not([data-fullscreen]) { --sheet-r: max(var(--radius-sm), calc(var(--win-r, 16px) - var(--sheet-gap))); }
 [data-titlebar="overlay"]:not([data-fullscreen]) .head { padding-left: var(--lights); }
 @media (min-width: 760px) {
-  [data-titlebar="overlay"]:not([data-fullscreen]) .side-top { height: var(--strip); }
   [data-titlebar="overlay"]:not([data-fullscreen]) .app:not(.collapsed) .head { padding-left: 24px; }
-  [data-titlebar="overlay"]:not([data-fullscreen]) .set-side { padding-top: var(--strip); }
+  [data-titlebar="overlay"]:not([data-fullscreen]) .side.set-side { padding-top: var(--strip); }
 }
