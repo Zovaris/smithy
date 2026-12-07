@@ -39,6 +39,7 @@ var slashCommands = []slashCommand{
 	{"tasks", "", "background tasks (ctrl+t): output, stop; !&cmd starts one, a long !cmd moves there"},
 	{"queue", "", "reorder, edit or remove this session’s queued messages"},
 	{"compact", "", "compact the open session's context"},
+	{"fork", "[pick]", "a new session with the open one's conversation up to its last message, or pick the message; the original stays as it was"},
 	{"handoff", "[to <agent>] [path]", "a subagent writes the open session's handoff file (.smithy/handoffs/); to <agent> starts a session there from it"},
 	{"context", "", "current prompt use, context window and token breakdown"},
 	{"files", "[path:line]", "the open session's folder, read-only: tree, tabs, ctrl+p jump, ctrl+f search, marks and diffs"},

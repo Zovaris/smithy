@@ -172,6 +172,10 @@ type Session struct {
 	PRs    []string     `json:"prs,omitempty"`
 	Links  []string     `json:"links,omitempty"`
 	Parent string       `json:"parent,omitempty"`
+	// ForkOf is the session this one was forked from, at its message ForkAt (that message's
+	// event seq); the fork starts with the conversation up to it.
+	ForkOf string `json:"fork_of,omitempty"`
+	ForkAt int64  `json:"fork_at,omitempty"`
 	// Goal is pinned by a person (/goal); the daemon continues the session toward it.
 	Goal      string `json:"goal,omitempty"`
 	GoalState string `json:"goal_state,omitempty"`

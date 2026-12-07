@@ -296,6 +296,7 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			return true
 		}
 		m.touch(id)
+		m.notePoint(id, d.Role, d.Text)
 		if d.Role == "user" && strings.HasPrefix(d.By, "session:") {
 			if !strings.HasPrefix(d.Text, "Message from session ") {
 				m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " started by " + strings.TrimPrefix(d.By, "session:") + ": " + kit.Clean(d.Text)})

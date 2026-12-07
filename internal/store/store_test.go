@@ -106,3 +106,24 @@ func TestConcurrentAppendsGetUniqueSeqs(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestSessionEventsStopsAtThrough(t *testing.T) {
+	t.Parallel()
+	s := open(t, filepath.Join(t.TempDir(), "smithy.db"))
+	for _, sess := range []string{"a", "b", "a", "a", "b", "a"} {
+		if _, err := s.Append(Event{Kind: "k", Session: sess}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.SessionEvents("a", 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seqs []int64
+	for _, e := range got {
+		seqs = append(seqs, e.Seq)
+	}
+	if len(seqs) != 3 || seqs[0] != 1 || seqs[1] != 3 || seqs[2] != 4 {
+		t.Fatalf("SessionEvents(a, 4) = %v", seqs)
+	}
+}

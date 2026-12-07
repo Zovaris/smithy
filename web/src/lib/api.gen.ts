@@ -379,6 +379,8 @@ export type Session = {
   prs?: string[];
   links?: string[];
   parent?: string;
+  fork_of?: string;
+  fork_at?: number;
   goal?: string;
   goal_state?: string;
   goal_turns?: number;

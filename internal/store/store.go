@@ -210,7 +210,21 @@ func (s *Store) Since(after int64) ([]Event, error) {
 // Each calls fn on every event with seq > after, oldest first, without holding them all at once;
 // an error from fn stops it.
 func (s *Store) Each(after int64, fn func(Event) error) error {
-	rows, err := s.db.Query(`SELECT seq, time, kind, session, data FROM events WHERE seq > ? ORDER BY seq`, after)
+	return s.scan(fn, `SELECT seq, time, kind, session, data FROM events WHERE seq > ? ORDER BY seq`, after)
+}
+
+// SessionEvents returns session's events with seq <= through, oldest first.
+func (s *Store) SessionEvents(session string, through int64) ([]Event, error) {
+	var out []Event
+	err := s.scan(func(e Event) error {
+		out = append(out, e)
+		return nil
+	}, `SELECT seq, time, kind, session, data FROM events WHERE session = ? AND seq <= ? ORDER BY seq`, session, through)
+	return out, err
+}
+
+func (s *Store) scan(fn func(Event) error, query string, args ...any) error {
+	rows, err := s.db.Query(query, args...)
 	if err != nil {
 		return err
 	}

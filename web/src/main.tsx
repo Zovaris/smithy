@@ -348,6 +348,7 @@ function App() {
             aria-pressed={!collapsed} aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />
           <h1 data-tauri-drag-region>{title}</h1>
           {s && <St s={s.status} />}
+          {s?.fork_of && <a class="fork-of t3" href={"#/s/" + s.fork_of}>forked from {l.store.sessions[s.fork_of]?.title ?? s.fork_of}</a>}
           <span class="sp" />
           {!currentServer() && <Suspense fallback={null}><ServiceSwitches /></Suspense>}
           {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span>{host()}</span></span>}

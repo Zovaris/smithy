@@ -13,6 +13,7 @@ const HINTS: Record<string, string> = {
   effort: "session effort",
   goal: "session goal",
   btw: "side question",
+  fork: "new session from the last message",
   skills: "skills and MCP",
   theme: "steel, frost, plum, moss, dune, dusk, rose, flexoki, tinta, light or dark",
   mode: "transcript detail",

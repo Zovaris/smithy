@@ -13,24 +13,29 @@ import { Timeline } from "./timeline";
 import "./sessionside.css";
 import { safeHref } from "../lib/href";
 
-// Family is the open session's parent (↑) and sub-sessions (└); hidden when it has neither.
+// Family is the open session's parent (↑) or the session it was forked from (⑂), its sub-sessions
+// (└) and its forks (⑂); hidden when it has none.
 function Family({ store, s }: { store: Store; s: Sess }) {
   const up = s.parent ? store.sessions[s.parent] : undefined;
+  const from = s.fork_of ? store.sessions[s.fork_of] : undefined;
   const kids = Object.values(store.sessions).filter((x) => x.parent === s.id);
-  if (!up && !kids.length) return null;
-  const row = (x: Sess, mark: string) => (
+  const forks = Object.values(store.sessions).filter((x) => x.fork_of === s.id);
+  if (!up && !from && !kids.length && !forks.length) return null;
+  const row = (x: Sess, mark: string, what = "") => (
     <a class="row2" href={href({ name: "session", id: x.id })}>
       <div class="top2"><span class="t3 mono" aria-hidden="true">{mark}</span><span class="tt1">{x.title}</span><span class="sp" /><St s={x.status} /></div>
-      <span class="t3 sm">{mark === "↑" ? "parent · " : ""}{agentName(x.agent)}</span>
+      <span class="t3 sm">{what}{agentName(x.agent)}</span>
     </a>
   );
   return (
     <section aria-label="Sessions">
-      <SectionHeader title="Sessions" meta={`${kids.length} sub`} />
+      <SectionHeader title="Sessions" meta={[kids.length && `${kids.length} sub`, forks.length && `${forks.length} fork${forks.length > 1 ? "s" : ""}`].filter(Boolean).join(" · ") || undefined} />
       <div class="card">
-        {up && row(up, "↑")}
-        <div class="row2 here" aria-current="page"><div class="top2"><span class="t3 mono" aria-hidden="true">{up ? "└" : "▪"}</span><span class="tt1">{s.title}</span></div></div>
+        {up && row(up, "↑", "parent · ")}
+        {from && row(from, "⑂", "forked from · ")}
+        <div class="row2 here" aria-current="page"><div class="top2"><span class="t3 mono" aria-hidden="true">{up || from ? "└" : "▪"}</span><span class="tt1">{s.title}</span></div></div>
         {kids.map((k) => row(k, "└"))}
+        {forks.map((k) => row(k, "⑂", "fork · "))}
       </div>
     </section>
   );
