@@ -25,7 +25,7 @@ var advGroups = []struct {
 	{"Decisions", []string{"decide."}},
 	{"Sandbox", []string{"auto.sandbox"}},
 	{"Serve", []string{"serve", "auto.", "pool."}},
-	{"Daemon", []string{"daemon.", "remote.", "client.", "webhooks.", "schedule."}},
+	{"Daemon", []string{"daemon.", "remote.", "client.", "webhooks.", "schedule.", "usage."}},
 	{"Model roles", []string{"roles."}},
 	{"Sessions", []string{"session.", "sessions.", "shell.", "btw.", "files."}},
 	{"Agent", []string{"agent.", "kit.", "models."}},

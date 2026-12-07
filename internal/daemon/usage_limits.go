@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/models"
 	"github.com/Zovaris/smithy/internal/pool"
+	"github.com/Zovaris/smithy/internal/usagescript"
 )
 
 // LimitWindow is one usage window of an agent's plan: its id ("five_hour", "seven_day", "month",
@@ -25,11 +25,14 @@ type LimitWindow struct {
 	Utilization float64 `json:"utilization"`
 	ResetsAt    int64   `json:"resets_at,omitempty"`
 	Status      string  `json:"status,omitempty"`
+	// Label is a usage script's own name for the window.
+	Label string `json:"label,omitempty"`
 }
 
 // AgentLimits is what smithy knows of one agent's plan limits. Source says where the windows
-// came from: "session" (claude's rate_limit_event in a turn) or "cli" (the agent's own CLI asked
-// for the account's limits). LimitedUntil is a pool account's recorded usage limit (smithy pool);
+// came from: "session" (claude's rate_limit_event in a turn), "cli" (the agent's own CLI asked
+// for the account's limits) or "script" (the user's usage script Script, docs/usage-scripts.md;
+// Error is why its last run gave nothing, SpendToday the spend it reported). LimitedUntil is a pool account's recorded usage limit (smithy pool);
 // Turns the agent's runs in the last 7 days, the order of the list.
 type AgentLimits struct {
 	Agent        string        `json:"agent"`
@@ -38,6 +41,9 @@ type AgentLimits struct {
 	Windows      []LimitWindow `json:"windows"`
 	LimitedUntil int64         `json:"limited_until,omitempty"`
 	Turns        int           `json:"turns"`
+	Script       string        `json:"script,omitempty"`
+	Error        string        `json:"error,omitempty"`
+	SpendToday   *float64      `json:"spend_today,omitempty"`
 }
 
 // UsageLimits is GET /v1/usage/limits.
@@ -60,6 +66,7 @@ type limitState struct {
 	claude  PlanLimits
 	claudeT time.Time
 	probed  map[string]probedLimits
+	scripts map[string]*scriptRun
 }
 
 type probedLimits struct {
@@ -86,17 +93,7 @@ func (sv *Server) keepLimits(p PlanLimits, at time.Time) {
 	}
 }
 
-func windowID(minutes int) string {
-	switch {
-	case minutes == 300:
-		return "five_hour"
-	case minutes == 7*24*60:
-		return "seven_day"
-	case minutes >= 28*24*60 && minutes <= 31*24*60:
-		return "month"
-	}
-	return fmt.Sprintf("%dm", minutes)
-}
+func windowID(minutes int) string { return usagescript.WindowID(minutes) }
 
 // probe is name's windows from its CLI, asked at most every limitProbeAge; a CLI that fails keeps
 // no answer (the agent then has no windows, never old ones presented as new).
@@ -151,7 +148,7 @@ func (sv *Server) usageLimits(w http.ResponseWriter, r *http.Request) {
 		if pw.w != nil && live(pw.w.ResetsAt) {
 			a := at("claude")
 			a.Source, a.At = "session", claudeT.Unix()
-			a.Windows = append(a.Windows, LimitWindow{windowID(pw.minutes), pw.minutes, pw.w.Utilization, pw.w.ResetsAt, pw.w.Status})
+			a.Windows = append(a.Windows, LimitWindow{ID: windowID(pw.minutes), Minutes: pw.minutes, Utilization: pw.w.Utilization, ResetsAt: pw.w.ResetsAt, Status: pw.w.Status})
 		}
 	}
 
@@ -169,6 +166,17 @@ func (sv *Server) usageLimits(w http.ResponseWriter, r *http.Request) {
 				a := at(name)
 				a.Source, a.At = "cli", p.at.Unix()
 				a.Windows = append(a.Windows, LimitWindow{ID: windowID(pw.Minutes), Minutes: pw.Minutes, Utilization: pw.Used, ResetsAt: pw.ResetsAt})
+			}
+		}
+	}
+
+	for _, run := range sv.usageScripts(r.Context(), now) {
+		a := at(run.agent)
+		a.Source, a.Script, a.At, a.Error, a.SpendToday = "script", run.name, run.at.Unix(), run.err, run.report.SpendToday
+		a.Windows = []LimitWindow{}
+		for _, w := range run.report.Windows {
+			if live(w.ResetsAt) {
+				a.Windows = append(a.Windows, LimitWindow{ID: w.ID, Minutes: w.Minutes, Utilization: w.Used, ResetsAt: w.ResetsAt, Label: w.Label})
 			}
 		}
 	}
