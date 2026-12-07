@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fresh, rows, target, type Notice } from "./inbox";
+import { fresh, rows, target, watching, type Notice } from "./inbox";
 
 const now = Date.parse("2026-12-04T12:00:00Z");
 const n = (o: Partial<Notice>): Notice => ({ id: 1, time: "2026-12-04T11:58:00Z", kind: "decision", title: "Decision needed", ...o });
@@ -26,5 +26,15 @@ describe("inbox", () => {
     const ns = [n({ id: 3 }), n({ id: 2, read: true }), n({ id: 1 })];
     expect(fresh(ns, -1)).toEqual([]);
     expect(fresh(ns, 1).map((x) => x.id)).toEqual([3]);
+  });
+});
+
+describe("watching", () => {
+  const n = { id: 1, time: "", kind: "session_done", title: "done", session: "a b" };
+  it("is the open session in a focused window only", () => {
+    expect(watching(n, "#/s/a%20b", true)).toBe(true);
+    expect(watching(n, "#/s/a%20b", false)).toBe(false);
+    expect(watching(n, "#/s/other", true)).toBe(false);
+    expect(watching({ ...n, server: "box" }, "#/s/a%20b", true)).toBe(false);
   });
 });

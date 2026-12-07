@@ -62,3 +62,9 @@ export function fresh(ns: Notice[], seen: number): Notice[] {
   if (seen < 0) return [];
   return ns.filter((n) => n.id > seen && !n.read).reverse();
 }
+
+// watching reports whether n is about the session on screen, in a focused, visible window: then
+// it is not news, so it is marked read without a toast or a native notification.
+export function watching(n: Notice, hash: string, focused: boolean): boolean {
+  return focused && !n.server && !!n.session && hash === "#/s/" + encodeURIComponent(n.session);
+}

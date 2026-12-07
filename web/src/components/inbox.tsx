@@ -6,7 +6,7 @@ import "@zovaris/sephiro/css/notification-inbox.css";
 import "./inbox.css";
 import { currentServer, pickServer } from "../lib/auth";
 import { getJSON, postJSON } from "../lib/client";
-import { fresh, rows, target, type Notice, type NoticeList } from "../lib/inbox";
+import { fresh, rows, target, watching, type Notice, type NoticeList } from "../lib/inbox";
 import { live, watch } from "../lib/live";
 import { notify } from "../lib/notify";
 
@@ -21,7 +21,11 @@ export default function Inbox() {
     getJSON<NoticeList>("/v1/notices")
       .then((l) => {
         const ns = l.notices ?? [];
-        fresh(ns, seen).forEach((n) => void notify(n.text ? n.title + ": " + n.text.split("\n")[0] : n.title));
+        const here = document.visibilityState === "visible" && document.hasFocus();
+        const news = fresh(ns, seen);
+        const quiet = news.filter((n) => watching(n, location.hash, here));
+        news.filter((n) => !quiet.includes(n)).forEach((n) => void notify(n.text ? n.title + ": " + n.text.split("\n")[0] : n.title));
+        if (quiet.length) void postJSON("/v1/notices/read", { ids: quiet.map((n) => n.id) }).then(load, () => {});
         seen = Math.max(seen, ns[0]?.id ?? 0);
         setList(ns);
       })
