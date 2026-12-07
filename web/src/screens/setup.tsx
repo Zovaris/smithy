@@ -285,15 +285,14 @@ export default function Setup() {
         <Select size="sm" ariaLabel="Settings section" value={sec} options={nav.map((x) => ({ value: x.id, label: x.label }))} onValueChange={pick} />
       </div>
       <Button size="sm" variant="secondary" className="set-open" aria-haspopup="dialog" aria-expanded={sheet} onClick={() => setSheet(true)}><I n="menu" sm />{label}</Button>
-      {sheet && (
+      {sheet && createPortal(
         <>
           <div class="scrim set-scrim" onClick={() => setSheet(false)} />
           <div class="set-side set-sheet" role="dialog" aria-modal="true" aria-label="Settings sections" ref={(el) => void (el && !el.contains(document.activeElement) && el.querySelector<HTMLElement>("[aria-current=page], a")?.focus())}
             onKeyDown={(x) => x.key === "Escape" && (x.preventDefault(), setSheet(false))} onClick={(x) => (x.target as HTMLElement).closest("a") && setSheet(false)}>
             {sideBody}
           </div>
-        </>
-      )}
+        </>, document.body)}
       {filter("set-filter")}
       <div class="set-body">
         {q.trim() ? (found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>) : <><SectionHeader as="h3" title={label} />{body}</>}
