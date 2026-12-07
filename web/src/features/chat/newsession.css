@@ -5,7 +5,7 @@
 .ns-home { display: flex; flex-direction: column; position: relative; }
 .ns-home::before, .ns-home::after { content: ""; flex: 1 1 0; }
 .hello.ns { flex: none; position: relative; max-width: 760px; gap: 16px; padding-block: 16px; }
-.ns-panel { border: 1px solid var(--t-line-strong); border-radius: var(--radius); background: var(--t-card); transition: border-color .15s; }
+.ns-panel { border: 1px solid var(--t-line-strong); border-radius: var(--radius-lg); background: var(--t-card); transition: border-color .15s; }
 .ns-panel:focus-within { border-color: color-mix(in srgb, var(--t-ember) 45%, var(--t-line-strong)); }
 .ns-panel .composer { border: 0; background: none; }
 .ns-compose .composer-wrap { padding: 0; }
@@ -19,7 +19,6 @@
 /* The project picker is the one bordered picker, with a folder: it says where the work happens. */
 .ns .row .ns-pick { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
 .ns .row .ns-proj { color: var(--t-text); margin-right: 4px; }
-@media (max-width: 1099px) { .ns .hints { display: none; } }
 /* Skill starters: quiet rows, the prompt on the left and its skill on the right. */
 .ns-starts { display: grid; padding: 4px 8px 8px; border-top: 1px solid var(--t-line); }
 .ns-cap { display: flex; align-items: center; gap: 12px; height: var(--control-h); padding: 0 8px; font-size: 12px; color: var(--t-text-3); }
