@@ -157,6 +157,9 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 	case btwMsg:
 		m.btwDone(msg)
 		return m, nil, true
+	case handoffMsg:
+		m.handoffDone(msg)
+		return m, nil, true
 	case sessionGoalSetMsg:
 		m.sessionGoalSet(msg)
 		return m, nil, true
