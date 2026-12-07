@@ -54,7 +54,11 @@ desktop app. A device gets its token by redeeming a one-time pairing code.
   its server: an rw device (or a verified Tailscale login) reads and changes settings (`GET`, `PUT`, `DELETE /v1/settings`), from
   no foreign origin. An ro device reads them and gets 403 on writes. Secrets are never returned to
   anyone (masked as in the local UI) and never written through settings; keys (`/v1/keys`) and
-  provider tests stay local-only.
+  provider tests stay local-only. So do the settings that decide who reaches the daemon or what
+  its agents may do (`daemon.allow`, `daemon.origins`, `daemon.listen`, `daemon.trusted_proxies`,
+  `daemon.port`, `daemon.socket`, `remote.*`, `connect.*.users`, `provider.*`, `decide.url`,
+  `*.key_env`, `guard.*`, `kit.*`, `auto.sandbox*`, `stack.*`, `files.show_sensitive`): a device
+  gets 403 on them, so it cannot widen its own access.
 
 ### Considered and rejected
 

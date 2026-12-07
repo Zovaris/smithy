@@ -33,13 +33,13 @@ type authState struct {
 	mu      sync.Mutex
 	tickets map[string]ticket
 	whois   map[string]whoisHit
-	sockets map[string]map[*int]context.CancelFunc // open live sockets per device who
+	sockets map[string]map[*int]context.CancelFunc // open live sockets per device id
 	warned  bool
 }
 
 type ticket struct {
-	who, scope, host string
-	exp              time.Time
+	who, scope, device, host string
+	exp                      time.Time
 }
 
 type whoisHit struct {
@@ -143,7 +143,7 @@ func (sv *Server) liveTicket(w http.ResponseWriter, r *http.Request) {
 	if sv.auth.tickets == nil {
 		sv.auth.tickets = map[string]ticket{}
 	}
-	sv.auth.tickets[t] = ticket{who: r.Header.Get("X-Smithy-Who"), scope: r.Header.Get("X-Smithy-Scope"), host: strings.ToLower(r.Host), exp: now.Add(TicketTTL)}
+	sv.auth.tickets[t] = ticket{who: r.Header.Get("X-Smithy-Who"), scope: r.Header.Get("X-Smithy-Scope"), device: r.Header.Get("X-Smithy-Device"), host: strings.ToLower(r.Host), exp: now.Add(TicketTTL)}
 	sv.auth.mu.Unlock()
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, 200, map[string]any{"ticket": t, "expires_in": int(TicketTTL.Seconds())})
@@ -155,7 +155,7 @@ func isLivePath(p string) bool {
 
 // redeemTicket uses a ?ticket= on a live path: used reports there was one, ok that it was good.
 // The ticket leaves the URL and the open tickets either way. A device's ticket fails once the
-// device is revoked.
+// device is revoked, also when a new device has taken its name: it is bound to the device id.
 func (sv *Server) redeemTicket(r *http.Request) (c caller, ok, used bool) {
 	if !isLivePath(r.URL.Path) {
 		return caller{}, false, false
@@ -174,13 +174,13 @@ func (sv *Server) redeemTicket(r *http.Request) (c caller, ok, used bool) {
 	if !found || !time.Now().Before(tk.exp) || tk.host != strings.ToLower(r.Host) {
 		return caller{}, false, true
 	}
-	if name, isDev := strings.CutPrefix(tk.who, "device:"); isDev {
+	if strings.HasPrefix(tk.who, "device:") {
 		ds, err := sv.Pair.cached()
-		i := slices.IndexFunc(ds, func(d Device) bool { return d.Name == name })
-		if err != nil || i < 0 {
+		i := slices.IndexFunc(ds, func(d Device) bool { return d.ID == tk.device })
+		if err != nil || i < 0 || tk.device == "" {
 			return caller{}, false, true
 		}
-		return caller{who: tk.who, scope: ds[i].Scope, device: ds[i].ID}, true, true
+		return caller{who: "device:" + ds[i].Name, scope: ds[i].Scope, device: ds[i].ID}, true, true
 	}
 	return caller{who: tk.who, scope: tk.scope}, true, true
 }
@@ -216,8 +216,8 @@ func (sv *Server) noteDeprecatedToken() {
 // trackSocket registers a paired device's open live socket so revoking the device closes it; the
 // returned request carries the context that closes it, and done unregisters it.
 func (sv *Server) trackSocket(r *http.Request) (*http.Request, func()) {
-	who := r.Header.Get("X-Smithy-Who")
-	if !strings.HasPrefix(who, "device:") {
+	who := r.Header.Get("X-Smithy-Device")
+	if who == "" {
 		return r, func() {}
 	}
 	ctx, cancel := context.WithCancel(r.Context())
@@ -254,9 +254,8 @@ func (sv *Server) kickRevoked() {
 	}
 	sv.auth.mu.Lock()
 	defer sv.auth.mu.Unlock()
-	for who, socks := range sv.auth.sockets {
-		name := strings.TrimPrefix(who, "device:")
-		if slices.ContainsFunc(ds, func(d Device) bool { return d.Name == name }) {
+	for id, socks := range sv.auth.sockets {
+		if slices.ContainsFunc(ds, func(d Device) bool { return d.ID == id }) {
 			continue
 		}
 		for _, cancel := range socks {

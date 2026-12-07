@@ -54,7 +54,16 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 - Project rows and the side panel's lists have straight hairlines, and header and toolbar labels such as "Manual" no longer select on click.
 - Desktop app: the macOS 26 icon follows light, dark and tinted appearance, and the menu bar icon is a monochrome flame that matches the other menu bar icons.
 
+### Fixed
+
+- A paired device can no longer change the settings that decide who reaches your daemon or what its agents may do (allowed logins, origins, listeners, providers and key routing, the guard, the sandbox, the kit, stack commands, showing secret files); only this machine can.
+- The desktop app asks before it adds a server from a `smithy://pair/...` link, naming the server and its addresses, so a web page cannot add or replace a server behind your back.
+- Revoking a device now also ends its open live connection and unused live ticket when a new device is paired under the same name right after.
+- The web opens a PR, check, issue or stats link only when it is an http, https or mailto address.
+
 ### Details
+
+- Security pass over v0.30: `PUT`/`DELETE /v1/settings/{key}` answer 403 to any caller but the daemon token for `ownerSetting` keys (`daemon.allow`, `daemon.origins`, `daemon.listen`, `daemon.trusted_proxies`, `daemon.port`, `daemon.socket`, `files.show_sensitive`, `remote.*`, `guard.*`, `kit.*`, `auto.sandbox*`, `stack.*`, `connect.*.users` and `config.UserOnly` keys), matching the routes the API already keeps local (ADR 0022 amendment). Live tickets carry the device id and `trackSocket`/`kickRevoked` key sockets by `X-Smithy-Device`, so a reused name no longer keeps a revoked device's socket or ticket alive. The shell's deep links go through `join::accept`, which asks with a native dialog (`tauri-plugin-dialog`, Rust side only, no JS permission) before `add_from_link`. `web/src/lib/href.ts` holds `safeHref` and `openExternal`; every `target="_blank"` link and `window.open` goes through them (`links.test.ts` scans the sources).
 
 - Dependencies: `charm.land/glamour/v2` 2.1.0, `github.com/openai/openai-go/v3` 3.111.0.
 - Home, tok/s and icons (TK-182): an agent turn keeps `end` (its last event) and `out` (output tokens from `session_usage`); `lib/turnmeta.ts` `span`/`rateText`/`sessionRate` rate a turn over its stream, hide rates under 1s or above 2000 tok/s, and mark only estimates with `~`. `lib/stats.ts` `rate` uses `sessionRate` when the conversation is loaded, so the side panel's tok/s and the status line's `speed` agree. `lib/recent.ts` is gone with the Recent list. The shell bundles `icons/smithy.icon` (Icon Composer; tauri-bundler compiles it into `Assets.car` when Xcode 26's `actool` is present, else it keeps `icon.icns`) and sets the tray with `icon_templated` from `icons/tray@2x.png`.
