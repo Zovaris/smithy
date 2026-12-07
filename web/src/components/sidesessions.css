@@ -17,7 +17,7 @@
 .sessrow .sess .t { flex: 1; min-width: 0; font-weight: 400; }
 .sessrow .sess[aria-current="page"] .t { font-weight: 500; }
 .sessrow .age { flex: none; font-size: 11px; color: var(--t-text-3); }
-.proj { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; margin-top: 8px; padding: 0 8px 0 6px; border-radius: var(--radius); font-size: 12px; font-weight: 500; color: var(--t-text-2); text-align: left; }
+.proj { display: flex; align-items: center; gap: 6px; width: 100%; height: var(--control-h); margin-top: 8px; padding: 0 8px 0 6px; border-radius: var(--radius); font-size: 12px; font-weight: 500; color: var(--t-text-2); text-align: left; }
 .proj:hover { background: var(--t-raised); color: var(--t-text); }
 .proj svg.i { color: var(--t-text-3); transition: rotate var(--sph-motion-fast) var(--sph-ease-standard); }
 .proj[aria-expanded="true"] svg.i { rotate: 90deg; }

@@ -54,7 +54,7 @@ export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: strin
   }
   const box = useRef<HTMLDivElement>(null);
   const scroller = { get current() { return box.current?.closest<HTMLElement>(".side-list") ?? null; } };
-  const vr = useRows({ count: entries.length, scroller, list: box, estimate: (i) => (isHead(entries[i]) ? 32 : 34), key: (i) => { const e = entries[i]; return isHead(e) ? "h:" + e.head : e.id; }, overscan: 10, keep: [entries.findIndex((e) => !isHead(e) && e.id === cur)] });
+  const vr = useRows({ count: entries.length, scroller, list: box, estimate: (i) => (isHead(entries[i]) ? 40 : 34), key: (i) => { const e = entries[i]; return isHead(e) ? "h:" + e.head : e.id; }, overscan: 10, keep: [entries.findIndex((e) => !isHead(e) && e.id === cur)] });
   const entry = (e: Entry) => {
     if (!isHead(e)) return row(e);
     const open = !!q.trim() || !shut.includes(e.head);
