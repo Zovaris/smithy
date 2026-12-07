@@ -9,7 +9,14 @@
 
 - Status bar: live or reconnecting, the mode (auto and tend), how many sessions work and how many
   decisions wait, the keys of the view in front, your plan's 5-hour and weekly limits as dot meters
-  and today's spend. A meter shows only when an agent has reported that limit.
+  and today's spend. The meters are an agent's own: the agent of the session in front, else the
+  most used agent that reported a limit. An agent with no report is named, and says "No limit
+  data" on hover; no number is ever a placeholder.
+- Limits show outside a live session and for Codex: the daemon keeps Claude's last reported
+  windows and asks `codex app-server` for the account's 5-hour and weekly windows
+  (`GET /v1/usage/limits`).
+- Shortcut labels follow the OS: ⌘K, ⌥N, ⌥⇧1 on macOS; Ctrl+K, Alt+N, Alt+Shift+1 on Windows and
+  Linux, in the browser and the desktop app.
 - A page's name shows once, in the sheet head, beside its tabs and controls (Stats and Automations
   have their tabs there).
 - The sidebar lists sessions by project with square status marks; its filter opens from the
@@ -30,12 +37,20 @@
 - Glass windows (`glass.css`): the bench material is `.app`'s own background, so the sidebar, the
   side panel and the status bar share it and the sheet stays solid; the current row there is
   `--t-sel` at 8% to keep its words at 4.5:1.
-- Status bar (`components/shellbar.tsx`, `lib/shellbar.ts`): limits come from the `session_limits`
-  events already in the store (the most recently active session that reported each window; a
-  window past its reset is dropped), spend from `GET /v1/usage/budget`. No number is ever a
-  placeholder.
+- Status bar (`components/shellbar.tsx`, `lib/shellbar.ts`): limits come from
+  `GET /v1/usage/limits`, spend from `GET /v1/usage/budget`.
+- `GET /v1/usage/limits` (`internal/daemon/usage_limits.go`) returns
+  `{agents: [{agent, source, at, windows: [{id, minutes, utilization, resets_at, status}],
+  limited_until, turns}]}`, most used first (runs in the last 7 days). Sources: Claude's
+  `session_limits` events, merged per window and replayed from the store at start (`source:
+  "session"`); `codex app-server` `account/rateLimits/read`, asked at most every 5 minutes
+  (`source: "cli"`, `internal/models/codex_limits.go`); a pool account's recorded limit
+  (`limited_until`). A window id is `five_hour`, `seven_day`, `month` or `<n>m`; a window past its
+  reset is dropped. OpenCode, Pi, Gemini and Cursor report no windows, so they have none.
+- `lib/keys.ts`: `keys("mod+K")` writes a shortcut the way the OS does; a test keeps modifier
+  glyphs out of every other source file. The handlers already took Ctrl wherever they take ⌘.
 - Fonts: `theme/fonts.css` (`@fontsource-variable/geist`, `geist-mono`, OFL 1.1, Latin and Latin
   Extended, `font-display: swap`) is a lazy stylesheet asked for after the first render; the
-  first-load budget is unchanged at 36 KB (35.1 KB used).
+  first-load budget is unchanged at 36 KB (35.3 KB used).
 - Tests: `sidebar.test.ts` covers the new shell, `contrast.test.ts` the bench's hovered and current
   rows in all 18 themes, `fonts.test.ts` the lazy fonts; `scripts/sizes.mjs` walks one sidebar.
