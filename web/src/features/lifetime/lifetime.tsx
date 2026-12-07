@@ -52,10 +52,16 @@ export default function Lifetime() {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWeeks(weeksFor(e.contentRect.width)));
+    // The new column count resizes the box itself, so it applies on the next frame: set inside
+    // the callback, WebKit reports a ResizeObserver loop.
+    let f = 0;
+    const ro = new ResizeObserver(([e]) => {
+      cancelAnimationFrame(f);
+      f = requestAnimationFrame(() => setWeeks(weeksFor(e.contentRect.width)));
+    });
     setWeeks(weeksFor(el.clientWidth));
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => (cancelAnimationFrame(f), ro.disconnect());
   }, [life]);
   if (err) return <Notice variant="danger">Lifetime usage could not load: {err}</Notice>;
   if (!life) return <Rows n={3} label="Reading the events log" />;

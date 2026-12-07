@@ -5,6 +5,8 @@
 # Needs the web build (internal/web/dist/app) and Playwright's chromium (npx playwright install
 # chromium in web/); without them it skips with a note, unless SMITHY_REQUIRE_SIZES=1 (CI).
 # DEMO_CHROME=<browser path> uses an installed browser instead of Playwright's chromium.
+# SIZES_BROWSER=webkit runs the same walk in Playwright's WebKit (Safari's engine): it needs
+# npx playwright install webkit.
 set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 skip() {
@@ -14,9 +16,10 @@ skip() {
 }
 [ -f "$root/internal/web/dist/app/index.html" ] || skip "no web build (cd web && npm run build)"
 [ -d "$root/web/node_modules/playwright" ] || skip "no web/node_modules (cd web && npm ci)"
-if [ -z "${DEMO_CHROME:-}" ]; then
-  (cd "$root/web" && node -e 'const fs=require("fs");process.exit(fs.existsSync(require("playwright").chromium.executablePath())?0:1)') ||
-    skip "no Playwright chromium (cd web && npx playwright install chromium)"
+engine="${SIZES_BROWSER:-chromium}"
+if [ -z "${DEMO_CHROME:-}" ] || [ "$engine" != chromium ]; then
+  (cd "$root/web" && node -e 'const fs=require("fs");process.exit(fs.existsSync(require("playwright")[process.argv[1]]?.executablePath() ?? "")?0:1)' "$engine") ||
+    skip "no Playwright $engine (cd web && npx playwright install $engine)"
 fi
 work="$(mktemp -d)"
 trap '"$work/bin/smithy" stop >/dev/null 2>&1 || true; rm -rf "$work"' EXIT

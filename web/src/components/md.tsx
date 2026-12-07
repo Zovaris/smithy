@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useContext } from "preact/hooks";
+import { safeHref } from "../lib/href";
 import { mentions } from "../lib/jump";
 import "./md.css";
 
@@ -13,16 +14,7 @@ const RunBlock = lazy(() => import("./runblock"));
 // links) as elements, never as HTML, so the text cannot inject markup. A link opens only when it
 // is http, https or mailto, in a new tab without access to this page.
 
-const SAFE = new Set(["http:", "https:", "mailto:"]);
-
-// safeHref is u when it is an absolute http, https or mailto URL, else "".
-export function safeHref(u: string): string {
-  try {
-    return SAFE.has(new URL(u.trim()).protocol) ? u.trim() : "";
-  } catch {
-    return "";
-  }
-}
+export { safeHref };
 
 function link(text: ComponentChildren, u: string): ComponentChildren {
   const href = safeHref(u);
