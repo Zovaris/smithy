@@ -125,3 +125,22 @@ func TestOnChangeAtStartProgressAndEnd(t *testing.T) {
 		t.Fatalf("changes %v", got)
 	}
 }
+
+// A run started with Go is one Wait waits for, so a caller (or a test's TempDir cleanup) never
+// races its history write.
+func TestWaitWaitsForGo(t *testing.T) {
+	var sc Scheduler
+	release, done := make(chan struct{}), make(chan struct{})
+	sc.Go(func() { <-release })
+	go func() {
+		sc.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		t.Fatal("Wait returned while a Go run was still running")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	<-done
+}
