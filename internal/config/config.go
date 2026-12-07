@@ -32,6 +32,7 @@ var Known = []Setting{
 	{"tasks.commit", "ask", "smelt plan", "commit specs and tasks (docs/specs) or keep them out of git (.docs/specs)"},
 	{"git.branch", "{type}/{key}-{slug}", "smelt warden", "branch name template: {type} feat/fix/docs/refactor/test/chore, {key} ticket or task id, {slug} from the title"},
 	{"git.worktree", "{parent}/worktrees/{repo}-{branch}", "smelt warden tend", "worktree path template ({branch} with / as -)"},
+	{"git.worktree_auto_remove", "false", "smithy daemon", "true: the daemon removes a project's worktree once its PR merged, when it is clean, unlocked and no session works in it (Settings > Storage, smithy storage)"},
 	{"tasks.ignore", "ask", "smelt plan", "with tasks.commit false: gitignore (commit a .gitignore line) or exclude (local .git/info/exclude)"},
 	{"warden.merge", "ask", "warden", "auto: warden merges green PRs (workers never do); manual: warden lists green PRs for the user; unset: warden asks per batch"},
 	{"warden.cleanup", "auto", "warden", "auto: end finished workers and remove worktrees and local branches without asking; ask: warden asks before ending them"},
@@ -138,6 +139,7 @@ var Known = []Setting{
 	{"roles.btw", "", "smithy daemon", "model chain for /btw side questions; session = the session's own agent and model; empty = btw.model, else session"},
 	{"session.goal_max_turns", "10", "smithy daemon", "turns the daemon sends on its own toward a session's /goal before it stops and leaves it to you"},
 	{"session.goal_max_cost", "5", "smithy daemon", "USD of reported agent cost a /goal loop may spend before it stops (unknown cost counts as 0); 0 = no cost cap"},
+	{"sessions.auto_archive", "off", "smithy daemon", "off, or a number of days (10d, 15d, 30d, 45): the daemon archives a session idle longer than that, every 15 minutes; a running one or one waiting on a decision never is. Archived sessions stay searchable and restorable (Settings > Storage, smithy storage)"},
 	{"session.auto_compact", "false", "smithy daemon", "automatically summarize older conversation when context usage reaches session.auto_compact_percent; the full transcript stays available"},
 	{"session.auto_compact_percent", "90", "smithy daemon", "percentage of the model’s context window that starts automatic compaction; 1 to 99"},
 	{"kit.mcp", "true", "smithy agent", "false: driven CLIs don't get smithy's own MCP server (smithy mcp); /skills in the TUI and the web Setup screen toggle it"},
@@ -445,11 +447,13 @@ func UserOnly(key string) bool {
 	return strings.HasPrefix(key, "provider.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
 }
 
+// warnedRepo holds the repo file and key pairs already warned about, so each repo warns once.
 var warnedRepo sync.Map
 
 func warnRepoKey(key string) {
-	if _, done := warnedRepo.LoadOrStore(key, true); !done {
-		fmt.Fprintf(os.Stderr, "smithy: %s in %s ignored: it is read from your own settings only (smithy config set %s …)\n", key, RepoFile(), key)
+	file := RepoFile()
+	if _, done := warnedRepo.LoadOrStore(file+"\x00"+key, true); !done {
+		fmt.Fprintf(os.Stderr, "smithy: %s in %s ignored: it is read from your own settings only (smithy config set %s …)\n", key, file, key)
 	}
 }
 

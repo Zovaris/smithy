@@ -15,6 +15,7 @@ import { openPR, prSession } from "../lib/jump";
 import { live } from "../lib/live";
 import { ago, fieldOf, fileHref, fileOf, fileParts, loadPlan, loadPlanFile, loadPlans, planHref, plansAt, PLANS_HREF, prLabel, statusOf, type At, type Plan, type PlanFile, type PlanInfo, type PlanList, type TaskCard } from "../lib/plans";
 import "./plans.css";
+import { safeHref } from "../lib/href";
 
 const ADD = 'smithy tasks add "<title>"';
 
@@ -63,7 +64,7 @@ function PR({ t }: { t: TaskCard }) {
     const id = prSession(live().store.changes, u);
     if (id && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) { e.preventDefault(); openPR(id); }
   };
-  return <a href={u} target="_blank" rel="noopener noreferrer" onClick={open}>{prLabel(t.pr)}</a>;
+  return <a href={safeHref(u)} target="_blank" rel="noopener noreferrer" onClick={open}>{prLabel(t.pr)}</a>;
 }
 
 type LR = Record<string, unknown> & { id: string; p: PlanInfo };
@@ -161,7 +162,7 @@ function FilePage({ at }: { at: Required<At> }) {
         <dl class="card pl-fields" aria-label="Header">
           {parts.fields.map(([k, v], i) => {
             const x = fieldOf(k, v);
-            return <div key={i}><dt>{k}</dt><dd class={x.tone ? "tone-" + x.tone : ""}>{x.href ? <a href={x.href} target="_blank" rel="noopener noreferrer">{x.label}</a> : x.label || "-"}</dd></div>;
+            return <div key={i}><dt>{k}</dt><dd class={x.tone ? "tone-" + x.tone : ""}>{x.href ? <a href={safeHref(x.href)} target="_blank" rel="noopener noreferrer">{x.label}</a> : x.label || "-"}</dd></div>;
           })}
         </dl>
       )}

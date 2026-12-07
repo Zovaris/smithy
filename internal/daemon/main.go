@@ -63,6 +63,12 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   POST /v1/sessions/{id}/messages  {"text"}: the next user message (queued behind a turn); 202
   POST /v1/sessions/{id}/stop    cancel the turn; a later message goes on with the history
   POST /v1/sessions/{id}/compact summarize earlier context between turns; 202
+  POST /v1/sessions/{id}/fork    {"at"}: a new session with the conversation up to message at
+                                 (its event seq; 0 the last), same agent, model and folder,
+                                 fork_of and fork_at set; the parent is untouched; 201
+  POST /v1/sessions/{id}/cut     continue in a new session from the compact summary (made first when
+                                 there is none) and the messages after it, same agent, model and
+                                 folder; cut_to on the old session, cut_from on the new; 201
   POST /v1/sessions/{id}/btw     {"question","wait","thread"}: a side question btw.model answers
                                  from a snapshot after the thread's earlier {"question","answer"}
                                  turns, with no tools and outside the transcript; the answer
@@ -74,6 +80,12 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
                                  "tend":{mode,prs},"tailscale":{serving,url},"webhooks":{github,linear}}
   PUT  /v1/auto                  {"enabled":bool}: auto.enabled; 200 with the auto object (next tick)
   PUT  /v1/tend                  {"mode":"off|watch|fix"}: tend.daemon; 200 with the tend object, 400 on a bad mode
+  GET  /v1/storage               the smithy home by kind (sessions, archived, plans, smithy.db, memory,
+                                 logs, caches, binaries) and the archived sessions older than ?days= (30)
+  POST /v1/storage/clean         {"action":"sessions|vacuum|logs|caches","days"}: free it; {freed,removed}
+  GET  /v1/storage/worktrees     each known project's linked worktrees: size, branch, PR, dirty, merged
+  POST /v1/storage/worktrees/remove  {"repo","path","force"} or {"repo","merged":true}: a listed worktree
+                                 of a known project; dirty needs force (409 otherwise), busy or locked never
 Session events (session_* kinds, decision_asked for a permission) carry the session id on
 the live events topic. api: agents run in the daemon, so tool calls stream live and a call the auto rules
 refuse becomes a decision (perm:<id>/<n>) until someone answers; other agents run smithy agent
@@ -382,6 +394,8 @@ func foreground(ctx context.Context, o runOpts) int {
 	if !o.demo {
 		api.Changes = NewChanges()
 		spawn(func() { api.Changes.Run(tctx, api, 20*time.Second) })
+		spawn(func() { api.RunWorktreeSweep(tctx, 15*time.Minute) })
+		spawn(func() { api.RunArchiveSweep(tctx, 15*time.Minute) })
 	}
 	api.Workflows = api.NewWorkflows(workflow.Store{Dir: workflow.Home(), Grace: scheduleGrace()})
 	api.Workflows.Missed(time.Now())

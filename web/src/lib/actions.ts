@@ -15,7 +15,11 @@ const sid = (id: string) => "/v1/sessions/" + encodeURIComponent(id);
 
 export const setSessionModel = (id: string, model: string, effort: string): Promise<Sess> => call("PUT", sid(id) + "/model", { model, effort });
 export const addLink = (id: string, ref: string) => call("POST", sid(id) + "/links", { ref });
-export const setSessionGoal = (id: string, goal: string): Promise<Sess> => call("PUT", sid(id) + "/goal", { goal });
+// forkSession starts a new session with the conversation up to message at (its event seq).
+export const forkSession = (id: string, at: number): Promise<Sess> => call("POST", sid(id) + "/fork", { at });
+// cutSession continues the session in a new one that starts from its compact summary.
+export const cutSession = (id: string): Promise<Sess> => call("POST", sid(id) + "/cut", {});
+export const setSessionGoal =(id: string, goal: string): Promise<Sess> => call("PUT", sid(id) + "/goal", { goal });
 // runShell runs `!cmd` in the session folder; the run comes back and reaches every client as a
 // session_shell event. background (`!&cmd`) starts it as a background task.
 export const runShell = (id: string, cmd: string, background = false): Promise<import("./store").Shell> => call("POST", sid(id) + "/shell", { cmd, background });

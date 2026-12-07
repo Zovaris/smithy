@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/internal/agents"
+	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/connect"
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/models"
@@ -115,6 +116,8 @@ type Server struct {
 	Reach func(ctx context.Context) remote.Invite
 	// Peers lists the Tailscale peers running smithy for the web's Add server; nil: none.
 	Peers func(ctx context.Context) ([]remote.Found, error)
+	// StoragePRs maps a repo's branches to their newest PR for Settings > Storage; nil: gh.
+	StoragePRs func(repo string) (map[string]api.StoragePR, error)
 
 	mu         sync.Mutex
 	folders    map[string]bool // folders local TUIs registered (POST /v1/folders), under mu
@@ -190,7 +193,7 @@ func (sv *Server) apply(e store.Event) {
 		}
 	case KindIntake:
 		sv.applyIntake(e.Data)
-	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionArchive, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
+	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
 		sv.applySession(e)
 	case KindRouted:
 		var r struct{ ID string }
@@ -371,8 +374,11 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/sessions/{id}", sv.getSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/messages", sv.sendSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/stop", sv.stopSession)
+	mux.HandleFunc("POST /v1/sessions/{id}/fork", sv.forkSession)
+	mux.HandleFunc("POST /v1/sessions/{id}/cut", sv.cutSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/compact", sv.compactSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/btw", sv.btw)
+	mux.HandleFunc("POST /v1/sessions/{id}/handoff", sv.handoff)
 	mux.HandleFunc("GET /v1/sessions/{id}/context", sv.getSessionContext)
 	sv.filesRoutes(mux)
 	sv.prRoutes(mux)
@@ -450,6 +456,10 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("DELETE /v1/memory/{id}", sv.forgetMemory)
 	mux.HandleFunc("POST /v1/memory/{id}/{op}", sv.decideMemory)
 	mux.HandleFunc("PUT /v1/tasks/status", sv.moveTask)
+	mux.HandleFunc("GET /v1/storage", sv.storageReport)
+	mux.HandleFunc("POST /v1/storage/clean", sv.storageClean)
+	mux.HandleFunc("GET /v1/storage/worktrees", sv.storageWorktrees)
+	mux.HandleFunc("POST /v1/storage/worktrees/remove", sv.removeWorktree)
 	return mux
 }
 

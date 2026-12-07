@@ -9,7 +9,7 @@ fallbacks smithy moves to when an entry hits a usage limit, a quota or an auth e
 | `cheap`     | `roles.cheap`     | `smithy agent --role cheap`                 | `models.<harness>.cheap`                    |
 | `strong`    | `roles.strong`    | `smithy agent --role strong`                | `models.<harness>.strong`                   |
 | `decisions` | `roles.decisions` | `smithy consult`                            | `$CONSULT_MODEL`, judge tier, strong tier   |
-| `btw`       | `roles.btw`       | `/btw` side questions                       | `btw.model`, else `session`                 |
+| `btw`       | `roles.btw`       | `/btw` side questions, `/handoff` files     | `btw.model`, else `session`                 |
 
 ## Entries
 

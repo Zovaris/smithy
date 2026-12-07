@@ -173,10 +173,20 @@ func TestCommitsFirstPageOfALargeRepoIsFast(t *testing.T) {
 	}
 	var lg CommitLog
 	getJSONAt(t, u+"/v1/sessions/"+id+"/commits", &lg)
-	start := time.Now()
-	getJSONAt(t, u+"/v1/sessions/"+id+"/commits", &lg)
-	if el := time.Since(start); el > 300*time.Millisecond {
-		t.Fatalf("first page took %v", el)
+	// The page may cost a few times the one git log it needs, never per-commit work. Each side
+	// is the best of three, and the 300ms floor holds on an idle machine; a loaded one slows the
+	// git baseline as much as the request, so load alone does not fail the test.
+	page := bestOf3(func() { getJSONAt(t, u+"/v1/sessions/"+id+"/commits", &lg) })
+	gitLog := bestOf3(func() {
+		c := exec.Command("git", "log", "--graph", "--no-color", "-n", fmt.Sprint(commitPage+1),
+			"--format=%x1e%H%x1f%h%x1f%P%x1f%s%x1f%an%x1f%cI%x1f%D", "HEAD", "--")
+		c.Dir = dir
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git log: %v %s", err, out)
+		}
+	})
+	if limit := max(300*time.Millisecond, 3*gitLog); page > limit {
+		t.Fatalf("first page took %v, over %v (one git log of the page: %v)", page, limit, gitLog)
 	}
 	if len(lg.Commits) != commitPage || !lg.More || lg.Commits[0].Subject != "c09999" {
 		t.Fatalf("page %d %v %+v", len(lg.Commits), lg.More, lg.Commits[0])

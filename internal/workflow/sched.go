@@ -280,8 +280,17 @@ func (sc *Scheduler) watch(ctx context.Context, s Schedule, now time.Time) {
 	}
 }
 
-// Wait blocks until the runs Tick started end.
+// Wait blocks until the runs Tick or Go started end.
 func (sc *Scheduler) Wait() { sc.wg.Wait() }
+
+// Go runs fn in the background as a run Wait waits for.
+func (sc *Scheduler) Go(fn func()) {
+	sc.wg.Add(1)
+	go func() {
+		defer sc.wg.Done()
+		fn()
+	}()
+}
 
 // Loop ticks every minute until ctx ends.
 func (sc *Scheduler) Loop(ctx context.Context) {

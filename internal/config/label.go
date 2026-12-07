@@ -27,7 +27,7 @@ var Curated = []Named{
 // labels name the other settings so they read without the config key.
 var labels = map[string]string{
 	"tend.offered": "Tend offer answered", "tasks.location": "Task lists live in", "tasks.commit": "Commit specs and tasks", "tasks.ignore": "Keep uncommitted tasks out by",
-	"git.branch": "Branch name template", "git.worktree": "Worktree path template",
+	"git.branch": "Branch name template", "git.worktree": "Worktree path template", "git.worktree_auto_remove": "Remove merged worktrees on their own",
 	"ci.none": "No CI: a local test receipt counts as green", "warden.merge": "Merging green batch PRs", "warden.cleanup": "Cleanup after a batch", "warden.max": "Parallel workers at most",
 	"warden.mode": "Batch check speed", "warden.stuck_minutes": "Worker stuck after (min)", "warden.worker_model": "Worker model",
 	"route.domain": "Product nouns that are not risk", "stack.test": "Test command", "ask.timeout": "Wait for your answer (min)",
@@ -50,7 +50,7 @@ var labels = map[string]string{
 	"roles.decisions": "Decisions are settled by (role chain)", "roles.btw": "Side questions run on (role chain)",
 	"session.agent": "New sessions start with agent", "btw.model": "Side questions (/btw) run on", "session.model": "New sessions start with model",
 	"schedule.grace": "Missed runs still start within (min)", "session.goal_max_turns": "Goal stops after (turns)", "session.goal_max_cost": "Goal stops after spending ($)",
-	"session.auto_compact": "Automatically compact context", "session.auto_compact_percent": "Compact context at (%)",
+	"sessions.auto_archive": "Archive idle sessions after", "session.auto_compact": "Automatically compact context", "session.auto_compact_percent": "Compact context at (%)",
 	"kit.skills":              "Skills given to every agent",
 	"connect.telegram.notify": "Telegram alerts channel", "connect.telegram.chat": "Telegram chat channel",
 	"connect.telegram.kinds": "Telegram sends these kinds", "connect.telegram.users": "Telegram users who may answer",

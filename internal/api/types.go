@@ -172,6 +172,14 @@ type Session struct {
 	PRs    []string     `json:"prs,omitempty"`
 	Links  []string     `json:"links,omitempty"`
 	Parent string       `json:"parent,omitempty"`
+	// ForkOf is the session this one was forked from, at its message ForkAt (that message's
+	// event seq); the fork starts with the conversation up to it.
+	ForkOf string `json:"fork_of,omitempty"`
+	ForkAt int64  `json:"fork_at,omitempty"`
+	// CutFrom is the session a /cut continued into this one; CutTo the one this session was cut
+	// into. The history before the cut stays in the older session.
+	CutFrom string `json:"cut_from,omitempty"`
+	CutTo   string `json:"cut_to,omitempty"`
 	// Goal is pinned by a person (/goal); the daemon continues the session toward it.
 	Goal      string `json:"goal,omitempty"`
 	GoalState string `json:"goal_state,omitempty"`
@@ -482,6 +490,17 @@ type BtwAnswer struct {
 	Model    string   `json:"model,omitempty"`
 	Error    string   `json:"error,omitempty"`
 	CostUSD  *float64 `json:"cost_usd,omitempty"`
+}
+
+// Handoff is POST /v1/sessions/{id}/handoff: the Markdown file a subagent wrote from the session
+// for another session, agent or harness to continue it, and, when it migrated, the session started
+// on Agent and Model with the file as its first message.
+type Handoff struct {
+	Session  string `json:"session"`
+	Path     string `json:"path"`
+	Agent    string `json:"agent,omitempty"`
+	Model    string `json:"model,omitempty"`
+	Migrated string `json:"migrated,omitempty"`
 }
 
 // TaskRunReq is the task_run tool's request: a shell command or a workflow name, run in the

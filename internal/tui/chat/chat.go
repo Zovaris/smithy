@@ -130,20 +130,21 @@ type chatView struct {
 	schedSt      scheduledView      // the open /scheduled
 	opener       func(string) error // opens a URL; nil: the default browser
 	mcp          mcpPanel
-	queue        queuePanel  // /queue state
-	jobs         jobsPanel   // /tasks state
-	inbox        inboxPanel  // /inbox and the header unread chip
-	forge        statsPanel  // /stats state
-	plans        plansPanel  // /plans state
-	mem          memoryPanel // /memory state
-	queues       sendQueues  // messages typed during a session's turn, sent in order when it ends
-	qEdit        bool        // the input holds a queued message taken back with up
-	runEdit      bool        // the input holds a suggested command being edited: enter runs it
-	pairRunEdit  bool        // the same for the other split pane's composer
-	stopAsked    bool        // ctrl+c interrupted this turn; a second one quits
-	selecting    bool        // ctrl+s: the mouse goes to the terminal so text can be selected
-	infoBack     chatOverlay // where esc on the info panel goes back to
-	setupSt      *api.Setup  // last GET /v1/setup
+	queue        queuePanel   // /queue state
+	jobs         jobsPanel    // /tasks state
+	inbox        inboxPanel   // /inbox and the header unread chip
+	storage      storagePanel // /storage state
+	forge        statsPanel   // /stats state
+	plans        plansPanel   // /plans state
+	mem          memoryPanel  // /memory state
+	queues       sendQueues   // messages typed during a session's turn, sent in order when it ends
+	qEdit        bool         // the input holds a queued message taken back with up
+	runEdit      bool         // the input holds a suggested command being edited: enter runs it
+	pairRunEdit  bool         // the same for the other split pane's composer
+	stopAsked    bool         // ctrl+c interrupted this turn; a second one quits
+	selecting    bool         // ctrl+s: the mouse goes to the terminal so text can be selected
+	infoBack     chatOverlay  // where esc on the info panel goes back to
+	setupSt      *api.Setup   // last GET /v1/setup
 	setupSel     int
 	setupStep    setupStep
 	setupNote    string // a fix, an error or install output shown in the open overlay
@@ -232,9 +233,12 @@ type chatView struct {
 	cfgEd         *cfgEditor         // /config's inline editor under the focused row; nil when closed
 	cfgFull       bool               // /config fills the screen with a detail pane
 	evAt          time.Time          // when the event being applied happened
-	dirty         int                // files changed in the folder's repo, -1 outside one
-	homeIn        valueBump          // the empty screen's entrance
-	tabsOn        bool               // ui.agent_tabs: the sessions as tabs under the header
+	evSeq         int64              // the event being applied's seq
+	forkPts       map[string][]forkPoint
+	forkSel       int
+	dirty         int       // files changed in the folder's repo, -1 outside one
+	homeIn        valueBump // the empty screen's entrance
+	tabsOn        bool      // ui.agent_tabs: the sessions as tabs under the header
 
 	server      string                                     // the saved server name, local or URL this chat talks to
 	picker      *connectPicker                             // /connect's state while its box is open
@@ -710,6 +714,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.jobsLoaded(msg)
 	case inboxMsg:
 		return m.inboxLoaded(msg), nil
+	case storageMsg:
+		return m.storageLoaded(msg), nil
+	case storageDoneMsg:
+		return m.storageDone(msg)
 	case jobsTickMsg:
 		if msg.seq != m.jobs.seq || m.overlay != overlayJobs {
 			return m, nil
@@ -840,7 +848,7 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case msg.Err != nil:
 			m.conn, m.connErr = "reconnecting", msg.Err.Error()
 		case msg.Event != nil && msg.Event.Seq > m.last:
-			m.last = msg.Event.Seq
+			m.last, m.evSeq = msg.Event.Seq, msg.Event.Seq
 			m.event(msg.Event.Kind, msg.Event.Session, msg.Event.Time, msg.Event.Data)
 			if m.last >= m.heldTo {
 				m.release()
@@ -1404,10 +1412,14 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.mcpBox(out, w, m.height)
 	case overlayQueue:
 		out = m.queueBox(out, w, m.height)
+	case overlayFork:
+		out = m.forkBox(out, w, m.height)
 	case overlayJobs:
 		out = m.jobsBox(out, w, m.height)
 	case overlayInbox:
 		out = m.inboxBox(out, w, m.height)
+	case overlayStorage:
+		out = m.storageBox(out, w, m.height)
 	case overlayStats:
 		out = m.statsBox(out, w, m.height)
 	case overlayPlans:

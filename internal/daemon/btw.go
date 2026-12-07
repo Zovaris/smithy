@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -239,6 +240,11 @@ func (sv *Server) Btw(id, q string, thread []BtwTurn, wait bool) (BtwAnswer, err
 // its usage to session id; on a usage limit the next entry answers (noted in the session), and
 // used is the model that did when it moved.
 func (sv *Server) cheapSide(id string, chain []roles.Entry, prompt string) (string, *float64, string, error) {
+	return sv.sideRun(id, chain, prompt, 0, btwTimeout)
+}
+
+// sideRun is cheapSide with room for tokens of reply (0: the default) within timeout.
+func (sv *Server) sideRun(id string, chain []roles.Entry, prompt string, tokens int, timeout time.Duration) (string, *float64, string, error) {
 	tmp, err := os.MkdirTemp("", "smithy-btw-")
 	if err != nil {
 		return "", nil, "", err
@@ -264,7 +270,10 @@ func (sv *Server) cheapSide(id string, chain []roles.Entry, prompt string) (stri
 	if !ok {
 		return "", nil, "", errors.New("this agent cannot answer side questions")
 	}
-	ctx, cancel := context.WithTimeout(sv.ctx(), btwTimeout)
+	if ar, ok := r.(*apiRunner); ok && tokens > 0 {
+		ar.sideMax = tokens
+	}
+	ctx, cancel := context.WithTimeout(sv.ctx(), timeout)
 	defer cancel()
 	e := &btwEmit{quietEmit: quietEmit{e: &emitter{sv: sv, id: id}}}
 	ans, err := side.Side(ctx, prompt, e)
@@ -317,7 +326,7 @@ func (r *apiRunner) Side(ctx context.Context, prompt string, e Emit) (string, er
 }
 
 func (r *apiRunner) sideOnce(ctx context.Context, prompt string, e Emit) (string, error) {
-	req := apiloop.Request{Model: r.chat.Model, Messages: []apiloop.Message{apiloop.UserText(prompt)}, MaxTokens: 1024}
+	req := apiloop.Request{Model: r.chat.Model, Messages: []apiloop.Message{apiloop.UserText(prompt)}, MaxTokens: cmp.Or(r.sideMax, 1024)}
 	var out strings.Builder
 	rep, err := r.chat.Provider.Stream(ctx, req, func(s string) { out.WriteString(s) })
 	if err != nil {

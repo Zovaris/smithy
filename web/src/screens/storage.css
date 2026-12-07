@@ -1,0 +1,33 @@
+/* Settings > Storage: a total, one bar split by kind, then flat rows; worktrees grouped by repo
+   under hairlines. Sizes sit in one right-aligned column; a delete's question replaces its button. */
+#set-storage, #set-worktrees { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sto-total { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.sto-total .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sto-big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sto-bar { display: flex; height: 8px; overflow: hidden; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--t-text) 6%, transparent); }
+.sto-bar > span { min-width: 2px; }
+.sto-c0 { background: var(--t-primary); }
+.sto-c1 { background: color-mix(in srgb, var(--t-primary) 45%, var(--t-bg)); }
+.sto-c2 { background: var(--t-ok); }
+.sto-c3 { background: var(--t-wait); }
+.sto-c4 { background: color-mix(in srgb, var(--t-text) 55%, var(--t-bg)); }
+.sto-c5 { background: color-mix(in srgb, var(--t-text) 30%, var(--t-bg)); }
+.sto-cx { background: none; box-shadow: inset 0 0 0 1px var(--t-line-strong); }
+.sto-dot { flex: none; width: 8px; height: 8px; border-radius: var(--radius-sm); }
+.sto-row, .sto-wt, .sto-repo-head { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+.sto-label { font-weight: 500; white-space: nowrap; }
+.sto-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sto-size { flex: none; margin-left: auto; width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
+.sto-ask { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.sto-repo { border-top: 1px solid var(--t-line); }
+.sto-repo:first-of-type { border-top: 0; }
+.sto-repo-head { border-top: 0; padding-left: 0; padding-right: 0; }
+.sto-wt { padding-left: 16px; padding-right: 0; }
+.sto-wt-main { display: flex; flex-direction: column; min-width: 0; flex: 0 1 auto; }
+.sto-branch, .sto-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sto-tags { display: flex; align-items: center; gap: 6px; flex: none; }
+.sto-none { padding-left: 16px; }
+@media (max-width: 719px) {
+  .sto-path, .sto-meta { display: none; }
+  .sto-row, .sto-wt, .sto-repo-head { flex-wrap: wrap; }
+}

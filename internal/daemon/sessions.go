@@ -161,6 +161,9 @@ func newSessionID() string {
 }
 
 func titleOf(msg string) string {
+	if h, ok := strings.CutPrefix(strings.TrimSpace(msg), "# "); ok {
+		msg, _, _ = strings.Cut(h, "\n")
+	}
 	t := line1(msg, 80)
 	if t == "" {
 		return "New session"
@@ -194,6 +197,14 @@ func (sv *Server) applySession(e store.Event) {
 		var a struct{ Archived bool }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &a) == nil {
 			l.s.Archived = a.Archived
+			if !a.Archived {
+				l.s.Updated = e.Time
+			}
+		}
+	case KindSessionCut:
+		var c struct{ To string }
+		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &c) == nil {
+			l.s.CutTo = c.To
 		}
 	case KindSessionStatus:
 		var st struct{ Status, Detail string }

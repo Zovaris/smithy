@@ -21,7 +21,6 @@ import (
 	"github.com/Zovaris/smithy/internal/agents"
 	"github.com/Zovaris/smithy/internal/apiloop"
 	"github.com/Zovaris/smithy/internal/config"
-	"github.com/Zovaris/smithy/internal/limits"
 	"github.com/Zovaris/smithy/internal/proc"
 	"github.com/Zovaris/smithy/internal/roles"
 	"github.com/Zovaris/smithy/internal/text"
@@ -57,6 +56,7 @@ type apiRunner struct {
 	role    *roleChain // the chain a role session falls back along; nil for a named agent
 	cli     *cliRunner // the CLI entry the chain moved to, which runs the turns from then on
 	side    bool       // a /btw side question
+	sideMax int        // the side reply's token limit; 0 is 1024
 }
 
 func (r *apiRunner) Close() { r.chat.Close() }
@@ -447,10 +447,7 @@ func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 	base := filepath.Join(r.sdir, "turn-"+strconv.Itoa(r.n))
 	prompt, log := base+".prompt.md", base+".log"
 	r.lastLog = log
-	limit := MaxTranscript
-	if r.agent == "codex" {
-		limit = max(codexMaxTranscript, int(limits.Context("codex", r.model))*4)
-	}
+	limit := transcriptCap(r.agent, r.model)
 	if err := os.WriteFile(prompt, []byte(withSystem(r.agent, false, cliPrompt(history, msg, limit))), 0o600); err != nil {
 		return "", err
 	}

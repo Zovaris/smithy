@@ -229,6 +229,7 @@ button.row2 { width: 100%; text-align: left; }
 /* top meta bar (laptop and wider) */
 .meta-bar { display: none; }
 .meta-bar h1 { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.fork-of { margin-left: 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32ch; }
 .tag { display: inline-flex; align-items: center; gap: 6px; padding: 0; font-size: 12px; color: var(--t-text-2); min-width: 0; max-width: 100%; }
 .tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag .i, .tag .sph-icon { width: 14px; height: 14px; color: var(--t-text-3); }

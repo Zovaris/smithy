@@ -9,7 +9,7 @@ export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: 
 export type Sess = {
   id: string; agent: string; model?: string; effort?: string; dir: string; title: string;
   status: Status; detail?: string; created: string; updated: string; usage?: Usage; parent?: string;
-  goal?: string; goal_state?: string; archived?: boolean; active?: string;
+  goal?: string; goal_state?: string; archived?: boolean; active?: string; fork_of?: string; fork_at?: number; cut_from?: string; cut_to?: string;
 };
 // Cache is a turn's token split (session_cache), for the cache hit rate.
 export type Cache = { input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number; cache_read_known?: boolean; cache_read_incomplete?: boolean };
@@ -26,7 +26,8 @@ export type Part = { kind: "text"; text: string } | { kind: "tools"; tools: Tool
 // cut …" line sits between them.
 export type ShellLine = { text: string; err?: boolean };
 export type Shell = { id?: string; cmd: string; dir?: string; lines: ShellLine[]; code: number; error?: string; took_ms?: number; cut?: boolean };
-export type Item = { kind: "you"; text: string; at: string } | { kind: "agent"; parts: Part[]; at: string; end?: string; out?: number } | { kind: "shell"; x: Shell; at: string } | { kind: "note"; text: string; at: string };
+// seq is the session_message event's: the message a fork starts from.
+export type Item = { kind: "you"; text: string; at: string; seq?: number } | { kind: "agent"; parts: Part[]; at: string; end?: string; out?: number; seq?: number } | { kind: "shell"; x: Shell; at: string } | { kind: "note"; text: string; at: string };
 
 export type Diff = { stat: string; patch: string; truncated: boolean; at: string };
 // multi: several options may be picked (the answer joins them with ", "); other: free text is taken.
@@ -189,6 +190,9 @@ export function foldAll(s: Store, evs: Ev[]): Store {
       case "session_archive":
         if (sess) own("sessions")[id] = { ...sess, archived: d.archived === true };
         return;
+      case "session_cut":
+        if (sess) own("sessions")[id] = { ...sess, cut_to: str(d.to) };
+        return;
       case "session_changes":
         own("changes")[id] = d as Changes;
         return;
@@ -231,9 +235,10 @@ export function foldAll(s: Store, evs: Ev[]): Store {
       case "session_message": {
         if (!sess) return;
         const text = str(d.text);
-        if (d.role === "user") items(id).push({ kind: "you", text, at });
+        if (d.role === "user") items(id).push({ kind: "you", text, at, seq: e.seq });
         else {
           const turn = agentTurn(id);
+          turn.seq = e.seq;
           // The reply streams as session_text first. When the final message says something else (a
           // CLI's log can stream noise), it replaces the streamed text and keeps the tools.
           const streamed = turn.parts.flatMap((p) => (p.kind === "text" ? [p.text] : [])).join("");

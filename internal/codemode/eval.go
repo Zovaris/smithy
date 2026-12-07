@@ -41,6 +41,7 @@ func Eval(ctx context.Context, code, input string, l Limits) (out string, err er
 	if l.Time <= 0 {
 		l.Time = defaultTime
 	}
+	compileEngine()
 	ctx, cancel := context.WithTimeoutCause(ctx, l.Time, errTime)
 	defer cancel()
 	var logs bytes.Buffer
