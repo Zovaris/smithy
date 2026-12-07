@@ -281,12 +281,11 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
   .app { grid-template-columns: 292px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .app.collapsed { grid-template-columns: 0 minmax(0, 1fr); }
   .app.collapsed .side { visibility: hidden; }
-  /* Collapse and expand slide the sidebar out under the column edge: the track eases to 0 while the
-     sidebar keeps its width (so nothing inside rewraps) and fades; closing is quicker than opening. */
-  .app { overflow: clip; transition: grid-template-columns var(--sph-motion-normal) var(--sph-ease-emphasis); }
-  .app.collapsed { transition-duration: 150ms; }
-  .app > .side { width: 292px; justify-self: end; transition: opacity var(--sph-motion-normal) var(--sph-ease-emphasis), visibility 0s; }
-  .app.collapsed > .side { opacity: 0; transition: opacity var(--sph-motion-fast) var(--sph-ease-exit), visibility 0s 150ms; }
+  /* Showing the sidebar or the side panel: the track opens at once (one reflow, none per frame) and
+     the panel slides 12px in from its edge and fades (composite only). Hiding is instant. */
+  .app { overflow: clip; }
+  .app > .side { width: 292px; justify-self: end; transition: opacity var(--sph-motion-normal) var(--sph-ease-emphasis), translate var(--sph-motion-normal) var(--sph-ease-emphasis); }
+  .app.collapsed > .side { opacity: 0; translate: -12px; transition: none; }
   .top { display: none; }
   .side { display: flex; padding: 12px; border-right: 1px solid var(--t-line); }
   .side .grab { display: none; }
@@ -320,8 +319,8 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
   .app.collapsed:has(> .rail:not(.sheet)) { grid-template-columns: 0 minmax(0, 1fr) 0; }
   .app.with-rail:has(> .rail:not(.sheet)) { grid-template-columns: 292px minmax(0, 1fr) 352px; }
   .app.with-rail.collapsed:has(> .rail:not(.sheet)) { grid-template-columns: 0 minmax(0, 1fr) 352px; }
-  .app > .rail:not(.sheet) { display: flex; flex-direction: column; gap: 24px; padding: 16px; border-left: 1px solid var(--t-line); overflow: auto; background: var(--t-side); width: 352px; justify-self: start; visibility: hidden; opacity: 0; transition: opacity var(--sph-motion-fast) var(--sph-ease-exit), visibility 0s 150ms; }
-  .app.with-rail > .rail:not(.sheet) { visibility: visible; opacity: 1; transition: opacity var(--sph-motion-normal) var(--sph-ease-emphasis), visibility 0s; }
+  .app > .rail:not(.sheet) { display: flex; flex-direction: column; gap: 24px; padding: 16px; border-left: 1px solid var(--t-line); overflow: auto; background: var(--t-side); width: 352px; justify-self: start; visibility: hidden; opacity: 0; translate: 12px; }
+  .app.with-rail > .rail:not(.sheet) { visibility: visible; opacity: 1; translate: 0; transition: opacity var(--sph-motion-normal) var(--sph-ease-emphasis), translate var(--sph-motion-normal) var(--sph-ease-emphasis); }
 }
 @media (hover: none) { .tool summary:hover, .pill:hover, .sess:hover, .file:hover { background: none; } }
 @media (prefers-reduced-motion: reduce) {
@@ -348,17 +347,13 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 @media (prefers-reduced-motion: reduce) { .composer.shimmer::before { display: none; } }
 
 
-/* View transitions on navigation: only the main column moves: the old page fades out and up 6px in
-   100ms, the new one rises 10px and fades in over 200ms after 40ms (ease-out), 240ms in all.
-   The root (sidebar, rail, header) does not animate, so the sidebar highlight switches at once.
-   Reduced motion skips it (the reduced-motion block above). */
+/* View transitions on navigation: only the main column changes: the old page goes at once and the
+   new one fades in over 120ms (ease-out), no movement and no delay: pages switch many times a day.
+   The root (sidebar, rail, header) does not animate. Reduced motion skips it (block above). */
 .main { view-transition-name: main; }
-::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-::view-transition-group(main) { animation: none; }
-::view-transition-old(main) { animation: .1s var(--sph-ease-exit) both vt-out; }
-::view-transition-new(main) { animation: .2s var(--sph-ease-emphasis) .04s both vt-in; }
-@keyframes vt-out { to { opacity: 0; transform: translateY(-6px); } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
+::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(main) { animation: none; }
+::view-transition-old(main) { display: none; }
+::view-transition-new(main) { animation: var(--sph-motion-fast) var(--sph-ease-emphasis) both fade; }
 
 /* Compact sidebar (default): a 72px rail for the pages, each an icon over its label, grouped by a
    rule, beside New session and the sessions, one line each (title, status mark, age). */
