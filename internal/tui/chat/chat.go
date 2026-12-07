@@ -232,9 +232,12 @@ type chatView struct {
 	cfgEd         *cfgEditor         // /config's inline editor under the focused row; nil when closed
 	cfgFull       bool               // /config fills the screen with a detail pane
 	evAt          time.Time          // when the event being applied happened
-	dirty         int                // files changed in the folder's repo, -1 outside one
-	homeIn        valueBump          // the empty screen's entrance
-	tabsOn        bool               // ui.agent_tabs: the sessions as tabs under the header
+	evSeq         int64              // the event being applied's seq
+	forkPts       map[string][]forkPoint
+	forkSel       int
+	dirty         int       // files changed in the folder's repo, -1 outside one
+	homeIn        valueBump // the empty screen's entrance
+	tabsOn        bool      // ui.agent_tabs: the sessions as tabs under the header
 
 	server      string                                     // the saved server name, local or URL this chat talks to
 	picker      *connectPicker                             // /connect's state while its box is open
@@ -840,7 +843,7 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case msg.Err != nil:
 			m.conn, m.connErr = "reconnecting", msg.Err.Error()
 		case msg.Event != nil && msg.Event.Seq > m.last:
-			m.last = msg.Event.Seq
+			m.last, m.evSeq = msg.Event.Seq, msg.Event.Seq
 			m.event(msg.Event.Kind, msg.Event.Session, msg.Event.Time, msg.Event.Data)
 			if m.last >= m.heldTo {
 				m.release()
@@ -1404,6 +1407,8 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.mcpBox(out, w, m.height)
 	case overlayQueue:
 		out = m.queueBox(out, w, m.height)
+	case overlayFork:
+		out = m.forkBox(out, w, m.height)
 	case overlayJobs:
 		out = m.jobsBox(out, w, m.height)
 	case overlayInbox:

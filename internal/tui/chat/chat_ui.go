@@ -59,6 +59,7 @@ const (
 	overlayPlans     // /plans: plans, their spec and tasks, read-only
 	overlayCommits   // /commits: the session repo's log, read-only
 	overlayInbox     // /inbox: what the daemon told you, newest first
+	overlayFork      // /fork pick: the message a fork starts from
 )
 
 // chatTool is the data of a "tool" event: one tool call of a session's turn.
@@ -444,6 +445,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openJobs()
 	case "queue":
 		return m.openQueue(), nil
+	case "fork":
+		return m.forkCommand(arg)
 	case "compact":
 		if arg != "" {
 			m.system("usage: /compact")
@@ -640,6 +643,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.mcpKey(k)
 	case overlayQueue:
 		return m.queueKey(msg)
+	case overlayFork:
+		return m.forkKey(k)
 	case overlayStats:
 		return m.statsKey(msg)
 	case overlayPlans:

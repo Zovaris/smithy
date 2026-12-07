@@ -163,6 +163,9 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 	case sessionArchivedMsg:
 		m.sessionArchived(msg)
 		return m, nil, true
+	case sessionForkedMsg:
+		m.forked(msg)
+		return m, nil, true
 	case sessionCompactMsg:
 		if msg.err != nil {
 			m.into(msg.id, chatMsg{who: "daemon", kind: "system", text: "could not compact: " + msg.err.Error()})
