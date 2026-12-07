@@ -40,14 +40,19 @@ export default function Stats() {
   if (!view) return <section class="page"><Notice>The daemon sent no stats views.</Notice></section>;
   return (
     <section class="page fg" aria-label="Stats">
-      <header>
-        <h2>Stats</h2>
-        <p>{rep.repo} · {rep.watch}{rep.demo ? " · demo" : ""}</p>
+      <header class="page-head">
+        <div>
+          <h2>Stats</h2>
+          <p>{rep.repo} · {rep.watch}{rep.demo ? " · demo" : ""}</p>
+        </div>
+        <span class="sp" />
         <Scope all={all} onChange={setAll} />
+        <Button variant="secondary" size="sm" onClick={() => loadForge(all).then(setRep, (e) => setErr(String(e?.message ?? e)))}>Reload</Button>
       </header>
       {err && <Notice variant="danger">{err}</Notice>}
       <Tabs ariaLabel="Stats views" value={view.name} onValueChange={setTab} items={rep.views.map((v) => ({ value: v.name, label: v.name }))}>
         <p class="t3 fg-meaning">{view.meaning}</p>
+        <Metrics view={view} />
         <ViewTable view={view} onOpen={setOpen} />
       </Tabs>
       {open && <Detail row={open} onClose={() => setOpen(null)} />}
@@ -56,6 +61,21 @@ export default function Stats() {
 }
 
 type R = Record<string, unknown> & { id: string; row: StatsRow };
+
+// Metrics puts a label/value view's plain counts (a whole number, nothing else) in one row of
+// big numbers split by hairlines, up to six. The daemon sends no earlier period, so no change.
+function Metrics({ view }: { view: StatsView }) {
+  if (!view.cols.every((c) => c === "")) return null;
+  const m = view.rows.filter((r) => !r.head && /^\d[\d,]*$/.test(String(r.cells[1] ?? "").trim())).slice(0, 6);
+  if (m.length < 2) return null;
+  return (
+    <dl class="fg-metrics">
+      {m.map((r, i) => (
+        <div key={i}><dt>{r.cells[0]}</dt><dd class={r.tone === "err" ? toneClass(r.tone) : ""}>{r.cells[1]}</dd></div>
+      ))}
+    </dl>
+  );
+}
 
 // ViewTable shows a view as one card per section (the rows under each heading row, the heading as
 // the card's title and count), leaving out the columns no row fills. A view with no rows says so.
