@@ -26,7 +26,7 @@ export function ServiceSwitches({ wide = false }: { wide?: boolean }) {
   if (!s) return guard;
   const auto = s.auto.enabled;
   const pair = (
-    <div class={"svc" + (wide ? " wide" : "")} role="group" aria-label="Background services">
+    <div class={"svc" + (wide ? " wide" : " stack")} role="group" aria-label="Background services">
       <span class="svc-chip" title={auto ? `auto on: ${s.auto.running} running, up to ${s.auto.max_per_day} a day` : "auto off: nothing starts on its own"}>
         <Toggle size="sm" label="Auto" checked={auto} onCheckedChange={(on) => setAuto(on).catch(fail)} />
         <span class={auto ? "" : "t3"}>auto {auto ? (s.auto.running ? `· ${s.auto.running}` : "on") : "off"}</span>
