@@ -14,6 +14,7 @@ const HINTS: Record<string, string> = {
   goal: "session goal",
   btw: "side question",
   fork: "new session from the last message",
+  cut: "continue in a new session from the summary",
   skills: "skills and MCP",
   theme: "steel, frost, plum, moss, dune, dusk, rose, flexoki, tinta, light or dark",
   mode: "transcript detail",

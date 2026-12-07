@@ -9,7 +9,7 @@ export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: 
 export type Sess = {
   id: string; agent: string; model?: string; effort?: string; dir: string; title: string;
   status: Status; detail?: string; created: string; updated: string; usage?: Usage; parent?: string;
-  goal?: string; goal_state?: string; archived?: boolean; active?: string; fork_of?: string; fork_at?: number;
+  goal?: string; goal_state?: string; archived?: boolean; active?: string; fork_of?: string; fork_at?: number; cut_from?: string; cut_to?: string;
 };
 // Cache is a turn's token split (session_cache), for the cache hit rate.
 export type Cache = { input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number; cache_read_known?: boolean; cache_read_incomplete?: boolean };
@@ -189,6 +189,9 @@ export function foldAll(s: Store, evs: Ev[]): Store {
       }
       case "session_archive":
         if (sess) own("sessions")[id] = { ...sess, archived: d.archived === true };
+        return;
+      case "session_cut":
+        if (sess) own("sessions")[id] = { ...sess, cut_to: str(d.to) };
         return;
       case "session_changes":
         own("changes")[id] = d as Changes;

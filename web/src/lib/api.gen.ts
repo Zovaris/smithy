@@ -381,6 +381,8 @@ export type Session = {
   parent?: string;
   fork_of?: string;
   fork_at?: number;
+  cut_from?: string;
+  cut_to?: string;
   goal?: string;
   goal_state?: string;
   goal_turns?: number;
