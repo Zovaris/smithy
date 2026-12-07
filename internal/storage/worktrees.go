@@ -57,8 +57,8 @@ func (l Lister) git(dir string, args ...string) (string, error) {
 	return ghx.Git(r, dir, args...)
 }
 
-// top is the main checkout of the repo dir is in.
-func (l Lister) top(dir string) (string, error) {
+// Top is the main checkout of the repo dir is in, resolved.
+func (l Lister) Top(dir string) (string, error) {
 	c, err := l.git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil || filepath.Base(c) != ".git" {
 		return "", fmt.Errorf("storage: %s is not a git checkout", dir)
@@ -69,7 +69,7 @@ func (l Lister) top(dir string) (string, error) {
 // entries are repo's linked worktrees as git lists them, resolved; the main checkout, bare and
 // prunable (folder gone) ones are left out.
 func (l Lister) entries(repo string) (string, []entry, error) {
-	top, err := l.top(repo)
+	top, err := l.Top(repo)
 	if err != nil {
 		return "", nil, err
 	}
