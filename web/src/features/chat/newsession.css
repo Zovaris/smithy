@@ -5,9 +5,9 @@
 .ns-home { display: flex; flex-direction: column; position: relative; }
 .ns-home::before, .ns-home::after { content: ""; flex: 1 1 0; }
 .hello.ns { flex: none; position: relative; max-width: 760px; gap: 16px; padding-block: 16px; }
-.ns-panel { border: 1px solid var(--t-line-strong); border-radius: var(--radius); background: var(--t-card); box-shadow: var(--sph-shadow-popover); transition: border-color .15s; }
+.ns-panel { border: 1px solid var(--t-line-strong); border-radius: var(--radius); background: var(--t-card); transition: border-color .15s; }
 .ns-panel:focus-within { border-color: color-mix(in srgb, var(--t-ember) 45%, var(--t-line-strong)); }
-.ns-panel .composer { border: 0; background: none; box-shadow: none; }
+.ns-panel .composer { border: 0; background: none; }
 .ns-compose .composer-wrap { padding: 0; }
 .ns-compose .menu { bottom: auto; top: calc(100% + 6px); left: 0; right: 0; }
 .ns-pick { gap: 6px; max-width: 100%; color: var(--t-text-2); font-weight: 400; }

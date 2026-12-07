@@ -11,7 +11,7 @@
 .provider-row { flex-wrap: wrap; row-gap: 6px; }
 .provider-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
 .provider-row [role="status"] { order: 1; flex-basis: 100%; }
-.provider-fail { color: var(--sph-danger); }
+.provider-fail { color: var(--t-fail-text); }
 
 .set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .set-body .sph-section-header { margin: 0; }
@@ -21,7 +21,7 @@
 /* Harness table: the MCP column wraps. */
 .harness-table td:last-child { white-space: normal; overflow-wrap: anywhere; }
 .harness-table .mcp-err { display: inline-flex; gap: 6px; align-items: baseline; color: var(--t-text-3); font-size: 12px; line-height: 1.45; }
-.harness-table .mcp-err > span { color: var(--t-wait); }
+.harness-table .mcp-err > span { color: var(--t-wait-text); }
 .harness-table td, .harness-table th { height: 44px; vertical-align: middle; }
 .harness-table .hn { display: inline-flex; align-items: center; gap: 8px; }
 .harness-table .num { font-variant-numeric: tabular-nums; }
@@ -77,6 +77,14 @@
 /* One section at a time. Wide: Settings takes over the app sidebar (Back, filter, sections,
    version) and the section uses the pane, up to 760px. Narrower: the filter and a Select. */
 .set-page { max-width: 760px; }
+@media (min-width: 760px) { .set-page { margin-inline: 0; } }
+/* A label sits left of its control, with its help under it. */
+.kv .lbl { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.kv:has(> .lbl) { flex-wrap: wrap; }
+@media (max-width: 520px) { .kv .lbl { flex-basis: 100%; } }
+.kv .lbl b { font-size: 13px; font-weight: 500; }
+.kv .lbl .t3 { font-size: 12px; }
+@media (max-width: 759px) { .set-body > .sph-section-header { display: none; } }
 .set-page .set-filter { width: min(100%, 320px); }
 .set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .set-body .sph-section-header { margin: 0; }
@@ -105,9 +113,8 @@
 /* Setting rows: a dot marks a changed value; reset is an icon in a fixed slot right of the control,
    shown on hover or focus so nothing shifts. Descriptions are muted, two lines at most. */
 .sph-settings__label .mod { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--sph-accent); vertical-align: middle; }
-.sph-settings__key { opacity: .7; font-size: 11px; }
+.sph-settings__key { font-size: 11px; }
 .sph-settings__description .desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--t-text-3); }
-.sph-settings__description .dflt { opacity: .8; }
 .reset-slot { display: inline-flex; width: var(--control-h); flex: none; }
 .reset-slot .reset { opacity: 0; transition: opacity .15s; }
 .sph-settings__row:hover .reset, .sph-settings__row:focus-within .reset { opacity: 1; }
@@ -117,9 +124,9 @@
 .doc { display: flex; flex-direction: column; gap: 12px; }
 .doc-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; }
 .doc-ic { color: var(--t-text-3); }
-.doc-ic.ok { color: var(--t-ok); }
-.doc-ic.warn { color: var(--t-wait); }
-.doc-ic.fail { color: var(--t-fail); }
+.doc-ic.ok { color: var(--t-ok-text); }
+.doc-ic.warn { color: var(--t-wait-text); }
+.doc-ic.fail { color: var(--t-fail-text); }
 .doc-ok summary { cursor: pointer; padding: 8px 0; font-size: 13px; color: var(--t-text-2); border-top: 1px solid var(--t-line); }
 /* Flat sections: no frame around a group of settings; rows keep their hairlines. Only the agent
    list, an interactive list, keeps its surface. */
@@ -127,7 +134,7 @@
 .set-body .card:not(:has(> .row2)) > :first-child { border-top: 0; }
 .set-body .card:not(:has(> .row2)) > .kv, .set-body .card:not(:has(> .row2)) > .role { padding-left: 0; padding-right: 0; }
 /* Theme tiles: a mini preview (page, surface, text, muted text, accent) over the name; a check marks the chosen one. */
-#set-theme { flex-direction: column; align-items: stretch; }
+#set-theme { flex-direction: column; align-items: stretch; } #set-theme .lbl { flex: none; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
 .tile { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--t-line); border-radius: var(--radius-lg); background: none; color: var(--t-text-2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .tile:hover { border-color: var(--t-line-strong); }
@@ -145,4 +152,4 @@
 #set-homeart > * { flex: none; }
 #set-homeart .sph-select { flex: 0 1 240px; min-width: 0; }
 #set-homeart .homeart-vis { width: 200px; }
-#set-homeart > .t3 { flex-basis: 100%; }
+#set-homeart > .lbl { flex: 1 1 100%; }

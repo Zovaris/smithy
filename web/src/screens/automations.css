@@ -1,4 +1,3 @@
 /* The page header loads with the page, not with the Cron tab: its New automation button never moves. */
-.sched-top { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
 .auto-tab { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
 .auto-foot { display: flex; flex-direction: column; gap: 6px; }

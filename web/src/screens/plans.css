@@ -1,6 +1,6 @@
-.pl .tone-ok { color: var(--t-ok); }
-.pl .tone-warn { color: var(--t-wait); }
-.pl .tone-err { color: var(--t-fail); }
+.pl .tone-ok { color: var(--t-ok-text); }
+.pl .tone-warn { color: var(--t-wait-text); }
+.pl .tone-err { color: var(--t-fail-text); }
 .pl .tone-muted { color: var(--t-text-3); }
 .pl-crumbs { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; color: var(--t-text-3); margin-bottom: 8px; }
 .pl-crumbs a { color: var(--t-text-2); text-decoration: none; }

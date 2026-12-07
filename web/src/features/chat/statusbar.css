@@ -4,7 +4,7 @@
 .usage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 0 2px 6px; font-size: 12px; color: var(--t-text-2); }
 .usage-bar .ub { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .usage-bar .ub-m { width: 40px; }
-.usage-bar .ub-p.ahead { color: var(--t-wait); }
+.usage-bar .ub-p.ahead { color: var(--t-wait-text); }
 /* On a phone the bar is one line: the first two numbers, no meters. */
 @media (max-width: 719px) {
   .usage-bar { flex-wrap: nowrap; overflow: hidden; gap: 12px; }

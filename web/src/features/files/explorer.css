@@ -15,9 +15,9 @@
 .fx-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-name.dir { color: var(--t-text); }
 .fx-mark { font-family: var(--sph-font-mono); font-size: 11px; font-weight: 600; margin-left: 6px; }
-.m-M { color: var(--t-wait); }
-.m-A, .m-U { color: var(--t-ok); }
-.m-D { color: var(--t-fail); }
+.m-M { color: var(--t-wait-text); }
+.m-A, .m-U { color: var(--t-ok-text); }
+.m-D { color: var(--t-fail-text); }
 .m-R { color: var(--t-primary); }
 .m-dot { color: var(--t-text-3); }
 .fx-pane { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -36,18 +36,18 @@
 .fx-num { flex: none; width: var(--gutter); padding-right: 12px; text-align: right; color: var(--t-text-3); user-select: none; }
 .fx-code { color: var(--t-text); }
 .hl-k { color: var(--t-ember); }
-.hl-s { color: var(--t-ok); }
+.hl-s { color: var(--t-ok-text); }
 .hl-c { color: var(--t-text-3); font-style: italic; }
-.hl-n { color: var(--t-wait); }
+.hl-n { color: var(--t-wait-text); }
 .hl-f { color: var(--t-primary); }
 .hl-t { color: var(--t-text); font-weight: 600; }
 .fx-diff { padding: 4px 0; }
 .fx-dline { white-space: pre; padding: 0 12px; line-height: 20px; }
-.fx-dline.add { color: var(--t-ok); background: color-mix(in srgb, var(--t-ok) 10%, transparent); }
-.fx-dline.del { color: var(--t-fail); background: color-mix(in srgb, var(--t-fail) 10%, transparent); }
+.fx-dline.add { color: var(--t-ok-text); background: color-mix(in srgb, var(--t-ok) 10%, transparent); }
+.fx-dline.del { color: var(--t-fail-text); background: color-mix(in srgb, var(--t-fail) 10%, transparent); }
 .fx-dline.hunk { color: var(--t-primary); }
 .fx-dline.meta { color: var(--t-text-3); }
-.fx-notice { color: var(--t-wait); }
+.fx-notice { color: var(--t-wait-text); }
 .fx-jump { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: min(560px, 90%); background: var(--t-card); border: 1px solid var(--t-line-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 25%); z-index: 2; border-radius: var(--radius-lg); }
 .fx-jump input { width: 100%; height: var(--control-h); border: 0; border-bottom: 1px solid var(--t-line); background: none; color: var(--t-text); padding: 0 10px; box-sizing: border-box; }
 .fx-jump ul { list-style: none; margin: 0; padding: 4px 0; max-height: 50vh; overflow: auto; }

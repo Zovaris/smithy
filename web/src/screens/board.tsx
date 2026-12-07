@@ -1,3 +1,4 @@
+import "../components/plain.css";
 import { PageHead } from "../components/pagehead";
 import { Scope, useScope } from "../components/scope";
 import { current } from "../lib/scope";
@@ -10,7 +11,7 @@ import "@zovaris/sephiro/css/task-board.css";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { get } from "../lib/client";
-import { blocked, COLUMNS, loadTasks, moved, moveTask, rel, type TaskBoard, type TaskCard, type TaskList } from "../lib/tasks";
+import { blocked, COLUMNS, loadTasks, moved, moveTask, type TaskBoard, type TaskCard, type TaskList } from "../lib/tasks";
 import { Skeleton } from "../components/skeleton";
 import { addProject } from "../lib/projects";
 import { go } from "../lib/router";
@@ -74,11 +75,8 @@ export default function Board() {
         {all ? `${board.lists.length} task list${board.lists.length === 1 ? "" : "s"} across projects` : !board.project ? "No project yet." : cur ? `${cur.tasks.length} task${cur.tasks.length === 1 ? "" : "s"} in ${pname} / ${cur.name}` : `No task files in ${pname}.`}>
         <Scope all={all} onChange={setAll} />
       </PageHead>
-      {(projects.length > 1 || board.lists.length > 1) && (
+      {board.lists.length > 1 && (
         <div class="seg-row">
-          {projects.length > 1 && !all && (
-            <SegmentedControl ariaLabel="Project" size="sm" value={board.project} onValueChange={setProject} options={projects.map((p) => ({ value: p.dir, label: p.name }))} />
-          )}
           {board.lists.length > 1 && (
             <SegmentedControl ariaLabel="Task list" size="sm" value={list} onValueChange={setList} options={board.lists.map((l) => ({ value: l.dir, label: l.name }))} />
           )}
@@ -98,8 +96,7 @@ export default function Board() {
             id: t.file,
             column: t.status,
             title: `${t.nn} · ${t.title}`,
-            path: rel(t.file, board.project),
-            tags: [...(t.blockers.length ? ["after " + t.blockers.join(", ")] : []), ...(t.pr ? ["PR"] : [])],
+            tags: [...(t.blockers.length ? ["after " + t.blockers.join(", ")] : []), ...(t.pr ? ["PR" + (/\/pull\/(\d+)/.exec(t.pr)?.[1] ? " #" + /\/pull\/(\d+)/.exec(t.pr)![1] : "")] : [])],
             status: t.status === "doing" ? "running" : blocked(cur, t) ? "attention" : undefined,
             statusLabel: t.status === "doing" ? "In progress" : blocked(cur, t) ? "Blocked" : undefined,
           }))}

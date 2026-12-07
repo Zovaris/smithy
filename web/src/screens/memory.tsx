@@ -92,8 +92,6 @@ export default function MemoryPage() {
       <div class="mem-bar">
         {!empty && <>
         <Input size="sm" className="mem-search" type="search" aria-label="Search memory" placeholder="Search memory" value={q} onInput={(e) => setQ(e.currentTarget.value)} spellcheck={false} />
-        <Select size="sm" ariaLabel="Project" value={f.project} onValueChange={(v) => setF({ ...f, project: v })}
-          options={[{ value: "", label: "All projects" }, ...projects.map((p) => ({ value: p.id, label: projectName(p.dir) }))]} />
         <Select size="sm" ariaLabel="Scope" value={f.scope} onValueChange={(v) => setF({ ...f, scope: v as Filter["scope"] })}
           options={[{ value: "", label: "All scopes" }, { value: "user", label: "User" }, { value: "project", label: "Project" }]} />
         <Button variant="primary" size="sm" onClick={() => setAdding(!adding)} aria-expanded={adding}>{adding ? "Close" : "Add"}</Button>

@@ -51,10 +51,10 @@ describe("feedback after an action is a toast, never content pushed above the pa
     expect(src("./screens/memory.tsx")).not.toContain('variant="success"');
     expect(src("./main.tsx")).not.toContain('class="t3 note"');
   });
-  it("settings rows are titled by label, with the key beside", () => {
+  it("settings rows are titled by label, with the key beside on a search only", () => {
     const t = src("./screens/settingsparts.tsx");
     expect(t).toContain("{titleOf(r)}");
-    expect(t).toContain("configKey: r.key");
+    expect(t).toContain('configKey: id === "filter" ? r.key : undefined');
   });
 });
 

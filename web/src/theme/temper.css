@@ -16,6 +16,7 @@
   --t-wait: #94590a;
   --t-ok: #13773a;
   --t-fail: #c81e1e;
+  --t-ok-text: color-mix(in srgb, var(--t-ok) 75%, var(--t-text)); --t-wait-text: color-mix(in srgb, var(--t-wait) 75%, var(--t-text)); --t-fail-text: color-mix(in srgb, var(--t-fail) 75%, var(--t-text));
   --t-add: rgb(22 163 74 / 0.10);
   --t-del: rgb(220 38 38 / 0.09);
   --t-primary: #18181a;

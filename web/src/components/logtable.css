@@ -13,7 +13,7 @@
 .lt-r.can:hover { background: color-mix(in srgb, var(--t-text) 4%, transparent); }
 .lt-r.warn { box-shadow: inset 2px 0 0 var(--t-wait); }
 .lt-r.err { box-shadow: inset 2px 0 0 var(--t-fail); background: color-mix(in srgb, var(--t-fail) 5%, transparent); }
-.lt-r.err > .lt-g { color: var(--t-fail); }
+.lt-r.err > .lt-g { color: var(--t-fail-text); }
 .lt-ch { display: inline-grid; place-items: center; width: 24px; height: var(--control-h); border-radius: var(--radius-sm); color: var(--t-text-3); }
 .lt-ch svg.i { transition: rotate var(--sph-motion-fast) var(--sph-ease-standard); }
 .lt-ch[aria-expanded="true"] svg.i { rotate: 90deg; }
