@@ -81,7 +81,7 @@ describe("fold", () => {
   });
   it("lets a different final reply replace noisy streamed text", () => {
     const s = run(started(), ev("session_text", { text: 'ms":1}\n' }), ev("session_tool", { name: "Read" }), ev("session_message", { role: "agent", text: "Clean." }));
-    expect((s.convo["s-1"][0] as any).parts).toEqual([{ kind: "tools", tools: [{ name: "Read" }] }, { kind: "text", text: "Clean." }]);
+    expect((s.convo["s-1"][0] as any).parts).toEqual([{ kind: "tools", tools: [{ name: "Read", at: "2026-11-25T10:00:00Z" }] }, { kind: "text", text: "Clean." }]);
   });
   it("uses the final reply when nothing streamed", () => {
     const s = run(started(), ev("session_message", { role: "user", text: "hi" }), ev("session_message", { role: "agent", text: "hello" }));
