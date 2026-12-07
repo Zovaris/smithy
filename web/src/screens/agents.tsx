@@ -1,3 +1,4 @@
+import { PageHead } from "../components/pagehead";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
 import "@zovaris/sephiro/css/section-header.css";
 import { useEffect, useState } from "preact/hooks";
@@ -22,22 +23,21 @@ function Lifetime() {
 export default function Usage() {
   const l = useLive();
   const [all, setAll] = useState(true);
+  const [gen, setGen] = useState(0);
   const cur = current();
   const st = all || !cur ? l.store : { ...l.store, order: l.store.order.filter((id) => inside(l.store.sessions[id]?.dir ?? "", cur)) };
   return (
     <section class="page agents-page" aria-label="Usage">
-      <header>
-        <h2>Usage</h2>
-        <p>Spend, tokens and activity across {sessions(st).length} sessions. <Spend /></p>
+      <PageHead title="Usage" sub={<>Spend, tokens and activity across {sessions(st).length} sessions. <Spend /></>} range="last 24 h" onReload={async () => setGen(gen + 1)}>
         <Scope all={all} onChange={setAll} label="Project filter" />
-      </header>
+      </PageHead>
       <div>
         <SectionHeader as="h3" title="Stats" meta="smithy stats" />
         <StatsCharts s={stats(st)} />
       </div>
       <div>
         <SectionHeader as="h3" title="Lifetime" meta="/usage · every project" />
-        <Lifetime />
+        <Lifetime key={gen} />
       </div>
     </section>
   );

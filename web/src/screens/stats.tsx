@@ -11,10 +11,11 @@ import "@zovaris/sephiro/css/table.css";
 import "@zovaris/sephiro/css/tabs.css";
 import { useEffect, useState } from "preact/hooks";
 import type { StatsReport, StatsRow, StatsView } from "../lib/api.gen";
-import { cellsOf, loadForge, sections, toneClass, usedCols } from "../lib/forge";
+import { cellsOf, change, loadForge, sections, toneClass, usedCols } from "../lib/forge";
 import { EmptyState } from "@zovaris/sephiro/empty-state";
 import "@zovaris/sephiro/css/empty-state.css";
 import { Skeleton } from "../components/skeleton";
+import { PageHead } from "../components/pagehead";
 import "./stats.css";
 
 const EVERY = 5000;
@@ -40,15 +41,10 @@ export default function Stats() {
   if (!view) return <section class="page"><Notice>The daemon sent no stats views.</Notice></section>;
   return (
     <section class="page fg" aria-label="Stats">
-      <header class="page-head">
-        <div>
-          <h2>Stats</h2>
-          <p>{rep.repo} · {rep.watch}{rep.demo ? " · demo" : ""}</p>
-        </div>
-        <span class="sp" />
+      <PageHead title="Stats" sub={<>{rep.repo} · {rep.watch}{rep.demo ? " · demo" : ""}</>} range={RANGE[view.name]}
+        onReload={() => loadForge(all).then((r) => (setRep(r), setErr("")), (e) => setErr(String(e?.message ?? e)))}>
         <Scope all={all} onChange={setAll} />
-        <Button variant="secondary" size="sm" onClick={() => loadForge(all).then(setRep, (e) => setErr(String(e?.message ?? e)))}>Reload</Button>
-      </header>
+      </PageHead>
       {err && <Notice variant="danger">{err}</Notice>}
       <Tabs ariaLabel="Stats views" value={view.name} onValueChange={setTab} items={rep.views.map((v) => ({ value: v.name, label: v.name }))}>
         <p class="t3 fg-meaning">{view.meaning}</p>
@@ -62,8 +58,12 @@ export default function Stats() {
 
 type R = Record<string, unknown> & { id: string; row: StatsRow };
 
+// RANGE is the time a view's numbers cover, shown in the head.
+const RANGE: Record<string, string> = { Overview: "last 24 h", Activity: "last 7 days", History: "last 30 days" };
+
 // Metrics puts a label/value view's plain counts (a whole number, nothing else) in one row of
-// big numbers split by hairlines, up to six. The daemon sends no earlier period, so no change.
+// big numbers split by hairlines, up to six. A count the daemon also sends for the period before
+// shows its change under it.
 function Metrics({ view }: { view: StatsView }) {
   if (!view.cols.every((c) => c === "")) return null;
   const m = view.rows.filter((r) => !r.head && /^\d[\d,]*$/.test(String(r.cells[1] ?? "").trim())).slice(0, 6);
@@ -71,7 +71,8 @@ function Metrics({ view }: { view: StatsView }) {
   return (
     <dl class="fg-metrics">
       {m.map((r, i) => (
-        <div key={i}><dt>{r.cells[0]}</dt><dd class={r.tone === "err" ? toneClass(r.tone) : ""}>{r.cells[1]}</dd></div>
+        <div key={i}><dt>{r.cells[0]}</dt><dd class={r.tone === "err" ? toneClass(r.tone) : ""}>{r.cells[1]}</dd>
+          {r.prev != null && <dd class="fg-prev">{change(Number(String(r.cells[1]).replace(/,/g, "")), Number(r.prev))}</dd>}</div>
       ))}
     </dl>
   );

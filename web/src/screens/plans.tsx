@@ -1,3 +1,4 @@
+import { PageHead } from "../components/pagehead";
 import { Scope, useScope } from "../components/scope";
 import { Notice } from "@zovaris/sephiro/notice";
 import { Table } from "@zovaris/sephiro/table";
@@ -74,11 +75,9 @@ function ListPage() {
   const n = (p: PlanInfo, s: string) => p.counts[s] ?? 0;
   return (
     <section class="page pl" aria-label="Plans">
-      <header>
-        <h2>Plans</h2>
-        <p>{l.plans.length ? `${l.plans.length} plan${l.plans.length === 1 ? "" : "s"} in ${l.home}` : `No plans in ${l.home} yet.`}</p>
+      <PageHead title="Plans" sub={l.plans.length ? `${l.plans.length} plan${l.plans.length === 1 ? "" : "s"} in ${l.home}` : `No plans in ${l.home} yet.`}>
         <Scope all={all} onChange={setAll} />
-      </header>
+      </PageHead>
       {l.plans.length === 0 ? (
         <Empty title="No plans yet" action="New session" onAction={() => go({ name: "new" })} command={ADD}>
           smelt writes a plan, a spec and its task files, to <code>{l.home}/&lt;repo&gt;/&lt;plan&gt;</code> when it plans work.

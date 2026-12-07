@@ -24,9 +24,8 @@
 .fg-kv .sph-table td:first-child { width: 30%; color: var(--t-text-2); }
 /* Flat sections: each view part is a title over its rows on the page, no frame. */
 .fg .card { border: 0; background: none; border-radius: 0; }
-/* Page head: a large title left, its scope and reload right. Metrics: one row of big numbers. */
-.page-head { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
-.page-head h2 { font-size: 22px; }
+/* Metrics: one row of big numbers, each with its change against the period before. */
+.fg-metrics dd.fg-prev { margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--t-text-3); }
 .fg-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin: 0 0 20px; border-top: 1px solid var(--t-line); border-bottom: 1px solid var(--t-line); }
 .fg-metrics div { padding: 12px 16px; border-left: 1px solid var(--t-line); }
 .fg-metrics div:first-child { border-left: 0; padding-left: 0; }

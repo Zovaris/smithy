@@ -1,3 +1,4 @@
+import { PageHead } from "../components/pagehead";
 import { Scope, useScope } from "../components/scope";
 import { current } from "../lib/scope";
 import { Notice } from "@zovaris/sephiro/notice";
@@ -34,13 +35,14 @@ export default function Board() {
   useEffect(() => {
     get("/v1/projects").then((l) => setProjects(l.projects ?? [])).catch(() => {});
   }, []);
-  useEffect(() => {
+  const load = () => {
     setErr("");
-    loadTasks(all ? "*" : project).then((b) => {
+    return loadTasks(all ? "*" : project).then((b) => {
       setBoard(b);
       setList((cur) => (b.lists.some((l) => l.dir === cur) ? cur : b.lists[0]?.dir ?? ""));
     }).catch((e) => setErr(String(e.message ?? e)));
-  }, [project, all]);
+  };
+  useEffect(() => void load(), [project, all]);
 
   const move = async (t: TaskCard, status: string) => {
     if (!board || !status || status === t.status) return;
@@ -67,13 +69,10 @@ export default function Board() {
   const pname = projects.find((p) => p.dir === board.project)?.name ?? board.project.split("/").pop();
   return (
     <section class="page" aria-label="Board">
-      <header>
-        <h2>Board</h2>
-        <p>
-          {all ? `${board.lists.length} task list${board.lists.length === 1 ? "" : "s"} across projects` : !board.project ? "No project yet." : cur ? `${cur.tasks.length} task${cur.tasks.length === 1 ? "" : "s"} in ${pname} / ${cur.name}` : `No task files in ${pname}.`}
-        </p>
+      <PageHead title="Board" onReload={() => load()} sub=
+        {all ? `${board.lists.length} task list${board.lists.length === 1 ? "" : "s"} across projects` : !board.project ? "No project yet." : cur ? `${cur.tasks.length} task${cur.tasks.length === 1 ? "" : "s"} in ${pname} / ${cur.name}` : `No task files in ${pname}.`}>
         <Scope all={all} onChange={setAll} />
-      </header>
+      </PageHead>
       {(projects.length > 1 || board.lists.length > 1) && (
         <div class="seg-row">
           {projects.length > 1 && !all && (
