@@ -6,7 +6,6 @@ import { Badge } from "@zovaris/sephiro/badge";
 import { Button } from "@zovaris/sephiro/button";
 import { Icon } from "@zovaris/sephiro/icon";
 import { IconButton } from "@zovaris/sephiro/icon-button";
-import { Kbd } from "@zovaris/sephiro/kbd";
 import { Notice } from "@zovaris/sephiro/notice";
 import "@zovaris/sephiro/css/badge.css";
 import "@zovaris/sephiro/css/button.css";
@@ -249,7 +248,6 @@ export function Composer({ placeholder, skills, paths, descs, agent = "", shimme
             </Button>
           )}
           <span class="sp" />
-          <span class="hints" aria-hidden="true"><Kbd keys="/" /> commands</span>
           {onShell && intent(text).kind === "shell" && (
             <Button variant="quiet" size="sm" className="pill" title="Run as a background task (!&cmd)" disabled={busy || !canSend} onClick={() => submit(true)}>
               <Icon name="clock" />

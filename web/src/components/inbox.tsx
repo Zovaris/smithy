@@ -9,7 +9,7 @@ import { currentServer, pickServer } from "../lib/auth";
 import { getJSON, postJSON } from "../lib/client";
 import { fresh, rows, target, watching, type Notice, type NoticeList } from "../lib/inbox";
 import { live, watch } from "../lib/live";
-import { notify } from "../lib/notify";
+import { fails, notify } from "../lib/notify";
 
 // seen is the newest notice id already shown, shared by the bell in the phone header and the
 // one in the desktop bar so a notice toasts once; -1 until the first load.
@@ -35,7 +35,7 @@ export default function Inbox() {
     load();
     return watch("notices", load);
   }, []);
-  const read = (ids: number[]) => postJSON("/v1/notices/read", { ids }).then(load, () => {});
+  const read = (ids: number[]) => postJSON("/v1/notices/read", { ids }).then(load, fails("Could not mark as read"));
   const select = (id: string) => {
     const n = list.find((x) => String(x.id) === id);
     if (!n) return;

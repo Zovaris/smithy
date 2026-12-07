@@ -8,12 +8,14 @@ const app = readFileSync(new URL("./app.css", import.meta.url), "utf8") + readFi
 const rule = (sel: string) => app.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
 
 describe("sidebar layout", () => {
-  it("full: pages right under New session, above the session list", () => {
+  it("full: few rows, the server with Search and a floating Pages menu, New session, waiting decisions, then the list", () => {
     const full = main.slice(main.indexOf("const full ="));
-    const at = (x: string) => full.indexOf(x);
-    expect(at("{newBtn}")).toBeGreaterThan(-1);
-    expect(at("{newBtn}")).toBeLessThan(at("{pages}"));
-    expect(at("{pages}")).toBeLessThan(at("{list}"));
+    expect(full).toMatch(/^const full = <>\{top\}\{newBtn\}\{waiting\}\{list\}\{foot\}<\/>;/);
+    const top = main.slice(main.indexOf('<div class="side-top">'), main.indexOf("const waiting"));
+    expect(top).toContain('aria-keyshortcuts="Meta+K"');
+    expect(top).toContain('items={NAV.filter((i) => i.id !== "settings")} pending={pending} icon');
+    expect(main).toContain("const waiting = pending > 0 &&");
+    expect(main.slice(main.indexOf("const foot ="))).toMatch(/^const foot = \(\s*<div class="foot">\s*\{!compact && proj\}/);
   });
   it("compact: a 72px rail whose links show their labels, Work then More, beside the session list", () => {
     expect(app).toMatch(/\.side\.compact \{[^}]*grid-template-columns: 72px/);

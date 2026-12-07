@@ -67,6 +67,12 @@ export function desktopShell(w: { __SMITHY_TRANSPORT__?: unknown; __TAURI__?: { 
   return w.__SMITHY_TRANSPORT__ ? (w.__TAURI__?.core?.invoke ?? null) : null;
 }
 
+// desktopNotify is the desktop app's OS-notification switch (on by default), null in a browser.
+export function desktopNotify(w: Parameters<typeof desktopShell>[0]) {
+  const inv = desktopShell(w);
+  return inv && { get: async () => (await inv("os_notify")) !== false, set: (on: boolean) => inv("set_os_notify", { on }) };
+}
+
 // localDaemonOn reads client.local_daemon: on unless set off.
 export const localDaemonOn = (r?: { value: string; default: string }) => !["off", "false", "0", "no"].includes((r?.value || r?.default || "on").trim().toLowerCase());
 

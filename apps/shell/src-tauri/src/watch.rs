@@ -45,16 +45,18 @@ pub fn fresh(seen: Option<i64>, list: &[Notice]) -> (Vec<Notice>, i64) {
     (out, top)
 }
 
-// title is a notification's title: the server it came from, unless the hub already tagged it.
-// watching reports whether n is about the session the focused window shows (its URL fragment):
-// then it is not news and gets no native notification; the web marks it read.
-pub fn watching(n: &Notice, focused: bool, fragment: &str) -> bool {
-    focused
-        && n.server.is_empty()
-        && !n.session.is_empty()
-        && fragment == format!("/s/{}", n.session)
+// native says whether n gets an OS notification: only while the setting is on and the window is
+// not focused (a focused window shows its own toasts and inbox), and only for what needs a look: a
+// session done or failed, or a decision waiting.
+pub fn native(n: &Notice, on: bool, focused: bool) -> bool {
+    on && !focused
+        && matches!(
+            n.kind.as_str(),
+            "session_done" | "session_failed" | "decision"
+        )
 }
 
+// title is a notification's title: the server it came from, unless the hub already tagged it.
 pub fn title(from: &str, title: &str) -> String {
     if from.is_empty() || title.starts_with(&format!("[{from}]")) {
         title.to_string()
@@ -78,14 +80,17 @@ mod tests {
     }
 
     #[test]
-    fn the_open_session_in_a_focused_window_is_not_news() {
+    fn only_important_news_while_unfocused_and_on() {
         let mut x = n(1, false);
-        x.session = "abc".into();
-        assert!(watching(&x, true, "/s/abc"));
-        assert!(!watching(&x, false, "/s/abc"));
-        assert!(!watching(&x, true, "/s/other"));
-        x.server = "box".into();
-        assert!(!watching(&x, true, "/s/abc"));
+        assert!(native(&x, true, false));
+        assert!(!native(&x, true, true));
+        assert!(!native(&x, false, false));
+        for k in ["session_done", "session_failed"] {
+            x.kind = k.into();
+            assert!(native(&x, true, false));
+        }
+        x.kind = "pr_merged".into();
+        assert!(!native(&x, true, false));
     }
 
     fn n(id: i64, read: bool) -> Notice {

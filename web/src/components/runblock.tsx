@@ -7,6 +7,7 @@ import { useState } from "preact/hooks";
 import { IconButton } from "@zovaris/sephiro/icon-button";
 import { runSuggestion } from "../lib/suggest";
 import "../features/chat/shellblock.css";
+import { fails } from "../lib/notify";
 
 const G = ({ d, fill }: { d: string; fill?: boolean }) => (
   <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill={fill ? "currentColor" : "none"} stroke={fill ? "none" : "currentColor"} stroke-width="1.5"><path d={d} /></svg>
@@ -29,7 +30,7 @@ export default function RunBlock({ sid, code }: { sid: string; code: string }) {
       setState((e as Error).message);
     }
   };
-  const copy = () => navigator.clipboard?.writeText(cmd).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => {});
+  const copy = () => navigator.clipboard?.writeText(cmd).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, fails("Could not copy"));
   return (
     <div class="shell runb" role="group" aria-label={"Suggested command: " + cmd}>
       <header>

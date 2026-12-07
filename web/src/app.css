@@ -137,9 +137,6 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 /* The send and stop buttons sit in the 32px row as one more square control, icon at 14px. */
 .composer .send svg { width: 14px; height: 14px; }
 .composer textarea::placeholder { color: var(--t-text-3); }
-.hints { display: none; gap: 6px; align-items: center; color: var(--t-text-3); font-size: 12px; }
-/* A key hint beside the composer's buttons reads as text, not as one more control. */
-.hints .sph-kbd { height: auto; min-width: 0; width: auto; padding: 0; border: 0; background: none; color: inherit; font-size: 12px; }
 .composer .row { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .composer .sph-notice { margin-top: 6px; }
 .cmts { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; }
@@ -161,14 +158,13 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .mark { width: 20px; height: 20px; color: var(--t-text-2); flex: none; }
 .mark circle { fill: currentColor; }
 .mark .h { fill: var(--t-ember); }
-.srv-sw { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: var(--radius); color: var(--t-text); text-decoration: none; }
-.srv-sw:hover, .search-row:hover { background: var(--t-raised); }
+.srv-sw { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; height: 40px; padding: 0 8px; border-radius: var(--radius); color: var(--t-text); text-decoration: none; }
+.srv-sw:hover { background: var(--t-raised); }
 .srv-n { display: grid; flex: 1; min-width: 0; line-height: 1.2; }
 .srv-n b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .srv-n small { font-size: 11px; color: var(--t-text-3); }
 .srv-sw svg.i { color: var(--t-text-3); }
-.search-row { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--control-h); margin: 8px 0 6px; padding: 0 6px 0 10px; border: 1px solid var(--t-line); border-radius: var(--radius); background: none; color: var(--t-text-3); font: inherit; font-size: 13px; cursor: pointer; }
-.search-row .sph-kbd { margin-left: auto; }
+.side-top { display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
 .newbtn { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--control-h); padding: 0 12px; margin-top: 2px; font-weight: 500; color: var(--t-text-2); font-size: 13px; text-decoration: none; transition: background-color .15s; border-radius: var(--radius); }
 .newbtn:hover, .newbtn[aria-current="page"] { background: var(--t-raised); color: var(--t-text); }
 .newbtn .sph-kbd { margin-left: auto; }
@@ -279,7 +275,6 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 
 @media (min-width: 720px) {
   .pill .hide-s { display: inline; }
-  .hints { display: flex; }
   .composer textarea { font-size: 14px; }
 }
 @media (min-width: 760px) {
@@ -389,7 +384,7 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 .view-wait.now { animation: none; opacity: 1; }
 .side-proj { margin-top: 4px; color: var(--t-text-2); font-weight: 400; }
 .side-proj span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.brand .side-proj { display: flex; align-items: center; gap: 6px; min-width: 0; height: var(--control-h); margin: 0; padding: 0 8px; border-radius: var(--radius); font-size: 12px; color: var(--t-text-3); text-decoration: none; }
-.brand .side-proj:hover { background: var(--t-raised); color: var(--t-text); }
-.brand .side-proj svg.i { width: 14px; height: 14px; flex: none; }
+.brand .side-proj, .foot-proj { display: flex; align-items: center; gap: 6px; min-width: 0; height: var(--control-h); margin: 0; padding: 0 8px; border-radius: var(--radius); font-size: 12px; color: var(--t-text-3); text-decoration: none; }
+.brand .side-proj:hover, .foot-proj:hover { background: var(--t-raised); color: var(--t-text); }
+.brand .side-proj svg.i, .foot-proj svg.i { width: 14px; height: 14px; flex: none; }
 

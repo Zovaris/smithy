@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { counted, TOAST_MS, TOAST_OFFSET, undoToast } from "./notify";
+import { counted, errorToast, TOAST_MS, TOAST_OFFSET, TOAST_POSITION, undoToast, why } from "./notify";
 
 describe("undo toast", () => {
   it("lasts five seconds and offers Undo", () => {
@@ -11,13 +11,22 @@ describe("undo toast", () => {
     o.action.onClick();
     expect(undo).toHaveBeenCalledOnce();
   });
-  it("sits bottom-left of the main column", () => {
-    expect(TOAST_OFFSET.left).toBe(16);
-    expect(TOAST_OFFSET.bottom).toBeGreaterThanOrEqual(56);
+  it("sits top-right, under the 56px header", () => {
+    expect(TOAST_POSITION).toBe("top-right");
+    expect(TOAST_OFFSET.right).toBe(16);
+    expect(TOAST_OFFSET.top).toBeGreaterThanOrEqual(56);
   });
   it("counts a repeat on the toast already showing", () => {
     expect(counted("Copied.", 0)).toEqual({ id: "Copied.", text: "Copied." });
     expect(counted("Copied.", 1000)).toEqual({ id: "Copied.", text: "Copied. ×2" });
     expect(counted("Copied.", 1000 + TOAST_MS)).toEqual({ id: "Copied.", text: "Copied." });
+  });
+});
+
+describe("error toast", () => {
+  it("stays until closed and carries the cause", () => {
+    expect(errorToast("HTTP 500")).toEqual({ duration: Infinity, closeButton: true, description: "HTTP 500" });
+    expect(why(new Error("boom"))).toBe("boom");
+    expect(why("x")).toBe("x");
   });
 });

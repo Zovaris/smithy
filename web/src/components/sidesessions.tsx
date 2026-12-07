@@ -2,7 +2,7 @@ import { Button } from "@zovaris/sephiro/button";
 import { IconButton } from "@zovaris/sephiro/icon-button";
 import { useRef, useState } from "preact/hooks";
 import { archiveSession, useLive } from "../lib/live";
-import { notifyUndo } from "../lib/notify";
+import { fails, notifyUndo } from "../lib/notify";
 import { pref, setPref } from "../lib/prefs";
 import { follow, href } from "../lib/router";
 import { ago, filterSessions, place, projectGroups, type Sess } from "../lib/store";
@@ -51,7 +51,7 @@ export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: strin
         <span class="age" title={[place(s) || "no project", ago(s.active || s.updated)].join(" · ")}>{ago(s.active || s.updated)}</span>
       </a>
       <IconButton className="arch" size="sm" icon={<I n="archive" sm />} title={s.archived ? "Unarchive" : "Archive"} label={(s.archived ? "Unarchive " : "Archive ") + s.title}
-        onClick={() => archiveSession(s.id, !s.archived).then(() => { if (!s.archived) notifyUndo("Archived", () => void archiveSession(s.id, false).catch(() => {})); }, () => {})} />
+        onClick={() => archiveSession(s.id, !s.archived).then(() => { if (!s.archived) notifyUndo("Archived", () => void archiveSession(s.id, false).catch(fails("Could not undo the archive"))); }, fails(s.archived ? "Could not unarchive" : "Could not archive"))} />
     </div>
   );
   // The list as one run of entries (a project's heading, then its sessions), so a long one renders

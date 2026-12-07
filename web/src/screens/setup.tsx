@@ -33,7 +33,7 @@ import { agentName } from "../lib/store";
 import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
 import { I } from "../components/icons";
-import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, PushDevice, Serve } from "./settingsparts";
+import { Appearance, Channels, ConfigRows, type Ctx, DesktopNotify, Doctor, err, Keys, PushDevice, Serve } from "./settingsparts";
 import { Rows, Skeleton } from "../components/skeleton";
 import { ServiceSwitches } from "../components/services";
 
@@ -251,7 +251,7 @@ export default function Setup() {
       <>
         {sec === "appearance" && <Appearance st={st} onMsg={say} />}
         {sec === "serve" && <><ServiceSwitches wide /><Serve st={st!} onSaved={saved} /></>}
-        {sec === "notify" && <><PushDevice onMsg={say} /><Channels /></>}
+        {sec === "notify" && <><DesktopNotify onMsg={say} /><PushDevice onMsg={say} /><Channels /></>}
         {sec === "models" && <Suspense fallback={<Rows label="Reading the roles" />}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
         {sec === "servers" && (servers ? <servers.ServersSection onSaved={say} /> : <Suspense fallback={<Rows label="Reading the servers" />}><ServersSection onSaved={say} /></Suspense>)}
         {sec === "devices" && <Suspense fallback={<Rows label="Reading the devices" />}><DevicesSection onSaved={say} /></Suspense>}

@@ -31,7 +31,8 @@ import { connectTest, removeKey, runDoctor, setKey, setServe, setSetting, type S
 import { api } from "../lib/auth";
 import type { SettingRow } from "../lib/parity";
 import { type DoctorRow, doctorRows } from "../lib/doctor";
-import { notify } from "../lib/notify";
+import { fails, notify } from "../lib/notify";
+import { desktopNotify } from "../lib/servers";
 import { controlFor, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
@@ -312,6 +313,26 @@ export function PushDevice({ onMsg }: { onMsg: (m: string) => void }) {
   );
 }
 
+// DesktopNotify is the desktop app's switch for OS notifications (a session done or failed, a
+// decision waiting) while its window is not focused; the browser keeps in-app toasts only.
+export function DesktopNotify({ onMsg }: { onMsg: (m: string) => void }) {
+  const d = desktopNotify(window as Parameters<typeof desktopNotify>[0]);
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => void d?.get().then(setOn, () => setOn(true)), []);
+  if (!d || on == null) return null;
+  const flip = (v: boolean) => d.set(v).then(() => (setOn(v), onMsg("desktop notifications " + (v ? "on" : "off"))), fails("Could not change desktop notifications"));
+  return (
+    <div class="card" id="set-desktop-notify">
+      <div class="kv">
+        <span style="font-weight:500">Desktop notifications</span>
+        <span class="sp" />
+        <Toggle label="Desktop notifications" checked={on} onCheckedChange={flip} />
+      </div>
+      <p class="hint" style="padding:0 12px 12px">A session done or failed and a decision waiting show as system notifications while this window is in the background.</p>
+    </div>
+  );
+}
+
 export function Channels() {
   const [sent, setSent] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -351,7 +372,7 @@ export function Doctor() {
         <span class="t3">smithy doctor on the daemon's machine{doc && ` · ${rows.filter((r) => r.level === "fail").length} failing, ${rows.filter((r) => r.level === "warn").length} warnings`}</span>
         <span class="sp" />
         <Button variant="quiet" size="sm" loading={busy} labels={{ loading: "Running" }} onClick={run}>Run again</Button>
-        <Button variant="quiet" size="sm" disabled={!doc} onClick={() => doc && navigator.clipboard.writeText(doc.join("\n")).then(() => void notify("Doctor output copied"), () => {})}>Copy as text</Button>
+        <Button variant="quiet" size="sm" disabled={!doc} onClick={() => doc && navigator.clipboard.writeText(doc.join("\n")).then(() => void notify("Doctor output copied"), fails("Could not copy"))}>Copy as text</Button>
       </div>
       {!doc && <Rows n={8} label="Running doctor" />}
       {doc && (

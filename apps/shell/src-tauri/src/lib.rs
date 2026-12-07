@@ -385,20 +385,13 @@ async fn watch(app: AppHandle) {
             };
             let (news, top) = watch::fresh(seen.get(&base).copied(), &list.notices);
             seen.insert(base, top);
-            let (focused, fragment) = app
+            let focused = app
                 .get_webview_window("main")
-                .map(|w| {
-                    (
-                        w.is_focused().unwrap_or(false),
-                        w.url()
-                            .ok()
-                            .and_then(|u| u.fragment().map(str::to_string))
-                            .unwrap_or_default(),
-                    )
-                })
-                .unwrap_or((false, String::new()));
+                .and_then(|w| w.is_focused().ok())
+                .unwrap_or(false);
+            let on = !shell(&app).file.lock().unwrap().quiet;
             for n in news {
-                if watch::watching(&n, focused, &fragment) {
+                if !watch::native(&n, on, focused) {
                     continue;
                 }
                 let from = if n.server.is_empty() {
@@ -506,6 +499,20 @@ fn handle_links(app: &AppHandle, urls: Vec<String>) {
 // ART_COUNT is how many Home background paintings ship in the bundle's resources (art/0.jpg ..).
 const ART_COUNT: u8 = 14;
 
+// os_notify and set_os_notify are Settings > Notifications' desktop switch, kept in the app's file.
+#[tauri::command]
+fn os_notify(app: AppHandle) -> bool {
+    !shell(&app).file.lock().unwrap().quiet
+}
+
+#[tauri::command]
+fn set_os_notify(app: AppHandle, on: bool) -> Result<(), String> {
+    let st = shell(&app);
+    let mut f = st.file.lock().unwrap();
+    f.quiet = !on;
+    servers::save(&st.path, &f).map_err(|e| e.to_string())
+}
+
 // home_art hands the web one Home background painting from the bundle's resources as raw bytes:
 // the page makes a same-origin blob of it, so its canvas can read the pixels.
 #[tauri::command]
@@ -524,7 +531,12 @@ fn home_art(app: AppHandle, n: u8) -> Result<tauri::ipc::Response, String> {
 
 pub fn run() {
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![stop_daemon, home_art])
+        .invoke_handler(tauri::generate_handler![
+            stop_daemon,
+            home_art,
+            os_notify,
+            set_os_notify
+        ])
         .plugin(tauri_plugin_single_instance::init(|app, argv, _| {
             let _ = open_main(app);
             handle_links(app, argv.into_iter().skip(1).collect());

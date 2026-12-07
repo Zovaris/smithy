@@ -8,7 +8,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Job, ShellLine } from "../../lib/api.gen";
 import { stopJob } from "../../lib/actions";
 import { withSock } from "../../lib/live";
-import { notify } from "../../lib/notify";
+import { fails, notify } from "../../lib/notify";
 import { took } from "../chat/shellblock";
 import { ended, foldJobs, foldOutput, status } from "./jobs";
 import "./tasks.css";
@@ -60,7 +60,7 @@ export default function Tasks() {
           {open === j.id && (
             <div class="body">
               <Output j={j} />
-              {j.state === "running" && <Button variant="secondary" size="sm" onClick={() => stopJob(j.id).catch(() => {})}>Stop</Button>}
+              {j.state === "running" && <Button variant="secondary" size="sm" onClick={() => stopJob(j.id).catch(fails("Could not stop the task"))}>Stop</Button>}
             </div>
           )}
         </div>
