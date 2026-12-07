@@ -56,6 +56,9 @@ const TEND_ROWS: { mode: TendMode; title: string; desc: string }[] = [
 ];
 
 // Up and Down move between the menu's rows, Home and End jump to its ends; the Popover closes on Esc.
+// focusIn puts the keyboard on the chosen row (else the first) when the menu opens.
+const focusIn = (el: HTMLElement | null) => void (el && setTimeout(() => el.contains(document.activeElement) || el.querySelector<HTMLElement>("[aria-checked=true], [role^=menuitem]")?.focus(), 60));
+
 function rove(e: KeyboardEvent) {
   const rows = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role^=menuitem]")];
   const i = rows.indexOf(document.activeElement as HTMLElement);
@@ -69,7 +72,7 @@ function rove(e: KeyboardEvent) {
 // ServiceMenu is the header popover: the auto switch row, then tend's three modes as checkable rows.
 function ServiceMenu({ auto, mode, running }: { auto: boolean; mode: TendMode; running: number }) {
   return (
-    <div class="svc-menu" role="menu" aria-label="Background services" onKeyDown={rove}>
+    <div class="svc-menu" role="menu" aria-label="Background services" onKeyDown={rove} ref={focusIn}>
       <div class="svc-h" aria-hidden="true">Auto</div>
       <button type="button" class="svc-row" role="menuitemcheckbox" aria-checked={auto} onClick={() => setAuto(!auto).catch(fail)}>
         <span class="svc-tx"><span>Start sessions on their own</span>

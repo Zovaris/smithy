@@ -9,6 +9,9 @@ import { ICON } from "./navlink";
 import { follow, href, MORE, navActive, type View } from "../lib/router";
 
 // Up and Down move between the menu's rows, Home and End jump to its ends; the Popover closes on Esc.
+// focusIn puts the keyboard on the chosen row (else the first) when the menu opens.
+const focusIn = (el: HTMLElement | null) => void (el && setTimeout(() => el.contains(document.activeElement) || el.querySelector<HTMLElement>("[aria-checked=true], [role^=menuitem]")?.focus(), 60));
+
 function rove(e: KeyboardEvent) {
   const rows = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role=menuitem]")];
   const i = rows.indexOf(document.activeElement as HTMLElement);
@@ -26,7 +29,7 @@ export default function MoreMenu({ v, onPalette }: { v: View; onPalette: () => v
   return (
     <Popover className="more-pop" open={open} onOpenChange={setOpen} ariaLabel="More pages"
       trigger={<span class="more-btn" aria-current={here ? "page" : undefined}><I n="dots" /><span class="nl">More</span></span>}>
-      <div class="more-menu" role="menu" aria-label="More pages" onKeyDown={rove}>
+      <div class="more-menu" role="menu" aria-label="More pages" onKeyDown={rove} ref={focusIn}>
         {MORE.map((i) => (
           <a role="menuitem" href={href(i.view)} aria-current={navActive(i, v) ? "page" : undefined} aria-keyshortcuts={"Alt+Shift+" + i.key}
             onClick={(e) => (setOpen(false), follow(e, i.view))}><I n={ICON[i.id]} />{i.label}</a>
