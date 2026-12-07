@@ -233,7 +233,8 @@ export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: stri
 }
 
 // The Home background, desktop app only: Random / Fixed (a painting) / Off and how strongly it
-// shows. ui.home_art and ui.home_art_vis, saved through the daemon like ui.theme.
+// shows (the painting, or the dot pattern drawn when it is off). ui.home_art and ui.home_art_vis,
+// saved through the daemon like ui.theme.
 function HomeArtRow({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
   const [a, setA] = useState<HomeArt>(homeArtOf(st));
   useEffect(() => void (st && setA(homeArtOf(st))), [st]);
@@ -247,14 +248,14 @@ function HomeArtRow({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => 
   };
   return (
     <div class="kv" id="set-homeart">
-      <span class="lbl"><b>Home background</b><span class="t3">A public-domain painting behind the new-session screen. Random picks another each launch.</span></span>
+      <span class="lbl"><b>Home background</b><span class="t3">A public-domain painting behind the new-session screen. Random picks another each launch; Off draws a quiet dot pattern instead.</span></span>
       <SegmentedControl ariaLabel="Home background" value={a.mode} onValueChange={(m) => art({ ...a, mode: m as HomeArt["mode"] })}
         options={[{ value: "random", label: "Random" }, { value: "fixed", label: "Fixed" }, { value: "off", label: "Off" }]} />
       {a.mode === "fixed" && (
         <Select size="sm" ariaLabel="Painting" value={String(a.n)} onValueChange={(v) => art({ ...a, n: Number(v) })}
           options={ART_TITLES.map((label, i) => ({ value: String(i), label }))} />
       )}
-      <Slider size="sm" className="homeart-vis" label="Visibility" min={0} max={100} step={5} value={a.vis} valueLabel={String(a.vis)} disabled={a.mode === "off"} onValueChange={vis} />
+      <Slider size="sm" className="homeart-vis" label="Visibility" min={0} max={100} step={5} value={a.vis} valueLabel={String(a.vis)} onValueChange={vis} />
     </div>
   );
 }
