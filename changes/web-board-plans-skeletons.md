@@ -1,4 +1,4 @@
-### Fixes
+### Fixed
 
 - Board: the plan picker is a compact select beside the project scope (newest plan with open work first, the last pick remembered) instead of a full-width bar of truncated names; columns are flat lanes with a hairline head, quieter cards and a one-line note when empty. Task lists report `updated` in `GET /v1/tasks`.
 - Plan and plan-file pages have a back button in the head and Esc to go up a level; the breadcrumb levels read as links.
