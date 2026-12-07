@@ -1,0 +1,3 @@
+### Highlights
+
+- A lighter sidebar: the server row carries Search (⌘K) and a floating Pages menu with every page and its Alt+Shift+digit key, then New session, a Decisions row only while some wait, and the session list; the project moved to the footer. The New session panel has softer 10px corners and no "/ commands" hint. Toasts sit top-right under the header; a failed action (stop, archive, undo, copy, reload, mark read) shows an error toast that stays until closed instead of failing silently. The desktop app sends system notifications for a session done or failed and a decision waiting only while its window is in the background, with a Desktop notifications switch in Settings > Notifications (on by default).
