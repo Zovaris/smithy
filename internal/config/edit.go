@@ -26,6 +26,7 @@ var enums = map[string][]string{
 	"notify.style":   {"emoji", "plain"},
 	"auto.merge":     {"manual", "auto"},
 	"ui.theme":       {"steel", "frost", "plum", "moss", "dune", "dusk", "rose", "flexoki", "tinta"},
+	"ui.transparency": {"auto", "on", "off"},
 	"ui.home_art":    {"random", "off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"},
 }
 
