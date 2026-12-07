@@ -11,7 +11,9 @@
 .statusbar span.st.need { color: var(--t-wait-text); }
 /* The mode is the bar's one control: 32px tall like every control, its 3px above and below the
    26px line taken from outside it. */
-.statusbar .svc-btn { margin: -3px -10px; font-size: 12px; }
+.statusbar .svc-pop { margin: -3px -10px; }
+.statusbar .svc-pop .sph-popover__trigger { height: var(--control-h); }
+.statusbar .svc-btn { font-size: 12px; }
 .statusbar .svc-dot { display: none; }
 .statusbar .keys { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; gap: 14px; overflow: hidden; }
 .statusbar b { font-weight: 400; color: var(--t-text); }
