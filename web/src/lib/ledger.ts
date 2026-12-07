@@ -44,7 +44,7 @@ export function stamp(s: string): number {
 // launches counts the Activity view's "launched" events per slot of `minutes`, the last `slots`
 // slots up to now, oldest first. It reads each row's time from its detail.
 export function launches(rows: StatsRow[], now: number, slots = 96, minutes = 15): number[] {
-  const out = new Array(slots).fill(0);
+  const out = Array.from({ length: slots }, () => 0);
   const span = minutes * 60000, start = now - slots * span;
   for (const r of rows) {
     if (r.head || r.cells[1] !== "launched") continue;
@@ -69,7 +69,7 @@ export function byState(ss: Sess[], dir: string): { cls: string; n: number; word
 // perDay is how many of a project's sessions started on each of the last `days` days, oldest
 // first, the last one today (local days).
 export function perDay(ss: Sess[], dir: string, now: number, days = 14): number[] {
-  const out = new Array(days).fill(0);
+  const out = Array.from({ length: days }, () => 0);
   const end = new Date(now);
   end.setHours(24, 0, 0, 0);
   for (const s of ss) {
