@@ -113,7 +113,7 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   const pn = usePref("dir", "").split("/").filter(Boolean).pop() ?? "";
   // The current project: a row of its own in the full sidebar, beside the title in the compact one.
   const inHead = compact && !sheet;
-  const proj = <a class={inHead ? "side-proj" : "newbtn side-proj"} href="#/projects" title="Projects: switch, add or remove"><I n="layers" /><span>{pn || "No project"}</span></a>;
+  const proj = <a class={inHead ? "side-proj" : compact ? "newbtn side-proj" : "side-proj foot-proj"} href="#/projects" title="Projects: switch, add or remove"><I n="layers" /><span>{pn || "No project"}</span></a>;
   const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys="⌥N" /></a>;
   const gear = <IconButton size="sm" className="gear" label="Settings" title="Settings (⌘K for every command)" aria-current={v.name === "setup" ? "page" : undefined}
     onClick={() => go({ name: "setup" })} icon={<I n="gear" />} />;
@@ -134,6 +134,7 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   );
   const foot = (
     <div class="foot">
+      {!compact && proj}
       <span class={"st conn " + (conn === "connected" ? "done q" : "need")} role="status" title={conn === "connected" ? "Connected: updates arrive live" : undefined}>{conn === "connected" ? "live" : conn}</span>
       <span class="sp" />
       {(!compact || sheet) && gear}
@@ -145,14 +146,17 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
       {sheet && <IconButton size="sm" label="Close sessions" onClick={onClose} icon={<I n="x" />} />}
     </div>
   );
-  // The full sidebar opens on the server it shows (Servers switches it) and a search row (the palette).
+  // The full sidebar keeps few rows: the server with Search and a floating Pages menu (every page,
+  // Alt+Shift+digit still jumps), New session, a Decisions row only while some wait, then the list.
   const top = sheet ? head : (
-    <>
+    <div class="side-top">
       <a class="srv-sw" href="#/settings/servers" title="Servers: switch or add one" onPointerEnter={preServers} onFocus={preServers} onClick={openServers}><Mark /><span class="srv-n"><b>{host()}</b><small>server</small></span><I n="updown" sm /></a>
-      <button type="button" class="search-row" onClick={onPalette} aria-keyshortcuts="Meta+K"><I n="search" />Search<Kbd keys="⌘K" /></button>
-    </>
+      <IconButton size="sm" label="Search ⌘K" aria-keyshortcuts="Meta+K" onClick={onPalette} icon={<I n="search" />} />
+      <Suspense fallback={<span class="more-btn pages-btn" />}><MoreMenu v={v} onPalette={onPalette} items={NAV.filter((i) => i.id !== "settings")} pending={pending} icon /></Suspense>
+    </div>
   );
-  const full = <>{top}{newBtn}{proj}{pages}{list}{foot}</>;
+  const waiting = pending > 0 && <div class="nav"><NavLink i={NAV[1]} v={v} pending={pending} /></div>;
+  const full = <>{top}{newBtn}{waiting}{list}{foot}</>;
   if (v.name === "setup" && !sheet) return <aside class="side set-side" data-tauri-drag-region aria-label="Settings sections" id="set-side" />;
   return (
     <aside class={"side" + (sheet ? " sheet" : "") + (compact ? " compact" : "")} data-tauri-drag-region aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
@@ -301,7 +305,7 @@ function App() {
           agent={s.agent}
           shimmer={shim}
           working={s.status === "working" || s.status === "needs_you"}
-          onStop={() => stopSession(s.id).catch(() => {})}
+          onStop={() => stopSession(s.id).catch((x) => import("./lib/notify").then((n) => n.notifyError("Could not stop the session", x)))}
           onAction={onAction}
           onShell={currentServer() ? undefined : async (cmd, bg) => {
             await (await import("./lib/actions")).runShell(s.id, cmd, bg);

@@ -16,3 +16,7 @@
   .compact .more-btn svg.i { width: 14px; height: 14px; }
 }
 .compact .nav > .gear { align-self: center; flex: none; }
+.pages-pop { flex: none; }
+.pages-btn { position: relative; width: var(--control-h); padding: 0; justify-content: center; }
+.pages-btn .dot { position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--t-wait-text); }
+.more-menu .n { margin-left: auto; font: 500 11px var(--sph-font-mono); color: var(--t-wait-text); }
