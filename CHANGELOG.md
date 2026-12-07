@@ -11,6 +11,10 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Highlights
 
+- The header's auto and tend button is a small pill that names the one state ("Manual", "Auto", "Watch", "Auto · Fix") and opens a menu like Claude's: a switch to start sessions on their own, then Off, Watch or Fix for your PRs, each with a one-line description.
+- The sidebar reads like Claude's: New session, Pick a project and your four main pages as plain rows, the rest under More (with the command palette), and Settings as a gear in the footer. Settings opens with its own sidebar: Back, the filter, its sections and the version.
+- Settings is calmer: a dot marks a changed value and a reset icon appears on hover, Doctor lists problems first as status rows with passed checks folded, the Harnesses table has room and status badges, and model chains are neutral chips. Settings, Stats, New session and the context panel drop their nested boxes for flat sections.
+- Desktop app on macOS: a 48px title strip holds the window buttons, so the logo, the sidebar toggle and the rail never crowd them; it goes away in full screen.
 - A softer look across the web and the desktop app: controls, cards, panels, the composer, menus and badges have rounded corners (6px, 10px for panels).
 - The sidebar groups your sessions by project under each server, one line per session with its status and age; fold a project you are not working in. The context panel on the right sits on the sidebar's surface.
 - The session header is quieter: no clock, the status sits by the title, and auto and tend live in one small button that opens both switches. The sidebar footer says "live" while updates stream in.
