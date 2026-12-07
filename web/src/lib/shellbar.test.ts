@@ -1,29 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { barKeys, barLimits, dots, meter, short } from "./shellbar";
-import type { Sess } from "./store";
+import { barAgent, barKeys, dots, meter, short, windowName, type AgentLimits, type LimitWindow } from "./shellbar";
 
-const sess = (id: string, updated: string, active?: string) => ({ id, updated, active }) as Sess;
-
-describe("barLimits", () => {
+describe("barAgent", () => {
   const now = 1_000_000;
-  it("is empty without a report: the bar shows no meter, never a made-up number", () => {
-    expect(barLimits(undefined, {}, now)).toEqual({});
-    expect(barLimits({}, {}, now)).toEqual({});
+  const win = (id: string, utilization: number, resets_at?: number): LimitWindow => ({ id, utilization, resets_at });
+  const list: AgentLimits[] = [
+    { agent: "opencode", windows: [], turns: 9 },
+    { agent: "codex", source: "cli", windows: [win("five_hour", 0.02, now + 60), win("seven_day", 0.5, now + 600), win("month", 0.25)], turns: 4 },
+    { agent: "claude", source: "session", windows: [win("five_hour", 0.9, now - 1), win("seven_day", 0.3, now + 5)], turns: 2 },
+  ];
+  it("is nothing when no agent is known: the bar shows no meter, never a made-up number", () => {
+    expect(barAgent([], undefined, now)).toBeUndefined();
+    expect(barAgent(undefined, "", now)).toBeUndefined();
   });
-  it("takes each window from the session that reported last", () => {
-    const got = barLimits(
-      { a: { five_hour: { utilization: 0.2 }, seven_day: { utilization: 0.1 } }, b: { five_hour: { utilization: 0.62 } } },
-      { a: sess("a", "2026-01-01T10:00:00Z"), b: sess("b", "2026-01-01T09:00:00Z", "2026-01-01T11:00:00Z") }, now);
-    expect(got.five_hour).toEqual({ utilization: 0.62, from: "b" });
-    expect(got.seven_day).toEqual({ utilization: 0.1, from: "a" });
+  it("is the agent of the session in front, by its plain name", () => {
+    expect(barAgent(list, "codex", now)?.windows.map((w) => w.id)).toEqual(["five_hour", "seven_day", "month"]);
+    expect(barAgent(list, "acp:claude", now)?.agent).toBe("claude");
   });
-  it("drops a window whose reset time has passed: the number is no longer true", () => {
-    const got = barLimits({ a: { five_hour: { utilization: 0.9, resets_at: now - 1 }, seven_day: { utilization: 0.3, resets_at: now + 60 } } }, { a: sess("a", "2026-01-01T10:00:00Z") }, now);
-    expect(got.five_hour).toBeUndefined();
-    expect(got.seven_day?.utilization).toBe(0.3);
+  it("leaves out a window whose reset has passed", () => {
+    expect(barAgent(list, "claude", now)?.windows).toEqual([win("seven_day", 0.3, now + 5)]);
   });
-  it("skips a report whose session is gone", () => {
-    expect(barLimits({ gone: { five_hour: { utilization: 0.5 } } }, {}, now)).toEqual({});
+  it("names an agent smithy has no limit data for, with no window", () => {
+    expect(barAgent(list, "api:openkodo", now)).toEqual({ agent: "api:openkodo", windows: [], turns: 0 });
+    expect(barAgent(list, "opencode", now)?.agent).toBe("opencode");
+    expect(barAgent(list, "opencode", now)?.windows).toEqual([]);
+  });
+  it("is the most used agent with a report when no session is in front, else the most used one", () => {
+    expect(barAgent(list, undefined, now)?.agent).toBe("codex");
+    expect(barAgent([list[0], { agent: "claude", windows: [win("five_hour", 0.9, now - 1)], turns: 2 }], undefined, now)).toEqual({ agent: "opencode", windows: [], turns: 9 });
+  });
+  it("keeps a limit an account hit only until it lifts", () => {
+    expect(barAgent([{ agent: "pi", windows: [], turns: 1, limited_until: now + 9 }], "pi", now)?.limited_until).toBe(now + 9);
+    expect(barAgent([{ agent: "pi", windows: [], turns: 1, limited_until: now - 9 }], "pi", now)?.limited_until).toBeUndefined();
+  });
+});
+
+describe("windowName", () => {
+  it("names the 5-hour, weekly and monthly windows, and any other by its length", () => {
+    expect(windowName({ id: "five_hour", utilization: 0 })).toEqual(["5h", "5-hour limit"]);
+    expect(windowName({ id: "seven_day", utilization: 0 })).toEqual(["week", "Weekly limit"]);
+    expect(windowName({ id: "month", utilization: 0 })).toEqual(["month", "Monthly limit"]);
+    expect(windowName({ id: "1440m", minutes: 1440, utilization: 0 })).toEqual(["1d", "1-day limit"]);
+    expect(windowName({ id: "180m", minutes: 180, utilization: 0 })).toEqual(["3h", "3-hour limit"]);
+    expect(windowName({ id: "45m", minutes: 45, utilization: 0 })).toEqual(["45m", "45-minute limit"]);
   });
 });
 
@@ -51,11 +70,14 @@ describe("dots", () => {
 describe("barKeys", () => {
   it("names the keys of the view, the palette always last", () => {
     for (const v of ["session", "new", "sessions", "stats", "setup"]) {
-      const ks = barKeys(v);
+      const ks = barKeys(v, true);
       expect(ks[ks.length - 1]).toEqual(["⌘K", "commands"]);
+      expect(barKeys(v, false).pop()).toEqual(["Ctrl+K", "commands"]);
       expect(ks.length).toBeGreaterThan(1);
       expect(ks.length).toBeLessThanOrEqual(5);
     }
+    expect(barKeys("session", false).map((k) => k[0])).toEqual(["↵", "/", "Alt+]", "Alt+[", "Ctrl+K"]);
+    expect(barKeys("stats", true).map((k) => k[0])).toEqual(["⌥N", "⌥[", "⌥⇧1–0", "⌘K"]);
     expect(barKeys("session").map((k) => k[1])).toContain("side panel");
     expect(barKeys("stats").map((k) => k[1])).not.toContain("side panel");
   });

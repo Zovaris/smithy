@@ -6,6 +6,7 @@ import "./moremenu.css";
 import { useState } from "preact/hooks";
 import { I } from "./icons";
 import { ICON } from "./navlink";
+import { keys } from "../lib/keys";
 import { follow, href, MORE, navActive, type View } from "../lib/router";
 
 // Up and Down move between the menu's rows, Home and End jump to its ends; the Popover closes on Esc.
@@ -32,10 +33,10 @@ export default function MoreMenu({ v, onPalette }: { v: View; onPalette: () => v
       <div class="more-menu" role="menu" aria-label="More pages" onKeyDown={rove} ref={focusIn}>
         {MORE.map((i) => (
           <a role="menuitem" href={href(i.view)} aria-current={navActive(i, v) ? "page" : undefined} aria-keyshortcuts={"Alt+Shift+" + i.key}
-            onClick={(e) => (setOpen(false), follow(e, i.view))}><I n={ICON[i.id]} />{i.label}<Kbd keys={"⌥⇧" + i.key} /></a>
+            onClick={(e) => (setOpen(false), follow(e, i.view))}><I n={ICON[i.id]} />{i.label}<Kbd keys={keys("alt+shift+" + i.key)} /></a>
         ))}
         <hr />
-        <button type="button" role="menuitem" onClick={() => (setOpen(false), onPalette())}><I n="term" />Command palette<Kbd keys="⌘K" /></button>
+        <button type="button" role="menuitem" onClick={() => (setOpen(false), onPalette())}><I n="term" />Command palette<Kbd keys={keys("mod+K")} /></button>
       </div>
     </Popover>
   );

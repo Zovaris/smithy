@@ -14,6 +14,7 @@ import { AUTOMATIONS, go } from "../../lib/router";
 import type { Dec, Sess } from "../../lib/store";
 import { current, saveAccent, THEMES, toggleTheme, type ThemeName } from "../../lib/theme";
 import { fails } from "../../lib/notify";
+import { keys } from "../../lib/keys";
 
 type Ctx = {
   s?: Sess; pend: Dec[]; log: string[]; detail: Detail;
@@ -23,7 +24,7 @@ type Ctx = {
 
 const help = (): Info => ({
   title: "Help",
-  lines: ["#KEYS", "⌘K\tcommand palette", "⌥N\tnew session", "/\tcommands and skills", "!cmd\trun a shell command in the session's folder", "esc\tstop the turn",
+  lines: ["#KEYS", keys("mod+K") + "\tcommand palette", keys("alt+N") + "\tnew session", "/\tcommands and skills", "!cmd\trun a shell command in the session's folder", "esc\tstop the turn",
     "#COMMANDS", ...ACTIONS.map((a) => "/" + a.name + "\t" + a.hint)],
 });
 

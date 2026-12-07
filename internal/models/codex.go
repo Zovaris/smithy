@@ -8,11 +8,13 @@ import (
 	"io"
 )
 
-func codexModels(from io.Reader, to io.Writer) ([]Model, error) {
+// codexRPC speaks to `codex app-server` over its pipes: initialize, then call sends one request
+// and reads to its answer, passing over the notices in between.
+func codexRPC(from io.Reader, to io.Writer) (call func(id int, method string, params, result any) error, err error) {
 	in := bufio.NewScanner(from)
 	in.Buffer(make([]byte, 64<<10), 4<<20)
 	out := json.NewEncoder(to)
-	call := func(id int, method string, params, result any) error {
+	call = func(id int, method string, params, result any) error {
 		if err := out.Encode(map[string]any{"id": id, "method": method, "params": params}); err != nil {
 			return err
 		}
@@ -40,7 +42,12 @@ func codexModels(from io.Reader, to io.Writer) ([]Model, error) {
 	if err := call(1, "initialize", map[string]any{"clientInfo": info}, &initialized); err != nil {
 		return nil, err
 	}
-	if err := out.Encode(map[string]string{"method": "initialized"}); err != nil {
+	return call, out.Encode(map[string]string{"method": "initialized"})
+}
+
+func codexModels(from io.Reader, to io.Writer) ([]Model, error) {
+	call, err := codexRPC(from, to)
+	if err != nil {
 		return nil, err
 	}
 	var models []Model

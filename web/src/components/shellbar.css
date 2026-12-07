@@ -25,3 +25,5 @@
 .dotm::after { content: ""; position: absolute; inset: 0; width: calc(var(--v) * 5px); background: linear-gradient(90deg, var(--mc, var(--t-text)) 3px, transparent 3px) 0 0 / 5px 3px; }
 .dotm.hot { --mc: var(--t-ember); } .dotm.wait { --mc: var(--t-wait); } .dotm.fail { --mc: var(--t-fail); }
 @media (max-width: 1099px) { .statusbar .keys span:not(:last-child) { display: none; } }
+/* A limit an account of the agent hit, until it lifts. */
+.statusbar .lim { color: var(--t-wait-text); }
