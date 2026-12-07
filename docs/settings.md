@@ -103,8 +103,8 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `ui.splash` | `true` | `false` skips the short dither-and-flame animation when `smithy` opens; it never plays without a terminal, color or motion, or under 80×24, and any key skips it. |
 | `ui.agent_tabs` | `false` | `true` shows the open sessions as tabs under the chat header; `false` puts an `agents N` chip in the header that opens the agents panel (`tab`, `/agents`). Shown as "Show agent tabs" in `/config`. |
 | `ui.theme` | `steel` | Color theme the TUI and web share: `steel`, `frost`, `plum`, `moss`, `dune`, `dusk`, `rose`, `flexoki` or `tinta`. `/theme` in the TUI and the web palette set it. |
-| `ui.home_art` | `random` | Home background in the desktop app: `random` (one of 14 public-domain paintings, picked per launch, never the last one twice), `0` to `13` for one painting, or `off`. The browser never shows it. Credits: `apps/shell/src-tauri/resources/art/CREDITS`. |
-| `ui.home_art_vis` | `60` | How strongly the Home background shows, `0` to `100`. |
+| `ui.home_art` | `random` | Home background in the desktop app: `random` (one of 14 public-domain paintings, picked per launch, never the last one twice), `0` to `13` for one painting, or `off`. A browser, and the app when it is `off`, draws a generated dot pattern instead (no image). Credits: `apps/shell/src-tauri/resources/art/CREDITS`. |
+| `ui.home_art_vis` | `60` | How strongly the Home background shows (the painting or the dot pattern), `0` to `100`. |
 | `ui.reduce_motion` | `false` | `true` draws every `smithy` and `smithy stats` frame still: no sparks, shimmer or sliding bars (like `SMITHY_REDUCE_MOTION`). |
 | `git.branch` | `{type}/{key}-{slug}` | Branch names (`smithy names`); e.g. `agent/{key}-{slug}`. |
 | `git.worktree` | `{parent}/worktrees/{repo}-{branch}` | Where worktrees go. |
