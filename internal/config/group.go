@@ -10,6 +10,7 @@ var Groups = []string{"Appearance", "Agent", "Models", "Workflow", "Tend", "Serv
 var groupPrefixes = map[string]string{
 	"ui.":                 "Appearance",
 	"session.":            "Agent",
+	"sessions.":           "Agent",
 	"agent.":              "Agent",
 	"ask.":                "Agent",
 	"shell.":              "Agent",

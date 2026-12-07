@@ -1,7 +1,10 @@
 package daemon
 
 import (
+	"time"
+
 	"context"
+	"github.com/Zovaris/smithy/internal/config"
 	"path/filepath"
 	"testing"
 
@@ -64,5 +67,63 @@ func TestArchiveSessionOverHTTP(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != 400 {
 		t.Fatalf("bad body: %d", res.StatusCode)
+	}
+}
+
+func TestSweepArchiveIdleSkipsLiveAndWaiting(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("SMITHY_HOME", home)
+	t.Setenv("SMITHY_CONFIG", filepath.Join(home, "config.json"))
+	st, err := store.Open(filepath.Join(home, "events.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	sv, err := New(st, "token", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-20 * 24 * time.Hour)
+	fresh := time.Now().Add(-2 * 24 * time.Hour)
+	for id, s := range map[string]Session{
+		"s-idle":    {ID: "s-idle", Status: StatusDone, Updated: old},
+		"s-failed":  {ID: "s-failed", Status: StatusFailed, Updated: old},
+		"s-fresh":   {ID: "s-fresh", Status: StatusDone, Updated: fresh},
+		"s-working": {ID: "s-working", Status: StatusWorking, Updated: old},
+		"s-waiting": {ID: "s-waiting", Status: StatusNeedsYou, Updated: old},
+	} {
+		if _, err := sv.Append(KindSessionStarted, id, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sv, err = New(st, "token", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sv.mu.Lock()
+	for id, at := range map[string]time.Time{"s-idle": old, "s-failed": old, "s-fresh": fresh, "s-working": old, "s-waiting": old} {
+		sv.sessions[id].s.Updated, sv.sessions[id].s.Active = at, at
+	}
+	sv.sessions["s-working"].s.Status, sv.sessions["s-waiting"].s.Status = StatusWorking, StatusNeedsYou
+	sv.mu.Unlock()
+	if n := sv.SweepArchive(); n != 0 {
+		t.Fatalf("archived %d with the setting off", n)
+	}
+	if err := config.Set(config.UserFile(), "sessions.auto_archive", "10d"); err != nil {
+		t.Fatal(err)
+	}
+	if n := sv.SweepArchive(); n != 2 {
+		t.Fatalf("archived %d, want 2", n)
+	}
+	for id, want := range map[string]bool{"s-idle": true, "s-failed": true, "s-fresh": false, "s-working": false, "s-waiting": false} {
+		if got, _ := sv.session(id); got.Archived != want {
+			t.Errorf("%s archived = %v, want %v", id, got.Archived, want)
+		}
+	}
+	if s, _ := sv.SetSessionArchived("s-idle", false); s.Archived {
+		t.Fatal("restore failed")
+	}
+	if n := sv.SweepArchive(); n != 0 {
+		t.Fatalf("second sweep archived %d, want 0 (a restore counts as activity)", n)
 	}
 }

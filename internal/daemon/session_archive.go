@@ -1,8 +1,13 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/Zovaris/smithy/internal/config"
 )
 
 // KindSessionArchive records a session archived or brought back ({archived}).
@@ -23,6 +28,9 @@ func (sv *Server) SetSessionArchived(id string, archived bool) (Session, error) 
 		return Session{}, err
 	}
 	l.s.Archived = archived
+	if !archived {
+		l.s.Updated = time.Now()
+	}
 	return l.s, nil
 }
 
@@ -44,4 +52,50 @@ func (sv *Server) archiveSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, s)
+}
+
+// SweepArchive archives every session idle longer than sessions.auto_archive and returns how many
+// went. A running session, one waiting on a decision and one with a turn in flight stay; a
+// restore counts as activity, so a restored session is not archived again at once.
+func (sv *Server) SweepArchive() int {
+	days, err := config.ArchiveDays(config.Get(config.AutoArchiveKey, "off"))
+	if err != nil || days == 0 {
+		return 0
+	}
+	cutoff := cutoffOf(days)
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	var ids []string
+	for id, l := range sv.sessions {
+		if !l.s.Archived && l.s.Status != StatusWorking && l.s.Status != StatusNeedsYou &&
+			(l.runner == nil || l.stopped) && !lastOf(l.s).IsZero() && lastOf(l.s).Before(cutoff) {
+			ids = append(ids, id)
+		}
+	}
+	n := 0
+	for _, id := range ids {
+		l := sv.sessions[id]
+		if _, err := sv.appendLocked(KindSessionArchive, id, map[string]bool{"archived": true}); err != nil {
+			break
+		}
+		l.s.Archived = true
+		n++
+	}
+	return n
+}
+
+// RunArchiveSweep runs SweepArchive now and then every interval until ctx ends.
+func (sv *Server) RunArchiveSweep(ctx context.Context, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		if n := sv.SweepArchive(); n > 0 {
+			sv.note("sessions: auto-archived " + strconv.Itoa(n) + " idle session(s)")
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
