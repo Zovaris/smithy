@@ -1,6 +1,6 @@
 ### New
 
-- Every page has one head: a 22px title with no hairline under it, one quiet line, and at most one
+- Every page has one head: an 18px title with no hairline under it, one quiet line, and at most one
   primary action, always last and the same 32px size (New session, New automation, Add folder).
   Stats views, Automations tabs and Board task lists sit on a 32px tab row right under the title
   instead of in the top strip.
@@ -11,9 +11,9 @@
 
 ### Details
 
-- List pages fill the sheet up to 1440px with a 24px gutter; the conversation keeps its width.
+- Page content is a centred column (1200px for lists, 720px for Settings) and the head lines up with it; the conversation keeps its width.
 - Settings: the stray section button above a section is gone, every section (Servers too) is one
-  left-aligned 720px column, and in the side list the group labels are small muted 28px labels
+  centred 720px column, and in the side list the group labels are small muted 28px labels
   that no longer read as options.
 - Settings > Harnesses shows each harness's state as a status square and word instead of pills;
-  the Plans list has a header hairline and plain ages.
+  the Plans list has 40px rows in larger text, a header hairline and plain ages.
