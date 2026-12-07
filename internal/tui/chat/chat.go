@@ -130,20 +130,21 @@ type chatView struct {
 	schedSt      scheduledView      // the open /scheduled
 	opener       func(string) error // opens a URL; nil: the default browser
 	mcp          mcpPanel
-	queue        queuePanel  // /queue state
-	jobs         jobsPanel   // /tasks state
-	inbox        inboxPanel  // /inbox and the header unread chip
-	forge        statsPanel  // /stats state
-	plans        plansPanel  // /plans state
-	mem          memoryPanel // /memory state
-	queues       sendQueues  // messages typed during a session's turn, sent in order when it ends
-	qEdit        bool        // the input holds a queued message taken back with up
-	runEdit      bool        // the input holds a suggested command being edited: enter runs it
-	pairRunEdit  bool        // the same for the other split pane's composer
-	stopAsked    bool        // ctrl+c interrupted this turn; a second one quits
-	selecting    bool        // ctrl+s: the mouse goes to the terminal so text can be selected
-	infoBack     chatOverlay // where esc on the info panel goes back to
-	setupSt      *api.Setup  // last GET /v1/setup
+	queue        queuePanel   // /queue state
+	jobs         jobsPanel    // /tasks state
+	inbox        inboxPanel   // /inbox and the header unread chip
+	storage      storagePanel // /storage state
+	forge        statsPanel   // /stats state
+	plans        plansPanel   // /plans state
+	mem          memoryPanel  // /memory state
+	queues       sendQueues   // messages typed during a session's turn, sent in order when it ends
+	qEdit        bool         // the input holds a queued message taken back with up
+	runEdit      bool         // the input holds a suggested command being edited: enter runs it
+	pairRunEdit  bool         // the same for the other split pane's composer
+	stopAsked    bool         // ctrl+c interrupted this turn; a second one quits
+	selecting    bool         // ctrl+s: the mouse goes to the terminal so text can be selected
+	infoBack     chatOverlay  // where esc on the info panel goes back to
+	setupSt      *api.Setup   // last GET /v1/setup
 	setupSel     int
 	setupStep    setupStep
 	setupNote    string // a fix, an error or install output shown in the open overlay
@@ -713,6 +714,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.jobsLoaded(msg)
 	case inboxMsg:
 		return m.inboxLoaded(msg), nil
+	case storageMsg:
+		return m.storageLoaded(msg), nil
+	case storageDoneMsg:
+		return m.storageDone(msg)
 	case jobsTickMsg:
 		if msg.seq != m.jobs.seq || m.overlay != overlayJobs {
 			return m, nil
@@ -1413,6 +1418,8 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.jobsBox(out, w, m.height)
 	case overlayInbox:
 		out = m.inboxBox(out, w, m.height)
+	case overlayStorage:
+		out = m.storageBox(out, w, m.height)
 	case overlayStats:
 		out = m.statsBox(out, w, m.height)
 	case overlayPlans:

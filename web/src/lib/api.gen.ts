@@ -444,6 +444,64 @@ export type StatsView = {
   rows: StatsRow[];
 };
 
+export type StorageFreed = {
+  action: string;
+  freed: number;
+  removed: number;
+  kept?: string[];
+};
+
+export type StoragePR = {
+  number: number;
+  state: string;
+  url: string;
+  head?: string;
+};
+
+export type StoragePart = {
+  key: string;
+  label: string;
+  bytes: number;
+  count?: number;
+  path?: string;
+  within?: string;
+  clean?: string;
+};
+
+export type StorageRepo = {
+  repo: string;
+  name: string;
+  worktrees: StorageWorktree[];
+  error?: string;
+};
+
+export type StorageReport = {
+  home: string;
+  total: number;
+  parts: StoragePart[];
+  prunable: number;
+  days: number;
+  auto_clean: boolean;
+};
+
+export type StorageWorktree = {
+  path: string;
+  branch: string;
+  kind: string;
+  bytes: number;
+  dirty?: boolean;
+  locked?: boolean;
+  merged?: boolean;
+  busy?: boolean;
+  here?: boolean;
+  pr?: StoragePR;
+};
+
+export type StorageWorktrees = {
+  repos: StorageRepo[];
+  auto: boolean;
+};
+
 export type SubscribeParams = {
   topics: string[];
   since?: Record<string, number>;

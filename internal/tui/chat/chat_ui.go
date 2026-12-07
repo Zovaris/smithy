@@ -60,6 +60,7 @@ const (
 	overlayCommits   // /commits: the session repo's log, read-only
 	overlayInbox     // /inbox: what the daemon told you, newest first
 	overlayFork      // /fork pick: the message a fork starts from
+	overlayStorage   // /storage: disk use, clean actions and worktrees
 )
 
 // chatTool is the data of a "tool" event: one tool call of a session's turn.
@@ -398,6 +399,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		m.openAsk()
 	case "inbox":
 		return m.openInbox()
+	case "storage":
+		return m.openStorage()
 	case "automations":
 		return m.command("/" + automationsCmd)
 	case "bench":
@@ -653,6 +656,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.jobsKey(msg)
 	case overlayInbox:
 		return m.inboxKey(msg)
+	case overlayStorage:
+		return m.storageKey(msg)
 	case overlayUsage:
 		return m.usageKey(msg)
 	case overlayMemory:

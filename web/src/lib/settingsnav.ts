@@ -12,8 +12,9 @@ export const slug = (s: string) => s.toLowerCase().replace(/\W+/g, "-");
 export const groupOf = (r: SettingRow) => r.group || "Advanced";
 
 // PANELED are keys a panel already edits (the theme picker, the Serve toggle, the default agent,
-// the session kit, the desktop app's local daemon switch); they get no second row.
-const PANELED = ["ui.theme", "auto.paused", "session.agent", "kit.mcp", "kit.skills", "client.local_daemon"];
+// the session kit, the desktop app's local daemon switch, Storage's worktree switch); they get no
+// second row.
+const PANELED = ["ui.theme", "auto.paused", "session.agent", "kit.mcp", "kit.skills", "client.local_daemon", "git.worktree_auto_remove"];
 
 const own = (r: SettingRow) => !r.key.startsWith("roles.") && !r.key.startsWith("provider.") && !PANELED.includes(r.key);
 
@@ -50,7 +51,7 @@ const HEADINGS: [string, string[]][] = [
   ["Interface", ["appearance"]],
   ["Automation", ["workflow", "tend", "serve"]],
   ["Connections", ["notify", "devices"]],
-  ["System", ["advanced", "doctor"]],
+  ["System", ["advanced", "storage", "doctor"]],
 ];
 const headingOf = (id: string) => HEADINGS.findIndex(([, ids]) => ids.includes(id));
 
@@ -60,7 +61,7 @@ const HEAD: Section[] = [
   { id: "harnesses", label: "Harnesses" },
   { id: "keys", label: "API keys" },
 ];
-const TAIL: Section[] = [{ id: "devices", label: "Devices" }, { id: "doctor", label: "Doctor" }];
+const TAIL: Section[] = [{ id: "devices", label: "Devices" }, { id: "storage", label: "Storage" }, { id: "doctor", label: "Doctor" }];
 
 export function sections(groups: ConfigGroup[]): Section[] {
   const mid: Section[] = groups.map((g) => ({ id: g.id, label: g.label }));

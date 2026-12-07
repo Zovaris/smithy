@@ -20,6 +20,7 @@ const HINTS: Record<string, string> = {
   connect: "servers",
   servers: "add, rename, default, devices",
   inbox: "notices: decisions, sessions, CI",
+  storage: "disk use, cleanup, worktrees",
   remote: "from another machine",
   agents: "",
   board: "",

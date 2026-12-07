@@ -30,6 +30,7 @@ var harnessSummary = map[string]string{
 	"board":    "built-in tracker: add, list, show, set, claim, sync",
 	"pair":     "one-time code another machine trades for a device token",
 	"push":     "browsers that get this daemon's Web Push notifications: list, revoke",
+	"storage":  "what smithy keeps on disk, its clean actions and project worktrees",
 	"servers":  "the daemons this machine talks to: list, add, use, discover",
 	"remote":   "let your other machines in over Tailscale: on prints a join string",
 	"join":     "connect this machine to another one's daemon with its join string or ssh://",
@@ -80,6 +81,7 @@ var helpDocs = map[string]helpDoc{
 	"config": {groupAccounts, []string{"smithy config list", "smithy config get auto.sources", "smithy config set-model cheap haiku"}, []string{"setup", "auth"}},
 	"notify": {groupAccounts, []string{"smithy notify status", "smithy notify test"}, []string{"auth", "auto"}},
 
+	"storage":   {groupMaint, []string{"smithy storage", "smithy storage clean sessions --days 30", "smithy storage worktrees", "smithy storage worktrees merged"}, []string{"cleanup", "worktree"}},
 	"cleanup":   {groupMaint, []string{"smithy cleanup . feat/42-login", "smithy cleanup . feat/42-login ../wt/login --force"}, []string{"worktree"}},
 	"uninstall": {groupMaint, []string{"smithy uninstall", "smithy uninstall --yes"}, []string{"cleanup", "skills"}},
 	"update":    {groupMaint, []string{"smithy update", "smithy update --check", "smithy update 0.23.0"}, []string{"version", "uninstall"}},
