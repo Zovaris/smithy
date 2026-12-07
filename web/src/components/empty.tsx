@@ -13,7 +13,7 @@ export function Empty({ title, children, action, onAction, command }: {
   title: string; children?: ComponentChildren; action: string; onAction: () => void; command: string;
 }) {
   return (
-    <EmptyState className="card empty" compact title={title}
+    <EmptyState className="empty" compact title={title}
       description={<>
         {children}
         <span class="empty-cmd"><code class="mono">{command}</code><CopyButton variant="outline" size="sm" text={command} label={"Copy " + command} /></span>
