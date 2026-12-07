@@ -127,9 +127,30 @@ describe("panel toggles", () => {
     expect(main).toContain('aria-keyshortcuts="Alt+]"');
     expect(rule(".meta-bar .rail-toggle")).toContain("scaleX(-1)");
   });
+  it("are 32px icon buttons whose active state is a stronger icon, not a fill", () => {
+    const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const at = (sel: string) => new RegExp(`(?:^|\\n)${esc(sel)} \\{([^}]*)\\}`).exec(app)?.[1] ?? "";
+    const both = at(".meta-bar :is(.side-toggle, .rail-toggle)");
+    expect(both).toContain("width: var(--control-h)");
+    expect(both).toContain("height: var(--control-h)");
+    const on = at('.meta-bar :is(.side-toggle, .rail-toggle)[aria-pressed="true"]');
+    expect(on).toContain("color: var(--t-text)");
+    expect(on).toContain("background: none");
+  });
   it("keep the layout choice out of the sidebar footer", () => {
     const foot = main.slice(main.indexOf("const foot ="), main.indexOf("const head ="));
     expect(foot).not.toContain("sidebar");
     expect(main).not.toContain("Collapse sidebar");
+  });
+});
+
+describe("Appearance theme cards", () => {
+  const set = readFileSync(new URL("./screens/settings.css", import.meta.url), "utf8");
+  it("size to their content in an even grid instead of stretching with the row", () => {
+    const grid = /\n\.tiles \{([^}]*)\}/.exec(set)?.[1] ?? "";
+    expect(grid).toContain("grid-auto-rows: max-content");
+    expect(grid).toContain("align-content: start");
+    expect(grid).toContain("align-self: stretch");
+    expect(grid).toContain("width: 100%");
   });
 });

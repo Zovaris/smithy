@@ -135,8 +135,8 @@
 .set-body .card:not(:has(> .row2)) > .kv, .set-body .card:not(:has(> .row2)) > .role { padding-left: 0; padding-right: 0; }
 /* Theme tiles: a mini preview (page, surface, text, muted text, accent) over the name; a check marks the chosen one. */
 #set-theme { flex-direction: column; align-items: stretch; } #set-theme .lbl { flex: none; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
-.tile { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--t-line); border-radius: var(--radius-lg); background: none; color: var(--t-text-2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); grid-auto-rows: max-content; align-content: start; align-self: stretch; flex: none; width: 100%; gap: 8px; }
+.tile { display: flex; flex-direction: column; gap: 6px; align-self: start; padding: 6px; border: 1px solid var(--t-line); border-radius: var(--radius-lg); background: none; color: var(--t-text-2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .tile:hover { border-color: var(--t-line-strong); }
 .tile[aria-checked="true"] { border-color: var(--t-text-2); color: var(--t-text); }
 .tile .tp { position: relative; display: block; height: 52px; border-radius: var(--radius); background: var(--a, var(--t-bg)); overflow: hidden; }
