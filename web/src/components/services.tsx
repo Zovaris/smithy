@@ -56,8 +56,9 @@ const TEND_ROWS: { mode: TendMode; title: string; desc: string }[] = [
 ];
 
 // Up and Down move between the menu's rows, Home and End jump to its ends; the Popover closes on Esc.
-// focusIn puts the keyboard on the chosen row (else the first) when the menu opens.
-const focusIn = (el: HTMLElement | null) => void (el && setTimeout(() => el.contains(document.activeElement) || el.querySelector<HTMLElement>("[aria-checked=true], [role^=menuitem]")?.focus(), 60));
+// focusIn puts the keyboard on the checked tend mode (else the first row) when the menu opens: the
+// auto row is a checkbox and may be checked too, so only a radio row counts.
+const focusIn = (el: HTMLElement | null) => void (el && setTimeout(() => el.contains(document.activeElement) || (el.querySelector<HTMLElement>("[role=menuitemradio][aria-checked=true]") ?? el.querySelector<HTMLElement>("[role^=menuitem]"))?.focus(), 60));
 
 function rove(e: KeyboardEvent) {
   const rows = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role^=menuitem]")];
