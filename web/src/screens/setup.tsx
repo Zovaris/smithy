@@ -8,7 +8,6 @@ import { Notice } from "@zovaris/sephiro/notice";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { Select } from "@zovaris/sephiro/select";
 import { Table } from "@zovaris/sephiro/table";
-import { Tabs } from "@zovaris/sephiro/tabs";
 import "@zovaris/sephiro/css/badge.css";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/checkbox.css";
@@ -19,8 +18,7 @@ import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/table.css";
-import "@zovaris/sephiro/css/tabs.css";
-import { lazy, Suspense } from "preact/compat";
+import { createPortal, lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import { getJSON, postJSON } from "../lib/client";
@@ -33,6 +31,7 @@ import { ModelSelect } from "../features/chat/modelselect";
 import { agentName } from "../lib/store";
 import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
+import { I } from "../components/icons";
 import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, PushDevice, Serve } from "./settingsparts";
 import { Skeleton } from "../components/skeleton";
 import { ServiceSwitches } from "../components/services";
@@ -90,6 +89,10 @@ const NEEDS_TOKEN = new Set(["models", "keys", "serve", "notify", "doctor"]);
 // Settings is first run and the agent/model picker (ctrl+l in the TUI), what goes into every
 // session (smithy's MCP server and skills), what each harness has installed, the guard, model roles,
 // keys and every config key: one section at a time, picked from the side list (#/settings/<id>).
+// back is the route Settings was opened from (main.tsx keeps it), New session when there is none.
+const back = () => (window as { smithyBack?: string }).smithyBack || "#/";
+const goBack = () => void (location.hash = back());
+
 export default function Setup() {
   const [s, setS] = useState<S | null>(null);
   const [g, setG] = useState<Guard | null>(null);
@@ -122,6 +125,23 @@ export default function Setup() {
     const above = tabs && sc ? tabs.getBoundingClientRect().top - sc.getBoundingClientRect().top : 0;
     if (sc && above < 0) sc.scrollTop += above;
   }, [sid]);
+  // On a wide window the app sidebar becomes Settings' own (main.tsx leaves #set-side empty for it).
+  const [side, setSide] = useState<HTMLElement | null>(null);
+  useEffect(() => setSide(document.getElementById("set-side")), []);
+  // Esc goes back to where Settings was opened from, unless a field, menu or dialog has it.
+  useEffect(() => {
+    const k = (x: KeyboardEvent) => {
+      const t = x.target as HTMLElement;
+      if (x.key !== "Escape" || x.defaultPrevented || t.closest("input, textarea, select, [role=dialog], [role=listbox], [role=menu]")) return;
+      if (document.querySelector("[role=dialog], [role=listbox]")) return;
+      goBack();
+    };
+    document.addEventListener("keydown", k);
+    return () => document.removeEventListener("keydown", k);
+  }, []);
+  const filter = (cls: string) => (
+    <Input size="sm" className={cls} type="search" aria-label="Filter settings" placeholder="Filter settings" value={q} onInput={(x) => setQ(x.currentTarget.value)} spellcheck={false} />
+  );
   if (e && !s) return <section class="page"><Notice variant="danger">Could not read the agents: {e}</Notice></section>;
   if (!s) return <Skeleton shape="form" label="Reading the agents" />;
   const say = (m: string) => void notify(m);
@@ -189,16 +209,16 @@ export default function Setup() {
   else if (sec === "harnesses")
     body = (
       <div>
-        <div class="card scrollx harness-table">
-          <Table density="compact" rowKey="harness" rows={s.harnesses}
+        <div class="scrollx harness-table">
+          <Table density="comfortable" rowKey="harness" rows={s.harnesses}
             columns={[
-              { key: "harness", label: "Harness", width: "22%", render: (h) => (h.present ? <St s={h.missing.length ? "needs_you" : "ready"} word={h.harness} /> : <St s="idle" word={h.harness} />) },
-              { key: "smithy", label: "smithy skills", width: "14%", align: "end", render: (h) => (h.present ? <span title={h.missing.length ? "missing: " + h.missing.join(", ") : ""}>{h.smithy.length}/{h.smithy.length + h.missing.length}</span> : <span class="t3">not installed</span>) },
-              { key: "other", label: "Other skills", width: "14%", align: "end", render: (h) => (h.present ? h.other.length : "") },
-              { key: "mcp", label: "MCP servers", render: (h) => (h.present ? <span class={h.mcp_error ? "mcp-err" : "t2"} title={h.mcp_error}>{h.mcp_error ?? (h.mcp.join(", ") || "none")}</span> : "") },
+              { key: "harness", label: "Harness", width: "24%", render: (h) => <span class="hn">{h.harness}<Badge variant={!h.present ? "neutral" : h.missing.length ? "warning" : "success"}>{!h.present ? "not installed" : h.missing.length ? "needs skills" : "ready"}</Badge></span> },
+              { key: "smithy", label: "smithy skills", width: "14%", align: "end", render: (h) => (h.present ? <span class="num" title={h.missing.length ? "missing: " + h.missing.join(", ") : ""}>{h.smithy.length}/{h.smithy.length + h.missing.length}</span> : <span class="t3">–</span>) },
+              { key: "other", label: "Other skills", width: "14%", align: "end", render: (h) => (h.present ? <span class="num">{h.other.length}</span> : <span class="t3">–</span>) },
+              { key: "mcp", label: "MCP servers", render: (h) => (h.present ? (h.mcp_error ? <span class="mcp-err" title={h.mcp_error}><span aria-hidden="true">⚠</span>{h.mcp_error}</span> : <span class="t2">{h.mcp.join(", ") || "none"}</span>) : "") },
             ]} />
         </div>
-        <div class="btns" style="margin-top:12px;align-items:center">
+        <div class="btns harness-act">
           <Button size="sm" loading={busy === "install"} labels={{ loading: "Installing" }} onClick={install}>Install or update smithy skills</Button>
           <span class="t3 small">checksum-checked, into every detected harness</span>
         </div>
@@ -247,20 +267,25 @@ export default function Setup() {
       <div class="set-jump">
         <Select size="sm" ariaLabel="Settings section" value={sec} options={nav.map((x) => ({ value: x.id, label: x.label }))} onValueChange={pick} />
       </div>
-      <Input size="sm" className="set-filter" type="search" aria-label="Filter settings" placeholder="Filter settings by name or key" value={q} onInput={(x) => setQ(x.currentTarget.value)} spellcheck={false} />
-      {q.trim() ? (
-        <div class="set-body">
-          {found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>}
-        </div>
-      ) : (
-        <Tabs className="set-tabs" orientation="vertical" ariaLabel="Settings sections" value={sec} onValueChange={pick} items={nav.map((x) => ({ value: x.id, label: x.label, group: x.group }))}>
-          <div class="set-body">
-            <SectionHeader as="h3" title={label} />
-            {body}
-          </div>
-        </Tabs>
-      )}
-      <p class="t3 small mono about" aria-label="About">{versionLine(version)}</p>
+      {filter("set-filter")}
+      <div class="set-body">
+        {q.trim() ? (found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>) : <><SectionHeader as="h3" title={label} />{body}</>}
+      </div>
+      <p class="t3 small mono about set-about" aria-label="About">{versionLine(version)}</p>
+      {side && createPortal(
+        <>
+          <a class="set-back" href={back()} onClick={(x) => (x.preventDefault(), goBack())}><I n="chev" sm />Back</a>
+          {filter("set-side-filter")}
+          <nav class="set-nav" aria-label="Settings sections">
+            {nav.map((x, i) => (
+              <>
+                {x.group && x.group !== nav[i - 1]?.group && <h5>{x.group}</h5>}
+                <a href={"#/settings/" + x.id} aria-current={!q.trim() && x.id === sec ? "page" : undefined} onClick={(ev) => (ev.preventDefault(), pick(x.id))}>{x.label}</a>
+              </>
+            ))}
+          </nav>
+          <p class="t3 small mono set-ver">{versionLine(version)}</p>
+        </>, side)}
     </section>
   );
 }

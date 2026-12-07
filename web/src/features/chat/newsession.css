@@ -20,3 +20,7 @@
 .ns-sum .pill { min-width: 0; max-width: 100%; }
 .ns-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ns-body { display: flex; flex-direction: column; gap: 20px; padding: 12px 0 4px; }
+/* Recent and Start from a skill: rows on the page under their titles, no frame. */
+.card.starts, .sph-conversation-list.card { border-left: 0; border-right: 0; background: none; border-radius: 0; }
+.card.starts { border: 0; }
+.card.starts .row2 { padding-left: 0; padding-right: 0; }

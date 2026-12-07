@@ -2,6 +2,8 @@
 // (/connect and /servers are ./servers): every config key with a typed control, stored API keys, serve, doctor and the
 // color theme. Setup shows one section at a time.
 import { Button } from "@zovaris/sephiro/button";
+import { IconButton } from "@zovaris/sephiro/icon-button";
+import "@zovaris/sephiro/css/icon-button.css";
 import { CodeBlock } from "@zovaris/sephiro/code-block";
 import { Combobox } from "@zovaris/sephiro/combobox";
 import { Input } from "@zovaris/sephiro/input";
@@ -25,6 +27,8 @@ import { type PushState, pushState, turnOff, turnOn } from "../lib/push";
 import { connectTest, removeKey, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
 import { api } from "../lib/auth";
 import type { SettingRow } from "../lib/parity";
+import { type DoctorRow, doctorRows } from "../lib/doctor";
+import { notify } from "../lib/notify";
 import { controlFor, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
@@ -96,7 +100,10 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
   return (
     <div class="c">
       {el}
-      {r.src === "user" && <Button variant="quiet" size="sm" title="Back to the default (/unset)" onClick={reset}>Reset</Button>}
+      <span class="reset-slot">
+        {r.src === "user" && <IconButton variant="ghost" size="sm" className="reset" label={`Reset to default (${r.default || "unset"})`} title={`Reset to default (${r.default || "unset"})`} onClick={reset}
+          icon={<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>} />}
+      </span>
     </div>
   );
 }
@@ -111,9 +118,10 @@ export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
         id,
         items: rows.map((r) => ({
           id: r.key,
-          label: <label for={rowId(r)}>{titleOf(r)}{r.src !== "default" && r.src !== "unset" && <span class="t3"> · {r.src}</span>}</label>,
+          label: <label for={rowId(r)}>{titleOf(r)}{r.src === "user" && <span class="mod" title="Modified from its default" aria-label="modified" />}
+            {r.src !== "default" && r.src !== "unset" && r.src !== "user" && <span class="t3"> · {r.src}</span>}</label>,
           configKey: r.key,
-          description: r.meaning + (r.default ? ` (default ${r.default})` : ""),
+          description: <span class="desc" title={r.default ? "Default: " + r.default : undefined}>{r.meaning}{r.default && <span class="dflt"> · default {r.default}</span>}</span>,
           control: <Control key={r.key} r={r} ctx={ctx} />,
         })),
       }]}
@@ -264,10 +272,34 @@ export function Doctor() {
     setDoc(await runDoctor().then((r) => r.lines, (x) => ["doctor: " + err(x)]));
     setBusy(false);
   };
+  useEffect(() => void run(), []);
+  const rows = doc ? doctorRows(doc) : [];
+  const ok = rows.filter((r) => r.level === "ok");
+  const row = (r: DoctorRow, i: number) => (
+    <li key={i} class={"doc-row " + r.level}>
+      <span class="doc-ic" aria-label={r.level}>{r.level === "ok" ? "✓" : r.level === "warn" ? "!" : r.level === "fail" ? "✕" : "·"}</span>
+      <span class="doc-tx">{r.text}{r.fix && <span class="doc-fix mono">{r.fix}</span>}</span>
+    </li>
+  );
   return (
-    <div class="card" id="set-doctor">
-      <div class="kv"><span>smithy doctor on the daemon's machine</span><span class="sp" /><Button size="sm" loading={busy} labels={{ loading: "Running" }} onClick={run}>{doc ? "Run again" : "Run"}</Button></div>
-      {doc && <CodeBlock className="out-block" code={doc.join("\n")} wrap />}
+    <div class="doc" id="set-doctor">
+      <div class="doc-head">
+        <span class="t3">smithy doctor on the daemon's machine{doc && ` · ${rows.filter((r) => r.level === "fail").length} failing, ${rows.filter((r) => r.level === "warn").length} warnings`}</span>
+        <span class="sp" />
+        <Button variant="quiet" size="sm" loading={busy} labels={{ loading: "Running" }} onClick={run}>Run again</Button>
+        <Button variant="quiet" size="sm" disabled={!doc} onClick={() => doc && navigator.clipboard.writeText(doc.join("\n")).then(() => void notify("Doctor output copied"), () => {})}>Copy as text</Button>
+      </div>
+      {doc && (
+        <>
+          <ul class="doc-list">{rows.filter((r) => r.level !== "ok").map(row)}</ul>
+          {!!ok.length && (
+            <details class="doc-ok">
+              <summary>{ok.length} checks passed</summary>
+              <ul class="doc-list">{ok.map(row)}</ul>
+            </details>
+          )}
+        </>
+      )}
     </div>
   );
 }

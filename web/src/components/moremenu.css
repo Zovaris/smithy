@@ -1,0 +1,18 @@
+.more-pop { display: flex; }
+.more-pop .sph-popover__trigger { width: 100%; justify-content: stretch; border-radius: var(--radius); }
+.more-btn { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--control-h); padding: 0 10px; font-size: 13px; color: var(--t-text-2); border-radius: var(--radius); }
+.more-btn:hover, .more-pop[data-open] .more-btn, .more-btn[aria-current="page"] { background: var(--t-raised); color: var(--t-text); }
+.sph-popover__content:has(.more-menu) { padding: 4px; border-radius: var(--radius); }
+.more-menu { display: flex; flex-direction: column; width: 220px; }
+.more-menu a, .more-menu button { display: flex; align-items: center; gap: 10px; height: var(--control-h); padding: 0 12px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--t-text); text-decoration: none; text-align: left; border-radius: var(--radius-sm); cursor: pointer; }
+.more-menu a:hover, .more-menu a:focus-visible, .more-menu button:hover, .more-menu button:focus-visible { background: var(--t-raised); outline: none; }
+.more-menu a[aria-current="page"] { background: var(--t-raised); }
+.more-menu svg.i { color: var(--t-text-2); }
+.more-menu .sph-kbd { margin-left: auto; }
+.more-menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--t-line); }
+@media (min-width: 1024px) {
+  .compact .more-btn { flex-direction: column; gap: 2px; height: 40px; padding: 0; justify-content: center; }
+  .compact .more-btn .nl { font-size: 11px; line-height: 1.1; }
+  .compact .more-btn svg.i { width: 14px; height: 14px; }
+}
+.compact .nav > .gear { align-self: center; flex: none; }

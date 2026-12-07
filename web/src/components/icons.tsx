@@ -26,6 +26,8 @@ const P = {
   gauge: "M12 14l4-4M3.3 19a10 10 0 1 1 17.4 0z",
   dots: "M4 12h2M11 12h2M18 12h2",
   chev: "m9 6 6 6-6 6",
+  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",
+  updown: "m7 15 5 5 5-5M7 9l5-5 5 5",
   pen: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
 };
 export type ShellIcon = keyof typeof P;

@@ -7,5 +7,8 @@
 .rail .here { background: var(--t-raised); box-shadow: inset 3px 0 var(--t-ember); }
 /* The context panel: the sidebar's surface, so it reads as a panel beside the chat, not part of it. */
 .app > .rail:not(.sheet) { background: var(--t-side); gap: 20px; }
-.rail .card { background: var(--t-bg); }
+/* Sections, not cards: content on the panel, a hairline between rows. */
+.rail .card { border: 0; background: none; border-radius: 0; }
+.rail .card.pad { padding: 0; }
+.rail .card > .row2 { padding-left: 0; padding-right: 0; }
 .rail .sph-section-header { margin-bottom: 6px; }

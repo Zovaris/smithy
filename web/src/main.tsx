@@ -59,6 +59,7 @@ const Refined = lazy(() => import("./features/chat/refined"));
 const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
 const Inbox = lazy(() => import("./components/inbox"));
+const MoreMenu = lazy(() => import("./components/moremenu"));
 // The auto and tend switches (header) and the one-time tend offer (above a session's composer).
 const ServiceSwitches = lazy(() => import("./components/services").then((m) => ({ default: m.ServiceSwitches })));
 const TendOffer = lazy(() => import("./components/services").then((m) => ({ default: m.TendOffer })));
@@ -108,15 +109,14 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   }
   const proj = <a class="newbtn side-proj" href="#/projects" title="Projects: switch, add or remove"><I n="layers" />{pn || "Pick a project"}</a>;
   const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys="⌥N" /></a>;
+  const gear = <IconButton size="sm" className="gear" label="Settings" title="Settings (⌘K for every command)" aria-current={v.name === "setup" ? "page" : undefined}
+    onClick={() => go({ name: "setup" })} icon={<I n="gear" />} />;
   const pages = (
     <nav class="nav" aria-label="Pages">
       {!sheet && compact && <span class="mark-top"><Flame /></span>}
-      {GROUPS.map((g) => (
-        <div class="navg" role="group" aria-label={g.label}>
-          {!compact && <h5>{g.label}</h5>}
-          {g.items.map((i) => <NavLink i={i} v={v} pending={pending} />)}
-        </div>
-      ))}
+      {GROUPS[0].items.map((i) => <NavLink i={i} v={v} pending={pending} />)}
+      <Suspense fallback={<span class="more-btn" />}><MoreMenu v={v} onPalette={onPalette} /></Suspense>
+      {compact && !sheet && <span class="sp" />}{compact && !sheet && gear}
     </nav>
   );
   const list = (
@@ -130,7 +130,7 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
     <div class="foot">
       <span class={"st conn " + (conn === "connected" ? "done q" : "need")} role="status" title={conn === "connected" ? "Connected: updates arrive live" : undefined}>{conn === "connected" ? "live" : conn}</span>
       <span class="sp" />
-      <Button variant="quiet" size="sm" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><Kbd keys="⌘K" /></Button>
+      {(!compact || sheet) && gear}
     </div>
   );
   const head = (
@@ -139,7 +139,15 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
       {sheet && <IconButton size="sm" label="Close sessions" onClick={onClose} icon={<I n="x" />} />}
     </div>
   );
-  const full = <>{head}{newBtn}{proj}{pages}{list}{foot}</>;
+  // The full sidebar opens on the server it shows (Servers switches it) and a search row (the palette).
+  const top = sheet ? head : (
+    <>
+      <a class="srv-sw" href="#/settings/servers" title="Servers: switch or add one"><Flame /><span class="srv-n"><b>{host()}</b><small>server</small></span><I n="updown" sm /></a>
+      <button type="button" class="search-row" onClick={onPalette} aria-keyshortcuts="Meta+K"><I n="search" />Search<Kbd keys="⌘K" /></button>
+    </>
+  );
+  const full = <>{top}{newBtn}{proj}{pages}{list}{foot}</>;
+  if (v.name === "setup" && !sheet) return <aside class="side set-side" data-tauri-drag-region aria-label="Settings sections" id="set-side" />;
   return (
     <aside class={"side" + (sheet ? " sheet" : "") + (compact ? " compact" : "")} data-tauri-drag-region aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
       <div class="grab" />
@@ -158,6 +166,7 @@ function App() {
   const [accent, setAccent] = useState<ThemeName>("steel");
   const [palUsed, setPalUsed] = useState(false);
   const [sheet, setSheet] = useState<"" | "side" | "rail" | "more">("");
+  if (v.name !== "setup") (window as { smithyBack?: string }).smithyBack = location.hash;
   const [collapsed, setCollapsed] = useState(() => pref("side", "open") === "closed");
   const toggleSide = () => setCollapsed((c) => (setPref("side", c ? "open" : "closed"), !c));
   const [railOn, setRailOn] = useState(() => pref("rail", "open") !== "closed");

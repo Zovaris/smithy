@@ -13,29 +13,6 @@
 .provider-row [role="status"] { order: 1; flex-basis: 100%; }
 .provider-fail { color: var(--sph-danger); }
 
-/* One section at a time: the side list on wide screens, a Select on narrow ones. */
-.set-page { max-width: 1120px; }
-.set-jump { display: none; }
-.set-page .set-filter { width: min(100%, 320px); }
-.set-tabs[data-orientation="vertical"] { align-items: flex-start; gap: 24px; }
-/* The page fits the window: the side list and the section beside it scroll on their own (Doctor,
-   last, stays reachable on a short window), and nothing scrolls sideways. Group headings are plain
-   muted labels; the tabs under them are the only things that react to the pointer. */
-.set-tabs.sph-tabs .sph-tabs__list { gap: 0; width: 184px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
-/* WebKit with always-on scrollbars (the desktop app with a mouse) scrolled the list sideways to
-   reach the indicator 1px past its edge, cutting the labels' first letters: keep it inside. */
-.set-tabs.sph-tabs .sph-tabs__indicator { inset-inline-end: 0; }
-@media (min-width: 761px) {
-  .set-page { height: 100%; padding-bottom: 16px; }
-  .set-tabs { flex: 1 1 0; min-height: 0; }
-  .set-tabs .sph-tabs__list, .set-tabs .sph-tabs__panel { max-height: 100%; overflow-y: auto; }
-}
-.set-tabs .sph-tabs__group { padding: 12px 12px 4px; }
-.set-tabs .sph-tabs__group:first-child { padding-top: 0; }
-.set-tabs .sph-tabs__tab { font-size: 13px; color: var(--t-text-2); transition: background-color var(--sph-motion-fast) var(--sph-ease-standard), color var(--sph-motion-fast) var(--sph-ease-standard); }
-.set-tabs .sph-tabs__tab:hover { background: var(--t-raised); color: var(--t-text); }
-.set-tabs .sph-tabs__tab[aria-selected="true"] { background: var(--t-card); color: var(--t-text); }
-.set-tabs .sph-tabs__panel { flex: 1; min-width: 0; }
 .set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .set-body .sph-section-header { margin: 0; }
 .sph-settings__row > * { min-width: 0; max-width: 100%; }
@@ -43,24 +20,28 @@
 
 /* Harness table: the MCP column wraps. */
 .harness-table td:last-child { white-space: normal; overflow-wrap: anywhere; }
-.harness-table .mcp-err { color: var(--sph-danger); font-size: 12px; line-height: 1.45; }
+.harness-table .mcp-err { display: inline-flex; gap: 6px; align-items: baseline; color: var(--t-text-3); font-size: 12px; line-height: 1.45; }
+.harness-table .mcp-err > span { color: var(--t-wait); }
+.harness-table td, .harness-table th { height: 44px; vertical-align: middle; }
+.harness-table .hn { display: inline-flex; align-items: center; gap: 8px; }
+.harness-table .num { font-variant-numeric: tabular-nums; }
+.harness-act { margin-top: 20px; align-items: center; gap: 12px; }
 
 /* Model roles: the chain as ordered chips, then the agent → model picker. */
 .role { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: 1px solid var(--t-line); }
 .role:first-child { border-top: 0; }
 .role-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.chip { display: inline-flex; align-items: center; gap: 2px; padding: 0 0 0 8px; height: var(--control-h); box-shadow: inset 0 0 0 1px var(--t-line-strong); background: var(--t-raised); font-size: 12px; }
-.chip.first { box-shadow: inset 0 0 0 1px var(--sph-accent); }
-.chip .n { margin-right: 4px; font-size: 11px; }
+.chip { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px 0 10px; height: var(--control-h); border: 1px solid var(--t-line); border-radius: var(--radius); background: var(--t-card); font-size: 12px; }
+.chip .sph-icon-button, .chip .sph-button { opacity: 0; transition: opacity .15s; }
+.chip:hover .sph-icon-button, .chip:focus-within .sph-icon-button, .chip:hover .sph-button, .chip:focus-within .sph-button { opacity: 1; }
+@media (hover: none) { .chip .sph-icon-button, .chip .sph-button { opacity: 1; } }
+.chip .n { margin-right: 4px; font-size: 11px; color: var(--t-text-3); }
 .role-pick { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; min-width: 0; }
 .role-pick > .sph-select { width: 180px; }
 .role-pick .msel { flex: 1 1 220px; max-width: 360px; }
 
 @media (max-width: 760px) {
-  .set-jump { display: block; }
-  .set-jump .sph-select { width: 100%; }
-  .set-tabs .sph-tabs__list { display: none; }
   .sph-settings__row { flex-wrap: wrap; }
   .sph-settings .c { justify-content: flex-start; width: 100%; }
   .sph-settings .sph-input, .inline .sph-input, .inline .sph-password-field, .inline > .sph-select, .role-pick > .sph-select { width: 100%; }
@@ -78,3 +59,54 @@
 .srv-qr { width: 168px; height: 168px; flex: none; border-radius: 4px; }
 .srv-code-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 260px; }
 .srv-big { font-size: 16px; letter-spacing: 0.08em; }
+/* One section at a time. Wide: Settings takes over the app sidebar (Back, filter, sections,
+   version) and the section uses the pane, up to 760px. Narrower: the filter and a Select. */
+.set-page { max-width: 760px; }
+.set-page .set-filter { width: min(100%, 320px); }
+.set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.set-body .sph-section-header { margin: 0; }
+.sph-settings__row > * { min-width: 0; max-width: 100%; }
+.sph-settings__text, .set-body .t3 { overflow-wrap: anywhere; }
+.set-side { gap: 8px; }
+.set-back { display: flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 10px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
+.set-back svg.i { rotate: 180deg; }
+.set-back:hover { background: var(--t-raised); color: var(--t-text); }
+.set-side .set-side-filter { width: 100%; }
+.set-nav { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -12px; padding: 0 12px; }
+.set-nav h5 { margin: 0; padding: 12px 10px 4px; font-size: 11px; font-weight: 500; color: var(--t-text-3); }
+.set-nav a { display: flex; align-items: center; flex: none; height: var(--control-h); padding: 0 10px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
+.set-nav a:hover { background: color-mix(in srgb, var(--t-text) 5%, transparent); color: var(--t-text); }
+.set-nav a[aria-current="page"] { background: color-mix(in srgb, var(--t-text) 8%, transparent); color: var(--t-text); }
+.set-ver { padding: 8px 10px 0; border-top: 1px solid var(--t-line); }
+@media (min-width: 1024px) { .set-page .set-filter, .set-about, .set-jump { display: none; } }
+@media (max-width: 1023px) { .set-jump .sph-select { width: 100%; } }
+@media (min-width: 1024px) { .set-page > header { display: none; } .set-body > .sph-section-header h3 { font-size: 22px; font-weight: 600; color: var(--t-text); } }
+/* Setting rows: a dot marks a changed value; reset is an icon in a fixed slot right of the control,
+   shown on hover or focus so nothing shifts. Descriptions are muted, two lines at most. */
+.sph-settings__label .mod { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--sph-accent); vertical-align: middle; }
+.sph-settings__key { opacity: .7; font-size: 11px; }
+.sph-settings__description .desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--t-text-3); }
+.sph-settings__description .dflt { opacity: .8; }
+.reset-slot { display: inline-flex; width: var(--control-h); flex: none; }
+.reset-slot .reset { opacity: 0; transition: opacity .15s; }
+.sph-settings__row:hover .reset, .sph-settings__row:focus-within .reset { opacity: 1; }
+@media (hover: none) { .reset-slot .reset { opacity: 1; } }
+.reset svg.i { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+/* Doctor: flat rows, failures and warnings first, passed checks folded. */
+.doc { display: flex; flex-direction: column; gap: 12px; }
+.doc-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; }
+.doc-list { margin: 0; padding: 0; list-style: none; }
+.doc-row { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--t-line); font-size: 13px; line-height: 1.45; }
+.doc-row:first-child { border-top: 0; }
+.doc-ic { flex: none; width: 16px; text-align: center; font-weight: 600; color: var(--t-text-3); }
+.doc-row.ok .doc-ic { color: var(--t-ok); }
+.doc-row.warn .doc-ic { color: var(--t-wait); }
+.doc-row.fail .doc-ic { color: var(--t-fail); }
+.doc-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.doc-fix { font-size: 12px; color: var(--t-text-3); white-space: pre-wrap; }
+.doc-ok summary { cursor: pointer; padding: 8px 0; font-size: 13px; color: var(--t-text-2); border-top: 1px solid var(--t-line); }
+/* Flat sections: no frame around a group of settings; rows keep their hairlines. Only the agent
+   list, an interactive list, keeps its surface. */
+.set-body .card:not(:has(> .row2)) { border: 0; background: none; border-radius: 0; }
+.set-body .card:not(:has(> .row2)) > :first-child { border-top: 0; }
+.set-body .card:not(:has(> .row2)) > .kv, .set-body .card:not(:has(> .row2)) > .role { padding-left: 0; padding-right: 0; }
