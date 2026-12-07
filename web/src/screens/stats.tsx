@@ -13,7 +13,7 @@ import type { StatsReport, StatsRow, StatsView } from "../lib/api.gen";
 import { cellsOf, change, loadForge, sections, toneClass, usedCols } from "../lib/forge";
 import { EmptyState } from "@zovaris/sephiro/empty-state";
 import "@zovaris/sephiro/css/empty-state.css";
-import { StatsSk } from "../components/pagehead";
+import { Loading } from "../components/loading";
 import { LoadError } from "../components/loaderr";
 import { PageHead } from "../components/pagehead";
 import { LogTable } from "../components/logtable";
@@ -41,7 +41,7 @@ export default function Stats() {
     const t = setInterval(load, EVERY);
     return () => ((live = false), clearInterval(t));
   }, [all, n]);
-  if (!rep) return err ? <section class="page"><PageHead title="Stats" /><LoadError what="stats" err={err} onRetry={() => (setErr(""), setN(n + 1))} /></section> : <StatsSk />;
+  if (!rep) return err ? <section class="page"><PageHead title="Stats" /><LoadError what="stats" err={err} onRetry={() => (setErr(""), setN(n + 1))} /></section> : <Loading label="Reading the forge" />;
   const view = rep.views.find((v) => v.name === tab) ?? rep.views[0];
   if (!view) return <section class="page"><Notice>The daemon sent no stats views.</Notice></section>;
   return (

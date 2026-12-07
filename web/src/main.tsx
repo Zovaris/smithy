@@ -59,6 +59,8 @@ const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
 const Inbox = lazy(() => import("./components/inbox"));
 const MoreMenu = lazy(() => import("./components/moremenu"));
+// The sidebar's and the side panel's resize handles (their widths are kept per browser).
+const Grip = lazy(() => import("./components/grip"));
 // The one-time tend offer (above a session's composer).
 const SideTabs = lazy(() => import("./components/sidetabs"));
 const Notices = lazy(() => import("./features/chat/statusbar"));
@@ -107,8 +109,8 @@ const openServers = (e: MouseEvent) => {
 };
 
 // The sidebar is the bench's one column (docs/design: Bench and Sheet): the window strip with
-// Search and the sidebar toggle, the server, New session, the pages as rows with their counts and
-// keys, the sessions by project, then Settings.
+// Search and the sidebar toggle, the server, New session, Decisions, Sessions, Stats and Projects
+// as rows with their counts and keys, More for the other pages, the sessions by project, then Settings.
 function Sidebar({ ss, v, cur, pending, sheet, onClose, onPalette, onToggle }: {
   ss: Sess[]; v: View; cur: string; pending: number; sheet: boolean; onClose: () => void; onPalette: () => void; onToggle: () => void;
 }) {
@@ -126,9 +128,8 @@ function Sidebar({ ss, v, cur, pending, sheet, onClose, onPalette, onToggle }: {
       <a class="srv-sw" href="#/settings/servers" title="Servers: switch or add one" onPointerEnter={preServers} onFocus={preServers} onClick={openServers}><Mark /><span class="srv-n"><b>{host()}</b> <small>· server</small></span><I n="updown" sm /></a>
       <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys={keys("alt+N")} /></a>
       <nav class="nav" aria-label="Pages">
-        {row("decisions")}{row("sessions")}{row("board")}{row("plans")}
+        {row("decisions")}{row("sessions")}{row("stats")}
         <a href="#/projects" onClick={(e) => follow(e, { name: "projects" })} aria-current={v.name === "projects" ? "page" : undefined}><I n="layers" /><span class="nl">Projects</span></a>
-        {row("stats")}
         <Suspense fallback={<span class="more-btn" />}><MoreMenu v={v} onPalette={onPalette} /></Suspense>
       </nav>
       <div class="side-list">
@@ -156,6 +157,8 @@ function App() {
   const toggleSide = () => setCollapsed((c) => (setPref("side", c ? "open" : "closed"), !c));
   const [railOn, setRailOn] = useState(() => pref("rail", "open") !== "closed");
   const toggleRail = () => setRailOn((o) => (setPref("rail", o ? "closed" : "open"), !o));
+  const [sideW, setSideW] = useState(() => +pref("side-w", "") || 0);
+  const [railW, setRailW] = useState(() => +pref("rail-w", "") || 0);
   const [notes, setNotes] = useState<Record<string, Comment[]>>({});
   const [info, setInfo] = useState<Info | null>(null);
   // failed is a command whose code could not load (the daemon or the network is gone), said in
@@ -307,16 +310,18 @@ function App() {
   }
 
   return (
-    <div class={"app" + (rail && railOn ? " with-rail" : "") + (collapsed ? " collapsed" : "")}>
+    <div class={"app" + (rail && railOn ? " with-rail" : "") + (collapsed ? " collapsed" : "")} style={{ ...(sideW ? { "--side-w": sideW + "px" } : {}), ...(railW ? { "--rail-w": railW + "px" } : {}) }}>
       <a class="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}>Skip to content</a>
       {sheet === "side" && <div class="scrim for-side" onClick={() => setSheet("")} />}
       <Sidebar ss={ss} v={v} cur={sid || v.name} pending={pend.length} sheet={sheet === "side"} onClose={() => setSheet("")}
         onPalette={() => (setPalUsed(true), setPal(true))} onToggle={toggleSide} />
+      {!collapsed && <Suspense fallback={null}><Grip edge="side" w={sideW} onW={setSideW} onShut={toggleSide} /></Suspense>}
+      {rail && railOn && <Suspense fallback={null}><Grip edge="rail" w={railW} onW={setRailW} onShut={toggleRail} /></Suspense>}
       <main class="main" id="main" tabIndex={-1}>
         <header class="head" data-tauri-drag-region>
           <IconButton size="sm" className="menu-btn" label="Sessions" onClick={() => setSheet("side")} icon={<I n="menu" />} />
           {collapsed && <IconButton size="sm" className="side-toggle" label="Show sidebar" title={"Show sidebar (" + keys("alt+[") + ")"} aria-pressed="false" aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />}
-          <h1 data-tauri-drag-region>{title}</h1>
+          <h1 data-tauri-drag-region>{v.name === "plans" && /^#\/plans\/./.test(location.hash) ? <a class="h1-up" href="#/plans" title="Back to Plans (Esc)">{title}</a> : title}</h1>
           {s && <St s={s.status} />}
           {s?.cut_from && <a class="fork-of t3" href={"#/s/" + s.cut_from}>continued from {l.store.sessions[s.cut_from]?.title ?? s.cut_from}</a>}
           {s?.cut_to && <a class="fork-of t3" href={"#/s/" + s.cut_to}>cut: continued in {l.store.sessions[s.cut_to]?.title ?? s.cut_to}</a>}
@@ -337,7 +342,7 @@ function App() {
         </header>
         <Boundary key={v.name} what="This view">{center}</Boundary>
       </main>
-      <Suspense fallback={<footer class="statusbar" />}><ShellBar store={l.store} conn={l.conn} view={v.name} agent={v.name === "session" ? l.store.sessions[v.id.split("+")[0]]?.agent : undefined} working={ss.filter((x) => x.status === "working" && !x.archived).length} waiting={pend.length} /></Suspense>
+      <Suspense fallback={<footer class="statusbar" />}><ShellBar store={l.store} conn={l.conn} view={v.name} working={ss.filter((x) => x.status === "working" && !x.archived).length} waiting={pend.length} /></Suspense>
       {v.name !== "session" && <Suspense fallback={null}><Tabs v={v} pending={pend.length} onSessions={() => setSheet("side")} onMore={() => setSheet("more")} /></Suspense>}
       {sheet === "more" && <Suspense fallback={null}><More v={v} pending={pend.length} onClose={() => setSheet("")} /></Suspense>}
       {rail && sheet[0] != "r" && <aside class="rail" aria-label="Changes and decisions">{railBody}</aside>}

@@ -18,8 +18,8 @@ describe("sidebar layout", () => {
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
-  it("lists the pages as rows with their counts and keys: Decisions, Sessions, Board, Plans, Projects, Stats, then More", () => {
-    expect(side).toMatch(/\{row\("decisions"\)\}\{row\("sessions"\)\}\{row\("board"\)\}\{row\("plans"\)\}\s*<a href="#\/projects"[^\n]*\n\s*\{row\("stats"\)\}\s*<Suspense fallback=\{<span class="more-btn" \/>\}><MoreMenu v=\{v\} onPalette=\{onPalette\} \/>/);
+  it("lists the pages as rows with their counts and keys: Decisions, Sessions, Stats, Projects, then More", () => {
+    expect(side).toMatch(/\{row\("decisions"\)\}\{row\("sessions"\)\}\{row\("stats"\)\}\s*<a href="#\/projects"[^\n]*\n\s*<Suspense fallback=\{<span class="more-btn" \/>\}><MoreMenu v=\{v\} onPalette=\{onPalette\} \/>/);
     const link = readFileSync(new URL("./components/navlink.tsx", import.meta.url), "utf8");
     expect(link).toContain('<span class="nl">{i.label}</span>');
     expect(link).toContain('<span class={"n" + (wait ? " wait" : "")}>');
@@ -102,9 +102,11 @@ describe("view transitions", () => {
     expect(app).toMatch(/::view-transition-new\(main\) \{ animation: var\(--sph-motion-fast\) var\(--sph-ease-emphasis\) both fade; \}/);
     expect(app).not.toMatch(/@keyframes vt-/);
   });
-  it("panels open with transform and opacity only, the grid track never animates", () => {
-    expect(app).not.toMatch(/transition:[^;]*grid-template-columns/);
-    expect(rule(".app.collapsed > .side")).toContain("transition: none");
+  it("panels open and close by their track over 180ms ease-out, contents fading in 120ms; still under reduced motion", () => {
+    expect(app).toContain("background: var(--t-bench, var(--t-side)); overflow: clip; transition: grid-template-columns var(--sph-motion-normal) var(--sph-ease-emphasis)");
+    expect(rule(".app > .side")).toContain("transition: opacity var(--sph-motion-fast) ease-out");
+    expect(rule(".app.collapsed > .side")).toContain("visibility 0s var(--sph-motion-normal)");
+    expect(app).toMatch(/prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important; transition: none !important; \}/);
   });
 });
 
@@ -187,14 +189,14 @@ describe("status bar", () => {
   it("is one 26px line under the window: state, the view's keys, limits and spend", () => {
     expect(rule(":root")).toContain("--bar-h: 26px");
     expect(main).toContain('lazy(() => import("./components/shellbar"))');
-    const order = ['role="status"', "<ServiceSwitches />", "{working} working", "{waiting} need you", "barKeys(view)", 'class="g who"', "limited until", "a?.windows.map(", "today</span>"];
+    const order = ['role="status"', "<ServiceSwitches />", "{working} working", "{waiting} need you", "barKeys(view)", "limited until", 'className="use-pop"', "<UsageMenu agents={as} old={old} />", "today</span>"];
     const at = order.map((x) => bar.indexOf(x));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
   it("shows a limit only from a report and the spend only from the daemon's budget", () => {
     expect(readFileSync(new URL("./components/limits.tsx", import.meta.url), "utf8")).toContain('getJSON<{ agents: AgentLimits[] }>("/v1/usage/limits")');
-    expect(bar).toContain("barAgent(lim, agent, now)");
+    expect(bar).toContain("usageAgents(old ? undefined : lim, store.limits, now)");
     expect(readFileSync(new URL("./components/limits.tsx", import.meta.url), "utf8")).toContain("No limit data: ${agentName(a.agent)} has not reported a plan limit to smithy.");
     expect(bar).toContain("loadBudget()");
     expect(bar).toMatch(/\{b && <span/);

@@ -11,7 +11,7 @@ import { at, useRows } from "../lib/virtual";
 import { G } from "./glyphs";
 import { I } from "./icons";
 import { St } from "./ui";
-import { Rows } from "./skeleton";
+import { Loading } from "./loading";
 import "../enter.css";
 import "./sidesessions.css";
 
@@ -85,7 +85,7 @@ export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: strin
         <input class="sfind" type="search" aria-label="Filter sessions" placeholder="Filter sessions" value={q} onInput={(e) => setQ(e.currentTarget.value)} spellcheck={false}
           ref={(el) => void (find && el && !q && el.focus())} />
       )}
-      {!shown.length && (synced || down || q.trim() || arch ? <p class="muted-empty">{q.trim() ? "No session matches." : arch ? "No archived sessions." : down ? `Can't reach ${host}. Trying again…` : "No sessions yet."}</p> : <Rows n={6} label="Reading sessions" />)}
+      {!shown.length && (synced || down || q.trim() || arch ? <p class="muted-empty">{q.trim() ? "No session matches." : arch ? "No archived sessions." : down ? `Can't reach ${host}. Trying again…` : "No sessions yet."}</p> : <Loading page={false} label="Reading sessions" />)}
       {vr.on ? (
         <div ref={box} role="list" aria-label="Sessions" style={`position:relative;height:${vr.size}px`}>
           {vr.items.map((r) => (

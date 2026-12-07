@@ -52,3 +52,27 @@ export function Limits() {
     </ul>
   );
 }
+
+// UsageMenu is the status bar's limits popover: every agent smithy knows, each window as a meter
+// with its reset, or why it has none. old is a daemon without the limits route: only claude's own
+// session reports can show, and it says so.
+export function UsageMenu({ agents, old }: { agents: AgentLimits[]; old?: boolean }) {
+  return (
+    <div class="use-menu" role="group" aria-label="Plan limits">
+      <div class="use-h">Plan limits</div>
+      {!agents.length && <p class="use-none">No agent has reported a plan limit yet.</p>}
+      {agents.map((a) => (
+        <section class="use-a" key={a.agent} aria-label={agentName(a.agent)}>
+          <b>{agentName(a.agent)}</b>
+          {a.windows.map((w, i) => (
+            <div class="use-w"><Meter a={a} w={w} hot={i === 0} /><span class="t3">{w.resets_at ? "resets " + when(w.resets_at) : ""}</span></div>
+          ))}
+          {!a.windows.length && <span class="t3">No limit data</span>}
+          {a.windows.length > 0 && <span class="use-from">{"Reported by " + from(a)}</span>}
+        </section>
+      ))}
+      {old && <p class="use-none">This daemon does not list plan limits yet; update smithy to see Codex and usage scripts too.</p>}
+      <a class="use-more" href="#/usage">Open Usage</a>
+    </div>
+  );
+}

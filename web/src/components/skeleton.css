@@ -1,7 +1,0 @@
-/* Placeholder rows: one 32px row each with a hairline under it, like the list they stand in for. */
-.sk-wait { min-height: 1px; }
-.skr { display: flex; flex-direction: column; }
-.skr-r { display: flex; align-items: center; gap: 10px; height: var(--control-h); padding: 0 8px; border-bottom: 1px solid var(--t-line); }
-.skr.text .skr-r { border-bottom: 0; height: 20px; padding: 0; }
-.skr.text { gap: 6px; padding: 8px 0; }
-.skr .sph-skeleton { flex: none; }

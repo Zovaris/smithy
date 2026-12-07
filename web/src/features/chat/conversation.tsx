@@ -15,7 +15,7 @@ import type { Detail } from "../../lib/detail";
 import { at, atBottom, useRows } from "../../lib/virtual";
 import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
 import { useLive } from "../../lib/live";
-import { ConvSk } from "../../components/pagehead";
+import { Loading } from "../../components/loading";
 import { turnMeta, turnText } from "../../lib/turnmeta";
 import { MsgBar } from "./msgbar";
 
@@ -143,7 +143,7 @@ export function Conversation({ s, items, decisions, extra, detail = "expandable"
       role="log" aria-label="Conversation" aria-live="polite" tabIndex={0}>
       <Known.Provider value={known}>
       <div class="conv">
-        {!items.length && (synced ? <p class="t3">The session is ready. Send the first message below.</p> : <ConvSk />)}
+        {!items.length && (synced ? <p class="t3">The session is ready. Send the first message below.</p> : <Loading page={false} label="Reading the conversation" />)}
         {rows.on ? (
           <div ref={list} style={`position:relative;height:${rows.size}px`}>
             {rows.items.map((r) => (
