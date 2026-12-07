@@ -450,6 +450,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openJobs()
 	case "queue":
 		return m.openQueue(), nil
+	case "cut":
+		return m.cutCommand(arg)
 	case "fork":
 		return m.forkCommand(arg)
 	case "compact":

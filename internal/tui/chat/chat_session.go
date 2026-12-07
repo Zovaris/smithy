@@ -227,6 +227,12 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			}
 		}
 		return true
+	case daemon.KindSessionCut:
+		var c struct{ To string }
+		if json.Unmarshal(data, &c) == nil && c.To != "" {
+			m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " cut: this session continues in " + c.To + "; its history stays here"})
+		}
+		return true
 	case daemon.KindSessionCache:
 		var u usage.Usage
 		if json.Unmarshal(data, &u) == nil {
