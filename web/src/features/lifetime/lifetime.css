@@ -1,9 +1,15 @@
 .lifetime { display: grid; gap: 16px; container-type: inline-size; }
-.life-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-.life-stats .sph-stat { padding: 12px; }
-.life-stats .sph-stat__value { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.life-heat { padding: 12px; display: grid; gap: 8px; }
+/* Flat: the totals are one hairline row of numbers, the heatmap sits on the sheet in square dots,
+   the week is a ledger (12px header over a hairline, hairline rows). */
+.life-stats { margin: 0; border-top: 1px solid var(--t-line); }
+.life-stats .lg-kpi .v { font-size: 22px; }
+.life-heat { display: grid; gap: 8px; }
 .life-heat p { margin: 0; }
+.life-heat :is(.sph-heatmap__cell, .sph-heatmap__swatch) { border-radius: 1px; }
+.lifetime .sph-metric-table__th { height: var(--control-h); padding-block: 0; font-size: 12px; font-weight: 500; color: var(--t-text-2); text-transform: none; letter-spacing: 0; }
+.lifetime .sph-metric-table__th::first-letter { text-transform: uppercase; }
+.lifetime :is(.sph-metric-table__name, .sph-metric-table__cell) { height: var(--control-h); padding-block: 0; font-size: 13px; }
+.lifetime :is(.sph-metric-table__head, .sph-metric-table__row) { border-color: var(--t-line); }
 .lifetime .sph-metric-table tr:last-child { font-weight: 600; }
 @container (max-width: 960px) { .life-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 480px) { .life-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
