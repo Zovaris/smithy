@@ -5,7 +5,6 @@
 .sph-settings .sph-input, .inline .sph-input, .inline .sph-password-field { min-width: 0; width: 220px; }
 .sph-settings .sph-input[type="number"] { width: 90px; }
 .sph-settings .msel { flex: 0 1 280px; }
-.out-block { margin: 0 12px 12px; }
 .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--t-line); }
 .inline > .sph-select { width: 160px; }
 .provider-row { flex-wrap: wrap; row-gap: 6px; }
@@ -77,7 +76,7 @@
 /* One section at a time. Wide: Settings takes over the app sidebar (Back, filter, sections,
    version) and the section uses the pane, up to 760px. Narrower: the filter and a Select. */
 .set-page { max-width: 760px; }
-@media (min-width: 760px) { .set-page { margin-inline: 0; } }
+.set-page { margin-inline: auto; }
 /* A label sits left of its control, with its help under it. */
 .kv .lbl { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
 .kv:has(> .lbl) { flex-wrap: wrap; }
@@ -153,3 +152,12 @@
 #set-homeart .sph-select { flex: 0 1 240px; min-width: 0; }
 #set-homeart .homeart-vis { width: 200px; }
 #set-homeart > .lbl { flex: 1 1 100%; }
+.nowrap { white-space: nowrap; flex: none; }
+.test-out { margin: 0; padding: 0 0 8px; overflow-wrap: anywhere; }
+/* Devices, nothing paired yet: what pairing does and what each access means, then the Pair button. */
+.dev-empty { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 12px; max-width: 60ch; }
+.dev-empty p { margin: 0; font-size: 13px; line-height: 1.5; }
+.dev-empty .dev-lead { font-weight: 500; color: var(--t-text); }
+.dev-empty b { font-weight: 500; color: var(--t-text-2); }
+#set-devices .srv-pair .inline { padding-inline: 0; }
+#set-devices .srv-code, #set-devices .srv-hint { padding-inline: 0; }

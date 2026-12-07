@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { configGroups, controlFor, groupOf, matchesRow, sectionOf, sections, titleOf } from "./settingsnav";
+import { configGroups, controlFor, groupOf, plainHelp, testLine, matchesRow, sectionOf, sections, titleOf } from "./settingsnav";
 import type { SettingRow } from "./parity";
 
 describe("settings labels and filter", () => {
@@ -54,5 +54,25 @@ describe("controlFor", () => {
     expect(controlFor(row("session.model"))).toBe("model");
     expect(controlFor(row("notify.kinds", { kind: "list" }))).toBe("multi");
     expect(controlFor(row("git.branch"))).toBe("text");
+  });
+});
+
+describe("plain help for notify settings", () => {
+  it("says it in plain words, without commas lists, defaults or other keys", () => {
+    for (const k of ["notify.kinds", "notify.style", "notify.telegram.chat", "connect.telegram.notify", "connect.telegram.chat", "connect.telegram.kinds", "connect.telegram.users", "connect.slack.notify", "connect.slack.chat", "connect.slack.channel", "connect.slack.kinds", "connect.slack.users", "connect.discord.notify", "connect.discord.chat", "connect.discord.channel", "connect.discord.kinds", "connect.discord.users", "connect.push.kinds"]) {
+      const t = plainHelp(k)!;
+      expect(t, k).toBeTruthy();
+      expect(t, k).not.toMatch(/comma|default|\bnotify\.|\bconnect\.|supergroup/i);
+    }
+  });
+  it("leaves other keys alone", () => {
+    expect(plainHelp("agent.effort")).toBeUndefined();
+  });
+});
+
+describe("test result line", () => {
+  it("rewrites the no-connector error and keeps the rest", () => {
+    expect(testLine("no chat connector is set up (connect.<telegram|slack|discord>.notify or .chat, and its token)")).toBe("No channel is set up yet: add a Telegram, Slack or Discord channel below.");
+    expect(testLine("telegram: sent")).toBe("telegram: sent");
   });
 });

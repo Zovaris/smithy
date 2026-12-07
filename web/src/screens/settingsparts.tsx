@@ -4,7 +4,6 @@
 import { Button } from "@zovaris/sephiro/button";
 import { IconButton } from "@zovaris/sephiro/icon-button";
 import "@zovaris/sephiro/css/icon-button.css";
-import { CodeBlock } from "@zovaris/sephiro/code-block";
 import { Combobox } from "@zovaris/sephiro/combobox";
 import { Input } from "@zovaris/sephiro/input";
 import { PasswordField } from "@zovaris/sephiro/password-field";
@@ -14,7 +13,6 @@ import { Slider } from "@zovaris/sephiro/slider";
 import { SettingsList } from "@zovaris/sephiro/settings-list";
 import { Toggle } from "@zovaris/sephiro/toggle";
 import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/code-block.css";
 import "@zovaris/sephiro/css/combobox.css";
 import "@zovaris/sephiro/css/input.css";
 import "@zovaris/sephiro/css/password-field.css";
@@ -33,7 +31,7 @@ import type { SettingRow } from "../lib/parity";
 import { type DoctorRow, doctorRows } from "../lib/doctor";
 import { fails, notify } from "../lib/notify";
 import { desktopNotify } from "../lib/servers";
-import { controlFor, titleOf, vocabOf } from "../lib/settingsnav";
+import { controlFor, plainHelp, testLine, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
 import { ModelSelect } from "../features/chat/modelselect";
@@ -139,7 +137,7 @@ export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
           label: <label for={rowId(r)}>{titleOf(r)}{r.src === "user" && <span class="mod" title="Modified from its default" aria-label="modified" />}
             {r.src !== "default" && r.src !== "unset" && r.src !== "user" && <span class="t3"> · {r.src}</span>}</label>,
           configKey: id === "filter" ? r.key : undefined,
-          description: <span class="desc" title={r.default ? "Default: " + r.default : undefined}>{help(r.meaning, controlFor(r) === "toggle")}{r.default && controlFor(r) !== "toggle" && <span class="dflt"> · default {r.default}</span>}</span>,
+          description: <span class="desc" title={r.default ? "Default: " + r.default : undefined}>{plainHelp(r.key) ?? help(r.meaning, controlFor(r) === "toggle")}{r.default && controlFor(r) !== "toggle" && !plainHelp(r.key) && <span class="dflt"> · default {r.default}</span>}</span>,
           control: <Control key={r.key} r={r} ctx={ctx} />,
         })),
       }]}
@@ -279,10 +277,10 @@ export function Serve({ st, onSaved }: { st: Settings; onSaved: (m: string) => v
 }
 
 const PUSH_HINT: Record<PushState, string> = {
-  unsupported: "This browser has no Web Push here: it needs https (or localhost); on iPhone and iPad, add smithy to the Home Screen first.",
+  unsupported: "Not available here: browser alerts need a secure (https) address; on iPhone and iPad, add smithy to the Home Screen first.",
   denied: "Notifications are blocked for this site; allow them in the browser's site settings, then turn this on.",
-  off: "Decisions, ready PRs and blocked work reach this device even with the tab closed. A push carries the title only, never message text.",
-  on: "This device gets this server's notifications (connect.push.kinds). smithy push list shows every subscribed device.",
+  off: "Decisions, ready PRs and blocked work reach this device even with the tab closed. Only the title is sent, never message text.",
+  on: "This device gets this server's notifications. Run smithy push list to see every device that does.",
 };
 
 export function PushDevice({ onMsg }: { onMsg: (m: string) => void }) {
@@ -300,15 +298,13 @@ export function PushDevice({ onMsg }: { onMsg: (m: string) => void }) {
     }
     setBusy(false);
   };
-  if (!state) return null;
+  if (!state || isDesktop(window)) return null;
   return (
     <div class="card" id="set-push">
       <div class="kv">
-        <span style="font-weight:500">Notify this device</span>
-        <span class="sp" />
+        <span class="lbl"><b>Notify this device</b><span class="t3">{PUSH_HINT[state]}</span></span>
         <Toggle label="Notify this device" checked={state === "on"} disabled={busy || state === "unsupported" || state === "denied"} onCheckedChange={flip} />
       </div>
-      <p class="hint" style="padding:0 12px 12px">{PUSH_HINT[state]}</p>
     </div>
   );
 }
@@ -324,11 +320,9 @@ export function DesktopNotify({ onMsg }: { onMsg: (m: string) => void }) {
   return (
     <div class="card" id="set-desktop-notify">
       <div class="kv">
-        <span style="font-weight:500">Desktop notifications</span>
-        <span class="sp" />
+        <span class="lbl"><b>Desktop notifications</b><span class="t3">A session done or failed and a decision waiting show as system notifications while this window is in the background.</span></span>
         <Toggle label="Desktop notifications" checked={on} onCheckedChange={flip} />
       </div>
-      <p class="hint" style="padding:0 12px 12px">A session done or failed and a decision waiting show as system notifications while this window is in the background.</p>
     </div>
   );
 }
@@ -343,8 +337,11 @@ export function Channels() {
   };
   return (
     <div class="card" id="set-channels">
-      <div class="kv"><span>A test message to each connector's notifications and chat channel (connect.*.notify, connect.*.chat)</span><span class="sp" /><Button size="sm" loading={busy} labels={{ loading: "Sending" }} onClick={test}>Send test</Button></div>
-      {sent && <CodeBlock className="out-block" code={sent.join("\n")} wrap />}
+      <div class="kv">
+        <span class="lbl"><b>Test the connections</b><span class="t3">Sends a short test message to each Telegram, Slack or Discord channel you set up.</span></span>
+        <Button size="sm" className="nowrap" loading={busy} labels={{ loading: "Sending" }} onClick={test}>Send test</Button>
+      </div>
+      {sent && <p class="t3 small test-out" role="status">{sent.length ? sent.map(testLine).join(" · ") : "No channel is set up yet, so nothing was sent."}</p>}
     </div>
   );
 }

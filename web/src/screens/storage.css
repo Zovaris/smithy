@@ -31,3 +31,4 @@
   .sto-path, .sto-meta { display: none; }
   .sto-row, .sto-wt, .sto-repo-head { flex-wrap: wrap; }
 }
+.sto-old { margin: 0; padding: 0; }
