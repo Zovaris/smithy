@@ -148,7 +148,10 @@ type Server struct {
 	seen       atomic.Int64 // unix nanos of the last API request or stream end
 	workEnd    atomic.Int64 // unix nanos running work last ended, for the exit rule
 	// Life is when this daemon exits on its own (WatchLife); the zero value never does.
-	Life Lifecycle
+	Life   Lifecycle
+	limits limitState
+	// LimitProbes, when set, replaces the agent CLIs asked for their account limits (tests).
+	LimitProbes map[string]LimitProbe
 	// Busy, when set, reports running work besides sessions and planning (the loop, jobs, runs).
 	Busy func() bool
 	// Now, when set, replaces the clock for webhook timestamps (tests).
@@ -196,6 +199,8 @@ func (sv *Server) apply(e store.Event) {
 		}
 	case KindIntake:
 		sv.applyIntake(e.Data)
+	case KindSessionLimits:
+		sv.applyLimits(e.Data, e.Time)
 	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
 		sv.applySession(e)
 	case KindRouted:
@@ -426,6 +431,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/usage", sv.tokenUsage)
 	mux.HandleFunc("GET /v1/usage/life", sv.lifeUsage)
 	mux.HandleFunc("GET /v1/usage/budget", sv.budget)
+	mux.HandleFunc("GET /v1/usage/limits", sv.usageLimits)
 	mux.HandleFunc("GET /v1/stats", sv.forgeStats)
 	mux.HandleFunc("GET /v1/tend", sv.tendView)
 	mux.HandleFunc("PUT /v1/tend", sv.putTend)
