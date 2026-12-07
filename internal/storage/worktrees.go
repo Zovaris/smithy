@@ -123,7 +123,7 @@ func GitHubPRs(r ghx.Runner) func(repo string) (map[string]api.StoragePR, error)
 		m := map[string]api.StoragePR{}
 		for _, p := range raw {
 			if p.Number > m[p.Ref].Number {
-				p.StoragePR.Head = p.Oid
+				p.Head = p.Oid
 				m[p.Ref] = p.StoragePR
 			}
 		}

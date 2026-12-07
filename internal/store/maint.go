@@ -20,7 +20,7 @@ func (s *Store) DeleteSessions(ids []string) (int64, error) {
 	if len(keep) == 0 {
 		return 0, nil
 	}
-	res, err := s.db.Exec(`DELETE FROM events WHERE session IN (?`+strings.Repeat(",?", len(keep)-1)+`)`, keep...)
+	res, err := s.db.Exec(`DELETE FROM events WHERE session IN (?`+strings.Repeat(",?", len(keep)-1)+`)`, keep...) //nolint:gosec // G202: only ? placeholders are joined; ids are bound
 	if err != nil {
 		return 0, err
 	}
