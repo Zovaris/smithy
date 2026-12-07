@@ -127,6 +127,7 @@ export default function Setup() {
   }, [sid]);
   // On a wide window the app sidebar becomes Settings' own (main.tsx leaves #set-side empty for it).
   const [side, setSide] = useState<HTMLElement | null>(null);
+  const [sheet, setSheet] = useState(false);
   useEffect(() => setSide(document.getElementById("set-side")), []);
   // Esc goes back to where Settings was opened from, unless a field, menu or dialog has it.
   useEffect(() => {
@@ -253,6 +254,22 @@ export default function Setup() {
       </>
     );
 
+  // The section list: the app sidebar's place on a wide window, a sheet from the left at 760-1023px.
+  const sideBody = (
+    <>
+      <a class="set-back" href={back()} onClick={(x) => (x.preventDefault(), goBack())}><I n="chev" sm />Back</a>
+      {filter("set-side-filter")}
+      <nav class="set-nav" aria-label="Settings sections">
+        {nav.map((x, i) => (
+          <>
+            {x.group && x.group !== nav[i - 1]?.group && <h5>{x.group}</h5>}
+            <a href={"#/settings/" + x.id} aria-current={!q.trim() && x.id === sec ? "page" : undefined} onClick={(ev) => (ev.preventDefault(), pick(x.id))}>{x.label}</a>
+          </>
+        ))}
+      </nav>
+      <p class="t3 small mono set-ver">{versionLine(version)}</p>
+    </>
+  );
   return (
     <section class="page set-page" aria-label="Settings">
       <header>
@@ -267,25 +284,22 @@ export default function Setup() {
       <div class="set-jump">
         <Select size="sm" ariaLabel="Settings section" value={sec} options={nav.map((x) => ({ value: x.id, label: x.label }))} onValueChange={pick} />
       </div>
+      <Button size="sm" variant="secondary" className="set-open" aria-haspopup="dialog" aria-expanded={sheet} onClick={() => setSheet(true)}><I n="menu" sm />{label}</Button>
+      {sheet && (
+        <>
+          <div class="scrim set-scrim" onClick={() => setSheet(false)} />
+          <div class="set-side set-sheet" role="dialog" aria-modal="true" aria-label="Settings sections" ref={(el) => void (el && !el.contains(document.activeElement) && el.querySelector<HTMLElement>("[aria-current=page], a")?.focus())}
+            onKeyDown={(x) => x.key === "Escape" && (x.preventDefault(), setSheet(false))} onClick={(x) => (x.target as HTMLElement).closest("a") && setSheet(false)}>
+            {sideBody}
+          </div>
+        </>
+      )}
       {filter("set-filter")}
       <div class="set-body">
         {q.trim() ? (found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>) : <><SectionHeader as="h3" title={label} />{body}</>}
       </div>
       <p class="t3 small mono about set-about" aria-label="About">{versionLine(version)}</p>
-      {side && createPortal(
-        <>
-          <a class="set-back" href={back()} onClick={(x) => (x.preventDefault(), goBack())}><I n="chev" sm />Back</a>
-          {filter("set-side-filter")}
-          <nav class="set-nav" aria-label="Settings sections">
-            {nav.map((x, i) => (
-              <>
-                {x.group && x.group !== nav[i - 1]?.group && <h5>{x.group}</h5>}
-                <a href={"#/settings/" + x.id} aria-current={!q.trim() && x.id === sec ? "page" : undefined} onClick={(ev) => (ev.preventDefault(), pick(x.id))}>{x.label}</a>
-              </>
-            ))}
-          </nav>
-          <p class="t3 small mono set-ver">{versionLine(version)}</p>
-        </>, side)}
+      {side && createPortal(sideBody, side)}
     </section>
   );
 }
