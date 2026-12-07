@@ -21,6 +21,9 @@ pub struct File {
     pub last: String,
     #[serde(default)]
     pub servers: Vec<Server>,
+    // quiet turns the app's OS notifications off (Settings > Notifications); absent means on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quiet: bool,
 }
 
 impl File {
@@ -106,6 +109,7 @@ mod tests {
         let mut f = File {
             last: "b".into(),
             servers: vec![s("a", "1", "https://a"), s("b", "2", "https://b")],
+            quiet: false,
         };
         assert_eq!(f.current().unwrap().name, "b");
         f.last = "gone".into();
@@ -121,6 +125,7 @@ mod tests {
         let f = File {
             last: "box".into(),
             servers: vec![s("box", "a", "https://box")],
+            quiet: true,
         };
         save(&p, &f).unwrap();
         save(&p, &f).unwrap();
