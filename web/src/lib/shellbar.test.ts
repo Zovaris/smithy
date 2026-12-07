@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { agentName, barAgent, barKeys, dots, meter, short, windowName, type AgentLimits, type LimitWindow } from "./shellbar";
+import { agentName, barKeys, topWindow, usageAgents, dots, meter, short, windowName, type AgentLimits, type LimitWindow } from "./shellbar";
 
-describe("barAgent", () => {
+describe("usage in the status bar", () => {
   const now = 1_000_000;
   const win = (id: string, utilization: number, resets_at?: number): LimitWindow => ({ id, utilization, resets_at });
   const list: AgentLimits[] = [
@@ -9,30 +9,24 @@ describe("barAgent", () => {
     { agent: "codex", source: "cli", windows: [win("five_hour", 0.02, now + 60), win("seven_day", 0.5, now + 600), win("month", 0.25)], turns: 4 },
     { agent: "claude", source: "session", windows: [win("five_hour", 0.9, now - 1), win("seven_day", 0.3, now + 5)], turns: 2 },
   ];
-  it("is nothing when no agent is known: the bar shows no meter, never a made-up number", () => {
-    expect(barAgent([], undefined, now)).toBeUndefined();
-    expect(barAgent(undefined, "", now)).toBeUndefined();
+  it("lists every agent, leaving out windows past their reset", () => {
+    const as = usageAgents(list, undefined, now);
+    expect(as.map((a) => a.agent)).toEqual(["opencode", "codex", "claude"]);
+    expect(as[2].windows).toEqual([win("seven_day", 0.3, now + 5)]);
   });
-  it("is the agent of the session in front, by its plain name", () => {
-    expect(barAgent(list, "codex", now)?.windows.map((w) => w.id)).toEqual(["five_hour", "seven_day", "month"]);
-    expect(barAgent(list, "acp:claude", now)?.agent).toBe("claude");
+  it("falls back to claude's own session reports when the daemon gives no list", () => {
+    const as = usageAgents(undefined, { s1: { five_hour: { utilization: 0.4, resets_at: now + 9 } } }, now);
+    expect(as).toEqual([{ agent: "claude", source: "session", turns: 0, limited_until: undefined, windows: [{ id: "five_hour", minutes: 300, utilization: 0.4, resets_at: now + 9 }] }]);
+    expect(usageAgents(undefined, undefined, now)).toEqual([]);
   });
-  it("leaves out a window whose reset has passed", () => {
-    expect(barAgent(list, "claude", now)?.windows).toEqual([win("seven_day", 0.3, now + 5)]);
-  });
-  it("names an agent smithy has no limit data for, with no window", () => {
-    expect(barAgent(list, "api:openkodo", now)).toEqual({ agent: "api:openkodo", windows: [], turns: 0 });
-    expect(barAgent([{ agent: "api:openkodo", source: "script", script: "openkodo", windows: [win("month", 0.2)], turns: 0, spend_today: 1.5 }], "api:openkodo", now)?.spend_today).toBe(1.5);
-    expect(barAgent(list, "opencode", now)?.agent).toBe("opencode");
-    expect(barAgent(list, "opencode", now)?.windows).toEqual([]);
-  });
-  it("is the most used agent with a report when no session is in front, else the most used one", () => {
-    expect(barAgent(list, undefined, now)?.agent).toBe("codex");
-    expect(barAgent([list[0], { agent: "claude", windows: [win("five_hour", 0.9, now - 1)], turns: 2 }], undefined, now)).toEqual({ agent: "opencode", windows: [], turns: 9 });
+  it("sums up as the fullest 5-hour window of any agent, whatever agent is in front", () => {
+    expect(topWindow(usageAgents(list, undefined, now))?.a.agent).toBe("codex");
+    expect(topWindow([{ agent: "x", windows: [win("seven_day", 0.7)], turns: 0 }])?.w.id).toBe("seven_day");
+    expect(topWindow([list[0]])).toBeUndefined();
   });
   it("keeps a limit an account hit only until it lifts", () => {
-    expect(barAgent([{ agent: "pi", windows: [], turns: 1, limited_until: now + 9 }], "pi", now)?.limited_until).toBe(now + 9);
-    expect(barAgent([{ agent: "pi", windows: [], turns: 1, limited_until: now - 9 }], "pi", now)?.limited_until).toBeUndefined();
+    expect(usageAgents([{ agent: "pi", windows: [], turns: 1, limited_until: now + 9 }], undefined, now)[0].limited_until).toBe(now + 9);
+    expect(usageAgents([{ agent: "pi", windows: [], turns: 1, limited_until: now - 9 }], undefined, now)[0].limited_until).toBeUndefined();
   });
 });
 

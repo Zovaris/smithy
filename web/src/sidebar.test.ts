@@ -187,14 +187,14 @@ describe("status bar", () => {
   it("is one 26px line under the window: state, the view's keys, limits and spend", () => {
     expect(rule(":root")).toContain("--bar-h: 26px");
     expect(main).toContain('lazy(() => import("./components/shellbar"))');
-    const order = ['role="status"', "<ServiceSwitches />", "{working} working", "{waiting} need you", "barKeys(view)", 'class="g who"', "limited until", "a?.windows.map(", "today</span>"];
+    const order = ['role="status"', "<ServiceSwitches />", "{working} working", "{waiting} need you", "barKeys(view)", "limited until", 'className="use-pop"', "<UsageMenu agents={as} old={old} />", "today</span>"];
     const at = order.map((x) => bar.indexOf(x));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
   it("shows a limit only from a report and the spend only from the daemon's budget", () => {
     expect(readFileSync(new URL("./components/limits.tsx", import.meta.url), "utf8")).toContain('getJSON<{ agents: AgentLimits[] }>("/v1/usage/limits")');
-    expect(bar).toContain("barAgent(lim, agent, now)");
+    expect(bar).toContain("usageAgents(old ? undefined : lim, store.limits, now)");
     expect(readFileSync(new URL("./components/limits.tsx", import.meta.url), "utf8")).toContain("No limit data: ${agentName(a.agent)} has not reported a plan limit to smithy.");
     expect(bar).toContain("loadBudget()");
     expect(bar).toMatch(/\{b && <span/);

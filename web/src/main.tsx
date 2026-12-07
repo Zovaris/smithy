@@ -336,7 +336,7 @@ function App() {
         </header>
         <Boundary key={v.name} what="This view">{center}</Boundary>
       </main>
-      <Suspense fallback={<footer class="statusbar" />}><ShellBar store={l.store} conn={l.conn} view={v.name} agent={v.name === "session" ? l.store.sessions[v.id.split("+")[0]]?.agent : undefined} working={ss.filter((x) => x.status === "working" && !x.archived).length} waiting={pend.length} /></Suspense>
+      <Suspense fallback={<footer class="statusbar" />}><ShellBar store={l.store} conn={l.conn} view={v.name} working={ss.filter((x) => x.status === "working" && !x.archived).length} waiting={pend.length} /></Suspense>
       {v.name !== "session" && <Suspense fallback={null}><Tabs v={v} pending={pend.length} onSessions={() => setSheet("side")} onMore={() => setSheet("more")} /></Suspense>}
       {sheet === "more" && <Suspense fallback={null}><More v={v} pending={pend.length} onClose={() => setSheet("")} /></Suspense>}
       {rail && sheet[0] != "r" && <aside class="rail" aria-label="Changes and decisions">{railBody}</aside>}
