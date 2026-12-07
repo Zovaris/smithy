@@ -15,7 +15,6 @@
 .fg .sph-tabs__list { overflow-x: auto; scrollbar-width: none; }
 .fg-parts { display: grid; gap: 20px; }
 .fg-parts.kv { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); align-items: start; }
-.fg > header .sph-segmented-control { margin-top: 12px; }
 .fg-title { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 500; }
 .fg-title .t3 { font-size: 12px; font-weight: 400; }
 .fg .sph-table td, .fg .sph-table th { white-space: nowrap; }

@@ -1,3 +1,4 @@
+import "./scope.css";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import "@zovaris/sephiro/css/segmented-control.css";
 import { useState } from "preact/hooks";
