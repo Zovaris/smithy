@@ -73,9 +73,13 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
                                  from a snapshot after the thread's earlier {"question","answer"}
                                  turns, with no tools and outside the transcript; the answer
                                  goes to the live topic btw (and the reply with wait); 202 or 200
+  POST /v1/sessions/{id}/handoff {"to","path"}: a subagent writes a handoff file (to starts a session on another agent with it)
   PUT  /v1/sessions/{id}/goal    {"goal"}: pin a goal ("" clears); each turn carries it and the
                                  daemon sends the next turn until GOAL MET/BLOCKED or a cap
   PUT  /v1/sessions/{id}/archive {"archived"}: hide it from session lists, or bring it back
+  GET  /v1/usage/limits          each agent's plan windows (5 hour, weekly) from every source smithy has
+  GET  /v1/migrate/sessions      ?limit=: the newest Claude Code, Codex and OpenCode sessions on this machine
+  POST /v1/migrate/import        {"harness","ref","dir","to"}: continue one in smithy; 201
   GET  /v1/services              {"daemon":{pid,port},"auto":{enabled,sources,max_per_day,hours,running},
                                  "tend":{mode,prs},"tailscale":{serving,url},"webhooks":{github,linear}}
   PUT  /v1/auto                  {"enabled":bool}: auto.enabled; 200 with the auto object (next tick)
