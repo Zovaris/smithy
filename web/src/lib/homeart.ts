@@ -7,11 +7,20 @@ export const VIS_DEFAULT = 60;
 export type HomeArt = { mode: "random" | "fixed" | "off"; n: number; vis: number };
 type Rows = { settings?: { key: string; value: string }[] } | null;
 
-export function homeArtOf(s: Rows): HomeArt {
+// The visibility is also kept on this device, so a daemon that predates ui.home_art_vis (it
+// rejects the key and lists no row) still gets the user's choice; the daemon's row wins.
+export const VIS_LOCAL = "smithy.home_art_vis";
+export const HOME_VIS_EVENT = "smithy:home-vis";
+type Store = Pick<Storage, "getItem">;
+const visOk = (x: string) => x.trim() !== "" && Number.isInteger(Number(x)) && Number(x) >= 0 && Number(x) <= 100;
+const store = (): Store | null => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+
+export function homeArtOf(s: Rows, local: Store | null = store()): HomeArt {
   const get = (k: string) => s?.settings?.find((r) => r.key === k)?.value ?? "";
   const a = get("ui.home_art").trim().toLowerCase();
-  const v = Number(get("ui.home_art_vis"));
-  const vis = get("ui.home_art_vis") !== "" && Number.isInteger(v) && v >= 0 && v <= 100 ? v : VIS_DEFAULT;
+  const row = s?.settings?.find((r) => r.key === "ui.home_art_vis")?.value;
+  const kept = local?.getItem(VIS_LOCAL) ?? "";
+  const vis = row !== undefined && visOk(row) ? Number(row) : visOk(kept) ? Number(kept) : VIS_DEFAULT;
   const n = Number(a);
   if (a === "off") return { mode: "off", n: 0, vis };
   if (a !== "" && Number.isInteger(n) && n >= 0 && n < ART_COUNT) return { mode: "fixed", n, vis };
@@ -63,3 +72,9 @@ export const ART_TITLES = ART.map(([artist, title]) => (SHORT[artist] ?? (artist
 
 // homeArtFrom reads one list's value ("random", "off" or a painting's number) as ui.home_art.
 export const homeArtFrom = (v: string, vis: number): HomeArt => (v === "off" || v === "random" ? { mode: v, n: 0, vis } : { mode: "fixed", n: Number(v), vis });
+
+// keepVis remembers v on this device and tells a Home already on screen to redraw.
+export function keepVis(v: number) {
+  try { localStorage.setItem(VIS_LOCAL, String(v)); } catch { /* the daemon's copy still holds */ }
+  globalThis.dispatchEvent?.(new CustomEvent(HOME_VIS_EVENT, { detail: v }));
+}
