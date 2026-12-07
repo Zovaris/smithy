@@ -16,6 +16,7 @@ import { EmptyState } from "@zovaris/sephiro/empty-state";
 import "@zovaris/sephiro/css/empty-state.css";
 import { Skeleton } from "../components/skeleton";
 import { PageHead } from "../components/pagehead";
+import { LogTable } from "../components/logtable";
 import "./stats.css";
 
 const EVERY = 5000;
@@ -82,6 +83,7 @@ function Metrics({ view }: { view: StatsView }) {
 // the card's title and count), leaving out the columns no row fills. A view with no rows says so.
 function ViewTable({ view, onOpen }: { view: StatsView; onOpen: (r: StatsRow) => void }) {
   const parts = sections(view.rows);
+  if (view.name === "Activity" && parts.length) return <Activity view={view} />;
   if (!parts.length) return <EmptyState className="card fg-empty" compact title={"Nothing in " + view.name + " yet"} description="It fills in as the forge works." />;
   const keep = usedCols(view.cols, view.rows.filter((r) => !r.head));
   const status = (c: string) => c === "" || ["stage", "result", "outcome", "state", "kind"].includes(c);
@@ -111,6 +113,20 @@ function ViewTable({ view, onOpen }: { view: StatsView; onOpen: (r: StatsRow) =>
         </section>
       ))}
     </div>
+  );
+}
+
+// Activity is the event log as a log: one mono line per event, warnings and errors marked at the
+// edge, a row's details under it.
+function Activity({ view }: { view: StatsView }) {
+  const rows = view.rows.filter((r) => !r.head);
+  return (
+    <LogTable label="Activity" noun="event" cols={view.cols} rows={rows.map((r, i) => ({
+      key: String(i),
+      level: r.tone === "err" ? "err" : r.tone === "warn" ? "warn" : "",
+      cells: r.cells.map((c) => (c === "-" ? "" : c)),
+      detail: r.detail?.length ? r.detail.map(([k, v]) => String(k) + ": " + String(v)).join("\n") : undefined,
+    }))} />
   );
 }
 

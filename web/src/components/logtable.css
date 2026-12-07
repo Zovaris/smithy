@@ -1,0 +1,23 @@
+/* Log-style table: one grid, every row a subgrid so the columns line up; hairline rows, mono data. */
+.lt { display: grid; grid-template-columns: var(--lt-cols); min-width: 0; font-size: 12px; }
+.lt-r, .lt-d, .lt-f { grid-column: 1 / -1; }
+.lt-r { display: grid; grid-template-columns: subgrid; align-items: center; min-height: var(--control-h); border-top: 1px solid var(--t-line); box-shadow: inset 2px 0 0 transparent; }
+.lt-r > span { padding: 6px 12px 6px 0; min-width: 0; font-family: var(--sph-font-mono); color: var(--t-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lt-r > span:first-child { padding-left: 10px; }
+.lt-r > span:last-child { white-space: normal; overflow-wrap: anywhere; color: var(--t-text); }
+.lt-h { border-top: 0; min-height: 28px; }
+.lt-h > span { font-family: inherit; font-size: 11px; color: var(--t-text-3); }
+.lt-r.can { cursor: pointer; }
+.lt-r.can:hover { background: color-mix(in srgb, var(--t-text) 4%, transparent); }
+.lt-r.warn { box-shadow: inset 2px 0 0 var(--t-wait); }
+.lt-r.err { box-shadow: inset 2px 0 0 var(--t-fail); background: color-mix(in srgb, var(--t-fail) 5%, transparent); }
+.lt-r.err > span:last-child { color: var(--t-fail); }
+.lt-r > span:has(> .lt-ch) { padding-top: 0; padding-bottom: 0; }
+.lt-ch { display: inline-grid; place-items: center; width: 24px; height: var(--control-h); border-radius: var(--radius-sm); color: var(--t-text-3); }
+.lt-ch svg.i { transition: rotate var(--sph-motion-fast) var(--sph-ease-standard); }
+.lt-ch[aria-expanded="true"] svg.i { rotate: 90deg; }
+.lt-d { padding: 4px 12px 10px 34px; font-family: var(--sph-font-mono); color: var(--t-text-2); white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: inset 2px 0 0 transparent; }
+.lt-d.warn { box-shadow: inset 2px 0 0 var(--t-wait); }
+.lt-d.err { box-shadow: inset 2px 0 0 var(--t-fail); background: color-mix(in srgb, var(--t-fail) 5%, transparent); }
+.lt-f { padding: 8px 10px; border-top: 1px solid var(--t-line); font-size: 11px; color: var(--t-text-3); }
+.lt-empty { grid-column: 1 / -1; padding: 12px 10px; margin: 0; }
