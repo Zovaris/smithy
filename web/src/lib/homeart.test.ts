@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ART_COUNT, ART_TITLES, homeArtOf, homeArtValue, isDesktop, pickArt, VIS_DEFAULT } from "./homeart";
+import { ART, ART_COUNT, ART_TITLES, artCredit, homeArtFrom, homeArtOf, homeArtValue, isDesktop, pickArt, VIS_DEFAULT } from "./homeart";
 
 const rows = (o: Record<string, string>) => ({ settings: Object.entries(o).map(([key, value]) => ({ key, value })) });
 
@@ -65,5 +65,37 @@ describe("bundled paintings", () => {
     const conf = JSON.parse(readFileSync(new URL("tauri.conf.json", dir), "utf8"));
     expect(conf.bundle.resources).toEqual({ "resources/art/": "art/" });
     expect(readFileSync(new URL("src/lib.rs", dir), "utf8")).toContain(`const ART_COUNT: u8 = ${ART_COUNT};`);
+  });
+});
+
+const fs = "node:fs";
+const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
+
+describe("the paintings' credits", () => {
+  const lines = readFileSync(new URL("../../../apps/shell/src-tauri/resources/art/CREDITS", import.meta.url), "utf8").split("\n").filter((l) => /^\d+\s/.test(l));
+  it("names every painting the shell ships, as its CREDITS file does", () => {
+    expect(ART.length).toBe(ART_COUNT);
+    expect(lines.length).toBe(ART_COUNT);
+    ART.forEach(([artist, title, year], n) => {
+      const l = lines[n];
+      expect(l.startsWith(`${n} `.padEnd(3) + `${artist}, ${title}`), l).toBe(true);
+      expect(l.includes(`, ${year}`), l).toBe(true);
+    });
+  });
+  it("reads as artist, title, year", () => {
+    expect(artCredit(0)).toBe("Joseph Wright of Derby, An Iron Forge, 1772");
+    expect(artCredit(8)).toBe("J. M. W. Turner, Rain, Steam and Speed, 1844");
+    expect(artCredit(99)).toBe("");
+  });
+  it("keeps the short names of the painting list", () => {
+    expect(ART_TITLES[0]).toBe("Wright of Derby, An Iron Forge");
+    expect(ART_TITLES[1]).toBe("Velázquez, Apollo in the Forge of Vulcan");
+    expect(ART_TITLES[7]).toBe("Turner, The Burning of the Houses of Lords and Commons");
+    expect(ART_TITLES[11]).toBe("John Martin, The Great Day of His Wrath");
+    expect(ART_TITLES[5]).toBe("Bonhommé, Les Gueules noires");
+  });
+  it("turns the one list's value into ui.home_art and back", () => {
+    for (const v of ["random", "off", "0", "13"]) expect(homeArtValue(homeArtFrom(v, 40))).toBe(v);
+    expect(homeArtFrom("7", 40)).toEqual({ mode: "fixed", n: 7, vis: 40 });
   });
 });
