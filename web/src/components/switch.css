@@ -1,0 +1,7 @@
+/* The switch (Sephiro's Toggle) in the app's own shape: a 32 by 18 track with square corners and a
+   square knob, like every other mark here. Off is the raised surface with a line; on is the accent. */
+.sph-toggle .sph-toggle__track, .sph-toggle[data-size] .sph-toggle__track { width: 32px; height: 18px; padding: 3px; border-radius: var(--radius); background: var(--t-raised); box-shadow: inset 0 0 0 1px var(--t-line-strong); }
+.sph-toggle .sph-toggle__thumb, .sph-toggle[data-size] .sph-toggle__thumb { width: 12px; height: 12px; border-radius: 3px; background: var(--t-text-2); box-shadow: none; }
+.sph-toggle[data-state="checked"] .sph-toggle__track { background: var(--t-ember); box-shadow: none; }
+.sph-toggle[data-state="checked"] .sph-toggle__thumb { --tw-translate-x: 14px; background: var(--sph-on-accent); }
+.sph-toggle:disabled .sph-toggle__track { opacity: .5; }

@@ -6,6 +6,7 @@ import "@zovaris/sephiro/css/popover.css";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/segmented-control.css";
 import "@zovaris/sephiro/css/toggle.css";
+import "./switch.css";
 import "./services.css";
 import { useEffect, useState } from "preact/hooks";
 import { loadSettings, setSetting } from "../lib/actions";

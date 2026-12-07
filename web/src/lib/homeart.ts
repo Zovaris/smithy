@@ -35,20 +35,31 @@ export const artBytes = (v: unknown): Uint8Array<ArrayBuffer> => new Uint8Array(
 // The desktop shell sets __SMITHY_SHELL__ before the page runs; a browser never has it.
 export const isDesktop = (w: object): boolean => !!(w as { __SMITHY_SHELL__?: unknown }).__SMITHY_SHELL__;
 
-// The painting each painting number is, for the Fixed choice.
-export const ART_TITLES = [
-  "Wright of Derby, An Iron Forge",
-  "Velázquez, Apollo in the Forge of Vulcan",
-  "Menzel, The Iron Rolling Mill",
-  "Wright of Derby, The Blacksmith's Shop",
-  "Wright of Derby, An Iron Forge Viewed from Without",
-  "Bonhommé, Les Gueules noires",
-  "Rubens, Vulcan Forging Jupiter's Thunderbolts",
-  "Turner, The Burning of the Houses of Lords and Commons",
-  "Turner, Rain, Steam and Speed",
-  "Géricault, The Raft of the Medusa",
-  "Géricault, An Officer of the Chasseurs Commanding a Charge",
-  "John Martin, The Great Day of His Wrath",
-  "Delacroix, Liberty Leading the People",
-  "Wright of Derby, Vesuvius in Eruption",
+// The paintings by number, as the shell's resources/art/CREDITS lists them (homeart.test.ts keeps
+// the two in step): who painted it, its title and its year.
+export const ART: readonly (readonly [artist: string, title: string, year: string])[] = [
+  ["Joseph Wright of Derby", "An Iron Forge", "1772"],
+  ["Diego Velázquez", "Apollo in the Forge of Vulcan", "1630"],
+  ["Adolph Menzel", "The Iron Rolling Mill", "1872-1875"],
+  ["Joseph Wright of Derby", "The Blacksmith's Shop", "1771"],
+  ["Joseph Wright of Derby", "An Iron Forge Viewed from Without", "1773"],
+  ["Ignace-François Bonhommé", "Les Gueules noires", "1862"],
+  ["Peter Paul Rubens", "Vulcan Forging Jupiter's Thunderbolts", "c. 1636-1638"],
+  ["J. M. W. Turner", "The Burning of the Houses of Lords and Commons", "1834"],
+  ["J. M. W. Turner", "Rain, Steam and Speed", "1844"],
+  ["Théodore Géricault", "The Raft of the Medusa", "1818-1819"],
+  ["Théodore Géricault", "An Officer of the Chasseurs Commanding a Charge", "1812"],
+  ["John Martin", "The Great Day of His Wrath", "1851-1853"],
+  ["Eugène Delacroix", "Liberty Leading the People", "1830"],
+  ["Joseph Wright of Derby", "Vesuvius in Eruption", "c. 1776-1780"],
 ];
+
+// artCredit is a painting's line on Home: artist, title and year ("" for no such painting).
+export const artCredit = (n: number): string => ART[n]?.filter(Boolean).join(", ") ?? "";
+
+// The painting each painting number is in a list of them: the painter's short name, then the title.
+const SHORT: Record<string, string> = { "Joseph Wright of Derby": "Wright of Derby" };
+export const ART_TITLES = ART.map(([artist, title]) => (SHORT[artist] ?? (artist === "John Martin" ? artist : artist.split(" ").pop())) + ", " + title);
+
+// homeArtFrom reads one list's value ("random", "off" or a painting's number) as ui.home_art.
+export const homeArtFrom = (v: string, vis: number): HomeArt => (v === "off" || v === "random" ? { mode: v, n: 0, vis } : { mode: "fixed", n: Number(v), vis });
