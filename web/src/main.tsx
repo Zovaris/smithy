@@ -28,10 +28,9 @@ import type { Info } from "./components/info";
 import type { Detail } from "./lib/detail";
 import type { Tool } from "./lib/jump";
 import { Boundary, Pending } from "./components/boundary";
+import { safeHref } from "./lib/href";
 
 // The rail (diff viewer, decisions) loads after the first paint: it sits beside the chat.
-const Changes = lazy(() => import("./components/rail").then((m) => ({ default: m.Changes })));
-const Decisions = lazy(() => import("./components/rail").then((m) => ({ default: m.Decisions })));
 
 
 const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
@@ -51,7 +50,6 @@ const Palette = lazy(() => import("./components/palette"));
 // The phone's tab bar and its More sheet load after the first paint.
 const Tabs = lazy(() => import("./components/tabbar").then((m) => ({ default: m.Tabs })));
 const More = lazy(() => import("./components/tabbar").then((m) => ({ default: m.More })));
-const AgentsPanel = lazy(() => import("./components/panel"));
 const GateView = lazy(() => import("./components/gate"));
 const SideSessions = lazy(() => import("./components/sidesessions"));
 const SideTasks = lazy(() => import("./features/tasks/tasks"));
@@ -62,9 +60,9 @@ const InfoPanel = lazy(() => import("./components/info"));
 const Inbox = lazy(() => import("./components/inbox"));
 const MoreMenu = lazy(() => import("./components/moremenu"));
 // The one-time tend offer (above a session's composer).
-const TendOffer = lazy(() => import("./components/services").then((m) => ({ default: m.TendOffer })));
-const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
-const StatusBar = lazy(() => import("./features/chat/statusbar"));
+const SideTabs = lazy(() => import("./components/sidetabs"));
+const Notices = lazy(() => import("./features/chat/statusbar"));
+const ContextPill = lazy(() => import("./features/chat/statusbar").then((m) => ({ default: m.ContextPill })));
 // The window's status bar: state, the view's keys, limits and spend.
 const ShellBar = lazy(() => import("./components/shellbar"));
 const ContextView = lazy(() => import("./features/chat/contextview"));
@@ -72,6 +70,7 @@ const SessionTool = lazy(() => import("./features/files/tool"));
 // The chat itself loads with the first session view: a first visit lands on New session.
 const Conversation = lazy(() => import("./features/chat/conversation").then((m) => ({ default: m.Conversation })));
 const Composer = lazy(() => import("./features/chat/composer").then((m) => ({ default: m.Composer })));
+const CK: Record<string, string> = { failing: "checks failed", pending: "checks running", ok: "checks passed" };
 const Panes = lazy(() => import("./features/split/panes"));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
@@ -244,15 +243,14 @@ function App() {
 
   if (auth.state !== "ok") return <Gate auth={auth} />;
 
+  const ch = s && l.store.changes?.[s.id];
   const title = v.name === "session" ? s?.title ?? "Session" : v.name === "new" ? "New session" : PAGES.find((p) => p.id === v.name)!.label;
   // The side panel belongs to a session: its context, changes, decisions, agents, Tend and cost.
   const rail = !!s;
   const railBody = s && (
     <Suspense fallback={null}>
-      <SessionSide store={l.store} s={s} report={report ?? undefined} onContext={() => setCtxOpen(true)} />
-      <Changes diff={diff} comments={mine} onComment={(c) => setNotes({ ...notes, [sid]: [...mine, c] })} onDrop={(c) => setNotes({ ...notes, [sid]: mine.filter((x) => x !== c) })} />
-      <Decisions list={l.store.decisions} cur={s.id} sessions={l.store.sessions} />
-      <AgentsPanel store={l.store} project={s.dir} cur={s.id} host={host()} />
+      <SideTabs store={l.store} s={s} report={report ?? undefined} diff={diff} comments={mine} host={host()} decisions={l.store.decisions} onContext={() => setCtxOpen(true)}
+        onComment={(c) => setNotes({ ...notes, [sid]: [...mine, c] })} onDrop={(c) => setNotes({ ...notes, [sid]: mine.filter((x) => x !== c) })} />
     </Suspense>
   );
   let center;
@@ -264,7 +262,7 @@ function App() {
     return s && (
       <Suspense fallback={null}>
         <Conversation key={s.id} s={s} detail={detail} items={l.store.convo[s.id] ?? []} decisions={decs}
-          extra={<Suspense fallback={null}><Refined s={s} items={l.store.convo[s.id]} /><TendOffer hasPR={!!l.store.changes?.[id]?.pr} /></Suspense>} />
+          extra={<Suspense fallback={null}><Refined s={s} items={l.store.convo[s.id]} /></Suspense>} />
         <Composer
           placeholder={`Reply to ${agentName(s.agent)}`}
           skills={skills}
@@ -279,7 +277,8 @@ function App() {
             await (await import("./lib/actions")).runShell(s.id, cmd, bg);
           }}
           onImage={currentServer() ? undefined : async (f) => (await import("./lib/actions")).uploadImage(f)}
-          above={<><Suspense fallback={null}><StatusBar store={l.store} s={s} window={id === sid ? report?.window : undefined} /></Suspense>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
+          notice={<Suspense fallback={null}><Notices store={l.store} s={s} /></Suspense>}
+          above={<>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
           onSend={async (text) => {
             await sendMessage(s.id, withComments(text, mine));
             setNotes({ ...notes, [id]: [] });
@@ -290,11 +289,12 @@ function App() {
               {(() => {
                 const chip = (
                   <Button variant="quiet" size="sm" className="pill" aria-haspopup="dialog" title="Model and effort (/model, /effort)" onClick={() => setPick(!pick)}>
-                    <I n="term" />{agentName(s.agent)}<span class="hide-s t3">{(sessionModel(s.agent, s.model) || "default") + (s.effort ? " · " + s.effort : "")}</span>
+                    <span class="pk">{agentName(s.agent)}<I n="chev" sm /></span><span class="pk hide-s">{sessionModel(s.agent, s.model) || "default"}{s.effort && <span class="t3">{s.effort}</span>}<I n="chev" sm /></span>
                   </Button>
                 );
                 return <Suspense fallback={chip}><SessionPick key={s.id} s={s} open={pick} onOpen={setPick} onTop={() => setShim((n) => n + 1)} trigger={chip} /></Suspense>;
               })()}
+              <Suspense fallback={null}><ContextPill store={l.store} s={s} window={id === sid ? report?.window : undefined} /></Suspense>
               {s.goal && <span class="pill" title={s.goal}>goal {s.goal_state || "on"}</span>}
             </>
           }
@@ -322,7 +322,8 @@ function App() {
           {s?.cut_to && <a class="fork-of t3" href={"#/s/" + s.cut_to}>cut: continued in {l.store.sessions[s.cut_to]?.title ?? s.cut_to}</a>}
           {s?.fork_of && <a class="fork-of t3" href={"#/s/" + s.fork_of}>forked from {l.store.sessions[s.fork_of]?.title ?? s.fork_of}</a>}
           <div class="head-slot" id="head-slot" data-tauri-drag-region />
-          {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span>{host()}</span></span>}
+          {ch?.branch && <span class="tag mono hc" title={"Branch " + ch.branch}><I n="branch" sm /><span>{ch.branch}</span></span>}
+          {ch?.pr && <a class="tag mono hc" href={safeHref(ch.pr.url)} target="_blank" rel="noreferrer" title={ch.pr.title}>#{ch.pr.number}{ch.pr.checks && <span class={"ck " + ch.pr.checks}>{CK[ch.pr.checks]}</span>}</a>}
           {s && (
             <Button variant="secondary" size="sm" className="delta rail-btn" onClick={() => setSheet("rail chg")} aria-label={`Changes: ${t.add} added, ${t.del} removed`}>
               <span class="t3">changes</span><span class="plus">+{t.add}</span><span class="minus">−{t.del}</span>
