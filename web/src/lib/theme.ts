@@ -52,9 +52,15 @@ export function themeOf(s: { settings?: { key: string; value: string }[] } | nul
 
 export const accentOf = (n: ThemeName): string | undefined => (n === "steel" ? undefined : n);
 
+// Each palette is its own stylesheet, fetched the first time its theme is picked.
+const sheets = import.meta.glob("../theme/accents/*.css");
+
 export function applyAccent(n: ThemeName): void {
   const a = accentOf(n);
-  if (a) document.documentElement.dataset.accent = a;
+  if (a) {
+    void sheets[`../theme/accents/${a}.css`]?.();
+    document.documentElement.dataset.accent = a;
+  }
   else delete document.documentElement.dataset.accent;
 }
 
