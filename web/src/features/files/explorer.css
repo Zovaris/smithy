@@ -29,7 +29,7 @@
 .fx-tab .fx-x { width: var(--control-h); padding: 0; }
 .fx-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; border-bottom: 1px solid var(--t-line); flex: none; }
 .fx-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fx-btn { height: var(--control-h); border: 1px solid var(--t-line); background: var(--t-card); color: var(--t-text); font: inherit; padding: 0 12px; cursor: pointer; }
+.fx-btn { height: var(--control-h); border: 1px solid var(--t-line); background: var(--t-card); color: var(--t-text); font: inherit; padding: 0 12px; cursor: pointer; border-radius: var(--radius); }
 .fx-btn[aria-pressed="true"] { border-color: var(--t-ember); }
 .fx-scroll { flex: 1; overflow: auto; min-height: 0; }
 .fx-line { display: flex; height: 20px; line-height: 20px; white-space: pre; }
@@ -48,7 +48,7 @@
 .fx-dline.hunk { color: var(--t-primary); }
 .fx-dline.meta { color: var(--t-text-3); }
 .fx-notice { color: var(--t-wait); }
-.fx-jump { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: min(560px, 90%); background: var(--t-card); border: 1px solid var(--t-line-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 25%); z-index: 2; }
+.fx-jump { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: min(560px, 90%); background: var(--t-card); border: 1px solid var(--t-line-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 25%); z-index: 2; border-radius: var(--radius-lg); }
 .fx-jump input { width: 100%; height: var(--control-h); border: 0; border-bottom: 1px solid var(--t-line); background: none; color: var(--t-text); padding: 0 10px; box-sizing: border-box; }
 .fx-jump ul { list-style: none; margin: 0; padding: 4px 0; max-height: 50vh; overflow: auto; }
 .fx-jump li { padding: 4px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -10,7 +10,7 @@
 .srv-name[aria-expanded="false"] > .sph-icon, .srv-name[aria-expanded="false"] > svg { transform: rotate(-90deg); }
 .srv-name[aria-current] { background: var(--t-card); box-shadow: 0 0 0 1px var(--t-line); }
 .srv-name .t, .srv-row .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.srv-via { margin-left: auto; padding: 0 6px; border: 1px solid var(--t-line); font-size: 11px; font-weight: 400; color: var(--t-text-3); white-space: nowrap; }
+.srv-via { margin-left: auto; padding: 0 6px; border: 1px solid var(--t-line); font-size: 11px; font-weight: 400; color: var(--t-text-3); white-space: nowrap; border-radius: var(--radius-sm); }
 .srv-grp.off .srv-name { color: var(--t-text-3); }
 .srv-note { display: flex; align-items: center; gap: 8px; min-height: var(--control-h); padding: 0 10px 0 32px; font-size: 12px; color: var(--t-text-3); }
 .srv-retry { height: var(--control-h); margin-left: auto; padding: 0 10px; color: var(--t-text-2); text-decoration: underline; }

@@ -1,6 +1,7 @@
 // `smithy stats` for the web, drawn with Sephiro's text-glyph charts: the TUI's look.
 import { GlyphBars, GlyphSparkline } from "@zovaris/sephiro/glyph-chart";
 import "@zovaris/sephiro/css/glyph-chart.css";
+import "./charts.css";
 import { useEffect, useState } from "preact/hooks";
 import { loadSettings } from "../lib/actions";
 import { capOf, count, type Stats, usd } from "../lib/stats";

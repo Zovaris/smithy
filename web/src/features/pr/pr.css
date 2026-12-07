@@ -1,15 +1,15 @@
 /* /pr reuses the explorer's dialog, tree and diff colors (explorer.css); these are its own parts. */
 .cm-msg { margin: 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--sph-font-mono); font-size: 13px; color: var(--t-text); border-bottom: 1px solid var(--t-line); }
-.cm-ref { font-size: 12px; padding: 1px 6px; border: 1px solid var(--t-line); color: var(--t-text-2); }
+.cm-ref { font-size: 12px; padding: 1px 6px; border: 1px solid var(--t-line); color: var(--t-text-2); border-radius: var(--radius-sm); }
 .pr-dialog .sph-dialog__content { flex-direction: column; gap: 8px; }
 .pr-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .pr-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
-.pr-state { font-family: var(--sph-font-mono); font-size: 12px; padding: 1px 6px; border: 1px solid var(--t-line); }
+.pr-state { font-family: var(--sph-font-mono); font-size: 12px; padding: 1px 6px; border: 1px solid var(--t-line); border-radius: var(--radius-sm); }
 .pr-state.s-open { color: var(--t-ok); border-color: var(--t-ok); }
 .pr-state.s-merged { color: var(--t-primary); border-color: var(--t-primary); }
 .pr-state.s-closed { color: var(--t-fail); border-color: var(--t-fail); }
 .pr-state.s-draft { color: var(--t-text-3); }
-.pr-find { height: var(--control-h); width: 200px; border: 1px solid var(--t-line); background: var(--t-card); color: var(--t-text); padding: 0 8px; box-sizing: border-box; font-size: 12px; }
+.pr-find { height: var(--control-h); width: 200px; border: 1px solid var(--t-line); background: var(--t-card); color: var(--t-text); padding: 0 8px; box-sizing: border-box; font-size: 12px; border-radius: var(--radius); }
 .pr-head { margin: 0; padding: 10px 8px 4px; font-size: 11px; font-weight: 600; color: var(--t-text-3); text-transform: none; }
 .pr-check { text-decoration: none; padding-left: 8px; }
 .pr-glyph { width: 14px; flex: none; text-align: center; }

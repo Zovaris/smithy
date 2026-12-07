@@ -103,8 +103,10 @@ describe("session list", () => {
     expect(main).toContain('lazy(() => import("./components/sidesessions"))');
     expect(list).toMatch(/all\.length > 5 \|\| q\) && \(\s*<input class="sfind" type="search" aria-label="Filter sessions"/);
   });
-  it("puts the project and age under each title, and names the status mark", () => {
-    expect(list).toContain("[place(s), ");
+  it("groups sessions under their project, one line each with the age, and names the status mark", () => {
+    expect(list).toContain("projectGroups(shown)");
+    expect(list).toContain('aria-expanded={open}');
+    expect(list).toContain('<span class="age"');
     expect(readFileSync(new URL("./components/ui.tsx", import.meta.url), "utf8")).toContain('title={w}');
   });
 });
@@ -114,7 +116,8 @@ describe("panel toggles", () => {
     const bar = main.slice(main.indexOf('<div class="meta-bar" data-tauri-drag-region>'), main.indexOf("{center}"));
     expect(bar.indexOf("side-toggle")).toBeGreaterThan(-1);
     expect(bar.indexOf("side-toggle")).toBeLessThan(bar.indexOf("<h1 data-tauri-drag-region>"));
-    expect(bar.lastIndexOf("rail-toggle")).toBeGreaterThan(bar.indexOf("clock"));
+    expect(bar.lastIndexOf("rail-toggle")).toBeGreaterThan(bar.indexOf("<Inbox"));
+    expect(bar).not.toContain("clock");
     expect(main).toContain('aria-keyshortcuts="Alt+["');
     expect(main).toContain('aria-keyshortcuts="Alt+]"');
     expect(rule(".meta-bar .rail-toggle")).toContain("scaleX(-1)");

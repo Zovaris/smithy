@@ -1,9 +1,12 @@
 import { Button } from "@zovaris/sephiro/button";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import { Toggle } from "@zovaris/sephiro/toggle";
+import { Popover } from "@zovaris/sephiro/popover";
+import "@zovaris/sephiro/css/popover.css";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/segmented-control.css";
 import "@zovaris/sephiro/css/toggle.css";
+import "./services.css";
 import { useEffect, useState } from "preact/hooks";
 import { loadSettings, setSetting } from "../lib/actions";
 import { notify } from "../lib/notify";
@@ -14,15 +17,16 @@ const CloseGuard = lazy(() => import("./closeguard"));
 const fail = (x: unknown) => void notify("error: " + (x instanceof Error ? x.message : String(x)));
 const modes = TEND_MODES.map((m) => ({ value: m, label: m }));
 
-// ServiceSwitches is the auto switch and the tend off/watch/fix control, each as a chip with its
-// state; the header and Settings show the same pair. Nothing renders when the daemon lacks them.
+// ServiceSwitches is the auto switch and the tend off/watch/fix control. Settings shows them as
+// two rows (wide); the header folds them into one button whose popover holds the same pair.
+// Nothing renders when the daemon lacks them.
 export function ServiceSwitches({ wide = false }: { wide?: boolean }) {
   const s = useServices();
   const guard = wide ? null : <Suspense fallback={null}><CloseGuard /></Suspense>;
   if (!s) return guard;
   const auto = s.auto.enabled;
-  return (
-    <>{guard}<div class={"svc" + (wide ? " wide" : "")} role="group" aria-label="Background services">
+  const pair = (
+    <div class={"svc" + (wide ? " wide" : " stack")} role="group" aria-label="Background services">
       <span class="svc-chip" title={auto ? `auto on: ${s.auto.running} running, up to ${s.auto.max_per_day} a day` : "auto off: nothing starts on its own"}>
         <Toggle size="sm" label="Auto" checked={auto} onCheckedChange={(on) => setAuto(on).catch(fail)} />
         <span class={auto ? "" : "t3"}>auto {auto ? (s.auto.running ? `· ${s.auto.running}` : "on") : "off"}</span>
@@ -31,7 +35,17 @@ export function ServiceSwitches({ wide = false }: { wide?: boolean }) {
         <span class={s.tend.mode === "off" ? "t3" : ""}>tend</span>
         <SegmentedControl ariaLabel="Tend" size="sm" value={s.tend.mode} onValueChange={(m) => setTend(m as TendMode).catch(fail)} options={modes} />
       </span>
-    </div></>
+    </div>
+  );
+  if (wide) return pair;
+  const on = auto || s.tend.mode !== "off";
+  return (
+    <>{guard}<Popover className="svc-pop" placement="end" ariaLabel="Background services"
+      trigger={<span class={"svc-btn" + (on ? " on" : "")} title="Background services: auto and tend">
+        <span class="svc-dot" />{"auto " + (auto ? "on" : "off") + " · tend " + s.tend.mode}</span>}>
+      {pair}
+      <p class="svc-note t3">auto starts sessions on its own; tend watches or fixes your open PRs.</p>
+    </Popover></>
   );
 }
 

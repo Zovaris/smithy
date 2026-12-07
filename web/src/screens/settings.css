@@ -21,7 +21,10 @@
 /* The page fits the window: the side list and the section beside it scroll on their own (Doctor,
    last, stays reachable on a short window), and nothing scrolls sideways. Group headings are plain
    muted labels; the tabs under them are the only things that react to the pointer. */
-.set-tabs .sph-tabs__list { gap: 0; width: 184px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.set-tabs.sph-tabs .sph-tabs__list { gap: 0; width: 184px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
+/* WebKit with always-on scrollbars (the desktop app with a mouse) scrolled the list sideways to
+   reach the indicator 1px past its edge, cutting the labels' first letters: keep it inside. */
+.set-tabs.sph-tabs .sph-tabs__indicator { inset-inline-end: 0; }
 @media (min-width: 761px) {
   .set-page { height: 100%; padding-bottom: 16px; }
   .set-tabs { flex: 1 1 0; min-height: 0; }

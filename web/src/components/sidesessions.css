@@ -1,6 +1,5 @@
 /* The sidebar's session rows, loaded with the list (moved out of app.css for the first-load budget). */
 .sessrow { position: relative; }
-.sessrow + .sessrow { margin-top: 2px; }
 /* Archive: a 32px icon button at the row's right edge, shown on hover or keyboard focus. It never
    covers text: the row gives it room (title and project · age truncate) while it shows; both lines
    stay. Always shown on touch, where the room is always kept. */
@@ -10,3 +9,18 @@
 .sessrow:hover .arch, .sessrow:focus-within .arch { opacity: 1; }
 .sessrow:hover .sess, .sessrow:focus-within .sess { padding-right: 40px; }
 @media (hover: none) { .sessrow .arch { opacity: 1; } .sessrow .sess { padding-right: 40px; } }
+/* One-line rows (status mark, title, age) under folding project headings: server > project > session. */
+.sessrow .sess { flex-direction: row; align-items: center; gap: 8px; height: 32px; padding: 0 8px; margin: 1px 0; color: var(--t-text-2); box-shadow: none; }
+.sessrow .sess[aria-current="page"] { background: var(--t-raised); color: var(--t-text); box-shadow: none; }
+.sessrow .sess .st { font-size: 0; gap: 0; width: 12px; justify-content: center; flex: none; }
+.sessrow .sess .st.run::before { font-size: 12px; }
+.sessrow .sess .t { flex: 1; min-width: 0; font-weight: 400; }
+.sessrow .sess[aria-current="page"] .t { font-weight: 500; }
+.sessrow .age { flex: none; font-size: 11px; color: var(--t-text-3); }
+.proj { display: flex; align-items: center; gap: 6px; width: 100%; height: var(--control-h); margin-top: 8px; padding: 0 8px 0 6px; border-radius: var(--radius); font-size: 12px; font-weight: 500; color: var(--t-text-2); text-align: left; }
+.proj:hover { background: var(--t-raised); color: var(--t-text); }
+.proj svg.i { color: var(--t-text-3); transition: rotate var(--sph-motion-fast) var(--sph-ease-standard); }
+.proj[aria-expanded="true"] svg.i { rotate: 90deg; }
+.proj .pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj .live { width: 6px; height: 6px; border-radius: var(--radius); background: var(--t-wait); }
+.proj .mono { font-size: 11px; color: var(--t-text-3); }

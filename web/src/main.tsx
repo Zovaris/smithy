@@ -18,7 +18,6 @@ import { Flame, I } from "./components/icons";
 import { NavLink } from "./components/navlink";
 import { sendMessage, start, stopSession, useLive } from "./lib/live";
 import type { Report } from "./lib/context";
-import { clock } from "./lib/parity";
 import { follow, go, GROUPS, NAV, PAGES, type Page, useView, type View } from "./lib/router";
 import { agentName, sessionModel, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, loadAccent, type ThemeName } from "./lib/theme";
@@ -129,7 +128,7 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   );
   const foot = (
     <div class="foot">
-      <span class={"st conn " + (conn === "connected" ? "done q" : "need")} role="status" title={conn === "connected" ? "Connected" : undefined}>{conn === "connected" ? "" : conn}</span>
+      <span class={"st conn " + (conn === "connected" ? "done q" : "need")} role="status" title={conn === "connected" ? "Connected: updates arrive live" : undefined}>{conn === "connected" ? "live" : conn}</span>
       <span class="sp" />
       <Button variant="quiet" size="sm" onClick={onPalette} aria-label="Command palette" aria-keyshortcuts="Meta+K"><Kbd keys="⌘K" /></Button>
     </div>
@@ -149,17 +148,7 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   );
 }
 
-function useClock(): string {
-  const [t, set] = useState(() => clock(new Date()));
-  useEffect(() => {
-    const i = setInterval(() => set(clock(new Date())), 10000);
-    return () => clearInterval(i);
-  }, []);
-  return t;
-}
-
 function App() {
-  const now = useClock();
   const [pick, setPick] = useState(false);
   const [shim, setShim] = useState(0);
   const v = useView();
@@ -348,7 +337,6 @@ function App() {
           {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span class="mono">{host()}</span></span>}
           {delta("rail-btn")}
           <Suspense fallback={null}><Inbox /></Suspense>
-          <span class="mono t3 clock" aria-label="Time">{now}</span>
           {rail && (
             <IconButton size="sm" className="rail-toggle" label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (⌥])"}
               aria-pressed={railOn} aria-keyshortcuts="Alt+]" onClick={toggleRail} icon={<I n="panel" />} />

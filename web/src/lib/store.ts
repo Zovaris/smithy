@@ -390,6 +390,21 @@ function safe(s: string): unknown {
 // The sidebar's two groups: sessions at work or waiting on you, then the rest; order is kept.
 export const groupSessions = (ss: Sess[]) => ({ running: ss.filter((s) => s.status === "working" || s.status === "needs_you"), recent: ss.filter((s) => s.status !== "working" && s.status !== "needs_you") });
 
+// projectGroups groups sessions by project, in the order each project first appears (the list
+// comes newest first, so the most recently active project leads); inside one, the running and
+// waiting sessions go first, the rest keep their order. live counts the running and waiting ones.
+export function projectGroups(ss: Sess[]): { name: string; items: Sess[]; live: number }[] {
+  const by = new Map<string, Sess[]>();
+  for (const s of ss) {
+    const k = place(s);
+    by.set(k, [...(by.get(k) ?? []), s]);
+  }
+  return [...by].map(([name, l]) => {
+    const g = groupSessions(l);
+    return { name, items: [...g.running, ...g.recent], live: g.running.length };
+  });
+}
+
 
 // place is the session's project: its folder's last name.
 export const place = (s: Sess) => s.dir.replace(/\/+$/, "").split("/").pop() ?? "";
