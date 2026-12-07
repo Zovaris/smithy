@@ -71,7 +71,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/config [filter]`, `/settings` | every setting in one modal, filtered as you type; in the web, `/settings` opens the Settings page |
 | `/skills` | skills and MCP injected into every session |
 | `/name` or `$name` | run an installed skill on the rest of the line |
-| `/theme [steel\|frost\|plum\|moss\|dune\|dusk\|rose]` | color theme, shared with the web (`ui.theme`) |
+| `/theme [steel\|frost\|plum\|moss\|dune\|dusk\|rose\|flexoki\|tinta]` | color theme, shared with the web (`ui.theme`) |
 | `/mode [minimal\|expandable\|verbose]` | how much of each turn the transcript shows |
 | `/stop` | stop the open session's turn |
 | `/refine <rough prompt>` | the refine skill: a few questions, then a structured prompt to copy or start a session with |
@@ -136,7 +136,7 @@ shows no marks and `/pr` and `/commits` say the folder is not a git repository.
 
 | Setting | Default | Effect |
 |---|---|---|
-| `ui.theme` | `steel` | `steel`, `frost`, `plum`, `moss`, `dune`, `dusk` or `rose`, for TUI and web |
+| `ui.theme` | `steel` | `steel`, `frost`, `plum`, `moss`, `dune`, `dusk`, `rose`, `flexoki` or `tinta`, for TUI and web |
 | `ui.reduce_motion` | `false` | `true` stills the animations |
 | `ui.splash` | `true` | `false` skips the opening animation |
 | `daemon.mode` | `linger` | attached (exits with the last window), linger or persistent (until smithy stop) |

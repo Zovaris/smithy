@@ -56,10 +56,11 @@ centered logo and input.
 
 ## Colors
 
-Seven themes via `ui.theme`: steel (default), frost, plum, moss, dune, dusk, rose. Each defines the same
+Nine themes via `ui.theme`: steel (default), frost, plum, moss, dune, dusk, rose, flexoki, tinta. Each defines the same
 tokens in light and dark (`lipgloss.LightDark`). Accents: steel #C2541A / #F2762E, frost #0E7C86 /
 #3DD6D0, plum #9333EA / #C084FC, moss #4D7C0F / #9BD35A, dune #A86A00 / #F0B429, dusk #4153D6 / #7C8CFF,
-rose #C2255C / #FF6B9A.
+rose #C2255C / #FF6B9A, flexoki #A84A12 / #DA702C (signals are Flexoki's official terminal colours, light warn and dark err one step further out for 3:1),
+tinta #1F5F86 / #5AA9D6.
 
 | Token | Job |
 |---|---|

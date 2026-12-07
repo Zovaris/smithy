@@ -34,7 +34,7 @@ export function toggleTheme(): Mode {
 }
 
 // Color themes are ui.theme, shared with the TUI through the daemon; each is a full palette, steel (the ember) the default.
-export type ThemeName = "steel" | "frost" | "plum" | "moss" | "dune" | "dusk" | "rose";
+export type ThemeName = "steel" | "frost" | "plum" | "moss" | "dune" | "dusk" | "rose" | "flexoki" | "tinta";
 export const THEMES: { name: ThemeName; hint: string }[] = [
   { name: "steel", hint: "graphite with the ember accent (default)" },
   { name: "frost", hint: "blue slate with a teal accent" },
@@ -43,6 +43,8 @@ export const THEMES: { name: ThemeName; hint: string }[] = [
   { name: "dune", hint: "warm sand with a saffron accent" },
   { name: "dusk", hint: "indigo night with a periwinkle accent" },
   { name: "rose", hint: "mauve with a pink accent" },
+  { name: "flexoki", hint: "ink on paper with an orange accent" },
+  { name: "tinta", hint: "sand graphite with a Prussian-blue ink" },
 ];
 
 export function themeOf(s: { settings?: { key: string; value: string }[] } | null): ThemeName {
@@ -52,9 +54,15 @@ export function themeOf(s: { settings?: { key: string; value: string }[] } | nul
 
 export const accentOf = (n: ThemeName): string | undefined => (n === "steel" ? undefined : n);
 
+// Each palette is its own stylesheet, fetched the first time its theme is picked.
+const sheets = import.meta.glob("../theme/accents/*.css");
+
 export function applyAccent(n: ThemeName): void {
   const a = accentOf(n);
-  if (a) document.documentElement.dataset.accent = a;
+  if (a) {
+    void sheets[`../theme/accents/${a}.css`]?.();
+    document.documentElement.dataset.accent = a;
+  }
   else delete document.documentElement.dataset.accent;
 }
 

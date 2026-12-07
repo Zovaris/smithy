@@ -58,12 +58,12 @@ Components come from Sephiro (`@zovaris/sephiro`); fixes go to Sephiro by PR, no
 
 Root attributes, one switch each:
 - `data-sephiro-theme="temper"`.
-- `data-accent="<theme>"` = `ui.theme` (frost, plum, moss, dune, dusk, rose; steel sets none), read and
+- `data-accent="<theme>"` = `ui.theme` (frost, plum, moss, dune, dusk, rose, flexoki, tinta; steel sets none), read and
   saved through the daemon (`/v1/settings/ui.theme`, `web/src/lib/theme.ts`), so web and TUI match.
 - `data-mode="light|dark"`, else `prefers-color-scheme`.
 
 `temper.css` maps `--t-*` (smithy roles) onto `--sph-*` (Sephiro tokens). Components read only
-`--sph-*`. Theme blocks copy hex from `internal/tui/kit/theme.go`; change both in one PR.
+`--sph-*`. Each non-steel palette is its own `theme/accents/<name>.css`, loaded when picked. Theme blocks copy hex from `internal/tui/kit/theme.go`; change both in one PR.
 
 | tui.md token | `--t-*` | `--sph-*` |
 |---|---|---|

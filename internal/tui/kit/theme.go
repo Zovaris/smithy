@@ -27,7 +27,7 @@ type Theme struct {
 
 // Themes are the ui.theme choices; steel is the default. Each theme is a whole palette: surfaces,
 // text tiers, borders, the accent, the signals and the dither ramp.
-var Themes = []string{"steel", "frost", "plum", "moss", "dune", "dusk", "rose"}
+var Themes = []string{"steel", "frost", "plum", "moss", "dune", "dusk", "rose", "flexoki", "tinta"}
 
 // pal is one theme: each token as light and dark hex (256-color terminals get the nearest match), the
 // dark dither ramp, and the accent for 16 and 256 colors; 16-color terminals keep steel's other tokens.
@@ -89,6 +89,20 @@ var Palettes = map[string]pal{
 		Surface: [2]string{"#FBF4F6", "#160F12"}, raised: [2]string{"#F5EAEE", "#1D1418"}, focus: [2]string{"#ECDDE3", "#271B20"},
 		overlay: [2]string{"#E1CFD6", "#32232A"}, border: [2]string{"#CFB5BF", "#412E37"},
 		ramp: []string{"#160F12", "#1D1418", "#271B20", "#32232A", "#412E37", "#5A4150"}, a16: "5", a256: "204"},
+	// flexoki's signals are its official terminal colours (kepano/flexoki alacritty), 600s on light and 400s on dark,
+	// except light warn (yellow 700) and dark err (red 300), one step further out to clear 3:1 on the overlay.
+	"flexoki": {Accent: [2]string{"#A84A12", "#DA702C"}, ok: [2]string{"#66800B", "#879A39"}, warn: [2]string{"#8E6B01", "#D0A215"},
+		err: [2]string{"#AF3029", "#E8705F"}, info: [2]string{"#205EA6", "#4385BE"}, dim: [2]string{"#6F6E69", "#878580"},
+		text: [2]string{"#403E3C", "#B7B5AC"}, strong: [2]string{"#100F0F", "#CECDC3"}, muted: [2]string{"#575653", "#9F9D96"},
+		Surface: [2]string{"#FFFCF0", "#100F0F"}, raised: [2]string{"#F2F0E5", "#1C1B1A"}, focus: [2]string{"#E6E4D9", "#282726"},
+		overlay: [2]string{"#DAD8CE", "#343331"}, border: [2]string{"#B7B5AC", "#403E3C"},
+		ramp: []string{"#100F0F", "#1C1B1A", "#282726", "#343331", "#403E3C", "#575653"}, a16: "11", a256: "166"},
+	"tinta": {Accent: [2]string{"#1F5F86", "#5AA9D6"}, ok: [2]string{"#2A7E3B", "#71D083"}, warn: [2]string{"#985800", "#FFCA16"},
+		err: [2]string{"#CE2C31", "#FF9592"}, info: [2]string{"#0D74CE", "#70B8FF"}, dim: [2]string{"#82827C", "#8F8E89"},
+		text: [2]string{"#43423E", "#B5B3AD"}, strong: [2]string{"#21201C", "#EEEEEC"}, muted: [2]string{"#63635E", "#9E9C96"},
+		Surface: [2]string{"#FDFDFC", "#111110"}, raised: [2]string{"#F9F9F8", "#191918"}, focus: [2]string{"#F1F0EF", "#222221"},
+		overlay: [2]string{"#E9E8E6", "#2A2A28"}, border: [2]string{"#DAD9D6", "#3B3A37"},
+		ramp: []string{"#111110", "#191918", "#222221", "#2A2A28", "#3B3A37", "#494844"}, a16: "12", a256: "74"},
 }
 
 // namedTheme is newTheme in the palette of theme n; an unknown or empty name is steel.

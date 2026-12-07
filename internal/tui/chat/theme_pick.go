@@ -98,7 +98,8 @@ func (m chatView) themeKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 var themeHints = map[string]string{"steel": "graphite with the ember accent (default)", "frost": "blue slate with a teal accent",
 	"plum": "aubergine with a violet accent", "moss": "forest green with a lime accent", "dune": "warm sand with a saffron accent",
-	"dusk": "indigo night with a periwinkle accent", "rose": "mauve with a pink accent"}
+	"dusk": "indigo night with a periwinkle accent", "rose": "mauve with a pink accent",
+	"flexoki": "ink on paper with an orange accent", "tinta": "sand graphite with a Prussian-blue ink"}
 
 func (m chatView) themeBox(screen []string, w, h int) []string {
 	t := m.th
