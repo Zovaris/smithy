@@ -161,3 +161,13 @@
 .dev-empty b { font-weight: 500; color: var(--t-text-2); }
 #set-devices .srv-pair .inline { padding-inline: 0; }
 #set-devices .srv-code, #set-devices .srv-hint { padding-inline: 0; }
+/* The settings side list in the bench: its own top room, and one neutral pill under the current
+   link (SlideNav) that slides between links; rows are not selectable. */
+.side.set-side { padding-block: 12px; }
+.slide { position: relative; }
+.slide > a { position: relative; z-index: 1; user-select: none; -webkit-user-select: none; }
+.glide { position: absolute; top: 0; left: 0; width: var(--gw, 0); height: var(--gh, 0); transform: translate(var(--gx, 0), var(--gy, 0)); border-radius: var(--radius); background: var(--t-sel); opacity: 0; pointer-events: none; }
+.slide[data-glide] > .glide { opacity: 1; }
+.slide[data-moved] > .glide { transition: transform .2s cubic-bezier(.23, 1, .32, 1), height .2s cubic-bezier(.23, 1, .32, 1), width .2s cubic-bezier(.23, 1, .32, 1); }
+@media (prefers-reduced-motion: reduce) { .slide[data-moved] > .glide { transition: none; } }
+.set-page > header h2 { display: none; }

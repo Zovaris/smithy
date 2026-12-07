@@ -853,6 +853,7 @@ func tailBytes(s string, n int) string {
 // Limits records the plan's usage windows claude reported during the turn.
 func (e *emitter) Limits(p PlanLimits) {
 	_, _ = e.sv.Append(KindSessionLimits, e.id, p)
+	e.sv.keepLimits(p, time.Now())
 }
 
 // Notice is a CLI's note about the run (not the reply), shown muted in the conversation.

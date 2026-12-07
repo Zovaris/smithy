@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { Skeleton as Sk } from "@zovaris/sephiro/skeleton";
 import "@zovaris/sephiro/css/skeleton.css";
@@ -10,25 +11,44 @@ import { G } from "./glyphs";
 import "./pagehead.css";
 import { fails } from "../lib/notify";
 
-// PageHead is a list page's head: a large title with its controls on the same row (the scope,
-// the time range the numbers cover, and Reload, an icon that spins while the daemon answers),
-// and one line under it.
-export function PageHead({ title, sub, range, onReload, children }: {
-  title: string; sub?: ComponentChildren; range?: string; onReload?: () => Promise<unknown>; children?: ComponentChildren;
+export type HeadTabs = { label: string; value: string; items: { value: string; label: string }[]; onChange: (v: string) => void };
+
+// Left and Right move between the tabs, Home and End jump to the ends; the tab under the keyboard
+// is chosen at once (the panel is already loaded).
+function rove(e: KeyboardEvent, t: HeadTabs) {
+  const i = t.items.findIndex((x) => x.value === t.value), n = t.items.length;
+  const to = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i - 1 + n) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
+  if (to < 0) return;
+  e.preventDefault();
+  t.onChange(t.items[to].value);
+  ((e.currentTarget as HTMLElement).children[to] as HTMLElement).focus();
+}
+
+// PageHead is a page's part of the sheet head (main.tsx names the page there, once): its tabs,
+// one quiet line about it, then its controls (the scope, the time range the numbers cover, and
+// Reload, an icon that spins while the daemon answers). It draws into the head's slot, so a page
+// has no title row of its own.
+export function PageHead({ sub, range, onReload, tabs, children }: {
+  title?: string; sub?: ComponentChildren; range?: string; onReload?: () => Promise<unknown>; tabs?: HeadTabs; children?: ComponentChildren;
 }) {
   const [busy, setBusy] = useState(false);
   const reload = onReload && (() => (setBusy(true), onReload().catch(fails("Could not reload")).finally(() => setBusy(false))));
-  return (
-    <header class="page-head">
-      <h2>{title}</h2>
+  const slot = document.getElementById("head-slot");
+  return slot && createPortal(
+    <>
+      {tabs && (
+        <div class="ph-tabs" role="tablist" aria-label={tabs.label} onKeyDown={(e) => rove(e, tabs)}>
+          {tabs.items.map((t) => <button type="button" role="tab" aria-selected={t.value === tabs.value} tabIndex={t.value === tabs.value ? 0 : -1} onClick={() => tabs.onChange(t.value)}>{t.label}</button>)}
+        </div>
+      )}
+      {sub && <p class="ph-sub">{sub}</p>}
+      <span class="sp" data-tauri-drag-region />
       <div class="ph-r">
         {children}
         {range && <span class="ph-range">{range}</span>}
         {reload && <IconButton className={"ph-reload" + (busy ? " busy" : "")} label={busy ? "Reloading" : "Reload"} title="Reload" aria-busy={busy} onClick={reload} icon={<G n="refresh" />} />}
       </div>
-      {sub && <p>{sub}</p>}
-    </header>
-  );
+    </>, slot);
 }
 
 
@@ -84,7 +104,6 @@ export function StatsSk() {
   return (
     <Page title="Stats" label="Reading the forge" cls="fg" sub={160} ctl={[96, 64, 32]}>
       <div>
-      <div class="sk-tabs">{[64, 48, 64, 64, 40, 56, 72, 40, 52, 56].map((w) => <Ln w={w} />)}</div>
       <p class="fg-meaning"><Ln w={420} /></p>
       <dl class="fg-metrics">
         {[56, 52, 40, 40, 64, 96].map((w) => <div><dt><Ln w={w} /></dt><dd><Ln w={20} h={22} /></dd><dd class="fg-prev"><Ln w={0} h={16} /></dd></div>)}

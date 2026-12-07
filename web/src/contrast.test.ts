@@ -57,6 +57,24 @@ describe("theme contrast", () => {
       }
     expect(low).toEqual([]);
   });
+  // The bench (sidebar, status bar): a hovered row is the ink at 6% over --t-side, the current
+  // one at 10% (app.css --t-hover, --t-sel); New session is --t-card at 70% over it. The words
+  // drawn on those (a label, its count or key, the waiting count) keep 4.5:1; a status there is a
+  // mark, never a coloured word.
+  it.each(themes)("%s keeps 4.5:1 on the bench's hovered and current rows", (_, v) => {
+    const app = readFileSync(new URL("./app.css", import.meta.url), "utf8");
+    const pct = (name: string) => Number(new RegExp(`${name}: color-mix\\(in srgb, var\\(--t-text\\) (\\d+)%, transparent\\)`).exec(app)![1]) / 100;
+    const over = (top: RGB, p: number, under: RGB) => top.map((x, i) => x * p + under[i] * (1 - p)) as RGB;
+    const side = color(v["--t-side"], v), text = color(v["--t-text"], v);
+    const rows: [string, RGB][] = [["hover", over(text, pct("--t-hover"), side)], ["current", over(text, pct("--t-sel"), side)], ["new session", over(color(v["--t-card"], v), 0.7, side)]];
+    const low: string[] = [];
+    for (const [name, bg] of rows)
+      for (const fg of ["--t-text", "--t-text-2", "--t-wait-text"]) {
+        const r = ratio(color(v[fg], v), bg);
+        if (r < 4.5) low.push(`${fg} on ${name} ${r.toFixed(2)}`);
+      }
+    expect(low).toEqual([]);
+  });
   // A filled primary button's label reads at 4.5:1 on it.
   it.each(themes)("%s primary button label clears 4.5:1", (_, v) => {
     expect(ratio(color(v["--t-on-primary"]), color(v["--t-primary"]))).toBeGreaterThanOrEqual(4.5);
@@ -92,6 +110,13 @@ describe("theme contrast", () => {
       for (const fg of ["--t-text", "--t-text-2", "--t-ok-text", "--t-wait-text", "--t-fail-text", "--t-ember-ink"]) {
         const r = ratio(onGlass(fg, v), bench);
         if (r < 4.5) low.push(`${fg} over ${desk} ${r.toFixed(2)}`);
+      }
+      // The current row on glass (the ink at glass.css's own, thinner --t-sel over the tinted bench): its label, count and key.
+      const sel = Number(/--t-sel: color-mix\(in srgb, var\(--t-text\) (\d+)%/.exec(glass)![1]) / 100;
+      const row = color(v["--t-text"], v).map((x, i) => x * sel + bench[i] * (1 - sel)) as RGB;
+      for (const fg of ["--t-text", "--t-text-2", "--t-wait-text"]) {
+        const r = ratio(onGlass(fg, v), row);
+        if (r < 4.5) low.push(`${fg} on the current row over ${desk} ${r.toFixed(2)}`);
       }
     }
     expect(low).toEqual([]);

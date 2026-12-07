@@ -1,14 +1,15 @@
 /* Desktop app on macOS: the window draws no title bar (initApp sets data-titlebar), so its buttons
-   sit over the top-left corner. A 48px strip runs across the top of the window: the sidebar keeps
-   it empty (a drag region, the buttons centered in it at x 16, y 24: the shell's
-   trafficLightPosition) and starts its content below it; the main header is the same 48px so the
-   lines meet. The buttons own the first 80px; with the sidebar hidden, the header's toggle starts
-   8px right of them. Full screen hides the buttons (data-fullscreen) and the strip goes. */
-:root[data-titlebar="overlay"] { --strip: 48px; --lights: 80px; }
-[data-titlebar="overlay"] .top { padding-left: var(--lights); }
+   sit over the top-left corner, on the line of the sidebar's own top strip (Search and the sidebar
+   toggle), which is a drag region. The buttons own the first 80px: with the sidebar hidden, or in
+   Settings, what starts there makes room for them. Full screen hides the buttons
+   (data-fullscreen) and the room goes.
+   The sheet's corner is concentric with the window's: its radius is the window's less the gap
+   between them (--win-r: the shell's own number when it gives one, else 16px, measured on a
+   macOS 26 and later window; 16 - 6 is the 10px the sheet has everywhere else). */
+:root[data-titlebar="overlay"] { --strip: 44px; --lights: 80px; }
+:root[data-titlebar="overlay"]:not([data-fullscreen]) { --sheet-r: max(var(--radius-sm), calc(var(--win-r, 16px) - var(--sheet-gap))); }
+[data-titlebar="overlay"]:not([data-fullscreen]) .head { padding-left: var(--lights); }
 @media (min-width: 760px) {
-  [data-titlebar="overlay"]:not([data-fullscreen]) .side:not(.compact) { padding-top: var(--strip); }
-  [data-titlebar="overlay"]:not([data-fullscreen]) .compact .nav, [data-titlebar="overlay"]:not([data-fullscreen]) .compact .side-main { padding-top: var(--strip); }
-  [data-titlebar="overlay"] .meta-bar { height: var(--strip); }
-  [data-titlebar="overlay"]:not([data-fullscreen]) .app.collapsed .meta-bar { padding-left: calc(var(--lights) + 16px); }
+  [data-titlebar="overlay"]:not([data-fullscreen]) .app:not(.collapsed) .head { padding-left: 24px; }
+  [data-titlebar="overlay"]:not([data-fullscreen]) .side.set-side { padding-top: var(--strip); }
 }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_VERSION, compatible, setTransport, transport } from "./transport";
 import { ticketURL } from "./socket";
-import { appAuth, checkBase, daemonUI, readTarget, saveTarget, shellTitlebar, shellTransport } from "./target";
+import { appAuth, checkBase, daemonUI, readTarget, saveTarget, shellTitlebar, shellTransport, winRadius } from "./target";
 import { api, liveURL, setTarget, UNREACHABLE } from "./auth";
 
 function mem() {
@@ -208,5 +208,16 @@ describe("shellTitlebar", () => {
     expect(shellTitlebar({})).toBe("");
     expect(shellTitlebar({ __SMITHY_SHELL__: { titlebar: "overlay" } })).toBe("overlay");
     expect(shellTitlebar({ __SMITHY_SHELL__: { titlebar: "<x>" } })).toBe("");
+  });
+});
+
+describe("winRadius", () => {
+  it("is the window's corner radius only when the shell gives a sane number", () => {
+    expect(winRadius({})).toBe(0);
+    expect(winRadius({ __SMITHY_SHELL__: {} })).toBe(0);
+    expect(winRadius({ __SMITHY_SHELL__: { radius: "16" } })).toBe(0);
+    expect(winRadius({ __SMITHY_SHELL__: { radius: -4 } })).toBe(0);
+    expect(winRadius({ __SMITHY_SHELL__: { radius: 500 } })).toBe(0);
+    expect(winRadius({ __SMITHY_SHELL__: { radius: 10 } })).toBe(10);
   });
 });

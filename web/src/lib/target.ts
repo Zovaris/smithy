@@ -84,6 +84,13 @@ export function shellTransport(w: { __SMITHY_TRANSPORT__?: Partial<Transport> })
 // its own (macOS), so the page makes room for the window buttons and lets its header drag.
 export const shellTitlebar = (w: { __SMITHY_SHELL__?: { titlebar?: string } }) => (w.__SMITHY_SHELL__?.titlebar === "overlay" ? "overlay" : "");
 
+// winRadius is the window's corner radius in px when the shell says it (0 when it does not): the
+// sheet's corner is drawn concentric with it (titlebar.css).
+export const winRadius = (w: { __SMITHY_SHELL__?: { radius?: unknown } }): number => {
+  const r = w.__SMITHY_SHELL__?.radius;
+  return typeof r === "number" && r > 0 && r <= 64 ? r : 0;
+};
+
 // initApp starts the app build: the shell's __SMITHY_TARGET__ and transport, else #server= or the
 // kept target.
 export function initApp(): void {
@@ -91,6 +98,8 @@ export function initApp(): void {
   const bar = shell && shellTitlebar(window as { __SMITHY_SHELL__?: { titlebar?: string } });
   if (bar) {
     document.documentElement.dataset.titlebar = bar;
+    const r = winRadius(window as { __SMITHY_SHELL__?: { radius?: unknown } });
+    if (r) document.documentElement.style.setProperty("--win-r", r + "px");
     // Full screen hides the window buttons: the window then fills the screen.
     const fs = () => document.documentElement.toggleAttribute("data-fullscreen", window.innerHeight >= screen.height && window.innerWidth >= screen.width);
     fs();

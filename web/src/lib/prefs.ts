@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 
-// Per-browser layout choices (side panel, sidebar mode) in localStorage; a private window or
+// Per-browser layout choices (sidebar and side panel, open or hidden) in localStorage; a private window or
 // blocked storage just gets the default.
 type S = Pick<Storage, "getItem" | "setItem">;
 const ls = (): S | undefined => (typeof localStorage === "undefined" ? undefined : localStorage);
@@ -21,9 +21,6 @@ export function setPref(k: string, v: string, s: S | undefined = ls()): void {
   }
   if (typeof dispatchEvent === "function") dispatchEvent(new CustomEvent("smithy-pref", { detail: k }));
 }
-
-export type SidebarMode = "compact" | "full";
-export const sidebarMode = (v: string | null): SidebarMode => (v === "full" ? "full" : "compact");
 
 // usePref follows a pref, also when another part of the page (Settings) changes it.
 export function usePref(k: string, fallback: string): string {

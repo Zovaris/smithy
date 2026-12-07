@@ -12,11 +12,16 @@
   --g-wait: var(--t-wait-text);
   --g-fail: var(--t-fail-text);
   --g-ink: var(--t-ember-ink);
+  /* A current row is a thinner fill on glass: over a white desktop the bench is already lighter,
+     and the waiting count on it must keep 4.5:1. */
+  --t-sel: color-mix(in srgb, var(--t-text) 8%, transparent);
 }
 :root[data-glass] body { background: transparent; }
-:root[data-glass] :is(.top, .main, .tabbar) { background: var(--t-bg); }
-:root[data-glass] :is(.side, .app > .rail) {
-  background: var(--t-bench);
+:root[data-glass] .tabbar { background: var(--t-bg); }
+/* The bench is the app's own background (app.css reads --t-bench): the sidebar, the side panel,
+   the status bar and the 6px around the sheet are one sheet of glass, tinted once. The sheet
+   (.main) keeps its solid --t-bg. */
+:root[data-glass] .app > :is(.side, .rail, .statusbar):not(.sheet) {
   /* Text on glass is one step stronger, so the tint can stay thin: secondary text leans 55% toward
      the ink, state words 40%; nothing weaker than --t-text-2 is drawn on it. */
   --t-text-2: color-mix(in srgb, var(--g-t2) 45%, var(--t-text));

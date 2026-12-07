@@ -7,7 +7,7 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 describe("changes chip", () => {
   it("opens only the Changes in a side drawer on wider windows; the whole-panel sheet is the phone's", () => {
     const main = read("./main.tsx");
-    expect(main).toMatch(/className=\{"delta " \+ cls\} onClick=\{\(\) => setSheet\("rail chg"\)\}/);
+    expect(main).toMatch(/className="delta rail-btn" onClick=\{\(\) => setSheet\("rail chg"\)\}/);
     const css = read("./components/rail.css");
     expect(css).toMatch(/@media \(min-width: 760px\) \{\s*\.rail\.sheet\.chg \{[^}]*left: auto/);
     expect(css).toContain('.rail.sheet.chg > :not([aria-label="Changes"]) { display: none; }');

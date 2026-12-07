@@ -26,5 +26,4 @@
 .svc-ck { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; visibility: hidden; }
 .svc-row[aria-checked="true"] .svc-ck { visibility: visible; }
 .svc-hr { margin: 4px 0; border: 0; border-top: 1px solid var(--t-line); }
-@container bar (max-width: 640px) { .meta-bar .svc-btn { padding: 0 9px; font-size: 0; gap: 0; } }
 .tend-btn { gap: 4px; padding: 0 8px; }

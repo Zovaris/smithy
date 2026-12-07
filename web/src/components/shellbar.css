@@ -1,0 +1,29 @@
+/* The status bar's parts (its row is in app.css). One line of 12px text on the bench: state on the
+   left, the view's keys in the middle, limits and spend on the right. */
+.statusbar > * { flex: none; }
+.statusbar :is(.g, .st, .svc-btn) { display: inline-flex; align-items: center; gap: 6px; color: var(--t-text-2); text-decoration: none; }
+.statusbar a.st:hover { color: var(--t-text); }
+.statusbar .st { font-weight: 400; }
+.statusbar .st.q::before, .statusbar .st.done::before { background: var(--t-ok); }
+.statusbar .st.need::before { background: var(--t-wait); }
+.statusbar .st.run::before { content: ""; width: 7px; height: 7px; background: var(--t-ember); animation: mark-blink 1.2s steps(2) infinite; }
+@keyframes mark-blink { 50% { opacity: .45; } }
+.statusbar span.st.need { color: var(--t-wait-text); }
+/* The mode is the bar's one control: 32px tall like every control, its 3px above and below the
+   26px line taken from outside it. */
+.statusbar .svc-pop { margin: -3px -10px; }
+.statusbar .svc-pop .sph-popover__trigger { height: var(--control-h); }
+.statusbar .svc-btn { font-size: 12px; }
+.statusbar .svc-dot { display: none; }
+.statusbar .keys { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; gap: 14px; overflow: hidden; }
+.statusbar b { font-weight: 400; color: var(--t-text); }
+.statusbar .keys b { margin-right: 5px; }
+.statusbar .g b { font-family: var(--sph-font-mono); }
+.statusbar .over b { color: var(--t-fail-text); }
+/* Dot meter: a row of --n square dots, the first --v filled. */
+.dotm { display: inline-block; flex: none; position: relative; width: calc(var(--n) * 5px - 2px); height: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--t-text) 16%, transparent) 3px, transparent 3px) 0 0 / 5px 3px; }
+.dotm::after { content: ""; position: absolute; inset: 0; width: calc(var(--v) * 5px); background: linear-gradient(90deg, var(--mc, var(--t-text)) 3px, transparent 3px) 0 0 / 5px 3px; }
+.dotm.hot { --mc: var(--t-ember); } .dotm.wait { --mc: var(--t-wait); } .dotm.fail { --mc: var(--t-fail); }
+@media (max-width: 1099px) { .statusbar .keys span:not(:last-child) { display: none; } }
+/* A limit an account of the agent hit, until it lifts. */
+.statusbar .lim { color: var(--t-wait-text); }

@@ -1,9 +1,21 @@
-/* A list page's head: the title and its 32px controls share one row; the line under it spans. */
-.page-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; }
-.page .page-head h2 { flex: 1 1 auto; min-width: 0; font-size: 22px; font-weight: 600; line-height: var(--control-h); }
-.page-head .ph-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.page .page-head > p { flex: 1 0 100%; margin-top: 0; }
-.page-head .ph-range { font-size: 12px; color: var(--t-text-3); }
+/* A page's part of the sheet head (drawn into .head-slot): tabs, one quiet line, then its 32px
+   controls. Under 760px the slot is a second row of the head. */
+.ph-tabs { display: flex; align-items: center; align-self: stretch; gap: 2px; flex: 0 1 auto; min-width: 0; margin-left: 4px; overflow-x: auto; scrollbar-width: none; }
+.ph-tabs [role="tab"] { position: relative; flex: none; height: var(--control-h); padding: 0 10px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); white-space: nowrap; }
+.ph-tabs [role="tab"]:hover, .ph-tabs [aria-selected="true"] { color: var(--t-text); }
+/* The current tab: a 2px ink line on the head's own hairline. */
+.ph-tabs [aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -5.5px; height: 2px; background: var(--t-text); }
+.ph-sub { flex: 0 1000 auto; min-width: 0; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--t-text-2); }
+.head-slot .ph-r { display: flex; align-items: center; gap: 8px; flex: none; }
+.ph-range { font-size: 12px; color: var(--t-text-2); white-space: nowrap; }
 .ph-reload.busy svg { animation: ph-spin .8s linear infinite; }
 @keyframes ph-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ph-reload.busy svg { animation-duration: 2.4s; } }
+@container bar (max-width: 1000px) { .ph-sub, .ph-range { display: none; } }
+@media (max-width: 759px) {
+  .head:has(.head-slot:not(:empty)) { flex-wrap: wrap; height: auto; }
+  .head:has(.head-slot:not(:empty)) > :not(.head-slot) { margin-block: 6px; }
+  .head-slot:not(:empty) { order: 9; flex: 1 0 100%; height: var(--head-h); padding: 0 8px; border-top: 1px solid var(--t-line); }
+  .head-slot .ph-tabs { margin-left: -8px; }
+}
+.tab-panel { min-width: 0; }

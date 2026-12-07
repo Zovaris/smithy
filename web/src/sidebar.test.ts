@@ -5,24 +5,33 @@ const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8
 const main = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
 const list = readFileSync(new URL("./components/sidesessions.tsx", import.meta.url), "utf8");
 const app = readFileSync(new URL("./app.css", import.meta.url), "utf8") + readFileSync(new URL("./components/sidesessions.css", import.meta.url), "utf8");
+const settings = readFileSync(new URL("./screens/settings.css", import.meta.url), "utf8");
+const bar = readFileSync(new URL("./components/shellbar.tsx", import.meta.url), "utf8");
 const rule = (sel: string) => app.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
 
 describe("sidebar layout", () => {
-  it("full: few rows, the server with Search and a floating Pages menu, New session, waiting decisions, then the list", () => {
-    const full = main.slice(main.indexOf("const full ="));
-    expect(full).toMatch(/^const full = <>\{top\}\{newBtn\}\{waiting\}\{list\}\{foot\}<\/>;/);
-    const top = main.slice(main.indexOf('<div class="side-top">'), main.indexOf("const waiting"));
-    expect(top).toContain('aria-keyshortcuts="Meta+K"');
-    expect(top).toContain('items={NAV.filter((i) => i.id !== "settings")} pending={pending} icon');
-    expect(main).toContain("const waiting = pending > 0 &&");
-    expect(main.slice(main.indexOf("const foot ="))).toMatch(/^const foot = \(\s*<div class="foot">\s*\{!compact && proj\}/);
+  const side = main.slice(main.indexOf("function Sidebar("), main.indexOf("function App()"));
+  it("is one 248px column: the strip with Search and the toggle, the server, New session, the pages, the sessions, Settings", () => {
+    expect(rule(":root")).toContain("--side-w: 248px");
+    const order = ['class="side-top"', 'aria-keyshortcuts={MAC ? "Meta+K" : "Control+K"}', 'aria-keyshortcuts="Alt+["', 'class="srv-sw"', 'class="newbtn"', '<nav class="nav" aria-label="Pages">', '<div class="side-list">', '<nav class="nav side-foot" aria-label="Settings">{row("settings")}</nav>'];
+    const at = order.map((x) => side.indexOf(x));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
-  it("compact: a 72px rail whose links show their labels, Work then More, beside the session list", () => {
-    expect(app).toMatch(/\.side\.compact \{[^}]*grid-template-columns: 72px/);
-    expect(app).not.toMatch(/\.compact \.nav \.nl \{[^}]*clip-path/);
-    expect(readFileSync(new URL("./components/navlink.tsx", import.meta.url), "utf8")).toContain('<span class="nl">{i.label}</span>');
-    expect(main).toContain('{GROUPS[0].items.map((i) => <NavLink i={i} v={v} pending={pending} />)}');
-    expect(main).toContain('<MoreMenu v={v} onPalette={onPalette} />');
+  it("lists the pages as rows with their counts and keys: Decisions, Sessions, Board, Plans, Projects, Stats, then More", () => {
+    expect(side).toMatch(/\{row\("decisions"\)\}\{row\("sessions"\)\}\{row\("board"\)\}\{row\("plans"\)\}\s*<a href="#\/projects"[^\n]*\n\s*\{row\("stats"\)\}\s*<Suspense fallback=\{<span class="more-btn" \/>\}><MoreMenu v=\{v\} onPalette=\{onPalette\} \/>/);
+    const link = readFileSync(new URL("./components/navlink.tsx", import.meta.url), "utf8");
+    expect(link).toContain('<span class="nl">{i.label}</span>');
+    expect(link).toContain('<span class={"n" + (wait ? " wait" : "")}>');
+    expect(link).toContain('aria-keyshortcuts={"Alt+Shift+" + i.key}');
+    expect(link).toContain('<span class="k" aria-hidden="true">{keys("alt+shift+" + i.key)}</span>');
+    expect(app).toContain(".nav a:is(:hover, :focus-visible) .k { opacity: 1; }");
+  });
+  it("has no compact icon rail and no layout choice", () => {
+    for (const gone of ["compact", "sidebarMode", "mark-top", "side-main", "SlideNav"]) expect(main).not.toContain(gone);
+    expect(app).not.toContain(".compact");
+    expect(readFileSync(new URL("./screens/settingsparts.tsx", import.meta.url), "utf8")).not.toContain("set-sidebar");
+    expect(readFileSync(new URL("./components/palette.tsx", import.meta.url), "utf8")).not.toContain("Sidebar: ");
   });
   it("phone: a bottom tab bar with labels, hidden from 760px, where the sidebar stays", () => {
     expect(readFileSync(new URL("./components/tabbar.tsx", import.meta.url), "utf8")).toContain('<nav class="tabbar" aria-label="Pages">');
@@ -33,6 +42,19 @@ describe("sidebar layout", () => {
 });
 
 describe("header", () => {
+  it("is one 44px sheet head: the view's name once, a slot for the page's tabs and controls, then the actions", () => {
+    expect(rule(":root")).toContain("--head-h: 44px");
+    expect(main.match(/<h1 /g)?.length).toBe(1);
+    const head = main.slice(main.indexOf('<header class="head" data-tauri-drag-region>'), main.indexOf("</header>"));
+    expect(head.indexOf("<h1 data-tauri-drag-region>{title}</h1>")).toBeLessThan(head.indexOf('<div class="head-slot" id="head-slot"'));
+    expect(head.indexOf('id="head-slot"')).toBeLessThan(head.indexOf("<Inbox />"));
+    expect(main).not.toContain("meta-bar");
+    expect(main).not.toContain('class="top"');
+    const ph = readFileSync(new URL("./components/pagehead.tsx", import.meta.url), "utf8");
+    expect(ph).toContain('document.getElementById("head-slot")');
+    expect(ph).not.toContain("<h2>{title}</h2>");
+    expect(ph).toContain('role="tablist"');
+  });
   it("leaves the build out of the page header: it lives in Settings", () => {
     expect(main).not.toContain("brandline");
     expect(main).not.toContain("headerLine");
@@ -64,13 +86,14 @@ describe("header", () => {
 });
 
 describe("view transitions", () => {
-  it("leave the sidebar out; its one pill slides, never under reduced motion", () => {
+  it("leave the sidebar out; a page switch moves nothing in it, and the settings pill never slides under reduced motion", () => {
     expect(app).not.toContain("side-active");
     expect(rule(".side")).toContain("view-transition-name: none");
     expect(rule(".nav a")).not.toContain("transition");
     expect(app).not.toMatch(/\.nav a\[aria-current="page"\] \{[^}]*(box-shadow|ember)/);
-    expect(app).toMatch(/\.slide\[data-moved\] > \.glide \{ transition: transform \.2s/);
-    expect(app).toMatch(/prefers-reduced-motion: reduce\) \{ \.slide\[data-moved\] > \.glide \{ transition: none; \} \}/);
+    expect(app).not.toContain(".glide");
+    expect(settings).toMatch(/\.slide\[data-moved\] > \.glide \{ transition: transform \.2s/);
+    expect(settings).toMatch(/prefers-reduced-motion: reduce\) \{ \.slide\[data-moved\] > \.glide \{ transition: none; \} \}/);
     expect(app).toMatch(/::view-transition-old\(root\), ::view-transition-new\(root\)[^{]*\{ animation: none; \}/);
   });
   it("move only the main column: the old page goes at once, the new one fades in fast, no travel", () => {
@@ -110,47 +133,71 @@ describe("archive button", () => {
 });
 
 describe("session list", () => {
-  it("loads after the first paint, with a filter once there are a few sessions", () => {
+  it("loads after the first paint; its heading holds the count and a filter that opens on demand", () => {
     expect(main).toContain('lazy(() => import("./components/sidesessions"))');
-    expect(list).toMatch(/all\.length > 5 \|\| q\) && \(\s*<input class="sfind" type="search" aria-label="Filter sessions"/);
+    expect(list).toContain('{arch ? "Archived" : "Sessions"}<span class="mono">{shown.length}</span>');
+    expect(list).toContain('label="Filter sessions" aria-pressed={find || !!q}');
+    expect(list).toMatch(/\(find \|\| q\) && \(\s*<input class="sfind" type="search" aria-label="Filter sessions"/);
   });
-  it("folds Working above Idle, the idle ones under their project, one line each with the age, and names the status mark", () => {
-    expect(list).toContain("projectGroups(idle)");
-    expect(list.indexOf("WORKING, n: busy.length")).toBeLessThan(list.indexOf("IDLE, n: idle.length"));
+  it("groups by project, running ones first, one line each with a square mark and the age, and names the mark", () => {
+    expect(list).toContain("projectGroups(shown)");
+    expect(list).not.toContain("@Working");
     expect(list).toContain('aria-expanded={open}');
     expect(list).toContain('<span class="age"');
     expect(readFileSync(new URL("./components/ui.tsx", import.meta.url), "utf8")).toContain('title={w}');
+    expect(rule(".st::before")).toMatch(/width: 7px; height: 7px;[^}]*border-radius: 1px/);
+    expect(app).toMatch(/\.side \.st\.run::before \{[^}]*animation: mark-blink 1\.2s steps\(2\) infinite/);
   });
 });
 
 describe("panel toggles", () => {
-  it("sit as a mirrored pair at the outer ends of the header", () => {
-    const bar = main.slice(main.indexOf('<div class="meta-bar" data-tauri-drag-region>'), main.indexOf("{center}"));
-    expect(bar.indexOf("side-toggle")).toBeGreaterThan(-1);
-    expect(bar.indexOf("side-toggle")).toBeLessThan(bar.indexOf("<h1 data-tauri-drag-region>"));
-    expect(bar.lastIndexOf("rail-toggle")).toBeGreaterThan(bar.indexOf("<Inbox"));
-    expect(bar).not.toContain("clock");
+  it("the sidebar's sits in the sidebar while it is open and leads the sheet head while hidden; the side panel's ends the head", () => {
+    const side = main.slice(main.indexOf("function Sidebar("), main.indexOf("function App()"));
+    expect(side).toContain('className="side-toggle" label="Hide sidebar"');
+    const head = main.slice(main.indexOf('<header class="head" data-tauri-drag-region>'), main.indexOf("</header>"));
+    expect(head).toContain('{collapsed && <IconButton size="sm" className="side-toggle" label="Show sidebar"');
+    expect(head.indexOf("side-toggle")).toBeLessThan(head.indexOf("<h1 data-tauri-drag-region>"));
+    expect(head.lastIndexOf("rail-toggle")).toBeGreaterThan(head.indexOf("<Inbox"));
+    expect(head).not.toContain("clock");
     expect(main).toContain('aria-keyshortcuts="Alt+["');
     expect(main).toContain('aria-keyshortcuts="Alt+]"');
-    expect(rule(".meta-bar .rail-toggle svg")).toContain("scaleX(-1)");
-    expect(rule(".meta-bar .rail-toggle")).not.toContain("transform");
+    expect(rule(".head .rail-toggle svg")).toContain("scaleX(-1)");
+    expect(rule(".head .rail-toggle")).not.toContain("transform");
   });
-  it("are 32px icon buttons like their neighbours: open is a slightly stronger icon, never a fill", () => {
-    const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const at = (sel: string) => new RegExp(`(?:^|\\n)${esc(sel)} \\{([^}]*)\\}`).exec(app)?.[1] ?? "";
-    const both = at(".meta-bar :is(.side-toggle, .rail-toggle)");
-    expect(both).toContain("width: var(--control-h)");
-    expect(both).toContain("height: var(--control-h)");
-    expect(both).toContain("color: var(--t-text-3)");
-    expect(both).not.toContain("background");
-    const on = at('.meta-bar [aria-pressed="true"]:is(.side-toggle, .rail-toggle)');
-    expect(on).toContain("color: var(--t-text-2)");
-    expect(on).not.toContain("background");
+  it("are plain icon buttons like their neighbours: never a fill", () => {
+    expect(app).toContain(":is(.head, .side) :is(.side-toggle, .rail-toggle) { color: var(--t-text-2); }");
   });
-  it("keep the layout choice out of the sidebar footer", () => {
-    const foot = main.slice(main.indexOf("const foot ="), main.indexOf("const head ="));
-    expect(foot).not.toContain("sidebar");
-    expect(main).not.toContain("Collapse sidebar");
+});
+
+describe("the sheet", () => {
+  it("is the one solid surface, 6px from the window edge, its corner concentric with the window's", () => {
+    expect(rule(":root")).toContain("--sheet-gap: 6px");
+    expect(rule(":root")).toContain("--sheet-r: var(--radius-lg)");
+    expect(app).toMatch(/\.main \{ grid-area: 1 \/ 2; margin: var\(--sheet-gap\) var\(--sheet-gap\) 0 0; border: 1px solid var\(--t-line-strong\); border-radius: var\(--sheet-r\);/);
+    const tb = readFileSync(new URL("./lib/titlebar.css", import.meta.url), "utf8");
+    expect(tb).toContain("--sheet-r: max(var(--radius-sm), calc(var(--win-r, 16px) - var(--sheet-gap)))");
+    expect(readFileSync(new URL("./lib/target.ts", import.meta.url), "utf8")).toContain('style.setProperty("--win-r", r + "px")');
+  });
+  it("sits on the bench: the app's own background, the glass tint when the shell has one", () => {
+    expect(app).toMatch(/\.app \{ grid-template-columns: var\(--side-w\) minmax\(0, 1fr\); grid-template-rows: minmax\(0, 1fr\) var\(--bar-h\); background: var\(--t-bench, var\(--t-side\)\);/);
+  });
+});
+
+describe("status bar", () => {
+  it("is one 26px line under the window: state, the view's keys, limits and spend", () => {
+    expect(rule(":root")).toContain("--bar-h: 26px");
+    expect(main).toContain('lazy(() => import("./components/shellbar"))');
+    const order = ['role="status"', "<ServiceSwitches />", "{working} working", "{waiting} need you", "barKeys(view)", 'class="g who"', "limited until", "a?.windows.map(", "today</span>"];
+    const at = order.map((x) => bar.indexOf(x));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+  it("shows a limit only from a report and the spend only from the daemon's budget", () => {
+    expect(bar).toContain('getJSON<{ agents: AgentLimits[] }>("/v1/usage/limits")');
+    expect(bar).toContain("barAgent(lim, agent, now)");
+    expect(bar).toContain("No limit data: ${a.agent} has not reported a plan limit to smithy.");
+    expect(bar).toContain("loadBudget()");
+    expect(bar).toMatch(/\{b && <span/);
   });
 });
 

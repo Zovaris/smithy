@@ -1,31 +1,38 @@
-/* The sidebar's session rows, loaded with the list (moved out of app.css for the first-load budget). */
+/* The sidebar's session list, loaded with it (kept out of app.css for the first-load budget): the
+   heading with its count and filter, folding project headings, and one-line rows (square status
+   mark, title, age). */
+.grp h4 .sph-button.lnk { padding: 0 6px; font-size: 12px; }
+.grp h4 .sfilt { margin-right: -8px; color: var(--t-text-2); }
+.grp h4 .sfilt svg.i { width: 14px; height: 14px; }
+.sfind { width: 100%; height: var(--control-h); margin: 0 0 4px; padding: 0 10px; border: 1px solid var(--t-line-strong); background: var(--t-card); color: inherit; font: inherit; border-radius: var(--radius); }
 .sessrow { position: relative; }
+.sess { display: flex; align-items: center; gap: 10px; height: var(--control-h); margin-top: 1px; padding: 0 8px 0 13px; border-radius: var(--radius); text-decoration: none; }
+.sess:hover { background: var(--t-hover); }
+.sess[aria-current="page"] { background: var(--t-sel); font-weight: 500; }
+.sess .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sess .fk { display: inline-grid; flex: none; margin-right: -4px; color: var(--t-text-2); }
+.sess .fk svg.i { width: 12px; height: 12px; }
+.sess .age { flex: none; font-size: 12px; font-weight: 400; color: var(--t-text-2); }
+/* The mark alone: its word is the row's title attribute. Working is the ember square, blinking in
+   two steps like a dither frame; idle is an outline. */
+.side .st { font-size: 0; gap: 0; }
+.side .st.run::before { content: ""; width: 7px; height: 7px; background: var(--t-ember); animation: mark-blink 1.2s steps(2) infinite; }
+.side .st.need::before { background: var(--t-wait); }
+.side .st.done::before { background: var(--t-ok); }
+.side .st.fail::before { background: var(--t-fail); }
+.side .st.idle::before { background: none; box-shadow: inset 0 0 0 1.5px var(--t-text-3); }
+@keyframes mark-blink { 50% { opacity: .45; } }
 /* Archive: a 32px icon button at the row's right edge, shown on hover or keyboard focus. It never
-   covers text: the row gives it room (title and project · age truncate) while it shows; both lines
-   stay. Always shown on touch, where the room is always kept. */
+   covers text: the row gives it room (the title truncates) while it shows. Always shown on touch,
+   where the room is always kept. */
 /* Overrides of Sephiro classes carry an extra class: a lazy screen loads the same Sephiro CSS again, later. */
-.sessrow .arch { position: absolute; right: 4px; top: 50%; translate: 0 -50%; color: var(--t-text-3); opacity: 0; transition: opacity var(--sph-motion-fast) var(--sph-ease-standard); }
+.sessrow .arch { position: absolute; right: 0; top: 50%; translate: 0 -50%; color: var(--t-text-2); opacity: 0; transition: opacity var(--sph-motion-fast) var(--sph-ease-standard); }
 .sessrow .arch:hover { background: var(--t-raised); color: var(--t-text); }
 .sessrow:hover .arch, .sessrow:focus-within .arch { opacity: 1; }
 .sessrow:hover .sess, .sessrow:focus-within .sess { padding-right: 40px; }
-@media (hover: none) { .sessrow .arch { opacity: 1; } .sessrow .sess { padding-right: 40px; } }
-/* One-line rows (status mark, title, age) under folding project headings: server > project > session. */
-.sessrow .sess { flex-direction: row; align-items: center; gap: 8px; height: 32px; padding: 0 12px; margin: 1px 0; color: var(--t-text-2); box-shadow: none; }
-.sessrow .sess[aria-current="page"] { background: var(--t-raised); color: var(--t-text); box-shadow: none; }
-.sessrow .sess .st { font-size: 0; gap: 0; width: 12px; justify-content: center; flex: none; }
-.sessrow .sess .st.run::before { font-size: 12px; }
-.sessrow .sess .t { flex: 1; min-width: 0; font-weight: 400; }
-.sessrow .sess .fk { display: inline-grid; flex: none; margin-right: -4px; color: var(--t-text-3); }
-.sessrow .sess .fk svg.i { width: 12px; height: 12px; }
-.sessrow .sess[aria-current="page"] .t { font-weight: 500; }
-.sessrow .age { flex: none; font-size: 11px; color: var(--t-text-3); }
-.proj { display: flex; align-items: center; gap: 6px; width: 100%; height: var(--control-h); margin-top: 8px; padding: 0 12px; border-radius: var(--radius); font-size: 12px; font-weight: 500; color: var(--t-text-2); text-align: left; }
-.proj:hover { background: var(--t-raised); color: var(--t-text); }
-.proj svg.i { color: var(--t-text-3); transition: rotate var(--sph-motion-fast) var(--sph-ease-standard); }
+@media (hover: none) { .sessrow .arch { opacity: 1; } .sessrow .sess { padding-right: 40px; } .sess:hover { background: none; } }
+.proj { display: flex; align-items: center; gap: 6px; width: 100%; height: var(--control-h); margin-top: 2px; padding: 0 8px; border-radius: var(--radius); font-size: 12px; color: var(--t-text-2); text-align: left; }
+.proj:hover { background: var(--t-hover); color: var(--t-text); }
+.proj svg.i { transition: rotate var(--sph-motion-fast) var(--sph-ease-standard); }
 .proj[aria-expanded="true"] svg.i { rotate: 90deg; }
 .proj .pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.proj .live { width: 6px; height: 6px; border-radius: var(--radius); background: var(--t-wait); }
-.proj .mono { font-size: 11px; color: var(--t-text-3); }
-/* Working and Idle: the status folds above the projects, a quieter heading with its chevron after it. */
-.proj.sgrp { margin-top: 12px; font-size: 11px; color: var(--t-text-3); }
-.proj.sgrp .pn { flex: none; }
