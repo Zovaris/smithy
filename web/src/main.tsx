@@ -175,7 +175,7 @@ function App() {
   const [pal, setPal] = useState(false);
   const [accent, setAccent] = useState<ThemeName>("steel");
   const [palUsed, setPalUsed] = useState(false);
-  const [sheet, setSheet] = useState<"" | "side" | "rail" | "more">("");
+  const [sheet, setSheet] = useState<"" | "side" | "rail" | "more" | "rail chg">("");
   if (v.name !== "setup") (window as { smithyBack?: string }).smithyBack = location.hash;
   const [collapsed, setCollapsed] = useState(() => pref("side", "open") === "closed");
   const toggleSide = () => setCollapsed((c) => (setPref("side", c ? "open" : "closed"), !c));
@@ -282,7 +282,7 @@ function App() {
   );
   const delta = (cls: string) =>
     s && (
-      <Button variant="secondary" size="sm" className={"delta " + cls} onClick={() => setSheet("rail")} aria-label={`Changes: ${t.add} added, ${t.del} removed`}>
+      <Button variant="secondary" size="sm" className={"delta " + cls} onClick={() => setSheet("rail chg")} aria-label={`Changes: ${t.add} added, ${t.del} removed`}>
         <span class="t3">changes</span><span class="plus">+{t.add}</span><span class="minus">−{t.del}</span>
       </Button>
     );
@@ -374,11 +374,11 @@ function App() {
       </main>
       {v.name !== "session" && <Suspense fallback={null}><Tabs v={v} pending={pend.length} onSessions={() => setSheet("side")} onMore={() => setSheet("more")} /></Suspense>}
       {sheet === "more" && <Suspense fallback={null}><More v={v} pending={pend.length} onClose={() => setSheet("")} /></Suspense>}
-      {rail && sheet !== "rail" && <aside class="rail" aria-label="Changes and decisions">{railBody}</aside>}
-      {sheet === "rail" && (
+      {rail && sheet[0] != "r" && <aside class="rail" aria-label="Changes and decisions">{railBody}</aside>}
+      {sheet[0] == "r" && (
         <>
           <div class="scrim" onClick={() => setSheet("")} />
-          <aside class="rail sheet" aria-label="Changes and decisions"><div class="grab" />{railBody}</aside>
+          <aside class={"sheet " + sheet} aria-label="Changes and decisions"><div class="grab" />{railBody}</aside>
         </>
       )}
       {ctxOpen && s && (
