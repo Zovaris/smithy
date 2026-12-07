@@ -84,3 +84,10 @@ export function perDay(ss: Sess[], dir: string, now: number, days = 14): number[
 export function spent(ss: Sess[], dir: string, now: number, days = 7): number {
   return ss.filter((s) => inDir(s, dir) && now - Date.parse(s.updated) < days * 86400000).reduce((a, s) => a + (s.usage?.cost_usd ?? 0), 0);
 }
+
+// branchOf is the branch a project's newest session last reported for its folder (session_changes),
+// "" when none did.
+export function branchOf(ss: Sess[], changes: Record<string, { branch?: string }> | undefined, dir: string): string {
+  const s = ss.filter((x) => x.dir === dir && changes?.[x.id]?.branch).sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated))[0];
+  return s ? changes![s.id].branch ?? "" : "";
+}

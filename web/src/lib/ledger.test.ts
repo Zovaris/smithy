@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byState, filled, launches, markOf, perDay, sentence, share, spent } from "./ledger";
+import { branchOf, byState, filled, launches, markOf, perDay, sentence, share, spent } from "./ledger";
 import type { Sess } from "./store";
 
 const sess = (id: string, dir: string, status: Sess["status"], created: string, cost = 0): Sess =>
@@ -44,5 +44,12 @@ describe("ledger numbers", () => {
     expect(p.length).toBe(14);
     expect([p[13], p[12], p[7]]).toEqual([1, 1, 1]);
     expect(spent(ss, "/r", now)).toBe(3.5);
+  });
+  it("names the branch the project's newest session reported for the project folder itself", () => {
+    const a = { ...sess("a", "/r", "done", "2026-12-01T09:00:00Z"), updated: "2026-12-01T09:00:00Z" };
+    const b = { ...sess("b", "/r", "done", "2026-12-02T09:00:00Z"), updated: "2026-12-02T09:00:00Z" };
+    const c = { ...sess("c", "/r/sub", "done", "2026-12-03T09:00:00Z"), updated: "2026-12-03T09:00:00Z" };
+    expect(branchOf([a, b, c], { a: { branch: "main" }, b: { branch: "feat/x" }, c: { branch: "other" } }, "/r")).toBe("feat/x");
+    expect(branchOf([a], {}, "/r")).toBe("");
   });
 });

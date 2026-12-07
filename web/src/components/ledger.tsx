@@ -25,3 +25,14 @@ export function Dots({ values, rows = 9, label, hot = [], bad = [], fill = false
   }
   return <svg class={"dots" + (fill ? " fill" : "")} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>{cells}</svg>;
 }
+
+// Spark is a small dot strip: one column per day, up to three squares tall (two units a square),
+// the last days in ember when they ran hot.
+export function Spark({ values, label }: { values: number[]; label: string }) {
+  const cells = [];
+  for (let x = 0; x < values.length; x++) {
+    const v = Math.ceil(values[x] / 2);
+    for (let y = 0; y < 3; y++) cells.push(<rect x={x * 6} y={14 - y * 6} width="4" height="4" rx=".5" class={v > y ? (x > values.length - 3 && values[x] > 4 ? "hot" : "ink") : "bg"} />);
+  }
+  return <svg class="dots spark" width={values.length * 6 - 2} height="18" viewBox={`0 0 ${values.length * 6 - 2} 18`} role="img" aria-label={label}>{cells}</svg>;
+}
