@@ -51,11 +51,14 @@ describe("dots", () => {
 describe("barKeys", () => {
   it("names the keys of the view, the palette always last", () => {
     for (const v of ["session", "new", "sessions", "stats", "setup"]) {
-      const ks = barKeys(v);
+      const ks = barKeys(v, true);
       expect(ks[ks.length - 1]).toEqual(["⌘K", "commands"]);
+      expect(barKeys(v, false).pop()).toEqual(["Ctrl+K", "commands"]);
       expect(ks.length).toBeGreaterThan(1);
       expect(ks.length).toBeLessThanOrEqual(5);
     }
+    expect(barKeys("session", false).map((k) => k[0])).toEqual(["↵", "/", "Alt+]", "Alt+[", "Ctrl+K"]);
+    expect(barKeys("stats", true).map((k) => k[0])).toEqual(["⌥N", "⌥[", "⌥⇧1–0", "⌘K"]);
     expect(barKeys("session").map((k) => k[1])).toContain("side panel");
     expect(barKeys("stats").map((k) => k[1])).not.toContain("side panel");
   });

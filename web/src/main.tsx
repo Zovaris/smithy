@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { Button } from "@zovaris/sephiro/button";
 import { IconButton } from "@zovaris/sephiro/icon-button";
 import { Kbd } from "@zovaris/sephiro/kbd";
+import { MAC, keys } from "./lib/keys";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/icon-button.css";
 import "@zovaris/sephiro/css/kbd.css";
@@ -119,12 +120,12 @@ function Sidebar({ ss, v, cur, pending, sheet, onClose, onPalette, onToggle }: {
     <aside class={"side" + (sheet ? " sheet" : "")} data-tauri-drag-region aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
       <div class="grab" />
       <div class="side-top" data-tauri-drag-region>
-        <IconButton size="sm" label="Search ⌘K" aria-keyshortcuts="Meta+K" onClick={onPalette} icon={<I n="search" />} />
+        <IconButton size="sm" label={"Search " + keys("mod+K")} aria-keyshortcuts={MAC ? "Meta+K" : "Control+K"} onClick={onPalette} icon={<I n="search" />} />
         {sheet ? <IconButton size="sm" label="Close sessions" onClick={onClose} icon={<I n="x" />} />
-          : <IconButton size="sm" className="side-toggle" label="Hide sidebar" title="Hide sidebar (⌥[)" aria-pressed="true" aria-keyshortcuts="Alt+[" onClick={onToggle} icon={<I n="panel" />} />}
+          : <IconButton size="sm" className="side-toggle" label="Hide sidebar" title={"Hide sidebar (" + keys("alt+[") + ")"} aria-pressed="true" aria-keyshortcuts="Alt+[" onClick={onToggle} icon={<I n="panel" />} />}
       </div>
       <a class="srv-sw" href="#/settings/servers" title="Servers: switch or add one" onPointerEnter={preServers} onFocus={preServers} onClick={openServers}><Mark /><span class="srv-n"><b>{host()}</b> <small>· server</small></span><I n="updown" sm /></a>
-      <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys="⌥N" /></a>
+      <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys={keys("alt+N")} /></a>
       <nav class="nav" aria-label="Pages">
         {row("decisions")}{row("sessions")}{row("board")}{row("plans")}
         <a href="#/projects" onClick={(e) => follow(e, { name: "projects" })} aria-current={v.name === "projects" ? "page" : undefined}><I n="layers" /><span class="nl">Projects</span></a>
@@ -314,7 +315,7 @@ function App() {
       <main class="main" id="main" tabIndex={-1}>
         <header class="head" data-tauri-drag-region>
           <IconButton size="sm" className="menu-btn" label="Sessions" onClick={() => setSheet("side")} icon={<I n="menu" />} />
-          {collapsed && <IconButton size="sm" className="side-toggle" label="Show sidebar" title="Show sidebar (⌥[)" aria-pressed="false" aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />}
+          {collapsed && <IconButton size="sm" className="side-toggle" label="Show sidebar" title={"Show sidebar (" + keys("alt+[") + ")"} aria-pressed="false" aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />}
           <h1 data-tauri-drag-region>{title}</h1>
           {s && <St s={s.status} />}
           {s?.cut_from && <a class="fork-of t3" href={"#/s/" + s.cut_from}>continued from {l.store.sessions[s.cut_from]?.title ?? s.cut_from}</a>}
@@ -329,7 +330,7 @@ function App() {
           )}
           <Suspense fallback={null}><Inbox /></Suspense>
           {rail && (
-            <IconButton size="sm" className="rail-toggle" label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (⌥])"}
+            <IconButton size="sm" className="rail-toggle" label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (" + keys("alt+]") + ")"}
               aria-pressed={railOn} aria-keyshortcuts="Alt+]" onClick={toggleRail} icon={<I n="panel" />} />
           )}
         </header>

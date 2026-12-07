@@ -6,6 +6,7 @@ import { at, useRows } from "../../lib/virtual";
 import type { FileHit } from "../../lib/api.gen";
 import "./explorer.css";
 import { Md } from "../../components/md";
+import { keys } from "../../lib/keys";
 
 // Explorer is /files: the open session's folder, read-only. The tree loads one level per opened
 // folder; each open file is a tab that loads its lines in windows as you scroll, highlighted by
@@ -205,7 +206,7 @@ export default function Explorer({ id, dir, path, line, onClose }: { id: string;
   };
   const t = tabs[cur];
   return (
-    <Dialog open onClose={jump || grep ? back : onClose} title={<span>Files <span class="t3 mono fx-dir" title={dir}>{dir?.split("/").slice(-2).join("/")}</span></span>} className="fx-dialog" keys={[{ key: "⌃P", label: "go to file" }, { key: "⌃⇧F", label: "search" }, { key: "esc", label: "close" }]}>
+    <Dialog open onClose={jump || grep ? back : onClose} title={<span>Files <span class="t3 mono fx-dir" title={dir}>{dir?.split("/").slice(-2).join("/")}</span></span>} className="fx-dialog" keys={[{ key: keys("ctrl+P"), label: "go to file" }, { key: keys("ctrl+shift+F"), label: "search" }, { key: "esc", label: "close" }]}>
       <div class="fx">
         <Tree kids={kids} open={open} sel={t?.path ?? ""} marks={marks} onPick={pick} />
         <section class="fx-pane" aria-label="File" ref={pane} tabIndex={-1}>
@@ -231,7 +232,7 @@ export default function Explorer({ id, dir, path, line, onClose }: { id: string;
               </span>
             </div>
           )}
-          {!t && <p class="t3 fx-pad">Pick a file, press ⌃P to go to one, or ⌃⇧F to search every file. <button type="button" class="fx-btn" onClick={() => setGrep(true)}>Search</button></p>}
+          {!t && <p class="t3 fx-pad">Pick a file, press {keys("ctrl+P")} to go to one, or {keys("ctrl+shift+F")} to search every file. <button type="button" class="fx-btn" onClick={() => setGrep(true)}>Search</button></p>}
           {t && t.showDiff && (
             <div class="fx-scroll mono fx-diff">
               {!t.diff && <p class="t3 fx-pad">Reading the diff…</p>}

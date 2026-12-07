@@ -13,7 +13,7 @@ describe("sidebar layout", () => {
   const side = main.slice(main.indexOf("function Sidebar("), main.indexOf("function App()"));
   it("is one 248px column: the strip with Search and the toggle, the server, New session, the pages, the sessions, Settings", () => {
     expect(rule(":root")).toContain("--side-w: 248px");
-    const order = ['class="side-top"', 'aria-keyshortcuts="Meta+K"', 'aria-keyshortcuts="Alt+["', 'class="srv-sw"', 'class="newbtn"', '<nav class="nav" aria-label="Pages">', '<div class="side-list">', '<nav class="nav side-foot" aria-label="Settings">{row("settings")}</nav>'];
+    const order = ['class="side-top"', 'aria-keyshortcuts={MAC ? "Meta+K" : "Control+K"}', 'aria-keyshortcuts="Alt+["', 'class="srv-sw"', 'class="newbtn"', '<nav class="nav" aria-label="Pages">', '<div class="side-list">', '<nav class="nav side-foot" aria-label="Settings">{row("settings")}</nav>'];
     const at = order.map((x) => side.indexOf(x));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
@@ -24,7 +24,7 @@ describe("sidebar layout", () => {
     expect(link).toContain('<span class="nl">{i.label}</span>');
     expect(link).toContain('<span class={"n" + (wait ? " wait" : "")}>');
     expect(link).toContain('aria-keyshortcuts={"Alt+Shift+" + i.key}');
-    expect(link).toContain('<span class="k" aria-hidden="true">⌥⇧{i.key}</span>');
+    expect(link).toContain('<span class="k" aria-hidden="true">{keys("alt+shift+" + i.key)}</span>');
     expect(app).toContain(".nav a:is(:hover, :focus-visible) .k { opacity: 1; }");
   });
   it("has no compact icon rail and no layout choice", () => {

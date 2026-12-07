@@ -1,3 +1,4 @@
+import { MAC, keys } from "./keys";
 // What the bench says in little room: the status bar's limit windows as a row of dots and the keys
 // of the view in front (components/shellbar.tsx), and a sidebar row's age. Only numbers the daemon
 // reported are shown.
@@ -38,11 +39,13 @@ export function dots(share: number, n: number): number {
 // short is an age in the sidebar's width: "4 min ago" as 4m.
 export const short = (age: string) => age.replace(/ (\w)\w* ago$/, "$1");
 
-const PAGE: [string, string][] = [["⌥N", "new session"], ["⌥[", "sidebar"], ["⌥⇧1–0", "pages"]];
+const PAGE: [string, string][] = [["alt+N", "new session"], ["alt+[", "sidebar"], ["alt+shift+1–0", "pages"]];
 const KEYS: Record<string, [string, string][]> = {
-  session: [["↵", "send"], ["/", "commands"], ["⌥]", "side panel"], ["⌥[", "sidebar"]],
-  new: [["↵", "start"], ["/", "commands"], ["⌥[", "sidebar"]],
+  session: [["↵", "send"], ["/", "commands"], ["alt+]", "side panel"], ["alt+[", "sidebar"]],
+  new: [["↵", "start"], ["/", "commands"], ["alt+[", "sidebar"]],
 };
 
-// barKeys is the keys the bar names for a view: the view's own, then the palette.
-export const barKeys = (view: string): [string, string][] => [...(KEYS[view] ?? PAGE), ["⌘K", "commands"]];
+// barKeys is the keys the bar names for a view: the view's own, then the palette, each written the
+// way the OS writes it (lib/keys.ts).
+export const barKeys = (view: string, mac = MAC): [string, string][] =>
+  [...(KEYS[view] ?? PAGE), ["mod+K", "commands"] as [string, string]].map(([k, l]) => [keys(k, mac), l]);
