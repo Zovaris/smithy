@@ -1,11 +1,12 @@
 // The status bar above a session's composer, as Claude Code's: context fill, prompt cache warmth and the
 // plan's 5-hour and weekly windows with their pace. Each part shows only when the daemon has its number.
 import type { Limits, Window } from "../../lib/store";
+import { rateLabel } from "../../lib/turnmeta";
 
 export type Pace = "ahead" | "on pace" | "under";
 export type Tone = "accent" | "warning" | "danger";
 export type Part = { label: string; text: string; value?: number; tone?: Tone; pace?: Pace; title: string };
-export type Input = { used?: number; window?: number; working: boolean; active?: string; hit?: number; limits?: Limits };
+export type Input = { used?: number; window?: number; working: boolean; active?: string; hit?: number; limits?: Limits; tps?: { rate: number; real: boolean } | null };
 
 // CACHE is the prompt cache's lifetime after the last request (Anthropic's default 5 minutes).
 const CACHE = 300;
@@ -48,6 +49,7 @@ export function parts(i: Input, now = Date.now() / 1000): Part[] {
     const text = i.working ? "warm" : left ? `warm ${left}m` : "cold";
     out.push({ label: "cache", text, title: `prompt cache: ${i.hit}% of the last turn read from it; ${i.working ? "in use" : left ? `about ${left} min before it expires` : "expired, the next turn writes it again"}` });
   }
+  if (i.tps) out.push({ label: "speed", text: rateLabel(i.tps), title: `output speed: ${i.tps.real ? "" : "about "}${Math.round(i.tps.rate)} tokens a second, averaged over this session's turns` });
   out.push(...windowPart("5h", "5-hour limit", i.limits?.five_hour, H5, now), ...windowPart("week", "weekly limit", i.limits?.seven_day, WEEK, now));
   return out;
 }
