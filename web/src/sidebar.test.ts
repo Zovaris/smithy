@@ -18,8 +18,8 @@ describe("sidebar layout", () => {
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
-  it("lists the pages as rows with their counts and keys: Decisions, Sessions, Board, Plans, Projects, Stats, then More", () => {
-    expect(side).toMatch(/\{row\("decisions"\)\}\{row\("sessions"\)\}\{row\("board"\)\}\{row\("plans"\)\}\s*<a href="#\/projects"[^\n]*\n\s*\{row\("stats"\)\}\s*<Suspense fallback=\{<span class="more-btn" \/>\}><MoreMenu v=\{v\} onPalette=\{onPalette\} \/>/);
+  it("lists the pages as rows with their counts and keys: Decisions, Sessions, Stats, Projects, then More", () => {
+    expect(side).toMatch(/\{row\("decisions"\)\}\{row\("sessions"\)\}\{row\("stats"\)\}\s*<a href="#\/projects"[^\n]*\n\s*<Suspense fallback=\{<span class="more-btn" \/>\}><MoreMenu v=\{v\} onPalette=\{onPalette\} \/>/);
     const link = readFileSync(new URL("./components/navlink.tsx", import.meta.url), "utf8");
     expect(link).toContain('<span class="nl">{i.label}</span>');
     expect(link).toContain('<span class={"n" + (wait ? " wait" : "")}>');

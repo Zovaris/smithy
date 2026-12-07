@@ -107,8 +107,8 @@ const openServers = (e: MouseEvent) => {
 };
 
 // The sidebar is the bench's one column (docs/design: Bench and Sheet): the window strip with
-// Search and the sidebar toggle, the server, New session, the pages as rows with their counts and
-// keys, the sessions by project, then Settings.
+// Search and the sidebar toggle, the server, New session, Decisions, Sessions, Stats and Projects
+// as rows with their counts and keys, More for the other pages, the sessions by project, then Settings.
 function Sidebar({ ss, v, cur, pending, sheet, onClose, onPalette, onToggle }: {
   ss: Sess[]; v: View; cur: string; pending: number; sheet: boolean; onClose: () => void; onPalette: () => void; onToggle: () => void;
 }) {
@@ -126,9 +126,8 @@ function Sidebar({ ss, v, cur, pending, sheet, onClose, onPalette, onToggle }: {
       <a class="srv-sw" href="#/settings/servers" title="Servers: switch or add one" onPointerEnter={preServers} onFocus={preServers} onClick={openServers}><Mark /><span class="srv-n"><b>{host()}</b> <small>· server</small></span><I n="updown" sm /></a>
       <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys={keys("alt+N")} /></a>
       <nav class="nav" aria-label="Pages">
-        {row("decisions")}{row("sessions")}{row("board")}{row("plans")}
+        {row("decisions")}{row("sessions")}{row("stats")}
         <a href="#/projects" onClick={(e) => follow(e, { name: "projects" })} aria-current={v.name === "projects" ? "page" : undefined}><I n="layers" /><span class="nl">Projects</span></a>
-        {row("stats")}
         <Suspense fallback={<span class="more-btn" />}><MoreMenu v={v} onPalette={onPalette} /></Suspense>
       </nav>
       <div class="side-list">
