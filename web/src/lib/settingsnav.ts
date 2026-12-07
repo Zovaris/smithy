@@ -100,3 +100,31 @@ export function controlFor(r: SettingRow): SettingControl {
   if (vocabOf(r.key)) return "multi";
   return controlOf(r);
 }
+
+// PLAIN is the Notify settings' help in plain words; the daemon's own text names keys and formats.
+const PLAIN: Record<string, string> = {
+  "notify.kinds": "Which events send a message. Pick the ones you want to hear about.",
+  "notify.style": "How a Telegram message looks: with an icon per line, or plain text.",
+  "notify.telegram.chat": "The Telegram chat that gets alerts. Leave empty for no Telegram alerts.",
+  "connect.telegram.notify": "The Telegram group for alerts, with a topic per session. Leave empty to use the alerts chat above.",
+  "connect.telegram.chat": "The Telegram group where you can start and steer sessions by message. Leave empty to turn it off.",
+  "connect.telegram.kinds": "Which events go to Telegram. Leave empty to use the events chosen above.",
+  "connect.telegram.users": "Who may answer from Telegram, by user id. Leave empty and Telegram only receives.",
+  "connect.slack.notify": "The Slack channel for alerts, with a thread per session. Leave empty to use the Slack channel below.",
+  "connect.slack.chat": "The Slack channel where you can start and steer sessions by message. Leave empty to turn it off.",
+  "connect.slack.channel": "The Slack channel smithy posts in, with a thread per session. Leave empty to turn Slack off.",
+  "connect.slack.kinds": "Which events go to Slack. Leave empty to use the events chosen above.",
+  "connect.slack.users": "Who may answer from Slack, by user id. Leave empty and Slack only receives.",
+  "connect.discord.notify": "The Discord channel for alerts, with a thread per session. Leave empty to use the Discord channel below.",
+  "connect.discord.chat": "The Discord channel where you can start and steer sessions by message. Leave empty to turn it off.",
+  "connect.discord.channel": "The Discord channel smithy posts in, with a thread per session. Leave empty to turn Discord off.",
+  "connect.discord.kinds": "Which events go to Discord. Leave empty to use the events chosen above.",
+  "connect.discord.users": "Who may answer from Discord, by user id. Leave empty and Discord only receives.",
+  "connect.push.kinds": "Which events reach browsers that turned on Notify this device. Leave empty to use the events chosen above.",
+};
+
+// plainHelp is a setting's help in plain words, or undefined to show the daemon's own text.
+export const plainHelp = (key: string): string | undefined => PLAIN[key];
+
+// testLine is a "Send test" result line in plain words; the daemon's no-connector error names keys.
+export const testLine = (l: string): string => (/no chat connector is set up/i.test(l) ? "No channel is set up yet: add a Telegram, Slack or Discord channel below." : l);
