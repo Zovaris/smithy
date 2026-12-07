@@ -3,11 +3,13 @@
 //
 //	go run ./tools/changes check [--base REV] [--released]
 //	go run ./tools/changes release vX.Y.Z [--topic "Name"] [--date YYYY-MM-DD]
+//	go run ./tools/changes archive
 //
 // check validates every fragment and fails when the diff against the merge base with REV (or
 // $CHANGES_BASE) edits the Unreleased block of CHANGELOG.md, which only a release commit may do.
 // --released also fails while fragments remain. release merges the fragments into Unreleased,
-// opens the version section above it and deletes the fragments.
+// opens the version section above it, deletes the fragments and moves versions beyond the newest
+// two into changelogs/archive.md. archive does only that last step and can be rerun.
 package main
 
 import (
@@ -26,6 +28,10 @@ const (
 	dir            = "changes"
 	changelog      = "CHANGELOG.md"
 	unreleasedHead = "## Unreleased"
+	archivePath    = "changelogs/archive.md"
+	keepVersions   = 2
+	archiveLink    = "Older versions: [changelogs/archive.md](changelogs/archive.md)."
+	archiveHeader  = "# Changelog archive\n\nOlder versions, newest first. The current ones are in [CHANGELOG.md](../CHANGELOG.md).\n\n"
 )
 
 var order = []string{"Highlights", "New", "Fixed", "Details"}
@@ -219,6 +225,45 @@ func Release(cl string, frags []Fragment, version, topic, date string) (string, 
 	return strings.Join(out, "\n"), nil
 }
 
+// Archive moves the released versions beyond the newest keep from cl to the top of archive (newest
+// first, same text) and makes sure cl links to the archive. It returns both texts and how many
+// versions moved; run again it changes nothing.
+func Archive(cl, archive string, keep int) (string, string, int) {
+	lines := strings.Split(cl, "\n")
+	var starts []int
+	for i, l := range lines {
+		if strings.HasPrefix(l, "## v") {
+			starts = append(starts, i)
+		}
+	}
+	moved := 0
+	if len(starts) > keep {
+		cut := starts[keep]
+		old := strings.TrimRight(strings.Join(lines[cut:], "\n"), "\n")
+		moved = len(starts) - keep
+		lines = lines[:cut]
+		for len(lines) > 0 && lines[len(lines)-1] == "" {
+			lines = lines[:len(lines)-1]
+		}
+		lines = append(lines, "")
+		if archive == "" {
+			archive = archiveHeader
+		}
+		if at := strings.Index(archive, "\n## v"); at < 0 {
+			archive = strings.TrimRight(archive, "\n") + "\n\n" + old + "\n"
+		} else {
+			archive = archive[:at+1] + old + "\n\n" + archive[at+1:]
+		}
+	}
+	cl = strings.Join(lines, "\n")
+	if moved > 0 && !strings.Contains(cl, archiveLink) {
+		if i := strings.Index(cl, "\n"+unreleasedHead); i >= 0 {
+			cl = cl[:i+1] + archiveLink + "\n\n" + cl[i+1:]
+		}
+	}
+	return cl, archive, moved
+}
+
 // CheckDirect fails when head edits the Unreleased block that base has, unless it is a release.
 func CheckDirect(base, head string, release bool) error {
 	if release || unreleasedText(base) == unreleasedText(head) {
@@ -334,6 +379,32 @@ func release(version, topic, date string) error {
 		}
 	}
 	fmt.Printf("%s: %d fragment(s) compiled as %s\n", changelog, len(frags), version)
+	return archive()
+}
+
+func archive() error {
+	cl, err := os.ReadFile(changelog)
+	if err != nil {
+		return err
+	}
+	old, err := os.ReadFile(archivePath)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	out, ar, n := Archive(string(cl), string(old), keepVersions)
+	if n == 0 {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(archivePath), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(archivePath, []byte(ar), 0o644); err != nil {
+		return err
+	}
+	if err := os.WriteFile(changelog, []byte(out), 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("%s: %d version(s) moved to %s\n", changelog, n, archivePath)
 	return nil
 }
 
@@ -346,7 +417,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: changes check [--base REV] [--released] | release vX.Y.Z [--topic T] [--date D]")
+		return errors.New("usage: changes check [--base REV] [--released] | release vX.Y.Z [--topic T] [--date D] | archive")
 	}
 	var base, topic, positional string
 	date := time.Now().Format("2006-01-02")
@@ -375,6 +446,8 @@ func run(args []string) error {
 	switch args[0] {
 	case "check":
 		return check(base, released)
+	case "archive":
+		return archive()
 	case "release":
 		return release(positional, topic, date)
 	}

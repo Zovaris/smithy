@@ -67,5 +67,6 @@ fragment, `changes/<id>.md` (ticket or branch slug), with the sections `### High
 a pull request never edits the Unreleased block of [CHANGELOG.md](CHANGELOG.md), so parallel PRs do
 not conflict on it, and `go run ./tools/changes check` (in `tests/run.sh` and CI) fails if it does.
 A release runs `go run ./tools/changes release vX.Y.Z [--topic "Name"]`, which merges the fragments
-into Unreleased, opens the version section and deletes them; the release workflow refuses a tag
+into Unreleased, opens the version section, deletes them and moves versions beyond the newest two
+to `changelogs/archive.md` (older versions live only there); the release workflow refuses a tag
 while fragments remain. A PR opened before this change moves its CHANGELOG lines into a fragment.
