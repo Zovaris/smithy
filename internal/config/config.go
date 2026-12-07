@@ -142,7 +142,7 @@ var Known = []Setting{
 	{"session.auto_compact_percent", "90", "smithy daemon", "percentage of the model’s context window that starts automatic compaction; 1 to 99"},
 	{"kit.mcp", "true", "smithy agent", "false: driven CLIs don't get smithy's own MCP server (smithy mcp); /skills in the TUI and the web Setup screen toggle it"},
 	{"kit.skills", "", "smithy agent", "comma list of installed skills linked into every driven CLI that takes skills (claude, codex, opencode, pi); /skills toggles them"},
-	{"ui.theme", "steel", "smithy, smithy stats, web", "color theme the TUI and web share: steel (graphite, ember accent), frost, plum, moss, dune, dusk or rose, each a full palette; /theme and the web palette pick it"},
+	{"ui.theme", "steel", "smithy, smithy stats, web", "color theme the TUI and web share: steel (graphite, ember accent), frost, plum, moss, dune, dusk, rose, flexoki or tinta, each a full palette; /theme and the web palette pick it"},
 	{"ui.agent_tabs", "false", "smithy", "true shows the open sessions as tabs under the chat header; false puts an agents chip in the header that opens the agents panel (tab, /agents)"},
 	{"ui.splash", "true", "smithy", "false skips the short dither-and-flame animation when smithy opens; it never plays without a terminal, color or motion, or under 80×24"},
 	{"ui.reduce_motion", "false", "smithy, smithy stats", "true draws every frame still: no sparks, shimmer or sliding bars (like SMITHY_REDUCE_MOTION)"},

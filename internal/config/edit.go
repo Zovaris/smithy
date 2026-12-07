@@ -25,7 +25,7 @@ var enums = map[string][]string{
 	"daemon.mode":    {"attached", "linger", "persistent"},
 	"notify.style":   {"emoji", "plain"},
 	"auto.merge":     {"manual", "auto"},
-	"ui.theme":       {"steel", "frost", "plum", "moss", "dune", "dusk", "rose"},
+	"ui.theme":       {"steel", "frost", "plum", "moss", "dune", "dusk", "rose", "flexoki", "tinta"},
 }
 
 var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.offered": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true}

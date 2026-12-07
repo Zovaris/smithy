@@ -14,7 +14,7 @@ const HINTS: Record<string, string> = {
   goal: "session goal",
   btw: "side question",
   skills: "skills and MCP",
-  theme: "steel, frost, plum, moss, dune, dusk, rose, light or dark",
+  theme: "steel, frost, plum, moss, dune, dusk, rose, flexoki, tinta, light or dark",
   mode: "transcript detail",
   connect: "servers",
   servers: "add, rename, default, devices",
