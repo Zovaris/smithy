@@ -170,7 +170,7 @@ try {
     await page.locator("main .pl-name").first().click();
     await page.locator("main .pl-doc").first().waitFor({ timeout: 10000 });
     await measure(page, `plan@${w}`);
-    await page.locator("main .pl-sec td a").first().click();
+    await page.locator("main .pl-sec .lt-r a").first().click();
     await page.locator("main .pl-file-page").first().waitFor({ timeout: 10000 });
     await measure(page, `plan-file@${w}`);
     await goto("#/automations/workflows", "main .page");
