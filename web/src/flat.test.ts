@@ -57,7 +57,7 @@ describe("flat design", () => {
   it("gives the Board the same width, its columns scrolling sideways inside it", () => {
     expect(app).not.toMatch(/--w-wide|\.page\.wide/);
     const board = readFileSync(new URL("./screens/board.tsx", import.meta.url), "utf8");
-    expect(board).toContain('<section class="page" aria-label="Board">');
+    expect(board).toContain('<section class="page bd" aria-label="Board">');
     const tb = readFileSync(new URL("../node_modules/@zovaris/sephiro/dist/css/task-board.css", import.meta.url), "utf8");
     expect(tb).toMatch(/\.sph-task-board\{[^}]*overflow-x:auto/);
   });

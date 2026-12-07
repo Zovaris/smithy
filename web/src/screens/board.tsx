@@ -4,15 +4,16 @@ import { Scope, useScope } from "../components/scope";
 import { current } from "../lib/scope";
 import { Notice } from "@zovaris/sephiro/notice";
 import "@zovaris/sephiro/css/notice.css";
-import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
-import "@zovaris/sephiro/css/segmented-control.css";
+import { Select } from "@zovaris/sephiro/select";
+import "@zovaris/sephiro/css/select.css";
 import { TaskBoard as Tasks } from "@zovaris/sephiro/task-board";
 import "@zovaris/sephiro/css/task-board.css";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { get } from "../lib/client";
-import { blocked, COLUMNS, loadTasks, moved, moveTask, type TaskBoard, type TaskCard, type TaskList } from "../lib/tasks";
-import { Skeleton } from "../components/skeleton";
+import { blocked, COLUMNS, latest, loadTasks, moved, moveTask, type TaskBoard, type TaskCard, type TaskList } from "../lib/tasks";
+import { BoardSk } from "../components/pagehead";
+import "./board.css";
 import { addProject } from "../lib/projects";
 import { go } from "../lib/router";
 import { Empty } from "../components/empty";
@@ -22,6 +23,11 @@ const FolderPicker = lazy(() => import("../components/folderpicker"));
 const ADD = 'smithy tasks add "<title>"';
 
 type Project = { dir: string; name: string };
+
+// The plan picked last is kept, so the Board opens on it again while it exists.
+const KEY = "smithy.board.list";
+const saved = () => { try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; } };
+const save = (d: string) => { try { localStorage.setItem(KEY, d); } catch { /* the newest plan opens next time */ } };
 
 // Board is a project's local task files (`smithy tasks`) as columns by status. Drag a card, or
 // Shift+Arrow on it, to move it; the move writes the file's Status line through the daemon.
@@ -41,7 +47,7 @@ export default function Board() {
     setErr("");
     return loadTasks(all ? "*" : project).then((b) => {
       setBoard(b);
-      setList((cur) => (b.lists.some((l) => l.dir === cur) ? cur : b.lists[0]?.dir ?? ""));
+      setList((cur) => [cur, saved()].find((d) => d && b.lists.some((l) => l.dir === d)) ?? latest(b.lists));
     }).catch((e) => setErr(String(e.message ?? e)));
   };
   useEffect(() => void load(), [project, all]);
@@ -66,22 +72,20 @@ export default function Board() {
     return "";
   };
 
-  if (!board) return err ? <section class="page"><p class="t3">{err}</p></section> : <Skeleton shape="board" label="Reading the task files" />;
+  if (!board) return err ? <section class="page"><p class="t3">{err}</p></section> : <BoardSk />;
+  const pickList = (d: string) => (setList(d), save(d));
   const cur: TaskList | undefined = board.lists.find((l) => l.dir === list);
   const pname = projects.find((p) => p.dir === board.project)?.name ?? board.project.split("/").pop();
   return (
-    <section class="page" aria-label="Board">
+    <section class="page bd" aria-label="Board">
       <PageHead title="Board" onReload={() => load()} sub=
         {all ? `${board.lists.length} task list${board.lists.length === 1 ? "" : "s"} across projects` : !board.project ? "No project yet." : cur ? `${cur.tasks.length} task${cur.tasks.length === 1 ? "" : "s"} in ${pname} / ${cur.name}` : `No task files in ${pname}.`}>
+        {board.lists.length > 1 && (
+          <Select className="bd-plan" ariaLabel="Plan" value={list} onValueChange={pickList}
+            options={[...board.lists].sort((a, b) => (Date.parse(b.updated) || 0) - (Date.parse(a.updated) || 0)).map((l) => ({ value: l.dir, label: l.name }))} />
+        )}
         <Scope all={all} onChange={setAll} />
       </PageHead>
-      {board.lists.length > 1 && (
-        <div class="seg-row">
-          {board.lists.length > 1 && (
-            <SegmentedControl ariaLabel="Task list" size="sm" value={list} onValueChange={setList} options={board.lists.map((l) => ({ value: l.dir, label: l.name }))} />
-          )}
-        </div>
-      )}
       {err && <Notice variant="danger">{err}</Notice>}
       {!cur ? (
         <Empty title={board.project ? "No task list here" : "No project yet"} command={ADD}
