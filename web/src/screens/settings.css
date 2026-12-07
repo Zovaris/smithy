@@ -49,6 +49,21 @@
 
 /* Servers and Devices: one row per server or device; the url line gives way first. */
 .srv-row { flex-wrap: wrap; row-gap: 6px; }
+/* Settings > Servers: flat, wider than the other sections (rows carry a URL and up to four actions). */
+.set-page[data-sec="servers"] { max-width: 1040px; }
+.srv-page { display: flex; flex-direction: column; min-width: 0; }
+.srv-h4 { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--t-text-2); }
+.srv-h4:not(:first-child) { margin-top: 24px; }
+.srv-rows { border-top: 1px solid var(--t-line); border-bottom: 1px solid var(--t-line); }
+.srv-rows > .kv { min-height: 48px; padding: 8px 0; }
+.srv-rows > .kv:first-child { border-top: 0; }
+.srv-page .hint { padding: 8px 0 0; }
+.srv-add .inline { flex-wrap: nowrap; padding: 0; border-top: 0; }
+.srv-add .inline .sph-input { flex: 1 1 0; width: auto; }
+.srv-add .srv-hint { padding: 8px 0 0; }
+.srv-add .srv-peers { margin-top: 16px; padding: 0; }
+.srv-add .srv-peers > .t3 { padding: 8px 0 4px; }
+.srv-add .srv-peers > .kv { padding: 8px 0; }
 .srv-line { min-width: 60px; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .srv-rename { display: flex; gap: 6px; align-items: center; }
 .inline .srv-join { width: min(100%, 380px); }
@@ -78,19 +93,15 @@
 .set-nav a:hover { background: color-mix(in srgb, var(--t-text) 4%, transparent); color: var(--t-text); }
 .set-nav a[aria-current="page"] { background: none; color: var(--t-text); }
 .set-ver { padding: 8px 12px 0; border-top: 1px solid var(--t-line); }
-@media (min-width: 1024px) { .set-page .set-filter, .set-about, .set-jump { display: none; } }
-@media (max-width: 1023px) { .set-jump .sph-select { width: 100%; } }
-/* 760-1023px: the sections open as a sheet from the left (the wide sidebar's list), not a Select. */
+@media (min-width: 760px) { .set-page .set-filter, .set-about, .set-jump { display: none; } }
+@media (max-width: 759px) { .set-jump .sph-select { width: 100%; } }
+/* The sidebar holds the sections from 760px, so the left sheet of sections never opens now. */
 .set-open { display: none; }
-@media (min-width: 760px) and (max-width: 1023px) {
-  .set-page .set-jump, .set-page > .set-filter { display: none; }
-  .set-page .set-open { display: inline-flex; align-self: flex-start; gap: 8px; }
-}
 .set-scrim { z-index: 29; }
 .set-sheet { position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; width: min(292px, 86vw); display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 12px 12px; background: var(--t-side); border-right: 1px solid var(--t-line); box-shadow: 8px 0 32px rgb(0 0 0 / .16); animation: set-in var(--sph-motion-panel) var(--sph-ease-drawer); }
 @keyframes set-in { from { transform: translateX(-24px); opacity: 0; } }
-@media (min-width: 1024px) { .set-open, .set-sheet, .set-scrim { display: none; } }
-@media (min-width: 1024px) { .set-page > header { display: none; } .set-body > .sph-section-header h3 { font-size: 22px; font-weight: 600; color: var(--t-text); } }
+@media (min-width: 760px) { .set-open, .set-sheet, .set-scrim { display: none; } }
+@media (min-width: 760px) { .set-page > header { display: none; } .set-body > .sph-section-header h3 { font-size: 22px; font-weight: 600; color: var(--t-text); } }
 /* Setting rows: a dot marks a changed value; reset is an icon in a fixed slot right of the control,
    shown on hover or focus so nothing shifts. Descriptions are muted, two lines at most. */
 .sph-settings__label .mod { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--sph-accent); vertical-align: middle; }
@@ -129,3 +140,9 @@
 .tile .tp i:nth-child(4) { top: 14px; width: 14%; height: 24px; background: var(--e, var(--t-ember)); }
 .tile .tn { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; text-transform: capitalize; }
 .tile .tn svg.i { width: 14px; height: 14px; }
+/* Home background: the mode, the painting and the visibility on one line, the note under them. */
+#set-homeart { flex-wrap: wrap; }
+#set-homeart > * { flex: none; }
+#set-homeart .sph-select { flex: 0 1 240px; min-width: 0; }
+#set-homeart .homeart-vis { width: 200px; }
+#set-homeart > .t3 { flex-basis: 100%; }
