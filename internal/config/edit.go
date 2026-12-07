@@ -177,9 +177,36 @@ func Secret(key string) bool {
 	return false
 }
 
+// AutoArchiveKey archives sessions idle for that long: off, or a number of days (10d, 30).
+const AutoArchiveKey = "sessions.auto_archive"
+
+// ArchiveDays reads sessions.auto_archive: "", off (0) or a whole number of days, with or without
+// a trailing d.
+func ArchiveDays(v string) (int, error) {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if v == "" || v == "off" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSuffix(v, "d"))
+	if err != nil || n < 1 {
+		return 0, fmt.Errorf("%s must be off or a number of days like 10d, 15d, 30d or 45, got %q", AutoArchiveKey, v)
+	}
+	return n, nil
+}
+
 // typed checks value against the key's kind and returns its saved form.
 func typed(key, value string) (string, error) {
 	v := strings.TrimSpace(value)
+	if key == AutoArchiveKey {
+		n, err := ArchiveDays(v)
+		if err != nil {
+			return "", err
+		}
+		if n == 0 {
+			return "off", nil
+		}
+		return strconv.Itoa(n) + "d", nil
+	}
 	kind, opts := KindOf(key)
 	switch kind {
 	case "bool":
