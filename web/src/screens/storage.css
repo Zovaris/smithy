@@ -17,12 +17,12 @@
 .sto-row, .sto-wt, .sto-repo-head { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
 .sto-label { font-weight: 500; white-space: nowrap; }
 .sto-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.sto-size { flex: none; width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
+.sto-size { flex: none; margin-left: auto; width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
 .sto-ask { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .sto-repo { border-top: 1px solid var(--t-line); }
 .sto-repo:first-of-type { border-top: 0; }
-.sto-repo-head { border-top: 0; }
-.sto-wt { padding-left: 16px; }
+.sto-repo-head { border-top: 0; padding-left: 0; padding-right: 0; }
+.sto-wt { padding-left: 16px; padding-right: 0; }
 .sto-wt-main { display: flex; flex-direction: column; min-width: 0; flex: 0 1 auto; }
 .sto-branch, .sto-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sto-tags { display: flex; align-items: center; gap: 6px; flex: none; }
