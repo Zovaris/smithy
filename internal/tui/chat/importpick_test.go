@@ -75,7 +75,7 @@ func TestImportArgNamesTheTargetAndAnEmptyStoreSaysSo(t *testing.T) {
 	m, f := importScene()
 	m = typeIn(m, "/import gemini")
 	m = cpress(m, ckey("enter"))
-	m = cpress(m, ckey("enter"))
+	_ = cpress(m, ckey("enter"))
 	if len(f.got) != 1 || f.got[0][3] != "gemini" {
 		t.Fatalf("imported %v", f.got)
 	}
