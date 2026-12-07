@@ -108,6 +108,7 @@ jobs:
         env:
           COVERAGE_MIN: "60"
           SMITHY_REQUIRE_WEB_BUILD: "1" # the web e2e test runs on the real build, never skips
+          SMITHY_REQUIRE_SSH: "1" # the ssh remote test runs a real sshd, never skips
         run: |
           go test $RACE -vet=off -covermode=atomic -coverprofile=cover.out ./...
           total="$(go tool cover -func=cover.out | awk '/^total:/ {print $3}')"

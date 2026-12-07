@@ -33,21 +33,26 @@ func TestSSHRemoteServer(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("ssh remote test: no sshd on Windows")
 	}
+	// SMITHY_REQUIRE_SSH (CI) turns every skip below into a failure.
+	skip := t.Skipf
+	if os.Getenv("SMITHY_REQUIRE_SSH") != "" {
+		skip = t.Fatalf
+	}
 	sshd, err := exec.LookPath("sshd")
 	if err != nil {
 		if _, serr := os.Stat("/usr/sbin/sshd"); serr != nil {
-			t.Skip("ssh remote test skipped: no sshd (install openssh-server)")
+			skip("ssh remote test skipped: no sshd (install openssh-server)")
 		}
 		sshd = "/usr/sbin/sshd"
 	}
 	for _, b := range []string{"ssh", "ssh-keygen"} {
 		if _, err := exec.LookPath(b); err != nil {
-			t.Skipf("ssh remote test skipped: no %s on PATH", b)
+			skip("ssh remote test skipped: no %s on PATH", b)
 		}
 	}
 	me, err := user.Current()
 	if err != nil {
-		t.Skip("ssh remote test skipped: no current user")
+		skip("ssh remote test skipped: no current user")
 	}
 	root := t.TempDir()
 	w := func(name, body string, mode os.FileMode) string {
@@ -118,13 +123,13 @@ func TestSSHRemoteServer(t *testing.T) {
 		"Subsystem sftp none",
 	}, "\n")+"\n", 0o600)
 	if out, err := exec.Command(sshd, "-t", "-f", cfg).CombinedOutput(); err != nil {
-		t.Skipf("ssh remote test skipped: sshd rejects a user config here: %v\n%s", err, out)
+		skip("ssh remote test skipped: sshd rejects a user config here: %v\n%s", err, out)
 	}
 	var sshdLog bytes.Buffer
 	sd := exec.Command(sshd, "-D", "-e", "-f", cfg)
 	sd.Stderr = &sshdLog
 	if err := sd.Start(); err != nil {
-		t.Skipf("ssh remote test skipped: cannot start sshd: %v", err)
+		skip("ssh remote test skipped: cannot start sshd: %v", err)
 	}
 	t.Cleanup(func() {
 		_ = sd.Process.Kill()
