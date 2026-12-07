@@ -26,3 +26,7 @@
 .pl-fields dt { color: var(--t-text-3); }
 .pl-fields dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .pl-fields { padding: 12px; } .pl-fields div { grid-template-columns: 96px 1fr; } }
+.pl-top { display: flex; align-items: center; gap: 8px; margin: 0 0 8px -8px; }
+.pl-top .pl-crumbs { margin: 0; }
+.pl-crumbs a { text-decoration: underline; text-decoration-color: var(--t-line-strong); text-underline-offset: 3px; }
+.pl-back { color: var(--t-text-2); }

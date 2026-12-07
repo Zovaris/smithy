@@ -7,7 +7,9 @@ import { useHashLocation } from "wouter-preact/use-hash-location";
 import { Md } from "../components/md";
 import { LoadError } from "../components/loaderr";
 import { Empty } from "../components/empty";
-import { Skeleton } from "../components/skeleton";
+import { FileSk, PlanSk, PlansSk } from "../components/pagehead";
+import { IconButton } from "@zovaris/sephiro/icon-button";
+import "@zovaris/sephiro/css/icon-button.css";
 import { LogTable } from "../components/logtable";
 import { go } from "../lib/router";
 import { openPR, prSession } from "../lib/jump";
@@ -41,13 +43,29 @@ function useLoad<T>(key: string, load: () => Promise<T>): { v: T | null; err: st
   return st.key === key ? { ...st, retry } : { v: null, err: "", retry };
 }
 
+// Crumbs is a plan page's way back: a back button to the level above (Esc does the same, unless
+// a field or dialog has it) and the path, each level above a link.
 function Crumbs({ items }: { items: { label: string; href?: string }[] }) {
+  const up = [...items].reverse().find((c) => c.href)?.href ?? PLANS_HREF;
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const a = document.activeElement;
+      if (a?.closest("input, textarea, select, [contenteditable], dialog, [role=dialog], [role=menu], [role=listbox]") || document.querySelector("dialog[open], [role=dialog]")) return;
+      location.hash = up;
+    };
+    addEventListener("keydown", on);
+    return () => removeEventListener("keydown", on);
+  }, [up]);
   return (
-    <nav class="pl-crumbs" aria-label="Breadcrumb">
-      {items.map((c, i) => (
-        <span key={i}>{i > 0 && <span class="pl-sep" aria-hidden="true">/</span>}{c.href ? <a href={c.href}>{c.label}</a> : <span aria-current="page">{c.label}</span>}</span>
-      ))}
-    </nav>
+    <div class="pl-top">
+      <IconButton size="sm" className="pl-back" label={"Back to " + ([...items].reverse().find((c) => c.href)?.label ?? "Plans")} title="Back (Esc)" onClick={() => (location.hash = up)} icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>} />
+      <nav class="pl-crumbs" aria-label="Breadcrumb">
+        {items.map((c, i) => (
+          <span key={i}>{i > 0 && <span class="pl-sep" aria-hidden="true">/</span>}{c.href ? <a href={c.href}>{c.label}</a> : <span aria-current="page">{c.label}</span>}</span>
+        ))}
+      </nav>
+    </div>
   );
 }
 
@@ -73,7 +91,7 @@ type LR = Record<string, unknown> & { id: string; p: PlanInfo };
 function ListPage() {
   const [all, setAll] = useScope();
   const { v: l, err, retry } = useLoad<PlanList>("list" + all, () => loadPlans(all));
-  if (!l) return err ? <section class="page"><PageHead title="Plans" /><LoadError what="plans" err={err} onRetry={retry} /></section> : <Skeleton shape="list" label="Reading the plans" />;
+  if (!l) return err ? <section class="page"><PageHead title="Plans" /><LoadError what="plans" err={err} onRetry={retry} /></section> : <PlansSk />;
   const rows: LR[] = l.plans.map((p) => ({ id: p.repo + "/" + p.name, p }));
   const n = (p: PlanInfo, s: string) => p.counts[s] ?? 0;
   return (
@@ -117,7 +135,7 @@ type TR = Record<string, unknown> & { id: string; t: TaskCard };
 function PlanPage({ repo, plan }: { repo: string; plan: string }) {
   const { v: p, err, retry } = useLoad<Plan>(repo + "/" + plan, () => loadPlan(repo, plan));
   const crumbs = [{ label: "Plans", href: PLANS_HREF }, { label: `${repo}/${plan}` }];
-  if (!p) return err ? <section class="page pl"><Crumbs items={crumbs} /><LoadError what="the plan" err={err} onRetry={retry} /></section> : <Skeleton shape="list" label="Reading the plan" />;
+  if (!p) return err ? <section class="page pl"><Crumbs items={crumbs} /><LoadError what="the plan" err={err} onRetry={retry} /></section> : <PlanSk crumbs={<Crumbs items={crumbs} />} />;
   const rows: TR[] = p.tasks.map((t) => ({ id: t.file, t }));
   const done = p.tasks.filter((t) => t.status === "done").length;
   return (
@@ -150,7 +168,7 @@ function FilePage({ at }: { at: Required<At> }) {
   const { v: p } = useLoad<Plan>(at.repo + "/" + at.plan, () => loadPlan(at.repo, at.plan));
   const t = p?.tasks.find((x) => fileOf(x) === at.file);
   const crumbs = [{ label: "Plans", href: PLANS_HREF }, { label: `${at.repo}/${at.plan}`, href: planHref(at.repo, at.plan) }, { label: at.file }];
-  if (!f) return err ? <section class="page pl"><Crumbs items={crumbs} /><LoadError what="the file" err={err} onRetry={retry} /></section> : <Skeleton shape="list" label="Reading the file" />;
+  if (!f) return err ? <section class="page pl"><Crumbs items={crumbs} /><LoadError what="the file" err={err} onRetry={retry} /></section> : <FileSk crumbs={<Crumbs items={crumbs} />} />;
   const parts = fileParts(f);
   return (
     <section class="page pl pl-file-page" aria-label={at.file}>
