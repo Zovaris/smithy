@@ -39,11 +39,10 @@ func (m *chatView) notePoint(id, role, text string) {
 	if role != "user" {
 		who = "agent"
 	}
-	pts := append(m.forkPts[id], forkPoint{seq: m.evSeq, who: who, text: kit.Short(strings.Join(strings.Fields(kit.Clean(text)), " "), 120)})
-	if len(pts) > maxForkPoints {
-		pts = pts[len(pts)-maxForkPoints:]
+	m.forkPts[id] = append(m.forkPts[id], forkPoint{seq: m.evSeq, who: who, text: kit.Short(strings.Join(strings.Fields(kit.Clean(text)), " "), 120)})
+	if pts := m.forkPts[id]; len(pts) > maxForkPoints {
+		m.forkPts[id] = pts[len(pts)-maxForkPoints:]
 	}
-	m.forkPts[id] = pts
 }
 
 // forkCommand is /fork: the open session from its last message, or /fork pick to choose one.
