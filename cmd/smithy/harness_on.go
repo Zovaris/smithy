@@ -55,6 +55,9 @@ func registerHarness() {
 	register("storage", harnessSummary["storage"], daemon.StorageUsage, "clean worktrees rm merged --days= --json --yes --force", func(args []string) int {
 		return daemon.StorageCmd(args, daemon.StorageEnv{TTY: terminal(os.Stdin)})
 	})
+	register("migrate", harnessSummary["migrate"], daemon.MigrateUsage, "from --harness= --dir= --to= --limit= --json", func(args []string) int {
+		return daemon.MigrateCmd(args, daemon.MigrateEnv{In: os.Stdin, TTY: terminal(os.Stdin), Out: os.Stdout, Err: os.Stderr})
+	})
 	registerSub("storage", "clean", "--days= --yes")
 	registerSub("storage", "worktrees", "--json --yes --force")
 	register("servers", harnessSummary["servers"], remote.Usage, "list add rm use discover --code", func(args []string) int {

@@ -24,6 +24,7 @@ Daily
                 string or ssh://
   memory        memory every agent shares: list, search, add, edit, forget,
                 approve, export, import
+  migrate       continue a Claude Code, Codex or OpenCode session in smithy
   pair          one-time code another machine trades for a device token
   push          browsers that get this daemon's Web Push notifications: list,
                 revoke
