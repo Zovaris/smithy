@@ -172,7 +172,7 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .srv-sw svg.i { color: var(--t-text-2); }
 .newbtn { display: flex; flex: none; align-items: center; gap: 8px; height: var(--control-h); margin: 6px 0 8px; padding: 0 8px; border: 1px solid var(--t-line-strong); border-radius: var(--radius); background: color-mix(in srgb, var(--t-card) 70%, transparent); text-decoration: none; }
 .newbtn[aria-current="page"] { border-color: var(--t-text-3); }
-.newbtn .sph-kbd { margin-left: auto; }
+.newbtn .sph-kbd { margin-left: auto; height: auto; min-width: 0; padding: 3px 5px; background: none; border: 1px solid var(--t-line-strong); border-radius: var(--radius-sm); font: 11px/1 var(--sph-font-mono); color: var(--t-text-2); box-shadow: none; }
 .grp h4 { display: flex; align-items: center; gap: 6px; height: var(--control-h); padding: 0 8px; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--t-text-2); }
 .grp h4 .mono { font-weight: 400; }
 .nav { flex: none; display: flex; flex-direction: column; gap: 1px; }
