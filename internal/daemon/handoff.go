@@ -211,7 +211,7 @@ func writeHandoff(dir, p string, chosen bool, body string) (string, error) {
 			_ = os.WriteFile(ignore, []byte("*\n"), 0o644)
 		}
 	}
-	base :=strings.TrimSuffix(p, ".md")
+	base := strings.TrimSuffix(p, ".md")
 	for n := 1; n < 100; n++ {
 		at := p
 		if n > 1 {
