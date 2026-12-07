@@ -41,6 +41,7 @@ const Roles = lazy(() => import("./roles"));
 const Providers = lazy(() => import("./providers"));
 const ServersSection = lazy(() => import("./servers").then((m) => ({ default: m.ServersSection })));
 const DevicesSection = lazy(() => import("./servers").then((m) => ({ default: m.DevicesSection })));
+const Storage = lazy(() => import("./storage"));
 
 type Guard = { enabled: boolean; block: string[]; allow: string[]; fetch_block: string[]; fetch_allow: string[]; suggested: { host: string; added: boolean }[] };
 
@@ -238,6 +239,7 @@ export default function Setup() {
         {sec === "models" && <Suspense fallback={<Rows label="Reading the roles" />}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
         {sec === "servers" && <Suspense fallback={<Rows label="Reading the servers" />}><ServersSection onSaved={say} /></Suspense>}
         {sec === "devices" && <Suspense fallback={<Rows label="Reading the devices" />}><DevicesSection onSaved={say} /></Suspense>}
+        {sec === "storage" && <Suspense fallback={<Rows label="Measuring the storage" />}><Storage onMsg={say} /></Suspense>}
         {sec === "advanced" && g && (
           <div class="card">
             <div class="kv"><St s={g.enabled ? "ready" : "idle"} word={g.enabled ? "on" : "off"} /><span>Dangerous-command guard</span><span class="sp" /><span class="mono t3">{g.block.length} blocked · {g.allow.length} allowed</span></div>
