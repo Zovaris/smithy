@@ -52,4 +52,8 @@
 }
 .lg-h.pl-row { padding-inline: 8px; margin: -8px -8px 0; }
 .pl-name .pl-c1 { font-weight: 500; }
+/* The plans list is a roomier table: 40px rows in 14px. */
+.pl-list .lg-r.pl-row { min-height: 40px; font-size: 14px; }
+.pl-list .lg-r.pl-row .c { font-size: 13px; }
+.pl-list .lg-h.pl-row { height: 40px; font-size: 13px; }
 .page.pl-plan { min-height: 100%; } .pl-plan .pl-split { align-self: stretch; }
