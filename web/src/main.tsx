@@ -59,6 +59,8 @@ const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
 const Inbox = lazy(() => import("./components/inbox"));
 const MoreMenu = lazy(() => import("./components/moremenu"));
+// The sidebar's and the side panel's resize handles (their widths are kept per browser).
+const Grip = lazy(() => import("./components/grip"));
 // The one-time tend offer (above a session's composer).
 const SideTabs = lazy(() => import("./components/sidetabs"));
 const Notices = lazy(() => import("./features/chat/statusbar"));
@@ -155,6 +157,8 @@ function App() {
   const toggleSide = () => setCollapsed((c) => (setPref("side", c ? "open" : "closed"), !c));
   const [railOn, setRailOn] = useState(() => pref("rail", "open") !== "closed");
   const toggleRail = () => setRailOn((o) => (setPref("rail", o ? "closed" : "open"), !o));
+  const [sideW, setSideW] = useState(() => +pref("side-w", "") || 0);
+  const [railW, setRailW] = useState(() => +pref("rail-w", "") || 0);
   const [notes, setNotes] = useState<Record<string, Comment[]>>({});
   const [info, setInfo] = useState<Info | null>(null);
   // failed is a command whose code could not load (the daemon or the network is gone), said in
@@ -306,11 +310,13 @@ function App() {
   }
 
   return (
-    <div class={"app" + (rail && railOn ? " with-rail" : "") + (collapsed ? " collapsed" : "")}>
+    <div class={"app" + (rail && railOn ? " with-rail" : "") + (collapsed ? " collapsed" : "")} style={{ ...(sideW ? { "--side-w": sideW + "px" } : {}), ...(railW ? { "--rail-w": railW + "px" } : {}) }}>
       <a class="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}>Skip to content</a>
       {sheet === "side" && <div class="scrim for-side" onClick={() => setSheet("")} />}
       <Sidebar ss={ss} v={v} cur={sid || v.name} pending={pend.length} sheet={sheet === "side"} onClose={() => setSheet("")}
         onPalette={() => (setPalUsed(true), setPal(true))} onToggle={toggleSide} />
+      {!collapsed && <Suspense fallback={null}><Grip edge="side" w={sideW} onW={setSideW} onShut={toggleSide} /></Suspense>}
+      {rail && railOn && <Suspense fallback={null}><Grip edge="rail" w={railW} onW={setRailW} onShut={toggleRail} /></Suspense>}
       <main class="main" id="main" tabIndex={-1}>
         <header class="head" data-tauri-drag-region>
           <IconButton size="sm" className="menu-btn" label="Sessions" onClick={() => setSheet("side")} icon={<I n="menu" />} />
