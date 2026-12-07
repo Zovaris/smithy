@@ -1,7 +1,7 @@
 /* Temper: the web's Sephiro theme. Graphite steel surfaces, one ember accent shared with the TUI's
    Steel; ember marks heat (running, the action that matters), amber marks what needs you. Status
    always pairs color with a word. Light is the default; dark follows the system or data-mode. */
-[data-sephiro-theme="temper"] {
+:root[data-sephiro-theme="temper"] {
   --t-bg: #f7f7f6;
   --t-side: #efefee;
   --t-card: #ffffff;
@@ -59,7 +59,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  [data-sephiro-theme="temper"]:not([data-mode="light"]) {
+  :root[data-sephiro-theme="temper"]:not([data-mode="light"]) {
     --t-bg: #141415; --t-side: #0f0f10; --t-card: #19191b; --t-raised: #232325;
     --t-line: rgb(237 237 237 / 0.08); --t-line-strong: rgb(237 237 237 / 0.14);
     --t-text: #ededed; --t-text-2: #a1a1a6; --t-text-3: #8e8e94;
@@ -72,7 +72,7 @@
   }
 }
 
-[data-sephiro-theme="temper"][data-mode="dark"] {
+:root[data-sephiro-theme="temper"][data-mode="dark"] {
   --t-bg: #141415; --t-side: #0f0f10; --t-card: #19191b; --t-raised: #232325;
   --t-line: rgb(237 237 237 / 0.08); --t-line-strong: rgb(237 237 237 / 0.14);
   --t-text: #ededed; --t-text-2: #a1a1a6; --t-text-3: #8e8e94;

@@ -133,6 +133,7 @@ type chatView struct {
 	queue        queuePanel   // /queue state
 	jobs         jobsPanel    // /tasks state
 	inbox        inboxPanel   // /inbox and the header unread chip
+	imp          importPanel  // /import
 	storage      storagePanel // /storage state
 	forge        statsPanel   // /stats state
 	plans        plansPanel   // /plans state
@@ -714,6 +715,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.jobsLoaded(msg)
 	case inboxMsg:
 		return m.inboxLoaded(msg), nil
+	case importListMsg:
+		return m.importLoaded(msg), nil
+	case importedMsg:
+		return m.importDone(msg), nil
 	case storageMsg:
 		return m.storageLoaded(msg), nil
 	case storageDoneMsg:
@@ -1418,6 +1423,8 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.jobsBox(out, w, m.height)
 	case overlayInbox:
 		out = m.inboxBox(out, w, m.height)
+	case overlayImport:
+		out = m.importBox(out, w, m.height)
 	case overlayStorage:
 		out = m.storageBox(out, w, m.height)
 	case overlayStats:

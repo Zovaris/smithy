@@ -42,6 +42,7 @@ var slashCommands = []slashCommand{
 	{"fork", "[pick]", "a new session with the open one's conversation up to its last message, or pick the message; the original stays as it was"},
 	{"cut", "", "continue in a new session from the compact summary (made first if there is none); the old session keeps its history and links to the new one"},
 	{"handoff", "[to <agent>] [path]", "a subagent writes the open session's handoff file (.smithy/handoffs/); to <agent> starts a session there from it"},
+	{"import", "[agent]", "start a session from one Claude Code, Codex or OpenCode left on this machine: pick it, tab picks the agent"},
 	{"context", "", "current prompt use, context window and token breakdown"},
 	{"files", "[path:line]", "the open session's folder, read-only: tree, tabs, ctrl+p jump, ctrl+f search, marks and diffs"},
 	{"pr", "[number]", "the branch and its PR, or any PR of the repo (p picks one), read-only: diffs, review threads, commits and checks"},
@@ -85,6 +86,7 @@ var slashCommands = []slashCommand{
 var argHints = map[string]string{
 	"btw":      "ask a side question…",
 	"handoff":  "to agent, or a path",
+	"import":   "agent to start it on",
 	"goal":     "what done looks like, or clear",
 	"model":    "model name",
 	"effort":   "level, or off",
