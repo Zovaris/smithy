@@ -9,12 +9,16 @@ import { ago, filterSessions, place, projectGroups, type Sess } from "../lib/sto
 import { at, useRows } from "../lib/virtual";
 import { I } from "./icons";
 import { St } from "./ui";
+import { Rows } from "./skeleton";
 import "../enter.css";
 import "./sidesessions.css";
 
-type Head = { head: string; n: number; live: number };
+type Head = { head: string; n: number; live: number; top?: boolean };
 type Entry = Head | Sess;
 const isHead = (e: Entry): e is Head => "head" in e;
+// The status folds' keys start with @, which no project folder name does.
+const WORKING = "@Working", IDLE = "@Idle";
+const isLive = (s: Sess) => s.status === "working" || s.status === "needs_you";
 
 // SideSessions is the sidebar's session list: this server, then its projects (most recent first),
 // each a folding heading over its sessions, running ones on top. A row is one line: the status
@@ -46,18 +50,34 @@ export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: strin
   );
   // The list as one run of entries (a project's heading, then its sessions), so a long one renders
   // the entries in view only. A filter opens every project.
+  // Two folds sit above the projects: Working (running or waiting on you, flat: there are few and
+  // they are the ones to watch) and Idle (the rest, under their project folds).
   const entries: Entry[] = [];
+  const opened = (k: string) => !!q.trim() || !shut.includes(k);
   if (arch) entries.push(...shown);
-  else for (const g of projectGroups(shown)) {
-    entries.push({ head: g.name, n: g.items.length, live: g.live });
-    if (q.trim() || !shut.includes(g.name)) entries.push(...g.items);
+  else {
+    const busy = shown.filter(isLive), idle = shown.filter((s) => !isLive(s));
+    if (busy.length) {
+      entries.push({ head: WORKING, n: busy.length, live: 0, top: true });
+      if (opened(WORKING)) entries.push(...busy);
+    }
+    if (busy.length && idle.length) entries.push({ head: IDLE, n: idle.length, live: 0, top: true });
+    if (!busy.length || opened(IDLE)) for (const g of projectGroups(idle)) {
+      entries.push({ head: g.name, n: g.items.length, live: g.live });
+      if (opened(g.name)) entries.push(...g.items);
+    }
   }
   const box = useRef<HTMLDivElement>(null);
   const scroller = { get current() { return box.current?.closest<HTMLElement>(".side-list") ?? null; } };
   const vr = useRows({ count: entries.length, scroller, list: box, estimate: (i) => (isHead(entries[i]) ? 40 : 34), key: (i) => { const e = entries[i]; return isHead(e) ? "h:" + e.head : e.id; }, overscan: 10, keep: [entries.findIndex((e) => !isHead(e) && e.id === cur)] });
   const entry = (e: Entry) => {
     if (!isHead(e)) return row(e);
-    const open = !!q.trim() || !shut.includes(e.head);
+    const open = opened(e.head);
+    if (e.top) return (
+      <button type="button" class="proj sgrp" aria-expanded={open} onClick={() => fold(e.head)} title={(open ? "Fold " : "Open ") + e.head.slice(1)}>
+        <span class="pn">{e.head.slice(1)}</span><I n="chev" sm /><span class="sp" /><span class="mono">{e.n}</span>
+      </button>
+    );
     return (
       <button type="button" class="proj" aria-expanded={open} onClick={() => fold(e.head)} title={open ? "Fold " + e.head : "Open " + e.head}>
         <I n="chev" sm /><span class="pn">{e.head || "No project"}</span>
@@ -74,7 +94,7 @@ export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: strin
       {(all.length > 5 || q) && (
         <input class="sfind" type="search" aria-label="Filter sessions" placeholder="Filter sessions" value={q} onInput={(e) => setQ(e.currentTarget.value)} spellcheck={false} />
       )}
-      {!shown.length && <p class="muted-empty">{q.trim() ? "No session matches." : arch ? "No archived sessions." : synced ? "No sessions yet." : "Reading sessions…"}</p>}
+      {!shown.length && (synced || q.trim() || arch ? <p class="muted-empty">{q.trim() ? "No session matches." : arch ? "No archived sessions." : "No sessions yet."}</p> : <Rows n={6} label="Reading sessions" />)}
       {vr.on ? (
         <div ref={box} role="list" aria-label="Sessions" style={`position:relative;height:${vr.size}px`}>
           {vr.items.map((r) => (
