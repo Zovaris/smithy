@@ -74,12 +74,13 @@
 .srv-code-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 260px; }
 .srv-big { font-size: 16px; letter-spacing: 0.08em; }
 /* One section at a time. Wide: Settings takes over the app sidebar (Back, filter, sections,
-   version) and every section, Servers too, is one left-aligned 720px column. Narrower: the filter
+   version) and every section, Servers too, is one centred 720px column. Narrower: the filter
    and a Select. */
-.set-page { max-width: calc(720px + 48px); margin-inline: 0; padding-top: 8px; }
+.main:has(.set-page) { --w-col: 720px; }
+.set-page { max-width: calc(var(--w-col) + 48px); margin-inline: auto; padding-top: 8px; }
 /* The sheet head names the section after "Settings" (a crumb), and says when changes save at once. */
 .main:has(> .scroll > .set-page) > .head h1 { flex: none; font-weight: 400; color: var(--t-text-2); }
-.set-crumb { display: flex; align-items: center; gap: 8px; min-width: 0; font: 400 22px/28px var(--sph-font-sans); color: var(--t-text-3); }
+.set-crumb { display: flex; align-items: center; gap: 8px; min-width: 0; font: 400 18px/24px var(--sph-font-sans); color: var(--t-text-3); }
 .set-crumb b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--t-text); }
 .set-saved { flex: none; font-size: 12px; color: var(--t-text-2); white-space: nowrap; }
 @container bar (max-width: 520px) { .set-saved { display: none; } }
