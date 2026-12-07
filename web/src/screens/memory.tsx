@@ -1,3 +1,4 @@
+import { PageHead } from "../components/pagehead";
 import { Scope, useScope } from "../components/scope";
 import { current } from "../lib/scope";
 import { Badge } from "@zovaris/sephiro/badge";
@@ -81,11 +82,9 @@ export default function MemoryPage() {
   const empty = !adding && bare(data.memories.length, data.proposals.length, f);
   return (
     <section class="page" aria-label="Memory">
-      <header>
-        <h2>Memory</h2>
-        <p>{summary(data.memories.length, data.proposals.length, f.q)}</p>
+      <PageHead title="Memory" sub={summary(data.memories.length, data.proposals.length, f.q)} onReload={reload}>
         <Scope all={all} onChange={setAll} />
-      </header>
+      </PageHead>
 
       <div class="mem-bar">
         {!empty && <>

@@ -1,9 +1,11 @@
+import { PageHead } from "../components/pagehead";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
 import "@zovaris/sephiro/css/section-header.css";
 import { useLive } from "../lib/live";
 import { href } from "../lib/router";
 import { open } from "../lib/store";
 import Decision from "../components/decision";
+import { Rows } from "../components/skeleton";
 import { Scope, useScope } from "../components/scope";
 import { current, decisionHere } from "../lib/scope";
 
@@ -17,11 +19,10 @@ export default function Decisions() {
   const done = l.store.decisions.filter((d) => d.answer != null).slice(-10).reverse();
   return (
     <section class="page" aria-label="Decisions">
-      <header>
-        <h2>Decisions</h2>
-        <p>{waiting.length ? `${waiting.length} waiting on you. Any client can answer; the first answer counts.` : "Nothing waits on you here."}{every.length > waiting.length ? ` ${every.length - waiting.length} more in other projects.` : ""}</p>
+      <PageHead title="Decisions" sub={<>{waiting.length ? `${waiting.length} waiting on you. Any client can answer; the first answer counts.` : "Nothing waits on you here."}{every.length > waiting.length ? ` ${every.length - waiting.length} more in other projects.` : ""}</>}>
         <Scope all={all} onChange={setAll} />
-      </header>
+      </PageHead>
+      {!l.synced && !waiting.length && <Rows n={4} label="Reading the decisions" />}
       {waiting.map((d) => (
         <div>
           {l.store.sessions[d.session] && <SectionHeader as="h3" title={<a href={href({ name: "session", id: d.session })}>{l.store.sessions[d.session].title}</a>} />}

@@ -1,0 +1,6 @@
+/* Page head: a large title left; scope, range and reload right, wrapping under it when narrow. */
+.page-head { display: flex; align-items: flex-end; gap: 8px 16px; flex-wrap: wrap; }
+.page-head .ph-l { min-width: 0; }
+.page .page-head h2 { font-size: 22px; font-weight: 600; }
+.page-head .ph-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.page-head .ph-range { font-size: 12px; color: var(--t-text-3); }

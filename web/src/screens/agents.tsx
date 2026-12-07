@@ -1,3 +1,4 @@
+import { PageHead } from "../components/pagehead";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
 import "@zovaris/sephiro/css/section-header.css";
 import { useEffect, useState } from "preact/hooks";
@@ -5,6 +6,7 @@ import { useLive } from "../lib/live";
 import { sessions } from "../lib/store";
 import { StatsCharts } from "../components/charts";
 import { Spend } from "../components/spend";
+import { Rows } from "../components/skeleton";
 import { Scope } from "../components/scope";
 import { stats } from "../lib/stats";
 import { current, inside } from "../lib/scope";
@@ -13,7 +15,7 @@ import { current, inside } from "../lib/scope";
 function Lifetime() {
   const [C, setC] = useState<(() => preact.JSX.Element) | null>(null);
   useEffect(() => void import("../features/lifetime/lifetime").then((m) => setC(() => m.default)), []);
-  return C ? <C /> : <p class="hint">Reading the events log…</p>;
+  return C ? <C /> : <Rows n={3} label="Reading the events log" />;
 }
 
 // Usage is what the agents cost and used: today's spend against the daily cap, the stats charts
@@ -22,22 +24,21 @@ function Lifetime() {
 export default function Usage() {
   const l = useLive();
   const [all, setAll] = useState(true);
+  const [gen, setGen] = useState(0);
   const cur = current();
   const st = all || !cur ? l.store : { ...l.store, order: l.store.order.filter((id) => inside(l.store.sessions[id]?.dir ?? "", cur)) };
   return (
     <section class="page agents-page" aria-label="Usage">
-      <header>
-        <h2>Usage</h2>
-        <p>Spend, tokens and activity across {sessions(st).length} sessions. <Spend /></p>
+      <PageHead title="Usage" sub={<>Spend, tokens and activity across {sessions(st).length} sessions. <Spend /></>} range="last 24 h" onReload={async () => setGen(gen + 1)}>
         <Scope all={all} onChange={setAll} label="Project filter" />
-      </header>
+      </PageHead>
       <div>
         <SectionHeader as="h3" title="Stats" meta="smithy stats" />
-        <StatsCharts s={stats(st)} />
+        {l.synced ? <StatsCharts s={stats(st)} /> : <Rows n={4} label="Reading the sessions" />}
       </div>
       <div>
         <SectionHeader as="h3" title="Lifetime" meta="/usage · every project" />
-        <Lifetime />
+        <Lifetime key={gen} />
       </div>
     </section>
   );

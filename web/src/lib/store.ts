@@ -19,7 +19,8 @@ export type Limits = { five_hour?: Window; seven_day?: Window };
 export type PR = { number: number; title: string; url: string; branch?: string; checks?: string; draft?: boolean };
 // Changes is session_changes: the folder's branch, uncommitted lines and open PRs.
 export type Changes = { branch?: string; added: number; removed: number; files: number; gh: boolean; pr?: PR; mine?: PR[] };
-export type Tool = { id?: string; name: string; args?: unknown; output?: string; is_error?: boolean };
+// at is when the call finished (its event's time) and took how long it ran, when the runner said.
+export type Tool = { id?: string; name: string; args?: unknown; output?: string; is_error?: boolean; took?: string; at?: string };
 export type Part = { kind: "text"; text: string } | { kind: "tools"; tools: Tool[] } | { kind: "decision"; id: string };
 // Shell is a `!cmd` run (session_shell): the first and last 250 lines, cut set when a "… N lines
 // cut …" line sits between them.
@@ -252,9 +253,10 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         if (!sess || !str(d.name)) return;
         const parts = agentTurn(id).parts;
         const p = parts[parts.length - 1];
-        if (p?.kind === "tools" && mine.has(p)) p.tools.push(d as Tool);
+        const t = { ...d, at } as Tool;
+        if (p?.kind === "tools" && mine.has(p)) p.tools.push(t);
         else {
-          const q: Part = { kind: "tools", tools: p?.kind === "tools" ? [...p.tools, d as Tool] : [d as Tool] };
+          const q: Part = { kind: "tools", tools: p?.kind === "tools" ? [...p.tools, t] : [t] };
           mine.add(q);
           if (p?.kind === "tools") parts[parts.length - 1] = q;
           else parts.push(q);

@@ -24,3 +24,6 @@
 .proj .pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proj .live { width: 6px; height: 6px; border-radius: var(--radius); background: var(--t-wait); }
 .proj .mono { font-size: 11px; color: var(--t-text-3); }
+/* Working and Idle: the status folds above the projects, a quieter heading with its chevron after it. */
+.proj.sgrp { margin-top: 12px; font-size: 11px; color: var(--t-text-3); }
+.proj.sgrp .pn { flex: none; }

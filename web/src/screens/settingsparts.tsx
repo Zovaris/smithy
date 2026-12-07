@@ -33,6 +33,8 @@ import { controlFor, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
 import { ModelSelect } from "../features/chat/modelselect";
+import { LogTable, type LogRow } from "../components/logtable";
+import { Rows } from "../components/skeleton";
 import { saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
 import { setPref, sidebarMode, usePref } from "../lib/prefs";
 import { type Choice, choice, setChoice } from "../lib/mode";
@@ -275,12 +277,12 @@ export function Doctor() {
   useEffect(() => void run(), []);
   const rows = doc ? doctorRows(doc) : [];
   const ok = rows.filter((r) => r.level === "ok");
-  const row = (r: DoctorRow, i: number) => (
-    <li key={i} class={"doc-row " + r.level}>
-      <span class="doc-ic" aria-label={r.level}>{r.level === "ok" ? "✓" : r.level === "warn" ? "!" : r.level === "fail" ? "✕" : "·"}</span>
-      <span class="doc-tx">{r.text}{r.fix && <span class="doc-fix mono">{r.fix}</span>}</span>
-    </li>
-  );
+  const log = (rs: DoctorRow[], label: string): LogRow[] => rs.map((r, i) => ({
+    key: label + i,
+    level: r.level === "fail" ? "err" : r.level === "warn" ? "warn" : "",
+    cells: [<span class={"doc-ic " + r.level}>{r.level}</span>, r.text],
+    detail: r.fix || undefined,
+  }));
   return (
     <div class="doc" id="set-doctor">
       <div class="doc-head">
@@ -289,13 +291,14 @@ export function Doctor() {
         <Button variant="quiet" size="sm" loading={busy} labels={{ loading: "Running" }} onClick={run}>Run again</Button>
         <Button variant="quiet" size="sm" disabled={!doc} onClick={() => doc && navigator.clipboard.writeText(doc.join("\n")).then(() => void notify("Doctor output copied"), () => {})}>Copy as text</Button>
       </div>
+      {!doc && <Rows n={8} label="Running doctor" />}
       {doc && (
         <>
-          <ul class="doc-list">{rows.filter((r) => r.level !== "ok").map(row)}</ul>
+          <LogTable label="Doctor findings" noun="finding" cols={["level", "check"]} rows={log(rows.filter((r) => r.level !== "ok"), "n")} empty="Every check passed." />
           {!!ok.length && (
             <details class="doc-ok">
               <summary>{ok.length} checks passed</summary>
-              <ul class="doc-list">{ok.map(row)}</ul>
+              <LogTable label="Passed checks" noun="check" cols={["", ""]} rows={log(ok, "o")} />
             </details>
           )}
         </>

@@ -1,3 +1,5 @@
+import { PageHead } from "../components/pagehead";
+import { Rows } from "../components/skeleton";
 import { Button } from "@zovaris/sephiro/button";
 import { Input } from "@zovaris/sephiro/input";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
@@ -29,6 +31,7 @@ export default function Sessions() {
   const live = sessions(l.store);
   const [f, setF] = useState<Filter>(() => ({ q: "", status: "", agent: "", project: scopeAll() ? "" : current() }));
   const [pg, setPg] = useState(firstPage);
+  const [gen, setGen] = useState(0);
   const [res, setRes] = useState<SessionList | null>(null);
   const [err, setErr] = useState("");
   const [pl, setPl] = useState<ProjectList | null>(null);
@@ -39,7 +42,7 @@ export default function Sessions() {
     let on = true;
     const t = setTimeout(() => getJSON<SessionList>(pageURL(f, cursor)).then((r) => on && (setRes(r), setErr("")), (e) => on && setErr(String((e as Error).message ?? e))), f.q ? 200 : 0);
     return () => ((on = false), clearTimeout(t));
-  }, [f, cursor, live.length, stamp]);
+  }, [f, cursor, live.length, stamp, gen]);
   const set = (p: Partial<Filter>) => (setF({ ...f, ...p }), setPg(firstPage()));
   const rows = (res?.sessions ?? []) as Sess[];
   const total = res?.total ?? rows.length;
@@ -48,13 +51,9 @@ export default function Sessions() {
   const working = live.filter((s) => s.status === "working" || s.status === "needs_you").length;
   return (
     <section class="page sess-page" aria-label="Sessions">
-      <header>
-        <div>
-          <h2>Sessions</h2>
-          <p>{live.length} sessions · {working} running</p>
-        </div>
-        <Button variant="primary" onClick={() => go({ name: "new" })}>New session</Button>
-      </header>
+      <PageHead title="Sessions" sub={<>{live.length} sessions · {working} running</>} onReload={async () => setGen(gen + 1)}>
+        <Button variant="primary" size="sm" onClick={() => go({ name: "new" })}>New session</Button>
+      </PageHead>
       <div class="sess-filters" role="search">
         <Input type="search" aria-label="Search sessions" placeholder="Search title, project or agent" value={f.q} onInput={(e) => set({ q: e.currentTarget.value })} spellcheck={false} />
         <Select ariaLabel="Status" value={f.status} onValueChange={(status) => set({ status })} options={STATUSES} />
@@ -62,6 +61,7 @@ export default function Sessions() {
         <Select ariaLabel="Project" value={f.project} onValueChange={(project) => (setScopeAll(!project), set({ project }))} options={[{ value: "", label: "All projects" }, ...[...new Set([current(), ...(pl?.known ?? pl?.projects ?? []).map((x) => x.dir)])].filter(Boolean).map((d) => ({ value: d, label: projectName(d) }))]} />
       </div>
       <div class="card sess-list" aria-busy={!res} style={res ? undefined : `min-height:${Math.min(live.length, PAGE_SIZE) * 37}px`}>
+        {!res && !err && <Rows n={Math.min(live.length || 6, 12)} label="Reading the sessions" />}
         {err && <p class="hint">Could not read the sessions: {err}</p>}
         {res && !rows.length && <p class="hint">{live.length ? "No session matches these filters." : <>No sessions yet. <a href="#/new">Start one</a>.</>}</p>}
         {rows.map((s) => (

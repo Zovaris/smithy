@@ -25,8 +25,11 @@ go build -o "$work/bin/smithy" "$root/cmd/smithy" || exit 1
 # A stand-in claude so the demo daemon has one agent ready; --demo never runs it.
 printf '#!/bin/sh\necho "claude 2.0.0 (stand-in)"\n' >"$work/bin/claude" && chmod +x "$work/bin/claude"
 export SMITHY_HOME="$work/home" PATH="$work/bin:$PATH"
-port="${SIZES_PORT:-7598}"
-smithy daemon --bg --demo --port "$port" --mode linger --linger 10m >/dev/null || exit 1
+# A free port, not a fixed one: two checkouts running the tests at once (or a daemon left from an
+# earlier run) held 7598, and the second daemon exited before it listened.
+port="${SIZES_PORT:-$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')}"
+smithy daemon --bg --demo --port "$port" --mode linger --linger 10m >/dev/null ||
+  { cat "$SMITHY_HOME/daemon.log" >&2 2>/dev/null; exit 1; }
 url="$(smithy web </dev/null)"
 token="${url##*token=}"
 api() { curl -fsS -H "Authorization: Bearer $token" -H "Content-Type: application/json" -X "$1" "http://127.0.0.1:$port$2" -d "$3"; }

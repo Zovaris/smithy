@@ -9,6 +9,7 @@ import { usd } from "../lib/stats";
 import { agentName, type Changes, type PR, type Sess, type Store } from "../lib/store";
 import { hit, kilo, pct, type Report } from "../lib/context";
 import { St } from "./ui";
+import { Timeline } from "./timeline";
 import "./sessionside.css";
 
 // Family is the open session's parent (↑) and sub-sessions (└); hidden when it has neither.
@@ -92,13 +93,15 @@ function ChangesBlock({ c }: { c: Changes }) {
   );
 }
 
-// SessionSide is the open session's blocks at the top of the side panel: family, context, changes.
+// SessionSide is the open session's blocks at the top of the side panel: family, context, the run
+// timeline, changes.
 export function SessionSide({ store, s, report, onContext }: { store: Store; s: Sess; report?: Report; onContext: () => void }) {
   const c = store.changes?.[s.id];
   return (
     <>
       <Family store={store} s={s} />
       <Context store={store} s={s} report={report} onOpen={onContext} />
+      <Timeline store={store} s={s} />
       {c && <ChangesBlock c={c} />}
     </>
   );

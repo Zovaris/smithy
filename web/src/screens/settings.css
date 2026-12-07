@@ -80,6 +80,16 @@
 .set-ver { padding: 8px 10px 0; border-top: 1px solid var(--t-line); }
 @media (min-width: 1024px) { .set-page .set-filter, .set-about, .set-jump { display: none; } }
 @media (max-width: 1023px) { .set-jump .sph-select { width: 100%; } }
+/* 760-1023px: the sections open as a sheet from the left (the wide sidebar's list), not a Select. */
+.set-open { display: none; }
+@media (min-width: 760px) and (max-width: 1023px) {
+  .set-page .set-jump, .set-page > .set-filter { display: none; }
+  .set-page .set-open { display: inline-flex; align-self: flex-start; gap: 8px; }
+}
+.set-scrim { z-index: 29; }
+.set-sheet { position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; width: min(292px, 86vw); display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 12px 12px; background: var(--t-side); border-right: 1px solid var(--t-line); box-shadow: 8px 0 32px rgb(0 0 0 / .16); animation: set-in var(--sph-motion-panel) var(--sph-ease-drawer); }
+@keyframes set-in { from { transform: translateX(-24px); opacity: 0; } }
+@media (min-width: 1024px) { .set-open, .set-sheet, .set-scrim { display: none; } }
 @media (min-width: 1024px) { .set-page > header { display: none; } .set-body > .sph-section-header h3 { font-size: 22px; font-weight: 600; color: var(--t-text); } }
 /* Setting rows: a dot marks a changed value; reset is an icon in a fixed slot right of the control,
    shown on hover or focus so nothing shifts. Descriptions are muted, two lines at most. */
@@ -92,18 +102,13 @@
 .sph-settings__row:hover .reset, .sph-settings__row:focus-within .reset { opacity: 1; }
 @media (hover: none) { .reset-slot .reset { opacity: 1; } }
 .reset svg.i { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-/* Doctor: flat rows, failures and warnings first, passed checks folded. */
+/* Doctor: a log table, failures and warnings first (a fix opens under its row), passed checks folded. */
 .doc { display: flex; flex-direction: column; gap: 12px; }
 .doc-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; }
-.doc-list { margin: 0; padding: 0; list-style: none; }
-.doc-row { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--t-line); font-size: 13px; line-height: 1.45; }
-.doc-row:first-child { border-top: 0; }
-.doc-ic { flex: none; width: 16px; text-align: center; font-weight: 600; color: var(--t-text-3); }
-.doc-row.ok .doc-ic { color: var(--t-ok); }
-.doc-row.warn .doc-ic { color: var(--t-wait); }
-.doc-row.fail .doc-ic { color: var(--t-fail); }
-.doc-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.doc-fix { font-size: 12px; color: var(--t-text-3); white-space: pre-wrap; }
+.doc-ic { color: var(--t-text-3); }
+.doc-ic.ok { color: var(--t-ok); }
+.doc-ic.warn { color: var(--t-wait); }
+.doc-ic.fail { color: var(--t-fail); }
 .doc-ok summary { cursor: pointer; padding: 8px 0; font-size: 13px; color: var(--t-text-2); border-top: 1px solid var(--t-line); }
 /* Flat sections: no frame around a group of settings; rows keep their hairlines. Only the agent
    list, an interactive list, keeps its surface. */

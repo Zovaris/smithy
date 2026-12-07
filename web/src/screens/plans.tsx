@@ -1,3 +1,4 @@
+import { PageHead } from "../components/pagehead";
 import { Scope, useScope } from "../components/scope";
 import { Notice } from "@zovaris/sephiro/notice";
 import { Table } from "@zovaris/sephiro/table";
@@ -8,6 +9,7 @@ import { useHashLocation } from "wouter-preact/use-hash-location";
 import { Md } from "../components/md";
 import { Empty } from "../components/empty";
 import { Skeleton } from "../components/skeleton";
+import { LogTable } from "../components/logtable";
 import { go } from "../lib/router";
 import { openPR, prSession } from "../lib/jump";
 import { live } from "../lib/live";
@@ -74,11 +76,9 @@ function ListPage() {
   const n = (p: PlanInfo, s: string) => p.counts[s] ?? 0;
   return (
     <section class="page pl" aria-label="Plans">
-      <header>
-        <h2>Plans</h2>
-        <p>{l.plans.length ? `${l.plans.length} plan${l.plans.length === 1 ? "" : "s"} in ${l.home}` : `No plans in ${l.home} yet.`}</p>
+      <PageHead title="Plans" sub={l.plans.length ? `${l.plans.length} plan${l.plans.length === 1 ? "" : "s"} in ${l.home}` : `No plans in ${l.home} yet.`}>
         <Scope all={all} onChange={setAll} />
-      </header>
+      </PageHead>
       {l.plans.length === 0 ? (
         <Empty title="No plans yet" action="New session" onAction={() => go({ name: "new" })} command={ADD}>
           smelt writes a plan, a spec and its task files, to <code>{l.home}/&lt;repo&gt;/&lt;plan&gt;</code> when it plans work.
@@ -127,15 +127,12 @@ function PlanPage({ repo, plan }: { repo: string; plan: string }) {
       </header>
       <section aria-label="Tasks" class="pl-sec">
         <h3>Tasks</h3>
-        <div class="card scrollx">
-          <Table density="compact" rowKey="id" rows={rows} emptyMessage="No task files in this plan." columns={[
-            { key: "nn", label: "#", width: "48px", render: (r: TR) => <span class="t3 mono">{r.t.nn}</span> },
-            { key: "title", label: "Task", render: (r: TR) => <a href={fileHref(repo, plan, fileOf(r.t))}>{r.t.title || fileOf(r.t)}</a> },
-            { key: "status", label: "Status", render: (r: TR) => <Status t={r.t} /> },
-            { key: "pr", label: "PR", render: (r: TR) => <PR t={r.t} /> },
-            { key: "blockers", label: "Blocked by", render: (r: TR) => <span class="t3">{r.t.blockers.join(", ") || "-"}</span> },
-          ]} />
-        </div>
+        <LogTable label="Tasks" noun="task" empty="No task files in this plan." cols={["#", "status", "PR", "task"]} rows={rows.map((r) => ({
+          key: r.id,
+          level: statusOf(r.t).tone === "err" ? "err" : r.t.blocked ? "warn" : "",
+          cells: [r.t.nn, <Status t={r.t} />, <PR t={r.t} />, <a class="pl-task" href={fileHref(repo, plan, fileOf(r.t))}>{r.t.title || fileOf(r.t)}</a>],
+          detail: r.t.blockers.length ? "blocked by " + r.t.blockers.join(", ") + "\n" + fileOf(r.t) : undefined,
+        }))} />
       </section>
       <section aria-label="Spec" class="pl-sec">
         <h3>Spec {p.spec && <a class="pl-file" href={fileHref(repo, plan, "spec.md")}>spec.md</a>}</h3>

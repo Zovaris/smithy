@@ -4,13 +4,12 @@ import { ActivityHeatmap } from "@zovaris/sephiro/activity-heatmap";
 import { MetricTable } from "@zovaris/sephiro/metric-table";
 import { Notice } from "@zovaris/sephiro/notice";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
-import { Skeleton } from "@zovaris/sephiro/skeleton";
+import { Rows } from "../../components/skeleton";
 import { Stat } from "@zovaris/sephiro/stat";
 import "@zovaris/sephiro/css/activity-heatmap.css";
 import "@zovaris/sephiro/css/metric-table.css";
 import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/section-header.css";
-import "@zovaris/sephiro/css/skeleton.css";
 import "@zovaris/sephiro/css/stat.css";
 import "./lifetime.css";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -59,7 +58,7 @@ export default function Lifetime() {
     return () => ro.disconnect();
   }, [life]);
   if (err) return <Notice variant="danger">Lifetime usage could not load: {err}</Notice>;
-  if (!life) return <Skeleton height={96} width="100%" aria-label="Reading the events log" />;
+  if (!life) return <Rows n={3} label="Reading the events log" />;
   return (
     <div class="lifetime">
       <div class="life-stats">

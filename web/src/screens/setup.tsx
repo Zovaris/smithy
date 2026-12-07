@@ -33,7 +33,7 @@ import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
 import { I } from "../components/icons";
 import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, PushDevice, Serve } from "./settingsparts";
-import { Skeleton } from "../components/skeleton";
+import { Rows, Skeleton } from "../components/skeleton";
 import { ServiceSwitches } from "../components/services";
 
 const Roles = lazy(() => import("./roles"));
@@ -127,6 +127,7 @@ export default function Setup() {
   }, [sid]);
   // On a wide window the app sidebar becomes Settings' own (main.tsx leaves #set-side empty for it).
   const [side, setSide] = useState<HTMLElement | null>(null);
+  const [sheet, setSheet] = useState(false);
   useEffect(() => setSide(document.getElementById("set-side")), []);
   // Esc goes back to where Settings was opened from, unless a field, menu or dialog has it.
   useEffect(() => {
@@ -181,7 +182,7 @@ export default function Setup() {
   const label = nav.find((x) => x.id === sec)?.label ?? "";
 
   let body;
-  if (NEEDS_TOKEN.has(sec) && !st) body = <p class="t3">{stErr ? "This section needs this machine's daemon token: " + stErr : "Reading the settings…"}</p>;
+  if (NEEDS_TOKEN.has(sec) && !st) body = stErr ? <p class="t3">{"This section needs this machine's daemon token: " + stErr}</p> : <Rows n={6} label="Reading the settings" />;
   else if (sec === "agents")
     body = (
       <>
@@ -233,9 +234,9 @@ export default function Setup() {
         {sec === "appearance" && <Appearance st={st} onMsg={say} />}
         {sec === "serve" && <><ServiceSwitches wide /><Serve st={st!} onSaved={saved} /></>}
         {sec === "notify" && <><PushDevice onMsg={say} /><Channels /></>}
-        {sec === "models" && <Suspense fallback={null}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
-        {sec === "servers" && <Suspense fallback={null}><ServersSection onSaved={say} /></Suspense>}
-        {sec === "devices" && <Suspense fallback={null}><DevicesSection onSaved={say} /></Suspense>}
+        {sec === "models" && <Suspense fallback={<Rows label="Reading the roles" />}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
+        {sec === "servers" && <Suspense fallback={<Rows label="Reading the servers" />}><ServersSection onSaved={say} /></Suspense>}
+        {sec === "devices" && <Suspense fallback={<Rows label="Reading the devices" />}><DevicesSection onSaved={say} /></Suspense>}
         {sec === "advanced" && g && (
           <div class="card">
             <div class="kv"><St s={g.enabled ? "ready" : "idle"} word={g.enabled ? "on" : "off"} /><span>Dangerous-command guard</span><span class="sp" /><span class="mono t3">{g.block.length} blocked · {g.allow.length} allowed</span></div>
@@ -253,6 +254,22 @@ export default function Setup() {
       </>
     );
 
+  // The section list: the app sidebar's place on a wide window, a sheet from the left at 760-1023px.
+  const sideBody = (
+    <>
+      <a class="set-back" href={back()} onClick={(x) => (x.preventDefault(), goBack())}><I n="chev" sm />Back</a>
+      {filter("set-side-filter")}
+      <nav class="set-nav" aria-label="Settings sections">
+        {nav.map((x, i) => (
+          <>
+            {x.group && x.group !== nav[i - 1]?.group && <h5>{x.group}</h5>}
+            <a href={"#/settings/" + x.id} aria-current={!q.trim() && x.id === sec ? "page" : undefined} onClick={(ev) => (ev.preventDefault(), pick(x.id))}>{x.label}</a>
+          </>
+        ))}
+      </nav>
+      <p class="t3 small mono set-ver">{versionLine(version)}</p>
+    </>
+  );
   return (
     <section class="page set-page" aria-label="Settings">
       <header>
@@ -267,25 +284,21 @@ export default function Setup() {
       <div class="set-jump">
         <Select size="sm" ariaLabel="Settings section" value={sec} options={nav.map((x) => ({ value: x.id, label: x.label }))} onValueChange={pick} />
       </div>
+      <Button size="sm" variant="secondary" className="set-open" aria-haspopup="dialog" aria-expanded={sheet} onClick={() => setSheet(true)}><I n="menu" sm />{label}</Button>
+      {sheet && createPortal(
+        <>
+          <div class="scrim set-scrim" onClick={() => setSheet(false)} />
+          <div class="set-side set-sheet" role="dialog" aria-modal="true" aria-label="Settings sections" ref={(el) => void (el && !el.contains(document.activeElement) && el.querySelector<HTMLElement>("[aria-current=page], a")?.focus())}
+            onKeyDown={(x) => x.key === "Escape" && (x.preventDefault(), setSheet(false))} onClick={(x) => (x.target as HTMLElement).closest("a") && setSheet(false)}>
+            {sideBody}
+          </div>
+        </>, document.body)}
       {filter("set-filter")}
       <div class="set-body">
         {q.trim() ? (found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>) : <><SectionHeader as="h3" title={label} />{body}</>}
       </div>
       <p class="t3 small mono about set-about" aria-label="About">{versionLine(version)}</p>
-      {side && createPortal(
-        <>
-          <a class="set-back" href={back()} onClick={(x) => (x.preventDefault(), goBack())}><I n="chev" sm />Back</a>
-          {filter("set-side-filter")}
-          <nav class="set-nav" aria-label="Settings sections">
-            {nav.map((x, i) => (
-              <>
-                {x.group && x.group !== nav[i - 1]?.group && <h5>{x.group}</h5>}
-                <a href={"#/settings/" + x.id} aria-current={!q.trim() && x.id === sec ? "page" : undefined} onClick={(ev) => (ev.preventDefault(), pick(x.id))}>{x.label}</a>
-              </>
-            ))}
-          </nav>
-          <p class="t3 small mono set-ver">{versionLine(version)}</p>
-        </>, side)}
+      {side && createPortal(sideBody, side)}
     </section>
   );
 }

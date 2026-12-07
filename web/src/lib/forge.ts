@@ -43,3 +43,13 @@ export function cellsOf(r: Pick<StatsRow, "cells">, n: number): Record<string, s
   for (let i = 0; i < n; i++) out["c" + i] = r.cells[i] ?? "";
   return out;
 }
+
+// change is a count against the period before: "↑ 12% vs prev", "↓ 40% vs prev", "same as prev",
+// or "new vs 0 prev" when there was nothing before.
+export function change(now: number, prev: number): string {
+  if (!Number.isFinite(now) || !Number.isFinite(prev)) return "";
+  if (now === prev) return "same as prev";
+  if (prev === 0) return "new vs 0 prev";
+  const p = Math.round(((now - prev) / prev) * 100);
+  return (p > 0 ? "↑ " : "↓ ") + Math.abs(p) + "% vs prev";
+}

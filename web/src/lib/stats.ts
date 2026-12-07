@@ -12,6 +12,7 @@ export type Stats = {
   output: number;
   tps: number | null;
   hourly: number[];
+  failed: number[]; // of hourly, the runs that failed
   costBy: { id: string; label: string; value: number }[];
   tokensBy: { id: string; label: string; value: number }[];
   tpsSeries: number[];
@@ -28,10 +29,13 @@ export function rate(s: Sess): number | null {
 
 export function stats(st: Store, now = Date.now()): Stats {
   const ss = sessions(st);
-  const hourly = Array<number>(24).fill(0);
+  const hourly = Array<number>(24).fill(0), failed = Array<number>(24).fill(0);
   for (const s of ss) {
     const age = now - Date.parse(s.created);
-    if (age >= 0 && age < 24 * HOUR) hourly[23 - Math.floor(age / HOUR)]++;
+    if (age < 0 || age >= 24 * HOUR) continue;
+    const h = 23 - Math.floor(age / HOUR);
+    hourly[h]++;
+    if (s.status === "failed") failed[h]++;
   }
   const costs = ss.filter((s) => s.usage?.cost_usd != null);
   const rates = ss.map(rate).filter((r): r is number => r != null);
@@ -46,6 +50,7 @@ export function stats(st: Store, now = Date.now()): Stats {
     output: ss.reduce((n, s) => n + (s.usage?.output_tokens ?? 0), 0),
     tps: rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : null,
     hourly,
+    failed,
     costBy: top((s) => s.usage?.cost_usd ?? 0),
     tokensBy: top((s) => (s.usage?.input_tokens ?? 0) + (s.usage?.output_tokens ?? 0)),
     tpsSeries: [...ss].reverse().map(rate).filter((r): r is number => r != null).slice(-24),
