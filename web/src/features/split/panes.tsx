@@ -7,6 +7,7 @@ import "@zovaris/sephiro/css/resizable.css";
 import "@zovaris/sephiro/css/context-menu.css";
 import "./split.css";
 import { I } from "../../components/icons";
+import { keys } from "../../lib/keys";
 import { St } from "../../components/ui";
 import Missing from "../chat/missing";
 import { useLive } from "../../lib/live";
@@ -101,7 +102,7 @@ export default function Panes({ ids, f, setF, pane }: Props) {
       <section class={"pane" + (two && i === at ? " on" : "")} aria-label={s?.title ?? "Session"} onPointerDown={() => setF(i)} onFocusIn={() => setF(i)}>
         {two && (
           <div class="pane-bar">
-            <Kbd keys={"⌥" + (i + 1)} variant="ghost" />
+            <Kbd keys={keys("alt+" + (i + 1))} variant="ghost" />
             <span class="t">{s?.title ?? id}</span>
             {s && <St s={s.status} />}
             <IconButton size="sm" label={"Close " + (s?.title ?? "pane")} title="Close pane" onClick={() => close(i)} icon={<I n="x" sm />} />
