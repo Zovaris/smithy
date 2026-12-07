@@ -15,6 +15,8 @@
 .sessrow .sess .st { font-size: 0; gap: 0; width: 12px; justify-content: center; flex: none; }
 .sessrow .sess .st.run::before { font-size: 12px; }
 .sessrow .sess .t { flex: 1; min-width: 0; font-weight: 400; }
+.sessrow .sess .fk { display: inline-grid; flex: none; margin-right: -4px; color: var(--t-text-3); }
+.sessrow .sess .fk svg.i { width: 12px; height: 12px; }
 .sessrow .sess[aria-current="page"] .t { font-weight: 500; }
 .sessrow .age { flex: none; font-size: 11px; color: var(--t-text-3); }
 .proj { display: flex; align-items: center; gap: 6px; width: 100%; height: var(--control-h); margin-top: 8px; padding: 0 12px; border-radius: var(--radius); font-size: 12px; font-weight: 500; color: var(--t-text-2); text-align: left; }

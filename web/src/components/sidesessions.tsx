@@ -7,6 +7,7 @@ import { pref, setPref } from "../lib/prefs";
 import { follow, href } from "../lib/router";
 import { ago, filterSessions, place, projectGroups, type Sess } from "../lib/store";
 import { at, useRows } from "../lib/virtual";
+import { G } from "./glyphs";
 import { I } from "./icons";
 import { St } from "./ui";
 import { Rows } from "./skeleton";
@@ -41,6 +42,7 @@ export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: strin
     <div class="sessrow">
       <a class="sess" href={href({ name: "session", id: s.id })} onClick={(e) => follow(e, { name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
         <St s={s.status} />
+        {s.fork_of && <span class="fk" title={"Forked from " + (ss.find((p) => p.id === s.fork_of)?.title ?? s.fork_of)}><G n="fork" /></span>}
         <span class="t" title={s.title}>{s.title}</span>
         <span class="age" title={[place(s) || "no project", ago(s.active || s.updated)].join(" · ")}>{ago(s.active || s.updated)}</span>
       </a>

@@ -129,7 +129,9 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
           )}
           {!(k === items.length - 1 && s.status === "working") && (() => {
             const m = turnMeta(items, k, s.updated, s.status === "working");
-            return <MsgBar id={s.id + "@" + it.at} text={turnText(it)} who={agentName(s.agent) + " · " + (sessionModel(s.agent, s.model) || "default model")} took={m.took} tps={m.tps} at={it.at} />;
+            const seq = it.seq;
+            return <MsgBar id={s.id + "@" + it.at} text={turnText(it)} who={agentName(s.agent) + " · " + (sessionModel(s.agent, s.model) || "default model")} took={m.took} tps={m.tps} at={it.at}
+              onFork={seq ? () => void import("./fork").then((f) => f.fork(s.id, seq)) : undefined} />;
           })()}
         </div>
       </div>
