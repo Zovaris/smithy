@@ -503,6 +503,26 @@ type Handoff struct {
 	Migrated string `json:"migrated,omitempty"`
 }
 
+// ImportableSession is one session another harness keeps on the machine (GET /v1/migrate/sessions).
+type ImportableSession struct {
+	Harness string    `json:"harness"`
+	ID      string    `json:"id"`
+	Title   string    `json:"title"`
+	Dir     string    `json:"dir,omitempty"`
+	Updated time.Time `json:"updated"`
+	Resume  string    `json:"resume"`
+}
+
+// ImportedSession is POST /v1/migrate/import: the smithy session started from another harness's
+// session Source, and the command that resumes the original there.
+type ImportedSession struct {
+	Session string `json:"session"`
+	Harness string `json:"harness"`
+	Source  string `json:"source"`
+	Resume  string `json:"resume"`
+	Dir     string `json:"dir"`
+}
+
 // TaskRunReq is the task_run tool's request: a shell command or a workflow name, run in the
 // background in cwd (default: the session's folder) for at most timeout seconds; digest says
 // what of the output the result message keeps.

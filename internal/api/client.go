@@ -588,6 +588,24 @@ func (c *Client) Handoff(ctx context.Context, id, to, path string) (Handoff, err
 	return h, err
 }
 
+// ImportableSessions is GET /v1/migrate/sessions: the newest sessions of Claude Code, Codex and
+// OpenCode on the daemon's machine.
+func (c *Client) ImportableSessions(ctx context.Context, limit int) ([]ImportableSession, error) {
+	var r struct {
+		Sessions []ImportableSession `json:"sessions"`
+	}
+	err := c.call(ctx, "GET", "/v1/migrate/sessions?limit="+strconv.Itoa(limit), nil, &r)
+	return r.Sessions, err
+}
+
+// ImportSession is POST /v1/migrate/import: start a session from another harness's session (its
+// id or transcript path ref) with a summary of it; dir and to (<harness>[:<model>]) are optional.
+func (c *Client) ImportSession(ctx context.Context, harness, ref, dir, to string) (ImportedSession, error) {
+	var s ImportedSession
+	err := c.call(ctx, "POST", "/v1/migrate/import", map[string]string{"harness": harness, "ref": ref, "dir": dir, "to": to}, &s)
+	return s, err
+}
+
 // SetSessionModel is PUT /v1/sessions/{id}/model: the model and effort its next turns run with.
 func (c *Client) SetSessionModel(ctx context.Context, id, model, effort string) (Session, error) {
 	var s Session

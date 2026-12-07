@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Zovaris/smithy/internal/migrate"
 	"io"
 	"mime"
 	"net"
@@ -75,6 +76,8 @@ type Server struct {
 	GoalMaxCost  float64
 	// Runners makes each session's runner; nil: DefaultRunner.
 	Runners RunnerFor
+	// Migrate is where the other harnesses keep their sessions; zero: their usual folders.
+	Migrate migrate.Roots
 	// Version is the daemon binary's version, reported in State so a client can warn on a mismatch.
 	Version string
 	// Origins are the page origins (daemon.origins) a detached client may call the API from.
@@ -379,6 +382,8 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/sessions/{id}/compact", sv.compactSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/btw", sv.btw)
 	mux.HandleFunc("POST /v1/sessions/{id}/handoff", sv.handoff)
+	mux.HandleFunc("GET /v1/migrate/sessions", sv.listImportable)
+	mux.HandleFunc("POST /v1/migrate/import", sv.importSession)
 	mux.HandleFunc("GET /v1/sessions/{id}/context", sv.getSessionContext)
 	sv.filesRoutes(mux)
 	sv.prRoutes(mux)
