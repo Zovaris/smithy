@@ -2,6 +2,7 @@ import { SectionHeader } from "@zovaris/sephiro/section-header";
 import "@zovaris/sephiro/css/section-header.css";
 import { useEffect, useState } from "preact/hooks";
 import { issueHint, loadLinks, prHint, prTone, type Links } from "../lib/links";
+import { safeHref } from "../lib/href";
 
 // SessionLinks is the session's linked work in the side panel: its PRs and issues, kept live by
 // the daemon's session_links events (read once here when none has arrived yet).
@@ -26,7 +27,7 @@ export function SessionLinks({ id, links, hide }: { id: string; links?: Links; h
         {l?.prs.map((p) => (
           <div class="row2">
             <div class="top2">
-              <a class="tt1 mono" href={p.url} target="_blank" rel="noreferrer">#{p.number}</a>
+              <a class="tt1 mono" href={safeHref(p.url)} target="_blank" rel="noreferrer">#{p.number}</a>
               <span class="t3">{p.title}</span>
               <span class="sp" />
               <span class={"st " + prTone(p)}>{p.checks || p.state.toLowerCase()}</span>
@@ -37,7 +38,7 @@ export function SessionLinks({ id, links, hide }: { id: string; links?: Links; h
         {l?.issues.map((i) => (
           <div class="row2">
             <div class="top2">
-              <a class="tt1 mono" href={i.url} target="_blank" rel="noreferrer">{i.id}</a>
+              <a class="tt1 mono" href={safeHref(i.url)} target="_blank" rel="noreferrer">{i.id}</a>
               <span class="t3">{i.title}</span>
             </div>
             <span class="t3 small">{issueHint(i)}</span>

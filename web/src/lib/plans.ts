@@ -3,7 +3,7 @@
 // page's address names what is open: #/plans, #/plans/<repo>/<plan>, #/plans/<repo>/<plan>/<file>.
 import { scoped } from "./scope";
 import { getJSON } from "./client";
-import { safeHref } from "../components/md";
+import { safeHref } from "./href";
 import type { Plan, PlanFile, PlanList, TaskCard } from "./api.gen";
 
 // fileParts is what the file page shows: a task file's title and header lines (Status, Blocked by,

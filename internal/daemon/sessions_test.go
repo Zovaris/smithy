@@ -511,7 +511,7 @@ func TestEmitDiff(t *testing.T) {
 const fakeAgent = `#!/bin/sh
 log=$5; prompt=$6
 printf 'cli=%s proto=%s cwd=%s ' "$AGENT_CLI" "$AGENT_PROTOCOL" "$3" > "$log"
-if grep -q block "$prompt"; then trap 'echo term > "$log.term"; kill $!; exit 0' TERM; sleep 30 & wait; fi
+if grep -q hold-until-stopped "$prompt"; then trap 'echo term > "$log.term"; kill $!; exit 0' TERM; sleep 30 & : > "$log.ready"; wait; fi
 cat "$prompt" >> "$log"
 echo '{"input_tokens":3,"output_tokens":4}' > "$log.usage.json"
 `
@@ -536,9 +536,20 @@ func TestCLIRunnerTurn(t *testing.T) {
 		t.Errorf("streamed %q usage %+v", e.text, e.usage)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	go func() { time.Sleep(300 * time.Millisecond); cancel() }()
+	// The marker never appears in the system prompt, so only this turn holds. Stop it once the
+	// agent has set its TERM trap and started its child, not after a fixed sleep: a stop before
+	// the trap would kill the shell alone.
+	ready := filepath.Join(sdir, "turn-2.log.ready")
+	go func() {
+		for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			if _, err := os.Stat(ready); err == nil {
+				break
+			}
+		}
+		cancel()
+	}()
 	start := time.Now()
-	if _, err := r.Turn(ctx, "block", nil, e); !errors.Is(err, context.Canceled) || time.Since(start) > stopGrace+5*time.Second {
+	if _, err := r.Turn(ctx, "hold-until-stopped", nil, e); !errors.Is(err, context.Canceled) || time.Since(start) > stopGrace+5*time.Second {
 		t.Errorf("stop: %v after %s", err, time.Since(start))
 	}
 	if _, err := os.Stat(filepath.Join(sdir, "turn-2.log.term")); err != nil {

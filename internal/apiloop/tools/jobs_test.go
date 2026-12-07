@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Zovaris/smithy/internal/proc"
 )
 
 type fakeJob struct {
@@ -22,7 +24,7 @@ type fakeJob struct {
 
 func (j *fakeJob) ID() string            { return j.id }
 func (j *fakeJob) Done() <-chan struct{} { return j.done }
-func (j *fakeJob) Stop()                 { j.mu.Lock(); j.stop = true; j.mu.Unlock(); j.cmd.Process.Kill() }
+func (j *fakeJob) Stop()                 { j.mu.Lock(); j.stop = true; j.mu.Unlock(); proc.Kill(j.cmd) }
 func (j *fakeJob) Status() (string, int, string) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -64,8 +66,9 @@ func (f *fakeJobs) Start(argv, env []string, dir, cmd string) Job {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	j := &fakeJob{id: fmt.Sprintf("j%d", len(f.jobs)+1), done: make(chan struct{})}
-	j.cmd = exec.Command(argv[0], argv[1:]...)
+	j.cmd = exec.CommandContext(context.Background(), argv[0], argv[1:]...)
 	j.cmd.Dir = dir
+	proc.Tree(j.cmd)
 	j.cmd.Stdout, j.cmd.Stderr = lockedWriter{j}, lockedWriter{j}
 	if err := j.cmd.Start(); err != nil {
 		panic(err)

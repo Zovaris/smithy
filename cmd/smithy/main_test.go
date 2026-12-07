@@ -103,20 +103,24 @@ func listed() []string {
 func TestEveryCommandHelpAndUnknownOption(t *testing.T) {
 	t.Parallel()
 	repo, env := sandbox(t)
-	for _, name := range listed() {
-		t.Run(name, func(t *testing.T) {
-			for _, h := range [][]string{{"--help"}, {"-h"}, {"x", "--help"}} {
-				out, errOut, code := run(t, repo, env, append([]string{name}, h...)...)
-				if code != 0 || strings.TrimSpace(out) == "" {
-					t.Errorf("%s %v: exit %d, stdout %q, stderr %q", name, h, code, out, errOut)
+	// The group returns once every parallel subtest is done, so the side-effect check sees them all.
+	t.Run("commands", func(t *testing.T) {
+		for _, name := range listed() {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				for _, h := range [][]string{{"--help"}, {"-h"}, {"x", "--help"}} {
+					out, errOut, code := run(t, repo, env, append([]string{name}, h...)...)
+					if code != 0 || strings.TrimSpace(out) == "" {
+						t.Errorf("%s %v: exit %d, stdout %q, stderr %q", name, h, code, out, errOut)
+					}
 				}
-			}
-			out, errOut, code := run(t, repo, env, name, "--bogus-flag")
-			if code != 2 || !strings.Contains(errOut, "smithy "+name+": unknown option --bogus-flag") || out != "" {
-				t.Errorf("%s --bogus-flag: exit %d, stdout %q, stderr %q", name, code, out, errOut)
-			}
-		})
-	}
+				out, errOut, code := run(t, repo, env, name, "--bogus-flag")
+				if code != 2 || !strings.Contains(errOut, "smithy "+name+": unknown option --bogus-flag") || out != "" {
+					t.Errorf("%s --bogus-flag: exit %d, stdout %q, stderr %q", name, code, out, errOut)
+				}
+			})
+		}
+	})
 	entries, _ := os.ReadDir(repo)
 	for _, e := range entries {
 		if e.Name() != ".git" {

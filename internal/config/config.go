@@ -444,11 +444,13 @@ func UserOnly(key string) bool {
 	return strings.HasPrefix(key, "provider.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
 }
 
+// warnedRepo holds the repo file and key pairs already warned about, so each repo warns once.
 var warnedRepo sync.Map
 
 func warnRepoKey(key string) {
-	if _, done := warnedRepo.LoadOrStore(key, true); !done {
-		fmt.Fprintf(os.Stderr, "smithy: %s in %s ignored: it is read from your own settings only (smithy config set %s …)\n", key, RepoFile(), key)
+	file := RepoFile()
+	if _, done := warnedRepo.LoadOrStore(file+"\x00"+key, true); !done {
+		fmt.Fprintf(os.Stderr, "smithy: %s in %s ignored: it is read from your own settings only (smithy config set %s …)\n", key, file, key)
 	}
 }
 

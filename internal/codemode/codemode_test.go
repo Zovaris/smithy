@@ -98,7 +98,9 @@ func TestToolErrorBecomesCatchableException(t *testing.T) {
 }
 
 func TestTimeCapStopsInfiniteLoop(t *testing.T) {
-	if _, err := run(t, &fakeTools{}, `1`, Limits{Time: time.Minute}); err != nil {
+	// Run alone, this is the process's first program: compiling the engine (seconds, far more
+	// under -race) must not count against its time limit.
+	if _, err := run(t, &fakeTools{}, `1`, Limits{Time: 5 * time.Second}); err != nil {
 		t.Fatal(err)
 	}
 	start := time.Now()
