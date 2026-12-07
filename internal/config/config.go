@@ -71,6 +71,8 @@ var Known = []Setting{
 	{"auto.speed_prefix", "speed:", "smithy auto", "label prefix for the smelt speed (speed:fast, speed:normal, speed:full)"},
 	{"auto.max_per_day", "20", "smithy auto", "issues launched per local calendar day; the rest stay queued (an auto.hours window across midnight can launch up to 2x this overnight)"},
 	{"auto.max_cost_per_day", "", "smithy auto serve", "USD of reported agent cost per local day; at or over it serve starts nothing new until tomorrow (running workers finish); only reported cost counts (claude), unknown cost counts as 0; empty = no cap"},
+	{"usage.interval", "5", "smithy daemon", "minutes between two runs of a usage script (~/.smithy/usage/, docs/usage-scripts.md) while a client shows usage; 1 to 1440"},
+	{"usage.timeout", "20", "smithy daemon", "seconds a usage script may run before the daemon stops it; 1 to 120"},
 	{"auto.retry_stronger", "true", "smithy auto", "a launched issue reported blocked goes back to the queue once on the next model tier (cheap→mid→strong; unlabeled→strong) instead of being reported blocked; recorded as a retry_stronger event"},
 	{"auto.hours", "", "smithy auto", "launch window HH:MM-HH:MM in local time (22:00-07:00 wraps midnight); empty = always"},
 	{"auto.every", "60", "smithy auto", "seconds between polls of each source"},
@@ -442,10 +444,10 @@ func Snapshot() func(key string) (string, string, error) {
 }
 
 // UserOnly reports a key read from the user's settings only: it picks where a stored key goes
-// (provider.*, decide.url) or which env var is sent as one (*.key_env), so a checked-out repo
+// (provider.*, decide.url, usage.* for a usage script) or which env var is sent as one (*.key_env), so a checked-out repo
 // setting it could hand the user's key to another host.
 func UserOnly(key string) bool {
-	return strings.HasPrefix(key, "provider.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
+	return strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
 }
 
 // warnedRepo holds the repo file and key pairs already warned about, so each repo warns once.

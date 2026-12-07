@@ -96,6 +96,10 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `provider.<name>.url` | (empty) | Base URL of a custom provider; its key goes in `smithy auth set provider-<name>`, never a setting. See [model-roles.md](model-roles.md#custom-providers). |
 | `provider.<name>.protocol` | (empty) | `openai` or `anthropic`: the provider is an API agent, `api:<name>/<model>`. Empty: a claude CLI gateway. Every `provider.*` key is read only from your own settings file, never a repo's. |
 | `provider.<name>.models` | (empty) | Comma list of models to offer when the provider's `/models` lists none. |
+| `usage.interval` | `5` | Minutes between two runs of a usage script (`~/.smithy/usage/`, [usage scripts](usage-scripts.md)) while a client shows usage; 1 to 1440. Your own settings only. |
+| `usage.timeout` | `20` | Seconds a usage script may run before the daemon stops it; 1 to 120. |
+| `usage.<name>.provider` | the script's name | The provider whose stored key the usage script `<name>` gets (`SMITHY_API_KEY`); it gets no other key. |
+| `usage.<name>.agent` | `api:<provider>` | The agent the script's report shows as in the status bar and on the Usage page. |
 | `session.goal_max_turns` | `10` | Turns the daemon sends on its own toward a session's `/goal` before it stops and leaves it to you. |
 | `session.goal_max_cost` | `5` | USD of reported agent cost a `/goal` loop may spend before it stops (unknown cost counts as 0); `0` is no cap. |
 | `kit.mcp` | `true` | `false` stops giving driven CLIs smithy's own MCP server (`smithy mcp`). Toggled by `/skills` in the TUI and the web Setup screen. |
