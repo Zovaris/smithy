@@ -43,7 +43,7 @@ const UI = ["--t-ember", "--t-ok", "--t-wait", "--t-fail"];
 
 describe("theme contrast", () => {
   it("reads every theme in light and dark", () => {
-    expect(themes.length).toBe(14);
+    expect(themes.length).toBe(18);
   });
   it.each(themes)("%s clears 4.5:1 for text and 3:1 for the accent and signals", (_, v) => {
     const low: string[] = [];
