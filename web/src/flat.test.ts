@@ -49,9 +49,9 @@ describe("flat design", () => {
   });
   it("gives the chat one content width and the pages a wider one past 720px", () => {
     expect(px(rule(":root"), "--w-content")).toBe(1280);
-    expect(px(rule(":root"), "--w-col")).toBe(1200);
+    expect(px(rule(":root"), "--page-max")).toBe(1200);
     for (const sel of [".conv", ".composer", ".hello", ".empty"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("max-width: var(--w-content)")]);
-    expect(rule(".page")).toContain("max-width: calc(var(--w-col) + 48px)");
+    expect(rule(".page")).toContain("max-width: calc(var(--page-max) + 48px)");
   });
   it("gives every page one head: an 18px title, no hairline, its tabs in the page under it", () => {
     expect(rule(".head h1")).toContain("font: 600 18px/24px");
@@ -61,7 +61,7 @@ describe("flat design", () => {
     const ses = readFileSync(new URL("./screens/sessions.css", import.meta.url), "utf8");
     expect(ses).toMatch(/\.sess-row \{[^}]*height: 52px/);
     const set = readFileSync(new URL("./screens/settings.css", import.meta.url), "utf8");
-    expect(set).toContain(".main:has(.set-page) { --w-col: 720px; }");
+    expect(set).not.toMatch(/\.set-page \{[^}]*max-width/);
     expect(set).not.toContain('data-sec="servers"] { max-width');
     expect(set).toMatch(/\.set-nav h5 \{[^}]*height: 28px;[^}]*font-weight: 500/);
   });

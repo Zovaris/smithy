@@ -74,10 +74,11 @@
 .srv-code-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 260px; }
 .srv-big { font-size: 16px; letter-spacing: 0.08em; }
 /* One section at a time. Wide: Settings takes over the app sidebar (Back, filter, sections,
-   version) and every section, Servers too, is one centred 720px column. Narrower: the filter
+   version) and every section is the one page column (--page-max), controls on its right edge
+   and help text capped at 70ch. Narrower: the filter
    and a Select. */
-.main:has(.set-page) { --w-col: 720px; }
-.set-page { max-width: calc(var(--w-col) + 48px); margin-inline: auto; padding-top: 8px; }
+.set-page { padding-top: 8px; }
+.set-body .sph-settings__description, .kv .lbl .t3 { max-width: 70ch; }
 /* The sheet head names the section after "Settings" (a crumb), and says when changes save at once. */
 .main:has(> .scroll > .set-page) > .head h1 { flex: none; font-weight: 400; color: var(--t-text-2); }
 .set-crumb { display: flex; align-items: center; gap: 8px; min-width: 0; font: 400 18px/24px var(--sph-font-sans); color: var(--t-text-3); }

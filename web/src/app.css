@@ -15,7 +15,7 @@ body {
 }
 /* One content width: chat, new session and every page, the Board included, share --w-content;
    chat prose and your messages stay at a readable 76ch inside it (code and tools use the full width). */
-:root { --w-content: 1280px; --w-col: 1200px; --side-w: 248px; --rail-w: 348px; --head-h: 44px; --bar-h: 26px; --sheet-gap: 6px; --sheet-r: var(--radius-lg); --t-hover: color-mix(in srgb, var(--t-text) 6%, transparent); --t-sel: color-mix(in srgb, var(--t-text) 10%, transparent); --control-h: 32px; --sph-control-height-sm: var(--control-h); --sph-control-height-md: var(--control-h); --sph-control-height-lg: var(--control-h); --button-weight: 400; }
+:root { --w-content: 1280px; --page-max: 1200px; --side-w: 248px; --rail-w: 348px; --head-h: 44px; --bar-h: 26px; --sheet-gap: 6px; --sheet-r: var(--radius-lg); --t-hover: color-mix(in srgb, var(--t-text) 6%, transparent); --t-sel: color-mix(in srgb, var(--t-text) 10%, transparent); --control-h: 32px; --sph-control-height-sm: var(--control-h); --sph-control-height-md: var(--control-h); --sph-control-height-lg: var(--control-h); --button-weight: 400; }
 h1, h2, h3, h4, p, pre, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -237,7 +237,7 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 .row1.miss code { color: var(--t-text-2); background: none; }
 
 /* overview pages */
-.page { max-width: calc(var(--w-col) + 48px); margin: 0 auto; padding: 8px 16px 48px; display: flex; flex-direction: column; gap: 24px; }
+.page { max-width: calc(var(--page-max) + 48px); margin: 0 auto; padding: 8px 16px 48px; display: flex; flex-direction: column; gap: 24px; }
 .hello > header h2, .page > header h2 { font-size: 16px; font-weight: 600; }
 .page > header p { color: var(--t-text-2); margin-top: 4px; }
 .kv { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--t-line); font-size: 13px; min-width: 0; }
@@ -275,8 +275,8 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
   .collapsed > .main { margin-left: var(--sheet-gap); }
   .head { padding-left: 24px; }
   .collapsed .head { padding-left: 8px; }
-  /* A page's head lines up with its centred column (--w-col), so title and content share an edge. */
-  .head:not(:has(.st)) { padding-inline: max(24px, calc((100% - var(--w-col)) / 2)); }
+  /* A page's head lines up with the one page column (--page-max), so title and content share an edge. */
+  .head:not(:has(.st)) { padding-inline: max(24px, calc((100% - var(--page-max)) / 2)); }
   .statusbar { display: flex; align-items: center; gap: 16px; grid-row: 2; grid-column: 1 / -1; padding: 0 14px; font-size: 12px; line-height: 1; color: var(--t-text-2); white-space: nowrap; }
   .conv { padding: 24px 32px 32px; }
   .page, .hello { padding-inline: 24px; }
