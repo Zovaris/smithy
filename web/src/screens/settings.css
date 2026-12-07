@@ -68,16 +68,16 @@
 .sph-settings__row > * { min-width: 0; max-width: 100%; }
 .sph-settings__text, .set-body .t3 { overflow-wrap: anywhere; }
 .set-side { gap: 8px; }
-.set-back { display: flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 10px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
+.set-back { display: flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 12px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
 .set-back svg.i { rotate: 180deg; }
 .set-back:hover { background: var(--t-raised); color: var(--t-text); }
 .set-side .set-side-filter { width: 100%; }
 .set-nav { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -12px; padding: 0 12px; }
-.set-nav h5 { margin: 0; padding: 12px 10px 4px; font-size: 11px; font-weight: 500; color: var(--t-text-3); }
-.set-nav a { display: flex; align-items: center; flex: none; height: var(--control-h); padding: 0 10px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
+.set-nav h5 { margin: 0; padding: 12px 12px 4px; font-size: 11px; font-weight: 500; color: var(--t-text-3); }
+.set-nav a { display: flex; align-items: center; flex: none; height: var(--control-h); padding: 0 12px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
 .set-nav a:hover { background: color-mix(in srgb, var(--t-text) 4%, transparent); color: var(--t-text); }
 .set-nav a[aria-current="page"] { background: none; color: var(--t-text); }
-.set-ver { padding: 8px 10px 0; border-top: 1px solid var(--t-line); }
+.set-ver { padding: 8px 12px 0; border-top: 1px solid var(--t-line); }
 @media (min-width: 1024px) { .set-page .set-filter, .set-about, .set-jump { display: none; } }
 @media (max-width: 1023px) { .set-jump .sph-select { width: 100%; } }
 /* 760-1023px: the sections open as a sheet from the left (the wide sidebar's list), not a Select. */

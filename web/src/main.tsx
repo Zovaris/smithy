@@ -350,7 +350,7 @@ function App() {
           {s && <St s={s.status} />}
           <span class="sp" />
           {!currentServer() && <Suspense fallback={null}><ServiceSwitches /></Suspense>}
-          {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span class="mono">{host()}</span></span>}
+          {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span>{host()}</span></span>}
           {delta("rail-btn")}
           <Suspense fallback={null}><Inbox /></Suspense>
           {rail && (
