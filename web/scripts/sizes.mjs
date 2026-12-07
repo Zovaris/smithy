@@ -28,6 +28,8 @@ const ALLOW = [
   ".sph-combobox__control *",
   // Day cells of the activity heatmap: a chart's marks, sized by the chart.
   ".sph-heatmap__cell",
+  // The compact rail's More tile: 40px like the rail's page links beside it, icon over label.
+  ".compact .more-pop .sph-popover__trigger",
 ];
 
 const browser = await chromium.launch(process.env.DEMO_CHROME ? { executablePath: process.env.DEMO_CHROME } : {});
@@ -195,9 +197,9 @@ try {
       await page.setViewportSize({ width: w, height: 600 });
       await goto("#/settings/" + sections[0], ".set-body");
       const miss = await page.evaluate(() => {
-        const l = document.querySelector(".set-tabs .sph-tabs__list");
+        const l = document.querySelector(".set-nav");
         l.scrollTop = l.scrollHeight;
-        const t = [...l.querySelectorAll('[role="tab"]')].pop().getBoundingClientRect();
+        const t = [...l.querySelectorAll("a")].pop().getBoundingClientRect();
         return t.bottom > innerHeight + 0.5 || t.top < 0 ? `last section at ${Math.round(t.top)}-${Math.round(t.bottom)}, window ${innerHeight}` : "";
       });
       if (miss) failures.push(`settings-nav@${w}: ${miss}`);
