@@ -19,7 +19,7 @@ import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/table.css";
 import { createPortal, lazy, Suspense } from "preact/compat";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { SlideNav } from "../components/slidenav";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import { getJSON, postJSON } from "../lib/client";
@@ -94,10 +94,26 @@ const NEEDS_TOKEN = new Set(["models", "keys", "serve", "notify", "doctor"]);
 const back = () => (window as { smithyBack?: string }).smithyBack || "#/";
 const goBack = () => void (location.hash = back());
 
+// primeSetup reads the agents before Settings mounts (the sidebar's server switch waits for it), so
+// the page paints whole; the first mount takes it and loads afresh anyway.
+let primed: S | null = null;
+let primedSt: Settings | null = null;
+let servers: typeof import("./servers") | null = null;
+export const primeSetup = () =>
+  Promise.all([loadSetup().then((x) => void (primed = x)), loadSettings().then((x) => void (primedSt = x)), import("./servers").then((m) => m.primeServers().then(() => void (servers = m)))]).catch(() => {});
+
 export default function Setup() {
-  const [s, setS] = useState<S | null>(null);
+  const [s, setS] = useState<S | null>(() => {
+    const p = primed;
+    primed = null;
+    return p;
+  });
   const [g, setG] = useState<Guard | null>(null);
-  const [st, setSt] = useState<Settings | null>(null);
+  const [st, setSt] = useState<Settings | null>(() => {
+    const p = primedSt;
+    primedSt = null;
+    return p;
+  });
   const [stErr, setStErr] = useState("");
   const [e, setE] = useState("");
   const [q, setQ] = useState("");
@@ -129,7 +145,7 @@ export default function Setup() {
   // On a wide window the app sidebar becomes Settings' own (main.tsx leaves #set-side empty for it).
   const [side, setSide] = useState<HTMLElement | null>(null);
   const [sheet, setSheet] = useState(false);
-  useEffect(() => setSide(document.getElementById("set-side")), []);
+  useLayoutEffect(() => setSide(document.getElementById("set-side")), []);
   // Esc goes back to where Settings was opened from, unless a field, menu or dialog has it.
   useEffect(() => {
     const k = (x: KeyboardEvent) => {
@@ -236,7 +252,7 @@ export default function Setup() {
         {sec === "serve" && <><ServiceSwitches wide /><Serve st={st!} onSaved={saved} /></>}
         {sec === "notify" && <><PushDevice onMsg={say} /><Channels /></>}
         {sec === "models" && <Suspense fallback={<Rows label="Reading the roles" />}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
-        {sec === "servers" && <Suspense fallback={<Rows label="Reading the servers" />}><ServersSection onSaved={say} /></Suspense>}
+        {sec === "servers" && (servers ? <servers.ServersSection onSaved={say} /> : <Suspense fallback={<Rows label="Reading the servers" />}><ServersSection onSaved={say} /></Suspense>)}
         {sec === "devices" && <Suspense fallback={<Rows label="Reading the devices" />}><DevicesSection onSaved={say} /></Suspense>}
         {sec === "advanced" && g && (
           <div class="card">
@@ -255,7 +271,7 @@ export default function Setup() {
       </>
     );
 
-  // The section list: the app sidebar's place on a wide window, a sheet from the left at 760-1023px.
+  // The section list: the app sidebar's place on a wide window, a Select under 760px.
   const sideBody = (
     <>
       <a class="set-back" href={back()} onClick={(x) => (x.preventDefault(), goBack())}><I n="chev" sm />Back</a>
@@ -272,7 +288,7 @@ export default function Setup() {
     </>
   );
   return (
-    <section class="page set-page" aria-label="Settings">
+    <section class="page set-page" data-sec={sec} aria-label="Settings">
       <header>
         <h2>Settings</h2>
         {s.chosen ? (
