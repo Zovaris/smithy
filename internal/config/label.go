@@ -50,7 +50,7 @@ var labels = map[string]string{
 	"roles.decisions": "Decisions are settled by (role chain)", "roles.btw": "Side questions run on (role chain)",
 	"session.agent": "New sessions start with agent", "btw.model": "Side questions (/btw) run on", "session.model": "New sessions start with model",
 	"schedule.grace": "Missed runs still start within (min)", "session.goal_max_turns": "Goal stops after (turns)", "session.goal_max_cost": "Goal stops after spending ($)",
-	"session.auto_compact": "Automatically compact context", "session.auto_compact_percent": "Compact context at (%)",
+	"sessions.auto_archive": "Archive idle sessions after", "session.auto_compact": "Automatically compact context", "session.auto_compact_percent": "Compact context at (%)",
 	"kit.skills":              "Skills given to every agent",
 	"connect.telegram.notify": "Telegram alerts channel", "connect.telegram.chat": "Telegram chat channel",
 	"connect.telegram.kinds": "Telegram sends these kinds", "connect.telegram.users": "Telegram users who may answer",
