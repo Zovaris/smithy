@@ -3,6 +3,7 @@
 // `smithy web` does; without one it talks to the servers the app paired itself. The web app
 // reaches its daemon through the http and websocket plugins (bridge.js). While the app runs, a
 // watcher raises a native notification for each new inbox notice; the tray keeps it running.
+pub mod glass;
 pub mod hub;
 pub mod join;
 #[cfg(target_os = "macos")]
@@ -35,12 +36,14 @@ struct Shell {
     hub: Mutex<Option<Hub>>,
     names: Mutex<Vec<String>>,
     no_bin: bool,
+    // glass is whether the open window shows the material (glass.rs).
+    glass: Mutex<bool>,
 }
 
 // init_script is what the window runs before the web app: its target (the token stays in the
 // window's memory, never in its storage) and the bridge that swaps in the plugins' fetch and
 // WebSocket.
-pub fn init_script(base: &str, token: &str) -> String {
+pub fn init_script(base: &str, token: &str, glass: bool) -> String {
     let target = serde_json::json!({ "base": base, "token": token });
     let bar = if cfg!(target_os = "macos") {
         "overlay"
@@ -48,7 +51,7 @@ pub fn init_script(base: &str, token: &str) -> String {
         "native"
     };
     format!(
-        "window.__SMITHY_TARGET__ = {target};\nwindow.__SMITHY_SHELL__ = {{\"titlebar\":\"{bar}\"}};\n{BRIDGE}"
+        "window.__SMITHY_TARGET__ = {target};\nwindow.__SMITHY_SHELL__ = {{\"titlebar\":\"{bar}\",\"glass\":{glass}}};\n{BRIDGE}"
     )
 }
 
@@ -200,11 +203,14 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
                 .unwrap_or_default()
         }
     };
+    let pref = shell(app).file.lock().unwrap().glass;
+    let want = glass::wanted(pref, glass::OS, glass::reduce_transparency());
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("smithy")
         .inner_size(1280.0, 820.0)
         .min_inner_size(900.0, 600.0)
-        .initialization_script(init_script(&base, &token));
+        .transparent(want)
+        .initialization_script(init_script(&base, &token, want));
     // macOS: no title bar of its own; the traffic lights sit over the page's top-left corner, centered
     // in the page's 48px title strip, and the page's headers carry data-tauri-drag-region. Windows and Linux keep native decorations.
     #[cfg(target_os = "macos")]
@@ -212,7 +218,9 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
         .traffic_light_position(tauri::LogicalPosition::new(16.0, 24.0));
-    w.build()?;
+    let w = w.build()?;
+    // Without the material (Windows 10) the page stays opaque: it asks glass_state after load.
+    *shell(app).glass.lock().unwrap() = want && glass::apply(&w);
     Ok(())
 }
 
@@ -513,6 +521,61 @@ fn set_os_notify(app: AppHandle, on: bool) -> Result<(), String> {
     servers::save(&st.path, &f).map_err(|e| e.to_string())
 }
 
+// glass_state is Settings > Appearance > Transparency: whether the app offers it, the saved
+// choice (absent: the platform default) and whether the window shows the material now.
+#[tauri::command]
+fn glass_state(app: AppHandle) -> serde_json::Value {
+    let st = shell(&app);
+    let pref = st.file.lock().unwrap().glass;
+    serde_json::json!({
+        "supported": glass::supported(glass::OS),
+        "on": glass::wanted(pref, glass::OS, false),
+        "reduce": glass::reduce_transparency(),
+        "active": *st.glass.lock().unwrap(),
+    })
+}
+
+// set_glass saves the choice and, when it changes the window, rebuilds it: a window's
+// transparency is fixed when it is made.
+#[tauri::command]
+fn set_glass(app: AppHandle, on: bool) -> Result<(), String> {
+    let st = shell(&app);
+    let was = glass::wanted(
+        st.file.lock().unwrap().glass,
+        glass::OS,
+        glass::reduce_transparency(),
+    );
+    {
+        let mut f = st.file.lock().unwrap();
+        f.glass = Some(on);
+        servers::save(&st.path, &f).map_err(|e| e.to_string())?;
+    }
+    if was == glass::wanted(Some(on), glass::OS, glass::reduce_transparency()) {
+        return Ok(());
+    }
+    let h = app.clone();
+    app.run_on_main_thread(move || {
+        if let Some(w) = h.get_webview_window("main") {
+            let _ = w.destroy();
+        }
+        let _ = open_main(&h);
+    })
+    .map_err(|e| e.to_string())
+}
+
+// glass_theme matches the material to the page's light or dark mode, which may differ from the
+// system's.
+#[tauri::command]
+fn glass_theme(app: AppHandle, dark: bool) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_theme(Some(if dark {
+            tauri::Theme::Dark
+        } else {
+            tauri::Theme::Light
+        }));
+    }
+}
+
 // home_art hands the web one Home background painting from the bundle's resources as raw bytes:
 // the page makes a same-origin blob of it, so its canvas can read the pixels.
 #[tauri::command]
@@ -535,7 +598,10 @@ pub fn run() {
             stop_daemon,
             home_art,
             os_notify,
-            set_os_notify
+            set_os_notify,
+            glass_state,
+            set_glass,
+            glass_theme
         ])
         .plugin(tauri_plugin_single_instance::init(|app, argv, _| {
             let _ = open_main(app);
@@ -558,6 +624,7 @@ pub fn run() {
                 no_bin,
                 hub: Mutex::new(found),
                 names: Mutex::new(vec![]),
+                glass: Mutex::new(false),
             });
             open_main(app.handle())?;
             TrayIconBuilder::with_id("main")
@@ -622,10 +689,11 @@ mod tests {
 
     #[test]
     fn init_script_sets_the_target_safely() {
-        let s = init_script("https://box", "t\"</script>");
+        let s = init_script("https://box", "t\"</script>", true);
         assert!(s.starts_with(
             r#"window.__SMITHY_TARGET__ = {"base":"https://box","token":"t\"</script>"};"#
         ));
         assert!(s.contains("__SMITHY_TRANSPORT__"));
+        assert!(s.contains(r#""glass":true}"#));
     }
 }

@@ -24,6 +24,9 @@ pub struct File {
     // quiet turns the app's OS notifications off (Settings > Notifications); absent means on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub quiet: bool,
+    // glass is Settings > Appearance > Transparency; absent means the platform default (glass.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glass: Option<bool>,
 }
 
 impl File {
@@ -110,6 +113,7 @@ mod tests {
             last: "b".into(),
             servers: vec![s("a", "1", "https://a"), s("b", "2", "https://b")],
             quiet: false,
+            glass: None,
         };
         assert_eq!(f.current().unwrap().name, "b");
         f.last = "gone".into();
@@ -126,6 +130,7 @@ mod tests {
             last: "box".into(),
             servers: vec![s("box", "a", "https://box")],
             quiet: true,
+            glass: Some(false),
         };
         save(&p, &f).unwrap();
         save(&p, &f).unwrap();

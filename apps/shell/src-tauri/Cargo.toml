@@ -26,6 +26,9 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.156"
 tokio = { version = "1.54.1", features = ["time"] }
 
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+window-vibrancy = "0.8.1"
+
 # macOS notifications go through UNUserNotificationCenter: the notification plugin's macOS path
 # (NSUserNotificationCenter) shows nothing on current macOS.
 [target.'cfg(target_os = "macos")'.dependencies]
