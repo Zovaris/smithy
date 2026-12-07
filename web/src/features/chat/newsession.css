@@ -1,21 +1,39 @@
-/* New session: one calm column a little above the middle of the view. A short question, the
-   composer as the hero, one row of quiet 32px pickers attached under it (host and today's spend
-   muted on the right), then up to three skill starters as small chips. Nothing else. */
-.hello.ns { max-width: 760px; min-height: 100%; justify-content: center; gap: 16px; padding-top: 48px; padding-bottom: 15vh; }
-.ns-q { font-size: 22px; font-weight: 500; color: var(--t-text); text-align: center; margin-bottom: 8px; }
+/* New session: one panel in the middle of the view. The composer asks the question itself and lies
+   flat in the panel, with the pickers in its own row; under a hairline, up to three skill starters
+   as quiet rows, host and today's spend on their label line. The desktop app draws its painting
+   behind the whole view (homebg): the panel is the only thing on it. */
+.ns-home { display: flex; flex-direction: column; position: relative; }
+.ns-home::before, .ns-home::after { content: ""; flex: 1 1 0; }
+.hello.ns { flex: none; position: relative; max-width: 760px; gap: 16px; padding-block: 16px; }
+.ns-panel { border: 1px solid var(--t-line-strong); border-radius: var(--radius); background: var(--t-card); box-shadow: var(--sph-shadow-popover); transition: border-color .15s; }
+.ns-panel:focus-within { border-color: color-mix(in srgb, var(--t-ember) 45%, var(--t-line-strong)); }
+.ns-panel .composer { border: 0; background: none; box-shadow: none; }
 .ns-compose .composer-wrap { padding: 0; }
 .ns-compose .menu { bottom: auto; top: calc(100% + 6px); left: 0; right: 0; }
-.ns-opts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: -12px; min-width: 0; }
 .ns-pick { gap: 6px; max-width: 100%; color: var(--t-text-2); font-weight: 400; }
 .ns-pick svg.i { width: 14px; height: 14px; color: var(--t-text-3); }
-.ns-hint { display: inline-flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 8px; font-size: 13px; color: var(--t-text-3); }
-.ns-hint svg.i { width: 14px; height: 14px; }
-.ns-host, .ns-opts .spend { white-space: nowrap; background: none; font-size: 12px; color: var(--t-text-3); }
+.ns-host, .ns-cap .spend { white-space: nowrap; background: none; font-size: 12px; color: var(--t-text-3); }
 .ns-host { overflow: hidden; text-overflow: ellipsis; max-width: 160px; padding: 0 4px; }
 .ns-model .sph-popover__content { width: min(360px, 90vw); padding: 8px; }
 .ns-model .msel input { font-family: inherit; }
-/* Skill starters: one wrapping row of small hairline chips, the full /command in the tooltip. */
-.ns-starts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
-.ns-chip { height: var(--control-h); max-width: 100%; padding: 0 12px; border: 1px solid var(--t-line); border-radius: var(--radius); background: none; color: var(--t-text-2); font: inherit; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background-color .12s, color .12s; }
+/* The project picker is the one bordered picker, with a folder: it says where the work happens. */
+.ns .row .ns-pick { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+.ns .row .ns-proj { color: var(--t-text); margin-right: 4px; }
+@media (max-width: 1099px) { .ns .hints { display: none; } }
+/* Skill starters: quiet rows, the prompt on the left and its skill on the right. */
+.ns-starts { display: grid; padding: 4px 8px 8px; border-top: 1px solid var(--t-line); }
+.ns-cap { display: flex; align-items: center; gap: 12px; height: var(--control-h); padding: 0 8px; font-size: 12px; color: var(--t-text-3); }
+.ns-chip { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--control-h); padding: 0 8px; border: 0; border-radius: var(--radius); background: none; color: var(--t-text-2); font: inherit; font-size: 13px; text-align: left; white-space: nowrap; overflow: hidden; cursor: pointer; transition: background-color .12s, color .12s; }
 .ns-chip:hover { background: var(--t-raised); color: var(--t-text); }
-@media (max-width: 719px) { .hello.ns { padding-bottom: 24px; justify-content: flex-start; padding-top: 24px; } .ns-host { display: none; } }
+.ns-chip .t3 { font: 12px var(--sph-font-mono); }
+@media (max-width: 719px) { .ns-home::before { flex: none; } .ns-host { display: none; } }
+/* Sending: the panel travels to the session composer's place at the foot (one shared name for
+   the two, only while sending), the painting leaves upward and the rest cross-fades as any page. */
+[data-vt] :is(.ns-panel, .pane .composer) { view-transition-name: composer; }
+[data-vt] .ns-bg { view-transition-name: art; }
+::view-transition-group(composer) { animation-duration: .26s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+/* Neither face is stretched while the box changes size: each keeps its own scale, cut at the box. */
+::view-transition-old(composer), ::view-transition-new(composer) { height: 100%; object-fit: none; object-position: left top; overflow: clip; }
+::view-transition-old(art) { animation: .2s ease-out both art-out; }
+::view-transition { pointer-events: none; }
+@keyframes art-out { to { opacity: 0; transform: translateY(-48px); } }

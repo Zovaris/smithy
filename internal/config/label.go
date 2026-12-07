@@ -16,7 +16,7 @@ type Named struct{ Key, Label string }
 
 // Curated are the settings people change, in the order the TUI's /config lists them first.
 var Curated = []Named{
-	{"ui.theme", "Theme"}, {"chat.transcript", "Transcript"}, {"chat.sidebar", "Sidebar"}, {"ui.agent_tabs", "Show agent tabs"}, {"ui.reduce_motion", "Reduce motion"}, {"ui.splash", "Splash"},
+	{"ui.theme", "Theme"}, {"chat.transcript", "Transcript"}, {"chat.sidebar", "Sidebar"}, {"ui.agent_tabs", "Show agent tabs"}, {"ui.reduce_motion", "Reduce motion"}, {"ui.splash", "Splash"}, {"ui.home_art", "Home background"}, {"ui.home_art_vis", "Background visibility"},
 	{"session.model", "New sessions start with model"}, {"btw.model", "Side questions (/btw) run on"}, {"roles.main", "Main model chain"}, {"roles.cheap", "Cheap model chain"}, {"roles.strong", "Strong model chain"}, {"roles.decisions", "Decisions model chain"}, {"roles.btw", "/btw model chain"},
 	{"agent.effort", "Effort"}, {"agent.code_mode", "Code mode"}, {"agent.timeout", "Turn timeout"}, {"kit.mcp", "smithy MCP server"},
 	{"tend.daemon", "Tend"}, {"tend.watch", "Tend watches"}, {"tend.label", "Tend label"},

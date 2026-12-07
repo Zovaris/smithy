@@ -1,0 +1,151 @@
+import { useEffect, useRef } from "preact/hooks";
+import { loadSettings } from "../../lib/actions";
+import "./homebg.css";
+import { ART_COUNT, artBytes, type HomeArt, homeArtOf, pickArt } from "../../lib/homeart";
+
+// The Home background (desktop app only): a public-domain painting re-drawn as a dense colour
+// stipple in a canvas after first paint. This module is imported on idle and only inside the
+// desktop shell, so it never counts against the first-load budget, and the paintings come from the
+// shell's bundle resources (home_art command), never the web build. Dots keep the painting's
+// colour, pulled toward the theme: its ink for the body, its accent for fire. It fills the whole
+// view; the new-session panel is the one solid thing on it (homebg.css).
+
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+
+type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+const invoke = (): Invoke | undefined => (window as { __TAURI__?: { core?: { invoke?: Invoke } } }).__TAURI__?.core?.invoke;
+
+// Random: one painting per app launch (kept for the session, so coming back Home doesn't swap it),
+// never the previous launch's. Fixed: ui.home_art's painting.
+function launchArt(a: HomeArt): number {
+  if (a.mode === "fixed") return a.n;
+  try {
+    const cur = Number(sessionStorage.getItem("smithy.art") ?? NaN);
+    if (Number.isInteger(cur) && cur >= 0 && cur < ART_COUNT) return cur;
+    const n = pickArt(Number(localStorage.getItem("smithy.art.last") ?? -1), Math.random());
+    sessionStorage.setItem("smithy.art", String(n));
+    localStorage.setItem("smithy.art.last", String(n));
+    return n;
+  } catch {
+    return pickArt(-1, Math.random());
+  }
+}
+
+// The bytes are decoded straight from memory (no blob: URL), so no img-src rule is in the way.
+// They arrive as an ArrayBuffer over Tauri's ipc: fetch, and as a plain number array when the
+// page's CSP blocks that fetch and Tauri falls back to postMessage (the app build's case on macOS).
+async function loadArt(n: number): Promise<ImageBitmap> {
+  const call = invoke();
+  if (!call) throw new Error("no desktop shell");
+  return createImageBitmap(new Blob([artBytes(await call("home_art", { n }))], { type: "image/jpeg" }));
+}
+
+// Any CSS colour (hex, rgb, oklch) to 0..255 RGB.
+function rgbOf(c: string): [number, number, number] {
+  const x = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+  x.fillStyle = c;
+  x.fillRect(0, 0, 1, 1);
+  const d = x.getImageData(0, 0, 1, 1).data;
+  return [d[0], d[1], d[2]];
+}
+
+// The painting cover-fitted to a w x h grid: RGB plus luminance after auto levels.
+function sample(img: ImageBitmap, w: number, h: number) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const x = c.getContext("2d", { willReadFrequently: true })!;
+  const s = Math.max(w / img.width, h / img.height);
+  const dw = img.width * s, dh = img.height * s;
+  x.drawImage(img, (w - dw) / 2, (h - dh) * 0.5, dw, dh);
+  const d = x.getImageData(0, 0, w, h).data;
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < lum.length; i++) lum[i] = (0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2]) / 255;
+  const sorted = Float32Array.from(lum).sort();
+  const lo = sorted[Math.floor(sorted.length * 0.02)], hi = sorted[Math.floor(sorted.length * 0.995)];
+  for (let i = 0; i < lum.length; i++) lum[i] = Math.min(1, Math.max(0, (lum[i] - lo) / (hi - lo || 1)));
+  return { rgb: d, lum };
+}
+
+function draw(cv: HTMLCanvasElement, img: ImageBitmap, vis: number) {
+  const r = cv.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const W = (cv.width = Math.round(r.width * dpr)), H = (cv.height = Math.round(r.height * dpr));
+  const ctx = cv.getContext("2d")!;
+  const cs = getComputedStyle(cv);
+  const ink = rgbOf(cs.getPropertyValue("--t-text").trim() || "#888");
+  const ember = rgbOf(cs.getPropertyValue("--t-ember").trim() || "#c2410c");
+  const dark = document.documentElement.dataset.mode === "dark" || (!document.documentElement.dataset.mode && matchMedia("(prefers-color-scheme: dark)").matches);
+
+  const cell = 2.5, dot = 2; // css px
+  const gw = Math.ceil(r.width / cell), gh = Math.ceil(r.height / cell);
+  const { rgb, lum } = sample(img, gw, gh);
+  const out = ctx.createImageData(W, H);
+  const o = out.data;
+  const tint = 0.22; // how far each dot leans toward the theme
+  // Visibility 0 is a whisper, 60 the default look, 100 the full painting.
+  const alpha = Math.round(255 * Math.min(1, 0.12 + 1.1 * vis));
+  const ds = Math.round(dot * dpr);
+
+  for (let y = 0; y < gh; y++) {
+    for (let x = 0; x < gw; x++) {
+      const i = y * gw + x;
+      const l = lum[i];
+      let R = rgb[i * 4], G = rgb[i * 4 + 1], B = rgb[i * 4 + 2];
+      const warm = R > G * 1.15 && R > B * 1.3;
+      const hot = l > 0.8 && warm;
+      // Dark: light is ink, so density follows brightness. Light: the page is the light, so density
+      // follows darkness (a multiply-style render), and the fire is laid in with accent dots.
+      let p = dark ? Math.pow(l, 1.15) * 1.1 : Math.pow(1 - l, 1.3) * 1.05;
+      if (hot) p = Math.max(p, 0.85);
+      p *= 0.3 + vis;
+      if (BAYER[(y & 3) * 4 + (x & 3)] > p) continue;
+      const t = hot ? ember : ink;
+      const k = hot ? 0.45 : tint;
+      // Lift saturation and push brightness the right way for the mode before tinting.
+      const m = (R + G + B) / 3, sat = 1.5;
+      R = m + (R - m) * sat; G = m + (G - m) * sat; B = m + (B - m) * sat;
+      const g = dark ? 1.25 + 0.35 * (1 - l) : 0.7;
+      R = Math.min(255, Math.max(0, R * g * (1 - k) + t[0] * k));
+      G = Math.min(255, Math.max(0, G * g * (1 - k) + t[1] * k));
+      B = Math.min(255, Math.max(0, B * g * (1 - k) + t[2] * k));
+      const px = Math.round(x * cell * dpr), py = Math.round(y * cell * dpr);
+      for (let yy = py; yy < Math.min(H, py + ds); yy++) {
+        for (let xx = px; xx < Math.min(W, px + ds); xx++) {
+          const j = (yy * W + xx) * 4;
+          o[j] = R; o[j + 1] = G; o[j + 2] = B; o[j + 3] = alpha;
+        }
+      }
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  cv.dataset.ready = "";
+}
+
+export function HomeBg() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    let img: ImageBitmap | null = null;
+    let vis = 0;
+    let alive = true;
+    const run = () => alive && img && draw(cv, img, vis);
+    void (async () => {
+      const a = homeArtOf(await loadSettings().catch(() => null));
+      if (a.mode === "off") return;
+      vis = a.vis / 100;
+      img = await loadArt(launchArt(a));
+      run();
+    })().catch(() => {});
+    let t = 0;
+    const later = () => { clearTimeout(t); t = window.setTimeout(run, 150); };
+    const ro = new ResizeObserver(later);
+    ro.observe(cv);
+    const mo = new MutationObserver(() => { requestAnimationFrame(run); window.setTimeout(run, 400); });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-accent"] });
+    return () => { alive = false; ro.disconnect(); mo.disconnect(); clearTimeout(t); };
+  }, []);
+  return <canvas ref={ref} class="ns-bg" aria-hidden="true" />;
+}

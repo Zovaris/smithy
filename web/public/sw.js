@@ -1,7 +1,7 @@
 // Offline shell plus Web Push. Shell: the app page and its hashed assets. API calls (/v1/), anything with a
 // query string (tokens), non-GET requests and other origins go straight to the network. Paths are
 // relative to the worker's own folder: "/" on the daemon, wherever the detached PWA is hosted.
-const CACHE = "smithy-shell-v5";
+const CACHE = "smithy-shell-v6";
 const SHELL = new URL("./", self.location.href).pathname;
 const STATIC = /^(assets\/[^/]+|favicon\.svg|icon-\d+\.png|apple-touch-icon\.png)$/;
 

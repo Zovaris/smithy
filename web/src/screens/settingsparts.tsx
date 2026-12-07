@@ -10,6 +10,7 @@ import { Input } from "@zovaris/sephiro/input";
 import { PasswordField } from "@zovaris/sephiro/password-field";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import { Select } from "@zovaris/sephiro/select";
+import { Slider } from "@zovaris/sephiro/slider";
 import { SettingsList } from "@zovaris/sephiro/settings-list";
 import { Toggle } from "@zovaris/sephiro/toggle";
 import "@zovaris/sephiro/css/button.css";
@@ -20,8 +21,10 @@ import "@zovaris/sephiro/css/password-field.css";
 import "@zovaris/sephiro/css/segmented-control.css";
 import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/settings-list.css";
+import "@zovaris/sephiro/css/slider.css";
 import "@zovaris/sephiro/css/toggle.css";
 import "./settings.css";
+import { ART_TITLES, type HomeArt, homeArtOf, homeArtValue, isDesktop } from "../lib/homeart";
 import { useEffect, useState } from "preact/hooks";
 import { type PushState, pushState, turnOff, turnOn } from "../lib/push";
 import { connectTest, removeKey, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
@@ -208,11 +211,39 @@ export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: stri
         </div>
         <span class="t3">theme, shared with the TUI (ui.theme)</span>
       </div>
+      {isDesktop(window) && <HomeArtRow st={st} onMsg={onMsg} />}
       <div class="kv" id="set-sidebar">
         <SegmentedControl ariaLabel="Sidebar" value={sidebar} onValueChange={(n) => setPref("sidebar", n)}
           options={[{ value: "compact", label: "Compact" }, { value: "full", label: "Full" }]} />
         <span class="t3">sidebar: compact keeps the pages in a slim icon rail; this browser only</span>
       </div>
+    </div>
+  );
+}
+
+// The Home background, desktop app only: Random / Fixed (a painting) / Off and how strongly it
+// shows. ui.home_art and ui.home_art_vis, saved through the daemon like ui.theme.
+function HomeArtRow({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
+  const [a, setA] = useState<HomeArt>(homeArtOf(st));
+  useEffect(() => void (st && setA(homeArtOf(st))), [st]);
+  const save = (k: string, v: string, said: string) => setSetting(k, v).then(() => onMsg(said), (x) => onMsg("error: " + err(x)));
+  const art = (next: HomeArt) => (setA(next), save("ui.home_art", homeArtValue(next), "home background " + homeArtValue(next)));
+  const [t, setT] = useState(0);
+  const vis = (v: number) => {
+    setA({ ...a, vis: v });
+    clearTimeout(t);
+    setT(window.setTimeout(() => save("ui.home_art_vis", String(v), "background visibility " + v), 300));
+  };
+  return (
+    <div class="kv" id="set-homeart">
+      <SegmentedControl ariaLabel="Home background" value={a.mode} onValueChange={(m) => art({ ...a, mode: m as HomeArt["mode"] })}
+        options={[{ value: "random", label: "Random" }, { value: "fixed", label: "Fixed" }, { value: "off", label: "Off" }]} />
+      {a.mode === "fixed" && (
+        <Select size="sm" ariaLabel="Painting" value={String(a.n)} onValueChange={(v) => art({ ...a, n: Number(v) })}
+          options={ART_TITLES.map((label, i) => ({ value: String(i), label }))} />
+      )}
+      <Slider size="sm" className="homeart-vis" label="Visibility" min={0} max={100} step={5} value={a.vis} valueLabel={String(a.vis)} disabled={a.mode === "off"} onValueChange={vis} />
+      <span class="t3">home background: a public-domain painting behind the new-session screen; Random picks another each launch (ui.home_art, ui.home_art_vis)</span>
     </div>
   );
 }

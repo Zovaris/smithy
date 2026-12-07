@@ -38,10 +38,15 @@ export const I = ({ n, sm }: { n: ShellIcon; sm?: boolean }) => (
   </svg>
 );
 
-// The smithy mark: Sephiro's icon set has no flame, so it stays a local SVG.
-export const Flame = () => (
+// The smithy mark, the spark grid: a 5x5 grid of dots that shrink away from the struck corner
+// (bottom left), the hottest in the accent. The app icon draws the same grid 7x7 at large sizes.
+const DOTS = [...Array(25)].map((_, i) => {
+  const x = i % 5, y = (i / 5) | 0, d = Math.hypot(x, 4 - y) / 4;
+  return [2.4 + x * 4.8, 2.4 + y * 4.8, Math.max(0.9, 2.3 - d * 1.54), d < 0.4] as const;
+});
+export const Mark = () => (
   <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M13 1C14 5.5 19.5 8.5 20 14C20.5 19 17 23 12 23C7 23 3.5 19.5 4 14.5C4.4 11.5 6 9.5 8 8C8 10.5 9 12 10.5 12.5C10 8.5 10.8 4.5 13 1ZM12.2 13.5C14.2 15.6 15.4 17 15 19.2C14.7 20.8 13.5 21.5 12 21.5C10.4 21.5 9.2 20.4 9.4 18.7C9.6 16.9 11 15.3 12.2 13.5Z" fill="currentColor" fill-rule="evenodd" />
+    {DOTS.map(([x, y, r, h]) => <circle cx={x} cy={y} r={r} class={h ? "h" : undefined} />)}
   </svg>
 );
 
