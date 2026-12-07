@@ -91,7 +91,7 @@ try {
       await page.locator(wait).first().waitFor({ timeout: 20000 }).catch(() => failures.push(`${hash}@${w}: never showed ${wait}`));
     };
     await page.goto(url, { waitUntil: "domcontentloaded" });
-    await goto("#/new", ".ns-sum, textarea");
+    await goto("#/new", ".ns-opts, textarea");
     await measure(page, `new@${w}`);
     await page.keyboard.press("Control+k");
     await page.getByRole("dialog").first().waitFor({ timeout: 10000 });
