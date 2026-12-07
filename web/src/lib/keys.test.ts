@@ -42,7 +42,7 @@ describe("shortcut labels in the source", () => {
     const fs = "node:fs";
     const { readFileSync, readdirSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string; readdirSync: (u: URL, o: { recursive: true }) => string[] };
     const src = new URL("../", import.meta.url);
-    const bad = readdirSync(src, { recursive: true }).filter((f) => /\.tsx?$/.test(f) && !/\.test\.ts$/.test(f) && !f.endsWith("keys.ts"))
+    const bad = readdirSync(src, { recursive: true }).filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".test.ts") && !f.endsWith("keys.ts"))
       .flatMap((f) => readFileSync(new URL(f, src), "utf8").split("\n").filter((l) => /[⌘⌥⌃]/.test(l.replace(/\/\/.*$/, ""))).map((l) => f + ": " + l.trim()));
     expect(bad).toEqual([]);
   });
