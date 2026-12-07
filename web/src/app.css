@@ -301,11 +301,12 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 [data-vt] .app.app > .rail:not(.sheet) { visibility: hidden; opacity: 0; }
 /* Panel toggles: a mirrored pair at the outer ends of the header (left sidebar ⌥[, side panel ⌥]). */
 .meta-bar .side-toggle { display: none; margin-left: -8px; }
-.meta-bar .rail-toggle { display: none; transform: scaleX(-1); margin-right: -8px; }
-.meta-bar :is(.side-toggle, .rail-toggle) { width: var(--control-h); height: var(--control-h); place-items: center; border-radius: var(--radius); background: none; color: var(--t-text-2); }
-.meta-bar :is(.side-toggle, .rail-toggle):hover { background: var(--t-raised); color: var(--t-text); }
-.meta-bar :is(.side-toggle, .rail-toggle)[aria-pressed="true"] { color: var(--t-text); background: none; }
-.meta-bar :is(.side-toggle, .rail-toggle)[aria-pressed="true"]:hover { background: var(--t-raised); }
+/* Open or not, a toggle is a plain 32px icon like its neighbours: the mirror is on the glyph (a
+   transform on the button lost to the press scale and drew it as a raised layer in WebKit). Open is a touch brighter, no fill. */
+.meta-bar .rail-toggle { display: none; margin-right: -8px; }
+.meta-bar .rail-toggle svg { transform: scaleX(-1); }
+.meta-bar :is(.side-toggle, .rail-toggle) { width: var(--control-h); height: var(--control-h); place-items: center; border-radius: var(--radius); color: var(--t-text-3); }
+.meta-bar [aria-pressed="true"]:is(.side-toggle, .rail-toggle) { color: var(--t-text-2); }
 @media (min-width: 760px) { .meta-bar .side-toggle { display: inline-grid; } }
 @media (min-width: 1280px) {
   .app.with-rail { grid-template-columns: 292px minmax(0, 1fr) 352px; }

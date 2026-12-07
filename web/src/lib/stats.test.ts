@@ -50,7 +50,7 @@ describe("stats", () => {
 describe("tasks", () => {
   const b: TaskBoard = {
     project: "/p", statuses: ["todo", "doing", "done", "dropped"],
-    lists: [{ dir: "/p/docs/specs/v1", name: "v1", tasks: [
+    lists: [{ dir: "/p/docs/specs/v1", name: "v1", updated: "", tasks: [
       { file: "/p/docs/specs/v1/01-a.md", nn: "01", title: "A", status: "doing", blockers: [] },
       { file: "/p/docs/specs/v1/02-b.md", nn: "02", title: "B", status: "todo", blockers: ["01"] },
     ] }],

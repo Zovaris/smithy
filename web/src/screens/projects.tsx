@@ -9,7 +9,7 @@ import { useEffect, useState } from "preact/hooks";
 import { addProject, currentOf, loadProjects, nestKnown, PROJECT, removeProject, type Known, type ProjectList } from "../lib/projects";
 import { go } from "../lib/router";
 import { plural } from "../lib/text";
-import { Skeleton } from "../components/skeleton";
+import { ProjectsRowsSk } from "../components/pagehead";
 import { Empty } from "../components/empty";
 import { PageHead } from "../components/pagehead";
 import { G } from "../components/glyphs";
@@ -31,9 +31,9 @@ function since(at?: string): string {
   return m < 1 ? "just now" : m < 60 ? Math.floor(m) + "m ago" : m < 2880 ? Math.floor(m / 60) + "h ago" : Math.floor(m / 1440) + "d ago";
 }
 
-function hint(k: Known): string {
-  const parts = [k.sessions ? plural(k.sessions, "session", "sessions") : "", since(k.last), k.repos?.length ? plural(k.repos.length, "repo", "repos") : k.git ? "git" : "no git", k.saved ? "pinned" : ""];
-  return parts.filter(Boolean).join(" · ");
+// cols is a project's meta, one aligned column each: sessions, last used, what it is, pinned.
+function cols(k: Known): string[] {
+  return [k.sessions ? plural(k.sessions, "session", "sessions") : "", since(k.last), k.repos?.length ? plural(k.repos.length, "repo", "repos") : k.git ? "git" : "no git", k.saved ? "pinned" : ""];
 }
 
 // Projects lists every project the daemon knows (GET /v1/projects known): switch to one (new
@@ -63,7 +63,7 @@ export default function Projects() {
         <Button variant="primary" size="sm" onClick={() => setBrowse(true)}>Add folder</Button>
       </PageHead>
       {err && <Notice variant="danger">{err}</Notice>}
-      {!l && !err && <Skeleton shape="list" label="Reading the projects" />}
+      {!l && !err && <ProjectsRowsSk />}
       {l && known.length === 0 && <Empty title="No projects yet" action="Add folder" onAction={() => setBrowse(true)} command="smithy">Open smithy in a folder, or add one: it shows up here.</Empty>}
       {!!known.length && (
         <ul class="pj-list">
@@ -83,7 +83,7 @@ function Row({ k, nested, current, onPick, onRemove }: { k: Known; nested: boole
       <button class="pj-main" onClick={onPick} title={"Switch to " + k.name}>
         <span class="pj-name">{k.name}{current && <span class="pj-cur">current</span>}</span>
         <span class="pj-dir" title={k.dir}>{k.dir}</span>
-        <span class="pj-hint">{hint(k)}</span>
+        {cols(k).map((c) => <span class="pj-col">{c}</span>)}
       </button>
       <span class={"pj-acts" + (sure ? " on" : "")}>
         {sure ? (

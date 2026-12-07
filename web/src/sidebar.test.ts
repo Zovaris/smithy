@@ -132,17 +132,20 @@ describe("panel toggles", () => {
     expect(bar).not.toContain("clock");
     expect(main).toContain('aria-keyshortcuts="Alt+["');
     expect(main).toContain('aria-keyshortcuts="Alt+]"');
-    expect(rule(".meta-bar .rail-toggle")).toContain("scaleX(-1)");
+    expect(rule(".meta-bar .rail-toggle svg")).toContain("scaleX(-1)");
+    expect(rule(".meta-bar .rail-toggle")).not.toContain("transform");
   });
-  it("are 32px icon buttons whose active state is a stronger icon, not a fill", () => {
+  it("are 32px icon buttons like their neighbours: open is a slightly stronger icon, never a fill", () => {
     const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const at = (sel: string) => new RegExp(`(?:^|\\n)${esc(sel)} \\{([^}]*)\\}`).exec(app)?.[1] ?? "";
     const both = at(".meta-bar :is(.side-toggle, .rail-toggle)");
     expect(both).toContain("width: var(--control-h)");
     expect(both).toContain("height: var(--control-h)");
-    const on = at('.meta-bar :is(.side-toggle, .rail-toggle)[aria-pressed="true"]');
-    expect(on).toContain("color: var(--t-text)");
-    expect(on).toContain("background: none");
+    expect(both).toContain("color: var(--t-text-3)");
+    expect(both).not.toContain("background");
+    const on = at('.meta-bar [aria-pressed="true"]:is(.side-toggle, .rail-toggle)');
+    expect(on).toContain("color: var(--t-text-2)");
+    expect(on).not.toContain("background");
   });
   it("keep the layout choice out of the sidebar footer", () => {
     const foot = main.slice(main.indexOf("const foot ="), main.indexOf("const head ="));

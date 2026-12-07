@@ -45,3 +45,12 @@ export function next(status: string, step: number): string {
   const i = COLUMNS.findIndex((c) => c.id === status);
   return COLUMNS[i + step]?.id ?? "";
 }
+
+// latest is the list the Board opens on: the most recently changed one that still has open work
+// (todo or doing), else the most recently changed one.
+export function latest(lists: TaskList[]): string {
+  const t = (l: TaskList) => Date.parse(l.updated) || 0;
+  const open = (l: TaskList) => l.tasks.some((x) => x.status === "todo" || x.status === "doing");
+  const by = [...lists].sort((a, b) => Number(open(b)) - Number(open(a)) || t(b) - t(a));
+  return by[0]?.dir ?? "";
+}

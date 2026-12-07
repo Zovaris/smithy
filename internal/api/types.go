@@ -317,11 +317,12 @@ type TaskCard struct {
 	Blockers []string `json:"blockers"`
 }
 
-// TaskList is one task dir and its tasks in NN order.
+// TaskList is one task dir and its tasks in NN order; Updated is its newest task file's change.
 type TaskList struct {
-	Dir   string     `json:"dir"`
-	Name  string     `json:"name"`
-	Tasks []TaskCard `json:"tasks"`
+	Dir     string     `json:"dir"`
+	Name    string     `json:"name"`
+	Updated time.Time  `json:"updated"`
+	Tasks   []TaskCard `json:"tasks"`
 }
 
 // PlanList is GET /v1/plans: every plan in the plans folder (Home, <home>/<repo>/<plan>), the
