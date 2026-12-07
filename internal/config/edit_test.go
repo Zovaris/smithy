@@ -171,3 +171,17 @@ func TestProviderNamesReadsTheUserFileOnly(t *testing.T) {
 		t.Errorf("names = %v, want [alpha zeta]", got)
 	}
 }
+
+func TestHomeArtSettings(t *testing.T) {
+	t.Parallel()
+	for _, c := range [][2]string{{"ui.home_art", "random"}, {"ui.home_art", "OFF"}, {"ui.home_art", "13"}, {"ui.home_art_vis", "0"}, {"ui.home_art_vis", "100"}} {
+		if _, _, err := Normalize(c[0], c[1]); err != nil {
+			t.Errorf("Normalize(%s,%q): %v", c[0], c[1], err)
+		}
+	}
+	for _, c := range [][2]string{{"ui.home_art", "14"}, {"ui.home_art", "daily"}, {"ui.home_art_vis", "101"}, {"ui.home_art_vis", "-1"}, {"ui.home_art_vis", "50.5"}} {
+		if _, _, err := Normalize(c[0], c[1]); err == nil {
+			t.Errorf("Normalize(%s,%q) accepted", c[0], c[1])
+		}
+	}
+}

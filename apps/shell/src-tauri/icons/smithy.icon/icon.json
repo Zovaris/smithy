@@ -17,8 +17,8 @@
       "layers" : [
         {
           "glass" : true,
-          "image-name" : "flame.svg",
-          "name" : "flame"
+          "image-name" : "spark.svg",
+          "name" : "spark"
         }
       ],
       "shadow" : {

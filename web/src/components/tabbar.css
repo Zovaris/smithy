@@ -7,6 +7,6 @@
 .more { background: var(--t-side); gap: 4px; }
 .more .navg a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; font-size: 14px; color: var(--t-text); text-decoration: none; }
 .more .navg a[aria-current="page"] { background: var(--t-card); box-shadow: 0 0 0 1px var(--t-line); }
-@media (min-width: 1024px) { .tabbar { display: none; } }
+@media (min-width: 760px) { .tabbar { display: none; } }
 .more .navg { display: grid; gap: 2px; }
 .navg h5 { margin: 0; padding: 8px 10px 4px; font-size: 11px; font-weight: 500; color: var(--t-text-3); }

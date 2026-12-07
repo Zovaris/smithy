@@ -14,7 +14,7 @@ import { api, currentServer, getTarget, initAuth, UNREACHABLE } from "./lib/auth
 import type { AppAuth } from "./lib/target";
 import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
-import { Flame, I } from "./components/icons";
+import { I, Mark } from "./components/icons";
 import { NavLink } from "./components/navlink";
 import { SlideNav } from "./components/slidenav";
 import { sendMessage, start, stopSession, useLive } from "./lib/live";
@@ -97,24 +97,29 @@ function Gate({ auth }: { auth: Auth }) {
 
 const machine = (h = new URL(getTarget().base || location.href).hostname) => (h === "localhost" || h === "127.0.0.1" || h === "[::1]" ? "This machine" : h);
 const host = () => currentServer() || machine();
+// Settings > Servers opens only once its code and data are in, so the click swaps the view in one
+// frame instead of flashing an empty sidebar and page while the chunks load.
+const preServers = () => import("./screens/setup").then((m) => m.primeSetup());
+const openServers = (e: MouseEvent) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  e.preventDefault();
+  void preServers().finally(() => (location.hash = "#/settings/servers"));
+};
 
 function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   ss: Sess[]; v: View; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void;
 }) {
   const compact = sidebarMode(usePref("sidebar", "compact")) === "compact";
-  let pn = "";
-  try {
-    pn = (localStorage.getItem("smithy.dir") ?? "").split("/").filter(Boolean).pop() ?? "";
-  } catch {
-    /* no project remembered */
-  }
-  const proj = <a class="newbtn side-proj" href="#/projects" title="Projects: switch, add or remove"><I n="layers" />{pn || "Pick a project"}</a>;
+  const pn = usePref("dir", "").split("/").filter(Boolean).pop() ?? "";
+  // The current project: a row of its own in the full sidebar, beside the title in the compact one.
+  const inHead = compact && !sheet;
+  const proj = <a class={inHead ? "side-proj" : "newbtn side-proj"} href="#/projects" title="Projects: switch, add or remove"><I n="layers" /><span>{pn || "No project"}</span></a>;
   const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys="⌥N" /></a>;
   const gear = <IconButton size="sm" className="gear" label="Settings" title="Settings (⌘K for every command)" aria-current={v.name === "setup" ? "page" : undefined}
     onClick={() => go({ name: "setup" })} icon={<I n="gear" />} />;
   const pages = (
     <SlideNav class="nav" label="Pages">
-      {!sheet && compact && <span class="mark-top"><Flame /></span>}
+      {!sheet && compact && <span class="mark-top"><Mark /></span>}
       {GROUPS[0].items.map((i) => <NavLink i={i} v={v} pending={pending} />)}
       <Suspense fallback={<span class="more-btn" />}><MoreMenu v={v} onPalette={onPalette} /></Suspense>
       {compact && !sheet && <span class="sp" />}{compact && !sheet && gear}
@@ -136,14 +141,14 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   );
   const head = (
     <div class="brand">
-      {!compact && <Flame />}{compact ? "Sessions" : "smithy"}<span class="sp" />
+      {!compact && <Mark />}{compact ? "Sessions" : "smithy"}<span class="sp" />{inHead && proj}
       {sheet && <IconButton size="sm" label="Close sessions" onClick={onClose} icon={<I n="x" />} />}
     </div>
   );
   // The full sidebar opens on the server it shows (Servers switches it) and a search row (the palette).
   const top = sheet ? head : (
     <>
-      <a class="srv-sw" href="#/settings/servers" title="Servers: switch or add one"><Flame /><span class="srv-n"><b>{host()}</b><small>server</small></span><I n="updown" sm /></a>
+      <a class="srv-sw" href="#/settings/servers" title="Servers: switch or add one" onPointerEnter={preServers} onFocus={preServers} onClick={openServers}><Mark /><span class="srv-n"><b>{host()}</b><small>server</small></span><I n="updown" sm /></a>
       <button type="button" class="search-row" onClick={onPalette} aria-keyshortcuts="Meta+K"><I n="search" />Search<Kbd keys="⌘K" /></button>
     </>
   );
@@ -152,7 +157,7 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   return (
     <aside class={"side" + (sheet ? " sheet" : "") + (compact ? " compact" : "")} data-tauri-drag-region aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
       <div class="grab" />
-      {compact ? <>{pages}<div class="side-main">{head}{newBtn}{proj}{list}{foot}</div></> : full}
+      {compact ? <>{pages}<div class="side-main">{head}{newBtn}{!inHead && proj}{list}{foot}</div></> : full}
     </aside>
   );
 }

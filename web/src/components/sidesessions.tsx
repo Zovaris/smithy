@@ -34,7 +34,11 @@ export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: strin
     setShut(next);
     setPref("side.shut", next.join("\n"));
   };
-  const synced = !!useLive().synced;
+  const live = useLive();
+  const synced = !!live.synced;
+  // The list is unknown until the live channel replays it; once the channel gives up on its first
+  // connection the rows stop shimmering and say so.
+  const down = !synced && live.conn === "reconnecting";
   const all = ss.filter((s) => !s.archived === !arch);
   const shown = filterSessions(all, q);
   const archived = ss.length - ss.filter((s) => !s.archived).length;
@@ -96,7 +100,7 @@ export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: strin
       {(all.length > 5 || q) && (
         <input class="sfind" type="search" aria-label="Filter sessions" placeholder="Filter sessions" value={q} onInput={(e) => setQ(e.currentTarget.value)} spellcheck={false} />
       )}
-      {!shown.length && (synced || q.trim() || arch ? <p class="muted-empty">{q.trim() ? "No session matches." : arch ? "No archived sessions." : "No sessions yet."}</p> : <Rows n={6} label="Reading sessions" />)}
+      {!shown.length && (synced || down || q.trim() || arch ? <p class="muted-empty">{q.trim() ? "No session matches." : arch ? "No archived sessions." : down ? `Can't reach ${host}. Trying again…` : "No sessions yet."}</p> : <Rows n={6} label="Reading sessions" />)}
       {vr.on ? (
         <div ref={box} role="list" aria-label="Sessions" style={`position:relative;height:${vr.size}px`}>
           {vr.items.map((r) => (

@@ -503,9 +503,28 @@ fn handle_links(app: &AppHandle, urls: Vec<String>) {
     }
 }
 
+// ART_COUNT is how many Home background paintings ship in the bundle's resources (art/0.jpg ..).
+const ART_COUNT: u8 = 14;
+
+// home_art hands the web one Home background painting from the bundle's resources as raw bytes:
+// the page makes a same-origin blob of it, so its canvas can read the pixels.
+#[tauri::command]
+fn home_art(app: AppHandle, n: u8) -> Result<tauri::ipc::Response, String> {
+    if n >= ART_COUNT {
+        return Err(format!("no painting {n}"));
+    }
+    let path = app
+        .path()
+        .resolve(format!("art/{n}.jpg"), tauri::path::BaseDirectory::Resource)
+        .map_err(|e| e.to_string())?;
+    std::fs::read(path)
+        .map(tauri::ipc::Response::new)
+        .map_err(|e| e.to_string())
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![stop_daemon])
+        .invoke_handler(tauri::generate_handler![stop_daemon, home_art])
         .plugin(tauri_plugin_single_instance::init(|app, argv, _| {
             let _ = open_main(app);
             handle_links(app, argv.into_iter().skip(1).collect());

@@ -26,13 +26,14 @@ var enums = map[string][]string{
 	"notify.style":   {"emoji", "plain"},
 	"auto.merge":     {"manual", "auto"},
 	"ui.theme":       {"steel", "frost", "plum", "moss", "dune", "dusk", "rose", "flexoki", "tinta"},
+	"ui.home_art":    {"random", "off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"},
 }
 
 var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.offered": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true}
 
 var numbers = map[string]bool{"warden.max": true, "warden.stuck_minutes": true, "ask.timeout": true, "agent.timeout": true,
 	"watch.every": true, "watch.max": true, "decide.timeout": true, "auto.max_per_day": true, "auto.every": true, "auto.session_hours": true,
-	"auto.max_cost_per_day": true, "session.goal_max_turns": true, "session.goal_max_cost": true, "session.auto_compact_percent": true, "schedule.grace": true}
+	"auto.max_cost_per_day": true, "session.goal_max_turns": true, "session.goal_max_cost": true, "session.auto_compact_percent": true, "schedule.grace": true, "ui.home_art_vis": true}
 
 // decimals are read with ParseFloat; the other numbers with Atoi.
 var decimals = map[string]bool{"auto.max_cost_per_day": true, "session.goal_max_cost": true, "watch.every": true, "watch.max": true, "auto.session_hours": true,
@@ -226,6 +227,11 @@ func typed(key, value string) (string, error) {
 		if key == "session.auto_compact_percent" {
 			if n, err := strconv.Atoi(v); err != nil || n < 1 || n > 99 {
 				return "", fmt.Errorf("%s must be a whole number from 1 to 99, got %q", key, value)
+			}
+		}
+		if key == "ui.home_art_vis" {
+			if n, err := strconv.Atoi(v); err != nil || n < 0 || n > 100 {
+				return "", fmt.Errorf("%s must be a whole number from 0 to 100, got %q", key, value)
 			}
 		}
 		if decimals[key] {

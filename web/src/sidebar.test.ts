@@ -22,11 +22,11 @@ describe("sidebar layout", () => {
     expect(main).toContain('{GROUPS[0].items.map((i) => <NavLink i={i} v={v} pending={pending} />)}');
     expect(main).toContain('<MoreMenu v={v} onPalette={onPalette} />');
   });
-  it("phone: a bottom tab bar with labels, hidden at desktop widths", () => {
+  it("phone: a bottom tab bar with labels, hidden from 760px, where the sidebar stays", () => {
     expect(readFileSync(new URL("./components/tabbar.tsx", import.meta.url), "utf8")).toContain('<nav class="tabbar" aria-label="Pages">');
     const css = readFileSync(new URL("./components/tabbar.css", import.meta.url), "utf8");
     expect(css).toMatch(/\.tabbar \{ display: grid;/);
-    expect(css).toContain("@media (min-width: 1024px) { .tabbar { display: none; } }");
+    expect(css).toContain("@media (min-width: 760px) { .tabbar { display: none; } }");
   });
 });
 

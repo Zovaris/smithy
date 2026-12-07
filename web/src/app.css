@@ -1,5 +1,5 @@
-/* The shell on the Temper theme (docs/design/web-v023). Mobile-first: one column under 1024px with
-   the sessions as a bottom sheet; sidebar from 1024px; the right rail (Changes, Decisions, Agents)
+/* The shell on the Temper theme (docs/design/web-v023). Mobile-first: one column under 760px with
+   the sessions as a bottom sheet; sidebar from 760px (the desktop window is never narrower); the right rail (Changes, Decisions, Agents)
    from 1280px. Status is always a dot plus a word; every shortcut is a keycap. */
 *, *::before, *::after { box-sizing: border-box; }
 /* Sephiro's motion tokens, loaded here because smithy's own transitions (sidebar, rail, sheet,
@@ -153,8 +153,10 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 /* sidebar */
 .side { flex-direction: column; background: var(--t-side); overflow: hidden; view-transition-name: none; }
 .side-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 16px -12px 0; padding: 0 12px 12px; }
-.brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 0 0 10px; font-weight: 600; font-size: 14px; }
-.mark { width: 20px; height: 20px; color: var(--t-ember); flex: none; }
+.brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 0 0 12px; font-weight: 600; font-size: 14px; }
+.mark { width: 20px; height: 20px; color: var(--t-text-2); flex: none; }
+.mark circle { fill: currentColor; }
+.mark .h { fill: var(--t-ember); }
 .srv-sw { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: var(--radius); color: var(--t-text); text-decoration: none; }
 .srv-sw:hover, .search-row:hover { background: var(--t-raised); }
 .srv-n { display: grid; flex: 1; min-width: 0; line-height: 1.2; }
@@ -197,7 +199,7 @@ button.sess:disabled { opacity: .5; cursor: default; }
 .conn { font-size: 12px; }
 .conn.q { color: var(--t-text-3); }
 .conn.q::before { background: var(--t-ok); }
-.muted-empty { padding: 4px 10px; font-size: 13px; color: var(--t-text-3); }
+.muted-empty { padding: 4px 12px; font-size: 13px; color: var(--t-text-3); }
 
 /* sheets (phone): sessions from the left button, changes from the delta chip */
 .scrim { position: fixed; inset: 0; background: rgb(0 0 0 / .32); z-index: 5; animation: fade .2s ease-out; }
@@ -269,7 +271,7 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 .page .sph-task-board__column { min-width: 176px; }
 .card.pad .top2 { display: flex; gap: 8px; align-items: center; }
 .splash { width: 100%; height: 160px; color: var(--t-ember); }
-.splash-mark .mark, .splash-mark svg { width: 40px; height: 40px; color: var(--t-ember); }
+.splash-mark .mark, .splash-mark svg { width: 40px; height: 40px; color: var(--t-text-2); }
 .rail .sub { font-size: 11px; font-weight: 500; color: var(--t-text-3); padding: 8px 12px 0; }
 .rail .row2[aria-current="page"] { background: var(--t-raised); }
 .rail .tt1 { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -283,7 +285,7 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
   .hints { display: flex; }
   .composer textarea { font-size: 14px; }
 }
-@media (min-width: 1024px) {
+@media (min-width: 760px) {
   .app { grid-template-columns: 292px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .app.collapsed { grid-template-columns: 0 minmax(0, 1fr); }
   .app.collapsed .side { visibility: hidden; }
@@ -301,10 +303,15 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
   .meta-bar { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 16px 0 24px; border-bottom: 1px solid var(--t-line); flex: none; }
   .scrim.for-side { display: none; }
 }
+/* Arriving from New session (data-vt while its composer travels): the side panel waits, then
+   slides in by the rules above. */
+[data-vt] .app.app.with-rail:not(.collapsed) { grid-template-columns: 292px minmax(0, 1fr) 0; }
+[data-vt] .app.app.with-rail.collapsed { grid-template-columns: 0 minmax(0, 1fr) 0; }
+[data-vt] .app.app > .rail:not(.sheet) { visibility: hidden; opacity: 0; }
 /* Panel toggles: a mirrored pair at the outer ends of the header (left sidebar ⌥[, side panel ⌥]). */
 .meta-bar .side-toggle { display: none; margin-left: -8px; }
 .meta-bar .rail-toggle { display: none; transform: scaleX(-1); margin-right: -8px; }
-@media (min-width: 1024px) { .meta-bar .side-toggle { display: inline-grid; } }
+@media (min-width: 760px) { .meta-bar .side-toggle { display: inline-grid; } }
 @media (min-width: 1280px) {
   .app.with-rail { grid-template-columns: 292px minmax(0, 1fr) 352px; }
   .app.with-rail.collapsed { grid-template-columns: 0 minmax(0, 1fr) 352px; }
@@ -366,7 +373,7 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 .compact .sess .st { font-size: 0; gap: 0; }
 .compact .sess .st::before { font-size: 12px; }
 .sfind { width: 100%; height: 32px; margin: 0 0 6px; padding: 0 10px; border: 1px solid var(--t-line); background: var(--t-card); color: inherit; font: inherit; font-size: 13px; border-radius: var(--radius); }
-@media (min-width: 1024px) {
+@media (min-width: 760px) {
   .side.compact { display: grid; grid-template-columns: 72px minmax(0, 1fr); padding: 0; }
   .compact .nav { margin: 0; padding: 8px 4px; gap: 0; border-right: 1px solid var(--t-line); overflow: auto; }
   .compact .nav a { flex-direction: column; gap: 2px; height: 40px; padding: 0; justify-content: center; position: relative; }
@@ -380,4 +387,8 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 @keyframes view-wait { to { opacity: 1; } }
 .view-wait.now { animation: none; opacity: 1; }
 .side-proj { margin-top: 4px; color: var(--t-text-2); font-weight: 400; }
+.side-proj span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand .side-proj { display: flex; align-items: center; gap: 6px; min-width: 0; height: var(--control-h); margin: 0; padding: 0 8px; border-radius: var(--radius); font-size: 12px; color: var(--t-text-3); text-decoration: none; }
+.brand .side-proj:hover { background: var(--t-raised); color: var(--t-text); }
+.brand .side-proj svg.i { width: 14px; height: 14px; flex: none; }
 

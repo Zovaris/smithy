@@ -6,7 +6,7 @@ import { notify } from "../../lib/notify";
 import { go } from "../../lib/router";
 import type { Sess } from "../../lib/store";
 
-export async function cut(id: string, start: (id: string) => Promise<Sess> = cutSession, open = (s: string) => go({ name: "session", id: s })): Promise<Sess | undefined> {
+export async function cut(id: string, start: (id: string) => Promise<Sess> = cutSession, open: (s: string) => unknown = (s: string) => go({ name: "session", id: s })): Promise<Sess | undefined> {
   try {
     const s = await start(id);
     open(s.id);

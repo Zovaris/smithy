@@ -6,7 +6,7 @@
    8px right of them. Full screen hides the buttons (data-fullscreen) and the strip goes. */
 :root[data-titlebar="overlay"] { --strip: 48px; --lights: 80px; }
 [data-titlebar="overlay"] .top { padding-left: var(--lights); }
-@media (min-width: 1024px) {
+@media (min-width: 760px) {
   [data-titlebar="overlay"]:not([data-fullscreen]) .side:not(.compact) { padding-top: var(--strip); }
   [data-titlebar="overlay"]:not([data-fullscreen]) .compact .nav, [data-titlebar="overlay"]:not([data-fullscreen]) .compact .side-main { padding-top: var(--strip); }
   [data-titlebar="overlay"] .meta-bar { height: var(--strip); }

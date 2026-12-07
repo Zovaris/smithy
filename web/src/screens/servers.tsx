@@ -28,13 +28,35 @@ import { St } from "../components/ui";
 const msg = (e: unknown) => String((e as Error).message ?? e);
 type Say = (m: string) => void;
 
-function useList(tick: number) {
-  const [l, set] = useState<{ servers: ServerRow[]; default: string; error?: string } | null>(null);
+type List = { servers: ServerRow[]; default: string; error?: string };
+
+// The list and this device's settings, fetched before Settings > Servers mounts (primeServers, from
+// the sidebar's server switch), so the page paints whole instead of filling in row by row.
+let primed: { list?: List; local?: boolean } = {};
+let priming: Promise<unknown> | null = null;
+const fetchList = (): Promise<List> =>
+  getJSON<{ servers: ServerRow[]; default?: string }>("/v1/servers").then(
+    (x) => ({ servers: x.servers ?? [], default: x.default ?? "" }),
+    (e) => ({ servers: [], default: "", error: msg(e) }),
+  );
+const fetchLocal = (): Promise<boolean> => loadSettings().then((s) => localDaemonOn(s.settings.find((r) => r.key === "client.local_daemon")), () => true);
+export function primeServers(): Promise<unknown> {
+  priming ??= Promise.all([fetchList(), desktopShell(window as never) ? fetchLocal() : undefined]).then(([list, local]) => (primed = { list, local }));
+  return priming;
+}
+// takePrimed hands the primed values to the first mount only; later mounts fetch afresh.
+function takePrimed() {
+  const p = primed;
+  primed = {};
+  priming = null;
+  return p;
+}
+
+function useList(tick: number, first: List | undefined) {
+  const [l, set] = useState<List | null>(first ?? null);
   useEffect(() => {
-    getJSON<{ servers: ServerRow[]; default?: string }>("/v1/servers").then(
-      (x) => set({ servers: x.servers ?? [], default: x.default ?? "" }),
-      (e) => set({ servers: [], default: "", error: msg(e) }),
-    );
+    if (tick === 0 && first) return;
+    void fetchList().then(set);
   }, [tick]);
   return l;
 }
@@ -131,18 +153,18 @@ function Add({ onDone, say }: { onDone: () => void; say: Say }) {
 
 // LocalDaemon is the desktop app's say over this machine's daemon: start it when the app opens
 // (client.local_daemon) and stop it now. A browser tab never shows it.
-function LocalDaemon({ say }: { say: Say }) {
+function LocalDaemon({ say, first }: { say: Say; first: boolean | undefined }) {
   const invoke = desktopShell(window as never);
-  const [on, setOn] = useState<boolean | null>(null);
+  const [on, setOn] = useState<boolean | null>(first ?? null);
   useEffect(() => {
-    if (invoke) loadSettings().then((s) => setOn(localDaemonOn(s.settings.find((r) => r.key === "client.local_daemon"))), () => setOn(true));
+    if (invoke && first === undefined) void fetchLocal().then(setOn);
   }, []);
-  if (!invoke || on === null) return null;
+  if (!invoke) return null;
   const pick = (v: boolean) => setSetting("client.local_daemon", v ? "on" : "off").then(() => (setOn(v), say("client.local_daemon " + (v ? "on" : "off"))), (e) => say("error: " + msg(e)));
   const stop = () => invoke("stop_daemon").then(() => say("local daemon stopped"), (e) => say("error: " + msg(e)));
   return (
     <div class="kv srv-row">
-      <Toggle label="Start smithy on this machine when the app opens" checked={on} onCheckedChange={pick} />
+      <Toggle label="Start smithy on this machine when the app opens" checked={on ?? true} disabled={on === null} onCheckedChange={pick} />
       <span class="sp" />
       <Button size="sm" variant="quiet" onClick={stop}>Stop local daemon</Button>
     </div>
@@ -151,12 +173,15 @@ function LocalDaemon({ say }: { say: Say }) {
 
 export function ServersSection({ onSaved }: { onSaved: Say }) {
   const [tick, setTick] = useState(0);
-  const l = useList(tick);
+  const [first] = useState(takePrimed);
+  const l = useList(tick, first.list);
   const cur = currentServer();
   const done = () => setTick((n) => n + 1);
   const local = l?.default === "";
   return (
-    <div class="card" id="set-servers">
+    <div class="srv-page" id="set-servers">
+      <h4 class="srv-h4">Servers this device talks to</h4>
+      <div class="srv-rows">
       <div class="kv srv-row">
         <St s={cur ? "idle" : "ready"} word={cur ? "" : "on"} />
         <span style="font-weight:500">This machine</span>
@@ -166,11 +191,13 @@ export function ServersSection({ onSaved }: { onSaved: Say }) {
         {cur && <Button size="sm" onClick={() => pickServer("")}>Switch</Button>}
         {l && !local && <Button size="sm" variant="quiet" onClick={() => makeDefault("local").then(() => (onSaved("this machine is the default"), done()), (e) => onSaved("error: " + msg(e)))}>Make default</Button>}
       </div>
-      {!cur && <LocalDaemon say={onSaved} />}
+      {!cur && <LocalDaemon say={onSaved} first={first.local} />}
       {l?.error && <div class="srv-hint"><Notice variant="danger">{l.error}</Notice></div>}
       {l && sortServers(l.servers, l.default).map((r) => <Row key={r.name} r={r} def={l.default} cur={cur} onDone={done} say={onSaved} />)}
-      <Add onDone={done} say={onSaved} />
-      <p class="hint srv-hint">The default is where a bare <code>smithy</code> opens. Switching changes only this tab.</p>
+      </div>
+      <p class="hint srv-foot">The default is where a bare <code>smithy</code> opens. Switching changes only this tab.</p>
+      <h4 class="srv-h4">Add a server</h4>
+      <div class="srv-add"><Add onDone={done} say={onSaved} /></div>
     </div>
   );
 }

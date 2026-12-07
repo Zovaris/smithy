@@ -6,7 +6,7 @@ import { notify } from "../../lib/notify";
 import { go } from "../../lib/router";
 import type { Sess } from "../../lib/store";
 
-export async function fork(id: string, at: number, start: (id: string, at: number) => Promise<Sess> = forkSession, open = (s: string) => go({ name: "session", id: s })): Promise<Sess | undefined> {
+export async function fork(id: string, at: number, start: (id: string, at: number) => Promise<Sess> = forkSession, open: (s: string) => unknown = (s: string) => go({ name: "session", id: s })): Promise<Sess | undefined> {
   try {
     const s = await start(id, at);
     open(s.id);

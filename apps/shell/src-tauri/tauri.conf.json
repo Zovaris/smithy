@@ -28,6 +28,9 @@
     ],
     "macOS": {
       "signingIdentity": "-"
+    },
+    "resources": {
+      "resources/art/": "art/"
     }
   },
   "plugins": {

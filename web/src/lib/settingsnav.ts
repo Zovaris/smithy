@@ -14,7 +14,7 @@ export const groupOf = (r: SettingRow) => r.group || "Advanced";
 // PANELED are keys a panel already edits (the theme picker, the Serve toggle, the default agent,
 // the session kit, the desktop app's local daemon switch, Storage's worktree switch); they get no
 // second row.
-const PANELED = ["ui.theme", "auto.paused", "session.agent", "kit.mcp", "kit.skills", "client.local_daemon", "git.worktree_auto_remove"];
+const PANELED = ["ui.theme", "ui.home_art", "ui.home_art_vis", "auto.paused", "session.agent", "kit.mcp", "kit.skills", "client.local_daemon", "git.worktree_auto_remove"];
 
 const own = (r: SettingRow) => !r.key.startsWith("roles.") && !r.key.startsWith("provider.") && !PANELED.includes(r.key);
 

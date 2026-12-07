@@ -10,7 +10,7 @@
 .more-menu svg.i { color: var(--t-text-2); }
 .more-menu .sph-kbd { margin-left: auto; }
 .more-menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--t-line); }
-@media (min-width: 1024px) {
+@media (min-width: 760px) {
   .compact .more-btn { flex-direction: column; gap: 2px; height: 40px; padding: 0; justify-content: center; }
   .compact .more-btn .nl { font-size: 11px; line-height: 1.1; }
   .compact .more-btn svg.i { width: 14px; height: 14px; }

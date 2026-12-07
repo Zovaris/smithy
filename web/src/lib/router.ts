@@ -56,13 +56,21 @@ export function route(hash: string): View {
 export const path = (v: View) => (v.name === "session" ? "/s/" + encodeURIComponent(v.id) : "/" + v.name);
 export const href = (v: View) => "#" + path(v);
 
-type VT = { startViewTransition?: (cb: () => Promise<void>) => unknown };
+type VT = { startViewTransition?: (cb: () => Promise<void>) => { finished?: Promise<unknown> } | void };
 
 // Runs a navigation inside a view transition when the browser has one and motion is allowed;
 // the callback waits a task so Preact has rendered the new view before the snapshot.
-export function transition(run: () => void, doc: Document & VT = document as Document & VT): void {
+// With ready, it goes on waiting (half a second at most) until ready() is truthy: a view whose
+// data arrives a moment later is in the snapshot too.
+export function transition(run: () => void, doc: Document & VT = document as Document & VT, ready?: () => unknown): { finished?: Promise<unknown> } | void {
   if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return run();
-  doc.startViewTransition(() => (run(), new Promise((r) => setTimeout(r))));
+  return doc.startViewTransition(async () => {
+    run();
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, i && 16));
+      if (!ready || ready()) break;
+    }
+  });
 }
 
 // Only page-to-page navigation animates; opening or switching a session is instant.
