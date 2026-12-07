@@ -48,3 +48,5 @@ a.lg-chip:hover { color: var(--t-text); }
 .lg-sec { margin-top: 14px; min-width: 0; }
 @media (max-width: 719px) { .lg-axis > :is(:nth-child(2), :nth-child(4)) { display: none; } }
 .lg-axis { min-width: 0; overflow: hidden; }
+.lg-kv .lg-w { white-space: normal; }
+@media (max-width: 719px) { .lg-kv { grid-template-columns: 120px minmax(0, 1fr); } }
