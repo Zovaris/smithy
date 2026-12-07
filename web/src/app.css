@@ -78,6 +78,7 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 :root:root .sph-button[data-variant]:hover { box-shadow: none; }
 /* One button weight: Sephiro sets 500 or 550 per variant, which reads as bold on the accent fill.
    Every button, tab and segment uses --button-weight; scripts/sizes.mjs checks every route. */
+:root:root .sph-spring-toast__close { width: var(--control-h); min-width: var(--control-h); height: var(--control-h); }
 :root:root :is(button, [role="button"], [role="tab"], .sph-button, .sph-icon-button, .sph-tabs__tab, .sph-segmented-control__option, .sph-filter-menu__trigger) { font-weight: var(--button-weight); }
 :root:root :is(.sph-icon-button, .sph-drawer__close) { width: var(--control-h); min-width: var(--control-h); }
 /* A segmented control's segments are the controls: no padding or border around them. */
