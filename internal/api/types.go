@@ -262,8 +262,8 @@ type Setup struct {
 	Default   AgentChoice               `json:"default"`
 	Chosen    bool                      `json:"chosen"` // false on first run: no agent picked or used yet
 	Kit       KitChoice                 `json:"kit"`
-	Skills    []string                  `json:"skills"` // installed skills the kit can link in
-	Paths     map[string]string         `json:"paths"`  // skill name to its SKILL.md, to invoke it from chat
+	Skills    []string                  `json:"skills"`          // installed skills the kit can link in
+	Paths     map[string]string         `json:"paths"`           // skill name to its SKILL.md, to invoke it from chat
 	Descs     map[string]string         `json:"descs,omitempty"` // skill name to the one-line description in its SKILL.md frontmatter
 	Harnesses []skills.HarnessInventory `json:"harnesses"`
 	Effort    agents.EffortRules        `json:"effort"` // the CLIs that take effort and the levels a session may set
