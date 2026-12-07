@@ -1,7 +1,6 @@
 import { PageHead } from "../components/pagehead";
 import { Scope, useScope } from "../components/scope";
-import { Table } from "@zovaris/sephiro/table";
-import "@zovaris/sephiro/css/table.css";
+import { Meter, Mk } from "../components/ledger";
 import { useEffect, useState } from "preact/hooks";
 import { useHashLocation } from "wouter-preact/use-hash-location";
 import { Md } from "../components/md";
@@ -10,7 +9,6 @@ import { Empty } from "../components/empty";
 import { FileSk, PlanSk, PlansSk } from "../components/pagehead";
 import { IconButton } from "@zovaris/sephiro/icon-button";
 import "@zovaris/sephiro/css/icon-button.css";
-import { LogTable } from "../components/logtable";
 import { go } from "../lib/router";
 import { openPR, prSession } from "../lib/jump";
 import { live } from "../lib/live";
@@ -69,9 +67,13 @@ function Crumbs({ items }: { items: { label: string; href?: string }[] }) {
   );
 }
 
+// MK is the square a task's state wears: doing ember (working), done green, blocked red.
+const MK: Record<string, string> = { doing: "run", done: "done", blocked: "fail" };
+const word = (s: string) => (s === "doing" ? "working" : s);
+
 function Status({ t }: { t: Pick<TaskCard, "status" | "blocked"> }) {
   const s = statusOf(t);
-  return <span class={"pl-status" + (s.tone ? " tone-" + s.tone : "")}>{s.label}</span>;
+  return <span class={"pl-status lg-w " + (MK[s.label] ?? "")}>{word(s.label)}</span>;
 }
 
 function PR({ t }: { t: TaskCard }) {
@@ -86,13 +88,10 @@ function PR({ t }: { t: TaskCard }) {
   return <a href={safeHref(u)} target="_blank" rel="noopener noreferrer" onClick={open}>{prLabel(t.pr)}</a>;
 }
 
-type LR = Record<string, unknown> & { id: string; p: PlanInfo };
-
 function ListPage() {
   const [all, setAll] = useScope();
   const { v: l, err, retry } = useLoad<PlanList>("list" + all, () => loadPlans(all));
   if (!l) return err ? <section class="page"><PageHead title="Plans" /><LoadError what="plans" err={err} onRetry={retry} /></section> : <PlansSk />;
-  const rows: LR[] = l.plans.map((p) => ({ id: p.repo + "/" + p.name, p }));
   const n = (p: PlanInfo, s: string) => p.counts[s] ?? 0;
   return (
     <section class="page pl" aria-label="Plans">
@@ -104,60 +103,68 @@ function ListPage() {
           smelt writes a plan, a spec and its task files, to <code>{l.home}/&lt;repo&gt;/&lt;plan&gt;</code> when it plans work.
         </Empty>
       ) : (
-        <div class="card scrollx">
-          <Table density="compact" rowKey="id" rows={rows} emptyMessage="No plans yet." columns={[
-            { key: "plan", label: "Plan", render: (r: LR) => <a class="pl-name" href={planHref(r.p.repo, r.p.name)}><span class="t3">{r.p.repo}/</span>{r.p.name}</a> },
-            { key: "title", label: "Title", render: (r: LR) => <span class="pl-title">{r.p.title || <span class="t3">no spec</span>}</span> },
-            { key: "done", label: "Done", align: "end", render: (r: LR) => <Progress done={n(r.p, "done")} total={r.p.total} /> },
-            { key: "doing", label: "Doing", align: "end", render: (r: LR) => <span class={n(r.p, "doing") ? "tone-warn" : "t3"}>{n(r.p, "doing")}</span> },
-            { key: "todo", label: "Todo", align: "end", render: (r: LR) => <span class="t3">{n(r.p, "todo") - r.p.blocked}</span> },
-            { key: "blocked", label: "Blocked", align: "end", render: (r: LR) => <span class={r.p.blocked ? "tone-err" : "t3"}>{r.p.blocked}</span> },
-            { key: "changed", label: "Changed", align: "end", render: (r: LR) => <span class="t3">{ago(r.p.updated)}</span> },
-          ]} />
+        <div class={"pl-list" + (l.plans.some((p) => p.title && p.title !== p.name) ? "" : " notitle")}>
+          <div class="lg-h pl-row" aria-hidden="true"><span class="pl-c1">Plan</span><span class="pl-c2">Title</span><span class="pl-c3">Done</span><span class="pl-c4">Open</span><span class="pl-c5">Changed</span></div>
+          {l.plans.map((p) => (
+            <a class="lg-r pl-row pl-name" href={planHref(p.repo, p.name)} key={p.repo + "/" + p.name}>
+              <span class="pl-c1"><span class="lg-dim">{p.repo}/</span>{p.name}</span>
+              <span class="pl-c2 c">{p.title && p.title !== p.name ? p.title : ""}</span>
+              <span class="pl-c3 c"><Progress done={n(p, "done")} total={p.total} /></span>
+              <span class="pl-c4 c">
+                {!!n(p, "doing") && <span class="pl-st"><Mk c="run" />{n(p, "doing")} working</span>}
+                {!!p.blocked && <span class="pl-st"><Mk c="fail" />{p.blocked} blocked</span>}
+                {!!(n(p, "todo") - p.blocked) && <span class="pl-st"><Mk c="idle" />{n(p, "todo") - p.blocked} todo</span>}
+              </span>
+              <span class="pl-c5 c num">{ago(p.updated)}</span>
+            </a>
+          ))}
         </div>
       )}
     </section>
   );
 }
 
+// Progress is a plan's done tasks as a dot meter, one dot a task, then "2 of 4".
 function Progress({ done, total }: { done: number; total: number }) {
-  const full = total > 0 && done === total;
   return (
-    <span class={"pl-prog" + (full ? " tone-ok" : "")}>
-      <span class="pl-bar" aria-hidden="true"><span style={{ width: total ? `${(100 * done) / total}%` : "0" }} /></span>
-      {done}/{total}
+    <span class="pl-prog">
+      <Meter v={total ? done / total : 0} n={Math.min(Math.max(total, 1), 16)} tall tone={total > 0 && done === total ? "done" : ""} />
+      {done} of {total}
     </span>
   );
 }
 
-type TR = Record<string, unknown> & { id: string; t: TaskCard };
-
+// PlanPage is one plan: its name in the head with its progress, then its tasks as two-line ledger
+// rows (number, title, state, PR) beside the spec, read as a document.
 function PlanPage({ repo, plan }: { repo: string; plan: string }) {
   const { v: p, err, retry } = useLoad<Plan>(repo + "/" + plan, () => loadPlan(repo, plan));
   const crumbs = [{ label: "Plans", href: PLANS_HREF }, { label: `${repo}/${plan}` }];
   if (!p) return err ? <section class="page pl"><Crumbs items={crumbs} /><LoadError what="the plan" err={err} onRetry={retry} /></section> : <PlanSk crumbs={<Crumbs items={crumbs} />} />;
-  const rows: TR[] = p.tasks.map((t) => ({ id: t.file, t }));
   const done = p.tasks.filter((t) => t.status === "done").length;
   return (
-    <section class="page pl" aria-label={`Plan ${repo}/${plan}`}>
-      <header>
-        <Crumbs items={crumbs} />
-        <h2>{p.info.title || plan}</h2>
-        <p>{repo}/{plan} · {done} of {p.tasks.length} done{p.info.blocked ? ` · ${p.info.blocked} blocked` : ""} · changed {ago(p.info.updated)}</p>
-      </header>
-      <section aria-label="Tasks" class="pl-sec">
-        <h3>Tasks</h3>
-        <LogTable label="Tasks" noun="task" empty="No task files in this plan." cols={["#", "status", "PR", "task"]} rows={rows.map((r) => ({
-          key: r.id,
-          level: statusOf(r.t).tone === "err" ? "err" : r.t.blocked ? "warn" : "",
-          cells: [r.t.nn, <Status t={r.t} />, <PR t={r.t} />, <a class="pl-task" href={fileHref(repo, plan, fileOf(r.t))}>{r.t.title || fileOf(r.t)}</a>],
-          detail: r.t.blockers.length ? "blocked by " + r.t.blockers.join(", ") + "\n" + fileOf(r.t) : undefined,
-        }))} />
-      </section>
-      <section aria-label="Spec" class="pl-sec">
-        <h3>Spec {p.spec && <a class="pl-file" href={fileHref(repo, plan, "spec.md")}>spec.md</a>}</h3>
-        <div class="card pl-doc">{p.spec ? <Md text={p.spec} /> : <p class="t3">This plan has no spec.md.</p>}</div>
-      </section>
+    <section class="page pl pl-plan" aria-label={`Plan ${repo}/${plan}`}>
+      <PageHead title="Plans" sub={<span class="pl-head"><span class="pl-sep" aria-hidden="true">/</span><b>{plan}</b><Meter v={p.tasks.length ? done / p.tasks.length : 0} n={Math.min(Math.max(p.tasks.length, 1), 16)} tall tone="done" />{done} of {p.tasks.length} done{p.info.blocked ? ` · ${p.info.blocked} blocked` : ""} · changed {ago(p.info.updated)} · {repo}</span>}>
+        {p.spec && <a class="pl-spec lg-mono" href={fileHref(repo, plan, "spec.md")}>spec.md</a>}
+      </PageHead>
+      <div class="pl-split">
+        <section aria-label="Tasks" class="pl-sec">
+          <h3 class="lg-h">Tasks <span class="n">{p.tasks.length}</span></h3>
+          {p.tasks.length === 0 && <p class="pl-none">No task files in this plan.</p>}
+          {p.tasks.map((t) => (
+            <div class="lg-r two pl-trow" key={t.file} data-sel={t.status === "doing" ? "" : undefined}>
+              <span class="lg-mono lg-dim">{t.nn}</span>
+              <span class="t"><a class="pl-task" href={fileHref(repo, plan, fileOf(t))}>{t.title || fileOf(t)}</a><br /><span class="c"><Status t={t} />{t.blockers.length > 0 && t.status === "todo" && <> · blocked by {t.blockers.join(", ")}</>}</span></span>
+              {t.pr && <span class="lg-chip"><PR t={t} /></span>}
+              {t.status === "doing" && <Mk c="run" />}
+            </div>
+          ))}
+          {p.spec && <>
+            <h3 class="lg-h pl-gap">Files</h3>
+            <a class="lg-r" href={fileHref(repo, plan, "spec.md")}><span class="t lg-mono">spec.md</span><span class="c">{ago(p.info.updated)}</span></a>
+          </>}
+        </section>
+        <article aria-label="Spec" class="pl-doc">{p.spec ? <Md text={p.spec} /> : <p class="t3">This plan has no spec.md.</p>}</article>
+      </div>
     </section>
   );
 }
@@ -178,14 +185,14 @@ function FilePage({ at }: { at: Required<At> }) {
         {parts.fields.length === 0 && t && <p class="pl-meta"><Status t={t} />{t.pr && <> · PR <PR t={t} /></>}{t.blockers.length > 0 && <> · after {t.blockers.join(", ")}</>}</p>}
       </header>
       {parts.fields.length > 0 && (
-        <dl class="card pl-fields" aria-label="Header">
+        <dl class="pl-fields" aria-label="Header">
           {parts.fields.map(([k, v], i) => {
             const x = fieldOf(k, v);
             return <div key={i}><dt>{k}</dt><dd class={x.tone ? "tone-" + x.tone : ""}>{x.href ? <a href={safeHref(x.href)} target="_blank" rel="noopener noreferrer">{x.label}</a> : x.label || "-"}</dd></div>;
           })}
         </dl>
       )}
-      {parts.md.trim() && <div class="card pl-doc"><Md text={parts.md} /></div>}
+      {parts.md.trim() && <div class="pl-doc"><Md text={parts.md} /></div>}
     </section>
   );
 }
