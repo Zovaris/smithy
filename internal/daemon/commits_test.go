@@ -176,17 +176,8 @@ func TestCommitsFirstPageOfALargeRepoIsFast(t *testing.T) {
 	// The page may cost a few times the one git log it needs, never per-commit work. Each side
 	// is the best of three, and the 300ms floor holds on an idle machine; a loaded one slows the
 	// git baseline as much as the request, so load alone does not fail the test.
-	best := func(f func()) time.Duration {
-		m := time.Duration(1 << 62)
-		for range 3 {
-			start := time.Now()
-			f()
-			m = min(m, time.Since(start))
-		}
-		return m
-	}
-	page := best(func() { getJSONAt(t, u+"/v1/sessions/"+id+"/commits", &lg) })
-	gitLog := best(func() {
+	page := bestOf3(func() { getJSONAt(t, u+"/v1/sessions/"+id+"/commits", &lg) })
+	gitLog := bestOf3(func() {
 		c := exec.Command("git", "log", "--graph", "--no-color", "-n", fmt.Sprint(commitPage+1),
 			"--format=%x1e%H%x1f%h%x1f%P%x1f%s%x1f%an%x1f%cI%x1f%D", "HEAD", "--")
 		c.Dir = dir

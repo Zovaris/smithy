@@ -33,6 +33,7 @@ var slashCommands = []slashCommand{
 	{"connect", "", "which daemon this chat talks to, and how to reach another"},
 	{"servers", "", "saved servers: add, rename, make default, remove; this machine's devices"},
 	{"inbox", "", "what the daemon told you, newest first: decisions, finished or failed sessions, red CI"},
+	{"storage", "", "what smithy keeps on disk: delete old archived sessions, vacuum, clear logs and caches, delete worktrees"},
 	{"web", "", "open the web UI in your browser"},
 	{"remote", "", "reach this daemon from your phone or another machine"},
 	{"tasks", "", "background tasks (ctrl+t): output, stop; !&cmd starts one, a long !cmd moves there"},

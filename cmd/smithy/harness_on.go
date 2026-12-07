@@ -52,6 +52,11 @@ func registerHarness() {
 	register("push", harnessSummary["push"], daemon.PushUsage, "list revoke", func(args []string) int {
 		return daemon.PushCmd(args, os.Stdout, os.Stderr)
 	})
+	register("storage", harnessSummary["storage"], daemon.StorageUsage, "clean worktrees rm merged --days= --json --yes --force", func(args []string) int {
+		return daemon.StorageCmd(args, daemon.StorageEnv{TTY: terminal(os.Stdin)})
+	})
+	registerSub("storage", "clean", "--days= --yes")
+	registerSub("storage", "worktrees", "--json --yes --force")
 	register("servers", harnessSummary["servers"], remote.Usage, "list add rm use discover --code", func(args []string) int {
 		return remote.Cmd(args, remote.Env{})
 	})

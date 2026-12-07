@@ -52,6 +52,9 @@ var roots = []struct{ pkg, name string }{
 	{"internal/api", "CommitRefs"},
 	{"internal/api", "CommitDetail"},
 	{"internal/api", "FileSearch"},
+	{"internal/api", "StorageReport"},
+	{"internal/api", "StorageFreed"},
+	{"internal/api", "StorageWorktrees"},
 	{"internal/stats", "Report"},
 }
 

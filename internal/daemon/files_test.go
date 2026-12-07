@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -16,6 +17,17 @@ import (
 
 	"github.com/Zovaris/smithy/internal/config"
 )
+
+// bestOf3 is the shortest of three runs of f, for timing checks on a shared machine.
+func bestOf3(f func()) time.Duration {
+	best := time.Duration(1 << 62)
+	for range 3 {
+		start := time.Now()
+		f()
+		best = min(best, time.Since(start))
+	}
+	return best
+}
 
 // filesTest starts a session in a fresh folder and returns the daemon URL, the session id and the folder.
 func filesTest(t *testing.T) (string, string, string) {
@@ -133,12 +145,28 @@ func TestFileOpensAWindow(t *testing.T) {
 	write(t, filepath.Join(dir, "big.txt"), b.String())
 	write(t, filepath.Join(dir, "small.txt"), "one\ntwo")
 	var f FileWindow
-	start := time.Now()
-	if c := getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=big.txt&offset=0&limit=100", &f); c != 200 {
-		t.Fatalf("code %d", c)
-	}
-	if took := time.Since(start); took > 500*time.Millisecond {
-		t.Errorf("big file took %v", took)
+	// The window may cost a few times one plain read of the file's lines, which it needs for the
+	// total; the 500ms floor holds on an idle machine. Load and -race slow both sides alike.
+	took := bestOf3(func() {
+		if c := getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=big.txt&offset=0&limit=100", &f); c != 200 {
+			t.Fatalf("code %d", c)
+		}
+	})
+	scan := bestOf3(func() {
+		fh, err := os.Open(filepath.Join(dir, "big.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer fh.Close()
+		br := bufio.NewReaderSize(fh, 64<<10)
+		for {
+			if _, err := br.ReadSlice('\n'); err != nil && err != bufio.ErrBufferFull {
+				break
+			}
+		}
+	})
+	if limit := max(500*time.Millisecond, 3*scan); took > limit {
+		t.Errorf("big file took %v, over %v (one read of its lines: %v)", took, limit, scan)
 	}
 	if len(f.Lines) != 100 || f.Lines[99] != "line 99" || f.Total != 400_000 {
 		t.Fatalf("window: %d lines, total %d", len(f.Lines), f.Total)
