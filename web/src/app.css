@@ -152,8 +152,8 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .side-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 16px -12px 0; padding: 0 12px 12px; }
 .brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 0 0 10px; font-weight: 600; font-size: 14px; }
 .mark { width: 20px; height: 20px; color: var(--t-ember); flex: none; }
-.newbtn { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--control-h); padding: 0 8px 0 10px; margin-top: 12px; border: 1px solid var(--t-line-strong); background: var(--t-card); font-weight: 500; font-size: 14px; text-decoration: none; transition: background-color .15s; border-radius: var(--radius); }
-.newbtn:hover { background: var(--t-raised); }
+.newbtn { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--control-h); padding: 0 8px 0 10px; margin-top: 12px;  font-weight: 500; color: var(--t-text-2); font-size: 14px; text-decoration: none; transition: background-color .15s; border-radius: var(--radius); }
+.newbtn:hover, .newbtn[aria-current="page"] { background: var(--t-raised); color: var(--t-text); }
 .newbtn .sph-kbd { margin-left: auto; }
 .grp { margin-top: 0; }
 .grp h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--t-text-3); padding: 0 10px 8px; }

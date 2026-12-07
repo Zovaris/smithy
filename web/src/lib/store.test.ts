@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ev } from "./model";
-import { agentName, sessionModel, ago, argLine, blank, copied, fold, foldAll, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
+import { agentName, sessionModel, ago, argLine, blank, copied, fold, foldAll, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, projectGroups, type Sess, type Store } from "./store";
 import { parse, totals, withComments } from "./diff";
 import { fallbacks } from "./fallback";
 
@@ -281,6 +281,16 @@ describe("groupSessions", () => {
     const g = groupSessions(ss);
     expect(g.running.map((s) => s.id)).toEqual(["b", "c"]);
     expect(g.recent.map((s) => s.id)).toEqual(["a", "d"]);
+  });
+});
+
+describe("projectGroups", () => {
+  it("groups by project in first-seen order, running and waiting first inside each", () => {
+    const ss = [
+      { id: "a", status: "done", dir: "/r/web" }, { id: "b", status: "working", dir: "/r/api/" },
+      { id: "c", status: "needs_you", dir: "/r/web" }, { id: "d", status: "failed", dir: "" },
+    ] as Sess[];
+    expect(projectGroups(ss).map((g) => [g.name, g.items.map((s) => s.id), g.live])).toEqual([["web", ["c", "a"], 1], ["api", ["b"], 1], ["", ["d"], 0]]);
   });
 });
 
