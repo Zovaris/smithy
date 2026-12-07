@@ -428,6 +428,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.goalCommand(arg)
 	case "btw":
 		return m.btwCommand(arg)
+	case "handoff":
+		return m.handoffCommand(arg)
 	case "theme":
 		return m.themeCommand(arg)
 	case "skills":
