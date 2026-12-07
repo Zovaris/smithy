@@ -31,6 +31,7 @@ import type { SettingRow } from "../lib/parity";
 import { type DoctorRow, doctorRows } from "../lib/doctor";
 import { fails, notify } from "../lib/notify";
 import { desktopNotify } from "../lib/servers";
+import { desktopGlass, type GlassState } from "../lib/glass";
 import { controlFor, plainHelp, testLine, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
@@ -221,11 +222,29 @@ export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: stri
         </div>
       </div>
       {isDesktop(window) && <HomeArtRow st={st} onMsg={onMsg} />}
+      <GlassRow onMsg={onMsg} />
       <div class="kv" id="set-sidebar">
         <span class="lbl"><b>Sidebar</b><span class="t3">Compact keeps the pages in a slim icon rail. Saved in this browser only.</span></span>
         <SegmentedControl ariaLabel="Sidebar" value={sidebar} onValueChange={(n) => setPref("sidebar", n)}
           options={[{ value: "compact", label: "Compact" }, { value: "full", label: "Full" }]} />
       </div>
+    </div>
+  );
+}
+
+// Transparency, desktop app on macOS and Windows: the sidebar over the system's material. The
+// shell keeps the choice for its window and rebuilds it; ui.transparency records it like ui.home_art.
+function GlassRow({ onMsg }: { onMsg: (m: string) => void }) {
+  const d = desktopGlass(window as Parameters<typeof desktopGlass>[0]);
+  const [g, setG] = useState<GlassState | null>(null);
+  useEffect(() => void d?.get().then(setG, () => setG(null)), []);
+  if (!d || !g?.supported) return null;
+  const flip = (on: boolean) =>
+    d.set(on).then(() => (setG({ ...g, on }), setSetting("ui.transparency", on ? "on" : "off").catch(() => {}), onMsg("transparency " + (on ? "on" : "off"))), fails("Could not change transparency"));
+  return (
+    <div class="kv" id="set-glass">
+      <span class="lbl"><b>Transparency</b><span class="t3">{g.reduce ? "Off while the system's Reduce transparency is on." : "The sidebar shows the desktop through a blur. The window reopens to switch."}</span></span>
+      <Toggle label="Transparency" checked={g.on && !g.reduce} disabled={g.reduce} onCheckedChange={flip} />
     </div>
   );
 }
