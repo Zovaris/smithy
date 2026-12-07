@@ -57,6 +57,7 @@ type apiRunner struct {
 	role    *roleChain // the chain a role session falls back along; nil for a named agent
 	cli     *cliRunner // the CLI entry the chain moved to, which runs the turns from then on
 	side    bool       // a /btw side question
+	sideMax int        // the side reply's token limit; 0 is 1024
 }
 
 func (r *apiRunner) Close() { r.chat.Close() }

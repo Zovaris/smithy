@@ -161,6 +161,9 @@ func newSessionID() string {
 }
 
 func titleOf(msg string) string {
+	if h, ok := strings.CutPrefix(strings.TrimSpace(msg), "# "); ok {
+		msg, _, _ = strings.Cut(h, "\n")
+	}
 	t := line1(msg, 80)
 	if t == "" {
 		return "New session"
