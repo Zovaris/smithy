@@ -66,6 +66,9 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   POST /v1/sessions/{id}/fork    {"at"}: a new session with the conversation up to message at
                                  (its event seq; 0 the last), same agent, model and folder,
                                  fork_of and fork_at set; the parent is untouched; 201
+  POST /v1/sessions/{id}/cut     continue in a new session from the compact summary (made first when
+                                 there is none) and the messages after it, same agent, model and
+                                 folder; cut_to on the old session, cut_from on the new; 201
   POST /v1/sessions/{id}/btw     {"question","wait","thread"}: a side question btw.model answers
                                  from a snapshot after the thread's earlier {"question","answer"}
                                  turns, with no tools and outside the transcript; the answer

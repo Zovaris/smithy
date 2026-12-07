@@ -198,6 +198,11 @@ func (sv *Server) applySession(e store.Event) {
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &a) == nil {
 			l.s.Archived = a.Archived
 		}
+	case KindSessionCut:
+		var c struct{ To string }
+		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &c) == nil {
+			l.s.CutTo = c.To
+		}
 	case KindSessionStatus:
 		var st struct{ Status, Detail string }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &st) == nil {
