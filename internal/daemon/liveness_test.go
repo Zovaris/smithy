@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -86,16 +87,21 @@ func TestViewEndpointsLeakNoGoroutines(t *testing.T) {
 	s := "/v1/sessions/" + id
 	paths := []string{s + "/files", s + "/file?path=a.go&hl=1", s + "/files/marks", s + "/files/diff?path=a.go",
 		s + "/files/find?q=a", s + "/files/search?q=B", s + "/pr", s + "/pr/diff?page=0", s + "/commits", s + "/commits/refs", s + "/commits?q=a&path=a.go", "/v1/plans", "/v1/stats"}
+	// A round reads every path at once, so it lasts as long as the slowest view, not their sum.
 	round := func(giveUp time.Duration) {
+		var wg sync.WaitGroup
 		for _, p := range paths {
-			ctx, cancel := context.WithTimeout(context.Background(), giveUp)
-			r, _ := http.NewRequestWithContext(ctx, "GET", u+p, nil)
-			r.Header.Set("Authorization", auth["Authorization"])
-			if res, err := http.DefaultClient.Do(r); err == nil {
-				res.Body.Close()
-			}
-			cancel()
+			wg.Go(func() {
+				ctx, cancel := context.WithTimeout(context.Background(), giveUp)
+				defer cancel()
+				r, _ := http.NewRequestWithContext(ctx, "GET", u+p, nil)
+				r.Header.Set("Authorization", auth["Authorization"])
+				if res, err := http.DefaultClient.Do(r); err == nil {
+					res.Body.Close()
+				}
+			})
 		}
+		wg.Wait()
 		http.DefaultClient.CloseIdleConnections()
 	}
 	round(10 * time.Second)
