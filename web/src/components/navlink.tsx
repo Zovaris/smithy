@@ -1,14 +1,18 @@
 import { I, type ShellIcon } from "./icons";
 import { follow, href, navActive, type NavId, type NavItem, type View } from "../lib/router";
 
-export const ICON: Record<NavId, ShellIcon> = { sessions: "msg", decisions: "inbox", board: "grid", plans: "plan", stats: "layers", usage: "chart", bench: "gauge", automations: "bolt", memory: "book", settings: "gear" };
+export const ICON: Record<NavId, ShellIcon> = { sessions: "msg", decisions: "inbox", board: "grid", plans: "plan", stats: "chart", usage: "clock", bench: "gauge", automations: "bolt", memory: "book", settings: "gear" };
 
-// NavLink is one navigation item: its icon and its label, always visible.
-export function NavLink({ i, v, pending }: { i: NavItem; v: View; pending: number }) {
+// NavLink is one navigation item: its icon and its label, always visible. In the sidebar (side) a
+// row also carries its count (the decisions waiting, in the waiting colour; n for any other) and
+// its key, which shows on hover or focus.
+export function NavLink({ i, v, pending, n = 0, side }: { i: NavItem; v: View; pending: number; n?: number; side?: boolean }) {
+  const wait = i.id === "decisions" && pending > 0;
   return (
     <a href={href(i.view)} onClick={(e) => follow(e, i.view)} aria-current={navActive(i, v) ? "page" : undefined} aria-keyshortcuts={"Alt+Shift+" + i.key}>
       <I n={ICON[i.id]} /><span class="nl">{i.label}</span>
-      {i.id === "decisions" && pending > 0 && <span class="n">{pending}</span>}
+      {(wait || n > 0) && <span class={"n" + (wait ? " wait" : "")}>{wait ? pending : n}</span>}
+      {side && <span class="k" aria-hidden="true">⌥⇧{i.key}</span>}
     </a>
   );
 }

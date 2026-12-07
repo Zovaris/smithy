@@ -6,7 +6,7 @@ import "./moremenu.css";
 import { useState } from "preact/hooks";
 import { I } from "./icons";
 import { ICON } from "./navlink";
-import { follow, href, MORE, navActive, type NavItem, type View } from "../lib/router";
+import { follow, href, MORE, navActive, type View } from "../lib/router";
 
 // Up and Down move between the menu's rows, Home and End jump to its ends; the Popover closes on Esc.
 // focusIn puts the keyboard on the chosen row (else the first) when the menu opens.
@@ -23,19 +23,16 @@ function rove(e: KeyboardEvent) {
 }
 
 // MoreMenu is the sidebar's More row: the pages that are not rows of their own, then the palette.
-// With icon it is the full sidebar's floating Pages menu: a 32px icon trigger holding every page.
-export default function MoreMenu({ v, onPalette, items = MORE, pending = 0, icon }: { v: View; onPalette: () => void; items?: NavItem[]; pending?: number; icon?: boolean }) {
+export default function MoreMenu({ v, onPalette }: { v: View; onPalette: () => void }) {
   const [open, setOpen] = useState(false);
-  const here = items.some((i) => navActive(i, v));
-  const name = icon ? "Pages" : "More pages";
+  const here = MORE.some((i) => navActive(i, v));
   return (
-    <Popover className={"more-pop" + (icon ? " pages-pop" : "")} open={open} onOpenChange={setOpen} ariaLabel={name}
-      trigger={icon ? <span class="more-btn pages-btn" title="Pages (⌥⇧1–9)" aria-label={name}><I n="grid" />{pending > 0 && <span class="dot" />}</span>
-        : <span class="more-btn" aria-current={here ? "page" : undefined}><I n="dots" /><span class="nl">More</span></span>}>
-      <div class="more-menu" role="menu" aria-label={name} onKeyDown={rove} ref={focusIn}>
-        {items.map((i) => (
+    <Popover className="more-pop" open={open} onOpenChange={setOpen} ariaLabel="More pages"
+      trigger={<span class="more-btn" aria-current={here ? "page" : undefined}><I n="dots" /><span class="nl">More</span><I n="chev" sm /></span>}>
+      <div class="more-menu" role="menu" aria-label="More pages" onKeyDown={rove} ref={focusIn}>
+        {MORE.map((i) => (
           <a role="menuitem" href={href(i.view)} aria-current={navActive(i, v) ? "page" : undefined} aria-keyshortcuts={"Alt+Shift+" + i.key}
-            onClick={(e) => (setOpen(false), follow(e, i.view))}><I n={ICON[i.id]} />{i.label}{i.id === "decisions" && pending > 0 ? <span class="n">{pending}</span> : <Kbd keys={"⌥⇧" + i.key} />}</a>
+            onClick={(e) => (setOpen(false), follow(e, i.view))}><I n={ICON[i.id]} />{i.label}<Kbd keys={"⌥⇧" + i.key} /></a>
         ))}
         <hr />
         <button type="button" role="menuitem" onClick={() => (setOpen(false), onPalette())}><I n="term" />Command palette<Kbd keys="⌘K" /></button>

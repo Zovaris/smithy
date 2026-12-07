@@ -22,11 +22,11 @@ describe("flat design", () => {
   });
   it("never lets a header or toolbar label be selected", () => {
     const r = /:is\(([^)]*)\)[^{]*\{ -webkit-user-select: none; user-select: none; \}/.exec(app)?.[1] ?? "";
-    for (const c of [".top", ".meta-bar", ".svc-btn", ".pill", '[role="toolbar"]']) expect(r).toContain(c);
+    for (const c of [".head", ".statusbar", ".svc-btn", ".pill", '[role="toolbar"]']) expect(r).toContain(c);
   });
-  it("rounds the app's own corners only through the radius tokens", () => {
+  it("rounds the app's own corners only through the radius tokens (the sheet's is its own: concentric with the window; a status mark is a 7px square eased by 1px)", () => {
     const radii = [...app.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim());
-    expect(radii.filter((v) => !/^var\(--radius(-sm|-lg)?\)$/.test(v))).toEqual([]);
+    expect(radii.filter((v) => !/^var\(--(radius(-sm|-lg)?|sheet-r)\)$/.test(v))).toEqual(["1px"]);
   });
   it("defines one control height through Sephiro's tokens and pins only the controls that ignore them", () => {
     expect(px(rule(":root"), "--control-h")).toBe(32);

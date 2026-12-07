@@ -3,12 +3,10 @@ import { Button } from "@zovaris/sephiro/button";
 import { Dialog } from "@zovaris/sephiro/dialog";
 import { Notice } from "@zovaris/sephiro/notice";
 import { Table } from "@zovaris/sephiro/table";
-import { Tabs } from "@zovaris/sephiro/tabs";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/dialog.css";
 import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/table.css";
-import "@zovaris/sephiro/css/tabs.css";
 import { useEffect, useState } from "preact/hooks";
 import type { StatsReport, StatsRow, StatsView } from "../lib/api.gen";
 import { cellsOf, change, loadForge, sections, toneClass, usedCols } from "../lib/forge";
@@ -46,15 +44,16 @@ export default function Stats() {
   return (
     <section class="page fg" aria-label="Stats">
       <PageHead title="Stats" sub={<>{rep.repo} · {rep.watch}{rep.demo ? " · demo" : ""}</>} range={RANGE[view.name]}
+        tabs={{ label: "Stats views", value: view.name, onChange: setTab, items: rep.views.map((v) => ({ value: v.name, label: v.name })) }}
         onReload={() => loadForge(all).then((r) => (setRep(r), setErr("")), (e) => setErr(String(e?.message ?? e)))}>
         <Scope all={all} onChange={setAll} />
       </PageHead>
       {err && <Notice variant="danger">{err}</Notice>}
-      <Tabs ariaLabel="Stats views" value={view.name} onValueChange={setTab} items={rep.views.map((v) => ({ value: v.name, label: v.name }))}>
+      <div class="tab-panel" role="tabpanel" aria-label={view.name}>
         <p class="t3 fg-meaning">{view.meaning}</p>
         <Metrics view={view} />
         <ViewTable view={view} onOpen={setOpen} />
-      </Tabs>
+      </div>
       {open && <Detail row={open} onClose={() => setOpen(null)} />}
     </section>
   );

@@ -16,14 +16,13 @@ import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { I, Mark } from "./components/icons";
 import { NavLink } from "./components/navlink";
-import { SlideNav } from "./components/slidenav";
 import { sendMessage, start, stopSession, useLive } from "./lib/live";
 import type { Report } from "./lib/context";
-import { follow, go, GROUPS, NAV, PAGES, type Page, useView, type View } from "./lib/router";
+import { follow, go, NAV, type NavId, PAGES, type Page, useView, type View } from "./lib/router";
 import { agentName, sessionModel, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
-import { pref, setPref, sidebarMode, usePref } from "./lib/prefs";
+import { pref, setPref } from "./lib/prefs";
 import type { Info } from "./components/info";
 import type { Detail } from "./lib/detail";
 import type { Tool } from "./lib/jump";
@@ -61,11 +60,12 @@ const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
 const Inbox = lazy(() => import("./components/inbox"));
 const MoreMenu = lazy(() => import("./components/moremenu"));
-// The auto and tend switches (header) and the one-time tend offer (above a session's composer).
-const ServiceSwitches = lazy(() => import("./components/services").then((m) => ({ default: m.ServiceSwitches })));
+// The one-time tend offer (above a session's composer).
 const TendOffer = lazy(() => import("./components/services").then((m) => ({ default: m.TendOffer })));
 const SessionSide = lazy(() => import("./components/sessionside").then((m) => ({ default: m.SessionSide })));
 const StatusBar = lazy(() => import("./features/chat/statusbar"));
+// The window's status bar: state, the view's keys, limits and spend.
+const ShellBar = lazy(() => import("./components/shellbar"));
 const ContextView = lazy(() => import("./features/chat/contextview"));
 const SessionTool = lazy(() => import("./features/files/tool"));
 // The chat itself loads with the first session view: a first visit lands on New session.
@@ -106,62 +106,37 @@ const openServers = (e: MouseEvent) => {
   void preServers().finally(() => (location.hash = "#/settings/servers"));
 };
 
-function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
-  ss: Sess[]; v: View; cur: string; pending: number; conn: string; sheet: boolean; onClose: () => void; onPalette: () => void;
+// The sidebar is the bench's one column (docs/design: Bench and Sheet): the window strip with
+// Search and the sidebar toggle, the server, New session, the pages as rows with their counts and
+// keys, the sessions by project, then Settings.
+function Sidebar({ ss, v, cur, pending, sheet, onClose, onPalette, onToggle }: {
+  ss: Sess[]; v: View; cur: string; pending: number; sheet: boolean; onClose: () => void; onPalette: () => void; onToggle: () => void;
 }) {
-  const compact = sidebarMode(usePref("sidebar", "compact")) === "compact";
-  const pn = usePref("dir", "").split("/").filter(Boolean).pop() ?? "";
-  // The current project: a row of its own in the full sidebar, beside the title in the compact one.
-  const inHead = compact && !sheet;
-  const proj = <a class={inHead ? "side-proj" : compact ? "newbtn side-proj" : "side-proj foot-proj"} href="#/projects" title="Projects: switch, add or remove"><I n="layers" /><span>{pn || "No project"}</span></a>;
-  const newBtn = <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys="⌥N" /></a>;
-  const gear = <IconButton size="sm" className="gear" label="Settings" title="Settings (⌘K for every command)" aria-current={v.name === "setup" ? "page" : undefined}
-    onClick={() => go({ name: "setup" })} icon={<I n="gear" />} />;
-  const pages = (
-    <SlideNav class="nav" label="Pages">
-      {!sheet && compact && <span class="mark-top"><Mark /></span>}
-      {GROUPS[0].items.map((i) => <NavLink i={i} v={v} pending={pending} />)}
-      <Suspense fallback={<span class="more-btn" />}><MoreMenu v={v} onPalette={onPalette} /></Suspense>
-      {compact && !sheet && <span class="sp" />}{compact && !sheet && gear}
-    </SlideNav>
-  );
-  const list = (
-    <div class="side-list">
-      <Suspense fallback={null}><SideSessions ss={ss} cur={cur} host={host()} /></Suspense>
-      <Suspense fallback={null}><SideTasks /></Suspense>
-      <Suspense fallback={null}><SideServers /></Suspense>
-    </div>
-  );
-  const foot = (
-    <div class="foot">
-      {!compact && proj}
-      <span class={"st conn " + (conn === "connected" ? "done q" : "need")} role="status" title={conn === "connected" ? "Connected: updates arrive live" : undefined}>{conn === "connected" ? "live" : conn}</span>
-      <span class="sp" />
-      {(!compact || sheet) && gear}
-    </div>
-  );
-  const head = (
-    <div class="brand">
-      {!compact && <Mark />}{compact ? "Sessions" : "smithy"}<span class="sp" />{inHead && proj}
-      {sheet && <IconButton size="sm" label="Close sessions" onClick={onClose} icon={<I n="x" />} />}
-    </div>
-  );
-  // The full sidebar keeps few rows: the server with Search and a floating Pages menu (every page,
-  // Alt+Shift+digit still jumps), New session, a Decisions row only while some wait, then the list.
-  const top = sheet ? head : (
-    <div class="side-top">
-      <a class="srv-sw" href="#/settings/servers" title="Servers: switch or add one" onPointerEnter={preServers} onFocus={preServers} onClick={openServers}><Mark /><span class="srv-n"><b>{host()}</b><small>server</small></span><I n="updown" sm /></a>
-      <IconButton size="sm" label="Search ⌘K" aria-keyshortcuts="Meta+K" onClick={onPalette} icon={<I n="search" />} />
-      <Suspense fallback={<span class="more-btn pages-btn" />}><MoreMenu v={v} onPalette={onPalette} items={NAV.filter((i) => i.id !== "settings")} pending={pending} icon /></Suspense>
-    </div>
-  );
-  const waiting = pending > 0 && <div class="nav"><NavLink i={NAV[1]} v={v} pending={pending} /></div>;
-  const full = <>{top}{newBtn}{waiting}{list}{foot}</>;
   if (v.name === "setup" && !sheet) return <aside class="side set-side" data-tauri-drag-region aria-label="Settings sections" id="set-side" />;
+  const n = ss.filter((s) => !s.archived).length;
+  const row = (id: NavId) => <NavLink i={NAV.find((i) => i.id === id)!} v={v} pending={pending} n={id === "sessions" ? n : 0} side />;
   return (
-    <aside class={"side" + (sheet ? " sheet" : "") + (compact ? " compact" : "")} data-tauri-drag-region aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
+    <aside class={"side" + (sheet ? " sheet" : "")} data-tauri-drag-region aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
       <div class="grab" />
-      {compact ? <>{pages}<div class="side-main">{head}{newBtn}{!inHead && proj}{list}{foot}</div></> : full}
+      <div class="side-top" data-tauri-drag-region>
+        <IconButton size="sm" label="Search ⌘K" aria-keyshortcuts="Meta+K" onClick={onPalette} icon={<I n="search" />} />
+        {sheet ? <IconButton size="sm" label="Close sessions" onClick={onClose} icon={<I n="x" />} />
+          : <IconButton size="sm" className="side-toggle" label="Hide sidebar" title="Hide sidebar (⌥[)" aria-pressed="true" aria-keyshortcuts="Alt+[" onClick={onToggle} icon={<I n="panel" />} />}
+      </div>
+      <a class="srv-sw" href="#/settings/servers" title="Servers: switch or add one" onPointerEnter={preServers} onFocus={preServers} onClick={openServers}><Mark /><span class="srv-n"><b>{host()}</b> <small>· server</small></span><I n="updown" sm /></a>
+      <a class="newbtn" href="#/new" onClick={(e) => follow(e, { name: "new" })} aria-current={cur === "new" ? "page" : undefined}><I n="plus" />New session<Kbd keys="⌥N" /></a>
+      <nav class="nav" aria-label="Pages">
+        {row("decisions")}{row("sessions")}{row("board")}{row("plans")}
+        <a href="#/projects" onClick={(e) => follow(e, { name: "projects" })} aria-current={v.name === "projects" ? "page" : undefined}><I n="layers" /><span class="nl">Projects</span></a>
+        {row("stats")}
+        <Suspense fallback={<span class="more-btn" />}><MoreMenu v={v} onPalette={onPalette} /></Suspense>
+      </nav>
+      <div class="side-list">
+        <Suspense fallback={null}><SideSessions ss={ss} cur={cur} host={host()} /></Suspense>
+        <Suspense fallback={null}><SideTasks /></Suspense>
+        <Suspense fallback={null}><SideServers /></Suspense>
+      </div>
+      <nav class="nav side-foot" aria-label="Settings">{row("settings")}</nav>
     </aside>
   );
 }
@@ -228,7 +203,6 @@ function App() {
 
   const onAction = (a: string, arg = "") => {
     if (a === "new") go({ name: "new" });
-    else if (a.startsWith("sidebar:")) setPref("sidebar", a.slice(8));
     else if (a === "panel:left") toggleSide();
     else if (a === "panel:right") toggleRail();
     else import("./features/chat/slash").catch(() => { setFailed("/" + a + " could not load: " + UNREACHABLE + "."); return null; }).then((m) => m?.run(a, arg, { s, pend, log: l.store.log, detail, setPick, setNote: (m: string) => void (m && import("./lib/notify").then((n) => n.notify(m))), setAccent, setDetail, setInfo, showTend: () => setSheet("rail"), shimmer: () => setShim((n) => n + 1), openContext: () => setCtxOpen(true) }));
@@ -280,13 +254,6 @@ function App() {
       <AgentsPanel store={l.store} project={s.dir} cur={s.id} host={host()} />
     </Suspense>
   );
-  const delta = (cls: string) =>
-    s && (
-      <Button variant="secondary" size="sm" className={"delta " + cls} onClick={() => setSheet("rail chg")} aria-label={`Changes: ${t.add} added, ${t.del} removed`}>
-        <span class="t3">changes</span><span class="plus">+{t.add}</span><span class="minus">−{t.del}</span>
-      </Button>
-    );
-
   let center;
   if (v.name === "new") center = <Suspense fallback={null}><NewSession setup={l.setup} recent={ss} host={host()} shimmer={shim} onAction={onAction} /></Suspense>;
   else if (v.name === "session")
@@ -341,37 +308,34 @@ function App() {
   return (
     <div class={"app" + (rail && railOn ? " with-rail" : "") + (collapsed ? " collapsed" : "")}>
       <a class="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}>Skip to content</a>
-      <header class="top" data-tauri-drag-region>
-        <IconButton size="sm" label="Sessions" onClick={() => setSheet("side")} icon={<I n="menu" />} />
-        <h1 data-tauri-drag-region>{title}</h1>
-        {s && <St s={s.status} />}
-        {delta("")}
-        <Suspense fallback={null}><Inbox /></Suspense>
-      </header>
       {sheet === "side" && <div class="scrim for-side" onClick={() => setSheet("")} />}
-      <Sidebar ss={ss} v={v} cur={sid || v.name} pending={pend.length} conn={l.conn} sheet={sheet === "side"} onClose={() => setSheet("")}
-        onPalette={() => (setPalUsed(true), setPal(true))} />
+      <Sidebar ss={ss} v={v} cur={sid || v.name} pending={pend.length} sheet={sheet === "side"} onClose={() => setSheet("")}
+        onPalette={() => (setPalUsed(true), setPal(true))} onToggle={toggleSide} />
       <main class="main" id="main" tabIndex={-1}>
-        <div class="meta-bar" data-tauri-drag-region>
-          <IconButton size="sm" className="side-toggle" label={collapsed ? "Show sidebar" : "Hide sidebar"} title={(collapsed ? "Show" : "Hide") + " sidebar (⌥[)"}
-            aria-pressed={!collapsed} aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />
+        <header class="head" data-tauri-drag-region>
+          <IconButton size="sm" className="menu-btn" label="Sessions" onClick={() => setSheet("side")} icon={<I n="menu" />} />
+          {collapsed && <IconButton size="sm" className="side-toggle" label="Show sidebar" title="Show sidebar (⌥[)" aria-pressed="false" aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />}
           <h1 data-tauri-drag-region>{title}</h1>
           {s && <St s={s.status} />}
           {s?.cut_from && <a class="fork-of t3" href={"#/s/" + s.cut_from}>continued from {l.store.sessions[s.cut_from]?.title ?? s.cut_from}</a>}
           {s?.cut_to && <a class="fork-of t3" href={"#/s/" + s.cut_to}>cut: continued in {l.store.sessions[s.cut_to]?.title ?? s.cut_to}</a>}
           {s?.fork_of && <a class="fork-of t3" href={"#/s/" + s.fork_of}>forked from {l.store.sessions[s.fork_of]?.title ?? s.fork_of}</a>}
-          <span class="sp" />
-          {!currentServer() && <Suspense fallback={null}><ServiceSwitches /></Suspense>}
+          <div class="head-slot" id="head-slot" data-tauri-drag-region />
           {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span>{host()}</span></span>}
-          {delta("rail-btn")}
+          {s && (
+            <Button variant="secondary" size="sm" className="delta rail-btn" onClick={() => setSheet("rail chg")} aria-label={`Changes: ${t.add} added, ${t.del} removed`}>
+              <span class="t3">changes</span><span class="plus">+{t.add}</span><span class="minus">−{t.del}</span>
+            </Button>
+          )}
           <Suspense fallback={null}><Inbox /></Suspense>
           {rail && (
             <IconButton size="sm" className="rail-toggle" label={railOn ? "Hide side panel" : "Show side panel"} title={(railOn ? "Hide" : "Show") + " side panel (⌥])"}
               aria-pressed={railOn} aria-keyshortcuts="Alt+]" onClick={toggleRail} icon={<I n="panel" />} />
           )}
-        </div>
+        </header>
         <Boundary key={v.name} what="This view">{center}</Boundary>
       </main>
+      <Suspense fallback={<footer class="statusbar" />}><ShellBar store={l.store} conn={l.conn} view={v.name} working={ss.filter((x) => x.status === "working" && !x.archived).length} waiting={pend.length} /></Suspense>
       {v.name !== "session" && <Suspense fallback={null}><Tabs v={v} pending={pend.length} onSessions={() => setSheet("side")} onMore={() => setSheet("more")} /></Suspense>}
       {sheet === "more" && <Suspense fallback={null}><More v={v} pending={pend.length} onClose={() => setSheet("")} /></Suspense>}
       {rail && sheet[0] != "r" && <aside class="rail" aria-label="Changes and decisions">{railBody}</aside>}

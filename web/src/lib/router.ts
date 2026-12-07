@@ -22,9 +22,9 @@ const groups: { label: string; items: Omit<NavItem, "key">[] }[] = [
 let n = 0;
 export const GROUPS: { label: string; items: NavItem[] }[] = groups.map((g) => ({ label: g.label, items: g.items.map((i) => ({ ...i, key: String(++n % 10) })) }));
 export const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
-// The desktop sidebar lists Work's pages as rows, folds Watch and Automate under More and puts
-// Settings in its footer.
-export const MORE: NavItem[] = GROUPS[1].items.concat(GROUPS[2].items);
+// The desktop sidebar lists Work's pages, Projects and Stats as rows, folds the rest of Watch and
+// Automate under More and puts Settings at its foot.
+export const MORE: NavItem[] = GROUPS[1].items.concat(GROUPS[2].items).filter((i) => i.id !== "stats");
 
 // PAGES is every routed page and its title: each navigation item's page.
 export const PAGES: { id: Page; label: string }[] = [...NAV.map((i) => ({ id: (i.view as { name: Page }).name, label: i.label })), { id: "projects", label: "Projects" }];

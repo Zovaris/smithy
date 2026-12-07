@@ -30,8 +30,6 @@ const ALLOW = [
   ".sph-combobox__control *",
   // Day cells of the activity heatmap: a chart's marks, sized by the chart.
   ".sph-heatmap__cell",
-  // The compact rail's More tile: 40px like the rail's page links beside it, icon over label.
-  ".compact .more-pop .sph-popover__trigger",
   // Settings > Appearance's theme tiles: a preview of each theme over its name, picked as a card.
   ".tiles .tile",
 ];
@@ -136,16 +134,14 @@ try {
     await measure(page, `palette@${w}`);
     await page.keyboard.press("Escape");
     if (w >= 1024) {
-      // The full sidebar: a hovered session row keeps both lines, and its archive button covers
-      // neither (the text truncates to make room).
-      for (const mode of ["full", "compact"]) {
-        await page.evaluate((m) => localStorage.setItem("smithy.sidebar", m), mode);
-        await page.reload({ waitUntil: "domcontentloaded" });
+      // The sidebar: a hovered session row keeps its title and age, and its archive button covers
+      // neither (the title truncates to make room).
+      {
         const row = page.locator(".side .sessrow").first();
         await row.waitFor({ timeout: 20000 });
         await row.hover();
         await page.waitForTimeout(300);
-        await measure(page, `sidebar-${mode}-hover@${w}`);
+        await measure(page, `sidebar-hover@${w}`);
         const bad = await row.evaluate((r) => {
           const b = r.querySelector(".arch").getBoundingClientRect();
           const out = [];
@@ -156,7 +152,7 @@ try {
           }
           return out;
         });
-        if (bad.length) failures.push(`sidebar-${mode}-hover@${w}: ${bad.join("; ")}`);
+        if (bad.length) failures.push(`sidebar-hover@${w}: ${bad.join("; ")}`);
       }
     }
 

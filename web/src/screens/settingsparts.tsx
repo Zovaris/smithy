@@ -40,7 +40,6 @@ import { Rows } from "../components/skeleton";
 import { applyAccent, current, saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
 import { swatches } from "../lib/palettes";
 import { G } from "../components/glyphs";
-import { setPref, sidebarMode, usePref } from "../lib/prefs";
 import { type Choice, choice, setChoice } from "../lib/mode";
 
 export const err = (e: unknown) => String((e as Error).message ?? e);
@@ -187,7 +186,6 @@ export function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => vo
 export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
   const [theme, setTheme] = useState<ThemeName>(st ? themeOf(st) : "steel");
   useEffect(() => void (st && setTheme(themeOf(st))), [st]);
-  const sidebar = sidebarMode(usePref("sidebar", "compact"));
   const [mode, setMode] = useState(choice);
   const [sw, setSw] = useState<Awaited<ReturnType<typeof swatches>>>({});
   useEffect(() => void swatches(current() === "dark").then(setSw), [mode]);
@@ -221,11 +219,6 @@ export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: stri
         </div>
       </div>
       {isDesktop(window) && <HomeArtRow st={st} onMsg={onMsg} />}
-      <div class="kv" id="set-sidebar">
-        <span class="lbl"><b>Sidebar</b><span class="t3">Compact keeps the pages in a slim icon rail. Saved in this browser only.</span></span>
-        <SegmentedControl ariaLabel="Sidebar" value={sidebar} onValueChange={(n) => setPref("sidebar", n)}
-          options={[{ value: "compact", label: "Compact" }, { value: "full", label: "Full" }]} />
-      </div>
     </div>
   );
 }
