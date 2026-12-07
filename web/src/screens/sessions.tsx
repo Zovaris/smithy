@@ -1,5 +1,5 @@
 import { PageHead } from "../components/pagehead";
-import { Rows } from "../components/skeleton";
+import { Shell, Tbl } from "../components/pagehead";
 import { Button } from "@zovaris/sephiro/button";
 import { Input } from "@zovaris/sephiro/input";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
@@ -60,8 +60,8 @@ export default function Sessions() {
         <Select ariaLabel="Agent" value={f.agent} onValueChange={(agent) => set({ agent })} options={[{ value: "", label: "Any agent" }, ...agents.map((a) => ({ value: a, label: agentName(a) }))]} />
         <Select ariaLabel="Project" value={f.project} onValueChange={(project) => (setScopeAll(!project), set({ project }))} options={[{ value: "", label: "All projects" }, ...[...new Set([current(), ...(pl?.known ?? pl?.projects ?? []).map((x) => x.dir)])].filter(Boolean).map((d) => ({ value: d, label: projectName(d) }))]} />
       </div>
-      <div class="card sess-list" aria-busy={!res} style={res || err ? undefined : `min-height:${Math.min(live.length, PAGE_SIZE) * 37}px`}>
-        {!res && !err && <Rows n={Math.min(live.length || 6, 12)} label="Reading the sessions" />}
+      <div class="card sess-list" aria-busy={!res} >
+        {!res && !err && <Shell label="Reading the sessions"><Tbl n={Math.min(live.length || 6, 12)} h={36} cols={[8, 180, "", 160, 32]} cls="sk-sess" /></Shell>}
         {err && <p class="hint">Could not read the sessions: {err}</p>}
         {res && !rows.length && <p class="hint">{live.length ? "No session matches these filters." : <>No sessions yet. <a href="#/new">Start one</a>.</>}</p>}
         {rows.map((s) => (
@@ -82,8 +82,7 @@ export default function Sessions() {
           <Button size="sm" disabled={!res?.next_cursor} onClick={() => res?.next_cursor && setPg(nextPage(pg, res.next_cursor))}>Next</Button>
         </nav>
       )}
-      {res && <Work />}
-      {!!l.auto.sessions.length && (
+      {res && !!l.auto.sessions.length && (
         <div>
           <SectionHeader as="h3" title="Background runs" />
           <div class="card">
@@ -93,6 +92,7 @@ export default function Sessions() {
           </div>
         </div>
       )}
+      {res && <Work />}
     </section>
   );
 }

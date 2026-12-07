@@ -1,0 +1,24 @@
+/* Page skeletons (pagesk.tsx): blocks hold their room at once and show after the delay. */
+.skp:not(.on) .sph-skeleton { visibility: hidden; }
+.skp .sph-skeleton { vertical-align: middle; }
+.sk-tbl { display: flex; flex-direction: column; }
+.sk-tr { display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--t-line); }
+.sk-tr:first-child { border-top: 0; }
+.sk-td { flex: none; display: flex; }
+.sk-td:last-child { flex: 1; }
+.sk-tabs { display: flex; align-items: center; gap: 28px; height: 33px; padding: 0 8px; border-bottom: 1px solid var(--t-line); }
+.sk-card { gap: 8px !important; }
+.sk-gc { height: 120px; box-sizing: border-box; }
+.sk-stat { display: flex; flex-direction: column; justify-content: center; gap: 10px; height: 82px; padding: 12px; box-sizing: border-box; }
+.sk-sh { display: flex; align-items: center; height: 24px; margin-bottom: 8px; }
+.sk-pj .pj-main { align-items: center; cursor: default; }
+.sk-pj .pj-row:hover { background: none; }
+.sk-tabs { margin-bottom: 16px; }
+.sk-box { border: 1px solid var(--t-line); border-radius: var(--radius-lg); }
+.sk-kv .sk-td:first-child { width: calc(30% - 16px); }
+.sk-sess .sk-td:nth-child(3) { flex: 1; }
+.sk-sess .sk-td:last-child { flex: none; }
+.sk-conv { display: flex; flex-direction: column; gap: 24px; }
+.sk-you { align-self: flex-end; }
+.sk-agent { display: flex; gap: 12px; }
+.sk-agent > div { flex: 1; display: flex; flex-direction: column; gap: 10px; }
