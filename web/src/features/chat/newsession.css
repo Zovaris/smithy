@@ -1,26 +1,17 @@
-/* New session's options row, loaded with it (moved out of app.css). */
+/* New session: one calm column. Under the composer, one row of quiet 32px pickers that open
+   menus, today's spend muted on the right; then Recent and the skill starters as flat lists. */
 .ns-compose .composer-wrap { padding: 0; }
 .ns-compose .menu { bottom: auto; top: calc(100% + 6px); left: 0; right: 0; }
-.ns-opts { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: -12px; }
-/* Today's spend has its own cell beside Options: nothing (the full-width trigger, its hover or focus
-   ring, the summary chip) sits under it. */
-.ns-opts .sph-collapsible { grid-area: 1 / 1 / 2 / 3; min-width: 0; }
-.ns-opts .spend { grid-area: 2 / 1 / 3 / 3; padding-left: 20px; white-space: nowrap; background: none; }
-@media (min-width: 720px) {
-  .ns-opts { column-gap: 16px; }
-  .ns-opts .sph-collapsible { grid-area: 1 / 1 / 2 / 2; }
-  .ns-opts .spend { grid-area: 1 / 2; padding-left: 0; line-height: var(--control-h); }
-}
-.ns-opts .sph-collapsible[data-state=open] .sph-collapsible__inner { overflow: visible; }
-.ns-sum { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
-.ns-sum > .t3 { flex: none; }
-/* Options leads the row so it never moves while the summary beside it fills in. */
-.ns-toggle { width: 5.5em; }
+.ns-opts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: -16px; min-width: 0; }
+.ns-pick { gap: 6px; max-width: 100%; color: var(--t-text-2); font-weight: 400; }
+.ns-pick svg.i { width: 14px; height: 14px; color: var(--t-text-3); }
+.ns-hint { display: inline-flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 8px; font-size: 13px; color: var(--t-text-3); }
+.ns-hint svg.i { width: 14px; height: 14px; }
+.ns-opts .spend { white-space: nowrap; background: none; font-size: 12px; color: var(--t-text-3); }
+.ns-model .sph-popover__content { width: min(360px, 90vw); padding: 8px; }
+.ns-model .msel input { font-family: inherit; }
 .ns-recent-wait { height: 242px; }
-.ns-sum .pill { min-width: 0; max-width: 100%; }
-.ns-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ns-body { display: flex; flex-direction: column; gap: 20px; padding: 12px 0 4px; }
 /* Recent and Start from a skill: rows on the page under their titles, no frame. */
-.card.starts, .sph-conversation-list.card { border-left: 0; border-right: 0; background: none; border-radius: 0; }
-.card.starts { border: 0; }
-.card.starts .row2 { padding-left: 0; padding-right: 0; }
+.starts, .sph-conversation-list.flat { border: 0; background: none; border-radius: 0; }
+.starts .row2 { padding-left: 0; padding-right: 0; }
+.starts .row2 + .row2 { border-top: 1px solid var(--t-line); }

@@ -48,6 +48,42 @@ func installedSkills() ([]string, map[string]string) {
 	return out, paths
 }
 
+// skillDescs reads each SKILL.md's frontmatter description: the slash menu's one muted line.
+func skillDescs(paths map[string]string) map[string]string {
+	out := map[string]string{}
+	for name, p := range paths {
+		if d := skillDesc(p); d != "" {
+			out[name] = d
+		}
+	}
+	return out
+}
+
+// skillDesc is the description: line of a SKILL.md frontmatter, unquoted, its first sentence when long.
+func skillDesc(path string) string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	body, ok := strings.CutPrefix(string(b), "---\n")
+	if !ok {
+		return ""
+	}
+	head, _, _ := strings.Cut(body, "\n---")
+	for l := range strings.SplitSeq(head, "\n") {
+		v, ok := strings.CutPrefix(l, "description:")
+		if !ok {
+			continue
+		}
+		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		if i := strings.Index(v, ". "); i > 0 && len(v) > 120 {
+			v = v[:i+1]
+		}
+		return text.Clean(v)
+	}
+	return ""
+}
+
 // agentModels is GET /v1/agents/{id}/models[?refresh=1]: the models agent id reports, cached
 // for a day on this server.
 func (sv *Server) agentModels(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +104,7 @@ func (sv *Server) agentModels(w http.ResponseWriter, r *http.Request) {
 
 func (sv *Server) setup(w http.ResponseWriter, r *http.Request) {
 	names, paths := installedSkills()
-	s := Setup{Agents: sv.ready(), Skills: names, Paths: paths, Harnesses: skills.Inventory(layout.UserHome(), os.Getenv), Effort: agents.Effort()}
+	s := Setup{Agents: sv.ready(), Skills: names, Paths: paths, Descs: skillDescs(paths), Harnesses: skills.Inventory(layout.UserHome(), os.Getenv), Effort: agents.Effort()}
 	s.Default.Agent, s.Default.Model = sv.Defaults()
 	s.Chosen = s.Default.Agent != ""
 	if s.Default.Agent == "" {

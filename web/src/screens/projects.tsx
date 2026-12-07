@@ -1,9 +1,9 @@
 import { Button } from "@zovaris/sephiro/button";
 import { Notice } from "@zovaris/sephiro/notice";
-import { SectionHeader } from "@zovaris/sephiro/section-header";
+import { IconButton } from "@zovaris/sephiro/icon-button";
 import "@zovaris/sephiro/css/button.css";
+import "@zovaris/sephiro/css/icon-button.css";
 import "@zovaris/sephiro/css/notice.css";
-import "@zovaris/sephiro/css/section-header.css";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { addProject, currentOf, loadProjects, nestKnown, PROJECT, removeProject, type Known, type ProjectList } from "../lib/projects";
@@ -11,6 +11,8 @@ import { go } from "../lib/router";
 import { plural } from "../lib/text";
 import { Skeleton } from "../components/skeleton";
 import { Empty } from "../components/empty";
+import { PageHead } from "../components/pagehead";
+import { G } from "../components/glyphs";
 import "./projects.css";
 
 const FolderPicker = lazy(() => import("../components/folderpicker"));
@@ -30,7 +32,7 @@ function since(at?: string): string {
 }
 
 function hint(k: Known): string {
-  const parts = [k.sessions ? plural(k.sessions, "session", "sessions") : "", since(k.last), k.repos?.length ? plural(k.repos.length, "repo", "repos") : k.git ? "" : "no git", k.saved ? "pinned" : ""];
+  const parts = [k.sessions ? plural(k.sessions, "session", "sessions") : "", since(k.last), k.repos?.length ? plural(k.repos.length, "repo", "repos") : k.git ? "git" : "no git", k.saved ? "pinned" : ""];
   return parts.filter(Boolean).join(" · ");
 }
 
@@ -57,24 +59,46 @@ export default function Projects() {
   const add = (dir: string) => addProject(dir).then((n) => (setL(n), setBrowse(false), ""), (e) => String(e.message ?? e));
   return (
     <section class="page" aria-label="Projects">
-      <SectionHeader as="h2" title="Projects" meta={here ? "Current: " + here : "Pick the project new sessions start in"} actions={<Button size="sm" onClick={() => setBrowse(true)}>Add a folder</Button>} />
+      <PageHead title="Projects" sub={here ? "New sessions start in " + (known.find((k) => k.dir === here)?.name ?? here) + "." : "Pick the project new sessions start in."}>
+        <Button variant="primary" size="sm" onClick={() => setBrowse(true)}>Add folder</Button>
+      </PageHead>
       {err && <Notice variant="danger">{err}</Notice>}
       {!l && !err && <Skeleton shape="list" label="Reading the projects" />}
-      {l && known.length === 0 && <Empty title="No projects yet" action="Add a folder" onAction={() => setBrowse(true)} command="smithy">Open smithy in a folder, or add one: it shows up here.</Empty>}
-      <ul class="pj-list">
-        {nestKnown(known).map(({ k, nested }) => (
-          <li class={"card pj-row" + (nested ? " pj-nested" : "")} aria-current={k.dir === here ? "true" : undefined}>
-            <div class="pj-main">
-              <strong>{nested ? "└ " : ""}{k.name}</strong>
-              <span class="pj-hint">{hint(k)}</span>
-              <span class="pj-dir">{k.dir}</span>
-            </div>
-            {k.dir === here ? <span class="pj-cur">current</span> : <Button size="sm" variant="secondary" onClick={() => pick(k.dir)}>Switch</Button>}
-            <Button size="sm" variant="quiet" title="Remove from the list (files stay)" onClick={() => remove(k.dir)}>Remove</Button>
-          </li>
-        ))}
-      </ul>
+      {l && known.length === 0 && <Empty title="No projects yet" action="Add folder" onAction={() => setBrowse(true)} command="smithy">Open smithy in a folder, or add one: it shows up here.</Empty>}
+      {!!known.length && (
+        <ul class="pj-list">
+          {nestKnown(known).map(({ k, nested }) => <Row k={k} nested={nested} current={k.dir === here} onPick={() => pick(k.dir)} onRemove={() => remove(k.dir)} />)}
+        </ul>
+      )}
       {browse && <Suspense fallback={null}><FolderPicker open={browse} host="" onPick={add} onClose={() => setBrowse(false)} /></Suspense>}
     </section>
+  );
+}
+
+// Row is one project: a click switches to it; switch and remove show on hover, remove asks first.
+function Row({ k, nested, current, onPick, onRemove }: { k: Known; nested: boolean; current: boolean; onPick: () => void; onRemove: () => void }) {
+  const [sure, setSure] = useState(false);
+  return (
+    <li class={"pj-row" + (nested ? " pj-nested" : "")} aria-current={current ? "true" : undefined}>
+      <button class="pj-main" onClick={onPick} title={"Switch to " + k.name}>
+        <span class="pj-name">{k.name}{current && <span class="pj-cur">current</span>}</span>
+        <span class="pj-dir" title={k.dir}>{k.dir}</span>
+        <span class="pj-hint">{hint(k)}</span>
+      </button>
+      <span class={"pj-acts" + (sure ? " on" : "")}>
+        {sure ? (
+          <>
+            <span class="t3 small">Remove from the list? Files stay.</span>
+            <Button size="sm" variant="danger-solid" onClick={() => (setSure(false), onRemove())}>Remove</Button>
+            <Button size="sm" variant="quiet" onClick={() => setSure(false)}>Keep</Button>
+          </>
+        ) : (
+          <>
+            {!current && <IconButton label={"Switch to " + k.name} title="Switch" onClick={onPick} icon={<G n="arrow" />} />}
+            <IconButton label={"Remove " + k.name} title="Remove from the list (files stay)" onClick={() => setSure(true)} icon={<G n="trash" />} />
+          </>
+        )}
+      </span>
+    </li>
   );
 }

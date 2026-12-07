@@ -68,16 +68,16 @@
 .sph-settings__row > * { min-width: 0; max-width: 100%; }
 .sph-settings__text, .set-body .t3 { overflow-wrap: anywhere; }
 .set-side { gap: 8px; }
-.set-back { display: flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 10px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
+.set-back { display: flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 12px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
 .set-back svg.i { rotate: 180deg; }
 .set-back:hover { background: var(--t-raised); color: var(--t-text); }
 .set-side .set-side-filter { width: 100%; }
 .set-nav { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -12px; padding: 0 12px; }
-.set-nav h5 { margin: 0; padding: 12px 10px 4px; font-size: 11px; font-weight: 500; color: var(--t-text-3); }
-.set-nav a { display: flex; align-items: center; flex: none; height: var(--control-h); padding: 0 10px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
-.set-nav a:hover { background: color-mix(in srgb, var(--t-text) 5%, transparent); color: var(--t-text); }
-.set-nav a[aria-current="page"] { background: color-mix(in srgb, var(--t-text) 8%, transparent); color: var(--t-text); }
-.set-ver { padding: 8px 10px 0; border-top: 1px solid var(--t-line); }
+.set-nav h5 { margin: 0; padding: 12px 12px 4px; font-size: 11px; font-weight: 500; color: var(--t-text-3); }
+.set-nav a { display: flex; align-items: center; flex: none; height: var(--control-h); padding: 0 12px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
+.set-nav a:hover { background: color-mix(in srgb, var(--t-text) 4%, transparent); color: var(--t-text); }
+.set-nav a[aria-current="page"] { background: none; color: var(--t-text); }
+.set-ver { padding: 8px 12px 0; border-top: 1px solid var(--t-line); }
 @media (min-width: 1024px) { .set-page .set-filter, .set-about, .set-jump { display: none; } }
 @media (max-width: 1023px) { .set-jump .sph-select { width: 100%; } }
 /* 760-1023px: the sections open as a sheet from the left (the wide sidebar's list), not a Select. */
@@ -115,3 +115,17 @@
 .set-body .card:not(:has(> .row2)) { border: 0; background: none; border-radius: 0; }
 .set-body .card:not(:has(> .row2)) > :first-child { border-top: 0; }
 .set-body .card:not(:has(> .row2)) > .kv, .set-body .card:not(:has(> .row2)) > .role { padding-left: 0; padding-right: 0; }
+/* Theme tiles: a mini preview (page, surface, text, muted text, accent) over the name; a check marks the chosen one. */
+#set-theme { flex-direction: column; align-items: stretch; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.tile { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--t-line); border-radius: var(--radius-lg); background: none; color: var(--t-text-2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.tile:hover { border-color: var(--t-line-strong); }
+.tile[aria-checked="true"] { border-color: var(--t-text-2); color: var(--t-text); }
+.tile .tp { position: relative; display: block; height: 52px; border-radius: var(--radius); background: var(--a, var(--t-bg)); overflow: hidden; }
+.tile .tp i { position: absolute; left: 8px; height: 6px; border-radius: var(--radius-sm); }
+.tile .tp i:nth-child(1) { inset: 8px 8px 8px 30%; height: auto; background: var(--b, var(--t-card)); border-radius: var(--radius); }
+.tile .tp i:nth-child(2) { top: 14px; width: 40%; background: var(--c, var(--t-text)); left: calc(30% + 6px); }
+.tile .tp i:nth-child(3) { top: 26px; width: 30%; background: var(--d, var(--t-text-3)); left: calc(30% + 6px); }
+.tile .tp i:nth-child(4) { top: 14px; width: 14%; height: 24px; background: var(--e, var(--t-ember)); }
+.tile .tn { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; text-transform: capitalize; }
+.tile .tn svg.i { width: 14px; height: 14px; }

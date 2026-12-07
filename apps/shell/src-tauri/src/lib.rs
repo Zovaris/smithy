@@ -384,7 +384,22 @@ async fn watch(app: AppHandle) {
             };
             let (news, top) = watch::fresh(seen.get(&base).copied(), &list.notices);
             seen.insert(base, top);
+            let (focused, fragment) = app
+                .get_webview_window("main")
+                .map(|w| {
+                    (
+                        w.is_focused().unwrap_or(false),
+                        w.url()
+                            .ok()
+                            .and_then(|u| u.fragment().map(str::to_string))
+                            .unwrap_or_default(),
+                    )
+                })
+                .unwrap_or((false, String::new()));
             for n in news {
+                if watch::watching(&n, focused, &fragment) {
+                    continue;
+                }
                 let from = if n.server.is_empty() {
                     name.clone()
                 } else {

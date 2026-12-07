@@ -23,7 +23,7 @@ const ALLOW = [
   ".tabbar button",
   // Whole-row buttons in a list (an agent with its detail line, a recent session with its
   // project): a row of text, not a control in a row of controls.
-  ".row2", ".sph-conversation-list *",
+  ".row2", ".sph-conversation-list *", ".pj-main",
   // Parts inside a 32px multi-select field (the field is measured): its chips and caret.
   ".sph-combobox__control *",
   // Day cells of the activity heatmap: a chart's marks, sized by the chart.
@@ -91,7 +91,7 @@ try {
       await page.locator(wait).first().waitFor({ timeout: 20000 }).catch(() => failures.push(`${hash}@${w}: never showed ${wait}`));
     };
     await page.goto(url, { waitUntil: "domcontentloaded" });
-    await goto("#/new", ".ns-sum, textarea");
+    await goto("#/new", ".ns-opts, textarea");
     await measure(page, `new@${w}`);
     await page.keyboard.press("Control+k");
     await page.getByRole("dialog").first().waitFor({ timeout: 10000 });

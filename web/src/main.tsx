@@ -16,6 +16,7 @@ import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Flame, I } from "./components/icons";
 import { NavLink } from "./components/navlink";
+import { SlideNav } from "./components/slidenav";
 import { sendMessage, start, stopSession, useLive } from "./lib/live";
 import type { Report } from "./lib/context";
 import { follow, go, GROUPS, NAV, PAGES, type Page, useView, type View } from "./lib/router";
@@ -112,12 +113,12 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   const gear = <IconButton size="sm" className="gear" label="Settings" title="Settings (⌘K for every command)" aria-current={v.name === "setup" ? "page" : undefined}
     onClick={() => go({ name: "setup" })} icon={<I n="gear" />} />;
   const pages = (
-    <nav class="nav" aria-label="Pages">
+    <SlideNav class="nav" label="Pages">
       {!sheet && compact && <span class="mark-top"><Flame /></span>}
       {GROUPS[0].items.map((i) => <NavLink i={i} v={v} pending={pending} />)}
       <Suspense fallback={<span class="more-btn" />}><MoreMenu v={v} onPalette={onPalette} /></Suspense>
       {compact && !sheet && <span class="sp" />}{compact && !sheet && gear}
-    </nav>
+    </SlideNav>
   );
   const list = (
     <div class="side-list">
@@ -291,6 +292,7 @@ function App() {
           placeholder={`Reply to ${agentName(s.agent)}`}
           skills={skills}
           paths={l.setup?.paths}
+          descs={l.setup?.descs}
           agent={s.agent}
           shimmer={shim}
           working={s.status === "working" || s.status === "needs_you"}
@@ -308,9 +310,14 @@ function App() {
           }}
           pills={
             <>
-              <Button variant="quiet" size="sm" className="pill" aria-haspopup="dialog" title="Model and effort (/model, /effort)" onClick={() => setPick(true)}>
-                <I n="term" />{agentName(s.agent)}<span class="hide-s t3">{(sessionModel(s.agent, s.model) || "default") + (s.effort ? " · " + s.effort : "")}</span>
-              </Button>
+              {(() => {
+                const chip = (
+                  <Button variant="quiet" size="sm" className="pill" aria-haspopup="dialog" title="Model and effort (/model, /effort)" onClick={() => setPick(!pick)}>
+                    <I n="term" />{agentName(s.agent)}<span class="hide-s t3">{(sessionModel(s.agent, s.model) || "default") + (s.effort ? " · " + s.effort : "")}</span>
+                  </Button>
+                );
+                return <Suspense fallback={chip}><SessionPick key={s.id} s={s} open={pick} onOpen={setPick} onTop={() => setShim((n) => n + 1)} trigger={chip} /></Suspense>;
+              })()}
               {s.goal && <span class="pill" title={s.goal}>goal {s.goal_state || "on"}</span>}
             </>
           }
@@ -343,7 +350,7 @@ function App() {
           {s && <St s={s.status} />}
           <span class="sp" />
           {!currentServer() && <Suspense fallback={null}><ServiceSwitches /></Suspense>}
-          {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span class="mono">{host()}</span></span>}
+          {s && <span class="tag" title={"Runs on " + host()}><I n="server" sm /><span>{host()}</span></span>}
           {delta("rail-btn")}
           <Suspense fallback={null}><Inbox /></Suspense>
           {rail && (
@@ -361,11 +368,6 @@ function App() {
           <div class="scrim" onClick={() => setSheet("")} />
           <aside class="rail sheet" aria-label="Changes and decisions"><div class="grab" />{railBody}</aside>
         </>
-      )}
-      {pick && s && (
-        <Suspense fallback={null}>
-          <SessionPick s={s} open={pick} onClose={() => setPick(false)} onTop={() => setShim((n) => n + 1)} />
-        </Suspense>
       )}
       {ctxOpen && s && (
         <Suspense fallback={null}>

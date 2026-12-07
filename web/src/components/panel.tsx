@@ -2,15 +2,14 @@ import { GlyphSparkline } from "@zovaris/sephiro/glyph-chart";
 import "@zovaris/sephiro/css/glyph-chart.css";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
 import "@zovaris/sephiro/css/section-header.css";
-import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
-import "@zovaris/sephiro/css/segmented-control.css";
 import { href } from "../lib/router";
 import { count, stats, usd } from "../lib/stats";
 import { agentName, kindOf, open, sessions, tree, type Sess, type Store } from "../lib/store";
 import { split, St } from "./ui";
 import { useEffect, useState } from "preact/hooks";
 import { watch } from "../lib/live";
-import { loadTend, MODES, setMode, tendRows, type TendList } from "../lib/tend";
+import { loadTend, MODES, tendRows, type TendList } from "../lib/tend";
+import { TendButton } from "./services";
 import { SessionLinks } from "./links";
 import { capText, useCap } from "./charts";
 
@@ -26,11 +25,7 @@ function Tend({ store }: { store: Store }) {
   const rows = l ? tendRows(l) : [];
   return (
     <section aria-label="Tend" id="tend">
-      <SectionHeader title="Tend" actions={
-        <SegmentedControl size="sm" density="compact" ariaLabel="Tend mode" value={l?.mode ?? ""} disabled={!l}
-          options={MODES.map((m) => ({ value: m.id, label: <span title={m.title}>{m.label}</span> }))}
-          onValueChange={(id) => l && setMode(id as typeof l.mode).then(() => set({ ...l, mode: id as typeof l.mode }), (e) => setErr(String((e as Error).message ?? e)))} />
-      } />
+      <SectionHeader title="Tend" actions={<TendButton />} />
       {l && <p class="hint tend-mode">{MODES.find((m) => m.id === l.mode)?.title}</p>}
       <div class="card">
         {err && <p class="hint err">{err}</p>}

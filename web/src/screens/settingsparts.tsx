@@ -35,7 +35,9 @@ import { agentName } from "../lib/store";
 import { ModelSelect } from "../features/chat/modelselect";
 import { LogTable, type LogRow } from "../components/logtable";
 import { Rows } from "../components/skeleton";
-import { saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
+import { applyAccent, current, saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
+import { swatches } from "../lib/palettes";
+import { G } from "../components/glyphs";
 import { setPref, sidebarMode, usePref } from "../lib/prefs";
 import { type Choice, choice, setChoice } from "../lib/mode";
 
@@ -175,6 +177,14 @@ export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: stri
   useEffect(() => void (st && setTheme(themeOf(st))), [st]);
   const sidebar = sidebarMode(usePref("sidebar", "compact"));
   const [mode, setMode] = useState(choice);
+  const [sw, setSw] = useState<Awaited<ReturnType<typeof swatches>>>({});
+  useEffect(() => void swatches(current() === "dark").then(setSw), [mode]);
+  // A rejected theme (an older daemon) says so once and puts the last one back.
+  const pick = (n: ThemeName) => {
+    const was = theme;
+    setTheme(n);
+    saveAccent(api, n).then(() => onMsg("theme " + n), (x) => (setTheme(was), applyAccent(was), onMsg("error: " + err(x))));
+  };
   return (
     <div class="card" id="set-appearance">
       <div class="kv" id="set-mode">
@@ -183,8 +193,19 @@ export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: stri
         <span class="t3">mode: System follows the OS as it changes; this browser only</span>
       </div>
       <div class="kv" id="set-theme">
-        <SegmentedControl ariaLabel="Color theme" value={theme} onValueChange={(n) => (setTheme(n as ThemeName), saveAccent(api, n as ThemeName).then(() => onMsg("theme " + n), (x) => onMsg("error: " + err(x))))}
-          options={THEMES.map((t) => ({ value: t.name, label: t.name }))} />
+        <div class="tiles" role="radiogroup" aria-label="Color theme">
+          {THEMES.map((t) => {
+            const w = sw[t.name];
+            return (
+              <button class="tile" role="radio" aria-checked={theme === t.name} title={t.hint} onClick={() => pick(t.name)}>
+                <span class="tp" style={w ? `--a:${w.bg};--b:${w.card};--c:${w.text};--d:${w.muted};--e:${w.accent}` : undefined}>
+                  <i /><i /><i /><i />
+                </span>
+                <span class="tn">{t.name}{theme === t.name && <G n="check" />}</span>
+              </button>
+            );
+          })}
+        </div>
         <span class="t3">theme, shared with the TUI (ui.theme)</span>
       </div>
       <div class="kv" id="set-sidebar">

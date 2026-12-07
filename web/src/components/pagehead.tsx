@@ -1,11 +1,13 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import { Button } from "@zovaris/sephiro/button";
-import "@zovaris/sephiro/css/button.css";
+import { IconButton } from "@zovaris/sephiro/icon-button";
+import "@zovaris/sephiro/css/icon-button.css";
+import { G } from "./glyphs";
 import "./pagehead.css";
 
-// PageHead is a list page's head: a large title and one line under it on the left; on the right
-// the scope, the time range the numbers cover, and Reload, which spins while the daemon answers.
+// PageHead is a list page's head: a large title with its controls on the same row (the scope,
+// the time range the numbers cover, and Reload, an icon that spins while the daemon answers),
+// and one line under it.
 export function PageHead({ title, sub, range, onReload, children }: {
   title: string; sub?: ComponentChildren; range?: string; onReload?: () => Promise<unknown>; children?: ComponentChildren;
 }) {
@@ -13,16 +15,13 @@ export function PageHead({ title, sub, range, onReload, children }: {
   const reload = onReload && (() => (setBusy(true), onReload().catch(() => {}).finally(() => setBusy(false))));
   return (
     <header class="page-head">
-      <div class="ph-l">
-        <h2>{title}</h2>
-        {sub && <p>{sub}</p>}
-      </div>
-      <span class="sp" />
+      <h2>{title}</h2>
       <div class="ph-r">
         {children}
-        {range && <span class="ph-range mono">{range}</span>}
-        {reload && <Button variant="secondary" size="sm" loading={busy} labels={{ loading: "Reloading" }} onClick={reload}>Reload</Button>}
+        {range && <span class="ph-range">{range}</span>}
+        {reload && <IconButton className={"ph-reload" + (busy ? " busy" : "")} label={busy ? "Reloading" : "Reload"} title="Reload" aria-busy={busy} onClick={reload} icon={<G n="refresh" />} />}
       </div>
+      {sub && <p>{sub}</p>}
     </header>
   );
 }

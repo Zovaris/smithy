@@ -392,6 +392,7 @@ export type Setup = {
   kit: KitChoice;
   skills: string[];
   paths: Record<string, string>;
+  descs?: Record<string, string>;
   harnesses: HarnessInventory[];
   effort: EffortRules;
 };

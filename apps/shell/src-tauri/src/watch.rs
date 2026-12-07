@@ -14,6 +14,8 @@ pub struct Notice {
     pub read: bool,
     #[serde(default)]
     pub server: String,
+    #[serde(default)]
+    pub session: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -44,6 +46,15 @@ pub fn fresh(seen: Option<i64>, list: &[Notice]) -> (Vec<Notice>, i64) {
 }
 
 // title is a notification's title: the server it came from, unless the hub already tagged it.
+// watching reports whether n is about the session the focused window shows (its URL fragment):
+// then it is not news and gets no native notification; the web marks it read.
+pub fn watching(n: &Notice, focused: bool, fragment: &str) -> bool {
+    focused
+        && n.server.is_empty()
+        && !n.session.is_empty()
+        && fragment == format!("/s/{}", n.session)
+}
+
 pub fn title(from: &str, title: &str) -> String {
     if from.is_empty() || title.starts_with(&format!("[{from}]")) {
         title.to_string()
@@ -66,6 +77,17 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_open_session_in_a_focused_window_is_not_news() {
+        let mut x = n(1, false);
+        x.session = "abc".into();
+        assert!(watching(&x, true, "/s/abc"));
+        assert!(!watching(&x, false, "/s/abc"));
+        assert!(!watching(&x, true, "/s/other"));
+        x.server = "box".into();
+        assert!(!watching(&x, true, "/s/abc"));
+    }
+
     fn n(id: i64, read: bool) -> Notice {
         Notice {
             id,
@@ -74,6 +96,7 @@ mod tests {
             text: String::new(),
             read,
             server: String::new(),
+            session: String::new(),
         }
     }
 
@@ -108,7 +131,8 @@ mod tests {
                 title: "t".into(),
                 text: String::new(),
                 read: false,
-                server: String::new()
+                server: String::new(),
+                session: String::new()
             }]
         );
     }

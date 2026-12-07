@@ -1,0 +1,11 @@
+/* The row under an answer: 32px quiet icon buttons (14px glyphs), then muted meta. Hidden until hover or focus,
+   except on the last answer, a pinned one, or one being read. */
+.msgbar { display: flex; align-items: center; gap: 2px; margin-top: 4px; margin-left: -6px; min-height: 32px; opacity: 0; transition: opacity .12s; }
+.agent:hover .msgbar, .msgbar:focus-within, .msgbar.on { opacity: 1; }
+@media (hover: none) { .msgbar { opacity: 1; } }
+.msgbar .mb { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--radius); background: none; color: var(--t-text-3); cursor: pointer; }
+.msgbar .mb:hover { background: color-mix(in srgb, var(--t-text) 6%, transparent); color: var(--t-text); }
+.msgbar .mb[aria-pressed="true"] { color: var(--t-text); }
+.msgbar .mb:disabled { opacity: .4; cursor: default; }
+.msgbar .mb svg.i { width: 14px; height: 14px; }
+.msgbar .mbm { margin-left: 6px; font-size: 12px; color: var(--t-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

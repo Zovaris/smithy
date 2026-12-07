@@ -62,10 +62,13 @@ describe("header", () => {
 });
 
 describe("view transitions", () => {
-  it("leave the sidebar out and switch its highlight at once", () => {
+  it("leave the sidebar out; its one pill slides, never under reduced motion", () => {
     expect(app).not.toContain("side-active");
     expect(rule(".side")).toContain("view-transition-name: none");
     expect(rule(".nav a")).not.toContain("transition");
+    expect(app).not.toMatch(/\.nav a\[aria-current="page"\] \{[^}]*(box-shadow|ember)/);
+    expect(app).toMatch(/\.slide\[data-moved\] > \.glide \{ transition: transform \.2s/);
+    expect(app).toMatch(/prefers-reduced-motion: reduce\) \{ \.slide\[data-moved\] > \.glide \{ transition: none; \} \}/);
     expect(app).toMatch(/::view-transition-old\(root\), ::view-transition-new\(root\) \{ animation: none; \}/);
   });
   it("move only the main column, a short fade and a few pixels of travel", () => {

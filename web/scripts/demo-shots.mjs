@@ -24,7 +24,7 @@ try {
   await settings.getByText("default").first().waitFor({ timeout: 20000 });
 
   await page.goto(url.replace(/#.*/, "#/"), { waitUntil: "domcontentloaded" });
-  await page.locator(".ns-sum").waitFor({ timeout: 20000 });
+  await page.locator(".ns-opts").waitFor({ timeout: 20000 });
   await shot("web-new-1440");
   // The folder picker: from the root, open each folder of the repo's path, then add it.
   await page.getByRole("button", { name: "Add project" }).click();

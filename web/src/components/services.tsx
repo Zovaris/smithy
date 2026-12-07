@@ -49,6 +49,19 @@ export function ServiceSwitches({ wide = false }: { wide?: boolean }) {
   );
 }
 
+// TendButton is the side panel's compact tend control: the mode, opening the header's menu.
+export function TendButton() {
+  const s = useServices();
+  if (!s) return null;
+  const mode = s.tend.mode as TendMode;
+  return (
+    <Popover className="svc-pop" placement="end" ariaLabel="Background services"
+      trigger={<span class="svc-btn tend-btn" title="Tend: what smithy does with open PRs">{mode[0].toUpperCase() + mode.slice(1)}<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span>}>
+      <ServiceMenu auto={s.auto.enabled} mode={mode} running={s.auto.running} />
+    </Popover>
+  );
+}
+
 const TEND_ROWS: { mode: TendMode; title: string; desc: string }[] = [
   { mode: "off", title: "Off", desc: "Leave open PRs alone" },
   { mode: "watch", title: "Watch", desc: "Report red CI and review comments" },
