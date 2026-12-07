@@ -71,12 +71,17 @@ describe("view transitions", () => {
     expect(app).not.toMatch(/\.nav a\[aria-current="page"\] \{[^}]*(box-shadow|ember)/);
     expect(app).toMatch(/\.slide\[data-moved\] > \.glide \{ transition: transform \.2s/);
     expect(app).toMatch(/prefers-reduced-motion: reduce\) \{ \.slide\[data-moved\] > \.glide \{ transition: none; \} \}/);
-    expect(app).toMatch(/::view-transition-old\(root\), ::view-transition-new\(root\) \{ animation: none; \}/);
+    expect(app).toMatch(/::view-transition-old\(root\), ::view-transition-new\(root\)[^{]*\{ animation: none; \}/);
   });
-  it("move only the main column, a short fade and a few pixels of travel", () => {
+  it("move only the main column: the old page goes at once, the new one fades in fast, no travel", () => {
     expect(app).toContain(".main { view-transition-name: main; }");
-    for (const m of app.matchAll(/@keyframes vt-[a-z]+ \{[^}]*translateY\((-?\d+)px\)/g)) expect(Math.abs(+m[1])).toBeLessThanOrEqual(10);
-    expect(app).toMatch(/::view-transition-new\(main\) \{ animation: \.2s /);
+    expect(app).toContain("::view-transition-old(main) { display: none; }");
+    expect(app).toMatch(/::view-transition-new\(main\) \{ animation: var\(--sph-motion-fast\) var\(--sph-ease-emphasis\) both fade; \}/);
+    expect(app).not.toMatch(/@keyframes vt-/);
+  });
+  it("panels open with transform and opacity only, the grid track never animates", () => {
+    expect(app).not.toMatch(/transition:[^;]*grid-template-columns/);
+    expect(rule(".app.collapsed > .side")).toContain("transition: none");
   });
 });
 

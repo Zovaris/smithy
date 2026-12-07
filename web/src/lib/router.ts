@@ -60,13 +60,13 @@ type VT = { startViewTransition?: (cb: () => Promise<void>) => { finished?: Prom
 
 // Runs a navigation inside a view transition when the browser has one and motion is allowed;
 // the callback waits a task so Preact has rendered the new view before the snapshot.
-// With ready, it goes on waiting (half a second at most) until ready() is truthy: a view whose
+// With ready, it goes on waiting (a quarter second at most: the page is frozen meanwhile) until ready() is truthy: a view whose
 // data arrives a moment later is in the snapshot too.
 export function transition(run: () => void, doc: Document & VT = document as Document & VT, ready?: () => unknown): { finished?: Promise<unknown> } | void {
-  if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return run();
+  if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches || doc.documentElement?.hasAttribute("data-still")) return run();
   return doc.startViewTransition(async () => {
     run();
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 16; i++) {
       await new Promise((r) => setTimeout(r, i && 16));
       if (!ready || ready()) break;
     }
