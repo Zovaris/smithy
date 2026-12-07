@@ -93,4 +93,32 @@ describe("theme contrast", () => {
       for (const m of readFileSync(new URL(f, dir), "utf8").matchAll(/([^{}]+)\{[^}]*[^-]color:\s*var\(--(?:t-(?:ok|wait|fail)|sph-(?:danger|success|warning))\)/g)) bad.push(f + ": " + m[1].trim());
     expect(bad).toEqual([]);
   });
+  // Glass (glass.css): the bench is --t-side at the tint over the OS material; over a pure white
+  // or black desktop every word on it, in its on-glass colour, still clears 4.5:1.
+  const glass = readFileSync(new URL("./glass.css", import.meta.url), "utf8");
+  const tint = Number(/--t-bench-a: (\d+)%/.exec(glass)![1]) / 100;
+  const onGlass = (name: string, v: Record<string, string>): RGB => {
+    const m = new RegExp(`\\s${name}: color-mix\\(in srgb, var\\(--g-[a-z0-9]+\\) (\\d+)%, var\\(--t-text\\)\\)`).exec(glass);
+    if (!m) return color(v[name], v);
+    const p = Number(m[1]) / 100, a = color(v[name], v), b = color(v["--t-text"], v);
+    return a.map((x, i) => x * p + b[i] * (1 - p)) as RGB;
+  };
+  it.each(themes)("%s on glass clears 4.5:1 over white and black", (_, v) => {
+    const low: string[] = [];
+    for (const [desk, bg] of [["white", [255, 255, 255]], ["black", [0, 0, 0]]] as const) {
+      const bench = color(v["--t-side"], v).map((x, i) => x * tint + bg[i] * (1 - tint)) as RGB;
+      for (const fg of ["--t-text", "--t-text-2", "--t-ok-text", "--t-wait-text", "--t-fail-text", "--t-ember-ink"]) {
+        const r = ratio(onGlass(fg, v), bench);
+        if (r < 4.5) low.push(`${fg} over ${desk} ${r.toFixed(2)}`);
+      }
+      // The current row on glass (the ink at glass.css's own, thinner --t-sel over the tinted bench): its label, count and key.
+      const sel = Number(/--t-sel: color-mix\(in srgb, var\(--t-text\) (\d+)%/.exec(glass)![1]) / 100;
+      const row = color(v["--t-text"], v).map((x, i) => x * sel + bench[i] * (1 - sel)) as RGB;
+      for (const fg of ["--t-text", "--t-text-2", "--t-wait-text"]) {
+        const r = ratio(onGlass(fg, v), row);
+        if (r < 4.5) low.push(`${fg} on the current row over ${desk} ${r.toFixed(2)}`);
+      }
+    }
+    expect(low).toEqual([]);
+  });
 });

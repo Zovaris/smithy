@@ -59,8 +59,7 @@ const weights = new Map();
 
 async function measure(page, name) {
   await page.waitForTimeout(400);
-  // An entrance still scaling a dialog in measures it short (31.36px at scale .98) on a slow
-  // runner: wait for every finite animation to end, 2s at most.
+  // Let entrances finish before measuring, 2s at most.
   await page.evaluate(() => Promise.race([
     Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))),
     new Promise((r) => setTimeout(r, 2000)),
@@ -77,7 +76,8 @@ async function measure(page, name) {
       if (a) window.__allowed = [...new Set([...(window.__allowed ?? []), a])];
       if (el.matches('input[type="hidden"]') || a) continue;
       n++;
-      const got = Math.round(r.height * 100) / 100;
+      // The layout height, so an entrance still scaling its dialog in never measures it short.
+      const got = Math.round((el instanceof HTMLElement ? el.offsetHeight : r.height) * 100) / 100;
       if (Math.abs(got - h) > 0.5) {
         const label = (el.getAttribute("aria-label") || el.textContent || el.getAttribute("placeholder") || "").trim().replace(/\s+/g, " ").slice(0, 40);
         out.push(`${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : ""} "${label}" ${got}px`);

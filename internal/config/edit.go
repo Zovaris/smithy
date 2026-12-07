@@ -12,21 +12,22 @@ import (
 )
 
 var enums = map[string][]string{
-	"tasks.location": {"repo", "local", "board"},
-	"tasks.commit":   {"true", "false"},
-	"tasks.ignore":   {"gitignore", "exclude"},
-	"warden.merge":   {"ask", "auto", "manual"},
-	"warden.cleanup": {"auto", "ask"},
-	"warden.mode":    {"smelt fast", "smelt normal", "smelt full", "plain"},
-	"agent.effort":   {"low", "medium"},
-	"auto.mode":      {"labeled", "all"},
-	"auto.sandbox":   {"off", "native"},
-	"tend.daemon":    {"off", "watch", "fix"},
-	"daemon.mode":    {"attached", "linger", "persistent"},
-	"notify.style":   {"emoji", "plain"},
-	"auto.merge":     {"manual", "auto"},
-	"ui.theme":       {"steel", "frost", "plum", "moss", "dune", "dusk", "rose", "flexoki", "tinta"},
-	"ui.home_art":    {"random", "off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"},
+	"tasks.location":  {"repo", "local", "board"},
+	"tasks.commit":    {"true", "false"},
+	"tasks.ignore":    {"gitignore", "exclude"},
+	"warden.merge":    {"ask", "auto", "manual"},
+	"warden.cleanup":  {"auto", "ask"},
+	"warden.mode":     {"smelt fast", "smelt normal", "smelt full", "plain"},
+	"agent.effort":    {"low", "medium"},
+	"auto.mode":       {"labeled", "all"},
+	"auto.sandbox":    {"off", "native"},
+	"tend.daemon":     {"off", "watch", "fix"},
+	"daemon.mode":     {"attached", "linger", "persistent"},
+	"notify.style":    {"emoji", "plain"},
+	"auto.merge":      {"manual", "auto"},
+	"ui.theme":        {"steel", "frost", "plum", "moss", "dune", "dusk", "rose", "flexoki", "tinta"},
+	"ui.transparency": {"auto", "on", "off"},
+	"ui.home_art":     {"random", "off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"},
 }
 
 var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.offered": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true}

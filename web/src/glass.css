@@ -1,0 +1,36 @@
+/* The bench material (desktop shell, lib/glass.ts). Only the bench is translucent: the theme's own
+   --t-side at 78% over the OS material, so each theme keeps its colour. Everything else stays solid.
+   Without data-glass (a browser, Linux, the setting off, Reduce transparency) none of this applies
+   and the bench is the solid --t-side. */
+:root[data-glass] {
+  --t-bench-a: 78%;
+  --t-bench: color-mix(in srgb, var(--t-side) var(--t-bench-a), transparent);
+  /* The sheet's own colours, read here so the bench can lean on them (custom properties resolve
+     where they are declared). */
+  --g-t2: var(--t-text-2);
+  --g-ok: var(--t-ok-text);
+  --g-wait: var(--t-wait-text);
+  --g-fail: var(--t-fail-text);
+  --g-ink: var(--t-ember-ink);
+  /* A current row is a thinner fill on glass: over a white desktop the bench is already lighter,
+     and the waiting count on it must keep 4.5:1. */
+  --t-sel: color-mix(in srgb, var(--t-text) 8%, transparent);
+}
+:root[data-glass] body { background: transparent; }
+:root[data-glass] .tabbar { background: var(--t-bg); }
+/* The bench is the app's own background (app.css reads --t-bench): the sidebar, the side panel,
+   the status bar and the 6px around the sheet are one sheet of glass, tinted once. The sheet
+   (.main) keeps its solid --t-bg. */
+:root[data-glass] .app > :is(.side, .rail, .statusbar):not(.sheet) {
+  /* Text on glass is one step stronger, so the tint can stay thin: secondary text leans 55% toward
+     the ink, state words 40%; nothing weaker than --t-text-2 is drawn on it. */
+  --t-text-2: color-mix(in srgb, var(--g-t2) 45%, var(--t-text));
+  --t-text-3: var(--t-text-2);
+  --t-ok-text: color-mix(in srgb, var(--g-ok) 60%, var(--t-text));
+  --t-wait-text: color-mix(in srgb, var(--g-wait) 60%, var(--t-text));
+  --t-fail-text: color-mix(in srgb, var(--g-fail) 60%, var(--t-text));
+  --t-ember-ink: color-mix(in srgb, var(--g-ink) 60%, var(--t-text));
+  --sph-text-muted: var(--t-text-2);
+  --sph-accent-hover: var(--t-ember-ink);
+  --sph-accent-strong: var(--t-ember-ink);
+}
