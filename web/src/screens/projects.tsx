@@ -9,7 +9,7 @@ import { useEffect, useState } from "preact/hooks";
 import { addProject, currentOf, loadProjects, nestKnown, PROJECT, removeProject, type Known, type ProjectList } from "../lib/projects";
 import { go } from "../lib/router";
 import { plural } from "../lib/text";
-import { ProjectsRowsSk } from "../components/pagehead";
+import { Loading } from "../components/loading";
 import { Empty } from "../components/empty";
 import { PageHead } from "../components/pagehead";
 import { G } from "../components/glyphs";
@@ -73,7 +73,7 @@ export default function Projects() {
         <Button variant="primary" size="sm" onClick={() => setBrowse(true)}>Add folder</Button>
       </PageHead>
       {err && <Notice variant="danger">{err}</Notice>}
-      {!l && !err && <ProjectsRowsSk />}
+      {!l && !err && <Loading page={false} label="Reading the projects" />}
       {l && known.length === 0 && <Empty title="No projects yet" action="Add folder" onAction={() => setBrowse(true)} command="smithy">Open smithy in a folder, or add one: it shows up here.</Empty>}
       {!!known.length && (
         <div class={"pj-wrap" + (branches ? "" : " nobranch")}>

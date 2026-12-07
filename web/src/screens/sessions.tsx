@@ -1,5 +1,5 @@
 import { PageHead } from "../components/pagehead";
-import { Shell, Tbl } from "../components/pagehead";
+import { Loading } from "../components/loading";
 import { Button } from "@zovaris/sephiro/button";
 import { Input } from "@zovaris/sephiro/input";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
@@ -61,7 +61,7 @@ export default function Sessions() {
         <Select ariaLabel="Project" value={f.project} onValueChange={(project) => (setScopeAll(!project), set({ project }))} options={[{ value: "", label: "All projects" }, ...[...new Set([current(), ...(pl?.known ?? pl?.projects ?? []).map((x) => x.dir)])].filter(Boolean).map((d) => ({ value: d, label: projectName(d) }))]} />
       </div>
       <div class="card sess-list" aria-busy={!res} >
-        {!res && !err && <Shell label="Reading the sessions"><Tbl n={Math.min(live.length || 6, 12)} h={36} cols={[8, 180, "", 160, 32]} cls="sk-sess" /></Shell>}
+        {!res && !err && <Loading page={false} label="Reading the sessions" />}
         {err && <p class="hint">Could not read the sessions: {err}</p>}
         {res && !rows.length && <p class="hint">{live.length ? "No session matches these filters." : <>No sessions yet. <a href="#/new">Start one</a>.</>}</p>}
         {rows.map((s) => (

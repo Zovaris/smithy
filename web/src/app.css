@@ -61,6 +61,8 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
    components/pagehead.tsx), then the view's actions. 44px; a control in it stays 32px. */
 .head { display: flex; align-items: center; gap: 8px; flex: none; height: calc(var(--head-h) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0 4px; border-bottom: 1px solid var(--t-line); container: bar / inline-size; }
 .head h1 { font-size: 14px; font-weight: 500; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head h1 .h1-up { color: var(--t-text-2); text-decoration: underline; text-decoration-color: var(--t-line-strong); text-underline-offset: 3px; }
+.head h1 .h1-up:hover { color: var(--t-text); }
 .head-slot { flex: 1 1 0; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 8px; }
 .head .st { flex: none; }
 /* Headers and toolbars are controls, not text: a click or drag on them never selects a label. */
@@ -259,14 +261,15 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 }
 @media (min-width: 760px) {
   /* The window: the bench is the app's own background; the sheet floats on it, 6px from the edge. */
-  .app { grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--bar-h); background: var(--t-bench, var(--t-side)); overflow: clip; }
+  .app { grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--bar-h); background: var(--t-bench, var(--t-side)); overflow: clip; transition: grid-template-columns var(--sph-motion-normal) var(--sph-ease-emphasis); }
   .app.collapsed { grid-template-columns: 0 minmax(0, 1fr); }
-  /* Showing the sidebar or the side panel: the track opens at once (one reflow, none per frame) and
-     the panel slides 12px in from its edge and fades (composite only). Hiding is instant. */
-  .app > .side { display: flex; grid-area: 1 / 1; width: var(--side-w); justify-self: end; padding: 0 8px; transition: opacity var(--sph-motion-normal) var(--sph-ease-emphasis), translate var(--sph-motion-normal) var(--sph-ease-emphasis); }
-  .app.collapsed > .side { visibility: hidden; opacity: 0; translate: -12px; transition: none; }
+  /* Showing or hiding the sidebar or the side panel: its track opens or closes over 180ms (ease-out);
+     the panel keeps its width, so it slides with its edge instead of reflowing its rows, and its
+     contents fade in over 120ms (out at once). Instant under reduced motion. */
+  .app > .side { display: flex; grid-area: 1 / 1; width: var(--side-w); justify-self: end; padding: 0 8px; transition: opacity var(--sph-motion-fast) ease-out; }
+  .app.collapsed > .side { visibility: hidden; opacity: 0; transition: opacity 0s, visibility 0s var(--sph-motion-normal); }
   .side .grab, .head .menu-btn, .scrim.for-side { display: none; }
-  .main { grid-area: 1 / 2; margin: var(--sheet-gap) var(--sheet-gap) 0 0; border: 1px solid var(--t-line-strong); border-radius: var(--sheet-r); overflow: clip; }
+  .main { grid-area: 1 / 2; margin: var(--sheet-gap) var(--sheet-gap) 0 0; border: 1px solid var(--t-line-strong); border-radius: var(--sheet-r); overflow: clip; transition: margin var(--sph-motion-normal) var(--sph-ease-emphasis); }
   .collapsed > .main { margin-left: var(--sheet-gap); }
   .head { padding-left: 24px; }
   .collapsed .head { padding-left: 8px; }
@@ -295,8 +298,8 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
   .app.collapsed:has(> .rail:not(.sheet)) { grid-template-columns: 0 minmax(0, 1fr) 0; }
   .app.with-rail:has(> .rail:not(.sheet)) { grid-template-columns: var(--side-w) minmax(0, 1fr) var(--rail-w); }
   .app.with-rail.collapsed:has(> .rail:not(.sheet)) { grid-template-columns: 0 minmax(0, 1fr) var(--rail-w); }
-  .app > .rail:not(.sheet) { display: flex; flex-direction: column; gap: 24px; grid-area: 1 / 3; padding: 16px 14px; overflow: auto; width: var(--rail-w); justify-self: start; visibility: hidden; opacity: 0; translate: 12px; }
-  .app.with-rail > .rail:not(.sheet) { visibility: visible; opacity: 1; translate: 0; transition: opacity var(--sph-motion-normal) var(--sph-ease-emphasis), translate var(--sph-motion-normal) var(--sph-ease-emphasis); }
+  .app > .rail:not(.sheet) { display: flex; flex-direction: column; gap: 24px; grid-area: 1 / 3; padding: 16px 14px; overflow: auto; width: var(--rail-w); justify-self: start; visibility: hidden; opacity: 0; transition: opacity 0s, visibility 0s var(--sph-motion-normal); }
+  .app.with-rail > .rail:not(.sheet) { visibility: visible; opacity: 1; transition: opacity var(--sph-motion-fast) ease-out; }
   .with-rail:has(> .rail:not(.sheet)) > .main { margin-right: 0; }
 }
 @media (hover: none) { .tool summary:hover, .pill:hover, .file:hover { background: none; } }

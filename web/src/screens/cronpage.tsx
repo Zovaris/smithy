@@ -22,7 +22,7 @@ import { Spend } from "../components/spend";
 import { Results, runHead } from "./workflows";
 import { href } from "../lib/router";
 import { navigate } from "wouter-preact/use-hash-location";
-import { Skeleton } from "../components/skeleton";
+import { Loading } from "../components/loading";
 import "./cron.css";
 
 const when = (t?: string) => (t ? new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -159,7 +159,7 @@ export default function Cron({ projects, onEdit, all }: { projects: ProjectList 
     return watch("workflows", reload);
   }, []);
   const def = projects?.default ?? "";
-  if (!l) return err ? <Notice variant="danger">{err}</Notice> : <Skeleton shape="list" label="Reading cron" />;
+  if (!l) return err ? <Notice variant="danger">{err}</Notice> : <Loading label="Reading cron" />;
   const on = l.cron.filter((t) => t.enabled).length;
   return (
     <div class="auto-tab" aria-label="Cron">
