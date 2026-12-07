@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { connectingLabel, desktopShell, lastSeen, localDaemonOn, qrPath, sortServers, transportOf } from "./servers";
+import { describe, expect, it, vi } from "vitest";
+import { connectingLabel, desktopNotify, desktopShell, lastSeen, localDaemonOn, qrPath, sortServers, transportOf } from "./servers";
 
 describe("local daemon (desktop only)", () => {
   it("finds the desktop shell only when it set its transport and offers invoke", () => {
@@ -44,5 +44,16 @@ describe("transportOf", () => {
   it("says what a connecting row waits on", () => {
     expect(connectingLabel("SSH")).toBe("Connecting over SSH…");
     expect(connectingLabel("")).toBe("Connecting…");
+  });
+});
+
+describe("desktop notifications switch", () => {
+  it("exists only in the desktop app and calls its shell", async () => {
+    expect(desktopNotify({})).toBeNull();
+    const invoke = vi.fn(async (c: string) => (c === "os_notify" ? true : undefined));
+    const d = desktopNotify({ __SMITHY_TRANSPORT__: {}, __TAURI__: { core: { invoke } } })!;
+    expect(await d.get()).toBe(true);
+    await d.set(false);
+    expect(invoke).toHaveBeenLastCalledWith("set_os_notify", { on: false });
   });
 });
