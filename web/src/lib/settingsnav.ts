@@ -41,13 +41,25 @@ export function configGroups(rows: SettingRow[]): ConfigGroup[] {
   return out.sort((a, b) => at(a.label) - at(b.label));
 }
 
+// Appearance shows its keys under a few labels: the window's, then motion's. A ui key not named
+// here (one a newer daemon adds) sits under More.
+const APPEARANCE: [string, string[]][] = [
+  ["Window", ["ui.agent_tabs"]],
+  ["Motion", ["ui.splash", "ui.reduce_motion"]],
+];
+
+export function appearanceParts(rows: SettingRow[]): { label: string; rows: SettingRow[] }[] {
+  const named = APPEARANCE.flatMap(([, keys]) => keys);
+  return [...APPEARANCE.map(([label, keys]) => ({ label, rows: rows.filter((r) => keys.includes(r.key)) })), { label: "More", rows: rows.filter((r) => !named.includes(r.key)) }];
+}
+
 export type Section = { id: string; label: string; group?: string };
 
 // HEADINGS put the sections under a few headings in the side list; a section not named here
 // (a group a newer daemon adds) sits under System.
 const HEADINGS: [string, string[]][] = [
   ["This device", ["servers"]],
-  ["Agents & models", ["agents", "kit", "harnesses", "keys", "agent", "models"]],
+  ["Agents and models", ["agents", "kit", "harnesses", "keys", "agent", "models"]],
   ["Interface", ["appearance"]],
   ["Automation", ["workflow", "tend", "serve"]],
   ["Connections", ["notify", "devices"]],

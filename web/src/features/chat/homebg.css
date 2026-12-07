@@ -1,7 +1,11 @@
 /* The Home background: the painting (desktop app) or the generated field (a browser, or art off)
-   fills the whole view, uncut. On a painting the new-session panel is a solid surface in the page
-   colour; on the field (data-gen) it stays the card it is. */
+   fills the whole view, uncut, behind the new-session panel. A painting is named in the corner:
+   one small chip in the page colour with its artist, title and year, and a button for another. */
 .ns-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .6s ease-out; }
 .ns-bg:is([data-ready], [data-gen]) { opacity: 1; }
-.ns-bg[data-ready] ~ .ns .ns-panel { background: var(--t-bg); box-shadow: 0 1px 2px rgb(0 0 0 / .2), 0 16px 40px -16px rgb(0 0 0 / .5); }
+.ns-credit { position: absolute; z-index: 1; left: 12px; bottom: 12px; display: flex; align-items: center; max-width: calc(100% - 24px); height: 24px; margin: 0; padding-left: 8px; border-radius: var(--radius-sm); background: var(--t-bg); font-size: 12px; color: var(--t-text-2); }
+.ns-credit span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-credit .sph-icon-button { flex: none; margin-block: -4px; background: none; color: var(--t-text-2); }
+.ns-credit .sph-icon-button:hover { color: var(--t-text); }
+.ns-credit .sph-icon-button svg { width: 14px; height: 14px; }
 @media (prefers-reduced-motion: reduce) { .ns-bg { transition: none; } }

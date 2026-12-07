@@ -43,6 +43,7 @@
 @media (max-width: 760px) {
   .sph-settings__row { flex-wrap: wrap; }
   .sph-settings .c { justify-content: flex-start; width: 100%; }
+  .sph-settings .c .reset-slot { order: 1; }
   .sph-settings .sph-input, .inline .sph-input, .inline .sph-password-field, .inline > .sph-select, .role-pick > .sph-select { width: 100%; }
 }
 
@@ -75,31 +76,44 @@
 .srv-big { font-size: 16px; letter-spacing: 0.08em; }
 /* One section at a time. Wide: Settings takes over the app sidebar (Back, filter, sections,
    version) and the section uses the pane, up to 760px. Narrower: the filter and a Select. */
-.set-page { max-width: 760px; }
-.set-page { margin-inline: auto; }
-/* A label sits left of its control, with its help under it. */
-.kv .lbl { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.set-page { max-width: 768px; margin-inline: auto; padding-top: 20px; }
+/* The sheet head names the section after "Settings" (a crumb), and says when changes save at once. */
+.main:has(> .scroll > .set-page) > .head h1 { flex: none; font-weight: 400; color: var(--t-text-2); }
+.set-crumb { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; color: var(--t-text-3); }
+.set-crumb b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--t-text); }
+.set-saved { flex: none; font-size: 12px; color: var(--t-text-2); white-space: nowrap; }
+@container bar (max-width: 520px) { .set-saved { display: none; } }
+/* Rows: a 12px label and a hairline open a group; each row is its name with one line of help
+   under it on the left and its control on the right edge, 56px at least, a hairline under it. */
+.set-h { display: flex; align-items: center; height: var(--control-h); margin: 18px 0 0; border-bottom: 1px solid var(--t-line); font-size: 12px; font-weight: 500; color: var(--t-text-2); }
+.set-h:first-child { margin-top: 0; }
+.set-body .kv:has(> .lbl), .set-body .sph-settings__row { gap: 8px 24px; min-height: 56px; padding: 8px 0; border-top: 0; border-bottom: 1px solid var(--t-line); }
+.kv .lbl { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
 .kv:has(> .lbl) { flex-wrap: wrap; }
 @media (max-width: 520px) { .kv .lbl { flex-basis: 100%; } }
-.kv .lbl b { font-size: 13px; font-weight: 500; }
-.kv .lbl .t3 { font-size: 12px; }
-@media (max-width: 759px) { .set-body > .sph-section-header { display: none; } }
+.kv .lbl b, .set-body .sph-settings__label { font-size: 13px; line-height: 1.45; font-weight: 500; }
+.kv .lbl .t3, .set-body .sph-settings__description, .set-body .sph-settings__description .desc { font-size: 12px; line-height: 1.45; color: var(--t-text-2); }
+.set-body .sph-settings__text { gap: 0; }
 .set-page .set-filter { width: min(100%, 320px); }
 .set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .set-body .sph-section-header { margin: 0; }
 .sph-settings__row > * { min-width: 0; max-width: 100%; }
 .sph-settings__text, .set-body .t3 { overflow-wrap: anywhere; }
 .set-side { gap: 8px; }
-.set-back { display: flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 12px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
+.set-back { display: flex; flex: none; align-items: center; gap: 10px; height: var(--control-h); padding: 0 8px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
+.set-back kbd { margin-left: auto; font: 11px var(--sph-font-mono); color: var(--t-text-2); }
+.set-find { position: relative; display: block; flex: none; }
+.set-find svg.i { position: absolute; left: 10px; top: 9px; color: var(--t-text-2); pointer-events: none; }
+.set-find .sph-input { padding-left: 32px; }
 .set-back svg.i { rotate: 180deg; }
-.set-back:hover { background: var(--t-raised); color: var(--t-text); }
+.set-back:hover { background: var(--t-hover); color: var(--t-text); }
 .set-side .set-side-filter { width: 100%; }
-.set-nav { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -12px; padding: 0 12px; }
-.set-nav h5 { margin: 0; padding: 12px 12px 4px; font-size: 11px; font-weight: 500; color: var(--t-text-3); }
-.set-nav a { display: flex; align-items: center; flex: none; height: var(--control-h); padding: 0 12px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
+.set-nav { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1px; margin: 0 -8px; padding: 0 8px; }
+.set-nav h5 { display: flex; align-items: center; flex: none; height: var(--control-h); margin: 2px 0 0; padding: 0 8px; font-size: 12px; font-weight: 400; color: var(--t-text-2); }
+.set-nav a { display: flex; align-items: center; flex: none; height: var(--control-h); padding: 0 8px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
 .set-nav a:hover { background: color-mix(in srgb, var(--t-text) 4%, transparent); color: var(--t-text); }
-.set-nav a[aria-current="page"] { background: none; color: var(--t-text); }
-.set-ver { padding: 8px 12px 0; border-top: 1px solid var(--t-line); }
+.set-nav a[aria-current="page"] { background: none; color: var(--t-text); font-weight: 500; }
+.set-ver { padding: 8px 8px 0; border-top: 1px solid var(--t-line); }
 @media (min-width: 760px) { .set-page .set-filter, .set-about, .set-jump { display: none; } }
 @media (max-width: 759px) { .set-jump .sph-select { width: 100%; } }
 /* The sidebar holds the sections from 760px, so the left sheet of sections never opens now. */
@@ -108,12 +122,12 @@
 .set-sheet { position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; width: min(292px, 86vw); display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 12px 12px; background: var(--t-side); border-right: 1px solid var(--t-line); box-shadow: 8px 0 32px rgb(0 0 0 / .16); animation: set-in var(--sph-motion-panel) var(--sph-ease-drawer); }
 @keyframes set-in { from { transform: translateX(-24px); opacity: 0; } }
 @media (min-width: 760px) { .set-open, .set-sheet, .set-scrim { display: none; } }
-@media (min-width: 760px) { .set-page > header { display: none; } .set-body > .sph-section-header h3 { font-size: 22px; font-weight: 600; color: var(--t-text); } }
+@media (min-width: 760px) { .set-page > header { display: none; } }
 /* Setting rows: a dot marks a changed value; reset is an icon in a fixed slot right of the control,
    shown on hover or focus so nothing shifts. Descriptions are muted, two lines at most. */
 .sph-settings__label .mod { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--sph-accent); vertical-align: middle; }
 .sph-settings__key { font-size: 11px; }
-.sph-settings__description .desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--t-text-3); }
+.sph-settings__description .desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .reset-slot { display: inline-flex; width: var(--control-h); flex: none; }
 .reset-slot .reset { opacity: 0; transition: opacity .15s; }
 .sph-settings__row:hover .reset, .sph-settings__row:focus-within .reset { opacity: 1; }
@@ -132,26 +146,33 @@
 .set-body .card:not(:has(> .row2)) { border: 0; background: none; border-radius: 0; }
 .set-body .card:not(:has(> .row2)) > :first-child { border-top: 0; }
 .set-body .card:not(:has(> .row2)) > .kv, .set-body .card:not(:has(> .row2)) > .role { padding-left: 0; padding-right: 0; }
-/* Theme tiles: a mini preview (page, surface, text, muted text, accent) over the name; a check marks the chosen one. */
-#set-theme { flex-direction: column; align-items: stretch; } #set-theme .lbl { flex: none; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); grid-auto-rows: max-content; align-content: start; align-self: stretch; flex: none; width: 100%; gap: 8px; }
-.tile { display: flex; flex-direction: column; gap: 6px; align-self: start; padding: 6px; border: 1px solid var(--t-line); border-radius: var(--radius-lg); background: none; color: var(--t-text-2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-.tile:hover { border-color: var(--t-line-strong); }
-.tile[aria-checked="true"] { border-color: var(--t-text-2); color: var(--t-text); }
-.tile .tp { position: relative; display: block; height: 52px; border-radius: var(--radius); background: var(--a, var(--t-bg)); overflow: hidden; }
-.tile .tp i { position: absolute; left: 8px; height: 6px; border-radius: var(--radius-sm); }
-.tile .tp i:nth-child(1) { inset: 8px 8px 8px 30%; height: auto; background: var(--b, var(--t-card)); border-radius: var(--radius); }
-.tile .tp i:nth-child(2) { top: 14px; width: 40%; background: var(--c, var(--t-text)); left: calc(30% + 6px); }
-.tile .tp i:nth-child(3) { top: 26px; width: 30%; background: var(--d, var(--t-text-3)); left: calc(30% + 6px); }
-.tile .tp i:nth-child(4) { top: 14px; width: 14%; height: 24px; background: var(--e, var(--t-ember)); }
-.tile .tn { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; text-transform: capitalize; }
-.tile .tn svg.i { width: 14px; height: 14px; }
-/* Home background: the mode, the painting and the visibility on one line, the note under them. */
-#set-homeart { flex-wrap: wrap; }
-#set-homeart > * { flex: none; }
-#set-homeart .sph-select { flex: 0 1 240px; min-width: 0; }
-#set-homeart .homeart-vis { width: 200px; }
-#set-homeart > .lbl { flex: 1 1 100%; }
+/* Themes: 32px chips, five to a row; each shows its page, text and accent colour, then its name,
+   and a check when it is the one in use. */
+#set-theme { flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 0 12px; } #set-theme .lbl { flex: none; }
+.themes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; align-self: stretch; flex: none; width: 100%; gap: 6px; }
+.theme { display: flex; align-items: center; gap: 8px; height: var(--control-h); min-width: 0; padding: 0 10px; border: 1px solid var(--t-line-strong); border-radius: var(--radius); background: var(--t-card); color: var(--t-text-2); font: inherit; text-transform: capitalize; cursor: pointer; }
+.theme:hover { border-color: var(--t-text-3); }
+.theme[aria-checked="true"] { border-color: var(--t-text); color: var(--t-text); }
+.theme i { display: flex; flex: none; }
+.theme i s { width: 7px; height: 14px; }
+.theme i s:first-child { border-radius: 2px 0 0 2px; } .theme i s:last-child { border-radius: 0 2px 2px 0; }
+.theme span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.theme svg.i { flex: none; width: 14px; height: 14px; }
+@media (max-width: 620px) { .themes { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); } }
+/* Home background: the list of what to draw, and how dense its dots are as a row of dots: 30
+   squares, filled in the accent up to the value, moved like any slider (pointer, arrows). */
+#set-homeart .sph-select { flex: 0 1 auto; min-width: 0; max-width: 280px; }
+#set-homevis .dotrange { flex: none; width: 148px; margin-right: 8px; }
+.dotrange .sph-slider__head { display: none; }
+.dotrange .sph-slider__input { --on: round(down, var(--sph-slider-progress, 0%), 3.3334%); --dots: repeating-linear-gradient(90deg, transparent 0 3px, var(--t-bg) 3px 5px), linear-gradient(90deg, var(--t-ember) var(--on), color-mix(in srgb, var(--t-text) 16%, transparent) var(--on)); height: var(--control-h); border-radius: var(--radius-sm); }
+.dotrange .sph-slider__input::-webkit-slider-runnable-track { height: 8px; border-radius: 0; background: var(--dots); }
+.dotrange .sph-slider__input::-moz-range-track { height: 8px; border-radius: 0; background: var(--dots); }
+.dotrange .sph-slider__input::-moz-range-progress { background: none; }
+.dotrange .sph-slider__input::-webkit-slider-thumb { width: 3px; height: 8px; margin-top: 0; border-radius: 0; background: none; box-shadow: none; transform: none; }
+.dotrange .sph-slider__input::-moz-range-thumb { width: 3px; height: 8px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.dotrange .sph-slider__input:focus-visible { outline: 2px solid var(--sph-focus); outline-offset: 2px; }
+.set-path { flex: 0 1 50%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: right; font-size: 12px; }
+.dotval { flex: none; width: 24px; text-align: right; font-size: 12px; color: var(--t-text-2); }
 .nowrap { white-space: nowrap; flex: none; }
 .test-out { margin: 0; padding: 0 0 8px; overflow-wrap: anywhere; }
 /* Devices, nothing paired yet: what pairing does and what each access means, then the Pair button. */

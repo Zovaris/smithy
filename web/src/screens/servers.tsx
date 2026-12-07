@@ -20,6 +20,7 @@ import { currentServer, pickServer } from "../lib/auth";
 import { getJSON } from "../lib/client";
 import { Toggle } from "@zovaris/sephiro/toggle";
 import "@zovaris/sephiro/css/toggle.css";
+import "../components/switch.css";
 import { loadSettings, setSetting } from "../lib/actions";
 import { type Device, desktopShell, localDaemonOn, joinServer, lastSeen, listDevices, listPeers, makeDefault, needsCode, type Pairing, pairDevice, type Peer, qrPath, removeServer, renameServer, revokeDevice, sortServers } from "../lib/servers";
 import { type ServerRow, statusLine } from "../components/servers";

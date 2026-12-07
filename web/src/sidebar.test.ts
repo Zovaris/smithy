@@ -193,21 +193,20 @@ describe("status bar", () => {
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
   it("shows a limit only from a report and the spend only from the daemon's budget", () => {
-    expect(bar).toContain('getJSON<{ agents: AgentLimits[] }>("/v1/usage/limits")');
+    expect(readFileSync(new URL("./components/limits.tsx", import.meta.url), "utf8")).toContain('getJSON<{ agents: AgentLimits[] }>("/v1/usage/limits")');
     expect(bar).toContain("barAgent(lim, agent, now)");
-    expect(bar).toContain("No limit data: ${a.agent} has not reported a plan limit to smithy.");
+    expect(readFileSync(new URL("./components/limits.tsx", import.meta.url), "utf8")).toContain("No limit data: ${agentName(a.agent)} has not reported a plan limit to smithy.");
     expect(bar).toContain("loadBudget()");
     expect(bar).toMatch(/\{b && <span/);
   });
 });
 
-describe("Appearance theme cards", () => {
+describe("Appearance theme chips", () => {
   const set = readFileSync(new URL("./screens/settings.css", import.meta.url), "utf8");
-  it("size to their content in an even grid instead of stretching with the row", () => {
-    const grid = /\n\.tiles \{([^}]*)\}/.exec(set)?.[1] ?? "";
-    expect(grid).toContain("grid-auto-rows: max-content");
-    expect(grid).toContain("align-content: start");
-    expect(grid).toContain("align-self: stretch");
-    expect(grid).toContain("width: 100%");
+  it("are 32px controls, five to a row, never stretched with the row", () => {
+    const grid = /\n\.themes \{([^}]*)\}/.exec(set)?.[1] ?? "";
+    for (const d of ["grid-template-columns: repeat(5, minmax(0, 1fr))", "grid-auto-rows: max-content", "align-content: start", "align-self: stretch", "width: 100%"]) expect(grid).toContain(d);
+    expect(/\n\.theme \{([^}]*)\}/.exec(set)?.[1] ?? "").toContain("height: var(--control-h)");
+    expect(set).not.toContain(".tile");
   });
 });

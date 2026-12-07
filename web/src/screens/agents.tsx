@@ -6,6 +6,7 @@ import { useLive } from "../lib/live";
 import { sessions } from "../lib/store";
 import { StatsCharts } from "../components/charts";
 import { Spend } from "../components/spend";
+import { Limits } from "../components/limits";
 import { ChartsSk, LifetimeSk } from "../components/pagehead";
 import { Scope } from "../components/scope";
 import { stats } from "../lib/stats";
@@ -18,8 +19,8 @@ function Lifetime() {
   return C ? <C /> : <LifetimeSk />;
 }
 
-// Usage is what the agents cost and used: today's spend against the daily cap, the stats charts
-// and lifetime tokens. It is global; the project filter narrows the charts to this project's
+// Usage is what the agents cost and used: today's spend against the daily cap, each agent's plan
+// limits, the stats charts and lifetime tokens. It is global; the project filter narrows the charts to this project's
 // sessions. The sessions themselves are on the Sessions page (#/sessions), the agents in Settings.
 export default function Usage() {
   const l = useLive();
@@ -32,6 +33,10 @@ export default function Usage() {
       <PageHead title="Usage" sub={<>Spend, tokens and activity across {sessions(st).length} sessions. <Spend /></>} range="last 24 h" onReload={async () => setGen(gen + 1)}>
         <Scope all={all} onChange={setAll} label="Project filter" />
       </PageHead>
+      <div>
+        <SectionHeader as="h3" title="Plan limits" meta="each agent's own report" />
+        <Limits key={gen} />
+      </div>
       <div>
         <SectionHeader as="h3" title="Stats" meta="smithy stats" />
         {l.synced ? <StatsCharts s={stats(st)} /> : <ChartsSk />}

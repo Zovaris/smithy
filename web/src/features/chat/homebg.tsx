@@ -1,7 +1,11 @@
-import { useEffect, useRef } from "preact/hooks";
-import { loadSettings } from "../../lib/actions";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { IconButton } from "@zovaris/sephiro/icon-button";
+import "@zovaris/sephiro/css/icon-button.css";
+import { G } from "../../components/glyphs";
+import { loadSettings, setSetting } from "../../lib/actions";
+import { fails } from "../../lib/notify";
 import "./homebg.css";
-import { ART_COUNT, artBytes, type HomeArt, homeArtOf, pickArt } from "../../lib/homeart";
+import { ART_COUNT, artBytes, artCredit, type HomeArt, homeArtOf, pickArt } from "../../lib/homeart";
 import { drawField } from "./homefield";
 
 // The Home background (desktop app only): a public-domain painting re-drawn as a dense colour
@@ -25,12 +29,19 @@ function launchArt(a: HomeArt): number {
     const cur = Number(sessionStorage.getItem("smithy.art") ?? NaN);
     if (Number.isInteger(cur) && cur >= 0 && cur < ART_COUNT) return cur;
     const n = pickArt(Number(localStorage.getItem("smithy.art.last") ?? -1), Math.random());
-    sessionStorage.setItem("smithy.art", String(n));
-    localStorage.setItem("smithy.art.last", String(n));
+    keepArt(n);
     return n;
   } catch {
     return pickArt(-1, Math.random());
   }
+}
+
+// keepArt makes n this launch's painting, and the one the next launch will not repeat.
+function keepArt(n: number) {
+  try {
+    sessionStorage.setItem("smithy.art", String(n));
+    localStorage.setItem("smithy.art.last", String(n));
+  } catch { /* no storage: the painting lasts as long as the page */ }
 }
 
 // The bytes are decoded straight from memory (no blob: URL), so no img-src rule is in the way.
@@ -125,8 +136,13 @@ function draw(cv: HTMLCanvasElement, img: ImageBitmap, vis: number) {
   cv.dataset.ready = "";
 }
 
+// HomeBg draws the background and, once a painting shows, names it in the view's corner (artist,
+// title, year) beside a small button that swaps it for another: for this launch when ui.home_art
+// is random, and as the new fixed painting when it is one.
 export function HomeBg() {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [n, setN] = useState(-1);
+  const another = useRef(() => {});
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return;
@@ -136,12 +152,26 @@ export function HomeBg() {
     let off = false;
     // Off: no painting, the generated field (homefield) instead.
     const run = () => alive && (off ? drawField(cv, vis) : img && draw(cv, img, vis));
+    const show = async (k: number) => {
+      const next = await loadArt(k);
+      if (!alive) return;
+      img = next;
+      setN(k);
+      run();
+    };
     void (async () => {
       const a = homeArtOf(await loadSettings().catch(() => null));
       vis = a.vis / 100;
       off = a.mode === "off";
-      if (!off) img = await loadArt(launchArt(a));
-      run();
+      if (off) return void run();
+      let cur = launchArt(a);
+      another.current = () => {
+        cur = pickArt(cur, Math.random());
+        if (a.mode === "fixed") void setSetting("ui.home_art", String(cur)).catch(fails("Could not keep this painting"));
+        else keepArt(cur);
+        void show(cur).catch(fails("Could not load the painting"));
+      };
+      await show(cur);
     })().catch(() => {});
     let t = 0;
     const later = () => { clearTimeout(t); t = window.setTimeout(run, 150); };
@@ -151,5 +181,15 @@ export function HomeBg() {
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-accent"] });
     return () => { alive = false; ro.disconnect(); mo.disconnect(); clearTimeout(t); };
   }, []);
-  return <canvas ref={ref} class="ns-bg" aria-hidden="true" />;
+  return (
+    <>
+      <canvas ref={ref} class="ns-bg" aria-hidden="true" />
+      {n >= 0 && (
+        <p class="ns-credit">
+          <span aria-live="polite">{artCredit(n)}</span>
+          <IconButton size="sm" variant="ghost" label="Show another painting" title="Show another painting" onClick={() => another.current()} icon={<G n="refresh" />} />
+        </p>
+      )}
+    </>
+  );
 }
