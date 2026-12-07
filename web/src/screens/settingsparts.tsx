@@ -21,8 +21,9 @@ import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/settings-list.css";
 import "@zovaris/sephiro/css/slider.css";
 import "@zovaris/sephiro/css/toggle.css";
+import "../components/switch.css";
 import "./settings.css";
-import { ART_TITLES, type HomeArt, homeArtOf, homeArtValue, isDesktop } from "../lib/homeart";
+import { ART_TITLES, type HomeArt, homeArtFrom, homeArtOf, homeArtValue, isDesktop } from "../lib/homeart";
 import { useEffect, useState } from "preact/hooks";
 import { type PushState, pushState, turnOff, turnOn } from "../lib/push";
 import { connectTest, removeKey, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
@@ -32,7 +33,7 @@ import { type DoctorRow, doctorRows } from "../lib/doctor";
 import { fails, notify } from "../lib/notify";
 import { desktopNotify } from "../lib/servers";
 import { desktopGlass, type GlassState } from "../lib/glass";
-import { controlFor, plainHelp, testLine, titleOf, vocabOf } from "../lib/settingsnav";
+import { appearanceParts, controlFor, plainHelp, testLine, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
 import { ModelSelect } from "../features/chat/modelselect";
@@ -62,7 +63,8 @@ function agentOptions(r: SettingRow, agents: Ready[]) {
 
 export type Ctx = { agents: Ready[]; rows: SettingRow[]; onSaved: (msg: string) => void };
 
-// Control is the typed editor of one config key, with Reset once the user has set it.
+// Control is the typed editor of one config key, at the row's right edge; once the user has set it,
+// Reset stands in a fixed slot to its left, so the controls of a page keep one edge.
 function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
   const [v, setV] = useState(r.value);
   useEffect(() => setV(r.value), [r.value]);
@@ -105,11 +107,11 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
     );
   return (
     <div class="c">
-      {el}
       <span class="reset-slot">
         {r.src === "user" && <IconButton variant="ghost" size="sm" className="reset" label={`Reset to default (${r.default || "unset"})`} title={`Reset to default (${r.default || "unset"})`} onClick={reset}
           icon={<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>} />}
       </span>
+      {el}
     </div>
   );
 }
@@ -117,12 +119,15 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
 // help is a row's description. A toggle's config text says what "true" does ("true shows ..."); its
 // row says what the on state does, in one sentence, and the toggle itself shows the default.
 export function help(meaning: string, toggle: boolean): string {
-  if (!toggle) return meaning;
+  if (!toggle) return sentence(meaning);
   const off = /^false(?: skips |: driven CLIs don't get )(.+?)\s*(?:\(|;|$)/.exec(meaning);
   if (off) return (meaning.startsWith("false:") ? "Gives driven CLIs " : "Plays ") + off[1] + ".";
   const on = /^true\s+(.+?)\s*(?:;|$)/.exec(meaning);
-  return on ? on[1][0].toUpperCase() + on[1].slice(1).replace(/\s*\([^)]*\)\s*$/, "") + "." : meaning;
+  return on ? on[1][0].toUpperCase() + on[1].slice(1).replace(/\s*\([^)]*\)\s*$/, "") + "." : sentence(meaning);
 }
+
+// sentence writes the daemon's text (lower case, no full stop) as a sentence.
+const sentence = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) + (/[.!?:…)]$/.test(t) ? "" : ".") : t);
 
 // ConfigRows is one group of config keys. Keys show on a filtered list only: a name to search for, not clutter.
 export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; ctx: Ctx }) {
@@ -137,7 +142,7 @@ export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
           label: <label for={rowId(r)}>{titleOf(r)}{r.src === "user" && <span class="mod" title="Modified from its default" aria-label="modified" />}
             {r.src !== "default" && r.src !== "unset" && r.src !== "user" && <span class="t3"> · {r.src}</span>}</label>,
           configKey: id === "filter" ? r.key : undefined,
-          description: <span class="desc" title={r.default ? "Default: " + r.default : undefined}>{plainHelp(r.key) ?? help(r.meaning, controlFor(r) === "toggle")}{r.default && controlFor(r) !== "toggle" && !plainHelp(r.key) && <span class="dflt"> · default {r.default}</span>}</span>,
+          description: <span class="desc" title={r.default ? "Default: " + r.default : undefined}>{plainHelp(r.key) ?? help(r.meaning, controlFor(r) === "toggle")}</span>,
           control: <Control key={r.key} r={r} ctx={ctx} />,
         })),
       }]}
@@ -184,68 +189,84 @@ export function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => vo
   );
 }
 
-export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
+// Appearance, as labelled groups of rows: Color (mode, theme), Window (the desktop app's
+// translucent bench, the window's keys), Home (the background) and Motion; rows are its config
+// keys, each under its group (settingsnav's appearanceParts).
+export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows: SettingRow[]; ctx: Ctx; onMsg: (m: string) => void }) {
   const [theme, setTheme] = useState<ThemeName>(st ? themeOf(st) : "steel");
   useEffect(() => void (st && setTheme(themeOf(st))), [st]);
   const [mode, setMode] = useState(choice);
   const [sw, setSw] = useState<Awaited<ReturnType<typeof swatches>>>({});
   useEffect(() => void swatches(current() === "dark").then(setSw), [mode]);
+  const d = desktopGlass(window as Parameters<typeof desktopGlass>[0]);
+  const [g, setG] = useState<GlassState | null>(null);
+  useEffect(() => void d?.get().then(setG, () => setG(null)), []);
   // A rejected theme (an older daemon) says so once and puts the last one back.
   const pick = (n: ThemeName) => {
     const was = theme;
     setTheme(n);
     saveAccent(api, n).then(() => onMsg("theme " + n), (x) => (setTheme(was), applyAccent(was), onMsg("error: " + err(x))));
   };
+  const flip = (on: boolean) =>
+    d && g && d.set(on).then(() => (setG({ ...g, on }), setSetting("ui.transparency", on ? "on" : "off").catch(() => {}), onMsg("transparency " + (on ? "on" : "off"))), fails("Could not change transparency"));
+  const glass = !!d && !!g?.supported;
+  const parts = appearanceParts(rows);
+  const keys = (label: string) => {
+    const part = parts.find((x) => x.label === label)!;
+    return <ConfigRows id={"appearance-" + label.toLowerCase()} rows={part.rows} ctx={ctx} />;
+  };
+  const has = (label: string) => !!parts.find((x) => x.label === label)!.rows.length;
   return (
-    <div class="card" id="set-appearance">
+    <div class="set-rows" id="set-appearance">
+      <h4 class="set-h">Color</h4>
       <div class="kv" id="set-mode">
         <span class="lbl"><b>Mode</b><span class="t3">System follows the OS as it changes. Saved in this browser only.</span></span>
         <SegmentedControl ariaLabel="Mode" value={mode} onValueChange={(c) => (setChoice(c as Choice), setMode(c as Choice))}
           options={[{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
       </div>
       <div class="kv" id="set-theme">
-        <span class="lbl"><b>Theme</b><span class="t3">Shared with the terminal app.</span></span>
-        <div class="tiles" role="radiogroup" aria-label="Color theme">
+        <span class="lbl"><b>Theme</b><span class="t3">{THEMES.length} palettes, each light and dark. Shared with the terminal app.</span></span>
+        <div class="themes" role="radiogroup" aria-label="Color theme">
           {THEMES.map((t) => {
             const w = sw[t.name];
             return (
-              <button class="tile" role="radio" aria-checked={theme === t.name} title={t.hint} onClick={() => pick(t.name)}>
-                <span class="tp" style={w ? `--a:${w.bg};--b:${w.card};--c:${w.text};--d:${w.muted};--e:${w.accent}` : undefined}>
-                  <i /><i /><i /><i />
-                </span>
-                <span class="tn">{t.name}{theme === t.name && <G n="check" />}</span>
+              <button class="theme" role="radio" aria-checked={theme === t.name} title={t.hint} onClick={() => pick(t.name)}>
+                <i aria-hidden="true">{w && [w.bg, w.text, w.accent].map((c) => <s style={"background:" + c} />)}</i>
+                <span>{t.name}</span>
+                {theme === t.name && <G n="check" />}
               </button>
             );
           })}
         </div>
       </div>
-      {isDesktop(window) && <HomeArtRow st={st} onMsg={onMsg} />}
-      <GlassRow onMsg={onMsg} />
+      {(glass || has("Window")) && <h4 class="set-h">Window</h4>}
+      {glass && (
+        <div class="kv" id="set-glass">
+          <span class="lbl"><b>Translucent window</b><span class="t3">{g!.reduce ? "Off while the system's Reduce transparency is on." : "The sidebar, side panel and status bar let the desktop show through. The work sheet stays solid. The window reopens to switch."}</span></span>
+          <Toggle label="Translucent window" checked={g!.on && !g!.reduce} disabled={g!.reduce} onCheckedChange={flip} />
+        </div>
+      )}
+      {keys("Window")}
+      <h4 class="set-h">Home</h4>
+      <HomeArtRows st={st} onMsg={onMsg} />
+      {has("Motion") && <h4 class="set-h">Motion</h4>}
+      {keys("Motion")}
+      {has("More") && <h4 class="set-h">More</h4>}
+      {keys("More")}
     </div>
   );
 }
 
-// Transparency, desktop app on macOS and Windows: the sidebar over the system's material. The
-// shell keeps the choice for its window and rebuilds it; ui.transparency records it like ui.home_art.
-function GlassRow({ onMsg }: { onMsg: (m: string) => void }) {
-  const d = desktopGlass(window as Parameters<typeof desktopGlass>[0]);
-  const [g, setG] = useState<GlassState | null>(null);
-  useEffect(() => void d?.get().then(setG, () => setG(null)), []);
-  if (!d || !g?.supported) return null;
-  const flip = (on: boolean) =>
-    d.set(on).then(() => (setG({ ...g, on }), setSetting("ui.transparency", on ? "on" : "off").catch(() => {}), onMsg("transparency " + (on ? "on" : "off"))), fails("Could not change transparency"));
-  return (
-    <div class="kv" id="set-glass">
-      <span class="lbl"><b>Transparency</b><span class="t3">{g.reduce ? "Off while the system's Reduce transparency is on." : "The sidebar shows the desktop through a blur. The window reopens to switch."}</span></span>
-      <Toggle label="Transparency" checked={g.on && !g.reduce} disabled={g.reduce} onCheckedChange={flip} />
-    </div>
-  );
-}
+const ART_HELP: Record<HomeArt["mode"], string> = {
+  random: "A painting redrawn in dots, a new one each launch.",
+  fixed: "A painting redrawn in dots, the same one each launch.",
+  off: "A pattern of dots drawn fresh each launch, no painting.",
+};
 
-// The Home background, desktop app only: Random / Fixed (a painting) / Off and how strongly it
-// shows (the painting, or the dot pattern drawn when it is off). ui.home_art and ui.home_art_vis,
-// saved through the daemon like ui.theme.
-function HomeArtRow({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
+// The Home background: which one (the desktop app: a painting at random, one painting, or the dot
+// pattern a browser always gets) and how dense its dots are. ui.home_art and ui.home_art_vis, saved
+// through the daemon like ui.theme.
+function HomeArtRows({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
   const [a, setA] = useState<HomeArt>(homeArtOf(st));
   useEffect(() => void (st && setA(homeArtOf(st))), [st]);
   const save = (k: string, v: string, said: string) => setSetting(k, v).then(() => onMsg(said), (x) => onMsg("error: " + err(x)));
@@ -257,32 +278,34 @@ function HomeArtRow({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => 
     setT(window.setTimeout(() => save("ui.home_art_vis", String(v), "background visibility " + v), 300));
   };
   return (
-    <div class="kv" id="set-homeart">
-      <span class="lbl"><b>Home background</b><span class="t3">A public-domain painting behind the new-session screen. Random picks another each launch; Off draws a quiet dot pattern instead.</span></span>
-      <SegmentedControl ariaLabel="Home background" value={a.mode} onValueChange={(m) => art({ ...a, mode: m as HomeArt["mode"] })}
-        options={[{ value: "random", label: "Random" }, { value: "fixed", label: "Fixed" }, { value: "off", label: "Off" }]} />
-      {a.mode === "fixed" && (
-        <Select size="sm" ariaLabel="Painting" value={String(a.n)} onValueChange={(v) => art({ ...a, n: Number(v) })}
-          options={ART_TITLES.map((label, i) => ({ value: String(i), label }))} />
+    <>
+      {isDesktop(window) && (
+        <div class="kv" id="set-homeart">
+          <span class="lbl"><b>Background</b><span class="t3">{ART_HELP[a.mode]}</span></span>
+          <Select size="sm" ariaLabel="Home background" value={homeArtValue(a)} onValueChange={(v) => art(homeArtFrom(v, a.vis))}
+            options={[{ value: "random", label: "Paintings, at random" }, { value: "off", label: "Dots, no painting" }, ...ART_TITLES.map((label, i) => ({ value: String(i), label }))]} />
+        </div>
       )}
-      <Slider size="sm" className="homeart-vis" label="Visibility" min={0} max={100} step={5} value={a.vis} valueLabel={String(a.vis)} onValueChange={vis} />
-    </div>
+      <div class="kv" id="set-homevis">
+        <span class="lbl"><b>Visibility</b><span class="t3">How dense the dots are.</span></span>
+        <Slider size="sm" className="dotrange" label="Visibility" min={0} max={100} step={5} value={a.vis} onValueChange={vis} />
+        <span class="dotval mono" aria-hidden="true">{a.vis}</span>
+      </div>
+    </>
   );
 }
 
 export function Serve({ st, onSaved }: { st: Settings; onSaved: (m: string) => void }) {
   return (
-    <div class="card" id="set-serve">
+    <div class="set-rows" id="set-serve">
       <div class="kv">
-        <Toggle label="Serve" checked={st.serve} onCheckedChange={(on) => setServe(on).then(() => onSaved("serve " + (on ? "on" : "off")), (x) => onSaved("error: " + err(x)))} />
-        <span>{st.serve ? "Serve may launch new work" : "Serve launches nothing new (auto.paused)"}</span>
+        <span class="lbl"><b>Launch new work</b><span class="t3">{st.serve ? "Serve may launch new work." : "Serve launches nothing new until this is back on."}</span></span>
+        <Toggle label="Launch new work" checked={st.serve} onCheckedChange={(on) => setServe(on).then(() => onSaved("serve " + (on ? "on" : "off")), (x) => onSaved("error: " + err(x)))} />
       </div>
       {st.prompt && (
         <div class="kv" id="set-prompt">
-          <span>System prompt</span>
-          <span class="mono t3">{st.prompt.path}</span>
-          <span class="sp" />
-          <span class="t3">{st.prompt.active ? "override active: replaces the default" : "no override: the default is in use"}</span>
+          <span class="lbl"><b>System prompt</b><span class="t3">{st.prompt.active ? "Your file replaces the default prompt." : "No file of your own: the default prompt is in use."}</span></span>
+          <span class="mono t2 set-path" title={st.prompt.path}>{st.prompt.path}</span>
         </div>
       )}
     </div>

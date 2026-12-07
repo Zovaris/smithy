@@ -30,8 +30,6 @@ const ALLOW = [
   ".sph-combobox__control *",
   // Day cells of the activity heatmap: a chart's marks, sized by the chart.
   ".sph-heatmap__cell",
-  // Settings > Appearance's theme tiles: a preview of each theme over its name, picked as a card.
-  ".tiles .tile",
 ];
 
 const engine = process.env.SIZES_BROWSER || "chromium";

@@ -198,6 +198,9 @@ export default function Setup() {
   );
   const missing = g?.suggested.filter((h) => !h.added) ?? [];
   const label = nav.find((x) => x.id === sec)?.label ?? "";
+  // The sheet head names the section after "Settings" and, where a change is kept at once, says so.
+  const slot = document.getElementById("head-slot");
+  const saves = !!q.trim() || sec === "appearance" || sec === "kit" || !!rowsOf(sec).length;
 
   let body;
   if (NEEDS_TOKEN.has(sec) && !st) body = stErr ? <p class="t3">{"This section needs this machine's daemon token: " + stErr}</p> : <Rows n={6} label="Reading the settings" />;
@@ -249,7 +252,7 @@ export default function Setup() {
   else
     body = (
       <>
-        {sec === "appearance" && <Appearance st={st} onMsg={say} />}
+        {sec === "appearance" && <Appearance st={st} rows={rowsOf(sec)} ctx={ctx} onMsg={say} />}
         {sec === "serve" && <><ServiceSwitches wide /><Serve st={st!} onSaved={saved} /></>}
         {sec === "notify" && <><DesktopNotify onMsg={say} /><PushDevice onMsg={say} /><Channels /></>}
         {sec === "models" && <Suspense fallback={<Rows label="Reading the roles" />}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
@@ -269,15 +272,15 @@ export default function Setup() {
             )}
           </div>
         )}
-        <ConfigRows id={sec} rows={rowsOf(sec)} ctx={ctx} />
+        {sec !== "appearance" && <ConfigRows id={sec} rows={rowsOf(sec)} ctx={ctx} />}
       </>
     );
 
   // The section list: the app sidebar's place on a wide window, a Select under 760px.
   const sideBody = (
     <>
-      <a class="set-back" href={back()} onClick={(x) => (x.preventDefault(), goBack())}><I n="chev" sm />Back</a>
-      {filter("set-side-filter")}
+      <a class="set-back" href={back()} onClick={(x) => (x.preventDefault(), goBack())}><I n="chev" sm />Back<kbd>esc</kbd></a>
+      <label class="set-find"><I n="search" sm />{filter("set-side-filter")}</label>
       <SlideNav class="set-nav" label="Settings sections">
         {nav.map((x, i) => (
           <>
@@ -314,10 +317,16 @@ export default function Setup() {
         </>, document.body)}
       {filter("set-filter")}
       <div class="set-body">
-        {q.trim() ? (found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>) : <><SectionHeader as="h3" title={label} />{body}</>}
+        {q.trim() ? (found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>) : body}
       </div>
       <p class="t3 small mono about set-about" aria-label="About">{versionLine(version)}</p>
       {side && createPortal(sideBody, side)}
+      {slot && createPortal(
+        <>
+          <span class="set-crumb"><span aria-hidden="true">/</span><b>{q.trim() ? "Filter" : label}</b></span>
+          <span class="sp" data-tauri-drag-region />
+          {saves && <span class="set-saved">Saved as you change it</span>}
+        </>, slot)}
     </section>
   );
 }
