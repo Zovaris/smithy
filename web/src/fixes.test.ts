@@ -10,7 +10,7 @@ describe("changes chip", () => {
     expect(main).toMatch(/className="delta rail-btn" onClick=\{\(\) => setSheet\("rail chg"\)\}/);
     const css = read("./components/rail.css");
     expect(css).toMatch(/@media \(min-width: 760px\) \{\s*\.rail\.sheet\.chg \{[^}]*left: auto/);
-    expect(css).toContain('.rail.sheet.chg > :not([aria-label="Changes"]) { display: none; }');
+    expect(read("./components/sidetabs.css")).toContain('@media (min-width: 760px) { .rail.sheet.chg .stabs, .rail.sheet.chg .stab-body > :not([aria-label="Changes"]) { display: none; } }');
   });
 });
 
