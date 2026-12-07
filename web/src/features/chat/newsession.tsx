@@ -3,34 +3,28 @@ import { Composer } from "./composer";
 import { lazy, Suspense } from "preact/compat";
 import { Badge } from "@zovaris/sephiro/badge";
 import { Button } from "@zovaris/sephiro/button";
-import { Collapsible } from "@zovaris/sephiro/collapsible";
 import { ConversationList } from "@zovaris/sephiro/conversation-list";
-import { EmptyState } from "@zovaris/sephiro/empty-state";
-import { Icon } from "@zovaris/sephiro/icon";
+import { Menu } from "@zovaris/sephiro/menu";
 import { Notice } from "@zovaris/sephiro/notice";
-import { RadioGroup } from "@zovaris/sephiro/radio-group";
+import { Popover } from "@zovaris/sephiro/popover";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
-import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import "@zovaris/sephiro/css/badge.css";
 import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/collapsible.css";
 import "@zovaris/sephiro/css/conversation-list.css";
-import "@zovaris/sephiro/css/empty-state.css";
-import "@zovaris/sephiro/css/icon.css";
+import "@zovaris/sephiro/css/menu.css";
 import "@zovaris/sephiro/css/notice.css";
-import "@zovaris/sephiro/css/radio-group.css";
+import "@zovaris/sephiro/css/popover.css";
 import "@zovaris/sephiro/css/section-header.css";
-import "@zovaris/sephiro/css/segmented-control.css";
 import { startSession, useLive } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
 import { addProject, loadProjects, startDir, type ProjectList } from "../../lib/projects";
 import { go } from "../../lib/router";
 import { recent } from "../../lib/recent";
 import { St } from "../../components/ui";
-import { choice, defaultsLine, isDefault, type Ready, type Setup } from "../../lib/setup";
+import { choice, isDefault, type Ready, type Setup } from "../../lib/setup";
 import { Spend } from "../../components/spend";
+import { G } from "../../components/glyphs";
 import { agentName, ago, type Sess } from "../../lib/store";
-import { Skeleton } from "../../components/skeleton";
 import "./newsession.css";
 
 const STARTERS: Record<string, string> = {
@@ -54,9 +48,9 @@ function remembered(): string {
 
 const modelOf = (r: Ready, s: Setup) => (!s.chosen || !isDefault(r, s.default) ? "" : r.kind === "api" ? s.default.agent.split("/").slice(1).join("/") : s.default.model ?? "");
 
-// NewSession starts from intent: the composer first, one row that says the defaults it will use
-// (agent, model, effort, project, from the last choice and the set default), and one Options
-// disclosure to change any of them.
+// NewSession starts from intent: the composer first, then one row of quiet pickers (project,
+// agent, model, effort, from the last choice and the set default) that open menus, then Recent
+// and the skill starters as flat lists.
 const Splash = lazy(() => import("../../components/splash"));
 
 export function NewSession({ setup, recent: recentList, host, shimmer, onAction }: { setup: Setup | null; recent: Sess[]; host: string; shimmer?: number; onAction: (a: string) => void }) {
@@ -68,7 +62,6 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
   const [model, setModel] = useState("");
   const [effort, setEffort] = useState("");
   const [draft, setDraft] = useState<string | undefined>();
-  const [opts, setOpts] = useState(false);
   const ready = setup?.agents.filter((a) => a.ready) ?? [];
   const missing = (setup?.agents.length ?? 0) - ready.length;
   const cur = setup?.agents.find((a) => a.name === pick);
@@ -127,7 +120,6 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
   const near = recent(recentList, dir);
   const proj = pl.find((p) => p.dir === dir)?.name ?? "";
   const noProject = !!projects && !pl.length;
-  const summary = cur ? defaultsLine({ agent: agentName(cur.name), model, effort, project: proj }) : setup ? "No agent set up" : "Reading the agents…";
   return (
     <>
       <div class="scroll">
@@ -135,14 +127,10 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
           <header>
           {synced && !recentList.length && <Suspense fallback={null}><Splash /></Suspense>}
             <h2>New session</h2>
-            <Badge size="md" className="host"><Icon name="server" size={14} />{host}</Badge>
+            <Badge size="md" className="host">{host}</Badge>
           </header>
 
           {perr && <Notice variant="danger">{perr}</Notice>}
-          {noProject && (
-            <EmptyState compact className="card" icon={<Icon name="folder" />} title={`No projects on ${host} yet`} description="A session runs in a project folder."
-              action={<Button variant="primary" size="sm" onClick={() => setBrowse(true)}><Icon name="plus" size={14} />Add project</Button>} />
-          )}
 
           <div class="ns-compose">
             <Composer
@@ -158,62 +146,30 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
             />
           </div>
 
-          <div class="ns-opts">
-            <Collapsible open={opts} onOpenChange={setOpts} trigger={
-              <span class="ns-sum">
-                <span class="t3 small ns-toggle">{opts ? "Hide options" : "Options"}</span>
-                <Badge size="md" className="pill" title="What this session starts with"><Icon name="term" size={14} /><span class="ns-line">{summary}</span></Badge>
-              </span>
-            }>
-              <div class="ns-body">
-                <div>
-                  <SectionHeader as="h3" title="Project" actions={!noProject && <Button variant="quiet" size="sm" onClick={() => setBrowse(true)}><Icon name="plus" size={14} />Add project</Button>} />
-                  <div class="card pick" role="radiogroup" aria-label="Project">
-                    {!projects && !perr && <p class="hint">Reading projects…</p>}
-                    {noProject && <p class="hint">None yet.</p>}
-                    {pl.map((p) => (
-                      <div class={"row1" + (dir === p.dir ? " on" : "")} role="radio" aria-checked={dir === p.dir} tabIndex={0}
-                        onClick={() => setDir(p.dir)} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), setDir(p.dir))}>
-                        <span class="radio" aria-hidden="true" />
-                        <b>{p.name}</b>
-                        <span class="mono t3 path">{p.dir}</span>
-                        <span class="sp" />
-                        {projects?.default === p.dir ? <span class="t3 small">default</span> : (
-                          <Button variant="quiet" size="sm" onClick={(e) => (e.stopPropagation(), makeDefault(p.dir))}>Set default</Button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <SectionHeader as="h3" title="Agent" actions={missing > 0 && <a class="t3 small" href="#/agents">{missing} not set up</a>} />
-                  <div class="card agents">
-                    {!setup && <Skeleton shape="list" label="Reading the agents" page={false} />}
-                    {setup && !ready.length && <p class="hint">No agent is set up. <a href="#/agents">See how to add one</a>.</p>}
-                    {!!ready.length && (
-                      <RadioGroup name="agent" labels={{ group: "Agent" }} value={pick} onValueChange={(v) => { const r = ready.find((x) => x.name === v); if (r) choose(r); }}
-                        options={ready.map((r) => ({ value: r.name, label: agentName(r.name), description: r.kind === "api" ? "API" : "CLI" }))} />
-                    )}
-                  </div>
-                </div>
-
-                {cur && (
-                  <div class="opts">
-                    <div class="opt">
-                      <SectionHeader as="h3" title="Model" />
-                      {opts && <Suspense fallback={null}><ModelSelect agent={cur} value={model} onChange={setModel} label="Model" /></Suspense>}
-                    </div>
-                    <div class="opt eff">
-                      <SectionHeader as="h3" title="Effort" />
-                      {effs.length ? (
-                        <SegmentedControl ariaLabel="Effort" value={effort} onValueChange={setEffort} options={effs.map((e) => ({ value: e, label: e || "default" }))} />
-                      ) : <span class="t3 small seg-none">{agentName(cur.name)} keeps its own</span>}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </Collapsible>
+          <div class="ns-opts" role="group" aria-label="What this session starts with">
+            {noProject ? (
+              <>
+                <span class="ns-hint"><G n="folder" />No project on {host} yet</span>
+                <Button variant="primary" size="sm" onClick={() => setBrowse(true)}>Add project</Button>
+              </>
+            ) : (
+              <Menu label="Project" asChild trigger={<Button variant="quiet" size="sm" className="ns-pick" disabled={!projects}>{proj || "Project"}<G n="down" /></Button>}
+                items={[...pl.map((p) => ({ value: p.dir, label: p.name + (projects?.default === p.dir ? " · default" : ""), icon: p.dir === dir ? <G n="check" /> : undefined })), { separator: true }, ...(dir && projects?.default !== dir ? [{ value: "*default", label: "Make " + proj + " the default" }] : []), { value: "*add", label: "Add project…" }]}
+                onSelect={(v) => (v === "*add" ? setBrowse(true) : v === "*default" ? makeDefault(dir) : setDir(v))} />
+            )}
+            <Menu label="Agent" asChild trigger={<Button variant="quiet" size="sm" className="ns-pick" disabled={!ready.length}>{cur ? agentName(cur.name) : setup ? "No agent set up" : "Agent"}<G n="down" /></Button>}
+              items={[...ready.map((r) => ({ value: r.name, label: agentName(r.name) + (r.kind === "api" ? " · API" : ""), icon: r.name === pick ? <G n="check" /> : undefined })), ...(missing > 0 ? [{ separator: true }, { value: "*agents", label: missing + " not set up…" }] : [])]}
+              onSelect={(v) => { if (v === "*agents") return go({ name: "setup" }); const r = ready.find((x) => x.name === v); if (r) choose(r); }} />
+            {cur && (
+              <Popover ariaLabel="Model" className="ns-model" asChild trigger={<Button variant="quiet" size="sm" className="ns-pick">{model || "Default model"}<G n="down" /></Button>}>
+                <Suspense fallback={null}><ModelSelect agent={cur} value={model} onChange={setModel} label="Model" /></Suspense>
+              </Popover>
+            )}
+            {cur && (effs.length ? (
+              <Menu label="Effort" asChild trigger={<Button variant="quiet" size="sm" className="ns-pick">{(effort || "default") + " effort"}<G n="down" /></Button>}
+                items={effs.map((e) => ({ value: e || "*", label: e || "default", icon: e === effort ? <G n="check" /> : undefined }))} onSelect={(v) => setEffort(v === "*" ? "" : v)} />
+            ) : <span class="ns-hint" title={agentName(cur.name) + " keeps its own effort"}>own effort</span>)}
+            <span class="sp" />
             <Spend />
           </div>
 
@@ -221,7 +177,7 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
           {!synced && <div class="ns-recent-wait" aria-hidden="true" />}
           {!!near.length && (
             <div>
-              <ConversationList className="card" label="Recent" onSelect={(id) => go({ name: "session", id })}
+              <ConversationList className="flat" label="Recent" onSelect={(id) => go({ name: "session", id })}
                 items={near.map((x) => ({
                   id: x.id,
                   title: x.title,
@@ -234,7 +190,7 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
           {!!starters.length && (
             <div>
               <SectionHeader as="h3" title="Start from a skill" />
-              <div class="card starts">
+              <div class="starts">
                 {starters.map((k) => (
                   <button class="row2" onClick={() => setDraft(`/${k} ${STARTERS[k]}`)}>
                     <span>{STARTERS[k]}</span>
