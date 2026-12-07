@@ -96,6 +96,10 @@ export function initApp(): void {
     fs();
     window.addEventListener("resize", fs);
   }
+  if (shell && (window as { __SMITHY_SHELL__?: { glass?: unknown } }).__SMITHY_SHELL__?.glass === true) {
+    document.documentElement.dataset.glass = "";
+    void import("./glassstart");
+  }
   const t = readTarget({ injected: (window as { __SMITHY_TARGET__?: unknown }).__SMITHY_TARGET__, shell, hash: location.hash, store: storage(() => localStorage), page: location.href });
   unset = t.target ? "" : (t.error ?? "no server set");
   initAuth({ target: t.target ?? { base: "", token: "" }, hash: t.hash });
