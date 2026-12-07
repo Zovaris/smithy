@@ -1,3 +1,4 @@
+import { PageHead } from "../components/pagehead";
 import { useEffect, useState } from "preact/hooks";
 import { Button } from "@zovaris/sephiro/button";
 import { CodeBlock } from "@zovaris/sephiro/code-block";
@@ -96,7 +97,7 @@ export default function Bench() {
   );
   return (
     <section class="page" aria-label="Bench">
-      <header><h2>Bench</h2><p>{runs.length ? plural(runs.length, "saved run", "saved runs") : "No runs yet. Start one below; its result shows here when it ends."}</p><p class="t3">All projects: bench runs use smithy's own tasks, not a project.</p></header>
+      <PageHead title="Bench" sub={<>{runs.length ? plural(runs.length, "saved run", "saved runs") : "No runs yet. Start one below; its result shows here when it ends."} Bench runs use smithy's own tasks, not a project.</>} />
       {runner}
       {!!runs.length && (
         <div class="card">

@@ -1,3 +1,4 @@
+import { PageHead } from "../components/pagehead";
 import { Scope, useScope } from "../components/scope";
 import { Button } from "@zovaris/sephiro/button";
 import { Tabs } from "@zovaris/sephiro/tabs";
@@ -43,14 +44,10 @@ export default function Automations() {
   const close = () => setShown(-Math.abs(shown));
   return (
     <section class="page" aria-label="Automations">
-      <header class="sched-top">
-        <div>
-          <h2>Automations</h2>
-          <p>Prompts and workflows that run now or on their own.</p>
-          <Scope all={all} onChange={setAll} />
-        </div>
+      <PageHead title="Automations" sub="Prompts and workflows that run now or on their own.">
+        <Scope all={all} onChange={setAll} />
         <Button variant="primary" onClick={() => open()}>New automation</Button>
-      </header>
+      </PageHead>
       <Tabs ariaLabel="Automations" value={tab} onValueChange={(t) => navigate(tabPath(t as Tab))}
         items={[{ value: "workflows", label: "Workflows" }, { value: "cron", label: "Cron" }]}>
         <Suspense fallback={null}>
