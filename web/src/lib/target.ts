@@ -89,7 +89,13 @@ export const shellTitlebar = (w: { __SMITHY_SHELL__?: { titlebar?: string } }) =
 export function initApp(): void {
   const shell = shellTransport(window as { __SMITHY_TRANSPORT__?: Partial<Transport> });
   const bar = shell && shellTitlebar(window as { __SMITHY_SHELL__?: { titlebar?: string } });
-  if (bar) document.documentElement.dataset.titlebar = bar;
+  if (bar) {
+    document.documentElement.dataset.titlebar = bar;
+    // Full screen hides the window buttons: the window then fills the screen.
+    const fs = () => document.documentElement.toggleAttribute("data-fullscreen", window.innerHeight >= screen.height && window.innerWidth >= screen.width);
+    fs();
+    window.addEventListener("resize", fs);
+  }
   const t = readTarget({ injected: (window as { __SMITHY_TARGET__?: unknown }).__SMITHY_TARGET__, shell, hash: location.hash, store: storage(() => localStorage), page: location.href });
   unset = t.target ? "" : (t.error ?? "no server set");
   initAuth({ target: t.target ?? { base: "", token: "" }, hash: t.hash });
