@@ -22,12 +22,12 @@ describe("plan pages", () => {
   });
 });
 
-describe("page skeletons", () => {
-  it("each page loads in its own shape, not a generic list", () => {
-    for (const [f, sk] of [["./screens/stats.tsx", "<StatsSk />"], ["./screens/board.tsx", "<BoardSk />"], ["./screens/plans.tsx", "<PlansSk />"], ["./screens/projects.tsx", "<ProjectsRowsSk />"], ["./screens/agents.tsx", "<ChartsSk />"], ["./features/chat/conversation.tsx", "<ConvSk />"]]) {
+describe("loading state", () => {
+  it("every page that reads data shows the one shared loader, no page skeletons", () => {
+    for (const f of ["./screens/stats.tsx", "./screens/board.tsx", "./screens/plans.tsx", "./screens/projects.tsx", "./screens/agents.tsx", "./screens/sessions.tsx", "./features/chat/conversation.tsx"]) {
       const src = read(f);
-      expect(src).toContain(sk);
-      expect(src).not.toContain("<Skeleton shape=");
+      expect(src).toContain("<Loading ");
+      expect(src).not.toMatch(/Sk \/>|<Skeleton|<Rows/);
     }
   });
 });

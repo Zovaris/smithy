@@ -5,7 +5,7 @@ import { ActivityHeatmap } from "@zovaris/sephiro/activity-heatmap";
 import { MetricTable } from "@zovaris/sephiro/metric-table";
 import { Notice } from "@zovaris/sephiro/notice";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
-import { LifetimeSk } from "../../components/pagehead";
+import { Loading } from "../../components/loading";
 import "../../components/ledger.css";
 import "@zovaris/sephiro/css/activity-heatmap.css";
 import "@zovaris/sephiro/css/metric-table.css";
@@ -64,7 +64,7 @@ export default function Lifetime() {
     return () => (cancelAnimationFrame(f), ro.disconnect());
   }, [life]);
   if (err) return <Notice variant="danger">Lifetime usage could not load: {err}</Notice>;
-  if (!life) return <LifetimeSk />;
+  if (!life) return <Loading page={false} label="Reading the events log" />;
   return (
     <div class="lifetime">
       <dl class="lg-kpis life-stats">

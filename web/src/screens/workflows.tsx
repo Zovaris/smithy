@@ -14,7 +14,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useLive, watch } from "../lib/live";
 import { href } from "../lib/router";
 import { addExamples, loadWorkflow, loadWorkflows, runBlock, ms, opensSession, result, runWorkflow, saveWorkflow, summary, validateWorkflow, type RunRecord, type Step, type StepResult, type WorkflowDetail, type WorkflowList } from "../lib/workflows";
-import { Skeleton } from "../components/skeleton";
+import { Loading } from "../components/loading";
 import { Empty } from "../components/empty";
 
 const when = (t?: string) => (t ? new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -97,7 +97,7 @@ export default function Workflows({ all }: { all?: boolean }) {
     if (open) setTimeout(() => detail(open), 300);
   };
 
-  if (!l) return err ? <Notice variant="danger">{err}</Notice> : <Skeleton shape="list" label="Reading the workflows" />;
+  if (!l) return err ? <Notice variant="danger">{err}</Notice> : <Loading label="Reading the workflows" />;
   return (
     <div class="auto-tab" aria-label="Workflows">
       {!!l.workflows.length && <p class="hint">{`${l.workflows.length} workflow${l.workflows.length === 1 ? "" : "s"}${l.running.length ? `, ${l.running.length} running` : ""}.`}</p>}

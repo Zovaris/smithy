@@ -6,7 +6,7 @@ import { useHashLocation } from "wouter-preact/use-hash-location";
 import { Md } from "../components/md";
 import { LoadError } from "../components/loaderr";
 import { Empty } from "../components/empty";
-import { FileSk, PlanSk, PlansSk } from "../components/pagehead";
+import { Loading } from "../components/loading";
 import { IconButton } from "@zovaris/sephiro/icon-button";
 import "@zovaris/sephiro/css/icon-button.css";
 import { go } from "../lib/router";
@@ -91,7 +91,7 @@ function PR({ t }: { t: TaskCard }) {
 function ListPage() {
   const [all, setAll] = useScope();
   const { v: l, err, retry } = useLoad<PlanList>("list" + all, () => loadPlans(all));
-  if (!l) return err ? <section class="page"><PageHead title="Plans" /><LoadError what="plans" err={err} onRetry={retry} /></section> : <PlansSk />;
+  if (!l) return err ? <section class="page"><PageHead title="Plans" /><LoadError what="plans" err={err} onRetry={retry} /></section> : <Loading label="Reading the plans" />;
   const n = (p: PlanInfo, s: string) => p.counts[s] ?? 0;
   return (
     <section class="page pl" aria-label="Plans">
@@ -139,7 +139,7 @@ function Progress({ done, total }: { done: number; total: number }) {
 function PlanPage({ repo, plan }: { repo: string; plan: string }) {
   const { v: p, err, retry } = useLoad<Plan>(repo + "/" + plan, () => loadPlan(repo, plan));
   const crumbs = [{ label: "Plans", href: PLANS_HREF }, { label: `${repo}/${plan}` }];
-  if (!p) return err ? <section class="page pl"><Crumbs items={crumbs} /><LoadError what="the plan" err={err} onRetry={retry} /></section> : <PlanSk crumbs={<Crumbs items={crumbs} />} />;
+  if (!p) return err ? <section class="page pl"><Crumbs items={crumbs} /><LoadError what="the plan" err={err} onRetry={retry} /></section> : <section class="page pl"><Crumbs items={crumbs} /><Loading page={false} label="Reading the plan" /></section>;
   const done = p.tasks.filter((t) => t.status === "done").length;
   return (
     <section class="page pl pl-plan" aria-label={`Plan ${repo}/${plan}`}>
@@ -175,7 +175,7 @@ function FilePage({ at }: { at: Required<At> }) {
   const { v: p } = useLoad<Plan>(at.repo + "/" + at.plan, () => loadPlan(at.repo, at.plan));
   const t = p?.tasks.find((x) => fileOf(x) === at.file);
   const crumbs = [{ label: "Plans", href: PLANS_HREF }, { label: `${at.repo}/${at.plan}`, href: planHref(at.repo, at.plan) }, { label: at.file }];
-  if (!f) return err ? <section class="page pl"><Crumbs items={crumbs} /><LoadError what="the file" err={err} onRetry={retry} /></section> : <FileSk crumbs={<Crumbs items={crumbs} />} />;
+  if (!f) return err ? <section class="page pl"><Crumbs items={crumbs} /><LoadError what="the file" err={err} onRetry={retry} /></section> : <section class="page pl"><Crumbs items={crumbs} /><Loading page={false} label="Reading the file" /></section>;
   const parts = fileParts(f);
   return (
     <section class="page pl pl-file-page" aria-label={at.file}>

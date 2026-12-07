@@ -14,7 +14,7 @@ import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/select.css";
 import { useEffect, useState } from "preact/hooks";
 import { G } from "../components/glyphs";
-import { Rows } from "../components/skeleton";
+import { Loading } from "../components/loading";
 import { getJSON } from "../lib/client";
 import { PROJECT } from "../lib/projects";
 import { blocked, bytes, clean, CLEAN, cleanAsk, freed, loadStorage, loadWorktrees, mergedOf, missing, olderServer, removeMerged, removeWorktree, setAutoRemove, sortRepos, type StorageFreed, type StoragePart, type StorageReport, type StorageRepo, type StorageWorktree, type StorageWorktrees } from "../lib/storage";
@@ -166,7 +166,7 @@ export default function Storage({ onMsg }: { onMsg: (m: string) => void }) {
     <>
       <div id="set-storage">
         {err && <Notice variant="danger">Could not read the storage: {err}</Notice>}
-        {!r && !err && <Rows n={6} label="Measuring the storage" />}
+        {!r && !err && <Loading page={false} label="Measuring the storage" />}
         {r && (
           <>
             <div class="sto-total">
@@ -183,7 +183,7 @@ export default function Storage({ onMsg }: { onMsg: (m: string) => void }) {
       <div id="set-worktrees">
         <SectionHeader as="h3" title="Worktrees" meta={wt ? bytes(repos.reduce((n, x) => n + x.worktrees.reduce((m, w) => m + w.bytes, 0), 0)) : undefined} />
         {wErr && <Notice variant="danger">Could not list the worktrees: {wErr}</Notice>}
-        {!wt && !wErr && <Rows n={4} label="Listing the worktrees" />}
+        {!wt && !wErr && <Loading page={false} label="Listing the worktrees" />}
         {wt && (
           <div class="card">
             <div class="kv">

@@ -1,0 +1,4 @@
+/* The loader: a 16px square in the working colour, blinking like a working session's mark. */
+.loading { display: grid; place-items: center; min-height: 96px; flex: 1; }
+.page > .loading { min-height: 40vh; }
+.ld-mark { width: 16px; height: 16px; border-radius: 2px; background: var(--t-ember); animation: mark-blink 1.2s steps(2) infinite; }

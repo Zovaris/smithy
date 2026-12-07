@@ -161,10 +161,9 @@ Dialog open/close and value changes use a spring with no bounce, ~180ms, opacity
 never `transition: all`. Spinner is the braille set at 80ms (CSS `content` frames, 1em, line-height 1). `prefers-reduced-motion` or
 `ui.reduce_motion`: no motion, a still spinner frame plus the word "working". Motion never delays input.
 
-Loading: a page that is still reading shows a skeleton of its own shape (list: cards of two lines;
-Board: four columns of cards; Settings: label over field) in the raised tier, only after 150ms so a
-fast load shows nothing; a 1.6s opacity shimmer runs only under `prefers-reduced-motion: no-preference`.
-It sits in the main column, so it arrives with the view transition. An error replaces it with text.
+Loading: every view that is still reading shows one loader: a 16px square in the working colour,
+centered, blinking like a working mark, only after 300ms so a fast load shows nothing (under reduced
+motion it stays still). It sits in the main column, so it arrives with the view transition. An error replaces it with text.
 
 Navigation reads wouter's hash location (`useHashLocation`; routes `#/new`, `#/s/<id>`, `#/<page>`).
 Only page-to-page navigation (Board → Bench, New session → Settings) runs inside
