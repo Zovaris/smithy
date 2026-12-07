@@ -24,31 +24,35 @@ function rove(e: KeyboardEvent, t: HeadTabs) {
   ((e.currentTarget as HTMLElement).children[to] as HTMLElement).focus();
 }
 
-// PageHead is a page's part of the sheet head (main.tsx names the page there, once): its tabs,
-// one quiet line about it, then its controls (the scope, the time range the numbers cover, and
-// Reload, an icon that spins while the daemon answers). It draws into the head's slot, so a page
-// has no title row of its own.
+// PageHead is a page's head: the sheet head names the page (main.tsx, once, in 22px) and this
+// draws one quiet line about it and its controls into the head's slot (the scope, the time range
+// the numbers cover, Reload, an icon that spins while the daemon answers, and at most one primary
+// action, always last). A page's tabs sit in the page itself, on a 32px row right under the head.
 export function PageHead({ sub, range, onReload, tabs, children }: {
   title?: string; sub?: ComponentChildren; range?: string; onReload?: () => Promise<unknown>; tabs?: HeadTabs; children?: ComponentChildren;
 }) {
   const [busy, setBusy] = useState(false);
   const reload = onReload && (() => (setBusy(true), onReload().catch(fails("Could not reload")).finally(() => setBusy(false))));
   const slot = document.getElementById("head-slot");
-  return slot && createPortal(
+  return (
     <>
       {tabs && (
         <div class="ph-tabs" role="tablist" aria-label={tabs.label} onKeyDown={(e) => rove(e, tabs)}>
           {tabs.items.map((t) => <button type="button" role="tab" aria-selected={t.value === tabs.value} tabIndex={t.value === tabs.value ? 0 : -1} onClick={() => tabs.onChange(t.value)}>{t.label}</button>)}
         </div>
       )}
-      {sub && <p class="ph-sub">{sub}</p>}
-      <span class="sp" data-tauri-drag-region />
-      <div class="ph-r">
-        {children}
-        {range && <span class="ph-range">{range}</span>}
-        {reload && <IconButton className={"ph-reload" + (busy ? " busy" : "")} label={busy ? "Reloading" : "Reload"} title="Reload" aria-busy={busy} onClick={reload} icon={<G n="refresh" />} />}
-      </div>
-    </>, slot);
+      {slot && createPortal(
+        <>
+          {sub && <p class="ph-sub">{sub}</p>}
+          <span class="sp" data-tauri-drag-region />
+          <div class="ph-r">
+            {range && <span class="ph-range">{range}</span>}
+            {reload && <IconButton className={"ph-reload" + (busy ? " busy" : "")} label={busy ? "Reloading" : "Reload"} title="Reload" aria-busy={busy} onClick={reload} icon={<G n="refresh" />} />}
+            {children}
+          </div>
+        </>, slot)}
+    </>
+  );
 }
 
 
