@@ -61,6 +61,7 @@ function Tools({ tools, detail }: { tools: Tool[]; detail: Detail }) {
             <span class="k">{t.name}</span>
             <span class="a">{argLine(t)}</span>
             {t.is_error && <span class="st fail">failed</span>}
+            {t.took && <span>{t.took}</span>}
           </summary>
           {t.output ? <pre>{t.output}</pre> : <pre class="t3">no output</pre>}
         </details>
