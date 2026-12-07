@@ -58,6 +58,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### New
 
+- Auto-archive: set `sessions.auto_archive` (Settings > Agent, or `smithy config set sessions.auto_archive 30d`) to off, 10d, 15d, 30d or any number of days, and sessions idle longer than that archive on their own. A running session or one waiting on your decision never does; archived sessions stay searchable and restorable, and a restore counts as activity.
 - Settings > Storage (web and desktop), `/storage` in the TUI and `smithy storage` show what smithy keeps on disk: sessions (active and archived), plans, smithy.db, memory, logs, caches and downloaded binaries. Delete archived sessions older than N days, vacuum the database, clear logs and caches, and list each project's worktrees with size, branch and PR state: delete one, or every merged one at once. Each delete asks once and says how much space it freed; a worktree with uncommitted changes asks twice. `git.worktree_auto_remove` deletes merged clean worktrees on their own.
 - Safari: the activity heatmap on Usage no longer sets off a ResizeObserver loop error when the window is narrow.
 ### Fixed
@@ -69,6 +70,7 @@ update`); the release is then titled `vX.Y.Z: <topic>`.
 
 ### Details
 
+- Auto-archive (TK-178): `sessions.auto_archive` (`off` default, `Nd`, or bare `N`; saved as `Nd`; `config.ArchiveDays`) is read by `Server.SweepArchive`, run at daemon start and every 15 minutes (`RunArchiveSweep`, not in demo). It appends `session_archive` for every non-archived session with no `working` or `needs_you` status and no live runner whose last activity is older than the cutoff. Unarchiving sets `Updated` to now (live and on replay) so a restore is not archived again at once. The `sessions.` prefix groups under Agent.
 - CI: the web check runs the control size walk as six parallel jobs (chromium and webkit at 1440, 1024 and 390 wide) with cached Playwright browsers, so the web gate drops from about 5 minutes to under 2.
 - Fork (TK-183): `POST /v1/sessions/{id}/fork {"at"}` (`at` is the `session_message` event's seq, 0 the last) copies the parent's `session_message`, `session_text`, `session_tool`, `session_notice` and `session_shell` events up to `at` into a new session (`store.SessionEvents`), sets `fork_of`/`fork_at` (not `parent`, so the bus family is unchanged), keeps the parent's done compaction when it ends at or before the cut, and adds a `session_notice` saying how the agent gets the conversation. No runner starts until the first message, which replays the copied history like any resumed session; nothing is written to the parent. `transcriptCap` is the one source of a CLI turn's transcript cap. Web: items carry their message seq, `MsgBar` gets a lazy `features/chat/fork.ts`; TUI: `forkPoint`s per session from each `session_message` seq, `overlayFork` for `/fork pick`.
 
