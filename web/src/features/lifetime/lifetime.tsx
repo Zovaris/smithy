@@ -1,3 +1,4 @@
+import "../../components/plain.css";
 // Lifetime: what you have done with smithy, from the events log. Loaded as its own chunk when the
 // Agents page shows it, so the first load stays the same size.
 import { ActivityHeatmap } from "@zovaris/sephiro/activity-heatmap";

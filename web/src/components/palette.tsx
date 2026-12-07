@@ -1,3 +1,4 @@
+import "./plain.css";
 import { CommandPalette, type CommandItem } from "@zovaris/sephiro/command-palette";
 import "@zovaris/sephiro/css/command-palette.css";
 import { ACTIONS } from "../lib/commands";
