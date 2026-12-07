@@ -21,7 +21,7 @@
 .fg-part > .lg-h { margin-bottom: 0; }
 .fg-st { display: inline-flex; align-items: center; gap: 6px; }
 .fg .sph-table { border: 0; border-radius: 0; background: none; }
-.fg .sph-table th { height: var(--control-h); padding-block: 0; background: none; font-size: 12px; font-weight: 500; color: var(--t-text-2); text-transform: none; letter-spacing: 0; border-bottom: 1px solid var(--t-line); }
+.fg .sph-table th { height: var(--control-h); padding-block: 0; background: none; font-size: 12px; font-weight: 500; color: var(--t-text-2); border-bottom: 1px solid var(--t-line); }
 .fg .sph-table th::first-letter { text-transform: uppercase; }
 .fg .sph-table td { height: var(--control-h); padding-block: 0; border-bottom: 1px solid var(--t-line); }
 .fg .sph-table :is(th, td):first-child { padding-left: 0; }
