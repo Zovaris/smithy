@@ -20,6 +20,7 @@ import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/table.css";
 import { createPortal, lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
+import { SlideNav } from "../components/slidenav";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import { getJSON, postJSON } from "../lib/client";
 import { loadSetup as refresh } from "../lib/live";
@@ -259,14 +260,14 @@ export default function Setup() {
     <>
       <a class="set-back" href={back()} onClick={(x) => (x.preventDefault(), goBack())}><I n="chev" sm />Back</a>
       {filter("set-side-filter")}
-      <nav class="set-nav" aria-label="Settings sections">
+      <SlideNav class="set-nav" label="Settings sections">
         {nav.map((x, i) => (
           <>
             {x.group && x.group !== nav[i - 1]?.group && <h5>{x.group}</h5>}
             <a href={"#/settings/" + x.id} aria-current={!q.trim() && x.id === sec ? "page" : undefined} onClick={(ev) => (ev.preventDefault(), pick(x.id))}>{x.label}</a>
           </>
         ))}
-      </nav>
+      </SlideNav>
       <p class="t3 small mono set-ver">{versionLine(version)}</p>
     </>
   );

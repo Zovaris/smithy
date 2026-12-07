@@ -178,8 +178,15 @@ button.sess:disabled { opacity: .5; cursor: default; }
 .sess .s span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav { margin-top: 2px; flex: none; display: flex; flex-direction: column; gap: 2px; }
 .nav a { display: flex; align-items: center; gap: 10px; height: var(--control-h); padding: 0 10px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
-.nav a:hover { background: var(--t-raised); color: var(--t-text); }
-.nav a[aria-current="page"] { background: color-mix(in srgb, var(--t-ember) 9%, transparent); color: var(--t-text); box-shadow: inset 2px 0 var(--t-ember); }
+.nav a:hover { background: color-mix(in srgb, var(--t-text) 4%, transparent); color: var(--t-text); }
+.nav a[aria-current="page"] { background: none; color: var(--t-text); }
+/* One neutral pill under the current link (SlideNav) slides between links; rows are not selectable. */
+.slide { position: relative; }
+.slide > a { position: relative; z-index: 1; user-select: none; -webkit-user-select: none; }
+.glide { position: absolute; top: 0; left: 0; width: var(--gw, 0); height: var(--gh, 0); transform: translate(var(--gx, 0), var(--gy, 0)); border-radius: var(--radius); background: color-mix(in srgb, var(--t-text) 8%, transparent); opacity: 0; pointer-events: none; }
+.slide[data-glide] > .glide { opacity: 1; }
+.slide[data-moved] > .glide { transition: transform .2s cubic-bezier(.23, 1, .32, 1), height .2s cubic-bezier(.23, 1, .32, 1), width .2s cubic-bezier(.23, 1, .32, 1); }
+@media (prefers-reduced-motion: reduce) { .slide[data-moved] > .glide { transition: none; } }
 .gear[aria-current="page"] { background: var(--t-raised); color: var(--t-text); }
 .nav .n { margin-left: auto; font: 500 11px var(--sph-font-mono); color: var(--t-wait); }
 

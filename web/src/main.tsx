@@ -16,6 +16,7 @@ import { get, getJSON, status } from "./lib/client";
 import { parse, totals, withComments, type Comment } from "./lib/diff";
 import { Flame, I } from "./components/icons";
 import { NavLink } from "./components/navlink";
+import { SlideNav } from "./components/slidenav";
 import { sendMessage, start, stopSession, useLive } from "./lib/live";
 import type { Report } from "./lib/context";
 import { follow, go, GROUPS, NAV, PAGES, type Page, useView, type View } from "./lib/router";
@@ -112,12 +113,12 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
   const gear = <IconButton size="sm" className="gear" label="Settings" title="Settings (⌘K for every command)" aria-current={v.name === "setup" ? "page" : undefined}
     onClick={() => go({ name: "setup" })} icon={<I n="gear" />} />;
   const pages = (
-    <nav class="nav" aria-label="Pages">
+    <SlideNav class="nav" label="Pages">
       {!sheet && compact && <span class="mark-top"><Flame /></span>}
       {GROUPS[0].items.map((i) => <NavLink i={i} v={v} pending={pending} />)}
       <Suspense fallback={<span class="more-btn" />}><MoreMenu v={v} onPalette={onPalette} /></Suspense>
       {compact && !sheet && <span class="sp" />}{compact && !sheet && gear}
-    </nav>
+    </SlideNav>
   );
   const list = (
     <div class="side-list">
