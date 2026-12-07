@@ -18,6 +18,7 @@ import { Skeleton } from "../components/skeleton";
 import { PageHead } from "../components/pagehead";
 import { LogTable } from "../components/logtable";
 import "./stats.css";
+import { openExternal, safeHref } from "../lib/href";
 
 const EVERY = 5000;
 
@@ -96,7 +97,7 @@ function ViewTable({ view, onOpen }: { view: StatsView; onOpen: (r: StatsRow) =>
         const s = String(r["c" + i] ?? "");
         const cls = (i === 0 || status(c)) ? toneClass(r.row.tone) : "";
         if (i === 0 && r.row.detail?.length) return <Button variant="quiet" size="sm" className={"fg-open " + cls} onClick={() => onOpen(r.row)}>{s}</Button>;
-        if (r.row.url && /^#\d+$/.test(s)) return <a href={r.row.url} target="_blank" rel="noreferrer">{s}</a>;
+        if (r.row.url && /^#\d+$/.test(s)) return <a href={safeHref(r.row.url)} target="_blank" rel="noreferrer">{s}</a>;
         return <span class={cls}>{s === "-" ? "" : s}</span>;
       },
     };
@@ -134,7 +135,7 @@ function Detail({ row, onClose }: { row: StatsRow; onClose: () => void }) {
   const title = row.cells.slice(0, 2).filter(Boolean).join(" · ");
   return (
     <Dialog open onClose={onClose} title={title} escHint
-      footer={<span class="btns">{row.url && <Button onClick={() => window.open(row.url, "_blank", "noreferrer")}>Open link</Button>}<Button onClick={onClose}>Close</Button></span>}>
+      footer={<span class="btns">{row.url && <Button onClick={() => openExternal(row.url)}>Open link</Button>}<Button onClick={onClose}>Close</Button></span>}>
       <dl class="fg-detail">
         {(row.detail ?? []).map(([k, v], i) => (
           <div key={i}><dt>{String(k)}</dt><dd>{String(v)}</dd></div>
