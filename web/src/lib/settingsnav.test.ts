@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { configGroups, controlFor, groupOf, plainHelp, testLine, matchesRow, sectionOf, sections, titleOf } from "./settingsnav";
+import { appearanceParts, configGroups, controlFor, groupOf, plainHelp, testLine, matchesRow, sectionOf, sections, titleOf } from "./settingsnav";
 import type { SettingRow } from "./parity";
 
 describe("settings labels and filter", () => {
@@ -42,7 +42,17 @@ describe("settings sections", () => {
   it("lists the sections under their headings, the daemon's groups in its order", () => {
     const nav = sections(configGroups([row("warden.max", { group: "Workflow" }), row("guard.enabled", { group: "Advanced" }), row("x.y", { group: "Labs" })]));
     expect(nav.map((s) => s.id)).toEqual(["servers", "agents", "kit", "harnesses", "keys", "models", "appearance", "workflow", "serve", "notify", "devices", "advanced", "labs", "storage", "doctor"]);
-    expect([...new Set(nav.map((s) => s.group))]).toEqual(["This device", "Agents & models", "Interface", "Automation", "Connections", "System"]);
+    expect([...new Set(nav.map((s) => s.group))]).toEqual(["This device", "Agents and models", "Interface", "Automation", "Connections", "System"]);
+  });
+});
+
+describe("appearance parts", () => {
+  it("puts each key under its label, in the label's order, and a new key under More", () => {
+    const parts = appearanceParts([row("ui.reduce_motion"), row("ui.new_thing"), row("ui.agent_tabs"), row("ui.splash")]);
+    expect(parts.map((p) => [p.label, p.rows.map((r) => r.key)])).toEqual([["Window", ["ui.agent_tabs"]], ["Motion", ["ui.reduce_motion", "ui.splash"]], ["More", ["ui.new_thing"]]]);
+  });
+  it("leaves a part empty when the daemon sent none of its keys", () => {
+    expect(appearanceParts([]).every((p) => !p.rows.length)).toBe(true);
   });
 });
 
