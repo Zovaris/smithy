@@ -50,6 +50,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Changelog fragments (a pull request never edits Unreleased directly)
+        env:
+          CHANGES_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [ -z "$CHANGES_BASE" ] || git fetch -q --depth=1 origin "$CHANGES_BASE"
+          go run ./tools/changes check
       - name: Locate Go caches
         id: go-cache
         run: |
