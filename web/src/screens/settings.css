@@ -80,7 +80,7 @@
 .set-ver { padding: 8px 10px 0; border-top: 1px solid var(--t-line); }
 @media (min-width: 1024px) { .set-page .set-filter, .set-about, .set-jump { display: none; } }
 @media (max-width: 1023px) { .set-jump .sph-select { width: 100%; } }
-@media (min-width: 1024px) { .set-page > header { display: none; } .set-body > .sph-section-header h3 { font-size: 22px; font-weight: 600; } }
+@media (min-width: 1024px) { .set-page > header { display: none; } .set-body > .sph-section-header h3 { font-size: 22px; font-weight: 600; color: var(--t-text); } }
 /* Setting rows: a dot marks a changed value; reset is an icon in a fixed slot right of the control,
    shown on hover or focus so nothing shifts. Descriptions are muted, two lines at most. */
 .sph-settings__label .mod { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--sph-accent); vertical-align: middle; }
@@ -105,3 +105,8 @@
 .doc-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .doc-fix { font-size: 12px; color: var(--t-text-3); white-space: pre-wrap; }
 .doc-ok summary { cursor: pointer; padding: 8px 0; font-size: 13px; color: var(--t-text-2); border-top: 1px solid var(--t-line); }
+/* Flat sections: no frame around a group of settings; rows keep their hairlines. Only the agent
+   list, an interactive list, keeps its surface. */
+.set-body .card:not(:has(> .row2)) { border: 0; background: none; border-radius: 0; }
+.set-body .card:not(:has(> .row2)) > :first-child { border-top: 0; }
+.set-body .card:not(:has(> .row2)) > .kv, .set-body .card:not(:has(> .row2)) > .role { padding-left: 0; padding-right: 0; }

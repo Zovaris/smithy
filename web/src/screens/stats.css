@@ -22,3 +22,5 @@
 .fg .sph-table td:nth-child(2) { white-space: normal; min-width: 16ch; }
 .fg-kv .sph-table thead { display: none; }
 .fg-kv .sph-table td:first-child { width: 30%; color: var(--t-text-2); }
+/* Flat sections: each view part is a title over its rows on the page, no frame. */
+.fg .card { border: 0; background: none; border-radius: 0; }
