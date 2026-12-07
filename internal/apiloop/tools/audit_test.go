@@ -60,6 +60,7 @@ func TestReadRefusesDevicesFast(t *testing.T) {
 }
 
 func TestShellTimeoutKillsBackgroundChildren(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("needs sh")
 	}
