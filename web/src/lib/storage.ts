@@ -13,6 +13,10 @@ export const removeWorktree = (repo: string, path: string, force = false) => pos
 export const removeMerged = (repo: string) => postJSON<StorageFreed>("/v1/storage/worktrees/remove", { repo, merged: true });
 export const setAutoRemove = (on: boolean) => send("PUT", "/v1/settings/git.worktree_auto_remove", { value: on ? "true" : "false" });
 
+// missing is a bare 404 (the client's "HTTP 404", no daemon message): the route is not on this server,
+// an older smithy than this app.
+export const missing = (e: unknown): boolean => (e as Error | null)?.message === "HTTP 404";
+
 // bytes renders a size the way internal/text.Bytes does: "512B", "1.5KB", "2.0MB", "3.1GB".
 export function bytes(b: number): string {
   if (b >= 1 << 30) return (b / (1 << 30)).toFixed(1) + "GB";
@@ -57,3 +61,7 @@ export function sortRepos(rs: StorageRepo[], current: string): StorageRepo[] {
   const size = (r: StorageRepo) => r.worktrees.reduce((n, w) => n + w.bytes, 0);
   return [...rs].sort((a, b) => at(a) - at(b) || size(b) - size(a) || a.name.localeCompare(b.name));
 }
+
+// olderServer is the calm line for a server that has no /v1/storage: its smithy is older than this app.
+export const olderServer = (version: string) =>
+  `This server's smithy${version && version !== "dev" ? ` (${version.replace(/^(?=\d)/, "v")})` : ""} is older than this app and doesn't report storage. Update it to see this page.`;

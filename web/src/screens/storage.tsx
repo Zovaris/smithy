@@ -15,8 +15,9 @@ import "@zovaris/sephiro/css/select.css";
 import { useEffect, useState } from "preact/hooks";
 import { G } from "../components/glyphs";
 import { Rows } from "../components/skeleton";
+import { getJSON } from "../lib/client";
 import { PROJECT } from "../lib/projects";
-import { blocked, bytes, clean, CLEAN, cleanAsk, freed, loadStorage, loadWorktrees, mergedOf, removeMerged, removeWorktree, setAutoRemove, sortRepos, type StorageFreed, type StoragePart, type StorageReport, type StorageRepo, type StorageWorktree, type StorageWorktrees } from "../lib/storage";
+import { blocked, bytes, clean, CLEAN, cleanAsk, freed, loadStorage, loadWorktrees, mergedOf, missing, olderServer, removeMerged, removeWorktree, setAutoRemove, sortRepos, type StorageFreed, type StoragePart, type StorageReport, type StorageRepo, type StorageWorktree, type StorageWorktrees } from "../lib/storage";
 import "./storage.css";
 
 const msg = (e: unknown) => String((e as Error)?.message ?? e);
@@ -51,8 +52,12 @@ export default function Storage({ onMsg }: { onMsg: (m: string) => void }) {
   const [wErr, setWErr] = useState("");
   const [ask, setAsk] = useState("");
   const [busy, setBusy] = useState("");
-  const loadR = () => void loadStorage(days).then((x) => (setR(x), setErr("")), (e) => setErr(msg(e)));
-  const loadW = () => void loadWorktrees().then((x) => (setWt(x), setWErr("")), (e) => setWErr(msg(e)));
+  const [old, setOld] = useState(false);
+  const [version, setVersion] = useState("");
+  const fail = (set: (m: string) => void) => (e: unknown) => (missing(e) ? setOld(true) : set(msg(e)));
+  const loadR = () => void loadStorage(days).then((x) => (setR(x), setErr(""), setOld(false)), fail(setErr));
+  const loadW = () => void loadWorktrees().then((x) => (setWt(x), setWErr("")), fail(setWErr));
+  useEffect(() => void getJSON<{ version?: string }>("/v1/state").then((x) => setVersion(x?.version ?? ""), () => {}), []);
   useEffect(loadR, [days]);
   useEffect(loadW, []);
   const run = async (key: string, fn: () => Promise<StorageFreed>, what: string, after?: (e: unknown) => boolean) => {
@@ -153,6 +158,7 @@ export default function Storage({ onMsg }: { onMsg: (m: string) => void }) {
     await setAutoRemove(on).then(() => onMsg(on ? "Merged clean worktrees now go on their own" : "Worktrees stay until you delete them"), (e) => (onMsg("error: " + msg(e)), loadW()));
   };
 
+  if (old) return <p class="hint sto-old" id="set-storage" role="status">{olderServer(version)}</p>;
   const parts = r?.parts ?? [];
   const cur = current();
   const repos = sortRepos(wt?.repos ?? [], cur);

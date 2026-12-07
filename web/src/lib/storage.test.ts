@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocked, bytes, cleanAsk, freed, mergedOf, sortRepos, type StoragePart, type StorageRepo, type StorageWorktree } from "./storage";
+import { blocked, bytes, missing, olderServer, cleanAsk, freed, mergedOf, sortRepos, type StoragePart, type StorageRepo, type StorageWorktree } from "./storage";
 
 const wt = (path: string, o: Partial<StorageWorktree> = {}): StorageWorktree => ({ path, branch: path, kind: "smithy", bytes: 1000, ...o });
 const repo = (r: string, ws: StorageWorktree[]): StorageRepo => ({ repo: r, name: r.split("/").pop()!, worktrees: ws });
@@ -29,5 +29,21 @@ describe("storage", () => {
     const rs = [repo("/w/small", [wt("x")]), repo("/w/big", [wt("y", { bytes: 9e9 })]), repo("/w/cur", [])];
     expect(sortRepos(rs, "/w/cur/sub").map((r) => r.name)).toEqual(["cur", "big", "small"]);
     expect(sortRepos(rs, "").map((r) => r.name)).toEqual(["big", "small", "cur"]);
+  });
+});
+
+describe("older server", () => {
+  it("says the server is older, with its version when known", () => {
+    expect(olderServer("0.30.0-rc.1")).toBe("This server's smithy (v0.30.0-rc.1) is older than this app and doesn't report storage. Update it to see this page.");
+    expect(olderServer("")).toBe("This server's smithy is older than this app and doesn't report storage. Update it to see this page.");
+  });
+});
+
+describe("missing route", () => {
+  it("is a bare 404 only", () => {
+    expect(missing(new Error("HTTP 404"))).toBe(true);
+    expect(missing(new Error("HTTP 500"))).toBe(false);
+    expect(missing(new Error("worktree not found"))).toBe(false);
+    expect(missing(null)).toBe(false);
   });
 });
