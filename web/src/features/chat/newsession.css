@@ -27,12 +27,12 @@
 .ns-chip .t3 { font: 12px var(--sph-font-mono); }
 @media (max-width: 719px) { .ns-home::before { flex: none; } .ns-host { display: none; } }
 /* Sending: the panel travels to the session composer's place at the foot (one shared name for
-   the two, only while sending), the painting leaves upward and the rest cross-fades as any page. */
+   the two, only while sending), the painting fades and the rest fades in as any page. */
 [data-vt] :is(.ns-panel, .pane .composer) { view-transition-name: composer; }
 [data-vt] .ns-bg { view-transition-name: art; }
-::view-transition-group(composer) { animation-duration: .26s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-group(composer) { animation-duration: var(--sph-motion-slow); animation-timing-function: var(--sph-ease-drawer); }
 /* Neither face is stretched while the box changes size: each keeps its own scale, cut at the box. */
 ::view-transition-old(composer), ::view-transition-new(composer) { height: 100%; object-fit: none; object-position: left top; overflow: clip; }
-::view-transition-old(art) { animation: .2s ease-out both art-out; }
+::view-transition-old(art) { animation: var(--sph-motion-normal) var(--sph-ease-exit) both art-out; }
 ::view-transition { pointer-events: none; }
-@keyframes art-out { to { opacity: 0; transform: translateY(-48px); } }
+@keyframes art-out { to { opacity: 0; } }
