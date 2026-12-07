@@ -36,7 +36,7 @@ const STARTERS: Record<string, string> = {
 };
 const DIR = "smithy.dir";
 const FolderPicker = lazy(() => import("../../components/folderpicker"));
-const ModelSelect = lazy(() => import("./modelselect").then((m) => ({ default: m.ModelSelect })));
+const ModelMenu = lazy(() => import("./modelmenu").then((m) => ({ default: m.ModelMenu })));
 
 function remembered(): string {
   try {
@@ -61,6 +61,7 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
   const [pick, setPick] = useState("");
   const [model, setModel] = useState("");
   const [effort, setEffort] = useState("");
+  const [mopen, setMopen] = useState(false);
   const [draft, setDraft] = useState<string | undefined>();
   const ready = setup?.agents.filter((a) => a.ready) ?? [];
   const missing = (setup?.agents.length ?? 0) - ready.length;
@@ -161,14 +162,11 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
               items={[...ready.map((r) => ({ value: r.name, label: agentName(r.name) + (r.kind === "api" ? " · API" : ""), icon: r.name === pick ? <G n="check" /> : undefined })), ...(missing > 0 ? [{ separator: true }, { value: "*agents", label: missing + " not set up…" }] : [])]}
               onSelect={(v) => { if (v === "*agents") return go({ name: "setup" }); const r = ready.find((x) => x.name === v); if (r) choose(r); }} />
             {cur && (
-              <Popover ariaLabel="Model" className="ns-model" asChild trigger={<Button variant="quiet" size="sm" className="ns-pick">{model || "Default model"}<G n="down" /></Button>}>
-                <Suspense fallback={null}><ModelSelect agent={cur} value={model} onChange={setModel} label="Model" /></Suspense>
+              <Popover ariaLabel="Model and effort" className="ns-model" asChild open={mopen} onOpenChange={setMopen}
+                trigger={<Button variant="quiet" size="sm" className="ns-pick">{model || "Default model"}{effs.length ? <span class="t3">{effort || "default"}</span> : null}<G n="down" /></Button>}>
+                <Suspense fallback={null}><ModelMenu agent={cur.name} kind={cur.kind} model={model} efforts={effs} effort={effort} onModel={(m) => (setModel(m), setMopen(false))} onEffort={setEffort} /></Suspense>
               </Popover>
             )}
-            {cur && (effs.length ? (
-              <Menu label="Effort" asChild trigger={<Button variant="quiet" size="sm" className="ns-pick">{(effort || "default") + " effort"}<G n="down" /></Button>}
-                items={effs.map((e) => ({ value: e || "*", label: e || "default", icon: e === effort ? <G n="check" /> : undefined }))} onSelect={(v) => setEffort(v === "*" ? "" : v)} />
-            ) : <span class="ns-hint" title={agentName(cur.name) + " keeps its own effort"}>own effort</span>)}
             <span class="sp" />
             <Spend />
           </div>

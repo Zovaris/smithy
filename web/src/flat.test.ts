@@ -29,7 +29,7 @@ describe("flat design", () => {
   it("sizes the shell's own controls with the token, never a second height", () => {
     for (const sel of [".pill", ".newbtn"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("height: var(--control-h)")]);
     expect(app).not.toMatch(/--sph-control-density: \.[0-9]/);
-    expect(px(rule(".opts input#model, .msel input"), "height")).toBe(32);
+    expect(px(rule(".msel input"), "height")).toBe(32);
   });
   it("insets the composer's text and its footer controls by the same padding on every side", () => {
     expect(rule(".composer")).toContain("padding: 8px;");

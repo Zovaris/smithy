@@ -235,8 +235,6 @@ button.row2 { width: 100%; text-align: left; }
 .ns > header .host { margin-left: auto; }
 .spend.over { color: var(--t-fail); }
 .hello .sph-section-header { margin-bottom: 8px; }
-.card.agents .sph-radio-group { padding: 10px 12px; }
-.card.agents .sph-radio-group__content { display: flex; gap: 8px; align-items: baseline; }
 .app .sph-badge { gap: 6px; }
 .small { font-size: 12px; }
 .cmdline { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 8px; }
@@ -247,13 +245,8 @@ button.row2 { width: 100%; text-align: left; }
 .row1 .path, .row1 .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .row1 .path { font-size: 12px; }
 .row1 .sph-icon { color: var(--t-text-3); }
-a.row1:hover, button.row1:hover, .pick .row1:hover { background: var(--t-raised); }
-.pick .row1 { cursor: pointer; }
-.pick .row1.on { background: var(--t-raised); }
-.opts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.opts input#model, .msel input { height: 32px; border: 1px solid var(--t-line-strong); border-radius: var(--radius); background: var(--t-card); padding: 0 10px; font: 13px var(--sph-font-mono); min-width: 0; }
-.seg-none { display: inline-flex; align-items: center; height: 32px; }
-@media (min-width: 720px) { .opts { grid-template-columns: minmax(0, 1fr) auto; } }
+a.row1:hover, button.row1:hover { background: var(--t-raised); }
+.msel input { height: 32px; border: 1px solid var(--t-line-strong); border-radius: var(--radius); background: var(--t-card); padding: 0 10px; font: inherit; font-size: 13px; min-width: 0; }
 /* agents page */
 .cols2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 @media (min-width: 720px) { .cols2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

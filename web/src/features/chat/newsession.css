@@ -8,7 +8,7 @@
 .ns-hint { display: inline-flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 8px; font-size: 13px; color: var(--t-text-3); }
 .ns-hint svg.i { width: 14px; height: 14px; }
 .ns-opts .spend { white-space: nowrap; background: none; font-size: 12px; color: var(--t-text-3); }
-.ns-model { min-width: min(360px, 90vw); padding: 8px; }
+.ns-model .sph-popover__content { width: min(360px, 90vw); padding: 8px; }
 .ns-model .msel input { font-family: inherit; }
 .ns-recent-wait { height: 242px; }
 /* Recent and Start from a skill: rows on the page under their titles, no frame. */

@@ -309,9 +309,14 @@ function App() {
           }}
           pills={
             <>
-              <Button variant="quiet" size="sm" className="pill" aria-haspopup="dialog" title="Model and effort (/model, /effort)" onClick={() => setPick(true)}>
-                <I n="term" />{agentName(s.agent)}<span class="hide-s t3">{(sessionModel(s.agent, s.model) || "default") + (s.effort ? " · " + s.effort : "")}</span>
-              </Button>
+              {(() => {
+                const chip = (
+                  <Button variant="quiet" size="sm" className="pill" aria-haspopup="dialog" title="Model and effort (/model, /effort)" onClick={() => setPick(!pick)}>
+                    <I n="term" />{agentName(s.agent)}<span class="hide-s t3">{(sessionModel(s.agent, s.model) || "default") + (s.effort ? " · " + s.effort : "")}</span>
+                  </Button>
+                );
+                return <Suspense fallback={chip}><SessionPick key={s.id} s={s} open={pick} onOpen={setPick} onTop={() => setShim((n) => n + 1)} trigger={chip} /></Suspense>;
+              })()}
               {s.goal && <span class="pill" title={s.goal}>goal {s.goal_state || "on"}</span>}
             </>
           }
@@ -362,11 +367,6 @@ function App() {
           <div class="scrim" onClick={() => setSheet("")} />
           <aside class="rail sheet" aria-label="Changes and decisions"><div class="grab" />{railBody}</aside>
         </>
-      )}
-      {pick && s && (
-        <Suspense fallback={null}>
-          <SessionPick s={s} open={pick} onClose={() => setPick(false)} onTop={() => setShim((n) => n + 1)} />
-        </Suspense>
       )}
       {ctxOpen && s && (
         <Suspense fallback={null}>
