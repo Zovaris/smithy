@@ -38,7 +38,9 @@ function Lanes({ list, onMove, onOpen }: { list: TaskList; onMove: (t: TaskCard,
     if (e.key === "Enter") return (e.preventDefault(), onOpen(t));
     const step = e.shiftKey ? (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0) : 0;
     const to = step && next(t.status, step);
-    if (to) (e.preventDefault(), onMove(t, to));
+    if (!to) return;
+    e.preventDefault();
+    onMove(t, to);
   };
   const drop = (e: DragEvent, col: string) => {
     e.preventDefault();
