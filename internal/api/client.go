@@ -563,6 +563,14 @@ func (c *Client) ForkSession(ctx context.Context, id string, at int64) (Session,
 	return s, err
 }
 
+// CutSession is POST /v1/sessions/{id}/cut: a new session that continues from the session's
+// compact summary and the messages after it, linked both ways; the old session keeps its history.
+func (c *Client) CutSession(ctx context.Context, id string) (Session, error) {
+	var s Session
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/cut", map[string]any{}, &s)
+	return s, err
+}
+
 // Btw is POST /v1/sessions/{id}/btw waiting for the answer: a side question about the session,
 // after the side thread's earlier turns, that never enters its transcript or context.
 func (c *Client) Btw(ctx context.Context, id, question string, thread []BtwTurn) (BtwAnswer, error) {

@@ -348,6 +348,8 @@ function App() {
             aria-pressed={!collapsed} aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />
           <h1 data-tauri-drag-region>{title}</h1>
           {s && <St s={s.status} />}
+          {s?.cut_from && <a class="fork-of t3" href={"#/s/" + s.cut_from}>continued from {l.store.sessions[s.cut_from]?.title ?? s.cut_from}</a>}
+          {s?.cut_to && <a class="fork-of t3" href={"#/s/" + s.cut_to}>cut: continued in {l.store.sessions[s.cut_to]?.title ?? s.cut_to}</a>}
           {s?.fork_of && <a class="fork-of t3" href={"#/s/" + s.fork_of}>forked from {l.store.sessions[s.fork_of]?.title ?? s.fork_of}</a>}
           <span class="sp" />
           {!currentServer() && <Suspense fallback={null}><ServiceSwitches /></Suspense>}

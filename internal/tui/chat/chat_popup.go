@@ -40,6 +40,7 @@ var slashCommands = []slashCommand{
 	{"queue", "", "reorder, edit or remove this session’s queued messages"},
 	{"compact", "", "compact the open session's context"},
 	{"fork", "[pick]", "a new session with the open one's conversation up to its last message, or pick the message; the original stays as it was"},
+	{"cut", "", "continue in a new session from the compact summary (made first if there is none); the old session keeps its history and links to the new one"},
 	{"handoff", "[to <agent>] [path]", "a subagent writes the open session's handoff file (.smithy/handoffs/); to <agent> starts a session there from it"},
 	{"context", "", "current prompt use, context window and token breakdown"},
 	{"files", "[path:line]", "the open session's folder, read-only: tree, tabs, ctrl+p jump, ctrl+f search, marks and diffs"},

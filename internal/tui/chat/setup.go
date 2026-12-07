@@ -166,6 +166,9 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 	case sessionArchivedMsg:
 		m.sessionArchived(msg)
 		return m, nil, true
+	case sessionCutMsg:
+		m.cut(msg)
+		return m, nil, true
 	case sessionForkedMsg:
 		m.forked(msg)
 		return m, nil, true

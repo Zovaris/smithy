@@ -22,6 +22,13 @@ describe("fold", () => {
     expect([you.kind, you.seq, agent.kind, agent.seq]).toEqual(["you", seq - 3, "agent", seq - 1]);
     expect(s.sessions["s-f"]).toMatchObject({ fork_of: "s-1", fork_at: 4 });
   });
+  it("links a cut session to its successor both ways", () => {
+    const s = run(started(),
+      ev("session_started", { id: "s-c", agent: "claude", dir: "/r", title: "t", cut_from: "s-1" }, "s-c"),
+      ev("session_cut", { to: "s-c" }));
+    expect(s.sessions["s-1"].cut_to).toBe("s-c");
+    expect(s.sessions["s-c"].cut_from).toBe("s-1");
+  });
   it("shows a bus message where the receiver got it", () => {
     const s = run(started("s-a"), ev("session_message", { role: "user", by: "session:s-b", text: "Message from session s-b: done" }, "s-a"));
     expect(s.convo["s-a"]).toMatchObject([{ kind: "you", text: "Message from session s-b: done" }]);

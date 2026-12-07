@@ -176,6 +176,10 @@ type Session struct {
 	// event seq); the fork starts with the conversation up to it.
 	ForkOf string `json:"fork_of,omitempty"`
 	ForkAt int64  `json:"fork_at,omitempty"`
+	// CutFrom is the session a /cut continued into this one; CutTo the one this session was cut
+	// into. The history before the cut stays in the older session.
+	CutFrom string `json:"cut_from,omitempty"`
+	CutTo   string `json:"cut_to,omitempty"`
 	// Goal is pinned by a person (/goal); the daemon continues the session toward it.
 	Goal      string `json:"goal,omitempty"`
 	GoalState string `json:"goal_state,omitempty"`
