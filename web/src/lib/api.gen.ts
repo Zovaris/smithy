@@ -94,6 +94,14 @@ export type FileSearch = {
   notice?: string;
 };
 
+export type Handoff = {
+  session: string;
+  path: string;
+  agent?: string;
+  model?: string;
+  migrated?: string;
+};
+
 export type HarnessInventory = {
   harness: string;
   present: boolean;
