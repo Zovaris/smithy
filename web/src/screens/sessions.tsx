@@ -16,8 +16,8 @@ import { useLive } from "../lib/live";
 import { loadProjects, type ProjectList } from "../lib/projects";
 import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
 import { go, href } from "../lib/router";
-import { firstPage, nextPage, PAGE_SIZE, pageURL, prevPage, type Filter } from "../lib/sesslist";
-import { agentName, ago, place, sessions, STATUS_WORD, type Sess } from "../lib/store";
+import { firstPage, nextPage, ageShort, PAGE_SIZE, runWord, pageURL, prevPage, type Filter } from "../lib/sesslist";
+import { agentName, place, sessions, STATUS_WORD, type Sess } from "../lib/store";
 import { St } from "../components/ui";
 import { Work } from "../components/work";
 
@@ -60,7 +60,7 @@ export default function Sessions() {
         <Select ariaLabel="Agent" value={f.agent} onValueChange={(agent) => set({ agent })} options={[{ value: "", label: "Any agent" }, ...agents.map((a) => ({ value: a, label: agentName(a) }))]} />
         <Select ariaLabel="Project" value={f.project} onValueChange={(project) => (setScopeAll(!project), set({ project }))} options={[{ value: "", label: "All projects" }, ...[...new Set([current(), ...(pl?.known ?? pl?.projects ?? []).map((x) => x.dir)])].filter(Boolean).map((d) => ({ value: d, label: projectName(d) }))]} />
       </div>
-      <div class="card sess-list" aria-busy={!res} style={res ? undefined : `min-height:${Math.min(live.length, PAGE_SIZE) * 37}px`}>
+      <div class="card sess-list" aria-busy={!res} style={res || err ? undefined : `min-height:${Math.min(live.length, PAGE_SIZE) * 37}px`}>
         {!res && !err && <Rows n={Math.min(live.length || 6, 12)} label="Reading the sessions" />}
         {err && <p class="hint">Could not read the sessions: {err}</p>}
         {res && !rows.length && <p class="hint">{live.length ? "No session matches these filters." : <>No sessions yet. <a href="#/new">Start one</a>.</>}</p>}
@@ -69,8 +69,8 @@ export default function Sessions() {
             <St s={s.status} />
             <span class="title">{s.title}</span>
             <span class="sp" />
-            <span class="t3 small hide-xs">{place(s)} · {agentName(s.agent)}{s.model ? " · " + s.model : ""}</span>
-            <span class="mono t3 small">{ago(s.updated)}</span>
+            <span class="meta t3 small">{place(s)} · {agentName(s.agent)}{s.model ? " · " + s.model : ""}</span>
+            <span class="age t3 small">{ageShort(s.updated)}</span>
           </a>
         ))}
       </div>
@@ -88,7 +88,7 @@ export default function Sessions() {
           <SectionHeader as="h3" title="Background runs" />
           <div class="card">
             {l.auto.sessions.map((s) => (
-              <div class="row1"><span class="mono">{s.id}</span><span class="t3">{s.kind}</span><span class="sp" /><span class="mono t3 small">{s.at}</span></div>
+              <a class="row1" href={href({ name: "session", id: s.id })}><span class="title">{l.store.sessions[s.id]?.title || s.id}</span><span class="sp" /><span class="t3 small">{runWord(s.state)}</span><span class="age t3 small">{s.at}</span></a>
             ))}
           </div>
         </div>

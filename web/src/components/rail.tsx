@@ -9,7 +9,8 @@ import "@zovaris/sephiro/css/textarea.css";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
 import "@zovaris/sephiro/css/section-header.css";
 import { href } from "../lib/router";
-import { ago, type Dec, type Diff, type Sess } from "../lib/store";
+import { strays } from "../lib/strays";
+import { ago, kindOf, type Dec, type Diff, type Sess } from "../lib/store";
 import { label, St, split } from "./ui";
 import "../enter.css";
 import "./rail.css";
@@ -94,19 +95,21 @@ export function Changes({ diff, comments, onComment, onDrop }: { diff?: Diff; co
   );
 }
 
-export function Decisions({ list, sessions }: { list: Dec[]; sessions: Record<string, Sess> }) {
+export function Decisions({ list: all, cur, sessions }: { list: Dec[]; cur: string; sessions: Record<string, Sess> }) {
+  const other = strays(all);
+  const list = all.filter((d) => d.session === cur);
   const open = list.filter((d) => d.answer == null);
   const done = list.filter((d) => d.answer != null).slice(-3).reverse();
   return (
     <section aria-label="Decisions">
       <SectionHeader title="Decisions" meta={`${open.length} open`} />
       <div class="card">
-        {!list.length && <p class="hint">Nothing waits on you.</p>}
+        {!list.length && <p class="hint">Nothing waits on this session.</p>}
         {[...open, ...done].map((d) => {
           const q = split(d.question);
-          const s = sessions[d.session];
+          const sn = sessions[d.session];
           return (
-            <a class="row2" href={s ? href({ name: "session", id: s.id }) : "#/decisions"}>
+            <a class="row2" href={sn ? href({ name: "session", id: sn.id }) : "#/decisions"}>
               <div class="top2">
                 <St s={d.answer == null ? "needs_you" : "idle"} word={d.answer == null ? undefined : "answered"} />
                 <span class="sp" />
@@ -116,12 +119,28 @@ export function Decisions({ list, sessions }: { list: Dec[]; sessions: Record<st
                 {q.code ? <code>{q.code}</code> : q.title}
                 {d.answer != null && ": " + label(d.answer)}
               </span>
-              {s && <span class="t3 small">{s.title}</span>}
+              {sn && <span class="t3 small">{sn.title}</span>}
             </a>
           );
         })}
       </div>
+      {!!other.length && (
+        <>
+          <SectionHeader title="Other decisions" meta={`${other.length} open`} />
+          <div class="card">
+            {other.map((d) => {
+              const q = split(d.question);
+              return (
+                <a class="row2" href="#/decisions">
+                  <div class="top2"><St s="needs_you" /><span class="sp" /><span class="mono t3">{ago(d.asked)}</span></div>
+                  <span>{q.code ? <code>{q.code}</code> : q.title}</span>
+                  <span class="t3 small">{kindOf(d)} · not from this session</span>
+                </a>
+              );
+            })}
+          </div>
+        </>
+      )}
     </section>
   );
 }
-

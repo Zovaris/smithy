@@ -254,7 +254,6 @@ button.row2 { width: 100%; text-align: left; }
 a.row1:hover, button.row1:hover { background: var(--t-raised); }
 .msel input { height: 32px; border: 1px solid var(--t-line-strong); border-radius: var(--radius); background: var(--t-card); padding: 0 10px; font: inherit; font-size: 13px; min-width: 0; }
 .row1.miss code { color: var(--t-text-2); background: none; }
-@media (max-width: 480px) { .hide-xs { display: none; } }
 
 /* overview pages */
 .page { max-width: var(--w-content); margin: 0 auto; padding: 32px 16px 48px; display: flex; flex-direction: column; gap: 24px; }

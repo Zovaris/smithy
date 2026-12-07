@@ -24,6 +24,7 @@ import { loadSettings, setSetting } from "../lib/actions";
 import { type Device, desktopShell, localDaemonOn, joinServer, lastSeen, listDevices, listPeers, makeDefault, needsCode, type Pairing, pairDevice, type Peer, qrPath, removeServer, renameServer, revokeDevice, sortServers } from "../lib/servers";
 import { type ServerRow, statusLine } from "../components/servers";
 import { St } from "../components/ui";
+import { unreachable } from "../lib/loaderr";
 
 const msg = (e: unknown) => String((e as Error).message ?? e);
 type Say = (m: string) => void;
@@ -132,7 +133,7 @@ function Add({ onDone, say }: { onDone: () => void; say: Say }) {
         <Button size="sm" variant="primary" type="submit" loading={busy} labels={{ loading: "Adding" }} disabled={!join.trim() || code === ""}>Add server</Button>
       </form>
       {code !== null && <p class="hint srv-hint">That server needs a pairing code: run <code>smithy pair</code> on it, or paste the whole join string <code>smithy remote on</code> prints.</p>}
-      {err && <div class="srv-hint"><Notice variant="danger">{err}</Notice></div>}
+      {err && <div class="srv-hint"><Notice variant="danger">{unreachable(join, err) || err}{!!unreachable(join, err) && <details><summary>Details</summary><code>{err}</code></details>}</Notice></div>}
       {!!peers?.peers.length && (
         <div class="srv-peers">
           <span class="t3 small">On your tailnet</span>

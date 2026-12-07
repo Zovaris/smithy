@@ -1,12 +1,11 @@
 import { PageHead } from "../components/pagehead";
 import { Scope, useScope } from "../components/scope";
-import { Notice } from "@zovaris/sephiro/notice";
 import { Table } from "@zovaris/sephiro/table";
-import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/table.css";
 import { useEffect, useState } from "preact/hooks";
 import { useHashLocation } from "wouter-preact/use-hash-location";
 import { Md } from "../components/md";
+import { LoadError } from "../components/loaderr";
 import { Empty } from "../components/empty";
 import { Skeleton } from "../components/skeleton";
 import { LogTable } from "../components/logtable";
@@ -30,14 +29,16 @@ export default function Plans() {
 }
 
 // useLoad runs load whenever key changes and keeps its result or error.
-function useLoad<T>(key: string, load: () => Promise<T>): { v: T | null; err: string } {
+function useLoad<T>(key: string, load: () => Promise<T>): { v: T | null; err: string; retry: () => void } {
+  const [n, setN] = useState(0);
   const [st, setSt] = useState<{ key: string; v: T | null; err: string }>({ key: "", v: null, err: "" });
   useEffect(() => {
     let live = true;
     load().then((v) => live && setSt({ key, v, err: "" }), (e) => live && setSt({ key, v: null, err: String(e?.message ?? e) }));
     return () => void (live = false);
-  }, [key]);
-  return st.key === key ? st : { v: null, err: "" };
+  }, [key, n]);
+  const retry = () => setN(n + 1);
+  return st.key === key ? { ...st, retry } : { v: null, err: "", retry };
 }
 
 function Crumbs({ items }: { items: { label: string; href?: string }[] }) {
@@ -71,8 +72,8 @@ type LR = Record<string, unknown> & { id: string; p: PlanInfo };
 
 function ListPage() {
   const [all, setAll] = useScope();
-  const { v: l, err } = useLoad<PlanList>("list" + all, () => loadPlans(all));
-  if (!l) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading the plans" />;
+  const { v: l, err, retry } = useLoad<PlanList>("list" + all, () => loadPlans(all));
+  if (!l) return err ? <section class="page"><PageHead title="Plans" /><LoadError what="plans" err={err} onRetry={retry} /></section> : <Skeleton shape="list" label="Reading the plans" />;
   const rows: LR[] = l.plans.map((p) => ({ id: p.repo + "/" + p.name, p }));
   const n = (p: PlanInfo, s: string) => p.counts[s] ?? 0;
   return (
@@ -114,9 +115,9 @@ function Progress({ done, total }: { done: number; total: number }) {
 type TR = Record<string, unknown> & { id: string; t: TaskCard };
 
 function PlanPage({ repo, plan }: { repo: string; plan: string }) {
-  const { v: p, err } = useLoad<Plan>(repo + "/" + plan, () => loadPlan(repo, plan));
+  const { v: p, err, retry } = useLoad<Plan>(repo + "/" + plan, () => loadPlan(repo, plan));
   const crumbs = [{ label: "Plans", href: PLANS_HREF }, { label: `${repo}/${plan}` }];
-  if (!p) return err ? <section class="page pl"><Crumbs items={crumbs} /><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading the plan" />;
+  if (!p) return err ? <section class="page pl"><Crumbs items={crumbs} /><LoadError what="the plan" err={err} onRetry={retry} /></section> : <Skeleton shape="list" label="Reading the plan" />;
   const rows: TR[] = p.tasks.map((t) => ({ id: t.file, t }));
   const done = p.tasks.filter((t) => t.status === "done").length;
   return (
@@ -145,11 +146,11 @@ function PlanPage({ repo, plan }: { repo: string; plan: string }) {
 
 function FilePage({ at }: { at: Required<At> }) {
   const key = `${at.repo}/${at.plan}/${at.file}`;
-  const { v: f, err } = useLoad<PlanFile>(key, () => loadPlanFile(at.repo, at.plan, at.file));
+  const { v: f, err, retry } = useLoad<PlanFile>(key, () => loadPlanFile(at.repo, at.plan, at.file));
   const { v: p } = useLoad<Plan>(at.repo + "/" + at.plan, () => loadPlan(at.repo, at.plan));
   const t = p?.tasks.find((x) => fileOf(x) === at.file);
   const crumbs = [{ label: "Plans", href: PLANS_HREF }, { label: `${at.repo}/${at.plan}`, href: planHref(at.repo, at.plan) }, { label: at.file }];
-  if (!f) return err ? <section class="page pl"><Crumbs items={crumbs} /><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading the file" />;
+  if (!f) return err ? <section class="page pl"><Crumbs items={crumbs} /><LoadError what="the file" err={err} onRetry={retry} /></section> : <Skeleton shape="list" label="Reading the file" />;
   const parts = fileParts(f);
   return (
     <section class="page pl pl-file-page" aria-label={at.file}>

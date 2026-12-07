@@ -2,7 +2,7 @@
 .svc-chip { display: inline-flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 0 0 8px; border: 1px solid var(--t-line); font-size: 12px; white-space: nowrap; border-radius: var(--radius); }
 .svc-chip:has(.sph-toggle) { padding: 0 10px 0 8px; }
 .svc.wide { margin-bottom: 12px; }
-.tend-offer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--t-line); font-size: 13px; margin-bottom: 8px; border-radius: var(--radius-lg); }
+.tend-offer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 12px; background: var(--t-raised); font-size: 13px; border-radius: var(--radius); }
 
 /* Header pill: icon, a dot coloured only while something runs, one short state. */
 .svc-btn { position: relative; display: inline-flex; align-items: center; gap: 6px; height: var(--control-h); padding: 0 10px; border: 0; border-radius: var(--radius); font-size: 12px; color: var(--t-text-2); white-space: nowrap; transition: background-color .15s; }

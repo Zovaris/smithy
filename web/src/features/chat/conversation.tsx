@@ -71,9 +71,7 @@ function Tools({ tools, detail }: { tools: Tool[]; detail: Detail }) {
 
 // Conversation is one session's turns: your messages on the right, the agent's text, tool calls
 // (folded, open on click) and decisions inline, and a live "working" line while a turn runs.
-// loose are open decisions no session claims (the command guard asks through the daemon with no
-// session id); they show in every session that is working, since any of them may have asked.
-export function Conversation({ s, items, decisions, loose, extra, detail = "expandable" }: { s: Sess; items: Item[]; decisions: Record<string, Dec>; loose: Dec[]; extra?: ComponentChildren; detail?: Detail }) {
+export function Conversation({ s, items, decisions, extra, detail = "expandable" }: { s: Sess; items: Item[]; decisions: Record<string, Dec>; extra?: ComponentChildren; detail?: Detail }) {
   const [since] = useState(Date.now);
   const synced = !!useLive().synced;
   const shown = useRef(0);
@@ -153,13 +151,7 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
           </div>
         ) : items.map(turn)}
         {extra}
-        {loose.map((d) => (
-          <div class="agent">
-            <Av agent={s.agent} />
-            <div class="body"><Decision d={d} /></div>
-          </div>
-        ))}
-        {s.status === "working" && !loose.length && (
+        {s.status === "working" && (
           <div class="agent">
             <Av agent={s.agent} />
             <div class="body"><span class="thinking"><St s="working" /></span></div>
