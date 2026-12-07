@@ -139,7 +139,14 @@ function Sidebar({ ss, v, cur, pending, conn, sheet, onClose, onPalette }: {
       {sheet && <IconButton size="sm" label="Close sessions" onClick={onClose} icon={<I n="x" />} />}
     </div>
   );
-  const full = <>{head}{newBtn}{proj}{pages}{list}{foot}</>;
+  // The full sidebar opens on the server it shows (Servers switches it) and a search row (the palette).
+  const top = sheet ? head : (
+    <>
+      <a class="srv-sw" href="#/settings/servers" title="Servers: switch or add one"><Flame /><span class="srv-n"><b>{host()}</b><small>server</small></span><I n="updown" sm /></a>
+      <button type="button" class="search-row" onClick={onPalette} aria-keyshortcuts="Meta+K"><I n="search" />Search<Kbd keys="⌘K" /></button>
+    </>
+  );
+  const full = <>{top}{newBtn}{proj}{pages}{list}{foot}</>;
   if (v.name === "setup" && !sheet) return <aside class="side set-side" data-tauri-drag-region aria-label="Settings sections" id="set-side" />;
   return (
     <aside class={"side" + (sheet ? " sheet" : "") + (compact ? " compact" : "")} data-tauri-drag-region aria-label="Sessions" onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}>
