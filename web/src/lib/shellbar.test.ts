@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barAgent, barKeys, dots, meter, short, windowName, type AgentLimits, type LimitWindow } from "./shellbar";
+import { agentName, barAgent, barKeys, dots, meter, short, windowName, type AgentLimits, type LimitWindow } from "./shellbar";
 
 describe("barAgent", () => {
   const now = 1_000_000;
@@ -22,6 +22,7 @@ describe("barAgent", () => {
   });
   it("names an agent smithy has no limit data for, with no window", () => {
     expect(barAgent(list, "api:openkodo", now)).toEqual({ agent: "api:openkodo", windows: [], turns: 0 });
+    expect(barAgent([{ agent: "api:openkodo", source: "script", script: "openkodo", windows: [win("month", 0.2)], turns: 0, spend_today: 1.5 }], "api:openkodo", now)?.spend_today).toBe(1.5);
     expect(barAgent(list, "opencode", now)?.agent).toBe("opencode");
     expect(barAgent(list, "opencode", now)?.windows).toEqual([]);
   });
@@ -35,6 +36,14 @@ describe("barAgent", () => {
   });
 });
 
+describe("agentName", () => {
+  it("is the agent without its kind", () => {
+    expect(agentName("api:openkodo")).toBe("openkodo");
+    expect(agentName("acp:claude")).toBe("claude");
+    expect(agentName("codex")).toBe("codex");
+  });
+});
+
 describe("windowName", () => {
   it("names the 5-hour, weekly and monthly windows, and any other by its length", () => {
     expect(windowName({ id: "five_hour", utilization: 0 })).toEqual(["5h", "5-hour limit"]);
@@ -43,6 +52,12 @@ describe("windowName", () => {
     expect(windowName({ id: "1440m", minutes: 1440, utilization: 0 })).toEqual(["1d", "1-day limit"]);
     expect(windowName({ id: "180m", minutes: 180, utilization: 0 })).toEqual(["3h", "3-hour limit"]);
     expect(windowName({ id: "45m", minutes: 45, utilization: 0 })).toEqual(["45m", "45-minute limit"]);
+  });
+  it("keeps a usage script's own name for a window it does not know, short names for the ones it does", () => {
+    expect(windowName({ id: "five_hour", label: "Session (5h)", utilization: 0 })).toEqual(["5h", "Session (5h)"]);
+    expect(windowName({ id: "month", label: "Monthly credits", utilization: 0 })).toEqual(["month", "Monthly credits"]);
+    expect(windowName({ id: "requests", label: "Requests", utilization: 0 })).toEqual(["Requests", "Requests"]);
+    expect(windowName({ id: "requests", utilization: 0 })).toEqual(["requests", "requests"]);
   });
 });
 
