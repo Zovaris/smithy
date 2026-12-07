@@ -1,7 +1,8 @@
 # Changelog
 
-One version for the whole repo, tagged `vX.Y.Z` (semver). Every change to a skill lands under
-**Unreleased** first and moves into a version when it is tagged. Each version opens with short,
+One version for the whole repo, tagged `vX.Y.Z` (semver). Every change is a fragment in `changes/`
+(see `changes/README.md`) that the release compiles into the version section; nobody edits
+**Unreleased** by hand. Each version opens with short,
 plain notes for people (`### Highlights`, `### New`, `### Fixed`): what changed for them, in a
 sentence each. The technical bullets go under `### Details`. The GitHub release shows only the
 part above `### Details`. A version heading may end in a topic (`## vX.Y.Z — YYYY-MM-DD — Optimization

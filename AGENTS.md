@@ -1,7 +1,7 @@
 # Agent instructions
 
 - Rules for changes live in [CONTRIBUTING.md](CONTRIBUTING.md): Go standard library only (except `internal/tui`: Charm v2 libs; SQLite, provider SDKs, code mode: ADRs 0009, 0012, 0013; `web/` is Node plus bun for checks, ADR 0010/0011: its build `internal/web/dist/app` is not committed; without it the binary serves a placeholder), edit the
-  launcher in `shared/` then `go run ./tools/sync-shared`, CHANGELOG entry under **Unreleased**.
+  launcher in `shared/` then `go run ./tools/sync-shared`, a `changes/<id>.md` fragment (never edit CHANGELOG.md).
 - Run `bash tests/run.sh` before pushing; `bash tests/skills.sh` after any skill text edit.
 - Branches come from `smithy names branch`; `main` is protected (PRs with green CI only).
 - Large or exploratory work merges into a `release/*` branch the maintainer reviews, never straight
