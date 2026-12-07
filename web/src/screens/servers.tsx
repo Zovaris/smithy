@@ -266,7 +266,13 @@ export function DevicesSection({ onSaved }: { onSaved: Say }) {
           {sure === d.id ? <Button size="sm" variant="danger" onClick={() => revoke(d)}>Revoke {d.name}?</Button> : <Button size="sm" variant="quiet" onClick={() => setSure(d.id)}>Revoke</Button>}
         </div>
       ))}
-      {ds && !ds.length && <p class="hint srv-hint">No paired devices yet.</p>}
+      {ds && !ds.length && (
+        <div class="dev-empty">
+          <p class="dev-lead">No devices are paired yet.</p>
+          <p class="t3">Pair your phone or another computer to watch and steer your sessions from it: scan a QR code or paste a link, and it stays signed in until you revoke it.</p>
+          <p class="t3"><b>Full access</b> can start, stop and answer sessions. <b>Read only</b> can watch but never change anything.</p>
+        </div>
+      )}
       <Pair onDone={() => setTick((n) => n + 1)} />
     </div>
   );
