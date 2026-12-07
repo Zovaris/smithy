@@ -118,3 +118,66 @@ func TestCheckDirectEdit(t *testing.T) {
 		t.Errorf("edit outside Unreleased: %v", err)
 	}
 }
+
+func versions(ns ...string) string {
+	var b strings.Builder
+	for _, n := range ns {
+		b.WriteString("## v0." + n + ".0 — 2026-01-01\n\n- note " + n + "\n\n")
+	}
+	return strings.TrimRight(b.String(), "\n") + "\n"
+}
+
+func TestArchiveMovesOldVersions(t *testing.T) {
+	t.Parallel()
+	cl := header + "## Unreleased\n\n- keep\n\n" + versions("5", "4", "3", "2")
+	oldArchive := archiveHeader + versions("1")
+	gotCL, gotAr, n := Archive(cl, oldArchive, 2)
+	if n != 2 {
+		t.Fatalf("moved %d", n)
+	}
+	wantCL := header + archiveLink + "\n\n## Unreleased\n\n- keep\n\n" + versions("5", "4")
+	if gotCL != wantCL {
+		t.Fatalf("changelog:\n%s\nwant:\n%s", gotCL, wantCL)
+	}
+	if want := archiveHeader + versions("3", "2", "1"); gotAr != want {
+		t.Fatalf("archive:\n%s\nwant:\n%s", gotAr, want)
+	}
+}
+
+func TestArchiveCreatesFileAndIsIdempotent(t *testing.T) {
+	t.Parallel()
+	cl := header + "## Unreleased\n\n" + versions("3", "2", "1")
+	c1, a1, n := Archive(cl, "", 2)
+	if n != 1 || a1 != archiveHeader+versions("1") {
+		t.Fatalf("n=%d archive:\n%s", n, a1)
+	}
+	c2, a2, n2 := Archive(c1, a1, 2)
+	if n2 != 0 || c2 != c1 || a2 != a1 {
+		t.Fatalf("second run changed things (moved %d)", n2)
+	}
+}
+
+func TestReleaseThenArchiveKeepsNewestTwo(t *testing.T) {
+	t.Parallel()
+	cl := header + "## Unreleased\n\n" + versions("2", "1")
+	out, err := Release(cl, []Fragment{frag(t, "a.md", "### New\n\n- x\n")}, "v0.3.0", "", "2026-12-08")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, a, n := Archive(out, "", 2)
+	if n != 1 || strings.Count(c, "\n## v") != 2 || !strings.Contains(a, "## v0.1.0") {
+		t.Fatalf("n=%d\n%s\n---\n%s", n, c, a)
+	}
+}
+
+func TestCheckAllowsArchiving(t *testing.T) {
+	t.Parallel()
+	base := header + "## Unreleased\n\n- keep\n\n" + versions("3", "2", "1")
+	head, _, _ := Archive(base, "", 2)
+	if err := CheckDirect(base, head, newVersion(base, head)); err != nil {
+		t.Fatal(err)
+	}
+	if newVersion(base, head) {
+		t.Fatal("archiving opens no version")
+	}
+}
