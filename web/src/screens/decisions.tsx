@@ -7,6 +7,8 @@ import { open } from "../lib/store";
 import Decision from "../components/decision";
 import { Rows } from "../components/skeleton";
 import { Scope, useScope } from "../components/scope";
+import { label, split } from "../components/ui";
+import "./decisions.css";
 import { current, decisionHere } from "../lib/scope";
 
 // Decisions lists every question waiting on you across sessions, then the ones answered lately.
@@ -32,7 +34,15 @@ export default function Decisions() {
       {!!done.length && (
         <div>
           <SectionHeader as="h3" title="Answered" />
-          <div style="display:flex;flex-direction:column;gap:8px">{done.map((d) => <Decision d={d} />)}</div>
+          <ul class="dec-done">
+            {done.map((d) => (
+              <li>
+                <span class="q">{split(d.question).title}</span>
+                <span class="a">{label(d.answer!)}</span>
+                <span class="m">{[l.store.sessions[d.session]?.title, d.by && "by " + d.by].filter(Boolean).join(" · ")}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>
