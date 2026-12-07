@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/ghx"
+	"github.com/Zovaris/smithy/internal/layout"
 	"github.com/Zovaris/smithy/internal/names"
 	"github.com/Zovaris/smithy/internal/text"
 )
@@ -106,21 +108,23 @@ func GitHubPRs(r ghx.Runner) func(repo string) (map[string]api.StoragePR, error)
 		if r == nil {
 			r = ghx.Exec{}
 		}
-		b, err := r.Output(repo, "gh", "pr", "list", "--state", "all", "--limit", "200", "--json", "number,state,url,headRefName")
+		b, err := r.Output(repo, "gh", "pr", "list", "--state", "all", "--limit", "200", "--json", "number,state,url,headRefName,headRefOid")
 		if err != nil {
 			return nil, err
 		}
 		var raw []struct {
 			api.StoragePR
-			Head string `json:"headRefName"`
+			Ref string `json:"headRefName"`
+			Oid string `json:"headRefOid"`
 		}
 		if err := json.Unmarshal(b, &raw); err != nil {
 			return nil, err
 		}
 		m := map[string]api.StoragePR{}
 		for _, p := range raw {
-			if p.Number > m[p.Head].Number {
-				m[p.Head] = p.StoragePR
+			if p.Number > m[p.Ref].Number {
+				p.StoragePR.Head = p.Oid
+				m[p.Ref] = p.StoragePR
 			}
 		}
 		return m, nil
@@ -178,9 +182,25 @@ func (l Lister) mergedByGit(e entry, base string) bool {
 	return err == nil && len(strings.Fields(log)) > 1
 }
 
-func (l Lister) dirty(path string) bool {
-	st, err := l.git(path, "status", "--porcelain")
+// dirty reports uncommitted or untracked files; strict counts ignored ones too (an .env, a local
+// database), for deletes nobody confirmed one by one.
+func (l Lister) dirty(path string, strict ...bool) bool {
+	args := []string{"status", "--porcelain"}
+	if len(strict) > 0 && strict[0] {
+		args = append(args, "--ignored")
+	}
+	st, err := l.git(path, args...)
 	return err != nil || st != ""
+}
+
+// atHead reports whether the worktree's HEAD is oid ("" when the PR names none): a merged PR of
+// another fork, or of an older branch with the same name, does not make this checkout merged.
+func (l Lister) atHead(path, oid string) bool {
+	if oid == "" {
+		return true
+	}
+	h, err := l.git(path, "rev-parse", "HEAD")
+	return err == nil && h == oid
 }
 
 func (l Lister) busy(path string) bool {
@@ -214,7 +234,13 @@ func (l Lister) List(repo string) api.StorageRepo {
 			Dirty: l.dirty(e.path), Locked: e.locked, Busy: l.Busy != nil && l.Busy(e.path), Here: l.Here != "" && inside(l.Here, e.path)}
 		if p, ok := known[e.branch]; ok && e.branch != "" {
 			w.PR = &p
-			w.Merged = p.State == "MERGED"
+			w.Merged = p.State == "MERGED" && l.atHead(e.path, p.Head)
+			if p.State == "MERGED" && !w.Merged {
+				if base == "" {
+					base = l.base(top)
+				}
+				w.Merged = l.mergedByGit(e, base)
+			}
 		} else {
 			if base == "" {
 				base = l.base(top)
@@ -255,6 +281,9 @@ func (l Lister) remove(top string, e entry, force bool) (int64, error) {
 	case !force && l.dirty(e.path):
 		return 0, ErrDirty
 	}
+	if err := linkedBack(top, e.path); err != nil {
+		return 0, err
+	}
 	n := DiskUsage(e.path)
 	args := []string{"worktree", "remove"}
 	if force {
@@ -267,9 +296,51 @@ func (l Lister) remove(top string, e entry, force bool) (int64, error) {
 	return n, nil
 }
 
-// RemoveMerged removes every merged worktree of repo that is clean, unlocked and not in use; Kept
-// names the merged ones it left and why.
-func (l Lister) RemoveMerged(repo string) api.StorageFreed {
+// holdsTop reports whether path is the main checkout or above it (a folder git could list for a
+// forged entry, never a worktree to remove).
+func holdsTop(path, top string) bool { return inside(top, path) }
+
+// linkedBack checks path is a real linked worktree of top before anything is deleted: a plain
+// folder (not a link) that holds no smithy home, no user home and not the main checkout, whose
+// .git file points into top's .git/worktrees. An entry planted in .git/worktrees that names
+// another folder fails here even when git would act on it.
+func linkedBack(top, path string) error {
+	fi, err := os.Lstat(path)
+	if err != nil || !fi.IsDir() {
+		return ErrNotListed
+	}
+	for _, guard := range []string{top, layout.Home(), layout.UserHome()} {
+		if guard != "" && holdsTop(path, guard) {
+			return ErrNotListed
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(path, ".git")) // #nosec G304 -- a worktree path git listed for top
+	if err != nil {
+		return ErrNotListed
+	}
+	gd, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "gitdir:")
+	if !ok {
+		return ErrNotListed
+	}
+	gd = strings.TrimSpace(gd)
+	if !filepath.IsAbs(gd) {
+		gd = filepath.Join(path, gd)
+	}
+	meta := real(gd)
+	if filepath.Dir(meta) != real(filepath.Join(top, ".git", "worktrees")) {
+		return ErrNotListed
+	}
+	back, err := os.ReadFile(filepath.Join(meta, "gitdir")) // #nosec G304 -- inside top's own .git/worktrees
+	if err != nil || real(filepath.Dir(strings.TrimSpace(string(back)))) != path {
+		return ErrNotListed
+	}
+	return nil
+}
+
+// RemoveMerged removes every merged worktree of repo that is clean, unlocked and not in use. With
+// strict (the unattended sweep) ignored files count as changes too. Kept names the merged ones it
+// left and why.
+func (l Lister) RemoveMerged(repo string, strict bool) api.StorageFreed {
 	f := api.StorageFreed{Action: "merged"}
 	r := l.List(repo)
 	if r.Error != "" {
@@ -284,6 +355,8 @@ func (l Lister) RemoveMerged(repo string) api.StorageFreed {
 		switch {
 		case w.Dirty:
 			why = "uncommitted changes"
+		case strict && l.dirty(w.Path, true):
+			why = "ignored files"
 		case w.Locked:
 			why = "locked"
 		case w.Busy || w.Here:

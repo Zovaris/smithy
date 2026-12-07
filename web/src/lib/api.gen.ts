@@ -453,6 +453,7 @@ export type StoragePR = {
   number: number;
   state: string;
   url: string;
+  head?: string;
 };
 
 export type StoragePart = {

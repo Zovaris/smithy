@@ -29,7 +29,7 @@ type StorageReport struct {
 // vacuum (smithy.db), logs or caches.
 type StorageClean struct {
 	Action string `json:"action"`
-	Days   int    `json:"days,omitempty"`
+	Days   int    `json:"days"`
 }
 
 // StorageFreed is what a clean or a worktree removal did: the space freed and how many items went;
@@ -41,11 +41,13 @@ type StorageFreed struct {
 	Kept    []string `json:"kept,omitempty"`
 }
 
-// StoragePR is a worktree branch's newest pull request: OPEN, MERGED or CLOSED.
+// StoragePR is a worktree branch's newest pull request: OPEN, MERGED or CLOSED. Head is the
+// commit its branch pointed at; a merged PR counts for a worktree only at that commit.
 type StoragePR struct {
 	Number int    `json:"number"`
 	State  string `json:"state"`
 	URL    string `json:"url"`
+	Head   string `json:"head,omitempty"`
 }
 
 // StorageWorktree is one linked worktree of a repo. Kind is smithy (at the git.worktree path),

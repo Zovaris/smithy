@@ -175,7 +175,7 @@ func (sv *Server) lister() storage.Lister {
 		sv.mu.Lock()
 		var dirs []string
 		for _, l := range sv.sessions {
-			if !l.s.Archived && l.s.Dir != "" && (l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou) {
+			if !l.s.Archived && l.s.Dir != "" && (l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou || (l.runner != nil && !l.stopped)) {
 				dirs = append(dirs, l.s.Dir)
 			}
 		}
@@ -248,13 +248,13 @@ func (sv *Server) removeWorktree(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	l := sv.lister()
-	top, err := l.Top(req.Repo)
-	if err != nil || !slices.Contains(sv.storageRepos(l), top) {
+	top, err := filepath.EvalSymlinks(req.Repo)
+	if err != nil || !filepath.IsAbs(top) || !slices.Contains(sv.storageRepos(l), top) {
 		writeJSON(w, 403, map[string]string{"error": "not a project this daemon knows: " + req.Repo})
 		return
 	}
 	if req.Merged {
-		f := l.RemoveMerged(top)
+		f := l.RemoveMerged(top, false)
 		sv.note("storage: removed " + strconv.Itoa(f.Removed) + " merged worktree(s) of " + top + ", freed " + text.Bytes(f.Freed))
 		writeJSON(w, 200, f)
 		return
@@ -284,7 +284,7 @@ func (sv *Server) SweepWorktrees() int {
 	l := sv.lister()
 	n := 0
 	for _, repo := range sv.storageRepos(l) {
-		f := l.RemoveMerged(repo)
+		f := l.RemoveMerged(repo, true)
 		if f.Removed > 0 {
 			sv.note("storage: auto-removed " + strconv.Itoa(f.Removed) + " merged worktree(s) of " + repo + ", freed " + text.Bytes(f.Freed))
 		}
