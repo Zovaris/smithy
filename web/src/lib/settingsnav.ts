@@ -140,3 +140,34 @@ export const plainHelp = (key: string): string | undefined => PLAIN[key];
 
 // testLine is a "Send test" result line in plain words; the daemon's no-connector error names keys.
 export const testLine = (l: string): string => (/no chat connector is set up/i.test(l) ? "No channel is set up yet: add a Telegram, Slack or Discord channel below." : l);
+
+// Settings opens on the section last viewed (the button, ⌥0, Back and reopen, a relaunch): a bare
+// #/settings reads it from this device; a section named in the link wins and becomes the last.
+// A section not listed yet (its group arrives with the settings) is kept, not overwritten.
+const LAST = "smithy.settings.section";
+type Store = Pick<Storage, "getItem" | "setItem">;
+const local = (): Store | null => {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+};
+export function openSection(loc: string, nav: Section[], store: Store | null = local()): string {
+  let want = sectionOf(loc);
+  if (!want) {
+    try {
+      want = store?.getItem(LAST) ?? "";
+    } catch {
+      want = "";
+    }
+  }
+  const id = nav.find((x) => x.id === want)?.id;
+  if (!id) return nav[0]?.id ?? "agents";
+  try {
+    store?.setItem(LAST, id);
+  } catch {
+    /* private mode: Settings opens on the first section */
+  }
+  return id;
+}

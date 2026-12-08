@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appearanceParts, configGroups, controlFor, groupOf, plainHelp, testLine, matchesRow, sectionOf, sections, titleOf } from "./settingsnav";
+import { appearanceParts, configGroups, controlFor, groupOf, plainHelp, testLine, matchesRow, openSection, sectionOf, sections, titleOf } from "./settingsnav";
 import type { SettingRow } from "./parity";
 
 describe("settings labels and filter", () => {
@@ -84,5 +84,27 @@ describe("test result line", () => {
   it("rewrites the no-connector error and keeps the rest", () => {
     expect(testLine("no chat connector is set up (connect.<telegram|slack|discord>.notify or .chat, and its token)")).toBe("No channel is set up yet: add a Telegram, Slack or Discord channel below.");
     expect(testLine("telegram: sent")).toBe("telegram: sent");
+  });
+});
+
+describe("last settings section", () => {
+  const nav = [{ id: "agents", label: "Agents" }, { id: "appearance", label: "Appearance" }, { id: "tend", label: "Tend" }];
+  const mem = (v?: string) => {
+    const m = new Map<string, string>(v ? [["smithy.settings.section", v]] : []);
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, x: string) => void m.set(k, x), m };
+  };
+  it("opens a bare #/settings on the last section", () => {
+    expect(openSection("#/settings", nav, mem("appearance"))).toBe("appearance");
+    expect(openSection("#/settings", nav, mem())).toBe("agents");
+  });
+  it("lets a named section win and remembers it", () => {
+    const s = mem("appearance");
+    expect(openSection("#/settings/tend", nav, s)).toBe("tend");
+    expect(s.m.get("smithy.settings.section")).toBe("tend");
+  });
+  it("keeps a last section not listed yet", () => {
+    const s = mem("workflow");
+    expect(openSection("#/settings", nav, s)).toBe("agents");
+    expect(s.m.get("smithy.settings.section")).toBe("workflow");
   });
 });

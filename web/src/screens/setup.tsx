@@ -27,7 +27,7 @@ import { getJSON, postJSON } from "../lib/client";
 import { loadSetup as refresh } from "../lib/live";
 import { loadSettings, type Settings } from "../lib/actions";
 import { choice, installSkills, isDefault, loadSetup, type Ready, setDefault, setKit, type Setup as S, toggleSkill } from "../lib/setup";
-import { configGroups, matchesRow, sectionOf, sections } from "../lib/settingsnav";
+import { configGroups, matchesRow, openSection, sectionOf, sections } from "../lib/settingsnav";
 import { notify } from "../lib/notify";
 import { ModelSelect } from "../features/chat/modelselect";
 import { agentName } from "../lib/store";
@@ -169,7 +169,7 @@ export default function Setup() {
   const ctx: Ctx = { agents: s.agents, rows: st?.settings ?? [], onSaved: saved };
   const groups = configGroups(st?.settings ?? []);
   const nav = sections(groups);
-  const sec = nav.find((x) => x.id === sectionOf(loc))?.id ?? "agents";
+  const sec = openSection(loc, nav);
   const pick = (id: string) => (setQ(""), navigate("/settings/" + id, { replace: true }));
   const found = groups.flatMap((x) => x.rows).filter((r) => matchesRow(r, q));
   const rowsOf = (id: string) => groups.find((x) => x.id === id)?.rows ?? [];
