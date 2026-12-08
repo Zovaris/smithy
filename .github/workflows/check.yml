@@ -9,7 +9,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   NODE_VERSION: '24'
-# Every job runs on 2 vCPU Linux (Blacksmith's free tier) except the Windows launcher check.
+# Every job runs on GitHub-hosted Linux (4 vCPU, free for a public repository) except the Windows
+# launcher check. The Go checks run side by side (lint, test, integration, fuzz) so a pull request
+# waits for the slowest one, not their sum.
 # Draft pull requests run nothing; marking one ready runs the checks.
 # build, demo and windows-launcher run only on pull requests into main and on push to main.
 # The race detector and fuzzing run only there too; pull requests into release/* run the
@@ -52,47 +54,23 @@ jobs:
             echo "web_only=$web_only"
             echo "web=$web"
           } >> "$GITHUB_OUTPUT"
-  go:
+  lint:
+    # gofmt, vet, golangci-lint and the changelog fragments.
     needs: changes
-    env:
-      GORACE: atexit_sleep_ms=0
-      RACE: ${{ (github.event_name == 'push' || github.base_ref == 'main') && '-race' || '' }}
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        id: setup-go
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
-          cache: false
+          scope: lint
       - name: Changelog fragments (a pull request never edits Unreleased directly)
         env:
           CHANGES_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           [ -z "$CHANGES_BASE" ] || git fetch -q --depth=1 origin "$CHANGES_BASE"
           go run ./tools/changes check
-      - name: Locate Go caches
-        id: go-cache
-        run: |
-          {
-            echo "modules=$(go env GOMODCACHE)"
-            echo "build=$(go env GOCACHE)"
-            echo "prefix=go-check-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-go.outputs.go-version }}-${ImageOS:-linux}-"
-          } >> "$GITHUB_OUTPUT"
-      - name: Cache Go module downloads
-        uses: actions/cache@v6
-        with:
-          path: ${{ steps.go-cache.outputs.modules }}
-          key: ${{ steps.go-cache.outputs.prefix }}modules-${{ hashFiles('go.sum') }}
-          restore-keys: ${{ steps.go-cache.outputs.prefix }}modules-
-      - name: Cache Go build outputs
-        uses: actions/cache@v6
-        with:
-          path: ${{ steps.go-cache.outputs.build }}
-          key: ${{ steps.go-cache.outputs.prefix }}build-${{ github.run_id }}
-          restore-keys: ${{ steps.go-cache.outputs.prefix }}build-
       - name: Go format and vet, launcher syntax
         if: needs.changes.outputs.code == 'true'
         run: |
@@ -104,28 +82,21 @@ jobs:
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
-      - name: Fuzz the live channel frames and calls (10s each)
-        if: needs.changes.outputs.code == 'true' && env.RACE != ''
-        run: |
-          go test -run='^$' -fuzz=FuzzReadMessage -fuzztime=10s ./internal/wsframe
-          go test -run='^$' -fuzz=FuzzCall -fuzztime=10s ./internal/live
-      - name: Cache the embedded web UI
-        id: web-build
-        uses: actions/cache@v6
-        if: (needs.changes.outputs.code == 'true' || needs.changes.outputs.web_only == 'true')
+  test:
+    # go test with coverage; web-only pull requests run just the web and daemon packages.
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.web_only == 'true'
+    env:
+      GORACE: atexit_sleep_ms=0
+      RACE: ${{ (github.event_name == 'push' || github.base_ref == 'main') && '-race' || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/go
         with:
-          path: internal/web/dist/app
-          key: web-ui-v1-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('web/**') }}
-      - uses: actions/setup-node@v7
-        if: (needs.changes.outputs.code == 'true' || needs.changes.outputs.web_only == 'true') && steps.web-build.outputs.cache-hit != 'true'
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Build the web UI (embedded in the binary)
-        if: (needs.changes.outputs.code == 'true' || needs.changes.outputs.web_only == 'true') && steps.web-build.outputs.cache-hit != 'true'
-        working-directory: web
-        run: npm ci && npm run build
+          scope: test
+      - uses: ./.github/actions/webui
       - name: Go tests (coverage; race detector into main)
         if: needs.changes.outputs.code == 'true'
         env:
@@ -148,12 +119,39 @@ jobs:
         env:
           SMITHY_REQUIRE_WEB_BUILD: "1"
         run: go test $RACE ./internal/web ./internal/daemon
+  integration:
+    # skill lint and every offline test through the binary (tests/run.sh minus go test and lint)
+    needs: changes
+    if: github.event.pull_request.draft != true && needs.changes.outputs.web_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/go
+        with:
+          scope: integration
+      - uses: ./.github/actions/webui
+        if: needs.changes.outputs.code == 'true'
       - name: Integration tests (skill lint, CLI tests through the binary)
-        if: needs.changes.outputs.web_only != 'true'
         env:
           SKIP_GO_TEST: "1"
           SKIP_GO_LINT: ${{ needs.changes.outputs.code == 'true' && '1' || '' }}
         run: tests/run.sh
+  fuzz:
+    # the live channel frames and calls, only where the race detector runs (push to main, PRs into main)
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && (github.event_name == 'push' || github.base_ref == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/go
+        with:
+          scope: fuzz
+      - name: Fuzz the live channel frames and calls (10s each)
+        run: |
+          go test -run='^$' -fuzz=FuzzReadMessage -fuzztime=10s ./internal/wsframe
+          go test -run='^$' -fuzz=FuzzCall -fuzztime=10s ./internal/live
   web:
     needs: changes
     if: github.event.pull_request.draft != true
@@ -346,7 +344,7 @@ jobs:
   check:
     # the single gate: success when every job passed or was skipped on purpose
     if: always()
-    needs: [changes, go, web, web-sizes, build, demo, windows-launcher]
+    needs: [changes, lint, test, integration, fuzz, web, web-sizes, build, demo, windows-launcher]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
