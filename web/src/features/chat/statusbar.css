@@ -13,6 +13,20 @@
 .composer .pill .pk .t3 { margin-left: 6px; color: var(--t-text-2); }
 .composer .cmds { color: var(--t-text-2); }
 .composer .cmds .sph-kbd { min-width: 18px; }
+/* A phone: the row shrinks instead of overflowing. The model label truncates, the context meter
+   drops its word (the meter or share stays) and commands is the / key alone. */
+@media (max-width: 719px) {
+  .composer .row > * { flex-shrink: 0; }
+  .composer .row > :first-child, .composer .row > :first-child > .pill { flex-shrink: 1; min-width: 0; max-width: 100%; overflow: hidden; }
+  .composer .row > :first-child:not(.pill) { display: flex; }
+  .composer .pill .pk { min-width: 0; white-space: nowrap; }
+  .composer .pill .pk:first-child { flex-shrink: 0; }
+  .composer .pill .pk + .pk { overflow: hidden; text-overflow: ellipsis; display: block; flex-shrink: 1; }
+  .composer .pill .pk + .pk .i { display: none; }
+  .composer .pill .pk + .pk .t3 { margin-left: 4px; }
+  .ctx-pill .cl, .composer .cmds .hide-s { display: none; }
+  .ctx-pill { padding: 0 4px; }
+}
 /* A session's reading column: the transcript, its notices and the composer are 760px wide. */
 .pane .conv, .pane .composer-wrap { --w-content: 760px; }
 .pane .conv { max-width: calc(760px + 64px); }

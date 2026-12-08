@@ -162,6 +162,42 @@ try {
     if (!id) throw new Error("no session to open: seed the daemon with one");
     await goto("#/s/" + encodeURIComponent(id), "textarea");
     await measure(page, `session@${w}`);
+    if (w < 720) {
+      // The phone composer row fits from 320 to 430 wide: nothing past the row's edges, no two
+      // controls overlapping, no label running past its control.
+      for (const pw of [320, 390, 430]) {
+        await page.setViewportSize({ width: pw, height: hgt });
+        await page.waitForTimeout(200);
+        const bad = await page.evaluate(() => {
+          const row = document.querySelector(".composer .row");
+          if (!row) return ["no .composer .row"];
+          const out = [], rr = row.getBoundingClientRect();
+          const name = (e) => `${e.tagName.toLowerCase()}.${String(e.className).trim().split(/\s+/).join(".")} "${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 24)}"`;
+          if (row.scrollWidth > row.clientWidth + 1) out.push(`row scrolls ${row.scrollWidth} > ${row.clientWidth}`);
+          const kids = [...row.querySelectorAll(":scope > *, :scope > * > .pill")].filter((e) => e.getBoundingClientRect().width && !e.classList.contains("sp") && !e.querySelector(".pill"));
+          const boxes = kids.map((e) => [e, e.getBoundingClientRect()]);
+          for (const [e, r] of boxes) {
+            if (r.left < rr.left - 0.5 || r.right > rr.right + 0.5) out.push(`${name(e)} outside the row (${Math.round(r.left)}-${Math.round(r.right)} of ${Math.round(rr.left)}-${Math.round(rr.right)})`);
+            for (const t of e.querySelectorAll("*")) {
+              const x = t.getBoundingClientRect();
+              if (!x.width || getComputedStyle(t).display === "none") continue;
+              const clip = t.closest(".pk + .pk") ?? e;
+              const c = clip === e ? r : clip.getBoundingClientRect();
+              if (x.left < r.left - 0.5 || (x.right > c.right + 0.5 && getComputedStyle(clip).overflow !== "hidden")) out.push(`${name(t)} runs past ${name(e)}`);
+            }
+          }
+          for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+            const [a, ra] = boxes[i], [b, rb] = boxes[j];
+            if (ra.left < rb.right - 0.5 && rb.left < ra.right - 0.5) out.push(`${name(a)} overlaps ${name(b)}`);
+          }
+          return out;
+        });
+        if (bad.length) failures.push(`composer-row@${pw}: ${bad.join("; ")}`);
+        console.log(`${bad.length ? "FAIL" : "ok  "} composer-row@${pw}`);
+        if (shots) await page.screenshot({ path: `${shots}/composer-row_${pw}.png` });
+      }
+      await page.setViewportSize({ width: w, height: hgt });
+    }
     await page.locator("textarea").first().fill("/btw what changed?");
     await page.locator("textarea").first().press("Enter");
     await page.locator(".btw").first().waitFor({ timeout: 10000 });
