@@ -55,10 +55,13 @@ pub fn apply(w: &tauri::WebviewWindow) -> bool {
     #[cfg(target_os = "macos")]
     {
         use window_vibrancy::{NSVisualEffectMaterial, NSVisualEffectState, apply_vibrancy};
+        // HudWindow, not Sidebar: under the bench's 78% tint the Sidebar material hid the desktop
+        // (on and off looked the same); this one lets its colour through. Active, so the window
+        // keeps it when it is not the key window.
         apply_vibrancy(
             w,
-            NSVisualEffectMaterial::Sidebar,
-            Some(NSVisualEffectState::FollowsWindowActiveState),
+            NSVisualEffectMaterial::HudWindow,
+            Some(NSVisualEffectState::Active),
             None,
         )
         .is_ok()

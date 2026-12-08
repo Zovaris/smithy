@@ -23,8 +23,8 @@ import "@zovaris/sephiro/css/slider.css";
 import "@zovaris/sephiro/css/toggle.css";
 import "../components/switch.css";
 import "./settings.css";
-import { ART_TITLES, type HomeArt, homeArtFrom, homeArtOf, homeArtValue, isDesktop } from "../lib/homeart";
-import { useEffect, useState } from "preact/hooks";
+import { ART_TITLES, type HomeArt, homeArtFrom, homeArtOf, homeArtValue, isDesktop, keepVis } from "../lib/homeart";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { type PushState, pushState, turnOff, turnOn } from "../lib/push";
 import { connectTest, removeKey, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
 import { api } from "../lib/auth";
@@ -242,7 +242,7 @@ export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows
       {(glass || has("Window")) && <h4 class="set-h">Window</h4>}
       {glass && (
         <div class="kv" id="set-glass">
-          <span class="lbl"><b>Translucent window</b><span class="t3">{g!.reduce ? "Off while the system's Reduce transparency is on." : "The sidebar, side panel and status bar let the desktop show through. The work sheet stays solid. The window reopens to switch."}</span></span>
+          <span class="lbl"><b>Translucent window</b><span class="t3">{g!.reduce ? "Off while the system's Reduce transparency is on." : "The sidebar, side panel and status bar let the desktop show through. The work sheet stays solid. The app restarts to switch."}</span></span>
           <Toggle label="Translucent window" checked={g!.on && !g!.reduce} disabled={g!.reduce} onCheckedChange={flip} />
         </div>
       )}
@@ -271,11 +271,21 @@ function HomeArtRows({ st, onMsg }: { st: Settings | null; onMsg: (m: string) =>
   useEffect(() => void (st && setA(homeArtOf(st))), [st]);
   const save = (k: string, v: string, said: string) => setSetting(k, v).then(() => onMsg(said), (x) => onMsg("error: " + err(x)));
   const art = (next: HomeArt) => (setA(next), save("ui.home_art", homeArtValue(next), "home background " + homeArtValue(next)));
-  const [t, setT] = useState(0);
+  // One pending save, kept across renders and sent at once if the page closes first.
+  const t = useRef<{ id: number; v: number } | null>(null);
+  const flush = () => {
+    const p = t.current;
+    if (!p) return;
+    clearTimeout(p.id);
+    t.current = null;
+    setSetting("ui.home_art_vis", String(p.v)).then(() => onMsg("Background visibility " + p.v), (x) => onMsg("Warning: background visibility kept on this device only (" + err(x) + ")"));
+  };
+  useEffect(() => flush, []);
   const vis = (v: number) => {
-    setA({ ...a, vis: v });
-    clearTimeout(t);
-    setT(window.setTimeout(() => save("ui.home_art_vis", String(v), "background visibility " + v), 300));
+    setA((was) => ({ ...was, vis: v }));
+    keepVis(v);
+    if (t.current) clearTimeout(t.current.id);
+    t.current = { id: window.setTimeout(flush, 300), v };
   };
   return (
     <>
