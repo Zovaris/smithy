@@ -223,11 +223,11 @@ jobs:
     name: web-sizes (${{ matrix.browser }} ${{ matrix.width }})
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: ./.github/actions/go
+        id: go
         if: needs.changes.outputs.web == 'true'
         with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
+          scope: web-sizes
       - name: Cache the embedded web UI
         id: web-build
         uses: actions/cache@v6
@@ -253,7 +253,7 @@ jobs:
         if: needs.changes.outputs.web == 'true' && matrix.browser != 'chromium'
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('web/package-lock.json') }}
+          key: playwright-ubuntu-24.04-${{ matrix.browser }}-${{ hashFiles('web/package-lock.json') }}
       - name: Install the browser (chromium is the runner's Google Chrome)
         if: needs.changes.outputs.web == 'true' && matrix.browser != 'chromium'
         working-directory: web
@@ -271,6 +271,10 @@ jobs:
           DEMO_CHROME: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
           SIZES_WIDTHS: ${{ matrix.width }}
         run: bash tests/web/run.sh
+      - uses: ./.github/actions/go-save
+        if: always() && needs.changes.outputs.web == 'true' && (github.event_name == 'push' || steps.go.outputs.warm != 'true')
+        with:
+          scope: web-sizes
   build:
     # every release target in one job; the Go build cache is shared across targets
     if: github.ref == 'refs/heads/main' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
