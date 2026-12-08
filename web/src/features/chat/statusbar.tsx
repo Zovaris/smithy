@@ -42,7 +42,7 @@ export function ContextPill({ store, s, window: w = 0 }: { store: Store; s: Sess
   const tip = `${(c?.est ? "about " : "") + used.toLocaleString()}${w ? " of " + w.toLocaleString() : ""} tokens${cost != null ? ", " + usd(cost) : ""}`;
   return (
     <span class="ctx-pill" title={tip}>
-      context
+      <span class="cl">context</span>
       {share != null && <i class={"dm" + tone} style={`--n:${N};--k:${Math.max(1, Math.round((used / w) * N))}`} role="meter" aria-label="Context used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share} />}
       <span class="lg-mono">{share != null ? share + "%" : (c?.est ? "~" : "") + kilo(used)}</span>
     </span>
