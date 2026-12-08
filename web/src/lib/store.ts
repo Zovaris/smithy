@@ -225,7 +225,10 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         const used = d.context_tokens || (d.input_tokens ?? 0) + (d.cache_read_tokens ?? 0) + (d.cache_write_tokens ?? 0);
         if (used) own("ctx")[id] = { used };
         const cv = n.convo[id];
-        if (d.output_tokens && cv?.[cv.length - 1]?.kind === "agent") {
+        // A harness whose answer comes whole (codex) reports its usage before the answer: it opens
+        // the turn the answer then lands in.
+        const lastKind = cv?.[cv.length - 1]?.kind;
+        if (d.output_tokens && (lastKind === "agent" || lastKind === "you")) {
           const t = agentTurn(id);
           t.out = (t.out ?? 0) + d.output_tokens;
           if (d.gen_ms) t.gen = (t.gen ?? 0) + d.gen_ms;
