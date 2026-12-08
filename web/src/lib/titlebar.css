@@ -13,3 +13,10 @@
   [data-titlebar="overlay"]:not([data-fullscreen]) .app:not(.collapsed) .head { padding-left: 24px; }
   [data-titlebar="overlay"]:not([data-fullscreen]) .side.set-side { padding-top: var(--strip); }
 }
+/* No strip of bench above the sheet: the sheet and the side panel run to the window's top edge, and
+   the sheet's head fades from the glass into the sheet, the way the sidebar meets the desktop. */
+@media (min-width: 760px) {
+  [data-titlebar="overlay"]:not([data-fullscreen]) .app > .main { margin-top: 0; border-top: 0; border-start-start-radius: 0; border-start-end-radius: 0; }
+  [data-titlebar="overlay"]:not([data-fullscreen]) .app > .rail:not(.sheet) { margin-top: 0; }
+  [data-titlebar="overlay"]:not([data-fullscreen]) .app > .main > .head { background: linear-gradient(to bottom, var(--t-bench, var(--t-side)), var(--t-bg)); border-bottom-color: transparent; }
+}
