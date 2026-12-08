@@ -1,5 +1,5 @@
 name: Save the Go caches
-description: Run last in a job on a push to main or release/*, so pull requests restore warm Go caches (a pull request cache is visible to that pull request alone, so pull requests never save).
+description: Run last in a job on a push to main or release/* (so pull requests restore warm Go caches) or when the job started cold. A pull request cache is visible to that pull request alone, so a warm pull request job never saves.
 inputs:
   scope:
     description: The scope given to the go action

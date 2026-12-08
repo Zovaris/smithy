@@ -65,6 +65,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/go
+        id: go
         with:
           scope: lint
       - name: Changelog fragments (a pull request never edits Unreleased directly)
@@ -85,7 +86,7 @@ jobs:
         with:
           version: v2.15.0
       - uses: ./.github/actions/go-save
-        if: github.event_name == 'push' && always()
+        if: always() && (github.event_name == 'push' || steps.go.outputs.warm != 'true')
         with:
           scope: lint
   test:
@@ -100,6 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/go
+        id: go
         with:
           scope: test
       - uses: ./.github/actions/webui
@@ -126,7 +128,7 @@ jobs:
           SMITHY_REQUIRE_WEB_BUILD: "1"
         run: go test $RACE ./internal/web ./internal/daemon
       - uses: ./.github/actions/go-save
-        if: github.event_name == 'push' && always()
+        if: always() && (github.event_name == 'push' || steps.go.outputs.warm != 'true')
         with:
           scope: test
   integration:
@@ -138,6 +140,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/go
+        id: go
         with:
           scope: integration
       - uses: ./.github/actions/webui
@@ -148,7 +151,7 @@ jobs:
           SKIP_GO_LINT: ${{ needs.changes.outputs.code == 'true' && '1' || '' }}
         run: tests/run.sh
       - uses: ./.github/actions/go-save
-        if: github.event_name == 'push' && always()
+        if: always() && (github.event_name == 'push' || steps.go.outputs.warm != 'true')
         with:
           scope: integration
   fuzz:
@@ -160,6 +163,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/go
+        id: go
         with:
           scope: fuzz
       - name: Fuzz the live channel frames and calls (10s each)
@@ -167,7 +171,7 @@ jobs:
           go test -run='^$' -fuzz=FuzzReadMessage -fuzztime=10s ./internal/wsframe
           go test -run='^$' -fuzz=FuzzCall -fuzztime=10s ./internal/live
       - uses: ./.github/actions/go-save
-        if: github.event_name == 'push' && always()
+        if: always() && (github.event_name == 'push' || steps.go.outputs.warm != 'true')
         with:
           scope: fuzz
   web:
