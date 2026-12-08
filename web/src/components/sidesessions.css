@@ -36,3 +36,13 @@
 .proj svg.i { transition: rotate var(--sph-motion-fast) var(--sph-ease-standard); }
 .proj[aria-expanded="true"] svg.i { rotate: 90deg; }
 .proj .pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A project's sessions hang off a 1px guide under its chevron (a tree line), indented past it. */
+.sessrow.in::before { content: ""; position: absolute; left: 14px; top: -1px; bottom: 0; width: 1px; background: var(--t-line-strong); pointer-events: none; }
+.sessrow.in .sess { padding-left: 26px; }
+/* Opening or folding a project grows or shrinks its rows (height, 180ms ease-out); reduced motion
+   skips it (the fold is instant). */
+[data-anim] .sessrow.grow, [data-anim] .sessrow.shrink { overflow: hidden; animation: sess-grow 180ms ease-out both; }
+[data-anim] .sessrow.shrink { animation-name: sess-shrink; }
+@keyframes sess-grow { from { height: 0; opacity: 0; } to { height: 33px; opacity: 1; } }
+@keyframes sess-shrink { from { height: 33px; opacity: 1; } to { height: 0; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-anim] .sessrow:is(.grow, .shrink) { animation: none; } }

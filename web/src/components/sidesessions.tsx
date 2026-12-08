@@ -28,10 +28,23 @@ export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: strin
   const [q, setQ] = useState("");
   const [find, setFind] = useState(false);
   const [shut, setShut] = useState<string[]>(() => pref("side.shut", "").split("\n").filter(Boolean));
+  // A project opens or folds in 180ms: its rows grow in, or shrink away before they leave the list.
+  const [moving, setMoving] = useState<{ p: string; dir: "grow" | "shrink" } | null>(null);
+  const timer = useRef(0);
   const fold = (p: string) => {
-    const next = shut.includes(p) ? shut.filter((x) => x !== p) : [...shut, p];
-    setShut(next);
-    setPref("side.shut", next.join("\n"));
+    const closing = !shut.includes(p);
+    const next = closing ? [...shut, p] : shut.filter((x) => x !== p);
+    const apply = () => (setShut(next), setPref("side.shut", next.join("\n")));
+    clearTimeout(timer.current);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-still")) return (setMoving(null), apply());
+    if (closing) {
+      setMoving({ p, dir: "shrink" });
+      timer.current = window.setTimeout(() => (apply(), setMoving(null)), 180);
+    } else {
+      apply();
+      setMoving({ p, dir: "grow" });
+      timer.current = window.setTimeout(() => setMoving(null), 180);
+    }
   };
   const live = useLive();
   const synced = !!live.synced;
@@ -41,8 +54,8 @@ export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: strin
   const all = ss.filter((s) => !s.archived === !arch);
   const shown = filterSessions(all, q);
   const archived = ss.length - ss.filter((s) => !s.archived).length;
-  const row = (s: Sess) => (
-    <div class="sessrow">
+  const row = (s: Sess, g?: string) => (
+    <div class={"sessrow" + (g === undefined ? "" : " in") + (moving && g === moving.p ? " " + moving.dir : "")}>
       <a class="sess" href={href({ name: "session", id: s.id })} onClick={(e) => follow(e, { name: "session", id: s.id })} aria-current={cur === s.id ? "page" : undefined}>
         <St s={s.status} />
         {s.fork_of && <span class="fk" title={"Forked from " + (ss.find((p) => p.id === s.fork_of)?.title ?? s.fork_of)}><G n="fork" /></span>}
@@ -56,17 +69,18 @@ export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: strin
   // The list as one run of entries (a project's heading, then its sessions), so a long one renders
   // the entries in view only. A filter opens every project.
   const entries: Entry[] = [];
+  const groupOf = new Map<string, string>();
   const opened = (k: string) => !!q.trim() || !shut.includes(k);
   if (arch) entries.push(...shown);
   else for (const g of projectGroups(shown)) {
     entries.push({ head: g.name, n: g.items.length });
-    if (opened(g.name)) entries.push(...g.items);
+    if (opened(g.name)) for (const s of g.items) { entries.push(s); groupOf.set(s.id, g.name); }
   }
   const box = useRef<HTMLDivElement>(null);
   const scroller = { get current() { return box.current?.closest<HTMLElement>(".side-list") ?? null; } };
   const vr = useRows({ count: entries.length, scroller, list: box, estimate: (i) => (isHead(entries[i]) ? 34 : 33), key: (i) => { const e = entries[i]; return isHead(e) ? "h:" + e.head : e.id; }, overscan: 10, keep: [entries.findIndex((e) => !isHead(e) && e.id === cur)] });
   const entry = (e: Entry) => {
-    if (!isHead(e)) return row(e);
+    if (!isHead(e)) return row(e, groupOf.get(e.id));
     const open = opened(e.head);
     return (
       <button type="button" class="proj" aria-expanded={open} onClick={() => fold(e.head)} title={open ? "Fold " + e.head : "Open " + e.head}>
@@ -87,13 +101,13 @@ export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: strin
       )}
       {!shown.length && (synced || down || q.trim() || arch ? <p class="muted-empty">{q.trim() ? "No session matches." : arch ? "No archived sessions." : down ? `Can't reach ${host}. Trying again…` : "No sessions yet."}</p> : <Loading page={false} label="Reading sessions" />)}
       {vr.on ? (
-        <div ref={box} role="list" aria-label="Sessions" style={`position:relative;height:${vr.size}px`}>
+        <div ref={box} role="list"  aria-label="Sessions" style={`position:relative;height:${vr.size}px`}>
           {vr.items.map((r) => (
             <div key={r.key} role="listitem" aria-setsize={entries.length} aria-posinset={r.index + 1} data-index={r.index} ref={vr.v.measureElement}
               style={at(r, vr.v.options.scrollMargin)}>{entry(entries[r.index])}</div>
           ))}
         </div>
-      ) : entries.map(entry)}
+      ) : <div data-anim="">{entries.map(entry)}</div>}
     </div>
   );
 }
