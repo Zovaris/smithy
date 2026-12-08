@@ -5,8 +5,7 @@
 .rail .add { color: color-mix(in srgb, var(--t-ok) 50%, var(--t-text-3)); }
 .rail .del { color: color-mix(in srgb, var(--t-fail) 50%, var(--t-text-3)); }
 .rail .here { background: var(--t-raised); box-shadow: inset 3px 0 var(--t-ember); }
-/* The context panel: the sidebar's surface, so it reads as a panel beside the chat, not part of it. */
-.app > .rail:not(.sheet) { background: var(--t-side); gap: 20px; }
+.app > .rail:not(.sheet) { gap: 20px; }
 /* Sections, not cards: content on the panel, a hairline between rows. */
 .rail .card { border: 0; background: none; border-radius: 0; }
 .rail .card.pad { padding: 0; }

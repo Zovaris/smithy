@@ -169,6 +169,9 @@
 :is(#set-homevis, #set-tint) .dotrange { flex: none; width: 148px; margin-right: 8px; }
 .dotrange .sph-slider__head { display: none; }
 .dotrange .sph-slider__input { --on: round(down, var(--sph-slider-progress, 0%), 3.3334%); --dots: repeating-linear-gradient(90deg, transparent 0 3px, var(--t-bg) 3px 5px), linear-gradient(90deg, var(--t-ember) var(--on), color-mix(in srgb, var(--t-text) 16%, transparent) var(--on)); height: var(--control-h); border-radius: var(--radius-sm); }
+/* Transparency starts at 40%, not 0: its lowest step still lights one dot, so the minimum reads as
+   a value, not as off. */
+#set-tint .dotrange .sph-slider__input { --on: max(5px, round(down, var(--sph-slider-progress, 0%), 3.3334%)); }
 .dotrange .sph-slider__input::-webkit-slider-runnable-track { height: 8px; border-radius: 0; background: var(--dots); }
 .dotrange .sph-slider__input::-moz-range-track { height: 8px; border-radius: 0; background: var(--dots); }
 .dotrange .sph-slider__input::-moz-range-progress { background: none; }

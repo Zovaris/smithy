@@ -287,7 +287,7 @@ export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows
       {(glass || has("Window")) && <h4 class="set-h">Window</h4>}
       {glass && (
         <div class="kv" id="set-glass">
-          <span class="lbl"><b>Translucent window</b><span class="t3">{g!.reduce ? "Off while the system's Reduce transparency is on." : "The sidebar, side panel and status bar let the desktop show through. The work sheet stays solid."}</span></span>
+          <span class="lbl"><b>Translucent window</b><span class="t3">{g!.reduce ? "Off while the system's Reduce transparency is on." : "The sidebar and status bar let the desktop show through. The work sheet and side panel stay solid."}</span></span>
           <Toggle label="Translucent window" checked={g!.on && !g!.reduce} disabled={g!.reduce} onCheckedChange={flip} />
         </div>
       )}
