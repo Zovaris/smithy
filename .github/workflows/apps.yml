@@ -1,7 +1,7 @@
 name: apps
 # The desktop app (apps/shell, ADR 0024). A pull request that touches apps/ runs only the
 # launcher's tests and type check and rustfmt (no Rust build: minutes per OS). A v* tag builds
-# macOS (arm64, x64), Linux and Windows, waits for the release job's GitHub release and uploads
+# macOS (arm64), Linux and Windows, waits for the release job's GitHub release and uploads
 # the bundles plus latest.json for the updater. Unsigned by choice: macOS is ad-hoc signed.
 on:
   pull_request:
@@ -41,11 +41,10 @@ jobs:
       matrix:
         include:
           - { os: macos-latest, target: aarch64-apple-darwin, platform: darwin-aarch64 }
-          - { os: macos-latest, target: x86_64-apple-darwin, platform: darwin-x86_64 }
           - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, platform: linux-x86_64 }
           - { os: windows-latest, target: x86_64-pc-windows-msvc, platform: windows-x86_64 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

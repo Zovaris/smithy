@@ -20,15 +20,14 @@
   watcher, notifications, updater); `bridge.js` gives the web app the plugins' fetch and
   WebSocket; the window runs `web/`'s `npm run build:app`. Run `npm ci && npm test` there,
   `cargo test` in `src-tauri/`, and `npx tauri build` for a local app. The `apps` workflow checks
-  pull requests that touch `apps/` (tests, type check, rustfmt) and builds the three OSes only on
-  a `v*` tag; the `go` job skips an `apps/`-only change.
-- Pull requests run `check`, the one gate, in three jobs: `go` (changelog fragments, gofmt, vet,
-  golangci-lint, `go test`, every offline test through the binary; into `main` also `-race`, the 10s
-  fuzz and a Windows and macOS build), `web` (tests, typecheck, `bun check`, Oxlint, the size
-  budget and the 32px control walk at every width; it stops after the diff when nothing the web reads
-  changed) and, into `main`, `windows-launcher`. A push to `main` only compiles, to save the Go cache every
-  pull request restores; a push to `release/*` runs `go`'s tests and saves its own. A tag's release job checks that its commit passed `check` instead of
-  testing again. The demo is recorded by hand (the `demo` workflow). Drafts run nothing.
+  pull requests that touch `apps/` (tests, type check, rustfmt). A `v*` tag builds desktop installers
+  for macOS arm64, Linux x64 and Windows x64. The Go CLI release has its own platform list.
+- Pull requests run the `check` gate. The changed paths select Go tests and lint, skill and CLI
+  integration tests, the web build and 32px control walk, and the Windows launcher smoke test.
+  Changelog fragments are checked on every ready pull request. Unknown paths run all applicable
+  checks. Go changes into `main` also run race detection, fuzzing and Windows/macOS cross-builds.
+  A push to `main` warms the Go cache; a push to `release/*` runs Go tests and saves its own cache.
+  Drafts skip component jobs. The demo is recorded by hand.
   A `v*` tag runs `release`: it checks the tag matches
   `shared/VERSION`, packs one archive per platform (darwin, linux arm64 and amd64, windows: smithy, smithy-md and rg;
   `scripts/release-build.sh`), writes `checksums.txt`, attests the build and publishes the GitHub release with the
