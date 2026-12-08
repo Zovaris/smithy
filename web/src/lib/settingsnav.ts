@@ -326,7 +326,7 @@ export function openSection(loc: string, nav: Section[], store: Store | null = l
     }
   }
   const id = nav.find((x) => x.id === want)?.id;
-  if (!id) return nav[0]?.id ?? "agents";
+  if (!id) return nav.find((x) => x.id === "agents")?.id ?? nav[0]?.id ?? "agents";
   try {
     store?.setItem(LAST, id);
   } catch {
