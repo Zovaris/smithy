@@ -56,17 +56,32 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || do
 const ease = () => getComputedStyle(document.documentElement).getPropertyValue("--sph-ease-emphasis").trim() || "ease-out";
 
 // swap crossfades host's other children out (from wherever they are, so a click mid-fade never
-// jumps) while `next`, already appended, fades in: opacity only, 400ms, 120ms under reduced motion.
+// jumps) while `next`, already appended, fades in: opacity only, 450ms, 120ms under reduced motion.
+// It steps inline opacity each frame rather than leaning on a CSS transition or the Web Animations
+// API: in the app's WebView a canvas drawn in the same task it was appended showed at once. A new
+// swap on the same host takes over the running one, so rapid clicks never stack fades.
+const fading = new WeakMap<HTMLElement, number>();
 function swap(host: HTMLElement, next: HTMLElement) {
-  const duration = still() ? 120 : 400, easing = ease();
-  for (const o of Array.from(host.children) as HTMLElement[]) {
-    if (o === next) continue;
-    const from = getComputedStyle(o).opacity;
-    o.getAnimations().forEach((a) => a.cancel());
+  cancelAnimationFrame(fading.get(host) ?? 0);
+  const duration = still() ? 120 : 450;
+  const olds = (Array.from(host.children) as HTMLElement[]).filter((o) => o !== next).map((o) => {
     o.setAttribute("aria-hidden", "true");
-    o.animate([{ opacity: from }, { opacity: 0 }], { duration, easing, fill: "forwards" }).onfinish = () => o.remove();
-  }
-  next.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing });
+    o.style.transition = "none";
+    return { o, from: Number(getComputedStyle(o).opacity) };
+  });
+  next.style.transition = "none";
+  next.style.opacity = "0";
+  let t0 = -1;
+  const step = (now: number) => {
+    if (t0 < 0) t0 = now;
+    const t = Math.min(1, (now - t0) / duration), e = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+    next.style.opacity = String(e);
+    for (const { o, from } of olds) o.style.opacity = String(from * (1 - e));
+    if (t < 1) return void fading.set(host, requestAnimationFrame(step));
+    for (const { o } of olds) o.remove();
+    fading.delete(host);
+  };
+  fading.set(host, requestAnimationFrame(step));
 }
 
 // HomeBg draws the background and, once a painting shows, names it in the view's corner (artist,
