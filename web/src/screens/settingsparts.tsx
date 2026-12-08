@@ -32,7 +32,7 @@ import type { SettingRow } from "../lib/parity";
 import { type DoctorRow, doctorRows } from "../lib/doctor";
 import { fails, notify } from "../lib/notify";
 import { desktopNotify } from "../lib/servers";
-import { applyLevel, desktopGlass, levelOf, type GlassState } from "../lib/glass";
+import { applyLevel, desktopGlass, levelOf, showGlass, type GlassState } from "../lib/glass";
 import { appearanceParts, controlFor, plainHelp, testLine, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
@@ -208,7 +208,7 @@ export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows
     saveAccent(api, n).then(() => onMsg(""), (x) => (setTheme(was), applyAccent(was), onMsg("error: " + err(x))));
   };
   const flip = (on: boolean) =>
-    d && g && d.set(on).then(() => (setG({ ...g, on }), setSetting("ui.transparency", on ? "on" : "off").catch(() => {}))), fails("Could not change transparency"));
+    d && g && d.set(on).then(() => (setSetting("ui.transparency", on ? "on" : "off").catch(() => {}), d.get().then((n) => (setG(n), showGlass(n.active)))), fails("Could not change transparency"));
   const glass = !!d && !!g?.supported;
   const parts = appearanceParts(rows);
   const keys = (label: string) => {
@@ -242,7 +242,7 @@ export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows
       {(glass || has("Window")) && <h4 class="set-h">Window</h4>}
       {glass && (
         <div class="kv" id="set-glass">
-          <span class="lbl"><b>Translucent window</b><span class="t3">{g!.reduce ? "Off while the system's Reduce transparency is on." : "The sidebar, side panel and status bar let the desktop show through. The work sheet stays solid. The app restarts to switch."}</span></span>
+          <span class="lbl"><b>Translucent window</b><span class="t3">{g!.reduce ? "Off while the system's Reduce transparency is on." : "The sidebar, side panel and status bar let the desktop show through. The work sheet stays solid."}</span></span>
           <Toggle label="Translucent window" checked={g!.on && !g!.reduce} disabled={g!.reduce} onCheckedChange={flip} />
         </div>
       )}

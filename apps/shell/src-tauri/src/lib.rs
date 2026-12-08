@@ -209,7 +209,9 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
         .title("smithy")
         .inner_size(1280.0, 820.0)
         .min_inner_size(900.0, 600.0)
-        .transparent(want)
+        // Transparent wherever the choice is offered, on or off: the material then comes and goes
+        // on this window (set_glass) and switching never rebuilds it or restarts the app.
+        .transparent(glass::supported(glass::OS))
         .initialization_script(init_script(&base, &token, want));
     // macOS: no title bar of its own; the traffic lights sit over the page's top-left corner, centered
     // in the page's 48px title strip, and the page's headers carry data-tauri-drag-region. Windows and Linux keep native decorations.
@@ -535,25 +537,31 @@ fn glass_state(app: AppHandle) -> serde_json::Value {
     })
 }
 
-// set_glass saves the choice and, when it changes the window, restarts the app: a window's
-// transparency and its material are fixed when it is made. Destroying the window from its own
-// call and building another under the same label raced the teardown (the new one was never made,
-// or the old one was used after it was freed); a fresh process builds it once, at startup.
+// set_glass saves the choice and puts the material on the open window or takes it off, live.
+// The window is always built transparent where the choice exists, so nothing is rebuilt: a
+// restart (0.30.0-r2) relaunched through LaunchServices while this process still held the
+// single-instance lock, so the new one handed over to the dying one and quit, and the app was gone.
+// A sync command runs on the main thread, where AppKit wants the material changed.
 #[tauri::command]
 fn set_glass(app: AppHandle, on: bool) -> Result<(), String> {
     let st = shell(&app);
-    let was = glass::wanted(
-        st.file.lock().unwrap().glass,
-        glass::OS,
-        glass::reduce_transparency(),
-    );
     {
         let mut f = st.file.lock().unwrap();
         f.glass = Some(on);
         servers::save(&st.path, &f).map_err(|e| e.to_string())?;
     }
-    if was != glass::wanted(Some(on), glass::OS, glass::reduce_transparency()) {
-        app.request_restart();
+    let want = glass::wanted(Some(on), glass::OS, glass::reduce_transparency());
+    let mut active = st.glass.lock().unwrap();
+    if want == *active {
+        return Ok(());
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        if want {
+            *active = glass::apply(&w);
+        } else {
+            glass::clear(&w);
+            *active = false;
+        }
     }
     Ok(())
 }

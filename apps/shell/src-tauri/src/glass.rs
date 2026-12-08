@@ -77,6 +77,17 @@ pub fn apply(w: &tauri::WebviewWindow) -> bool {
     }
 }
 
+// clear takes the material away again; the window stays transparent and the page paints itself
+// solid (no data-glass), so it looks like an opaque window.
+pub fn clear(w: &tauri::WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    let _ = window_vibrancy::clear_vibrancy(w);
+    #[cfg(windows)]
+    let _ = window_vibrancy::clear_mica(w);
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let _ = w;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
