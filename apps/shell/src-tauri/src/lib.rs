@@ -535,8 +535,10 @@ fn glass_state(app: AppHandle) -> serde_json::Value {
     })
 }
 
-// set_glass saves the choice and, when it changes the window, rebuilds it: a window's
-// transparency is fixed when it is made.
+// set_glass saves the choice and, when it changes the window, restarts the app: a window's
+// transparency and its material are fixed when it is made. Destroying the window from its own
+// call and building another under the same label raced the teardown (the new one was never made,
+// or the old one was used after it was freed); a fresh process builds it once, at startup.
 #[tauri::command]
 fn set_glass(app: AppHandle, on: bool) -> Result<(), String> {
     let st = shell(&app);
@@ -550,17 +552,10 @@ fn set_glass(app: AppHandle, on: bool) -> Result<(), String> {
         f.glass = Some(on);
         servers::save(&st.path, &f).map_err(|e| e.to_string())?;
     }
-    if was == glass::wanted(Some(on), glass::OS, glass::reduce_transparency()) {
-        return Ok(());
+    if was != glass::wanted(Some(on), glass::OS, glass::reduce_transparency()) {
+        app.request_restart();
     }
-    let h = app.clone();
-    app.run_on_main_thread(move || {
-        if let Some(w) = h.get_webview_window("main") {
-            let _ = w.destroy();
-        }
-        let _ = open_main(&h);
-    })
-    .map_err(|e| e.to_string())
+    Ok(())
 }
 
 // glass_theme matches the material to the page's light or dark mode, which may differ from the

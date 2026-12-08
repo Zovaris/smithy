@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "preact/hooks";
 import { loadSettings } from "../../lib/actions";
-import { homeArtOf } from "../../lib/homeart";
+import { HOME_VIS_EVENT, homeArtOf } from "../../lib/homeart";
 import "./homebg.css";
 
 // The Home background where no painting shows (a browser, or the desktop app with ui.home_art
@@ -88,7 +88,9 @@ export function HomeField() {
     ro.observe(cv);
     const mo = new MutationObserver(() => { requestAnimationFrame(run); window.setTimeout(run, 400); });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-accent"] });
-    return () => { alive = false; ro.disconnect(); mo.disconnect(); clearTimeout(t); };
+    const onVis = (e: Event) => { vis = (e as CustomEvent<number>).detail / 100; run(); };
+    addEventListener(HOME_VIS_EVENT, onVis);
+    return () => { alive = false; ro.disconnect(); mo.disconnect(); clearTimeout(t); removeEventListener(HOME_VIS_EVENT, onVis); };
   }, []);
   return <canvas ref={ref} class="ns-bg" aria-hidden="true" />;
 }

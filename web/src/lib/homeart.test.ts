@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ART, ART_COUNT, ART_TITLES, artCredit, homeArtFrom, homeArtOf, homeArtValue, isDesktop, pickArt, VIS_DEFAULT } from "./homeart";
+import { ART, ART_COUNT, ART_TITLES, artCredit, homeArtFrom, homeArtOf, homeArtValue, HOME_VIS_EVENT, isDesktop, keepVis, pickArt, VIS_DEFAULT, VIS_LOCAL } from "./homeart";
 
 const rows = (o: Record<string, string>) => ({ settings: Object.entries(o).map(([key, value]) => ({ key, value })) });
 
@@ -97,5 +97,30 @@ describe("the paintings' credits", () => {
   it("turns the one list's value into ui.home_art and back", () => {
     for (const v of ["random", "off", "0", "13"]) expect(homeArtValue(homeArtFrom(v, 40))).toBe(v);
     expect(homeArtFrom("7", 40)).toEqual({ mode: "fixed", n: 7, vis: 40 });
+  });
+});
+
+describe("visibility kept on this device", () => {
+  const mem = (v: string | null) => ({ getItem: () => v });
+  it("uses the device's copy when the daemon has no ui.home_art_vis row (an older daemon)", () => {
+    expect(homeArtOf(rows({ "ui.home_art": "3" }), mem("0")).vis).toBe(0);
+    expect(homeArtOf(null, mem("25")).vis).toBe(25);
+  });
+  it("prefers the daemon's row, and ignores a bad device copy", () => {
+    expect(homeArtOf(rows({ "ui.home_art_vis": "40" }), mem("0")).vis).toBe(40);
+    expect(homeArtOf(null, mem("abc")).vis).toBe(VIS_DEFAULT);
+  });
+  it("keepVis stores the value and tells a Home on screen", () => {
+    const bus = new EventTarget();
+    const g = globalThis as unknown as Record<string, unknown>;
+    const kept: Record<string, string> = {};
+    Object.assign(g, { dispatchEvent: bus.dispatchEvent.bind(bus), localStorage: { setItem: (k: string, v: string) => (kept[k] = v) } });
+    const seen: number[] = [];
+    bus.addEventListener(HOME_VIS_EVENT, (e) => seen.push((e as CustomEvent<number>).detail));
+    keepVis(15);
+    delete g.dispatchEvent;
+    delete g.localStorage;
+    expect(seen).toEqual([15]);
+    expect(kept[VIS_LOCAL]).toBe("15");
   });
 });

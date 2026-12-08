@@ -5,7 +5,7 @@ import { G } from "../../components/glyphs";
 import { loadSettings, setSetting } from "../../lib/actions";
 import { fails } from "../../lib/notify";
 import "./homebg.css";
-import { ART_COUNT, artBytes, artCredit, type HomeArt, homeArtOf, pickArt } from "../../lib/homeart";
+import { ART_COUNT, artBytes, artCredit, type HomeArt, HOME_VIS_EVENT, homeArtOf, pickArt } from "../../lib/homeart";
 import { drawField } from "./homefield";
 
 // The Home background (desktop app only): a public-domain painting re-drawn as a dense colour
@@ -215,7 +215,9 @@ export function HomeBg() {
     ro.observe(cv);
     const mo = new MutationObserver(() => { requestAnimationFrame(run); window.setTimeout(run, 400); });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-accent"] });
-    return () => { alive = false; seq++; ro.disconnect(); mo.disconnect(); clearTimeout(t); };
+    const onVis = (e: Event) => { vis = (e as CustomEvent<number>).detail / 100; run(); };
+    addEventListener(HOME_VIS_EVENT, onVis);
+    return () => { alive = false; seq++; ro.disconnect(); mo.disconnect(); clearTimeout(t); removeEventListener(HOME_VIS_EVENT, onVis); };
   }, []);
   useEffect(() => {
     const h = text.current;
