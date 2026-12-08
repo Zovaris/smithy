@@ -21,6 +21,7 @@ jobs:
       RACE: ${{ (github.event_name == 'push' || github.base_ref == 'main') && '-race' || '' }}
     if: github.event.pull_request.draft != true
     runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 15
     steps:
       - uses: useblacksmith/checkout@v1
       - name: What changed
@@ -140,6 +141,7 @@ jobs:
   web:
     if: github.event.pull_request.draft != true
     runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 15
     steps:
       - uses: useblacksmith/checkout@v1
       - name: What changed
@@ -186,6 +188,7 @@ jobs:
     # The control size walk, one job per engine and window width so they run side by side.
     if: github.event.pull_request.draft != true
     runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -257,6 +260,7 @@ jobs:
     # every release target in one job; the Go build cache is shared across targets
     if: github.event_name == 'push' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
     runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 15
     steps:
       - uses: useblacksmith/checkout@v1
       - uses: actions/setup-go@v7
@@ -290,6 +294,7 @@ jobs:
     # Records the demo (demo/run.sh): the TUI tape and the web screenshots, kept as an artifact.
     if: github.event_name == 'push' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
     runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 15
     steps:
       - uses: useblacksmith/checkout@v1
       - uses: actions/setup-go@v7
@@ -321,6 +326,7 @@ jobs:
   windows-launcher:
     if: github.event_name == 'push' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
     runs-on: blacksmith-2vcpu-windows-2025
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: install.sh installs the latest release under Git Bash
@@ -349,6 +355,7 @@ jobs:
     if: always()
     needs: [go, web, web-sizes, build, demo, windows-launcher]
     runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 15
     steps:
       - name: Every check job passed
         run: |
