@@ -85,7 +85,7 @@ func Cost(c *float64) string {
 
 // FromClaude parses the result object `claude -p --output-format json` prints when it ends:
 // usage.{input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens}
-// and total_cost_usd. text is the run's final answer (the `result` field).
+// total_cost_usd and duration_api_ms (the model's time, as GenMS). text is the run's final answer (the `result` field).
 func FromClaude(line []byte) (u Usage, text string, ok bool) {
 	var r struct {
 		Type    string            `json:"type"`
@@ -94,6 +94,7 @@ func FromClaude(line []byte) (u Usage, text string, ok bool) {
 		Errors  []json.RawMessage `json:"errors"`
 		Result  string            `json:"result"`
 		Cost    *float64          `json:"total_cost_usd"`
+		APIMS   int64             `json:"duration_api_ms"`
 		Usage   *struct {
 			Input      int64  `json:"input_tokens"`
 			Output     int64  `json:"output_tokens"`
@@ -121,7 +122,7 @@ func FromClaude(line []byte) (u Usage, text string, ok bool) {
 			}
 		}
 	}
-	u = Usage{Input: r.Usage.Input, Output: r.Usage.Output, CacheWrite: r.Usage.CacheWrite, CostUSD: r.Cost}
+	u = Usage{Input: r.Usage.Input, Output: r.Usage.Output, CacheWrite: r.Usage.CacheWrite, CostUSD: r.Cost, GenMS: max(r.APIMS, 0)}
 	if r.Usage.CacheRead != nil && *r.Usage.CacheRead >= 0 {
 		u.CacheRead = *r.Usage.CacheRead
 		u.CacheReadKnown = true
