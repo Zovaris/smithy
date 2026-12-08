@@ -10,16 +10,24 @@ type Span = { secs: number; tokens: number; real: boolean } | null;
 
 // span is a finished agent turn's streaming time, from its first event to its last (or, without
 // that, to the next item or the session's last update), or the model's own step times when the
-// harness sent them (OpenCode, whose text comes whole), and its output tokens: the daemon's count
+// harness sent them (OpenCode, codex: their text comes whole). A turn whose text came whole with
+// no step times (agy, cursor, pi, dsh, grok…) is timed from its prompt instead, an estimate that
+// includes the harness starting up, so its rate shows with ~. Its output tokens: the daemon's count
 // when it reported one, else about four characters a token. Null while it runs or when untimed.
 export function span(items: Item[], k: number, updated: string, running: boolean): Span {
   const it = items[k];
   const last = k === items.length - 1;
   if (!it || it.kind !== "agent" || (last && running)) return null;
   const end = Date.parse(it.end ?? (last ? updated : items[k + 1].at));
-  const secs = it.gen ? it.gen / 1000 : (end - Date.parse(it.at)) / 1000;
+  let secs = it.gen ? it.gen / 1000 : (end - Date.parse(it.at)) / 1000;
   if (!(secs >= 0)) return null;
-  return it.out ? { secs, tokens: it.out, real: true } : { secs, tokens: turnText(it).length / 4, real: false };
+  let rough = false;
+  const prev = items[k - 1];
+  if (!it.gen && secs < 1 && prev?.kind === "you" && (end - Date.parse(prev.at)) / 1000 >= 1) {
+    secs = (end - Date.parse(prev.at)) / 1000;
+    rough = true;
+  }
+  return it.out ? { secs, tokens: it.out, real: !rough } : { secs, tokens: turnText(it).length / 4, real: false };
 }
 
 // rateText is a tok/s figure, or "" when the time is under a second or the rate is not believable.
