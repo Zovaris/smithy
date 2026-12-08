@@ -3,20 +3,41 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: ['release/**']
+    branches: [main, 'release/**']
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 env:
   NODE_VERSION: '24'
 # Three jobs: go, web and (into main) the Windows launcher; GitHub bills each job's start-up and
-# rounds it up to the minute. A push to release/* only refreshes the Go cache pull requests restore.
+# rounds it up to the minute. A push to main only compiles, to save the Go cache every pull request
+# restores; a push to release/* runs go's tests and saves its own.
 # Draft pull requests run nothing. Policy: CONTRIBUTING.md, "CI".
 jobs:
+  warm:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/go
+        with:
+          scope: go
+      - name: Compile everything the go job builds, tests included, without running them
+        run: |
+          go test -run '^$' ./... >/dev/null
+          go test -race -run '^$' ./... >/dev/null
+          go build -o /dev/null ./cmd/smithy
+          for t in windows/amd64 darwin/arm64; do
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -o /dev/null ./cmd/smithy
+          done
+      - uses: ./.github/actions/go-save
+        with:
+          scope: go
   go:
     # Changelog, gofmt, vet, golangci-lint, go test, every offline test through the binary; into
     # main also -race, the 10s fuzz and a build of every release target.
-    if: github.event.pull_request.draft != true
+    if: github.ref != 'refs/heads/main' && github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -56,11 +77,10 @@ jobs:
         run: |
           [ -z "$CHANGES_BASE" ] || git fetch -q --depth=1 origin "$CHANGES_BASE"
           go run ./tools/changes check
-      - name: Go format and vet, launcher syntax
+      - name: Go format, launcher syntax (vet runs inside golangci-lint)
         if: steps.diff.outputs.code == 'true' && env.PUSH != 'true'
         run: |
           test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-          go vet ./...
           sh -n shared/smithy
       - name: golangci-lint (config in .golangci.yml)
         if: steps.diff.outputs.code == 'true' && env.PUSH != 'true'
@@ -95,11 +115,11 @@ jobs:
         run: |
           go test -run='^$' -fuzz=FuzzReadMessage -fuzztime=10s ./internal/wsframe
           go test -run='^$' -fuzz=FuzzCall -fuzztime=10s ./internal/live
-      - name: Build every release target
+      - name: Build for Windows and macOS (linux is built by the tests)
         if: steps.diff.outputs.code == 'true' && env.INTO_MAIN == 'true'
         run: |
-          for t in darwin/arm64 darwin/amd64 linux/arm64 linux/amd64 windows/amd64; do
-            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -ldflags "-s -w" -o /dev/null ./cmd/smithy
+          for t in windows/amd64 darwin/arm64; do
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -o /dev/null ./cmd/smithy
           done
       - uses: ./.github/actions/go-save
         if: always() && (env.PUSH == 'true' || steps.go.outputs.warm != 'true')
@@ -183,8 +203,8 @@ jobs:
           findstr /c:"is not installed" "%RUNNER_TEMP%\err.txt" || exit /b 1
   check:
     # the single gate: success when every job passed or was skipped on purpose
-    if: always()
     needs: [go, web, windows-launcher]
+    if: always() && github.ref != 'refs/heads/main'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:

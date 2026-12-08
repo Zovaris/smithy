@@ -24,10 +24,10 @@
   a `v*` tag; the `go` job skips an `apps/`-only change.
 - Pull requests run `check`, the one gate, in three jobs: `go` (changelog fragments, gofmt, vet,
   golangci-lint, `go test`, every offline test through the binary; into `main` also `-race`, the 10s
-  fuzz and a build of every release target), `web` (tests, typecheck, `bun check`, Oxlint, the size
+  fuzz and a Windows and macOS build), `web` (tests, typecheck, `bun check`, Oxlint, the size
   budget and the 32px control walk at every width; it stops after the diff when nothing the web reads
-  changed) and, into `main`, `windows-launcher`. A push to `release/*` only refreshes the Go cache;
-  a push to `main` runs nothing. A tag's release job checks that its commit passed `check` instead of
+  changed) and, into `main`, `windows-launcher`. A push to `main` only compiles, to save the Go cache every
+  pull request restores; a push to `release/*` runs `go`'s tests and saves its own. A tag's release job checks that its commit passed `check` instead of
   testing again. The demo is recorded by hand (the `demo` workflow). Drafts run nothing.
   A `v*` tag runs `release`: it checks the tag matches
   `shared/VERSION`, packs one archive per platform (darwin, linux arm64 and amd64, windows: smithy, smithy-md and rg;
