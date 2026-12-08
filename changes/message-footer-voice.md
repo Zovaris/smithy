@@ -5,6 +5,10 @@
 
 ### Fixed
 
-- OpenCode turns show their output rate (tok/s) under the answer. OpenCode sends an answer's text
-  whole, so the rate is timed by its steps (start to finish) instead of by the stream.
+- Every harness's answer shows its output rate (tok/s) when it can be worked out. Claude Code,
+  codex and OpenCode report output tokens and are timed by the model's own time (Claude's API
+  time, codex's turn start to finish, OpenCode's steps), since their text often arrives whole.
+  Harnesses that report no tokens (Antigravity, Cursor, pi, dsh, grok, ACP agents) show an
+  estimate marked `~`: about four characters a token, timed from the prompt when the text came
+  whole.
 - The icons under an answer sit closer together, the first one in line with the answer's text.
