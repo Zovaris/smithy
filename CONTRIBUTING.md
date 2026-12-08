@@ -22,18 +22,14 @@
   `cargo test` in `src-tauri/`, and `npx tauri build` for a local app. The `apps` workflow checks
   pull requests that touch `apps/` (tests, type check, rustfmt) and builds the three OSes only on
   a `v*` tag; the `go` job skips an `apps/`-only change.
-- Pull requests run `check`, the one gate, on GitHub-hosted 4 vCPU runners: `lint` (gofmt, vet,
-  golangci-lint), `test` (`go test`), `integration` (every offline test through the binary), `fuzz`,
-  `web` (`bun check`, Oxlint, tests and the size budget) and `web-sizes` side by side. Pushes to
-  `main` and `release/*` save the Go caches that pull requests restore. Web sizes walk chromium at
-  every width on a pull request, and webkit too on a push. A Markdown- or `docs/`-only change skips the
-  Go tests. For PRs that change only `web/`, Go runs the harness tests for `internal/web` and
-  `internal/daemon`. The web checks run when `web/`, the TUI command list, or the check workflow
-  changes. Drafts run nothing, and a new push cancels the PR's running checks. The race detector
-  and the 10s fuzz runs only for pull requests into `main` and pushes to `main`; PRs into
-  `release/*` run the same tests without `-race`. The build per release
-  target, the demo and the Windows launcher run only for pull requests into `main` and pushes to
-  `main`. A `v*` tag runs `release`: it checks the tag matches
+- Pull requests run `check`, the one gate, in three jobs: `go` (changelog fragments, gofmt, vet,
+  golangci-lint, `go test`, every offline test through the binary; into `main` also `-race`, the 10s
+  fuzz and a build of every release target), `web` (tests, typecheck, `bun check`, Oxlint, the size
+  budget and the 32px control walk at every width; it stops after the diff when nothing the web reads
+  changed) and, into `main`, `windows-launcher`. A push to `release/*` only refreshes the Go cache;
+  a push to `main` runs nothing. A tag's release job checks that its commit passed `check` instead of
+  testing again. The demo is recorded by hand (the `demo` workflow). Drafts run nothing.
+  A `v*` tag runs `release`: it checks the tag matches
   `shared/VERSION`, packs one archive per platform (darwin, linux arm64 and amd64, windows: smithy, smithy-md and rg;
   `scripts/release-build.sh`), writes `checksums.txt`, attests the build and publishes the GitHub release with the
   CHANGELOG section's plain notes (everything above `### Details`) as notes.
