@@ -217,9 +217,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests walk chromium at every width and webkit at the phone width; pushes to main
-        # and release/* walk the full matrix.
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"browser":"chromium","width":"1440"},{"browser":"chromium","width":"1024"},{"browser":"chromium","width":"390"},{"browser":"webkit","width":"390"}]' || '[{"browser":"chromium","width":"1440"},{"browser":"chromium","width":"1024"},{"browser":"chromium","width":"390"},{"browser":"webkit","width":"1440"},{"browser":"webkit","width":"1024"},{"browser":"webkit","width":"390"}]') }}
+        # Pull requests walk chromium at every width; webkit (its system libraries cost a minute of
+        # apt on every job) joins on pushes to main and release/*, which walk the full matrix.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"browser":"chromium","width":"1440"},{"browser":"chromium","width":"1024"},{"browser":"chromium","width":"390"}]' || '[{"browser":"chromium","width":"1440"},{"browser":"chromium","width":"1024"},{"browser":"chromium","width":"390"},{"browser":"webkit","width":"1440"},{"browser":"webkit","width":"1024"},{"browser":"webkit","width":"390"}]') }}
     name: web-sizes (${{ matrix.browser }} ${{ matrix.width }})
     steps:
       - uses: actions/checkout@v7

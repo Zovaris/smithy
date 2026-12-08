@@ -26,7 +26,7 @@
   golangci-lint), `test` (`go test`), `integration` (every offline test through the binary), `fuzz`,
   `web` (`bun check`, Oxlint, tests and the size budget) and `web-sizes` side by side. Pushes to
   `main` and `release/*` save the Go caches that pull requests restore. Web sizes walk chromium at
-  every width and webkit at the phone width on a pull request, the full matrix on a push. A Markdown- or `docs/`-only change skips the
+  every width on a pull request, and webkit too on a push. A Markdown- or `docs/`-only change skips the
   Go tests. For PRs that change only `web/`, Go runs the harness tests for `internal/web` and
   `internal/daemon`. The web checks run when `web/`, the TUI command list, or the check workflow
   changes. Drafts run nothing, and a new push cancels the PR's running checks. The race detector
