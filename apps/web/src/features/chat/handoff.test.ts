@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import tui from "../../../../internal/tui/chat/handoff_test.go?raw";
+import tui from "../../../../../internal/tui/chat/handoff_test.go?raw";
 import { args, done } from "./handoff";
 
 describe("/handoff", () => {

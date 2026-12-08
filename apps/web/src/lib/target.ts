@@ -71,7 +71,7 @@ export const daemonUI = (t: Target): string => t.base + "/" + (t.token ? "#token
 // unset says why the app build has no daemon yet ("" once it has one).
 let unset = "";
 
-// shellTransport swaps in the desktop shell's fetch and WebSocket (apps/shell bridge.js) when it
+// shellTransport swaps in the desktop shell's fetch and WebSocket (apps/desktop bridge.js) when it
 // gives both.
 export function shellTransport(w: { __SMITHY_TRANSPORT__?: Partial<Transport> }): boolean {
   const t = w.__SMITHY_TRANSPORT__;

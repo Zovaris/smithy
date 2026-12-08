@@ -52,7 +52,7 @@ describe("isDesktop", () => {
 });
 
 describe("bundled paintings", () => {
-  const dir = new URL("../../../apps/shell/src-tauri/", import.meta.url);
+  const dir = new URL("../../../desktop/src-tauri/", import.meta.url);
   it("ship one JPEG per painting in the shell's resources, each credited and small", async () => {
     const fs = "node:fs";
     const { readdirSync, readFileSync, statSync } = (await import(fs)) as { readdirSync: (u: URL) => string[]; readFileSync: (u: URL, e: "utf8") => string; statSync: (u: URL) => { size: number } };
@@ -72,7 +72,7 @@ const fs = "node:fs";
 const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
 
 describe("the paintings' credits", () => {
-  const lines = readFileSync(new URL("../../../apps/shell/src-tauri/resources/art/CREDITS", import.meta.url), "utf8").split("\n").filter((l) => /^\d+\s/.test(l));
+  const lines = readFileSync(new URL("../../../desktop/src-tauri/resources/art/CREDITS", import.meta.url), "utf8").split("\n").filter((l) => /^\d+\s/.test(l));
   it("names every painting the shell ships, as its CREDITS file does", () => {
     expect(ART.length).toBe(ART_COUNT);
     expect(lines.length).toBe(ART_COUNT);
