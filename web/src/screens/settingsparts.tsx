@@ -34,6 +34,7 @@ import { type DoctorRow, doctorRows } from "../lib/doctor";
 import { fails, notify } from "../lib/notify";
 import { desktopNotify } from "../lib/servers";
 import { applyLevel, desktopGlass, levelOf, showGlass, type GlassState } from "../lib/glass";
+import { keepVoice, voices } from "../lib/voice";
 import { advancedShown, appearanceParts, controlFor, partsOf, plainHelp, showAdvanced, slug, testLine, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
@@ -294,11 +295,41 @@ export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows
       {keys("Window")}
       <h4 class="set-h">Home</h4>
       <HomeArtRows st={st} onMsg={onMsg} />
+      {typeof speechSynthesis !== "undefined" && <VoiceRow st={st} onMsg={onMsg} />}
       {has("Motion") && <h4 class="set-h">Motion</h4>}
       {keys("Motion")}
       {has("More") && <h4 class="set-h">More</h4>}
       {keys("More")}
     </div>
+  );
+}
+
+// The voice read aloud speaks in (ui.voice): the browser's voices, the user's language first,
+// listed once the browser has them; empty is the system default.
+function VoiceRow({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
+  const row = () => st?.settings?.find((r) => r.key === "ui.voice")?.value ?? "";
+  const [v, setV] = useState(row);
+  useEffect(() => void (st && setV(row())), [st]);
+  const [list, setList] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => void voices().then(setList), []);
+  const lang = navigator.language.split("-")[0];
+  const mine = (x: SpeechSynthesisVoice) => (x.lang.split(/[-_]/)[0] === lang ? 0 : 1);
+  const sorted = [...list].sort((a, b) => mine(a) - mine(b) || a.name.localeCompare(b.name));
+  const pick = (n: string) => {
+    const was = v;
+    setV(n);
+    keepVoice(n);
+    (n ? setSetting("ui.voice", n) : unsetSetting("ui.voice")).then(() => onMsg(""), (x) => (setV(was), keepVoice(was), onMsg("error: " + err(x))));
+  };
+  return (
+    <>
+      <h4 class="set-h">Read aloud</h4>
+      <div class="kv" id="set-voice">
+        <span class="lbl"><b>Voice</b><span class="t3">{v && list.length && !list.some((x) => x.name === v) ? "Not on this device: the system voice reads instead." : "The voice an answer is read aloud in."}</span></span>
+        <Select size="sm" ariaLabel="Read-aloud voice" value={v} onValueChange={pick}
+          options={[{ value: "", label: "System default" }, ...(v && !list.some((x) => x.name === v) ? [{ value: v, label: v }] : []), ...sorted.map((x) => ({ value: x.name, label: x.name + " (" + x.lang + ")" }))]} />
+      </div>
+    </>
   );
 }
 
