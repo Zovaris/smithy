@@ -9,14 +9,15 @@ const MAX_TPS = 2000;
 type Span = { secs: number; tokens: number; real: boolean } | null;
 
 // span is a finished agent turn's streaming time, from its first event to its last (or, without
-// that, to the next item or the session's last update), and its output tokens: the daemon's count
+// that, to the next item or the session's last update), or the model's own step times when the
+// harness sent them (OpenCode, whose text comes whole), and its output tokens: the daemon's count
 // when it reported one, else about four characters a token. Null while it runs or when untimed.
 export function span(items: Item[], k: number, updated: string, running: boolean): Span {
   const it = items[k];
   const last = k === items.length - 1;
   if (!it || it.kind !== "agent" || (last && running)) return null;
   const end = Date.parse(it.end ?? (last ? updated : items[k + 1].at));
-  const secs = (end - Date.parse(it.at)) / 1000;
+  const secs = it.gen ? it.gen / 1000 : (end - Date.parse(it.at)) / 1000;
   if (!(secs >= 0)) return null;
   return it.out ? { secs, tokens: it.out, real: true } : { secs, tokens: turnText(it).length / 4, real: false };
 }

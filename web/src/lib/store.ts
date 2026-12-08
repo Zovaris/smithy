@@ -27,7 +27,7 @@ export type Part = { kind: "text"; text: string } | { kind: "tools"; tools: Tool
 export type ShellLine = { text: string; err?: boolean };
 export type Shell = { id?: string; cmd: string; dir?: string; lines: ShellLine[]; code: number; error?: string; took_ms?: number; cut?: boolean };
 // seq is the session_message event's: the message a fork starts from.
-export type Item = { kind: "you"; text: string; at: string; seq?: number } | { kind: "agent"; parts: Part[]; at: string; end?: string; out?: number; seq?: number } | { kind: "shell"; x: Shell; at: string } | { kind: "note"; text: string; at: string };
+export type Item = { kind: "you"; text: string; at: string; seq?: number } | { kind: "agent"; parts: Part[]; at: string; end?: string; out?: number; gen?: number; seq?: number } | { kind: "shell"; x: Shell; at: string } | { kind: "note"; text: string; at: string };
 
 export type Diff = { stat: string; patch: string; truncated: boolean; at: string };
 // multi: several options may be picked (the answer joins them with ", "); other: free text is taken.
@@ -228,6 +228,7 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         if (d.output_tokens && cv?.[cv.length - 1]?.kind === "agent") {
           const t = agentTurn(id);
           t.out = (t.out ?? 0) + d.output_tokens;
+          if (d.gen_ms) t.gen = (t.gen ?? 0) + d.gen_ms;
         }
         own("sessions")[id] = { ...sess, usage: { input_tokens: (u.input_tokens ?? 0) + (d.input_tokens ?? 0), output_tokens: (u.output_tokens ?? 0) + (d.output_tokens ?? 0), cost_usd: cost } };
         return;

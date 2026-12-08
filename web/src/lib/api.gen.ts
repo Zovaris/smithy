@@ -579,6 +579,7 @@ export type Usage = {
   cache_expires_at?: string;
   cost_usd?: number;
   context_tokens?: number;
+  gen_ms?: number;
 };
 
 // Methods is the live channel's method table: params and result of each call.
