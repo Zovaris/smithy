@@ -27,7 +27,7 @@ export type Part = { kind: "text"; text: string } | { kind: "tools"; tools: Tool
 export type ShellLine = { text: string; err?: boolean };
 export type Shell = { id?: string; cmd: string; dir?: string; lines: ShellLine[]; code: number; error?: string; took_ms?: number; cut?: boolean };
 // seq is the session_message event's: the message a fork starts from.
-export type Item = { kind: "you"; text: string; at: string; seq?: number } | { kind: "agent"; parts: Part[]; at: string; end?: string; out?: number; gen?: number; seq?: number } | { kind: "shell"; x: Shell; at: string } | { kind: "note"; text: string; at: string };
+export type Item = { kind: "you"; text: string; at: string; seq?: number } | { kind: "agent"; parts: Part[]; at: string; end?: string; out?: number; gen?: number; failed?: boolean; seq?: number } | { kind: "shell"; x: Shell; at: string } | { kind: "note"; text: string; at: string };
 
 export type Diff = { stat: string; patch: string; truncated: boolean; at: string };
 // multi: several options may be picked (the answer joins them with ", "); other: free text is taken.
@@ -184,6 +184,9 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         if (!sess) return;
         const st: Status = STATUSES.includes(d.status) ? d.status : sess.status;
         own("sessions")[id] = { ...sess, status: st, detail: str(d.detail), updated: at };
+        const cv = n.convo[id];
+        // A failed status ends the answer before it: that answer is an error, not a reply.
+        if (st === "failed" && cv?.[cv.length - 1]?.kind === "agent" && !(cv[cv.length - 1] as Turn).failed) agentTurn(id).failed = true;
         touched.push(id);
         return;
       }

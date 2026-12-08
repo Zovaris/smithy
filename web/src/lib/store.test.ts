@@ -16,6 +16,13 @@ describe("fold", () => {
     expect(s.sessions["s-b"].parent).toBe("s-a");
     expect(tree(sessions(s)).map((x) => x.id)).toEqual(["s-z", "s-a", "s-b"]);
   });
+  it("marks the answer a failed status ends as failed, and only that one", () => {
+    const s = run(started(), ev("session_message", { role: "user", text: "a" }), ev("session_message", { role: "agent", text: "ok" }), ev("session_status", { status: "done" }),
+      ev("session_message", { role: "user", text: "b" }), ev("session_message", { role: "agent", text: "error: no key" }), ev("session_status", { status: "failed" }));
+    const l = s.convo["s-1"];
+    expect(l[1]).not.toHaveProperty("failed");
+    expect(l[3]).toMatchObject({ kind: "agent", failed: true });
+  });
   it("puts usage sent before a whole answer (codex) on that answer's turn", () => {
     const s = run(started(), ev("session_message", { role: "user", text: "hi" }), ev("session_usage", { input_tokens: 9, output_tokens: 154, gen_ms: 5250 }), ev("session_message", { role: "agent", text: "answer" }));
     const l = s.convo["s-1"];

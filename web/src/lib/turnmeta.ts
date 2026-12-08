@@ -41,7 +41,7 @@ export function rateText(tokens: number, secs: number, real: boolean): string {
 // turnMeta is the muted line under an answer, as the TUI's turn footer has it: how long the turn
 // took (from the prompt before it to its last event) and its output rate over its streaming time,
 // the daemon's token count when it sent one, else the TUI's four-characters-a-token estimate.
-// It stays empty for a turn still running.
+// It stays empty for a turn still running, and the rate for a failed one (its text is an error).
 export function turnMeta(items: Item[], k: number, updated: string, running: boolean): { took: string; tps: string } {
   const sp = span(items, k, updated, running);
   if (!sp) return { took: "", tps: "" };
@@ -50,7 +50,7 @@ export function turnMeta(items: Item[], k: number, updated: string, running: boo
   const from = prev?.kind === "you" && Date.parse(prev.at) <= start ? Date.parse(prev.at) : start;
   const total = sp.secs + (start - from) / 1000;
   const took = !(total >= 0.1) ? "" : total < 60 ? total.toFixed(1) + "s" : Math.floor(total / 60) + "m " + Math.round(total % 60) + "s";
-  return { took, tps: rateText(sp.tokens, sp.secs, sp.real) };
+  return { took, tps: (items[k] as { failed?: boolean }).failed ? "" : rateText(sp.tokens, sp.secs, sp.real) };
 }
 
 // sessionRate is a session's average output tok/s: all output tokens over all streaming time of
@@ -60,7 +60,7 @@ export function sessionRate(items: Item[] | undefined, updated: string, running:
   const l = items ?? [];
   l.forEach((_, k) => {
     const sp = span(l, k, updated, running);
-    if (!sp || sp.secs < 1 || !(sp.tokens > 0)) return;
+    if (!sp || (l[k] as { failed?: boolean }).failed || sp.secs < 1 || !(sp.tokens > 0)) return;
     tokens += sp.tokens;
     secs += sp.secs;
     real = real && sp.real;
