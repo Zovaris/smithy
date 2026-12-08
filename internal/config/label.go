@@ -29,7 +29,7 @@ var labels = map[string]string{
 	"usage.interval": "Usage scripts run every (min)", "usage.timeout": "Usage script timeout (s)",
 	"tend.offered": "Tend offer answered", "tasks.location": "Task lists live in", "tasks.commit": "Commit specs and tasks", "tasks.ignore": "Keep uncommitted tasks out by",
 	"git.branch": "Branch name template", "git.worktree": "Worktree path template", "git.worktree_auto_remove": "Remove merged worktrees on their own",
-	"ci.none": "No CI: a local test receipt counts as green", "warden.merge": "Merging green batch PRs", "warden.cleanup": "Cleanup after a batch", "warden.max": "Parallel workers at most",
+	"ci.none": "This repo has no CI", "warden.merge": "Merging green batch PRs", "warden.cleanup": "Cleanup after a batch", "warden.max": "Parallel workers at most",
 	"warden.mode": "Batch check speed", "warden.stuck_minutes": "Worker stuck after (min)", "warden.worker_model": "Worker model",
 	"route.domain": "Product nouns that are not risk", "stack.test": "Test command", "ask.timeout": "Wait for your answer (min)",
 	"watch.events": "Events that wake a waiting agent", "watch.every": "Poll GitHub every (s)", "watch.max": "Give up waiting after (min)",

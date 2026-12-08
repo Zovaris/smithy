@@ -35,7 +35,7 @@ import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
 import { I } from "../components/icons";
 import { SecIcon } from "./settingsicons";
-import { Appearance, Channels, ConfigRows, type Ctx, DesktopNotify, Doctor, err, Keys, PushDevice, Serve } from "./settingsparts";
+import { Appearance, Channels, ConfigRows, type Ctx, DesktopNotify, Doctor, err, Keys, PartedRows, PushDevice, Serve } from "./settingsparts";
 import { Loading } from "../components/loading";
 import { ServiceSwitches } from "../components/services";
 
@@ -275,7 +275,7 @@ export default function Setup() {
             )}
           </div>
         )}
-        {sec !== "appearance" && <ConfigRows id={sec} rows={rowsOf(sec)} ctx={ctx} />}
+        {sec !== "appearance" && <PartedRows id={sec} rows={rowsOf(sec)} ctx={ctx} />}
       </>
     );
 

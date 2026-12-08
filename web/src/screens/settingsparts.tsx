@@ -33,7 +33,7 @@ import { type DoctorRow, doctorRows } from "../lib/doctor";
 import { fails, notify } from "../lib/notify";
 import { desktopNotify } from "../lib/servers";
 import { applyLevel, desktopGlass, levelOf, showGlass, type GlassState } from "../lib/glass";
-import { appearanceParts, controlFor, plainHelp, testLine, titleOf, vocabOf } from "../lib/settingsnav";
+import { advancedShown, appearanceParts, controlFor, partsOf, plainHelp, showAdvanced, slug, testLine, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
 import { ModelSelect } from "../features/chat/modelselect";
@@ -147,6 +147,35 @@ export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
         })),
       }]}
     />
+  );
+}
+
+// PartedRows is a page's config keys under its labels (settingsnav's partsOf), the rarely changed
+// ones behind one "Show advanced" at the bottom; a page without parts is one list.
+export function PartedRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; ctx: Ctx }) {
+  const [adv, setAdv] = useState(advancedShown);
+  const parts = partsOf(id, rows);
+  if (!parts) return <ConfigRows id={id} rows={rows} ctx={ctx} />;
+  const more = parts.filter((p) => p.more.length);
+  const n = more.reduce((a, p) => a + p.more.length, 0);
+  const flip = () => (showAdvanced(!adv), setAdv(!adv));
+  const part = (label: string, rs: SettingRow[], tag: string) => (
+    <>
+      <h4 class="set-h">{label}</h4>
+      <ConfigRows id={id + "-" + tag + slug(label)} rows={rs} ctx={ctx} />
+    </>
+  );
+  return (
+    <div class="set-rows" id={"set-" + id}>
+      {parts.filter((p) => p.rows.length).map((p) => part(p.label, p.rows, ""))}
+      {!!n && (
+        <div class="set-adv">
+          <Button variant="quiet" size="sm" aria-expanded={adv} aria-controls={"set-" + id + "-adv"} onClick={flip}>{adv ? "Hide advanced" : "Show advanced"}</Button>
+          <span class="t3 small">{n} rarely changed {n === 1 ? "setting" : "settings"}</span>
+        </div>
+      )}
+      {adv && <div id={"set-" + id + "-adv"}>{more.map((p) => part(p.label, p.more, "adv-"))}</div>}
+    </div>
   );
 }
 

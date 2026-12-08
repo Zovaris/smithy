@@ -192,3 +192,7 @@
 .slide[data-moved] > .glide { transition: transform .2s cubic-bezier(.23, 1, .32, 1), height .2s cubic-bezier(.23, 1, .32, 1), width .2s cubic-bezier(.23, 1, .32, 1); }
 @media (prefers-reduced-motion: reduce) { .slide[data-moved] > .glide { transition: none; } }
 .set-page > header h2 { display: none; }
+/* "Show advanced": one quiet button at the bottom of a page, its count beside it; the rarely
+   changed rows open under it with their labels. */
+.set-adv { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+.set-adv .sph-button { margin-inline-start: -10px; }

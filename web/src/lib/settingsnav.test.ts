@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appearanceParts, configGroups, controlFor, groupOf, plainHelp, testLine, matchesRow, openSection, sectionOf, sections, titleOf } from "./settingsnav";
+import { appearanceParts, partsOf, configGroups, controlFor, groupOf, plainHelp, testLine, matchesRow, openSection, sectionOf, sections, titleOf } from "./settingsnav";
 import type { SettingRow } from "./parity";
 
 describe("settings labels and filter", () => {
@@ -53,6 +53,24 @@ describe("appearance parts", () => {
   });
   it("leaves a part empty when the daemon sent none of its keys", () => {
     expect(appearanceParts([]).every((p) => !p.rows.length)).toBe(true);
+  });
+});
+
+describe("page parts", () => {
+  const row = (key: string): SettingRow => ({ key, value: "", src: "default", default: "", meaning: "", kind: "text" });
+  it("splits Workflow into labelled parts, the rare keys behind Show advanced", () => {
+    const parts = partsOf("workflow", ["tasks.location", "git.branch", "warden.max", "ci.none", "linear.key_env", "linear.team", "x.new"].map(row))!;
+    expect(parts.map((p) => [p.label, p.rows.map((r) => r.key), p.more.map((r) => r.key)])).toEqual([
+      ["Task lists", ["tasks.location"], []],
+      ["Branches & worktrees", [], ["git.branch"]],
+      ["Batches", ["warden.max"], []],
+      ["Checks", [], ["ci.none"]],
+      ["Linear", ["linear.team"], ["linear.key_env"]],
+      ["More", ["x.new"], []],
+    ]);
+  });
+  it("leaves a page without parts as one list", () => {
+    expect(partsOf("tend", [row("tend.label")])).toBeUndefined();
   });
 });
 

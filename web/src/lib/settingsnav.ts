@@ -41,16 +41,54 @@ export function configGroups(rows: SettingRow[]): ConfigGroup[] {
   return out.sort((a, b) => at(a.label) - at(b.label));
 }
 
-// Appearance shows its keys under a few labels: the window's, then motion's. A ui key not named
-// here (one a newer daemon adds) sits under More.
-const APPEARANCE: [string, string[]][] = [
-  ["Window", ["ui.agent_tabs"]],
-  ["Motion", ["ui.splash", "ui.reduce_motion"]],
-];
+// A page with many keys shows them under a few labels, Appearance's way. A part's keys are its
+// common rows; its `more` keys are the rarely changed ones, behind the page's one "Show advanced".
+// A key no part names (one a newer daemon adds) sits under More.
+type PartSpec = { label: string; keys: string[]; more?: string[] };
+const PARTS: Record<string, PartSpec[]> = {
+  appearance: [
+    { label: "Window", keys: ["ui.agent_tabs"] },
+    { label: "Motion", keys: ["ui.splash", "ui.reduce_motion"] },
+  ],
+  workflow: [
+    { label: "Task lists", keys: ["tasks.location", "tasks.commit", "tasks.ignore"] },
+    { label: "Branches & worktrees", keys: [], more: ["git.branch", "git.worktree"] },
+    { label: "Batches", keys: ["warden.merge", "warden.cleanup", "warden.max", "warden.mode", "warden.stuck_minutes"] },
+    { label: "Checks", keys: [], more: ["stack.test", "ci.none", "route.domain"] },
+    { label: "Linear", keys: ["board.linear_sync", "linear.team", "linear.project", "linear.milestone", "linear.cycle", "linear.initiative", "linear.states"], more: ["linear.key_env"] },
+  ],
+};
+
+export type Part = { label: string; rows: SettingRow[]; more: SettingRow[] };
+
+// partsOf is a page's rows under its labels, or undefined for a page shown as one list.
+export function partsOf(id: string, rows: SettingRow[]): Part[] | undefined {
+  const spec = PARTS[id];
+  if (!spec) return undefined;
+  const named = spec.flatMap((p) => [...p.keys, ...(p.more ?? [])]);
+  const pick = (keys: string[]) => rows.filter((r) => keys.includes(r.key));
+  return [...spec.map((p) => ({ label: p.label, rows: pick(p.keys), more: pick(p.more ?? []) })), { label: "More", rows: rows.filter((r) => !named.includes(r.key)), more: [] }];
+}
 
 export function appearanceParts(rows: SettingRow[]): { label: string; rows: SettingRow[] }[] {
-  const named = APPEARANCE.flatMap(([, keys]) => keys);
-  return [...APPEARANCE.map(([label, keys]) => ({ label, rows: rows.filter((r) => keys.includes(r.key)) })), { label: "More", rows: rows.filter((r) => !named.includes(r.key)) }];
+  return partsOf("appearance", rows)!.map(({ label, rows }) => ({ label, rows }));
+}
+
+// "Show advanced" is remembered on this device, for every page.
+const ADV = "smithy.settings.advanced";
+export function advancedShown(store: Store | null = local()): boolean {
+  try {
+    return store?.getItem(ADV) === "1";
+  } catch {
+    return false;
+  }
+}
+export function showAdvanced(on: boolean, store: Store | null = local()) {
+  try {
+    store?.setItem(ADV, on ? "1" : "0");
+  } catch {
+    /* private mode: the disclosure starts closed */
+  }
 }
 
 export type Section = { id: string; label: string; group?: string };
@@ -132,6 +170,27 @@ const PLAIN: Record<string, string> = {
   "connect.discord.channel": "The Discord channel smithy posts in, with a thread per session. Leave empty to turn Discord off.",
   "connect.discord.kinds": "Which events go to Discord. Leave empty to use the events chosen above.",
   "connect.discord.users": "Who may answer from Discord, by user id. Leave empty and Discord only receives.",
+  "tasks.location": "Where specs and task lists are kept: in the repo, on this machine only, or on the board.",
+  "tasks.commit": "Whether specs and task lists are committed with the code or kept out of git.",
+  "tasks.ignore": "How task lists kept out of git stay out: a committed .gitignore line or this clone's own exclude file.",
+  "git.branch": "Placeholders: {type}, {key}, {slug}.",
+  "git.worktree": "Placeholders: {parent}, {repo}, {branch}.",
+  "warden.merge": "Whether green batch PRs merge on their own, are listed for you, or you are asked each time.",
+  "warden.cleanup": "Whether finished workers, worktrees and branches go away on their own or after you say so.",
+  "warden.max": "Caps how many workers run at once, and so the token cost.",
+  "warden.mode": "How thoroughly each worker checks its change before the PR.",
+  "warden.stuck_minutes": "Minutes without a sign of life before a worker is marked stuck.",
+  "stack.test": "Used when smithy cannot tell this repo's test command on its own.",
+  "ci.none": "For a repo without CI: a fresh passing local test run on the PR's commit stands in for checks.",
+  "route.domain": "Your product's own words that sound risky but are not, such as secret in a secret scanner.",
+  "board.linear_sync": "Board items take their title, text, priority and labels from Linear.",
+  "linear.key_env": "The environment variable that holds your Linear API key, never the key itself.",
+  "linear.team": "The Linear teams smithy may take work from. Required for Linear.",
+  "linear.project": "Only issues in these projects.",
+  "linear.milestone": "Only issues in this milestone.",
+  "linear.cycle": "Only issues in this cycle: current, or its number.",
+  "linear.initiative": "Only issues whose project is in this initiative.",
+  "linear.states": "Which Linear states count as new work.",
   "connect.push.kinds": "Which events reach browsers that turned on Notify this device. Leave empty to use the events chosen above.",
 };
 
