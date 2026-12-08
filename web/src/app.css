@@ -1,5 +1,5 @@
 /* The shell on the Temper theme: Bench and Sheet. The window has two materials: the bench (the
-   sidebar and the status bar, one dimmer surface) and the sheet (.main and the side panel, the
+   sidebar, the side panel and the status bar, one dimmer surface) and the sheet (.main, the one
    solid surface where work is read and written). Mobile-first: one column under 760px with the
    sessions as a bottom sheet; the bench from 760px (the desktop window is never narrower); the
    side panel from 1280px. Status is always a square mark plus a word; every shortcut is a keycap. */
@@ -309,10 +309,7 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
   .app.with-rail.collapsed:has(> .rail:not(.sheet)) { grid-template-columns: 0 minmax(0, 1fr) var(--rail-w); }
   .app > .rail:not(.sheet) { display: flex; flex-direction: column; gap: 24px; grid-area: 1 / 3; padding: 16px 14px; overflow: auto; width: var(--rail-w); justify-self: start; visibility: hidden; opacity: 0; transition: opacity 0s, visibility 0s var(--sph-motion-normal); }
   .app.with-rail > .rail:not(.sheet) { visibility: visible; opacity: 1; transition: opacity var(--sph-motion-fast) ease-out; }
-  /* With it open the side panel is the sheet's right part: the sheet's background, a 1px divider
-     from the conversation, one border and radius around both. */
-  .with-rail:has(> .rail:not(.sheet)) > .main { margin-right: 0; border-right: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
-  .app > .rail:not(.sheet) { margin: var(--sheet-gap) var(--sheet-gap) 0 0; background: var(--t-bg); border: 1px solid var(--t-line-strong); border-left-color: var(--t-line); border-start-end-radius: var(--sheet-r); border-end-end-radius: var(--sheet-r); width: calc(var(--rail-w) - var(--sheet-gap)); }
+  .with-rail:has(> .rail:not(.sheet)) > .main { margin-right: 0; }
 }
 @media (hover: none) { .tool summary:hover, .pill:hover, .file:hover { background: none; } }
 @media (prefers-reduced-motion: reduce) {
