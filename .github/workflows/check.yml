@@ -3,7 +3,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main]
+    branches: [main, 'release/**']
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -14,6 +14,8 @@ env:
 # waits for the slowest one, not their sum.
 # Draft pull requests run nothing; marking one ready runs the checks.
 # build, demo and windows-launcher run only on pull requests into main and on push to main.
+# A push to release/* runs the same checks as a pull request into it, and saves the Go caches the
+# pull requests restore (a pull request cannot read another pull request's cache).
 # The race detector and fuzzing run only there too; pull requests into release/* run the
 # same tests without -race (about half the time). Policy: CONTRIBUTING.md, "CI".
 jobs:
@@ -82,13 +84,17 @@ jobs:
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
+      - uses: ./.github/actions/go-save
+        if: github.event_name == 'push' && always()
+        with:
+          scope: lint
   test:
     # go test with coverage; web-only pull requests run just the web and daemon packages.
     needs: changes
     if: needs.changes.outputs.code == 'true' || needs.changes.outputs.web_only == 'true'
     env:
       GORACE: atexit_sleep_ms=0
-      RACE: ${{ (github.event_name == 'push' || github.base_ref == 'main') && '-race' || '' }}
+      RACE: ${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && '-race' || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -119,6 +125,10 @@ jobs:
         env:
           SMITHY_REQUIRE_WEB_BUILD: "1"
         run: go test $RACE ./internal/web ./internal/daemon
+      - uses: ./.github/actions/go-save
+        if: github.event_name == 'push' && always()
+        with:
+          scope: test
   integration:
     # skill lint and every offline test through the binary (tests/run.sh minus go test and lint)
     needs: changes
@@ -137,10 +147,14 @@ jobs:
           SKIP_GO_TEST: "1"
           SKIP_GO_LINT: ${{ needs.changes.outputs.code == 'true' && '1' || '' }}
         run: tests/run.sh
+      - uses: ./.github/actions/go-save
+        if: github.event_name == 'push' && always()
+        with:
+          scope: integration
   fuzz:
     # the live channel frames and calls, only where the race detector runs (push to main, PRs into main)
     needs: changes
-    if: needs.changes.outputs.code == 'true' && (github.event_name == 'push' || github.base_ref == 'main')
+    if: needs.changes.outputs.code == 'true' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -152,6 +166,10 @@ jobs:
         run: |
           go test -run='^$' -fuzz=FuzzReadMessage -fuzztime=10s ./internal/wsframe
           go test -run='^$' -fuzz=FuzzCall -fuzztime=10s ./internal/live
+      - uses: ./.github/actions/go-save
+        if: github.event_name == 'push' && always()
+        with:
+          scope: fuzz
   web:
     needs: changes
     if: github.event.pull_request.draft != true
@@ -249,7 +267,7 @@ jobs:
         run: bash tests/web/run.sh
   build:
     # every release target in one job; the Go build cache is shared across targets
-    if: github.event_name == 'push' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
+    if: github.ref == 'refs/heads/main' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -283,7 +301,7 @@ jobs:
           done
   demo:
     # Records the demo (demo/run.sh): the TUI tape and the web screenshots, kept as an artifact.
-    if: github.event_name == 'push' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
+    if: github.ref == 'refs/heads/main' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -315,7 +333,7 @@ jobs:
           path: ${{ runner.temp }}/demo
           if-no-files-found: error
   windows-launcher:
-    if: github.event_name == 'push' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
+    if: github.ref == 'refs/heads/main' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
     runs-on: windows-latest
     timeout-minutes: 20
     steps:

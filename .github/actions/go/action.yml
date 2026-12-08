@@ -19,16 +19,16 @@ runs:
         {
           echo "modules=$(go env GOMODCACHE)"
           echo "build=$(go env GOCACHE)"
-          echo "prefix=go-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-go.outputs.go-version }}-"
+          echo "prefix=go-v2-${{ runner.os }}-${{ runner.arch }}-$(go env GOVERSION)-"
         } >> "$GITHUB_OUTPUT"
-    - name: Cache Go module downloads
-      uses: actions/cache@v6
+    - name: Restore Go module downloads
+      uses: actions/cache/restore@v6
       with:
         path: ${{ steps.go-cache.outputs.modules }}
         key: ${{ steps.go-cache.outputs.prefix }}modules-${{ hashFiles('go.sum') }}
         restore-keys: ${{ steps.go-cache.outputs.prefix }}modules-
-    - name: Cache Go build outputs
-      uses: actions/cache@v6
+    - name: Restore Go build outputs
+      uses: actions/cache/restore@v6
       with:
         path: ${{ steps.go-cache.outputs.build }}
         key: ${{ steps.go-cache.outputs.prefix }}build-${{ inputs.scope }}-${{ github.run_id }}
