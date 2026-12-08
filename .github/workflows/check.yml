@@ -22,7 +22,7 @@ jobs:
   changes:
     # What the pull request touches, decided once; the jobs below skip what it cannot affect.
     if: github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
@@ -60,7 +60,7 @@ jobs:
     # gofmt, vet, golangci-lint and the changelog fragments.
     needs: changes
     if: github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -95,7 +95,7 @@ jobs:
     env:
       GORACE: atexit_sleep_ms=0
       RACE: ${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && '-race' || '' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -133,7 +133,7 @@ jobs:
     # skill lint and every offline test through the binary (tests/run.sh minus go test and lint)
     needs: changes
     if: github.event.pull_request.draft != true && needs.changes.outputs.web_only != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -155,7 +155,7 @@ jobs:
     # the live channel frames and calls, only where the race detector runs (push to main, PRs into main)
     needs: changes
     if: needs.changes.outputs.code == 'true' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -173,7 +173,7 @@ jobs:
   web:
     needs: changes
     if: github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -208,7 +208,7 @@ jobs:
     needs: changes
     # The control size walk, one job per engine and window width so they run side by side.
     if: github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -268,7 +268,7 @@ jobs:
   build:
     # every release target in one job; the Go build cache is shared across targets
     if: github.ref == 'refs/heads/main' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -302,7 +302,7 @@ jobs:
   demo:
     # Records the demo (demo/run.sh): the TUI tape and the web screenshots, kept as an artifact.
     if: github.ref == 'refs/heads/main' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -363,7 +363,7 @@ jobs:
     # the single gate: success when every job passed or was skipped on purpose
     if: always()
     needs: [changes, lint, test, integration, fuzz, web, web-sizes, build, demo, windows-launcher]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 20
     steps:
       - name: Every check job passed
