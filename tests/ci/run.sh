@@ -22,3 +22,23 @@ expect $'go=true\nweb=false\nskills=false\nlauncher=true' shared/smithy.cmd
 expect $'go=true\nweb=true\nskills=true\nlauncher=true' .github/workflows/check.yml
 expect $'go=true\nweb=true\nskills=true\nlauncher=true' new-component/README.md
 echo 'CI path checks: ok'
+
+release_check_tmp=$(mktemp -d)
+trap 'rm -rf "$release_check_tmp"' EXIT
+cat > "$release_check_tmp/gh" <<'MOCK'
+#!/usr/bin/env bash
+case "$*" in
+  *'workflows/check.yml/runs?head_sha=tagged&status=success'*) printf '101\n' ;;
+  *'workflows/check.yml/runs?head_sha=parent&status=success'*) printf '102\n' ;;
+  *'actions/runs/101/jobs'*) printf 'warm\n' ;;
+  *'actions/runs/102/jobs'*) printf 'scope\ngo\ncheck\n' ;;
+  *) exit 1 ;;
+esac
+MOCK
+chmod +x "$release_check_tmp/gh"
+export PATH="$release_check_tmp:$PATH" GITHUB_REPOSITORY=test/smithy
+bash scripts/verify-release-checks.sh tagged parent
+if bash scripts/verify-release-checks.sh tagged; then
+  echo 'a warm-only run cannot qualify a release' >&2
+  exit 1
+fi
