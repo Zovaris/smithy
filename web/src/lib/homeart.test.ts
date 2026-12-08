@@ -14,7 +14,7 @@ describe("homeArtOf", () => {
     expect(homeArtOf(rows({ "ui.home_art_vis": "0" })).vis).toBe(0);
   });
   it("falls back on values out of range", () => {
-    expect(homeArtOf(rows({ "ui.home_art": "14" })).mode).toBe("random");
+    expect(homeArtOf(rows({ "ui.home_art": "20" })).mode).toBe("random");
     expect(homeArtOf(rows({ "ui.home_art_vis": "101" })).vis).toBe(VIS_DEFAULT);
     expect(homeArtOf(rows({ "ui.home_art_vis": "abc" })).vis).toBe(VIS_DEFAULT);
   });

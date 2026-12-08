@@ -179,7 +179,7 @@ func TestHomeArtSettings(t *testing.T) {
 			t.Errorf("Normalize(%s,%q): %v", c[0], c[1], err)
 		}
 	}
-	for _, c := range [][2]string{{"ui.home_art", "14"}, {"ui.home_art", "daily"}, {"ui.home_art_vis", "101"}, {"ui.home_art_vis", "-1"}, {"ui.home_art_vis", "50.5"}, {"ui.transparency", "glass"}, {"ui.transparency_level", "39"}, {"ui.transparency_level", "96"}, {"ui.transparency_level", "65.5"}} {
+	for _, c := range [][2]string{{"ui.home_art", "20"}, {"ui.home_art", "daily"}, {"ui.home_art_vis", "101"}, {"ui.home_art_vis", "-1"}, {"ui.home_art_vis", "50.5"}, {"ui.transparency", "glass"}, {"ui.transparency_level", "39"}, {"ui.transparency_level", "96"}, {"ui.transparency_level", "65.5"}} {
 		if _, _, err := Normalize(c[0], c[1]); err == nil {
 			t.Errorf("Normalize(%s,%q) accepted", c[0], c[1])
 		}

@@ -147,7 +147,7 @@ var Known = []Setting{
 	{"kit.mcp", "true", "smithy agent", "false: driven CLIs don't get smithy's own MCP server (smithy mcp); /skills in the TUI and the web Setup screen toggle it"},
 	{"kit.skills", "", "smithy agent", "comma list of installed skills linked into every driven CLI that takes skills (claude, codex, opencode, pi); /skills toggles them"},
 	{"ui.theme", "steel", "smithy, smithy stats, web", "color theme the TUI and web share: steel (graphite, ember accent), frost, plum, moss, dune, dusk, rose, flexoki or tinta, each a full palette; /theme and the web palette pick it"},
-	{"ui.home_art", "random", "web (desktop app)", "Home background in the desktop app: random (a public-domain painting picked per launch, never the last one twice), 0 to 13 for one painting, or off"},
+	{"ui.home_art", "random", "web (desktop app)", "Home background in the desktop app: random (a public-domain painting picked per launch, never the last one twice), 0 to 19 for one painting, or off"},
 	{"ui.home_art_vis", "60", "web (desktop app)", "how strongly the Home background shows, 0 to 100"},
 	{"ui.transparency", "auto", "web (desktop app)", "the desktop window's translucent sidebar over the system material: auto (on for macOS, off elsewhere), on or off; never on Linux or with the system's Reduce transparency"},
 	{"ui.transparency_level", "75", "web (desktop app)", "how solid the translucent window's tint over the desktop is, 40 to 95 (percent); lower lets more of the desktop through"},

@@ -1,7 +1,7 @@
-// The Home background: ui.home_art (desktop app) is random, off or a painting 0..13;
+// The Home background: ui.home_art (desktop app) is random, off or a painting 0..19;
 // ui.home_art_vis is 0..100, for the painting and for the generated field shown where there is
 // none. The paintings ship in the shell's bundle resources, never the web build.
-export const ART_COUNT = 14;
+export const ART_COUNT = 20;
 export const VIS_DEFAULT = 60;
 
 export type HomeArt = { mode: "random" | "fixed" | "off"; n: number; vis: number };
@@ -61,13 +61,19 @@ export const ART: readonly (readonly [artist: string, title: string, year: strin
   ["John Martin", "The Great Day of His Wrath", "1851-1853"],
   ["Eugène Delacroix", "Liberty Leading the People", "1830"],
   ["Joseph Wright of Derby", "Vesuvius in Eruption", "c. 1776-1780"],
+  ["Joseph Wright of Derby", "A Philosopher Lecturing on the Orrery", "c. 1766"],
+  ["Joseph Wright of Derby", "An Experiment on a Bird in the Air Pump", "1768"],
+  ["Joseph Wright of Derby", "The Alchemist Discovering Phosphorus", "1771"],
+  ["Caravaggio", "The Calling of Saint Matthew", "1599-1600"],
+  ["Rembrandt van Rijn", "The Night Watch", "1642"],
+  ["Rembrandt van Rijn", "The Anatomy Lesson of Dr Nicolaes Tulp", "1632"],
 ];
 
 // artCredit is a painting's line on Home: artist, title and year ("" for no such painting).
 export const artCredit = (n: number): string => ART[n]?.filter(Boolean).join(", ") ?? "";
 
 // The painting each painting number is in a list of them: the painter's short name, then the title.
-const SHORT: Record<string, string> = { "Joseph Wright of Derby": "Wright of Derby" };
+const SHORT: Record<string, string> = { "Joseph Wright of Derby": "Wright of Derby", "Rembrandt van Rijn": "Rembrandt" };
 export const ART_TITLES = ART.map(([artist, title]) => (SHORT[artist] ?? (artist === "John Martin" ? artist : artist.split(" ").pop())) + ", " + title);
 
 // homeArtFrom reads one list's value ("random", "off" or a painting's number) as ui.home_art.
