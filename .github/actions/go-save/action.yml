@@ -1,0 +1,25 @@
+name: Save the Go caches
+description: Run last in a job on a push to main or release/* (so pull requests restore warm Go caches) or when the job started cold. A pull request cache is visible to that pull request alone, so a warm pull request job never saves.
+inputs:
+  scope:
+    description: The scope given to the go action
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: go-cache
+      shell: bash
+      run: |
+        {
+          echo "modules=$(go env GOMODCACHE)"
+          echo "build=$(go env GOCACHE)"
+          echo "prefix=go-v2-${{ runner.os }}-${{ runner.arch }}-$(go env GOVERSION)-"
+        } >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/save@v6
+      with:
+        path: ${{ steps.go-cache.outputs.modules }}
+        key: ${{ steps.go-cache.outputs.prefix }}modules-${{ hashFiles('go.sum') }}
+    - uses: actions/cache/save@v6
+      with:
+        path: ${{ steps.go-cache.outputs.build }}
+        key: ${{ steps.go-cache.outputs.prefix }}build-${{ inputs.scope }}-${{ github.run_id }}

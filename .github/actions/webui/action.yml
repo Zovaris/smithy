@@ -1,0 +1,22 @@
+name: Embedded web UI build
+description: Restores internal/web/dist/app from cache, or builds it (npm cache on a miss), so the Go binary embeds the real UI.
+runs:
+  using: composite
+  steps:
+    - name: Cache the embedded web UI
+      id: web-build
+      uses: actions/cache@v6
+      with:
+        path: internal/web/dist/app
+        key: web-ui-v1-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('web/**') }}
+    - uses: actions/setup-node@v7
+      if: steps.web-build.outputs.cache-hit != 'true'
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: web/package-lock.json
+    - name: Build the web UI (embedded in the binary)
+      if: steps.web-build.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: web
+      run: npm ci && npm run build
