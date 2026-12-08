@@ -34,6 +34,7 @@ import { agentName } from "../lib/store";
 import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
 import { I } from "../components/icons";
+import { SecIcon } from "./settingsicons";
 import { Appearance, Channels, ConfigRows, type Ctx, DesktopNotify, Doctor, err, Keys, PushDevice, Serve } from "./settingsparts";
 import { Loading } from "../components/loading";
 import { ServiceSwitches } from "../components/services";
@@ -285,7 +286,7 @@ export default function Setup() {
         {nav.map((x, i) => (
           <>
             {x.group && x.group !== nav[i - 1]?.group && <h5>{x.group}</h5>}
-            <a href={"#/settings/" + x.id} aria-current={!q.trim() && x.id === sec ? "page" : undefined} onClick={(ev) => (ev.preventDefault(), pick(x.id))}>{x.label}</a>
+            <a href={"#/settings/" + x.id} aria-current={!q.trim() && x.id === sec ? "page" : undefined} onClick={(ev) => (ev.preventDefault(), pick(x.id))}><SecIcon id={x.id} />{x.label}</a>
           </>
         ))}
       </SlideNav>

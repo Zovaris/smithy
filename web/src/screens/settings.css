@@ -115,8 +115,9 @@
    13px ink, so a label never reads as an option. */
 .set-nav h5 { display: flex; align-items: flex-end; flex: none; height: 28px; margin: 12px 0 0; padding: 0 8px 6px; font-size: 12px; font-weight: 500; color: var(--t-text-2); pointer-events: none; }
 .set-nav h5:first-child { margin-top: 0; }
-.set-nav a { display: flex; align-items: center; flex: none; height: var(--control-h); padding: 0 8px; border-radius: var(--radius); font-size: 13px; color: var(--t-text); text-decoration: none; }
+.set-nav a { display: flex; align-items: center; gap: 10px; flex: none; height: var(--control-h); padding: 0 8px; border-radius: var(--radius); font-size: 13px; color: var(--t-text); text-decoration: none; }
 .set-nav a:hover { background: var(--t-hover); }
+.set-nav a svg.i { color: var(--t-text-2); }
 .set-nav a[aria-current="page"] { background: none; color: var(--t-text); font-weight: 500; }
 .set-ver { padding: 8px 8px 0; border-top: 1px solid var(--t-line); }
 @media (min-width: 760px) { .set-page .set-filter, .set-about, .set-jump { display: none; } }
