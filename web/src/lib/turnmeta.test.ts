@@ -20,6 +20,22 @@ describe("turn meta", () => {
     expect(clock(new Date(1000).toISOString(), 30_000)).toBe("Just now");
     expect(clock("nope")).toBe("");
   });
+  it("rates a turn whose text came whole by the model's step times", () => {
+    const whole: Item = { kind: "agent", at: "2026-01-01T10:00:04.000Z", end: "2026-01-01T10:00:04.005Z", out: 600, gen: 3000, parts: [{ kind: "text", text: "x" }] as never };
+    expect(turnMeta([you("2026-01-01T10:00:00Z"), whole], 1, "", false).tps).toBe("200 tok/s");
+  });
+  it("times a whole-text turn without step times from its prompt, as an estimate", () => {
+    const whole: Item = { kind: "agent", at: "2026-01-01T10:00:04.000Z", end: "2026-01-01T10:00:04.005Z", parts: [{ kind: "text", text: "x".repeat(1600) }] as never };
+    expect(turnMeta([you("2026-01-01T10:00:00Z"), whole], 1, "", false).tps).toBe("~100 tok/s");
+    expect(turnMeta([you("2026-01-01T10:00:00Z"), { ...whole, out: 400 }], 1, "", false).tps).toBe("~100 tok/s");
+  });
+  it("shows no rate for a failed turn, measured or estimated, and leaves it out of the session's", () => {
+    const failed: Item = { kind: "agent", at: "2026-01-01T10:00:04.000Z", end: "2026-01-01T10:00:08.000Z", out: 600, gen: 3000, failed: true, parts: [{ kind: "text", text: "x".repeat(400) }] as never };
+    const items = [you("2026-01-01T10:00:00Z"), failed];
+    expect(turnMeta(items, 1, "", false)).toEqual({ took: "7.0s", tps: "" });
+    expect(turnMeta([you("2026-01-01T10:00:00Z"), { ...failed, out: undefined, gen: undefined }], 1, "", false).tps).toBe("");
+    expect(sessionRate(items, "", false)).toBeNull();
+  });
   it("never divides by a near-zero time: under a second the rate is hidden", () => {
     const fast: Item = { kind: "agent", at: "2026-01-01T10:00:00.000Z", end: "2026-01-01T10:00:00.010Z", parts: [{ kind: "text", text: "x".repeat(21244) }] as never };
     expect(turnMeta([fast], 0, "", false)).toEqual({ took: "", tps: "" });

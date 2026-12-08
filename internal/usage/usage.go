@@ -28,6 +28,9 @@ type Usage struct {
 	// Context is the prompt size of the run's last model call (input and cache): the context in
 	// use. A multi-step turn's totals sum every call's prompt, so they overstate it. 0 when unknown.
 	Context int64 `json:"context_tokens,omitempty"`
+	// GenMS is how long the model took to answer, in milliseconds, when the harness reports its
+	// steps' times but not their text as it streams. 0 when unknown.
+	GenMS int64 `json:"gen_ms,omitempty"`
 }
 
 // CacheHitRate reports the percentage of input served from cache when measured.
@@ -41,7 +44,7 @@ func (u Usage) CacheHitRate() (float64, bool) {
 
 // Add sums two usages; the cost is the sum of the known costs, nil when neither is known.
 func (u Usage) Add(o Usage) Usage {
-	s := Usage{Input: u.Input + o.Input, Output: u.Output + o.Output, CacheRead: u.CacheRead + o.CacheRead, CacheWrite: u.CacheWrite + o.CacheWrite}
+	s := Usage{Input: u.Input + o.Input, Output: u.Output + o.Output, CacheRead: u.CacheRead + o.CacheRead, CacheWrite: u.CacheWrite + o.CacheWrite, GenMS: u.GenMS + o.GenMS}
 	_, leftKnown := u.CacheHitRate()
 	_, rightKnown := o.CacheHitRate()
 	s.CacheReadKnown = leftKnown || rightKnown
@@ -82,7 +85,7 @@ func Cost(c *float64) string {
 
 // FromClaude parses the result object `claude -p --output-format json` prints when it ends:
 // usage.{input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens}
-// and total_cost_usd. text is the run's final answer (the `result` field).
+// total_cost_usd and duration_api_ms (the model's time, as GenMS). text is the run's final answer (the `result` field).
 func FromClaude(line []byte) (u Usage, text string, ok bool) {
 	var r struct {
 		Type    string            `json:"type"`
@@ -91,6 +94,7 @@ func FromClaude(line []byte) (u Usage, text string, ok bool) {
 		Errors  []json.RawMessage `json:"errors"`
 		Result  string            `json:"result"`
 		Cost    *float64          `json:"total_cost_usd"`
+		APIMS   int64             `json:"duration_api_ms"`
 		Usage   *struct {
 			Input      int64  `json:"input_tokens"`
 			Output     int64  `json:"output_tokens"`
@@ -118,7 +122,7 @@ func FromClaude(line []byte) (u Usage, text string, ok bool) {
 			}
 		}
 	}
-	u = Usage{Input: r.Usage.Input, Output: r.Usage.Output, CacheWrite: r.Usage.CacheWrite, CostUSD: r.Cost}
+	u = Usage{Input: r.Usage.Input, Output: r.Usage.Output, CacheWrite: r.Usage.CacheWrite, CostUSD: r.Cost, GenMS: max(r.APIMS, 0)}
 	if r.Usage.CacheRead != nil && *r.Usage.CacheRead >= 0 {
 		u.CacheRead = *r.Usage.CacheRead
 		u.CacheReadKnown = true

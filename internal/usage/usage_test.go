@@ -8,7 +8,7 @@ import (
 )
 
 // A real `claude -p --output-format json` result line (trimmed), recorded 2026-11-23.
-const claudeResult = `{"type":"result","subtype":"success","is_error":false,"result":"ok","total_cost_usd":0.301288,"usage":{"input_tokens":2,"cache_creation_input_tokens":37650,"cache_read_input_tokens":10,"output_tokens":4}}`
+const claudeResult = `{"type":"result","subtype":"success","is_error":false,"duration_api_ms":2310,"result":"ok","total_cost_usd":0.301288,"usage":{"input_tokens":2,"cache_creation_input_tokens":37650,"cache_read_input_tokens":10,"output_tokens":4}}`
 
 func TestFromClaude(t *testing.T) {
 	t.Parallel()
@@ -16,7 +16,7 @@ func TestFromClaude(t *testing.T) {
 	if !ok || text != "ok" {
 		t.Fatalf("ok=%v text=%q", ok, text)
 	}
-	if u.Input != 2 || u.Output != 4 || u.CacheRead != 10 || u.CacheWrite != 37650 || u.CostUSD == nil || *u.CostUSD != 0.301288 {
+	if u.Input != 2 || u.Output != 4 || u.CacheRead != 10 || u.CacheWrite != 37650 || u.CostUSD == nil || *u.CostUSD != 0.301288 || u.GenMS != 2310 {
 		t.Fatalf("usage %+v", u)
 	}
 	if _, _, ok := FromClaude([]byte(`{"type":"assistant"}`)); ok {

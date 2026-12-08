@@ -1,7 +1,8 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { G } from "../../components/glyphs";
 import { notify } from "../../lib/notify";
 import { clock } from "../../lib/turnmeta";
+import { primeVoice, voiceOf } from "../../lib/voice";
 import "./msgbar.css";
 
 const PINS = "smithy.pins";
@@ -15,11 +16,12 @@ const pins = (): string[] => {
 
 // MsgBar is the row under an answer: copy, pin, read aloud (when the browser speaks) and fork from
 // here as quiet icons, then agent · model · duration · tok/s · time, muted. It shows on hover or
-// focus of its answer, and stays while pinned or read aloud. A pin is kept on this device.
+// focus of its answer, and stays while pinned or read aloud. Read aloud speaks in ui.voice. A pin is kept on this device.
 export function MsgBar({ id, text, who, took, tps, at, onFork }: { id: string; text: string; who: string; took: string; tps: string; at: string; onFork?: () => void }) {
   const [pinned, setPinned] = useState(() => pins().includes(id));
   const [talking, setTalking] = useState(false);
   const speech = typeof speechSynthesis !== "undefined";
+  useEffect(() => void (speech && primeVoice()), []);
   const copy = () => navigator.clipboard?.writeText(text).then(() => void notify("Copied."), () => void notify("Could not copy."));
   const pin = () => {
     const next = pinned ? pins().filter((p) => p !== id) : [...pins(), id];
@@ -34,6 +36,7 @@ export function MsgBar({ id, text, who, took, tps, at, onFork }: { id: string; t
     speechSynthesis.cancel();
     if (talking) return setTalking(false);
     const u = new SpeechSynthesisUtterance(text);
+    u.voice = voiceOf(speechSynthesis.getVoices());
     u.onend = u.onerror = () => setTalking(false);
     setTalking(true);
     speechSynthesis.speak(u);

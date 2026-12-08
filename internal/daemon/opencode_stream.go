@@ -11,13 +11,14 @@ import (
 )
 
 // opencodeStream reads `opencode run --format json` lines and reports them as a session's events:
-// each text part, each finished tool call as a tool row, and the tokens and cost every step
-// reports. The reply is the text parts joined; the "> build · model" banner the plain format
+// each text part, each finished tool call as a tool row, and the tokens, cost and time (step start
+// to finish) every step reports: its text comes whole, so the stream alone cannot time it. The reply is the text parts joined; the "> build · model" banner the plain format
 // prints never appears in this format. Lines that are not its events are left to the caller.
 type opencodeStream struct {
 	texts []string
 	usage *usage.Usage
 	err   string
+	step  int64
 }
 
 type opencodePart struct {
@@ -64,6 +65,7 @@ func (o *opencodeStream) line(l []byte, e Emit) bool {
 	}
 	var ev struct {
 		Type  string       `json:"type"`
+		At    int64        `json:"timestamp"`
 		Part  opencodePart `json:"part"`
 		Error struct {
 			Message      string `json:"message"`
@@ -80,6 +82,8 @@ func (o *opencodeStream) line(l []byte, e Emit) bool {
 		if d := time.Duration(ev.Error.RetryAfterMs) * time.Millisecond; d >= time.Minute && o.err != "" {
 			o.err += fmt.Sprintf(" (retry in ~%dh %dm)", int(d.Hours()), int(d.Minutes())%60)
 		}
+	case "step_start":
+		o.step = ev.At
 	case "text":
 		if strings.TrimSpace(p.Text) != "" {
 			o.texts = append(o.texts, p.Text)
@@ -104,6 +108,10 @@ func (o *opencodeStream) line(l []byte, e Emit) bool {
 			u.CacheRead, u.CacheWrite, u.CacheReadKnown = c.Read, c.Write, true
 		}
 		u.Context = u.Input + u.CacheRead + u.CacheWrite
+		if o.step > 0 && ev.At >= o.step {
+			u.GenMS = ev.At - o.step
+		}
+		o.step = 0
 		if p.Cost > 0 {
 			c := p.Cost
 			u.CostUSD = &c

@@ -1,7 +1,9 @@
 package daemon
 
 import (
+	"bytes"
 	"encoding/json"
+	"time"
 
 	"github.com/Zovaris/smithy/internal/usage"
 )
@@ -39,4 +41,19 @@ func codexTurnUpdate(line []byte) (*usage.Usage, string) {
 		return nil, event.Message
 	}
 	return nil, ""
+}
+
+// codexStarted reports a turn.started event. codex's events carry no times and its answer comes
+// whole at the end, so the daemon times a turn by when it reads turn.started and turn.completed.
+func codexStarted(line []byte) bool {
+	return bytes.HasPrefix(bytes.TrimSpace(line), []byte(`{"type":"turn.started"`))
+}
+
+// codexGen is a turn's time in milliseconds from turn.started to turn.completed as read; 0 when
+// turn.started was not seen. The log is read every 250ms, so it is that close.
+func codexGen(start, end time.Time) int64 {
+	if start.IsZero() || end.Before(start) {
+		return 0
+	}
+	return end.Sub(start).Milliseconds()
 }

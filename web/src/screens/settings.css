@@ -202,3 +202,8 @@
 .set-adv .sph-button { margin-inline-start: -10px; }
 .set-rows .kv > .st { min-width: 96px; }
 .agent-row > .sph-button, #set-keys .kv > .sph-button { min-width: 112px; }
+/* The read-aloud voice list: wide enough for most voice names, each option one line, long ones cut. */
+#set-voice .sph-select { min-width: 240px; max-width: 320px; }
+#set-voice .sph-select__trigger { width: 100%; }
+#set-voice .sph-select__value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sph-select__option > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
