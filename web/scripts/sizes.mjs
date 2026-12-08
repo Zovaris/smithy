@@ -162,6 +162,13 @@ try {
     if (!id) throw new Error("no session to open: seed the daemon with one");
     await goto("#/s/" + encodeURIComponent(id), "textarea");
     await measure(page, `session@${w}`);
+    if (w >= 1280) {
+      // The side panel sits on the bench like the sidebar: no fill of its own.
+      if (!(await page.locator(".app.with-rail").count())) await page.locator(".head .rail-toggle").click();
+      await page.locator(".app.with-rail > .rail").waitFor({ timeout: 10000 });
+      const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".app > .rail")).backgroundColor);
+      if (bg !== "rgba(0, 0, 0, 0)") failures.push(`side panel@${w}: background ${bg}, want none`);
+    }
     if (w < 720) {
       // The phone composer row fits from 320 to 430 wide: nothing past the row's edges, no two
       // controls overlapping, no label running past its control.
