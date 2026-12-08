@@ -13,3 +13,26 @@
 .ns-credit .sph-icon-button:hover { color: var(--t-text); }
 .ns-credit .sph-icon-button svg { width: 14px; height: 14px; }
 @media (prefers-reduced-motion: reduce) { .ns-bg, .ns-layer { transition: none; } }
+
+/* Over a painting the panel lets it through: per theme, the most translucent page colour that,
+   frosted, keeps every line of text on it at 4.5:1 over all twenty. The bell is one opaque button. */
+.ns-home { --ns-glass-light: 66%; --ns-glass-dark: 40%; }
+.ns-home:has(.ns-layer:last-child[data-art]) .ns-panel { backdrop-filter: blur(12px); }
+.ns-home:has(.ns-layer:last-child[data-art="light"]) .ns-panel { background: color-mix(in srgb, var(--t-bg) var(--ns-glass-light), transparent); }
+.ns-home:has(.ns-layer:last-child[data-art="dark"]) .ns-panel { background: color-mix(in srgb, var(--t-bg) var(--ns-glass-dark), transparent); }
+.ns-home:has(.ns-layer:last-child[data-art]) textarea::placeholder { color: var(--t-text-2); }
+@media (prefers-reduced-transparency: reduce) {
+  .ns-home:has(.ns-layer:last-child[data-art]) .ns-panel { background: var(--t-bg); backdrop-filter: none; }
+}
+
+.main:has(.ns-layer:last-child[data-art]) .sph-notification-inbox .sph-popover__trigger {
+  box-sizing: border-box;
+  width: var(--control-h);
+  height: var(--control-h);
+  background: var(--t-bg);
+  color: var(--t-text);
+  border: 1px solid var(--t-line-strong);
+  border-radius: var(--radius);
+  translate: 4px 0;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 14%);
+}
