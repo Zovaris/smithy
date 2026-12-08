@@ -28,6 +28,9 @@ type Usage struct {
 	// Context is the prompt size of the run's last model call (input and cache): the context in
 	// use. A multi-step turn's totals sum every call's prompt, so they overstate it. 0 when unknown.
 	Context int64 `json:"context_tokens,omitempty"`
+	// GenMS is how long the model took to answer, in milliseconds, when the harness reports its
+	// steps' times but not their text as it streams. 0 when unknown.
+	GenMS int64 `json:"gen_ms,omitempty"`
 }
 
 // CacheHitRate reports the percentage of input served from cache when measured.
@@ -41,7 +44,7 @@ func (u Usage) CacheHitRate() (float64, bool) {
 
 // Add sums two usages; the cost is the sum of the known costs, nil when neither is known.
 func (u Usage) Add(o Usage) Usage {
-	s := Usage{Input: u.Input + o.Input, Output: u.Output + o.Output, CacheRead: u.CacheRead + o.CacheRead, CacheWrite: u.CacheWrite + o.CacheWrite}
+	s := Usage{Input: u.Input + o.Input, Output: u.Output + o.Output, CacheRead: u.CacheRead + o.CacheRead, CacheWrite: u.CacheWrite + o.CacheWrite, GenMS: u.GenMS + o.GenMS}
 	_, leftKnown := u.CacheHitRate()
 	_, rightKnown := o.CacheHitRate()
 	s.CacheReadKnown = leftKnown || rightKnown

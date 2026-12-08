@@ -30,7 +30,7 @@ func TestOpencodeStreamReportsToolsOnceAndOneReply(t *testing.T) {
 	if len(r.texts) != 1 || !strings.HasPrefix(o.reply(), "The `go.mod` declares") || strings.Contains(o.reply(), "> build") {
 		t.Fatalf("texts %q reply %q", r.texts, o.reply())
 	}
-	if o.usage == nil || o.usage.Input != 11344+2296 || o.usage.CacheRead != 11264 {
+	if o.usage == nil || o.usage.Input != 11344+2296 || o.usage.CacheRead != 11264 || o.usage.GenMS != 556+675 {
 		t.Fatalf("usage: %+v", o.usage)
 	}
 	if o.line([]byte("> build · hy4-flash-free\n"), r) {
