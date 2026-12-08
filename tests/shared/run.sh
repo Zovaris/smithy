@@ -31,6 +31,9 @@ t "worktree name from inside a worktree uses the main checkout" '[ "$(cd "$T/rep
 git worktree remove --force "$T/repo/.claude/wt-nw"; git branch -q -D nw; rm -rf "$T/repo/.claude"
 t "branch template setting" '$S/smithy config set git.branch "agent/{key}-{slug}" && [ "$($S/smithy names branch 7 "Add box")" = agent/7-add-box ] && $S/smithy config set git.branch "{type}/{key}-{slug}"'
 
+# A release tag builds the desktop app only when its version is the repo's.
+t "desktop app version matches shared/VERSION" 'v=$(cat "$S/VERSION"); grep -q "\"version\": \"$v\"" "$S/../apps/shell/src-tauri/tauri.conf.json" && grep -q "^version = \"$v\"" "$S/../apps/shell/src-tauri/Cargo.toml"'
+
 # smithy wait with a fake gh
 mkdir -p "$T/bin"
 cat > "$T/bin/gh" <<'GH'
