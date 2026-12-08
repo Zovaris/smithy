@@ -73,11 +73,11 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
   // save writes x; a pick shows it at once (was is what it showed before) and goes back to was,
   // with the error, when the daemon refuses it or cannot be reached.
   const save = (x: string, was?: string) =>
-    (x === "" && r.src === "user" ? unsetSetting(r.key) : setSetting(r.key, x)).then(() => onSaved("Saved " + titleOf(r)), (e) => {
+    (x === "" && r.src === "user" ? unsetSetting(r.key) : setSetting(r.key, x)).then(() => onSaved(""), (e) => {
       if (was !== undefined) setV(was);
       onSaved("error: " + err(e) + (was !== undefined ? "; " + titleOf(r) + " is back to " + (was || "its default") : ""));
     });
-  const reset = () => unsetSetting(r.key).then(() => onSaved(titleOf(r) + " is back to its default"), (e) => onSaved("error: " + err(e)));
+  const reset = () => unsetSetting(r.key).then(() => onSaved(""), (e) => onSaved("error: " + err(e)));
   const id = rowId(r);
   const pick = (x: string) => {
     const was = v;
@@ -205,10 +205,10 @@ export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows
   const pick = (n: ThemeName) => {
     const was = theme;
     setTheme(n);
-    saveAccent(api, n).then(() => onMsg("theme " + n), (x) => (setTheme(was), applyAccent(was), onMsg("error: " + err(x))));
+    saveAccent(api, n).then(() => onMsg(""), (x) => (setTheme(was), applyAccent(was), onMsg("error: " + err(x))));
   };
   const flip = (on: boolean) =>
-    d && g && d.set(on).then(() => (setG({ ...g, on }), setSetting("ui.transparency", on ? "on" : "off").catch(() => {}), onMsg("transparency " + (on ? "on" : "off"))), fails("Could not change transparency"));
+    d && g && d.set(on).then(() => (setG({ ...g, on }), setSetting("ui.transparency", on ? "on" : "off").catch(() => {}))), fails("Could not change transparency"));
   const glass = !!d && !!g?.supported;
   const parts = appearanceParts(rows);
   const keys = (label: string) => {
@@ -269,8 +269,8 @@ const ART_HELP: Record<HomeArt["mode"], string> = {
 function HomeArtRows({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
   const [a, setA] = useState<HomeArt>(homeArtOf(st));
   useEffect(() => void (st && setA(homeArtOf(st))), [st]);
-  const save = (k: string, v: string, said: string) => setSetting(k, v).then(() => onMsg(said), (x) => onMsg("error: " + err(x)));
-  const art = (next: HomeArt) => (setA(next), save("ui.home_art", homeArtValue(next), "home background " + homeArtValue(next)));
+  const save = (k: string, v: string) => setSetting(k, v).then(() => onMsg(""), (x) => onMsg("error: " + err(x)));
+  const art = (next: HomeArt) => (setA(next), save("ui.home_art", homeArtValue(next)));
   // One pending save, kept across renders and sent at once if the page closes first.
   const t = useRef<{ id: number; v: number } | null>(null);
   const flush = () => {
@@ -278,7 +278,7 @@ function HomeArtRows({ st, onMsg }: { st: Settings | null; onMsg: (m: string) =>
     if (!p) return;
     clearTimeout(p.id);
     t.current = null;
-    setSetting("ui.home_art_vis", String(p.v)).then(() => onMsg("Background visibility " + p.v), (x) => onMsg("Warning: background visibility kept on this device only (" + err(x) + ")"));
+    setSetting("ui.home_art_vis", String(p.v)).then(() => onMsg(""), (x) => onMsg("Warning: background visibility kept on this device only (" + err(x) + ")"));
   };
   useEffect(() => flush, []);
   const vis = (v: number) => {
@@ -310,7 +310,7 @@ export function Serve({ st, onSaved }: { st: Settings; onSaved: (m: string) => v
     <div class="set-rows" id="set-serve">
       <div class="kv">
         <span class="lbl"><b>Launch new work</b><span class="t3">{st.serve ? "Serve may launch new work." : "Serve launches nothing new until this is back on."}</span></span>
-        <Toggle label="Launch new work" checked={st.serve} onCheckedChange={(on) => setServe(on).then(() => onSaved("serve " + (on ? "on" : "off")), (x) => onSaved("error: " + err(x)))} />
+        <Toggle label="Launch new work" checked={st.serve} onCheckedChange={(on) => setServe(on).then(() => onSaved(""), (x) => onSaved("error: " + err(x)))} />
       </div>
       {st.prompt && (
         <div class="kv" id="set-prompt">
@@ -338,7 +338,7 @@ export function PushDevice({ onMsg }: { onMsg: (m: string) => void }) {
     try {
       const s = await (on ? turnOn() : turnOff());
       setState(s);
-      onMsg(s === "on" ? "notifications on for this device" : s === "off" ? "notifications off for this device" : "notifications blocked");
+      onMsg(s === "on" || s === "off" ? "" : "Warning: notifications blocked");
     } catch (x) {
       onMsg("error: " + err(x));
     }
@@ -362,7 +362,7 @@ export function DesktopNotify({ onMsg }: { onMsg: (m: string) => void }) {
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => void d?.get().then(setOn, () => setOn(true)), []);
   if (!d || on == null) return null;
-  const flip = (v: boolean) => d.set(v).then(() => (setOn(v), onMsg("desktop notifications " + (v ? "on" : "off"))), fails("Could not change desktop notifications"));
+  const flip = (v: boolean) => d.set(v).then(() => (setOn(v), onMsg("")), fails("Could not change desktop notifications"));
   return (
     <div class="card" id="set-desktop-notify">
       <div class="kv">

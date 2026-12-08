@@ -27,7 +27,7 @@ export const errorToast = (description?: string) => ({ description });
 let ready: Promise<typeof import("@zovaris/sephiro/toast")> | undefined;
 
 function load() {
-  ready ??= Promise.all([import("@zovaris/sephiro/toast"), import("@zovaris/sephiro/css/toast.css")]).then(([m]) => {
+  ready ??= Promise.all([import("@zovaris/sephiro/toast"), import("@zovaris/sephiro/css/toast.css"), import("./island.css")]).then(([m]) => {
     const host = document.body.appendChild(document.createElement("div"));
     render(h(m.SpringToaster, { position: TOAST_POSITION, offset: TOAST_OFFSET }), host);
     return m;

@@ -164,7 +164,9 @@ export default function Setup() {
   );
   if (e && !s) return <section class="page"><Notice variant="danger">Could not read the agents: {e}</Notice></section>;
   if (!s) return <Loading label="Reading the agents" />;
-  const say = (m: string) => void notify(m);
+  // A routine save says nothing (the head reads "Saved as you change it"): only an error or the
+  // result of an action (a key stored, a provider added, space freed) is a toast.
+  const say = (m: string) => void (m && notify(m));
   const saved = (m: string) => (say(m), loadSt());
   const ctx: Ctx = { agents: s.agents, rows: st?.settings ?? [], onSaved: saved };
   const groups = configGroups(st?.settings ?? []);

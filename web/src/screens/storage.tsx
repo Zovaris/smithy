@@ -155,7 +155,7 @@ export default function Storage({ onMsg }: { onMsg: (m: string) => void }) {
 
   const auto = async (on: boolean) => {
     setWt(wt && { ...wt, auto: on });
-    await setAutoRemove(on).then(() => onMsg(on ? "Merged clean worktrees now go on their own" : "Worktrees stay until you delete them"), (e) => (onMsg("error: " + msg(e)), loadW()));
+    await setAutoRemove(on).then(() => onMsg(""), (e) => (onMsg("error: " + msg(e)), loadW()));
   };
 
   if (old) return <p class="hint sto-old" id="set-storage" role="status">{olderServer(version)}</p>;
