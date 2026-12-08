@@ -213,8 +213,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
-        width: ["1440", "1024", "390"]
+        # Pull requests walk chromium at every width and webkit at the phone width; pushes to main
+        # and release/* walk the full matrix.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"browser":"chromium","width":"1440"},{"browser":"chromium","width":"1024"},{"browser":"chromium","width":"390"},{"browser":"webkit","width":"390"}]' || '[{"browser":"chromium","width":"1440"},{"browser":"chromium","width":"1024"},{"browser":"chromium","width":"390"},{"browser":"webkit","width":"1440"},{"browser":"webkit","width":"1024"},{"browser":"webkit","width":"390"}]') }}
     name: web-sizes (${{ matrix.browser }} ${{ matrix.width }})
     steps:
       - uses: actions/checkout@v7
@@ -245,12 +246,12 @@ jobs:
       - name: Cache Playwright browsers
         id: playwright
         uses: actions/cache@v6
-        if: needs.changes.outputs.web == 'true'
+        if: needs.changes.outputs.web == 'true' && matrix.browser != 'chromium'
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('web/package-lock.json') }}
-      - name: Install the browser
-        if: needs.changes.outputs.web == 'true'
+      - name: Install the browser (chromium is the runner's Google Chrome)
+        if: needs.changes.outputs.web == 'true' && matrix.browser != 'chromium'
         working-directory: web
         run: |
           if [ '${{ steps.playwright.outputs.cache-hit }}' = true ]; then
@@ -263,6 +264,7 @@ jobs:
         env:
           SMITHY_REQUIRE_SIZES: "1"
           SIZES_BROWSER: ${{ matrix.browser }}
+          DEMO_CHROME: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
           SIZES_WIDTHS: ${{ matrix.width }}
         run: bash tests/web/run.sh
   build:
