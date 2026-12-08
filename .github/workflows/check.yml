@@ -47,7 +47,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           git fetch -q --depth=1 origin "$BASE"
-          git diff --name-only --no-renames -z "$BASE" HEAD | bash scripts/ci-scope.sh >> "$GITHUB_OUTPUT"
+          git diff --name-only --no-renames -z "$BASE" HEAD | bash tools/scripts/ci-scope.sh >> "$GITHUB_OUTPUT"
   go:
     # Changelog, gofmt, vet, golangci-lint, go test, every offline test through the binary; into
     # main also -race, the 10s fuzz and a build of every release target.
@@ -86,7 +86,7 @@ jobs:
         if: env.PUSH != 'true' && needs.scope.outputs.go == 'true'
         run: |
           test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-          sh -n shared/smithy
+          sh -n tools/launcher/smithy
       - name: golangci-lint (config in .golangci.yml)
         if: env.PUSH != 'true' && needs.scope.outputs.go == 'true'
         uses: golangci/golangci-lint-action@v9
@@ -141,12 +141,12 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: apps/web/package-lock.json
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
       - name: Web UI tests, typecheck, lint, build within budget (ADR 0010, 0011)
-        working-directory: web
+        working-directory: apps/web
         run: |
           npm ci
           npm test

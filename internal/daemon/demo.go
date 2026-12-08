@@ -44,7 +44,7 @@ func (demoRunner) Side(ctx context.Context, _ string, _ Emit) (string, error) {
 }
 
 // demoFile is what the scripted Write fills in, so the session's Changes show a real diff: it is
-// created, or replaced only while it holds just demoStub (demo/run.sh commits that stub so git
+// created, or replaced only while it holds just demoStub (tools/demo/run.sh commits that stub so git
 // diff HEAD shows the change). Any other content is left alone.
 const demoFile, demoStub = "health.go", "package main\n"
 
@@ -60,7 +60,7 @@ func health(w http.ResponseWriter, _ *http.Request) {
 `
 
 // demoRefined is what the refine skill ends with, so the harness's copy and new-session buttons show.
-const demoRefined = "You want dark mode that follows the system setting.\n\n```refined\n# Goal\nAdd a dark theme that follows the OS setting.\n\n# Context\nThemes live in web/src/theme.\n\n# Constraints\nNo new dependencies.\n\n# Acceptance criteria\n- prefers-color-scheme: dark switches the theme\n\n# Output format\nA PR with screenshots.\n```\n\nCopy it, or start a new chat with it."
+const demoRefined = "You want dark mode that follows the system setting.\n\n```refined\n# Goal\nAdd a dark theme that follows the OS setting.\n\n# Context\nThemes live in apps/web/src/theme.\n\n# Constraints\nNo new dependencies.\n\n# Acceptance criteria\n- prefers-color-scheme: dark switches the theme\n\n# Output format\nA PR with screenshots.\n```\n\nCopy it, or start a new chat with it."
 
 func (r demoRunner) Turn(ctx context.Context, msg string, _ []Exchange, e Emit) (string, error) {
 	pause := func() error {

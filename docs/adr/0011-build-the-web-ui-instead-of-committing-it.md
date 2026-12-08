@@ -12,10 +12,10 @@ generated files bloat diffs and every web change needed a committed rebuild.
 
 ## Decision Outcome
 
-- `npm run build` in `web/` writes into `internal/web/dist/app`, which git ignores.
+- `npm run build` in `apps/web/` writes into `internal/web/dist/app`, which git ignores.
 - `internal/web/dist/placeholder.html` (plain HTML, Steel colours) is committed. When
   `dist/app/index.html` is absent the harness build serves the placeholder, which says to run
-  `npm ci && npm run build` in `web/`. A clean clone builds both builds without Node.
+  `npm ci && npm run build` in `apps/web/`. A clean clone builds both builds without Node.
 - CI builds the web UI before the jobs that build or test the harness build; the stale-dist check
   is gone, the bundle budget stays.
 - The release workflow builds the web UI before the Go builds and fails when the embedded UI is the

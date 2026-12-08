@@ -55,7 +55,7 @@ Go or npm dependencies and no protobuf.
   the release after the one that ships `/v1/live`. *Update (v0.28, TK-135):* removed. Every client
   uses `/v1/live`; a saved server's socket goes through the `/v1/servers/<name>` proxy.
 - **Types.** Go structs are the source. `tools/gen-ts` uses only the standard library (`go/ast`,
-  `go/types`). It writes `web/src/lib/api.gen.ts` from the envelope, the method table and the
+  `go/types`). It writes `apps/web/src/lib/api.gen.ts` from the envelope, the method table and the
   REST payload types. CI runs it and fails when `git diff` is not empty. Because this is a build
   tool, it would be allowed a dependency, but it does not need one.
 - **TUI.** The TUI uses the same WebSocket through the Go client in the shared frame package. A

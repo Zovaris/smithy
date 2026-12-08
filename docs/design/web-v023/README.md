@@ -3,7 +3,7 @@
 Design for approval before the web screens are built (spec §5). Open `mock.html` in a browser
 (`?mode=dark`, `?view=sheet`, `?view=new`); `phones.html` shows the three phone states side by side.
 
-**Theme:** `web/src/theme/temper.css`, a Sephiro theme. Direction: a forge harness, exact and steady
+**Theme:** `apps/web/src/theme/temper.css`, a Sephiro theme. Direction: a forge harness, exact and steady
 with a little heat. Graphite neutral surfaces (no warm paper), Geist + Geist Mono, one ember accent shared
 with the TUI's Steel for heat (running, the action that matters), amber for "needs you". Primary
 buttons are ink (light) or off-white (dark). Signature: keycaps for every shortcut (`/`, `@`, ⌘K, esc,

@@ -1,4 +1,4 @@
-// Command gen-ts writes web/src/lib/api.gen.ts: TypeScript types for the Go structs the web app
+// Command gen-ts writes apps/web/src/lib/api.gen.ts: TypeScript types for the Go structs the web app
 // reads (the live channel envelope and method table, and REST payloads), so Go stays the one
 // source of truth (ADR 0018). Standard library only: it reads the Go source with go/ast. With
 // --check it exits 1 when the file is stale (CI).
@@ -23,7 +23,7 @@ import (
 const module = "github.com/Zovaris/smithy/"
 
 // Out is where the types go, relative to the repo root.
-const Out = "web/src/lib/api.gen.ts"
+const Out = "apps/web/src/lib/api.gen.ts"
 
 // roots are the types the web app uses; everything they reference comes along.
 var roots = []struct{ pkg, name string }{

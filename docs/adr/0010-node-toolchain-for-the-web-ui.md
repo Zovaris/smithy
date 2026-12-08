@@ -1,4 +1,4 @@
-# 0010 · A Node toolchain for the web UI, in web/ only
+# 0010 · A Node toolchain for the web UI, in apps/web/ only
 
 - Status: accepted; committing `internal/web/dist` superseded by ADR 0011; superseded in part by [0020](0020-one-build.md) (one build): there is no `-tags harness` build any more
 - Date: 2026-11-24
@@ -11,13 +11,13 @@ harness build's exceptions), and `go build` must keep working on a machine witho
 
 ## Decision Outcome
 
-- `web/` is the only place with a Node toolchain: Preact with `preact/compat` aliased as React,
+- `apps/web/` is the only place with a Node toolchain: Preact with `preact/compat` aliased as React,
   `@zovaris/sephiro` (exact version) with smithy's own Steel theme, Vite, TypeScript and Vitest.
   `package-lock.json` is committed; CI installs with `npm ci`.
 - `npm run build` writes into `internal/web/dist`, which is committed and embedded with `go:embed`
   by `internal/web` (`//go:build harness`). `go build` needs no Node; the skills build embeds nothing.
-- CI rebuilds `web/` and fails when `internal/web/dist` differs from the commit (stale dist), and
-  when the gzipped JS+CSS of the first load is above its budget (`web/scripts/budget.mjs`; 120 KB when
+- CI rebuilds `apps/web/` and fails when `internal/web/dist` differs from the commit (stale dist), and
+  when the gzipped JS+CSS of the first load is above its budget (`apps/web/scripts/budget.mjs`; 120 KB when
   this was decided, 36 KB now).
 - The page is static and holds no secret: the daemon serves it to loopback Hosts, and to `*.ts.net`
   Hosts only for a login in `daemon.allow`. API calls carry the token from the URL fragment
@@ -33,6 +33,6 @@ harness build's exceptions), and `go build` must keep working on a machine witho
 ## Amendment (2026-12-04): per-build first-load budget
 
 The embedded build keeps 36 KB (36864 bytes gzip). The app build (`npm run build:app`,
-`web/dist-app`) gets 40 KB (40960 bytes): it carries the transport seam and server picker the
+`apps/web/dist-app`) gets 40 KB (40960 bytes): it carries the transport seam and server picker the
 embedded page does not need. `budget.mjs` picks the budget from the build it checks. Lazy-loading
 stays the rule: a screen that is not on the first load is a lazy chunk in both builds.

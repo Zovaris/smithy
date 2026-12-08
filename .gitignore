@@ -5,8 +5,8 @@ node_modules/
 # build and test output
 /internal/web/dist/*
 !/internal/web/dist/placeholder.html
-web/dist/
-web/dist-app/
+apps/web/dist/
+apps/web/dist-app/
 *.out
 coverage.*
 *.test
@@ -18,4 +18,4 @@ coverage.*
 *~
 Thumbs.db
 /demo/out/
-demo/review/
+tools/demo/review/

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "smithy",
+  "version": "0.30.2",
+  "identifier": "com.justcallmebryan.smithy",
+  "build": {
+    "frontendDist": "../../../apps/web/dist-app",
+    "beforeBuildCommand": "npm --prefix ../../web run build:app"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "macOSPrivateApi": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/smithy.icon"
+    ],
+    "macOS": {
+      "signingIdentity": "-"
+    },
+    "resources": {
+      "resources/art/": "art/"
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "smithy"
+        ]
+      }
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkyMkMyQTJEMjczNTVFMTgKUldRWVhqVW5MU29za3ZONU1La1l0S2szcFd3Z1RHQ2JuZDE1TWdZaldmZkFJNU9zUDUvdWgrNEwK",
+      "endpoints": [
+        "https://github.com/Zovaris/smithy/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}
