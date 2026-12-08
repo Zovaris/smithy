@@ -13,11 +13,6 @@ env:
 # launcher check. The Go checks run side by side (lint, test, integration, fuzz) so a pull request
 # waits for the slowest one, not their sum.
 # Draft pull requests run nothing; marking one ready runs the checks.
-# Minutes are budgeted (TK-194): a push to main runs nothing (its pull request already passed on
-# the same tree), and a push to release/* runs only lint and test, to save the Go caches pull
-# requests restore. build, demo, fuzz, windows-launcher and the race detector run only on pull
-# requests into main. web and web-sizes start only when the web can be affected.
-# Policy: CONTRIBUTING.md, "CI".
 jobs:
   changes:
     # What the pull request touches, decided once; the jobs below skip what it cannot affect.
@@ -210,7 +205,6 @@ jobs:
           npm run build:app
   web-sizes:
     needs: changes
-    # The control size walk, chromium (the runner's Google Chrome) at every width in one job.
     if: github.event_name == 'pull_request' && github.event.pull_request.draft != true && needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -246,8 +240,6 @@ jobs:
         with:
           scope: web-sizes
   build:
-    # Every release target in one job (one runner's start-up, not five), on the cheaper arm64 runner;
-    # the Go build cache for all targets is restored from the last run.
     if: github.base_ref == 'main' && github.event.pull_request.draft != true
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
