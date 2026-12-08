@@ -12,6 +12,8 @@ Older versions: [changelogs/archive.md](changelogs/archive.md).
 
 ## Unreleased
 
+## v0.30.0 — 2026-12-08 — desktop
+
 ### Highlights
 
 - Web audit fixes: status words, counts and diff numbers use text-grade green, amber and red that clear 4.5:1 in every theme (the contrast test now holds them to it); a disabled primary button is a plain raised button with readable text; the `/context` top row is no longer a block of accent; key hints in a primary button are full strength. Bench and Automations use the same page head as the other pages, Memory has one project filter, the Board has one project control, flat columns and cards that name the PR (`PR #40`) instead of a path, and Settings rows put the label first, say what a switch does in one sentence and show the key only when you search. Group labels are sentence case, the primary hover glow and the composer and decision card shadows are gone.
@@ -61,6 +63,22 @@ Older versions: [changelogs/archive.md](changelogs/archive.md).
 - Fork a session from any answer: "Fork from here" in the answer's icon row (or `/fork` for the last message) starts a new session with the conversation up to there, on the same agent, model and folder, and opens it; the original stays exactly as it was. The fork names its parent in the header, the side panel and the sidebar. In the TUI, `/fork` forks the last message and `/fork pick` lets you choose one. Every agent picks up the copied conversation as context; when it is longer than the agent takes in one prompt, the fork says so and smithy summarizes the earlier part first (Claude Code, Codex, OpenCode, API) or only the newest part reaches the agent.
 - `/cut` continues a long session in a new one: the new session starts from the session's summary (made first if there is none) and the messages after it, on the same agent, model and folder, so it opens fast. The old session keeps its whole history and says where it went on; each names the other in its header and side panel, and a cut can be cut again. Works in the web, the desktop app and the TUI.
 - `/handoff` in the TUI, the web and the desktop app writes the open session's handoff: a Markdown file with the goal, state, decisions, files touched, open tasks, next steps and how to verify, so a fresh agent can continue. It goes to `.smithy/handoffs/` in the session's folder, kept out of git by a `.gitignore` there (or to a path you give), and the reply names it. `/handoff to codex` (or `claude:haiku`, …) then starts a session on that harness from the file and opens it.
+- A lighter sidebar: the server row carries Search (⌘K) and a floating Pages menu with every page and its Alt+Shift+digit key, then New session, a Decisions row only while some wait, and the session list; the project moved to the footer. The New session panel has softer 10px corners and no "/ commands" hint. Toasts sit top-right under the header; a failed action (stop, archive, undo, copy, reload, mark read) shows an error toast that stays until closed instead of failing silently. The desktop app sends system notifications for a session done or failed and a decision waiting only while its window is in the background, with a Desktop notifications switch in Settings > Notify (on by default).
+- Usage scripts: drop a script in `~/.smithy/usage/` and smithy shows that provider's 5-hour,
+  weekly and monthly usage in the status bar and on the Usage page, like Claude's and Codex's.
+  CodexBar custom provider scripts work as they are.
+- The new-session screen is no longer an empty flat area in a browser, or in the desktop app with the Home background off: a quiet pattern of contour lines in fine dots, tinted by the theme, sits behind the panel. It is drawn on the spot (no image, nothing added to the first load) and the Home background's Visibility sets how strongly it shows.
+- The desktop app's Home background now has 20 paintings (six new: three Wright of Derby, Caravaggio and two Rembrandt), and light mode draws them as ink on paper instead of a grey wall: each painting is tone-mapped on its own, so busy and night scenes cover about as much of the view as calm ones, and the dots thin out behind the panel.
+- Desktop app: Settings > Appearance > Translucent window. On macOS (on by default) and Windows 11 the sidebar and side panel show the desktop through the system material, tinted with the theme's sidebar colour; Linux, Windows 10 and macOS with Reduce transparency stay opaque. `ui.transparency` records the choice.
+- Web: Stats, Usage, Board, Plans and Projects drop their boxes for flat ledgers: square status
+  marks (the working one blinks in two steps), dot meters, dot-matrix charts and hairline rows.
+  Stats shows launches per 15 minutes; Board lists are tabs in the head; a plan's tasks sit beside
+  its spec; Projects shows branch, sessions by state, 14 days of activity and spend. Tool calls and
+  Markdown tables in a session are hairline rows, a failed call filled red.
+- The web and desktop app have a new shell, "Bench and Sheet": one sidebar (server, search, New
+  session, the pages with their counts and keys, your sessions by project, Settings), one solid
+  sheet for the work with a single 44px head, and a one-line status bar. The compact icon rail is
+  gone.
 
 ### New
 
@@ -68,6 +86,55 @@ Older versions: [changelogs/archive.md](changelogs/archive.md).
 - Auto-archive: set `sessions.auto_archive` (Settings > Agent, or `smithy config set sessions.auto_archive 30d`) to off, 10d, 15d, 30d or any number of days, and sessions idle longer than that archive on their own. A running session or one waiting on your decision never does; archived sessions stay searchable and restorable, and a restore counts as activity.
 - Settings > Storage (web and desktop), `/storage` in the TUI and `smithy storage` show what smithy keeps on disk: sessions (active and archived), plans, smithy.db, memory, logs, caches and downloaded binaries. Delete archived sessions older than N days, vacuum the database, clear logs and caches, and list each project's worktrees with size, branch and PR state: delete one, or every merged one at once. Each delete asks once and says how much space it freed; a worktree with uncommitted changes asks twice. `git.worktree_auto_remove` deletes merged clean worktrees on their own.
 - Safari: the activity heatmap on Usage no longer sets off a ResizeObserver loop error when the window is narrow.
+- `/import [agent]` in the web and the TUI picks the session to continue: the newest ones of Claude Code, Codex and OpenCode, grouped, with title, folder and age; Tab (TUI) or the Start it on select (web) chooses the agent, and the imported session opens.
+- Home lists what waits on you and your recent sessions in the same panel as the composer and the
+  skill starters, three rows each, with a link to the full page. Without a head row, the
+  background runs to the top of the sheet.
+- Desktop app: the Home painting is named in the corner (artist, title, year), and a small button
+  beside it shows another one. With a fixed painting chosen, the button makes the new one the
+  fixed one.
+- Settings rows follow the Bench and Sheet design: the head reads "Settings / section", groups
+  open with a small label and a hairline, each row has its name over one line of help with the
+  control on the right edge, and every control of a page shares that edge (Reset sits to its
+  left). Appearance groups its rows under Color, Window, Home and Motion.
+- Themes are 32px chips, five to a row. The Home background is one list (paintings at random, one
+  painting, or dots) and its visibility a row of dots; visibility also shows in a browser, where
+  it sets the dot pattern.
+- A usage script gets its provider's key from Settings > API keys (`SMITHY_API_KEY`, with
+  `SMITHY_PROVIDER` and `SMITHY_BASE_URL`), so it holds no key of its own; it gets that one key
+  and no other.
+- The Usage page has a Plan limits section: every agent's windows, with who reported them.
+- Settings > Appearance > Read aloud: choose the voice an answer is read aloud in, from the voices
+  this browser or the desktop app has (`ui.voice`); empty keeps the system default.
+- Every page has one head: an 18px title with no hairline under it, one quiet line, and at most one
+  primary action, always last and the same 32px size (New session, New automation, Add folder).
+  Stats views, Automations tabs and Board task lists sit on a 32px tab row right under the title
+  instead of in the top strip.
+- Sessions lists each session as a 52px two-line row: a status square, the title, then its status
+  word, project and agent, with its age on the right. Failed sessions carry a faint red tint.
+- Tables share one dense style: flat, 32px rows, a 12px header over a hairline, hairlines between
+  rows only, numbers in tabular mono, a hover tint.
+- A Transparency slider under Settings > Appearance > Translucent window sets how solid the sidebar's tint is (`ui.transparency_level`, 40 to 95, default 75).
+- Settings opens on the last section you viewed, and its side list has an icon per section.
+- Sessions under a project in the sidebar hang off a tree guide line, and folding a project animates.
+- Every page that reads data shows one quiet loader (a small blinking square, after 300ms so a fast load shows nothing) instead of page skeletons.
+- The sidebar keeps Decisions, Sessions, Stats and Projects as rows; Board, Plans and the other pages are under More, each with its Alt+Shift key.
+- The sidebar and the side panel open and close over 180ms (instant under reduced motion), and both resize by dragging their inner edge (sidebar 200 to 360px, side panel 280 to 520px; double-click or Enter resets, the arrow keys move it, the width is kept per browser, dragging the sidebar past its minimum hides it).
+- Status bar: live or reconnecting, the mode (auto and tend), how many sessions work and how many
+  decisions wait, the keys of the view in front, your plan's 5-hour and weekly limits as dot meters
+  and today's spend. The meters are an agent's own: the agent of the session in front, else the
+  most used agent that reported a limit. An agent with no report is named, and says "No limit
+  data" on hover; no number is ever a placeholder.
+- Limits show outside a live session and for Codex: the daemon keeps Claude's last reported
+  windows and asks `codex app-server` for the account's 5-hour and weekly windows
+  (`GET /v1/usage/limits`).
+- Shortcut labels follow the OS: ⌘K, ⌥N, ⌥⇧1 on macOS; Ctrl+K, Alt+N, Alt+Shift+1 on Windows and
+  Linux, in the browser and the desktop app.
+- A page's name shows once, in the sheet head, beside its tabs and controls (Stats and Automations
+  have their tabs there).
+- The sidebar lists sessions by project with square status marks; its filter opens from the
+  heading.
+- Geist and Geist Mono ship with smithy and load after the first paint.
 ### Fixed
 
 - Web: decisions no session asked (the command guard, a batch question) no longer show inside a session's transcript. One line over the composer says how many wait outside it, with a Review button; the side panel lists them under Other decisions.
@@ -79,6 +146,46 @@ Older versions: [changelogs/archive.md](changelogs/archive.md).
 - The desktop app asks before it adds a server from a `smithy://pair/...` link, naming the server and its addresses, so a web page cannot add or replace a server behind your back.
 - Revoking a device now also ends its open live connection and unused live ticket when a new device is paired under the same name right after.
 - The web opens a PR, check, issue or stats link only when it is an http, https or mailto address.
+- The conversation fades out at its top and bottom edges as it scrolls.
+- Settings > Appearance > Home > Visibility sticks: the value is also kept on this device, so a daemon that predates `ui.home_art_vis` (it rejected the key and listed no row, so the slider fell back to 60) no longer loses it, and a Home already on screen redraws as the slider moves. A failed save says so in a warning toast.
+- Desktop app: switching Translucent window no longer closes or crashes the app. The window was destroyed from its own call and rebuilt under the same label before the old one was gone; the app now restarts to switch, so the material is set once at window creation. The window is built with macOS's private transparency API and the HUD material, so the sidebar, side panel and status bar show the desktop through while the work sheet stays solid.
+- Popovers, menus and the Inbox now follow the chosen theme and mode (a forced dark mode no longer shows them white, and unread rows use the theme's accent tint).
+- Settings > Appearance theme cards are compact, even tiles instead of stretching to the full row height.
+- The session side-panel toggle matches the other 32px header icon buttons; active is a stronger icon, not a filled box.
+- Web: the Home painting's "Show another painting" button now spins its icon once (500ms, transform only) and crossfades the painting and its credit (400ms, opacity only) instead of swapping abruptly; rapid clicks retarget from where the fade is, and reduced motion skips the spin and fades over 120ms.
+- Every harness's answer shows its output rate (tok/s) when it can be worked out. Claude Code,
+  codex and OpenCode report output tokens and are timed by the model's own time (Claude's API
+  time, codex's turn start to finish, OpenCode's steps), since their text often arrives whole.
+  Harnesses that report no tokens (Antigravity, Cursor, pi, dsh, grok, ACP agents) show an
+  estimate marked `~`: about four characters a token, timed from the prompt when the text came
+  whole. A failed turn (its text is an error) shows no rate.
+- The icons under an answer sit closer together, the first one in line with the answer's text.
+- On a phone (320 to 430px wide) the session composer's bottom row fits: the agent picker no longer
+  runs off the left edge and the model label no longer overlaps the context meter.
+- The session head has no bottom line: the conversation fading under it is the edge. The sheet keeps its gap at the window top.
+- Settings opens on Agents when no section is remembered, so first run lands where you pick an agent instead of on Servers.
+- Settings pages sit centered in the window again instead of hugging the left edge.
+- Settings > Notify in the desktop app no longer offers Web Push (the Desktop notifications switch covers it); the page lines up its labels and help texts, the Send test button stays on one line, and its result is one short line. The help texts are in plain words.
+- Settings > Storage on a server older than the app says so calmly, with the server's version, instead of showing HTTP 404 errors.
+- Settings > Devices with nothing paired explains what pairing does and what Full access and Read only mean.
+- Web: page switches fade the new page in over 120ms with no travel and no gap (was a 240ms fade-out, pause and rise); showing the sidebar or side panel slides it 12px and fades it (transform and opacity only) instead of animating the grid track, which re-laid out the whole column every frame, and hiding is instant; sending from Home docks the composer on the drawer curve while the painting only fades; the in-app reduce motion setting now also skips the view transition's frozen frame.
+- Switching the desktop app's translucent window no longer closes the app: the effect now turns on and off live, without a restart.
+- The toast island follows the theme (no white island in dark mode), and routine settings saves no longer show a toast; only errors and actions do.
+- Status bar items no longer draw a hover pill that spills over the bar; hover brightens their text and the focus ring stays inside the bar.
+- Settings > Workflow, Advanced and other long pages group their rows, keep rarely changed ones behind Show advanced, and show on/off settings (No CI, the tailnet node) as switches.
+- Agents, Harnesses and API keys use the same flat rows as every other settings page.
+- The loading state is a thin line under the page head, or a small spinner row inside a section, instead of a blinking square.
+- Home paintings are retuned so busy or dark ones no longer crowd the Home panel, and the reroll button sits before the credit so it stays still.
+- The Decisions page has more room between items and slightly larger text.
+- Board: the plan picker is a compact select beside the project scope (newest plan with open work first, the last pick remembered) instead of a full-width bar of truncated names; columns are flat lanes with a hairline head, quieter cards and a one-line note when empty. Task lists report `updated` in `GET /v1/tasks`.
+- Plan and plan-file pages have a back button in the head and Esc to go up a level; the breadcrumb levels read as links.
+- Loading skeletons mirror each page (Stats, Usage, Sessions, Board, Plans, a plan, Projects, a session): the real head and blocks at the loaded sizes, so nothing moves when the data lands.
+- The side-panel toggle in the session header matches its neighbouring icon buttons: open is a slightly stronger icon, never a raised box.
+- The header's changes chip opens only the Changes in a drawer from the right on wider windows; the bottom sheet with the whole side panel is for phones.
+- Projects: one aligned grid per row (name, folder, sessions, last used, kind, pinned), nested repos indented on the tree guide, row actions always visible at low emphasis.
+- Plan limits always show in the status bar: the fullest 5-hour window of any agent (Claude, Codex or a usage script), whatever agent is in front; a click lists every agent's windows with their resets, or "No limit data". A daemon without the limits route still shows Claude's own session reports.
+- A plan page's "Plans" in the head links back to the list, and Esc goes back.
+- The session side panel sits on the bench again, like the sidebar: no fill of its own, so the desktop glass shows through it.
 
 ### Details
 
@@ -144,6 +251,91 @@ Older versions: [changelogs/archive.md](changelogs/archive.md).
 - web: the first-load budget is per build (ADR 0010 amendment): 36864 bytes gzip for the embedded build, 40960 for `build:app` (first load 36800 bytes now); lazy-loading stays the rule.
 - SSH transport (TK-168, ADR 0023, `internal/bridge`, `internal/daemon/bridgecmd.go`): `smithy bridge` (hidden from the top help) ensures the daemon, writes `SMITHY-BRIDGE/1` and copies stdio to its loopback port; `--pair <name>` mints a code with the daemon token, redeems it (`name-2`... on a clash) and prints `{token, name, id}`. `smithy join ssh://[user@]host[:port]` runs `ssh` (`SMITHY_SSH` overrides) with the terminal for the first run (host key, passphrase), saves `ssh://...` with the device token and makes it the default. Every client path (the TUI's REST and live channel with its reconnects, `smithy servers`, `/connect`, the daemon's `/v1/servers/{name}` proxy) dials `ssh -T -o BatchMode=yes -o ServerAliveInterval=30 ... -- host smithy bridge`, one process per pooled connection, closed after 60 s idle; the daemon sees a loopback Host and the device token. Host and user are checked (no leading `-`, no password, path or query) and `--` ends ssh's options. Exit 127 says to put smithy on the host's non-interactive PATH; banners before the magic line are skipped (64 KB at most).
 - Faster Go tests (TK-184): the shell tool's fake job runner kills its process group, so a stopped `sleep 30` no longer holds its pipe open for 30s on Linux (`internal/apiloop/tools` 35s to about 4s). The CLI runner test holds only the turn that sends its marker (the system prompt's "fenced block" matched the old one, so the first turn waited out a 30s sleep) and stops it once the fake agent has set its trap, not after a fixed sleep. The goroutine leak test reads every view at once. The large-repo commits test compares the first page with git's own `log` of that page (at most 3x, 300ms floor, best of three) instead of a bare 300ms, and the big-file window test compares with one plain read of the file's lines (at most 3x, 500ms floor), so a loaded machine or `-race` slows both sides. `cmd/smithy` runs its per-command help checks in parallel.
+- Import picker (TK-181): the TUI's `/import` is `internal/tui/chat/importpick.go` (an overlay over `ImportableSessions` and `ImportSession`); the web's is the lazy chunk `features/import/importpick.tsx`, opened by `slash.ts` and so listed in the command palette like every command, which keeps the first load unchanged. The generated TS types gain `ImportableSession` and `ImportedSession`.
+- Setting help reads as sentences, and the default is no longer repeated in the help (the control
+  shows it). Switches are square, like the status marks.
+- On a phone the Home pickers wrap to a second line instead of running under Send.
+- CHANGELOG.md keeps Unreleased and the 2 newest versions; older ones live in `changelogs/archive.md`. `tools/changes release` moves them there and the new `archive` subcommand does only that step (idempotent).
+- Changelog fragments: a pull request adds `changes/<id>.md` instead of editing the Unreleased block of `CHANGELOG.md`, so parallel PRs no longer conflict on it. `tools/changes` (standard library only) has `check` (validates fragments; fails when a PR edits the Unreleased block directly, judged on the diff against the merge base, run by `tests/run.sh` and the `go` CI job) and `release vX.Y.Z [--topic T]` (merges the fragments into Unreleased, opens the version section and deletes them). The release workflow refuses a tag while fragments remain.
+- CI runs on GitHub-hosted runners (free for this public repository) instead of Blacksmith, and
+  every job has a timeout, so a job no runner picks up fails instead of hanging.
+- CI is faster: a `changes` job decides once what a pull request touches; the Go checks run as
+  parallel lint, test, integration and fuzz jobs; pushes to `main` and `release/*` save the Go
+  caches that pull requests restore; pull requests walk web sizes in chromium (the runner's Chrome)
+  at every width while pushes to `main` and `release/*` add webkit; the gate runs on a light
+  runner and the demo job caches vhs.
+- `internal/usagescript`: `List` (a file's name and extension pick its interpreter, an argv, never
+  a shell line), `Run` (timeout, 256 KB of output, stderr to the daemon log, the bound key struck
+  out of the log, the report and the error as `[key]`) and `Parse` (windows with `used` as a share
+  or `used`/`limit`, `resets_at` as Unix seconds or RFC 3339, `spend.today`; a report that is not
+  numbers is refused whole). `codexbar.mjs` is the embedded adapter for `<name>.codexbar.js`.
+- `GET /v1/usage/limits` adds `source: "script"`, `script`, `error`, `spend_today` and a window's
+  `label`. A script first runs when a client asks, then again behind the held answer once it is
+  older than `usage.interval` (default 5 minutes); `usage.timeout` (default 20 s) stops a run.
+- Settings `usage.interval`, `usage.timeout`, `usage.<name>.provider`, `usage.<name>.agent` are
+  read from the user's own file only (`config.UserOnly`) and are owner-only over the API.
+- Docs: `docs/usage-scripts.md`.
+- Toasts are Sephiro's island: one at a time, top-center under the title strip, morphing in place (a repeat counts, Undo rewrites it), with an icon for success, warning, error and sync. The app's own close-button size override is gone.
+- Docs match the code: docs/settings.md has the missing setting rows and a Storage section, harness-guide.md the /cut, /fork and /storage rows, the `smithy migrate` mention, the TUI-and-web-only note and web-only plan limits in /usage, the daemon API help lists usage limits, handoff and migrate, and two changelog fragments use the settings labels.
+- Sephiro copies data-sephiro-theme onto portaled content, so the unscoped theme rules redeclared the light Temper tokens there; every theme rule is now scoped to :root and the portaled content inherits the root's palette. No Sephiro change is required (a portal that inherits instead of copying the attribute would be sturdier).
+- `web/src/features/chat/homefield.tsx`: contour bands of a three-octave value noise through the 4x4 Bayer matrix the paintings use (2.5px cell, 2px dot), ink dots with accent crests, thinning to nothing in the middle; seeded per page load, redrawn on resize and on a mode or theme change. A lazy chunk fetched on idle on Home; `homebg` calls it when `ui.home_art` is `off`. `ui.home_art_vis` scales density and alpha; the Visibility slider is no longer disabled when the background is off (a browser reads the same setting).
+- Light mode Home paintings read as strongly as dark ones: the light cover target rises from 0.24 to 0.40, dots are a touch larger and fully opaque at the default visibility, and the ink is the painting's own colour pressed darker and more saturated instead of a mid value. Dark mode output is unchanged.
+- In light mode all 20 Home paintings print at full strength as a charcoal-to-ochre continuous tone with grain on the paper. Log-lifted shadows and local contrast keep faces and structure while broad, nearly black areas dissolve. Dark mode paintings are unchanged.
+- Over a painting the Home composer panel and the notification bell (a 32px square) are frosted glass with a 12px blur, 70% page colour in light and 40% in dark. Every line of text on the panel stays at 4.5:1 or better over all 20 paintings in both themes, and both turn solid under `prefers-reduced-transparency`.
+- The number keys on decision buttons sit centred in a fixed square.
+- `web/src/features/chat/homepaint.ts` (new, out of `homebg.tsx`): a base/detail local tone map, then a per-painting curve fitted to a cover target (a power curve on dark, a knee on light so flat midtones stay bare paper); light dots are the painting's hue at one mid-dark ink value; a calm zone under the panel. Replaces the hand-set per-painting gammas and the coverage attenuation.
+- The painting reroll crossfades by stepping opacity per frame (450ms, 120ms under reduced motion); a new click takes over the running fade. The Web Animations crossfade did not show in the app's WebView.
+- `ui.home_art` accepts `0` to `19`; sources and licences of the new paintings in `apps/shell/src-tauri/resources/art/CREDITS` (Wikimedia Commons, PD-Art).
+- Every page, Settings included, is one centred column of `--page-max` (1200px) and the head lines up with it; only the conversation keeps its own reading width. A live check at 1920px fails if any page's column or title edge differs.
+- Settings: the stray section button above a section is gone, every section (Servers too) spans the page column with help text capped at 70ch, and in the side list the group labels are small muted 28px labels
+  that no longer read as options.
+- Settings > Harnesses shows each harness's state as a status square and word instead of pills;
+  the Plans list uses the Sessions list's 52px rows, a header hairline and plain ages.
+- `features/chat/statusbar.css`: under 720px the composer row's controls keep their width except the
+  agent and model chip, which shrinks; the model label truncates with an ellipsis, the context
+  meter drops its "context" word (`.ctx-pill .cl`) and the commands button is the `/` key alone.
+  Controls stay 32px; wider windows are unchanged.
+- `scripts/sizes.mjs`: on the phone pass the session composer row is checked at 320, 390 and 430
+  wide: no sideways scroll, no control outside the row, no two controls overlapping, no label past
+  its control.
+- The desktop updater checks updates against the release signing key.
+- The 0.30.0-r2 "crash" left no report in DiagnosticReports: `set_glass` called `request_restart`, Tauri relaunched with `open -n -g` while the old process still held tauri-plugin-single-instance's lock, so the new instance handed over to the dying one and quit. The window is now always built transparent where the choice exists and `set_glass` applies or clears the vibrancy on the main thread (`glass::clear`).
+- The default tint is 75%, not ~65%: below 75 the glass contrast test (white or black desktop behind) drops under 4.5:1; lower values stay a user choice.
+- The Settings sidebar's "Agent" section reads "Sessions"; `ci.none`, `git.worktree_auto_remove` and `remote.tailnet_ephemeral` are typed booleans and `remote.tailnet` is on/off.
+- Web: a session's side panel is three tabs (Changes, Timeline, Context) with flat ledgers: files
+  and their diff, the PR and its checks, and the session's context, spend and work. The tend offer
+  and outside decisions are one-line notices above the composer; the composer row holds the agent
+  and model pickers, a context dot meter and `/ commands`. The head shows the branch and the PR's
+  checks. Plan limits stay in the status bar.
+- Shell (`web/src/main.tsx`, `app.css`): `.app` is the bench (`--t-bench` when the shell has a
+  glass window, else `--t-side`), a 248px `.side`, `.main` as the sheet (1px `--t-line-strong`,
+  6px from the edge) and a 26px `.statusbar`. `.top` and `.meta-bar` are one `.head`; pages draw
+  tabs, their line and controls into `#head-slot` through `PageHead` (a portal), a second head row
+  under 760px. The compact rail, its `sidebar` preference, the palette's Sidebar entries and the
+  Appearance row are removed; `SlideNav` and its styles load with Settings only.
+- Sheet radius: `--sheet-r` is `--radius-lg`; in the desktop window it is the window's radius less
+  the gap (`--win-r`, 16px unless `__SMITHY_SHELL__.radius` says otherwise), so the corners are
+  concentric.
+- Glass windows (`glass.css`): the bench material is `.app`'s own background, so the sidebar, the
+  side panel and the status bar share it and the sheet stays solid; the current row there is
+  `--t-sel` at 8% to keep its words at 4.5:1.
+- Status bar (`components/shellbar.tsx`, `lib/shellbar.ts`): limits come from
+  `GET /v1/usage/limits`, spend from `GET /v1/usage/budget`.
+- `GET /v1/usage/limits` (`internal/daemon/usage_limits.go`) returns
+  `{agents: [{agent, source, at, windows: [{id, minutes, utilization, resets_at, status}],
+  limited_until, turns}]}`, most used first (runs in the last 7 days). Sources: Claude's
+  `session_limits` events, merged per window and replayed from the store at start (`source:
+  "session"`); `codex app-server` `account/rateLimits/read`, asked at most every 5 minutes
+  (`source: "cli"`, `internal/models/codex_limits.go`); a pool account's recorded limit
+  (`limited_until`). A window id is `five_hour`, `seven_day`, `month` or `<n>m`; a window past its
+  reset is dropped. OpenCode, Pi, Gemini and Cursor report no windows, so they have none.
+- `lib/keys.ts`: `keys("mod+K")` writes a shortcut the way the OS does; a test keeps modifier
+  glyphs out of every other source file. The handlers already took Ctrl wherever they take ⌘.
+- Fonts: `theme/fonts.css` (`@fontsource-variable/geist`, `geist-mono`, OFL 1.1, Latin and Latin
+  Extended, `font-display: swap`) is a lazy stylesheet asked for after the first render; the
+  first-load budget is unchanged at 36 KB (35.3 KB used).
+- Tests: `sidebar.test.ts` covers the new shell, `contrast.test.ts` the bench's hovered and current
+  rows in all 18 themes, `fonts.test.ts` the lazy fonts; `scripts/sizes.mjs` walks one sidebar.
 
 ## v0.29.0 — 2026-12-04 — Explorer update
 
@@ -236,53 +428,3 @@ Older versions: [changelogs/archive.md](changelogs/archive.md).
 - Stats in the harness (TK-148): the snapshot and its views moved from `internal/tui/stats` to `internal/stats` (standard library only), which shapes each view into a table (`stats.Build`); the daemon serves it at `GET /v1/stats` (the questions it holds open Decisions; `smithy daemon --demo` serves the demo world) and `api.Client.Stats` reads it. The TUI's `/stats` box and the web's `#/stats` page render the same rows; `smithy stats` runs `smithy chat --stats`. The serve view moved to `internal/tui/serveview`; the old dashboard (`internal/tui/stats`, its `--demo` and `--no-anim`) is deleted. Plans stays a one-row-per-task-list table; TK-149 owns plans.
 - TUI chat markdown (TK-150): finished agent replies render through `kit.MarkdownBatch`, cached by (content hash, text width, theme) in `mdCache`, off the UI goroutine. Opening a chat renders all its replies in one `smithy-md --batch` run (stdin a JSON array of documents, stdout a JSON array of renders); a resize or theme change renders the visible replies first and the rest in one batch 300 ms after it settles; scrolling only reads the cache. `mdrender.Runs` counts helper runs. Apple M1, real helper: 500 replies open in one run, 0.41 s; a scrolled frame 1.6 ms with no run; one finished reply 15 ms (`BenchmarkChatMarkdown`; `TestMarkdown*` prove one batch on open, zero renders on scroll, one render per finished reply).
 - Releases drop the v0.28 transition assets (`smithy-<os>-<arch>.gz`, `smithy-windows-amd64.exe`, `smithy-rg-*`, `ripgrep-LICENSE.txt`): `scripts/release-build.sh` writes the five archives, `smithy-skills.tar.gz` and `checksums.txt`. `install.sh` loses the loose-asset path and exits 3 when `checksums.txt` lists no archive; `smithy update <pin>` refuses a pin before 0.28 (exit 2) before downloading anything (ADR 0015).
-
-## v0.28.0 — 2026-12-03 — Optimization update
-
-### Highlights
-
-- Upgrading from a version before v0.27 now needs a stop at v0.27 first: the code that moved old settings, installs, workflow files and plaintext keys forward is gone.
-
-### New
-
-- Custom API providers: any service that speaks the OpenAI or Anthropic API becomes an API agent of its own (`api:<name>/<model>`), next to the built-in ones in Settings → Agents and the TUI picker, and usable in model roles and fallback chains. Add, edit and remove one on the web, and Test connection lists its models without spending a token. See [docs/model-roles.md](docs/model-roles.md#custom-providers).
-- `smithy config set daemon.socket true` makes the background daemon also listen on a Unix socket (`~/.smithy/daemon.sock`, owner-only); the TUI on this machine connects through it and falls back to the port. Off by default, skipped on Windows.
-
-### Fixed
-
-- Web and TUI chat sessions and `/btw` on an API agent now follow the role's fallback chain: a rejected key, no credit, a lasting rate limit or no stored key moves the turn to the next entry, and the session shows the agent and model that answered.
-- Each release has one download per platform (`smithy-<os>-<arch>.tar.gz`, a compressed `.zip` on Windows) holding smithy and its helpers, instead of about 20 loose files; install and `smithy update` fetch and check that one archive.
-- A repo's `.smithy/config.json` can no longer point your stored keys at another host: every `provider.*` setting (a claude CLI gateway's url and harness too), `decide.url` and every `*.key_env` are read from your own settings only; a repo's copy is ignored with a warning and `smithy config set --repo` refuses them.
-- The smithy binary is smaller: markdown in the TUI Plans reader is now drawn by a small `smithy-md` helper that installs and updates next to smithy. Without it the reader shows plain markdown.
-- An idle daemon does almost no work: it no longer rereads every session's folder, re-encodes live events or wakes every second to check for answers.
-- The TUI chat draws as fast with 10,000 sessions as with 1,000, and the daemon lists sessions in a few milliseconds instead of tens.
-- The web app stays smooth with long chats and many sessions: the chat and the sidebar's session list draw only the rows on screen once they pass 150.
-- The web app opens a daemon with 10,000 sessions in seconds instead of minutes: loading the session history no longer slows down with every session it holds.
-
-### Details
-
-- One shared helper each instead of local copies: `fsx.WriteAtomic` (temp file plus rename; auto, usage, workflow, pool, config, and agent config injection, which was not atomic before), `fsx.Exists`/`fsx.IsDir`, `text.Clip` (runes, ends in …; guard prompts no longer cut a multi-byte character), `text.Cut` and `text.FirstLine`. The workflow output cap keeps its own `clip` (fixed size and note). Removed code only tests used (`Theme.Plate`, `Theme.LoadingField`, `frameGlyphs`; `applySolution` moved into the bench test) and `web/bun.lock` (CI installs with `npm ci`).
-- One build (ADR 0020, supersedes 0014): the `harness` build tag, the `!harness` stubs, help's "(harness build)" marks and the "needs the harness build" messages are gone; `go build ./cmd/smithy` and the checkout launcher build what the release ships (release adds only `grpcnotrace`). CI vets, lints and tests once.
-- daemon: the events tail also compares the file itself (`os.SameFile`), so a rotation to a new file of the same size and time is no longer skipped (`TestTailReadsARotationWithTheSameSizeAndTime`).
-- web: the session backlog replays in one pass (`foldAll`: each map, list and turn copied once, the order rebuilt once) instead of copying the whole store per event; single live events fold as before. First render in Chromium with 1k sessions went from 1.1 s to 0.3 s and with 10k from 127 s (one long task) to 2.3 s. Equivalence and 10k/1k scaling tests in `web/src/lib/store.test.ts`.
-- Release builds use gRPC's `grpcnotrace` tag, dropping its unused debug tracing (and `html/template`) from the binary.
-- TUI: the session counts, parent map and home-screen recent list are kept in `listMemo` until a session changes, and the open session is found through the id index, so a frame no longer scans every session. A frame at 10k sessions went from 2.6 ms to 0.55 ms (same as 1k); `TestChatStaysFastWithTenThousandSessions` and `TestSessionsPanelPagesTenThousand` now allow 3x, down from 5x. Link updates now refresh the agents panel's rows.
-- TUI tests: `TestChatStaysFastWithTenThousandSessions` and `TestSessionsPanelPagesTenThousand` count heap allocations instead of timing, so a busy machine no longer fails them; same bounds (frame and paging 3x, ingest 15x from 1k to 10k sessions). Wall-clock numbers stay in `BenchmarkChatFrame1k`/`10k`.
-- config: `RepoFile` asks git once per folder for 2 s instead of on every read (three `git` runs, about 25 ms, per setting); `config.Get` went from about 25 ms to 10 µs, which took most of the time of every `GET /v1/sessions`.
-- daemon: `GET /v1/sessions?limit=` sorts pointers and copies only the page (10k sessions: 55 ms to 2.4 ms); start replays the event log through `store.Each` row by row instead of loading it whole (10k sessions: 65 MB to 38 MB allocated). Benchmarks in `internal/daemon/scale_test.go`.
-- Removed `smithy schedule` and `/schedules` (use `smithy cron` and `/cron`), `smithy config migrate` and the automatic move of `~/.agents` (pre-0.8), the repo's old `.agents/config.json`, the old `tasks add [dir] "<title>"` argument order and the old `tui.reduce_motion` setting name (use `ui.reduce_motion`).
-- `install.sh` no longer moves or removes a pre-0.21 `~/.smithy/bin`, and `--harness`/`--skills` are no longer accepted; `smithy cleanup` and `smithy uninstall` no longer look in `~/.smithy/bin`.
-- Workflow files with the pre-schedules `schedule`/`webhook` fields are no longer migrated, and a plaintext `auth.json` from before v0.22 is refused instead of sealed in place.
-- wait: a batch card changed in the same millisecond the wait started now wakes it (stamps are in milliseconds; `>` missed it and `TestBatchWatcherWakesOnDeadWorker` flaked).
-- Removed the old SSE endpoint `GET /v1/events` (TK-135, ADR 0018): the web app, the TUI and `smithy attach` follow events only over the live channel `/v1/live`. The web's SSE fallback (`lib/sse.ts`, `?transport=sse`) and the Go client's SSE reader are gone. A saved server's live channel now goes through this daemon's `/v1/servers/<name>` proxy (`?token=` moved into the header, foreign origins refused) instead of falling back to SSE.
-- `cmd/smithy-md` renders markdown with glamour; `cmd/smithy` no longer links glamour (its `text/template` use kept every exported method alive): release-style build (`-tags harness,grpcnotrace -trimpath -ldflags "-s -w"`, darwin/arm64) 96.8 MB to 60.0 MB, 91.2 MB without `grpcnotrace`; `smithy-md` is 11.7 MB (3.9 MB gzipped). The release builds, gzips, checksums and attests `smithy-md-<os>-<arch>` per platform; `install.sh` installs it next to smithy like ripgrep (one `helper` function for both; on Windows both are also copied next to `smithy.exe`, so they are found there). `internal/mdrender` runs it with a 5 s timeout and 8 MB output cap, `SMITHY_MD` overrides it, and `smithy doctor` reports it (ADR 0009 amendment).
-- daemon (TK-138): the changes panel no longer runs `git diff` (and the gh lookup) every 20 s for every session. Each live session is read once at start, then when it is kicked (a tool ran, a turn started or ended) and on the 20 s tick only while it is working or waiting on you. 5 idle sessions over 20 ticks: 105 folder reads to 5 (`TestChangesSkipIdleSessionsAndRefreshOnKick`).
-- live: each topic's ring of 1000 events is circular and keeps every event encoded once (the envelope written around the data's bytes, identical to `json.Marshal`), so a publish no longer shifts the ring or encodes twice, and a resume or a backlog from the ring sends the stored bytes. Full ring with one subscriber: publish 14-35 µs to 1.1 µs; resume of 1000 events 4.1 ms, 761 KB, 3007 allocs to 0.07 ms, 25 KB, 7 allocs (`BenchmarkPublishFullRing`, `BenchmarkResumeFullRing`).
-- daemon: events go to the live channel as stored. `cleanCodexEvent` (the server lock, a JSON decode and two regexps per Codex event on every publish and replay) and `codexLegacyReply` (run on every Codex reply at each start) are gone: since v0.27 a Codex turn writes no `session_text` and takes its reply from `--output-last-message`, so nothing current needs them. Codex sessions recorded before v0.27 show their raw CLI log again. Events backlog of 1200 Codex events: 2.0 ms, 1.23 MB, 15.6k allocs to 0.85 ms, 0.87 MB, 10.8k allocs (`BenchmarkEventsBacklog`).
-- daemon: `GET /v1/decisions/{id}?wait=<duration>` (at most 1 min) holds the reply until the decision is answered; the MCP ask tool and `smithy guard` (through `daemon.Asker.Outcome`) wait 25 s per request instead of asking every 2 s and 1 s, so a 10 min wait is about 23 requests instead of 600 (guard) or 300 (ask), and the answer arrives as it lands, not up to a poll later (`TestOutcomeWaitsOnTheAnswer`: one request, back 300 ms after the answer). The events tails read a file only when its size or time moved: an idle tick on a 1 MB log went from 55 µs, 71 KB (a store query and a hash of the first line) to 1.9 µs, 304 B, one stat (`BenchmarkTailIdle`).
-- web: the background tasks panel and an opened task's output no longer poll `/v1/jobs` every 3 s and 2 s when they mount before the live socket loads (that poll never stopped once started); they subscribe through `withSock` (`lib/ready.ts`) as soon as the socket is up. `/btw` waits for the socket instead of a held `wait: true` reply. The live socket is the web's only transport (ADR 0018); `screens/setup.tsx` and `features/chat/slash.ts` had no polling left.
-- daemon: the sessions' newest-first order is kept between requests; a request checks it in one pass and sorts again only when a session was added or moved. `GET /v1/sessions?limit=50`: 10k sessions 1.85 ms to 0.18 ms, 1k 0.15 ms to 0.06 ms; the whole list at 10k 8.9 ms to 7.3 ms (`BenchmarkListSessionsPage10k`, `TestSortedSessionsFollowUpdatesAndNewSessions`).
-- Role fallback for API entries (TK-143): one rule, `roleChain.walk`, runs a turn along the chain for both daemon runners; `apiRunner` now takes `SetRole` (it had none, so sessions and `/btw` on an `api:` primary never moved on) and can move to an API or a CLI entry. `roles.StatusFailover` is the one HTTP status mapping, used by `agents.APIFailover` and by `roles.Failover` for an `api:` entry's `smithy agent: HTTP nnn` log line (a CLI runner moving onto an API entry). A role session or `/btw` whose first API entry has no key (`agents.ErrNoKey`) starts on the next one (`Server.chainRunner`). `smithy agent --bg --role` on an API primary no longer pins the supervisor to `--backend api --model <first>`, so the detached run walks the chain. The web reads an API session's model from its `api:<provider>/<model>` agent.
-- Release assets: `scripts/release-build.sh` (run by `release.yml`, runnable locally with `SMITHY_TARGETS`) packs `smithy`, `smithy-md`, `rg`, `LICENSE` and `ripgrep-LICENSE.txt` per platform into `smithy-<os>-<arch>.tar.gz` / `smithy-windows-amd64.zip`; `scripts/fetch-ripgrep.sh` now writes raw `rg` per platform. `install.sh` downloads `checksums.txt`, then the archive, checks and attests it, unpacks it (refuses one without smithy, skips a missing helper with one line), and falls back to the loose `.gz` assets for releases before v0.28. Transition: v0.28 also publishes the loose `smithy-<os>-<arch>.gz` (`.exe`), `smithy-rg-*` and `ripgrep-LICENSE.txt` that v0.27's install.sh fetches; **v0.29: delete the marked block in `scripts/release-build.sh`** (ADR 0015 amendment). Darwin/arm64 archive 21.8 MB; Windows zip 23.2 MB instead of a 63 MB raw `.exe`.
-- Release titles carry the version's topic from its CHANGELOG heading (`v0.28.0: Optimization update`).
-- `provider.<name>.protocol` (`openai` | `anthropic`) and `provider.<name>.models` settings; the built-in API providers are presets of the same `apiloop.ProviderInfo` (base URL + protocol), and `provider.New` picks the official SDK client by protocol. Custom providers are read only from the user's settings file. Models come from the endpoint's `/models`, else the manual list; `POST /v1/providers/{name}/test` probes `/models` with no fallback. An API entry in a role chain now fails over on 401/403 (auth), 402 (quota) and an exhausted 429. The web's custom providers moved from Model roles to Settings → Agents.
