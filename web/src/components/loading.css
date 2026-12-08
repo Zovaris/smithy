@@ -1,4 +1,11 @@
-/* The loader: a 16px square in the working colour, blinking like a working session's mark. */
-.loading { display: grid; place-items: center; min-height: 96px; flex: 1; }
-.page > .loading { min-height: 40vh; }
-.ld-mark { width: 16px; height: 16px; border-radius: 2px; background: var(--t-ember); animation: mark-blink 1.2s steps(2) infinite; }
+/* A page load: a 2px line under the head, the accent at low opacity, sliding; the content stays empty. */
+.ld-line { position: relative; height: 2px; margin: 0 0 16px; overflow: hidden; }
+.ld-line::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 30%; background: var(--sph-accent, var(--t-ember)); opacity: .35; animation: ld-slide 1.2s ease-in-out infinite; }
+@keyframes ld-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.ld-still { display: none; margin: 0; color: var(--t-text-2); }
+/* A section load: one muted row at the section's left edge. */
+.ld-row { display: flex; align-items: center; gap: 8px; min-height: 32px; color: var(--t-text-2); font-size: 13px; }
+.ld-row .ld-spin { color: var(--t-text-2); }
+@media (prefers-reduced-motion: reduce) { .ld-line, .ld-row .ld-spin { display: none; } .ld-still { display: block; } }
+[data-still] .ld-line, [data-still] .ld-row .ld-spin { display: none; }
+[data-still] .ld-still { display: block; }
