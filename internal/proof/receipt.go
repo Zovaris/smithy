@@ -309,7 +309,7 @@ func Quote(argv []string) string {
 // Secret names the first scan rule s matches (a token, key or private key), or "" when none does.
 func Secret(s string) string {
 	for _, r := range rules {
-		if r.re.MatchString(s) {
+		if strings.ContainsAny(s, r.markers) && r.re.MatchString(s) {
 			return r.name
 		}
 	}

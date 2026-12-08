@@ -1,16 +1,16 @@
 name: apps
 # The desktop app (apps/shell, ADR 0024). A pull request that touches apps/ runs only the
-# launcher's tests and type check and rustfmt (no Rust build: minutes per OS). A v* tag builds
-# macOS (arm64, x64), Linux and Windows, waits for the release job's GitHub release and uploads
-# the bundles plus latest.json for the updater. Unsigned by choice: macOS is ad-hoc signed.
+# launcher's tests and type check and rustfmt (no Rust build: minutes per OS). After the CLI
+# release publishes, build its tagged commit with a Rust cache shared through the default branch.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: ['apps/**', '.github/workflows/apps.yml']
-  push:
-    tags: ['v*']
+  workflow_run:
+    workflows: [release]
+    types: [completed]
 concurrency:
-  group: apps-${{ github.ref }}
+  group: apps-${{ github.event_name }}-${{ github.event.workflow_run.head_branch || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
@@ -35,22 +35,42 @@ jobs:
       - run: rustfmt --edition 2024 --check src-tauri/src/*.rs
 
   build:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: |
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'v')
+    env:
+      RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: macos-latest, target: aarch64-apple-darwin, platform: darwin-aarch64 }
-          - { os: macos-latest, target: x86_64-apple-darwin, platform: darwin-x86_64 }
           - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, platform: linux-x86_64 }
           - { os: windows-latest, target: x86_64-pc-windows-msvc, platform: windows-x86_64 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ github.event.workflow_run.head_branch }}
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            apps/shell/package-lock.json
+            web/package-lock.json
+      - name: Verify release commit and version
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          version=$(node -p "require('./apps/shell/src-tauri/tauri.conf.json').version")
+          test "v$version" = "$RELEASE_TAG"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -63,11 +83,6 @@ jobs:
       - name: Web app build
         working-directory: web
         run: npm ci && npm run build:app
-      - name: Version matches the tag
-        shell: bash
-        run: |
-          v="$(node -p "require('./apps/shell/src-tauri/tauri.conf.json').version")"
-          test "v$v" = "$GITHUB_REF_NAME" || { echo "tauri.conf.json version $v != $GITHUB_REF_NAME"; exit 1; }
       - name: Shell tests
         working-directory: apps/shell/src-tauri
         if: runner.os != 'Windows'
@@ -89,24 +104,26 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     permissions:
       contents: write
+    env:
+      RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ github.event.workflow_run.head_branch }}
+          persist-credentials: false
+      - name: Verify release commit
+        run: test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
       - uses: actions/download-artifact@v8
         with:
           path: out
           merge-multiple: true
-      - name: Wait for the release job's release (up to 30 minutes)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for _ in $(seq 60); do gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && exit 0; sleep 30; done
-          echo "no release $GITHUB_REF_NAME after 30 minutes"; exit 1
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node apps/shell/scripts/release.mjs latest out "${GITHUB_REF_NAME#v}" "$GITHUB_REPOSITORY"
-          gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          node apps/shell/scripts/release.mjs latest out "${RELEASE_TAG#v}" "$GITHUB_REPOSITORY"
+          gh release upload "$RELEASE_TAG" out/* --clobber

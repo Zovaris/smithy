@@ -9,10 +9,6 @@ concurrency:
   cancel-in-progress: true
 env:
   NODE_VERSION: '24'
-# Three jobs: go, web and (into main) the Windows launcher; GitHub bills each job's start-up and
-# rounds it up to the minute. A push to main only compiles, to save the Go cache every pull request
-# restores; a push to release/* runs go's tests and saves its own.
-# Draft pull requests run nothing. Policy: CONTRIBUTING.md, "CI".
 jobs:
   warm:
     if: github.ref == 'refs/heads/main'
@@ -35,10 +31,30 @@ jobs:
       - uses: ./.github/actions/go-save
         with:
           scope: go
+  scope:
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.paths.outputs.go }}
+      web: ${{ steps.paths.outputs.web }}
+      skills: ${{ steps.paths.outputs.skills }}
+      launcher: ${{ steps.paths.outputs.launcher }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch -q --depth=1 origin "$BASE"
+          git diff --name-only --no-renames -z "$BASE" HEAD | bash scripts/ci-scope.sh >> "$GITHUB_OUTPUT"
   go:
     # Changelog, gofmt, vet, golangci-lint, go test, every offline test through the binary; into
     # main also -race, the 10s fuzz and a build of every release target.
-    if: github.ref != 'refs/heads/main' && github.event.pull_request.draft != true
+    needs: scope
+    if: |
+      !cancelled() && github.ref != 'refs/heads/main' &&
+      (github.event_name == 'push' || needs.scope.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -47,49 +63,37 @@ jobs:
       PUSH: ${{ github.event_name == 'push' }}
     steps:
       - uses: actions/checkout@v7
-      - name: What changed
-        id: diff
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          code=true
-          web_only=false
-          if [ -n "$BASE" ]; then
-            git fetch -q --depth=1 origin "$BASE"
-            files="$(git diff --name-only --no-renames "$BASE" HEAD)"
-            if [ -n "$files" ] && ! grep -qv '^web/' <<< "$files"; then
-              web_only=true
-              code=false
-            else
-              grep -qvE '(\.md$|^docs/|^apps/|^\.github/workflows/apps\.yml$)' <<< "$files" || code=false
-            fi
-          fi
-          { echo "code=$code"; echo "web_only=$web_only"; } >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/go
         id: go
+        if: env.PUSH == 'true' || needs.scope.outputs.go == 'true' || needs.scope.outputs.web == 'true' || needs.scope.outputs.skills == 'true'
         with:
           scope: go
+      - uses: actions/setup-go@v7
+        if: steps.go.outcome == 'skipped'
+        with:
+          go-version-file: go.mod
+          cache: false
       - uses: ./.github/actions/webui
-        if: steps.diff.outputs.code == 'true' || steps.diff.outputs.web_only == 'true'
+        if: env.PUSH == 'true' || needs.scope.outputs.go == 'true' || needs.scope.outputs.web == 'true'
       - name: Changelog fragments (a pull request never edits Unreleased directly)
         if: env.PUSH != 'true'
         env:
           CHANGES_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          [ -z "$CHANGES_BASE" ] || git fetch -q --depth=1 origin "$CHANGES_BASE"
+          git fetch -q --depth=1 origin "$CHANGES_BASE"
           go run ./tools/changes check
       - name: Go format, launcher syntax (vet runs inside golangci-lint)
-        if: steps.diff.outputs.code == 'true' && env.PUSH != 'true'
+        if: env.PUSH != 'true' && needs.scope.outputs.go == 'true'
         run: |
           test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
           sh -n shared/smithy
       - name: golangci-lint (config in .golangci.yml)
-        if: steps.diff.outputs.code == 'true' && env.PUSH != 'true'
+        if: env.PUSH != 'true' && needs.scope.outputs.go == 'true'
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
       - name: Go tests (coverage; race detector into main)
-        if: steps.diff.outputs.code == 'true'
+        if: env.PUSH == 'true' || needs.scope.outputs.go == 'true'
         env:
           COVERAGE_MIN: "60"
           SMITHY_REQUIRE_WEB_BUILD: "1"
@@ -101,61 +105,47 @@ jobs:
           echo "## Go coverage: $total" >> "$GITHUB_STEP_SUMMARY"
           awk -v t="${total%\%}" -v min="$COVERAGE_MIN" 'BEGIN { if (t+0 < min+0) { print "coverage " t "% is below " min "%"; exit 1 } }'
       - name: Go tests for the embedded web UI
-        if: steps.diff.outputs.web_only == 'true'
+        if: needs.scope.outputs.web == 'true' && needs.scope.outputs.go != 'true'
         env:
           SMITHY_REQUIRE_WEB_BUILD: "1"
         run: go test ./internal/web ./internal/daemon
       - name: Integration tests (skill lint, CLI tests through the binary)
-        if: steps.diff.outputs.web_only != 'true' && env.PUSH != 'true'
+        if: env.PUSH != 'true' && (needs.scope.outputs.go == 'true' || needs.scope.outputs.skills == 'true')
         env:
           SKIP_GO_TEST: "1"
           SKIP_GO_LINT: "1"
         run: tests/run.sh
       - name: Fuzz the live channel frames and calls (10s each)
-        if: steps.diff.outputs.code == 'true' && env.INTO_MAIN == 'true'
+        if: env.INTO_MAIN == 'true' && needs.scope.outputs.go == 'true'
         run: |
           go test -run='^$' -fuzz=FuzzReadMessage -fuzztime=10s ./internal/wsframe
           go test -run='^$' -fuzz=FuzzCall -fuzztime=10s ./internal/live
       - name: Build for Windows and macOS (linux is built by the tests)
-        if: steps.diff.outputs.code == 'true' && env.INTO_MAIN == 'true'
+        if: env.INTO_MAIN == 'true' && needs.scope.outputs.go == 'true'
         run: |
           for t in windows/amd64 darwin/arm64; do
             GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -o /dev/null ./cmd/smithy
           done
       - uses: ./.github/actions/go-save
-        if: always() && (env.PUSH == 'true' || steps.go.outputs.warm != 'true')
+        if: steps.go.outcome == 'success' && (env.PUSH == 'true' || steps.go.outputs.warm != 'true')
         with:
           scope: go
   web:
-    # Tests, typecheck, lint, the size budget and the 32px control walk at every width (chromium);
-    # it stops after the diff when nothing the web reads changed.
-    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
+    needs: scope
+    if: needs.scope.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - name: What changed
-        id: diff
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch -q --depth=1 origin "$BASE"
-          web=false
-          files="$(git diff --name-only --no-renames "$BASE" HEAD)"
-          grep -qE '^(web/|internal/web/|internal/tui/chat/chat_popup\.go$|\.github/workflows/check\.yml$)' <<< "$files" && web=true
-          echo "web=$web" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
-        if: steps.diff.outputs.web == 'true'
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: oven-sh/setup-bun@v2
-        if: steps.diff.outputs.web == 'true'
         with:
           bun-version: 1.4.5
       - name: Web UI tests, typecheck, lint, build within budget (ADR 0010, 0011)
-        if: steps.diff.outputs.web == 'true'
         working-directory: web
         run: |
           npm ci
@@ -166,18 +156,17 @@ jobs:
           npm run build
           npm run build:app
       - uses: ./.github/actions/go
-        if: steps.diff.outputs.web == 'true'
         with:
           scope: go
       - name: Control size check (every route and width, every control 32px)
-        if: steps.diff.outputs.web == 'true'
         env:
           SMITHY_REQUIRE_SIZES: "1"
           SIZES_BROWSER: chromium
           DEMO_CHROME: /usr/bin/google-chrome
         run: bash tests/web/run.sh
   windows-launcher:
-    if: github.base_ref == 'main' && github.event.pull_request.draft != true
+    needs: scope
+    if: github.base_ref == 'main' && needs.scope.outputs.launcher == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -205,7 +194,7 @@ jobs:
           findstr /c:"is not installed" "%RUNNER_TEMP%\err.txt" || exit /b 1
   check:
     # the single gate: success when every job passed or was skipped on purpose
-    needs: [go, web, windows-launcher]
+    needs: [scope, go, web, windows-launcher]
     if: always() && github.ref != 'refs/heads/main'
     runs-on: ubuntu-slim
     timeout-minutes: 5
