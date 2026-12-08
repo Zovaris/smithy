@@ -22,9 +22,11 @@
   `cargo test` in `src-tauri/`, and `npx tauri build` for a local app. The `apps` workflow checks
   pull requests that touch `apps/` (tests, type check, rustfmt) and builds the three OSes only on
   a `v*` tag; the `go` job skips an `apps/`-only change.
-- Pull requests run `check`, the one gate, as two jobs on 2 vCPU runners: `go` (gofmt, vet,
-  golangci-lint, `go test`, every offline test through the binary) and `web`
-  (`bun check`, Oxlint, tests and the size budget). A Markdown- or `docs/`-only change skips the
+- Pull requests run `check`, the one gate, on GitHub-hosted 4 vCPU runners: `lint` (gofmt, vet,
+  golangci-lint), `test` (`go test`), `integration` (every offline test through the binary), `fuzz`,
+  `web` (`bun check`, Oxlint, tests and the size budget) and `web-sizes` side by side. Pushes to
+  `main` and `release/*` save the Go caches that pull requests restore. Web sizes walk chromium at
+  every width and webkit at the phone width on a pull request, the full matrix on a push. A Markdown- or `docs/`-only change skips the
   Go tests. For PRs that change only `web/`, Go runs the harness tests for `internal/web` and
   `internal/daemon`. The web checks run when `web/`, the TUI command list, or the check workflow
   changes. Drafts run nothing, and a new push cancels the PR's running checks. The race detector
