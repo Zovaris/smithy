@@ -23,10 +23,12 @@
   pull requests that touch `apps/` (tests, type check, rustfmt). A `v*` tag builds desktop installers
   for macOS arm64, Linux x64 and Windows x64 after the CLI release publishes. The desktop job
   checks out the released tag and stores the Rust dependency cache on the default branch.
-- Pull requests run the `check` gate. The changed paths select Go tests and lint, skill and CLI
-  integration tests, the web build and 32px control walk, and the Windows launcher smoke test.
-  Changelog fragments are checked on every ready pull request. Unknown paths run all applicable
-  checks. Go changes into `main` also run race detection, fuzzing and Windows/macOS cross-builds.
+- Pull requests run the `check` gate. `.github/ci-paths.yml` maps changed paths to buckets
+  (`go`: Go tests, lint and CLI integration tests; `web`: the web build and 32px control walk;
+  `skills`: the `skills` job, `SKILL_TESTS=1 tests/skills.sh`, also run on Go changes; `launcher`:
+  the Windows launcher smoke test). Docs and `apps/desktop/` run none; a path no bucket names runs
+  all. Edit routing only there; `tests/ci/run.sh` checks it. The `scope` job checks changelog
+  fragments on every ready pull request. Go changes into `main` also run race detection, fuzzing and Windows/macOS cross-builds.
   A push to `main` warms the Go cache; a push to `release/*` runs Go tests and saves its own cache.
   Drafts skip component jobs. The demo is recorded by hand.
   A `v*` tag runs `release`: it checks the tag matches
@@ -35,8 +37,8 @@
   CHANGELOG section's plain notes (everything above `### Details`) as notes.
 - `tools/launcher/` holds the launcher (`smithy`, `smithy.cmd`) and `VERSION`; edit them there and run
   `go run ./tools/sync-shared`, which copies them into each skill (each skill installs on its own).
-- `tests/run.sh` runs every offline test (`go test`, skill lint via `tests/skills.sh`, and the
-  `tests/shared`, ledger, warden, scout and tend scripts); CI runs it. After editing any skill
+- `tests/run.sh` runs every offline test (`go test`, skill lint and per-skill tests via
+  `tests/skills.sh`, `tests/shared` and the CI routing test); CI splits it across jobs. After editing any skill
   text, run `bash tests/skills.sh` before pushing: it checks cross-skill references CI would reject.
 - `tools/scripts/drill.sh` pressure-tests skills against a real agent CLI (`tests/drill/*.md`); it
   costs tokens, so run it by hand per harness.
