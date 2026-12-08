@@ -2,6 +2,7 @@
 // .ico, the Icon Composer layer and the tray template) and the web's PNG icons. The grid is 7x7
 // from 64px up and 5x5 at 32px and below (the tray, the favicon and the in-app mark are 5x5 too).
 // Usage (from web/): node scripts/icons.mjs   (needs macOS iconutil for the .icns)
+import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +10,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
-const root = new URL("../../", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../../", import.meta.url));
 const tauri = join(root, "apps/shell/src-tauri/icons");
 const pub = join(root, "web/public");
 
