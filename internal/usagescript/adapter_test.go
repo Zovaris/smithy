@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -16,9 +17,12 @@ func TestCodexBarScriptRunsThroughTheAdapterWithTheBoundKey(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("node is not installed")
 	}
+	var mu sync.Mutex
 	var sent string
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		sent = r.Header.Get("Authorization")
+		mu.Unlock()
 		_, _ = w.Write([]byte(`{"five":40,"week":10}`))
 	}))
 	defer api.Close()
@@ -52,8 +56,11 @@ func TestCodexBarScriptRunsThroughTheAdapterWithTheBoundKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sent != "Bearer sk-bound-key-9" {
-		t.Fatalf("the request carried %q", sent)
+	mu.Lock()
+	got := sent
+	mu.Unlock()
+	if got != "Bearer sk-bound-key-9" {
+		t.Fatalf("the request carried %q", got)
 	}
 	want := []Window{
 		{ID: "five_hour", Label: "Session (5h)", Minutes: 300, Used: 0.4, ResetsAt: time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC).Unix()},
