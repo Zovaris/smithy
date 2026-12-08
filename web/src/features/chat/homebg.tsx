@@ -99,17 +99,19 @@ export function HomeBg() {
     let layer = cv;
     let seq = 0;
     let spin = 0;
+    let art = -1;
     let img: ImageBitmap | null = null;
     let vis = 0;
     let alive = true;
     let off = false;
     // Off: no painting, the generated field (homefield) instead.
-    const run = () => alive && (off ? drawField(layer, vis) : img && paint(layer, img, vis));
+    const run = () => alive && (off ? drawField(layer, vis) : img && paint(layer, img, vis, art));
     const show = async (k: number) => {
       const mine = ++seq;
       const next = await loadArt(k);
       if (!alive || mine !== seq) return;
       img = next;
+      art = k;
       setN(k);
       if (!("ready" in layer.dataset)) return run();
       const fresh = document.createElement("canvas");
@@ -143,7 +145,7 @@ export function HomeBg() {
     let t = 0;
     const later = () => { clearTimeout(t); t = window.setTimeout(run, 150); };
     const ro = new ResizeObserver(later);
-    ro.observe(cv);
+    ro.observe(cv.parentElement!);
     const mo = new MutationObserver(() => { requestAnimationFrame(run); window.setTimeout(run, 400); });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-accent"] });
     const onVis = (e: Event) => { vis = (e as CustomEvent<number>).detail / 100; run(); };
