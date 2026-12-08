@@ -17,15 +17,20 @@
 .sph-settings__row > * { min-width: 0; max-width: 100%; }
 .sph-settings__text, .set-body .t3 { overflow-wrap: anywhere; }
 
-/* Harness table: the MCP column wraps. */
-.harness-table td:last-child { white-space: normal; overflow-wrap: anywhere; }
-.harness-table .mcp-err { display: inline-flex; gap: 6px; align-items: baseline; color: var(--t-text-3); font-size: 12px; line-height: 1.45; }
-.harness-table .mcp-err > span { color: var(--t-wait-text); }
-.harness-table .hn { display: inline-flex; align-items: center; gap: 12px; }
-.harness-table .hn .st { color: var(--t-text-2); }
-.harness-table .hn .st.done::before { background: var(--t-ok); } .harness-table .hn .st.need::before { background: var(--t-wait); } .harness-table .hn .st.idle::before { background: none; box-shadow: inset 0 0 0 1.5px var(--t-text-3); }
-.harness-table .num { font-variant-numeric: tabular-nums; }
-.harness-act { margin-top: 20px; align-items: center; gap: 12px; }
+/* Agents, harnesses and keys: settings rows. The status word sits before the row's action; a
+   warning is its own line under the help; the add-a-key controls hold the right edge. */
+.set-rows .kv > .st { flex: none; color: var(--t-text-2); }
+.set-rows .kv > .st.idle::before { background: none; box-shadow: inset 0 0 0 1.5px var(--t-text-3); }
+.set-rows .kv .lbl b { display: flex; align-items: center; gap: 8px; }
+.set-rows .kv .lbl .mono { font-size: 12px; }
+.set-warn { font-size: 12px; line-height: 1.45; color: var(--t-wait-text); overflow-wrap: anywhere; }
+.set-empty { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--t-line); }
+.set-key-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.set-key-form > .sph-select { width: 160px; }
+.set-key-form .sph-input, .set-key-form .sph-password-field { width: 220px; }
+.set-rows > .model { padding: 12px 0; border-bottom: 1px solid var(--t-line); }
+.set-rows .provider-row { padding-left: 0; padding-right: 0; }
+#set-providers .inline { padding-left: 0; padding-right: 0; }
 
 /* Model roles: the chain as ordered chips, then the agent → model picker. */
 .role { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: 1px solid var(--t-line); }
@@ -195,3 +200,5 @@
    changed rows open under it with their labels. */
 .set-adv { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
 .set-adv .sph-button { margin-inline-start: -10px; }
+.set-rows .kv > .st { min-width: 96px; }
+.agent-row > .sph-button, #set-keys .kv > .sph-button { min-width: 112px; }

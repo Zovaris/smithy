@@ -5,9 +5,7 @@ import { Input } from "@zovaris/sephiro/input";
 import { Kbd } from "@zovaris/sephiro/kbd";
 import { CodeBlock } from "@zovaris/sephiro/code-block";
 import { Notice } from "@zovaris/sephiro/notice";
-import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { Select } from "@zovaris/sephiro/select";
-import { Table } from "@zovaris/sephiro/table";
 import "@zovaris/sephiro/css/badge.css";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/checkbox.css";
@@ -15,10 +13,7 @@ import "@zovaris/sephiro/css/input.css";
 import "@zovaris/sephiro/css/kbd.css";
 import "@zovaris/sephiro/css/code-block.css";
 import "@zovaris/sephiro/css/notice.css";
-import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/select.css";
-import "@zovaris/sephiro/css/table.css";
-import "../components/table.css";
 import { createPortal, lazy, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { SlideNav } from "../components/slidenav";
@@ -28,7 +23,7 @@ import { loadSetup as refresh } from "../lib/live";
 import { loadSettings, type Settings } from "../lib/actions";
 import { choice, installSkills, isDefault, loadSetup, type Ready, setDefault, setKit, type Setup as S, toggleSkill } from "../lib/setup";
 import { configGroups, matchesRow, openSection, sectionOf, sections } from "../lib/settingsnav";
-import { notify } from "../lib/notify";
+import { fails, notify } from "../lib/notify";
 import { ModelSelect } from "../features/chat/modelselect";
 import { agentName } from "../lib/store";
 import { versionLine } from "../lib/parity";
@@ -66,20 +61,26 @@ function AgentRow({ r, s, open, onOpen, onSaved }: { r: Ready; s: S; open: boole
     }
     setBusy(false);
   };
+  // A row like every settings row: the name (and "default") over its path or install command, the
+  // status on the right edge with the one action that fits it.
+  const name = r.display || agentName(r.name);
+  const copy = () => navigator.clipboard.writeText(r.fix || r.detail).then(() => void notify("Install command copied"), fails("Could not copy"));
   return (
     <>
-      <button class="row2" aria-expanded={r.ready ? open : undefined} onClick={onOpen} disabled={!r.ready} style={r.ready ? "" : "cursor:default"}>
-        <div class="top2">
-          <span style="font-weight:500">{r.display || agentName(r.name)}</span>
-          {cur && <Badge variant="accent">default{s.default.model ? " · " + s.default.model : ""}</Badge>}
-          <span class="sp" />
-          <St s={r.ready ? "ready" : "missing"} />
-        </div>
-        <span class="mono t3 small">{r.ready ? r.detail : r.fix || r.detail}</span>
-      </button>
+      <div class="kv agent-row">
+        <span class="lbl"><b>{name}{cur && <Badge variant="accent">default{s.default.model ? " · " + s.default.model : ""}</Badge>}</b><span class="t3 mono">{r.ready ? r.detail : r.fix || r.detail}</span></span>
+        <St s={r.ready ? "ready" : "missing"} />
+        {r.ready ? (
+          <Button size="sm" aria-expanded={open} onClick={onOpen}>{cur ? "Change model" : "Use"}</Button>
+        ) : r.kind === "api" ? (
+          <Button size="sm" onClick={() => navigate("/settings/keys", { replace: true })}>Set key</Button>
+        ) : (
+          <Button size="sm" disabled={!r.fix} title={r.fix} onClick={copy}>Copy install</Button>
+        )}
+      </div>
       {open && r.ready && (
         <form class="model" onSubmit={use}>
-          <ModelSelect agent={r} value={model} onChange={setModel} id={"model-" + r.name} label={`Model for ${agentName(r.name)}`} />
+          <ModelSelect agent={r} value={model} onChange={setModel} id={"model-" + r.name} label={`Model for ${name}`} />
           <Button variant="primary" size="sm" type="submit" loading={busy} labels={{ loading: "Saving" }}>Use for new sessions</Button>
           {e && <Notice variant="danger">{e}</Notice>}
         </form>
@@ -194,11 +195,7 @@ export default function Setup() {
     load();
   };
   const ready = s.agents.filter((a) => a.ready).length;
-  const rows = (list: Ready[]) => (
-    <div class="card">
-      {list.map((r) => <AgentRow key={r.name} r={r} s={s} open={open === r.name} onOpen={() => setOpen(open === r.name ? "" : r.name)} onSaved={() => { setOpen(""); load(); }} />)}
-    </div>
-  );
+  const rows = (list: Ready[]) => list.map((r) => <AgentRow key={r.name} r={r} s={s} open={open === r.name} onOpen={() => setOpen(open === r.name ? "" : r.name)} onSaved={() => { setOpen(""); load(); }} />);
   const missing = g?.suggested.filter((h) => !h.added) ?? [];
   const label = nav.find((x) => x.id === sec)?.label ?? "";
   // The sheet head names the section after "Settings" and, where a change is kept at once, says so.
@@ -210,8 +207,12 @@ export default function Setup() {
   else if (sec === "agents")
     body = (
       <>
-        <div id="set-agents"><SectionHeader as="h3" title="Agent CLIs" />{rows(s.agents.filter((a) => a.kind === "cli"))}</div>
-        <div><SectionHeader as="h3" title="API agents" />{rows(s.agents.filter((a) => a.kind === "api"))}</div>
+        <div class="set-rows" id="set-agents">
+          <h4 class="set-h">Agent CLIs</h4>
+          {rows(s.agents.filter((a) => a.kind === "cli"))}
+          <h4 class="set-h">API agents</h4>
+          {rows(s.agents.filter((a) => a.kind === "api"))}
+        </div>
         {st && <Suspense fallback={null}><Providers st={st} onSaved={(m) => (saved(m), load())} /></Suspense>}
       </>
     );
@@ -233,19 +234,22 @@ export default function Setup() {
     );
   else if (sec === "harnesses")
     body = (
-      <div>
-        <div class="scrollx harness-table">
-          <Table density="compact" rowKey="harness" rows={s.harnesses}
-            columns={[
-              { key: "harness", label: "Harness", width: "24%", render: (h) => <span class="hn">{h.harness}<St s={!h.present ? "idle" : h.missing.length ? "needs_you" : "ready"} word={!h.present ? "not installed" : h.missing.length ? "needs skills" : "ready"} /></span> },
-              { key: "smithy", label: "smithy skills", width: "14%", align: "end", render: (h) => (h.present ? <span class="num" title={h.missing.length ? "missing: " + h.missing.join(", ") : ""}>{h.smithy.length}/{h.smithy.length + h.missing.length}</span> : <span class="t3">–</span>) },
-              { key: "other", label: "Other skills", width: "14%", align: "end", render: (h) => (h.present ? <span class="num">{h.other.length}</span> : <span class="t3">–</span>) },
-              { key: "mcp", label: "MCP servers", render: (h) => (h.present ? (h.mcp_error ? <span class="mcp-err" title={h.mcp_error}><span aria-hidden="true">⚠</span>{h.mcp_error}</span> : <span class="t2">{h.mcp.join(", ") || "none"}</span>) : "") },
-            ]} />
-        </div>
-        <div class="btns harness-act">
-          <Button size="sm" loading={busy === "install"} labels={{ loading: "Installing" }} onClick={install}>Install or update smithy skills</Button>
-          <span class="t3 small">checksum-checked, into every detected harness</span>
+      <div class="set-rows" id="set-harnesses">
+        <h4 class="set-h">Harnesses</h4>
+        {s.harnesses.map((h) => (
+          <div class="kv">
+            <span class="lbl">
+              <b>{h.harness}</b>
+              <span class="t3">{h.present ? `${h.smithy.length}/${h.smithy.length + h.missing.length} smithy skills · ${h.other.length} other · MCP: ${h.mcp.join(", ") || "none"}` : "Not installed on this machine."}</span>
+              {h.present && !!h.missing.length && <span class="t3">Missing: {h.missing.join(", ")}</span>}
+              {h.present && h.mcp_error && <span class="set-warn"><span aria-hidden="true">⚠</span> {h.mcp_error}</span>}
+            </span>
+            <St s={!h.present ? "idle" : h.missing.length ? "needs_you" : "ready"} word={!h.present ? "not installed" : h.missing.length ? "needs skills" : "ready"} />
+          </div>
+        ))}
+        <div class="kv">
+          <span class="lbl"><b>smithy skills</b><span class="t3">Installs or updates them in every harness above, checksum-checked.</span></span>
+          <Button size="sm" loading={busy === "install"} labels={{ loading: "Installing" }} onClick={install}>Install or update</Button>
         </div>
         {out && <div role="status" style="margin-top:12px"><CodeBlock code={out} wrap /></div>}
       </div>

@@ -42,6 +42,7 @@ describe("settings sections", () => {
   it("lists the sections under their headings, the daemon's groups in its order", () => {
     const nav = sections(configGroups([row("warden.max", { group: "Workflow" }), row("guard.enabled", { group: "Advanced" }), row("x.y", { group: "Labs" })]));
     expect(nav.map((s) => s.id)).toEqual(["servers", "agents", "kit", "harnesses", "keys", "models", "appearance", "workflow", "serve", "notify", "devices", "advanced", "labs", "storage", "doctor"]);
+    expect(sections(configGroups([row("agent.effort", { group: "Agent" })])).find((s) => s.id === "agent")?.label).toBe("Sessions");
     expect([...new Set(nav.map((s) => s.group))]).toEqual(["This device", "Agents and models", "Interface", "Automation", "Connections", "System"]);
   });
 });

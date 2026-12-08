@@ -151,6 +151,10 @@ const HEAD: Section[] = [
 ];
 const TAIL: Section[] = [{ id: "devices", label: "Devices" }, { id: "storage", label: "Storage" }, { id: "doctor", label: "Doctor" }];
 
+// NAMES are the side list's words for a daemon group whose own name reads too close to another
+// section: the Agent group (effort, timeouts, goals, history) next to Agents (the CLIs and APIs).
+const NAMES: Record<string, string> = { Agent: "Sessions" };
+
 export function sections(groups: ConfigGroup[]): Section[] {
   const mid: Section[] = groups.map((g) => ({ id: g.id, label: g.label }));
   for (const p of PANELS) {
@@ -159,6 +163,7 @@ export function sections(groups: ConfigGroup[]): Section[] {
     mid.splice(i < 0 ? mid.length : i, 0, { id: slug(p), label: p });
   }
   const at = (id: string) => (headingOf(id) < 0 ? HEADINGS.length - 1 : headingOf(id));
+  for (const x of mid) x.label = NAMES[x.label] ?? x.label;
   return [...HEAD, ...mid, ...TAIL]
     .map((x, i) => ({ ...x, group: HEADINGS[at(x.id)][0], i }))
     .sort((a, b) => at(a.id) - at(b.id) || a.i - b.i)

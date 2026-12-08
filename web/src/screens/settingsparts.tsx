@@ -183,6 +183,8 @@ export function PartedRows({ id, rows, ctx, after = {} }: { id: string; rows: Se
 
 const KEY_SERVICES = ["anthropic", "openai", "openrouter", "deepseek", "gemini", "linear", "telegram", "slack", "discord"];
 
+// Keys are rows like every settings page: a stored key with Remove at the right edge, a service
+// with no key yet with Set key (it picks the service in the add row), then the add row itself.
 export function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => void }) {
   const [svc, setSvc] = useState("anthropic");
   const [other, setOther] = useState("");
@@ -199,23 +201,34 @@ export function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => vo
       onSaved("error: " + err(x));
     }
   };
+  const unset = KEY_SERVICES.filter((x) => !st.keys.some((k) => k.service === x));
+  const choose = (x: string) => (setSvc(x), document.querySelector<HTMLInputElement>("#set-key-add input[type=password]")?.focus());
   return (
-    <div class="card" id="set-keys">
+    <div class="set-rows" id="set-keys">
+      <h4 class="set-h">Stored keys</h4>
       {st.keys.map((k) => (
         <div class="kv">
-          <span class="mono" style="font-weight:500">{k.service}</span>
-          <span class="mono t3">{k.masked}</span>
-          <span class="sp" />
-          <Button variant="danger" size="sm" onClick={() => removeKey(k.service).then(() => onSaved("removed the " + k.service + " key"), (e) => onSaved("error: " + err(e)))}>Remove</Button>
+          <span class="lbl"><b class="mono">{k.service}</b><span class="t3 mono">{k.masked}</span></span>
+          <Button size="sm" onClick={() => removeKey(k.service).then(() => onSaved("removed the " + k.service + " key"), (e) => onSaved("error: " + err(e)))}>Remove</Button>
         </div>
       ))}
-      {!st.keys.length && <p class="hint">No API keys stored.</p>}
-      <form class="inline" onSubmit={add}>
-        <Select size="sm" ariaLabel="Service" value={svc} onValueChange={setSvc} options={[...KEY_SERVICES.map((x) => ({ value: x, label: x })), { value: "other", label: "Other…" }]} />
-        {svc === "other" && <Input size="sm" aria-label="Service name" placeholder="service name" value={other} onInput={(e) => setOther(e.currentTarget.value)} spellcheck={false} />}
-        <PasswordField size="sm" aria-label="Key" placeholder="key" value={key} onInput={(e) => setK(e.currentTarget.value)} autoComplete="off" />
-        <Button size="sm" type="submit" disabled={!name || !key}>Store</Button>
+      {!st.keys.length && <p class="hint set-empty">No API keys stored.</p>}
+      <h4 class="set-h">Add a key</h4>
+      <form class="kv" id="set-key-add" onSubmit={add}>
+        <span class="lbl"><b>New key</b><span class="t3">Kept on the daemon's machine and never shown in full again.</span></span>
+        <span class="set-key-form">
+          <Select size="sm" ariaLabel="Service" value={svc} onValueChange={setSvc} options={[...KEY_SERVICES.map((x) => ({ value: x, label: x })), { value: "other", label: "Other…" }]} />
+          {svc === "other" && <Input size="sm" aria-label="Service name" placeholder="service name" value={other} onInput={(e) => setOther(e.currentTarget.value)} spellcheck={false} />}
+          <PasswordField size="sm" aria-label="Key" placeholder="key" value={key} onInput={(e) => setK(e.currentTarget.value)} autoComplete="off" />
+          <Button size="sm" type="submit" disabled={!name || !key}>Store</Button>
+        </span>
       </form>
+      {unset.map((x) => (
+        <div class="kv">
+          <span class="lbl"><b class="mono">{x}</b><span class="t3">No key stored.</span></span>
+          <Button size="sm" onClick={() => choose(x)}>Set key</Button>
+        </div>
+      ))}
     </div>
   );
 }
