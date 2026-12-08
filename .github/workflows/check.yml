@@ -179,7 +179,7 @@ jobs:
           SMITHY_REQUIRE_SIZES: "1"
           SIZES_BROWSER: chromium
           DEMO_CHROME: /usr/bin/google-chrome
-        run: bash tests/web/run.sh
+        run: bash apps/web/scripts/sizes.sh
   windows-launcher:
     needs: scope
     if: github.base_ref == 'main' && needs.scope.outputs.launcher == 'true'
