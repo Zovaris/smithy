@@ -487,6 +487,7 @@ func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 	var off int64
 	var agyWarningSeen, codexWarningSeen bool
 	var codexUsage *usage.Usage
+	var codexStart time.Time
 	var codexError string
 	follow := func(all bool) {
 		f, err := os.Open(log)
@@ -507,7 +508,11 @@ func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 		for _, l := range bytes.SplitAfter(b, []byte("\n")) {
 			if lastMessage != "" {
 				line := strings.TrimSpace(string(l))
+				if codexStarted(l) {
+					codexStart = time.Now()
+				}
 				if u, message := codexTurnUpdate(l); u != nil {
+					u.GenMS = codexGen(codexStart, time.Now())
 					codexUsage = u
 				} else if message != "" {
 					codexError = message
