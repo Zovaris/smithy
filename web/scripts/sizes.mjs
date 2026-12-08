@@ -31,6 +31,8 @@ const ALLOW = [
   ".sph-combobox__control *",
   // Day cells of the activity heatmap: a chart's marks, sized by the chart.
   ".sph-heatmap__cell",
+  // The status bar's mode and limits: text in the 26px bar, the bar's full height, no pill.
+  ".statusbar .sph-popover__trigger",
 ];
 
 const engine = process.env.SIZES_BROWSER || "chromium";
