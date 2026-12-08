@@ -1,4 +1,4 @@
-# The v0.23 TUI demo; demo/run.sh runs it inside a scratch repo with `smithy daemon --demo` up.
+# The v0.23 TUI demo; tools/demo/run.sh runs it inside a scratch repo with `smithy daemon --demo` up.
 Output "@OUT@/tui.gif"
 Set Shell "bash"
 Set FontSize 15

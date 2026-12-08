@@ -10,7 +10,7 @@ import (
 
 func TestReleaseArchiveListsEveryKnownSkill(t *testing.T) {
 	t.Parallel()
-	b, err := os.ReadFile("../../scripts/release-build.sh")
+	b, err := os.ReadFile("../../tools/scripts/release-build.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestReleaseArchiveListsEveryKnownSkill(t *testing.T) {
 
 func TestReleaseBuildsOnlyArchives(t *testing.T) {
 	t.Parallel()
-	b, err := os.ReadFile("../../scripts/release-build.sh")
+	b, err := os.ReadFile("../../tools/scripts/release-build.sh")
 	if err != nil {
 		t.Fatal(err)
 	}

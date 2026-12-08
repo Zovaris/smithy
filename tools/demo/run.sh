@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Records the demo: a VHS tape of the TUI and Playwright screenshots of the web, both on a
 # throwaway SMITHY_HOME and `smithy daemon --demo` (a scripted agent: no CLI, key or network).
-# Needs the web UI build, vhs, and Playwright's chromium (npx playwright install chromium in web/).
+# Needs the web UI build, vhs, and Playwright's chromium (npx playwright install chromium in apps/web/).
 # DEMO_CHROME=<browser path> uses an installed browser instead of Playwright's chromium.
-# Usage: demo/run.sh [out-dir]   (default demo/out)
+# Usage: tools/demo/run.sh [out-dir]   (default tools/demo/out)
 set -euo pipefail
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(cd "$(dirname "$0")/../.." && pwd)"
 out="$(mkdir -p "${1:-$root/demo/out}" && cd "${1:-$root/demo/out}" && pwd)"
 work="$(mktemp -d)"
 trap '"$work/bin/smithy" stop >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
@@ -34,5 +34,5 @@ smithy stop >/dev/null
 rm -rf "$SMITHY_HOME" && mkdir -p "$SMITHY_HOME"
 smithy daemon --bg --demo --port "$port" --mode linger --linger 10m >/dev/null
 url="$(smithy web </dev/null)"
-(cd "$root/web" && node scripts/demo-shots.mjs "$url" "$work/repo" "$out")
+(cd "$root/apps/web" && node scripts/demo-shots.mjs "$url" "$work/repo" "$out")
 echo "demo: $out"

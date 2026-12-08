@@ -2,13 +2,13 @@
 # Builds the release assets into <out> (default dist): per platform one archive,
 # smithy-<os>-<arch>.tar.gz (smithy-windows-amd64.zip on Windows), holding smithy, smithy-md, rg,
 # LICENSE and ripgrep-LICENSE.txt; then smithy-skills.tar.gz and checksums.txt.
-# Usage: scripts/release-build.sh <version> [out]. SMITHY_TARGETS limits the platforms (local runs).
+# Usage: tools/scripts/release-build.sh <version> [out]. SMITHY_TARGETS limits the platforms (local runs).
 # The release workflow runs it on the tag; run it locally to see the asset set.
 set -eu
 version=${1:?usage: release-build.sh <version> [out]}
 out=${2:-dist}
 targets=${SMITHY_TARGETS:-darwin/arm64 darwin/amd64 linux/arm64 linux/amd64 windows/amd64}
-root=$(cd "$(dirname "$0")/.." && pwd -P)
+root=$(cd "$(dirname "$0")/../.." && pwd -P)
 stage=$(mktemp -d "${TMPDIR:-/tmp}/smithy-release.XXXXXX"); trap 'rm -rf "$stage"' EXIT
 mkdir -p "$out"; out=$(cd "$out" && pwd -P)
 gnutar=; tar --version 2>/dev/null | grep -q GNU && gnutar=1
@@ -17,7 +17,7 @@ pack() { # pack <archive.tar.gz> <dir> <files...>
   if [ -n "$gnutar" ]; then tar -czf "$a" -C "$d" --owner=0 --group=0 --numeric-owner "$@"; else tar -czf "$a" -C "$d" --uid 0 --gid 0 "$@"; fi
 }
 
-SMITHY_TARGETS=$targets sh "$root/scripts/fetch-ripgrep.sh" "$stage"
+SMITHY_TARGETS=$targets sh "$root/tools/scripts/fetch-ripgrep.sh" "$stage"
 for t in $targets; do
   os=${t%/*}; arch=${t#*/}; x=; [ "$os" = windows ] && x=.exe
   d="$stage/$os-$arch"; mkdir -p "$d"

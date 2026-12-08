@@ -1,7 +1,7 @@
 // Renders every smithy icon from one spark-grid definition: the desktop app's icons (PNG, .icns,
 // .ico, the Icon Composer layer and the tray template) and the web's PNG icons. The grid is 7x7
 // from 64px up and 5x5 at 32px and below (the tray, the favicon and the in-app mark are 5x5 too).
-// Usage (from web/): node scripts/icons.mjs   (needs macOS iconutil for the .icns)
+// Usage (from apps/web/): node scripts/icons.mjs   (needs macOS iconutil for the .icns)
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -11,8 +11,8 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const tauri = join(root, "apps/shell/src-tauri/icons");
-const pub = join(root, "web/public");
+const tauri = join(root, "apps/desktop/src-tauri/icons");
+const pub = join(root, "apps/web/public");
 
 const BG = "#141414", INK = "#ecebe8", DIM = "#8d8c93", HOT = "#f2762e";
 

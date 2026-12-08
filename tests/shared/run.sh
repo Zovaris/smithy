@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Offline tests for shared/ scripts. Builds throwaway repos; needs git, node, jq.
+# Offline tests for tools/launcher/ scripts. Builds throwaway repos; needs git, node, jq.
 set -uo pipefail
-S="$(cd "$(dirname "$0")/../../shared" && pwd -P)"
+S="$(cd "$(dirname "$0")/../../tools/launcher" && pwd -P)"
 P="$(cd "$(dirname "$0")/../../skills/use-smithy/scripts" && pwd -P)"
 pass=0; fail=0
 t() { if eval "$2" >/dev/null 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; fi; }
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 if [ -z "${SMITHY_BIN:-}" ]; then
-  (cd "$S/.." && go build -trimpath -o "$T/smithy-bin" ./cmd/smithy) || exit 1
+  (cd "$S/../.." && go build -trimpath -o "$T/smithy-bin" ./cmd/smithy) || exit 1
   export SMITHY_BIN="$T/smithy-bin"
 fi
 # The host agent session must not leak into the tests.
@@ -32,7 +32,7 @@ git worktree remove --force "$T/repo/.claude/wt-nw"; git branch -q -D nw; rm -rf
 t "branch template setting" '$S/smithy config set git.branch "agent/{key}-{slug}" && [ "$($S/smithy names branch 7 "Add box")" = agent/7-add-box ] && $S/smithy config set git.branch "{type}/{key}-{slug}"'
 
 # A release tag builds the desktop app only when its version is the repo's.
-t "desktop app version matches shared/VERSION" 'v=$(cat "$S/VERSION"); grep -q "\"version\": \"$v\"" "$S/../apps/shell/src-tauri/tauri.conf.json" && grep -q "^version = \"$v\"" "$S/../apps/shell/src-tauri/Cargo.toml"'
+t "desktop app version matches tools/launcher/VERSION" 'v=$(cat "$S/VERSION"); grep -q "\"version\": \"$v\"" "$S/../../apps/desktop/src-tauri/tauri.conf.json" && grep -q "^version = \"$v\"" "$S/../../apps/desktop/src-tauri/Cargo.toml"'
 
 # smithy wait with a fake gh
 mkdir -p "$T/bin"
@@ -170,7 +170,7 @@ t "harness ignores CODEX_HOME" '[ "$(env -i PATH=/usr/bin:/bin CODEX_HOME=/x SMI
 t "smithy agent pipes prompt to AGENT_CMD" '[ "$(AGENT_CMD=cat $S/smithy agent "$T/p.md")" = hi ]'
 
 # launcher download failures (copied away from the checkout so it can't build)
-L="$T/launch"; mkdir -p "$L/curl" "$L/gh"; cp "$S/../install.sh" "$L/install.sh"; cp "$S/smithy" "$L/smithy"; echo 0.0.0 > "$L/VERSION"
+L="$T/launch"; mkdir -p "$L/curl" "$L/gh"; cp "$S/../../install.sh" "$L/install.sh"; cp "$S/smithy" "$L/smithy"; echo 0.0.0 > "$L/VERSION"
 printf '#!/bin/sh\necho "$@" > "%s/curl.args"\necho "curl: (22) The requested URL returned error: 404" >&2\nexit 22\n' "$L" > "$L/curl/curl"
 printf '#!/bin/sh\necho "release not found" >&2\nexit 1\n' > "$L/gh/gh"
 chmod +x "$L/curl/curl" "$L/gh/gh"
@@ -289,7 +289,7 @@ echo 0.0.0 > "$L/VERSION"
 D="$L/devco"; mkdir -p "$D/skills/x/scripts" "$D/cmd" "$D/internal" "$L/devgo"; echo "module github.com/Zovaris/smithy" > "$D/go.mod"; cp "$L/smithy" "$D/skills/x/scripts/smithy"
 printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && { printf "#!/bin/sh\\necho dev-smithy\\n" > "$2"; chmod +x "$2"; }; shift; done\n' > "$L/devgo/go"; chmod +x "$L/devgo/go"
 t "launcher: dev build does not re-point ~/.local/bin/smithy" 'before=$(readlink "$L/Ia/.local/bin/smithy"); [ "$(env -u SMITHY_BIN HOME="$L/Ia" SMITHY_HOME="$L/Ia/.smithy" PATH="$L/devgo:$L/sys" "$D/skills/x/scripts/smithy" 2>"$L/err")" = dev-smithy ] && [ "$(readlink "$L/Ia/.local/bin/smithy")" = "$before" ]'
-cp "$S/../uninstall.sh" "$L/uninstall.sh"
+cp "$S/../../uninstall.sh" "$L/uninstall.sh"
 U() { h=$1; shift; env -u SMITHY_TTY -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/I$h" SMITHY_HOME="$L/I$h/.smithy" PATH="$L/sys" sh "$L/uninstall.sh" "$@" 2>"$L/err"; }
 for h in y m; do mkdir -p "$L/I$h/.claude/skills/smelt" "$L/I$h/.claude/skills/mine"; touch "$L/I$h/.claude/skills/smelt/SKILL.md" "$L/I$h/.claude/skills/mine/SKILL.md" "$L/I$h/.smithy/auth.json" "$L/I$h/.local/bin/other"; echo "$L/I$h/.claude/skills/smelt" > "$L/I$h/.smithy/installed-skills"; done
 t "uninstall.sh: non-tty without --yes lists and removes nothing" 'U y </dev/null; [ $? -eq 1 ] && grep -q "would remove" "$L/err" && grep -q "/Iy/.local/share/smithy$" "$L/err" && grep -q "PATH line in" "$L/err" && [ -L "$L/Iy/.local/bin/smithy" ] && [ -d "$L/Iy/.claude/skills/smelt" ]'
@@ -313,5 +313,5 @@ t "launcher: missing binary exits 3 with the install line, no download" 'rm -f "
 t "launcher: ignores the old ~/.smithy/bin" 'mkdir -p "$L/emptyb/bin"; ln -sfn "$L/Hf/.local/share/smithy/versions/0.0.0/smithy" "$L/emptyb/bin/smithy"; LM b; [ $? -eq 3 ]'
 t "launcher: finds smithy on PATH" 'mkdir -p "$L/onpath"; ln -sfn "$L/Hf/.local/share/smithy/versions/0.0.0/smithy" "$L/onpath/smithy"; echo 9.9.9 > "$L/VERSION"; [ "$(env -u SMITHY_BIN -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/emptyHc" SMITHY_HOME="$L/emptyc" PATH="$L/onpath:$L/sys" "$L/smithy" version 2>"$L/err")" = fake-smithy ] && grep -q "smithy update 9.9.9" "$L/err"'
 echo 0.0.0 > "$L/VERSION"
-t "skills contain no download commands" '! grep -rlE "gh release download|releases/download" "$S/../skills"'
+t "skills contain no download commands" '! grep -rlE "gh release download|releases/download" "$S/../../skills"'
 echo "shared: $pass passed, $fail failed"; [ $fail -eq 0 ]

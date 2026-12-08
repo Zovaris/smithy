@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Outcome eval: does smelt change whether an agent fixes a bug? (costs tokens; manual, never CI)
-#   scripts/eval.sh [-k N] [-a none,fast,normal] [task...]     default: 1 trial, every arm and task
+#   tools/scripts/eval.sh [-k N] [-a none,fast,normal] [task...]     default: 1 trial, every arm and task
 # Each tests/eval/<task>/ has fixture/ (a tiny Go package with a bug), prompt.md, hidden/ (the
 # regression test, copied in only after the agent is done) and check (the command that grades it).
 # (tests/eval/go.mod keeps the hidden tests out of the repo's own `go test ./...`.)
@@ -15,7 +15,7 @@
 # Go cache never grades as a task failure. An agent that never starts (no log) stops the eval with
 # exit 1 instead of counting as a fail.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 k=1; arms="none,fast,normal"
 while getopts k:a: o; do case $o in k) k=$OPTARG;; a) arms=$OPTARG;; *) exit 2;; esac; done
 shift $((OPTIND-1))

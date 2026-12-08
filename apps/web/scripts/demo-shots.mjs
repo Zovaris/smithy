@@ -1,4 +1,4 @@
-// Playwright screenshots of the v0.23 web demo (demo/run.sh runs it against `smithy daemon --demo`):
+// Playwright screenshots of the v0.23 web demo (tools/demo/run.sh runs it against `smithy daemon --demo`):
 // first run, a session started from the UI, its tool calls, the decision answered, then phone width.
 // Waits on selectors, never networkidle: the event stream keeps the network busy.
 // Usage: node scripts/demo-shots.mjs <url-with-#token> <repo-dir> <out-dir>

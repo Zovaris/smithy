@@ -25,7 +25,7 @@ jobs:
       - name: Tag matches VERSION
         run: |
           v="${GITHUB_REF_NAME#v}"
-          [ "$v" = "$(cat shared/VERSION)" ] || { echo "tag $GITHUB_REF_NAME but shared/VERSION is $(cat shared/VERSION)"; exit 1; }
+          [ "$v" = "$(cat tools/launcher/VERSION)" ] || { echo "tag $GITHUB_REF_NAME but tools/launcher/VERSION is $(cat tools/launcher/VERSION)"; exit 1; }
       - name: No changelog fragments left
         run: go run ./tools/changes check --released
       - name: The tagged commit passed check (its pull request ran every test on this tree)
@@ -39,7 +39,7 @@ jobs:
         # One archive per platform plus smithy-skills.tar.gz and checksums.txt, nothing else.
         run: |
           command -v zip >/dev/null || sudo apt-get install -y zip
-          sh scripts/release-build.sh "${GITHUB_REF_NAME#v}" dist
+          sh tools/scripts/release-build.sh "${GITHUB_REF_NAME#v}" dist
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'dist/smithy-*'

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Downloads ripgrep for every release target (or those in SMITHY_TARGETS, e.g. "darwin/arm64"),
 # checks each archive against the sha256 pinned below and writes <out>/<os>-<arch>/rg(.exe) plus
-# <out>/ripgrep-LICENSE.txt (ripgrep is MIT or Unlicense). scripts/release-build.sh runs it; bump
+# <out>/ripgrep-LICENSE.txt (ripgrep is MIT or Unlicense). tools/scripts/release-build.sh runs it; bump
 # version and sums together.
 set -eu
 version=14.1.1

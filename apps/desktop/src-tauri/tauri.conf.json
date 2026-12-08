@@ -4,7 +4,7 @@
   "version": "0.30.2",
   "identifier": "com.justcallmebryan.smithy",
   "build": {
-    "frontendDist": "../../../web/dist-app",
+    "frontendDist": "../../../apps/web/dist-app",
     "beforeBuildCommand": "npm --prefix ../../web run build:app"
   },
   "app": {

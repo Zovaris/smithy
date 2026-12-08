@@ -1,6 +1,6 @@
 // The window's transport (ADR 0024): fetch and WebSocket through Tauri's http and
 // websocket plugins, so the daemon sees a native client (no Origin, no CORS). The web app picks it
-// up as window.__SMITHY_TRANSPORT__ (web/src/lib/target.ts). Plain script: the shell runs it
+// up as window.__SMITHY_TRANSPORT__ (apps/web/src/lib/target.ts). Plain script: the shell runs it
 // before the page, from src-tauri/src/lib.rs.
 (function (w) {
   var T = w.__TAURI__;

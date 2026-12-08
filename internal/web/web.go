@@ -1,4 +1,4 @@
-// Package web embeds the built web shell (web/, built by Vite into dist) for the daemon to serve
+// Package web embeds the built web shell (apps/web/, built by Vite into dist) for the daemon to serve
 // at /. The build lands in dist/app and is not committed (docs/adr/0011); without it the
 // committed dist/placeholder.html is served, so `go build` needs no Node.
 package web
@@ -26,7 +26,7 @@ var dist embed.FS
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 // encodings are the variants served in place of a file, in order of preference. The build writes
-// name.br next to each compressible file (web/scripts/compress.mjs); the gzip variant of such a
+// name.br next to each compressible file (apps/web/scripts/compress.mjs); the gzip variant of such a
 // file is compressed from the original on first request and kept in memory, so the binary does not
 // carry a second compressed copy.
 var encodings = []struct{ token, ext string }{{"br", ".br"}, {"gzip", ".gz"}}

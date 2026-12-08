@@ -8,13 +8,13 @@ runs:
       uses: actions/cache@v6
       with:
         path: internal/web/dist/app
-        key: web-ui-v1-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('web/**') }}
+        key: web-ui-v1-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('apps/web/**') }}
     - uses: actions/setup-node@v7
       if: steps.web-build.outputs.cache-hit != 'true'
       with:
         node-version: '24'
         cache: npm
-        cache-dependency-path: web/package-lock.json
+        cache-dependency-path: apps/web/package-lock.json
     - name: Build the web UI (embedded in the binary)
       if: steps.web-build.outputs.cache-hit != 'true'
       shell: bash

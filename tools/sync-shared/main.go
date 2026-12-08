@@ -1,4 +1,4 @@
-// Command sync-shared copies shared/ (the smithy launcher and VERSION) into every skill that runs
+// Command sync-shared copies tools/launcher/ (the smithy launcher and VERSION) into every skill that runs
 // smithy, so each skill installs on its own. With --check it exits 1 when a copy differs (CI).
 //
 //	go run ./tools/sync-shared [--check]
@@ -19,7 +19,7 @@ func main() {
 	bad := false
 	for _, s := range skills {
 		for _, f := range files {
-			src, err := os.ReadFile(filepath.Join("shared", f))
+			src, err := os.ReadFile(filepath.Join("tools", "launcher", f))
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(2)
@@ -51,8 +51,8 @@ func main() {
 		if bad {
 			os.Exit(1)
 		}
-		fmt.Println("shared files in sync")
+		fmt.Println("launcher files in sync")
 		return
 	}
-	fmt.Println("synced shared/ into skills")
+	fmt.Println("synced tools/launcher/ into skills")
 }

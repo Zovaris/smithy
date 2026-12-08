@@ -38,7 +38,7 @@ and attestations per install, and a raw 97 MB `.exe` on Windows.
 
 - Each platform ships one archive, `smithy-<os>-<arch>.tar.gz` (`smithy-windows-amd64.zip`,
   deflated, on Windows), holding `smithy`, `smithy-md`, `rg`, `LICENSE` and `ripgrep-LICENSE.txt`,
-  plus `smithy-skills.tar.gz` and `checksums.txt`. `scripts/release-build.sh` builds the set; it
+  plus `smithy-skills.tar.gz` and `checksums.txt`. `tools/scripts/release-build.sh` builds the set; it
   runs the same locally.
 - `install.sh` downloads `checksums.txt` and that one archive, checks its checksum and attestation,
   and unpacks it into the version folder; an archive without smithy is refused, a missing helper is

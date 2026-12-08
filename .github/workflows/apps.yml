@@ -1,11 +1,11 @@
 name: apps
-# The desktop app (apps/shell, ADR 0024). A pull request that touches apps/ runs only the
+# The desktop app (apps/desktop, ADR 0024). A pull request that touches apps/ runs only the
 # launcher's tests and type check and rustfmt (no Rust build: minutes per OS). After the CLI
 # release publishes, build its tagged commit with a Rust cache shared through the default branch.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ['apps/**', '.github/workflows/apps.yml']
+    paths: ['apps/desktop/**', '.github/workflows/apps.yml']
   workflow_run:
     workflows: [release]
     types: [completed]
@@ -21,14 +21,14 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: apps/shell
+        working-directory: apps/desktop
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: apps/shell/package-lock.json
+          cache-dependency-path: apps/desktop/package-lock.json
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
@@ -63,20 +63,20 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: |
-            apps/shell/package-lock.json
-            web/package-lock.json
+            apps/desktop/package-lock.json
+            apps/web/package-lock.json
       - name: Verify release commit and version
         shell: bash
         run: |
           test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
-          version=$(node -p "require('./apps/shell/src-tauri/tauri.conf.json').version")
+          version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
           test "v$version" = "$RELEASE_TAG"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: apps/shell/src-tauri
+          workspaces: apps/desktop/src-tauri
       - name: Linux webview libraries
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
@@ -84,22 +84,22 @@ jobs:
         working-directory: web
         run: npm ci && npm run build:app
       - name: Shell tests
-        working-directory: apps/shell/src-tauri
+        working-directory: apps/desktop/src-tauri
         if: runner.os != 'Windows'
         run: cargo test --target ${{ matrix.target }}
       - name: Build
-        working-directory: apps/shell
+        working-directory: apps/desktop
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm ci && npx tauri build --target ${{ matrix.target }}
       - name: Collect
-        working-directory: apps/shell
+        working-directory: apps/desktop
         run: node scripts/release.mjs collect ${{ matrix.platform }} out
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.platform }}
-          path: apps/shell/out/*
+          path: apps/desktop/out/*
 
   publish:
     needs: build
@@ -125,5 +125,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node apps/shell/scripts/release.mjs latest out "${RELEASE_TAG#v}" "$GITHUB_REPOSITORY"
+          node apps/desktop/scripts/release.mjs latest out "${RELEASE_TAG#v}" "$GITHUB_REPOSITORY"
           gh release upload "$RELEASE_TAG" out/* --clobber

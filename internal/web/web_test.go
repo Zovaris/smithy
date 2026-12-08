@@ -41,7 +41,7 @@ func TestHandler(t *testing.T) {
 
 func TestAssetsAreImmutable(t *testing.T) {
 	if !Built() {
-		t.Skip("web UI not built (npm run build in web/)")
+		t.Skip("web UI not built (npm run build in apps/web/)")
 	}
 	ents, err := dist.ReadDir("dist/app/assets")
 	if err != nil || len(ents) == 0 {
@@ -91,7 +91,7 @@ func TestReleaseEmbedsBuild(t *testing.T) {
 		t.Skip("only in the release workflow")
 	}
 	if !Built() {
-		t.Fatal("embedded web UI is the placeholder: run npm ci && npm run build in web/ first")
+		t.Fatal("embedded web UI is the placeholder: run npm ci && npm run build in apps/web/ first")
 	}
 }
 

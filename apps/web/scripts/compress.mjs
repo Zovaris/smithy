@@ -25,5 +25,5 @@ export function compress(dir) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  compress(fileURLToPath(new URL("../../internal/web/dist/app/", import.meta.url)));
+  compress(fileURLToPath(new URL("../../../internal/web/dist/app/", import.meta.url)));
 }

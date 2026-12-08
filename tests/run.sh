@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every offline test. `scripts/drill.sh` (live agent runs) is separate and optional.
+# Runs every offline test. `tools/scripts/drill.sh` (live agent runs) is separate and optional.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 rc=0

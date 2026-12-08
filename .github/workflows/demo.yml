@@ -1,5 +1,5 @@
 name: demo
-# Records the demo (demo/run.sh): the TUI tape and the web screenshots, kept as an artifact.
+# Records the demo (tools/demo/run.sh): the TUI tape and the web screenshots, kept as an artifact.
 # Run by hand from the Actions tab when the docs need fresh screenshots.
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: apps/web/package-lock.json
       - name: Build the web UI and install chromium
         working-directory: web
         run: npm ci && npm run build && npx playwright install --with-deps chromium
@@ -36,7 +36,7 @@ jobs:
           curl -fsSL -o /tmp/ttyd https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64
           sudo install -m 755 /tmp/ttyd /usr/local/bin/ttyd
       - name: Record the demo
-        run: PATH="$(go env GOPATH)/bin:$PATH" demo/run.sh "$RUNNER_TEMP/demo"
+        run: PATH="$(go env GOPATH)/bin:$PATH" tools/demo/run.sh "$RUNNER_TEMP/demo"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
