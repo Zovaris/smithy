@@ -1,8 +1,10 @@
+import { PageHead } from "../components/pagehead";
 import { Scope, useScope } from "../components/scope";
 import { current } from "../lib/scope";
 import { Badge } from "@zovaris/sephiro/badge";
 import { Button } from "@zovaris/sephiro/button";
 import { EmptyState } from "@zovaris/sephiro/empty-state";
+import { IconButton } from "@zovaris/sephiro/icon-button";
 import { Input } from "@zovaris/sephiro/input";
 import { Menu } from "@zovaris/sephiro/menu";
 import { Notice } from "@zovaris/sephiro/notice";
@@ -12,6 +14,7 @@ import { Textarea } from "@zovaris/sephiro/textarea";
 import "@zovaris/sephiro/css/badge.css";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/empty-state.css";
+import "@zovaris/sephiro/css/icon-button.css";
 import "@zovaris/sephiro/css/input.css";
 import "@zovaris/sephiro/css/menu.css";
 import "@zovaris/sephiro/css/notice.css";
@@ -24,8 +27,9 @@ import {
   addMemory, ago, approveMemory, bare, editMemory, pinMemory, exportMemory, forgetMemory, importMemory, loadMemory, projectName, rejectMemory, summary, tagList,
   type Filter, type Memory, type MemoryProject,
 } from "../lib/memory";
-import { Skeleton } from "../components/skeleton";
+import { Loading } from "../components/loading";
 import { Empty } from "../components/empty";
+import { G } from "../components/glyphs";
 import "./memory.css";
 
 const msg = (e: unknown) => String((e as Error)?.message ?? e);
@@ -72,7 +76,7 @@ export default function MemoryPage() {
     });
   };
 
-  if (!data) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Skeleton shape="list" label="Reading memory" />;
+  if (!data) return err ? <section class="page"><Notice variant="danger">{err}</Notice></section> : <Loading label="Reading memory" />;
   const projects = data.projects;
   const name = (id?: string) => {
     const p = projects.find((x) => x.id === id);
@@ -81,22 +85,18 @@ export default function MemoryPage() {
   const empty = !adding && bare(data.memories.length, data.proposals.length, f);
   return (
     <section class="page" aria-label="Memory">
-      <header>
-        <h2>Memory</h2>
-        <p>{summary(data.memories.length, data.proposals.length, f.q)}</p>
+      <PageHead title="Memory" sub={summary(data.memories.length, data.proposals.length, f.q)} onReload={reload}>
         <Scope all={all} onChange={setAll} />
-      </header>
+      </PageHead>
 
       <div class="mem-bar">
         {!empty && <>
-        <Select size="sm" ariaLabel="Project" value={f.project} onValueChange={(v) => setF({ ...f, project: v })}
-          options={[{ value: "", label: "All projects" }, ...projects.map((p) => ({ value: p.id, label: projectName(p.dir) }))]} />
+        <Input size="sm" className="mem-search" type="search" aria-label="Search memory" placeholder="Search memory" value={q} onInput={(e) => setQ(e.currentTarget.value)} spellcheck={false} />
         <Select size="sm" ariaLabel="Scope" value={f.scope} onValueChange={(v) => setF({ ...f, scope: v as Filter["scope"] })}
           options={[{ value: "", label: "All scopes" }, { value: "user", label: "User" }, { value: "project", label: "Project" }]} />
-        <Input size="sm" className="mem-search" type="search" aria-label="Search memory" placeholder="Search memory" value={q} onInput={(e) => setQ(e.currentTarget.value)} spellcheck={false} />
         <Button variant="primary" size="sm" onClick={() => setAdding(!adding)} aria-expanded={adding}>{adding ? "Close" : "Add"}</Button>
         </>}
-        <Menu label="Export or import memories" align="end" asChild trigger={<Button size="sm">Export or import</Button>}
+        <Menu label="Export or import memories" align="end" asChild trigger={<IconButton label="Export or import" title="Export or import" icon={<G n="dots" />} />}
           items={[{ value: "user", label: "Export user memories (user.md)" }, { value: "project", label: "Export project memories (project.md)" }, { separator: true }, { value: "import", label: "Import a memory file…" }]}
           onSelect={(v) => (v === "import" ? file.current?.click() : act(() => exportMemory(v as "user" | "project")))} />
         <input ref={file} class="mem-file" type="file" accept=".md,text/markdown,text/plain" aria-label="Import a memory file" onChange={onImport} tabIndex={-1} />
@@ -122,7 +122,7 @@ export default function MemoryPage() {
         {!!data.proposals.length && !!data.memories.length && <SectionHeader as="h3" title="Kept" />}
         {!data.memories.length && (
           f.q.trim()
-            ? <EmptyState className="card" compact title="Nothing matches" description="Try fewer words, or another project or scope." />
+            ? <EmptyState className="flat" compact title="Nothing matches" description="Try fewer words, or another project or scope." />
             : <Empty title="Nothing kept here yet" action="Add a memory" onAction={() => setAdding(true)} command={'smithy memory add "Uses pnpm, not npm" --tags tooling'}>
                 Agents propose memories as they work and you approve them here. Add one yourself here, or from a terminal.
               </Empty>
@@ -152,13 +152,42 @@ type RowProps = {
 function Row({ m, project, proposed, onApprove, onReject, onSave, onForget, onPin }: RowProps) {
   const [edit, setEdit] = useState<{ body: string; tags: string } | null>(null);
   const [sure, setSure] = useState(false);
+  const tags = tagList(m.tags);
   return (
-    <article class={"card mem-row" + (proposed ? " mem-proposed" : "")} aria-label={`Memory ${m.id}`}>
+    <article class={"mem-row" + (proposed ? " mem-proposed" : "")} aria-label={`Memory ${m.id}`}>
       <div class="hd">
-        <Badge variant={m.scope === "user" ? "accent" : "neutral"}>{m.scope === "project" && project ? project : m.scope}</Badge>
-        <span class="mono t3">#{m.id}</span>
-        {m.topic_key && <strong class="mono">{m.topic_key}</strong>}
-        {m.pinned && <Badge variant="warning">pinned</Badge>}
+        <Badge size="sm" variant="neutral">{m.scope === "project" && project ? project : m.scope}</Badge>
+        {m.topic_key ? <strong class="mono">{m.topic_key}</strong> : <span class="t3">#{m.id}</span>}
+        {m.pinned && <span class="mem-pin" title="Pinned: always in the block agents get"><G n="pin" /></span>}
+        <span class="sp" />
+        <span class={"btns" + (edit || sure || proposed ? " on" : "")}>
+          {proposed && (
+            <>
+              <Button variant="primary" size="sm" onClick={onApprove}>Approve</Button>
+              <Button size="sm" variant="quiet" onClick={onReject}>Reject</Button>
+            </>
+          )}
+          {!proposed && edit && (
+            <>
+              <Button variant="primary" size="sm" disabled={!edit.body.trim()} onClick={() => onSave?.(edit.body, edit.tags).then(() => setEdit(null))}>Save</Button>
+              <Button size="sm" variant="quiet" onClick={() => setEdit(null)}>Cancel</Button>
+            </>
+          )}
+          {!proposed && !edit && !sure && (
+            <>
+              <IconButton label={m.pinned ? "Unpin" : "Pin"} title={m.pinned ? "Unpin" : "Pin"} aria-pressed={!!m.pinned} onClick={onPin} icon={<G n="pin" />} />
+              <IconButton label="Edit" title="Edit" onClick={() => setEdit({ body: m.body, tags: m.tags ?? "" })} icon={<G n="pen" />} />
+              <IconButton label="Forget" title="Forget" onClick={() => setSure(true)} icon={<G n="trash" />} />
+            </>
+          )}
+          {!proposed && sure && (
+            <>
+              <span class="t3 small">Forget this memory?</span>
+              <Button variant="danger-solid" size="sm" onClick={() => (setSure(false), onForget?.())}>Forget</Button>
+              <Button size="sm" variant="quiet" onClick={() => setSure(false)}>Keep</Button>
+            </>
+          )}
+        </span>
       </div>
       {edit ? (
         <>
@@ -169,38 +198,10 @@ function Row({ m, project, proposed, onApprove, onReject, onSave, onForget, onPi
         <p class="body">{m.body}</p>
       )}
       <div class="ft">
-        {!edit && tagList(m.tags).map((t) => <span class="mem-tag mono">#{t}</span>)}
-        {m.source_agent && <span class="t3">from {m.source_agent}</span>}
-        {!proposed && <span class="t3">used {m.use_count}× · last {ago(m.last_used_at)}</span>}
-        {proposed && <span class="t3">proposed {ago(m.created_at)}</span>}
-        <span class="btns">
-          {proposed && (
-            <>
-              <Button variant="primary" size="sm" onClick={onApprove}>Approve</Button>
-              <Button size="sm" onClick={onReject}>Reject</Button>
-            </>
-          )}
-          {!proposed && edit && (
-            <>
-              <Button variant="primary" size="sm" disabled={!edit.body.trim()} onClick={() => onSave?.(edit.body, edit.tags).then(() => setEdit(null))}>Save</Button>
-              <Button size="sm" onClick={() => setEdit(null)}>Cancel</Button>
-            </>
-          )}
-          {!proposed && !edit && !sure && (
-            <>
-              <Button size="sm" aria-pressed={!!m.pinned} onClick={onPin}>{m.pinned ? "Unpin" : "Pin"}</Button>
-              <Button size="sm" onClick={() => setEdit({ body: m.body, tags: m.tags ?? "" })}>Edit</Button>
-              <Button size="sm" variant="danger-outline" onClick={() => setSure(true)}>Forget</Button>
-            </>
-          )}
-          {!proposed && sure && (
-            <>
-              <span class="err">Forget #{m.id}?</span>
-              <Button variant="danger-solid" size="sm" onClick={() => (setSure(false), onForget?.())}>Forget</Button>
-              <Button size="sm" onClick={() => setSure(false)}>Keep</Button>
-            </>
-          )}
-        </span>
+        {!edit && !!tags.length && <span>{tags.map((t) => "#" + t).join(" ")}</span>}
+        {m.source_agent && <span>from {m.source_agent}</span>}
+        {!proposed && <span>used {m.use_count}× · {ago(m.last_used_at)}</span>}
+        {proposed && <span>proposed {ago(m.created_at)}</span>}
       </div>
     </article>
   );
@@ -220,7 +221,7 @@ function AddForm({ projects, project, onAdd }: AddProps) {
     if (ok) onAdd({ scope, ...(scope === "project" ? { project: proj } : {}), topic_key: topic.trim(), body: body.trim(), tags: tags.trim() });
   };
   return (
-    <form class="card mem-form" aria-label="Add a memory" onSubmit={submit}>
+    <form class="mem-form" aria-label="Add a memory" onSubmit={submit}>
       <div class="r">
         <Select size="sm" ariaLabel="New memory scope" value={scope} onValueChange={(v) => setScope(v as "user" | "project")}
           options={[{ value: "user", label: "User" }, { value: "project", label: "Project" }]} />

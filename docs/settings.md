@@ -43,11 +43,21 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `auto.retry_stronger` | `true` | `smithy auto report <ref> blocked` on a launched issue puts it back at the head of the queue once, on the next model tier (cheap → mid → strong; unlabeled → strong), instead of reporting it blocked; the retry is a `retry_stronger` event. A second failure, or one already on strong, is reported blocked. |
 | `auto.paused` | `false` | `true` holds `smithy auto take`: nothing launches until it is `false` again. |
 | `daemon.port` | `7477` | Port of `smithy daemon`'s API. This listener binds `127.0.0.1` only; `daemon.listen` adds a second one on a Tailscale address. |
-| `daemon.idle_exit` | `30m` | How long the background daemon bare `smithy` starts stays up with no clients (TUI, web, attach) and no running work before it exits on its own. A duration like `30m` or `2h`; `0` or `off`: never. |
+| `daemon.mode` | `linger` | How long the background daemon bare `smithy`, chat and web start lives. `attached`: exits about 10s after the last client (TUI, web, app) closes. `linger`: stays `daemon.linger` after that. `persistent`: runs until `smithy stop`. Running work always holds the exit until it ends. Schedules, chat-connector replies and webhooks only run while the daemon runs (use `persistent` or `smithy daemon install`). |
+| `daemon.linger` | `5m` | With `daemon.mode linger`: how long the daemon stays after the last client closes, or until running work ends, whichever is later. A duration like `30s`, `5m` or `2h`. |
+| `daemon.idle_exit` | empty | Deprecated, read for one release when `daemon.mode` and `daemon.linger` are unset: a duration is `linger` with that `daemon.linger`; `0` or `off` is `persistent`. |
 | `daemon.listen` | empty | This machine's Tailscale `ip:port` (100.64.0.0/10 or fd7a:115c:a1e0::/48, e.g. `100.x.y.z:7478`) the daemon also listens on for other machines. The listener is plain HTTP, so any other address is refused: off a tailnet, leave it empty and put a TLS proxy such as `tailscale serve` in front of the loopback port. Every request there needs a paired device's token (`smithy pair`); the daemon token and the Tailscale login header are refused. Empty: loopback only. |
 | `webhooks.github_forward` | empty | Comma list of `owner/repo` the daemon receives GitHub webhooks for through `gh webhook forward` (needs `gh extension install cli/gh-webhook` and the `github_webhook` secret). See [Webhooks](#webhooks). |
 | `webhooks.github_events` | `pull_request,pull_request_review,check_suite,check_run,status,issues,issue_comment` | The GitHub events `webhooks.github_forward` asks for. |
 | `daemon.allow` | empty | Comma list of Tailscale logins allowed through `tailscale serve` (the `Tailscale-User-Login` header). Empty: only the local token (`~/.smithy/daemon.token`). |
+| `daemon.origins` | empty | Comma list of exact page origins (`https://host[:port]`, http only on localhost) a detached web client (the PWA hosted elsewhere) may call the API and live channel from. The daemon echoes exactly that origin (no `*`, no cookies); the client still needs a token or a `daemon.allow` login. Empty: off. |
+| `daemon.trusted_proxies` | empty | Comma list of IPs or CIDRs of reverse proxies in front of the daemon whose `X-Forwarded-For` or `CF-Connecting-IP` names the real client, for the pairing lockout and a device's last address. Empty: every proxied client shares one lockout bucket (the global pairing cap still bounds guessing). |
+| `client.local_daemon` | `on` | `on`: bare `smithy` and the desktop app start this machine's daemon when none runs; `off`: they only connect, to the default saved server (else the first one). The installer's client role sets `off`. |
+| `remote.tailnet` | `off` | `on`: the daemon runs its own embedded tailnet node (no system Tailscale needed; state and keys in `~/.smithy/tsnet`) and serves HTTPS on it; peers are identified by WhoIs, so `daemon.allow` logins cannot be spoofed there. `smithy remote on --tailnet` / `off --tailnet` set it. |
+| `remote.tailnet_name` | empty (`smithy-<this host>`) | The embedded node's tailnet device name. |
+| `remote.tailnet_tags` | empty | Comma list of ACL tags (`tag:server`) the embedded node advertises; a tagged node has no user login, so `daemon.allow` is not offered. |
+| `remote.tailnet_ephemeral` | `false` | `true`: the embedded node is removed from the tailnet soon after it goes offline. |
+| `remote.tailnet_control_url` | empty (Tailscale's) | The coordination server for the embedded node, e.g. a Headscale URL (best effort). |
 | `daemon.socket` | `false` | `true`: the background daemon also listens on the Unix socket `daemon.sock` in the smithy home (mode 0600, same token as the port) and the local TUI uses it, falling back to the port. Skipped on Windows. |
 | `files.show_sensitive` | `false` | `true`: the read-only file explorer (`/files`) shows the content and diff of sensitive files (`.env*`, `*.pem`, `*.key`, `id_*` ssh keys, credential files, and files the secret scanner flags); `false` lists them with a notice instead. |
 | `ci.none` | `false` | `true`: this repo has no CI, so `smithy verify`, `smithy wait` and `smithy pr merge` take a fresh passing local test receipt (`smithy receipt run`: clean tree, tests ran) on the PR's head commit as green instead of PR checks; without one the PR stays pending. `false`: PR checks only, and no checks is never green. |
@@ -73,6 +83,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `connect.slack.notify` | unset (`connect.slack.channel`) | Harness build: channel id (`C…`) for Slack notifications, a thread per session. Unset, `connect.slack.channel` (the old single key) is used, else the chat channel. |
 | `connect.slack.chat` | unset (off) | Harness build: channel id (`C…`) of the Slack chat channel. A top-level message there starts a session whose thread is that message's thread; replies continue it and the answer comes back in the thread. Invite the bot to the channel; it needs the same `message.channels` (or `message.groups`) event and history scope as the notifications channel. |
 | `connect.slack.channel` | unset (off) | Harness build: channel id (`C…`, not a name) where `smithy daemon`'s Slack connector posts. Needs a Slack app with Socket Mode on and Interactivity on: the bot token (`xoxb-`, scope `chat:write`, the bot invited to the channel) in `smithy auth set slack`, the app-level token (`xapp-`, scope `connections:write`) in `smithy auth set slack_app`, and the `message.channels` bot event with scope `channels:history` (a private channel: `message.groups` with `groups:history`), or thread replies are not heard. Each session (batch/item) gets a thread rooted at a message naming it, a decision comes with one Block Kit button per option (a press answers it through the daemon, and the message then shows the answer), and a reply in a session's thread is recorded as that session's `user_input`. Nothing listens on a public port: Socket Mode is an outbound websocket. |
+| `connect.push.kinds` | unset (`notify.kinds`) | Harness build: kinds `smithy daemon` sends as Web Push to every browser or installed web app that turned on Notify this device (`smithy push list`). A push carries the server, kind, title and session only, never message text. |
 | `connect.slack.kinds` | unset (`notify.kinds`) | Harness build: kinds `smithy daemon` sends through its Slack connector. |
 | `connect.slack.users` | unset (send only) | Harness build: comma list of Slack user ids (`U…`) whose button presses and thread replies count. Unset, the connector only sends. Anyone listed can steer a session with a reply. Everything from another channel, a bot, an edited or system message or an unlisted user is ignored, and a button counts only on the message that asked it. |
 | `connect.discord.notify` | unset (`connect.discord.channel`) | Harness build: numeric id of the Discord text channel for notifications, a public thread per session. Unset, `connect.discord.channel` (the old single key) is used, else the chat channel. |
@@ -92,17 +103,43 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `provider.<name>.url` | (empty) | Base URL of a custom provider; its key goes in `smithy auth set provider-<name>`, never a setting. See [model-roles.md](model-roles.md#custom-providers). |
 | `provider.<name>.protocol` | (empty) | `openai` or `anthropic`: the provider is an API agent, `api:<name>/<model>`. Empty: a claude CLI gateway. Every `provider.*` key is read only from your own settings file, never a repo's. |
 | `provider.<name>.models` | (empty) | Comma list of models to offer when the provider's `/models` lists none. |
+| `usage.interval` | `5` | Minutes between two runs of a usage script (`~/.smithy/usage/`, [usage scripts](usage-scripts.md)) while a client shows usage; 1 to 1440. Your own settings only. |
+| `usage.timeout` | `20` | Seconds a usage script may run before the daemon stops it; 1 to 120. |
+| `usage.<name>.provider` | the script's name | The provider whose stored key the usage script `<name>` gets (`SMITHY_API_KEY`); it gets no other key. |
+| `usage.<name>.agent` | `api:<provider>` | The agent the script's report shows as in the status bar and on the Usage page. |
 | `session.goal_max_turns` | `10` | Turns the daemon sends on its own toward a session's `/goal` before it stops and leaves it to you. |
 | `session.goal_max_cost` | `5` | USD of reported agent cost a `/goal` loop may spend before it stops (unknown cost counts as 0); `0` is no cap. |
+| `sessions.auto_archive` | `off` | `off`, or a number of days (`30d` or `30`): the daemon archives a session idle longer than that, checked every 15 minutes; a running one or one waiting on a decision never is. Archived sessions stay searchable and restorable ([Storage](#storage)). |
 | `kit.mcp` | `true` | `false` stops giving driven CLIs smithy's own MCP server (`smithy mcp`). Toggled by `/skills` in the TUI and the web Setup screen. |
 | `kit.skills` | (empty) | Comma list of installed skills (smithy's, then `~/.agents/skills` and `~/.smithy/skills`) linked into every driven CLI that takes skills (claude, codex, opencode, pi). Toggled by `/skills`. |
 | `ui.splash` | `true` | `false` skips the short dither-and-flame animation when `smithy` opens; it never plays without a terminal, color or motion, or under 80×24, and any key skips it. |
 | `ui.agent_tabs` | `false` | `true` shows the open sessions as tabs under the chat header; `false` puts an `agents N` chip in the header that opens the agents panel (`tab`, `/agents`). Shown as "Show agent tabs" in `/config`. |
-| `ui.theme` | `steel` | Color theme the TUI and web share: `steel`, `frost`, `plum`, `moss`, `dune`, `dusk` or `rose`. `/theme` in the TUI and the web palette set it. |
+| `ui.theme` | `steel` | Color theme the TUI and web share: `steel`, `frost`, `plum`, `moss`, `dune`, `dusk`, `rose`, `flexoki` or `tinta`. `/theme` in the TUI and the web palette set it. |
+| `ui.transparency` | `auto` | The desktop app's translucent sidebar and status bar over the system material (Settings > Appearance > Translucent window): `auto` (on for macOS, off elsewhere), `on` or `off`; never on Linux or with the system's Reduce transparency. |
+| `ui.home_art` | `random` | Home background in the desktop app: `random` (one of 20 public-domain paintings, picked per launch, never the last one twice), `0` to `19` for one painting, or `off`. A browser, and the app when it is `off`, draws a generated dot pattern instead (no image). Credits: `apps/shell/src-tauri/resources/art/CREDITS`. |
+| `ui.transparency_level` | `75` | How solid the translucent window's tint over the desktop is (Settings > Appearance > Transparency), `40` to `95` percent; lower lets more of the desktop through. Under 75 text on the sidebar can fall below 4.5:1 over a white or black desktop. |
+| `ui.home_art_vis` | `60` | How strongly the Home background shows (the painting or the dot pattern), `0` to `100`. |
+| `ui.voice` | (empty) | The voice read aloud uses in the web and desktop app: a voice name the browser lists, or empty for the system's default. Settings > Appearance > Read-aloud voice lists the voices. |
 | `ui.reduce_motion` | `false` | `true` draws every `smithy` and `smithy stats` frame still: no sparks, shimmer or sliding bars (like `SMITHY_REDUCE_MOTION`). |
 | `git.branch` | `{type}/{key}-{slug}` | Branch names (`smithy names`); e.g. `agent/{key}-{slug}`. |
 | `git.worktree` | `{parent}/worktrees/{repo}-{branch}` | Where worktrees go. |
+| `git.worktree_auto_remove` | `false` | `true`: the daemon removes a project's worktree once its PR merged, when it is clean, unlocked and no session works in it ([Storage](#storage)). |
 | `watch.events` / `watch.every` / `watch.max` | `checks,merged,closed,conflict,review,comment,push,new,updated` / `30` / `50` | What wakes a waiting agent on `pr:` and list targets (`actions`, `base` and `alerts` always report), seconds between polls, minutes before a heartbeat. |
+
+## Storage
+
+Settings > Storage in the web and desktop app, `/storage` in the TUI and `smithy storage` show
+what smithy keeps in its home by kind (sessions, archived sessions, plans, `smithy.db`, memory,
+logs, caches, binaries) and free it:
+
+- `smithy storage clean sessions --days 30` deletes archived sessions older than 30 days; `clean
+  vacuum`, `clean logs` and `clean caches` shrink the database and clear logs and caches;
+- `smithy storage worktrees` lists each known project's linked worktrees with size, branch, PR,
+  dirty and merged; `smithy storage worktrees rm <path>` or `worktrees merged` deletes one, or every merged clean one. A dirty one
+  needs `--force` with `--yes`; a busy or locked one is never removed.
+
+`sessions.auto_archive` and `git.worktree_auto_remove` do the archiving and the worktree removal on
+their own.
 
 ## System prompt
 

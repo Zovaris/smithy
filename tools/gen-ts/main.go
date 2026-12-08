@@ -44,6 +44,9 @@ var roots = []struct{ pkg, name string }{
 	{"internal/api", "JobOutput"},
 	{"internal/api", "BtwAnswer"},
 	{"internal/api", "BtwTurn"},
+	{"internal/api", "Handoff"},
+	{"internal/api", "ImportableSession"},
+	{"internal/api", "ImportedSession"},
 	{"internal/api", "PRView"},
 	{"internal/api", "PRDiffPage"},
 	{"internal/api", "PRList"},
@@ -51,6 +54,9 @@ var roots = []struct{ pkg, name string }{
 	{"internal/api", "CommitRefs"},
 	{"internal/api", "CommitDetail"},
 	{"internal/api", "FileSearch"},
+	{"internal/api", "StorageReport"},
+	{"internal/api", "StorageFreed"},
+	{"internal/api", "StorageWorktrees"},
 	{"internal/stats", "Report"},
 }
 

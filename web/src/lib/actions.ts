@@ -1,5 +1,5 @@
 // The daemon calls behind the TUI commands the web now has: a session's model and effort, `!cmd`,
-// pasted images, /ask, settings, API keys, serve, doctor and saved servers.
+// pasted images, /ask, settings, API keys, serve, and doctor.
 import { api } from "./auth";
 import type { SettingRow } from "./parity";
 import type { Sess } from "./store";
@@ -15,7 +15,11 @@ const sid = (id: string) => "/v1/sessions/" + encodeURIComponent(id);
 
 export const setSessionModel = (id: string, model: string, effort: string): Promise<Sess> => call("PUT", sid(id) + "/model", { model, effort });
 export const addLink = (id: string, ref: string) => call("POST", sid(id) + "/links", { ref });
-export const setSessionGoal = (id: string, goal: string): Promise<Sess> => call("PUT", sid(id) + "/goal", { goal });
+// forkSession starts a new session with the conversation up to message at (its event seq).
+export const forkSession = (id: string, at: number): Promise<Sess> => call("POST", sid(id) + "/fork", { at });
+// cutSession continues the session in a new one that starts from its compact summary.
+export const cutSession = (id: string): Promise<Sess> => call("POST", sid(id) + "/cut", {});
+export const setSessionGoal =(id: string, goal: string): Promise<Sess> => call("PUT", sid(id) + "/goal", { goal });
 // runShell runs `!cmd` in the session folder; the run comes back and reaches every client as a
 // session_shell event. background (`!&cmd`) starts it as a background task.
 export const runShell = (id: string, cmd: string, background = false): Promise<import("./store").Shell> => call("POST", sid(id) + "/shell", { cmd, background });
@@ -51,5 +55,3 @@ export const setServe = (on: boolean) => call("PUT", "/v1/serve", { on });
 export const runDoctor = (): Promise<{ lines: string[] }> => call("GET", "/v1/doctor");
 export const tokenUsage = <R,>(session: string): Promise<R> => call("GET", "/v1/usage?session=" + encodeURIComponent(session));
 export const connectTest = (): Promise<{ results: string[]; error?: string }> => call("POST", "/v1/connect/test", {});
-export const addServer = (name: string, url: string, code: string) => call("POST", "/v1/servers", { name, url, code });
-export const removeServer = (name: string) => call("DELETE", "/v1/servers/" + encodeURIComponent(name));

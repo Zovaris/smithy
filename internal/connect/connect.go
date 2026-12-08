@@ -28,9 +28,11 @@ import (
 
 // Note is one notification. Key makes it unique (sent once per connector); Session groups it in
 // a thread ("" is the main chat). Decision and Options make it answerable; Multi lets several
-// options be picked together (the answer joins them with ", ").
+// options be picked together (the answer joins them with ", "). Server names the saved server a
+// note came from ("" is the local one); Session and Decision are then Qualify'd with it.
 type Note struct {
 	Key, Kind, Session, Title, Text, URL string
+	Server                               string
 	Decision                             string
 	Options                              []string
 	Multi                                bool
@@ -98,6 +100,8 @@ type state struct {
 	Chats     map[string]bool      `json:"chats,omitempty"`
 	Decisions map[string]*decision `json:"decisions"`
 	Queue     []*queued            `json:"queue,omitempty"`
+	// Targets is the server each chat user's new chats and ideas go to (absent: local).
+	Targets map[string]string `json:"targets,omitempty"`
 }
 
 // queued is a send that failed, waiting for its next try.
@@ -125,6 +129,9 @@ type Hub struct {
 	Free func(id string) bool
 	Log  func(string)
 	Now  func() time.Time // nil: time.Now; the retry backoff's clock
+	// Remotes are the saved servers this hub also controls, by name (nil: only the local one);
+	// read on every use so a server added or removed counts at once.
+	Remotes func() map[string]Backend
 
 	mu     sync.Mutex
 	st     *state
@@ -153,6 +160,9 @@ func (h *Hub) load() *state {
 	}
 	if s.Chats == nil {
 		s.Chats = map[string]bool{}
+	}
+	if s.Targets == nil {
+		s.Targets = map[string]string{}
 	}
 	h.st = s
 	return s
@@ -301,18 +311,21 @@ func (h *Hub) send(ctx context.Context, c Connector, n Note) error {
 				buttons = append(buttons, Button{Label: o, Data: hd + ":" + strconv.Itoa(i)})
 			}
 		}
-		if len(n.Options) > 0 && h.Free != nil && h.Free(n.Decision) {
+		if len(n.Options) > 0 && h.free(n.Decision) {
 			n.Text = strings.TrimSpace(n.Text + "\nOr reply to this message to answer in your own words.")
 		}
 	}
 	key := name + "|" + n.Key
+	if n.Title != "" && len(h.remotes()) > 0 {
+		n.Title = "[" + cmp.Or(n.Server, Local) + "] " + n.Title
+	}
 	{
 		thread := ""
 		if n.Session != "" {
 			tk := name + "|" + n.Session
 			thread = st.Threads[tk]
 			if thread == "" {
-				t, err := c.Thread(ctx, n.Session, n.Session)
+				t, err := c.Thread(ctx, n.Session, strings.Replace(n.Session, "|", "/", 1))
 				h.logOnce(name+" thread", err)
 				if err == nil && t != "" {
 					thread = t
@@ -406,7 +419,8 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 	st := h.load()
 	name := c.Name()
 	by := name + ":" + in.By
-	var id, answer, session, idea, start string
+	var id, answer, session, idea, start, cmdName string
+	cmd := false
 	switch {
 	case in.Picks != "":
 		var d *decision
@@ -457,28 +471,61 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		id, answer = h.freeReply(name, cmp.Or(in.ReplyTo, in.Thread)), strings.TrimSpace(in.Text)
 	case in.Thread != "" && in.Thread != ChatRoot && h.sessionOf(name, in.Thread) != "":
 		session = h.sessionOf(name, in.Thread)
+	case (in.Thread == "" || in.Thread == ChatRoot) && isServerCommand(in.Text):
+		cmdName, cmd = ServerCommand(in.Text)
 	case IdeaOf(in.Text) != "" && (in.Thread == "" || in.Thread == ChatRoot):
 		idea = IdeaOf(in.Text)
 	case in.Chat:
 		start = strings.TrimSpace(in.Text)
 	}
+	var reply Note
+	if cmd {
+		reply = h.command(by, cmdName)
+	}
+	target := h.target(by)
 	h.mu.Unlock()
+	if cmd {
+		h.tell(ctx, c, in.Thread, reply)
+		return
+	}
 	var err error
+	server := target
 	switch {
-	case id != "" && h.Answer != nil:
-		err = h.Answer(id, answer, by)
-	case session != "" && h.Input != nil:
-		err = h.Input(session, in.Text, by)
-	case idea != "" && h.Intake != nil:
-		err = h.Intake(idea, by)
-	case start != "" && h.Start != nil:
-		err = h.startChat(ctx, c, in, start, by)
+	case id != "":
+		var b Backend
+		server, b, id = h.backend(id)
+		if b.Answer == nil {
+			return
+		}
+		err = b.Answer(id, answer, by)
+	case session != "":
+		var b Backend
+		server, b, session = h.backend(session)
+		if b.Input == nil {
+			return
+		}
+		err = b.Input(session, in.Text, by)
+	case idea != "":
+		b, _ := h.server(target)
+		if b.Intake == nil {
+			return
+		}
+		err = b.Intake(idea, by)
+	case start != "":
+		b, _ := h.server(target)
+		if b.Start == nil {
+			return
+		}
+		err = h.startChat(ctx, c, in, start, by, target, b.Start)
 	default:
 		return
 	}
 	h.mu.Lock()
 	h.logOnce(name+" inbound", err)
 	h.mu.Unlock()
+	if err != nil && server != Local {
+		h.tell(ctx, c, in.Thread, Note{Kind: KindServers, Title: server, Text: "The action failed on " + server + "; the daemon log has the details."})
+	}
 }
 
 // sessionOf is the session whose thread on connector name is thread, or ""; h.mu is held.
@@ -495,11 +542,11 @@ func (h *Hub) sessionOf(name, thread string) string {
 // freeReply is the open decision whose message on connector name is ref, when it takes an answer
 // in the user's own words; h.mu is held.
 func (h *Hub) freeReply(name, ref string) string {
-	if h.Free == nil || ref == "" {
+	if ref == "" {
 		return ""
 	}
 	for _, d := range h.st.Decisions {
-		if d.Refs[name] == ref && h.Free(d.ID) {
+		if d.Refs[name] == ref && h.free(d.ID) {
 			return d.ID
 		}
 	}
@@ -507,8 +554,9 @@ func (h *Hub) freeReply(name, ref string) string {
 }
 
 // startChat makes the conversation's thread (when the connector needs one made), starts its
-// session with text and binds the two, so replies continue the session and its answers come back.
-func (h *Hub) startChat(ctx context.Context, c Connector, in Inbound, text, by string) error {
+// session on server with text and binds the two, so replies continue the session and its answers
+// come back.
+func (h *Hub) startChat(ctx context.Context, c Connector, in Inbound, text, by, server string, start func(text, by string) (string, error)) error {
 	name := c.Name()
 	thread := in.Thread
 	if thread == "" || thread == ChatRoot {
@@ -522,10 +570,11 @@ func (h *Hub) startChat(ctx context.Context, c Connector, in Inbound, text, by s
 		}
 		thread = t
 	}
-	session, err := h.Start(text, by)
+	session, err := start(text, by)
 	if err != nil || session == "" {
 		return err
 	}
+	session = Qualify(server, session)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	st := h.load()

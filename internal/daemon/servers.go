@@ -6,11 +6,16 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/bridge"
+	"github.com/Zovaris/smithy/internal/qr"
 	"github.com/Zovaris/smithy/internal/remote"
+	"github.com/Zovaris/smithy/internal/text"
 )
 
 // RemoteServer is a saved server the web switcher can reach through this daemon.
@@ -18,6 +23,7 @@ type RemoteServer struct{ Name, URL, Token string }
 
 type serverRow struct {
 	Name     string            `json:"name"`
+	ID       string            `json:"id,omitempty"`
 	URL      string            `json:"url"`
 	Online   bool              `json:"online"`
 	Version  string            `json:"version,omitempty"`
@@ -46,7 +52,103 @@ func (sv *Server) listServers(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"servers": probeAll(r.Context(), ss)})
+	def := ""
+	if sv.ServersFile != "" {
+		l, _ := remote.Load(sv.ServersFile)
+		def = l.Default
+	}
+	host, _ := os.Hostname()
+	// self is this daemon, so a client shows a saved server that is this machine once.
+	self := map[string]string{"id": sv.ID, "host": host}
+	writeJSON(w, 200, map[string]any{"servers": probeAll(r.Context(), ss), "default": def, "self": self})
+}
+
+// editServer is PATCH /v1/servers/{name} {name?, default?}: renames a saved server and makes it
+// (or local) the default.
+func (sv *Server) editServer(w http.ResponseWriter, r *http.Request) {
+	if !writeGuard(w, r) {
+		return
+	}
+	var req struct {
+		Name    string `json:"name"`
+		Default bool   `json:"default"`
+	}
+	if !readBody(w, r, &req, `{"name":…,"default":true}`) {
+		return
+	}
+	if sv.ServersFile == "" {
+		writeJSON(w, 503, map[string]string{"error": "saved servers are off"})
+		return
+	}
+	name := r.PathValue("name")
+	if req.Name != "" && name != remote.Local {
+		if err := remote.Rename(sv.ServersFile, name, req.Name); err != nil {
+			writeJSON(w, 400, map[string]string{"error": text.Clean(err.Error())})
+			return
+		}
+		name = strings.ToLower(strings.TrimSpace(req.Name))
+	}
+	if req.Default {
+		if err := remote.Use(sv.ServersFile, name); err != nil {
+			writeJSON(w, 404, map[string]string{"error": text.Clean(err.Error())})
+			return
+		}
+	}
+	writeJSON(w, 200, map[string]string{"name": name})
+}
+
+// listPeers is GET /v1/peers: the Tailscale peers running smithy that are not saved yet.
+func (sv *Server) listPeers(w http.ResponseWriter, r *http.Request) {
+	if !localOnly(w, r) {
+		return
+	}
+	out := []remote.Found{}
+	if sv.Peers == nil {
+		writeJSON(w, 200, map[string]any{"peers": out})
+		return
+	}
+	fs, err := sv.Peers(r.Context())
+	ss, _ := sv.servers()
+	for _, f := range fs {
+		if !slices.ContainsFunc(ss, func(s RemoteServer) bool { return s.URL == f.URL }) {
+			out = append(out, f)
+		}
+	}
+	res := map[string]any{"peers": out}
+	if err != nil {
+		res["error"] = text.Clean(err.Error())
+	}
+	writeJSON(w, 200, res)
+}
+
+// joinFor is the join string for code and its QR modules (one string per row, 1 dark), or ""
+// when nothing names a route another machine reaches this daemon on.
+func (sv *Server) joinFor(ctx context.Context, code string) (string, []string) {
+	if sv.Reach == nil {
+		return "", nil
+	}
+	inv := sv.Reach(ctx)
+	if len(inv.Routes) == 0 {
+		return "", nil
+	}
+	inv.Code = code
+	js := inv.String()
+	q, err := qr.Encode(js)
+	if err != nil {
+		return js, nil
+	}
+	rows := make([]string, q.Size())
+	for y := range rows {
+		b := make([]byte, q.Size())
+		for x := range b {
+			b[x] = '0'
+			if q.Dark(x, y) {
+				b[x] = '1'
+			}
+		}
+		rows[y] = string(b)
+	}
+	return js, rows
 }
 
 func probeAll(ctx context.Context, ss []RemoteServer) []serverRow {
@@ -103,12 +205,13 @@ func probeServer(ctx context.Context, s RemoteServer) serverRow {
 	var h struct {
 		Smithy  bool   `json:"smithy"`
 		Version string `json:"version"`
+		ID      string `json:"id"`
 	}
 	if err := get("/v1/hello", &h); err != nil || !h.Smithy {
 		row.Err = "offline"
 		return row
 	}
-	row.Online, row.Version = true, h.Version
+	row.Online, row.Version, row.ID = true, h.Version, h.ID
 	var setup struct {
 		Agents []struct {
 			Name  string `json:"name"`
@@ -181,19 +284,30 @@ func (sv *Server) proxyServer(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, map[string]string{"error": "no saved server " + r.PathValue("name")})
 		return
 	}
-	u, err := url.Parse(target.URL)
+	raw := target.URL
+	var via http.RoundTripper
+	if bridge.Is(raw) {
+		t, err := bridge.Parse(raw)
+		if err != nil {
+			writeJSON(w, 502, map[string]string{"error": "bad server url"})
+			return
+		}
+		raw, via = bridge.Base, bridge.HTTPClient(t, 0).Transport
+	}
+	u, err := url.Parse(raw)
 	if err != nil {
 		writeJSON(w, 502, map[string]string{"error": "bad server url"})
 		return
 	}
 	rp := &httputil.ReverseProxy{
+		Transport:     via,
 		FlushInterval: -1,
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme, pr.Out.URL.Host = u.Scheme, u.Host
 			pr.Out.URL.Path = strings.TrimRight(u.Path, "/") + rest
 			pr.Out.URL.RawPath = ""
 			pr.Out.Host = u.Host
-			for _, h := range []string{"Authorization", "Cookie", "Origin", "Referer", "X-Smithy-Who", "X-Smithy-Hook", LoginHeader, "Sec-Fetch-Site"} {
+			for _, h := range []string{"Authorization", "Cookie", "Origin", "Referer", "X-Smithy-Who", "X-Smithy-Scope", "X-Smithy-Hook", LoginHeader, "Sec-Fetch-Site"} {
 				pr.Out.Header.Del(h)
 			}
 			if target.Token != "" {

@@ -16,19 +16,20 @@ type Named struct{ Key, Label string }
 
 // Curated are the settings people change, in the order the TUI's /config lists them first.
 var Curated = []Named{
-	{"ui.theme", "Theme"}, {"chat.transcript", "Transcript"}, {"chat.sidebar", "Sidebar"}, {"ui.agent_tabs", "Show agent tabs"}, {"ui.reduce_motion", "Reduce motion"}, {"ui.splash", "Splash"},
+	{"ui.theme", "Theme"}, {"chat.transcript", "Transcript"}, {"chat.sidebar", "Sidebar"}, {"ui.agent_tabs", "Show agent tabs"}, {"ui.reduce_motion", "Reduce motion"}, {"ui.splash", "Splash"}, {"ui.home_art", "Home background"}, {"ui.home_art_vis", "Background visibility"}, {"ui.transparency", "Translucent window"}, {"ui.transparency_level", "Transparency"}, {"ui.voice", "Read-aloud voice"},
 	{"session.model", "New sessions start with model"}, {"btw.model", "Side questions (/btw) run on"}, {"roles.main", "Main model chain"}, {"roles.cheap", "Cheap model chain"}, {"roles.strong", "Strong model chain"}, {"roles.decisions", "Decisions model chain"}, {"roles.btw", "/btw model chain"},
 	{"agent.effort", "Effort"}, {"agent.code_mode", "Code mode"}, {"agent.timeout", "Turn timeout"}, {"kit.mcp", "smithy MCP server"},
 	{"tend.daemon", "Tend"}, {"tend.watch", "Tend watches"}, {"tend.label", "Tend label"},
-	{"serve", "Serve"}, {"auto.enabled", "Auto mode on"}, {"auto.agent", "Serve agent"}, {"auto.max_per_day", "Runs a day"}, {"auto.max_cost_per_day", "Spend a day"}, {"daemon.idle_exit", "Daemon idles out after"},
+	{"serve", "Serve"}, {"auto.enabled", "Auto mode on"}, {"auto.agent", "Serve agent"}, {"auto.max_per_day", "Runs a day"}, {"auto.max_cost_per_day", "Spend a day"}, {"daemon.mode", "Daemon lifecycle"}, {"daemon.linger", "Daemon lingers after the last window"},
 	{"notify.kinds", "Notify about"}, {"notify.style", "Message style"}, {"notify.telegram.chat", "Telegram chat"},
 }
 
 // labels name the other settings so they read without the config key.
 var labels = map[string]string{
+	"usage.interval": "Usage scripts run every (min)", "usage.timeout": "Usage script timeout (s)",
 	"tend.offered": "Tend offer answered", "tasks.location": "Task lists live in", "tasks.commit": "Commit specs and tasks", "tasks.ignore": "Keep uncommitted tasks out by",
-	"git.branch": "Branch name template", "git.worktree": "Worktree path template",
-	"ci.none": "No CI: a local test receipt counts as green", "warden.merge": "Merging green batch PRs", "warden.cleanup": "Cleanup after a batch", "warden.max": "Parallel workers at most",
+	"git.branch": "Branch name template", "git.worktree": "Worktree path template", "git.worktree_auto_remove": "Remove merged worktrees on their own",
+	"ci.none": "This repo has no CI", "warden.merge": "Merging green batch PRs", "warden.cleanup": "Cleanup after a batch", "warden.max": "Parallel workers at most",
 	"warden.mode": "Batch check speed", "warden.stuck_minutes": "Worker stuck after (min)", "warden.worker_model": "Worker model",
 	"route.domain": "Product nouns that are not risk", "stack.test": "Test command", "ask.timeout": "Wait for your answer (min)",
 	"watch.events": "Events that wake a waiting agent", "watch.every": "Poll GitHub every (s)", "watch.max": "Give up waiting after (min)",
@@ -44,17 +45,18 @@ var labels = map[string]string{
 	"auto.session_hours": "Orchestrator session ends after (h)", "auto.merge": "Auto batches merge",
 	"auto.sandbox": "Unattended workers' sandbox", "auto.sandbox_domains": "Sandbox may also reach",
 	"auto.sandbox_weaker_net": "Sandbox lets Go CLIs verify TLS",
-	"daemon.port":             "Daemon port on this machine", "daemon.socket": "Daemon Unix socket", "files.show_sensitive": "File explorer shows secret files", "daemon.listen": "Daemon Tailscale address",
-	"webhooks.github_forward": "Forward GitHub webhooks for", "webhooks.github_events": "GitHub webhook events", "daemon.allow": "Tailscale logins allowed",
+	"client.local_daemon":     "Start smithy on this machine when the app opens", "daemon.port": "Daemon port on this machine", "daemon.socket": "Daemon Unix socket", "daemon.idle_exit": "Daemon idle exit (deprecated)", "files.show_sensitive": "File explorer shows secret files", "daemon.listen": "Daemon Tailscale address",
+	"webhooks.github_forward": "Forward GitHub webhooks for", "webhooks.github_events": "GitHub webhook events", "daemon.allow": "Tailscale logins allowed", "daemon.origins": "Web origins allowed", "daemon.trusted_proxies": "Trusted reverse proxies", "remote.tailnet": "Embedded tailnet node", "remote.tailnet_name": "Tailnet device name", "remote.tailnet_tags": "Tailnet node tags", "remote.tailnet_ephemeral": "Ephemeral tailnet node", "remote.tailnet_control_url": "Tailnet control server",
 	"roles.main": "New sessions run on (role chain)", "roles.cheap": "Cheap workers run on (role chain)", "roles.strong": "Strong workers run on (role chain)",
 	"roles.decisions": "Decisions are settled by (role chain)", "roles.btw": "Side questions run on (role chain)",
 	"session.agent": "New sessions start with agent", "btw.model": "Side questions (/btw) run on", "session.model": "New sessions start with model",
 	"schedule.grace": "Missed runs still start within (min)", "session.goal_max_turns": "Goal stops after (turns)", "session.goal_max_cost": "Goal stops after spending ($)",
-	"session.auto_compact": "Automatically compact context", "session.auto_compact_percent": "Compact context at (%)",
+	"sessions.auto_archive": "Archive idle sessions after", "session.auto_compact": "Automatically compact context", "session.auto_compact_percent": "Compact context at (%)",
 	"kit.skills":              "Skills given to every agent",
 	"connect.telegram.notify": "Telegram alerts channel", "connect.telegram.chat": "Telegram chat channel",
 	"connect.telegram.kinds": "Telegram sends these kinds", "connect.telegram.users": "Telegram users who may answer",
 	"connect.slack.notify": "Slack alerts channel", "connect.slack.chat": "Slack chat channel", "connect.slack.channel": "Slack channel to post in",
+	"connect.push.kinds":  "Web Push sends these kinds",
 	"connect.slack.kinds": "Slack sends these kinds", "connect.slack.users": "Slack users who may answer",
 	"connect.discord.notify": "Discord alerts channel", "connect.discord.chat": "Discord chat channel", "connect.discord.channel": "Discord channel to post in",
 	"connect.discord.users": "Discord users who may answer", "connect.discord.kinds": "Discord sends these kinds",

@@ -8,7 +8,8 @@ permissions:
   attestations: write
 jobs:
   release:
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -30,6 +31,8 @@ jobs:
         run: |
           v="${GITHUB_REF_NAME#v}"
           [ "$v" = "$(cat shared/VERSION)" ] || { echo "tag $GITHUB_REF_NAME but shared/VERSION is $(cat shared/VERSION)"; exit 1; }
+      - name: No changelog fragments left
+        run: go run ./tools/changes check --released
       - name: Tests
         run: tests/run.sh
       - name: Build

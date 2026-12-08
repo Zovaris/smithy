@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/bridge"
 	"github.com/Zovaris/smithy/internal/config"
 	"github.com/Zovaris/smithy/internal/layout"
 )
@@ -26,10 +27,14 @@ import (
 const Local = "local"
 
 // Server is one saved daemon. Token is the device token pairing gave; empty behind tailscale serve.
+// Routes are every URL that reaches it, URL first; ID is what its hello answered when it joined,
+// so another daemon at the same address is noticed.
 type Server struct {
-	Name  string `json:"name"`
-	URL   string `json:"url"`
-	Token string `json:"token,omitempty"`
+	Name   string   `json:"name"`
+	URL    string   `json:"url"`
+	Token  string   `json:"token,omitempty"`
+	ID     string   `json:"id,omitempty"`
+	Routes []string `json:"routes,omitempty"`
 }
 
 // List is the servers file.
@@ -43,8 +48,16 @@ func File() string { return filepath.Join(layout.Home(), "servers.json") }
 
 var nameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,39}$`)
 
-// CleanURL checks an http(s) daemon URL and drops a trailing slash.
+// CleanURL checks an http(s) daemon URL and drops a trailing slash; ssh://[user@]host[:port]
+// comes back in its canonical form.
 func CleanURL(s string) (string, error) {
+	if bridge.Is(s) {
+		t, err := bridge.Parse(s)
+		if err != nil {
+			return "", err
+		}
+		return t.String(), nil
+	}
 	u, err := url.Parse(strings.TrimSpace(s))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
 		return "", fmt.Errorf("bad server url %q: http(s)://host[:port]", s)
@@ -157,8 +170,50 @@ func Use(path, name string) error {
 	})
 }
 
+// Rename gives a saved server a new name, keeping it the default when it was.
+func Rename(path, old, name string) error {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == Local || !nameRe.MatchString(name) {
+		return fmt.Errorf("bad server name %q: one lower-case word, not %q", name, Local)
+	}
+	return edit(path, func(l *List) error {
+		i := slices.IndexFunc(l.Servers, func(x Server) bool { return x.Name == old })
+		if i < 0 {
+			return fmt.Errorf("no saved server %q", old)
+		}
+		if name != old && slices.ContainsFunc(l.Servers, func(x Server) bool { return x.Name == name }) {
+			return fmt.Errorf("a server is already named %q", name)
+		}
+		l.Servers[i].Name = name
+		if l.Default == old {
+			l.Default = name
+		}
+		return nil
+	})
+}
+
 // Resolve picks the server: flag (--server), then env (SMITHY_SERVER), then the saved default,
 // then local. Each is a saved name, "local" or a URL. Local comes back as Server{Name: "local"}.
+// ResolveClient is Resolve for a client that may not start this machine's daemon (local false,
+// client.local_daemon off): with no pick it takes the default saved server, else the first one.
+// An explicit local stays local.
+func ResolveClient(path, flag, env string, local bool) (Server, error) {
+	if local || flag != "" || env != "" {
+		return Resolve(path, flag, env)
+	}
+	l, err := Load(path)
+	if err != nil {
+		return Server{}, err
+	}
+	if l.Default != "" && l.Default != Local {
+		return Resolve(path, l.Default, "")
+	}
+	if len(l.Servers) == 0 {
+		return Server{}, errors.New("client.local_daemon is off and no server is saved: run smithy join <string>, or smithy config set client.local_daemon on")
+	}
+	return l.Servers[0], nil
+}
+
 func Resolve(path, flag, env string) (Server, error) {
 	l, err := Load(path)
 	if err != nil {
@@ -198,6 +253,7 @@ func Resolve(path, flag, env string) (Server, error) {
 type Hello struct {
 	Smithy  bool   `json:"smithy"`
 	Version string `json:"version"`
+	ID      string `json:"id,omitempty"`
 }
 
 // Peer is an online Tailscale peer.
@@ -208,36 +264,21 @@ type Peer struct {
 	OS   string `json:"os,omitempty"`
 }
 
-// ParseTailscale reads `tailscale status --json`: the online peers, sorted by host.
+// ParseTailscale reads `tailscale status --json`: the online peers, sorted by host. A machine that
+// is logged out, stopped or waiting for approval is an error that says so, not "no peers".
 func ParseTailscale(b []byte) ([]Peer, error) {
-	var st struct {
-		Peer map[string]struct {
-			HostName     string
-			DNSName      string
-			TailscaleIPs []string
-			Online       bool
-			OS           string
-		}
+	st, err := ParseStatus(b)
+	if err != nil {
+		return nil, err
 	}
-	if err := json.Unmarshal(b, &st); err != nil {
-		return nil, fmt.Errorf("tailscale status: %w", err)
+	if p := st.Problem(); p != "" {
+		return nil, errors.New(p)
 	}
-	var out []Peer
-	for _, p := range st.Peer {
-		if !p.Online {
-			continue
-		}
-		ip := ""
-		for _, a := range p.TailscaleIPs {
-			if !strings.Contains(a, ":") {
-				ip = a
-				break
-			}
-		}
-		out = append(out, Peer{Host: p.HostName, DNS: strings.TrimSuffix(p.DNSName, "."), IP: ip, OS: p.OS})
-	}
-	slices.SortFunc(out, func(a, b Peer) int { return strings.Compare(a.Host, b.Host) })
-	return out, nil
+	return st.Peers, nil
+}
+
+func sortPeers(ps []Peer) {
+	slices.SortFunc(ps, func(a, b Peer) int { return strings.Compare(a.Host, b.Host) })
 }
 
 // Found is a peer that answered as a smithy daemon at URL.
@@ -357,17 +398,29 @@ func client(c *http.Client) *http.Client {
 	return http.DefaultClient
 }
 
+// via is the client and base URL for a daemon URL: an ssh:// one goes through `smithy bridge`.
+func via(hc *http.Client, base string) (*http.Client, string) {
+	if t, err := bridge.Parse(base); err == nil && bridge.Is(base) {
+		return bridge.HTTPClient(t, 0), bridge.Base
+	}
+	return client(hc), strings.TrimRight(base, "/")
+}
+
 func getJSON(ctx context.Context, hc *http.Client, base, path, token string, timeout time.Duration, v any) error {
+	if bridge.Is(base) {
+		timeout = max(timeout, 8*time.Second)
+	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	r, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(base, "/")+path, nil)
+	hc, base = via(hc, base)
+	r, err := http.NewRequestWithContext(ctx, "GET", base+path, nil)
 	if err != nil {
 		return err
 	}
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
 	}
-	res, err := client(hc).Do(r)
+	res, err := hc.Do(r)
 	if err != nil {
 		return err
 	}
@@ -376,6 +429,11 @@ func getJSON(ctx context.Context, hc *http.Client, base, path, token string, tim
 		return fmt.Errorf("%s: %s", path, res.Status)
 	}
 	return json.NewDecoder(http.MaxBytesReader(nil, res.Body, 4<<20)).Decode(v)
+}
+
+// HelloAt is GET base/v1/hello, refused when the answer is not a smithy daemon's.
+func HelloAt(ctx context.Context, base string, timeout time.Duration) (Hello, error) {
+	return hello(ctx, nil, base, timeout)
 }
 
 func hello(ctx context.Context, hc *http.Client, base string, timeout time.Duration) (Hello, error) {
@@ -407,23 +465,43 @@ type Status struct {
 	Err      string
 }
 
-// Probe asks s for its version, ready agents and sessions within timeout.
+// Probe asks s for its version, ready agents and sessions within timeout (default 2s). When s.URL
+// does not answer it tries s's other routes, and the status carries the one that did.
 func Probe(ctx context.Context, s Server, timeout time.Duration) Status {
+	if timeout == 0 {
+		timeout = 2 * time.Second
+	}
 	st := Status{Server: s}
-	h, err := hello(ctx, nil, s.URL, timeout)
-	if err != nil {
-		st.Err = err.Error()
+	var h Hello
+	var first error
+	for _, u := range append([]string{s.URL}, s.Routes...) {
+		got, err := hello(ctx, nil, u, timeout)
+		if err == nil {
+			h, st.Server.URL, first = got, u, nil
+			break
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	if first != nil {
+		st.Err = first.Error()
 		return st
 	}
 	st.Online, st.Version = true, h.Version
+	if s.ID != "" && h.ID != "" && h.ID != s.ID {
+		st.Err = "another daemon answers here (id " + h.ID + "); join it again with smithy join"
+		return st
+	}
+	base, tok := st.Server.URL, s.Token
 	var setup struct {
 		Agents []struct {
 			Name  string `json:"name"`
 			Ready bool   `json:"ready"`
 		} `json:"agents"`
 	}
-	if err := getJSON(ctx, nil, s.URL, "/v1/setup", s.Token, timeout, &setup); err != nil {
-		st.Err = err.Error()
+	if err := getJSON(ctx, nil, base, "/v1/setup", tok, timeout, &setup); err != nil {
+		st.Err = explain(err)
 		return st
 	}
 	for _, a := range setup.Agents {
@@ -434,12 +512,20 @@ func Probe(ctx context.Context, s Server, timeout time.Duration) Status {
 	var sl struct {
 		Sessions []SessionRow `json:"sessions"`
 	}
-	if err := getJSON(ctx, nil, s.URL, "/v1/sessions", s.Token, timeout, &sl); err != nil {
-		st.Err = err.Error()
+	if err := getJSON(ctx, nil, base, "/v1/sessions", tok, timeout, &sl); err != nil {
+		st.Err = explain(err)
 		return st
 	}
 	st.Sessions = sl.Sessions
 	return st
+}
+
+// explain turns a 401 into what to do about it.
+func explain(err error) string {
+	if strings.Contains(err.Error(), "401") {
+		return "not paired: run smithy remote on there, then smithy join here (or add your Tailscale login to its daemon.allow)"
+	}
+	return err.Error()
 }
 
 // ProbeAll probes every server at once, keeping their order.
@@ -468,12 +554,13 @@ func Pair(ctx context.Context, base, code, name string) (string, error) {
 	b, _ := json.Marshal(map[string]string{"code": NormalizeCode(code), "name": name})
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	r, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(base, "/")+"/v1/pair", bytes.NewReader(b))
+	hc, base := via(nil, base)
+	r, err := http.NewRequestWithContext(ctx, "POST", base+"/v1/pair", bytes.NewReader(b))
 	if err != nil {
 		return "", err
 	}
 	r.Header.Set("Content-Type", "application/json")
-	res, err := http.DefaultClient.Do(r)
+	res, err := hc.Do(r)
 	if err != nil {
 		return "", err
 	}

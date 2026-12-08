@@ -5,53 +5,208 @@
 .sph-settings .sph-input, .inline .sph-input, .inline .sph-password-field { min-width: 0; width: 220px; }
 .sph-settings .sph-input[type="number"] { width: 90px; }
 .sph-settings .msel { flex: 0 1 280px; }
-.out-block { margin: 0 12px 12px; }
 .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--t-line); }
 .inline > .sph-select { width: 160px; }
 .provider-row { flex-wrap: wrap; row-gap: 6px; }
 .provider-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
 .provider-row [role="status"] { order: 1; flex-basis: 100%; }
-.provider-fail { color: var(--sph-danger); }
+.provider-fail { color: var(--t-fail-text); }
 
-/* One section at a time: the side list on wide screens, a Select on narrow ones. */
-.set-page { max-width: 1120px; }
-.set-jump { display: none; }
-.set-page .set-filter { width: min(100%, 320px); }
-.set-tabs[data-orientation="vertical"] { align-items: flex-start; gap: 24px; }
-/* The side list stays put while sections change: sticky, scrolling on its own when taller than
-   the window (Doctor, last, stays reachable). Group headings are plain muted labels; the tabs under
-   them are the only things that react to the pointer. */
-.set-tabs .sph-tabs__list { position: sticky; top: 16px; gap: 0; width: 184px; max-height: calc(100dvh - 104px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.set-tabs .sph-tabs__group { padding: 12px 12px 4px; }
-.set-tabs .sph-tabs__group:first-child { padding-top: 0; }
-.set-tabs .sph-tabs__tab { font-size: 13px; color: var(--t-text-2); transition: background-color var(--sph-motion-fast) var(--sph-ease-standard), color var(--sph-motion-fast) var(--sph-ease-standard); }
-.set-tabs .sph-tabs__tab:hover { background: var(--t-raised); color: var(--t-text); }
-.set-tabs .sph-tabs__tab[aria-selected="true"] { background: var(--t-card); color: var(--t-text); }
-.set-tabs .sph-tabs__panel { flex: 1; min-width: 0; }
 .set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .set-body .sph-section-header { margin: 0; }
+.sph-settings__row > * { min-width: 0; max-width: 100%; }
+.sph-settings__text, .set-body .t3 { overflow-wrap: anywhere; }
 
-/* Harness table: the MCP column wraps. */
-.harness-table td:last-child { white-space: normal; overflow-wrap: anywhere; }
-.harness-table .mcp-err { color: var(--sph-danger); font-size: 12px; line-height: 1.45; }
+/* Agents, harnesses and keys: settings rows. The status word sits before the row's action; a
+   warning is its own line under the help; the add-a-key controls hold the right edge. */
+.set-rows .kv > .st { flex: none; color: var(--t-text-2); }
+.set-rows .kv > .st.idle::before { background: none; box-shadow: inset 0 0 0 1.5px var(--t-text-3); }
+.set-rows .kv .lbl b { display: flex; align-items: center; gap: 8px; }
+.set-rows .kv .lbl .mono { font-size: 12px; }
+.set-warn { font-size: 12px; line-height: 1.45; color: var(--t-wait-text); overflow-wrap: anywhere; }
+.set-empty { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--t-line); }
+.set-key-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.set-key-form > .sph-select { width: 160px; }
+.set-key-form .sph-input, .set-key-form .sph-password-field { width: 220px; }
+.set-rows > .model { padding: 12px 0; border-bottom: 1px solid var(--t-line); }
+.set-rows .provider-row { padding-left: 0; padding-right: 0; }
+#set-providers .inline { padding-left: 0; padding-right: 0; }
 
 /* Model roles: the chain as ordered chips, then the agent → model picker. */
 .role { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: 1px solid var(--t-line); }
 .role:first-child { border-top: 0; }
 .role-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.chip { display: inline-flex; align-items: center; gap: 2px; padding: 0 0 0 8px; height: var(--control-h); box-shadow: inset 0 0 0 1px var(--t-line-strong); background: var(--t-raised); font-size: 12px; }
-.chip.first { box-shadow: inset 0 0 0 1px var(--sph-accent); }
-.chip .n { margin-right: 4px; font-size: 11px; }
+.chip { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px 0 10px; height: var(--control-h); border: 1px solid var(--t-line); border-radius: var(--radius); background: var(--t-card); font-size: 12px; }
+.chip .sph-icon-button, .chip .sph-button { opacity: 0; transition: opacity .15s; }
+.chip:hover .sph-icon-button, .chip:focus-within .sph-icon-button, .chip:hover .sph-button, .chip:focus-within .sph-button { opacity: 1; }
+@media (hover: none) { .chip .sph-icon-button, .chip .sph-button { opacity: 1; } }
+.chip .n { margin-right: 4px; font-size: 11px; color: var(--t-text-3); }
 .role-pick { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; min-width: 0; }
 .role-pick > .sph-select { width: 180px; }
 .role-pick .msel { flex: 1 1 220px; max-width: 360px; }
 
 @media (max-width: 760px) {
-  .set-jump { display: block; }
-  .set-jump .sph-select { width: 100%; }
-  .set-tabs .sph-tabs__list { display: none; }
   .sph-settings__row { flex-wrap: wrap; }
   .sph-settings .c { justify-content: flex-start; width: 100%; }
+  .sph-settings .c .reset-slot { order: 1; }
   .sph-settings .sph-input, .inline .sph-input, .inline .sph-password-field, .inline > .sph-select, .role-pick > .sph-select { width: 100%; }
 }
+
+/* Servers and Devices: one row per server or device; the url line gives way first. */
+.srv-row { flex-wrap: wrap; row-gap: 6px; }
+.srv-page { display: flex; flex-direction: column; min-width: 0; }
+.srv-h4 { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--t-text-2); }
+.srv-h4:not(:first-child) { margin-top: 24px; }
+.srv-rows { border-top: 1px solid var(--t-line); border-bottom: 1px solid var(--t-line); }
+.srv-rows > .kv { min-height: 48px; padding: 8px 0; }
+.srv-rows > .kv:first-child { border-top: 0; }
+.srv-page .hint { padding: 8px 0 0; }
+.srv-add .inline { flex-wrap: nowrap; padding: 0; border-top: 0; }
+.srv-add .inline .sph-input { flex: 1 1 0; width: auto; }
+.srv-add .srv-hint { padding: 8px 0 0; }
+.srv-add .srv-peers { margin-top: 16px; padding: 0; }
+.srv-add .srv-peers > .t3 { padding: 8px 0 4px; }
+.srv-add .srv-peers > .kv { padding: 8px 0; }
+.srv-line { min-width: 60px; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srv-rename { display: flex; gap: 6px; align-items: center; }
+.inline .srv-join { width: min(100%, 380px); }
+.srv-hint { padding: 12px; }
+.srv-peers { display: flex; flex-direction: column; padding: 4px 0 8px; border-top: 1px solid var(--t-line); }
+.srv-peers > .t3 { padding: 8px 12px 0; }
+.srv-code { display: flex; gap: 16px; align-items: flex-start; padding: 0 12px 12px; flex-wrap: wrap; }
+.srv-qr { width: 168px; height: 168px; flex: none; border-radius: 4px; }
+.srv-code-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 260px; }
+.srv-big { font-size: 16px; letter-spacing: 0.08em; }
+/* One section at a time. Wide: Settings takes over the app sidebar (Back, filter, sections,
+   version) and every section is the one page column (--page-max), controls on its right edge
+   and help text capped at 70ch. Narrower: the filter
+   and a Select. */
+.set-page { padding-top: 8px; }
+.set-body .sph-settings__description, .kv .lbl .t3 { max-width: 70ch; }
+/* The sheet head names the section after "Settings" (a crumb), and says when changes save at once. */
+.main:has(> .scroll > .set-page) > .head h1 { flex: none; font-weight: 400; color: var(--t-text-2); }
+.set-crumb { display: flex; align-items: center; gap: 8px; min-width: 0; font: 400 18px/24px var(--sph-font-sans); color: var(--t-text-3); }
+.set-crumb b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--t-text); }
+.set-saved { flex: none; font-size: 12px; color: var(--t-text-2); white-space: nowrap; }
+@container bar (max-width: 520px) { .set-saved { display: none; } }
+/* Rows: a 12px label and a hairline open a group; each row is its name with one line of help
+   under it on the left and its control on the right edge, 56px at least, a hairline under it. */
+.set-h { display: flex; align-items: center; height: var(--control-h); margin: 18px 0 0; border-bottom: 1px solid var(--t-line); font-size: 12px; font-weight: 500; color: var(--t-text-2); }
+.set-h:first-child { margin-top: 0; }
+.set-body .kv:has(> .lbl), .set-body .sph-settings__row { gap: 8px 24px; min-height: 56px; padding: 8px 0; border-top: 0; border-bottom: 1px solid var(--t-line); }
+.kv .lbl { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
+.kv:has(> .lbl) { flex-wrap: wrap; }
+@media (max-width: 520px) { .kv .lbl { flex-basis: 100%; } }
+.kv .lbl b, .set-body .sph-settings__label { font-size: 13px; line-height: 1.45; font-weight: 500; }
+.kv .lbl .t3, .set-body .sph-settings__description, .set-body .sph-settings__description .desc { font-size: 12px; line-height: 1.45; color: var(--t-text-2); }
+.set-body .sph-settings__text { gap: 0; }
+.set-page .set-filter { width: min(100%, 320px); }
+.set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.set-body .sph-section-header { margin: 0; }
+.sph-settings__row > * { min-width: 0; max-width: 100%; }
+.sph-settings__text, .set-body .t3 { overflow-wrap: anywhere; }
+.set-side { gap: 8px; }
+.set-back { display: flex; flex: none; align-items: center; gap: 10px; height: var(--control-h); padding: 0 8px; border-radius: var(--radius); font-size: 13px; color: var(--t-text-2); text-decoration: none; }
+.set-back kbd { margin-left: auto; font: 11px var(--sph-font-mono); color: var(--t-text-2); }
+.set-find { position: relative; display: block; flex: none; }
+.set-find svg.i { position: absolute; left: 10px; top: 9px; color: var(--t-text-2); pointer-events: none; }
+.set-find .sph-input { padding-left: 32px; }
+.set-back svg.i { rotate: 180deg; }
+.set-back:hover { background: var(--t-hover); color: var(--t-text); }
+.set-side .set-side-filter { width: 100%; }
+.set-nav { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1px; margin: 0 -8px; padding: 0 8px; }
+/* Group labels are 28px, 12px and muted, never clickable; the sections under them are 32px rows in
+   13px ink, so a label never reads as an option. */
+.set-nav h5 { display: flex; align-items: flex-end; flex: none; height: 28px; margin: 12px 0 0; padding: 0 8px 6px; font-size: 12px; font-weight: 500; color: var(--t-text-2); pointer-events: none; }
+.set-nav h5:first-child { margin-top: 0; }
+.set-nav a { display: flex; align-items: center; gap: 10px; flex: none; height: var(--control-h); padding: 0 8px; border-radius: var(--radius); font-size: 13px; color: var(--t-text); text-decoration: none; }
+.set-nav a:hover { background: var(--t-hover); }
+.set-nav a svg.i { color: var(--t-text-2); }
+.set-nav a[aria-current="page"] { background: none; color: var(--t-text); font-weight: 500; }
+.set-ver { padding: 8px 8px 0; border-top: 1px solid var(--t-line); }
+@media (min-width: 760px) { .set-page .set-filter, .set-about, .set-jump { display: none; } }
+@media (max-width: 759px) { .set-jump .sph-select { width: 100%; } }
+@media (min-width: 760px) { .set-page > header { display: none; } }
+/* Setting rows: a dot marks a changed value; reset is an icon in a fixed slot right of the control,
+   shown on hover or focus so nothing shifts. Descriptions are muted and never cut. */
+.sph-settings__label .mod { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--sph-accent); vertical-align: middle; }
+.sph-settings__key { font-size: 11px; }
+.reset-slot { display: inline-flex; width: var(--control-h); flex: none; }
+.reset-slot .reset { opacity: 0; transition: opacity .15s; }
+.sph-settings__row:hover .reset, .sph-settings__row:focus-within .reset { opacity: 1; }
+@media (hover: none) { .reset-slot .reset { opacity: 1; } }
+.reset svg.i { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+/* Doctor: a log table, failures and warnings first (a fix opens under its row), passed checks folded. */
+.doc { display: flex; flex-direction: column; gap: 12px; }
+.doc-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; }
+.doc-ic { color: var(--t-text-3); }
+.doc-ic.ok { color: var(--t-ok-text); }
+.doc-ic.warn { color: var(--t-wait-text); }
+.doc-ic.fail { color: var(--t-fail-text); }
+.doc-ok summary { cursor: pointer; padding: 8px 0; font-size: 13px; color: var(--t-text-2); border-top: 1px solid var(--t-line); }
+/* Flat sections: no frame around a group of settings; rows keep their hairlines. Only the agent
+   list, an interactive list, keeps its surface. */
+.set-body .card:not(:has(> .row2)) { border: 0; background: none; border-radius: 0; }
+.set-body .card:not(:has(> .row2)) > :first-child { border-top: 0; }
+.set-body .card:not(:has(> .row2)) > .kv, .set-body .card:not(:has(> .row2)) > .role { padding-left: 0; padding-right: 0; }
+/* Themes: 32px chips, five to a row; each shows its page, text and accent colour, then its name,
+   and a check when it is the one in use. */
+#set-theme { flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 0 12px; } #set-theme .lbl { flex: none; }
+.themes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; align-self: stretch; flex: none; width: 100%; gap: 6px; }
+.theme { display: flex; align-items: center; gap: 8px; height: var(--control-h); min-width: 0; padding: 0 10px; border: 1px solid var(--t-line-strong); border-radius: var(--radius); background: var(--t-card); color: var(--t-text-2); font: inherit; text-transform: capitalize; cursor: pointer; }
+.theme:hover { border-color: var(--t-text-3); }
+.theme[aria-checked="true"] { border-color: var(--t-text); color: var(--t-text); }
+.theme i { display: flex; flex: none; }
+.theme i s { width: 7px; height: 14px; }
+.theme i s:first-child { border-radius: 2px 0 0 2px; } .theme i s:last-child { border-radius: 0 2px 2px 0; }
+.theme span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.theme svg.i { flex: none; width: 14px; height: 14px; }
+@media (max-width: 620px) { .themes { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); } }
+/* Home background: the list of what to draw, and how dense its dots are as a row of dots: 30
+   squares, filled in the accent up to the value, moved like any slider (pointer, arrows). */
+#set-homeart .sph-select { flex: 0 1 auto; min-width: 0; max-width: 280px; }
+:is(#set-homevis, #set-tint) .dotrange { flex: none; width: 148px; margin-right: 8px; }
+.dotrange .sph-slider__head { display: none; }
+.dotrange .sph-slider__input { --on: round(down, var(--sph-slider-progress, 0%), 3.3334%); --dots: repeating-linear-gradient(90deg, transparent 0 3px, var(--t-bg) 3px 5px), linear-gradient(90deg, var(--t-ember) var(--on), color-mix(in srgb, var(--t-text) 16%, transparent) var(--on)); height: var(--control-h); border-radius: var(--radius-sm); }
+/* Transparency starts at 40%, not 0: its lowest step still lights one dot, so the minimum reads as
+   a value, not as off. */
+#set-tint .dotrange .sph-slider__input { --on: max(5px, round(down, var(--sph-slider-progress, 0%), 3.3334%)); }
+.dotrange .sph-slider__input::-webkit-slider-runnable-track { height: 8px; border-radius: 0; background: var(--dots); }
+.dotrange .sph-slider__input::-moz-range-track { height: 8px; border-radius: 0; background: var(--dots); }
+.dotrange .sph-slider__input::-moz-range-progress { background: none; }
+.dotrange .sph-slider__input::-webkit-slider-thumb { width: 3px; height: 8px; margin-top: 0; border-radius: 0; background: none; box-shadow: none; transform: none; }
+.dotrange .sph-slider__input::-moz-range-thumb { width: 3px; height: 8px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.dotrange .sph-slider__input:focus-visible { outline: 2px solid var(--sph-focus); outline-offset: 2px; }
+.set-path { flex: 0 1 50%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: right; font-size: 12px; }
+.dotval { flex: none; width: 24px; text-align: right; font-size: 12px; color: var(--t-text-2); }
+.nowrap { white-space: nowrap; flex: none; }
+.test-out { margin: 0; padding: 0 0 8px; overflow-wrap: anywhere; }
+/* Devices, nothing paired yet: what pairing does and what each access means, then the Pair button. */
+.dev-empty { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 12px; max-width: 60ch; }
+.dev-empty p { margin: 0; font-size: 13px; line-height: 1.5; }
+.dev-empty .dev-lead { font-weight: 500; color: var(--t-text); }
+.dev-empty b { font-weight: 500; color: var(--t-text-2); }
+#set-devices .srv-pair .inline { padding-inline: 0; }
+#set-devices .srv-code, #set-devices .srv-hint { padding-inline: 0; }
+/* The settings side list in the bench: its own top room, and one neutral pill under the current
+   link (SlideNav) that slides between links; rows are not selectable. */
+.side.set-side { padding-block: 12px; }
+.slide { position: relative; }
+.slide > a { position: relative; z-index: 1; user-select: none; -webkit-user-select: none; }
+.glide { position: absolute; top: 0; left: 0; width: var(--gw, 0); height: var(--gh, 0); transform: translate(var(--gx, 0), var(--gy, 0)); border-radius: var(--radius); background: var(--t-sel); opacity: 0; pointer-events: none; }
+.slide[data-glide] > .glide { opacity: 1; }
+.slide[data-moved] > .glide { transition: transform .2s cubic-bezier(.23, 1, .32, 1), height .2s cubic-bezier(.23, 1, .32, 1), width .2s cubic-bezier(.23, 1, .32, 1); }
+@media (prefers-reduced-motion: reduce) { .slide[data-moved] > .glide { transition: none; } }
+.set-page > header h2 { display: none; }
+/* "Show advanced": one quiet button at the bottom of a page, its count beside it; the rarely
+   changed rows open under it with their labels. */
+.set-adv { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+.set-adv .sph-button { margin-inline-start: -10px; }
+.set-rows .kv > .st { min-width: 96px; }
+.agent-row > .sph-button, #set-keys .kv > .sph-button { min-width: 112px; }
+/* The read-aloud voice list: wide enough for most voice names, each option one line, long ones cut. */
+#set-voice .sph-select { min-width: 240px; max-width: 320px; }
+#set-voice .sph-select__trigger { width: 100%; }
+#set-voice .sph-select__value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sph-select__option > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

@@ -17,14 +17,14 @@ try {
   await page.goto(url, { waitUntil: "domcontentloaded" });
   // First run: no default agent yet, so the web opens Settings with the detected agents.
   const settings = page.getByRole("region", { name: "Settings" });
-  await settings.getByText("ready").first().waitFor({ timeout: 20000 });
+  await settings.locator(".st", { hasText: "ready" }).first().waitFor({ timeout: 20000 });
   await shot("web-firstrun-1440");
-  await settings.getByRole("button", { name: /Claude Code/ }).first().click();
+  await settings.locator(".agent-row", { hasText: "Claude Code" }).first().getByRole("button", { name: "Use", exact: true }).click();
   await settings.getByRole("button", { name: "Use for new sessions" }).click();
   await settings.getByText("default").first().waitFor({ timeout: 20000 });
 
   await page.goto(url.replace(/#.*/, "#/"), { waitUntil: "domcontentloaded" });
-  await page.locator(".ns-sum").waitFor({ timeout: 20000 });
+  await page.locator(".ns-compose textarea").waitFor({ timeout: 20000 });
   await shot("web-new-1440");
   // The folder picker: from the root, open each folder of the repo's path, then add it.
   await page.getByRole("button", { name: "Add project" }).click();

@@ -32,6 +32,7 @@ var Known = []Setting{
 	{"tasks.commit", "ask", "smelt plan", "commit specs and tasks (docs/specs) or keep them out of git (.docs/specs)"},
 	{"git.branch", "{type}/{key}-{slug}", "smelt warden", "branch name template: {type} feat/fix/docs/refactor/test/chore, {key} ticket or task id, {slug} from the title"},
 	{"git.worktree", "{parent}/worktrees/{repo}-{branch}", "smelt warden tend", "worktree path template ({branch} with / as -)"},
+	{"git.worktree_auto_remove", "false", "smithy daemon", "true: the daemon removes a project's worktree once its PR merged, when it is clean, unlocked and no session works in it (Settings > Storage, smithy storage)"},
 	{"tasks.ignore", "ask", "smelt plan", "with tasks.commit false: gitignore (commit a .gitignore line) or exclude (local .git/info/exclude)"},
 	{"warden.merge", "ask", "warden", "auto: warden merges green PRs (workers never do); manual: warden lists green PRs for the user; unset: warden asks per batch"},
 	{"warden.cleanup", "auto", "warden", "auto: end finished workers and remove worktrees and local branches without asking; ask: warden asks before ending them"},
@@ -70,18 +71,30 @@ var Known = []Setting{
 	{"auto.speed_prefix", "speed:", "smithy auto", "label prefix for the smelt speed (speed:fast, speed:normal, speed:full)"},
 	{"auto.max_per_day", "20", "smithy auto", "issues launched per local calendar day; the rest stay queued (an auto.hours window across midnight can launch up to 2x this overnight)"},
 	{"auto.max_cost_per_day", "", "smithy auto serve", "USD of reported agent cost per local day; at or over it serve starts nothing new until tomorrow (running workers finish); only reported cost counts (claude), unknown cost counts as 0; empty = no cap"},
+	{"usage.interval", "5", "smithy daemon", "minutes between two runs of a usage script (~/.smithy/usage/, docs/usage-scripts.md) while a client shows usage; 1 to 1440"},
+	{"usage.timeout", "20", "smithy daemon", "seconds a usage script may run before the daemon stops it; 1 to 120"},
 	{"auto.retry_stronger", "true", "smithy auto", "a launched issue reported blocked goes back to the queue once on the next model tier (cheap→mid→strong; unlabeled→strong) instead of being reported blocked; recorded as a retry_stronger event"},
 	{"auto.hours", "", "smithy auto", "launch window HH:MM-HH:MM in local time (22:00-07:00 wraps midnight); empty = always"},
 	{"auto.every", "60", "smithy auto", "seconds between polls of each source"},
 	{"schedule.grace", "60", "smithy daemon", "minutes (at least 1) a scheduled run missed while the daemon was down may still start late, once, when it starts; an older miss is kept in the task's history as skipped"},
+	{"client.local_daemon", "on", "smithy, desktop app", "on: bare smithy and the desktop app start this machine's daemon when none runs; off: they only connect, to the default saved server (else the first one); the installer's client role sets off"},
 	{"daemon.port", "7477", "smithy daemon", "loopback-only port (127.0.0.1) of the daemon's API; daemon.listen adds a second listener on a Tailscale address only"},
 	{"daemon.socket", "false", "smithy daemon", "true: the background daemon also listens on the Unix socket daemon.sock in the smithy home (mode 0600, same token as the port) and the local TUI uses it, falling back to the port; skipped on Windows"},
 	{"files.show_sensitive", "false", "smithy daemon", "true: the read-only file explorer (/files) shows the content and diff of sensitive files (.env*, *.pem, *.key, id_* ssh keys, credential files, and files the secret scanner flags); false lists them with a notice instead"},
-	{"daemon.idle_exit", "30m", "smithy daemon", "how long the background daemon bare smithy starts stays up with no clients (TUI, web, attach) and no running work before it exits on its own; a duration like 30m or 2h, 0 or off never"},
+	{"daemon.mode", "linger", "smithy daemon", "how long the background daemon bare smithy, chat and web start lives: attached exits about 10s after the last client (TUI, web, app) closes, linger stays daemon.linger after that, persistent runs until smithy stop; running work always holds the exit until it ends. Schedules, chat-connector replies and webhooks only run while the daemon runs (persistent or smithy daemon install); attached pays a cold start on each reopen"},
+	{"daemon.linger", "5m", "smithy daemon", "with daemon.mode linger: how long the daemon stays after the last client closes, or until running work ends, whichever is later; a duration like 30s, 5m or 2h (no 0: that is daemon.mode attached)"},
+	{"daemon.idle_exit", "", "smithy daemon", "deprecated, read for one release when daemon.mode and daemon.linger are unset: a duration is daemon.mode linger with that daemon.linger, 0 or off is daemon.mode persistent"},
 	{"daemon.listen", "", "smithy daemon", "this machine's Tailscale ip:port (e.g. 100.x.y.z:7478; any other address is refused, the listener is plain HTTP) the background daemon also listens on for other machines; every request there needs a paired device's token (smithy pair), never the daemon token or the Tailscale login header; empty: loopback only"},
 	{"webhooks.github_forward", "", "smithy daemon", "comma list of owner/repo the daemon receives GitHub webhooks for through `gh webhook forward` (needs `gh extension install cli/gh-webhook` and the github_webhook secret); while deliveries arrive, tend and link polling drop to every 30 and 10 minutes"},
 	{"webhooks.github_events", "pull_request,pull_request_review,check_suite,check_run,status,issues,issue_comment", "smithy daemon", "the GitHub events webhooks.github_forward asks for"},
-	{"daemon.allow", "", "smithy daemon", "comma list of Tailscale logins (Tailscale-User-Login via tailscale serve) allowed to use the daemon's API; empty: only the local token. Set, it trusts any local user on this machine (the header is not authenticated past tailscale serve), so smithy doctor warns"},
+	{"daemon.allow", "", "smithy daemon", "comma list of Tailscale logins (Tailscale-User-Login via tailscale serve) allowed to use the daemon's API; empty: only the local token and paired devices. The daemon checks each login with tailscale whois on the peer tailscale serve names, but a local user who knows an allowed peer's tailnet address can still pose as it, so smithy doctor warns; paired devices (smithy pair) are the safer way in"},
+	{"remote.tailnet", "off", "smithy remote on --tailnet", "on: the daemon runs its own embedded tailnet node (no system Tailscale needed; state and keys in ~/.smithy/tsnet) and serves HTTPS on it; peers are identified by WhoIs, so daemon.allow logins cannot be spoofed there; off: no node. smithy remote on --tailnet / off --tailnet set it"},
+	{"remote.tailnet_name", "", "smithy remote on --tailnet", "the embedded node's tailnet device name; empty: smithy-<this host>"},
+	{"remote.tailnet_tags", "", "smithy remote on --tailnet", "comma list of ACL tags (tag:server) the embedded node advertises; a tagged node has no user login, so daemon.allow is not offered"},
+	{"remote.tailnet_ephemeral", "false", "smithy remote on --tailnet", "true: the embedded node is removed from the tailnet soon after it goes offline"},
+	{"remote.tailnet_control_url", "", "smithy remote on --tailnet", "the coordination server for the embedded node, e.g. a Headscale URL (best effort); empty: Tailscale's"},
+	{"daemon.trusted_proxies", "", "smithy daemon", "comma list of IPs or CIDRs of reverse proxies in front of the daemon whose X-Forwarded-For or CF-Connecting-IP names the real client, for the pairing lockout and devices' last address; empty: every proxied client shares one lockout bucket (the global pairing cap still bounds guessing)"},
+	{"daemon.origins", "", "smithy daemon", "comma list of exact page origins (https://host[:port]; http only on localhost) a detached web client, such as the PWA hosted elsewhere, may call the API from: CORS for exactly those origins, no wildcard, no cookies, the client still needs a token or a daemon.allow login; empty: off, only the daemon's own page"},
 	{"auto.enabled", "false", "smithy auto on|off", "the switch for auto mode: the daemon polls auto.sources and launches only while true; read from the user settings only; a running daemon picks it up on its next tick"},
 	{"auto.paused", "false", "smithy auto", "true holds launches while auto is on (auto.enabled): smithy auto take and serve start nothing until it is false again; polling goes on"},
 	{"auto.agent", "", "smithy auto serve", "agent CLI for serve's orchestrator (claude, codex, opencode…, pool: any smithy pool account, or api:<provider>/<model>: smithy's own loop on your key, read from the user settings only); empty = the one smithy agent detects"},
@@ -102,6 +115,7 @@ var Known = []Setting{
 	{"connect.slack.notify", "", "smithy daemon", "Slack notifications channel id (C…), alerts only, a thread per session; empty = connect.slack.channel"},
 	{"connect.slack.chat", "", "smithy daemon", "Slack chat channel id (C…); a new message starts a session in its thread, replies continue it; empty = off"},
 	{"connect.slack.channel", "", "smithy daemon", "Slack channel id (C…) the daemon's Slack connector posts in, a thread per session (tokens: smithy auth set slack and slack_app); empty = off"},
+	{"connect.push.kinds", "", "smithy daemon", "comma list of kinds the daemon sends as Web Push to browsers that turned on Notify this device; empty = notify.kinds"},
 	{"connect.slack.kinds", "", "smithy daemon", "comma list of kinds the daemon's Slack connector sends; empty = notify.kinds"},
 	{"connect.slack.users", "", "smithy daemon", "comma list of Slack user ids whose buttons and thread replies count; empty = send only"},
 	{"connect.discord.notify", "", "smithy daemon", "Discord notifications channel id, alerts only, a thread per session; empty = connect.discord.channel"},
@@ -127,11 +141,17 @@ var Known = []Setting{
 	{"roles.btw", "", "smithy daemon", "model chain for /btw side questions; session = the session's own agent and model; empty = btw.model, else session"},
 	{"session.goal_max_turns", "10", "smithy daemon", "turns the daemon sends on its own toward a session's /goal before it stops and leaves it to you"},
 	{"session.goal_max_cost", "5", "smithy daemon", "USD of reported agent cost a /goal loop may spend before it stops (unknown cost counts as 0); 0 = no cost cap"},
+	{"sessions.auto_archive", "off", "smithy daemon", "off, or a number of days (10d, 15d, 30d, 45): the daemon archives a session idle longer than that, every 15 minutes; a running one or one waiting on a decision never is. Archived sessions stay searchable and restorable (Settings > Storage, smithy storage)"},
 	{"session.auto_compact", "false", "smithy daemon", "automatically summarize older conversation when context usage reaches session.auto_compact_percent; the full transcript stays available"},
 	{"session.auto_compact_percent", "90", "smithy daemon", "percentage of the model’s context window that starts automatic compaction; 1 to 99"},
 	{"kit.mcp", "true", "smithy agent", "false: driven CLIs don't get smithy's own MCP server (smithy mcp); /skills in the TUI and the web Setup screen toggle it"},
 	{"kit.skills", "", "smithy agent", "comma list of installed skills linked into every driven CLI that takes skills (claude, codex, opencode, pi); /skills toggles them"},
-	{"ui.theme", "steel", "smithy, smithy stats, web", "color theme the TUI and web share: steel (graphite, ember accent), frost, plum, moss, dune, dusk or rose, each a full palette; /theme and the web palette pick it"},
+	{"ui.theme", "steel", "smithy, smithy stats, web", "color theme the TUI and web share: steel (graphite, ember accent), frost, plum, moss, dune, dusk, rose, flexoki or tinta, each a full palette; /theme and the web palette pick it"},
+	{"ui.home_art", "random", "web (desktop app)", "Home background in the desktop app: random (a public-domain painting picked per launch, never the last one twice), 0 to 19 for one painting, or off"},
+	{"ui.home_art_vis", "60", "web (desktop app)", "how strongly the Home background shows, 0 to 100"},
+	{"ui.transparency", "auto", "web (desktop app)", "the desktop window's translucent sidebar over the system material: auto (on for macOS, off elsewhere), on or off; never on Linux or with the system's Reduce transparency"},
+	{"ui.transparency_level", "75", "web (desktop app)", "how solid the translucent window's tint over the desktop is, 40 to 95 (percent); lower lets more of the desktop through"},
+	{"ui.voice", "", "web", "the voice read aloud uses: a voice name the browser lists, or empty for the system's default voice"},
 	{"ui.agent_tabs", "false", "smithy", "true shows the open sessions as tabs under the chat header; false puts an agents chip in the header that opens the agents panel (tab, /agents)"},
 	{"ui.splash", "true", "smithy", "false skips the short dither-and-flame animation when smithy opens; it never plays without a terminal, color or motion, or under 80×24"},
 	{"ui.reduce_motion", "false", "smithy, smithy stats", "true draws every frame still: no sparks, shimmer or sliding bars (like SMITHY_REDUCE_MOTION)"},
@@ -426,17 +446,19 @@ func Snapshot() func(key string) (string, string, error) {
 }
 
 // UserOnly reports a key read from the user's settings only: it picks where a stored key goes
-// (provider.*, decide.url) or which env var is sent as one (*.key_env), so a checked-out repo
+// (provider.*, decide.url, usage.* for a usage script) or which env var is sent as one (*.key_env), so a checked-out repo
 // setting it could hand the user's key to another host.
 func UserOnly(key string) bool {
-	return strings.HasPrefix(key, "provider.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
+	return strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
 }
 
+// warnedRepo holds the repo file and key pairs already warned about, so each repo warns once.
 var warnedRepo sync.Map
 
 func warnRepoKey(key string) {
-	if _, done := warnedRepo.LoadOrStore(key, true); !done {
-		fmt.Fprintf(os.Stderr, "smithy: %s in %s ignored: it is read from your own settings only (smithy config set %s …)\n", key, RepoFile(), key)
+	file := RepoFile()
+	if _, done := warnedRepo.LoadOrStore(file+"\x00"+key, true); !done {
+		fmt.Fprintf(os.Stderr, "smithy: %s in %s ignored: it is read from your own settings only (smithy config set %s …)\n", key, file, key)
 	}
 }
 

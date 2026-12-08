@@ -1,6 +1,7 @@
 // The forge's numbers from the session events, the ones `smithy stats` shows: cost, tokens,
 // tok/s and runs per hour over the last 24 h.
-import type { Sess, Store } from "./store";
+import type { Item, Sess, Store } from "./store";
+import { sessionRate } from "./turnmeta";
 import { sessions } from "./store";
 
 export type Stats = {
@@ -12,6 +13,7 @@ export type Stats = {
   output: number;
   tps: number | null;
   hourly: number[];
+  failed: number[]; // of hourly, the runs that failed
   costBy: { id: string; label: string; value: number }[];
   tokensBy: { id: string; label: string; value: number }[];
   tpsSeries: number[];
@@ -19,8 +21,10 @@ export type Stats = {
 
 const HOUR = 3600_000;
 
-// rate is a finished session's output tokens per second of wall time, or null when unknown.
-export function rate(s: Sess): number | null {
+// rate is a session's output tokens per second: over its turns' streaming time (sessionRate, the
+// figure the session's status line shows) when its conversation is loaded, else over wall time.
+export function rate(s: Sess, items?: Item[]): number | null {
+  if (items?.length) return sessionRate(items, s.updated, s.status === "working")?.rate ?? null;
   const out = s.usage?.output_tokens ?? 0;
   const secs = (Date.parse(s.updated) - Date.parse(s.created)) / 1000;
   return out > 0 && secs >= 1 ? out / secs : null;
@@ -28,13 +32,16 @@ export function rate(s: Sess): number | null {
 
 export function stats(st: Store, now = Date.now()): Stats {
   const ss = sessions(st);
-  const hourly = Array<number>(24).fill(0);
+  const hourly = Array<number>(24).fill(0), failed = Array<number>(24).fill(0);
   for (const s of ss) {
     const age = now - Date.parse(s.created);
-    if (age >= 0 && age < 24 * HOUR) hourly[23 - Math.floor(age / HOUR)]++;
+    if (age < 0 || age >= 24 * HOUR) continue;
+    const h = 23 - Math.floor(age / HOUR);
+    hourly[h]++;
+    if (s.status === "failed") failed[h]++;
   }
   const costs = ss.filter((s) => s.usage?.cost_usd != null);
-  const rates = ss.map(rate).filter((r): r is number => r != null);
+  const rates = ss.map((s) => rate(s, st.convo[s.id])).filter((r): r is number => r != null);
   const top = (f: (s: Sess) => number) =>
     ss.map((s) => ({ id: s.id, label: s.title, value: f(s) })).filter((x) => x.value > 0).sort((a, b) => b.value - a.value).slice(0, 6);
   return {
@@ -46,9 +53,10 @@ export function stats(st: Store, now = Date.now()): Stats {
     output: ss.reduce((n, s) => n + (s.usage?.output_tokens ?? 0), 0),
     tps: rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : null,
     hourly,
+    failed,
     costBy: top((s) => s.usage?.cost_usd ?? 0),
     tokensBy: top((s) => (s.usage?.input_tokens ?? 0) + (s.usage?.output_tokens ?? 0)),
-    tpsSeries: [...ss].reverse().map(rate).filter((r): r is number => r != null).slice(-24),
+    tpsSeries: [...ss].reverse().map((s) => rate(s, st.convo[s.id])).filter((r): r is number => r != null).slice(-24),
   };
 }
 

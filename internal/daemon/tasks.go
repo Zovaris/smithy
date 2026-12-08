@@ -3,6 +3,7 @@ package daemon
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -65,6 +66,9 @@ func taskLists(dir, prefix string) []TaskList {
 		l := TaskList{Dir: d, Name: prefix + filepath.Base(d), Tasks: []TaskCard{}}
 		for _, t := range tasks.Load(d) {
 			l.Tasks = append(l.Tasks, card(t))
+			if fi, err := os.Stat(t.File); err == nil && fi.ModTime().After(l.Updated) {
+				l.Updated = fi.ModTime()
+			}
 		}
 		out = append(out, l)
 	}

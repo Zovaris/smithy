@@ -13,8 +13,9 @@ smithy stop            # stop the background daemon
 smithy chat --session <id>   # open one session directly
 ```
 
-The daemon outlives the chat. It exits after `daemon.idle_exit` (default 30m) with no clients
-and no running work, or on `smithy stop`. `smithy chat --standalone` runs a private daemon that
+The daemon outlives the chat as `daemon.mode` says: `linger` (default) exits 5m (`daemon.linger`)
+after the last client closes, `attached` about 10s after, `persistent` only on `smithy stop`; running
+work always holds the exit until it ends. `smithy chat --standalone` runs a private daemon that
 stops with the chat. Where the terminal supports it (OSC 7577), a restarted terminal reopens the
 chat on the same server and session.
 
@@ -66,11 +67,16 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/model [name]` | the model of the open session, else new sessions |
 | `/effort [off\|low\|medium…]` | reasoning effort: the open session's, else the next session's (`agent.effort`) |
 | `/btw <question>` | a side conversation about the open session, answered from its recent messages and changes while the turn goes on; the pane's own input asks follow-ups that keep the side thread (TUI: ctrl+\ or alt+2 focuses it, since macOS terminals send no alt without "Option as Meta"; ctrl+] or alt+1 focuses the left pane, in a split too; enter asks, up/down pick a pair, `a` adds it, esc goes back, ctrl+x closes). Nothing reaches the session unless you add a pair. `btw.model` picks the model: `session` (default) or `<harness>:<model>`, e.g. `claude:haiku` |
+| `/handoff [to <agent>] [path]` (TUI and web only) | a subagent (on the `btw` chain, no tools) summarizes the open session into a Markdown file a fresh agent can continue from: goal, state, decisions, files touched, open tasks, next steps and how to verify, with the folder, branch and git status. It goes to `.smithy/handoffs/<date>-<slug>.md` in the session's folder (that folder gets a `.gitignore` of `*`, so handoffs stay local unless you add one by hand), or to a path inside it, and the reply names the file. `to <harness>[:<model>]` (or `api:<provider>/<model>`) then starts a session there in the same folder with the file as its first message and opens it |
+| `/import [agent]` | pick a session Claude Code, Codex or OpenCode left on this machine (grouped by harness, with title, folder and age) and continue it in smithy: a session starts in its folder on `agent` (else the usual one; Tab in the TUI cycles it) with a short quoted summary as its first message, and opens. The same as `smithy migrate from` (`smithy migrate` lists and imports from the shell) |
+| `/cut` | continue in a new session from the compact summary (made first if there is none) and the messages after it; the old session keeps its history and links to the new one. TUI and web only |
+| `/fork [pick]` | a new session with the open one's conversation up to its last message, or the message you pick; the original stays as it was. TUI and web only |
+| `/storage` | what smithy keeps on disk: delete old archived sessions, vacuum, clear logs and caches, remove worktrees (see [Storage](settings.md#storage)) |
 | `/goal [text\|clear]` | pin a goal on the open session; the daemon continues it until the agent ends a reply with `GOAL MET: <evidence>` or `GOAL BLOCKED: <question>`, or a cap (`session.goal_max_turns`, `session.goal_max_cost`) stops it |
 | `/config [filter]`, `/settings` | every setting in one modal, filtered as you type; in the web, `/settings` opens the Settings page |
 | `/skills` | skills and MCP injected into every session |
 | `/name` or `$name` | run an installed skill on the rest of the line |
-| `/theme [steel\|frost\|plum\|moss\|dune\|dusk\|rose]` | color theme, shared with the web (`ui.theme`) |
+| `/theme [steel\|frost\|plum\|moss\|dune\|dusk\|rose\|flexoki\|tinta]` | color theme, shared with the web (`ui.theme`) |
 | `/mode [minimal\|expandable\|verbose]` | how much of each turn the transcript shows |
 | `/stop` | stop the open session's turn |
 | `/refine <rough prompt>` | the refine skill: a few questions, then a structured prompt to copy or start a session with |
@@ -83,7 +89,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/serve [on\|off]` | serve mode; off launches nothing new |
 | `/tend` | the PRs the daemon tends and their state |
 | `/doctor` | `smithy doctor` on the daemon's machine, in a modal: problems with their fix first, then things worth a look, then what is fine |
-| `/usage` | tokens in, out and cached, and cost: this session, today, 7 days, all time, per agent and model |
+| `/usage` | tokens in, out and cached, and cost: this session, today, 7 days, all time, per agent and model. Plan limits (the 5 hour and weekly windows from `GET /v1/usage/limits`) show in the web only |
 | `/channels [test]` | chat connectors' notifications and chat channels; `test` sends to each |
 | `/memory` | what agents remember about you and this project: search (`/`), edit (`e`), forget (`x`), and approve (`a`) or reject (`r`) the user memories agents propose ([autonomous.md](autonomous.md#memory)) |
 | `/stats` | the forge at a glance: Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System, History (`smithy stats` opens it) |
@@ -135,10 +141,11 @@ shows no marks and `/pr` and `/commits` say the folder is not a git repository.
 
 | Setting | Default | Effect |
 |---|---|---|
-| `ui.theme` | `steel` | `steel`, `frost`, `plum`, `moss`, `dune`, `dusk` or `rose`, for TUI and web |
+| `ui.theme` | `steel` | `steel`, `frost`, `plum`, `moss`, `dune`, `dusk`, `rose`, `flexoki` or `tinta`, for TUI and web |
 | `ui.reduce_motion` | `false` | `true` stills the animations |
 | `ui.splash` | `true` | `false` skips the opening animation |
-| `daemon.idle_exit` | `30m` | how long an idle daemon waits before it exits |
+| `daemon.mode` | `linger` | attached (exits with the last window), linger or persistent (until smithy stop) |
+| `daemon.linger` | `5m` | with linger: how long the daemon stays after the last window closes |
 
 Set them with `/set` or `smithy config set`. Every setting: [settings.md](settings.md).
 

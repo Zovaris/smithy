@@ -1,7 +1,19 @@
 .ctx { display: grid; gap: 6px; font-size: 13px; }
 .ctx .top2 { display: flex; gap: 8px; align-items: baseline; }
 .rail .sm { font-size: 12px; }
-.rail .fail { color: var(--t-fail); }
+.rail .fail { color: var(--t-fail-text); }
 .rail .add { color: color-mix(in srgb, var(--t-ok) 50%, var(--t-text-3)); }
 .rail .del { color: color-mix(in srgb, var(--t-fail) 50%, var(--t-text-3)); }
 .rail .here { background: var(--t-raised); box-shadow: inset 3px 0 var(--t-ember); }
+/* The context panel sits on the bench like the sidebar: no fill of its own, the glass shows through. */
+.app > .rail:not(.sheet) { background: none; gap: 20px; }
+/* Sections, not cards: content on the panel, a hairline between rows. */
+.rail .card { border: 0; background: none; border-radius: 0; }
+.rail .card.pad { padding: 0; }
+/* One indent: headings, hints and rows start on the panel's 16px inset; a row's highlight is
+   an inset 6px-radius fill reaching 8px past its text. Counts in headings use the UI font. */
+.rail .card > .row2 { padding: 8px; margin: 0 -8px; }
+.rail .card > .row2 + .row2 { border-top: 0; }
+.rail .sub, .rail .hint { padding-left: 0; padding-right: 0; }
+.rail .sph-section-header__meta { font-family: inherit; }
+.rail .sph-section-header { margin-bottom: 6px; }

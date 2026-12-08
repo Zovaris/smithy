@@ -1,37 +1,50 @@
-// The Settings sections the TUI reaches with /set, /keys, /serve, /doctor, /prompt, /theme and /connect:
-// every config key with a typed control, stored API keys, serve, doctor, the color theme and the
-// saved servers this daemon reaches. Setup shows one section at a time.
+// The Settings sections the TUI reaches with /set, /keys, /serve, /doctor, /prompt and /theme
+// (/connect and /servers are ./servers): every config key with a typed control, stored API keys, serve, doctor and the
+// color theme. Setup shows one section at a time.
 import { Button } from "@zovaris/sephiro/button";
-import { CodeBlock } from "@zovaris/sephiro/code-block";
+import { IconButton } from "@zovaris/sephiro/icon-button";
+import "@zovaris/sephiro/css/icon-button.css";
 import { Combobox } from "@zovaris/sephiro/combobox";
 import { Input } from "@zovaris/sephiro/input";
 import { PasswordField } from "@zovaris/sephiro/password-field";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import { Select } from "@zovaris/sephiro/select";
+import { Slider } from "@zovaris/sephiro/slider";
 import { SettingsList } from "@zovaris/sephiro/settings-list";
 import { Toggle } from "@zovaris/sephiro/toggle";
 import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/code-block.css";
 import "@zovaris/sephiro/css/combobox.css";
 import "@zovaris/sephiro/css/input.css";
 import "@zovaris/sephiro/css/password-field.css";
 import "@zovaris/sephiro/css/segmented-control.css";
 import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/settings-list.css";
+import "@zovaris/sephiro/css/slider.css";
 import "@zovaris/sephiro/css/toggle.css";
+import "../components/switch.css";
 import "./settings.css";
-import { useEffect, useState } from "preact/hooks";
-import { addServer, connectTest, removeKey, removeServer, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
-import { api, currentServer, pickServer } from "../lib/auth";
-import type { SettingRow } from "../lib/parity";
-import { controlFor, titleOf, vocabOf } from "../lib/settingsnav";
+import { ART_TITLES, type HomeArt, homeArtFrom, homeArtOf, homeArtValue, isDesktop, keepVis } from "../lib/homeart";
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { type PushState, pushState, turnOff, turnOn } from "../lib/push";
+import { connectTest, removeKey, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
+import { api } from "../lib/auth";
+import { onOff, type SettingRow } from "../lib/parity";
+import { type DoctorRow, doctorRows } from "../lib/doctor";
+import { fails, notify } from "../lib/notify";
+import { desktopNotify } from "../lib/servers";
+import { applyLevel, desktopGlass, levelOf, showGlass, type GlassState } from "../lib/glass";
+import { keepVoice, voices } from "../lib/voice";
+import { advancedShown, appearanceParts, controlFor, partsOf, plainHelp, showAdvanced, slug, testLine, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
 import { ModelSelect } from "../features/chat/modelselect";
-import { statusLine, useServers } from "../components/servers";
-import { saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
-import { St } from "../components/ui";
-import { setPref, sidebarMode, usePref } from "../lib/prefs";
+import { LogTable, type LogRow } from "../components/logtable";
+import { Loading } from "../components/loading";
+import { applyAccent, current, saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
+import { swatches } from "../lib/palettes";
+import { G } from "../components/glyphs";
+import { type Choice, choice, setChoice } from "../lib/mode";
 
 export const err = (e: unknown) => String((e as Error).message ?? e);
 
@@ -52,7 +65,8 @@ function agentOptions(r: SettingRow, agents: Ready[]) {
 
 export type Ctx = { agents: Ready[]; rows: SettingRow[]; onSaved: (msg: string) => void };
 
-// Control is the typed editor of one config key, with Reset once the user has set it.
+// Control is the typed editor of one config key, at the row's right edge; once the user has set it,
+// Reset stands in a fixed slot to its left, so the controls of a page keep one edge.
 function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
   const [v, setV] = useState(r.value);
   useEffect(() => setV(r.value), [r.value]);
@@ -61,11 +75,11 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
   // save writes x; a pick shows it at once (was is what it showed before) and goes back to was,
   // with the error, when the daemon refuses it or cannot be reached.
   const save = (x: string, was?: string) =>
-    (x === "" && r.src === "user" ? unsetSetting(r.key) : setSetting(r.key, x)).then(() => onSaved("Saved " + titleOf(r)), (e) => {
+    (x === "" && r.src === "user" ? unsetSetting(r.key) : setSetting(r.key, x)).then(() => onSaved(""), (e) => {
       if (was !== undefined) setV(was);
       onSaved("error: " + err(e) + (was !== undefined ? "; " + titleOf(r) + " is back to " + (was || "its default") : ""));
     });
-  const reset = () => unsetSetting(r.key).then(() => onSaved(titleOf(r) + " is back to its default"), (e) => onSaved("error: " + err(e)));
+  const reset = () => unsetSetting(r.key).then(() => onSaved(""), (e) => onSaved("error: " + err(e)));
   const id = rowId(r);
   const pick = (x: string) => {
     const was = v;
@@ -77,7 +91,7 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
     return ctx.agents.find((x) => x.name === a);
   };
   let el;
-  if (c === "toggle") el = <Toggle id={id} label={titleOf(r)} checked={(v || r.default) === "true"} onCheckedChange={(on) => pick(String(on))} />;
+  if (c === "toggle") el = <Toggle id={id} label={titleOf(r)} checked={["true", "on"].includes(v || r.default)} onCheckedChange={(on) => pick(onOff(r) ? (on ? "on" : "off") : String(on))} />;
   else if (c === "select") el = <Select id={id} ariaLabel={titleOf(r)} value={v || (r.options?.includes(r.default) ? r.default : "")} options={options(r)} onValueChange={pick} size="sm" />;
   else if (c === "agent") el = <Select id={id} ariaLabel={titleOf(r)} value={v} options={agentOptions(r, ctx.agents)} onValueChange={pick} size="sm" />;
   else if (c === "multi") {
@@ -95,13 +109,29 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
     );
   return (
     <div class="c">
+      <span class="reset-slot">
+        {r.src === "user" && <IconButton variant="ghost" size="sm" className="reset" label={`Reset to default (${r.default || "unset"})`} title={`Reset to default (${r.default || "unset"})`} onClick={reset}
+          icon={<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>} />}
+      </span>
       {el}
-      {r.src === "user" && <Button variant="quiet" size="sm" title="Back to the default (/unset)" onClick={reset}>Reset</Button>}
     </div>
   );
 }
 
-// ConfigRows is one group of config keys.
+// help is a row's description. A toggle's config text says what "true" does ("true shows ..."); its
+// row says what the on state does, in one sentence, and the toggle itself shows the default.
+export function help(meaning: string, toggle: boolean): string {
+  if (!toggle) return sentence(meaning);
+  const off = /^false(?: skips |: driven CLIs don't get )(.+?)\s*(?:\(|;|$)/.exec(meaning);
+  if (off) return (meaning.startsWith("false:") ? "Gives driven CLIs " : "Plays ") + off[1] + ".";
+  const on = /^true\s+(.+?)\s*(?:;|$)/.exec(meaning);
+  return on ? on[1][0].toUpperCase() + on[1].slice(1).replace(/\s*\([^)]*\)\s*$/, "") + "." : sentence(meaning);
+}
+
+// sentence writes the daemon's text (lower case, no full stop) as a sentence.
+const sentence = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) + (/[.!?:…)]$/.test(t) ? "" : ".") : t);
+
+// ConfigRows is one group of config keys. Keys show on a filtered list only: a name to search for, not clutter.
 export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; ctx: Ctx }) {
   if (!rows.length) return null;
   return (
@@ -111,9 +141,10 @@ export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
         id,
         items: rows.map((r) => ({
           id: r.key,
-          label: <label for={rowId(r)}>{titleOf(r)}{r.src !== "default" && r.src !== "unset" && <span class="t3"> · {r.src}</span>}</label>,
-          configKey: r.key,
-          description: r.meaning + (r.default ? ` (default ${r.default})` : ""),
+          label: <label for={rowId(r)}>{titleOf(r)}{r.src === "user" && <span class="mod" title="Modified from its default" aria-label="modified" />}
+            {r.src !== "default" && r.src !== "unset" && r.src !== "user" && <span class="t3"> · {r.src}</span>}</label>,
+          configKey: id === "filter" ? r.key : undefined,
+          description: <span class="desc" title={r.meaning + (r.default ? " (default: " + r.default + ")" : "")}>{plainHelp(r.key) ?? help(r.meaning, controlFor(r) === "toggle")}</span>,
           control: <Control key={r.key} r={r} ctx={ctx} />,
         })),
       }]}
@@ -121,8 +152,40 @@ export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
   );
 }
 
+// PartedRows is a page's config keys under its labels (settingsnav's partsOf), the rarely changed
+// ones behind one "Show advanced" at the bottom; a page without parts is one list.
+// after puts a panel's own rows under a part's keys (the guard's suggested hosts under Guard).
+export function PartedRows({ id, rows, ctx, after = {} }: { id: string; rows: SettingRow[]; ctx: Ctx; after?: Record<string, ComponentChildren> }) {
+  const [adv, setAdv] = useState(advancedShown);
+  const parts = partsOf(id, rows);
+  if (!parts) return <ConfigRows id={id} rows={rows} ctx={ctx} />;
+  const more = parts.filter((p) => p.more.length);
+  const n = more.reduce((a, p) => a + p.more.length, 0);
+  const flip = () => (showAdvanced(!adv), setAdv(!adv));
+  const part = (label: string, rs: SettingRow[], tag: string) => (
+    <>
+      <h4 class="set-h">{label}</h4>
+      <ConfigRows id={id + "-" + tag + slug(label)} rows={rs} ctx={ctx} />
+    </>
+  );
+  return (
+    <div class="set-rows" id={"set-" + id}>
+      {parts.filter((p) => p.rows.length).map((p) => <>{part(p.label, p.rows, "")}{after[p.label]}</>)}
+      {!!n && (
+        <div class="set-adv">
+          <Button variant="quiet" size="sm" aria-expanded={adv} aria-controls={"set-" + id + "-adv"} onClick={flip}>{adv ? "Hide advanced" : "Show advanced"}</Button>
+          <span class="t3 small">{n} rarely changed {n === 1 ? "setting" : "settings"}</span>
+        </div>
+      )}
+      {adv && <div id={"set-" + id + "-adv"}>{more.map((p) => part(p.label, p.more, "adv-"))}</div>}
+    </div>
+  );
+}
+
 const KEY_SERVICES = ["anthropic", "openai", "openrouter", "deepseek", "gemini", "linear", "telegram", "slack", "discord"];
 
+// Keys are rows like every settings page: a stored key with Remove at the right edge, a service
+// with no key yet with Set key (it picks the service in the add row), then the add row itself.
 export function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => void }) {
   const [svc, setSvc] = useState("anthropic");
   const [other, setOther] = useState("");
@@ -139,112 +202,278 @@ export function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => vo
       onSaved("error: " + err(x));
     }
   };
+  const unset = KEY_SERVICES.filter((x) => !st.keys.some((k) => k.service === x));
+  const choose = (x: string) => (setSvc(x), document.querySelector<HTMLInputElement>("#set-key-add input[type=password]")?.focus());
   return (
-    <div class="card" id="set-keys">
+    <div class="set-rows" id="set-keys">
+      <h4 class="set-h">Stored keys</h4>
       {st.keys.map((k) => (
         <div class="kv">
-          <span class="mono" style="font-weight:500">{k.service}</span>
-          <span class="mono t3">{k.masked}</span>
-          <span class="sp" />
-          <Button variant="danger" size="sm" onClick={() => removeKey(k.service).then(() => onSaved("removed the " + k.service + " key"), (e) => onSaved("error: " + err(e)))}>Remove</Button>
+          <span class="lbl"><b class="mono">{k.service}</b><span class="t3 mono">{k.masked}</span></span>
+          <Button size="sm" onClick={() => removeKey(k.service).then(() => onSaved("removed the " + k.service + " key"), (e) => onSaved("error: " + err(e)))}>Remove</Button>
         </div>
       ))}
-      {!st.keys.length && <p class="hint">No API keys stored.</p>}
-      <form class="inline" onSubmit={add}>
-        <Select size="sm" ariaLabel="Service" value={svc} onValueChange={setSvc} options={[...KEY_SERVICES.map((x) => ({ value: x, label: x })), { value: "other", label: "Other…" }]} />
-        {svc === "other" && <Input size="sm" aria-label="Service name" placeholder="service name" value={other} onInput={(e) => setOther(e.currentTarget.value)} spellcheck={false} />}
-        <PasswordField size="sm" aria-label="Key" placeholder="key" value={key} onInput={(e) => setK(e.currentTarget.value)} autoComplete="off" />
-        <Button size="sm" type="submit" disabled={!name || !key}>Store</Button>
+      {!st.keys.length && <p class="hint set-empty">No API keys stored.</p>}
+      <h4 class="set-h">Add a key</h4>
+      <form class="kv" id="set-key-add" onSubmit={add}>
+        <span class="lbl"><b>New key</b><span class="t3">Kept on the daemon's machine and never shown in full again.</span></span>
+        <span class="set-key-form">
+          <Select size="sm" ariaLabel="Service" value={svc} onValueChange={setSvc} options={[...KEY_SERVICES.map((x) => ({ value: x, label: x })), { value: "other", label: "Other…" }]} />
+          {svc === "other" && <Input size="sm" aria-label="Service name" placeholder="service name" value={other} onInput={(e) => setOther(e.currentTarget.value)} spellcheck={false} />}
+          <PasswordField size="sm" aria-label="Key" placeholder="key" value={key} onInput={(e) => setK(e.currentTarget.value)} autoComplete="off" />
+          <Button size="sm" type="submit" disabled={!name || !key}>Store</Button>
+        </span>
       </form>
-    </div>
-  );
-}
-
-export function Servers({ onSaved }: { onSaved: (m: string) => void }) {
-  const [tick, setTick] = useState(0);
-  const rows = useServers(tick);
-  const [f, setF] = useState({ name: "", url: "", code: "" });
-  const [busy, setBusy] = useState(false);
-  const cur = currentServer();
-  const add = async (e: Event) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      await addServer(f.name.trim(), f.url.trim(), f.code.trim());
-      onSaved("paired with " + f.name.trim());
-      setF({ name: "", url: "", code: "" });
-      setTick(tick + 1);
-    } catch (x) {
-      onSaved("error: " + err(x));
-    }
-    setBusy(false);
-  };
-  return (
-    <div class="card" id="set-servers">
-      <div class="kv">
-        <St s={cur ? "idle" : "ready"} word={cur ? "" : "on"} />
-        <span style="font-weight:500">This machine</span>
-        <span class="sp" />
-        {cur ? <Button size="sm" onClick={() => pickServer("")}>Switch</Button> : <span class="t3">this tab</span>}
-      </div>
-      {rows.map((r) => (
+      {unset.map((x) => (
         <div class="kv">
-          <St s={r.online ? "ready" : "missing"} word={r.name === cur ? "on" : r.online ? "online" : "offline"} />
-          <span style="font-weight:500">{r.name}</span>
-          <span class="mono t3" title={r.url}>{statusLine(r)}</span>
-          <span class="sp" />
-          {r.name !== cur && <Button size="sm" disabled={!r.online} onClick={() => pickServer(r.name)}>Switch</Button>}
-          {!cur && <Button variant="danger" size="sm" onClick={() => removeServer(r.name).then(() => (onSaved("removed " + r.name), setTick(tick + 1)), (e) => onSaved("error: " + err(e)))}>Remove</Button>}
+          <span class="lbl"><b class="mono">{x}</b><span class="t3">No key stored.</span></span>
+          <Button size="sm" onClick={() => choose(x)}>Set key</Button>
         </div>
       ))}
-      {!cur && (
-        <form class="inline" onSubmit={add}>
-          <Input size="sm" aria-label="Name" placeholder="name (home)" value={f.name} onInput={(e) => setF({ ...f, name: e.currentTarget.value })} spellcheck={false} />
-          <Input size="sm" aria-label="URL" placeholder="http://100.x.y.z:7478" value={f.url} onInput={(e) => setF({ ...f, url: e.currentTarget.value })} spellcheck={false} />
-          <Input size="sm" aria-label="Pairing code" placeholder="code from smithy pair" value={f.code} onInput={(e) => setF({ ...f, code: e.currentTarget.value })} spellcheck={false} autoComplete="off" />
-          <Button size="sm" type="submit" loading={busy} labels={{ loading: "Pairing" }} disabled={!f.name || !f.url || !f.code}>Add server</Button>
-        </form>
-      )}
-      <p class="hint" style="padding:0 12px 12px">Run <code>smithy pair</code> on the other machine for a one-time code; its sessions then show here and in the sidebar.</p>
     </div>
   );
 }
 
-export function Appearance({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
+// Appearance, as labelled groups of rows: Color (mode, theme), Window (the desktop app's
+// translucent bench, the window's keys), Home (the background) and Motion; rows are its config
+// keys, each under its group (settingsnav's appearanceParts).
+export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows: SettingRow[]; ctx: Ctx; onMsg: (m: string) => void }) {
   const [theme, setTheme] = useState<ThemeName>(st ? themeOf(st) : "steel");
   useEffect(() => void (st && setTheme(themeOf(st))), [st]);
-  const sidebar = sidebarMode(usePref("sidebar", "compact"));
+  const [mode, setMode] = useState(choice);
+  const [sw, setSw] = useState<Awaited<ReturnType<typeof swatches>>>({});
+  useEffect(() => void swatches(current() === "dark").then(setSw), [mode]);
+  const d = desktopGlass(window as Parameters<typeof desktopGlass>[0]);
+  const [g, setG] = useState<GlassState | null>(null);
+  useEffect(() => void d?.get().then(setG, () => setG(null)), []);
+  // A rejected theme (an older daemon) says so once and puts the last one back.
+  const pick = (n: ThemeName) => {
+    const was = theme;
+    setTheme(n);
+    saveAccent(api, n).then(() => onMsg(""), (x) => (setTheme(was), applyAccent(was), onMsg("error: " + err(x))));
+  };
+  const flip = (on: boolean) =>
+    d && g && d.set(on).then(() => (setSetting("ui.transparency", on ? "on" : "off").catch(() => {}), d.get().then((n) => (setG(n), showGlass(n.active)))), fails("Could not change transparency"));
+  const glass = !!d && !!g?.supported;
+  const parts = appearanceParts(rows);
+  const keys = (label: string) => {
+    const part = parts.find((x) => x.label === label)!;
+    return <ConfigRows id={"appearance-" + label.toLowerCase()} rows={part.rows} ctx={ctx} />;
+  };
+  const has = (label: string) => !!parts.find((x) => x.label === label)!.rows.length;
   return (
-    <div class="card" id="set-appearance">
+    <div class="set-rows" id="set-appearance">
+      <h4 class="set-h">Color</h4>
+      <div class="kv" id="set-mode">
+        <span class="lbl"><b>Mode</b><span class="t3">System follows the OS as it changes. Saved in this browser only.</span></span>
+        <SegmentedControl ariaLabel="Mode" value={mode} onValueChange={(c) => (setChoice(c as Choice), setMode(c as Choice))}
+          options={[{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
+      </div>
       <div class="kv" id="set-theme">
-        <SegmentedControl ariaLabel="Color theme" value={theme} onValueChange={(n) => (setTheme(n as ThemeName), saveAccent(api, n as ThemeName).then(() => onMsg("theme " + n), (x) => onMsg("error: " + err(x))))}
-          options={THEMES.map((t) => ({ value: t.name, label: t.name }))} />
-        <span class="t3">theme, shared with the TUI (ui.theme)</span>
+        <span class="lbl"><b>Theme</b><span class="t3">{THEMES.length} palettes, each light and dark. Shared with the terminal app.</span></span>
+        <div class="themes" role="radiogroup" aria-label="Color theme">
+          {THEMES.map((t) => {
+            const w = sw[t.name];
+            return (
+              <button class="theme" role="radio" aria-checked={theme === t.name} title={t.hint} onClick={() => pick(t.name)}>
+                <i aria-hidden="true">{w && [w.bg, w.text, w.accent].map((c) => <s style={"background:" + c} />)}</i>
+                <span>{t.name}</span>
+                {theme === t.name && <G n="check" />}
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div class="kv" id="set-sidebar">
-        <SegmentedControl ariaLabel="Sidebar" value={sidebar} onValueChange={(n) => setPref("sidebar", n)}
-          options={[{ value: "compact", label: "Compact" }, { value: "full", label: "Full" }]} />
-        <span class="t3">sidebar: compact keeps the pages in a slim icon rail; this browser only</span>
-      </div>
+      {(glass || has("Window")) && <h4 class="set-h">Window</h4>}
+      {glass && (
+        <div class="kv" id="set-glass">
+          <span class="lbl"><b>Translucent window</b><span class="t3">{g!.reduce ? "Off while the system's Reduce transparency is on." : "The sidebar and status bar let the desktop show through. The work sheet and side panel stay solid."}</span></span>
+          <Toggle label="Translucent window" checked={g!.on && !g!.reduce} disabled={g!.reduce} onCheckedChange={flip} />
+        </div>
+      )}
+      {glass && g!.on && !g!.reduce && <TintRow st={st} onMsg={onMsg} />}
+      {keys("Window")}
+      <h4 class="set-h">Home</h4>
+      <HomeArtRows st={st} onMsg={onMsg} />
+      {typeof speechSynthesis !== "undefined" && <VoiceRow st={st} onMsg={onMsg} />}
+      {has("Motion") && <h4 class="set-h">Motion</h4>}
+      {keys("Motion")}
+      {has("More") && <h4 class="set-h">More</h4>}
+      {keys("More")}
     </div>
+  );
+}
+
+// The voice read aloud speaks in (ui.voice): the browser's voices, the user's language first,
+// listed once the browser has them; empty is the system default.
+function VoiceRow({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
+  const row = () => st?.settings?.find((r) => r.key === "ui.voice")?.value ?? "";
+  const [v, setV] = useState(row);
+  useEffect(() => void (st && setV(row())), [st]);
+  const [list, setList] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => void voices().then(setList), []);
+  const lang = navigator.language.split("-")[0];
+  const mine = (x: SpeechSynthesisVoice) => (x.lang.split(/[-_]/)[0] === lang ? 0 : 1);
+  const sorted = [...list].sort((a, b) => mine(a) - mine(b) || a.name.localeCompare(b.name));
+  const pick = (n: string) => {
+    const was = v;
+    setV(n);
+    keepVoice(n);
+    (n ? setSetting("ui.voice", n) : unsetSetting("ui.voice")).then(() => onMsg(""), (x) => (setV(was), keepVoice(was), onMsg("error: " + err(x))));
+  };
+  return (
+    <>
+      <h4 class="set-h">Read aloud</h4>
+      <div class="kv" id="set-voice">
+        <span class="lbl"><b>Voice</b><span class="t3">{v && list.length && !list.some((x) => x.name === v) ? "Not on this device: the system voice reads instead." : "The voice an answer is read aloud in."}</span></span>
+        <Select size="sm" ariaLabel="Read-aloud voice" value={v} onValueChange={pick}
+          options={[{ value: "", label: "System default" }, ...(v && !list.some((x) => x.name === v) ? [{ value: v, label: v }] : []), ...sorted.map((x) => ({ value: x.name, label: x.name + " (" + x.lang + ")" }))]} />
+      </div>
+    </>
+  );
+}
+
+// The tint over the material: ui.transparency_level, applied as the slider moves and saved once
+// it rests, like the Home background's visibility.
+function TintRow({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
+  const [v, setV] = useState(() => levelOf(st));
+  useEffect(() => void (st && setV(levelOf(st))), [st]);
+  const t = useRef<{ id: number; v: number } | null>(null);
+  const flush = () => {
+    const p = t.current;
+    if (!p) return;
+    clearTimeout(p.id);
+    t.current = null;
+    setSetting("ui.transparency_level", String(p.v)).then(() => onMsg(""), (x) => onMsg("Warning: transparency kept on this device only (" + err(x) + ")"));
+  };
+  useEffect(() => flush, []);
+  const move = (n: number) => {
+    setV(n);
+    applyLevel(n);
+    if (t.current) clearTimeout(t.current.id);
+    t.current = { id: window.setTimeout(flush, 300), v: n };
+  };
+  return (
+    <div class="kv" id="set-tint">
+      <span class="lbl"><b>Transparency</b><span class="t3">How solid the tint over the desktop is. Lower lets more of it through.</span></span>
+      <Slider size="sm" className="dotrange" label="Transparency" min={40} max={95} step={5} value={v} onValueChange={move} />
+      <span class="dotval mono" aria-hidden="true">{v}%</span>
+    </div>
+  );
+}
+
+const ART_HELP: Record<HomeArt["mode"], string> = {
+  random: "A painting redrawn in dots, a new one each launch.",
+  fixed: "A painting redrawn in dots, the same one each launch.",
+  off: "A pattern of dots drawn fresh each launch, no painting.",
+};
+
+// The Home background: which one (the desktop app: a painting at random, one painting, or the dot
+// pattern a browser always gets) and how dense its dots are. ui.home_art and ui.home_art_vis, saved
+// through the daemon like ui.theme.
+function HomeArtRows({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
+  const [a, setA] = useState<HomeArt>(homeArtOf(st));
+  useEffect(() => void (st && setA(homeArtOf(st))), [st]);
+  const save = (k: string, v: string) => setSetting(k, v).then(() => onMsg(""), (x) => onMsg("error: " + err(x)));
+  const art = (next: HomeArt) => (setA(next), save("ui.home_art", homeArtValue(next)));
+  // One pending save, kept across renders and sent at once if the page closes first.
+  const t = useRef<{ id: number; v: number } | null>(null);
+  const flush = () => {
+    const p = t.current;
+    if (!p) return;
+    clearTimeout(p.id);
+    t.current = null;
+    setSetting("ui.home_art_vis", String(p.v)).then(() => onMsg(""), (x) => onMsg("Warning: background visibility kept on this device only (" + err(x) + ")"));
+  };
+  useEffect(() => flush, []);
+  const vis = (v: number) => {
+    setA((was) => ({ ...was, vis: v }));
+    keepVis(v);
+    if (t.current) clearTimeout(t.current.id);
+    t.current = { id: window.setTimeout(flush, 300), v };
+  };
+  return (
+    <>
+      {isDesktop(window) && (
+        <div class="kv" id="set-homeart">
+          <span class="lbl"><b>Background</b><span class="t3">{ART_HELP[a.mode]}</span></span>
+          <Select size="sm" ariaLabel="Home background" value={homeArtValue(a)} onValueChange={(v) => art(homeArtFrom(v, a.vis))}
+            options={[{ value: "random", label: "Paintings, at random" }, { value: "off", label: "Dots, no painting" }, ...ART_TITLES.map((label, i) => ({ value: String(i), label }))]} />
+        </div>
+      )}
+      <div class="kv" id="set-homevis">
+        <span class="lbl"><b>Visibility</b><span class="t3">How dense the dots are.</span></span>
+        <Slider size="sm" className="dotrange" label="Visibility" min={0} max={100} step={5} value={a.vis} onValueChange={vis} />
+        <span class="dotval mono" aria-hidden="true">{a.vis}</span>
+      </div>
+    </>
   );
 }
 
 export function Serve({ st, onSaved }: { st: Settings; onSaved: (m: string) => void }) {
   return (
-    <div class="card" id="set-serve">
+    <div class="set-rows" id="set-serve">
       <div class="kv">
-        <Toggle label="Serve" checked={st.serve} onCheckedChange={(on) => setServe(on).then(() => onSaved("serve " + (on ? "on" : "off")), (x) => onSaved("error: " + err(x)))} />
-        <span>{st.serve ? "Serve may launch new work" : "Serve launches nothing new (auto.paused)"}</span>
+        <span class="lbl"><b>Launch new work</b><span class="t3">{st.serve ? "Serve may launch new work." : "Serve launches nothing new until this is back on."}</span></span>
+        <Toggle label="Launch new work" checked={st.serve} onCheckedChange={(on) => setServe(on).then(() => onSaved(""), (x) => onSaved("error: " + err(x)))} />
       </div>
       {st.prompt && (
         <div class="kv" id="set-prompt">
-          <span>System prompt</span>
-          <span class="mono t3">{st.prompt.path}</span>
-          <span class="sp" />
-          <span class="t3">{st.prompt.active ? "override active: replaces the default" : "no override: the default is in use"}</span>
+          <span class="lbl"><b>System prompt</b><span class="t3">{st.prompt.active ? "Your file replaces the default prompt." : "No file of your own: the default prompt is in use."}</span></span>
+          <span class="mono t2 set-path" title={st.prompt.path}>{st.prompt.path}</span>
         </div>
       )}
+    </div>
+  );
+}
+
+const PUSH_HINT: Record<PushState, string> = {
+  unsupported: "Not available here: browser alerts need a secure (https) address; on iPhone and iPad, add smithy to the Home Screen first.",
+  denied: "Notifications are blocked for this site; allow them in the browser's site settings, then turn this on.",
+  off: "Decisions, ready PRs and blocked work reach this device even with the tab closed. Only the title is sent, never message text.",
+  on: "This device gets this server's notifications. Run smithy push list to see every device that does.",
+};
+
+export function PushDevice({ onMsg }: { onMsg: (m: string) => void }) {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => void pushState().then(setState, () => setState("unsupported")), []);
+  const flip = async (on: boolean) => {
+    setBusy(true);
+    try {
+      const s = await (on ? turnOn() : turnOff());
+      setState(s);
+      onMsg(s === "on" || s === "off" ? "" : "Warning: notifications blocked");
+    } catch (x) {
+      onMsg("error: " + err(x));
+    }
+    setBusy(false);
+  };
+  if (!state || isDesktop(window)) return null;
+  return (
+    <div class="card" id="set-push">
+      <div class="kv">
+        <span class="lbl"><b>Notify this device</b><span class="t3">{PUSH_HINT[state]}</span></span>
+        <Toggle label="Notify this device" checked={state === "on"} disabled={busy || state === "unsupported" || state === "denied"} onCheckedChange={flip} />
+      </div>
+    </div>
+  );
+}
+
+// DesktopNotify is the desktop app's switch for OS notifications (a session done or failed, a
+// decision waiting) while its window is not focused; the browser keeps in-app toasts only.
+export function DesktopNotify({ onMsg }: { onMsg: (m: string) => void }) {
+  const d = desktopNotify(window as Parameters<typeof desktopNotify>[0]);
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => void d?.get().then(setOn, () => setOn(true)), []);
+  if (!d || on == null) return null;
+  const flip = (v: boolean) => d.set(v).then(() => (setOn(v), onMsg("")), fails("Could not change desktop notifications"));
+  return (
+    <div class="card" id="set-desktop-notify">
+      <div class="kv">
+        <span class="lbl"><b>Desktop notifications</b><span class="t3">A session done or failed and a decision waiting show as system notifications while this window is in the background.</span></span>
+        <Toggle label="Desktop notifications" checked={on} onCheckedChange={flip} />
+      </div>
     </div>
   );
 }
@@ -259,8 +488,11 @@ export function Channels() {
   };
   return (
     <div class="card" id="set-channels">
-      <div class="kv"><span>A test message to each connector's notifications and chat channel (connect.*.notify, connect.*.chat)</span><span class="sp" /><Button size="sm" loading={busy} labels={{ loading: "Sending" }} onClick={test}>Send test</Button></div>
-      {sent && <CodeBlock className="out-block" code={sent.join("\n")} wrap />}
+      <div class="kv">
+        <span class="lbl"><b>Test the connections</b><span class="t3">Sends a short test message to each Telegram, Slack or Discord channel you set up.</span></span>
+        <Button size="sm" className="nowrap" loading={busy} labels={{ loading: "Sending" }} onClick={test}>Send test</Button>
+      </div>
+      {sent && <p class="t3 small test-out" role="status">{sent.length ? sent.map(testLine).join(" · ") : "No channel is set up yet, so nothing was sent."}</p>}
     </div>
   );
 }
@@ -273,10 +505,35 @@ export function Doctor() {
     setDoc(await runDoctor().then((r) => r.lines, (x) => ["doctor: " + err(x)]));
     setBusy(false);
   };
+  useEffect(() => void run(), []);
+  const rows = doc ? doctorRows(doc) : [];
+  const ok = rows.filter((r) => r.level === "ok");
+  const log = (rs: DoctorRow[], label: string): LogRow[] => rs.map((r, i) => ({
+    key: label + i,
+    level: r.level === "fail" ? "err" : r.level === "warn" ? "warn" : "",
+    cells: [<span class={"doc-ic " + r.level}>{r.level}</span>, r.text],
+    detail: r.fix || undefined,
+  }));
   return (
-    <div class="card" id="set-doctor">
-      <div class="kv"><span>smithy doctor on the daemon's machine</span><span class="sp" /><Button size="sm" loading={busy} labels={{ loading: "Running" }} onClick={run}>{doc ? "Run again" : "Run"}</Button></div>
-      {doc && <CodeBlock className="out-block" code={doc.join("\n")} wrap />}
+    <div class="doc" id="set-doctor">
+      <div class="doc-head">
+        <span class="t3">smithy doctor on the daemon's machine{doc && ` · ${rows.filter((r) => r.level === "fail").length} failing, ${rows.filter((r) => r.level === "warn").length} warnings`}</span>
+        <span class="sp" />
+        <Button variant="quiet" size="sm" loading={busy} labels={{ loading: "Running" }} onClick={run}>Run again</Button>
+        <Button variant="quiet" size="sm" disabled={!doc} onClick={() => doc && navigator.clipboard.writeText(doc.join("\n")).then(() => void notify("Doctor output copied"), fails("Could not copy"))}>Copy as text</Button>
+      </div>
+      {!doc && <Loading page={false} label="Running doctor" />}
+      {doc && (
+        <>
+          <LogTable label="Doctor findings" noun="finding" cols={["level", "check"]} rows={log(rows.filter((r) => r.level !== "ok"), "n")} empty="Every check passed." />
+          {!!ok.length && (
+            <details class="doc-ok">
+              <summary>{ok.length} checks passed</summary>
+              <LogTable label="Passed checks" noun="check" cols={["", ""]} rows={log(ok, "o")} />
+            </details>
+          )}
+        </>
+      )}
     </div>
   );
 }

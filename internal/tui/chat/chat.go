@@ -42,8 +42,8 @@ question waiting on you opens as a card (a number, arrows and enter, or your own
 / opens every command, /name or $name runs an installed skill, @ a file, ? then enter help; !cmd runs a shell
 command in the session folder (!&cmd in the background; ctrl+t lists the tasks); ctrl+v attaches a clipboard image; esc clears the input; ctrl+c quits.
   url           default: the local daemon (token from ~/.smithy/daemon.token), started in the
-                background when none runs; it outlives the chat and exits after daemon.idle_exit
-                (default 30m) with no clients and no running work, or on smithy stop. A
+                background when none runs; it outlives the chat as daemon.mode says (default linger:
+                5m after the last client, or until running work ends), or until smithy stop. A
                 tailscale serve URL needs no token (daemon.allow decides)
   --server      a saved server (smithy servers), local or a URL; default: SMITHY_SERVER, then the
                 default /connect or smithy servers use saved, then this machine
@@ -90,6 +90,10 @@ type chatView struct {
 	resume        []string // the command that reopens this chat (OSC 7577); the open session is appended
 	resumeDir     string
 	quitting      bool
+	quitAsk       bool   // quit found work running on an attached daemon: k, s or c answers
+	keptWork      int    // sessions left working when the chat quit
+	daemonMode    string // the daemon's lifecycle from /v1/state: attached, linger, persistent
+	daemonLinger  string
 	url           string
 	stream        <-chan api.ClientMsg
 	conn, connErr string
@@ -126,19 +130,22 @@ type chatView struct {
 	schedSt      scheduledView      // the open /scheduled
 	opener       func(string) error // opens a URL; nil: the default browser
 	mcp          mcpPanel
-	queue        queuePanel  // /queue state
-	jobs         jobsPanel   // /tasks state
-	forge        statsPanel  // /stats state
-	plans        plansPanel  // /plans state
-	mem          memoryPanel // /memory state
-	queues       sendQueues  // messages typed during a session's turn, sent in order when it ends
-	qEdit        bool        // the input holds a queued message taken back with up
-	runEdit      bool        // the input holds a suggested command being edited: enter runs it
-	pairRunEdit  bool        // the same for the other split pane's composer
-	stopAsked    bool        // ctrl+c interrupted this turn; a second one quits
-	selecting    bool        // ctrl+s: the mouse goes to the terminal so text can be selected
-	infoBack     chatOverlay // where esc on the info panel goes back to
-	setupSt      *api.Setup  // last GET /v1/setup
+	queue        queuePanel   // /queue state
+	jobs         jobsPanel    // /tasks state
+	inbox        inboxPanel   // /inbox and the header unread chip
+	imp          importPanel  // /import
+	storage      storagePanel // /storage state
+	forge        statsPanel   // /stats state
+	plans        plansPanel   // /plans state
+	mem          memoryPanel  // /memory state
+	queues       sendQueues   // messages typed during a session's turn, sent in order when it ends
+	qEdit        bool         // the input holds a queued message taken back with up
+	runEdit      bool         // the input holds a suggested command being edited: enter runs it
+	pairRunEdit  bool         // the same for the other split pane's composer
+	stopAsked    bool         // ctrl+c interrupted this turn; a second one quits
+	selecting    bool         // ctrl+s: the mouse goes to the terminal so text can be selected
+	infoBack     chatOverlay  // where esc on the info panel goes back to
+	setupSt      *api.Setup   // last GET /v1/setup
 	setupSel     int
 	setupStep    setupStep
 	setupNote    string // a fix, an error or install output shown in the open overlay
@@ -154,6 +161,7 @@ type chatView struct {
 	themeSel     int
 
 	welcome      welcomeStep
+	onJoined     bool // on a saved server of another machine: its first run is its owner's
 	welcomeAgent string
 	welcomeNote  string // the walk's last saved pick, printed once when it ends
 	welcomeSet   *api.Settings
@@ -226,16 +234,19 @@ type chatView struct {
 	cfgEd         *cfgEditor         // /config's inline editor under the focused row; nil when closed
 	cfgFull       bool               // /config fills the screen with a detail pane
 	evAt          time.Time          // when the event being applied happened
-	dirty         int                // files changed in the folder's repo, -1 outside one
-	homeIn        valueBump          // the empty screen's entrance
-	tabsOn        bool               // ui.agent_tabs: the sessions as tabs under the header
+	evSeq         int64              // the event being applied's seq
+	forkPts       map[string][]forkPoint
+	forkSel       int
+	dirty         int       // files changed in the folder's repo, -1 outside one
+	homeIn        valueBump // the empty screen's entrance
+	tabsOn        bool      // ui.agent_tabs: the sessions as tabs under the header
 
-	server      string                    // the saved server name, local or URL this chat talks to
-	picker      *connectPicker            // /connect's state while its box is open
-	connectLoad func() tea.Msg            // loads /connect's servers; nil: none
-	connectUse  func(string) error        // saves the default server
-	connectAdd  func(remote.Server) error // saves a discovered server
-	switchTo    *chatSwitch               // set when /connect picked another server
+	server      string                                     // the saved server name, local or URL this chat talks to
+	picker      *connectPicker                             // /connect's state while its box is open
+	connectLoad func() tea.Msg                             // loads /connect's servers; nil: none
+	connectJoin func(remote.Invite) (remote.Server, error) // pairs and saves a server, the default untouched
+	serverOps   serversOps                                 // /servers' changes
+	switchTo    *chatSwitch                                // set when /connect picked another server
 
 	shell    func(ctx context.Context, dir, line string) daemon.ShellRun // runs !cmd; nil: daemon.RunShell
 	clip     func() ([]byte, error)                                      // reads a clipboard image; nil: readClipImage
@@ -365,25 +376,21 @@ func versionNote(daemonV, mine string) string {
 }
 
 // startedNote is the first transcript line after bare smithy started the daemon itself.
-func startedNote(i *api.Info, idle time.Duration) string {
-	when := "until smithy stop"
-	if idle > 0 {
-		when = "until " + shortDur(idle) + " with no clients and no running work, or smithy stop"
+func startedNote(i *api.Info, l daemon.Lifecycle) string {
+	var when string
+	switch l.Mode {
+	case daemon.Attached:
+		when = "it exits about 10s after the last window closes, once running work ends (daemon.mode attached)"
+	case daemon.Linger:
+		when = "it keeps running " + shortDur(l.Linger) + " after you quit, or until running work ends (daemon.mode linger), or smithy stop"
+	default:
+		when = "it keeps running after you quit, until smithy stop (daemon.mode persistent)"
 	}
-	return fmt.Sprintf("started the smithy daemon in the background (pid %d, %s); it keeps running after you quit, %s", i.PID, i.Addr, when)
+	return fmt.Sprintf("started the smithy daemon in the background (pid %d, %s); %s", i.PID, i.Addr, when)
 }
 
 // shortDur is d without trailing zero units: 30m, 1h, 1h30m, 90s.
-func shortDur(d time.Duration) string {
-	s := d.String()
-	if strings.HasSuffix(s, "m0s") {
-		s = strings.TrimSuffix(s, "0s")
-	}
-	if strings.HasSuffix(s, "h0m") {
-		s = strings.TrimSuffix(s, "0m")
-	}
-	return s
-}
+func shortDur(d time.Duration) string { return daemon.ShortDur(d) }
 
 // Chat runs `smithy chat` (and bare `smithy`). With no url it attaches to
 // the local daemon, starting it in the background first when none runs; --standalone runs a
@@ -417,14 +424,14 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	defer cancel()
 	srv := remote.Server{Name: remote.Local}
 	if a.url == "" && !a.standalone {
-		s, err := remote.Resolve(remote.File(), a.server, env)
+		s, err := remote.ResolveClient(remote.File(), a.server, env, daemon.LocalDaemonOn())
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy chat:", err)
 			return 1, nil
 		}
 		srv = s
 		if srv.Name != remote.Local {
-			a.url = srv.URL
+			a.url = remote.FirstRoute(ctx, srv, 2*time.Second)
 		}
 	}
 	url, tok, where := a.url, srv.Token, whereRemote
@@ -455,24 +462,31 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		defer func() { cancel(); <-ended }()
 		where = whereStandalone
 	case url == "":
-		var idle time.Duration
+		var life daemon.Lifecycle
 		i, fresh, err := daemon.Ensure(daemon.Running, func() (*api.Info, error) {
+			if !daemon.LocalDaemonOn() {
+				return nil, errors.New("client.local_daemon is off: start it with smithy daemon --bg, or smithy config set client.local_daemon on")
+			}
 			port, err := daemon.ConfigPort()
 			if err != nil {
 				return nil, err
 			}
-			if idle, err = daemon.ConfigIdle(); err != nil {
+			var warn string
+			if life, warn, err = daemon.ConfigLifecycle(); err != nil {
 				return nil, err
 			}
+			if warn != "" {
+				notes = append(notes, warn)
+			}
 			fmt.Fprintln(os.Stderr, "smithy: starting the daemon in the background…")
-			return daemon.StartBackground(port, idle, nil)
+			return daemon.StartBackground(port, life, nil)
 		})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy: could not start the daemon:", err)
 			return 1, nil
 		}
 		if fresh {
-			notes = append(notes, startedNote(i, idle))
+			notes = append(notes, startedNote(i, life))
 		}
 		url, sock, where = i.URL(), i.Socket, whereBackground
 	}
@@ -487,6 +501,9 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	c := &api.Client{Base: url, Token: tok, Socket: sock}
 	st, err := c.State(ctx)
 	if err != nil {
+		if where == whereRemote && isTTY(os.Stdout) && isTTY(os.Stdin) {
+			return runOffline(serverName, url, err)
+		}
 		fmt.Fprintf(os.Stderr, "smithy chat: %s: %v\n", serverName, err)
 		if serverName != remote.Local && a.server == "" && env == "" {
 			fmt.Fprintln(os.Stderr, "smithy chat: the default server is unreachable; smithy servers use local goes back to this machine")
@@ -507,8 +524,10 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	m.still = os.Getenv("SMITHY_REDUCE_MOTION") != "" || config.Get("ui.reduce_motion", "false") == "true"
 	m.tabsOn = config.Get("ui.agent_tabs", "false") == "true"
 	m.where = where
+	m.onJoined = srv.Name != remote.Local && srv.Name != ""
+	m.daemonMode, m.daemonLinger = st.Mode, st.Linger
 	m.server = serverName
-	m.connectLoad = defaultConnectLoad(func() (string, string) {
+	localDaemon := func() (string, string) {
 		if where == whereBackground || where == whereStandalone {
 			return url, tok
 		}
@@ -518,9 +537,10 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		}
 		t, _ := daemon.LoadToken(daemon.TokenFile(), false)
 		return i.URL(), t
-	})
-	m.connectUse = func(n string) error { return remote.Use(remote.File(), n) }
-	m.connectAdd = func(s remote.Server) error { return remote.Add(remote.File(), s) }
+	}
+	m.connectLoad = defaultConnectLoad(localDaemon)
+	m.serverOps = defaultServersOps(localDaemon)
+	m.connectJoin = connectJoin
 	m.resume, m.resumeDir = resumeArgs(a, where), cwd()
 	if a.open != "" {
 		m.open(a.open)
@@ -564,8 +584,8 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	if fm, ok := fm.(chatView); ok && fm.switchTo != nil {
 		return 0, fm.switchTo
 	}
-	if where == whereBackground {
-		fmt.Fprintln(os.Stderr, "smithy: the daemon keeps running in the background; smithy stop ends it")
+	if fm, ok := fm.(chatView); ok && where == whereBackground {
+		fmt.Fprintln(os.Stderr, "smithy: "+fm.quitNote())
 	}
 	return 0, nil
 }
@@ -693,6 +713,16 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.loadStats()
 	case jobsMsg:
 		return m.jobsLoaded(msg)
+	case inboxMsg:
+		return m.inboxLoaded(msg), nil
+	case importListMsg:
+		return m.importLoaded(msg), nil
+	case importedMsg:
+		return m.importDone(msg), nil
+	case storageMsg:
+		return m.storageLoaded(msg), nil
+	case storageDoneMsg:
+		return m.storageDone(msg)
 	case jobsTickMsg:
 		if msg.seq != m.jobs.seq || m.overlay != overlayJobs {
 			return m, nil
@@ -817,10 +847,13 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch {
 		case msg.Connected:
 			m.conn, m.connErr = "connected", ""
+			return m, tea.Batch(m.wait(), m.drain(), m.loadInbox())
+		case msg.Notices:
+			return m, tea.Batch(m.wait(), m.drain(), m.loadInbox())
 		case msg.Err != nil:
 			m.conn, m.connErr = "reconnecting", msg.Err.Error()
 		case msg.Event != nil && msg.Event.Seq > m.last:
-			m.last = msg.Event.Seq
+			m.last, m.evSeq = msg.Event.Seq, msg.Event.Seq
 			m.event(msg.Event.Kind, msg.Event.Session, msg.Event.Time, msg.Event.Data)
 			if m.last >= m.heldTo {
 				m.release()
@@ -832,6 +865,16 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(m.wait(), m.drain())
 	case connectLoadedMsg:
 		m.connectLoaded(msg)
+		return m, nil
+	case connectJoinedMsg:
+		return m, m.joined(msg)
+	case serversDoneMsg:
+		return m, m.serversDone(msg)
+	case devicesLoadedMsg:
+		m.devicesLoaded(msg)
+		return m, nil
+	case pairedMsg:
+		m.paired(msg)
 		return m, nil
 	case chatDecidedMsg:
 		m.decided(msg)
@@ -896,6 +939,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.splash != nil {
 			m.splash = nil
 			return m, nil
+		}
+		if m.quitAsk {
+			return m.quitKey(msg)
 		}
 		if m.overlay != overlayNone {
 			return m.overlayKey(msg)
@@ -1371,8 +1417,16 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.mcpBox(out, w, m.height)
 	case overlayQueue:
 		out = m.queueBox(out, w, m.height)
+	case overlayFork:
+		out = m.forkBox(out, w, m.height)
 	case overlayJobs:
 		out = m.jobsBox(out, w, m.height)
+	case overlayInbox:
+		out = m.inboxBox(out, w, m.height)
+	case overlayImport:
+		out = m.importBox(out, w, m.height)
+	case overlayStorage:
+		out = m.storageBox(out, w, m.height)
 	case overlayStats:
 		out = m.statsBox(out, w, m.height)
 	case overlayPlans:
@@ -1419,8 +1473,16 @@ func (m chatView) finish(out []string, w int) tea.View {
 }
 
 // quit ends the program and withdraws the resume command, so a terminal restart does not reopen it.
+// On an attached local daemon with sessions working it asks first (quitKey answers), since the
+// daemon exits once they finish.
 func (m chatView) quit() (tea.Model, tea.Cmd) {
-	m.quitting = true
+	n := len(m.workingIDs())
+	if !m.quitAsk && n > 0 && m.where == whereBackground && m.daemonMode == "attached" {
+		m.quitAsk = true
+		m.system(quitPrompt(n))
+		return m, nil
+	}
+	m.quitting, m.keptWork = true, n
 	return m, tea.Quit
 }
 

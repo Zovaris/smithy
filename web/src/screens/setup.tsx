@@ -5,10 +5,7 @@ import { Input } from "@zovaris/sephiro/input";
 import { Kbd } from "@zovaris/sephiro/kbd";
 import { CodeBlock } from "@zovaris/sephiro/code-block";
 import { Notice } from "@zovaris/sephiro/notice";
-import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { Select } from "@zovaris/sephiro/select";
-import { Table } from "@zovaris/sephiro/table";
-import { Tabs } from "@zovaris/sephiro/tabs";
 import "@zovaris/sephiro/css/badge.css";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/checkbox.css";
@@ -16,30 +13,32 @@ import "@zovaris/sephiro/css/input.css";
 import "@zovaris/sephiro/css/kbd.css";
 import "@zovaris/sephiro/css/code-block.css";
 import "@zovaris/sephiro/css/notice.css";
-import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/select.css";
-import "@zovaris/sephiro/css/table.css";
-import "@zovaris/sephiro/css/tabs.css";
-import { lazy, Suspense } from "preact/compat";
-import { useEffect, useState } from "preact/hooks";
+import { createPortal, lazy, Suspense } from "preact/compat";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { SlideNav } from "../components/slidenav";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import { getJSON, postJSON } from "../lib/client";
 import { loadSetup as refresh } from "../lib/live";
 import { loadSettings, type Settings } from "../lib/actions";
 import { choice, installSkills, isDefault, loadSetup, type Ready, setDefault, setKit, type Setup as S, toggleSkill } from "../lib/setup";
-import { configGroups, matchesRow, sectionOf, sections } from "../lib/settingsnav";
-import { notify } from "../lib/notify";
+import { configGroups, matchesRow, openSection, sectionOf, sections } from "../lib/settingsnav";
+import { fails, notify } from "../lib/notify";
 import { ModelSelect } from "../features/chat/modelselect";
 import { agentName } from "../lib/store";
 import { versionLine } from "../lib/parity";
 import { St } from "../components/ui";
-import Splash from "../components/splash";
-import { Appearance, Channels, ConfigRows, type Ctx, Doctor, err, Keys, Serve, Servers } from "./settingsparts";
-import { Skeleton } from "../components/skeleton";
+import { I } from "../components/icons";
+import { SecIcon } from "./settingsicons";
+import { Appearance, Channels, ConfigRows, type Ctx, DesktopNotify, Doctor, err, Keys, PartedRows, PushDevice, Serve } from "./settingsparts";
+import { Loading } from "../components/loading";
 import { ServiceSwitches } from "../components/services";
 
 const Roles = lazy(() => import("./roles"));
 const Providers = lazy(() => import("./providers"));
+const ServersSection = lazy(() => import("./servers").then((m) => ({ default: m.ServersSection })));
+const DevicesSection = lazy(() => import("./servers").then((m) => ({ default: m.DevicesSection })));
+const Storage = lazy(() => import("./storage"));
 
 type Guard = { enabled: boolean; block: string[]; allow: string[]; fetch_block: string[]; fetch_allow: string[]; suggested: { host: string; added: boolean }[] };
 
@@ -62,20 +61,26 @@ function AgentRow({ r, s, open, onOpen, onSaved }: { r: Ready; s: S; open: boole
     }
     setBusy(false);
   };
+  // A row like every settings row: the name (and "default") over its path or install command, the
+  // status on the right edge with the one action that fits it.
+  const name = r.display || agentName(r.name);
+  const copy = () => navigator.clipboard.writeText(r.fix || r.detail).then(() => void notify("Install command copied"), fails("Could not copy"));
   return (
     <>
-      <button class="row2" aria-expanded={r.ready ? open : undefined} onClick={onOpen} disabled={!r.ready} style={r.ready ? "" : "cursor:default"}>
-        <div class="top2">
-          <span style="font-weight:500">{r.display || agentName(r.name)}</span>
-          {cur && <Badge variant="accent">default{s.default.model ? " · " + s.default.model : ""}</Badge>}
-          <span class="sp" />
-          <St s={r.ready ? "ready" : "missing"} />
-        </div>
-        <span class="mono t3 small">{r.ready ? r.detail : r.fix || r.detail}</span>
-      </button>
+      <div class="kv agent-row">
+        <span class="lbl"><b>{name}{cur && <Badge variant="accent">default{s.default.model ? " · " + s.default.model : ""}</Badge>}</b><span class="t3 mono">{r.ready ? r.detail : r.fix || r.detail}</span></span>
+        <St s={r.ready ? "ready" : "missing"} />
+        {r.ready ? (
+          <Button size="sm" aria-expanded={open} onClick={onOpen}>{cur ? "Change model" : "Use"}</Button>
+        ) : r.kind === "api" ? (
+          <Button size="sm" onClick={() => navigate("/settings/keys", { replace: true })}>Set key</Button>
+        ) : (
+          <Button size="sm" disabled={!r.fix} title={r.fix} onClick={copy}>Copy install</Button>
+        )}
+      </div>
       {open && r.ready && (
         <form class="model" onSubmit={use}>
-          <ModelSelect agent={r} value={model} onChange={setModel} id={"model-" + r.name} label={`Model for ${agentName(r.name)}`} />
+          <ModelSelect agent={r} value={model} onChange={setModel} id={"model-" + r.name} label={`Model for ${name}`} />
           <Button variant="primary" size="sm" type="submit" loading={busy} labels={{ loading: "Saving" }}>Use for new sessions</Button>
           {e && <Notice variant="danger">{e}</Notice>}
         </form>
@@ -89,10 +94,30 @@ const NEEDS_TOKEN = new Set(["models", "keys", "serve", "notify", "doctor"]);
 // Settings is first run and the agent/model picker (ctrl+l in the TUI), what goes into every
 // session (smithy's MCP server and skills), what each harness has installed, the guard, model roles,
 // keys and every config key: one section at a time, picked from the side list (#/settings/<id>).
+// back is the route Settings was opened from (main.tsx keeps it), New session when there is none.
+const back = () => (window as { smithyBack?: string }).smithyBack || "#/";
+const goBack = () => void (location.hash = back());
+
+// primeSetup reads the agents before Settings mounts (the sidebar's server switch waits for it), so
+// the page paints whole; the first mount takes it and loads afresh anyway.
+let primed: S | null = null;
+let primedSt: Settings | null = null;
+let servers: typeof import("./servers") | null = null;
+export const primeSetup = () =>
+  Promise.all([loadSetup().then((x) => void (primed = x)), loadSettings().then((x) => void (primedSt = x)), import("./servers").then((m) => m.primeServers().then(() => void (servers = m)))]).catch(() => {});
+
 export default function Setup() {
-  const [s, setS] = useState<S | null>(null);
+  const [s, setS] = useState<S | null>(() => {
+    const p = primed;
+    primed = null;
+    return p;
+  });
   const [g, setG] = useState<Guard | null>(null);
-  const [st, setSt] = useState<Settings | null>(null);
+  const [st, setSt] = useState<Settings | null>(() => {
+    const p = primedSt;
+    primedSt = null;
+    return p;
+  });
   const [stErr, setStErr] = useState("");
   const [e, setE] = useState("");
   const [q, setQ] = useState("");
@@ -121,14 +146,33 @@ export default function Setup() {
     const above = tabs && sc ? tabs.getBoundingClientRect().top - sc.getBoundingClientRect().top : 0;
     if (sc && above < 0) sc.scrollTop += above;
   }, [sid]);
+  // On a wide window the app sidebar becomes Settings' own (main.tsx leaves #set-side empty for it).
+  const [side, setSide] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setSide(document.getElementById("set-side")), []);
+  // Esc goes back to where Settings was opened from, unless a field, menu or dialog has it.
+  useEffect(() => {
+    const k = (x: KeyboardEvent) => {
+      const t = x.target as HTMLElement;
+      if (x.key !== "Escape" || x.defaultPrevented || t.closest("input, textarea, select, [role=dialog], [role=listbox], [role=menu]")) return;
+      if (document.querySelector("[role=dialog], [role=listbox]")) return;
+      goBack();
+    };
+    document.addEventListener("keydown", k);
+    return () => document.removeEventListener("keydown", k);
+  }, []);
+  const filter = (cls: string) => (
+    <Input size="sm" className={cls} type="search" aria-label="Filter settings" placeholder="Filter settings" value={q} onInput={(x) => setQ(x.currentTarget.value)} spellcheck={false} />
+  );
   if (e && !s) return <section class="page"><Notice variant="danger">Could not read the agents: {e}</Notice></section>;
-  if (!s) return <Skeleton shape="form" label="Reading the agents" />;
-  const say = (m: string) => void notify(m);
+  if (!s) return <Loading label="Reading the agents" />;
+  // A routine save says nothing (the head reads "Saved as you change it"): only an error or the
+  // result of an action (a key stored, a provider added, space freed) is a toast.
+  const say = (m: string) => void (m && notify(m));
   const saved = (m: string) => (say(m), loadSt());
   const ctx: Ctx = { agents: s.agents, rows: st?.settings ?? [], onSaved: saved };
   const groups = configGroups(st?.settings ?? []);
   const nav = sections(groups);
-  const sec = nav.find((x) => x.id === sectionOf(loc))?.id ?? "agents";
+  const sec = openSection(loc, nav);
   const pick = (id: string) => (setQ(""), navigate("/settings/" + id, { replace: true }));
   const found = groups.flatMap((x) => x.rows).filter((r) => matchesRow(r, q));
   const rowsOf = (id: string) => groups.find((x) => x.id === id)?.rows ?? [];
@@ -151,21 +195,24 @@ export default function Setup() {
     load();
   };
   const ready = s.agents.filter((a) => a.ready).length;
-  const rows = (list: Ready[]) => (
-    <div class="card">
-      {list.map((r) => <AgentRow key={r.name} r={r} s={s} open={open === r.name} onOpen={() => setOpen(open === r.name ? "" : r.name)} onSaved={() => { setOpen(""); load(); }} />)}
-    </div>
-  );
+  const rows = (list: Ready[]) => list.map((r) => <AgentRow key={r.name} r={r} s={s} open={open === r.name} onOpen={() => setOpen(open === r.name ? "" : r.name)} onSaved={() => { setOpen(""); load(); }} />);
   const missing = g?.suggested.filter((h) => !h.added) ?? [];
   const label = nav.find((x) => x.id === sec)?.label ?? "";
+  // The sheet head names the section after "Settings" and, where a change is kept at once, says so.
+  const slot = document.getElementById("head-slot");
+  const saves = !!q.trim() || sec === "appearance" || sec === "kit" || !!rowsOf(sec).length;
 
   let body;
-  if (NEEDS_TOKEN.has(sec) && !st) body = <p class="t3">{stErr ? "This section needs this machine's daemon token: " + stErr : "Reading the settings…"}</p>;
+  if (NEEDS_TOKEN.has(sec) && !st) body = stErr ? <p class="t3">{"This section needs this machine's daemon token: " + stErr}</p> : <Loading page={false} label="Reading the settings" />;
   else if (sec === "agents")
     body = (
       <>
-        <div id="set-agents"><SectionHeader as="h3" title="Agent CLIs" />{rows(s.agents.filter((a) => a.kind === "cli"))}</div>
-        <div><SectionHeader as="h3" title="API agents" />{rows(s.agents.filter((a) => a.kind === "api"))}</div>
+        <div class="set-rows" id="set-agents">
+          <h4 class="set-h">Agent CLIs</h4>
+          {rows(s.agents.filter((a) => a.kind === "cli"))}
+          <h4 class="set-h">API agents</h4>
+          {rows(s.agents.filter((a) => a.kind === "api"))}
+        </div>
         {st && <Suspense fallback={null}><Providers st={st} onSaved={(m) => (saved(m), load())} /></Suspense>}
       </>
     );
@@ -187,19 +234,22 @@ export default function Setup() {
     );
   else if (sec === "harnesses")
     body = (
-      <div>
-        <div class="card scrollx harness-table">
-          <Table density="compact" rowKey="harness" rows={s.harnesses}
-            columns={[
-              { key: "harness", label: "Harness", width: "22%", render: (h) => (h.present ? <St s={h.missing.length ? "needs_you" : "ready"} word={h.harness} /> : <St s="idle" word={h.harness} />) },
-              { key: "smithy", label: "smithy skills", width: "14%", align: "end", render: (h) => (h.present ? <span title={h.missing.length ? "missing: " + h.missing.join(", ") : ""}>{h.smithy.length}/{h.smithy.length + h.missing.length}</span> : <span class="t3">not installed</span>) },
-              { key: "other", label: "Other skills", width: "14%", align: "end", render: (h) => (h.present ? h.other.length : "") },
-              { key: "mcp", label: "MCP servers", render: (h) => (h.present ? <span class={h.mcp_error ? "mcp-err" : "t2"} title={h.mcp_error}>{h.mcp_error ?? (h.mcp.join(", ") || "none")}</span> : "") },
-            ]} />
-        </div>
-        <div class="btns" style="margin-top:12px;align-items:center">
-          <Button size="sm" loading={busy === "install"} labels={{ loading: "Installing" }} onClick={install}>Install or update smithy skills</Button>
-          <span class="t3 small">checksum-checked, into every detected harness</span>
+      <div class="set-rows" id="set-harnesses">
+        <h4 class="set-h">Harnesses</h4>
+        {s.harnesses.map((h) => (
+          <div class="kv">
+            <span class="lbl">
+              <b>{h.harness}</b>
+              <span class="t3">{h.present ? `${h.smithy.length}/${h.smithy.length + h.missing.length} smithy skills · ${h.other.length} other · MCP: ${h.mcp.join(", ") || "none"}` : "Not installed on this machine."}</span>
+              {h.present && !!h.missing.length && <span class="t3">Missing: {h.missing.join(", ")}</span>}
+              {h.present && h.mcp_error && <span class="set-warn"><span aria-hidden="true">⚠</span> {h.mcp_error}</span>}
+            </span>
+            <St s={!h.present ? "idle" : h.missing.length ? "needs_you" : "ready"} word={!h.present ? "not installed" : h.missing.length ? "needs skills" : "ready"} />
+          </div>
+        ))}
+        <div class="kv">
+          <span class="lbl"><b>smithy skills</b><span class="t3">Installs or updates them in every harness above, checksum-checked.</span></span>
+          <Button size="sm" loading={busy === "install"} labels={{ loading: "Installing" }} onClick={install}>Install or update</Button>
         </div>
         {out && <div role="status" style="margin-top:12px"><CodeBlock code={out} wrap /></div>}
       </div>
@@ -209,55 +259,64 @@ export default function Setup() {
   else
     body = (
       <>
-        {sec === "appearance" && <Appearance st={st} onMsg={say} />}
+        {sec === "appearance" && <Appearance st={st} rows={rowsOf(sec)} ctx={ctx} onMsg={say} />}
         {sec === "serve" && <><ServiceSwitches wide /><Serve st={st!} onSaved={saved} /></>}
-        {sec === "notify" && <Channels />}
-        {sec === "models" && <Suspense fallback={null}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
-        {sec === "servers" && <Servers onSaved={say} />}
-        {sec === "advanced" && g && (
-          <div class="card">
-            <div class="kv"><St s={g.enabled ? "ready" : "idle"} word={g.enabled ? "on" : "off"} /><span>Dangerous-command guard</span><span class="sp" /><span class="mono t3">{g.block.length} blocked · {g.allow.length} allowed</span></div>
-            <div class="kv"><span style="width:52px" /><span>Fetch allowlist</span><span class="sp" /><span class="mono t3">{g.fetch_allow.length} hosts · {g.fetch_block.length} blocked</span></div>
-            {!!missing.length && (
-              <div class="kv" style="flex-wrap:wrap">
-                <span class="t2">Suggested hosts not allowed yet: <span class="mono">{missing.slice(0, 4).map((h) => h.host).join(", ")}{missing.length > 4 ? ` and ${missing.length - 4} more` : ""}</span></span>
-                <span class="sp" />
-                <Button size="sm" loading={busy === "hosts"} onClick={addHosts}>Add {missing.length} suggested</Button>
-              </div>
-            )}
+        {sec === "notify" && <><DesktopNotify onMsg={say} /><PushDevice onMsg={say} /><Channels /></>}
+        {sec === "models" && <Suspense fallback={<Loading page={false} label="Reading the roles" />}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
+        {sec === "servers" && (servers ? <servers.ServersSection onSaved={say} /> : <Suspense fallback={<Loading page={false} label="Reading the servers" />}><ServersSection onSaved={say} /></Suspense>)}
+        {sec === "devices" && <Suspense fallback={<Loading page={false} label="Reading the devices" />}><DevicesSection onSaved={say} /></Suspense>}
+        {sec === "storage" && <Suspense fallback={<Loading page={false} label="Measuring the storage" />}><Storage onMsg={say} /></Suspense>}
+        {sec !== "appearance" && <PartedRows id={sec} rows={rowsOf(sec)} ctx={ctx} after={{ Guard: !!missing.length && (
+          <div class="kv" id="set-guard-hosts">
+            <span class="lbl"><b>Suggested sites</b><span class="t3">Not allowed yet: <span class="mono">{missing.slice(0, 3).map((h) => h.host).join(", ")}{missing.length > 3 ? ` and ${missing.length - 3} more` : ""}</span></span></span>
+            <Button size="sm" loading={busy === "hosts"} onClick={addHosts}>Allow {missing.length}</Button>
           </div>
-        )}
-        <ConfigRows id={sec} rows={rowsOf(sec)} ctx={ctx} />
+        ) }} />}
       </>
     );
 
+  // The section list: the app sidebar's place on a wide window, a Select under 760px.
+  const sideBody = (
+    <>
+      <a class="set-back" href={back()} onClick={(x) => (x.preventDefault(), goBack())}><I n="chev" sm />Back<kbd>esc</kbd></a>
+      <label class="set-find"><I n="search" sm />{filter("set-side-filter")}</label>
+      <SlideNav class="set-nav" label="Settings sections">
+        {nav.map((x, i) => (
+          <>
+            {x.group && x.group !== nav[i - 1]?.group && <h5>{x.group}</h5>}
+            <a href={"#/settings/" + x.id} aria-current={!q.trim() && x.id === sec ? "page" : undefined} onClick={(ev) => (ev.preventDefault(), pick(x.id))}><SecIcon id={x.id} />{x.label}</a>
+          </>
+        ))}
+      </SlideNav>
+      <p class="t3 small mono set-ver">{versionLine(version)}</p>
+    </>
+  );
   return (
-    <section class="page set-page" aria-label="Settings">
+    <section class="page set-page" data-sec={sec} aria-label="Settings">
       <header>
+        <h2>Settings</h2>
         {s.chosen ? (
-          <><h2>Settings</h2><p>{ready} of {s.agents.length} agents ready · new sessions start with {agentName(s.default.agent)}{s.default.model ? " · " + s.default.model : ""}</p></>
+          <p>{ready} of {s.agents.length} agents ready · new sessions start with {agentName(s.default.agent)}{s.default.model ? " · " + s.default.model : ""}</p>
         ) : (
-          <><Splash /><h2>Welcome to smithy</h2><p>These are the agents on this machine. Pick the one new sessions start with; you can change it here or with <Kbd keys="ctrl+l" /> in the TUI.</p></>
+          <p>{ready} of {s.agents.length} agents ready · pick the one new sessions start with under Agents (or <Kbd keys="ctrl+l" /> in the TUI)</p>
         )}
       </header>
       {e && <Notice variant="danger">{e}</Notice>}
       <div class="set-jump">
         <Select size="sm" ariaLabel="Settings section" value={sec} options={nav.map((x) => ({ value: x.id, label: x.label }))} onValueChange={pick} />
       </div>
-      <Input size="sm" className="set-filter" type="search" aria-label="Filter settings" placeholder="Filter settings by name or key" value={q} onInput={(x) => setQ(x.currentTarget.value)} spellcheck={false} />
-      {q.trim() ? (
-        <div class="set-body">
-          {found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>}
-        </div>
-      ) : (
-        <Tabs className="set-tabs" orientation="vertical" ariaLabel="Settings sections" value={sec} onValueChange={pick} items={nav.map((x) => ({ value: x.id, label: x.label, group: x.group }))}>
-          <div class="set-body">
-            <SectionHeader as="h3" title={label} />
-            {body}
-          </div>
-        </Tabs>
-      )}
-      <p class="t3 small mono about" aria-label="About">{versionLine(version)}</p>
+      {filter("set-filter")}
+      <div class="set-body">
+        {q.trim() ? (found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>) : body}
+      </div>
+      <p class="t3 small mono about set-about" aria-label="About">{versionLine(version)}</p>
+      {side && createPortal(sideBody, side)}
+      {slot && createPortal(
+        <>
+          <span class="set-crumb"><span aria-hidden="true">/</span><b>{q.trim() ? "Filter" : label}</b></span>
+          <span class="sp" data-tauri-drag-region />
+          {saves && <span class="set-saved">Saved as you change it</span>}
+        </>, slot)}
     </section>
   );
 }

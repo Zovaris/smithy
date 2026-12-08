@@ -58,6 +58,10 @@ const (
 	overlayStats     // /stats: the forge's views
 	overlayPlans     // /plans: plans, their spec and tasks, read-only
 	overlayCommits   // /commits: the session repo's log, read-only
+	overlayInbox     // /inbox: what the daemon told you, newest first
+	overlayFork      // /fork pick: the message a fork starts from
+	overlayStorage   // /storage: disk use, clean actions and worktrees
+	overlayImport    // /import: a session another harness left on this machine
 )
 
 // chatTool is the data of a "tool" event: one tool call of a session's turn.
@@ -394,6 +398,12 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		m.overlay, m.agentSel = overlayAgents, max(m.listedAt(m.current), 0)
 	case "decisions":
 		m.openAsk()
+	case "inbox":
+		return m.openInbox()
+	case "import":
+		return m.importCommand(arg)
+	case "storage":
+		return m.openStorage()
 	case "automations":
 		return m.command("/" + automationsCmd)
 	case "bench":
@@ -407,6 +417,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openWeb()
 	case "connect":
 		return m, m.showConnect()
+	case "servers":
+		return m, m.showServers()
 	case "remote":
 		m.showRemote()
 	case "log":
@@ -423,6 +435,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.goalCommand(arg)
 	case "btw":
 		return m.btwCommand(arg)
+	case "handoff":
+		return m.handoffCommand(arg)
 	case "theme":
 		return m.themeCommand(arg)
 	case "skills":
@@ -439,6 +453,10 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openJobs()
 	case "queue":
 		return m.openQueue(), nil
+	case "cut":
+		return m.cutCommand(arg)
+	case "fork":
+		return m.forkCommand(arg)
 	case "compact":
 		if arg != "" {
 			m.system("usage: /compact")
@@ -635,12 +653,20 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.mcpKey(k)
 	case overlayQueue:
 		return m.queueKey(msg)
+	case overlayFork:
+		return m.forkKey(k)
 	case overlayStats:
 		return m.statsKey(msg)
 	case overlayPlans:
 		return m.plansKey(msg)
 	case overlayJobs:
 		return m.jobsKey(msg)
+	case overlayInbox:
+		return m.inboxKey(msg)
+	case overlayImport:
+		return m.importKey(msg)
+	case overlayStorage:
+		return m.storageKey(msg)
 	case overlayUsage:
 		return m.usageKey(msg)
 	case overlayMemory:
@@ -842,7 +868,7 @@ func (m chatView) palItems() []palItem {
 		palItem{group: "ACTIONS", glyph: "→", color: t.Muted, label: "Connect", hint: strings.TrimPrefix(m.server+" "+t.G.Dot+" "+m.url, " "+t.G.Dot+" "), key: "/connect", run: func(m *chatView) tea.Cmd { return m.showConnect() }},
 		palItem{group: "ACTIONS", glyph: t.G.Dot, color: t.Muted, label: "Daemon log", hint: fmt.Sprintf("%d events", len(m.noise)), key: "/log", run: func(m *chatView) tea.Cmd { m.showLog(); return nil }},
 		palItem{group: "ACTIONS", glyph: "↓", color: t.Muted, label: "Jump to latest", key: "end", run: func(m *chatView) tea.Cmd { m.offset = 0; return nil }},
-		palItem{group: "ACTIONS", glyph: t.G.Fail, color: t.Muted, label: "Quit", key: "ctrl+c", run: func(m *chatView) tea.Cmd { m.quitting = true; return tea.Quit }},
+		palItem{group: "ACTIONS", glyph: t.G.Fail, color: t.Muted, label: "Quit", key: "ctrl+c", run: func(m *chatView) tea.Cmd { n, cmd := m.quit(); *m = n.(chatView); return cmd }},
 	)
 	all = append(all, m.navItems()...)
 	for _, s := range m.sessions {

@@ -49,7 +49,8 @@ echo '{"number":5,"url":"u5","state":"OPEN","mergeable":"MERGEABLE","headRefOid"
 t "pr: red names the failed checks" '[ "$(W pr:5 --max 0)" = "pr 5 checks=red failed=unit u5" ]'
 echo '{"number":5,"url":"u5","state":"OPEN","mergeable":"MERGEABLE","headRefOid":"abc1234","statusCheckRollup":[{"name":"unit","status":"IN_PROGRESS"}]}' > "$T/pr.json"
 t "pr: pending → heartbeat" 'W pr:5 --max 0; [ $? -eq 4 ]'
-( sleep 2; echo '{"number":5,"url":"u5","state":"MERGED","mergeable":"UNKNOWN","headRefOid":"abc1234","statusCheckRollup":[{"name":"unit","status":"IN_PROGRESS"}]}' > "$T/pr.json" ) &
+# Written aside and renamed, so a poll never reads a half-written file.
+( sleep 2; echo '{"number":5,"url":"u5","state":"MERGED","mergeable":"UNKNOWN","headRefOid":"abc1234","statusCheckRollup":[{"name":"unit","status":"IN_PROGRESS"}]}' > "$T/pr.json.new" && mv "$T/pr.json.new" "$T/pr.json" ) &
 t "pr: merge wakes it" '[ "$(W pr:5 --every 1 --max 1)" = "pr 5 merged u5" ]'
 wait
 echo '{"status":"completed","conclusion":"failure","name":"CI","url":"r1","jobs":[{"name":"build","conclusion":"failure"},{"name":"lint","conclusion":"success"}]}' > "$T/run.json"
@@ -259,6 +260,11 @@ t "install.sh: --no-skills skips skills install" 'LK b "$L/install.sh" --no-skil
 t "install.sh: no agent found still installs the binary" 'FAKE_SKILLS_FAIL=1 LK e "$L/install.sh" 0.0.0 </dev/null && grep -q "no harness found" "$L/err" && grep -q "skills install" "$L/err"'
 t "install.sh: --update installs harness and the skills" 'LK d "$L/install.sh" --update 0.0.0 </dev/null && grep -q "(smithy-[a-z]*-[a-z0-9]*\.tar\.gz)" "$L/err" && ! grep -q harness- "$L/err" && grep -qx "skills install" "$L/khd/calls"'
 t "install.sh: no build question on a tty" ': > "$L/ans"; LK e env SMITHY_TTY="$L/ans" "$L/install.sh" 0.0.0 && ! grep -q "which build" "$L/err"'
+t "install.sh: --server installs the skills and the daemon service" 'LK s1 "$L/install.sh" --server 0.0.0 </dev/null && grep -qx "skills install" "$L/khs1/calls" && grep -qx "daemon install" "$L/khs1/calls"'
+t "install.sh: --client installs the binary only" 'LK s2 "$L/install.sh" --client 0.0.0 </dev/null && ! grep -q "skills install" "$L/khs2/calls" 2>/dev/null && ! grep -q "daemon install" "$L/khs2/calls" 2>/dev/null && grep -q "servers add" "$L/err" && grep -q "config set client.local_daemon off" "$L/khs2/calls"'
+t "install.sh: the role question on a tty (2 is client)" 'echo 2 > "$L/ans"; LK s3 env SMITHY_TTY="$L/ans" "$L/install.sh" 0.0.0 && grep -q "\[1\] server" "$L/err" && ! grep -q "skills install" "$L/khs3/calls" 2>/dev/null'
+t "install.sh: --yes asks nothing and installs both" 'echo 1 > "$L/ans"; LK s4 env SMITHY_TTY="$L/ans" "$L/install.sh" --yes 0.0.0 && ! grep -q "\[1\] server" "$L/err" && grep -qx "skills install" "$L/khs4/calls" && ! grep -q "daemon install" "$L/khs4/calls"'
+t "install.sh: --dry-run downloads nothing" 'rm -f "$L/rel-full.gets"; LK s5 "$L/install.sh" --server --dry-run 0.0.0 </dev/null && grep -q "would run: smithy daemon install" "$L/err" && [ ! -e "$L/rel-full.gets" ] && [ ! -e "$L/khs5/.local/share/smithy" ]'
 t "install.sh: rejects a bad version" 'env -u SMITHY_BIN HOME="$L/Hbad" SMITHY_HOME="$L/bad" PATH="$L/sys" "$L/install.sh" "../x" 2>"$L/err"; [ $? -eq 3 ] && grep -q "bad version" "$L/err"'
 # standard layout: ~/.local/share/smithy/versions + ~/.local/bin/smithy, uninstall
 LI() { h=$1; shift; env -u SMITHY_BIN -u SMITHY_TTY -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/I$h" SMITHY_HOME="$L/I$h/.smithy" SHELL=/bin/zsh TMPDIR="$L/tmp" PATH="$L/kind:$L/sys" "$@" 2>"$L/err"; }

@@ -48,6 +48,22 @@ func TestPairCodeIsOneTimeAndShortLived(t *testing.T) {
 	}
 }
 
+func TestPairNameClashKeepsTheCode(t *testing.T) {
+	t.Parallel()
+	p, _ := newPairing(t)
+	c1, _ := p.NewCode()
+	if _, err := p.Redeem(c1, "laptop"); err != nil {
+		t.Fatal(err)
+	}
+	c2, _ := p.NewCode()
+	if _, err := p.Redeem(c2, "laptop"); err == nil || !strings.Contains(err.Error(), "already paired") {
+		t.Fatalf("a taken name is refused: %v", err)
+	}
+	if _, err := p.Redeem(c2, "laptop-2"); err != nil {
+		t.Fatalf("the code survives a name clash, so join can retry another name: %v", err)
+	}
+}
+
 func TestPairFailuresLockOutPerAddress(t *testing.T) {
 	t.Parallel()
 	p, now := newPairing(t)
@@ -64,7 +80,7 @@ func TestPairFailuresLockOutPerAddress(t *testing.T) {
 	if _, err := p.RedeemFrom("1.2.3.4", code, "late"); err == nil {
 		t.Fatal("a new code does not lift the lockout")
 	}
-	for i := 0; i < 20*PairMaxFails; i++ {
+	for i := 0; i < PairGlobalFails-PairMaxFails-1; i++ {
 		p.RedeemFrom(fmt.Sprint("10.0.", i/250, ".", i%250), "ZZZZ-ZZZZ", "x")
 	}
 	if _, err := p.RedeemFrom("5.6.7.8", code, "other"); err != nil {
@@ -90,13 +106,13 @@ func TestPairDevicesAndRevoke(t *testing.T) {
 	if err != nil || len(ds) != 1 || ds[0].Name != "phone" {
 		t.Fatalf("%+v %v", ds, err)
 	}
-	if err := p.Revoke("phone"); err != nil {
+	if _, err := p.Revoke("phone"); err != nil {
 		t.Fatal(err)
 	}
 	if p.Valid(tok) {
 		t.Fatal("a revoked device is refused")
 	}
-	if err := p.Revoke("phone"); err == nil {
+	if _, err := p.Revoke("phone"); err == nil {
 		t.Fatal("unknown device")
 	}
 }

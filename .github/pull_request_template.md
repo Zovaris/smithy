@@ -12,6 +12,6 @@
 
 ## Checklist
 
-- [ ] Entry under **Unreleased** in CHANGELOG.md
+- [ ] Fragment `changes/<id>.md` (not a CHANGELOG.md edit; see changes/README.md)
 - [ ] `bash tests/skills.sh` green after skill text edits
 - [ ] `go run ./tools/sync-shared` run if `shared/` changed

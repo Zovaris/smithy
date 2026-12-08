@@ -11,6 +11,13 @@ export type { Services };
 export const TEND_MODES: TendMode[] = ["off", "watch", "fix"];
 export const OFFERED = "tend.offered";
 
+// serviceLabel is the header pill's one short state: Manual when nothing runs on its own.
+export function serviceLabel(auto: boolean, mode: TendMode): string {
+  const tend = mode === "off" ? "" : mode === "watch" ? "Watch" : "Fix";
+  if (auto) return tend ? "Auto · " + tend : "Auto";
+  return tend || "Manual";
+}
+
 let cur: Services | null = null;
 const subs = new Set<(s: Services | null) => void>();
 const put = (s: Services | null) => ((cur = s), subs.forEach((f) => f(s)));

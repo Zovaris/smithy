@@ -172,6 +172,14 @@ type Session struct {
 	PRs    []string     `json:"prs,omitempty"`
 	Links  []string     `json:"links,omitempty"`
 	Parent string       `json:"parent,omitempty"`
+	// ForkOf is the session this one was forked from, at its message ForkAt (that message's
+	// event seq); the fork starts with the conversation up to it.
+	ForkOf string `json:"fork_of,omitempty"`
+	ForkAt int64  `json:"fork_at,omitempty"`
+	// CutFrom is the session a /cut continued into this one; CutTo the one this session was cut
+	// into. The history before the cut stays in the older session.
+	CutFrom string `json:"cut_from,omitempty"`
+	CutTo   string `json:"cut_to,omitempty"`
 	// Goal is pinned by a person (/goal); the daemon continues the session toward it.
 	Goal      string `json:"goal,omitempty"`
 	GoalState string `json:"goal_state,omitempty"`
@@ -262,8 +270,9 @@ type Setup struct {
 	Default   AgentChoice               `json:"default"`
 	Chosen    bool                      `json:"chosen"` // false on first run: no agent picked or used yet
 	Kit       KitChoice                 `json:"kit"`
-	Skills    []string                  `json:"skills"` // installed skills the kit can link in
-	Paths     map[string]string         `json:"paths"`  // skill name to its SKILL.md, to invoke it from chat
+	Skills    []string                  `json:"skills"`          // installed skills the kit can link in
+	Paths     map[string]string         `json:"paths"`           // skill name to its SKILL.md, to invoke it from chat
+	Descs     map[string]string         `json:"descs,omitempty"` // skill name to the one-line description in its SKILL.md frontmatter
 	Harnesses []skills.HarnessInventory `json:"harnesses"`
 	Effort    agents.EffortRules        `json:"effort"` // the CLIs that take effort and the levels a session may set
 }
@@ -276,6 +285,16 @@ type State struct {
 	Pending []Decision `json:"pending"`
 	Serve   any        `json:"serve,omitempty"`
 	Version string     `json:"version,omitempty"`
+	// Mode is the daemon's lifecycle (attached, linger, persistent); Linger its duration in linger.
+	Mode   string `json:"mode,omitempty"`
+	Linger string `json:"linger,omitempty"`
+	// ExitAt is when the daemon exits on its own, set only with no client and no running work.
+	ExitAt *time.Time `json:"exit_at,omitempty"`
+	// Working is true while work runs that closing the last client would not stop.
+	Working bool `json:"working"`
+	// Service is true when the daemon runs under an installed service (smithy daemon install).
+	Service bool `json:"service,omitempty"`
+	API     int  `json:"api"` // the API version (daemon.APIVersion) a bundled client checks before it talks
 }
 
 // TaskBoard is GET /v1/tasks: a project's task lists, the files `smithy tasks` reads.
@@ -298,11 +317,12 @@ type TaskCard struct {
 	Blockers []string `json:"blockers"`
 }
 
-// TaskList is one task dir and its tasks in NN order.
+// TaskList is one task dir and its tasks in NN order; Updated is its newest task file's change.
 type TaskList struct {
-	Dir   string     `json:"dir"`
-	Name  string     `json:"name"`
-	Tasks []TaskCard `json:"tasks"`
+	Dir     string     `json:"dir"`
+	Name    string     `json:"name"`
+	Updated time.Time  `json:"updated"`
+	Tasks   []TaskCard `json:"tasks"`
 }
 
 // PlanList is GET /v1/plans: every plan in the plans folder (Home, <home>/<repo>/<plan>), the
@@ -471,6 +491,37 @@ type BtwAnswer struct {
 	Model    string   `json:"model,omitempty"`
 	Error    string   `json:"error,omitempty"`
 	CostUSD  *float64 `json:"cost_usd,omitempty"`
+}
+
+// Handoff is POST /v1/sessions/{id}/handoff: the Markdown file a subagent wrote from the session
+// for another session, agent or harness to continue it, and, when it migrated, the session started
+// on Agent and Model with the file as its first message.
+type Handoff struct {
+	Session  string `json:"session"`
+	Path     string `json:"path"`
+	Agent    string `json:"agent,omitempty"`
+	Model    string `json:"model,omitempty"`
+	Migrated string `json:"migrated,omitempty"`
+}
+
+// ImportableSession is one session another harness keeps on the machine (GET /v1/migrate/sessions).
+type ImportableSession struct {
+	Harness string    `json:"harness"`
+	ID      string    `json:"id"`
+	Title   string    `json:"title"`
+	Dir     string    `json:"dir,omitempty"`
+	Updated time.Time `json:"updated"`
+	Resume  string    `json:"resume"`
+}
+
+// ImportedSession is POST /v1/migrate/import: the smithy session started from another harness's
+// session Source, and the command that resumes the original there.
+type ImportedSession struct {
+	Session string `json:"session"`
+	Harness string `json:"harness"`
+	Source  string `json:"source"`
+	Resume  string `json:"resume"`
+	Dir     string `json:"dir"`
 }
 
 // TaskRunReq is the task_run tool's request: a shell command or a workflow name, run in the

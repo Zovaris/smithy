@@ -9,20 +9,25 @@ export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: 
 export type Sess = {
   id: string; agent: string; model?: string; effort?: string; dir: string; title: string;
   status: Status; detail?: string; created: string; updated: string; usage?: Usage; parent?: string;
-  goal?: string; goal_state?: string; archived?: boolean; active?: string;
+  goal?: string; goal_state?: string; archived?: boolean; active?: string; fork_of?: string; fork_at?: number; cut_from?: string; cut_to?: string;
 };
 // Cache is a turn's token split (session_cache), for the cache hit rate.
 export type Cache = { input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number; cache_read_known?: boolean; cache_read_incomplete?: boolean };
+// Limits is the plan's 5-hour and weekly windows claude last reported (session_limits): the share used (0 to 1) and the reset in Unix seconds.
+export type Window = { utilization: number; resets_at?: number; status?: string };
+export type Limits = { five_hour?: Window; seven_day?: Window };
 export type PR = { number: number; title: string; url: string; branch?: string; checks?: string; draft?: boolean };
 // Changes is session_changes: the folder's branch, uncommitted lines and open PRs.
 export type Changes = { branch?: string; added: number; removed: number; files: number; gh: boolean; pr?: PR; mine?: PR[] };
-export type Tool = { id?: string; name: string; args?: unknown; output?: string; is_error?: boolean };
+// at is when the call finished (its event's time) and took how long it ran, when the runner said.
+export type Tool = { id?: string; name: string; args?: unknown; output?: string; is_error?: boolean; took?: string; at?: string };
 export type Part = { kind: "text"; text: string } | { kind: "tools"; tools: Tool[] } | { kind: "decision"; id: string };
 // Shell is a `!cmd` run (session_shell): the first and last 250 lines, cut set when a "… N lines
 // cut …" line sits between them.
 export type ShellLine = { text: string; err?: boolean };
 export type Shell = { id?: string; cmd: string; dir?: string; lines: ShellLine[]; code: number; error?: string; took_ms?: number; cut?: boolean };
-export type Item = { kind: "you"; text: string; at: string } | { kind: "agent"; parts: Part[]; at: string } | { kind: "shell"; x: Shell; at: string } | { kind: "note"; text: string; at: string };
+// seq is the session_message event's: the message a fork starts from.
+export type Item = { kind: "you"; text: string; at: string; seq?: number } | { kind: "agent"; parts: Part[]; at: string; end?: string; out?: number; gen?: number; failed?: boolean; seq?: number } | { kind: "shell"; x: Shell; at: string } | { kind: "note"; text: string; at: string };
 
 export type Diff = { stat: string; patch: string; truncated: boolean; at: string };
 // multi: several options may be picked (the answer joins them with ", "); other: free text is taken.
@@ -41,6 +46,7 @@ export type Store = {
   // ctx is the context in use: the last measured turn, or a later estimate (est) after a compaction.
   ctx?: Record<string, { used: number; est?: boolean }>;
   cache?: Record<string, Cache>;
+  limits?: Record<string, Limits>;
 };
 
 export type Note = { at: string; workflow: string; title: string; text: string };
@@ -78,7 +84,7 @@ export function sessionOf(id: string, session = ""): string {
 }
 
 type Turn = Extract<Item, { kind: "agent" }>;
-type Keyed = "sessions" | "convo" | "diffs" | "changes" | "cache" | "ctx" | "links";
+type Keyed = "sessions" | "convo" | "diffs" | "changes" | "cache" | "ctx" | "links" | "limits";
 
 // fold applies one event; a live event costs a copy of the maps it touches.
 export const fold = (s: Store, e: Ev): Store => foldAll(s, [e]);
@@ -127,9 +133,10 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         copied.n += last.parts.length;
         mine.add((last = l[l.length - 1] = { ...last, parts: [...last.parts] }));
       }
+      last.end = at;
       return last;
     }
-    const turn: Turn = { kind: "agent", parts: [], at };
+    const turn: Turn = { kind: "agent", parts: [], at, end: at };
     mine.add(turn);
     l.push(turn);
     return turn;
@@ -177,17 +184,26 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         if (!sess) return;
         const st: Status = STATUSES.includes(d.status) ? d.status : sess.status;
         own("sessions")[id] = { ...sess, status: st, detail: str(d.detail), updated: at };
+        const cv = n.convo[id];
+        // A failed status ends the answer before it: that answer is an error, not a reply.
+        if (st === "failed" && cv?.[cv.length - 1]?.kind === "agent" && !(cv[cv.length - 1] as Turn).failed) agentTurn(id).failed = true;
         touched.push(id);
         return;
       }
       case "session_archive":
         if (sess) own("sessions")[id] = { ...sess, archived: d.archived === true };
         return;
+      case "session_cut":
+        if (sess) own("sessions")[id] = { ...sess, cut_to: str(d.to) };
+        return;
       case "session_changes":
         own("changes")[id] = d as Changes;
         return;
       case "session_cache":
         own("cache")[id] = d as Cache;
+        return;
+      case "session_limits":
+        own("limits")[id] = d as Limits;
         return;
       case "session_context":
         if (d.used) own("ctx")[id] = d.estimated ? { used: d.used, est: true } : { used: d.used };
@@ -211,15 +227,25 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         const cost = d.cost_usd == null && u.cost_usd == null ? undefined : (u.cost_usd ?? 0) + (d.cost_usd ?? 0);
         const used = d.context_tokens || (d.input_tokens ?? 0) + (d.cache_read_tokens ?? 0) + (d.cache_write_tokens ?? 0);
         if (used) own("ctx")[id] = { used };
+        const cv = n.convo[id];
+        // A harness whose answer comes whole (codex) reports its usage before the answer: it opens
+        // the turn the answer then lands in.
+        const lastKind = cv?.[cv.length - 1]?.kind;
+        if (d.output_tokens && (lastKind === "agent" || lastKind === "you")) {
+          const t = agentTurn(id);
+          t.out = (t.out ?? 0) + d.output_tokens;
+          if (d.gen_ms) t.gen = (t.gen ?? 0) + d.gen_ms;
+        }
         own("sessions")[id] = { ...sess, usage: { input_tokens: (u.input_tokens ?? 0) + (d.input_tokens ?? 0), output_tokens: (u.output_tokens ?? 0) + (d.output_tokens ?? 0), cost_usd: cost } };
         return;
       }
       case "session_message": {
         if (!sess) return;
         const text = str(d.text);
-        if (d.role === "user") items(id).push({ kind: "you", text, at });
+        if (d.role === "user") items(id).push({ kind: "you", text, at, seq: e.seq });
         else {
           const turn = agentTurn(id);
+          turn.seq = e.seq;
           // The reply streams as session_text first. When the final message says something else (a
           // CLI's log can stream noise), it replaces the streamed text and keeps the tools.
           const streamed = turn.parts.flatMap((p) => (p.kind === "text" ? [p.text] : [])).join("");
@@ -245,9 +271,10 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         if (!sess || !str(d.name)) return;
         const parts = agentTurn(id).parts;
         const p = parts[parts.length - 1];
-        if (p?.kind === "tools" && mine.has(p)) p.tools.push(d as Tool);
+        const t = { ...d, at } as Tool;
+        if (p?.kind === "tools" && mine.has(p)) p.tools.push(t);
         else {
-          const q: Part = { kind: "tools", tools: p?.kind === "tools" ? [...p.tools, d as Tool] : [d as Tool] };
+          const q: Part = { kind: "tools", tools: p?.kind === "tools" ? [...p.tools, t] : [t] };
           mine.add(q);
           if (p?.kind === "tools") parts[parts.length - 1] = q;
           else parts.push(q);
@@ -382,6 +409,21 @@ function safe(s: string): unknown {
 
 // The sidebar's two groups: sessions at work or waiting on you, then the rest; order is kept.
 export const groupSessions = (ss: Sess[]) => ({ running: ss.filter((s) => s.status === "working" || s.status === "needs_you"), recent: ss.filter((s) => s.status !== "working" && s.status !== "needs_you") });
+
+// projectGroups groups sessions by project, in the order each project first appears (the list
+// comes newest first, so the most recently active project leads); inside one, the running and
+// waiting sessions go first, the rest keep their order. live counts the running and waiting ones.
+export function projectGroups(ss: Sess[]): { name: string; items: Sess[]; live: number }[] {
+  const by = new Map<string, Sess[]>();
+  for (const s of ss) {
+    const k = place(s);
+    by.set(k, [...(by.get(k) ?? []), s]);
+  }
+  return [...by].map(([name, l]) => {
+    const g = groupSessions(l);
+    return { name, items: [...g.running, ...g.recent], live: g.running.length };
+  });
+}
 
 
 // place is the session's project: its folder's last name.

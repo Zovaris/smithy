@@ -1,3 +1,4 @@
+import "./plain.css";
 import { CommandPalette, type CommandItem } from "@zovaris/sephiro/command-palette";
 import "@zovaris/sephiro/css/command-palette.css";
 import { ACTIONS } from "../lib/commands";
@@ -5,7 +6,6 @@ import { live } from "../lib/live";
 import { go, NAV, PAGES } from "../lib/router";
 import { open, sessions, STATUS_WORD, type Dec, type Sess } from "../lib/store";
 import { THEMES } from "../lib/theme";
-import { pref } from "../lib/prefs";
 import { split } from "./ui";
 import { current, focus, other, show, WIDE, without } from "../lib/split";
 
@@ -28,7 +28,6 @@ export function items(onAction: (a: string) => void, theme = "steel", hash = loc
     ...THEMES.map((t) => ({ id: "t:" + t.name, group: "Theme", icon: t.name === theme ? "●" : "○", label: "Theme: " + t.name, hint: t.hint, run: () => onAction("theme:" + t.name) })),
     { id: "l:left", group: "Layout", icon: "▏", label: "Show or hide the sidebar", shortcut: ["alt", "["], run: () => onAction("panel:left") },
     { id: "l:right", group: "Layout", icon: "▕", label: "Show or hide the side panel", shortcut: ["alt", "]"], run: () => onAction("panel:right") },
-    ...(["compact", "full"] as const).map((m) => ({ id: "l:" + m, group: "Layout", icon: pref("sidebar", "compact") === m ? "●" : "○", label: "Sidebar: " + m, run: () => onAction("sidebar:" + m) })),
     ...NAV.map((p) => ({ id: "p:" + p.id, group: "Go to", icon: "→", label: p.label, shortcut: ["alt", "shift", p.key], run: () => go(p.view) })),
     ...sessions(l.store).map((s) => ({ id: "s:" + s.id, group: "Sessions", icon: "·", label: s.title, hint: STATUS_WORD[s.status], run: () => go({ name: "session", id: s.id }) })),
     ...(ids.length > 1 ? [{ id: "x:split", group: "Split", icon: "×", label: "Close the focused pane", run: () => show(without(ids, focus.i)) }] : []),

@@ -6,7 +6,6 @@ import { Badge } from "@zovaris/sephiro/badge";
 import { Button } from "@zovaris/sephiro/button";
 import { Icon } from "@zovaris/sephiro/icon";
 import { IconButton } from "@zovaris/sephiro/icon-button";
-import { Kbd } from "@zovaris/sephiro/kbd";
 import { Notice } from "@zovaris/sephiro/notice";
 import "@zovaris/sephiro/css/badge.css";
 import "@zovaris/sephiro/css/button.css";
@@ -20,6 +19,7 @@ type Props = {
   placeholder: string;
   skills: string[];
   paths?: Record<string, string>;
+  descs?: Record<string, string>;
   agent?: string;
   shimmer?: number;
   working?: boolean;
@@ -27,6 +27,7 @@ type Props = {
   draft?: string;
   pills?: ComponentChildren;
   above?: ComponentChildren;
+  notice?: ComponentChildren;
   onSend: (text: string) => Promise<string>;
   onAction: (name: string, arg?: string) => void;
   onStop?: () => void;
@@ -38,7 +39,7 @@ type Props = {
 // installed skills, and `/effort ` the agent's levels. A smithy command runs here, `!cmd` runs in the session folder and pasted or
 // dropped images go with the next message; anything else goes to the agent. A new shimmer count
 // plays a short shimmer, the TUI's sign of the top effort.
-export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, working, canSend = true, draft, pills, above, onSend, onAction, onStop, onShell, onImage }: Props) {
+export function Composer({ placeholder, skills, paths, descs, agent = "", shimmer = 0, working, canSend = true, draft, pills, above, notice, onSend, onAction, onStop, onShell, onImage }: Props) {
   const [imgs, setImgs] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [sel, setSel] = useState(0);
@@ -51,7 +52,10 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
   const c = ax?.chip(text, skills);
   const ta = useRef<HTMLTextAreaElement>(null);
   const id = useId();
-  const list: Cmd[] = menu === "skills" ? skills.map((s) => ({ name: s, hint: "skill", kind: "skill" })) : [...suggest(text, skills, paths), ...effortSuggest(text, agent)];
+  // Skills first, then commands: the menu draws one heading over each group.
+  const list: Cmd[] = (menu === "skills" ? skills.map((s): Cmd => ({ name: s, hint: "skill", kind: "skill" })) : [...suggest(text, skills, paths), ...effortSuggest(text, agent)])
+    .map((c) => (c.kind === "skill" && descs?.[c.name] ? { ...c, hint: descs[c.name] } : c))
+    .sort((a, b) => +(a.kind !== "skill") - +(b.kind !== "skill"));
 
   useEffect(() => {
     if (draft != null) {
@@ -193,14 +197,18 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
 
   return (
     <div class="composer-wrap">
+      {notice && <div class="notices">{notice}</div>}
       {!!list.length && (
         <div class="menu" role="listbox" aria-label={menu === "skills" ? "Skills" : "Commands"}>
-          {menu === "skills" && <h4>Start the message with a skill</h4>}
           {list.map((c, i) => (
-            <button role="option" class={c.kind === "skill" ? "skill" : undefined} aria-selected={i === sel} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c)}>
-              <span class="mono">{c.kind === "skill" && <span class="sk" aria-label="skill">◆ </span>}/{c.name}</span>
-              <span class="t3">{c.hint}</span>
-            </button>
+            <>
+              {(i === 0 || (c.kind === "skill") !== (list[i - 1].kind === "skill")) && <h4 role="presentation">{c.kind === "skill" ? "Skills" : "Commands"}</h4>}
+              <button role="option" aria-selected={i === sel} title={c.hint} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c)}>
+                <Icon name={c.kind === "skill" ? "bolt" : "term"} size={14} />
+                <span class="n">/{c.name}</span>
+                <span class="t3">{c.hint === "skill" ? "" : c.hint}</span>
+              </button>
+            </>
           ))}
         </div>
       )}
@@ -235,14 +243,11 @@ export function Composer({ placeholder, skills, paths, agent = "", shimmer = 0, 
         </div>
         <div class="row">
           {pills}
-          {!!skills.length && (
-            <Button variant="quiet" size="sm" className="pill" aria-haspopup="listbox" aria-expanded={menu === "skills"} onClick={() => setMenu(menu ? "" : "skills")}>
-              <Icon name="layers" />
-              <span class="hide-s">Skills</span>
-            </Button>
-          )}
           <span class="sp" />
-          <span class="hints" aria-hidden="true"><Kbd keys="/" /> commands</span>
+          <Button variant="quiet" size="sm" className="pill cmds" aria-haspopup="listbox" aria-expanded={!!list.length} title="Commands and skills" onClick={() => (list.length ? setMenu("") : text ? setMenu("skills") : setText("/"), ta.current?.focus())}>
+            <kbd class="sph-kbd">/</kbd>
+            <span class="hide-s">commands</span>
+          </Button>
           {onShell && intent(text).kind === "shell" && (
             <Button variant="quiet" size="sm" className="pill" title="Run as a background task (!&cmd)" disabled={busy || !canSend} onClick={() => submit(true)}>
               <Icon name="clock" />

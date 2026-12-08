@@ -41,6 +41,7 @@ type Row struct {
 	Head   bool        `json:"head,omitempty"`
 	URL    string      `json:"url,omitempty"`
 	Detail [][2]string `json:"detail,omitempty"`
+	Prev   string      `json:"prev,omitempty"` // the same count over the period before, when known
 }
 
 // Names are the views in order.
@@ -85,6 +86,9 @@ func Build(s Snapshot) Report {
 			v.Cols, v.Rows = []string{"", ""}, systemRows(s)
 		case "History":
 			v.Cols, v.Rows = []string{"issue", "title", "PR", "outcome", "cost", "at"}, historyRows(s)
+		}
+		if v.Rows == nil {
+			v.Rows = []Row{}
 		}
 		r.Views = append(r.Views, v)
 	}
@@ -132,6 +136,9 @@ func Counts(s Snapshot) (working, waiting, stuck, ready, ciRunning int) {
 
 func kv(k, v, tone string) Row { return Row{Cells: []string{k, v}, Tone: tone} }
 
+// prev sets a count row's value over the period before it.
+func prev(r Row, n int) Row { r.Prev = fmt.Sprint(n); return r }
+
 func head(s string) Row { return Row{Cells: []string{s, ""}, Head: true} }
 
 func overviewRows(s Snapshot) []Row {
@@ -164,6 +171,7 @@ func overviewRows(s Snapshot) []Row {
 		out = append(out, kv("spend today", v, ""))
 	}
 	launched, done := throughput(s.Events, s.At)
+	pl, pd := throughput(s.Events, s.At.Add(-24*time.Hour))
 	working, waiting, stuck, ready, ci := Counts(s)
 	out = append(out, head("Workers"),
 		kv("working", fmt.Sprint(working), "accent"),
@@ -171,8 +179,8 @@ func overviewRows(s Snapshot) []Row {
 		kv("stuck", fmt.Sprint(stuck), map[bool]string{true: "err"}[stuck > 0]),
 		kv("ready", fmt.Sprint(ready), map[bool]string{true: "ok"}[ready > 0]),
 		kv("CI running", fmt.Sprint(ci), ""),
-		kv("launched, last 24 h", fmt.Sprint(sum(launched)), ""),
-		kv("done, last 24 h", fmt.Sprint(sum(done)), ""))
+		prev(kv("launched, last 24 h", fmt.Sprint(sum(launched)), ""), sum(pl)),
+		prev(kv("done, last 24 h", fmt.Sprint(sum(done)), ""), sum(pd)))
 	out = append(out, head("CI"))
 	runs := ciRuns(s.Events, 20)
 	if len(runs) == 0 {

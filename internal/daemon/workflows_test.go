@@ -123,7 +123,7 @@ func TestSchedulesAPI(t *testing.T) {
 	if res := do(t, "POST", u+"/v1/schedules", `{"name":"bad","workflow":"nope","cron":"0 9 * * *"}`, auth); res.StatusCode != 400 {
 		t.Fatalf("schedule for a missing workflow: %d", res.StatusCode)
 	}
-	if sv.WorkflowsScheduled() {
+	if sv.SchedulesEnabled() {
 		t.Fatal("nothing enabled yet")
 	}
 	if res := do(t, "POST", u+"/v1/schedules/daily/enable", "{}", auth); res.StatusCode != 200 {
@@ -131,8 +131,11 @@ func TestSchedulesAPI(t *testing.T) {
 	}
 	var l ScheduleList
 	json.NewDecoder(do(t, "GET", u+"/v1/schedules", "", auth).Body).Decode(&l)
-	if len(l.Schedules) != 1 || !l.Schedules[0].Enabled || l.Schedules[0].Next == nil || !sv.WorkflowsScheduled() {
+	if len(l.Schedules) != 1 || !l.Schedules[0].Enabled || l.Schedules[0].Next == nil || !sv.SchedulesEnabled() {
 		t.Fatalf("%+v", l)
+	}
+	if sv.WorkflowsRunning() {
+		t.Fatal("an enabled schedule counted as running work: a linger daemon would never exit")
 	}
 	if res := do(t, "DELETE", u+"/v1/schedules/daily", "", auth); res.StatusCode != 200 {
 		t.Fatalf("remove: %d", res.StatusCode)

@@ -1,6 +1,7 @@
 package stats
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -112,5 +113,36 @@ func TestPlanRowsCountTodoTasksWaitingOnABlocker(t *testing.T) {
 	rs := planRows(Snapshot{Tasks: []TaskList{{Dir: "/p/smithy/v2", Total: 3, Counts: map[string]int{"doing": 1, "todo": 2}, Tasks: ts}}})
 	if got := strings.Join(rs[0].Cells, "|"); got != "v2|0/3|1|2|1" {
 		t.Fatalf("row %s", got)
+	}
+}
+
+func TestEmptyViewsSendRowsAsAnEmptyList(t *testing.T) {
+	b, err := json.Marshal(Build(Snapshot{At: fixedNow}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), `"rows":null`) {
+		t.Fatalf("a view sent null rows: %s", b)
+	}
+}
+
+func TestOverviewCountsCarryThePreviousDay(t *testing.T) {
+	h := func(n int) time.Time { return fixedNow.Add(-time.Duration(n) * time.Hour) }
+	s := Snapshot{At: fixedNow, Events: []events.Event{
+		{T: h(30), Kind: "launched"}, {T: h(40), Kind: "launched"}, {T: h(30), Kind: "merged"},
+		{T: h(2), Kind: "launched"}, {T: h(60), Kind: "launched"},
+	}}
+	got := map[string][2]string{}
+	for _, r := range overviewRows(s) {
+		got[r.Cells[0]] = [2]string{r.Cells[1], r.Prev}
+	}
+	if g := got["launched, last 24 h"]; g != [2]string{"1", "2"} {
+		t.Errorf("launched: %q, want 1 now and 2 the day before", g)
+	}
+	if g := got["done, last 24 h"]; g != [2]string{"0", "1"} {
+		t.Errorf("done: %q, want 0 now and 1 the day before", g)
+	}
+	if g := got["working"]; g[1] != "" {
+		t.Errorf("working has no earlier period, got prev %q", g[1])
 	}
 }

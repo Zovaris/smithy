@@ -39,11 +39,21 @@ and writes every event to `~/.smithy/smithy.db`. `smithy auto serve` starts it i
 (same flags, same view) or, when one already runs, attaches and prints its events.
 
 Bare `smithy` is the one command: it attaches to the local daemon, or starts it in the
-background first. The daemon outlives the chat so work and the web keep going, and exits on its
-own after `daemon.idle_exit` (default `30m`, `0` never) with no clients and no running work;
-`smithy stop` stops it. `smithy --standalone` runs a private daemon inside the chat process that
+background first. How long it outlives the chat is `daemon.mode`: `linger` (default) exits
+`daemon.linger` (5m) after the last client (TUI, web, app) closes, `attached` about 10s after (a
+reload or reconnect inside that keeps it), `persistent` runs until `smithy stop`. Running work holds
+the exit until it ends in every mode, and quitting the TUI on an attached daemon with sessions
+working asks first (keep going, stop them and quit, or cancel); the web shows a badge and a
+leave-page confirm then. Enabled schedules are not running work: they only fire while the daemon
+runs, so use `persistent` or a service for them. `smithy stop` stops it. `smithy --standalone` runs a private daemon inside the chat process that
 stops with it (tests, CI, one-off). `smithy daemon` stays the foreground server for hosts
-(systemd) and never idle-exits unless given `--idle-exit`. `GET /v1/state` reports the daemon's
+(it is persistent unless given `--mode`). `smithy daemon install` runs it as a service of this user
+instead: a launchd user agent on macOS, a systemd user unit on Linux (`--system` for a system unit;
+a user unit needs `loginctl enable-linger` to outlive the login), a Task Scheduler ONLOGON task on
+Windows. The service records PATH at install, keeps workers running across a restart
+(`KillMode=process`, launchd `AbandonProcessGroup`), logs to `~/.smithy/daemon.log`, and
+`smithy update` restarts it on the new binary (asking first when `api:` sessions work inside it).
+`smithy daemon status` shows the mode and, in attached or linger, when it exits. `GET /v1/state` reports the daemon's
 `version`; the chat warns when it differs from its own.
 
 ```
@@ -110,8 +120,8 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   the live channel's `jobs` topic carries each change and `job/<id>` the output.
 - Bench: `GET /v1/bench`, `GET /v1/bench/compare`, `POST /v1/bench/run` (`{"agent","model"}`) and
   `GET /v1/bench/status`.
-- This machine's daemon token only: `POST /v1/pair/code` (a one-time pairing code), `GET|POST /v1/servers` (list, pair and save a server),
-  `DELETE /v1/servers/{name}`, `POST /v1/sessions/{id}/shell` (`{"cmd","background"}`, run in the
+- This machine's daemon token only: `POST /v1/pair/code` (a one-time pairing code, with `join` and `qr` when the daemon knows a route others reach it on), `GET|POST /v1/servers` (list with `default`; pair and save from `{join}` or `{name,url,code}`, 409 `needs_code`),
+  `PATCH|DELETE /v1/servers/{name}` (`{"name","default"}` renames and sets the default), `GET /v1/peers` (Tailscale peers running smithy, not saved yet), `POST /v1/sessions/{id}/shell` (`{"cmd","background"}`, run in the
   session folder as a background task: 200 with the run, or 202 `{id, running}` once it passes
   `shell.background_after` or with `background`), `POST /v1/jobs/{id}/stop` and `POST /v1/images` (`{"data"}`, up to 32 MiB, saved for the next
   message).
@@ -133,25 +143,61 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 - `daemon.socket true` also serves the API on `~/.smithy/daemon.sock` (mode 0600, the same
   token); `daemon.json` names it and the local TUI and `smithy attach` use it, falling back to
   the port. Windows skips it.
-- Remote access: `tailscale serve --bg 7477` puts it on your tailnet over HTTPS with the
-  identity header; smithy itself only reads `tailscale status --json` (for `smithy servers discover`). Any local process can send that header, so set
+- Remote access, two steps: `smithy remote on` here, `smithy join <string>` on the other machine.
+  `remote on` checks that Tailscale runs and is logged in (it finds the macOS and Windows app's CLI
+  off PATH, or `SMITHY_TAILSCALE`), asks before it runs `tailscale serve --bg <port>` (HTTPS on
+  this machine's `*.ts.net` name), offers your own Tailscale login for `daemon.allow` (applied
+  without a restart), starts the daemon if none runs and prints a join string
+  `smithy://pair/<code>/<daemon id>/<name>/<url>[,<url>]` (no character a shell needs quoted)
+  plus a QR code. The code is the one
+  `smithy pair` makes: one use, 5 minutes. `join` tries each url, refuses a daemon whose hello
+  answers another id, pairs, saves the server (name, url, every route, id, device token) and makes
+  it the default, then opens smithy there. `remote status` and `remote off` (which asks, then
+  `tailscale serve --https=443 off`) round it out; `--ssh` and `--cloudflare`
+  (ADR 0023) are not available yet.
+- Over SSH, nothing to set up on the host but `smithy` on its non-interactive PATH:
+  `smithy join ssh://me@box[:port]` runs your own `ssh` (`SMITHY_SSH` overrides it), so
+  `~/.ssh/config`, the agent, ProxyJump and hardware keys work, and ssh may ask for the host key
+  or a passphrase the first time. It runs `smithy bridge --pair <this host>` there, which mints a
+  device token over that session (no pairing code: ssh already checked you are the daemon's OS
+  user) and saves the server as `ssh://me@box` with it. From then on each connection runs
+  `ssh -T -o BatchMode=yes box smithy bridge`: it starts the daemon if needed, writes
+  `SMITHY-BRIDGE/1` (login banners before it are skipped) and copies stdio to the daemon's
+  loopback port, so the chat, `smithy servers`, `/connect` and the web switcher work unchanged and
+  reconnect the same way. Nothing listens on the network. `smithy pair revoke` removes the device. Any local process can send the identity header, so set
   `daemon.allow` only on a machine where every local user is trusted (the dedicated OS user above).
+  A refused login gets a 401 that names `daemon.allow`.
+- No system Tailscale (a VPS, a NAS, a container): `smithy remote on --tailnet` asks, then the
+  daemon joins your tailnet itself as a new device (an embedded `tailscale.com/tsnet` node, keys
+  in `~/.smithy/tsnet`, mode 0700) and serves HTTPS on port 443 of its own `*.ts.net` name. It
+  prints a login URL to open once, or logs in with `--auth-key-file <file>` (or `TS_AUTHKEY`; the
+  key is sent once and never saved). `--name`, `--tag tag:x`, `--ephemeral` and `--control-url`
+  (Headscale, best effort) are saved as `remote.tailnet*`, so the daemon starts the node again on
+  its next start. On the node a peer's login comes from WhoIs on its connection, never a header,
+  so `daemon.allow` cannot be spoofed there; a tagged peer has no login, a Host other than the node's names is
+  refused and the daemon token does not work. `remote status --tailnet` and `remote off --tailnet`
+  show and stop it.
 - Another machine without tailscale serve: set `daemon.listen` to this machine's Tailscale
   `ip:port` (100.64.0.0/10 or fd7a:115c:a1e0::/48; the listener is plain HTTP, so any other address
   is refused, and off a tailnet you put a TLS proxy such as `tailscale serve` in front of the
-  loopback port instead), run `smithy pair` here and `smithy servers add <name> http://<ip>:<port>
-  --code <code>` there. That listener takes only paired devices' bearer tokens (revoked with `smithy
+  loopback port instead), run `smithy pair` here and `smithy join http://<ip>:<port> <code>`
+  there (`remote on` adds this route to its join string when `daemon.listen` is set). That listener takes only paired devices' bearer tokens (revoked with `smithy
   pair revoke`), never the daemon token or the login header. Settings routes (`/v1/guard/suggested`,
   `/v1/setup/kit`, `/v1/setup/skills/install`) and `/v1/servers` need the daemon token, so a device
   cannot change them. `smithy servers` lists saved daemons with their status,
   `smithy servers discover` finds Tailscale peers running smithy, and `/connect` in the chat or
-  the web sidebar switches between them; `--server` / `SMITHY_SERVER` pick one for a run.
+  the web sidebar switches between them; `--server` / `SMITHY_SERVER` pick one for a run. A pick in
+  `/connect` no longer changes the saved default (`smithy servers use` does); a peer or a typed url
+  that needs pairing asks for the code there, and "Enter host" takes a join string. When the server
+  bare smithy opens does not answer, it shows why (offline, not paired, another error) and the
+  servers to switch to (`r` retry, `l` local) instead of exiting.
 - `smithy attach [url]` follows it in a terminal UI: live events, the decisions waiting on you
   (keys 1-9 answer; the first answer wins, a later one shows the recorded outcome), and on a lost
   connection it retries and resumes after the last event seen, so a daemon restart neither
   repeats nor drops events. Without a url it uses the local daemon and its token; a non-loopback
   url sends no token (`daemon.allow` decides).
-- `smithy doctor` reports whether it runs, a stale `daemon.json`, and a token readable by others.
+- `smithy doctor` reports whether it runs, a stale `daemon.json`, and a token readable by others;
+  with `daemon.allow` set it also checks that Tailscale runs, is logged in and serves the daemon.
 
 ![How remote access works](remote.svg)
 
@@ -176,6 +222,12 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 - `idea:` intake: write `idea: <what you want>` in the main Telegram chat and smithy plans it and
   posts the plan back. Nothing runs without your yes; on yes the tasks land on the board with the
   `intake` label and wait there for your review.
+- One bot for many servers: the daemon with the bot also follows every saved server
+  (`servers.json`, `smithy join`) and relays its decisions, notes and chat answers, each resuming
+  from its own cursor. With more than one server, titles start with `[server]`. In the main chat
+  `/servers` lists them and `/server <name>` picks where your new chats and `idea:`s go (`/server
+  local` goes back); replies and buttons always reach the server they came from. A failed action on a server
+  says so in chat (details in the daemon log). Run the bot on one daemon only: a token has one receiver.
 - Weekly report: `smithy report week` prints what shipped, what failed, time and cost per harness
   and the decisions still waiting. The daemon posts it on Mondays only when you add the `report`
   kind to a connector's kinds.

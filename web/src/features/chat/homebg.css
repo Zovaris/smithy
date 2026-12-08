@@ -1,0 +1,40 @@
+/* The Home background: the painting (desktop app) or the generated field (a browser, or art off)
+   fills the whole view, uncut, behind the new-session panel. A painting is named in the corner:
+   one small chip in the page colour with its artist, title and year, and a button for another. */
+.ns-bg, .ns-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .6s ease-out; }
+.ns-bg:is([data-ready], [data-gen]), .ns-layer:is([data-ready], [data-gen]) { opacity: 1; }
+/* A new painting is another canvas stacked on the old one; a script crossfades them (opacity only). */
+.ns-art { position: absolute; inset: 0; pointer-events: none; }
+.ns-credit { position: absolute; z-index: 1; left: 12px; bottom: 12px; display: flex; align-items: center; max-width: calc(100% - 24px); height: 24px; margin: 0; padding-inline-end: 8px; border-radius: var(--radius-sm); background: var(--t-bg); font-size: 12px; color: var(--t-text-2); }
+.ns-credit .ns-text { display: grid; }
+.ns-credit .ns-text > span { grid-area: 1 / 1; }
+.ns-credit span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-credit .sph-icon-button { flex: none; margin-block: -4px; background: none; color: var(--t-text-2); }
+.ns-credit .sph-icon-button:hover { color: var(--t-text); }
+.ns-credit .sph-icon-button svg { width: 14px; height: 14px; }
+@media (prefers-reduced-motion: reduce) { .ns-bg, .ns-layer { transition: none; } }
+
+/* Over a painting the panel lets it through: per theme, the most translucent page colour that,
+   frosted, keeps every line of text on it at 4.5:1 over all twenty. The bell is a square of the same glass. */
+.main { --ns-glass-light: 70%; --ns-glass-dark: 40%; }
+.ns-home:has(.ns-layer:last-child[data-art]) .ns-panel { backdrop-filter: blur(12px); }
+.ns-home:has(.ns-layer:last-child[data-art="light"]) .ns-panel { background: color-mix(in srgb, var(--t-bg) var(--ns-glass-light), transparent); }
+.ns-home:has(.ns-layer:last-child[data-art="dark"]) .ns-panel { background: color-mix(in srgb, var(--t-bg) var(--ns-glass-dark), transparent); }
+.ns-home:has(.ns-layer:last-child[data-art]) textarea::placeholder { color: var(--t-text-2); }
+.main:has(.ns-layer:last-child[data-art="light"]) .sph-notification-inbox .sph-popover__trigger { background: color-mix(in srgb, var(--t-bg) var(--ns-glass-light), transparent); }
+.main:has(.ns-layer:last-child[data-art="dark"]) .sph-notification-inbox .sph-popover__trigger { background: color-mix(in srgb, var(--t-bg) var(--ns-glass-dark), transparent); }
+@media (prefers-reduced-transparency: reduce) {
+  .main:has(.ns-layer:last-child[data-art]) :is(.ns-panel, .sph-notification-inbox .sph-popover__trigger) { background: var(--t-bg); backdrop-filter: none; }
+}
+
+.main:has(.ns-layer:last-child[data-art]) .sph-notification-inbox .sph-popover__trigger {
+  box-sizing: border-box;
+  width: var(--control-h);
+  height: var(--control-h);
+  backdrop-filter: blur(12px);
+  color: var(--t-text);
+  border: 1px solid var(--t-line-strong);
+  border-radius: var(--radius);
+  translate: 4px 0;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 14%);
+}

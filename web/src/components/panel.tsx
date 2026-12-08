@@ -2,17 +2,17 @@ import { GlyphSparkline } from "@zovaris/sephiro/glyph-chart";
 import "@zovaris/sephiro/css/glyph-chart.css";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
 import "@zovaris/sephiro/css/section-header.css";
-import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
-import "@zovaris/sephiro/css/segmented-control.css";
 import { href } from "../lib/router";
 import { count, stats, usd } from "../lib/stats";
 import { agentName, kindOf, open, sessions, tree, type Sess, type Store } from "../lib/store";
 import { split, St } from "./ui";
 import { useEffect, useState } from "preact/hooks";
 import { watch } from "../lib/live";
-import { loadTend, MODES, setMode, tendRows, type TendList } from "../lib/tend";
+import { loadTend, MODES, tendRows, type TendList } from "../lib/tend";
+import { TendButton } from "./services";
 import { SessionLinks } from "./links";
 import { capText, useCap } from "./charts";
+import { safeHref } from "../lib/href";
 
 // Tend is /tend beside a session, with one line on what the chosen mode does: tend.daemon's mode and each session's or batch item's PR.
 function Tend({ store }: { store: Store }) {
@@ -26,11 +26,7 @@ function Tend({ store }: { store: Store }) {
   const rows = l ? tendRows(l) : [];
   return (
     <section aria-label="Tend" id="tend">
-      <SectionHeader title="Tend" actions={
-        <SegmentedControl size="sm" density="compact" ariaLabel="Tend mode" value={l?.mode ?? ""} disabled={!l}
-          options={MODES.map((m) => ({ value: m.id, label: <span title={m.title}>{m.label}</span> }))}
-          onValueChange={(id) => l && setMode(id as typeof l.mode).then(() => set({ ...l, mode: id as typeof l.mode }), (e) => setErr(String((e as Error).message ?? e)))} />
-      } />
+      <SectionHeader title="Tend" actions={<TendButton />} />
       {l && <p class="hint tend-mode">{MODES.find((m) => m.id === l.mode)?.title}</p>}
       <div class="card">
         {err && <p class="hint err">{err}</p>}
@@ -40,7 +36,7 @@ function Tend({ store }: { store: Store }) {
           return (
             <div class="row2">
               <div class="top2">
-                <a class="tt1 mono" href={r.url} target="_blank" rel="noreferrer">{r.label}</a>
+                <a class="tt1 mono" href={safeHref(r.url)} target="_blank" rel="noreferrer">{r.label}</a>
                 <span class="t3">{s ? <a href={href({ name: "session", id: s.id })}>{s.title}</a> : r.from}</span>
                 <span class="sp" />
                 <span class={"st " + r.tone}>{r.status}</span>

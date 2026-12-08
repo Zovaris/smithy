@@ -1,10 +1,12 @@
 /* Phone: a bottom tab bar with labels (four pages and More); a session's composer takes its place. */
-.tabbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-row: 3; border-top: 1px solid var(--t-line); background: var(--t-side); padding-bottom: env(safe-area-inset-bottom); }
+.tabbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-row: 2; border-top: 1px solid var(--t-line); background: var(--t-side); padding-bottom: env(safe-area-inset-bottom); }
 .tabbar a, .tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 4px 2px; font-size: 11px; font-weight: 500; color: var(--t-text-2); text-decoration: none; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tabbar [aria-current="page"] { color: var(--t-text); }
 .tabbar [aria-current="page"] .i { color: var(--t-ember); }
-.tabbar .n { position: absolute; top: 4px; left: calc(50% + 6px); font: 500 11px var(--sph-font-mono); color: var(--t-wait); }
+.tabbar .n { position: absolute; top: 4px; left: calc(50% + 6px); font: 500 11px var(--sph-font-mono); color: var(--t-wait-text); }
 .more { background: var(--t-side); gap: 4px; }
 .more .navg a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; font-size: 14px; color: var(--t-text); text-decoration: none; }
 .more .navg a[aria-current="page"] { background: var(--t-card); box-shadow: 0 0 0 1px var(--t-line); }
-@media (min-width: 1024px) { .tabbar { display: none; } }
+@media (min-width: 760px) { .tabbar { display: none; } }
+.more .navg { display: grid; gap: 2px; }
+.navg h5 { margin: 0; padding: 8px 10px 4px; font-size: 11px; font-weight: 500; color: var(--t-text-3); }

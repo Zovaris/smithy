@@ -14,6 +14,10 @@ import { St } from "../../components/ui";
 import type { Detail } from "../../lib/detail";
 import { at, atBottom, useRows } from "../../lib/virtual";
 import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
+import { useLive } from "../../lib/live";
+import { Loading } from "../../components/loading";
+import { turnMeta, turnText } from "../../lib/turnmeta";
+import { MsgBar } from "./msgbar";
 
 // codeAt is the inline `path:line` code under the pointer, and what it names: a click opens the
 // file at that line in /files.
@@ -57,6 +61,7 @@ function Tools({ tools, detail }: { tools: Tool[]; detail: Detail }) {
             <span class="k">{t.name}</span>
             <span class="a">{argLine(t)}</span>
             {t.is_error && <span class="st fail">failed</span>}
+            {t.took && <span>{t.took}</span>}
           </summary>
           {t.output ? <pre>{t.output}</pre> : <pre class="t3">no output</pre>}
         </details>
@@ -67,10 +72,9 @@ function Tools({ tools, detail }: { tools: Tool[]; detail: Detail }) {
 
 // Conversation is one session's turns: your messages on the right, the agent's text, tool calls
 // (folded, open on click) and decisions inline, and a live "working" line while a turn runs.
-// loose are open decisions no session claims (the command guard asks through the daemon with no
-// session id); they show in every session that is working, since any of them may have asked.
-export function Conversation({ s, items, decisions, loose, extra, detail = "expandable" }: { s: Sess; items: Item[]; decisions: Record<string, Dec>; loose: Dec[]; extra?: ComponentChildren; detail?: Detail }) {
+export function Conversation({ s, items, decisions, extra, detail = "expandable" }: { s: Sess; items: Item[]; decisions: Record<string, Dec>; extra?: ComponentChildren; detail?: Detail }) {
   const [since] = useState(Date.now);
+  const synced = !!useLive().synced;
   const shown = useRef(0);
   useEffect(() => {
     const f = fallbacks(items, since);
@@ -122,18 +126,24 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
           {it.parts.map((p) =>
             p.kind === "text" ? prose(p.text).trim() ? <Md text={prose(p.text).trim()} sid={s.id} /> : null : p.kind === "tools" ? <Tools tools={p.tools} detail={detail} /> : decisions[p.id] ? <Decision d={decisions[p.id]} /> : null,
           )}
+          {!(k === items.length - 1 && s.status === "working") && (() => {
+            const m = turnMeta(items, k, s.updated, s.status === "working");
+            const seq = it.seq;
+            return <MsgBar id={s.id + "@" + it.at} text={turnText(it)} who={agentName(s.agent) + " · " + (sessionModel(s.agent, s.model) || "default model")} took={m.took} tps={m.tps} at={it.at}
+              onFork={seq ? () => void import("./fork").then((f) => f.fork(s.id, seq)) : undefined} />;
+          })()}
         </div>
       </div>
     );
   return (
-    <div class="scroll" ref={box} onScroll={onScroll}
+    <div class="scroll convo-scroll" ref={box} onScroll={onScroll}
       onMouseOver={(e) => { const h = codeAt(e); if (h && !h.c.dataset.jump) { h.c.dataset.jump = "1"; h.c.title = "Open in Files"; h.c.style.cursor = "pointer"; h.c.style.textDecoration = "underline dotted"; } }}
       onClick={(e) => { const h = codeAt(e), j = jumpAt(e); if (h) openFiles(s.id, h.m.path, h.m.line); else if (j) openFiles(s.id, j.path, j.line); }}
       onKeyDown={(e) => { const j = e.key === "Enter" ? jumpAt(e) : null; if (j) openFiles(s.id, j.path, j.line); }}
       role="log" aria-label="Conversation" aria-live="polite" tabIndex={0}>
       <Known.Provider value={known}>
       <div class="conv">
-        {!items.length && <p class="t3">The session is ready. Send the first message below.</p>}
+        {!items.length && (synced ? <p class="t3">The session is ready. Send the first message below.</p> : <Loading page={false} label="Reading the conversation" />)}
         {rows.on ? (
           <div ref={list} style={`position:relative;height:${rows.size}px`}>
             {rows.items.map((r) => (
@@ -142,13 +152,7 @@ export function Conversation({ s, items, decisions, loose, extra, detail = "expa
           </div>
         ) : items.map(turn)}
         {extra}
-        {loose.map((d) => (
-          <div class="agent">
-            <Av agent={s.agent} />
-            <div class="body"><Decision d={d} /></div>
-          </div>
-        ))}
-        {s.status === "working" && !loose.length && (
+        {s.status === "working" && (
           <div class="agent">
             <Av agent={s.agent} />
             <div class="body"><span class="thinking"><St s="working" /></span></div>

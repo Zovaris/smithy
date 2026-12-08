@@ -6,9 +6,9 @@ import sw from "../public/sw.js?raw";
 const PUBLIC = Object.keys(import.meta.glob("../public/*"));
 
 type Listener = (e: any) => void;
-function loadSW() {
+function loadSW(at = "https://h/sw.js") {
   const on: Record<string, Listener> = {};
-  const self = { addEventListener: (t: string, f: Listener) => (on[t] = f), location: { origin: "https://h" }, skipWaiting: () => {}, clients: { claim: () => {} } };
+  const self = { addEventListener: (t: string, f: Listener) => (on[t] = f), location: { origin: new URL(at).origin, href: at }, skipWaiting: () => {}, clients: { claim: () => {} } };
   const pending = () => new Promise(() => {});
   const caches = { match: pending, open: pending, keys: pending };
   new Function("self", "caches", "fetch", sw)(self, caches, pending);
@@ -32,17 +32,26 @@ describe("service worker", () => {
     expect(handles("https://h/assets/x.js", "POST")).toBe(false);
     expect(handles("https://other/assets/x.js")).toBe(false);
   });
+  it("works from any folder the detached PWA is hosted in, and only there", () => {
+    const { handles } = loadSW("https://pages.example/smithy/sw.js");
+    expect(handles("https://pages.example/smithy/", "GET", "navigate")).toBe(true);
+    expect(handles("https://pages.example/smithy/assets/index-abc.js")).toBe(true);
+    expect(handles("https://pages.example/smithy/icon-192.png")).toBe(true);
+    expect(handles("https://pages.example/other/assets/x.js")).toBe(false);
+    expect(handles("https://box.ts.net/v1/state")).toBe(false);
+  });
 });
 
 describe("manifest and metadata", () => {
   it("makes the web installable", () => {
     const m = JSON.parse(manifest);
     expect(m.name).toBe("smithy");
-    expect(m.start_url).toBe("/");
+    expect(m.start_url).toBe("./");
+    expect(m.scope).toBe("./");
     expect(m.display).toBe("standalone");
     const sizes = m.icons.filter((i: any) => i.type === "image/png").map((i: any) => i.sizes);
     expect(sizes).toEqual(expect.arrayContaining(["192x192", "512x512"]));
-    for (const i of m.icons) expect(PUBLIC).toContain("../public" + i.src);
+    for (const i of m.icons) expect(PUBLIC).toContain("../public/" + i.src.replace(/^\.\//, ""));
   });
   it("index.html links icon, manifest and iOS tags", () => {
     const h = html;
@@ -54,26 +63,75 @@ describe("manifest and metadata", () => {
 import favicon from "../public/favicon.svg?raw";
 import icons from "./components/icons.tsx?raw";
 
-describe("flame mark", () => {
-  it("is one flame shape with one tongue cut out, in the app and the favicon", () => {
-    const d24 = icons.match(/Flame = [\s\S]*?d="([^"]+)"/)?.[1] ?? "";
-    const d16 = favicon.match(/<path d="([^"]+)"/)?.[1] ?? "";
-    for (const d of [d24, d16]) {
-      expect(d.match(/M/g)?.length).toBe(2);
-      expect(d).not.toMatch(/[Aa]/);
-    }
-    expect(icons).toContain('fill-rule="evenodd"');
+describe("spark-grid mark", () => {
+  it("is a 5x5 dot grid with the struck corner in the accent, in the app and the favicon", () => {
+    expect(icons).toMatch(/Array\(25\)/);
+    expect(icons).not.toMatch(/Flame/);
+    const dots = favicon.match(/<circle /g) ?? [];
+    expect(dots).toHaveLength(25);
+    const hot = favicon.match(/class="h"/g) ?? [];
+    expect(hot.length).toBeGreaterThan(0);
+    expect(hot.length).toBeLessThan(5);
   });
   it("fills the favicon box edge to edge with no tile behind it", () => {
     expect(favicon).toContain('viewBox="0 0 16 16"');
     expect(favicon).not.toContain("<rect");
     expect(favicon).toMatch(/prefers-color-scheme: ?dark/);
-    const nums = (favicon.match(/<path d="([^"]+)"/)?.[1] ?? "").match(/-?\d+(\.\d+)?/g)!.map(Number);
-    const ys = nums.filter((_, i) => i % 2 === 1);
-    expect(Math.min(...ys)).toBe(0);
-    expect(Math.max(...ys)).toBe(16);
+    const c = [...favicon.matchAll(/cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)].map((m) => m.slice(1).map(Number));
+    expect(Math.min(...c.map(([x, , r]) => x - r))).toBeLessThan(0.5);
+    expect(Math.max(...c.map(([, y, r]) => y + r))).toBeGreaterThan(15.5);
   });
   it("makes returning browsers fetch the new icons", () => {
-    expect(sw).toMatch(/const CACHE = "smithy-shell-v[3-9]/);
+    expect(sw).toMatch(/const CACHE = "smithy-shell-v([6-9]|\d\d)/);
+  });
+});
+
+describe("service worker push", () => {
+  type Win = { url: string; navigate: (u: string) => Promise<unknown>; focus: () => Promise<unknown> };
+  function pushSW(windows: Win[] = []) {
+    const on: Record<string, Listener> = {};
+    const shown: { title: string; opts: any }[] = [];
+    const opened: string[] = [];
+    const self = {
+      addEventListener: (t: string, f: Listener) => (on[t] = f),
+      location: { origin: "https://h", href: "https://h/sw.js" },
+      skipWaiting: () => {},
+      registration: { showNotification: (title: string, opts: any) => (shown.push({ title, opts }), Promise.resolve()) },
+      clients: { claim: () => {}, matchAll: () => Promise.resolve(windows), openWindow: (u: string) => (opened.push(u), Promise.resolve()) },
+    };
+    const pending = () => new Promise(() => {});
+    new Function("self", "caches", "fetch", sw)(self, { match: pending, open: pending, keys: pending }, pending);
+    const run = async (t: string, e: any) => {
+      let p: Promise<unknown> = Promise.resolve();
+      on[t]({ ...e, waitUntil: (x: Promise<unknown>) => (p = x) });
+      await p;
+    };
+    return { run, shown, opened };
+  }
+  const data = (d: object) => ({ data: { json: () => d } });
+
+  it("shows the title with the server name and opens the decisions on click", async () => {
+    const { run, shown, opened } = pushSW();
+    await run("push", data({ server: "box", kind: "decision", title: "Decision needed", session: "b/i", decision: "decide:b/i/1", tag: "t1" }));
+    expect(shown[0].title).toBe("Decision needed · box");
+    expect(shown[0].opts.tag).toBe("t1");
+    await run("notificationclick", { notification: { close: () => {}, data: shown[0].opts.data } });
+    expect(opened).toEqual(["https://h/#/decisions"]);
+  });
+
+  it("opens a session's note on its session, in a window already open", async () => {
+    const went: string[] = [];
+    const w: Win = { url: "https://h/#/stats", focus: () => Promise.resolve(w), navigate: (u) => (went.push(u), Promise.resolve(w)) };
+    const { run, shown, opened } = pushSW([w]);
+    await run("push", data({ kind: "ci_red", title: "CI red · x", session: "b/i" }));
+    await run("notificationclick", { notification: { close: () => {}, data: shown[0].opts.data } });
+    expect(went).toEqual(["https://h/#/s/b%2Fi"]);
+    expect(opened).toEqual([]);
+  });
+
+  it("still shows something for a push it cannot read", async () => {
+    const { run, shown } = pushSW();
+    await run("push", { data: { json: () => { throw new Error("x"); } } });
+    expect(shown[0].title).toBe("smithy");
   });
 });

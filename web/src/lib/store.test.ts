@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Ev } from "./model";
-import { agentName, sessionModel, ago, argLine, blank, copied, fold, foldAll, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, type Sess, type Store } from "./store";
+import { agentName, sessionModel, ago, argLine, blank, copied, fold, foldAll, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, projectGroups, type Sess, type Store } from "./store";
 import { parse, totals, withComments } from "./diff";
+import { strays } from "./strays";
 import { fallbacks } from "./fallback";
 
 let seq = 0;
@@ -14,6 +15,33 @@ describe("fold", () => {
     const s = run(started("s-a", "parent"), started("s-z", "other"), ev("session_started", { id: "s-b", agent: "claude", dir: "/r", title: "child", parent: "s-a" }, "s-b"));
     expect(s.sessions["s-b"].parent).toBe("s-a");
     expect(tree(sessions(s)).map((x) => x.id)).toEqual(["s-z", "s-a", "s-b"]);
+  });
+  it("marks the answer a failed status ends as failed, and only that one", () => {
+    const s = run(started(), ev("session_message", { role: "user", text: "a" }), ev("session_message", { role: "agent", text: "ok" }), ev("session_status", { status: "done" }),
+      ev("session_message", { role: "user", text: "b" }), ev("session_message", { role: "agent", text: "error: no key" }), ev("session_status", { status: "failed" }));
+    const l = s.convo["s-1"];
+    expect(l[1]).not.toHaveProperty("failed");
+    expect(l[3]).toMatchObject({ kind: "agent", failed: true });
+  });
+  it("puts usage sent before a whole answer (codex) on that answer's turn", () => {
+    const s = run(started(), ev("session_message", { role: "user", text: "hi" }), ev("session_usage", { input_tokens: 9, output_tokens: 154, gen_ms: 5250 }), ev("session_message", { role: "agent", text: "answer" }));
+    const l = s.convo["s-1"];
+    expect(l.length).toBe(2);
+    expect(l[1]).toMatchObject({ kind: "agent", out: 154, gen: 5250 });
+  });
+  it("keeps each message's seq, the id a fork starts from, and the fork's parent", () => {
+    const s = run(started(), ev("session_message", { role: "user", text: "hi" }), ev("session_text", { text: "hel" }), ev("session_message", { role: "agent", text: "hel" }),
+      ev("session_started", { id: "s-f", agent: "claude", dir: "/r", title: "Add retry", fork_of: "s-1", fork_at: 4 }, "s-f"));
+    const [you, agent] = s.convo["s-1"] as { kind: string; seq?: number }[];
+    expect([you.kind, you.seq, agent.kind, agent.seq]).toEqual(["you", seq - 3, "agent", seq - 1]);
+    expect(s.sessions["s-f"]).toMatchObject({ fork_of: "s-1", fork_at: 4 });
+  });
+  it("links a cut session to its successor both ways", () => {
+    const s = run(started(),
+      ev("session_started", { id: "s-c", agent: "claude", dir: "/r", title: "t", cut_from: "s-1" }, "s-c"),
+      ev("session_cut", { to: "s-c" }));
+    expect(s.sessions["s-1"].cut_to).toBe("s-c");
+    expect(s.sessions["s-c"].cut_from).toBe("s-1");
   });
   it("shows a bus message where the receiver got it", () => {
     const s = run(started("s-a"), ev("session_message", { role: "user", by: "session:s-b", text: "Message from session s-b: done" }, "s-a"));
@@ -81,7 +109,7 @@ describe("fold", () => {
   });
   it("lets a different final reply replace noisy streamed text", () => {
     const s = run(started(), ev("session_text", { text: 'ms":1}\n' }), ev("session_tool", { name: "Read" }), ev("session_message", { role: "agent", text: "Clean." }));
-    expect((s.convo["s-1"][0] as any).parts).toEqual([{ kind: "tools", tools: [{ name: "Read" }] }, { kind: "text", text: "Clean." }]);
+    expect((s.convo["s-1"][0] as any).parts).toEqual([{ kind: "tools", tools: [{ name: "Read", at: "2026-11-25T10:00:00Z" }] }, { kind: "text", text: "Clean." }]);
   });
   it("uses the final reply when nothing streamed", () => {
     const s = run(started(), ev("session_message", { role: "user", text: "hi" }), ev("session_message", { role: "agent", text: "hello" }));
@@ -162,6 +190,13 @@ describe("helpers", () => {
     expect(kindOf(d)).toBe("guard · blocked command");
     expect(primary(d)).toBe("deny");
     expect(primary({ ...d, options: ["merge", "later"] })).toBe("merge");
+  });
+  it("keeps decisions no session asked out of the session's transcript", () => {
+    const own = { id: "perm:1", session: "s-1", question: "Edit a.go?", options: ["yes"], asked: "" };
+    const guard = { id: "guard:1", session: "", question: "Run rm -rf dist?", options: ["deny"], asked: "" };
+    const done = { ...guard, id: "guard:2", answer: "deny" };
+    expect(strays([own, guard, done]).map((d) => d.id)).toEqual(["guard:1"]);
+    expect(strays([own])).toEqual([]);
   });
   it("reads a tool's main argument", () => {
     expect(argLine({ name: "Bash", args: { command: "go test ./..." } })).toBe("go test ./...");
@@ -270,6 +305,8 @@ describe("v0.26 session events", () => {
     expect(s.ctx?.["s-1"]).toEqual({ used: 900, est: true });
     s = fold(s, ev("session_cache", { input_tokens: 20, cache_read_tokens: 80, cache_read_known: true }));
     expect(s.cache?.["s-1"]).toMatchObject({ cache_read_tokens: 80 });
+    s = fold(s, ev("session_limits", { five_hour: { utilization: 0.04, resets_at: 9 } }));
+    expect(s.limits?.["s-1"]?.five_hour?.utilization).toBe(0.04);
   });
 });
 
@@ -279,6 +316,16 @@ describe("groupSessions", () => {
     const g = groupSessions(ss);
     expect(g.running.map((s) => s.id)).toEqual(["b", "c"]);
     expect(g.recent.map((s) => s.id)).toEqual(["a", "d"]);
+  });
+});
+
+describe("projectGroups", () => {
+  it("groups by project in first-seen order, running and waiting first inside each", () => {
+    const ss = [
+      { id: "a", status: "done", dir: "/r/web" }, { id: "b", status: "working", dir: "/r/api/" },
+      { id: "c", status: "needs_you", dir: "/r/web" }, { id: "d", status: "failed", dir: "" },
+    ] as Sess[];
+    expect(projectGroups(ss).map((g) => [g.name, g.items.map((s) => s.id), g.live])).toEqual([["web", ["c", "a"], 1], ["api", ["b"], 1], ["", ["d"], 0]]);
   });
 });
 

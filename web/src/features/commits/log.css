@@ -11,10 +11,10 @@
 .cm-age { color: var(--t-text-3); text-align: right; }
 .cm-subj .cm-ref { flex: none; }
 .r-head { color: var(--t-ember); border-color: var(--t-ember); }
-.r-tag { color: var(--t-wait); }
+.r-tag { color: var(--t-wait-text); }
 .r-remote { color: var(--t-primary); }
-.r-branch { color: var(--t-ok); }
-.cm-pick { height: var(--control-h); max-width: 220px; border: 1px solid var(--t-line); background: var(--t-card); color: var(--t-text); font-size: 12px; padding: 0 6px; }
+.r-branch { color: var(--t-ok-text); }
+.cm-pick { height: var(--control-h); max-width: 220px; border: 1px solid var(--t-line); background: var(--t-card); color: var(--t-text); font-size: 12px; padding: 0 6px; border-radius: var(--radius); }
 @media (max-width: 640px) {
   .cm-row { grid-template-columns: 8ch 1fr 7ch; }
   .cm-graph, .cm-who { display: none; }

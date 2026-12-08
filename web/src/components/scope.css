@@ -1,0 +1,4 @@
+/* A quiet select: no frame until hover or focus, the same 32px as every control. */
+.sph-select.quiet .sph-select__trigger { border-color: transparent; background: none; box-shadow: none; }
+.sph-select.quiet .sph-select__trigger:hover { background: color-mix(in srgb, var(--t-text) 5%, transparent); }
+.sph-select.quiet .sph-select__trigger:disabled { opacity: 1; color: var(--t-text-3); background: none; cursor: default; }

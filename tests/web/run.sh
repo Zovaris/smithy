@@ -5,6 +5,8 @@
 # Needs the web build (internal/web/dist/app) and Playwright's chromium (npx playwright install
 # chromium in web/); without them it skips with a note, unless SMITHY_REQUIRE_SIZES=1 (CI).
 # DEMO_CHROME=<browser path> uses an installed browser instead of Playwright's chromium.
+# SIZES_BROWSER=webkit runs the same walk in Playwright's WebKit (Safari's engine): it needs
+# npx playwright install webkit.
 set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 skip() {
@@ -14,9 +16,10 @@ skip() {
 }
 [ -f "$root/internal/web/dist/app/index.html" ] || skip "no web build (cd web && npm run build)"
 [ -d "$root/web/node_modules/playwright" ] || skip "no web/node_modules (cd web && npm ci)"
-if [ -z "${DEMO_CHROME:-}" ]; then
-  (cd "$root/web" && node -e 'const fs=require("fs");process.exit(fs.existsSync(require("playwright").chromium.executablePath())?0:1)') ||
-    skip "no Playwright chromium (cd web && npx playwright install chromium)"
+engine="${SIZES_BROWSER:-chromium}"
+if [ -z "${DEMO_CHROME:-}" ] || [ "$engine" != chromium ]; then
+  (cd "$root/web" && node -e 'const fs=require("fs");process.exit(fs.existsSync(require("playwright")[process.argv[1]]?.executablePath() ?? "")?0:1)' "$engine") ||
+    skip "no Playwright $engine (cd web && npx playwright install $engine)"
 fi
 work="$(mktemp -d)"
 trap '"$work/bin/smithy" stop >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
@@ -25,8 +28,11 @@ go build -o "$work/bin/smithy" "$root/cmd/smithy" || exit 1
 # A stand-in claude so the demo daemon has one agent ready; --demo never runs it.
 printf '#!/bin/sh\necho "claude 2.0.0 (stand-in)"\n' >"$work/bin/claude" && chmod +x "$work/bin/claude"
 export SMITHY_HOME="$work/home" PATH="$work/bin:$PATH"
-port="${SIZES_PORT:-7598}"
-smithy daemon --bg --demo --port "$port" --idle-exit 10m >/dev/null || exit 1
+# A free port, not a fixed one: two checkouts running the tests at once (or a daemon left from an
+# earlier run) held 7598, and the second daemon exited before it listened.
+port="${SIZES_PORT:-$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')}"
+smithy daemon --bg --demo --port "$port" --mode linger --linger 10m >/dev/null ||
+  { cat "$SMITHY_HOME/daemon.log" >&2 2>/dev/null; exit 1; }
 url="$(smithy web </dev/null)"
 token="${url##*token=}"
 api() { curl -fsS -H "Authorization: Bearer $token" -H "Content-Type: application/json" -X "$1" "http://127.0.0.1:$port$2" -d "$3"; }

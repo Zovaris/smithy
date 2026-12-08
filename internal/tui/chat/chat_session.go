@@ -227,6 +227,12 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			}
 		}
 		return true
+	case daemon.KindSessionCut:
+		var c struct{ To string }
+		if json.Unmarshal(data, &c) == nil && c.To != "" {
+			m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " cut: this session continues in " + c.To + "; its history stays here"})
+		}
+		return true
 	case daemon.KindSessionCache:
 		var u usage.Usage
 		if json.Unmarshal(data, &u) == nil {
@@ -296,6 +302,7 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			return true
 		}
 		m.touch(id)
+		m.notePoint(id, d.Role, d.Text)
 		if d.Role == "user" && strings.HasPrefix(d.By, "session:") {
 			if !strings.HasPrefix(d.Text, "Message from session ") {
 				m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " started by " + strings.TrimPrefix(d.By, "session:") + ": " + kit.Clean(d.Text)})

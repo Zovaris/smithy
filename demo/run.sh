@@ -25,14 +25,14 @@ smithy() { PATH="$demopath" "$work/bin/smithy" "$@"; }
 port="${DEMO_PORT:-7599}"
 
 # TUI: first run, a session, tool calls, a decision answered. smithy finds the demo daemon.
-smithy daemon --bg --demo --port "$port" --idle-exit 10m >/dev/null
+smithy daemon --bg --demo --port "$port" --mode linger --linger 10m >/dev/null
 sed -e "s|@OUT@|$out|g" -e "s|@PATH@|$demopath|g" "$root/demo/tui.tape" >"$work/tui.tape"
 (cd "$work/repo" && vhs "$work/tui.tape")
 smithy stop >/dev/null
 
 # Web: same flow on a fresh store, then the phone width.
 rm -rf "$SMITHY_HOME" && mkdir -p "$SMITHY_HOME"
-smithy daemon --bg --demo --port "$port" --idle-exit 10m >/dev/null
+smithy daemon --bg --demo --port "$port" --mode linger --linger 10m >/dev/null
 url="$(smithy web </dev/null)"
 (cd "$root/web" && node scripts/demo-shots.mjs "$url" "$work/repo" "$out")
 echo "demo: $out"

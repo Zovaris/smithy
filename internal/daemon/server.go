@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Zovaris/smithy/internal/migrate"
+	"io"
 	"mime"
 	"net"
 	"net/http"
@@ -17,10 +19,13 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/internal/agents"
+	"github.com/Zovaris/smithy/internal/api"
 	"github.com/Zovaris/smithy/internal/connect"
 	"github.com/Zovaris/smithy/internal/events"
 	"github.com/Zovaris/smithy/internal/models"
+	"github.com/Zovaris/smithy/internal/remote"
 	"github.com/Zovaris/smithy/internal/store"
+	"github.com/Zovaris/smithy/internal/tunnel"
 	"github.com/Zovaris/smithy/internal/web"
 	"github.com/Zovaris/smithy/internal/workflow"
 )
@@ -41,9 +46,13 @@ type Server struct {
 	st         *store.Store
 	token      string
 	allow      []string
-	log        func(string)
-	started    time.Time
-	life       events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
+	// AllowFrom, when set, is daemon.allow read now, so smithy remote on applies without a restart.
+	AllowFrom func() []string
+	// ID is this daemon's id (daemon.id), in hello so a client notices another daemon at its URL.
+	ID      string
+	log     func(string)
+	started time.Time
+	life    events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
 	// Tend, when set, is the PR tender GET /v1/tend reports.
 	Tend *Tender
 	// Links, when set, keeps each session's PR and issue links live (GET /v1/sessions/{id}/links).
@@ -67,8 +76,12 @@ type Server struct {
 	GoalMaxCost  float64
 	// Runners makes each session's runner; nil: DefaultRunner.
 	Runners RunnerFor
+	// Migrate is where the other harnesses keep their sessions; zero: their usual folders.
+	Migrate migrate.Roots
 	// Version is the daemon binary's version, reported in State so a client can warn on a mismatch.
 	Version string
+	// Origins are the page origins (daemon.origins) a detached client may call the API from.
+	Origins []string
 	// Ready, when set, replaces agent detection (tests).
 	Ready func() []agents.Ready
 	// StatsDemo serves GET /v1/stats from the demo world (smithy daemon --demo).
@@ -83,6 +96,17 @@ type Server struct {
 	Ctx context.Context
 	// Pair hands out pairing codes and checks device tokens; nil: pairing is off.
 	Pair *Pairing
+	// Push keeps Web Push subscriptions and sends to them; nil: push is off.
+	Push *Pusher
+	// TrustedProxies (daemon.trusted_proxies) are the proxies whose X-Forwarded-For or
+	// CF-Connecting-IP names the real client, for the pairing limits and last-seen addresses.
+	TrustedProxies []*net.IPNet
+	// Cloudflared, when set, replaces running cloudflared for a quick tunnel to target (tests).
+	Cloudflared func(ctx context.Context, target string) (*tunnel.Tunnel, error)
+	cf          cfState
+	// Whois, when set, replaces `tailscale whois` to verify a Tailscale-User-Login (tests).
+	Whois func(ctx context.Context, ip string) (string, error)
+	node  tailnetNode
 	// Servers lists the saved servers the web switcher reaches through this daemon; nil: none.
 	Servers func() ([]RemoteServer, error)
 	// JobAfter is how long a `!cmd` runs in place before it moves to the background (negative:
@@ -90,6 +114,13 @@ type Server struct {
 	JobAfter time.Duration
 	// ServersFile is servers.json: the web adds and removes servers there, and lists it when Servers is nil.
 	ServersFile string
+	// Reach names how another machine reaches this daemon (routes, id, name) for the join string
+	// a pairing code comes with; nil or no routes: the code comes alone.
+	Reach func(ctx context.Context) remote.Invite
+	// Peers lists the Tailscale peers running smithy for the web's Add server; nil: none.
+	Peers func(ctx context.Context) ([]remote.Found, error)
+	// StoragePRs maps a repo's branches to their newest PR for Settings > Storage; nil: gh.
+	StoragePRs func(repo string) (map[string]api.StoragePR, error)
 
 	mu         sync.Mutex
 	folders    map[string]bool // folders local TUIs registered (POST /v1/folders), under mu
@@ -109,11 +140,20 @@ type Server struct {
 	starting   int
 	clients    atomic.Int64 // open event streams
 	live       liveHub
+	auth       authState
 	hooks      hookState
 	routes     routeCounts
 	jobs       jobs
 	taskRuns   taskRuns
 	seen       atomic.Int64 // unix nanos of the last API request or stream end
+	workEnd    atomic.Int64 // unix nanos running work last ended, for the exit rule
+	// Life is when this daemon exits on its own (WatchLife); the zero value never does.
+	Life   Lifecycle
+	limits limitState
+	// LimitProbes, when set, replaces the agent CLIs asked for their account limits (tests).
+	LimitProbes map[string]LimitProbe
+	// Busy, when set, reports running work besides sessions and planning (the loop, jobs, runs).
+	Busy func() bool
 	// Now, when set, replaces the clock for webhook timestamps (tests).
 	Now func() time.Time
 }
@@ -159,7 +199,9 @@ func (sv *Server) apply(e store.Event) {
 		}
 	case KindIntake:
 		sv.applyIntake(e.Data)
-	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionArchive, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
+	case KindSessionLimits:
+		sv.applyLimits(e.Data, e.Time)
+	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
 		sv.applySession(e)
 	case KindRouted:
 		var r struct{ ID string }
@@ -321,8 +363,16 @@ var (
 func (sv *Server) apiMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/state", sv.state)
+	mux.HandleFunc("GET /v1/push/key", sv.pushKey)
+	mux.HandleFunc("POST /v1/push/subscriptions", sv.pushSubscribe)
+	mux.HandleFunc("DELETE /v1/push/subscriptions", sv.pushUnsubscribe)
+	mux.HandleFunc("GET /v1/notices", sv.listNotices)
+	mux.HandleFunc("POST /v1/notices/read", sv.readNotices)
 	mux.HandleFunc("GET /v1/live", sv.liveSocket)
+	mux.HandleFunc("POST /v1/live/ticket", sv.liveTicket)
 	mux.HandleFunc("POST /v1/decisions", sv.decide)
+	mux.HandleFunc("POST /v1/chat/input", sv.chatInput)
+	mux.HandleFunc("POST /v1/chat/intake", sv.chatIntake)
 	mux.HandleFunc("GET /v1/decisions/{id...}", sv.decision)
 	mux.HandleFunc("POST /v1/asks", sv.ask)
 	mux.HandleFunc("GET /v1/guard", sv.guardView)
@@ -332,8 +382,13 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/sessions/{id}", sv.getSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/messages", sv.sendSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/stop", sv.stopSession)
+	mux.HandleFunc("POST /v1/sessions/{id}/fork", sv.forkSession)
+	mux.HandleFunc("POST /v1/sessions/{id}/cut", sv.cutSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/compact", sv.compactSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/btw", sv.btw)
+	mux.HandleFunc("POST /v1/sessions/{id}/handoff", sv.handoff)
+	mux.HandleFunc("GET /v1/migrate/sessions", sv.listImportable)
+	mux.HandleFunc("POST /v1/migrate/import", sv.importSession)
 	mux.HandleFunc("GET /v1/sessions/{id}/context", sv.getSessionContext)
 	sv.filesRoutes(mux)
 	sv.prRoutes(mux)
@@ -376,6 +431,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/usage", sv.tokenUsage)
 	mux.HandleFunc("GET /v1/usage/life", sv.lifeUsage)
 	mux.HandleFunc("GET /v1/usage/budget", sv.budget)
+	mux.HandleFunc("GET /v1/usage/limits", sv.usageLimits)
 	mux.HandleFunc("GET /v1/stats", sv.forgeStats)
 	mux.HandleFunc("GET /v1/tend", sv.tendView)
 	mux.HandleFunc("PUT /v1/tend", sv.putTend)
@@ -411,6 +467,10 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("DELETE /v1/memory/{id}", sv.forgetMemory)
 	mux.HandleFunc("POST /v1/memory/{id}/{op}", sv.decideMemory)
 	mux.HandleFunc("PUT /v1/tasks/status", sv.moveTask)
+	mux.HandleFunc("GET /v1/storage", sv.storageReport)
+	mux.HandleFunc("POST /v1/storage/clean", sv.storageClean)
+	mux.HandleFunc("GET /v1/storage/worktrees", sv.storageWorktrees)
+	mux.HandleFunc("POST /v1/storage/worktrees/remove", sv.removeWorktree)
 	return mux
 }
 
@@ -418,7 +478,11 @@ func (sv *Server) apiMux() *http.ServeMux {
 func (sv *Server) public(w http.ResponseWriter, r *http.Request) bool {
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/v1/hello":
-		writeJSON(w, 200, map[string]any{"smithy": true, "version": sv.Version})
+		h := map[string]any{"smithy": true, "version": sv.Version}
+		if sv.ID != "" {
+			h["id"] = sv.ID
+		}
+		writeJSON(w, 200, h)
 	case r.Method == "POST" && r.URL.Path == "/v1/pair":
 		sv.redeem(w, r)
 	case r.Method == "POST" && r.URL.Path == "/v1/hooks/github":
@@ -441,6 +505,8 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/servers", sv.listServers)
 	mux.HandleFunc("POST /v1/servers", sv.addServer)
 	mux.HandleFunc("DELETE /v1/servers/{name}", sv.removeServer)
+	mux.HandleFunc("PATCH /v1/servers/{name}", sv.editServer)
+	mux.HandleFunc("GET /v1/peers", sv.listPeers)
 	mux.HandleFunc("POST /v1/sessions/{id}/shell", sv.sessionShell)
 	mux.HandleFunc("GET /v1/jobs", sv.listJobs)
 	mux.HandleFunc("GET /v1/jobs/{id}", sv.getJob)
@@ -448,73 +514,68 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/sessions/{id}/suggestion", sv.runSuggestion)
 	mux.HandleFunc("POST /v1/images", sv.saveImage)
 	mux.HandleFunc("/v1/servers/{name}/{rest...}", sv.proxyServer)
+	mux.HandleFunc("GET /v1/devices", sv.listDevices)
+	mux.HandleFunc("DELETE /v1/devices/{id}", sv.revokeDevice)
+	mux.HandleFunc("/v1/remote/tailnet", sv.tailnetAPI)
+	mux.HandleFunc("GET /v1/remote/cloudflare", sv.cloudflareStatus)
+	mux.HandleFunc("POST /v1/remote/cloudflare", sv.cloudflareOn)
+	mux.HandleFunc("DELETE /v1/remote/cloudflare", sv.cloudflareOff)
+	return sv.guarded(mux, false)
+}
+
+// RemoteHandler is the daemon.listen API: a paired device's bearer token (never the daemon's) on
+// every route but hello and pair, whatever the Host, and the Tailscale login header is ignored
+// (anyone on the network could send it). Codes are minted only on the loopback listener.
+func (sv *Server) RemoteHandler() http.Handler { return sv.guarded(sv.apiMux(), true) }
+
+// guarded serves the web shell and, behind authenticate, the API: a read-only device gets reads
+// only.
+func (sv *Server) guarded(mux *http.ServeMux, remote bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1" && !strings.HasPrefix(r.URL.Path, "/v1/") {
-			if !ShellAllowed(r, sv.allow) {
+			if !remote && !ShellAllowed(r) {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
 			web.Handler().ServeHTTP(w, r)
 			return
 		}
-		if sv.public(w, r) {
+		r, done := sv.cors(w, r)
+		if done || sv.public(w, r) {
 			return
 		}
-		liveToken(r)
-		who, ok := Authorize(r, sv.token, sv.allow)
-		if !ok {
-			if loopback, _ := hostKind(r); loopback {
-				who, ok = sv.device(r)
-			}
-		}
+		c, ok := sv.authenticate(r, remote)
 		if !ok {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="smithy"`)
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			http.Error(w, unauthorizedText(r), http.StatusUnauthorized)
 			return
 		}
-		r.Header.Set("X-Smithy-Who", who)
+		if readOnlyRefused(w, r, c) {
+			return
+		}
+		r.Header.Set("X-Smithy-Who", c.who)
+		r.Header.Set("X-Smithy-Scope", c.scope)
+		r.Header.Set("X-Smithy-Device", c.device)
 		sv.touch()
 		sv.counted(mux, w, r)
 	})
 }
 
-// RemoteHandler is the daemon.listen API: a paired device's bearer token (never the daemon's) on
-// every route but hello and pair, whatever the Host, and the Tailscale login header is ignored
-// (anyone on the network could send it). Codes are minted only on the loopback listener.
-func (sv *Server) RemoteHandler() http.Handler {
-	mux := sv.apiMux()
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1" && !strings.HasPrefix(r.URL.Path, "/v1/") {
-			web.Handler().ServeHTTP(w, r)
-			return
-		}
-		if sv.public(w, r) {
-			return
-		}
-		liveToken(r)
-		who, ok := sv.device(r)
-		if !ok {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="smithy"`)
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		r.Header.Set("X-Smithy-Who", who)
-		sv.touch()
-		sv.counted(mux, w, r)
-	})
+// allowed is daemon.allow: read now when AllowFrom is set, else as it was at start.
+func (sv *Server) allowed() []string {
+	if sv.AllowFrom != nil {
+		return sv.AllowFrom()
+	}
+	return sv.allow
 }
 
-// device is the paired device whose token the request carries.
-func (sv *Server) device(r *http.Request) (string, bool) {
-	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok {
-		return "", false
+// unauthorizedText says why a request through tailscale serve was refused.
+func unauthorizedText(r *http.Request) string {
+	login := strings.ToLower(strings.TrimSpace(r.Header.Get(LoginHeader)))
+	if _, tailnet := hostKind(r); tailnet && login != "" && r.Header.Get("Authorization") == "" {
+		return "unauthorized: the Tailscale login " + login + " is not in this daemon's daemon.allow; its owner runs smithy remote on (which offers their own login) or smithy config set daemon.allow " + login + ", or pairs this device: smithy join with the string smithy remote on prints"
 	}
-	name, ok := sv.Pair.Who(strings.TrimSpace(got))
-	if !ok {
-		return "", false
-	}
-	return "device:" + name, true
+	return "unauthorized"
 }
 
 // pairCode is POST /v1/pair/code: a one-time code, for the daemon token holder only.
@@ -531,9 +592,26 @@ func (sv *Server) pairCode(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 503, map[string]string{"error": "pairing is off"})
 		return
 	}
-	c, exp := sv.Pair.NewCode()
-	_, _ = sv.Append("log", "", map[string]string{"line": "daemon: pairing code made, valid until " + exp.Local().Format("15:04:05")})
-	writeJSON(w, 200, map[string]any{"code": c, "expires": exp})
+	var b struct{ Scope string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&b); err != nil && !errors.Is(err, io.EOF) {
+		writeJSON(w, 400, map[string]string{"error": "bad request"})
+		return
+	}
+	if b.Scope == "" {
+		b.Scope = ScopeRW
+	}
+	if b.Scope != ScopeRW && b.Scope != ScopeRO {
+		writeJSON(w, 400, map[string]string{"error": "scope is rw or ro"})
+		return
+	}
+	c, exp := sv.Pair.NewScopedCode(b.Scope)
+	_, _ = sv.Append("log", "", map[string]string{"line": "daemon: " + b.Scope + " pairing code made, valid until " + exp.Local().Format("15:04:05")})
+	w.Header().Set("Cache-Control", "no-store")
+	out := map[string]any{"code": c, "expires": exp, "scope": b.Scope}
+	if js, q := sv.joinFor(r.Context(), c); js != "" {
+		out["join"], out["qr"] = js, q
+	}
+	writeJSON(w, 200, out)
 }
 
 // redeem is POST /v1/pair {code, name}: trades a code for a device token.
@@ -551,8 +629,13 @@ func (sv *Server) redeem(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 403, map[string]string{"error": "pairing is off"})
 		return
 	}
-	addr, _, _ := net.SplitHostPort(r.RemoteAddr)
-	tok, err := sv.Pair.RedeemFrom(addr, b.Code, b.Name)
+	w.Header().Set("Cache-Control", "no-store")
+	tok, err := sv.Pair.RedeemFrom(sv.clientAddr(r), b.Code, b.Name)
+	if locked, ok := errors.AsType[*LockedError](err); ok {
+		w.Header().Set("Retry-After", retryAfter(locked.RetryAfter))
+		writeJSON(w, 429, map[string]string{"error": err.Error()})
+		return
+	}
 	if err != nil {
 		writeJSON(w, 403, map[string]string{"error": err.Error()})
 		return
@@ -571,21 +654,34 @@ func (sv *Server) state(w http.ResponseWriter, r *http.Request) {
 	sv.mu.Lock()
 	last := sv.lastSeq
 	sv.mu.Unlock()
-	st := State{PID: os.Getpid(), Started: sv.started, LastSeq: last, Pending: sv.Pending(), Version: sv.Version}
+	st := State{PID: os.Getpid(), Started: sv.started, LastSeq: last, Pending: sv.Pending(), Version: sv.Version, API: APIVersion}
 	if sv.ServeState != nil {
 		st.Serve = sv.ServeState()
+	}
+	st.Mode, st.Service = string(sv.Life.Mode), os.Getenv(ServiceEnv) != ""
+	if sv.Life.Mode == Linger {
+		st.Linger = ShortDur(sv.Life.Linger)
+	}
+	st.Working = sv.working()
+	if at := sv.exitAt(st.Working); !at.IsZero() {
+		at = at.UTC()
+		st.ExitAt = &at
 	}
 	writeJSON(w, 200, st)
 }
 
 // sameOrigin refuses a request a browser could forge from another site: the body must be JSON
-// (not a simple form or text post), the fetch not cross-site and any Origin the daemon's own host.
+// (not a simple form or text post), the fetch not cross-site and any Origin the daemon's own host
+// or one listed in daemon.origins.
 // A body-less DELETE needs no Content-Type: DELETE is never a CORS simple request, so a browser
 // preflights it cross-site, and the Sec-Fetch-Site and Origin checks below still apply.
 func sameOrigin(r *http.Request) (int, string) {
 	bodyless := r.Method == http.MethodDelete && r.ContentLength == 0
 	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" && !bodyless {
 		return 415, "Content-Type must be application/json"
+	}
+	if allowedOrigin(r) {
+		return 0, ""
 	}
 	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 		return 403, "cross-site request"

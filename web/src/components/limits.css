@@ -1,0 +1,28 @@
+/* Dot meter: a row of --n square dots, the first --v filled. */
+.dotm { display: inline-block; flex: none; position: relative; width: calc(var(--n) * 5px - 2px); height: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--t-text) 16%, transparent) 3px, transparent 3px) 0 0 / 5px 3px; }
+.dotm::after { content: ""; position: absolute; inset: 0; width: calc(var(--v) * 5px); background: linear-gradient(90deg, var(--mc, var(--t-text)) 3px, transparent 3px) 0 0 / 5px 3px; }
+.dotm.hot { --mc: var(--t-ember); } .dotm.wait { --mc: var(--t-wait); } .dotm.fail { --mc: var(--t-fail); }
+/* The Usage page's list: one line an agent, its name, its windows, its spend, who reported them. */
+.lim-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.lim-list li { display: flex; align-items: center; gap: 16px; min-height: 36px; padding: 6px 0; border-bottom: 1px solid var(--t-line); flex-wrap: wrap; }
+.lim-list li > b { flex: none; width: 120px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lim-list .lim-ws { flex: 1 1 320px; display: flex; flex-wrap: wrap; gap: 6px 20px; min-width: 0; }
+.lim-list .g { display: inline-flex; align-items: center; gap: 6px; color: var(--t-text-2); }
+.lim-list .g b { font-weight: 400; font-family: var(--sph-font-mono); color: var(--t-text); }
+.lim-list .lim-from { flex: none; }
+.lim-none { margin: 0; min-height: 20px; }
+/* The status bar's limits control and its popover: one block an agent, a meter a window with its reset. */
+.use-btn { display: inline-flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 8px; border-radius: var(--radius); font-size: 12px; color: var(--t-text-2); white-space: nowrap; }
+.use-btn .g, .use-w .g { display: inline-flex; align-items: center; gap: 6px; }
+.sph-popover__content:has(.use-menu) { padding: 4px; border-radius: var(--radius); }
+.use-menu { width: 300px; max-width: calc(100vw - 32px); display: flex; flex-direction: column; font-size: 12px; color: var(--t-text-2); }
+.use-h { padding: 8px 12px 4px; color: var(--t-text-3); }
+.use-a { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--t-line); }
+.use-h + .use-a { border-top: 0; }
+.use-a > b { font-weight: 500; color: var(--t-text); font-size: 13px; }
+.use-w { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.use-w b { font-family: var(--sph-font-mono); font-weight: 400; color: var(--t-text); }
+.use-from { color: var(--t-text-3); }
+.use-none { margin: 0; padding: 8px 12px; }
+.use-more { display: flex; align-items: center; height: var(--control-h); padding: 0 12px; border-top: 1px solid var(--t-line); color: var(--t-text-2); text-decoration: none; border-radius: var(--radius-sm); }
+.use-more:hover { background: var(--t-raised); color: var(--t-text); }

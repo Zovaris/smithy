@@ -1,0 +1,30 @@
+/* The status bar's parts (its row is in app.css). One line of 12px text on the bench: state on the
+   left, the view's keys in the middle, limits and spend on the right. */
+.statusbar > * { flex: none; }
+.statusbar :is(.g, .st, .svc-btn) { display: inline-flex; align-items: center; gap: 6px; color: var(--t-text-2); text-decoration: none; }
+/* Its controls (the links, the mode, the limits) carry no pill: a fill would spill over the 26px
+   bar. Each spans the bar's full height, hover only lifts its text to the ink, and the focus ring
+   is drawn inside it. */
+.statusbar :is(a.st, .sph-popover__trigger) { align-self: stretch; }
+.statusbar a.st:is(:hover, :focus-visible), .statusbar .sph-popover__trigger:is(:hover, :focus-visible) :is(.svc-btn, .use-btn, .use-btn .t3) { color: var(--t-text); }
+.statusbar :is(a.st, .sph-popover__trigger):focus-visible { outline-offset: -2px; }
+.statusbar .st { font-weight: 400; }
+.statusbar .st.q::before, .statusbar .st.done::before { background: var(--t-ok); }
+.statusbar .st.need::before { background: var(--t-wait); }
+.statusbar .st.run::before { content: ""; width: 7px; height: 7px; background: var(--t-ember); animation: mark-blink 1.2s steps(2) infinite; }
+@keyframes mark-blink { 50% { opacity: .45; } }
+.statusbar span.st.need { color: var(--t-wait-text); }
+/* The mode is the bar's one control: 32px tall like every control, its 3px above and below the
+   26px line taken from outside it. */
+.statusbar :is(.svc-pop, .use-pop) { align-self: stretch; margin: 0; }
+.statusbar :is(.svc-pop, .use-pop) .sph-popover__trigger { height: var(--bar-h); }
+.statusbar :is(.svc-btn, .use-btn) { height: 100%; padding: 0; background: none; font-size: 12px; transition: color .15s; }
+.statusbar .svc-dot { display: none; }
+.statusbar .keys { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; gap: 14px; overflow: hidden; }
+.statusbar b { font-weight: 400; color: var(--t-text); }
+.statusbar .keys b { margin-right: 5px; }
+.statusbar .g b { font-family: var(--sph-font-mono); }
+.statusbar .over b { color: var(--t-fail-text); }
+@media (max-width: 1099px) { .statusbar .keys span:not(:last-child) { display: none; } }
+/* A limit an account of the agent hit, until it lifts. */
+.statusbar .lim { color: var(--t-wait-text); }

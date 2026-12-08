@@ -27,7 +27,8 @@ type Event struct {
 
 // Store is an open database.
 type Store struct {
-	db *sql.DB
+	db   *sql.DB
+	path string
 }
 
 // migrations run in order, once each; append new ones, never edit a shipped one.
@@ -99,6 +100,24 @@ var migrations = []string{
 	`CREATE VIRTUAL TABLE memories_fts USING fts5 (body, tags, topic_key, content = 'memories', content_rowid = 'id', tokenize = 'porter unicode61 remove_diacritics 2')`,
 	`INSERT INTO memories_fts (memories_fts) VALUES ('rebuild')`,
 	`ALTER TABLE memories ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0`,
+	`CREATE TABLE IF NOT EXISTS notices (
+		id       INTEGER PRIMARY KEY AUTOINCREMENT,
+		key      TEXT NOT NULL UNIQUE,
+		time     TEXT NOT NULL,
+		kind     TEXT NOT NULL,
+		server   TEXT NOT NULL DEFAULT '',
+		session  TEXT NOT NULL DEFAULT '',
+		title    TEXT NOT NULL,
+		text     TEXT NOT NULL DEFAULT '',
+		url      TEXT NOT NULL DEFAULT '',
+		decision TEXT NOT NULL DEFAULT '',
+		answered TEXT NOT NULL DEFAULT ''
+	)`,
+	`CREATE TABLE IF NOT EXISTS notice_reads (
+		reader TEXT NOT NULL,
+		notice INTEGER NOT NULL REFERENCES notices(id) ON DELETE CASCADE,
+		PRIMARY KEY (reader, notice)
+	)`,
 }
 
 // DefaultPath is <smithy home>/smithy.db.
@@ -114,7 +133,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: db}
+	s := &Store{db: db, path: path}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err
@@ -191,7 +210,21 @@ func (s *Store) Since(after int64) ([]Event, error) {
 // Each calls fn on every event with seq > after, oldest first, without holding them all at once;
 // an error from fn stops it.
 func (s *Store) Each(after int64, fn func(Event) error) error {
-	rows, err := s.db.Query(`SELECT seq, time, kind, session, data FROM events WHERE seq > ? ORDER BY seq`, after)
+	return s.scan(fn, `SELECT seq, time, kind, session, data FROM events WHERE seq > ? ORDER BY seq`, after)
+}
+
+// SessionEvents returns session's events with seq <= through, oldest first.
+func (s *Store) SessionEvents(session string, through int64) ([]Event, error) {
+	var out []Event
+	err := s.scan(func(e Event) error {
+		out = append(out, e)
+		return nil
+	}, `SELECT seq, time, kind, session, data FROM events WHERE session = ? AND seq <= ? ORDER BY seq`, session, through)
+	return out, err
+}
+
+func (s *Store) scan(fn func(Event) error, query string, args ...any) error {
+	rows, err := s.db.Query(query, args...)
 	if err != nil {
 		return err
 	}

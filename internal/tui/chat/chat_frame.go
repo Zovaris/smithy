@@ -94,6 +94,10 @@ func (m chatView) header(w int) []string {
 			return m.chip(" "+tag+" ", m.th.Muted, m.th.Overlay, false) + bar.Render(" ") + m.pill(bar)
 		}
 	}
+	if m.inbox.unread > 0 {
+		inner := pill
+		pill = func(bar lipgloss.Style) string { return m.inboxChip(bar) + inner(bar) }
+	}
 	tabs, _, _ := m.tabStrip(w)
 	if !m.tabsOn {
 		tabs = ""
@@ -186,6 +190,9 @@ func (m chatView) statusLine(w int) string {
 	t := m.th
 	dim, key := t.Fg(t.Dim), t.Fg(t.Text)
 	p := strings.Repeat(" ", m.pad())
+	if m.quitAsk {
+		return p + ansi.Truncate(t.Fg(t.Warn).Render(quitPrompt(len(m.workingIDs()))), max(w-2*m.pad(), 1), "…")
+	}
 	right := ""
 	switch m.conn {
 	case "connecting":
@@ -486,7 +493,7 @@ func (m chatView) paletteBox(screen []string, w, h int) []string {
 	title := "Search actions, sessions, settings"
 	if m.picker != nil {
 		title = m.connectTitle()
-		foot = spread("  "+keyHints(t, "↑↓", "move", "enter", "connect", "esc", "close"), t.Fg(t.Dim).Render(fmt.Sprintf("%d rows", len(pal)))+"  ", bw-2)
+		foot = spread("  "+keyHints(t, "↑↓", "move", "enter", map[bool]string{false: "connect", true: "open"}[m.picker.manage], "esc", "close"), t.Fg(t.Dim).Render(fmt.Sprintf("%d rows", len(pal)))+"  ", bw-2)
 	}
 	return m.overBox(screen, m.floatBox(bw, bh, m.pal.query, title, items, m.pal.sel, foot), w)
 }

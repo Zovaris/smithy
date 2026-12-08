@@ -7,6 +7,7 @@ import { issueHint, loadWork, prHint, prTone, type Work as W } from "../lib/link
 import { loadProjects, projectOf, type ProjectList } from "../lib/projects";
 import { href } from "../lib/router";
 import { watch } from "../lib/live";
+import { safeHref } from "../lib/href";
 
 // Work is a project's linked work across its sessions on the Agents page: open PRs and linked
 // issues, each with the sessions that link it. The daemon keeps links live; this reads them again
@@ -38,7 +39,7 @@ export function Work() {
         {w?.prs.map((p) => (
           <div class="row2">
             <div class="top2">
-              <a class="tt1 mono" href={p.url} target="_blank" rel="noreferrer">#{p.number}</a>
+              <a class="tt1 mono" href={safeHref(p.url)} target="_blank" rel="noreferrer">#{p.number}</a>
               <span class="t3">{p.title}</span>
               <span class="sp" />
               <span class={"st " + prTone(p)}>{p.checks || p.state.toLowerCase()}</span>
@@ -49,7 +50,7 @@ export function Work() {
         {w?.issues.map((i) => (
           <div class="row2">
             <div class="top2">
-              <a class="tt1 mono" href={i.url} target="_blank" rel="noreferrer">{i.id}</a>
+              <a class="tt1 mono" href={safeHref(i.url)} target="_blank" rel="noreferrer">{i.id}</a>
               <span class="t3">{i.title}</span>
             </div>
             <span class="t3 small">{issueHint(i)} ·{sess(i.sessions)}</span>

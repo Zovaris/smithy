@@ -9,7 +9,7 @@ import (
 
 func TestKindOf(t *testing.T) {
 	t.Parallel()
-	for key, want := range map[string]string{"auto.paused": "bool", "kit.mcp": "bool", "ui.splash": "bool", "warden.max": "number", "auto.mode": "enum",
+	for key, want := range map[string]string{"auto.paused": "bool", "kit.mcp": "bool", "ci.none": "bool", "git.worktree_auto_remove": "bool", "remote.tailnet_ephemeral": "bool", "remote.tailnet": "enum", "ui.splash": "bool", "warden.max": "number", "auto.mode": "enum",
 		"auto.sources": "list", "linear.team": "list", "git.branch": "text", "models.claude.cheap": "text", "linear.key_env": "text"} {
 		if got, _ := KindOf(key); got != want {
 			t.Errorf("KindOf(%s) = %s, want %s", key, got, want)
@@ -169,5 +169,19 @@ func TestProviderNamesReadsTheUserFileOnly(t *testing.T) {
 	}
 	if got := ProviderNames(); !slices.Equal(got, []string{"alpha", "zeta"}) {
 		t.Errorf("names = %v, want [alpha zeta]", got)
+	}
+}
+
+func TestHomeArtSettings(t *testing.T) {
+	t.Parallel()
+	for _, c := range [][2]string{{"ui.home_art", "random"}, {"ui.home_art", "OFF"}, {"ui.home_art", "13"}, {"ui.home_art_vis", "0"}, {"ui.home_art_vis", "100"}, {"ui.transparency", "auto"}, {"ui.transparency", "OFF"}, {"ui.transparency_level", "40"}, {"ui.transparency_level", "95"}} {
+		if _, _, err := Normalize(c[0], c[1]); err != nil {
+			t.Errorf("Normalize(%s,%q): %v", c[0], c[1], err)
+		}
+	}
+	for _, c := range [][2]string{{"ui.home_art", "20"}, {"ui.home_art", "daily"}, {"ui.home_art_vis", "101"}, {"ui.home_art_vis", "-1"}, {"ui.home_art_vis", "50.5"}, {"ui.transparency", "glass"}, {"ui.transparency_level", "39"}, {"ui.transparency_level", "96"}, {"ui.transparency_level", "65.5"}} {
+		if _, _, err := Normalize(c[0], c[1]); err == nil {
+			t.Errorf("Normalize(%s,%q) accepted", c[0], c[1])
+		}
 	}
 }

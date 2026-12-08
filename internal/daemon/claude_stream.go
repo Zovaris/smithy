@@ -99,6 +99,12 @@ func (c *claudeStream) line(l []byte, e Emit) bool {
 			e.Tool(ToolEvent{ID: b.ToolUseID, Name: p.name, Args: p.input, Output: blockText(b.Content), IsError: b.IsError,
 				Took: fmt.Sprintf("%.1fs", c.now().Sub(p.at).Seconds())})
 		}
+	case "rate_limit_event":
+		if lim, ok := e.(interface{ Limits(PlanLimits) }); ok {
+			if p, ok := planLimits(l); ok {
+				lim.Limits(p)
+			}
+		}
 	case "result":
 		if u, text, ok := usage.FromClaude(l); ok {
 			u.Context = c.prompt

@@ -6,6 +6,7 @@ node_modules/
 /internal/web/dist/*
 !/internal/web/dist/placeholder.html
 web/dist/
+web/dist-app/
 *.out
 coverage.*
 *.test

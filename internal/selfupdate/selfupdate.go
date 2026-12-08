@@ -24,7 +24,9 @@ Updates the smithy binary and the skills to the latest release, or to <version>.
 install.sh from main and runs it as an update, which verifies the checksum and build attestation
 and then runs smithy skills install.
 --check prints the current version and the latest release tag and changes nothing (GH_TOKEN if set).
---force updates even when this binary is not the installed one (~/.local/bin/smithy), e.g. a dev build.`
+--force updates even when this binary is not the installed one (~/.local/bin/smithy), e.g. a dev build.
+An installed daemon service (smithy daemon install) is restarted on the new binary; it asks first
+when api: sessions work inside it, since they stop.`
 
 // InstallURL and APIBase are package vars so tests can point them at a local server.
 var (
@@ -42,12 +44,14 @@ type Options struct {
 	Exe     string
 	Stdout  io.Writer
 	Stderr  io.Writer
+	// After runs once the update succeeded (restarting an installed daemon service); nil: nothing.
+	After func()
 }
 
 // Main runs `smithy update` for the running binary.
-func Main(args []string, version string) int {
+func Main(args []string, version string, after func()) int {
 	exe, _ := os.Executable()
-	return Run(args, Options{Version: version, Exe: exe, Stdout: os.Stdout, Stderr: os.Stderr})
+	return Run(args, Options{Version: version, Exe: exe, Stdout: os.Stdout, Stderr: os.Stderr, After: after})
 }
 
 // Run parses args and checks or updates; it returns install.sh's exit code.
@@ -103,6 +107,9 @@ func Run(args []string, o Options) int {
 		}
 		fmt.Fprintf(o.Stderr, "smithy update: %v\n", err)
 		return 1
+	}
+	if o.After != nil {
+		o.After()
 	}
 	return 0
 }

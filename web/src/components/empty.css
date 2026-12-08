@@ -2,3 +2,5 @@
 /* The command box is as tall as the copy button beside it. */
 .empty-cmd code { display: flex; align-items: center; height: var(--control-h); padding: 0 10px; overflow-x: auto; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
 .sph-empty-state__description:has(.empty-cmd) { width: 100%; }
+/* On the page background, not in a box: the empty state sits inline where the list would be. */
+.sph-empty-state.empty { padding: 48px 0; border: 0; background: none; box-shadow: none; }

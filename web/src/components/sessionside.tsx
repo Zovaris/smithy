@@ -6,29 +6,38 @@ import { SectionHeader } from "@zovaris/sephiro/section-header";
 import "@zovaris/sephiro/css/section-header.css";
 import { href } from "../lib/router";
 import { usd } from "../lib/stats";
-import { agentName, type Changes, type PR, type Sess, type Store } from "../lib/store";
+import { agentName, type Sess, type Store } from "../lib/store";
 import { hit, kilo, pct, type Report } from "../lib/context";
 import { St } from "./ui";
 import "./sessionside.css";
 
-// Family is the open session's parent (↑) and sub-sessions (└); hidden when it has neither.
+// Family is the open session's parent (↑) or the session it was forked from (⑂), its sub-sessions
+// (└) and its forks (⑂); hidden when it has none.
 function Family({ store, s }: { store: Store; s: Sess }) {
   const up = s.parent ? store.sessions[s.parent] : undefined;
+  const from = s.fork_of ? store.sessions[s.fork_of] : undefined;
   const kids = Object.values(store.sessions).filter((x) => x.parent === s.id);
-  if (!up && !kids.length) return null;
-  const row = (x: Sess, mark: string) => (
+  const from2 = s.cut_from ? store.sessions[s.cut_from] : undefined;
+  const to = s.cut_to ? store.sessions[s.cut_to] : undefined;
+  const forks = Object.values(store.sessions).filter((x) => x.fork_of === s.id);
+  if (!up && !from && !from2 && !to && !kids.length && !forks.length) return null;
+  const row = (x: Sess, mark: string, what = "") => (
     <a class="row2" href={href({ name: "session", id: x.id })}>
       <div class="top2"><span class="t3 mono" aria-hidden="true">{mark}</span><span class="tt1">{x.title}</span><span class="sp" /><St s={x.status} /></div>
-      <span class="t3 sm">{mark === "↑" ? "parent · " : ""}{agentName(x.agent)}</span>
+      <span class="t3 sm">{what}{agentName(x.agent)}</span>
     </a>
   );
   return (
     <section aria-label="Sessions">
-      <SectionHeader title="Sessions" meta={`${kids.length} sub`} />
+      <SectionHeader title="Sessions" meta={[kids.length && `${kids.length} sub`, forks.length && `${forks.length} fork${forks.length > 1 ? "s" : ""}`].filter(Boolean).join(" · ") || undefined} />
       <div class="card">
-        {up && row(up, "↑")}
-        <div class="row2 here" aria-current="page"><div class="top2"><span class="t3 mono" aria-hidden="true">{up ? "└" : "▪"}</span><span class="tt1">{s.title}</span></div></div>
+        {up && row(up, "↑", "parent · ")}
+        {from && row(from, "⑂", "forked from · ")}
+        {from2 && row(from2, "↑", "continued from · ")}
+        <div class="row2 here" aria-current="page"><div class="top2"><span class="t3 mono" aria-hidden="true">{up || from || from2 ? "└" : "▪"}</span><span class="tt1">{s.title}</span></div></div>
         {kids.map((k) => row(k, "└"))}
+        {forks.map((k) => row(k, "⑂", "fork · "))}
+        {to && row(to, "↓", "continued in · ")}
       </div>
     </section>
   );
@@ -57,49 +66,12 @@ function Context({ store, s, report, onOpen }: { store: Store; s: Sess; report?:
   );
 }
 
-const MARK: Record<string, string> = { ok: "✓", failing: "✗", pending: "…" };
-
-function PRRow({ p }: { p: PR }) {
-  const fail = p.checks === "failing";
-  const under = [p.draft && "draft", fail && "failing"].filter(Boolean).join(" · ");
-  return (
-    <a class="row2" href={p.url} target="_blank" rel="noreferrer">
-      <div class="top2"><span class="tt1"><span class="mono">#{p.number}</span> {p.title}</span><span class="sp" />
-        {p.checks && <span class={"mono " + (fail ? "fail" : "t3")} aria-label={"checks " + p.checks}>{MARK[p.checks] ?? ""}</span>}
-      </div>
-      {under && <span class={"sm " + (fail ? "fail" : "t3")}>{under}</span>}
-    </a>
-  );
-}
-
-// ChangesBlock is the folder's branch and uncommitted lines, the branch's PR and up to three of
-// your other open PRs; only failing checks take colour.
-function ChangesBlock({ c }: { c: Changes }) {
-  const mine = (c.mine ?? []).filter((p) => p.number !== c.pr?.number);
-  return (
-    <section aria-label="Branch">
-      <SectionHeader title="Branch" meta={c.branch} />
-      <div class="card">
-        <div class="row2 t3">
-          {c.files ? <span class="mono"><span class="add">+{c.added}</span> <span class="del">−{c.removed}</span> · {c.files} file{c.files === 1 ? "" : "s"}</span> : <span>no uncommitted changes</span>}
-        </div>
-        {c.pr && <PRRow p={c.pr} />}
-        {!!mine.length && <div class="sub">your open PRs</div>}
-        {mine.slice(0, 3).map((p) => <PRRow p={p} />)}
-        {mine.length > 3 && <div class="row2 t3 sm">+{mine.length - 3} more</div>}
-      </div>
-    </section>
-  );
-}
-
-// SessionSide is the open session's blocks at the top of the side panel: family, context, changes.
+// SessionSide is the open session's family and context window, the Context tab's first blocks.
 export function SessionSide({ store, s, report, onContext }: { store: Store; s: Sess; report?: Report; onContext: () => void }) {
-  const c = store.changes?.[s.id];
   return (
     <>
       <Family store={store} s={s} />
       <Context store={store} s={s} report={report} onOpen={onContext} />
-      {c && <ChangesBlock c={c} />}
     </>
   );
 }

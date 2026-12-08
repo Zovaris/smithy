@@ -14,9 +14,19 @@
   placeholder page. The CI `web` job runs tests, typecheck, `bun check` (type check), Oxlint
   (`npm run lint`, warnings fail) and the size budget; run `bun check` and `npm run lint` in `web/`
   to check locally.
-- Pull requests run `check`, the one gate, as two jobs on 2 vCPU runners: `go` (gofmt, vet,
-  golangci-lint, `go test`, every offline test through the binary) and `web`
-  (`bun check`, Oxlint, tests and the size budget). A Markdown- or `docs/`-only change skips the
+- `apps/shell` is the desktop app (ADR 0024), the one place Rust is allowed: Tauri 2 and its
+  official plugins, `serde`, `tokio` and, on macOS, the `objc2` notification crates, always at
+  their latest release. `src-tauri/` is the thin shell (the window, tray, deep links, the inbox
+  watcher, notifications, updater); `bridge.js` gives the web app the plugins' fetch and
+  WebSocket; the window runs `web/`'s `npm run build:app`. Run `npm ci && npm test` there,
+  `cargo test` in `src-tauri/`, and `npx tauri build` for a local app. The `apps` workflow checks
+  pull requests that touch `apps/` (tests, type check, rustfmt) and builds the three OSes only on
+  a `v*` tag; the `go` job skips an `apps/`-only change.
+- Pull requests run `check`, the one gate, on GitHub-hosted 4 vCPU runners: `lint` (gofmt, vet,
+  golangci-lint), `test` (`go test`), `integration` (every offline test through the binary), `fuzz`,
+  `web` (`bun check`, Oxlint, tests and the size budget) and `web-sizes` side by side. Pushes to
+  `main` and `release/*` save the Go caches that pull requests restore. Web sizes walk chromium at
+  every width on a pull request, and webkit too on a push. A Markdown- or `docs/`-only change skips the
   Go tests. For PRs that change only `web/`, Go runs the harness tests for `internal/web` and
   `internal/daemon`. The web checks run when `web/`, the TUI command list, or the check workflow
   changes. Drafts run nothing, and a new push cancels the PR's running checks. The race detector
@@ -44,13 +54,21 @@
 
 - `main` is protected: changes land through a pull request with green `check` and
   `windows-launcher`; no direct pushes, force-pushes or deletion. A release is a PR that bumps
-  `shared/VERSION` and the CHANGELOG, then a `v*` tag on the merged commit.
+  `shared/VERSION` and the CHANGELOG, then a `v*` tag on the merged commit. It also moves the
+  cloudflared pin in `internal/tunnel/cloudflared.go` to the latest release: each asset's sha256
+  from `gh api repos/cloudflare/cloudflared/releases/latest`, checked by downloading it, and for
+  a `.tgz` the sha256 of the `cloudflared` inside.
 - Pull requests follow `.github/pull_request_template.md`.
 - Dependabot (`.github/dependabot.yml`) opens one weekly PR per ecosystem (Go modules, `web/`
   packages, GitHub Actions) for minor and patch updates, and a separate PR for each major. They
   pass the same `check`; keep `charm.land` on its latest release.
 
-Commits are atomic and conventional (`smithy commit style` shows the rules); every change lands under
-**Unreleased** in [CHANGELOG.md](CHANGELOG.md) first: a plain line for people under `### Highlights`,
-`### New` or `### Fixed`, and the technical bullet under the one `### Details` at the bottom (see
-the top of the CHANGELOG).
+Commits are atomic and conventional (`smithy commit style` shows the rules). Every change adds one
+fragment, `changes/<id>.md` (ticket or branch slug), with the sections `### Highlights`, `### New`,
+`### Fixed` and `### Details` the CHANGELOG uses (format in [changes/README.md](changes/README.md));
+a pull request never edits the Unreleased block of [CHANGELOG.md](CHANGELOG.md), so parallel PRs do
+not conflict on it, and `go run ./tools/changes check` (in `tests/run.sh` and CI) fails if it does.
+A release runs `go run ./tools/changes release vX.Y.Z [--topic "Name"]`, which merges the fragments
+into Unreleased, opens the version section, deletes them and moves versions beyond the newest two
+to `changelogs/archive.md` (older versions live only there); the release workflow refuses a tag
+while fragments remain. A PR opened before this change moves its CHANGELOG lines into a fragment.

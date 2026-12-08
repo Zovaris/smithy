@@ -42,21 +42,13 @@ func (m *chatView) showRemote() {
 		lines = append(lines, "ok "+m.url+"\tserved on your tailnet; daemon.allow decides who gets in")
 	} else {
 		lines = append(lines,
-			"-> tailscale serve --bg "+portOf(m.url)+"\tserves this daemon on your tailnet, nothing exposed to the internet",
-			"-> smithy config set daemon.allow <login>\tthe tailnet logins let in, comma separated",
-			"then open https://<this machine>.<tailnet>.ts.net\ton your phone, or smithy attach it from a laptop")
+			"-> smithy remote on\tserves this daemon on your tailnet (asks first) and prints a join string",
+			"-> smithy join <string>\ton the other machine: pairs, saves and opens smithy there",
+			"then open https://<this machine>.<tailnet>.ts.net\ton your phone, or /connect from another smithy")
 	}
 	lines = append(lines, "#ON THIS MACHINE", "-> /web\tthe same sessions in the browser")
 	m.info = infoPanel{title: "Remote", lines: lines}
 	m.overlay, m.pal = overlayInfo, palette{}
-}
-
-func portOf(u string) string {
-	p, err := url.Parse(u)
-	if err != nil || p.Port() == "" {
-		return "7477"
-	}
-	return p.Port()
 }
 
 // showLog is /log: every daemon event kept out of the transcript, newest last.

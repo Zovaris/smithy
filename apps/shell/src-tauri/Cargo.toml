@@ -1,0 +1,45 @@
+[package]
+name = "smithy-shell"
+version = "0.30.0"
+description = "smithy desktop: one window per daemon, tray and native notifications"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+name = "smithy_shell"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.0", features = ["tray-icon", "macos-private-api"] }
+tauri-plugin-http = { version = "2.10.0", features = ["unsafe-headers"] }
+tauri-plugin-websocket = "2.5.1"
+tauri-plugin-notification = "2.8.1"
+tauri-plugin-updater = "2.14.1"
+tauri-plugin-deep-link = "2.6.3"
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-single-instance = { version = "2.5.5", features = ["deep-link"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.156"
+tokio = { version = "1.54.1", features = ["time"] }
+
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+window-vibrancy = "0.8.1"
+
+# macOS notifications go through UNUserNotificationCenter: the notification plugin's macOS path
+# (NSUserNotificationCenter) shows nothing on current macOS.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+objc2-user-notifications = "0.3.2"
+block2 = "0.6.2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

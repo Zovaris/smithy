@@ -1,0 +1,5 @@
+.gate { max-width: 520px; margin: 20dvh auto 0; padding: 0 16px; }
+.gate .sph-empty-state { padding-block: 16px; }
+.gate .sph-empty-state__icon { display: none; }
+.gate-form { display: grid; gap: 8px; width: min(360px, 100%); margin-inline: auto; }
+.gate-err { margin: 0; color: var(--sph-color-danger, currentColor); font-size: 13px; }

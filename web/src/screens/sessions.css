@@ -1,5 +1,20 @@
-.sess-page > header { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
 .sess-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 @media (min-width: 720px) { .sess-filters { grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(8rem, 1fr)); } }
-.sess-row .title { flex: 0 1 auto; }
 .pager { display: flex; align-items: center; gap: 8px; }
+/* A session is a 52px two-line row: its status square, the title (13px, 500) over its status word,
+   project and agent (12px), and its age on the right in mono. No box around the list; hairlines
+   only between rows, hidden next to the row under the pointer. A failed row carries a faint red
+   tint (Warp's failed block), its word stays beside the mark. */
+.sess-list { display: flex; flex-direction: column; margin-top: -8px; }
+.sess-list > .hint { padding: 12px 0; }
+.sess-row { position: relative; display: grid; grid-template-columns: 7px minmax(0, 1fr) auto; grid-template-areas: "mk title age" ". meta age"; align-content: center; gap: 2px 14px; height: 52px; padding: 0 16px; margin: 0 -16px; border-radius: var(--radius); color: var(--t-text); text-decoration: none; transition: background-color .12s; }
+.sess-row + .sess-row::before { content: ""; position: absolute; left: 16px; right: 16px; top: 0; border-top: 1px solid var(--t-line); }
+.sess-row:hover, .sess-row:focus-visible { background: var(--t-hover); }
+.sess-row:is(:hover, :focus-visible)::before, .sess-row:is(:hover, :focus-visible) + .sess-row::before { border-color: transparent; }
+.sess-row.fail { background: color-mix(in srgb, var(--t-del) 50%, transparent); }
+.sess-row.fail:hover { background: var(--t-del); }
+.sess-row .mk { grid-area: mk; align-self: center; }
+.sess-row .title { grid-area: title; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; line-height: 18px; }
+.sess-row .meta { grid-area: meta; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--t-text-2); }
+.sess-row .age { grid-area: age; align-self: center; min-width: 3ch; text-align: right; white-space: nowrap; font: 12px var(--sph-font-mono); color: var(--t-text-2); }
+.sess-row.run .w { color: var(--t-ember-ink, var(--t-ember)); } .sess-row.need .w { color: var(--t-wait-text); } .sess-row.done .w { color: var(--t-ok-text); } .sess-row.fail .w { color: var(--t-fail-text); }

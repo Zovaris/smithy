@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pref, setPref, sidebarMode } from "./prefs";
+import { pref, setPref } from "./prefs";
 
 const mem = () => {
   const m = new Map<string, string>();
@@ -17,13 +17,5 @@ describe("prefs", () => {
   it("falls back when storage is blocked", () => {
     expect(pref("rail", "open", broken)).toBe("open");
     expect(() => setPref("rail", "closed", broken)).not.toThrow();
-  });
-});
-
-describe("sidebarMode", () => {
-  it("is compact unless full was chosen", () => {
-    expect(sidebarMode(null)).toBe("compact");
-    expect(sidebarMode("odd")).toBe("compact");
-    expect(sidebarMode("full")).toBe("full");
   });
 });

@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/internal/bridge"
 	"github.com/Zovaris/smithy/internal/events"
 	livech "github.com/Zovaris/smithy/internal/live"
 	"github.com/Zovaris/smithy/internal/models"
@@ -47,6 +48,8 @@ type ClientMsg struct {
 	Event     *store.Event
 	Connected bool
 	Err       error
+	// Notices is set when the inbox changed: a new notice, or read marks or an answer moved.
+	Notices bool
 }
 
 // DefaultTimeout bounds one request when Client.HTTP is unset; the live channel has no bound.
@@ -58,6 +61,9 @@ var boundedHTTP = &http.Client{Timeout: DefaultTimeout}
 func (c *Client) HTTPClient() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
+	}
+	if t, ok := c.ssh(); ok {
+		return bridge.HTTPClient(t, DefaultTimeout)
 	}
 	if c.Socket != "" {
 		h, _ := viaSocket.LoadOrStore(c.Socket, &http.Client{Timeout: DefaultTimeout, Transport: &http.Transport{DialContext: socketDial(c.Socket)}})
@@ -82,9 +88,26 @@ func socketDial(path string) func(ctx context.Context, network, addr string) (ne
 	}
 }
 
+// ssh is the target when Base is ssh://user@host: requests go through `smithy bridge` there.
+func (c *Client) ssh() (bridge.Target, bool) {
+	if !bridge.Is(c.Base) {
+		return bridge.Target{}, false
+	}
+	t, err := bridge.Parse(c.Base)
+	return t, err == nil
+}
+
+// base is the URL requests are built on: an ssh server's daemon sees a loopback Host.
+func (c *Client) base() string {
+	if bridge.Is(c.Base) {
+		return bridge.Base
+	}
+	return strings.TrimRight(c.Base, "/")
+}
+
 // NewRequest builds an authenticated request to path on the daemon.
 func (c *Client) NewRequest(ctx context.Context, method, path string, body []byte) (*http.Request, error) {
-	r, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(c.Base, "/")+path, bytes.NewReader(body))
+	r, err := http.NewRequestWithContext(ctx, method, c.base()+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +253,7 @@ func (c *Client) Follow(ctx context.Context, since int64, out chan<- ClientMsg) 
 
 // live reads the event log over one live channel connection (ADR 0018).
 func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (connected bool, err error) {
-	u, err := url.Parse(strings.TrimRight(c.Base, "/") + "/v1/live")
+	u, err := url.Parse(c.base() + "/v1/live")
 	if err != nil {
 		return false, err
 	}
@@ -242,7 +265,11 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 	for k, v := range c.Header {
 		h.Set(k, v)
 	}
-	conn, err := wsframe.DialVia(ctx, u, h, socketDial(c.Socket))
+	dial := socketDial(c.Socket)
+	if t, ok := c.ssh(); ok {
+		dial = bridge.Dialer(t)
+	}
+	conn, err := wsframe.DialVia(ctx, u, h, dial)
 	if err != nil {
 		return false, err
 	}
@@ -250,7 +277,7 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
 	id := int64(1)
-	sub, _ := json.Marshal(livech.SubscribeParams{Topics: []string{"events"}, Since: map[string]int64{"events": *last}})
+	sub, _ := json.Marshal(livech.SubscribeParams{Topics: []string{"events", "notices"}, Since: map[string]int64{"events": *last}})
 	req, _ := json.Marshal(livech.Msg{ID: &id, Method: "subscribe", Params: sub})
 	if err := conn.WriteText(req); err != nil {
 		return false, err
@@ -266,7 +293,18 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 			return true, err
 		}
 		var m livech.Msg
-		if json.Unmarshal(b, &m) != nil || m.Topic != "events" || len(m.Data) == 0 {
+		if json.Unmarshal(b, &m) != nil || len(m.Data) == 0 {
+			continue
+		}
+		if m.Topic == "notices" {
+			select {
+			case out <- ClientMsg{Notices: true}:
+			case <-ctx.Done():
+				return true, nil
+			}
+			continue
+		}
+		if m.Topic != "events" {
 			continue
 		}
 		var evs []store.Event
@@ -344,16 +382,128 @@ func (c *Client) call(ctx context.Context, method, path string, body, out any) e
 	return json.NewDecoder(res.Body).Decode(out)
 }
 
-// PairCode is POST /v1/pair/code: a one-use code another machine trades for a device token.
-func (c *Client) PairCode(ctx context.Context) (PairCode, error) {
+// PairCode is POST /v1/pair/code: a one-use code another machine trades for a device token with
+// scope ("rw" or "ro"; "" is rw).
+func (c *Client) PairCode(ctx context.Context, scope string) (PairCode, error) {
 	var p PairCode
-	return p, c.call(ctx, "POST", "/v1/pair/code", struct{}{}, &p)
+	return p, c.call(ctx, "POST", "/v1/pair/code", map[string]string{"scope": scope}, &p)
 }
 
-// PairCode is a pairing code and when it stops working.
+// TailnetStart is what POST /v1/remote/tailnet starts the embedded tailnet node with. AuthKey
+// is used once and never stored.
+type TailnetStart struct {
+	Name       string   `json:"name,omitempty"`
+	Tags       []string `json:"tags,omitempty"`
+	Ephemeral  bool     `json:"ephemeral,omitempty"`
+	ControlURL string   `json:"control_url,omitempty"`
+	AuthKey    string   `json:"auth_key,omitempty"`
+}
+
+// TailnetStatus is the embedded tailnet node's state: State is "off", "starting",
+// "NeedsLogin" (open AuthURL), "Running" or "failed" (Error says why); Serving is true once
+// HTTPS on DNSName answers.
+type TailnetStatus struct {
+	State   string `json:"state"`
+	AuthURL string `json:"auth_url,omitempty"`
+	DNSName string `json:"dns_name,omitempty"`
+	Login   string `json:"login,omitempty"`
+	Tagged  bool   `json:"tagged,omitempty"`
+	Serving bool   `json:"serving,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
+// Tailnet is GET, POST (start, with st) or DELETE (stop) /v1/remote/tailnet.
+func (c *Client) Tailnet(ctx context.Context, method string, st *TailnetStart) (TailnetStatus, error) {
+	var s TailnetStatus
+	var body any
+	if st != nil {
+		body = st
+	}
+	return s, c.call(ctx, method, "/v1/remote/tailnet", body, &s)
+}
+
+// Tunnel is the daemon's Cloudflare quick tunnel (GET /v1/remote/cloudflare).
+type Tunnel struct {
+	On      bool      `json:"on"`
+	URL     string    `json:"url,omitempty"`
+	Started time.Time `json:"started,omitzero"`
+}
+
+// Cloudflare is /v1/remote/cloudflare: GET reads the tunnel, POST starts it (running bin, or the
+// cloudflared the daemon finds when bin is empty), DELETE stops it.
+func (c *Client) Cloudflare(ctx context.Context, method, bin string) (Tunnel, error) {
+	var t Tunnel
+	var body any
+	if method == "POST" {
+		body = map[string]string{"bin": bin}
+	}
+	return t, c.call(ctx, method, "/v1/remote/cloudflare", body, &t)
+}
+
+// PairCode is a pairing code, when it stops working and the scope its device gets.
 type PairCode struct {
 	Code    string    `json:"code"`
 	Expires time.Time `json:"expires"`
+	Scope   string    `json:"scope"`
+	Join    string    `json:"join,omitempty"`
+}
+
+// Device is a device paired with the daemon: its scope and when and where it was last seen.
+type Device struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Scope    string    `json:"scope"`
+	Created  time.Time `json:"created"`
+	LastSeen time.Time `json:"last_seen,omitzero"`
+	LastAddr string    `json:"last_addr,omitempty"`
+}
+
+// Devices is GET /v1/devices (the daemon token only).
+func (c *Client) Devices(ctx context.Context) ([]Device, error) {
+	var ds []Device
+	return ds, c.call(ctx, "GET", "/v1/devices", nil, &ds)
+}
+
+// Notice is one inbox entry (GET /v1/notices); Read is the caller's own mark.
+type Notice struct {
+	ID       int64     `json:"id"`
+	Time     time.Time `json:"time"`
+	Kind     string    `json:"kind"`
+	Server   string    `json:"server,omitempty"`
+	Session  string    `json:"session,omitempty"`
+	Title    string    `json:"title"`
+	Text     string    `json:"text,omitempty"`
+	URL      string    `json:"url,omitempty"`
+	Decision string    `json:"decision,omitempty"`
+	Answered string    `json:"answered,omitempty"`
+	Read     bool      `json:"read,omitempty"`
+}
+
+// NoticeList is the inbox, newest first, and how many the caller has not read.
+type NoticeList struct {
+	Notices []Notice `json:"notices"`
+	Unread  int      `json:"unread"`
+}
+
+// Notices is GET /v1/notices.
+func (c *Client) Notices(ctx context.Context) (NoticeList, error) {
+	var l NoticeList
+	return l, c.call(ctx, "GET", "/v1/notices", nil, &l)
+}
+
+// ReadNotices is POST /v1/notices/read: marks ids read for this caller (none: all); it returns
+// how many stay unread.
+func (c *Client) ReadNotices(ctx context.Context, ids []int64) (int, error) {
+	var r struct {
+		Unread int `json:"unread"`
+	}
+	err := c.call(ctx, "POST", "/v1/notices/read", map[string][]int64{"ids": ids}, &r)
+	return r.Unread, err
+}
+
+// RevokeDevice is DELETE /v1/devices/{id}: the device's token stops working at once.
+func (c *Client) RevokeDevice(ctx context.Context, id string) error {
+	return c.call(ctx, "DELETE", "/v1/devices/"+url.PathEscape(id), nil, nil)
 }
 
 // StartSession is POST /v1/sessions: agent "" is the last used one; msg may be empty.
@@ -405,12 +555,55 @@ func (c *Client) CompactSession(ctx context.Context, id string) error {
 	return c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/compact", nil, nil)
 }
 
+// ForkSession is POST /v1/sessions/{id}/fork: a new session with the conversation up to message
+// at (its event seq; 0 for the last), linked to its parent.
+func (c *Client) ForkSession(ctx context.Context, id string, at int64) (Session, error) {
+	var s Session
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/fork", map[string]int64{"at": at}, &s)
+	return s, err
+}
+
+// CutSession is POST /v1/sessions/{id}/cut: a new session that continues from the session's
+// compact summary and the messages after it, linked both ways; the old session keeps its history.
+func (c *Client) CutSession(ctx context.Context, id string) (Session, error) {
+	var s Session
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/cut", map[string]any{}, &s)
+	return s, err
+}
+
 // Btw is POST /v1/sessions/{id}/btw waiting for the answer: a side question about the session,
 // after the side thread's earlier turns, that never enters its transcript or context.
 func (c *Client) Btw(ctx context.Context, id, question string, thread []BtwTurn) (BtwAnswer, error) {
 	var a BtwAnswer
 	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/btw", map[string]any{"question": question, "wait": true, "thread": thread}, &a)
 	return a, err
+}
+
+// Handoff is POST /v1/sessions/{id}/handoff: write the session's handoff file (to path, else
+// .smithy/handoffs/) and, with to (<harness>[:<model>] or api:<provider>/<model>), start a session
+// there from it.
+func (c *Client) Handoff(ctx context.Context, id, to, path string) (Handoff, error) {
+	var h Handoff
+	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/handoff", map[string]string{"to": to, "path": path}, &h)
+	return h, err
+}
+
+// ImportableSessions is GET /v1/migrate/sessions: the newest sessions of Claude Code, Codex and
+// OpenCode on the daemon's machine.
+func (c *Client) ImportableSessions(ctx context.Context, limit int) ([]ImportableSession, error) {
+	var r struct {
+		Sessions []ImportableSession `json:"sessions"`
+	}
+	err := c.call(ctx, "GET", "/v1/migrate/sessions?limit="+strconv.Itoa(limit), nil, &r)
+	return r.Sessions, err
+}
+
+// ImportSession is POST /v1/migrate/import: start a session from another harness's session (its
+// id or transcript path ref) with a summary of it; dir and to (<harness>[:<model>]) are optional.
+func (c *Client) ImportSession(ctx context.Context, harness, ref, dir, to string) (ImportedSession, error) {
+	var s ImportedSession
+	err := c.call(ctx, "POST", "/v1/migrate/import", map[string]string{"harness": harness, "ref": ref, "dir": dir, "to": to}, &s)
+	return s, err
 }
 
 // SetSessionModel is PUT /v1/sessions/{id}/model: the model and effort its next turns run with.

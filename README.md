@@ -42,6 +42,7 @@ the failing test first, runs tasks in parallel and keeps every pull request gree
 - **Learns with your yes.** Lessons backed by evidence go into your repo's standards.
 - **Runs unattended.** Label an issue `auto` and it gets built.
 - **Any harness.** Claude Code, Codex, OpenCode, Cursor, Antigravity CLI, Copilot CLI, Grok Build, Pi and DeepSeek Harness.
+- **Desktop app.** One window for every session, on macOS, Linux and Windows.
 
 ## Usage
 
@@ -65,6 +66,12 @@ Then, in your agent:
 1. **"run use-smithy setup"** to choose models and settings.
 2. **Describe a task** (or `/smelt <task>`): it gets planned, built test-first and opened as a PR.
 3. **Hand over several tasks** (or `/warden <tasks>`): you get one worker and one PR for each.
+
+### Desktop app
+
+Each release attaches the desktop app for macOS (`.dmg`), Linux (`.AppImage`, `.deb`) and
+Windows (`.setup.exe`). It opens on this machine's daemon, or connects to a saved server, and
+updates itself. Downloads and the macOS first-run step: [docs/install.md](docs/install.md#desktop-app).
 
 ### Update
 
@@ -190,14 +197,18 @@ from your phone.
 | ![Welcome screen](docs/demo/welcome-flame-steel.png) | ![Chat with a pending decision](docs/demo/header-steel-1280-running.png) |
 | **Palette (`ctrl+k`)** | **Same session on the web** |
 | ![Command palette](docs/demo/modal-steel-palette.png) | ![Web view](docs/demo/web-session-1440.png) |
+| **Home (light)** | **Home (dark)** |
+| ![Web home in light, An Iron Forge](docs/demo/web-home-light-1440.png) | ![Web home in dark, An Iron Forge](docs/demo/web-home-dark-1440.png) |
 
-The web has the same pages as the TUI: Sessions, Decisions, Board, Plans, Stats, Usage, Bench,
-Automations, Memory and Settings. `smithy web open` opens it; install it as an
-app from Chrome, or with Add to Home Screen on iOS.
+The web and the desktop app have the same pages as the TUI. The sidebar keeps Decisions,
+Sessions, Stats and Projects; Board, Plans, Usage, Bench, Automations and Memory sit under More.
+The home screen shows one of 20 public-domain paintings, light or dark with the theme.
+`smithy web open` opens the web; install it as an app from Chrome, or with Add to Home Screen on
+iOS.
 
-| Board | Agents | New session |
+| Board | Stats | New session |
 |---|---|---|
-| ![Web board](docs/demo/web-board-1440.png) | ![Web agents with charts](docs/demo/web-agents-1440.png) | ![Web new session with folder picker](docs/demo/web-picker-1440.png) |
+| ![Web board](docs/demo/web-board-1440.png) | ![Web stats](docs/demo/web-stats-1440.png) | ![Web new session with folder picker](docs/demo/web-picker-1440.png) |
 
 Every key and command: [docs/harness-guide.md](docs/harness-guide.md).
 
@@ -211,7 +222,7 @@ Every key and command: [docs/harness-guide.md](docs/harness-guide.md).
 - [Workflows and cron](docs/workflows.md)
 - [For AI agents](docs/agents.md)
 - [API backend and benchmark](docs/api-backend.md)
-- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md) ([older](changelogs/archive.md)) · [Contributing](CONTRIBUTING.md)
 
 GitHub is the only forge today; GitLab and Bitbucket come later.
 

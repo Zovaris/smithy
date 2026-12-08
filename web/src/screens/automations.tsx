@@ -1,8 +1,7 @@
+import { PageHead } from "../components/pagehead";
 import { Scope, useScope } from "../components/scope";
 import { Button } from "@zovaris/sephiro/button";
-import { Tabs } from "@zovaris/sephiro/tabs";
 import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/tabs.css";
 import { useEffect, useState } from "preact/hooks";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import { canonical, tabIn, tabPath, type Tab } from "../lib/canonical";
@@ -43,20 +42,16 @@ export default function Automations() {
   const close = () => setShown(-Math.abs(shown));
   return (
     <section class="page" aria-label="Automations">
-      <header class="sched-top">
-        <div>
-          <h2>Automations</h2>
-          <p>Prompts and workflows that run now or on their own.</p>
-          <Scope all={all} onChange={setAll} />
-        </div>
-        <Button variant="primary" onClick={() => open()}>New automation</Button>
-      </header>
-      <Tabs ariaLabel="Automations" value={tab} onValueChange={(t) => navigate(tabPath(t as Tab))}
-        items={[{ value: "workflows", label: "Workflows" }, { value: "cron", label: "Cron" }]}>
+      <PageHead title="Automations" sub="Prompts and workflows that run now or on their own."
+        tabs={{ label: "Automations", value: tab, onChange: (t) => navigate(tabPath(t as Tab)), items: [{ value: "workflows", label: "Workflows" }, { value: "cron", label: "Cron" }] }}>
+        <Scope all={all} onChange={setAll} />
+        <Button variant="primary" size="sm" onClick={() => open()}>New automation</Button>
+      </PageHead>
+      <div class="tab-panel" role="tabpanel" aria-label={tab === "workflows" ? "Workflows" : "Cron"}>
         <Suspense fallback={null}>
           {tab === "workflows" ? <Workflows key={String(all)} all={all} /> : <Cron key={String(all)} all={all} projects={projects} onEdit={open} />}
         </Suspense>
-      </Tabs>
+      </div>
       {draft && <Suspense fallback={null}><NewAutomation key={Math.abs(shown)} open={shown > 0} draft={draft} projects={projects} aside={<Spend />} onClose={close}
         onRan={(s) => { close(); if (s) navigate(href({ name: "session", id: s })); }}
         onSaved={() => { close(); navigate(tabPath("cron")); }} /></Suspense>}

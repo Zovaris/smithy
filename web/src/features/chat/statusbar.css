@@ -1,0 +1,33 @@
+/* Notices: one line each above the composer, on the raised colour, with their 32px actions. */
+.note { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px 4px 4px 12px; margin-bottom: 8px; background: var(--t-raised); border-radius: var(--radius); font-size: 13px; }
+.note .t { flex: 1; min-width: 0; padding-right: 8px; }
+/* The context meter in the composer row: a ghost control, 32px. */
+.ctx-pill { display: inline-flex; align-items: center; gap: 8px; height: var(--control-h); padding: 0 8px; font-size: 13px; color: var(--t-text-2); white-space: nowrap; }
+.ctx-pill .lg-mono { color: var(--t-text-2); }
+@media (max-width: 719px) { .ctx-pill .dm { display: none; } .note { flex-wrap: wrap; } }
+@media (max-width: 719px) { .composer textarea { min-height: 40px; max-height: calc(5lh + 16px); } .composer-wrap { padding-top: 4px; } }
+/* The composer row: agent and model as ghost selects, the context meter, then commands and send. */
+.composer .pill .pk { display: inline-flex; align-items: center; gap: 6px; }
+.composer .pill .pk + .pk { margin-left: 12px; }
+.composer .pill .pk .i { rotate: 90deg; color: var(--t-text-2); }
+.composer .pill .pk .t3 { margin-left: 6px; color: var(--t-text-2); }
+.composer .cmds { color: var(--t-text-2); }
+.composer .cmds .sph-kbd { min-width: 18px; }
+/* A phone: the row shrinks instead of overflowing. The model label truncates, the context meter
+   drops its word (the meter or share stays) and commands is the / key alone. */
+@media (max-width: 719px) {
+  .composer .row > * { flex-shrink: 0; }
+  .composer .row > :first-child, .composer .row > :first-child > .pill { flex-shrink: 1; min-width: 0; max-width: 100%; overflow: hidden; }
+  .composer .row > :first-child:not(.pill) { display: flex; }
+  .composer .pill .pk { min-width: 0; white-space: nowrap; }
+  .composer .pill .pk:first-child { flex-shrink: 0; }
+  .composer .pill .pk + .pk { overflow: hidden; text-overflow: ellipsis; display: block; flex-shrink: 1; }
+  .composer .pill .pk + .pk .i { display: none; }
+  .composer .pill .pk + .pk .t3 { margin-left: 4px; }
+  .ctx-pill .cl, .composer .cmds .hide-s { display: none; }
+  .ctx-pill { padding: 0 4px; }
+}
+/* A session's reading column: the transcript, its notices and the composer are 760px wide. */
+.pane .conv, .pane .composer-wrap { --w-content: 760px; }
+.pane .conv { max-width: calc(760px + 64px); }
+.notices { max-width: var(--w-content); margin: 0 auto; }

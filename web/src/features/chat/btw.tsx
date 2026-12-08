@@ -9,6 +9,7 @@ import { Button } from "@zovaris/sephiro/button";
 import "@zovaris/sephiro/css/button.css";
 import type { BtwAnswer, BtwTurn } from "../../lib/api.gen";
 import { postJSON } from "../../lib/client";
+import { route } from "../../lib/router";
 import { sendMessage, withSock } from "../../lib/live";
 import { Md } from "../../components/md";
 import "./btw.css";
@@ -57,10 +58,17 @@ let items: Item[] = [];
 let seq = 0;
 let host: HTMLElement | null = null;
 
+// inSession is whether the hash shows session id: the pane belongs to it and shows nowhere else.
+export const inSession = (hash: string, id: string) => {
+  const v = route(hash);
+  return v.name === "session" && v.id === id;
+};
+
 function set(l: Item[]) {
   items = l;
-  document.documentElement.classList.toggle("btw-on", l.length > 0);
-  if (host) render(l.length ? <Pane items={l} /> : null, host);
+  const on = l.length > 0 && inSession(location.hash, l[0].id);
+  document.documentElement.classList.toggle("btw-on", on);
+  if (host) render(on ? <Pane items={l} /> : null, host);
 }
 
 function Card({ it }: { it: Item }) {
@@ -121,7 +129,10 @@ function Pane({ items }: { items: Item[] }) {
 // open adds a question to the thread, opening the pane beside the chat if it is closed; a
 // question about another session starts a new thread.
 export function open(id: string, q: string) {
-  if (!host) document.body.appendChild((host = document.createElement("div")));
+  if (!host) {
+    document.body.appendChild((host = document.createElement("div")));
+    addEventListener("hashchange", () => set(items));
+  }
   const key = ++seq;
   const prev = items.length && items[0].id !== id ? [] : items;
   const turns = thread(prev);

@@ -1,8 +1,9 @@
-// Offline shell only: the app page and its hashed assets. API calls (/v1/), anything with a
-// query string (tokens), non-GET requests and other origins go straight to the network.
-const CACHE = "smithy-shell-v3";
-const SHELL = "/";
-const STATIC = /^\/(assets\/[^/]+|favicon\.svg|icon-\d+\.png|apple-touch-icon\.png)$/;
+// Offline shell plus Web Push. Shell: the app page and its hashed assets. API calls (/v1/), anything with a
+// query string (tokens), non-GET requests and other origins go straight to the network. Paths are
+// relative to the worker's own folder: "/" on the daemon, wherever the detached PWA is hosted.
+const CACHE = "smithy-shell-v6";
+const SHELL = new URL("./", self.location.href).pathname;
+const STATIC = /^(assets\/[^/]+|favicon\.svg|icon-\d+\.png|apple-touch-icon\.png)$/;
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
@@ -22,7 +23,7 @@ self.addEventListener("fetch", (e) => {
   const r = e.request;
   if (r.method !== "GET") return;
   const u = new URL(r.url);
-  if (u.origin !== self.location.origin || u.pathname.startsWith("/v1/")) return;
+  if (u.origin !== self.location.origin || !u.pathname.startsWith(SHELL) || u.pathname.startsWith("/v1/")) return;
   if (r.mode === "navigate") {
     e.respondWith(
       fetch(r)
@@ -37,7 +38,7 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
-  if (u.search || !STATIC.test(u.pathname)) return;
+  if (u.search || !STATIC.test(u.pathname.slice(SHELL.length))) return;
   e.respondWith(
     caches.match(r).then(
       (m) =>
@@ -50,5 +51,38 @@ self.addEventListener("fetch", (e) => {
           return res;
         }),
     ),
+  );
+});
+
+// Web Push from a daemon: {server, kind, title, session, decision, tag}, never message text. A click
+// focuses an open smithy window (or opens one) on the decision, else the session, else Decisions.
+const KIND = { decision: "Decision", pr_ready: "PR ready", blocked: "Blocked", ci_red: "CI red", pr_merged: "Merged" };
+
+function target(d) {
+  if (d.session && !d.decision) return SHELL + "#/s/" + encodeURIComponent(d.session);
+  return SHELL + "#/decisions";
+}
+
+self.addEventListener("push", (e) => {
+  let d = {};
+  try {
+    d = e.data ? e.data.json() : {};
+  } catch {}
+  const title = (d.title || KIND[d.kind] || "smithy") + (d.server ? " · " + d.server : "");
+  const body = [KIND[d.kind], d.session].filter(Boolean).join(" · ");
+  e.waitUntil(
+    self.registration.showNotification(title, { body, tag: d.tag || undefined, icon: SHELL + "icon-192.png", badge: SHELL + "icon-192.png", data: { url: target(d) } }),
+  );
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || SHELL, self.location.href);
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => {
+      const w = ws.find((c) => new URL(c.url).origin === url.origin);
+      if (w) return w.focus().then(() => w.navigate(url.href)).catch(() => self.clients.openWindow(url.href));
+      return self.clients.openWindow(url.href);
+    }),
   );
 });

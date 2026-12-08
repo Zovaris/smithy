@@ -6,8 +6,13 @@
 .diff .ln { flex: none; width: 40px; padding-right: 8px; text-align: right; color: var(--t-text-3); user-select: none; }
 .diff .tx { padding-right: 12px; }
 .diff .h { color: var(--t-text-3); }
-.diff .ad { background: var(--t-add); } .diff .ad .tx::first-letter { color: var(--t-ok); }
-.diff .dl { background: var(--t-del); } .diff .dl .tx::first-letter { color: var(--t-fail); }
-.cm { display: block; margin: 6px 12px 6px 48px; padding: 8px 12px; border: 1px solid var(--t-line); background: var(--t-raised); font: 13px/1.5 var(--sph-font-sans); white-space: normal; }
+.diff .ad { background: var(--t-add); } .diff .ad .tx::first-letter { color: var(--t-ok-text); }
+.diff .dl { background: var(--t-del); } .diff .dl .tx::first-letter { color: var(--t-fail-text); }
+.cm { display: block; margin: 6px 12px 6px 48px; padding: 8px 12px; border: 1px solid var(--t-line); background: var(--t-raised); font: 13px/1.5 var(--sph-font-sans); white-space: normal; border-radius: var(--radius); }
 .cm .t3 { font-size: 12px; }
 .cm .btns { margin-top: 6px; }
+/* The changes chip on a wider window opens only the Changes, in a drawer from the right; the
+   bottom sheet with the whole side panel is the phone's. */
+@media (min-width: 760px) {
+  .rail.sheet.chg { left: auto; top: 0; width: min(480px, 92vw); max-height: none; padding: 16px; border-left: 1px solid var(--t-line); box-shadow: -8px 0 32px rgb(0 0 0 / .16); animation-name: fade; }
+}

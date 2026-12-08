@@ -45,10 +45,13 @@ export function withImages(text: string, paths: string[]): string {
 export type SettingRow = { key: string; label?: string; value: string; src: string; default: string; meaning: string; kind: string; options?: string[]; secret?: boolean; group?: string };
 export type Control = "toggle" | "select" | "number" | "list" | "text" | "secret";
 
+// onOff is an enum that is a switch in words (remote.tailnet: on or off).
+export const onOff = (r: SettingRow) => r.kind === "enum" && r.options?.length === 2 && r.options.includes("on") && r.options.includes("off");
+
 export function controlOf(r: SettingRow): Control {
   if (r.secret) return "secret";
   if (r.kind === "bool") return "toggle";
-  if (r.kind === "enum") return "select";
+  if (r.kind === "enum") return onOff(r) ? "toggle" : "select";
   if (r.kind === "number" || r.kind === "list") return r.kind;
   return "text";
 }

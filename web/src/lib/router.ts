@@ -22,6 +22,10 @@ const groups: { label: string; items: Omit<NavItem, "key">[] }[] = [
 let n = 0;
 export const GROUPS: { label: string; items: NavItem[] }[] = groups.map((g) => ({ label: g.label, items: g.items.map((i) => ({ ...i, key: String(++n % 10) })) }));
 export const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
+// The desktop sidebar lists Decisions, Sessions, Stats and Projects as rows, folds every other
+// page under More (each keeps its Alt+Shift key) and puts Settings at its foot.
+export const ROWS: NavId[] = ["decisions", "sessions", "stats"];
+export const MORE: NavItem[] = NAV.filter((i) => !ROWS.includes(i.id) && i.id !== "settings");
 
 // PAGES is every routed page and its title: each navigation item's page.
 export const PAGES: { id: Page; label: string }[] = [...NAV.map((i) => ({ id: (i.view as { name: Page }).name, label: i.label })), { id: "projects", label: "Projects" }];
@@ -53,13 +57,21 @@ export function route(hash: string): View {
 export const path = (v: View) => (v.name === "session" ? "/s/" + encodeURIComponent(v.id) : "/" + v.name);
 export const href = (v: View) => "#" + path(v);
 
-type VT = { startViewTransition?: (cb: () => Promise<void>) => unknown };
+type VT = { startViewTransition?: (cb: () => Promise<void>) => { finished?: Promise<unknown> } | void };
 
 // Runs a navigation inside a view transition when the browser has one and motion is allowed;
 // the callback waits a task so Preact has rendered the new view before the snapshot.
-export function transition(run: () => void, doc: Document & VT = document as Document & VT): void {
-  if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return run();
-  doc.startViewTransition(() => (run(), new Promise((r) => setTimeout(r))));
+// With ready, it goes on waiting (a quarter second at most: the page is frozen meanwhile) until ready() is truthy: a view whose
+// data arrives a moment later is in the snapshot too.
+export function transition(run: () => void, doc: Document & VT = document as Document & VT, ready?: () => unknown): { finished?: Promise<unknown> } | void {
+  if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches || doc.documentElement?.hasAttribute("data-still")) return run();
+  return doc.startViewTransition(async () => {
+    run();
+    for (let i = 0; i < 16; i++) {
+      await new Promise((r) => setTimeout(r, i && 16));
+      if (!ready || ready()) break;
+    }
+  });
 }
 
 // Only page-to-page navigation animates; opening or switching a session is instant.

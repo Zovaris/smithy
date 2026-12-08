@@ -1,0 +1,4 @@
+/* The board's columns sit flush and narrower than Sephiro's; the cards keep the only border. */
+:root:root .sph-task-board__column { padding: 0; min-width: 176px; }
+:root:root .sph-task-board__title { font-family: var(--sph-font-sans); font-size: 13px; }
+:root:root .sph-task-board__column[data-drop] { outline: 1px solid var(--sph-accent); outline-offset: 2px; }

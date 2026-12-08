@@ -58,12 +58,12 @@ Components come from Sephiro (`@zovaris/sephiro`); fixes go to Sephiro by PR, no
 
 Root attributes, one switch each:
 - `data-sephiro-theme="temper"`.
-- `data-accent="<theme>"` = `ui.theme` (frost, plum, moss, dune, dusk, rose; steel sets none), read and
+- `data-accent="<theme>"` = `ui.theme` (frost, plum, moss, dune, dusk, rose, flexoki, tinta; steel sets none), read and
   saved through the daemon (`/v1/settings/ui.theme`, `web/src/lib/theme.ts`), so web and TUI match.
 - `data-mode="light|dark"`, else `prefers-color-scheme`.
 
 `temper.css` maps `--t-*` (smithy roles) onto `--sph-*` (Sephiro tokens). Components read only
-`--sph-*`. Theme blocks copy hex from `internal/tui/kit/theme.go`; change both in one PR.
+`--sph-*`. Each non-steel palette is its own `theme/accents/<name>.css`, loaded when picked. Theme blocks copy hex from `internal/tui/kit/theme.go`; change both in one PR.
 
 | tui.md token | `--t-*` | `--sph-*` |
 |---|---|---|
@@ -161,10 +161,9 @@ Dialog open/close and value changes use a spring with no bounce, ~180ms, opacity
 never `transition: all`. Spinner is the braille set at 80ms (CSS `content` frames, 1em, line-height 1). `prefers-reduced-motion` or
 `ui.reduce_motion`: no motion, a still spinner frame plus the word "working". Motion never delays input.
 
-Loading: a page that is still reading shows a skeleton of its own shape (list: cards of two lines;
-Board: four columns of cards; Settings: label over field) in the raised tier, only after 150ms so a
-fast load shows nothing; a 1.6s opacity shimmer runs only under `prefers-reduced-motion: no-preference`.
-It sits in the main column, so it arrives with the view transition. An error replaces it with text.
+Loading: every view that is still reading shows one loader: a 16px square in the working colour,
+centered, blinking like a working mark, only after 300ms so a fast load shows nothing (under reduced
+motion it stays still). It sits in the main column, so it arrives with the view transition. An error replaces it with text.
 
 Navigation reads wouter's hash location (`useHashLocation`; routes `#/new`, `#/s/<id>`, `#/<page>`).
 Only page-to-page navigation (Board → Bench, New session → Settings) runs inside
@@ -187,7 +186,8 @@ circles. Every mark has text or an `aria-label`; live updates use a polite live 
 
 | Surface | Sephiro | States |
 |---|---|---|
-| Settings (`/config`) | `SettingsList`, `Select`, `Toggle`, `SegmentedControl` | row default / hover / focus (focus bg, rail) / disabled; edited `•` accent; theme row shows accent swatches |
+| Settings (`/config`) | `SettingsList`, `Select`, `Toggle`, `SegmentedControl`, `Slider` | one 720px column in the middle of the sheet; the head reads `Settings / <section>`; a group opens with a 12px label and a hairline; a row is its name over one line of help on the left and its control on the right edge (56px at least); edited `•` accent with Reset in a fixed slot left of the control; themes are 32px chips (page, text, accent swatch); the switch is square; Visibility is a row of dots |
+| Home (new session) | `Menu`, `Popover`, `IconButton` | one 720px panel on the background: the composer with its quiet pickers, then Needs you, Recent and Start from a skill (three 32px rows each, a list shows only when it has rows); a painting is named in the bottom-left corner (artist, title, year) beside a button that shows another |
 | Palette | `CommandPalette` | open, item focus = focus bg + rail |
 | Usage, doctor, ask | `Dialog` | open, closing; check rows ok / warn / failed |
 | Batch, queue | `TaskBoard` | running spinner, waiting `?`, done, failed |

@@ -1,5 +1,5 @@
 // The smithy commands the composer and the palette run here, loaded on first use: the TUI's
-// /model, /effort, /goal, /btw, /theme, /mode, /ask, /answer, /serve, /set, /unset, /key rm, the panels (/help,
+// /model, /effort, /goal, /btw, /fork, /cut, /handoff, /theme, /mode, /ask, /answer, /serve, /set, /unset, /key rm, the panels (/help,
 // /log, /remote, /tend, /links, /sidebar, /context, /files, /pr, /commits) and the ones that open Settings.
 import { mention, openCommits, openFiles, openPR } from "../../lib/jump";
 import { addLink, removeKey, sampleAsk, setServe, setSessionGoal, setSessionModel, setSetting, unsetSetting } from "../../lib/actions";
@@ -7,12 +7,14 @@ import { ACTIONS } from "../../lib/commands";
 import { setAuto } from "../../lib/services";
 import { nextDetail, type Detail } from "../../lib/detail";
 import type { Info } from "../../components/info";
-import { api } from "../../lib/auth";
+import { api, getTarget } from "../../lib/auth";
 import { decide, stopSession } from "../../lib/live";
 import { effortLevels, effortMax, effortOptions } from "../../lib/parity";
 import { AUTOMATIONS, go } from "../../lib/router";
 import type { Dec, Sess } from "../../lib/store";
 import { current, saveAccent, THEMES, toggleTheme, type ThemeName } from "../../lib/theme";
+import { fails } from "../../lib/notify";
+import { keys } from "../../lib/keys";
 
 type Ctx = {
   s?: Sess; pend: Dec[]; log: string[]; detail: Detail;
@@ -22,15 +24,16 @@ type Ctx = {
 
 const help = (): Info => ({
   title: "Help",
-  lines: ["#KEYS", "⌘K\tcommand palette", "⌥N\tnew session", "/\tcommands and skills", "!cmd\trun a shell command in the session's folder", "esc\tstop the turn",
+  lines: ["#KEYS", keys("mod+K") + "\tcommand palette", keys("alt+N") + "\tnew session", "/\tcommands and skills", "!cmd\trun a shell command in the session's folder", "esc\tstop the turn",
     "#COMMANDS", ...ACTIONS.map((a) => "/" + a.name + "\t" + a.hint)],
 });
 
 // remote is /remote as the TUI shows it, for the address this page was opened on.
 function remote(): Info {
-  const port = location.port || "7477";
+  const at = new URL(getTarget().base || location.href);
+  const port = at.port || "7477";
   const lines = ["#FROM ANOTHER MACHINE"];
-  if (location.hostname.endsWith(".ts.net")) lines.push("ok " + location.origin + "\tserved on your tailnet; daemon.allow decides who gets in");
+  if (at.hostname.endsWith(".ts.net")) lines.push("ok " + at.origin + "\tserved on your tailnet; daemon.allow decides who gets in");
   else lines.push("-> tailscale serve --bg " + port + "\tserves this daemon on your tailnet, nothing exposed to the internet",
     "-> smithy config set daemon.allow <login>\tthe tailnet logins let in, comma separated",
     "then open https://<this machine>.<tailnet>.ts.net\ton your phone, or smithy attach it from a laptop");
@@ -84,13 +87,26 @@ export function run(a: string, arg: string, ctx: Ctx): void {
     arg = a.slice(6);
     a = "theme";
   }
-  if (a === "stop" && s) stopSession(s.id).catch(() => {});
+  if (a === "stop" && s) stopSession(s.id).catch(fails("Could not stop the session"));
   else if (a === "effort") effort(arg, ctx);
   else if (a === "goal") goal(arg, ctx);
   else if (a === "btw") {
     if (!s || !arg) setNote(s ? "usage: /btw <question>" : "open a session first: /btw asks about the open session");
     else import("./btw").then((b) => b.open(s.id, arg));
   }
+  else if (a === "fork") {
+    if (!s) setNote("open a session first: /fork forks the open session");
+    else import("./fork").then((f) => f.fork(s.id, 0));
+  }
+  else if (a === "cut") {
+    if (!s) setNote("open a session first: /cut continues the open session in a new one");
+    else import("./cut").then((c) => c.cut(s.id));
+  }
+  else if (a === "handoff") {
+    if (!s) setNote("open a session first: /handoff writes the open session's handoff");
+    else import("./handoff").then((h) => h.run(s.id, arg, setNote));
+  }
+  else if (a === "import") import("../import/importpick").then((i) => i.open(arg.trim()));
   else if (a === "model") {
     if (s) setPick(true);
     else toSettings("agents");
@@ -153,7 +169,7 @@ export function run(a: string, arg: string, ctx: Ctx): void {
     else setNote("open a session first to inspect its context");
   } else if (a === "usage") import("./usage").then((u) => u.loadUsage(s?.id)).then(setInfo, (e) => setNote("error: " + String((e as Error).message ?? e)));
   else if (a === "skills" || a === "keys" || a === "doctor" || a === "serve" || a === "prompt" || a === "channels") toSettings(a);
-  else if (a === "connect") toSettings("servers");
+  else if (a === "connect" || a === "servers") toSettings("servers");
   else if (a === "agent" || a === "setup") toSettings("agents");
   else if (a === "welcome") go({ name: "setup" });
   else if (a === "sessions") go({ name: "new" });
@@ -162,6 +178,8 @@ export function run(a: string, arg: string, ctx: Ctx): void {
   else if (a === "settings" || a === "config") go({ name: "setup" });
   else if (a === "board" || a === "decisions" || a === "bench" || a === "memory" || a === "stats" || a === "plans" || a === "projects") go({ name: a });
   else if (a === "workflows" || a === "cron" || a === "run") location.hash = "#/automations/" + (a === "cron" ? a : "workflows");
+  else if (a === "storage") location.hash = "#/settings/storage";
+  else if (a === "inbox") document.querySelector<HTMLElement>(".inbox .sph-popover__trigger")?.click();
   else if (a === "tasks") {
     const t = document.getElementById("tasks");
     if (t) {

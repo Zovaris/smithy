@@ -29,14 +29,18 @@ import (
 )
 
 // Usage is the text for `smithy daemon --help`.
-const Usage = `usage: smithy daemon [--bg] [--port <n>] [--idle-exit <d>] [--demo] [--agent <cli>] [--once] [--max-hours <n>]
+const Usage = `usage: smithy daemon [--bg] [--port <n>] [--mode <m>] [--linger <d>] [--persist] [--demo] [--agent <cli>] [--once] [--max-hours <n>]
+       smithy daemon install|uninstall|status   (smithy daemon install --help)
 Runs the auto loop (the one smithy auto serve ran) and a local API on 127.0.0.1:<daemon.port>
 (default 7477), writing every event to ~/.smithy/smithy.db. In a terminal it shows the serve view
 (Esc, q or Ctrl+C asks to stop); stopping leaves the orchestrator and its workers running. This
 foreground form is for hosts (systemd, a server); on a laptop bare smithy starts the daemon itself.
-  --bg         start detached; prints "<pid> <url>", log in ~/.smithy/daemon.log; exits on its own
-               after daemon.idle_exit (default 30m) with no clients and no running work
-  --idle-exit  exit after this long idle (a duration like 30m; 0 never, the foreground default)
+  --bg         start detached; prints "<pid> <url>", log in ~/.smithy/daemon.log; lives as
+               daemon.mode says (default linger: 5m after the last client, or until work ends)
+  --mode       attached (exits ~10s after the last client closes), linger, or persistent (until
+               smithy stop, the foreground default); running work always holds the exit
+  --linger     with linger: how long after the last client (default daemon.linger, 5m)
+  --persist    same as --mode persistent (--idle-exit <d> is still read, deprecated)
   --port       listen port (default: daemon.port); the address is always loopback
   --demo       every session runs a scripted agent (tool calls, one decision): no CLI or key needed
   --agent, --once, --max-hours   as smithy auto serve
@@ -59,17 +63,33 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   POST /v1/sessions/{id}/messages  {"text"}: the next user message (queued behind a turn); 202
   POST /v1/sessions/{id}/stop    cancel the turn; a later message goes on with the history
   POST /v1/sessions/{id}/compact summarize earlier context between turns; 202
+  POST /v1/sessions/{id}/fork    {"at"}: a new session with the conversation up to message at
+                                 (its event seq; 0 the last), same agent, model and folder,
+                                 fork_of and fork_at set; the parent is untouched; 201
+  POST /v1/sessions/{id}/cut     continue in a new session from the compact summary (made first when
+                                 there is none) and the messages after it, same agent, model and
+                                 folder; cut_to on the old session, cut_from on the new; 201
   POST /v1/sessions/{id}/btw     {"question","wait","thread"}: a side question btw.model answers
                                  from a snapshot after the thread's earlier {"question","answer"}
                                  turns, with no tools and outside the transcript; the answer
                                  goes to the live topic btw (and the reply with wait); 202 or 200
+  POST /v1/sessions/{id}/handoff {"to","path"}: a subagent writes a handoff file (to starts a session on another agent with it)
   PUT  /v1/sessions/{id}/goal    {"goal"}: pin a goal ("" clears); each turn carries it and the
                                  daemon sends the next turn until GOAL MET/BLOCKED or a cap
   PUT  /v1/sessions/{id}/archive {"archived"}: hide it from session lists, or bring it back
+  GET  /v1/usage/limits          each agent's plan windows (5 hour, weekly) from every source smithy has
+  GET  /v1/migrate/sessions      ?limit=: the newest Claude Code, Codex and OpenCode sessions on this machine
+  POST /v1/migrate/import        {"harness","ref","dir","to"}: continue one in smithy; 201
   GET  /v1/services              {"daemon":{pid,port},"auto":{enabled,sources,max_per_day,hours,running},
                                  "tend":{mode,prs},"tailscale":{serving,url},"webhooks":{github,linear}}
   PUT  /v1/auto                  {"enabled":bool}: auto.enabled; 200 with the auto object (next tick)
   PUT  /v1/tend                  {"mode":"off|watch|fix"}: tend.daemon; 200 with the tend object, 400 on a bad mode
+  GET  /v1/storage               the smithy home by kind (sessions, archived, plans, smithy.db, memory,
+                                 logs, caches, binaries) and the archived sessions older than ?days= (30)
+  POST /v1/storage/clean         {"action":"sessions|vacuum|logs|caches","days"}: free it; {freed,removed}
+  GET  /v1/storage/worktrees     each known project's linked worktrees: size, branch, PR, dirty, merged
+  POST /v1/storage/worktrees/remove  {"repo","path","force"} or {"repo","merged":true}: a listed worktree
+                                 of a known project; dirty needs force (409 otherwise), busy or locked never
 Session events (session_* kinds, decision_asked for a permission) carry the session id on
 the live events topic. api: agents run in the daemon, so tool calls stream live and a call the auto rules
 refuse becomes a decision (perm:<id>/<n>) until someone answers; other agents run smithy agent
@@ -81,9 +101,9 @@ Stop a background daemon with: smithy stop.`
 type flags struct {
 	bg   bool
 	port int
-	idle time.Duration
-	// idleSet is true when --idle-exit was given.
-	idleSet bool
+	// life is the lifecycle --mode, --linger, --persist or --idle-exit gave; lifeSet is true then.
+	life    Lifecycle
+	lifeSet bool
 	// demo runs every session on DemoRunner.
 	demo bool
 }
@@ -94,34 +114,70 @@ var Version = "dev"
 func splitFlags(args []string) (flags, []string, error) {
 	f := flags{port: -1}
 	var rest []string
+	var linger time.Duration
+	value := func(i *int, name string) (string, error) {
+		if *i+1 >= len(args) {
+			return "", errors.New(name + " needs a value")
+		}
+		*i++
+		return args[*i], nil
+	}
 	for i := 0; i < len(args); i++ {
-		switch a := args[i]; a {
+		a := args[i]
+		var v string
+		var err error
+		switch a {
+		case "--port", "--mode", "--linger", "--idle-exit":
+			if v, err = value(&i, a); err != nil {
+				return f, nil, err
+			}
+		}
+		switch a {
 		case "--bg":
 			f.bg = true
 		case "--demo":
 			f.demo = true
+		case "--persist":
+			f.life, f.lifeSet = Lifecycle{Mode: Persistent}, true
 		case "--port":
-			if i+1 >= len(args) {
-				return f, nil, errors.New("--port needs a value")
-			}
-			i++
-			n, err := strconv.Atoi(args[i])
+			n, err := strconv.Atoi(v)
 			if err != nil || n < 0 || n > 65535 {
 				return f, nil, errors.New("--port takes a port number")
 			}
 			f.port = n
-		case "--idle-exit":
-			if i+1 >= len(args) {
-				return f, nil, errors.New("--idle-exit needs a value")
+		case "--mode":
+			m, err := ParseMode(v)
+			if err != nil {
+				return f, nil, errors.New("--mode takes attached, linger or persistent")
 			}
-			i++
-			d, err := ParseIdle(args[i])
+			f.life, f.lifeSet = Lifecycle{Mode: m}, true
+		case "--linger":
+			if linger, err = ParseLinger(v); err != nil {
+				return f, nil, errors.New("--linger takes a positive duration like 5m")
+			}
+		case "--idle-exit":
+			l, err := LegacyIdle(v)
 			if err != nil {
 				return f, nil, errors.New("--idle-exit takes a duration like 30m, or 0")
 			}
-			f.idle, f.idleSet = d, true
+			f.life, f.lifeSet = l, true
 		default:
 			rest = append(rest, a)
+		}
+	}
+	if linger > 0 {
+		if !f.lifeSet {
+			f.life, f.lifeSet = Lifecycle{Mode: Linger}, true
+		}
+		if f.life.Mode != Linger {
+			return f, nil, errors.New("--linger goes with --mode linger")
+		}
+		f.life.Linger = linger
+	}
+	if f.lifeSet && f.life.Mode == Linger && f.life.Linger == 0 {
+		f.life.Linger = DefaultLinger
+		if l, _, err := ConfigLifecycle(); err == nil && l.Mode == Linger {
+			f.life.Linger = l.Linger
 		}
 	}
 	return f, rest, nil
@@ -138,6 +194,12 @@ func Running() *Info {
 
 // Main runs `smithy daemon`.
 func Main(args []string, view auto.View) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "install", "uninstall", "status":
+			return ServiceMain(args[0], args[1:], os.Stdout, os.Stderr)
+		}
+	}
 	for _, a := range args {
 		if a == "-h" || a == "--help" {
 			fmt.Println(Usage)
@@ -161,18 +223,22 @@ func Main(args []string, view auto.View) int {
 		}
 	}
 	if f.bg {
-		idle := f.idle
-		if !f.idleSet {
-			if idle, err = ConfigIdle(); err != nil {
+		life := f.life
+		if !f.lifeSet {
+			var warn string
+			if life, warn, err = ConfigLifecycle(); err != nil {
 				fmt.Fprintln(os.Stderr, "smithy daemon:", err)
 				return 2
+			}
+			if warn != "" {
+				fmt.Fprintln(os.Stderr, "smithy daemon:", warn)
 			}
 		}
 		bgArgs := rest
 		if f.demo {
 			bgArgs = append([]string{"--demo"}, rest...)
 		}
-		i, err := StartBackground(f.port, idle, bgArgs)
+		i, err := StartBackground(f.port, life, bgArgs)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy daemon:", err)
 			return 1
@@ -180,12 +246,11 @@ func Main(args []string, view auto.View) int {
 		fmt.Println(i.PID, i.URL())
 		return 0
 	}
-	return foreground(context.Background(), runOpts{name: "smithy daemon", port: f.port, args: rest, view: view, idle: f.idle, writeInfo: true, demo: f.demo})
-}
-
-// ConfigIdle is daemon.idle_exit (default 30m).
-func ConfigIdle() (time.Duration, error) {
-	return ParseIdle(config.Get("daemon.idle_exit", DefaultIdleExit))
+	life := f.life
+	if !f.lifeSet {
+		life = Lifecycle{Mode: Persistent}
+	}
+	return foreground(context.Background(), runOpts{name: "smithy daemon", port: f.port, args: rest, view: view, life: life, writeInfo: true, demo: f.demo})
 }
 
 // ConfigPort is daemon.port (default 7477).
@@ -234,13 +299,16 @@ type runOpts struct {
 	port  int
 	args  []string
 	view  auto.View
-	idle  time.Duration // 0: never exit when idle
+	life  Lifecycle // zero: never exit on its own
 	quiet bool
 	// writeInfo publishes ~/.smithy/daemon.json so bare smithy, chat and web find this daemon.
 	writeInfo bool
 	ready     func(Info)
 	demo      bool
 }
+
+// lifeTick is how often WatchLife checks the exit rule.
+var lifeTick = 2 * time.Second
 
 // waitBounded waits for wg up to d and reports whether it finished.
 func waitBounded(wg *sync.WaitGroup, d time.Duration) bool {
@@ -273,6 +341,14 @@ func foreground(ctx context.Context, o runOpts) int {
 		return 1
 	}
 	api.Version = Version
+	if api.ID, err = LoadID(IDFile()); err != nil {
+		fmt.Fprintf(os.Stderr, "%s: id: %v\n", name, err)
+	}
+	api.AllowFrom = allowReader(2 * time.Second)
+	if api.Origins, err = OriginList(config.Get("daemon.origins", "")); err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
+		return 1
+	}
 	SweepPastes(PasteRoot(), 24*time.Hour)
 	defer api.ClosePastes()
 	defer api.StopJobs()
@@ -283,7 +359,15 @@ func foreground(ctx context.Context, o runOpts) int {
 		api.StatsDemo = true
 	}
 	api.Pair = &Pairing{File: DevicesFile()}
+	host, _ := os.Hostname()
+	api.Push = &Pusher{File: PushFile(), KeyFile: VAPIDFile(), Server: host, Devices: api.Pair.cached}
+	if api.TrustedProxies, err = TrustedProxyList(config.Get("daemon.trusted_proxies", "")); err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
+		return 1
+	}
 	api.ServersFile = remote.File()
+	api.Reach = func(ctx context.Context) remote.Invite { return reach(ctx, port) }
+	api.Peers = remote.Discoverer{Status: remote.TailscaleStatus}.Discover
 	api.Route = api.RouteIntake(RouteBack)
 	_ = api.Resume()
 	tctx, stopTails := context.WithCancel(context.Background())
@@ -310,9 +394,12 @@ func foreground(ctx context.Context, o runOpts) int {
 	api.Links.Slow = func() bool { return api.HooksLive("github") && (api.HooksLive("linear") || !linearConfigured()) }
 	spawn(func() { api.Links.Run(tctx, api, 15*time.Second) })
 	spawn(func() { api.WatchServers(tctx, 30*time.Second) })
+	spawn(func() { api.WatchDevices(tctx, 10*time.Second) })
 	if !o.demo {
 		api.Changes = NewChanges()
 		spawn(func() { api.Changes.Run(tctx, api, 20*time.Second) })
+		spawn(func() { api.RunWorktreeSweep(tctx, 15*time.Minute) })
+		spawn(func() { api.RunArchiveSweep(tctx, 15*time.Minute) })
 	}
 	api.Workflows = api.NewWorkflows(workflow.Store{Dir: workflow.Home(), Grace: scheduleGrace()})
 	api.Workflows.Missed(time.Now())
@@ -321,12 +408,17 @@ func foreground(ctx context.Context, o runOpts) int {
 	if cerr != nil {
 		fmt.Fprintf(os.Stderr, "%s: chat connectors: %s\n", name, text.Clean(cerr.Error()))
 	}
+	conns = append(conns, api.Inbox())
+	if api.Push != nil {
+		conns = append(conns, api.Push)
+	}
 	if len(conns) > 0 {
-		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: connect.Kinds, Input: api.Input, Intake: api.Intake,
-			Start: api.ChatStart, Free: FreeAnswer,
+		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: inboxKinds, Input: api.Input, Intake: api.Intake,
+			Start: api.ChatStart, Free: FreeAnswer, Remotes: api.HubRemotes,
 			Answer: func(id, answer, by string) error { _, err := api.Answer(id, answer, by); return err },
 			Log:    func(l string) { _, _ = api.Append("log", "", map[string]string{"line": l}) }}
 		spawn(func() { api.RunNotes(tctx, hub, 30*time.Second) })
+		spawn(func() { api.RunRemoteNotes(tctx, hub, 30*time.Second) })
 		spawn(func() { RunReport(tctx, hub, time.Hour) })
 		spawn(func() { hub.Run(tctx) })
 	}
@@ -363,7 +455,10 @@ func foreground(ctx context.Context, o runOpts) int {
 				go func() { _ = rs.Serve(rln) }()
 				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + rln.Addr().String() + " (bearer token or paired device only)"})
 			}
-			info := Info{PID: os.Getpid(), PIDStart: auto.ProcStart(os.Getpid()), Addr: ln.Addr().String(), Started: time.Now().UTC(), Log: os.Getenv("SMITHY_DAEMON_LOG")}
+			info := Info{PID: os.Getpid(), PIDStart: auto.ProcStart(os.Getpid()), Addr: ln.Addr().String(), Started: time.Now().UTC(), Log: os.Getenv("SMITHY_DAEMON_LOG"), Mode: string(o.life.Mode)}
+			if o.life.Mode == Linger {
+				info.Linger = o.life.Linger.String()
+			}
 			if o.writeInfo && SocketOn() {
 				if uln, err := ListenUnix(SocketFile()); err != nil {
 					_, _ = api.Append("log", "", map[string]string{"line": "daemon: " + err.Error()})
@@ -378,14 +473,25 @@ func foreground(ctx context.Context, o runOpts) int {
 					return nil, err
 				}
 			}
-			_, _ = api.Append("daemon_up", "", map[string]any{"pid": info.PID, "addr": info.Addr})
-			if o.idle > 0 {
-				busy := func() bool {
-					hb := sv.Heartbeat()
-					return hb.SessionRunning() || api.WorkflowsScheduled() || api.JobsRunning()
+			if o.writeInfo {
+				if opts, on := TailnetFromConfig(); on {
+					if err := api.StartTailnet(opts); err != nil {
+						_, _ = api.Append("log", "", map[string]string{"line": "daemon: embedded tailnet node: " + err.Error()})
+					}
 				}
-				go api.WatchIdle(life, o.idle, 15*time.Second, busy, func() {
-					_, _ = api.Append("log", "", map[string]string{"line": fmt.Sprintf("daemon: idle for %s with no clients and no running work; exiting", o.idle)})
+			}
+			_, _ = api.Append("daemon_up", "", map[string]any{"pid": info.PID, "addr": info.Addr})
+			api.Life = o.life
+			api.Busy = func() bool {
+				hb := sv.Heartbeat()
+				return hb.SessionRunning() || api.WorkflowsRunning() || api.JobsRunning()
+			}
+			if o.life.Mode == Attached || o.life.Mode == Linger {
+				if api.SchedulesEnabled() {
+					_, _ = api.Append("log", "", map[string]string{"line": "daemon: " + ScheduleNote})
+				}
+				go api.WatchLife(life, lifeTick, func() {
+					_, _ = api.Append("log", "", map[string]string{"line": fmt.Sprintf("daemon: %s with no clients and no running work; exiting", o.life)})
 					quit()
 				})
 			}
@@ -396,7 +502,9 @@ func foreground(ctx context.Context, o runOpts) int {
 				_, _ = api.Append("daemon_down", "", map[string]any{"pid": info.PID})
 				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 				defer cancel()
+				api.StopTunnel()
 				_ = hs.Shutdown(ctx)
+				api.StopTailnet()
 				if rs != nil {
 					_ = rs.Shutdown(ctx)
 				}
@@ -413,8 +521,8 @@ func foreground(ctx context.Context, o runOpts) int {
 }
 
 // StartBackground starts `smithy daemon` detached (log in ~/.smithy/daemon.log) and returns its
-// info once it listens. idle is its --idle-exit.
-func StartBackground(port int, idle time.Duration, serveArgs []string) (*Info, error) {
+// info once it listens, exiting on its own as life says.
+func StartBackground(port int, life Lifecycle, serveArgs []string) (*Info, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return nil, err
@@ -428,7 +536,7 @@ func StartBackground(port int, idle time.Duration, serveArgs []string) (*Info, e
 		return nil, err
 	}
 	defer lf.Close()
-	args := append([]string{"daemon", "--port", strconv.Itoa(port), "--idle-exit", idle.String()}, serveArgs...)
+	args := append(append([]string{"daemon", "--port", strconv.Itoa(port)}, life.Args()...), serveArgs...)
 	cmd := exec.Command(exe, args...)
 	cmd.Stdout, cmd.Stderr = lf, lf
 	cmd.Env = append(os.Environ(), "SMITHY_DAEMON_LOG="+logPath)

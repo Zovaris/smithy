@@ -2,7 +2,7 @@
 .cview .kv { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .seg-bar { display: flex; height: 12px; gap: 1px; background: var(--t-line); }
 .seg-bar > span, .cview i { background: var(--t-text-3); }
-.cview .big { background: var(--t-ember); }
+.seg-bar .big { background: var(--t-ember); }
 .cview .b { background: color-mix(in srgb, var(--t-text-3) 55%, var(--t-raised)); }
 .cview .free { background: var(--t-raised); }
 .cview .reserved { background: color-mix(in srgb, var(--t-text-3) 25%, var(--t-raised)); }

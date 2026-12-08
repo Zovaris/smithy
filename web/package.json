@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build && node scripts/budget.mjs && node scripts/socketsize.mjs && node scripts/compress.mjs",
+    "build:app": "vite build --mode app && node scripts/budget.mjs dist-app",
     "budget": "node scripts/budget.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -11,11 +12,13 @@
   },
   "dependencies": {
     "@tanstack/virtual-core": "3.19.17",
-    "@zovaris/sephiro": "^1.6.6",
+    "@zovaris/sephiro": "^1.6.7",
     "preact": "11.2.0",
     "wouter-preact": "3.13.0"
   },
   "devDependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
     "@preact/preset-vite": "2.10.6",
     "oxlint": "1.96.0",
     "playwright": "1.65.2",

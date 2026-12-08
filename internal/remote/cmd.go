@@ -2,24 +2,29 @@ package remote
 
 import (
 	"context"
+
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/url"
 	"os"
-	"os/exec"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/internal/bridge"
 )
 
 // Usage is the text for `smithy servers --help`.
-const Usage = `usage: smithy servers [list | add <name> <url> [--code <code>] | rm <name> | use <name|local> | discover]
+const Usage = `usage: smithy servers [list | add <name> <url> [--code <code>] | rm <name> | rename <name> <new> | use <name|local> | discover]
 The smithy daemons this machine talks to: bare smithy, smithy chat and the web switcher use the
 default one (SMITHY_SERVER=<name|url>, or smithy chat's server flag, overrides it for one run).
   list       every saved server with its status (online, version, ready agents); * marks the default
   add        save a server; --code trades a one-time code from smithy pair on that machine for a
              device token (a tailscale serve URL needs none: daemon.allow decides there)
   rm         forget a server
+  rename     give a saved server another name (it stays the default when it was)
   use        make it the default; local goes back to this machine
   discover   the Tailscale peers running smithy (tailscale status, a 2s probe each, cached 5m)
 Saved in ~/.smithy/servers.json (0600: it holds device tokens).`
@@ -30,13 +35,104 @@ type Env struct {
 	Out, Err io.Writer
 	Host     func() string
 	Discover func(context.Context) ([]Found, error)
+	Ask      func(prompt string) (string, error) // a line from the user; nil: no prompt
+	Open     func(name string) int               // opens the TUI on a server; nil: just print
+}
+
+// JoinUsage is the text for `smithy join --help`.
+const JoinUsage = `usage: smithy join <join string | url [code] | ssh://[user@]host[:port]>
+Connects this machine to a smithy daemon on another one, in one step: it reaches the daemon,
+pairs with the one-time code, saves it (smithy servers lists it), makes it the default and opens
+smithy on it. Bare smithy goes there from then on; /connect switches, local is this machine.
+  join string   what smithy remote on prints there: smithy://pair/<code>/...
+  url [code]    a daemon url, with a code from smithy pair there; without one smithy asks for it
+                when the daemon does not let this machine in already (daemon.allow)
+  ssh://...     runs your own ssh (~/.ssh/config, agent, ProxyJump work) and smithy bridge on the
+                host: no pairing code, nothing listening there; smithy must be on its PATH
+Saved in ~/.smithy/servers.json (0600: it holds the device token).`
+
+// JoinCmd runs `smithy join`.
+func JoinCmd(args []string, e Env) int {
+	e = e.defaults()
+	var pos []string
+	for _, a := range args {
+		if a == "-h" || a == "--help" {
+			fmt.Fprintln(e.Out, JoinUsage)
+			return 0
+		}
+		pos = append(pos, a)
+	}
+	if len(pos) == 0 || len(pos) > 2 {
+		fmt.Fprintln(e.Err, JoinUsage)
+		return 2
+	}
+	code := ""
+	if len(pos) == 2 {
+		code = pos[1]
+	}
+	fail := func(err error) int { fmt.Fprintln(e.Err, "smithy join:", err); return 1 }
+	inv, err := ParseInvite(pos[0], code)
+	if err != nil {
+		return fail(err)
+	}
+	if inv.Code != "" && !slices.ContainsFunc(inv.Routes, PrivateURL) {
+		fmt.Fprintln(e.Err, "smithy join: warning: every url is plain http off loopback and Tailscale; the device token crosses the network unencrypted")
+	}
+	ctx := context.Background()
+	var s Server
+	if bridge.Is(inv.Routes[0]) {
+		s, err = PairSSH(ctx, inv.Routes[0], inv.Name, e.Host(), e.Ask != nil)
+		if err == nil {
+			err = SaveJoined(e.File, &s, true)
+		}
+	} else {
+		s, err = Join(ctx, e.File, inv, e.Host(), true)
+	}
+	if errors.Is(err, ErrNeedsCode) && e.Ask != nil {
+		c, aerr := e.Ask("pairing code from smithy pair on " + inv.Name + ": ")
+		if aerr != nil || strings.TrimSpace(c) == "" {
+			return fail(errors.New("no pairing code given; run smithy remote on there and paste its join string"))
+		}
+		inv.Code = NormalizeCode(c)
+		s, err = Join(ctx, e.File, inv, e.Host(), true)
+	}
+	if err != nil {
+		return fail(err)
+	}
+	how := "paired"
+	if bridge.Is(s.URL) {
+		how = "paired over ssh"
+	} else if s.Token == "" {
+		how = "let in by its daemon.allow"
+	}
+	fmt.Fprintf(e.Out, "joined %s (%s, %s); it is the default now: bare smithy opens it, smithy servers use local goes back\n", s.Name, s.URL, how)
+	if e.Open != nil {
+		return e.Open(s.Name)
+	}
+	return 0
+}
+
+func (e Env) defaults() Env {
+	if e.File == "" {
+		e.File = File()
+	}
+	if e.Out == nil {
+		e.Out = os.Stdout
+	}
+	if e.Err == nil {
+		e.Err = os.Stderr
+	}
+	if e.Host == nil {
+		e.Host = func() string { h, _ := os.Hostname(); return h }
+	}
+	return e
 }
 
 // TailscaleStatus runs `tailscale status --json`.
 func TailscaleStatus(ctx context.Context) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	return exec.CommandContext(ctx, "tailscale", "status", "--json").Output()
+	return Tailscale(ctx, "status", "--json")
 }
 
 // Cmd runs `smithy servers`.
@@ -126,6 +222,15 @@ func Cmd(args []string, e Env) int {
 			return fail(err)
 		}
 		fmt.Fprintln(e.Out, "removed", args[0])
+	case "rename":
+		if len(args) != 2 {
+			fmt.Fprintln(e.Err, "smithy servers rename <name> <new name>")
+			return 2
+		}
+		if err := Rename(e.File, args[0], args[1]); err != nil {
+			return fail(err)
+		}
+		fmt.Fprintln(e.Out, "renamed", args[0], "to", strings.ToLower(strings.TrimSpace(args[1])))
 	case "use":
 		if len(args) != 1 {
 			fmt.Fprintln(e.Err, "smithy servers use <name|local>")
@@ -160,7 +265,7 @@ func PrivateURL(u string) bool {
 	if err != nil {
 		return false
 	}
-	if p.Scheme == "https" {
+	if p.Scheme == "https" || p.Scheme == "ssh" {
 		return true
 	}
 	h := p.Hostname()

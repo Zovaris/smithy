@@ -70,6 +70,26 @@ func TestStoreAddUseRemove(t *testing.T) {
 	}
 }
 
+func TestRenameKeepsTheDefault(t *testing.T) {
+	t.Parallel()
+	f := tmpStore(t)
+	Add(f, Server{Name: "home", URL: "http://10.0.0.2:7478", Token: "t1"})
+	Add(f, Server{Name: "mac", URL: "http://10.0.0.3:7478"})
+	Use(f, "home")
+	if err := Rename(f, "home", "Studio"); err != nil {
+		t.Fatal(err)
+	}
+	l, _ := Load(f)
+	if l.Default != "studio" || l.Servers[0].Name != "studio" || l.Servers[0].Token != "t1" {
+		t.Fatalf("renamed: %+v", l)
+	}
+	for _, bad := range [][2]string{{"studio", "mac"}, {"studio", "local"}, {"studio", "two words"}, {"nope", "x"}} {
+		if err := Rename(f, bad[0], bad[1]); err == nil {
+			t.Fatalf("rename %v should fail", bad)
+		}
+	}
+}
+
 func TestLoadRefusesOpenFile(t *testing.T) {
 	t.Parallel()
 	f := tmpStore(t)
@@ -111,6 +131,30 @@ func TestResolve(t *testing.T) {
 	}
 	if _, err := Resolve(f, "ghost", ""); err == nil {
 		t.Fatal("an unknown name is an error, not a silent local")
+	}
+}
+
+func TestResolveClient(t *testing.T) {
+	t.Parallel()
+	f := tmpStore(t)
+	if s, err := ResolveClient(f, "", "", true); err != nil || s.Name != Local {
+		t.Fatalf("on: local %+v %v", s, err)
+	}
+	if _, err := ResolveClient(f, "", "", false); err == nil || !strings.Contains(err.Error(), "client.local_daemon") {
+		t.Fatalf("off with no saved server: %v", err)
+	}
+	Add(f, Server{Name: "home", URL: "http://10.0.0.2:7478", Token: "t"})
+	Add(f, Server{Name: "mac", URL: "https://mac.tail1.ts.net"})
+	Use(f, "local")
+	if s, _ := ResolveClient(f, "", "", false); s.Name != "home" {
+		t.Fatalf("off, default local: the first saved server, got %+v", s)
+	}
+	Use(f, "mac")
+	if s, _ := ResolveClient(f, "", "", false); s.Name != "mac" {
+		t.Fatalf("off: the default saved server, got %+v", s)
+	}
+	if s, _ := ResolveClient(f, "local", "", false); s.Name != Local {
+		t.Fatalf("an explicit local still means local, got %+v", s)
 	}
 }
 
@@ -282,7 +326,10 @@ func TestCmd(t *testing.T) {
 	if strings.Contains(o, "smd_x") {
 		t.Fatal("list never prints tokens")
 	}
-	if c, _ := run("rm", "home"); c != 0 {
+	if c, o := run("rename", "home", "studio"); c != 0 || !strings.Contains(o, "studio") {
+		t.Fatalf("%d %s", c, o)
+	}
+	if c, _ := run("rm", "studio"); c != 0 {
 		t.Fatal(c)
 	}
 	if c, _ := run("bogus"); c != 2 {

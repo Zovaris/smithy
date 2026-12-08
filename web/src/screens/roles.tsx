@@ -53,7 +53,7 @@ function Role({ role, label, meaning, value, src, agents, provs, onSaved }: { ro
   useEffect(() => setC(chainOf(value)), [value]);
   const key = "roles." + role;
   const dirty = c.join(",") !== chainOf(value).join(",");
-  const save = () => (c.length ? setSetting(key, c.join(",")) : unsetSetting(key)).then(() => onSaved("saved " + key), (e) => onSaved("error: " + err(e)));
+  const save = () => (c.length ? setSetting(key, c.join(",")) : unsetSetting(key)).then(() => onSaved(""), (e) => onSaved("error: " + err(e)));
   return (
     <div class="role" id={"role-" + role}>
       <div class="role-head">
@@ -73,7 +73,7 @@ function Role({ role, label, meaning, value, src, agents, provs, onSaved }: { ro
             <IconButton variant="ghost" size="sm" label={`Remove ${e}`} icon="✕" onClick={() => setC(removeEntry(c, i))} />
           </li>
         ))}
-        {!c.length && <li class="t3">No chain: {role === "btw" ? "btw.model, else the session's own model" : "the older setting or the agent's default"} applies.</li>}
+        {!c.length && <li class="t3">{role === "btw" ? "Uses the session's own model until you add one." : "Uses the agent's default until you add a model."}</li>}
       </ol>
       <Picker role={role} agents={agents} provs={provs} onAdd={(e) => setC(addEntry(c, e))} />
     </div>

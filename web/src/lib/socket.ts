@@ -2,6 +2,7 @@
 // method table, topics with resume (the last seq and epoch per topic) and reconnect with jittered
 // backoff. onDown runs after `tries` opens in a row fail, so the caller can say it is unreachable.
 import type { LiveMsg, Methods } from "./api.gen";
+import { transport, type Target } from "./transport";
 
 export type Push = LiveMsg & { topic: string };
 type Pending = [(r: unknown) => void, (e: Error) => void];
@@ -12,10 +13,26 @@ export type Socket = {
   close(): void;
 };
 
+// ticketURL is the live channel's URL on t with a one-use ticket (ADR 0022): a WebSocket cannot
+// send headers, and a token in a URL would land in proxy logs. The ticket always comes from t's
+// daemon, also for a picked server, whose socket goes through that daemon's proxy. A daemon from
+// before tickets (404) gets the token in the query, deprecated until v0.31.
+export async function ticketURL(t: Target, path: string): Promise<string> {
+  const u = new URL(t.base + path, location.href);
+  u.protocol = u.protocol == "https:" ? "wss:" : "ws:";
+  if (t.token) {
+    const r = await transport().fetch(t.base + "/v1/live/ticket", { method: "POST", headers: { Authorization: `Bearer ${t.token}`, "Content-Type": "application/json" }, body: "{}" });
+    if (r.status == 404) u.searchParams.set("token", t.token);
+    else if (r.ok) u.searchParams.set("ticket", ((await r.json()) as { ticket: string }).ticket);
+    else throw new Error(`live ticket: ${r.status}`);
+  }
+  return u.toString();
+}
+
 // last is the newest connection, for lazy chunks that add a topic to it (/btw).
 export let last: Socket | undefined;
 
-export function connect(url: string, o: { onState?: (up: boolean) => void; onDown?: () => void; onSynced?: () => void; tries?: number; WS?: typeof WebSocket } = {}): Socket {
+export function connect(url: string | (() => Promise<string>), o: { onState?: (up: boolean) => void; onDown?: () => void; onSynced?: () => void; tries?: number; WS?: typeof WebSocket } = {}): Socket {
   const WS = o.WS ?? WebSocket;
   const subs = new Map<string, Set<(m: Push) => void>>();
   const seq: Record<string, number> = {};
@@ -37,8 +54,21 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
   const subscribe = (topics: string[]) =>
     topics.length && send("subscribe", { topics, since: Object.fromEntries(topics.filter((t) => t in seq).map((t) => [t, seq[t]])), epoch }).catch(() => {});
 
-  const open = () => {
-    const s = (ws = new WS(url));
+  const retry = (up: boolean) => {
+    wait.forEach((p) => p[1](new Error("closed")));
+    wait.clear();
+    if (closed) return;
+    if (up) o.onState?.(false);
+    else if (++fails === (o.tries ?? 3)) o.onDown?.();
+    // Once it has been up, the daemon is likely restarting: retry every 2s at most, not 10s.
+    const d = Math.min(was ? 2000 : 10000, 500 * 2 ** Math.min(fails, 5));
+    timer = setTimeout(open, d / 2 + Math.random() * (d / 2));
+  };
+  // url as a function gives a fresh one-use URL (a live ticket) for every open.
+  const open = () => (typeof url == "string" ? start(url) : url().then(start, () => retry(false)));
+  const start = (u: string) => {
+    if (closed) return;
+    const s = (ws = new WS(u));
     let up = false;
     s.onopen = () => {
       up = was = true;
@@ -61,16 +91,7 @@ export function connect(url: string, o: { onState?: (up: boolean) => void; onDow
       if (m.seq != null) seq[m.topic] = m.seq;
       subs.get(m.topic)?.forEach((f) => f(m as Push));
     };
-    s.onclose = () => {
-      wait.forEach((p) => p[1](new Error("closed")));
-      wait.clear();
-      if (closed) return;
-      if (up) o.onState?.(false);
-      else if (++fails === (o.tries ?? 3)) o.onDown?.();
-      // Once it has been up, the daemon is likely restarting: retry every 2s at most, not 10s.
-      const d = Math.min(was ? 2000 : 10000, 500 * 2 ** Math.min(fails, 5));
-      timer = setTimeout(open, d / 2 + Math.random() * (d / 2));
-    };
+    s.onclose = () => retry(up);
   };
   open();
 

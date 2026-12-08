@@ -78,11 +78,17 @@ func loadSettings() (Settings, error) {
 	return out, nil
 }
 
-// settingsGuard lets only this machine's daemon token write or read settings, from no other origin.
+// settingsGuard lets only this machine's daemon token touch keys and providers, from no other origin.
 func settingsGuard(w http.ResponseWriter, r *http.Request) bool {
 	if !localOnly(w, r) {
 		return false
 	}
+	return configGuard(w, r)
+}
+
+// configGuard lets any caller the API let in read settings (secrets masked) and change them from
+// no other origin; an ro device was already refused its writes (ADR 0022 amendment).
+func configGuard(w http.ResponseWriter, r *http.Request) bool {
 	if r.Method == http.MethodGet {
 		return true
 	}
@@ -93,8 +99,33 @@ func settingsGuard(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+// ownerSetting reports a key only this machine's daemon token changes: it decides who reaches the
+// daemon, where a stored key goes, what the agents' guard, sandbox and kit allow, which commands
+// run, or whether secrets show. The API keeps those routes local already, so settings must too.
+func ownerSetting(key string) bool {
+	switch key {
+	case "daemon.allow", "daemon.origins", "daemon.listen", "daemon.trusted_proxies", "daemon.port", "daemon.socket", "files.show_sensitive":
+		return true
+	}
+	for _, p := range []string{"remote.", "guard.", "kit.", "auto.sandbox", "stack."} {
+		if strings.HasPrefix(key, p) {
+			return true
+		}
+	}
+	return config.UserOnly(key) || strings.HasPrefix(key, "connect.") && strings.HasSuffix(key, ".users")
+}
+
+// ownerSettingGuard refuses a caller other than the daemon token a key ownerSetting names.
+func ownerSettingGuard(w http.ResponseWriter, r *http.Request, key string) bool {
+	if ownerSetting(key) && r.Header.Get("X-Smithy-Who") != "local" {
+		writeJSON(w, 403, map[string]string{"error": key + " decides who reaches this daemon or what its agents may do: this needs this machine's daemon token"})
+		return false
+	}
+	return true
+}
+
 func (sv *Server) listSettings(w http.ResponseWriter, r *http.Request) {
-	if !settingsGuard(w, r) {
+	if !configGuard(w, r) {
 		return
 	}
 	s, err := loadSettings()
@@ -115,12 +146,15 @@ func readBody(w http.ResponseWriter, r *http.Request, v any, shape string) bool 
 
 // putSetting saves a key in the user's file (the daemon has no repo of its own); secrets go through /v1/keys.
 func (sv *Server) putSetting(w http.ResponseWriter, r *http.Request) {
-	if !settingsGuard(w, r) {
+	if !configGuard(w, r) {
 		return
 	}
 	key := r.PathValue("key")
 	if config.Secret(key) {
 		writeJSON(w, 400, map[string]string{"error": key + " is a secret: store it with PUT /v1/keys/{service}"})
+		return
+	}
+	if !ownerSettingGuard(w, r, key) {
 		return
 	}
 	var req struct{ Value string }
@@ -136,12 +170,15 @@ func (sv *Server) putSetting(w http.ResponseWriter, r *http.Request) {
 }
 
 func (sv *Server) deleteSetting(w http.ResponseWriter, r *http.Request) {
-	if !settingsGuard(w, r) {
+	if !configGuard(w, r) {
 		return
 	}
 	key := r.PathValue("key")
 	if config.Secret(key) {
 		writeJSON(w, 400, map[string]string{"error": key + " is a secret: remove it with DELETE /v1/keys/{service}"})
+		return
+	}
+	if !ownerSettingGuard(w, r, key) {
 		return
 	}
 	_, found, err := config.Remove(false, key)

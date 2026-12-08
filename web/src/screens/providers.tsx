@@ -4,7 +4,6 @@
 import { Button } from "@zovaris/sephiro/button";
 import { Input } from "@zovaris/sephiro/input";
 import { PasswordField } from "@zovaris/sephiro/password-field";
-import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { Select } from "@zovaris/sephiro/select";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/input.css";
@@ -76,9 +75,9 @@ export default function Providers({ st, onSaved }: { st: Settings; onSaved: (m: 
   const edit = (p: Provider) => (setEditing(p.name), setF({ name: p.name, url: p.url, protocol: p.protocol || CLI, key: "", models: p.models }));
   const valid = /^[a-z][a-z0-9_-]*$/.test(name) && !!f.url.trim() && (!!f.key || keyed.has("provider-" + name));
   return (
-    <div id="set-providers">
-      <SectionHeader as="h3" title="Custom providers" meta="OpenAI or Anthropic API" />
-      <div class="card">
+    <div class="set-rows" id="set-providers">
+      <h4 class="set-h">Custom providers</h4>
+      <div>
         {provs.map((p) => (
           <div class="kv provider-row" key={p.name}>
             <span class="mono" style="font-weight:500">{p.name}</span>
@@ -91,7 +90,7 @@ export default function Providers({ st, onSaved }: { st: Settings; onSaved: (m: 
             <Button size="sm" variant="quiet" loading={busy === "rm-" + p.name} labels={{ loading: "Removing" }} onClick={() => remove(p.name)}>Remove</Button>
           </div>
         ))}
-        {!provs.length && <p class="hint" style="padding:12px">No custom providers. Add a service you pay for: it shows up as an API agent and in model roles.</p>}
+        {!provs.length && <p class="hint set-empty">No custom providers. Add a service you pay for: it shows up as an API agent and in model roles.</p>}
         <form class="inline" onSubmit={save} aria-label={editing ? "Edit provider " + editing : "Add a provider"}>
           <Input size="sm" aria-label="Provider name" placeholder="name (kodo)" value={f.name} disabled={!!editing} onInput={(e) => setF({ ...f, name: e.currentTarget.value })} spellcheck={false} />
           <Input size="sm" aria-label="Base URL" placeholder="https://api.example.com/v1" value={f.url} onInput={(e) => setF({ ...f, url: e.currentTarget.value })} spellcheck={false} />

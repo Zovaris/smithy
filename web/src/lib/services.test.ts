@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadServices, setAuto, setTend, shouldOffer, type Services } from "./services";
+import { loadServices, serviceLabel, setAuto, setTend, shouldOffer, type Services } from "./services";
 
 const svc: Services = {
   daemon: { pid: 1, port: 7478 },
@@ -51,5 +51,14 @@ describe("services", () => {
     expect(shouldOffer(svc, false, "")).toBe(false);
     expect(shouldOffer({ ...svc, tend: { mode: "watch", prs: 1 } }, true, "")).toBe(false);
     expect(shouldOffer(null, true, "")).toBe(false);
+  });
+});
+
+describe("serviceLabel", () => {
+  it("names the one short state the header pill shows", () => {
+    expect(serviceLabel(false, "off")).toBe("Manual");
+    expect(serviceLabel(true, "off")).toBe("Auto");
+    expect(serviceLabel(false, "watch")).toBe("Watch");
+    expect(serviceLabel(true, "fix")).toBe("Auto · Fix");
   });
 });

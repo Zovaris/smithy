@@ -124,7 +124,7 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		m.setupSt = &msg.s
-		if msg.first && (!msg.s.Chosen || m.welcome == welcomeSplash) && m.overlay == overlayNone {
+		if msg.first && (!m.onJoined && !msg.s.Chosen || m.welcome == welcomeSplash) && m.overlay == overlayNone {
 			if m.input.Value() == "" {
 				m.openWelcome()
 				return m, m.loadWelcomeSettings(), true
@@ -157,11 +157,20 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 	case btwMsg:
 		m.btwDone(msg)
 		return m, nil, true
+	case handoffMsg:
+		m.handoffDone(msg)
+		return m, nil, true
 	case sessionGoalSetMsg:
 		m.sessionGoalSet(msg)
 		return m, nil, true
 	case sessionArchivedMsg:
 		m.sessionArchived(msg)
+		return m, nil, true
+	case sessionCutMsg:
+		m.cut(msg)
+		return m, nil, true
+	case sessionForkedMsg:
+		m.forked(msg)
 		return m, nil, true
 	case sessionCompactMsg:
 		if msg.err != nil {

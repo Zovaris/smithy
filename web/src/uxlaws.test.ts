@@ -51,10 +51,10 @@ describe("feedback after an action is a toast, never content pushed above the pa
     expect(src("./screens/memory.tsx")).not.toContain('variant="success"');
     expect(src("./main.tsx")).not.toContain('class="t3 note"');
   });
-  it("settings rows are titled by label, with the key beside", () => {
+  it("settings rows are titled by label, with the key beside on a search only", () => {
     const t = src("./screens/settingsparts.tsx");
     expect(t).toContain("{titleOf(r)}");
-    expect(t).toContain("configKey: r.key");
+    expect(t).toContain('configKey: id === "filter" ? r.key : undefined');
   });
 });
 
@@ -67,8 +67,8 @@ describe("usage page", () => {
 });
 
 describe("/btw pane", () => {
-  it("hides the side panel where the pane and the rail cannot both fit", () => {
-    expect(src("./features/chat/btw.css")).toMatch(/max-width: 1599px[^}]*html\.btw-on \.rail \{ display: none; \}/s);
+  it("takes the side panel's column instead of adding a third one", () => {
+    expect(src("./features/chat/btw.css")).toMatch(/min-width: 1280px[^}]*html\.btw-on \.app\.with-rail \{ margin-right: 0; \}[^}]*html\.btw-on \.app\.with-rail > \.rail:not\(\.sheet\) \{ visibility: hidden/s);
   });
   it("offers no Add to session for a failed answer", () => {
     expect(src("./features/chat/btw.tsx")).toContain("{!it.err && <Button");

@@ -209,3 +209,21 @@ func TestSetupListsUserSkillFolders(t *testing.T) {
 		t.Fatalf("a user skill can be toggled on: %d %v", code, m)
 	}
 }
+
+func TestSkillDescReadsTheFrontmatterDescription(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "SKILL.md")
+	long := "Use when planning a change. " + strings.Repeat("More words here. ", 10)
+	os.WriteFile(p, []byte("---\nname: x\ndescription: \"Plans and ships a code change\"\n---\n# x\n"), 0o644)
+	if got := skillDesc(p); got != "Plans and ships a code change" {
+		t.Fatalf("desc = %q", got)
+	}
+	os.WriteFile(p, []byte("---\ndescription: "+long+"\n---\n"), 0o644)
+	if got := skillDesc(p); got != "Use when planning a change." {
+		t.Fatalf("long desc = %q", got)
+	}
+	os.WriteFile(p, []byte("# no frontmatter\ndescription: nope\n"), 0o644)
+	if got := skillDesc(p); got != "" {
+		t.Fatalf("no frontmatter = %q", got)
+	}
+}

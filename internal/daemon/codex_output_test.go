@@ -1,6 +1,9 @@
 package daemon
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestCodexTurnUsageSeparatesCachedInput(t *testing.T) {
 	t.Parallel()
@@ -23,5 +26,19 @@ func TestCodexCacheZeroDistinguishesMissing(t *testing.T) {
 		if rate, known := u.CacheHitRate(); rate != 0 || known != tc.known || u.CacheExpiresAt != nil {
 			t.Fatalf("usage %+v, rate %v, known %v", u, rate, known)
 		}
+	}
+}
+
+func TestCodexTurnIsTimedFromStartToCompletion(t *testing.T) {
+	t.Parallel()
+	if !codexStarted([]byte(`{"type":"turn.started"}`+"\n")) || codexStarted([]byte(`{"type":"turn.completed","usage":{}}`)) {
+		t.Fatal("turn.started not told apart")
+	}
+	at := time.Unix(100, 0)
+	if got := codexGen(at, at.Add(2500*time.Millisecond)); got != 2500 {
+		t.Fatalf("gen %d", got)
+	}
+	if codexGen(time.Time{}, at) != 0 || codexGen(at, at.Add(-time.Second)) != 0 {
+		t.Fatal("an unseen start or a clock step back must time nothing")
 	}
 }

@@ -94,6 +94,14 @@ export type FileSearch = {
   notice?: string;
 };
 
+export type Handoff = {
+  session: string;
+  path: string;
+  agent?: string;
+  model?: string;
+  migrated?: string;
+};
+
 export type HarnessInventory = {
   harness: string;
   present: boolean;
@@ -104,6 +112,23 @@ export type HarnessInventory = {
   mcp: string[];
   mcp_file?: string;
   mcp_error?: string;
+};
+
+export type ImportableSession = {
+  harness: string;
+  id: string;
+  title: string;
+  dir?: string;
+  updated: string;
+  resume: string;
+};
+
+export type ImportedSession = {
+  session: string;
+  harness: string;
+  source: string;
+  resume: string;
+  dir: string;
 };
 
 export type Job = {
@@ -371,6 +396,10 @@ export type Session = {
   prs?: string[];
   links?: string[];
   parent?: string;
+  fork_of?: string;
+  fork_at?: number;
+  cut_from?: string;
+  cut_to?: string;
   goal?: string;
   goal_state?: string;
   goal_turns?: number;
@@ -392,6 +421,7 @@ export type Setup = {
   kit: KitChoice;
   skills: string[];
   paths: Record<string, string>;
+  descs?: Record<string, string>;
   harnesses: HarnessInventory[];
   effort: EffortRules;
 };
@@ -408,6 +438,12 @@ export type State = {
   pending: Decision[];
   serve?: unknown;
   version?: string;
+  mode?: string;
+  linger?: string;
+  exit_at?: string;
+  working: boolean;
+  service?: boolean;
+  api: number;
 };
 
 export type StatsReport = {
@@ -425,6 +461,7 @@ export type StatsRow = {
   head?: boolean;
   url?: string;
   detail?: unknown[][];
+  prev?: string;
 };
 
 export type StatsView = {
@@ -432,6 +469,64 @@ export type StatsView = {
   meaning: string;
   cols: string[];
   rows: StatsRow[];
+};
+
+export type StorageFreed = {
+  action: string;
+  freed: number;
+  removed: number;
+  kept?: string[];
+};
+
+export type StoragePR = {
+  number: number;
+  state: string;
+  url: string;
+  head?: string;
+};
+
+export type StoragePart = {
+  key: string;
+  label: string;
+  bytes: number;
+  count?: number;
+  path?: string;
+  within?: string;
+  clean?: string;
+};
+
+export type StorageRepo = {
+  repo: string;
+  name: string;
+  worktrees: StorageWorktree[];
+  error?: string;
+};
+
+export type StorageReport = {
+  home: string;
+  total: number;
+  parts: StoragePart[];
+  prunable: number;
+  days: number;
+  auto_clean: boolean;
+};
+
+export type StorageWorktree = {
+  path: string;
+  branch: string;
+  kind: string;
+  bytes: number;
+  dirty?: boolean;
+  locked?: boolean;
+  merged?: boolean;
+  busy?: boolean;
+  here?: boolean;
+  pr?: StoragePR;
+};
+
+export type StorageWorktrees = {
+  repos: StorageRepo[];
+  auto: boolean;
 };
 
 export type SubscribeParams = {
@@ -465,6 +560,7 @@ export type TaskCard = {
 export type TaskList = {
   dir: string;
   name: string;
+  updated: string;
   tasks: TaskCard[];
 };
 
@@ -483,6 +579,7 @@ export type Usage = {
   cache_expires_at?: string;
   cost_usd?: number;
   context_tokens?: number;
+  gen_ms?: number;
 };
 
 // Methods is the live channel's method table: params and result of each call.

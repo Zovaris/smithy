@@ -13,6 +13,8 @@ type Info struct {
 	Started  time.Time `json:"started"`
 	Log      string    `json:"log,omitempty"`
 	Socket   string    `json:"socket,omitempty"` // the Unix socket with daemon.socket on
+	Mode     string    `json:"mode,omitempty"`   // attached, linger or persistent
+	Linger   string    `json:"linger,omitempty"` // the linger duration in linger mode
 }
 
 // URL is the daemon's base URL.
