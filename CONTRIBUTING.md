@@ -21,7 +21,8 @@
   WebSocket; the window runs `web/`'s `npm run build:app`. Run `npm ci && npm test` there,
   `cargo test` in `src-tauri/`, and `npx tauri build` for a local app. The `apps` workflow checks
   pull requests that touch `apps/` (tests, type check, rustfmt). A `v*` tag builds desktop installers
-  for macOS arm64, Linux x64 and Windows x64. The Go CLI release has its own platform list.
+  for macOS arm64, Linux x64 and Windows x64 after the CLI release publishes. The desktop job
+  checks out the released tag and stores the Rust dependency cache on the default branch.
 - Pull requests run the `check` gate. The changed paths select Go tests and lint, skill and CLI
   integration tests, the web build and 32px control walk, and the Windows launcher smoke test.
   Changelog fragments are checked on every ready pull request. Unknown paths run all applicable
