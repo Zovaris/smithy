@@ -262,20 +262,12 @@ export default function Setup() {
         {sec === "servers" && (servers ? <servers.ServersSection onSaved={say} /> : <Suspense fallback={<Loading page={false} label="Reading the servers" />}><ServersSection onSaved={say} /></Suspense>)}
         {sec === "devices" && <Suspense fallback={<Loading page={false} label="Reading the devices" />}><DevicesSection onSaved={say} /></Suspense>}
         {sec === "storage" && <Suspense fallback={<Loading page={false} label="Measuring the storage" />}><Storage onMsg={say} /></Suspense>}
-        {sec === "advanced" && g && (
-          <div class="card">
-            <div class="kv"><St s={g.enabled ? "ready" : "idle"} word={g.enabled ? "on" : "off"} /><span>Dangerous-command guard</span><span class="sp" /><span class="mono t3">{g.block.length} blocked · {g.allow.length} allowed</span></div>
-            <div class="kv"><span style="width:52px" /><span>Fetch allowlist</span><span class="sp" /><span class="mono t3">{g.fetch_allow.length} hosts · {g.fetch_block.length} blocked</span></div>
-            {!!missing.length && (
-              <div class="kv" style="flex-wrap:wrap">
-                <span class="t2">Suggested hosts not allowed yet: <span class="mono">{missing.slice(0, 4).map((h) => h.host).join(", ")}{missing.length > 4 ? ` and ${missing.length - 4} more` : ""}</span></span>
-                <span class="sp" />
-                <Button size="sm" loading={busy === "hosts"} onClick={addHosts}>Add {missing.length} suggested</Button>
-              </div>
-            )}
+        {sec !== "appearance" && <PartedRows id={sec} rows={rowsOf(sec)} ctx={ctx} after={{ Guard: !!missing.length && (
+          <div class="kv" id="set-guard-hosts">
+            <span class="lbl"><b>Suggested sites</b><span class="t3">Not allowed yet: <span class="mono">{missing.slice(0, 3).map((h) => h.host).join(", ")}{missing.length > 3 ? ` and ${missing.length - 3} more` : ""}</span></span></span>
+            <Button size="sm" loading={busy === "hosts"} onClick={addHosts}>Allow {missing.length}</Button>
           </div>
-        )}
-        {sec !== "appearance" && <PartedRows id={sec} rows={rowsOf(sec)} ctx={ctx} />}
+        ) }} />}
       </>
     );
 

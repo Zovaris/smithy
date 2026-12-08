@@ -124,10 +124,9 @@
 @media (max-width: 759px) { .set-jump .sph-select { width: 100%; } }
 @media (min-width: 760px) { .set-page > header { display: none; } }
 /* Setting rows: a dot marks a changed value; reset is an icon in a fixed slot right of the control,
-   shown on hover or focus so nothing shifts. Descriptions are muted, two lines at most. */
+   shown on hover or focus so nothing shifts. Descriptions are muted and never cut. */
 .sph-settings__label .mod { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--sph-accent); vertical-align: middle; }
 .sph-settings__key { font-size: 11px; }
-.sph-settings__description .desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .reset-slot { display: inline-flex; width: var(--control-h); flex: none; }
 .reset-slot .reset { opacity: 0; transition: opacity .15s; }
 .sph-settings__row:hover .reset, .sph-settings__row:focus-within .reset { opacity: 1; }

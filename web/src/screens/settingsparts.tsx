@@ -24,11 +24,12 @@ import "@zovaris/sephiro/css/toggle.css";
 import "../components/switch.css";
 import "./settings.css";
 import { ART_TITLES, type HomeArt, homeArtFrom, homeArtOf, homeArtValue, isDesktop, keepVis } from "../lib/homeart";
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type PushState, pushState, turnOff, turnOn } from "../lib/push";
 import { connectTest, removeKey, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
 import { api } from "../lib/auth";
-import type { SettingRow } from "../lib/parity";
+import { onOff, type SettingRow } from "../lib/parity";
 import { type DoctorRow, doctorRows } from "../lib/doctor";
 import { fails, notify } from "../lib/notify";
 import { desktopNotify } from "../lib/servers";
@@ -89,7 +90,7 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
     return ctx.agents.find((x) => x.name === a);
   };
   let el;
-  if (c === "toggle") el = <Toggle id={id} label={titleOf(r)} checked={(v || r.default) === "true"} onCheckedChange={(on) => pick(String(on))} />;
+  if (c === "toggle") el = <Toggle id={id} label={titleOf(r)} checked={["true", "on"].includes(v || r.default)} onCheckedChange={(on) => pick(onOff(r) ? (on ? "on" : "off") : String(on))} />;
   else if (c === "select") el = <Select id={id} ariaLabel={titleOf(r)} value={v || (r.options?.includes(r.default) ? r.default : "")} options={options(r)} onValueChange={pick} size="sm" />;
   else if (c === "agent") el = <Select id={id} ariaLabel={titleOf(r)} value={v} options={agentOptions(r, ctx.agents)} onValueChange={pick} size="sm" />;
   else if (c === "multi") {
@@ -142,7 +143,7 @@ export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
           label: <label for={rowId(r)}>{titleOf(r)}{r.src === "user" && <span class="mod" title="Modified from its default" aria-label="modified" />}
             {r.src !== "default" && r.src !== "unset" && r.src !== "user" && <span class="t3"> · {r.src}</span>}</label>,
           configKey: id === "filter" ? r.key : undefined,
-          description: <span class="desc" title={r.default ? "Default: " + r.default : undefined}>{plainHelp(r.key) ?? help(r.meaning, controlFor(r) === "toggle")}</span>,
+          description: <span class="desc" title={r.meaning + (r.default ? " (default: " + r.default + ")" : "")}>{plainHelp(r.key) ?? help(r.meaning, controlFor(r) === "toggle")}</span>,
           control: <Control key={r.key} r={r} ctx={ctx} />,
         })),
       }]}
@@ -152,7 +153,8 @@ export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
 
 // PartedRows is a page's config keys under its labels (settingsnav's partsOf), the rarely changed
 // ones behind one "Show advanced" at the bottom; a page without parts is one list.
-export function PartedRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; ctx: Ctx }) {
+// after puts a panel's own rows under a part's keys (the guard's suggested hosts under Guard).
+export function PartedRows({ id, rows, ctx, after = {} }: { id: string; rows: SettingRow[]; ctx: Ctx; after?: Record<string, ComponentChildren> }) {
   const [adv, setAdv] = useState(advancedShown);
   const parts = partsOf(id, rows);
   if (!parts) return <ConfigRows id={id} rows={rows} ctx={ctx} />;
@@ -167,7 +169,7 @@ export function PartedRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
   );
   return (
     <div class="set-rows" id={"set-" + id}>
-      {parts.filter((p) => p.rows.length).map((p) => part(p.label, p.rows, ""))}
+      {parts.filter((p) => p.rows.length).map((p) => <>{part(p.label, p.rows, "")}{after[p.label]}</>)}
       {!!n && (
         <div class="set-adv">
           <Button variant="quiet" size="sm" aria-expanded={adv} aria-controls={"set-" + id + "-adv"} onClick={flip}>{adv ? "Hide advanced" : "Show advanced"}</Button>
