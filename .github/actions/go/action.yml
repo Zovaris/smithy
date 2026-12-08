@@ -1,0 +1,40 @@
+name: Go toolchain and caches
+description: Installs the Go from go.mod and restores the module and build caches (the build cache is kept per scope).
+inputs:
+  scope:
+    description: Name of the job, so jobs that compile different things keep separate build caches
+    required: true
+outputs:
+  warm:
+    description: 'true when a build cache was restored'
+    value: ${{ steps.build.outputs.cache-matched-key != '' }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      id: setup-go
+      with:
+        go-version-file: go.mod
+        cache: false
+    - name: Locate Go caches
+      id: go-cache
+      shell: bash
+      run: |
+        {
+          echo "modules=$(go env GOMODCACHE)"
+          echo "build=$(go env GOCACHE)"
+          echo "prefix=go-v2-${{ runner.os }}-${{ runner.arch }}-$(go env GOVERSION)-"
+        } >> "$GITHUB_OUTPUT"
+    - name: Restore Go module downloads
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ steps.go-cache.outputs.modules }}
+        key: ${{ steps.go-cache.outputs.prefix }}modules-${{ hashFiles('go.sum') }}
+        restore-keys: ${{ steps.go-cache.outputs.prefix }}modules-
+    - name: Restore Go build outputs
+      id: build
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ steps.go-cache.outputs.build }}
+        key: ${{ steps.go-cache.outputs.prefix }}build-${{ inputs.scope }}-${{ github.run_id }}
+        restore-keys: ${{ steps.go-cache.outputs.prefix }}build-${{ inputs.scope }}-
