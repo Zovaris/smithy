@@ -84,6 +84,9 @@ TK-163 (apps, tauri3).
   meets Gatekeeper, and every new Windows user meets SmartScreen. The bundled UI talks to daemons
   of other versions, so it needs a supported version range and a contract test. The updater key
   is a single point of failure.
+- CI notes: release builds run no tests (the pull request check runs them) and restore a per-target
+  Rust cache warmed on `main`, with a 45-minute limit. A failed desktop build is redone with a
+  `desktop-vX.Y.Z` tag that uploads to the existing `vX.Y.Z` release, without re-tagging the CLI.
 
 ## Sources
 

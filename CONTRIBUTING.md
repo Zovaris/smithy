@@ -20,9 +20,11 @@
   watcher, notifications, updater); `bridge.js` gives the web app the plugins' fetch and
   WebSocket; the window runs `apps/web/`'s `npm run build:app`. Run `npm ci && npm test` there,
   `cargo test` in `src-tauri/`, and `npx tauri build` for a local app. The `apps` workflow checks
-  pull requests that touch `apps/` (tests, type check, rustfmt). A `v*` tag builds desktop installers
-  for macOS arm64, Linux x64 and Windows x64 after the CLI release publishes. The desktop job
-  checks out the released tag and stores the Rust dependency cache on the default branch.
+  pull requests that touch `apps/desktop` (tests, type check, rustfmt, `cargo test`). A `v*` tag builds
+  desktop installers for macOS arm64, Linux x64 and Windows x64 after the CLI release publishes; the
+  tag build runs no tests. A push to `main` touching the app warms one Rust cache per target. If a
+  desktop build fails, fix it and push `desktop-vX.Y.Z` (same version as `tauri.conf.json`): it
+  rebuilds the desktop alone and uploads to the existing `vX.Y.Z` release, failing if it is missing.
 - Pull requests run the `check` gate. `.github/ci-paths.yml` maps changed paths to buckets
   (`go`: Go tests, lint and CLI integration tests; `web`: the web build and 32px control walk;
   `skills`: the `skills` job, `SKILL_TESTS=1 tests/skills.sh`, also run on Go changes; `launcher`:
