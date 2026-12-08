@@ -32,7 +32,7 @@ import type { SettingRow } from "../lib/parity";
 import { type DoctorRow, doctorRows } from "../lib/doctor";
 import { fails, notify } from "../lib/notify";
 import { desktopNotify } from "../lib/servers";
-import { desktopGlass, type GlassState } from "../lib/glass";
+import { applyLevel, desktopGlass, levelOf, type GlassState } from "../lib/glass";
 import { appearanceParts, controlFor, plainHelp, testLine, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
@@ -246,6 +246,7 @@ export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows
           <Toggle label="Translucent window" checked={g!.on && !g!.reduce} disabled={g!.reduce} onCheckedChange={flip} />
         </div>
       )}
+      {glass && g!.on && !g!.reduce && <TintRow st={st} onMsg={onMsg} />}
       {keys("Window")}
       <h4 class="set-h">Home</h4>
       <HomeArtRows st={st} onMsg={onMsg} />
@@ -253,6 +254,35 @@ export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows
       {keys("Motion")}
       {has("More") && <h4 class="set-h">More</h4>}
       {keys("More")}
+    </div>
+  );
+}
+
+// The tint over the material: ui.transparency_level, applied as the slider moves and saved once
+// it rests, like the Home background's visibility.
+function TintRow({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
+  const [v, setV] = useState(() => levelOf(st));
+  useEffect(() => void (st && setV(levelOf(st))), [st]);
+  const t = useRef<{ id: number; v: number } | null>(null);
+  const flush = () => {
+    const p = t.current;
+    if (!p) return;
+    clearTimeout(p.id);
+    t.current = null;
+    setSetting("ui.transparency_level", String(p.v)).then(() => onMsg(""), (x) => onMsg("Warning: transparency kept on this device only (" + err(x) + ")"));
+  };
+  useEffect(() => flush, []);
+  const move = (n: number) => {
+    setV(n);
+    applyLevel(n);
+    if (t.current) clearTimeout(t.current.id);
+    t.current = { id: window.setTimeout(flush, 300), v: n };
+  };
+  return (
+    <div class="kv" id="set-tint">
+      <span class="lbl"><b>Transparency</b><span class="t3">How solid the tint over the desktop is. Lower lets more of it through.</span></span>
+      <Slider size="sm" className="dotrange" label="Transparency" min={40} max={95} step={5} value={v} onValueChange={move} />
+      <span class="dotval mono" aria-hidden="true">{v}%</span>
     </div>
   );
 }

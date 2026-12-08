@@ -34,3 +34,44 @@ export async function startGlass(w: Win, root: HTMLElement, dark: () => boolean)
   new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-mode"] });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
 }
+
+// The tint's opacity over the material (Settings > Appearance > Transparency): ui.transparency_level,
+// 40..95 percent, also kept on this device so a daemon without the key still gets the choice; the
+// daemon's row wins. Applied live as --t-bench-a, which glass.css mixes into --t-side.
+export const LEVEL_DEFAULT = 65;
+export const LEVEL_LOCAL = "smithy.transparency_level";
+type Rows = { settings?: { key: string; value: string }[] } | null;
+type Store = Pick<Storage, "getItem">;
+const levelOk = (x: string | null | undefined) => !!x && /^\d+$/.test(x.trim()) && Number(x) >= 40 && Number(x) <= 95;
+const local = (): (Store & Partial<Pick<Storage, "setItem">>) | null => {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+};
+
+export function levelOf(s: Rows, store: Store | null = local()): number {
+  const row = s?.settings?.find((r) => r.key === "ui.transparency_level")?.value;
+  if (levelOk(row)) return Number(row);
+  const kept = store?.getItem(LEVEL_LOCAL);
+  return levelOk(kept) ? Number(kept) : LEVEL_DEFAULT;
+}
+
+// applyLevel tints the bench at v percent now and remembers it on this device.
+export function applyLevel(v: number, root: HTMLElement = document.documentElement) {
+  root.style.setProperty("--t-bench-a", v + "%");
+  try {
+    local()?.setItem?.(LEVEL_LOCAL, String(v));
+  } catch {
+    /* the daemon's copy still holds */
+  }
+}
+
+// showGlass marks the page translucent (or not) after the switch, without a reload.
+export function showGlass(on: boolean, root: HTMLElement = document.documentElement) {
+  if (on) {
+    root.dataset.glass = "";
+    void import("./glassstart");
+  } else delete root.dataset.glass;
+}

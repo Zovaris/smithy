@@ -1,9 +1,9 @@
 /* The bench material (desktop shell, lib/glass.ts). Only the bench is translucent: the theme's own
-   --t-side at 78% over the OS material, so each theme keeps its colour. Everything else stays solid.
+   --t-side at 65% (Settings > Appearance > Transparency sets --t-bench-a, 40 to 95%) over the OS material, so each theme keeps its colour. Everything else stays solid.
    Without data-glass (a browser, Linux, the setting off, Reduce transparency) none of this applies
    and the bench is the solid --t-side. */
 :root[data-glass] {
-  --t-bench-a: 78%;
+  --t-bench-a: 65%;
   --t-bench: color-mix(in srgb, var(--t-side) var(--t-bench-a), transparent);
   /* The sheet's own colours, read here so the bench can lean on them (custom properties resolve
      where they are declared). */
