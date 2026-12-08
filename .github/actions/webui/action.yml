@@ -18,5 +18,5 @@ runs:
     - name: Build the web UI (embedded in the binary)
       if: steps.web-build.outputs.cache-hit != 'true'
       shell: bash
-      working-directory: web
+      working-directory: apps/web
       run: npm ci && npm run build

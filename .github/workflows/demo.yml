@@ -21,7 +21,7 @@ jobs:
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - name: Build the web UI and install chromium
-        working-directory: web
+        working-directory: apps/web
         run: npm ci && npm run build && npx playwright install --with-deps chromium
       - name: Cache vhs
         id: vhs

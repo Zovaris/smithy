@@ -146,7 +146,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - name: Web UI tests, typecheck, lint, build within budget (ADR 0010, 0011)
-        working-directory: web
+        working-directory: apps/web
         run: |
           npm ci
           npm test
