@@ -55,7 +55,24 @@ func (f *fakeSource) Report(id, state, pr string) error {
 
 func home(t *testing.T) string {
 	t.Helper()
-	h := t.TempDir()
+	// Not t.TempDir: when the removal fails, the error names what is left, so a late writer from
+	// another test (seen twice in CI as "directory not empty") shows itself.
+	h, err := os.MkdirTemp("", "auto-home-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(h); err != nil {
+			var left []string
+			_ = filepath.WalkDir(h, func(p string, d os.DirEntry, _ error) error {
+				if p != h {
+					left = append(left, strings.TrimPrefix(p, h+string(filepath.Separator)))
+				}
+				return nil
+			})
+			t.Errorf("removing the test home: %v; left: %v", err, left)
+		}
+	})
 	t.Setenv("SMITHY_HOME", h)
 	t.Setenv("SMITHY_CONFIG", filepath.Join(h, "config.json"))
 	t.Chdir(t.TempDir())
