@@ -136,7 +136,7 @@ export function Conversation({ s, items, decisions, extra, detail = "expandable"
       </div>
     );
   return (
-    <div class="scroll" ref={box} onScroll={onScroll}
+    <div class="scroll convo-scroll" ref={box} onScroll={onScroll}
       onMouseOver={(e) => { const h = codeAt(e); if (h && !h.c.dataset.jump) { h.c.dataset.jump = "1"; h.c.title = "Open in Files"; h.c.style.cursor = "pointer"; h.c.style.textDecoration = "underline dotted"; } }}
       onClick={(e) => { const h = codeAt(e), j = jumpAt(e); if (h) openFiles(s.id, h.m.path, h.m.line); else if (j) openFiles(s.id, j.path, j.line); }}
       onKeyDown={(e) => { const j = e.key === "Enter" ? jumpAt(e) : null; if (j) openFiles(s.id, j.path, j.line); }}

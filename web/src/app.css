@@ -96,6 +96,8 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .main { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--t-bg); }
 /* Both edges keep the scrollbar's room, so the page column centres on the sheet like the head. */
 .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable both-edges; }
+/* The conversation fades out under its top and bottom edges as it scrolls, like the sidebar list. */
+.convo-scroll { mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 .conv { max-width: var(--w-content); margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; }
 .you { align-self: flex-end; max-width: min(88%, 76ch); background: var(--t-raised); padding: 12px 16px; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--radius-lg); }
 .note-line { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
