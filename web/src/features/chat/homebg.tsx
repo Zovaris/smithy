@@ -98,7 +98,9 @@ function draw(cv: HTMLCanvasElement, img: ImageBitmap, vis: number) {
   const o = out.data;
   const tint = 0.22; // how far each dot leans toward the theme
   // Visibility 0 is a whisper, 60 the default look, 100 the full painting.
-  const alpha = Math.round(255 * Math.min(1, 0.12 + 1.1 * vis));
+  const coverage = lum.reduce((sum, l) => sum + (dark ? l : 1 - l), 0) / lum.length;
+  const attenuation = Math.min(1, 0.4 / (coverage || 1));
+  const alpha = Math.round(255 * Math.min(1, 0.12 + 1.1 * vis) * attenuation);
   const ds = Math.round(dot * dpr);
 
   for (let y = 0; y < gh; y++) {
@@ -232,8 +234,8 @@ export function HomeBg() {
       <div class="ns-art" aria-hidden="true"><canvas ref={ref} class="ns-layer" /></div>
       {n >= 0 && (
         <p class="ns-credit" ref={credit}>
-          <span class="ns-text" ref={text} aria-live="polite" />
           <IconButton size="sm" variant="ghost" label="Show another painting" title="Show another painting" onClick={() => another.current()} icon={<G n="refresh" />} />
+          <span class="ns-text" ref={text} aria-live="polite" />
         </p>
       )}
     </>
