@@ -124,6 +124,9 @@ describe("last settings section", () => {
     expect(openSection("#/settings", nav, mem("appearance"))).toBe("appearance");
     expect(openSection("#/settings", nav, mem())).toBe("agents");
   });
+  it("opens on Agents with nothing remembered even when Servers is listed first", () => {
+    expect(openSection("#/settings", [{ id: "servers", label: "Servers" }, ...nav], mem())).toBe("agents");
+  });
   it("lets a named section win and remembers it", () => {
     const s = mem("appearance");
     expect(openSection("#/settings/tend", nav, s)).toBe("tend");
