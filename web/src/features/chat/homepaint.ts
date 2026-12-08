@@ -97,14 +97,10 @@ export const isDark = () => document.documentElement.dataset.mode === "dark" || 
 // whose subject sits off the middle.
 const ANCHOR: Record<number, number> = { 0: 0.98 };
 
-// How much of the view light mode inks at visibility 60, before grain: a light theme first.
-export const PRINT_COVER = 0.26;
-
 // printLight is light mode for every painting: a fine-grained print on the paper. Log exposure
 // opens the shadows; each value set against its surround keeps faces and masonry modelled while
-// broad dark areas dissolve into the paper; a per-painting curve brings the ink to PRINT_COVER, so
-// a night scene stays light and a daytime one still prints. Ink runs from charcoal to ochre with
-// the painting's warmth, and a fire (bright and warm) prints as a light ochre fleck, not bare paper.
+// broad, nearly black areas dissolve into the paper. Ink runs from charcoal to ochre with the
+// painting's warmth, as continuous tone plus grain.
 function printLight(ctx: CanvasRenderingContext2D, img: CanvasImageSource & { width: number; height: number }, vis: number, dpr: number, art: number) {
   const { width, height } = ctx.canvas;
   const w = Math.max(1, Math.round(width / dpr));
@@ -112,38 +108,26 @@ function printLight(ctx: CanvasRenderingContext2D, img: CanvasImageSource & { wi
   const { rgb, lum } = sample(img, w, h, ANCHOR[art] ?? 0.5);
   for (let i = 0; i < lum.length; i++) lum[i] = Math.log1p(8 * lum[i]) / Math.log(9);
   const surround = boxBlur(lum, w, h, Math.max(2, Math.round(w / 35)));
-  const clamp = (n: number) => Math.min(1, Math.max(0, n));
-  const ink = new Float32Array(lum.length), warm = new Float32Array(lum.length), fire = new Float32Array(lum.length);
-  for (let i = 0; i < lum.length; i++) {
-    const l = lum[i];
-    warm[i] = clamp((rgb[i * 4] - rgb[i * 4 + 2]) / 135) * (1 - 0.45 * l);
-    ink[i] = clamp(0.78 * (1 - l) + 0.72 * (surround[i] - l) + 0.25 * warm[i]);
-    fire[i] = clamp((l - 0.6) / 0.3) * clamp((rgb[i * 4] - rgb[i * 4 + 2] - 40) / 100);
-  }
-  // A knee first, so flat midtones drop to bare paper instead of a grey veil; a pale painting
-  // that cannot reach the cover even with no knee is lifted with a power curve instead.
-  const step = Math.max(1, Math.floor(ink.length / 4000));
-  const curve = (v: number, t: number, g: number) => Math.pow(Math.max(0, (v - t) / (1 - t)), g);
-  const mean = (t: number, g: number) => { let m = 0, n = 0; for (let i = 0; i < ink.length; i += step) { m += curve(ink[i], t, g); n++; } return m / n; };
-  const solve = (lo: number, hi: number, f: (x: number) => number) => { for (let k = 0; k < 16; k++) { const x = (lo + hi) / 2; if (f(x) > PRINT_COVER) lo = x; else hi = x; } return (lo + hi) / 2; };
-  const knee = mean(0, 1.6) > PRINT_COVER;
-  const t = knee ? solve(0, 0.95, (x) => mean(x, 1.6)) : 0;
-  const g = knee ? 1.6 : solve(0.2, 1.6, (x) => mean(0, x));
   const plate = ctx.createImageData(width, height);
-  const a = 255 * Math.min(1, 0.1 + 1.15 * vis);
+  const clamp = (n: number) => Math.min(1, Math.max(0, n));
   let seed = 37;
   for (let y = 0; y < plate.height; y++) {
     const v = (y + 0.5) / plate.height;
     for (let x = 0; x < plate.width; x++) {
       const u = (x + 0.5) / plate.width;
       const i = Math.floor(v * h) * w + Math.floor(u * w);
-      const f = 0.4 * fire[i], q = curve(ink[i], t, g), p = Math.max(q, f), c = f > q ? 1 : warm[i];
+      const l = lum[i];
+      const shade = clamp(0.78 * (1 - l) + 0.72 * (surround[i] - l));
+      const warmth = clamp((rgb[i * 4] - rgb[i * 4 + 2]) / 135) * (1 - 0.45 * l);
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const grain = seed / 4294967296;
+      const ink = clamp(shade + warmth * 0.25);
       const j = (y * plate.width + x) * 4;
-      plate.data[j] = 30 + 191 * c;
-      plate.data[j + 1] = 44 + 88 * c;
-      plate.data[j + 2] = 54 - 34 * c;
-      plate.data[j + 3] = a * (0.69 * p + (seed / 4294967296 < p ? 0.31 : 0));
+      plate.data[j] = 30 + 191 * warmth;
+      plate.data[j + 1] = 44 + 88 * warmth;
+      plate.data[j + 2] = 54 - 34 * warmth;
+      plate.data[j + 3] = 255 * Math.min(1, 0.1 + 1.15 * vis)
+        * (0.69 * ink + (grain < ink ? 0.31 : 0));
     }
   }
   ctx.putImageData(plate, 0, 0);
