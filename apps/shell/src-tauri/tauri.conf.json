@@ -43,7 +43,7 @@
       }
     },
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRBQzA4ODJGRTdGOEQ2NzMKUldSejF2am5MNGpBU3RZWDEwRWcxTkZlbml4c2dscEVCWGFiNUJIOHdLbEU2MnVpRy9YdHE1N2EK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhFRjZCRDZDRUM5REU4QzgKUldUSTZKM3NiTDMyanNkTGR5QkxkRG1ZZ1VCOFZDUlp5ZVNKbW5YaHI5VFo1VE94VHNFa2YxVXYK",
       "endpoints": [
         "https://github.com/Zovaris/smithy/releases/latest/download/latest.json"
       ]
