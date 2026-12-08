@@ -38,7 +38,7 @@ export async function startGlass(w: Win, root: HTMLElement, dark: () => boolean)
 // The tint's opacity over the material (Settings > Appearance > Transparency): ui.transparency_level,
 // 40..95 percent, also kept on this device so a daemon without the key still gets the choice; the
 // daemon's row wins. Applied live as --t-bench-a, which glass.css mixes into --t-side.
-export const LEVEL_DEFAULT = 65;
+export const LEVEL_DEFAULT = 75;
 export const LEVEL_LOCAL = "smithy.transparency_level";
 type Rows = { settings?: { key: string; value: string }[] } | null;
 type Store = Pick<Storage, "getItem">;
