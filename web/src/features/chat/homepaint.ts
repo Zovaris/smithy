@@ -9,7 +9,7 @@
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
 // How much of the view a painting's dots cover at visibility 60, before the middle thins out.
-export const COVER = { dark: 0.26, light: 0.24 };
+export const COVER = { dark: 0.26, light: 0.4 };
 
 // boxBlur is a separable box blur of a w x h grid with radius r, run twice (close to a gaussian).
 function boxBlur(a: Float32Array, w: number, h: number, r: number): Float32Array {
@@ -107,7 +107,7 @@ export function paint(cv: HTMLCanvasElement, img: CanvasImageSource & { width: n
   const ember = rgbOf(cs.getPropertyValue("--t-ember").trim() || "#c2410c");
   const dark = isDark();
 
-  const cell = 2.5, ds = Math.round(2 * dpr); // css px
+  const cell = 2.5, ds = Math.round((dark ? 2 : 2.25) * dpr); // css px; light dots a touch larger, ink on paper reads thinner than light on dark
   const gw = Math.ceil(r.width / cell), gh = Math.ceil(r.height / cell), a = r.width / r.height;
   const { rgb, lum } = sample(img, gw, gh);
   const tone = toneOf(lum, gw, gh, dark);
@@ -115,9 +115,9 @@ export function paint(cv: HTMLCanvasElement, img: CanvasImageSource & { width: n
   const o = out.data;
   const k = 0.4 + vis;
   // Light: ink dots are nearly opaque but pressed toward the theme's ink, so they read as pigment
-  // on paper rather than a grey veil. Dark: dots glow at a softer opacity.
-  const alpha = Math.round(255 * Math.min(1, dark ? 0.12 + 1.1 * vis : 0.3 + 0.7 * vis));
-  const tint = dark ? 0.22 : 0.3;
+  // on paper rather than a grey veil. Dark: dots glow at a softer opacity. Light covers more of the view, darker, so it reads as strongly as dark.
+  const alpha = Math.round(255 * Math.min(1, dark ? 0.12 + 1.1 * vis : 0.5 + 0.9 * vis));
+  const tint = dark ? 0.22 : 0.15;
 
   for (let y = 0; y < gh; y++) {
     for (let x = 0; x < gw; x++) {
@@ -131,11 +131,11 @@ export function paint(cv: HTMLCanvasElement, img: CanvasImageSource & { width: n
       p *= k * calm;
       if (BAYER[(y & 3) * 4 + (x & 3)] > p) continue;
       const t = hot ? ember : ink;
-      const m = (R + G + B) / 3, sat = dark ? 1.5 : 1.25;
+      const m = (R + G + B) / 3, sat = dark ? 1.5 : 1.6;
       R = m + (R - m) * sat; G = m + (G - m) * sat; B = m + (B - m) * sat;
-      // Light: every dot brought to the same mid-dark ink value, so a brown shadow and a red cloak
+      // Light: every dot brought to the same dark ink value, so a brown shadow and a red cloak
       // print as pigment, not as one grey.
-      const g = hot ? 1 : dark ? 1.25 + 0.35 * (1 - l) : 90 / Math.max(24, m);
+      const g = hot ? 1 : dark ? 1.25 + 0.35 * (1 - l) : 48 / Math.max(20, m);
       const kk = hot ? 0.5 : tint;
       R = Math.min(255, Math.max(0, R * g * (1 - kk) + t[0] * kk));
       G = Math.min(255, Math.max(0, G * g * (1 - kk) + t[1] * kk));

@@ -17,7 +17,7 @@ describe("toneOf", () => {
   });
   it("never inks a dark mass solid on a light sheet", () => {
     const t = toneOf(night, W, H, false);
-    expect(t.filter((v) => v > 0.6).length / t.length).toBeLessThan(0.05);
+    expect(t.filter((v) => v > 0.6).length / t.length).toBeLessThan(0.1);
   });
 });
 
