@@ -24,13 +24,13 @@
   a `v*` tag; the `go` job skips an `apps/`-only change.
 - Pull requests run `check`, the one gate, on GitHub-hosted 4 vCPU runners: `lint` (gofmt, vet,
   golangci-lint), `test` (`go test`), `integration` (every offline test through the binary), `fuzz`,
-  `web` (`bun check`, Oxlint, tests and the size budget) and `web-sizes` side by side. Pushes to
-  `main` and `release/*` save the Go caches that pull requests restore. Web sizes walk chromium at
-  every width on a pull request, and webkit too on a push. A Markdown- or `docs/`-only change skips the
+  `web` (`bun check`, Oxlint, tests and the size budget) and `web-sizes` side by side. Minutes are
+  budgeted: a push to `main` runs nothing, a push to `release/*` runs only `lint` and `test` (to save
+  the Go caches pull requests restore), and web sizes walk chromium at every width in one job. A Markdown- or `docs/`-only change skips the
   Go tests. For PRs that change only `web/`, Go runs the harness tests for `internal/web` and
   `internal/daemon`. The web checks run when `web/`, the TUI command list, or the check workflow
   changes. Drafts run nothing, and a new push cancels the PR's running checks. The race detector
-  and the 10s fuzz runs only for pull requests into `main` and pushes to `main`; PRs into
+  and the 10s fuzz run only for pull requests into `main`; PRs into
   `release/*` run the same tests without `-race`. The build per release
   target, the demo and the Windows launcher run only for pull requests into `main` and pushes to
   `main`. A `v*` tag runs `release`: it checks the tag matches

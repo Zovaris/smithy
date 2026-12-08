@@ -3,7 +3,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main, 'release/**']
+    branches: ['release/**']
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -13,11 +13,11 @@ env:
 # launcher check. The Go checks run side by side (lint, test, integration, fuzz) so a pull request
 # waits for the slowest one, not their sum.
 # Draft pull requests run nothing; marking one ready runs the checks.
-# build, demo and windows-launcher run only on pull requests into main and on push to main.
-# A push to release/* runs the same checks as a pull request into it, and saves the Go caches the
-# pull requests restore (a pull request cannot read another pull request's cache).
-# The race detector and fuzzing run only there too; pull requests into release/* run the
-# same tests without -race (about half the time). Policy: CONTRIBUTING.md, "CI".
+# Minutes are budgeted (TK-194): a push to main runs nothing (its pull request already passed on
+# the same tree), and a push to release/* runs only lint and test, to save the Go caches pull
+# requests restore. build, demo, fuzz, windows-launcher and the race detector run only on pull
+# requests into main. web and web-sizes start only when the web can be affected.
+# Policy: CONTRIBUTING.md, "CI".
 jobs:
   changes:
     # What the pull request touches, decided once; the jobs below skip what it cannot affect.
@@ -134,7 +134,7 @@ jobs:
   integration:
     # skill lint and every offline test through the binary (tests/run.sh minus go test and lint)
     needs: changes
-    if: github.event.pull_request.draft != true && needs.changes.outputs.web_only != 'true'
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true && needs.changes.outputs.web_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -157,7 +157,7 @@ jobs:
   fuzz:
     # the live channel frames and calls, only where the race detector runs (push to main, PRs into main)
     needs: changes
-    if: needs.changes.outputs.code == 'true' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
+    if: needs.changes.outputs.code == 'true' && github.base_ref == 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -176,7 +176,7 @@ jobs:
           scope: fuzz
   web:
     needs: changes
-    if: github.event.pull_request.draft != true
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true && needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -210,98 +210,63 @@ jobs:
           npm run build:app
   web-sizes:
     needs: changes
-    # The control size walk, one job per engine and window width so they run side by side.
-    if: github.event.pull_request.draft != true
+    # The control size walk, chromium (the runner's Google Chrome) at every width in one job.
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true && needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        # Pull requests walk chromium at every width; webkit (its system libraries cost a minute of
-        # apt on every job) joins on pushes to main and release/*, which walk the full matrix.
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"browser":"chromium","width":"1440"},{"browser":"chromium","width":"1024"},{"browser":"chromium","width":"390"}]' || '[{"browser":"chromium","width":"1440"},{"browser":"chromium","width":"1024"},{"browser":"chromium","width":"390"},{"browser":"webkit","width":"1440"},{"browser":"webkit","width":"1024"},{"browser":"webkit","width":"390"}]') }}
-    name: web-sizes (${{ matrix.browser }} ${{ matrix.width }})
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/go
         id: go
-        if: needs.changes.outputs.web == 'true'
         with:
           scope: web-sizes
       - name: Cache the embedded web UI
-        id: web-build
         uses: actions/cache@v6
-        if: needs.changes.outputs.web == 'true'
         with:
           path: internal/web/dist/app
           key: web-ui-v1-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('web/**') }}
       - uses: actions/setup-node@v7
-        if: needs.changes.outputs.web == 'true'
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install web dependencies and build the web UI
-        if: needs.changes.outputs.web == 'true'
         working-directory: web
         run: |
           npm ci
           [ -f ../internal/web/dist/app/index.html ] || npm run build
-      - name: Cache Playwright browsers
-        id: playwright
-        uses: actions/cache@v6
-        if: needs.changes.outputs.web == 'true' && matrix.browser != 'chromium'
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-ubuntu-24.04-${{ matrix.browser }}-${{ hashFiles('web/package-lock.json') }}
-      - name: Install the browser (chromium is the runner's Google Chrome)
-        if: needs.changes.outputs.web == 'true' && matrix.browser != 'chromium'
-        working-directory: web
-        run: |
-          if [ '${{ steps.playwright.outputs.cache-hit }}' = true ]; then
-            npx playwright install-deps ${{ matrix.browser }}
-          else
-            npx playwright install --with-deps ${{ matrix.browser }}
-          fi
       - name: Control size check (every route, every control 32px; a page error fails it)
-        if: needs.changes.outputs.web == 'true'
         env:
           SMITHY_REQUIRE_SIZES: "1"
-          SIZES_BROWSER: ${{ matrix.browser }}
-          DEMO_CHROME: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
-          SIZES_WIDTHS: ${{ matrix.width }}
+          SIZES_BROWSER: chromium
+          DEMO_CHROME: /usr/bin/google-chrome
         run: bash tests/web/run.sh
       - uses: ./.github/actions/go-save
-        if: always() && needs.changes.outputs.web == 'true' && (github.event_name == 'push' || steps.go.outputs.warm != 'true')
+        if: always() && steps.go.outputs.warm != 'true'
         with:
           scope: web-sizes
   build:
-    # One job per release target, in parallel; each keeps its own Go build cache (a cross build
-    # shares little across GOOS/GOARCH), keyed on go.sum and restored from the last one.
-    if: github.ref == 'refs/heads/main' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
+    # Every release target in one job (one runner's start-up, not five), on the cheaper arm64 runner;
+    # the Go build cache for all targets is restored from the last run.
+    if: github.base_ref == 'main' && github.event.pull_request.draft != true
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [darwin/arm64, darwin/amd64, linux/arm64, linux/amd64, windows/amd64]
-    name: build (${{ matrix.target }})
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: false
-      - name: Cache Go modules and this target's build cache
+      - name: Cache Go modules and the cross build cache
         uses: actions/cache@v6
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-build-v1-${{ runner.arch }}-${{ matrix.target }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          key: go-cross-v1-${{ runner.arch }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
           restore-keys: |
-            go-build-v1-${{ runner.arch }}-${{ matrix.target }}-${{ hashFiles('go.sum') }}-
-            go-build-v1-${{ runner.arch }}-${{ matrix.target }}-
+            go-cross-v1-${{ runner.arch }}-${{ hashFiles('go.sum') }}-
+            go-cross-v1-${{ runner.arch }}-
       - name: Cache the embedded web UI
         id: web-build
         uses: actions/cache@v6
@@ -318,13 +283,16 @@ jobs:
         if: steps.web-build.outputs.cache-hit != 'true'
         working-directory: web
         run: npm ci && npm run build
-      - name: Build ${{ matrix.target }}
-        env:
-          T: ${{ matrix.target }}
-        run: GOOS=${T%/*} GOARCH=${T#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -ldflags "-s -w" -o /dev/null ./cmd/smithy
+      - name: Build every release target
+        run: |
+          for t in darwin/arm64 darwin/amd64 linux/arm64 linux/amd64 windows/amd64; do
+            echo "::group::$t"
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -ldflags "-s -w" -o /dev/null ./cmd/smithy
+            echo "::endgroup::"
+          done
   demo:
     # Records the demo (demo/run.sh): the TUI tape and the web screenshots, kept as an artifact.
-    if: github.ref == 'refs/heads/main' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
+    if: github.base_ref == 'main' && github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -362,7 +330,7 @@ jobs:
           path: ${{ runner.temp }}/demo
           if-no-files-found: error
   windows-launcher:
-    if: github.ref == 'refs/heads/main' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
+    if: github.base_ref == 'main' && github.event.pull_request.draft != true
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
