@@ -3,6 +3,7 @@ on:
   push:
     tags: ['v*']
 permissions:
+  actions: read
   contents: write
   id-token: write
   attestations: write
@@ -28,13 +29,12 @@ jobs:
           [ "$v" = "$(cat shared/VERSION)" ] || { echo "tag $GITHUB_REF_NAME but shared/VERSION is $(cat shared/VERSION)"; exit 1; }
       - name: No changelog fragments left
         run: go run ./tools/changes check --released
-      - name: The tagged commit passed check (its pull request ran every test on this tree)
+      - name: Verify the tagged commit passed CI
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          s="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=check" -q '[.check_runs[].conclusion]|join(" ")')"
-          [ -z "$s" ] && s="$(gh api "repos/$GITHUB_REPOSITORY/commits/$(git rev-parse HEAD^2 2>/dev/null || echo "$GITHUB_SHA")/check-runs?check_name=check" -q '[.check_runs[].conclusion]|join(" ")')"
-          echo "check: $s"; case " $s " in *" success "*) ;; *) exit 1 ;; esac
+          pr_head=$(git rev-parse --verify --quiet HEAD^2 || true)
+          bash scripts/verify-release-checks.sh "$GITHUB_SHA" "${pr_head:-$GITHUB_SHA}"
       - name: Build
         # One archive per platform plus smithy-skills.tar.gz and checksums.txt, nothing else.
         run: |
