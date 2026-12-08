@@ -11,7 +11,12 @@ if [ -z "${SMITHY_BIN:-}" ]; then
   go build -trimpath -o "$out/smithy" ./cmd/smithy || exit 1
   export SMITHY_BIN="$out/smithy"
 fi
-[ -n "${SKIP_GO_TEST:-}" ] || go test ./... >/dev/null || { go test ./...; rc=1; }
+# The first run's output is kept: a failure that passes when run again still shows what failed.
+if [ -z "${SKIP_GO_TEST:-}" ]; then
+  gotest="$(mktemp)"
+  go test ./... >"$gotest" 2>&1 || { grep -vE '^(ok|\?) ' "$gotest"; rc=1; }
+  rm -f "$gotest"
+fi
 go run ./tools/sync-shared --check || rc=1
 go run ./tools/gen-ts --check || rc=1
 go run ./tools/changes check || rc=1
