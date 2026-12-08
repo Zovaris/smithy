@@ -20,9 +20,10 @@ jobs:
       GORACE: atexit_sleep_ms=0
       RACE: ${{ (github.event_name == 'push' || github.base_ref == 'main') && '-race' || '' }}
     if: github.event.pull_request.draft != true
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
       - name: What changed
         id: changes
         env:
@@ -139,9 +140,10 @@ jobs:
         run: tests/run.sh
   web:
     if: github.event.pull_request.draft != true
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
       - name: What changed
         id: changes
         env:
@@ -185,7 +187,8 @@ jobs:
   web-sizes:
     # The control size walk, one job per engine and window width so they run side by side.
     if: github.event.pull_request.draft != true
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +196,7 @@ jobs:
         width: ["1440", "1024", "390"]
     name: web-sizes (${{ matrix.browser }} ${{ matrix.width }})
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
       - name: What changed
         id: changes
         env:
@@ -256,9 +259,10 @@ jobs:
   build:
     # every release target in one job; the Go build cache is shared across targets
     if: github.event_name == 'push' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -289,9 +293,10 @@ jobs:
   demo:
     # Records the demo (demo/run.sh): the TUI tape and the web screenshots, kept as an artifact.
     if: github.event_name == 'push' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -320,7 +325,8 @@ jobs:
           if-no-files-found: error
   windows-launcher:
     if: github.event_name == 'push' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
-    runs-on: blacksmith-2vcpu-windows-2025
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: install.sh installs the latest release under Git Bash
@@ -348,7 +354,8 @@ jobs:
     # the single gate: success when every job passed or was skipped on purpose
     if: always()
     needs: [go, web, web-sizes, build, demo, windows-launcher]
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Every check job passed
         run: |
