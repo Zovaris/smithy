@@ -276,16 +276,32 @@ jobs:
         with:
           scope: web-sizes
   build:
-    # every release target in one job; the Go build cache is shared across targets
+    # One job per release target, in parallel; each keeps its own Go build cache (a cross build
+    # shares little across GOOS/GOARCH), keyed on go.sum and restored from the last one.
     if: github.ref == 'refs/heads/main' || (github.base_ref == 'main' && github.event.pull_request.draft != true)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [darwin/arm64, darwin/amd64, linux/arm64, linux/amd64, windows/amd64]
+    name: build (${{ matrix.target }})
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache-dependency-path: go.sum # Go module and build cache, keyed on go.sum
+          cache: false
+      - name: Cache Go modules and this target's build cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-build-v1-${{ runner.arch }}-${{ matrix.target }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-build-v1-${{ runner.arch }}-${{ matrix.target }}-${{ hashFiles('go.sum') }}-
+            go-build-v1-${{ runner.arch }}-${{ matrix.target }}-
       - name: Cache the embedded web UI
         id: web-build
         uses: actions/cache@v6
@@ -302,13 +318,10 @@ jobs:
         if: steps.web-build.outputs.cache-hit != 'true'
         working-directory: web
         run: npm ci && npm run build
-      - name: Build every release target
-        run: |
-          for t in darwin/arm64 darwin/amd64 linux/arm64 linux/amd64 windows/amd64; do
-            echo "::group::$t"
-            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -ldflags "-s -w" -o /dev/null ./cmd/smithy
-            echo "::endgroup::"
-          done
+      - name: Build ${{ matrix.target }}
+        env:
+          T: ${{ matrix.target }}
+        run: GOOS=${T%/*} GOARCH=${T#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -ldflags "-s -w" -o /dev/null ./cmd/smithy
   demo:
     # Records the demo (demo/run.sh): the TUI tape and the web screenshots, kept as an artifact.
     if: github.ref == 'refs/heads/main' || (github.base_ref == 'main' && github.event.pull_request.draft != true)

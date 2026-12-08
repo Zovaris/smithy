@@ -1,3 +1,3 @@
 ### Details
 
-- CI (TK-194): `check / build` runs on the GitHub Ubuntu ARM runner (`ubuntu-24.04-arm`) to compare its time with x64.
+- CI (TK-194): `check / build` runs on the GitHub Ubuntu ARM runner, one job per release target in parallel, each with its own Go build cache.
