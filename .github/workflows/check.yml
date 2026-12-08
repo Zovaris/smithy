@@ -77,11 +77,10 @@ jobs:
         run: |
           [ -z "$CHANGES_BASE" ] || git fetch -q --depth=1 origin "$CHANGES_BASE"
           go run ./tools/changes check
-      - name: Go format and vet, launcher syntax
+      - name: Go format, launcher syntax (vet runs inside golangci-lint)
         if: steps.diff.outputs.code == 'true' && env.PUSH != 'true'
         run: |
           test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-          go vet ./...
           sh -n shared/smithy
       - name: golangci-lint (config in .golangci.yml)
         if: steps.diff.outputs.code == 'true' && env.PUSH != 'true'
