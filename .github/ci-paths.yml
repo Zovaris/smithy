@@ -16,7 +16,6 @@ go: &go
   - 'go.mod'
   - 'go.sum'
   - '.golangci.yml'
-  - 'tests/web/**'
   - 'install.sh'
   - 'uninstall.sh'
   - 'tools/launcher/**'
@@ -28,7 +27,6 @@ web: &web
   - 'apps/web/**'
   - 'internal/web/**'
   - 'internal/tui/chat/chat_popup.go'
-  - 'tests/web/**'
 
 skills: &skills
   - 'skills/**'

@@ -1,6 +1,6 @@
 // The control size check: every visible interactive control on every route is exactly
 // --control-h (32px) tall, at 1440 and 390 wide, and every button, tab and segment (allowlisted
-// ones too) has the same font weight: no button is bold. Runs against a live daemon (tests/web/run.sh
+// ones too) has the same font weight: no button is bold. Runs against a live daemon (apps/web/scripts/sizes.sh
 // starts `smithy daemon --demo` with a project and sessions) and exits 1 on any other height.
 // It also checks one page width: at 1920 every page's column and head title share one left edge and width.
 // Waits on selectors, never networkidle: the event stream keeps the network busy.

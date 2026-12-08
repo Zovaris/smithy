@@ -1,5 +1,17 @@
 # Contributing
 
+Where things live:
+
+```
+cmd/ internal/   the Go binary (one module at the root)
+apps/            what ships to users: web/ (the UI), desktop/ (Tauri), later mobile/
+packages/        TypeScript shared by several apps (create it when a second app needs the code)
+skills/          the skills; install.sh and uninstall.sh stay at the root (their URLs are public)
+tools/           repo tooling: changes, gen-ts, sync-shared, scripts/, launcher/, demo/
+tests/           offline tests across components; an app's own tests live in that app
+docs/            docs, ADRs, design notes, changelogs/ (older releases)
+```
+
 - The binary's source is in `cmd/smithy` and `internal/` (Go, standard library only, except
   `internal/tui`, which uses Charm's Bubble Tea, Lip Gloss and Bubbles v2 under `charm.land/...` plus harmonica,
   always at their latest release; keep `go.sum` committed). Glamour is linked only by the

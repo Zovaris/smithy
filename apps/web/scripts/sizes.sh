@@ -8,7 +8,7 @@
 # SIZES_BROWSER=webkit runs the same walk in Playwright's WebKit (Safari's engine): it needs
 # npx playwright install webkit.
 set -uo pipefail
-root="$(cd "$(dirname "$0")/../.." && pwd)"
+root="$(cd "$(dirname "$0")/../../.." && pwd)"
 skip() {
   [ -n "${SMITHY_REQUIRE_SIZES:-}" ] && { echo "FAIL: control size check cannot run: $*" >&2; exit 1; }
   echo "note: control size check skipped: $*" >&2
