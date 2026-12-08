@@ -7,7 +7,7 @@
 [![check](https://github.com/Zovaris/smithy/actions/workflows/check.yml/badge.svg)](https://github.com/Zovaris/smithy/actions/workflows/check.yml)
 [![release](https://img.shields.io/github/v/release/Zovaris/smithy?sort=semver&label=release)](https://github.com/Zovaris/smithy/releases)
 [![Go](https://img.shields.io/github/go-mod/go-version/Zovaris/smithy?logo=go&logoColor=white&label=Go)](go.mod)
-[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 [![Agent Skills](https://img.shields.io/badge/format-SKILL.md-8b7fe0)](#skills)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-supported-d97757?logo=claude&logoColor=white)](#harnesses)
@@ -222,7 +222,7 @@ Every key and command: [docs/harness-guide.md](docs/harness-guide.md).
 - [Workflows and cron](docs/workflows.md)
 - [For AI agents](docs/agents.md)
 - [API backend and benchmark](docs/api-backend.md)
-- [Changelog](CHANGELOG.md) ([older](changelogs/archive.md)) · [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md) ([older](changelogs/archive.md)) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 GitHub is the only forge today; GitLab and Bitbucket come later.
 
@@ -236,4 +236,5 @@ Ideas borrowed from [firstmate](https://github.com/kunchenguid/firstmate),
 
 ## License
 
-[MIT](LICENSE)
+[Apache-2.0](LICENSE). The smithy name, logo and app icon are not licensed: see
+[TRADEMARKS.md](TRADEMARKS.md).
