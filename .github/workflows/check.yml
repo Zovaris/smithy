@@ -33,28 +33,41 @@ jobs:
           scope: go
   scope:
     if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
+    # Routing lives in .github/ci-paths.yml; a file no bucket names turns every bucket on.
     runs-on: ubuntu-slim
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
-      go: ${{ steps.paths.outputs.go }}
-      web: ${{ steps.paths.outputs.web }}
-      skills: ${{ steps.paths.outputs.skills }}
-      launcher: ${{ steps.paths.outputs.launcher }}
+      go: ${{ steps.paths.outputs.go == 'true' || steps.paths.outputs.all_count != steps.paths.outputs.known_count }}
+      web: ${{ steps.paths.outputs.web == 'true' || steps.paths.outputs.all_count != steps.paths.outputs.known_count }}
+      skills: ${{ steps.paths.outputs.skills == 'true' || steps.paths.outputs.all_count != steps.paths.outputs.known_count }}
+      launcher: ${{ steps.paths.outputs.launcher == 'true' || steps.paths.outputs.all_count != steps.paths.outputs.known_count }}
     steps:
       - uses: actions/checkout@v7
-      - id: paths
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: paths
+        with:
+          filters: .github/ci-paths.yml
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Changelog fragments (a pull request never edits Unreleased directly)
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          CHANGES_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          git fetch -q --depth=1 origin "$BASE"
-          git diff --name-only --no-renames -z "$BASE" HEAD | bash tools/scripts/ci-scope.sh >> "$GITHUB_OUTPUT"
+          git fetch -q --depth=1 origin "$CHANGES_BASE"
+          go run ./tools/changes check
   go:
     # Changelog, gofmt, vet, golangci-lint, go test, every offline test through the binary; into
     # main also -race, the 10s fuzz and a build of every release target.
     needs: scope
     if: |
       !cancelled() && github.ref != 'refs/heads/main' &&
-      (github.event_name == 'push' || needs.scope.result == 'success')
+      (github.event_name == 'push' ||
+       (needs.scope.result == 'success' && (needs.scope.outputs.go == 'true' || needs.scope.outputs.web == 'true')))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -65,23 +78,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/go
         id: go
-        if: env.PUSH == 'true' || needs.scope.outputs.go == 'true' || needs.scope.outputs.web == 'true' || needs.scope.outputs.skills == 'true'
         with:
           scope: go
-      - uses: actions/setup-go@v7
-        if: steps.go.outcome == 'skipped'
-        with:
-          go-version-file: go.mod
-          cache: false
       - uses: ./.github/actions/webui
-        if: env.PUSH == 'true' || needs.scope.outputs.go == 'true' || needs.scope.outputs.web == 'true'
-      - name: Changelog fragments (a pull request never edits Unreleased directly)
-        if: env.PUSH != 'true'
-        env:
-          CHANGES_BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch -q --depth=1 origin "$CHANGES_BASE"
-          go run ./tools/changes check
       - name: Go format, launcher syntax (vet runs inside golangci-lint)
         if: env.PUSH != 'true' && needs.scope.outputs.go == 'true'
         run: |
@@ -109,11 +108,12 @@ jobs:
         env:
           SMITHY_REQUIRE_WEB_BUILD: "1"
         run: go test ./internal/web ./internal/daemon
-      - name: Integration tests (skill lint, CLI tests through the binary)
-        if: env.PUSH != 'true' && (needs.scope.outputs.go == 'true' || needs.scope.outputs.skills == 'true')
+      - name: Integration tests (CLI tests through the binary; the skills job runs the skill tests)
+        if: env.PUSH != 'true' && needs.scope.outputs.go == 'true'
         env:
           SKIP_GO_TEST: "1"
           SKIP_GO_LINT: "1"
+          SKIP_SKILL_TESTS: "1"
         run: tests/run.sh
       - name: Fuzz the live channel frames and calls (10s each)
         if: env.INTO_MAIN == 'true' && needs.scope.outputs.go == 'true'
@@ -130,6 +130,22 @@ jobs:
         if: steps.go.outcome == 'success' && (env.PUSH == 'true' || steps.go.outputs.warm != 'true')
         with:
           scope: go
+  skills:
+    # Skill lint and per-skill tests (tests/skills.sh); they call the binary, so Go changes run them too.
+    needs: scope
+    if: |
+      !cancelled() && github.ref != 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       (needs.scope.result == 'success' && (needs.scope.outputs.skills == 'true' || needs.scope.outputs.go == 'true')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/go
+        with:
+          scope: go
+      - name: Skill tests
+        run: SKILL_TESTS=1 tests/skills.sh
   web:
     needs: scope
     if: needs.scope.outputs.web == 'true'
@@ -194,7 +210,7 @@ jobs:
           findstr /c:"is not installed" "%RUNNER_TEMP%\err.txt" || exit /b 1
   check:
     # the single gate: success when every job passed or was skipped on purpose
-    needs: [scope, go, web, windows-launcher]
+    needs: [scope, go, skills, web, windows-launcher]
     if: always() && github.ref != 'refs/heads/main'
     runs-on: ubuntu-slim
     timeout-minutes: 5

@@ -4,6 +4,9 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 USER_INVOKED="refine"
+# Per-skill test folders under tests/ (CI runs them in the skills job, not the go job).
+SKILL_TEST_DIRS="ledger route scout tend warden"
+[ "${1:-}" = --dirs ] && { echo "$SKILL_TEST_DIRS"; exit 0; }
 fail=0; bad() { echo "FAIL: $*"; fail=1; }
 for d in skills/*/; do
   s="$(basename "$d")"; f="$d/SKILL.md"
@@ -32,4 +35,15 @@ vendor='Claude Code|SendMessage|start_session|archive_session|PreToolUse|run_in_
 for f in $(grep -rlE "$vendor" skills --include='*.md' | grep -v '^skills/warden/references/harness.md$'); do
   bad "$f names a vendor tool (only warden/references/harness.md may)"
 done
-[ $fail -eq 0 ] && echo "skills: ok"; exit $fail
+[ $fail -eq 0 ] && echo "skills: ok"
+# SKILL_TESTS=1 also runs the per-skill tests (CI's skills job; tests/run.sh); they call the binary.
+if [ -n "${SKILL_TESTS:-}" ]; then
+  home="$(mktemp -d)"; trap 'rm -rf "$home"' EXIT
+  export SMITHY_HOME="${SMITHY_HOME:-$home}" WARDEN_HOME="${WARDEN_HOME:-$home/warden}"
+  if [ -z "${SMITHY_BIN:-}" ]; then
+    go build -trimpath -o "$home/smithy" ./cmd/smithy || exit 1
+    export SMITHY_BIN="$home/smithy"
+  fi
+  for d in $SKILL_TEST_DIRS; do bash "tests/$d/run.sh" || fail=1; done
+fi
+exit $fail
