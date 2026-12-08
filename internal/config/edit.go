@@ -28,7 +28,7 @@ var enums = map[string][]string{
 	"auto.merge":      {"manual", "auto"},
 	"ui.theme":        {"steel", "frost", "plum", "moss", "dune", "dusk", "rose", "flexoki", "tinta"},
 	"ui.transparency": {"auto", "on", "off"},
-	"ui.home_art":     {"random", "off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"},
+	"ui.home_art":     {"random", "off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"},
 }
 
 var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.offered": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true,

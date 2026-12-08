@@ -507,7 +507,7 @@ fn handle_links(app: &AppHandle, urls: Vec<String>) {
 }
 
 // ART_COUNT is how many Home background paintings ship in the bundle's resources (art/0.jpg ..).
-const ART_COUNT: u8 = 14;
+const ART_COUNT: u8 = 20;
 
 // os_notify and set_os_notify are Settings > Notifications' desktop switch, kept in the app's file.
 #[tauri::command]
