@@ -53,7 +53,7 @@ function Role({ role, label, meaning, value, src, agents, provs, onSaved }: { ro
   useEffect(() => setC(chainOf(value)), [value]);
   const key = "roles." + role;
   const dirty = c.join(",") !== chainOf(value).join(",");
-  const save = () => (c.length ? setSetting(key, c.join(",")) : unsetSetting(key)).then(() => onSaved("saved " + key), (e) => onSaved("error: " + err(e)));
+  const save = () => (c.length ? setSetting(key, c.join(",")) : unsetSetting(key)).then(() => onSaved(""), (e) => onSaved("error: " + err(e)));
   return (
     <div class="role" id={"role-" + role}>
       <div class="role-head">

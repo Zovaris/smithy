@@ -20,7 +20,7 @@ export default function Decisions() {
   const waiting = all || !cur ? every : every.filter((d) => decisionHere(cur, l.store.sessions, d.session));
   const done = l.store.decisions.filter((d) => d.answer != null).slice(-10).reverse();
   return (
-    <section class="page" aria-label="Decisions">
+    <section class="page dec-page" aria-label="Decisions">
       <PageHead title="Decisions" sub={<>{waiting.length ? `${waiting.length} waiting on you. Any client can answer; the first answer counts.` : "Nothing waits on you here."}{every.length > waiting.length ? ` ${every.length - waiting.length} more in other projects.` : ""}</>}>
         <Scope all={all} onChange={setAll} />
       </PageHead>

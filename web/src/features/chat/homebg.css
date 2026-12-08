@@ -5,7 +5,7 @@
 .ns-bg:is([data-ready], [data-gen]), .ns-layer:is([data-ready], [data-gen]) { opacity: 1; }
 /* A new painting is another canvas stacked on the old one; a script crossfades them (opacity only). */
 .ns-art { position: absolute; inset: 0; pointer-events: none; }
-.ns-credit { position: absolute; z-index: 1; left: 12px; bottom: 12px; display: flex; align-items: center; max-width: calc(100% - 24px); height: 24px; margin: 0; padding-left: 8px; border-radius: var(--radius-sm); background: var(--t-bg); font-size: 12px; color: var(--t-text-2); }
+.ns-credit { position: absolute; z-index: 1; left: 12px; bottom: 12px; display: flex; align-items: center; max-width: calc(100% - 24px); height: 24px; margin: 0; padding-inline-end: 8px; border-radius: var(--radius-sm); background: var(--t-bg); font-size: 12px; color: var(--t-text-2); }
 .ns-credit .ns-text { display: grid; }
 .ns-credit .ns-text > span { grid-area: 1 / 1; }
 .ns-credit span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

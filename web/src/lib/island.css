@@ -1,0 +1,7 @@
+/* The island follows the theme: the raised surface and ink of the mode in front, with a hairline
+   edge, instead of Sephiro's inverted ink (a white island in dark mode). Loaded with the toaster. */
+.sph-spring-toast {
+  --sph-spring-toast-bg: var(--t-raised);
+  --sph-spring-toast-fg: var(--t-text);
+  border: 1px solid var(--t-line-strong);
+}

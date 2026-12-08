@@ -24,16 +24,17 @@ import "@zovaris/sephiro/css/toggle.css";
 import "../components/switch.css";
 import "./settings.css";
 import { ART_TITLES, type HomeArt, homeArtFrom, homeArtOf, homeArtValue, isDesktop, keepVis } from "../lib/homeart";
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type PushState, pushState, turnOff, turnOn } from "../lib/push";
 import { connectTest, removeKey, runDoctor, setKey, setServe, setSetting, type Settings, unsetSetting } from "../lib/actions";
 import { api } from "../lib/auth";
-import type { SettingRow } from "../lib/parity";
+import { onOff, type SettingRow } from "../lib/parity";
 import { type DoctorRow, doctorRows } from "../lib/doctor";
 import { fails, notify } from "../lib/notify";
 import { desktopNotify } from "../lib/servers";
-import { desktopGlass, type GlassState } from "../lib/glass";
-import { appearanceParts, controlFor, plainHelp, testLine, titleOf, vocabOf } from "../lib/settingsnav";
+import { applyLevel, desktopGlass, levelOf, showGlass, type GlassState } from "../lib/glass";
+import { advancedShown, appearanceParts, controlFor, partsOf, plainHelp, showAdvanced, slug, testLine, titleOf, vocabOf } from "../lib/settingsnav";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
 import { ModelSelect } from "../features/chat/modelselect";
@@ -73,11 +74,11 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
   // save writes x; a pick shows it at once (was is what it showed before) and goes back to was,
   // with the error, when the daemon refuses it or cannot be reached.
   const save = (x: string, was?: string) =>
-    (x === "" && r.src === "user" ? unsetSetting(r.key) : setSetting(r.key, x)).then(() => onSaved("Saved " + titleOf(r)), (e) => {
+    (x === "" && r.src === "user" ? unsetSetting(r.key) : setSetting(r.key, x)).then(() => onSaved(""), (e) => {
       if (was !== undefined) setV(was);
       onSaved("error: " + err(e) + (was !== undefined ? "; " + titleOf(r) + " is back to " + (was || "its default") : ""));
     });
-  const reset = () => unsetSetting(r.key).then(() => onSaved(titleOf(r) + " is back to its default"), (e) => onSaved("error: " + err(e)));
+  const reset = () => unsetSetting(r.key).then(() => onSaved(""), (e) => onSaved("error: " + err(e)));
   const id = rowId(r);
   const pick = (x: string) => {
     const was = v;
@@ -89,7 +90,7 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
     return ctx.agents.find((x) => x.name === a);
   };
   let el;
-  if (c === "toggle") el = <Toggle id={id} label={titleOf(r)} checked={(v || r.default) === "true"} onCheckedChange={(on) => pick(String(on))} />;
+  if (c === "toggle") el = <Toggle id={id} label={titleOf(r)} checked={["true", "on"].includes(v || r.default)} onCheckedChange={(on) => pick(onOff(r) ? (on ? "on" : "off") : String(on))} />;
   else if (c === "select") el = <Select id={id} ariaLabel={titleOf(r)} value={v || (r.options?.includes(r.default) ? r.default : "")} options={options(r)} onValueChange={pick} size="sm" />;
   else if (c === "agent") el = <Select id={id} ariaLabel={titleOf(r)} value={v} options={agentOptions(r, ctx.agents)} onValueChange={pick} size="sm" />;
   else if (c === "multi") {
@@ -142,7 +143,7 @@ export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
           label: <label for={rowId(r)}>{titleOf(r)}{r.src === "user" && <span class="mod" title="Modified from its default" aria-label="modified" />}
             {r.src !== "default" && r.src !== "unset" && r.src !== "user" && <span class="t3"> · {r.src}</span>}</label>,
           configKey: id === "filter" ? r.key : undefined,
-          description: <span class="desc" title={r.default ? "Default: " + r.default : undefined}>{plainHelp(r.key) ?? help(r.meaning, controlFor(r) === "toggle")}</span>,
+          description: <span class="desc" title={r.meaning + (r.default ? " (default: " + r.default + ")" : "")}>{plainHelp(r.key) ?? help(r.meaning, controlFor(r) === "toggle")}</span>,
           control: <Control key={r.key} r={r} ctx={ctx} />,
         })),
       }]}
@@ -150,8 +151,40 @@ export function ConfigRows({ id, rows, ctx }: { id: string; rows: SettingRow[]; 
   );
 }
 
+// PartedRows is a page's config keys under its labels (settingsnav's partsOf), the rarely changed
+// ones behind one "Show advanced" at the bottom; a page without parts is one list.
+// after puts a panel's own rows under a part's keys (the guard's suggested hosts under Guard).
+export function PartedRows({ id, rows, ctx, after = {} }: { id: string; rows: SettingRow[]; ctx: Ctx; after?: Record<string, ComponentChildren> }) {
+  const [adv, setAdv] = useState(advancedShown);
+  const parts = partsOf(id, rows);
+  if (!parts) return <ConfigRows id={id} rows={rows} ctx={ctx} />;
+  const more = parts.filter((p) => p.more.length);
+  const n = more.reduce((a, p) => a + p.more.length, 0);
+  const flip = () => (showAdvanced(!adv), setAdv(!adv));
+  const part = (label: string, rs: SettingRow[], tag: string) => (
+    <>
+      <h4 class="set-h">{label}</h4>
+      <ConfigRows id={id + "-" + tag + slug(label)} rows={rs} ctx={ctx} />
+    </>
+  );
+  return (
+    <div class="set-rows" id={"set-" + id}>
+      {parts.filter((p) => p.rows.length).map((p) => <>{part(p.label, p.rows, "")}{after[p.label]}</>)}
+      {!!n && (
+        <div class="set-adv">
+          <Button variant="quiet" size="sm" aria-expanded={adv} aria-controls={"set-" + id + "-adv"} onClick={flip}>{adv ? "Hide advanced" : "Show advanced"}</Button>
+          <span class="t3 small">{n} rarely changed {n === 1 ? "setting" : "settings"}</span>
+        </div>
+      )}
+      {adv && <div id={"set-" + id + "-adv"}>{more.map((p) => part(p.label, p.more, "adv-"))}</div>}
+    </div>
+  );
+}
+
 const KEY_SERVICES = ["anthropic", "openai", "openrouter", "deepseek", "gemini", "linear", "telegram", "slack", "discord"];
 
+// Keys are rows like every settings page: a stored key with Remove at the right edge, a service
+// with no key yet with Set key (it picks the service in the add row), then the add row itself.
 export function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => void }) {
   const [svc, setSvc] = useState("anthropic");
   const [other, setOther] = useState("");
@@ -168,23 +201,34 @@ export function Keys({ st, onSaved }: { st: Settings; onSaved: (m: string) => vo
       onSaved("error: " + err(x));
     }
   };
+  const unset = KEY_SERVICES.filter((x) => !st.keys.some((k) => k.service === x));
+  const choose = (x: string) => (setSvc(x), document.querySelector<HTMLInputElement>("#set-key-add input[type=password]")?.focus());
   return (
-    <div class="card" id="set-keys">
+    <div class="set-rows" id="set-keys">
+      <h4 class="set-h">Stored keys</h4>
       {st.keys.map((k) => (
         <div class="kv">
-          <span class="mono" style="font-weight:500">{k.service}</span>
-          <span class="mono t3">{k.masked}</span>
-          <span class="sp" />
-          <Button variant="danger" size="sm" onClick={() => removeKey(k.service).then(() => onSaved("removed the " + k.service + " key"), (e) => onSaved("error: " + err(e)))}>Remove</Button>
+          <span class="lbl"><b class="mono">{k.service}</b><span class="t3 mono">{k.masked}</span></span>
+          <Button size="sm" onClick={() => removeKey(k.service).then(() => onSaved("removed the " + k.service + " key"), (e) => onSaved("error: " + err(e)))}>Remove</Button>
         </div>
       ))}
-      {!st.keys.length && <p class="hint">No API keys stored.</p>}
-      <form class="inline" onSubmit={add}>
-        <Select size="sm" ariaLabel="Service" value={svc} onValueChange={setSvc} options={[...KEY_SERVICES.map((x) => ({ value: x, label: x })), { value: "other", label: "Other…" }]} />
-        {svc === "other" && <Input size="sm" aria-label="Service name" placeholder="service name" value={other} onInput={(e) => setOther(e.currentTarget.value)} spellcheck={false} />}
-        <PasswordField size="sm" aria-label="Key" placeholder="key" value={key} onInput={(e) => setK(e.currentTarget.value)} autoComplete="off" />
-        <Button size="sm" type="submit" disabled={!name || !key}>Store</Button>
+      {!st.keys.length && <p class="hint set-empty">No API keys stored.</p>}
+      <h4 class="set-h">Add a key</h4>
+      <form class="kv" id="set-key-add" onSubmit={add}>
+        <span class="lbl"><b>New key</b><span class="t3">Kept on the daemon's machine and never shown in full again.</span></span>
+        <span class="set-key-form">
+          <Select size="sm" ariaLabel="Service" value={svc} onValueChange={setSvc} options={[...KEY_SERVICES.map((x) => ({ value: x, label: x })), { value: "other", label: "Other…" }]} />
+          {svc === "other" && <Input size="sm" aria-label="Service name" placeholder="service name" value={other} onInput={(e) => setOther(e.currentTarget.value)} spellcheck={false} />}
+          <PasswordField size="sm" aria-label="Key" placeholder="key" value={key} onInput={(e) => setK(e.currentTarget.value)} autoComplete="off" />
+          <Button size="sm" type="submit" disabled={!name || !key}>Store</Button>
+        </span>
       </form>
+      {unset.map((x) => (
+        <div class="kv">
+          <span class="lbl"><b class="mono">{x}</b><span class="t3">No key stored.</span></span>
+          <Button size="sm" onClick={() => choose(x)}>Set key</Button>
+        </div>
+      ))}
     </div>
   );
 }
@@ -205,10 +249,10 @@ export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows
   const pick = (n: ThemeName) => {
     const was = theme;
     setTheme(n);
-    saveAccent(api, n).then(() => onMsg("theme " + n), (x) => (setTheme(was), applyAccent(was), onMsg("error: " + err(x))));
+    saveAccent(api, n).then(() => onMsg(""), (x) => (setTheme(was), applyAccent(was), onMsg("error: " + err(x))));
   };
   const flip = (on: boolean) =>
-    d && g && d.set(on).then(() => (setG({ ...g, on }), setSetting("ui.transparency", on ? "on" : "off").catch(() => {}), onMsg("transparency " + (on ? "on" : "off"))), fails("Could not change transparency"));
+    d && g && d.set(on).then(() => (setSetting("ui.transparency", on ? "on" : "off").catch(() => {}), d.get().then((n) => (setG(n), showGlass(n.active)))), fails("Could not change transparency"));
   const glass = !!d && !!g?.supported;
   const parts = appearanceParts(rows);
   const keys = (label: string) => {
@@ -242,10 +286,11 @@ export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows
       {(glass || has("Window")) && <h4 class="set-h">Window</h4>}
       {glass && (
         <div class="kv" id="set-glass">
-          <span class="lbl"><b>Translucent window</b><span class="t3">{g!.reduce ? "Off while the system's Reduce transparency is on." : "The sidebar, side panel and status bar let the desktop show through. The work sheet stays solid. The app restarts to switch."}</span></span>
+          <span class="lbl"><b>Translucent window</b><span class="t3">{g!.reduce ? "Off while the system's Reduce transparency is on." : "The sidebar, side panel and status bar let the desktop show through. The work sheet stays solid."}</span></span>
           <Toggle label="Translucent window" checked={g!.on && !g!.reduce} disabled={g!.reduce} onCheckedChange={flip} />
         </div>
       )}
+      {glass && g!.on && !g!.reduce && <TintRow st={st} onMsg={onMsg} />}
       {keys("Window")}
       <h4 class="set-h">Home</h4>
       <HomeArtRows st={st} onMsg={onMsg} />
@@ -253,6 +298,35 @@ export function Appearance({ st, rows, ctx, onMsg }: { st: Settings | null; rows
       {keys("Motion")}
       {has("More") && <h4 class="set-h">More</h4>}
       {keys("More")}
+    </div>
+  );
+}
+
+// The tint over the material: ui.transparency_level, applied as the slider moves and saved once
+// it rests, like the Home background's visibility.
+function TintRow({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
+  const [v, setV] = useState(() => levelOf(st));
+  useEffect(() => void (st && setV(levelOf(st))), [st]);
+  const t = useRef<{ id: number; v: number } | null>(null);
+  const flush = () => {
+    const p = t.current;
+    if (!p) return;
+    clearTimeout(p.id);
+    t.current = null;
+    setSetting("ui.transparency_level", String(p.v)).then(() => onMsg(""), (x) => onMsg("Warning: transparency kept on this device only (" + err(x) + ")"));
+  };
+  useEffect(() => flush, []);
+  const move = (n: number) => {
+    setV(n);
+    applyLevel(n);
+    if (t.current) clearTimeout(t.current.id);
+    t.current = { id: window.setTimeout(flush, 300), v: n };
+  };
+  return (
+    <div class="kv" id="set-tint">
+      <span class="lbl"><b>Transparency</b><span class="t3">How solid the tint over the desktop is. Lower lets more of it through.</span></span>
+      <Slider size="sm" className="dotrange" label="Transparency" min={40} max={95} step={5} value={v} onValueChange={move} />
+      <span class="dotval mono" aria-hidden="true">{v}%</span>
     </div>
   );
 }
@@ -269,8 +343,8 @@ const ART_HELP: Record<HomeArt["mode"], string> = {
 function HomeArtRows({ st, onMsg }: { st: Settings | null; onMsg: (m: string) => void }) {
   const [a, setA] = useState<HomeArt>(homeArtOf(st));
   useEffect(() => void (st && setA(homeArtOf(st))), [st]);
-  const save = (k: string, v: string, said: string) => setSetting(k, v).then(() => onMsg(said), (x) => onMsg("error: " + err(x)));
-  const art = (next: HomeArt) => (setA(next), save("ui.home_art", homeArtValue(next), "home background " + homeArtValue(next)));
+  const save = (k: string, v: string) => setSetting(k, v).then(() => onMsg(""), (x) => onMsg("error: " + err(x)));
+  const art = (next: HomeArt) => (setA(next), save("ui.home_art", homeArtValue(next)));
   // One pending save, kept across renders and sent at once if the page closes first.
   const t = useRef<{ id: number; v: number } | null>(null);
   const flush = () => {
@@ -278,7 +352,7 @@ function HomeArtRows({ st, onMsg }: { st: Settings | null; onMsg: (m: string) =>
     if (!p) return;
     clearTimeout(p.id);
     t.current = null;
-    setSetting("ui.home_art_vis", String(p.v)).then(() => onMsg("Background visibility " + p.v), (x) => onMsg("Warning: background visibility kept on this device only (" + err(x) + ")"));
+    setSetting("ui.home_art_vis", String(p.v)).then(() => onMsg(""), (x) => onMsg("Warning: background visibility kept on this device only (" + err(x) + ")"));
   };
   useEffect(() => flush, []);
   const vis = (v: number) => {
@@ -310,7 +384,7 @@ export function Serve({ st, onSaved }: { st: Settings; onSaved: (m: string) => v
     <div class="set-rows" id="set-serve">
       <div class="kv">
         <span class="lbl"><b>Launch new work</b><span class="t3">{st.serve ? "Serve may launch new work." : "Serve launches nothing new until this is back on."}</span></span>
-        <Toggle label="Launch new work" checked={st.serve} onCheckedChange={(on) => setServe(on).then(() => onSaved("serve " + (on ? "on" : "off")), (x) => onSaved("error: " + err(x)))} />
+        <Toggle label="Launch new work" checked={st.serve} onCheckedChange={(on) => setServe(on).then(() => onSaved(""), (x) => onSaved("error: " + err(x)))} />
       </div>
       {st.prompt && (
         <div class="kv" id="set-prompt">
@@ -338,7 +412,7 @@ export function PushDevice({ onMsg }: { onMsg: (m: string) => void }) {
     try {
       const s = await (on ? turnOn() : turnOff());
       setState(s);
-      onMsg(s === "on" ? "notifications on for this device" : s === "off" ? "notifications off for this device" : "notifications blocked");
+      onMsg(s === "on" || s === "off" ? "" : "Warning: notifications blocked");
     } catch (x) {
       onMsg("error: " + err(x));
     }
@@ -362,7 +436,7 @@ export function DesktopNotify({ onMsg }: { onMsg: (m: string) => void }) {
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => void d?.get().then(setOn, () => setOn(true)), []);
   if (!d || on == null) return null;
-  const flip = (v: boolean) => d.set(v).then(() => (setOn(v), onMsg("desktop notifications " + (v ? "on" : "off"))), fails("Could not change desktop notifications"));
+  const flip = (v: boolean) => d.set(v).then(() => (setOn(v), onMsg("")), fails("Could not change desktop notifications"));
   return (
     <div class="card" id="set-desktop-notify">
       <div class="kv">

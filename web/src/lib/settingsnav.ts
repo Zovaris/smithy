@@ -14,7 +14,7 @@ export const groupOf = (r: SettingRow) => r.group || "Advanced";
 // PANELED are keys a panel already edits (the theme picker, the Serve toggle, the default agent,
 // the session kit, the desktop app's local daemon switch, Storage's worktree switch); they get no
 // second row.
-const PANELED = ["ui.theme", "ui.home_art", "ui.home_art_vis", "ui.transparency", "auto.paused", "session.agent", "kit.mcp", "kit.skills", "client.local_daemon", "git.worktree_auto_remove"];
+const PANELED = ["ui.theme", "ui.home_art", "ui.home_art_vis", "ui.transparency", "ui.transparency_level", "auto.paused", "session.agent", "kit.mcp", "kit.skills", "client.local_daemon", "git.worktree_auto_remove"];
 
 const own = (r: SettingRow) => !r.key.startsWith("roles.") && !r.key.startsWith("provider.") && !PANELED.includes(r.key);
 
@@ -41,16 +41,92 @@ export function configGroups(rows: SettingRow[]): ConfigGroup[] {
   return out.sort((a, b) => at(a.label) - at(b.label));
 }
 
-// Appearance shows its keys under a few labels: the window's, then motion's. A ui key not named
-// here (one a newer daemon adds) sits under More.
-const APPEARANCE: [string, string[]][] = [
-  ["Window", ["ui.agent_tabs"]],
-  ["Motion", ["ui.splash", "ui.reduce_motion"]],
-];
+// A page with many keys shows them under a few labels, Appearance's way. A part's keys are its
+// common rows; its `more` keys are the rarely changed ones, behind the page's one "Show advanced".
+// A key no part names (one a newer daemon adds) sits under More.
+type PartSpec = { label: string; keys: string[]; more?: string[] };
+const PARTS: Record<string, PartSpec[]> = {
+  appearance: [
+    { label: "Window", keys: ["ui.agent_tabs"] },
+    { label: "Motion", keys: ["ui.splash", "ui.reduce_motion"] },
+  ],
+  workflow: [
+    { label: "Task lists", keys: ["tasks.location", "tasks.commit", "tasks.ignore"] },
+    { label: "Branches & worktrees", keys: [], more: ["git.branch", "git.worktree"] },
+    { label: "Batches", keys: ["warden.merge", "warden.cleanup", "warden.max", "warden.mode", "warden.stuck_minutes"] },
+    { label: "Checks", keys: [], more: ["stack.test", "ci.none", "route.domain"] },
+    { label: "Linear", keys: ["board.linear_sync", "linear.team", "linear.project", "linear.milestone", "linear.cycle", "linear.initiative", "linear.states"], more: ["linear.key_env"] },
+  ],
+  advanced: [
+    { label: "Daemon", keys: ["daemon.mode", "daemon.linger", "daemon.idle_exit"], more: ["daemon.port", "daemon.socket"] },
+    { label: "Remote access", keys: ["daemon.listen", "daemon.allow", "remote.tailnet", "remote.tailnet_name", "remote.tailnet_tags", "remote.tailnet_ephemeral", "remote.tailnet_control_url"] },
+    { label: "Web & security", keys: ["daemon.trusted_proxies", "daemon.origins"] },
+    { label: "GitHub webhooks", keys: ["webhooks.github_forward"], more: ["webhooks.github_events"] },
+    { label: "Guard", keys: ["guard.enabled", "guard.fetch_allow", "guard.fetch_block"], more: ["guard.block", "guard.allow"] },
+    { label: "Usage scripts", keys: [], more: ["usage.interval", "usage.timeout"] },
+  ],
+  agent: [
+    { label: "Effort and limits", keys: ["agent.effort", "agent.timeout", "ask.timeout", "agent.code_mode"] },
+    { label: "Goals", keys: ["session.goal_max_turns", "session.goal_max_cost"] },
+    { label: "Context and history", keys: ["session.auto_compact", "session.auto_compact_percent", "sessions.auto_archive"] },
+    { label: "Chat", keys: ["shell.background_after", "files.show_sensitive"] },
+  ],
+  models: [
+    { label: "Models", keys: ["session.model", "btw.model", "warden.worker_model"], more: ["pool.order"] },
+    { label: "Decision model", keys: ["decide.enabled", "decide.model", "decide.url"], more: ["decide.key_env", "decide.timeout"] },
+  ],
+  serve: [
+    { label: "Sources", keys: ["auto.enabled", "auto.sources", "auto.mode", "auto.label", "auto.every"], more: ["auto.model_prefix", "auto.speed_prefix"] },
+    { label: "Workers", keys: ["auto.agent", "auto.merge", "auto.retry_stronger"] },
+    { label: "Limits", keys: ["auto.max_per_day", "auto.max_cost_per_day", "auto.hours", "auto.session_hours"], more: ["schedule.grace"] },
+    { label: "Sandbox", keys: ["auto.sandbox", "auto.sandbox_domains"], more: ["auto.sandbox_weaker_net"] },
+  ],
+  notify: [
+    { label: "Alerts", keys: ["notify.kinds", "notify.style", "notify.telegram.chat", "connect.push.kinds"] },
+    { label: "Telegram", keys: ["connect.telegram.notify", "connect.telegram.chat", "connect.telegram.kinds", "connect.telegram.users"] },
+    { label: "Slack", keys: ["connect.slack.channel", "connect.slack.notify", "connect.slack.chat", "connect.slack.kinds", "connect.slack.users"] },
+    { label: "Discord", keys: ["connect.discord.channel", "connect.discord.notify", "connect.discord.chat", "connect.discord.kinds", "connect.discord.users"] },
+  ],
+};
+
+// shown leaves out a deprecated key nobody set and the tailnet node's settings while it is off.
+const set = (r?: SettingRow) => !!r && r.src !== "default" && r.src !== "unset" && !!r.value;
+function shown(r: SettingRow, rows: SettingRow[]): boolean {
+  if (r.key === "daemon.idle_exit") return set(r);
+  if (r.key.startsWith("remote.tailnet_")) return rows.find((x) => x.key === "remote.tailnet")?.value === "on";
+  return true;
+}
+
+export type Part = { label: string; rows: SettingRow[]; more: SettingRow[] };
+
+// partsOf is a page's rows under its labels, or undefined for a page shown as one list.
+export function partsOf(id: string, rows: SettingRow[]): Part[] | undefined {
+  const spec = PARTS[id];
+  if (!spec) return undefined;
+  const named = spec.flatMap((p) => [...p.keys, ...(p.more ?? [])]);
+  const pick = (keys: string[]) => rows.filter((r) => keys.includes(r.key) && shown(r, rows));
+  return [...spec.map((p) => ({ label: p.label, rows: pick(p.keys), more: pick(p.more ?? []) })), { label: "More", rows: rows.filter((r) => !named.includes(r.key)), more: [] }];
+}
 
 export function appearanceParts(rows: SettingRow[]): { label: string; rows: SettingRow[] }[] {
-  const named = APPEARANCE.flatMap(([, keys]) => keys);
-  return [...APPEARANCE.map(([label, keys]) => ({ label, rows: rows.filter((r) => keys.includes(r.key)) })), { label: "More", rows: rows.filter((r) => !named.includes(r.key)) }];
+  return partsOf("appearance", rows)!.map(({ label, rows }) => ({ label, rows }));
+}
+
+// "Show advanced" is remembered on this device, for every page.
+const ADV = "smithy.settings.advanced";
+export function advancedShown(store: Store | null = local()): boolean {
+  try {
+    return store?.getItem(ADV) === "1";
+  } catch {
+    return false;
+  }
+}
+export function showAdvanced(on: boolean, store: Store | null = local()) {
+  try {
+    store?.setItem(ADV, on ? "1" : "0");
+  } catch {
+    /* private mode: the disclosure starts closed */
+  }
 }
 
 export type Section = { id: string; label: string; group?: string };
@@ -75,6 +151,10 @@ const HEAD: Section[] = [
 ];
 const TAIL: Section[] = [{ id: "devices", label: "Devices" }, { id: "storage", label: "Storage" }, { id: "doctor", label: "Doctor" }];
 
+// NAMES are the side list's words for a daemon group whose own name reads too close to another
+// section: the Agent group (effort, timeouts, goals, history) next to Agents (the CLIs and APIs).
+const NAMES: Record<string, string> = { Agent: "Sessions" };
+
 export function sections(groups: ConfigGroup[]): Section[] {
   const mid: Section[] = groups.map((g) => ({ id: g.id, label: g.label }));
   for (const p of PANELS) {
@@ -83,6 +163,7 @@ export function sections(groups: ConfigGroup[]): Section[] {
     mid.splice(i < 0 ? mid.length : i, 0, { id: slug(p), label: p });
   }
   const at = (id: string) => (headingOf(id) < 0 ? HEADINGS.length - 1 : headingOf(id));
+  for (const x of mid) x.label = NAMES[x.label] ?? x.label;
   return [...HEAD, ...mid, ...TAIL]
     .map((x, i) => ({ ...x, group: HEADINGS[at(x.id)][0], i }))
     .sort((a, b) => at(a.id) - at(b.id) || a.i - b.i)
@@ -113,7 +194,7 @@ export function controlFor(r: SettingRow): SettingControl {
   return controlOf(r);
 }
 
-// PLAIN is the Notify settings' help in plain words; the daemon's own text names keys and formats.
+// PLAIN is a setting's help as one plain sentence; the daemon's own text names keys and formats (it stays the row's tooltip).
 const PLAIN: Record<string, string> = {
   "notify.kinds": "Which events send a message. Pick the ones you want to hear about.",
   "notify.style": "How a Telegram message looks: with an icon per line, or plain text.",
@@ -132,6 +213,88 @@ const PLAIN: Record<string, string> = {
   "connect.discord.channel": "The Discord channel smithy posts in, with a thread per session. Leave empty to turn Discord off.",
   "connect.discord.kinds": "Which events go to Discord. Leave empty to use the events chosen above.",
   "connect.discord.users": "Who may answer from Discord, by user id. Leave empty and Discord only receives.",
+  "tasks.location": "Where specs and task lists are kept: in the repo, on this machine only, or on the board.",
+  "tasks.commit": "Whether specs and task lists are committed with the code or kept out of git.",
+  "tasks.ignore": "How task lists kept out of git stay out: a committed .gitignore line or this clone's own exclude file.",
+  "git.branch": "Placeholders: {type}, {key}, {slug}.",
+  "git.worktree": "Placeholders: {parent}, {repo}, {branch}.",
+  "warden.merge": "Whether green batch PRs merge on their own, are listed for you, or you are asked each time.",
+  "warden.cleanup": "Whether finished workers, worktrees and branches go away on their own or after you say so.",
+  "warden.max": "Caps how many workers run at once, and so the token cost.",
+  "warden.mode": "How thoroughly each worker checks its change before the PR.",
+  "warden.stuck_minutes": "Minutes without a sign of life before a worker is marked stuck.",
+  "stack.test": "Used when smithy cannot tell this repo's test command on its own.",
+  "ci.none": "For a repo without CI: a fresh passing local test run on the PR's commit stands in for checks.",
+  "route.domain": "Your product's own words that sound risky but are not, such as secret in a secret scanner.",
+  "board.linear_sync": "Board items take their title, text, priority and labels from Linear.",
+  "linear.key_env": "The environment variable that holds your Linear API key, never the key itself.",
+  "linear.team": "The Linear teams smithy may take work from. Required for Linear.",
+  "linear.project": "Only issues in these projects.",
+  "linear.milestone": "Only issues in this milestone.",
+  "linear.cycle": "Only issues in this cycle: current, or its number.",
+  "linear.initiative": "Only issues whose project is in this initiative.",
+  "linear.states": "Which Linear states count as new work.",
+  "daemon.mode": "How long the background daemon lives: with its windows, a while after the last one closes, or always.",
+  "daemon.linger": "How long the daemon stays after the last window closes, such as 5m or 1h.",
+  "daemon.idle_exit": "Replaced by Daemon lifecycle and Daemon lingers; clear it to use those.",
+  "daemon.port": "The port the daemon listens on, on this machine only.",
+  "daemon.socket": "Also listen on a private Unix socket in the smithy home.",
+  "daemon.listen": "This machine's Tailscale address and port, so your other devices can reach it.",
+  "daemon.allow": "The Tailscale logins that may use this daemon. Empty: only you.",
+  "remote.tailnet": "Run smithy's own Tailscale node, no Tailscale app needed.",
+  "remote.tailnet_name": "The node's name on your tailnet. Empty: smithy and this computer's name.",
+  "remote.tailnet_tags": "Tags the node advertises, such as tag:server.",
+  "remote.tailnet_ephemeral": "Remove the node from your tailnet soon after it goes offline.",
+  "remote.tailnet_control_url": "Another coordination server, such as Headscale. Empty: Tailscale's.",
+  "daemon.trusted_proxies": "Addresses of reverse proxies in front of the daemon whose client address is believed.",
+  "daemon.origins": "Web pages on other addresses that may use this daemon, such as https://smithy.example.com.",
+  "webhooks.github_forward": "Repositories (owner/repo) whose GitHub events reach smithy at once, instead of by polling.",
+  "webhooks.github_events": "Which GitHub events are forwarded.",
+  "guard.enabled": "Ask before an agent runs a command that looks dangerous.",
+  "guard.fetch_allow": "Sites agents fetch from without asking, such as *.github.com.",
+  "guard.fetch_block": "Sites agents ask before fetching from.",
+  "guard.block": "More command patterns to ask about, one per line.",
+  "guard.allow": "Command patterns never asked about, one per line.",
+  "usage.interval": "Minutes between two runs of a usage script.",
+  "usage.timeout": "Seconds a usage script may run before it is stopped.",
+  "auto.enabled": "Serve polls its sources and launches work only while this is on.",
+  "auto.sources": "Where serve looks for issues.",
+  "auto.mode": "Only issues with the opt-in label, or every issue that passes the filters.",
+  "auto.label": "The label that opts an issue in.",
+  "auto.every": "Seconds between two looks at each source.",
+  "auto.model_prefix": "Label prefix that picks the worker tier, as in model:cheap.",
+  "auto.speed_prefix": "Label prefix that picks the check speed, as in speed:fast.",
+  "auto.agent": "The agent that runs serve's orchestrator. Default: the one smithy finds.",
+  "auto.merge": "How batches serve starts merge. Production is always yours.",
+  "auto.retry_stronger": "A blocked issue goes back to the queue once, on the next stronger model.",
+  "auto.max_per_day": "Issues launched a day at most; the rest wait in the queue.",
+  "auto.max_cost_per_day": "Dollars a day at most; at the cap serve starts nothing new until tomorrow. Empty: no cap.",
+  "auto.hours": "A time window such as 22:00-07:00. Empty: any time.",
+  "auto.session_hours": "Hours an orchestrator session may run; its workers keep going.",
+  "schedule.grace": "Minutes a run missed while the daemon was down may still start late.",
+  "auto.sandbox": "Run unattended workers inside the system's sandbox; a worker whose sandbox fails does not start.",
+  "auto.sandbox_domains": "More sites a sandboxed worker may reach, besides GitHub and the model APIs.",
+  "auto.sandbox_weaker_net": "On macOS, lets gh and other Go tools check certificates inside the sandbox.",
+  "agent.effort": "How hard every agent smithy starts thinks.",
+  "agent.timeout": "Minutes before a headless agent is stopped. 0: no limit.",
+  "ask.timeout": "Minutes smithy waits for your answer to a decision before it picks. 0: wait for you.",
+  "agent.code_mode": "API agents may also run small sandboxed JavaScript programs.",
+  "session.goal_max_turns": "Turns a session takes on its own toward a goal before it hands back to you.",
+  "session.goal_max_cost": "Dollars a goal may spend before it stops. 0: no cap.",
+  "session.auto_compact": "Summarize older messages when the context fills up; the full transcript is kept.",
+  "session.auto_compact_percent": "How full the context gets before it is summarized.",
+  "sessions.auto_archive": "Archive sessions idle this long, such as 30d. Off: never.",
+  "shell.background_after": "How long a !command runs in the chat before it moves to a background task.",
+  "files.show_sensitive": "The file explorer also shows the content of secret files such as .env.",
+  "session.model": "The model new sessions start with. Empty: the agent's own default.",
+  "btw.model": "The model /btw side questions run on. session: the session's own.",
+  "warden.worker_model": "Which model batch workers use: picked per task, the session's, or one model for all.",
+  "pool.order": "The agents a pool run tries, in order, such as claude,codex.",
+  "decide.enabled": "Ask the decision model before small choices; turns off after three failed calls.",
+  "decide.model": "The decision model's id. Set it with its endpoint to turn decisions on.",
+  "decide.url": "The decision model's endpoint.",
+  "decide.key_env": "The environment variable that holds its key. Empty for a local model.",
+  "decide.timeout": "Milliseconds before a decision call is dropped.",
   "connect.push.kinds": "Which events reach browsers that turned on Notify this device. Leave empty to use the events chosen above.",
 };
 
@@ -140,3 +303,34 @@ export const plainHelp = (key: string): string | undefined => PLAIN[key];
 
 // testLine is a "Send test" result line in plain words; the daemon's no-connector error names keys.
 export const testLine = (l: string): string => (/no chat connector is set up/i.test(l) ? "No channel is set up yet: add a Telegram, Slack or Discord channel below." : l);
+
+// Settings opens on the section last viewed (the button, ⌥0, Back and reopen, a relaunch): a bare
+// #/settings reads it from this device; a section named in the link wins and becomes the last.
+// A section not listed yet (its group arrives with the settings) is kept, not overwritten.
+const LAST = "smithy.settings.section";
+type Store = Pick<Storage, "getItem" | "setItem">;
+const local = (): Store | null => {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+};
+export function openSection(loc: string, nav: Section[], store: Store | null = local()): string {
+  let want = sectionOf(loc);
+  if (!want) {
+    try {
+      want = store?.getItem(LAST) ?? "";
+    } catch {
+      want = "";
+    }
+  }
+  const id = nav.find((x) => x.id === want)?.id;
+  if (!id) return nav[0]?.id ?? "agents";
+  try {
+    store?.setItem(LAST, id);
+  } catch {
+    /* private mode: Settings opens on the first section */
+  }
+  return id;
+}
