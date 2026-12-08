@@ -146,7 +146,7 @@ func TestFileOpensAWindow(t *testing.T) {
 	write(t, filepath.Join(dir, "small.txt"), "one\ntwo")
 	var f FileWindow
 	// The window may cost a few times one plain read of the file's lines, which it needs for the
-	// total; the 500ms floor holds on an idle machine. Load and -race slow both sides alike.
+	// total; the 500ms floor holds on an idle machine. -race slows the handler more than the read.
 	took := bestOf3(func() {
 		if c := getJSONAt(t, u+"/v1/sessions/"+id+"/file?path=big.txt&offset=0&limit=100", &f); c != 200 {
 			t.Fatalf("code %d", c)
@@ -165,7 +165,7 @@ func TestFileOpensAWindow(t *testing.T) {
 			}
 		}
 	})
-	if limit := max(500*time.Millisecond, 3*scan); took > limit {
+	if limit := max(500*time.Millisecond, 3*scan) * raceSlowdown; took > limit {
 		t.Errorf("big file took %v, over %v (one read of its lines: %v)", took, limit, scan)
 	}
 	if len(f.Lines) != 100 || f.Lines[99] != "line 99" || f.Total != 400_000 {
