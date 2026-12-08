@@ -50,5 +50,11 @@
   .pl-split { grid-template-columns: minmax(0, 1fr); margin-inline: -16px; } .pl-split > * { padding-inline: 16px; } .pl-split > * + * { border-left: 0; border-top: 1px solid var(--t-line); }
   .pl-fields div { grid-template-columns: 96px 1fr; }
 }
-.lg-h.pl-row { padding-inline: 8px; margin-inline: -8px; border-bottom: 0; }
+.lg-h.pl-row { padding-inline: 8px; margin: -8px -8px 0; }
+.pl-name .pl-c1 { font-weight: 500; }
+/* The plans list uses the Sessions list's rows: 52px, 13px names in 500, 12px detail. */
+.pl-list .lg-r.pl-row { min-height: 52px; padding-inline: 16px; margin-inline: -16px; font-size: 13px; }
+.pl-list .lg-r.pl-row + .lg-r.pl-row::before { left: 16px; right: 16px; }
+.pl-list .lg-r.pl-row .c { font-size: 12px; }
+.pl-list .lg-h.pl-row { padding-inline: 0; margin-inline: 0; }
 .page.pl-plan { min-height: 100%; } .pl-plan .pl-split { align-self: stretch; }

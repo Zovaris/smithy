@@ -14,6 +14,7 @@ import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/table.css";
+import "../components/table.css";
 import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
 import "@zovaris/sephiro/css/segmented-control.css";
 import { getJSON, postJSON } from "../lib/client";

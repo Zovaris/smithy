@@ -47,9 +47,23 @@ describe("flat design", () => {
     expect(rule(".composer textarea")).toContain("padding: 8px;");
     expect(readFileSync(new URL("./lib/args.css", import.meta.url), "utf8")).toContain("padding: 8px;");
   });
-  it("gives the chat and every page one content width past 720px", () => {
+  it("gives the chat one content width and the pages a wider one past 720px", () => {
     expect(px(rule(":root"), "--w-content")).toBe(1280);
-    for (const sel of [".conv", ".composer", ".hello", ".page", ".empty"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("max-width: var(--w-content)")]);
+    expect(px(rule(":root"), "--page-max")).toBe(1200);
+    for (const sel of [".conv", ".composer", ".hello", ".empty"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("max-width: var(--w-content)")]);
+    expect(rule(".page")).toContain("max-width: calc(var(--page-max) + 48px)");
+  });
+  it("gives every page one head: an 18px title, no hairline, its tabs in the page under it", () => {
+    expect(rule(".head h1")).toContain("font: 600 18px/24px");
+    expect(rule(".head")).not.toContain("border-bottom");
+    const ph = readFileSync(new URL("./components/pagehead.css", import.meta.url), "utf8");
+    expect(ph).toMatch(/\.page > \.ph-tabs \{[^}]*height: var\(--control-h\)/);
+    const ses = readFileSync(new URL("./screens/sessions.css", import.meta.url), "utf8");
+    expect(ses).toMatch(/\.sess-row \{[^}]*height: 52px/);
+    const set = readFileSync(new URL("./screens/settings.css", import.meta.url), "utf8");
+    expect(set).not.toMatch(/\.set-page \{[^}]*max-width/);
+    expect(set).not.toContain('data-sec="servers"] { max-width');
+    expect(set).toMatch(/\.set-nav h5 \{[^}]*height: 28px;[^}]*font-weight: 500/);
   });
   it("keeps chat text at a readable line length inside the wide column", () => {
     expect(app).toMatch(/\.md > :not\(pre\) \{ max-width: 7\dch; \}/);

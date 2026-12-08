@@ -45,7 +45,7 @@ export default function Automations() {
       <PageHead title="Automations" sub="Prompts and workflows that run now or on their own."
         tabs={{ label: "Automations", value: tab, onChange: (t) => navigate(tabPath(t as Tab)), items: [{ value: "workflows", label: "Workflows" }, { value: "cron", label: "Cron" }] }}>
         <Scope all={all} onChange={setAll} />
-        <Button variant="primary" onClick={() => open()}>New automation</Button>
+        <Button variant="primary" size="sm" onClick={() => open()}>New automation</Button>
       </PageHead>
       <div class="tab-panel" role="tabpanel" aria-label={tab === "workflows" ? "Workflows" : "Cron"}>
         <Suspense fallback={null}>

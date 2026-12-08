@@ -18,6 +18,7 @@ import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/select.css";
 import "@zovaris/sephiro/css/table.css";
+import "../components/table.css";
 import { createPortal, lazy, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { SlideNav } from "../components/slidenav";
@@ -145,7 +146,6 @@ export default function Setup() {
   }, [sid]);
   // On a wide window the app sidebar becomes Settings' own (main.tsx leaves #set-side empty for it).
   const [side, setSide] = useState<HTMLElement | null>(null);
-  const [sheet, setSheet] = useState(false);
   useLayoutEffect(() => setSide(document.getElementById("set-side")), []);
   // Esc goes back to where Settings was opened from, unless a field, menu or dialog has it.
   useEffect(() => {
@@ -232,9 +232,9 @@ export default function Setup() {
     body = (
       <div>
         <div class="scrollx harness-table">
-          <Table density="comfortable" rowKey="harness" rows={s.harnesses}
+          <Table density="compact" rowKey="harness" rows={s.harnesses}
             columns={[
-              { key: "harness", label: "Harness", width: "24%", render: (h) => <span class="hn">{h.harness}<Badge variant={!h.present ? "neutral" : h.missing.length ? "warning" : "success"}>{!h.present ? "not installed" : h.missing.length ? "needs skills" : "ready"}</Badge></span> },
+              { key: "harness", label: "Harness", width: "24%", render: (h) => <span class="hn">{h.harness}<St s={!h.present ? "idle" : h.missing.length ? "needs_you" : "ready"} word={!h.present ? "not installed" : h.missing.length ? "needs skills" : "ready"} /></span> },
               { key: "smithy", label: "smithy skills", width: "14%", align: "end", render: (h) => (h.present ? <span class="num" title={h.missing.length ? "missing: " + h.missing.join(", ") : ""}>{h.smithy.length}/{h.smithy.length + h.missing.length}</span> : <span class="t3">–</span>) },
               { key: "other", label: "Other skills", width: "14%", align: "end", render: (h) => (h.present ? <span class="num">{h.other.length}</span> : <span class="t3">–</span>) },
               { key: "mcp", label: "MCP servers", render: (h) => (h.present ? (h.mcp_error ? <span class="mcp-err" title={h.mcp_error}><span aria-hidden="true">⚠</span>{h.mcp_error}</span> : <span class="t2">{h.mcp.join(", ") || "none"}</span>) : "") },
@@ -306,15 +306,6 @@ export default function Setup() {
       <div class="set-jump">
         <Select size="sm" ariaLabel="Settings section" value={sec} options={nav.map((x) => ({ value: x.id, label: x.label }))} onValueChange={pick} />
       </div>
-      <Button size="sm" variant="secondary" className="set-open" aria-haspopup="dialog" aria-expanded={sheet} onClick={() => setSheet(true)}><I n="menu" sm />{label}</Button>
-      {sheet && createPortal(
-        <>
-          <div class="scrim set-scrim" onClick={() => setSheet(false)} />
-          <div class="set-side set-sheet" role="dialog" aria-modal="true" aria-label="Settings sections" ref={(el) => void (el && !el.contains(document.activeElement) && el.querySelector<HTMLElement>("[aria-current=page], a")?.focus())}
-            onKeyDown={(x) => x.key === "Escape" && (x.preventDefault(), setSheet(false))} onClick={(x) => (x.target as HTMLElement).closest("a") && setSheet(false)}>
-            {sideBody}
-          </div>
-        </>, document.body)}
       {filter("set-filter")}
       <div class="set-body">
         {q.trim() ? (found.length ? <ConfigRows id="filter" rows={found} ctx={ctx} /> : <p class="hint">No setting matches “{q.trim()}”.</p>) : body}

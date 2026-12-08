@@ -2,13 +2,12 @@ import { PageHead } from "../components/pagehead";
 import { Loading } from "../components/loading";
 import { Button } from "@zovaris/sephiro/button";
 import { Input } from "@zovaris/sephiro/input";
-import { SectionHeader } from "@zovaris/sephiro/section-header";
 import { Select } from "@zovaris/sephiro/select";
 import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/input.css";
-import "@zovaris/sephiro/css/section-header.css";
 import "@zovaris/sephiro/css/select.css";
 import { useEffect, useState } from "preact/hooks";
+import "../components/ledger.css";
 import "./sessions.css";
 import type { SessionList } from "../lib/api.gen";
 import { getJSON } from "../lib/client";
@@ -17,8 +16,7 @@ import { loadProjects, type ProjectList } from "../lib/projects";
 import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
 import { go, href } from "../lib/router";
 import { firstPage, nextPage, ageShort, PAGE_SIZE, runWord, pageURL, prevPage, type Filter } from "../lib/sesslist";
-import { agentName, place, sessions, STATUS_WORD, type Sess } from "../lib/store";
-import { St } from "../components/ui";
+import { agentName, place, sessions, STATUS_CLASS, STATUS_WORD, type Sess } from "../lib/store";
 import { Work } from "../components/work";
 
 const STATUSES = [{ value: "", label: "Any status" }, ...Object.entries(STATUS_WORD).map(([value, label]) => ({ value, label })), { value: "archived", label: "archived" }];
@@ -60,17 +58,16 @@ export default function Sessions() {
         <Select ariaLabel="Agent" value={f.agent} onValueChange={(agent) => set({ agent })} options={[{ value: "", label: "Any agent" }, ...agents.map((a) => ({ value: a, label: agentName(a) }))]} />
         <Select ariaLabel="Project" value={f.project} onValueChange={(project) => (setScopeAll(!project), set({ project }))} options={[{ value: "", label: "All projects" }, ...[...new Set([current(), ...(pl?.known ?? pl?.projects ?? []).map((x) => x.dir)])].filter(Boolean).map((d) => ({ value: d, label: projectName(d) }))]} />
       </div>
-      <div class="card sess-list" aria-busy={!res} >
+      <div class="sess-list" aria-busy={!res}>
         {!res && !err && <Loading page={false} label="Reading the sessions" />}
         {err && <p class="hint">Could not read the sessions: {err}</p>}
         {res && !rows.length && <p class="hint">{live.length ? "No session matches these filters." : <>No sessions yet. <a href="#/new">Start one</a>.</>}</p>}
         {rows.map((s) => (
-          <a class="row1 sess-row" href={href({ name: "session", id: s.id })}>
-            <St s={s.status} />
+          <a class={"sess-row " + (STATUS_CLASS[s.status] ?? "")} href={href({ name: "session", id: s.id })}>
+            <span class={"mk " + (STATUS_CLASS[s.status] ?? "idle")} />
             <span class="title">{s.title}</span>
-            <span class="sp" />
-            <span class="meta t3 small">{place(s)} · {agentName(s.agent)}{s.model ? " · " + s.model : ""}</span>
-            <span class="age t3 small">{ageShort(s.updated)}</span>
+            <span class="meta"><span class="w">{STATUS_WORD[s.status] ?? s.status}</span> · {place(s)} · {agentName(s.agent)}{s.model ? " · " + s.model : ""}</span>
+            <span class="age">{ageShort(s.updated)}</span>
           </a>
         ))}
       </div>
@@ -84,12 +81,10 @@ export default function Sessions() {
       )}
       {res && !!l.auto.sessions.length && (
         <div>
-          <SectionHeader as="h3" title="Background runs" />
-          <div class="card">
-            {l.auto.sessions.map((s) => (
-              <a class="row1" href={href({ name: "session", id: s.id })}><span class="title">{l.store.sessions[s.id]?.title || s.id}</span><span class="sp" /><span class="t3 small">{runWord(s.state)}</span><span class="age t3 small">{s.at}</span></a>
-            ))}
-          </div>
+          <h3 class="lg-h">Background runs <span class="n">{l.auto.sessions.length}</span></h3>
+          {l.auto.sessions.map((s) => (
+            <a class="lg-r" href={href({ name: "session", id: s.id })}><span class="t">{l.store.sessions[s.id]?.title || s.id}</span><span class="c">{runWord(s.state)}</span><span class="c lg-mono">{s.at}</span></a>
+          ))}
         </div>
       )}
       {res && <Work />}

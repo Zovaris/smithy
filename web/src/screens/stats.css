@@ -8,25 +8,19 @@
 .fg-detail div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
 .fg-detail dt { color: var(--t-text-2); }
 .fg-detail dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-/* Stats is one sheet of ledgers: the counts in a hairline row flush with the head, the launches as
-   a dot chart, then flat sections (a label over a hairline, then rows). Tables lose their frame:
-   a 12px header over a hairline, 32px rows split by hairlines. */
+/* Stats is one sheet of ledgers: the counts in a hairline row under the tabs, the launches as
+   a dot chart, then flat sections (a label over a hairline, then rows). Tables are the shared
+   dense ones (components/table.css). */
 .page.fg { gap: 8px; }
 .fg .lg-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
-@media (min-width: 720px) { .fg .lg-kpis { margin: -20px -24px 0; } .fg .lg-kpi:first-child { padding-left: 24px; } }
 .fg-chart { margin-top: 12px; }
 .fg-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .fg-parts.lg-cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 40px; }
 .fg-part { min-width: 0; }
 .fg-part > .lg-h { margin-bottom: 0; }
 .fg-st { display: inline-flex; align-items: center; gap: 6px; }
-.fg .sph-table { border: 0; border-radius: 0; background: none; }
-.fg .sph-table th { height: var(--control-h); padding-block: 0; background: none; font-size: 12px; font-weight: 500; color: var(--t-text-2); border-bottom: 1px solid var(--t-line); }
 .fg .sph-table th::first-letter { text-transform: uppercase; }
-.fg .sph-table td { height: var(--control-h); padding-block: 0; border-bottom: 1px solid var(--t-line); }
-.fg .sph-table :is(th, td):first-child { padding-left: 0; }
 .fg .sph-table td, .fg .sph-table th { white-space: nowrap; }
 .fg .sph-table td:nth-child(2) { white-space: normal; min-width: 16ch; }
-.fg .sph-table-wrap { border: 0; border-radius: 0; background: none; }
 .fg .sph-table { font-size: 13px; }
 .fg .sph-table td:first-child { font: 12px var(--sph-font-mono); }

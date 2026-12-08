@@ -15,7 +15,7 @@ body {
 }
 /* One content width: chat, new session and every page, the Board included, share --w-content;
    chat prose and your messages stay at a readable 76ch inside it (code and tools use the full width). */
-:root { --w-content: 1280px; --side-w: 248px; --rail-w: 348px; --head-h: 44px; --bar-h: 26px; --sheet-gap: 6px; --sheet-r: var(--radius-lg); --t-hover: color-mix(in srgb, var(--t-text) 6%, transparent); --t-sel: color-mix(in srgb, var(--t-text) 10%, transparent); --control-h: 32px; --sph-control-height-sm: var(--control-h); --sph-control-height-md: var(--control-h); --sph-control-height-lg: var(--control-h); --button-weight: 400; }
+:root { --w-content: 1280px; --page-max: 1200px; --side-w: 248px; --rail-w: 348px; --head-h: 44px; --bar-h: 26px; --sheet-gap: 6px; --sheet-r: var(--radius-lg); --t-hover: color-mix(in srgb, var(--t-text) 6%, transparent); --t-sel: color-mix(in srgb, var(--t-text) 10%, transparent); --control-h: 32px; --sph-control-height-sm: var(--control-h); --sph-control-height-md: var(--control-h); --sph-control-height-lg: var(--control-h); --button-weight: 400; }
 h1, h2, h3, h4, p, pre, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -59,12 +59,14 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .side, .rail, .statusbar { display: none; }
 /* The sheet head: the one name of the view (a page puts its tabs and controls in .head-slot,
    components/pagehead.tsx), then the view's actions. 44px; a control in it stays 32px. */
-.head { display: flex; align-items: center; gap: 8px; flex: none; height: calc(var(--head-h) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0 4px; border-bottom: 1px solid var(--t-line); container: bar / inline-size; }
-.head h1 { font-size: 14px; font-weight: 500; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head { display: flex; align-items: center; gap: 8px; flex: none; height: calc(var(--head-h) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0 4px; container: bar / inline-size; }
+.head h1 { font: 600 18px/24px var(--sph-font-sans); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .head h1 .h1-up { color: var(--t-text-2); text-decoration: underline; text-decoration-color: var(--t-line-strong); text-underline-offset: 3px; }
 .head h1 .h1-up:hover { color: var(--t-text); }
 .head-slot { flex: 1 1 0; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 8px; }
 .head .st { flex: none; }
+/* A session's head names it in 14px over a hairline; a page's is borderless, its title 18px. */
+.head:has(.st) { border-bottom: 1px solid var(--t-line); } .head:has(.st) h1 { font: 500 14px/20px var(--sph-font-sans); }
 /* Headers and toolbars are controls, not text: a click or drag on them never selects a label. */
 :is(.head, .statusbar, .tabbar, .pane-bar, .fx-bar, .fx-tabs, .msgbar, .svc-btn, .pill, [role="toolbar"]), button, [role="button"], [role="tab"] { -webkit-user-select: none; user-select: none; }
 :is(.head, .tabbar, .pane-bar, .fx-bar, [role="toolbar"]) :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; }
@@ -92,7 +94,8 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .plus { color: var(--t-ok-text); font: 500 12px var(--sph-font-mono); } .minus { color: var(--t-fail-text); font: 500 12px var(--sph-font-mono); }
 
 .main { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--t-bg); }
-.scroll { flex: 1; overflow: auto; overscroll-behavior: contain; }
+/* Both edges keep the scrollbar's room, so the page column centres on the sheet like the head. */
+.scroll { flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable both-edges; }
 .conv { max-width: var(--w-content); margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; }
 .you { align-self: flex-end; max-width: min(88%, 76ch); background: var(--t-raised); padding: 12px 16px; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--radius-lg); }
 .note-line { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
@@ -236,7 +239,7 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 .row1.miss code { color: var(--t-text-2); background: none; }
 
 /* overview pages */
-.page { max-width: var(--w-content); margin: 0 auto; padding: 20px 16px 48px; display: flex; flex-direction: column; gap: 24px; }
+.page { max-width: calc(var(--page-max) + 48px); margin: 0 auto; padding: 8px 16px 48px; display: flex; flex-direction: column; gap: 24px; }
 .hello > header h2, .page > header h2 { font-size: 16px; font-weight: 600; }
 .page > header p { color: var(--t-text-2); margin-top: 4px; }
 .kv { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--t-line); font-size: 13px; min-width: 0; }
@@ -274,6 +277,8 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
   .collapsed > .main { margin-left: var(--sheet-gap); }
   .head { padding-left: 24px; }
   .collapsed .head { padding-left: 8px; }
+  /* A page's head lines up with the one page column (--page-max), so title and content share an edge. */
+  .head:not(:has(.st)) { padding-inline: max(24px, calc((100% - var(--page-max)) / 2)); }
   .statusbar { display: flex; align-items: center; gap: 16px; grid-row: 2; grid-column: 1 / -1; padding: 0 14px; font-size: 12px; line-height: 1; color: var(--t-text-2); white-space: nowrap; }
   .conv { padding: 24px 32px 32px; }
   .page, .hello { padding-inline: 24px; }
