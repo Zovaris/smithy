@@ -23,11 +23,12 @@ jobs:
       - uses: ./.github/actions/go
         with:
           scope: go
-      - name: Compile everything the go job builds, tests included, without running them
+      - uses: ./.github/actions/webui
+      - name: Compile Go tests and binaries for the pull request cache
         run: |
-          go test -run '^$' ./... >/dev/null
-          go test -race -run '^$' ./... >/dev/null
-          go build -o /dev/null ./cmd/smithy
+          go test -run '^$' ./internal/web ./internal/daemon >/dev/null
+          go test -race -vet=off -covermode=atomic -coverprofile=cover.out -run '^$' ./... >/dev/null
+          go build -trimpath -o /dev/null ./cmd/smithy
           for t in windows/amd64 darwin/arm64; do
             GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -o /dev/null ./cmd/smithy
           done
@@ -56,11 +57,11 @@ jobs:
           if [ -n "$BASE" ]; then
             git fetch -q --depth=1 origin "$BASE"
             files="$(git diff --name-only --no-renames "$BASE" HEAD)"
-            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qv '^web/'; then
+            if [ -n "$files" ] && ! grep -qv '^web/' <<< "$files"; then
               web_only=true
               code=false
             else
-              printf '%s\n' "$files" | grep -qvE '(\.md$|^docs/|^apps/|^\.github/workflows/apps\.yml$)' || code=false
+              grep -qvE '(\.md$|^docs/|^apps/|^\.github/workflows/apps\.yml$)' <<< "$files" || code=false
             fi
           fi
           { echo "code=$code"; echo "web_only=$web_only"; } >> "$GITHUB_OUTPUT"
@@ -140,7 +141,8 @@ jobs:
         run: |
           git fetch -q --depth=1 origin "$BASE"
           web=false
-          git diff --name-only --no-renames "$BASE" HEAD | grep -qE '^(web/|internal/web/|internal/tui/chat/chat_popup\.go$|\.github/workflows/check\.yml$)' && web=true
+          files="$(git diff --name-only --no-renames "$BASE" HEAD)"
+          grep -qE '^(web/|internal/web/|internal/tui/chat/chat_popup\.go$|\.github/workflows/check\.yml$)' <<< "$files" && web=true
           echo "web=$web" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         if: steps.diff.outputs.web == 'true'
@@ -166,7 +168,7 @@ jobs:
       - uses: ./.github/actions/go
         if: steps.diff.outputs.web == 'true'
         with:
-          scope: web
+          scope: go
       - name: Control size check (every route and width, every control 32px)
         if: steps.diff.outputs.web == 'true'
         env:

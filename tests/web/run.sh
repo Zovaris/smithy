@@ -24,7 +24,7 @@ fi
 work="$(mktemp -d)"
 trap '"$work/bin/smithy" stop >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/home" "$work/repo"
-go build -o "$work/bin/smithy" "$root/cmd/smithy" || exit 1
+(cd "$root" && go build -trimpath -o "$work/bin/smithy" ./cmd/smithy) || exit 1
 # A stand-in claude so the demo daemon has one agent ready; --demo never runs it.
 printf '#!/bin/sh\necho "claude 2.0.0 (stand-in)"\n' >"$work/bin/claude" && chmod +x "$work/bin/claude"
 export SMITHY_HOME="$work/home" PATH="$work/bin:$PATH"
