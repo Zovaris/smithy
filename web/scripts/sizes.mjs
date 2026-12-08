@@ -163,20 +163,11 @@ try {
     await goto("#/s/" + encodeURIComponent(id), "textarea");
     await measure(page, `session@${w}`);
     if (w >= 1280) {
-      // The side panel is part of the sheet: its background is the conversation's, in both modes,
-      // with the desktop's glass (data-glass) on and off; only the sidebar sits on the bench.
+      // The side panel sits on the bench like the sidebar: no fill of its own.
       if (!(await page.locator(".app.with-rail").count())) await page.locator(".head .rail-toggle").click();
       await page.locator(".app.with-rail > .rail").waitFor({ timeout: 10000 });
-      for (const mode of ["light", "dark"]) for (const glass of [false, true]) {
-        const [rail, main] = await page.evaluate(([m, g]) => {
-          const r = document.documentElement;
-          r.dataset.mode = m;
-          if (g) r.dataset.glass = ""; else delete r.dataset.glass;
-          return [".app > .rail", ".app > .main"].map((q) => getComputedStyle(document.querySelector(q)).backgroundColor);
-        }, [mode, glass]);
-        if (rail !== main) failures.push(`side panel@${w} ${mode}${glass ? " glass" : ""}: background ${rail}, the sheet's is ${main}`);
-      }
-      await page.evaluate(() => { delete document.documentElement.dataset.mode; delete document.documentElement.dataset.glass; });
+      const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".app > .rail")).backgroundColor);
+      if (bg !== "rgba(0, 0, 0, 0)") failures.push(`side panel@${w}: background ${bg}, want none`);
     }
     if (w < 720) {
       // The phone composer row fits from 320 to 430 wide: nothing past the row's edges, no two

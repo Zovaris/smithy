@@ -5,7 +5,8 @@
 .rail .add { color: color-mix(in srgb, var(--t-ok) 50%, var(--t-text-3)); }
 .rail .del { color: color-mix(in srgb, var(--t-fail) 50%, var(--t-text-3)); }
 .rail .here { background: var(--t-raised); box-shadow: inset 3px 0 var(--t-ember); }
-.app > .rail:not(.sheet) { gap: 20px; }
+/* The context panel sits on the bench like the sidebar: no fill of its own, the glass shows through. */
+.app > .rail:not(.sheet) { background: none; gap: 20px; }
 /* Sections, not cards: content on the panel, a hairline between rows. */
 .rail .card { border: 0; background: none; border-radius: 0; }
 .rail .card.pad { padding: 0; }

@@ -18,10 +18,10 @@
 }
 :root[data-glass] body { background: transparent; }
 :root[data-glass] .tabbar { background: var(--t-bg); }
-/* The bench is the app's own background (app.css reads --t-bench): the sidebar, the status bar and
-   the 6px around the sheet are one sheet of glass, tinted once. The sheet (.main and the side
-   panel) keeps its solid --t-bg. */
-:root[data-glass] .app > :is(.side, .statusbar) {
+/* The bench is the app's own background (app.css reads --t-bench): the sidebar, the side panel,
+   the status bar and the 6px around the sheet are one sheet of glass, tinted once. The sheet
+   (.main) keeps its solid --t-bg. */
+:root[data-glass] .app > :is(.side, .rail, .statusbar):not(.sheet) {
   /* Text on glass is one step stronger, so the tint can stay thin: secondary text leans 70% toward
      the ink, state words 60%; nothing weaker than --t-text-2 is drawn on it. */
   --t-text-2: color-mix(in srgb, var(--g-t2) 30%, var(--t-text));
