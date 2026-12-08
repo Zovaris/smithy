@@ -119,6 +119,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `ui.home_art` | `random` | Home background in the desktop app: `random` (one of 20 public-domain paintings, picked per launch, never the last one twice), `0` to `19` for one painting, or `off`. A browser, and the app when it is `off`, draws a generated dot pattern instead (no image). Credits: `apps/shell/src-tauri/resources/art/CREDITS`. |
 | `ui.transparency_level` | `75` | How solid the translucent window's tint over the desktop is (Settings > Appearance > Transparency), `40` to `95` percent; lower lets more of the desktop through. Under 75 text on the sidebar can fall below 4.5:1 over a white or black desktop. |
 | `ui.home_art_vis` | `60` | How strongly the Home background shows (the painting or the dot pattern), `0` to `100`. |
+| `ui.voice` | (empty) | The voice read aloud uses in the web and desktop app: a voice name the browser lists, or empty for the system's default. Settings > Appearance > Read-aloud voice lists the voices. |
 | `ui.reduce_motion` | `false` | `true` draws every `smithy` and `smithy stats` frame still: no sparks, shimmer or sliding bars (like `SMITHY_REDUCE_MOTION`). |
 | `git.branch` | `{type}/{key}-{slug}` | Branch names (`smithy names`); e.g. `agent/{key}-{slug}`. |
 | `git.worktree` | `{parent}/worktrees/{repo}-{branch}` | Where worktrees go. |
