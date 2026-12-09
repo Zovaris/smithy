@@ -21,8 +21,8 @@ func TestRaiseFileLimit(t *testing.T) {
 	got := RaiseFileLimit()
 	var after syscall.Rlimit
 	syscall.Getrlimit(syscall.RLIMIT_NOFILE, &after)
-	want := min(uint64(fileLimitTarget), uint64(before.Max))
-	if uint64(after.Cur) < want || uint64(got) != uint64(after.Cur) {
+	want := min(uint64(fileLimitTarget), before.Max)
+	if after.Cur < want || got != after.Cur {
 		t.Errorf("soft limit %d (reported %d), want at least %d", after.Cur, got, want)
 	}
 }

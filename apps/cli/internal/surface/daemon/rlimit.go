@@ -15,10 +15,10 @@ func RaiseFileLimit() uint64 {
 	if err := syscall.Getrlimit(syscall.RLIMIT_NOFILE, &l); err != nil {
 		return 0
 	}
-	if want := min(uint64(fileLimitTarget), uint64(l.Max)); uint64(l.Cur) < want {
+	if want := min(uint64(fileLimitTarget), l.Max); l.Cur < want {
 		l.Cur = want
 		_ = syscall.Setrlimit(syscall.RLIMIT_NOFILE, &l)
 		_ = syscall.Getrlimit(syscall.RLIMIT_NOFILE, &l)
 	}
-	return uint64(l.Cur)
+	return l.Cur
 }
