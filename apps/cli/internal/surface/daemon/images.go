@@ -3,6 +3,10 @@ package daemon
 import (
 	"encoding/json"
 	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -53,6 +57,10 @@ func (sv *Server) saveSessionImage(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, map[string]string{"error": text.Clean(err.Error())})
 		return
 	}
+	if dirBytes(dir)+int64(len(req.Data)) > sessionImagesMax {
+		writeJSON(w, 413, map[string]string{"error": "this session's images are over 256 MiB; start a new session"})
+		return
+	}
 	p := filepath.Join(dir, fmt.Sprintf("image-%d%s", time.Now().UnixNano(), ext))
 	if err := writeNew(p, req.Data); err != nil {
 		writeJSON(w, 500, map[string]string{"error": text.Clean(err.Error())})
@@ -71,6 +79,37 @@ func writeNew(p string, b []byte) error {
 		err = cerr
 	}
 	return err
+}
+
+// broad reports whether a session's working folder is too wide to serve images from: the root,
+// the home folder or a folder holding it, where every photo the user has would be in reach.
+func broad(dir string) bool {
+	if dir == "" {
+		return true
+	}
+	d, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return true
+	}
+	home, _ := os.UserHomeDir()
+	if h, err := filepath.EvalSymlinks(home); err == nil {
+		home = h
+	}
+	return filepath.Dir(d) == d || home != "" && underAny(home, d)
+}
+
+// sessionImagesMax caps what one session's uploaded images may take on disk.
+const sessionImagesMax = 256 << 20
+
+func dirBytes(dir string) int64 {
+	var n int64
+	ents, _ := os.ReadDir(dir)
+	for _, e := range ents {
+		if fi, err := e.Info(); err == nil && fi.Mode().IsRegular() {
+			n += fi.Size()
+		}
+	}
+	return n
 }
 
 // underAny reports whether p, with every link resolved, lies under one of roots (links resolved too).
@@ -104,6 +143,9 @@ func (sv *Server) sessionImage(w http.ResponseWriter, r *http.Request) {
 		sessionErr(w, errNoSession)
 		return
 	}
+	if broad(work) {
+		work = ""
+	}
 	p := r.URL.Query().Get("path")
 	refuse := func() { writeJSON(w, 404, map[string]string{"error": "no such image in this session"}) }
 	if !filepath.IsAbs(p) || filepath.Clean(p) != p {
@@ -131,6 +173,14 @@ func (sv *Server) sessionImage(w http.ResponseWriter, r *http.Request) {
 	n, _ := f.Read(head)
 	ct := http.DetectContentType(head[:n])
 	if imageExt[ct] == "" {
+		refuse()
+		return
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		refuse()
+		return
+	}
+	if _, _, err := image.DecodeConfig(f); err != nil && ct != "image/webp" {
 		refuse()
 		return
 	}

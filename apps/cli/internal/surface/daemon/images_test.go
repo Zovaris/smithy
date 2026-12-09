@@ -69,6 +69,19 @@ func TestSessionImageUploadLandsInTheSessionFolder(t *testing.T) {
 	}
 }
 
+func TestBroadWorkingFoldersServeNoImages(t *testing.T) {
+	t.Parallel()
+	home, _ := os.UserHomeDir()
+	for _, d := range []string{"/", home, filepath.Dir(home), ""} {
+		if !broad(d) {
+			t.Errorf("%q is too wide to serve images from", d)
+		}
+	}
+	if broad(t.TempDir()) {
+		t.Error("a project folder serves its images")
+	}
+}
+
 func TestSessionImageUploadFromAPairedDevice(t *testing.T) {
 	sv, _, id, _ := imageSession(t)
 	sv.Pair = &Pairing{File: filepath.Join(t.TempDir(), "devices.json")}
