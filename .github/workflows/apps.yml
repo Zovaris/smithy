@@ -135,6 +135,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       GIT_TAG: ${{ github.event.workflow_run.head_branch || github.ref_name }}
       RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -149,6 +151,14 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      - name: Checksums
+        # install.sh --desktop checks the installer against these and against its attestation.
+        run: |
+          cd out
+          for f in smithy-desktop-*; do case $f in *.sig) ;; *) sha256sum "$f" ;; esac; done > desktop-checksums.txt
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: out/desktop-checksums.txt
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}
