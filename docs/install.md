@@ -56,7 +56,7 @@ and opens that server. Clicking such a link later asks first, then adds the serv
 runs (closing the window keeps it in the tray) it shows a native notification for each new inbox
 notice. It updates itself from the tray (Check for updates).
 
-Easiest: answer yes when `install.sh` asks (or pass `--desktop`). It downloads the installer for
+Easiest: pick 3 when `install.sh` asks what to install (or pass `--desktop`; `--no-cli` installs the app alone). It downloads the installer for
 your platform, checks it against the release's `desktop-checksums.txt` and its build attestation,
 and installs it: `smithy.app` in `/Applications` (`~/Applications` if that is not writable) on
 macOS, `~/.local/bin/smithy-desktop` (an AppImage) on Linux x64, the setup on Windows. There is no

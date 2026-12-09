@@ -75,7 +75,7 @@ Then, in your agent:
 [![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?logo=linux&logoColor=black)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-linux-x86_64.AppImage)
 [![Linux deb](https://img.shields.io/badge/Linux-.deb-A81D33?logo=debian)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-linux-x86_64.deb)
 
-The installer asks whether to add it (`--desktop` or `--no-desktop` to skip the question), or
+The installer asks what to install (CLI, skills, desktop app; `--desktop`, `--no-desktop`), or
 `brew install --cask sthbryan/tap/smithy-desktop`. It opens on this machine's daemon, or connects
 to a saved server, and updates itself. The app is not notarized: the installer and the cask clear
 the macOS quarantine flag; a manual `.dmg` download needs the first-run step in
