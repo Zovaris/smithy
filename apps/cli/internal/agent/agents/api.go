@@ -228,7 +228,7 @@ func runAPI(o Options, cli string) int {
 	defer set.Close()
 	loopTools := withCodeMode(withMemory(set, o.Cwd, o.ReadOnly), config.Get("agent.code_mode", "false") == "true")
 	res, err := apiloop.Run(ctx, p, apiloop.Request{Model: model, System: MemoryBlock(o.Cwd, string(prompt)), Messages: []apiloop.Message{apiloop.UserText(strings.TrimSpace(string(prompt)))}},
-		loopTools, apiSink{out: out, item: item, log: o.Log}, apiloop.Options{Provider: name})
+		loopTools, apiSink{out: out, item: item, log: o.Log}, apiloop.Options{Provider: name, NoForget: o.ReadOnly})
 	fmt.Fprintln(out)
 	rc := 0
 	switch {
