@@ -297,32 +297,13 @@ func (m chatView) sideRows() (rows, urls []string) {
 	two := func(l, r string) string { return spread(l, r, iw) }
 	turns := m.pulse()
 	if m.current != "" {
-		var related []chatSession
-		for _, session := range m.sessions {
-			if session.id == s.parent || session.parent == m.current {
-				related = append(related, session)
-			}
-		}
-		if len(related) > 0 {
+		if tr, tu := m.agentTreeRows(iw); len(tr) > 0 {
 			rows = append(rows, head("sessions"))
 			urls = append(urls, "")
-			for _, session := range related {
-				id := session.id
-				title := session.title
-				if title == "" {
-					title = id
-				}
-				glyph, accent := m.sessionGlyph(session.state)
-				lead := "└ "
-				if id == s.parent {
-					lead = "↑ "
-				}
-				harness := harnessName(session.agent)
-				left := dim.Render(lead) + t.Fg(accent).Render(glyph) + " " + txt.Render(kit.Short(kit.Clean(title), max(iw-6-ansi.StringWidth(harness), 4)))
-				rows = append(rows, two(left, dim.Render(harness)))
-				urls = append(urls, "session:"+id)
-			}
+			rows = append(rows, tr...)
+			urls = append(urls, tu...)
 			rows = append(rows, "")
+			urls = append(urls, "")
 		}
 	}
 	rows = append(rows, head("pulse"))

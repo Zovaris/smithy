@@ -81,7 +81,7 @@ type chatSession struct {
 	effort                   string
 	goal, goalState          string
 	dir                      string // the folder it started in; "" for batch events
-	parent                   string
+	parent, role             string
 	archived                 bool
 	prs                      []string
 	links                    *api.SessionLinks
@@ -599,6 +599,15 @@ func (m chatView) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		if r := msg.Y - head - 1; r >= 0 && r < len(urls) && urls[r] != "" {
 			if id, ok := strings.CutPrefix(urls[r], "session:"); ok {
 				m.open(id)
+				return m, nil
+			}
+			if k, ok := strings.CutPrefix(urls[r], "group:"); ok {
+				shut := map[string]bool{}
+				for g, v := range m.sideShut {
+					shut[g] = v
+				}
+				shut[k] = !shut[k]
+				m.sideShut = shut
 				return m, nil
 			}
 			if u, ok := strings.CutPrefix(urls[r], "open:"); ok {

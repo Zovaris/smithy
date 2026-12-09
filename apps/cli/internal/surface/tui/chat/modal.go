@@ -292,7 +292,7 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 		if !m.here(s) {
 			where = filepath.Base(s.dir)
 		}
-		for _, x := range []string{where, s.agent, s.model, s.id} {
+		for _, x := range []string{where, s.role, s.agent, s.model, s.id} {
 			if x != "" {
 				parts = append(parts, x)
 			}
@@ -317,7 +317,7 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 			title = t.G.Prompt + " " + title
 		}
 		if d := depthIn(parent, s.id); d > 0 {
-			title = strings.Repeat("  ", d-1) + "└ " + title
+			title = strings.Repeat("  ", min(d, 8)-1) + "└ " + title
 		}
 		items = append(items, boxItem{glyph: g, color: c, label: title, hint: strings.Join(parts, " "+t.G.Dot+" "), key: when})
 	}

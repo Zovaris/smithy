@@ -454,6 +454,9 @@ func (m *chatView) meta(id string, s api.Session) {
 		if s.Parent != "" {
 			m.sessions[i].parent = s.Parent
 		}
+		if s.Role != "" {
+			m.sessions[i].role = s.Role
+		}
 		m.sessions[i].goal, m.sessions[i].goalState = s.Goal, s.GoalState
 		if !s.Created.IsZero() {
 			m.sessions[i].since = s.Created
@@ -697,10 +700,10 @@ func (m chatView) parents() map[string]string {
 	return m.stats().parent
 }
 
-// depthIn is how many listed ancestors id has in parent, at most 8.
+// depthIn is how many listed ancestors id has in parent, at most 64 (a guard against a cycle).
 func depthIn(parent map[string]string, id string) int {
 	n := 0
-	for p := parent[id]; p != "" && n < 8; p = parent[p] {
+	for p := parent[id]; p != "" && n < 64; p = parent[p] {
 		if _, ok := parent[p]; !ok {
 			break
 		}
