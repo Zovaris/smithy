@@ -19,8 +19,8 @@ smithy is all-in-one:
   that step. `--harness` and `--skills` are accepted and ignored with a one-line note;
   `~/.smithy/kind` is no longer written or read.
 - `smithy update` runs the same `install.sh --update`: the harness binary plus the skills.
-- The skills build stays only as `go build ./cmd/smithy` without tags, for development; its
-  dependency rule (standard library only, except `internal/tui`) still holds for untagged code.
+- The skills build stays only as `go build ./apps/cli/cmd/smithy` without tags, for development; its
+  dependency rule (standard library only, except `apps/cli/internal/surface/tui`) still holds for untagged code.
 - Release assets: superseded by [0015](0015-one-release-asset-per-platform.md), one `smithy-<os>-<arch>` per platform.
 
 ## Consequences

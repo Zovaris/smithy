@@ -19,8 +19,8 @@ The harness build (`-tags harness`) may also depend on the official Go SDKs, lat
   for OpenAI-compatible endpoints (most of them, DeepSeek included, have no Responses API);
 - `google.golang.org/genai` (Gemini API).
 
-Only `internal/apiloop/provider` imports them, and every file there carries `//go:build harness`.
-The loop itself (`internal/apiloop`: messages, tool calls, permissions, retries on 429/5xx with
+Only `apps/cli/internal/agent/apiloop/provider` imports them, and every file there carries `//go:build harness`.
+The loop itself (`apps/cli/internal/agent/apiloop`: messages, tool calls, permissions, retries on 429/5xx with
 backoff, pricing) is standard library and untagged, so it is tested in both builds; the skills
 build's `smithy agent --backend api` says it needs the harness build (exit 2). SDK retries are
 off so one retry policy applies to every provider. Keys come from `smithy auth` (the auth file

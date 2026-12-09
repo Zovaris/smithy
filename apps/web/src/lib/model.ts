@@ -1,5 +1,5 @@
 // The daemon's event stream folded into what the screens show, the same way `smithy chat` does
-// (internal/tui/chat_ui.go): a transcript, the sessions seen and the decisions waiting on you.
+// (apps/cli/internal/surface/tui/chat_ui.go): a transcript, the sessions seen and the decisions waiting on you.
 
 export type Ev = { seq: number; time: string; kind: string; session?: string; data: unknown };
 export type Decision = { id: string; question: string; options?: string[]; asked?: string };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import tui from "../../../../../internal/tui/chat/importpick.go?raw";
+import tui from "../../../../cli/internal/surface/tui/chat/importpick.go?raw";
 import type { ImportableSession } from "../../lib/api.gen";
 import { groups, HARNESSES, targets } from "./importlist";
 

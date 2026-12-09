@@ -144,7 +144,7 @@ their own.
 ## System prompt
 
 Every chat agent the daemon runs gets a short system prompt about smithy: its tools, its commands
-and whether code mode is on. The default ships inside the binary (`internal/daemon/prompt.md`).
+and whether code mode is on. The default ships inside the binary (`apps/cli/internal/surface/daemon/prompt.md`).
 Write your own text to `~/.smithy/prompt.md` (`$SMITHY_HOME/prompt.md`) and it replaces that
 default from the next turn on; the code-mode line is still added after it. A blank file or no
 file keeps the default. The System prompt row in the web settings shows

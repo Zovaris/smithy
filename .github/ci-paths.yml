@@ -11,8 +11,8 @@ docs: &docs
   - '.github/workflows/apps.yml'
 
 go: &go
-  - 'cmd/**'
-  - 'internal/**'
+  - 'apps/cli/cmd/**'
+  - 'apps/cli/internal/**'
   - 'go.mod'
   - 'go.sum'
   - '.golangci.yml'
@@ -25,8 +25,8 @@ go: &go
 
 web: &web
   - 'apps/web/**'
-  - 'internal/web/**'
-  - 'internal/tui/chat/chat_popup.go'
+  - 'apps/cli/internal/surface/web/**'
+  - 'apps/cli/internal/surface/tui/chat/chat_popup.go'
 
 skills: &skills
   - 'skills/**'

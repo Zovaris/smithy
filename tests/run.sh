@@ -8,7 +8,7 @@ home="$(mktemp -d)"; export SMITHY_HOME="$home" WARDEN_HOME="$home/warden"; trap
 # One build of the smithy binary for every test (the launcher would build or download it per call).
 if [ -z "${SMITHY_BIN:-}" ]; then
   out="$(mktemp -d)"; trap 'rm -rf "$out" "$home"' EXIT
-  go build -trimpath -o "$out/smithy" ./cmd/smithy || exit 1
+  go build -trimpath -o "$out/smithy" ./apps/cli/cmd/smithy || exit 1
   export SMITHY_BIN="$out/smithy"
 fi
 # The first run's output is kept: a failure that passes when run again still shows what failed.

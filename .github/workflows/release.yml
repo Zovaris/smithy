@@ -20,7 +20,7 @@ jobs:
           scope: go
       - uses: ./.github/actions/webui
       - name: The binary embeds the real web UI, not the placeholder
-        run: go test -run 'TestReleaseEmbedsBuild' ./internal/web/
+        run: go test -run 'TestReleaseEmbedsBuild' ./apps/cli/internal/surface/web/
         env:
           SMITHY_REQUIRE_WEB_BUILD: "1"
       - name: Tag matches VERSION

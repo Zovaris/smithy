@@ -1,5 +1,5 @@
 // Writes name.br (brotli, max quality) next to each compressible file of the build, so the daemon
-// serves the bytes as they are; it compresses the gzip variant itself (internal/web).
+// serves the bytes as they are; it compresses the gzip variant itself (apps/cli/internal/surface/web).
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,5 +25,5 @@ export function compress(dir) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  compress(fileURLToPath(new URL("../../../internal/web/dist/app/", import.meta.url)));
+  compress(fileURLToPath(new URL("../../cli/internal/surface/web/dist/app/", import.meta.url)));
 }

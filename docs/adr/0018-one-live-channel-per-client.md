@@ -20,7 +20,7 @@ Go or npm dependencies and no protobuf.
 
 - **Handshake and frames.** The daemon upgrades the request itself: `http.Hijacker` plus
   `Sec-WebSocket-Accept` as in RFC 6455 §4.2.2. The frame code (text, ping/pong, close, masking,
-  continuation) moves out of `internal/connect/ws.go` into one shared internal package, so the
+  continuation) moves out of `apps/cli/internal/surface/connect/ws.go` into one shared internal package, so the
   client and the server use the same reader and writer. A message may be at most 1 MiB, and
   anything larger closes the connection with code 1009. The server pings every 30 s and drops a
   client after 2 missed pongs.
