@@ -237,11 +237,7 @@ func (m chatView) btwItem(b *btwState, w, most int, picked bool) []string {
 	case b.err != "":
 		out = append(out, t.Fg(t.Err).Render(ansi.Truncate(t.G.Fail+" "+kit.Clean(b.err), w, "…")))
 	case b.a == nil:
-		frame := m.frame
-		if m.still {
-			frame = 0
-		}
-		out = append(out, t.Fg(t.Muted).Render(ansi.Truncate(t.Spinner(frame)+" thinking… the turn goes on meanwhile", w, "…")))
+		out = append(out, t.Fg(t.Muted).Render(ansi.Truncate(m.spinner()+" thinking… the turn goes on meanwhile", w, "…")))
 	default:
 		lines := wrap(kit.Clean(b.a.Answer))
 		if most > 0 && len(lines) > most {

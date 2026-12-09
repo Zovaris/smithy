@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -53,5 +54,32 @@ func TestExitIsQuitAlias(t *testing.T) {
 	_, cmd := m.command("/exit")
 	if cmd == nil {
 		t.Fatal("/exit did not quit")
+	}
+}
+
+func TestSpinnerIsAnEmberPulseNotASlash(t *testing.T) {
+	t.Parallel()
+	for _, uni := range []bool{true, false} {
+		th := kit.NewTheme(true, colorprofile.Ascii, uni)
+		for i := range 40 {
+			if g := th.Spinner(i); strings.ContainsAny(g, `|/-\`) {
+				t.Fatalf("unicode=%v frame %d is the slash spinner %q", uni, i, g)
+			}
+		}
+	}
+}
+
+func TestSpinnerHoldsStillUnderReducedMotion(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.th = kit.NewTheme(true, colorprofile.Ascii, true)
+	m.still = true
+	seen := map[string]bool{}
+	for range 12 {
+		seen[m.spinner()] = true
+		m = chatStep(m, chatFrameMsg{})
+	}
+	if len(seen) != 1 {
+		t.Fatalf("reduced motion shows %d frames: %v", len(seen), seen)
 	}
 }

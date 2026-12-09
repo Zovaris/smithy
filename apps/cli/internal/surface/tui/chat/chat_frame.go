@@ -15,6 +15,14 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
 )
 
+// spinner is the running mark: the ember pulse at this frame, held still under reduced motion.
+func (m chatView) spinner() string {
+	if m.still {
+		return m.th.Still()
+	}
+	return m.th.Spinner(m.frame)
+}
+
 // chatFrameMsg advances the motion one frame; frames run only while something works.
 type chatFrameMsg struct{}
 
@@ -142,14 +150,14 @@ func (m chatView) pill(bar lipgloss.Style) string {
 	if len(m.pending) > 0 {
 		w := m.chip(" ? waiting on you ", t.Surface, t.Warn, true)
 		if n > 0 {
-			w += bar.Render(" ") + m.chip(fmt.Sprintf(" %s %d running ", t.Spinner(m.frame), n), t.Warn, t.Overlay, false)
+			w += bar.Render(" ") + m.chip(fmt.Sprintf(" %s %d running ", m.spinner(), n), kit.MarkEmber(t), t.Overlay, false)
 		}
 		return w
 	}
 	if n == 0 {
 		return m.chip(" idle ", t.Muted, t.Overlay, false)
 	}
-	return m.chip(" "+t.Spinner(m.frame)+fmt.Sprintf(" %d running ", n), t.Warn, t.Overlay, false)
+	return m.chip(" "+m.spinner()+fmt.Sprintf(" %d running ", n), kit.MarkEmber(t), t.Overlay, false)
 }
 
 // kTok is a token count with a k or M suffix past a thousand.
@@ -613,12 +621,8 @@ func (m chatView) spinRow(w int) string {
 	if !since.IsZero() {
 		right = append(right, fmt.Sprintf("%.1fs", m.since(since).Seconds()))
 	}
-	frame := m.frame
-	if m.still {
-		frame = 0
-	}
-	mark := t.Spinner(frame)
-	return m.spreadLane(w, t.Fg(t.Warn).Render(mark), m.railMark(false), t.Warn, t.Fg(t.Muted).Render(what), t.Fg(t.Dim).Render(strings.Join(right, "  ")), nil)
+	ember := kit.MarkEmber(t)
+	return m.spreadLane(w, t.Fg(ember).Render(m.spinner()), m.railMark(false), ember, t.Fg(t.Muted).Render(what), t.Fg(t.Dim).Render(strings.Join(right, "  ")), nil)
 }
 
 // fill lays s on st's background w cells wide, cut to fit. Unlike Style.Width it keeps the

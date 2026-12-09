@@ -1056,7 +1056,7 @@ func (m chatView) toolRows(i, w int, open, last bool) []string {
 	case "failed":
 		mark, col = t.Fg(t.Err).Render(t.G.Fail), t.Err
 	case "running":
-		mark, col = t.Fg(t.Warn).Render(t.Spinner(m.frame)), t.Warn
+		mark, col = t.Fg(t.Warn).Render(m.spinner()), t.Warn
 		n := ansi.StringWidth(tl.Arg)
 		arg = t.Shimmer(tl.Arg, math.Mod(float64(m.frame)*0.6, float64(n+12))-6)
 	}

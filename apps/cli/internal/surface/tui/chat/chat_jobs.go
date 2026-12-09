@@ -146,7 +146,7 @@ func (m chatView) jobGlyph(state string) (string, color.Color) {
 	t := m.th
 	switch state {
 	case api.JobRunning:
-		return t.Spinner(m.frame), t.Warn
+		return m.spinner(), t.Warn
 	case api.JobDone:
 		return t.G.Pass, t.Ok
 	case api.JobStopped:
