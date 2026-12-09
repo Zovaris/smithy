@@ -19,8 +19,8 @@ func stop(pid int) error { return syscall.Kill(-pid, syscall.SIGTERM) }
 // then its parents' pids up to init, as ps reports them.
 func Ancestors() []int {
 	out := []int{os.Getpid(), syscall.Getpgrp()}
-	if sid, err := syscall.Getsid(0); err == nil {
-		out = append(out, sid)
+	if sid, _, errno := syscall.Syscall(syscall.SYS_GETSID, 0, 0, 0); errno == 0 {
+		out = append(out, int(sid))
 	}
 	pid := os.Getppid()
 	for range 64 {
