@@ -149,7 +149,7 @@ func splashFrames(t kit.Theme, w, h int) []string {
 				return "", false
 			}
 			r := []rune(kit.WordB[row-nameY])[x-nx]
-			return lipgloss.NewStyle().Foreground(t.Strong).Background(bot).Bold(true).Render(string(r)), true
+			return lipgloss.NewStyle().Foreground(kit.MarkSteel).Background(bot).Bold(true).Render(string(r)), true
 		}
 		out[k] = strings.Join(anvilRows(t, sc, w, h, name), "\n")
 	}
