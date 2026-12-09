@@ -129,6 +129,7 @@ type Options struct {
 	poolStart                string     // the worktree's HEAD before the first attempt ("" when not a git repo)
 	Inject                   *Injection // the run's injection kit (Inject), added before $AGENT_ARGS
 	Role                     string     // the model role (roles.Names) whose chain the run follows (RunRole)
+	Title                    string     // the session title a headless run announces (default the prompt file's name)
 	Provider                 string     // the custom provider the CLI reaches (provider.<name>.url), "" for its vendor
 	fail                     *string    // set by RunRole: gets the failover reason instead of the failed run's output
 }
@@ -819,23 +820,6 @@ func Run(o Options) int {
 // Started, when set, is told a headless run (not its --bg launcher) starts on cli and returns the
 // call told its exit code: it emits session_started{parent, role, model} like daemon sessions.
 var Started func(o Options, cli string) (end func(rc int))
-
-// RunModel runs o on the roster model id (<harness>:<provider>/<model>[#effort]), or on the
-// harness default when id is "".
-func RunModel(o Options, id string) int {
-	if id == "" {
-		return Run(o)
-	}
-	e, err := roster.ParseID(id)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "smithy agent:", err)
-		return 2
-	}
-	if o.Effort == "" {
-		o.Effort = e.Effort
-	}
-	return runEntry(o, roles.Entry{Agent: e.Harness, Model: e.CLIModel()}, nil)
-}
 
 // HarnessInstalled reports whether the harness's CLI is on PATH.
 func HarnessInstalled(h string) bool { return harnessInstalled(h) }

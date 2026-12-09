@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -16,6 +17,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mcp"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/tasktree"
 )
 
@@ -45,20 +47,24 @@ func openTree() (tr *tasktree.Tree, close func(), err error) {
 		Installed: agents.HarnessInstalled,
 		Launch:    tasktree.Proc{Exe: exe, Dir: tasksDir(), Running: auto.Alive},
 		Agent:     runChild,
-		Dir:       tasksDir(),
+		Resolved: func(model, note string) {
+			_ = events.Append(events.Event{Kind: "roster_resolve", Model: cmp.Or(model, "harness default"), Detail: note})
+		},
+		Dir: tasksDir(),
 	}
 	return tr, func() { st.Close() }, nil
 }
 
 // runChild runs one spawned agent in this (runner) process: its env set for the CLI it starts,
-// headless and unattended (profile auto: no ask-the-user tool).
+// headless and unattended (profile auto: no ask-the-user tool), on its model then the model's
+// roster fallbacks, each try recorded on the task.
 func runChild(_ context.Context, r tasktree.AgentRun) (int, string) {
 	for k, v := range r.Env {
 		os.Setenv(k, v)
 	}
 	os.Setenv(announceEnv, r.ID)
 	os.Setenv(agents.ProfileEnv, "auto")
-	rc := agents.RunModel(agents.Options{Cwd: r.Cwd, Log: r.Log, PromptFile: r.PromptFile, Profile: "auto", Role: r.Role}, r.Model)
+	rc := agents.RunModelChain(agents.Options{Cwd: r.Cwd, Log: r.Log, PromptFile: r.PromptFile, Profile: "auto", Role: r.Role, Title: r.Title}, r.Model, r.Attempt)
 	b, _ := os.ReadFile(r.Log)
 	last := strings.TrimSpace(string(b))
 	if i := strings.LastIndex(last, "\n\n"); i >= 0 {
@@ -72,7 +78,11 @@ func runChild(_ context.Context, r tasktree.AgentRun) (int, string) {
 
 func caller() mcp.Caller {
 	cwd, _ := os.Getwd()
-	return mcp.Caller{Task: os.Getenv(tasktree.TaskEnv), Role: os.Getenv(tasktree.RoleEnv), Cwd: cwd}
+	return callerIn(cwd)
+}
+
+func callerIn(cwd string) mcp.Caller {
+	return mcp.Caller{Task: os.Getenv(tasktree.TaskEnv), Token: os.Getenv(tasktree.TokenEnv), Role: os.Getenv(tasktree.RoleEnv), Cwd: cwd, Ancestors: tasktree.Ancestors()}
 }
 
 // taskCommands is the command table with the tree opened on first use.
@@ -157,7 +167,7 @@ func registerSpawn() {
 		return 0
 	})
 	agents.APISpawn = func(cwd string) apiloop.Tools {
-		cmds, _ := taskCommands(mcp.Caller{Task: os.Getenv(tasktree.TaskEnv), Role: os.Getenv(tasktree.RoleEnv), Cwd: cwd})
+		cmds, _ := taskCommands(callerIn(cwd))
 		return mcp.APITools(childTools(mcp.Tools(cmds), os.Getenv(tasktree.TaskEnv) != ""))
 	}
 	agents.Started = announce
@@ -204,7 +214,7 @@ func announce(o agents.Options, cli string) func(int) {
 	if role == "" {
 		role = os.Getenv(tasktree.RoleEnv)
 	}
-	title := filepath.Base(o.PromptFile)
+	title := cmp.Or(o.Title, filepath.Base(o.PromptFile))
 	end := tasktree.Announce(st, tasktree.Start{ID: id, Agent: cli, Model: o.Model, Role: role, Parent: parent, Dir: o.Cwd, Title: title})
 	return func(rc int) {
 		status := "done"

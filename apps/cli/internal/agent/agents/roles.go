@@ -2,6 +2,7 @@ package agents
 
 import (
 	"bufio"
+	"cmp"
 	"fmt"
 	"os"
 	"strings"
@@ -94,7 +95,7 @@ func ProviderEnv(name string) ([]string, error) {
 }
 
 // rosterRole maps a --role value to a roster role and its minimum tier: the old role names keep
-// their meaning (cheap and strong build, decisions decide, main orchestrate); tier, when it is a
+// their meaning (cheap and strong build, decisions decide at top, main orchestrate); tier, when it is a
 // tier name (from --model), sets the minimum.
 func rosterRole(role, tier string) (string, string) {
 	min := "cheap"
@@ -104,7 +105,7 @@ func rosterRole(role, tier string) (string, string) {
 	case "strong":
 		role, min = roster.Build, "strong"
 	case "decisions":
-		role, min = roster.Decide, "strong"
+		role, min = roster.Decide, "top"
 	case "main":
 		role, min = roster.Orchestrate, "strong"
 	}
@@ -196,6 +197,33 @@ func RunRoster(o Options, role, min, label string) int {
 		o.Model = ""
 		return Run(o)
 	}
+	return runPlan(o, plan, role, label, nil)
+}
+
+// RunModelChain runs o on the roster model id, then on each of its roster fallbacks after a usage
+// limit, quota or auth error, all in this run; record, when set, is told each try ("<id>: <result>").
+// An id that is not in the roster runs alone; "" is the harness default.
+func RunModelChain(o Options, id string, record func(string)) int {
+	if id == "" {
+		return Run(o)
+	}
+	e, err := roster.ParseID(id)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "smithy agent:", err)
+		return 2
+	}
+	plan := []roster.Entry{e}
+	if r, _, err := roster.Current(); err == nil {
+		if f, ok := r.Find(id); ok {
+			plan = r.Chain(f)
+		}
+	}
+	return runPlan(o, plan, o.Role, cmp.Or(o.Role, "spawned task"), record)
+}
+
+// runPlan runs o on each entry of plan in turn until one finishes without a usage limit, quota or
+// auth error; every try is an attempt event and is told to record.
+func runPlan(o Options, plan []roster.Entry, role, label string, record func(string)) int {
 	var tried []roles.Tried
 	entry := func(e roster.Entry) roles.Entry { return roles.Entry{Agent: e.Harness, Model: e.CLIModel()} }
 	for i, e := range plan {
@@ -219,6 +247,9 @@ func RunRoster(o Options, role, min, label string) int {
 			res = fmt.Sprintf("finished, exit %d", rc)
 		}
 		_ = events.Append(events.Event{Kind: "attempt", Agent: e.Harness, Model: e.ID, Detail: fmt.Sprintf("role %s try %d: %s", role, i+1, res)})
+		if record != nil {
+			record(e.ID + ": " + res)
+		}
 		if why == "" {
 			return rc
 		}
@@ -229,7 +260,7 @@ func RunRoster(o Options, role, min, label string) int {
 			_ = events.Append(events.Event{Kind: "role_fallback", Agent: e.Harness, Model: e.ID, Detail: note})
 		}
 	}
-	err = roles.Exhausted(label, tried)
+	err := roles.Exhausted(label, tried)
 	fmt.Fprintln(os.Stderr, "smithy agent:", err)
 	_ = events.Append(events.Event{Kind: "limited", Detail: err.Error()})
 	return ExitLimited
