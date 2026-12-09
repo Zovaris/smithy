@@ -185,3 +185,16 @@ func TestHomeArtSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestOwnerOnlyCoversParentKeys(t *testing.T) {
+	for _, k := range []string{"daemon", "guard", "kit", "remote", "stack", "auto", "connect", "connect.slack", "provider", "linear", "decide"} {
+		if !OwnerOnly(k) {
+			t.Errorf("%s replaces an owner-only subtree: it must be owner-only", k)
+		}
+	}
+	for _, k := range []string{"warden.max", "linear.team", "ui.theme"} {
+		if OwnerOnly(k) {
+			t.Errorf("%s is not owner-only", k)
+		}
+	}
+}
