@@ -118,6 +118,20 @@ var migrations = []string{
 		notice INTEGER NOT NULL REFERENCES notices(id) ON DELETE CASCADE,
 		PRIMARY KEY (reader, notice)
 	)`,
+	`CREATE TABLE IF NOT EXISTS model_uses (
+		id    INTEGER PRIMARY KEY AUTOINCREMENT,
+		time  TEXT NOT NULL,
+		model TEXT NOT NULL,
+		role  TEXT NOT NULL,
+		ok    INTEGER NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS model_uses_pair ON model_uses (model, role)`,
+	`CREATE TABLE IF NOT EXISTS model_suggestions (
+		model TEXT NOT NULL,
+		role  TEXT NOT NULL,
+		state TEXT NOT NULL,
+		PRIMARY KEY (model, role)
+	)`,
 }
 
 // DefaultPath is <smithy home>/smithy.db.
