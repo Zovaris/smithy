@@ -55,8 +55,13 @@ Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list be
   cursor      agent -p --force (Cursor CLI)
   pi          pi -p (--tools read when read-only)
   dsh         dsh headless --approval-policy never (DeepSeek Harness; model via a profile patch)
+  qwen        qwen -p with auto-approve (Qwen Code; no auto-approve when read-only)
+  freehand    freehand -p (Microsoft FreeHand; no sandbox or approvals, so no read-only runs)
+AGENT_PROTOCOL=pty runs the CLI's interactive command in a terminal: the prompt is typed in, and
+  status hooks (working, waiting, done) post to $SMITHY_HOOK_URL with $SMITHY_HOOK_TOKEN when the
+  daemon set them.
 AGENT_PROTOCOL=acp drives the CLI over the Agent Client Protocol instead: agy acp, copilot --acp,
-  grok agent stdio, opencode acp, or an AGENT_CMD that speaks ACP. The prompt goes over the protocol; the answer goes
+  grok agent stdio, opencode acp, qwen --acp, freehand acp, or an AGENT_CMD that speaks ACP. The prompt goes over the protocol; the answer goes
   to the log; finished tool calls and permission answers become events (tool, permission); usage
   goes to <log>.usage.json and a usage event. smithy allows each permission request, and rejects
   it on a read-only run with an entry in the decisions log.
@@ -291,6 +296,7 @@ type Spec struct {
 	PromptStdin bool
 	Harness     string
 	ACP         bool
+	PTY         bool   // run in a terminal with status hooks (the ladder's third rung)
 	Model       string // an ACP run's model, set over the protocol after session/new
 }
 
@@ -400,8 +406,10 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 	case "", "cli":
 	case "acp":
 		return buildACP(cli, o, path, extra, getenv)
+	case "pty":
+		return buildPTY(cli, o, path, extra, getenv)
 	default:
-		return Spec{}, fmt.Errorf("smithy agent: AGENT_PROTOCOL=%s: want cli or acp", p)
+		return Spec{}, fmt.Errorf("smithy agent: AGENT_PROTOCOL=%s: want cli, acp or pty", p)
 	}
 	switch cli {
 	case "custom":
@@ -544,9 +552,44 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		a = append(append(append(a, kit...), extra...), "-")
 		stdin = true
 	default:
-		return Spec{}, ErrNoCLI
+		c, ok := catalog.Lookup(cli)
+		if !ok || len(c.Headless) < 2 {
+			return Spec{}, ErrNoCLI
+		}
+		if o.ReadOnly && cli == "freehand" {
+			return Spec{}, errors.New("smithy agent: freehand has no read-only mode (no sandbox, no approvals)")
+		}
+		for _, x := range c.Headless[:len(c.Headless)-1] {
+			if x != "--yolo" || !o.ReadOnly {
+				a = append(a, x)
+			}
+		}
+		opt("--model")
+		a = append(append(append(a, kit...), extra...), c.Headless[len(c.Headless)-1], prompt)
 	}
 	return Spec{Argv: withPath(a, path), PromptStdin: stdin, Harness: cli}, nil
+}
+
+// buildPTY is the third rung: the harness's own interactive command, run in a terminal whose
+// status hooks report working, waiting and done. Any CLI in the catalog, or an AGENT_CMD, runs
+// this way; the prompt is typed into the terminal, never put on the command line.
+func buildPTY(cli string, o Options, path string, extra []string, getenv func(string) string) (Spec, error) {
+	if cli == "custom" {
+		h := getenv("WARDEN_HARNESS")
+		if h == "" {
+			h = "unknown"
+		}
+		return Spec{Argv: []string{"bash", "-c", getenv("AGENT_CMD")}, Harness: h, PTY: true}, nil
+	}
+	if _, ok := catalog.Lookup(cli); !ok {
+		return Spec{}, ErrNoCLI
+	}
+	a := []string{Bin(cli)}
+	if o.Model != "" {
+		a = append(a, "--model", o.Model)
+	}
+	a = append(a, extra...)
+	return Spec{Argv: withPath(a, path), Harness: cli, PTY: true}, nil
 }
 
 var dshModel = regexp.MustCompile(`^[A-Za-z0-9._:@-]+(/[A-Za-z0-9._:@-]+)*$`)
@@ -607,7 +650,7 @@ func buildACP(cli string, o Options, path string, extra []string, getenv func(st
 	}
 	base, ok := ACPCLIs[cli]
 	if !ok {
-		return Spec{}, fmt.Errorf("smithy agent: %s does not speak ACP (AGENT_PROTOCOL=acp drives agy, copilot, grok, opencode or an AGENT_CMD that does)", cli)
+		return Spec{}, fmt.Errorf("smithy agent: %s does not speak ACP (AGENT_PROTOCOL=acp drives agy, copilot, grok, opencode, qwen, freehand or an AGENT_CMD that does)", cli)
 	}
 	a := slices.Clone(base)
 	a = append(a, extra...)
@@ -840,7 +883,7 @@ func Run(o Options) int {
 		}
 		prompt = strings.TrimRight(string(b), "\n")
 	}
-	if o.Inject == nil && os.Getenv("AGENT_PROTOCOL") != "acp" {
+	if o.Inject == nil && os.Getenv("AGENT_PROTOCOL") != "acp" && os.Getenv("AGENT_PROTOCOL") != "pty" {
 		in, err := RunKit(cli, o, os.Getenv)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "smithy agent: smithy mcp not given to %s: %v\n", cli, err)
@@ -952,7 +995,9 @@ func Run(o Options) int {
 		return 0
 	}
 	var rc int
-	if s.ACP {
+	if s.PTY {
+		rc = runPTY(s, o, prompt, env, out)
+	} else if s.ACP {
 		ao := o
 		ao.Model = s.Model
 		rc = runACP(cmd, ao, prompt, out)
