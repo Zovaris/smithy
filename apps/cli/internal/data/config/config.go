@@ -155,6 +155,7 @@ var Known = []Setting{
 	{"ui.voice", "", "web", "the voice read aloud uses: a voice name the browser lists, or empty for the system's default voice"},
 	{"ui.agent_tabs", "false", "smithy", "true shows the open sessions as tabs under the chat header; false puts an agents chip in the header that opens the agents panel (tab, /agents)"},
 	{"ui.splash", "true", "smithy", "false skips the short dither-and-anvil animation when smithy opens; it never plays without a terminal, color or motion, or under 80×24"},
+	{"ui.images", "hover", "smithy", "how the chat shows images: hover (a chip; pointing at it or selecting its message opens a preview) or inline (the picture in the transcript)"},
 	{"ui.reduce_motion", "false", "smithy, smithy stats", "true draws every frame still: no splash, shimmer or sliding bars (like SMITHY_REDUCE_MOTION)"},
 }
 

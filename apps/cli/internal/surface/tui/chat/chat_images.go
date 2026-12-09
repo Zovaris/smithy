@@ -1,0 +1,431 @@
+package chat
+
+import (
+	"bytes"
+	"encoding/base64"
+	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+)
+
+// gfx is how the terminal can draw a picture: kitty's graphics protocol, iTerm2's inline images,
+// or truecolor half blocks anywhere else.
+type gfx int
+
+const (
+	gfxBlocks gfx = iota
+	gfxKitty
+	gfxITerm
+)
+
+// detectGfx reads the environment once: only terminals known to draw images get escape
+// sequences, never a multiplexer in between (it would pass them on as garbage). SMITHY_IMAGES=blocks
+// forces half blocks.
+func detectGfx(env func(string) string) gfx {
+	if env("SMITHY_IMAGES") == "blocks" || env("TMUX") != "" || env("STY") != "" {
+		return gfxBlocks
+	}
+	term, prog := env("TERM"), env("TERM_PROGRAM")
+	switch {
+	case term == "xterm-kitty" || env("KITTY_WINDOW_ID") != "" || strings.EqualFold(prog, "ghostty") || term == "xterm-ghostty":
+		return gfxKitty
+	case prog == "WezTerm" || prog == "iTerm.app" || env("LC_TERMINAL") == "iTerm2":
+		return gfxITerm
+	}
+	return gfxBlocks
+}
+
+const attachedMark = "\n\nAttached images:"
+
+// splitAttached takes the "Attached images:" block a sent message carries off its text.
+func splitAttached(s string) (string, []string) {
+	i := strings.LastIndex(s, attachedMark)
+	if i < 0 {
+		return s, nil
+	}
+	var imgs []string
+	for _, l := range strings.Split(s[i+len(attachedMark):], "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			imgs = append(imgs, l)
+		}
+	}
+	return s[:i], imgs
+}
+
+var imageRef = regexp.MustCompile("(?i)(?:^|[\\s(`'\"\\[<])(/[^\\s()`'\"<>\\]]*?\\.(?:png|jpe?g|gif|webp))(?:$|[\\s)`'\".,;:\\]>])")
+
+// imageRefs is every absolute image path text names, once each.
+func imageRefs(s string) []string {
+	var out []string
+	for _, m := range imageRef.FindAllStringSubmatch(s, -1) {
+		p := m[1]
+		if filepath.Clean(p) != p || slices.Contains(out, p) {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// msgImages are the images a message shows: the ones you attached, the ones the agent named, the
+// ones a tool wrote or printed.
+func msgImages(c *chatMsg) []string {
+	if c.who == "you" {
+		_, imgs := splitAttached(c.text)
+		return imgs
+	}
+	if c.tool != nil {
+		return imageRefs(c.tool.Arg + "\n" + strings.Join(c.tool.Lines, "\n"))
+	}
+	if c.who == "agent" {
+		return imageRefs(c.text)
+	}
+	return nil
+}
+
+type imgMeta struct {
+	w, h int
+	ok   bool
+}
+
+// imgCache keeps what was read from disk: sizes for chips and rendered previews.
+type imgCache struct {
+	mu   sync.Mutex
+	meta map[string]imgMeta
+	rows map[string][]string
+}
+
+func (c *imgCache) size(p string) imgMeta {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if m, ok := c.meta[p]; ok {
+		return m
+	}
+	var m imgMeta
+	if f, err := os.Open(p); err == nil {
+		if cfg, _, err := image.DecodeConfig(f); err == nil {
+			m = imgMeta{cfg.Width, cfg.Height, true}
+		}
+		f.Close()
+	}
+	if c.meta == nil {
+		c.meta = map[string]imgMeta{}
+	}
+	c.meta[p] = m
+	return m
+}
+
+func (c *imgCache) blocks(p string, cols, rows int) []string {
+	k := fmt.Sprintf("%s\n%dx%d", p, cols, rows)
+	c.mu.Lock()
+	r, ok := c.rows[k]
+	c.mu.Unlock()
+	if ok {
+		return r
+	}
+	r, _ = halfBlocks(p, cols, rows)
+	c.mu.Lock()
+	if c.rows == nil {
+		c.rows = map[string][]string{}
+	}
+	c.rows[k] = r
+	c.mu.Unlock()
+	return r
+}
+
+// chipText is the compact chip: "image name.png 1024x768".
+func (m chatView) chipText(p string) string {
+	s := "image " + filepath.Base(p)
+	if z := m.imgs.size(p); z.ok {
+		s += fmt.Sprintf(" %dx%d", z.w, z.h)
+	}
+	return s
+}
+
+// halfBlocks draws the image cols wide and rows high, two pixels per cell: the upper one as the
+// foreground of ▀, the lower as its background, in 24-bit color (the renderer downsamples).
+func halfBlocks(p string, cols, rows int) ([]string, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	img, _, err := image.Decode(f)
+	if err != nil {
+		return nil, err
+	}
+	b := img.Bounds()
+	at := func(x, y int) (uint32, uint32, uint32) {
+		r, g, bl, _ := img.At(b.Min.X+x*b.Dx()/cols, b.Min.Y+y*b.Dy()/(rows*2)).RGBA()
+		return r >> 8, g >> 8, bl >> 8
+	}
+	out := make([]string, rows)
+	var sb strings.Builder
+	for y := range rows {
+		sb.Reset()
+		for x := range cols {
+			r1, g1, b1 := at(x, 2*y)
+			r2, g2, b2 := at(x, 2*y+1)
+			fmt.Fprintf(&sb, "\x1b[38;2;%d;%d;%d;48;2;%d;%d;%dm▀", r1, g1, b1, r2, g2, b2)
+		}
+		sb.WriteString("\x1b[m")
+		out[y] = sb.String()
+	}
+	return out, nil
+}
+
+// fitCells sizes a preview for an image w×h pixels in at most cols×rows cells (a cell is about
+// twice as tall as wide).
+func fitCells(w, h, cols, rows int) (int, int) {
+	if w <= 0 || h <= 0 {
+		return cols, rows
+	}
+	c := cols
+	r := max(c*h/(w*2), 1)
+	if r > rows {
+		r = rows
+		c = max(r*w*2/h, 1)
+	}
+	return min(c, cols), r
+}
+
+// kittySeq draws png data with kitty's graphics protocol over cols×rows cells as image id, sent in
+// 4096-byte chunks; the cursor stays put.
+func kittySeq(data []byte, id, cols, rows int) string {
+	enc := base64.StdEncoding.EncodeToString(data)
+	var b strings.Builder
+	for i := 0; i < len(enc); i += 4096 {
+		chunk := enc[i:min(i+4096, len(enc))]
+		more := 0
+		if i+4096 < len(enc) {
+			more = 1
+		}
+		if i == 0 {
+			fmt.Fprintf(&b, "\x1b_Ga=T,f=100,t=d,i=%d,q=2,C=1,c=%d,r=%d,m=%d;%s\x1b\\", id, cols, rows, more, chunk)
+		} else {
+			fmt.Fprintf(&b, "\x1b_Gm=%d;%s\x1b\\", more, chunk)
+		}
+	}
+	return b.String()
+}
+
+func kittyDelete(id int) string { return fmt.Sprintf("\x1b_Ga=d,d=I,i=%d,q=2\x1b\\", id) }
+
+// itermSeq draws an image with iTerm2's inline image protocol (WezTerm reads it too).
+func itermSeq(data []byte, cols, rows int) string {
+	return fmt.Sprintf("\x1b]1337;File=inline=1;size=%d;width=%d;height=%d;preserveAspectRatio=1:%s\a", len(data), cols, rows, base64.StdEncoding.EncodeToString(data))
+}
+
+const kittyImageID = 7477
+
+// previewMin is the narrowest terminal that gets a preview; below it the chip stands alone.
+const previewMin = 48
+
+// preview is the image to show in the popover and the screen row it hangs from: the chip under
+// the mouse, else the first image of the selected message.
+func (m chatView) preview() (string, int) {
+	if m.overlay != overlayNone || m.imgInline || m.width < previewMin {
+		return "", 0
+	}
+	if m.hoverImg != "" {
+		return m.hoverImg, m.hoverY
+	}
+	if m.focus < 0 || m.focus >= len(m.msgs) {
+		return "", 0
+	}
+	imgs := msgImages(m.msgs[m.focus])
+	if len(imgs) == 0 {
+		return "", 0
+	}
+	_, idx := m.visible()
+	y := -1
+	for j, i := range idx {
+		if i == m.focus {
+			y = headRows + m.lead(len(idx)) + j
+		}
+	}
+	if y < 0 {
+		return "", 0
+	}
+	return imgs[0], y
+}
+
+// popBox is the preview popover's place and size for p hanging from row y: above the row when it
+// fits, else below.
+func (m chatView) popBox(p string, y int) (x, top, cols, rows int) {
+	cols = min(48, m.width/2)
+	rows = max(min(cols/2, m.height-6), 3)
+	if z := m.imgs.size(p); z.ok {
+		cols, rows = fitCells(z.w, z.h, cols, rows)
+	}
+	x = min(m.pad()+4, max(m.width-cols-4, 0))
+	top = y - rows - 2
+	if top < headRows {
+		top = y + 1
+	}
+	return x, top, cols, rows
+}
+
+// withPreview lays the popover over the screen: a title row and the picture, half blocks, or blank
+// cells a graphics protocol draws on.
+func (m chatView) withPreview(out []string, w int) []string {
+	p, y := m.preview()
+	if p == "" {
+		return out
+	}
+	t := m.th
+	x, top, cols, rows := m.popBox(p, y)
+	title := t.Fg(t.Strong).Render(" " + ansi.Truncate(m.chipText(p), cols, "…"))
+	box := []string{on(t.Focus).Render(title + strings.Repeat(" ", max(cols+2-ansi.StringWidth(title), 0)))}
+	var pic []string
+	if m.imgGfx == gfxBlocks {
+		pic = m.imgs.blocks(p, cols, rows)
+	}
+	for r := range rows {
+		line := strings.Repeat(" ", cols)
+		if r < len(pic) {
+			line = pic[r]
+		} else if r == rows/2 && len(pic) == 0 && m.imgGfx == gfxBlocks {
+			line = ansi.Truncate(t.Fg(t.Dim).Render(" no preview for this file"), cols, "") + strings.Repeat(" ", max(cols-25, 0))
+		}
+		box = append(box, on(t.Focus).Render(" ")+line+on(t.Focus).Render(" "))
+	}
+	box = append(box, on(t.Focus).Render(strings.Repeat(" ", cols+2)))
+	for i, b := range box {
+		if r := top + i; r >= 0 && r < len(out) {
+			out[r] = splice(out[r], b, x, w)
+		}
+	}
+	return out
+}
+
+// gfxCmd draws or clears the popover's picture with the terminal's graphics protocol when the
+// preview changed; half blocks need nothing.
+func (m chatView) gfxCmd(before string) tea.Cmd {
+	if m.imgGfx == gfxBlocks {
+		return nil
+	}
+	p, y := m.preview()
+	if p == before {
+		return nil
+	}
+	var b strings.Builder
+	if before != "" {
+		if m.imgGfx == gfxKitty {
+			b.WriteString(kittyDelete(kittyImageID))
+		}
+	}
+	if p != "" {
+		data, err := os.ReadFile(p)
+		if err == nil && len(data) <= clipMaxBytes && m.imgs.size(p).ok {
+			x, top, cols, rows := m.popBox(p, y)
+			fmt.Fprintf(&b, "\x1b7\x1b[%d;%dH", top+2, x+2)
+			if m.imgGfx == gfxKitty {
+				if !bytes.HasPrefix(data, []byte("\x89PNG")) {
+					return nil
+				}
+				b.WriteString(kittySeq(data, kittyImageID, cols, rows))
+			} else {
+				b.WriteString(itermSeq(data, cols, rows))
+			}
+			b.WriteString("\x1b8")
+		}
+	}
+	if b.Len() == 0 {
+		return nil
+	}
+	if p == "" && m.imgGfx == gfxITerm {
+		return tea.ClearScreen
+	}
+	return tea.Raw(b.String())
+}
+
+// chipRows adds message i's image chips (and with ui.images inline, the pictures) before its
+// trailing blank row.
+func (m chatView) chipRows(i int, rows []string, w int) []string {
+	if len(rows) == 0 {
+		return rows
+	}
+	c := m.msgs[i]
+	imgs := msgImages(c)
+	if len(imgs) == 0 {
+		return rows
+	}
+	t := m.th
+	tail := rows[len(rows)-1:]
+	rows = slices.Clone(rows[:len(rows)-1])
+	rail, railC := m.railMark(c.who == "you"), t.Border
+	if c.who == "you" {
+		railC = t.Accent
+	}
+	for _, p := range imgs {
+		var bg = t.Raised
+		if p == m.hoverImg {
+			bg = t.Focus
+		}
+		chip := on(bg).Render(" " + t.G.Dot + " " + m.chipText(p) + " ")
+		rows = append(rows, m.lane(w, "", rail, railC, chip, nil))
+		if m.imgInline && w >= previewMin {
+			cols, n := fitCells(m.imgs.size(p).w, m.imgs.size(p).h, min(48, m.textWidth(w)), 16)
+			for _, l := range m.imgs.blocks(p, cols, n) {
+				rows = append(rows, m.lane(w, "", rail, railC, l, nil))
+			}
+		}
+	}
+	return append(rows, tail...)
+}
+
+// imagesOnScreen reports whether a visible message has an image, so the mouse reports hover.
+func (m chatView) imagesOnScreen() bool {
+	if m.imgInline || m.overlay != overlayNone {
+		return false
+	}
+	_, idx := m.visible()
+	seen := -1
+	for _, i := range idx {
+		if i != seen && len(msgImages(m.msgs[i])) > 0 {
+			return true
+		}
+		seen = i
+	}
+	return false
+}
+
+// hover is a mouse move: over an image chip it opens that image's preview, off it closes it.
+func (m chatView) hover(msg tea.MouseMotionMsg) (tea.Model, tea.Cmd) {
+	before, _ := m.preview()
+	p := ""
+	if m.overlay == overlayNone {
+		vis, idx := m.visible()
+		j := msg.Y - headRows - m.lead(len(vis))
+		if j >= 0 && j < len(idx) {
+			row := ansi.Strip(vis[j])
+			for _, im := range msgImages(m.msgs[idx[j]]) {
+				if strings.Contains(row, m.chipText(im)) {
+					p = im
+				}
+			}
+		}
+	}
+	if p == m.hoverImg {
+		return m, nil
+	}
+	for _, c := range m.msgs {
+		if slices.Contains(msgImages(c), m.hoverImg) || slices.Contains(msgImages(c), p) {
+			c.lines = nil
+		}
+	}
+	m.hoverImg, m.hoverY = p, msg.Y
+	return m, m.gfxCmd(before)
+}
