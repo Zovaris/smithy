@@ -132,6 +132,8 @@ type Server struct {
 	installing atomic.Bool
 	bench      benchRun
 	lastSeq    int64
+	scanned    int64          // the last event seq PickUp looked at
+	own        map[int64]bool // seqs appendLocked wrote that PickUp has not passed yet
 	wake       chan struct{}
 	sessions   map[string]*live
 	sorted     []*Session // sortedLocked's order, kept across calls
@@ -157,6 +159,8 @@ type Server struct {
 	LimitProbes map[string]LimitProbe
 	// Busy, when set, reports running work besides sessions and planning (the loop, jobs, runs).
 	Busy func() bool
+	// HookBase is this daemon's loopback URL, which PTY turns post their status hooks to; empty: no hooks.
+	HookBase string
 	// Now, when set, replaces the clock for webhook timestamps (tests).
 	Now func() time.Time
 }
@@ -171,7 +175,7 @@ func New(st *store.Store, token string, allow []string, log func(string)) (*Serv
 	sv.touch()
 	if err := st.Each(0, func(e store.Event) error {
 		sv.apply(e)
-		sv.lastSeq = e.Seq
+		sv.lastSeq, sv.scanned = e.Seq, e.Seq
 		return nil
 	}); err != nil {
 		return nil, err
@@ -214,6 +218,47 @@ func (sv *Server) apply(e store.Event) {
 	}
 }
 
+// PickUp applies the session events other processes appended to the store since the last look
+// (a spawned task's runner announces its session there), so they show live, and wakes every stream.
+func (sv *Server) PickUp() error {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	changed := false
+	err := sv.st.Each(sv.scanned, func(e store.Event) error {
+		sv.scanned = e.Seq
+		if sv.own[e.Seq] {
+			delete(sv.own, e.Seq)
+			return nil
+		}
+		if e.Kind == KindSessionStarted || e.Kind == KindSessionStatus {
+			sv.apply(e)
+		}
+		sv.lastSeq, changed = max(sv.lastSeq, e.Seq), true
+		return nil
+	})
+	if changed {
+		close(sv.wake)
+		sv.wake = make(chan struct{})
+	}
+	return err
+}
+
+// PickUpEvery runs PickUp every d until ctx ends.
+func (sv *Server) PickUpEvery(ctx context.Context, d time.Duration) {
+	t := time.NewTicker(d)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := sv.PickUp(); err != nil && sv.log != nil {
+				sv.log("pick up events: " + err.Error())
+			}
+		}
+	}
+}
+
 // Append writes one event and wakes every stream.
 func (sv *Server) Append(kind, session string, data any) (int64, error) {
 	sv.mu.Lock()
@@ -230,7 +275,11 @@ func (sv *Server) appendLocked(kind, session string, data any) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	sv.lastSeq = seq
+	if sv.own == nil {
+		sv.own = map[int64]bool{}
+	}
+	sv.own[seq] = true
+	sv.lastSeq = max(sv.lastSeq, seq)
 	close(sv.wake)
 	sv.wake = make(chan struct{})
 	return seq, nil

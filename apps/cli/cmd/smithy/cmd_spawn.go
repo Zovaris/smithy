@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mcp"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
@@ -47,6 +49,10 @@ func openTree() (tr *tasktree.Tree, close func(), err error) {
 		Installed: agents.HarnessInstalled,
 		Launch:    tasktree.Proc{Exe: exe, Dir: tasksDir(), Running: auto.Alive},
 		Agent:     runChild,
+		Stopped: func(t tasktree.Task) {
+			d, _ := json.Marshal(map[string]string{"status": tasktree.StatusCancelled, "detail": "cancelled"})
+			_, _ = st.Append(store.Event{Kind: daemon.KindSessionStatus, Session: t.ID, Data: d})
+		},
 		Resolved: func(model, note string) {
 			_ = events.Append(events.Event{Kind: "roster_resolve", Model: cmp.Or(model, "harness default"), Detail: note})
 		},
@@ -217,9 +223,12 @@ func announce(o agents.Options, cli string) func(int) {
 	title := cmp.Or(o.Title, filepath.Base(o.PromptFile))
 	end := tasktree.Announce(st, tasktree.Start{ID: id, Agent: cli, Model: o.Model, Role: role, Parent: parent, Dir: o.Cwd, Title: title})
 	return func(rc int) {
-		status := "done"
+		status := tasktree.StatusDone
 		if rc != 0 {
-			status = "error"
+			status = tasktree.StatusFailed
+		}
+		if t, err := tasktree.New(st.DB()).Get(id); err == nil && t.State == tasktree.Cancelled {
+			status = tasktree.StatusCancelled
 		}
 		end(status)
 		st.Close()

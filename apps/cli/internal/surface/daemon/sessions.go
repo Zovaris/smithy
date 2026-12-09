@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -97,6 +98,9 @@ type Runner interface {
 type RunnerFor func(agent, model, dir, sessionDir string) (Runner, error)
 
 type live struct {
+	// owner is the pid of the process outside the daemon that announced the session (a spawned
+	// task's runner); a restart leaves its session alone while that process runs.
+	owner int
 	// slot is open while the session waits in the FIFO queue for a free session.max slot.
 	slot             chan struct{}
 	s                Session
@@ -180,8 +184,12 @@ func (sv *Server) applySession(e store.Event) {
 	case KindSessionStarted:
 		var s Session
 		if json.Unmarshal(e.Data, &s) == nil && s.ID != "" {
+			var o struct {
+				PID int `json:"pid"`
+			}
+			_ = json.Unmarshal(e.Data, &o)
 			s.Created, s.Updated, s.Active = e.Time, e.Time, e.Time
-			sv.sessions[s.ID] = &live{s: s}
+			sv.sessions[s.ID] = &live{s: s, owner: o.PID}
 			sv.lastAgent, sv.lastModel = s.Agent, s.Model
 		}
 	case KindSessionModel:
@@ -264,11 +272,16 @@ func (sv *Server) failOrphans() {
 		if l.compaction.State == "queued" || l.compaction.State == "running" {
 			_ = sv.writeCompactionLocked(id, compactionRecord{State: "failed", Detail: "compaction was interrupted; retry with /compact"})
 		}
+		if l.owner > 0 && ownerAlive(l.owner) {
+			continue
+		}
 		if l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou {
 			sv.setStatusLocked(id, StatusFailed, "the daemon restarted during the turn; send a message to go on")
 		}
 	}
 }
+
+var ownerAlive = auto.Alive
 
 func (sv *Server) setStatusLocked(id, status, detail string) {
 	l := sv.sessions[id]

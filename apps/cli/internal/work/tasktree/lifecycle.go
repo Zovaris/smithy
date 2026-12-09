@@ -54,7 +54,8 @@ type AgentRun struct {
 // Tree spawns, awaits, cancels and answers tasks. Dir holds each task's prompt, log and result
 // files; Agent runs one child and returns its exit code and last message; Started, when set, is
 // told a child started and returns the call that reports its end; Resolved, when set, is told
-// the model a spawn resolved to ("" for the harness default) and why.
+// the model a spawn resolved to ("" for the harness default) and why; Stopped, when set, is told
+// each task cancel stopped, whose runner can no longer report its own end.
 type Tree struct {
 	S         *Store
 	Roster    func() (roster.Roster, error)
@@ -63,6 +64,7 @@ type Tree struct {
 	Agent     func(ctx context.Context, r AgentRun) (exit int, last string)
 	Started   func(t Task) (end func(State))
 	Resolved  func(model, note string)
+	Stopped   func(t Task)
 	Dir       string
 	Poll      time.Duration
 }
@@ -277,6 +279,9 @@ func (tr *Tree) Cancel(id string) (n int, err error) {
 			n++
 			if t.PID > 0 && tr.Launch != nil {
 				_ = tr.Launch.Stop(t)
+			}
+			if tr.Stopped != nil {
+				tr.Stopped(t)
 			}
 		}
 	}
