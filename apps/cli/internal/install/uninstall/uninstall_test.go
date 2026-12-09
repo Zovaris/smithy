@@ -181,3 +181,32 @@ func TestContainerEngine(t *testing.T) {
 		t.Fatal("removed a non-smithy image")
 	}
 }
+
+func TestShortcutAndDesktopLinksRemovedOnlyWhenTheyAreSmithys(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links are unix only")
+	}
+	f := setup(t)
+	os.Symlink(filepath.Join(f.data, "versions", "0.21.0", "smithy"), filepath.Join(f.bin, "smt"))
+	os.MkdirAll(filepath.Join(f.data, "desktop"), 0o755)
+	os.WriteFile(filepath.Join(f.data, "desktop", "smithy-desktop.AppImage"), []byte("app"), 0o755)
+	os.Symlink(filepath.Join(f.data, "desktop", "smithy-desktop.AppImage"), filepath.Join(f.bin, "smithy-desktop"))
+	var out bytes.Buffer
+	if c := Run([]string{"--yes"}, strings.NewReader(""), false, &out, ""); c != 0 {
+		t.Fatalf("exit %d\n%s", c, out.String())
+	}
+	for _, n := range []string{"smt", "smithy-desktop"} {
+		if exists(filepath.Join(f.bin, n)) {
+			t.Fatalf("%s kept", n)
+		}
+	}
+
+	f = setup(t)
+	os.WriteFile(filepath.Join(f.bin, "smt"), []byte("someone else's smt"), 0o755)
+	if c := Run([]string{"--yes"}, strings.NewReader(""), false, &out, ""); c != 0 {
+		t.Fatalf("exit %d\n%s", c, out.String())
+	}
+	if !exists(filepath.Join(f.bin, "smt")) {
+		t.Fatal("removed an smt that is not smithy's")
+	}
+}
