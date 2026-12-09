@@ -1,11 +1,17 @@
 name: apps
-# The desktop app (apps/shell, ADR 0024). A pull request that touches apps/ runs only the
-# launcher's tests and type check and rustfmt (no Rust build: minutes per OS). After the CLI
-# release publishes, build its tagged commit with a Rust cache shared through the default branch.
+# The desktop app (apps/desktop, ADR 0024). A pull request that touches apps/desktop runs the
+# launcher's tests, type check, rustfmt and the shell's cargo test. A push to main that touches the
+# app warms one Rust cache per target (build, no bundle) so release builds start warm. After the
+# CLI release publishes, build its tagged commit and upload installers to that release; a
+# desktop-vX.Y.Z tag rebuilds the desktop alone and uploads to the existing vX.Y.Z release.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ['apps/**', '.github/workflows/apps.yml']
+    paths: ['apps/desktop/**', '.github/workflows/apps.yml']
+  push:
+    branches: [main]
+    tags: ['desktop-v*']
+    paths: ['apps/desktop/**', '**/Cargo.lock', '.github/workflows/apps.yml']
   workflow_run:
     workflows: [release]
     types: [completed]
@@ -16,34 +22,54 @@ permissions:
   contents: read
 jobs:
   check:
-    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
+    if: |
+      (github.event_name == 'pull_request' && github.event.pull_request.draft != true) ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     defaults:
       run:
-        working-directory: apps/shell
+        working-directory: apps/desktop
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: apps/shell/package-lock.json
+          cache-dependency-path: apps/desktop/package-lock.json
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - run: rustfmt --edition 2024 --check src-tauri/src/*.rs
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          shared-key: desktop-check
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Linux webview libraries
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Placeholder frontend
+        run: mkdir -p ../web/dist-app && test -f ../web/dist-app/index.html || echo '<!doctype html>' > ../web/dist-app/index.html
+      - name: Shell tests
+        working-directory: apps/desktop/src-tauri
+        run: cargo test
 
   build:
+    # Three entry points: the CLI release (v* tag, after release), a desktop-v* tag (desktop only)
+    # and a push to main (warms the Rust cache: build without bundle, nothing uploaded).
     if: |
-      github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      startsWith(github.event.workflow_run.head_branch, 'v')
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       startsWith(github.event.workflow_run.head_branch, 'v')) ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/desktop-v')))
     env:
-      RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
-      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+      RELEASE: ${{ github.event_name == 'workflow_run' || startsWith(github.ref, 'refs/tags/') }}
+      GIT_TAG: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     strategy:
       fail-fast: false
       matrix:
@@ -52,68 +78,84 @@ jobs:
           - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, platform: linux-x86_64 }
           - { os: windows-latest, target: x86_64-pc-windows-msvc, platform: windows-x86_64 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ github.event.workflow_run.head_branch }}
+          ref: ${{ github.event_name == 'workflow_run' && format('refs/tags/{0}', github.event.workflow_run.head_branch) || github.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: |
-            apps/shell/package-lock.json
-            web/package-lock.json
+            apps/desktop/package-lock.json
+            apps/web/package-lock.json
       - name: Verify release commit and version
+        if: env.RELEASE == 'true'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
-          version=$(node -p "require('./apps/shell/src-tauri/tauri.conf.json').version")
-          test "v$version" = "$RELEASE_TAG"
+          tag="${GIT_TAG#desktop-}"
+          version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          if [ "v$version" != "$tag" ]; then
+            echo "::error::tauri.conf.json version $version does not match tag $GIT_TAG"; exit 1
+          fi
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null; then
+            echo "::error::GitHub release $tag does not exist; publish the CLI release first"; exit 1
+          fi
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: apps/shell/src-tauri
+          workspaces: apps/desktop/src-tauri -> target
+          shared-key: desktop-${{ matrix.target }}
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') }}
       - name: Linux webview libraries
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - name: Web app build
-        working-directory: web
+        working-directory: apps/web
         run: npm ci && npm run build:app
-      - name: Shell tests
-        working-directory: apps/shell/src-tauri
-        if: runner.os != 'Windows'
-        run: cargo test --target ${{ matrix.target }}
+      - name: Warm cache build
+        if: env.RELEASE != 'true'
+        working-directory: apps/desktop
+        run: npm ci && npx tauri build --target ${{ matrix.target }} --no-bundle
       - name: Build
-        working-directory: apps/shell
+        if: env.RELEASE == 'true'
+        working-directory: apps/desktop
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm ci && npx tauri build --target ${{ matrix.target }}
       - name: Collect
-        working-directory: apps/shell
+        if: env.RELEASE == 'true'
+        working-directory: apps/desktop
         run: node scripts/release.mjs collect ${{ matrix.platform }} out
       - uses: actions/upload-artifact@v7
+        if: env.RELEASE == 'true'
         with:
           name: desktop-${{ matrix.platform }}
-          path: apps/shell/out/*
+          path: apps/desktop/out/*
 
   publish:
     needs: build
+    if: github.event_name == 'workflow_run' || startsWith(github.ref, 'refs/tags/desktop-v')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     env:
-      RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
-      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+      GIT_TAG: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ github.event.workflow_run.head_branch }}
+          ref: ${{ github.event_name == 'workflow_run' && format('refs/tags/{0}', github.event.workflow_run.head_branch) || github.ref }}
           persist-credentials: false
       - name: Verify release commit
         run: test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
@@ -125,5 +167,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node apps/shell/scripts/release.mjs latest out "${RELEASE_TAG#v}" "$GITHUB_REPOSITORY"
-          gh release upload "$RELEASE_TAG" out/* --clobber
+          tag="${GIT_TAG#desktop-}"
+          if ! gh release view "$tag" >/dev/null; then
+            echo "::error::GitHub release $tag does not exist; publish the CLI release first"; exit 1
+          fi
+          node apps/desktop/scripts/release.mjs latest out "${tag#v}" "$GITHUB_REPOSITORY"
+          gh release upload "$tag" out/* --clobber

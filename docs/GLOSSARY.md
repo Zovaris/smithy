@@ -1,7 +1,7 @@
 # Glossary
 
 One set of words for the web app and the TUI. When a label changes, it changes here, in
-`web/src/lib/router.ts` (`GROUPS`) and in `internal/tui/chat/nav.go` (`navGroups`); a test on each
+`apps/web/src/lib/router.ts` (`GROUPS`) and in `internal/tui/chat/nav.go` (`navGroups`); a test on each
 side keeps them equal.
 
 ## Navigation

@@ -2,7 +2,7 @@
 version: alpha
 name: smithy-web
 description: Slab on the web. Browser view of the same workspace as the TUI, on Sephiro's Temper theme.
-# Token names match docs/design/tui.md. Values: steel, from web/src/theme/temper.css (--t-* layer).
+# Token names match docs/design/tui.md. Values: steel, from apps/web/src/theme/temper.css (--t-* layer).
 colors:
   light:
     surface: "#f7f7f6"   # --t-bg
@@ -49,17 +49,17 @@ components:
 
 ## Overview
 
-The web app (`web/`, Preact; built into `internal/web/dist/app`) shows the same sessions, asks, links
+The web app (`apps/web/`, Preact; built into `internal/web/dist/app`) shows the same sessions, asks, links
 and settings as the TUI and follows the same rules as [tui.md](tui.md): flat, square, hierarchy from
 tiers, the theme accent for focus/you/active, signals only for state, one status vocabulary.
-Components come from Sephiro (`@zovaris/sephiro`); fixes go to Sephiro by PR, not into `web/`.
+Components come from Sephiro (`@zovaris/sephiro`); fixes go to Sephiro by PR, not into `apps/web/`.
 
 ## Colors
 
 Root attributes, one switch each:
 - `data-sephiro-theme="temper"`.
 - `data-accent="<theme>"` = `ui.theme` (frost, plum, moss, dune, dusk, rose, flexoki, tinta; steel sets none), read and
-  saved through the daemon (`/v1/settings/ui.theme`, `web/src/lib/theme.ts`), so web and TUI match.
+  saved through the daemon (`/v1/settings/ui.theme`, `apps/web/src/lib/theme.ts`), so web and TUI match.
 - `data-mode="light|dark"`, else `prefers-color-scheme`.
 
 `temper.css` maps `--t-*` (smithy roles) onto `--sph-*` (Sephiro tokens). Components read only
@@ -78,7 +78,7 @@ Root attributes, one switch each:
 | info | missing: add `--t-info` | missing |
 
 Known gaps: steel's web base is a graphite neutral, not TUI steel; no info token yet. Text on an
-accent fill uses `--sph-on-accent`. Text tiers clear 4.5:1 and the accent and signals 3:1 on every surface tier, in every theme and mode; `web/src/contrast.test.ts` holds them there.
+accent fill uses `--sph-on-accent`. Text tiers clear 4.5:1 and the accent and signals 3:1 on every surface tier, in every theme and mode; `apps/web/src/contrast.test.ts` holds them there.
 
 ## Typography
 
@@ -193,7 +193,7 @@ circles. Every mark has text or an `aria-label`; live updates use a polite live 
 | Batch, queue | `TaskBoard` | running spinner, waiting `?`, done, failed |
 | Period and view switch | `SegmentedControl` | active = accent fill, on-accent text |
 | Lifetime usage (Usage page) | `Stat`, `MetricTable`; the heatmap is local (`features/lifetime`), a chunk loaded when the page opens | tiles 6/3/2 to a row by container width; heatmap one tab stop, arrows move day (up/down) and week (left/right), hover or focus selects, the day line under the grid is a polite live region and each cell's `title`/`aria-label`; levels are quarters of active days in `--t-ember` mixed into `--t-card` at 32/55/78/100 %, empty 9 % text; weeks shown = what fits (8-53); the 7-day table drops Input and Cache read under 30 weeks of width |
-| Tabs, chips, rail, panels, charts | local `web/src/components` (`rail`, `panel`, `decision`, `charts`, `links`) | default, hover, focus-visible (2px accent ring), active, disabled, running, failed |
+| Tabs, chips, rail, panels, charts | local `apps/web/src/components` (`rail`, `panel`, `decision`, `charts`, `links`) | default, hover, focus-visible (2px accent ring), active, disabled, running, failed |
 
 Every interactive element is a `<button>` or `<a>`, with hover, focus-visible, active and disabled.
 Data views have loading, empty and error states.
@@ -206,12 +206,12 @@ Data views have loading, empty and error states.
 | Keep `temper.css` equal to `theme.go` | Drift a palette on one surface |
 | Depth from tiers, focus from accent | Radius, decorative shadows, gradients |
 | Square marks and text badges | Circle status dots |
-| Fix Sephiro upstream | Fork a Sephiro component in `web/` |
+| Fix Sephiro upstream | Fork a Sephiro component in `apps/web/` |
 | Motion behind the reduced-motion check | Motion that blocks input |
 
 ## Verification
 
-`bun` checks in `web/`, then Playwright screenshots at 390px and 1280px, in steel and one other theme,
+`bun` checks in `apps/web/`, then Playwright screenshots at 390px and 1280px, in steel and one other theme,
 light and dark. If this doc and the screenshots disagree, update the doc.
 
 ## Logo
@@ -227,7 +227,7 @@ flame in pixels (`kit.BigPlate`) in the accent colour.
 ## Agent marks
 
 A chat avatar shows the harness's mark: one monochrome path in `currentColor` (no brand colours),
-from `web/src/components/marks.tsx`, a lazy chunk; until it loads, and for a harness without a mark
+from `apps/web/src/components/marks.tsx`, a lazy chunk; until it loads, and for a harness without a mark
 (pi, dsh, anything new), the two-letter badge stays. The TUI keeps the agent's name: it has no text
 equivalent.
 

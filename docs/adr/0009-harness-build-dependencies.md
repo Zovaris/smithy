@@ -45,7 +45,7 @@ One command, two builds from the same source, commands and config:
   archive, ADR 0015), next to the smithy binaries, in
   `checksums.txt` and the build attestation; `install.sh` installs it next to smithy after the same
   checks, best effort.
-- The version is pinned (14.1.1) with one sha256 per upstream archive in `scripts/fetch-ripgrep.sh`;
+- The version is pinned (14.1.1) with one sha256 per upstream archive in `tools/scripts/fetch-ripgrep.sh`;
   a mismatch fails the release.
 - Its license (MIT or Unlicense) ships with the release as `ripgrep-LICENSE.txt`.
 - Without it, `internal/search` falls back to rg on PATH, then `git ls-files`, then a stdlib walker,

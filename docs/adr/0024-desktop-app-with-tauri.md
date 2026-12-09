@@ -6,15 +6,15 @@
 ## Context and Problem Statement
 
 v0.30 adds a desktop app that controls many daemons. It keeps watching them when its windows are
-closed and raises native notifications. It should reuse `web/` instead of adding a second UI.
+closed and raises native notifications. It should reuse `apps/web/` instead of adding a second UI.
 There is no budget for paid code signing (the Apple Developer Program or an Authenticode
-certificate). The repo is Go, with a Node toolchain for `web/` (ADR 0010). The research is in
+certificate). The repo is Go, with a Node toolchain for `apps/web/` (ADR 0010). The research is in
 TK-163 (apps, tauri3).
 
 ## Decision Outcome
 
-- **Stack.** Rust and Tauri 2 (2.13), in `apps/shell`. Rust is allowed only under `apps/`.
-  - The app bundles the `web/` build, made with a second Vite mode.
+- **Stack.** Rust and Tauri 2 (2.13), in `apps/desktop`. Rust is allowed only under `apps/`.
+  - The app bundles the `apps/web/` build, made with a second Vite mode.
   - It talks to daemons through Tauri's native HTTP and WebSocket plugins, so no browser Origin
     or CORS rules apply.
   - One window (amended 2026-12-06, see below).
@@ -84,6 +84,9 @@ TK-163 (apps, tauri3).
   meets Gatekeeper, and every new Windows user meets SmartScreen. The bundled UI talks to daemons
   of other versions, so it needs a supported version range and a contract test. The updater key
   is a single point of failure.
+- CI notes: release builds run no tests (the pull request check runs them) and restore a per-target
+  Rust cache warmed on `main`, with a 45-minute limit. A failed desktop build is redone with a
+  `desktop-vX.Y.Z` tag that uploads to the existing `vX.Y.Z` release, without re-tagging the CLI.
 
 ## Sources
 

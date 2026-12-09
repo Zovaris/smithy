@@ -9,7 +9,7 @@
 // $CHANGES_BASE) edits the Unreleased block of CHANGELOG.md, which only a release commit may do.
 // --released also fails while fragments remain. release merges the fragments into Unreleased,
 // opens the version section above it, deletes the fragments and moves versions beyond the newest
-// two into changelogs/archive.md. archive does only that last step and can be rerun.
+// two into docs/changelogs/archive.md. archive does only that last step and can be rerun.
 package main
 
 import (
@@ -28,9 +28,9 @@ const (
 	dir            = "changes"
 	changelog      = "CHANGELOG.md"
 	unreleasedHead = "## Unreleased"
-	archivePath    = "changelogs/archive.md"
+	archivePath    = "docs/changelogs/archive.md"
 	keepVersions   = 2
-	archiveLink    = "Older versions: [changelogs/archive.md](changelogs/archive.md)."
+	archiveLink    = "Older versions: [docs/changelogs/archive.md](docs/changelogs/archive.md)."
 	archiveHeader  = "# Changelog archive\n\nOlder versions, newest first. The current ones are in [CHANGELOG.md](../CHANGELOG.md).\n\n"
 )
 

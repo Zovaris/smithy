@@ -8,7 +8,7 @@ sentence each. The technical bullets go under `### Details`. The GitHub release 
 part above `### Details`. A version heading may end in a topic (`## vX.Y.Z — YYYY-MM-DD — Optimization
 update`); the release is then titled `vX.Y.Z: <topic>`.
 
-Older versions: [changelogs/archive.md](changelogs/archive.md).
+Older versions: [docs/changelogs/archive.md](docs/changelogs/archive.md).
 
 ## Unreleased
 

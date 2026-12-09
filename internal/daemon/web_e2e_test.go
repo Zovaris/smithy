@@ -18,9 +18,9 @@ func TestWebScreensServed(t *testing.T) {
 	t.Parallel()
 	if !web.Built() {
 		if os.Getenv("SMITHY_REQUIRE_WEB_BUILD") != "" {
-			t.Fatal("SMITHY_REQUIRE_WEB_BUILD is set but the web UI is the placeholder: build it (npm ci && npm run build in web/) before the harness tests")
+			t.Fatal("SMITHY_REQUIRE_WEB_BUILD is set but the web UI is the placeholder: build it (npm ci && npm run build in apps/web/) before the harness tests")
 		}
-		t.Skip("only the placeholder web UI is embedded: run npm ci && npm run build in web/ to test the screens")
+		t.Skip("only the placeholder web UI is embedded: run npm ci && npm run build in apps/web/ to test the screens")
 	}
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	body := func(url string) string {

@@ -22,8 +22,8 @@ version=$(cat "$here/VERSION" 2>/dev/null || echo dev)
 # link points the smithy command on PATH at $1 (a versioned install only) when install.sh made it a link.
 link() { [ ! -L "$cmd" ] || ln -sfn "$1" "$cmd" 2>/dev/null || true; }
 
-# Development: the skill folder is inside a checkout of the repo (skills/<name>/scripts or shared).
-for root in "$here/../../.." "$here/.."; do
+# Development: the skill folder is inside a checkout of the repo (skills/<name>/scripts or tools/launcher).
+for root in "$here/../../.." "$here/../.."; do
   if [ -f "$root/go.mod" ] && grep -q "^module github.com/$repo\$" "$root/go.mod" && command -v go >/dev/null 2>&1; then
     root=$(cd "$root" && pwd -P); key=$(printf %s "$root" | cksum | cut -d ' ' -f 1)
     bin="$data/dev/$key/smithy"

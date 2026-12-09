@@ -1,26 +1,35 @@
 #!/usr/bin/env bash
+# The routing in .github/ci-paths.yml: which check.yml jobs a pull request touching these paths runs.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 expect() {
   local expected=$1 actual
   shift
-  actual=$(printf '%s\0' "$@" | bash scripts/ci-scope.sh)
+  actual=$(python3 tests/ci/match.py .github/ci-paths.yml "$@")
   if [[ $actual != "$expected" ]]; then
     printf 'Paths: %s\nExpected:\n%s\nActual:\n%s\n' "$*" "$expected" "$actual" >&2
     return 1
   fi
 }
 
-expect $'go=false\nweb=false\nskills=false\nlauncher=false' changes/example.md docs/adr/example.md
-expect $'go=false\nweb=false\nskills=true\nlauncher=false' skills/hush/SKILL.md
-expect $'go=false\nweb=false\nskills=false\nlauncher=false' apps/shell/src-tauri/src/main.rs
-expect $'go=false\nweb=true\nskills=true\nlauncher=false' 'web/a b.ts' skills/smelt/SKILL.md
+none=$'go=false\nweb=false\nskills=false\nlauncher=false'
+all=$'go=true\nweb=true\nskills=true\nlauncher=true'
+expect "$none" changes/example.md docs/adr/example.md README.md
+expect "$none" apps/desktop/src-tauri/src/main.rs .github/workflows/apps.yml
+expect $'go=false\nweb=false\nskills=true\nlauncher=false' skills/hush/SKILL.md skills/smelt/references/plan.md
+expect $'go=false\nweb=false\nskills=true\nlauncher=false' tests/tend/run.sh
+expect $'go=false\nweb=true\nskills=false\nlauncher=false' 'apps/web/src/a b.ts'
+expect $'go=false\nweb=true\nskills=true\nlauncher=false' 'apps/web/a b.ts' skills/smelt/SKILL.md
 expect $'go=true\nweb=true\nskills=false\nlauncher=false' internal/web/web.go
 expect $'go=true\nweb=false\nskills=false\nlauncher=false' cmd/smithy/main.go
-expect $'go=true\nweb=false\nskills=false\nlauncher=true' shared/smithy.cmd
-expect $'go=true\nweb=true\nskills=true\nlauncher=true' .github/workflows/check.yml
-expect $'go=true\nweb=true\nskills=true\nlauncher=true' new-component/README.md
+expect $'go=true\nweb=false\nskills=false\nlauncher=true' tools/launcher/smithy.cmd
+expect $'go=true\nweb=false\nskills=true\nlauncher=true' skills/tend/scripts/smithy
+expect "$all" .github/workflows/check.yml
+expect "$all" .github/ci-paths.yml
+expect "$all" new-component/README.md
+expect "$all" docs/diagram.png
+expect "$all" README.md tests/run.sh
 echo 'CI path checks: ok'
 
 release_check_tmp=$(mktemp -d)

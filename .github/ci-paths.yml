@@ -1,0 +1,56 @@
+# Which check.yml jobs a pull request runs, read by dorny/paths-filter in the scope job.
+# A bucket is true when any changed file matches one of its globs (picomatch, dot files included).
+# A file no bucket below names (not even docs) turns every bucket on. Tested by tests/ci/run.sh.
+
+# Runs nothing in check.yml: prose, changelog fragments, and the desktop app (apps.yml checks it).
+docs: &docs
+  - '*.md'
+  - 'docs/**/*.md'
+  - 'changes/*.md'
+  - 'apps/desktop/**'
+  - '.github/workflows/apps.yml'
+
+go: &go
+  - 'cmd/**'
+  - 'internal/**'
+  - 'go.mod'
+  - 'go.sum'
+  - '.golangci.yml'
+  - 'install.sh'
+  - 'uninstall.sh'
+  - 'tools/launcher/**'
+  - 'tools/sync-shared/**'
+  - 'tests/shared/**'
+  - 'skills/*/scripts/**'
+
+web: &web
+  - 'apps/web/**'
+  - 'internal/web/**'
+  - 'internal/tui/chat/chat_popup.go'
+
+skills: &skills
+  - 'skills/**'
+  - 'tests/skills.sh'
+  - 'tests/ledger/**'
+  - 'tests/route/**'
+  - 'tests/scout/**'
+  - 'tests/tend/**'
+  - 'tests/warden/**'
+
+launcher: &launcher
+  - 'install.sh'
+  - 'uninstall.sh'
+  - 'tools/launcher/**'
+  - 'tools/sync-shared/**'
+  - 'tests/shared/**'
+  - 'skills/*/scripts/**'
+
+# Every file, and every file some bucket names: when the counts differ, everything runs.
+all:
+  - '**'
+known:
+  - *docs
+  - *go
+  - *web
+  - *skills
+  - *launcher
