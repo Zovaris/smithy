@@ -91,6 +91,7 @@ Used by the skills
   guard         dangerous-command guard: check a command, Claude Code hook, list
                 the rules
   guard-tests   pre-edit hook: blocks test edits in the green phase
+  guide         print a use-smithy guide: delegate, settings
   harness       "<harness> <adapter>" for this shell
   mcp           MCP server (stdio) for driven CLIs: board, memory, ask, secret
                 calls, search

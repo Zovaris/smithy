@@ -118,6 +118,7 @@ var helpDocs = map[string]helpDoc{
 	"wait-turn":   {groupSkills, []string{"smithy wait-turn my-batch t2"}, []string{"cards", "wait"}},
 	"worktree":    {groupSkills, []string{"smithy worktree add . feat/42-login main"}, []string{"names", "cleanup"}},
 
+	"guide":      {groupSkills, []string{"smithy guide delegate", "smithy guide settings"}, []string{"spawn", "config"}},
 	"spawn":      {groupSkills, []string{"smithy spawn --role build brief.md", "smithy spawn --model opencode:deepseek/deepseek-chat brief.md"}, []string{"await", "roster"}},
 	"await":      {groupSkills, []string{"smithy await t-0a1b2c3d4e", "smithy await t-0a1b2c3d4e --timeout 60"}, []string{"spawn", "answer"}},
 	"get":        {groupSkills, []string{"smithy get t-0a1b2c3d4e"}, []string{"await"}},

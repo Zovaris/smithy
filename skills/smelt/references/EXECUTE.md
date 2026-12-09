@@ -8,13 +8,14 @@ rulings. For tasks that can run at the same time in separate worktrees and PRs, 
 
 ## Models
 
-Each implementer agent gets the model `smithy route --file <task file> --speed <speed> --domain
-"<the product's nouns, e.g. secret for a secret scanner>"` picks
-(cheap, mid or strong, from the task's risk, difficulty and size); tasks you build yourself
+Each implementer agent runs on the `build` role at the minimum tier `smithy route --file <task file>
+--speed <speed> --domain "<the product's nouns, e.g. secret for a secret scanner>"` picks
+(cheap, mid or strong, from the task's risk, difficulty and size), on the roster model it prints
+(`smithy spawn --role build`, `references/DELEGATE.md` in use-smithy); tasks you build yourself
 skip it. Each check agent gets `smithy route --agent <name>` (the adversary and security run on
 at least mid); the last fix round uses strong. You may move a pick one tier with a reason (a
 domain noun, like "secret" in a secret scanner, is not risk), never below the `--agent` floor;
-a model the user named always wins. A tier whose model is unset prints `-`: use-smithy's model-tier rule.
+a model the user named always wins. A role with no roster model prints `-`: use-smithy's Roster rule.
 
 ## Loop
 
