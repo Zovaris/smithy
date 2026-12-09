@@ -5,13 +5,13 @@
 #   curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s -- --update  # same, as an update
 #   ... | sh -s -- --no-skills   # binary only, skip `smithy skills install`
 #   ... | sh -s -- --server|--client|--both [--yes] [--dry-run]   # pick the role without the question
-#   ... | sh -s -- --desktop | --no-desktop   # the desktop app, without the question
+#   ... | sh -s -- --desktop | --no-desktop | --no-cli   # the desktop app too, or not; --no-cli: the app only
 # Installs the smithy binary, then runs `smithy skills install`, which copies the
 # skills into every agent it finds. On a terminal it first asks the role: server (the daemon runs
 # here as a service, smithy daemon install, plus the skills), client (binary only, it connects to a
-# server elsewhere) or both (the default). Then it asks whether to install the desktop app too (not
-# for a server or --update; the app updates itself). --yes asks nothing and skips the app unless
-# --desktop; --dry-run prints the plan only.
+# server elsewhere) or both (the default). Before that it asks what to install: the CLI, the skills
+# (they need the CLI) and the desktop app (not on --update; the app updates itself). --yes asks
+# nothing: CLI and skills, the app only with --desktop; --dry-run prints the plan only.
 # Downloads smithy-<os>-<arch>.tar.gz (smithy-windows-amd64.zip) from the GitHub release, checks it
 # against the release's checksums.txt and its build attestation (gh), and unpacks smithy, smithy-md,
 # rg and their licenses into ~/.local/share/smithy/versions/<version>/
@@ -25,7 +25,7 @@ home=${SMITHY_HOME:-$HOME/.smithy}
 case ${XDG_DATA_HOME:-} in /*) data=$XDG_DATA_HOME/smithy ;; *) data=$HOME/.local/share/smithy ;; esac
 case ${XDG_BIN_HOME:-} in /*) bindir=$XDG_BIN_HOME ;; *) bindir=$HOME/.local/bin ;; esac
 limit=${SMITHY_DOWNLOAD_TIMEOUT:-120}
-noskills=; version=; role=; yes=; dry=; update=; desktop=
+noskills=; version=; role=; yes=; dry=; update=; desktop=; nocli=
 for a in "$@"; do
   case $a in
     --update) update=1 ;;
@@ -37,6 +37,7 @@ for a in "$@"; do
     --dry-run) dry=1 ;;
     --desktop) desktop=yes ;;
     --no-desktop) desktop=no ;;
+    --no-cli) nocli=1; noskills=1; desktop=yes ;;
     *) version=$a ;;
   esac
 done
@@ -48,21 +49,31 @@ die() { say "$*"; exit 3; }
 tty=${SMITHY_TTY:-/dev/tty}
 ontty() { [ -z "$yes" ] && { [ -n "${SMITHY_TTY:-}" ] || [ -t 2 ]; } && { : < "$tty"; } 2>/dev/null; }
 
+# What to install, asked on a terminal unless a flag already chose: the skills need the CLI (it
+# copies them and they run it), the desktop app works alone (it pairs with a server).
+if [ -z "$update" ] && [ -z "$desktop" ] && [ -z "$noskills" ] && [ -z "$role" ] && ontty; then
+  printf '%s\n' 'smithy install: what do you want to install?' \
+    '  1) CLI      the smithy command (also as smt)' \
+    '  2) skills   for every coding agent found (installs the CLI too)' \
+    '  3) desktop  the desktop app' >&2
+  printf 'smithy install: numbers separated by spaces [1 2 3] ' >&2
+  ans=; read -r ans < "$tty" || true
+  case $ans in *[123]*) ;; *) ans='1 2 3' ;; esac
+  case $ans in *2*) ;; *) noskills=1 ;; esac
+  case $ans in *3*) desktop=yes ;; *) desktop=no ;; esac
+  case $ans in *1*|*2*) ;; *) nocli=1 ;; esac
+fi
+
 # The role: server runs the daemon here as a service (smithy daemon install) and gets the skills;
 # client only connects to a server elsewhere (binary only); both, the default, gets the skills and
 # lets bare smithy start the daemon when you need it. Asked on a terminal unless a flag says.
-if [ -z "$role" ] && [ -z "$update" ] && ontty; then
+if [ -z "$role" ] && [ -z "$update" ] && [ -z "$nocli" ] && ontty; then
   printf 'smithy install: install for [1] server (daemon as a service + skills)  [2] client (connects to a server)  [3] both? [3] ' >&2
   ans=; read -r ans < "$tty" || true
   case $ans in 1|server|s) role=server ;; 2|client|c) role=client ;; *) role=both ;; esac
 fi
 role=${role:-both}
 [ "$role" = client ] && noskills=1
-if [ -z "$desktop" ] && [ -z "$update" ] && [ "$role" != server ] && ontty; then
-  printf 'smithy install: also install the desktop app? [Y/n] ' >&2
-  ans=; read -r ans < "$tty" || true
-  case $ans in n|N|no|No) desktop=no ;; *) desktop=yes ;; esac
-fi
 
 case "$(uname -s)" in
   Darwin) os=darwin ;; Linux) os=linux ;; MINGW*|MSYS*|CYGWIN*) os=windows ;;
@@ -92,6 +103,10 @@ case $version in ""|*[!0-9A-Za-z.-]*|.*) [ -z "$version" ] || die "bad version: 
 
 if [ -n "$dry" ]; then
   say "dry run, nothing changes; role $role"
+  if [ -n "$nocli" ]; then
+    if [ -n "$dasset" ]; then say "would install the desktop app ($dasset) only"; else say "no desktop app build for $os/$arch; nothing to install"; fi
+    exit 0
+  fi
   say "would download ${version:+v$version}${version:-the latest release} ($asset), check its checksum and attestation, unpack it into $vdir and link $bindir/$exe"
   if [ -n "$noskills" ]; then say "would skip the skills"; else say "would run: smithy skills install"; fi
   [ "$role" = server ] && say "would run: smithy daemon install (the daemon as a service of this user, mode persistent)"
@@ -135,6 +150,47 @@ if [ -z "$version" ]; then
   version=${version#v}
   [ -n "$version" ] || die "can't find the latest release; pass a version: sh -s 0.14.1"
 fi
+
+# The desktop app is optional: any failure here says why and leaves the CLI installed.
+desk() {
+  if [ -z "$dasset" ]; then say "no desktop app build for $os/$arch yet; skipped"; return 0; fi
+  page="https://github.com/$repo/releases/tag/v$version"
+  if ! get desktop-checksums.txt || [ ! -s "$tmp/desktop-checksums.txt" ]; then
+    say "v$version has no desktop-checksums.txt, so the app can't be checked; download it from $page"; return 0
+  fi
+  dwant=$(sum "$dasset" desktop-checksums.txt)
+  [ -n "$dwant" ] || { say "v$version ships no $dasset; desktop app skipped"; return 0; }
+  say "downloading the desktop app ($dasset)"
+  get "$dasset" || { say "can't download $dasset: $(tr '\n' ' ' < "$tmp/err" 2>/dev/null)"; return 0; }
+  [ "$dwant" = "$(sha "$tmp/$dasset")" ] || { say "checksum mismatch for $dasset; desktop app not installed"; return 0; }
+  if attest; then
+    rc=0; watch gh attestation verify "$tmp/$dasset" -R "$repo" >/dev/null 2>&1 || rc=$?
+    [ $rc -eq 0 ] || { say "$dasset has no valid build attestation for $repo; desktop app not installed"; return 0; }
+  elif [ "${SMITHY_ALLOW_UNATTESTED:-}" != 1 ]; then
+    say "can't verify the build attestation of $dasset (no gh); desktop app not installed"; return 0
+  fi
+  case $os in
+    darwin)
+      mnt="$tmp/mnt"; mkdir -p "$mnt"
+      hdiutil attach -nobrowse -readonly -quiet -mountpoint "$mnt" "$tmp/$dasset" || { say "can't open $dasset; desktop app not installed"; return 0; }
+      apps=/Applications; [ -w "$apps" ] || { apps=$HOME/Applications; mkdir -p "$apps"; }
+      rc=0; { rm -rf "$apps/smithy.app" && ditto "$mnt/smithy.app" "$apps/smithy.app"; } || rc=$?
+      hdiutil detach -quiet "$mnt" || true
+      [ $rc -eq 0 ] || { say "can't copy smithy.app to $apps; desktop app not installed"; return 0; }
+      # Not notarized: clear the quarantine flag so Gatekeeper opens it without the Open Anyway step.
+      xattr -dr com.apple.quarantine "$apps/smithy.app" 2>/dev/null || true
+      say "installed the desktop app to $apps/smithy.app" ;;
+    linux)
+      mkdir -p "$data/desktop" "$bindir"
+      { mv -f "$tmp/$dasset" "$data/desktop/smithy-desktop.AppImage" && chmod +x "$data/desktop/smithy-desktop.AppImage" &&
+        ln -sfn "$data/desktop/smithy-desktop.AppImage" "$bindir/smithy-desktop"; } || { say "can't install the AppImage; desktop app not installed"; return 0; }
+      say "installed the desktop app; open it with: smithy-desktop" ;;
+    windows)
+      "$tmp/$dasset" /S || { say "the desktop installer failed; run it yourself from $page"; return 0; }
+      say "installed the desktop app (Start menu: smithy)" ;;
+  esac
+}
+if [ -n "$nocli" ]; then desk; exit 0; fi
 
 get checksums.txt || fail
 [ -s "$tmp/checksums.txt" ] || { echo "release is missing checksums.txt" > "$tmp/err"; fail; }
@@ -238,44 +294,5 @@ case $role in
   both) [ -n "$update" ] || say "bare smithy starts the daemon when you need it; to keep it always on: $bindir/$exe daemon install" ;;
 esac
 
-# The desktop app is optional: any failure here says why and leaves the CLI installed.
-desk() {
-  if [ -z "$dasset" ]; then say "no desktop app build for $os/$arch yet; skipped"; return 0; fi
-  page="https://github.com/$repo/releases/tag/v$version"
-  if ! get desktop-checksums.txt || [ ! -s "$tmp/desktop-checksums.txt" ]; then
-    say "v$version has no desktop-checksums.txt, so the app can't be checked; download it from $page"; return 0
-  fi
-  dwant=$(sum "$dasset" desktop-checksums.txt)
-  [ -n "$dwant" ] || { say "v$version ships no $dasset; desktop app skipped"; return 0; }
-  say "downloading the desktop app ($dasset)"
-  get "$dasset" || { say "can't download $dasset: $(tr '\n' ' ' < "$tmp/err" 2>/dev/null)"; return 0; }
-  [ "$dwant" = "$(sha "$tmp/$dasset")" ] || { say "checksum mismatch for $dasset; desktop app not installed"; return 0; }
-  if attest; then
-    rc=0; watch gh attestation verify "$tmp/$dasset" -R "$repo" >/dev/null 2>&1 || rc=$?
-    [ $rc -eq 0 ] || { say "$dasset has no valid build attestation for $repo; desktop app not installed"; return 0; }
-  elif [ "${SMITHY_ALLOW_UNATTESTED:-}" != 1 ]; then
-    say "can't verify the build attestation of $dasset (no gh); desktop app not installed"; return 0
-  fi
-  case $os in
-    darwin)
-      mnt="$tmp/mnt"; mkdir -p "$mnt"
-      hdiutil attach -nobrowse -readonly -quiet -mountpoint "$mnt" "$tmp/$dasset" || { say "can't open $dasset; desktop app not installed"; return 0; }
-      apps=/Applications; [ -w "$apps" ] || { apps=$HOME/Applications; mkdir -p "$apps"; }
-      rc=0; { rm -rf "$apps/smithy.app" && ditto "$mnt/smithy.app" "$apps/smithy.app"; } || rc=$?
-      hdiutil detach -quiet "$mnt" || true
-      [ $rc -eq 0 ] || { say "can't copy smithy.app to $apps; desktop app not installed"; return 0; }
-      # Not notarized: clear the quarantine flag so Gatekeeper opens it without the Open Anyway step.
-      xattr -dr com.apple.quarantine "$apps/smithy.app" 2>/dev/null || true
-      say "installed the desktop app to $apps/smithy.app" ;;
-    linux)
-      mkdir -p "$data/desktop" "$bindir"
-      { mv -f "$tmp/$dasset" "$data/desktop/smithy-desktop.AppImage" && chmod +x "$data/desktop/smithy-desktop.AppImage" &&
-        ln -sfn "$data/desktop/smithy-desktop.AppImage" "$bindir/smithy-desktop"; } || { say "can't install the AppImage; desktop app not installed"; return 0; }
-      say "installed the desktop app; open it with: smithy-desktop" ;;
-    windows)
-      "$tmp/$dasset" /S || { say "the desktop installer failed; run it yourself from $page"; return 0; }
-      say "installed the desktop app (Start menu: smithy)" ;;
-  esac
-}
 [ "$desktop" = yes ] && desk
 exit 0
