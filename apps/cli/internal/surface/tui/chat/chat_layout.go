@@ -193,7 +193,7 @@ func (m chatView) tabStrip(w int) (string, []tabHit, int) {
 		}
 		text := " " + title + " "
 		if s.state == "running" {
-			text = " " + t.Spinner(m.frame) + text
+			text = " " + m.spinner() + text
 		}
 		return tab{s.id, text}
 	}
@@ -350,8 +350,16 @@ func (m chatView) sideRows() (rows, urls []string) {
 		}
 		rows = append(rows, two(dim.Render("spent"), r))
 	}
-	if work, files := m.workDone(iw); work != "" {
-		rows = append(rows, "", head("work"), txt.Render(work))
+	work, files := m.workDone(iw)
+	rate := m.tpsSummary(m.current)
+	if work != "" || rate != "" {
+		rows = append(rows, "", head("work"))
+		if work != "" {
+			rows = append(rows, txt.Render(work))
+		}
+		if rate != "" {
+			rows = append(rows, txt.Render(rate))
+		}
 		for _, f := range files {
 			rows = append(rows, t.Fg(t.Info).Render(t.G.On+" ")+dim.Render(f))
 		}
@@ -521,7 +529,7 @@ func (m chatView) sideLinks(s chatSession, iw int) (rows, urls []string) {
 				col, badge = t.Err, dim.Render("ci ")+t.Fg(t.Err).Render(t.G.Fail)
 			case "":
 			default:
-				col, badge = t.Warn, dim.Render("ci ")+t.Fg(t.Warn).Render(t.Spinner(m.frame))
+				col, badge = t.Warn, dim.Render("ci ")+t.Fg(t.Warn).Render(m.spinner())
 			}
 			head(p.URL, fmt.Sprintf("PR #%d", p.Number), col, kit.Short(p.Title, iw-12))
 			state := dim.Render(strings.ToLower(p.State))
@@ -596,7 +604,7 @@ func (m chatView) sideChanges(s chatSession, iw int) (rows, urls []string) {
 		case "failing":
 			return t.Fg(t.Err).Render(t.G.Fail), t.Fg(t.Err).Render("failing")
 		case "pending":
-			return dim.Render(t.Spinner(m.frame)), dim.Render("pending")
+			return dim.Render(m.spinner()), dim.Render("pending")
 		}
 		return " ", ""
 	}

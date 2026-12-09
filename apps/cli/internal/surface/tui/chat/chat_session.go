@@ -368,6 +368,10 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 				m.toks = map[string]int64{}
 			}
 			m.toks[id] += u.Input + u.Output
+			if m.turnOut == nil {
+				m.turnOut = map[string]int64{}
+			}
+			m.turnOut[id] += u.Output
 			if m.ctx == nil {
 				m.ctx = map[string]int64{}
 			}

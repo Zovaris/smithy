@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"encoding/json"
 	"time"
 
 	"context"
@@ -125,5 +126,42 @@ func TestSweepArchiveIdleSkipsLiveAndWaiting(t *testing.T) {
 	}
 	if n := sv.SweepArchive(); n != 0 {
 		t.Fatalf("second sweep archived %d, want 0 (a restore counts as activity)", n)
+	}
+}
+
+func TestArchiveTurnSessionsHidesFakeChatTurns(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "events.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	for _, s := range []Session{
+		{ID: "chat", Title: "fix the build", Status: StatusDone},
+		{ID: "h-1", Title: "turn-1.prompt.md", Parent: "chat", Status: StatusDone},
+		{ID: "h-2", Title: "turn-12.prompt.md", Parent: "chat", Status: StatusDone},
+		{ID: "h-3", Title: "turn-1.prompt.md", Status: StatusDone},
+		{ID: "h-4", Title: "turn-1.prompt.md", Parent: "warden:w", Status: StatusDone},
+		{ID: "t-1", Title: "review the diff", Parent: "chat", Status: StatusDone},
+		{ID: "h-5", Title: "turn-x.prompt.md", Parent: "chat", Status: StatusDone},
+	} {
+		b, _ := json.Marshal(s)
+		if _, err := st.Append(store.Event{Kind: KindSessionStarted, Session: s.ID, Data: b}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sv, err := New(st, "token", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := sv.ArchiveTurnSessions(); n != 2 {
+		t.Fatalf("archived %d, want 2", n)
+	}
+	for id, want := range map[string]bool{"chat": false, "h-1": true, "h-2": true, "h-3": false, "h-4": false, "t-1": false, "h-5": false} {
+		if got, _ := sv.session(id); got.Archived != want {
+			t.Errorf("%s archived=%v, want %v", id, got.Archived, want)
+		}
+	}
+	if n := sv.ArchiveTurnSessions(); n != 0 {
+		t.Fatalf("second run archived %d, want 0", n)
 	}
 }

@@ -46,8 +46,13 @@ func TestCacheIndicatorOmitsUnknownParts(t *testing.T) {
 	}
 	expires := now.Add(5 * time.Minute)
 	busEv(t, &m, daemon.KindSessionCache, "s1", usage.Usage{Input: 50, CacheRead: 40, CacheWrite: 10, CacheExpiresAt: &expires})
-	if got := m.cacheIndicator(); got != "cache 40% · ~5m" {
+	if got := m.cacheIndicator(); got != "cache 40% · 5m left" {
 		t.Fatalf("cache with TTL: %q", got)
+	}
+	floor := now.Add(4*time.Minute + 30*time.Second)
+	busEv(t, &m, daemon.KindSessionCache, "s1", usage.Usage{Input: 50, CacheRead: 40, CacheWrite: 10, CacheExpiresAt: &floor, CacheExpiryMinimum: true})
+	if got := m.cacheIndicator(); got != "cache 40% · ≥ 4m left" {
+		t.Fatalf("cache with a minimum TTL: %q", got)
 	}
 	now = expires
 	if got := m.cacheIndicator(); got != "cache 40%" {

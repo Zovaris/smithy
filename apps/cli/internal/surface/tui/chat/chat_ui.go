@@ -176,6 +176,7 @@ func (m *chatView) track(id, kind string) {
 		if state == "running" && s.state != "running" {
 			s.turn = m.clockNow()
 			delete(m.streamed, id)
+			delete(m.turnOut, id)
 		}
 		if state == "done" && s.state == "running" && !s.turn.IsZero() && m.answered(id) {
 			agent, model := s.agent, s.model
@@ -183,6 +184,7 @@ func (m *chatView) track(id, kind string) {
 				agent, model = m.setupSt.Default.Agent, m.setupSt.Default.Model
 			}
 			foot := turnFooter(agent, model, m.since(s.turn).Round(100*time.Millisecond), m.tokRate(id), " "+m.th.G.Dot+" ")
+			m.endTurnTPS(id)
 			prev := m.convs[id]
 			if id == m.current {
 				prev = m.msgs
@@ -1056,7 +1058,7 @@ func (m chatView) toolRows(i, w int, open, last bool) []string {
 	case "failed":
 		mark, col = t.Fg(t.Err).Render(t.G.Fail), t.Err
 	case "running":
-		mark, col = t.Fg(t.Warn).Render(t.Spinner(m.frame)), t.Warn
+		mark, col = t.Fg(t.Warn).Render(m.spinner()), t.Warn
 		n := ansi.StringWidth(tl.Arg)
 		arg = t.Shimmer(tl.Arg, math.Mod(float64(m.frame)*0.6, float64(n+12))-6)
 	}

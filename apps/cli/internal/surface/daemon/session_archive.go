@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"strconv"
 	"time"
 
@@ -75,6 +76,27 @@ func (sv *Server) SweepArchive() int {
 	n := 0
 	for _, id := range ids {
 		l := sv.sessions[id]
+		if _, err := sv.appendLocked(KindSessionArchive, id, map[string]bool{"archived": true}); err != nil {
+			break
+		}
+		l.s.Archived = true
+		n++
+	}
+	return n
+}
+
+var turnTitle = regexp.MustCompile(`^turn-[0-9]+\.prompt\.md$`)
+
+// ArchiveTurnSessions archives the child sessions older builds announced for each chat turn
+// (title turn-<n>.prompt.md under a chat session) and returns how many went.
+func (sv *Server) ArchiveTurnSessions() int {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	n := 0
+	for id, l := range sv.sessions {
+		if l.s.Archived || !turnTitle.MatchString(l.s.Title) || sv.sessions[l.s.Parent] == nil {
+			continue
+		}
 		if _, err := sv.appendLocked(KindSessionArchive, id, map[string]bool{"archived": true}); err != nil {
 			break
 		}

@@ -165,3 +165,29 @@ func TestSettledSplashBilletIsBrandEmberInEveryTheme(t *testing.T) {
 		t.Fatal("the brand ember is #f2762e dark and #c2410c light, whatever the theme accent")
 	}
 }
+
+func TestSplashMarkIsSolidInEveryFrame(t *testing.T) {
+	t.Parallel()
+	th := kit.NewTheme(true, colorprofile.TrueColor, true)
+	s := kit.Anvil(1)
+	for k := range splashLen {
+		sc := anvilScene{s: s, ax: 10, ay: 4, rise: kit.Clamp01(float64(k-1) / 4), glow: kit.Clamp01(float64(k-6) / 4), fade: 1}
+		hot, steel := map[string]bool{}, map[string]bool{}
+		for y := 0; y < s.H(); y++ {
+			for x := 0; x < s.W(); x++ {
+				if !s.On(x, y) {
+					continue
+				}
+				c := rgb(markPixel(th, sc, x, y))
+				if s.Hot(x, y) {
+					hot[c] = true
+				} else {
+					steel[c] = true
+				}
+			}
+		}
+		if len(hot) != 1 || len(steel) != 1 {
+			t.Fatalf("frame %d dithers inside the mark: billet %v, anvil %v", k, hot, steel)
+		}
+	}
+}

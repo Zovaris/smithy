@@ -11,8 +11,8 @@
 .statusbar .st { font-weight: 400; }
 .statusbar .st.q::before, .statusbar .st.done::before { background: var(--t-ok); }
 .statusbar .st.need::before { background: var(--t-wait); }
-.statusbar .st.run::before { content: ""; width: 7px; height: 7px; background: var(--t-ember); animation: mark-blink 1.2s steps(2) infinite; }
-@keyframes mark-blink { 50% { opacity: .45; } }
+.statusbar .st.run::before { content: ""; width: 7px; height: 7px; background: var(--t-ember); animation: ember-pulse 1.6s ease-in-out infinite; }
+@keyframes ember-pulse { 50% { opacity: .35; transform: scale(.72); } }
 .statusbar span.st.need { color: var(--t-wait-text); }
 /* The mode is the bar's one control: 32px tall like every control, its 3px above and below the
    26px line taken from outside it. */
