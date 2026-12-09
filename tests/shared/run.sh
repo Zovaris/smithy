@@ -268,12 +268,24 @@ t "install.sh: --client installs the binary only" 'LK s2 "$L/install.sh" --clien
 t "install.sh: the role question on a tty (2 is client)" 'echo 2 > "$L/ans"; LK s3 env SMITHY_TTY="$L/ans" "$L/install.sh" 0.0.0 && grep -q "\[1\] server" "$L/err" && ! grep -q "skills install" "$L/khs3/calls" 2>/dev/null'
 t "install.sh: --yes asks nothing and installs both" 'echo 1 > "$L/ans"; LK s4 env SMITHY_TTY="$L/ans" "$L/install.sh" --yes 0.0.0 && ! grep -q "\[1\] server" "$L/err" && grep -qx "skills install" "$L/khs4/calls" && ! grep -q "daemon install" "$L/khs4/calls"'
 t "install.sh: --dry-run downloads nothing" 'rm -f "$L/rel-full.gets"; LK s5 "$L/install.sh" --server --dry-run 0.0.0 </dev/null && grep -q "would run: smithy daemon install" "$L/err" && [ ! -e "$L/rel-full.gets" ] && [ ! -e "$L/khs5/.local/share/smithy" ]'
+# install.sh: the desktop app (asked on a terminal, never for --yes, --update or a server; failures keep the CLI)
+mkrel "$L/rel-desk"; printf '#!/bin/sh\necho fake-desktop\n' > "$L/rel-desk/smithy-desktop-linux-x86_64.AppImage"
+(cd "$L/rel-desk" && echo "$(sha smithy-desktop-linux-x86_64.AppImage)  smithy-desktop-linux-x86_64.AppImage" > desktop-checksums.txt)
+cp -R "$L/rel-desk" "$L/rel-deskbad"; echo tampered >> "$L/rel-deskbad/smithy-desktop-linux-x86_64.AppImage"
+t "install.sh: --dry-run --desktop names the app" 'LK d1 "$L/install.sh" --desktop --dry-run 0.0.0 </dev/null && grep -qE "would install the desktop app|no desktop app build" "$L/err"'
+t "install.sh: the desktop question on a tty (n skips it)" 'echo n > "$L/ans"; rm -f "$L/rel-full.gets"; LK d2 env SMITHY_TTY="$L/ans" "$L/install.sh" --both 0.0.0 && grep -q "also install the desktop app" "$L/err" && ! grep -q desktop "$L/rel-full.gets"'
+t "install.sh: --yes skips the desktop question and the app" ': > "$L/ans"; rm -f "$L/rel-full.gets"; LK d3 env SMITHY_TTY="$L/ans" "$L/install.sh" --yes 0.0.0 && ! grep -q "desktop app?" "$L/err" && ! grep -q desktop "$L/rel-full.gets"'
+t "install.sh: no desktop question for a server or --update" ': > "$L/ans"; LK d4 env SMITHY_TTY="$L/ans" "$L/install.sh" --server 0.0.0 && LK d4b env SMITHY_TTY="$L/ans" "$L/install.sh" --update 0.0.0 && ! grep -q "desktop app?" "$L/err"'
+t "install.sh: --desktop on a release without desktop checksums keeps the CLI" 'LK d5 "$L/install.sh" --desktop 0.0.0 </dev/null && grep -qE "no desktop-checksums.txt|no desktop app build" "$L/err" && [ -x "$L/khd5/.local/share/smithy/versions/0.0.0/smithy" ]'
+t "install.sh: --desktop installs the AppImage (linux amd64)" '[ "$hos/$harch" != linux/amd64 ] || { FAKE_REL="$L/rel-desk" LK d6 "$L/install.sh" --desktop 0.0.0 </dev/null && [ "$("$L/khd6/.local/bin/smithy-desktop")" = fake-desktop ] && grep -q "smithy-desktop-linux-x86_64.AppImage" "$L/rel-desk.attested"; }'
+t "install.sh: a bad desktop checksum keeps the CLI and skips the app (linux amd64)" '[ "$hos/$harch" != linux/amd64 ] || { FAKE_REL="$L/rel-deskbad" LK d7 "$L/install.sh" --desktop 0.0.0 </dev/null && grep -q "checksum mismatch for smithy-desktop" "$L/err" && [ ! -e "$L/khd7/.local/bin/smithy-desktop" ] && [ -x "$L/khd7/.local/share/smithy/versions/0.0.0/smithy" ]; }'
 t "install.sh: rejects a bad version" 'env -u SMITHY_BIN HOME="$L/Hbad" SMITHY_HOME="$L/bad" PATH="$L/sys" "$L/install.sh" "../x" 2>"$L/err"; [ $? -eq 3 ] && grep -q "bad version" "$L/err"'
 # standard layout: ~/.local/share/smithy/versions + ~/.local/bin/smithy, uninstall
 LI() { h=$1; shift; env -u SMITHY_BIN -u SMITHY_TTY -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/I$h" SMITHY_HOME="$L/I$h/.smithy" SHELL=/bin/zsh TMPDIR="$L/tmp" PATH="$L/kind:$L/sys" "$@" 2>"$L/err"; }
 t "install.sh: fresh install lands in ~/.local/bin" 'LI a "$L/install.sh" 0.0.0 </dev/null && [ -L "$L/Ia/.local/bin/smithy" ] && [ "$("$L/Ia/.local/bin/smithy")" = fake-smithy ] && [ -x "$L/Ia/.local/share/smithy/versions/0.0.0/smithy" ] && [ ! -e "$L/Ia/.smithy/bin" ]'
 t "install.sh: verified helpers land next to smithy" '[ -x "$L/Ia/.local/share/smithy/versions/0.0.0/smithy-md" ] && [ -x "$L/Ia/.local/share/smithy/versions/0.0.0/rg" ]'
 t "install.sh: prints the exact PATH line for zsh" "grep -qF 'export PATH=\"$L/Ia/.local/bin:\$PATH\"' \"\$L/err\" && grep -q 'add this line to .*\.zshrc' \"\$L/err\""
+t "install.sh: smt is a shortcut for smithy" '[ "$("$L/Ia/.local/bin/smt")" = fake-smithy ]'
 t "install.sh: respects XDG_DATA_HOME and XDG_BIN_HOME" 'LI x env XDG_DATA_HOME="$L/Ix/d" XDG_BIN_HOME="$L/Ix/b" "$L/install.sh" 0.0.0 </dev/null && [ -x "$L/Ix/d/smithy/versions/0.0.0/smithy" ] && [ -L "$L/Ix/b/smithy" ]'
 t "install.sh: tty yes adds the PATH line once and records it" 'echo y > "$L/ans"; LI y env SMITHY_TTY="$L/ans" "$L/install.sh" 0.0.0 && grep -qF "/Iy/.local/bin:" "$L/Iy/.zshrc" && [ "$(cat "$L/Iy/.smithy/path-added")" = "$L/Iy/.zshrc" ]'
 t "install.sh: PATH offer defaults to no" ': > "$L/ans"; LI n env SMITHY_TTY="$L/ans" "$L/install.sh" 0.0.0 && [ ! -e "$L/In/.zshrc" ]'
