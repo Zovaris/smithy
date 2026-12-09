@@ -195,7 +195,7 @@ func TestHelpKeyOpensHelp(t *testing.T) {
 	}
 }
 
-func TestHeaderIsTheFlameBand(t *testing.T) {
+func TestHeaderBandAnimatesOnlyWhileRunning(t *testing.T) {
 	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 160, 48

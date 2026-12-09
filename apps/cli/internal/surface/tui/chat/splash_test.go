@@ -18,7 +18,7 @@ func splashChat() chatView {
 	return m
 }
 
-func TestSplashIsShortPrecomputedDitherAndFlame(t *testing.T) {
+func TestSplashIsShortPrecomputedDitherAndMark(t *testing.T) {
 	t.Parallel()
 	th := kit.NewTheme(true, colorprofile.TrueColor, true)
 	frames := splashFrames(th, 120, 32)
@@ -42,7 +42,29 @@ func TestSplashIsShortPrecomputedDitherAndFlame(t *testing.T) {
 		t.Fatal("frames repeat: nothing moves")
 	}
 	if last := ansi.Strip(frames[len(frames)-1]); !strings.Contains(last, strings.TrimRight(kit.WordB[0], " ")) || !strings.ContainsAny(last, "▀▄█") {
-		t.Fatalf("last frame lacks the flame and name:\n%s", last)
+		t.Fatalf("last frame lacks the mark and name:\n%s", last)
+	}
+}
+
+func TestSplashGrowsTheMarkFromTheBottomLeft(t *testing.T) {
+	t.Parallel()
+	th := kit.NewTheme(true, colorprofile.TrueColor, true)
+	frames := splashFrames(th, 120, 32)
+	if strings.Contains(frames[0], rgb(kit.MarkSteel)) || strings.Contains(frames[0], rgb(th.Accent)) {
+		t.Fatal("the first frame already shows dots")
+	}
+	early := -1
+	for i, f := range frames {
+		if strings.Contains(f, rgb(th.Accent)) {
+			early = i
+			break
+		}
+	}
+	if early < 0 || !strings.Contains(frames[len(frames)-1], rgb(kit.MarkSteel)) {
+		t.Fatal("the accent dots never appear, or the steel dots are missing at the end")
+	}
+	if strings.Contains(frames[early], rgb(kit.MarkSteel)) {
+		t.Fatal("the accent does not lead")
 	}
 }
 

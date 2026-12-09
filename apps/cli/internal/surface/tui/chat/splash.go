@@ -54,40 +54,40 @@ func (m *chatView) startSplash() tea.Cmd {
 	return splashTick()
 }
 
-// flameScene is the lit flame s with its top left at pixel ax, ay (two pixels per text row) over the
-// dither field at phase ph: fade scales the field, rise the flame's light, sparks are sprite-local.
-type flameScene struct {
-	s              kit.Sprite
-	ax, ay         int
-	ph, fade, rise float64
-	sparks         []kit.Spark
+// markScene is the brand mark, p pixels square, with its top left at pixel ax, ay (two pixels
+// per text row) over the dither field at phase ph: fade scales the field, grow the dots.
+type markScene struct {
+	p, ax, ay      int
+	ph, fade, grow float64
 }
 
-// flameField draws the scene as w×h half-block rows: the flame in the accent with its tongue in the
-// strong text tone, dithered up out of the ramp while it rises, the field darkened around it, and
-// embers cooling into the ramp. The splash and the welcome both draw it.
-func flameField(t kit.Theme, sc flameScene, w, h int) []string {
-	return flameRows(t, sc, w, h, nil)
+// dotGrow is how far one dot has grown at scene growth g: the bottom-left dot starts first,
+// the top-right one halfway through.
+func dotGrow(g float64, col, row int) float64 {
+	return kit.Clamp01((g - 0.5*kit.MarkOrder(col, row)) / 0.5)
 }
 
-// flameRows is flameField with cell, when set, drawing over a cell given the pixel colors below it.
-func flameRows(t kit.Theme, sc flameScene, w, h int, cell func(x, row int, bot color.Color) (string, bool)) []string {
-	s := sc.s
-	sp := map[[2]int]float64{}
-	for _, p := range sc.sparks {
-		sp[[2]int{int(p.X), int(p.Y)}] = p.Age / p.Life
-	}
-	cx, cy := sc.ax+s.W()/2, sc.ay+s.H()/2
+// markField draws the scene as w×h half-block rows: the dots in steel gray with the
+// bottom-left 2×2 in the accent, each dithered up out of the ramp while it grows, and the field
+// darkened around the mark. The splash and the welcome both draw it.
+func markField(t kit.Theme, sc markScene, w, h int) []string {
+	return markRows(t, sc, w, h, nil)
+}
+
+// markRows is markField with cell, when set, drawing over a cell given the pixel colors below it.
+func markRows(t kit.Theme, sc markScene, w, h int, cell func(x, row int, bot color.Color) (string, bool)) []string {
+	grow := func(c, r int) float64 { return dotGrow(sc.grow, c, r) }
+	cx, cy := sc.ax+sc.p/2, sc.ay+sc.p/2
 	px := func(x, y int) color.Color {
-		lx, ly := x-sc.ax, y-sc.ay
-		if age, ok := sp[[2]int{lx, ly}]; ok && !s.On(lx, ly) {
-			return kit.Dpick([]color.Color{t.Accent, t.Ramp[len(t.Ramp)-1]}, age, x, y)
-		}
-		if s.On(lx, ly) && sc.rise > 0 {
-			if sc.rise >= 1 {
-				return s.Tone(t, lx, ly)
+		if c, r, ok := kit.MarkAt(sc.p, x-sc.ax, y-sc.ay, grow); ok {
+			tone := kit.MarkSteel
+			if kit.MarkHot(c, r) {
+				tone = t.Accent
 			}
-			return kit.Dpick([]color.Color{t.Ramp[len(t.Ramp)-1], s.Tone(t, lx, ly)}, sc.rise, x, y)
+			if g := grow(c, r); g < 1 {
+				return kit.Dpick([]color.Color{t.Ramp[len(t.Ramp)-1], tone}, g, x, y)
+			}
+			return tone
 		}
 		dx, dy := float64(x-cx)/float64(w), float64(y-cy)/float64(2*h)
 		near := kit.Clamp01(math.Hypot(dx, dy) * 4)
@@ -112,34 +112,29 @@ func flameRows(t kit.Theme, sc flameScene, w, h int, cell func(x, row int, bot c
 	return rows
 }
 
-// splashFrames is the entry animation: the welcome's steel field (fieldAt) fades in, the flame rises out of it,
-// one flare throws embers and the name settles below. Each frame is a full screen.
+// splashFrames is the entry animation: the welcome's steel field (fieldAt) fades in, the mark's
+// dots grow in from the bottom-left accent to the top right, and the name settles below in
+// the mark's steel, which reads on the dark field in light themes too. Each
+// frame is a full screen.
 func splashFrames(t kit.Theme, w, h int) []string {
-	s := kit.BigPlate
-	ax, ay := (w-s.W())/2, max(0, h-s.H()/2-len(kit.WordB)-2)/2*2-s.FaceY
-	if ay < 0 {
-		ay = 0
-	}
-	nameY := (ay+s.H())/2 + 1
+	p := kit.MarkSize(w, h-len(kit.WordB)-4)
+	markH := (p + 1) / 2
+	top := max(0, (h-markH-1-len(kit.WordB))/2)
+	nameY := top + markH + 1
 	nameW := len([]rune(kit.WordB[0]))
 	nx := (w - nameW) / 2
-	f := kit.NewFX(7)
 	out := make([]string, splashLen)
 	for k := range out {
-		if k == 5 {
-			f.Strike(s, 14, nameW)
-		}
-		sc := flameScene{s: s, ax: ax, ay: ay, ph: float64(k) / 12, sparks: f.Sparks,
-			fade: min(1, float64(k+1)/5), rise: min(1, math.Max(0, float64(k-1)/4))}
+		sc := markScene{p: p, ax: (w - p) / 2, ay: top * 2, ph: float64(k) / 12,
+			fade: min(1, float64(k+1)/5), grow: kit.Clamp01(float64(k-1) / 8)}
 		name := func(x, row int, bot color.Color) (string, bool) {
-			if k < 7 || row < nameY || row >= nameY+len(kit.WordB) || x < nx || x >= nx+nameW {
+			if k < 8 || row < nameY || row >= nameY+len(kit.WordB) || x < nx || x >= nx+nameW {
 				return "", false
 			}
 			r := []rune(kit.WordB[row-nameY])[x-nx]
-			return lipgloss.NewStyle().Foreground(t.Strong).Background(bot).Bold(true).Render(string(r)), true
+			return lipgloss.NewStyle().Foreground(kit.MarkSteel).Background(bot).Bold(true).Render(string(r)), true
 		}
-		out[k] = strings.Join(flameRows(t, sc, w, h, name), "\n")
-		f.Step()
+		out[k] = strings.Join(markRows(t, sc, w, h, name), "\n")
 	}
 	return out
 }

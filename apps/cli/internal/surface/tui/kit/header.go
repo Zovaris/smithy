@@ -2,14 +2,13 @@ package kit
 
 import (
 	"image/color"
-	"math/rand/v2"
 	"strings"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
-// fps is the frame rate while sparks, the shimmer, the cap meter or a running item move; at rest no frames run.
+// fps is the frame rate while the splash, the shimmer, the cap meter or a running item move; at rest no frames run.
 const Fps = 15
 
 // breathSecs is one slow in-and-out of a running pill's dot.
@@ -22,110 +21,60 @@ var WordB = []string{
 	"╚═╝╩ ╩╩ ╩ ╩ ╩ ╩ ",
 }
 
-const (
-	bandHalf  = 3
-	sweepSecs = 2.5
-	gravity   = 55.0
-)
-
-// flameBig is the 30×14-pixel forge flame (7 text rows of half blocks): two rows of headroom for
-// embers, a teardrop body with a side lick on the left, and one inner tongue (+) drawn bright.
-var flameBig = []string{
-	"                              ",
-	"                              ",
-	"               #              ",
-	"              ##              ",
-	"             ###              ",
-	"            #####             ",
-	"        #   #####             ",
-	"        ## #######            ",
-	"       ###########            ",
-	"       #####++####            ",
-	"       ####++++###            ",
-	"       ####++++###            ",
-	"        ###++++##             ",
-	"          #####               ",
+// markR is each dot's radius in the favicon's 16-unit box (apps/web/public/favicon.svg), top
+// row first: the halftone grows toward the bottom left.
+var markR = [5][5]float64{
+	{0.60, 0.60, 0.60, 0.60, 0.60},
+	{0.85, 0.81, 0.70, 0.60, 0.60},
+	{1.10, 1.04, 0.89, 0.70, 0.60},
+	{1.35, 1.25, 1.04, 0.81, 0.60},
+	{1.60, 1.35, 1.10, 0.85, 0.60},
 }
 
-// Sprite is the header flame in pixels (two per text row) and where embers fly from.
-type Sprite struct {
-	mask  []string
-	FaceY int // the flame tip's row, where embers start
-	hitX  float64
-}
-
-var BigPlate = Sprite{flameBig, 2, 15}
-
-func (s Sprite) W() int { return len(s.mask[0]) }
-func (s Sprite) H() int { return len(s.mask) }
-
-func (s Sprite) On(x, y int) bool {
-	return y >= 0 && y < s.H() && x >= 0 && x < s.W() && s.mask[y][x] != ' '
-}
-
-// Hot is a pixel of the inner tongue.
-func (s Sprite) Hot(x, y int) bool { return s.On(x, y) && s.mask[y][x] == '+' }
-
-// Tone is a flame pixel's color: the accent, the tongue in the strong text tone so it stays clear
-// with 16 colours too.
-func (s Sprite) Tone(t Theme, x, y int) color.Color {
-	if s.Hot(x, y) {
-		return t.Strong
+// MarkAt reports which dot of a p×p-pixel brand mark covers pixel x, y, each dot scaled by
+// grow(col, row) in 0..1: a pixel is on when half its area is inside the dot.
+func MarkAt(p, x, y int, grow func(col, row int) float64) (col, row int, ok bool) {
+	if x < 0 || y < 0 || x >= p || y >= p {
+		return 0, 0, false
 	}
-	return t.Accent
-}
-
-type Spark struct{ X, Y, vx, vy, Age, Life float64 }
-
-// fx is the header's motion: embers off the flame and the name's shimmer.
-type fx struct {
-	rng     *rand.Rand
-	Sparks  []Spark
-	shimmer bool
-	band    float64
-	bandW   int
-	maxW    float64
-	maxH    float64
-}
-
-func NewFX(seed uint64) *fx {
-	return &fx{rng: rand.New(rand.NewPCG(seed, seed^0x5eed))}
-}
-
-// strike throws n embers up from the flame's tip and starts a shimmer pass over the name.
-func (f *fx) Strike(s Sprite, n, nameW int) {
-	f.maxW, f.maxH = float64(s.W()), float64(s.H())
-	for i := 0; i < n; i++ {
-		f.Sparks = append(f.Sparks, Spark{
-			X: s.hitX + f.rng.Float64()*4 - 2, Y: float64(s.FaceY) - 0.5,
-			vx: (f.rng.Float64()*2 - 1) * 22, vy: -9 - f.rng.Float64()*13,
-			Life: 0.55 + f.rng.Float64()*0.6,
-		})
+	k := 16 / float64(p)
+	col, row = min(int((float64(x)+0.5)*k/3.2), 4), min(int((float64(y)+0.5)*k/3.2), 4)
+	r := markR[row][col] * grow(col, row)
+	if r <= 0 {
+		return col, row, false
 	}
-	if !f.shimmer {
-		f.shimmer, f.band, f.bandW = true, -bandHalf, nameW
-	}
-}
-
-func (f *fx) Step() {
-	dt := 1.0 / Fps
-	live := f.Sparks[:0]
-	for _, s := range f.Sparks {
-		s.vy += gravity * dt
-		s.X += s.vx * dt
-		s.Y += s.vy * dt
-		s.Age += dt
-		if s.Age < s.Life && s.X >= 0 && s.X < f.maxW && s.Y < f.maxH {
-			live = append(live, s)
+	cx, cy := 1.6+3.2*float64(col), 1.6+3.2*float64(row)
+	in := 0
+	for i := range 4 {
+		for j := range 4 {
+			dx, dy := (float64(x)+(float64(i)+0.5)/4)*k-cx, (float64(y)+(float64(j)+0.5)/4)*k-cy
+			if dx*dx+dy*dy <= r*r {
+				in++
+			}
 		}
 	}
-	f.Sparks = live
-	if f.shimmer {
-		f.band += float64(f.bandW+2*bandHalf) / (sweepSecs * Fps)
-		if f.band > float64(f.bandW+bandHalf) {
-			f.shimmer = false
+	return col, row, in >= 8
+}
+
+// MarkSteel is the mark's steel gray (the favicon's dark-scheme fill): the field it sits on is
+// the steel ramp, dark in light and dark themes alike.
+var MarkSteel color.Color = lipgloss.Color("#B4B4BB")
+
+// MarkHot is a dot drawn in the accent: the bottom-left 2×2.
+func MarkHot(col, row int) bool { return col <= 1 && row >= 3 }
+
+// MarkOrder is when a dot grows in, 0 for the bottom-left one to 1 for the top-right one.
+func MarkOrder(col, row int) float64 { return float64(col+4-row) / 8 }
+
+// MarkSize is the mark's side in pixels (two per text row) for a w-wide room of rows text
+// rows: 45, 35 or 25, 0 when even the smallest does not fit.
+func MarkSize(w, rows int) int {
+	for _, p := range []int{45, 35, 25} {
+		if p*3 <= w && (p+1)/2 <= rows {
+			return p
 		}
 	}
+	return 0
 }
 
 // headBar is the one-row header the chat and the dashboard share: ◆ smithy, the version and the

@@ -218,35 +218,22 @@ func fieldAt(x, y int, ph float64) float64 {
 	return 0.5 + 0.3*math.Sin(float64(x)/11+ph) + 0.2*math.Cos(float64(y)/4-ph*0.7)
 }
 
-// welcomeStrike is how often, in frames, the welcome's flame throws embers while motion is on.
-const welcomeStrike = 45
-
-// welcomeField is the dither field with the lit flame centered in the room below a box of height
-// bh drawn by overBox; too short a screen gets the field alone. Reduced motion holds it still.
+// welcomeField is the dither field with the brand mark centered in the room below a box of
+// height bh drawn by overBox; too short a screen gets the field alone. Reduced motion holds it still.
 func (m chatView) welcomeField(w, h, bh int) []string {
 	t := m.th
-	s := kit.BigPlate
 	if t.Plain || len(t.Ramp) == 0 || !t.G.Unicode {
 		return m.ditherField(w, h)
 	}
 	top := max(h*120/800, 1) + bh
 	room := h - top
-	sc := flameScene{s: s, ax: (w - s.W()) / 2, fade: 1, rise: 1}
-	if room >= s.H()/2+1 && w >= s.W() {
-		sc.ay = (top + (room-s.H()/2)/2) * 2
-	} else {
-		sc.rise, sc.ay = 0, -s.H()
-	}
+	sc := markScene{p: kit.MarkSize(w, room-1), fade: 1, grow: 1}
+	sc.ax = (w - sc.p) / 2
+	sc.ay = (top + (room-(sc.p+1)/2)/2) * 2
 	if !m.still {
 		sc.ph = float64(m.frame) / 12
-		f := kit.NewFX(7)
-		f.Strike(s, 14, 0)
-		for range m.frame % welcomeStrike {
-			f.Step()
-		}
-		sc.sparks = f.Sparks
 	}
-	return flameField(t, sc, w, h)
+	return markField(t, sc, w, h)
 }
 
 // ditherField fills w×h with the theme ramp drifting by frame, Bayer-dithered so the bands move
