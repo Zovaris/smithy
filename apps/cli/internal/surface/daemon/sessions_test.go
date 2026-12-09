@@ -10,13 +10,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 )
 
@@ -103,7 +106,7 @@ func TestSessionStartMessageList(t *testing.T) {
 	id := m["id"].(string)
 	waitStatus(t, sv, id, StatusDone)
 	got := strings.Join(kinds(t, sv, id), " ")
-	want := "session_started session_message session_status session_text session_text session_tool session_usage session_usage session_message session_context session_cache session_status"
+	want := "session_started session_message session_status session_text session_tool session_usage session_usage session_message session_context session_cache session_status"
 	if got != want {
 		t.Errorf("events:\n got %s\nwant %s", got, want)
 	}
@@ -367,7 +370,7 @@ func TestSessionLimits(t *testing.T) {
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	codes := map[int]int{}
-	for i := 0; i < MaxSessions+6; i++ {
+	for i := 0; i < defaultMaxSessions+6; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -378,8 +381,14 @@ func TestSessionLimits(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if codes[201] != MaxSessions || codes[429] != 6 {
-		t.Errorf("idle sessions don't count, concurrent starts never pass the cap: %v", codes)
+	if codes[201] != defaultMaxSessions+6 {
+		t.Errorf("starts over the cap queue instead of failing: %v", codes)
+	}
+	sv.mu.Lock()
+	n := sv.liveCountLocked()
+	sv.mu.Unlock()
+	if n != defaultMaxSessions {
+		t.Errorf("idle and queued sessions don't count, concurrent starts never pass the cap: %d live", n)
 	}
 	var id string
 	for _, x := range sv.Sessions() {
@@ -674,5 +683,115 @@ func TestSessionContextIsTheLastPromptNotTheOutput(t *testing.T) {
 	sv.mu.Unlock()
 	if report == nil || report.Used != 38178 || report.Estimated {
 		t.Fatalf("context report %+v, want 38178 measured", report)
+	}
+}
+
+func TestSessionQueueFIFO(t *testing.T) {
+	release := make(chan struct{}, 200)
+	var mu sync.Mutex
+	var ran []string
+	_, url, _ := sessionTest(t, func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) {
+		mu.Lock()
+		ran = append(ran, msg)
+		mu.Unlock()
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		return "ok", nil
+	})
+	dir := t.TempDir()
+	ranN := func(want int) []string {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			mu.Lock()
+			got := append([]string(nil), ran...)
+			mu.Unlock()
+			if len(got) == want || time.Now().After(deadline) {
+				if len(got) != want {
+					t.Fatalf("%d turns ran, want %d", len(got), want)
+				}
+				return got
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	for i := 0; i < defaultMaxSessions+2; i++ {
+		if code, m := post(t, url+"/v1/sessions", `{"agent":"claude","dir":"`+dir+`","message":"m`+strconv.Itoa(i)+`"}`); code != 201 {
+			t.Fatalf("start %d: %d %v", i, code, m)
+		}
+	}
+	ranN(defaultMaxSessions)
+	time.Sleep(50 * time.Millisecond)
+	ranN(defaultMaxSessions)
+	res := do(t, "GET", url+"/v1/state", "", auth)
+	var st State
+	json.NewDecoder(res.Body).Decode(&st)
+	res.Body.Close()
+	if st.Sessions.Live != defaultMaxSessions || st.Sessions.Max != defaultMaxSessions || st.Sessions.Queued != 2 {
+		t.Errorf("state sessions = %+v", st.Sessions)
+	}
+	release <- struct{}{}
+	if got := ranN(defaultMaxSessions + 1); got[defaultMaxSessions] != "m"+strconv.Itoa(defaultMaxSessions) {
+		t.Errorf("the oldest queued start goes first: %v", got[defaultMaxSessions:])
+	}
+}
+
+func TestHundredSessions(t *testing.T) {
+	release := make(chan struct{})
+	var started atomic.Int64
+	sv, url, _ := sessionTest(t, func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) {
+		started.Add(1)
+		for i := 0; i < 50; i++ {
+			e.Text("chunk ")
+		}
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		return "ok", nil
+	})
+	if err := config.Set(config.UserFile(), "session.max", "100"); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for i := 0; i < 100; i++ {
+		if code, m := post(t, url+"/v1/sessions", `{"agent":"claude","dir":"`+dir+`","message":"go"}`); code != 201 {
+			t.Fatalf("start %d: %d %v", i, code, m)
+		}
+	}
+	deadline := time.Now().Add(20 * time.Second)
+	for started.Load() < 100 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if started.Load() != 100 {
+		t.Fatalf("%d of 100 sessions run under session.max 100", started.Load())
+	}
+	close(release)
+	for _, s := range sv.Sessions() {
+		waitStatus(t, sv, s.ID, StatusDone)
+	}
+	evs, _ := sv.st.Since(0)
+	texts := map[string]string{}
+	n := 0
+	for _, e := range evs {
+		if e.Kind == KindSessionText {
+			var m map[string]string
+			json.Unmarshal(e.Data, &m)
+			texts[e.Session] += m["text"]
+			n++
+		}
+	}
+	if n >= 100*50/2 {
+		t.Errorf("%d session_text events for 5000 chunks: not batched", n)
+	}
+	for id, txt := range texts {
+		if txt != strings.Repeat("chunk ", 50) {
+			t.Fatalf("session %s text lost or reordered: %q", id, txt)
+		}
+	}
+	if len(texts) != 100 {
+		t.Errorf("text from %d sessions", len(texts))
 	}
 }

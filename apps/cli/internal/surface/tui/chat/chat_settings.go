@@ -134,7 +134,7 @@ func autoPanel(a api.ServiceAuto) *infoPanel {
 	}
 	return &infoPanel{title: "Auto", set: &panelSetting{key: "auto.enabled", opts: []string{"on", "off"}, sel: sel},
 		lines: []string{"#AUTO", "on builds issues labeled auto from " + src,
-			"max " + strconv.Itoa(a.MaxPerDay) + "/day · hours " + hours + " · running " + strconv.Itoa(a.Running)}}
+			perDay(a.MaxPerDay) + " · hours " + hours + " · running " + strconv.Itoa(a.Running)}}
 }
 
 // doctorPanel is /doctor: the checks grouped by what they need, each problem with its fix.
@@ -429,4 +429,11 @@ func (m chatView) settingItem(r api.SettingRow) palItem {
 		}
 	}
 	return it
+}
+
+func perDay(n int) string {
+	if n == 0 {
+		return "no daily limit"
+	}
+	return "max " + strconv.Itoa(n) + "/day"
 }

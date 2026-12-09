@@ -35,7 +35,7 @@ var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.off
 	"ci.none": true, "git.worktree_auto_remove": true, "remote.tailnet_ephemeral": true}
 
 var numbers = map[string]bool{"warden.max": true, "warden.stuck_minutes": true, "ask.timeout": true, "agent.timeout": true,
-	"watch.every": true, "watch.max": true, "decide.timeout": true, "auto.max_per_day": true, "auto.every": true, "auto.session_hours": true,
+	"watch.every": true, "watch.max": true, "decide.timeout": true, "auto.max_per_day": true, "session.max": true, "auto.every": true, "auto.session_hours": true,
 	"auto.max_cost_per_day": true, "session.goal_max_turns": true, "session.goal_max_cost": true, "session.auto_compact_percent": true, "schedule.grace": true, "ui.home_art_vis": true, "ui.transparency_level": true}
 
 // decimals are read with ParseFloat; the other numbers with Atoi.
@@ -230,6 +230,16 @@ func typed(key, value string) (string, error) {
 		if key == "session.auto_compact_percent" {
 			if n, err := strconv.Atoi(v); err != nil || n < 1 || n > 99 {
 				return "", fmt.Errorf("%s must be a whole number from 1 to 99, got %q", key, value)
+			}
+		}
+		if key == "session.max" {
+			if n, err := strconv.Atoi(v); err != nil || n < 20 || n > 100 {
+				return "", fmt.Errorf("%s must be a whole number from 20 to 100, got %q", key, value)
+			}
+		}
+		if key == "auto.max_per_day" {
+			if n, err := strconv.Atoi(v); err != nil || (n != 0 && (n < 50 || n > 200)) {
+				return "", fmt.Errorf("%s must be 0 (no daily limit) or a whole number from 50 to 200, got %q", key, value)
 			}
 		}
 		if key == "ui.home_art_vis" {

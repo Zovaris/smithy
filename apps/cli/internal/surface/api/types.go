@@ -295,6 +295,15 @@ type State struct {
 	// Service is true when the daemon runs under an installed service (smithy daemon install).
 	Service bool `json:"service,omitempty"`
 	API     int  `json:"api"` // the API version (daemon.APIVersion) a bundled client checks before it talks
+	// Sessions is N/max: sessions working now, session.max and how many wait in the queue.
+	Sessions SessionSlots `json:"sessions"`
+}
+
+// SessionSlots counts live sessions against session.max.
+type SessionSlots struct {
+	Live   int `json:"live"`
+	Max    int `json:"max"`
+	Queued int `json:"queued"`
 }
 
 // TaskBoard is GET /v1/tasks: a project's task lists, the files `smithy tasks` reads.
