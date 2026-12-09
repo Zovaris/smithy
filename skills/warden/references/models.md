@@ -4,7 +4,7 @@ No model is hard-coded, and workers don't simply inherit yours. `smithy config g
 warden.worker_model` decides:
 
 - `route` (default): `smithy route --file <task file> | --text "<words>" --kind <ship|scout> --speed <speed>
-  --domain "<the product's nouns>"` per item; launch it on the model of the tier it picks (cheap: mechanical, read-only, small; mid: most feature work;
+  --domain "<the product's nouns>"` per item; launch it on the roster model it prints for the tier it picks (cheap: mechanical, read-only, small; mid: most feature work;
   strong: risky, ambiguous, cross-cutting, or the last fix round). Look at each pick and move it one tier when you know
   better, saying why. A domain noun is not risk: in a secret scanner or a crypto library,
   "secret" or "crypto" in every task says what the product is, not that the task is risky: pass
@@ -15,9 +15,9 @@ warden.worker_model` decides:
 A `model` the user named, for the batch or one item, always wins. The plan line shows each item's
 tier and model; `batch.json` stores it as `model`.
 
-Unset tiers print `-`: ask in the plan line as use-smithy's Model tiers say; until then that item uses the session default.
+A role with no roster model prints `-`: ask in the plan line as use-smithy's Roster says; until then that item uses the session default.
 
-Other roles: `smithy consult` uses `judge` (optional, the smartest model), else `strong`; tend runs on `cheap` and hands code fixes to `strong`.
+Route resolves by role on the roster (`smithy roster`): workers are `build` (`explore` for scout items), the batch check's agents `test` and `review`. Other roles: `smithy consult` uses `decide` (else strong); tend waits on `watch` (commands first, a model only to read an event) and hands code fixes to `build` at strong.
 
 ## Effort
 
