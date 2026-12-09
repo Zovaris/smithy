@@ -25,7 +25,7 @@ every item is ready, merged or blocked, or when `auto.session_hours` passes; wor
 ## Steps
 1. Start warden on `<dir>` (out of git, under `~/.smithy/plans/<repo>/`). `smithy batch init`
    pre-answers it: merge from `auto.merge`, each item's model and speed from its `Model:` and
-   `Speed:` headers (`route`: `smithy route` decides), `production` recorded; cleanup `auto`. No
+   `Speed:` headers (`route`: `smithy route` decides the tier, the roster's `build` role the model), `production` recorded; cleanup `auto`. No
    plan-line question; change a value only with `smithy batch set`.
 2. As cards move, `smithy auto report <Ref> <state> [--pr <url>]` (`Ref:` header, or
    `<source>:<Key>` such as `linear:TES-1`): `started` at launch, `completed --pr <url>` when

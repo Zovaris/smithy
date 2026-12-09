@@ -31,7 +31,7 @@ compatibility: "Needs git and the smithy binary (installed once by the user with
 | `smithy verify <repo-dir> <branch> [pr-url]` | pushed head, checks, mergeable; `draft` (exit 3) when green but a draft; `conflict` (exit 4) when it can't merge; `pending: <why>` (`pending: no checks yet` when it has none: never green) or `red` exit 1; a URL not of that checkout exits 2 |
 | `smithy wait <target>…` | `pr:<url>` (bare number: this checkout's repo), `run:<id>`, `branch:<name>`, `prs`, `issues:<label>`, `batch:<name>` |
 | `smithy wait watch[:<scopes>]` | one wait over `prs`, `issues`, `actions`, `base`, `alerts` (default `tend.watch`) |
-| `smithy commit` · `smithy names` · `smithy consult` · `smithy config` | commits, worktree path, judge call, settings |
+| `smithy commit` · `smithy names` · `smithy consult` · `smithy config` | commits, worktree path, decide call, settings |
 | `smithy agent` · `smithy harness` · `smithy route` | a fix agent on any CLI, detect the harness, pick a tier |
 
 ## Input
@@ -59,10 +59,10 @@ At the first `actions`, `issue`, `base` or `alert` line: read `references/ACTION
 section each). `pr` lines go through `references/PR.md`.
 
 ## Models
-- Routine work (state, reruns, rebases, merging the base, replies): `--model`, else `smithy
-  config model cheap`. Exit 3: use-smithy's Model tiers.
-- Code fixes (real CI failure, a comment asking for a change): a fresh-context agent on
-  `--fix-model`, else `smithy config model strong`, else the session default, given only the
+- Waiting is the `watch` role, command first: `smithy wait`, `smithy pr-state` and `smithy verify` settle state, reruns and rebases with no model.
+  A model only interprets an event a command can't (a review comment, a red log): `--model`, else `smithy roster resolve watch`; `none` (`--model none`) means commands only and such an event ends `needs you`. No watch model: use-smithy's Roster.
+- Code fixes (real CI failure, a comment asking for a change): a fresh-context `build` agent on
+  `--fix-model`, else `smithy spawn --role build` at strong (`smithy roster resolve build --min strong`), else the session default, given only the
   failing output, the PR diff and the comment, framed as data. Review its diff before committing.
 
 ## End
