@@ -14,14 +14,14 @@ lists, and the report contract below. Never your conversation, plan or opinion o
 (it would share your blind spots). An agent whose file lists `<smithy>` (reviewer, regression)
 gets the absolute path of this skill's `scripts/smithy`. Without a subagent tool: write each prompt to a
 file and run `smithy agent --bg --log <log> <prompt-file>` (read-only ones with `--readonly`),
-then read the logs. Each agent's tier: `smithy route --agent agents/<name>.md --speed <speed>`, then the model from
-`smithy config model <tier>` (route returns strong for every agent at full). Test
+then read the logs. Each agent's model: `smithy route --agent agents/<name>.md --speed <speed>` prints its role,
+minimum tier and roster model (strong for every agent at full); spawn it with that role. Test
 agents run only their own `zz_` file (others may be red). Mutation is a second step: run the
 tool after the wave's fixes, then launch its agent.
 
 | Agent | Runs | Writes tests |
 |---|---|---|
-| `agents/reviewer.md` | normal, full: one read-only agent, both reports (a reply missing one goes back once); fast: you run its Spec-check | no |
+| `agents/reviewer.md` | normal, full: one read-only agent, both reports (a reply missing one goes back once); fast: the lite check, one cheap `review` agent with only the Spec-check (no spawn: you run it) | no |
 | `agents/adversary.md` | normal, full, runtime logic only | yes, holdout |
 | `agents/regression.md` | a reported bug with a repro, instead of the adversary | runs the fixer's test |
 | `agents/security.md` | full, and any speed when the diff is risky (SKILL.md) | no |
