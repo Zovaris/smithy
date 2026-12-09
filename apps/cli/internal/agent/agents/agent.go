@@ -25,6 +25,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/pool"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
@@ -35,8 +36,10 @@ import (
 const agentUsage = `Harness-agnostic agent runner: runs one headless coding agent on a prompt file.
   smithy agent [--bg] [--cwd <dir>] [--log <file>] [--model <m>] [--effort low|medium] [--timeout <min>]
                [--readonly] [--profile auto] [--backend cli|api] [--role <role>] <prompt-file>
---role main|cheap|strong|decisions|btw runs the role's chain (roles.<role>): the next entry on a
-usage limit, quota or auth error, each fallback said on stderr (docs/model-roles.md).
+--role <role> runs on the roster (smithy roster): its first model with the role at the minimum tier
+(--model cheap|mid|strong, default cheap) or above, then that model's fallbacks on a usage limit,
+quota or auth error; the pick and each try are logged. With a roster, --model <tier> alone means
+role build. Without one, --role main|cheap|strong|decisions|btw runs roles.<role> (docs/model-roles.md).
 Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list below.
   AGENT_CMD   any shell command; gets the prompt on stdin and in $AGENT_PROMPT_FILE, the model
               in $AGENT_MODEL, and $AGENT_READONLY=1 for read-only runs
@@ -1092,8 +1095,8 @@ loop:
 		case "--effort":
 			o.Effort = args[1]
 		case "--role":
-			if !roles.Valid(args[1]) {
-				fmt.Fprintf(os.Stderr, "smithy agent: unknown role %q (known: %s)\n", args[1], strings.Join(roles.Names, ", "))
+			if r, _ := rosterRoleNames(); !roles.Valid(args[1]) && !slices.Contains(r, args[1]) {
+				fmt.Fprintf(os.Stderr, "smithy agent: unknown role %q (known: %s)\n", args[1], strings.Join(append(r, roles.Names...), ", "))
 				return 2
 			}
 			o.Role = args[1]
@@ -1130,7 +1133,21 @@ loop:
 	if o.Effort, capped = ClampEffort(o.Effort); capped {
 		fmt.Fprintf(os.Stderr, "smithy agent: effort %q capped at %s\n", asked, o.Effort)
 	}
+	if r, present := rosterRoleNames(); present {
+		if o.Role != "" {
+			role, min := rosterRole(o.Role, o.Model)
+			if slices.Contains(r, role) {
+				return RunRoster(o, role, min, o.Role)
+			}
+		} else if roster.Tier(o.Model).Rank() >= 0 {
+			return RunRoster(o, roster.Build, o.Model, roster.Build)
+		}
+	}
 	if o.Role != "" {
+		if !roles.Valid(o.Role) {
+			fmt.Fprintf(os.Stderr, "smithy agent: role %s needs a roster (smithy roster)\n", o.Role)
+			return 2
+		}
 		return RunRole(o)
 	}
 	o.Provider = os.Getenv(roles.ProviderEnv)
@@ -1218,12 +1235,21 @@ const AutoNote = "Unattended run: shell access is limited by policy. If a comman
 	"where they exist. Report blocked only when a git, gh, test or smithy step your task needs " +
 	"is denied in its simplest form."
 
-// ResolveTier turns a tier name (cheap, mid, strong, judge) into the user's model for that CLI's
+// rosterRoleNames are the roster's roles and whether a roster exists (migrated on first read).
+func rosterRoleNames() ([]string, bool) {
+	r, _, err := roster.Current()
+	if err != nil {
+		return roster.BuiltIns, false
+	}
+	return r.RoleNames(), r.Present
+}
+
+// ResolveTier turns a tier name (cheap, mid, strong) into the user's model for that CLI's
 // harness; an unset tier gives "" (the CLI's default model) with one warning. Any other value is a
 // model name and passes through.
 func ResolveTier(cli, model string) string {
 	switch model {
-	case "cheap", "mid", "strong", "judge":
+	case "cheap", "mid", "strong":
 	default:
 		return model
 	}

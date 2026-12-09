@@ -143,10 +143,10 @@ t "set-model saves it for that harness" '[ "$(WARDEN_HARNESS=claude-cli $S/smith
 $S/smithy config set-model mid midm >/dev/null
 t "router: typo is cheap" '[ "$($S/smithy route --text "fix typo in README" | cut -d" " -f1)" = cheap ]'
 t "router: auth is strong" '[ "$($S/smithy route --text "add OAuth login with tokens" | cut -d" " -f1)" = strong ]'
-t "router: plain feature is mid, model from config" '[ "$($S/smithy route --text "add CSV export to reports" | cut -d" " -f1-2)" = "mid midm" ]'
+t "router: plain feature is mid, model from the migrated roster" '$S/smithy route --text "add CSV export to reports" 2>/dev/null | grep -q "^mid [a-z-]*:[a-z-]*/midm "'
 t "router: full speed is strong" '[ "$($S/smithy route --text "add CSV export" --speed full | cut -d" " -f1)" = strong ]'
 t "router: review is cheap" '[ "$($S/smithy route --kind review --text x | cut -d" " -f1)" = cheap ]'
-t "router: unset tier prints -" '[ "$($S/smithy route --text "add OAuth login" | cut -d" " -f2)" = - ]'
+t "router: no roster model for the role prints -" '[ "$($S/smithy route --role watch --text "add OAuth login" 2>/dev/null | cut -d" " -f2)" = - ]'
 t "router: needs input" '$S/smithy route; [ $? -eq 2 ]'
 
 # smithy consult
