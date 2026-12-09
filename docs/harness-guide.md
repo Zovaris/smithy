@@ -170,7 +170,12 @@ The web does what the TUI does:
 - The session side panel (only beside a session) shows the session's linked PRs and issues, live; the Usage page has a
   Work section with them. The composer takes `/goal`, `/usage`, `/effort` (also before a session)
   and `/refine`.
-- A side panel on every page shows running agents, what waits on you and the cost.
+- A side panel on every page shows running agents, what waits on you and the cost. Agents spawned
+  by agents show as a tree under their parent, at any depth, live; the TUI agents panel
+  (`/agents`) draws the same tree.
+- **Settings → Roster** edits the models (tier, roles, fallbacks), the roles and what each may
+  spawn, the limits (spawn depth 1-5, default 3; running agents) and the custom providers. Changes
+  keep on Save roster ([roster.md](roster.md)).
 
 Settings in the web match the TUI's: every setting with a typed control, API keys, serve on/off,
 doctor, the theme (`ui.theme`) and saved servers (add one with a pairing code, or switch).

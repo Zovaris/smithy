@@ -20,7 +20,7 @@ A top model only settles decisions: the decide role resolves at top (else strong
   smithy roster model rm <id>
   smithy roster role add|set <name> [--spawn a,b] [--tools a,b] [--about "<text>"]
   smithy roster role rm <name>                  custom roles only; built-ins can be edited
-  smithy roster limits [max_depth=N] [max_running=N]
+  smithy roster limits [max_depth=N] [max_running=N]   max_depth 1-5 (default 3)
   smithy roster resolve <role> [--min <tier>]   the model a run of role gets, and why; exit 3 when none
   smithy roster suggest [accept|decline <id> <role>]   models that ran a role 3 times outside the roster; each is offered once
 <id> is <harness>:<provider>/<model>[#effort] (claude:anthropic/claude-opus-5, opencode:deepseek/deepseek-chat#low).

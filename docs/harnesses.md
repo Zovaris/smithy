@@ -23,6 +23,9 @@ Unattended runs also differ in their guard, sandbox support and limit detection;
 | Grok Build | `~/.grok/skills`, `~/.agents/skills` | ask: "use smelt" | `smithy agent` → `grok -p` | no: foreground watcher |
 | Cursor CLI | `~/.cursor/skills`, `~/.agents/skills` | `/smelt` | `smithy agent` → `cursor-agent -p` | no: foreground watcher |
 
+Qwen Code and FreeHand run as agents smithy drives (`smithy agent`, chat sessions, roster models);
+smithy does not install skills into them.
+
 ## Headless workers
 
 `smithy agent` runs workers headless, with each CLI's flags for writing files, running commands
@@ -33,7 +36,23 @@ and opening PRs without prompts.
 | `AGENT_CLI` | picks the CLI |
 | `AGENT_ARGS` | adds flags |
 | `AGENT_CMD` | plugs in any other command |
+| `AGENT_PROTOCOL=pty` | runs a terminal-only CLI in a pseudo-terminal and takes working, waiting for permission and done from status hooks the CLI posts to `POST /v1/hooks/<task>` on the daemon; the hook token belongs to that one task and stops working when it is done |
 | `AGENT_PROTOCOL=acp` | drives Antigravity (`agy acp`), Copilot (`copilot --acp`), Grok (`grok agent stdio`), OpenCode or an ACP `AGENT_CMD` over the Agent Client Protocol: tool calls, permission answers and usage land in smithy's events; under `--profile auto` each permission request is checked against the auto allow-list and anything unclassified is rejected |
+
+### The harness ladder
+
+smithy drives each harness on the best of three rungs it supports, so a new harness needs only the
+fields that differ:
+
+| Rung | How | Harnesses |
+|---|---|---|
+| ACP | the Agent Client Protocol: tool calls, permission answers and usage land in smithy's events | OpenCode, Antigravity, Copilot, Grok, Qwen Code, FreeHand |
+| Headless | a one-shot command with JSON output and a resume flag | Claude Code, Codex, Cursor, Pi, DeepSeek Harness |
+| PTY with hooks | the CLI in a pseudo-terminal, its status posted by hooks | any terminal-only CLI |
+
+Qwen Code (`qwen`, ACP and `-p`) and FreeHand (`freehand`, ACP and `-p`) join through ACP. FreeHand
+has no sandbox or approvals, so smithy refuses read-only runs on it. The Gemini CLI is no longer a
+harness (the Gemini API still is a provider, and Antigravity reads `~/.gemini/skills`).
 
 Every skill can be run by an agent. Only warden is kept out of implicit invocation: Codex reads
 `allow_implicit_invocation: false` from `skills/warden/agents/openai.yaml`. Warden still asks for

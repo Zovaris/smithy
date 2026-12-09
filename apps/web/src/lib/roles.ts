@@ -69,7 +69,7 @@ export const setLimit = (r: Roster, k: keyof Limits, v: number): Roster => ({ ..
 /** checkRoster is the first problem smithy would refuse the roster for, or "". */
 export function checkRoster(r: Roster): string {
   const { max_depth: d, max_running: n } = r.limits;
-  if (!Number.isInteger(d) || d < 1 || d > 10) return "limits.max_depth must be 1-10";
+  if (!Number.isInteger(d) || d < 1 || d > 5) return "limits.max_depth must be 1-5";
   if (!Number.isInteger(n) || n < 0) return "limits.max_running must be 0 or more";
   for (const [name, role] of Object.entries(r.roles)) for (const s of role.spawn) if (!r.roles[s]) return `role ${name} spawns unknown role "${s}"`;
   const ids = new Set<string>();

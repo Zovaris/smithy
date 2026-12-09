@@ -1,6 +1,7 @@
 package roster
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -28,6 +29,7 @@ func TestValidateRejectsBadTierFieldAndID(t *testing.T) {
 		"spawn role":    `{"roles":{"triage":{"spawn":["ghost"]}}}`,
 		"role name":     `{"roles":{"Bad Name":{}}}`,
 		"depth":         `{"limits":{"max_depth":0}}`,
+		"depth six":     `{"limits":{"max_depth":6}}`,
 		"not json":      `[1]`,
 	} {
 		if err := Validate(bad); err == nil {
@@ -156,5 +158,20 @@ func TestChainWalksFallback(t *testing.T) {
 	c := r.Chain(r.Models[0], Build)
 	if len(c) != 3 || c[1].ID != "codex:openai/gpt-5" || c[2].ID != "pi:x/y" {
 		t.Errorf("chain = %v", c)
+	}
+}
+
+func TestDepthRange(t *testing.T) {
+	t.Parallel()
+	for d := 1; d <= 5; d++ {
+		if err := Validate(fmt.Sprintf(`{"limits":{"max_depth":%d,"max_running":5}}`, d)); err != nil {
+			t.Errorf("depth %d refused: %v", d, err)
+		}
+	}
+	for _, d := range []int{0, 6, 10} {
+		err := Validate(fmt.Sprintf(`{"limits":{"max_depth":%d,"max_running":5}}`, d))
+		if err == nil || !strings.Contains(err.Error(), "1-5") {
+			t.Errorf("depth %d: want a 1-5 refusal, got %v", d, err)
+		}
 	}
 }

@@ -75,5 +75,5 @@ user, channels). Only its schema is designed, in [bot channels](../design/bot-ch
 - Good: tier behaviour is unchanged, so the tested routing floors and escalation keep their meaning.
 - Bad: a migration to get right and two ways to pick a model until the old keys are gone.
 - Bad: a user must tag models once; onboarding proposes a roster to keep that short.
-- Neutral: `docs/model-roles.md` and `docs/settings.md` describe the new keys; 0019's custom provider
+- Neutral: `docs/roster.md` and `docs/settings.md` describe the new keys; 0019's custom provider
   section still applies.

@@ -41,7 +41,8 @@ the failing test first, runs tasks in parallel and keeps every pull request gree
 - **You decide.** Nothing reaches production without your yes.
 - **Learns with your yes.** Lessons backed by evidence go into your repo's standards.
 - **Runs unattended.** Label an issue `auto` and it gets built.
-- **Any harness.** Claude Code, Codex, OpenCode, Cursor, Antigravity CLI, Copilot CLI, Grok Build, Pi and DeepSeek Harness.
+- **Any harness.** Claude Code, Codex, OpenCode, Cursor, Antigravity CLI, Copilot CLI, Grok Build, Pi, DeepSeek Harness, Qwen Code and FreeHand.
+- **One roster.** Your models with a tier and the roles each may do; agents spawn children by role on any harness, up to a depth you set (1-5).
 - **Desktop app.** One window for every session, on macOS, Linux and Windows.
 
 ## Usage
@@ -64,7 +65,7 @@ skills into every agent it finds. No Node needed.
 
 Then, in your agent:
 
-1. **"run use-smithy setup"** to choose models and settings.
+1. **"run use-smithy setup"** to choose models and settings (`smithy onboard` detects your harnesses and proposes the roster).
 2. **Describe a task** (or `/smelt <task>`): it gets planned, built test-first and opened as a PR.
 3. **Hand over several tasks** (or `/warden <tasks>`): you get one worker and one PR for each.
 
@@ -164,8 +165,10 @@ instructions.
 | Grok Build | "use smelt" | `grok -p` |
 | Pi | `/skill:smelt` | `pi -p` |
 | DeepSeek Harness | `/smelt` | `dsh headless` |
+| Qwen Code | driven by smithy | `qwen -p`, ACP |
+| FreeHand | driven by smithy | `freehand -p`, ACP |
 
-Skills folders, background behavior and custom agents: [docs/harnesses.md](docs/harnesses.md).
+Each harness joins on the first rung it supports (ACP, headless, or a terminal with status hooks). Skills folders, the ladder, background behavior and custom agents: [docs/harnesses.md](docs/harnesses.md).
 
 ## The smithy binary
 
@@ -193,6 +196,7 @@ TUI and the web are two views of it, so you can leave and come back, or open the
 from your phone.
 
 - Optional session tabs (`ui.agent_tabs`, off by default; an `agents N` chip in the header opens the agents panel), a sidebar with context, spend and the session's PRs and issues, live.
+- Agents can spawn child agents (`spawn`, `await`, `get`, `cancel`); the agents panel and the web draw the whole tree under its parent, at any depth.
 - Modals for agent, model, skills and settings; `ctrl+k` opens the palette.
 - `/name` runs any installed skill; `!cmd` runs a shell command; `/goal` keeps a session going until it is done. `/btw` asks a side question without interrupting it.
 - Workflows (a flow of steps or a plain prompt) you run with `/run` or a click, and `/cron` that
@@ -208,7 +212,7 @@ from your phone.
 | **Home (light)** | **Home (dark)** |
 | ![Web home in light, An Iron Forge](docs/demo/web-home-light-1440.png) | ![Web home in dark, An Iron Forge](docs/demo/web-home-dark-1440.png) |
 
-The web and the desktop app have the same pages as the TUI. The sidebar keeps Decisions,
+The web and the desktop app have the same pages as the TUI. Settings → Roster edits your models, roles and limits (spawn depth 1-5, default 3). The sidebar keeps Decisions,
 Sessions, Stats and Projects; Board, Plans, Usage, Bench, Automations and Memory sit under More.
 The home screen shows one of 20 public-domain paintings, light or dark with the theme.
 `smithy web open` opens the web; install it as an app from Chrome, or with Add to Home Screen on
@@ -224,6 +228,7 @@ Every key and command: [docs/harness-guide.md](docs/harness-guide.md).
 
 - [Install and update](docs/install.md)
 - [Settings](docs/settings.md)
+- [Roster, roles and spawn](docs/roster.md)
 - [Autonomous mode](docs/autonomous.md)
 - [Harnesses](docs/harnesses.md)
 - [Chat and TUI guide](docs/harness-guide.md)

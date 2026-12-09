@@ -43,7 +43,9 @@ describe("roster form", () => {
     let r = setLimit(base(), "max_depth", 5);
     expect(r.limits.max_depth).toBe(5);
     expect(checkRoster(r)).toBe("");
-    expect(checkRoster(setLimit(r, "max_depth", 11))).toMatch(/max_depth/);
+    expect(checkRoster(setLimit(r, "max_depth", 6))).toMatch(/max_depth must be 1-5/);
+    expect(checkRoster(setLimit(r, "max_depth", 0))).toMatch(/max_depth must be 1-5/);
+    expect(checkRoster(setLimit(r, "max_depth", 1))).toBe("");
     expect(checkRoster(setLimit(r, "max_running", -1))).toMatch(/max_running/);
     r = setRole(r, "build", { spawn: ["ghost"] });
     expect(checkRoster(r)).toMatch(/unknown role "ghost"/);

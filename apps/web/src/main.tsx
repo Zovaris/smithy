@@ -14,7 +14,8 @@ import "./app.css";
 import { api, currentServer, getTarget, initAuth, UNREACHABLE } from "./lib/auth";
 import type { AppAuth } from "./lib/target";
 import { get, getJSON, status } from "./lib/client";
-import { parse, totals, withComments, type Comment } from "./lib/diff";
+import type { Comment } from "./lib/diff";
+import { delta } from "./lib/delta";
 import { I, Mark } from "./components/icons";
 import { NavLink } from "./components/navlink";
 import { sendMessage, start, stopSession, useLive } from "./lib/live";
@@ -186,7 +187,7 @@ function App() {
   const decs = useMemo(() => Object.fromEntries(l.store.decisions.map((d) => [d.id, d])), [l.store.decisions]);
   const pend = open(l.store);
   const diff = s ? l.store.diffs[s.id] : undefined;
-  const t = useMemo(() => totals(parse(diff?.patch ?? "")), [diff?.patch]);
+  const t = useMemo(() => delta(diff?.patch ?? ""), [diff?.patch]);
   const mine = notes[sid] ?? [];
   const skills = l.setup?.skills ?? [];
   const used = l.store.ctx?.[sid]?.used;
@@ -284,7 +285,7 @@ function App() {
           notice={<Suspense fallback={null}><Notices store={l.store} s={s} /></Suspense>}
           above={<>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
           onSend={async (text) => {
-            await sendMessage(s.id, withComments(text, mine));
+            await sendMessage(s.id, mine.length ? (await import("./lib/diff")).withComments(text, mine) : text);
             setNotes({ ...notes, [id]: [] });
             return "";
           }}

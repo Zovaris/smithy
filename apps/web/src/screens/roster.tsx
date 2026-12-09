@@ -85,8 +85,8 @@ export default function Roster({ st, onSaved, onReload }: { st: Settings; onSave
 
         <h4 class="set-h">Limits</h4>
         <div class="kv">
-          <span class="lbl"><b>Spawn depth</b><span class="t3">How many levels deep agents may spawn children, 1-10.</span></span>
-          <Input size="sm" type="number" aria-label="Spawn depth" value={String(r.limits.max_depth)} onInput={(e) => setR(setLimit(r, "max_depth", Number(e.currentTarget.value)))} />
+          <span class="lbl"><b>Spawn depth</b><span class="t3">How many levels deep agents may spawn children, 1-5 (default 3).</span></span>
+          <Input size="sm" type="number" min={1} max={5} aria-label="Spawn depth" value={String(r.limits.max_depth)} onInput={(e) => setR(setLimit(r, "max_depth", Number(e.currentTarget.value)))} />
         </div>
         <div class="kv">
           <span class="lbl"><b>Running agents</b><span class="t3">Spawned agents running at once; the rest wait their turn.</span></span>

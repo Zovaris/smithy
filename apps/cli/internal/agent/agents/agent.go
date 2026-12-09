@@ -39,7 +39,7 @@ const agentUsage = `Harness-agnostic agent runner: runs one headless coding agen
 --role <role> runs on the roster (smithy roster): its first model with the role at the minimum tier
 (--model cheap|mid|strong, default cheap) or above, then that model's fallbacks on a usage limit,
 quota or auth error; the pick and each try are logged. With a roster, --model <tier> alone means
-role build. Without one, --role main|cheap|strong|decisions|btw runs roles.<role> (docs/model-roles.md).
+role build. Without one, --role main|cheap|strong|decisions|btw runs roles.<role> (docs/roster.md).
 Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list below.
   AGENT_CMD   any shell command; gets the prompt on stdin and in $AGENT_PROMPT_FILE, the model
               in $AGENT_MODEL, and $AGENT_READONLY=1 for read-only runs
