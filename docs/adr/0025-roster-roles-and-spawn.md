@@ -10,7 +10,7 @@ Claude session asking for 20 cheap builders gets 20 Claude cheap, never DeepSeek
 `roles.*` (0019) exists but warden never reads it, and the word "role" there means a model selector
 (`main`, `cheap`, `strong`, `decisions`, `btw`). A child agent returns free text through in-memory
 mail, its tree is lost on restart, API-backed agents cannot delegate, nothing caps depth, and the UI
-shows one level of children. The research and every round of decisions are in the v0.40 spec.
+shows one level of children. The research and every round of decisions are in the v0.31 spec.
 
 ## Decision Outcome
 

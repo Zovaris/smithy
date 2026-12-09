@@ -1,6 +1,6 @@
 # Model roles, fallbacks and custom providers
 
-> From v0.40 the roster in `config.json` replaces these chains: each model has a tier, roles and a
+> From v0.31 the roster in `config.json` replaces these chains: each model has a tier, roles and a
 > `fallback` list, and work is resolved by role and minimum tier on any harness (ADR 0025). The
 > `roles.*` chains below keep working until a roster exists. The custom provider part still applies.
 

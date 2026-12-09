@@ -1,6 +1,6 @@
 # Bot channels (design only)
 
-Status: design only. Nothing here is built; v0.40 ships the classic tree (parent and child) from
+Status: design only. Nothing here is built; v0.31 ships the classic tree (parent and child) from
 [ADR 0025](../adr/0025-roster-roles-and-spawn.md). This page fixes the schema so the tree does not
 need rework when a bot arrives.
 
