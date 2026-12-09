@@ -119,3 +119,18 @@ func TestTitleIsTheBriefsFirstLine(t *testing.T) {
 		}
 	}
 }
+
+func TestStaleClaimFreesItsSlot(t *testing.T) {
+	tr, _ := newTree(t)
+	tr.S.Insert(Task{ID: "stuck", Depth: 1, Role: "build", State: Submitted, PID: -1})
+	db := tr.S.db
+	if _, err := db.Exec(`UPDATE agent_tasks SET updated_at = '2000-01-01T00:00:00Z' WHERE id = 'stuck'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.Drain(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := tr.Get("stuck"); got.State != Failed {
+		t.Fatalf("a claim whose launcher died holds its slot: %+v", got)
+	}
+}

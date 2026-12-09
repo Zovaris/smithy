@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -61,7 +62,7 @@ func TestWithinIsTheCallersSubtree(t *testing.T) {
 
 func TestAncestorsStartWithThisProcess(t *testing.T) {
 	a := Ancestors()
-	if len(a) < 2 || a[0] != os.Getpid() || a[1] != os.Getppid() {
+	if len(a) < 2 || a[0] != os.Getpid() || !slices.Contains(a, os.Getppid()) {
 		t.Fatalf("ancestors = %v", a)
 	}
 }

@@ -196,8 +196,15 @@ func (tr *Tree) Drain() error {
 	}
 	var errs []error
 	for _, t := range open {
-		if t.PID > 0 && tr.Launch != nil && !tr.Launch.Alive(t.PID) {
-			if _, err := tr.S.Move(t.ID, Failed, func(x *Task) { x.Reason = deadRunner }); err != nil {
+		reason := ""
+		switch {
+		case t.PID > 0 && tr.Launch != nil && !tr.Launch.Alive(t.PID):
+			reason = deadRunner
+		case t.PID == -1 && time.Since(t.Updated) > staleClaim:
+			reason = "launch: the spawner stopped before the runner started"
+		}
+		if reason != "" {
+			if _, err := tr.S.Move(t.ID, Failed, func(x *Task) { x.Reason = reason }); err != nil {
 				errs = append(errs, err)
 			}
 		}
@@ -231,6 +238,8 @@ func (tr *Tree) Drain() error {
 }
 
 const deadRunner = "the runner process ended without a result"
+
+const staleClaim = time.Minute
 
 // Get reads a task.
 func (tr *Tree) Get(id string) (Task, error) { return tr.S.Get(id) }
