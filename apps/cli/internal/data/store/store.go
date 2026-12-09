@@ -118,6 +118,25 @@ var migrations = []string{
 		notice INTEGER NOT NULL REFERENCES notices(id) ON DELETE CASCADE,
 		PRIMARY KEY (reader, notice)
 	)`,
+	`CREATE TABLE IF NOT EXISTS agent_tasks (
+		id         TEXT PRIMARY KEY,
+		parent     TEXT NOT NULL DEFAULT '',
+		depth      INTEGER NOT NULL,
+		role       TEXT NOT NULL DEFAULT '',
+		model      TEXT NOT NULL DEFAULT '',
+		prompt     TEXT NOT NULL DEFAULT '',
+		cwd        TEXT NOT NULL DEFAULT '',
+		state      TEXT NOT NULL CHECK (state IN ('submitted','working','input_required','completed','failed','cancelled','rejected')),
+		reason     TEXT NOT NULL DEFAULT '',
+		result     TEXT NOT NULL DEFAULT '',
+		question   TEXT NOT NULL DEFAULT '',
+		answer     TEXT NOT NULL DEFAULT '',
+		attempts   TEXT NOT NULL DEFAULT '[]',
+		pid        INTEGER NOT NULL DEFAULT 0,
+		created_at TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS agent_tasks_parent ON agent_tasks (parent)`,
 }
 
 // DefaultPath is <smithy home>/smithy.db.
