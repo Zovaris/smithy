@@ -139,6 +139,8 @@ type Server struct {
 	lastAgent  string
 	lastModel  string
 	starting   int
+	waitStarts int          // starts deciding to queue, not yet in waitq
+	waitq      []*live      // sessions waiting for a session.max slot, oldest first
 	clients    atomic.Int64 // open event streams
 	live       liveHub
 	auth       authState
@@ -666,6 +668,7 @@ func (sv *Server) state(w http.ResponseWriter, r *http.Request) {
 		st.Linger = ShortDur(sv.Life.Linger)
 	}
 	st.Working = sv.working()
+	st.Sessions = sv.SessionSlots()
 	if at := sv.exitAt(st.Working); !at.IsZero() {
 		at = at.UTC()
 		st.ExitAt = &at

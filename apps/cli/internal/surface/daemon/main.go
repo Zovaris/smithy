@@ -46,7 +46,7 @@ foreground form is for hosts (systemd, a server); on a laptop bare smithy starts
   --agent, --once, --max-hours   as smithy auto serve
 API (every request needs "Authorization: Bearer <~/.smithy/daemon.token>", or through tailscale
 serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
-  GET  /v1/state                 pid, last seq, pending decisions, the loop's heartbeat
+  GET  /v1/state                 pid, last seq, pending decisions, the loop's heartbeat, sessions {live,max,queued}
   GET  /v1/live                  WebSocket live channel (ADR 0018): topic "events" = every event, resumed by seq; ?token= for browsers
   POST /v1/hooks/github, /v1/hooks/linear   signed webhooks (secrets github_webhook, linear_webhook) published to gh/<repo>, linear/<team>
   GET  /v1/metrics               requests per route and live channel counters since start (this machine's token)
@@ -422,6 +422,7 @@ func foreground(ctx context.Context, o runOpts) int {
 		spawn(func() { RunReport(tctx, hub, time.Hour) })
 		spawn(func() { hub.Run(tctx) })
 	}
+	RaiseFileLimit()
 	life, quit := context.WithCancel(ctx)
 	defer quit()
 	h := auto.Hooks{

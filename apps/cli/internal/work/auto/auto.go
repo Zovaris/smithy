@@ -400,7 +400,7 @@ func LoadSettings() (Settings, error) {
 		}
 	}
 	var err error
-	if s.MaxPerDay, err = strconv.Atoi(config.Get("auto.max_per_day", "20")); err != nil || s.MaxPerDay < 0 {
+	if s.MaxPerDay, err = strconv.Atoi(config.Get("auto.max_per_day", "50")); err != nil || s.MaxPerDay < 0 {
 		return s, fmt.Errorf("auto.max_per_day must be a whole number >= 0")
 	}
 	if v := strings.TrimSpace(config.Get("auto.max_cost_per_day", "")); v != "" {
@@ -639,6 +639,9 @@ func Take(s Settings, max int, mkdir func(slug string) (string, error)) (TakeRes
 		}
 		today := st.Launched[day(t)]
 		n := s.MaxPerDay - len(today)
+		if s.MaxPerDay == 0 {
+			n = len(st.Queue)
+		}
 		switch {
 		case len(st.Queue) == 0:
 			r.Why = "empty queue"

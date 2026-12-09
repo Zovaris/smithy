@@ -28,7 +28,7 @@ func TestAutoStatusAndTakeEmpty(t *testing.T) {
 		Cap   int
 		Queue []any
 	}
-	if code != 0 || json.Unmarshal([]byte(out), &st) != nil || st.Alive || st.Cap != 20 || st.Queue == nil {
+	if code != 0 || json.Unmarshal([]byte(out), &st) != nil || st.Alive || st.Cap != 50 || st.Queue == nil {
 		t.Errorf("status: %d %q %q", code, out, errOut)
 	}
 	if _, _, code = run(t, repo, env, "auto", "report", "github:1", "exploded"); code == 0 {
