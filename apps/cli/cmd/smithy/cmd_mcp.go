@@ -20,6 +20,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mcp"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/board"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/tasktree"
 )
 
 const mcpUsage = `usage: smithy mcp [--readonly]
@@ -89,13 +90,23 @@ func registerMcp() {
 						_ = events.AppendProxy(events.Event{Kind: "proxy_denied", Detail: fmt.Sprintf("%s %s %s %s %d", e.Kind, e.Name, e.Method, e.Host, e.Status)})
 					}
 				}}
-			tools = append(tools, mcp.SecretTool(p), mcp.AskTool(card, 2*time.Second, func() (mcp.Asker, error) {
-				a, err := daemon.LocalAsker()
-				if err != nil {
-					return nil, err
-				}
-				return a, nil
-			}))
+			tools = append(tools, mcp.SecretTool(p))
+			inTask := os.Getenv(tasktree.TaskEnv) != ""
+			if !inTask {
+				tools = append(tools, mcp.AskTool(card, 2*time.Second, func() (mcp.Asker, error) {
+					a, err := daemon.LocalAsker()
+					if err != nil {
+						return nil, err
+					}
+					return a, nil
+				}))
+			}
+			cmds, done := taskCommands(caller())
+			defer done()
+			tools = append(tools, childTools(mcp.Tools(cmds), inTask)...)
+		} else {
+			tools = append(tools, mcp.Tool{Name: "time", Description: "The current local time and time zone.", Schema: mcp.Object(map[string]any{}),
+				Call: func(context.Context, mcp.Args) (string, error) { return mcp.Now(time.Now()), nil }})
 		}
 		if key := os.Getenv("SMITHY_SESSION_KEY"); key != "" && !ro {
 			tools = append(tools, mcp.BusTools(os.Getenv("SMITHY_SESSION"), func() (mcp.Bus, error) {

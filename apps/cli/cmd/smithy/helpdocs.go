@@ -117,5 +117,14 @@ var helpDocs = map[string]helpDoc{
 	"wait-turn":   {groupSkills, []string{"smithy wait-turn my-batch t2"}, []string{"cards", "wait"}},
 	"worktree":    {groupSkills, []string{"smithy worktree add . feat/42-login main"}, []string{"names", "cleanup"}},
 
+	"spawn":      {groupSkills, []string{"smithy spawn --role build brief.md", "smithy spawn --model opencode:deepseek/deepseek-chat brief.md"}, []string{"await", "roster"}},
+	"await":      {groupSkills, []string{"smithy await t-0a1b2c3d4e", "smithy await t-0a1b2c3d4e --timeout 60"}, []string{"spawn", "answer"}},
+	"get":        {groupSkills, []string{"smithy get t-0a1b2c3d4e"}, []string{"await"}},
+	"cancel":     {groupSkills, []string{"smithy cancel t-0a1b2c3d4e"}, []string{"spawn"}},
+	"answer":     {groupSkills, []string{`smithy answer t-0a1b2c3d4e "use sqlite"`}, []string{"await", "ask-parent"}},
+	"ask-parent": {groupSkills, []string{`smithy ask-parent "sqlite or postgres?"`}, []string{"answer"}},
+	"time":       {groupSkills, []string{"smithy time"}, nil},
+	"spawn-run":  {groupHidden, []string{"smithy spawn-run t-0a1b2c3d4e"}, []string{"spawn"}},
+
 	"engine-probe": {groupHidden, []string{"smithy engine-probe"}, nil},
 }

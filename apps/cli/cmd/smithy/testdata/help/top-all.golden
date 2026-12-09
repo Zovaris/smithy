@@ -70,8 +70,12 @@ Maintenance
 Used by the skills
   adr           next numbered ADR (smithy adr "<title>" [adr-dir])
   agent         run one headless agent CLI on a prompt file
+  answer        answer a spawned task's question
+  ask-parent    a spawned task asks its parent
+  await         wait for a spawned task's result
   batch         write, set or extend a warden batch.json (init, set, add)
   brief         render a warden worker's brief from batch.json
+  cancel        cancel a spawned task and its subtree
   cards         warden status cards
   changed       source files changed against a base (--csv for Stryker)
   comments      check the comment policy (smithy comments [paths] | --diff
@@ -81,6 +85,7 @@ Used by the skills
   decide        optional decision model: rule flags and question impact
   decisions     the log of the user's decisions taken without them
   drift         doc-drift report against a base (smithy drift [base])
+  get           a spawned task's state and result
   guard         dangerous-command guard: check a command, Claude Code hook, list
                 the rules
   guard-tests   pre-edit hook: blocks test edits in the green phase
@@ -94,8 +99,10 @@ Used by the skills
                 deny
   roster        your models, their tiers and roles, and the agent limits
   route         pick the model tier for a task
+  spawn         start a child agent by role or model; prints its task id
   stack         the repo's test tooling as key: value lines
   task-dir      resolve and create the task dir for a plan slug
+  time          the current time and time zone
   verify        proof for a worker's PR claim
   wait-turn     a launched warden worker waits for its prereqs and a free slot
   worktree      create a task worktree at its standard path
