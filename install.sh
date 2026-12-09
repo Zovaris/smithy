@@ -55,10 +55,11 @@ if [ -z "$update" ] && [ -z "$desktop" ] && [ -z "$noskills" ] && [ -z "$role" ]
   printf '%s\n' 'smithy install: what do you want to install?' \
     '  1) CLI      the smithy command (also as smt)' \
     '  2) skills   for every coding agent found (installs the CLI too)' \
-    '  3) desktop  the desktop app' >&2
-  printf 'smithy install: numbers separated by spaces [1 2 3] ' >&2
+    '  3) desktop  the desktop app' \
+    '  4) all      CLI, skills and desktop app' >&2
+  printf 'smithy install: numbers separated by spaces [4] ' >&2
   ans=; read -r ans < "$tty" || true
-  case $ans in *[123]*) ;; *) ans='1 2 3' ;; esac
+  case $ans in *4*|all|a) ans='1 2 3' ;; *[123]*) ;; *) ans='1 2 3' ;; esac
   case $ans in *2*) ;; *) noskills=1 ;; esac
   case $ans in *3*) desktop=yes ;; *) desktop=no ;; esac
   case $ans in *1*|*2*) ;; *) nocli=1 ;; esac
