@@ -83,3 +83,20 @@ func TestSpinnerHoldsStillUnderReducedMotion(t *testing.T) {
 		t.Fatalf("reduced motion shows %d frames: %v", len(seen), seen)
 	}
 }
+
+func TestSpinRowUsesTheTurnsVerb(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.width, m.height = 100, 30
+	m.current = "s-1"
+	start := time.Unix(5000, 0)
+	m.sessions = []chatSession{{id: "s-1", state: "running", turn: start}}
+	_, verb := kit.PickTurn("s-1", start)
+	for range 5 {
+		row := ansi.Strip(m.spinRow(100))
+		if !strings.Contains(row, verb) || strings.Contains(row, "working") {
+			t.Fatalf("row %q lacks the turn's verb %q", row, verb)
+		}
+		m = chatStep(m, chatFrameMsg{})
+	}
+}

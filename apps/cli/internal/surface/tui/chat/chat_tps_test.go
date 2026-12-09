@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
 	"strings"
 	"testing"
 	"time"
@@ -73,11 +74,12 @@ func TestSpinRowShowsLiveTPS(t *testing.T) {
 	m.clock = func() time.Time { return now }
 	m.sessions[0].state, m.sessions[0].turn = "running", now.Add(-10*time.Second)
 	m.addStreamed("s1", 1600)
-	if row := ansi.Strip(m.spinRow(140)); !strings.Contains(row, "working "+m.th.G.Dot+" ~40 tok/s") {
+	_, verb := kit.PickTurn("s1", m.sessions[0].turn)
+	if row := ansi.Strip(m.spinRow(140)); !strings.Contains(row, verb+" "+m.th.G.Dot+" ~40 tok/s") {
 		t.Fatalf("estimated live rate missing: %q", row)
 	}
 	busEv(t, &m, daemon.KindSessionUsage, "s1", usage.Usage{Output: 380})
-	if row := ansi.Strip(m.spinRow(140)); !strings.Contains(row, "working "+m.th.G.Dot+" 38 tok/s") {
+	if row := ansi.Strip(m.spinRow(140)); !strings.Contains(row, verb+" "+m.th.G.Dot+" 38 tok/s") {
 		t.Fatalf("reported live rate missing: %q", row)
 	}
 }
