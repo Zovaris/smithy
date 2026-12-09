@@ -688,13 +688,10 @@ func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.mdScan()
 	}
-	var shown string
-	if m.imgGfx != gfxBlocks {
-		shown, _ = m.preview()
-	}
+	shown := m.gfxKey()
 	n, cmd := m.update(msg)
 	m = n.(chatView)
-	if _, motion := msg.(tea.MouseMotionMsg); !motion && m.imgGfx != gfxBlocks {
+	if _, motion := msg.(tea.MouseMotionMsg); !motion {
 		cmd = tea.Batch(cmd, m.gfxCmd(shown))
 	}
 	cmd = tea.Batch(cmd, m.mdScan(), m.prPoll())
