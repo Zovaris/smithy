@@ -1,10 +1,10 @@
-// Settings as sections (#/settings/<id>): the fixed panels (agents, skills, harnesses, roles, keys,
+// Settings as sections (#/settings/<id>): the fixed panels (agents, skills, harnesses, roster, keys,
 // doctor, servers) around the config keys grouped by the daemon's `group`, else by key prefix.
 import { controlOf, type Control, type SettingRow } from "./parity";
 
 // The daemon's groups (config.Groups), in its order; an older daemon without `group` gets Advanced.
 const ORDER = ["Appearance", "Agent", "Models", "Workflow", "Tend", "Serve", "Notify", "Servers", "Advanced"];
-// Groups that hold a panel besides keys (theme, roles, serve, channels, servers, guard) are always listed.
+// Groups that hold a panel besides keys (theme, roster, serve, channels, servers, guard) are always listed.
 const PANELS = ["Appearance", "Models", "Serve", "Notify", "Servers", "Advanced"];
 
 export const slug = (s: string) => s.toLowerCase().replace(/\W+/g, "-");
@@ -152,8 +152,9 @@ const HEAD: Section[] = [
 const TAIL: Section[] = [{ id: "devices", label: "Devices" }, { id: "storage", label: "Storage" }, { id: "doctor", label: "Doctor" }];
 
 // NAMES are the side list's words for a daemon group whose own name reads too close to another
-// section: the Agent group (effort, timeouts, goals, history) next to Agents (the CLIs and APIs).
-const NAMES: Record<string, string> = { Agent: "Sessions" };
+// section: the Agent group (effort, timeouts, goals, history) next to Agents (the CLIs and APIs),
+// and the Models group, whose page is the Roster (models, tiers, roles, limits, providers).
+const NAMES: Record<string, string> = { Agent: "Sessions", Models: "Roster" };
 
 export function sections(groups: ConfigGroup[]): Section[] {
   const mid: Section[] = groups.map((g) => ({ id: g.id, label: g.label }));

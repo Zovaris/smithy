@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { connectTest, removeKey, removeProvider, testProvider, unsetSetting } from "./actions";
+import { connectTest, loadRoster, removeKey, removeProvider, saveRoster, testProvider, unsetSetting } from "./actions";
 
 // daemonLike answers as the daemon's sameOrigin does: a body must be JSON, a body-less DELETE needs no type.
 function daemonLike(calls: { method: string; url: string }[]) {
@@ -49,6 +49,19 @@ describe("a custom provider's connection test", () => {
       { method: "DELETE", url: "/v1/settings/provider.kodo.models" },
       { method: "DELETE", url: "/v1/settings/provider.kodo.harness" },
       { method: "DELETE", url: "/v1/keys/provider-kodo" },
+    ]);
+  });
+});
+
+describe("the roster", () => {
+  it("reads /v1/roster and saves it whole with a JSON body", async () => {
+    const calls: { method: string; url: string }[] = [];
+    vi.stubGlobal("fetch", daemonLike(calls));
+    await loadRoster();
+    await saveRoster({ limits: { max_depth: 3, max_running: 20 }, models: [], roles: {} });
+    expect(calls).toEqual([
+      { method: "GET", url: "/v1/roster" },
+      { method: "PUT", url: "/v1/roster" },
     ]);
   });
 });

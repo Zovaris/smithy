@@ -32,25 +32,20 @@
 .set-rows .provider-row { padding-left: 0; padding-right: 0; }
 #set-providers .inline { padding-left: 0; padding-right: 0; }
 
-/* Model roles: the chain as ordered chips, then the agent → model picker. */
-.role { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: 1px solid var(--t-line); }
-.role:first-child { border-top: 0; }
-.role-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.chip { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px 0 10px; height: var(--control-h); border: 1px solid var(--t-line); border-radius: var(--radius); background: var(--t-card); font-size: 12px; }
-.chip .sph-icon-button, .chip .sph-button { opacity: 0; transition: opacity .15s; }
-.chip:hover .sph-icon-button, .chip:focus-within .sph-icon-button, .chip:hover .sph-button, .chip:focus-within .sph-button { opacity: 1; }
-@media (hover: none) { .chip .sph-icon-button, .chip .sph-button { opacity: 1; } }
-.chip .n { margin-right: 4px; font-size: 11px; color: var(--t-text-3); }
-.role-pick { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; min-width: 0; }
-.role-pick > .sph-select { width: 180px; }
-.role-pick .msel { flex: 1 1 220px; max-width: 360px; }
+/* Roster: one row per model (id, tier, roles, fallbacks, order) and per role (about, spawns). */
+.roster-model, .roster-role { flex-wrap: wrap; row-gap: 6px; padding-left: 0; padding-right: 0; }
+.roster-id { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.roster-name { flex: 0 0 120px; }
+.roster-model > .sph-select { width: 110px; }
+.roster-model .sph-combobox, .roster-role .sph-combobox { flex: 1 1 200px; max-width: 320px; }
+.roster-role .sph-input { flex: 1 1 200px; }
+.roster-save { position: sticky; bottom: 0; background: var(--t-bg); padding: 8px 0; }
 
 @media (max-width: 760px) {
   .sph-settings__row { flex-wrap: wrap; }
   .sph-settings .c { justify-content: flex-start; width: 100%; }
   .sph-settings .c .reset-slot { order: 1; }
-  .sph-settings .sph-input, .inline .sph-input, .inline .sph-password-field, .inline > .sph-select, .role-pick > .sph-select { width: 100%; }
+  .sph-settings .sph-input, .inline .sph-input, .inline .sph-password-field, .inline > .sph-select { width: 100%; }
 }
 
 /* Servers and Devices: one row per server or device; the url line gives way first. */

@@ -35,7 +35,7 @@ describe("settings sections", () => {
     expect(groupOf(row("warden.max", { group: "Workflow" }))).toBe("Workflow");
     expect(groupOf(row("zzz.new"))).toBe("Advanced");
   });
-  it("leaves roles and providers to the Model roles section", () => {
+  it("leaves roles and providers to the Roster section", () => {
     const g = configGroups([row("roles.main", { group: "Models" }), row("provider.x.url", { group: "Models" }), row("tasks.location", { group: "Workflow" }), row("ui.splash", { group: "Appearance" })]);
     expect(g.map((x) => [x.id, x.rows.map((r) => r.key)])).toEqual([["appearance", ["ui.splash"]], ["workflow", ["tasks.location"]]]);
   });
@@ -43,6 +43,7 @@ describe("settings sections", () => {
     const nav = sections(configGroups([row("warden.max", { group: "Workflow" }), row("guard.enabled", { group: "Advanced" }), row("x.y", { group: "Labs" })]));
     expect(nav.map((s) => s.id)).toEqual(["servers", "agents", "kit", "harnesses", "keys", "models", "appearance", "workflow", "serve", "notify", "devices", "advanced", "labs", "storage", "doctor"]);
     expect(sections(configGroups([row("agent.effort", { group: "Agent" })])).find((s) => s.id === "agent")?.label).toBe("Sessions");
+    expect(nav.find((s) => s.id === "models")?.label).toBe("Roster");
     expect([...new Set(nav.map((s) => s.group))]).toEqual(["This device", "Agents and models", "Interface", "Automation", "Connections", "System"]);
   });
 });

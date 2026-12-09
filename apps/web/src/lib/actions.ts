@@ -51,6 +51,9 @@ export async function removeProvider(name: string) {
   for (const f of ["url", "protocol", "models", "harness"]) await unsetSetting("provider." + name + "." + f);
   await removeKey("provider-" + name);
 }
+// The roster (models, tiers, roles, limits): read with built-in roles filled in, saved whole.
+export const loadRoster = (): Promise<import("./roles").RosterView> => call("GET", "/v1/roster");
+export const saveRoster = (roster: import("./roles").Roster) => call("PUT", "/v1/roster", { roster });
 export const setServe = (on: boolean) => call("PUT", "/v1/serve", { on });
 export const runDoctor = (): Promise<{ lines: string[] }> => call("GET", "/v1/doctor");
 export const tokenUsage = <R,>(session: string): Promise<R> => call("GET", "/v1/usage?session=" + encodeURIComponent(session));

@@ -1,41 +1,56 @@
 import { describe, expect, it } from "vitest";
-import { addEntry, entryOf, chainOf, moveEntry, primary, providersOf, removeEntry, ROLES, validEntry } from "./roles";
+import { addModel, addRole, checkRoster, moveModel, providersOf, removeModel, removeRole, setLimit, setModel, setRole, toggle, validId, type Roster } from "./roles";
 
-describe("role chains", () => {
-  it("reads and edits a chain: add, reorder, make primary, remove", () => {
-    let c = chainOf("claude:opus, codex:gpt-5");
-    expect(c).toEqual(["claude:opus", "codex:gpt-5"]);
-    c = addEntry(c, " mygw:sonnet ");
-    expect(c).toEqual(["claude:opus", "codex:gpt-5", "mygw:sonnet"]);
-    expect(addEntry(c, "codex:gpt-5")).toBe(c);
-    c = moveEntry(c, 2, -1);
-    expect(c).toEqual(["claude:opus", "mygw:sonnet", "codex:gpt-5"]);
-    expect(moveEntry(c, 0, -1)).toBe(c);
-    c = primary(c, 2);
-    expect(c).toEqual(["codex:gpt-5", "claude:opus", "mygw:sonnet"]);
-    expect(removeEntry(c, 1)).toEqual(["codex:gpt-5", "mygw:sonnet"]);
+const base = (): Roster => ({
+  limits: { max_depth: 3, max_running: 20 },
+  models: [{ id: "claude:anthropic/opus", tier: "strong", roles: ["review"] }],
+  roles: { build: { spawn: ["explore"] }, explore: { spawn: [] }, review: { spawn: ["explore"] } },
+});
+const BUILT = ["build", "explore", "review"];
+
+describe("roster form", () => {
+  it("checks a model id like smithy does", () => {
+    for (const ok of ["claude:anthropic/opus", "opencode:deepseek/deepseek-chat#high", "codex:openai/gpt-5"]) expect(validId(ok)).toBe(true);
+    for (const bad of ["", "claude:opus", "Claude:a/b", "claude:a/b#", "claude:a/-b", "a b:c/d"]) expect(validId(bad)).toBe(false);
   });
-  it("checks an entry like the daemon does", () => {
-    for (const ok of ["claude:opus", "pi", "session", "api:openai/gpt-5", "acp:opencode", "opencode:anthropic/x"]) expect(validEntry(ok)).toBe(true);
-    for (const bad of ["", "Claude:x", "claude:-x", "a b", "session:x", "claude:"]) expect(validEntry(bad)).toBe(false);
+  it("adds, edits, reorders and removes models; a removed model leaves every fallback", () => {
+    let r = addModel(base(), " opencode:deepseek/chat ", "cheap");
+    expect(r.models.map((m) => [m.id, m.tier])).toEqual([["claude:anthropic/opus", "strong"], ["opencode:deepseek/chat", "cheap"]]);
+    expect(addModel(r, "opencode:deepseek/chat", "mid")).toBe(r);
+    expect(addModel(r, "bad", "mid")).toBe(r);
+    r = setModel(r, "opencode:deepseek/chat", { roles: toggle([], "build"), fallback: ["claude:anthropic/opus"] });
+    r = setModel(r, "claude:anthropic/opus", { tier: "mid" });
+    expect(r.models[0].tier).toBe("mid");
+    r = moveModel(r, 1, -1);
+    expect(r.models[0].id).toBe("opencode:deepseek/chat");
+    r = removeModel(r, "claude:anthropic/opus");
+    expect(r.models).toEqual([{ id: "opencode:deepseek/chat", tier: "cheap", roles: ["build"], fallback: [] }]);
   });
-  it("builds an entry from a picked agent and model", () => {
-    expect(entryOf("claude", "cli", "opus")).toBe("claude:opus");
-    expect(entryOf("claude", "cli", "")).toBe("claude");
-    expect(entryOf("api:openai", "api", "gpt-5")).toBe("api:openai/gpt-5");
-    expect(entryOf("api:openai", "api", "")).toBe("");
-    expect(entryOf("session", "cli", "x")).toBe("session");
+  it("adds and edits roles; built-ins and roles still in use stay", () => {
+    let r = addRole(base(), "fixer");
+    expect(r.roles.fixer).toEqual({ spawn: [] });
+    expect(addRole(r, "Bad Name")).toBe(r);
+    r = setRole(r, "fixer", { spawn: ["explore"], about: "fixes" });
+    r = setModel(r, "claude:anthropic/opus", { roles: ["review", "fixer"] });
+    expect(removeRole(r, "fixer", BUILT)).toEqual({ roster: r, error: "claude:anthropic/opus still has role fixer" });
+    expect(removeRole(r, "build", BUILT).error).toMatch(/built-in/);
+    r = setModel(r, "claude:anthropic/opus", { roles: ["review"] });
+    const out = removeRole(r, "fixer", BUILT);
+    expect(out.error).toBe("");
+    expect(out.roster.roles.fixer).toBeUndefined();
   });
-  it("names every role, decisions included", () => {
-    expect(ROLES.map((r) => r.role)).toEqual(["main", "cheap", "strong", "decisions", "btw"]);
+  it("edits the limits and reports what smithy would refuse", () => {
+    let r = setLimit(base(), "max_depth", 5);
+    expect(r.limits.max_depth).toBe(5);
+    expect(checkRoster(r)).toBe("");
+    expect(checkRoster(setLimit(r, "max_depth", 11))).toMatch(/max_depth/);
+    expect(checkRoster(setLimit(r, "max_running", -1))).toMatch(/max_running/);
+    r = setRole(r, "build", { spawn: ["ghost"] });
+    expect(checkRoster(r)).toMatch(/unknown role "ghost"/);
   });
   it("finds custom providers from their rows, never a key", () => {
-    const rows = [{ key: "provider.mygw.url", value: "https://gw", src: "user", default: "", meaning: "", kind: "text" }, { key: "roles.main", value: "", src: "default", default: "", meaning: "", kind: "list" }];
-    expect(providersOf(rows)).toEqual([{ name: "mygw", url: "https://gw", protocol: "", models: "" }]);
-  });
-  it("reads an API provider's protocol and models", () => {
     const row = (key: string, value: string) => ({ key, value, src: "user", default: "", meaning: "", kind: "text" });
-    const rows = [row("provider.kodo.url", "https://kodo/v1"), row("provider.kodo.protocol", "openai"), row("provider.kodo.models", "k-1,k-2")];
-    expect(providersOf(rows)).toEqual([{ name: "kodo", url: "https://kodo/v1", protocol: "openai", models: "k-1,k-2" }]);
+    const rows = [row("provider.kodo.url", "https://kodo/v1"), row("provider.kodo.protocol", "openai"), row("provider.kodo.models", "k-1,k-2"), row("provider.gw.url", "https://gw")];
+    expect(providersOf(rows)).toEqual([{ name: "kodo", url: "https://kodo/v1", protocol: "openai", models: "k-1,k-2" }, { name: "gw", url: "https://gw", protocol: "", models: "" }]);
   });
 });
