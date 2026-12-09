@@ -122,6 +122,9 @@ func registerMcp() {
 			})...)
 		}
 		s := &mcp.Server{Name: "smithy", Version: version, Tools: tools, Allowed: config.MCPToolAllowed}
+		if !ro {
+			s.Prompts = onboardPrompts()
+		}
 		if err := s.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "smithy mcp:", err)
 			return 1

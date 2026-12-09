@@ -39,6 +39,7 @@ const (
 
 // Server serves the API over one store.
 type Server struct {
+	taskHooks hookTokens // the status-hook tokens of PTY tasks
 	// Connectors builds the chat connectors from the current config (nil: connect.FromConfig).
 	Connectors func() ([]connect.Connector, error)
 	pastes     pastes
@@ -138,6 +139,8 @@ type Server struct {
 	lastAgent  string
 	lastModel  string
 	starting   int
+	waitStarts int          // starts deciding to queue, not yet in waitq
+	waitq      []*live      // sessions waiting for a session.max slot, oldest first
 	clients    atomic.Int64 // open event streams
 	live       liveHub
 	auth       authState
@@ -491,6 +494,8 @@ func (sv *Server) public(w http.ResponseWriter, r *http.Request) bool {
 		sv.githubHook(w, r)
 	case r.Method == "POST" && r.URL.Path == "/v1/hooks/linear":
 		sv.linearHook(w, r)
+	case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/v1/hooks/") && !strings.HasPrefix(r.URL.Path, "/v1/hooks/schedules/"):
+		sv.taskHook(w, r, strings.TrimPrefix(r.URL.Path, "/v1/hooks/"))
 	case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/v1/hooks/schedules/"):
 		sv.scheduleHook(w, r, strings.TrimPrefix(r.URL.Path, "/v1/hooks/schedules/"))
 	default:
@@ -665,6 +670,7 @@ func (sv *Server) state(w http.ResponseWriter, r *http.Request) {
 		st.Linger = ShortDur(sv.Life.Linger)
 	}
 	st.Working = sv.working()
+	st.Sessions = sv.SessionSlots()
 	if at := sv.exitAt(st.Working); !at.IsZero() {
 		at = at.UTC()
 		st.ExitAt = &at

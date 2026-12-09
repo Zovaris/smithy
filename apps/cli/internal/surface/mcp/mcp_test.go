@@ -391,3 +391,29 @@ func TestDisabledToolIsHiddenAndCannotBeCalled(t *testing.T) {
 		t.Fatal(out.String())
 	}
 }
+
+func TestPromptsListAndGet(t *testing.T) {
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	s := &Server{Name: "smithy", Version: "test", Prompts: []Prompt{{Name: "onboard", Description: "set up", Text: "do it"}}}
+	go func() { s.Serve(context.Background(), inR, outW); outW.Close() }()
+	t.Cleanup(func() { inW.Close() })
+	sc := bufio.NewScanner(outR)
+	call := func(req string) string {
+		io.WriteString(inW, req+"\n")
+		sc.Scan()
+		return sc.Text()
+	}
+	if got := call(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`); !strings.Contains(got, `"prompts":{}`) {
+		t.Errorf("initialize = %s", got)
+	}
+	if got := call(`{"jsonrpc":"2.0","id":2,"method":"prompts/list"}`); !strings.Contains(got, `"name":"onboard"`) {
+		t.Errorf("list = %s", got)
+	}
+	if got := call(`{"jsonrpc":"2.0","id":3,"method":"prompts/get","params":{"name":"onboard"}}`); !strings.Contains(got, `"text":"do it"`) || !strings.Contains(got, `"role":"user"`) {
+		t.Errorf("get = %s", got)
+	}
+	if got := call(`{"jsonrpc":"2.0","id":4,"method":"prompts/get","params":{"name":"nope"}}`); !strings.Contains(got, `"error"`) {
+		t.Errorf("unknown prompt = %s", got)
+	}
+}

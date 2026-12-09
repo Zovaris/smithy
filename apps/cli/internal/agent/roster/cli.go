@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 )
 
 // Usage is smithy roster's help.
@@ -19,6 +21,7 @@ const Usage = `The roster: your models, each with one tier (cheap < mid < strong
   smithy roster role rm <name>                  custom roles only; built-ins can be edited
   smithy roster limits [max_depth=N] [max_running=N]
   smithy roster resolve <role> [--min <tier>]   the model a run of role gets, and why; exit 3 when none
+  smithy roster suggest [accept|decline <id> <role>]   models that ran a role 3 times outside the roster; each is offered once
 <id> is <harness>:<provider>/<model>[#effort] (claude:anthropic/claude-opus-5, opencode:deepseek/deepseek-chat#low).
 Built-in roles: orchestrate, plan, build, test, review, explore, docs, decide, watch. Work resolves
 to the first model with the role at the minimum tier or above, cheapest tier first, then roster
@@ -82,6 +85,9 @@ func Main(args []string) int {
 	if len(args) == 0 || args[0] == "list" {
 		show(r)
 		return 0
+	}
+	if args[0] == "suggest" {
+		return suggestMain(r, args[1:])
 	}
 	if args[0] == "resolve" {
 		o, rest, err := flags(args[1:])
@@ -259,4 +265,47 @@ func show(r Roster) {
 		}
 		fmt.Printf("  %-12s %-8s spawn %-40s %s\n", n, kind, strings.Join(role.Spawn, ","), role.About)
 	}
+}
+
+func suggestMain(r Roster, args []string) int {
+	st, err := store.Open(store.DefaultPath())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "smithy roster:", err)
+		return 1
+	}
+	defer st.Close()
+	if len(args) == 0 {
+		if _, err := Fresh(st, r); err != nil {
+			fmt.Fprintln(os.Stderr, "smithy roster:", err)
+			return 1
+		}
+		p, err := Pending(st, r)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "smithy roster:", err)
+			return 1
+		}
+		if len(p) == 0 {
+			fmt.Println("no suggestions")
+			return 0
+		}
+		for _, s := range p {
+			fmt.Println(s)
+		}
+		return 0
+	}
+	if len(args) != 3 || (args[0] != "accept" && args[0] != "decline") {
+		fmt.Fprintln(os.Stderr, "usage: smithy roster suggest [accept|decline <id> <role>]")
+		return 2
+	}
+	if args[0] == "decline" {
+		err = Decline(st, args[1], args[2])
+	} else if err = Accept(st, &r, args[1], args[2]); err == nil {
+		err = Save(r)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "smithy roster:", err)
+		return 1
+	}
+	fmt.Println(map[string]string{"accept": "accepted", "decline": "declined"}[args[0]], args[1], args[2])
+	return 0
 }
