@@ -27,7 +27,7 @@ func open() (master, slave *os.File, err error) {
 		}
 	}
 	var name [128]byte
-	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, fd, tiocPtyGName, uintptr(unsafe.Pointer(&name[0]))); e != 0 {
+	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, fd, tiocPtyGName, uintptr(unsafe.Pointer(&name[0]))); e != 0 { //nolint:gosec // ioctl fills the slave name buffer
 		master.Close()
 		return nil, nil, e
 	}
