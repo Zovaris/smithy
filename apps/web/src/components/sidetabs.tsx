@@ -1,8 +1,8 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { usd } from "../lib/stats";
 import { parse, type Comment } from "../lib/diff";
 import { dur, run } from "../lib/timeline";
-import { kilo, type Report } from "../lib/context";
+import { cacheRow, kilo, type Report } from "../lib/context";
 import type { Dec, Diff, PR, Sess, Store } from "../lib/store";
 import { safeHref } from "../lib/href";
 import { Changes, Decisions } from "./rail";
@@ -31,16 +31,26 @@ function PRRow({ p }: { p: PR }) {
   );
 }
 
-// Session is the open session's numbers as key and value rows: context, spend and work.
+// Session is the open session's numbers as key and value rows: context, cache, spend and work.
 function Session({ store, s, report }: { store: Store; s: Sess; report?: Report }) {
   const c = store.ctx?.[s.id], w = report?.window ?? 0, used = c?.used ?? 0, cost = s.usage?.cost_usd;
   const r = run(store, s);
+  const cache = store.cache?.[s.id], [now, setNow] = useState(Date.now());
+  const at = cache?.cache_expires_at ? Date.parse(cache.cache_expires_at) : 0;
+  useEffect(() => {
+    setNow(Date.now());
+    if (!at || at <= Date.now()) return;
+    const t = setInterval(() => { const n = Date.now(); setNow(n); if (n >= at) clearInterval(t); }, 1000);
+    return () => clearInterval(t);
+  }, [at]);
+  const hitRow = cacheRow(cache, now);
   return (
     <section aria-label="Session">
       <h3 class="lg-h">Session</h3>
       <div class="lg-r"><span class="t lg-dim">Context</span>
         {w > 0 && <i class="dm" style={`--n:16;--k:${Math.max(used ? 1 : 0, Math.round((used / w) * 16))}`} role="meter" aria-label="Context used" aria-valuemin={0} aria-valuemax={w} aria-valuenow={used} />}
         <span class="c lg-mono">{used ? (c?.est ? "~" : "") + kilo(used) + (w ? " of " + kilo(w) : " tokens") : "—"}</span></div>
+      {hitRow && <div class="lg-r"><span class="t lg-dim">Cache</span><span class="c lg-mono">{hitRow}</span></div>}
       <div class="lg-r"><span class="t lg-dim">Spent</span><span class="c lg-mono">{cost != null ? usd(cost) : "—"}</span></div>
       {!!r.count && <div class="lg-r"><span class="t lg-dim">Worked</span><span class="c lg-mono">{r.count} step{r.count === 1 ? "" : "s"} · {dur(r.end - r.start)}</span></div>}
     </section>

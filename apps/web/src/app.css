@@ -52,8 +52,8 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 .st::before { content: ""; width: 7px; height: 7px; background: currentColor; flex: none; border-radius: 1px; }
 .st.run { color: var(--t-ember); } .st.need { color: var(--t-wait-text); font-weight: 500; }
 .st.done { color: var(--t-ok-text); } .st.fail { color: var(--t-fail-text); } .st.idle { color: var(--t-text-3); }
-.st.run::before { background: var(--t-ember); animation: mark-blink 1.2s steps(2) infinite; }
-@keyframes mark-blink { 50% { opacity: .45; } }
+.st.run::before { background: var(--t-ember); animation: ember-pulse 1.6s ease-in-out infinite; }
+@keyframes ember-pulse { 50% { opacity: .35; transform: scale(.72); } }
 
 .app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; }
 .side, .rail, .statusbar { display: none; }

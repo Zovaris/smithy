@@ -77,27 +77,36 @@ func anvilField(t kit.Theme, sc anvilScene, w, h int) []string {
 	return anvilRows(t, sc, w, h, nil)
 }
 
+// markPixel is the color of the mark's pixel lx, ly: solid in every frame (no dither inside the
+// mark), the anvil warming from the field's cold to steel and the billet from muted to ember.
+func markPixel(t kit.Theme, sc anvilScene, lx, ly int) color.Color {
+	cold := t.Ramp[len(t.Ramp)-1]
+	if sc.s.Hot(lx, ly) {
+		if sc.glow > 0 {
+			return mix(t.Muted, kit.MarkEmber(t), sc.glow)
+		}
+		return mix(cold, t.Muted, sc.rise)
+	}
+	return mix(cold, sc.s.Tone(t, lx, ly), sc.rise)
+}
+
+// mix is a blended a→b at f in 0..1.
+func mix(a, b color.Color, f float64) color.Color {
+	f = kit.Clamp01(f)
+	ar, ag, ab, _ := a.RGBA()
+	br, bg, bb, _ := b.RGBA()
+	l := func(p, q uint32) uint8 { return uint8((float64(p>>8)*(1-f) + float64(q>>8)*f) + 0.5) }
+	return color.RGBA{l(ar, br), l(ag, bg), l(ab, bb), 255}
+}
+
 // anvilRows is anvilField with cell, when set, drawing over a cell given the pixel colors below it.
 func anvilRows(t kit.Theme, sc anvilScene, w, h int, cell func(x, row int, bot color.Color) (string, bool)) []string {
 	s := sc.s
-	cold := t.Ramp[len(t.Ramp)-1]
 	cx, cy := sc.ax+s.W()/2, sc.ay+s.H()/2
 	px := func(x, y int) color.Color {
 		lx, ly := x-sc.ax, y-sc.ay
 		if s.On(lx, ly) && sc.rise > 0 {
-			if s.Hot(lx, ly) {
-				if sc.glow >= 1 {
-					return kit.MarkEmber(t)
-				}
-				if sc.glow > 0 {
-					return kit.Dpick([]color.Color{t.Muted, kit.MarkEmber(t)}, sc.glow, x, y)
-				}
-				return kit.Dpick([]color.Color{cold, t.Muted}, sc.rise, x, y)
-			}
-			if sc.rise >= 1 {
-				return s.Tone(t, lx, ly)
-			}
-			return kit.Dpick([]color.Color{cold, s.Tone(t, lx, ly)}, sc.rise, x, y)
+			return markPixel(t, sc, lx, ly)
 		}
 		dx, dy := float64(x-cx)/float64(w), float64(y-cy)/float64(2*h)
 		near := kit.Clamp01(math.Hypot(dx, dy) * 4)

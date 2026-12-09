@@ -164,9 +164,9 @@ func (m chatView) shellRows(i, w int) []string {
 	}
 	switch r := sh.run; {
 	case r == nil:
-		meta = append(meta, t.Fg(t.Warn).Render(t.Spinner(m.frame)+" running"))
+		meta = append(meta, t.Fg(t.Warn).Render(m.spinner()+" running"))
 	case r.Running:
-		meta = append(meta, t.Fg(t.Warn).Render(t.Spinner(m.frame)+" in the background as task "+r.ID), dim.Render("ctrl+t"))
+		meta = append(meta, t.Fg(t.Warn).Render(m.spinner()+" in the background as task "+r.ID), dim.Render("ctrl+t"))
 	default:
 		meta = append(meta, dim.Render(shellTook(time.Duration(r.TookMS)*time.Millisecond)))
 		switch {

@@ -148,7 +148,7 @@ describe("session list", () => {
     expect(list).toContain('<span class="age"');
     expect(readFileSync(new URL("./components/ui.tsx", import.meta.url), "utf8")).toContain('title={w}');
     expect(rule(".st::before")).toMatch(/width: 7px; height: 7px;[^}]*border-radius: 1px/);
-    expect(app).toMatch(/\.side \.st\.run::before \{[^}]*animation: mark-blink 1\.2s steps\(2\) infinite/);
+    expect(app).toMatch(/\.side \.st\.run::before \{[^}]*animation: ember-pulse 1\.6s ease-in-out infinite/);
   });
 });
 

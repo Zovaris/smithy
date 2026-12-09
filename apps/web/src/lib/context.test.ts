@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hit, kilo, telemetry } from "./context";
+import { cacheRow, hit, kilo, telemetry } from "./context";
 import { balance, rows } from "./ctxparts";
 
 describe("context telemetry", () => {
@@ -33,5 +33,25 @@ describe("context categories", () => {
       ["Free space", 50000, "50.0%", false],
     ]);
     expect(rows({ breakdown: false }, 10000, 100000)).toEqual([]);
+  });
+});
+
+describe("cache row", () => {
+  const now = Date.parse("2026-12-09T12:00:00Z");
+  const base = { input_tokens: 15, cache_read_tokens: 85, cache_read_known: true };
+  it("shows the hit rate and a live warm countdown", () => {
+    expect(cacheRow({ ...base, cache_expires_at: "2026-12-09T12:04:12Z" }, now)).toBe("85% · warm 4m 12s");
+    expect(cacheRow({ ...base, cache_expires_at: "2026-12-09T12:00:09Z" }, now)).toBe("85% · warm 9s");
+  });
+  it("says expired once the cache runs out", () => {
+    expect(cacheRow({ ...base, cache_expires_at: "2026-12-09T11:59:00Z" }, now)).toBe("85% · expired");
+  });
+  it("shows a minimum expiry as a floor in minutes", () => {
+    expect(cacheRow({ ...base, cache_expires_at: "2026-12-09T12:04:40Z", cache_expiry_minimum: true }, now)).toBe("85% · ≥ 4m");
+  });
+  it("hides the countdown without an expiry and the row without a hit rate", () => {
+    expect(cacheRow(base, now)).toBe("85%");
+    expect(cacheRow({ input_tokens: 10 }, now)).toBeUndefined();
+    expect(cacheRow(undefined, now)).toBeUndefined();
   });
 });

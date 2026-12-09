@@ -185,7 +185,15 @@ func childTools(ts []mcp.Tool, inTask bool) []mcp.Tool {
 	return out
 }
 
+func chatTurn() bool {
+	return os.Getenv("SMITHY_EVENTS") == "off" && os.Getenv(announceEnv) == "" &&
+		os.Getenv(tasktree.TaskEnv) == "" && os.Getenv(agents.WorkerEnv) == ""
+}
+
 func announce(o agents.Options, cli string) func(int) {
+	if chatTurn() {
+		return func(int) {}
+	}
 	st, err := store.Open(store.DefaultPath())
 	if err != nil {
 		return func(int) {}

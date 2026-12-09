@@ -188,54 +188,56 @@ type chatView struct {
 	btwIn         textinput.Model // the side thread's own input
 	sideOff       bool
 	sent          map[string]string
-	streamed      map[string]int     // characters of agent text since the turn began, for tok/s
-	effort        string             // agent.effort
-	clock         func() time.Time   // the header clock; nil: time.Now
-	splashOn      bool               // play the entry animation at the first window size
-	shimmer       int                // motion frames left of the top-effort shimmer on the composer
-	still         bool               // reduced motion: the welcome field and anvil hold still
-	splash        []string           // the entry animation's frames left; nil once it ends
-	noise         []noise            // daemon events kept out of the transcript
-	dir           string             // the folder sessions start in and @ lists
-	root          string             // dir with symlinks resolved, as the daemon records it
-	projDir       string             // the current project: root's git root, or root outside a repo
-	repo          string             // the child repo /pr or /commits reads in a parent project; "" asks
-	allProj       bool               // the agents panel, home and the scoped views show every project, not only this one
-	usageProj     bool               // /usage shows only this project
-	showArchived  bool               // the agents panel lists the archived sessions instead
-	showStale     bool               // the agents panel also lists the finished and failed sessions older than staleAfter
-	sessStatus    string             // the sessions panel lists only this state ("" every state)
-	sessAgent     string             // the sessions panel lists only this agent ("" every agent)
-	sessQuery     string             // the sessions panel lists only titles, ids, agents and folders with this text
-	sessSearch    bool               // keys type into sessQuery
-	proj          projectPick        // the project modal a new session opens with
-	branch        string             // its git branch, for the footer
-	webURL        string             // the web UI with its token; "" when unknown
-	files         *fileCache         // the @ popup's file list
-	popModels     *models.List       // the /model popup's list, for popModels.Agent
-	palSet        []api.SettingRow   // the daemon settings the palette lists
-	popSel        int                // the selected / or @ popup row
-	agentSel      int                // the selected session in the agents panel
-	info          infoPanel          // the open read-only panel
-	tendMode      string             // the daemon's tend mode for the header; "" until read
-	tendPRs       int                // the PRs it tends
-	autoKnown     bool               // the daemon answered /v1/services, so autoOn is real
-	autoOn        bool               // auto launches work from its sources
-	tendOffer     bool               // the one-line tend fix offer shows
-	tendOffered   bool               // the offer came up once this chat
-	frame         int                // motion frame, advanced only while something runs
-	ticking       bool               // a frame tick is scheduled
-	vb            valueBump          // the setting value that just changed, settling
-	usage         *events.Report     // /usage's report, nil while it loads
-	life          *events.LifeReport // /usage's lifetime report, nil while it loads
-	budget        *events.Budget     // /usage's spend today against the daily cap, nil while it loads
-	lifeSel       int                // the heatmap day /usage shows, an index into life.Series; -1 for today
-	cfgTab        int                // /config's open tab, an index into cfgTabs
-	modelTo       *modelTarget       // the model picker fills this /config setting; nil for the session default
-	cfgEd         *cfgEditor         // /config's inline editor under the focused row; nil when closed
-	cfgFull       bool               // /config fills the screen with a detail pane
-	evAt          time.Time          // when the event being applied happened
-	evSeq         int64              // the event being applied's seq
+	streamed      map[string]int      // characters of agent text since the turn began, for tok/s
+	turnOut       map[string]int64    // output tokens the harness reported since the turn began
+	tpsOf         map[string]tpsStats // each session's finished turns' tok/s
+	effort        string              // agent.effort
+	clock         func() time.Time    // the header clock; nil: time.Now
+	splashOn      bool                // play the entry animation at the first window size
+	shimmer       int                 // motion frames left of the top-effort shimmer on the composer
+	still         bool                // reduced motion: the welcome field and anvil hold still
+	splash        []string            // the entry animation's frames left; nil once it ends
+	noise         []noise             // daemon events kept out of the transcript
+	dir           string              // the folder sessions start in and @ lists
+	root          string              // dir with symlinks resolved, as the daemon records it
+	projDir       string              // the current project: root's git root, or root outside a repo
+	repo          string              // the child repo /pr or /commits reads in a parent project; "" asks
+	allProj       bool                // the agents panel, home and the scoped views show every project, not only this one
+	usageProj     bool                // /usage shows only this project
+	showArchived  bool                // the agents panel lists the archived sessions instead
+	showStale     bool                // the agents panel also lists the finished and failed sessions older than staleAfter
+	sessStatus    string              // the sessions panel lists only this state ("" every state)
+	sessAgent     string              // the sessions panel lists only this agent ("" every agent)
+	sessQuery     string              // the sessions panel lists only titles, ids, agents and folders with this text
+	sessSearch    bool                // keys type into sessQuery
+	proj          projectPick         // the project modal a new session opens with
+	branch        string              // its git branch, for the footer
+	webURL        string              // the web UI with its token; "" when unknown
+	files         *fileCache          // the @ popup's file list
+	popModels     *models.List        // the /model popup's list, for popModels.Agent
+	palSet        []api.SettingRow    // the daemon settings the palette lists
+	popSel        int                 // the selected / or @ popup row
+	agentSel      int                 // the selected session in the agents panel
+	info          infoPanel           // the open read-only panel
+	tendMode      string              // the daemon's tend mode for the header; "" until read
+	tendPRs       int                 // the PRs it tends
+	autoKnown     bool                // the daemon answered /v1/services, so autoOn is real
+	autoOn        bool                // auto launches work from its sources
+	tendOffer     bool                // the one-line tend fix offer shows
+	tendOffered   bool                // the offer came up once this chat
+	frame         int                 // motion frame, advanced only while something runs
+	ticking       bool                // a frame tick is scheduled
+	vb            valueBump           // the setting value that just changed, settling
+	usage         *events.Report      // /usage's report, nil while it loads
+	life          *events.LifeReport  // /usage's lifetime report, nil while it loads
+	budget        *events.Budget      // /usage's spend today against the daily cap, nil while it loads
+	lifeSel       int                 // the heatmap day /usage shows, an index into life.Series; -1 for today
+	cfgTab        int                 // /config's open tab, an index into cfgTabs
+	modelTo       *modelTarget        // the model picker fills this /config setting; nil for the session default
+	cfgEd         *cfgEditor          // /config's inline editor under the focused row; nil when closed
+	cfgFull       bool                // /config fills the screen with a detail pane
+	evAt          time.Time           // when the event being applied happened
+	evSeq         int64               // the event being applied's seq
 	forkPts       map[string][]forkPoint
 	forkSel       int
 	dirty         int       // files changed in the folder's repo, -1 outside one

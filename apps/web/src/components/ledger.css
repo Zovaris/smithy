@@ -1,7 +1,7 @@
 /* The ledger kit: square marks, dot meters, dot-matrix charts and flat hairline sections. A
    section is a 12px label over a hairline, then 32px rows split by hairlines. No boxes. */
 .mk { display: inline-block; width: 7px; height: 7px; flex: none; border-radius: 1px; background: var(--t-text-3); }
-.mk.run { background: var(--t-ember); animation: mark-blink 1.2s steps(2) infinite; }
+.mk.run { background: var(--t-ember); animation: ember-pulse 1.6s ease-in-out infinite; }
 .mk.need { background: var(--t-wait); } .mk.done { background: var(--t-ok); } .mk.fail { background: var(--t-fail); }
 .mk.idle { background: none; box-shadow: inset 0 0 0 1.5px var(--t-text-3); }
 @media (prefers-reduced-motion: reduce) { .mk.run { animation: none; } }
