@@ -100,3 +100,17 @@ func TestSpinRowUsesTheTurnsVerb(t *testing.T) {
 		m = chatStep(m, chatFrameMsg{})
 	}
 }
+
+func TestSpinRowKeepsTheVerbBeforeARunningTool(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.width, m.height = 120, 30
+	m.current = "s-1"
+	start := time.Unix(7000, 0)
+	m.sessions = []chatSession{{id: "s-1", state: "running", turn: start, now: "Read main.go"}}
+	_, verb := kit.PickTurn("s-1", start)
+	row := ansi.Strip(m.spinRow(120))
+	if i, j := strings.Index(row, verb), strings.Index(row, "Read main.go"); i < 0 || j < i {
+		t.Fatalf("row %q: want %q then the tool", row, verb)
+	}
+}
