@@ -151,6 +151,7 @@ var migrations = []string{
 		updated_at TEXT NOT NULL
 	)`,
 	`CREATE INDEX IF NOT EXISTS agent_tasks_parent ON agent_tasks (parent)`,
+	`ALTER TABLE agent_tasks ADD COLUMN token TEXT NOT NULL DEFAULT ''`,
 }
 
 // DefaultPath is <smithy home>/smithy.db.

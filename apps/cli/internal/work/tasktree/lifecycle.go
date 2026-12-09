@@ -3,6 +3,7 @@ package tasktree
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -22,6 +23,12 @@ const TaskEnv = "SMITHY_TASK_ID"
 // RoleEnv is the caller's role when it is not a spawned task (default orchestrate).
 const RoleEnv = "SMITHY_ROLE"
 
+// TokenEnv carries the secret the runner issued its task: only it proves which task a caller is.
+const TokenEnv = "SMITHY_TASK_TOKEN"
+
+// ErrNoIdentity means a caller inside a task could not prove which one.
+var ErrNoIdentity = errors.New("task identity not proven")
+
 var (
 	// ErrRejected means the spawn was refused; the task is stored as rejected with the reason.
 	ErrRejected = errors.New("rejected")
@@ -37,15 +44,17 @@ type Launcher interface {
 }
 
 // AgentRun is one child agent run: the brief (Prompt, also in PromptFile), the roster model id
-// ("" for the harness default) and the env to add.
+// ("" for the harness default), the env to add and Attempt, which records one model try on the task.
 type AgentRun struct {
-	ID, Role, Model, Prompt, PromptFile, Cwd, Log string
-	Env                                           map[string]string
+	ID, Role, Model, Prompt, PromptFile, Cwd, Log, Title string
+	Env                                                  map[string]string
+	Attempt                                              func(string)
 }
 
 // Tree spawns, awaits, cancels and answers tasks. Dir holds each task's prompt, log and result
 // files; Agent runs one child and returns its exit code and last message; Started, when set, is
-// told a child started and returns the call that reports its end.
+// told a child started and returns the call that reports its end; Resolved, when set, is told
+// the model a spawn resolved to ("" for the harness default) and why.
 type Tree struct {
 	S         *Store
 	Roster    func() (roster.Roster, error)
@@ -53,6 +62,7 @@ type Tree struct {
 	Launch    Launcher
 	Agent     func(ctx context.Context, r AgentRun) (exit int, last string)
 	Started   func(t Task) (end func(State))
+	Resolved  func(model, note string)
 	Dir       string
 	Poll      time.Duration
 }
@@ -95,8 +105,14 @@ func (tr *Tree) Spawn(_ context.Context, q Req) (string, error) {
 			return "", fmt.Errorf("parent %s: %w", q.Parent, err)
 		}
 		t.Depth, parentRole = p.Depth+1, p.Role
+		if p.State.Terminal() {
+			t.State, t.Reason = Rejected, fmt.Sprintf("parent %s is %s", p.ID, p.State)
+		}
 	}
-	reason := tr.check(r, &t, parentRole, q.Model)
+	reason := t.Reason
+	if reason == "" {
+		reason = tr.check(r, &t, parentRole, q.Model)
+	}
 	if reason != "" {
 		t.State, t.Reason = Rejected, reason
 	}
@@ -148,17 +164,22 @@ func (tr *Tree) check(r roster.Roster, t *Task, parentRole, model string) string
 	}
 	if t.Model == "" {
 		e, why, err := roster.Resolve(r, t.Role, roster.Cheap, tr.Installed)
+		note := strings.Join(why, "; ")
 		if err != nil {
-			t.Attempts = append(t.Attempts, "no roster model for role "+t.Role+": the harness default")
+			note += "; no roster model for role " + t.Role + ": the harness default (a spawned task has nobody to ask; smithy roster model add <id> --roles " + t.Role + ")"
 		} else {
 			t.Model = e.ID
-			t.Attempts = append(t.Attempts, strings.Join(why, "; "))
+		}
+		t.Attempts = append(t.Attempts, note)
+		if tr.Resolved != nil {
+			tr.Resolved(t.Model, note)
 		}
 	}
 	return ""
 }
 
-// Drain launches submitted tasks, oldest first, while fewer than roster.limits.max_running run.
+// Drain fails open tasks whose runner died, then launches submitted tasks, oldest first, while
+// fewer than roster.limits.max_running run. Each launch first claims its slot atomically.
 func (tr *Tree) Drain() error {
 	r, err := tr.Roster()
 	if err != nil {
@@ -172,29 +193,43 @@ func (tr *Tree) Drain() error {
 	if err != nil {
 		return err
 	}
-	running := 0
+	var errs []error
 	for _, t := range open {
-		if t.State != Submitted || t.PID != 0 {
-			running++
+		if t.PID > 0 && tr.Launch != nil && !tr.Launch.Alive(t.PID) {
+			if _, err := tr.S.Move(t.ID, Failed, func(x *Task) { x.Reason = deadRunner }); err != nil {
+				errs = append(errs, err)
+			}
 		}
 	}
 	for _, t := range open {
-		if running >= max {
+		if t.State != Submitted || t.PID != 0 {
+			continue
+		}
+		ok, err := tr.S.Claim(t.ID, max)
+		if err != nil {
+			errs = append(errs, err)
 			break
 		}
-		if t.State != Submitted || t.PID != 0 {
+		if !ok {
 			continue
 		}
 		pid, err := tr.Launch.Start(t)
 		if err != nil {
-			_, _ = tr.S.Move(t.ID, Failed, func(x *Task) { x.Reason = "launch: " + err.Error() })
+			if _, merr := tr.S.Move(t.ID, Failed, func(x *Task) { x.Reason = "launch: " + err.Error() }); merr != nil {
+				errs = append(errs, merr)
+			}
 			continue
 		}
-		_, _ = tr.S.Move(t.ID, Submitted, func(x *Task) { x.PID = pid })
-		running++
+		if pid > 0 {
+			if err := tr.S.SetPID(t.ID, pid); err != nil {
+				errs = append(errs, err)
+			}
+		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
+
+const deadRunner = "the runner process ended without a result"
 
 // Get reads a task.
 func (tr *Tree) Get(id string) (Task, error) { return tr.S.Get(id) }
@@ -211,8 +246,8 @@ func (tr *Tree) Await(ctx context.Context, id string, timeout time.Duration) (Ta
 		if t.State.Terminal() || t.State == InputRequired {
 			return t, nil
 		}
-		if t.PID != 0 && tr.Launch != nil && !tr.Launch.Alive(t.PID) {
-			if ok, _ := tr.S.Move(id, Failed, func(x *Task) { x.Reason = "the runner process ended without a result" }); ok {
+		if t.PID > 0 && tr.Launch != nil && !tr.Launch.Alive(t.PID) {
+			if ok, _ := tr.S.Move(id, Failed, func(x *Task) { x.Reason = deadRunner }); ok {
 				continue
 			}
 		}
@@ -240,7 +275,7 @@ func (tr *Tree) Cancel(id string) (n int, err error) {
 		t, _ := tr.S.Get(x)
 		if ok, _ := tr.S.Move(x, Cancelled, func(t *Task) { t.Reason = "cancelled" }); ok {
 			n++
-			if t.PID != 0 && tr.Launch != nil {
+			if t.PID > 0 && tr.Launch != nil {
 				_ = tr.Launch.Stop(t)
 			}
 		}
@@ -295,7 +330,8 @@ func (tr *Tree) Ask(ctx context.Context, id, question string) (string, error) {
 // asking for the result file, then stores the child's result, or one built from its exit code,
 // git state and last message when the file is missing or malformed. No retry.
 func (tr *Tree) Run(ctx context.Context, id string) error {
-	if ok, err := tr.S.Move(id, Working, func(t *Task) { t.PID = os.Getpid() }); !ok {
+	tok := newToken()
+	if ok, err := tr.S.Move(id, Working, func(t *Task) { t.PID, t.Token = os.Getpid(), hashToken(tok) }); !ok {
 		if err == nil {
 			err = fmt.Errorf("task %s is not open", id)
 		}
@@ -319,8 +355,10 @@ func (tr *Tree) Run(ctx context.Context, id string) error {
 	if tr.Started != nil {
 		end = tr.Started(t)
 	}
+	attempt := func(s string) { _, _ = tr.S.Edit(id, func(x *Task) { x.Attempts = append(x.Attempts, s) }) }
 	exit, last := tr.Agent(ctx, AgentRun{ID: id, Role: t.Role, Model: t.Model, Prompt: brief, PromptFile: promptFile, Cwd: t.Cwd, Log: base + ".log",
-		Env: map[string]string{ResultEnv: resFile, TaskEnv: id, RoleEnv: t.Role}})
+		Title: Title(t.Prompt, id), Attempt: attempt,
+		Env: map[string]string{ResultEnv: resFile, TaskEnv: id, RoleEnv: t.Role, TokenEnv: tok}})
 	b, _ := os.ReadFile(resFile)
 	res, perr := ParseResult(string(b))
 	if perr != nil {
@@ -331,8 +369,8 @@ func (tr *Tree) Run(ctx context.Context, id string) error {
 	if exit != 0 || res.Done == "failed" {
 		state = Failed
 	}
-	_, _ = tr.S.Move(id, state, func(x *Task) {
-		x.Result = res.String()
+	_, merr := tr.S.Move(id, state, func(x *Task) {
+		x.Result, x.Token = res.String(), ""
 		if state == Failed {
 			x.Reason = fmt.Sprintf("exit code %d", exit)
 		}
@@ -341,7 +379,83 @@ func (tr *Tree) Run(ctx context.Context, id string) error {
 		final, _ := tr.S.Get(id)
 		end(final.State)
 	}
-	return tr.Drain()
+	return errors.Join(merr, tr.Drain())
+}
+
+// Caller is the task a caller runs in: the one its token names, or none (a session) when no
+// token is given and no open task's runner is among ancestors (the caller's pid and its parents').
+// A caller under a runner without a valid token is ErrNoIdentity: it never becomes a root.
+func (tr *Tree) Caller(token string, ancestors []int) (Task, error) {
+	if token != "" {
+		t, err := tr.S.ByToken(hashToken(token))
+		if errors.Is(err, ErrNotFound) {
+			return Task{}, fmt.Errorf("%w: the token names no task", ErrNoIdentity)
+		}
+		if err != nil {
+			return Task{}, err
+		}
+		if t.State.Terminal() {
+			return Task{}, fmt.Errorf("%w: task %s is %s", ErrNoIdentity, t.ID, t.State)
+		}
+		return t, nil
+	}
+	open, err := tr.S.List(Submitted, Working, InputRequired)
+	if err != nil {
+		return Task{}, err
+	}
+	for _, t := range open {
+		if t.PID > 0 && slices.Contains(ancestors, t.PID) {
+			return Task{}, fmt.Errorf("%w: this runs inside task %s without its %s", ErrNoIdentity, t.ID, TokenEnv)
+		}
+	}
+	return Task{}, nil
+}
+
+// Within checks id is below caller in the tree; a session ("") reaches every task.
+func (tr *Tree) Within(caller, id string) error {
+	if caller == "" {
+		return nil
+	}
+	cur := id
+	for range 64 {
+		t, err := tr.S.Get(cur)
+		if err != nil {
+			return err
+		}
+		if t.Parent == caller {
+			return nil
+		}
+		if t.Parent == "" {
+			break
+		}
+		cur = t.Parent
+	}
+	return fmt.Errorf("task %s is not below task %s", id, caller)
+}
+
+func newToken() string {
+	b := make([]byte, 24)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func hashToken(tok string) string {
+	h := sha256.Sum256([]byte(tok))
+	return hex.EncodeToString(h[:])
+}
+
+// Title is a task's display name: the brief's first heading or line, else its id.
+func Title(prompt, id string) string {
+	for l := range strings.SplitSeq(prompt, "\n") {
+		l = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(l), "#"))
+		if l != "" {
+			if r := []rune(l); len(r) > 80 {
+				l = string(r[:79]) + "…"
+			}
+			return l
+		}
+	}
+	return id
 }
 
 // changed lists the files git shows changed in dir (nil outside a repo).
