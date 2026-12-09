@@ -63,26 +63,26 @@ describe("manifest and metadata", () => {
 import favicon from "../public/favicon.svg?raw";
 import icons from "./components/icons.tsx?raw";
 
-describe("spark-grid mark", () => {
-  it("is a 5x5 dot grid with the struck corner in the accent, in the app and the favicon", () => {
-    expect(icons).toMatch(/Array\(25\)/);
-    expect(icons).not.toMatch(/Flame/);
-    const dots = favicon.match(/<circle /g) ?? [];
-    expect(dots).toHaveLength(25);
-    const hot = favicon.match(/class="h"/g) ?? [];
-    expect(hot.length).toBeGreaterThan(0);
-    expect(hot.length).toBeLessThan(5);
+describe("anvil mark", () => {
+  it("is the horned anvil with an ember billet, in the app and the favicon", () => {
+    expect(icons).toMatch(/the anvil/);
+    expect(icons).not.toMatch(/Array\(25\)|Flame/);
+    expect(icons).toMatch(/<rect class="h"/);
+    expect(favicon).not.toContain("<circle");
+    const billet = favicon.match(/class="e"/g) ?? [];
+    expect(billet.length).toBeGreaterThan(0);
   });
-  it("fills the favicon box edge to edge with no tile behind it", () => {
+  it("draws the favicon on the crisp 16 grid, horn to base, light and dark", () => {
     expect(favicon).toContain('viewBox="0 0 16 16"');
-    expect(favicon).not.toContain("<rect");
+    expect(favicon).toContain('shape-rendering="crispEdges"');
     expect(favicon).toMatch(/prefers-color-scheme: ?dark/);
-    const c = [...favicon.matchAll(/cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)].map((m) => m.slice(1).map(Number));
-    expect(Math.min(...c.map(([x, , r]) => x - r))).toBeLessThan(0.5);
-    expect(Math.max(...c.map(([, y, r]) => y + r))).toBeGreaterThan(15.5);
+    const r = [...favicon.matchAll(/x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/g)].map((m) => m.slice(1).map(Number));
+    expect(Math.min(...r.map(([x]) => x))).toBe(0);
+    expect(Math.max(...r.map(([x, , w]) => x + w))).toBe(16);
+    expect(Math.max(...r.map(([, y, , h]) => y + h))).toBeGreaterThan(14);
   });
   it("makes returning browsers fetch the new icons", () => {
-    expect(sw).toMatch(/const CACHE = "smithy-shell-v([6-9]|\d\d)/);
+    expect(sw).toMatch(/const CACHE = "smithy-shell-v(7|\d\d)/);
   });
 });
 

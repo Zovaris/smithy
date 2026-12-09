@@ -171,7 +171,7 @@ code { font-family: var(--sph-font-mono); font-size: 12px; background: var(--t-r
 /* The list fades out over its last row instead of ending on a line. */
 .side-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 14px -8px 0; padding: 0 8px 24px; mask-image: linear-gradient(#000 calc(100% - 32px), transparent); }
 .mark { width: 18px; height: 18px; color: var(--t-text-2); flex: none; }
-.mark circle { fill: currentColor; }
+.mark path { fill: currentColor; }
 .mark .h { fill: var(--t-ember); }
 .srv-sw { display: flex; flex: none; align-items: center; gap: 8px; height: var(--control-h); padding: 0 8px; border-radius: var(--radius); font-weight: 500; text-decoration: none; }
 .srv-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
