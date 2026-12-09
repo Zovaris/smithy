@@ -8,6 +8,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -134,7 +135,7 @@ func (c *imgCache) size(p string) imgMeta {
 		return m
 	}
 	var m imgMeta
-	if f, err := os.Open(p); err == nil {
+	if f, err := openImage(p); err == nil {
 		if cfg, _, err := image.DecodeConfig(f); err == nil {
 			m = imgMeta{cfg.Width, cfg.Height, true}
 		}
@@ -165,6 +166,19 @@ func (c *imgCache) blocks(p string, cols, rows int) []string {
 	return r
 }
 
+// openImage opens p only when it is a regular file of at most 32 MiB: a path an agent named may be
+// a pipe, a device or huge.
+func openImage(p string) (*os.File, error) {
+	fi, err := os.Stat(p)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() || fi.Size() > clipMaxBytes {
+		return nil, fmt.Errorf("%s: not an image file", p)
+	}
+	return os.Open(p)
+}
+
 // chipText is the compact chip: "image name.png 1024x768".
 func (m chatView) chipText(p string) string {
 	s := "image " + filepath.Base(p)
@@ -177,7 +191,7 @@ func (m chatView) chipText(p string) string {
 // halfBlocks draws the image cols wide and rows high, two pixels per cell: the upper one as the
 // foreground of ▀, the lower as its background, in 24-bit color (the renderer downsamples).
 func halfBlocks(p string, cols, rows int) ([]string, error) {
-	f, err := os.Open(p)
+	f, err := openImage(p)
 	if err != nil {
 		return nil, err
 	}
@@ -348,8 +362,13 @@ func (m chatView) gfxCmd(before string) tea.Cmd {
 		}
 	}
 	if p != "" {
-		data, err := os.ReadFile(p)
-		if err == nil && len(data) <= clipMaxBytes && m.imgs.size(p).ok {
+		var data []byte
+		f, err := openImage(p)
+		if err == nil {
+			data, err = io.ReadAll(f)
+			f.Close()
+		}
+		if err == nil && m.imgs.size(p).ok {
 			x, top, cols, rows := m.popBox(p, y)
 			fmt.Fprintf(&b, "\x1b7\x1b[%d;%dH", top+2, x+2)
 			if m.imgGfx == gfxKitty {

@@ -232,3 +232,17 @@ func TestRelativeAndToolImages(t *testing.T) {
 		t.Fatalf("a tool shows the images that exist: %v", got)
 	}
 }
+
+func TestOpenImageRefusesFoldersAndHugeFiles(t *testing.T) {
+	t.Parallel()
+	if _, err := openImage(t.TempDir()); err == nil {
+		t.Fatal("a folder is not an image")
+	}
+	big := filepath.Join(t.TempDir(), "big.png")
+	f, _ := os.Create(big)
+	f.Truncate(clipMaxBytes + 1)
+	f.Close()
+	if _, err := openImage(big); err == nil {
+		t.Fatal("a file over 32 MiB is not read")
+	}
+}
