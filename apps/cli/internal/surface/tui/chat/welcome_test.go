@@ -147,7 +147,7 @@ func TestWelcomeShowsTheLitAnvilInEveryTheme(t *testing.T) {
 		for _, r := range m.welcomeView(m.width, m.height) {
 			if strings.Trim(ansi.Strip(r), "▀ ") == "" {
 				steel = steel || strings.Contains(r, rgb(kit.MarkSteel))
-				billet = billet || strings.Contains(r, rgb(m.th.Accent))
+				billet = billet || strings.Contains(r, rgb(kit.MarkEmber(m.th)))
 			}
 		}
 		if !steel || !billet {
@@ -161,7 +161,7 @@ func TestSplashAndWelcomeShareTheAnvil(t *testing.T) {
 	th := kit.NamedTheme("frost", true, colorprofile.TrueColor, true)
 	a := anvilField(th, anvilScene{s: kit.Anvil(1), rise: 1, glow: 1, fade: 1}, 60, 20)
 	b := anvilField(th, anvilScene{s: kit.Anvil(1), rise: 0, fade: 1}, 60, 20)
-	if strings.Join(a, "\n") == strings.Join(b, "\n") || !strings.Contains(strings.Join(a, ""), rgb(th.Accent)) {
+	if strings.Join(a, "\n") == strings.Join(b, "\n") || !strings.Contains(strings.Join(a, ""), rgb(kit.MarkEmber(th))) {
 		t.Fatal("the shared renderer does not draw a lit anvil")
 	}
 }
@@ -170,7 +170,7 @@ func TestAnvilStaysSteelOnALightTerminal(t *testing.T) {
 	t.Parallel()
 	th := kit.NamedTheme("steel", false, colorprofile.TrueColor, true)
 	a := strings.Join(anvilField(th, anvilScene{s: kit.Anvil(1), rise: 1, glow: 1, fade: 1}, 60, 20), "")
-	if !strings.Contains(a, rgb(kit.MarkSteel)) || !strings.Contains(a, rgb(th.Accent)) {
+	if !strings.Contains(a, rgb(kit.MarkSteel)) || !strings.Contains(a, rgb(kit.MarkEmber(th))) {
 		t.Fatal("on a light terminal the anvil lost its steel or billet over the dark field")
 	}
 }
@@ -180,7 +180,7 @@ func TestBilletGlowsAfterTheAnvilRises(t *testing.T) {
 	th := kit.NamedTheme("steel", true, colorprofile.TrueColor, true)
 	risen := strings.Join(anvilField(th, anvilScene{s: kit.Anvil(1), rise: 1, fade: 1}, 60, 20), "")
 	hot := strings.Join(anvilField(th, anvilScene{s: kit.Anvil(1), rise: 1, glow: 1, fade: 1}, 60, 20), "")
-	if strings.Contains(risen, rgb(th.Accent)) || !strings.Contains(hot, rgb(th.Accent)) {
+	if strings.Contains(risen, rgb(kit.MarkEmber(th))) || !strings.Contains(hot, rgb(kit.MarkEmber(th))) {
 		t.Fatal("the billet should stay cold until it glows ember")
 	}
 }

@@ -77,10 +77,19 @@ func (s Sprite) Hot(x, y int) bool { return s.On(x, y) && s.mask[y][x] == '+' }
 // on is dark in every theme and mode.
 var MarkSteel color.Color = lipgloss.Color("#b4b4bb")
 
-// Tone is a pixel's lit color: the billet in the ember accent, the anvil in steel.
+// MarkEmber is the billet's brand ember, #f2762e on a dark terminal and #c2410c on a light one,
+// whatever the theme's accent.
+func MarkEmber(t Theme) color.Color {
+	if t.Dark() {
+		return lipgloss.Color("#f2762e")
+	}
+	return lipgloss.Color("#c2410c")
+}
+
+// Tone is a pixel's lit color: the billet in the brand ember, the anvil in steel.
 func (s Sprite) Tone(t Theme, x, y int) color.Color {
 	if s.Hot(x, y) {
-		return t.Accent
+		return MarkEmber(t)
 	}
 	return MarkSteel
 }

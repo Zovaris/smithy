@@ -87,10 +87,10 @@ func anvilRows(t kit.Theme, sc anvilScene, w, h int, cell func(x, row int, bot c
 		if s.On(lx, ly) && sc.rise > 0 {
 			if s.Hot(lx, ly) {
 				if sc.glow >= 1 {
-					return t.Accent
+					return kit.MarkEmber(t)
 				}
 				if sc.glow > 0 {
-					return kit.Dpick([]color.Color{t.Muted, t.Accent}, sc.glow, x, y)
+					return kit.Dpick([]color.Color{t.Muted, kit.MarkEmber(t)}, sc.glow, x, y)
 				}
 				return kit.Dpick([]color.Color{cold, t.Muted}, sc.rise, x, y)
 			}
