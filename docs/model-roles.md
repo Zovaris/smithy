@@ -30,7 +30,7 @@ smithy config set roles.btw  "session,claude:haiku"
 
 Edit them in the TUI (`/config`, the "model chain" rows: type an entry and enter to add,
 shift+↑↓ to reorder, ctrl+t to make it the primary, delete to remove, enter to save) or on the web
-(Settings → Model roles).
+(Settings → Roster once a roster exists; see `smithy roster`).
 
 ## Fallback
 
