@@ -336,3 +336,11 @@ export function openSection(loc: string, nav: Section[], store: Store | null = l
   }
   return id;
 }
+
+// saveNote is what the settings head says about saving: the Roster keeps an edit only on its Save
+// roster button; other sections with settings, Appearance, Kit and a filter save as you change them.
+export function saveNote(sec: string, q: string, rows: number): string {
+  if (q.trim()) return "Saved as you change it";
+  if (sec === "models") return "Changes keep when you save the roster";
+  return sec === "appearance" || sec === "kit" || rows > 0 ? "Saved as you change it" : "";
+}
