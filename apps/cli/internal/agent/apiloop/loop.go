@@ -141,6 +141,7 @@ type Options struct {
 	MaxTurns   int
 	MaxElapsed time.Duration
 	Compact    bool
+	NoForget   bool // do not offer forget_results (read-only runs)
 	Window     int
 	Retries    int
 	Sleep      func(ctx context.Context, d time.Duration) error
@@ -197,7 +198,7 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 		o.Now = time.Now
 	}
 	start := o.Now()
-	if tools != nil {
+	if tools != nil && !o.NoForget {
 		req.Tools = append(req.Tools, forgetSpec)
 	}
 	callCtx := ctx
@@ -276,7 +277,7 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 		}
 		results := make([]Part, 0, len(calls))
 		for _, c := range calls {
-			if c.Name == ForgetTool && tools != nil {
+			if c.Name == ForgetTool && tools != nil && !o.NoForget {
 				r, u := runForget(req.Messages, c)
 				sink.Tool(c, r)
 				results = append(results, Part{ToolResult: &r})
