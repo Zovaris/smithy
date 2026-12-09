@@ -32,7 +32,7 @@ func (p Proc) Start(t Task) (int, error) {
 		return 0, err
 	}
 	pid := cmd.Process.Pid
-	go cmd.Wait()
+	go func() { _ = cmd.Wait() }()
 	return pid, nil
 }
 

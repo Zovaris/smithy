@@ -187,10 +187,10 @@ func (tr *Tree) Drain() error {
 		}
 		pid, err := tr.Launch.Start(t)
 		if err != nil {
-			tr.S.Move(t.ID, Failed, func(x *Task) { x.Reason = "launch: " + err.Error() })
+			_, _ = tr.S.Move(t.ID, Failed, func(x *Task) { x.Reason = "launch: " + err.Error() })
 			continue
 		}
-		tr.S.Move(t.ID, Submitted, func(x *Task) { x.PID = pid })
+		_, _ = tr.S.Move(t.ID, Submitted, func(x *Task) { x.PID = pid })
 		running++
 	}
 	return nil
@@ -241,7 +241,7 @@ func (tr *Tree) Cancel(id string) (n int, err error) {
 		if ok, _ := tr.S.Move(x, Cancelled, func(t *Task) { t.Reason = "cancelled" }); ok {
 			n++
 			if t.PID != 0 && tr.Launch != nil {
-				tr.Launch.Stop(t)
+				_ = tr.Launch.Stop(t)
 			}
 		}
 	}
@@ -325,13 +325,13 @@ func (tr *Tree) Run(ctx context.Context, id string) error {
 	res, perr := ParseResult(string(b))
 	if perr != nil {
 		res = BuildResult(exit, changed(t.Cwd), last)
-		os.WriteFile(resFile, []byte(res.String()), 0o600)
+		_ = os.WriteFile(resFile, []byte(res.String()), 0o600)
 	}
 	state := Completed
 	if exit != 0 || res.Done == "failed" {
 		state = Failed
 	}
-	tr.S.Move(id, state, func(x *Task) {
+	_, _ = tr.S.Move(id, state, func(x *Task) {
 		x.Result = res.String()
 		if state == Failed {
 			x.Reason = fmt.Sprintf("exit code %d", exit)

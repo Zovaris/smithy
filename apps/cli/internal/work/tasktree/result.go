@@ -35,7 +35,7 @@ func ParseResult(s string) (Result, error) {
 		}
 		m := keyRe.FindStringSubmatch(line)
 		if m == nil {
-			return Result{}, fmt.Errorf("line %q has no key:", line)
+			return Result{}, fmt.Errorf("line %q has no key", line)
 		}
 		k, v := m[1], strings.TrimSpace(m[2])
 		if n == 0 && (k != "done" || v == "") {

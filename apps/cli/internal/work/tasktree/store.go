@@ -110,7 +110,7 @@ func (s *Store) Move(id string, to State, edit func(*Task)) (ok bool, err error)
 	if err != nil {
 		return false, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	t, err := scanTask(tx.QueryRow(`SELECT `+cols+` FROM agent_tasks WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
