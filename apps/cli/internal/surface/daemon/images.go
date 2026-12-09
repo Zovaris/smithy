@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
-	_ "image/gif"
+	_ "image/gif" // decoders for image.DecodeConfig and image.Decode
 	_ "image/jpeg"
 	_ "image/png"
 	"net/http"
