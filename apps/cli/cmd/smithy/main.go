@@ -254,6 +254,7 @@ func registerAll() {
 	registerAgents()
 	registerRoster()
 	registerSpawn()
+	registerOnboard()
 	registerAuth()
 	registerAuto()
 	registerBench()

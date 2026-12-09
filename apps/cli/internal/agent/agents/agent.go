@@ -1212,25 +1212,33 @@ loop:
 	if o.Effort, capped = ClampEffort(o.Effort); capped {
 		fmt.Fprintf(os.Stderr, "smithy agent: effort %q capped at %s\n", asked, o.Effort)
 	}
+	rc, plain := runChosen(o)
+	if plain {
+		noteUse(o, rc)
+	}
+	return rc
+}
+
+func runChosen(o Options) (rc int, plain bool) {
 	if r, present := rosterRoleNames(); present {
 		if o.Role != "" {
 			role, min := rosterRole(o.Role, o.Model)
 			if slices.Contains(r, role) {
-				return RunRoster(o, role, min, o.Role)
+				return RunRoster(o, role, min, o.Role), false
 			}
 		} else if roster.Tier(o.Model).Rank() >= 0 {
-			return RunRoster(o, roster.Build, o.Model, roster.Build)
+			return RunRoster(o, roster.Build, o.Model, roster.Build), false
 		}
 	}
 	if o.Role != "" {
 		if !roles.Valid(o.Role) {
 			fmt.Fprintf(os.Stderr, "smithy agent: role %s needs a roster (smithy roster)\n", o.Role)
-			return 2
+			return 2, false
 		}
-		return RunRole(o)
+		return RunRole(o), false
 	}
 	o.Provider = os.Getenv(roles.ProviderEnv)
-	return Run(o)
+	return Run(o), true
 }
 
 func isFile(p string) bool {

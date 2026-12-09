@@ -45,6 +45,7 @@ var harnessSummary = map[string]string{
 
 var helpDocs = map[string]helpDoc{
 	"setup":   {groupStart, []string{"smithy setup status", "smithy setup block add"}, []string{"doctor", "config"}},
+	"onboard": {groupStart, []string{"smithy onboard", "smithy onboard --detect"}, []string{"roster", "setup"}},
 	"doctor":  {groupStart, []string{"smithy doctor", "smithy doctor --quiet", "smithy doctor --fix"}, []string{"setup", "version"}},
 	"version": {groupStart, []string{"smithy version", "smithy version --verbose"}, []string{"doctor"}},
 	"status":  {groupStart, []string{"smithy status"}, []string{"tasks", "cards"}},

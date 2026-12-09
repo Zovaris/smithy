@@ -5,6 +5,8 @@ the work.
 Start here
   doctor        check everything a warden batch needs (--quiet: problems only;
                 --fix [--yes]: apply fixes)
+  onboard       set up your roster: detect harnesses and models, propose, save
+                on yes
   setup         use-smithy setup: installed skills, settings, instructions block
   status        every task list and batch on this machine
   version       print the version
