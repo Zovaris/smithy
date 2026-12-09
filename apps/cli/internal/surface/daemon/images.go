@@ -1,0 +1,148 @@
+package daemon
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
+)
+
+// sessionFolders are the session's own folders: its working folder and smithy's folder for it.
+func (sv *Server) sessionFolders(id string) (work, own string, ok bool) {
+	sv.mu.Lock()
+	l := sv.sessions[id]
+	if l != nil {
+		work = l.s.Dir
+	}
+	sv.mu.Unlock()
+	return work, filepath.Join(SessionsDir(), id), l != nil
+}
+
+// saveSessionImage is POST /v1/sessions/{id}/images {data: base64}: an image attached from any
+// client, a paired device's too, saved 0600 under the session's smithy folder; the path goes into
+// the next message.
+func (sv *Server) saveSessionImage(w http.ResponseWriter, r *http.Request) {
+	if code, msg := sameOrigin(r); code != 0 {
+		writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	_, own, ok := sv.sessionFolders(r.PathValue("id"))
+	if !ok {
+		sessionErr(w, errNoSession)
+		return
+	}
+	var req struct {
+		Data []byte `json:"data"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, imageMaxBytes/3*4+4<<10)).Decode(&req); err != nil {
+		writeJSON(w, 400, map[string]string{"error": `body must be {"data":base64}, at most 32 MiB`})
+		return
+	}
+	ext := imageExt[http.DetectContentType(req.Data)]
+	if ext == "" {
+		writeJSON(w, 400, map[string]string{"error": "not a png, jpeg, gif or webp image"})
+		return
+	}
+	dir := filepath.Join(own, "images")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		writeJSON(w, 500, map[string]string{"error": text.Clean(err.Error())})
+		return
+	}
+	p := filepath.Join(dir, fmt.Sprintf("image-%d%s", time.Now().UnixNano(), ext))
+	if err := writeNew(p, req.Data); err != nil {
+		writeJSON(w, 500, map[string]string{"error": text.Clean(err.Error())})
+		return
+	}
+	writeJSON(w, 200, map[string]string{"path": p})
+}
+
+func writeNew(p string, b []byte) error {
+	f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(b)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// underAny reports whether p, with every link resolved, lies under one of roots (links resolved too).
+func underAny(p string, roots ...string) bool {
+	for _, root := range roots {
+		if root == "" {
+			continue
+		}
+		rr, err := filepath.EvalSymlinks(root)
+		if err != nil {
+			continue
+		}
+		if rel, err := filepath.Rel(rr, p); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
+			return true
+		}
+	}
+	return false
+}
+
+// sessionImage is GET /v1/sessions/{id}/image?path=: an image file under the session's working
+// folder, its smithy folder or the paste folder, so a client shows attached and generated images.
+// The path must be absolute and stay inside those folders as written and with links resolved;
+// the bytes must sniff as png, jpeg, gif or webp. Nothing else is served.
+func (sv *Server) sessionImage(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		writeJSON(w, 403, map[string]string{"error": "cross-site request"})
+		return
+	}
+	work, own, ok := sv.sessionFolders(r.PathValue("id"))
+	if !ok {
+		sessionErr(w, errNoSession)
+		return
+	}
+	p := r.URL.Query().Get("path")
+	refuse := func() { writeJSON(w, 404, map[string]string{"error": "no such image in this session"}) }
+	if !filepath.IsAbs(p) || filepath.Clean(p) != p {
+		refuse()
+		return
+	}
+	roots := []string{work, own, PasteRoot()}
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil || !underAny(real, roots...) {
+		refuse()
+		return
+	}
+	f, err := os.Open(real)
+	if err != nil {
+		refuse()
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > imageMaxBytes {
+		refuse()
+		return
+	}
+	head := make([]byte, 512)
+	n, _ := f.Read(head)
+	ct := http.DetectContentType(head[:n])
+	if imageExt[ct] == "" {
+		refuse()
+		return
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		refuse()
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", ct)
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cache-Control", "private, max-age=300")
+	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+	http.ServeContent(w, r, "", fi.ModTime(), f)
+}

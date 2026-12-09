@@ -432,6 +432,8 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/sessions", sv.listSessions)
 	mux.HandleFunc("POST /v1/sessions", sv.startSession)
 	mux.HandleFunc("GET /v1/sessions/{id}", sv.getSession)
+	mux.HandleFunc("POST /v1/sessions/{id}/images", sv.saveSessionImage)
+	mux.HandleFunc("GET /v1/sessions/{id}/image", sv.sessionImage)
 	mux.HandleFunc("POST /v1/sessions/{id}/messages", sv.sendSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/stop", sv.stopSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/fork", sv.forkSession)
