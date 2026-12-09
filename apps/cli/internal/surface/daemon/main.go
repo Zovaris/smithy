@@ -402,6 +402,9 @@ func foreground(ctx context.Context, o runOpts) int {
 		spawn(func() { api.Changes.Run(tctx, api, 20*time.Second) })
 		spawn(func() { api.RunWorktreeSweep(tctx, 15*time.Minute) })
 		spawn(func() { api.RunArchiveSweep(tctx, 15*time.Minute) })
+		if n := api.ArchiveTurnSessions(); n > 0 {
+			api.note("sessions: archived " + strconv.Itoa(n) + " chat-turn session(s)")
+		}
 	}
 	api.Workflows = api.NewWorkflows(workflow.Store{Dir: workflow.Home(), Grace: scheduleGrace()})
 	api.Workflows.Missed(time.Now())
