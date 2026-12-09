@@ -11,12 +11,12 @@ import "@zovaris/sephiro/css/icon-button.css";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { loadRoster, saveRoster, type Settings } from "../lib/actions";
-import { addModel, addRole, checkRoster, moveModel, removeModel, removeRole, type Roster as R, type RosterView, setLimit, setModel, setRole, type Tier, TIERS, validId, validRole } from "../lib/roles";
+import { addModel, addRole, checkRoster, moveModel, removeModel, removeRole, type Roster as R, type RosterView, setLimit, setModel, setRole, type Tier, tierLabel, TIERS, validId, validRole } from "../lib/roles";
 
 const Providers = lazy(() => import("./providers"));
 const err = (e: unknown) => String((e as Error).message ?? e);
 const opts = (xs: string[]) => xs.map((x) => ({ value: x, label: x }));
-const tiers = TIERS.map((t) => ({ value: t, label: t }));
+const tiers = TIERS.map((t) => ({ value: t, label: tierLabel(t) }));
 
 export default function Roster({ st, onSaved, onReload }: { st: Settings; onSaved: (m: string) => void; onReload: () => void }) {
   const [view, setView] = useState<RosterView | null>(null);

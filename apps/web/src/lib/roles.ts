@@ -4,7 +4,9 @@
 // same check as `smithy roster`; checkRoster mirrors it so the screen says what would be refused.
 import type { SettingRow } from "./parity";
 
-export const TIERS = ["cheap", "mid", "strong"] as const;
+// A top model only settles decisions: the decide role resolves at top, else strong.
+export const TIERS = ["cheap", "mid", "strong", "top"] as const;
+export const tierLabel = (t: Tier) => (t === "top" ? "top · decide only" : t);
 export type Tier = (typeof TIERS)[number];
 export type Model = { id: string; tier: Tier; roles?: string[]; fallback?: string[] };
 export type Role = { spawn: string[]; tools?: string[]; about?: string };
