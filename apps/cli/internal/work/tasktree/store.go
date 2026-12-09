@@ -48,6 +48,7 @@ type Task struct {
 	Attempts []string  `json:"attempts,omitempty"`
 	PID      int       `json:"-"`
 	Token    string    `json:"-"`
+	Start    string    `json:"-"`
 	Created  time.Time `json:"created"`
 	Updated  time.Time `json:"updated"`
 }
@@ -61,7 +62,7 @@ type Store struct{ db *sql.DB }
 // New is the task store on db (opened by store.Open, which creates the table).
 func New(db *sql.DB) *Store { return &Store{db: db} }
 
-const cols = `id, parent, depth, role, model, prompt, cwd, state, reason, result, question, answer, attempts, pid, token, created_at, updated_at`
+const cols = `id, parent, depth, role, model, prompt, cwd, state, reason, result, question, answer, attempts, pid, token, runner_start, created_at, updated_at`
 
 func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
 
@@ -72,8 +73,8 @@ func (s *Store) Insert(t Task) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(`INSERT INTO agent_tasks (`+cols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		t.ID, t.Parent, t.Depth, t.Role, t.Model, t.Prompt, t.Cwd, string(t.State), t.Reason, t.Result, t.Question, t.Answer, string(att), t.PID, t.Token, stamp(now), stamp(now))
+	_, err = s.db.Exec(`INSERT INTO agent_tasks (`+cols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		t.ID, t.Parent, t.Depth, t.Role, t.Model, t.Prompt, t.Cwd, string(t.State), t.Reason, t.Result, t.Question, t.Answer, string(att), t.PID, t.Token, t.Start, stamp(now), stamp(now))
 	return err
 }
 
@@ -89,7 +90,7 @@ type scanner interface{ Scan(...any) error }
 func scanTask(r scanner) (Task, error) {
 	var t Task
 	var state, att, created, updated string
-	if err := r.Scan(&t.ID, &t.Parent, &t.Depth, &t.Role, &t.Model, &t.Prompt, &t.Cwd, &state, &t.Reason, &t.Result, &t.Question, &t.Answer, &att, &t.PID, &t.Token, &created, &updated); err != nil {
+	if err := r.Scan(&t.ID, &t.Parent, &t.Depth, &t.Role, &t.Model, &t.Prompt, &t.Cwd, &state, &t.Reason, &t.Result, &t.Question, &t.Answer, &att, &t.PID, &t.Token, &t.Start, &created, &updated); err != nil {
 		return Task{}, err
 	}
 	t.State = State(state)
@@ -144,8 +145,8 @@ func (s *Store) update(id string, to State, edit func(*Task)) (ok bool, err erro
 	if err != nil {
 		return false, err
 	}
-	if _, err := tx.Exec(`UPDATE agent_tasks SET state=?, model=?, reason=?, result=?, question=?, answer=?, attempts=?, pid=?, token=?, updated_at=? WHERE id=?`,
-		string(t.State), t.Model, t.Reason, t.Result, t.Question, t.Answer, string(att), t.PID, t.Token, stamp(time.Now()), id); err != nil {
+	if _, err := tx.Exec(`UPDATE agent_tasks SET state=?, model=?, reason=?, result=?, question=?, answer=?, attempts=?, pid=?, token=?, runner_start=?, updated_at=? WHERE id=?`,
+		string(t.State), t.Model, t.Reason, t.Result, t.Question, t.Answer, string(att), t.PID, t.Token, t.Start, stamp(time.Now()), id); err != nil {
 		return false, err
 	}
 	return true, tx.Commit()

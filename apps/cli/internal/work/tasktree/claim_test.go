@@ -6,6 +6,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 )
 
 func TestSpawnUnderTerminalParentIsRejected(t *testing.T) {
@@ -132,5 +135,32 @@ func TestStaleClaimFreesItsSlot(t *testing.T) {
 	}
 	if got, _ := tr.Get("stuck"); got.State != Failed {
 		t.Fatalf("a claim whose launcher died holds its slot: %+v", got)
+	}
+}
+
+func TestExplicitTopModelOnlyForDecide(t *testing.T) {
+	s, _ := openStore(t)
+	r, _ := roster.Load(func(k string) (string, bool) {
+		return `{"models":[{"id":"claude:anthropic/fable","tier":"top","roles":["decide","build"]}]}`, k == "roster"
+	})
+	tr := &Tree{S: s, Roster: func() (roster.Roster, error) { return r, nil }, Launch: &fakeLaunch{}, Poll: 5 * time.Millisecond}
+	id, err := tr.Spawn(context.Background(), Req{Role: "build", Model: "claude:anthropic/fable", Prompt: "x"})
+	got, _ := tr.Get(id)
+	if err == nil || !strings.Contains(got.Reason, "top") {
+		t.Fatalf("top model for build: %+v %v", got, err)
+	}
+}
+
+func TestReusedRunnerPidDoesNotRefuseASession(t *testing.T) {
+	tr, _ := newTree(t)
+	tr.Same = func(pid int, start string) bool { return start == "now" }
+	id, _ := tr.Spawn(context.Background(), Req{Role: "build", Prompt: "x"})
+	tr.S.Move(id, Working, func(x *Task) { x.PID, x.Start = 777, "before reboot" })
+	if me, err := tr.Caller("", []int{777}); err != nil || me.ID != "" {
+		t.Fatalf("a reused pid refused a session: %v", err)
+	}
+	tr.S.Move(id, Working, func(x *Task) { x.Start = "now" })
+	if _, err := tr.Caller("", []int{777}); err == nil {
+		t.Fatal("a live runner's child became root")
 	}
 }

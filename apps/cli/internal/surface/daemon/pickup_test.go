@@ -67,3 +67,18 @@ func TestRestartKeepsSessionsOfALiveRunner(t *testing.T) {
 		t.Errorf("a dead runner's session = %q", got)
 	}
 }
+
+func TestRestartFailsASessionWhosePidWasReused(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	p := filepath.Join(t.TempDir(), "s.db")
+	st, err := store.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tasktree.Announce(st, tasktree.Start{ID: "t-old", Agent: "claude", PID: os.Getpid(), Start: "Mon Jan  1 00:00:00 2001"})
+	st.Close()
+	sv, _ := newTest(t, p)
+	if got := sessionStatus(sv, "t-old"); got != StatusFailed {
+		t.Errorf("a reused pid kept the session = %q", got)
+	}
+}

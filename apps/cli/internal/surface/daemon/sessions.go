@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -28,6 +27,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
@@ -99,6 +99,7 @@ type RunnerFor func(agent, model, dir, sessionDir string) (Runner, error)
 
 type live struct {
 	owner            int
+	ownerStart       string
 	slot             chan struct{}
 	s                Session
 	runner           Runner
@@ -182,11 +183,12 @@ func (sv *Server) applySession(e store.Event) {
 		var s Session
 		if json.Unmarshal(e.Data, &s) == nil && s.ID != "" {
 			var o struct {
-				PID int `json:"pid"`
+				PID   int    `json:"pid"`
+				Start string `json:"start"`
 			}
 			_ = json.Unmarshal(e.Data, &o)
 			s.Created, s.Updated, s.Active = e.Time, e.Time, e.Time
-			sv.sessions[s.ID] = &live{s: s, owner: o.PID}
+			sv.sessions[s.ID] = &live{s: s, owner: o.PID, ownerStart: o.Start}
 			sv.lastAgent, sv.lastModel = s.Agent, s.Model
 		}
 	case KindSessionModel:
@@ -269,7 +271,7 @@ func (sv *Server) failOrphans() {
 		if l.compaction.State == "queued" || l.compaction.State == "running" {
 			_ = sv.writeCompactionLocked(id, compactionRecord{State: "failed", Detail: "compaction was interrupted; retry with /compact"})
 		}
-		if l.owner > 0 && ownerAlive(l.owner) {
+		if l.owner > 0 && ownerAlive(l.owner, l.ownerStart) {
 			continue
 		}
 		if l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou {
@@ -278,7 +280,7 @@ func (sv *Server) failOrphans() {
 	}
 }
 
-var ownerAlive = auto.Alive
+var ownerAlive = auto.AliveAs
 
 func (sv *Server) setStatusLocked(id, status, detail string) {
 	l := sv.sessions[id]

@@ -46,6 +46,8 @@ func openTree() (tr *tasktree.Tree, close func(), err error) {
 		Installed: agents.HarnessInstalled,
 		Launch:    tasktree.Proc{Exe: exe, Dir: tasksDir(), Running: auto.Alive},
 		Agent:     runChild,
+		Same:      auto.AliveAs,
+		ProcStart: auto.ProcStart,
 		Stopped: func(t tasktree.Task) {
 			d, _ := json.Marshal(map[string]string{"status": tasktree.StatusCancelled, "detail": "cancelled"})
 			_, _ = st.Append(store.Event{Kind: daemon.KindSessionStatus, Session: t.ID, Data: d})
@@ -211,7 +213,7 @@ func announce(o agents.Options, cli string) func(int) {
 		role = os.Getenv(tasktree.RoleEnv)
 	}
 	title := cmp.Or(o.Title, filepath.Base(o.PromptFile))
-	end := tasktree.Announce(st, tasktree.Start{ID: id, Agent: cli, Model: o.Model, Role: role, Parent: parent, Dir: o.Cwd, Title: title})
+	end := tasktree.Announce(st, tasktree.Start{ID: id, Agent: cli, Model: o.Model, Role: role, Parent: parent, Dir: o.Cwd, Title: title, PID: os.Getpid(), Start: auto.ProcStart(os.Getpid())})
 	return func(rc int) {
 		status := tasktree.StatusDone
 		if rc != 0 {

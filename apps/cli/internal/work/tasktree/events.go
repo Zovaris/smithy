@@ -29,6 +29,7 @@ type Start struct {
 	Title  string `json:"title"`
 	Status string `json:"status"`
 	PID    int    `json:"pid,omitempty"`
+	Start  string `json:"start,omitempty"`
 }
 
 // Announce appends session_started{parent, role, model, pid} for s (pid: this process unless set,

@@ -65,6 +65,8 @@ type Tree struct {
 	Started   func(t Task) (end func(State))
 	Resolved  func(model, note string)
 	Stopped   func(t Task)
+	Same      func(pid int, start string) bool
+	ProcStart func(pid int) string
 	Dir       string
 	Poll      time.Duration
 }
@@ -151,6 +153,9 @@ func (tr *Tree) check(r roster.Roster, t *Task, parentRole, model string) string
 		}
 		if t.Role == "" || !slices.Contains(e.Roles, t.Role) {
 			return "model " + model + " has no role that " + parentRole + " may spawn"
+		}
+		if e.Tier == roster.Top && t.Role != roster.Decide {
+			return "model " + model + " is tier top, which only the decide role may use"
 		}
 		t.Model = e.ID
 	}
@@ -344,7 +349,12 @@ func (tr *Tree) Ask(ctx context.Context, id, question string) (string, error) {
 // git state and last message when the file is missing or malformed. No retry.
 func (tr *Tree) Run(ctx context.Context, id string) error {
 	tok := newToken()
-	if ok, err := tr.S.Move(id, Working, func(t *Task) { t.PID, t.Token = os.Getpid(), hashToken(tok) }); !ok {
+	if ok, err := tr.S.Move(id, Working, func(t *Task) {
+		t.PID, t.Token = os.Getpid(), hashToken(tok)
+		if tr.ProcStart != nil {
+			t.Start = tr.ProcStart(t.PID)
+		}
+	}); !ok {
 		if err == nil {
 			err = fmt.Errorf("task %s is not open", id)
 		}
@@ -417,7 +427,7 @@ func (tr *Tree) Caller(token string, ancestors []int) (Task, error) {
 		return Task{}, err
 	}
 	for _, t := range open {
-		if t.PID > 0 && slices.Contains(ancestors, t.PID) {
+		if t.PID > 0 && slices.Contains(ancestors, t.PID) && (tr.Same == nil || tr.Same(t.PID, t.Start)) {
 			return Task{}, fmt.Errorf("%w: this runs inside task %s without its %s", ErrNoIdentity, t.ID, TokenEnv)
 		}
 	}
