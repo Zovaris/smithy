@@ -253,6 +253,7 @@ func registerAll() {
 	registerBuiltins()
 	registerAgents()
 	registerRoster()
+	registerGuide()
 	registerSpawn()
 	registerOnboard()
 	registerAuth()
