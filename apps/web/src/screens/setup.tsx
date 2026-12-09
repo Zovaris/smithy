@@ -34,8 +34,7 @@ import { Appearance, Channels, ConfigRows, type Ctx, DesktopNotify, Doctor, err,
 import { Loading } from "../components/loading";
 import { ServiceSwitches } from "../components/services";
 
-const Roles = lazy(() => import("./roles"));
-const Providers = lazy(() => import("./providers"));
+const Roster = lazy(() => import("./roster"));
 const ServersSection = lazy(() => import("./servers").then((m) => ({ default: m.ServersSection })));
 const DevicesSection = lazy(() => import("./servers").then((m) => ({ default: m.DevicesSection })));
 const Storage = lazy(() => import("./storage"));
@@ -213,7 +212,6 @@ export default function Setup() {
           <h4 class="set-h">API agents</h4>
           {rows(s.agents.filter((a) => a.kind === "api"))}
         </div>
-        {st && <Suspense fallback={null}><Providers st={st} onSaved={(m) => (saved(m), load())} /></Suspense>}
       </>
     );
   else if (sec === "kit")
@@ -262,7 +260,7 @@ export default function Setup() {
         {sec === "appearance" && <Appearance st={st} rows={rowsOf(sec)} ctx={ctx} onMsg={say} />}
         {sec === "serve" && <><ServiceSwitches wide /><Serve st={st!} onSaved={saved} /></>}
         {sec === "notify" && <><DesktopNotify onMsg={say} /><PushDevice onMsg={say} /><Channels /></>}
-        {sec === "models" && <Suspense fallback={<Loading page={false} label="Reading the roles" />}><Roles st={st!} agents={s.agents} onSaved={saved} /></Suspense>}
+        {sec === "models" && <Suspense fallback={<Loading page={false} label="Reading the roster" />}><Roster st={st!} onSaved={saved} onReload={load} /></Suspense>}
         {sec === "servers" && (servers ? <servers.ServersSection onSaved={say} /> : <Suspense fallback={<Loading page={false} label="Reading the servers" />}><ServersSection onSaved={say} /></Suspense>)}
         {sec === "devices" && <Suspense fallback={<Loading page={false} label="Reading the devices" />}><DevicesSection onSaved={say} /></Suspense>}
         {sec === "storage" && <Suspense fallback={<Loading page={false} label="Measuring the storage" />}><Storage onMsg={say} /></Suspense>}

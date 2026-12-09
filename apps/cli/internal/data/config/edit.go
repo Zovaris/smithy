@@ -321,3 +321,33 @@ func Remove(repo bool, key string) (string, bool, error) {
 	found, err := Unset(file, key)
 	return file, found, err
 }
+
+// OwnerOnly reports a key only this machine's daemon token changes: it decides who reaches the
+// daemon, where a stored key goes, what the agents' guard, sandbox and kit allow, which commands
+// run, or whether secrets show. The settings API and the MCP config_set tool both refuse it.
+func OwnerOnly(key string) bool {
+	switch key {
+	case "daemon.allow", "daemon.origins", "daemon.listen", "daemon.trusted_proxies", "daemon.port", "daemon.socket", "files.show_sensitive":
+		return true
+	}
+	for _, p := range []string{"remote.", "guard.", "kit.", "auto.sandbox", "stack."} {
+		if strings.HasPrefix(key, p) {
+			return true
+		}
+	}
+	if UserOnly(key) || strings.HasPrefix(key, "connect.") && strings.HasSuffix(key, ".users") {
+		return true
+	}
+	// A parent key (daemon, guard, linear) replaces its whole subtree, owner-only children included.
+	for _, k := range append(slices.Clone(Known), Setting{Key: "provider.x.url"}, Setting{Key: "usage.x"}, Setting{Key: "connect.x.users"}) {
+		if strings.HasPrefix(k.Key, key+".") {
+			return true
+		}
+	}
+	return false
+}
+
+// OwnerOnlyError is the refusal for an OwnerOnly key.
+func OwnerOnlyError(key string) error {
+	return fmt.Errorf("%s decides who reaches this daemon or what its agents may do: this needs this machine's daemon token", key)
+}

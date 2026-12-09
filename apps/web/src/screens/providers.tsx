@@ -1,4 +1,4 @@
-// Custom providers in Settings → Agents: a service smithy reaches with your key. With a protocol
+// Custom providers on the Roster screen (src/screens/roster.tsx): a service smithy reaches with your key. With a protocol
 // (OpenAI- or Anthropic-compatible) it is an API agent, api:<name>/<model>; without one it is a
 // claude CLI gateway. Add, edit, remove, and test the connection (its /models, no tokens spent).
 import { Button } from "@zovaris/sephiro/button";
@@ -90,7 +90,7 @@ export default function Providers({ st, onSaved }: { st: Settings; onSaved: (m: 
             <Button size="sm" variant="quiet" loading={busy === "rm-" + p.name} labels={{ loading: "Removing" }} onClick={() => remove(p.name)}>Remove</Button>
           </div>
         ))}
-        {!provs.length && <p class="hint set-empty">No custom providers. Add a service you pay for: it shows up as an API agent and in model roles.</p>}
+        {!provs.length && <p class="hint set-empty">No custom providers. Add a service you pay for: it shows up as an API agent and can join the roster.</p>}
         <form class="inline" onSubmit={save} aria-label={editing ? "Edit provider " + editing : "Add a provider"}>
           <Input size="sm" aria-label="Provider name" placeholder="name (kodo)" value={f.name} disabled={!!editing} onInput={(e) => setF({ ...f, name: e.currentTarget.value })} spellcheck={false} />
           <Input size="sm" aria-label="Base URL" placeholder="https://api.example.com/v1" value={f.url} onInput={(e) => setF({ ...f, url: e.currentTarget.value })} spellcheck={false} />
