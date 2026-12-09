@@ -142,9 +142,29 @@ func (c Command) ParseCLI(args []string) (Args, error) {
 	return a, nil
 }
 
-// Caller is who runs a task command: the task it runs in (TaskEnv, "" for a session), its role
-// when not a task (RoleEnv) and its working folder.
-type Caller struct{ Task, Role, Cwd string }
+// Caller is who runs a task command: the task it claims (TaskEnv), the token that proves it
+// (TokenEnv), its role when not a task (RoleEnv), its working folder and its process ancestors
+// (tasktree.Ancestors). Only the token makes a caller a task; a process under a task's runner
+// without it is refused, never treated as a session.
+type Caller struct {
+	Task, Token, Role, Cwd string
+	Ancestors              []int
+}
+
+// self is the caller's proven task id ("" for a session) and its role.
+func (who Caller) self(tr *tasktree.Tree) (string, string, error) {
+	t, err := tr.Caller(who.Token, who.Ancestors)
+	if err != nil {
+		return "", "", err
+	}
+	if t.ID != "" {
+		return t.ID, t.Role, nil
+	}
+	if who.Task != "" {
+		return "", "", fmt.Errorf("%w: %s=%s without a valid %s", tasktree.ErrNoIdentity, tasktree.TaskEnv, who.Task, tasktree.TokenEnv)
+	}
+	return "", who.Role, nil
+}
 
 // AwaitDefault is how long await waits without --timeout.
 const AwaitDefault = 600
@@ -157,6 +177,17 @@ func TaskCommands(tree func() (*tasktree.Tree, error), who Caller) []Command {
 			return nil, errors.New("the task store is not available: " + err.Error())
 		}
 		return t, nil
+	}
+	reach := func(x string) (*tasktree.Tree, error) {
+		tr, err := open()
+		if err != nil {
+			return nil, err
+		}
+		me, _, err := who.self(tr)
+		if err != nil {
+			return nil, err
+		}
+		return tr, tr.Within(me, x)
 	}
 	id := Param{Name: "id", Desc: "task id", Required: true, Positional: true}
 	return []Command{
@@ -190,7 +221,11 @@ func TaskCommands(tree func() (*tasktree.Tree, error), who Caller) []Command {
 				if err != nil {
 					return "", 1, err
 				}
-				tid, err := tr.Spawn(ctx, tasktree.Req{Parent: who.Task, ParentRole: who.Role, Role: role, Model: model, Prompt: string(b), Cwd: who.Cwd})
+				me, myRole, err := who.self(tr)
+				if err != nil {
+					return "", 1, err
+				}
+				tid, err := tr.Spawn(ctx, tasktree.Req{Parent: me, ParentRole: myRole, Role: role, Model: model, Prompt: string(b), Cwd: who.Cwd})
 				if errors.Is(err, tasktree.ErrRejected) {
 					t, _ := tr.Get(tid)
 					return FormatTask(t), 1, nil
@@ -211,7 +246,7 @@ func TaskCommands(tree func() (*tasktree.Tree, error), who Caller) []Command {
 				if err != nil {
 					return "", 2, err
 				}
-				tr, err := open()
+				tr, err := reach(x)
 				if err != nil {
 					return "", 1, err
 				}
@@ -230,7 +265,7 @@ func TaskCommands(tree func() (*tasktree.Tree, error), who Caller) []Command {
 				if err != nil {
 					return "", 2, err
 				}
-				tr, err := open()
+				tr, err := reach(x)
 				if err != nil {
 					return "", 1, err
 				}
@@ -246,7 +281,7 @@ func TaskCommands(tree func() (*tasktree.Tree, error), who Caller) []Command {
 				if err != nil {
 					return "", 2, err
 				}
-				tr, err := open()
+				tr, err := reach(x)
 				if err != nil {
 					return "", 1, err
 				}
@@ -267,7 +302,7 @@ func TaskCommands(tree func() (*tasktree.Tree, error), who Caller) []Command {
 				if err != nil {
 					return "", 2, err
 				}
-				tr, err := open()
+				tr, err := reach(x)
 				if err != nil {
 					return "", 1, err
 				}
@@ -280,9 +315,6 @@ func TaskCommands(tree func() (*tasktree.Tree, error), who Caller) []Command {
 			Params: []Param{{Name: "question", Desc: "one question, with the options and their trade-offs", Required: true, Positional: true},
 				{Name: "timeout", Desc: "seconds to wait, 1-86400 (default 3600)", Int: true}},
 			Run: func(ctx context.Context, a Args) (string, int, error) {
-				if who.Task == "" {
-					return "", 2, errors.New("ask-parent runs only inside a spawned task (" + tasktree.TaskEnv + " unset)")
-				}
 				q, err := a.String("question", 2000, true)
 				if err != nil {
 					return "", 2, err
@@ -295,9 +327,16 @@ func TaskCommands(tree func() (*tasktree.Tree, error), who Caller) []Command {
 				if err != nil {
 					return "", 1, err
 				}
+				me, _, err := who.self(tr)
+				if err != nil {
+					return "", 2, err
+				}
+				if me == "" {
+					return "", 2, errors.New("ask-parent runs only inside a spawned task (" + tasktree.TokenEnv + " unset)")
+				}
 				ctx, cancel := context.WithTimeout(ctx, time.Duration(secs)*time.Second)
 				defer cancel()
-				ans, err := tr.Ask(ctx, who.Task, q)
+				ans, err := tr.Ask(ctx, me, q)
 				if err != nil {
 					return "", 1, fmt.Errorf("no answer (%v); decide by the brief's rules and say so in your result", err)
 				}
