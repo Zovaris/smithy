@@ -352,3 +352,8 @@ a.row1:hover, button.row1:hover { background: var(--t-raised); }
 .head a.hc:hover { background: var(--t-hover); color: var(--t-text); }
 .head .hc .ck { margin-left: 6px; } .head .hc .ck.failing { color: var(--t-fail-text); } .head .hc .ck.pending { color: var(--t-ember-ink, var(--t-ember)); } .head .hc .ck.ok { color: var(--t-ok-text); }
 @media (max-width: 1099px) { .head .hc:not(a) { display: none; } }
+.rail .agent-group { background: none; border-left: 0; border-right: 0; border-bottom: 0; cursor: pointer; color: inherit; font: inherit; }
+.agent-res { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumbs { display: flex; align-items: center; min-width: 0; max-width: 40ch; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumbs a { overflow: hidden; text-overflow: ellipsis; max-width: 14ch; }
+.crumb-sep { margin: 0 4px; }

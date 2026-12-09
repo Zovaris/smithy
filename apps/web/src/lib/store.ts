@@ -8,7 +8,7 @@ export type Status = "working" | "needs_you" | "done" | "failed";
 export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: number };
 export type Sess = {
   id: string; agent: string; model?: string; effort?: string; dir: string; title: string;
-  status: Status; detail?: string; created: string; updated: string; usage?: Usage; parent?: string;
+  status: Status; detail?: string; created: string; updated: string; usage?: Usage; parent?: string; role?: string;
   goal?: string; goal_state?: string; archived?: boolean; active?: string; fork_of?: string; fork_at?: number; cut_from?: string; cut_to?: string;
 };
 // Cache is a turn's token split (session_cache), for the cache hit rate.
