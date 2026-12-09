@@ -40,7 +40,7 @@ const Decision = ({ d }: { d: Dec }) => <Suspense fallback={null}><Card d={d} />
 const ShellBlock = lazy(() => import("./shellblock"));
 // Thumbnails load with the first message that has an image, off the first-load budget.
 const Thumbs = lazy(() => import("./images"));
-const Pics = ({ sid, images }: { sid: string; images: string[] }) => (images.length ? <Suspense fallback={null}><Thumbs sid={sid} images={images} /></Suspense> : null);
+const Pics = ({ sid, images, quiet }: { sid: string; images: string[]; quiet?: boolean }) => (images.length ? <Suspense fallback={null}><Thumbs sid={sid} images={images} quiet={quiet} /></Suspense> : null);
 const Mark = lazy(() => import("../../components/marks"));
 const Av = ({ agent }: { agent: string }) => <div class="av" aria-hidden="true"><Suspense fallback={initials(agent)}><Mark agent={agent} /></Suspense></div>;
 
@@ -50,7 +50,7 @@ const cost = (s: Sess) => (s.usage?.cost_usd != null ? " · $" + s.usage.cost_us
 // shows a header per tool, verbose opens every one.
 function Tools({ tools, detail, sid = "", dir = "" }: { tools: Tool[]; detail: Detail; sid?: string; dir?: string }) {
   const pics = sid ? [...new Set(tools.flatMap((t) => toolImages(t, dir)))] : [];
-  return <>{pics.length > 0 && <Pics sid={sid} images={pics} />}<ToolList tools={tools} detail={detail} /></>;
+  return <>{pics.length > 0 && <Pics sid={sid} images={pics} quiet />}<ToolList tools={tools} detail={detail} /></>;
 }
 
 function ToolList({ tools, detail }: { tools: Tool[]; detail: Detail }) {
@@ -134,7 +134,7 @@ export function Conversation({ s, items, decisions, extra, detail = "expandable"
         <div class="body">
           {k === first && who}
           {it.parts.map((p) =>
-            p.kind === "text" ? prose(p.text).trim() ? <><Md text={prose(p.text).trim()} sid={s.id} /><Pics sid={s.id} images={imageRefs(prose(p.text), s.dir)} /></> : null : p.kind === "tools" ? <Tools tools={p.tools} detail={detail} sid={s.id} dir={s.dir} /> : decisions[p.id] ? <Decision d={decisions[p.id]} /> : null,
+            p.kind === "text" ? prose(p.text).trim() ? <><Md text={prose(p.text).trim()} sid={s.id} /><Pics sid={s.id} images={imageRefs(prose(p.text), s.dir)} quiet /></> : null : p.kind === "tools" ? <Tools tools={p.tools} detail={detail} sid={s.id} dir={s.dir} /> : decisions[p.id] ? <Decision d={decisions[p.id]} /> : null,
           )}
           {!(k === items.length - 1 && s.status === "working") && (() => {
             const m = turnMeta(items, k, s.updated, s.status === "working");

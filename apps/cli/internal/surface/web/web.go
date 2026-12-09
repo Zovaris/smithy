@@ -23,7 +23,7 @@ import (
 var dist embed.FS
 
 // CSP allows only the daemon's own origin; inline styles cover the header's per-cell colours.
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 // encodings are the variants served in place of a file, in order of preference. The build writes
 // name.br next to each compressible file (apps/web/scripts/compress.mjs); the gzip variant of such a
