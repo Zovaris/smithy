@@ -209,8 +209,8 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 	}
 	var (
 		res       Result
-		pending   *undo
-		pendingTo *ToolResult
+		pending   []*undo
+		pendingTo []*ToolResult
 		lastCtx   int64
 	)
 	for res.Turns < o.MaxTurns {
@@ -219,7 +219,7 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 		}
 		if o.Compact && o.Window > 0 && float64(lastCtx) >= compactAt*float64(o.Window) {
 			if msgs, u, err := compact(callCtx, p, req, o); err == nil {
-				req.Messages, pending = msgs, nil
+				req.Messages, pending, pendingTo = msgs, nil, nil
 				res.Usage = res.Usage.Add(u)
 				sink.Usage(u)
 			}
@@ -236,10 +236,12 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 			if o.MaxElapsed > 0 && ctx.Err() == nil && callCtx.Err() != nil {
 				return res, ErrMaxElapsed
 			}
-			if pending != nil && rejected(err) {
-				pending.revert(req.Messages)
-				pendingTo.Output = "reverted: the provider rejected the history without these results, so they are back"
-				pending = nil
+			if len(pending) > 0 && rejected(err) {
+				for i := len(pending) - 1; i >= 0; i-- {
+					pending[i].revert(req.Messages)
+					pendingTo[i].Output = "reverted: the provider rejected the history without these results, so they are back"
+				}
+				pending, pendingTo = nil, nil
 				continue
 			}
 			if o.Compact && !compacted && overflow(err) {
@@ -248,14 +250,14 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 					return res, err
 				}
 				compacted = true
-				req.Messages, pending = msgs, nil
+				req.Messages, pending, pendingTo = msgs, nil, nil
 				res.Usage = res.Usage.Add(u)
 				sink.Usage(u)
 				continue
 			}
 			return res, err
 		}
-		pending = nil
+		pending, pendingTo = nil, nil
 		res.Turns++
 		if rep.Usage.CostUSD == nil {
 			rep.Usage.CostUSD = Cost(o.Provider, req.Model, rep.Usage)
@@ -280,7 +282,7 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 				sink.Tool(c, r)
 				results = append(results, Part{ToolResult: &r})
 				if u != nil {
-					pending, pendingTo = u, &r
+					pending, pendingTo = append(pending, u), append(pendingTo, &r)
 				}
 				continue
 			}

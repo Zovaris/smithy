@@ -102,3 +102,21 @@ func TestForgetResultsBadRange(t *testing.T) {
 		t.Fatalf("outputs %q", got)
 	}
 }
+
+func TestTwoForgetsInOneReplyBothRevert(t *testing.T) {
+	p := &fakeProvider{steps: []step{
+		toolStep(echoCall("1", "aaa"), echoCall("2", "bbb")),
+		toolStep(forgetCall("3", 1, 1), forgetCall("4", 2, 2)),
+		{err: &StatusError{Code: 400}}, endStep(),
+	}}
+	var r rec
+	res, err := Run(context.Background(), p, Request{Messages: []Message{UserText("q")}}, echoTools{}, &r, Options{Sleep: noSleep})
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry := outputs(p.seen[3].Messages)
+	if len(retry) < 2 || retry[0] != "aaa" || retry[1] != "bbb" {
+		t.Fatalf("rejected history not fully restored, retry sent %q", retry)
+	}
+	_ = res
+}
