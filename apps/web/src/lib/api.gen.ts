@@ -414,6 +414,12 @@ export type SessionList = {
   total?: number;
 };
 
+export type SessionSlots = {
+  live: number;
+  max: number;
+  queued: number;
+};
+
 export type Setup = {
   agents: Ready[];
   default: AgentChoice;
@@ -444,6 +450,7 @@ export type State = {
   working: boolean;
   service?: boolean;
   api: number;
+  sessions: SessionSlots;
 };
 
 export type StatsReport = {
