@@ -21,7 +21,7 @@ func TestRosterReadAndSave(t *testing.T) {
 		BuiltIns []string `json:"builtins"`
 		Tiers    []string `json:"tiers"`
 	}
-	if code != 200 || json.Unmarshal([]byte(b), &got) != nil || got.Roster.Limits.MaxDepth != 3 || got.Roster.Roles["build"].Spawn == nil || len(got.BuiltIns) != 9 || len(got.Tiers) != 3 {
+	if code != 200 || json.Unmarshal([]byte(b), &got) != nil || got.Roster.Limits.MaxDepth != 3 || got.Roster.Roles["build"].Spawn == nil || len(got.BuiltIns) != 9 || len(got.Tiers) != 4 {
 		t.Fatalf("roster: %d %s", code, b)
 	}
 	good := `{"roster":{"limits":{"max_depth":2,"max_running":10},"models":[{"id":"claude:anthropic/sonnet","tier":"mid","roles":["build","fixer"]}],"roles":{"fixer":{"spawn":["explore"],"about":"fixes"}}}}`

@@ -34,7 +34,7 @@ first, then roster order (smithy roster). Without a roster it is the tier's mode
 or with nobody to ask use the session model and log it. The caller may move one tier up or down with a stated reason;
 a user's explicit model always wins.
 Tiers: cheap (mechanical, read-only, small), mid (most feature work), strong (risky, ambiguous,
-cross-cutting, or the last fix round).`
+cross-cutting, or the last fix round), top (only the decide role: it resolves at top, else strong).`
 
 var (
 	risky   = []string{"auth", "login", "password", "secret", "access token", "auth token", "api token", "api key", "permission", "security", "payment", "billing", "money", "invoice", "migration", "schema", "database", "concurren", "race condition", "lock contention", "deadlock", "mutex", "crypto", "encrypt", "data loss", "delete user", "production", "public api", "sql injection", "command injection", "prompt injection", "formula injection", "untrusted", "personal data", "pii", "input parsing", "file access", "file upload", "path traversal", "shell access", "shell command", "backfill", "stored data", "stored records", "in place", "in-place"}
@@ -352,6 +352,10 @@ func RouteMain(args []string) int {
 	if !ok {
 		role = KindRole(kind)
 	}
+	if role == roster.Decide {
+		tier = string(roster.Top)
+		reasons = append(reasons, "the decide role resolves at top")
+	}
 	model, more, err := RouteModel(role, tier)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "smithy route:", err)
@@ -396,8 +400,6 @@ func KindRole(kind string) string {
 	return roster.Build
 }
 
-// harnessInstalled reports whether a harness's CLI is on PATH; a var so tests can stub it.
-// A custom provider counts as installed when the CLI it runs through is.
 var harnessInstalled = func(h string) bool {
 	if p, ok := roles.LookupProvider(h, configSource); ok {
 		h = p.Harness
@@ -419,6 +421,9 @@ func RouteModel(role, min string) (string, []string, error) {
 		return "", nil, fmt.Errorf("unknown role %q (%s)", role, strings.Join(r.RoleNames(), ", "))
 	}
 	if !r.Present {
+		if min == string(roster.Top) {
+			min = string(roster.Strong)
+		}
 		m, _ := config.Model(min)
 		return m, nil, nil
 	}

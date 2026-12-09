@@ -61,3 +61,12 @@ func TestCLIEditsModelsRolesAndLimits(t *testing.T) {
 		t.Error("custom role not removed")
 	}
 }
+
+func TestResolveUnknownRoleIsUsageError(t *testing.T) {
+	t.Setenv("SMITHY_CONFIG", filepath.Join(t.TempDir(), "config.json"))
+	t.Chdir(t.TempDir())
+	code, out := runCLI(t, "resolve", "nosuchrole")
+	if code != 2 || !strings.Contains(out, "unknown role") {
+		t.Fatalf("code %d: %s", code, out)
+	}
+}

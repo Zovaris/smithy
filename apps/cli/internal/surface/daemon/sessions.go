@@ -27,6 +27,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
@@ -97,7 +98,8 @@ type Runner interface {
 type RunnerFor func(agent, model, dir, sessionDir string) (Runner, error)
 
 type live struct {
-	// slot is open while the session waits in the FIFO queue for a free session.max slot.
+	owner            int
+	ownerStart       string
 	slot             chan struct{}
 	s                Session
 	runner           Runner
@@ -180,8 +182,13 @@ func (sv *Server) applySession(e store.Event) {
 	case KindSessionStarted:
 		var s Session
 		if json.Unmarshal(e.Data, &s) == nil && s.ID != "" {
+			var o struct {
+				PID   int    `json:"pid"`
+				Start string `json:"start"`
+			}
+			_ = json.Unmarshal(e.Data, &o)
 			s.Created, s.Updated, s.Active = e.Time, e.Time, e.Time
-			sv.sessions[s.ID] = &live{s: s}
+			sv.sessions[s.ID] = &live{s: s, owner: o.PID, ownerStart: o.Start}
 			sv.lastAgent, sv.lastModel = s.Agent, s.Model
 		}
 	case KindSessionModel:
@@ -264,11 +271,16 @@ func (sv *Server) failOrphans() {
 		if l.compaction.State == "queued" || l.compaction.State == "running" {
 			_ = sv.writeCompactionLocked(id, compactionRecord{State: "failed", Detail: "compaction was interrupted; retry with /compact"})
 		}
+		if l.owner > 0 && ownerAlive(l.owner, l.ownerStart) {
+			continue
+		}
 		if l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou {
 			sv.setStatusLocked(id, StatusFailed, "the daemon restarted during the turn; send a message to go on")
 		}
 	}
 }
+
+var ownerAlive = auto.AliveAs
 
 func (sv *Server) setStatusLocked(id, status, detail string) {
 	l := sv.sessions[id]
@@ -556,12 +568,10 @@ func MaxSessions() int {
 
 const queuedDetail = "queued: waiting for a free session slot (session.max)"
 
-// mustWaitLocked reports whether a new turn has to queue: the cap is reached or others wait first.
 func (sv *Server) mustWaitLocked() bool {
 	return sv.waitStarts > 0 || len(sv.waitq) > 0 || sv.liveCountLocked() >= MaxSessions()
 }
 
-// enqueueLocked puts l at the end of the FIFO queue; its loop holds its next turn until promoted.
 func (sv *Server) enqueueLocked(l *live) {
 	if l.slot == nil {
 		l.slot = make(chan struct{})
@@ -570,7 +580,6 @@ func (sv *Server) enqueueLocked(l *live) {
 	sv.setStatusLocked(l.s.ID, StatusWorking, queuedDetail)
 }
 
-// dequeueLocked takes l out of the queue without starting its turn.
 func (sv *Server) dequeueLocked(l *live) {
 	if l.slot == nil {
 		return
@@ -579,7 +588,6 @@ func (sv *Server) dequeueLocked(l *live) {
 	sv.waitq = slices.DeleteFunc(sv.waitq, func(x *live) bool { return x == l })
 }
 
-// promoteLocked lets queued sessions run, oldest first, while slots are free.
 func (sv *Server) promoteLocked() {
 	for len(sv.waitq) > 0 && sv.liveCountLocked() < MaxSessions() {
 		l := sv.waitq[0]
@@ -591,7 +599,6 @@ func (sv *Server) promoteLocked() {
 	}
 }
 
-// awaitSlot blocks while l is queued; false when ctx ended first.
 func (sv *Server) awaitSlot(ctx context.Context, l *live) bool {
 	sv.mu.Lock()
 	ch := l.slot
@@ -908,8 +915,6 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 	}
 }
 
-// textBatch is how long session_text chunks gather before they become one event, so many live
-// sessions do not write and wake every socket once per chunk.
 var textBatch = 40 * time.Millisecond
 
 type emitter struct {
@@ -940,8 +945,6 @@ func (e *emitter) Text(t string) {
 	e.sv.mu.Unlock()
 }
 
-// flush writes the gathered text as one session_text event; every other event of the turn
-// flushes first, so the log keeps its order.
 func (e *emitter) flush() {
 	e.tmu.Lock()
 	defer e.tmu.Unlock()

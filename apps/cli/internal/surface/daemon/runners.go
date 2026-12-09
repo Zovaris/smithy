@@ -243,6 +243,28 @@ type cliRunner struct {
 	provider                     string     // the custom provider the CLI reaches (roles), passed as SMITHY_PROVIDER
 	role                         *roleChain // the chain a role session falls back along; nil for a named agent
 	lastLog                      string     // the last turn's log, read for a usage limit
+	hook                         func() ([]string, func())
+}
+
+// SetHook gives PTY turns a status hook: issue returns its env and the call that revokes it.
+func (r *cliRunner) SetHook(issue func() ([]string, func())) { r.hook = issue }
+
+func (r *cliRunner) hookedEnv(lastMessage string) (env []string, done func()) {
+	env = r.turnEnv(lastMessage)
+	if r.hook == nil || envValue(env, "AGENT_PROTOCOL") != "pty" {
+		return env, func() {}
+	}
+	extra, revoke := r.hook()
+	return append(env, extra...), revoke
+}
+
+func envValue(env []string, k string) string {
+	for i := len(env) - 1; i >= 0; i-- {
+		if v, ok := strings.CutPrefix(env[i], k+"="); ok {
+			return v
+		}
+	}
+	return ""
 }
 
 // roleChain is where a role session stands in its chain and who hears of a fallback.
@@ -473,7 +495,9 @@ func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 			return "", err
 		}
 	}
-	cmd.Env = r.turnEnv(lastMessage)
+	env, unhook := r.hookedEnv(lastMessage)
+	defer unhook()
+	cmd.Env = env
 	var errOut capped
 	errOut.n = 4 << 10
 	cmd.Stdout, cmd.Stderr = io.Discard, &errOut

@@ -22,7 +22,7 @@ role, a result the tree records, or survives your session.
 | time | `smithy time` | current time and time zone |
 
 The model comes from the roster (`smithy roster resolve <role> [--min <tier>]`), never from a
-name you remember. `--model` only when the user or your brief named one.
+name you remember. `decide` resolves at tier top (else strong); no other role gets a top model. `--model` only when the user or your brief named one.
 
 ## Who may spawn whom
 

@@ -9,14 +9,13 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 )
 
-// tierRoles are the roles a migrated models.<harness>.<tier> entry gets.
 var tierRoles = map[Tier][]string{
 	Cheap:  {Build, Test, Explore, Docs, Watch},
 	Mid:    {Plan, Build, Test, Review, Explore, Docs},
 	Strong: {Orchestrate, Plan, Build, Review, Decide},
+	Top:    {Decide},
 }
 
-// oldRoles maps a roles.<name> chain to its tier and the roster roles it stood for.
 var oldRoles = []struct {
 	key   string
 	tier  Tier
@@ -25,10 +24,9 @@ var oldRoles = []struct {
 	{"main", Strong, []string{Orchestrate}},
 	{"cheap", Cheap, tierRoles[Cheap]},
 	{"strong", Strong, tierRoles[Strong]},
-	{"decisions", Strong, []string{Decide}},
+	{"decisions", Top, []string{Decide}},
 }
 
-// vendor is the provider a harness's bare model names belong to.
 var vendor = map[string]string{"claude": "anthropic", "codex": "openai", "agy": "google", "copilot": "github", "grok": "xai"}
 
 func idFor(cli, model string) (string, bool) {
@@ -51,7 +49,7 @@ func idFor(cli, model string) (string, bool) {
 
 // Migrate builds the roster equal to the old models.<harness>.<tier> and roles.* settings. ok is
 // false when a roster already exists or nothing is set. Where both name a model, its tier comes
-// from models.* and its roles from roles.*; the judge tier becomes the decide role on strong.
+// from models.* and its roles from roles.*; the judge tier and roles.decisions become the decide role on top.
 func Migrate(get Source) (Roster, bool, error) {
 	if v, set := get(Key); set && strings.TrimSpace(v) != "" {
 		return Roster{}, false, nil
@@ -86,7 +84,7 @@ func Migrate(get Source) (Roster, bool, error) {
 						continue
 					}
 					if t == "judge" {
-						i := add(id, Strong)
+						i := add(id, Top)
 						r.Models[i].Roles = union(r.Models[i].Roles, []string{Decide})
 						continue
 					}
@@ -107,7 +105,7 @@ func Migrate(get Source) (Roster, bool, error) {
 		}
 		var ids []string
 		for _, e := range chain {
-			if id, ok := idFor(e.Agent, e.Model); ok {
+			if id, ok := idFor(e.Agent, e.Model); ok && !slices.Contains(ids, id) {
 				ids = append(ids, id)
 			}
 		}

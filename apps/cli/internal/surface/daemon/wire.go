@@ -137,7 +137,7 @@ func (sv *Server) commit(e events.Event, source, cursor string) error {
 	if err != nil {
 		return err
 	}
-	sv.lastSeq = seq
+	sv.lastSeq = max(sv.lastSeq, seq)
 	close(sv.wake)
 	sv.wake = make(chan struct{})
 	return nil

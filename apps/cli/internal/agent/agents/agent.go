@@ -129,8 +129,9 @@ type Options struct {
 	poolStart                string     // the worktree's HEAD before the first attempt ("" when not a git repo)
 	Inject                   *Injection // the run's injection kit (Inject), added before $AGENT_ARGS
 	Role                     string     // the model role (roles.Names) whose chain the run follows (RunRole)
-	Provider                 string     // the custom provider the CLI reaches (provider.<name>.url), "" for its vendor
-	fail                     *string    // set by RunRole: gets the failover reason instead of the failed run's output
+	Title                    string
+	Provider                 string
+	fail                     *string
 }
 
 // ProfileEnv carries --profile to every smithy agent an agent starts, so workers under an
@@ -296,7 +297,7 @@ type Spec struct {
 	PromptStdin bool
 	Harness     string
 	ACP         bool
-	PTY         bool   // run in a terminal with status hooks (the ladder's third rung)
+	PTY         bool
 	Model       string // an ACP run's model, set over the protocol after session/new
 }
 
@@ -570,9 +571,6 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 	return Spec{Argv: withPath(a, path), PromptStdin: stdin, Harness: cli}, nil
 }
 
-// buildPTY is the third rung: the harness's own interactive command, run in a terminal whose
-// status hooks report working, waiting and done. Any CLI in the catalog, or an AGENT_CMD, runs
-// this way; the prompt is typed into the terminal, never put on the command line.
 func buildPTY(cli string, o Options, path string, extra []string, getenv func(string) string) (Spec, error) {
 	if cli == "custom" {
 		h := getenv("WARDEN_HARNESS")
@@ -819,23 +817,6 @@ func Run(o Options) int {
 // Started, when set, is told a headless run (not its --bg launcher) starts on cli and returns the
 // call told its exit code: it emits session_started{parent, role, model} like daemon sessions.
 var Started func(o Options, cli string) (end func(rc int))
-
-// RunModel runs o on the roster model id (<harness>:<provider>/<model>[#effort]), or on the
-// harness default when id is "".
-func RunModel(o Options, id string) int {
-	if id == "" {
-		return Run(o)
-	}
-	e, err := roster.ParseID(id)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "smithy agent:", err)
-		return 2
-	}
-	if o.Effort == "" {
-		o.Effort = e.Effort
-	}
-	return runEntry(o, roles.Entry{Agent: e.Harness, Model: e.CLIModel()}, nil)
-}
 
 // HarnessInstalled reports whether the harness's CLI is on PATH.
 func HarnessInstalled(h string) bool { return harnessInstalled(h) }
@@ -1322,7 +1303,6 @@ const AutoNote = "Unattended run: shell access is limited by policy. If a comman
 	"where they exist. Report blocked only when a git, gh, test or smithy step your task needs " +
 	"is denied in its simplest form."
 
-// rosterRoleNames are the roster's roles and whether a roster exists (migrated on first read).
 func rosterRoleNames() ([]string, bool) {
 	r, _, err := roster.Current()
 	if err != nil {

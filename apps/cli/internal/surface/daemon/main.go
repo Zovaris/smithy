@@ -367,6 +367,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	}
 	api.ServersFile = remote.File()
 	api.Reach = func(ctx context.Context) remote.Invite { return reach(ctx, port) }
+	api.HookBase = fmt.Sprintf("http://127.0.0.1:%d", port)
 	api.Peers = remote.Discoverer{Status: remote.TailscaleStatus}.Discover
 	api.Route = api.RouteIntake(RouteBack)
 	_ = api.Resume()
@@ -383,6 +384,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	spawn(func() {
 		api.RunTails(tctx, time.Second, &Tail{Path: events.File(), Source: "tail:events"}, &Tail{Path: events.ProxyFile(), Source: ProxySource})
 	})
+	spawn(func() { api.PickUpEvery(tctx, time.Second) })
 	api.Tend = NewTender()
 	api.Tend.Sources = func() []TendRef { return mergeRefs(TendSources(), api.SessionTendRefs()) }
 	api.Tend.Slow = func() bool { return api.HooksLive("github") }

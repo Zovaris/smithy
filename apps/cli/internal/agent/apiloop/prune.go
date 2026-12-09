@@ -19,7 +19,6 @@ var forgetSpec = ToolSpec{
 	Schema:      json.RawMessage(`{"type":"object","properties":{"from":{"type":"integer"},"to":{"type":"integer"}},"required":["from","to"]}`),
 }
 
-// undo remembers the outputs a prune replaced, so a rejected history can be put back.
 type undo struct {
 	saved []saved
 }
@@ -29,8 +28,6 @@ type saved struct {
 	output    string
 }
 
-// forget replaces the outputs of tool results from..to (1-based, inclusive) in msgs and returns
-// how to undo it and how many it changed.
 func forget(msgs []Message, from, to int) (*undo, int, error) {
 	if from < 1 || to < from {
 		return nil, 0, fmt.Errorf("bad range %d-%d: want 1 <= from <= to", from, to)
@@ -72,7 +69,6 @@ func (u *undo) revert(msgs []Message) {
 
 type forgetArgs struct{ From, To int }
 
-// runForget answers a forget_results call; the loop keeps the undo until the next reply succeeds.
 func runForget(msgs []Message, c ToolCall) (ToolResult, *undo) {
 	r := ToolResult{ID: c.ID, Name: c.Name}
 	var a forgetArgs
@@ -89,14 +85,11 @@ func runForget(msgs []Message, c ToolCall) (ToolResult, *undo) {
 	return r, u
 }
 
-// rejected reports whether err is the provider refusing the request itself (not a rate limit or
-// a server fault), the case where an edited history is put back.
 func rejected(err error) bool {
 	var se *StatusError
 	return errors.As(err, &se) && se.Code >= 400 && se.Code < 500 && se.Code != 429
 }
 
-// overflow reports whether err says the prompt does not fit the context window.
 func overflow(err error) bool {
 	var se *StatusError
 	if !errors.As(err, &se) || (se.Code != 400 && se.Code != 413) {

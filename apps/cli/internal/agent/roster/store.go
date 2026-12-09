@@ -14,6 +14,8 @@ func ConfigSource(key string) (string, bool) {
 	return v, err == nil && v != ""
 }
 
+var migrateFn = Migrate
+
 // Current is the user's roster. The first load with none saved migrates models.* and roles.*
 // into one and saves it; notes say so, and name old keys that are deprecated from then on.
 func Current() (Roster, []string, error) {
@@ -23,8 +25,11 @@ func Current() (Roster, []string, error) {
 	}
 	var notes []string
 	if !r.Present {
-		m, ok, err := Migrate(userSource)
-		if err != nil || !ok {
+		m, ok, err := migrateFn(userSource)
+		if err != nil {
+			return r, []string{"roster migration failed, nothing migrated: " + err.Error() + " (smithy onboard or smithy roster model add)"}, nil
+		}
+		if !ok {
 			return r, nil, nil
 		}
 		if err := Save(m); err != nil {
@@ -51,8 +56,6 @@ func Save(r Roster) error {
 	return config.Set(config.UserFile(), Key, string(b))
 }
 
-// userSource reads the user's own settings only: a migration writes the user's roster, so a
-// cloned repo's models.* or roles.* must never reach it.
 func userSource(key string) (string, bool) {
 	v, err := config.UserGet(key, "")
 	return v, err == nil && v != ""

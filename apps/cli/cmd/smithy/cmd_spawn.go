@@ -1,9 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,18 +16,17 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mcp"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/tasktree"
 )
 
-// announceEnv names the task a spawn-run's own agent run announces as; read once, then unset so
-// the agents it starts announce under their own ids with the task as parent.
 const announceEnv = "SMITHY_ANNOUNCE_ID"
 
 func tasksDir() string { return filepath.Join(layout.Home(), "tasks") }
 
-// openTree opens the task tree on smithy's database; close closes the database.
 func openTree() (tr *tasktree.Tree, close func(), err error) {
 	st, err := store.Open(store.DefaultPath())
 	if err != nil {
@@ -45,20 +46,27 @@ func openTree() (tr *tasktree.Tree, close func(), err error) {
 		Installed: agents.HarnessInstalled,
 		Launch:    tasktree.Proc{Exe: exe, Dir: tasksDir(), Running: auto.Alive},
 		Agent:     runChild,
-		Dir:       tasksDir(),
+		Same:      auto.AliveAs,
+		ProcStart: auto.ProcStart,
+		Stopped: func(t tasktree.Task) {
+			d, _ := json.Marshal(map[string]string{"status": tasktree.StatusCancelled, "detail": "cancelled"})
+			_, _ = st.Append(store.Event{Kind: daemon.KindSessionStatus, Session: t.ID, Data: d})
+		},
+		Resolved: func(model, note string) {
+			_ = events.Append(events.Event{Kind: "roster_resolve", Model: cmp.Or(model, "harness default"), Detail: note})
+		},
+		Dir: tasksDir(),
 	}
 	return tr, func() { st.Close() }, nil
 }
 
-// runChild runs one spawned agent in this (runner) process: its env set for the CLI it starts,
-// headless and unattended (profile auto: no ask-the-user tool).
 func runChild(_ context.Context, r tasktree.AgentRun) (int, string) {
 	for k, v := range r.Env {
 		os.Setenv(k, v)
 	}
 	os.Setenv(announceEnv, r.ID)
 	os.Setenv(agents.ProfileEnv, "auto")
-	rc := agents.RunModel(agents.Options{Cwd: r.Cwd, Log: r.Log, PromptFile: r.PromptFile, Profile: "auto", Role: r.Role}, r.Model)
+	rc := agents.RunModelChain(agents.Options{Cwd: r.Cwd, Log: r.Log, PromptFile: r.PromptFile, Profile: "auto", Role: r.Role, Title: r.Title}, r.Model, r.Attempt)
 	b, _ := os.ReadFile(r.Log)
 	last := strings.TrimSpace(string(b))
 	if i := strings.LastIndex(last, "\n\n"); i >= 0 {
@@ -72,10 +80,13 @@ func runChild(_ context.Context, r tasktree.AgentRun) (int, string) {
 
 func caller() mcp.Caller {
 	cwd, _ := os.Getwd()
-	return mcp.Caller{Task: os.Getenv(tasktree.TaskEnv), Role: os.Getenv(tasktree.RoleEnv), Cwd: cwd}
+	return callerIn(cwd)
 }
 
-// taskCommands is the command table with the tree opened on first use.
+func callerIn(cwd string) mcp.Caller {
+	return mcp.Caller{Task: os.Getenv(tasktree.TaskEnv), Token: os.Getenv(tasktree.TokenEnv), Role: os.Getenv(tasktree.RoleEnv), Cwd: cwd, Ancestors: tasktree.Ancestors()}
+}
+
 func taskCommands(who mcp.Caller) ([]mcp.Command, func()) {
 	var tr *tasktree.Tree
 	var closer func()
@@ -157,13 +168,12 @@ func registerSpawn() {
 		return 0
 	})
 	agents.APISpawn = func(cwd string) apiloop.Tools {
-		cmds, _ := taskCommands(mcp.Caller{Task: os.Getenv(tasktree.TaskEnv), Role: os.Getenv(tasktree.RoleEnv), Cwd: cwd})
+		cmds, _ := taskCommands(callerIn(cwd))
 		return mcp.APITools(childTools(mcp.Tools(cmds), os.Getenv(tasktree.TaskEnv) != ""))
 	}
 	agents.Started = announce
 }
 
-// childTools drops ask_parent outside a spawned task.
 func childTools(ts []mcp.Tool, inTask bool) []mcp.Tool {
 	out := ts[:0:0]
 	for _, t := range ts {
@@ -175,8 +185,6 @@ func childTools(ts []mcp.Tool, inTask bool) []mcp.Tool {
 	return out
 }
 
-// announce emits session_started{parent, role, model} for a headless run (a spawned task, a
-// warden worker or a plain smithy agent) and session_status at its end.
 func announce(o agents.Options, cli string) func(int) {
 	st, err := store.Open(store.DefaultPath())
 	if err != nil {
@@ -204,12 +212,15 @@ func announce(o agents.Options, cli string) func(int) {
 	if role == "" {
 		role = os.Getenv(tasktree.RoleEnv)
 	}
-	title := filepath.Base(o.PromptFile)
-	end := tasktree.Announce(st, tasktree.Start{ID: id, Agent: cli, Model: o.Model, Role: role, Parent: parent, Dir: o.Cwd, Title: title})
+	title := cmp.Or(o.Title, filepath.Base(o.PromptFile))
+	end := tasktree.Announce(st, tasktree.Start{ID: id, Agent: cli, Model: o.Model, Role: role, Parent: parent, Dir: o.Cwd, Title: title, PID: os.Getpid(), Start: auto.ProcStart(os.Getpid())})
 	return func(rc int) {
-		status := "done"
+		status := tasktree.StatusDone
 		if rc != 0 {
-			status = "error"
+			status = tasktree.StatusFailed
+		}
+		if t, err := tasktree.New(st.DB()).Get(id); err == nil && t.State == tasktree.Cancelled {
+			status = tasktree.StatusCancelled
 		}
 		end(status)
 		st.Close()

@@ -14,14 +14,12 @@ import (
 	"time"
 )
 
-// The states a hook reports.
 const (
 	Working = "working"
 	Waiting = "waiting"
 	Done    = "done"
 )
 
-// The variables a PTY child gets: where to post and the token that is valid only for its task.
 const (
 	URLEnv   = "SMITHY_HOOK_URL"
 	TokenEnv = "SMITHY_HOOK_TOKEN"
@@ -83,5 +81,4 @@ func Settings(kind string) (string, error) {
 
 var permissionPrompt = regexp.MustCompile(`(?i)(\(y/n\)|\[y/n\]|\[y/N\]|allow[^\n]{0,60}\?|approve[^\n]{0,60}(\?|\[)|do you want to (proceed|allow)|1\.\s*yes)`)
 
-// asksPermission reports whether the end of the terminal output is a permission prompt.
 func asksPermission(tail string) bool { return permissionPrompt.MatchString(tail) }

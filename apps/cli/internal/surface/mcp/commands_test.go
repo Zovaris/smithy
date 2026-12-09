@@ -127,3 +127,49 @@ func TestNowHasZone(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+func TestTaskCallerActsOnlyBelowItself(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "p.md"), []byte("look"), 0o600)
+	_, tr := taskTable(t, Caller{})
+	tr.Dir = t.TempDir()
+	ctx := context.Background()
+	other, _ := tr.Spawn(ctx, tasktree.Req{Role: "build", Prompt: "x"})
+	me, _ := tr.Spawn(ctx, tasktree.Req{Role: "build", Prompt: "x"})
+	open := func() (*tasktree.Tree, error) { return tr, nil }
+	ran := false
+	tr.Agent = func(_ context.Context, r tasktree.AgentRun) (int, string) {
+		ran = true
+		cmds := TaskCommands(open, Caller{Cwd: dir, Token: r.Env[tasktree.TokenEnv]})
+		out, code, err := find(cmds, "spawn").Run(ctx, Args{"role": "explore", "prompt_file": "p.md"})
+		child := strings.TrimSpace(out)
+		if got, _ := tr.Get(child); err != nil || code != 0 || got.Parent != me {
+			t.Errorf("spawn from the task: %q %d %v parent %q", out, code, err, got.Parent)
+		}
+		if _, _, err := find(cmds, "get").Run(ctx, Args{"id": child}); err != nil {
+			t.Errorf("get own child: %v", err)
+		}
+		for _, c := range []struct {
+			name string
+			a    Args
+		}{{"get", Args{"id": other}}, {"cancel", Args{"id": other}}, {"answer", Args{"id": other, "text": "x"}}, {"await", Args{"id": other, "timeout": 1.0}}} {
+			if _, _, err := find(cmds, c.name).Run(ctx, c.a); err == nil || !strings.Contains(err.Error(), "not below") {
+				t.Errorf("%s on another task: %v", c.name, err)
+			}
+		}
+		forged := TaskCommands(open, Caller{Cwd: dir, Task: other})
+		if _, _, err := find(forged, "ask-parent").Run(ctx, Args{"question": "q", "timeout": 1.0}); err == nil {
+			t.Error("ask-parent posing as another task")
+		}
+		if _, _, err := find(forged, "spawn").Run(ctx, Args{"role": "build", "prompt_file": "p.md"}); err == nil {
+			t.Error("spawn with a claimed task id and no token")
+		}
+		return 0, ""
+	}
+	if err := tr.Run(ctx, me); err != nil || !ran {
+		t.Fatal(err)
+	}
+	if got, _ := tr.Get(other); got.State.Terminal() {
+		t.Errorf("another task was touched: %+v", got)
+	}
+}

@@ -19,3 +19,6 @@ func stop(pid int) error {
 	}
 	return p.Kill()
 }
+
+// Ancestors is this process's pid and its parent's.
+func Ancestors() []int { return []int{os.Getpid(), os.Getppid()} }

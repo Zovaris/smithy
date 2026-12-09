@@ -153,7 +153,7 @@ func TestChainWalksFallback(t *testing.T) {
 	 {"id":"claude:anthropic/opus","tier":"strong","roles":["build"],"fallback":["codex:openai/gpt-5","pi:x/y"]},
 	 {"id":"codex:openai/gpt-5","tier":"strong","roles":["review"]},
 	 {"id":"pi:x/y","tier":"mid"}]}`}))
-	c := r.Chain(r.Models[0])
+	c := r.Chain(r.Models[0], Build)
 	if len(c) != 3 || c[1].ID != "codex:openai/gpt-5" || c[2].ID != "pi:x/y" {
 		t.Errorf("chain = %v", c)
 	}

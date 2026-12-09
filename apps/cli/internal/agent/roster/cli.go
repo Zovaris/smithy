@@ -12,7 +12,8 @@ import (
 )
 
 // Usage is smithy roster's help.
-const Usage = `The roster: your models, each with one tier (cheap < mid < strong) and the roles it may do.
+const Usage = `The roster: your models, each with one tier (cheap < mid < strong < top) and the roles it may do.
+A top model only settles decisions: the decide role resolves at top (else strong), no other role picks it.
   smithy roster [list]                          models, roles and limits
   smithy roster model add <id> --tier <t> [--roles a,b] [--fallback id,id]
   smithy roster model set <id> [--tier <t>] [--roles a,b] [--fallback id,id]
@@ -100,6 +101,11 @@ func Main(args []string) int {
 		min := Cheap
 		if err == nil && o["min"] != "" {
 			min, err = ParseTier(o["min"])
+		}
+		if err == nil {
+			if _, ok := r.Roles[rest[0]]; !ok {
+				err = fmt.Errorf("unknown role %q (%s)", rest[0], strings.Join(r.RoleNames(), ", "))
+			}
 		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy roster:", err)

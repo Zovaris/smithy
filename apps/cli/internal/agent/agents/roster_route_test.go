@@ -85,7 +85,7 @@ func TestRosterPlanWalksFallbackAndLogsSession(t *testing.T) {
 }
 
 func TestTierRole(t *testing.T) {
-	for in, want := range map[string][2]string{"cheap": {"build", "cheap"}, "strong": {"build", "strong"}, "decisions": {"decide", "strong"}, "main": {"orchestrate", "strong"}, "review": {"review", "cheap"}} {
+	for in, want := range map[string][2]string{"cheap": {"build", "cheap"}, "strong": {"build", "strong"}, "decisions": {"decide", "top"}, "main": {"orchestrate", "strong"}, "review": {"review", "cheap"}} {
 		r, tier := rosterRole(in, "")
 		if r != want[0] || tier != want[1] {
 			t.Errorf("%s = %s %s", in, r, tier)
@@ -93,5 +93,30 @@ func TestTierRole(t *testing.T) {
 	}
 	if r, tier := rosterRole("review", "mid"); r != "review" || tier != "mid" {
 		t.Errorf("tier from --model: %s %s", r, tier)
+	}
+}
+
+func TestRouteDecideIsTop(t *testing.T) {
+	withRoster(t, testRoster)
+	c, out := routeOut(t, "--role", "decide", "--text", "fix a typo in README")
+	if c != 0 || !strings.HasPrefix(out, "top codex:openai/gpt-5 ") || !strings.Contains(out, "no top model: fell back to strong") {
+		t.Errorf("decide = %d %q", c, out)
+	}
+}
+
+func TestRunModelWalksTheEntrysFallback(t *testing.T) {
+	p, home := roleSetup(t, "cheap", "codex")
+	os.WriteFile(filepath.Join(home, "config.json"), []byte(`{"kit":{"mcp":"false"},"roster":{"models":[
+ {"id":"claude:anthropic/opus","tier":"strong","roles":["build"],"fallback":["codex:openai/gpt-5"]},
+ {"id":"codex:openai/gpt-5","tier":"strong","roles":["build"]}]}}`), 0o600)
+	var tries []string
+	rc, out, _ := capture(t, func() int {
+		return RunModelChain(Options{Cwd: t.TempDir(), PromptFile: p, ReadOnly: true}, "claude:anthropic/opus", func(s string) { tries = append(tries, s) })
+	})
+	if rc != 0 || !strings.Contains(out, "codex answered") {
+		t.Fatalf("rc %d out %q", rc, out)
+	}
+	if len(tries) != 2 || !strings.Contains(tries[0], "claude:anthropic/opus") || !strings.Contains(tries[0], "usage limit") || !strings.Contains(tries[1], "codex:openai/gpt-5") {
+		t.Errorf("tries = %q", tries)
 	}
 }

@@ -44,8 +44,6 @@ func (sv *Server) getRoster(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, RosterView{Roster: b, BuiltIns: roster.BuiltIns, Tiers: roster.Tiers, Notes: notes})
 }
 
-// putRoster validates and saves the whole roster, the check `smithy roster` and `smithy config set
-// roster` run; roster is an owner-only key, so only this machine's daemon token changes it.
 func (sv *Server) putRoster(w http.ResponseWriter, r *http.Request) {
 	if !configGuard(w, r) || !ownerSettingGuard(w, r, roster.Key) {
 		return

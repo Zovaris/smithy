@@ -700,7 +700,6 @@ func (m chatView) parents() map[string]string {
 	return m.stats().parent
 }
 
-// depthIn is how many listed ancestors id has in parent, at most 64 (a guard against a cycle).
 func depthIn(parent map[string]string, id string) int {
 	n := 0
 	for p := parent[id]; p != "" && n < 64; p = parent[p] {

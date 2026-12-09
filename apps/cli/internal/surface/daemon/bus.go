@@ -75,6 +75,9 @@ func (sv *Server) setBus(r Runner, id string) {
 		sv.mu.Unlock()
 		bs.SetBus(id, k)
 	}
+	if hs, ok := r.(hookSetter); ok {
+		hs.SetHook(func() ([]string, func()) { return sv.hookEnv(id) })
+	}
 }
 
 func (sv *Server) senderLocked(key string) (*live, error) {

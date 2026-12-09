@@ -139,7 +139,7 @@ func ConsultMain(args []string) int {
 		if r, _, err := roster.Current(); err == nil && r.Present {
 			e, why, err := roster.ResolveDecide(r, harnessInstalled)
 			if err == nil && slices.Contains(e.Roles, roster.Decide) {
-				return RunRoster(o, roster.Decide, "cheap", "decisions")
+				return RunRoster(o, roster.Decide, "top", "decisions")
 			}
 			if err == nil {
 				fmt.Fprintln(os.Stderr, "smithy consult: roster:", strings.Join(why, "; "))

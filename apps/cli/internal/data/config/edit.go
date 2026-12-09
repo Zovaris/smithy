@@ -324,10 +324,15 @@ func Remove(repo bool, key string) (string, bool, error) {
 
 // OwnerOnly reports a key only this machine's daemon token changes: it decides who reaches the
 // daemon, where a stored key goes, what the agents' guard, sandbox and kit allow, which commands
-// run, or whether secrets show. The settings API and the MCP config_set tool both refuse it.
+// run, whether secrets show, how many sessions and auto runs go at once, auto merges, or where
+// notifications go. The settings API and the MCP config_set tool both refuse it.
 func OwnerOnly(key string) bool {
 	switch key {
-	case "daemon.allow", "daemon.origins", "daemon.listen", "daemon.trusted_proxies", "daemon.port", "daemon.socket", "files.show_sensitive":
+	case "daemon.allow", "daemon.origins", "daemon.listen", "daemon.trusted_proxies", "daemon.port", "daemon.socket", "files.show_sensitive",
+		"session.max", "auto.max_per_day", "auto.merge":
+		return true
+	}
+	if strings.HasPrefix(key, "notify.") && slices.ContainsFunc([]string{".chat", ".url", ".webhook", ".channel", ".to"}, func(s string) bool { return strings.HasSuffix(key, s) }) {
 		return true
 	}
 	for _, p := range []string{"remote.", "guard.", "kit.", "auto.sandbox", "stack."} {
@@ -338,7 +343,6 @@ func OwnerOnly(key string) bool {
 	if UserOnly(key) || strings.HasPrefix(key, "connect.") && strings.HasSuffix(key, ".users") {
 		return true
 	}
-	// A parent key (daemon, guard, linear) replaces its whole subtree, owner-only children included.
 	for _, k := range append(slices.Clone(Known), Setting{Key: "provider.x.url"}, Setting{Key: "usage.x"}, Setting{Key: "connect.x.users"}) {
 		if strings.HasPrefix(k.Key, key+".") {
 			return true

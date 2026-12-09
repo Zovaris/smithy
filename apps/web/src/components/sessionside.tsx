@@ -12,7 +12,6 @@ import { agentRows, resultLine } from "../lib/agenttree";
 import { St } from "./ui";
 import "./sessionside.css";
 
-// descendants is every session below id, at any depth.
 function descendants(store: Store, id: string): Sess[] {
   const all = Object.values(store.sessions), keep = new Set([id]);
   for (let grew = true; grew; ) {

@@ -20,6 +20,21 @@ var classicRoles = map[Tier][]string{
 	Strong: {Orchestrate, Plan, Decide},
 	Mid:    {Build, Test, Review},
 	Cheap:  {Explore, Docs, Watch},
+	Top:    {Decide},
+}
+
+// TierList is a found harness's tier models as one readable line.
+func TierList(m map[Tier]string) string {
+	var out []string
+	for _, t := range Tiers {
+		if m[t] != "" {
+			out = append(out, string(t)+" "+m[t])
+		}
+	}
+	if len(out) == 0 {
+		return "none set"
+	}
+	return strings.Join(out, ", ")
 }
 
 // IDFor is the roster id of a model a harness names: the harness's vendor fills the provider
@@ -134,7 +149,9 @@ func (p Proposal) Report(w io.Writer, cur Roster) {
 	for _, e := range p.Roster.Models {
 		fmt.Fprintf(w, "  %-44s %-6s %s\n", e.ID, e.Tier, strings.Join(e.Roles, ","))
 	}
-	if d := Diff(cur, p.Roster); len(d) > 0 {
+	if len(p.Roster.Models) == 0 {
+		fmt.Fprintln(w, "  (none)\n\nnothing to propose: no tier models found; run smithy onboard to name them, or smithy roster model add")
+	} else if d := Diff(cur, p.Roster); len(d) > 0 {
 		fmt.Fprintln(w, "\nchanges to your roster:")
 		for _, l := range d {
 			fmt.Fprintln(w, "  "+l)
@@ -187,7 +204,11 @@ func Onboard(in io.Reader, out io.Writer, found []Found, cur Roster, save func(R
 			if f.Tiers[t] != "" {
 				continue
 			}
-			if m := ask(fmt.Sprintf("%s model for tier %s (empty to skip): ", f.Harness, t)); m != "" {
+			q := fmt.Sprintf("%s model for tier %s (empty to skip): ", f.Harness, t)
+			if t == Top {
+				q = fmt.Sprintf("%s model for tier top, used only to settle decisions (empty to skip): ", f.Harness)
+			}
+			if m := ask(q); m != "" {
 				f.Tiers[t] = m
 			}
 		}

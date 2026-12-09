@@ -4,7 +4,7 @@
 import type { Ev } from "./model";
 import type { Links } from "./links";
 
-export type Status = "working" | "needs_you" | "done" | "failed";
+export type Status = "working" | "needs_you" | "done" | "failed" | "cancelled";
 export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: number };
 export type Sess = {
   id: string; agent: string; model?: string; effort?: string; dir: string; title: string;
@@ -74,7 +74,7 @@ export function prose(t: string): string {
     .join("\n");
 }
 
-const STATUSES: Status[] = ["working", "needs_you", "done", "failed"];
+const STATUSES: Status[] = ["working", "needs_you", "done", "failed", "cancelled"];
 
 // sessionOf is the session a decision belongs to: the event's, else perm:<session>/<n>.
 export function sessionOf(id: string, session = ""): string {
@@ -339,8 +339,8 @@ export const tree = (l: Sess[], up?: string): Sess[] =>
 
 export const sessions = (s: Store) => s.order.map((id) => s.sessions[id]).filter(Boolean);
 
-export const STATUS_WORD: Record<Status, string> = { working: "working", needs_you: "needs you", done: "done", failed: "failed" };
-export const STATUS_CLASS: Record<Status, string> = { working: "run", needs_you: "need", done: "done", failed: "fail" };
+export const STATUS_WORD: Record<Status, string> = { working: "working", needs_you: "needs you", done: "done", failed: "failed", cancelled: "cancelled" };
+export const STATUS_CLASS: Record<Status, string> = { working: "run", needs_you: "need", done: "done", failed: "fail", cancelled: "done" };
 
 // guardKind names what a decision is, for the small label over its card.
 export function kindOf(d: Dec): string {

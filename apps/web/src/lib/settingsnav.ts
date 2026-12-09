@@ -1,10 +1,8 @@
-// Settings as sections (#/settings/<id>): the fixed panels (agents, skills, harnesses, roster, keys,
 // doctor, servers) around the config keys grouped by the daemon's `group`, else by key prefix.
 import { controlOf, type Control, type SettingRow } from "./parity";
 
 // The daemon's groups (config.Groups), in its order; an older daemon without `group` gets Advanced.
 const ORDER = ["Appearance", "Agent", "Models", "Workflow", "Tend", "Serve", "Notify", "Servers", "Advanced"];
-// Groups that hold a panel besides keys (theme, roster, serve, channels, servers, guard) are always listed.
 const PANELS = ["Appearance", "Models", "Serve", "Notify", "Servers", "Advanced"];
 
 export const slug = (s: string) => s.toLowerCase().replace(/\W+/g, "-");
@@ -152,8 +150,6 @@ const HEAD: Section[] = [
 const TAIL: Section[] = [{ id: "devices", label: "Devices" }, { id: "storage", label: "Storage" }, { id: "doctor", label: "Doctor" }];
 
 // NAMES are the side list's words for a daemon group whose own name reads too close to another
-// section: the Agent group (effort, timeouts, goals, history) next to Agents (the CLIs and APIs),
-// and the Models group, whose page is the Roster (models, tiers, roles, limits, providers).
 const NAMES: Record<string, string> = { Agent: "Sessions", Models: "Roster" };
 
 export function sections(groups: ConfigGroup[]): Section[] {
@@ -335,4 +331,14 @@ export function openSection(loc: string, nav: Section[], store: Store | null = l
     /* private mode: Settings opens on the first section */
   }
   return id;
+}
+
+/**
+ * saveNote is what the settings head says about saving: the Roster keeps an edit only on its Save
+ * roster button; other sections with settings, Appearance, Kit and a filter save as you change them.
+ */
+export function saveNote(sec: string, q: string, rows: number): string {
+  if (q.trim()) return "Saved as you change it";
+  if (sec === "models") return "Changes keep when you save the roster";
+  return sec === "appearance" || sec === "kit" || rows > 0 ? "Saved as you change it" : "";
 }

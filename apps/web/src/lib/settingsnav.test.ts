@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appearanceParts, partsOf, configGroups, controlFor, groupOf, plainHelp, testLine, matchesRow, openSection, sectionOf, sections, titleOf } from "./settingsnav";
+import { appearanceParts, partsOf, configGroups, controlFor, groupOf, plainHelp, testLine, matchesRow, openSection, sectionOf, sections, titleOf, saveNote } from "./settingsnav";
 import type { SettingRow } from "./parity";
 
 describe("settings labels and filter", () => {
@@ -137,5 +137,17 @@ describe("last settings section", () => {
     const s = mem("workflow");
     expect(openSection("#/settings", nav, s)).toBe("agents");
     expect(s.m.get("smithy.settings.section")).toBe("workflow");
+  });
+});
+
+describe("saveNote", () => {
+  it("says the Roster keeps changes only on Save roster", () => {
+    expect(saveNote("models", "", 3)).toBe("Changes keep when you save the roster");
+  });
+  it("says other sections save as you change them", () => {
+    expect(saveNote("appearance", "", 0)).toBe("Saved as you change it");
+    expect(saveNote("sessions", "", 2)).toBe("Saved as you change it");
+    expect(saveNote("models", "theme", 0)).toBe("Saved as you change it");
+    expect(saveNote("about", "", 0)).toBe("");
   });
 });

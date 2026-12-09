@@ -9,10 +9,10 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/pty"
 )
 
-// hookTokens holds the status-hook token of each running PTY task: one random token per task,
-// kept in memory only, gone when the task ends or the daemon restarts.
 type hookTokens struct {
 	mu sync.Mutex
 	m  map[string]string
@@ -38,6 +38,14 @@ func (h *hookTokens) check(task, tok string) bool {
 	return ok && tok != "" && subtle.ConstantTimeCompare([]byte(want), []byte(tok)) == 1
 }
 
+func (h *hookTokens) revokeIf(task, tok string) {
+	h.mu.Lock()
+	if h.m[task] == tok {
+		delete(h.m, task)
+	}
+	h.mu.Unlock()
+}
+
 func (h *hookTokens) revoke(task string) {
 	h.mu.Lock()
 	delete(h.m, task)
@@ -51,10 +59,20 @@ func (sv *Server) IssueHook(task string) string { return sv.taskHooks.issue(task
 // RevokeHook ends task's hook token (the task became terminal some other way).
 func (sv *Server) RevokeHook(task string) { sv.taskHooks.revoke(task) }
 
+type hookSetter interface {
+	SetHook(issue func() (env []string, revoke func()))
+}
+
+func (sv *Server) hookEnv(id string) ([]string, func()) {
+	if sv.HookBase == "" {
+		return nil, func() {}
+	}
+	tok := sv.IssueHook(id)
+	return []string{pty.URLEnv + "=" + sv.HookBase + "/v1/hooks/" + id, pty.TokenEnv + "=" + tok}, func() { sv.taskHooks.revokeIf(id, tok) }
+}
+
 var hookStatus = map[string]string{"working": StatusWorking, "waiting": StatusNeedsYou, "done": StatusDone}
 
-// taskHook is POST /v1/hooks/<task>: the status hook of a PTY child. It is public (the child holds
-// no daemon token) but loopback-only and answers 404 to any token but the task's own.
 func (sv *Server) taskHook(w http.ResponseWriter, r *http.Request, task string) {
 	notFound := func() { writeJSON(w, 404, map[string]string{"error": "not found"}) }
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err != nil || !net.ParseIP(host).IsLoopback() || viaTunnel(r) {
@@ -84,12 +102,16 @@ func (sv *Server) taskHook(w http.ResponseWriter, r *http.Request, task string) 
 		return
 	}
 	sv.mu.Lock()
-	if l := sv.sessions[task]; l != nil {
+	l := sv.sessions[task]
+	if l != nil {
 		sv.setStatusLocked(task, status, body.Detail)
-	} else {
-		_, _ = sv.appendLocked(KindSessionStatus, task, map[string]string{"status": status, "detail": body.Detail})
 	}
 	sv.mu.Unlock()
+	if l == nil {
+		sv.taskHooks.revoke(task)
+		notFound()
+		return
+	}
 	if status == StatusDone {
 		sv.taskHooks.revoke(task)
 	}

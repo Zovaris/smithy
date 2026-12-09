@@ -22,7 +22,7 @@ import { getJSON, postJSON } from "../lib/client";
 import { loadSetup as refresh } from "../lib/live";
 import { loadSettings, type Settings } from "../lib/actions";
 import { choice, installSkills, isDefault, loadSetup, type Ready, setDefault, setKit, type Setup as S, toggleSkill } from "../lib/setup";
-import { configGroups, matchesRow, openSection, sectionOf, sections } from "../lib/settingsnav";
+import { configGroups, matchesRow, openSection, saveNote, sectionOf, sections } from "../lib/settingsnav";
 import { fails, notify } from "../lib/notify";
 import { ModelSelect } from "../features/chat/modelselect";
 import { agentName } from "../lib/store";
@@ -164,8 +164,6 @@ export default function Setup() {
   );
   if (e && !s) return <section class="page"><Notice variant="danger">Could not read the agents: {e}</Notice></section>;
   if (!s) return <Loading label="Reading the agents" />;
-  // A routine save says nothing (the head reads "Saved as you change it"): only an error or the
-  // result of an action (a key stored, a provider added, space freed) is a toast.
   const say = (m: string) => void (m && notify(m));
   const saved = (m: string) => (say(m), loadSt());
   const ctx: Ctx = { agents: s.agents, rows: st?.settings ?? [], onSaved: saved };
@@ -199,7 +197,7 @@ export default function Setup() {
   const label = nav.find((x) => x.id === sec)?.label ?? "";
   // The sheet head names the section after "Settings" and, where a change is kept at once, says so.
   const slot = document.getElementById("head-slot");
-  const saves = !!q.trim() || sec === "appearance" || sec === "kit" || !!rowsOf(sec).length;
+  const note = saveNote(sec, q, rowsOf(sec).length);
 
   let body;
   if (NEEDS_TOKEN.has(sec) && !st) body = stErr ? <p class="t3">{"This section needs this machine's daemon token: " + stErr}</p> : <Loading page={false} label="Reading the settings" />;
@@ -313,7 +311,7 @@ export default function Setup() {
         <>
           <span class="set-crumb"><span aria-hidden="true">/</span><b>{q.trim() ? "Filter" : label}</b></span>
           <span class="sp" data-tauri-drag-region />
-          {saves && <span class="set-saved">Saved as you change it</span>}
+          {note && <span class="set-saved">{note}</span>}
         </>, slot)}
     </section>
   );
