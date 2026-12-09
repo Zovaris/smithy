@@ -17,8 +17,9 @@ stays in SQLite; never write settings anywhere else.
 | back to the default | `smithy config unset [--repo] <key>` |
 | models, tiers, roles, limits | `smithy roster` (its `--help` lists the subcommands) |
 
-If the smithy MCP server lists `config_get` and `config_set`, they take the same keys and run
-the same checks; use them instead of the shell.
+smithy's MCP tools `config_get` and `config_set` take the same keys and run the same checks
+(owner only; launched workers are denied); `config_set` also refuses secrets and keys that decide
+access or what agents may do (`roster`, `guard.*`, `daemon.*`): those are the user's, by CLI or UI.
 
 ## Rules
 
