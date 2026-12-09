@@ -13,8 +13,10 @@ func TestRosterReadAndSave(t *testing.T) {
 	code, b := status(t, do(t, "GET", c.Base+"/v1/roster", "", bearer(testToken)))
 	var got struct {
 		Roster struct {
-			Limits struct{ MaxDepth int `json:"max_depth"` } `json:"limits"`
-			Roles  map[string]struct{ Spawn []string }    `json:"roles"`
+			Limits struct {
+				MaxDepth int `json:"max_depth"`
+			} `json:"limits"`
+			Roles map[string]struct{ Spawn []string } `json:"roles"`
 		} `json:"roster"`
 		BuiltIns []string `json:"builtins"`
 		Tiers    []string `json:"tiers"`
