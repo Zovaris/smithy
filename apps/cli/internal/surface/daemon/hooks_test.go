@@ -150,3 +150,16 @@ func TestPTYTurnGetsAHookTokenForItsSession(t *testing.T) {
 		t.Error("a non-PTY turn got a hook token")
 	}
 }
+
+func TestAnOldTurnDoesNotRevokeTheNextTurnsHook(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	sv, _ := newTest(t, filepath.Join(t.TempDir(), "h.db"))
+	sv.HookBase = "http://127.0.0.1:1"
+	_, oldDone := sv.hookEnv("s-1")
+	env, _ := sv.hookEnv("s-1")
+	oldDone()
+	tok := strings.TrimPrefix(env[1], pty.TokenEnv+"=")
+	if !sv.taskHooks.check("s-1", tok) {
+		t.Fatal("the earlier turn's end revoked the newer token")
+	}
+}

@@ -38,6 +38,14 @@ func (h *hookTokens) check(task, tok string) bool {
 	return ok && tok != "" && subtle.ConstantTimeCompare([]byte(want), []byte(tok)) == 1
 }
 
+func (h *hookTokens) revokeIf(task, tok string) {
+	h.mu.Lock()
+	if h.m[task] == tok {
+		delete(h.m, task)
+	}
+	h.mu.Unlock()
+}
+
 func (h *hookTokens) revoke(task string) {
 	h.mu.Lock()
 	delete(h.m, task)
@@ -60,7 +68,7 @@ func (sv *Server) hookEnv(id string) ([]string, func()) {
 		return nil, func() {}
 	}
 	tok := sv.IssueHook(id)
-	return []string{pty.URLEnv + "=" + sv.HookBase + "/v1/hooks/" + id, pty.TokenEnv + "=" + tok}, func() { sv.RevokeHook(id) }
+	return []string{pty.URLEnv + "=" + sv.HookBase + "/v1/hooks/" + id, pty.TokenEnv + "=" + tok}, func() { sv.taskHooks.revokeIf(id, tok) }
 }
 
 var hookStatus = map[string]string{"working": StatusWorking, "waiting": StatusNeedsYou, "done": StatusDone}
