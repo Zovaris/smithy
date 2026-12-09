@@ -31,9 +31,9 @@ const (
 )
 
 // detectGfx reads the environment once: only terminals known to draw images get escape
-// sequences, never a multiplexer in between (it would pass them on as garbage). kitty's protocol
-// wins where both work (WezTerm): its images can be deleted, iTerm2's cannot. SMITHY_IMAGES=blocks,
-// kitty or iterm forces one.
+// sequences, never a multiplexer in between (it would pass them on as garbage). WezTerm gets
+// iTerm2's protocol: its kitty graphics are off unless enable_kitty_graphics is set, and iTerm2's
+// always draw. SMITHY_IMAGES=blocks, kitty or iterm forces one.
 func detectGfx(env func(string) string) gfx {
 	switch env("SMITHY_IMAGES") {
 	case "blocks":
@@ -48,9 +48,9 @@ func detectGfx(env func(string) string) gfx {
 	}
 	term, prog := env("TERM"), env("TERM_PROGRAM")
 	switch {
-	case term == "xterm-kitty" || env("KITTY_WINDOW_ID") != "" || strings.EqualFold(prog, "ghostty") || term == "xterm-ghostty" || prog == "WezTerm":
+	case term == "xterm-kitty" || env("KITTY_WINDOW_ID") != "" || strings.EqualFold(prog, "ghostty") || term == "xterm-ghostty":
 		return gfxKitty
-	case prog == "iTerm.app" || env("LC_TERMINAL") == "iTerm2":
+	case prog == "iTerm.app" || prog == "WezTerm" || env("LC_TERMINAL") == "iTerm2":
 		return gfxITerm
 	}
 	return gfxBlocks
