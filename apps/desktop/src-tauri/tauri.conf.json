@@ -5,7 +5,7 @@
   "identifier": "com.justcallmebryan.smithy",
   "build": {
     "frontendDist": "../../../apps/web/dist-app",
-    "beforeBuildCommand": "npm --prefix ../../web run build:app"
+    "beforeBuildCommand": "npm --prefix ../web run build:app"
   },
   "app": {
     "withGlobalTauri": true,

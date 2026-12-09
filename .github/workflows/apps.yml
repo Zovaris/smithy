@@ -1,17 +1,15 @@
 name: apps
 # The desktop app (apps/desktop, ADR 0024). A pull request that touches apps/desktop runs the
-# launcher's tests, type check, rustfmt and the shell's cargo test. A push to main that touches the
-# app warms one Rust cache per target (build, no bundle) so release builds start warm. After the
-# CLI release publishes, build its tagged commit and upload installers to that release; a
-# desktop-vX.Y.Z tag rebuilds the desktop alone and uploads to the existing vX.Y.Z release.
+# launcher's tests, type check, rustfmt and the shell's cargo test. Installers are built only for a
+# release: after the CLI release publishes (v* tag), build its tagged commit and upload them to that
+# release; a desktop-vX.Y.Z tag rebuilds the desktop alone into the existing vX.Y.Z release. The
+# v* path runs in main's context, so its Rust caches are saved there and the next release starts warm.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: ['apps/desktop/**', '.github/workflows/apps.yml']
   push:
-    branches: [main]
     tags: ['desktop-v*']
-    paths: ['apps/desktop/**', '**/Cargo.lock', '.github/workflows/apps.yml']
   workflow_run:
     workflows: [release]
     types: [completed]
@@ -22,9 +20,7 @@ permissions:
   contents: read
 jobs:
   check:
-    if: |
-      (github.event_name == 'pull_request' && github.event.pull_request.draft != true) ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -47,7 +43,7 @@ jobs:
           workspaces: apps/desktop/src-tauri -> target
           shared-key: desktop-check
           cache-on-failure: true
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: false
       - name: Linux webview libraries
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - name: Placeholder frontend
@@ -57,17 +53,15 @@ jobs:
         run: cargo test
 
   build:
-    # Three entry points: the CLI release (v* tag, after release), a desktop-v* tag (desktop only)
-    # and a push to main (warms the Rust cache: build without bundle, nothing uploaded).
+    # Two entry points: the CLI release (v* tag, after release) and a desktop-v* tag (desktop only).
     if: |
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
        startsWith(github.event.workflow_run.head_branch, 'v')) ||
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/desktop-v')))
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/desktop-v'))
     env:
-      RELEASE: ${{ github.event_name == 'workflow_run' || startsWith(github.ref, 'refs/tags/') }}
       GIT_TAG: ${{ github.event.workflow_run.head_branch || github.ref_name }}
       RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     strategy:
@@ -92,7 +86,6 @@ jobs:
             apps/desktop/package-lock.json
             apps/web/package-lock.json
       - name: Verify release commit and version
-        if: env.RELEASE == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -114,30 +107,23 @@ jobs:
           workspaces: apps/desktop/src-tauri -> target
           shared-key: desktop-${{ matrix.target }}
           cache-on-failure: true
-          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') }}
+          save-if: true
       - name: Linux webview libraries
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - name: Web app build
         working-directory: apps/web
         run: npm ci && npm run build:app
-      - name: Warm cache build
-        if: env.RELEASE != 'true'
-        working-directory: apps/desktop
-        run: npm ci && npx tauri build --target ${{ matrix.target }} --no-bundle
       - name: Build
-        if: env.RELEASE == 'true'
         working-directory: apps/desktop
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm ci && npx tauri build --target ${{ matrix.target }}
       - name: Collect
-        if: env.RELEASE == 'true'
         working-directory: apps/desktop
         run: node scripts/release.mjs collect ${{ matrix.platform }} out
       - uses: actions/upload-artifact@v7
-        if: env.RELEASE == 'true'
         with:
           name: desktop-${{ matrix.platform }}
           path: apps/desktop/out/*

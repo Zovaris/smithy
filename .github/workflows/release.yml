@@ -34,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           pr_head=$(git rev-parse --verify --quiet HEAD^2 || true)
-          bash scripts/verify-release-checks.sh "$GITHUB_SHA" "${pr_head:-$GITHUB_SHA}"
+          bash tools/scripts/verify-release-checks.sh "$GITHUB_SHA" "${pr_head:-$GITHUB_SHA}"
       - name: Build
         # One archive per platform plus smithy-skills.tar.gz and checksums.txt, nothing else.
         run: |

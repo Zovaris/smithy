@@ -46,8 +46,8 @@ esac
 MOCK
 chmod +x "$release_check_tmp/gh"
 export PATH="$release_check_tmp:$PATH" GITHUB_REPOSITORY=test/smithy
-bash scripts/verify-release-checks.sh tagged parent
-if bash scripts/verify-release-checks.sh tagged; then
+bash tools/scripts/verify-release-checks.sh tagged parent
+if bash tools/scripts/verify-release-checks.sh tagged; then
   echo 'a warm-only run cannot qualify a release' >&2
   exit 1
 fi

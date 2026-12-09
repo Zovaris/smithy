@@ -34,7 +34,8 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   `cargo test` in `src-tauri/`, and `npx tauri build` for a local app. The `apps` workflow checks
   pull requests that touch `apps/desktop` (tests, type check, rustfmt, `cargo test`). A `v*` tag builds
   desktop installers for macOS arm64, Linux x64 and Windows x64 after the CLI release publishes; the
-  tag build runs no tests. A push to `main` touching the app warms one Rust cache per target. If a
+  tag build runs no tests and saves its Rust caches in main's scope, so the next release starts warm;
+  nothing else builds installers. If a
   desktop build fails, fix it and push `desktop-vX.Y.Z` (same version as `tauri.conf.json`): it
   rebuilds the desktop alone and uploads to the existing `vX.Y.Z` release, failing if it is missing.
 - Pull requests run the `check` gate. `.github/ci-paths.yml` maps changed paths to buckets
@@ -43,7 +44,8 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   the Windows launcher smoke test). Docs and `apps/desktop/` run none; a path no bucket names runs
   all. Edit routing only there; `tests/ci/run.sh` checks it. The `scope` job checks changelog
   fragments on every ready pull request. Go changes into `main` also run race detection, fuzzing and Windows/macOS cross-builds.
-  A push to `main` warms the Go cache; a push to `release/*` runs Go tests and saves its own cache.
+  A push that merges a pull request runs no tests (the pull request passed them): merging a
+  `release/*` branch into `main` runs nothing, other merges only warm the Go cache. A direct push runs the full checks.
   Drafts skip component jobs. The demo is recorded by hand.
   A `v*` tag runs `release`: it checks the tag matches
   `tools/launcher/VERSION`, packs one archive per platform (darwin, linux arm64 and amd64, windows: smithy, smithy-md and rg;

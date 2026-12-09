@@ -9,9 +9,15 @@ concurrency:
   cancel-in-progress: true
 env:
   NODE_VERSION: '24'
+# A push runs no tests when it merges a pull request: that pull request already passed them. A
+# release/* branch merged into main runs nothing at all. Merges into main or release/* from other
+# branches only warm the Go cache for the next pull requests; a direct push runs the full checks.
 jobs:
   warm:
-    if: github.ref == 'refs/heads/main'
+    if: |
+      github.event_name == 'push' &&
+      !(startsWith(github.event.head_commit.message, 'Merge pull request') &&
+        contains(github.event.head_commit.message, '/release/'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -65,8 +71,8 @@ jobs:
     # main also -race, the 10s fuzz and a build of every release target.
     needs: scope
     if: |
-      !cancelled() && github.ref != 'refs/heads/main' &&
-      (github.event_name == 'push' ||
+      !cancelled() &&
+      ((github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'Merge pull request')) ||
        (needs.scope.result == 'success' && (needs.scope.outputs.go == 'true' || needs.scope.outputs.web == 'true')))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -134,8 +140,8 @@ jobs:
     # Skill lint and per-skill tests (tests/skills.sh); they call the binary, so Go changes run them too.
     needs: scope
     if: |
-      !cancelled() && github.ref != 'refs/heads/main' &&
-      (github.event_name == 'push' ||
+      !cancelled() &&
+      ((github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'Merge pull request')) ||
        (needs.scope.result == 'success' && (needs.scope.outputs.skills == 'true' || needs.scope.outputs.go == 'true')))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -211,7 +217,7 @@ jobs:
   check:
     # the single gate: success when every job passed or was skipped on purpose
     needs: [scope, go, skills, web, windows-launcher]
-    if: always() && github.ref != 'refs/heads/main'
+    if: always() && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Merge pull request'))
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
