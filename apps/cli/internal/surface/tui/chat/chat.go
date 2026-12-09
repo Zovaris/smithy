@@ -906,7 +906,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.shellDone(msg)
 		return m, nil
 	case clipMsg:
-		m.clipped(msg)
+		cmd := m.clipped(msg)
+		return m, cmd
+	case imageSavedMsg:
+		m.imageSaved(msg)
 		return m, nil
 	case tea.BackgroundColorMsg:
 		return m.retheme(m.th.ForTerminal(msg.IsDark(), m.th.Profile())), nil

@@ -233,33 +233,66 @@ func (m chatView) pasteImage() tea.Cmd {
 	}
 }
 
-func (m *chatView) clipped(msg clipMsg) {
+// imageAPI is the daemon's image store: a pasted image saved there is one file the web and every
+// TUI show, also on a remote server.
+type imageAPI interface {
+	SaveImage(ctx context.Context, session string, data []byte) (string, error)
+}
+
+type imageSavedMsg struct {
+	path string
+	err  error
+}
+
+func (m *chatView) clipped(msg clipMsg) tea.Cmd {
 	if msg.err != nil || len(msg.data) == 0 {
 		if msg.err == nil || errors.Is(msg.err, errNoImage) {
 			m.status("no image in the clipboard")
 		} else {
 			m.status("paste failed: " + msg.err.Error())
 		}
-		return
+		return nil
 	}
 	if len(msg.data) > clipMaxBytes {
 		m.status("paste failed: image over 32 MiB")
-		return
+		return nil
+	}
+	if ia, ok := m.sess.(imageAPI); ok {
+		id, data := m.current, msg.data
+		return func() tea.Msg {
+			ctx, cancel := daemonCtx()
+			defer cancel()
+			p, err := ia.SaveImage(ctx, id, data)
+			return imageSavedMsg{path: p, err: err}
+		}
 	}
 	if m.pasteDir == "" {
 		d, err := os.MkdirTemp("", "smithy-paste-")
 		if err != nil {
 			m.status("paste failed: " + err.Error())
-			return
+			return nil
 		}
 		m.pasteDir = d
 	}
 	p := filepath.Join(m.pasteDir, fmt.Sprintf("paste-%d-%d.png", time.Now().UnixNano(), len(m.images)+1))
 	if err := writeNew(p, msg.data); err != nil {
 		m.status("paste failed: " + err.Error())
-		return
+		return nil
 	}
 	m.images = append(m.images, p)
+	return nil
+}
+
+func (m *chatView) imageSaved(msg imageSavedMsg) {
+	if msg.err != nil || msg.path == "" {
+		e := "no path"
+		if msg.err != nil {
+			e = msg.err.Error()
+		}
+		m.status("paste failed: " + e)
+		return
+	}
+	m.images = append(m.images, msg.path)
 }
 
 func writeNew(p string, b []byte) error {
