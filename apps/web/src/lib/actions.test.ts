@@ -56,7 +56,8 @@ describe("a custom provider's connection test", () => {
 describe("the roster", () => {
   it("reads /v1/roster and saves it whole with a JSON body", async () => {
     const calls: { method: string; url: string }[] = [];
-    vi.stubGlobal("fetch", daemonLike(calls));
+    const like = daemonLike(calls);
+    vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => (init.method === "GET" ? (calls.push({ method: "GET", url }), Promise.resolve(new Response("{}"))) : like(url, init)));
     await loadRoster();
     await saveRoster({ limits: { max_depth: 3, max_running: 20 }, models: [], roles: {} });
     expect(calls).toEqual([
