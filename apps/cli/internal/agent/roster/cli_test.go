@@ -38,6 +38,9 @@ func TestCLIEditsModelsRolesAndLimits(t *testing.T) {
 		{[]string{"role", "rm", "review"}, 1},
 		{[]string{"limits", "max_depth=4", "max_running=30"}, 0},
 		{[]string{"limits", "max_depth=0"}, 1},
+		{[]string{"limits", "max_depth=6"}, 1},
+		{[]string{"limits", "max_depth=5"}, 0},
+		{[]string{"limits", "max_depth=4"}, 0},
 		{[]string{"model", "rm", "opencode:deepseek/deepseek-chat"}, 1},
 	}
 	for _, s := range steps {
@@ -68,5 +71,13 @@ func TestResolveUnknownRoleIsUsageError(t *testing.T) {
 	code, out := runCLI(t, "resolve", "nosuchrole")
 	if code != 2 || !strings.Contains(out, "unknown role") {
 		t.Fatalf("code %d: %s", code, out)
+	}
+}
+
+func TestLimitsDepthRangeMessage(t *testing.T) {
+	t.Setenv("SMITHY_CONFIG", filepath.Join(t.TempDir(), "config.json"))
+	t.Chdir(t.TempDir())
+	if c, out := runCLI(t, "limits", "max_depth=6"); c != 1 || !strings.Contains(out, "1-5") {
+		t.Errorf("max_depth=6 = %d %q, want a refusal naming 1-5", c, out)
 	}
 }

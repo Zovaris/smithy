@@ -87,6 +87,12 @@ type Limits struct {
 // DefaultLimits are the limits with nothing set.
 var DefaultLimits = Limits{MaxDepth: 3, MaxRunning: 20}
 
+// MinDepth and TopDepth bound limits.max_depth.
+const (
+	MinDepth = 1
+	TopDepth = 5
+)
+
 // Entry is one model of the roster. ID is <harness>:<provider>/<model>[#effort]; Harness,
 // Provider, Model and Effort are read from it.
 type Entry struct {
@@ -196,8 +202,8 @@ func parse(raw string) (Roster, error) {
 }
 
 func (r Roster) check() error {
-	if r.Limits.MaxDepth < 1 || r.Limits.MaxDepth > 10 {
-		return fmt.Errorf("roster: limits.max_depth must be 1-10, got %d", r.Limits.MaxDepth)
+	if r.Limits.MaxDepth < MinDepth || r.Limits.MaxDepth > TopDepth {
+		return fmt.Errorf("roster: limits.max_depth must be %d-%d (default %d), got %d", MinDepth, TopDepth, DefaultLimits.MaxDepth, r.Limits.MaxDepth)
 	}
 	if r.Limits.MaxRunning < 0 {
 		return fmt.Errorf("roster: limits.max_running must be 0 or more, got %d", r.Limits.MaxRunning)

@@ -35,6 +35,12 @@ func TestRosterReadAndSave(t *testing.T) {
 	if code, b := status(t, do(t, "PUT", c.Base+"/v1/roster", bad, bearer(testToken))); code != 400 || !strings.Contains(b, "tier") {
 		t.Fatalf("unknown tier: %d %s", code, b)
 	}
+	for _, d := range []string{"0", "6"} {
+		deep := strings.Replace(good, `"max_depth":2`, `"max_depth":`+d, 1)
+		if code, b := status(t, do(t, "PUT", c.Base+"/v1/roster", deep, bearer(testToken))); code != 400 || !strings.Contains(b, "1-5") {
+			t.Fatalf("depth %s: %d %s", d, code, b)
+		}
+	}
 	rw, _ := pairDevice(t, sv, "laptop", ScopeRW)
 	if code, b := status(t, do(t, "PUT", c.Base+"/v1/roster", good, bearer(rw))); code != 403 || !strings.Contains(b, "daemon token") {
 		t.Fatalf("a device never changes the roster: %d %s", code, b)
