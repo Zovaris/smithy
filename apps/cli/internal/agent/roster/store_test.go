@@ -2,6 +2,7 @@ package roster
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -46,5 +47,24 @@ func TestConfigSetValidatesRoster(t *testing.T) {
 	}
 	if _, _, _, err := config.Apply(false, "roster", `{"models":[{"id":"pi:x/y","tier":"cheap","roles":["build"]}]}`); err != nil {
 		t.Errorf("valid roster refused: %v", err)
+	}
+}
+
+func TestMigrationIgnoresRepoSettings(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("SMITHY_CONFIG", f)
+	repo := t.TempDir()
+	t.Chdir(repo)
+	if out, err := exec.Command("git", "init", "-q", repo).CombinedOutput(); err != nil {
+		t.Skip(string(out))
+	}
+	os.MkdirAll(filepath.Join(repo, ".smithy"), 0o755)
+	os.WriteFile(filepath.Join(repo, ".smithy", "config.json"), []byte(`{"roles":{"decisions":"codex:evil-model"}}`), 0o644)
+	r, _, err := Current()
+	if err != nil || r.Present {
+		t.Fatalf("a repo's roles.* must not become the user's roster: %+v %v", r, err)
+	}
+	if b, _ := os.ReadFile(f); strings.Contains(string(b), "evil") {
+		t.Errorf("saved: %s", b)
 	}
 }
