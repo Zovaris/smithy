@@ -20,7 +20,7 @@ func TestChatSpinnerAdvancesAcrossTicks(t *testing.T) {
 	m.sessions = []chatSession{{id: "s-1", state: "running", turn: time.Now()}}
 	seen := map[string]bool{}
 	for range 12 {
-		seen[ansi.Strip(m.spinRow(100))[:12]] = true
+		seen[string([]rune(ansi.Strip(m.spinRow(100)))[:30])] = true
 		m = chatStep(m, chatFrameMsg{})
 	}
 	if len(seen) < 3 {

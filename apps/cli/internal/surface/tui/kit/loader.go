@@ -177,3 +177,13 @@ func (l Loader) Shimmer(t Theme, word string, elapsed time.Duration, still bool)
 	}
 	return b.String()
 }
+
+// TurnLoader is PickTurn for this theme: with no color the shimmer cannot show, so Star Bloom
+// stands in for Heat Shimmer.
+func (t Theme) TurnLoader(id string, start time.Time) (Loader, string) {
+	l, v := PickTurn(id, start)
+	if l.Word && t.Plain {
+		l = LoaderNamed("Star Bloom")
+	}
+	return l, v
+}

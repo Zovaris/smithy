@@ -117,3 +117,17 @@ func TestHeatShimmerSweepsTheWordOnly(t *testing.T) {
 		t.Fatal("shimmer moves under reduced motion")
 	}
 }
+
+func TestPlainThemeNeverDrawsTheColorOnlyShimmer(t *testing.T) {
+	t.Parallel()
+	th := NewTheme(true, colorprofile.Ascii, true)
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	for i := range 200 {
+		start := at.Add(time.Duration(i) * time.Second)
+		l, v := th.TurnLoader("s-1", start)
+		l0, v0 := PickTurn("s-1", start)
+		if l.Word || v != v0 || (!l0.Word && l.Name != l0.Name) {
+			t.Fatalf("plain turn %d: %s/%s from %s/%s", i, l.Name, v, l0.Name, v0)
+		}
+	}
+}

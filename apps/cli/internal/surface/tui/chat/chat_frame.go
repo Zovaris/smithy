@@ -612,7 +612,7 @@ func (m chatView) spinRow(w int) string {
 		}
 	}
 	ember := kit.MarkEmber(t)
-	l, verb := kit.PickTurn(m.current, since)
+	l, verb := t.TurnLoader(m.current, since)
 	elapsed := time.Duration(m.frame) * time.Second / kit.Fps
 	glyph := t.Fg(ember).Render(m.spinner())
 	if what == "" {
@@ -634,7 +634,11 @@ func (m chatView) spinRow(w int) string {
 	if !since.IsZero() {
 		right = append(right, fmt.Sprintf("%.1fs", m.since(since).Seconds()))
 	}
-	return m.spreadLane(w, glyph, m.railMark(false), ember, styled, t.Fg(t.Dim).Render(strings.Join(right, "  ")), nil)
+	mark := glyph
+	if what == verb && glyph != "" {
+		mark, styled = "", glyph+" "+styled
+	}
+	return m.spreadLane(w, mark, m.railMark(false), ember, styled, t.Fg(t.Dim).Render(strings.Join(right, "  ")), nil)
 }
 
 // fill lays s on st's background w cells wide, cut to fit. Unlike Style.Width it keeps the
