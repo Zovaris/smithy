@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
@@ -18,7 +19,7 @@ func splashChat() chatView {
 	return m
 }
 
-func TestSplashIsShortPrecomputedDitherAndFlame(t *testing.T) {
+func TestSplashIsShortPrecomputedDitherAndAnvil(t *testing.T) {
 	t.Parallel()
 	th := kit.NewTheme(true, colorprofile.TrueColor, true)
 	frames := splashFrames(th, 120, 32)
@@ -41,8 +42,8 @@ func TestSplashIsShortPrecomputedDitherAndFlame(t *testing.T) {
 	if len(seen) < len(frames)-1 {
 		t.Fatal("frames repeat: nothing moves")
 	}
-	if last := ansi.Strip(frames[len(frames)-1]); !strings.Contains(last, strings.TrimRight(kit.WordB[0], " ")) || !strings.ContainsAny(last, "▀▄█") {
-		t.Fatalf("last frame lacks the flame and name:\n%s", last)
+	if last := ansi.Strip(frames[len(frames)-1]); !strings.Contains(last, strings.TrimRight(kit.WordB[0], " ")) || !strings.ContainsAny(last, "▀▄█") || !strings.Contains(frames[len(frames)-1], rgb(kit.MarkEmber(th))) {
+		t.Fatalf("last frame lacks the anvil and name:\n%s", last)
 	}
 }
 
@@ -140,5 +141,27 @@ func TestSplashAndWelcomeShareOneDitherField(t *testing.T) {
 	t.Parallel()
 	if fieldAt(10, 4, 0) != fieldAt(10, 4, 0) || fieldAt(10, 4, 0) == fieldAt(10, 4, 1) {
 		t.Fatal("fieldAt is not a drifting function of the phase")
+	}
+}
+
+func TestSettledSplashBilletIsBrandEmberInEveryTheme(t *testing.T) {
+	t.Parallel()
+	for _, dark := range []bool{true, false} {
+		for _, name := range kit.Themes {
+			th := kit.NamedTheme(name, dark, colorprofile.TrueColor, true)
+			for _, sz := range [][2]int{{80, 24}, {160, 45}} {
+				last := splashFrames(th, sz[0], sz[1])[splashLen-1]
+				if !strings.Contains(last, rgb(kit.MarkEmber(th))) {
+					t.Fatalf("%s dark=%v %v: settled billet is not the brand ember", name, dark, sz)
+				}
+				if strings.Contains(last, rgb(th.Muted)) {
+					t.Fatalf("%s dark=%v %v: settled billet still blends the cold tone", name, dark, sz)
+				}
+			}
+		}
+	}
+	if rgb(kit.MarkEmber(kit.NamedTheme("frost", true, colorprofile.TrueColor, true))) != rgb(lipgloss.Color("#f2762e")) ||
+		rgb(kit.MarkEmber(kit.NamedTheme("frost", false, colorprofile.TrueColor, true))) != rgb(lipgloss.Color("#c2410c")) {
+		t.Fatal("the brand ember is #f2762e dark and #c2410c light, whatever the theme accent")
 	}
 }

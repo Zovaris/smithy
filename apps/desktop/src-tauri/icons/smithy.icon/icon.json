@@ -17,8 +17,8 @@
       "layers" : [
         {
           "glass" : true,
-          "image-name" : "spark.svg",
-          "name" : "spark"
+          "image-name" : "anvil.svg",
+          "name" : "anvil"
         }
       ],
       "shadow" : {

@@ -2,14 +2,13 @@ package kit
 
 import (
 	"image/color"
-	"math/rand/v2"
 	"strings"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
-// fps is the frame rate while sparks, the shimmer, the cap meter or a running item move; at rest no frames run.
+// fps is the frame rate while the splash, the shimmer, the cap meter or a running item move; at rest no frames run.
 const Fps = 15
 
 // breathSecs is one slow in-and-out of a running pill's dot.
@@ -22,39 +21,47 @@ var WordB = []string{
 	"╚═╝╩ ╩╩ ╩ ╩ ╩ ╩ ",
 }
 
-const (
-	bandHalf  = 3
-	sweepSecs = 2.5
-	gravity   = 55.0
-)
-
-// flameBig is the 30×14-pixel forge flame (7 text rows of half blocks): two rows of headroom for
-// embers, a teardrop body with a side lick on the left, and one inner tongue (+) drawn bright.
-var flameBig = []string{
-	"                              ",
-	"                              ",
-	"               #              ",
-	"              ##              ",
-	"             ###              ",
-	"            #####             ",
-	"        #   #####             ",
-	"        ## #######            ",
-	"       ###########            ",
-	"       #####++####            ",
-	"       ####++++###            ",
-	"       ####++++###            ",
-	"        ###++++##             ",
-	"          #####               ",
+// anvilMark is the brand mark on its 16×16 pixel grid (8 text rows of half blocks): a horned anvil
+// (#) in flat steel with a small hot billet (+) on its face.
+var anvilMark = []string{
+	"                ",
+	"                ",
+	"       +++++    ",
+	"       +++++    ",
+	"################",
+	" ###############",
+	"  ##############",
+	"    ############",
+	"     ########   ",
+	"      ######    ",
+	"      ######    ",
+	"      ######    ",
+	"    ##########  ",
+	"   ############ ",
+	"   ############ ",
+	"                ",
 }
 
-// Sprite is the header flame in pixels (two per text row) and where embers fly from.
-type Sprite struct {
-	mask  []string
-	FaceY int // the flame tip's row, where embers start
-	hitX  float64
-}
+// Sprite is a pixel mark, two pixels per text row.
+type Sprite struct{ mask []string }
 
-var BigPlate = Sprite{flameBig, 2, 15}
+// Anvil is the mark at n× its 16-pixel grid.
+func Anvil(n int) Sprite {
+	if n < 1 {
+		n = 1
+	}
+	var m []string
+	for _, r := range anvilMark {
+		var b strings.Builder
+		for _, c := range r {
+			b.WriteString(strings.Repeat(string(c), n))
+		}
+		for range n {
+			m = append(m, b.String())
+		}
+	}
+	return Sprite{m}
+}
 
 func (s Sprite) W() int { return len(s.mask[0]) }
 func (s Sprite) H() int { return len(s.mask) }
@@ -63,69 +70,28 @@ func (s Sprite) On(x, y int) bool {
 	return y >= 0 && y < s.H() && x >= 0 && x < s.W() && s.mask[y][x] != ' '
 }
 
-// Hot is a pixel of the inner tongue.
+// Hot is a pixel of the billet.
 func (s Sprite) Hot(x, y int) bool { return s.On(x, y) && s.mask[y][x] == '+' }
 
-// Tone is a flame pixel's color: the accent, the tongue in the strong text tone so it stays clear
-// with 16 colours too.
+// MarkSteel is the anvil's flat steel, the brand mark's dark-mode tone: the dither ramp it stands
+// on is dark in every theme and mode.
+var MarkSteel color.Color = lipgloss.Color("#b4b4bb")
+
+// MarkEmber is the billet's brand ember, #f2762e on a dark terminal and #c2410c on a light one,
+// whatever the theme's accent.
+func MarkEmber(t Theme) color.Color {
+	if t.Dark() {
+		return lipgloss.Color("#f2762e")
+	}
+	return lipgloss.Color("#c2410c")
+}
+
+// Tone is a pixel's lit color: the billet in the brand ember, the anvil in steel.
 func (s Sprite) Tone(t Theme, x, y int) color.Color {
 	if s.Hot(x, y) {
-		return t.Strong
+		return MarkEmber(t)
 	}
-	return t.Accent
-}
-
-type Spark struct{ X, Y, vx, vy, Age, Life float64 }
-
-// fx is the header's motion: embers off the flame and the name's shimmer.
-type fx struct {
-	rng     *rand.Rand
-	Sparks  []Spark
-	shimmer bool
-	band    float64
-	bandW   int
-	maxW    float64
-	maxH    float64
-}
-
-func NewFX(seed uint64) *fx {
-	return &fx{rng: rand.New(rand.NewPCG(seed, seed^0x5eed))}
-}
-
-// strike throws n embers up from the flame's tip and starts a shimmer pass over the name.
-func (f *fx) Strike(s Sprite, n, nameW int) {
-	f.maxW, f.maxH = float64(s.W()), float64(s.H())
-	for i := 0; i < n; i++ {
-		f.Sparks = append(f.Sparks, Spark{
-			X: s.hitX + f.rng.Float64()*4 - 2, Y: float64(s.FaceY) - 0.5,
-			vx: (f.rng.Float64()*2 - 1) * 22, vy: -9 - f.rng.Float64()*13,
-			Life: 0.55 + f.rng.Float64()*0.6,
-		})
-	}
-	if !f.shimmer {
-		f.shimmer, f.band, f.bandW = true, -bandHalf, nameW
-	}
-}
-
-func (f *fx) Step() {
-	dt := 1.0 / Fps
-	live := f.Sparks[:0]
-	for _, s := range f.Sparks {
-		s.vy += gravity * dt
-		s.X += s.vx * dt
-		s.Y += s.vy * dt
-		s.Age += dt
-		if s.Age < s.Life && s.X >= 0 && s.X < f.maxW && s.Y < f.maxH {
-			live = append(live, s)
-		}
-	}
-	f.Sparks = live
-	if f.shimmer {
-		f.band += float64(f.bandW+2*bandHalf) / (sweepSecs * Fps)
-		if f.band > float64(f.bandW+bandHalf) {
-			f.shimmer = false
-		}
-	}
+	return MarkSteel
 }
 
 // headBar is the one-row header the chat and the dashboard share: ◆ smithy, the version and the

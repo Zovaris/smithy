@@ -1,6 +1,9 @@
 <div align="center">
 
-# smithy
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.png">
+  <img alt="smithy: Coding agents from any provider, forged into reviewed, merged PRs." src="docs/brand/banner-light.png" width="100%">
+</picture>
 
 **Agent skills for planned, test-first, parallel software work.**
 

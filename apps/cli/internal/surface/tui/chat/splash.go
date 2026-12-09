@@ -54,40 +54,50 @@ func (m *chatView) startSplash() tea.Cmd {
 	return splashTick()
 }
 
-// flameScene is the lit flame s with its top left at pixel ax, ay (two pixels per text row) over the
-// dither field at phase ph: fade scales the field, rise the flame's light, sparks are sprite-local.
-type flameScene struct {
-	s              kit.Sprite
-	ax, ay         int
-	ph, fade, rise float64
-	sparks         []kit.Spark
-}
-
-// flameField draws the scene as w×h half-block rows: the flame in the accent with its tongue in the
-// strong text tone, dithered up out of the ramp while it rises, the field darkened around it, and
-// embers cooling into the ramp. The splash and the welcome both draw it.
-func flameField(t kit.Theme, sc flameScene, w, h int) []string {
-	return flameRows(t, sc, w, h, nil)
-}
-
-// flameRows is flameField with cell, when set, drawing over a cell given the pixel colors below it.
-func flameRows(t kit.Theme, sc flameScene, w, h int, cell func(x, row int, bot color.Color) (string, bool)) []string {
-	s := sc.s
-	sp := map[[2]int]float64{}
-	for _, p := range sc.sparks {
-		sp[[2]int{int(p.X), int(p.Y)}] = p.Age / p.Life
+// markScale is the anvil's size for a w×h screen: its 16-pixel grid doubled on a large one.
+func markScale(w, h int) int {
+	if w >= 100 && h >= 36 {
+		return 2
 	}
+	return 1
+}
+
+// anvilScene is the anvil s with its top left at pixel ax, ay (two pixels per text row) over the
+// dither field at phase ph: fade scales the field, rise the anvil's light and glow the billet's heat.
+type anvilScene struct {
+	s                    kit.Sprite
+	ax, ay               int
+	ph, fade, rise, glow float64
+}
+
+// anvilField draws the scene as w×h half-block rows: the anvil in steel dithered up out of the
+// ramp while it rises, its billet cold until it glows ember, the field darkened around it. The
+// splash and the welcome both draw it.
+func anvilField(t kit.Theme, sc anvilScene, w, h int) []string {
+	return anvilRows(t, sc, w, h, nil)
+}
+
+// anvilRows is anvilField with cell, when set, drawing over a cell given the pixel colors below it.
+func anvilRows(t kit.Theme, sc anvilScene, w, h int, cell func(x, row int, bot color.Color) (string, bool)) []string {
+	s := sc.s
+	cold := t.Ramp[len(t.Ramp)-1]
 	cx, cy := sc.ax+s.W()/2, sc.ay+s.H()/2
 	px := func(x, y int) color.Color {
 		lx, ly := x-sc.ax, y-sc.ay
-		if age, ok := sp[[2]int{lx, ly}]; ok && !s.On(lx, ly) {
-			return kit.Dpick([]color.Color{t.Accent, t.Ramp[len(t.Ramp)-1]}, age, x, y)
-		}
 		if s.On(lx, ly) && sc.rise > 0 {
+			if s.Hot(lx, ly) {
+				if sc.glow >= 1 {
+					return kit.MarkEmber(t)
+				}
+				if sc.glow > 0 {
+					return kit.Dpick([]color.Color{t.Muted, kit.MarkEmber(t)}, sc.glow, x, y)
+				}
+				return kit.Dpick([]color.Color{cold, t.Muted}, sc.rise, x, y)
+			}
 			if sc.rise >= 1 {
 				return s.Tone(t, lx, ly)
 			}
-			return kit.Dpick([]color.Color{t.Ramp[len(t.Ramp)-1], s.Tone(t, lx, ly)}, sc.rise, x, y)
+			return kit.Dpick([]color.Color{cold, s.Tone(t, lx, ly)}, sc.rise, x, y)
 		}
 		dx, dy := float64(x-cx)/float64(w), float64(y-cy)/float64(2*h)
 		near := kit.Clamp01(math.Hypot(dx, dy) * 4)
@@ -112,34 +122,27 @@ func flameRows(t kit.Theme, sc flameScene, w, h int, cell func(x, row int, bot c
 	return rows
 }
 
-// splashFrames is the entry animation: the welcome's steel field (fieldAt) fades in, the flame rises out of it,
-// one flare throws embers and the name settles below. Each frame is a full screen.
+// splashFrames is the entry animation: the welcome's steel field (fieldAt) fades in, the anvil
+// rises out of it, the name settles below and the billet glows ember last. Each frame is a full screen.
 func splashFrames(t kit.Theme, w, h int) []string {
-	s := kit.BigPlate
-	ax, ay := (w-s.W())/2, max(0, h-s.H()/2-len(kit.WordB)-2)/2*2-s.FaceY
-	if ay < 0 {
-		ay = 0
-	}
-	nameY := (ay+s.H())/2 + 1
+	s := kit.Anvil(markScale(w, h))
+	block := s.H()/2 + 1 + len(kit.WordB)
+	ax, ay := (w-s.W())/2, max(0, (h-block)/2)*2
+	nameY := ay/2 + s.H()/2 + 1
 	nameW := len([]rune(kit.WordB[0]))
 	nx := (w - nameW) / 2
-	f := kit.NewFX(7)
 	out := make([]string, splashLen)
 	for k := range out {
-		if k == 5 {
-			f.Strike(s, 14, nameW)
-		}
-		sc := flameScene{s: s, ax: ax, ay: ay, ph: float64(k) / 12, sparks: f.Sparks,
-			fade: min(1, float64(k+1)/5), rise: min(1, math.Max(0, float64(k-1)/4))}
+		sc := anvilScene{s: s, ax: ax, ay: ay, ph: float64(k) / 12,
+			fade: min(1, float64(k+1)/5), rise: kit.Clamp01(float64(k-1) / 4), glow: kit.Clamp01(float64(k-6) / 4)}
 		name := func(x, row int, bot color.Color) (string, bool) {
-			if k < 7 || row < nameY || row >= nameY+len(kit.WordB) || x < nx || x >= nx+nameW {
+			if k < 6 || row < nameY || row >= nameY+len(kit.WordB) || x < nx || x >= nx+nameW {
 				return "", false
 			}
 			r := []rune(kit.WordB[row-nameY])[x-nx]
 			return lipgloss.NewStyle().Foreground(t.Strong).Background(bot).Bold(true).Render(string(r)), true
 		}
-		out[k] = strings.Join(flameRows(t, sc, w, h, name), "\n")
-		f.Step()
+		out[k] = strings.Join(anvilRows(t, sc, w, h, name), "\n")
 	}
 	return out
 }

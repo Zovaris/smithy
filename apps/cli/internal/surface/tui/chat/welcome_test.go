@@ -139,33 +139,64 @@ func rgb(c interface{ RGBA() (r, g, b, a uint32) }) string {
 	return fmt.Sprintf("%d;%d;%d", r>>8, g>>8, b>>8)
 }
 
-func TestWelcomeShowsTheLitFlameInEveryTheme(t *testing.T) {
+func TestWelcomeShowsTheLitAnvilInEveryTheme(t *testing.T) {
 	t.Parallel()
 	for _, name := range kit.Themes {
 		m := litWelcome(name)
-		lit := false
+		steel, billet := false, false
 		for _, r := range m.welcomeView(m.width, m.height) {
-			if strings.Trim(ansi.Strip(r), "▀ ") == "" && strings.Contains(r, rgb(m.th.Strong)) {
-				lit = true
+			if strings.Trim(ansi.Strip(r), "▀ ") == "" {
+				steel = steel || strings.Contains(r, rgb(kit.MarkSteel))
+				billet = billet || strings.Contains(r, rgb(kit.MarkEmber(m.th)))
 			}
 		}
-		if !lit {
-			t.Fatalf("%s: no lit flame on the welcome's field", name)
+		if !steel || !billet {
+			t.Fatalf("%s: no lit anvil on the welcome's field (steel %v, billet %v)", name, steel, billet)
 		}
 	}
 }
 
-func TestSplashAndWelcomeShareTheFlame(t *testing.T) {
+func TestSplashAndWelcomeShareTheAnvil(t *testing.T) {
 	t.Parallel()
 	th := kit.NamedTheme("frost", true, colorprofile.TrueColor, true)
-	a := flameField(th, flameScene{s: kit.BigPlate, rise: 1, fade: 1}, 60, 20)
-	b := flameField(th, flameScene{s: kit.BigPlate, rise: 0, fade: 1}, 60, 20)
-	if strings.Join(a, "\n") == strings.Join(b, "\n") || !strings.Contains(strings.Join(a, ""), rgb(th.Strong)) {
-		t.Fatal("the shared renderer does not draw a lit flame")
+	a := anvilField(th, anvilScene{s: kit.Anvil(1), rise: 1, glow: 1, fade: 1}, 60, 20)
+	b := anvilField(th, anvilScene{s: kit.Anvil(1), rise: 0, fade: 1}, 60, 20)
+	if strings.Join(a, "\n") == strings.Join(b, "\n") || !strings.Contains(strings.Join(a, ""), rgb(kit.MarkEmber(th))) {
+		t.Fatal("the shared renderer does not draw a lit anvil")
 	}
 }
 
-func TestWelcomeFlameHoldsStillUnderReducedMotion(t *testing.T) {
+func TestAnvilStaysSteelOnALightTerminal(t *testing.T) {
+	t.Parallel()
+	th := kit.NamedTheme("steel", false, colorprofile.TrueColor, true)
+	a := strings.Join(anvilField(th, anvilScene{s: kit.Anvil(1), rise: 1, glow: 1, fade: 1}, 60, 20), "")
+	if !strings.Contains(a, rgb(kit.MarkSteel)) || !strings.Contains(a, rgb(kit.MarkEmber(th))) {
+		t.Fatal("on a light terminal the anvil lost its steel or billet over the dark field")
+	}
+}
+
+func TestBilletGlowsAfterTheAnvilRises(t *testing.T) {
+	t.Parallel()
+	th := kit.NamedTheme("steel", true, colorprofile.TrueColor, true)
+	risen := strings.Join(anvilField(th, anvilScene{s: kit.Anvil(1), rise: 1, fade: 1}, 60, 20), "")
+	hot := strings.Join(anvilField(th, anvilScene{s: kit.Anvil(1), rise: 1, glow: 1, fade: 1}, 60, 20), "")
+	if strings.Contains(risen, rgb(kit.MarkEmber(th))) || !strings.Contains(hot, rgb(kit.MarkEmber(th))) {
+		t.Fatal("the billet should stay cold until it glows ember")
+	}
+}
+
+func TestAnvilDoublesOnALargeScreen(t *testing.T) {
+	t.Parallel()
+	one, two := kit.Anvil(1), kit.Anvil(markScale(160, 45))
+	if one.W() != 16 || one.H() != 16 || two.W() != 32 || two.H() != 32 || markScale(80, 24) != 1 {
+		t.Fatalf("anvil sizes %dx%d and %dx%d", one.W(), one.H(), two.W(), two.H())
+	}
+	if !one.Hot(7, 2) || one.Hot(7, 4) || !one.On(0, 4) || one.On(0, 0) {
+		t.Fatal("the 16-grid anvil lost its billet or horn")
+	}
+}
+
+func TestWelcomeAnvilHoldsStillUnderReducedMotion(t *testing.T) {
 	t.Parallel()
 	m := litWelcome("steel")
 	m.still = true
