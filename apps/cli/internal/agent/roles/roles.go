@@ -203,7 +203,7 @@ func LookupProvider(name string, get Source) (Provider, bool) {
 // ANTHROPIC_AUTH_TOKEN, the user's own login and API key blanked so they never reach it).
 func (p Provider) Env(key string) ([]string, error) {
 	if p.Harness != "claude" {
-		return nil, fmt.Errorf("provider %s: harness %s can't take a custom endpoint; only claude can (docs/model-roles.md)", p.Name, p.Harness)
+		return nil, fmt.Errorf("provider %s: harness %s can't take a custom endpoint; only claude can (docs/roster.md)", p.Name, p.Harness)
 	}
 	if strings.TrimSpace(key) == "" {
 		return nil, fmt.Errorf("provider %s has no key: smithy auth set %s", p.Name, KeyService(p.Name))

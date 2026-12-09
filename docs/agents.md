@@ -60,6 +60,11 @@ install.sh printed.
 Read the installed `use-smithy` skill and run its setup with the user ("run use-smithy setup").
 It asks which models to use and saves them. Let the user answer each question.
 
+`smithy onboard` does the model part at a terminal: it detects the harnesses and models on the
+machine, asks which to use, proposes a roster and saves it on the user's yes. Only a person starts
+it. To delegate to child agents or read settings, run `smithy guide delegate` or
+`smithy guide settings`: they print the guides that match the installed binary.
+
 ## Keys
 
 Store API keys only with:
@@ -90,6 +95,8 @@ installed with `npx skills` are removed with `npx skills remove`.
 - Store keys anywhere but `smithy auth set`.
 - Edit files in `~/.smithy` or `~/.local/share/smithy` by hand.
 - Answer setup questions for the user.
+- Change the roster, its limits (`max_depth`, `max_running`), `session.max` or `auto.max_per_day`:
+  they are the user's, and `config_set` refuses them.
 
 ## Troubleshooting
 

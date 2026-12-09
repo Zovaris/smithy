@@ -128,7 +128,7 @@ func normalizeProvider(key, value string) (string, string, error) {
 	}
 	if m[2] == "harness" {
 		if v != "claude" {
-			return "", "", fmt.Errorf("%s: only claude takes a custom provider (docs/model-roles.md)", key)
+			return "", "", fmt.Errorf("%s: only claude takes a custom provider (docs/roster.md)", key)
 		}
 		return v, "", nil
 	}
