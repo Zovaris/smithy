@@ -71,7 +71,7 @@ block got used, so it stayed in the block. The block is now built in three parts
 
    `bm25` is the memory's FTS5 relevance to the session hint and `best` the top one among the
    candidates (0 when there is no hint). `u` is `use_count` halved for every `HalfLife` since
-   the last use. `age` is the time since the last update. Constants in `internal/memory/block.go`:
+   the last use. `age` is the time since the last update. Constants in `apps/cli/internal/agent/memory/block.go`:
    `WPinned` 4, `WRelevance` 3, `WUse` 1, `WRecency` 0.5, `UseKnee` 5, `HalfLife` 30 days.
    The session hint is the first user message (from the prompt file for CLI agents, the first
    turn for API sessions), the repo name, the branch and the changed files. When a harness has no

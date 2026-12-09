@@ -123,7 +123,7 @@ terminal: `--purge --confirm-purge`). Skills installed with `npx skills` are rem
 
 ## Building from source
 
-`go build ./cmd/smithy` builds smithy; the release adds `-tags grpcnotrace` (ADR 0020).
+`go build ./apps/cli/cmd/smithy` builds smithy; the release adds `-tags grpcnotrace` (ADR 0020).
 
 ## GitHub access
 

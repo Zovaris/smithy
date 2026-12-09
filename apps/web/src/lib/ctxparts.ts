@@ -1,5 +1,5 @@
 // The /context split, loaded with the view: the report's categories balanced to the measured
-// prompt (internal/usage.Balance), then the autocompact buffer and free space.
+// prompt (apps/cli/internal/agent/usage.Balance), then the autocompact buffer and free space.
 import { type Item, type Report } from "./context";
 
 export function balance(parts: Item[], used: number): Item[] {

@@ -13,9 +13,9 @@ checkout, so contributors ran a binary no user has.
 
 ## Decision Outcome
 
-There is one build: `go build ./cmd/smithy`. The `harness` tag, the `!harness` stubs and the
+There is one build: `go build ./apps/cli/cmd/smithy`. The `harness` tag, the `!harness` stubs and the
 "needs the harness build" messages are gone. The dependency rules of ADRs 0009, 0012 and 0013
-stay, now for the module as a whole: the standard library, plus Charm in `internal/tui`, SQLite in
+stay, now for the module as a whole: the standard library, plus Charm in `apps/cli/internal/surface/tui`, SQLite in
 the store, the provider SDKs in the API backend and QuickJS on wazero in code mode. Release builds
 add only `grpcnotrace`.
 

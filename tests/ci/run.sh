@@ -21,8 +21,8 @@ expect $'go=false\nweb=false\nskills=true\nlauncher=false' skills/hush/SKILL.md 
 expect $'go=false\nweb=false\nskills=true\nlauncher=false' tests/tend/run.sh
 expect $'go=false\nweb=true\nskills=false\nlauncher=false' 'apps/web/src/a b.ts'
 expect $'go=false\nweb=true\nskills=true\nlauncher=false' 'apps/web/a b.ts' skills/smelt/SKILL.md
-expect $'go=true\nweb=true\nskills=false\nlauncher=false' internal/web/web.go
-expect $'go=true\nweb=false\nskills=false\nlauncher=false' cmd/smithy/main.go
+expect $'go=true\nweb=true\nskills=false\nlauncher=false' apps/cli/internal/surface/web/web.go
+expect $'go=true\nweb=false\nskills=false\nlauncher=false' apps/cli/cmd/smithy/main.go
 expect $'go=true\nweb=false\nskills=false\nlauncher=true' tools/launcher/smithy.cmd
 expect $'go=true\nweb=false\nskills=true\nlauncher=true' skills/tend/scripts/smithy
 expect "$all" .github/workflows/check.yml

@@ -17,7 +17,7 @@ export const setAutoRemove = (on: boolean) => send("PUT", "/v1/settings/git.work
 // an older smithy than this app.
 export const missing = (e: unknown): boolean => (e as Error | null)?.message === "HTTP 404";
 
-// bytes renders a size the way internal/text.Bytes does: "512B", "1.5KB", "2.0MB", "3.1GB".
+// bytes renders a size the way apps/cli/internal/x/text.Bytes does: "512B", "1.5KB", "2.0MB", "3.1GB".
 export function bytes(b: number): string {
   if (b >= 1 << 30) return (b / (1 << 30)).toFixed(1) + "GB";
   if (b >= 1 << 20) return (b / (1 << 20)).toFixed(1) + "MB";

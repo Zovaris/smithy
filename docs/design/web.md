@@ -49,7 +49,7 @@ components:
 
 ## Overview
 
-The web app (`apps/web/`, Preact; built into `internal/web/dist/app`) shows the same sessions, asks, links
+The web app (`apps/web/`, Preact; built into `apps/cli/internal/surface/web/dist/app`) shows the same sessions, asks, links
 and settings as the TUI and follows the same rules as [tui.md](tui.md): flat, square, hierarchy from
 tiers, the theme accent for focus/you/active, signals only for state, one status vocabulary.
 Components come from Sephiro (`@zovaris/sephiro`); fixes go to Sephiro by PR, not into `apps/web/`.
@@ -63,7 +63,7 @@ Root attributes, one switch each:
 - `data-mode="light|dark"`, else `prefers-color-scheme`.
 
 `temper.css` maps `--t-*` (smithy roles) onto `--sph-*` (Sephiro tokens). Components read only
-`--sph-*`. Each non-steel palette is its own `theme/accents/<name>.css`, loaded when picked. Theme blocks copy hex from `internal/tui/kit/theme.go`; change both in one PR.
+`--sph-*`. Each non-steel palette is its own `theme/accents/<name>.css`, loaded when picked. Theme blocks copy hex from `apps/cli/internal/surface/tui/kit/theme.go`; change both in one PR.
 
 | tui.md token | `--t-*` | `--sph-*` |
 |---|---|---|

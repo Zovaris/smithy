@@ -3,8 +3,14 @@
 Where things live:
 
 ```
-cmd/ internal/   the Go binary (one module at the root)
-apps/            what ships to users: web/ (the UI), desktop/ (Tauri), later mobile/
+apps/            what ships to users, each app self-contained:
+  cli/           the smithy binary (CLI, daemon, TUI): cmd/ and internal/, grouped by domain:
+                   surface/ (daemon, tui, web, mcp, api, live…)  agent/ (running agents)
+                   work/ (warden, tasks, auto…)  net/ (remote, tunnel)  vcs/ (git, gh)
+                   data/ (store, config)  install/ (layout, updates)  x/ (small helpers)
+  web/           the web UI, embedded in the binary and bundled by desktop
+  desktop/       the Tauri app; later mobile/
+go.mod           one Go module, at the root
 packages/        TypeScript shared by several apps (create it when a second app needs the code)
 skills/          the skills; install.sh and uninstall.sh stay at the root (their URLs are public)
 tools/           repo tooling: changes, gen-ts, sync-shared, scripts/, launcher/, demo/
@@ -12,17 +18,17 @@ tests/           offline tests across components; an app's own tests live in tha
 docs/            docs, ADRs, design notes, changelogs/ (older releases)
 ```
 
-- The binary's source is in `cmd/smithy` and `internal/` (Go, standard library only, except
-  `internal/tui`, which uses Charm's Bubble Tea, Lip Gloss and Bubbles v2 under `charm.land/...` plus harmonica,
+- The binary's source is in `apps/cli/cmd/smithy` and `apps/cli/internal/` (Go, standard library only, except
+  `apps/cli/internal/surface/tui`, which uses Charm's Bubble Tea, Lip Gloss and Bubbles v2 under `charm.land/...` plus harmonica,
   always at their latest release; keep `go.sum` committed). Glamour is linked only by the
-  `cmd/smithy-md` helper (ADR 0009), never by `cmd/smithy`. smithy may also use
+  `apps/cli/cmd/smithy-md` helper (ADR 0009), never by `apps/cli/cmd/smithy`. smithy may also use
   `modernc.org/sqlite`, the provider SDKs for the API backend (ADR 0012) and `fastschema/qjs` with
-  `wazero` for code mode (ADR 0013). There is one build, `go build ./cmd/smithy` (ADR 0020). Inside a
+  `wazero` for code mode (ADR 0013). There is one build, `go build ./apps/cli/cmd/smithy` (ADR 0020). Inside a
   checkout the launcher builds it from source when a `.go` file changed, so symlinked skills
   always run your working copy.
 - `apps/web/` is the one Node toolchain (ADR 0010): the web UI (Preact, Vite). Run
   `npm ci && npm run build` in `apps/web/` to embed it in the binary; the output
-  (`internal/web/dist/app`) is not committed (ADR 0011), and without it the binary serves a
+  (`apps/cli/internal/surface/web/dist/app`) is not committed (ADR 0011), and without it the binary serves a
   placeholder page. The CI `web` job runs tests, typecheck, `bun check` (type check), Oxlint
   (`npm run lint`, warnings fail) and the size budget; run `bun check` and `npm run lint` in `apps/web/`
   to check locally.
@@ -69,7 +75,7 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
 - `main` is protected: changes land through a pull request with green `check` and
   `windows-launcher`; no direct pushes, force-pushes or deletion. A release is a PR that bumps
   `tools/launcher/VERSION` and the CHANGELOG, then a `v*` tag on the merged commit. It also moves the
-  cloudflared pin in `internal/tunnel/cloudflared.go` to the latest release: each asset's sha256
+  cloudflared pin in `apps/cli/internal/net/tunnel/cloudflared.go` to the latest release: each asset's sha256
   from `gh api repos/cloudflare/cloudflared/releases/latest`, checked by downloading it, and for
   a `.tgz` the sha256 of the `cloudflared` inside.
 - Pull requests follow `.github/pull_request_template.md`.

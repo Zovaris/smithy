@@ -1,6 +1,6 @@
 # 0016 · Go package layout and deferred refactors
 
-- Status: accepted; done in v0.26 for `internal/api`, the `internal/tui` and `internal/agents` splits
+- Status: accepted; done in v0.26 for `apps/cli/internal/surface/api`, the `apps/cli/internal/surface/tui` and `apps/cli/internal/agent/agents` splits
   and the `smithy tui` removal (the `httpx` client and the large-type splits stay open)
 - Date: 2026-11-26
 
@@ -16,12 +16,12 @@ functions that are risky to split right before a release.
 
 v0.25 lands the mechanical part, with no behaviour change:
 
-- `internal/testkit` holds the test-only git helpers (`Git`, `CommitFile`, `Repo`).
-- `internal/text` holds `Plural`, `Ago` and `Bytes` next to the text cleaners.
-- `internal/layout` owns every home lookup: `UserHome`, `Home` (`$SMITHY_HOME`, else ~/.smithy,
+- `apps/cli/internal/x/testkit` holds the test-only git helpers (`Git`, `CommitFile`, `Repo`).
+- `apps/cli/internal/x/text` holds `Plural`, `Ago` and `Bytes` next to the text cleaners.
+- `apps/cli/internal/install/layout` owns every home lookup: `UserHome`, `Home` (`$SMITHY_HOME`, else ~/.smithy,
   never the real one under `go test`), `WardenHome`, `PlansHome` and `Tilde`. It imports nothing
   from smithy. `ghx.Home`, `cards.Home` and `tasks.PlansHome` are gone.
-- `internal/agents/catalog` is the one agent CLI table (name, binary, install hint, takes effort,
+- `apps/cli/internal/agent/agents/catalog` is the one agent CLI table (name, binary, install hint, takes effort,
   takes skills, consult fallback, tier harness, ACP command, model list command, pool login and
   config env). It imports nothing from smithy, so `pool` can read it; `agents.KnownCLIs` re-exports
   it (`skills.Known` names the repo's skills). `CLIs`, `EffortFlags`, `ACPCLIs`,
@@ -32,14 +32,14 @@ v0.25 lands the mechanical part, with no behaviour change:
 
 Target layout for later releases, each in its own PR:
 
-- `internal/api`: the daemon's wire types and client, so the TUI and other clients stop importing
+- `apps/cli/internal/surface/api`: the daemon's wire types and client, so the TUI and other clients stop importing
   the whole daemon. Done in v0.26: the request and response types and `Client` moved there and the
   daemon aliases them; the TUI still imports the daemon for event kinds, the shell and token files.
-- `internal/tui` split into `kit` (widgets, theme), `stats` (dashboard panels) and `chat`. Done in
+- `apps/cli/internal/surface/tui` split into `kit` (widgets, theme), `stats` (dashboard panels) and `chat`. Done in
   v0.26: `kit` holds the themes, dither ramp, charts, header and text helpers; the modal stays in
   `chat`, since every modal is drawn by and acts on the chat view.
-- `internal/agents` split into `sandbox` (native and API sandboxes, guard) and `skills` (find,
-  install, inventory). Done in v0.26: `internal/agents/sandbox` and `internal/agents/skills`
+- `apps/cli/internal/agent/agents` split into `sandbox` (native and API sandboxes, guard) and `skills` (find,
+  install, inventory). Done in v0.26: `apps/cli/internal/agent/agents/sandbox` and `apps/cli/internal/agent/agents/skills`
   import nothing from `agents`; the guard and native settings that read a run's `Options` stay
   in `agents`.
 - One shared `httpx` client (timeouts, user agent, size limits) for the HTTP callers.
@@ -60,5 +60,5 @@ Target layout for later releases, each in its own PR:
 - Good: one place to add an agent CLI, change a home path or the effort cap; tests stop copying
   git setup.
 - Bad: the deferred splits keep the large types for one more release; harness detection
-  (`internal/harness`), per-CLI argv building and MCP config paths stay as code, not table rows,
+  (`apps/cli/internal/agent/harness`), per-CLI argv building and MCP config paths stay as code, not table rows,
   since they are behaviour rather than data.

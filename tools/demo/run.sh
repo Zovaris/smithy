@@ -10,7 +10,7 @@ out="$(mkdir -p "${1:-$root/demo/out}" && cd "${1:-$root/demo/out}" && pwd)"
 work="$(mktemp -d)"
 trap '"$work/bin/smithy" stop >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/home" "$work/repo"
-go build -o "$work/bin/smithy" "$root/cmd/smithy"
+go build -o "$work/bin/smithy" "$root/apps/cli/cmd/smithy"
 # A stand-in claude on PATH so first-run detection finds one agent ready; --demo never runs it.
 printf '#!/bin/sh\necho "claude 2.0.0 (demo stand-in)"\n' >"$work/bin/claude"
 chmod +x "$work/bin/claude"

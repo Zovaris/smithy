@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => ({
     },
   },
   build: {
-    outDir: mode === "app" ? "dist-app" : "../../internal/web/dist/app",
+    outDir: mode === "app" ? "dist-app" : "../cli/internal/surface/web/dist/app",
     emptyOutDir: true,
     target: "es2022",
     cssCodeSplit: true,

@@ -41,7 +41,7 @@ describe("pr rows", () => {
 
 describe("jump", () => {
   it("finds path:line mentions", () => {
-    expect(mention("see `internal/x.go:12` now")).toEqual({ path: "internal/x.go", line: 12 });
+    expect(mention("see `apps/cli/internal/x.go:12` now")).toEqual({ path: "apps/cli/internal/x.go", line: 12 });
     expect(mention("v1.2:3 or http://h:80")).toBeNull();
   });
   it("finds the session working on a PR", () => {

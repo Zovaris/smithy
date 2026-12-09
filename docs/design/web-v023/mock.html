@@ -255,16 +255,16 @@ code{font-family:var(--sph-font-mono);font-size:12.5px;background:var(--t-raised
           <div class="av">CC</div>
           <div class="body">
             <div class="who">Claude Code <span class="mono">sonnet · $0.42</span></div>
-            <p>The sender lives in <code>internal/notify/webhook.go</code>. It posts once and gives up on any error. I'll wrap the post in a retry loop with jittered backoff and add a test that fails twice before it succeeds.</p>
+            <p>The sender lives in <code>apps/cli/internal/surface/notify/webhook.go</code>. It posts once and gives up on any error. I'll wrap the post in a retry loop with jittered backoff and add a test that fails twice before it succeeds.</p>
             <div class="tools">
-              <details class="tool"><summary><svg class="i"><use href="#file"/></svg><span class="k">Read</span><span class="a">internal/notify/webhook.go</span><span class="r">0.2s</span></summary></details>
-              <details class="tool" open><summary><svg class="i"><use href="#pen"/></svg><span class="k">Edit</span><span class="a">internal/notify/webhook.go</span><span class="plus">+31</span><span class="minus">−9</span></summary>
+              <details class="tool"><summary><svg class="i"><use href="#file"/></svg><span class="k">Read</span><span class="a">apps/cli/internal/surface/notify/webhook.go</span><span class="r">0.2s</span></summary></details>
+              <details class="tool" open><summary><svg class="i"><use href="#pen"/></svg><span class="k">Edit</span><span class="a">apps/cli/internal/surface/notify/webhook.go</span><span class="plus">+31</span><span class="minus">−9</span></summary>
 <pre>for attempt := 1; attempt &lt;= 3; attempt++ {
     if err = post(ctx, url, body); err == nil { return nil }
     log.Printf("webhook: try %d failed: %v", attempt, err)
     sleep(ctx, backoff(attempt))
 }</pre></details>
-              <details class="tool"><summary><svg class="i run-line"><use href="#term"/></svg><span class="k">Bash</span><span class="a">go test ./internal/notify/...</span><span class="st run">running</span></summary></details>
+              <details class="tool"><summary><svg class="i run-line"><use href="#term"/></svg><span class="k">Bash</span><span class="a">go test ./apps/cli/internal/surface/notify/...</span><span class="st run">running</span></summary></details>
             </div>
           </div>
         </div>

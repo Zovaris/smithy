@@ -1,5 +1,5 @@
 // A join string, as `smithy remote on` and the Devices page print it:
-// smithy://pair/<code>/<id>/<name>/<url>,<url>. Mirrors internal/remote.ParseInvite.
+// smithy://pair/<code>/<id>/<name>/<url>,<url>. Mirrors apps/cli/internal/net/remote.ParseInvite.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Invite {

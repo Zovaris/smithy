@@ -2,7 +2,7 @@
 version: alpha
 name: smithy-tui
 description: Slab. Terminal workspace for coding agents built from flat bands of colour, square corners, one accent per theme.
-# Source of truth: internal/tui/kit/theme.go. Values: steel (default) light / dark, ansi256, ansi16.
+# Source of truth: apps/cli/internal/surface/tui/kit/theme.go. Values: steel (default) light / dark, ansi256, ansi16.
 colors:
   surface: {light: "#F4F6F9", dark: "#0E1116", ansi256: 233, ansi16: 0}
   raised:  {light: "#EBEFF4", dark: "#131820", ansi256: 234, ansi16: 0}
@@ -267,6 +267,6 @@ tabs, options and rows.
 
 ## Verification
 
-teatest goldens in `internal/tui/chat/testdata/*.golden` (and other `internal/tui/**/testdata`), screenshots in
+teatest goldens in `apps/cli/internal/surface/tui/chat/testdata/*.golden` (and other `apps/cli/internal/surface/tui/**/testdata`), screenshots in
 `docs/demo/`. Run the TUI for real in steel, one other theme, light and dark, 16 colours and
 `NO_COLOR`, at 80x24 and 120x40, before calling a change done.

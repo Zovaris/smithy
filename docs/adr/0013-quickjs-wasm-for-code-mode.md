@@ -14,7 +14,7 @@ cgo (ADR 0009).
 ## Decision Outcome
 
 The harness build may also depend on `github.com/fastschema/qjs` (QuickJS-ng compiled to
-WebAssembly, run by `github.com/tetratelabs/wazero`, pure Go). Only `internal/codemode` imports it,
+WebAssembly, run by `github.com/tetratelabs/wazero`, pure Go). Only `apps/cli/internal/agent/codemode` imports it,
 behind `//go:build harness`; a test fails if the skills build links it.
 
 - `codemode.Wrap(tools, limits)` adds one tool, `run_code`, whose description lists a typed

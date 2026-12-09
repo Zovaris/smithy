@@ -23,7 +23,7 @@ case $k in ''|*[!0-9]*|0) echo "eval: -k needs a positive number" >&2; exit 2;; 
 tasks=("$@"); [ ${#tasks[@]} -gt 0 ] || for d in tests/eval/*/; do tasks+=("$(basename "$d")"); done
 logs="$(mktemp -d)"; echo "transcripts: $logs"
 own="$(mktemp -d)"; trap 'rm -rf "$own"' EXIT; AGENT="${SMITHY_BIN:-$own/smithy}"
-[ -n "${SMITHY_BIN:-}" ] || go build -trimpath -o "$AGENT" ./cmd/smithy || { echo "eval: cannot build smithy" >&2; exit 1; }
+[ -n "${SMITHY_BIN:-}" ] || go build -trimpath -o "$AGENT" ./apps/cli/cmd/smithy || { echo "eval: cannot build smithy" >&2; exit 1; }
 export GOCACHE="${EVAL_GOCACHE:-$own/gocache}"
 intro() { case $1 in
   none) echo "Do not load or use any skills; solve this directly." ;;
