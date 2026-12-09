@@ -221,8 +221,9 @@ elsewhere), a teardrop body with a side lick on the left and one inner tongue cu
 gradients and no circles. It is drawn twice: on a 24 grid for the app (`Flame` in
 `components/icons.tsx`) and on its own 16 grid for the favicon, which fills the box edge to edge with
 no tile behind it (ember `#c2410c`, `#f2762e` under a dark browser theme). The PNG app icons are the
-24-grid flame at 60% of a `#141415` tile, inside the maskable safe zone. The TUI draws the same
-flame in pixels (`kit.BigPlate`) in the accent colour.
+24-grid flame at 60% of a `#141415` tile, inside the maskable safe zone. The TUI draws the favicon's
+5×5 halftone dot grid in half-block pixels (`kit.MarkAt`), the bottom-left 2×2 in the theme accent
+and the rest in steel gray `#b4b4bb` (the TUI field is dark in both schemes).
 
 ## Agent marks
 
