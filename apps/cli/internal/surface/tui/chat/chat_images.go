@@ -31,17 +31,26 @@ const (
 )
 
 // detectGfx reads the environment once: only terminals known to draw images get escape
-// sequences, never a multiplexer in between (it would pass them on as garbage). SMITHY_IMAGES=blocks
-// forces half blocks.
+// sequences, never a multiplexer in between (it would pass them on as garbage). kitty's protocol
+// wins where both work (WezTerm): its images can be deleted, iTerm2's cannot. SMITHY_IMAGES=blocks,
+// kitty or iterm forces one.
 func detectGfx(env func(string) string) gfx {
-	if env("SMITHY_IMAGES") == "blocks" || env("TMUX") != "" || env("STY") != "" {
+	switch env("SMITHY_IMAGES") {
+	case "blocks":
+		return gfxBlocks
+	case "kitty":
+		return gfxKitty
+	case "iterm":
+		return gfxITerm
+	}
+	if env("TMUX") != "" || env("STY") != "" {
 		return gfxBlocks
 	}
 	term, prog := env("TERM"), env("TERM_PROGRAM")
 	switch {
-	case term == "xterm-kitty" || env("KITTY_WINDOW_ID") != "" || strings.EqualFold(prog, "ghostty") || term == "xterm-ghostty":
+	case term == "xterm-kitty" || env("KITTY_WINDOW_ID") != "" || strings.EqualFold(prog, "ghostty") || term == "xterm-ghostty" || prog == "WezTerm":
 		return gfxKitty
-	case prog == "WezTerm" || prog == "iTerm.app" || env("LC_TERMINAL") == "iTerm2":
+	case prog == "iTerm.app" || env("LC_TERMINAL") == "iTerm2":
 		return gfxITerm
 	}
 	return gfxBlocks
@@ -296,18 +305,22 @@ func (m chatView) preview() (string, int) {
 	return imgs[0], y
 }
 
-// popBox is the preview popover's place and size for p hanging from row y: above the row when it
-// fits, else below.
+// popBox is the preview popover's place and size for p hanging from row y: above the row when the
+// picture fits there, else on the side with more room, shrunk (aspect kept) so the whole picture
+// and its title and border rows stay on screen.
 func (m chatView) popBox(p string, y int) (x, top, cols, rows int) {
 	cols = min(48, m.width/2)
-	rows = max(min(cols/2, m.height-6), 3)
+	want := max(cols/2, 1)
+	above, below := y-headRows-2, m.height-y-3
+	up := above >= want || above >= below
+	rows = max(min(want, max(above, below)), 1)
 	if z := m.imgs.size(p); z.ok {
 		cols, rows = fitCells(z.w, z.h, cols, rows)
 	}
 	x = min(m.pad()+4, max(m.width-cols-4, 0))
-	top = y - rows - 2
-	if top < headRows {
-		top = y + 1
+	top = y + 1
+	if up {
+		top = y - rows - 2
 	}
 	return x, top, cols, rows
 }
@@ -345,50 +358,76 @@ func (m chatView) withPreview(out []string, w int) []string {
 	return out
 }
 
-// gfxCmd draws or clears the popover's picture with the terminal's graphics protocol when the
-// preview changed; half blocks need nothing.
+// gfxKey names the picture a graphics protocol has on screen: the image and its box, so a scroll,
+// resize or moved selection draws it again; "" when none shows.
+func (m chatView) gfxKey() string {
+	if m.imgGfx == gfxBlocks {
+		return ""
+	}
+	p, y := m.preview()
+	if p == "" {
+		return ""
+	}
+	x, top, cols, rows := m.popBox(p, y)
+	return fmt.Sprintf("%s@%d,%d,%dx%d/%dx%d", p, x, top, cols, rows, m.width, m.height)
+}
+
+// gfxCmd brings the terminal from the picture before (a gfxKey) to the one the view shows now.
+// kitty deletes its image by id before drawing the next; iTerm2 images cannot be deleted, so the
+// whole screen is cleared and repainted first. Nothing stale stays on screen.
 func (m chatView) gfxCmd(before string) tea.Cmd {
 	if m.imgGfx == gfxBlocks {
 		return nil
 	}
-	p, y := m.preview()
-	if p == before {
+	now := m.gfxKey()
+	if now == before {
 		return nil
 	}
 	var b strings.Builder
-	if before != "" {
-		if m.imgGfx == gfxKitty {
-			b.WriteString(kittyDelete(kittyImageID))
-		}
+	if before != "" && m.imgGfx == gfxKitty {
+		b.WriteString(kittyDelete(kittyImageID))
 	}
-	if p != "" {
-		var data []byte
-		f, err := openImage(p)
-		if err == nil {
-			data, err = io.ReadAll(f)
-			f.Close()
-		}
-		if err == nil && m.imgs.size(p).ok {
-			x, top, cols, rows := m.popBox(p, y)
-			fmt.Fprintf(&b, "\x1b7\x1b[%d;%dH", top+2, x+2)
-			if m.imgGfx == gfxKitty {
-				if !bytes.HasPrefix(data, []byte("\x89PNG")) {
-					return nil
-				}
-				b.WriteString(kittySeq(data, kittyImageID, cols, rows))
-			} else {
-				b.WriteString(itermSeq(data, cols, rows))
-			}
-			b.WriteString("\x1b8")
-		}
+	if now != "" {
+		b.WriteString(m.gfxDraw())
 	}
-	if b.Len() == 0 {
+	var cmds []tea.Cmd
+	if before != "" && m.imgGfx == gfxITerm {
+		cmds = append(cmds, tea.ClearScreen)
+	}
+	if b.Len() > 0 {
+		cmds = append(cmds, tea.Raw(b.String()))
+	}
+	switch len(cmds) {
+	case 0:
 		return nil
+	case 1:
+		return cmds[0]
 	}
-	if p == "" && m.imgGfx == gfxITerm {
-		return tea.ClearScreen
+	return tea.Sequence(cmds...)
+}
+
+// gfxDraw is the escape sequence that draws the preview into its popover box, scaled to fit, or ""
+// when the file cannot be drawn.
+func (m chatView) gfxDraw() string {
+	p, y := m.preview()
+	f, err := openImage(p)
+	if err != nil {
+		return ""
 	}
-	return tea.Raw(b.String())
+	data, err := io.ReadAll(f)
+	f.Close()
+	if err != nil || !m.imgs.size(p).ok {
+		return ""
+	}
+	if m.imgGfx == gfxKitty && !bytes.HasPrefix(data, []byte("\x89PNG")) {
+		return ""
+	}
+	x, top, cols, rows := m.popBox(p, y)
+	seq := itermSeq(data, cols, rows)
+	if m.imgGfx == gfxKitty {
+		seq = kittySeq(data, kittyImageID, cols, rows)
+	}
+	return fmt.Sprintf("\x1b7\x1b[%d;%dH%s\x1b8", top+2, x+2, seq)
 }
 
 // chipRows adds message i's image chips (and with ui.images inline, the pictures) before its
@@ -444,7 +483,7 @@ func (m chatView) imagesOnScreen() bool {
 
 // hover is a mouse move: over an image chip it opens that image's preview, off it closes it.
 func (m chatView) hover(msg tea.MouseMotionMsg) (tea.Model, tea.Cmd) {
-	before, _ := m.preview()
+	before := m.gfxKey()
 	p := ""
 	if m.overlay == overlayNone {
 		vis, idx := m.visible()

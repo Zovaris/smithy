@@ -518,6 +518,18 @@ func (c *Client) SendSession(ctx context.Context, id, text string) error {
 	return c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/messages", map[string]string{"text": text}, nil)
 }
 
+// SaveImage is POST /v1/sessions/{id}/images, or POST /v1/images before a session exists: the
+// daemon keeps a pasted image and answers the path every client shows and the agent reads.
+func (c *Client) SaveImage(ctx context.Context, session string, data []byte) (string, error) {
+	path := "/v1/images"
+	if session != "" {
+		path = "/v1/sessions/" + url.PathEscape(session) + "/images"
+	}
+	var out struct{ Path string }
+	err := c.call(ctx, "POST", path, map[string][]byte{"data": data}, &out)
+	return out.Path, err
+}
+
 // Shell is POST /v1/sessions/{id}/shell: cmd runs in the session folder and lands in its
 // transcript as a session_shell event. With bg, or once it runs past shell.background_after, the
 // answer has Running set and its job's ID: the event with that ID brings the run.

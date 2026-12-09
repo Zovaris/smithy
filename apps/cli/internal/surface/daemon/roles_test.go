@@ -187,3 +187,30 @@ func TestBtwFallsBackAlongItsChain(t *testing.T) {
 		t.Error("the btw fallback is not noted in the session")
 	}
 }
+
+func TestPickingTheDefaultMovesRolesMainPrimary(t *testing.T) {
+	sv, url, _ := sessionTest(t, nil)
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	os.WriteFile(cfg, []byte(`{"roles":{"main":"opencode:opencode/deepseek,codex:gpt-x"},"session":{"agent":"opencode"}}`), 0o600)
+	t.Setenv("SMITHY_CONFIG", cfg)
+	if err := sv.SetDefault("opencode", "opencode/muse"); err != nil {
+		t.Fatal(err)
+	}
+	if a, m := sv.Defaults(); a != "opencode" || m != "opencode/muse" {
+		t.Fatalf("defaults after the pick = %s %s", a, m)
+	}
+	var made []string
+	sv.Runners = func(agent, model, dir, sdir string) (Runner, error) {
+		made = append(made, agent+":"+model)
+		return &roleFake{}, nil
+	}
+	if code, m := post(t, url+"/v1/sessions", `{"dir":"`+t.TempDir()+`","message":"hi"}`); code != 201 {
+		t.Fatalf("start: %d %v", code, m)
+	}
+	if len(made) != 1 || made[0] != "opencode:opencode/muse" {
+		t.Fatalf("the picked model starts the next session, made %v", made)
+	}
+	if c := mainChain(); len(c) != 2 || c[1].String() != "codex:gpt-x" {
+		t.Fatalf("the fallbacks stay: %v", c)
+	}
+}
