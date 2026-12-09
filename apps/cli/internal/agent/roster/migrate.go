@@ -32,7 +32,7 @@ var oldRoles = []struct {
 var vendor = map[string]string{"claude": "anthropic", "codex": "openai", "agy": "google", "copilot": "github", "grok": "xai"}
 
 func idFor(cli, model string) (string, bool) {
-	if cli == "" || model == "" || cli == roles.Session || strings.Contains(cli, ":") {
+	if cli == "" || cli == "unknown" || model == "" || cli == roles.Session || strings.Contains(cli, ":") {
 		return "", false
 	}
 	if !strings.Contains(model, "/") {

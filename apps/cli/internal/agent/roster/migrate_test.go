@@ -71,3 +71,18 @@ func TestDeprecatedKeys(t *testing.T) {
 		t.Errorf("before a roster the old keys still work: %v", d)
 	}
 }
+
+func TestMigrateSkipsUnknownHarness(t *testing.T) {
+	t.Parallel()
+	r, _, err := Migrate(src(map[string]string{
+		"models": `{"unknown":{"mid":"midm"},"claude-cli":{"mid":"sonnet"}}`,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range r.Models {
+		if strings.HasPrefix(e.ID, "unknown:") {
+			t.Errorf("a model saved outside any harness must not become %s", e.ID)
+		}
+	}
+}
