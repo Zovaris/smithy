@@ -109,6 +109,7 @@ var helpDocs = map[string]helpDoc{
 	"pr":          {groupSkills, []string{"smithy pr template", `smithy pr create --base main --title "Add login" --body-file body.md`}, []string{"commit", "pr-state"}},
 	"pr-state":    {groupSkills, []string{"smithy pr-state 42"}, []string{"pr", "wait"}},
 	"proxy":       {groupSkills, []string{"smithy proxy serve --allow api.github.com", "smithy proxy approve 3"}, []string{"auth", "agent"}},
+	"roster":      {groupSkills, []string{"smithy roster", "smithy roster model add opencode:deepseek/deepseek-chat --tier cheap --roles build", "smithy roster resolve review --min mid"}, []string{"route", "config"}},
 	"route":       {groupSkills, []string{"smithy route --file task.md", `smithy route --text "fix typo in README" --json`}, []string{"agent", "config"}},
 	"stack":       {groupSkills, []string{"smithy stack", "smithy stack ../other-repo"}, []string{"changed"}},
 	"task-dir":    {groupSkills, []string{"smithy task-dir add-login"}, []string{"tasks"}},
