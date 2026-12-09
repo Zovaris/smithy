@@ -95,7 +95,7 @@ func TestOnboardAsksThenSavesOnYes(t *testing.T) {
 	var out bytes.Buffer
 	save := func(r Roster) error { saved = &r; return nil }
 	found := []Found{{Harness: "claude"}}
-	in := strings.NewReader("claude-opus-5\nclaude-sonnet-5\n\ny\n")
+	in := strings.NewReader("claude-opus-5\nclaude-sonnet-5\n\n\ny\n")
 	if rc := Onboard(in, &out, found, Roster{Limits: DefaultLimits}, save); rc != 0 {
 		t.Fatalf("rc %d: %s", rc, out.String())
 	}
@@ -104,10 +104,36 @@ func TestOnboardAsksThenSavesOnYes(t *testing.T) {
 	}
 	saved = nil
 	out.Reset()
-	if rc := Onboard(strings.NewReader("a\n\n\nn\n"), &out, []Found{{Harness: "claude"}}, Roster{Limits: DefaultLimits}, save); rc != 0 || saved != nil {
+	if rc := Onboard(strings.NewReader("a\n\n\n\nn\n"), &out, []Found{{Harness: "claude"}}, Roster{Limits: DefaultLimits}, save); rc != 0 || saved != nil {
 		t.Fatalf("saved on no: %+v", saved)
 	}
 	if rc := Onboard(strings.NewReader(""), &out, nil, Roster{}, save); rc != 3 {
 		t.Errorf("no harness: rc %d", rc)
+	}
+}
+
+func TestOnboardProposesTopForDecide(t *testing.T) {
+	p := Propose([]Found{{Harness: "claude", Tiers: map[Tier]string{Strong: "claude-opus-5", Top: "claude-fable-5"}}}, Roster{Limits: DefaultLimits})
+	e, ok := p.Roster.Find("claude:anthropic/claude-fable-5")
+	if !ok || e.Tier != Top || !slices.Equal(e.Roles, []string{Decide}) {
+		t.Fatalf("top model = %+v (%v)", e, ok)
+	}
+}
+
+func TestReportWithNothingFound(t *testing.T) {
+	var out bytes.Buffer
+	Propose([]Found{{Harness: "claude"}}, Roster{Limits: DefaultLimits}).Report(&out, Roster{Limits: DefaultLimits})
+	if strings.Contains(out.String(), "already has these models") || !strings.Contains(out.String(), "nothing to propose") {
+		t.Errorf("report = %s", out.String())
+	}
+}
+
+func TestTierListIsReadable(t *testing.T) {
+	got := TierList(map[Tier]string{Cheap: "haiku", Strong: "opus"})
+	if got != "cheap haiku, strong opus" {
+		t.Errorf("got %q", got)
+	}
+	if TierList(nil) != "none set" {
+		t.Errorf("empty = %q", TierList(nil))
 	}
 }

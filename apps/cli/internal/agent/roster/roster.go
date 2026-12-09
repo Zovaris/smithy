@@ -1,5 +1,5 @@
 // Package roster is the user's models and the work each may do: every model has one tier
-// (cheap < mid < strong) and a set of roles, and work is resolved by role and minimum tier on any
+// (cheap < mid < strong < top) and a set of roles, and work is resolved by role and minimum tier on any
 // harness. It lives in config.json under roster; built-in roles exist without any config.
 package roster
 
@@ -21,10 +21,11 @@ const (
 	Cheap  Tier = "cheap"
 	Mid    Tier = "mid"
 	Strong Tier = "strong"
+	Top    Tier = "top"
 )
 
-// Tiers are the tiers, cheapest first.
-var Tiers = []Tier{Cheap, Mid, Strong}
+// Tiers are the tiers, cheapest first. A top model only ever serves the decide role.
+var Tiers = []Tier{Cheap, Mid, Strong, Top}
 
 // Rank is t's place in Tiers, -1 when t is no tier.
 func (t Tier) Rank() int { return slices.Index(Tiers, t) }
@@ -33,7 +34,7 @@ func (t Tier) Rank() int { return slices.Index(Tiers, t) }
 func ParseTier(s string) (Tier, error) {
 	t := Tier(strings.TrimSpace(s))
 	if t.Rank() < 0 {
-		return "", fmt.Errorf("unknown tier %q (cheap, mid, strong)", s)
+		return "", fmt.Errorf("unknown tier %q (cheap, mid, strong, top)", s)
 	}
 	return t, nil
 }
@@ -216,7 +217,7 @@ func (r Roster) check() error {
 		}
 		seen[e.ID] = true
 		if e.Tier.Rank() < 0 {
-			return fmt.Errorf("roster: model %s: unknown tier %q (cheap, mid, strong)", e.ID, e.Tier)
+			return fmt.Errorf("roster: model %s: unknown tier %q (cheap, mid, strong, top)", e.ID, e.Tier)
 		}
 		for _, n := range e.Roles {
 			if _, ok := r.Roles[n]; !ok {

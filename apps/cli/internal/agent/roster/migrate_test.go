@@ -30,8 +30,8 @@ func TestMigrateTiersAndRoles(t *testing.T) {
 	if e := by["opencode:deepseek/deepseek-chat"]; e.Tier != Cheap {
 		t.Errorf("opencode = %+v", e)
 	}
-	if e := by["claude:anthropic/fable"]; e.Tier != Strong || !contains(e.Roles, Decide) {
-		t.Errorf("judge must become decide on strong: %+v", e)
+	if e := by["claude:anthropic/fable"]; e.Tier != Top || !contains(e.Roles, Decide) {
+		t.Errorf("judge must become decide on top: %+v", e)
 	}
 	opus := by["claude:anthropic/opus"]
 	if opus.Tier != Strong {

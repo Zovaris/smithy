@@ -17,7 +17,7 @@ import (
 
 const onboardUsage = `usage: smithy onboard [--detect]
 Sets up your roster: finds the agent harnesses on this machine, asks which model you want for each
-tier (cheap, mid, strong), proposes a roster, shows what changes, and saves on your yes. One harness
+tier (cheap, mid, strong, and top for decisions), proposes a roster, shows what changes, and saves on your yes. One harness
 gets the classic preset: its own models, so nothing changes for you. Run it again after adding a
 harness: it starts from your roster and shows a diff, never touching entries you edited.
   --detect   print what was found, the proposal and its diff; saves nothing, asks nothing
@@ -89,7 +89,7 @@ func onboardMain(args []string) int {
 			return 3
 		}
 		for _, h := range f {
-			fmt.Printf("harness %s: tiers %v, %d listed models\n", h.Harness, h.Tiers, len(h.Models))
+			fmt.Printf("harness %s: tiers %s; %d listed models\n", h.Harness, roster.TierList(h.Tiers), len(h.Models))
 		}
 		fmt.Println()
 		roster.Propose(f, cur).Report(os.Stdout, cur)
@@ -105,7 +105,7 @@ func onboardMain(args []string) int {
 const onboardPrompt = `Set up my smithy roster, as a short conversation. I started this; you never start it yourself.
 
 1. Run ` + "`smithy onboard --detect`" + ` and read what it found: the harnesses, the model I use for each tier, the models each lists, the roster I have now.
-2. Ask me which models I want to use, and anything I already know (good at X, too pricey, not for review). Name only models the output listed or I name. If I have one harness, offer its classic preset (strong: orchestrate, plan, decide; mid: build, test, review; cheap: explore, docs, watch).
+2. Ask me which models I want to use, and anything I already know (good at X, too pricey, not for review). Name only models the output listed or I name. If I have one harness, offer its classic preset (top: decide; strong: orchestrate, plan, decide; mid: build, test, review; cheap: explore, docs, watch).
 3. Propose a roster: a tier and roles for each model. Flag every role no model has. Show it as a diff against my current roster, entries I edited stay as they are.
 4. Only after I say yes, save it: smithy roster model add <id> --tier <t> --roles <a,b> (or model set for an existing one). Then run smithy roster to show the result.
 If I say no or stop, save nothing.`
