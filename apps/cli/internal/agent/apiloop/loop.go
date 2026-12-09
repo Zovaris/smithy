@@ -219,11 +219,9 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 		}
 		if o.Compact && o.Window > 0 && float64(lastCtx) >= compactAt*float64(o.Window) {
 			if msgs, u, err := compact(callCtx, p, req, o); err == nil {
-				req.Messages, pending, lastCtx = msgs, nil, 0
+				req.Messages, pending = msgs, nil
 				res.Usage = res.Usage.Add(u)
 				sink.Usage(u)
-			} else {
-				lastCtx = 0
 			}
 		}
 		compacted := false
