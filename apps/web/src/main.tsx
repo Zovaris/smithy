@@ -23,7 +23,6 @@ import { follow, go, NAV, type NavId, PAGES, type Page, useView, type View } fro
 import { agentName, sessionModel, open, sessions as list, type Sess } from "./lib/store";
 import { initTheme, loadAccent, type ThemeName } from "./lib/theme";
 import { St } from "./components/ui";
-import { Crumbs } from "./components/crumbs";
 import { pref, setPref } from "./lib/prefs";
 import type { Info } from "./components/info";
 import type { Detail } from "./lib/detail";
@@ -58,6 +57,7 @@ const SideServers = lazy(() => import("./components/servers").then((m) => ({ def
 const Refined = lazy(() => import("./features/chat/refined"));
 const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
+const Crumbs = lazy(() => import("./components/crumbs"));
 const Inbox = lazy(() => import("./components/inbox"));
 const MoreMenu = lazy(() => import("./components/moremenu"));
 // The sidebar's and the side panel's resize handles (their widths are kept per browser).
@@ -322,7 +322,7 @@ function App() {
         <header class="head" data-tauri-drag-region>
           <IconButton size="sm" className="menu-btn" label="Sessions" onClick={() => setSheet("side")} icon={<I n="menu" />} />
           {collapsed && <IconButton size="sm" className="side-toggle" label="Show sidebar" title={"Show sidebar (" + keys("alt+[") + ")"} aria-pressed="false" aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />}
-          {s?.parent && <Crumbs store={l.store} id={s.id} />}
+          {s && <Suspense fallback={null}><Crumbs store={l.store} id={s.id} /></Suspense>}
           <h1 data-tauri-drag-region>{v.name === "plans" && /^#\/plans\/./.test(location.hash) ? <a class="h1-up" href="#/plans" title="Back to Plans (Esc)">{title}</a> : title}</h1>
           {s && <St s={s.status} />}
           {s?.cut_from && <a class="fork-of t3" href={"#/s/" + s.cut_from}>continued from {l.store.sessions[s.cut_from]?.title ?? s.cut_from}</a>}

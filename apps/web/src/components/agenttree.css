@@ -1,0 +1,5 @@
+.rail .agent-group { background: none; border-left: 0; border-right: 0; border-bottom: 0; cursor: pointer; color: inherit; font: inherit; }
+.agent-res { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumbs { display: flex; align-items: center; min-width: 0; max-width: 40ch; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumbs a { overflow: hidden; text-overflow: ellipsis; max-width: 14ch; }
+.crumb-sep { margin: 0 4px; }

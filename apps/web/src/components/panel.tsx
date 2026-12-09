@@ -15,6 +15,7 @@ import { TendButton } from "./services";
 import { SessionLinks } from "./links";
 import { capText, useCap } from "./charts";
 import { safeHref } from "../lib/href";
+import "./agenttree.css";
 
 // Tend is /tend beside a session, with one line on what the chosen mode does: tend.daemon's mode and each session's or batch item's PR.
 function Tend({ store }: { store: Store }) {

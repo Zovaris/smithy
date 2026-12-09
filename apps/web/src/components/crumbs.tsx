@@ -1,9 +1,10 @@
 import { crumbs } from "../lib/agenttree";
 import { href } from "../lib/router";
 import type { Store } from "../lib/store";
+import "./agenttree.css";
 
 // Crumbs is the path from the root agent down to this child, each link a session; nothing for a root.
-export function Crumbs({ store, id }: { store: Store; id: string }) {
+export default function Crumbs({ store, id }: { store: Store; id: string }) {
   const up = crumbs(store, id);
   if (!up.length) return null;
   return (
