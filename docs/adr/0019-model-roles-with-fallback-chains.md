@@ -1,6 +1,6 @@
 # 0019 · Model roles with fallback chains across providers
 
-- Status: accepted
+- Status: accepted; role chains superseded by [0025](0025-roster-roles-and-spawn.md) (the roster, with a `fallback` list per model); custom providers still apply
 - Date: 2026-12-02
 
 ## Context and Problem Statement

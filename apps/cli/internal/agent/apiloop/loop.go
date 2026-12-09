@@ -133,12 +133,19 @@ type Sink interface {
 }
 
 // Options tune a run: Provider names the provider for pricing, MaxTurns caps the replies
-// (default 50) and Retries the retries per reply on 429/5xx (default 5).
+// (default 50), MaxElapsed caps the wall-clock time (0: none) and Retries the retries per reply
+// on 429/5xx (default 5). Compact lets the loop summarize its history when the last prompt
+// reached 80% of Window (0: no such check) and when the provider says the prompt is too long.
 type Options struct {
-	Provider string
-	MaxTurns int
-	Retries  int
-	Sleep    func(ctx context.Context, d time.Duration) error
+	Provider   string
+	MaxTurns   int
+	MaxElapsed time.Duration
+	Compact    bool
+	NoForget   bool // do not offer forget_results (read-only runs)
+	Window     int
+	Retries    int
+	Sleep      func(ctx context.Context, d time.Duration) error
+	Now        func() time.Time
 }
 
 // Result is how a run ended.
@@ -151,6 +158,9 @@ type Result struct {
 
 // ErrMaxTurns means the model was still calling tools after Options.MaxTurns replies.
 var ErrMaxTurns = errors.New("stopped: too many turns")
+
+// ErrMaxElapsed means the run hit Options.MaxElapsed.
+var ErrMaxElapsed = errors.New("stopped: time limit reached")
 
 // Backoff is the wait before retry n (0-based): exponential from 1s with jitter, at most 60s.
 func Backoff(n int) time.Duration {
@@ -184,13 +194,68 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 	if tools != nil {
 		req.Tools = tools.Specs()
 	}
-	var res Result
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	start := o.Now()
+	if tools != nil && !o.NoForget {
+		req.Tools = append(req.Tools, forgetSpec)
+	}
+	callCtx := ctx
+	if o.MaxElapsed > 0 {
+		var cancel context.CancelFunc
+		callCtx, cancel = context.WithTimeout(ctx, o.MaxElapsed)
+		defer cancel()
+	}
+	var (
+		res       Result
+		pending   *undo
+		pendingTo *ToolResult
+		lastCtx   int64
+	)
 	for res.Turns < o.MaxTurns {
-		rep, err := stream(ctx, p, req, sink, o)
-		res.Messages = req.Messages
-		if err != nil {
+		if o.MaxElapsed > 0 && o.Now().Sub(start) >= o.MaxElapsed {
+			return res, ErrMaxElapsed
+		}
+		if o.Compact && o.Window > 0 && float64(lastCtx) >= compactAt*float64(o.Window) {
+			if msgs, u, err := compact(callCtx, p, req, o); err == nil {
+				req.Messages, pending = msgs, nil
+				res.Usage = res.Usage.Add(u)
+				sink.Usage(u)
+			}
+		}
+		compacted := false
+		var rep Reply
+		for {
+			var err error
+			rep, err = stream(callCtx, p, req, sink, o)
+			if err == nil {
+				break
+			}
+			res.Messages = req.Messages
+			if o.MaxElapsed > 0 && ctx.Err() == nil && callCtx.Err() != nil {
+				return res, ErrMaxElapsed
+			}
+			if pending != nil && rejected(err) {
+				pending.revert(req.Messages)
+				pendingTo.Output = "reverted: the provider rejected the history without these results, so they are back"
+				pending = nil
+				continue
+			}
+			if o.Compact && !compacted && overflow(err) {
+				msgs, u, cerr := compact(callCtx, p, req, o)
+				if cerr != nil {
+					return res, err
+				}
+				compacted = true
+				req.Messages, pending = msgs, nil
+				res.Usage = res.Usage.Add(u)
+				sink.Usage(u)
+				continue
+			}
 			return res, err
 		}
+		pending = nil
 		res.Turns++
 		if rep.Usage.CostUSD == nil {
 			rep.Usage.CostUSD = Cost(o.Provider, req.Model, rep.Usage)
@@ -198,6 +263,7 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 		if rep.Usage.Context == 0 {
 			rep.Usage.Context = rep.Usage.Input + rep.Usage.CacheRead + rep.Usage.CacheWrite
 		}
+		lastCtx = rep.Usage.Context
 		res.Usage = res.Usage.Add(rep.Usage)
 		sink.Usage(rep.Usage)
 		res.Stop = rep.Stop
@@ -209,7 +275,16 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 		}
 		results := make([]Part, 0, len(calls))
 		for _, c := range calls {
-			r := run(ctx, tools, c, sink)
+			if c.Name == ForgetTool && tools != nil && !o.NoForget {
+				r, u := runForget(req.Messages, c)
+				sink.Tool(c, r)
+				results = append(results, Part{ToolResult: &r})
+				if u != nil {
+					pending, pendingTo = u, &r
+				}
+				continue
+			}
+			r := run(callCtx, tools, c, sink)
 			results = append(results, Part{ToolResult: &r})
 		}
 		req.Messages = append(req.Messages, Message{Role: RoleUser, Parts: results})
