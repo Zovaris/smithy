@@ -17,6 +17,20 @@ export function hit(c?: Cache): number | undefined {
   return Math.round((100 * r) / all);
 }
 
+// cacheRow is the side panel's Cache value: the hit rate, then how long the cache stays warm
+// ("warm 4m 12s", "≥ 4m" for a provider's floor, "expired"); undefined without a hit rate.
+export function cacheRow(c: Cache | undefined, now: number): string | undefined {
+  const h = hit(c);
+  if (h == null) return;
+  const at = c?.cache_expires_at ? Date.parse(c.cache_expires_at) : NaN;
+  if (Number.isNaN(at)) return `${h}%`;
+  const left = Math.floor((at - now) / 1000);
+  if (left <= 0) return `${h}% · expired`;
+  if (c?.cache_expiry_minimum) return `${h}% · ≥ ${Math.floor(left / 60)}m`;
+  const m = Math.floor(left / 60), sec = left % 60;
+  return `${h}% · warm ${m ? `${m}m ${sec}s` : `${sec}s`}`;
+}
+
 // telemetry is the composer's "12% ctx · cache 85%"; unknown parts are left out, ~ marks an estimate.
 export function telemetry(c: Ctx | undefined, window: number, cache?: Cache): string {
   const out: string[] = [];

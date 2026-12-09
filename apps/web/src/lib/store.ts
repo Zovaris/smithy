@@ -12,7 +12,7 @@ export type Sess = {
   goal?: string; goal_state?: string; archived?: boolean; active?: string; fork_of?: string; fork_at?: number; cut_from?: string; cut_to?: string;
 };
 // Cache is a turn's token split (session_cache), for the cache hit rate.
-export type Cache = { input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number; cache_read_known?: boolean; cache_read_incomplete?: boolean };
+export type Cache = { input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number; cache_read_known?: boolean; cache_read_incomplete?: boolean; cache_expires_at?: string; cache_expiry_minimum?: boolean };
 // Limits is the plan's 5-hour and weekly windows claude last reported (session_limits): the share used (0 to 1) and the reset in Unix seconds.
 export type Window = { utilization: number; resets_at?: number; status?: string };
 export type Limits = { five_hour?: Window; seven_day?: Window };
