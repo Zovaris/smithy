@@ -350,8 +350,16 @@ func (m chatView) sideRows() (rows, urls []string) {
 		}
 		rows = append(rows, two(dim.Render("spent"), r))
 	}
-	if work, files := m.workDone(iw); work != "" {
-		rows = append(rows, "", head("work"), txt.Render(work))
+	work, files := m.workDone(iw)
+	rate := m.tpsSummary(m.current)
+	if work != "" || rate != "" {
+		rows = append(rows, "", head("work"))
+		if work != "" {
+			rows = append(rows, txt.Render(work))
+		}
+		if rate != "" {
+			rows = append(rows, txt.Render(rate))
+		}
 		for _, f := range files {
 			rows = append(rows, t.Fg(t.Info).Render(t.G.On+" ")+dim.Render(f))
 		}

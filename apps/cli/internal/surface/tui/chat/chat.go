@@ -189,6 +189,8 @@ type chatView struct {
 	sideOff       bool
 	sent          map[string]string
 	streamed      map[string]int     // characters of agent text since the turn began, for tok/s
+	turnOut       map[string]int64   // output tokens the harness reported since the turn began
+	tpsOf         map[string]tpsStats // each session's finished turns' tok/s
 	effort        string             // agent.effort
 	clock         func() time.Time   // the header clock; nil: time.Now
 	splashOn      bool               // play the entry animation at the first window size
