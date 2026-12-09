@@ -124,7 +124,9 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `PATCH|DELETE /v1/servers/{name}` (`{"name","default"}` renames and sets the default), `GET /v1/peers` (Tailscale peers running smithy, not saved yet), `POST /v1/sessions/{id}/shell` (`{"cmd","background"}`, run in the
   session folder as a background task: 200 with the run, or 202 `{id, running}` once it passes
   `shell.background_after` or with `background`), `POST /v1/jobs/{id}/stop` and `POST /v1/images` (`{"data"}`, up to 32 MiB, saved for the next
-  message).
+  message). Any client, a paired device too: `POST /v1/sessions/{id}/images` (`{"data"}`, png, jpeg,
+  gif or webp up to 32 MiB, saved under the session's smithy folder) and `GET /v1/sessions/{id}/image?path=`
+  (an image under the session's folder, its smithy folder or the paste folder, links resolved; anything else is 404).
 - Projects: `GET|POST|DELETE /v1/projects` keep the daemon's projects and default in
   `~/.smithy/projects.json`; a session started with no `dir` uses the default. `GET /v1/fs?dir=`
   lists a folder's subfolders for the picker.

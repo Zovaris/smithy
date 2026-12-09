@@ -256,6 +256,12 @@ type chatView struct {
 	pasteDir string                                                      // where pasted images are saved; "": temp dir
 	images   []string                                                    // pasted images waiting for the next message
 
+	imgs      *imgCache // image sizes and previews read from disk
+	imgGfx    gfx       // how this terminal draws a preview
+	imgInline bool      // ui.images inline: pictures in the transcript, no popover
+	hoverImg  string    // the image chip under the mouse; "" none
+	hoverY    int       // the screen row of that chip
+
 	pair      string         // the session in the pane beside the focused one; "" without a split
 	pairIn    textarea.Model // that pane's composer
 	pairRight bool           // the pair pane is the right one
@@ -272,7 +278,7 @@ type infoPanel struct {
 }
 
 func newChatView(stream <-chan api.ClientMsg, url string, th kit.Theme) chatView {
-	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}, sidx: &sessIndex{}, mdc: newMDCache()}
+	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}, sidx: &sessIndex{}, mdc: newMDCache(), imgs: &imgCache{}}
 }
 
 // newComposer is the input pinned at the bottom: a textarea on the raised tier behind the
@@ -525,6 +531,8 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	m := newChatView(ch, url, kit.NewTheme(true, p, kit.Utf8Locale()))
 	m.splashOn = splashWanted(isTTY(os.Stdout), os.Getenv("NO_COLOR"), os.Getenv("SMITHY_REDUCE_MOTION"), config.Get("ui.splash", "true"), config.Get("ui.reduce_motion", "false"))
 	m.still = os.Getenv("SMITHY_REDUCE_MOTION") != "" || config.Get("ui.reduce_motion", "false") == "true"
+	m.imgGfx = detectGfx(os.Getenv)
+	m.imgInline = config.Get("ui.images", "hover") == "inline"
 	m.tabsOn = config.Get("ui.agent_tabs", "false") == "true"
 	m.where = where
 	m.onJoined = srv.Name != remote.Local && srv.Name != ""
@@ -680,8 +688,15 @@ func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.mdScan()
 	}
+	var shown string
+	if m.imgGfx != gfxBlocks {
+		shown, _ = m.preview()
+	}
 	n, cmd := m.update(msg)
 	m = n.(chatView)
+	if _, motion := msg.(tea.MouseMotionMsg); !motion && m.imgGfx != gfxBlocks {
+		cmd = tea.Batch(cmd, m.gfxCmd(shown))
+	}
 	cmd = tea.Batch(cmd, m.mdScan(), m.prPoll())
 	if k, ok := msg.(tea.KeyPressMsg); ok && (k.String() == "ctrl+k" || k.String() == "ctrl+l") {
 		cmd = tea.Batch(cmd, tea.ClearScreen)
@@ -918,6 +933,8 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.MouseClickMsg:
 		return m.click(msg)
+	case tea.MouseMotionMsg:
+		return m.hover(msg)
 	case tea.MouseWheelMsg:
 		if m.overlay == overlayPlans {
 			return m.plansWheel(msg)
@@ -961,6 +978,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 		if n, cmd, ok := m.runKey(msg.String()); ok {
+			return n, cmd
+		}
+		if n, cmd, ok := m.imageKey(msg.String()); ok {
 			return n, cmd
 		}
 		if msg.String() == "o" && !m.input.Focused() && m.focus >= 0 && m.focus < len(m.msgs) {
@@ -1188,7 +1208,7 @@ func (m chatView) wrap(i int) []string {
 		return c.lines
 	}
 	c.width, c.ver = w, m.ver
-	c.lines = m.render(i, w)
+	c.lines = m.chipRows(i, m.render(i, w), w)
 	return c.lines
 }
 
@@ -1209,7 +1229,8 @@ func (m chatView) textRows(c *chatMsg, w int) []string {
 		if below {
 			room = bw
 		}
-		for n, l := range strings.Split(ansi.Wrap(c.text, room, ""), "\n") {
+		said, _ := splitAttached(c.text)
+		for n, l := range strings.Split(ansi.Wrap(said, room, ""), "\n") {
 			right := ""
 			if n == 0 && !below {
 				right = res
@@ -1456,9 +1477,13 @@ func (m chatView) finish(out []string, w int) tea.View {
 	if len(out) > m.height {
 		out = out[len(out)-m.height:]
 	}
+	out = m.withPreview(out, w)
 	v := tea.NewView(strings.Join(out, "\n"))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
+	if m.imagesOnScreen() {
+		v.MouseMode = tea.MouseModeAllMotion
+	}
 	if m.selecting {
 		v.MouseMode = tea.MouseModeNone
 	}

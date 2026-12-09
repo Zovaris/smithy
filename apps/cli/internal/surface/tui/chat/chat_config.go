@@ -296,6 +296,10 @@ func (m chatView) applySetting(r api.SettingRow, v string) (tea.Model, tea.Cmd) 
 	switch r.Key {
 	case "ui.agent_tabs":
 		m.tabsOn = v == "true"
+	case "ui.images":
+		m.imgInline, m.hoverImg = v == "inline", ""
+		m.ver++
+		*m.at = anchor{}
 	case "chat.transcript":
 		for c := modeMinimal; c <= modeVerbose; c++ {
 			if c.String() == v {

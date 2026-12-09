@@ -18,6 +18,7 @@ import { useLive } from "../../lib/live";
 import { Loading } from "../../components/loading";
 import { turnMeta, turnText } from "../../lib/turnmeta";
 import { MsgBar } from "./msgbar";
+import { imageRefs, splitAttached, toolImages } from "../../lib/images";
 
 // codeAt is the inline `path:line` code under the pointer, and what it names: a click opens the
 // file at that line in /files.
@@ -37,6 +38,9 @@ function jumpAt(e: Event) {
 const Card = lazy(() => import("../../components/decision"));
 const Decision = ({ d }: { d: Dec }) => <Suspense fallback={null}><Card d={d} /></Suspense>;
 const ShellBlock = lazy(() => import("./shellblock"));
+// Thumbnails load with the first message that has an image, off the first-load budget.
+const Thumbs = lazy(() => import("./images"));
+const Pics = ({ sid, images, quiet }: { sid: string; images: string[]; quiet?: boolean }) => (images.length ? <Suspense fallback={null}><Thumbs sid={sid} images={images} quiet={quiet} /></Suspense> : null);
 const Mark = lazy(() => import("../../components/marks"));
 const Av = ({ agent }: { agent: string }) => <div class="av" aria-hidden="true"><Suspense fallback={initials(agent)}><Mark agent={agent} /></Suspense></div>;
 
@@ -44,12 +48,17 @@ const cost = (s: Sess) => (s.usage?.cost_usd != null ? " · $" + s.usage.cost_us
 
 // Tools is a run of tool calls in the /mode detail: minimal folds the run into one line, expandable
 // shows a header per tool, verbose opens every one.
-function Tools({ tools, detail }: { tools: Tool[]; detail: Detail }) {
+function Tools({ tools, detail, sid = "", dir = "" }: { tools: Tool[]; detail: Detail; sid?: string; dir?: string }) {
+  const pics = sid ? [...new Set(tools.flatMap((t) => toolImages(t, dir)))] : [];
+  return <>{pics.length > 0 && <Pics sid={sid} images={pics} quiet />}<ToolList tools={tools} detail={detail} /></>;
+}
+
+function ToolList({ tools, detail }: { tools: Tool[]; detail: Detail }) {
   if (detail === "minimal")
     return (
       <details class="tool">
         <summary><Icon name="term" /><span class="k">{tools.length} tools</span><span class="a">{tools.map((t) => t.name).join(", ")}</span></summary>
-        <Tools tools={tools} detail="expandable" />
+        <ToolList tools={tools} detail="expandable" />
       </details>
     );
   return (
@@ -112,9 +121,10 @@ export function Conversation({ s, items, decisions, extra, detail = "expandable"
   const paths = useMemo(() => sessionPaths(items), [items]);
   const known = useMemo(() => (p: string) => knownPath(paths, p), [paths]);
   const turn = (it: Item, k: number) =>
-    it.kind === "you" ? (
-      <div class="you">{it.text}</div>
-    ) : it.kind === "note" ? (
+    it.kind === "you" ? (() => {
+      const a = splitAttached(it.text);
+      return a.images.length ? <><div class="you">{a.text}</div><Pics sid={s.id} images={a.images} /></> : <div class="you">{it.text}</div>;
+    })() : it.kind === "note" ? (
       <p class="note-line t3" role="note">{it.text}</p>
     ) : it.kind === "shell" ? (
       <Suspense fallback={null}><ShellBlock x={it.x} /></Suspense>
@@ -124,7 +134,7 @@ export function Conversation({ s, items, decisions, extra, detail = "expandable"
         <div class="body">
           {k === first && who}
           {it.parts.map((p) =>
-            p.kind === "text" ? prose(p.text).trim() ? <Md text={prose(p.text).trim()} sid={s.id} /> : null : p.kind === "tools" ? <Tools tools={p.tools} detail={detail} /> : decisions[p.id] ? <Decision d={decisions[p.id]} /> : null,
+            p.kind === "text" ? prose(p.text).trim() ? <><Md text={prose(p.text).trim()} sid={s.id} /><Pics sid={s.id} images={imageRefs(prose(p.text), s.dir)} quiet /></> : null : p.kind === "tools" ? <Tools tools={p.tools} detail={detail} sid={s.id} dir={s.dir} /> : decisions[p.id] ? <Decision d={decisions[p.id]} /> : null,
           )}
           {!(k === items.length - 1 && s.status === "working") && (() => {
             const m = turnMeta(items, k, s.updated, s.status === "working");
