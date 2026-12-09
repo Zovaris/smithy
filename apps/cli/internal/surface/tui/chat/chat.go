@@ -978,6 +978,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if n, cmd, ok := m.runKey(msg.String()); ok {
 			return n, cmd
 		}
+		if n, cmd, ok := m.imageKey(msg.String()); ok {
+			return n, cmd
+		}
 		if msg.String() == "o" && !m.input.Focused() && m.focus >= 0 && m.focus < len(m.msgs) {
 			if ms := mentions(m.msgs[m.focus].text); len(ms) > 0 {
 				return m.openFilesAt(ms[0].path, ms[0].line, overlayNone)

@@ -41,11 +41,13 @@ func TestDetectGraphics(t *testing.T) {
 
 func TestImageRefs(t *testing.T) {
 	t.Parallel()
-	text, imgs := splitAttached("look\n\nAttached images:\n/a/paste-1.png")
-	if text != "look" || len(imgs) != 1 || imgs[0] != "/a/paste-1.png" {
-		t.Fatalf("attached: %q %v", text, imgs)
+	for _, s := range []string{"look\n\nAttached images:\n/a/paste-1.png", "look  Attached images: /a/paste-1.png"} {
+		text, imgs := splitAttached(s)
+		if text != "look" || len(imgs) != 1 || imgs[0] != "/a/paste-1.png" {
+			t.Fatalf("attached %q: %q %v", s, text, imgs)
+		}
 	}
-	got := imageRefs("wrote /tmp/out/chart.png and `/r/x.JPG`; not a.png, https://x.dev/y.png or /etc/../z.png")
+	got := imageRefs("wrote /tmp/out/chart.png and `/r/x.JPG`; not a.png, https://x.dev/y.png or /etc/../z.png", "")
 	if strings.Join(got, ",") != "/tmp/out/chart.png,/r/x.JPG" {
 		t.Fatalf("refs: %v", got)
 	}
@@ -187,5 +189,46 @@ func TestImagesSettingSwitchesInline(t *testing.T) {
 	n, _ := m.applySetting(api.SettingRow{Key: "ui.images", Default: "hover"}, "inline")
 	if m = n.(chatView); !m.imgInline || !strings.Contains(screen(m), "▀") {
 		t.Fatalf("ui.images inline draws pictures at once:\n%s", ansi.Strip(screen(m)))
+	}
+}
+
+func TestArrowsSelectImageMessages(t *testing.T) {
+	t.Parallel()
+	m, _ := imageChat(t)
+	m.push(chatMsg{who: "agent", text: "plain reply"})
+	m = chatStep(m, tea.KeyPressMsg{Code: tea.KeyUp})
+	if m.focus != 0 || !strings.Contains(screen(m), "▀") {
+		t.Fatalf("up from an empty composer selects the image message (focus %d)", m.focus)
+	}
+	m = chatStep(m, tea.KeyPressMsg{Code: tea.KeyDown})
+	if m.focus != -1 || strings.Contains(screen(m), "▀") {
+		t.Fatalf("down past the last image goes back to the composer (focus %d)", m.focus)
+	}
+}
+
+func TestUpSelectsAnAgentImage(t *testing.T) {
+	t.Parallel()
+	p := writePNG(t, 32, 32)
+	m := newChatTest(0)
+	m.width, m.height = 100, 30
+	m.push(chatMsg{who: "you", text: "draw"})
+	m.push(chatMsg{who: "agent", text: "Wrote " + p + "."})
+	m = chatStep(m, tea.KeyPressMsg{Code: tea.KeyUp})
+	if m.focus != 1 || !strings.Contains(screen(m), "▀") {
+		t.Fatalf("focus %d:\n%s", m.focus, ansi.Strip(screen(m)))
+	}
+}
+
+func TestRelativeAndToolImages(t *testing.T) {
+	t.Parallel()
+	p := writePNG(t, 8, 8)
+	m := newChatTest(0)
+	m.dir = filepath.Dir(p)
+	if got := m.msgImages(&chatMsg{who: "you", text: "x  Attached images: shot.png"}); len(got) != 1 || got[0] != p {
+		t.Fatalf("an attached path shown relative to the chat folder: %v", got)
+	}
+	tool := &chatMsg{who: "daemon", tool: &chatTool{Name: "Bash", Arg: "python3 gen.py", Lines: []string{"wrote ./shot.png", "and /nowhere/x.png"}}}
+	if got := m.msgImages(tool); len(got) != 1 || got[0] != p {
+		t.Fatalf("a tool shows the images that exist: %v", got)
 	}
 }

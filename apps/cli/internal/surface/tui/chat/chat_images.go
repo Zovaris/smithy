@@ -48,28 +48,39 @@ func detectGfx(env func(string) string) gfx {
 
 const attachedMark = "\n\nAttached images:"
 
-// splitAttached takes the "Attached images:" block a sent message carries off its text.
+// splitAttached takes the "Attached images:" block a sent message carries off its text, also once
+// the transcript has folded its lines into spaces.
 func splitAttached(s string) (string, []string) {
-	i := strings.LastIndex(s, attachedMark)
-	if i < 0 {
+	i := strings.LastIndex(s, strings.TrimSpace(attachedMark))
+	if i < 0 || i > 0 && !strings.ContainsAny(s[i-1:i], " \n") {
 		return s, nil
 	}
 	var imgs []string
-	for _, l := range strings.Split(s[i+len(attachedMark):], "\n") {
-		if l = strings.TrimSpace(l); l != "" {
-			imgs = append(imgs, l)
+	for _, f := range strings.Fields(s[i+len(strings.TrimSpace(attachedMark)):]) {
+		if !imageExt.MatchString(f) {
+			return s, nil
 		}
+		imgs = append(imgs, f)
 	}
-	return s[:i], imgs
+	return strings.TrimRight(s[:i], " \n"), imgs
 }
 
-var imageRef = regexp.MustCompile("(?i)(?:^|[\\s(`'\"\\[<])(/[^\\s()`'\"<>\\]]*?\\.(?:png|jpe?g|gif|webp))(?:$|[\\s)`'\".,;:\\]>])")
+var imageRef = regexp.MustCompile("(?i)(?:^|[\\s(`'\"\\[<])((?:/|[\\w.-]+/)[^\\s()`'\"<>\\]]*?\\.(?:png|jpe?g|gif|webp))(?:$|[\\s)`'\".,;:\\]>])")
 
-// imageRefs is every absolute image path text names, once each.
-func imageRefs(s string) []string {
+var imageExt = regexp.MustCompile(`(?i)\.(?:png|jpe?g|gif|webp)$`)
+
+// imageRefs is every image path text names, once each: absolute, or relative to dir (the chat
+// shows paths under its folder relative to it) when dir is set.
+func imageRefs(s string, dir string) []string {
 	var out []string
 	for _, m := range imageRef.FindAllStringSubmatch(s, -1) {
 		p := m[1]
+		if !filepath.IsAbs(p) {
+			if dir == "" || slices.Contains(strings.Split(p, "/"), "..") {
+				continue
+			}
+			p = filepath.Join(dir, p)
+		}
 		if filepath.Clean(p) != p || slices.Contains(out, p) {
 			continue
 		}
@@ -78,18 +89,28 @@ func imageRefs(s string) []string {
 	return out
 }
 
-// msgImages are the images a message shows: the ones you attached, the ones the agent named, the
-// ones a tool wrote or printed.
-func msgImages(c *chatMsg) []string {
-	if c.who == "you" {
+// msgImages are the images a message shows: the ones you attached, the ones the agent named, and
+// the files a tool wrote or printed that are there.
+func (m chatView) msgImages(c *chatMsg) []string {
+	switch {
+	case c.who == "you":
 		_, imgs := splitAttached(c.text)
+		for i, p := range imgs {
+			if !filepath.IsAbs(p) && m.dir != "" {
+				imgs[i] = filepath.Join(m.dir, p)
+			}
+		}
 		return imgs
-	}
-	if c.tool != nil {
-		return imageRefs(c.tool.Arg + "\n" + strings.Join(c.tool.Lines, "\n"))
-	}
-	if c.who == "agent" {
-		return imageRefs(c.text)
+	case c.tool != nil:
+		var out []string
+		for _, p := range imageRefs(c.tool.Arg+"\n"+strings.Join(c.tool.Lines, "\n"), m.dir) {
+			if m.imgs.size(p).ok {
+				out = append(out, p)
+			}
+		}
+		return out
+	case c.who == "agent":
+		return imageRefs(c.text, m.dir)
 	}
 	return nil
 }
@@ -244,7 +265,7 @@ func (m chatView) preview() (string, int) {
 	if m.focus < 0 || m.focus >= len(m.msgs) {
 		return "", 0
 	}
-	imgs := msgImages(m.msgs[m.focus])
+	imgs := m.msgImages(m.msgs[m.focus])
 	if len(imgs) == 0 {
 		return "", 0
 	}
@@ -358,7 +379,7 @@ func (m chatView) chipRows(i int, rows []string, w int) []string {
 		return rows
 	}
 	c := m.msgs[i]
-	imgs := msgImages(c)
+	imgs := m.msgImages(c)
 	if len(imgs) == 0 {
 		return rows
 	}
@@ -394,7 +415,7 @@ func (m chatView) imagesOnScreen() bool {
 	_, idx := m.visible()
 	seen := -1
 	for _, i := range idx {
-		if i != seen && len(msgImages(m.msgs[i])) > 0 {
+		if i != seen && len(m.msgImages(m.msgs[i])) > 0 {
 			return true
 		}
 		seen = i
@@ -411,7 +432,7 @@ func (m chatView) hover(msg tea.MouseMotionMsg) (tea.Model, tea.Cmd) {
 		j := msg.Y - headRows - m.lead(len(vis))
 		if j >= 0 && j < len(idx) {
 			row := ansi.Strip(vis[j])
-			for _, im := range msgImages(m.msgs[idx[j]]) {
+			for _, im := range m.msgImages(m.msgs[idx[j]]) {
 				if strings.Contains(row, m.chipText(im)) {
 					p = im
 				}
@@ -422,10 +443,48 @@ func (m chatView) hover(msg tea.MouseMotionMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	for _, c := range m.msgs {
-		if slices.Contains(msgImages(c), m.hoverImg) || slices.Contains(msgImages(c), p) {
+		if slices.Contains(m.msgImages(c), m.hoverImg) || slices.Contains(m.msgImages(c), p) {
 			c.lines = nil
 		}
 	}
 	m.hoverImg, m.hoverY = p, msg.Y
 	return m, m.gfxCmd(before)
+}
+
+// imageKey moves the selection between messages with images: up from an empty composer selects
+// the last one, up and down step between them, down past the last goes back to the composer.
+func (m chatView) imageKey(k string) (chatView, tea.Cmd, bool) {
+	if k != "up" && k != "down" {
+		return m, nil, false
+	}
+	has := func(i int) bool { return len(m.msgImages(m.msgs[i])) > 0 && len(m.wrap(i)) > 0 }
+	if m.input.Focused() || m.focus < 0 || m.focus >= len(m.msgs) {
+		if k != "up" || m.input.Value() != "" || len(m.queues[m.current]) > 0 {
+			return m, nil, false
+		}
+		for i := len(m.msgs) - 1; i >= 0; i-- {
+			if has(i) {
+				m.setFocus(i)
+				return m, nil, true
+			}
+		}
+		return m, nil, false
+	}
+	if !has(m.focus) {
+		return m, nil, false
+	}
+	d := -1
+	if k == "down" {
+		d = 1
+	}
+	for i := m.focus + d; i >= 0 && i < len(m.msgs); i += d {
+		if has(i) {
+			m.setFocus(i)
+			return m, nil, true
+		}
+	}
+	if d == 1 {
+		m.setFocus(-1)
+	}
+	return m, nil, true
 }
