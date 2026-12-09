@@ -44,3 +44,14 @@ func TestShapes(t *testing.T) {
 		t.Error("live.Error shadows the global Error")
 	}
 }
+
+func TestForgeVerbsCopied(t *testing.T) {
+	t.Parallel()
+	src, err := Generate(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), "export const FORGE_VERBS = [\n  \"forging\",\n") {
+		t.Fatal("FORGE_VERBS missing from the generated file")
+	}
+}

@@ -120,6 +120,7 @@ func Generate(root string) ([]byte, error) {
 		g.named(r.pkg, r.name)
 	}
 	m := g.methodTable()
+	v := g.verbs()
 	if g.err != nil {
 		return nil, g.err
 	}
@@ -132,6 +133,7 @@ func Generate(root string) ([]byte, error) {
 		b.WriteString("\n")
 	}
 	b.WriteString(m)
+	b.WriteString(v)
 	return b.Bytes(), nil
 }
 
@@ -378,5 +380,31 @@ func (g *gen) methodTable() string {
 		fmt.Fprintf(&b, "  %s: { params: %s; result: %s };\n", r.name, r.params, r.result)
 	}
 	b.WriteString("};\n")
+	return b.String()
+}
+
+// verbs copies kit.ForgeVerbs, the working row's per-turn words, so TUI and web share one list.
+func (g *gen) verbs() string {
+	const path, name = "apps/cli/internal/surface/tui/kit", "ForgeVerbs"
+	spec := g.load(path).vars[name]
+	var lit *ast.CompositeLit
+	if spec != nil && len(spec.Values) == 1 {
+		lit, _ = spec.Values[0].(*ast.CompositeLit)
+	}
+	if lit == nil {
+		g.fail("%s: no []string literal %s", path, name)
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n// FORGE_VERBS stand for \"working\" while a turn runs, one per turn (kit.ForgeVerbs).\nexport const FORGE_VERBS = [\n")
+	for _, e := range lit.Elts {
+		s, _ := e.(*ast.BasicLit)
+		if s == nil || s.Kind != token.STRING {
+			g.fail("%s.%s: want string literals", path, name)
+			return ""
+		}
+		fmt.Fprintf(&b, "  %s,\n", s.Value)
+	}
+	b.WriteString("] as const;\n")
 	return b.String()
 }
