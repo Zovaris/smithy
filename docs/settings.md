@@ -113,7 +113,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `sessions.auto_archive` | `off` | `off`, or a number of days (`30d` or `30`): the daemon archives a session idle longer than that, checked every 15 minutes; a running one or one waiting on a decision never is. Archived sessions stay searchable and restorable ([Storage](#storage)). |
 | `kit.mcp` | `true` | `false` stops giving driven CLIs smithy's own MCP server (`smithy mcp`). Toggled by `/skills` in the TUI and the web Setup screen. |
 | `kit.skills` | (empty) | Comma list of installed skills (smithy's, then `~/.agents/skills` and `~/.smithy/skills`) linked into every driven CLI that takes skills (claude, codex, opencode, pi). Toggled by `/skills`. |
-| `ui.splash` | `true` | `false` skips the short dither-and-flame animation when `smithy` opens; it never plays without a terminal, color or motion, or under 80×24, and any key skips it. |
+| `ui.splash` | `true` | `false` skips the short dither-and-anvil animation when `smithy` opens; it never plays without a terminal, color or motion, or under 80×24, and any key skips it. |
 | `ui.agent_tabs` | `false` | `true` shows the open sessions as tabs under the chat header; `false` puts an `agents N` chip in the header that opens the agents panel (`tab`, `/agents`). Shown as "Show agent tabs" in `/config`. |
 | `ui.theme` | `steel` | Color theme the TUI and web share: `steel`, `frost`, `plum`, `moss`, `dune`, `dusk`, `rose`, `flexoki` or `tinta`. `/theme` in the TUI and the web palette set it. |
 | `ui.transparency` | `auto` | The desktop app's translucent sidebar and status bar over the system material (Settings > Appearance > Translucent window): `auto` (on for macOS, off elsewhere), `on` or `off`; never on Linux or with the system's Reduce transparency. |
@@ -121,7 +121,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `ui.transparency_level` | `75` | How solid the translucent window's tint over the desktop is (Settings > Appearance > Transparency), `40` to `95` percent; lower lets more of the desktop through. Under 75 text on the sidebar can fall below 4.5:1 over a white or black desktop. |
 | `ui.home_art_vis` | `60` | How strongly the Home background shows (the painting or the dot pattern), `0` to `100`. |
 | `ui.voice` | (empty) | The voice read aloud uses in the web and desktop app: a voice name the browser lists, or empty for the system's default. Settings > Appearance > Read-aloud voice lists the voices. |
-| `ui.reduce_motion` | `false` | `true` draws every `smithy` and `smithy stats` frame still: no sparks, shimmer or sliding bars (like `SMITHY_REDUCE_MOTION`). |
+| `ui.reduce_motion` | `false` | `true` draws every `smithy` and `smithy stats` frame still: no splash, shimmer or sliding bars (like `SMITHY_REDUCE_MOTION`). |
 | `git.branch` | `{type}/{key}-{slug}` | Branch names (`smithy names`); e.g. `agent/{key}-{slug}`. |
 | `git.worktree` | `{parent}/worktrees/{repo}-{branch}` | Where worktrees go. |
 | `git.worktree_auto_remove` | `false` | `true`: the daemon removes a project's worktree once its PR merged, when it is clean, unlocked and no session works in it ([Storage](#storage)). |
