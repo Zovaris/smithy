@@ -7,11 +7,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
@@ -32,8 +34,9 @@ const batchUsage = `usage: smithy batch <command>
       settings (warden.max, warden.cleanup, warden.mode, warden.merge: repo, then user); merge stays
       empty when unset and smithy brief refuses until you set the user's auto/manual answer. --risky marks each listed item id risky
       (an unknown id is an error). An auto task dir (auto-*, from smithy auto take): merge comes
-      from auto.merge (default manual), each item's model from its Model: header (route: left to
-      smithy route), speed route takes the mode's, and production is the base when it is the
+      from auto.merge (default manual), each item's model tier from its Model: header (route: left to
+      smithy route) and roster role from its Role: header (default build; the worker's model is
+      the roster model for that role, from smithy route), speed route takes the mode's, and production is the base when it is the
       repo's default branch, else false.
   set <batch> key=value...
       sets batch.json fields: merge auto|manual, production <branch>|false, cleanup auto|ask,
@@ -51,6 +54,7 @@ type batchItem struct {
 	Source   string   `json:"source,omitempty"`
 	Speed    string   `json:"speed"`
 	Model    string   `json:"model,omitempty"`
+	Role     string   `json:"role,omitempty"`
 	Base     string   `json:"base"`
 	Prereqs  []string `json:"prereqs"`
 	Branch   string   `json:"branch"`
@@ -59,6 +63,8 @@ type batchItem struct {
 	Route    string   `json:"route,omitempty"`
 	Risky    bool     `json:"risky,omitempty"`
 }
+
+var roleRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 
 // header is the value of a task file's `<name>:` header line.
 func header(text, name string) string {
@@ -275,6 +281,10 @@ func batchInit(args []string) error {
 		}
 		if m := header(text, "Model"); m == "cheap" || m == "mid" || m == "strong" {
 			it.Model = m
+		}
+		it.Role = roster.Build
+		if r := header(text, "Role"); roleRe.MatchString(r) {
+			it.Role = r
 		}
 		items = append(items, it)
 	}
