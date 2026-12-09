@@ -764,6 +764,40 @@ func absFile(p string) (string, error) {
 // Run runs one agent and returns the exit code. In the background it prints `<pid> <log>`;
 // otherwise it prints the agent's output once it ends.
 func Run(o Options) int {
+	if Started == nil || o.Bg {
+		return run(o)
+	}
+	end := Started(o, ResolveCLI(os.Getenv, installed))
+	rc := run(o)
+	end(rc)
+	return rc
+}
+
+// Started, when set, is told a headless run (not its --bg launcher) starts on cli and returns the
+// call told its exit code: it emits session_started{parent, role, model} like daemon sessions.
+var Started func(o Options, cli string) (end func(rc int))
+
+// RunModel runs o on the roster model id (<harness>:<provider>/<model>[#effort]), or on the
+// harness default when id is "".
+func RunModel(o Options, id string) int {
+	if id == "" {
+		return Run(o)
+	}
+	e, err := roster.ParseID(id)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "smithy agent:", err)
+		return 2
+	}
+	if o.Effort == "" {
+		o.Effort = e.Effort
+	}
+	return runEntry(o, roles.Entry{Agent: e.Harness, Model: e.CLIModel()}, nil)
+}
+
+// HarnessInstalled reports whether the harness's CLI is on PATH.
+func HarnessInstalled(h string) bool { return harnessInstalled(h) }
+
+func run(o Options) int {
 	cli := ResolveCLI(os.Getenv, installed)
 	if _, ok := APITarget(o, cli); ok {
 		return runAPI(o, cli)
@@ -974,7 +1008,7 @@ func Run(o Options) int {
 			}
 			fmt.Fprintln(os.Stderr, "smithy agent: nothing changed yet; retrying once on the next pool account")
 			o.poolSkip, o.PoolEnv, o.Account = []string{acct.Name}, nil, ""
-			return Run(o)
+			return run(o)
 		}
 		blockCard(o, acct.Name)
 		rc = ExitLimited
