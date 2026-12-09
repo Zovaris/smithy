@@ -41,7 +41,7 @@ if [ -n "${SKILL_TESTS:-}" ]; then
   home="$(mktemp -d)"; trap 'rm -rf "$home"' EXIT
   export SMITHY_HOME="${SMITHY_HOME:-$home}" WARDEN_HOME="${WARDEN_HOME:-$home/warden}"
   if [ -z "${SMITHY_BIN:-}" ]; then
-    go build -trimpath -o "$home/smithy" ./cmd/smithy || exit 1
+    go build -trimpath -o "$home/smithy" ./apps/cli/cmd/smithy || exit 1
     export SMITHY_BIN="$home/smithy"
   fi
   for d in $SKILL_TEST_DIRS; do bash "tests/$d/run.sh" || fail=1; done

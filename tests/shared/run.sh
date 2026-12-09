@@ -7,7 +7,7 @@ pass=0; fail=0
 t() { if eval "$2" >/dev/null 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; fi; }
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 if [ -z "${SMITHY_BIN:-}" ]; then
-  (cd "$S/../.." && go build -trimpath -o "$T/smithy-bin" ./cmd/smithy) || exit 1
+  (cd "$S/../.." && go build -trimpath -o "$T/smithy-bin" ./apps/cli/cmd/smithy) || exit 1
   export SMITHY_BIN="$T/smithy-bin"
 fi
 # The host agent session must not leak into the tests.

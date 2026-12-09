@@ -1,6 +1,6 @@
 # 0010 · A Node toolchain for the web UI, in apps/web/ only
 
-- Status: accepted; committing `internal/web/dist` superseded by ADR 0011; superseded in part by [0020](0020-one-build.md) (one build): there is no `-tags harness` build any more
+- Status: accepted; committing `apps/cli/internal/surface/web/dist` superseded by ADR 0011; superseded in part by [0020](0020-one-build.md) (one build): there is no `-tags harness` build any more
 - Date: 2026-11-24
 
 ## Context and Problem Statement
@@ -14,9 +14,9 @@ harness build's exceptions), and `go build` must keep working on a machine witho
 - `apps/web/` is the only place with a Node toolchain: Preact with `preact/compat` aliased as React,
   `@zovaris/sephiro` (exact version) with smithy's own Steel theme, Vite, TypeScript and Vitest.
   `package-lock.json` is committed; CI installs with `npm ci`.
-- `npm run build` writes into `internal/web/dist`, which is committed and embedded with `go:embed`
-  by `internal/web` (`//go:build harness`). `go build` needs no Node; the skills build embeds nothing.
-- CI rebuilds `apps/web/` and fails when `internal/web/dist` differs from the commit (stale dist), and
+- `npm run build` writes into `apps/cli/internal/surface/web/dist`, which is committed and embedded with `go:embed`
+  by `apps/cli/internal/surface/web` (`//go:build harness`). `go build` needs no Node; the skills build embeds nothing.
+- CI rebuilds `apps/web/` and fails when `apps/cli/internal/surface/web/dist` differs from the commit (stale dist), and
   when the gzipped JS+CSS of the first load is above its budget (`apps/web/scripts/budget.mjs`; 120 KB when
   this was decided, 36 KB now).
 - The page is static and holds no secret: the daemon serves it to loopback Hosts, and to `*.ts.net`

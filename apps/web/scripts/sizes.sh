@@ -2,7 +2,7 @@
 # Control size check (apps/web/scripts/sizes.mjs): every route of the web UI at 1440 and 390 wide, on a
 # throwaway SMITHY_HOME and `smithy daemon --demo` with one project and a few sessions. Every
 # visible control must be 32px tall.
-# Needs the web build (internal/web/dist/app) and Playwright's chromium (npx playwright install
+# Needs the web build (apps/cli/internal/surface/web/dist/app) and Playwright's chromium (npx playwright install
 # chromium in apps/web/); without them it skips with a note, unless SMITHY_REQUIRE_SIZES=1 (CI).
 # DEMO_CHROME=<browser path> uses an installed browser instead of Playwright's chromium.
 # SIZES_BROWSER=webkit runs the same walk in Playwright's WebKit (Safari's engine): it needs
@@ -14,7 +14,7 @@ skip() {
   echo "note: control size check skipped: $*" >&2
   exit 0
 }
-[ -f "$root/internal/web/dist/app/index.html" ] || skip "no web build (cd apps/web && npm run build)"
+[ -f "$root/apps/cli/internal/surface/web/dist/app/index.html" ] || skip "no web build (cd apps/web && npm run build)"
 [ -d "$root/apps/web/node_modules/playwright" ] || skip "no apps/web/node_modules (cd apps/web && npm ci)"
 engine="${SIZES_BROWSER:-chromium}"
 if [ -z "${DEMO_CHROME:-}" ] || [ "$engine" != chromium ]; then
@@ -24,7 +24,7 @@ fi
 work="$(mktemp -d)"
 trap '"$work/bin/smithy" stop >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/home" "$work/repo"
-(cd "$root" && go build -trimpath -o "$work/bin/smithy" ./cmd/smithy) || exit 1
+(cd "$root" && go build -trimpath -o "$work/bin/smithy" ./apps/cli/cmd/smithy) || exit 1
 # A stand-in claude so the demo daemon has one agent ready; --demo never runs it.
 printf '#!/bin/sh\necho "claude 2.0.0 (stand-in)"\n' >"$work/bin/claude" && chmod +x "$work/bin/claude"
 export SMITHY_HOME="$work/home" PATH="$work/bin:$PATH"

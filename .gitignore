@@ -3,8 +3,8 @@
 node_modules/
 .claude/worktrees/
 # build and test output
-/internal/web/dist/*
-!/internal/web/dist/placeholder.html
+/apps/cli/internal/surface/web/dist/*
+!/apps/cli/internal/surface/web/dist/placeholder.html
 apps/web/dist/
 apps/web/dist-app/
 *.out

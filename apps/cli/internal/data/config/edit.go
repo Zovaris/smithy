@@ -1,0 +1,313 @@
+package config
+
+import (
+	"fmt"
+	"math"
+	"net"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+var enums = map[string][]string{
+	"tasks.location":  {"repo", "local", "board"},
+	"tasks.commit":    {"true", "false"},
+	"tasks.ignore":    {"gitignore", "exclude"},
+	"warden.merge":    {"ask", "auto", "manual"},
+	"warden.cleanup":  {"auto", "ask"},
+	"warden.mode":     {"smelt fast", "smelt normal", "smelt full", "plain"},
+	"agent.effort":    {"low", "medium"},
+	"auto.mode":       {"labeled", "all"},
+	"auto.sandbox":    {"off", "native"},
+	"tend.daemon":     {"off", "watch", "fix"},
+	"daemon.mode":     {"attached", "linger", "persistent"},
+	"remote.tailnet":  {"on", "off"},
+	"notify.style":    {"emoji", "plain"},
+	"auto.merge":      {"manual", "auto"},
+	"ui.theme":        {"steel", "frost", "plum", "moss", "dune", "dusk", "rose", "flexoki", "tinta"},
+	"ui.transparency": {"auto", "on", "off"},
+	"ui.home_art":     {"random", "off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"},
+}
+
+var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.offered": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true,
+	"ci.none": true, "git.worktree_auto_remove": true, "remote.tailnet_ephemeral": true}
+
+var numbers = map[string]bool{"warden.max": true, "warden.stuck_minutes": true, "ask.timeout": true, "agent.timeout": true,
+	"watch.every": true, "watch.max": true, "decide.timeout": true, "auto.max_per_day": true, "auto.every": true, "auto.session_hours": true,
+	"auto.max_cost_per_day": true, "session.goal_max_turns": true, "session.goal_max_cost": true, "session.auto_compact_percent": true, "schedule.grace": true, "ui.home_art_vis": true, "ui.transparency_level": true}
+
+// decimals are read with ParseFloat; the other numbers with Atoi.
+var decimals = map[string]bool{"auto.max_cost_per_day": true, "session.goal_max_cost": true, "watch.every": true, "watch.max": true, "auto.session_hours": true,
+	"warden.stuck_minutes": true, "agent.timeout": true, "ask.timeout": true}
+
+// atLeastOne are whole numbers the code rejects below 1.
+var atLeastOne = map[string]bool{"warden.max": true, "auto.every": true, "session.auto_compact_percent": true, "schedule.grace": true}
+
+var lists = map[string]bool{"route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
+	"linear.team": true, "linear.project": true, "linear.states": true}
+
+var (
+	chainEntryRe = regexp.MustCompile(`^(session|api:[A-Za-z0-9._/@+-]{1,160}|acp:[a-z][a-z0-9_-]{0,63}|[a-z][a-z0-9_-]{0,63}(:[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127})?)$`)
+	providerRe   = regexp.MustCompile(`^provider\.([a-z][a-z0-9_-]{0,63})\.(url|harness|protocol|models)$`)
+	modelIDRe    = regexp.MustCompile(`^[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127}$`)
+)
+
+// ProviderProtocols are the wire protocols a custom API provider may speak.
+var ProviderProtocols = []string{"openai", "anthropic"}
+
+// ProviderNames are the custom providers the user's settings file names (provider.<name>.*),
+// sorted. Only the user's file: a repo's settings never add a provider a key could be sent to.
+func ProviderNames() []string {
+	m, err := loadFile(UserFile())
+	if err != nil {
+		return nil
+	}
+	ps, _ := m["provider"].(map[string]any)
+	var out []string
+	for n, v := range ps {
+		if _, ok := v.(map[string]any); ok && providerRe.MatchString("provider."+n+".url") {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// normalizeChain checks a roles.<role> value: a comma list of <agent>:<model>, <agent> or session
+// (the grammar apps/cli/internal/agent/roles parses).
+// RoleNames are the roles a roles.<name> setting can name, in the order the settings show them.
+var RoleNames = []string{"main", "cheap", "strong", "decisions", "btw"}
+
+func normalizeChain(key, value string) (string, string, error) {
+	if !slices.Contains(RoleNames, strings.TrimPrefix(key, "roles.")) {
+		return "", "", fmt.Errorf("%s: unknown role; the roles are %s", key, strings.Join(RoleNames, ", "))
+	}
+	var parts []string
+	for _, p := range strings.Split(value, ",") {
+		if p = strings.TrimSpace(p); p == "" {
+			continue
+		}
+		if !chainEntryRe.MatchString(p) || strings.HasPrefix(p, "session:") {
+			return "", "", fmt.Errorf("%s: bad entry %q: <agent>:<model>, <agent> or session, comma separated", key, p)
+		}
+		parts = append(parts, p)
+	}
+	return strings.Join(parts, ","), "", nil
+}
+
+// normalizeProvider checks provider.<name>.url, .protocol, .models and .harness; the provider's key is
+// never a setting: it lives in smithy's auth store.
+func normalizeProvider(key, value string) (string, string, error) {
+	m := providerRe.FindStringSubmatch(key)
+	if m == nil {
+		name := strings.Split(key+"..", ".")[1]
+		return "", "", fmt.Errorf("%s: a provider takes only url, protocol, models and harness settings; its key goes in smithy auth set provider-%s", key, name)
+	}
+	v := strings.TrimSpace(value)
+	switch m[2] {
+	case "protocol":
+		v = strings.ToLower(v)
+		if !slices.Contains(ProviderProtocols, v) {
+			return "", "", fmt.Errorf("%s must be openai or anthropic, got %q", key, value)
+		}
+		return v, "", nil
+	case "models":
+		var ids []string
+		for _, id := range strings.Split(v, ",") {
+			if id = strings.TrimSpace(id); id == "" {
+				continue
+			}
+			if !modelIDRe.MatchString(id) {
+				return "", "", fmt.Errorf("%s: bad model %q (letters, digits and ._:/@+- only)", key, id)
+			}
+			ids = append(ids, id)
+		}
+		return strings.Join(ids, ","), "", nil
+	}
+	if m[2] == "harness" {
+		if v != "claude" {
+			return "", "", fmt.Errorf("%s: only claude takes a custom provider (docs/model-roles.md)", key)
+		}
+		return v, "", nil
+	}
+	u, err := url.Parse(v)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil {
+		return "", "", fmt.Errorf("%s must be an http(s)://host… URL with no user or password in it", key)
+	}
+	if u.RawQuery != "" || u.ForceQuery || strings.Contains(v, "#") {
+		return "", "", fmt.Errorf("%s takes no ?query or #fragment: a key in the URL would show in settings; set it with smithy auth set provider-%s", key, m[1])
+	}
+	if u.Scheme == "http" && !Loopback(u.Hostname()) {
+		return "", "", fmt.Errorf("%s: plain http only on this machine (127.0.0.1, localhost); use https", key)
+	}
+	return v, "", nil
+}
+
+// Loopback reports whether host is this machine (localhost or a loopback IP), the only place a
+// provider may be reached over plain http.
+func Loopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// KindOf is the input a key takes: bool, enum (with its options), number, list (comma) or text.
+func KindOf(key string) (string, []string) {
+	switch {
+	case bools[key]:
+		return "bool", []string{"true", "false"}
+	case enums[key] != nil:
+		return "enum", enums[key]
+	case numbers[key]:
+		return "number", nil
+	case lists[key], strings.HasPrefix(key, "roles."):
+		return "list", nil
+	}
+	return "text", nil
+}
+
+// Secret reports a key whose value is a secret itself; *.key_env keys hold a variable's name, not a secret.
+func Secret(key string) bool {
+	last := key[strings.LastIndex(key, ".")+1:]
+	for _, w := range []string{"token", "secret", "password", "api_key", "apikey"} {
+		if strings.Contains(strings.ToLower(last), w) {
+			return true
+		}
+	}
+	return false
+}
+
+// AutoArchiveKey archives sessions idle for that long: off, or a number of days (10d, 30).
+const AutoArchiveKey = "sessions.auto_archive"
+
+// ArchiveDays reads sessions.auto_archive: "", off (0) or a whole number of days, with or without
+// a trailing d.
+func ArchiveDays(v string) (int, error) {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if v == "" || v == "off" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSuffix(v, "d"))
+	if err != nil || n < 1 {
+		return 0, fmt.Errorf("%s must be off or a number of days like 10d, 15d, 30d or 45, got %q", AutoArchiveKey, v)
+	}
+	return n, nil
+}
+
+// typed checks value against the key's kind and returns its saved form.
+func typed(key, value string) (string, error) {
+	v := strings.TrimSpace(value)
+	if key == AutoArchiveKey {
+		n, err := ArchiveDays(v)
+		if err != nil {
+			return "", err
+		}
+		if n == 0 {
+			return "off", nil
+		}
+		return strconv.Itoa(n) + "d", nil
+	}
+	kind, opts := KindOf(key)
+	switch kind {
+	case "bool":
+		switch strings.ToLower(v) {
+		case "true", "false":
+			return strings.ToLower(v), nil
+		}
+		return "", fmt.Errorf("%s must be true or false, got %q", key, value)
+	case "enum":
+		for _, o := range opts {
+			if strings.EqualFold(v, o) {
+				return o, nil
+			}
+		}
+		return "", fmt.Errorf("%s must be one of %s, got %q", key, strings.Join(opts, ", "), value)
+	case "number":
+		if key == "session.auto_compact_percent" {
+			if n, err := strconv.Atoi(v); err != nil || n < 1 || n > 99 {
+				return "", fmt.Errorf("%s must be a whole number from 1 to 99, got %q", key, value)
+			}
+		}
+		if key == "ui.home_art_vis" {
+			if n, err := strconv.Atoi(v); err != nil || n < 0 || n > 100 {
+				return "", fmt.Errorf("%s must be a whole number from 0 to 100, got %q", key, value)
+			}
+		}
+		if key == "ui.transparency_level" {
+			if n, err := strconv.Atoi(v); err != nil || n < 40 || n > 95 {
+				return "", fmt.Errorf("%s must be a whole number from 40 to 95, got %q", key, value)
+			}
+		}
+		if decimals[key] {
+			if f, err := strconv.ParseFloat(v, 64); err != nil || f < 0 || math.IsNaN(f) || math.IsInf(f, 0) {
+				return "", fmt.Errorf("%s must be a non-negative number, got %q", key, value)
+			}
+			return v, nil
+		}
+		if n, err := strconv.Atoi(v); err != nil || n < 0 || (atLeastOne[key] && n < 1) {
+			if atLeastOne[key] {
+				return "", fmt.Errorf("%s must be a whole number of at least 1, got %q", key, value)
+			}
+			return "", fmt.Errorf("%s must be a non-negative whole number, got %q", key, value)
+		}
+		return v, nil
+	case "list":
+		var parts []string
+		for _, p := range strings.Split(v, ",") {
+			if p = strings.TrimSpace(p); p != "" {
+				parts = append(parts, p)
+			}
+		}
+		return strings.Join(parts, ","), nil
+	}
+	return value, nil
+}
+
+// scopeFile is the file `smithy config set` writes: the user's, or with repo this repo's .smithy/config.json.
+func scopeFile(repo bool) (string, error) {
+	if !repo {
+		return UserFile(), nil
+	}
+	file := RepoFile()
+	if file == "" {
+		return "", fmt.Errorf("not in a git repo")
+	}
+	return file, nil
+}
+
+// Apply validates and saves key = value in the user's or the repo's file, the path `smithy config set`
+// takes; it returns the file, the saved value and a note for the user.
+func Apply(repo bool, key, value string) (file, saved, note string, err error) {
+	if err = ValidKey(key); err != nil {
+		return
+	}
+	if repo && UserOnly(key) {
+		err = fmt.Errorf("%s is read from your user settings only, so a repo can't send your keys elsewhere: drop --repo", key)
+		return
+	}
+	if file, err = scopeFile(repo); err != nil {
+		return
+	}
+	if saved, note, err = Normalize(key, value); err != nil {
+		return
+	}
+	err = Set(file, key, saved)
+	return
+}
+
+// Remove unsets key in the user's or the repo's file, the path `smithy config unset` takes.
+func Remove(repo bool, key string) (string, bool, error) {
+	if err := ValidKey(key); err != nil {
+		return "", false, err
+	}
+	file, err := scopeFile(repo)
+	if err != nil {
+		return "", false, err
+	}
+	found, err := Unset(file, key)
+	return file, found, err
+}

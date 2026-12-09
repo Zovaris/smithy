@@ -84,6 +84,6 @@
   color-scheme: dark;
 }
 
-/* The other ui.theme palettes live in theme/accents/<name>.css, shared with the TUI (internal/tui/kit/theme.go
+/* The other ui.theme palettes live in theme/accents/<name>.css, shared with the TUI (apps/cli/internal/surface/tui/kit/theme.go
    palettes). Each loads only when picked (lib/theme.ts), off the first load: data-accent swaps the whole palette
    onto Sephiro's tokens through the --t-* layer; steel sets none. */

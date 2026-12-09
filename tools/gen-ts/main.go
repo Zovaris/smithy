@@ -27,45 +27,45 @@ const Out = "apps/web/src/lib/api.gen.ts"
 
 // roots are the types the web app uses; everything they reference comes along.
 var roots = []struct{ pkg, name string }{
-	{"internal/live", "Msg"},
-	{"internal/live", "SubscribeParams"},
-	{"internal/live", "SubscribeResult"},
-	{"internal/live", "UnsubscribeParams"},
-	{"internal/api", "ProjectList"},
-	{"internal/api", "State"},
-	{"internal/api", "Services"},
-	{"internal/api", "SessionList"},
-	{"internal/api", "TaskBoard"},
-	{"internal/api", "PlanList"},
-	{"internal/api", "Plan"},
-	{"internal/api", "PlanFile"},
-	{"internal/api", "Setup"},
-	{"internal/api", "Job"},
-	{"internal/api", "JobOutput"},
-	{"internal/api", "BtwAnswer"},
-	{"internal/api", "BtwTurn"},
-	{"internal/api", "Handoff"},
-	{"internal/api", "ImportableSession"},
-	{"internal/api", "ImportedSession"},
-	{"internal/api", "PRView"},
-	{"internal/api", "PRDiffPage"},
-	{"internal/api", "PRList"},
-	{"internal/api", "CommitLog"},
-	{"internal/api", "CommitRefs"},
-	{"internal/api", "CommitDetail"},
-	{"internal/api", "FileSearch"},
-	{"internal/api", "StorageReport"},
-	{"internal/api", "StorageFreed"},
-	{"internal/api", "StorageWorktrees"},
-	{"internal/stats", "Report"},
+	{"apps/cli/internal/surface/live", "Msg"},
+	{"apps/cli/internal/surface/live", "SubscribeParams"},
+	{"apps/cli/internal/surface/live", "SubscribeResult"},
+	{"apps/cli/internal/surface/live", "UnsubscribeParams"},
+	{"apps/cli/internal/surface/api", "ProjectList"},
+	{"apps/cli/internal/surface/api", "State"},
+	{"apps/cli/internal/surface/api", "Services"},
+	{"apps/cli/internal/surface/api", "SessionList"},
+	{"apps/cli/internal/surface/api", "TaskBoard"},
+	{"apps/cli/internal/surface/api", "PlanList"},
+	{"apps/cli/internal/surface/api", "Plan"},
+	{"apps/cli/internal/surface/api", "PlanFile"},
+	{"apps/cli/internal/surface/api", "Setup"},
+	{"apps/cli/internal/surface/api", "Job"},
+	{"apps/cli/internal/surface/api", "JobOutput"},
+	{"apps/cli/internal/surface/api", "BtwAnswer"},
+	{"apps/cli/internal/surface/api", "BtwTurn"},
+	{"apps/cli/internal/surface/api", "Handoff"},
+	{"apps/cli/internal/surface/api", "ImportableSession"},
+	{"apps/cli/internal/surface/api", "ImportedSession"},
+	{"apps/cli/internal/surface/api", "PRView"},
+	{"apps/cli/internal/surface/api", "PRDiffPage"},
+	{"apps/cli/internal/surface/api", "PRList"},
+	{"apps/cli/internal/surface/api", "CommitLog"},
+	{"apps/cli/internal/surface/api", "CommitRefs"},
+	{"apps/cli/internal/surface/api", "CommitDetail"},
+	{"apps/cli/internal/surface/api", "FileSearch"},
+	{"apps/cli/internal/surface/api", "StorageReport"},
+	{"apps/cli/internal/surface/api", "StorageFreed"},
+	{"apps/cli/internal/surface/api", "StorageWorktrees"},
+	{"apps/cli/internal/work/stats", "Report"},
 }
 
 // methods is the live method table: package and variable name.
-var methods = struct{ pkg, name string }{"internal/live", "Methods"}
+var methods = struct{ pkg, name string }{"apps/cli/internal/surface/live", "Methods"}
 
 // rename gives a type a different TypeScript name (to avoid shadowing a global).
-var rename = map[string]string{"internal/live.Error": "LiveError", "internal/live.Msg": "LiveMsg",
-	"internal/stats.Report": "StatsReport", "internal/stats.View": "StatsView", "internal/stats.Row": "StatsRow"}
+var rename = map[string]string{"apps/cli/internal/surface/live.Error": "LiveError", "apps/cli/internal/surface/live.Msg": "LiveMsg",
+	"apps/cli/internal/work/stats.Report": "StatsReport", "apps/cli/internal/work/stats.View": "StatsView", "apps/cli/internal/work/stats.Row": "StatsRow"}
 
 // external types with a fixed TypeScript shape.
 var external = map[string]string{

@@ -12,7 +12,7 @@ export AGENT_CLI=custom
 gc="$(mktemp -d)"; export EVAL_GOCACHE="$gc"
 if [ -z "${SMITHY_BIN:-}" ]; then
   bin="$(mktemp -d)"; trap 'rm -rf "$bin" "$gc"' EXIT
-  go build -trimpath -o "$bin/smithy" ./cmd/smithy || exit 1; export SMITHY_BIN="$bin/smithy"
+  go build -trimpath -o "$bin/smithy" ./apps/cli/cmd/smithy || exit 1; export SMITHY_BIN="$bin/smithy"
 fi
 # An agent that does nothing: the hidden tests must fail on every task.
 out="$(AGENT_CMD=true tools/scripts/eval.sh -a none 2>&1)"

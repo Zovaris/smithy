@@ -28,11 +28,11 @@ jobs:
       - uses: ./.github/actions/webui
       - name: Compile Go tests and binaries for the pull request cache
         run: |
-          go test -run '^$' ./internal/web ./internal/daemon >/dev/null
+          go test -run '^$' ./apps/cli/internal/surface/web ./apps/cli/internal/surface/daemon >/dev/null
           go test -race -vet=off -covermode=atomic -coverprofile=cover.out -run '^$' ./... >/dev/null
-          go build -trimpath -o /dev/null ./cmd/smithy
+          go build -trimpath -o /dev/null ./apps/cli/cmd/smithy
           for t in windows/amd64 darwin/arm64; do
-            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -o /dev/null ./cmd/smithy
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -o /dev/null ./apps/cli/cmd/smithy
           done
       - uses: ./.github/actions/go-save
         with:
@@ -113,7 +113,7 @@ jobs:
         if: needs.scope.outputs.web == 'true' && needs.scope.outputs.go != 'true'
         env:
           SMITHY_REQUIRE_WEB_BUILD: "1"
-        run: go test ./internal/web ./internal/daemon
+        run: go test ./apps/cli/internal/surface/web ./apps/cli/internal/surface/daemon
       - name: Integration tests (CLI tests through the binary; the skills job runs the skill tests)
         if: env.PUSH != 'true' && needs.scope.outputs.go == 'true'
         env:
@@ -124,13 +124,13 @@ jobs:
       - name: Fuzz the live channel frames and calls (10s each)
         if: env.INTO_MAIN == 'true' && needs.scope.outputs.go == 'true'
         run: |
-          go test -run='^$' -fuzz=FuzzReadMessage -fuzztime=10s ./internal/wsframe
-          go test -run='^$' -fuzz=FuzzCall -fuzztime=10s ./internal/live
+          go test -run='^$' -fuzz=FuzzReadMessage -fuzztime=10s ./apps/cli/internal/net/wsframe
+          go test -run='^$' -fuzz=FuzzCall -fuzztime=10s ./apps/cli/internal/surface/live
       - name: Build for Windows and macOS (linux is built by the tests)
         if: env.INTO_MAIN == 'true' && needs.scope.outputs.go == 'true'
         run: |
           for t in windows/amd64 darwin/arm64; do
-            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -o /dev/null ./cmd/smithy
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -o /dev/null ./apps/cli/cmd/smithy
           done
       - uses: ./.github/actions/go-save
         if: steps.go.outcome == 'success' && (env.PUSH == 'true' || steps.go.outputs.warm != 'true')

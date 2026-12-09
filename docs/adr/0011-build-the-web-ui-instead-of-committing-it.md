@@ -2,18 +2,18 @@
 
 - Status: accepted; superseded in part by [0020](0020-one-build.md) (one build): there is no `-tags harness` build any more
 - Date: 2026-11-24
-- Supersedes: the "commit `internal/web/dist`" part of ADR 0010
+- Supersedes: the "commit `apps/cli/internal/surface/web/dist`" part of ADR 0010
 
 ## Context and Problem Statement
 
-ADR 0010 committed the built web UI (`internal/web/dist`, minified JS/CSS with hashed names) so
+ADR 0010 committed the built web UI (`apps/cli/internal/surface/web/dist`, minified JS/CSS with hashed names) so
 `go build` needs no Node, and CI failed when it was stale. The repo should hold sources only:
 generated files bloat diffs and every web change needed a committed rebuild.
 
 ## Decision Outcome
 
-- `npm run build` in `apps/web/` writes into `internal/web/dist/app`, which git ignores.
-- `internal/web/dist/placeholder.html` (plain HTML, Steel colours) is committed. When
+- `npm run build` in `apps/web/` writes into `apps/cli/internal/surface/web/dist/app`, which git ignores.
+- `apps/cli/internal/surface/web/dist/placeholder.html` (plain HTML, Steel colours) is committed. When
   `dist/app/index.html` is absent the harness build serves the placeholder, which says to run
   `npm ci && npm run build` in `apps/web/`. A clean clone builds both builds without Node.
 - CI builds the web UI before the jobs that build or test the harness build; the stale-dist check

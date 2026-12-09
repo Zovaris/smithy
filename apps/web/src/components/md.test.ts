@@ -58,17 +58,17 @@ describe("md inline", () => {
 });
 
 describe("plain path:line links", () => {
-  const known = (p: string) => p === "internal/x.go";
+  const known = (p: string) => p === "apps/cli/internal/x.go";
   it("links only a path the session knows, keeping the text around it", () => {
-    const out = linked("see internal/x.go:12 and other/y.go:3 now", known);
+    const out = linked("see apps/cli/internal/x.go:12 and other/y.go:3 now", known);
     const spans = out.filter((x) => typeof x !== "string") as N[];
     expect(spans).toHaveLength(1);
-    expect(spans[0].props).toMatchObject({ "data-path": "internal/x.go", "data-line": 12, children: "internal/x.go:12" });
+    expect(spans[0].props).toMatchObject({ "data-path": "apps/cli/internal/x.go", "data-line": 12, children: "apps/cli/internal/x.go:12" });
     expect(out.filter((x) => typeof x === "string").join("")).toBe("see  and other/y.go:3 now");
   });
   it("stays plain text without a session or a mention", () => {
-    expect(linked("internal/x.go:12", null)).toEqual(["internal/x.go:12"]);
+    expect(linked("apps/cli/internal/x.go:12", null)).toEqual(["apps/cli/internal/x.go:12"]);
     expect(inline("no paths here")).toEqual(["no paths here"]);
-    expect(typeof inline("at internal/x.go:4")[0]).not.toBe("string");
+    expect(typeof inline("at apps/cli/internal/x.go:4")[0]).not.toBe("string");
   });
 });
