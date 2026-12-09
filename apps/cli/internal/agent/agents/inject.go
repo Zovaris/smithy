@@ -421,6 +421,9 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 	if batch, id := cardOf(o.Log, o.Cwd); batch != "" {
 		env["SMITHY_MCP_CARD"] = batch + "/" + id
 	}
+	if o.Profile == "auto" || o.Bg || getenv(WorkerEnv) != "" {
+		env["SMITHY_MCP_WORKER"] = "1"
+	}
 	if k := getenv("SMITHY_SESSION_KEY"); k != "" && !o.ReadOnly {
 		env["SMITHY_SESSION"], env["SMITHY_SESSION_KEY"] = getenv("SMITHY_SESSION"), k
 	}

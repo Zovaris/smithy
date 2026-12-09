@@ -28,6 +28,9 @@ An MCP server on stdin/stdout that smithy agent gives every driven CLI:
   board_*      list, show, claim and set tasks of the built-in tracker
   memory_*     search, add, update and forget smithy memory (user and project scope)
   secret_call  call an API with secret:<name> through the egress proxy; the key never returns
+  config_get, config_set
+               read settings; change one with smithy config set's checks (no secrets, no
+               owner-only keys; off for autonomous and launched workers)
   ask          ask the user a decision through smithy daemon (on the run's card in warden) and wait
   send, inbox, start_session
                in a daemon session (SMITHY_SESSION_KEY): message its parent, children or siblings,
@@ -35,7 +38,7 @@ An MCP server on stdin/stdout that smithy agent gives every driven CLI:
   task_run, task_output
                in a daemon session: run a test, build or long command in the background; its
                digested result arrives later as a message in the session
---readonly keeps search, board_list, board_show and memory_search. Inputs are validated and output is capped.`
+--readonly keeps search, board_list, board_show, memory_search and config_get. Inputs are validated and output is capped.`
 
 func registerMcp() {
 	if exe, err := os.Executable(); err == nil {
@@ -82,6 +85,11 @@ func registerMcp() {
 		} else {
 			fmt.Fprintln(os.Stderr, "smithy mcp: board and memory off:", err)
 		}
+		cfg := mcp.ConfigTools(card != "" || os.Getenv(agents.WorkerEnv) != "" || os.Getenv("SMITHY_MCP_WORKER") != "")
+		if ro {
+			cfg = cfg[:1]
+		}
+		tools = append(tools, cfg...)
 		if !ro {
 			p := &proxy.Proxy{Secrets: auth.Secret, Approve: proxy.EventsApprover(5*time.Minute, time.Second),
 				Log: func(e proxy.Entry) {

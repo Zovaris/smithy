@@ -26,7 +26,7 @@ import (
 )
 
 func BuiltinNames() []string {
-	return []string{"ask", "board_claim", "board_list", "board_set", "board_show", "inbox", "search", "secret_call", "send", "start_session", "task_output", "task_run"}
+	return []string{"ask", "board_claim", "board_list", "board_set", "board_show", "config_get", "config_set", "inbox", "search", "secret_call", "send", "start_session", "task_output", "task_run"}
 }
 
 // SearchTool searches files under root (the run's working folder) with smithy search's engines and caps.
