@@ -1,5 +1,9 @@
 # Model roles, fallbacks and custom providers
 
+> From v0.31 the roster in `config.json` replaces these chains: each model has a tier, roles and a
+> `fallback` list, and work is resolved by role and minimum tier on any harness (ADR 0025). The
+> `roles.*` chains below keep working until a roster exists. The custom provider part still applies.
+
 smithy picks a model by **role**. Each role is a chain: the first entry is the primary, the rest are
 fallbacks smithy moves to when an entry hits a usage limit, a quota or an auth error.
 
@@ -103,4 +107,4 @@ For claude smithy sets `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN` and blank
 For the others, set the provider up in that CLI's own config and name the CLI in the chain
 (`opencode:mygw/model`).
 
-See ADR 0019 for the design.
+See ADR 0019 for the design and [ADR 0025](adr/0025-roster-roles-and-spawn.md) for what replaces the chains.
