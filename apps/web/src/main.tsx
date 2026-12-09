@@ -281,7 +281,7 @@ function App() {
           onShell={currentServer() ? undefined : async (cmd, bg) => {
             await (await import("./lib/actions")).runShell(s.id, cmd, bg);
           }}
-          onImage={currentServer() ? undefined : async (f) => (await import("./lib/actions")).uploadImage(f)}
+          onImage={async (f) => (await import("./lib/actions")).uploadImage(f, s.id)}
           notice={<Suspense fallback={null}><Notices store={l.store} s={s} /></Suspense>}
           above={<>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
           onSend={async (text) => {
