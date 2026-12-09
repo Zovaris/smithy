@@ -1,6 +1,6 @@
 # 0006 · Judge tier for consult; decision models and a session watcher stay out
 
-- Status: proposed (decision-model part superseded by 0007)
+- Status: proposed (decision-model part superseded by 0007; the tier part superseded by [0025](0025-roster-roles-and-spawn.md): `judge` is now the `decide` role)
 - Date: 2026-11-19
 
 ## Context and Problem Statement
