@@ -37,6 +37,21 @@ var CodeMode func(apiloop.Tools) apiloop.Tools
 // registerHarness sets it, nil or a nil result means none.
 var APIMemory func(cwd string, readonly bool) apiloop.Tools
 
+// APISpawn is the spawn, await, get, cancel, answer and time tools for an API run in cwd (the
+// same command table as the CLI and MCP); registerHarness sets it, nil or a nil result means none.
+var APISpawn func(cwd string) apiloop.Tools
+
+// withSpawn adds the task tree tools to an API run's tools (not to a read-only run).
+func withSpawn(t apiloop.Tools, cwd string, readonly bool) apiloop.Tools {
+	if t == nil || APISpawn == nil || readonly {
+		return t
+	}
+	if s := APISpawn(cwd); s != nil {
+		return joined{t, s}
+	}
+	return t
+}
+
 // withMemory adds the memory tools to an API run's tools.
 func withMemory(t apiloop.Tools, cwd string, readonly bool) apiloop.Tools {
 	if t == nil || APIMemory == nil {
@@ -226,7 +241,7 @@ func runAPI(o Options, cli string) int {
 		return 1
 	}
 	defer set.Close()
-	loopTools := withCodeMode(withMemory(set, o.Cwd, o.ReadOnly), config.Get("agent.code_mode", "false") == "true")
+	loopTools := withCodeMode(withSpawn(withMemory(set, o.Cwd, o.ReadOnly), o.Cwd, o.ReadOnly), config.Get("agent.code_mode", "false") == "true")
 	res, err := apiloop.Run(ctx, p, apiloop.Request{Model: model, System: MemoryBlock(o.Cwd, string(prompt)), Messages: []apiloop.Message{apiloop.UserText(strings.TrimSpace(string(prompt)))}},
 		loopTools, apiSink{out: out, item: item, log: o.Log}, apiloop.Options{Provider: name, NoForget: o.ReadOnly})
 	fmt.Fprintln(out)
