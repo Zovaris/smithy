@@ -4,7 +4,7 @@
 # <out>/ripgrep-LICENSE.txt (ripgrep is MIT or Unlicense). tools/scripts/release-build.sh runs it; bump
 # version and sums together.
 set -eu
-version=14.1.1
+version=16.0.0
 out=${1:-stage}
 base=https://github.com/BurntSushi/ripgrep/releases/download/$version
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/rg.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
@@ -22,14 +22,18 @@ while read -r target triple ext sum; do
   esac
   x=; [ "$os" = windows ] && x=.exe
   mkdir -p "$out/$os-$arch"; cp "$tmp/$name/rg$x" "$out/$os-$arch/rg$x"
+  # ripgrep 14.1.1's macOS builds linked Homebrew's libpcre2 and failed on Macs without it.
+  if LC_ALL=C grep -a -q -e /opt/homebrew/ -e /usr/local/opt/ "$out/$os-$arch/rg$x"; then
+    echo "fetch-ripgrep: $name links a Homebrew library; it would not run on a Mac without it" >&2; exit 1
+  fi
   if [ ! -f "$out/ripgrep-LICENSE.txt" ]; then
     { echo "ripgrep $version, https://github.com/BurntSushi/ripgrep, dual-licensed MIT or Unlicense."
       echo; cat "$tmp/$name/LICENSE-MIT"; echo; cat "$tmp/$name/UNLICENSE"; } > "$out/ripgrep-LICENSE.txt"
   fi
 done <<'TARGETS'
-darwin/arm64 aarch64-apple-darwin tar.gz 24ad76777745fbff131c8fbc466742b011f925bfa4fffa2ded6def23b5b937be
-darwin/amd64 x86_64-apple-darwin tar.gz fc87e78f7cb3fea12d69072e7ef3b21509754717b746368fd40d88963630e2b3
-linux/arm64 aarch64-unknown-linux-gnu tar.gz c827481c4ff4ea10c9dc7a4022c8de5db34a5737cb74484d62eb94a95841ab2f
-linux/amd64 x86_64-unknown-linux-musl tar.gz 4cf9f2741e6c465ffdb7c26f38056a59e2a2544b51f7cc128ef28337eeae4d8e
-windows/amd64 x86_64-pc-windows-msvc zip d0f534024c42afd6cb4d38907c25cd2b249b79bbe6cc1dbee8e3e37c2b6e25a1
+darwin/arm64 aarch64-apple-darwin tar.gz 5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1
+darwin/amd64 x86_64-apple-darwin tar.gz aa9183b0e0bfac03c5818895ad18b75001c402d230063898abfe5a58cd413caa
+linux/arm64 aarch64-unknown-linux-gnu tar.gz 0b0bddcfaf42be1f3c56bf929d70defd1a2d96f2577aecbd7029a3734ddb4740
+linux/amd64 x86_64-unknown-linux-musl tar.gz 54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0
+windows/amd64 x86_64-pc-windows-msvc zip f418ae83e63046a94a7b5f3a44bf3a169f66e689164856ecee02547131c73931
 TARGETS

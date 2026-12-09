@@ -56,10 +56,17 @@ and opens that server. Clicking such a link later asks first, then adds the serv
 runs (closing the window keeps it in the tray) it shows a native notification for each new inbox
 notice. It updates itself from the tray (Check for updates).
 
-The app is not notarized or code signed, so each OS warns once:
+Easiest: pick 3 when `install.sh` asks what to install (or pass `--desktop`; `--no-cli` installs the app alone). It downloads the installer for
+your platform, checks it against the release's `desktop-checksums.txt` and its build attestation,
+and installs it: `smithy.app` in `/Applications` (`~/Applications` if that is not writable) on
+macOS, `~/.local/bin/smithy-desktop` (an AppImage) on Linux x64, the setup on Windows. There is no
+build for Intel macOS or Linux arm64 yet. With Homebrew: `brew install --cask sthbryan/tap/smithy-desktop`.
+
+The app is not notarized or code signed, so a manual download warns once:
 
 - **macOS**: move it to Applications, then run `xattr -dr com.apple.quarantine /Applications/smithy.app`
-  (or open it, then System Settings > Privacy & Security > Open Anyway).
+  (or open it, then System Settings > Privacy & Security > Open Anyway). The installer and the
+  cask do this for you.
 - **Windows**: SmartScreen says it protected your PC: More info > Run anyway.
 - **Linux**: `chmod +x` the AppImage, or install the `.deb`.
 

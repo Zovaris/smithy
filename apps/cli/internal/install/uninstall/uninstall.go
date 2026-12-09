@@ -155,6 +155,18 @@ func Gather(purge bool, engine string) Plan {
 	} else if copiedFrom(layout.Link(), data) {
 		p.Paths = append(p.Paths, layout.Link()) // a copy (not a link) of one of smithy's installed versions
 	}
+	// The smt shortcut and the desktop app's AppImage link, when they point into smithy's data.
+	for _, n := range []string{"smt", "smithy-desktop"} {
+		l := filepath.Join(layout.BinDir(), n)
+		if t, err := os.Readlink(l); err == nil {
+			if !filepath.IsAbs(t) {
+				t = filepath.Join(layout.BinDir(), t)
+			}
+			if inside(t, data) {
+				p.Paths = append(p.Paths, l)
+			}
+		}
+	}
 	for _, d := range lines(layout.SkillsManifest()) {
 		fi, err := os.Lstat(d)
 		rel, rerr := filepath.Rel(layout.UserHome(), d)

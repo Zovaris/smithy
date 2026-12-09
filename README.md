@@ -57,7 +57,8 @@ skills into every agent it finds. No Node needed.
 
 - Binary only: `curl ... | sh -s -- --no-skills` (add the skills later with `smithy skills install`).
 - Pin a version: `curl ... | sh -s 0.29.0` (v0.28 or later).
-- The binary lands in `~/.local/bin/smithy`. If that folder is not on PATH, the script prints the line to add.
+- The binary lands in `~/.local/bin/smithy`, with `smt` as a short name. If that folder is not on PATH, the script prints the line to add.
+- Homebrew: `brew install sthbryan/tap/smithy-cli` (same `smithy` and `smt` commands).
 - Requires git. The attestation check needs [`gh`](https://cli.github.com); without `gh`, PRs fall
   back to `GH_TOKEN` or a compare URL.
 
@@ -69,9 +70,16 @@ Then, in your agent:
 
 ### Desktop app
 
-Each release attaches the desktop app for macOS (`.dmg`), Linux (`.AppImage`, `.deb`) and
-Windows (`.setup.exe`). It opens on this machine's daemon, or connects to a saved server, and
-updates itself. Downloads and the macOS first-run step: [docs/install.md](docs/install.md#desktop-app).
+[![macOS (Apple Silicon)](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-darwin-aarch64.dmg)
+[![Windows](https://img.shields.io/badge/Windows-x64-0078D4)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-windows-x86_64.setup.exe)
+[![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?logo=linux&logoColor=black)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-linux-x86_64.AppImage)
+[![Linux deb](https://img.shields.io/badge/Linux-.deb-A81D33?logo=debian)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-linux-x86_64.deb)
+
+The installer asks what to install (CLI, skills, desktop app; `--desktop`, `--no-desktop`), or
+`brew install --cask sthbryan/tap/smithy-desktop`. It opens on this machine's daemon, or connects
+to a saved server, and updates itself. The app is not notarized: the installer and the cask clear
+the macOS quarantine flag; a manual `.dmg` download needs the first-run step in
+[docs/install.md](docs/install.md#desktop-app).
 
 ### Update
 
