@@ -86,7 +86,7 @@ type chatMsg struct {
 type anchor struct{ offset, i, r, width int }
 
 type chatView struct {
-	sideShut      map[string]bool // agent groups in the side list that are shut, by group key
+	sideShut      map[string]bool
 	th            kit.Theme
 	resume        []string // the command that reopens this chat (OSC 7577); the open session is appended
 	resumeDir     string

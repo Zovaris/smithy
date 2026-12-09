@@ -343,7 +343,6 @@ func OwnerOnly(key string) bool {
 	if UserOnly(key) || strings.HasPrefix(key, "connect.") && strings.HasSuffix(key, ".users") {
 		return true
 	}
-	// A parent key (daemon, guard, linear) replaces its whole subtree, owner-only children included.
 	for _, k := range append(slices.Clone(Known), Setting{Key: "provider.x.url"}, Setting{Key: "usage.x"}, Setting{Key: "connect.x.users"}) {
 		if strings.HasPrefix(k.Key, key+".") {
 			return true

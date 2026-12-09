@@ -99,7 +99,6 @@ func configGuard(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// ownerSettingGuard refuses a caller other than the daemon token a key config.OwnerOnly names.
 func ownerSettingGuard(w http.ResponseWriter, r *http.Request, key string) bool {
 	if config.OwnerOnly(key) && r.Header.Get("X-Smithy-Who") != "local" {
 		writeJSON(w, 403, map[string]string{"error": config.OwnerOnlyError(key).Error()})

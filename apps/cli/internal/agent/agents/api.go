@@ -41,7 +41,6 @@ var APIMemory func(cwd string, readonly bool) apiloop.Tools
 // same command table as the CLI and MCP); registerHarness sets it, nil or a nil result means none.
 var APISpawn func(cwd string) apiloop.Tools
 
-// withSpawn adds the task tree tools to an API run's tools (not to a read-only run).
 func withSpawn(t apiloop.Tools, cwd string, readonly bool) apiloop.Tools {
 	if t == nil || APISpawn == nil || readonly {
 		return t

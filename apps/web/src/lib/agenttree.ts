@@ -1,6 +1,3 @@
-// The agents tree the Agents panel and a session's family show: every depth indented, siblings of
-// one role and model folded into a group row with progress, each child's result line, and the
-// breadcrumb from a child up to its root. Plain functions over the folded store.
 import type { Sess, Store } from "./store";
 
 export type Row =
@@ -9,17 +6,19 @@ export type Row =
 
 const live = (s: Sess) => s.status === "working" || s.status === "needs_you";
 
-// running is how many of the sessions work or wait on you, the N of N/max.
+/** running is how many of the sessions work or wait on you, the N of N/max. */
 export const running = (l: Sess[]): number => l.filter(live).length;
 
-// maxOf is session.max from the settings rows: 20 to 100, 20 when unset or not a number.
+/** maxOf is session.max from the settings rows: 20 to 100, 20 when unset or not a number. */
 export function maxOf(rows: { key: string; value: string }[]): number {
   const n = Number(rows.find((r) => r.key === "session.max")?.value.trim());
   return Number.isInteger(n) && n >= 20 && n <= 100 ? n : 20;
 }
 
-// withKids is the live sessions of all plus every descendant of theirs, finished or not, in order:
-// a working parent keeps the children that already reported.
+/**
+ * withKids is the live sessions of all plus every descendant of theirs, finished or not, in order:
+ * a working parent keeps the children that already reported.
+ */
 export function withKids(all: Sess[], liveOnes: Sess[]): Sess[] {
   const keep = new Set(liveOnes.map((s) => s.id));
   for (let grew = true; grew; ) {
@@ -32,8 +31,10 @@ export function withKids(all: Sess[], liveOnes: Sess[]): Sess[] {
   return all.filter((s) => keep.has(s.id));
 }
 
-// agentRows is the tree of l as rows. Siblings (same parent) with one role and model, two or more,
-// become a group row, its members one level deeper; a key in collapsed hides a group's members.
+/**
+ * agentRows is the tree of l as rows. Siblings (same parent) with one role and model, two or more,
+ * become a group row, its members one level deeper; a key in collapsed hides a group's members.
+ */
 export function agentRows(l: Sess[], collapsed: Set<string>): Row[] {
   const ids = new Set(l.map((s) => s.id));
   const kids = new Map<string, Sess[]>();
@@ -80,7 +81,7 @@ export function agentRows(l: Sess[], collapsed: Set<string>): Row[] {
   return out;
 }
 
-// crumbs is the ancestors of id that exist, the root first; it stops on a cycle.
+/** crumbs is the ancestors of id that exist, the root first; it stops on a cycle. */
 export function crumbs(st: Store, id: string): Sess[] {
   const up: Sess[] = [];
   const seen = new Set([id]);
@@ -93,9 +94,11 @@ export function crumbs(st: Store, id: string): Sess[] {
 
 const MOST = 120;
 
-// resultLine is the one line a child hands its parent: the first `summary:` of its standard
-// result, else its `done:` state with the verdict, else the last line of its last answer; "" before
-// it has said anything.
+/**
+ * resultLine is the one line a child hands its parent: the first `summary:` of its standard
+ * result, else its `done:` state with the verdict, else the last line of its last answer; "" before
+ * it has said anything.
+ */
 export function resultLine(st: Store, id: string): string {
   const cv = st.convo[id] ?? [];
   let text = "";

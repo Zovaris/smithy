@@ -55,7 +55,6 @@ function Tend({ store }: { store: Store }) {
 
 const live = (s: Sess) => s.status === "working" || s.status === "needs_you";
 
-// useMax is session.max, how many sessions may work at once.
 function useMax(): number {
   const [n, set] = useState(20);
   useEffect(() => void loadSettings().then((s) => set(maxOf(s.settings)), () => {}), []);
@@ -81,7 +80,6 @@ function Row({ store, s, depth, here }: { store: Store; s: Sess; depth: number; 
   );
 }
 
-// Tree is the agents as an indented tree to any depth; siblings of one role and model fold into a row that opens and shuts.
 function Tree({ store, list, cur }: { store: Store; list: Sess[]; cur: string }) {
   const [shut, setShut] = useState<Set<string>>(new Set());
   const toggle = (k: string) => setShut((p) => { const n = new Set(p); if (!n.delete(k)) n.add(k); return n; });

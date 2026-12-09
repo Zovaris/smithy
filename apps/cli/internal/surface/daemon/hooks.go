@@ -13,8 +13,6 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/pty"
 )
 
-// hookTokens holds the status-hook token of each running PTY task: one random token per task,
-// kept in memory only, gone when the task ends or the daemon restarts.
 type hookTokens struct {
 	mu sync.Mutex
 	m  map[string]string
@@ -53,13 +51,10 @@ func (sv *Server) IssueHook(task string) string { return sv.taskHooks.issue(task
 // RevokeHook ends task's hook token (the task became terminal some other way).
 func (sv *Server) RevokeHook(task string) { sv.taskHooks.revoke(task) }
 
-// hookSetter is a runner whose PTY turns post status to the daemon's hook for their session.
 type hookSetter interface {
 	SetHook(issue func() (env []string, revoke func()))
 }
 
-// hookEnv issues session id a hook token for one PTY turn: the env that names the hook URL and
-// token, and the call that revokes it when the turn ends. No HookBase: no hook.
 func (sv *Server) hookEnv(id string) ([]string, func()) {
 	if sv.HookBase == "" {
 		return nil, func() {}
@@ -70,8 +65,6 @@ func (sv *Server) hookEnv(id string) ([]string, func()) {
 
 var hookStatus = map[string]string{"working": StatusWorking, "waiting": StatusNeedsYou, "done": StatusDone}
 
-// taskHook is POST /v1/hooks/<task>: the status hook of a PTY child. It is public (the child holds
-// no daemon token) but loopback-only and answers 404 to any token but the task's own.
 func (sv *Server) taskHook(w http.ResponseWriter, r *http.Request, task string) {
 	notFound := func() { writeJSON(w, 404, map[string]string{"error": "not found"}) }
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err != nil || !net.ParseIP(host).IsLoopback() || viaTunnel(r) {

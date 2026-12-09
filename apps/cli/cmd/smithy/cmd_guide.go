@@ -11,7 +11,6 @@ import (
 //go:embed guide/*.md
 var guideFS embed.FS
 
-// guideTopics maps a smithy guide topic to its file, a copy of use-smithy's reference of the same name.
 var guideTopics = map[string]string{
 	"delegate": "DELEGATE.md",
 	"settings": "SETTINGS.md",

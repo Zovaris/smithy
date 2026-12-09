@@ -56,8 +56,6 @@ func Save(r Roster) error {
 	return config.Set(config.UserFile(), Key, string(b))
 }
 
-// userSource reads the user's own settings only: a migration writes the user's roster, so a
-// cloned repo's models.* or roles.* must never reach it.
 func userSource(key string) (string, bool) {
 	v, err := config.UserGet(key, "")
 	return v, err == nil && v != ""

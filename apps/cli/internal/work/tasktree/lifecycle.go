@@ -127,7 +127,6 @@ func (tr *Tree) Spawn(_ context.Context, q Req) (string, error) {
 	return t.ID, tr.Drain()
 }
 
-// check fills t's role and model and returns why the spawn is refused ("" when allowed).
 func (tr *Tree) check(r roster.Roster, t *Task, parentRole, model string) string {
 	max := r.Limits.MaxDepth
 	if max <= 0 {
@@ -463,7 +462,6 @@ func Title(prompt, id string) string {
 	return id
 }
 
-// changed lists the files git shows changed in dir (nil outside a repo).
 func changed(dir string) []string {
 	if dir == "" {
 		return nil

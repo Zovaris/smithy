@@ -8,9 +8,6 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/pty"
 )
 
-// runPTY runs s in a terminal. The hook comes from $SMITHY_HOOK_URL and $SMITHY_HOOK_TOKEN (the
-// daemon sets both for the task); a harness with a hook installer gets its hooks through a settings
-// file, any other has permission prompts read off its output.
 func runPTY(s Spec, o Options, prompt string, env []string, out *os.File) int {
 	opt := pty.Options{Dir: o.Cwd, Env: env, Prompt: prompt, Out: out, Timeout: o.Timeout}
 	argv := s.Argv

@@ -94,9 +94,6 @@ func ProviderEnv(name string) ([]string, error) {
 	return p.Env(auth.Stored(roles.KeyService(name)))
 }
 
-// rosterRole maps a --role value to a roster role and its minimum tier: the old role names keep
-// their meaning (cheap and strong build, decisions decide at top, main orchestrate); tier, when it is a
-// tier name (from --model), sets the minimum.
 func rosterRole(role, tier string) (string, string) {
 	min := "cheap"
 	switch role {
@@ -115,9 +112,6 @@ func rosterRole(role, tier string) (string, string) {
 	return role, min
 }
 
-// rosterPlan is the entries a run of role at tier min tries in turn: the resolved model, then its
-// fallbacks. With none, ask (nil: nobody to ask) is asked once for a model id, which is saved
-// with the role; no answer means the session model, said in note. note is what gets logged.
 func rosterPlan(role, min string, ask func(question string) string) ([]roster.Entry, string, error) {
 	r, notes, err := roster.Current()
 	if err != nil {
@@ -158,7 +152,6 @@ func rosterPlan(role, min string, ask func(question string) string) ([]roster.En
 	return nil, strings.Join(append(why, "using the session model"), "; "), nil
 }
 
-// nobodyToAsk is an autonomous or launched worker, or a run with no terminal on stdin.
 func nobodyToAsk(o Options) bool {
 	if os.Getenv(WorkerEnv) != "" || o.Profile == "auto" || o.Bg {
 		return true
@@ -221,8 +214,6 @@ func RunModelChain(o Options, id string, record func(string)) int {
 	return runPlan(o, plan, o.Role, cmp.Or(o.Role, "spawned task"), record)
 }
 
-// runPlan runs o on each entry of plan in turn until one finishes without a usage limit, quota or
-// auth error; every try is an attempt event and is told to record.
 func runPlan(o Options, plan []roster.Entry, role, label string, record func(string)) int {
 	var tried []roles.Tried
 	entry := func(e roster.Entry) roles.Entry { return roles.Entry{Agent: e.Harness, Model: e.CLIModel()} }

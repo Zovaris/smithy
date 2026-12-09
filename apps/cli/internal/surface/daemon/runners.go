@@ -249,8 +249,6 @@ type cliRunner struct {
 // SetHook gives PTY turns a status hook: issue returns its env and the call that revokes it.
 func (r *cliRunner) SetHook(issue func() ([]string, func())) { r.hook = issue }
 
-// hookedEnv is the turn's env; a PTY turn (AGENT_PROTOCOL=pty) also gets its hook URL and token,
-// valid until done is called at the turn's end.
 func (r *cliRunner) hookedEnv(lastMessage string) (env []string, done func()) {
 	env = r.turnEnv(lastMessage)
 	if r.hook == nil || envValue(env, "AGENT_PROTOCOL") != "pty" {

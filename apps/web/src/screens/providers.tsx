@@ -1,4 +1,3 @@
-// Custom providers on the Roster screen (src/screens/roster.tsx): a service smithy reaches with your key. With a protocol
 // (OpenAI- or Anthropic-compatible) it is an API agent, api:<name>/<model>; without one it is a
 // claude CLI gateway. Add, edit, remove, and test the connection (its /models, no tokens spent).
 import { Button } from "@zovaris/sephiro/button";

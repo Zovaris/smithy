@@ -400,8 +400,6 @@ func KindRole(kind string) string {
 	return roster.Build
 }
 
-// harnessInstalled reports whether a harness's CLI is on PATH; a var so tests can stub it.
-// A custom provider counts as installed when the CLI it runs through is.
 var harnessInstalled = func(h string) bool {
 	if p, ok := roles.LookupProvider(h, configSource); ok {
 		h = p.Harness

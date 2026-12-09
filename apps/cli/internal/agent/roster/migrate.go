@@ -9,7 +9,6 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 )
 
-// tierRoles are the roles a migrated models.<harness>.<tier> entry gets.
 var tierRoles = map[Tier][]string{
 	Cheap:  {Build, Test, Explore, Docs, Watch},
 	Mid:    {Plan, Build, Test, Review, Explore, Docs},
@@ -17,7 +16,6 @@ var tierRoles = map[Tier][]string{
 	Top:    {Decide},
 }
 
-// oldRoles maps a roles.<name> chain to its tier and the roster roles it stood for.
 var oldRoles = []struct {
 	key   string
 	tier  Tier
@@ -29,7 +27,6 @@ var oldRoles = []struct {
 	{"decisions", Top, []string{Decide}},
 }
 
-// vendor is the provider a harness's bare model names belong to.
 var vendor = map[string]string{"claude": "anthropic", "codex": "openai", "agy": "google", "copilot": "github", "grok": "xai"}
 
 func idFor(cli, model string) (string, bool) {

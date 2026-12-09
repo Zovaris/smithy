@@ -39,7 +39,7 @@ const (
 
 // Server serves the API over one store.
 type Server struct {
-	taskHooks hookTokens // the status-hook tokens of PTY tasks
+	taskHooks hookTokens
 	// Connectors builds the chat connectors from the current config (nil: connect.FromConfig).
 	Connectors func() ([]connect.Connector, error)
 	pastes     pastes
@@ -132,8 +132,8 @@ type Server struct {
 	installing atomic.Bool
 	bench      benchRun
 	lastSeq    int64
-	scanned    int64          // the last event seq PickUp looked at
-	own        map[int64]bool // seqs appendLocked wrote that PickUp has not passed yet
+	scanned    int64
+	own        map[int64]bool
 	wake       chan struct{}
 	sessions   map[string]*live
 	sorted     []*Session // sortedLocked's order, kept across calls
@@ -141,8 +141,8 @@ type Server struct {
 	lastAgent  string
 	lastModel  string
 	starting   int
-	waitStarts int          // starts deciding to queue, not yet in waitq
-	waitq      []*live      // sessions waiting for a session.max slot, oldest first
+	waitStarts int
+	waitq      []*live
 	clients    atomic.Int64 // open event streams
 	live       liveHub
 	auth       authState

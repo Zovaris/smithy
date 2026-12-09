@@ -10,9 +10,9 @@ import (
 type Options struct {
 	Dir     string
 	Env     []string
-	Prompt  string        // typed into the terminal once the child runs; "" types nothing
-	Out     io.Writer     // everything the terminal prints
-	Timeout time.Duration // 0: none; a child past it is killed and Run returns 124
+	Prompt  string
+	Out     io.Writer
+	Timeout time.Duration
 	// Notify gets each state change: working at the start, waiting and working again around a
 	// permission prompt (when Heuristic), done when the child ends.
 	Notify func(state string)

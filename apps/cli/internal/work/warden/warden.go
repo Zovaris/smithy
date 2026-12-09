@@ -563,7 +563,6 @@ func userSetting(key, def string) string {
 	return v
 }
 
-// rosterDoctor checks the roster names a model for the roles workers run on (build, review).
 func rosterDoctor(r *report) {
 	ro, notes, err := roster.Current()
 	if err != nil {

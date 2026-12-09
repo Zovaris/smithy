@@ -7,14 +7,11 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 )
 
-// Kinds the daemon's sessions use (daemon.KindSessionStarted, KindSessionStatus): a headless run
-// or a spawned child writes the same events, so it shows in the session lists and the tree.
 const (
 	kindStarted = "session_started"
 	kindStatus  = "session_status"
 )
 
-// The end statuses a run announces; the web treats every status but working and needs_you as not live.
 const (
 	StatusDone      = "done"
 	StatusFailed    = "failed"

@@ -39,7 +39,6 @@ func ParseTier(s string) (Tier, error) {
 	return t, nil
 }
 
-// The built-in roles.
 const (
 	Orchestrate = "orchestrate"
 	Plan        = "plan"

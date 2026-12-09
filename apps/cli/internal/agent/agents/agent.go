@@ -129,9 +129,9 @@ type Options struct {
 	poolStart                string     // the worktree's HEAD before the first attempt ("" when not a git repo)
 	Inject                   *Injection // the run's injection kit (Inject), added before $AGENT_ARGS
 	Role                     string     // the model role (roles.Names) whose chain the run follows (RunRole)
-	Title                    string     // the session title a headless run announces (default the prompt file's name)
-	Provider                 string     // the custom provider the CLI reaches (provider.<name>.url), "" for its vendor
-	fail                     *string    // set by RunRole: gets the failover reason instead of the failed run's output
+	Title                    string
+	Provider                 string
+	fail                     *string
 }
 
 // ProfileEnv carries --profile to every smithy agent an agent starts, so workers under an
@@ -297,7 +297,7 @@ type Spec struct {
 	PromptStdin bool
 	Harness     string
 	ACP         bool
-	PTY         bool   // run in a terminal with status hooks (the ladder's third rung)
+	PTY         bool
 	Model       string // an ACP run's model, set over the protocol after session/new
 }
 
@@ -571,9 +571,6 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 	return Spec{Argv: withPath(a, path), PromptStdin: stdin, Harness: cli}, nil
 }
 
-// buildPTY is the third rung: the harness's own interactive command, run in a terminal whose
-// status hooks report working, waiting and done. Any CLI in the catalog, or an AGENT_CMD, runs
-// this way; the prompt is typed into the terminal, never put on the command line.
 func buildPTY(cli string, o Options, path string, extra []string, getenv func(string) string) (Spec, error) {
 	if cli == "custom" {
 		h := getenv("WARDEN_HARNESS")
@@ -1306,7 +1303,6 @@ const AutoNote = "Unattended run: shell access is limited by policy. If a comman
 	"where they exist. Report blocked only when a git, gh, test or smithy step your task needs " +
 	"is denied in its simplest form."
 
-// rosterRoleNames are the roster's roles and whether a roster exists (migrated on first read).
 func rosterRoleNames() ([]string, bool) {
 	r, _, err := roster.Current()
 	if err != nil {

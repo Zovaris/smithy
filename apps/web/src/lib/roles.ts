@@ -1,10 +1,6 @@
-// The roster (config.json `roster`, smithy roster): each model has one tier and a set of roles, each
-// role lists the roles it may spawn, and limits cap depth and running agents. The Roster screen
-// edits a copy with these pure helpers and saves it whole through PUT /v1/roster, which runs the
-// same check as `smithy roster`; checkRoster mirrors it so the screen says what would be refused.
 import type { SettingRow } from "./parity";
 
-// A top model only settles decisions: the decide role resolves at top, else strong.
+/** A top model only settles decisions: the decide role resolves at top, else strong. */
 export const TIERS = ["cheap", "mid", "strong", "top"] as const;
 export const tierLabel = (t: Tier) => (t === "top" ? "top · decide only" : t);
 export type Tier = (typeof TIERS)[number];
@@ -17,7 +13,7 @@ export type RosterView = { roster: Roster; builtins: string[]; tiers: Tier[]; no
 const idRe = /^([a-z][a-z0-9_-]{0,63}):([A-Za-z0-9._-]{1,64})\/([A-Za-z0-9._:/@+-]{1,128}?)(?:#([a-z]{1,16}))?$/;
 const roleRe = /^[a-z][a-z0-9-]{0,31}$/;
 
-// validId is smithy's model id check: <harness>:<provider>/<model>[#effort].
+/** validId is smithy's model id check: <harness>:<provider>/<model>[#effort]. */
 export function validId(id: string): boolean {
   const m = idRe.exec(id);
   return !!m && !id.endsWith("#") && !m[3].startsWith("-");
@@ -42,7 +38,7 @@ export function moveModel(r: Roster, i: number, d: -1 | 1): Roster {
   return { ...r, models: ms };
 }
 
-// removeModel drops a model and every fallback that named it.
+/** removeModel drops a model and every fallback that named it. */
 export const removeModel = (r: Roster, id: string): Roster => ({
   ...r,
   models: r.models.filter((m) => m.id !== id).map((m) => ({ ...m, fallback: (m.fallback ?? []).filter((f) => f !== id) })),
@@ -56,7 +52,7 @@ export function addRole(r: Roster, name: string): Roster {
 
 export const setRole = (r: Roster, name: string, role: Role): Roster => ({ ...r, roles: { ...r.roles, [name]: role } });
 
-// removeRole removes a custom role no model or role still names; built-ins are edited, never removed.
+/** removeRole removes a custom role no model or role still names; built-ins are edited, never removed. */
 export function removeRole(r: Roster, name: string, builtins: string[]): { roster: Roster; error: string } {
   if (builtins.includes(name)) return { roster: r, error: name + " is a built-in role: edit it, it can't be removed" };
   const m = r.models.find((x) => x.roles?.includes(name));
@@ -70,7 +66,7 @@ export function removeRole(r: Roster, name: string, builtins: string[]): { roste
 
 export const setLimit = (r: Roster, k: keyof Limits, v: number): Roster => ({ ...r, limits: { ...r.limits, [k]: v } });
 
-// checkRoster is the first problem smithy would refuse the roster for, or "".
+/** checkRoster is the first problem smithy would refuse the roster for, or "". */
 export function checkRoster(r: Roster): string {
   const { max_depth: d, max_running: n } = r.limits;
   if (!Number.isInteger(d) || d < 1 || d > 10) return "limits.max_depth must be 1-10";

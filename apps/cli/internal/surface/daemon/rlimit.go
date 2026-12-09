@@ -4,8 +4,6 @@ package daemon
 
 import "syscall"
 
-// fileLimitTarget is the open-file soft limit the daemon asks for: each live session holds
-// pipes, sockets and files, and macOS starts processes at 256.
 const fileLimitTarget = 4096
 
 // RaiseFileLimit lifts the open-file soft limit to fileLimitTarget, capped at the hard limit,

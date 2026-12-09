@@ -98,10 +98,7 @@ type Runner interface {
 type RunnerFor func(agent, model, dir, sessionDir string) (Runner, error)
 
 type live struct {
-	// owner is the pid of the process outside the daemon that announced the session (a spawned
-	// task's runner); a restart leaves its session alone while that process runs.
-	owner int
-	// slot is open while the session waits in the FIFO queue for a free session.max slot.
+	owner            int
 	slot             chan struct{}
 	s                Session
 	runner           Runner
@@ -569,12 +566,10 @@ func MaxSessions() int {
 
 const queuedDetail = "queued: waiting for a free session slot (session.max)"
 
-// mustWaitLocked reports whether a new turn has to queue: the cap is reached or others wait first.
 func (sv *Server) mustWaitLocked() bool {
 	return sv.waitStarts > 0 || len(sv.waitq) > 0 || sv.liveCountLocked() >= MaxSessions()
 }
 
-// enqueueLocked puts l at the end of the FIFO queue; its loop holds its next turn until promoted.
 func (sv *Server) enqueueLocked(l *live) {
 	if l.slot == nil {
 		l.slot = make(chan struct{})
@@ -583,7 +578,6 @@ func (sv *Server) enqueueLocked(l *live) {
 	sv.setStatusLocked(l.s.ID, StatusWorking, queuedDetail)
 }
 
-// dequeueLocked takes l out of the queue without starting its turn.
 func (sv *Server) dequeueLocked(l *live) {
 	if l.slot == nil {
 		return
@@ -592,7 +586,6 @@ func (sv *Server) dequeueLocked(l *live) {
 	sv.waitq = slices.DeleteFunc(sv.waitq, func(x *live) bool { return x == l })
 }
 
-// promoteLocked lets queued sessions run, oldest first, while slots are free.
 func (sv *Server) promoteLocked() {
 	for len(sv.waitq) > 0 && sv.liveCountLocked() < MaxSessions() {
 		l := sv.waitq[0]
@@ -604,7 +597,6 @@ func (sv *Server) promoteLocked() {
 	}
 }
 
-// awaitSlot blocks while l is queued; false when ctx ended first.
 func (sv *Server) awaitSlot(ctx context.Context, l *live) bool {
 	sv.mu.Lock()
 	ch := l.slot
@@ -921,8 +913,6 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 	}
 }
 
-// textBatch is how long session_text chunks gather before they become one event, so many live
-// sessions do not write and wake every socket once per chunk.
 var textBatch = 40 * time.Millisecond
 
 type emitter struct {
@@ -953,8 +943,6 @@ func (e *emitter) Text(t string) {
 	e.sv.mu.Unlock()
 }
 
-// flush writes the gathered text as one session_text event; every other event of the turn
-// flushes first, so the log keeps its order.
 func (e *emitter) flush() {
 	e.tmu.Lock()
 	defer e.tmu.Unlock()

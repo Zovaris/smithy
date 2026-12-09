@@ -151,7 +151,6 @@ type Caller struct {
 	Ancestors              []int
 }
 
-// self is the caller's proven task id ("" for a session) and its role.
 func (who Caller) self(tr *tasktree.Tree) (string, string, error) {
 	t, err := tr.Caller(who.Token, who.Ancestors)
 	if err != nil {

@@ -141,7 +141,7 @@ type Options struct {
 	MaxTurns   int
 	MaxElapsed time.Duration
 	Compact    bool
-	NoForget   bool // do not offer forget_results (read-only runs)
+	NoForget   bool
 	Window     int
 	Retries    int
 	Sleep      func(ctx context.Context, d time.Duration) error

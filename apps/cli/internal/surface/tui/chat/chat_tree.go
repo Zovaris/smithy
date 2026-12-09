@@ -8,8 +8,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// treeRow is one row of the side list's agent tree: a session at a depth, or a group of sibling
-// sessions that share a role and model, shown as one row with its progress.
 type treeRow struct {
 	s       chatSession
 	depth   int
@@ -22,7 +20,6 @@ type treeRow struct {
 
 func (s chatSession) finished() bool { return s.state == "done" || s.state == "failed" }
 
-// ancestors lists the sessions above id that are known, the root first; it stops on a cycle.
 func ancestors(all []chatSession, id string) []chatSession {
 	by := make(map[string]chatSession, len(all))
 	for _, s := range all {
@@ -41,8 +38,6 @@ func ancestors(all []chatSession, id string) []chatSession {
 	return up
 }
 
-// descendants is every session below root at any depth as tree rows. Siblings with one role and
-// model, two or more, fold into a group row (their members one level deeper) that shut hides.
 func descendants(all []chatSession, root string, shut map[string]bool) []treeRow {
 	kids := map[string][]chatSession{}
 	for _, s := range all {
@@ -115,8 +110,6 @@ func descendants(all []chatSession, root string, shut map[string]bool) []treeRow
 
 const resultMost = 120
 
-// resultLine is the one line a child hands its parent: the first `summary:` of its standard
-// result, else its `done:` state with the verdict, else the last line of its last answer.
 func resultLine(text string) string {
 	var lines []string
 	for _, l := range strings.Split(text, "\n") {
@@ -147,7 +140,6 @@ func resultLine(text string) string {
 	return kit.Short(line, resultMost)
 }
 
-// resultOf is the result line of session id from its last agent message; "" before it spoke.
 func (m chatView) resultOf(id string) string {
 	msgs := m.convs[id]
 	if id == m.current {
@@ -161,8 +153,6 @@ func (m chatView) resultOf(id string) string {
 	return ""
 }
 
-// agentTreeRows draws the sessions around the open one: its ancestors from the root down, then
-// everything below it. urls say what a click does: open a session, or shut or open a group.
 func (m chatView) agentTreeRows(iw int) (rows, urls []string) {
 	t := m.th
 	dim, txt := t.Fg(t.Dim), t.Fg(t.Text)

@@ -19,18 +19,17 @@ type Agent struct {
 
 	// The ladder: the best rung smithy drives the harness on, and only the fields that differ
 	// between harnesses on it. Empty fields mean the harness has none (or smithy builds it in code).
-	Rung       string   // RungACP, RungHeadless or RungPTY
-	Headless   []string // argv before the prompt for a generic headless run; "" when Build knows it
-	JSONFlag   []string // the flags that make a headless run print JSON
-	ResumeFlag string   // the flag (or subcommand) that resumes the last session
-	Hooks      string   // the hook installer's kind (HookClaude); "" when the harness has no hooks
+	Rung       string
+	Headless   []string
+	JSONFlag   []string
+	ResumeFlag string
+	Hooks      string
 }
 
-// The rungs of the harness ladder, best first: a harness is driven on the highest one it has.
 const (
-	RungACP      = "acp"      // the Agent Client Protocol
-	RungHeadless = "headless" // one non-interactive run, optionally with JSON output
-	RungPTY      = "pty"      // an interactive terminal, with status hooks
+	RungACP      = "acp"
+	RungHeadless = "headless"
+	RungPTY      = "pty"
 )
 
 // HookClaude is the settings-file hook format Claude Code and Qwen Code share.

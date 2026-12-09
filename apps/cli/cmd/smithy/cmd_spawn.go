@@ -3,9 +3,9 @@ package main
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -23,13 +23,10 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/work/tasktree"
 )
 
-// announceEnv names the task a spawn-run's own agent run announces as; read once, then unset so
-// the agents it starts announce under their own ids with the task as parent.
 const announceEnv = "SMITHY_ANNOUNCE_ID"
 
 func tasksDir() string { return filepath.Join(layout.Home(), "tasks") }
 
-// openTree opens the task tree on smithy's database; close closes the database.
 func openTree() (tr *tasktree.Tree, close func(), err error) {
 	st, err := store.Open(store.DefaultPath())
 	if err != nil {
@@ -61,9 +58,6 @@ func openTree() (tr *tasktree.Tree, close func(), err error) {
 	return tr, func() { st.Close() }, nil
 }
 
-// runChild runs one spawned agent in this (runner) process: its env set for the CLI it starts,
-// headless and unattended (profile auto: no ask-the-user tool), on its model then the model's
-// roster fallbacks, each try recorded on the task.
 func runChild(_ context.Context, r tasktree.AgentRun) (int, string) {
 	for k, v := range r.Env {
 		os.Setenv(k, v)
@@ -91,7 +85,6 @@ func callerIn(cwd string) mcp.Caller {
 	return mcp.Caller{Task: os.Getenv(tasktree.TaskEnv), Token: os.Getenv(tasktree.TokenEnv), Role: os.Getenv(tasktree.RoleEnv), Cwd: cwd, Ancestors: tasktree.Ancestors()}
 }
 
-// taskCommands is the command table with the tree opened on first use.
 func taskCommands(who mcp.Caller) ([]mcp.Command, func()) {
 	var tr *tasktree.Tree
 	var closer func()
@@ -179,7 +172,6 @@ func registerSpawn() {
 	agents.Started = announce
 }
 
-// childTools drops ask_parent outside a spawned task.
 func childTools(ts []mcp.Tool, inTask bool) []mcp.Tool {
 	out := ts[:0:0]
 	for _, t := range ts {
@@ -191,8 +183,6 @@ func childTools(ts []mcp.Tool, inTask bool) []mcp.Tool {
 	return out
 }
 
-// announce emits session_started{parent, role, model} for a headless run (a spawned task, a
-// warden worker or a plain smithy agent) and session_status at its end.
 func announce(o agents.Options, cli string) func(int) {
 	st, err := store.Open(store.DefaultPath())
 	if err != nil {
