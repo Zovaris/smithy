@@ -37,7 +37,7 @@ nobody to ask (hush, a launched session; warden workers ask warden) → end `blo
 Pending: `smithy decisions pending`; the first line of the reply lists any ("decided without you: …
 keep or change?"), under hush they are statements in the final `done:` block. Then `smithy decisions confirm <n>|--all` or `change <n> "<choice>"`. A pending entry with `rejected: <why>` (the user's `reject`) means decide again.
 
-**Roster.** One list of models (`smithy roster`), each with one tier (cheap < mid < strong) and the roles it may do:
+**Roster.** One list of models (`smithy roster`), each with one tier (cheap < mid < strong < top; top serves only `decide`) and the roles it may do:
 orchestrate, plan, build, test, review, explore, docs, decide, watch, or the user's own. Work names a role and a minimum
 tier; `smithy route --role <r>` (`--agent <file>` for a smelt agent) or `smithy roster resolve <r> --min <tier>` gives the
 model, on any harness; never pick one from memory. No model for a role: ask the user once to add one (`smithy onboard` is theirs

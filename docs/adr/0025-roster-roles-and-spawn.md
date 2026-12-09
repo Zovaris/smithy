@@ -22,6 +22,7 @@ history SQLite; no TOML.
 - **Tiers stay** as the one ordinal axis (`cheap < mid < strong`): retry escalation, agent floors
   (adversary and security at least `mid`), the batch floor and speed caps need an order. This keeps
   the tier part of 0006 except `judge`, which stops being a tier and becomes the `decide` role.
+- **Tier `top`** sits above strong for decisions only: `decide` and `smithy consult` resolve at top, else strong (logged); no other role resolves to a top model; old `judge` and `roles.decisions` migrate to top.
 - **Roles are the second axis**: what a model may or is good at. Built in: orchestrate, plan, build,
   test, review, explore, docs, decide, watch. Users add, edit and remove their own; built-ins can be
   edited, not removed. The 0019 selectors (`main`, `cheap`, `strong`, `decisions`, `btw`) are no longer

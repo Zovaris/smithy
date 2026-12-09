@@ -41,7 +41,7 @@ access or what agents may do (`roster`, `guard.*`, `daemon.*`): those are the us
 
 | Key | Means |
 |---|---|
-| `roster` | models with one tier (cheap < mid < strong) and their roles; edit with `smithy roster` |
+| `roster` | models with one tier (cheap < mid < strong < top; top only for `decide`) and their roles; edit with `smithy roster` |
 | `session.max` | sessions working at once (20-100); extra spawns queue |
 | `agent.effort` | reasoning effort for every agent smithy starts (cap medium); harder work gets a stronger tier |
 | `agent.timeout` | minutes before a headless agent is killed |
