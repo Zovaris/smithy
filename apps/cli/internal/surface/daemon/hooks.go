@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/pty"
 )
 
 // hookTokens holds the status-hook token of each running PTY task: one random token per task,
@@ -51,6 +53,21 @@ func (sv *Server) IssueHook(task string) string { return sv.taskHooks.issue(task
 // RevokeHook ends task's hook token (the task became terminal some other way).
 func (sv *Server) RevokeHook(task string) { sv.taskHooks.revoke(task) }
 
+// hookSetter is a runner whose PTY turns post status to the daemon's hook for their session.
+type hookSetter interface {
+	SetHook(issue func() (env []string, revoke func()))
+}
+
+// hookEnv issues session id a hook token for one PTY turn: the env that names the hook URL and
+// token, and the call that revokes it when the turn ends. No HookBase: no hook.
+func (sv *Server) hookEnv(id string) ([]string, func()) {
+	if sv.HookBase == "" {
+		return nil, func() {}
+	}
+	tok := sv.IssueHook(id)
+	return []string{pty.URLEnv + "=" + sv.HookBase + "/v1/hooks/" + id, pty.TokenEnv + "=" + tok}, func() { sv.RevokeHook(id) }
+}
+
 var hookStatus = map[string]string{"working": StatusWorking, "waiting": StatusNeedsYou, "done": StatusDone}
 
 // taskHook is POST /v1/hooks/<task>: the status hook of a PTY child. It is public (the child holds
@@ -84,12 +101,16 @@ func (sv *Server) taskHook(w http.ResponseWriter, r *http.Request, task string) 
 		return
 	}
 	sv.mu.Lock()
-	if l := sv.sessions[task]; l != nil {
+	l := sv.sessions[task]
+	if l != nil {
 		sv.setStatusLocked(task, status, body.Detail)
-	} else {
-		_, _ = sv.appendLocked(KindSessionStatus, task, map[string]string{"status": status, "detail": body.Detail})
 	}
 	sv.mu.Unlock()
+	if l == nil {
+		sv.taskHooks.revoke(task)
+		notFound()
+		return
+	}
 	if status == StatusDone {
 		sv.taskHooks.revoke(task)
 	}

@@ -3,7 +3,11 @@ package daemon
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/pty"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 )
@@ -26,9 +30,17 @@ func hookStatuses(t *testing.T, sv *Server, task string) []string {
 	return out
 }
 
+func ptySession(t *testing.T, sv *Server, id string) {
+	t.Helper()
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	sv.sessions[id] = &live{s: Session{ID: id, Status: StatusDone}}
+}
+
 func TestTaskHookMapsTheStateAndRefusesWrongTokens(t *testing.T) {
 	t.Setenv("SMITHY_HOME", t.TempDir())
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "h.db"))
+	ptySession(t, sv, "t-1")
 	tok := sv.IssueHook("t-1")
 	url := hs.URL + "/v1/hooks/t-1"
 	bearer := func(tok string) map[string]string { return map[string]string{"Authorization": "Bearer " + tok} }
@@ -60,6 +72,8 @@ func TestTaskHookMapsTheStateAndRefusesWrongTokens(t *testing.T) {
 func TestTaskHookTokenDiesWithTheTask(t *testing.T) {
 	t.Setenv("SMITHY_HOME", t.TempDir())
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "h.db"))
+	ptySession(t, sv, "t-1")
+	sv.sessions["t-1"].s.Status = StatusWorking
 	tok := sv.IssueHook("t-1")
 	hdr := map[string]string{"Authorization": "Bearer " + tok}
 	res := do(t, "POST", hs.URL+"/v1/hooks/t-1", `{"state":"done"}`, hdr)
@@ -95,5 +109,44 @@ func TestTaskHookTokensAreDistinctAndRevocable(t *testing.T) {
 	sv.RevokeHook("a")
 	if sv.taskHooks.check("a", a) || !sv.taskHooks.check("b", b) {
 		t.Error("revoke touched the wrong task")
+	}
+}
+
+func TestTaskHookIgnoresUnknownSessions(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	sv, hs := newTest(t, filepath.Join(t.TempDir(), "h.db"))
+	tok := sv.IssueHook("ghost")
+	res := do(t, "POST", hs.URL+"/v1/hooks/ghost", `{"state":"working"}`, map[string]string{"Authorization": "Bearer " + tok})
+	res.Body.Close()
+	if res.StatusCode != 404 || len(hookStatuses(t, sv, "ghost")) != 0 {
+		t.Errorf("unknown session: %d %v", res.StatusCode, hookStatuses(t, sv, "ghost"))
+	}
+}
+
+func TestPTYTurnGetsAHookTokenForItsSession(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	sv, hs := newTest(t, filepath.Join(t.TempDir(), "h.db"))
+	sv.HookBase = hs.URL
+	ptySession(t, sv, "s-1")
+	r := &cliRunner{agent: "claude"}
+	sv.setBus(r, "s-1")
+	t.Setenv("AGENT_PROTOCOL", "pty")
+	env, done := r.hookedEnv("")
+	vars := map[string]string{}
+	for _, kv := range env {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			vars[k] = v
+		}
+	}
+	if vars[pty.URLEnv] != hs.URL+"/v1/hooks/s-1" || !sv.taskHooks.check("s-1", vars[pty.TokenEnv]) {
+		t.Fatalf("hook env = %q %q", vars[pty.URLEnv], vars[pty.TokenEnv])
+	}
+	done()
+	if sv.taskHooks.check("s-1", vars[pty.TokenEnv]) {
+		t.Error("the token outlived the turn")
+	}
+	t.Setenv("AGENT_PROTOCOL", "")
+	if env, _ := r.hookedEnv(""); slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, pty.TokenEnv+"=") }) {
+		t.Error("a non-PTY turn got a hook token")
 	}
 }
