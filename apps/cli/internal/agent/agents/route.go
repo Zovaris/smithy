@@ -7,12 +7,14 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 )
 
 const routeUsage = `Model router: picks the cheapest model tier that can do a task well, from the task itself.
-  smithy route [--file <task.md>] [--text "<task words>"] [--board <owner/repo#n>] [--batch] [--kind ship|scout|review|fix|tend|test]
+  smithy route [--role <role>] [--file <task.md>] [--text "<task words>"] [--board <owner/repo#n>] [--batch] [--kind ship|scout|review|fix|tend|test]
                [--agent <agent file or name>] [--speed fast|normal|full] [--domain "<nouns>"] [--json]
 --board reads the issue's title and body with gh, so its own words (money, auth) count (without gh:
 a warning, then --text/--file only); --batch
@@ -23,9 +25,13 @@ count as risk; config key route.domain (smithy config set --repo route.domain ".
 adversary, regression, property, mutation, e2e and hostile are test; implementer is ship (give
 the task with --file or --text); tend and scout (or their SKILL.md) are their own kind.
 Without --agent it routes the task given by --file, --text or --board (kind ship unless --kind).
-Prints ` + "`<tier> <model>  # reasons`" + `, or JSON with --json. <model> is the user's model for that
-tier in this harness (smithy config model <tier>); ` + "`-`" + ` when unset (use the session default, and
-ask the user to name the tier once and save it with ` + "`smithy config set-model`" + `). The caller may move one tier up or down with a stated reason;
+--role is the roster role the work needs (default from the kind: ship and fix build, scout explore,
+review review, tend watch, test test).
+Prints ` + "`<tier> <model>  # role <role>, min tier <tier>; reasons`" + `, or JSON with --json. The tier is the
+minimum; <model> is the roster's first model with the role at that tier or above, cheapest tier
+first, then roster order (smithy roster). Without a roster it is the tier's model in this harness
+(smithy config model <tier>). ` + "`-`" + ` when none: ask the user once and add it (smithy roster model add),
+or with nobody to ask use the session model and log it. The caller may move one tier up or down with a stated reason;
 a user's explicit model always wins.
 Tiers: cheap (mechanical, read-only, small), mid (most feature work), strong (risky, ambiguous,
 cross-cutting, or the last fix round).`
@@ -270,7 +276,7 @@ func RouteMain(args []string) int {
 	}
 	for i, a := range args {
 		switch a {
-		case "--file", "--text", "--kind", "--agent", "--speed", "--domain", "--board":
+		case "--file", "--text", "--kind", "--role", "--agent", "--speed", "--domain", "--board":
 			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "--") {
 				fmt.Fprintf(os.Stderr, "smithy route: %s needs a value\n", a)
 				return 2
@@ -342,7 +348,16 @@ func RouteMain(args []string) int {
 		tier = floor
 		reasons = append(reasons, "needs at least "+floor+" (agent or batch check)")
 	}
-	model, _ := config.Model(tier)
+	role, ok := opt("--role")
+	if !ok {
+		role = KindRole(kind)
+	}
+	model, more, err := RouteModel(role, tier)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "smithy route:", err)
+		return 2
+	}
+	reasons = append([]string{"role " + role + ", min tier " + tier}, append(reasons, more...)...)
 	if has("--json") {
 		var m *string
 		if model != "" {
@@ -352,9 +367,11 @@ func RouteMain(args []string) int {
 		enc.SetEscapeHTML(false)
 		_ = enc.Encode(struct {
 			Tier    string   `json:"tier"`
+			Role    string   `json:"role"`
+			MinTier string   `json:"min_tier"`
 			Model   *string  `json:"model"`
 			Reasons []string `json:"reasons"`
-		}{tier, m, reasons})
+		}{tier, role, tier, m, reasons})
 		return 0
 	}
 	if model == "" {
@@ -362,4 +379,52 @@ func RouteMain(args []string) int {
 	}
 	fmt.Printf("%s %s  # %s\n", tier, model, strings.Join(reasons, "; "))
 	return 0
+}
+
+// KindRole is the roster role a routing kind's work needs.
+func KindRole(kind string) string {
+	switch kind {
+	case "scout":
+		return roster.Explore
+	case "review":
+		return roster.Review
+	case "tend":
+		return roster.Watch
+	case "test":
+		return roster.Test
+	}
+	return roster.Build
+}
+
+// harnessInstalled reports whether a harness's CLI is on PATH; a var so tests can stub it.
+// A custom provider counts as installed when the CLI it runs through is.
+var harnessInstalled = func(h string) bool {
+	if p, ok := roles.LookupProvider(h, configSource); ok {
+		h = p.Harness
+	}
+	return installed(Bin(h))
+}
+
+// RouteModel is the model for role at tier min or above: the roster's pick when a roster exists,
+// else the tier's model in this harness; "" when none, with the reasons. An unknown role is an error.
+func RouteModel(role, min string) (string, []string, error) {
+	r, notes, err := roster.Current()
+	if err != nil {
+		return "", nil, err
+	}
+	for _, n := range notes {
+		fmt.Fprintln(os.Stderr, "smithy:", n)
+	}
+	if _, ok := r.Roles[role]; !ok {
+		return "", nil, fmt.Errorf("unknown role %q (%s)", role, strings.Join(r.RoleNames(), ", "))
+	}
+	if !r.Present {
+		m, _ := config.Model(min)
+		return m, nil, nil
+	}
+	e, why, err := roster.Resolve(r, role, roster.Tier(min), harnessInstalled)
+	if err != nil {
+		return "", append(why, "ask the user once (smithy roster model add), else use the session model and log it"), nil
+	}
+	return e.ID, why[1:], nil
 }

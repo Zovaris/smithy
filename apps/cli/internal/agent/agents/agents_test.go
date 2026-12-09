@@ -466,8 +466,8 @@ func advPrompt(t *testing.T) (string, string, string) {
 
 func TestConsultPrefersJudgeTier(t *testing.T) {
 	t.Parallel()
-	if !strings.Contains(consultUsage, "judge tier") {
-		t.Fatal("consult usage must name the judge tier")
+	if !strings.Contains(consultUsage, "decide role") || strings.Contains(consultUsage, "judge") {
+		t.Fatal("consult usage must name the decide role, not the retired judge tier")
 	}
 }
 
@@ -600,8 +600,8 @@ func TestRouteRiskWordsAreSpecific(t *testing.T) {
 
 func TestConsultModelUsesTheCLIsOwnHarness(t *testing.T) {
 	t.Parallel()
-	saved := map[string]string{"claude-desktop/strong": "opus", "opencode/judge": "anthropic/claude-opus",
-		"opencode/strong": "other", "claude-cli/strong": "sonnet"}
+	saved := map[string]string{"claude-desktop/strong": "opus", "opencode/judge": "retired",
+		"opencode/strong": "anthropic/claude-opus", "claude-cli/strong": "sonnet"}
 	mf := func(h, tier string) (string, error) {
 		if m, ok := saved[h+"/"+tier]; ok {
 			return m, nil

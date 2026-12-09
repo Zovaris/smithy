@@ -137,7 +137,7 @@ var Known = []Setting{
 	{"roles.main", "", "smithy daemon", "model chain for new sessions: <agent>:<model> entries, first is the primary, the rest fallbacks on a usage limit, quota or auth error (claude:opus,codex:gpt-5); empty = session.agent and session.model"},
 	{"roles.cheap", "", "smithy agent --role cheap", "model chain for cheap workers; empty = models.<harness>.cheap"},
 	{"roles.strong", "", "smithy agent --role strong", "model chain for strong workers; empty = models.<harness>.strong"},
-	{"roles.decisions", "", "smithy consult", "model chain that settles decisions; empty = $CONSULT_MODEL, else the judge tier, else strong"},
+	{"roles.decisions", "", "smithy consult", "model chain that settles decisions; empty = $CONSULT_MODEL, else strong; deprecated once a roster exists (its decide role)"},
 	{"roles.btw", "", "smithy daemon", "model chain for /btw side questions; session = the session's own agent and model; empty = btw.model, else session"},
 	{"session.goal_max_turns", "10", "smithy daemon", "turns the daemon sends on its own toward a session's /goal before it stops and leaves it to you"},
 	{"session.goal_max_cost", "5", "smithy daemon", "USD of reported agent cost a /goal loop may spend before it stops (unknown cost counts as 0); 0 = no cost cap"},
@@ -449,7 +449,7 @@ func Snapshot() func(key string) (string, string, error) {
 // (provider.*, decide.url, usage.* for a usage script) or which env var is sent as one (*.key_env), so a checked-out repo
 // setting it could hand the user's key to another host.
 func UserOnly(key string) bool {
-	return strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
+	return key == "roster" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
 }
 
 // warnedRepo holds the repo file and key pairs already warned about, so each repo warns once.
@@ -568,6 +568,17 @@ func unset(file, key string) (bool, error) {
 
 // Normalize returns the value to save for key and a note for the user.
 func Normalize(key, value string) (string, string, error) {
+	if key == "roster" || strings.HasPrefix(key, "roster.") {
+		if key != "roster" {
+			return "", "", fmt.Errorf("%s: edit the roster as a whole (smithy roster, or smithy config set roster '<json>')", key)
+		}
+		if CheckRoster != nil {
+			if err := CheckRoster(value); err != nil {
+				return "", "", err
+			}
+		}
+		return strings.TrimSpace(value), "", nil
+	}
 	if strings.HasPrefix(key, "roles.") {
 		return normalizeChain(key, value)
 	}
@@ -594,7 +605,10 @@ func Normalize(key, value string) (string, string, error) {
 	return "", "", fmt.Errorf("agent.effort must be low or medium, got %q", value)
 }
 
-func tier(t string) bool { return t == "cheap" || t == "mid" || t == "strong" || t == "judge" }
+// CheckRoster validates a roster value; the roster package sets it (it imports config).
+var CheckRoster func(raw string) error
+
+func tier(t string) bool { return t == "cheap" || t == "mid" || t == "strong" }
 
 // Model returns the user's model for a tier in the current harness.
 func Model(t string) (string, error) {
@@ -615,8 +629,8 @@ func ModelFor(h, t string) (string, error) {
 }
 
 const usage = `usage: smithy config <command>
-  model <cheap|mid|strong|judge>              model for this harness; exit 3 when unset
-  set-model <cheap|mid|strong|judge> <name> [harness]
+  model <cheap|mid|strong>              model for this harness; exit 3 when unset
+  set-model <cheap|mid|strong> <name> [harness]
   get <key>                             effective value (repo, user, default); exit 3 when unset
   set [--repo] <key> <value>            value stored as JSON when it is JSON
   unset [--repo] <key>                  remove a saved value (back to the default)
@@ -642,7 +656,7 @@ func Main(args []string) int {
 	switch args[0] {
 	case "model":
 		if len(args) < 2 || !tier(args[1]) {
-			fmt.Fprintln(os.Stderr, "usage: smithy config model <cheap|mid|strong|judge>")
+			fmt.Fprintln(os.Stderr, "usage: smithy config model <cheap|mid|strong>")
 			return 2
 		}
 		m, err := Model(args[1])
@@ -652,7 +666,7 @@ func Main(args []string) int {
 		fmt.Println(m)
 	case "set-model":
 		if len(args) < 3 || !tier(args[1]) {
-			fmt.Fprintln(os.Stderr, "usage: smithy config set-model <cheap|mid|strong|judge> <name> [harness]")
+			fmt.Fprintln(os.Stderr, "usage: smithy config set-model <cheap|mid|strong> <name> [harness]")
 			return 2
 		}
 		if len(args) > 3 {
@@ -742,7 +756,7 @@ func Main(args []string) int {
 				return readFail(err)
 			}
 		}
-		for _, t := range []string{"cheap", "mid", "strong", "judge"} {
+		for _, t := range []string{"cheap", "mid", "strong"} {
 			v, ok := readKey(UserFile(), "models."+h+"."+t)
 			src := ""
 			if ok {

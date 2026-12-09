@@ -20,6 +20,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/sandbox"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mdrender"
@@ -429,13 +430,7 @@ func Doctor(args []string) int {
 		r.warn(h+" can't load "+strings.Join(missing, ", ")+" (installed elsewhere, not in its skills folder)",
 			"link each into "+dir+" (ln -s <skill-dir> "+dir+"/<name>), or npx skills add Zovaris/smithy -g --skill <name>")
 	}
-	for _, m := range []string{"cheap", "strong"} {
-		if v, err := config.Model(m); err == nil {
-			r.ok("model " + m + ": " + v)
-		} else {
-			r.warn("no "+m+" model set for "+h, "ask the user, then: smithy config set-model "+m+" <name>")
-		}
-	}
+	rosterDoctor(r)
 	if strings.HasPrefix(h, "claude") {
 		allowed := ""
 		for _, f := range claudeFiles() {
@@ -566,4 +561,27 @@ func sandboxDoctor(r *report, p sandbox.Probe) {
 func userSetting(key, def string) string {
 	v, _ := sandbox.SandboxSetting(key, def)
 	return v
+}
+
+// rosterDoctor checks the roster names a model for the roles workers run on (build, review).
+func rosterDoctor(r *report) {
+	ro, notes, err := roster.Current()
+	if err != nil {
+		r.warn("roster: "+err.Error(), "fix it with smithy roster")
+		return
+	}
+	for _, n := range notes {
+		r.ok(n)
+	}
+	if !ro.Present {
+		r.warn("no roster: workers run on the session model", "ask the user, then: smithy roster model add <harness>:<provider>/<model> --tier <t> --roles build,review")
+		return
+	}
+	for _, role := range []string{roster.Build, roster.Review} {
+		if e, _, err := roster.Resolve(ro, role, roster.Cheap, nil); err == nil {
+			r.ok("roster " + role + ": " + e.ID)
+		} else {
+			r.warn("no roster model for role "+role, "ask the user, then: smithy roster model set <id> --roles "+role)
+		}
+	}
 }

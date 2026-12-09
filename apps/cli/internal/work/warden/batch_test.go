@@ -229,7 +229,7 @@ func autoRepo(t *testing.T) (root, repo, td string) {
 	testkit.Git(t, repo, "init", "-q", "-b", "main")
 	testkit.Git(t, repo, "commit", "-q", "--allow-empty", "-m", "x")
 	testkit.Git(t, repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-	writeFile(t, filepath.Join(td, "01-tes-1-add-pagination.md"), "# 01 · Add pagination\nStatus: todo\nBlocked by: none\nSpeed: full\nModel: cheap\nPR: -\nSource: https://linear.app/x/TES-1\nKey: TES-1\nRef: linear:uuid-1\n")
+	writeFile(t, filepath.Join(td, "01-tes-1-add-pagination.md"), "# 01 · Add pagination\nStatus: todo\nBlocked by: none\nSpeed: full\nModel: cheap\nRole: review\nPR: -\nSource: https://linear.app/x/TES-1\nKey: TES-1\nRef: linear:uuid-1\n")
 	writeFile(t, filepath.Join(td, "02-tes-2-list-view.md"), "# 02 · List view\nStatus: todo\nBlocked by: none\nSpeed: route\nModel: route\nPR: -\nKey: TES-2\nRef: linear:uuid-2\n")
 	return root, repo, td
 }
@@ -249,12 +249,15 @@ func TestBatchInitAutoTaskDir(t *testing.T) {
 	var m struct {
 		Merge      string `json:"merge"`
 		Production any    `json:"production"`
-		Items      []struct{ Speed, Model, Branch string }
+		Items      []struct{ Speed, Model, Role, Branch string }
 	}
 	if err := json.Unmarshal(raw, &m); err != nil || m.Merge != "auto" || m.Production != false || len(m.Items) != 2 {
 		t.Fatalf("%v %s", err, raw)
 	}
 	a, b := m.Items[0], m.Items[1]
+	if a.Role != "review" || b.Role != "build" {
+		t.Errorf("roles = %q %q, want review (header) and build (default)", a.Role, b.Role)
+	}
 	if a.Speed != "full" || a.Model != "cheap" || !strings.Contains(a.Branch, "TES-1") {
 		t.Errorf("item 1: %+v", a)
 	}
