@@ -44,7 +44,7 @@ func ConfigTools(worker bool) []Tool {
 				}
 				return b.String(), nil
 			}},
-		{Name: "config_set", Description: "Change one smithy setting in the user's settings, validated like smithy config set. Secrets and settings that decide access or what agents may do (daemon.*, guard.*, kit.*, remote.*, roster, …) are refused: the user changes those.",
+		{Name: "config_set", Description: "Change one smithy setting in the user's settings, validated like smithy config set. Secrets and settings that decide access or what agents may do (daemon.*, guard.*, kit.*, remote.*, roster, session.max, auto.max_per_day, auto.merge, notification targets, …) are refused: the user changes those.",
 			Schema: Object(map[string]any{"key": Str("the setting"), "value": Str("the new value"), "unset": Bool("remove the setting instead (back to its default)")}, "key"),
 			Call: func(_ context.Context, a Args) (string, error) {
 				if worker {
