@@ -224,3 +224,16 @@ func TestLimitRanges(t *testing.T) {
 		t.Errorf("not listed: %v", want)
 	}
 }
+
+func TestOwnerOnlyCoversLimitsMergeAndDestinations(t *testing.T) {
+	for _, k := range []string{"session.max", "auto.max_per_day", "auto.merge", "notify.telegram.chat", "notify.slack.url"} {
+		if !OwnerOnly(k) {
+			t.Errorf("%s must be owner-only: an agent must not raise limits, merge or redirect notifications", k)
+		}
+	}
+	for _, k := range []string{"notify.style", "notify.kinds"} {
+		if OwnerOnly(k) {
+			t.Errorf("%s is not owner-only", k)
+		}
+	}
+}
