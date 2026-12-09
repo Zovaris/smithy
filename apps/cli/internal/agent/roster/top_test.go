@@ -104,3 +104,14 @@ func TestCurrentSaysWhenMigrationFails(t *testing.T) {
 		t.Errorf("notes = %v", notes)
 	}
 }
+
+func TestChainDropsTopForOtherRoles(t *testing.T) {
+	t.Parallel()
+	r := topRoster(t, `{"id":"claude:anthropic/opus","tier":"strong","roles":["build","decide"],"fallback":["claude:anthropic/fable"]},{"id":"claude:anthropic/fable","tier":"top","roles":["decide"]}`)
+	if c := r.Chain(r.Models[0], Build); len(c) != 1 {
+		t.Errorf("build chain = %v", c)
+	}
+	if c := r.Chain(r.Models[0], Decide); len(c) != 2 {
+		t.Errorf("decide chain = %v", c)
+	}
+}

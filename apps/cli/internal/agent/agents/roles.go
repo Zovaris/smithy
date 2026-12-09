@@ -122,7 +122,7 @@ func rosterPlan(role, min string, ask func(question string) string) ([]roster.En
 	}
 	e, why, err := roster.Resolve(r, role, roster.Tier(min), harnessInstalled)
 	if err == nil {
-		return r.Chain(e), strings.Join(why, "; "), nil
+		return r.Chain(e, role), strings.Join(why, "; "), nil
 	}
 	if ask != nil {
 		id := strings.TrimSpace(ask(fmt.Sprintf("No roster model has role %s at tier %s or above. Model id to add (<harness>:<provider>/<model>), empty for the session model: ", role, min)))
@@ -208,7 +208,7 @@ func RunModelChain(o Options, id string, record func(string)) int {
 	plan := []roster.Entry{e}
 	if r, _, err := roster.Current(); err == nil {
 		if f, ok := r.Find(id); ok {
-			plan = r.Chain(f)
+			plan = r.Chain(f, o.Role)
 		}
 	}
 	return runPlan(o, plan, o.Role, cmp.Or(o.Role, "spawned task"), record)

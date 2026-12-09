@@ -315,11 +315,11 @@ func (r Roster) Find(id string) (Entry, bool) {
 	return Entry{}, false
 }
 
-// Chain is e then its fallbacks, in order.
-func (r Roster) Chain(e Entry) []Entry {
+// Chain is e then its fallbacks, in order, for a run of role: top models only for decide.
+func (r Roster) Chain(e Entry, role string) []Entry {
 	c := []Entry{e}
 	for _, id := range e.Fallback {
-		if f, ok := r.Find(id); ok {
+		if f, ok := r.Find(id); ok && (f.Tier != Top || role == Decide) {
 			c = append(c, f)
 		}
 	}
