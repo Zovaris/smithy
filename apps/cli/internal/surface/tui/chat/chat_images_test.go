@@ -21,17 +21,19 @@ func TestDetectGraphics(t *testing.T) {
 		env  map[string]string
 		want gfx
 	}{
-		"kitty":        {map[string]string{"TERM": "xterm-kitty"}, gfxKitty},
-		"kitty window": {map[string]string{"KITTY_WINDOW_ID": "1"}, gfxKitty},
-		"ghostty":      {map[string]string{"TERM_PROGRAM": "ghostty"}, gfxKitty},
-		"wezterm":      {map[string]string{"TERM_PROGRAM": "WezTerm"}, gfxITerm},
-		"iterm2":       {map[string]string{"TERM_PROGRAM": "iTerm.app"}, gfxITerm},
-		"iterm2 lc":    {map[string]string{"LC_TERMINAL": "iTerm2"}, gfxITerm},
-		"tmux hides":   {map[string]string{"TERM_PROGRAM": "iTerm.app", "TMUX": "/tmp/x"}, gfxBlocks},
-		"screen hides": {map[string]string{"TERM": "xterm-kitty", "STY": "1.x"}, gfxBlocks},
-		"apple term":   {map[string]string{"TERM_PROGRAM": "Apple_Terminal"}, gfxBlocks},
-		"forced off":   {map[string]string{"TERM": "xterm-kitty", "SMITHY_IMAGES": "blocks"}, gfxBlocks},
-		"nothing":      {map[string]string{}, gfxBlocks},
+		"kitty":         {map[string]string{"TERM": "xterm-kitty"}, gfxKitty},
+		"kitty window":  {map[string]string{"KITTY_WINDOW_ID": "1"}, gfxKitty},
+		"ghostty":       {map[string]string{"TERM_PROGRAM": "ghostty"}, gfxKitty},
+		"wezterm":       {map[string]string{"TERM_PROGRAM": "WezTerm"}, gfxKitty},
+		"wezterm iterm": {map[string]string{"TERM_PROGRAM": "WezTerm", "SMITHY_IMAGES": "iterm"}, gfxITerm},
+		"forced kitty":  {map[string]string{"TERM_PROGRAM": "iTerm.app", "SMITHY_IMAGES": "kitty"}, gfxKitty},
+		"iterm2":        {map[string]string{"TERM_PROGRAM": "iTerm.app"}, gfxITerm},
+		"iterm2 lc":     {map[string]string{"LC_TERMINAL": "iTerm2"}, gfxITerm},
+		"tmux hides":    {map[string]string{"TERM_PROGRAM": "iTerm.app", "TMUX": "/tmp/x"}, gfxBlocks},
+		"screen hides":  {map[string]string{"TERM": "xterm-kitty", "STY": "1.x"}, gfxBlocks},
+		"apple term":    {map[string]string{"TERM_PROGRAM": "Apple_Terminal"}, gfxBlocks},
+		"forced off":    {map[string]string{"TERM": "xterm-kitty", "SMITHY_IMAGES": "blocks"}, gfxBlocks},
+		"nothing":       {map[string]string{}, gfxBlocks},
 	} {
 		if got := detectGfx(func(k string) string { return c.env[k] }); got != c.want {
 			t.Errorf("%s: %v, want %v", name, got, c.want)

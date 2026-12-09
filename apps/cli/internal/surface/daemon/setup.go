@@ -16,6 +16,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/models"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
@@ -119,7 +120,8 @@ func (sv *Server) setup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s)
 }
 
-// SetDefault makes agent and model what new sessions start with, now and after a restart.
+// SetDefault makes agent and model what new sessions start with, now and after a restart. With
+// roles.main set its primary is the pick too (fallbacks kept): one default, shown and used alike.
 func (sv *Server) SetDefault(agent, model string) error {
 	if agent == "" {
 		return errors.New("agent: required")
@@ -143,6 +145,12 @@ func (sv *Server) SetDefault(agent, model string) error {
 		}
 	} else if err := config.Set(f, "session.model", model); err != nil {
 		return err
+	}
+	if c := mainChain(); len(c) > 0 {
+		c[0] = roles.Entry{Agent: agent, Model: model}
+		if err := config.Set(f, roles.Key("main"), roles.Format(c)); err != nil {
+			return err
+		}
 	}
 	sv.mu.Lock()
 	sv.lastAgent, sv.lastModel = agent, model

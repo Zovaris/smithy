@@ -688,13 +688,10 @@ func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.mdScan()
 	}
-	var shown string
-	if m.imgGfx != gfxBlocks {
-		shown, _ = m.preview()
-	}
+	shown := m.gfxKey()
 	n, cmd := m.update(msg)
 	m = n.(chatView)
-	if _, motion := msg.(tea.MouseMotionMsg); !motion && m.imgGfx != gfxBlocks {
+	if _, motion := msg.(tea.MouseMotionMsg); !motion {
 		cmd = tea.Batch(cmd, m.gfxCmd(shown))
 	}
 	cmd = tea.Batch(cmd, m.mdScan(), m.prPoll())
@@ -906,7 +903,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.shellDone(msg)
 		return m, nil
 	case clipMsg:
-		m.clipped(msg)
+		cmd := m.clipped(msg)
+		return m, cmd
+	case imageSavedMsg:
+		m.imageSaved(msg)
 		return m, nil
 	case tea.BackgroundColorMsg:
 		return m.retheme(m.th.ForTerminal(msg.IsDark(), m.th.Profile())), nil
