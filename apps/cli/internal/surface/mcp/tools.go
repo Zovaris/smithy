@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -189,8 +190,54 @@ var cardPart = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 // Asker records a decision on smithy daemon and reads its outcome back from the daemon's own record.
 type Asker interface {
-	AskMulti(ctx context.Context, id, question string, options []string, multi bool) error
+	AskSpec(ctx context.Context, a AskSpec) error
 	Outcome(ctx context.Context, id string) (answer string, answered bool, err error)
+}
+
+// AskSpec is one question for the daemon: Previews and Topic are optional (see api.Decision).
+type AskSpec = api.AskSpec
+
+// questions reads the ask tool's stepped questions: 2 to api.QuestionsMax of them (one is the
+// plain form), each a question with its options, previews, topic and other flag.
+func (a Args) questions() ([]api.Question, error) {
+	v, ok := a["questions"]
+	if !ok || v == nil {
+		return nil, nil
+	}
+	l, ok := v.([]any)
+	if !ok || len(l) == 0 || len(l) > api.QuestionsMax {
+		return nil, fmt.Errorf("questions must be a list of 1 to %d questions", api.QuestionsMax)
+	}
+	var out []api.Question
+	for _, x := range l {
+		o, ok := x.(map[string]any)
+		if !ok {
+			return nil, errors.New("each of questions must be an object with question and options")
+		}
+		qa := Args(o)
+		q, err := qa.Line("question", 500, true)
+		if err != nil {
+			return nil, err
+		}
+		opts, err := qa.Strings("options", 6, 200)
+		if err != nil {
+			return nil, err
+		}
+		pv, err := qa.Markdown("previews", len(opts), api.PreviewMax)
+		if err != nil {
+			return nil, err
+		}
+		topic, err := qa.Line("topic", 40, false)
+		if err != nil {
+			return nil, err
+		}
+		other, err := qa.Bool("other")
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, api.Question{Question: q, Options: opts, Previews: pv, Topic: topic, Other: other})
+	}
+	return out, nil
 }
 
 // AskTool asks the user a question through the warden card <batch>/<item> (card is
@@ -200,23 +247,46 @@ type Asker interface {
 // can write. It waits, polling every poll, until the answer or ctx ends.
 func AskTool(card string, poll time.Duration, connect func() (Asker, error)) Tool {
 	var one sync.Mutex
-	return Tool{Name: "ask", Description: "Ask the user a decision and wait for the answer (TUI, web or chat). Only for real decisions: give the options and their trade-offs.",
-		Schema: Object(map[string]any{"question": Str("one question"), "options": List("up to 6 short options; the user may also answer in their own words"),
+	return Tool{Name: "ask", Description: "Ask the user a decision and wait for the answer (TUI, web or chat). Only for real decisions: give the options and their trade-offs. For 2-4 related questions pass questions instead of question: the user steps through them and you get one answer, a line per question (\"<question> → <answer>\", or \"skipped\").",
+		Schema: Object(map[string]any{"question": Str("one question (or use questions)"),
+			"questions": map[string]any{"type": "array", "maxItems": api.QuestionsMax, "description": "2-4 related questions asked in one go, each {question, options, previews, topic, other}; other: true takes a free answer. Answers come back together.",
+				"items": Object(map[string]any{"question": Str("the question"), "options": List("up to 6 options, \"label — description\""), "previews": List("optional markdown per option"), "topic": Str("optional short label"), "other": Bool("take an answer in the user's own words too")}, "question")}, "options": List("up to 6 short options; the user may also answer in their own words. Put a short trade-off after \" — \" (label — description); end the recommended one with \" (recommended)\""),
+			"previews":        List("optional, one per option in the same order (\"\" for none): markdown the card shows beside the focused option, such as a code sketch, a diff or an image link; at most 8 KB each"),
+			"topic":           Str("optional short label for the card, e.g. \"Landing page\""),
 			"multi":           Bool("true when several options may be picked together (the answer lists them, comma-separated)"),
-			"timeout_minutes": Int("how long to wait, 1-240 (default 60)")}, "question"),
+			"timeout_minutes": Int("how long to wait, 1-240 (default 60)")}),
 		Call: func(ctx context.Context, a Args) (string, error) {
 			batch, item, ok := strings.Cut(card, "/")
 			onCard := card != ""
 			if onCard && (!ok || !cardPart.MatchString(batch) || !cardPart.MatchString(item) || batch == "." || batch == ".." || item == "." || item == "..") {
 				return "", errors.New("ask: bad warden card " + strconv.Quote(card))
 			}
-			q, err := a.Line("question", 500, true)
+			qs, err := a.questions()
 			if err != nil {
 				return "", err
 			}
+			q, err := a.Line("question", 500, len(qs) == 0)
+			if err != nil {
+				return "", err
+			}
+
 			opts, err := a.Strings("options", 6, 200)
 			if err != nil {
 				return "", err
+			}
+			previews, err := a.Markdown("previews", len(opts), api.PreviewMax)
+			if err != nil {
+				return "", err
+			}
+			topic, err := a.Line("topic", 40, false)
+			if err != nil {
+				return "", err
+			}
+			if len(qs) > 0 {
+				q, opts, previews, topic = qs[0].Question, qs[0].Options, qs[0].Previews, qs[0].Topic
+			}
+			if len(qs) == 1 {
+				qs = nil
 			}
 			multi, err := a.Bool("multi")
 			if err != nil {
@@ -249,7 +319,7 @@ func AskTool(card string, poll time.Duration, connect func() (Asker, error)) Too
 			if onCard {
 				want = "decide:" + batch + "/" + item + "/" + key
 			}
-			if err := asker.AskMulti(ctx, want, q, opts, multi); err != nil {
+			if err := asker.AskSpec(ctx, AskSpec{ID: want, Question: q, Options: opts, Previews: previews, Topic: topic, Multi: multi, Questions: qs}); err != nil {
 				return "", errors.New("ask: the daemon refused the question (" + err.Error() + "); decide by the task's rules and say so in your report")
 			}
 			setCard := func(p []string) error {

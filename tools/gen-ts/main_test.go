@@ -55,3 +55,14 @@ func TestForgeVerbsCopied(t *testing.T) {
 		t.Fatal("FORGE_VERBS missing from the generated file")
 	}
 }
+
+func TestStatesCopied(t *testing.T) {
+	t.Parallel()
+	src, err := Generate(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), "export const STATES = {\n  working: { glyph: \"●\", dark: \"#f2762e\"") {
+		t.Fatal("STATES missing from the generated file")
+	}
+}

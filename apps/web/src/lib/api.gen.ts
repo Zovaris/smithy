@@ -67,6 +67,9 @@ export type Decision = {
   id: string;
   question: string;
   options?: string[];
+  previews?: string[];
+  topic?: string;
+  questions?: Question[];
   multi?: boolean;
   other?: boolean;
   asked: string;
@@ -331,6 +334,14 @@ export type ProjectList = {
   default?: string;
   known?: Known[];
   hidden?: string[];
+};
+
+export type Question = {
+  question: string;
+  topic?: string;
+  options?: string[];
+  previews?: string[];
+  other?: boolean;
 };
 
 export type Ready = {
@@ -631,3 +642,12 @@ export const FORGE_VERBS = [
   "shaping",
   "bending",
 ] as const;
+
+// STATES is the one state palette (kit.States): each session state's glyph and colors.
+export const STATES = {
+  working: { glyph: "●", dark: "#f2762e", light: "#c2410c", label: "working" },
+  needs: { glyph: "◆", dark: "#f5b83d", light: "#a16207", label: "needs you" },
+  done: { glyph: "✓", dark: "#4ade80", light: "#15803d", label: "done" },
+  idle: { glyph: "○", dark: "#8b8b94", light: "#71717a", label: "idle" },
+  failed: { glyph: "✕", dark: "#f87171", light: "#b91c1c", label: "failed" },
+} as const;

@@ -290,6 +290,27 @@ func (a Args) Bool(k string) (bool, error) {
 	return b, nil
 }
 
+// Markdown is argument k: at most n multi-line strings of at most max bytes each.
+func (a Args) Markdown(k string, n, max int) ([]string, error) {
+	v, ok := a[k]
+	if !ok || v == nil {
+		return nil, nil
+	}
+	l, ok := v.([]any)
+	if !ok || len(l) > n {
+		return nil, fmt.Errorf("%s must be a list of at most %d strings, one per option", k, n)
+	}
+	out := make([]string, 0, len(l))
+	for _, x := range l {
+		s, ok := x.(string)
+		if !ok || len(s) > max {
+			return nil, fmt.Errorf("each of %s must be a string of at most %d bytes", k, max)
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}
+
 // Strings is argument k: at most n one-line strings of at most max bytes each.
 func (a Args) Strings(k string, n, max int) ([]string, error) {
 	v, ok := a[k]

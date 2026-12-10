@@ -173,7 +173,24 @@ func (c *Client) AskMulti(ctx context.Context, id, question string, options []st
 
 // AskIn is AskMulti for a question a daemon session asks: the question shows in that session.
 func (c *Client) AskIn(ctx context.Context, session, id, question string, options []string, multi bool) error {
-	b, _ := json.Marshal(map[string]any{"id": id, "question": question, "options": options, "multi": multi, "session": session})
+	return c.AskSpec(ctx, AskSpec{ID: id, Question: question, Options: options, Multi: multi, Session: session})
+}
+
+// AskSpec is POST /v1/asks' body: one question, its options and their optional previews.
+type AskSpec struct {
+	ID        string     `json:"id"`
+	Question  string     `json:"question"`
+	Options   []string   `json:"options,omitempty"`
+	Previews  []string   `json:"previews,omitempty"`
+	Topic     string     `json:"topic,omitempty"`
+	Questions []Question `json:"questions,omitempty"`
+	Multi     bool       `json:"multi,omitempty"`
+	Session   string     `json:"session,omitempty"`
+}
+
+// AskSpec records the question a on the daemon.
+func (c *Client) AskSpec(ctx context.Context, a AskSpec) error {
+	b, _ := json.Marshal(a)
 	r, err := c.NewRequest(ctx, "POST", "/v1/asks", b)
 	if err != nil {
 		return err
