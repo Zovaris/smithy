@@ -9,7 +9,6 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
 	"github.com/charmbracelet/colorprofile"
-	"github.com/charmbracelet/x/ansi"
 )
 
 type welcomeSettings struct{ fakeSettings }
@@ -139,117 +138,18 @@ func rgb(c interface{ RGBA() (r, g, b, a uint32) }) string {
 	return fmt.Sprintf("%d;%d;%d", r>>8, g>>8, b>>8)
 }
 
-func TestWelcomeShowsTheLitAnvilInEveryTheme(t *testing.T) {
+func TestWelcomeShowsTheWordmarkInEveryTheme(t *testing.T) {
 	t.Parallel()
 	for _, name := range kit.Themes {
 		m := litWelcome(name)
-		steel, billet := false, false
-		for _, r := range m.welcomeView(m.width, m.height) {
-			if strings.Trim(ansi.Strip(r), "▀▄█▘▝▖▗▌▐▙▛▜▟▚▞ ") == "" {
-				steel = steel || strings.Contains(r, rgb(kit.MarkSteel))
-				billet = billet || strings.Contains(r, rgb(kit.MarkEmber(m.th)))
-			}
-		}
-		if !steel || !billet {
-			t.Fatalf("%s: no lit anvil on the welcome's field (steel %v, billet %v)", name, steel, billet)
+		v := strings.Join(m.welcomeView(m.width, m.height), "\n")
+		if !strings.Contains(v, rgb(markSteel(m.th))) || !strings.Contains(v, rgb(kit.MarkEmber(m.th))) {
+			t.Fatalf("%s: no steel wordmark with its ember on the welcome", name)
 		}
 	}
 }
 
-func TestSplashAndWelcomeShareTheAnvil(t *testing.T) {
-	t.Parallel()
-	th := kit.NamedTheme("frost", true, colorprofile.TrueColor, true)
-	a := anvilField(th, anvilScene{s: kit.Anvil(1), rise: 1, glow: 1, fade: 1}, 60, 20)
-	b := anvilField(th, anvilScene{s: kit.Anvil(1), rise: 0, fade: 1}, 60, 20)
-	if strings.Join(a, "\n") == strings.Join(b, "\n") || !strings.Contains(strings.Join(a, ""), rgb(kit.MarkEmber(th))) {
-		t.Fatal("the shared renderer does not draw a lit anvil")
-	}
-}
-
-func TestAnvilStaysSteelOnALightTerminal(t *testing.T) {
-	t.Parallel()
-	th := kit.NamedTheme("steel", false, colorprofile.TrueColor, true)
-	a := strings.Join(anvilField(th, anvilScene{s: kit.Anvil(1), rise: 1, glow: 1, fade: 1}, 60, 20), "")
-	if !strings.Contains(a, rgb(kit.MarkSteel)) || !strings.Contains(a, rgb(kit.MarkEmber(th))) {
-		t.Fatal("on a light terminal the anvil lost its steel or billet over the dark field")
-	}
-}
-
-func TestBilletGlowsAfterTheAnvilRises(t *testing.T) {
-	t.Parallel()
-	th := kit.NamedTheme("steel", true, colorprofile.TrueColor, true)
-	risen := strings.Join(anvilField(th, anvilScene{s: kit.Anvil(1), rise: 1, fade: 1}, 60, 20), "")
-	hot := strings.Join(anvilField(th, anvilScene{s: kit.Anvil(1), rise: 1, glow: 1, fade: 1}, 60, 20), "")
-	if strings.Contains(risen, rgb(kit.MarkEmber(th))) || !strings.Contains(hot, rgb(kit.MarkEmber(th))) {
-		t.Fatal("the billet should stay cold until it glows ember")
-	}
-}
-
-func TestAnvilDoublesOnALargeScreen(t *testing.T) {
-	t.Parallel()
-	one, two := kit.Anvil(1), kit.Anvil(markScale(160, 45))
-	if two.W() != 2*one.W() || two.H() != 2*one.H() || markScale(80, 24) != 1 {
-		t.Fatalf("anvil sizes %dx%d and %dx%d", one.W(), one.H(), two.W(), two.H())
-	}
-}
-
-// The mark follows the approved concept in square half-block pixels: wider than tall, a broad
-// face, a short thick waist, a wide foot, and the billet resting on the face.
-func TestAnvilHasTheConceptProportions(t *testing.T) {
-	t.Parallel()
-	s := kit.Anvil(1)
-	width := func(y int) (n int) {
-		for x := 0; x < s.W(); x++ {
-			if s.On(x, y) && !s.Hot(x, y) {
-				n++
-			}
-		}
-		return n
-	}
-	top, bottom, face := -1, -1, -1
-	for y := 0; y < s.H(); y++ {
-		for x := 0; x < s.W(); x++ {
-			if s.On(x, y) {
-				bottom = y
-				if top < 0 {
-					top = y
-				}
-			}
-		}
-		if face < 0 && width(y) > 0 {
-			face = y
-		}
-	}
-	if h := bottom - top + 1; s.W() < h*3/2 {
-		t.Fatalf("anvil is %d wide and %d tall: not wider than tall", s.W(), h)
-	}
-	if width(face) != s.W() {
-		t.Fatalf("face row is %d of %d wide", width(face), s.W())
-	}
-	waist := s.W()
-	for y := face; y <= bottom; y++ {
-		waist = min(waist, width(y))
-	}
-	if waist*100 < s.W()*35 || width(bottom)*100 < s.W()*70 {
-		t.Fatalf("waist %d and foot %d of %d", waist, width(bottom), s.W())
-	}
-	hotBottom := -1
-	for y := 0; y < s.H(); y++ {
-		for x := 0; x < s.W(); x++ {
-			if s.Hot(x, y) {
-				hotBottom = y
-			}
-		}
-	}
-	if hotBottom != face-1 {
-		t.Fatalf("billet ends on row %d, face starts on %d: it floats", hotBottom, face)
-	}
-	if face%2 != 0 {
-		t.Fatal("face must start on a text row so the billet sits in whole cells")
-	}
-}
-
-func TestWelcomeAnvilHoldsStillUnderReducedMotion(t *testing.T) {
+func TestWelcomeWordmarkHoldsStillUnderReducedMotion(t *testing.T) {
 	t.Parallel()
 	m := litWelcome("steel")
 	m.still = true

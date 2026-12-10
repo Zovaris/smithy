@@ -1,20 +1,20 @@
-   ◆ smithy dev                                sessions 3   ? waiting on you   · 1 running  09:07   
+ ◆ smithy dev                                    sessions 3   ? waiting on you   · 1 running  09:07 
 
-     
-     new session
+   
+   new session
                                                                                               
-        › Sessions · 1 running · 3 sessions · 1 of 3                                     esc  
-   ┃ A                                                                                        .0s
-   │     This project                                                                         
-   ✓ ▪▌  ✓  › TK-6  TK-6 · turn                                                         done     
-   │     ▪  TK-29  TK-29 · running                                                       now  
-   │ P   ✗  TES-9  TES-9 · failed                                                     failed  of
-   │ a                                                                                        
-   │    ↑↓ move   / search   f status   g agent   x archive   v archived   a all   enter open…
-   ✓ ▪ 1 command  ▪ 1 edit  ▪ 2 reads                                                        4.5s
-   │ 
-   │ Done: a Pi limit now marks the account limited until its reset.
-   │ 
+        › Sessions · 1 running · 3 sessions · 2 of 3                                     esc  
+ ┃ Add                                                                                         0.0s
+ │       This project                                                                         
+ ✓ ▪ 1   ▪  TK-29  TK-29 · running                                                       now       
+ │    ▌  ✓  › TK-6  TK-6 · turn                                                         done  
+ │ Pi    ✗  TES-9  TES-9 · failed                                                     failed   a
+ │ fai                                                                                        
+ │      ↑↓ move   / search   f status   g agent   x archive   v archived   a all   enter open…
+ ✓ ▪ 1 command  ▪ 1 edit  ▪ 2 reads                                                            4.5s
+ │ 
+ │ Done: a Pi limit now marks the account limited until its reset.
+ │ 
 
 
 
@@ -22,11 +22,11 @@
 
 
 
-                                                              ▪ connecting  http://127.0.0.1:7477   
+                                                                ▪ connecting  http://127.0.0.1:7477 
 
-   ┃ 
-   ┃ Ask, or / for commands                  
-   ┃ 
-   ┃                                                                                            
+ ┃ 
+ ┃ Ask, or / for commands                  
+ ┃ 
+ ┃                                                                                                
 
-   enter send   shift+enter newline   ctrl+o mode   tab agents          minimal   ctrl+k palette    
+ enter send   shift+enter newline   ctrl+o mode   tab agents              minimal   ctrl+k palette  

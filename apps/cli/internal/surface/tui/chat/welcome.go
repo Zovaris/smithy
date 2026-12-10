@@ -218,30 +218,18 @@ func fieldAt(x, y int, ph float64) float64 {
 	return 0.5 + 0.3*math.Sin(float64(x)/11+ph) + 0.2*math.Cos(float64(y)/4-ph*0.7)
 }
 
-// welcomeField is the dither field with the lit anvil centered in the room below a box of height
-// bh drawn by overBox, doubled when the room allows; too short a screen gets the field alone.
-// Reduced motion holds it still.
+// welcomeField is the field with the wordmark centered in the room below a box of height bh
+// drawn by overBox. Reduced motion holds it still.
 func (m chatView) welcomeField(w, h, bh int) []string {
 	t := m.th
 	if t.Plain || len(t.Ramp) == 0 || !t.G.Unicode {
 		return m.ditherField(w, h)
 	}
-	top := max(h*120/800, 1) + bh
-	room := h - top
-	s := kit.Anvil(markScale(w, h))
-	if room < s.Rows()+1 {
-		s = kit.Anvil(1)
-	}
-	sc := anvilScene{s: s, ax: (w - s.Cols()) / 2 * 2, fade: 1, rise: 1, glow: 1}
-	if room >= s.Rows()+1 && w >= s.Cols() {
-		sc.ay = (top + (room-s.Rows())/2) * 2
-	} else {
-		sc.rise, sc.ay = 0, -s.H()
-	}
+	sc := markScene{style: wordmarkStyle, fade: 1, rise: 1, glow: 1}
 	if !m.still {
 		sc.ph = float64(m.frame) / 12
 	}
-	return anvilField(t, sc, w, h)
+	return wordmarkField(t, sc, w, h, max(h*120/800, 1)+bh)
 }
 
 // ditherField fills w×h with the theme ramp drifting by frame, Bayer-dithered so the bands move

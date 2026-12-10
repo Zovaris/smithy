@@ -69,13 +69,8 @@ func (m chatView) working() bool {
 	return false
 }
 
-// pad is the side gutter: 24px of the 1280px mockups, three cells at 100 columns and up.
-func (m chatView) pad() int {
-	if m.width >= 100 {
-		return 3
-	}
-	return 1
-}
+// pad is the side gutter: one column of breathing room at every width.
+func (m chatView) pad() int { return 1 }
 
 // headRows is the header's height: one bar and a spacer row.
 const headRows = 2
