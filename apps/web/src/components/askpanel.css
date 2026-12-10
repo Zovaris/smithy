@@ -1,0 +1,51 @@
+/* The ask panel (V2b, .smelt/ask-mockups/v2rev): the composer's top edge, the same 760px column. */
+.askp { max-width: var(--w-content); margin: 0 auto -1px; border: 1px solid var(--t-line-strong); border-bottom-color: var(--t-line); background: var(--t-card); border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding: 4px 16px; position: relative; font-size: 13px; }
+.askp + .composer { border-top-left-radius: 0; border-top-right-radius: 0; }
+.askp.solo { margin: 0; border-bottom-color: var(--t-line-strong); border-radius: var(--radius-lg); max-width: none; }
+/* Two header lines: the muted meta line (state square in the badge column, origin or topic,
+   progress, Skip) and then the question at full width, its text on the option labels' edge. */
+.askp .hd { display: flex; align-items: center; gap: 10px; height: 24px; margin-top: 4px; font-size: 12px; color: var(--t-text-3); }
+.askp .hd .sp { flex: 1; }
+.askp .qt { margin: 8px 0 8px 28px; font-size: 14px; font-weight: 600; line-height: 20px; color: var(--t-text); overflow-wrap: anywhere; }
+.askp .mk { width: 7px; height: 7px; margin: 0 5.5px; border-radius: 1px; flex: none; background: var(--t-wait); }
+.askp .chip { padding: 0 6px; border: 1px solid var(--t-line); border-radius: var(--radius-sm); line-height: 18px; }
+.askp .from { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 12px var(--sph-font-mono); color: var(--t-text-3); text-decoration: none; white-space: nowrap; }
+.askp .from:hover { color: var(--t-text); }
+.askp .kb { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border: 1px solid var(--t-line-strong); border-radius: var(--radius-sm); font: 500 11px/1 var(--sph-font-mono); color: var(--t-text-2); font-variant-numeric: tabular-nums; padding: 0; text-align: center; box-sizing: border-box; text-box: trim-both cap alphabetic; }
+.askp .kb.w { width: auto; padding: 0 4px; }
+.askp .verb { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; margin-right: -8px; border: 0; background: none; border-radius: var(--radius); font: 12px var(--sph-font-sans); color: var(--t-text-2); white-space: nowrap; cursor: pointer; }
+.askp .verb:hover { background: var(--t-hover); color: var(--t-text); }
+.askp .steps { display: inline-flex; gap: 3px; align-items: center; }
+.askp .steps i { width: 6px; height: 6px; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--t-text-3); }
+.askp .steps i.d { background: var(--t-ok); box-shadow: none; } .askp .steps i.c { background: var(--t-ember); box-shadow: none; }
+.askp .cnt { font: 12px var(--sph-font-mono); color: var(--t-text-3); }
+.askp .opts { display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; }
+.askp .opt { display: flex; align-items: center; gap: 10px; width: calc(100% + 16px); height: var(--control-h); padding: 0 8px; margin: 0 -8px; border: 0; background: none; border-radius: var(--radius); font: 14px var(--sph-font-sans); color: var(--t-text); text-align: left; position: relative; cursor: pointer; }
+.askp .opt + .opt::before { content: ""; position: absolute; left: 8px; right: 8px; top: -1px; border-top: 1px solid var(--t-line); }
+.askp .opt:hover, .askp .opt.f { background: var(--t-hover); }
+.askp .opt.f::before, .askp .opt.f + .opt::before, .askp .opt:hover::before, .askp .opt:hover + .opt::before { border-color: transparent; }
+.askp .opt:focus-visible { outline: none; }
+.askp .opt .l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.askp .opt .h { font-size: 12px; color: var(--t-text-3); white-space: nowrap; }
+.askp .opt.f .kb, .askp .opt.on .kb { border-color: color-mix(in srgb, var(--t-ember) 60%, transparent); color: var(--t-ember); }
+.askp .opt.on .kb { background: color-mix(in srgb, var(--t-ember) 14%, transparent); }
+.askp .opt.no { color: var(--t-fail-text); }
+.askp .opt.other .l { color: var(--t-text-3); }
+.askp .opt.cmd { cursor: default; font: 12px var(--sph-font-mono); color: var(--t-text-2); }
+.askp .opt.cmd:hover { background: none; }
+.askp .opt.cmd .dl { width: 18px; text-align: center; color: var(--t-text-3); }
+.askp .done-line { border-bottom: 1px solid var(--t-line); }
+.askp .err { color: var(--t-fail-text); font-size: 12px; margin: 0 0 6px; }
+/* The peek: a HoverCard beside the option (Sephiro's popover surface). */
+.askp .peek { position: absolute; left: calc(100% + 12px); z-index: 5; width: 300px; max-height: 360px; overflow: auto; text-align: left; cursor: default; background: var(--t-card); border: 1px solid var(--t-line-strong); border-radius: var(--radius); box-shadow: var(--sph-shadow-popover); padding: 8px 12px 10px; font-size: 13px; color: var(--t-text-2); }
+.askp .peek .ph { font-size: 12px; color: var(--t-text-3); height: 24px; display: flex; align-items: center; }
+.askp .pv { display: flex; flex-direction: column; gap: 8px; }
+.askp .pv p, .askp .pv h1, .askp .pv h2, .askp .pv h3 { margin: 0; font-size: 13px; }
+.askp .pv img { max-width: 100%; border-radius: var(--radius-sm); }
+.askp .pv .hl { margin: 0; font: 12px/1.6 var(--sph-font-mono); color: var(--t-text-2); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.askp .hl .kw { color: var(--t-text); font-weight: 500; } .askp .hl .str { color: var(--t-ok-text); } .askp .hl .com { color: var(--t-text-3); }
+.askp .hl .add { color: var(--t-ok-text); } .askp .hl .del { color: var(--t-fail-text); } .askp .hl .hunk { color: var(--t-text-3); }
+/* Without room beside the column the peek opens above its option, at the panel's right. */
+.askp .peek.up { left: auto; right: 0; bottom: calc(100% + 8px); }
+/* Over /chill: glass, low on the screen. */
+.askp.glass { margin: 0; width: 600px; max-width: calc(100vw - 48px); border-radius: var(--radius-lg); border-bottom-color: var(--t-line-strong); background: color-mix(in srgb, var(--t-card) 62%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }

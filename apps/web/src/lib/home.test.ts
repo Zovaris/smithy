@@ -12,10 +12,10 @@ describe("needsYou", () => {
   it("lists the open decisions newest first, with session, project and age", () => {
     const rows = needsYou([dec("1", "a", 9), dec("2", "b", 2), dec("3", "a", 5, { answer: "yes" })], sessions, now);
     expect(rows.map((r) => r.id)).toEqual(["2", "1"]);
-    expect(rows[0]).toEqual({ id: "2", question: "Q 2", where: "T b · mobile-app", age: "2m", href: "#/s/b" });
+    expect(rows[0]).toEqual({ id: "2", question: "Q 2", where: "T b · mobile-app · b", age: "2m", href: "#/s/b" });
   });
   it("sends a decision without a known session to the Decisions page", () => {
-    expect(needsYou([dec("1", "gone", 1)], sessions, now)[0]).toMatchObject({ where: "", href: "#/decisions" });
+    expect(needsYou([dec("1", "gone", 1)], sessions, now)[0]).toMatchObject({ where: "gone", href: "#/decisions" });
   });
   it("keeps a few", () => {
     expect(needsYou([1, 2, 3, 4, 5].map((n) => dec(String(n), "a", n)), sessions, now).map((r) => r.id)).toEqual(["1", "2", "3"]);

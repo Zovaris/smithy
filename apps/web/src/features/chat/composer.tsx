@@ -1,5 +1,8 @@
 import type { ComponentChildren } from "preact";
+import { lazy, Suspense } from "preact/compat";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { isAsk } from "../../lib/chill";
+import type { Dec } from "../../lib/store";
 import { intent, suggest, type Cmd } from "../../lib/commands";
 import { effortSuggest, withImages } from "../../lib/parity";
 import { Badge } from "@zovaris/sephiro/badge";
@@ -15,6 +18,9 @@ import "@zovaris/sephiro/css/kbd.css";
 import "@zovaris/sephiro/css/notice.css";
 import "../../enter.css";
 
+// The ask panel loads with the first question, off the first-load budget (ADR 0011).
+const AskPanel = lazy(() => import("../../components/askpanel"));
+
 type Props = {
   placeholder: string;
   skills: string[];
@@ -29,6 +35,9 @@ type Props = {
   above?: ComponentChildren;
   notice?: ComponentChildren;
   onSend: (text: string) => Promise<string>;
+  // asks is what waits on you in this session, oldest first: the first not skipped shows as the
+  // ask panel on the composer's top edge, and the text box gives its free answer.
+  asks?: Dec[];
   onAction: (name: string, arg?: string) => void;
   onStop?: () => void;
   onShell?: (cmd: string, bg: boolean) => Promise<void>;
@@ -39,7 +48,10 @@ type Props = {
 // installed skills, and `/effort ` the agent's levels. A smithy command runs here, `!cmd` runs in the session folder and pasted or
 // dropped images go with the next message; anything else goes to the agent. A new shimmer count
 // plays a short shimmer, the TUI's sign of the top effort.
-export function Composer({ placeholder, skills, paths, descs, agent = "", shimmer = 0, working, canSend = true, draft, pills, above, notice, onSend, onAction, onStop, onShell, onImage }: Props) {
+export function Composer({ placeholder, skills, paths, descs, agent = "", shimmer = 0, working, canSend = true, draft, pills, above, notice, asks, onSend, onAction, onStop, onShell, onImage }: Props) {
+  const [skip, setSkip] = useState<string[]>([]);
+  const ask = asks?.find((d) => !skip.includes(d.id));
+  const typed = useRef<((t: string) => void) | null>(null);
   const [imgs, setImgs] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [sel, setSel] = useState(0);
@@ -119,6 +131,11 @@ export function Composer({ placeholder, skills, paths, descs, agent = "", shimme
       onAction(it.name, it.arg);
       return;
     }
+    if (ask && t && typed.current) {
+      typed.current(t);
+      setText("");
+      return;
+    }
     if ((!t && !imgs.length) || busy || !canSend) return;
     if (it.kind === "shell" && onShell) {
       setText("");
@@ -189,6 +206,9 @@ export function Composer({ placeholder, skills, paths, descs, agent = "", shimme
     } else if (e.key === "Escape" && imgs.length && !text) {
       e.preventDefault();
       setImgs([]);
+    } else if (e.key === "Escape" && ask) {
+      e.preventDefault();
+      ta.current?.blur();
     } else if (e.key === "Escape" && working && onStop) {
       e.preventDefault();
       onStop();
@@ -212,6 +232,7 @@ export function Composer({ placeholder, skills, paths, descs, agent = "", shimme
           ))}
         </div>
       )}
+      {ask && <Suspense fallback={null}><AskPanel key={ask.id} d={ask} here={ask.session} onSkip={() => setSkip([...skip, ask.id])} onOther={() => ta.current?.focus()} typed={(f) => (typed.current = f)} /></Suspense>}
       <div class={"composer" + (text.trimStart().startsWith("!") ? " bang" : "") + (glow ? " shimmer" : "")} onDrop={onDrop} onDragOver={(e) => onImage && e.preventDefault()}>
         {above}
         {!!imgs.length && (
@@ -233,7 +254,7 @@ export function Composer({ placeholder, skills, paths, descs, agent = "", shimme
           aria-invalid={nudge || undefined}
           rows={1}
           value={text}
-          placeholder={placeholder}
+          placeholder={ask ? (isAsk(ask) ? "Or type another answer" : "Or tell smithy what to do instead") : placeholder}
           onInput={(e) => setText(e.currentTarget.value)}
           onKeyDown={onKey}
           onPaste={onPaste}

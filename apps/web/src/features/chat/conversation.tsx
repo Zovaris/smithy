@@ -15,7 +15,7 @@ import { at, atBottom, useRows } from "../../lib/virtual";
 import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
 import { useLive } from "../../lib/live";
 import { Loading } from "../../components/loading";
-import { turnMeta, turnText } from "../../lib/turnmeta";
+import { running, turnMeta, turnText } from "../../lib/turnmeta";
 import { MsgBar } from "./msgbar";
 import { Working } from "./loader";
 import { imageRefs, splitAttached, toolImages } from "../../lib/images";
@@ -34,9 +34,8 @@ function jumpAt(e: Event) {
   return j?.dataset.path ? { path: j.dataset.path, line: +(j.dataset.line ?? 0) || undefined } : null;
 }
 
-// The question card loads on the first question, off the first-load budget (ADR 0011).
-const Card = lazy(() => import("../../components/decision"));
-const Decision = ({ d }: { d: Dec }) => <Suspense fallback={null}><Card d={d} /></Suspense>;
+// A question waits in the ask panel on the composer; once answered it stays here as one line.
+const Decision = ({ d }: { d: Dec }) => (d.answer == null ? null : <p class="done-line"><span class="ck">✓</span><span class="q">{d.question}</span><span class="t3">·</span><span>{d.answer}</span></p>);
 const ShellBlock = lazy(() => import("./shellblock"));
 // Thumbnails load with the first message that has an image, off the first-load budget.
 const Thumbs = lazy(() => import("./images"));
@@ -165,7 +164,7 @@ export function Conversation({ s, items, decisions, extra, detail = "expandable"
         {s.status === "working" && (
           <div class="agent">
             <Av agent={s.agent} />
-            <div class="body"><span class="thinking"><Working id={s.id} start={[...items].reverse().find((x) => x.kind === "you")?.at ?? s.updated} /></span></div>
+            <div class="body"><span class="thinking"><Working id={s.id} start={[...items].reverse().find((x) => x.kind === "you")?.at ?? s.updated} turn={running(items, true)} /></span></div>
           </div>
         )}
         {s.status === "failed" && s.detail && (

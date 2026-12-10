@@ -1,6 +1,7 @@
 // The daemon's session events (session_*, decision_*) folded into what the web shows: each
 // session with its status and usage, its conversation as turns, its latest diff, and every
 // decision with the session it belongs to.
+import type { Question } from "./api.gen";
 import type { Ev } from "./model";
 import type { Links } from "./links";
 
@@ -31,7 +32,7 @@ export type Item = { kind: "you"; text: string; at: string; seq?: number } | { k
 
 export type Diff = { stat: string; patch: string; truncated: boolean; at: string };
 // multi: several options may be picked (the answer joins them with ", "); other: free text is taken.
-export type Dec = { id: string; session: string; question: string; options: string[]; asked: string; multi?: boolean; other?: boolean; answer?: string; by?: string };
+export type Dec = { id: string; session: string; question: string; options: string[]; asked: string; multi?: boolean; other?: boolean; answer?: string; by?: string; previews?: string[]; topic?: string; questions?: Question[] };
 export type Store = {
   last: number;
   order: string[];
@@ -304,7 +305,7 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         if (known) for (const i of known) l[i] = !l[i].session && sid ? { ...l[i], session: sid } : l[i];
         else {
           decs().set(did, [l.length]);
-          l.push({ id: did, session: sid, question: str(d.question), options: Array.isArray(d.options) && d.options.length ? d.options : ["yes", "no"], asked: str(d.asked) || at, multi: d.multi === true, other: d.other === true });
+          l.push({ id: did, session: sid, question: str(d.question), options: Array.isArray(d.options) && d.options.length ? d.options : ["yes", "no"], asked: str(d.asked) || at, multi: d.multi === true, other: d.other === true, ...extras(d) });
         }
         const shown = (n.convo[sid] ?? []).some((i) => i.kind === "agent" && i.parts.some((p) => p.kind === "decision" && p.id === did));
         if (sid && n.sessions[sid] && !shown) agentTurn(sid).parts.push({ kind: "decision", id: did });
@@ -326,11 +327,15 @@ export function foldAll(s: Store, evs: Ev[]): Store {
 }
 
 
+// extras keeps a decision's optional option previews, topic and stepped questions (the daemon
+// checks them: questions only when there are two or more).
+const extras = (d: Partial<Pick<Dec, "previews" | "topic" | "questions">>) => ({ previews: d.previews, topic: d.topic, questions: d.questions });
+
 // seed adds the pending decisions /v1/state lists that the stream has not shown yet.
-export function seed(s: Store, pending: { id: string; question: string; options?: string[]; asked?: string; multi?: boolean; other?: boolean }[]): Store {
+export function seed(s: Store, pending: { id: string; question: string; options?: string[]; asked?: string; multi?: boolean; other?: boolean; previews?: string[]; topic?: string; questions?: Question[] }[]): Store {
   const add = pending.filter((p) => !s.decisions.some((d) => d.id === p.id));
   if (!add.length) return s;
-  return { ...s, decisions: [...s.decisions, ...add.map((p) => ({ id: p.id, session: sessionOf(p.id), question: p.question, options: p.options?.length ? p.options : ["yes", "no"], asked: p.asked ?? "", multi: p.multi === true, other: p.other === true }))] };
+  return { ...s, decisions: [...s.decisions, ...add.map((p) => ({ id: p.id, session: sessionOf(p.id), question: p.question, options: p.options?.length ? p.options : ["yes", "no"], asked: p.asked ?? "", multi: p.multi === true, other: p.other === true, ...extras(p) }))] };
 }
 
 export const open = (s: Store) => s.decisions.filter((d) => d.answer == null);
