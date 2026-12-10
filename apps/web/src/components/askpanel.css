@@ -13,7 +13,7 @@
 .askp .from:hover { color: var(--t-text); }
 .askp .kb { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border: 1px solid var(--t-line-strong); border-radius: var(--radius-sm); font: 500 11px/1 var(--sph-font-mono); color: var(--t-text-2); font-variant-numeric: tabular-nums; padding: 0; text-align: center; box-sizing: border-box; text-box: trim-both cap alphabetic; }
 .askp .kb.w { width: auto; padding: 0 4px; }
-.askp .verb { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; margin-right: -8px; border: 0; background: none; border-radius: var(--radius); font: 12px var(--sph-font-sans); color: var(--t-text-2); white-space: nowrap; cursor: pointer; }
+.askp .verb { display: inline-flex; align-items: center; gap: 6px; height: var(--control-h); padding: 0 8px; margin: -4px -8px -4px 0; border: 0; background: none; border-radius: var(--radius); font: 12px var(--sph-font-sans); color: var(--t-text-2); white-space: nowrap; cursor: pointer; }
 .askp .verb:hover { background: var(--t-hover); color: var(--t-text); }
 .askp .steps { display: inline-flex; gap: 3px; align-items: center; }
 .askp .steps i { width: 6px; height: 6px; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--t-text-3); }
