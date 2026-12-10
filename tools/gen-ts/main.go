@@ -120,7 +120,7 @@ func Generate(root string) ([]byte, error) {
 		g.named(r.pkg, r.name)
 	}
 	m := g.methodTable()
-	v := g.verbs() + g.states()
+	v := g.verbs()
 	if g.err != nil {
 		return nil, g.err
 	}
@@ -380,48 +380,6 @@ func (g *gen) methodTable() string {
 		fmt.Fprintf(&b, "  %s: { params: %s; result: %s };\n", r.name, r.params, r.result)
 	}
 	b.WriteString("};\n")
-	return b.String()
-}
-
-// states copies kit.States, the one state palette (glyph and dark and light colors per state),
-// so TUI and web mark session states alike.
-func (g *gen) states() string {
-	const path, name = "apps/cli/internal/surface/tui/kit", "States"
-	spec := g.load(path).vars[name]
-	var lit *ast.CompositeLit
-	if spec != nil && len(spec.Values) == 1 {
-		lit, _ = spec.Values[0].(*ast.CompositeLit)
-	}
-	if lit == nil {
-		g.fail("%s: no literal %s", path, name)
-		return ""
-	}
-	var b strings.Builder
-	b.WriteString("\n// STATES is the one state palette (kit.States): each session state's glyph and colors.\nexport const STATES = {\n")
-	for _, e := range lit.Elts {
-		c, _ := e.(*ast.CompositeLit)
-		if c == nil {
-			g.fail("%s.%s: want struct literals", path, name)
-			return ""
-		}
-		f := map[string]string{}
-		for _, kv := range c.Elts {
-			kv, _ := kv.(*ast.KeyValueExpr)
-			if kv == nil {
-				g.fail("%s.%s: want keyed fields", path, name)
-				return ""
-			}
-			k, _ := kv.Key.(*ast.Ident)
-			v, _ := kv.Value.(*ast.BasicLit)
-			if k == nil || v == nil || v.Kind != token.STRING {
-				g.fail("%s.%s: want string fields", path, name)
-				return ""
-			}
-			f[k.Name] = v.Value
-		}
-		fmt.Fprintf(&b, "  %s: { glyph: %s, dark: %s, light: %s, label: %s },\n", strings.Trim(f["Name"], "\""), f["Glyph"], f["Dark"], f["Light"], f["Label"])
-	}
-	b.WriteString("} as const;\n")
 	return b.String()
 }
 
