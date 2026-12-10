@@ -1,0 +1,32 @@
+/* /chill is dark in either theme: it carries Temper's dark tokens (theme/temper.css). */
+.chill { position: fixed; inset: 0; z-index: 90; overflow: hidden; color-scheme: dark; background: #0b0b0c; color: var(--t-text); font-family: var(--sph-font-sans);
+  --t-bg: #141415; --t-card: #19191b; --t-raised: #232325; --t-line: rgb(237 237 237 / 0.08); --t-line-strong: rgb(237 237 237 / 0.14);
+  --t-text: #ededed; --t-text-2: #a1a1a6; --t-text-3: #8e8e94; --t-ember: #f2762e; --t-wait: #e3b341; --t-ok: #4cc38a; --t-fail: #ee6366;
+  --t-hover: color-mix(in srgb, #ededed 6%, transparent); --sph-shadow-popover: 0 8px 24px rgb(0 0 0 / 0.4);
+  --t-ok-text: color-mix(in srgb, var(--t-ok) 75%, var(--t-text)); --t-fail-text: color-mix(in srgb, var(--t-fail) 75%, var(--t-text)); }
+.chill canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.chill-clock { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 300 22px var(--sph-font-mono); color: rgb(237 237 237 / 0.35); font-variant-numeric: tabular-nums; }
+.chill-status { position: absolute; left: 28px; bottom: 24px; font: 12px/1 var(--sph-font-mono); color: #b4b4bb; letter-spacing: 0.02em; }
+.chill-status .vb { color: #f2762e; }
+.chill-keys { position: absolute; right: 28px; bottom: 24px; display: flex; gap: 12px; align-items: baseline; font: 12px/1 var(--sph-font-mono); color: rgb(237 237 237 / 0.45); }
+.chill-keys button { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.chill-keys .sph-kbd { font-size: 11px; color: rgb(237 237 237 / 0.6); }
+.chill-full { position: absolute; left: 24px; top: 20px; color: rgb(237 237 237 / 0.45); }
+.chill.idle, .chill.idle * { cursor: none; }
+.chill-toasts { position: absolute; top: 24px; right: 24px; display: flex; flex-direction: column; gap: 8px; width: 300px; max-width: calc(100vw - 48px); }
+.chill-toast { display: block; background: color-mix(in srgb, var(--t-card) 70%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid var(--t-line-strong); border-radius: var(--radius); padding: 8px 12px; color: inherit; text-decoration: none; transition: opacity 0.4s ease; }
+.chill-toast .tt { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 500; }
+.chill-toast .ti { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chill-toast .ck { color: var(--t-ok-text); font-size: 12px; }
+.chill-toast .ago { font: 400 12px var(--sph-font-mono); color: var(--t-text-3); }
+.chill-toast .m { font-size: 12px; line-height: 1.5; color: var(--t-text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-left: 20px; }
+.chill-ask { position: absolute; z-index: 3; left: 50%; top: min(62%, 100% - 320px); transform: translateX(-50%); }
+.chill-compose { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); width: 600px; max-width: calc(100vw - 48px); z-index: 4; }
+.chill-compose textarea { display: block; width: 100%; min-height: 64px; padding: 12px 14px; border-radius: var(--radius-lg); border: 1px solid var(--t-line-strong); background: var(--t-card); color: inherit; font: 14px/1.5 var(--sph-font-sans); resize: none; outline: none; }
+/* Over /chill a finished session is a toast of its own; the app's toasts and status bar hide, and
+   the peek lines up with the panel top (chill-web.png). */
+body:has(.chill) :is(.sph-toast, .sph-spring-toast) { display: none; }
+body:has(.chill) .statusbar { display: none; }
+.chill .askp .peek:not(.up) { top: 0 !important; }
+/* A peek with no room on the right opens above the panel; the clock steps aside for it. */
+.chill:has(.peek.up) .chill-clock { visibility: hidden; }

@@ -36,6 +36,7 @@ function load() {
 }
 
 export const notify = async (title: string) => {
+  if (document.querySelector(".chill")) return;
   const m = await load();
   m.springToast(title, { tone: toneOf(title), duration: TOAST_MS });
 };
