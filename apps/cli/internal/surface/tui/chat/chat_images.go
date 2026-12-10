@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"image"
+	"image/color"
 	_ "image/gif" // decoders for image.DecodeConfig and image.Decode
 	_ "image/jpeg"
 	_ "image/png"
@@ -229,19 +230,38 @@ func halfBlocks(p string, cols, rows int) ([]string, error) {
 	return out, nil
 }
 
-// fitCells sizes a preview for an image w×h pixels in at most cols×rows cells (a cell is about
-// twice as tall as wide).
-func fitCells(w, h, cols, rows int) (int, int) {
+// fitBox sizes a picture w×h pixels to the most cells it fills within cols×rows, its shape kept for
+// cells cw×ch pixels (0: unknown, taken as twice as tall as wide).
+func fitBox(w, h, cw, ch, cols, rows int) (int, int) {
 	if w <= 0 || h <= 0 {
 		return cols, rows
 	}
-	c := cols
-	r := max(c*h/(w*2), 1)
-	if r > rows {
-		r = rows
-		c = max(r*w*2/h, 1)
+	if cw <= 0 || ch <= 0 {
+		cw, ch = 1, 2
 	}
-	return min(c, cols), r
+	r := max((2*cols*h*cw+w*ch)/(2*w*ch), 1)
+	if r <= rows {
+		return cols, r
+	}
+	return min(max((2*rows*w*ch+h*cw)/(2*h*cw), 1), cols), rows
+}
+
+// cellSizeQuery asks a terminal that draws pictures for its cell size in pixels (CSI 16 t); the
+// answer comes back as a uv.CellSizeEvent.
+func (m chatView) cellSizeQuery() tea.Cmd {
+	if m.imgGfx == gfxBlocks {
+		return nil
+	}
+	return tea.Raw(ansi.WindowOp(16))
+}
+
+// bgSGR sets the background to c, or to the terminal's own when the theme has no color.
+func bgSGR(c color.Color) string {
+	if c == nil {
+		return "\x1b[49m"
+	}
+	r, g, b, _ := c.RGBA()
+	return fmt.Sprintf("\x1b[48;2;%d;%d;%dm", r>>8, g>>8, b>>8)
 }
 
 // kittySeq draws png data with kitty's graphics protocol over cols×rows cells as image id, sent in
@@ -315,9 +335,10 @@ func (m chatView) popBox(p string, y int) (x, top, cols, rows int) {
 	up := above >= want || above >= below
 	rows = max(min(want, max(above, below)), 1)
 	if z := m.imgs.size(p); z.ok {
-		cols, rows = fitCells(z.w, z.h, cols, rows)
+		cols, rows = fitBox(z.w, z.h, m.cellW, m.cellH, cols, rows)
 	}
-	x = min(m.pad()+4, max(m.width-cols-4, 0))
+	_, tx, _ := m.grid(m.width)
+	x = min(max(tx-1, 0), max(m.width-cols-2, 0))
 	top = y + 1
 	if up {
 		top = y - rows - 2
@@ -325,8 +346,9 @@ func (m chatView) popBox(p string, y int) (x, top, cols, rows int) {
 	return x, top, cols, rows
 }
 
-// withPreview lays the popover over the screen: a title row and the picture, half blocks, or blank
-// cells a graphics protocol draws on.
+// withPreview lays the popover over the screen: a frame one cell wide around the picture (half
+// blocks, or blank cells a graphics protocol draws on) with the title in its top row, on one
+// background, covering the chat text from its column on.
 func (m chatView) withPreview(out []string, w int) []string {
 	p, y := m.preview()
 	if p == "" {
@@ -334,22 +356,23 @@ func (m chatView) withPreview(out []string, w int) []string {
 	}
 	t := m.th
 	x, top, cols, rows := m.popBox(p, y)
-	title := t.Fg(t.Strong).Render(" " + ansi.Truncate(m.chipText(p), cols, "…"))
-	box := []string{on(t.Focus).Render(title + strings.Repeat(" ", max(cols+2-ansi.StringWidth(title), 0)))}
+	frame := on(t.Focus)
+	title := " " + ansi.Truncate(m.chipText(p), cols, "…")
+	box := []string{frame.Foreground(t.Strong).Render(title + strings.Repeat(" ", max(cols+2-ansi.StringWidth(title), 0)))}
 	var pic []string
 	if m.imgGfx == gfxBlocks {
 		pic = m.imgs.blocks(p, cols, rows)
 	}
 	for r := range rows {
-		line := strings.Repeat(" ", cols)
+		line := frame.Render(strings.Repeat(" ", cols))
 		if r < len(pic) {
 			line = pic[r]
 		} else if r == rows/2 && len(pic) == 0 && m.imgGfx == gfxBlocks {
-			line = ansi.Truncate(t.Fg(t.Dim).Render(" no preview for this file"), cols, "") + strings.Repeat(" ", max(cols-25, 0))
+			line = frame.Foreground(t.Dim).Render(ansi.Truncate(" no preview for this file", cols, "") + strings.Repeat(" ", max(cols-25, 0)))
 		}
-		box = append(box, on(t.Focus).Render(" ")+line+on(t.Focus).Render(" "))
+		box = append(box, frame.Render(" ")+line+frame.Render(" "))
 	}
-	box = append(box, on(t.Focus).Render(strings.Repeat(" ", cols+2)))
+	box = append(box, frame.Render(strings.Repeat(" ", cols+2)))
 	for i, b := range box {
 		if r := top + i; r >= 0 && r < len(out) {
 			out[r] = splice(out[r], b, x, w)
@@ -369,7 +392,7 @@ func (m chatView) gfxKey() string {
 		return ""
 	}
 	x, top, cols, rows := m.popBox(p, y)
-	return fmt.Sprintf("%s@%d,%d,%dx%d/%dx%d", p, x, top, cols, rows, m.width, m.height)
+	return fmt.Sprintf("%s@%d,%d,%dx%d/%dx%d/%dx%d", p, x, top, cols, rows, m.width, m.height, m.cellW, m.cellH)
 }
 
 // gfxCmd brings the terminal from the picture before (a gfxKey) to the one the view shows now.
@@ -406,8 +429,9 @@ func (m chatView) gfxCmd(before string) tea.Cmd {
 	return tea.Sequence(cmds...)
 }
 
-// gfxDraw is the escape sequence that draws the preview into its popover box, scaled to fit, or ""
-// when the file cannot be drawn.
+// gfxDraw is the escape sequence that draws the preview into its popover box, or "" when the file
+// cannot be drawn: every cell of the box is painted with the frame background first, so no chat
+// text shows through, then the picture is drawn exactly cols×rows cells inside the border.
 func (m chatView) gfxDraw() string {
 	p, y := m.preview()
 	f, err := openImage(p)
@@ -427,7 +451,13 @@ func (m chatView) gfxDraw() string {
 	if m.imgGfx == gfxKitty {
 		seq = kittySeq(data, kittyImageID, cols, rows)
 	}
-	return fmt.Sprintf("\x1b7\x1b[%d;%dH%s\x1b8", top+2, x+2, seq)
+	var b strings.Builder
+	b.WriteString("\x1b7")
+	for row := top; row < top+rows+2; row++ {
+		fmt.Fprintf(&b, "\x1b[%d;%dH%s%s", row+1, x+1, bgSGR(m.th.Focus), strings.Repeat(" ", cols+2))
+	}
+	fmt.Fprintf(&b, "\x1b[m\x1b[%d;%dH%s\x1b8", top+2, x+2, seq)
+	return b.String()
 }
 
 // chipRows adds message i's image chips (and with ui.images inline, the pictures) before its
@@ -456,7 +486,7 @@ func (m chatView) chipRows(i int, rows []string, w int) []string {
 		chip := on(bg).Render(" " + t.G.Dot + " " + m.chipText(p) + " ")
 		rows = append(rows, m.lane(w, "", rail, railC, chip, nil))
 		if m.imgInline && w >= previewMin {
-			cols, n := fitCells(m.imgs.size(p).w, m.imgs.size(p).h, min(48, m.textWidth(w)), 16)
+			cols, n := fitBox(m.imgs.size(p).w, m.imgs.size(p).h, 0, 0, min(48, m.textWidth(w)), 16)
 			for _, l := range m.imgs.blocks(p, cols, n) {
 				rows = append(rows, m.lane(w, "", rail, railC, l, nil))
 			}

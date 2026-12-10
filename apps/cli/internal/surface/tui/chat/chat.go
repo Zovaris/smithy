@@ -29,6 +29,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/charmbracelet/colorprofile"
+	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -261,6 +262,8 @@ type chatView struct {
 	imgInline bool      // ui.images inline: pictures in the transcript, no popover
 	hoverImg  string    // the image chip under the mouse; "" none
 	hoverY    int       // the screen row of that chip
+	cellW     int       // a cell's size in pixels as the terminal reported it; 0 until it does
+	cellH     int
 
 	pair      string         // the session in the pane beside the focused one; "" without a split
 	pairIn    textarea.Model // that pane's composer
@@ -617,7 +620,7 @@ func (m *chatView) release() {
 }
 
 func (m chatView) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadServices(), m.startStats(), m.registerFolder())
+	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadServices(), m.startStats(), m.registerFolder(), m.cellSizeQuery())
 }
 
 // folderAPI registers the chat's folder with a daemon on this machine, so /files, /pr and
@@ -706,6 +709,10 @@ func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if c, ok := msg.(uv.CellSizeEvent); ok {
+		m.cellW, m.cellH = c.Width, c.Height
+		return m, nil
+	}
 	if _, key := msg.(tea.KeyPressMsg); !key {
 		m.list.drop()
 	}
