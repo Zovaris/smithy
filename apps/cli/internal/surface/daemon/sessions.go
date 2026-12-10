@@ -311,8 +311,9 @@ func ValidModel(model string) error {
 	return nil
 }
 
-// Defaults is the agent and model a session starts with when none is named: the last used, else
-// session.agent / session.model from the settings.
+// Defaults is the agent and model a session starts with when none is named, the one answer every
+// client shows: roles.main's primary (kept equal to session.agent / session.model), else the
+// last used, else those settings.
 func (sv *Server) Defaults() (agent, model string) {
 	agent, model, _, _ = sv.defaults()
 	return agent, model
