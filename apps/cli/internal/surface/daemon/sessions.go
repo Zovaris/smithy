@@ -703,6 +703,17 @@ func ValidEffort(agent, effort string) error {
 	return nil
 }
 
+// modelSwitchNote is the transcript line a session's model change leaves, so no switch is silent.
+func modelSwitchNote(from, to string) string {
+	name := func(m string) string {
+		if m == "" {
+			return "the agent default"
+		}
+		return m
+	}
+	return "model: " + name(from) + " → " + name(to) + " for the next turns"
+}
+
 // SetSessionModel sets the model and effort a session's next turns run with. A CLI agent's
 // runner is ended so the next message starts one with them; a session mid-turn is refused.
 func (sv *Server) SetSessionModel(id, model, effort string) (Session, error) {
@@ -726,6 +737,9 @@ func (sv *Server) SetSessionModel(id, model, effort string) (Session, error) {
 	}
 	if _, err := sv.appendLocked(KindSessionModel, id, map[string]string{"model": model, "effort": effort}); err != nil {
 		return Session{}, err
+	}
+	if model != l.s.Model {
+		_, _ = sv.appendLocked(KindSessionNotice, id, map[string]string{"text": modelSwitchNote(l.s.Model, model)})
 	}
 	l.s.Model, l.s.Effort = model, effort
 	l.context = nil

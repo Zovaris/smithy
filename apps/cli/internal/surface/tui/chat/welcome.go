@@ -229,12 +229,12 @@ func (m chatView) welcomeField(w, h, bh int) []string {
 	top := max(h*120/800, 1) + bh
 	room := h - top
 	s := kit.Anvil(markScale(w, h))
-	if room < s.H()/2+1 {
+	if room < s.Rows()+1 {
 		s = kit.Anvil(1)
 	}
-	sc := anvilScene{s: s, ax: (w - s.W()) / 2, fade: 1, rise: 1, glow: 1}
-	if room >= s.H()/2+1 && w >= s.W() {
-		sc.ay = (top + (room-s.H()/2)/2) * 2
+	sc := anvilScene{s: s, ax: (w - s.Cols()) / 2 * 2, fade: 1, rise: 1, glow: 1}
+	if room >= s.Rows()+1 && w >= s.Cols() {
+		sc.ay = (top + (room-s.Rows())/2) * 2
 	} else {
 		sc.rise, sc.ay = 0, -s.H()
 	}

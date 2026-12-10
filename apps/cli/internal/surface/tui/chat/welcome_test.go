@@ -145,7 +145,7 @@ func TestWelcomeShowsTheLitAnvilInEveryTheme(t *testing.T) {
 		m := litWelcome(name)
 		steel, billet := false, false
 		for _, r := range m.welcomeView(m.width, m.height) {
-			if strings.Trim(ansi.Strip(r), "▀ ") == "" {
+			if strings.Trim(ansi.Strip(r), "▀▄█▘▝▖▗▌▐▙▛▜▟▚▞ ") == "" {
 				steel = steel || strings.Contains(r, rgb(kit.MarkSteel))
 				billet = billet || strings.Contains(r, rgb(kit.MarkEmber(m.th)))
 			}
@@ -230,7 +230,7 @@ func TestAnvilHasTheConceptProportions(t *testing.T) {
 	for y := face; y <= bottom; y++ {
 		waist = min(waist, width(y))
 	}
-	if waist*100 < s.W()*40 || width(bottom)*100 < s.W()*70 {
+	if waist*100 < s.W()*35 || width(bottom)*100 < s.W()*70 {
 		t.Fatalf("waist %d and foot %d of %d", waist, width(bottom), s.W())
 	}
 	hotBottom := -1

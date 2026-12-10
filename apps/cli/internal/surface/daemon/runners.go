@@ -708,7 +708,11 @@ func turnError(stderr, streamErr string, werr error) error {
 	if msg == "" {
 		msg = werr.Error()
 	}
-	return errors.New("smithy agent: " + line1(strings.TrimPrefix(msg, "smithy agent: "), 300))
+	msg = line1(strings.TrimPrefix(msg, "smithy agent: "), 300)
+	if strings.HasPrefix(msg, "Model unavailable: ") {
+		msg += " (opencode run --standalone's own catalog lacked it, though `opencode models` may list it; retry, or /model picks another)"
+	}
+	return errors.New("smithy agent: " + msg)
 }
 
 var diffMu sync.Mutex

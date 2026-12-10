@@ -118,3 +118,18 @@ func TestOpencodeStreamContextAndKnownZeroCache(t *testing.T) {
 		t.Fatalf("no cache field is unknown: %+v", o2.usage)
 	}
 }
+
+// opencode run --standalone starts a private server whose model catalog can miss a model the
+// background service (what `opencode models` asks) lists; the failed turn must say so and how to go on.
+func TestOpencodeModelUnavailableSaysWhyAndWhatToDo(t *testing.T) {
+	t.Parallel()
+	got := turnError("", "Model unavailable: opencode/muse-ember-1.1-free", errors.New("exit status 1")).Error()
+	for _, want := range []string{"Model unavailable: opencode/muse-ember-1.1-free", "--standalone", "retry", "/model"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("turn error %q lacks %q", got, want)
+		}
+	}
+	if len(got) > 320 {
+		t.Errorf("turn error too long for the status line: %d", len(got))
+	}
+}

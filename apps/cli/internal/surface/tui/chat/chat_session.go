@@ -659,6 +659,16 @@ func (m *chatView) staleFlip() time.Time {
 	return until
 }
 
+// lastActivity is a session's last turn or message, else when it started.
+func lastActivity(s chatSession) time.Time {
+	if s.active.After(s.since) {
+		return s.active
+	}
+	return s.since
+}
+
+// tree puts each child under its parent; tops and siblings run by last activity across their
+// subtree, the most recent first, so a just-created session leads the list.
 func tree(ss []chatSession) []chatSession {
 	has := map[string]bool{}
 	for _, s := range ss {
@@ -672,6 +682,27 @@ func tree(ss []chatSession) []chatSession {
 		} else {
 			tops = append(tops, s)
 		}
+	}
+	latest := map[string]time.Time{}
+	var last func(s chatSession, depth int) time.Time
+	last = func(s chatSession, depth int) time.Time {
+		if t, ok := latest[s.id]; ok || depth > len(ss) {
+			return t
+		}
+		t := lastActivity(s)
+		latest[s.id] = t
+		for _, k := range kids[s.id] {
+			if kt := last(k, depth+1); kt.After(t) {
+				t = kt
+			}
+		}
+		latest[s.id] = t
+		return t
+	}
+	newest := func(a, b chatSession) int { return last(b, 0).Compare(last(a, 0)) }
+	slices.SortStableFunc(tops, newest)
+	for id := range kids {
+		slices.SortStableFunc(kids[id], newest)
 	}
 	out := make([]chatSession, 0, len(ss))
 	seen := map[string]bool{}
