@@ -5,6 +5,7 @@ import { dur, run } from "../lib/timeline";
 import { cacheRow, kilo, type Report } from "../lib/context";
 import type { Dec, Diff, PR, Sess, Store } from "../lib/store";
 import { safeHref } from "../lib/href";
+import { speed } from "../lib/turnmeta";
 import { Changes, Decisions } from "./rail";
 import { SessionSide } from "./sessionside";
 import { Timeline } from "./timeline";
@@ -44,6 +45,7 @@ function Session({ store, s, report }: { store: Store; s: Sess; report?: Report 
     return () => clearInterval(t);
   }, [at]);
   const hitRow = cacheRow(cache, now);
+  const sp = speed(store.convo[s.id], s.updated, s.status === "working");
   return (
     <section aria-label="Session">
       <h3 class="lg-h">Session</h3>
@@ -52,6 +54,7 @@ function Session({ store, s, report }: { store: Store; s: Sess; report?: Report 
         <span class="c lg-mono">{used ? (c?.est ? "~" : "") + kilo(used) + (w ? " of " + kilo(w) : " tokens") : "—"}</span></div>
       {hitRow && <div class="lg-r"><span class="t lg-dim">Cache</span><span class="c lg-mono">{hitRow}</span></div>}
       <div class="lg-r"><span class="t lg-dim">Spent</span><span class="c lg-mono">{cost != null ? usd(cost) : "—"}</span></div>
+      {sp && <div class="lg-r"><span class="t lg-dim">Speed</span><span class="c lg-mono">{sp}</span></div>}
       {!!r.count && <div class="lg-r"><span class="t lg-dim">Worked</span><span class="c lg-mono">{r.count} step{r.count === 1 ? "" : "s"} · {dur(r.end - r.start)}</span></div>}
     </section>
   );
