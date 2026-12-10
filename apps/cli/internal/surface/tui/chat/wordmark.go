@@ -154,7 +154,7 @@ func dotGlyph(px []string) [][]markCell {
 
 // dotHash is a fixed value in [0, 1) for cell x, y: which dots light first, where sparks sit.
 func dotHash(x, y int) float64 {
-	h := uint32(x)*374761393 + uint32(y)*668265263
+	h := uint32(x)*374761393 + uint32(y)*668265263 //nolint:gosec // a hash: wrapping is intended
 	h = (h ^ h>>13) * 1274126177
 	return float64(h^h>>16) / float64(1<<32)
 }
