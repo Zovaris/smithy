@@ -191,3 +191,31 @@ func TestSplashMarkIsSolidInEveryFrame(t *testing.T) {
 		}
 	}
 }
+
+// rc4: the horn read as a coarse staircase, the billet as beige (the settled frame showed for one
+// tick) and the name as tiny spaced letters. The settled anvil holds for several frames with a
+// solid ember billet, the horn's slope uses quarter blocks, and the name is plain bold "smithy".
+func TestSplashSettlesOnASmoothHornAnEmberBilletAndABoldName(t *testing.T) {
+	t.Parallel()
+	for _, dark := range []bool{true, false} {
+		th := kit.NewTheme(dark, colorprofile.TrueColor, true)
+		for _, sz := range [][2]int{{80, 24}, {160, 45}, {220, 60}} {
+			frames := splashFrames(th, sz[0], sz[1])
+			last := frames[len(frames)-1]
+			plain := ansi.Strip(last)
+			if !strings.ContainsAny(plain, "▖▗▘▝▚▞▙▛▜▟") {
+				t.Errorf("dark=%v %v: the horn has no quarter-block slope", dark, sz)
+			}
+			if !strings.Contains(plain, "smithy") || strings.Contains(plain, "s m i") {
+				t.Errorf("dark=%v %v: the name is not plain bold smithy", dark, sz)
+			}
+			held := 0
+			for k := len(frames) - 1; k >= 0 && strings.Contains(frames[k], rgb(kit.MarkEmber(th))) && !strings.Contains(frames[k], rgb(th.Muted)); k-- {
+				held++
+			}
+			if held < 4 {
+				t.Errorf("dark=%v %v: the settled ember billet holds %d frames, want ≥ 4", dark, sz, held)
+			}
+		}
+	}
+}

@@ -2,6 +2,7 @@ package kit
 
 import (
 	"image/color"
+	"math"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -14,51 +15,71 @@ const Fps = 15
 // breathSecs is one slow in-and-out of a running pill's dot.
 const BreathSecs = 2.0
 
-// WordB is the name under the splash anvil: plain bold letters, spaced to the mark's width, so it
-// reads in any font where the box-drawing line art did not.
-var WordB = []string{"s m i t h y"}
+// WordB is the name under the splash anvil: plain bold letters, unspaced, so it reads in any font.
+var WordB = []string{"smithy"}
 
-// anvilMark is the brand mark in square half-block pixels (6 text rows), drawn after the approved
-// concept: wider than tall, a broad face tapering to the horn, a short thick waist, a wide foot,
-// and the hot billet (+) resting on the face.
-var anvilMark = []string{
-	"          +++++++       ",
-	"          +++++++       ",
-	"########################",
-	"  ######################",
-	"    ####################",
-	"       #################",
-	"       ############     ",
-	"        ##########      ",
-	"      ##############    ",
-	"    ##################  ",
-	"    ##################  ",
-	"                        ",
-}
+// anvilBody is the brand mark's outline (mark-dark.svg) in its 16×16 grid: a broad face tapering
+// to the horn, a short thick waist and a wide foot. The billet rests on the face, x 7–12, y 2–4.
+var anvilBody = [][2]float64{{0, 4}, {16, 4}, {16, 8}, {13.5, 8}, {12, 9.5}, {12, 11.5}, {13.5, 12.5}, {15, 12.5},
+	{15, 15}, {3, 15}, {3, 12.5}, {4.5, 12.5}, {6, 11.5}, {6, 9.5}, {4.6, 8}, {0, 4.8}}
 
-// Sprite is a pixel mark, two pixels per text row.
+// Sprite is a mark in quarter-cell pixels: two per text column and two per text row, so a slope
+// draws with quarter blocks instead of whole-cell steps.
 type Sprite struct{ mask []string }
 
-// Anvil is the mark at n× its pixel grid.
+// Anvil is the mark n× its base size: 24 columns by 10 rows, the billet in whole rows on the face.
 func Anvil(n int) Sprite {
 	if n < 1 {
 		n = 1
 	}
-	var m []string
-	for _, r := range anvilMark {
-		var b strings.Builder
-		for _, c := range r {
-			b.WriteString(strings.Repeat(string(c), n))
+	cols := 24 * n
+	billet := max(1, int(math.Round(1.5*float64(n))))
+	body := int(math.Round(8.25 * float64(n)))
+	w, h := 2*cols, 2*(billet+body)
+	m := make([]string, h)
+	for y := range h {
+		var v float64
+		if fy := float64(y) + 0.5; fy < float64(2*billet) {
+			v = 2 + 2*fy/float64(2*billet)
+		} else {
+			v = 4 + 11*(fy-float64(2*billet))/float64(2*body)
 		}
-		for range n {
-			m = append(m, b.String())
+		b := make([]byte, w)
+		for x := range w {
+			u := 16 * (float64(x) + 0.5) / float64(w)
+			switch {
+			case v < 4 && u >= 7 && u <= 12:
+				b[x] = '+'
+			case v >= 4 && inside(anvilBody, u, v):
+				b[x] = '#'
+			default:
+				b[x] = ' '
+			}
 		}
+		m[y] = string(b)
 	}
 	return Sprite{m}
 }
 
+// inside reports whether u, v lies in polygon p (even-odd rule).
+func inside(p [][2]float64, u, v float64) bool {
+	in := false
+	for i, j := 0, len(p)-1; i < len(p); j, i = i, i+1 {
+		a, b := p[i], p[j]
+		if (a[1] > v) != (b[1] > v) && u < (b[0]-a[0])*(v-a[1])/(b[1]-a[1])+a[0] {
+			in = !in
+		}
+	}
+	return in
+}
+
+// W and H are the sprite's size in quarter-cell pixels.
 func (s Sprite) W() int { return len(s.mask[0]) }
 func (s Sprite) H() int { return len(s.mask) }
+
+// Cols and Rows are the sprite's size in text cells.
+func (s Sprite) Cols() int { return s.W() / 2 }
+func (s Sprite) Rows() int { return s.H() / 2 }
 
 func (s Sprite) On(x, y int) bool {
 	return y >= 0 && y < s.H() && x >= 0 && x < s.W() && s.mask[y][x] != ' '

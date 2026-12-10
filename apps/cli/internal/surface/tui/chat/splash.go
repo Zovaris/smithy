@@ -62,7 +62,8 @@ func markScale(w, h int) int {
 	return 1
 }
 
-// anvilScene is the anvil s with its top left at pixel ax, ay (two pixels per text row) over the
+// anvilScene is the anvil s with its top left at quarter-cell pixel ax, ay (two per column and two
+// per text row) over the
 // dither field at phase ph: fade scales the field, rise the anvil's light and glow the billet's heat.
 type anvilScene struct {
 	s                    kit.Sprite
@@ -99,32 +100,62 @@ func mix(a, b color.Color, f float64) color.Color {
 	return color.RGBA{l(ar, br), l(ag, bg), l(ab, bb), 255}
 }
 
+// quads is the quarter block for the lit quarters of a cell: bit 1 top left, 2 top right, 4
+// bottom left, 8 bottom right.
+var quads = []rune(" ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█")
+
 // anvilRows is anvilField with cell, when set, drawing over a cell given the pixel colors below it.
+// The field is half-block pixels; a cell the mark touches is a quarter block in the mark's color
+// over the field, so the horn's slope steps by quarter cells.
 func anvilRows(t kit.Theme, sc anvilScene, w, h int, cell func(x, row int, bot color.Color) (string, bool)) []string {
 	s := sc.s
-	cx, cy := sc.ax+s.W()/2, sc.ay+s.H()/2
-	px := func(x, y int) color.Color {
-		lx, ly := x-sc.ax, y-sc.ay
-		if s.On(lx, ly) && sc.rise > 0 {
-			return markPixel(t, sc, lx, ly)
-		}
+	cx, cy := sc.ax/2+s.Cols()/2, sc.ay+s.H()/2
+	field := func(x, y int) color.Color {
 		dx, dy := float64(x-cx)/float64(w), float64(y-cy)/float64(2*h)
 		near := kit.Clamp01(math.Hypot(dx, dy) * 4)
 		v := fieldAt(x, y/2, sc.ph) * 0.45 * sc.fade * (0.25 + 0.75*near)
 		return kit.Dpick(t.Ramp, kit.Clamp01(v), x, y)
 	}
+	mark := func(fx, fy int) (color.Color, bool) {
+		lx, ly := fx-sc.ax, fy-sc.ay
+		if sc.rise <= 0 || !s.On(lx, ly) {
+			return nil, false
+		}
+		return markPixel(t, sc, lx, ly), true
+	}
 	rows := make([]string, h)
 	for row := range rows {
 		var b strings.Builder
 		for x := 0; x < w; x++ {
-			top, bot := px(x, row*2), px(x, row*2+1)
+			top, bot := field(x, row*2), field(x, row*2+1)
 			if cell != nil {
 				if c, ok := cell(x, row, bot); ok {
 					b.WriteString(c)
 					continue
 				}
 			}
-			b.WriteString(lipgloss.NewStyle().Foreground(top).Background(bot).Render("▀"))
+			var fg color.Color
+			bits := 0
+			for q := range 4 {
+				if c, ok := mark(2*x+q%2, 2*row+q/2); ok {
+					if fg == nil {
+						fg = c
+					}
+					bits |= 1 << q
+				}
+			}
+			switch {
+			case bits == 0:
+				b.WriteString(lipgloss.NewStyle().Foreground(top).Background(bot).Render("▀"))
+			case bits == 15:
+				b.WriteString(lipgloss.NewStyle().Foreground(fg).Render("█"))
+			default:
+				bg := bot
+				if bits&12 == 12 {
+					bg = top
+				}
+				b.WriteString(lipgloss.NewStyle().Foreground(fg).Background(bg).Render(string(quads[bits])))
+			}
 		}
 		rows[row] = b.String()
 	}
@@ -132,20 +163,21 @@ func anvilRows(t kit.Theme, sc anvilScene, w, h int, cell func(x, row int, bot c
 }
 
 // splashFrames is the entry animation: the welcome's steel field (fieldAt) fades in, the anvil
-// rises out of it, the name settles below and the billet glows ember last. Each frame is a full screen.
+// rises out of it, the name settles below and the billet glows ember, then the settled frame holds
+// for the last third. Each frame is a full screen.
 func splashFrames(t kit.Theme, w, h int) []string {
 	s := kit.Anvil(markScale(w, h))
-	block := s.H()/2 + 1 + len(kit.WordB)
-	ax, ay := (w-s.W())/2, max(0, (h-block)/2)*2
-	nameY := ay/2 + s.H()/2 + 1
+	block := s.Rows() + 1 + len(kit.WordB)
+	ax, ay := (w-s.Cols())/2*2, max(0, (h-block)/2)*2
+	nameY := ay/2 + s.Rows() + 1
 	nameW := len([]rune(kit.WordB[0]))
 	nx := (w - nameW) / 2
 	out := make([]string, splashLen)
 	for k := range out {
 		sc := anvilScene{s: s, ax: ax, ay: ay, ph: float64(k) / 12,
-			fade: min(1, float64(k+1)/5), rise: kit.Clamp01(float64(k-1) / 4), glow: kit.Clamp01(float64(k-6) / 4)}
+			fade: min(1, float64(k+1)/4), rise: kit.Clamp01(float64(k-1) / 3), glow: kit.Clamp01(float64(k-4) / 3)}
 		name := func(x, row int, bot color.Color) (string, bool) {
-			if k < 6 || row < nameY || row >= nameY+len(kit.WordB) || x < nx || x >= nx+nameW {
+			if k < 4 || row < nameY || row >= nameY+len(kit.WordB) || x < nx || x >= nx+nameW {
 				return "", false
 			}
 			r := []rune(kit.WordB[row-nameY])[x-nx]
