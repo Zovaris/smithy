@@ -14,38 +14,32 @@ const Fps = 15
 // breathSecs is one slow in-and-out of a running pill's dot.
 const BreathSecs = 2.0
 
-// wordB is the Calvin S name.
-var WordB = []string{
-	"╔═╗╔╦╗╦╔╦╗╦ ╦╦ ╦",
-	"╚═╗║║║║ ║ ╠═╣╚╦╝",
-	"╚═╝╩ ╩╩ ╩ ╩ ╩ ╩ ",
-}
+// WordB is the name under the splash anvil: plain bold letters, spaced to the mark's width, so it
+// reads in any font where the box-drawing line art did not.
+var WordB = []string{"s m i t h y"}
 
-// anvilMark is the brand mark on its 16×16 pixel grid (8 text rows of half blocks): a horned anvil
-// (#) in flat steel with a small hot billet (+) on its face.
+// anvilMark is the brand mark in square half-block pixels (6 text rows), drawn after the approved
+// concept: wider than tall, a broad face tapering to the horn, a short thick waist, a wide foot,
+// and the hot billet (+) resting on the face.
 var anvilMark = []string{
-	"                ",
-	"                ",
-	"       +++++    ",
-	"       +++++    ",
-	"################",
-	" ###############",
-	"  ##############",
-	"    ############",
-	"     ########   ",
-	"      ######    ",
-	"      ######    ",
-	"      ######    ",
-	"    ##########  ",
-	"   ############ ",
-	"   ############ ",
-	"                ",
+	"          +++++++       ",
+	"          +++++++       ",
+	"########################",
+	"  ######################",
+	"    ####################",
+	"       #################",
+	"       ############     ",
+	"        ##########      ",
+	"      ##############    ",
+	"    ##################  ",
+	"    ##################  ",
+	"                        ",
 }
 
 // Sprite is a pixel mark, two pixels per text row.
 type Sprite struct{ mask []string }
 
-// Anvil is the mark at n× its 16-pixel grid.
+// Anvil is the mark at n× its pixel grid.
 func Anvil(n int) Sprite {
 	if n < 1 {
 		n = 1

@@ -10,7 +10,6 @@ import "@zovaris/sephiro/css/notice.css";
 import { toolIcon } from "../../components/icons";
 import { prose, agentName, sessionModel, argLine, initials, type Dec, type Item, type Sess, type Tool } from "../../lib/store";
 import { Known, Md } from "../../components/md";
-import { St } from "../../components/ui";
 import type { Detail } from "../../lib/detail";
 import { at, atBottom, useRows } from "../../lib/virtual";
 import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
@@ -18,6 +17,7 @@ import { useLive } from "../../lib/live";
 import { Loading } from "../../components/loading";
 import { turnMeta, turnText } from "../../lib/turnmeta";
 import { MsgBar } from "./msgbar";
+import { Working } from "./loader";
 import { imageRefs, splitAttached, toolImages } from "../../lib/images";
 
 // codeAt is the inline `path:line` code under the pointer, and what it names: a click opens the
@@ -165,7 +165,7 @@ export function Conversation({ s, items, decisions, extra, detail = "expandable"
         {s.status === "working" && (
           <div class="agent">
             <Av agent={s.agent} />
-            <div class="body"><span class="thinking"><St s="working" /></span></div>
+            <div class="body"><span class="thinking"><Working id={s.id} start={[...items].reverse().find((x) => x.kind === "you")?.at ?? s.updated} /></span></div>
           </div>
         )}
         {s.status === "failed" && s.detail && (

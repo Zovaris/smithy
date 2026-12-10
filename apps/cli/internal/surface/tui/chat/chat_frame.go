@@ -605,24 +605,32 @@ func (m chatView) totalCost() float64 {
 
 func (m chatView) spinRow(w int) string {
 	t := m.th
-	what, since := "working", time.Time{}
+	now, since := "", time.Time{}
 	for _, s := range m.sessions {
 		if s.id == m.current {
-			if s.now != "" {
-				what = s.now
-			}
-			since = s.turn
+			now, since = s.now, s.turn
 		}
 	}
+	ember := kit.MarkEmber(t)
+	l, verb := t.TurnLoader(m.current, since)
+	elapsed := time.Duration(m.frame) * time.Second / kit.Fps
+	text := t.Fg(t.Muted).Render(verb)
+	if l.Word {
+		text = l.Shimmer(t, verb, elapsed, m.still)
+	} else {
+		text = l.Glyph(t, elapsed, m.still) + " " + text
+	}
+	if now != "" {
+		text += t.Fg(t.Muted).Render(" " + t.G.Dot + " " + now)
+	}
 	if r := m.liveTPS(m.current).String(); r != "" {
-		what += " " + t.G.Dot + " " + r
+		text += t.Fg(t.Muted).Render(" " + t.G.Dot + " " + r)
 	}
 	var right []string
 	if !since.IsZero() {
 		right = append(right, fmt.Sprintf("%.1fs", m.since(since).Seconds()))
 	}
-	ember := kit.MarkEmber(t)
-	return m.spreadLane(w, t.Fg(ember).Render(m.spinner()), m.railMark(false), ember, t.Fg(t.Muted).Render(what), t.Fg(t.Dim).Render(strings.Join(right, "  ")), nil)
+	return m.spreadLane(w, "", m.railMark(false), ember, text, t.Fg(t.Dim).Render(strings.Join(right, "  ")), nil)
 }
 
 // fill lays s on st's background w cells wide, cut to fit. Unlike Style.Width it keeps the
