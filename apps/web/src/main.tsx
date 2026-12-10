@@ -234,13 +234,6 @@ function App() {
           go(p.view);
         }
       } else if (e.key === "Escape" && sheet) setSheet("");
-      else if (e.key === "Enter" && document.activeElement === document.body) {
-        const b = document.querySelector<HTMLButtonElement>(".conv .decide [data-primary]");
-        if (b) {
-          e.preventDefault();
-          b.click();
-        }
-      }
     };
     addEventListener("keydown", on);
     return () => removeEventListener("keydown", on);
@@ -276,6 +269,7 @@ function App() {
           agent={s.agent}
           shimmer={shim}
           working={s.status === "working" || s.status === "needs_you"}
+          asks={l.store.decisions.filter((d) => d.answer == null && d.session === s.id)}
           onStop={() => stopSession(s.id).catch((x) => import("./lib/notify").then((n) => n.notifyError("Could not stop the session", x)))}
           onAction={onAction}
           onShell={currentServer() ? undefined : async (cmd, bg) => {

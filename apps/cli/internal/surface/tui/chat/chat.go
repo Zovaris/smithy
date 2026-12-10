@@ -198,6 +198,7 @@ type chatView struct {
 	shimmer       int                 // motion frames left of the top-effort shimmer on the composer
 	still         bool                // reduced motion: the welcome field and anvil hold still
 	splash        []string            // the entry animation's frames left; nil once it ends
+	chill         *chillState         // the /chill screensaver while it shows
 	noise         []noise             // daemon events kept out of the transcript
 	dir           string              // the folder sessions start in and @ lists
 	root          string              // dir with symlinks resolved, as the daemon records it
@@ -261,6 +262,7 @@ type chatView struct {
 	imgGfx    gfx       // how this terminal draws a preview
 	imgInline bool      // ui.images inline: pictures in the transcript, no popover
 	hoverImg  string    // the image chip under the mouse; "" none
+	askHover  int       // the ask option under the mouse, plus one; 0 none
 	hoverY    int       // the screen row of that chip
 	cellW     int       // a cell's size in pixels as the terminal reported it; 0 until it does
 	cellH     int
@@ -924,6 +926,8 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sizeInputs()
 		m.scroll(0)
 		return m, m.startSplash()
+	case chillMsg:
+		return m, m.chillStep(msg)
 	case splashMsg:
 		if len(m.splash) <= 1 {
 			m.splash = nil
@@ -939,8 +943,14 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.memoryInput(msg)
 		}
 	case tea.MouseClickMsg:
+		if m.chill != nil {
+			return m, nil
+		}
 		return m.click(msg)
 	case tea.MouseMotionMsg:
+		if m.overlay == overlayAsk {
+			return m.askMotion(msg), nil
+		}
 		return m.hover(msg)
 	case tea.MouseWheelMsg:
 		if m.overlay == overlayPlans {
@@ -969,6 +979,11 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.quitAsk {
 			return m.quitKey(msg)
+		}
+		if m.chill != nil && m.overlay != overlayAsk {
+			if n, cmd, ok := m.chillKey(msg); ok {
+				return n, cmd
+			}
 		}
 		if m.overlay != overlayNone {
 			return m.overlayKey(msg)
@@ -1359,6 +1374,9 @@ func (m chatView) View() tea.View {
 		return v
 	}
 	w := max(m.width, 20)
+	if m.chill != nil {
+		return m.chillView(w)
+	}
 	out := make([]string, 0, m.height)
 	out = append(out, m.header(w)...)
 	if m.splitOn() {
@@ -1488,7 +1506,7 @@ func (m chatView) finish(out []string, w int) tea.View {
 	v := tea.NewView(strings.Join(out, "\n"))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
-	if m.imagesOnScreen() {
+	if m.imagesOnScreen() || m.overlay == overlayAsk && m.askPreviews() {
 		v.MouseMode = tea.MouseModeAllMotion
 	}
 	if m.selecting {

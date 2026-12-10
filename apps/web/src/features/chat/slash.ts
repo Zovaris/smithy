@@ -1,5 +1,5 @@
 // The smithy commands the composer and the palette run here, loaded on first use: the TUI's
-// /model, /effort, /goal, /btw, /fork, /cut, /handoff, /theme, /mode, /ask, /answer, /serve, /set, /unset, /key rm, the panels (/help,
+// /model, /effort, /goal, /btw, /chill, /fork, /cut, /handoff, /theme, /mode, /ask, /answer, /serve, /set, /unset, /key rm, the panels (/help,
 // /log, /remote, /tend, /links, /sidebar, /context, /files, /pr, /commits) and the ones that open Settings.
 import { mention, openCommits, openFiles, openPR } from "../../lib/jump";
 import { addLink, removeKey, sampleAsk, setServe, setSessionGoal, setSessionModel, setSetting, unsetSetting } from "../../lib/actions";
@@ -94,6 +94,8 @@ export function run(a: string, arg: string, ctx: Ctx): void {
     if (!s || !arg) setNote(s ? "usage: /btw <question>" : "open a session first: /btw asks about the open session");
     else import("./btw").then((b) => b.open(s.id, arg));
   }
+  else if (a === "chill")
+    import("./chill").then((c) => (c.running() ? c.open(s?.id) : setNote("/chill plays while a turn runs")));
   else if (a === "fork") {
     if (!s) setNote("open a session first: /fork forks the open session");
     else import("./fork").then((f) => f.fork(s.id, 0));

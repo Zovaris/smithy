@@ -2,9 +2,8 @@ import { PageHead } from "../components/pagehead";
 import { SectionHeader } from "@zovaris/sephiro/section-header";
 import "@zovaris/sephiro/css/section-header.css";
 import { useLive } from "../lib/live";
-import { href } from "../lib/router";
 import { open } from "../lib/store";
-import Decision from "../components/decision";
+import AskPanel from "../components/askpanel";
 import { Loading } from "../components/loading";
 import { Scope, useScope } from "../components/scope";
 import { label, split } from "../components/ui";
@@ -26,10 +25,7 @@ export default function Decisions() {
       </PageHead>
       {!l.synced && !waiting.length && <Loading page={false} label="Reading the decisions" />}
       {waiting.map((d) => (
-        <div>
-          {l.store.sessions[d.session] && <SectionHeader as="h3" title={<a href={href({ name: "session", id: d.session })}>{l.store.sessions[d.session].title}</a>} />}
-          <Decision d={d} />
-        </div>
+        <AskPanel d={d} solo />
       ))}
       {!!done.length && (
         <div>

@@ -201,7 +201,7 @@ from your phone.
 - Optional session tabs (`ui.agent_tabs`, off by default; an `agents N` chip in the header opens the agents panel), a sidebar with context, spend and the session's PRs and issues, live.
 - Agents can spawn child agents (`spawn`, `await`, `get`, `cancel`); the agents panel and the web draw the whole tree under its parent, at any depth.
 - Modals for agent, model, skills and settings; `ctrl+k` opens the palette.
-- `/name` runs any installed skill; `!cmd` runs a shell command; `/goal` keeps a session going until it is done. `/btw` asks a side question without interrupting it.
+- `/name` runs any installed skill; `!cmd` runs a shell command; `/goal` keeps a session going until it is done. `/btw` asks a side question without interrupting it. `/chill` turns the screen into a calm forge while turns run. Agents can ask up to four related questions in one card, and show a preview (a sketch, a diff, an image) for each option.
 - Workflows (a flow of steps or a plain prompt) you run with `/run` or a click, and `/cron` that
   runs them on time, a webhook, a GitHub event or a file change ([docs/workflows.md](docs/workflows.md)).
 - Seven themes and a first-run welcome.

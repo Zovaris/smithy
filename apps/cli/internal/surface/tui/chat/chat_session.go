@@ -539,10 +539,12 @@ func (m *chatView) listed() []chatSession {
 		if s.archived != m.showArchived || (!m.showStale && m.stale(s)) || !m.sessMatch(s) {
 			continue
 		}
+		c := *s
+		c.waits = m.needs(s.id) != ""
 		if m.hereDir(s.dir) {
-			in = append(in, *s)
+			in = append(in, c)
 		} else if m.allProj {
-			out = append(out, *s)
+			out = append(out, c)
 		}
 	}
 	rows := tree(in)
@@ -648,6 +650,9 @@ func (m *chatView) staleFlip() time.Time {
 		if s.archived || (s.state != "done" && s.state != "failed") {
 			continue
 		}
+		if sink := s.doneAt.Add(doneSettle); !s.doneAt.IsZero() && sink.After(m.clockNow()) && sink.Before(until) {
+			until = sink
+		}
 		at := s.active
 		if at.IsZero() {
 			at = s.since
@@ -669,6 +674,15 @@ func lastActivity(s chatSession) time.Time {
 
 // tree puts each child under its parent; tops and siblings run by last activity across their
 // subtree, the most recent first, so a just-created session leads the list.
+// doneSettle is how long a session that just finished keeps its place before it drops below
+// the active ones.
+const doneSettle = 4 * time.Second
+
+// settled reports a finished session past its doneSettle moment: it sorts below active work.
+func settled(s chatSession) bool {
+	return s.finished() && !s.waits && (s.doneAt.IsZero() || time.Since(s.doneAt) > doneSettle)
+}
+
 func tree(ss []chatSession) []chatSession {
 	has := map[string]bool{}
 	for _, s := range ss {
@@ -699,7 +713,15 @@ func tree(ss []chatSession) []chatSession {
 		latest[s.id] = t
 		return t
 	}
-	newest := func(a, b chatSession) int { return last(b, 0).Compare(last(a, 0)) }
+	newest := func(a, b chatSession) int {
+		if ra, rb := settled(a), settled(b); ra != rb {
+			if ra {
+				return 1
+			}
+			return -1
+		}
+		return last(b, 0).Compare(last(a, 0))
+	}
 	slices.SortStableFunc(tops, newest)
 	for id := range kids {
 		slices.SortStableFunc(kids[id], newest)

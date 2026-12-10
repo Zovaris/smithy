@@ -18,6 +18,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/proxy"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/auth"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 )
 
 // session runs a server over pipes and returns a call func that sends one request and reads one reply.
@@ -210,18 +211,20 @@ type fakeAsker struct {
 	answers map[string]string
 	askErr  error
 	multi   map[string]bool
+	specs   []AskSpec
 }
 
-func (f *fakeAsker) AskMulti(_ context.Context, id, q string, _ []string, multi bool) error {
+func (f *fakeAsker) AskSpec(_ context.Context, a AskSpec) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.askErr != nil {
 		return f.askErr
 	}
-	f.asked[id] = q
+	f.asked[a.ID] = a.Question
 	if f.multi != nil {
-		f.multi[id] = multi
+		f.multi[a.ID] = a.Multi
 	}
+	f.specs = append(f.specs, a)
 	return nil
 }
 
@@ -376,6 +379,29 @@ func TestAskPassesMulti(t *testing.T) {
 	}
 }
 
+func TestAskPassesTopicAndPreviews(t *testing.T) {
+	t.Setenv("WARDEN_HOME", t.TempDir())
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	fa := &fakeAsker{asked: map[string]string{}, answers: map[string]string{}}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	_, _ = AskTool("", time.Millisecond, func() (Asker, error) { return fa, nil }).Call(ctx, Args{"question": "q", "topic": "Landing page", "options": []any{"a", "b"}, "previews": []any{"# A\n```go\nx\n```", ""}})
+	fa.mu.Lock()
+	defer fa.mu.Unlock()
+	if len(fa.specs) != 1 || fa.specs[0].Topic != "Landing page" || len(fa.specs[0].Previews) != 2 || !strings.Contains(fa.specs[0].Previews[0], "```go") {
+		t.Fatalf("asked %+v", fa.specs)
+	}
+}
+
+func TestAskRefusesAnOversizedPreview(t *testing.T) {
+	t.Parallel()
+	fa := &fakeAsker{asked: map[string]string{}, answers: map[string]string{}}
+	_, err := AskTool("", time.Millisecond, func() (Asker, error) { return fa, nil }).Call(context.Background(), Args{"question": "q", "options": []any{"a"}, "previews": []any{strings.Repeat("x", api.PreviewMax+1)}})
+	if err == nil || len(fa.specs) != 0 {
+		t.Fatalf("an oversized preview was asked: %v", err)
+	}
+}
+
 func TestDisabledToolIsHiddenAndCannotBeCalled(t *testing.T) {
 	t.Parallel()
 	s := &Server{Tools: []Tool{{Name: "disabled", Schema: Object(nil), Call: func(context.Context, Args) (string, error) {
@@ -415,5 +441,34 @@ func TestPromptsListAndGet(t *testing.T) {
 	}
 	if got := call(`{"jsonrpc":"2.0","id":4,"method":"prompts/get","params":{"name":"nope"}}`); !strings.Contains(got, `"error"`) {
 		t.Errorf("unknown prompt = %s", got)
+	}
+}
+
+func TestAskPassesSteppedQuestions(t *testing.T) {
+	t.Setenv("WARDEN_HOME", t.TempDir())
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	fa := &fakeAsker{asked: map[string]string{}, answers: map[string]string{}}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	qs := []any{map[string]any{"question": "Which page?", "options": []any{"/a", "/b"}, "other": true}, map[string]any{"question": "Flag it?", "options": []any{"yes", "no"}}}
+	_, _ = AskTool("", time.Millisecond, func() (Asker, error) { return fa, nil }).Call(ctx, Args{"questions": qs})
+	fa.mu.Lock()
+	defer fa.mu.Unlock()
+	if len(fa.specs) != 1 || len(fa.specs[0].Questions) != 2 || fa.specs[0].Question != "Which page?" || !fa.specs[0].Questions[0].Other {
+		t.Fatalf("asked %+v", fa.specs)
+	}
+}
+
+func TestAskOneQuestionInListIsThePlainForm(t *testing.T) {
+	t.Setenv("WARDEN_HOME", t.TempDir())
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	fa := &fakeAsker{asked: map[string]string{}, answers: map[string]string{}}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	_, _ = AskTool("", time.Millisecond, func() (Asker, error) { return fa, nil }).Call(ctx, Args{"questions": []any{map[string]any{"question": "Ok?", "options": []any{"y"}}}})
+	fa.mu.Lock()
+	defer fa.mu.Unlock()
+	if len(fa.specs) != 1 || fa.specs[0].Questions != nil || fa.specs[0].Question != "Ok?" || len(fa.specs[0].Options) != 1 {
+		t.Fatalf("asked %+v", fa.specs)
 	}
 }

@@ -67,6 +67,9 @@ export type Decision = {
   id: string;
   question: string;
   options?: string[];
+  previews?: string[];
+  topic?: string;
+  questions?: Question[];
   multi?: boolean;
   other?: boolean;
   asked: string;
@@ -331,6 +334,14 @@ export type ProjectList = {
   default?: string;
   known?: Known[];
   hidden?: string[];
+};
+
+export type Question = {
+  question: string;
+  topic?: string;
+  options?: string[];
+  previews?: string[];
+  other?: boolean;
 };
 
 export type Ready = {

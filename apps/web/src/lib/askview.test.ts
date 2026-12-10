@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { hasPreview, highlight, joinAnswers, option, pieces, step } from "./askview";
+import type { Dec } from "./store";
+
+const dec = (o: Partial<Dec>): Dec => ({ id: "ask:a", session: "s-1", question: "Q?", options: ["a", "b"], asked: "", ...o });
+
+describe("askview", () => {
+  it("splits an option into label, description and the recommended mark", () => {
+    expect(option("/home — The new landing page (recommended)")).toEqual({ label: "/home", desc: "The new landing page", recommended: true });
+    expect(option("/dashboard — The old default")).toEqual({ label: "/dashboard", desc: "The old default", recommended: false });
+    expect(option("commit")).toEqual({ label: "commit", desc: "", recommended: false });
+  });
+  it("knows when an ask carries previews", () => {
+    expect(hasPreview(dec({}))).toBe(false);
+    expect(hasPreview(dec({ previews: ["", "  "] }))).toBe(false);
+    expect(hasPreview(dec({ previews: ["", "# x"] }))).toBe(true);
+  });
+  it("highlights code and diffs", () => {
+    const [l] = highlight('return "x" // y', "go");
+    expect(l.map((t) => t.k)).toEqual(["kw", undefined, "str", undefined, "com"]);
+    expect(highlight("@@ -1 +1 @@\n-a\n+b\n c", "diff").map((l) => l[0].k)).toEqual(["hunk", "del", "add", undefined]);
+  });
+  it("splits a preview into markdown, code and images", () => {
+    expect(pieces("# T\ntext\n```go\nx := 1\n```\n![shot](shots/a.png)\nafter")).toEqual([
+      { t: "md", text: "# T\ntext" },
+      { t: "code", lang: "go", code: "x := 1" },
+      { t: "img", alt: "shot", src: "shots/a.png" },
+      { t: "md", text: "after" },
+    ]);
+  });
+  it("steps through a stepped ask and joins the answers like the daemon", () => {
+    const d = dec({ questions: [{ question: "Which page?", options: ["/a", "/b"], topic: "Landing" }, { question: "Flag it?", options: ["yes", "no"], other: true }] });
+    expect(step(d, 1)).toMatchObject({ question: "Flag it?", options: ["yes", "no"], other: true });
+    expect(step(dec({}), 0).question).toBe("Q?");
+    expect(joinAnswers(d.questions!, ["/b", ""])).toBe("Which page? → /b\nFlag it? → skipped");
+  });
+});

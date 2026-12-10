@@ -26,7 +26,12 @@ sidebar shows the session's title, the context used and its share of the model's
 and linked PRs; `/sidebar` toggles it. Tool calls and thoughts fold into one line such as
 "+ 2 commands, 1 thought" that opens on enter or a click; a dim agent · model · time · tok/s line
 sits under each answer. An agent's question opens as a card: numbered options, your own words
-under Other, several picks when the agent asks for them. A `!cmd` shows as its own block: the
+under Other, several picks when the agent asks for them. An option with a `preview` (markdown:
+text, a code fence, a diff or an image link, up to 8 KB) shows it beside the options on the web
+and, in the TUI, behind a `◇ preview` mark that opens a popover on hover or when the cursor rests
+on it. The ask tool can also send 2 to 4 related `questions` at once: you step through them
+("2 of 4"; esc skips one) and the agent gets every answer together, a line per question
+(`<question> → <answer>`, or `skipped`). A `!cmd` shows as its own block: the
 command, ok or exit N, how long it took and the output, folded after 20 lines.
 
 ## Keys
@@ -98,6 +103,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/pr` | the open session's branch and PR, read-only: every file's diff, review threads, commits and checks |
 | `/commits` | the open session's git history, read-only: graph, refs, author and age, a page at a time; `b` picks a branch or tag, `f` filters by path, `/` by message text; `enter` opens a commit (message, files, diff with the `/pr` keys), `p` goes to its PR, `o` opens a line in `/files`. Clicks and the wheel work in the list |
 | `/board [task dir]` | task files by status: move with left/right, open a file or its PR |
+| `/chill` | while a turn runs, a calm full-screen forge (TUI: drifting embers at 10 fps; web: embers on a flow field or an ember starfield, paused while the tab is hidden) under one status line: verb, elapsed, tokens, tok/s and how many sessions run. Asks show full size on it and name their session; a session that finishes leaves a quiet card. `↑` replies, `esc` returns, other keys do nothing. Reduced motion holds a still frame |
 | `/sidebar` | show or hide the right sidebar |
 | `/links`, `/links add <url\|TK-123\|#12>`, `/links rm <n\|url>` | this session's links, live: PRs (state, CI, review), issues (status, assignee) and any URL. A PR or issue URL the agent or you mention, the branch's PR and a Linear id in the branch link themselves. In the modal `enter` opens, `c` copies, `x` removes; in the sidebar a click opens and `×` removes. A PR going red, green, merged or closed posts one line |
 | `/workflows` | run workflows and watch them live ([workflows.md](workflows.md)) |

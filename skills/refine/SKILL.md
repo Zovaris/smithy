@@ -15,6 +15,8 @@ session can run without asking anything. Do not do the task itself.
 1. **Restate** the intent in one or two sentences: what the user wants done and why, as you read it.
 2. **Ask** only the questions whose answer changes the prompt: one at a time, with the ask tool
    where the harness has one (two to four options, your pick first), else a short plain question.
+   Questions that only make sense together can go as one ask (`questions`, up to four); give an
+   option a `preview` when a sketch or diff shows the difference faster than words.
    Skip what a sensible default or the repo already answers; say the default in the prompt instead.
    Stop asking once the goal, scope and done-when are clear (usually three questions or fewer).
 3. **Research** what the prompt needs and you can find yourself: files, commands, versions,

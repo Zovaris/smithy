@@ -56,6 +56,7 @@ const HINTS: Record<string, string> = {
   commits: "git history, read-only",
   projects: "switch, add or remove a project",
   prompt: "system prompt file",
+  chill: "calm full screen while turns run",
   sidebar: "side panel: changes and links",
   links: "PRs and issues",
   auto: "auto mode on or off",

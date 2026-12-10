@@ -215,3 +215,19 @@ func TestSidebarOpensChildAndParentSessions(t *testing.T) {
 		t.Fatalf("open by ID: %q", got)
 	}
 }
+
+// rc5: the transcript, the working row and the composer had three empty columns on each side;
+// they use the full width less one column of breathing room, the sidebar still beside them.
+func TestChatUsesTheFullWidthLessOneColumn(t *testing.T) {
+	t.Parallel()
+	for _, w := range []int{80, 160, 220} {
+		m := layoutView(w)
+		if rail, _, right := m.grid(m.tw()); rail != 1 || right != m.tw()-1 {
+			t.Fatalf("width %d: grid rail %d right %d of %d", w, rail, right, m.tw())
+		}
+		row := ansi.Strip(m.composer(m.tw())[0])
+		if !strings.HasPrefix(row, " ") || strings.HasPrefix(row, "  ") {
+			t.Fatalf("width %d: composer row %q does not start one column in", w, row)
+		}
+	}
+}
