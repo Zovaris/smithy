@@ -15,8 +15,8 @@ func TestAgentsListThisProjectFirst(t *testing.T) {
 		m.meta(s.ID, s)
 	}
 	got := m.listed()
-	if len(got) != 2 || got[0].id != "a1" || got[1].id != "a2" {
-		t.Fatalf("this folder only: %+v", got)
+	if len(got) != 2 || got[0].id != "a2" || got[1].id != "a1" {
+		t.Fatalf("this folder only, newest first: %+v", got)
 	}
 	view := strings.Join(m.agentsBox(make([]string, 40), 100, 40), "\n")
 	if strings.Contains(view, "elsewhere") || !strings.Contains(view, "1 in other projects") {
