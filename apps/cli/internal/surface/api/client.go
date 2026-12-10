@@ -282,18 +282,29 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 	if err := conn.WriteText(req); err != nil {
 		return false, err
 	}
-	select {
-	case out <- ClientMsg{Connected: true}:
-	case <-ctx.Done():
-		return true, nil
-	}
+	subscribed := false
 	for {
 		b, err := conn.Read(time.Time{})
 		if err != nil {
-			return true, err
+			return subscribed, err
 		}
 		var m livech.Msg
-		if json.Unmarshal(b, &m) != nil || len(m.Data) == 0 {
+		if json.Unmarshal(b, &m) != nil {
+			continue
+		}
+		if !subscribed && m.ID != nil && *m.ID == id {
+			if m.Error != nil {
+				return false, fmt.Errorf("subscribe: %s", m.Error.Message)
+			}
+			subscribed = true
+			select {
+			case out <- ClientMsg{Connected: true}:
+			case <-ctx.Done():
+				return true, nil
+			}
+			continue
+		}
+		if len(m.Data) == 0 {
 			continue
 		}
 		if m.Topic == "notices" {
