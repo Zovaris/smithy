@@ -306,9 +306,15 @@ func Apply(repo bool, key, value string) (file, saved, note string, err error) {
 	if saved, note, err = Normalize(key, value); err != nil {
 		return
 	}
-	err = Set(file, key, saved)
+	if err = Set(file, key, saved); err == nil && !repo && Linked != nil {
+		_, _, err = Linked(key)
+	}
 	return
 }
+
+// Linked keeps settings that name one choice in step after key changed in the user's file
+// (roles.LinkMain: roles.main and session.agent/session.model); nil does nothing.
+var Linked func(key string) (now, was string, err error)
 
 // Remove unsets key in the user's or the repo's file, the path `smithy config unset` takes.
 func Remove(repo bool, key string) (string, bool, error) {
@@ -320,6 +326,9 @@ func Remove(repo bool, key string) (string, bool, error) {
 		return "", false, err
 	}
 	found, err := Unset(file, key)
+	if err == nil && found && !repo && Linked != nil {
+		_, _, err = Linked(key)
+	}
 	return file, found, err
 }
 

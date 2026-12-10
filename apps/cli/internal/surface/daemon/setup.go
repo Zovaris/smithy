@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"os"
@@ -120,8 +121,9 @@ func (sv *Server) setup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s)
 }
 
-// SetDefault makes agent and model what new sessions start with, now and after a restart. With
-// roles.main set its primary is the pick too (fallbacks kept): one default, shown and used alike.
+// SetDefault makes agent and model what new sessions start with, now and after a restart:
+// roles.main's primary becomes the pick (fallbacks kept; roles.main itself when unset), one
+// default shown and used alike. No model is the agent's remembered one, else its own default.
 func (sv *Server) SetDefault(agent, model string) error {
 	if agent == "" {
 		return errors.New("agent: required")
@@ -131,6 +133,8 @@ func (sv *Server) SetDefault(agent, model string) error {
 	}
 	if strings.HasPrefix(agent, "api:") {
 		model = ""
+	} else if model == "" {
+		model = roles.Remembered(agent)
 	}
 	if err := ValidModel(model); err != nil {
 		return err
@@ -146,16 +150,30 @@ func (sv *Server) SetDefault(agent, model string) error {
 	} else if err := config.Set(f, "session.model", model); err != nil {
 		return err
 	}
-	if c := mainChain(); len(c) > 0 {
-		c[0] = roles.Entry{Agent: agent, Model: model}
-		if err := config.Set(f, roles.Key("main"), roles.Format(c)); err != nil {
-			return err
-		}
+	if _, _, err := roles.SessionToMain(); err != nil {
+		return err
 	}
 	sv.mu.Lock()
 	sv.lastAgent, sv.lastModel = agent, model
 	sv.mu.Unlock()
 	return nil
+}
+
+// ReconcileDefault runs once as the daemon starts: a roles.main whose primary disagrees with
+// session.agent/session.model (a config from before the picker moved both) takes the session
+// pick as its primary, so what the clients show is what starts.
+func (sv *Server) ReconcileDefault() {
+	log := sv.log
+	if log == nil {
+		log = func(s string) { fmt.Fprintln(os.Stderr, "smithy daemon: "+s) }
+	}
+	now, was, err := roles.SessionToMain()
+	switch {
+	case err != nil:
+		log("new-session default: " + err.Error())
+	case now != "":
+		log("roles.main primary " + was + " -> session.agent/session.model, now " + now)
+	}
 }
 
 func (sv *Server) setDefault(w http.ResponseWriter, r *http.Request) {
