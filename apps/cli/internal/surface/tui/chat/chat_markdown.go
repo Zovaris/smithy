@@ -97,7 +97,7 @@ func (m chatView) mdScan() tea.Cmd {
 			md.seq++
 			md.settling = true
 			seq := md.seq
-			return tea.Batch(m.mdRun(m.mdVisible()), tea.Tick(mdSettle, func(time.Time) tea.Msg { return mdSettleMsg{seq} }))
+			return tea.Batch(m.mdRun(m.mdVisible()), tick(mdSettle, func(time.Time) tea.Msg { return mdSettleMsg{seq} }))
 		}
 	}
 	if md.settling {
