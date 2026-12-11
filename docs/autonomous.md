@@ -13,13 +13,13 @@ Run it under a dedicated OS user or machine (see [Security](#security)).
 smithy config set auto.sources github,linear
 smithy config set linear.team ENG              # required for Linear
 smithy auth set linear < keyfile               # or LINEAR_API_KEY
-smithy config set auto.max_per_day 20
+smithy config set auto.max_per_day 50              # 0 = no daily limit, else 50 to 200
 smithy config set auto.max_cost_per_day 15             # optional USD cap on reported spend per day
 smithy auto serve                              # Esc/q stops the loop; running agents keep going
 ```
 
 Issues opt in with the `auto` label. `model:` and `speed:` labels pick the tier and smelt speed.
-A daily issue cap (`auto.max_per_day`), an optional daily cost cap (`auto.max_cost_per_day`, USD
+A daily issue cap (`auto.max_per_day`, default 50; `0` removes it), an optional daily cost cap (`auto.max_cost_per_day`, USD
 of reported cost; running agents finish) and an optional hours window bound the spend; reaching
 either cap records a `cap_reached` event (and notification) once that day. `smithy stats` shows the queue, running
 agents and the cost of each issue, a History tab of past days' work with PR, cost and outcome, and
@@ -87,9 +87,9 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   message as a new turn, a busy one after its current turn (up to 8 queued); a session sends at most 20 messages a minute. The turn frames it as
   data from another agent that never overrides the receiver's rules. `session_mail`
   (`{"n","from","to","text"}`) streams on the live `events` topic; `GET /v1/sessions/{id}/mail` lists a
-  session's sent and received mail. The TUI agents panel and the web panel draw children under
-  their parent; the TUI shows the message in both conversations (`←` received, `→` sent), the web where it was received.
-  At most 16 sessions working at once and 8 queued messages each (429 past that); a permission question shows the whole call, and tool output and text are redacted before they are stored.
+  session's sent and received mail. The TUI agents panel and the web panel draw the whole tree under
+  each parent, to any depth (spawned tasks too: [roster.md](roster.md#spawn-await-get-cancel)); the TUI shows the message in both conversations (`←` received, `→` sent), the web where it was received.
+  Sessions working at once are capped by `session.max` (20 to 100, default 20; a start or message over it waits in a first-in first-out queue) and each session holds 8 queued messages (429 past that); a permission question shows the whole call, and tool output and text are redacted before they are stored.
 - Setup: `GET /v1/setup` lists every agent CLI and API key as ready or missing with its fix, the
   default agent and model (`chosen` is false until one is picked or used: first run), the kit
   (`kit.mcp`, `kit.skills`), the skills and MCP servers each harness has installed, and the
@@ -124,7 +124,9 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `PATCH|DELETE /v1/servers/{name}` (`{"name","default"}` renames and sets the default), `GET /v1/peers` (Tailscale peers running smithy, not saved yet), `POST /v1/sessions/{id}/shell` (`{"cmd","background"}`, run in the
   session folder as a background task: 200 with the run, or 202 `{id, running}` once it passes
   `shell.background_after` or with `background`), `POST /v1/jobs/{id}/stop` and `POST /v1/images` (`{"data"}`, up to 32 MiB, saved for the next
-  message).
+  message). Any client, a paired device too: `POST /v1/sessions/{id}/images` (`{"data"}`, png, jpeg,
+  gif or webp up to 32 MiB, saved under the session's smithy folder) and `GET /v1/sessions/{id}/image?path=`
+  (an image under the session's folder, its smithy folder or the paste folder, links resolved; anything else is 404).
 - Projects: `GET|POST|DELETE /v1/projects` keep the daemon's projects and default in
   `~/.smithy/projects.json`; a session started with no `dir` uses the default. `GET /v1/fs?dir=`
   lists a folder's subfolders for the picker.
@@ -314,10 +316,10 @@ machine, with a fine-grained, repo-scoped GitHub token and a test or least-privi
   | Codex | its workspace-write sandbox, network on (push needs it), approvals off; `auto.sandbox native` turns its network off |
   | OpenCode | smithy's allow-list as `OPENCODE_PERMISSION` rules: bash allow-list, web fetch and outside directories denied, secret files denied for read and edit (also for `--readonly` runs such as the intake planner) |
   | Any CLI over ACP (`AGENT_PROTOCOL=acp`) | each permission request goes through the same allow-list: a command must match an allowed rule and no denied one (no `;`, `&&`, pipes, redirects or `$`), edits stay inside the worktree and off denied paths, reads off secret paths; fetch, delete, move and anything smithy can't classify are rejected |
-  | Others (agy, copilot, grok, pi, cursor, dsh) | their own headless mode, no smithy allow-list |
+  | Others (agy, copilot, grok, pi, cursor, dsh, qwen, freehand) | their own headless mode, no smithy allow-list |
 
   Only Claude Code and OpenCode can deny reads of `~/.smithy/auth.json` and the other secret
-  files. Codex, agy, copilot, grok, pi, cursor and dsh have no per-path read deny, so they can read
+  files. Codex, agy, copilot, grok, pi, cursor, dsh, qwen and freehand have no per-path read deny, so they can read
   them; `smithy doctor` says so for the configured CLI. Even for Claude Code and
   OpenCode the shell deny rules match command text (globs such as `~/.s*`, `$HOME` and key file
   names included), so a command that builds the path another way can slip past: only the `native`

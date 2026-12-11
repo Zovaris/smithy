@@ -193,7 +193,7 @@ func (m chatView) tabStrip(w int) (string, []tabHit, int) {
 		}
 		text := " " + title + " "
 		if s.state == "running" {
-			text = " " + t.Spinner(m.frame) + text
+			text = " " + m.spinner() + text
 		}
 		return tab{s.id, text}
 	}
@@ -297,32 +297,13 @@ func (m chatView) sideRows() (rows, urls []string) {
 	two := func(l, r string) string { return spread(l, r, iw) }
 	turns := m.pulse()
 	if m.current != "" {
-		var related []chatSession
-		for _, session := range m.sessions {
-			if session.id == s.parent || session.parent == m.current {
-				related = append(related, session)
-			}
-		}
-		if len(related) > 0 {
+		if tr, tu := m.agentTreeRows(iw); len(tr) > 0 {
 			rows = append(rows, head("sessions"))
 			urls = append(urls, "")
-			for _, session := range related {
-				id := session.id
-				title := session.title
-				if title == "" {
-					title = id
-				}
-				glyph, accent := m.sessionGlyph(session.state)
-				lead := "└ "
-				if id == s.parent {
-					lead = "↑ "
-				}
-				harness := harnessName(session.agent)
-				left := dim.Render(lead) + t.Fg(accent).Render(glyph) + " " + txt.Render(kit.Short(kit.Clean(title), max(iw-6-ansi.StringWidth(harness), 4)))
-				rows = append(rows, two(left, dim.Render(harness)))
-				urls = append(urls, "session:"+id)
-			}
+			rows = append(rows, tr...)
+			urls = append(urls, tu...)
 			rows = append(rows, "")
+			urls = append(urls, "")
 		}
 	}
 	rows = append(rows, head("pulse"))
@@ -369,8 +350,16 @@ func (m chatView) sideRows() (rows, urls []string) {
 		}
 		rows = append(rows, two(dim.Render("spent"), r))
 	}
-	if work, files := m.workDone(iw); work != "" {
-		rows = append(rows, "", head("work"), txt.Render(work))
+	work, files := m.workDone(iw)
+	rate := m.tpsSummary(m.current)
+	if work != "" || rate != "" {
+		rows = append(rows, "", head("work"))
+		if work != "" {
+			rows = append(rows, txt.Render(work))
+		}
+		if rate != "" {
+			rows = append(rows, txt.Render(rate))
+		}
 		for _, f := range files {
 			rows = append(rows, t.Fg(t.Info).Render(t.G.On+" ")+dim.Render(f))
 		}
@@ -540,7 +529,7 @@ func (m chatView) sideLinks(s chatSession, iw int) (rows, urls []string) {
 				col, badge = t.Err, dim.Render("ci ")+t.Fg(t.Err).Render(t.G.Fail)
 			case "":
 			default:
-				col, badge = t.Warn, dim.Render("ci ")+t.Fg(t.Warn).Render(t.Spinner(m.frame))
+				col, badge = t.Warn, dim.Render("ci ")+t.Fg(t.Warn).Render(m.spinner())
 			}
 			head(p.URL, fmt.Sprintf("PR #%d", p.Number), col, kit.Short(p.Title, iw-12))
 			state := dim.Render(strings.ToLower(p.State))
@@ -615,7 +604,7 @@ func (m chatView) sideChanges(s chatSession, iw int) (rows, urls []string) {
 		case "failing":
 			return t.Fg(t.Err).Render(t.G.Fail), t.Fg(t.Err).Render("failing")
 		case "pending":
-			return dim.Render(t.Spinner(m.frame)), dim.Render("pending")
+			return dim.Render(m.spinner()), dim.Render("pending")
 		}
 		return " ", ""
 	}

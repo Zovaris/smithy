@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
@@ -39,16 +40,56 @@ type ProviderTestResult struct {
 	Error  string   `json:"error,omitempty"`
 }
 
+// QuestionsMax is the most questions one ask may step through.
+const QuestionsMax = 4
+
+// Skipped is the answer a stepped ask records for a question the user skipped.
+const Skipped = "skipped"
+
+// Question is one step of a stepped ask.
+type Question struct {
+	Question string   `json:"question"`
+	Topic    string   `json:"topic,omitempty"`
+	Options  []string `json:"options,omitempty"`
+	Previews []string `json:"previews,omitempty"`
+	Other    bool     `json:"other,omitempty"` // a free-text answer is taken besides the options
+}
+
+// JoinAnswers is a stepped ask's one answer: a line per question, "<question> → <answer>"
+// (Skipped for a skipped one), in order.
+func JoinAnswers(qs []Question, as []string) string {
+	var b strings.Builder
+	for i, q := range qs {
+		a := Skipped
+		if i < len(as) && strings.TrimSpace(as[i]) != "" {
+			a = strings.TrimSpace(as[i])
+		}
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString(q.Question + " → " + a)
+	}
+	return b.String()
+}
+
+// PreviewMax caps one option's preview: markdown with code fences, diffs or image links.
+const PreviewMax = 8 << 10
+
 // Decision is a question waiting on (or answered by) someone.
 type Decision struct {
-	ID       string    `json:"id"`
-	Question string    `json:"question"`
-	Options  []string  `json:"options,omitempty"`
-	Multi    bool      `json:"multi,omitempty"` // several options may be picked; the answer joins them with ", "
-	Other    bool      `json:"other,omitempty"` // a free-text answer is taken besides the options
-	Asked    time.Time `json:"asked"`
-	Session  string    `json:"session,omitempty"` // the session that asked; "" for a warden or workflow question
-	Outcome  *Outcome  `json:"outcome,omitempty"`
+	ID       string   `json:"id"`
+	Question string   `json:"question"`
+	Options  []string `json:"options,omitempty"`
+	Previews []string `json:"previews,omitempty"` // markdown per option, "" for none; at most PreviewMax bytes each
+	Topic    string   `json:"topic,omitempty"`    // a short label for the card, e.g. "Landing page"
+	// Questions, when set, makes this a stepped ask of 2 to QuestionsMax questions answered
+	// together; Question, Options, Previews and Topic then mirror the first one.
+	Questions []Question `json:"questions,omitempty"`
+	Multi     bool       `json:"multi,omitempty"` // several options may be picked; the answer joins them with ", "
+	Other     bool       `json:"other,omitempty"` // a free-text answer is taken besides the options
+	Asked     time.Time  `json:"asked"`
+	Session   string     `json:"session,omitempty"` // the session that asked; "" for a warden or workflow question
+	Outcome   *Outcome   `json:"outcome,omitempty"`
 }
 
 // DirList is GET /v1/fs: the folders inside Dir, hidden ones left out.
@@ -295,6 +336,15 @@ type State struct {
 	// Service is true when the daemon runs under an installed service (smithy daemon install).
 	Service bool `json:"service,omitempty"`
 	API     int  `json:"api"` // the API version (daemon.APIVersion) a bundled client checks before it talks
+	// Sessions is N/max: sessions working now, session.max and how many wait in the queue.
+	Sessions SessionSlots `json:"sessions"`
+}
+
+// SessionSlots counts live sessions against session.max.
+type SessionSlots struct {
+	Live   int `json:"live"`
+	Max    int `json:"max"`
+	Queued int `json:"queued"`
 }
 
 // TaskBoard is GET /v1/tasks: a project's task lists, the files `smithy tasks` reads.

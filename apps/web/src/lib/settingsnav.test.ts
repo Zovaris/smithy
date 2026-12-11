@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appearanceParts, partsOf, configGroups, controlFor, groupOf, plainHelp, testLine, matchesRow, openSection, sectionOf, sections, titleOf } from "./settingsnav";
+import { appearanceParts, partsOf, configGroups, controlFor, groupOf, plainHelp, testLine, matchesRow, openSection, sectionOf, sections, titleOf, saveNote } from "./settingsnav";
 import type { SettingRow } from "./parity";
 
 describe("settings labels and filter", () => {
@@ -35,7 +35,7 @@ describe("settings sections", () => {
     expect(groupOf(row("warden.max", { group: "Workflow" }))).toBe("Workflow");
     expect(groupOf(row("zzz.new"))).toBe("Advanced");
   });
-  it("leaves roles and providers to the Model roles section", () => {
+  it("leaves roles and providers to the Roster section", () => {
     const g = configGroups([row("roles.main", { group: "Models" }), row("provider.x.url", { group: "Models" }), row("tasks.location", { group: "Workflow" }), row("ui.splash", { group: "Appearance" })]);
     expect(g.map((x) => [x.id, x.rows.map((r) => r.key)])).toEqual([["appearance", ["ui.splash"]], ["workflow", ["tasks.location"]]]);
   });
@@ -43,6 +43,7 @@ describe("settings sections", () => {
     const nav = sections(configGroups([row("warden.max", { group: "Workflow" }), row("guard.enabled", { group: "Advanced" }), row("x.y", { group: "Labs" })]));
     expect(nav.map((s) => s.id)).toEqual(["servers", "agents", "kit", "harnesses", "keys", "models", "appearance", "workflow", "serve", "notify", "devices", "advanced", "labs", "storage", "doctor"]);
     expect(sections(configGroups([row("agent.effort", { group: "Agent" })])).find((s) => s.id === "agent")?.label).toBe("Sessions");
+    expect(nav.find((s) => s.id === "models")?.label).toBe("Roster");
     expect([...new Set(nav.map((s) => s.group))]).toEqual(["This device", "Agents and models", "Interface", "Automation", "Connections", "System"]);
   });
 });
@@ -136,5 +137,17 @@ describe("last settings section", () => {
     const s = mem("workflow");
     expect(openSection("#/settings", nav, s)).toBe("agents");
     expect(s.m.get("smithy.settings.section")).toBe("workflow");
+  });
+});
+
+describe("saveNote", () => {
+  it("says the Roster keeps changes only on Save roster", () => {
+    expect(saveNote("models", "", 3)).toBe("Changes keep when you save the roster");
+  });
+  it("says other sections save as you change them", () => {
+    expect(saveNote("appearance", "", 0)).toBe("Saved as you change it");
+    expect(saveNote("sessions", "", 2)).toBe("Saved as you change it");
+    expect(saveNote("models", "theme", 0)).toBe("Saved as you change it");
+    expect(saveNote("about", "", 0)).toBe("");
   });
 });

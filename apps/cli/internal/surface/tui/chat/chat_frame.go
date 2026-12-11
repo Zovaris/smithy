@@ -15,6 +15,14 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
 )
 
+// spinner is the running mark: the ember pulse at this frame, held still under reduced motion.
+func (m chatView) spinner() string {
+	if m.still {
+		return m.th.Still()
+	}
+	return m.th.Spinner(m.frame)
+}
+
 // chatFrameMsg advances the motion one frame; frames run only while something works.
 type chatFrameMsg struct{}
 
@@ -61,13 +69,8 @@ func (m chatView) working() bool {
 	return false
 }
 
-// pad is the side gutter: 24px of the 1280px mockups, three cells at 100 columns and up.
-func (m chatView) pad() int {
-	if m.width >= 100 {
-		return 3
-	}
-	return 1
-}
+// pad is the side gutter: one column of breathing room at every width.
+func (m chatView) pad() int { return 1 }
 
 // headRows is the header's height: one bar and a spacer row.
 const headRows = 2
@@ -142,14 +145,14 @@ func (m chatView) pill(bar lipgloss.Style) string {
 	if len(m.pending) > 0 {
 		w := m.chip(" ? waiting on you ", t.Surface, t.Warn, true)
 		if n > 0 {
-			w += bar.Render(" ") + m.chip(fmt.Sprintf(" %s %d running ", t.Spinner(m.frame), n), t.Warn, t.Overlay, false)
+			w += bar.Render(" ") + m.chip(fmt.Sprintf(" %s %d running ", m.spinner(), n), kit.MarkEmber(t), t.Overlay, false)
 		}
 		return w
 	}
 	if n == 0 {
 		return m.chip(" idle ", t.Muted, t.Overlay, false)
 	}
-	return m.chip(" "+t.Spinner(m.frame)+fmt.Sprintf(" %d running ", n), t.Warn, t.Overlay, false)
+	return m.chip(" "+m.spinner()+fmt.Sprintf(" %d running ", n), kit.MarkEmber(t), t.Overlay, false)
 }
 
 // kTok is a token count with a k or M suffix past a thousand.
@@ -597,28 +600,32 @@ func (m chatView) totalCost() float64 {
 
 func (m chatView) spinRow(w int) string {
 	t := m.th
-	what, since := "working", time.Time{}
+	now, since := "", time.Time{}
 	for _, s := range m.sessions {
 		if s.id == m.current {
-			if s.now != "" {
-				what = s.now
-			}
-			since = s.turn
+			now, since = s.now, s.turn
 		}
 	}
-	var right []string
-	if r := m.tokRate(m.current); r > 0 {
-		right = append(right, fmt.Sprintf("~%.0f tok/s avg", r))
+	ember := kit.MarkEmber(t)
+	l, verb := t.TurnLoader(m.current, since)
+	elapsed := time.Duration(m.frame) * time.Second / kit.Fps
+	text := t.Fg(t.Muted).Render(verb)
+	if l.Word {
+		text = l.Shimmer(t, verb, elapsed, m.still)
+	} else {
+		text = l.Glyph(t, elapsed, m.still) + " " + text
 	}
+	if now != "" {
+		text += t.Fg(t.Muted).Render(" " + t.G.Dot + " " + now)
+	}
+	if r := m.liveTPS(m.current).String(); r != "" {
+		text += t.Fg(t.Muted).Render(" " + t.G.Dot + " " + r)
+	}
+	var right []string
 	if !since.IsZero() {
 		right = append(right, fmt.Sprintf("%.1fs", m.since(since).Seconds()))
 	}
-	frame := m.frame
-	if m.still {
-		frame = 0
-	}
-	mark := t.Spinner(frame)
-	return m.spreadLane(w, t.Fg(t.Warn).Render(mark), m.railMark(false), t.Warn, t.Fg(t.Muted).Render(what), t.Fg(t.Dim).Render(strings.Join(right, "  ")), nil)
+	return m.spreadLane(w, "", m.railMark(false), ember, text, t.Fg(t.Dim).Render(strings.Join(right, "  ")), nil)
 }
 
 // fill lays s on st's background w cells wide, cut to fit. Unlike Style.Width it keeps the

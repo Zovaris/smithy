@@ -99,26 +99,9 @@ func configGuard(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// ownerSetting reports a key only this machine's daemon token changes: it decides who reaches the
-// daemon, where a stored key goes, what the agents' guard, sandbox and kit allow, which commands
-// run, or whether secrets show. The API keeps those routes local already, so settings must too.
-func ownerSetting(key string) bool {
-	switch key {
-	case "daemon.allow", "daemon.origins", "daemon.listen", "daemon.trusted_proxies", "daemon.port", "daemon.socket", "files.show_sensitive":
-		return true
-	}
-	for _, p := range []string{"remote.", "guard.", "kit.", "auto.sandbox", "stack."} {
-		if strings.HasPrefix(key, p) {
-			return true
-		}
-	}
-	return config.UserOnly(key) || strings.HasPrefix(key, "connect.") && strings.HasSuffix(key, ".users")
-}
-
-// ownerSettingGuard refuses a caller other than the daemon token a key ownerSetting names.
 func ownerSettingGuard(w http.ResponseWriter, r *http.Request, key string) bool {
-	if ownerSetting(key) && r.Header.Get("X-Smithy-Who") != "local" {
-		writeJSON(w, 403, map[string]string{"error": key + " decides who reaches this daemon or what its agents may do: this needs this machine's daemon token"})
+	if config.OwnerOnly(key) && r.Header.Get("X-Smithy-Who") != "local" {
+		writeJSON(w, 403, map[string]string{"error": config.OwnerOnlyError(key).Error()})
 		return false
 	}
 	return true

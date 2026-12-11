@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -25,6 +26,8 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
@@ -54,14 +57,14 @@ const (
 )
 
 const (
-	MaxSessions     = 16
-	MaxMessage      = 64 << 10
-	MaxQueued       = 8
-	MaxToolField    = 16 << 10
-	MaxQuestion     = 4 << 10
-	MaxDiff         = 64 << 10
-	permitWait      = 24 * time.Hour
-	sessionIDPrefix = "s-"
+	defaultMaxSessions = 20
+	MaxMessage         = 64 << 10
+	MaxQueued          = 8
+	MaxToolField       = 16 << 10
+	MaxQuestion        = 4 << 10
+	MaxDiff            = 64 << 10
+	permitWait         = 24 * time.Hour
+	sessionIDPrefix    = "s-"
 )
 
 // ToolEvent is one finished tool call of a session.
@@ -95,6 +98,9 @@ type Runner interface {
 type RunnerFor func(agent, model, dir, sessionDir string) (Runner, error)
 
 type live struct {
+	owner            int
+	ownerStart       string
+	slot             chan struct{}
 	s                Session
 	runner           Runner
 	inbox            chan string
@@ -176,8 +182,13 @@ func (sv *Server) applySession(e store.Event) {
 	case KindSessionStarted:
 		var s Session
 		if json.Unmarshal(e.Data, &s) == nil && s.ID != "" {
+			var o struct {
+				PID   int    `json:"pid"`
+				Start string `json:"start"`
+			}
+			_ = json.Unmarshal(e.Data, &o)
 			s.Created, s.Updated, s.Active = e.Time, e.Time, e.Time
-			sv.sessions[s.ID] = &live{s: s}
+			sv.sessions[s.ID] = &live{s: s, owner: o.PID, ownerStart: o.Start}
 			sv.lastAgent, sv.lastModel = s.Agent, s.Model
 		}
 	case KindSessionModel:
@@ -260,11 +271,16 @@ func (sv *Server) failOrphans() {
 		if l.compaction.State == "queued" || l.compaction.State == "running" {
 			_ = sv.writeCompactionLocked(id, compactionRecord{State: "failed", Detail: "compaction was interrupted; retry with /compact"})
 		}
+		if l.owner > 0 && ownerAlive(l.owner, l.ownerStart) {
+			continue
+		}
 		if l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou {
 			sv.setStatusLocked(id, StatusFailed, "the daemon restarted during the turn; send a message to go on")
 		}
 	}
 }
+
+var ownerAlive = auto.AliveAs
 
 func (sv *Server) setStatusLocked(id, status, detail string) {
 	l := sv.sessions[id]
@@ -275,6 +291,8 @@ func (sv *Server) setStatusLocked(id, status, detail string) {
 		l.s.Status, l.s.Detail, l.s.Updated = status, detail, time.Now().UTC()
 		if status == StatusWorking {
 			sv.kickChanges(id)
+		} else if status != StatusNeedsYou {
+			sv.promoteLocked()
 		}
 	}
 }
@@ -293,8 +311,9 @@ func ValidModel(model string) error {
 	return nil
 }
 
-// Defaults is the agent and model a session starts with when none is named: the last used, else
-// session.agent / session.model from the settings.
+// Defaults is the agent and model a session starts with when none is named, the one answer every
+// client shows: roles.main's primary (kept equal to session.agent / session.model), else the
+// last used, else those settings.
 func (sv *Server) Defaults() (agent, model string) {
 	agent, model, _, _ = sv.defaults()
 	return agent, model
@@ -457,13 +476,20 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 		rf = DefaultRunner
 	}
 	sv.mu.Lock()
-	if n := sv.liveCountLocked(); n >= MaxSessions {
-		sv.mu.Unlock()
-		os.RemoveAll(sdir)
-		return Session{}, fmt.Errorf("%w: %d sessions are already working; stop one first", errBusy, n)
+	wait := sv.mustWaitLocked()
+	if wait {
+		sv.waitStarts++
+	} else {
+		sv.starting++
 	}
-	sv.starting++
 	sv.mu.Unlock()
+	unstart := func() {
+		if wait {
+			sv.waitStarts--
+		} else {
+			sv.starting--
+		}
+	}
 	var notes []string
 	var r Runner
 	if role != "" {
@@ -476,7 +502,7 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 	}
 	if err != nil {
 		sv.mu.Lock()
-		sv.starting--
+		unstart()
 		sv.mu.Unlock()
 		os.RemoveAll(sdir)
 		return Session{}, fmt.Errorf("%w: %v", errBadRequest, text.Clean(err.Error()))
@@ -491,8 +517,9 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 	ctx, cancel := context.WithCancel(sv.ctx())
 	l := &live{s: s, runner: r, inbox: make(chan string, MaxQueued), cancel: cancel, done: make(chan struct{}), compactWake: make(chan struct{}, 1)}
 	sv.mu.Lock()
-	sv.starting--
+	unstart()
 	if _, err := sv.appendLocked(KindSessionStarted, id, s); err != nil {
+		sv.promoteLocked()
 		sv.mu.Unlock()
 		cancel()
 		r.Close()
@@ -507,8 +534,12 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 	var qerr error
 	if strings.TrimSpace(msg) != "" {
 		qerr = sv.queueLocked(l, msg, by)
+		if wait {
+			sv.enqueueLocked(l)
+		}
 		s = l.s
 	}
+	sv.promoteLocked()
 	sv.mu.Unlock()
 	go sv.loop(ctx, l, l.inbox, r, l.done)
 	if qerr != nil {
@@ -520,11 +551,75 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 func (sv *Server) liveCountLocked() int {
 	n := sv.starting
 	for _, l := range sv.sessions {
-		if (l.compaction.State == "queued" || l.compaction.State == "running") || l.runner != nil && !l.stopped && (l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou) {
+		if (l.compaction.State == "queued" || l.compaction.State == "running") || l.slot == nil && l.runner != nil && !l.stopped && (l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou) {
 			n++
 		}
 	}
 	return n
+}
+
+// MaxSessions is session.max: how many sessions may work at once (20 to 100).
+func MaxSessions() int {
+	n, err := strconv.Atoi(config.Get("session.max", strconv.Itoa(defaultMaxSessions)))
+	if err != nil || n < 1 {
+		return defaultMaxSessions
+	}
+	return min(n, 100)
+}
+
+const queuedDetail = "queued: waiting for a free session slot (session.max)"
+
+func (sv *Server) mustWaitLocked() bool {
+	return sv.waitStarts > 0 || len(sv.waitq) > 0 || sv.liveCountLocked() >= MaxSessions()
+}
+
+func (sv *Server) enqueueLocked(l *live) {
+	if l.slot == nil {
+		l.slot = make(chan struct{})
+		sv.waitq = append(sv.waitq, l)
+	}
+	sv.setStatusLocked(l.s.ID, StatusWorking, queuedDetail)
+}
+
+func (sv *Server) dequeueLocked(l *live) {
+	if l.slot == nil {
+		return
+	}
+	l.slot = nil
+	sv.waitq = slices.DeleteFunc(sv.waitq, func(x *live) bool { return x == l })
+}
+
+func (sv *Server) promoteLocked() {
+	for len(sv.waitq) > 0 && sv.liveCountLocked() < MaxSessions() {
+		l := sv.waitq[0]
+		sv.waitq = sv.waitq[1:]
+		if l.slot != nil {
+			close(l.slot)
+			l.slot = nil
+		}
+	}
+}
+
+func (sv *Server) awaitSlot(ctx context.Context, l *live) bool {
+	sv.mu.Lock()
+	ch := l.slot
+	sv.mu.Unlock()
+	if ch == nil {
+		return true
+	}
+	select {
+	case <-ch:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
+// SessionSlots is N/max for /v1/state: sessions working, the cap and how many wait.
+func (sv *Server) SessionSlots() api.SessionSlots {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	return api.SessionSlots{Live: sv.liveCountLocked(), Max: MaxSessions(), Queued: len(sv.waitq)}
 }
 
 // SendSession queues msg as the next user message of session id. A session whose runner is gone
@@ -539,12 +634,7 @@ func (sv *Server) SendSession(id, msg, by string) error {
 		sv.mu.Unlock()
 		return errNoSession
 	}
-	if l.s.Status != StatusWorking && l.s.Status != StatusNeedsYou {
-		if n := sv.liveCountLocked(); n >= MaxSessions {
-			sv.mu.Unlock()
-			return fmt.Errorf("%w: %d sessions are already working; stop one first", errBusy, n)
-		}
-	}
+	wait := l.s.Status != StatusWorking && l.s.Status != StatusNeedsYou && sv.mustWaitLocked()
 	if l.runner == nil || l.stopped {
 		rf := sv.Runners
 		if rf == nil {
@@ -575,6 +665,9 @@ func (sv *Server) SendSession(id, msg, by string) error {
 		}
 	}
 	err := sv.queueLocked(l, msg, by)
+	if err == nil && wait {
+		sv.enqueueLocked(l)
+	}
 	sv.mu.Unlock()
 	return err
 }
@@ -610,6 +703,17 @@ func ValidEffort(agent, effort string) error {
 	return nil
 }
 
+// modelSwitchNote is the transcript line a session's model change leaves, so no switch is silent.
+func modelSwitchNote(from, to string) string {
+	name := func(m string) string {
+		if m == "" {
+			return "the agent default"
+		}
+		return m
+	}
+	return "model: " + name(from) + " → " + name(to) + " for the next turns"
+}
+
 // SetSessionModel sets the model and effort a session's next turns run with. A CLI agent's
 // runner is ended so the next message starts one with them; a session mid-turn is refused.
 func (sv *Server) SetSessionModel(id, model, effort string) (Session, error) {
@@ -633,6 +737,9 @@ func (sv *Server) SetSessionModel(id, model, effort string) (Session, error) {
 	}
 	if _, err := sv.appendLocked(KindSessionModel, id, map[string]string{"model": model, "effort": effort}); err != nil {
 		return Session{}, err
+	}
+	if model != l.s.Model {
+		_, _ = sv.appendLocked(KindSessionNotice, id, map[string]string{"text": modelSwitchNote(l.s.Model, model)})
 	}
 	l.s.Model, l.s.Effort = model, effort
 	l.context = nil
@@ -674,6 +781,7 @@ func (sv *Server) StopSession(id string) error {
 		return errNoSession
 	}
 	running := l.runner != nil && !l.stopped
+	sv.dequeueLocked(l)
 	var done chan struct{}
 	if running {
 		l.stopped = true
@@ -757,6 +865,9 @@ func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runn
 		case <-ctx.Done():
 			return
 		case msg := <-inbox:
+			if !sv.awaitSlot(ctx, l) {
+				return
+			}
 			sv.runTurn(ctx, l, r, msg)
 		case <-wake:
 		}
@@ -778,6 +889,7 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 	sv.setStatus(id, StatusWorking, "")
 	e := &emitter{sv: sv, id: id}
 	reply, err := r.Turn(tools.WithJobs(ctx, agentJobs{sv: sv, session: id}), msg, hist, e)
+	e.flush()
 	sv.mu.Lock()
 	l.partial = ""
 	sv.mu.Unlock()
@@ -818,9 +930,14 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 	}
 }
 
+var textBatch = 40 * time.Millisecond
+
 type emitter struct {
 	sv            *Server
 	id            string
+	tmu           sync.Mutex
+	pending       strings.Builder
+	timer         *time.Timer
 	contextTokens int64
 	turnUsage     usage.Usage
 }
@@ -830,12 +947,31 @@ func (e *emitter) Text(t string) {
 		return
 	}
 	t = proof.Redact(t)
-	_, _ = e.sv.Append(KindSessionText, e.id, map[string]string{"text": t})
+	e.tmu.Lock()
+	e.pending.WriteString(t)
+	if e.timer == nil {
+		e.timer = time.AfterFunc(textBatch, e.flush)
+	}
+	e.tmu.Unlock()
 	e.sv.mu.Lock()
 	if l := e.sv.sessions[e.id]; l != nil {
 		l.partial = tailBytes(l.partial+t, btwPartial)
 	}
 	e.sv.mu.Unlock()
+}
+
+func (e *emitter) flush() {
+	e.tmu.Lock()
+	defer e.tmu.Unlock()
+	if e.timer != nil {
+		e.timer.Stop()
+		e.timer = nil
+	}
+	if e.pending.Len() == 0 {
+		return
+	}
+	_, _ = e.sv.Append(KindSessionText, e.id, map[string]string{"text": e.pending.String()})
+	e.pending.Reset()
 }
 
 // tailBytes is the last n bytes of s, cut at a rune boundary.
@@ -852,12 +988,14 @@ func tailBytes(s string, n int) string {
 
 // Limits records the plan's usage windows claude reported during the turn.
 func (e *emitter) Limits(p PlanLimits) {
+	e.flush()
 	_, _ = e.sv.Append(KindSessionLimits, e.id, p)
 	e.sv.keepLimits(p, time.Now())
 }
 
 // Notice is a CLI's note about the run (not the reply), shown muted in the conversation.
 func (e *emitter) Notice(t string) {
+	e.flush()
 	_, _ = e.sv.Append(KindSessionNotice, e.id, map[string]string{"text": proof.Redact(t)})
 }
 
@@ -866,6 +1004,7 @@ func (e *emitter) Diagnostic(line string) {
 }
 
 func (e *emitter) Tool(t ToolEvent) {
+	e.flush()
 	t.Args = json.RawMessage(proof.Redact(string(t.Args)))
 	t.Output = proof.Redact(t.Output)
 	if len(t.Args) > MaxToolField || !json.Valid(t.Args) {
@@ -882,6 +1021,7 @@ func (e *emitter) Tool(t ToolEvent) {
 }
 
 func (e *emitter) Usage(u usage.Usage) {
+	e.flush()
 	sv := e.sv
 	sv.mu.Lock()
 	e.turnUsage = e.turnUsage.Add(u)
@@ -913,6 +1053,7 @@ func (e *emitter) Usage(u usage.Usage) {
 // Ask records a decision perm:<session>/<n> and waits for its answer; the session shows
 // needs_you meanwhile. Any connector or client that answers decisions can answer it.
 func (e *emitter) Ask(ctx context.Context, question string, options []string) (string, error) {
+	e.flush()
 	sv := e.sv
 	sv.mu.Lock()
 	l := sv.sessions[e.id]

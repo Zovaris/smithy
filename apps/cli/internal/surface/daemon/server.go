@@ -39,6 +39,7 @@ const (
 
 // Server serves the API over one store.
 type Server struct {
+	taskHooks hookTokens
 	// Connectors builds the chat connectors from the current config (nil: connect.FromConfig).
 	Connectors func() ([]connect.Connector, error)
 	pastes     pastes
@@ -131,6 +132,8 @@ type Server struct {
 	installing atomic.Bool
 	bench      benchRun
 	lastSeq    int64
+	scanned    int64
+	own        map[int64]bool
 	wake       chan struct{}
 	sessions   map[string]*live
 	sorted     []*Session // sortedLocked's order, kept across calls
@@ -138,6 +141,8 @@ type Server struct {
 	lastAgent  string
 	lastModel  string
 	starting   int
+	waitStarts int
+	waitq      []*live
 	clients    atomic.Int64 // open event streams
 	live       liveHub
 	auth       authState
@@ -154,6 +159,8 @@ type Server struct {
 	LimitProbes map[string]LimitProbe
 	// Busy, when set, reports running work besides sessions and planning (the loop, jobs, runs).
 	Busy func() bool
+	// HookBase is this daemon's loopback URL, which PTY turns post their status hooks to; empty: no hooks.
+	HookBase string
 	// Now, when set, replaces the clock for webhook timestamps (tests).
 	Now func() time.Time
 }
@@ -168,7 +175,7 @@ func New(st *store.Store, token string, allow []string, log func(string)) (*Serv
 	sv.touch()
 	if err := st.Each(0, func(e store.Event) error {
 		sv.apply(e)
-		sv.lastSeq = e.Seq
+		sv.lastSeq, sv.scanned = e.Seq, e.Seq
 		return nil
 	}); err != nil {
 		return nil, err
@@ -211,6 +218,47 @@ func (sv *Server) apply(e store.Event) {
 	}
 }
 
+// PickUp applies the session events other processes appended to the store since the last look
+// (a spawned task's runner announces its session there), so they show live, and wakes every stream.
+func (sv *Server) PickUp() error {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	changed := false
+	err := sv.st.Each(sv.scanned, func(e store.Event) error {
+		sv.scanned = e.Seq
+		if sv.own[e.Seq] {
+			delete(sv.own, e.Seq)
+			return nil
+		}
+		if e.Kind == KindSessionStarted || e.Kind == KindSessionStatus {
+			sv.apply(e)
+		}
+		sv.lastSeq, changed = max(sv.lastSeq, e.Seq), true
+		return nil
+	})
+	if changed {
+		close(sv.wake)
+		sv.wake = make(chan struct{})
+	}
+	return err
+}
+
+// PickUpEvery runs PickUp every d until ctx ends.
+func (sv *Server) PickUpEvery(ctx context.Context, d time.Duration) {
+	t := time.NewTicker(d)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := sv.PickUp(); err != nil && sv.log != nil {
+				sv.log("pick up events: " + err.Error())
+			}
+		}
+	}
+}
+
 // Append writes one event and wakes every stream.
 func (sv *Server) Append(kind, session string, data any) (int64, error) {
 	sv.mu.Lock()
@@ -227,7 +275,11 @@ func (sv *Server) appendLocked(kind, session string, data any) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	sv.lastSeq = seq
+	if sv.own == nil {
+		sv.own = map[int64]bool{}
+	}
+	sv.own[seq] = true
+	sv.lastSeq = max(sv.lastSeq, seq)
 	close(sv.wake)
 	sv.wake = make(chan struct{})
 	return seq, nil
@@ -380,6 +432,8 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/sessions", sv.listSessions)
 	mux.HandleFunc("POST /v1/sessions", sv.startSession)
 	mux.HandleFunc("GET /v1/sessions/{id}", sv.getSession)
+	mux.HandleFunc("POST /v1/sessions/{id}/images", sv.saveSessionImage)
+	mux.HandleFunc("GET /v1/sessions/{id}/image", sv.sessionImage)
 	mux.HandleFunc("POST /v1/sessions/{id}/messages", sv.sendSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/stop", sv.stopSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/fork", sv.forkSession)
@@ -423,6 +477,8 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/connect/test", sv.connectTest)
 	mux.HandleFunc("PUT /v1/settings/{key}", sv.putSetting)
 	mux.HandleFunc("DELETE /v1/settings/{key}", sv.deleteSetting)
+	mux.HandleFunc("GET /v1/roster", sv.getRoster)
+	mux.HandleFunc("PUT /v1/roster", sv.putRoster)
 	mux.HandleFunc("PUT /v1/keys/{service}", sv.putKey)
 	mux.HandleFunc("DELETE /v1/keys/{service}", sv.deleteKey)
 	mux.HandleFunc("POST /v1/providers/{name}/test", sv.testProvider)
@@ -489,6 +545,8 @@ func (sv *Server) public(w http.ResponseWriter, r *http.Request) bool {
 		sv.githubHook(w, r)
 	case r.Method == "POST" && r.URL.Path == "/v1/hooks/linear":
 		sv.linearHook(w, r)
+	case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/v1/hooks/") && !strings.HasPrefix(r.URL.Path, "/v1/hooks/schedules/"):
+		sv.taskHook(w, r, strings.TrimPrefix(r.URL.Path, "/v1/hooks/"))
 	case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/v1/hooks/schedules/"):
 		sv.scheduleHook(w, r, strings.TrimPrefix(r.URL.Path, "/v1/hooks/schedules/"))
 	default:
@@ -663,6 +721,7 @@ func (sv *Server) state(w http.ResponseWriter, r *http.Request) {
 		st.Linger = ShortDur(sv.Life.Linger)
 	}
 	st.Working = sv.working()
+	st.Sessions = sv.SessionSlots()
 	if at := sv.exitAt(st.Working); !at.IsZero() {
 		at = at.UTC()
 		st.ExitAt = &at
@@ -741,13 +800,25 @@ func (sv *Server) ask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		ID       string   `json:"id"`
-		Question string   `json:"question"`
-		Options  []string `json:"options"`
-		Multi    bool     `json:"multi"`
-		Session  string   `json:"session"`
+		ID        string         `json:"id"`
+		Question  string         `json:"question"`
+		Options   []string       `json:"options"`
+		Previews  []string       `json:"previews"`
+		Topic     string         `json:"topic"`
+		Multi     bool           `json:"multi"`
+		Session   string         `json:"session"`
+		Questions []api.Question `json:"questions"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil || req.Question == "" || len(req.Options) > 6 {
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&req)
+	if err == nil && len(req.Questions) > 0 {
+		if !questionsFit(req.Questions) {
+			writeJSON(w, 400, map[string]string{"error": "questions: 1 to 4, each with a question, at most 6 options and one preview per option"})
+			return
+		}
+		q := req.Questions[0]
+		req.Question, req.Options, req.Previews, req.Topic = q.Question, q.Options, q.Previews, q.Topic
+	}
+	if err != nil || req.Question == "" || len(req.Options) > 6 || len(req.Previews) > len(req.Options) || !previewsFit(req.Previews) {
 		writeJSON(w, 400, map[string]string{"error": "body must be {\"id\":…,\"question\":…,\"options\":[…]}"})
 		return
 	}
@@ -762,15 +833,69 @@ func (sv *Server) ask(w http.ResponseWriter, r *http.Request) {
 	for _, o := range req.Options {
 		opts = append(opts, line1(o, 200))
 	}
-	d := Decision{ID: req.ID, Question: line1(req.Question, 500), Options: opts, Multi: req.Multi && len(opts) > 1, Other: !guardID}
+	d := Decision{ID: req.ID, Question: line1(req.Question, 500), Options: opts, Topic: line1(req.Topic, 40), Multi: req.Multi && len(opts) > 1, Other: !guardID}
+	d.Previews = cleanPreviews(req.Previews)
 	if strings.HasPrefix(req.Session, sessionIDPrefix) && cardID(req.Session) {
 		d.Session = req.Session
+	}
+	if len(req.Questions) > 1 {
+		for _, q := range req.Questions {
+			opts := make([]string, 0, len(q.Options))
+			for _, o := range q.Options {
+				opts = append(opts, line1(o, 200))
+			}
+			d.Questions = append(d.Questions, api.Question{Question: line1(q.Question, 500), Topic: line1(q.Topic, 40), Options: opts, Previews: cleanPreviews(q.Previews), Other: q.Other || !guardID})
+		}
 	}
 	if err := sv.askDecision(d); err != nil {
 		writeJSON(w, 500, map[string]string{"error": "store failed"})
 		return
 	}
 	writeJSON(w, 200, map[string]string{"id": req.ID})
+}
+
+// cleanPreviews drops control characters (but newlines and tabs) from option previews, and
+// gives nil when none has text.
+func cleanPreviews(ps []string) []string {
+	any := false
+	out := make([]string, len(ps))
+	for i, p := range ps {
+		out[i] = strings.Map(func(r rune) rune {
+			if r < 0x20 && r != '\n' && r != '\t' || r == 0x7f {
+				return -1
+			}
+			return r
+		}, p)
+		any = any || strings.TrimSpace(out[i]) != ""
+	}
+	if !any {
+		return nil
+	}
+	return out
+}
+
+// questionsFit checks a stepped ask: 1 to api.QuestionsMax questions, each with text, at most 6
+// options and no more previews than options, each within api.PreviewMax.
+func questionsFit(qs []api.Question) bool {
+	if len(qs) > api.QuestionsMax {
+		return false
+	}
+	for _, q := range qs {
+		if strings.TrimSpace(q.Question) == "" || len(q.Options) > 6 || len(q.Previews) > len(q.Options) || !previewsFit(q.Previews) {
+			return false
+		}
+	}
+	return true
+}
+
+// previewsFit reports whether every option preview is within api.PreviewMax bytes.
+func previewsFit(ps []string) bool {
+	for _, p := range ps {
+		if len(p) > api.PreviewMax {
+			return false
+		}
+	}
+	return true
 }
 
 func (sv *Server) decide(w http.ResponseWriter, r *http.Request) {

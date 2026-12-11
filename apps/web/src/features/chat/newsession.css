@@ -41,7 +41,7 @@
 .ns-r .c.k { font-family: var(--sph-font-mono); }
 /* A row's mark alone, as in the sidebar: the word is its title. Working blinks in two steps. */
 .ns-r .st { font-size: 0; gap: 0; }
-.ns-r .st.run::before { content: ""; width: 7px; height: 7px; background: var(--t-ember); animation: mark-blink 1.2s steps(2) infinite; }
+.ns-r .st.run::before { content: ""; width: 7px; height: 7px; background: var(--t-ember); animation: ember-pulse 1.6s ease-in-out infinite; }
 .ns-r .st.need::before { background: var(--t-wait); }
 .ns-r .st.done::before { background: var(--t-ok); }
 .ns-r .st.fail::before { background: var(--t-fail); }

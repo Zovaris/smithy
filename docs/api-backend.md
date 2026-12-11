@@ -25,7 +25,7 @@ smithy config set auto.agent api:openai/<model>
 These are presets: each is a base URL and a protocol (Anthropic Messages, OpenAI Responses,
 Gemini, or OpenAI Chat Completions for the rest), run through the vendor's official SDK. A
 service not on the list is the same thing with your own URL and protocol: see
-[custom providers](model-roles.md#custom-providers).
+[custom providers](roster.md#custom-providers).
 
 - Keys are read from `~/.smithy/auth.json`, encrypted at rest with `~/.smithy/auth.key` next to
   it. Any process running as you can read both unless the optional OS sandbox is on.
@@ -33,6 +33,10 @@ service not on the list is the same thing with your own URL and protocol: see
   `--profile auto` rules. Shell calls also go through the dangerous-command guard, and fetch
   goes through the fetch guard (open, HTTPS only, except `guard.fetch_block` domains; see
   [Security](autonomous.md#security)). `--readonly` runs cannot change files.
+- Long runs stay inside the context window. The loop has a `forget_results` tool that drops old tool
+  results by range (they are restored if the provider rejects the shorter history), compacts the
+  history into a summary near the context window and when the provider reports an overflow, and has a
+  wall-clock cap beside the turn cap (a run that hits it stops with "time limit reached").
 - Costs come from OpenRouter's public price list, cached at `~/.smithy/cache/model-prices.json`
   and refreshed daily (the last good copy is kept when offline). A model not on the list has no
   cost, never a guess.

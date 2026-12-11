@@ -39,12 +39,12 @@ try {
   await box.fill("add a health endpoint with a test");
   await page.getByRole("button", { name: "Send" }).click();
   await page.getByRole("log", { name: "Conversation" }).getByText("go test ./...").first().waitFor({ timeout: 20000 });
-  const decision = page.locator(".decide:not(.done)").first();
+  const decision = page.locator(".askp").first();
   await decision.waitFor({ timeout: 20000 });
   await shot("web-session-1440");
 
   await decision.getByRole("button", { name: /commit/i }).first().click();
-  await page.locator(".decide.done").first().waitFor({ timeout: 20000 });
+  await page.locator(".done-line").first().waitFor({ timeout: 20000 });
   await page.getByText("you answered").first().waitFor({ timeout: 20000 });
   await shot("web-answered-1440");
 

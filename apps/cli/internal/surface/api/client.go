@@ -173,7 +173,24 @@ func (c *Client) AskMulti(ctx context.Context, id, question string, options []st
 
 // AskIn is AskMulti for a question a daemon session asks: the question shows in that session.
 func (c *Client) AskIn(ctx context.Context, session, id, question string, options []string, multi bool) error {
-	b, _ := json.Marshal(map[string]any{"id": id, "question": question, "options": options, "multi": multi, "session": session})
+	return c.AskSpec(ctx, AskSpec{ID: id, Question: question, Options: options, Multi: multi, Session: session})
+}
+
+// AskSpec is POST /v1/asks' body: one question, its options and their optional previews.
+type AskSpec struct {
+	ID        string     `json:"id"`
+	Question  string     `json:"question"`
+	Options   []string   `json:"options,omitempty"`
+	Previews  []string   `json:"previews,omitempty"`
+	Topic     string     `json:"topic,omitempty"`
+	Questions []Question `json:"questions,omitempty"`
+	Multi     bool       `json:"multi,omitempty"`
+	Session   string     `json:"session,omitempty"`
+}
+
+// AskSpec records the question a on the daemon.
+func (c *Client) AskSpec(ctx context.Context, a AskSpec) error {
+	b, _ := json.Marshal(a)
 	r, err := c.NewRequest(ctx, "POST", "/v1/asks", b)
 	if err != nil {
 		return err
@@ -282,18 +299,29 @@ func (c *Client) live(ctx context.Context, last *int64, out chan<- ClientMsg) (c
 	if err := conn.WriteText(req); err != nil {
 		return false, err
 	}
-	select {
-	case out <- ClientMsg{Connected: true}:
-	case <-ctx.Done():
-		return true, nil
-	}
+	subscribed := false
 	for {
 		b, err := conn.Read(time.Time{})
 		if err != nil {
-			return true, err
+			return subscribed, err
 		}
 		var m livech.Msg
-		if json.Unmarshal(b, &m) != nil || len(m.Data) == 0 {
+		if json.Unmarshal(b, &m) != nil {
+			continue
+		}
+		if !subscribed && m.ID != nil && *m.ID == id {
+			if m.Error != nil {
+				return false, fmt.Errorf("subscribe: %s", m.Error.Message)
+			}
+			subscribed = true
+			select {
+			case out <- ClientMsg{Connected: true}:
+			case <-ctx.Done():
+				return true, nil
+			}
+			continue
+		}
+		if len(m.Data) == 0 {
 			continue
 		}
 		if m.Topic == "notices" {
@@ -516,6 +544,18 @@ func (c *Client) StartSession(ctx context.Context, agent, dir, msg string) (Sess
 // SendSession is POST /v1/sessions/{id}/messages.
 func (c *Client) SendSession(ctx context.Context, id, text string) error {
 	return c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/messages", map[string]string{"text": text}, nil)
+}
+
+// SaveImage is POST /v1/sessions/{id}/images, or POST /v1/images before a session exists: the
+// daemon keeps a pasted image and answers the path every client shows and the agent reads.
+func (c *Client) SaveImage(ctx context.Context, session string, data []byte) (string, error) {
+	path := "/v1/images"
+	if session != "" {
+		path = "/v1/sessions/" + url.PathEscape(session) + "/images"
+	}
+	var out struct{ Path string }
+	err := c.call(ctx, "POST", path, map[string][]byte{"data": data}, &out)
+	return out.Path, err
 }
 
 // Shell is POST /v1/sessions/{id}/shell: cmd runs in the session folder and lands in its

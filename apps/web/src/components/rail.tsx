@@ -10,6 +10,7 @@ import { SectionHeader } from "@zovaris/sephiro/section-header";
 import "@zovaris/sephiro/css/section-header.css";
 import { href } from "../lib/router";
 import { strays } from "../lib/strays";
+import { origin, originLabel } from "../lib/origin";
 import { ago, kindOf, type Dec, type Diff, type Sess } from "../lib/store";
 import { label, St, split } from "./ui";
 import "../enter.css";
@@ -130,11 +131,12 @@ export function Decisions({ list: all, cur, sessions }: { list: Dec[]; cur: stri
           <div class="card">
             {other.map((d) => {
               const q = split(d.question);
+              const from = origin(d, sessions, cur);
               return (
-                <a class="row2" href="#/decisions">
+                <a class="row2" href={from ? href({ name: "session", id: from.id }) : "#/decisions"}>
                   <div class="top2"><St s="needs_you" /><span class="sp" /><span class="mono t3">{ago(d.asked)}</span></div>
                   <span>{q.code ? <code>{q.code}</code> : q.title}</span>
-                  <span class="t3 small">{kindOf(d)} · not from this session</span>
+                  <span class="t3 small">{from ? "from " + originLabel(from) : kindOf(d)}</span>
                 </a>
               );
             })}

@@ -77,11 +77,13 @@ type chatTool struct {
 // chatSession is a session seen in the event stream and the state its last event left it in.
 type chatSession struct {
 	id, kind, state          string
+	doneAt                   time.Time // when it finished while shown; zero for one finished before
+	waits                    bool      // something of it waits on you: it stays with the active ones
 	title, agent, model, now string
 	effort                   string
 	goal, goalState          string
 	dir                      string // the folder it started in; "" for batch events
-	parent                   string
+	parent, role             string
 	archived                 bool
 	prs                      []string
 	links                    *api.SessionLinks
@@ -176,6 +178,7 @@ func (m *chatView) track(id, kind string) {
 		if state == "running" && s.state != "running" {
 			s.turn = m.clockNow()
 			delete(m.streamed, id)
+			delete(m.turnOut, id)
 		}
 		if state == "done" && s.state == "running" && !s.turn.IsZero() && m.answered(id) {
 			agent, model := s.agent, s.model
@@ -183,6 +186,7 @@ func (m *chatView) track(id, kind string) {
 				agent, model = m.setupSt.Default.Agent, m.setupSt.Default.Model
 			}
 			foot := turnFooter(agent, model, m.since(s.turn).Round(100*time.Millisecond), m.tokRate(id), " "+m.th.G.Dot+" ")
+			m.endTurnTPS(id)
 			prev := m.convs[id]
 			if id == m.current {
 				prev = m.msgs
@@ -194,6 +198,10 @@ func (m *chatView) track(id, kind string) {
 				}
 			}
 			m.into(id, chatMsg{who: "daemon", kind: "foot", text: foot})
+		}
+		if state != "running" && s.state == "running" {
+			m.chillFinished(id)
+			s.doneAt = m.clockNow()
 		}
 		s.kind, s.state = kind, state
 		return
@@ -213,6 +221,7 @@ func (m *chatView) setPending(ds []api.Decision) {
 		}
 	}
 	m.pending = out
+	m.list.drop()
 }
 
 func (m *chatView) unpend(id string) {
@@ -223,6 +232,7 @@ func (m *chatView) unpend(id string) {
 		}
 	}
 	m.pending = out
+	m.list.drop()
 	if m.overlay == overlayAsk && id == m.card.id {
 		m.overlay = overlayNone
 		m.offerAsk()
@@ -382,6 +392,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 			}
 		}
 		m.setMode(next)
+	case "chill":
+		return m, m.startChill()
 	case "sidebar":
 		m.sideOff = !m.sideOff
 		m.ver++
@@ -598,7 +610,16 @@ func (m chatView) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		_, urls := m.sideRows()
 		if r := msg.Y - head - 1; r >= 0 && r < len(urls) && urls[r] != "" {
 			if id, ok := strings.CutPrefix(urls[r], "session:"); ok {
-				m.open(id)
+				m.visit(id)
+				return m, nil
+			}
+			if k, ok := strings.CutPrefix(urls[r], "group:"); ok {
+				shut := map[string]bool{}
+				for g, v := range m.sideShut {
+					shut[g] = v
+				}
+				shut[k] = !shut[k]
+				m.sideShut = shut
 				return m, nil
 			}
 			if u, ok := strings.CutPrefix(urls[r], "open:"); ok {
@@ -800,10 +821,10 @@ func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 		m.allProj = !m.allProj
 		m.agentSel = min(m.agentSel, max(len(m.listed())-1, 0))
 	case "enter":
-		if l := m.listed(); m.agentSel < len(l) {
-			m.open(l[m.agentSel].id)
-		}
 		m.overlay, m.showArchived = overlayNone, false
+		if l := m.listed(); m.agentSel < len(l) {
+			m.visit(l[m.agentSel].id)
+		}
 	case "|":
 		if l := m.listed(); m.agentSel < len(l) {
 			m.openPair(l[m.agentSel].id)
@@ -915,6 +936,33 @@ func (m chatView) sessionGlyph(state string) (string, color.Color) {
 		return t.G.Wait, t.Warn
 	}
 	return t.G.On, t.Accent
+}
+
+// visit opens session id and, when something of it waits on you, its question card.
+func (m *chatView) visit(id string) {
+	m.open(id)
+	if m.needs(id) == "" {
+		return
+	}
+	i := slices.IndexFunc(m.pending, func(d api.Decision) bool { return d.Session == id })
+	d := m.pending[i]
+	m.pending = append([]api.Decision{d}, slices.Delete(slices.Clone(m.pending), i, i+1)...)
+	m.card = askCard{id: d.ID, picked: map[int]bool{}}
+	m.overlay = overlayAsk
+}
+
+// needs names what a session waits on you for: "asks" for an agent's question, "decision" for a
+// warden, guard or permission one, "" when nothing waits.
+func (m chatView) needs(id string) string {
+	for _, d := range m.pending {
+		if d.Session == id {
+			if isAsk(d) {
+				return "asks"
+			}
+			return "decision"
+		}
+	}
+	return ""
 }
 
 func (m chatView) toolGlyph(status string) (string, color.Color) {
@@ -1047,7 +1095,7 @@ func (m chatView) toolRows(i, w int, open, last bool) []string {
 	case "failed":
 		mark, col = t.Fg(t.Err).Render(t.G.Fail), t.Err
 	case "running":
-		mark, col = t.Fg(t.Warn).Render(t.Spinner(m.frame)), t.Warn
+		mark, col = t.Fg(t.Warn).Render(m.spinner()), t.Warn
 		n := ansi.StringWidth(tl.Arg)
 		arg = t.Shimmer(tl.Arg, math.Mod(float64(m.frame)*0.6, float64(n+12))-6)
 	}

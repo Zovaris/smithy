@@ -9,7 +9,6 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
 	"github.com/charmbracelet/colorprofile"
-	"github.com/charmbracelet/x/ansi"
 )
 
 type welcomeSettings struct{ fakeSettings }
@@ -139,33 +138,18 @@ func rgb(c interface{ RGBA() (r, g, b, a uint32) }) string {
 	return fmt.Sprintf("%d;%d;%d", r>>8, g>>8, b>>8)
 }
 
-func TestWelcomeShowsTheLitFlameInEveryTheme(t *testing.T) {
+func TestWelcomeShowsTheWordmarkInEveryTheme(t *testing.T) {
 	t.Parallel()
 	for _, name := range kit.Themes {
 		m := litWelcome(name)
-		lit := false
-		for _, r := range m.welcomeView(m.width, m.height) {
-			if strings.Trim(ansi.Strip(r), "▀ ") == "" && strings.Contains(r, rgb(m.th.Strong)) {
-				lit = true
-			}
-		}
-		if !lit {
-			t.Fatalf("%s: no lit flame on the welcome's field", name)
+		v := strings.Join(m.welcomeView(m.width, m.height), "\n")
+		if !strings.Contains(v, rgb(markSteel(m.th))) || !strings.Contains(v, rgb(kit.MarkEmber(m.th))) {
+			t.Fatalf("%s: no steel wordmark with its ember on the welcome", name)
 		}
 	}
 }
 
-func TestSplashAndWelcomeShareTheFlame(t *testing.T) {
-	t.Parallel()
-	th := kit.NamedTheme("frost", true, colorprofile.TrueColor, true)
-	a := flameField(th, flameScene{s: kit.BigPlate, rise: 1, fade: 1}, 60, 20)
-	b := flameField(th, flameScene{s: kit.BigPlate, rise: 0, fade: 1}, 60, 20)
-	if strings.Join(a, "\n") == strings.Join(b, "\n") || !strings.Contains(strings.Join(a, ""), rgb(th.Strong)) {
-		t.Fatal("the shared renderer does not draw a lit flame")
-	}
-}
-
-func TestWelcomeFlameHoldsStillUnderReducedMotion(t *testing.T) {
+func TestWelcomeWordmarkHoldsStillUnderReducedMotion(t *testing.T) {
 	t.Parallel()
 	m := litWelcome("steel")
 	m.still = true

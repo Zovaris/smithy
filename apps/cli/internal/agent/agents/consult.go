@@ -12,16 +12,18 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/catalog"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 )
 
 const consultUsage = `One cheap, tool-less call to the user's strongest model to settle a decision without the user.
   smithy consult "<question>" "<options, verbatim and in neutral order>" [--context <file>]
 Prints the answer (≤5 lines). It may start with NEED-INFO: <what> (send the question back with
 that) or ESCALATE: <why> (only the hard floor: the user decides). Callers log what they decided and why.
-Model: $CONSULT_MODEL, else the roles.decisions chain (each entry in turn on a usage limit,
-quota or auth error), else the judge tier (the smartest model you have, optional), else strong,
-else the CLI default.
+Model: $CONSULT_MODEL, else the roster's decide role (each fallback in turn on a usage limit,
+quota or auth error), else the roster's first strong model; without a roster the roles.decisions
+chain, else the strong tier, else the CLI default.
 CLI: $CONSULT_CMD (prompt on stdin) if set; else the CLI of the harness you're in (smithy harness),
 else the first installed one. Claude runs with no tools, MCP, settings or session (~1k tokens);
 the others run read-only through smithy agent. Nothing here assumes a vendor.`
@@ -67,7 +69,7 @@ func ConsultCLI(h string, have func(string) bool) string {
 	return cli
 }
 
-// ConsultModel picks the judge model, else strong, saved for the harness that owns cli: a CLI
+// ConsultModel picks the strong model saved for the harness that owns cli: a CLI
 // other than the current harness's never gets the current harness's model names.
 func ConsultModel(h, cli, env string, modelFor func(h, t string) (string, error)) string {
 	if env != "" {
@@ -83,10 +85,8 @@ func ConsultModel(h, cli, env string, modelFor func(h, t string) (string, error)
 			owner = h
 		}
 	}
-	for _, t := range []string{"judge", "strong"} {
-		if m, err := modelFor(owner, t); err == nil && m != "" {
-			return m
-		}
+	if m, err := modelFor(owner, "strong"); err == nil {
+		return m
 	}
 	return ""
 }
@@ -135,6 +135,20 @@ func ConsultMain(args []string) int {
 		return shell(c, pf, "")
 	}
 	if os.Getenv("CONSULT_MODEL") == "" {
+		o := Options{Cwd: tmp, Effort: DefaultEffort(), ReadOnly: true, PromptFile: pf}
+		if r, _, err := roster.Current(); err == nil && r.Present {
+			e, why, err := roster.ResolveDecide(r, harnessInstalled)
+			if err == nil && slices.Contains(e.Roles, roster.Decide) {
+				return RunRoster(o, roster.Decide, "top", "decisions")
+			}
+			if err == nil {
+				fmt.Fprintln(os.Stderr, "smithy consult: roster:", strings.Join(why, "; "))
+				_ = events.Append(events.Event{Kind: "roster_resolve", Model: e.ID, Detail: strings.Join(why, "; ")})
+				return runEntry(o, roles.Entry{Agent: e.Harness, Model: e.CLIModel()}, nil)
+			}
+			fmt.Fprintln(os.Stderr, "smithy consult: roster:", strings.Join(why, "; "), "; using the session model")
+			_ = events.Append(events.Event{Kind: "roster_resolve", Model: "session", Detail: strings.Join(why, "; ")})
+		}
 		if v, ok := configSource(roles.Key("decisions")); ok && strings.TrimSpace(v) != "" {
 			return RunRole(Options{Cwd: tmp, Effort: DefaultEffort(), ReadOnly: true, PromptFile: pf, Role: "decisions"})
 		}

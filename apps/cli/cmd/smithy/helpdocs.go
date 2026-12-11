@@ -45,6 +45,7 @@ var harnessSummary = map[string]string{
 
 var helpDocs = map[string]helpDoc{
 	"setup":   {groupStart, []string{"smithy setup status", "smithy setup block add"}, []string{"doctor", "config"}},
+	"onboard": {groupStart, []string{"smithy onboard", "smithy onboard --detect"}, []string{"roster", "setup"}},
 	"doctor":  {groupStart, []string{"smithy doctor", "smithy doctor --quiet", "smithy doctor --fix"}, []string{"setup", "version"}},
 	"version": {groupStart, []string{"smithy version", "smithy version --verbose"}, []string{"doctor"}},
 	"status":  {groupStart, []string{"smithy status"}, []string{"tasks", "cards"}},
@@ -109,12 +110,23 @@ var helpDocs = map[string]helpDoc{
 	"pr":          {groupSkills, []string{"smithy pr template", `smithy pr create --base main --title "Add login" --body-file body.md`}, []string{"commit", "pr-state"}},
 	"pr-state":    {groupSkills, []string{"smithy pr-state 42"}, []string{"pr", "wait"}},
 	"proxy":       {groupSkills, []string{"smithy proxy serve --allow api.github.com", "smithy proxy approve 3"}, []string{"auth", "agent"}},
+	"roster":      {groupSkills, []string{"smithy roster", "smithy roster model add opencode:deepseek/deepseek-chat --tier cheap --roles build", "smithy roster resolve review --min mid"}, []string{"route", "config"}},
 	"route":       {groupSkills, []string{"smithy route --file task.md", `smithy route --text "fix typo in README" --json`}, []string{"agent", "config"}},
 	"stack":       {groupSkills, []string{"smithy stack", "smithy stack ../other-repo"}, []string{"changed"}},
 	"task-dir":    {groupSkills, []string{"smithy task-dir add-login"}, []string{"tasks"}},
 	"verify":      {groupSkills, []string{"smithy verify . feat/42-login 42"}, []string{"receipt", "pr-state"}},
 	"wait-turn":   {groupSkills, []string{"smithy wait-turn my-batch t2"}, []string{"cards", "wait"}},
 	"worktree":    {groupSkills, []string{"smithy worktree add . feat/42-login main"}, []string{"names", "cleanup"}},
+
+	"guide":      {groupSkills, []string{"smithy guide delegate", "smithy guide settings"}, []string{"spawn", "config"}},
+	"spawn":      {groupSkills, []string{"smithy spawn --role build brief.md", "smithy spawn --model opencode:deepseek/deepseek-chat brief.md"}, []string{"await", "roster"}},
+	"await":      {groupSkills, []string{"smithy await t-0a1b2c3d4e", "smithy await t-0a1b2c3d4e --timeout 60"}, []string{"spawn", "answer"}},
+	"get":        {groupSkills, []string{"smithy get t-0a1b2c3d4e"}, []string{"await"}},
+	"cancel":     {groupSkills, []string{"smithy cancel t-0a1b2c3d4e"}, []string{"spawn"}},
+	"answer":     {groupSkills, []string{`smithy answer t-0a1b2c3d4e "use sqlite"`}, []string{"await", "ask-parent"}},
+	"ask-parent": {groupSkills, []string{`smithy ask-parent "sqlite or postgres?"`}, []string{"answer"}},
+	"time":       {groupSkills, []string{"smithy time"}, nil},
+	"spawn-run":  {groupHidden, []string{"smithy spawn-run t-0a1b2c3d4e"}, []string{"spawn"}},
 
 	"engine-probe": {groupHidden, []string{"smithy engine-probe"}, nil},
 }

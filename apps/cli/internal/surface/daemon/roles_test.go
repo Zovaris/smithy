@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 )
 
 // limitAgent stands in for smithy agent: codex hits its usage limit, any other CLI answers.
@@ -185,5 +186,151 @@ func TestBtwFallsBackAlongItsChain(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(kinds(t, sv, id), " "), KindSessionNotice) {
 		t.Error("the btw fallback is not noted in the session")
+	}
+}
+
+func TestPickingTheDefaultMovesRolesMainPrimary(t *testing.T) {
+	sv, url, _ := sessionTest(t, nil)
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	os.WriteFile(cfg, []byte(`{"roles":{"main":"opencode:opencode/deepseek,codex:gpt-x"},"session":{"agent":"opencode"}}`), 0o600)
+	t.Setenv("SMITHY_CONFIG", cfg)
+	if err := sv.SetDefault("opencode", "opencode/muse"); err != nil {
+		t.Fatal(err)
+	}
+	if a, m := sv.Defaults(); a != "opencode" || m != "opencode/muse" {
+		t.Fatalf("defaults after the pick = %s %s", a, m)
+	}
+	var made []string
+	sv.Runners = func(agent, model, dir, sdir string) (Runner, error) {
+		made = append(made, agent+":"+model)
+		return &roleFake{}, nil
+	}
+	if code, m := post(t, url+"/v1/sessions", `{"dir":"`+t.TempDir()+`","message":"hi"}`); code != 201 {
+		t.Fatalf("start: %d %v", code, m)
+	}
+	if len(made) != 1 || made[0] != "opencode:opencode/muse" {
+		t.Fatalf("the picked model starts the next session, made %v", made)
+	}
+	if c := mainChain(); len(c) != 2 || c[1].String() != "codex:gpt-x" {
+		t.Fatalf("the fallbacks stay: %v", c)
+	}
+}
+
+// staleMain is the maintainer's config from before #564: roles.main names DeepSeek while the
+// later pick, session.agent/session.model, names Muse.
+const staleMain = `{"roles":{"main":"opencode:opencode/deepseek-v4.1-flash-free,codex:gpt-x"},"session":{"agent":"opencode","model":"opencode/muse-ember-1.1-free"}}`
+
+func TestDaemonStartMovesAStaleRolesMainToTheSessionPick(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	os.WriteFile(cfg, []byte(staleMain), 0o600)
+	t.Setenv("SMITHY_CONFIG", cfg)
+	var logs []string
+	sv, url, _ := sessionTest(t, nil)
+	sv.log = func(s string) { logs = append(logs, s) }
+	sv.ReconcileDefault()
+	if a, m := sv.Defaults(); a != "opencode" || m != "opencode/muse-ember-1.1-free" {
+		t.Fatalf("defaults = %s %s, want the session pick", a, m)
+	}
+	if c := mainChain(); len(c) != 2 || c[0].String() != "opencode:opencode/muse-ember-1.1-free" || c[1].String() != "codex:gpt-x" {
+		t.Fatalf("roles.main = %v", c)
+	}
+	if !strings.Contains(strings.Join(logs, "\n"), "roles.main") {
+		t.Errorf("the move is not logged: %v", logs)
+	}
+	var made []string
+	sv.Runners = func(agent, model, dir, sdir string) (Runner, error) {
+		made = append(made, agent+":"+model)
+		return &roleFake{}, nil
+	}
+	if code, m := post(t, url+"/v1/sessions", `{"dir":"`+t.TempDir()+`","message":"hi"}`); code != 201 {
+		t.Fatalf("start: %d %v", code, m)
+	}
+	if len(made) != 1 || made[0] != "opencode:opencode/muse-ember-1.1-free" {
+		t.Fatalf("made %v", made)
+	}
+	logs = nil
+	sv.ReconcileDefault()
+	if len(logs) != 0 {
+		t.Errorf("a second start moves nothing: %v", logs)
+	}
+}
+
+func TestSettingEitherSideKeepsTheNewSessionDefaultOne(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	os.WriteFile(cfg, []byte(staleMain), 0o600)
+	t.Setenv("SMITHY_CONFIG", cfg)
+	sv, _, _ := sessionTest(t, nil)
+	sv.ReconcileDefault()
+	put := func(key, v string) {
+		t.Helper()
+		if _, _, _, err := config.Apply(false, key, v); err != nil {
+			t.Fatalf("set %s: %v", key, err)
+		}
+	}
+	put("session.model", "opencode/other")
+	if a, m := sv.Defaults(); a != "opencode" || m != "opencode/other" {
+		t.Fatalf("after session.model: %s %s", a, m)
+	}
+	put("roles.main", "codex:gpt-y,opencode:opencode/other")
+	if a, m := sv.Defaults(); a != "codex" || m != "gpt-y" {
+		t.Fatalf("after roles.main: %s %s", a, m)
+	}
+	if a, m := config.Get("session.agent", ""), config.Get("session.model", ""); a != "codex" || m != "gpt-y" {
+		t.Fatalf("session.* not moved with roles.main: %s %s", a, m)
+	}
+	sv.ReconcileDefault()
+	if a, m := sv.Defaults(); a != "codex" || m != "gpt-y" {
+		t.Fatalf("a restart undoes the roles.main pick: %s %s", a, m)
+	}
+}
+
+func TestSwitchingTheAgentUsesItsRememberedModel(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	os.WriteFile(cfg, []byte(staleMain), 0o600)
+	t.Setenv("SMITHY_CONFIG", cfg)
+	sv, _, _ := sessionTest(t, nil)
+	sv.ReconcileDefault()
+	if err := sv.SetDefault("codex", "gpt-5.5"); err != nil {
+		t.Fatal(err)
+	}
+	if err := sv.SetDefault("opencode", ""); err != nil {
+		t.Fatal(err)
+	}
+	if a, m := sv.Defaults(); a != "opencode" || m != "opencode/muse-ember-1.1-free" {
+		t.Fatalf("back on opencode: %s %s, want its remembered model", a, m)
+	}
+	if err := sv.SetDefault("claude", ""); err != nil {
+		t.Fatal(err)
+	}
+	if a, m := sv.Defaults(); a != "claude" || m != "" {
+		t.Fatalf("claude never picked a model: %s %s, want its own default", a, m)
+	}
+	if _, _, _, err := config.Apply(false, "session.agent", "codex"); err != nil {
+		t.Fatal(err)
+	}
+	if a, m := sv.Defaults(); a != "codex" || m != "gpt-5.5" {
+		t.Fatalf("settings agent switch: %s %s", a, m)
+	}
+}
+
+func TestThePickOutlivesARestart(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	os.WriteFile(cfg, []byte(`{}`), 0o600)
+	t.Setenv("SMITHY_CONFIG", cfg)
+	sv, url, _ := sessionTest(t, func(context.Context, string, []Exchange, Emit) (string, error) { return "ok", nil })
+	if code, m := post(t, url+"/v1/sessions", `{"agent":"claude","dir":"`+t.TempDir()+`","message":"hi"}`); code != 201 {
+		t.Fatalf("start: %d %v", code, m)
+	}
+	if err := sv.SetDefault("opencode", "opencode/muse"); err != nil {
+		t.Fatal(err)
+	}
+	if v := config.Get("roles.main", ""); v != "opencode:opencode/muse" {
+		t.Fatalf("roles.main = %q, want the pick as the new main", v)
+	}
+	sv2, _, _ := sessionTest(t, nil)
+	t.Setenv("SMITHY_CONFIG", cfg)
+	sv2.ReconcileDefault()
+	if a, m := sv2.Defaults(); a != "opencode" || m != "opencode/muse" {
+		t.Fatalf("after a restart: %s %s", a, m)
 	}
 }

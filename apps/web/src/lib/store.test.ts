@@ -81,6 +81,10 @@ describe("fold", () => {
     expect(fallbacks(w.convo["s-1"], t)).toEqual([note]);
     expect(fallbacks(w.convo["s-1"], t + 1000)).toEqual([]);
   });
+  it("ends a cancelled spawned task as cancelled, not working", () => {
+    const s = run(started("s-1", "one"), ev("session_status", { status: "working" }, "s-1"), ev("session_status", { status: "cancelled", detail: "cancelled" }, "s-1"));
+    expect(sessions(s).map((x) => x.status)).toEqual(["cancelled"]);
+  });
   it("starts a session and moves the latest updated to the top", () => {
     const s = run(started("s-1", "one"), started("s-2", "two"), ev("session_status", { status: "working" }, "s-1"));
     expect(sessions(s).map((x) => [x.id, x.status])).toEqual([["s-1", "working"], ["s-2", "done"]]);

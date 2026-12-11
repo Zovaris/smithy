@@ -9,7 +9,7 @@ export function appCSP(targets = ""): string {
   const list = targets.split(",").map((t) => t.trim().replace(/\/+$/, "")).filter(Boolean);
   for (const t of list) if (!/^https:\/\/[^/*?#]+$/.test(t)) throw new Error(`SMITHY_APP_TARGETS: ${t} is not an https origin`);
   const connect = list.length ? list.flatMap((t) => [t, t.replace(/^https:/, "wss:")]).join(" ") : "https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*";
-  return `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ${connect}; object-src 'none'; base-uri 'none'; form-action 'self'`;
+  return `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ${connect}; object-src 'none'; base-uri 'none'; form-action 'self'`;
 }
 
 // --mode app is the bundled build for the desktop shell and the detached PWA: relative asset URLs

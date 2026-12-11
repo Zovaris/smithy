@@ -113,8 +113,8 @@ func TestSetupDefaultIsSavedAndUsed(t *testing.T) {
 	if code != 201 || m["model"] != "opus" {
 		t.Fatalf("explicit model: %d %v", code, m)
 	}
-	if a, md := sv.Defaults(); a != "claude" || md != "opus" {
-		t.Fatalf("last used becomes the default: %s %s", a, md)
+	if a, md := sv.Defaults(); a != "codex" || md != "gpt-5" {
+		t.Fatalf("a session naming its own agent leaves the picked default: %s %s", a, md)
 	}
 	for _, bad := range []string{`{"agent":"rm -rf"}`, `{"agent":"claude","model":"--dangerously"}`, `{`} {
 		if code, _ := put(t, url+"/v1/setup/default", bad); code != 400 {

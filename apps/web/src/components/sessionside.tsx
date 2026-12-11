@@ -8,34 +8,52 @@ import { href } from "../lib/router";
 import { usd } from "../lib/stats";
 import { agentName, type Sess, type Store } from "../lib/store";
 import { hit, kilo, pct, type Report } from "../lib/context";
+import { agentRows, resultLine } from "../lib/agenttree";
 import { St } from "./ui";
 import "./sessionside.css";
+
+function descendants(store: Store, id: string): Sess[] {
+  const all = Object.values(store.sessions), keep = new Set([id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const x of all) if (x.parent && keep.has(x.parent) && !keep.has(x.id)) {
+        keep.add(x.id);
+        grew = true;
+      }
+  }
+  return all.filter((x) => x.id !== id && keep.has(x.id));
+}
 
 // Family is the open session's parent (↑) or the session it was forked from (⑂), its sub-sessions
 // (└) and its forks (⑂); hidden when it has none.
 function Family({ store, s }: { store: Store; s: Sess }) {
   const up = s.parent ? store.sessions[s.parent] : undefined;
   const from = s.fork_of ? store.sessions[s.fork_of] : undefined;
-  const kids = Object.values(store.sessions).filter((x) => x.parent === s.id);
+  const below = descendants(store, s.id), kids = below.filter((x) => x.parent === s.id);
+  const tree = agentRows(below.map((x) => (x.parent === s.id ? { ...x, parent: undefined } : x)), new Set()).flatMap((r) => (r.kind === "agent" ? [r] : []));
   const from2 = s.cut_from ? store.sessions[s.cut_from] : undefined;
   const to = s.cut_to ? store.sessions[s.cut_to] : undefined;
   const forks = Object.values(store.sessions).filter((x) => x.fork_of === s.id);
   if (!up && !from && !from2 && !to && !kids.length && !forks.length) return null;
-  const row = (x: Sess, mark: string, what = "") => (
-    <a class="row2" href={href({ name: "session", id: x.id })}>
-      <div class="top2"><span class="t3 mono" aria-hidden="true">{mark}</span><span class="tt1">{x.title}</span><span class="sp" /><St s={x.status} /></div>
-      <span class="t3 sm">{what}{agentName(x.agent)}</span>
-    </a>
-  );
+  const row = (x: Sess, mark: string, what = "", depth = 0) => {
+    const res = x.parent && x.status !== "working" && x.status !== "needs_you" ? resultLine(store, x.id) : "";
+    return (
+      <a class="row2" style={depth ? { paddingLeft: 12 + depth * 14 + "px" } : undefined} href={href({ name: "session", id: x.id })}>
+        <div class="top2"><span class="t3 mono" aria-hidden="true">{mark}</span><span class="tt1">{x.title}</span><span class="sp" /><St s={x.status} /></div>
+        <span class="t3 sm">{what}{x.role ? x.role + " · " : ""}{agentName(x.agent)}{x.model ? " · " + x.model : ""}</span>
+        {res && <span class="t3 sm agent-res" title={res}>{res}</span>}
+      </a>
+    );
+  };
   return (
     <section aria-label="Sessions">
-      <SectionHeader title="Sessions" meta={[kids.length && `${kids.length} sub`, forks.length && `${forks.length} fork${forks.length > 1 ? "s" : ""}`].filter(Boolean).join(" · ") || undefined} />
+      <SectionHeader title="Sessions" meta={[below.length && `${kids.length === below.length ? kids.length : below.length} sub`, forks.length && `${forks.length} fork${forks.length > 1 ? "s" : ""}`].filter(Boolean).join(" · ") || undefined} />
       <div class="card">
         {up && row(up, "↑", "parent · ")}
         {from && row(from, "⑂", "forked from · ")}
         {from2 && row(from2, "↑", "continued from · ")}
         <div class="row2 here" aria-current="page"><div class="top2"><span class="t3 mono" aria-hidden="true">{up || from || from2 ? "└" : "▪"}</span><span class="tt1">{s.title}</span></div></div>
-        {kids.map((k) => row(k, "└"))}
+        {tree.map((r) => row(store.sessions[r.s.id], "└", "", r.depth))}
         {forks.map((k) => row(k, "⑂", "fork · "))}
         {to && row(to, "↓", "continued in · ")}
       </div>

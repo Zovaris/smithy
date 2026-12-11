@@ -51,6 +51,14 @@ alt+1 and alt+2 already focus the split panes. `smithy stats` keeps 1–9 and 0 
 - **Agent**: a CLI (Claude Code, Codex, …) or an API model smithy can start a session with.
   "Agents" in the TUI's tab panel and the web's side panel is the list of running ones; usage
   usage charts live on Usage.
+- **Roster**: your models, each with one tier (cheap, mid, strong, top) and the roles it may do,
+  plus the roles' `spawn` lists and the limits (spawn depth 1-5, default 3; running agents). One
+  list for every harness: Settings → Roster on the web, `smithy roster` and `smithy onboard` in a
+  terminal ([roster.md](roster.md)).
+- **Role**: what a model may do (orchestrate, plan, build, test, review, explore, docs, decide,
+  watch, or your own). Not a model selector: the old `roles.main` chains are deprecated.
+- **Task tree**: the children an agent starts with `spawn`, and theirs, kept across restarts; the
+  agents panel and the web draw it under the parent at any depth.
 - **Tend**: smithy watching your PRs. Off leaves them alone, Watch tells you when one goes red or
   conflicts, Fix also starts a session to make it green.
 - **Automation**: a workflow or a prompt that runs on its own, on time or on an event (cron).

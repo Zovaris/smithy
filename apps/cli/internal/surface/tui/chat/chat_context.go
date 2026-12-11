@@ -136,15 +136,15 @@ func (m chatView) cacheIndicator() string {
 		return label
 	}
 	minutes := int((left + time.Minute - 1) / time.Minute)
-	mark := "~"
+	mark := ""
 	if u.CacheExpiryMinimum {
-		mark = "≥"
+		mark = "≥ "
 		minutes = int(left / time.Minute)
 	}
 	if minutes == 0 {
-		return label + " · <1m"
+		return label + " · <1m left"
 	}
-	return fmt.Sprintf("%s · %s%dm", label, mark, minutes)
+	return fmt.Sprintf("%s · %s%dm left", label, mark, minutes)
 }
 
 // telemetry is the composer chip row's right side: context share and cache, dim labels.

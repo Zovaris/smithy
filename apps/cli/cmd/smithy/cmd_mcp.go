@@ -20,6 +20,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mcp"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/board"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/tasktree"
 )
 
 const mcpUsage = `usage: smithy mcp [--readonly]
@@ -28,6 +29,9 @@ An MCP server on stdin/stdout that smithy agent gives every driven CLI:
   board_*      list, show, claim and set tasks of the built-in tracker
   memory_*     search, add, update and forget smithy memory (user and project scope)
   secret_call  call an API with secret:<name> through the egress proxy; the key never returns
+  config_get, config_set
+               read settings; change one with smithy config set's checks (no secrets, no
+               owner-only keys; off for autonomous and launched workers)
   ask          ask the user a decision through smithy daemon (on the run's card in warden) and wait
   send, inbox, start_session
                in a daemon session (SMITHY_SESSION_KEY): message its parent, children or siblings,
@@ -35,7 +39,7 @@ An MCP server on stdin/stdout that smithy agent gives every driven CLI:
   task_run, task_output
                in a daemon session: run a test, build or long command in the background; its
                digested result arrives later as a message in the session
---readonly keeps search, board_list, board_show and memory_search. Inputs are validated and output is capped.`
+--readonly keeps search, board_list, board_show, memory_search and config_get. Inputs are validated and output is capped.`
 
 func registerMcp() {
 	if exe, err := os.Executable(); err == nil {
@@ -82,6 +86,11 @@ func registerMcp() {
 		} else {
 			fmt.Fprintln(os.Stderr, "smithy mcp: board and memory off:", err)
 		}
+		cfg := mcp.ConfigTools(card != "" || os.Getenv(agents.WorkerEnv) != "" || os.Getenv("SMITHY_MCP_WORKER") != "")
+		if ro {
+			cfg = cfg[:1]
+		}
+		tools = append(tools, cfg...)
 		if !ro {
 			p := &proxy.Proxy{Secrets: auth.Secret, Approve: proxy.EventsApprover(5*time.Minute, time.Second),
 				Log: func(e proxy.Entry) {
@@ -89,13 +98,23 @@ func registerMcp() {
 						_ = events.AppendProxy(events.Event{Kind: "proxy_denied", Detail: fmt.Sprintf("%s %s %s %s %d", e.Kind, e.Name, e.Method, e.Host, e.Status)})
 					}
 				}}
-			tools = append(tools, mcp.SecretTool(p), mcp.AskTool(card, 2*time.Second, func() (mcp.Asker, error) {
-				a, err := daemon.LocalAsker()
-				if err != nil {
-					return nil, err
-				}
-				return a, nil
-			}))
+			tools = append(tools, mcp.SecretTool(p))
+			inTask := os.Getenv(tasktree.TaskEnv) != ""
+			if !inTask {
+				tools = append(tools, mcp.AskTool(card, 2*time.Second, func() (mcp.Asker, error) {
+					a, err := daemon.LocalAsker()
+					if err != nil {
+						return nil, err
+					}
+					return a, nil
+				}))
+			}
+			cmds, done := taskCommands(caller())
+			defer done()
+			tools = append(tools, childTools(mcp.Tools(cmds), inTask)...)
+		} else {
+			tools = append(tools, mcp.Tool{Name: "time", Description: "The current local time and time zone.", Schema: mcp.Object(map[string]any{}),
+				Call: func(context.Context, mcp.Args) (string, error) { return mcp.Now(time.Now()), nil }})
 		}
 		if key := os.Getenv("SMITHY_SESSION_KEY"); key != "" && !ro {
 			tools = append(tools, mcp.BusTools(os.Getenv("SMITHY_SESSION"), func() (mcp.Bus, error) {
@@ -114,6 +133,9 @@ func registerMcp() {
 			})...)
 		}
 		s := &mcp.Server{Name: "smithy", Version: version, Tools: tools, Allowed: config.MCPToolAllowed}
+		if !ro {
+			s.Prompts = onboardPrompts()
+		}
 		if err := s.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "smithy mcp:", err)
 			return 1

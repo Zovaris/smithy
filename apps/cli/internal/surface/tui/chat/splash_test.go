@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
@@ -18,7 +19,7 @@ func splashChat() chatView {
 	return m
 }
 
-func TestSplashIsShortPrecomputedDitherAndFlame(t *testing.T) {
+func TestSplashIsShortPrecomputedDitherAndWordmark(t *testing.T) {
 	t.Parallel()
 	th := kit.NewTheme(true, colorprofile.TrueColor, true)
 	frames := splashFrames(th, 120, 32)
@@ -38,11 +39,12 @@ func TestSplashIsShortPrecomputedDitherAndFlame(t *testing.T) {
 		}
 		seen[f] = true
 	}
-	if len(seen) < len(frames)-1 {
+	if len(seen) < len(frames)-4 {
 		t.Fatal("frames repeat: nothing moves")
 	}
-	if last := ansi.Strip(frames[len(frames)-1]); !strings.Contains(last, strings.TrimRight(kit.WordB[0], " ")) || !strings.ContainsAny(last, "▀▄█") {
-		t.Fatalf("last frame lacks the flame and name:\n%s", last)
+	last := frames[len(frames)-1]
+	if !strings.ContainsAny(ansi.Strip(last), "▀▄█") || !strings.Contains(last, rgb(markSteel(th))) || !strings.Contains(last, rgb(kit.MarkEmber(th))) {
+		t.Fatalf("last frame lacks the steel wordmark and its ember:\n%s", ansi.Strip(last))
 	}
 }
 
@@ -87,7 +89,7 @@ func TestAnyKeySkipsSplashWithoutTyping(t *testing.T) {
 func TestSplashSkippedWhenNarrowOrOff(t *testing.T) {
 	t.Parallel()
 	m := splashChat()
-	m = chatStep(m, tea.WindowSizeMsg{Width: 70, Height: 32})
+	m = chatStep(m, tea.WindowSizeMsg{Width: 59, Height: 32})
 	if m.splash != nil {
 		t.Fatal("splash in a narrow terminal")
 	}
@@ -140,5 +142,32 @@ func TestSplashAndWelcomeShareOneDitherField(t *testing.T) {
 	t.Parallel()
 	if fieldAt(10, 4, 0) != fieldAt(10, 4, 0) || fieldAt(10, 4, 0) == fieldAt(10, 4, 1) {
 		t.Fatal("fieldAt is not a drifting function of the phase")
+	}
+}
+
+func TestSettledSplashHoldsTheEmberInEveryTheme(t *testing.T) {
+	t.Parallel()
+	for _, dark := range []bool{true, false} {
+		for _, name := range kit.Themes {
+			th := kit.NamedTheme(name, dark, colorprofile.TrueColor, true)
+			for _, sz := range [][2]int{{80, 24}, {160, 45}, {220, 60}} {
+				frames := splashFrames(th, sz[0], sz[1])
+				held := 0
+				for k := len(frames) - 1; k >= 0 && strings.Contains(frames[k], rgb(kit.MarkEmber(th))) && strings.Contains(frames[k], rgb(markSteel(th))); k-- {
+					held++
+				}
+				if held < 4 {
+					t.Fatalf("%s dark=%v %v: the settled wordmark holds %d frames, want ≥ 4", name, dark, sz, held)
+				}
+			}
+		}
+	}
+	if rgb(kit.MarkEmber(kit.NamedTheme("frost", true, colorprofile.TrueColor, true))) != rgb(lipgloss.Color("#f2762e")) ||
+		rgb(kit.MarkEmber(kit.NamedTheme("frost", false, colorprofile.TrueColor, true))) != rgb(lipgloss.Color("#c2410c")) {
+		t.Fatal("the brand ember is #f2762e dark and #c2410c light, whatever the theme accent")
+	}
+	if rgb(markSteel(kit.NewTheme(true, colorprofile.TrueColor, true))) != rgb(lipgloss.Color("#b4b4bb")) ||
+		rgb(markSteel(kit.NewTheme(false, colorprofile.TrueColor, true))) != rgb(lipgloss.Color("#52525a")) {
+		t.Fatal("the steel is #b4b4bb dark and #52525a light")
 	}
 }

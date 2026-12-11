@@ -50,7 +50,37 @@ export function turnMeta(items: Item[], k: number, updated: string, running: boo
   const from = prev?.kind === "you" && Date.parse(prev.at) <= start ? Date.parse(prev.at) : start;
   const total = sp.secs + (start - from) / 1000;
   const took = !(total >= 0.1) ? "" : total < 60 ? total.toFixed(1) + "s" : Math.floor(total / 60) + "m " + Math.round(total % 60) + "s";
-  return { took, tps: (items[k] as { failed?: boolean }).failed ? "" : rateText(sp.tokens, sp.secs, sp.real) };
+  const r = (items[k] as { failed?: boolean }).failed ? "" : rateText(sp.tokens, sp.secs, sp.real);
+  return { took, tps: r && r + " avg" };
+}
+
+// liveRate is the running turn's rate, as the TUI's liveTPS: its reported output tokens, else its
+// streamed text at four characters a token (~), over the whole seconds since it began, so it moves
+// once a second. "" until a value is known.
+export function liveRate(it: Item | undefined, now: number): string {
+  if (!it || it.kind !== "agent") return "";
+  const secs = Math.floor((now - Date.parse(it.at)) / 1000);
+  return it.out ? rateText(it.out, secs, true) : rateText(turnText(it).length / 4, secs, false);
+}
+
+// running is the turn in progress: the last item when it is an agent turn and the session works.
+export const running = (items: Item[] | undefined, working: boolean) => {
+  const it = items?.[items.length - 1];
+  return working && it?.kind === "agent" ? it : undefined;
+};
+
+// speed is the Session block's "38 tok/s last · 35 avg", as the TUI's work block; "" before a
+// measured turn.
+export function speed(items: Item[] | undefined, updated: string, working: boolean): string {
+  const l = items ?? [];
+  let last = "";
+  for (let k = l.length - 1; k >= 0 && !last; k--) {
+    const sp = l[k].kind === "agent" && !(l[k] as { failed?: boolean }).failed ? span(l, k, updated, working) : null;
+    if (sp) last = rateText(sp.tokens, sp.secs, sp.real);
+  }
+  const avg = sessionRate(l, updated, working);
+  if (!last || !avg) return "";
+  return last + " last · " + (avg.real ? "" : "~") + Math.round(avg.rate) + " avg";
 }
 
 // sessionRate is a session's average output tok/s: all output tokens over all streaming time of

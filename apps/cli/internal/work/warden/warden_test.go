@@ -227,8 +227,8 @@ func TestDoctorAllGood(t *testing.T) {
 		"  ok    github: gh (the GitHub CLI)",
 		"  ok    smelt skill: /skills/smelt",
 		"  ok    use-smithy skill: /skills/use-smithy",
-		"  ok    model cheap: mini",
-		"  ok    model strong: big",
+		"  ok    roster build: codex:openai/mini",
+		"  ok    roster review: codex:openai/big",
 		"  ok    writable " + filepath.Join(d.root, "warden"),
 		"  ok    agent instructions for workers: ",
 		"AGENTS.md",
@@ -322,8 +322,7 @@ func TestDoctorWarnings(t *testing.T) {
 		for _, want := range []string{
 			"  warn  smelt skill not installed\n        fix: npx skills add Zovaris/smithy -g --skill smelt",
 			"  warn  tend skill not installed",
-			"  warn  no cheap model set for codex\n        fix: ask the user, then: smithy config set-model cheap <name>",
-			"  warn  no strong model set for codex",
+			"  warn  no roster: workers run on the session model",
 		} {
 			if !strings.Contains(o, want) {
 				t.Errorf("missing %q in:\n%s", want, o)

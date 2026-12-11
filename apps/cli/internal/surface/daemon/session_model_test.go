@@ -133,3 +133,37 @@ func containsStr(xs []string, s string) bool {
 	}
 	return false
 }
+
+func TestSessionModelChangeShowsInTheChat(t *testing.T) {
+	sv, _, _ := sessionTest(t, func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) { return "", nil })
+	s, err := sv.StartSessionWith("opencode", "opencode/muse-ember-1.1-free", t.TempDir(), "", "me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	notices := func() []string {
+		evs, err := sv.st.Since(0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, e := range evs {
+			if e.Session == s.ID && e.Kind == KindSessionNotice {
+				out = append(out, string(e.Data))
+			}
+		}
+		return out
+	}
+	if _, err := sv.SetSessionModel(s.ID, "opencode/muse-ember-1.1-free", ""); err != nil {
+		t.Fatal(err)
+	}
+	if n := notices(); len(n) != 0 {
+		t.Fatalf("the same model needs no notice: %v", n)
+	}
+	if _, err := sv.SetSessionModel(s.ID, "console-openkodo/deepseek-v4.1-flash-1017", ""); err != nil {
+		t.Fatal(err)
+	}
+	n := notices()
+	if len(n) != 1 || !strings.Contains(n[0], "opencode/muse-ember-1.1-free") || !strings.Contains(n[0], "console-openkodo/deepseek-v4.1-flash-1017") {
+		t.Fatalf("a model switch must say old and new model in the chat: %v", n)
+	}
+}

@@ -29,6 +29,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/charmbracelet/colorprofile"
+	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -86,6 +87,7 @@ type chatMsg struct {
 type anchor struct{ offset, i, r, width int }
 
 type chatView struct {
+	sideShut      map[string]bool
 	th            kit.Theme
 	resume        []string // the command that reopens this chat (OSC 7577); the open session is appended
 	resumeDir     string
@@ -187,54 +189,57 @@ type chatView struct {
 	btwIn         textinput.Model // the side thread's own input
 	sideOff       bool
 	sent          map[string]string
-	streamed      map[string]int     // characters of agent text since the turn began, for tok/s
-	effort        string             // agent.effort
-	clock         func() time.Time   // the header clock; nil: time.Now
-	splashOn      bool               // play the entry animation at the first window size
-	shimmer       int                // motion frames left of the top-effort shimmer on the composer
-	still         bool               // reduced motion: the welcome field and flame hold still
-	splash        []string           // the entry animation's frames left; nil once it ends
-	noise         []noise            // daemon events kept out of the transcript
-	dir           string             // the folder sessions start in and @ lists
-	root          string             // dir with symlinks resolved, as the daemon records it
-	projDir       string             // the current project: root's git root, or root outside a repo
-	repo          string             // the child repo /pr or /commits reads in a parent project; "" asks
-	allProj       bool               // the agents panel, home and the scoped views show every project, not only this one
-	usageProj     bool               // /usage shows only this project
-	showArchived  bool               // the agents panel lists the archived sessions instead
-	showStale     bool               // the agents panel also lists the finished and failed sessions older than staleAfter
-	sessStatus    string             // the sessions panel lists only this state ("" every state)
-	sessAgent     string             // the sessions panel lists only this agent ("" every agent)
-	sessQuery     string             // the sessions panel lists only titles, ids, agents and folders with this text
-	sessSearch    bool               // keys type into sessQuery
-	proj          projectPick        // the project modal a new session opens with
-	branch        string             // its git branch, for the footer
-	webURL        string             // the web UI with its token; "" when unknown
-	files         *fileCache         // the @ popup's file list
-	popModels     *models.List       // the /model popup's list, for popModels.Agent
-	palSet        []api.SettingRow   // the daemon settings the palette lists
-	popSel        int                // the selected / or @ popup row
-	agentSel      int                // the selected session in the agents panel
-	info          infoPanel          // the open read-only panel
-	tendMode      string             // the daemon's tend mode for the header; "" until read
-	tendPRs       int                // the PRs it tends
-	autoKnown     bool               // the daemon answered /v1/services, so autoOn is real
-	autoOn        bool               // auto launches work from its sources
-	tendOffer     bool               // the one-line tend fix offer shows
-	tendOffered   bool               // the offer came up once this chat
-	frame         int                // motion frame, advanced only while something runs
-	ticking       bool               // a frame tick is scheduled
-	vb            valueBump          // the setting value that just changed, settling
-	usage         *events.Report     // /usage's report, nil while it loads
-	life          *events.LifeReport // /usage's lifetime report, nil while it loads
-	budget        *events.Budget     // /usage's spend today against the daily cap, nil while it loads
-	lifeSel       int                // the heatmap day /usage shows, an index into life.Series; -1 for today
-	cfgTab        int                // /config's open tab, an index into cfgTabs
-	modelTo       *modelTarget       // the model picker fills this /config setting; nil for the session default
-	cfgEd         *cfgEditor         // /config's inline editor under the focused row; nil when closed
-	cfgFull       bool               // /config fills the screen with a detail pane
-	evAt          time.Time          // when the event being applied happened
-	evSeq         int64              // the event being applied's seq
+	streamed      map[string]int      // characters of agent text since the turn began, for tok/s
+	turnOut       map[string]int64    // output tokens the harness reported since the turn began
+	tpsOf         map[string]tpsStats // each session's finished turns' tok/s
+	effort        string              // agent.effort
+	clock         func() time.Time    // the header clock; nil: time.Now
+	splashOn      bool                // play the entry animation at the first window size
+	shimmer       int                 // motion frames left of the top-effort shimmer on the composer
+	still         bool                // reduced motion: the welcome field and anvil hold still
+	splash        []string            // the entry animation's frames left; nil once it ends
+	chill         *chillState         // the /chill screensaver while it shows
+	noise         []noise             // daemon events kept out of the transcript
+	dir           string              // the folder sessions start in and @ lists
+	root          string              // dir with symlinks resolved, as the daemon records it
+	projDir       string              // the current project: root's git root, or root outside a repo
+	repo          string              // the child repo /pr or /commits reads in a parent project; "" asks
+	allProj       bool                // the agents panel, home and the scoped views show every project, not only this one
+	usageProj     bool                // /usage shows only this project
+	showArchived  bool                // the agents panel lists the archived sessions instead
+	showStale     bool                // the agents panel also lists the finished and failed sessions older than staleAfter
+	sessStatus    string              // the sessions panel lists only this state ("" every state)
+	sessAgent     string              // the sessions panel lists only this agent ("" every agent)
+	sessQuery     string              // the sessions panel lists only titles, ids, agents and folders with this text
+	sessSearch    bool                // keys type into sessQuery
+	proj          projectPick         // the project modal a new session opens with
+	branch        string              // its git branch, for the footer
+	webURL        string              // the web UI with its token; "" when unknown
+	files         *fileCache          // the @ popup's file list
+	popModels     *models.List        // the /model popup's list, for popModels.Agent
+	palSet        []api.SettingRow    // the daemon settings the palette lists
+	popSel        int                 // the selected / or @ popup row
+	agentSel      int                 // the selected session in the agents panel
+	info          infoPanel           // the open read-only panel
+	tendMode      string              // the daemon's tend mode for the header; "" until read
+	tendPRs       int                 // the PRs it tends
+	autoKnown     bool                // the daemon answered /v1/services, so autoOn is real
+	autoOn        bool                // auto launches work from its sources
+	tendOffer     bool                // the one-line tend fix offer shows
+	tendOffered   bool                // the offer came up once this chat
+	frame         int                 // motion frame, advanced only while something runs
+	ticking       bool                // a frame tick is scheduled
+	vb            valueBump           // the setting value that just changed, settling
+	usage         *events.Report      // /usage's report, nil while it loads
+	life          *events.LifeReport  // /usage's lifetime report, nil while it loads
+	budget        *events.Budget      // /usage's spend today against the daily cap, nil while it loads
+	lifeSel       int                 // the heatmap day /usage shows, an index into life.Series; -1 for today
+	cfgTab        int                 // /config's open tab, an index into cfgTabs
+	modelTo       *modelTarget        // the model picker fills this /config setting; nil for the session default
+	cfgEd         *cfgEditor          // /config's inline editor under the focused row; nil when closed
+	cfgFull       bool                // /config fills the screen with a detail pane
+	evAt          time.Time           // when the event being applied happened
+	evSeq         int64               // the event being applied's seq
 	forkPts       map[string][]forkPoint
 	forkSel       int
 	dirty         int       // files changed in the folder's repo, -1 outside one
@@ -253,6 +258,15 @@ type chatView struct {
 	pasteDir string                                                      // where pasted images are saved; "": temp dir
 	images   []string                                                    // pasted images waiting for the next message
 
+	imgs      *imgCache // image sizes and previews read from disk
+	imgGfx    gfx       // how this terminal draws a preview
+	imgInline bool      // ui.images inline: pictures in the transcript, no popover
+	hoverImg  string    // the image chip under the mouse; "" none
+	askHover  int       // the ask option under the mouse, plus one; 0 none
+	hoverY    int       // the screen row of that chip
+	cellW     int       // a cell's size in pixels as the terminal reported it; 0 until it does
+	cellH     int
+
 	pair      string         // the session in the pane beside the focused one; "" without a split
 	pairIn    textarea.Model // that pane's composer
 	pairRight bool           // the pair pane is the right one
@@ -269,7 +283,7 @@ type infoPanel struct {
 }
 
 func newChatView(stream <-chan api.ClientMsg, url string, th kit.Theme) chatView {
-	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}, sidx: &sessIndex{}, mdc: newMDCache()}
+	return chatView{th: th, url: url, stream: stream, conn: "connecting", input: newComposer(th), width: 80, height: 24, at: &anchor{}, focus: -1, files: &fileCache{}, list: &listMemo{}, sidx: &sessIndex{}, mdc: newMDCache(), imgs: &imgCache{}}
 }
 
 // newComposer is the input pinned at the bottom: a textarea on the raised tier behind the
@@ -522,6 +536,8 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	m := newChatView(ch, url, kit.NewTheme(true, p, kit.Utf8Locale()))
 	m.splashOn = splashWanted(isTTY(os.Stdout), os.Getenv("NO_COLOR"), os.Getenv("SMITHY_REDUCE_MOTION"), config.Get("ui.splash", "true"), config.Get("ui.reduce_motion", "false"))
 	m.still = os.Getenv("SMITHY_REDUCE_MOTION") != "" || config.Get("ui.reduce_motion", "false") == "true"
+	m.imgGfx = detectGfx(os.Getenv)
+	m.imgInline = config.Get("ui.images", "hover") == "inline"
 	m.tabsOn = config.Get("ui.agent_tabs", "false") == "true"
 	m.where = where
 	m.onJoined = srv.Name != remote.Local && srv.Name != ""
@@ -606,7 +622,7 @@ func (m *chatView) release() {
 }
 
 func (m chatView) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadServices(), m.startStats(), m.registerFolder())
+	return tea.Batch(textarea.Blink, tea.RequestBackgroundColor, m.wait(), m.loadSetup(true), m.loadTheme(), m.openPaletteLoad(), clockTick(), m.loadServices(), m.startStats(), m.registerFolder(), m.cellSizeQuery())
 }
 
 // folderAPI registers the chat's folder with a daemon on this machine, so /files, /pr and
@@ -677,8 +693,12 @@ func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.mdScan()
 	}
+	shown := m.gfxKey()
 	n, cmd := m.update(msg)
 	m = n.(chatView)
+	if _, motion := msg.(tea.MouseMotionMsg); !motion {
+		cmd = tea.Batch(cmd, m.gfxCmd(shown))
+	}
 	cmd = tea.Batch(cmd, m.mdScan(), m.prPoll())
 	if k, ok := msg.(tea.KeyPressMsg); ok && (k.String() == "ctrl+k" || k.String() == "ctrl+l") {
 		cmd = tea.Batch(cmd, tea.ClearScreen)
@@ -691,6 +711,10 @@ func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if c, ok := msg.(uv.CellSizeEvent); ok {
+		m.cellW, m.cellH = c.Width, c.Height
+		return m, nil
+	}
 	if _, key := msg.(tea.KeyPressMsg); !key {
 		m.list.drop()
 	}
@@ -888,7 +912,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.shellDone(msg)
 		return m, nil
 	case clipMsg:
-		m.clipped(msg)
+		cmd := m.clipped(msg)
+		return m, cmd
+	case imageSavedMsg:
+		m.imageSaved(msg)
 		return m, nil
 	case tea.BackgroundColorMsg:
 		return m.retheme(m.th.ForTerminal(msg.IsDark(), m.th.Profile())), nil
@@ -899,6 +926,8 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sizeInputs()
 		m.scroll(0)
 		return m, m.startSplash()
+	case chillMsg:
+		return m, m.chillStep(msg)
 	case splashMsg:
 		if len(m.splash) <= 1 {
 			m.splash = nil
@@ -914,7 +943,15 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.memoryInput(msg)
 		}
 	case tea.MouseClickMsg:
+		if m.chill != nil {
+			return m, nil
+		}
 		return m.click(msg)
+	case tea.MouseMotionMsg:
+		if m.overlay == overlayAsk {
+			return m.askMotion(msg), nil
+		}
+		return m.hover(msg)
 	case tea.MouseWheelMsg:
 		if m.overlay == overlayPlans {
 			return m.plansWheel(msg)
@@ -943,6 +980,11 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.quitAsk {
 			return m.quitKey(msg)
 		}
+		if m.chill != nil && m.overlay != overlayAsk {
+			if n, cmd, ok := m.chillKey(msg); ok {
+				return n, cmd
+			}
+		}
 		if m.overlay != overlayNone {
 			return m.overlayKey(msg)
 		}
@@ -958,6 +1000,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 		if n, cmd, ok := m.runKey(msg.String()); ok {
+			return n, cmd
+		}
+		if n, cmd, ok := m.imageKey(msg.String()); ok {
 			return n, cmd
 		}
 		if msg.String() == "o" && !m.input.Focused() && m.focus >= 0 && m.focus < len(m.msgs) {
@@ -1185,7 +1230,7 @@ func (m chatView) wrap(i int) []string {
 		return c.lines
 	}
 	c.width, c.ver = w, m.ver
-	c.lines = m.render(i, w)
+	c.lines = m.chipRows(i, m.render(i, w), w)
 	return c.lines
 }
 
@@ -1206,7 +1251,8 @@ func (m chatView) textRows(c *chatMsg, w int) []string {
 		if below {
 			room = bw
 		}
-		for n, l := range strings.Split(ansi.Wrap(c.text, room, ""), "\n") {
+		said, _ := splitAttached(c.text)
+		for n, l := range strings.Split(ansi.Wrap(said, room, ""), "\n") {
 			right := ""
 			if n == 0 && !below {
 				right = res
@@ -1328,6 +1374,9 @@ func (m chatView) View() tea.View {
 		return v
 	}
 	w := max(m.width, 20)
+	if m.chill != nil {
+		return m.chillView(w)
+	}
 	out := make([]string, 0, m.height)
 	out = append(out, m.header(w)...)
 	if m.splitOn() {
@@ -1453,9 +1502,13 @@ func (m chatView) finish(out []string, w int) tea.View {
 	if len(out) > m.height {
 		out = out[len(out)-m.height:]
 	}
+	out = m.withPreview(out, w)
 	v := tea.NewView(strings.Join(out, "\n"))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
+	if m.imagesOnScreen() || m.overlay == overlayAsk && m.askPreviews() {
+		v.MouseMode = tea.MouseModeAllMotion
+	}
 	if m.selecting {
 		v.MouseMode = tea.MouseModeNone
 	}

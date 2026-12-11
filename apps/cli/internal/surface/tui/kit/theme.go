@@ -160,10 +160,10 @@ type glyphs struct {
 }
 
 var UniGlyphs = glyphs{Sel: "▸", open: "▾", On: "▪", Half: "▪", Off: "▫", Pass: "✓", Fail: "✗", Wait: "?", Dot: "·", Tee: "├─", Elbow: "└─",
-	Pipe: "│", bar: "━", Prompt: "›", Shades: []string{"░", "▒", "▓", "█"}, Ticks: []rune("▁▂▃▄▅▆▇█"), Spin: []string{"|", "/", "-", "\\"}, Unicode: true}
+	Pipe: "│", bar: "━", Prompt: "›", Shades: []string{"░", "▒", "▓", "█"}, Ticks: []rune("▁▂▃▄▅▆▇█"), Spin: []string{"·", "✢", "✶", "✻", "✽", "✻", "✶", "✢"}, Unicode: true}
 
 var AsciiGlyphs = glyphs{Sel: ">", open: "v", On: "*", Half: "~", Off: "o", Pass: "+", Fail: "x", Wait: "?", Dot: "-", Tee: "|-", Elbow: "`-",
-	Pipe: "|", bar: "=", Prompt: ">", Shades: []string{".", "-", "=", "#"}, Ticks: []rune("_.-=+*#@"), Spin: []string{"|", "/", "-", "\\"}}
+	Pipe: "|", bar: "=", Prompt: ">", Shades: []string{".", "-", "=", "#"}, Ticks: []rune("_.-=+*#@"), Spin: []string{".", "+", "*", "+"}}
 
 // utf8Locale reports whether the locale can draw box and block glyphs.
 func Utf8Locale() bool {
@@ -228,8 +228,12 @@ func (t Theme) Fg(c color.Color) lipgloss.Style {
 	return lipgloss.NewStyle().Foreground(c)
 }
 
-// Spinner is the running mark at frame n: |/-\, glyphs that sit at letter height and baseline in any font.
+// Spinner is the one-cell running mark at frame n (tool rows, badges): Star Bloom's glyphs,
+// about 130 ms each at 15 fps. The working row uses the turn's loader from the catalog instead.
 func (t Theme) Spinner(n int) string { return t.G.Spin[(n/2)%len(t.G.Spin)] }
+
+// Still is the one-cell running mark held still.
+func (t Theme) Still() string { return t.G.Spin[len(t.G.Spin)/2-1] }
 
 // Shade is the colour under a panel's offset shadow: a step darker than the surface.
 func (t Theme) Shade() color.Color {

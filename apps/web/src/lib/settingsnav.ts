@@ -1,10 +1,8 @@
-// Settings as sections (#/settings/<id>): the fixed panels (agents, skills, harnesses, roles, keys,
 // doctor, servers) around the config keys grouped by the daemon's `group`, else by key prefix.
 import { controlOf, type Control, type SettingRow } from "./parity";
 
 // The daemon's groups (config.Groups), in its order; an older daemon without `group` gets Advanced.
 const ORDER = ["Appearance", "Agent", "Models", "Workflow", "Tend", "Serve", "Notify", "Servers", "Advanced"];
-// Groups that hold a panel besides keys (theme, roles, serve, channels, servers, guard) are always listed.
 const PANELS = ["Appearance", "Models", "Serve", "Notify", "Servers", "Advanced"];
 
 export const slug = (s: string) => s.toLowerCase().replace(/\W+/g, "-");
@@ -66,7 +64,7 @@ const PARTS: Record<string, PartSpec[]> = {
     { label: "Usage scripts", keys: [], more: ["usage.interval", "usage.timeout"] },
   ],
   agent: [
-    { label: "Effort and limits", keys: ["agent.effort", "agent.timeout", "ask.timeout", "agent.code_mode"] },
+    { label: "Effort and limits", keys: ["agent.effort", "agent.timeout", "ask.timeout", "agent.code_mode", "session.max"] },
     { label: "Goals", keys: ["session.goal_max_turns", "session.goal_max_cost"] },
     { label: "Context and history", keys: ["session.auto_compact", "session.auto_compact_percent", "sessions.auto_archive"] },
     { label: "Chat", keys: ["shell.background_after", "files.show_sensitive"] },
@@ -152,8 +150,7 @@ const HEAD: Section[] = [
 const TAIL: Section[] = [{ id: "devices", label: "Devices" }, { id: "storage", label: "Storage" }, { id: "doctor", label: "Doctor" }];
 
 // NAMES are the side list's words for a daemon group whose own name reads too close to another
-// section: the Agent group (effort, timeouts, goals, history) next to Agents (the CLIs and APIs).
-const NAMES: Record<string, string> = { Agent: "Sessions" };
+const NAMES: Record<string, string> = { Agent: "Sessions", Models: "Roster" };
 
 export function sections(groups: ConfigGroup[]): Section[] {
   const mid: Section[] = groups.map((g) => ({ id: g.id, label: g.label }));
@@ -267,7 +264,7 @@ const PLAIN: Record<string, string> = {
   "auto.agent": "The agent that runs serve's orchestrator. Default: the one smithy finds.",
   "auto.merge": "How batches serve starts merge. Production is always yours.",
   "auto.retry_stronger": "A blocked issue goes back to the queue once, on the next stronger model.",
-  "auto.max_per_day": "Issues launched a day at most; the rest wait in the queue.",
+  "auto.max_per_day": "Issues launched a day at most, 50 to 200; the rest wait in the queue. 0: no daily limit.",
   "auto.max_cost_per_day": "Dollars a day at most; at the cap serve starts nothing new until tomorrow. Empty: no cap.",
   "auto.hours": "A time window such as 22:00-07:00. Empty: any time.",
   "auto.session_hours": "Hours an orchestrator session may run; its workers keep going.",
@@ -279,6 +276,7 @@ const PLAIN: Record<string, string> = {
   "agent.timeout": "Minutes before a headless agent is stopped. 0: no limit.",
   "ask.timeout": "Minutes smithy waits for your answer to a decision before it picks. 0: wait for you.",
   "agent.code_mode": "API agents may also run small sandboxed JavaScript programs.",
+  "session.max": "Sessions working at once, 20 to 100; more wait in line and start as others finish.",
   "session.goal_max_turns": "Turns a session takes on its own toward a goal before it hands back to you.",
   "session.goal_max_cost": "Dollars a goal may spend before it stops. 0: no cap.",
   "session.auto_compact": "Summarize older messages when the context fills up; the full transcript is kept.",
@@ -333,4 +331,14 @@ export function openSection(loc: string, nav: Section[], store: Store | null = l
     /* private mode: Settings opens on the first section */
   }
   return id;
+}
+
+/**
+ * saveNote is what the settings head says about saving: the Roster keeps an edit only on its Save
+ * roster button; other sections with settings, Appearance, Kit and a filter save as you change them.
+ */
+export function saveNote(sec: string, q: string, rows: number): string {
+  if (q.trim()) return "Saved as you change it";
+  if (sec === "models") return "Changes keep when you save the roster";
+  return sec === "appearance" || sec === "kit" || rows > 0 ? "Saved as you change it" : "";
 }

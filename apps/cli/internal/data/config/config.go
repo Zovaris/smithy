@@ -69,7 +69,7 @@ var Known = []Setting{
 	{"auto.label", "auto", "smithy auto", "label that opts an issue in (auto.mode labeled)"},
 	{"auto.model_prefix", "model:", "smithy auto", "label prefix for the worker tier (model:cheap, model:mid, model:strong)"},
 	{"auto.speed_prefix", "speed:", "smithy auto", "label prefix for the smelt speed (speed:fast, speed:normal, speed:full)"},
-	{"auto.max_per_day", "20", "smithy auto", "issues launched per local calendar day; the rest stay queued (an auto.hours window across midnight can launch up to 2x this overnight)"},
+	{"auto.max_per_day", "50", "smithy auto", "issues launched per local calendar day, 0 = no daily limit (new values: 0 or 50 to 200; a value saved before stays as saved); the rest stay queued (an auto.hours window across midnight can launch up to 2x this overnight)"},
 	{"auto.max_cost_per_day", "", "smithy auto serve", "USD of reported agent cost per local day; at or over it serve starts nothing new until tomorrow (running workers finish); only reported cost counts (claude), unknown cost counts as 0; empty = no cap"},
 	{"usage.interval", "5", "smithy daemon", "minutes between two runs of a usage script (~/.smithy/usage/, docs/usage-scripts.md) while a client shows usage; 1 to 1440"},
 	{"usage.timeout", "20", "smithy daemon", "seconds a usage script may run before the daemon stops it; 1 to 120"},
@@ -131,17 +131,18 @@ var Known = []Setting{
 	{"linear.cycle", "", "smithy auto", "Linear cycle filter: current or a cycle number"},
 	{"linear.initiative", "", "smithy auto", "Linear initiative name filter (via the issue's project)"},
 	{"linear.states", "unstarted,backlog", "smithy auto", "Linear workflow state types that count as new work"},
-	{"session.agent", "", "smithy daemon", "agent a new session starts with when none is named (a CLI name, acp:<cli> or api:<provider>/<model>); the agent picker (ctrl+l, /agent) sets it; empty = the last used, else the first installed CLI"},
-	{"session.model", "", "smithy daemon", "model a new CLI session passes to its agent (--model); the picker (/model) sets it; empty = the agent's own default"},
+	{"session.agent", "", "smithy daemon", "agent a new session starts with when none is named (a CLI name, acp:<cli> or api:<provider>/<model>); the agent picker (ctrl+l, /agent) sets it and roles.main's primary follows; empty = the first installed CLI"},
+	{"session.model", "", "smithy daemon", "model a new CLI session passes to its agent (--model); the picker (/model) sets it and roles.main's primary follows; switching session.agent brings back that agent's last pick (session.models.<agent>); empty = the agent's own default"},
 	{"btw.model", "session", "smithy daemon", "model a /btw side thread runs on: session (the session's own harness and model) or <harness>:<model> (claude:haiku, opencode:deepseek/deepseek-chat, api:<provider>/<model>); the btw role's alias: roles.btw, when set, wins and adds fallbacks"},
 	{"roles.main", "", "smithy daemon", "model chain for new sessions: <agent>:<model> entries, first is the primary, the rest fallbacks on a usage limit, quota or auth error (claude:opus,codex:gpt-5); empty = session.agent and session.model"},
 	{"roles.cheap", "", "smithy agent --role cheap", "model chain for cheap workers; empty = models.<harness>.cheap"},
 	{"roles.strong", "", "smithy agent --role strong", "model chain for strong workers; empty = models.<harness>.strong"},
-	{"roles.decisions", "", "smithy consult", "model chain that settles decisions; empty = $CONSULT_MODEL, else the judge tier, else strong"},
+	{"roles.decisions", "", "smithy consult", "model chain that settles decisions; empty = $CONSULT_MODEL, else strong; deprecated once a roster exists (its decide role)"},
 	{"roles.btw", "", "smithy daemon", "model chain for /btw side questions; session = the session's own agent and model; empty = btw.model, else session"},
 	{"session.goal_max_turns", "10", "smithy daemon", "turns the daemon sends on its own toward a session's /goal before it stops and leaves it to you"},
 	{"session.goal_max_cost", "5", "smithy daemon", "USD of reported agent cost a /goal loop may spend before it stops (unknown cost counts as 0); 0 = no cost cap"},
 	{"sessions.auto_archive", "off", "smithy daemon", "off, or a number of days (10d, 15d, 30d, 45): the daemon archives a session idle longer than that, every 15 minutes; a running one or one waiting on a decision never is. Archived sessions stay searchable and restorable (Settings > Storage, smithy storage)"},
+	{"session.max", "20", "smithy daemon", "sessions working at once, 20 to 100; a start or message over it waits in a first-in first-out queue until one ends"},
 	{"session.auto_compact", "false", "smithy daemon", "automatically summarize older conversation when context usage reaches session.auto_compact_percent; the full transcript stays available"},
 	{"session.auto_compact_percent", "90", "smithy daemon", "percentage of the model’s context window that starts automatic compaction; 1 to 99"},
 	{"kit.mcp", "true", "smithy agent", "false: driven CLIs don't get smithy's own MCP server (smithy mcp); /skills in the TUI and the web Setup screen toggle it"},
@@ -153,8 +154,9 @@ var Known = []Setting{
 	{"ui.transparency_level", "75", "web (desktop app)", "how solid the translucent window's tint over the desktop is, 40 to 95 (percent); lower lets more of the desktop through"},
 	{"ui.voice", "", "web", "the voice read aloud uses: a voice name the browser lists, or empty for the system's default voice"},
 	{"ui.agent_tabs", "false", "smithy", "true shows the open sessions as tabs under the chat header; false puts an agents chip in the header that opens the agents panel (tab, /agents)"},
-	{"ui.splash", "true", "smithy", "false skips the short dither-and-flame animation when smithy opens; it never plays without a terminal, color or motion, or under 80×24"},
-	{"ui.reduce_motion", "false", "smithy, smithy stats", "true draws every frame still: no sparks, shimmer or sliding bars (like SMITHY_REDUCE_MOTION)"},
+	{"ui.splash", "true", "smithy", "false skips the short wordmark animation when smithy opens; it never plays without a terminal, color or motion, or under 80×24"},
+	{"ui.images", "hover", "smithy", "how the chat shows images: hover (a chip; pointing at it or selecting its message opens a preview) or inline (the picture in the transcript)"},
+	{"ui.reduce_motion", "false", "smithy, smithy stats", "true draws every frame still: no splash, shimmer or sliding bars (like SMITHY_REDUCE_MOTION)"},
 }
 
 // ErrUnset means the key has no value and no default: ask the user once, then save it.
@@ -449,7 +451,7 @@ func Snapshot() func(key string) (string, string, error) {
 // (provider.*, decide.url, usage.* for a usage script) or which env var is sent as one (*.key_env), so a checked-out repo
 // setting it could hand the user's key to another host.
 func UserOnly(key string) bool {
-	return strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
+	return key == "roster" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
 }
 
 // warnedRepo holds the repo file and key pairs already warned about, so each repo warns once.
@@ -568,6 +570,17 @@ func unset(file, key string) (bool, error) {
 
 // Normalize returns the value to save for key and a note for the user.
 func Normalize(key, value string) (string, string, error) {
+	if key == "roster" || strings.HasPrefix(key, "roster.") {
+		if key != "roster" {
+			return "", "", fmt.Errorf("%s: edit the roster as a whole (smithy roster, or smithy config set roster '<json>')", key)
+		}
+		if CheckRoster != nil {
+			if err := CheckRoster(value); err != nil {
+				return "", "", err
+			}
+		}
+		return strings.TrimSpace(value), "", nil
+	}
 	if strings.HasPrefix(key, "roles.") {
 		return normalizeChain(key, value)
 	}
@@ -594,7 +607,10 @@ func Normalize(key, value string) (string, string, error) {
 	return "", "", fmt.Errorf("agent.effort must be low or medium, got %q", value)
 }
 
-func tier(t string) bool { return t == "cheap" || t == "mid" || t == "strong" || t == "judge" }
+// CheckRoster validates a roster value; the roster package sets it (it imports config).
+var CheckRoster func(raw string) error
+
+func tier(t string) bool { return t == "cheap" || t == "mid" || t == "strong" }
 
 // Model returns the user's model for a tier in the current harness.
 func Model(t string) (string, error) {
@@ -615,8 +631,8 @@ func ModelFor(h, t string) (string, error) {
 }
 
 const usage = `usage: smithy config <command>
-  model <cheap|mid|strong|judge>              model for this harness; exit 3 when unset
-  set-model <cheap|mid|strong|judge> <name> [harness]
+  model <cheap|mid|strong>              model for this harness; exit 3 when unset
+  set-model <cheap|mid|strong> <name> [harness]
   get <key>                             effective value (repo, user, default); exit 3 when unset
   set [--repo] <key> <value>            value stored as JSON when it is JSON
   unset [--repo] <key>                  remove a saved value (back to the default)
@@ -642,7 +658,7 @@ func Main(args []string) int {
 	switch args[0] {
 	case "model":
 		if len(args) < 2 || !tier(args[1]) {
-			fmt.Fprintln(os.Stderr, "usage: smithy config model <cheap|mid|strong|judge>")
+			fmt.Fprintln(os.Stderr, "usage: smithy config model <cheap|mid|strong>")
 			return 2
 		}
 		m, err := Model(args[1])
@@ -652,7 +668,7 @@ func Main(args []string) int {
 		fmt.Println(m)
 	case "set-model":
 		if len(args) < 3 || !tier(args[1]) {
-			fmt.Fprintln(os.Stderr, "usage: smithy config set-model <cheap|mid|strong|judge> <name> [harness]")
+			fmt.Fprintln(os.Stderr, "usage: smithy config set-model <cheap|mid|strong> <name> [harness]")
 			return 2
 		}
 		if len(args) > 3 {
@@ -742,7 +758,7 @@ func Main(args []string) int {
 				return readFail(err)
 			}
 		}
-		for _, t := range []string{"cheap", "mid", "strong", "judge"} {
+		for _, t := range []string{"cheap", "mid", "strong"} {
 			v, ok := readKey(UserFile(), "models."+h+"."+t)
 			src := ""
 			if ok {

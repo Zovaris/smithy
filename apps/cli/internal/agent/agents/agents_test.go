@@ -81,6 +81,9 @@ func TestBuild(t *testing.T) {
 		{"dsh", Options{ReadOnly: true}, nil, "", []string{"dsh", "headless", "--approval-policy", "never", "--permission-mode", "read-only", "-"}, true, "dsh"},
 		{"pi", Options{Model: "anthropic/claude-haiku-5-5"}, nil, "", []string{"pi", "-p", "--model", "anthropic/claude-haiku-5-5", "P"}, false, "pi"},
 		{"cursor", Options{Model: "sonnet-5.5"}, nil, "", []string{"cursor-agent", "-p", "--force", "--model", "sonnet-5.5", "P"}, false, "cursor"},
+		{"qwen", Options{Model: "m"}, nil, "", []string{"qwen", "--yolo", "--model", "m", "-p", "P"}, false, "qwen"},
+		{"qwen", Options{ReadOnly: true}, nil, "", []string{"qwen", "-p", "P"}, false, "qwen"},
+		{"freehand", Options{Model: "m"}, []string{"--x"}, "", []string{"freehand", "--model", "m", "--x", "-p", "P"}, false, "freehand"},
 		{"claude", Options{Model: "claude-fable-5-2"}, nil, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--model", "claude-fable-5-2"}, true, "claude-cli"},
 	}
 	for _, c := range cases {
@@ -466,8 +469,8 @@ func advPrompt(t *testing.T) (string, string, string) {
 
 func TestConsultPrefersJudgeTier(t *testing.T) {
 	t.Parallel()
-	if !strings.Contains(consultUsage, "judge tier") {
-		t.Fatal("consult usage must name the judge tier")
+	if !strings.Contains(consultUsage, "decide role") || strings.Contains(consultUsage, "judge") {
+		t.Fatal("consult usage must name the decide role, not the retired judge tier")
 	}
 }
 
@@ -600,8 +603,8 @@ func TestRouteRiskWordsAreSpecific(t *testing.T) {
 
 func TestConsultModelUsesTheCLIsOwnHarness(t *testing.T) {
 	t.Parallel()
-	saved := map[string]string{"claude-desktop/strong": "opus", "opencode/judge": "anthropic/claude-opus",
-		"opencode/strong": "other", "claude-cli/strong": "sonnet"}
+	saved := map[string]string{"claude-desktop/strong": "opus", "opencode/judge": "retired",
+		"opencode/strong": "anthropic/claude-opus", "claude-cli/strong": "sonnet"}
 	mf := func(h, tier string) (string, error) {
 		if m, ok := saved[h+"/"+tier]; ok {
 			return m, nil
@@ -802,5 +805,33 @@ func TestAgyDefaultModeDropsAuto(t *testing.T) {
 	s, err := Build("agy", Options{}, "P", nil, "", env(map[string]string{"AGENT_AGY_MODE": "default"}))
 	if err != nil || !slices.Equal(s.Argv, []string{"agy", "--dangerously-skip-permissions", "-p", "P"}) {
 		t.Fatalf("argv %q, err %v", s.Argv, err)
+	}
+}
+
+func TestBuildFreeHandHasNoReadOnlyMode(t *testing.T) {
+	t.Parallel()
+	if _, err := Build("freehand", Options{ReadOnly: true}, "P", nil, "", env(nil)); err == nil || !strings.Contains(err.Error(), "read-only") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestBuildACPQwenAndFreeHand(t *testing.T) {
+	t.Parallel()
+	for cli, want := range map[string][]string{"qwen": {"qwen", "--acp"}, "freehand": {"freehand", "acp"}} {
+		s, err := Build(cli, Options{}, "P", nil, "", env(map[string]string{"AGENT_PROTOCOL": "acp"}))
+		if err != nil || !s.ACP || !reflect.DeepEqual(s.Argv, want) {
+			t.Errorf("Build(%s, acp) = %+v, %v", cli, s, err)
+		}
+	}
+}
+
+func TestBuildPTYRunsTheBinInATerminal(t *testing.T) {
+	t.Parallel()
+	s, err := Build("qwen", Options{Model: "m"}, "P", []string{"--x"}, "", env(map[string]string{"AGENT_PROTOCOL": "pty"}))
+	if err != nil || !s.PTY || !reflect.DeepEqual(s.Argv, []string{"qwen", "--model", "m", "--x"}) || s.Harness != "qwen" {
+		t.Errorf("Build(qwen, pty) = %+v, %v", s, err)
+	}
+	if _, err := Build("custom", Options{}, "P", nil, "", env(map[string]string{"AGENT_PROTOCOL": "pty", "AGENT_CMD": "mytool"})); err != nil {
+		t.Errorf("custom pty: %v", err)
 	}
 }

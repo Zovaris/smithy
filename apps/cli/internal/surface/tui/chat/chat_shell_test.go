@@ -312,3 +312,35 @@ func TestDefaultPasteDirIsPrivateAndFresh(t *testing.T) {
 		t.Fatalf("dir %s mode %v err %v", d, st.Mode(), err)
 	}
 }
+
+type fakeImageSessions struct {
+	fakeSessions
+	saved []string // session ids the images went to, "" for none
+}
+
+func (f *fakeImageSessions) SaveImage(_ context.Context, session string, data []byte) (string, error) {
+	f.saved = append(f.saved, session)
+	return "/daemon/sessions/s-1/images/image-1.png", nil
+}
+
+func TestCtrlVUploadsThroughTheDaemon(t *testing.T) {
+	t.Parallel()
+	for _, cur := range []string{"", "s-9"} {
+		f := &fakeImageSessions{}
+		m := newChatTest(0)
+		m.sess = f
+		m.current = cur
+		m.pasteDir = t.TempDir()
+		m.clip = func() ([]byte, error) { return []byte("\x89PNG fake"), nil }
+		m = cpress(m, tea.KeyPressMsg{Code: 'v', Mod: tea.ModCtrl})
+		if len(f.saved) != 1 || f.saved[0] != cur {
+			t.Fatalf("current %q: uploads %v", cur, f.saved)
+		}
+		if len(m.images) != 1 || m.images[0] != "/daemon/sessions/s-1/images/image-1.png" {
+			t.Fatalf("images %v", m.images)
+		}
+		if ents, _ := os.ReadDir(m.pasteDir); len(ents) != 0 {
+			t.Fatalf("kept a local copy: %v", ents)
+		}
+	}
+}

@@ -118,6 +118,41 @@ var migrations = []string{
 		notice INTEGER NOT NULL REFERENCES notices(id) ON DELETE CASCADE,
 		PRIMARY KEY (reader, notice)
 	)`,
+	`CREATE TABLE IF NOT EXISTS model_uses (
+		id    INTEGER PRIMARY KEY AUTOINCREMENT,
+		time  TEXT NOT NULL,
+		model TEXT NOT NULL,
+		role  TEXT NOT NULL,
+		ok    INTEGER NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS model_uses_pair ON model_uses (model, role)`,
+	`CREATE TABLE IF NOT EXISTS model_suggestions (
+		model TEXT NOT NULL,
+		role  TEXT NOT NULL,
+		state TEXT NOT NULL,
+		PRIMARY KEY (model, role)
+	)`,
+	`CREATE TABLE IF NOT EXISTS agent_tasks (
+		id         TEXT PRIMARY KEY,
+		parent     TEXT NOT NULL DEFAULT '',
+		depth      INTEGER NOT NULL,
+		role       TEXT NOT NULL DEFAULT '',
+		model      TEXT NOT NULL DEFAULT '',
+		prompt     TEXT NOT NULL DEFAULT '',
+		cwd        TEXT NOT NULL DEFAULT '',
+		state      TEXT NOT NULL CHECK (state IN ('submitted','working','input_required','completed','failed','cancelled','rejected')),
+		reason     TEXT NOT NULL DEFAULT '',
+		result     TEXT NOT NULL DEFAULT '',
+		question   TEXT NOT NULL DEFAULT '',
+		answer     TEXT NOT NULL DEFAULT '',
+		attempts   TEXT NOT NULL DEFAULT '[]',
+		pid        INTEGER NOT NULL DEFAULT 0,
+		created_at TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS agent_tasks_parent ON agent_tasks (parent)`,
+	`ALTER TABLE agent_tasks ADD COLUMN token TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE agent_tasks ADD COLUMN runner_start TEXT NOT NULL DEFAULT ''`,
 }
 
 // DefaultPath is <smithy home>/smithy.db.

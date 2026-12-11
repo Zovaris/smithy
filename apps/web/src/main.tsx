@@ -14,7 +14,8 @@ import "./app.css";
 import { api, currentServer, getTarget, initAuth, UNREACHABLE } from "./lib/auth";
 import type { AppAuth } from "./lib/target";
 import { get, getJSON, status } from "./lib/client";
-import { parse, totals, withComments, type Comment } from "./lib/diff";
+import type { Comment } from "./lib/diff";
+import { delta } from "./lib/delta";
 import { I, Mark } from "./components/icons";
 import { NavLink } from "./components/navlink";
 import { sendMessage, start, stopSession, useLive } from "./lib/live";
@@ -57,6 +58,7 @@ const SideServers = lazy(() => import("./components/servers").then((m) => ({ def
 const Refined = lazy(() => import("./features/chat/refined"));
 const SessionPick = lazy(() => import("./features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("./components/info"));
+const Crumbs = lazy(() => import("./components/crumbs"));
 const Inbox = lazy(() => import("./components/inbox"));
 const MoreMenu = lazy(() => import("./components/moremenu"));
 // The sidebar's and the side panel's resize handles (their widths are kept per browser).
@@ -185,7 +187,7 @@ function App() {
   const decs = useMemo(() => Object.fromEntries(l.store.decisions.map((d) => [d.id, d])), [l.store.decisions]);
   const pend = open(l.store);
   const diff = s ? l.store.diffs[s.id] : undefined;
-  const t = useMemo(() => totals(parse(diff?.patch ?? "")), [diff?.patch]);
+  const t = useMemo(() => delta(diff?.patch ?? ""), [diff?.patch]);
   const mine = notes[sid] ?? [];
   const skills = l.setup?.skills ?? [];
   const used = l.store.ctx?.[sid]?.used;
@@ -232,13 +234,6 @@ function App() {
           go(p.view);
         }
       } else if (e.key === "Escape" && sheet) setSheet("");
-      else if (e.key === "Enter" && document.activeElement === document.body) {
-        const b = document.querySelector<HTMLButtonElement>(".conv .decide [data-primary]");
-        if (b) {
-          e.preventDefault();
-          b.click();
-        }
-      }
     };
     addEventListener("keydown", on);
     return () => removeEventListener("keydown", on);
@@ -274,16 +269,17 @@ function App() {
           agent={s.agent}
           shimmer={shim}
           working={s.status === "working" || s.status === "needs_you"}
+          asks={l.store.decisions.filter((d) => d.answer == null && d.session === s.id)}
           onStop={() => stopSession(s.id).catch((x) => import("./lib/notify").then((n) => n.notifyError("Could not stop the session", x)))}
           onAction={onAction}
           onShell={currentServer() ? undefined : async (cmd, bg) => {
             await (await import("./lib/actions")).runShell(s.id, cmd, bg);
           }}
-          onImage={currentServer() ? undefined : async (f) => (await import("./lib/actions")).uploadImage(f)}
+          onImage={async (f) => (await import("./lib/actions")).uploadImage(f, s.id)}
           notice={<Suspense fallback={null}><Notices store={l.store} s={s} /></Suspense>}
           above={<>{!!mine.length && <div class="cmts"><span class="tag"><I n="pen" />{mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message</span></div>}</>}
           onSend={async (text) => {
-            await sendMessage(s.id, withComments(text, mine));
+            await sendMessage(s.id, mine.length ? (await import("./lib/diff")).withComments(text, mine) : text);
             setNotes({ ...notes, [id]: [] });
             return "";
           }}
@@ -321,6 +317,7 @@ function App() {
         <header class="head" data-tauri-drag-region>
           <IconButton size="sm" className="menu-btn" label="Sessions" onClick={() => setSheet("side")} icon={<I n="menu" />} />
           {collapsed && <IconButton size="sm" className="side-toggle" label="Show sidebar" title={"Show sidebar (" + keys("alt+[") + ")"} aria-pressed="false" aria-keyshortcuts="Alt+[" onClick={toggleSide} icon={<I n="panel" />} />}
+          {s && <Suspense fallback={null}><Crumbs store={l.store} id={s.id} /></Suspense>}
           <h1 data-tauri-drag-region>{v.name === "plans" && /^#\/plans\/./.test(location.hash) ? <a class="h1-up" href="#/plans" title="Back to Plans (Esc)">{title}</a> : title}</h1>
           {s && <St s={s.status} />}
           {s?.cut_from && <a class="fork-of t3" href={"#/s/" + s.cut_from}>continued from {l.store.sessions[s.cut_from]?.title ?? s.cut_from}</a>}

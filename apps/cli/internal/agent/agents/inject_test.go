@@ -248,6 +248,14 @@ func TestRunKit(t *testing.T) {
 	if s := cfg.MCPServers["smithy"]; err != nil || s.Env["SMITHY_MCP_CARD"] != "b1/i1" || !slices.Contains(s.Args, "--readonly") {
 		t.Fatalf("mcp config: %s %v", b, err)
 	}
+	auto := filepath.Join(t.TempDir(), "auto.log")
+	if _, err := RunKit("claude", Options{Log: auto, Profile: "auto"}, func(string) string { return "" }); err != nil {
+		t.Fatal(err)
+	}
+	ab, _ := os.ReadFile(filepath.Join(auto+".kit", "claude-mcp.json"))
+	if !strings.Contains(string(ab), `"SMITHY_MCP_WORKER": "1"`) {
+		t.Fatalf("an autonomous run is a worker, config_set stays off: %s", ab)
+	}
 	oldGuard := KitGuard
 	t.Cleanup(func() { KitGuard = oldGuard })
 	KitGuard = func(exe string) string {

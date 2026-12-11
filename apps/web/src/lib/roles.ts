@@ -1,34 +1,87 @@
-// Model roles (ADR 0019): each role is a chain, the primary first and then the fallbacks smithy moves
-// to on a usage limit, quota or auth error. Stored as roles.<role>, a comma list of entries.
 import type { SettingRow } from "./parity";
 
-export const ROLES = [
-  { role: "main", label: "Main", meaning: "new sessions" },
-  { role: "cheap", label: "Cheap", meaning: "cheap workers (smithy agent --role cheap)" },
-  { role: "strong", label: "Strong", meaning: "strong workers (smithy agent --role strong)" },
-  { role: "decisions", label: "Decisions", meaning: "smithy consult, the model that settles decisions" },
-  { role: "btw", label: "/btw", meaning: "side questions; session is the session's own model" },
-];
+/** A top model only settles decisions: the decide role resolves at top, else strong. */
+export const TIERS = ["cheap", "mid", "strong", "top"] as const;
+export const tierLabel = (t: Tier) => (t === "top" ? "top · decide only" : t);
+export type Tier = (typeof TIERS)[number];
+export type Model = { id: string; tier: Tier; roles?: string[]; fallback?: string[] };
+export type Role = { spawn: string[]; tools?: string[]; about?: string };
+export type Limits = { max_depth: number; max_running: number };
+export type Roster = { limits: Limits; models: Model[]; roles: Record<string, Role> };
+export type RosterView = { roster: Roster; builtins: string[]; tiers: Tier[]; notes: string[] };
 
-const entryRe = /^(session|api:[A-Za-z0-9._/@+-]{1,160}|acp:[a-z][a-z0-9_-]{0,63}|[a-z][a-z0-9_-]{0,63}(:[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127})?)$/;
+const idRe = /^([a-z][a-z0-9_-]{0,63}):([A-Za-z0-9._-]{1,64})\/([A-Za-z0-9._:/@+-]{1,128}?)(?:#([a-z]{1,16}))?$/;
+const roleRe = /^[a-z][a-z0-9-]{0,31}$/;
 
-export const validEntry = (e: string) => entryRe.test(e) && !e.startsWith("session:");
+/** validId is smithy's model id check: <harness>:<provider>/<model>[#effort]. */
+export function validId(id: string): boolean {
+  const m = idRe.exec(id);
+  return !!m && !id.endsWith("#") && !m[3].startsWith("-");
+}
+export const validRole = (n: string) => roleRe.test(n);
 
-export const chainOf = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
+export const toggle = (xs: string[], x: string) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
 
-export const addEntry = (c: string[], e: string) => ((e = e.trim()), !validEntry(e) || c.includes(e) ? c : [...c, e]);
-
-export function moveEntry(c: string[], i: number, d: -1 | 1): string[] {
-  const j = i + d;
-  if (j < 0 || j >= c.length) return c;
-  const n = [...c];
-  [n[i], n[j]] = [n[j], n[i]];
-  return n;
+export function addModel(r: Roster, id: string, tier: Tier): Roster {
+  id = id.trim();
+  if (!validId(id) || r.models.some((m) => m.id === id)) return r;
+  return { ...r, models: [...r.models, { id, tier, roles: [], fallback: [] }] };
 }
 
-export const primary = (c: string[], i: number) => [c[i], ...c.filter((_, k) => k !== i)];
+export const setModel = (r: Roster, id: string, p: Partial<Omit<Model, "id">>): Roster => ({ ...r, models: r.models.map((m) => (m.id === id ? { ...m, ...p } : m)) });
 
-export const removeEntry = (c: string[], i: number) => c.filter((_, k) => k !== i);
+export function moveModel(r: Roster, i: number, d: -1 | 1): Roster {
+  const j = i + d;
+  if (j < 0 || j >= r.models.length) return r;
+  const ms = [...r.models];
+  [ms[i], ms[j]] = [ms[j], ms[i]];
+  return { ...r, models: ms };
+}
+
+/** removeModel drops a model and every fallback that named it. */
+export const removeModel = (r: Roster, id: string): Roster => ({
+  ...r,
+  models: r.models.filter((m) => m.id !== id).map((m) => ({ ...m, fallback: (m.fallback ?? []).filter((f) => f !== id) })),
+});
+
+export function addRole(r: Roster, name: string): Roster {
+  name = name.trim();
+  if (!validRole(name) || r.roles[name]) return r;
+  return { ...r, roles: { ...r.roles, [name]: { spawn: [] } } };
+}
+
+export const setRole = (r: Roster, name: string, role: Role): Roster => ({ ...r, roles: { ...r.roles, [name]: role } });
+
+/** removeRole removes a custom role no model or role still names; built-ins are edited, never removed. */
+export function removeRole(r: Roster, name: string, builtins: string[]): { roster: Roster; error: string } {
+  if (builtins.includes(name)) return { roster: r, error: name + " is a built-in role: edit it, it can't be removed" };
+  const m = r.models.find((x) => x.roles?.includes(name));
+  if (m) return { roster: r, error: m.id + " still has role " + name };
+  const s = Object.entries(r.roles).find(([, x]) => x.spawn.includes(name));
+  if (s) return { roster: r, error: "role " + s[0] + " still spawns " + name };
+  const roles = { ...r.roles };
+  delete roles[name];
+  return { roster: { ...r, roles }, error: "" };
+}
+
+export const setLimit = (r: Roster, k: keyof Limits, v: number): Roster => ({ ...r, limits: { ...r.limits, [k]: v } });
+
+/** checkRoster is the first problem smithy would refuse the roster for, or "". */
+export function checkRoster(r: Roster): string {
+  const { max_depth: d, max_running: n } = r.limits;
+  if (!Number.isInteger(d) || d < 1 || d > 5) return "limits.max_depth must be 1-5";
+  if (!Number.isInteger(n) || n < 0) return "limits.max_running must be 0 or more";
+  for (const [name, role] of Object.entries(r.roles)) for (const s of role.spawn) if (!r.roles[s]) return `role ${name} spawns unknown role "${s}"`;
+  const ids = new Set<string>();
+  for (const m of r.models) {
+    if (!validId(m.id)) return "bad model id " + m.id;
+    if (ids.has(m.id)) return "model " + m.id + " listed twice";
+    ids.add(m.id);
+    for (const x of m.roles ?? []) if (!r.roles[x]) return `model ${m.id}: unknown role "${x}"`;
+  }
+  for (const m of r.models) for (const f of m.fallback ?? []) if (!ids.has(f) || f === m.id) return `model ${m.id}: fallback "${f}" is not another roster model`;
+  return "";
+}
 
 export type Provider = { name: string; url: string; protocol: string; models: string };
 
@@ -42,13 +95,4 @@ export function providersOf(rows: SettingRow[]): Provider[] {
     const p = "provider." + m[1] + ".";
     return [{ name: m[1], url: r.value, protocol: val(p + "protocol"), models: val(p + "models") }];
   });
-}
-
-// entryOf is the chain entry for an agent picked from the list and a model picked for it: <cli>:<model>,
-// the CLI alone for its default, api:<provider>/<model> (an API agent needs a model) or session.
-export function entryOf(agent: string, kind: "cli" | "api", model: string): string {
-  const m = model.trim();
-  if (agent === "session") return "session";
-  if (kind === "api") return m ? agent + "/" + m : "";
-  return m ? agent + ":" + m : agent;
 }

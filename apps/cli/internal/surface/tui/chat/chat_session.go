@@ -368,6 +368,10 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 				m.toks = map[string]int64{}
 			}
 			m.toks[id] += u.Input + u.Output
+			if m.turnOut == nil {
+				m.turnOut = map[string]int64{}
+			}
+			m.turnOut[id] += u.Output
 			if m.ctx == nil {
 				m.ctx = map[string]int64{}
 			}
@@ -454,6 +458,9 @@ func (m *chatView) meta(id string, s api.Session) {
 		if s.Parent != "" {
 			m.sessions[i].parent = s.Parent
 		}
+		if s.Role != "" {
+			m.sessions[i].role = s.Role
+		}
 		m.sessions[i].goal, m.sessions[i].goalState = s.Goal, s.GoalState
 		if !s.Created.IsZero() {
 			m.sessions[i].since = s.Created
@@ -532,10 +539,12 @@ func (m *chatView) listed() []chatSession {
 		if s.archived != m.showArchived || (!m.showStale && m.stale(s)) || !m.sessMatch(s) {
 			continue
 		}
+		c := *s
+		c.waits = m.needs(s.id) != ""
 		if m.hereDir(s.dir) {
-			in = append(in, *s)
+			in = append(in, c)
 		} else if m.allProj {
-			out = append(out, *s)
+			out = append(out, c)
 		}
 	}
 	rows := tree(in)
@@ -641,6 +650,9 @@ func (m *chatView) staleFlip() time.Time {
 		if s.archived || (s.state != "done" && s.state != "failed") {
 			continue
 		}
+		if sink := s.doneAt.Add(doneSettle); !s.doneAt.IsZero() && sink.After(m.clockNow()) && sink.Before(until) {
+			until = sink
+		}
 		at := s.active
 		if at.IsZero() {
 			at = s.since
@@ -650,6 +662,25 @@ func (m *chatView) staleFlip() time.Time {
 		}
 	}
 	return until
+}
+
+// lastActivity is a session's last turn or message, else when it started.
+func lastActivity(s chatSession) time.Time {
+	if s.active.After(s.since) {
+		return s.active
+	}
+	return s.since
+}
+
+// tree puts each child under its parent; tops and siblings run by last activity across their
+// subtree, the most recent first, so a just-created session leads the list.
+// doneSettle is how long a session that just finished keeps its place before it drops below
+// the active ones.
+const doneSettle = 4 * time.Second
+
+// settled reports a finished session past its doneSettle moment: it sorts below active work.
+func settled(s chatSession) bool {
+	return s.finished() && !s.waits && (s.doneAt.IsZero() || time.Since(s.doneAt) > doneSettle)
 }
 
 func tree(ss []chatSession) []chatSession {
@@ -665,6 +696,35 @@ func tree(ss []chatSession) []chatSession {
 		} else {
 			tops = append(tops, s)
 		}
+	}
+	latest := map[string]time.Time{}
+	var last func(s chatSession, depth int) time.Time
+	last = func(s chatSession, depth int) time.Time {
+		if t, ok := latest[s.id]; ok || depth > len(ss) {
+			return t
+		}
+		t := lastActivity(s)
+		latest[s.id] = t
+		for _, k := range kids[s.id] {
+			if kt := last(k, depth+1); kt.After(t) {
+				t = kt
+			}
+		}
+		latest[s.id] = t
+		return t
+	}
+	newest := func(a, b chatSession) int {
+		if ra, rb := settled(a), settled(b); ra != rb {
+			if ra {
+				return 1
+			}
+			return -1
+		}
+		return last(b, 0).Compare(last(a, 0))
+	}
+	slices.SortStableFunc(tops, newest)
+	for id := range kids {
+		slices.SortStableFunc(kids[id], newest)
 	}
 	out := make([]chatSession, 0, len(ss))
 	seen := map[string]bool{}
@@ -697,10 +757,9 @@ func (m chatView) parents() map[string]string {
 	return m.stats().parent
 }
 
-// depthIn is how many listed ancestors id has in parent, at most 8.
 func depthIn(parent map[string]string, id string) int {
 	n := 0
-	for p := parent[id]; p != "" && n < 8; p = parent[p] {
+	for p := parent[id]; p != "" && n < 64; p = parent[p] {
 		if _, ok := parent[p]; !ok {
 			break
 		}

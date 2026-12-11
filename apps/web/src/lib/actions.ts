@@ -26,12 +26,15 @@ export const runShell = (id: string, cmd: string, background = false): Promise<i
 // stopJob stops a background task.
 export const stopJob = (id: string): Promise<unknown> => call("POST", "/v1/jobs/" + encodeURIComponent(id) + "/stop", {});
 
-export async function uploadImage(f: Blob): Promise<string> {
+// uploadImage sends a pasted or dropped image to the session's daemon, this machine's or a
+// picked server's, and gives the path that goes with the next message.
+export async function uploadImage(f: Blob, session = ""): Promise<string> {
   if (f.size > 32 << 20) throw new Error("image over 32 MiB");
+  if (!/^image\/(png|jpeg|gif|webp)$/.test(f.type)) throw new Error("only png, jpeg, gif or webp images");
   const b = new Uint8Array(await f.arrayBuffer());
   let s = "";
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return (await call("POST", "/v1/images", { data: btoa(s) })).path;
+  return (await call("POST", session ? sid(session) + "/images" : "/v1/images", { data: btoa(s) })).path;
 }
 
 // sampleAsk is /ask: a question pinned so you can see and try how decisions work.
@@ -51,6 +54,9 @@ export async function removeProvider(name: string) {
   for (const f of ["url", "protocol", "models", "harness"]) await unsetSetting("provider." + name + "." + f);
   await removeKey("provider-" + name);
 }
+/** The roster (models, tiers, roles, limits): read with built-in roles filled in, saved whole. */
+export const loadRoster = (): Promise<import("./roles").RosterView> => call("GET", "/v1/roster");
+export const saveRoster = (roster: import("./roles").Roster) => call("PUT", "/v1/roster", { roster });
 export const setServe = (on: boolean) => call("PUT", "/v1/serve", { on });
 export const runDoctor = (): Promise<{ lines: string[] }> => call("GET", "/v1/doctor");
 export const tokenUsage = <R,>(session: string): Promise<R> => call("GET", "/v1/usage?session=" + encodeURIComponent(session));

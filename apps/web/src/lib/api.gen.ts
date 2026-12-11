@@ -67,6 +67,9 @@ export type Decision = {
   id: string;
   question: string;
   options?: string[];
+  previews?: string[];
+  topic?: string;
+  questions?: Question[];
   multi?: boolean;
   other?: boolean;
   asked: string;
@@ -333,6 +336,14 @@ export type ProjectList = {
   hidden?: string[];
 };
 
+export type Question = {
+  question: string;
+  topic?: string;
+  options?: string[];
+  previews?: string[];
+  other?: boolean;
+};
+
 export type Ready = {
   name: string;
   display: string;
@@ -414,6 +425,12 @@ export type SessionList = {
   total?: number;
 };
 
+export type SessionSlots = {
+  live: number;
+  max: number;
+  queued: number;
+};
+
 export type Setup = {
   agents: Ready[];
   default: AgentChoice;
@@ -444,6 +461,7 @@ export type State = {
   working: boolean;
   service?: boolean;
   api: number;
+  sessions: SessionSlots;
 };
 
 export type StatsReport = {
@@ -588,3 +606,39 @@ export type Methods = {
   subscribe: { params: SubscribeParams; result: SubscribeResult };
   unsubscribe: { params: UnsubscribeParams; result: Record<string, never> };
 };
+
+// FORGE_VERBS stand for "working" while a turn runs, one per turn (kit.ForgeVerbs).
+export const FORGE_VERBS = [
+  "forging",
+  "smelting",
+  "tempering",
+  "quenching",
+  "annealing",
+  "hammering",
+  "stoking",
+  "heating",
+  "casting",
+  "alloying",
+  "bellowing",
+  "riveting",
+  "honing",
+  "welding",
+  "brazing",
+  "soldering",
+  "drawing",
+  "upsetting",
+  "swaging",
+  "fullering",
+  "punching",
+  "drifting",
+  "chiseling",
+  "filing",
+  "grinding",
+  "polishing",
+  "planishing",
+  "refining",
+  "fluxing",
+  "kindling",
+  "shaping",
+  "bending",
+] as const;

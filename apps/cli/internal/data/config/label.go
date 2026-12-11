@@ -16,7 +16,7 @@ type Named struct{ Key, Label string }
 
 // Curated are the settings people change, in the order the TUI's /config lists them first.
 var Curated = []Named{
-	{"ui.theme", "Theme"}, {"chat.transcript", "Transcript"}, {"chat.sidebar", "Sidebar"}, {"ui.agent_tabs", "Show agent tabs"}, {"ui.reduce_motion", "Reduce motion"}, {"ui.splash", "Splash"}, {"ui.home_art", "Home background"}, {"ui.home_art_vis", "Background visibility"}, {"ui.transparency", "Translucent window"}, {"ui.transparency_level", "Transparency"}, {"ui.voice", "Read-aloud voice"},
+	{"ui.theme", "Theme"}, {"chat.transcript", "Transcript"}, {"chat.sidebar", "Sidebar"}, {"ui.agent_tabs", "Show agent tabs"}, {"ui.images", "Chat images"}, {"ui.reduce_motion", "Reduce motion"}, {"ui.splash", "Splash"}, {"ui.home_art", "Home background"}, {"ui.home_art_vis", "Background visibility"}, {"ui.transparency", "Translucent window"}, {"ui.transparency_level", "Transparency"}, {"ui.voice", "Read-aloud voice"},
 	{"session.model", "New sessions start with model"}, {"btw.model", "Side questions (/btw) run on"}, {"roles.main", "Main model chain"}, {"roles.cheap", "Cheap model chain"}, {"roles.strong", "Strong model chain"}, {"roles.decisions", "Decisions model chain"}, {"roles.btw", "/btw model chain"},
 	{"agent.effort", "Effort"}, {"agent.code_mode", "Code mode"}, {"agent.timeout", "Turn timeout"}, {"kit.mcp", "smithy MCP server"},
 	{"tend.daemon", "Tend"}, {"tend.watch", "Tend watches"}, {"tend.label", "Tend label"},
@@ -51,7 +51,7 @@ var labels = map[string]string{
 	"roles.decisions": "Decisions are settled by (role chain)", "roles.btw": "Side questions run on (role chain)",
 	"session.agent": "New sessions start with agent", "btw.model": "Side questions (/btw) run on", "session.model": "New sessions start with model",
 	"schedule.grace": "Missed runs still start within (min)", "session.goal_max_turns": "Goal stops after (turns)", "session.goal_max_cost": "Goal stops after spending ($)",
-	"sessions.auto_archive": "Archive idle sessions after", "session.auto_compact": "Automatically compact context", "session.auto_compact_percent": "Compact context at (%)",
+	"sessions.auto_archive": "Archive idle sessions after", "session.max": "Sessions working at once", "session.auto_compact": "Automatically compact context", "session.auto_compact_percent": "Compact context at (%)",
 	"kit.skills":              "Skills given to every agent",
 	"connect.telegram.notify": "Telegram alerts channel", "connect.telegram.chat": "Telegram chat channel",
 	"connect.telegram.kinds": "Telegram sends these kinds", "connect.telegram.users": "Telegram users who may answer",

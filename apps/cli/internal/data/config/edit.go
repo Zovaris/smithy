@@ -28,6 +28,7 @@ var enums = map[string][]string{
 	"auto.merge":      {"manual", "auto"},
 	"ui.theme":        {"steel", "frost", "plum", "moss", "dune", "dusk", "rose", "flexoki", "tinta"},
 	"ui.transparency": {"auto", "on", "off"},
+	"ui.images":       {"hover", "inline"},
 	"ui.home_art":     {"random", "off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"},
 }
 
@@ -35,7 +36,7 @@ var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.off
 	"ci.none": true, "git.worktree_auto_remove": true, "remote.tailnet_ephemeral": true}
 
 var numbers = map[string]bool{"warden.max": true, "warden.stuck_minutes": true, "ask.timeout": true, "agent.timeout": true,
-	"watch.every": true, "watch.max": true, "decide.timeout": true, "auto.max_per_day": true, "auto.every": true, "auto.session_hours": true,
+	"watch.every": true, "watch.max": true, "decide.timeout": true, "auto.max_per_day": true, "session.max": true, "auto.every": true, "auto.session_hours": true,
 	"auto.max_cost_per_day": true, "session.goal_max_turns": true, "session.goal_max_cost": true, "session.auto_compact_percent": true, "schedule.grace": true, "ui.home_art_vis": true, "ui.transparency_level": true}
 
 // decimals are read with ParseFloat; the other numbers with Atoi.
@@ -128,7 +129,7 @@ func normalizeProvider(key, value string) (string, string, error) {
 	}
 	if m[2] == "harness" {
 		if v != "claude" {
-			return "", "", fmt.Errorf("%s: only claude takes a custom provider (docs/model-roles.md)", key)
+			return "", "", fmt.Errorf("%s: only claude takes a custom provider (docs/roster.md)", key)
 		}
 		return v, "", nil
 	}
@@ -232,6 +233,16 @@ func typed(key, value string) (string, error) {
 				return "", fmt.Errorf("%s must be a whole number from 1 to 99, got %q", key, value)
 			}
 		}
+		if key == "session.max" {
+			if n, err := strconv.Atoi(v); err != nil || n < 20 || n > 100 {
+				return "", fmt.Errorf("%s must be a whole number from 20 to 100, got %q", key, value)
+			}
+		}
+		if key == "auto.max_per_day" {
+			if n, err := strconv.Atoi(v); err != nil || (n != 0 && (n < 50 || n > 200)) {
+				return "", fmt.Errorf("%s must be 0 (no daily limit) or a whole number from 50 to 200, got %q", key, value)
+			}
+		}
 		if key == "ui.home_art_vis" {
 			if n, err := strconv.Atoi(v); err != nil || n < 0 || n > 100 {
 				return "", fmt.Errorf("%s must be a whole number from 0 to 100, got %q", key, value)
@@ -295,9 +306,15 @@ func Apply(repo bool, key, value string) (file, saved, note string, err error) {
 	if saved, note, err = Normalize(key, value); err != nil {
 		return
 	}
-	err = Set(file, key, saved)
+	if err = Set(file, key, saved); err == nil && !repo && Linked != nil {
+		_, _, err = Linked(key)
+	}
 	return
 }
+
+// Linked keeps settings that name one choice in step after key changed in the user's file
+// (roles.LinkMain: roles.main and session.agent/session.model); nil does nothing.
+var Linked func(key string) (now, was string, err error)
 
 // Remove unsets key in the user's or the repo's file, the path `smithy config unset` takes.
 func Remove(repo bool, key string) (string, bool, error) {
@@ -309,5 +326,42 @@ func Remove(repo bool, key string) (string, bool, error) {
 		return "", false, err
 	}
 	found, err := Unset(file, key)
+	if err == nil && found && !repo && Linked != nil {
+		_, _, err = Linked(key)
+	}
 	return file, found, err
+}
+
+// OwnerOnly reports a key only this machine's daemon token changes: it decides who reaches the
+// daemon, where a stored key goes, what the agents' guard, sandbox and kit allow, which commands
+// run, whether secrets show, how many sessions and auto runs go at once, auto merges, or where
+// notifications go. The settings API and the MCP config_set tool both refuse it.
+func OwnerOnly(key string) bool {
+	switch key {
+	case "daemon.allow", "daemon.origins", "daemon.listen", "daemon.trusted_proxies", "daemon.port", "daemon.socket", "files.show_sensitive",
+		"session.max", "auto.max_per_day", "auto.merge":
+		return true
+	}
+	if strings.HasPrefix(key, "notify.") && slices.ContainsFunc([]string{".chat", ".url", ".webhook", ".channel", ".to"}, func(s string) bool { return strings.HasSuffix(key, s) }) {
+		return true
+	}
+	for _, p := range []string{"remote.", "guard.", "kit.", "auto.sandbox", "stack."} {
+		if strings.HasPrefix(key, p) {
+			return true
+		}
+	}
+	if UserOnly(key) || strings.HasPrefix(key, "connect.") && strings.HasSuffix(key, ".users") {
+		return true
+	}
+	for _, k := range append(slices.Clone(Known), Setting{Key: "provider.x.url"}, Setting{Key: "usage.x"}, Setting{Key: "connect.x.users"}) {
+		if strings.HasPrefix(k.Key, key+".") {
+			return true
+		}
+	}
+	return false
+}
+
+// OwnerOnlyError is the refusal for an OwnerOnly key.
+func OwnerOnlyError(key string) error {
+	return fmt.Errorf("%s decides who reaches this daemon or what its agents may do: this needs this machine's daemon token", key)
 }

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 )
 
 // Asker is smithy mcp's ask tool backend: the running daemon records the question and holds the answer.
@@ -35,6 +37,12 @@ func (a *Asker) Ask(ctx context.Context, id, question string, options []string) 
 // AskMulti records a decision whose options may be picked together.
 func (a *Asker) AskMulti(ctx context.Context, id, question string, options []string, multi bool) error {
 	return a.C.AskIn(ctx, a.Session, id, question, options, multi)
+}
+
+// AskSpec records a question with optional previews and topic, from a.Session.
+func (a *Asker) AskSpec(ctx context.Context, q api.AskSpec) error {
+	q.Session = a.Session
+	return a.C.AskSpec(ctx, q)
 }
 
 // OutcomeWait is how long one Outcome call waits on the daemon for the answer.

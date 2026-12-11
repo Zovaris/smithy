@@ -46,7 +46,7 @@ foreground form is for hosts (systemd, a server); on a laptop bare smithy starts
   --agent, --once, --max-hours   as smithy auto serve
 API (every request needs "Authorization: Bearer <~/.smithy/daemon.token>", or through tailscale
 serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
-  GET  /v1/state                 pid, last seq, pending decisions, the loop's heartbeat
+  GET  /v1/state                 pid, last seq, pending decisions, the loop's heartbeat, sessions {live,max,queued}
   GET  /v1/live                  WebSocket live channel (ADR 0018): topic "events" = every event, resumed by seq; ?token= for browsers
   POST /v1/hooks/github, /v1/hooks/linear   signed webhooks (secrets github_webhook, linear_webhook) published to gh/<repo>, linear/<team>
   GET  /v1/metrics               requests per route and live channel counters since start (this machine's token)
@@ -350,6 +350,9 @@ func foreground(ctx context.Context, o runOpts) int {
 		return 1
 	}
 	SweepPastes(PasteRoot(), 24*time.Hour)
+	if !o.demo {
+		api.ReconcileDefault()
+	}
 	defer api.ClosePastes()
 	defer api.StopJobs()
 	if o.demo {
@@ -367,6 +370,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	}
 	api.ServersFile = remote.File()
 	api.Reach = func(ctx context.Context) remote.Invite { return reach(ctx, port) }
+	api.HookBase = fmt.Sprintf("http://127.0.0.1:%d", port)
 	api.Peers = remote.Discoverer{Status: remote.TailscaleStatus}.Discover
 	api.Route = api.RouteIntake(RouteBack)
 	_ = api.Resume()
@@ -383,6 +387,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	spawn(func() {
 		api.RunTails(tctx, time.Second, &Tail{Path: events.File(), Source: "tail:events"}, &Tail{Path: events.ProxyFile(), Source: ProxySource})
 	})
+	spawn(func() { api.PickUpEvery(tctx, time.Second) })
 	api.Tend = NewTender()
 	api.Tend.Sources = func() []TendRef { return mergeRefs(TendSources(), api.SessionTendRefs()) }
 	api.Tend.Slow = func() bool { return api.HooksLive("github") }
@@ -400,6 +405,9 @@ func foreground(ctx context.Context, o runOpts) int {
 		spawn(func() { api.Changes.Run(tctx, api, 20*time.Second) })
 		spawn(func() { api.RunWorktreeSweep(tctx, 15*time.Minute) })
 		spawn(func() { api.RunArchiveSweep(tctx, 15*time.Minute) })
+		if n := api.ArchiveTurnSessions(); n > 0 {
+			api.note("sessions: archived " + strconv.Itoa(n) + " chat-turn session(s)")
+		}
 	}
 	api.Workflows = api.NewWorkflows(workflow.Store{Dir: workflow.Home(), Grace: scheduleGrace()})
 	api.Workflows.Missed(time.Now())
@@ -422,6 +430,7 @@ func foreground(ctx context.Context, o runOpts) int {
 		spawn(func() { RunReport(tctx, hub, time.Hour) })
 		spawn(func() { hub.Run(tctx) })
 	}
+	RaiseFileLimit()
 	life, quit := context.WithCancel(ctx)
 	defer quit()
 	h := auto.Hooks{

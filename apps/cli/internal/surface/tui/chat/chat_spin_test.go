@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -19,7 +20,7 @@ func TestChatSpinnerAdvancesAcrossTicks(t *testing.T) {
 	m.sessions = []chatSession{{id: "s-1", state: "running", turn: time.Now()}}
 	seen := map[string]bool{}
 	for range 12 {
-		seen[ansi.Strip(m.spinRow(100))[:12]] = true
+		seen[string([]rune(ansi.Strip(m.spinRow(100)))[:30])] = true
 		m = chatStep(m, chatFrameMsg{})
 	}
 	if len(seen) < 3 {
@@ -53,5 +54,63 @@ func TestExitIsQuitAlias(t *testing.T) {
 	_, cmd := m.command("/exit")
 	if cmd == nil {
 		t.Fatal("/exit did not quit")
+	}
+}
+
+func TestSpinnerIsAnEmberPulseNotASlash(t *testing.T) {
+	t.Parallel()
+	for _, uni := range []bool{true, false} {
+		th := kit.NewTheme(true, colorprofile.Ascii, uni)
+		for i := range 40 {
+			if g := th.Spinner(i); strings.ContainsAny(g, `|/-\`) {
+				t.Fatalf("unicode=%v frame %d is the slash spinner %q", uni, i, g)
+			}
+		}
+	}
+}
+
+func TestSpinnerHoldsStillUnderReducedMotion(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.th = kit.NewTheme(true, colorprofile.Ascii, true)
+	m.still = true
+	seen := map[string]bool{}
+	for range 12 {
+		seen[m.spinner()] = true
+		m = chatStep(m, chatFrameMsg{})
+	}
+	if len(seen) != 1 {
+		t.Fatalf("reduced motion shows %d frames: %v", len(seen), seen)
+	}
+}
+
+func TestSpinRowUsesTheTurnsVerb(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.width, m.height = 100, 30
+	m.current = "s-1"
+	start := time.Unix(5000, 0)
+	m.sessions = []chatSession{{id: "s-1", state: "running", turn: start}}
+	_, verb := kit.PickTurn("s-1", start)
+	for range 5 {
+		row := ansi.Strip(m.spinRow(100))
+		if !strings.Contains(row, verb) || strings.Contains(row, "working") {
+			t.Fatalf("row %q lacks the turn's verb %q", row, verb)
+		}
+		m = chatStep(m, chatFrameMsg{})
+	}
+}
+
+func TestSpinRowKeepsTheVerbBeforeARunningTool(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.width, m.height = 120, 30
+	m.current = "s-1"
+	start := time.Unix(7000, 0)
+	m.sessions = []chatSession{{id: "s-1", state: "running", turn: start, now: "Read main.go"}}
+	_, verb := kit.PickTurn("s-1", start)
+	row := ansi.Strip(m.spinRow(120))
+	if i, j := strings.Index(row, verb), strings.Index(row, "Read main.go"); i < 0 || j < i {
+		t.Fatalf("row %q: want %q then the tool", row, verb)
 	}
 }

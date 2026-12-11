@@ -16,30 +16,52 @@ type Agent struct {
 	Models  []string // the command that lists its models, when it has one
 	Login   []string // the interactive command that signs a pool account in
 	PoolEnv string   // the env var that points a pool account at its config dir; "" when no pool
+
+	// The ladder: the best rung smithy drives the harness on, and only the fields that differ
+	// between harnesses on it. Empty fields mean the harness has none (or smithy builds it in code).
+	Rung       string
+	Headless   []string
+	JSONFlag   []string
+	ResumeFlag string
+	Hooks      string
 }
+
+const (
+	RungACP      = "acp"
+	RungHeadless = "headless"
+	RungPTY      = "pty"
+)
+
+// HookClaude is the settings-file hook format Claude Code and Qwen Code share.
+const HookClaude = "claude"
 
 // Known lists every agent CLI in pick order: the first installed one runs when AGENT_CLI and
 // AGENT_CMD are unset.
 var Known = []Agent{
-	{Name: "claude", Display: "Claude Code", Bin: "claude", Install: "npm install -g @anthropic-ai/claude-code", Effort: true, Skills: true, Consult: true,
-		Tier: "claude-cli", Login: []string{"claude", "/login"}, PoolEnv: "CLAUDE_CONFIG_DIR"},
-	{Name: "codex", Display: "Codex", Bin: "codex", Install: "npm install -g @openai/codex", Effort: true, Skills: true, Consult: true,
-		Tier: "codex", Login: []string{"codex", "login"}, PoolEnv: "CODEX_HOME"},
-	{Name: "opencode", Display: "OpenCode", Bin: "opencode", Install: "npm install -g opencode-ai", Skills: true, Consult: true,
-		Tier: "opencode", ACP: []string{"opencode", "acp"}, Models: []string{"opencode", "models"},
+	{Name: "claude", Rung: RungHeadless, Display: "Claude Code", Bin: "claude", Install: "npm install -g @anthropic-ai/claude-code", Effort: true, Skills: true, Consult: true,
+		Tier: "claude-cli", JSONFlag: []string{"--output-format", "json"}, ResumeFlag: "--resume", Hooks: HookClaude, Login: []string{"claude", "/login"}, PoolEnv: "CLAUDE_CONFIG_DIR"},
+	{Name: "codex", Rung: RungHeadless, Display: "Codex", Bin: "codex", Install: "npm install -g @openai/codex", Effort: true, Skills: true, Consult: true,
+		Tier: "codex", JSONFlag: []string{"--json"}, ResumeFlag: "resume", Login: []string{"codex", "login"}, PoolEnv: "CODEX_HOME"},
+	{Name: "opencode", Rung: RungACP, Display: "OpenCode", Bin: "opencode", Install: "npm install -g opencode-ai", Skills: true, Consult: true,
+		Tier: "opencode", ResumeFlag: "--continue", ACP: []string{"opencode", "acp"}, Models: []string{"opencode", "models"},
 		Login: []string{"opencode", "auth", "login"}, PoolEnv: "XDG_DATA_HOME"},
-	{Name: "agy", Display: "Antigravity", Bin: "agy", Install: "curl -fsSL https://antigravity.google/cli/install.sh | bash", Skills: true, Consult: true,
+	{Name: "agy", Rung: RungACP, Display: "Antigravity", Bin: "agy", Install: "curl -fsSL https://antigravity.google/cli/install.sh | bash", Skills: true, Consult: true,
 		Tier: "agy", ACP: []string{"agy", "acp"}, Models: []string{"agy", "models"}},
-	{Name: "copilot", Display: "Copilot", Bin: "copilot", Install: "npm install -g @github/copilot", Skills: true, Consult: true,
+	{Name: "copilot", Rung: RungACP, Display: "Copilot", Bin: "copilot", Install: "npm install -g @github/copilot", Skills: true, Consult: true,
 		Tier: "copilot", ACP: []string{"copilot", "--acp"}, Login: []string{"copilot"}, PoolEnv: "COPILOT_HOME"},
-	{Name: "grok", Display: "Grok", Bin: "grok", Install: "curl -fsSL https://x.ai/cli/install.sh | bash", Skills: true, Consult: true,
+	{Name: "grok", Rung: RungACP, Display: "Grok", Bin: "grok", Install: "curl -fsSL https://x.ai/cli/install.sh | bash", Skills: true, Consult: true,
 		Tier: "grok", ACP: []string{"grok", "agent", "stdio"}, Login: []string{"grok"}, PoolEnv: "GROK_HOME"},
-	{Name: "cursor", Display: "Cursor", Bin: "cursor-agent", Install: "curl https://cursor.com/install -fsS | bash", Skills: true,
+	{Name: "cursor", Rung: RungHeadless, Display: "Cursor", Bin: "cursor-agent", Install: "curl https://cursor.com/install -fsS | bash", Skills: true,
 		Tier: "cursor", Models: []string{"cursor-agent", "models"}, Login: []string{"cursor-agent", "login"}, PoolEnv: "CURSOR_CONFIG_DIR"},
-	{Name: "pi", Display: "Pi", Bin: "pi", Install: "npm install -g @mariozechner/pi-coding-agent", Skills: true, Consult: true,
+	{Name: "pi", Rung: RungHeadless, Display: "Pi", Bin: "pi", Install: "npm install -g @mariozechner/pi-coding-agent", Skills: true, Consult: true,
 		Tier: "pi", Login: []string{"pi"}, PoolEnv: "PI_CODING_AGENT_DIR"},
-	{Name: "dsh", Display: "dsh", Bin: "dsh", Install: "see github.com/deepseek-ai/dsh-superagent-prototype", Skills: true, Consult: true,
+	{Name: "dsh", Rung: RungHeadless, Display: "dsh", Bin: "dsh", Install: "see github.com/deepseek-ai/dsh-superagent-prototype", Skills: true, Consult: true,
 		Tier: "dsh", Login: []string{"dsh"}, PoolEnv: "DSH_HOME"},
+	{Name: "qwen", Rung: RungACP, Display: "Qwen Code", Bin: "qwen", Install: "npm install -g @qwen-code/qwen-code",
+		Tier: "qwen", ACP: []string{"qwen", "--acp"}, Headless: []string{"qwen", "--yolo", "-p"},
+		JSONFlag: []string{"--output-format", "json"}, ResumeFlag: "--continue"},
+	{Name: "freehand", Rung: RungACP, Display: "FreeHand", Bin: "freehand", Install: "uv tool install freehand-ai",
+		Tier: "freehand", ACP: []string{"freehand", "acp"}, Headless: []string{"freehand", "-p"}, JSONFlag: []string{"--json"}},
 }
 
 // Lookup is the Known entry named name.

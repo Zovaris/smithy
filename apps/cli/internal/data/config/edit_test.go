@@ -185,3 +185,55 @@ func TestHomeArtSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestOwnerOnlyCoversParentKeys(t *testing.T) {
+	for _, k := range []string{"daemon", "guard", "kit", "remote", "stack", "auto", "connect", "connect.slack", "provider", "linear", "decide"} {
+		if !OwnerOnly(k) {
+			t.Errorf("%s replaces an owner-only subtree: it must be owner-only", k)
+		}
+	}
+	for _, k := range []string{"warden.max", "linear.team", "ui.theme"} {
+		if OwnerOnly(k) {
+			t.Errorf("%s is not owner-only", k)
+		}
+	}
+}
+
+func TestLimitRanges(t *testing.T) {
+	t.Parallel()
+	for _, c := range [][2]string{{"session.max", "20"}, {"session.max", "100"}, {"session.max", "60"}, {"auto.max_per_day", "0"}, {"auto.max_per_day", "50"}, {"auto.max_per_day", "200"}} {
+		if got, _, err := Normalize(c[0], c[1]); err != nil || got != c[1] {
+			t.Errorf("Normalize(%s,%q) = %q %v", c[0], c[1], got, err)
+		}
+	}
+	for _, c := range [][2]string{{"session.max", "19"}, {"session.max", "101"}, {"session.max", "x"}, {"auto.max_per_day", "20"}, {"auto.max_per_day", "49"}, {"auto.max_per_day", "201"}, {"auto.max_per_day", "-1"}} {
+		if _, _, err := Normalize(c[0], c[1]); err == nil {
+			t.Errorf("Normalize(%s,%q) accepted", c[0], c[1])
+		}
+	}
+	want := map[string]string{"session.max": "20", "auto.max_per_day": "50"}
+	for _, s := range Known {
+		if w, ok := want[s.Key]; ok {
+			if s.Default != w {
+				t.Errorf("default %s = %q, want %q", s.Key, s.Default, w)
+			}
+			delete(want, s.Key)
+		}
+	}
+	if len(want) > 0 {
+		t.Errorf("not listed: %v", want)
+	}
+}
+
+func TestOwnerOnlyCoversLimitsMergeAndDestinations(t *testing.T) {
+	for _, k := range []string{"session.max", "auto.max_per_day", "auto.merge", "notify.telegram.chat", "notify.slack.url"} {
+		if !OwnerOnly(k) {
+			t.Errorf("%s must be owner-only: an agent must not raise limits, merge or redirect notifications", k)
+		}
+	}
+	for _, k := range []string{"notify.style", "notify.kinds"} {
+		if OwnerOnly(k) {
+			t.Errorf("%s is not owner-only", k)
+		}
+	}
+}

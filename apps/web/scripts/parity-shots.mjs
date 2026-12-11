@@ -35,9 +35,9 @@ try {
   const box = page.locator("textarea");
   await box.fill("add a health endpoint with a test");
   await page.getByRole("button", { name: "Send" }).click();
-  await page.locator(".decide:not(.done)").first().waitFor({ timeout: 20000 });
+  await page.locator(".askp").first().waitFor({ timeout: 20000 });
   await shot("session-1440");
-  await page.locator(".decide:not(.done) [data-primary]").first().click();
+  await page.locator(".askp .opt").first().click();
   await page.locator(".meta-bar .st.done").first().waitFor({ timeout: 30000 });
 
   await box.fill("!ls -la");

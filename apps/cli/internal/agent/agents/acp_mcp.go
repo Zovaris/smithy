@@ -27,6 +27,9 @@ func ACPMCPServers(o Options, getenv func(string) string) ([]acp.MCPServer, erro
 		if batch, id := cardOf(o.Log, o.Cwd); batch != "" {
 			env["SMITHY_MCP_CARD"] = batch + "/" + id
 		}
+		if o.Profile == "auto" || o.Bg || getenv(WorkerEnv) != "" {
+			env["SMITHY_MCP_WORKER"] = "1"
+		}
 		if key := getenv("SMITHY_SESSION_KEY"); key != "" && !o.ReadOnly {
 			env["SMITHY_SESSION"], env["SMITHY_SESSION_KEY"] = getenv("SMITHY_SESSION"), key
 		}

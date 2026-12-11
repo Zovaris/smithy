@@ -39,15 +39,12 @@ export const I = ({ n, sm }: { n: ShellIcon; sm?: boolean }) => (
   </svg>
 );
 
-// The smithy mark, the spark grid: a 5x5 grid of dots that shrink away from the struck corner
-// (bottom left), the hottest in the accent. The app icon draws the same grid 7x7 at large sizes.
-const DOTS = [...Array(25)].map((_, i) => {
-  const x = i % 5, y = (i / 5) | 0, d = Math.hypot(x, 4 - y) / 4;
-  return [2.4 + x * 4.8, 2.4 + y * 4.8, Math.max(0.9, 2.3 - d * 1.54), d < 0.4] as const;
-});
+// The smithy mark, the anvil: a horned anvil in flat steel with a small hot billet on its face
+// in the accent. The favicon draws the same anvil on its 16px grid.
 export const Mark = () => (
   <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
-    {DOTS.map(([x, y, r, h]) => <circle cx={x} cy={y} r={r} class={h ? "h" : undefined} />)}
+    <path d="M0 6h24v6h-3.75L18 14.25v3l2.25 1.5h2.25v3.75h-18v-3.75h2.25L9 17.25v-3L6.9 12 0 7.2z" />
+    <rect class="h" x="10.5" y="3" width="7.5" height="3" />
   </svg>
 );
 

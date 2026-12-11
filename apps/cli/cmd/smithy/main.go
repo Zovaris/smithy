@@ -252,6 +252,10 @@ func terminal(f *os.File) bool {
 func registerAll() {
 	registerBuiltins()
 	registerAgents()
+	registerRoster()
+	registerGuide()
+	registerSpawn()
+	registerOnboard()
 	registerAuth()
 	registerAuto()
 	registerBench()

@@ -25,6 +25,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/pool"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
@@ -35,8 +36,10 @@ import (
 const agentUsage = `Harness-agnostic agent runner: runs one headless coding agent on a prompt file.
   smithy agent [--bg] [--cwd <dir>] [--log <file>] [--model <m>] [--effort low|medium] [--timeout <min>]
                [--readonly] [--profile auto] [--backend cli|api] [--role <role>] <prompt-file>
---role main|cheap|strong|decisions|btw runs the role's chain (roles.<role>): the next entry on a
-usage limit, quota or auth error, each fallback said on stderr (docs/model-roles.md).
+--role <role> runs on the roster (smithy roster): its first model with the role at the minimum tier
+(--model cheap|mid|strong, default cheap) or above, then that model's fallbacks on a usage limit,
+quota or auth error; the pick and each try are logged. With a roster, --model <tier> alone means
+role build. Without one, --role main|cheap|strong|decisions|btw runs roles.<role> (docs/roster.md).
 Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list below.
   AGENT_CMD   any shell command; gets the prompt on stdin and in $AGENT_PROMPT_FILE, the model
               in $AGENT_MODEL, and $AGENT_READONLY=1 for read-only runs
@@ -52,8 +55,13 @@ Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list be
   cursor      agent -p --force (Cursor CLI)
   pi          pi -p (--tools read when read-only)
   dsh         dsh headless --approval-policy never (DeepSeek Harness; model via a profile patch)
+  qwen        qwen -p with auto-approve (Qwen Code; no auto-approve when read-only)
+  freehand    freehand -p (Microsoft FreeHand; no sandbox or approvals, so no read-only runs)
+AGENT_PROTOCOL=pty runs the CLI's interactive command in a terminal: the prompt is typed in, and
+  status hooks (working, waiting, done) post to $SMITHY_HOOK_URL with $SMITHY_HOOK_TOKEN when the
+  daemon set them.
 AGENT_PROTOCOL=acp drives the CLI over the Agent Client Protocol instead: agy acp, copilot --acp,
-  grok agent stdio, opencode acp, or an AGENT_CMD that speaks ACP. The prompt goes over the protocol; the answer goes
+  grok agent stdio, opencode acp, qwen --acp, freehand acp, or an AGENT_CMD that speaks ACP. The prompt goes over the protocol; the answer goes
   to the log; finished tool calls and permission answers become events (tool, permission); usage
   goes to <log>.usage.json and a usage event. smithy allows each permission request, and rejects
   it on a read-only run with an entry in the decisions log.
@@ -121,8 +129,9 @@ type Options struct {
 	poolStart                string     // the worktree's HEAD before the first attempt ("" when not a git repo)
 	Inject                   *Injection // the run's injection kit (Inject), added before $AGENT_ARGS
 	Role                     string     // the model role (roles.Names) whose chain the run follows (RunRole)
-	Provider                 string     // the custom provider the CLI reaches (provider.<name>.url), "" for its vendor
-	fail                     *string    // set by RunRole: gets the failover reason instead of the failed run's output
+	Title                    string
+	Provider                 string
+	fail                     *string
 }
 
 // ProfileEnv carries --profile to every smithy agent an agent starts, so workers under an
@@ -288,6 +297,7 @@ type Spec struct {
 	PromptStdin bool
 	Harness     string
 	ACP         bool
+	PTY         bool
 	Model       string // an ACP run's model, set over the protocol after session/new
 }
 
@@ -397,8 +407,10 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 	case "", "cli":
 	case "acp":
 		return buildACP(cli, o, path, extra, getenv)
+	case "pty":
+		return buildPTY(cli, o, path, extra, getenv)
 	default:
-		return Spec{}, fmt.Errorf("smithy agent: AGENT_PROTOCOL=%s: want cli or acp", p)
+		return Spec{}, fmt.Errorf("smithy agent: AGENT_PROTOCOL=%s: want cli, acp or pty", p)
 	}
 	switch cli {
 	case "custom":
@@ -541,9 +553,41 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		a = append(append(append(a, kit...), extra...), "-")
 		stdin = true
 	default:
-		return Spec{}, ErrNoCLI
+		c, ok := catalog.Lookup(cli)
+		if !ok || len(c.Headless) < 2 {
+			return Spec{}, ErrNoCLI
+		}
+		if o.ReadOnly && cli == "freehand" {
+			return Spec{}, errors.New("smithy agent: freehand has no read-only mode (no sandbox, no approvals)")
+		}
+		for _, x := range c.Headless[:len(c.Headless)-1] {
+			if x != "--yolo" || !o.ReadOnly {
+				a = append(a, x)
+			}
+		}
+		opt("--model")
+		a = append(append(append(a, kit...), extra...), c.Headless[len(c.Headless)-1], prompt)
 	}
 	return Spec{Argv: withPath(a, path), PromptStdin: stdin, Harness: cli}, nil
+}
+
+func buildPTY(cli string, o Options, path string, extra []string, getenv func(string) string) (Spec, error) {
+	if cli == "custom" {
+		h := getenv("WARDEN_HARNESS")
+		if h == "" {
+			h = "unknown"
+		}
+		return Spec{Argv: []string{"bash", "-c", getenv("AGENT_CMD")}, Harness: h, PTY: true}, nil
+	}
+	if _, ok := catalog.Lookup(cli); !ok {
+		return Spec{}, ErrNoCLI
+	}
+	a := []string{Bin(cli)}
+	if o.Model != "" {
+		a = append(a, "--model", o.Model)
+	}
+	a = append(a, extra...)
+	return Spec{Argv: withPath(a, path), Harness: cli, PTY: true}, nil
 }
 
 var dshModel = regexp.MustCompile(`^[A-Za-z0-9._:@-]+(/[A-Za-z0-9._:@-]+)*$`)
@@ -604,7 +648,7 @@ func buildACP(cli string, o Options, path string, extra []string, getenv func(st
 	}
 	base, ok := ACPCLIs[cli]
 	if !ok {
-		return Spec{}, fmt.Errorf("smithy agent: %s does not speak ACP (AGENT_PROTOCOL=acp drives agy, copilot, grok, opencode or an AGENT_CMD that does)", cli)
+		return Spec{}, fmt.Errorf("smithy agent: %s does not speak ACP (AGENT_PROTOCOL=acp drives agy, copilot, grok, opencode, qwen, freehand or an AGENT_CMD that does)", cli)
 	}
 	a := slices.Clone(base)
 	a = append(a, extra...)
@@ -761,6 +805,23 @@ func absFile(p string) (string, error) {
 // Run runs one agent and returns the exit code. In the background it prints `<pid> <log>`;
 // otherwise it prints the agent's output once it ends.
 func Run(o Options) int {
+	if Started == nil || o.Bg {
+		return run(o)
+	}
+	end := Started(o, ResolveCLI(os.Getenv, installed))
+	rc := run(o)
+	end(rc)
+	return rc
+}
+
+// Started, when set, is told a headless run (not its --bg launcher) starts on cli and returns the
+// call told its exit code: it emits session_started{parent, role, model} like daemon sessions.
+var Started func(o Options, cli string) (end func(rc int))
+
+// HarnessInstalled reports whether the harness's CLI is on PATH.
+func HarnessInstalled(h string) bool { return harnessInstalled(h) }
+
+func run(o Options) int {
 	cli := ResolveCLI(os.Getenv, installed)
 	if _, ok := APITarget(o, cli); ok {
 		return runAPI(o, cli)
@@ -837,7 +898,7 @@ func Run(o Options) int {
 		}
 		prompt = strings.TrimRight(string(b), "\n")
 	}
-	if o.Inject == nil && os.Getenv("AGENT_PROTOCOL") != "acp" {
+	if o.Inject == nil && os.Getenv("AGENT_PROTOCOL") != "acp" && os.Getenv("AGENT_PROTOCOL") != "pty" {
 		in, err := RunKit(cli, o, os.Getenv)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "smithy agent: smithy mcp not given to %s: %v\n", cli, err)
@@ -949,7 +1010,9 @@ func Run(o Options) int {
 		return 0
 	}
 	var rc int
-	if s.ACP {
+	if s.PTY {
+		rc = runPTY(s, o, prompt, env, out)
+	} else if s.ACP {
 		ao := o
 		ao.Model = s.Model
 		rc = runACP(cmd, ao, prompt, out)
@@ -971,7 +1034,7 @@ func Run(o Options) int {
 			}
 			fmt.Fprintln(os.Stderr, "smithy agent: nothing changed yet; retrying once on the next pool account")
 			o.poolSkip, o.PoolEnv, o.Account = []string{acct.Name}, nil, ""
-			return Run(o)
+			return run(o)
 		}
 		blockCard(o, acct.Name)
 		rc = ExitLimited
@@ -1092,8 +1155,8 @@ loop:
 		case "--effort":
 			o.Effort = args[1]
 		case "--role":
-			if !roles.Valid(args[1]) {
-				fmt.Fprintf(os.Stderr, "smithy agent: unknown role %q (known: %s)\n", args[1], strings.Join(roles.Names, ", "))
+			if r, _ := rosterRoleNames(); !roles.Valid(args[1]) && !slices.Contains(r, args[1]) {
+				fmt.Fprintf(os.Stderr, "smithy agent: unknown role %q (known: %s)\n", args[1], strings.Join(append(r, roles.Names...), ", "))
 				return 2
 			}
 			o.Role = args[1]
@@ -1130,11 +1193,33 @@ loop:
 	if o.Effort, capped = ClampEffort(o.Effort); capped {
 		fmt.Fprintf(os.Stderr, "smithy agent: effort %q capped at %s\n", asked, o.Effort)
 	}
+	rc, plain := runChosen(o)
+	if plain {
+		noteUse(o, rc)
+	}
+	return rc
+}
+
+func runChosen(o Options) (rc int, plain bool) {
+	if r, present := rosterRoleNames(); present {
+		if o.Role != "" {
+			role, min := rosterRole(o.Role, o.Model)
+			if slices.Contains(r, role) {
+				return RunRoster(o, role, min, o.Role), false
+			}
+		} else if roster.Tier(o.Model).Rank() >= 0 {
+			return RunRoster(o, roster.Build, o.Model, roster.Build), false
+		}
+	}
 	if o.Role != "" {
-		return RunRole(o)
+		if !roles.Valid(o.Role) {
+			fmt.Fprintf(os.Stderr, "smithy agent: role %s needs a roster (smithy roster)\n", o.Role)
+			return 2, false
+		}
+		return RunRole(o), false
 	}
 	o.Provider = os.Getenv(roles.ProviderEnv)
-	return Run(o)
+	return Run(o), true
 }
 
 func isFile(p string) bool {
@@ -1218,12 +1303,20 @@ const AutoNote = "Unattended run: shell access is limited by policy. If a comman
 	"where they exist. Report blocked only when a git, gh, test or smithy step your task needs " +
 	"is denied in its simplest form."
 
-// ResolveTier turns a tier name (cheap, mid, strong, judge) into the user's model for that CLI's
+func rosterRoleNames() ([]string, bool) {
+	r, _, err := roster.Current()
+	if err != nil {
+		return roster.BuiltIns, false
+	}
+	return r.RoleNames(), r.Present
+}
+
+// ResolveTier turns a tier name (cheap, mid, strong) into the user's model for that CLI's
 // harness; an unset tier gives "" (the CLI's default model) with one warning. Any other value is a
 // model name and passes through.
 func ResolveTier(cli, model string) string {
 	switch model {
-	case "cheap", "mid", "strong", "judge":
+	case "cheap", "mid", "strong":
 	default:
 		return model
 	}

@@ -1,3 +1,4 @@
+import { Fragment } from "preact";
 import { useState } from "preact/hooks";
 import { dur, run, type Step } from "../lib/timeline";
 import type { Sess, Store } from "../lib/store";
@@ -18,12 +19,15 @@ export function Timeline({ store, s }: { store: Store; s: Sess }) {
     return <span class="tl-track" aria-hidden="true"><span class={"tl-bar " + x.status} style={`left:${Math.min(l, 99.5).toFixed(2)}%;width:max(2px,${w.toFixed(2)}%)`} /></span>;
   };
   const row = (x: Step, deep: boolean) => (
-    <li class={"tl-r" + (deep ? " deep" : "") + " " + x.status} key={x.id}>
+    <Fragment key={x.id}>
+    <li class={"tl-r" + (deep ? " deep" : "") + " " + x.status}>
       <span class="tl-n" title={x.arg ? x.name + " " + x.arg : x.name}><b>{x.name}</b>{x.arg && <span> {x.arg}</span>}</span>
       {bar(x)}
       <span class="tl-d">{x.status === "run" ? "running" : dur(x.end - x.start)}</span>
       <span class="tl-s" aria-label={x.status === "err" ? "failed" : x.status === "run" ? "running" : "ok"}>{MARK[x.status]}</span>
     </li>
+    {x.result && <li class={"tl-sum" + (deep ? " deep" : "")} title={x.result}>{x.result}</li>}
+    </Fragment>
   );
   const flat = r.steps.flatMap((x) => [[x, false] as const, ...(x.sub ?? []).map((y) => [y, true] as const)]);
   const shown = all ? flat : flat.slice(0, FIRST);

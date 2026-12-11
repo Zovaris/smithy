@@ -1,0 +1,1 @@
+{"kind": "refactor", "prompt": "Across every file in the package, rename the type Item to Product and its field Price to Cents (the unit is cents). Update every caller, comment and function name that mentions the old names (Cheapest keeps its name). Behaviour must not change; the tests already use the new names."}

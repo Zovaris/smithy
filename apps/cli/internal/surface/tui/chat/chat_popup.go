@@ -66,6 +66,7 @@ var slashCommands = []slashCommand{
 	{"usage", "", "tokens in, out and cached, and cost: this session, today, this week, all time, per agent and model"},
 	{"channels", "[test]", "chat connectors' notifications and chat channels; test sends a test message to each"},
 	{"board", "[task dir]", "the task files by status: move, filter by task dir, open a file or its PR"},
+	{"chill", "", "while a turn runs, a calm full-screen forge; asks and finished sessions show on it, ↑ replies, esc returns"},
 	{"sidebar", "", "show or hide the right sidebar: context, cost and linked PRs"},
 	{"links", "[TK-123|#12|PR url]", "this session's PRs and issues, live; with a ref, link it"},
 	{"decisions", "", "what waits on you: answer each question and approval in turn"},

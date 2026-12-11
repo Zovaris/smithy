@@ -38,10 +38,17 @@ type Tool struct {
 	Call              func(ctx context.Context, a Args) (string, error)
 }
 
-// Server serves Tools over one stdio connection.
+// Prompt is one MCP prompt: text a person picks in the host (a slash command), never something
+// an agent calls. It takes no arguments.
+type Prompt struct {
+	Name, Description, Text string
+}
+
+// Server serves Tools and Prompts over one stdio connection.
 type Server struct {
 	Name, Version string
 	Tools         []Tool
+	Prompts       []Prompt
 	Allowed       func(name string) bool
 }
 
@@ -105,7 +112,11 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 			if slices.Contains(versions, p.ProtocolVersion) {
 				v = p.ProtocolVersion
 			}
-			send(r.ID, map[string]any{"protocolVersion": v, "capabilities": map[string]any{"tools": map[string]any{}},
+			caps := map[string]any{"tools": map[string]any{}}
+			if len(s.Prompts) > 0 {
+				caps["prompts"] = map[string]any{}
+			}
+			send(r.ID, map[string]any{"protocolVersion": v, "capabilities": caps,
 				"serverInfo": map[string]any{"name": s.Name, "version": s.Version}}, nil)
 		case "ping":
 			send(r.ID, map[string]any{}, nil)
@@ -118,6 +129,27 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 				list = append(list, map[string]any{"name": t.Name, "description": t.Description, "inputSchema": t.Schema})
 			}
 			send(r.ID, map[string]any{"tools": list}, nil)
+		case "prompts/list":
+			list := []map[string]any{}
+			for _, p := range s.Prompts {
+				list = append(list, map[string]any{"name": p.Name, "description": p.Description, "arguments": []any{}})
+			}
+			send(r.ID, map[string]any{"prompts": list}, nil)
+		case "prompts/get":
+			var p struct {
+				Name string `json:"name"`
+			}
+			if err := json.Unmarshal(r.Params, &p); err != nil {
+				send(r.ID, nil, &rpcError{-32602, "bad params"})
+				continue
+			}
+			i := slices.IndexFunc(s.Prompts, func(x Prompt) bool { return x.Name == p.Name })
+			if i < 0 {
+				send(r.ID, nil, &rpcError{-32602, "unknown prompt " + text.Clean(p.Name)})
+				continue
+			}
+			send(r.ID, map[string]any{"description": s.Prompts[i].Description, "messages": []map[string]any{
+				{"role": "user", "content": map[string]any{"type": "text", "text": s.Prompts[i].Text}}}}, nil)
 		case "tools/call":
 			var p struct {
 				Name      string         `json:"name"`
@@ -256,6 +288,27 @@ func (a Args) Bool(k string) (bool, error) {
 		return false, fmt.Errorf("%s must be true or false", k)
 	}
 	return b, nil
+}
+
+// Markdown is argument k: at most n multi-line strings of at most max bytes each.
+func (a Args) Markdown(k string, n, max int) ([]string, error) {
+	v, ok := a[k]
+	if !ok || v == nil {
+		return nil, nil
+	}
+	l, ok := v.([]any)
+	if !ok || len(l) > n {
+		return nil, fmt.Errorf("%s must be a list of at most %d strings, one per option", k, n)
+	}
+	out := make([]string, 0, len(l))
+	for _, x := range l {
+		s, ok := x.(string)
+		if !ok || len(s) > max {
+			return nil, fmt.Errorf("each of %s must be a string of at most %d bytes", k, max)
+		}
+		out = append(out, s)
+	}
+	return out, nil
 }
 
 // Strings is argument k: at most n one-line strings of at most max bytes each.
