@@ -1,6 +1,6 @@
 [package]
 name = "smithy-shell"
-version = "0.30.2"
+version = "0.31.0"
 description = "smithy desktop: one window per daemon, tray and native notifications"
 edition = "2024"
 license = "Apache-2.0"

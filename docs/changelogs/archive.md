@@ -2,6 +2,16 @@
 
 Older versions, newest first. The current ones are in [CHANGELOG.md](../CHANGELOG.md).
 
+## v0.30.1 — 2026-12-08 — desktop
+
+### Fixed
+
+- Desktop app builds on Windows again: the web build scripts turned their own path into `D:\D:\...` there.
+
+### Details
+
+- Tests: a failing `go test` in `tests/run.sh` prints its first run instead of rerunning; the `internal/auto` test home names any file left behind when it cannot be removed.
+
 ## v0.30.0 — 2026-12-08 — desktop
 
 ### Highlights
