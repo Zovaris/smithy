@@ -246,6 +246,7 @@ helper() {
 }
 helper rg ripgrep "smithy search --code uses git ls-files or rg on PATH"
 helper smithy-md "markdown helper" "the Plans view shows plain markdown"
+helper smithy-ai "model helper" "the provider SDKs run in it; without it no model can be reached"
 [ -e "$home" ] || { mkdir -p "$home" && : > "$home/.smithy-home"; }  # the marker lets uninstall --purge know the folder is smithy's
 say "installed v$version to $vdir/$version/$exe, command $bindir/$exe"
 case ":$PATH:" in
