@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 var bin string
@@ -350,7 +352,7 @@ func TestPRStateSignedOut(t *testing.T) {
 	repo, env := sandbox(t)
 	bin := filepath.Join(filepath.Dir(repo), "bin")
 	gh := "#!/bin/sh\necho 'You are not logged into any GitHub hosts.' >&2\nexit 1\n"
-	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(gh), 0o755); err != nil {
+	if err := testkit.Exe(filepath.Join(bin, "gh"), gh); err != nil {
 		t.Fatal(err)
 	}
 	out, e, code := run(t, repo, env, "pr-state", "1")

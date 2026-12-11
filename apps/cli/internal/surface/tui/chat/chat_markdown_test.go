@@ -2,7 +2,6 @@ package chat
 
 import (
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -14,6 +13,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mdrender"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -226,7 +226,7 @@ func TestMarkdownHangingHelperNeverFreezesTheChat(t *testing.T) {
 		t.Skip("shell stand-in")
 	}
 	hang := filepath.Join(t.TempDir(), "smithy-md")
-	if err := os.WriteFile(hang, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil {
+	if err := testkit.Exe(hang, "#!/bin/sh\nexec sleep 30\n"); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("SMITHY_MD", hang)

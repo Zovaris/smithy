@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 type fixture struct{ home, sh, data, bin, kept, other, rc string }
@@ -89,7 +91,7 @@ func TestCopiedBinaryRemovedOnlyWhenItIsSmithys(t *testing.T) {
 	f := setup(t)
 	link := filepath.Join(f.bin, "smithy")
 	os.Remove(link)
-	os.WriteFile(link, []byte("bin"), 0o755) // a copy of versions/0.21.0/smithy
+	testkit.Exe(link, "bin") // a copy of versions/0.21.0/smithy
 	var out bytes.Buffer
 	Run([]string{"--yes"}, strings.NewReader(""), false, &out, "")
 	if exists(link) {
@@ -97,7 +99,7 @@ func TestCopiedBinaryRemovedOnlyWhenItIsSmithys(t *testing.T) {
 	}
 	f = setup(t)
 	os.Remove(link)
-	os.WriteFile(link, []byte("someone else's smithy"), 0o755)
+	testkit.Exe(link, "someone else's smithy")
 	out.Reset()
 	Run([]string{"--yes"}, strings.NewReader(""), false, &out, "")
 	if !exists(link) {
@@ -189,7 +191,7 @@ func TestShortcutAndDesktopLinksRemovedOnlyWhenTheyAreSmithys(t *testing.T) {
 	f := setup(t)
 	os.Symlink(filepath.Join(f.data, "versions", "0.21.0", "smithy"), filepath.Join(f.bin, "smt"))
 	os.MkdirAll(filepath.Join(f.data, "desktop"), 0o755)
-	os.WriteFile(filepath.Join(f.data, "desktop", "smithy-desktop.AppImage"), []byte("app"), 0o755)
+	testkit.Exe(filepath.Join(f.data, "desktop", "smithy-desktop.AppImage"), "app")
 	os.Symlink(filepath.Join(f.data, "desktop", "smithy-desktop.AppImage"), filepath.Join(f.bin, "smithy-desktop"))
 	var out bytes.Buffer
 	if c := Run([]string{"--yes"}, strings.NewReader(""), false, &out, ""); c != 0 {
@@ -202,7 +204,7 @@ func TestShortcutAndDesktopLinksRemovedOnlyWhenTheyAreSmithys(t *testing.T) {
 	}
 
 	f = setup(t)
-	os.WriteFile(filepath.Join(f.bin, "smt"), []byte("someone else's smt"), 0o755)
+	testkit.Exe(filepath.Join(f.bin, "smt"), "someone else's smt")
 	if c := Run([]string{"--yes"}, strings.NewReader(""), false, &out, ""); c != 0 {
 		t.Fatalf("exit %d\n%s", c, out.String())
 	}

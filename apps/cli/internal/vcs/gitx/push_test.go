@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 // Not parallel: it puts a git that never answers first on PATH and shortens PushTimeout.
@@ -14,7 +16,7 @@ func TestPushStopsAtItsTimeout(t *testing.T) {
 		t.Skip("shell stand-in")
 	}
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil { // #nosec G306 -- stand-in must be executable
+	if err := testkit.Exe(filepath.Join(bin, "git"), "#!/bin/sh\nexec sleep 30\n"); err != nil { // #nosec G306 -- stand-in must be executable
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))

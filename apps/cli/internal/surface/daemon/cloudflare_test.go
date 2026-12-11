@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/net/tunnel"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/workflow"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 // fakeCloudflared is a script that prints a quick tunnel URL and waits, as cloudflared does.
@@ -24,7 +24,7 @@ func fakeCloudflared(t *testing.T) string {
 		t.Skip("shell script")
 	}
 	p := filepath.Join(t.TempDir(), "cloudflared")
-	os.WriteFile(p, []byte("#!/bin/sh\necho 'INF |  https://quick-test-1.trycloudflare.com  |' >&2\nexec sleep 60\n"), 0o755)
+	testkit.Exe(p, "#!/bin/sh\necho 'INF |  https://quick-test-1.trycloudflare.com  |' >&2\nexec sleep 60\n")
 	return p
 }
 

@@ -16,6 +16,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/cards"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func TestSummarize(t *testing.T) {
@@ -79,7 +80,7 @@ func sandbox(t *testing.T) env {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(fakeGH), 0o755); err != nil {
+	if err := testkit.Exe(filepath.Join(bin, "gh"), fakeGH); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(filepath.Join(root, "work"))

@@ -88,7 +88,7 @@ func (m chatView) jobsLoaded(msg jobsMsg) (chatView, tea.Cmd) {
 		m.jobs.out = *msg.one
 	}
 	seq := m.jobs.seq
-	return m, tea.Tick(jobsEvery, func(time.Time) tea.Msg { return jobsTickMsg{seq: seq} })
+	return m, tick(jobsEvery, func(time.Time) tea.Msg { return jobsTickMsg{seq: seq} })
 }
 
 func (m chatView) jobsKey(msg tea.KeyPressMsg) (chatView, tea.Cmd) {

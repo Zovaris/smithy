@@ -62,10 +62,13 @@ func New(name, key, baseURL string) (apiloop.Provider, error) {
 	if baseURL != "" {
 		opts = append(opts, ooption.WithBaseURL(baseURL))
 	}
+	// Only the two services in use, not openai.NewClient: the full client links
+	// every OpenAI service (audio, batches, realtime…) into the binary.
+	opts = append(openai.DefaultClientOptions(), opts...)
 	if info.Protocol == apiloop.ProtoResponses {
-		return responsesP{openai.NewClient(opts...)}, nil
+		return responsesP{responses.NewResponseService(opts...)}, nil
 	}
-	return chatP{openai.NewClient(opts...), name == "openrouter"}, nil
+	return chatP{openai.NewChatCompletionService(opts...), name == "openrouter"}, nil
 }
 
 func maxTokens(r apiloop.Request) int64 {
@@ -228,7 +231,7 @@ func (p anthropicP) Stream(ctx context.Context, r apiloop.Request, onText func(s
 	return rep, nil
 }
 
-type responsesP struct{ c openai.Client }
+type responsesP struct{ c responses.ResponseService }
 
 func (p responsesP) Stream(ctx context.Context, r apiloop.Request, onText func(string)) (apiloop.Reply, error) {
 	params := responses.ResponseNewParams{Model: r.Model, MaxOutputTokens: openai.Int(maxTokens(r)), Store: openai.Bool(false)}
@@ -259,7 +262,7 @@ func (p responsesP) Stream(ctx context.Context, r apiloop.Request, onText func(s
 	}
 	params.Input = responses.ResponseNewParamsInputUnion{OfInputItemList: in}
 	started := time.Now()
-	s := p.c.Responses.NewStreaming(ctx, params)
+	s := p.c.NewStreaming(ctx, params)
 	defer s.Close()
 	var done *responses.Response
 	for s.Next() {
@@ -317,7 +320,7 @@ func (p responsesP) Stream(ctx context.Context, r apiloop.Request, onText func(s
 }
 
 type chatP struct {
-	c          openai.Client
+	c          openai.ChatCompletionService
 	reportCost bool
 }
 
@@ -360,7 +363,7 @@ func (p chatP) Stream(ctx context.Context, r apiloop.Request, onText func(string
 			}
 		}
 	}
-	s := p.c.Chat.Completions.NewStreaming(ctx, params)
+	s := p.c.NewStreaming(ctx, params)
 	defer s.Close()
 	var acc openai.ChatCompletionAccumulator
 	var cost *float64

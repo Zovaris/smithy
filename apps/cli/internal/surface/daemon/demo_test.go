@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 type demoEmit struct {
@@ -93,8 +94,8 @@ func TestDemoReadyLooksOnlyOnPath(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("PATH", bin)
 	os.MkdirAll(filepath.Join(home, ".local", "bin"), 0o755)
-	os.WriteFile(filepath.Join(home, ".local", "bin", "opencode"), []byte("#!/bin/sh\n"), 0o755)
-	os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\n"), 0o755)
+	testkit.Exe(filepath.Join(home, ".local", "bin", "opencode"), "#!/bin/sh\n")
+	testkit.Exe(filepath.Join(bin, "claude"), "#!/bin/sh\n")
 	var ready []string
 	for _, r := range DemoReady() {
 		if r.Ready && r.Kind == "cli" {

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func onboardSandbox(t *testing.T, tiers bool) (repo string, env []string, cfg string) {
@@ -21,7 +23,7 @@ func onboardSandbox(t *testing.T, tiers bool) (repo string, env []string, cfg st
 			env[i] = e
 		}
 	}
-	if err := os.WriteFile(filepath.Join(pathDir, "claude"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+	if err := testkit.Exe(filepath.Join(pathDir, "claude"), "#!/bin/sh\nexit 0\n"); err != nil {
 		t.Fatal(err)
 	}
 	cfg = filepath.Join(home, "config.json")

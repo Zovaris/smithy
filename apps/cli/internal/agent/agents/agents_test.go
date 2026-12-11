@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
@@ -648,7 +649,7 @@ func TestSmithyPathsIncludesEverySkillLauncher(t *testing.T) {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(d, "smithy"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		if err := testkit.Exe(filepath.Join(d, "smithy"), "#!/bin/sh\n"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -692,7 +693,7 @@ func fakeClaude(t *testing.T) (prompt, log string) {
 	t.Helper()
 	d := t.TempDir()
 	bin := filepath.Join(d, "claude")
-	os.WriteFile(bin, []byte("#!/bin/sh\necho 'a warning' >&2\necho '{\"type\":\"result\",\"result\":\"all done\",\"total_cost_usd\":0.25,\"usage\":{\"input_tokens\":3,\"output_tokens\":7,\"cache_read_input_tokens\":11,\"cache_creation_input_tokens\":13}}'\n"), 0o755)
+	testkit.Exe(bin, "#!/bin/sh\necho 'a warning' >&2\necho '{\"type\":\"result\",\"result\":\"all done\",\"total_cost_usd\":0.25,\"usage\":{\"input_tokens\":3,\"output_tokens\":7,\"cache_read_input_tokens\":11,\"cache_creation_input_tokens\":13}}'\n")
 	t.Setenv("AGENT_CLI", bin)
 	t.Setenv("SMITHY_HOME", d)
 	prompt = filepath.Join(d, "p.md")
@@ -779,7 +780,7 @@ func TestResolveTier(t *testing.T) {
 func TestAgentWithoutEffortFlagIgnoresEffortSilently(t *testing.T) {
 	d := t.TempDir()
 	bin := filepath.Join(d, "opencode")
-	os.WriteFile(bin, []byte("#!/bin/sh\necho done\n"), 0o755)
+	testkit.Exe(bin, "#!/bin/sh\necho done\n")
 	t.Setenv("AGENT_CLI", bin)
 	t.Setenv("SMITHY_HOME", d)
 	t.Setenv("AGENT_EFFORT", "medium")

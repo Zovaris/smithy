@@ -3,7 +3,6 @@ package daemon
 import (
 	"context"
 	"net/http"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mdrender"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 // hangingTool writes a stand-in program that never answers, for the helpers the views run.
@@ -21,7 +21,7 @@ func hangingTool(t *testing.T, name string) string {
 		t.Skip("shell stand-in")
 	}
 	p := filepath.Join(t.TempDir(), name)
-	if err := os.WriteFile(p, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil {
+	if err := testkit.Exe(p, "#!/bin/sh\nexec sleep 30\n"); err != nil {
 		t.Fatal(err)
 	}
 	return p
