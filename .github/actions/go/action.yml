@@ -36,8 +36,11 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: ${{ steps.go-cache.outputs.build }}
-        key: ${{ steps.go-cache.outputs.prefix }}build-${{ inputs.scope }}-${{ github.run_id }}
-        restore-keys: ${{ steps.go-cache.outputs.prefix }}build-${{ inputs.scope }}-
+        key: ${{ steps.go-cache.outputs.prefix }}build-${{ inputs.scope }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
+        # the newest build cache for the same go.sum first, then any newest one for this scope
+        restore-keys: |
+          ${{ steps.go-cache.outputs.prefix }}build-${{ inputs.scope }}-${{ hashFiles('go.sum') }}-
+          ${{ steps.go-cache.outputs.prefix }}build-${{ inputs.scope }}-
     - name: Download Go modules
       # The module proxy sometimes drops a stream mid-download; retry so a cache miss can't fail a job.
       shell: bash

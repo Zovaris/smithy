@@ -66,6 +66,28 @@ jobs:
         run: |
           git fetch -q --depth=1 origin "$CHANGES_BASE"
           go run ./tools/changes check
+  lint:
+    # gofmt, launcher syntax and golangci-lint run beside the tests, so a slow lint doesn't add to them.
+    needs: scope
+    if: |
+      !cancelled() &&
+      needs.scope.result == 'success' && needs.scope.outputs.go == 'true' &&
+      github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/go
+        with:
+          scope: lint
+      - name: Go format, launcher syntax (vet runs inside golangci-lint)
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          sh -n tools/launcher/smithy
+      - name: golangci-lint (config in .golangci.yml)
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
   go:
     # Changelog, gofmt, vet, golangci-lint, go test, every offline test through the binary; into
     # main also -race, the 10s fuzz and a build of every release target.
@@ -87,16 +109,6 @@ jobs:
         with:
           scope: go
       - uses: ./.github/actions/webui
-      - name: Go format, launcher syntax (vet runs inside golangci-lint)
-        if: env.PUSH != 'true' && needs.scope.outputs.go == 'true'
-        run: |
-          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-          sh -n tools/launcher/smithy
-      - name: golangci-lint (config in .golangci.yml)
-        if: env.PUSH != 'true' && needs.scope.outputs.go == 'true'
-        uses: golangci/golangci-lint-action@v9
-        with:
-          version: v2.15.0
       - name: Go tests (coverage; race detector into main)
         if: env.PUSH == 'true' || needs.scope.outputs.go == 'true'
         env:
@@ -216,7 +228,7 @@ jobs:
           findstr /c:"is not installed" "%RUNNER_TEMP%\err.txt" || exit /b 1
   check:
     # the single gate: success when every job passed or was skipped on purpose
-    needs: [scope, go, skills, web, windows-launcher]
+    needs: [scope, lint, go, skills, web, windows-launcher]
     if: always() && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Merge pull request'))
     runs-on: ubuntu-slim
     timeout-minutes: 5
