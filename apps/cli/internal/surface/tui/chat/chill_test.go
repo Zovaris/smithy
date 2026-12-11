@@ -48,7 +48,7 @@ func TestChillOpensAFullScreenSceneWithAQuietStatus(t *testing.T) {
 				t.Fatalf("scene %d: status %q lacks %q", sc, last, want)
 			}
 		}
-		if strings.Contains(last, "tok") {
+		if strings.Contains(last, " tok") { // " tok": the verb may be "stoking"
 			t.Fatalf("scene %d: status %q shows tokens before any are known", sc, last)
 		}
 	}
