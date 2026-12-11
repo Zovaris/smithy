@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
@@ -287,14 +288,16 @@ var findSkill = skills.FindSkill
 
 var missingInHarness = skills.MissingInHarness
 
-func githubMode(r *report) {
+// githubMode reports how smithy reaches GitHub; authed is gh auth status, which Doctor starts
+// early (it asks GitHub, about 0.5 s) so it overlaps the local checks.
+func githubMode(r *report, authed func() bool) {
 	if ok, origin := ghx.OriginIsGitHub(); !ok && origin != "" {
 		r.warn("origin is not a GitHub remote ("+origin+"): ship items stop at a pushed branch, no PR", "point origin at GitHub, or run items as scout/branch-only")
 	}
 	switch ghx.Mode() {
 	case "gh":
 		r.ok("gh found")
-		if ghx.Authed() {
+		if authed() {
 			r.ok("gh signed in")
 			r.ok("github: gh (the GitHub CLI)")
 		} else {
@@ -327,6 +330,10 @@ func Doctor(args []string) int {
 			return 2
 		}
 	}
+	authed := sync.OnceValue(ghx.Authed)
+	if ghx.Mode() == "gh" {
+		go authed()
+	}
 	if !r.quiet {
 		fmt.Println("warden doctor")
 	}
@@ -353,7 +360,7 @@ func Doctor(args []string) int {
 	} else {
 		r.bad("git missing", "install git (brew install git)")
 	}
-	githubMode(r)
+	githubMode(r, authed)
 	h, adapter := harness.Detect()
 	r.ok(fmt.Sprintf("harness: %s (adapter: %s; override with WARDEN_HARNESS)", h, adapter))
 	cli := ""
