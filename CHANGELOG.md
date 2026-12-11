@@ -92,6 +92,7 @@ Older versions: [docs/changelogs/archive.md](docs/changelogs/archive.md).
 
 ### Details
 
+- CI: `go mod download` retries up to three times, so a dropped module proxy stream no longer fails a job.
 - `roster` in config.json (`{limits, models[{id, tier, roles, fallback}], roles}`) is validated by `smithy config set roster` and `smithy roster`: unknown tiers, unknown fields and ids that are not `<harness>:<provider>/<model>[#effort]` are refused; it is read from the user's settings only (TK-195).
 - Built-in roles orchestrate, plan, build, test, review, explore, docs, decide and watch exist without config; custom roles can be added and removed, built-ins only edited.
 - The first load migrates `models.<harness>.<tier>` and `roles.*` into a roster once (tier from `models.*`, roles from `roles.*`); after that the old keys are reported as deprecated.
