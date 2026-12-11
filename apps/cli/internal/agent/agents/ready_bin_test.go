@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func TestDetectReadyNeverClaimsAnotherHarnessBinary(t *testing.T) {
@@ -13,7 +15,7 @@ func TestDetectReadyNeverClaimsAnotherHarnessBinary(t *testing.T) {
 	bin := filepath.Join(home, "bin")
 	os.MkdirAll(grok, 0o755)
 	os.MkdirAll(bin, 0o755)
-	os.WriteFile(filepath.Join(grok, "agent"), []byte("#!/bin/sh\necho grok 1.0\n"), 0o755)
+	testkit.Exe(filepath.Join(grok, "agent"), "#!/bin/sh\necho grok 1.0\n")
 	deps := func(path string) ReadyDeps {
 		return ReadyDeps{LookPath: func(b string) (string, error) { return lookIn(path, b) }, Getenv: func(k string) string {
 			if k == "HOME" {
@@ -25,7 +27,7 @@ func TestDetectReadyNeverClaimsAnotherHarnessBinary(t *testing.T) {
 	if c := readyByName(DetectReady(deps(grok)))["cursor"]; c.Ready {
 		t.Fatalf("Grok's agent binary is not Cursor: %+v", c)
 	}
-	os.WriteFile(filepath.Join(bin, "cursor-agent"), []byte("#!/bin/sh\n"), 0o755)
+	testkit.Exe(filepath.Join(bin, "cursor-agent"), "#!/bin/sh\n")
 	if c := readyByName(DetectReady(deps(grok + string(os.PathListSeparator) + bin)))["cursor"]; !c.Ready || c.Detail != filepath.Join(bin, "cursor-agent") {
 		t.Fatalf("cursor-agent is Cursor: %+v", c)
 	}

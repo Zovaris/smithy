@@ -13,6 +13,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mdrender"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 	"github.com/charmbracelet/colorprofile"
 )
 
@@ -64,7 +65,7 @@ func TestTaskFileRendersThroughTheThemedHelper(t *testing.T) {
 	}
 	_, f1 := boardFixture(t)
 	p := filepath.Join(t.TempDir(), "smithy-md")
-	if err := os.WriteFile(p, []byte("#!/bin/sh\necho RENDERED; echo \"$*\" | grep -o 'theme {\"dark\"'\n"), 0o755); err != nil { // #nosec G306 -- fake helper must be executable
+	if err := testkit.Exe(p, "#!/bin/sh\necho RENDERED; echo \"$*\" | grep -o 'theme {\"dark\"'\n"); err != nil { // #nosec G306 -- fake helper must be executable
 		t.Fatal(err)
 	}
 	t.Setenv("SMITHY_MD", p)
@@ -182,7 +183,7 @@ func TestBoardTaskFileHangingHelperNeverBlocks(t *testing.T) {
 	}
 	_, f1 := boardFixture(t)
 	p := filepath.Join(t.TempDir(), "smithy-md")
-	if err := os.WriteFile(p, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil { // #nosec G306 -- fake helper must be executable
+	if err := testkit.Exe(p, "#!/bin/sh\nexec sleep 30\n"); err != nil { // #nosec G306 -- fake helper must be executable
 		t.Fatal(err)
 	}
 	t.Setenv("SMITHY_MD", p)

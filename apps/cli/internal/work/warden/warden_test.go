@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func init() {
@@ -183,8 +184,8 @@ func newDoctor(t *testing.T, tools ...string) doctorEnv {
 		}
 	}
 	for _, tool := range tools {
-		writeFile(t, filepath.Join(d.bin, tool), "#!/bin/sh\nif [ \"$1 $2\" = \"auth status\" ] && [ -e \""+root+"/signedout\" ]; then exit 1; fi\nexit 0\n")
-		if err := os.Chmod(filepath.Join(d.bin, tool), 0o755); err != nil {
+		// $HOME is root/home: the script names no path of its own, so testkit.Exe shares one copy.
+		if err := testkit.Exe(filepath.Join(d.bin, tool), "#!/bin/sh\nif [ \"$1 $2\" = \"auth status\" ] && [ -e \"$HOME/../signedout\" ]; then exit 1; fi\nexit 0\n"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -450,7 +451,7 @@ func TestDoctorAutoAgent(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "Claude Code", "2.1")
 	os.MkdirAll(dir, 0o755)
 	cx := filepath.Join(dir, "codex")
-	os.WriteFile(cx, []byte("#!/bin/sh\necho codex-cli 9.9\n"), 0o755)
+	testkit.Exe(cx, "#!/bin/sh\necho codex-cli 9.9\n")
 	config.Set(config.UserFile(), "auto.agent", cx)
 	if o, _ := doctor(t, "--quiet"); !strings.Contains(o, "auto.agent codex: workspace-write sandbox with network on") {
 		t.Errorf("codex limit not stated:\n%s", o)

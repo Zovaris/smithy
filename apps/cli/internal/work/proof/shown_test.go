@@ -1,9 +1,10 @@
 package proof
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func TestShownLeavesOneCommandLineBare(t *testing.T) {
@@ -22,7 +23,7 @@ func TestShownLeavesOneCommandLineBare(t *testing.T) {
 func TestShownQuotesAnExistingPathWithASpace(t *testing.T) {
 	t.Parallel()
 	p := filepath.Join(t.TempDir(), "my tool")
-	if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o755); err != nil {
+	if err := testkit.Exe(p, "#!/bin/sh\n"); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := Shown([]string{p}), "'"+p+"'"; got != want {

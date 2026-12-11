@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func TestAutoStatusAndTakeEmpty(t *testing.T) {
@@ -50,7 +52,7 @@ func TestAgentAutoProfileFlags(t *testing.T) {
 	repo, env := sandbox(t)
 	bin := filepath.Join(filepath.Dir(repo), "bin")
 	rec := filepath.Join(filepath.Dir(repo), "claude.argv")
-	os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > "+rec+"\ncat > /dev/null\n"), 0o755)
+	testkit.Exe(filepath.Join(bin, "claude"), "#!/bin/sh\nprintf '%s\\n' \"$@\" > "+rec+"\ncat > /dev/null\n")
 	prompt := filepath.Join(repo, "p.md")
 	os.WriteFile(prompt, []byte("hi"), 0o600)
 	env = append(env, "AGENT_CLI=claude", "AGENT_PERMISSION_MODE=bypassPermissions")
@@ -63,7 +65,7 @@ func TestAgentAutoProfileFlags(t *testing.T) {
 		t.Errorf("claude argv = %q", got)
 	}
 	// A worker the orchestrator starts with a plain `smithy agent` inherits the profile.
-	os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" \"env=$SMITHY_AGENT_PROFILE\" > "+rec+"\ncat > /dev/null\n"), 0o755)
+	testkit.Exe(filepath.Join(bin, "claude"), "#!/bin/sh\nprintf '%s\\n' \"$@\" \"env=$SMITHY_AGENT_PROFILE\" > "+rec+"\ncat > /dev/null\n")
 	if _, errOut, code := run(t, repo, append(env, "SMITHY_AGENT_PROFILE=auto"), "agent", prompt); code != 0 {
 		t.Fatalf("worker: %d %s", code, errOut)
 	}

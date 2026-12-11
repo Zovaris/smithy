@@ -10,6 +10,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/auth"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 // roleSetup puts fake claude and codex CLIs first on PATH, a fresh smithy home and config, and a
@@ -27,8 +28,8 @@ func roleSetup(t *testing.T, role, chain string) (prompt, home string) {
 	claude := "#!/bin/sh\necho \"base=$ANTHROPIC_BASE_URL\" > \"$FAKE_OUT\"\n" +
 		"echo '{\"type\":\"result\",\"is_error\":true,\"result\":\"You have hit your usage limit · resets 3pm\"}'\nexit 1\n"
 	codex := "#!/bin/sh\necho \"codex answered: $*\"\n"
-	os.WriteFile(filepath.Join(bin, "claude"), []byte(claude), 0o755)
-	os.WriteFile(filepath.Join(bin, "codex"), []byte(codex), 0o755)
+	testkit.Exe(filepath.Join(bin, "claude"), claude)
+	testkit.Exe(filepath.Join(bin, "codex"), codex)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("FAKE_OUT", filepath.Join(home, "claude.env"))
 	os.WriteFile(filepath.Join(home, "config.json"), []byte(`{"roles":{"`+role+`":"`+chain+`"},"provider":{"mygw":{"url":"https://gw.example.com"}},"kit":{"mcp":"false"}}`), 0o600)
