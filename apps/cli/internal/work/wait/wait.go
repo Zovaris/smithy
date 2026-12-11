@@ -33,6 +33,9 @@ var allEvents = []string{"checks", "merged", "closed", "conflict", "review", "co
 
 type watcher interface{ poll() ([]string, error) }
 
+// retryDelay spaces the first poll's retries; tests shorten it.
+var retryDelay = 2 * time.Second
+
 // firstPoll polls w up to tries times, waiting delay between tries, so a transient gh or
 // GraphQL error on the first read doesn't end the wait.
 func firstPoll(ctx context.Context, w watcher, tries int, delay time.Duration) ([]string, error) {
@@ -1051,7 +1054,7 @@ func Run(ctx context.Context, args []string) int {
 			var lines []string
 			var err error
 			if first {
-				lines, err = firstPoll(ctx, w, 3, 2*time.Second)
+				lines, err = firstPoll(ctx, w, 3, retryDelay)
 			} else {
 				lines, err = w.poll()
 			}
