@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -290,6 +291,64 @@ func (sv *Server) installSkills(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]string{"output": out})
+}
+
+// agentInstallTimeout bounds one agent CLI install (npm and curl installs take minutes).
+const agentInstallTimeout = 10 * time.Minute
+
+// installAgent is POST /v1/setup/agents/install {"agent": name}: runs that agent CLI's one install
+// command from the catalog on this machine. The app asks the user first, showing the command; the
+// daemon runs only a catalog entry it can run, never text from the request.
+func (sv *Server) installAgent(w http.ResponseWriter, r *http.Request) {
+	if !localOnly(w, r) {
+		return
+	}
+	if code, msg := sameOrigin(r); code != 0 {
+		writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	var req struct {
+		Agent string `json:"agent"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
+		writeJSON(w, 400, map[string]string{"error": `body must be {"agent":"<name>"}`})
+		return
+	}
+	cmd, ok := agents.InstallCommand(req.Agent)
+	if !ok {
+		writeJSON(w, 400, map[string]string{"error": "no install command smithy can run for " + text.Clean(req.Agent)})
+		return
+	}
+	if !sv.installing.CompareAndSwap(false, true) {
+		writeJSON(w, 429, map[string]string{"error": "an install is already running"})
+		return
+	}
+	defer sv.installing.Store(false)
+	run := sv.AgentInstall
+	if run == nil {
+		run = runAgentInstall
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), agentInstallTimeout)
+	defer cancel()
+	out, err := run(ctx, cmd)
+	if err != nil {
+		writeJSON(w, 502, map[string]string{"error": "install failed: " + text.Clean(err.Error()), "output": text.Clean(out)})
+		return
+	}
+	// A CLI installed to a folder this daemon's PATH lacks stays "missing"; say so.
+	found := agents.Installed(req.Agent)
+	writeJSON(w, 200, map[string]any{"ok": true, "output": text.Clean(out), "found": found})
+}
+
+// runAgentInstall runs one install command in sh, with the scrubbed environment the agents get.
+func runAgentInstall(ctx context.Context, command string) (string, error) {
+	if runtime.GOOS == "windows" {
+		return "", errors.New("run it in a shell yourself: " + command)
+	}
+	cmd := exec.CommandContext(ctx, "sh", "-c", command)
+	cmd.Env = agents.Scrub(os.Environ())
+	b, err := cmd.CombinedOutput()
+	return string(b), err
 }
 
 func runSkillsInstall(ctx context.Context, harness string) (string, error) {

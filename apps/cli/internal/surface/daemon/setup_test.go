@@ -165,6 +165,43 @@ func put(t *testing.T, url, body string) (int, map[string]any) {
 	return res.StatusCode, m
 }
 
+func TestSetupAgentInstallRunsOnlyTheCatalogCommand(t *testing.T) {
+	sv, url, _ := setupTest(t)
+	var got []string
+	sv.AgentInstall = func(ctx context.Context, command string) (string, error) {
+		got = append(got, command)
+		return "added 1 package", nil
+	}
+	if code, m := post(t, url+"/v1/setup/agents/install", `{"agent":"claude"}`); code != 200 || m["output"] != "added 1 package" {
+		t.Fatalf("install claude: %d %v", code, m)
+	}
+	if len(got) != 1 || got[0] != "npm install -g @anthropic-ai/claude-code" {
+		t.Fatalf("ran %q, want the catalog command for claude", got)
+	}
+	// An extra field is ignored: the command comes from the catalog only.
+	if code, _ := post(t, url+"/v1/setup/agents/install", `{"agent":"claude","command":"rm -rf ~"}`); code != 200 {
+		t.Fatalf("extra field: %d", code)
+	}
+	if got[len(got)-1] != "npm install -g @anthropic-ai/claude-code" {
+		t.Fatalf("request text reached the shell: %q", got[len(got)-1])
+	}
+	// An entry that only names a page is not run, and neither is an unknown name or no name.
+	for _, body := range []string{`{"agent":"dsh"}`, `{"agent":"nope"}`, `{}`} {
+		if code, _ := post(t, url+"/v1/setup/agents/install", body); code != 400 {
+			t.Fatalf("%s: %d, want 400", body, code)
+		}
+	}
+	if len(got) != 2 {
+		t.Fatalf("refused requests ran a command: %q", got)
+	}
+	sv.AgentInstall = func(ctx context.Context, command string) (string, error) {
+		return "npm ERR! fail", errors.New("exit 1")
+	}
+	if code, m := post(t, url+"/v1/setup/agents/install", `{"agent":"claude"}`); code != 502 || m["output"] != "npm ERR! fail" {
+		t.Fatalf("a failed install shows its output: %d %v", code, m)
+	}
+}
+
 func TestSetupSkillsInstall(t *testing.T) {
 	sv, url, _ := setupTest(t)
 	var got []string
