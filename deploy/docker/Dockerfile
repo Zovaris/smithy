@@ -1,0 +1,65 @@
+# smithy with the agent CLIs preinstalled (Linux). See deploy/docker/README.md.
+#
+# Build (install.sh checks the release's build attestation with gh, which needs a GitHub token;
+# the token is a build secret and is not kept in any layer):
+#   GH_TOKEN=$(gh auth token) docker build -t smithy-local -f deploy/docker/Dockerfile \
+#     --secret id=gh_token,env=GH_TOKEN .
+FROM node:24-bookworm-slim
+
+# The release to install (a published GitHub release of Zovaris/smithy, v0.28 or later).
+ARG SMITHY_VERSION=0.31.0
+# Agent CLIs by catalog name (apps/cli/internal/agent/agents/catalog/catalog.go). Only entries whose
+# catalog install is "npm install -g <package>" are accepted.
+ARG AGENT_CLIS="claude codex"
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    NPM_CONFIG_UPDATE_NOTIFIER=false
+
+# gh comes from GitHub's official apt repository, its signing key checked against the published
+# fingerprint. tini is PID 1, so agent processes are reaped and signals reach the daemon.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl git gnupg tini \
+ && install -d -m 0755 /etc/apt/keyrings \
+ && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+ && gpg --show-keys --with-colons /etc/apt/keyrings/githubcli-archive-keyring.gpg | grep -q '^fpr:.*:2C6106201985B60E6C7AC87323F3D4EA75716059:' \
+ && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+ && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends gh \
+ && rm -rf /var/lib/apt/lists/*
+
+# The agent CLIs, installed the way catalog.go says. The install line is read from the catalog, so
+# the image and smithy cannot disagree; anything but "npm install -g <package>" fails the build.
+COPY apps/cli/internal/agent/agents/catalog/catalog.go /tmp/catalog.go
+RUN set -eu; \
+    for name in $AGENT_CLIS; do \
+      cmd=$(sed -n "s/.*Name: \"$name\",.*Install: \"\([^\"]*\)\".*/\1/p" /tmp/catalog.go | head -n 1); \
+      set -- $cmd; \
+      if [ "$#" -ne 4 ] || [ "$1 $2 $3" != "npm install -g" ]; then \
+        echo "agent $name: catalog install is not an npm install: '$cmd'" >&2; exit 1; \
+      fi; \
+      npm install -g "$4"; \
+    done; \
+    rm -f /tmp/catalog.go; npm cache clean --force
+
+# A non-root user with a home directory. ~/.smithy is the state dir (data and config).
+RUN useradd --create-home --uid 10001 --shell /bin/bash smithy \
+ && install -d -o smithy -g smithy /home/smithy/.smithy /work
+
+USER smithy
+ENV PATH=/home/smithy/.local/bin:$PATH
+# install.sh (bind-mounted, so nothing is left behind): the release's checksum, then its build
+# attestation through gh (GH_TOKEN from the build secret). No SMITHY_ALLOW_UNATTESTED: without a
+# token the build stops here.
+RUN --mount=type=bind,source=install.sh,target=/tmp/install.sh \
+    --mount=type=secret,id=gh_token,required=true,uid=10001 \
+    GH_TOKEN="$(cat /run/secrets/gh_token)" sh /tmp/install.sh --both --yes "$SMITHY_VERSION" \
+ && smithy version
+
+# State survives restarts: mount a named volume here (see README).
+VOLUME ["/home/smithy/.smithy"]
+WORKDIR /work
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+# The daemon listens on 127.0.0.1:7477 inside the container. See README for reaching it from the host.
+CMD ["smithy", "daemon"]
