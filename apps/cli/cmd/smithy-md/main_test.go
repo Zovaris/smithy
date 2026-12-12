@@ -61,7 +61,7 @@ func TestThemeColoursTableRules(t *testing.T) {
 
 func TestReleaseBuildsTheHelperForEveryTarget(t *testing.T) {
 	for file, wants := range map[string][]string{
-		"../../../../tools/scripts/release-build.sh": {`-o "$d/smithy-md$x" ./apps/cli/cmd/smithy-md`, `files="smithy$x smithy-md$x rg$x LICENSE ripgrep-LICENSE.txt"`},
+		"../../../../tools/scripts/release-build.sh": {`-o "$d/smithy-md$x" ./apps/cli/cmd/smithy-md`, `files="smithy$x smithy-md$x smithy-ai$x rg$x LICENSE ripgrep-LICENSE.txt"`},
 		"../../../../.github/workflows/release.yml":  {"tools/scripts/release-build.sh", "subject-path: 'dist/smithy-*'"},
 	} {
 		b, err := os.ReadFile(file)
