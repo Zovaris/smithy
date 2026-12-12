@@ -20,9 +20,9 @@ const Name = "smithy-ai"
 
 // Call is one provider request.
 type Call struct {
-	Provider string         `json:"provider"`
-	Key      string         `json:"key"`
-	BaseURL  string         `json:"base_url,omitempty"`
+	Provider string          `json:"provider"`
+	Key      string          `json:"key"`
+	BaseURL  string          `json:"base_url,omitempty"`
 	Request  apiloop.Request `json:"request"`
 }
 
