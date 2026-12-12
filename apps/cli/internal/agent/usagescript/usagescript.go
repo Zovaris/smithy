@@ -15,11 +15,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const (
@@ -58,8 +59,8 @@ func WindowID(minutes int) string {
 }
 
 var (
-	idRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
-	nameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+	idRe   = lazyre.Lazy(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+	nameRe = lazyre.Lazy(`^[a-z0-9][a-z0-9_-]*$`)
 	known  = map[string]int{"five_hour": 300, "seven_day": 7 * 24 * 60}
 )
 
