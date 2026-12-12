@@ -25,6 +25,7 @@ jobs:
       - uses: ./.github/actions/go
         with:
           scope: go
+          restore: 'false'
       - uses: ./.github/actions/webui
       - name: Compile Go tests and binaries for the pull request cache
         # Only what pull requests read: the coverage build of the go job and the trimpath binary.

@@ -4,6 +4,10 @@ inputs:
   scope:
     description: Name of the job, so jobs that compile different things keep separate build caches
     required: true
+  restore:
+    description: 'false: start the build cache empty (the warm job saves exactly what it compiles, not what an older cache held)'
+    required: false
+    default: 'true'
 outputs:
   warm:
     description: 'true when a build cache was restored'
@@ -33,6 +37,7 @@ runs:
         restore-keys: ${{ steps.go-cache.outputs.prefix }}modules-
     - name: Restore Go build outputs
       id: build
+      if: inputs.restore == 'true'
       uses: actions/cache/restore@v6
       with:
         path: ${{ steps.go-cache.outputs.build }}
