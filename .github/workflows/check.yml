@@ -77,9 +77,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      # scope go: lint only reads the build cache the go job saves (it never saves one), so it
+      # starts from compiled dependencies instead of compiling them cold.
       - uses: ./.github/actions/go
         with:
-          scope: lint
+          scope: go
       - name: Go format, launcher syntax (vet runs inside golangci-lint)
         run: |
           test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
