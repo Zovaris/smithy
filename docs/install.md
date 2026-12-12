@@ -12,20 +12,15 @@ One install gets everything: the `smithy` binary (daemon, TUI, web and the CLI t
 and the skills, which it copies into every agent it finds with `smithy skills install` (no Node
 needed). `--no-skills` skips that step. `npx skills add Zovaris/smithy -g` still works if you prefer the skills CLI.
 
-On a terminal it first asks what this machine is for:
-
-| Role | What it installs |
-|---|---|
-| `server` | the binary, the skills, and the daemon as a service of this user (`smithy daemon install`) |
-| `client` | the binary only; point it at your server with `smithy join <string>` (`smithy remote on` prints it there) |
-| `both` (default) | the binary and the skills; bare `smithy` starts the daemon when you need it |
-
-Scripts pick the role with `--server`, `--client` or `--both`; `--yes` asks nothing (role `both`
-unless a flag says otherwise, and the PATH line is printed, not added); `--dry-run` prints the
-plan and downloads nothing:
+On a terminal it asks what to install: the CLI, the skills (they need the CLI) and the desktop app.
+`--yes` asks nothing and installs the CLI and the skills (the desktop app only with `--desktop`),
+and the PATH line is printed, not added; `--dry-run` prints the plan and downloads nothing. There
+is no role question: `--server`, `--client` and `--both` are accepted and ignored. The daemon
+starts when bare `smithy` needs it. To keep it always on, `smithy daemon install` runs it as a
+service of this user; `install.sh` only suggests that.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s -- --server --yes
+curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s -- --yes
 ```
 
 ## The daemon service
