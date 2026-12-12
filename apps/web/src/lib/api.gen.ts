@@ -351,6 +351,7 @@ export type Ready = {
   ready: boolean;
   detail: string;
   fix?: string;
+  installable?: boolean;
 };
 
 export type ServiceAuto = {
