@@ -151,6 +151,7 @@ type chatView struct {
 	setupSel     int
 	setupStep    setupStep
 	setupNote    string // a fix, an error or install output shown in the open overlay
+	installAsk   string // the agent whose install command is shown, waiting for a second pick
 	modelFor     string
 	modelIn      string // the filter typed over the model list
 	modelSel     int    // the selected row of modelRows

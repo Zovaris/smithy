@@ -1,7 +1,7 @@
 import { api } from "./auth";
 import { type EffortRules, setEffortRules } from "./parity";
 
-export type Ready = { name: string; display?: string; kind: "cli" | "api"; ready: boolean; detail: string; fix?: string };
+export type Ready = { name: string; display?: string; kind: "cli" | "api"; ready: boolean; detail: string; fix?: string; installable?: boolean };
 export type Choice = { agent: string; model?: string };
 export type Kit = { mcp: boolean; skills: string[] };
 export type Harness = {
@@ -84,6 +84,9 @@ export async function loadSetup(): Promise<Setup> {
 export const setDefault = (c: { agent: string; model: string }) => send("PUT", "/v1/setup/default", c);
 export const setKit = (k: Kit) => send("PUT", "/v1/setup/kit", k);
 export const installSkills = (harness = ""): Promise<{ output: string }> => send("POST", "/v1/setup/skills/install", { harness });
+// installAgent runs the catalog's install command for agent CLI name on this machine; found says
+// whether the daemon's PATH now has it.
+export const installAgent = (agent: string): Promise<{ ok: boolean; output: string; found: boolean }> => send("POST", "/v1/setup/agents/install", { agent });
 
 // modelShown is the Model field's closed text: the reported name with its id, or the id as typed.
 export function modelShown(l: ModelList | null, value: string, kind: "cli" | "api"): string {

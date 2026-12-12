@@ -20,6 +20,8 @@ type Ready struct {
 	Ready   bool   `json:"ready"`
 	Detail  string `json:"detail"` // where it was found, or why it is missing
 	Fix     string `json:"fix,omitempty"`
+	// Installable says the app may run Fix for this agent (POST /v1/setup/agents/install).
+	Installable bool `json:"installable,omitempty"`
 }
 
 // ReadyDeps is what DetectReady looks at; DefaultReadyDeps reads this machine.
@@ -126,7 +128,8 @@ func DetectReady(d ReadyDeps) []Ready {
 			out = append(out, Ready{Name: c, Display: DisplayName(c), Kind: "cli", Ready: true, Detail: p})
 			continue
 		}
-		out = append(out, Ready{Name: c, Display: DisplayName(c), Kind: "cli", Detail: Bin(c) + " not found", Fix: InstallHint[c]})
+		_, runnable := InstallCommand(c)
+		out = append(out, Ready{Name: c, Display: DisplayName(c), Kind: "cli", Detail: Bin(c) + " not found", Fix: InstallHint[c], Installable: runnable})
 	}
 	for _, p := range apiloop.Names() {
 		r := Ready{Name: "api:" + p, Display: DisplayName("api:" + p), Kind: "api"}

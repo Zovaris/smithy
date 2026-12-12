@@ -21,7 +21,7 @@ import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import { getJSON, postJSON } from "../lib/client";
 import { loadSetup as refresh } from "../lib/live";
 import { loadSettings, type Settings } from "../lib/actions";
-import { choice, installSkills, isDefault, loadSetup, type Ready, setDefault, setKit, type Setup as S, toggleSkill } from "../lib/setup";
+import { choice, installAgent, installSkills, isDefault, loadSetup, type Ready, setDefault, setKit, type Setup as S, toggleSkill } from "../lib/setup";
 import { configGroups, matchesRow, openSection, saveNote, sectionOf, sections } from "../lib/settingsnav";
 import { fails, notify } from "../lib/notify";
 import { ModelSelect } from "../features/chat/modelselect";
@@ -64,6 +64,17 @@ function AgentRow({ r, s, open, onOpen, onSaved }: { r: Ready; s: S; open: boole
   // status on the right edge with the one action that fits it.
   const name = r.display || agentName(r.name);
   const copy = () => navigator.clipboard.writeText(r.fix || r.detail).then(() => void notify("Install command copied"), fails("Could not copy"));
+  // install runs the catalog command once the user has seen it in the confirm; the daemon refuses
+  // anything else. A CLI on a PATH the daemon lacks stays missing, and the user is told so.
+  const install = async () => {
+    if (!confirm(`Install ${name} on this machine by running:\n\n${r.fix}\n\nContinue?`)) return;
+    setBusy(true);
+    setE("");
+    await installAgent(r.name).then(
+      (x) => { if (!x.found) void notify(`${name} installed, but this smithy can't find it on its PATH yet. Add its folder and restart smithy.`); setBusy(false); onSaved(); },
+      (x) => { setBusy(false); setE(err(x)); },
+    );
+  };
   return (
     <>
       <div class="kv agent-row">
@@ -73,6 +84,11 @@ function AgentRow({ r, s, open, onOpen, onSaved }: { r: Ready; s: S; open: boole
           <Button size="sm" aria-expanded={open} onClick={onOpen}>{cur ? "Change model" : "Use"}</Button>
         ) : r.kind === "api" ? (
           <Button size="sm" onClick={() => navigate("/settings/keys", { replace: true })}>Set key</Button>
+        ) : r.installable ? (
+          <span class="btns">
+            <Button size="sm" title={`Runs: ${r.fix}`} loading={busy} labels={{ loading: "Installing" }} disabled={busy} onClick={install}>Install</Button>
+            <Button size="sm" variant="quiet" aria-label={`Copy the install command for ${name}`} title={r.fix} onClick={copy}>Copy</Button>
+          </span>
         ) : (
           <Button size="sm" disabled={!r.fix} title={r.fix} onClick={copy}>Copy install</Button>
         )}
