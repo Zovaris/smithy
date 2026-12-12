@@ -219,7 +219,9 @@ func NewServer(o ServeOptions, log func(string)) (*Server, error) {
 	if o.Agent == "" {
 		o.Agent = DefaultAgent()
 	}
-	if o.Agent == "" {
+	// Without an agent the daemon still starts (chat, the API and the app need it, not the
+	// autonomous loop): Cycle waits for one. A one-off run has no loop to wait in, so it fails.
+	if o.Agent == "" && o.Once {
 		return nil, agents.ErrNoCLI
 	}
 	if o.Cwd == "" {
@@ -432,6 +434,19 @@ func (sv *Server) Cycle() time.Duration {
 		sv.hb.Every, sv.hb.State, sv.hb.LastCycle = s.Every, "off", now()
 		_ = sv.beat()
 		return time.Duration(s.Every) * time.Second
+	}
+	// No agent yet: look again each cycle, so installing one needs no restart. Logged once.
+	if sv.hb.Agent == "" {
+		sv.hb.Agent = DefaultAgent()
+		if sv.hb.Agent == "" {
+			if sv.hb.State != "no agent" {
+				sv.logf("serve: no agent CLI found; install one (or set auto.agent), the loop waits for it")
+			}
+			sv.hb.Every, sv.hb.State, sv.hb.LastCycle = s.Every, "no agent", now()
+			_ = sv.beat()
+			return time.Duration(s.Every) * time.Second
+		}
+		sv.logf("serve: agent %s found", sv.hb.Agent)
 	}
 	sv.hb.Every, sv.hb.State = s.Every, "polling"
 	_ = sv.beat()
