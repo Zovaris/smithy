@@ -3,7 +3,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main, 'release/**']
+    branches: [main, 'release/**', 'ci/go-cache-restore']
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
