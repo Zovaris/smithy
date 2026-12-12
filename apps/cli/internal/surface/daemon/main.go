@@ -563,6 +563,9 @@ func StartBackground(port int, life Lifecycle, serveArgs []string) (*Info, error
 		}
 		select {
 		case <-exited:
+			if why := lastLogLine(logPath); why != "" {
+				return nil, fmt.Errorf("the daemon exited before it listened: %s (log: %s)", why, logPath)
+			}
 			return nil, fmt.Errorf("the daemon exited before it listened; see %s", logPath)
 		case <-deadline:
 			return nil, fmt.Errorf("daemon pid %d did not listen within 10s; see %s", pid, logPath)
