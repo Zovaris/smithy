@@ -720,6 +720,21 @@ func (c *Client) InstallSkills(ctx context.Context, harness string) (string, err
 	return out.Output, err
 }
 
+// AgentInstall is the result of installing one agent CLI: Found says whether the daemon's PATH now
+// has it.
+type AgentInstall struct {
+	OK     bool   `json:"ok"`
+	Output string `json:"output"`
+	Found  bool   `json:"found"`
+}
+
+// InstallAgent is POST /v1/setup/agents/install: runs the catalog's install command for agent.
+func (c *Client) InstallAgent(ctx context.Context, agent string) (AgentInstall, error) {
+	var out AgentInstall
+	err := c.call(ctx, "POST", "/v1/setup/agents/install", map[string]string{"agent": agent}, &out)
+	return out, err
+}
+
 // Projects is GET /v1/projects: the folders new sessions can start in, and the default.
 func (c *Client) Projects(ctx context.Context) (ProjectList, error) {
 	var l ProjectList
