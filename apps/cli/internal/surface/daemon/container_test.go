@@ -3,15 +3,21 @@ package daemon
 import (
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 )
 
+// containerOrigin is a page origin listed in daemon.origins for the container tests.
+const containerOrigin = "https://app.smithy.test"
+
 // newContainerTest serves the container handler on a real every-interface listener (ListenAll),
 // the one a published container port reaches. Requests go to 127.0.0.1, so the Host is loopback.
-func newContainerTest(t *testing.T) (base string) {
+// It returns the server (to pair devices on it) and the base URL.
+func newContainerTest(t *testing.T) (sv *Server, base string) {
 	t.Helper()
-	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	sv, _ = newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	sv.Origins = []string{containerOrigin}
 	ln, err := ListenAll(0, testToken)
 	if err != nil {
 		t.Fatal(err)
@@ -20,7 +26,7 @@ func newContainerTest(t *testing.T) (base string) {
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
-	return "http://127.0.0.1:" + port
+	return sv, "http://127.0.0.1:" + port
 }
 
 // containerReq sends one request with an optional bearer token and Host (empty: the client's own).
@@ -39,6 +45,22 @@ func containerReq(t *testing.T, method, url, token, host string) int {
 	}
 	res.Body.Close()
 	return res.StatusCode
+}
+
+// containerDo sends one request with extra headers to base (a 127.0.0.1 listener) and returns the
+// response, whose body is already closed.
+func containerDo(t *testing.T, base, method, path string, hdr map[string]string) *http.Response {
+	t.Helper()
+	r, _ := http.NewRequest(method, base+path, nil)
+	for k, v := range hdr {
+		r.Header.Set(k, v)
+	}
+	res, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	return res
 }
 
 func TestListenAllRefusesWithoutToken(t *testing.T) {
@@ -79,7 +101,7 @@ func TestListenAllOptIn(t *testing.T) {
 // daemon token (401 without it), and the token only counts with a loopback Host.
 func TestContainerListenerNeedsToken(t *testing.T) {
 	t.Parallel()
-	base := newContainerTest(t)
+	_, base := newContainerTest(t)
 	cases := []struct {
 		name, method, path, token, host string
 		want                            int
@@ -101,5 +123,73 @@ func TestContainerListenerNeedsToken(t *testing.T) {
 				t.Fatalf("%s %s: got %d, want %d", c.method, c.path, got, c.want)
 			}
 		})
+	}
+}
+
+// TestContainerOptionsNeedDaemonToken: an OPTIONS is exempt only as a true CORS preflight (it names
+// the method it will send, from a listed origin). Any other OPTIONS, and every paired-device token,
+// is refused on the container listener, as a method-less route would otherwise serve it.
+func TestContainerOptionsNeedDaemonToken(t *testing.T) {
+	t.Parallel()
+	sv, base := newContainerTest(t)
+	devTok, _ := pairDevice(t, sv, "laptop", ScopeRW)
+	preflight := map[string]string{"Origin": containerOrigin, "Access-Control-Request-Method": "GET"}
+	unlisted := map[string]string{"Origin": "https://evil.test", "Access-Control-Request-Method": "POST"}
+	cases := []struct {
+		name, method, path string
+		hdr                map[string]string
+		want               int
+	}{
+		{"OPTIONS without ACRM and a paired device token on a method-less route", "OPTIONS", "/v1/servers/x/y", bearer(devTok), 401},
+		{"OPTIONS without ACRM and a paired device token on the tailnet route", "OPTIONS", "/v1/remote/tailnet", bearer(devTok), 401},
+		{"OPTIONS without ACRM and no token", "OPTIONS", "/v1/servers/x/y", nil, 401},
+		{"OPTIONS without ACRM and no token on a plain route", "OPTIONS", "/v1/servers", nil, 401},
+		{"paired device GET /v1/servers", "GET", "/v1/servers", bearer(devTok), 401},
+		{"true preflight from a listed origin needs no token", "OPTIONS", "/v1/servers/x/y", preflight, 204},
+		{"preflight from an unlisted origin needs the token", "OPTIONS", "/v1/servers/x/y", unlisted, 401},
+		{"GET /v1/hello stays public", "GET", "/v1/hello", nil, 200},
+		{"daemon token GET /v1/servers", "GET", "/v1/servers", bearer(testToken), 200},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := containerDo(t, base, c.method, c.path, c.hdr).StatusCode; got != c.want {
+				t.Fatalf("%s %s: got %d, want %d", c.method, c.path, got, c.want)
+			}
+		})
+	}
+}
+
+// TestContainerOptionsWithDaemonTokenMatchesLoopback: with the daemon token and a loopback Host, an
+// OPTIONS on a method-less route is handled as it is on the loopback listener.
+func TestContainerOptionsWithDaemonTokenMatchesLoopback(t *testing.T) {
+	t.Parallel()
+	sv, base := newContainerTest(t)
+	loop := httptest.NewServer(sv.Handler())
+	t.Cleanup(loop.Close)
+	for _, path := range []string{"/v1/servers/x/y", "/v1/remote/tailnet"} {
+		got := containerDo(t, base, "OPTIONS", path, bearer(testToken)).StatusCode
+		want := containerDo(t, loop.URL, "OPTIONS", path, bearer(testToken)).StatusCode
+		if got == http.StatusUnauthorized || got == http.StatusForbidden {
+			t.Fatalf("OPTIONS %s with the daemon token: got %d", path, got)
+		}
+		if got != want {
+			t.Fatalf("OPTIONS %s: container %d, loopback %d", path, got, want)
+		}
+	}
+}
+
+// TestContainerPreflightAnswersWithoutToken: a true preflight from a listed origin is answered by
+// the CORS handling itself, with the origin echoed and no route reached.
+func TestContainerPreflightAnswersWithoutToken(t *testing.T) {
+	t.Parallel()
+	_, base := newContainerTest(t)
+	res := containerDo(t, base, "OPTIONS", "/v1/servers", map[string]string{
+		"Origin": containerOrigin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization, content-type",
+	})
+	if res.StatusCode != http.StatusNoContent {
+		t.Fatalf("preflight: got %d, want 204", res.StatusCode)
+	}
+	if got := res.Header.Get("Access-Control-Allow-Origin"); got != containerOrigin {
+		t.Fatalf("Access-Control-Allow-Origin = %q, want %q", got, containerOrigin)
 	}
 }
