@@ -163,6 +163,23 @@ func Listen(port int) (net.Listener, error) {
 	return ln, nil
 }
 
+// ListenAllEnv is the container opt-in (the image sets it; nothing else does). With it set to "1",
+// the daemon's API listens on every interface so a published container port reaches it, behind
+// the daemon token alone (ContainerHandler). Anything else keeps the loopback listener.
+const ListenAllEnv = "SMITHY_DAEMON_LISTEN_ALL"
+
+// ListenAllOn reports whether ListenAllEnv opts in.
+func ListenAllOn() bool { return os.Getenv(ListenAllEnv) == "1" }
+
+// ListenAll binds 0.0.0.0:port for the container listener. It refuses without the daemon token,
+// the check every request there must pass; an empty token is never a reason to listen wider.
+func ListenAll(port int, token string) (net.Listener, error) {
+	if token == "" {
+		return nil, fmt.Errorf("%s=1 needs the daemon token; refusing to listen on every interface without it", ListenAllEnv)
+	}
+	return net.Listen("tcp", net.JoinHostPort("0.0.0.0", strconv.Itoa(port)))
+}
+
 // ReadInfo reads daemon.json; nil when there is none.
 func ReadInfo() (*Info, error) {
 	b, err := os.ReadFile(InfoFile())
