@@ -9,13 +9,16 @@ import type { Plan, PlanFile, PlanList, TaskCard } from "./api.gen";
 // fileParts is what the file page shows: a task file's title and header lines (Status, Blocked by,
 // PR…) as fields above its body; a file without header lines is all markdown.
 export function fileParts(f: PlanFile): { title: string; fields: [string, string][]; md: string } {
-  return f.fields.length ? { title: f.title, fields: f.fields as [string, string][], md: f.body } : { title: "", fields: [], md: f.text };
+  return f.fields.length
+    ? { title: f.title, fields: f.fields as [string, string][], md: f.body }
+    : { title: "", fields: [], md: f.text };
 }
 
 // fieldOf is how one header line's value shows: a status in its tone, a web link as a link (a pull
 // request as #N), anything else as written.
 export function fieldOf(key: string, value: string): { label: string; href: string; tone: string } {
-  if (key.toLowerCase() === "status") return { label: value, href: "", tone: statusOf({ status: value.toLowerCase() }).tone };
+  if (key.toLowerCase() === "status")
+    return { label: value, href: "", tone: statusOf({ status: value.toLowerCase() }).tone };
   const href = /^https?:/i.test(value.trim()) ? safeHref(value) : "";
   return { label: href ? prLabel(value) : value, href, tone: "" };
 }
@@ -26,13 +29,17 @@ const e = encodeURIComponent;
 
 export const loadPlans = (all?: boolean) => getJSON<PlanList>(scoped("/v1/plans", all));
 export const loadPlan = (repo: string, plan: string) => getJSON<Plan>(`/v1/plans/${e(repo)}/${e(plan)}`);
-export const loadPlanFile = (repo: string, plan: string, file: string) => getJSON<PlanFile>(`/v1/plans/${e(repo)}/${e(plan)}/${e(file)}`);
+export const loadPlanFile = (repo: string, plan: string, file: string) =>
+  getJSON<PlanFile>(`/v1/plans/${e(repo)}/${e(plan)}/${e(file)}`);
 
 export type At = { repo?: string; plan?: string; file?: string };
 
 // plansAt is what a location opens: nothing (the list), a plan, or one of its files.
 export function plansAt(loc: string): At {
-  const [head, repo, plan, file] = loc.replace(/^#?\/?/, "").split("?")[0].split("/");
+  const [head, repo, plan, file] = loc
+    .replace(/^#?\/?/, "")
+    .split("?")[0]
+    .split("/");
   if (head !== "plans" || !repo || !plan) return {};
   const d = (s: string) => {
     try {
@@ -54,7 +61,7 @@ export const fileOf = (t: Pick<TaskCard, "file">) => t.file.split(/[\\/]/).pop()
 // prLabel is how a task's PR shows: #N for a pull request link, else as written.
 export function prLabel(pr?: string): string {
   const m = /\/pull\/(\d+)\/?$/.exec(pr ?? "");
-  return m ? "#" + m[1] : pr ?? "";
+  return m ? "#" + m[1] : (pr ?? "");
 }
 
 // statusOf is a task's status word and tone; a todo task waiting on a blocker shows blocked.

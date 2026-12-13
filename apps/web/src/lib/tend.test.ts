@@ -6,9 +6,36 @@ describe("tendRows", () => {
     const rows = tendRows({
       mode: "fix",
       prs: [
-        { url: "https://github.com/o/r/pull/12", batch: "", item: "", session: "s-1", dir: "/r", action: "fix-ci", checks: "red", status: "fixing", pid: 42 },
-        { url: "https://github.com/o/r/pull/13", batch: "b1", item: "t2", dir: "/r", action: "none", checks: "green", status: "green" },
-        { url: "https://github.com/o/r/pull/14", batch: "b1", item: "t3", dir: "/r", action: "rebase", checks: "red", status: "error", error: "gh: not logged in" },
+        {
+          url: "https://github.com/o/r/pull/12",
+          batch: "",
+          item: "",
+          session: "s-1",
+          dir: "/r",
+          action: "fix-ci",
+          checks: "red",
+          status: "fixing",
+          pid: 42,
+        },
+        {
+          url: "https://github.com/o/r/pull/13",
+          batch: "b1",
+          item: "t2",
+          dir: "/r",
+          action: "none",
+          checks: "green",
+          status: "green",
+        },
+        {
+          url: "https://github.com/o/r/pull/14",
+          batch: "b1",
+          item: "t3",
+          dir: "/r",
+          action: "rebase",
+          checks: "red",
+          status: "error",
+          error: "gh: not logged in",
+        },
       ],
     });
     expect(rows.map((r) => [r.from, r.session, r.label, r.status, r.tone, r.hint])).toEqual([

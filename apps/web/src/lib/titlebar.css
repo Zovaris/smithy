@@ -6,10 +6,21 @@
    The sheet's corner is concentric with the window's: its radius is the window's less the gap
    between them (--win-r: the shell's own number when it gives one, else 16px, measured on a
    macOS 26 and later window; 16 - 6 is the 10px the sheet has everywhere else). */
-:root[data-titlebar="overlay"] { --strip: 44px; --lights: 80px; }
-:root[data-titlebar="overlay"]:not([data-fullscreen]) { --sheet-r: max(var(--radius-sm), calc(var(--win-r, 16px) - var(--sheet-gap))); }
-[data-titlebar="overlay"]:not([data-fullscreen]) .head { padding-left: var(--lights); }
+:root[data-titlebar="overlay"] {
+  --strip: 44px;
+  --lights: 80px;
+}
+:root[data-titlebar="overlay"]:not([data-fullscreen]) {
+  --sheet-r: max(var(--radius-sm), calc(var(--win-r, 16px) - var(--sheet-gap)));
+}
+[data-titlebar="overlay"]:not([data-fullscreen]) .head {
+  padding-left: var(--lights);
+}
 @media (min-width: 760px) {
-  [data-titlebar="overlay"]:not([data-fullscreen]) .app:not(.collapsed) .head { padding-left: 24px; }
-  [data-titlebar="overlay"]:not([data-fullscreen]) .side.set-side { padding-top: var(--strip); }
+  [data-titlebar="overlay"]:not([data-fullscreen]) .app:not(.collapsed) .head {
+    padding-left: 24px;
+  }
+  [data-titlebar="overlay"]:not([data-fullscreen]) .side.set-side {
+    padding-top: var(--strip);
+  }
 }

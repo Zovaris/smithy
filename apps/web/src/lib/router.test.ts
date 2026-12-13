@@ -20,7 +20,8 @@ describe("route", () => {
     expect(route("#/nope")).toEqual({ name: "new" });
   });
   it("round-trips through href", () => {
-    for (const v of [{ name: "session", id: "s-1/x" } as const, { name: "usage" } as const]) expect(route(href(v))).toEqual(v);
+    for (const v of [{ name: "session", id: "s-1/x" } as const, { name: "usage" } as const])
+      expect(route(href(v))).toEqual(v);
   });
   it("opens Settings from #/settings and its sections", () => {
     expect(route("#/settings")).toEqual({ name: "setup" });
@@ -61,8 +62,8 @@ describe("navigation", () => {
   it("points Automations at one constant", () => {
     expect(NAV.find((n) => n.id === "automations")?.view).toEqual({ name: AUTOMATIONS });
     expect(AUTOMATIONS).toBe("automations");
-    });
   });
+});
 
 describe("automations", () => {
   it("is one page with a Workflows and a Cron tab", () => {
@@ -74,7 +75,9 @@ describe("automations", () => {
     expect(tabIn("/automations/nope")).toBe("workflows");
     expect(tabPath("cron")).toBe("/automations/cron");
     expect(path({ name: "automations" })).toBe(AUTOMATIONS_PATH);
-    expect(PAGES.filter((p) => ["workflows", "cron", "automations"].includes(p.id)).map((p) => p.label)).toEqual(["Automations"]);
+    expect(PAGES.filter((p) => ["workflows", "cron", "automations"].includes(p.id)).map((p) => p.label)).toEqual([
+      "Automations",
+    ]);
   });
   it("sends the old pages to their tab", () => {
     expect(route("#/workflows")).toEqual({ name: "automations" });
@@ -91,7 +94,13 @@ describe("automations", () => {
     expect(canonical("/schedules")).toBe("/automations/cron");
   });
   it("never sends an old page to New session", () => {
-    const old: Record<string, string> = { agents: "usage", settings: "setup", workflows: "automations", cron: "automations", schedules: "automations" };
+    const old: Record<string, string> = {
+      agents: "usage",
+      settings: "setup",
+      workflows: "automations",
+      cron: "automations",
+      schedules: "automations",
+    };
     for (const [from, to] of Object.entries(old)) expect(route("#/" + from), from).toEqual({ name: to });
     expect(route("#/sessions?s=abc")).toEqual({ name: "session", id: "abc" });
   });

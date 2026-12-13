@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { addText, ask, inSession, drop, push, settle, thread, type Item } from "./btw";
 import type { BtwAnswer } from "../../lib/api.gen";
 
-const ans = (id: string, answer: string): BtwAnswer => ({ id, session: "s-1", question: "what now?", answer, model: "haiku" });
+const ans = (id: string, answer: string): BtwAnswer => ({
+  id,
+  session: "s-1",
+  question: "what now?",
+  answer,
+  model: "haiku",
+});
 
 function topic() {
   const subs = new Set<(m: { data?: unknown }) => void>();
@@ -47,14 +53,24 @@ describe("btw", () => {
 
   it("sends a follow-up with the thread's earlier turns", async () => {
     const t = topic();
-    let sent: unknown, path = "";
-    await ask("s 1", "explain that", [{ question: "what did we talk about?", answer: "the login bug" }], t, async (p, body) => {
-      sent = body;
-      path = p;
-      t.push(ans("b-4", "it was a nil check"));
-      return { id: "b-4", session: "s 1", question: "explain that" };
+    let sent: unknown,
+      path = "";
+    await ask(
+      "s 1",
+      "explain that",
+      [{ question: "what did we talk about?", answer: "the login bug" }],
+      t,
+      async (p, body) => {
+        sent = body;
+        path = p;
+        t.push(ans("b-4", "it was a nil check"));
+        return { id: "b-4", session: "s 1", question: "explain that" };
+      },
+    );
+    expect(sent).toEqual({
+      question: "explain that",
+      thread: [{ question: "what did we talk about?", answer: "the login bug" }],
     });
-    expect(sent).toEqual({ question: "explain that", thread: [{ question: "what did we talk about?", answer: "the login bug" }] });
     expect(path).toBe("/v1/sessions/s%201/btw");
   });
 
@@ -73,7 +89,11 @@ describe("btw pane", () => {
   });
 
   it("builds the thread from the answered pairs only", () => {
-    let l = push(push(push([], { key: 1, id: "s-1", q: "a" }), { key: 2, id: "s-1", q: "b" }), { key: 3, id: "s-1", q: "c" });
+    let l = push(push(push([], { key: 1, id: "s-1", q: "a" }), { key: 2, id: "s-1", q: "b" }), {
+      key: 3,
+      id: "s-1",
+      q: "c",
+    });
     l = settle(settle(l, 1, { a: ans("x", "yes") }), 2, { err: "boom" });
     expect(thread(l)).toEqual([{ question: "a", answer: "yes" }]);
   });

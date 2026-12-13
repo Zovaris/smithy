@@ -30,12 +30,14 @@ function Heat({ series, weeks }: { series: Day[]; weeks: number }) {
       detail={(day) => {
         const d = by.get(day.date);
         if (!d || !total(d)) return undefined;
-        return { rows: [
-          { label: "tokens", value: kilo(total(d)), tone: "accent" },
-          { label: "sessions", value: d.sessions ?? 0 },
-          { label: "messages", value: d.runs ?? 0 },
-          { label: "cost", value: "$" + (d.cost ?? 0).toFixed(2) },
-        ] };
+        return {
+          rows: [
+            { label: "tokens", value: kilo(total(d)), tone: "accent" },
+            { label: "sessions", value: d.sessions ?? 0 },
+            { label: "messages", value: d.runs ?? 0 },
+            { label: "cost", value: "$" + (d.cost ?? 0).toFixed(2) },
+          ],
+        };
       }}
     />
   );
@@ -68,18 +70,38 @@ export default function Lifetime() {
   return (
     <div class="lifetime">
       <dl class="lg-kpis life-stats">
-        {tiles(life).map((t) => <div class="lg-kpi"><dt>{t.label}</dt><dd class="v">{t.value}</dd>{t.hint && <dd class="d">{t.hint}</dd>}</div>)}
+        {tiles(life).map((t) => (
+          <div class="lg-kpi">
+            <dt>{t.label}</dt>
+            <dd class="v">{t.value}</dd>
+            {t.hint && <dd class="d">{t.hint}</dd>}
+          </div>
+        ))}
       </dl>
       <div>
-      <SectionHeader as="h3" title="Activity" actions={<span class="t3 small">{life.days_used} active days since {life.first ?? "today"}</span>} />
-      <div class="life-heat" ref={box}>
-        <Heat series={life.series} weeks={weeks} />
-        <p class="t3 small">Each level is a quarter of your active days, by tokens.</p>
-      </div>
+        <SectionHeader
+          as="h3"
+          title="Activity"
+          actions={
+            <span class="t3 small">
+              {life.days_used} active days since {life.first ?? "today"}
+            </span>
+          }
+        />
+        <div class="life-heat" ref={box}>
+          <Heat series={life.series} weeks={weeks} />
+          <p class="t3 small">Each level is a quarter of your active days, by tokens.</p>
+        </div>
       </div>
       <div>
-      <SectionHeader as="h3" title="Last 7 days" />
-      <MetricTable className="life-week" label="Last 7 days" columns={weeks < 30 ? columns.filter((c) => c.key !== "input" && c.key !== "cache") : columns} rows={weekRows(life.week)} labels={{ name: "Day" }} />
+        <SectionHeader as="h3" title="Last 7 days" />
+        <MetricTable
+          className="life-week"
+          label="Last 7 days"
+          columns={weeks < 30 ? columns.filter((c) => c.key !== "input" && c.key !== "cache") : columns}
+          rows={weekRows(life.week)}
+          labels={{ name: "Day" }}
+        />
       </div>
     </div>
   );

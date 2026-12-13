@@ -4,19 +4,32 @@ import { api } from "./auth";
 import { ago } from "./store";
 
 async function call<T = any>(method: string, path: string, body?: unknown): Promise<T> {
-  const r = await api(path, body === undefined ? { method } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await api(
+    path,
+    body === undefined
+      ? { method }
+      : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+  );
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { status: r.status, body: j });
   return j;
 }
 
-export type Device = { id: string; name: string; scope: "rw" | "ro"; created: string; last_seen?: string; last_addr?: string };
+export type Device = {
+  id: string;
+  name: string;
+  scope: "rw" | "ro";
+  created: string;
+  last_seen?: string;
+  last_addr?: string;
+};
 export type Peer = { host: string; url: string; version: string };
 export type Pairing = { code: string; expires: string; scope: string; join?: string; qr?: string[] };
 
 const srv = (n: string) => "/v1/servers/" + encodeURIComponent(n);
 
-export const joinServer = (join: string, code = "", name = ""): Promise<{ name: string; url: string }> => call("POST", "/v1/servers", { join, code, name });
+export const joinServer = (join: string, code = "", name = ""): Promise<{ name: string; url: string }> =>
+  call("POST", "/v1/servers", { join, code, name });
 export const renameServer = (name: string, to: string) => call("PATCH", srv(name), { name: to });
 export const makeDefault = (name: string) => call("PATCH", srv(name), { default: true });
 export const removeServer = (name: string) => call("DELETE", srv(name));
@@ -63,17 +76,23 @@ export const connectingLabel = (transport: string) => (transport ? `Connecting o
 type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 
 // desktopShell is the desktop app's command call, null in a browser (the shell sets its transport).
-export function desktopShell(w: { __SMITHY_TRANSPORT__?: unknown; __TAURI__?: { core?: { invoke?: Invoke } } }): Invoke | null {
+export function desktopShell(w: {
+  __SMITHY_TRANSPORT__?: unknown;
+  __TAURI__?: { core?: { invoke?: Invoke } };
+}): Invoke | null {
   return w.__SMITHY_TRANSPORT__ ? (w.__TAURI__?.core?.invoke ?? null) : null;
 }
 
 // desktopNotify is the desktop app's OS-notification switch (on by default), null in a browser.
 export function desktopNotify(w: Parameters<typeof desktopShell>[0]) {
   const inv = desktopShell(w);
-  return inv && { get: async () => (await inv("os_notify")) !== false, set: (on: boolean) => inv("set_os_notify", { on }) };
+  return (
+    inv && { get: async () => (await inv("os_notify")) !== false, set: (on: boolean) => inv("set_os_notify", { on }) }
+  );
 }
 
 // localDaemonOn reads client.local_daemon: on unless set off.
-export const localDaemonOn = (r?: { value: string; default: string }) => !["off", "false", "0", "no"].includes((r?.value || r?.default || "on").trim().toLowerCase());
+export const localDaemonOn = (r?: { value: string; default: string }) =>
+  !["off", "false", "0", "no"].includes((r?.value || r?.default || "on").trim().toLowerCase());
 
-export const lastSeen =(iso?: string) => (iso ? ago(iso) : "never");
+export const lastSeen = (iso?: string) => (iso ? ago(iso) : "never");

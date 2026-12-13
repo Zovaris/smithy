@@ -48,7 +48,26 @@ type Props = {
 // installed skills, and `/effort ` the agent's levels. A smithy command runs here, `!cmd` runs in the session folder and pasted or
 // dropped images go with the next message; anything else goes to the agent. A new shimmer count
 // plays a short shimmer, the TUI's sign of the top effort.
-export function Composer({ placeholder, skills, paths, descs, agent = "", shimmer = 0, working, canSend = true, draft, pills, above, notice, asks, onSend, onAction, onStop, onShell, onImage }: Props) {
+export function Composer({
+  placeholder,
+  skills,
+  paths,
+  descs,
+  agent = "",
+  shimmer = 0,
+  working,
+  canSend = true,
+  draft,
+  pills,
+  above,
+  notice,
+  asks,
+  onSend,
+  onAction,
+  onStop,
+  onShell,
+  onImage,
+}: Props) {
   const [skip, setSkip] = useState<string[]>([]);
   const ask = asks?.find((d) => !skip.includes(d.id));
   const typed = useRef<((t: string) => void) | null>(null);
@@ -65,7 +84,11 @@ export function Composer({ placeholder, skills, paths, descs, agent = "", shimme
   const ta = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   // Skills first, then commands: the menu draws one heading over each group.
-  const list: Cmd[] = (menu === "skills" ? skills.map((s): Cmd => ({ name: s, hint: "skill", kind: "skill" })) : [...suggest(text, skills, paths), ...effortSuggest(text, agent)])
+  const list: Cmd[] = (
+    menu === "skills"
+      ? skills.map((s): Cmd => ({ name: s, hint: "skill", kind: "skill" }))
+      : [...suggest(text, skills, paths), ...effortSuggest(text, agent)]
+  )
     .map((c) => (c.kind === "skill" && descs?.[c.name] ? { ...c, hint: descs[c.name] } : c))
     .sort((a, b) => +(a.kind !== "skill") - +(b.kind !== "skill"));
 
@@ -93,7 +116,13 @@ export function Composer({ placeholder, skills, paths, descs, agent = "", shimme
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const a = document.activeElement;
-      if (e.key === "/" && !e.metaKey && !e.ctrlKey && (!a || a === document.body) && !ta.current?.closest(".sph-resizable .pane:not(.on)")) {
+      if (
+        e.key === "/" &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        (!a || a === document.body) &&
+        !ta.current?.closest(".sph-resizable .pane:not(.on)")
+      ) {
         e.preventDefault();
         ta.current?.focus();
         setText("/");
@@ -222,8 +251,16 @@ export function Composer({ placeholder, skills, paths, descs, agent = "", shimme
         <div class="menu" role="listbox" aria-label={menu === "skills" ? "Skills" : "Commands"}>
           {list.map((c, i) => (
             <>
-              {(i === 0 || (c.kind === "skill") !== (list[i - 1].kind === "skill")) && <h4 role="presentation">{c.kind === "skill" ? "Skills" : "Commands"}</h4>}
-              <button role="option" aria-selected={i === sel} title={c.hint} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c)}>
+              {(i === 0 || (c.kind === "skill") !== (list[i - 1].kind === "skill")) && (
+                <h4 role="presentation">{c.kind === "skill" ? "Skills" : "Commands"}</h4>
+              )}
+              <button
+                role="option"
+                aria-selected={i === sel}
+                title={c.hint}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(c)}
+              >
                 <Icon name={c.kind === "skill" ? "bolt" : "term"} size={14} />
                 <span class="n">/{c.name}</span>
                 <span class="t3">{c.hint === "skill" ? "" : c.hint}</span>
@@ -232,57 +269,126 @@ export function Composer({ placeholder, skills, paths, descs, agent = "", shimme
           ))}
         </div>
       )}
-      {ask && <Suspense fallback={null}><AskPanel key={ask.id} d={ask} here={ask.session} onSkip={() => setSkip([...skip, ask.id])} onOther={() => ta.current?.focus()} typed={(f) => (typed.current = f)} /></Suspense>}
-      <div class={"composer" + (text.trimStart().startsWith("!") ? " bang" : "") + (glow ? " shimmer" : "")} onDrop={onDrop} onDragOver={(e) => onImage && e.preventDefault()}>
+      {ask && (
+        <Suspense fallback={null}>
+          <AskPanel
+            key={ask.id}
+            d={ask}
+            here={ask.session}
+            onSkip={() => setSkip([...skip, ask.id])}
+            onOther={() => ta.current?.focus()}
+            typed={(f) => (typed.current = f)}
+          />
+        </Suspense>
+      )}
+      <div
+        class={"composer" + (text.trimStart().startsWith("!") ? " bang" : "") + (glow ? " shimmer" : "")}
+        onDrop={onDrop}
+        onDragOver={(e) => onImage && e.preventDefault()}
+      >
         {above}
         {!!imgs.length && (
           <div class="cmts">
             {imgs.map((p, i) => (
-              <Badge size="md" title={p} removeLabel={"Remove image " + (i + 1)} onRemove={() => setImgs(imgs.filter((x) => x !== p))}>
-                <Icon name="file" size={14} />image {i + 1}
+              <Badge
+                size="md"
+                title={p}
+                removeLabel={"Remove image " + (i + 1)}
+                onRemove={() => setImgs(imgs.filter((x) => x !== p))}
+              >
+                <Icon name="file" size={14} />
+                image {i + 1}
               </Badge>
             ))}
           </div>
         )}
-        <label class="sr" for={id}>Message</label>
+        <label class="sr" for={id}>
+          Message
+        </label>
         <div class="field">
-        {c && <div class="mirror" aria-hidden="true"><span class={c.skill ? "chip skill" : "chip"}>{c.cmd}</span>{c.rest}<span class={nudge ? "nudge" : "ghost"}>{c.ghost}</span></div>}
-        <textarea
-          id={id}
-          ref={ta}
-          class={c ? "cmd" : undefined}
-          aria-invalid={nudge || undefined}
-          rows={1}
-          value={text}
-          placeholder={ask ? (isAsk(ask) ? "Or type another answer" : "Or tell smithy what to do instead") : placeholder}
-          onInput={(e) => setText(e.currentTarget.value)}
-          onKeyDown={onKey}
-          onPaste={onPaste}
-          enterkeyhint="send"
-          autoComplete="off"
-        />
+          {c && (
+            <div class="mirror" aria-hidden="true">
+              <span class={c.skill ? "chip skill" : "chip"}>{c.cmd}</span>
+              {c.rest}
+              <span class={nudge ? "nudge" : "ghost"}>{c.ghost}</span>
+            </div>
+          )}
+          <textarea
+            id={id}
+            ref={ta}
+            class={c ? "cmd" : undefined}
+            aria-invalid={nudge || undefined}
+            rows={1}
+            value={text}
+            placeholder={
+              ask ? (isAsk(ask) ? "Or type another answer" : "Or tell smithy what to do instead") : placeholder
+            }
+            onInput={(e) => setText(e.currentTarget.value)}
+            onKeyDown={onKey}
+            onPaste={onPaste}
+            enterkeyhint="send"
+            autoComplete="off"
+          />
         </div>
         <div class="row">
           {pills}
           <span class="sp" />
-          <Button variant="quiet" size="sm" className="pill cmds" aria-haspopup="listbox" aria-expanded={!!list.length} title="Commands and skills" onClick={() => (list.length ? setMenu("") : text ? setMenu("skills") : setText("/"), ta.current?.focus())}>
+          <Button
+            variant="quiet"
+            size="sm"
+            className="pill cmds"
+            aria-haspopup="listbox"
+            aria-expanded={!!list.length}
+            title="Commands and skills"
+            onClick={() => (list.length ? setMenu("") : text ? setMenu("skills") : setText("/"), ta.current?.focus())}
+          >
             <kbd class="sph-kbd">/</kbd>
             <span class="hide-s">commands</span>
           </Button>
           {onShell && intent(text).kind === "shell" && (
-            <Button variant="quiet" size="sm" className="pill" title="Run as a background task (!&cmd)" disabled={busy || !canSend} onClick={() => submit(true)}>
+            <Button
+              variant="quiet"
+              size="sm"
+              className="pill"
+              title="Run as a background task (!&cmd)"
+              disabled={busy || !canSend}
+              onClick={() => submit(true)}
+            >
               <Icon name="clock" />
               <span class="hide-s">Background</span>
             </Button>
           )}
           {working && onStop && !text.trim() ? (
-            <IconButton variant="outline" size="sm" className="send" label="Stop" title="Stop (esc)" onClick={onStop}
-              icon={<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" fill="currentColor" stroke="none" /></svg>} />
+            <IconButton
+              variant="outline"
+              size="sm"
+              className="send"
+              label="Stop"
+              title="Stop (esc)"
+              onClick={onStop}
+              icon={
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="7" y="7" width="10" height="10" fill="currentColor" stroke="none" />
+                </svg>
+              }
+            />
           ) : (
-            <IconButton variant="solid" size="sm" className="send" label="Send" disabled={(!text.trim() && !imgs.length) || busy || !canSend} onClick={() => submit()} icon={<Icon name="up" />} />
+            <IconButton
+              variant="solid"
+              size="sm"
+              className="send"
+              label="Send"
+              disabled={(!text.trim() && !imgs.length) || busy || !canSend}
+              onClick={() => submit()}
+              icon={<Icon name="up" />}
+            />
           )}
         </div>
-        {err && <Notice variant="danger" className="composer-err">{err}</Notice>}
+        {err && (
+          <Notice variant="danger" className="composer-err">
+            {err}
+          </Notice>
+        )}
       </div>
     </div>
   );

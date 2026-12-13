@@ -6,9 +6,15 @@ import preact from "@preact/preset-vite";
 // of https origins) for a hosted PWA that serves known daemons, else any https/wss daemon, and
 // http only on localhost.
 export function appCSP(targets = ""): string {
-  const list = targets.split(",").map((t) => t.trim().replace(/\/+$/, "")).filter(Boolean);
-  for (const t of list) if (!/^https:\/\/[^/*?#]+$/.test(t)) throw new Error(`SMITHY_APP_TARGETS: ${t} is not an https origin`);
-  const connect = list.length ? list.flatMap((t) => [t, t.replace(/^https:/, "wss:")]).join(" ") : "https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*";
+  const list = targets
+    .split(",")
+    .map((t) => t.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  for (const t of list)
+    if (!/^https:\/\/[^/*?#]+$/.test(t)) throw new Error(`SMITHY_APP_TARGETS: ${t} is not an https origin`);
+  const connect = list.length
+    ? list.flatMap((t) => [t, t.replace(/^https:/, "wss:")]).join(" ")
+    : "https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*";
   return `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ${connect}; object-src 'none'; base-uri 'none'; form-action 'self'`;
 }
 
@@ -20,7 +26,13 @@ export default defineConfig(({ mode }) => ({
     preact(),
     {
       name: "app-csp",
-      transformIndexHtml: (html: string) => (mode === "app" ? html.replace("<head>", `<head>\n    <meta http-equiv="Content-Security-Policy" content="${appCSP((globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env.SMITHY_APP_TARGETS)}" />`) : html),
+      transformIndexHtml: (html: string) =>
+        mode === "app"
+          ? html.replace(
+              "<head>",
+              `<head>\n    <meta http-equiv="Content-Security-Policy" content="${appCSP((globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env.SMITHY_APP_TARGETS)}" />`,
+            )
+          : html,
     },
   ],
   resolve: {
@@ -41,7 +53,10 @@ export default defineConfig(({ mode }) => ({
     // shortest rolldown allows for this many chunks).
     rollupOptions: {
       output: {
-        chunkFileNames: (c) => (/\/(screens\/[a-z]+|components\/palette)\.tsx$/.test(c.facadeModuleId ?? "") ? "assets/[name]-[hash].js" : "assets/[hash:7].js"),
+        chunkFileNames: (c) =>
+          /\/(screens\/[a-z]+|components\/palette)\.tsx$/.test(c.facadeModuleId ?? "")
+            ? "assets/[name]-[hash].js"
+            : "assets/[hash:7].js",
         assetFileNames: "assets/[hash:7][extname]",
       },
     },

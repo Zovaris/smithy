@@ -6,7 +6,9 @@ const { readFileSync, readdirSync } = (await import(fs)) as {
   readdirSync: (p: string, o: { recursive: true }) => string[];
 };
 const root = new URL(".", import.meta.url).pathname;
-const files = readdirSync(root, { recursive: true }).filter((f) => /\.(css|tsx)$/.test(f) && !f.includes("node_modules"));
+const files = readdirSync(root, { recursive: true }).filter(
+  (f) => /\.(css|tsx)$/.test(f) && !f.includes("node_modules"),
+);
 
 // The web's type scale: seven sizes (18px is the page title). 16px is the composer's, so iOS does not zoom it.
 const SCALE = ["11px", "12px", "13px", "14px", "16px", "18px", "22px"];

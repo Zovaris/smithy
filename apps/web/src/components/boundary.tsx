@@ -17,12 +17,24 @@ export class Boundary extends Component<{ children: ComponentChildren; what: str
     if (!this.state.err) return this.props.children;
     return (
       <div class="view-fail" role="alert">
-        <p>{this.props.what} could not load: {this.state.err}.</p>
-        <p class="t3">Check the daemon is running (smithy status), then <a href="" onClick={(e) => (e.preventDefault(), location.reload())}>reload the page</a>.</p>
+        <p>
+          {this.props.what} could not load: {this.state.err}.
+        </p>
+        <p class="t3">
+          Check the daemon is running (smithy status), then{" "}
+          <a href="" onClick={(e) => (e.preventDefault(), location.reload())}>
+            reload the page
+          </a>
+          .
+        </p>
       </div>
     );
   }
 }
 
 // Pending is a view on its way: nothing for a fast load, "Opening…" once it takes a while.
-export const Pending = ({ what }: { what: string }) => <div class="view-wait" role="status">Opening {what}…</div>;
+export const Pending = ({ what }: { what: string }) => (
+  <div class="view-wait" role="status">
+    Opening {what}…
+  </div>
+);

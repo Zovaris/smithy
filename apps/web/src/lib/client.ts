@@ -6,7 +6,16 @@ import type { Job, PlanList, ProjectList, SessionList, Setup, State, StatsReport
 
 // Routes maps the GET paths with generated types (tools/gen-ts) to their payloads; get() is typed
 // by it. Paths without a Go-generated type still use getJSON<T>.
-export type Routes = { "/v1/projects": ProjectList; "/v1/state": State; "/v1/sessions": SessionList; "/v1/setup": Setup; "/v1/tasks": TaskBoard; "/v1/jobs": Job[]; "/v1/stats": StatsReport; "/v1/plans": PlanList };
+export type Routes = {
+  "/v1/projects": ProjectList;
+  "/v1/state": State;
+  "/v1/sessions": SessionList;
+  "/v1/setup": Setup;
+  "/v1/tasks": TaskBoard;
+  "/v1/jobs": Job[];
+  "/v1/stats": StatsReport;
+  "/v1/plans": PlanList;
+};
 
 async function decode<T>(r: Response): Promise<T> {
   const j = await r.json().catch(() => null);
@@ -20,7 +29,9 @@ export const get = <P extends keyof Routes>(path: P): Promise<Routes[P]> => getJ
 
 // send is a JSON request with a body; postJSON is send("POST", …).
 export const send = <T = unknown>(method: string, path: string, body: unknown = {}): Promise<T> =>
-  api(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => decode<T>(r));
+  api(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) =>
+    decode<T>(r),
+  );
 
 export const postJSON = <T = unknown>(path: string, body: unknown = {}): Promise<T> => send<T>("POST", path, body);
 

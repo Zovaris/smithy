@@ -9,7 +9,8 @@ export function balance(parts: Item[], used: number): Item[] {
   if (!est) return [{ name: "Other", tokens: used }];
   const r = used - est;
   if (r > 0 && r * 10 <= used) return [...out, { name: "Other", tokens: r }];
-  let total = 0, big = 0;
+  let total = 0,
+    big = 0;
   out.forEach((p, i) => {
     p.tokens = Math.floor((p.tokens * used) / est);
     total += p.tokens;
@@ -20,12 +21,14 @@ export function balance(parts: Item[], used: number): Item[] {
 }
 
 const categories = (r: Report): Item[] =>
-  r.parts?.length ? r.parts : [
-    { name: "System prompt", tokens: r.system ?? 0 },
-    ...(r.tools_known ? [{ name: "Built-in tools", tokens: r.tools ?? 0 }] : []),
-    ...(r.skills_known ? [{ name: "Skills", tokens: r.skills ?? 0 }] : []),
-    { name: "Messages", tokens: r.history ?? 0 },
-  ];
+  r.parts?.length
+    ? r.parts
+    : [
+        { name: "System prompt", tokens: r.system ?? 0 },
+        ...(r.tools_known ? [{ name: "Built-in tools", tokens: r.tools ?? 0 }] : []),
+        ...(r.skills_known ? [{ name: "Skills", tokens: r.skills ?? 0 }] : []),
+        { name: "Messages", tokens: r.history ?? 0 },
+      ];
 
 export type Row = Item & { pct: string; big?: boolean; kind?: "reserved" | "free" };
 
@@ -38,7 +41,8 @@ export function rows(r: Report, used: number, window: number, est = false): Row[
   const big = parts.reduce((b, x, i) => (x.tokens > parts[b].tokens ? i : b), 0);
   const out: Row[] = parts.map((x, i) => ({ ...x, pct: p(x.tokens), big: i === big }));
   const reserved = r.reserved ?? 0;
-  if (reserved > 0) out.push({ name: "Autocompact buffer", tokens: reserved, pct: p(reserved), big: false, kind: "reserved" });
+  if (reserved > 0)
+    out.push({ name: "Autocompact buffer", tokens: reserved, pct: p(reserved), big: false, kind: "reserved" });
   const free = window - used - reserved;
   if (free > 0) out.push({ name: "Free space", tokens: free, pct: p(free), big: false, kind: "free" });
   return out;

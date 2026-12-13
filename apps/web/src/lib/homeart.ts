@@ -13,7 +13,13 @@ export const VIS_LOCAL = "smithy.home_art_vis";
 export const HOME_VIS_EVENT = "smithy:home-vis";
 type Store = Pick<Storage, "getItem">;
 const visOk = (x: string) => x.trim() !== "" && Number.isInteger(Number(x)) && Number(x) >= 0 && Number(x) <= 100;
-const store = (): Store | null => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+const store = (): Store | null => {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+};
 
 export function homeArtOf(s: Rows, local: Store | null = store()): HomeArt {
   const get = (k: string) => s?.settings?.find((r) => r.key === k)?.value ?? "";
@@ -73,14 +79,24 @@ export const ART: readonly (readonly [artist: string, title: string, year: strin
 export const artCredit = (n: number): string => ART[n]?.filter(Boolean).join(", ") ?? "";
 
 // The painting each painting number is in a list of them: the painter's short name, then the title.
-const SHORT: Record<string, string> = { "Joseph Wright of Derby": "Wright of Derby", "Rembrandt van Rijn": "Rembrandt" };
-export const ART_TITLES = ART.map(([artist, title]) => (SHORT[artist] ?? (artist === "John Martin" ? artist : artist.split(" ").pop())) + ", " + title);
+const SHORT: Record<string, string> = {
+  "Joseph Wright of Derby": "Wright of Derby",
+  "Rembrandt van Rijn": "Rembrandt",
+};
+export const ART_TITLES = ART.map(
+  ([artist, title]) => (SHORT[artist] ?? (artist === "John Martin" ? artist : artist.split(" ").pop())) + ", " + title,
+);
 
 // homeArtFrom reads one list's value ("random", "off" or a painting's number) as ui.home_art.
-export const homeArtFrom = (v: string, vis: number): HomeArt => (v === "off" || v === "random" ? { mode: v, n: 0, vis } : { mode: "fixed", n: Number(v), vis });
+export const homeArtFrom = (v: string, vis: number): HomeArt =>
+  v === "off" || v === "random" ? { mode: v, n: 0, vis } : { mode: "fixed", n: Number(v), vis };
 
 // keepVis remembers v on this device and tells a Home already on screen to redraw.
 export function keepVis(v: number) {
-  try { localStorage.setItem(VIS_LOCAL, String(v)); } catch { /* the daemon's copy still holds */ }
+  try {
+    localStorage.setItem(VIS_LOCAL, String(v));
+  } catch {
+    /* the daemon's copy still holds */
+  }
   globalThis.dispatchEvent?.(new CustomEvent(HOME_VIS_EVENT, { detail: v }));
 }

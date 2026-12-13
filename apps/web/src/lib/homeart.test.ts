@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { ART, ART_COUNT, ART_TITLES, artCredit, homeArtFrom, homeArtOf, homeArtValue, HOME_VIS_EVENT, isDesktop, keepVis, pickArt, VIS_DEFAULT, VIS_LOCAL } from "./homeart";
+import {
+  ART,
+  ART_COUNT,
+  ART_TITLES,
+  artCredit,
+  homeArtFrom,
+  homeArtOf,
+  homeArtValue,
+  HOME_VIS_EVENT,
+  isDesktop,
+  keepVis,
+  pickArt,
+  VIS_DEFAULT,
+  VIS_LOCAL,
+} from "./homeart";
 
 const rows = (o: Record<string, string>) => ({ settings: Object.entries(o).map(([key, value]) => ({ key, value })) });
 
@@ -10,7 +24,11 @@ describe("homeArtOf", () => {
   });
   it("reads off, a fixed painting and the visibility", () => {
     expect(homeArtOf(rows({ "ui.home_art": "off" })).mode).toBe("off");
-    expect(homeArtOf(rows({ "ui.home_art": "12", "ui.home_art_vis": "30" }))).toEqual({ mode: "fixed", n: 12, vis: 30 });
+    expect(homeArtOf(rows({ "ui.home_art": "12", "ui.home_art_vis": "30" }))).toEqual({
+      mode: "fixed",
+      n: 12,
+      vis: 30,
+    });
     expect(homeArtOf(rows({ "ui.home_art_vis": "0" })).vis).toBe(0);
   });
   it("falls back on values out of range", () => {
@@ -55,13 +73,20 @@ describe("bundled paintings", () => {
   const dir = new URL("../../../desktop/src-tauri/", import.meta.url);
   it("ship one JPEG per painting in the shell's resources, each credited and small", async () => {
     const fs = "node:fs";
-    const { readdirSync, readFileSync, statSync } = (await import(fs)) as { readdirSync: (u: URL) => string[]; readFileSync: (u: URL, e: "utf8") => string; statSync: (u: URL) => { size: number } };
+    const { readdirSync, readFileSync, statSync } = (await import(fs)) as {
+      readdirSync: (u: URL) => string[];
+      readFileSync: (u: URL, e: "utf8") => string;
+      statSync: (u: URL) => { size: number };
+    };
     const art = new URL("resources/art/", dir);
-    const jpgs = readdirSync(art).filter((f) => f.endsWith(".jpg")).sort((a, b) => parseInt(a) - parseInt(b));
+    const jpgs = readdirSync(art)
+      .filter((f) => f.endsWith(".jpg"))
+      .sort((a, b) => parseInt(a) - parseInt(b));
     expect(jpgs).toEqual(Array.from({ length: ART_COUNT }, (_, i) => `${i}.jpg`));
     for (const f of jpgs) expect(statSync(new URL(f, art)).size).toBeLessThan(64 * 1024);
     const credits = readFileSync(new URL("CREDITS", art), "utf8");
-    for (let i = 0; i < ART_COUNT; i++) expect(credits).toMatch(new RegExp(`^${i}\\s+.+commons\\.wikimedia\\.org/wiki/File:`, "m"));
+    for (let i = 0; i < ART_COUNT; i++)
+      expect(credits).toMatch(new RegExp(`^${i}\\s+.+commons\\.wikimedia\\.org/wiki/File:`, "m"));
     const conf = JSON.parse(readFileSync(new URL("tauri.conf.json", dir), "utf8"));
     expect(conf.bundle.resources).toEqual({ "resources/art/": "art/" });
     expect(readFileSync(new URL("src/lib.rs", dir), "utf8")).toContain(`const ART_COUNT: u8 = ${ART_COUNT};`);
@@ -72,7 +97,9 @@ const fs = "node:fs";
 const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
 
 describe("the paintings' credits", () => {
-  const lines = readFileSync(new URL("../../../desktop/src-tauri/resources/art/CREDITS", import.meta.url), "utf8").split("\n").filter((l) => /^\d+\s/.test(l));
+  const lines = readFileSync(new URL("../../../desktop/src-tauri/resources/art/CREDITS", import.meta.url), "utf8")
+    .split("\n")
+    .filter((l) => /^\d+\s/.test(l));
   it("names every painting the shell ships, as its CREDITS file does", () => {
     expect(ART.length).toBe(ART_COUNT);
     expect(lines.length).toBe(ART_COUNT);
@@ -114,7 +141,10 @@ describe("visibility kept on this device", () => {
     const bus = new EventTarget();
     const g = globalThis as unknown as Record<string, unknown>;
     const kept: Record<string, string> = {};
-    Object.assign(g, { dispatchEvent: bus.dispatchEvent.bind(bus), localStorage: { setItem: (k: string, v: string) => (kept[k] = v) } });
+    Object.assign(g, {
+      dispatchEvent: bus.dispatchEvent.bind(bus),
+      localStorage: { setItem: (k: string, v: string) => (kept[k] = v) },
+    });
     const seen: number[] = [];
     bus.addEventListener(HOME_VIS_EVENT, (e) => seen.push((e as CustomEvent<number>).detail));
     keepVis(15);

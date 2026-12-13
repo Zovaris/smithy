@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { addModel, addRole, checkRoster, moveModel, providersOf, removeModel, removeRole, setLimit, setModel, setRole, tierLabel, TIERS, toggle, validId, type Roster } from "./roles";
+import {
+  addModel,
+  addRole,
+  checkRoster,
+  moveModel,
+  providersOf,
+  removeModel,
+  removeRole,
+  setLimit,
+  setModel,
+  setRole,
+  tierLabel,
+  TIERS,
+  toggle,
+  validId,
+  type Roster,
+} from "./roles";
 
 const base = (): Roster => ({
   limits: { max_depth: 3, max_running: 20 },
@@ -10,12 +26,17 @@ const BUILT = ["build", "explore", "review"];
 
 describe("roster form", () => {
   it("checks a model id like smithy does", () => {
-    for (const ok of ["claude:anthropic/opus", "opencode:deepseek/deepseek-chat#high", "codex:openai/gpt-5"]) expect(validId(ok)).toBe(true);
-    for (const bad of ["", "claude:opus", "Claude:a/b", "claude:a/b#", "claude:a/-b", "a b:c/d"]) expect(validId(bad)).toBe(false);
+    for (const ok of ["claude:anthropic/opus", "opencode:deepseek/deepseek-chat#high", "codex:openai/gpt-5"])
+      expect(validId(ok)).toBe(true);
+    for (const bad of ["", "claude:opus", "Claude:a/b", "claude:a/b#", "claude:a/-b", "a b:c/d"])
+      expect(validId(bad)).toBe(false);
   });
   it("adds, edits, reorders and removes models; a removed model leaves every fallback", () => {
     let r = addModel(base(), " opencode:deepseek/chat ", "cheap");
-    expect(r.models.map((m) => [m.id, m.tier])).toEqual([["claude:anthropic/opus", "strong"], ["opencode:deepseek/chat", "cheap"]]);
+    expect(r.models.map((m) => [m.id, m.tier])).toEqual([
+      ["claude:anthropic/opus", "strong"],
+      ["opencode:deepseek/chat", "cheap"],
+    ]);
     expect(addModel(r, "opencode:deepseek/chat", "mid")).toBe(r);
     expect(addModel(r, "bad", "mid")).toBe(r);
     r = setModel(r, "opencode:deepseek/chat", { roles: toggle([], "build"), fallback: ["claude:anthropic/opus"] });
@@ -52,8 +73,16 @@ describe("roster form", () => {
   });
   it("finds custom providers from their rows, never a key", () => {
     const row = (key: string, value: string) => ({ key, value, src: "user", default: "", meaning: "", kind: "text" });
-    const rows = [row("provider.kodo.url", "https://kodo/v1"), row("provider.kodo.protocol", "openai"), row("provider.kodo.models", "k-1,k-2"), row("provider.gw.url", "https://gw")];
-    expect(providersOf(rows)).toEqual([{ name: "kodo", url: "https://kodo/v1", protocol: "openai", models: "k-1,k-2" }, { name: "gw", url: "https://gw", protocol: "", models: "" }]);
+    const rows = [
+      row("provider.kodo.url", "https://kodo/v1"),
+      row("provider.kodo.protocol", "openai"),
+      row("provider.kodo.models", "k-1,k-2"),
+      row("provider.gw.url", "https://gw"),
+    ];
+    expect(providersOf(rows)).toEqual([
+      { name: "kodo", url: "https://kodo/v1", protocol: "openai", models: "k-1,k-2" },
+      { name: "gw", url: "https://gw", protocol: "", models: "" },
+    ]);
   });
 });
 

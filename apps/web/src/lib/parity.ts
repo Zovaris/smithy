@@ -32,7 +32,8 @@ export function effortSuggest(input: string, agent: string): Cmd[] {
   const q = m[1].toLowerCase();
   const l = ["default", ...rules.levels].filter((e) => e.startsWith(q));
   if (l.length === 1 && l[0] === q) return [];
-  const hint = (e: string) => (e === "default" ? "off: back to the agent.effort setting" : e === effortMax() ? "the top level smithy allows" : "");
+  const hint = (e: string) =>
+    e === "default" ? "off: back to the agent.effort setting" : e === effortMax() ? "the top level smithy allows" : "";
   return l.map((e) => ({ name: "effort " + e, hint: hint(e), kind: "action", fill: "/effort " + e }));
 }
 
@@ -42,11 +43,23 @@ export function withImages(text: string, paths: string[]): string {
   return paths.length ? text + "\n\nAttached images:" + paths.map((p) => "\n" + p).join("") : text;
 }
 
-export type SettingRow = { key: string; label?: string; value: string; src: string; default: string; meaning: string; kind: string; options?: string[]; secret?: boolean; group?: string };
+export type SettingRow = {
+  key: string;
+  label?: string;
+  value: string;
+  src: string;
+  default: string;
+  meaning: string;
+  kind: string;
+  options?: string[];
+  secret?: boolean;
+  group?: string;
+};
 export type Control = "toggle" | "select" | "number" | "list" | "text" | "secret";
 
 // onOff is an enum that is a switch in words (remote.tailnet: on or off).
-export const onOff = (r: SettingRow) => r.kind === "enum" && r.options?.length === 2 && r.options.includes("on") && r.options.includes("off");
+export const onOff = (r: SettingRow) =>
+  r.kind === "enum" && r.options?.length === 2 && r.options.includes("on") && r.options.includes("off");
 
 export function controlOf(r: SettingRow): Control {
   if (r.secret) return "secret";

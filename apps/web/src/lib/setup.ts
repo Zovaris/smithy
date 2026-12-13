@@ -1,14 +1,39 @@
 import { api } from "./auth";
 import { type EffortRules, setEffortRules } from "./parity";
 
-export type Ready = { name: string; display?: string; kind: "cli" | "api"; ready: boolean; detail: string; fix?: string; installable?: boolean };
+export type Ready = {
+  name: string;
+  display?: string;
+  kind: "cli" | "api";
+  ready: boolean;
+  detail: string;
+  fix?: string;
+  installable?: boolean;
+};
 export type Choice = { agent: string; model?: string };
 export type Kit = { mcp: boolean; skills: string[] };
 export type Harness = {
-  harness: string; present: boolean; skills_dir: string; smithy: string[]; missing: string[]; other: string[];
-  mcp: string[]; mcp_file?: string; mcp_error?: string;
+  harness: string;
+  present: boolean;
+  skills_dir: string;
+  smithy: string[];
+  missing: string[];
+  other: string[];
+  mcp: string[];
+  mcp_file?: string;
+  mcp_error?: string;
 };
-export type Setup = { agents: Ready[]; default: Choice; chosen: boolean; kit: Kit; skills: string[]; paths?: Record<string, string>; descs?: Record<string, string>; harnesses: Harness[]; effort?: EffortRules };
+export type Setup = {
+  agents: Ready[];
+  default: Choice;
+  chosen: boolean;
+  kit: Kit;
+  skills: string[];
+  paths?: Record<string, string>;
+  descs?: Record<string, string>;
+  harnesses: Harness[];
+  effort?: EffortRules;
+};
 
 // choice is what PUT /v1/setup/default gets for row r and a typed model; an API agent needs one.
 export function choice(r: Ready, model: string): { agent: string; model: string } | null {
@@ -17,9 +42,23 @@ export function choice(r: Ready, model: string): { agent: string; model: string 
   return { agent: r.name, model: m };
 }
 
-export type Model = { id: string; name?: string; default?: boolean; alias?: string; in_per_m?: number; out_per_m?: number };
+export type Model = {
+  id: string;
+  name?: string;
+  default?: boolean;
+  alias?: string;
+  in_per_m?: number;
+  out_per_m?: number;
+};
 export type ModelList = { agent: string; models: Model[]; source: string; fetched: string; error?: string };
-export type ModelRow = { id: string; label: string; hint: string; other?: boolean; isDefault?: boolean; group?: string };
+export type ModelRow = {
+  id: string;
+  label: string;
+  hint: string;
+  other?: boolean;
+  isDefault?: boolean;
+  group?: string;
+};
 
 // groupAt is how many models a list needs before its rows carry their provider as a group.
 const groupAt = 15;
@@ -46,7 +85,8 @@ export function modelRows(l: ModelList | null, f: string, kind: "cli" | "api"): 
     if (grouped) row.group = m.id.includes("/") ? m.id.slice(0, m.id.indexOf("/")) : "other";
     rows.push(row);
   }
-  if (q && !exact) rows.push({ id: f.trim(), label: "Other: " + f.trim(), hint: "use this name as typed", other: true });
+  if (q && !exact)
+    rows.push({ id: f.trim(), label: "Other: " + f.trim(), hint: "use this name as typed", other: true });
   return rows;
 }
 
@@ -83,10 +123,12 @@ export async function loadSetup(): Promise<Setup> {
 }
 export const setDefault = (c: { agent: string; model: string }) => send("PUT", "/v1/setup/default", c);
 export const setKit = (k: Kit) => send("PUT", "/v1/setup/kit", k);
-export const installSkills = (harness = ""): Promise<{ output: string }> => send("POST", "/v1/setup/skills/install", { harness });
+export const installSkills = (harness = ""): Promise<{ output: string }> =>
+  send("POST", "/v1/setup/skills/install", { harness });
 // installAgent runs the catalog's install command for agent CLI name on this machine; found says
 // whether the daemon's PATH now has it.
-export const installAgent = (agent: string): Promise<{ ok: boolean; output: string; found: boolean }> => send("POST", "/v1/setup/agents/install", { agent });
+export const installAgent = (agent: string): Promise<{ ok: boolean; output: string; found: boolean }> =>
+  send("POST", "/v1/setup/agents/install", { agent });
 
 // modelShown is the Model field's closed text: the reported name with its id, or the id as typed.
 export function modelShown(l: ModelList | null, value: string, kind: "cli" | "api"): string {
