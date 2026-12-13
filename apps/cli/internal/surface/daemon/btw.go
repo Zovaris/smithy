@@ -199,7 +199,7 @@ func (sv *Server) Btw(id, q string, thread []BtwTurn, wait bool) (BtwAnswer, err
 	}
 	s := l.s
 	history := append([]Exchange(nil), l.history...)
-	partial := l.partial
+	partial := l.partialText()
 	sv.mu.Unlock()
 	a := BtwAnswer{ID: "btw-" + strconv.FormatInt(time.Now().UnixMilli(), 36) + "-" + strconv.FormatInt(btwSeq.Add(1), 10), Session: id, Question: q}
 	run := func() BtwAnswer {
