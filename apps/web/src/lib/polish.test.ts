@@ -3,11 +3,22 @@ import { filterSessions, isSample, place, type Dec, type Sess } from "./store";
 import { modelShown, type ModelList } from "./setup";
 import { benchEstimate, capOf } from "./stats";
 
-const sess = (id: string, title: string, dir = "/w/" + id, agent = "claude"): Sess =>
-  ({ id, title, dir, agent, status: "done", created: "", updated: "" });
+const sess = (id: string, title: string, dir = "/w/" + id, agent = "claude"): Sess => ({
+  id,
+  title,
+  dir,
+  agent,
+  status: "done",
+  created: "",
+  updated: "",
+});
 
 describe("session filter", () => {
-  const list = [sess("a", "Add retry", "/w/api"), sess("b", "hola", "/w/web", "codex"), sess("c", "Fix login", "/w/api")];
+  const list = [
+    sess("a", "Add retry", "/w/api"),
+    sess("b", "hola", "/w/web", "codex"),
+    sess("c", "Fix login", "/w/api"),
+  ];
   it("matches the title, the project folder or the agent, ignoring case", () => {
     expect(filterSessions(list, "RETRY").map((s) => s.id)).toEqual(["a"]);
     expect(filterSessions(list, "web").map((s) => s.id)).toEqual(["b"]);
@@ -33,7 +44,12 @@ describe("sample decisions", () => {
 });
 
 describe("model field", () => {
-  const l: ModelList = { agent: "claude", source: "cli", fetched: "", models: [{ id: "claude-haiku-4-5", name: "Claude Haiku 4.5" }, { id: "opus" }] };
+  const l: ModelList = {
+    agent: "claude",
+    source: "cli",
+    fetched: "",
+    models: [{ id: "claude-haiku-4-5", name: "Claude Haiku 4.5" }, { id: "opus" }],
+  };
   it("shows the display name with the id when the agent reports one", () => {
     expect(modelShown(l, "claude-haiku-4-5", "cli")).toBe("Claude Haiku 4.5 · claude-haiku-4-5");
     expect(modelShown(l, "opus", "cli")).toBe("opus");
@@ -46,9 +62,17 @@ describe("model field", () => {
 });
 
 describe("bench estimate", () => {
-  const run = (agent: string, seconds: number, cost?: number) => ({ agent, seconds, usage: cost == null ? {} : { cost_usd: cost } });
+  const run = (agent: string, seconds: number, cost?: number) => ({
+    agent,
+    seconds,
+    usage: cost == null ? {} : { cost_usd: cost },
+  });
   it("averages the agent's past runs", () => {
-    expect(benchEstimate([run("claude", 100, 1), run("claude", 300, 3), run("codex", 9, 9)], "claude")).toEqual({ runs: 2, seconds: 200, cost: 2 });
+    expect(benchEstimate([run("claude", 100, 1), run("claude", 300, 3), run("codex", 9, 9)], "claude")).toEqual({
+      runs: 2,
+      seconds: 200,
+      cost: 2,
+    });
   });
   it("leaves the cost out when no past run reported one, and is empty with no runs", () => {
     expect(benchEstimate([run("codex", 60)], "codex")).toEqual({ runs: 1, seconds: 60, cost: null });

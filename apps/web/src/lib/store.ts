@@ -8,31 +8,108 @@ import type { Links } from "./links";
 export type Status = "working" | "needs_you" | "done" | "failed" | "cancelled";
 export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: number };
 export type Sess = {
-  id: string; agent: string; model?: string; effort?: string; dir: string; title: string;
-  status: Status; detail?: string; created: string; updated: string; usage?: Usage; parent?: string; role?: string;
-  goal?: string; goal_state?: string; archived?: boolean; active?: string; fork_of?: string; fork_at?: number; cut_from?: string; cut_to?: string;
+  id: string;
+  agent: string;
+  model?: string;
+  effort?: string;
+  dir: string;
+  title: string;
+  status: Status;
+  detail?: string;
+  created: string;
+  updated: string;
+  usage?: Usage;
+  parent?: string;
+  role?: string;
+  goal?: string;
+  goal_state?: string;
+  archived?: boolean;
+  active?: string;
+  fork_of?: string;
+  fork_at?: number;
+  cut_from?: string;
+  cut_to?: string;
 };
 // Cache is a turn's token split (session_cache), for the cache hit rate.
-export type Cache = { input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number; cache_read_known?: boolean; cache_read_incomplete?: boolean; cache_expires_at?: string; cache_expiry_minimum?: boolean };
+export type Cache = {
+  input_tokens?: number;
+  cache_read_tokens?: number;
+  cache_write_tokens?: number;
+  cache_read_known?: boolean;
+  cache_read_incomplete?: boolean;
+  cache_expires_at?: string;
+  cache_expiry_minimum?: boolean;
+};
 // Limits is the plan's 5-hour and weekly windows claude last reported (session_limits): the share used (0 to 1) and the reset in Unix seconds.
 export type Window = { utilization: number; resets_at?: number; status?: string };
 export type Limits = { five_hour?: Window; seven_day?: Window };
 export type PR = { number: number; title: string; url: string; branch?: string; checks?: string; draft?: boolean };
 // Changes is session_changes: the folder's branch, uncommitted lines and open PRs.
-export type Changes = { branch?: string; added: number; removed: number; files: number; gh: boolean; pr?: PR; mine?: PR[] };
+export type Changes = {
+  branch?: string;
+  added: number;
+  removed: number;
+  files: number;
+  gh: boolean;
+  pr?: PR;
+  mine?: PR[];
+};
 // at is when the call finished (its event's time) and took how long it ran, when the runner said.
-export type Tool = { id?: string; name: string; args?: unknown; output?: string; is_error?: boolean; took?: string; at?: string };
+export type Tool = {
+  id?: string;
+  name: string;
+  args?: unknown;
+  output?: string;
+  is_error?: boolean;
+  took?: string;
+  at?: string;
+};
 export type Part = { kind: "text"; text: string } | { kind: "tools"; tools: Tool[] } | { kind: "decision"; id: string };
 // Shell is a `!cmd` run (session_shell): the first and last 250 lines, cut set when a "… N lines
 // cut …" line sits between them.
 export type ShellLine = { text: string; err?: boolean };
-export type Shell = { id?: string; cmd: string; dir?: string; lines: ShellLine[]; code: number; error?: string; took_ms?: number; cut?: boolean };
+export type Shell = {
+  id?: string;
+  cmd: string;
+  dir?: string;
+  lines: ShellLine[];
+  code: number;
+  error?: string;
+  took_ms?: number;
+  cut?: boolean;
+};
 // seq is the session_message event's: the message a fork starts from.
-export type Item = { kind: "you"; text: string; at: string; seq?: number } | { kind: "agent"; parts: Part[]; at: string; end?: string; out?: number; gen?: number; failed?: boolean; seq?: number } | { kind: "shell"; x: Shell; at: string } | { kind: "note"; text: string; at: string };
+export type Item =
+  | { kind: "you"; text: string; at: string; seq?: number }
+  | {
+      kind: "agent";
+      parts: Part[];
+      at: string;
+      end?: string;
+      out?: number;
+      gen?: number;
+      failed?: boolean;
+      seq?: number;
+    }
+  | { kind: "shell"; x: Shell; at: string }
+  | { kind: "note"; text: string; at: string };
 
 export type Diff = { stat: string; patch: string; truncated: boolean; at: string };
 // multi: several options may be picked (the answer joins them with ", "); other: free text is taken.
-export type Dec = { id: string; session: string; question: string; options: string[]; asked: string; multi?: boolean; other?: boolean; answer?: string; by?: string; previews?: string[]; topic?: string; questions?: Question[] };
+export type Dec = {
+  id: string;
+  session: string;
+  question: string;
+  options: string[];
+  asked: string;
+  multi?: boolean;
+  other?: boolean;
+  answer?: string;
+  by?: string;
+  previews?: string[];
+  topic?: string;
+  questions?: Question[];
+};
 export type Store = {
   last: number;
   order: string[];
@@ -52,7 +129,16 @@ export type Store = {
 
 export type Note = { at: string; workflow: string; title: string; text: string };
 
-export const blank = (): Store => ({ last: 0, order: [], sessions: {}, convo: {}, diffs: {}, decisions: [], log: [], notes: [] });
+export const blank = (): Store => ({
+  last: 0,
+  order: [],
+  sessions: {},
+  convo: {},
+  diffs: {},
+  decisions: [],
+  log: [],
+  notes: [],
+});
 
 const obj = (d: unknown): Record<string, any> => (d && typeof d === "object" ? (d as Record<string, any>) : {});
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -157,11 +243,13 @@ export function foldAll(s: Store, evs: Ev[]): Store {
   }
   if (n.last === s.last) return s;
   if (touched.length) {
-    const seen = new Set<string>(), order: string[] = [];
-    for (let i = touched.length - 1; i >= 0; i--) if (!seen.has(touched[i])) {
-      seen.add(touched[i]);
-      order.push(touched[i]);
-    }
+    const seen = new Set<string>(),
+      order: string[] = [];
+    for (let i = touched.length - 1; i >= 0; i--)
+      if (!seen.has(touched[i])) {
+        seen.add(touched[i]);
+        order.push(touched[i]);
+      }
     for (const x of s.order) if (!seen.has(x)) order.push(x);
     n.order = order;
   }
@@ -170,13 +258,20 @@ export function foldAll(s: Store, evs: Ev[]): Store {
   return n;
 
   function step(e: Ev) {
-    const d = obj(e.data), id = e.session ?? "";
+    const d = obj(e.data),
+      id = e.session ?? "";
     const sess = n.sessions[id];
     switch (e.kind) {
       case "session_started": {
         const sid = str(d.id) || id;
         if (!sid) return;
-        own("sessions")[sid] = { ...(d as Sess), id: sid, status: STATUSES.includes(d.status) ? d.status : "done", created: at, updated: at };
+        own("sessions")[sid] = {
+          ...(d as Sess),
+          id: sid,
+          status: STATUSES.includes(d.status) ? d.status : "done",
+          created: at,
+          updated: at,
+        };
         touched.push(sid);
         if (!n.convo[sid]) own("convo")[sid] = [];
         return;
@@ -187,7 +282,8 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         own("sessions")[id] = { ...sess, status: st, detail: str(d.detail), updated: at };
         const cv = n.convo[id];
         // A failed status ends the answer before it: that answer is an error, not a reply.
-        if (st === "failed" && cv?.[cv.length - 1]?.kind === "agent" && !(cv[cv.length - 1] as Turn).failed) agentTurn(id).failed = true;
+        if (st === "failed" && cv?.[cv.length - 1]?.kind === "agent" && !(cv[cv.length - 1] as Turn).failed)
+          agentTurn(id).failed = true;
         touched.push(id);
         return;
       }
@@ -213,11 +309,18 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         own("links")[id] = d as Links;
         return;
       case "session_model":
-        if (sess) own("sessions")[id] = { ...sess, model: str(d.model), effort: str(d.effort), agent: str(d.agent) || sess.agent };
+        if (sess)
+          own("sessions")[id] = {
+            ...sess,
+            model: str(d.model),
+            effort: str(d.effort),
+            agent: str(d.agent) || sess.agent,
+          };
         return;
       case "session_goal": {
         if (!sess) return;
-        const goal = str(d.goal), state = str(d.state);
+        const goal = str(d.goal),
+          state = str(d.state);
         own("sessions")[id] = { ...sess, goal, goal_state: state };
         agentTurn(id).parts.push({ kind: "text", text: "\n\ngoal " + (!goal ? "cleared" : state || "set: " + goal) });
         return;
@@ -226,7 +329,8 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         if (!sess) return;
         const u = sess.usage ?? {};
         const cost = d.cost_usd == null && u.cost_usd == null ? undefined : (u.cost_usd ?? 0) + (d.cost_usd ?? 0);
-        const used = d.context_tokens || (d.input_tokens ?? 0) + (d.cache_read_tokens ?? 0) + (d.cache_write_tokens ?? 0);
+        const used =
+          d.context_tokens || (d.input_tokens ?? 0) + (d.cache_read_tokens ?? 0) + (d.cache_write_tokens ?? 0);
         if (used) own("ctx")[id] = { used };
         const cv = n.convo[id];
         // A harness whose answer comes whole (codex) reports its usage before the answer: it opens
@@ -237,7 +341,14 @@ export function foldAll(s: Store, evs: Ev[]): Store {
           t.out = (t.out ?? 0) + d.output_tokens;
           if (d.gen_ms) t.gen = (t.gen ?? 0) + d.gen_ms;
         }
-        own("sessions")[id] = { ...sess, usage: { input_tokens: (u.input_tokens ?? 0) + (d.input_tokens ?? 0), output_tokens: (u.output_tokens ?? 0) + (d.output_tokens ?? 0), cost_usd: cost } };
+        own("sessions")[id] = {
+          ...sess,
+          usage: {
+            input_tokens: (u.input_tokens ?? 0) + (d.input_tokens ?? 0),
+            output_tokens: (u.output_tokens ?? 0) + (d.output_tokens ?? 0),
+            cost_usd: cost,
+          },
+        };
         return;
       }
       case "session_message": {
@@ -286,8 +397,18 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         if (sess && str(d.text)) items(id).push({ kind: "note", text: str(d.text), at });
         return;
       case "session_shell": {
-        if (!sess || !str(d.cmd) || (d.id && (n.convo[id] ?? []).some((i) => i.kind === "shell" && i.x.id === d.id))) return;
-        const x: Shell = { id: str(d.id), cmd: str(d.cmd), dir: str(d.dir), lines: Array.isArray(d.lines) ? d.lines : [], code: Number(d.code) || 0, error: str(d.error) || undefined, took_ms: Number(d.took_ms) || 0, cut: d.cut === true };
+        if (!sess || !str(d.cmd) || (d.id && (n.convo[id] ?? []).some((i) => i.kind === "shell" && i.x.id === d.id)))
+          return;
+        const x: Shell = {
+          id: str(d.id),
+          cmd: str(d.cmd),
+          dir: str(d.dir),
+          lines: Array.isArray(d.lines) ? d.lines : [],
+          code: Number(d.code) || 0,
+          error: str(d.error) || undefined,
+          took_ms: Number(d.took_ms) || 0,
+          cut: d.cut === true,
+        };
         items(id).push({ kind: "shell", x, at });
         return;
       }
@@ -305,9 +426,20 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         if (known) for (const i of known) l[i] = !l[i].session && sid ? { ...l[i], session: sid } : l[i];
         else {
           decs().set(did, [l.length]);
-          l.push({ id: did, session: sid, question: str(d.question), options: Array.isArray(d.options) && d.options.length ? d.options : ["yes", "no"], asked: str(d.asked) || at, multi: d.multi === true, other: d.other === true, ...extras(d) });
+          l.push({
+            id: did,
+            session: sid,
+            question: str(d.question),
+            options: Array.isArray(d.options) && d.options.length ? d.options : ["yes", "no"],
+            asked: str(d.asked) || at,
+            multi: d.multi === true,
+            other: d.other === true,
+            ...extras(d),
+          });
         }
-        const shown = (n.convo[sid] ?? []).some((i) => i.kind === "agent" && i.parts.some((p) => p.kind === "decision" && p.id === did));
+        const shown = (n.convo[sid] ?? []).some(
+          (i) => i.kind === "agent" && i.parts.some((p) => p.kind === "decision" && p.id === did),
+        );
         if (sid && n.sessions[sid] && !shown) agentTurn(sid).parts.push({ kind: "decision", id: did });
         return;
       }
@@ -318,7 +450,8 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         if (str(d.line)) list("log").push(str(d.line));
         return;
       case "decision_answered": {
-        const did = str(d.id), l = list("decisions");
+        const did = str(d.id),
+          l = list("decisions");
         for (const i of decs().get(did) ?? []) l[i] = { ...l[i], answer: str(d.answer), by: str(d.by) };
         return;
       }
@@ -326,16 +459,47 @@ export function foldAll(s: Store, evs: Ev[]): Store {
   }
 }
 
-
 // extras keeps a decision's optional option previews, topic and stepped questions (the daemon
 // checks them: questions only when there are two or more).
-const extras = (d: Partial<Pick<Dec, "previews" | "topic" | "questions">>) => ({ previews: d.previews, topic: d.topic, questions: d.questions });
+const extras = (d: Partial<Pick<Dec, "previews" | "topic" | "questions">>) => ({
+  previews: d.previews,
+  topic: d.topic,
+  questions: d.questions,
+});
 
 // seed adds the pending decisions /v1/state lists that the stream has not shown yet.
-export function seed(s: Store, pending: { id: string; question: string; options?: string[]; asked?: string; multi?: boolean; other?: boolean; previews?: string[]; topic?: string; questions?: Question[] }[]): Store {
+export function seed(
+  s: Store,
+  pending: {
+    id: string;
+    question: string;
+    options?: string[];
+    asked?: string;
+    multi?: boolean;
+    other?: boolean;
+    previews?: string[];
+    topic?: string;
+    questions?: Question[];
+  }[],
+): Store {
   const add = pending.filter((p) => !s.decisions.some((d) => d.id === p.id));
   if (!add.length) return s;
-  return { ...s, decisions: [...s.decisions, ...add.map((p) => ({ id: p.id, session: sessionOf(p.id), question: p.question, options: p.options?.length ? p.options : ["yes", "no"], asked: p.asked ?? "", multi: p.multi === true, other: p.other === true, ...extras(p) }))] };
+  return {
+    ...s,
+    decisions: [
+      ...s.decisions,
+      ...add.map((p) => ({
+        id: p.id,
+        session: sessionOf(p.id),
+        question: p.question,
+        options: p.options?.length ? p.options : ["yes", "no"],
+        asked: p.asked ?? "",
+        multi: p.multi === true,
+        other: p.other === true,
+        ...extras(p),
+      })),
+    ],
+  };
 }
 
 export const open = (s: Store) => s.decisions.filter((d) => d.answer == null);
@@ -344,12 +508,25 @@ export const tree = (l: Sess[], up?: string): Sess[] =>
 
 export const sessions = (s: Store) => s.order.map((id) => s.sessions[id]).filter(Boolean);
 
-export const STATUS_WORD: Record<Status, string> = { working: "working", needs_you: "needs you", done: "done", failed: "failed", cancelled: "cancelled" };
-export const STATUS_CLASS: Record<Status, string> = { working: "run", needs_you: "need", done: "done", failed: "fail", cancelled: "done" };
+export const STATUS_WORD: Record<Status, string> = {
+  working: "working",
+  needs_you: "needs you",
+  done: "done",
+  failed: "failed",
+  cancelled: "cancelled",
+};
+export const STATUS_CLASS: Record<Status, string> = {
+  working: "run",
+  needs_you: "need",
+  done: "done",
+  failed: "fail",
+  cancelled: "done",
+};
 
 // guardKind names what a decision is, for the small label over its card.
 export function kindOf(d: Dec): string {
-  if (d.id.startsWith("guard:")) return d.question.startsWith("Fetch from") ? "guard · blocked fetch" : "guard · blocked command";
+  if (d.id.startsWith("guard:"))
+    return d.question.startsWith("Fetch from") ? "guard · blocked fetch" : "guard · blocked command";
   if (d.id.startsWith("perm:")) return "permission";
   return "decision";
 }
@@ -399,7 +576,8 @@ export function ago(iso: string, now = Date.now()): string {
 // argLine is the one-line argument a tool row shows: the path, command or pattern it got.
 export function argLine(t: Tool): string {
   const a = obj(typeof t.args === "string" ? safe(t.args) : t.args);
-  for (const k of ["file_path", "path", "command", "cmd", "pattern", "url", "query", "description"]) if (typeof a[k] === "string") return a[k];
+  for (const k of ["file_path", "path", "command", "cmd", "pattern", "url", "query", "description"])
+    if (typeof a[k] === "string") return a[k];
   const v = Object.values(a).find((x) => typeof x === "string");
   return typeof v === "string" ? v : typeof t.args === "string" ? t.args : "";
 }
@@ -413,7 +591,10 @@ function safe(s: string): unknown {
 }
 
 // The sidebar's two groups: sessions at work or waiting on you, then the rest; order is kept.
-export const groupSessions = (ss: Sess[]) => ({ running: ss.filter((s) => s.status === "working" || s.status === "needs_you"), recent: ss.filter((s) => s.status !== "working" && s.status !== "needs_you") });
+export const groupSessions = (ss: Sess[]) => ({
+  running: ss.filter((s) => s.status === "working" || s.status === "needs_you"),
+  recent: ss.filter((s) => s.status !== "working" && s.status !== "needs_you"),
+});
 
 // projectGroups groups sessions by project, in the order each project first appears (the list
 // comes newest first, so the most recently active project leads); inside one, the running and
@@ -430,14 +611,17 @@ export function projectGroups(ss: Sess[]): { name: string; items: Sess[]; live: 
   });
 }
 
-
 // place is the session's project: its folder's last name.
 export const place = (s: Sess) => s.dir.replace(/\/+$/, "").split("/").pop() ?? "";
 
 // filterSessions keeps the sessions whose title, project or agent holds q.
 export function filterSessions(list: Sess[], q: string): Sess[] {
   const f = q.trim().toLowerCase();
-  return f ? list.filter((s) => (s.title + " " + place(s) + " " + s.agent + " " + agentName(s.agent)).toLowerCase().includes(f)) : list;
+  return f
+    ? list.filter((s) =>
+        (s.title + " " + place(s) + " " + s.agent + " " + agentName(s.agent)).toLowerCase().includes(f),
+      )
+    : list;
 }
 
 // isSample is a question /ask or the demo pinned to show how decisions look, not real work.

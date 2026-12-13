@@ -13,7 +13,15 @@ import type { Setup } from "./setup";
 import { ready } from "./ready";
 
 // synced is true once the backlog replay has landed: until then an empty list may only be unread.
-export type Live = { store: Store; auto: Model; conn: "connecting" | "connected" | "reconnecting"; error: string; setup: Setup | null; host: string; synced?: boolean };
+export type Live = {
+  store: Store;
+  auto: Model;
+  conn: "connecting" | "connected" | "reconnecting";
+  error: string;
+  setup: Setup | null;
+  host: string;
+  synced?: boolean;
+};
 
 let cur: Live = { store: blank(), auto: empty(), conn: "connecting", error: "", setup: null, host: "" };
 const subs = new Set<(l: Live) => void>();
@@ -41,7 +49,11 @@ function flush() {
 function push(e: Ev, batch = false) {
   queued.push(e);
   if ((hold ||= batch)) return;
-  if (!frame) frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : (setTimeout(flush, 16) as unknown as number);
+  if (!frame)
+    frame =
+      typeof requestAnimationFrame === "function"
+        ? requestAnimationFrame(flush)
+        : (setTimeout(flush, 16) as unknown as number);
 }
 
 // watch runs f when the daemon says topic changed (a live topic, ADR 0018), a burst coalesced
@@ -70,27 +82,31 @@ export const withSock = sockReady.use;
 function socket() {
   const WS = transport().WebSocket;
   if (typeof WS !== "function") return set({ ...cur, error: "no WebSocket in this browser" });
-  import("./socket").then(({ connect, watcher }) => {
-    // A drop that is back within 1.5s never shows "reconnecting".
-    let lag: ReturnType<typeof setTimeout> | undefined;
-    const s = (sock = connect(liveURL, {
-      WS,
-      onState: (up) => {
-        clearTimeout(lag);
-        const to = () => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" });
-        if (up) to();
-        else lag = setTimeout(to, 1500);
-      },
-      onSynced: () => (flush(), set({ ...cur, synced: true })),
-      onDown: () => cur.conn === "connecting" && set({ ...cur, conn: "reconnecting", error: "cannot reach the live channel" }),
-    }));
-    use(watcher(s));
-    sockReady.set(s);
-    s.on("events", (m) => {
-      if (m.method === "batch") (m.data as Ev[]).forEach((e) => push(e, true));
-      else if (m.data) push(m.data as Ev);
-    });
-  }, (e) => set({ ...cur, conn: "reconnecting", error: String(e) }));
+  import("./socket").then(
+    ({ connect, watcher }) => {
+      // A drop that is back within 1.5s never shows "reconnecting".
+      let lag: ReturnType<typeof setTimeout> | undefined;
+      const s = (sock = connect(liveURL, {
+        WS,
+        onState: (up) => {
+          clearTimeout(lag);
+          const to = () => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" });
+          if (up) to();
+          else lag = setTimeout(to, 1500);
+        },
+        onSynced: () => (flush(), set({ ...cur, synced: true })),
+        onDown: () =>
+          cur.conn === "connecting" && set({ ...cur, conn: "reconnecting", error: "cannot reach the live channel" }),
+      }));
+      use(watcher(s));
+      sockReady.set(s);
+      s.on("events", (m) => {
+        if (m.method === "batch") (m.data as Ev[]).forEach((e) => push(e, true));
+        else if (m.data) push(m.data as Ev);
+      });
+    },
+    (e) => set({ ...cur, conn: "reconnecting", error: String(e) }),
+  );
 }
 
 export async function loadSetup(): Promise<Setup | null> {
@@ -125,16 +141,34 @@ export function useLive(): Live {
   return l;
 }
 
-export const startSession = (b: { agent: string; model: string; effort?: string; dir: string; message: string }): Promise<Sess> => send<Sess>("POST", "/v1/sessions", b);
-export const sendMessage = (id: string, text: string) => send("POST", `/v1/sessions/${encodeURIComponent(id)}/messages`, { text });
-export const archiveSession = (id: string, archived: boolean) => send("PUT", `/v1/sessions/${encodeURIComponent(id)}/archive`, { archived });
+export const startSession = (b: {
+  agent: string;
+  model: string;
+  effort?: string;
+  dir: string;
+  message: string;
+}): Promise<Sess> => send<Sess>("POST", "/v1/sessions", b);
+export const sendMessage = (id: string, text: string) =>
+  send("POST", `/v1/sessions/${encodeURIComponent(id)}/messages`, { text });
+export const archiveSession = (id: string, archived: boolean) =>
+  send("PUT", `/v1/sessions/${encodeURIComponent(id)}/archive`, { archived });
 export const stopSession = (id: string) => send("POST", `/v1/sessions/${encodeURIComponent(id)}/stop`, {});
 
 // decide answers a decision; the daemon keeps the first answer, so a 409 is not an error here.
 export async function decide(id: string, answer: string): Promise<string> {
-  const r = await api("/v1/decisions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, answer }) });
+  const r = await api("/v1/decisions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, answer }),
+  });
   if (r.ok || r.status === 409) {
-    set({ ...cur, store: { ...cur.store, decisions: cur.store.decisions.map((d) => (d.id === id && d.answer == null ? { ...d, answer, by: "you" } : d)) } });
+    set({
+      ...cur,
+      store: {
+        ...cur.store,
+        decisions: cur.store.decisions.map((d) => (d.id === id && d.answer == null ? { ...d, answer, by: "you" } : d)),
+      },
+    });
     return r.ok ? "" : "already answered";
   }
   const b = await r.json().catch(() => ({}));

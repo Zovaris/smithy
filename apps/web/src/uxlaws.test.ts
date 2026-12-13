@@ -22,7 +22,13 @@ describe("memory toolbar", () => {
 
 describe("palette decisions", () => {
   const s = { id: "s1", title: "refactor the router" } as Sess;
-  const d = (session: string): Dec => ({ id: "d", session, question: "Commit?", options: ["commit", "not yet"], asked: "" });
+  const d = (session: string): Dec => ({
+    id: "d",
+    session,
+    question: "Commit?",
+    options: ["commit", "not yet"],
+    asked: "",
+  });
   it("names the session so equal questions can be told apart", () => {
     expect(decisionHint(d("s1"), [s])).toBe("refactor the router · commit · not yet");
   });
@@ -68,7 +74,9 @@ describe("usage page", () => {
 
 describe("/btw pane", () => {
   it("takes the side panel's column instead of adding a third one", () => {
-    expect(src("./features/chat/btw.css")).toMatch(/min-width: 1280px[^}]*html\.btw-on \.app\.with-rail \{ margin-right: 0; \}[^}]*html\.btw-on \.app\.with-rail > \.rail:not\(\.sheet\) \{ visibility: hidden/s);
+    expect(src("./features/chat/btw.css")).toMatch(
+      /min-width: 1280px[^}]*html\.btw-on \.app\.with-rail \{ margin-right: 0; \}[^}]*html\.btw-on \.app\.with-rail > \.rail:not\(\.sheet\) \{ visibility: hidden/s,
+    );
   });
   it("offers no Add to session for a failed answer", () => {
     expect(src("./features/chat/btw.tsx")).toContain("{!it.err && <Button");

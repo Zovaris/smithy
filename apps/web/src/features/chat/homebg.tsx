@@ -18,7 +18,8 @@ import { paint } from "./homepaint";
 // draws the generated field a browser gets (homefield).
 
 type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
-const invoke = (): Invoke | undefined => (window as { __TAURI__?: { core?: { invoke?: Invoke } } }).__TAURI__?.core?.invoke;
+const invoke = (): Invoke | undefined =>
+  (window as { __TAURI__?: { core?: { invoke?: Invoke } } }).__TAURI__?.core?.invoke;
 
 // Random: one painting per app launch (kept for the session, so coming back Home doesn't swap it),
 // never the previous launch's. Fixed: ui.home_art's painting.
@@ -40,7 +41,9 @@ function keepArt(n: number) {
   try {
     sessionStorage.setItem("smithy.art", String(n));
     localStorage.setItem("smithy.art.last", String(n));
-  } catch { /* no storage: the painting lasts as long as the page */ }
+  } catch {
+    /* no storage: the painting lasts as long as the page */
+  }
 }
 
 // The bytes are decoded straight from memory (no blob: URL), so no img-src rule is in the way.
@@ -52,8 +55,10 @@ async function loadArt(n: number): Promise<ImageBitmap> {
   return createImageBitmap(new Blob([artBytes(await call("home_art", { n }))], { type: "image/jpeg" }));
 }
 
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-still");
-const ease = () => getComputedStyle(document.documentElement).getPropertyValue("--sph-ease-emphasis").trim() || "ease-out";
+const still = () =>
+  matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-still");
+const ease = () =>
+  getComputedStyle(document.documentElement).getPropertyValue("--sph-ease-emphasis").trim() || "ease-out";
 
 // swap crossfades host's other children out (from wherever they are, so a click mid-fade never
 // jumps) while `next`, already appended, fades in: opacity only, 450ms, 120ms under reduced motion.
@@ -64,17 +69,20 @@ const fading = new WeakMap<HTMLElement, number>();
 function swap(host: HTMLElement, next: HTMLElement) {
   cancelAnimationFrame(fading.get(host) ?? 0);
   const duration = still() ? 120 : 450;
-  const olds = (Array.from(host.children) as HTMLElement[]).filter((o) => o !== next).map((o) => {
-    o.setAttribute("aria-hidden", "true");
-    o.style.transition = "none";
-    return { o, from: Number(getComputedStyle(o).opacity) };
-  });
+  const olds = (Array.from(host.children) as HTMLElement[])
+    .filter((o) => o !== next)
+    .map((o) => {
+      o.setAttribute("aria-hidden", "true");
+      o.style.transition = "none";
+      return { o, from: Number(getComputedStyle(o).opacity) };
+    });
   next.style.transition = "none";
   next.style.opacity = "0";
   let t0 = -1;
   const step = (now: number) => {
     if (t0 < 0) t0 = now;
-    const t = Math.min(1, (now - t0) / duration), e = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+    const t = Math.min(1, (now - t0) / duration),
+      e = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
     next.style.opacity = String(e);
     for (const { o, from } of olds) o.style.opacity = String(from * (1 - e));
     if (t < 1) return void fading.set(host, requestAnimationFrame(step));
@@ -136,21 +144,38 @@ export function HomeBg() {
           icon.style.transition = `transform 500ms ${ease()}`;
           icon.style.transform = `rotate(${spin}deg)`;
         }
-        if (a.mode === "fixed") void setSetting("ui.home_art", String(cur)).catch(fails("Could not keep this painting"));
+        if (a.mode === "fixed")
+          void setSetting("ui.home_art", String(cur)).catch(fails("Could not keep this painting"));
         else keepArt(cur);
         void show(cur).catch(fails("Could not load the painting"));
       };
       await show(cur);
     })().catch(() => {});
     let t = 0;
-    const later = () => { clearTimeout(t); t = window.setTimeout(run, 150); };
+    const later = () => {
+      clearTimeout(t);
+      t = window.setTimeout(run, 150);
+    };
     const ro = new ResizeObserver(later);
     ro.observe(cv.parentElement!);
-    const mo = new MutationObserver(() => { requestAnimationFrame(run); window.setTimeout(run, 400); });
+    const mo = new MutationObserver(() => {
+      requestAnimationFrame(run);
+      window.setTimeout(run, 400);
+    });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-accent"] });
-    const onVis = (e: Event) => { vis = (e as CustomEvent<number>).detail / 100; run(); };
+    const onVis = (e: Event) => {
+      vis = (e as CustomEvent<number>).detail / 100;
+      run();
+    };
     addEventListener(HOME_VIS_EVENT, onVis);
-    return () => { alive = false; seq++; ro.disconnect(); mo.disconnect(); clearTimeout(t); removeEventListener(HOME_VIS_EVENT, onVis); };
+    return () => {
+      alive = false;
+      seq++;
+      ro.disconnect();
+      mo.disconnect();
+      clearTimeout(t);
+      removeEventListener(HOME_VIS_EVENT, onVis);
+    };
   }, []);
   useEffect(() => {
     const h = text.current;
@@ -162,10 +187,19 @@ export function HomeBg() {
   }, [n]);
   return (
     <>
-      <div class="ns-art" aria-hidden="true"><canvas ref={ref} class="ns-layer" /></div>
+      <div class="ns-art" aria-hidden="true">
+        <canvas ref={ref} class="ns-layer" />
+      </div>
       {n >= 0 && (
         <p class="ns-credit" ref={credit}>
-          <IconButton size="sm" variant="ghost" label="Show another painting" title="Show another painting" onClick={() => another.current()} icon={<G n="refresh" />} />
+          <IconButton
+            size="sm"
+            variant="ghost"
+            label="Show another painting"
+            title="Show another painting"
+            onClick={() => another.current()}
+            icon={<G n="refresh" />}
+          />
           <span class="ns-text" ref={text} aria-live="polite" />
         </p>
       )}

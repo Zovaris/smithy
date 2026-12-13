@@ -11,11 +11,15 @@ const svc: Services = {
 
 function daemon(status: number, putStatus = 200) {
   const calls: { method: string; url: string; body?: string }[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
-    calls.push({ method: init.method ?? "GET", url, body: init.body as string | undefined });
-    if ((init.method ?? "GET") === "GET") return new Response(status === 200 ? JSON.stringify(svc) : "{}", { status });
-    return new Response(putStatus === 200 ? "{}" : JSON.stringify({ error: "nope" }), { status: putStatus });
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init: RequestInit = {}) => {
+      calls.push({ method: init.method ?? "GET", url, body: init.body as string | undefined });
+      if ((init.method ?? "GET") === "GET")
+        return new Response(status === 200 ? JSON.stringify(svc) : "{}", { status });
+      return new Response(putStatus === 200 ? "{}" : JSON.stringify({ error: "nope" }), { status: putStatus });
+    }),
+  );
   return calls;
 }
 

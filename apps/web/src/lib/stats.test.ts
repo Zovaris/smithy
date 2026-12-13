@@ -9,12 +9,32 @@ const now = Date.parse("2026-11-26T12:00:00Z");
 
 function store(): Store {
   return [
-    ev("session_started", { id: "a", agent: "claude", dir: "/r", title: "one", status: "working" }, "a", "2026-11-26T11:30:00Z"),
+    ev(
+      "session_started",
+      { id: "a", agent: "claude", dir: "/r", title: "one", status: "working" },
+      "a",
+      "2026-11-26T11:30:00Z",
+    ),
     ev("session_usage", { input_tokens: 1000, output_tokens: 600, cost_usd: 0.5 }, "a", "2026-11-26T11:31:00Z"),
     ev("session_status", { status: "done" }, "a", "2026-11-26T11:31:00Z"),
-    ev("session_started", { id: "b", agent: "codex", dir: "/r", title: "two", status: "working" }, "b", "2026-11-26T09:10:00Z"),
-    ev("session_started", { id: "f", agent: "codex", dir: "/r", title: "broke", status: "failed" }, "f", "2026-11-26T09:20:00Z"),
-    ev("session_started", { id: "c", agent: "claude", dir: "/r", title: "old", status: "done" }, "c", "2026-11-24T09:10:00Z"),
+    ev(
+      "session_started",
+      { id: "b", agent: "codex", dir: "/r", title: "two", status: "working" },
+      "b",
+      "2026-11-26T09:10:00Z",
+    ),
+    ev(
+      "session_started",
+      { id: "f", agent: "codex", dir: "/r", title: "broke", status: "failed" },
+      "f",
+      "2026-11-26T09:20:00Z",
+    ),
+    ev(
+      "session_started",
+      { id: "c", agent: "claude", dir: "/r", title: "old", status: "done" },
+      "c",
+      "2026-11-24T09:10:00Z",
+    ),
     ev("decision_asked", { id: "perm:b/1", question: "ok?" }, "b", "2026-11-26T09:11:00Z"),
   ].reduce(fold, blank());
 }
@@ -49,11 +69,19 @@ describe("stats", () => {
 
 describe("tasks", () => {
   const b: TaskBoard = {
-    project: "/p", statuses: ["todo", "doing", "done", "dropped"],
-    lists: [{ dir: "/p/docs/specs/v1", name: "v1", updated: "", tasks: [
-      { file: "/p/docs/specs/v1/01-a.md", nn: "01", title: "A", status: "doing", blockers: [] },
-      { file: "/p/docs/specs/v1/02-b.md", nn: "02", title: "B", status: "todo", blockers: ["01"] },
-    ] }],
+    project: "/p",
+    statuses: ["todo", "doing", "done", "dropped"],
+    lists: [
+      {
+        dir: "/p/docs/specs/v1",
+        name: "v1",
+        updated: "",
+        tasks: [
+          { file: "/p/docs/specs/v1/01-a.md", nn: "01", title: "A", status: "doing", blockers: [] },
+          { file: "/p/docs/specs/v1/02-b.md", nn: "02", title: "B", status: "todo", blockers: ["01"] },
+        ],
+      },
+    ],
   };
   it("moves a card and unblocks what waited on it", () => {
     const l = b.lists[0];

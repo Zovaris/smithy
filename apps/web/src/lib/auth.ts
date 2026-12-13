@@ -84,8 +84,12 @@ export const UNREACHABLE = "the daemon is not reachable; start it with smithy da
 // api calls the daemon; a request that never reaches it (daemon down, network gone) fails with
 // UNREACHABLE instead of the browser's own wording, and an abort stays an abort.
 export function api(path: string, init: RequestInit = {}): Promise<Response> {
-  return transport().fetch(target.base + serverPath(path, server), { ...init, headers: { ...authHeaders(target.token), ...(init.headers as Record<string, string>) } }).catch((e: unknown) => {
-    throw (e as Error)?.name === "AbortError" ? e : new Error(UNREACHABLE);
-  });
+  return transport()
+    .fetch(target.base + serverPath(path, server), {
+      ...init,
+      headers: { ...authHeaders(target.token), ...(init.headers as Record<string, string>) },
+    })
+    .catch((e: unknown) => {
+      throw (e as Error)?.name === "AbortError" ? e : new Error(UNREACHABLE);
+    });
 }
-

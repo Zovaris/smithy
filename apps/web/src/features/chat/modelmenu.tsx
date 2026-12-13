@@ -14,8 +14,22 @@ const provider = (id: string, group?: string) => group ?? (id.includes("/") ? id
 // it, the models grouped by provider (name, provider muted, a check on the current one, the id
 // in the tooltip), and effort as one compact segmented row when the agent takes one. A pick
 // applies at once. Arrows move, Enter picks; the popover closes on Esc.
-export function ModelMenu({ agent, kind = "cli", model, efforts, effort, onModel, onEffort }: {
-  agent: string; kind?: "cli" | "api"; model: string; efforts: string[]; effort: string; onModel: (m: string) => void; onEffort: (e: string) => void;
+export function ModelMenu({
+  agent,
+  kind = "cli",
+  model,
+  efforts,
+  effort,
+  onModel,
+  onEffort,
+}: {
+  agent: string;
+  kind?: "cli" | "api";
+  model: string;
+  efforts: string[];
+  effort: string;
+  onModel: (m: string) => void;
+  onEffort: (e: string) => void;
 }) {
   const [list, setList] = useState<ModelList | null>(null);
   const [err, setErr] = useState("");
@@ -26,7 +40,12 @@ export function ModelMenu({ agent, kind = "cli", model, efforts, effort, onModel
   const fetch = (refresh: boolean) => {
     setBusy(true);
     setErr("");
-    loadModels(agent, refresh).then((l) => (setList(l), setErr(l.error ?? "")), (e) => setErr(String(e.message ?? e))).finally(() => setBusy(false));
+    loadModels(agent, refresh)
+      .then(
+        (l) => (setList(l), setErr(l.error ?? "")),
+        (e) => setErr(String(e.message ?? e)),
+      )
+      .finally(() => setBusy(false));
   };
   useEffect(() => fetch(false), [agent]);
   const rows = modelRows(list, q, kind);
@@ -43,31 +62,73 @@ export function ModelMenu({ agent, kind = "cli", model, efforts, effort, onModel
   return (
     <div class="mm">
       <div class="mm-head">
-        <input class="mm-q" type="text" aria-label="Search models" placeholder="Search models" autoFocus value={q} spellcheck={false} autoComplete="off"
-          aria-controls="mm-list" onInput={(e) => (setQ(e.currentTarget.value), setSel(0))} onKeyDown={key} />
-        <IconButton className={busy ? "busy" : undefined} label="Refresh models" title="Ask the agent for its models again" onClick={() => fetch(true)} icon={<G n="refresh" />} />
+        <input
+          class="mm-q"
+          type="text"
+          aria-label="Search models"
+          placeholder="Search models"
+          autoFocus
+          value={q}
+          spellcheck={false}
+          autoComplete="off"
+          aria-controls="mm-list"
+          onInput={(e) => (setQ(e.currentTarget.value), setSel(0))}
+          onKeyDown={key}
+        />
+        <IconButton
+          className={busy ? "busy" : undefined}
+          label="Refresh models"
+          title="Ask the agent for its models again"
+          onClick={() => fetch(true)}
+          icon={<G n="refresh" />}
+        />
       </div>
       <ul id="mm-list" role="listbox" aria-label="Models" class="mm-list" ref={box}>
         {rows.flatMap((r, i) => {
           const p = provider(r.id, r.group);
-          const head = p && p !== provider(rows[i - 1]?.id ?? "", rows[i - 1]?.group) ? [<li role="presentation" class="mm-grp">{p}</li>] : [];
-          return [...head, (
-            <li role="option" aria-selected={r.id === model} class={i === sel ? "on" : undefined} title={r.id || r.hint}
-              onMouseDown={(e) => (e.preventDefault(), onModel(r.id))} onMouseEnter={() => setSel(i)}>
+          const head =
+            p && p !== provider(rows[i - 1]?.id ?? "", rows[i - 1]?.group)
+              ? [
+                  <li role="presentation" class="mm-grp">
+                    {p}
+                  </li>,
+                ]
+              : [];
+          return [
+            ...head,
+            <li
+              role="option"
+              aria-selected={r.id === model}
+              class={i === sel ? "on" : undefined}
+              title={r.id || r.hint}
+              onMouseDown={(e) => (e.preventDefault(), onModel(r.id))}
+              onMouseEnter={() => setSel(i)}
+            >
               <span class="n">{r.label.replace(p + "/", "")}</span>
               {r.isDefault && <span class="t3">default</span>}
               <span class="sp" />
               {r.id === model && <G n="check" />}
-            </li>
-          )];
+            </li>,
+          ];
         })}
         {!rows.length && <li class="t3 mm-none">{busy ? "Asking the agent…" : "Type a model name"}</li>}
       </ul>
-      {err && <p class="mm-err" title={err}>{err}</p>}
+      {err && (
+        <p class="mm-err" title={err}>
+          {err}
+        </p>
+      )}
       {!!efforts.length && (
         <div class="mm-eff">
           <span class="t3">Effort</span>
-          <SegmentedControl size="sm" density="compact" ariaLabel="Reasoning effort" value={effort} onValueChange={onEffort} options={efforts.map((e) => ({ value: e, label: e || "default" }))} />
+          <SegmentedControl
+            size="sm"
+            density="compact"
+            ariaLabel="Reasoning effort"
+            value={effort}
+            onValueChange={onEffort}
+            options={efforts.map((e) => ({ value: e, label: e || "default" }))}
+          />
         </div>
       )}
     </div>

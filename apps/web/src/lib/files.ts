@@ -5,22 +5,38 @@ import { getJSON } from "./client";
 // spans pre-highlighted by the daemon (smithy-md), changed-file marks and per-file diffs.
 export type Entry = { name: string; dir?: boolean; link?: boolean; size?: number };
 export type Span = [cls: string, text: string];
-export type Win = { path: string; offset: number; total: number; size: number; lines: string[]; spans?: Span[][]; binary?: boolean; too_big?: boolean; notice?: string };
+export type Win = {
+  path: string;
+  offset: number;
+  total: number;
+  size: number;
+  lines: string[];
+  spans?: Span[][];
+  binary?: boolean;
+  too_big?: boolean;
+  notice?: string;
+};
 export type Row = { path: string; name: string; depth: number; dir: boolean };
 
 export const CHUNK = 400;
 
 const base = (id: string) => "/v1/sessions/" + encodeURIComponent(id);
-const q = (o: Record<string, string | number>) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString();
+const q = (o: Record<string, string | number>) =>
+  new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString();
 
-export const listDir = (id: string, path: string) => getJSON<{ entries: Entry[] }>(base(id) + "/files?" + q({ path })).then((r) => r.entries);
-export const readChunk = (id: string, path: string, chunk: number) => getJSON<Win>(base(id) + "/file?" + q({ path, offset: chunk * CHUNK, limit: CHUNK, hl: 1 }));
-export const marks = (id: string) => getJSON<{ marks: Record<string, string> }>(base(id) + "/files/marks").then((r) => r.marks ?? {});
-export const diff = (id: string, path: string) => getJSON<{ diff: string; notice?: string }>(base(id) + "/files/diff?" + q({ path })).then((r) => r.notice || r.diff);
+export const listDir = (id: string, path: string) =>
+  getJSON<{ entries: Entry[] }>(base(id) + "/files?" + q({ path })).then((r) => r.entries);
+export const readChunk = (id: string, path: string, chunk: number) =>
+  getJSON<Win>(base(id) + "/file?" + q({ path, offset: chunk * CHUNK, limit: CHUNK, hl: 1 }));
+export const marks = (id: string) =>
+  getJSON<{ marks: Record<string, string> }>(base(id) + "/files/marks").then((r) => r.marks ?? {});
+export const diff = (id: string, path: string) =>
+  getJSON<{ diff: string; notice?: string }>(base(id) + "/files/diff?" + q({ path })).then((r) => r.notice || r.diff);
 // search is the lines holding query across the folder (the daemon's bundled ripgrep), sensitive
 // files left out.
 export const search = (id: string, query: string) => getJSON<FileSearch>(base(id) + "/files/search?" + q({ q: query }));
-export const find = (id: string, query: string) => getJSON<{ paths: string[] }>(base(id) + "/files/find?" + q({ q: query })).then((r) => r.paths);
+export const find = (id: string, query: string) =>
+  getJSON<{ paths: string[] }>(base(id) + "/files/find?" + q({ q: query })).then((r) => r.paths);
 
 const join = (dir: string, name: string) => (dir ? dir + "/" + name : name);
 
@@ -56,16 +72,23 @@ export function missing(from: number, to: number, have: Set<number>): number[] {
 // a side has none; headers and context sit on both sides.
 export function split(lines: string[]): [string, string][] {
   const out: [string, string][] = [];
-  let del: string[] = [], add: string[] = [];
+  let del: string[] = [],
+    add: string[] = [];
   const flush = () => {
     for (let i = 0; i < Math.max(del.length, add.length); i++) out.push([del[i] ?? "", add[i] ?? ""]);
-    del = []; add = [];
+    del = [];
+    add = [];
   };
   for (const l of lines) {
-    if (/^(\+\+\+|---)/.test(l)) { flush(); out.push([l, l]); }
-    else if (l.startsWith("-")) del.push(l);
+    if (/^(\+\+\+|---)/.test(l)) {
+      flush();
+      out.push([l, l]);
+    } else if (l.startsWith("-")) del.push(l);
     else if (l.startsWith("+")) add.push(l);
-    else { flush(); out.push([l, l]); }
+    else {
+      flush();
+      out.push([l, l]);
+    }
   }
   flush();
   return out;

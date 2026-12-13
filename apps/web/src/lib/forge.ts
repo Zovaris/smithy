@@ -8,7 +8,11 @@ export const loadForge = (all?: boolean) => getJSON<StatsReport>(scoped("/v1/sta
 
 // tidyForge turns the lists an older daemon sends as null (views, cols, rows, cells) into empty ones.
 export function tidyForge(r: StatsReport): StatsReport {
-  const views = (r?.views ?? []).map((v) => ({ ...v, cols: v.cols ?? [], rows: (v.rows ?? []).map((x) => ({ ...x, cells: x.cells ?? [] })) }));
+  const views = (r?.views ?? []).map((v) => ({
+    ...v,
+    cols: v.cols ?? [],
+    rows: (v.rows ?? []).map((x) => ({ ...x, cells: x.cells ?? [] })),
+  }));
   return { ...r, views };
 }
 

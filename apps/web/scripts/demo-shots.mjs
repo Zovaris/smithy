@@ -19,7 +19,11 @@ try {
   const settings = page.getByRole("region", { name: "Settings" });
   await settings.locator(".st", { hasText: "ready" }).first().waitFor({ timeout: 20000 });
   await shot("web-firstrun-1440");
-  await settings.locator(".agent-row", { hasText: "Claude Code" }).first().getByRole("button", { name: "Use", exact: true }).click();
+  await settings
+    .locator(".agent-row", { hasText: "Claude Code" })
+    .first()
+    .getByRole("button", { name: "Use", exact: true })
+    .click();
   await settings.getByRole("button", { name: "Use for new sessions" }).click();
   await settings.getByText("default").first().waitFor({ timeout: 20000 });
 
@@ -31,7 +35,10 @@ try {
   const picker = page.getByRole("dialog", { name: "Add a project" });
   await picker.getByRole("navigation", { name: "Root" }).getByRole("button").first().click();
   for (const part of repo.split("/").filter(Boolean)) {
-    await picker.getByRole("listbox", { name: "Folders" }).getByRole("option", { name: part + "/", exact: true }).click();
+    await picker
+      .getByRole("listbox", { name: "Folders" })
+      .getByRole("option", { name: part + "/", exact: true })
+      .click();
   }
   await picker.getByRole("button", { name: /^Add / }).click();
   await picker.waitFor({ state: "hidden" });
@@ -43,7 +50,10 @@ try {
   await decision.waitFor({ timeout: 20000 });
   await shot("web-session-1440");
 
-  await decision.getByRole("button", { name: /commit/i }).first().click();
+  await decision
+    .getByRole("button", { name: /commit/i })
+    .first()
+    .click();
   await page.locator(".done-line").first().waitFor({ timeout: 20000 });
   await page.getByText("you answered").first().waitFor({ timeout: 20000 });
   await shot("web-answered-1440");
@@ -52,7 +62,11 @@ try {
   await page.getByRole("log", { name: "Conversation" }).waitFor();
   await shot("web-phone-390");
 } catch (e) {
-  await browser.contexts()[0]?.pages()[0]?.screenshot({ path: `${out}/failed.png` }).catch(() => {});
+  await browser
+    .contexts()[0]
+    ?.pages()[0]
+    ?.screenshot({ path: `${out}/failed.png` })
+    .catch(() => {});
   throw e;
 } finally {
   await browser.close();

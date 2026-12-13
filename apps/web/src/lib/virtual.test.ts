@@ -7,17 +7,28 @@ import { at, atBottom, options, VIRTUAL_FROM, type ListOpts } from "./virtual";
 function list(o: Partial<ListOpts> & { count: number }, margin = 0) {
   const el = {} as HTMLElement;
   let offset: (n: number, s: boolean) => void = () => {};
-  const base = options({ scroller: { current: el }, list: { current: el }, estimate: () => 50, ...o }, margin, () => {});
+  const base = options(
+    { scroller: { current: el }, list: { current: el }, estimate: () => 50, ...o },
+    margin,
+    () => {},
+  );
   const v = new Virtualizer<HTMLElement, HTMLElement>({
     ...base,
     initialRect: { width: 800, height: 600 },
     observeElementRect: (_, cb) => cb({ width: 800, height: 600 }),
-    observeElementOffset: (_, cb) => { offset = cb; },
+    observeElementOffset: (_, cb) => {
+      offset = cb;
+    },
     scrollToFn: () => {},
   });
   v._didMount();
   v._willUpdate();
-  return { v, scroll: (n: number) => { offset(n, false); } };
+  return {
+    v,
+    scroll: (n: number) => {
+      offset(n, false);
+    },
+  };
 }
 
 describe("virtual lists", () => {

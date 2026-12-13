@@ -16,7 +16,9 @@ describe("chill", () => {
     const s = status({ verb: "tempering", start: "2026-12-09T12:00:00Z", out: 3000, tps: "40 tok/s", running: 2 }, now);
     expect(s).toBe("tempering · 1m 15s · 3.0k tok · 40 tok/s · 2 running");
     expect(status({ verb: "tempering", running: 0 }, now)).toBe("all quiet · 0 running");
-    expect(status({ verb: "tempering", start: "2026-12-09T12:00:00Z", out: 0, tps: "", running: 1 }, now)).toBe("tempering · 1m 15s · 1 running");
+    expect(status({ verb: "tempering", start: "2026-12-09T12:00:00Z", out: 0, tps: "", running: 1 }, now)).toBe(
+      "tempering · 1m 15s · 1 running",
+    );
   });
   it("tells an ask from a decision", () => {
     expect(isAsk({ id: "ask:k1" })).toBe(true);
@@ -33,7 +35,12 @@ describe("full screen", () => {
     expect(calls).toEqual(["enter", "exit"]);
   });
   it("swallows a refused request", async () => {
-    await expect(toggleFull({ requestFullscreen: () => Promise.reject(new Error("no")) }, { fullscreenElement: null, exitFullscreen: async () => {} })).resolves.toBeUndefined();
+    await expect(
+      toggleFull(
+        { requestFullscreen: () => Promise.reject(new Error("no")) },
+        { fullscreenElement: null, exitFullscreen: async () => {} },
+      ),
+    ).resolves.toBeUndefined();
   });
   it("maps keys: F toggles, Esc leaves only outside full screen, typing keeps letters", () => {
     expect(chillKey({ key: "f" }, false, false)).toBe("full");

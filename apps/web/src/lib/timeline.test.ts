@@ -7,10 +7,38 @@ const ev = (kind: string, data: unknown, session: string, time: string) => ({ se
 
 function store(): Store {
   return [
-    ev("session_started", { id: "a", agent: "claude", dir: "/r", title: "fix", status: "working", created: "2026-11-26T10:00:00Z" }, "a", "2026-11-26T10:00:00Z"),
-    ev("session_tool", { id: "t1", name: "Read", args: { path: "main.go" }, took: "2.0s" }, "a", "2026-11-26T10:00:05Z"),
-    ev("session_tool", { id: "t2", name: "Bash", args: { command: "go test" }, took: "1.5s", is_error: true }, "a", "2026-11-26T10:00:10Z"),
-    ev("session_started", { id: "b", agent: "claude", dir: "/r", title: "look around", status: "working", parent: "a", created: "2026-11-26T10:00:06Z" }, "b", "2026-11-26T10:00:06Z"),
+    ev(
+      "session_started",
+      { id: "a", agent: "claude", dir: "/r", title: "fix", status: "working", created: "2026-11-26T10:00:00Z" },
+      "a",
+      "2026-11-26T10:00:00Z",
+    ),
+    ev(
+      "session_tool",
+      { id: "t1", name: "Read", args: { path: "main.go" }, took: "2.0s" },
+      "a",
+      "2026-11-26T10:00:05Z",
+    ),
+    ev(
+      "session_tool",
+      { id: "t2", name: "Bash", args: { command: "go test" }, took: "1.5s", is_error: true },
+      "a",
+      "2026-11-26T10:00:10Z",
+    ),
+    ev(
+      "session_started",
+      {
+        id: "b",
+        agent: "claude",
+        dir: "/r",
+        title: "look around",
+        status: "working",
+        parent: "a",
+        created: "2026-11-26T10:00:06Z",
+      },
+      "b",
+      "2026-11-26T10:00:06Z",
+    ),
     ev("session_tool", { id: "t3", name: "Grep", args: { pattern: "x" } }, "b", "2026-11-26T10:00:07Z"),
     ev("session_status", { status: "done" }, "b", "2026-11-26T10:00:08Z"),
     ev("session_status", { status: "done" }, "a", "2026-11-26T10:00:12Z"),

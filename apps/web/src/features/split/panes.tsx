@@ -72,7 +72,8 @@ export default function Panes({ ids, f, setF, pane }: Props) {
 
   useEffect(() => {
     if (!menu) return;
-    const close = (e: Event) => ((e as KeyboardEvent).key === undefined || (e as KeyboardEvent).key === "Escape") && setMenu(null);
+    const close = (e: Event) =>
+      ((e as KeyboardEvent).key === undefined || (e as KeyboardEvent).key === "Escape") && setMenu(null);
     addEventListener("keydown", close);
     addEventListener("pointerdown", close);
     document.querySelector<HTMLElement>(".split-menu .sph-menu__item")?.focus();
@@ -80,7 +81,8 @@ export default function Panes({ ids, f, setF, pane }: Props) {
   }, [menu]);
 
   const close = (i: number) => (setF(0), show(without(ids, i)));
-  const side = (e: DragEvent) => (two ? (e.clientX - box.current!.getBoundingClientRect().left < box.current!.clientWidth * size / 100 ? 0 : 1) : 1);
+  const side = (e: DragEvent) =>
+    two ? (e.clientX - box.current!.getBoundingClientRect().left < (box.current!.clientWidth * size) / 100 ? 0 : 1) : 1;
   const over = (e: DragEvent) => {
     if (!wide || !e.dataTransfer?.types.includes("text/uri-list")) return;
     e.preventDefault();
@@ -99,13 +101,24 @@ export default function Panes({ ids, f, setF, pane }: Props) {
   const one = (id: string, i: number) => {
     const s = l.store.sessions[id];
     return (
-      <section class={"pane" + (two && i === at ? " on" : "")} aria-label={s?.title ?? "Session"} onPointerDown={() => setF(i)} onFocusIn={() => setF(i)}>
+      <section
+        class={"pane" + (two && i === at ? " on" : "")}
+        aria-label={s?.title ?? "Session"}
+        onPointerDown={() => setF(i)}
+        onFocusIn={() => setF(i)}
+      >
         {two && (
           <div class="pane-bar">
             <Kbd keys={keys("alt+" + (i + 1))} variant="ghost" />
             <span class="t">{s?.title ?? id}</span>
             {s && <St s={s.status} />}
-            <IconButton size="sm" label={"Close " + (s?.title ?? "pane")} title="Close pane" onClick={() => close(i)} icon={<I n="x" sm />} />
+            <IconButton
+              size="sm"
+              label={"Close " + (s?.title ?? "pane")}
+              title="Close pane"
+              onClick={() => close(i)}
+              icon={<I n="x" sm />}
+            />
           </div>
         )}
         {(s && pane(id)) || <Missing loaded={!!l.store.last} />}
@@ -114,16 +127,36 @@ export default function Panes({ ids, f, setF, pane }: Props) {
   };
 
   return (
-    <div class={"panes" + (drop >= 0 ? " drop-" + drop : "")} ref={box} onDragOver={over} onDragLeave={(e) => !box.current?.contains(e.relatedTarget as Node) && setDrop(-1)} onDrop={onDrop}>
+    <div
+      class={"panes" + (drop >= 0 ? " drop-" + drop : "")}
+      ref={box}
+      onDragOver={over}
+      onDragLeave={(e) => !box.current?.contains(e.relatedTarget as Node) && setDrop(-1)}
+      onDrop={onDrop}
+    >
       {two ? (
-        <Resizable panes={ids.map(one)} sizes={[size, 100 - size]} min={20} handleLabel="Resize panes"
-          onSizesChange={(z) => (setSize(z[0]), setPref("split", String(Math.round(z[0]))))} />
+        <Resizable
+          panes={ids.map(one)}
+          sizes={[size, 100 - size]}
+          min={20}
+          handleLabel="Resize panes"
+          onSizesChange={(z) => (setSize(z[0]), setPref("split", String(Math.round(z[0]))))}
+        />
       ) : (
         one(ids[at] ?? ids[0], 0)
       )}
-      {drop >= 0 && <div class="drop-hint" aria-hidden="true">{two ? "Open here" : "Open in split"}</div>}
+      {drop >= 0 && (
+        <div class="drop-hint" aria-hidden="true">
+          {two ? "Open here" : "Open in split"}
+        </div>
+      )}
       {menu && (
-        <div class="sph-menu__content sph-context-menu__content split-menu" role="menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(e) => e.stopPropagation()}>
+        <div
+          class="sph-menu__content sph-context-menu__content split-menu"
+          role="menu"
+          style={{ left: menu.x, top: menu.y }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           <button class="sph-menu__item" role="menuitem" onClick={() => (show(other(ids, at, menu.id)), setMenu(null))}>
             <span class="sph-menu__item-label">Open in split</span>
           </button>

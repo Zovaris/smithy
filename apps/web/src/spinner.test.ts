@@ -18,6 +18,8 @@ describe("running mark", () => {
     expect(app).not.toContain("⠋");
   });
   it("stands still under reduced motion", () => {
-    expect(app).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important;/);
+    expect(app).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important;/,
+    );
   });
 });

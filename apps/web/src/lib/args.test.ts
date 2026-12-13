@@ -12,7 +12,13 @@ describe("command chip", () => {
     expect(chip("/stop")).toEqual({ cmd: "/stop", rest: "", ghost: "", need: false, skill: false });
   });
   it("chips an installed skill with the generic hint, apart from the commands", () => {
-    expect(chip("/use-smithy", ["use-smithy"])).toEqual({ cmd: "/use-smithy", rest: "", ghost: " " + SKILL, need: false, skill: true });
+    expect(chip("/use-smithy", ["use-smithy"])).toEqual({
+      cmd: "/use-smithy",
+      rest: "",
+      ghost: " " + SKILL,
+      need: false,
+      skill: true,
+    });
     expect(chip("/use-smithy go", ["use-smithy"])?.ghost).toBe("");
     expect(chip("/use-smithy")).toBeNull();
     expect(SKILL).toBe(/skillHint = "([^"]+)"/.exec(popup)?.[1]);

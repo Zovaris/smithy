@@ -19,12 +19,21 @@ import { ago, open as waiting, type Item, type Sess } from "../../lib/store";
 import "@zovaris/sephiro/css/tooltip.css";
 import "./chill.css";
 
-const BG = "#0e1116", A = "#f2762e", B = "#c2410c", S2 = "#52525a";
+const BG = "#0e1116",
+  A = "#f2762e",
+  B = "#c2410c",
+  S2 = "#52525a";
 
 type Ember = { x: number; y: number; m: number; l: number; r: number };
 const ember = (w: number, h: number, init: boolean): Ember => {
   const m = 6000 + Math.random() * 7000;
-  return { x: Math.random() * w, y: init ? Math.random() * h : h + 6, m, l: init ? Math.random() * m : m, r: 1 + Math.random() * 1.6 };
+  return {
+    x: Math.random() * w,
+    y: init ? Math.random() * h : h + 6,
+    m,
+    l: init ? Math.random() * m : m,
+    r: 1 + Math.random() * 1.6,
+  };
 };
 
 // draw paints one frame of the ember drift at time t (ms) after dt ms.
@@ -50,7 +59,11 @@ const lastText = (items: Item[] | undefined): string => {
   for (let i = (items?.length ?? 0) - 1; i >= 0; i--) {
     const it = items![i];
     if (it.kind === "agent") {
-      const t = it.parts.filter((p) => p.kind === "text").map((p) => (p as { text: string }).text).join(" ").trim();
+      const t = it.parts
+        .filter((p) => p.kind === "text")
+        .map((p) => (p as { text: string }).text)
+        .join(" ")
+        .trim();
       if (t) return t;
     }
   }
@@ -97,14 +110,28 @@ function Chill({ sid, close }: { sid?: string; close: () => void }) {
     const done = finished(prev.current, l.store.sessions);
     prev.current = l.store.sessions;
     if (done.length)
-      setCards((c) => [...c, ...done.map((id) => ({ id, title: l.store.sessions[id]?.title || id, text: lastText(l.store.convo[id]), at: new Date().toISOString() }))].slice(-3));
+      setCards((c) =>
+        [
+          ...c,
+          ...done.map((id) => ({
+            id,
+            title: l.store.sessions[id]?.title || id,
+            text: lastText(l.store.convo[id]),
+            at: new Date().toISOString(),
+          })),
+        ].slice(-3),
+      );
   }, [l.store.sessions]);
 
   useEffect(() => {
     const el = cv.current!;
     const c = el.getContext("2d")!;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-    let w = 1, h = 1, raf = 0, t = 0, last = 0;
+    let w = 1,
+      h = 1,
+      raf = 0,
+      t = 0,
+      last = 0;
     let ps: Ember[] = [];
     const size = () => {
       const d = Math.min(devicePixelRatio || 1, 2);
@@ -152,7 +179,9 @@ function Chill({ sid, close }: { sid?: string; close: () => void }) {
     };
   }, []);
 
-  const asks = waiting(l.store).filter((d) => !skipped.has(d.id)).sort((a, b) => Number(b.session === sid) - Number(a.session === sid));
+  const asks = waiting(l.store)
+    .filter((d) => !skipped.has(d.id))
+    .sort((a, b) => Number(b.session === sid) - Number(a.session === sid));
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const typing = !!(e.target as HTMLElement)?.closest?.(".chill input, .chill textarea");
@@ -178,11 +207,22 @@ function Chill({ sid, close }: { sid?: string; close: () => void }) {
     return () => removeEventListener("keydown", key, true);
   }, [compose, sid, asks[0]?.id]);
 
-  const running = Object.values(l.store.sessions).filter((s) => !s.archived && (s.status === "working" || s.status === "needs_you")).length;
+  const running = Object.values(l.store.sessions).filter(
+    (s) => !s.archived && (s.status === "working" || s.status === "needs_you"),
+  ).length;
   const s = sid ? l.store.sessions[sid] : undefined;
   const turn = s ? [...(l.store.convo[s.id] ?? [])].reverse().find((i) => i.kind === "agent" && !i.end) : undefined;
   const verb = s ? pickTurn(s.id, turn?.at ?? s.updated).verb : "working";
-  const line = status({ verb, start: turn?.at, out: turn && turn.kind === "agent" ? turn.out : undefined, tps: liveRate(turn, now), running }, now);
+  const line = status(
+    {
+      verb,
+      start: turn?.at,
+      out: turn && turn.kind === "agent" ? turn.out : undefined,
+      tps: liveRate(turn, now),
+      running,
+    },
+    now,
+  );
   const typed = useRef<((t: string) => void) | null>(null);
   const send = (e: Event) => {
     e.preventDefault();
@@ -198,36 +238,84 @@ function Chill({ sid, close }: { sid?: string; close: () => void }) {
   return (
     <div ref={root} class={"chill" + (idle && full ? " idle" : "")} role="dialog" aria-label="chill">
       <canvas ref={cv} aria-hidden="true" />
-      <div class="chill-clock" aria-hidden="true">{clock}</div>
+      <div class="chill-clock" aria-hidden="true">
+        {clock}
+      </div>
       <div class="chill-toasts">
         {cards.map((c, i) => (
           <a class="chill-toast" href={"#/s/" + c.id} onClick={close} style={{ opacity: toastFade(i, cards.length) }}>
-            <span class="tt"><span class="ck">✓</span><span class="ti">{c.title}</span><span class="ago">{short(ago(c.at, now))}</span></span>
+            <span class="tt">
+              <span class="ck">✓</span>
+              <span class="ti">{c.title}</span>
+              <span class="ago">{short(ago(c.at, now))}</span>
+            </span>
             {c.text && <span class="m">{c.text}</span>}
           </a>
         ))}
       </div>
       {asks[0] && (
         <div class="chill-ask">
-          <AskPanel key={asks[0].id} d={asks[0]} here={sid} glass onSkip={() => setSkipped((s) => new Set(s).add(asks[0].id))} onOther={() => setCompose(true)} typed={(f) => (typed.current = f)} />
+          <AskPanel
+            key={asks[0].id}
+            d={asks[0]}
+            here={sid}
+            glass
+            onSkip={() => setSkipped((s) => new Set(s).add(asks[0].id))}
+            onOther={() => setCompose(true)}
+            typed={(f) => (typed.current = f)}
+          />
         </div>
       )}
       {compose && (
         <form class="chill-compose" onSubmit={send}>
-          <textarea autoFocus aria-label="Reply" placeholder={asks[0] ? "Type another answer, enter sends" : "Reply to the session, enter sends"} value={text}
+          <textarea
+            autoFocus
+            aria-label="Reply"
+            placeholder={asks[0] ? "Type another answer, enter sends" : "Reply to the session, enter sends"}
+            value={text}
             onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
-            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && send(e)} />
+            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && send(e)}
+          />
         </form>
       )}
-      <div class="chill-status"><span class="vb">{verb0}</span>{rest.map((r) => " · " + r).join("")}</div>
+      <div class="chill-status">
+        <span class="vb">{verb0}</span>
+        {rest.map((r) => " · " + r).join("")}
+      </div>
       <div class="chill-keys">
-        {sid && !asks[0] && <span><Kbd keys="↑" variant="ghost" /> reply</span>}
-        <span><Kbd keys="F" variant="ghost" /> full screen</span>
-        <button type="button" onClick={close}><Kbd keys="Esc" variant="ghost" /> leave</button>
+        {sid && !asks[0] && (
+          <span>
+            <Kbd keys="↑" variant="ghost" /> reply
+          </span>
+        )}
+        <span>
+          <Kbd keys="F" variant="ghost" /> full screen
+        </span>
+        <button type="button" onClick={close}>
+          <Kbd keys="Esc" variant="ghost" /> leave
+        </button>
       </div>
       <Tooltip content="Full screen (F)" side="left">
-        <IconButton className="chill-full" size="sm" label={full ? "Leave full screen" : "Full screen"} aria-keyshortcuts="F" onClick={() => void toggleFull(root.current, document)}
-          icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d={full ? "M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6" : "M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"} /></svg>} />
+        <IconButton
+          className="chill-full"
+          size="sm"
+          label={full ? "Leave full screen" : "Full screen"}
+          aria-keyshortcuts="F"
+          onClick={() => void toggleFull(root.current, document)}
+          icon={
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <path d={full ? "M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6" : "M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"} />
+            </svg>
+          }
+        />
       </Tooltip>
     </div>
   );
@@ -251,4 +339,5 @@ export function open(sid?: string) {
 }
 
 // running reports whether any session works now: /chill plays only then.
-export const running = () => Object.values(live().store.sessions).some((s) => !s.archived && (s.status === "working" || s.status === "needs_you"));
+export const running = () =>
+  Object.values(live().store.sessions).some((s) => !s.archived && (s.status === "working" || s.status === "needs_you"));

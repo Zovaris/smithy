@@ -66,7 +66,11 @@ const HINTS: Record<string, string> = {
   config: "every setting",
 };
 
-export const ACTIONS: Cmd[] = Object.entries(HINTS).map(([name, hint]) => ({ name, hint: hint || name, kind: "action" }));
+export const ACTIONS: Cmd[] = Object.entries(HINTS).map(([name, hint]) => ({
+  name,
+  hint: hint || name,
+  kind: "action",
+}));
 
 // skillDir is where a skill lives, from its SKILL.md path, the home folder shown as ~ like the TUI.
 const skillDir = (p: string) => p.replace(/\/[^/]+\/[^/]+$/, "").replace(/^\/(?:Users|home)\/[^/]+(?=\/)/, "~");
@@ -84,7 +88,9 @@ export function suggest(input: string, skills: string[], paths: Record<string, s
   const m = /^\/([\w-]*)$/.exec(input);
   if (!m) return [];
   const q = m[1].toLowerCase();
-  const own = skills.filter((s) => !HINTS[s]).map((s): Cmd => ({ name: s, hint: paths[s] ? skillDir(paths[s]) : "skill", kind: "skill" }));
+  const own = skills
+    .filter((s) => !HINTS[s])
+    .map((s): Cmd => ({ name: s, hint: paths[s] ? skillDir(paths[s]) : "skill", kind: "skill" }));
   return [...match(ACTIONS, q), ...match(own, q)];
 }
 
@@ -96,11 +102,15 @@ export function action(input: string): string {
 
 // intent is what a composer line means: `!cmd` (`!&cmd` in the background), a smithy command, or a
 // message.
-export type Intent = { kind: "shell"; cmd: string; bg: boolean } | { kind: "action"; name: string; arg: string } | { kind: "send"; text: string };
+export type Intent =
+  | { kind: "shell"; cmd: string; bg: boolean }
+  | { kind: "action"; name: string; arg: string }
+  | { kind: "send"; text: string };
 
 export function intent(input: string): Intent {
   const t = input.trim();
-  const bg = t.startsWith("!&"), cmd = t.slice(bg ? 2 : 1).trim();
+  const bg = t.startsWith("!&"),
+    cmd = t.slice(bg ? 2 : 1).trim();
   if (t[0] == "!" && cmd) return { kind: "shell", cmd, bg };
   const m = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(t);
   if (m && ACTIONS.some((a) => a.name === m[1])) return { kind: "action", name: m[1], arg: (m[2] ?? "").trim() };

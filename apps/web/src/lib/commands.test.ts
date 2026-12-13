@@ -13,12 +13,23 @@ const names = ACTIONS.map((a) => a.name);
 describe("commands", () => {
   it("suggests actions and skills for a bare /word, prefix matches first", () => {
     expect(suggest("/st", ["smelt", "tend"]).map((c) => c.name)).toEqual(["stop", "storage", "stats"]);
-    expect(suggest("/se", ["smelt", "scout"]).map((c) => c.name)).toEqual(["sessions", "servers", "setup", "serve", "set", "settings", "unset"]);
+    expect(suggest("/se", ["smelt", "scout"]).map((c) => c.name)).toEqual([
+      "sessions",
+      "servers",
+      "setup",
+      "serve",
+      "set",
+      "settings",
+      "unset",
+    ]);
     expect(suggest("/", []).length).toBe(ACTIONS.length);
   });
   it("lists the commands first, then the skills marked as skills", () => {
     const l = suggest("/s", ["scout", "smelt"]);
-    expect(l.slice(-2).map((c) => [c.name, c.kind])).toEqual([["scout", "skill"], ["smelt", "skill"]]);
+    expect(l.slice(-2).map((c) => [c.name, c.kind])).toEqual([
+      ["scout", "skill"],
+      ["smelt", "skill"],
+    ]);
     expect(l.slice(0, -2).every((c) => c.kind === "action")).toBe(true);
     expect(suggest("/te", ["tester"]).map((c) => c.name)).toEqual(["tend", "remote", "context", "tester"]);
   });

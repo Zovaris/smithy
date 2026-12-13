@@ -4,7 +4,15 @@
 export type Ev = { seq: number; time: string; kind: string; session?: string; data: unknown };
 export type Decision = { id: string; question: string; options?: string[]; asked?: string };
 export type Tool = { name: string; arg?: string; stat?: string; took?: string; status?: string; lines?: string[] };
-export type Msg = { i: number; who: "daemon" | "you"; kind: "text" | "tool" | "thinking" | "turn"; at: string; session: string; text: string; tool?: Tool };
+export type Msg = {
+  i: number;
+  who: "daemon" | "you";
+  kind: "text" | "tool" | "thinking" | "turn";
+  at: string;
+  session: string;
+  text: string;
+  tool?: Tool;
+};
 export type SState = "running" | "waiting" | "done" | "failed";
 export type Session = { id: string; kind: string; state: SState; at: string };
 export type Model = { last: number; msgs: Msg[]; sessions: Session[]; pending: Decision[] };
@@ -36,19 +44,23 @@ function text(kind: string, session: string, d: Record<string, unknown>): string
 
 export function apply(m: Model, e: Ev): Model {
   if (e.seq <= m.last) return m;
-  const s = e.session ?? "", d = obj(e.data), at = hhmm(e.time);
+  const s = e.session ?? "",
+    d = obj(e.data),
+    at = hhmm(e.time);
   let { sessions, pending } = m;
   if (s) {
     const st: Session = { id: s, kind: e.kind, state: sessionState(e.kind), at };
     const i = sessions.findIndex((x) => x.id === s);
     sessions = i < 0 ? [...sessions, st] : sessions.map((x, j) => (j === i ? st : x));
   }
-  if (e.kind === "decision_asked" && str(d.id) && !pending.some((p) => p.id === d.id)) pending = [...pending, d as unknown as Decision];
+  if (e.kind === "decision_asked" && str(d.id) && !pending.some((p) => p.id === d.id))
+    pending = [...pending, d as unknown as Decision];
   if (e.kind === "decision_answered") pending = pending.filter((p) => p.id !== d.id);
   const base = { i: m.msgs.length, who: "daemon" as const, at, session: s };
   let msg: Msg | null = null;
   if (e.kind === "tool") msg = str(d.name) ? { ...base, kind: "tool", text: "", tool: d as unknown as Tool } : null;
-  else if (e.kind === "thinking" || e.kind === "turn") msg = str(d.text) ? { ...base, kind: e.kind, text: str(d.text) } : null;
+  else if (e.kind === "thinking" || e.kind === "turn")
+    msg = str(d.text) ? { ...base, kind: e.kind, text: str(d.text) } : null;
   else {
     const t = text(e.kind, s, d);
     msg = t ? { ...base, kind: "text", text: t } : null;
@@ -56,7 +68,13 @@ export function apply(m: Model, e: Ev): Model {
   return { last: e.seq, sessions, pending, msgs: msg ? [...m.msgs, msg] : m.msgs };
 }
 
-export const say = (m: Model, t: string): Model => ({ ...m, msgs: [...m.msgs, { i: m.msgs.length, who: "you", kind: "text", at: hhmm(new Date().toISOString()), session: "", text: t }] });
+export const say = (m: Model, t: string): Model => ({
+  ...m,
+  msgs: [
+    ...m.msgs,
+    { i: m.msgs.length, who: "you", kind: "text", at: hhmm(new Date().toISOString()), session: "", text: t },
+  ],
+});
 
 export type Row =
   | { type: "text"; key: string; msg: Msg }
