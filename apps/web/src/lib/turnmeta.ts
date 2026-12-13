@@ -99,10 +99,14 @@ export function sessionRate(items: Item[] | undefined, updated: string, running:
   return rate >= 1 && rate <= MAX_TPS ? { rate, real } : null;
 }
 
+// clockFmt is built once: toLocaleTimeString builds a formatter on every call, and every answer's
+// footer asks for one on each streamed token.
+const clockFmt = new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit" });
+
 // clock is when a turn happened: "Just now" in its first minute, else the local time of day.
 export function clock(at: string, now = Date.now()): string {
   const t = Date.parse(at);
   if (!t) return "";
   if (now - t < 60_000) return "Just now";
-  return new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return clockFmt.format(new Date(t));
 }
