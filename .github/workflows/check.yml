@@ -119,7 +119,7 @@ jobs:
           SMITHY_REQUIRE_SSH: "1"
         run: |
           RACE=; [ "$INTO_MAIN" = true ] && RACE=-race
-          go test $RACE -vet=off -covermode=atomic -coverprofile=cover.out ./...
+          go test $RACE -vet=off -covermode=atomic -gcflags=all=-dwarf=false -coverprofile=cover.out ./...
           total="$(go tool cover -func=cover.out | awk '/^total:/ {print $3}')"
           echo "## Go coverage: $total" >> "$GITHUB_STEP_SUMMARY"
           awk -v t="${total%\%}" -v min="$COVERAGE_MIN" 'BEGIN { if (t+0 < min+0) { print "coverage " t "% is below " min "%"; exit 1 } }'
