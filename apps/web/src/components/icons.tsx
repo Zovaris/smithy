@@ -39,12 +39,12 @@ export const I = ({ n, sm }: { n: ShellIcon; sm?: boolean }) => (
   </svg>
 );
 
-// The smithy mark, the anvil: a horned anvil in flat steel with a small hot billet on its face
-// in the accent. The favicon draws the same anvil on its 16px grid.
+// The smithy mark (smithy-web's public/mark.svg): an anvil with a diamond on top, one colour
+// (#ff7b40). The favicon and the app icons (apps/web/scripts/icons.mjs) draw the same paths.
 export const Mark = () => (
-  <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M0 6h24v6h-3.75L18 14.25v3l2.25 1.5h2.25v3.75h-18v-3.75h2.25L9 17.25v-3L6.9 12 0 7.2z" />
-    <rect class="h" x="10.5" y="3" width="7.5" height="3" />
+  <svg class="mark" viewBox="0 0 36 36" fill="#ff7b40" aria-hidden="true">
+    <path d="M1 4h6l12 12L31 4h4v6L23 22l4 4h7v6H2v-6h8l4-4L1 10z" />
+    <path d="m18 0 5 5-5 5-5-5z" />
   </svg>
 );
 
