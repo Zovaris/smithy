@@ -18,7 +18,7 @@ require (
 	github.com/tetratelabs/wazero v1.11.0
 	google.golang.org/genai v1.81.0
 	modernc.org/sqlite v1.64.0
-	tailscale.com v1.106.4
+	tailscale.com v1.106.5
 )
 
 require (
