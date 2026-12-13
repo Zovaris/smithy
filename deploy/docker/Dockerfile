@@ -60,6 +60,10 @@ RUN --mount=type=bind,source=install.sh,target=/tmp/install.sh \
 VOLUME ["/home/smithy/.smithy"]
 WORKDIR /work
 
+# The opt-in for the container listener: the API on every interface, so a published port reaches it.
+# Every route but /v1/hello still needs the daemon token, which is never in the image (see README).
+ENV SMITHY_DAEMON_LISTEN_ALL=1
+EXPOSE 7477
+
 ENTRYPOINT ["/usr/bin/tini", "--"]
-# The daemon listens on 127.0.0.1:7477 inside the container. See README for reaching it from the host.
 CMD ["smithy", "daemon"]

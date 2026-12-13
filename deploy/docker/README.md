@@ -25,12 +25,23 @@ The image is built for the Docker host's architecture (amd64 or arm64).
 
 ## Run the daemon
 
+The default is loopback only: the port is published on `127.0.0.1` of the Docker host, so only
+this machine can reach the API.
+
 ```sh
 docker run -d --name smithy \
+  -p 127.0.0.1:7477:7477 \
   -v smithy-data:/home/smithy/.smithy \
   -e ANTHROPIC_API_KEY \
   smithy-local
 ```
+
+The API needs the daemon token even on loopback (see Connect a client). If the Docker host already
+runs a smithy daemon on 7477, publish another host port, such as `-p 127.0.0.1:17477:7477`.
+
+Publishing without the address (`-p 7477:7477`) opens the port on every interface of the Docker
+host. Only use that deliberately. The API still refuses a request whose Host is not `localhost` or
+`127.0.0.1`, so a machine on your network gets 401 even with the token.
 
 The `smithy-data` volume keeps `~/.smithy` (config, `smithy.db`, `daemon.token`, `auth.json`)
 across restarts and re-creation. `-e ANTHROPIC_API_KEY` passes the key from your shell at run time;
@@ -53,31 +64,39 @@ docker exec smithy smithy auth list
 
 ## Connect a client
 
-The daemon's API listens on `127.0.0.1:7477` inside the container only. The daemon accepts a
-non-loopback listen address only as a Tailscale IP (`daemon.listen`, plain HTTP, paired devices
-only), and the container has none. So a plain `-p 7477:7477` does not reach it: the host gets an
-empty reply. This was tested.
+The image sets `SMITHY_DAEMON_LISTEN_ALL=1`. The daemon then listens on every interface of the
+container at port 7477, so the published port reaches it. Publish it on `127.0.0.1` (the example
+above) to keep it on this machine. Outside the image the default holds: the daemon listens on
+`127.0.0.1` only, and refuses the opt-in unless the daemon token check is on.
 
-Use the CLI inside the container:
+The port takes the same token as the loopback API:
+
+- `GET /v1/hello` needs no token. It answers with the version and the daemon's id.
+- Every other `/v1` route needs `Authorization: Bearer <daemon.token>`, or it gets 401. Pairing
+  (`/v1/pair`), webhooks (`/v1/hooks/...`) and paired devices are not served on the port: pair from
+  inside the container (`docker exec`).
+- The request's Host must be `localhost` or `127.0.0.1`. That is the check loopback has always had,
+  so a client that reaches the host by its LAN address gets 401 even with the token.
+
+The token is the daemon's own key: anyone who has it controls the daemon's sessions and stored keys.
+It is `/home/smithy/.smithy/daemon.token` in the volume: 32 random bytes, written by the daemon on
+its first start (mode 0600). Keep it out of images and scripts that get shared.
+
+```sh
+TOKEN=$(docker exec smithy cat /home/smithy/.smithy/daemon.token)
+curl -s http://localhost:7477/v1/hello
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:7477/v1/servers
+```
+
+Use the CLI inside the container, which needs no port:
 
 ```sh
 docker exec -it smithy smithy            # the TUI
 docker exec smithy smithy daemon status  # pid, address, mode
-docker exec smithy curl -s http://127.0.0.1:7477/v1/hello
 ```
 
-To reach the API from a Linux host, share the host's network namespace. This is not tested here (it
-does not apply to Docker Desktop on macOS or Windows):
-
-```sh
-docker run -d --name smithy --network host -v smithy-data:/home/smithy/.smithy smithy-local
-curl -s http://127.0.0.1:7477/v1/hello
-```
-
-The API needs `Authorization: Bearer <daemon.token>` on every route except `/v1/hello` and pairing.
-The token is `/home/smithy/.smithy/daemon.token` in the volume. Exposing the port beyond loopback
-(a TCP forwarder, or `daemon.listen` with a Tailscale IP) is a deliberate decision, not a default
-here.
+Pairing another machine, and `daemon.listen` with a Tailscale IP, stay separate choices: the port
+above is for a client on the Docker host, not for a remote device.
 
 ## Verified
 
@@ -87,6 +106,14 @@ here.
 - The daemon starts as the container command. `GET /v1/hello` on `127.0.0.1:7477` inside the
   container returns `{"smithy":true,"version":"0.31.0"}`.
 - The image has no provider keys or tokens in its environment or files.
+- The port (the `SMITHY_DAEMON_LISTEN_ALL` change). The release image above predates it, so the
+  next release is the first that publishes the port. Tested with a test-only image built from a
+  linux/arm64 binary of this branch, run as `docker run -d -p 17477:7477 -v <volume>:/home/smithy/.smithy <image>`:
+  `GET /v1/hello` without a token gives 200; `GET /v1/servers` gives 401 without a token, with a
+  wrong one, and with the token under a non-loopback Host; with the token on `localhost` or
+  `127.0.0.1` it gives 200; `POST /v1/pair`, `POST /v1/pair/code` and `POST /v1/hooks/github` give
+  401 without a token. With `SMITHY_DAEMON_LISTEN_ALL=0`, the same published port gets an empty
+  reply, as before. The image's environment has no key or token.
 
 ## Not included
 
