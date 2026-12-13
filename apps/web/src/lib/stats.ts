@@ -32,7 +32,8 @@ export function rate(s: Sess, items?: Item[]): number | null {
 
 export function stats(st: Store, now = Date.now()): Stats {
   const ss = sessions(st);
-  const hourly = Array<number>(24).fill(0), failed = Array<number>(24).fill(0);
+  const hourly = Array<number>(24).fill(0),
+    failed = Array<number>(24).fill(0);
   for (const s of ss) {
     const age = now - Date.parse(s.created);
     if (age < 0 || age >= 24 * HOUR) continue;
@@ -43,7 +44,11 @@ export function stats(st: Store, now = Date.now()): Stats {
   const costs = ss.filter((s) => s.usage?.cost_usd != null);
   const rates = ss.map((s) => rate(s, st.convo[s.id])).filter((r): r is number => r != null);
   const top = (f: (s: Sess) => number) =>
-    ss.map((s) => ({ id: s.id, label: s.title, value: f(s) })).filter((x) => x.value > 0).sort((a, b) => b.value - a.value).slice(0, 6);
+    ss
+      .map((s) => ({ id: s.id, label: s.title, value: f(s) }))
+      .filter((x) => x.value > 0)
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 6);
   return {
     runs: ss.length,
     working: ss.filter((s) => s.status === "working").length,
@@ -56,7 +61,11 @@ export function stats(st: Store, now = Date.now()): Stats {
     failed,
     costBy: top((s) => s.usage?.cost_usd ?? 0),
     tokensBy: top((s) => (s.usage?.input_tokens ?? 0) + (s.usage?.output_tokens ?? 0)),
-    tpsSeries: [...ss].reverse().map((s) => rate(s, st.convo[s.id])).filter((r): r is number => r != null).slice(-24),
+    tpsSeries: [...ss]
+      .reverse()
+      .map((s) => rate(s, st.convo[s.id]))
+      .filter((r): r is number => r != null)
+      .slice(-24),
   };
 }
 
@@ -72,7 +81,11 @@ export function benchEstimate(runs: { agent: string; seconds: number; usage: { c
   const mine = runs.filter((r) => r.agent === agent);
   const costs = mine.map((r) => r.usage.cost_usd).filter((c): c is number => c != null);
   const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  return { runs: mine.length, seconds: mine.length ? avg(mine.map((r) => r.seconds)) : 0, cost: costs.length ? avg(costs) : null };
+  return {
+    runs: mine.length,
+    seconds: mine.length ? avg(mine.map((r) => r.seconds)) : 0,
+    cost: costs.length ? avg(costs) : null,
+  };
 }
 
 // capOf is auto.max_cost_per_day in USD, or null when unset or not a number.

@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { apply, board, empty, rows, say, sessionState, type Ev } from "./model";
 
-const ev = (seq: number, kind: string, data: unknown = {}, session = ""): Ev => ({ seq, time: "2026-11-24T10:00:00Z", kind, session, data });
-const tool = (seq: number, name: string, status = "ok", session = "s1") => ev(seq, "tool", { name, status, lines: ["out"] }, session);
+const ev = (seq: number, kind: string, data: unknown = {}, session = ""): Ev => ({
+  seq,
+  time: "2026-11-24T10:00:00Z",
+  kind,
+  session,
+  data,
+});
+const tool = (seq: number, name: string, status = "ok", session = "s1") =>
+  ev(seq, "tool", { name, status, lines: ["out"] }, session);
 
 describe("apply", () => {
   it("ignores events at or below the last seq", () => {
@@ -17,7 +24,12 @@ describe("apply", () => {
     s = apply(s, ev(2, "failed", {}, "b"));
     s = apply(s, ev(3, "merged", {}, "c"));
     s = apply(s, ev(4, "decision_asked", { id: "d1", question: "Merge?" }, "d"));
-    expect(s.sessions.map((x) => [x.id, x.state])).toEqual([["a", "running"], ["b", "failed"], ["c", "done"], ["d", "waiting"]]);
+    expect(s.sessions.map((x) => [x.id, x.state])).toEqual([
+      ["a", "running"],
+      ["b", "failed"],
+      ["c", "done"],
+      ["d", "waiting"],
+    ]);
   });
   it("pins asked decisions and drops answered ones", () => {
     let s = apply(empty(), ev(1, "decision_asked", { id: "d1", question: "Merge #142?", options: ["merge", "later"] }));
@@ -43,7 +55,12 @@ describe("apply", () => {
 });
 
 describe("rows", () => {
-  const s = [tool(1, "Read"), tool(2, "Grep", "failed"), ev(3, "thinking", { text: "t" }), tool(4, "Edit", "running")].reduce(apply, empty());
+  const s = [
+    tool(1, "Read"),
+    tool(2, "Grep", "failed"),
+    ev(3, "thinking", { text: "t" }),
+    tool(4, "Edit", "running"),
+  ].reduce(apply, empty());
   it("minimal folds a tool run into one summary with the worst status", () => {
     const r = rows(s.msgs, "minimal", new Set(), "");
     expect(r.map((x) => x.type)).toEqual(["summary", "summary"]);
@@ -72,7 +89,12 @@ describe("board", () => {
     s = apply(s, ev(2, "decision_asked", { id: "d" }, "b"));
     s = apply(s, ev(3, "merged", {}, "c"));
     const b = board(s.sessions);
-    expect(b.map((c) => [c.state, c.items.map((x) => x.id)])).toEqual([["running", ["a"]], ["waiting", ["b"]], ["done", ["c"]], ["failed", []]]);
+    expect(b.map((c) => [c.state, c.items.map((x) => x.id)])).toEqual([
+      ["running", ["a"]],
+      ["waiting", ["b"]],
+      ["done", ["c"]],
+      ["failed", []],
+    ]);
   });
   it("sessionState matches the TUI", () => {
     expect(["error", "stopped", "x"].map(sessionState)).toEqual(["failed", "done", "running"]);

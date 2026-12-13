@@ -33,7 +33,7 @@ export function current(hash = location.hash): string[] {
 // dropped reads a session id from a sidebar link dragged in (its href ends in #/s/<id>).
 export function dropped(uri: string): string {
   const v = route(uri.slice(uri.indexOf("#")));
-  return uri.includes("#") && v.name === "session" ? pair(v.id)[0] ?? "" : "";
+  return uri.includes("#") && v.name === "session" ? (pair(v.id)[0] ?? "") : "";
 }
 
 // clampSize keeps a remembered divider position sane.

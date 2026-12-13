@@ -16,9 +16,15 @@ try {
   await page.goto(url, { waitUntil: "domcontentloaded" });
   const settings = page.getByRole("region", { name: "Settings" });
   await settings.getByText("ready").first().waitFor({ timeout: 20000 });
-  await settings.getByRole("button", { name: /Claude Code/ }).first().click();
+  await settings
+    .getByRole("button", { name: /Claude Code/ })
+    .first()
+    .click();
   await settings.getByRole("button", { name: "Use for new sessions" }).click();
-  const section = async (id, sel) => (await page.goto(url.replace(/#.*/, "#/settings/" + id)), await page.locator(sel).waitFor({ timeout: 20000 }));
+  const section = async (id, sel) => (
+    await page.goto(url.replace(/#.*/, "#/settings/" + id)),
+    await page.locator(sel).waitFor({ timeout: 20000 })
+  );
   await section("appearance", "#set-theme");
   await shot("settings-1440");
   await section("keys", "#set-keys");
@@ -49,9 +55,15 @@ try {
   await page.waitForTimeout(800);
   await shot("shell-ask-1440");
 
-  await page.getByRole("button", { name: /Claude Code/ }).first().click();
+  await page
+    .getByRole("button", { name: /Claude Code/ })
+    .first()
+    .click();
   await page.getByRole("dialog").waitFor({ timeout: 20000 });
-  await page.getByRole("radio", { name: "low" }).click().catch(() => {});
+  await page
+    .getByRole("radio", { name: "low" })
+    .click()
+    .catch(() => {});
   await shot("model-effort-1440");
   await page.keyboard.press("Escape");
 
@@ -70,7 +82,11 @@ try {
   await page.locator("#set-settings").scrollIntoViewIfNeeded({ timeout: 20000 });
   await shot("phone-settings-390");
 } catch (e) {
-  await browser.contexts()[0]?.pages()[0]?.screenshot({ path: `${out}/web-parity-failed.png` }).catch(() => {});
+  await browser
+    .contexts()[0]
+    ?.pages()[0]
+    ?.screenshot({ path: `${out}/web-parity-failed.png` })
+    .catch(() => {});
   throw e;
 } finally {
   await browser.close();

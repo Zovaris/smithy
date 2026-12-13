@@ -7,12 +7,15 @@ import { getJSON } from "./client";
 
 export const LOG_PAGE = 100;
 
-const at = (id: string, sub: string, q: Record<string, string>) => "/v1/sessions/" + encodeURIComponent(id) + "/" + sub + "?" + new URLSearchParams(q);
+const at = (id: string, sub: string, q: Record<string, string>) =>
+  "/v1/sessions/" + encodeURIComponent(id) + "/" + sub + "?" + new URLSearchParams(q);
 
 export type Query = { ref: string; path: string; text: string };
 
 export const loadLog = (id: string, q: Query, skip: number) =>
-  getJSON<CommitLog>(at(id, "commits", { ref: q.ref, path: q.path, q: q.text, skip: String(skip), limit: String(LOG_PAGE) }));
+  getJSON<CommitLog>(
+    at(id, "commits", { ref: q.ref, path: q.path, q: q.text, skip: String(skip), limit: String(LOG_PAGE) }),
+  );
 export const loadRefs = (id: string) => getJSON<CommitRefs>(at(id, "commits/refs", {}));
 export const loadCommit = (id: string, sha: string) => getJSON<CommitDetail>(at(id, "commit", { sha }));
 
@@ -34,4 +37,10 @@ export function refKind(r: string): "head" | "tag" | "remote" | "branch" {
 
 // refOptions is the ref picker's list: HEAD, then local branches, remotes and tags.
 export const refOptions = (r: CommitRefs | null) =>
-  r ? [{ v: "", l: "HEAD" + (r.head ? " (" + r.head + ")" : "") }, ...[...r.local, ...r.remote].map((b) => ({ v: b, l: b })), ...r.tags.map((t) => ({ v: t, l: "tag " + t }))] : [{ v: "", l: "HEAD" }];
+  r
+    ? [
+        { v: "", l: "HEAD" + (r.head ? " (" + r.head + ")" : "") },
+        ...[...r.local, ...r.remote].map((b) => ({ v: b, l: b })),
+        ...r.tags.map((t) => ({ v: t, l: "tag " + t })),
+      ]
+    : [{ v: "", l: "HEAD" }];

@@ -8,7 +8,12 @@ const PUBLIC = Object.keys(import.meta.glob("../public/*"));
 type Listener = (e: any) => void;
 function loadSW(at = "https://h/sw.js") {
   const on: Record<string, Listener> = {};
-  const self = { addEventListener: (t: string, f: Listener) => (on[t] = f), location: { origin: new URL(at).origin, href: at }, skipWaiting: () => {}, clients: { claim: () => {} } };
+  const self = {
+    addEventListener: (t: string, f: Listener) => (on[t] = f),
+    location: { origin: new URL(at).origin, href: at },
+    skipWaiting: () => {},
+    clients: { claim: () => {} },
+  };
   const pending = () => new Promise(() => {});
   const caches = { match: pending, open: pending, keys: pending };
   new Function("self", "caches", "fetch", sw)(self, caches, pending);
@@ -55,7 +60,15 @@ describe("manifest and metadata", () => {
   });
   it("index.html links icon, manifest and iOS tags", () => {
     const h = html;
-    for (const s of ['rel="icon"', 'rel="manifest"', 'rel="apple-touch-icon"', 'name="description"', 'property="og:title"', 'name="apple-mobile-web-app-capable"', 'name="theme-color"'])
+    for (const s of [
+      'rel="icon"',
+      'rel="manifest"',
+      'rel="apple-touch-icon"',
+      'name="description"',
+      'property="og:title"',
+      'name="apple-mobile-web-app-capable"',
+      'name="theme-color"',
+    ])
       expect(h).toContain(s);
   });
 });
@@ -64,7 +77,10 @@ import favicon from "../public/favicon.svg?raw";
 import icons from "./components/icons.tsx?raw";
 
 describe("mark", () => {
-  const paths = ['<path d="M1 4h6l12 12L31 4h4v6L23 22l4 4h7v6H2v-6h8l4-4L1 10z" />', '<path d="m18 0 5 5-5 5-5-5z" />'];
+  const paths = [
+    '<path d="M1 4h6l12 12L31 4h4v6L23 22l4 4h7v6H2v-6h8l4-4L1 10z" />',
+    '<path d="m18 0 5 5-5 5-5-5z" />',
+  ];
   it("is the smithy-web mark, one colour, in the app", () => {
     for (const p of paths) expect(icons).toContain(p);
     expect(icons).toContain('viewBox="0 0 36 36" fill="#ff7b40"');
@@ -90,8 +106,14 @@ describe("service worker push", () => {
       addEventListener: (t: string, f: Listener) => (on[t] = f),
       location: { origin: "https://h", href: "https://h/sw.js" },
       skipWaiting: () => {},
-      registration: { showNotification: (title: string, opts: any) => (shown.push({ title, opts }), Promise.resolve()) },
-      clients: { claim: () => {}, matchAll: () => Promise.resolve(windows), openWindow: (u: string) => (opened.push(u), Promise.resolve()) },
+      registration: {
+        showNotification: (title: string, opts: any) => (shown.push({ title, opts }), Promise.resolve()),
+      },
+      clients: {
+        claim: () => {},
+        matchAll: () => Promise.resolve(windows),
+        openWindow: (u: string) => (opened.push(u), Promise.resolve()),
+      },
     };
     const pending = () => new Promise(() => {});
     new Function("self", "caches", "fetch", sw)(self, { match: pending, open: pending, keys: pending }, pending);
@@ -106,7 +128,17 @@ describe("service worker push", () => {
 
   it("shows the title with the server name and opens the decisions on click", async () => {
     const { run, shown, opened } = pushSW();
-    await run("push", data({ server: "box", kind: "decision", title: "Decision needed", session: "b/i", decision: "decide:b/i/1", tag: "t1" }));
+    await run(
+      "push",
+      data({
+        server: "box",
+        kind: "decision",
+        title: "Decision needed",
+        session: "b/i",
+        decision: "decide:b/i/1",
+        tag: "t1",
+      }),
+    );
     expect(shown[0].title).toBe("Decision needed · box");
     expect(shown[0].opts.tag).toBe("t1");
     await run("notificationclick", { notification: { close: () => {}, data: shown[0].opts.data } });
@@ -115,7 +147,11 @@ describe("service worker push", () => {
 
   it("opens a session's note on its session, in a window already open", async () => {
     const went: string[] = [];
-    const w: Win = { url: "https://h/#/stats", focus: () => Promise.resolve(w), navigate: (u) => (went.push(u), Promise.resolve(w)) };
+    const w: Win = {
+      url: "https://h/#/stats",
+      focus: () => Promise.resolve(w),
+      navigate: (u) => (went.push(u), Promise.resolve(w)),
+    };
     const { run, shown, opened } = pushSW([w]);
     await run("push", data({ kind: "ci_red", title: "CI red · x", session: "b/i" }));
     await run("notificationclick", { notification: { close: () => {}, data: shown[0].opts.data } });
@@ -125,7 +161,13 @@ describe("service worker push", () => {
 
   it("still shows something for a push it cannot read", async () => {
     const { run, shown } = pushSW();
-    await run("push", { data: { json: () => { throw new Error("x"); } } });
+    await run("push", {
+      data: {
+        json: () => {
+          throw new Error("x");
+        },
+      },
+    });
     expect(shown[0].title).toBe("smithy");
   });
 });

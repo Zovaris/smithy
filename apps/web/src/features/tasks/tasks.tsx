@@ -22,7 +22,15 @@ function Output({ j }: { j: Job }) {
     const keep = (l: ShellLine[]) => (out.set(j.id, l), setLines(l));
     return withSock((s) => s.on("job/" + j.id, (m) => keep(foldOutput(out.get(j.id) ?? [], m))));
   }, [j.id]);
-  return <pre class="out" aria-live="polite">{(lines.length ? lines.slice(-200) : [{ text: "(no output yet)" }]).map((l, i) => <span key={i} class={l.err ? "e" : undefined}>{l.text + "\n"}</span>)}</pre>;
+  return (
+    <pre class="out" aria-live="polite">
+      {(lines.length ? lines.slice(-200) : [{ text: "(no output yet)" }]).map((l, i) => (
+        <span key={i} class={l.err ? "e" : undefined}>
+          {l.text + "\n"}
+        </span>
+      ))}
+    </pre>
+  );
 }
 
 export default function Tasks() {
@@ -50,17 +58,39 @@ export default function Tasks() {
   if (!jobs.length) return null;
   return (
     <div class="grp tasks" id="tasks" tabIndex={-1}>
-      <h4>Background tasks<span class="sp" /><span class="mono">{jobs.filter((j) => j.state === "running").length || jobs.length}</span></h4>
+      <h4>
+        Background tasks
+        <span class="sp" />
+        <span class="mono">{jobs.filter((j) => j.state === "running").length || jobs.length}</span>
+      </h4>
       {jobs.slice(0, 8).map((j) => (
         <div class={"task " + j.state} key={j.id}>
-          <button type="button" class="row" aria-expanded={open === j.id} onClick={() => setOpen(open === j.id ? "" : j.id)} title={j.cmd}>
+          <button
+            type="button"
+            class="row"
+            aria-expanded={open === j.id}
+            onClick={() => setOpen(open === j.id ? "" : j.id)}
+            title={j.cmd}
+          >
             <span class="c">{j.cmd}</span>
-            <span class="m">{j.id}{j.agent ? " · agent" : ""} · {status(j)} · {took(j.state === "running" ? Date.now() - j.started : j.took_ms)}</span>
+            <span class="m">
+              {j.id}
+              {j.agent ? " · agent" : ""} · {status(j)} ·{" "}
+              {took(j.state === "running" ? Date.now() - j.started : j.took_ms)}
+            </span>
           </button>
           {open === j.id && (
             <div class="body">
               <Output j={j} />
-              {j.state === "running" && <Button variant="secondary" size="sm" onClick={() => stopJob(j.id).catch(fails("Could not stop the task"))}>Stop</Button>}
+              {j.state === "running" && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => stopJob(j.id).catch(fails("Could not stop the task"))}
+                >
+                  Stop
+                </Button>
+              )}
             </div>
           )}
         </div>

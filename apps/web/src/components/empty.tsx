@@ -9,15 +9,38 @@ import "./empty.css";
 
 // Empty is every empty state: what is missing, one primary action here, and the same step as one
 // command to copy for a terminal.
-export function Empty({ title, children, action, onAction, command }: {
-  title: string; children?: ComponentChildren; action: string; onAction: () => void; command: string;
+export function Empty({
+  title,
+  children,
+  action,
+  onAction,
+  command,
+}: {
+  title: string;
+  children?: ComponentChildren;
+  action: string;
+  onAction: () => void;
+  command: string;
 }) {
   return (
-    <EmptyState className="empty" compact title={title}
-      description={<>
-        {children}
-        <span class="empty-cmd"><code class="mono">{command}</code><CopyButton variant="outline" size="sm" text={command} label={"Copy " + command} /></span>
-      </>}
-      action={<Button variant="primary" size="sm" onClick={onAction}>{action}</Button>} />
+    <EmptyState
+      className="empty"
+      compact
+      title={title}
+      description={
+        <>
+          {children}
+          <span class="empty-cmd">
+            <code class="mono">{command}</code>
+            <CopyButton variant="outline" size="sm" text={command} label={"Copy " + command} />
+          </span>
+        </>
+      }
+      action={
+        <Button variant="primary" size="sm" onClick={onAction}>
+          {action}
+        </Button>
+      }
+    />
   );
 }

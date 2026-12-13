@@ -7,12 +7,21 @@ const tags = (xs: unknown[]) => xs.map((x) => (typeof x === "string" ? x : (x as
 
 describe("md blocks", () => {
   it("reads headings, quotes, rules and tables as their own blocks", () => {
-    const b = blocks("# Title\nIntro line\n## Why\n> quoted\n> more\n---\n| a | b |\n|:--|--:|\n| 1 | 2 |\n| x \\| y | 3 |\nafter");
+    const b = blocks(
+      "# Title\nIntro line\n## Why\n> quoted\n> more\n---\n| a | b |\n|:--|--:|\n| 1 | 2 |\n| x \\| y | 3 |\nafter",
+    );
     expect(b.map((x) => x.t)).toEqual(["h", "p", "h", "quote", "hr", "table", "p"]);
     expect(b[0]).toMatchObject({ level: 1, lines: ["Title"] });
     expect(b[2]).toMatchObject({ level: 2, lines: ["Why"] });
     expect(b[3].lines).toEqual(["quoted", "more"]);
-    expect(b[5]).toMatchObject({ align: ["left", "right"], rows: [["a", "b"], ["1", "2"], ["x | y", "3"]] });
+    expect(b[5]).toMatchObject({
+      align: ["left", "right"],
+      rows: [
+        ["a", "b"],
+        ["1", "2"],
+        ["x | y", "3"],
+      ],
+    });
   });
   it("keeps a pipe line without a separator row a paragraph", () => {
     expect(blocks("a | b\nc | d").map((x) => x.t)).toEqual(["p"]);
@@ -23,7 +32,15 @@ describe("md blocks", () => {
     expect(b[0].lines).toEqual(["[ ] todo", "[x] done", "plain"]);
   });
   it("still splits paragraphs, lists and fences", () => {
-    expect(blocks("Done.\n\n- one\n- two\n1. a\n```\n# not a heading\n```\nend").map((b) => [b.t, b.lines.length])).toEqual([["p", 1], ["ul", 2], ["ol", 1], ["pre", 1], ["p", 1]]);
+    expect(
+      blocks("Done.\n\n- one\n- two\n1. a\n```\n# not a heading\n```\nend").map((b) => [b.t, b.lines.length]),
+    ).toEqual([
+      ["p", 1],
+      ["ul", 2],
+      ["ol", 1],
+      ["pre", 1],
+      ["p", 1],
+    ]);
   });
 });
 
@@ -38,10 +55,22 @@ describe("md inline", () => {
     expect(inline("a snake_case_name and 2 * 3 * 4")).toEqual(["a snake_case_name and 2 * 3 * 4"]);
   });
   it("shows an unsafe link as its text only", () => {
-    for (const u of ["javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)", "data:text/html,x", "vbscript:x", "./spec.md", "//evil.example"]) {
+    for (const u of [
+      "javascript:alert(1)",
+      "JavaScript:alert(1)",
+      " javascript:alert(1)",
+      "java\tscript:alert(1)",
+      "data:text/html,x",
+      "vbscript:x",
+      "./spec.md",
+      "//evil.example",
+    ]) {
       const out = inline(`[click](${u})`) as unknown[];
       expect(tags(out), u).not.toContain("a");
-      expect(out.some((x) => typeof x !== "string" && (x as N).props.href), u).toBe(false);
+      expect(
+        out.some((x) => typeof x !== "string" && (x as N).props.href),
+        u,
+      ).toBe(false);
     }
   });
   it("allows http, https and mailto links only", () => {
@@ -63,7 +92,11 @@ describe("plain path:line links", () => {
     const out = linked("see apps/cli/internal/x.go:12 and other/y.go:3 now", known);
     const spans = out.filter((x) => typeof x !== "string") as N[];
     expect(spans).toHaveLength(1);
-    expect(spans[0].props).toMatchObject({ "data-path": "apps/cli/internal/x.go", "data-line": 12, children: "apps/cli/internal/x.go:12" });
+    expect(spans[0].props).toMatchObject({
+      "data-path": "apps/cli/internal/x.go",
+      "data-line": 12,
+      children: "apps/cli/internal/x.go:12",
+    });
     expect(out.filter((x) => typeof x === "string").join("")).toBe("see  and other/y.go:3 now");
   });
   it("stays plain text without a session or a mention", () => {

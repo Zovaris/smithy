@@ -7,12 +7,16 @@ import type { Changes, Item } from "./store";
 export type PRAt = { cur: number; top: number; commit: string; split: boolean };
 // /commits opens a commit as a pr tool with sha: the PR viewer showing that one commit.
 export type LogAt = { ref: string; path: string; text: string; sel: number };
-export type Tool = { kind: "files"; id: string; path?: string; line?: number; back?: Tool } | { kind: "pr"; id: string; back?: Tool; at?: PRAt; sha?: string } | { kind: "commits"; id: string; back?: Tool; at?: LogAt };
+export type Tool =
+  | { kind: "files"; id: string; path?: string; line?: number; back?: Tool }
+  | { kind: "pr"; id: string; back?: Tool; at?: PRAt; sha?: string }
+  | { kind: "commits"; id: string; back?: Tool; at?: LogAt };
 
 export const TOOL_EVENT = "smithy:tool";
 
 export const openTool = (t: Tool) => void dispatchEvent(new CustomEvent(TOOL_EVENT, { detail: t }));
-export const openFiles = (id: string, path?: string, line?: number, back?: Tool) => openTool({ kind: "files", id, path, line, back });
+export const openFiles = (id: string, path?: string, line?: number, back?: Tool) =>
+  openTool({ kind: "files", id, path, line, back });
 export const openPR = (id: string) => openTool({ kind: "pr", id });
 export const openCommits = (id: string) => openTool({ kind: "commits", id });
 
@@ -28,7 +32,7 @@ export function mention(s: string): { path: string; line: number } | null {
 export function mentions(s: string): { path: string; line: number; at: number; end: number }[] {
   const out: { path: string; line: number; at: number; end: number }[] = [];
   const re = new RegExp(MENTION.source, "g");
-  for (let m: RegExpExecArray | null; (m = re.exec(s)); ) {
+  for (let m: RegExpExecArray | null; (m = re.exec(s));) {
     if (+m[2] <= 0) continue;
     const at = m.index + m[0].indexOf(m[1]);
     out.push({ path: m[1].replace(/^\.\//, ""), line: +m[2], at, end: m.index + m[0].length });
@@ -48,7 +52,8 @@ export function sessionPaths(items: Item[]): Set<string> {
       if (p.kind !== "tools") continue;
       for (const t of p.tools) {
         const a = t.args as Record<string, unknown> | undefined;
-        for (const k of ARG_PATHS) if (a && typeof a[k] === "string" && a[k]) out.add((a[k] as string).replace(/^\.\//, ""));
+        for (const k of ARG_PATHS)
+          if (a && typeof a[k] === "string" && a[k]) out.add((a[k] as string).replace(/^\.\//, ""));
       }
     }
   }

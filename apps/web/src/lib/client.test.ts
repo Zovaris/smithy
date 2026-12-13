@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-const src = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../lib/**", "!../**/*.test.*", "!../sw.ts"], { query: "?raw", import: "default", eager: true });
+const src = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../lib/**", "!../**/*.test.*", "!../sw.ts"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 
 describe("api client", () => {
   it("is the only way outside lib to reach the daemon", () => {

@@ -31,9 +31,26 @@ function Connect({ why }: { why: string }) {
   };
   return (
     <form class="gate-form" onSubmit={go}>
-      <Input aria-label="Server" placeholder="https://machine.tailnet.ts.net" value={base} onInput={(e) => setBase(e.currentTarget.value)} spellcheck={false} />
-      <Input aria-label="Token" type="password" placeholder="device token (smithy pair)" value={token} onInput={(e) => setToken(e.currentTarget.value)} spellcheck={false} />
-      {err && <p class="gate-err" role="alert">{err}</p>}
+      <Input
+        aria-label="Server"
+        placeholder="https://machine.tailnet.ts.net"
+        value={base}
+        onInput={(e) => setBase(e.currentTarget.value)}
+        spellcheck={false}
+      />
+      <Input
+        aria-label="Token"
+        type="password"
+        placeholder="device token (smithy pair)"
+        value={token}
+        onInput={(e) => setToken(e.currentTarget.value)}
+        spellcheck={false}
+      />
+      {err && (
+        <p class="gate-err" role="alert">
+          {err}
+        </p>
+      )}
       <Button type="submit">Connect</Button>
     </form>
   );
@@ -46,24 +63,55 @@ export default function Gate({ auth }: { auth: GateAuth }) {
     return (
       <div class="gate">
         <Splash />
-        <EmptyState icon={null} title="Connect to a server" description={<>A daemon served over https, with <code>daemon.origins</code> listing this page's origin.</>} action={<Connect why={auth.error ?? ""} />} />
+        <EmptyState
+          icon={null}
+          title="Connect to a server"
+          description={
+            <>
+              A daemon served over https, with <code>daemon.origins</code> listing this page's origin.
+            </>
+          }
+          action={<Connect why={auth.error ?? ""} />}
+        />
       </div>
     );
   if (skew)
     return (
       <div class="gate">
         <Splash />
-        <EmptyState role="alert" icon={null} title="This server speaks another version"
-          description={<>This app and the daemon at <code>{skew.base}</code> do not share an API version. Its own page always matches it.</>}
-          action={<Button onClick={() => location.assign(daemonUI(skew))}>Open the server's own UI</Button>} />
+        <EmptyState
+          role="alert"
+          icon={null}
+          title="This server speaks another version"
+          description={
+            <>
+              This app and the daemon at <code>{skew.base}</code> do not share an API version. Its own page always
+              matches it.
+            </>
+          }
+          action={<Button onClick={() => location.assign(daemonUI(skew))}>Open the server's own UI</Button>}
+        />
       </div>
     );
   return (
     <div class="gate">
       <Splash />
-      <EmptyState role="alert" icon={null}
+      <EmptyState
+        role="alert"
+        icon={null}
         title={denied ? "Not signed in" : "The daemon did not answer"}
-        description={denied ? <>Run <code>smithy web</code> and open the link it prints.</> : <>{auth.error}. Is <code>smithy daemon</code> running?</>} />
+        description={
+          denied ? (
+            <>
+              Run <code>smithy web</code> and open the link it prints.
+            </>
+          ) : (
+            <>
+              {auth.error}. Is <code>smithy daemon</code> running?
+            </>
+          )
+        }
+      />
     </div>
   );
 }

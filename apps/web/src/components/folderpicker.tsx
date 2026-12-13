@@ -11,7 +11,19 @@ import { listDirs, type DirList } from "../lib/projects";
 
 // FolderPicker browses the daemon machine's folders (GET /v1/fs) and hands back the one chosen,
 // so nobody types a path from memory.
-export default function FolderPicker({ open, host, start, onPick, onClose }: { open: boolean; host: string; start?: string; onPick: (dir: string, def: boolean) => Promise<string>; onClose: () => void }) {
+export default function FolderPicker({
+  open,
+  host,
+  start,
+  onPick,
+  onClose,
+}: {
+  open: boolean;
+  host: string;
+  start?: string;
+  onPick: (dir: string, def: boolean) => Promise<string>;
+  onClose: () => void;
+}) {
   const [list, setList] = useState<DirList | null>(null);
   const [listErr, setListErr] = useState("");
   const [err, setErr] = useState("");
@@ -59,7 +71,13 @@ export default function FolderPicker({ open, host, start, onPick, onClose }: { o
         error={listErr || undefined}
         dirsOnly
         label="Folders"
-        labels={{ filter: "Filter folders", pick: busy ? "Adding…" : "Add " + name, loading: "Reading folders…", empty: "No folders here.", noMatch: "No folder matches." }}
+        labels={{
+          filter: "Filter folders",
+          pick: busy ? "Adding…" : "Add " + name,
+          loading: "Reading folders…",
+          empty: "No folders here.",
+          noMatch: "No folder matches.",
+        }}
       />
       {err && <Notice variant="danger">{err}</Notice>}
     </Dialog>

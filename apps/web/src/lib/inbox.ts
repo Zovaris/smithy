@@ -43,7 +43,14 @@ export function rows(ns: Notice[], now = Date.now()): InboxNotification[] {
   return ns.map((n) => {
     const where = tag ? (n.server || "this machine") + " · " : "";
     const desc = n.answered ? "Answered: " + n.answered : n.text?.split("\n")[0];
-    return { id: String(n.id), title: n.title, description: desc || undefined, time: where + ago(n.time, now), unread: !n.read, tone: tone(n.kind) };
+    return {
+      id: String(n.id),
+      title: n.title,
+      description: desc || undefined,
+      time: where + ago(n.time, now),
+      unread: !n.read,
+      tone: tone(n.kind),
+    };
   });
 }
 

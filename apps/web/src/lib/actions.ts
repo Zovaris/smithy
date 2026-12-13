@@ -5,7 +5,12 @@ import type { SettingRow } from "./parity";
 import type { Sess } from "./store";
 
 async function call(method: string, path: string, body?: unknown): Promise<any> {
-  const r = await api(path, body === undefined ? { method } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await api(
+    path,
+    body === undefined
+      ? { method }
+      : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+  );
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
   return j;
@@ -13,18 +18,21 @@ async function call(method: string, path: string, body?: unknown): Promise<any> 
 
 const sid = (id: string) => "/v1/sessions/" + encodeURIComponent(id);
 
-export const setSessionModel = (id: string, model: string, effort: string): Promise<Sess> => call("PUT", sid(id) + "/model", { model, effort });
+export const setSessionModel = (id: string, model: string, effort: string): Promise<Sess> =>
+  call("PUT", sid(id) + "/model", { model, effort });
 export const addLink = (id: string, ref: string) => call("POST", sid(id) + "/links", { ref });
 // forkSession starts a new session with the conversation up to message at (its event seq).
 export const forkSession = (id: string, at: number): Promise<Sess> => call("POST", sid(id) + "/fork", { at });
 // cutSession continues the session in a new one that starts from its compact summary.
 export const cutSession = (id: string): Promise<Sess> => call("POST", sid(id) + "/cut", {});
-export const setSessionGoal =(id: string, goal: string): Promise<Sess> => call("PUT", sid(id) + "/goal", { goal });
+export const setSessionGoal = (id: string, goal: string): Promise<Sess> => call("PUT", sid(id) + "/goal", { goal });
 // runShell runs `!cmd` in the session folder; the run comes back and reaches every client as a
 // session_shell event. background (`!&cmd`) starts it as a background task.
-export const runShell = (id: string, cmd: string, background = false): Promise<import("./store").Shell> => call("POST", sid(id) + "/shell", { cmd, background });
+export const runShell = (id: string, cmd: string, background = false): Promise<import("./store").Shell> =>
+  call("POST", sid(id) + "/shell", { cmd, background });
 // stopJob stops a background task.
-export const stopJob = (id: string): Promise<unknown> => call("POST", "/v1/jobs/" + encodeURIComponent(id) + "/stop", {});
+export const stopJob = (id: string): Promise<unknown> =>
+  call("POST", "/v1/jobs/" + encodeURIComponent(id) + "/stop", {});
 
 // uploadImage sends a pasted or dropped image to the session's daemon, this machine's or a
 // picked server's, and gives the path that goes with the next message.
@@ -39,16 +47,26 @@ export async function uploadImage(f: Blob, session = ""): Promise<string> {
 
 // sampleAsk is /ask: a question pinned so you can see and try how decisions work.
 export const sampleAsk = (q: string) =>
-  call("POST", "/v1/asks", { id: "ask:web-" + Date.now().toString(36), question: q || "Ship the sample change?", options: ["yes", "no"] });
+  call("POST", "/v1/asks", {
+    id: "ask:web-" + Date.now().toString(36),
+    question: q || "Ship the sample change?",
+    options: ["yes", "no"],
+  });
 
-export type Settings = { settings: SettingRow[]; keys: { service: string; masked: string }[]; serve: boolean; prompt?: { path: string; active: boolean } };
+export type Settings = {
+  settings: SettingRow[];
+  keys: { service: string; masked: string }[];
+  serve: boolean;
+  prompt?: { path: string; active: boolean };
+};
 export const loadSettings = (): Promise<Settings> => call("GET", "/v1/settings");
 export const setSetting = (k: string, v: string) => call("PUT", "/v1/settings/" + encodeURIComponent(k), { value: v });
 export const unsetSetting = (k: string) => call("DELETE", "/v1/settings/" + encodeURIComponent(k));
 export const setKey = (svc: string, key: string) => call("PUT", "/v1/keys/" + encodeURIComponent(svc), { key });
 export const removeKey = (svc: string) => call("DELETE", "/v1/keys/" + encodeURIComponent(svc));
 export type ProviderTest = { ok: boolean; models: string[]; error?: string };
-export const testProvider = (name: string): Promise<ProviderTest> => call("POST", "/v1/providers/" + encodeURIComponent(name) + "/test", {});
+export const testProvider = (name: string): Promise<ProviderTest> =>
+  call("POST", "/v1/providers/" + encodeURIComponent(name) + "/test", {});
 // removeProvider drops a custom provider's settings, then its key.
 export async function removeProvider(name: string) {
   for (const f of ["url", "protocol", "models", "harness"]) await unsetSetting("provider." + name + "." + f);
@@ -59,5 +77,6 @@ export const loadRoster = (): Promise<import("./roles").RosterView> => call("GET
 export const saveRoster = (roster: import("./roles").Roster) => call("PUT", "/v1/roster", { roster });
 export const setServe = (on: boolean) => call("PUT", "/v1/serve", { on });
 export const runDoctor = (): Promise<{ lines: string[] }> => call("GET", "/v1/doctor");
-export const tokenUsage = <R,>(session: string): Promise<R> => call("GET", "/v1/usage?session=" + encodeURIComponent(session));
+export const tokenUsage = <R>(session: string): Promise<R> =>
+  call("GET", "/v1/usage?session=" + encodeURIComponent(session));
 export const connectTest = (): Promise<{ results: string[]; error?: string }> => call("POST", "/v1/connect/test", {});

@@ -17,10 +17,23 @@ export default function Decisions() {
   const cur = current();
   const every = open(l.store);
   const waiting = all || !cur ? every : every.filter((d) => decisionHere(cur, l.store.sessions, d.session));
-  const done = l.store.decisions.filter((d) => d.answer != null).slice(-10).reverse();
+  const done = l.store.decisions
+    .filter((d) => d.answer != null)
+    .slice(-10)
+    .reverse();
   return (
     <section class="page dec-page" aria-label="Decisions">
-      <PageHead title="Decisions" sub={<>{waiting.length ? `${waiting.length} waiting on you. Any client can answer; the first answer counts.` : "Nothing waits on you here."}{every.length > waiting.length ? ` ${every.length - waiting.length} more in other projects.` : ""}</>}>
+      <PageHead
+        title="Decisions"
+        sub={
+          <>
+            {waiting.length
+              ? `${waiting.length} waiting on you. Any client can answer; the first answer counts.`
+              : "Nothing waits on you here."}
+            {every.length > waiting.length ? ` ${every.length - waiting.length} more in other projects.` : ""}
+          </>
+        }
+      >
         <Scope all={all} onChange={setAll} />
       </PageHead>
       {!l.synced && !waiting.length && <Loading page={false} label="Reading the decisions" />}
@@ -35,7 +48,9 @@ export default function Decisions() {
               <li>
                 <span class="q">{split(d.question).title}</span>
                 <span class="a">{label(d.answer!)}</span>
-                <span class="m">{[l.store.sessions[d.session]?.title, d.by && "by " + d.by].filter(Boolean).join(" · ")}</span>
+                <span class="m">
+                  {[l.store.sessions[d.session]?.title, d.by && "by " + d.by].filter(Boolean).join(" · ")}
+                </span>
               </li>
             ))}
           </ul>

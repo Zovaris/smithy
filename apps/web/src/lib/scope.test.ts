@@ -4,7 +4,10 @@ import { current, decisionHere, scopeAll, scoped, setCurrent, setScopeAll } from
 const mem = new Map<string, string>();
 beforeEach(() => {
   mem.clear();
-  globalThis.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) } as Storage;
+  globalThis.localStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => void mem.set(k, v),
+  } as Storage;
 });
 
 describe("scope", () => {

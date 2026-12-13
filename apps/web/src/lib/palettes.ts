@@ -19,6 +19,7 @@ export async function swatches(dark: boolean): Promise<Partial<Record<ThemeName,
   const out: Partial<Record<ThemeName, Swatch>> = {};
   const steel = (await import("../theme/temper.css?raw")).default;
   out.steel = swatch(steel, dark) ?? undefined;
-  for (const [p, load] of Object.entries(raw)) out[p.replace(/^.*\/|\.css$/g, "") as ThemeName] = swatch(await load(), dark) ?? undefined;
+  for (const [p, load] of Object.entries(raw))
+    out[p.replace(/^.*\/|\.css$/g, "") as ThemeName] = swatch(await load(), dark) ?? undefined;
   return out;
 }

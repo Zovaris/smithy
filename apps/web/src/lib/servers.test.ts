@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { connectingLabel, desktopNotify, desktopShell, lastSeen, localDaemonOn, qrPath, sortServers, transportOf } from "./servers";
+import {
+  connectingLabel,
+  desktopNotify,
+  desktopShell,
+  lastSeen,
+  localDaemonOn,
+  qrPath,
+  sortServers,
+  transportOf,
+} from "./servers";
 
 describe("local daemon (desktop only)", () => {
   it("finds the desktop shell only when it set its transport and offers invoke", () => {

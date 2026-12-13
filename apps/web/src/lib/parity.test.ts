@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { clock, controlOf, effortMax, effortOptions, effortSuggest, setEffortRules, versionLine, modelEditable, withImages } from "./parity";
+import {
+  clock,
+  controlOf,
+  effortMax,
+  effortOptions,
+  effortSuggest,
+  setEffortRules,
+  versionLine,
+  modelEditable,
+  withImages,
+} from "./parity";
 import { intent } from "./commands";
 
 describe("effort, the same rules as the TUI", () => {
@@ -62,7 +72,15 @@ describe("withImages", () => {
 });
 
 describe("settings", () => {
-  const row = (key: string, kind: string, extra = {}) => ({ key, value: "", src: "default", default: "", meaning: "", kind, ...extra });
+  const row = (key: string, kind: string, extra = {}) => ({
+    key,
+    value: "",
+    src: "default",
+    default: "",
+    meaning: "",
+    kind,
+    ...extra,
+  });
   it("picks a typed control per kind", () => {
     expect(controlOf(row("guard.enabled", "bool"))).toBe("toggle");
     expect(controlOf(row("warden.merge", "enum", { options: ["auto", "manual"] }))).toBe("select");

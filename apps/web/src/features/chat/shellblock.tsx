@@ -7,10 +7,14 @@ import { useState } from "preact/hooks";
 import type { Shell } from "../../lib/store";
 import "./shellblock.css";
 
-
 export const FOLD = 20;
 
-export const took = (ms = 0) => (ms < 1000 ? ms + "ms" : ms < 60000 ? (ms / 1000).toFixed(1) + "s" : Math.floor(ms / 60000) + "m" + Math.round((ms % 60000) / 1000) + "s");
+export const took = (ms = 0) =>
+  ms < 1000
+    ? ms + "ms"
+    : ms < 60000
+      ? (ms / 1000).toFixed(1) + "s"
+      : Math.floor(ms / 60000) + "m" + Math.round((ms % 60000) / 1000) + "s";
 
 export default function ShellBlock({ x }: { x: Shell }) {
   const [open, setOpen] = useState(false);
@@ -24,11 +28,19 @@ export default function ShellBlock({ x }: { x: Shell }) {
     <div class="shell" role="group" aria-label={"Shell: " + x.cmd}>
       <header>
         <span class="p">$</span>
-        <span class="c" title={x.cmd}>{x.cmd}</span>
+        <span class="c" title={x.cmd}>
+          {x.cmd}
+        </span>
         <span class="m">{took(x.took_ms)}</span>
         <span class={"m " + (x.error || x.code ? "fail" : "ok")}>{status}</span>
       </header>
-      <pre class="out">{shown.map((l, i) => <span key={i} class={l.err ? "e" : undefined}>{l.text + "\n"}</span>)}</pre>
+      <pre class="out">
+        {shown.map((l, i) => (
+          <span key={i} class={l.err ? "e" : undefined}>
+            {l.text + "\n"}
+          </span>
+        ))}
+      </pre>
       {folds && (
         <Button variant="quiet" size="sm" className="more" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "fold the output" : `… ${more} more line${more === 1 ? "" : "s"}`}

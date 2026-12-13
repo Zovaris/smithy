@@ -7,22 +7,41 @@ import { agentName, dots, meter, windowName, type AgentLimits, type LimitWindow 
 import "./limits.css";
 
 const N = 12;
-export const when = (t: number) => new Date(t * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+export const when = (t: number) =>
+  new Date(t * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
 const SOURCE: Record<string, string> = { session: "its last turn", cli: "its CLI" };
 export const loadLimits = () => getJSON<{ agents: AgentLimits[] }>("/v1/usage/limits").then((r) => r.agents);
 
 // from is who reported an agent's numbers.
-export const from = (a: AgentLimits) => (a.source === "script" ? `the usage script ${a.script}` : SOURCE[a.source ?? ""] ?? agentName(a.agent));
+export const from = (a: AgentLimits) =>
+  a.source === "script" ? `the usage script ${a.script}` : (SOURCE[a.source ?? ""] ?? agentName(a.agent));
 
 // none is why an agent shows no meter.
 export const none = (a: AgentLimits) =>
-  a.error ? `No limit data: the usage script ${a.script} failed (${a.error}).` : `No limit data: ${agentName(a.agent)} has not reported a plan limit to smithy.`;
+  a.error
+    ? `No limit data: the usage script ${a.script} failed (${a.error}).`
+    : `No limit data: ${agentName(a.agent)} has not reported a plan limit to smithy.`;
 
 export function Meter({ a, w, hot }: { a: AgentLimits; w: LimitWindow; hot?: boolean }) {
-  const m = meter(w.utilization), [label, name] = windowName(w), who = agentName(a.agent);
+  const m = meter(w.utilization),
+    [label, name] = windowName(w),
+    who = agentName(a.agent);
   return (
-    <span class="g" title={`${who} ${name}: ${m.pct}% used${w.resets_at ? ", resets " + when(w.resets_at) : ""}. Reported by ${from(a)}.`}>
-      {label}<i class={"dotm " + (m.tone || (hot ? "hot" : ""))} style={`--n:${N};--v:${dots(w.utilization, N)}`} role="meter" aria-label={`${who} ${name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={m.pct} /><b>{m.pct}%</b>
+    <span
+      class="g"
+      title={`${who} ${name}: ${m.pct}% used${w.resets_at ? ", resets " + when(w.resets_at) : ""}. Reported by ${from(a)}.`}
+    >
+      {label}
+      <i
+        class={"dotm " + (m.tone || (hot ? "hot" : ""))}
+        style={`--n:${N};--v:${dots(w.utilization, N)}`}
+        role="meter"
+        aria-label={`${who} ${name}`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={m.pct}
+      />
+      <b>{m.pct}%</b>
     </span>
   );
 }
@@ -41,10 +60,16 @@ export function Limits() {
           <li>
             <b>{agentName(a.agent)}</b>
             <span class="lim-ws">
-              {ws.map((w, i) => <Meter a={a} w={w} hot={i === 0} />)}
+              {ws.map((w, i) => (
+                <Meter a={a} w={w} hot={i === 0} />
+              ))}
               {!ws.length && <span class="t3">{none(a)}</span>}
             </span>
-            {a.spend_today != null && <span class="g" title={`Spend today, reported by ${from(a)}`}><b>${a.spend_today.toFixed(2)}</b>today</span>}
+            {a.spend_today != null && (
+              <span class="g" title={`Spend today, reported by ${from(a)}`}>
+                <b>${a.spend_today.toFixed(2)}</b>today
+              </span>
+            )}
             <span class="t3 lim-from">{ws.length ? from(a) : ""}</span>
           </li>
         );
@@ -65,14 +90,23 @@ export function UsageMenu({ agents, old }: { agents: AgentLimits[]; old?: boolea
         <section class="use-a" key={a.agent} aria-label={agentName(a.agent)}>
           <b>{agentName(a.agent)}</b>
           {a.windows.map((w, i) => (
-            <div class="use-w"><Meter a={a} w={w} hot={i === 0} /><span class="t3">{w.resets_at ? "resets " + when(w.resets_at) : ""}</span></div>
+            <div class="use-w">
+              <Meter a={a} w={w} hot={i === 0} />
+              <span class="t3">{w.resets_at ? "resets " + when(w.resets_at) : ""}</span>
+            </div>
           ))}
           {!a.windows.length && <span class="t3">No limit data</span>}
           {a.windows.length > 0 && <span class="use-from">{"Reported by " + from(a)}</span>}
         </section>
       ))}
-      {old && <p class="use-none">This daemon does not list plan limits yet; update smithy to see Codex and usage scripts too.</p>}
-      <a class="use-more" href="#/usage">Open Usage</a>
+      {old && (
+        <p class="use-none">
+          This daemon does not list plan limits yet; update smithy to see Codex and usage scripts too.
+        </p>
+      )}
+      <a class="use-more" href="#/usage">
+        Open Usage
+      </a>
     </div>
   );
 }

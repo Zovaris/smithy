@@ -19,7 +19,8 @@ export function share(cell: string): { v: number; text: string } | null {
   const s = cell.trim();
   let m = /^(\$?[\d,.]+)\s*\/\s*(\$?[\d,.]+)$/.exec(s);
   if (m) {
-    const a = num(m[1]), b = num(m[2]);
+    const a = num(m[1]),
+      b = num(m[2]);
     if (!Number.isFinite(a) || !Number.isFinite(b) || b <= 0) return null;
     return { v: Math.min(1, a / b), text: `${m[1]} of ${m[2]}` };
   }
@@ -29,7 +30,12 @@ export function share(cell: string): { v: number; text: string } | null {
 }
 
 // MARKS is the square mark a Stats count gets by its label; the rest have none.
-const MARKS: [RegExp, string][] = [[/^working\b/i, "run"], [/^waiting\b/i, "need"], [/^stuck\b/i, "fail"], [/^ready\b/i, "done"]];
+const MARKS: [RegExp, string][] = [
+  [/^working\b/i, "run"],
+  [/^waiting\b/i, "need"],
+  [/^stuck\b/i, "fail"],
+  [/^ready\b/i, "done"],
+];
 export const markOf = (label: string) => MARKS.find(([r]) => r.test(label.trim()))?.[1] ?? "";
 
 // sentence gives a label its first capital: the daemon's rows are lower case, the page's are not.
@@ -45,7 +51,8 @@ export function stamp(s: string): number {
 // slots up to now, oldest first. It reads each row's time from its detail.
 export function launches(rows: StatsRow[], now: number, slots = 96, minutes = 15): number[] {
   const out = Array.from({ length: slots }, () => 0);
-  const span = minutes * 60000, start = now - slots * span;
+  const span = minutes * 60000,
+    start = now - slots * span;
   for (const r of rows) {
     if (r.head || r.cells[1] !== "launched") continue;
     const at = stamp(String((r.detail ?? []).find((d) => d[0] === "time")?.[1] ?? ""));
@@ -61,9 +68,16 @@ const inDir = (s: Sess, dir: string) => s.dir === dir || s.dir.startsWith(dir.re
 // byState is a project's live sessions by state, in the order the page lists them; states with
 // none are left out.
 export function byState(ss: Sess[], dir: string): { cls: string; n: number; word: string }[] {
-  const rows = [{ s: "working", cls: "run", word: "working" }, { s: "needs_you", cls: "need", word: "waiting" }, { s: "done", cls: "done", word: "done" }, { s: "failed", cls: "fail", word: "failed" }];
+  const rows = [
+    { s: "working", cls: "run", word: "working" },
+    { s: "needs_you", cls: "need", word: "waiting" },
+    { s: "done", cls: "done", word: "done" },
+    { s: "failed", cls: "fail", word: "failed" },
+  ];
   const mine = ss.filter((s) => inDir(s, dir));
-  return rows.map((r) => ({ cls: r.cls, word: r.word, n: mine.filter((s) => s.status === r.s).length })).filter((r) => r.n > 0);
+  return rows
+    .map((r) => ({ cls: r.cls, word: r.word, n: mine.filter((s) => s.status === r.s).length }))
+    .filter((r) => r.n > 0);
 }
 
 // perDay is how many of a project's sessions started on each of the last `days` days, oldest
@@ -82,12 +96,16 @@ export function perDay(ss: Sess[], dir: string, now: number, days = 14): number[
 
 // spent is what a project's sessions cost when they were last active in the last `days` days.
 export function spent(ss: Sess[], dir: string, now: number, days = 7): number {
-  return ss.filter((s) => inDir(s, dir) && now - Date.parse(s.updated) < days * 86400000).reduce((a, s) => a + (s.usage?.cost_usd ?? 0), 0);
+  return ss
+    .filter((s) => inDir(s, dir) && now - Date.parse(s.updated) < days * 86400000)
+    .reduce((a, s) => a + (s.usage?.cost_usd ?? 0), 0);
 }
 
 // branchOf is the branch a project's newest session last reported for its folder (session_changes),
 // "" when none did.
 export function branchOf(ss: Sess[], changes: Record<string, { branch?: string }> | undefined, dir: string): string {
-  const s = ss.filter((x) => x.dir === dir && changes?.[x.id]?.branch).sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated))[0];
-  return s ? changes![s.id].branch ?? "" : "";
+  const s = ss
+    .filter((x) => x.dir === dir && changes?.[x.id]?.branch)
+    .sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated))[0];
+  return s ? (changes![s.id].branch ?? "") : "";
 }

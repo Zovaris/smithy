@@ -3,12 +3,27 @@ import { CHUNK, diffClass, isMd, mark, missing, rows, split } from "./files";
 
 describe("files", () => {
   it("opens markdown files rendered", () => {
-    expect(["README.md", "a/b.MARKDOWN", "x.go", "md", "notes.mdx"].map(isMd)).toEqual([true, true, false, false, false]);
+    expect(["README.md", "a/b.MARKDOWN", "x.go", "md", "notes.mdx"].map(isMd)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
   it("flattens only open folders", () => {
-    const kids = { "": [{ name: "a", dir: true }, { name: "b.go" }], a: [{ name: "c", dir: true }], "a/c": [{ name: "d.go" }] };
+    const kids = {
+      "": [{ name: "a", dir: true }, { name: "b.go" }],
+      a: [{ name: "c", dir: true }],
+      "a/c": [{ name: "d.go" }],
+    };
     expect(rows(kids, new Set()).map((r) => r.path)).toEqual(["a", "b.go"]);
-    expect(rows(kids, new Set(["a", "a/c"])).map((r) => r.path + ":" + r.depth)).toEqual(["a:0", "a/c:1", "a/c/d.go:2", "b.go:0"]);
+    expect(rows(kids, new Set(["a", "a/c"])).map((r) => r.path + ":" + r.depth)).toEqual([
+      "a:0",
+      "a/c:1",
+      "a/c/d.go:2",
+      "b.go:0",
+    ]);
   });
   it("marks files and the folders above them", () => {
     const m = { "a/c/d.go": "M" };
@@ -22,7 +37,12 @@ describe("files", () => {
     expect(missing(390_000, 390_050, new Set())).toEqual([Math.floor(390_000 / CHUNK)]);
   });
   it("pairs removed and added lines side by side", () => {
-    expect(split(["@@ -1,2 +1,2 @@", "-a", "-b", "+c", " d"])).toEqual([["@@ -1,2 +1,2 @@", "@@ -1,2 +1,2 @@"], ["-a", "+c"], ["-b", ""], [" d", " d"]]);
+    expect(split(["@@ -1,2 +1,2 @@", "-a", "-b", "+c", " d"])).toEqual([
+      ["@@ -1,2 +1,2 @@", "@@ -1,2 +1,2 @@"],
+      ["-a", "+c"],
+      ["-b", ""],
+      [" d", " d"],
+    ]);
   });
   it("classes diff lines", () => {
     expect(["+++ b/x", "+a", "-b", "@@ -1 +1 @@", " c"].map(diffClass)).toEqual(["meta", "add", "del", "hunk", ""]);

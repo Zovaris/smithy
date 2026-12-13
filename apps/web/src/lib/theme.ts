@@ -3,7 +3,8 @@ const KEY = "smithy.mode";
 
 export type Mode = "light" | "dark";
 
-export const system = (): Mode => (typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+export const system = (): Mode =>
+  typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 
 export function current(): Mode {
   const m = document.documentElement.dataset.mode;
@@ -62,16 +63,18 @@ export function applyAccent(n: ThemeName): void {
   if (a) {
     void sheets[`../theme/accents/${a}.css`]?.();
     document.documentElement.dataset.accent = a;
-  }
-  else delete document.documentElement.dataset.accent;
+  } else delete document.documentElement.dataset.accent;
 }
 
 // ui.reduce_motion true stills the web (data-still on the root) as it stills the TUI.
 export function stillOf(s: { settings?: { key: string; value: string }[] } | null): void {
-  document.documentElement.toggleAttribute("data-still", s?.settings?.find((r) => r.key === "ui.reduce_motion")?.value === "true");
+  document.documentElement.toggleAttribute(
+    "data-still",
+    s?.settings?.find((r) => r.key === "ui.reduce_motion")?.value === "true",
+  );
 }
 
-type Api =(path: string, init?: RequestInit) => Promise<Response>;
+type Api = (path: string, init?: RequestInit) => Promise<Response>;
 
 export async function loadAccent(api: Api): Promise<ThemeName> {
   const r = await api("/v1/settings");
@@ -84,6 +87,10 @@ export async function loadAccent(api: Api): Promise<ThemeName> {
 
 export async function saveAccent(api: Api, n: ThemeName): Promise<void> {
   applyAccent(n);
-  const r = await api("/v1/settings/ui.theme", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: n }) });
+  const r = await api("/v1/settings/ui.theme", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value: n }),
+  });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "could not save ui.theme");
 }

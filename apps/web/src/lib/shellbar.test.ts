@@ -1,13 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { agentName, barKeys, topWindow, usageAgents, dots, meter, short, windowName, type AgentLimits, type LimitWindow } from "./shellbar";
+import {
+  agentName,
+  barKeys,
+  topWindow,
+  usageAgents,
+  dots,
+  meter,
+  short,
+  windowName,
+  type AgentLimits,
+  type LimitWindow,
+} from "./shellbar";
 
 describe("usage in the status bar", () => {
   const now = 1_000_000;
   const win = (id: string, utilization: number, resets_at?: number): LimitWindow => ({ id, utilization, resets_at });
   const list: AgentLimits[] = [
     { agent: "opencode", windows: [], turns: 9 },
-    { agent: "codex", source: "cli", windows: [win("five_hour", 0.02, now + 60), win("seven_day", 0.5, now + 600), win("month", 0.25)], turns: 4 },
-    { agent: "claude", source: "session", windows: [win("five_hour", 0.9, now - 1), win("seven_day", 0.3, now + 5)], turns: 2 },
+    {
+      agent: "codex",
+      source: "cli",
+      windows: [win("five_hour", 0.02, now + 60), win("seven_day", 0.5, now + 600), win("month", 0.25)],
+      turns: 4,
+    },
+    {
+      agent: "claude",
+      source: "session",
+      windows: [win("five_hour", 0.9, now - 1), win("seven_day", 0.3, now + 5)],
+      turns: 2,
+    },
   ];
   it("lists every agent, leaving out windows past their reset", () => {
     const as = usageAgents(list, undefined, now);
@@ -16,7 +37,15 @@ describe("usage in the status bar", () => {
   });
   it("falls back to claude's own session reports when the daemon gives no list", () => {
     const as = usageAgents(undefined, { s1: { five_hour: { utilization: 0.4, resets_at: now + 9 } } }, now);
-    expect(as).toEqual([{ agent: "claude", source: "session", turns: 0, limited_until: undefined, windows: [{ id: "five_hour", minutes: 300, utilization: 0.4, resets_at: now + 9 }] }]);
+    expect(as).toEqual([
+      {
+        agent: "claude",
+        source: "session",
+        turns: 0,
+        limited_until: undefined,
+        windows: [{ id: "five_hour", minutes: 300, utilization: 0.4, resets_at: now + 9 }],
+      },
+    ]);
     expect(usageAgents(undefined, undefined, now)).toEqual([]);
   });
   it("sums up as the fullest 5-hour window of any agent, whatever agent is in front", () => {
@@ -25,8 +54,12 @@ describe("usage in the status bar", () => {
     expect(topWindow([list[0]])).toBeUndefined();
   });
   it("keeps a limit an account hit only until it lifts", () => {
-    expect(usageAgents([{ agent: "pi", windows: [], turns: 1, limited_until: now + 9 }], undefined, now)[0].limited_until).toBe(now + 9);
-    expect(usageAgents([{ agent: "pi", windows: [], turns: 1, limited_until: now - 9 }], undefined, now)[0].limited_until).toBeUndefined();
+    expect(
+      usageAgents([{ agent: "pi", windows: [], turns: 1, limited_until: now + 9 }], undefined, now)[0].limited_until,
+    ).toBe(now + 9);
+    expect(
+      usageAgents([{ agent: "pi", windows: [], turns: 1, limited_until: now - 9 }], undefined, now)[0].limited_until,
+    ).toBeUndefined();
   });
 });
 

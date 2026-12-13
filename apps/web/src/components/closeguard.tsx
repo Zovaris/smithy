@@ -9,8 +9,22 @@ import { sessions } from "../lib/store";
 export default function CloseGuard() {
   const l = useLive();
   const [mode, setMode] = useState("");
-  useEffect(() => void getJSON<{ mode?: string }>("/v1/state").then((x) => setMode(x?.mode ?? ""), () => {}), []);
-  const warn = closeWarning(mode, sessions(l.store).filter((x) => x.status === "working" || x.status === "needs_you").length);
+  useEffect(
+    () =>
+      void getJSON<{ mode?: string }>("/v1/state").then(
+        (x) => setMode(x?.mode ?? ""),
+        () => {},
+      ),
+    [],
+  );
+  const warn = closeWarning(
+    mode,
+    sessions(l.store).filter((x) => x.status === "working" || x.status === "needs_you").length,
+  );
   useCloseGuard(warn);
-  return warn ? <span class="tag close-warn" role="status" title={warn} style="flex-shrink:1;color:var(--t-wait-text)"><span>{warn}</span></span> : null;
+  return warn ? (
+    <span class="tag close-warn" role="status" title={warn} style="flex-shrink:1;color:var(--t-wait-text)">
+      <span>{warn}</span>
+    </span>
+  ) : null;
 }

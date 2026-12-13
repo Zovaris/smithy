@@ -5,5 +5,8 @@ import { loadSettings } from "./actions";
 import { current } from "./theme";
 
 applyLevel(levelOf(null));
-void loadSettings().then((s) => applyLevel(levelOf(s)), () => {});
+void loadSettings().then(
+  (s) => applyLevel(levelOf(s)),
+  () => {},
+);
 void startGlass(window as Parameters<typeof startGlass>[0], document.documentElement, () => current() === "dark");

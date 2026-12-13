@@ -20,9 +20,17 @@ export default function Preview({ text, sid, dir }: { text: string; sid: string;
   return (
     <div class="pv">
       {pieces(text).map((p) =>
-        p.t === "md" ? <Md text={p.text} /> :
-        p.t === "img" ? <Img sid={sid} dir={dir} src={p.src} alt={p.alt} /> :
-        <pre class="hl">{highlight(p.code, p.lang).map((l) => <div>{l.length ? l.map((t) => (t.k ? <span class={t.k}>{t.t}</span> : t.t)) : " "}</div>)}</pre>,
+        p.t === "md" ? (
+          <Md text={p.text} />
+        ) : p.t === "img" ? (
+          <Img sid={sid} dir={dir} src={p.src} alt={p.alt} />
+        ) : (
+          <pre class="hl">
+            {highlight(p.code, p.lang).map((l) => (
+              <div>{l.length ? l.map((t) => (t.k ? <span class={t.k}>{t.t}</span> : t.t)) : " "}</div>
+            ))}
+          </pre>
+        ),
       )}
     </div>
   );
