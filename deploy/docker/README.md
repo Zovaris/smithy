@@ -25,18 +25,23 @@ The image is built for the Docker host's architecture (amd64 or arm64).
 
 ## Run the daemon
 
+The default is loopback only: the port is published on `127.0.0.1` of the Docker host, so only
+this machine can reach the API.
+
 ```sh
 docker run -d --name smithy \
-  -p 7477:7477 \
+  -p 127.0.0.1:7477:7477 \
   -v smithy-data:/home/smithy/.smithy \
   -e ANTHROPIC_API_KEY \
   smithy-local
 ```
 
-`-p 7477:7477` publishes the API on every interface of the Docker host, so other machines on your
-network can reach the port. To keep it on this machine, publish `-p 127.0.0.1:7477:7477` instead.
-Either way the API needs the daemon token (see Connect a client). If the Docker host already runs
-a smithy daemon on 7477, publish another host port, such as `-p 17477:7477`.
+The API needs the daemon token even on loopback (see Connect a client). If the Docker host already
+runs a smithy daemon on 7477, publish another host port, such as `-p 127.0.0.1:17477:7477`.
+
+Publishing without the address (`-p 7477:7477`) opens the port on every interface of the Docker
+host. Only use that deliberately. The API still refuses a request whose Host is not `localhost` or
+`127.0.0.1`, so a machine on your network gets 401 even with the token.
 
 The `smithy-data` volume keeps `~/.smithy` (config, `smithy.db`, `daemon.token`, `auth.json`)
 across restarts and re-creation. `-e ANTHROPIC_API_KEY` passes the key from your shell at run time;
@@ -60,8 +65,9 @@ docker exec smithy smithy auth list
 ## Connect a client
 
 The image sets `SMITHY_DAEMON_LISTEN_ALL=1`. The daemon then listens on every interface of the
-container at port 7477, so `-p 7477:7477` reaches it. Outside the image the default holds: the
-daemon listens on `127.0.0.1` only, and refuses the opt-in unless the daemon token check is on.
+container at port 7477, so the published port reaches it. Publish it on `127.0.0.1` (the example
+above) to keep it on this machine. Outside the image the default holds: the daemon listens on
+`127.0.0.1` only, and refuses the opt-in unless the daemon token check is on.
 
 The port takes the same token as the loopback API:
 
