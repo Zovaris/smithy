@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
-import { lazy, Suspense } from "preact/compat";
-import { useContext } from "preact/hooks";
+import { lazy, memo, Suspense } from "preact/compat";
+import { useContext, useRef } from "preact/hooks";
 import { safeHref } from "../lib/href";
 import { mentions } from "../lib/jump";
 import "./md.css";
@@ -101,9 +101,18 @@ function cells(l: string): string[] {
   return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
 }
 
-export function blocks(src: string): Block[] {
+// scan reads lines into blocks. cutLine is the last complete blank line it reads at the top level
+// (a fence runs across blank lines, so a blank inside one is no cut) after which the last block is
+// not a list, and cutBlocks is how many blocks come before it. A table and a quote end at a blank
+// line, but a list joins its next item across one, so a list is final only once a block that is not
+// a list follows it. Past such a cut nothing can join the blocks before it, and nothing before it
+// reads a line after it, so the blocks after it are the same as a parse that starts at the cut.
+type Scan = { out: Block[]; cutLine: number; cutBlocks: number };
+
+function scan(ls: string[]): Scan {
   const out: Block[] = [];
-  const ls = src.replace(/\r/g, "").split("\n");
+  let cutLine = -1,
+    cutBlocks = 0;
   for (let i = 0; i < ls.length; i++) {
     const l = ls[i];
     if (l.startsWith("```")) {
@@ -112,7 +121,14 @@ export function blocks(src: string): Block[] {
       out.push({ t: "pre", lines: body, run: l.endsWith(" run") || undefined });
       continue;
     }
-    if (!l.trim()) continue;
+    if (!l.trim()) {
+      const last = out[out.length - 1];
+      if (i < ls.length - 1 && last?.t !== "ul" && last?.t !== "ol") {
+        cutLine = i;
+        cutBlocks = out.length;
+      }
+      continue;
+    }
     const h = HEAD.exec(l);
     if (h) {
       out.push({ t: "h", level: h[1].length, lines: [h[2]] });
@@ -153,7 +169,32 @@ export function blocks(src: string): Block[] {
     if (prev && prev.t === t && (t !== "p" || ls[i - 1]?.trim())) prev.lines.push(text);
     else out.push({ t, lines: [text] });
   }
-  return out;
+  return { out, cutLine, cutBlocks };
+}
+
+export function blocks(src: string): Block[] {
+  return scan(src.replace(/\r/g, "").split("\n")).out;
+}
+
+// Stream is a reply parsed as it streams. done are the blocks before head, which no later text can
+// change; open are the blocks after head, which a token re-parses. head is the text they come from.
+export type Stream = { head: string; done: Block[]; open: Block[] };
+
+// advance returns the stream for text, which is the previous text plus more (or, if it is not, a
+// full parse). Its blocks are blocks(text), but only the text after the last cut is parsed.
+export function advance(prev: Stream | undefined, text: string): Stream {
+  const src = text.replace(/\r/g, "");
+  const base = prev && src.startsWith(prev.head) ? prev : { head: "", done: [] as Block[], open: [] as Block[] };
+  const ls = src.slice(base.head.length).split("\n");
+  const r = scan(ls);
+  if (r.cutLine < 0) return { head: base.head, done: base.done, open: r.out };
+  let n = base.head.length;
+  for (let k = 0; k <= r.cutLine; k++) n += ls[k].length + 1;
+  return {
+    head: src.slice(0, n),
+    done: r.cutBlocks ? base.done.concat(r.out.slice(0, r.cutBlocks)) : base.done,
+    open: r.out.slice(r.cutBlocks),
+  };
 }
 
 // item is a list item; a [ ] or [x] start shows as an unchecked or checked mark.
@@ -171,7 +212,7 @@ function item(l: string) {
   );
 }
 
-function block(b: Block, sid?: string): ComponentChildren {
+export function block(b: Block, sid?: string): ComponentChildren {
   switch (b.t) {
     case "pre":
       return b.run && sid ? (
@@ -224,7 +265,24 @@ function block(b: Block, sid?: string): ComponentChildren {
   }
 }
 
-// sid, when given, lets a runnable block run in that session.
+// Closed is one finished block. It is memoised on its block, so a streamed token re-renders none of
+// the finished blocks, only the open ones.
+const Closed = memo(function Closed({ b, sid }: { b: Block; sid?: string }) {
+  return <>{block(b, sid)}</>;
+});
+
+// sid, when given, lets a runnable block run in that session. Its text streams: the finished
+// blocks are kept in a ref between renders, and each render parses only the text after them.
 export function Md({ text, sid }: { text: string; sid?: string }) {
-  return <div class="md">{blocks(text).map((b) => block(b, sid))}</div>;
+  const ref = useRef<Stream | undefined>(undefined);
+  const s = advance(ref.current, text);
+  ref.current = s;
+  return (
+    <div class="md">
+      {s.done.map((b) => (
+        <Closed b={b} sid={sid} />
+      ))}
+      {s.open.map((b) => block(b, sid))}
+    </div>
+  );
 }
