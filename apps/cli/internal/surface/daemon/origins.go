@@ -59,7 +59,7 @@ func (sv *Server) cors(w http.ResponseWriter, r *http.Request) (*http.Request, b
 	h := w.Header()
 	h.Set("Access-Control-Allow-Origin", o)
 	h.Add("Vary", "Origin")
-	if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
+	if preflight(r) {
 		h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE")
 		h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
 		h.Set("Access-Control-Max-Age", "600")
@@ -67,6 +67,18 @@ func (sv *Server) cors(w http.ResponseWriter, r *http.Request) (*http.Request, b
 		return r, true
 	}
 	return r.WithContext(context.WithValue(r.Context(), originKey{}, true)), false
+}
+
+// preflight reports whether r is a CORS preflight: an OPTIONS that names the method it will send.
+func preflight(r *http.Request) bool {
+	return r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != ""
+}
+
+// answersPreflight reports whether cors answers r itself with no route reached: a preflight from an
+// origin listed in daemon.origins. The container listener lets only these through without a token.
+func (sv *Server) answersPreflight(r *http.Request) bool {
+	o := r.Header.Get("Origin")
+	return o != "" && slices.Contains(sv.Origins, o) && preflight(r)
 }
 
 func allowedOrigin(r *http.Request) bool {
