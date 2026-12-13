@@ -48,7 +48,7 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   (`go`: Go tests, lint and CLI integration tests; `web`: the web build and 32px control walk;
   `skills`: the `skills` job, `SKILL_TESTS=1 tests/skills.sh`, also run on Go changes; `launcher`:
   the Windows launcher smoke test). Docs and `apps/desktop/` run none; a path no bucket names runs
-  all. Edit routing only there; `tests/ci/run.sh` checks it. The `scope` job checks changelog
+  all. Edit routing only there; `tests/ci/run.sh` checks it. The `changelog` job checks changelog
   fragments on every ready pull request. Go changes into `main` also run race detection, fuzzing and Windows/macOS cross-builds.
   A push that merges a pull request runs no tests (the pull request passed them): merging a
   `release/*` branch into `main` runs nothing, other merges only warm the Go cache. A direct push runs the full checks.
