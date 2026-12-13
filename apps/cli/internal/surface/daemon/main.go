@@ -183,13 +183,37 @@ func splitFlags(args []string) (flags, []string, error) {
 	return f, rest, nil
 }
 
-// Running is the live daemon's info, or nil when none runs.
+// Running is the live daemon's info, or nil when none runs. The recorded pid counts only when
+// it is alive and a smithy daemon answers hello at the recorded address: a daemon.json left in
+// a volume names a pid that is unrelated now, and a pid with no start time reads as alive.
 func Running() *Info {
 	i, err := ReadInfo()
-	if err != nil || i == nil || !auto.AliveAs(i.PID, i.PIDStart) {
+	if err != nil || i == nil || !auto.AliveAs(i.PID, i.PIDStart) || !answersAsSmithy(i.URL()) {
 		return nil
 	}
 	return i
+}
+
+// answersAsSmithy reports whether base answers /v1/hello as a smithy daemon.
+func answersAsSmithy(base string) bool {
+	c := &http.Client{Timeout: 2 * time.Second}
+	res, err := c.Get(base + "/v1/hello")
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	var h struct {
+		Smithy bool `json:"smithy"`
+	}
+	return res.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(res.Body, 4<<10)).Decode(&h) == nil && h.Smithy
+}
+
+// discardStaleInfo removes a daemon.json that no running smithy daemon backs, so the next start
+// writes its own.
+func discardStaleInfo() {
+	if i, err := ReadInfo(); err == nil && i != nil {
+		_ = os.Remove(InfoFile())
+	}
 }
 
 // Main runs `smithy daemon`.
@@ -215,6 +239,7 @@ func Main(args []string, view auto.View) int {
 		fmt.Fprintf(os.Stderr, "smithy daemon: already running (pid %d, %s)\n", i.PID, i.URL())
 		return 1
 	}
+	discardStaleInfo()
 	if f.port < 0 {
 		f.port, err = strconv.Atoi(config.Get("daemon.port", strconv.Itoa(DefaultPort)))
 		if err != nil || f.port < 0 || f.port > 65535 {
