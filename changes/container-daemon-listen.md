@@ -1,7 +1,7 @@
 ### Highlights
 
-- The Docker image's published port reaches the daemon: `docker run -p 7477:7477` works. Outside the
-  image nothing changes; the daemon still listens on loopback only.
+- The Docker image's published port reaches the daemon: `docker run -p 127.0.0.1:7477:7477` (the
+  README's command) works. Outside the image nothing changes; the daemon still listens on loopback only.
 
 ### New
 
