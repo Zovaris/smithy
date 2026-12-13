@@ -16,7 +16,7 @@ require (
 	github.com/fastschema/qjs v0.0.6
 	github.com/openai/openai-go/v3 v3.111.0
 	github.com/tetratelabs/wazero v1.11.0
-	google.golang.org/genai v1.81.0
+	google.golang.org/genai v1.82.0
 	modernc.org/sqlite v1.64.0
 	tailscale.com v1.106.5
 )
