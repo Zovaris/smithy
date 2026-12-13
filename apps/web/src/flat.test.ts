@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-// Read as text: Vitest blanks CSS imports, and the web has no Node types.
+// Read as text: Vitest blanks CSS imports, and the web has no Node types. Whitespace runs are
+// collapsed, so a rule matches the same whether tidy wrote it on one line or several.
 const fs = "node:fs";
-const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
+const { readFileSync: readRaw } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
+const readFileSync = (u: URL, e: "utf8") => readRaw(u, e).replace(/\s+/g, " ");
 const app = readFileSync(new URL("./app.css", import.meta.url), "utf8");
 const temper = readFileSync(new URL("./theme/temper.css", import.meta.url), "utf8");
 const rule = (sel: string) =>

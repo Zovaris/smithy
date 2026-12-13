@@ -5,7 +5,8 @@ import type { Dec, Sess } from "./lib/store";
 
 const fs = "node:fs";
 const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
-const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
+// Whitespace runs collapse, so a check reads the same whether tidy wrapped the line or not.
+const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\s+/g, " ");
 
 describe("memory toolbar", () => {
   const none = { project: "", scope: "" as const, q: "" };
@@ -79,6 +80,6 @@ describe("/btw pane", () => {
     );
   });
   it("offers no Add to session for a failed answer", () => {
-    expect(src("./features/chat/btw.tsx")).toContain("{!it.err && <Button");
+    expect(src("./features/chat/btw.tsx")).toMatch(/\{!it\.err && \(?\s*<Button/);
   });
 });
