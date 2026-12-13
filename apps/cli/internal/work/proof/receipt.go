@@ -319,7 +319,15 @@ func Secret(s string) string {
 // Redact masks anything in s that the scan rules take for a secret.
 func Redact(s string) string {
 	for _, r := range rules {
-		s = r.re.ReplaceAllStringFunc(s, mask)
+		// A match always holds one of the rule's marker characters, so a text without any cannot
+		// match: skipping the regexp keeps the output the same and saves a scan per rule per chunk.
+		// MatchString first: ReplaceAllStringFunc copies its input even when nothing matches.
+		if strings.ContainsAny(s, r.markers) && r.re.MatchString(s) {
+			s = r.re.ReplaceAllStringFunc(s, mask)
+		}
+	}
+	if !secretArg.MatchString(s) {
+		return s
 	}
 	return secretArg.ReplaceAllStringFunc(s, func(m string) string {
 		g := secretArg.FindStringSubmatch(m)
