@@ -7,9 +7,12 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 )
 
@@ -116,4 +119,95 @@ func BenchmarkEventsBacklog(b *testing.B) {
 			b.Fatalf("backlog %d %v", len(items), ok)
 		}
 	}
+}
+
+// newLoadServer opens a fresh store and a Server with n running sessions (no runner), each with an
+// emitter the way runTurn makes one. The sessions are live in sv.sessions, so the event path
+// (appendLocked, the store, the hub) runs exactly as it does for a streaming turn.
+func newLoadServer(tb testing.TB, n int) (*Server, []*emitter) {
+	tb.Helper()
+	st, err := store.Open(filepath.Join(tb.TempDir(), "load.db"))
+	if err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(func() { st.Close() })
+	sv, err := New(st, testToken, nil, nil)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	ems := make([]*emitter, n)
+	sv.mu.Lock()
+	for i := range n {
+		id := fmt.Sprintf("load%05d", i)
+		sv.sessions[id] = &live{s: Session{ID: id, Agent: "claude", Dir: fmt.Sprintf("/p/%d", i%5), Title: "load " + id, Status: StatusWorking}}
+		ems[i] = &emitter{sv: sv, id: id, l: sv.sessions[id]}
+	}
+	sv.mu.Unlock()
+	return sv, ems
+}
+
+const loadChunk = "some streamed reply text, about thirty-odd bytes "
+
+// BenchmarkLoadAppend is one event appended (the store write and the wake) with no streaming.
+func BenchmarkLoadAppend(b *testing.B) {
+	sv, _ := newLoadServer(b, 1)
+	data := map[string]string{"role": "agent", "text": loadChunk}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := sv.Append(KindSessionMessage, "load00000", data); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// BenchmarkLoadText is one streamed text chunk through emitter.Text, the per-token path.
+func BenchmarkLoadText(b *testing.B) {
+	_, ems := newLoadServer(b, 1)
+	e := ems[0]
+	b.ReportAllocs()
+	for b.Loop() {
+		e.Text(loadChunk)
+	}
+	e.flush()
+}
+
+// BenchmarkLoadTool is one tool event through emitter.Tool.
+func BenchmarkLoadTool(b *testing.B) {
+	_, ems := newLoadServer(b, 1)
+	e := ems[0]
+	t := ToolEvent{Name: "Bash", Args: []byte(`{"command":"go test ./..."}`), Output: "ok  \tpkg\t0.1s"}
+	b.ReportAllocs()
+	for b.Loop() {
+		e.Tool(t)
+	}
+}
+
+// BenchmarkLoadStreamMany is the mixed load: many sessions stream text, tools and usage at once from
+// GOMAXPROCS goroutines, with an events subscriber (the pump) running. Lock contention shows in
+// -mutexprofile/-blockprofile.
+func BenchmarkLoadStreamMany(b *testing.B) {
+	const sessions = 64
+	sv, ems := newLoadServer(b, sessions)
+	sv.Hub() // starts the pump that publishes every event to the events topic
+	var next atomic.Int64
+	tool := ToolEvent{Name: "Read", Args: []byte(`{"path":"a.go"}`), Output: strings.Repeat("x", 200)}
+	b.ReportAllocs()
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		g := next.Add(1) - 1
+		e := ems[g%sessions]
+		i := 0
+		for pb.Next() {
+			i++
+			switch i % 10 {
+			case 0:
+				e.Tool(tool)
+			case 1:
+				e.Usage(usage.Usage{Input: 1200, Output: 40})
+			default:
+				e.Text(loadChunk)
+			}
+		}
+		e.flush()
+	})
 }
