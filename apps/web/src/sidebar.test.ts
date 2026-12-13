@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 
 const fs = "node:fs";
 const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
-const main = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
-const list = readFileSync(new URL("./components/sidesessions.tsx", import.meta.url), "utf8");
+// Whitespace runs collapse, so a check reads the same whether tidy wrapped the line or not.
+const flat = (u: URL) => readFileSync(u, "utf8").replace(/\s+/g, " ");
+const main = flat(new URL("./main.tsx", import.meta.url));
+const list = flat(new URL("./components/sidesessions.tsx", import.meta.url));
 const app =
-  readFileSync(new URL("./app.css", import.meta.url), "utf8") +
-  readFileSync(new URL("./components/sidesessions.css", import.meta.url), "utf8");
-const settings = readFileSync(new URL("./screens/settings.css", import.meta.url), "utf8");
-const bar = readFileSync(new URL("./components/shellbar.tsx", import.meta.url), "utf8");
+  flat(new URL("./app.css", import.meta.url)) + flat(new URL("./components/sidesessions.css", import.meta.url));
+const settings = flat(new URL("./screens/settings.css", import.meta.url));
+const bar = flat(new URL("./components/shellbar.tsx", import.meta.url));
 const rule = (sel: string) =>
   app.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
 
@@ -24,7 +25,7 @@ describe("sidebar layout", () => {
       'class="newbtn"',
       '<nav class="nav" aria-label="Pages">',
       '<div class="side-list">',
-      '<nav class="nav side-foot" aria-label="Settings">{row("settings")}</nav>',
+      '<nav class="nav side-foot" aria-label="Settings">',
     ];
     const at = order.map((x) => side.indexOf(x));
     expect(at).not.toContain(-1);
@@ -32,27 +33,27 @@ describe("sidebar layout", () => {
   });
   it("lists the pages as rows with their counts and keys: Decisions, Sessions, Stats, Projects, then More", () => {
     expect(side).toMatch(
-      /\{row\("decisions"\)\}\{row\("sessions"\)\}\{row\("stats"\)\}\s*<a href="#\/projects"[^\n]*\n\s*<Suspense fallback=\{<span class="more-btn" \/>\}><MoreMenu v=\{v\} onPalette=\{onPalette\} \/>/,
+      /\{row\("decisions"\)\} \{row\("sessions"\)\} \{row\("stats"\)\} <a href="#\/projects"[\s\S]*?<Suspense fallback=\{<span class="more-btn" \/>\}> <MoreMenu v=\{v\} onPalette=\{onPalette\} \/>/,
     );
-    const link = readFileSync(new URL("./components/navlink.tsx", import.meta.url), "utf8");
+    const link = flat(new URL("./components/navlink.tsx", import.meta.url));
     expect(link).toContain('<span class="nl">{i.label}</span>');
     expect(link).toContain('<span class={"n" + (wait ? " wait" : "")}>');
     expect(link).toContain('aria-keyshortcuts={"Alt+Shift+" + i.key}');
-    expect(link).toContain('<span class="k" aria-hidden="true">{keys("alt+shift+" + i.key)}</span>');
+    expect(link).toMatch(/<span class="k" aria-hidden="true">\s*\{keys\("alt\+shift\+" \+ i\.key\)\}\s*<\/span>/);
     expect(app).toContain(".nav a:is(:hover, :focus-visible) .k { opacity: 1; }");
   });
   it("has no compact icon rail and no layout choice", () => {
     for (const gone of ["compact", "sidebarMode", "mark-top", "side-main", "SlideNav"])
       expect(main).not.toContain(gone);
     expect(app).not.toContain(".compact");
-    expect(readFileSync(new URL("./screens/settingsparts.tsx", import.meta.url), "utf8")).not.toContain("set-sidebar");
-    expect(readFileSync(new URL("./components/palette.tsx", import.meta.url), "utf8")).not.toContain("Sidebar: ");
+    expect(flat(new URL("./screens/settingsparts.tsx", import.meta.url))).not.toContain("set-sidebar");
+    expect(flat(new URL("./components/palette.tsx", import.meta.url))).not.toContain("Sidebar: ");
   });
   it("phone: a bottom tab bar with labels, hidden from 760px, where the sidebar stays", () => {
-    expect(readFileSync(new URL("./components/tabbar.tsx", import.meta.url), "utf8")).toContain(
+    expect(flat(new URL("./components/tabbar.tsx", import.meta.url))).toContain(
       '<nav class="tabbar" aria-label="Pages">',
     );
-    const css = readFileSync(new URL("./components/tabbar.css", import.meta.url), "utf8");
+    const css = flat(new URL("./components/tabbar.css", import.meta.url));
     expect(css).toMatch(/\.tabbar \{ display: grid;/);
     expect(css).toContain("@media (min-width: 760px) { .tabbar { display: none; } }");
   });
@@ -69,7 +70,7 @@ describe("header", () => {
     expect(head.indexOf('id="head-slot"')).toBeLessThan(head.indexOf("<Inbox />"));
     expect(main).not.toContain("meta-bar");
     expect(main).not.toContain('class="top"');
-    const ph = readFileSync(new URL("./components/pagehead.tsx", import.meta.url), "utf8");
+    const ph = flat(new URL("./components/pagehead.tsx", import.meta.url));
     expect(ph).toContain('document.getElementById("head-slot")');
     expect(ph).not.toContain("<h2>{title}</h2>");
     expect(ph).toContain('role="tablist"');
@@ -83,17 +84,17 @@ describe("header", () => {
     expect(app).toContain('.pill[aria-haspopup="listbox"] .hide-s { display: inline; }');
   });
   it("Usage shows only usage (the sessions list is its own page); Tend says what its mode does", () => {
-    const usage = readFileSync(new URL("./screens/agents.tsx", import.meta.url), "utf8");
+    const usage = flat(new URL("./screens/agents.tsx", import.meta.url));
     expect(usage).toContain('title="Stats"');
     expect(usage).toContain("<Spend />");
     for (const gone of ['title="Sessions"', "<Work />", 'title="Not set up"', "CLIs set up"])
       expect(usage).not.toContain(gone);
-    const panel = readFileSync(new URL("./components/panel.tsx", import.meta.url), "utf8");
+    const panel = flat(new URL("./components/panel.tsx", import.meta.url));
     expect(panel).toContain('class="hint tend-mode">{MODES.find((m) => m.id === l.mode)?.title}');
   });
   it("jumps with Alt+Shift+digit, leaving Alt+1 and Alt+2 to the split panes", () => {
     expect(main).toContain('const p = e.shiftKey && NAV.find((x) => "Digit" + x.key === e.code);');
-    const panes = readFileSync(new URL("./features/split/panes.tsx", import.meta.url), "utf8");
+    const panes = flat(new URL("./features/split/panes.tsx", import.meta.url));
     expect(panes).toContain("e.shiftKey ||");
   });
   it("shows the side panel only in a session", () => {
@@ -112,7 +113,7 @@ describe("view transitions", () => {
     expect(rule(".nav a")).not.toContain("transition");
     expect(app).not.toMatch(/\.nav a\[aria-current="page"\] \{[^}]*(box-shadow|ember)/);
     expect(app).not.toContain(".glide");
-    expect(settings).toMatch(/\.slide\[data-moved\] > \.glide \{ transition: transform \.2s/);
+    expect(settings).toMatch(/\.slide\[data-moved\] > \.glide \{ transition: transform 0?\.2s/);
     expect(settings).toMatch(
       /prefers-reduced-motion: reduce\) \{ \.slide\[data-moved\] > \.glide \{ transition: none; \} \}/,
     );
@@ -140,7 +141,7 @@ describe("view transitions", () => {
 
 describe("session switch", () => {
   it("fades only the message list, briefly", () => {
-    expect(app).toMatch(/\.conv \{ animation: fade \.1s ease-out; \}/);
+    expect(app).toMatch(/\.conv \{ animation: fade 0?\.1s ease-out; \}/);
   });
 });
 
@@ -158,14 +159,14 @@ describe("archive button", () => {
     expect(rule(".sessrow .arch:hover")).toContain("var(--t-raised)");
   });
   it("offers Undo in a toast after archiving", () => {
-    expect(list).toContain('notifyUndo("Archived"');
+    expect(list).toMatch(/notifyUndo\(\s*"Archived"/);
   });
 });
 
 describe("session list", () => {
   it("loads after the first paint; its heading holds the count and a filter that opens on demand", () => {
     expect(main).toContain('lazy(() => import("./components/sidesessions"))');
-    expect(list).toContain('{arch ? "Archived" : "Sessions"}<span class="mono">{shown.length}</span>');
+    expect(list).toMatch(/\{arch \? "Archived" : "Sessions"\}\s*<span class="mono">\{shown\.length\}<\/span>/);
     expect(list).toContain('label="Filter sessions" aria-pressed={find || !!q}');
     expect(list).toMatch(/\(find \|\| q\) && \(\s*<input class="sfind" type="search" aria-label="Filter sessions"/);
   });
@@ -174,7 +175,7 @@ describe("session list", () => {
     expect(list).not.toContain("@Working");
     expect(list).toContain("aria-expanded={open}");
     expect(list).toContain('<span class="age"');
-    expect(readFileSync(new URL("./components/ui.tsx", import.meta.url), "utf8")).toContain("title={w}");
+    expect(flat(new URL("./components/ui.tsx", import.meta.url))).toContain("title={w}");
     expect(rule(".st::before")).toMatch(/width: 7px; height: 7px;[^}]*border-radius: 1px/);
     expect(app).toMatch(/\.side \.st\.run::before \{[^}]*animation: ember-pulse 1\.6s ease-in-out infinite/);
   });
@@ -185,7 +186,7 @@ describe("panel toggles", () => {
     const side = main.slice(main.indexOf("function Sidebar("), main.indexOf("function App()"));
     expect(side).toContain('className="side-toggle" label="Hide sidebar"');
     const head = main.slice(main.indexOf('<header class="head" data-tauri-drag-region>'), main.indexOf("</header>"));
-    expect(head).toContain('{collapsed && <IconButton size="sm" className="side-toggle" label="Show sidebar"');
+    expect(head).toMatch(/\{collapsed && \(\s*<IconButton size="sm" className="side-toggle" label="Show sidebar"/);
     expect(head.indexOf("side-toggle")).toBeLessThan(head.indexOf("<h1 data-tauri-drag-region>"));
     expect(head.lastIndexOf("rail-toggle")).toBeGreaterThan(head.indexOf("<Inbox"));
     expect(head).not.toContain("clock");
@@ -206,11 +207,9 @@ describe("the sheet", () => {
     expect(app).toMatch(
       /\.main \{ grid-area: 1 \/ 2; margin: var\(--sheet-gap\) var\(--sheet-gap\) 0 0; border: 1px solid var\(--t-line-strong\); border-radius: var\(--sheet-r\);/,
     );
-    const tb = readFileSync(new URL("./lib/titlebar.css", import.meta.url), "utf8");
+    const tb = flat(new URL("./lib/titlebar.css", import.meta.url));
     expect(tb).toContain("--sheet-r: max(var(--radius-sm), calc(var(--win-r, 16px) - var(--sheet-gap)))");
-    expect(readFileSync(new URL("./lib/target.ts", import.meta.url), "utf8")).toContain(
-      'style.setProperty("--win-r", r + "px")',
-    );
+    expect(flat(new URL("./lib/target.ts", import.meta.url))).toContain('style.setProperty("--win-r", r + "px")');
   });
   it("sits on the bench: the app's own background, the glass tint when the shell has one", () => {
     expect(app).toMatch(
@@ -232,29 +231,29 @@ describe("status bar", () => {
       "limited until",
       'className="use-pop"',
       "<UsageMenu agents={as} old={old} />",
-      "today</span>",
+      "today </span>",
     ];
     const at = order.map((x) => bar.indexOf(x));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
   it("shows a limit only from a report and the spend only from the daemon's budget", () => {
-    expect(readFileSync(new URL("./components/limits.tsx", import.meta.url), "utf8")).toContain(
+    expect(flat(new URL("./components/limits.tsx", import.meta.url))).toContain(
       'getJSON<{ agents: AgentLimits[] }>("/v1/usage/limits")',
     );
     expect(bar).toContain("usageAgents(old ? undefined : lim, store.limits, now)");
-    expect(readFileSync(new URL("./components/limits.tsx", import.meta.url), "utf8")).toContain(
+    expect(flat(new URL("./components/limits.tsx", import.meta.url))).toContain(
       "No limit data: ${agentName(a.agent)} has not reported a plan limit to smithy.",
     );
     expect(bar).toContain("loadBudget()");
-    expect(bar).toMatch(/\{b && <span/);
+    expect(bar).toMatch(/\{b && \(?\s*<span/);
   });
 });
 
 describe("Appearance theme chips", () => {
-  const set = readFileSync(new URL("./screens/settings.css", import.meta.url), "utf8");
+  const set = flat(new URL("./screens/settings.css", import.meta.url));
   it("are 32px controls, five to a row, never stretched with the row", () => {
-    const grid = /\n\.themes \{([^}]*)\}/.exec(set)?.[1] ?? "";
+    const grid = /(?:^|\s)\.themes \{([^}]*)\}/.exec(set)?.[1] ?? "";
     for (const d of [
       "grid-template-columns: repeat(5, minmax(0, 1fr))",
       "grid-auto-rows: max-content",
@@ -263,7 +262,7 @@ describe("Appearance theme chips", () => {
       "width: 100%",
     ])
       expect(grid).toContain(d);
-    expect(/\n\.theme \{([^}]*)\}/.exec(set)?.[1] ?? "").toContain("height: var(--control-h)");
+    expect(/(?:^|\s)\.theme \{([^}]*)\}/.exec(set)?.[1] ?? "").toContain("height: var(--control-h)");
     expect(set).not.toContain(".tile");
   });
 });

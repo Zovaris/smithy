@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 // prefers-reduced-motion.
 const fs = "node:fs";
 const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
-const app = readFileSync(new URL("./app.css", import.meta.url), "utf8");
+// Whitespace runs collapse, so a rule reads the same whether tidy wrote it on one line or several.
+const app = readFileSync(new URL("./app.css", import.meta.url), "utf8").replace(/\s+/g, " ");
 
 describe("running mark", () => {
   it("is the 7px square, ember, pulsing like a billet", () => {
@@ -13,7 +14,7 @@ describe("running mark", () => {
     const run = /\.st\.run::before \{([^}]*)\}/.exec(app)?.[1] ?? "";
     expect(run).toMatch(/background: var\(--t-ember\)/);
     expect(run).toMatch(/animation: ember-pulse 1\.6s ease-in-out infinite/);
-    expect(app).toMatch(/@keyframes ember-pulse \{ 50% \{ opacity: \.35; transform: scale\(\.72\); \} \}/);
+    expect(app).toMatch(/@keyframes ember-pulse \{ 50% \{ opacity: 0?\.35; transform: scale\(0?\.72\); \} \}/);
     expect(app).not.toContain("mark-blink");
     expect(app).not.toContain("⠋");
   });

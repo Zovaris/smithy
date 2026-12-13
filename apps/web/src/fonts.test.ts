@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 const fs = "node:fs";
 const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
-const css = read("./theme/fonts.css");
+// Whitespace runs collapse, so each @font-face is one run of text whatever tidy's line breaks.
+const css = read("./theme/fonts.css").replace(/\s+/g, " ");
 const faces = [...css.matchAll(/@font-face \{([^}]*)\}/g)].map((m) => m[1]);
 
 describe("fonts", () => {

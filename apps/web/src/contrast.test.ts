@@ -98,7 +98,7 @@ describe("theme contrast", () => {
   });
   // A disabled primary button is the raised fill with --t-text-3 on it (app.css), never a dimmed accent.
   it("draws a disabled primary button from the raised fill and the third text tier", () => {
-    const app = readFileSync(new URL("./app.css", import.meta.url), "utf8");
+    const app = readFileSync(new URL("./app.css", import.meta.url), "utf8").replace(/\s+/g, " ");
     expect(app).toMatch(
       /\[data-variant="primary"\]:disabled \{ opacity: 1; background: var\(--t-raised\); color: var\(--t-text-3\);/,
     );
