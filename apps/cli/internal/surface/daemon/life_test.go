@@ -53,7 +53,7 @@ func TestStopEndsTheDaemonProcess(t *testing.T) {
 	go func() { cmd.Wait(); close(exited) }()
 	pid := cmd.Process.Pid
 	waitFor(t, func() bool { return auto.ProcStart(pid) != "" })
-	if err := WriteInfo(Info{PID: pid, PIDStart: auto.ProcStart(pid), Addr: "127.0.0.1:1"}); err != nil {
+	if err := WriteInfo(Info{PID: pid, PIDStart: auto.ProcStart(pid), Addr: helloServer(t)}); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
