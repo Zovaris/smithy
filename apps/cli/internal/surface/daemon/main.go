@@ -440,31 +440,57 @@ func foreground(ctx context.Context, o runOpts) int {
 			if len(conns) > 0 {
 				sv.StopNotify()
 			}
-			ln, err := Listen(port)
+			// The container opt-in listens on every interface instead of loopback (the two would collide
+			// on the port), so its TCP server is tcp; hs keeps the Unix socket either way.
+			containers := ListenAllOn() && o.writeInfo
+			var ln net.Listener
+			var err error
+			if containers {
+				ln, err = ListenAll(port, tok)
+			} else {
+				ln, err = Listen(port)
+			}
 			if err != nil {
+				if containers {
+					return nil, err
+				}
 				return nil, fmt.Errorf("listen on 127.0.0.1:%d: %w", port, err)
 			}
 			api.ServeState = func() any { return sv.Heartbeat() }
 			hs := &http.Server{Handler: api.Handler(), ReadHeaderTimeout: 10 * time.Second}
 			hs.RegisterOnShutdown(api.Hub().Close)
-			go func() { _ = hs.Serve(ln) }()
+			tcp := hs
+			if containers {
+				tcp = &http.Server{Handler: api.ContainerHandler(), ReadHeaderTimeout: 10 * time.Second}
+				tcp.RegisterOnShutdown(api.Hub().Close)
+				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + ln.Addr().String() + " (daemon token required on every route but hello)"})
+			}
+			go func() { _ = tcp.Serve(ln) }()
 			go api.ForwardGitHub(api.Ctx, port)
 			var rs *http.Server
 			if addr := config.Get("daemon.listen", ""); addr != "" && o.writeInfo {
 				if err := CheckRemoteListen(addr); err != nil {
 					hs.Close()
+					tcp.Close()
 					return nil, err
 				}
 				rln, err := net.Listen("tcp", addr)
 				if err != nil {
 					hs.Close()
+					tcp.Close()
 					return nil, fmt.Errorf("daemon.listen %s: %w", addr, err)
 				}
 				rs = &http.Server{Handler: api.RemoteHandler(), ReadHeaderTimeout: 10 * time.Second}
 				go func() { _ = rs.Serve(rln) }()
 				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + rln.Addr().String() + " (bearer token or paired device only)"})
 			}
-			info := Info{PID: os.Getpid(), PIDStart: auto.ProcStart(os.Getpid()), Addr: ln.Addr().String(), Started: time.Now().UTC(), Log: os.Getenv("SMITHY_DAEMON_LOG"), Mode: string(o.life.Mode)}
+			addr := ln.Addr().String()
+			if containers {
+				// Local clients (the CLI, bridge, doctor) dial loopback; a 0.0.0.0 Host would fail Authorize.
+				_, p, _ := net.SplitHostPort(addr)
+				addr = net.JoinHostPort("127.0.0.1", p)
+			}
+			info := Info{PID: os.Getpid(), PIDStart: auto.ProcStart(os.Getpid()), Addr: addr, Started: time.Now().UTC(), Log: os.Getenv("SMITHY_DAEMON_LOG"), Mode: string(o.life.Mode)}
 			if o.life.Mode == Linger {
 				info.Linger = o.life.Linger.String()
 			}
@@ -479,6 +505,7 @@ func foreground(ctx context.Context, o runOpts) int {
 			if o.writeInfo {
 				if err := WriteInfo(info); err != nil {
 					hs.Close()
+					tcp.Close()
 					return nil, err
 				}
 			}
@@ -513,6 +540,7 @@ func foreground(ctx context.Context, o runOpts) int {
 				defer cancel()
 				api.StopTunnel()
 				_ = hs.Shutdown(ctx)
+				_ = tcp.Shutdown(ctx)
 				api.StopTailnet()
 				if rs != nil {
 					_ = rs.Shutdown(ctx)
