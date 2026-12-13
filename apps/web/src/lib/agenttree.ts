@@ -2,7 +2,16 @@ import type { Sess, Store } from "./store";
 
 export type Row =
   | { kind: "agent"; s: Sess; depth: number }
-  | { kind: "group"; key: string; role: string; model: string; depth: number; members: Sess[]; done: number; open: boolean };
+  | {
+      kind: "group";
+      key: string;
+      role: string;
+      model: string;
+      depth: number;
+      members: Sess[];
+      done: number;
+      open: boolean;
+    };
 
 const live = (s: Sess) => s.status === "working" || s.status === "needs_you";
 
@@ -21,9 +30,10 @@ export function maxOf(rows: { key: string; value: string }[]): number {
  */
 export function withKids(all: Sess[], liveOnes: Sess[]): Sess[] {
   const keep = new Set(liveOnes.map((s) => s.id));
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false;
-    for (const s of all) if (!keep.has(s.id) && s.parent && keep.has(s.parent)) {
+    for (const s of all)
+      if (!keep.has(s.id) && s.parent && keep.has(s.parent)) {
         keep.add(s.id);
         grew = true;
       }
@@ -67,8 +77,18 @@ export function agentRows(l: Sess[], collapsed: Set<string>): Row[] {
         one(s, depth);
         continue;
       }
-      const key = up + "|" + s.role + "|" + s.model, open = !collapsed.has(key);
-      out.push({ kind: "group", key, role: s.role!, model: s.model!, depth, members: g, done: g.filter((m) => !live(m)).length, open });
+      const key = up + "|" + s.role + "|" + s.model,
+        open = !collapsed.has(key);
+      out.push({
+        kind: "group",
+        key,
+        role: s.role!,
+        model: s.model!,
+        depth,
+        members: g,
+        done: g.filter((m) => !live(m)).length,
+        open,
+      });
       for (const m of g) {
         grouped.add(m.id);
         if (open) one(m, depth + 1);
@@ -104,11 +124,22 @@ export function resultLine(st: Store, id: string): string {
   let text = "";
   for (let i = cv.length - 1; i >= 0 && !text; i--) {
     const it = cv[i];
-    if (it.kind === "agent") text = it.parts.flatMap((p) => (p.kind === "text" ? [p.text] : [])).join("\n").trim();
+    if (it.kind === "agent")
+      text = it.parts
+        .flatMap((p) => (p.kind === "text" ? [p.text] : []))
+        .join("\n")
+        .trim();
   }
   if (!text) return "";
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-  const val = (k: string) => lines.find((l) => l.toLowerCase().startsWith(k + ":"))?.slice(k.length + 1).trim();
+  const lines = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const val = (k: string) =>
+    lines
+      .find((l) => l.toLowerCase().startsWith(k + ":"))
+      ?.slice(k.length + 1)
+      .trim();
   const done = val("done");
   const line = val("summary") ?? (done ? [done, val("verdict")].filter(Boolean).join(": ") : lines[lines.length - 1]);
   return line.length > MOST ? line.slice(0, MOST - 1) + "…" : line;

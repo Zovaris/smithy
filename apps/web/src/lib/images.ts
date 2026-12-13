@@ -10,7 +10,14 @@ const REF = /(?:^|[\s(`'"[<])((?:\/|[\w.-]+\/)[^\s()`'"<>\]]*?\.(?:png|jpe?g|gif
 export function splitAttached(text: string): { text: string; images: string[] } {
   const i = text.lastIndexOf(ATTACHED);
   if (i < 0) return { text, images: [] };
-  return { text: text.slice(0, i), images: text.slice(i + ATTACHED.length).split("\n").map((l) => l.trim()).filter(Boolean) };
+  return {
+    text: text.slice(0, i),
+    images: text
+      .slice(i + ATTACHED.length)
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean),
+  };
 }
 
 // imageRefs is every image path text names, absolute or under dir, once each.
@@ -29,7 +36,12 @@ export function imageRefs(text: string, dir = ""): string[] {
 }
 
 export function toolImages(t: Pick<Tool, "name" | "args" | "output">, dir = ""): string[] {
-  const args = t.args && typeof t.args === "object" ? Object.values(t.args as Record<string, unknown>).filter((v) => typeof v === "string").join(" ") : "";
+  const args =
+    t.args && typeof t.args === "object"
+      ? Object.values(t.args as Record<string, unknown>)
+          .filter((v) => typeof v === "string")
+          .join(" ")
+      : "";
   return imageRefs(args + " " + (t.output ?? ""), dir);
 }
 

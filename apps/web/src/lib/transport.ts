@@ -21,5 +21,4 @@ export function setTransport(t: Partial<Transport> | null): void {
   custom = t ?? {};
 }
 
-
 export const compatible = (api: number | undefined): boolean => api === API_VERSION;

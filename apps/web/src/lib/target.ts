@@ -20,7 +20,8 @@ export function checkBase(base: string, page: string, shell = false): string {
   } catch {
     return "not a URL";
   }
-  if (u.origin === "null" || base.replace(/\/$/, "") !== u.origin) return "give the server's origin only, like https://host:port";
+  if (u.origin === "null" || base.replace(/\/$/, "") !== u.origin)
+    return "give the server's origin only, like https://host:port";
   if (u.protocol === "https:" || (shell && u.protocol === "http:")) return "";
   if (u.protocol === "http:" && loopback(u.hostname) && loopback(p.hostname)) return "";
   return "the server must be https (tailscale serve or a proxy); http only between localhost pages";
@@ -35,7 +36,11 @@ export function saveTarget(store: Store, t: Target): void {
 // readTarget finds the app build's daemon: the shell's injected target, else #server= (and
 // #token=) once, kept for the next visits, else the kept one. With the shell's own transport
 // (shell) an http daemon is fine: its fetch is native, so no mixed-content rule applies.
-export function readTarget(o: { injected?: unknown; shell?: boolean; hash: string; store: Store; page: string }): { target: Target | null; hash: string; error?: string } {
+export function readTarget(o: { injected?: unknown; shell?: boolean; hash: string; store: Store; page: string }): {
+  target: Target | null;
+  hash: string;
+  error?: string;
+} {
   const parts = o.hash.replace(/^#/, "").split("&").filter(Boolean);
   const rest: string[] = [];
   let base = "";
@@ -82,7 +87,8 @@ export function shellTransport(w: { __SMITHY_TRANSPORT__?: Partial<Transport> })
 
 // shellTitlebar is the desktop shell's title bar style: "overlay" when the window draws none of
 // its own (macOS), so the page makes room for the window buttons and lets its header drag.
-export const shellTitlebar = (w: { __SMITHY_SHELL__?: { titlebar?: string } }) => (w.__SMITHY_SHELL__?.titlebar === "overlay" ? "overlay" : "");
+export const shellTitlebar = (w: { __SMITHY_SHELL__?: { titlebar?: string } }) =>
+  w.__SMITHY_SHELL__?.titlebar === "overlay" ? "overlay" : "";
 
 // winRadius is the window's corner radius in px when the shell says it (0 when it does not): the
 // sheet's corner is drawn concentric with it (titlebar.css).
@@ -101,7 +107,11 @@ export function initApp(): void {
     const r = winRadius(window as { __SMITHY_SHELL__?: { radius?: unknown } });
     if (r) document.documentElement.style.setProperty("--win-r", r + "px");
     // Full screen hides the window buttons: the window then fills the screen.
-    const fs = () => document.documentElement.toggleAttribute("data-fullscreen", window.innerHeight >= screen.height && window.innerWidth >= screen.width);
+    const fs = () =>
+      document.documentElement.toggleAttribute(
+        "data-fullscreen",
+        window.innerHeight >= screen.height && window.innerWidth >= screen.width,
+      );
     fs();
     window.addEventListener("resize", fs);
   }
@@ -109,19 +119,30 @@ export function initApp(): void {
     document.documentElement.dataset.glass = "";
     void import("./glassstart");
   }
-  const t = readTarget({ injected: (window as { __SMITHY_TARGET__?: unknown }).__SMITHY_TARGET__, shell, hash: location.hash, store: storage(() => localStorage), page: location.href });
+  const t = readTarget({
+    injected: (window as { __SMITHY_TARGET__?: unknown }).__SMITHY_TARGET__,
+    shell,
+    hash: location.hash,
+    store: storage(() => localStorage),
+    page: location.href,
+  });
   unset = t.target ? "" : (t.error ?? "no server set");
   initAuth({ target: t.target ?? { base: "", token: "" }, hash: t.hash });
 }
 
-export type AppAuth = { state: "ok" } | { state: "down"; error: string } | { state: "unset"; error: string } | { state: "skew"; target: Target };
+export type AppAuth =
+  | { state: "ok" }
+  | { state: "down"; error: string }
+  | { state: "unset"; error: string }
+  | { state: "skew"; target: Target };
 
 // appAuth is the app build's check before it talks: a server is set, takes the token and speaks
 // this build's API version (a mismatch offers the server's own UI).
 export async function appAuth(): Promise<AppAuth> {
   if (unset) return { state: "unset", error: unset };
   const r = await api("/v1/state");
-  if (r.status === 401) return { state: "unset", error: "the server refused this token; pair this device again (smithy pair)" };
+  if (r.status === 401)
+    return { state: "unset", error: "the server refused this token; pair this device again (smithy pair)" };
   if (r.status !== 200) return { state: "down", error: `HTTP ${r.status}` };
   const st = (await r.json().catch(() => ({}))) as { api?: number };
   return compatible(st.api) ? { state: "ok" } : { state: "skew", target: getTarget() };

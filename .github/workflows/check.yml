@@ -181,6 +181,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+      - name: Install tidy (the web lint and format tool, pinned to the apps/web/tidy.json schema)
+        run: |
+          curl -fsSL https://tidy.lukeed.com | TIDY_VERSION=v2.2.1 sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Web UI tests, typecheck, lint, build within budget (ADR 0010, 0011)
         working-directory: apps/web
         run: |

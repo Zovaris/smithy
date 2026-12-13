@@ -20,8 +20,26 @@ export function keyBytes(b64: string): Uint8Array {
 
 // deviceName is a short label for `smithy push list`: the browser and the OS.
 export function deviceName(ua: string): string {
-  const b = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
-  const os = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
+  const b = /Edg\//.test(ua)
+    ? "Edge"
+    : /Firefox\//.test(ua)
+      ? "Firefox"
+      : /Chrome\//.test(ua)
+        ? "Chrome"
+        : /Safari\//.test(ua)
+          ? "Safari"
+          : "Browser";
+  const os = /iPhone|iPad/.test(ua)
+    ? "iOS"
+    : /Android/.test(ua)
+      ? "Android"
+      : /Mac OS X/.test(ua)
+        ? "macOS"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "";
   return os ? `${b} on ${os}` : b;
 }
 
@@ -38,7 +56,8 @@ export async function pushState(): Promise<PushState> {
 // turnOn asks for permission (call it from a click), subscribes and registers with the daemon.
 export async function turnOn(): Promise<PushState> {
   if (!supported()) return "unsupported";
-  if ((await Notification.requestPermission()) !== "granted") return Notification.permission === "denied" ? "denied" : "off";
+  if ((await Notification.requestPermission()) !== "granted")
+    return Notification.permission === "denied" ? "denied" : "off";
   const { key } = await getJSON<{ key: string }>("/v1/push/key");
   const reg = await registration();
   let sub = await reg.pushManager.getSubscription();
@@ -46,16 +65,25 @@ export async function turnOn(): Promise<PushState> {
     await sub.unsubscribe();
     sub = null;
   }
-  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) as BufferSource });
+  sub ??= await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: keyBytes(key) as BufferSource,
+  });
   const j = sub.toJSON();
-  await send("POST", "/v1/push/subscriptions", { endpoint: j.endpoint, p256dh: j.keys?.p256dh, auth: j.keys?.auth, name: deviceName(navigator.userAgent) });
+  await send("POST", "/v1/push/subscriptions", {
+    endpoint: j.endpoint,
+    p256dh: j.keys?.p256dh,
+    auth: j.keys?.auth,
+    name: deviceName(navigator.userAgent),
+  });
   return "on";
 }
 
 function sameKey(sub: PushSubscription, key: string): boolean {
   const k = sub.options.applicationServerKey;
   if (!k) return false;
-  const a = new Uint8Array(k), b = keyBytes(key);
+  const a = new Uint8Array(k),
+    b = keyBytes(key);
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 

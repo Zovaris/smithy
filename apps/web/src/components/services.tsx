@@ -13,7 +13,16 @@ import { loadSettings, setSetting } from "../lib/actions";
 import { notify } from "../lib/notify";
 import { lazy, Suspense } from "preact/compat";
 import { I } from "./icons";
-import { OFFERED, serviceLabel, setAuto, setTend, shouldOffer, TEND_MODES, type TendMode, useServices } from "../lib/services";
+import {
+  OFFERED,
+  serviceLabel,
+  setAuto,
+  setTend,
+  shouldOffer,
+  TEND_MODES,
+  type TendMode,
+  useServices,
+} from "../lib/services";
 
 const CloseGuard = lazy(() => import("./closeguard"));
 const fail = (x: unknown) => void notify("error: " + (x instanceof Error ? x.message : String(x)));
@@ -24,29 +33,58 @@ const modes = TEND_MODES.map((m) => ({ value: m, label: m }));
 // Nothing renders when the daemon lacks them.
 export function ServiceSwitches({ wide = false }: { wide?: boolean }) {
   const s = useServices();
-  const guard = wide ? null : <Suspense fallback={null}><CloseGuard /></Suspense>;
+  const guard = wide ? null : (
+    <Suspense fallback={null}>
+      <CloseGuard />
+    </Suspense>
+  );
   if (!s) return guard;
   const auto = s.auto.enabled;
   const pair = (
     <div class={"svc" + (wide ? " wide" : " stack")} role="group" aria-label="Background services">
-      <span class="svc-chip" title={auto ? `auto on: ${s.auto.running} running, up to ${s.auto.max_per_day} a day` : "auto off: nothing starts on its own"}>
+      <span
+        class="svc-chip"
+        title={
+          auto
+            ? `auto on: ${s.auto.running} running, up to ${s.auto.max_per_day} a day`
+            : "auto off: nothing starts on its own"
+        }
+      >
         <Toggle size="sm" label="Auto" checked={auto} onCheckedChange={(on) => setAuto(on).catch(fail)} />
         <span class={auto ? "" : "t3"}>auto {auto ? (s.auto.running ? `· ${s.auto.running}` : "on") : "off"}</span>
       </span>
       <span class="svc-chip" title={`tend ${s.tend.mode}: ${s.tend.prs} PR${s.tend.prs === 1 ? "" : "s"} followed`}>
         <span class={s.tend.mode === "off" ? "t3" : ""}>tend</span>
-        <SegmentedControl ariaLabel="Tend" size="sm" value={s.tend.mode} onValueChange={(m) => setTend(m as TendMode).catch(fail)} options={modes} />
+        <SegmentedControl
+          ariaLabel="Tend"
+          size="sm"
+          value={s.tend.mode}
+          onValueChange={(m) => setTend(m as TendMode).catch(fail)}
+          options={modes}
+        />
       </span>
     </div>
   );
   if (wide) return pair;
   const on = auto || s.tend.mode !== "off";
   return (
-    <>{guard}<Popover className="svc-pop" placement="end" ariaLabel="Background services"
-      trigger={<span class={"svc-btn" + (on ? " on" : "")} title="Background services: auto and tend">
-        <I n="bolt" sm /><span class="svc-dot" aria-hidden="true" />{serviceLabel(auto, s.tend.mode as TendMode)}</span>}>
-      <ServiceMenu auto={auto} mode={s.tend.mode as TendMode} running={s.auto.running} />
-    </Popover></>
+    <>
+      {guard}
+      <Popover
+        className="svc-pop"
+        placement="end"
+        ariaLabel="Background services"
+        trigger={
+          <span class={"svc-btn" + (on ? " on" : "")} title="Background services: auto and tend">
+            <I n="bolt" sm />
+            <span class="svc-dot" aria-hidden="true" />
+            {serviceLabel(auto, s.tend.mode as TendMode)}
+          </span>
+        }
+      >
+        <ServiceMenu auto={auto} mode={s.tend.mode as TendMode} running={s.auto.running} />
+      </Popover>
+    </>
   );
 }
 
@@ -56,8 +94,19 @@ export function TendButton() {
   if (!s) return null;
   const mode = s.tend.mode as TendMode;
   return (
-    <Popover className="svc-pop" placement="end" ariaLabel="Background services"
-      trigger={<span class="svc-btn tend-btn" title="Tend: what smithy does with open PRs">{mode[0].toUpperCase() + mode.slice(1)}<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span>}>
+    <Popover
+      className="svc-pop"
+      placement="end"
+      ariaLabel="Background services"
+      trigger={
+        <span class="svc-btn tend-btn" title="Tend: what smithy does with open PRs">
+          {mode[0].toUpperCase() + mode.slice(1)}
+          <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </span>
+      }
+    >
       <ServiceMenu auto={s.auto.enabled} mode={mode} running={s.auto.running} />
     </Popover>
   );
@@ -73,13 +122,32 @@ const TEND_ROWS: { mode: TendMode; title: string; desc: string }[] = [
 // focusIn puts the keyboard on the checked tend mode (else the first row) when the menu opens: the
 // auto row is a checkbox and may be checked too, so only a radio row counts. The popover has put
 // focus on its first row by then, so this moves it on regardless.
-const focusIn = (el: HTMLElement | null) => void (el && setTimeout(() => (el.querySelector<HTMLElement>("[role=menuitemradio][aria-checked=true]") ?? el.querySelector<HTMLElement>("[role^=menuitem]"))?.focus(), 60));
+const focusIn = (el: HTMLElement | null) =>
+  void (
+    el &&
+    setTimeout(
+      () =>
+        (
+          el.querySelector<HTMLElement>("[role=menuitemradio][aria-checked=true]") ??
+          el.querySelector<HTMLElement>("[role^=menuitem]")
+        )?.focus(),
+      60,
+    )
+  );
 
 function rove(e: KeyboardEvent) {
   const rows = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role^=menuitem]")];
   const i = rows.indexOf(document.activeElement as HTMLElement);
-  const to = e.key === "ArrowDown" ? (i + 1) % rows.length : e.key === "ArrowUp" ? (i - 1 + rows.length) % rows.length
-    : e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : -1;
+  const to =
+    e.key === "ArrowDown"
+      ? (i + 1) % rows.length
+      : e.key === "ArrowUp"
+        ? (i - 1 + rows.length) % rows.length
+        : e.key === "Home"
+          ? 0
+          : e.key === "End"
+            ? rows.length - 1
+            : -1;
   if (to < 0) return;
   e.preventDefault();
   rows[to].focus();
@@ -89,19 +157,44 @@ function rove(e: KeyboardEvent) {
 function ServiceMenu({ auto, mode, running }: { auto: boolean; mode: TendMode; running: number }) {
   return (
     <div class="svc-menu" role="menu" aria-label="Background services" onKeyDown={rove} ref={focusIn}>
-      <div class="svc-h" aria-hidden="true">Auto</div>
-      <button type="button" class="svc-row" role="menuitemcheckbox" aria-checked={auto} onClick={() => setAuto(!auto).catch(fail)}>
-        <span class="svc-tx"><span>Start sessions on their own</span>
-          <span class="svc-d">{auto ? (running ? `${running} running now` : "On: picks up new work") : "Off: nothing starts unasked"}</span></span>
+      <div class="svc-h" aria-hidden="true">
+        Auto
+      </div>
+      <button
+        type="button"
+        class="svc-row"
+        role="menuitemcheckbox"
+        aria-checked={auto}
+        onClick={() => setAuto(!auto).catch(fail)}
+      >
+        <span class="svc-tx">
+          <span>Start sessions on their own</span>
+          <span class="svc-d">
+            {auto ? (running ? `${running} running now` : "On: picks up new work") : "Off: nothing starts unasked"}
+          </span>
+        </span>
         <span class={"svc-sw" + (auto ? " on" : "")} aria-hidden="true" />
       </button>
       <hr class="svc-hr" />
-      <div class="svc-h" aria-hidden="true">Tend PRs</div>
+      <div class="svc-h" aria-hidden="true">
+        Tend PRs
+      </div>
       {TEND_ROWS.map((r) => (
-        <button type="button" key={r.mode} class="svc-row" role="menuitemradio" aria-checked={mode === r.mode}
-          onClick={() => mode !== r.mode && setTend(r.mode).catch(fail)}>
-          <span class="svc-tx"><span>{r.title}</span><span class="svc-d">{r.desc}</span></span>
-          <svg class="svc-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        <button
+          type="button"
+          key={r.mode}
+          class="svc-row"
+          role="menuitemradio"
+          aria-checked={mode === r.mode}
+          onClick={() => mode !== r.mode && setTend(r.mode).catch(fail)}
+        >
+          <span class="svc-tx">
+            <span>{r.title}</span>
+            <span class="svc-d">{r.desc}</span>
+          </span>
+          <svg class="svc-ck" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
         </button>
       ))}
     </div>
@@ -115,7 +208,11 @@ export function TendOffer({ pr }: { pr?: number }) {
   const s = useServices();
   const [offered, setOffered] = useState<string | undefined>("true");
   useEffect(() => {
-    if (hasPR) loadSettings().then((st) => setOffered(st.settings.find((r) => r.key === OFFERED)?.value ?? ""), () => {});
+    if (hasPR)
+      loadSettings().then(
+        (st) => setOffered(st.settings.find((r) => r.key === OFFERED)?.value ?? ""),
+        () => {},
+      );
   }, [hasPR]);
   if (!shouldOffer(s, hasPR, offered)) return null;
   const answer = async (yes: boolean) => {
@@ -130,9 +227,12 @@ export function TendOffer({ pr }: { pr?: number }) {
   return (
     <div class="note" role="status">
       <span class="t">This session opened PR #{pr}. Let tend fix red CI, conflicts and review comments?</span>
-      <Button variant="secondary" size="sm" onClick={() => answer(true)}>Let tend fix it</Button>
-      <Button size="sm" variant="quiet" onClick={() => answer(false)}>Dismiss</Button>
+      <Button variant="secondary" size="sm" onClick={() => answer(true)}>
+        Let tend fix it
+      </Button>
+      <Button size="sm" variant="quiet" onClick={() => answer(false)}>
+        Dismiss
+      </Button>
     </div>
   );
 }
-

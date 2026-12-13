@@ -13,10 +13,28 @@ import "@zovaris/sephiro/css/textarea.css";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { ProjectList } from "../lib/projects";
-import { draftOf, runNow, saveTask, whenOf, type Draft, type Task, type TaskInfo, type Template, type When } from "../lib/workflows";
+import {
+  draftOf,
+  runNow,
+  saveTask,
+  whenOf,
+  type Draft,
+  type Task,
+  type TaskInfo,
+  type Template,
+  type When,
+} from "../lib/workflows";
 import "./cron.css";
 
-export const DAY: Record<string, string> = { sun: "Sundays", mon: "Mondays", tue: "Tuesdays", wed: "Wednesdays", thu: "Thursdays", fri: "Fridays", sat: "Saturdays" };
+export const DAY: Record<string, string> = {
+  sun: "Sundays",
+  mon: "Mondays",
+  tue: "Tuesdays",
+  wed: "Wednesdays",
+  thu: "Thursdays",
+  fri: "Fridays",
+  sat: "Saturdays",
+};
 
 // words says a plain schedule the way the daemon's task list does.
 export function words(w: When, event?: string): string {
@@ -28,23 +46,69 @@ export function words(w: When, event?: string): string {
   return "cron " + (w.cron ?? "");
 }
 
-const KINDS = [["now", "Now, once"], ["daily", "Daily at"], ["weekdays", "Weekdays at"], ["weekly", "Weekly on"], ["hours", "Every N hours"], ["minutes", "Every N minutes"], ["cron", "Cron line"], ["pr", "When a PR merges"]];
-
+const KINDS = [
+  ["now", "Now, once"],
+  ["daily", "Daily at"],
+  ["weekdays", "Weekdays at"],
+  ["weekly", "Weekly on"],
+  ["hours", "Every N hours"],
+  ["minutes", "Every N minutes"],
+  ["cron", "Cron line"],
+  ["pr", "When a PR merges"],
+];
 
 export function fromTemplate(t: Template, dir: string): Draft {
-  return { edit: false, agent: "", model: "", effort: "", dir, repo: "", name: t.id, prompt: t.prompt, kind: t.event ? "pr" : t.when.kind, when: t.when, template: t.id };
+  return {
+    edit: false,
+    agent: "",
+    model: "",
+    effort: "",
+    dir,
+    repo: "",
+    name: t.id,
+    prompt: t.prompt,
+    kind: t.event ? "pr" : t.when.kind,
+    when: t.when,
+    template: t.id,
+  };
 }
 
 export function fromTask(t: TaskInfo & { task: Task }): Draft {
   const w = whenOf(t.cron);
   const pr = t.github?.event === "pr_merged";
-  return { edit: true, name: t.name, prompt: t.task.prompt, agent: t.task.agent ?? "", model: t.task.model ?? "", effort: t.task.effort ?? "", dir: t.dir ?? "", kind: pr ? "pr" : w.kind, when: w, repo: t.github?.repo ?? "", template: t.task.template };
+  return {
+    edit: true,
+    name: t.name,
+    prompt: t.task.prompt,
+    agent: t.task.agent ?? "",
+    model: t.task.model ?? "",
+    effort: t.task.effort ?? "",
+    dir: t.dir ?? "",
+    kind: pr ? "pr" : w.kind,
+    when: w,
+    repo: t.github?.repo ?? "",
+    template: t.task.template,
+  };
 }
 
 // NewAutomation is the one way to make an automation: a prompt that runs now (kept as a workflow
 // when named) or on a schedule. aside is shown under the prompt (today's spend and cap).
-export function NewAutomation({ open = true, draft, projects, aside, onClose, onRan, onSaved }: {
-  open?: boolean; draft: Draft; projects: ProjectList | null; aside?: ComponentChildren; onClose: () => void; onRan: (session?: string) => void; onSaved: (name: string) => void;
+export function NewAutomation({
+  open = true,
+  draft,
+  projects,
+  aside,
+  onClose,
+  onRan,
+  onSaved,
+}: {
+  open?: boolean;
+  draft: Draft;
+  projects: ProjectList | null;
+  aside?: ComponentChildren;
+  onClose: () => void;
+  onRan: (session?: string) => void;
+  onSaved: (name: string) => void;
 }) {
   const [f, setF] = useState(draft);
   const [err, setErr] = useState("");
@@ -74,47 +138,166 @@ export function NewAutomation({ open = true, draft, projects, aside, onClose, on
   const n = f.kind === "hours" ? f.when.hours : f.when.minutes;
   const label = f.edit ? "Save" : now ? (f.name ? "Save and run" : "Run now") : "Put on cron";
   return (
-    <Drawer open={open} onClose={onClose} side="right" size="md" title={f.edit ? "Edit " + f.name : "New automation"}
+    <Drawer
+      open={open}
+      onClose={onClose}
+      side="right"
+      size="md"
+      title={f.edit ? "Edit " + f.name : "New automation"}
       description="A prompt that opens a session now, or on its schedule; you get a notification and the run lands in its history."
-      footer={<div class="auto-foot">
-        <span class="btns">
-          <Button variant="primary" disabled={busy || !!why} aria-describedby={why ? "auto-why" : undefined} onClick={go}>{label}</Button>
-          <Button variant="quiet" onClick={onClose}>Cancel</Button>
-        </span>
-        {why && <p class="hint" id="auto-why">{why}</p>}
-      </div>}>
+      footer={
+        <div class="auto-foot">
+          <span class="btns">
+            <Button
+              variant="primary"
+              disabled={busy || !!why}
+              aria-describedby={why ? "auto-why" : undefined}
+              onClick={go}
+            >
+              {label}
+            </Button>
+            <Button variant="quiet" onClick={onClose}>
+              Cancel
+            </Button>
+          </span>
+          {why && (
+            <p class="hint" id="auto-why">
+              {why}
+            </p>
+          )}
+        </div>
+      }
+    >
       <div class="sched-form">
-        <label class="sched-label">Prompt
-          <Textarea rows={8} value={f.prompt} onInput={(e) => set({ prompt: (e.target as HTMLTextAreaElement).value })} />
+        <label class="sched-label">
+          Prompt
+          <Textarea
+            rows={8}
+            value={f.prompt}
+            onInput={(e) => set({ prompt: (e.target as HTMLTextAreaElement).value })}
+          />
         </label>
         {aside}
-        <label class="sched-label">When
-          <Select value={f.kind} ariaLabel="When" onValueChange={(v) => set({ kind: v })} options={KINDS.filter(([k]) => !f.edit || k !== "now").map(([value, label]) => ({ value, label }))} />
+        <label class="sched-label">
+          When
+          <Select
+            value={f.kind}
+            ariaLabel="When"
+            onValueChange={(v) => set({ kind: v })}
+            options={KINDS.filter(([k]) => !f.edit || k !== "now").map(([value, label]) => ({ value, label }))}
+          />
         </label>
         <div class="sched-row">
-          {(f.kind === "daily" || f.kind === "weekdays" || f.kind === "weekly") && <TextField label="At" type="time" value={f.when.at ?? ""} onInput={(e) => setW({ at: (e.target as HTMLInputElement).value })} />}
-          {f.kind === "weekly" && <label class="sched-label">On
-            <Select value={f.when.day ?? "mon"} ariaLabel="Day" onValueChange={(v) => setW({ day: v })} options={Object.entries(DAY).map(([value, label]) => ({ value, label }))} />
-          </label>}
-          {(f.kind === "hours" || f.kind === "minutes") && <TextField label={f.kind === "hours" ? "Hours" : "Minutes"} type="number" min={1} max={f.kind === "hours" ? 23 : 59} value={String(n ?? "")}
-            onInput={(e) => setW(f.kind === "hours" ? { hours: +(e.target as HTMLInputElement).value } : { minutes: +(e.target as HTMLInputElement).value })} />}
-          {f.kind === "cron" && <TextField label="Cron" value={f.when.cron ?? ""} placeholder="0 9 * * 1-5" onInput={(e) => setW({ cron: (e.target as HTMLInputElement).value })} hint="minute hour day month weekday, local time" />}
-          {f.kind === "pr" && <TextField label="Repo" value={f.repo} placeholder="owner/name" onInput={(e) => set({ repo: (e.target as HTMLInputElement).value })} hint="Needs GitHub webhooks (webhooks.github_forward); the session gets the PR's URL." />}
+          {(f.kind === "daily" || f.kind === "weekdays" || f.kind === "weekly") && (
+            <TextField
+              label="At"
+              type="time"
+              value={f.when.at ?? ""}
+              onInput={(e) => setW({ at: (e.target as HTMLInputElement).value })}
+            />
+          )}
+          {f.kind === "weekly" && (
+            <label class="sched-label">
+              On
+              <Select
+                value={f.when.day ?? "mon"}
+                ariaLabel="Day"
+                onValueChange={(v) => setW({ day: v })}
+                options={Object.entries(DAY).map(([value, label]) => ({ value, label }))}
+              />
+            </label>
+          )}
+          {(f.kind === "hours" || f.kind === "minutes") && (
+            <TextField
+              label={f.kind === "hours" ? "Hours" : "Minutes"}
+              type="number"
+              min={1}
+              max={f.kind === "hours" ? 23 : 59}
+              value={String(n ?? "")}
+              onInput={(e) =>
+                setW(
+                  f.kind === "hours"
+                    ? { hours: +(e.target as HTMLInputElement).value }
+                    : { minutes: +(e.target as HTMLInputElement).value },
+                )
+              }
+            />
+          )}
+          {f.kind === "cron" && (
+            <TextField
+              label="Cron"
+              value={f.when.cron ?? ""}
+              placeholder="0 9 * * 1-5"
+              onInput={(e) => setW({ cron: (e.target as HTMLInputElement).value })}
+              hint="minute hour day month weekday, local time"
+            />
+          )}
+          {f.kind === "pr" && (
+            <TextField
+              label="Repo"
+              value={f.repo}
+              placeholder="owner/name"
+              onInput={(e) => set({ repo: (e.target as HTMLInputElement).value })}
+              hint="Needs GitHub webhooks (webhooks.github_forward); the session gets the PR's URL."
+            />
+          )}
         </div>
-        <TextField label="Name" value={f.name} disabled={f.edit} onInput={(e) => set({ name: (e.target as HTMLInputElement).value })}
-          hint={now ? "optional: a name keeps it as a workflow" : "a-z, 0-9 and -"} />
-        <label class="sched-label">Project
-          <Select value={f.dir} ariaLabel="Project" placeholder="the default project" onValueChange={(v) => set({ dir: v })} options={[{ value: "", label: "the default project" }, ...dirs]} />
+        <TextField
+          label="Name"
+          value={f.name}
+          disabled={f.edit}
+          onInput={(e) => set({ name: (e.target as HTMLInputElement).value })}
+          hint={now ? "optional: a name keeps it as a workflow" : "a-z, 0-9 and -"}
+        />
+        <label class="sched-label">
+          Project
+          <Select
+            value={f.dir}
+            ariaLabel="Project"
+            placeholder="the default project"
+            onValueChange={(v) => set({ dir: v })}
+            options={[{ value: "", label: "the default project" }, ...dirs]}
+          />
         </label>
-        {!now && <div class="sched-row">
-          <TextField label="Agent" value={f.agent} placeholder="default" onInput={(e) => set({ agent: (e.target as HTMLInputElement).value })} />
-          <TextField label="Model" value={f.model} placeholder="default" onInput={(e) => set({ model: (e.target as HTMLInputElement).value })} />
-          <label class="sched-label">Effort
-            <Select value={f.effort} ariaLabel="Effort" placeholder="default" onValueChange={(v) => set({ effort: v })}
-              options={[{ value: "", label: "default" }, { value: "low", label: "low" }, { value: "medium", label: "medium" }, { value: "high", label: "high" }]} />
-          </label>
-        </div>}
-        {typeof d !== "string" && <p class="hint">{"run" in d ? "Runs once now" + (d.run.save ? ", kept as workflow " + d.run.save : "") : "Runs " + (d.task.github ? "when a PR merges in " + d.task.github.repo : words(whenOf(d.task.cron)))}.</p>}
+        {!now && (
+          <div class="sched-row">
+            <TextField
+              label="Agent"
+              value={f.agent}
+              placeholder="default"
+              onInput={(e) => set({ agent: (e.target as HTMLInputElement).value })}
+            />
+            <TextField
+              label="Model"
+              value={f.model}
+              placeholder="default"
+              onInput={(e) => set({ model: (e.target as HTMLInputElement).value })}
+            />
+            <label class="sched-label">
+              Effort
+              <Select
+                value={f.effort}
+                ariaLabel="Effort"
+                placeholder="default"
+                onValueChange={(v) => set({ effort: v })}
+                options={[
+                  { value: "", label: "default" },
+                  { value: "low", label: "low" },
+                  { value: "medium", label: "medium" },
+                  { value: "high", label: "high" },
+                ]}
+              />
+            </label>
+          </div>
+        )}
+        {typeof d !== "string" && (
+          <p class="hint">
+            {"run" in d
+              ? "Runs once now" + (d.run.save ? ", kept as workflow " + d.run.save : "")
+              : "Runs " + (d.task.github ? "when a PR merges in " + d.task.github.repo : words(whenOf(d.task.cron)))}
+            .
+          </p>
+        )}
         {err && <Notice variant="danger">{err}</Notice>}
       </div>
     </Drawer>

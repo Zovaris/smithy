@@ -3,6 +3,10 @@
 import { api } from "./auth";
 
 export async function runSuggestion(sid: string, command: string): Promise<void> {
-  const r = await api("/v1/sessions/" + encodeURIComponent(sid) + "/suggestion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ command }) });
+  const r = await api("/v1/sessions/" + encodeURIComponent(sid) + "/suggestion", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ command }),
+  });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "HTTP " + r.status);
 }

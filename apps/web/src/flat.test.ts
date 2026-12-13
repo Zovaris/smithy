@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-// Read as text: Vitest blanks CSS imports, and the web has no Node types.
+// Read as text: Vitest blanks CSS imports, and the web has no Node types. Whitespace runs are
+// collapsed, so a rule matches the same whether tidy wrote it on one line or several.
 const fs = "node:fs";
-const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
+const { readFileSync: readRaw } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
+const readFileSync = (u: URL, e: "utf8") => readRaw(u, e).replace(/\s+/g, " ");
 const app = readFileSync(new URL("./app.css", import.meta.url), "utf8");
 const temper = readFileSync(new URL("./theme/temper.css", import.meta.url), "utf8");
-const rule = (sel: string) => app.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
+const rule = (sel: string) =>
+  app.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
 const px = (block: string, prop: string) => Number(block.match(new RegExp(`(?:^|[;\\s])${prop}:\\s*(\\d+)px`))?.[1]);
 
 describe("flat design", () => {
@@ -15,8 +18,12 @@ describe("flat design", () => {
     expect(tokens.every((v) => /^var\(--radius(-sm|-lg)?\)$/.test(v))).toBe(true);
   });
   it("keeps hairline rows square, so a divider never curves at its ends", () => {
-    const css = ["./screens/projects.css", "./components/sessionside.css", "./app.css"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
-    const bad = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /border-(top|bottom):\s*1px/.test(m[2]) && /border-radius:\s*var/.test(m[2])).map((m) => m[1].trim());
+    const css = ["./screens/projects.css", "./components/sessionside.css", "./app.css"]
+      .map((f) => readFileSync(new URL(f, import.meta.url), "utf8"))
+      .join("\n");
+    const bad = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+      .filter((m) => /border-(top|bottom):\s*1px/.test(m[2]) && /border-radius:\s*var/.test(m[2]))
+      .map((m) => m[1].trim());
     expect(bad).toEqual([]);
     expect(css).not.toMatch(/\.row2[^{]*\{[^}]*border-radius:\s*var/);
     expect(css).toMatch(/\.pj-row \+ \.pj-row::before \{[^}]*left: 8px; right: 8px;[^}]*border-top: 1px solid/);
@@ -32,13 +39,16 @@ describe("flat design", () => {
   it("defines one control height through Sephiro's tokens and pins only the controls that ignore them", () => {
     expect(px(rule(":root"), "--control-h")).toBe(32);
     for (const v of ["sm", "md", "lg"]) expect(rule(":root")).toContain(`--sph-control-height-${v}: var(--control-h)`);
-    const pinned = /:root:root :is\(([^)]*)\) \{\s*--sph-control-density: 1; height: var\(--control-h\)/.exec(app)?.[1] ?? "";
-    for (const c of [".sph-palette__input", "button.sph-kbd", ".sph-drawer__close", ".sph-password-field__toggle"]) expect(pinned).toContain(c);
+    const pinned =
+      /:root:root :is\(([^)]*)\) \{\s*--sph-control-density: 1; height: var\(--control-h\)/.exec(app)?.[1] ?? "";
+    for (const c of [".sph-palette__input", "button.sph-kbd", ".sph-drawer__close", ".sph-password-field__toggle"])
+      expect(pinned).toContain(c);
     expect(pinned).not.toContain(".sph-button,");
     expect(app).toMatch(/:root:root :is\(\.sph-icon-button[^)]*\) \{ width: var\(--control-h\)/);
   });
   it("sizes the shell's own controls with the token, never a second height", () => {
-    for (const sel of [".pill", ".newbtn"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("height: var(--control-h)")]);
+    for (const sel of [".pill", ".newbtn"])
+      expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("height: var(--control-h)")]);
     expect(app).not.toMatch(/--sph-control-density: \.[0-9]/);
     expect(px(rule(".msel input"), "height")).toBe(32);
   });
@@ -50,7 +60,8 @@ describe("flat design", () => {
   it("gives the chat one content width and the pages a wider one past 720px", () => {
     expect(px(rule(":root"), "--w-content")).toBe(1280);
     expect(px(rule(":root"), "--page-max")).toBe(1200);
-    for (const sel of [".conv", ".composer", ".hello", ".empty"]) expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("max-width: var(--w-content)")]);
+    for (const sel of [".conv", ".composer", ".hello", ".empty"])
+      expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("max-width: var(--w-content)")]);
     expect(rule(".page")).toContain("max-width: calc(var(--page-max) + 48px)");
   });
   it("gives every page one head: an 18px title, no hairline, its tabs in the page under it", () => {
@@ -77,7 +88,10 @@ describe("flat design", () => {
     expect(css).toMatch(/\.bd-lanes \{[^}]*overflow-x: auto/);
   });
   it("leaves the empty palette's highlight to Sephiro (Zovaris/Sephiro#37)", () => {
-    const pal = readFileSync(new URL("../node_modules/@zovaris/sephiro/dist/css/command-palette.css", import.meta.url), "utf8");
+    const pal = readFileSync(
+      new URL("../node_modules/@zovaris/sephiro/dist/css/command-palette.css", import.meta.url),
+      "utf8",
+    );
     expect(pal).toMatch(/\.sph-palette__indicator\{[^}]*opacity:0/);
     expect(app).not.toMatch(/sph-palette__indicator/);
   });

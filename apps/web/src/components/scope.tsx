@@ -12,8 +12,24 @@ export function useScope(): [boolean, (all: boolean) => void] {
 
 // Scope is a project view's quiet header select: this project (named) or every project. With no
 // current project there is nothing to narrow to, so it shows All projects, disabled.
-export function Scope({ all, onChange, label = "Scope" }: { all: boolean; onChange: (all: boolean) => void; label?: string }) {
+export function Scope({
+  all,
+  onChange,
+  label = "Scope",
+}: {
+  all: boolean;
+  onChange: (all: boolean) => void;
+  label?: string;
+}) {
   const d = current();
-  return <Select className="quiet scope" ariaLabel={label} disabled={!d} value={!d || all ? "all" : "here"} onValueChange={(v) => onChange(v === "all")}
-    options={[...(d ? [{ value: "here", label: projectName(d) }] : []), { value: "all", label: "All projects" }]} />;
+  return (
+    <Select
+      className="quiet scope"
+      ariaLabel={label}
+      disabled={!d}
+      value={!d || all ? "all" : "here"}
+      onValueChange={(v) => onChange(v === "all")}
+      options={[...(d ? [{ value: "here", label: projectName(d) }] : []), { value: "all", label: "All projects" }]}
+    />
+  );
 }

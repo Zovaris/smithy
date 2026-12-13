@@ -30,10 +30,12 @@ export function scoped(path: string, all = scopeAll()): string {
   return all || !d ? path : path + (path.includes("?") ? "&" : "?") + "dir=" + encodeURIComponent(d);
 }
 
-export const inside = (dir: string, root: string) => !!dir && !!root && (dir === root || dir.startsWith(root.replace(/\/$/, "") + "/"));
+export const inside = (dir: string, root: string) =>
+  !!dir && !!root && (dir === root || dir.startsWith(root.replace(/\/$/, "") + "/"));
 
 // decisionHere reports a decision of this project: its session works inside it, or it has no
 // session (a warden or workflow question belongs everywhere).
-export const decisionHere = (root: string, sessions: Record<string, { dir: string }>, session: string) => !session || inside(sessions[session]?.dir ?? "", root);
+export const decisionHere = (root: string, sessions: Record<string, { dir: string }>, session: string) =>
+  !session || inside(sessions[session]?.dir ?? "", root);
 
 export const projectName = (dir: string) => dir.split(/[\\/]/).filter(Boolean).pop() ?? dir;

@@ -2,8 +2,28 @@
 // it live): its PRs and its Linear and GitHub issues, in the same words as the TUI's /links.
 import { api } from "./auth";
 
-export type LinkPR = { url: string; number: number; title: string; state: string; draft?: boolean; mergeable?: string; review?: string; checks?: string; additions: number; deletions: number; head?: string };
-export type LinkIssue = { kind: "linear" | "github"; id: string; title: string; url: string; status: string; assignee?: string; milestone?: string };
+export type LinkPR = {
+  url: string;
+  number: number;
+  title: string;
+  state: string;
+  draft?: boolean;
+  mergeable?: string;
+  review?: string;
+  checks?: string;
+  additions: number;
+  deletions: number;
+  head?: string;
+};
+export type LinkIssue = {
+  kind: "linear" | "github";
+  id: string;
+  title: string;
+  url: string;
+  status: string;
+  assignee?: string;
+  milestone?: string;
+};
 export type Links = { session: string; prs: LinkPR[]; issues: LinkIssue[]; error?: string; checked: string };
 export type Work = { prs: (LinkPR & { sessions: string[] })[]; issues: (LinkIssue & { sessions: string[] })[] };
 
@@ -29,11 +49,14 @@ export function prHint(p: LinkPR): string {
 
 export const issueHint = (i: LinkIssue) => [i.status, i.assignee, i.milestone].filter(Boolean).join(" · ");
 
-export const prTone = (p: LinkPR) => (p.state === "MERGED" || p.checks === "green" ? "done" : p.checks === "red" || p.state === "CLOSED" ? "fail" : "run");
+export const prTone = (p: LinkPR) =>
+  p.state === "MERGED" || p.checks === "green" ? "done" : p.checks === "red" || p.state === "CLOSED" ? "fail" : "run";
 
 export function linkSummary(l: Links | undefined): string {
   if (!l) return "";
-  const prs = (l.prs ?? []).map((p) => `PR #${p.number} ${p.checks || (p.state !== "OPEN" ? p.state.toLowerCase() : "")} ${lines(p)}`.replace(/  +/g, " "));
+  const prs = (l.prs ?? []).map((p) =>
+    `PR #${p.number} ${p.checks || (p.state !== "OPEN" ? p.state.toLowerCase() : "")} ${lines(p)}`.replace(/  +/g, " "),
+  );
   const issues = (l.issues ?? []).map((i) => `${i.id} ${i.status}`);
   return [...prs, ...issues].join(" · ");
 }

@@ -13,13 +13,19 @@ export const COLUMNS = [
 ];
 
 export async function loadTasks(project = ""): Promise<TaskBoard> {
-  const r = await api("/v1/tasks" + (project === "*" ? "?all=1" : project ? "?project=" + encodeURIComponent(project) : ""));
+  const r = await api(
+    "/v1/tasks" + (project === "*" ? "?all=1" : project ? "?project=" + encodeURIComponent(project) : ""),
+  );
   if (!r.ok) throw new Error(`tasks: HTTP ${r.status}`);
   return r.json();
 }
 
 export async function moveTask(file: string, status: string): Promise<TaskCard> {
-  const r = await api("/v1/tasks/status", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ file, status }) });
+  const r = await api("/v1/tasks/status", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ file, status }),
+  });
   const b = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(b.error || `HTTP ${r.status}`);
   return b;
@@ -27,7 +33,10 @@ export async function moveTask(file: string, status: string): Promise<TaskCard> 
 
 // moved is the board with one card in a new column, shown at once while the daemon writes the file.
 export function moved(b: TaskBoard, file: string, status: string): TaskBoard {
-  return { ...b, lists: b.lists.map((l) => ({ ...l, tasks: l.tasks.map((t) => (t.file === file ? { ...t, status } : t)) })) };
+  return {
+    ...b,
+    lists: b.lists.map((l) => ({ ...l, tasks: l.tasks.map((t) => (t.file === file ? { ...t, status } : t)) })),
+  };
 }
 
 // blocked reports whether a todo task still waits on a blocker that is not done or dropped.
@@ -38,7 +47,8 @@ export function blocked(l: TaskList, t: TaskCard): boolean {
 }
 
 // rel is a task file's path from its project folder, how the card names its file.
-export const rel = (file: string, project: string) => (project && file.startsWith(project + "/") ? file.slice(project.length + 1) : file);
+export const rel = (file: string, project: string) =>
+  project && file.startsWith(project + "/") ? file.slice(project.length + 1) : file;
 
 // next is the column one step left (-1) or right (+1) of status, or "" past the edge.
 export function next(status: string, step: number): string {

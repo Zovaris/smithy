@@ -6,8 +6,16 @@ import { describe, expect, it } from "vitest";
 // scoped to :root and the portaled content inherits the root's resolved palette. Read as text: Vitest
 // blanks CSS imports.
 const fs = "node:fs";
-const { readFileSync, readdirSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string; readdirSync: (u: URL) => string[] };
-const sheets = ["./theme/temper.css", ...readdirSync(new URL("./theme/accents/", import.meta.url)).sort().map((f) => "./theme/accents/" + f)];
+const { readFileSync, readdirSync } = (await import(fs)) as {
+  readFileSync: (u: URL, e: "utf8") => string;
+  readdirSync: (u: URL) => string[];
+};
+const sheets = [
+  "./theme/temper.css",
+  ...readdirSync(new URL("./theme/accents/", import.meta.url))
+    .sort()
+    .map((f) => "./theme/accents/" + f),
+];
 
 describe("theme rules and portaled content", () => {
   for (const f of sheets) {

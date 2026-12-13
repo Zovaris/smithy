@@ -2,11 +2,23 @@ import { describe, expect, it } from "vitest";
 import type { Job } from "../../lib/api.gen";
 import { ended, foldJobs, foldOutput, status } from "./jobs";
 
-const job = (id: string, state: string, started: number, x: Partial<Job> = {}): Job => ({ id, cmd: "make " + id, state, code: 0, started, took_ms: 0, ...x });
+const job = (id: string, state: string, started: number, x: Partial<Job> = {}): Job => ({
+  id,
+  cmd: "make " + id,
+  state,
+  code: 0,
+  started,
+  took_ms: 0,
+  ...x,
+});
 
 describe("background tasks", () => {
   it("takes the snapshot as the list, newest first", () => {
-    const r = foldJobs([job("j9", "done", 9)], { topic: "jobs", method: "snapshot", data: [job("j1", "done", 1), job("j2", "running", 2)] });
+    const r = foldJobs([job("j9", "done", 9)], {
+      topic: "jobs",
+      method: "snapshot",
+      data: [job("j1", "done", 1), job("j2", "running", 2)],
+    });
     expect(r.list.map((j) => j.id)).toEqual(["j2", "j1"]);
     expect(r.ended).toBeUndefined();
   });
@@ -21,7 +33,9 @@ describe("background tasks", () => {
   it("appends output lines, a snapshot replaces them", () => {
     const l = foldOutput([{ text: "a" }], { topic: "job/j1", data: { lines: [{ text: "b", err: true }] } });
     expect(l).toEqual([{ text: "a" }, { text: "b", err: true }]);
-    expect(foldOutput(l, { topic: "job/j1", method: "snapshot", data: { lines: [{ text: "z" }] } })).toEqual([{ text: "z" }]);
+    expect(foldOutput(l, { topic: "job/j1", method: "snapshot", data: { lines: [{ text: "z" }] } })).toEqual([
+      { text: "z" },
+    ]);
   });
   it("words a job's state", () => {
     expect(status(job("j1", "running", 1))).toBe("running");

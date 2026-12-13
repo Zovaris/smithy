@@ -12,30 +12,124 @@ import { current, focus, other, show, WIDE, without } from "../lib/split";
 type Item = CommandItem & { run: () => void };
 
 // decisionHint names the session first, so two equal questions can be told apart.
-export const decisionHint = (d: Dec, ss: Sess[]) => [ss.find((s) => s.id === d.session)?.title, ...d.options].filter(Boolean).join(" · ");
+export const decisionHint = (d: Dec, ss: Sess[]) =>
+  [ss.find((s) => s.id === d.session)?.title, ...d.options].filter(Boolean).join(" · ");
 
 // items mirrors the TUI palette: what waits on you, actions, pages, sessions.
-export function items(onAction: (a: string) => void, theme = "steel", hash = location.hash, wide = matchMedia(WIDE).matches): Item[] {
+export function items(
+  onAction: (a: string) => void,
+  theme = "steel",
+  hash = location.hash,
+  wide = matchMedia(WIDE).matches,
+): Item[] {
   const l = live();
   const ids = wide ? current(hash) : [];
   return [
     ...open(l.store).map((d) => ({
-      id: "d:" + d.id, group: "Waiting on you", icon: "?", label: split(d.question).code || d.question, hint: decisionHint(d, sessions(l.store)),
+      id: "d:" + d.id,
+      group: "Waiting on you",
+      icon: "?",
+      label: split(d.question).code || d.question,
+      hint: decisionHint(d, sessions(l.store)),
       run: () => (d.session ? go({ name: "session", id: d.session }) : go({ name: "decisions" })),
     })),
-    ...ACTIONS.filter((a) => !PAGES.some((p) => p.id === a.name) && !["agents", "automations", "sessions", "settings", "set", "unset", "answer"].includes(a.name)).map((a) => ({ id: "a:" + a.name, group: "Actions", icon: "/", label: a.hint.replace(/^\w/, (c) => c.toUpperCase()), hint: "/" + a.name, run: () => onAction(a.name) })),
-    { id: "t:toggle", group: "Theme", icon: "◐", label: "Theme: light or dark", hint: "/theme light|dark", run: () => onAction("theme:toggle") },
-    ...THEMES.map((t) => ({ id: "t:" + t.name, group: "Theme", icon: t.name === theme ? "●" : "○", label: "Theme: " + t.name, hint: t.hint, run: () => onAction("theme:" + t.name) })),
-    { id: "l:left", group: "Layout", icon: "▏", label: "Show or hide the sidebar", shortcut: ["alt", "["], run: () => onAction("panel:left") },
-    { id: "l:right", group: "Layout", icon: "▕", label: "Show or hide the side panel", shortcut: ["alt", "]"], run: () => onAction("panel:right") },
-    ...NAV.map((p) => ({ id: "p:" + p.id, group: "Go to", icon: "→", label: p.label, shortcut: ["alt", "shift", p.key], run: () => go(p.view) })),
-    ...sessions(l.store).map((s) => ({ id: "s:" + s.id, group: "Sessions", icon: "·", label: s.title, hint: STATUS_WORD[s.status], run: () => go({ name: "session", id: s.id }) })),
-    ...(ids.length > 1 ? [{ id: "x:split", group: "Split", icon: "×", label: "Close the focused pane", run: () => show(without(ids, focus.i)) }] : []),
-    ...(ids.length ? sessions(l.store).filter((s) => !ids.includes(s.id)).map((s) => ({ id: "o:" + s.id, group: "Split", icon: "◫", label: "Open in split: " + s.title, hint: STATUS_WORD[s.status], run: () => show(other(ids, focus.i, s.id)) })) : []),
+    ...ACTIONS.filter(
+      (a) =>
+        !PAGES.some((p) => p.id === a.name) &&
+        !["agents", "automations", "sessions", "settings", "set", "unset", "answer"].includes(a.name),
+    ).map((a) => ({
+      id: "a:" + a.name,
+      group: "Actions",
+      icon: "/",
+      label: a.hint.replace(/^\w/, (c) => c.toUpperCase()),
+      hint: "/" + a.name,
+      run: () => onAction(a.name),
+    })),
+    {
+      id: "t:toggle",
+      group: "Theme",
+      icon: "◐",
+      label: "Theme: light or dark",
+      hint: "/theme light|dark",
+      run: () => onAction("theme:toggle"),
+    },
+    ...THEMES.map((t) => ({
+      id: "t:" + t.name,
+      group: "Theme",
+      icon: t.name === theme ? "●" : "○",
+      label: "Theme: " + t.name,
+      hint: t.hint,
+      run: () => onAction("theme:" + t.name),
+    })),
+    {
+      id: "l:left",
+      group: "Layout",
+      icon: "▏",
+      label: "Show or hide the sidebar",
+      shortcut: ["alt", "["],
+      run: () => onAction("panel:left"),
+    },
+    {
+      id: "l:right",
+      group: "Layout",
+      icon: "▕",
+      label: "Show or hide the side panel",
+      shortcut: ["alt", "]"],
+      run: () => onAction("panel:right"),
+    },
+    ...NAV.map((p) => ({
+      id: "p:" + p.id,
+      group: "Go to",
+      icon: "→",
+      label: p.label,
+      shortcut: ["alt", "shift", p.key],
+      run: () => go(p.view),
+    })),
+    ...sessions(l.store).map((s) => ({
+      id: "s:" + s.id,
+      group: "Sessions",
+      icon: "·",
+      label: s.title,
+      hint: STATUS_WORD[s.status],
+      run: () => go({ name: "session", id: s.id }),
+    })),
+    ...(ids.length > 1
+      ? [
+          {
+            id: "x:split",
+            group: "Split",
+            icon: "×",
+            label: "Close the focused pane",
+            run: () => show(without(ids, focus.i)),
+          },
+        ]
+      : []),
+    ...(ids.length
+      ? sessions(l.store)
+          .filter((s) => !ids.includes(s.id))
+          .map((s) => ({
+            id: "o:" + s.id,
+            group: "Split",
+            icon: "◫",
+            label: "Open in split: " + s.title,
+            hint: STATUS_WORD[s.status],
+            run: () => show(other(ids, focus.i, s.id)),
+          }))
+      : []),
   ];
 }
 
-export default function Palette({ open: isOpen, onOpenChange, onAction, theme }: { open: boolean; onOpenChange: (o: boolean) => void; onAction: (a: string) => void; theme?: string }) {
+export default function Palette({
+  open: isOpen,
+  onOpenChange,
+  onAction,
+  theme,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onAction: (a: string) => void;
+  theme?: string;
+}) {
   const all = items(onAction, theme);
   return (
     <CommandPalette

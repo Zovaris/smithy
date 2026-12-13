@@ -28,7 +28,10 @@ export function addModel(r: Roster, id: string, tier: Tier): Roster {
   return { ...r, models: [...r.models, { id, tier, roles: [], fallback: [] }] };
 }
 
-export const setModel = (r: Roster, id: string, p: Partial<Omit<Model, "id">>): Roster => ({ ...r, models: r.models.map((m) => (m.id === id ? { ...m, ...p } : m)) });
+export const setModel = (r: Roster, id: string, p: Partial<Omit<Model, "id">>): Roster => ({
+  ...r,
+  models: r.models.map((m) => (m.id === id ? { ...m, ...p } : m)),
+});
 
 export function moveModel(r: Roster, i: number, d: -1 | 1): Roster {
   const j = i + d;
@@ -41,7 +44,9 @@ export function moveModel(r: Roster, i: number, d: -1 | 1): Roster {
 /** removeModel drops a model and every fallback that named it. */
 export const removeModel = (r: Roster, id: string): Roster => ({
   ...r,
-  models: r.models.filter((m) => m.id !== id).map((m) => ({ ...m, fallback: (m.fallback ?? []).filter((f) => f !== id) })),
+  models: r.models
+    .filter((m) => m.id !== id)
+    .map((m) => ({ ...m, fallback: (m.fallback ?? []).filter((f) => f !== id) })),
 });
 
 export function addRole(r: Roster, name: string): Roster {
@@ -71,7 +76,8 @@ export function checkRoster(r: Roster): string {
   const { max_depth: d, max_running: n } = r.limits;
   if (!Number.isInteger(d) || d < 1 || d > 5) return "limits.max_depth must be 1-5";
   if (!Number.isInteger(n) || n < 0) return "limits.max_running must be 0 or more";
-  for (const [name, role] of Object.entries(r.roles)) for (const s of role.spawn) if (!r.roles[s]) return `role ${name} spawns unknown role "${s}"`;
+  for (const [name, role] of Object.entries(r.roles))
+    for (const s of role.spawn) if (!r.roles[s]) return `role ${name} spawns unknown role "${s}"`;
   const ids = new Set<string>();
   for (const m of r.models) {
     if (!validId(m.id)) return "bad model id " + m.id;
@@ -79,7 +85,9 @@ export function checkRoster(r: Roster): string {
     ids.add(m.id);
     for (const x of m.roles ?? []) if (!r.roles[x]) return `model ${m.id}: unknown role "${x}"`;
   }
-  for (const m of r.models) for (const f of m.fallback ?? []) if (!ids.has(f) || f === m.id) return `model ${m.id}: fallback "${f}" is not another roster model`;
+  for (const m of r.models)
+    for (const f of m.fallback ?? [])
+      if (!ids.has(f) || f === m.id) return `model ${m.id}: fallback "${f}" is not another roster model`;
   return "";
 }
 

@@ -22,7 +22,11 @@ function Tend({ store }: { store: Store }) {
   const [l, set] = useState<TendList | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
-    const get = () => loadTend().then((x) => (set(x), setErr("")), (e) => setErr(String((e as Error).message ?? e)));
+    const get = () =>
+      loadTend().then(
+        (x) => (set(x), setErr("")),
+        (e) => setErr(String((e as Error).message ?? e)),
+      );
     get();
     return watch("tend", get);
   }, []);
@@ -39,7 +43,9 @@ function Tend({ store }: { store: Store }) {
           return (
             <div class="row2">
               <div class="top2">
-                <a class="tt1 mono" href={safeHref(r.url)} target="_blank" rel="noreferrer">{r.label}</a>
+                <a class="tt1 mono" href={safeHref(r.url)} target="_blank" rel="noreferrer">
+                  {r.label}
+                </a>
                 <span class="t3">{s ? <a href={href({ name: "session", id: s.id })}>{s.title}</a> : r.from}</span>
                 <span class="sp" />
                 <span class={"st " + r.tone}>{r.status}</span>
@@ -57,7 +63,14 @@ const live = (s: Sess) => s.status === "working" || s.status === "needs_you";
 
 function useMax(): number {
   const [n, set] = useState(20);
-  useEffect(() => void loadSettings().then((s) => set(maxOf(s.settings)), () => {}), []);
+  useEffect(
+    () =>
+      void loadSettings().then(
+        (s) => set(maxOf(s.settings)),
+        () => {},
+      ),
+    [],
+  );
   return n;
 }
 
@@ -66,31 +79,66 @@ const pad = (depth: number) => ({ paddingLeft: 12 + depth * 14 + "px" });
 function Row({ store, s, depth, here }: { store: Store; s: Sess; depth: number; here: boolean }) {
   const res = s.parent && !live(s) ? resultLine(store, s.id) : "";
   return (
-    <a class="row2 agent-row" style={pad(depth)} href={href({ name: "session", id: s.id })} aria-current={here ? "page" : undefined}>
+    <a
+      class="row2 agent-row"
+      style={pad(depth)}
+      href={href({ name: "session", id: s.id })}
+      aria-current={here ? "page" : undefined}
+    >
       <div class="top2">
-        <span class="tt1">{depth ? "└ " : ""}{s.title}</span>
+        <span class="tt1">
+          {depth ? "└ " : ""}
+          {s.title}
+        </span>
         <span class="sp" />
         <St s={s.status} />
       </div>
       <span class="t3 top2 small">
-        {s.role ? s.role + " · " : ""}{agentName(s.agent)}{s.model ? " · " + s.model : ""}<span class="sp" />{s.usage?.cost_usd != null && <span class="mono">{usd(s.usage.cost_usd)}</span>}
+        {s.role ? s.role + " · " : ""}
+        {agentName(s.agent)}
+        {s.model ? " · " + s.model : ""}
+        <span class="sp" />
+        {s.usage?.cost_usd != null && <span class="mono">{usd(s.usage.cost_usd)}</span>}
       </span>
-      {res && <span class="t3 small agent-res" title={res}>{res}</span>}
+      {res && (
+        <span class="t3 small agent-res" title={res}>
+          {res}
+        </span>
+      )}
     </a>
   );
 }
 
 function Tree({ store, list, cur }: { store: Store; list: Sess[]; cur: string }) {
   const [shut, setShut] = useState<Set<string>>(new Set());
-  const toggle = (k: string) => setShut((p) => { const n = new Set(p); if (!n.delete(k)) n.add(k); return n; });
+  const toggle = (k: string) =>
+    setShut((p) => {
+      const n = new Set(p);
+      if (!n.delete(k)) n.add(k);
+      return n;
+    });
   const row = (r: TreeRow) =>
-    r.kind === "agent" ? <Row store={store} s={r.s} depth={r.depth} here={r.s.id === cur} /> : (
-      <button type="button" class="row2 agent-group" style={pad(r.depth)} aria-expanded={r.open} onClick={() => toggle(r.key)}>
+    r.kind === "agent" ? (
+      <Row store={store} s={r.s} depth={r.depth} here={r.s.id === cur} />
+    ) : (
+      <button
+        type="button"
+        class="row2 agent-group"
+        style={pad(r.depth)}
+        aria-expanded={r.open}
+        onClick={() => toggle(r.key)}
+      >
         <div class="top2">
-          <span class="t3 mono" aria-hidden="true">{r.open ? "▾" : "▸"}</span>
-          <span class="tt1">{r.members.length}× {r.role}</span>
+          <span class="t3 mono" aria-hidden="true">
+            {r.open ? "▾" : "▸"}
+          </span>
+          <span class="tt1">
+            {r.members.length}× {r.role}
+          </span>
           <span class="sp" />
-          <span class="t3 small mono">{r.done}/{r.members.length} done</span>
+          <span class="t3 small mono">
+            {r.done}/{r.members.length} done
+          </span>
         </div>
         <span class="t3 small">{r.model}</span>
       </button>
@@ -100,11 +148,27 @@ function Tree({ store, list, cur }: { store: Store; list: Sess[]; cur: string })
 
 // AgentsPanel is the TUI's tab panel beside a session: the running agents of this project first,
 // then elsewhere, what waits on you, and the cost so far; in a session, its links come first.
-export default function AgentsPanel({ store, project, cur, host }: { store: Store; project: string; cur: string; host: string }) {
+export default function AgentsPanel({
+  store,
+  project,
+  cur,
+  host,
+}: {
+  store: Store;
+  project: string;
+  cur: string;
+  host: string;
+}) {
   const all = sessions(store);
   const busy = all.filter(live);
-  const mine = withKids(all, busy.filter((s) => project && s.dir === project));
-  const other = withKids(all, busy.filter((s) => !(project && s.dir === project)));
+  const mine = withKids(
+    all,
+    busy.filter((s) => project && s.dir === project),
+  );
+  const other = withKids(
+    all,
+    busy.filter((s) => !(project && s.dir === project)),
+  );
   const max = useMax();
   const waiting = open(store);
   const cap = useCap();
@@ -116,7 +180,11 @@ export default function AgentsPanel({ store, project, cur, host }: { store: Stor
       <section aria-label="Agents">
         <SectionHeader title="Agents" meta={`${running(all)}/${max} running · ${host}`} />
         <div class="card">
-          {!busy.length && <p class="hint">No agent is working right now. <a href="#/new">Start one</a>.</p>}
+          {!busy.length && (
+            <p class="hint">
+              No agent is working right now. <a href="#/new">Start one</a>.
+            </p>
+          )}
           {!!mine.length && <div class="sub">{pname}</div>}
           <Tree store={store} list={mine} cur={cur} />
           {!!other.length && !!mine.length && <div class="sub">Elsewhere</div>}
@@ -133,7 +201,10 @@ export default function AgentsPanel({ store, project, cur, host }: { store: Stor
               return (
                 <a class="row2" href={s ? href({ name: "session", id: s.id }) : "#/decisions"}>
                   <span>{q.code ? <code>{q.code}</code> : q.title}</span>
-                  <span class="t3 small">{kindOf(d)}{s ? " · " + s.title : ""}</span>
+                  <span class="t3 small">
+                    {kindOf(d)}
+                    {s ? " · " + s.title : ""}
+                  </span>
                 </a>
               );
             })}
@@ -144,7 +215,11 @@ export default function AgentsPanel({ store, project, cur, host }: { store: Stor
       <section aria-label="Cost">
         <SectionHeader title="Cost" meta={usd(st.cost) + capText(cap)} />
         <div class="card pad">
-          <div class="top2 t3 small"><span>{count(st.input + st.output)} tokens</span><span class="sp" /><span>{st.tps == null ? "" : st.tps.toFixed(0) + " tok/s"}</span></div>
+          <div class="top2 t3 small">
+            <span>{count(st.input + st.output)} tokens</span>
+            <span class="sp" />
+            <span>{st.tps == null ? "" : st.tps.toFixed(0) + " tok/s"}</span>
+          </div>
           <GlyphSparkline label="Runs per hour, last 24 h" values={st.hourly} />
         </div>
       </section>

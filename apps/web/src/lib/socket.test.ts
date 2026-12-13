@@ -131,7 +131,9 @@ describe("live socket", () => {
 
   it("asks a URL function for a fresh URL on every open and retries when it fails", async () => {
     let n = 0;
-    const url = vi.fn(() => (++n === 2 ? Promise.reject(new Error("no ticket")) : Promise.resolve(`ws://x/v1/live?ticket=t${n}`)));
+    const url = vi.fn(() =>
+      ++n === 2 ? Promise.reject(new Error("no ticket")) : Promise.resolve(`ws://x/v1/live?ticket=t${n}`),
+    );
     const s = connect(url, { WS });
     await vi.advanceTimersByTimeAsync(0);
     expect(last().url).toBe("ws://x/v1/live?ticket=t1");

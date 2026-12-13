@@ -6,11 +6,13 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 describe("changes chip", () => {
   it("opens only the Changes in a side drawer on wider windows; the whole-panel sheet is the phone's", () => {
-    const main = read("./main.tsx");
+    const main = read("./main.tsx").replace(/\s+/g, " ");
     expect(main).toMatch(/className="delta rail-btn" onClick=\{\(\) => setSheet\("rail chg"\)\}/);
     const css = read("./components/rail.css");
     expect(css).toMatch(/@media \(min-width: 760px\) \{\s*\.rail\.sheet\.chg \{[^}]*left: auto/);
-    expect(read("./components/sidetabs.css")).toContain('@media (min-width: 760px) { .rail.sheet.chg .stabs, .rail.sheet.chg .stab-body > :not([aria-label="Changes"]) { display: none; } }');
+    expect(read("./components/sidetabs.css").replace(/\s+/g, " ")).toContain(
+      '@media (min-width: 760px) { .rail.sheet.chg .stabs, .rail.sheet.chg .stab-body > :not([aria-label="Changes"]) { display: none; } }',
+    );
   });
 });
 
@@ -26,7 +28,15 @@ describe("plan pages", () => {
 
 describe("loading state", () => {
   it("every page that reads data shows the one shared loader, no page skeletons", () => {
-    for (const f of ["./screens/stats.tsx", "./screens/board.tsx", "./screens/plans.tsx", "./screens/projects.tsx", "./screens/agents.tsx", "./screens/sessions.tsx", "./features/chat/conversation.tsx"]) {
+    for (const f of [
+      "./screens/stats.tsx",
+      "./screens/board.tsx",
+      "./screens/plans.tsx",
+      "./screens/projects.tsx",
+      "./screens/agents.tsx",
+      "./screens/sessions.tsx",
+      "./features/chat/conversation.tsx",
+    ]) {
       const src = read(f);
       expect(src).toContain("<Loading ");
       expect(src).not.toMatch(/Sk \/>|<Skeleton|<Rows/);
@@ -36,9 +46,13 @@ describe("loading state", () => {
 
 describe("transparency slider", () => {
   it("lights at least one dot at its 40% minimum, where Sephiro's progress is 0%", () => {
-    expect(read("./screens/settings.css")).toContain("#set-tint .dotrange .sph-slider__input { --on: max(5px, round(down, var(--sph-slider-progress, 0%), 3.3334%)); }");
+    expect(read("./screens/settings.css").replace(/\s+/g, " ")).toContain(
+      "#set-tint .dotrange .sph-slider__input { --on: max(5px, round(down, var(--sph-slider-progress, 0%), 3.3334%)); }",
+    );
   });
   it("says the side panel stays solid with the translucent window", () => {
-    expect(read("./screens/settingsparts.tsx")).toContain("The sidebar and status bar let the desktop show through. The work sheet and side panel stay solid.");
+    expect(read("./screens/settingsparts.tsx")).toContain(
+      "The sidebar and status bar let the desktop show through. The work sheet and side panel stay solid.",
+    );
   });
 });

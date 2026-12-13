@@ -5,7 +5,11 @@ function fake() {
   const root = { dataset: {} as Record<string, string> };
   const store = new Map<string, string>();
   vi.stubGlobal("document", { documentElement: root });
-  vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => store.set(k, v),
+    removeItem: (k: string) => store.delete(k),
+  });
   return { root, store };
 }
 

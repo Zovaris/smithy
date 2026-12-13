@@ -35,6 +35,13 @@ export function chip(t: string, skills: string[] = []) {
   if (!m) return null;
   const cmd = ACTIONS.some((a) => a.name === m[1]);
   if (!cmd && !skills.includes(m[1])) return null;
-  const rest = m[2] ?? "", h = cmd ? ARGS[m[1]] ?? "" : SKILL;
-  return { cmd: "/" + m[1], rest, ghost: rest.trim() || !h ? "" : (rest ? "" : " ") + h, need: NEED.includes(m[1]), skill: !cmd };
+  const rest = m[2] ?? "",
+    h = cmd ? (ARGS[m[1]] ?? "") : SKILL;
+  return {
+    cmd: "/" + m[1],
+    rest,
+    ghost: rest.trim() || !h ? "" : (rest ? "" : " ") + h,
+    need: NEED.includes(m[1]),
+    skill: !cmd,
+  };
 }

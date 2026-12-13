@@ -5,7 +5,8 @@ export type File = { path: string; add: number; del: number; lines: Line[] };
 export function parse(patch: string): File[] {
   const out: File[] = [];
   let f: File | null = null;
-  let oldN = 0, newN = 0;
+  let oldN = 0,
+    newN = 0;
   for (const l of patch.split("\n")) {
     if (l.startsWith("diff --git ")) {
       const m = / b\/(.+)$/.exec(l);
@@ -18,7 +19,12 @@ export function parse(patch: string): File[] {
       if (l !== "+++ /dev/null") f.path = l.slice(4).replace(/^b\//, "");
       continue;
     }
-    if (l.startsWith("--- ") || l.startsWith("index ") || /^(new|deleted) file mode|^similarity|^rename |^old mode|^new mode|^Binary/.test(l)) continue;
+    if (
+      l.startsWith("--- ") ||
+      l.startsWith("index ") ||
+      /^(new|deleted) file mode|^similarity|^rename |^old mode|^new mode|^Binary/.test(l)
+    )
+      continue;
     const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/.exec(l);
     if (h) {
       oldN = +h[1];
@@ -38,7 +44,8 @@ export function parse(patch: string): File[] {
   return out;
 }
 
-export const totals = (fs: File[]) => fs.reduce((a, f) => ({ add: a.add + f.add, del: a.del + f.del }), { add: 0, del: 0 });
+export const totals = (fs: File[]) =>
+  fs.reduce((a, f) => ({ add: a.add + f.add, del: a.del + f.del }), { add: 0, del: 0 });
 
 // short keeps the last two path segments, the part that tells files apart in a narrow rail.
 export const short = (p: string) => p.split("/").slice(-2).join("/");

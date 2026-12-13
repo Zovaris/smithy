@@ -34,27 +34,66 @@ export default function Automations() {
   const [shown, setShown] = useState(0);
   const [projects, setProjects] = useState<ProjectList | null>(null);
   useEffect(() => {
-    loadProjects().then(setProjects).catch(() => {});
+    loadProjects()
+      .then(setProjects)
+      .catch(() => {});
   }, []);
   const def = projects?.default ?? "";
   // shown counts opens (a fresh form each time) and is negative while the drawer plays its exit.
-  const open = (d?: Draft) => { setDraft(d ?? blank(def, tab === "cron" ? "daily" : "now")); setShown(Math.abs(shown) + 1); };
+  const open = (d?: Draft) => {
+    setDraft(d ?? blank(def, tab === "cron" ? "daily" : "now"));
+    setShown(Math.abs(shown) + 1);
+  };
   const close = () => setShown(-Math.abs(shown));
   return (
     <section class="page" aria-label="Automations">
-      <PageHead title="Automations" sub="Prompts and workflows that run now or on their own."
-        tabs={{ label: "Automations", value: tab, onChange: (t) => navigate(tabPath(t as Tab)), items: [{ value: "workflows", label: "Workflows" }, { value: "cron", label: "Cron" }] }}>
+      <PageHead
+        title="Automations"
+        sub="Prompts and workflows that run now or on their own."
+        tabs={{
+          label: "Automations",
+          value: tab,
+          onChange: (t) => navigate(tabPath(t as Tab)),
+          items: [
+            { value: "workflows", label: "Workflows" },
+            { value: "cron", label: "Cron" },
+          ],
+        }}
+      >
         <Scope all={all} onChange={setAll} />
-        <Button variant="primary" size="sm" onClick={() => open()}>New automation</Button>
+        <Button variant="primary" size="sm" onClick={() => open()}>
+          New automation
+        </Button>
       </PageHead>
       <div class="tab-panel" role="tabpanel" aria-label={tab === "workflows" ? "Workflows" : "Cron"}>
         <Suspense fallback={null}>
-          {tab === "workflows" ? <Workflows key={String(all)} all={all} /> : <Cron key={String(all)} all={all} projects={projects} onEdit={open} />}
+          {tab === "workflows" ? (
+            <Workflows key={String(all)} all={all} />
+          ) : (
+            <Cron key={String(all)} all={all} projects={projects} onEdit={open} />
+          )}
         </Suspense>
       </div>
-      {draft && <Suspense fallback={null}><NewAutomation key={Math.abs(shown)} open={shown > 0} draft={draft} projects={projects} aside={<Spend />} onClose={close}
-        onRan={(s) => { close(); if (s) navigate(href({ name: "session", id: s })); }}
-        onSaved={() => { close(); navigate(tabPath("cron")); }} /></Suspense>}
+      {draft && (
+        <Suspense fallback={null}>
+          <NewAutomation
+            key={Math.abs(shown)}
+            open={shown > 0}
+            draft={draft}
+            projects={projects}
+            aside={<Spend />}
+            onClose={close}
+            onRan={(s) => {
+              close();
+              if (s) navigate(href({ name: "session", id: s }));
+            }}
+            onSaved={() => {
+              close();
+              navigate(tabPath("cron"));
+            }}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

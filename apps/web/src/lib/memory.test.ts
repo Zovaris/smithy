@@ -19,11 +19,18 @@ afterEach(() => {
 describe("memory", () => {
   it("builds the list query from the filter, leaving out what is all", () => {
     expect(m.listPath({ project: "", scope: "", q: "" })).toBe("/v1/memory");
-    expect(m.listPath({ project: "p-1", scope: "project", q: "  pnpm lock " })).toBe("/v1/memory?project=p-1&scope=project&q=pnpm+lock");
+    expect(m.listPath({ project: "p-1", scope: "project", q: "  pnpm lock " })).toBe(
+      "/v1/memory?project=p-1&scope=project&q=pnpm+lock",
+    );
   });
   it("treats null lists from the daemon as empty", async () => {
     reply = { memories: null, proposals: null, projects: null };
-    expect(await m.loadMemory({ project: "", scope: "user", q: "" })).toEqual({ memories: [], proposals: [], projects: [], pinnedOver: false });
+    expect(await m.loadMemory({ project: "", scope: "user", q: "" })).toEqual({
+      memories: [],
+      proposals: [],
+      projects: [],
+      pinnedOver: false,
+    });
     expect(calls[0].path).toBe("/v1/memory?scope=user");
   });
   it("sends writes as JSON to the right route", async () => {
@@ -50,7 +57,9 @@ describe("memory", () => {
   });
   it("surfaces the daemon's error", async () => {
     vi.resetModules();
-    vi.doMock("./auth", () => ({ api: async () => ({ ok: false, status: 400, json: async () => ({ error: "body is empty" }) }) }));
+    vi.doMock("./auth", () => ({
+      api: async () => ({ ok: false, status: 400, json: async () => ({ error: "body is empty" }) }),
+    }));
     const x = await import("./memory");
     await expect(x.addMemory({ scope: "user", topic_key: "", body: "", tags: "" })).rejects.toThrow("body is empty");
     vi.doUnmock("./auth");

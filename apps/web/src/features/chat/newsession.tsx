@@ -28,7 +28,10 @@ import { isDesktop } from "../../lib/homeart";
 function useHomeBg() {
   const [C, setC] = useState<typeof import("./homebg").HomeBg | null>(null);
   useEffect(() => {
-    const go = () => void (isDesktop(window) ? import("./homebg").then((m) => m.HomeBg) : import("./homefield").then((m) => m.HomeField)).then((c) => setC(() => c));
+    const go = () =>
+      void (
+        isDesktop(window) ? import("./homebg").then((m) => m.HomeBg) : import("./homefield").then((m) => m.HomeField)
+      ).then((c) => setC(() => c));
     if ("requestIdleCallback" in window) requestIdleCallback(go, { timeout: 1200 });
     else setTimeout(go, 200);
   }, []);
@@ -45,15 +48,31 @@ const STARTERS: Record<string, string> = {
 const FolderPicker = lazy(() => import("../../components/folderpicker"));
 const ModelMenu = lazy(() => import("./modelmenu").then((m) => ({ default: m.ModelMenu })));
 
-
-const modelOf = (r: Ready, s: Setup) => (!s.chosen || !isDefault(r, s.default) ? "" : r.kind === "api" ? s.default.agent.split("/").slice(1).join("/") : s.default.model ?? "");
+const modelOf = (r: Ready, s: Setup) =>
+  !s.chosen || !isDefault(r, s.default)
+    ? ""
+    : r.kind === "api"
+      ? s.default.agent.split("/").slice(1).join("/")
+      : (s.default.model ?? "");
 
 // NewSession starts from intent: one question, the composer as the hero with a row of quiet pickers
 // (project, agent, model, effort) under it, then what needs you, the recent sessions and a few
 // skill starters as rows of the same panel.
 const Splash = lazy(() => import("../../components/splash"));
 
-export function NewSession({ setup, recent: recentList, host, shimmer, onAction }: { setup: Setup | null; recent: Sess[]; host: string; shimmer?: number; onAction: (a: string) => void }) {
+export function NewSession({
+  setup,
+  recent: recentList,
+  host,
+  shimmer,
+  onAction,
+}: {
+  setup: Setup | null;
+  recent: Sess[];
+  host: string;
+  shimmer?: number;
+  onAction: (a: string) => void;
+}) {
   const [projects, setProjects] = useState<ProjectList | null>(null);
   const [perr, setPerr] = useState("");
   const [dir, setDir] = useState("");
@@ -109,7 +128,11 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
     // (newsession.css); the transition waits for the session's own composer to be on the page.
     const root = document.documentElement;
     root.dataset.vt = "send";
-    const vt = transition(() => go({ name: "session", id: s.id }), undefined, () => document.querySelector(".pane .composer"));
+    const vt = transition(
+      () => go({ name: "session", id: s.id }),
+      undefined,
+      () => document.querySelector(".pane .composer"),
+    );
     // The side panel waits for the composer to land, then slides in (app.css).
     void (vt?.finished ?? Promise.resolve()).finally(() => delete root.dataset.vt);
     return "";
@@ -132,18 +155,92 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
   // starters, a few rows each.
   const picks = (
     <>
-      {noProject ? <Button variant="primary" size="sm" onClick={() => setBrowse(true)}><G n="folder" />Add project</Button> : (
-        <Menu label="Project" asChild trigger={<Button variant="quiet" size="sm" className="ns-pick" title="Project: where the session works" disabled={!projects}><G n="folder" />{proj || "Pick a project"}<G n="down" /></Button>}
-          items={[...pl.map((p) => ({ value: p.dir, label: p.name + (projects?.default === p.dir ? " · default" : ""), icon: p.dir === dir ? <G n="check" /> : undefined })), { separator: true }, ...(dir && projects?.default !== dir ? [{ value: "*default", label: "Make " + proj + " the default" }] : []), { value: "*add", label: "Add project…" }]}
-          onSelect={(v) => (v === "*add" ? setBrowse(true) : v === "*default" ? makeDefault(dir) : pickDir(v))} />
+      {noProject ? (
+        <Button variant="primary" size="sm" onClick={() => setBrowse(true)}>
+          <G n="folder" />
+          Add project
+        </Button>
+      ) : (
+        <Menu
+          label="Project"
+          asChild
+          trigger={
+            <Button
+              variant="quiet"
+              size="sm"
+              className="ns-pick"
+              title="Project: where the session works"
+              disabled={!projects}
+            >
+              <G n="folder" />
+              {proj || "Pick a project"}
+              <G n="down" />
+            </Button>
+          }
+          items={[
+            ...pl.map((p) => ({
+              value: p.dir,
+              label: p.name + (projects?.default === p.dir ? " · default" : ""),
+              icon: p.dir === dir ? <G n="check" /> : undefined,
+            })),
+            { separator: true },
+            ...(dir && projects?.default !== dir
+              ? [{ value: "*default", label: "Make " + proj + " the default" }]
+              : []),
+            { value: "*add", label: "Add project…" },
+          ]}
+          onSelect={(v) => (v === "*add" ? setBrowse(true) : v === "*default" ? makeDefault(dir) : pickDir(v))}
+        />
       )}
-      <Menu label="Agent" asChild trigger={<Button variant="quiet" size="sm" className="ns-pick" disabled={!ready.length}>{cur ? agentName(cur.name) : setup ? "No agent set up" : "Agent"}<G n="down" /></Button>}
-        items={[...ready.map((r) => ({ value: r.name, label: agentName(r.name) + (r.kind === "api" ? " · API" : ""), icon: r.name === pick ? <G n="check" /> : undefined })), ...(missing > 0 ? [{ separator: true }, { value: "*agents", label: missing + " not set up…" }] : [])]}
-        onSelect={(v) => { if (v === "*agents") return go({ name: "setup" }); const r = ready.find((x) => x.name === v); if (r) choose(r); }} />
+      <Menu
+        label="Agent"
+        asChild
+        trigger={
+          <Button variant="quiet" size="sm" className="ns-pick" disabled={!ready.length}>
+            {cur ? agentName(cur.name) : setup ? "No agent set up" : "Agent"}
+            <G n="down" />
+          </Button>
+        }
+        items={[
+          ...ready.map((r) => ({
+            value: r.name,
+            label: agentName(r.name) + (r.kind === "api" ? " · API" : ""),
+            icon: r.name === pick ? <G n="check" /> : undefined,
+          })),
+          ...(missing > 0 ? [{ separator: true }, { value: "*agents", label: missing + " not set up…" }] : []),
+        ]}
+        onSelect={(v) => {
+          if (v === "*agents") return go({ name: "setup" });
+          const r = ready.find((x) => x.name === v);
+          if (r) choose(r);
+        }}
+      />
       {cur && (
-        <Popover ariaLabel="Model and effort" className="ns-model" asChild open={mopen} onOpenChange={setMopen}
-          trigger={<Button variant="quiet" size="sm" className="ns-pick">{model || "Default model"}{effs.length ? <span class="dim">{effort || "default"}</span> : null}<G n="down" /></Button>}>
-          <Suspense fallback={null}><ModelMenu agent={cur.name} kind={cur.kind} model={model} efforts={effs} effort={effort} onModel={(m) => (setModel(m), setMopen(false))} onEffort={setEffort} /></Suspense>
+        <Popover
+          ariaLabel="Model and effort"
+          className="ns-model"
+          asChild
+          open={mopen}
+          onOpenChange={setMopen}
+          trigger={
+            <Button variant="quiet" size="sm" className="ns-pick">
+              {model || "Default model"}
+              {effs.length ? <span class="dim">{effort || "default"}</span> : null}
+              <G n="down" />
+            </Button>
+          }
+        >
+          <Suspense fallback={null}>
+            <ModelMenu
+              agent={cur.name}
+              kind={cur.kind}
+              model={model}
+              efforts={effs}
+              effort={effort}
+              onModel={(m) => (setModel(m), setMopen(false))}
+              onEffort={setEffort}
+            />
+          </Suspense>
         </Popover>
       )}
     </>
@@ -155,7 +252,11 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
     <>
       <div class="scroll ns-home">
         <section class="hello ns" aria-label="New session">
-          {synced && !recentList.length && !isDesktop(window) && <Suspense fallback={null}><Splash /></Suspense>}
+          {synced && !recentList.length && !isDesktop(window) && (
+            <Suspense fallback={null}>
+              <Splash />
+            </Suspense>
+          )}
           <h2 class="sr">What should {ag} work on?</h2>
 
           {perr && <Notice variant="danger">{perr}</Notice>}
@@ -163,7 +264,13 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
           <div class="ns-panel">
             <div class="ns-compose">
               <Composer
-                placeholder={noProject ? `Add a project, then ask ${ag} to…` : proj ? `Ask ${ag} to work on ${proj}…` : `What should ${ag} work on?`}
+                placeholder={
+                  noProject
+                    ? `Add a project, then ask ${ag} to…`
+                    : proj
+                      ? `Ask ${ag} to work on ${proj}…`
+                      : `What should ${ag} work on?`
+                }
                 skills={skills}
                 paths={setup?.paths}
                 descs={setup?.descs}
@@ -178,24 +285,55 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
             </div>
             {!!needs.length && (
               <section class="ns-sect" aria-labelledby="ns-needs">
-                <h3 class="ns-h"><span id="ns-needs">Needs you</span><span class="n">{waiting}</span><span class="sp" /><a href="#/decisions">All decisions</a></h3>
+                <h3 class="ns-h">
+                  <span id="ns-needs">Needs you</span>
+                  <span class="n">{waiting}</span>
+                  <span class="sp" />
+                  <a href="#/decisions">All decisions</a>
+                </h3>
                 {needs.map((d) => {
                   const q = split(d.question);
-                  return <a class="ns-r" href={d.href} key={d.id}><St s="needs_you" /><span class="t">{q.title}{q.code && <code>{q.code}</code>}</span>{d.where && <span class="c w">{d.where}</span>}<span class="c">{d.age}</span></a>;
+                  return (
+                    <a class="ns-r" href={d.href} key={d.id}>
+                      <St s="needs_you" />
+                      <span class="t">
+                        {q.title}
+                        {q.code && <code>{q.code}</code>}
+                      </span>
+                      {d.where && <span class="c w">{d.where}</span>}
+                      <span class="c">{d.age}</span>
+                    </a>
+                  );
                 })}
               </section>
             )}
             {!!recent.length && (
               <section class="ns-sect" aria-labelledby="ns-recent">
-                <h3 class="ns-h"><span id="ns-recent">Recent</span><span class="sp" /><a href="#/sessions">All sessions</a></h3>
-                {recent.map((r) => <a class="ns-r" href={r.href} key={r.id}><St s={r.status} /><span class="t">{r.title}</span><span class="c w">{r.project}</span><span class="c">{r.age}</span></a>)}
+                <h3 class="ns-h">
+                  <span id="ns-recent">Recent</span>
+                  <span class="sp" />
+                  <a href="#/sessions">All sessions</a>
+                </h3>
+                {recent.map((r) => (
+                  <a class="ns-r" href={r.href} key={r.id}>
+                    <St s={r.status} />
+                    <span class="t">{r.title}</span>
+                    <span class="c w">{r.project}</span>
+                    <span class="c">{r.age}</span>
+                  </a>
+                ))}
               </section>
             )}
             {!!starters.length && (
               <section class="ns-sect" aria-labelledby="ns-skills">
-                <h3 class="ns-h" id="ns-skills">Start from a skill</h3>
+                <h3 class="ns-h" id="ns-skills">
+                  Start from a skill
+                </h3>
                 {starters.slice(0, HOME_ROWS).map((k) => (
-                  <button class="ns-r" title={`/${k} ${STARTERS[k]}`} onClick={() => setDraft(`/${k} ${STARTERS[k]}`)}><span class="t">{STARTERS[k]}</span><span class="c k">/{k}</span></button>
+                  <button class="ns-r" title={`/${k} ${STARTERS[k]}`} onClick={() => setDraft(`/${k} ${STARTERS[k]}`)}>
+                    <span class="t">{STARTERS[k]}</span>
+                    <span class="c k">/{k}</span>
+                  </button>
                 ))}
               </section>
             )}
@@ -203,7 +341,17 @@ export function NewSession({ setup, recent: recentList, host, shimmer, onAction 
         </section>
         {Bg && <Bg />}
       </div>
-      {browse && <Suspense fallback={null}><FolderPicker open={browse} host={host} start={dir ? dir.replace(/[\\/][^\\/]+$/, "") || "/" : ""} onPick={add} onClose={() => setBrowse(false)} /></Suspense>}
+      {browse && (
+        <Suspense fallback={null}>
+          <FolderPicker
+            open={browse}
+            host={host}
+            start={dir ? dir.replace(/[\\/][^\\/]+$/, "") || "/" : ""}
+            onPick={add}
+            onClose={() => setBrowse(false)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

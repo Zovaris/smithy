@@ -18,10 +18,17 @@ export { safeHref };
 
 function link(text: ComponentChildren, u: string): ComponentChildren {
   const href = safeHref(u);
-  return href ? <a href={href} target="_blank" rel="noopener noreferrer">{text}</a> : <span>{text}</span>;
+  return href ? (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {text}
+    </a>
+  ) : (
+    <span>{text}</span>
+  );
 }
 
-const INLINE = /`([^`]+)`|\*\*(.+?)\*\*|__(.+?)__|(?<![\w*])\*(?![\s*])(.+?)(?<![\s*])\*(?![\w*])|(?<![\w_])_(?![\s_])(.+?)(?<![\s_])_(?![\w_])|\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<(https?:\/\/[^>\s]+)>/g;
+const INLINE =
+  /`([^`]+)`|\*\*(.+?)\*\*|__(.+?)__|(?<![\w*])\*(?![\s*])(.+?)(?<![\s*])\*(?![\w*])|(?<![\w_])_(?![\s_])(.+?)(?<![\s_])_(?![\w_])|\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<(https?:\/\/[^>\s]+)>/g;
 
 // Known, when provided, says which paths are real in this session: a plain-text path:line naming
 // one renders as a link that opens it in /files (data-path and data-line; the host handles the
@@ -36,7 +43,11 @@ export function linked(t: string, known: ((path: string) => boolean) | null): Co
   for (const m of mentions(t)) {
     if (!known(m.path)) continue;
     out.push(t.slice(last, m.at));
-    out.push(<span class="md-jump" role="link" tabIndex={0} title="Open in Files" data-path={m.path} data-line={m.line}>{t.slice(m.at, m.end)}</span>);
+    out.push(
+      <span class="md-jump" role="link" tabIndex={0} title="Open in Files" data-path={m.path} data-line={m.line}>
+        {t.slice(m.at, m.end)}
+      </span>,
+    );
     last = m.end;
   }
   out.push(t.slice(last));
@@ -52,7 +63,8 @@ const plain = (t: string): ComponentChildren => (mentions(t).length ? <Plain t={
 export function inline(t: string): ComponentChildren[] {
   const out: ComponentChildren[] = [];
   const re = new RegExp(INLINE);
-  let last = 0, m: RegExpExecArray | null;
+  let last = 0,
+    m: RegExpExecArray | null;
   while ((m = re.exec(t))) {
     if (m.index > last) out.push(plain(t.slice(last, m.index)));
     if (m[1] != null) out.push(<code>{m[1]}</code>);
@@ -67,7 +79,14 @@ export function inline(t: string): ComponentChildren[] {
 }
 
 type Align = "left" | "center" | "right" | undefined;
-export type Block = { t: "p" | "ul" | "ol" | "pre" | "h" | "quote" | "hr" | "table"; lines: string[]; run?: boolean; level?: number; rows?: string[][]; align?: Align[] };
+export type Block = {
+  t: "p" | "ul" | "ol" | "pre" | "h" | "quote" | "hr" | "table";
+  lines: string[];
+  run?: boolean;
+  level?: number;
+  rows?: string[][];
+  align?: Align[];
+};
 
 const HEAD = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
@@ -75,7 +94,10 @@ const SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
 // cells splits a table row on its pipes (a \| stays in the cell).
 function cells(l: string): string[] {
-  const s = l.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "");
+  const s = l
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/(?<!\\)\|$/, "");
   return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
 }
 
@@ -102,7 +124,15 @@ export function blocks(src: string): Block[] {
     }
     if (l.includes("|") && SEP.test(ls[i + 1] ?? "") && ls[i + 1].includes("-")) {
       const rows = [cells(l)];
-      const align: Align[] = cells(ls[i + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : undefined));
+      const align: Align[] = cells(ls[i + 1]).map((c) =>
+        c.startsWith(":") && c.endsWith(":")
+          ? "center"
+          : c.endsWith(":")
+            ? "right"
+            : c.startsWith(":")
+              ? "left"
+              : undefined,
+      );
       for (i += 2; i < ls.length && ls[i].includes("|") && ls[i].trim(); i++) rows.push(cells(ls[i]));
       i--;
       out.push({ t: "table", lines: [], rows, align });
@@ -115,7 +145,8 @@ export function blocks(src: string): Block[] {
       else out.push({ t: "quote", lines: [q[1]] });
       continue;
     }
-    const ul = /^\s*[-*+] (.*)$/.exec(l), ol = /^\s*\d+[.)] (.*)$/.exec(l);
+    const ul = /^\s*[-*+] (.*)$/.exec(l),
+      ol = /^\s*\d+[.)] (.*)$/.exec(l);
     const t = ul ? "ul" : ol ? "ol" : "p";
     const text = ul ? ul[1] : ol ? ol[1] : l;
     const prev = out[out.length - 1];
@@ -130,13 +161,26 @@ function item(l: string) {
   const c = /^\[([ xX])\] (.*)$/.exec(l);
   if (!c) return <li>{inline(l)}</li>;
   const done = c[1] !== " ";
-  return <li class="md-task"><span class="md-check" role="img" aria-label={done ? "done" : "not done"}>{done ? "☑" : "☐"}</span>{inline(c[2])}</li>;
+  return (
+    <li class="md-task">
+      <span class="md-check" role="img" aria-label={done ? "done" : "not done"}>
+        {done ? "☑" : "☐"}
+      </span>
+      {inline(c[2])}
+    </li>
+  );
 }
 
 function block(b: Block, sid?: string): ComponentChildren {
   switch (b.t) {
     case "pre":
-      return b.run && sid ? <Suspense fallback={<pre>{b.lines.join("\n")}</pre>}><RunBlock sid={sid} code={b.lines.join("\n")} /></Suspense> : <pre>{b.lines.join("\n")}</pre>;
+      return b.run && sid ? (
+        <Suspense fallback={<pre>{b.lines.join("\n")}</pre>}>
+          <RunBlock sid={sid} code={b.lines.join("\n")} />
+        </Suspense>
+      ) : (
+        <pre>{b.lines.join("\n")}</pre>
+      );
     case "h": {
       const H = `h${Math.min((b.level ?? 1) + 2, 6)}` as "h3";
       return <H class={"md-h md-h" + b.level}>{inline(b.lines[0])}</H>;
@@ -151,8 +195,22 @@ function block(b: Block, sid?: string): ComponentChildren {
       return (
         <div class="md-table">
           <table>
-            <thead><tr>{head.map((c, i) => <th style={st(i)}>{inline(c)}</th>)}</tr></thead>
-            <tbody>{rows.map((r) => <tr>{head.map((_, i) => <td style={st(i)}>{inline(r[i] ?? "")}</td>)}</tr>)}</tbody>
+            <thead>
+              <tr>
+                {head.map((c, i) => (
+                  <th style={st(i)}>{inline(c)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr>
+                  {head.map((_, i) => (
+                    <td style={st(i)}>{inline(r[i] ?? "")}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
           </table>
         </div>
       );
