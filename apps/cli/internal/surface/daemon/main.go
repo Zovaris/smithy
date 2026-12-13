@@ -437,12 +437,17 @@ func foreground(ctx context.Context, o runOpts) int {
 		Quiet: o.quiet,
 		Tap:   func(l string) { _, _ = api.Append("log", "", map[string]string{"line": l}) },
 		Started: func(sv *auto.Server) (func(), error) {
+			// The opt-in must not fall back to loopback silently: a container that asked for every
+			// interface would run with a listener it cannot reach. Refuse the start instead.
+			if ListenAllOn() && !o.writeInfo {
+				return nil, fmt.Errorf("%s=1 is set, but this run does not write %s and cannot listen on every interface; unset %s or run smithy daemon", ListenAllEnv, InfoFile(), ListenAllEnv)
+			}
 			if len(conns) > 0 {
 				sv.StopNotify()
 			}
 			// The container opt-in listens on every interface instead of loopback (the two would collide
 			// on the port), so its TCP server is tcp; hs keeps the Unix socket either way.
-			containers := ListenAllOn() && o.writeInfo
+			containers := ListenAllOn()
 			var ln net.Listener
 			var err error
 			if containers {
