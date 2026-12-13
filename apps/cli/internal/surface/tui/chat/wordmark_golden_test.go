@@ -53,3 +53,15 @@ func TestWordmarkFieldGolden(t *testing.T) {
 		t.Fatalf("wordmark field bytes changed: sum %s, want %s", got, wordmarkGoldenSum)
 	}
 }
+
+// BenchmarkWelcomeField is one welcome frame's field on a 120x40 screen; the walk redraws it at
+// 15 fps while it waits for the first step.
+func BenchmarkWelcomeField(b *testing.B) {
+	th := kit.NewTheme(true, colorprofile.TrueColor, true)
+	sc := markScene{style: wordmarkStyle, fade: 1, rise: 1, glow: 1}
+	b.ReportAllocs()
+	for i := range b.N {
+		sc.ph = float64(i) / 12
+		wordmarkField(th, sc, 120, 40, 6)
+	}
+}
