@@ -56,6 +56,16 @@ jobs:
         id: paths
         with:
           filters: .github/ci-paths.yml
+  changelog:
+    # Its own job: the changelog check gates the pull request through check, but the jobs that
+    # route on scope never wait for a Go toolchain install to start.
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -234,7 +244,7 @@ jobs:
           findstr /c:"is not installed" "%RUNNER_TEMP%\err.txt" || exit /b 1
   check:
     # the single gate: success when every job passed or was skipped on purpose
-    needs: [scope, lint, go, skills, web, windows-launcher]
+    needs: [scope, changelog, lint, go, skills, web, windows-launcher]
     if: always() && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Merge pull request'))
     runs-on: ubuntu-slim
     timeout-minutes: 5
