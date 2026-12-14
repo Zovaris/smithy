@@ -14,6 +14,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/limits"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 )
 
 // forkKinds are the events a fork copies from its parent: the conversation as it reads, not its
@@ -129,11 +130,16 @@ func forkNote(p Session, n int, h []Exchange) (string, bool) {
 
 // transcriptCap is how much earlier conversation a CLI turn's prompt carries for agent (an API
 // session keeps its messages instead).
+// A context limit keeps it within the cap (about 4 bytes a token).
 func transcriptCap(agent, model string) int {
+	c := MaxTranscript
 	if agent == "codex" {
-		return max(codexMaxTranscript, int(limits.Context("codex", model))*4)
+		c = max(codexMaxTranscript, int(limits.Context("codex", model))*4)
 	}
-	return MaxTranscript
+	if limit, _ := config.ContextLimit(agent, model); limit > 0 {
+		c = min(c, int(limit)*4)
+	}
+	return c
 }
 
 // transcriptBytes is about what cliPrompt writes for h.
