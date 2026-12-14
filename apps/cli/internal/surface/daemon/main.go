@@ -40,7 +40,7 @@ foreground form is for hosts (systemd, a server); on a laptop bare smithy starts
   --mode       attached (exits ~10s after the last client closes), linger, or persistent (until
                smithy stop, the foreground default); running work always holds the exit
   --linger     with linger: how long after the last client (default daemon.linger, 5m)
-  --persist    same as --mode persistent (--idle-exit <d> is still read, deprecated)
+  --persist    same as --mode persistent
   --port       listen port (default: daemon.port); the address is always loopback
   --demo       every session runs a scripted agent (tool calls, one decision): no CLI or key needed
   --agent, --once, --max-hours   as smithy auto serve
@@ -101,7 +101,7 @@ Stop a background daemon with: smithy stop.`
 type flags struct {
 	bg   bool
 	port int
-	// life is the lifecycle --mode, --linger, --persist or --idle-exit gave; lifeSet is true then.
+	// life is the lifecycle --mode, --linger or --persist gave; lifeSet is true then.
 	life    Lifecycle
 	lifeSet bool
 	// demo runs every session on DemoRunner.
@@ -127,7 +127,7 @@ func splitFlags(args []string) (flags, []string, error) {
 		var v string
 		var err error
 		switch a {
-		case "--port", "--mode", "--linger", "--idle-exit":
+		case "--port", "--mode", "--linger":
 			if v, err = value(&i, a); err != nil {
 				return f, nil, err
 			}
@@ -155,12 +155,6 @@ func splitFlags(args []string) (flags, []string, error) {
 			if linger, err = ParseLinger(v); err != nil {
 				return f, nil, errors.New("--linger takes a positive duration like 5m")
 			}
-		case "--idle-exit":
-			l, err := LegacyIdle(v)
-			if err != nil {
-				return f, nil, errors.New("--idle-exit takes a duration like 30m, or 0")
-			}
-			f.life, f.lifeSet = l, true
 		default:
 			rest = append(rest, a)
 		}
@@ -176,7 +170,7 @@ func splitFlags(args []string) (flags, []string, error) {
 	}
 	if f.lifeSet && f.life.Mode == Linger && f.life.Linger == 0 {
 		f.life.Linger = DefaultLinger
-		if l, _, err := ConfigLifecycle(); err == nil && l.Mode == Linger {
+		if l, err := ConfigLifecycle(); err == nil && l.Mode == Linger {
 			f.life.Linger = l.Linger
 		}
 	}
@@ -250,13 +244,9 @@ func Main(args []string, view auto.View) int {
 	if f.bg {
 		life := f.life
 		if !f.lifeSet {
-			var warn string
-			if life, warn, err = ConfigLifecycle(); err != nil {
+			if life, err = ConfigLifecycle(); err != nil {
 				fmt.Fprintln(os.Stderr, "smithy daemon:", err)
 				return 2
-			}
-			if warn != "" {
-				fmt.Fprintln(os.Stderr, "smithy daemon:", warn)
 			}
 		}
 		bgArgs := rest
