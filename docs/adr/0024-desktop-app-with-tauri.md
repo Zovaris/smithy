@@ -92,6 +92,16 @@ TK-163 (apps, tauri3).
 
 The installer no longer has a client role, so it no longer sets `client.local_daemon` off (see [install.md](../install.md)).
 
+## Amendment (2026-12-13): one version, no range
+
+The bundled UI no longer supports a range of daemon versions. The web app, the desktop app and the
+TUI run exactly the daemon's version (major.minor.patch; a dev build on either side is not checked).
+On connect a client reads `GET /v1/hello` and, on a mismatch, blocks with "This app is vX, the daemon
+is vY. Update to continue." and a one-click update: the desktop app's Tauri updater when the daemon
+is newer, `POST /v1/update` (this machine's daemon runs `smithy update` and restarts) when it is
+older. Clients send `X-Smithy-Version`, and the daemon answers any other version with
+426 Upgrade Required. The contract test the range needed is not written.
+
 ## Sources
 
 - Tauri updater (the signature cannot be disabled; `signer generate`): https://v2.tauri.app/plugin/updater/

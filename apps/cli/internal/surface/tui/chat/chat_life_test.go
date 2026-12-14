@@ -11,19 +11,23 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-func TestVersionNote(t *testing.T) {
+func TestVersionBlock(t *testing.T) {
 	t.Parallel()
-	if n := versionNote("v0.23.0", "v0.23.0"); n != "" {
-		t.Fatalf("same version warned: %q", n)
-	}
-	n := versionNote("v0.22.0", "v0.23.0")
-	for _, want := range []string{"v0.22.0", "v0.23.0", "smithy stop"} {
-		if !strings.Contains(n, want) {
-			t.Fatalf("mismatch note %q lacks %q", n, want)
+	for _, c := range [][2]string{{"0.23.0", "0.23.0"}, {"v0.23.0", "0.23.0"}, {"dev", "0.23.0"}, {"0.23.0", "dev"}, {"", "dev"}} {
+		if n := versionBlock(c[0], c[1], ""); n != "" {
+			t.Fatalf("%v blocked: %q", c, n)
 		}
 	}
-	if n := versionNote("", "v0.23.0"); !strings.Contains(n, "older") {
-		t.Fatalf("a daemon with no version should read as older: %q", n)
+	for _, c := range []struct{ daemon, mine, remote, want string }{
+		{"0.24.0", "0.23.0", "", "This app is v0.23.0, the daemon is v0.24.0. Update to continue: smithy update"},
+		{"0.24.0", "0.23.0", "box", "This app is v0.23.0, the daemon is v0.24.0. Update to continue: smithy update"},
+		{"0.22.0", "0.23.0", "", "This app is v0.23.0, the daemon is v0.22.0. Update to continue: smithy stop, then smithy (the daemon restarts on this binary)"},
+		{"0.9.0", "0.10.0", "box", "This app is v0.10.0, the daemon is v0.9.0. Update to continue: run smithy update on box, then smithy again"},
+		{"", "0.23.0", "", "This app is v0.23.0, the daemon is an older version. Update to continue: smithy stop, then smithy (the daemon restarts on this binary)"},
+	} {
+		if n := versionBlock(c.daemon, c.mine, c.remote); n != c.want {
+			t.Fatalf("%+v:\n got %q", c, n)
+		}
 	}
 }
 

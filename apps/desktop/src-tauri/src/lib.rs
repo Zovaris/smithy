@@ -595,6 +595,13 @@ fn home_art(app: AppHandle, n: u8) -> Result<tauri::ipc::Response, String> {
         .map_err(|e| e.to_string())
 }
 
+// update_app is the version gate's "Update the app" (the daemon runs a newer smithy): the tray's
+// Check for updates, started from the page; the app restarts on the new version.
+#[tauri::command]
+fn update_app(app: AppHandle) {
+    tauri::async_runtime::spawn(update(app));
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -604,7 +611,8 @@ pub fn run() {
             set_os_notify,
             glass_state,
             set_glass,
-            glass_theme
+            glass_theme,
+            update_app
         ])
         .plugin(tauri_plugin_single_instance::init(|app, argv, _| {
             let _ = open_main(app);
