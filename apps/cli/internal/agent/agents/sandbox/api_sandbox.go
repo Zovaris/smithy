@@ -18,8 +18,6 @@ func APIShell(mode string, p Probe, paths SandboxPaths) (func([]string) []string
 	switch mode {
 	case "off", "":
 		return nil, nil
-	case "container":
-		return nil, ErrContainerRemoved
 	case "native":
 	default:
 		return nil, fmt.Errorf("unknown sandbox mode %q", mode)
