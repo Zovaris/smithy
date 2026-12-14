@@ -1,3 +1,0 @@
-### Details
-
-- `smithy stop` signals the recorded daemon pid again when the daemon is hung (alive, but not answering `/v1/hello`). It signals only when the pid is alive, its `ps` command name contains `smithy` (basename, case-insensitive), and its start time matches `pid_start` when recorded; it sends SIGTERM, waits 5s, then SIGKILL only if it is still the same smithy process. A pid that fails the check (reused by another program) is never signaled, and a stale daemon.json is removed and reported. Trade-off: on Windows the process name is not read, so a hung daemon there still is not stopped, and a healthy daemon is identified by its hello answer instead.

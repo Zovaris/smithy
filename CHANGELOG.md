@@ -12,6 +12,144 @@ Older versions: [docs/changelogs/archive.md](docs/changelogs/archive.md).
 
 ## Unreleased
 
+## v0.32.0 — 2026-12-13
+
+### Highlights
+
+- A missing agent CLI gets an Install button in the web and the TUI: it runs that CLI's install
+  command after you confirm it, instead of only copying the command.
+- The smithy mark is now the smithy-web mark: an anvil with a diamond on top, in one orange colour.
+  It replaces the steel anvil in the app, the favicon, and the desktop app and tray icons.
+- See which commits are signed: `smithy commit signatures [<range>]` lists each commit as signed,
+  unsigned, bad or unknown with a summary line; `--require` exits 1 unless every one is validly
+  signed, so it can gate a script. `/commits` in the TUI and the web marks signed (✓), bad (✗)
+  and uncheckable (?) commits.
+- Opt-in check on pull: `git.verify_signatures` (`off`, `warn`, `require`; default `off`). When
+  `smithy cleanup` fast-forwards the local base branch to origin, `warn` names the new commits that
+  are not validly signed, and `require` names them and leaves the branch where it was.
+- Auto-compaction threshold is now a choice of 50, 60, 70, 80 or 90% of the context window
+  (`session.auto_compact_percent`, a selector in the TUI and web settings; default 90%). Other
+  values are refused with an error.
+- With auto-compaction off, a fixed safety net still compacts at 95% of the window, so a turn never
+  runs into the model's hard limit.
+- The Docker image's published port reaches the daemon: `docker run -p 127.0.0.1:7477:7477` (the
+  README's command) works. Outside the image nothing changes; the daemon still listens on loopback only.
+- Context limit: cap the context window for all models (`context.limit`), per provider
+  (`context.limit_providers`) or per model (`context.limit_models`); the narrowest one set wins.
+  The web settings pick it from steps of 100k, the model default or a custom value.
+- Smithy starts on a machine with no agent CLI installed. Before, the daemon exited at once and
+  bare `smithy` said only that it "exited before it listened".
+- A conversation nobody wrote in for 30 minutes is compacted on its own, as `/compact` would;
+  `session.idle_compact` sets the wait (`15m`, `40`) or turns it `off`.
+- One install: `install.sh` installs the full CLI with its skills. The server, client and both roles
+  are gone, so a fresh install chats without a saved server.
+- Faster to open long chats, a smaller binary and a quicker `smithy doctor`.
+- Smaller and faster start: `smithy` no longer carries the model SDKs; they run in a helper, `smithy-ai`, that starts only for a model call (the binary goes from 69 MB to 40 MB, `--version` from 8.3 to 6.1 ms).
+- The web app, the desktop app and the TUI now run exactly the same smithy version as the daemon
+  they talk to. On a mismatch they stop with "This app is vX, the daemon is vY. Update to
+  continue." and one button that updates the side that is behind.
+- Breaking, old paths removed: the live socket no longer accepts `?token=` (old clients get 401;
+  update them); `daemon.idle_exit` and `--idle-exit` are gone and an old `daemon.idle_exit` in
+  your config is now ignored without a warning (use `daemon.mode` and `daemon.linger`); a stale
+  `auto.sandbox container` setting is refused (set it to `off` or `native`). A daemon older than
+  v0.32 has no update button, so update it once with `smithy update`.
+
+### New
+
+- `SMITHY_DAEMON_LISTEN_ALL=1` makes the daemon listen on every interface (port `daemon.port`). It
+  refuses to start without the daemon token. Every `/v1` route but `GET /v1/hello` needs the daemon
+  token with a loopback Host; pairing, webhooks and paired devices are not served on that listener.
+
+### Fixed
+
+- The container listener (`SMITHY_DAEMON_LISTEN_ALL=1`) now refuses `POST /v1/update`, even with the daemon token. Update the daemon from the host.
+- `smithy uninstall` stops the daemon only when the recorded pid is still the smithy daemon; a pid reused by another program is left alone and the output says so.
+
+### Details
+
+- A long streaming session re-renders only the item that changed: each finished answer in view keeps its Markdown, footer and image refs instead of rebuilding them on every streamed token (`TurnRow` in `features/chat/conversation.tsx`, memoised on its item).
+- The answer footer's time formatter is built once instead of on every render (`lib/turnmeta.ts`).
+- A long streamed reply parses and renders only its open block on each token: finished blocks are kept as they were (`advance` and `Md` in `components/md.tsx`), so the per-token cost no longer grows with the reply.
+- The daemon runs only the catalog's install command for a named agent, never text from the
+  request. Entries that only name a page (dsh) have no Install button; Copy stays.
+- `POST /v1/setup/agents/install` runs the command with a 10-minute limit, one install at a time,
+  and reports whether the daemon's PATH now finds the CLI.
+- In the TUI, picking a missing agent shows its command; picking it again installs it.
+- The desktop icon keeps its dark rounded badge, the web icons keep their full dark square, and the
+  tray icon stays a black template.
+- Installed web apps pick up the new icons after a reload: the offline shell cache moved to v8.
+- Signature states come from git's own check (`%G?`), so they follow your `gpg.format`,
+  `gpg.ssh.allowedSignersFile` and keyring. A good signature from an untrusted key counts as signed;
+  expired, revoked and uncheckable signatures are unknown.
+- Smithy installs no git hooks for this.
+- The window is the model's, or the context limit (`context.limit`) when one caps it. A context
+  limit no longer turns auto-compaction on by itself; the 95% safety net covers it.
+- CLI sessions, API sessions and the `smithy agent` API helper all follow the same rule (the
+  percent when auto-compaction is on, 95% when off); API runs used a fixed 80% of the cap before.
+- TK-227. `ListenAll` (auth.go) binds `0.0.0.0` and refuses an empty token; `ContainerHandler`
+  (server.go) gates `/v1` on `Authorize`. The Started hook (main.go) serves it in place of the
+  loopback TCP server and reports `daemon.json`'s address as `127.0.0.1:<port>` so local clients keep
+  working. The Unix socket is unchanged.
+- The image sets the opt-in (`deploy/docker/Dockerfile`) and exposes 7477. It holds no token; the
+  daemon creates `daemon.token` in the volume on first start, as before.
+- The cap sets the window shown as context usage (`/context` names the level that set it), the
+  auto-compaction threshold, the earlier conversation a CLI turn carries, and when API sessions
+  compact their own messages. A cap above a model's window changes nothing.
+- codex receives it as `-c model_context_window=<n>`; claude has no documented option, so the cap
+  applies to Smithy's own display and compaction there.
+- Security fix, container listener (`SMITHY_DAEMON_LISTEN_ALL=1`). `ContainerHandler` (server.go) exempted every OPTIONS from the daemon token, so a paired device's token got past the listener's check and reached the method-less routes (`/v1/servers/{name}/{rest...}`, `/v1/remote/tailnet`), which refused it only inside the handler. Now only a true CORS preflight from a `daemon.origins` origin (`answersPreflight`, origins.go; answered by `cors` before any route) passes without a token; every other request needs the daemon token, as on the other routes. The loopback listener is unchanged.
+- `SMITHY_DAEMON_LISTEN_ALL=1` with a run that does not write `daemon.json` (`smithy --standalone`) now refuses to start with an error (main.go) instead of silently staying on loopback.
+- The daemon no longer needs an agent CLI to start: chat, the API and the desktop app run without
+  one. The autonomous loop (`smithy auto`) waits for an agent, shows `no agent` in its state, logs
+  that once, and picks up an agent installed later without a restart. `smithy auto serve --once`
+  still fails without one, since it has no loop to wait in.
+- When the background daemon exits before it listens, the error now carries the daemon log's last
+  line, not only the log's path.
+- `smithy stop` signals the recorded daemon pid again when the daemon is hung (alive, but not answering `/v1/hello`). It signals only when the pid is alive, its `ps` command name contains `smithy` (basename, case-insensitive), and its start time matches `pid_start` when recorded; it sends SIGTERM, waits 5s, then SIGKILL only if it is still the same smithy process. A pid that fails the check (reused by another program) is never signaled, and a stale daemon.json is removed and reported. Trade-off: on Windows the process name is not read, so a hung daemon there still is not stopped, and a healthy daemon is identified by its hello answer instead.
+- TK-241. A `daemon.json` left in a container volume after `docker rm -f` no longer makes the next container refuse to start with "already running". The daemon counts a recorded process as running only when it is alive and a smithy daemon answers `/v1/hello` at the recorded address; otherwise the file is stale and is removed before the start. A real running daemon still refuses a second start, and `smithy stop` only signals a process it can verify.
+- The wait restarts after every message, turn or compaction. A running turn, a question waiting on
+  you, or a conversation already compacted with nothing new since is never compacted.
+- `install.sh` no longer asks server, client or both. `--server`, `--client` and `--both` are
+  accepted and ignored. The daemon starts when bare `smithy` needs it; `smithy daemon install`
+  stays a separate, optional service command.
+- The installer no longer sets `client.local_daemon off`, which left a client install unable to chat
+  without a saved server.
+- Daemon event path (streamed replies and tool events): `BenchmarkLoad*` in `daemon/scale_test.go`, 64 sessions on an M-series Mac. A streamed text chunk drops from 6.9 us and 43 allocs to 2.2 us and 0 allocs (the reply's /btw tail is kept in a reused buffer and set under a per-session lock, not `sv.mu`, so chunks no longer wait behind store writes); a tool event drops from 103 to 19 allocs. Redact skips the secret rules a text cannot match (`work/proof`), with output unchanged. API and stored events are unchanged.
+- Release builds add `ts_omit_*` tags for tailscale features the tailnet node does not use; the tags
+  now live in `tools/scripts/release-tags.txt`, read by the release script and CI (ADR 0020
+  amended). With the change below, the darwin/arm64 binary goes from 73.8 MB to 70.4 MB.
+- The OpenAI and OpenRouter providers build only the Chat Completions or Responses service, not
+  the full `openai.NewClient`, which linked every OpenAI service.
+- `smithy-md --batch` renders across the CPUs, one glamour renderer per worker: opening a
+  500-reply chat takes 47 ms instead of 120 ms (`BenchmarkChatMarkdown/open500`).
+- `smithy doctor` starts `gh auth status` (a GitHub round trip) in the background while the
+  local checks run.
+- Tests: the chat tasks and stats panels and markdown settle use the `tick` hook, so no 2 s
+  command wait (chat package 16 s to 6 s); `wait` shortens its first-poll retry delay; the new
+  `testkit.Exe` writes each fake gh/git/agent script once, content-addressed, and hard-links it,
+  since macOS scans every new executable on its first run (warden package 20 s to 5 s). The
+  `/chill` status test no longer fails when the random verb is "stoking".
+- `aiwire` is the protocol (one JSON call on stdin, events on stdout); `aihost` holds the SDK clients and is linked only by `cmd/smithy-ai`; `apiloop/provider.New` runs the helper (found beside smithy, `SMITHY_AI`, or PATH). ADR 0012 amended.
+- Releases, `install.sh` and the checkout launcher build and install `smithy-ai` beside `smithy`.
+- Regular expressions in the agent roles, roster, usage script and connect packages compile on first use (`internal/x/lazyre`), not at program start: `smithy --version` allocates 1.1 MB less at start (about 8.3 to 7.8 ms).
+- `uninstall` checks daemon identity with `daemon.IdentifiedAsSmithy` (the rule `smithy stop` uses), again at the signal; tests cover an unrelated live process and a smithy-named one. Container listener comment corrected (`daemon/server.go`).
+- CI: the changelog fragment check runs in its own `changelog` job. The `scope` job only routes, so the Go toolchain install no longer delays the go, web, skills and lint jobs.
+- TK-242. Removed the old-version paths: the deprecated `daemon.idle_exit` setting and the `smithy daemon --idle-exit` flag (use `daemon.mode` and `daemon.linger`, or `--mode` and `--linger`). The TUI and web app no longer fall back for a daemon without `/v1/services`, and the web storage page no longer says a server is older. `smithy uninstall` no longer looks for the removed container sandbox networks; it still removes `smithy-*` images. A stale `auto.sandbox container` setting now gets the generic "not off or native" error.
+- TK-242. The live channel no longer takes the token in the URL (`/v1/live?token=`). The daemon answers it 401, and the web app no longer falls back to it. The live channel takes a ticket from `POST /v1/live/ticket` (ADR 0022), or the `Authorization` header. A daemon from before v0.30 or a client that still sends `?token=` must be updated.
+- On connect a client reads `GET /v1/hello` and compares major.minor.patch; a dev build on either
+  side is not checked. Clients send `X-Smithy-Version`, and the daemon answers any other version
+  with 426 Upgrade Required and both versions; `GET /v1/hello` stays open (TK-243).
+- The one-click update: the page the daemon serves reloads (the daemon serves its own build). The
+  desktop app installs its update through its updater and restarts when the daemon is newer. When
+  the daemon on this machine is older, `POST /v1/update` runs `smithy update` and restarts the
+  daemon on the new binary (service or background), and the page reloads once hello answers with
+  its version. A daemon on another machine shows `smithy update` to run there.
+- The TUI exits with the same message and the command: `smithy update` when the daemon is newer,
+  `smithy stop, then smithy` when the daemon on this machine is older, `smithy update` on the server
+  when a remote one is.
+- Daemons before this release have no `POST /v1/update`: update them once by hand with
+  `smithy update`. ADR 0024 amended: no supported version range.
+
 ## v0.31.0 — 2026-12-10 — Orchestration update
 
 ### Highlights
@@ -183,28 +321,3 @@ Older versions: [docs/changelogs/archive.md](docs/changelogs/archive.md).
   are off unless enabled); `SMITHY_IMAGES=kitty` still forces kitty.
 - Verify release commits against the check workflow and fall back to the
   release PR when the merge commit only ran the cache warm-up.
-
-## v0.30.2 — 2026-12-08 — Faster CI and desktop releases
-
-### Highlights
-
-- smithy is now licensed under Apache-2.0 (was MIT), and the smithy name and logo are covered by a
-  trademark policy.
-
-### Fixed
-
-- File previews avoid running secret-detection patterns on text that cannot
-  match them, keeping scans of ordinary source files responsive.
-- Desktop installers are published for macOS Apple Silicon, Linux x64 and Windows x64.
-  The macOS Intel CLI remains available.
-
-### Details
-
-- `LICENSE` is Apache-2.0; release archives and the desktop app ship it. New `TRADEMARKS.md` and
-  `SECURITY.md`; README links both. Releases up to v0.30.1 stay MIT (TK-187).
-- `TestFileOpensAWindow`: its 500ms limit is ten times wider under `-race`, which slows the handler about 9x against a plain read (failed at 542ms on CI).
-- CI selects Go, web, skill integration and launcher checks by changed path.
-  Pushes to main warm the Go cache with race coverage and the embedded web build;
-  pull requests and releases reuse the compiled dependencies.
-- Desktop builds start after the CLI release and share the Rust cache across tags.
-  Cold packaging can run for up to 30 minutes.
