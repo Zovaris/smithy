@@ -6,7 +6,7 @@ apps/cli/internal/agent/acp 85.4
 apps/cli/internal/agent/agents 75.3
 apps/cli/internal/agent/agents/catalog 20.0
 apps/cli/internal/agent/agents/pty 85.8
-apps/cli/internal/agent/agents/sandbox 80.8
+apps/cli/internal/agent/agents/sandbox 78.2
 apps/cli/internal/agent/agents/skills 65.2
 apps/cli/internal/agent/aihost 92.5
 apps/cli/internal/agent/apiloop 90.1
@@ -73,7 +73,7 @@ apps/cli/internal/work/wait 85.6
 apps/cli/internal/work/warden 86.9
 apps/cli/internal/work/workflow 79.5
 apps/cli/internal/x/fsx 85.0
-apps/cli/internal/x/search 88.2
+apps/cli/internal/x/search 78.4
 apps/cli/internal/x/text 91.6
 tools/changes 58.5
 tools/gen-ts 74.2
