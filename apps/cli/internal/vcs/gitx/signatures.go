@@ -38,11 +38,23 @@ func Signatures(dir string, rng ...string) ([]SigCommit, error) {
 	var cs []SigCommit
 	for _, rec := range strings.Split(out, "\x1e") {
 		f := strings.Split(strings.TrimLeft(rec, "\n"), "\x00")
-		if len(f) == 4 {
-			cs = append(cs, SigCommit{f[0], f[1], f[2], f[3]})
+		if len(f) != 4 {
+			continue
 		}
+		// git says N (none) when it can't run the signing program (no gpg installed), so a
+		// signed commit git could not check is unknown, never unsigned.
+		if f[1] == "N" && hasSigHeader(dir, f[0]) {
+			f[1] = "E"
+		}
+		cs = append(cs, SigCommit{f[0], f[1], f[2], f[3]})
 	}
 	return cs, nil
+}
+
+func hasSigHeader(dir, sha string) bool {
+	raw, err := ghx.Run("git", "-C", dir, "cat-file", "commit", sha)
+	head, _, _ := strings.Cut(raw, "\n\n")
+	return err == nil && (strings.Contains(head, "\ngpgsig ") || strings.Contains(head, "\ngpgsig-sha256 "))
 }
 
 // SigSummary is the one-line count, e.g. "3 commits: 2 signed, 1 unsigned".
