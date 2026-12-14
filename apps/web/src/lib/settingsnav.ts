@@ -403,7 +403,8 @@ const PLAIN: Record<string, string> = {
   "session.goal_max_turns": "Turns a session takes on its own toward a goal before it hands back to you.",
   "session.goal_max_cost": "Dollars a goal may spend before it stops. 0: no cap.",
   "session.auto_compact": "Summarize older messages when the context fills up; the full transcript is kept.",
-  "session.auto_compact_percent": "How full the context gets before it is summarized.",
+  "session.auto_compact_percent":
+    "How full the context gets before it is summarized. With auto-compaction off, a safety net compacts at 95%.",
   "session.idle_compact": "Compact a conversation nobody wrote in for this long, such as 30m. Off: never.",
   "context.limit": "Cap the context window of every model. A cap above a model's own window changes nothing.",
   "context.limit_providers": "Cap the context window per agent or provider; overrides the cap for all models.",
