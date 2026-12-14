@@ -587,9 +587,10 @@ func (sv *Server) Handler() http.Handler {
 // ContainerHandler is the SMITHY_DAEMON_LISTEN_ALL listener, the one a container's published port
 // reaches. Every /v1 route but GET /v1/hello needs the daemon token with a loopback Host, checked
 // as on the loopback listener (Authorize). The one exception is a true CORS preflight from a listed
-// origin (answersPreflight), which cors answers without reaching any route. Paired devices, Tailscale
-// logins and the pairing and webhook routes are not served here, since they need no token. The web
-// shell's files carry no secret and stay as they are on loopback (ShellAllowed).
+// origin (answersPreflight), which cors answers without reaching any route. Paired devices and
+// Tailscale logins are refused here: only the daemon token passes, and that includes the pairing and
+// webhook routes, which the loopback listener serves without it. The web shell's files carry no
+// secret and stay as they are on loopback (ShellAllowed).
 func (sv *Server) ContainerHandler() http.Handler {
 	h := sv.Handler()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
