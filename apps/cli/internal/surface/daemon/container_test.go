@@ -116,6 +116,8 @@ func TestContainerListenerNeedsToken(t *testing.T) {
 		{"daemon token from a non-loopback Host", "GET", "/v1/servers", testToken, "203.0.113.7:7477", 401},
 		{"daemon token from a loopback Host", "GET", "/v1/servers", testToken, "localhost:7477", 200},
 		{"daemon token on loopback 127.0.0.1", "GET", "/v1/servers", testToken, "", 200},
+		{"update with the daemon token is refused", "POST", "/v1/update", testToken, "localhost:7477", 403},
+		{"update without a token is refused", "POST", "/v1/update", "", "", 403},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
