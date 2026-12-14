@@ -67,7 +67,10 @@ function useTree(server: string, on: boolean): Tree | null | "error" {
   const [t, set] = useState<Tree | null | "error">(null);
   useEffect(() => {
     if (!on) return;
-    Promise.all([read<ProjectList>(server, "/v1/projects"), read<{ sessions: Sess[] }>(server, "/v1/sessions?limit=50")]).then(
+    Promise.all([
+      read<ProjectList>(server, "/v1/projects"),
+      read<{ sessions: Sess[] }>(server, "/v1/sessions?limit=50"),
+    ]).then(
       ([p, s]) => set({ projects: p.projects ?? [], sessions: (s.sessions ?? []).filter((x) => !x.archived) }),
       () => set("error"),
     );
@@ -89,7 +92,13 @@ function go(server: string, hash: string, dir?: string) {
 
 function Projects({ server }: { server: string }) {
   const t = useTree(server, true);
-  if (t === null) return <span class="srv-note"><span class="st run" />Reading projects…</span>;
+  if (t === null)
+    return (
+      <span class="srv-note">
+        <span class="st run" />
+        Reading projects…
+      </span>
+    );
   if (t === "error") return <span class="srv-note">Could not read its projects</span>;
   if (!t.projects.length) return <span class="srv-note">No projects yet</span>;
   const cur = location.hash.startsWith("#/s/") ? decodeURIComponent(location.hash.slice(4)) : "";
@@ -98,35 +107,76 @@ function Projects({ server }: { server: string }) {
       {t.projects.map((p) => (
         <div class="srv-proj">
           <button class="srv-row" onClick={() => go(server, "#/new", p.dir)} title={p.dir}>
-            <Icon name="folder" size={14} /><span class="t">{p.name}</span>
+            <Icon name="folder" size={14} />
+            <span class="t">{p.name}</span>
           </button>
-          {t.sessions.filter((s) => s.dir === p.dir).slice(0, 8).map((s) => (
-            <button class="srv-row srv-sess" onClick={() => go(server, `#/s/${encodeURIComponent(s.id)}`)} aria-current={server === currentServer() && s.id === cur ? "page" : undefined} title={s.title || s.id}>
-              <St s={s.status} word="" /><span class="t">{s.title || s.id}</span>
-            </button>
-          ))}
+          {t.sessions
+            .filter((s) => s.dir === p.dir)
+            .slice(0, 8)
+            .map((s) => (
+              <button
+                class="srv-row srv-sess"
+                onClick={() => go(server, `#/s/${encodeURIComponent(s.id)}`)}
+                aria-current={server === currentServer() && s.id === cur ? "page" : undefined}
+                title={s.title || s.id}
+              >
+                <St s={s.status} word="" />
+                <span class="t">{s.title || s.id}</span>
+              </button>
+            ))}
         </div>
       ))}
     </>
   );
 }
 
-function Group({ name, label, url, online, here, loading, onRetry }: { name: string; label: string; url: string; online: boolean; here: boolean; loading: boolean; onRetry: () => void }) {
+function Group({
+  name,
+  label,
+  url,
+  online,
+  here,
+  loading,
+  onRetry,
+}: {
+  name: string;
+  label: string;
+  url: string;
+  online: boolean;
+  here: boolean;
+  loading: boolean;
+  onRetry: () => void;
+}) {
   const [open, setOpen] = useState(here);
   const via = name ? transportOf(url) : "";
   const st = loading ? "working" : online ? "ready" : "missing";
   return (
     <div class={"srv-grp" + (online || loading ? "" : " off")} aria-label={`Server ${label}`}>
-      <button class="srv-name" aria-expanded={open} aria-current={here ? "true" : undefined} onClick={() => setOpen(!open)} disabled={!online || loading} title={url || label}>
+      <button
+        class="srv-name"
+        aria-expanded={open}
+        aria-current={here ? "true" : undefined}
+        onClick={() => setOpen(!open)}
+        disabled={!online || loading}
+        title={url || label}
+      >
         <Icon name="down" size={14} />
         <St s={st} word="" />
         <span class="t">{label}</span>
         {via && <span class="srv-via">{via}</span>}
       </button>
-      {loading && <span class="srv-note"><span class="st run" />{connectingLabel(via)}</span>}
+      {loading && (
+        <span class="srv-note">
+          <span class="st run" />
+          {connectingLabel(via)}
+        </span>
+      )}
       {!loading && !online && (
         <span class="srv-note">
-          offline<button class="srv-retry" onClick={onRetry}>Retry</button>
+          offline
+          <button class="srv-retry" onClick={onRetry}>
+            Retry
+          </button>
         </span>
       )}
       {open && online && !loading && <Projects server={name} />}
@@ -146,11 +196,32 @@ export function Servers({ rows }: { rows: [List | null, () => void] }) {
   return (
     <div class="srv-list" aria-label="Servers">
       <h5 class="srv-h">Servers</h5>
-      <Group name="" label={l?.self?.host?.split(".")[0] || "This machine"} url="" online here={cur === ""} loading={false} onRetry={retry} />
+      <Group
+        name=""
+        label={l?.self?.host?.split(".")[0] || "This machine"}
+        url=""
+        online
+        here={cur === ""}
+        loading={false}
+        onRetry={retry}
+      />
       {l === null ? (
-        <span class="srv-note"><span class="st run" />{connectingLabel("")}</span>
+        <span class="srv-note">
+          <span class="st run" />
+          {connectingLabel("")}
+        </span>
       ) : (
-        others.map((r) => <Group name={r.name} label={r.name} url={r.url} online={r.online} here={r.name === cur} loading={busy === r.name} onRetry={() => (setBusy(r.name), retry())} />)
+        others.map((r) => (
+          <Group
+            name={r.name}
+            label={r.name}
+            url={r.url}
+            online={r.online}
+            here={r.name === cur}
+            loading={busy === r.name}
+            onRetry={() => (setBusy(r.name), retry())}
+          />
+        ))
       )}
     </div>
   );

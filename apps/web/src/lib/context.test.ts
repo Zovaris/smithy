@@ -4,7 +4,9 @@ import { balance, rows } from "./ctxparts";
 
 describe("context telemetry", () => {
   it("reads share and cache, leaving out what is unknown", () => {
-    expect(telemetry({ used: 24000 }, 200000, { input_tokens: 15, cache_read_tokens: 85, cache_read_known: true })).toBe("12% ctx · cache 85%");
+    expect(
+      telemetry({ used: 24000 }, 200000, { input_tokens: 15, cache_read_tokens: 85, cache_read_known: true }),
+    ).toBe("12% ctx · cache 85%");
     expect(telemetry({ used: 24000, est: true }, 200000)).toBe("~12% ctx");
     expect(telemetry({ used: 2400 }, 0)).toBe("2.4k ctx");
     expect(telemetry(undefined, 200000, { input_tokens: 10 })).toBe("");
@@ -21,11 +23,37 @@ describe("context telemetry", () => {
 
 describe("context categories", () => {
   it("balances estimates to the measured prompt like the daemon", () => {
-    expect(balance([{ name: "System prompt", tokens: 90 }], 100)).toEqual([{ name: "System prompt", tokens: 90 }, { name: "Other", tokens: 10 }]);
-    expect(balance([{ name: "A", tokens: 50 }, { name: "B", tokens: 150 }, { name: "C", tokens: 0 }], 100)).toEqual([{ name: "A", tokens: 25 }, { name: "B", tokens: 75 }]);
+    expect(balance([{ name: "System prompt", tokens: 90 }], 100)).toEqual([
+      { name: "System prompt", tokens: 90 },
+      { name: "Other", tokens: 10 },
+    ]);
+    expect(
+      balance(
+        [
+          { name: "A", tokens: 50 },
+          { name: "B", tokens: 150 },
+          { name: "C", tokens: 0 },
+        ],
+        100,
+      ),
+    ).toEqual([
+      { name: "A", tokens: 25 },
+      { name: "B", tokens: 75 },
+    ]);
   });
   it("lists categories, the buffer and free space, marking only the largest", () => {
-    const r = rows({ breakdown: true, parts: [{ name: "System prompt", tokens: 3000 }, { name: "Messages", tokens: 7000 }], reserved: 40000 }, 10000, 100000);
+    const r = rows(
+      {
+        breakdown: true,
+        parts: [
+          { name: "System prompt", tokens: 3000 },
+          { name: "Messages", tokens: 7000 },
+        ],
+        reserved: 40000,
+      },
+      10000,
+      100000,
+    );
     expect(r.map((x) => [x.name, x.tokens, x.pct, !!x.big])).toEqual([
       ["System prompt", 3000, "3.0%", false],
       ["Messages", 7000, "7.0%", true],
@@ -47,7 +75,9 @@ describe("cache row", () => {
     expect(cacheRow({ ...base, cache_expires_at: "2026-12-09T11:59:00Z" }, now)).toBe("85% · expired");
   });
   it("shows a minimum expiry as a floor in minutes", () => {
-    expect(cacheRow({ ...base, cache_expires_at: "2026-12-09T12:04:40Z", cache_expiry_minimum: true }, now)).toBe("85% · ≥ 4m");
+    expect(cacheRow({ ...base, cache_expires_at: "2026-12-09T12:04:40Z", cache_expiry_minimum: true }, now)).toBe(
+      "85% · ≥ 4m",
+    );
   });
   it("hides the countdown without an expiry and the row without a hit rate", () => {
     expect(cacheRow(base, now)).toBe("85%");

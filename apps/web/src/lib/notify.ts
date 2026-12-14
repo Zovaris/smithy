@@ -19,7 +19,16 @@ export function toneOf(title: string): Tone {
   return "success";
 }
 
-export const undoToast = (onUndo: () => void) => ({ duration: TOAST_MS, action: { label: "Undo", onClick: () => { onUndo(); return { title: "Undone", tone: "success" as const, action: null }; } } });
+export const undoToast = (onUndo: () => void) => ({
+  duration: TOAST_MS,
+  action: {
+    label: "Undo",
+    onClick: () => {
+      onUndo();
+      return { title: "Undone", tone: "success" as const, action: null };
+    },
+  },
+});
 
 // errorToast is a failure's island: the cause under the title.
 export const errorToast = (description?: string) => ({ description });
@@ -27,7 +36,11 @@ export const errorToast = (description?: string) => ({ description });
 let ready: Promise<typeof import("@zovaris/sephiro/toast")> | undefined;
 
 function load() {
-  ready ??= Promise.all([import("@zovaris/sephiro/toast"), import("@zovaris/sephiro/css/toast.css"), import("./island.css")]).then(([m]) => {
+  ready ??= Promise.all([
+    import("@zovaris/sephiro/toast"),
+    import("@zovaris/sephiro/css/toast.css"),
+    import("./island.css"),
+  ]).then(([m]) => {
     const host = document.body.appendChild(document.createElement("div"));
     render(h(m.SpringToaster, { position: TOAST_POSITION, offset: TOAST_OFFSET }), host);
     return m;

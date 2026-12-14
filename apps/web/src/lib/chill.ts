@@ -7,14 +7,19 @@ export const toastFade = (i: number, n: number) => [1, 0.7, 0.45][n - 1 - i] ?? 
 const busy = (s?: { status: string }) => s?.status === "working" || s?.status === "needs_you";
 
 // finished is the ids that were working before and are not now.
-export const finished = (before: Record<string, { status: string }>, after: Record<string, { status: string }>): string[] =>
-  Object.keys(before).filter((id) => busy(before[id]) && after[id] && !busy(after[id]));
+export const finished = (
+  before: Record<string, { status: string }>,
+  after: Record<string, { status: string }>,
+): string[] => Object.keys(before).filter((id) => busy(before[id]) && after[id] && !busy(after[id]));
 
 const kTok = (n: number) => (n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n));
 
 // status is "verb · 1m 15s · 3.8k tok · 40 tok/s · 2 running"; tokens and the rate (liveRate) only
 // once known; with nothing running, "all quiet".
-export function status(t: { verb: string; start?: string; out?: number; tps?: string; running: number }, now: number): string {
+export function status(
+  t: { verb: string; start?: string; out?: number; tps?: string; running: number },
+  now: number,
+): string {
   if (!t.running) return "all quiet · 0 running";
   const parts = [t.verb];
   const secs = t.start ? Math.max(0, Math.floor((now - Date.parse(t.start)) / 1000)) : 0;
@@ -29,7 +34,6 @@ export function status(t: { verb: string; start?: string; out?: number; tps?: st
 // permission is a decision.
 export const isAsk = (d: { id: string }) => !/^(decide|guard|perm):/.test(d.id);
 
-
 // IDLE_MS is how long the pointer rests before full-screen /chill hides it.
 export const IDLE_MS = 3000;
 
@@ -43,7 +47,11 @@ export function toggleFull(el: { requestFullscreen(): Promise<void> } | null, do
 
 // chillKey is what a key does over /chill: "full" for F, "leave" for Esc (unless full screen
 // takes it first, the browser's own way out), "reply" for ↑, else "". Typing keeps its keys.
-export function chillKey(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }, typing: boolean, full: boolean): "full" | "leave" | "reply" | "" {
+export function chillKey(
+  e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean },
+  typing: boolean,
+  full: boolean,
+): "full" | "leave" | "reply" | "" {
   if (e.key === "Escape") return full ? "" : "leave";
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return "";
   if (e.key === "f" || e.key === "F") return "full";

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://tidy.lukeed.com/2.2.1/schema.json",
+  "width": 120,
+  "quote": "double",
+  "js": {
+    "jsdoc": false
+  }
+}

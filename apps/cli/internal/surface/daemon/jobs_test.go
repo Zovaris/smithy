@@ -132,7 +132,7 @@ func TestStopJob(t *testing.T) {
 func TestJobsOnTheLiveChannel(t *testing.T) {
 	sv, url, id := jobSession(t)
 	_ = sv
-	c, err := liveDial(t, url, "?token="+testToken, nil)
+	c, err := liveDial(t, url, "?ticket="+ticketFor(t, url, auth), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -40,7 +40,7 @@ func TestLiveEventsBacklogThenPush(t *testing.T) {
 	if _, err := sv.Append("note", "", map[string]string{"n": "before"}); err != nil {
 		t.Fatal(err)
 	}
-	c, err := liveDial(t, hs.URL, "?token="+testToken, nil)
+	c, err := liveDial(t, hs.URL, "?ticket="+ticketFor(t, hs.URL, auth), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestLiveNeedsTokenAndOrigin(t *testing.T) {
 	if _, err := liveDial(t, hs.URL, "?token=wrong", nil); err == nil {
 		t.Fatal("wrong token accepted")
 	}
-	if _, err := liveDial(t, hs.URL, "?token="+testToken, http.Header{"Origin": {"http://evil.example"}}); err == nil {
+	if _, err := liveDial(t, hs.URL, "?ticket="+ticketFor(t, hs.URL, auth), http.Header{"Origin": {"http://evil.example"}}); err == nil {
 		t.Fatal("foreign origin accepted")
 	}
 	c, err := liveDial(t, hs.URL, "", http.Header{"Authorization": {"Bearer " + testToken}})
@@ -149,7 +149,7 @@ func TestEventsSSEIsGone(t *testing.T) {
 
 func TestChangedPublishesOnlyDifferences(t *testing.T) {
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
-	c, err := liveDial(t, hs.URL, "?token="+testToken, nil)
+	c, err := liveDial(t, hs.URL, "?ticket="+ticketFor(t, hs.URL, auth), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the release assets into <out> (default dist): per platform one archive,
-# smithy-<os>-<arch>.tar.gz (smithy-windows-amd64.zip on Windows), holding smithy, smithy-md, rg,
+# smithy-<os>-<arch>.tar.gz (smithy-windows-amd64.zip on Windows), holding smithy, smithy-md, smithy-ai, rg,
 # LICENSE and ripgrep-LICENSE.txt; then smithy-skills.tar.gz and checksums.txt.
 # Usage: tools/scripts/release-build.sh <version> [out]. SMITHY_TARGETS limits the platforms (local runs).
 # The release workflow runs it on the tag; run it locally to see the asset set.
@@ -17,14 +17,16 @@ pack() { # pack <archive.tar.gz> <dir> <files...>
   if [ -n "$gnutar" ]; then tar -czf "$a" -C "$d" --owner=0 --group=0 --numeric-owner "$@"; else tar -czf "$a" -C "$d" --uid 0 --gid 0 "$@"; fi
 }
 
+tags=$(paste -sd, "$root/tools/scripts/release-tags.txt") # ADR 0020
 SMITHY_TARGETS=$targets sh "$root/tools/scripts/fetch-ripgrep.sh" "$stage"
 for t in $targets; do
   os=${t%/*}; arch=${t#*/}; x=; [ "$os" = windows ] && x=.exe
   d="$stage/$os-$arch"; mkdir -p "$d"
-  (cd "$root" && GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -ldflags "-s -w -X main.version=$version" -o "$d/smithy$x" ./apps/cli/cmd/smithy)
+  (cd "$root" && GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -tags "$tags" -trimpath -ldflags "-s -w -X main.version=$version" -o "$d/smithy$x" ./apps/cli/cmd/smithy)
   (cd "$root" && GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$d/smithy-md$x" ./apps/cli/cmd/smithy-md)
+  (cd "$root" && GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -tags "$tags" -trimpath -ldflags "-s -w" -o "$d/smithy-ai$x" ./apps/cli/cmd/smithy-ai)
   cp "$root/LICENSE" "$d/LICENSE"; cp "$stage/ripgrep-LICENSE.txt" "$d/ripgrep-LICENSE.txt"
-  files="smithy$x smithy-md$x rg$x LICENSE ripgrep-LICENSE.txt"
+  files="smithy$x smithy-md$x smithy-ai$x rg$x LICENSE ripgrep-LICENSE.txt"
   if [ "$os" = windows ]; then
     # shellcheck disable=SC2086
     (cd "$d" && zip -q -9 -X "$out/smithy-$os-$arch.zip" $files)

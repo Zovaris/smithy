@@ -15,7 +15,12 @@ export default function InfoPanel({ info, onClose }: { info: Info; onClose: () =
         {info.lines.map((l) => {
           if (l.startsWith("#")) return <SectionHeader as="h3" title={l.slice(1)} />;
           const [k, d] = l.split("\t");
-          return <div class="top2"><span class="mono">{k}</span>{d && <span class="t3">{d}</span>}</div>;
+          return (
+            <div class="top2">
+              <span class="mono">{k}</span>
+              {d && <span class="t3">{d}</span>}
+            </div>
+          );
         })}
       </div>
     </Dialog>

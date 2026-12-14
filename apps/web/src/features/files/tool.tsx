@@ -10,9 +10,28 @@ const CommitLog = lazy(() => import("../commits/log"));
 export default function SessionTool({ tool, dir, onClose }: { tool: Tool; dir?: string; onClose: () => void }) {
   return (
     <Suspense fallback={null}>
-      {tool.kind === "pr" ? <PRViewer key={tool.sha ?? ""} id={tool.id} dir={dir} at={tool.at} sha={tool.sha} back={tool.back} onClose={onClose} />
-        : tool.kind === "commits" ? <CommitLog id={tool.id} at={tool.at} onClose={onClose} />
-        : <Explorer key={tool.path + ":" + tool.line} id={tool.id} dir={dir} path={tool.path} line={tool.line} onClose={onClose} />}
+      {tool.kind === "pr" ? (
+        <PRViewer
+          key={tool.sha ?? ""}
+          id={tool.id}
+          dir={dir}
+          at={tool.at}
+          sha={tool.sha}
+          back={tool.back}
+          onClose={onClose}
+        />
+      ) : tool.kind === "commits" ? (
+        <CommitLog id={tool.id} at={tool.at} onClose={onClose} />
+      ) : (
+        <Explorer
+          key={tool.path + ":" + tool.line}
+          id={tool.id}
+          dir={dir}
+          path={tool.path}
+          line={tool.line}
+          onClose={onClose}
+        />
+      )}
     </Suspense>
   );
 }

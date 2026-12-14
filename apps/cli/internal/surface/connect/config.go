@@ -3,8 +3,9 @@ package connect
 import (
 	"errors"
 	"path/filepath"
-	"regexp"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/auth"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
@@ -13,12 +14,12 @@ import (
 )
 
 var (
-	botTokenRe = regexp.MustCompile(`^[0-9]+:[A-Za-z0-9_-]+$`)
-	chatIDRe   = regexp.MustCompile(`^-?[0-9]+$`)
-	slackBotRe = regexp.MustCompile(`^xoxb-[A-Za-z0-9-]+$`)
-	slackAppRe = regexp.MustCompile(`^xapp-[A-Za-z0-9-]+$`)
-	discordRe  = regexp.MustCompile(`^[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{20,}$`)
-	slackChRe  = regexp.MustCompile(`^[CG][A-Z0-9]{6,}$`)
+	botTokenRe = lazyre.Lazy(`^[0-9]+:[A-Za-z0-9_-]+$`)
+	chatIDRe   = lazyre.Lazy(`^-?[0-9]+$`)
+	slackBotRe = lazyre.Lazy(`^xoxb-[A-Za-z0-9-]+$`)
+	slackAppRe = lazyre.Lazy(`^xapp-[A-Za-z0-9-]+$`)
+	discordRe  = lazyre.Lazy(`^[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{20,}$`)
+	slackChRe  = lazyre.Lazy(`^[CG][A-Z0-9]{6,}$`)
 )
 
 func idSet(key string) map[string]bool {

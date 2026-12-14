@@ -18,11 +18,18 @@ type Topic = { on(topic: string, f: (m: { data?: unknown }) => void): () => void
 
 // ask posts the question and resolves with its answer from the live topic (subscribed first, so
 // an answer that beats the reply is kept).
-export async function ask(id: string, q: string, turns: BtwTurn[], sock: Topic, post: (path: string, body: unknown) => Promise<BtwAnswer>): Promise<BtwAnswer> {
+export async function ask(
+  id: string,
+  q: string,
+  turns: BtwTurn[],
+  sock: Topic,
+  post: (path: string, body: unknown) => Promise<BtwAnswer>,
+): Promise<BtwAnswer> {
   const path = "/v1/sessions/" + encodeURIComponent(id) + "/btw";
   const th = turns.length ? { thread: turns } : {};
   const got = new Map<string, BtwAnswer>();
-  let want = "", done: (a: BtwAnswer) => void = () => {};
+  let want = "",
+    done: (a: BtwAnswer) => void = () => {};
   const answer = new Promise<BtwAnswer>((ok) => (done = ok));
   const off = sock.on("btw", (m) => {
     const a = m.data as BtwAnswer | undefined;
@@ -40,7 +47,8 @@ export async function ask(id: string, q: string, turns: BtwTurn[], sock: Topic, 
 }
 
 // addText is the message "Add to session" sends: the question and its answer.
-export const addText = (a: BtwAnswer) => "Side question: " + a.question + "\n\nAnswer (" + (a.model || "a quick side model") + "): " + a.answer;
+export const addText = (a: BtwAnswer) =>
+  "Side question: " + a.question + "\n\nAnswer (" + (a.model || "a quick side model") + "): " + a.answer;
 
 // Item is one question in the pane.
 export type Item = { key: number; id: string; q: string; a?: BtwAnswer; err?: string; added?: boolean };
@@ -48,7 +56,8 @@ export type Item = { key: number; id: string; q: string; a?: BtwAnswer; err?: st
 const KEEP = 24;
 
 // thread is what a follow-up carries: the answered pairs, oldest first.
-export const thread = (l: Item[]): BtwTurn[] => l.flatMap((x) => (x.a && !x.err ? [{ question: x.q, answer: x.a.answer ?? "" }] : []));
+export const thread = (l: Item[]): BtwTurn[] =>
+  l.flatMap((x) => (x.a && !x.err ? [{ question: x.q, answer: x.a.answer ?? "" }] : []));
 
 export const push = (l: Item[], it: Item) => [...l, it].slice(-KEEP);
 export const settle = (l: Item[], key: number, p: Partial<Item>) => l.map((x) => (x.key === key ? { ...x, ...p } : x));
@@ -72,19 +81,40 @@ function set(l: Item[]) {
 }
 
 function Card({ it }: { it: Item }) {
-  const add = () => it.a && sendMessage(it.id, addText(it.a)).then(() => set(settle(items, it.key, { added: true })), (e) => set(settle(items, it.key, { err: String((e as Error).message ?? e) })));
+  const add = () =>
+    it.a &&
+    sendMessage(it.id, addText(it.a)).then(
+      () => set(settle(items, it.key, { added: true })),
+      (e) => set(settle(items, it.key, { err: String((e as Error).message ?? e) })),
+    );
   return (
     <section class="btw-item" aria-busy={!it.a && !it.err}>
       <p class="btw-q">{it.q}</p>
-      {it.err ? <p class="btw-err">{it.err}</p> : it.a ? (
+      {it.err ? (
+        <p class="btw-err">{it.err}</p>
+      ) : it.a ? (
         <>
-          <div class="btw-a"><Md text={it.a.answer || "(no answer)"} /></div>
-          <p class="btw-meta">{(it.a.model || "side model") + (it.a.cost_usd != null ? " · $" + it.a.cost_usd.toFixed(4) : "") + (it.added ? " · added to the session" : " · not in the session's context")}</p>
+          <div class="btw-a">
+            <Md text={it.a.answer || "(no answer)"} />
+          </div>
+          <p class="btw-meta">
+            {(it.a.model || "side model") +
+              (it.a.cost_usd != null ? " · $" + it.a.cost_usd.toFixed(4) : "") +
+              (it.added ? " · added to the session" : " · not in the session's context")}
+          </p>
         </>
-      ) : <p class="btw-wait">Thinking… the turn goes on meanwhile.</p>}
+      ) : (
+        <p class="btw-wait">Thinking… the turn goes on meanwhile.</p>
+      )}
       <div class="btw-acts">
-        <Button variant="quiet" size="sm" onClick={() => set(drop(items, it.key))}>Dismiss</Button>
-        {!it.err && <Button variant="primary" size="sm" disabled={!it.a || it.added} onClick={add}>{it.added ? "Added" : "Add to session"}</Button>}
+        <Button variant="quiet" size="sm" onClick={() => set(drop(items, it.key))}>
+          Dismiss
+        </Button>
+        {!it.err && (
+          <Button variant="primary" size="sm" disabled={!it.a || it.added} onClick={add}>
+            {it.added ? "Added" : "Add to session"}
+          </Button>
+        )}
       </div>
     </section>
   );
@@ -110,17 +140,31 @@ function Pane({ items }: { items: Item[] }) {
     <aside class="btw" aria-label="By the way" onKeyDown={(e) => e.key === "Escape" && back()}>
       <header class="btw-head">
         <h2>By the way</h2>
-        <Button variant="quiet" size="sm" onClick={() => set([])}>Close</Button>
+        <Button variant="quiet" size="sm" onClick={() => set([])}>
+          Close
+        </Button>
       </header>
       <div class="btw-list" ref={list} aria-live="polite">
-        {items.map((it) => <Card key={it.key} it={it} />)}
+        {items.map((it) => (
+          <Card key={it.key} it={it} />
+        ))}
       </div>
       <form class="btw-ask" onSubmit={send}>
-        <label class="sr" for="btw-in">Follow-up question</label>
-        <textarea id="btw-in" rows={1} placeholder="Ask a follow-up" value={q} maxLength={2048}
+        <label class="sr" for="btw-in">
+          Follow-up question
+        </label>
+        <textarea
+          id="btw-in"
+          rows={1}
+          placeholder="Ask a follow-up"
+          value={q}
+          maxLength={2048}
           onInput={(e) => setQ(e.currentTarget.value)}
-          onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && send(e)} />
-        <Button variant="primary" size="sm" type="submit" disabled={!q.trim()}>Ask</Button>
+          onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && send(e)}
+        />
+        <Button variant="primary" size="sm" type="submit" disabled={!q.trim()}>
+          Ask
+        </Button>
       </form>
     </aside>
   );
@@ -139,5 +183,8 @@ export function open(id: string, q: string) {
   set(push(prev, { key, id, q }));
   new Promise<Topic>((ok) => withSock((s) => (ok(s), () => {})))
     .then((s) => ask(id, q, turns, s, postJSON))
-    .then((a) => set(settle(items, key, a.error ? { err: a.error } : { a })), (e) => set(settle(items, key, { err: String((e as Error).message ?? e) })));
+    .then(
+      (a) => set(settle(items, key, a.error ? { err: a.error } : { a })),
+      (e) => set(settle(items, key, { err: String((e as Error).message ?? e) })),
+    );
 }

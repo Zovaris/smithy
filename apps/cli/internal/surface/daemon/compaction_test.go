@@ -122,31 +122,40 @@ func TestDoCompactFailureRetainsPreviousSummary(t *testing.T) {
 	}
 }
 
-func TestAutoCompactionUsesOptInAndThreshold(t *testing.T) {
+// With session.auto_compact on, compaction starts at session.auto_compact_percent of the
+// effective window (the model's, or the context limit); off, only the 95% safety net applies.
+func TestAutoCompactionUsesPercentOrSafetyNet(t *testing.T) {
 	limits.Fake(t, limits.TestCatalog)
 	sv, _ := compactionTestServer(t)
 	cfg := filepath.Join(t.TempDir(), "config.json")
 	t.Setenv("SMITHY_CONFIG", cfg)
-	r := &compactTestRunner{}
-	l := &live{s: Session{ID: "s-auto", Model: "gpt-6-luna"}, runner: r, history: pairedHistory(12, "useful exchange")}
-	sv.sessions[l.s.ID] = l
-	l.context = &ContextReport{Model: "gpt-6-luna", Window: 272000, Used: 244799}
-	for _, tc := range []struct {
-		config string
-		queued bool
-	}{
-		{`{"session":{"auto_compact_percent":1}}`, false},
-		{`{"session":{"auto_compact":true,"auto_compact_percent":90}}`, false},
-		{`{"session":{"auto_compact":true,"auto_compact_percent":89}}`, true},
-	} {
-		if err := os.WriteFile(cfg, []byte(tc.config), 0o600); err != nil {
+	check := func(config string, window, used int64, want bool) {
+		t.Helper()
+		if err := os.WriteFile(cfg, []byte(config), 0o600); err != nil {
 			t.Fatal(err)
 		}
+		l := &live{s: Session{ID: "s-auto", Agent: "codex", Model: "gpt-6-luna"}, runner: &compactTestRunner{}, history: pairedHistory(12, "useful exchange")}
+		sv.sessions[l.s.ID] = l
+		l.context = &ContextReport{Model: "gpt-6-luna", Window: 272000, Used: used}
 		sv.maybeAutoCompact(l)
-		if l.compactRequested != tc.queued {
-			t.Errorf("queued %v for %s", l.compactRequested, tc.config)
+		if l.compactRequested != want {
+			t.Errorf("%s window %d used %d: queued %v, want %v", config, window, used, l.compactRequested, want)
 		}
 	}
+	for _, p := range []int64{50, 60, 70, 80, 90} {
+		on := fmt.Sprintf(`{"session":{"auto_compact":true,"auto_compact_percent":%d}}`, p)
+		capped := fmt.Sprintf(`{"session":{"auto_compact":true,"auto_compact_percent":%d},"context":{"limit":"200k"}}`, p)
+		check(on, 272000, 272000*p/100, true)
+		check(on, 272000, 272000*p/100-1, false)
+		check(capped, 200000, 200000*p/100, true)
+		check(capped, 200000, 200000*p/100-1, false)
+	}
+	for _, off := range []string{`{}`, `{"session":{"auto_compact_percent":50}}`} {
+		check(off, 272000, 272000*95/100-1, false)
+		check(off, 272000, 272000*95/100, true)
+	}
+	check(`{"context":{"limit":"200k"}}`, 200000, 189999, false)
+	check(`{"context":{"limit":"200k"}}`, 200000, 190000, true)
 }
 
 func TestInterruptedCompactionReplayIsRetryableAndNotActive(t *testing.T) {
@@ -212,3 +221,40 @@ func pairedHistory(n int, body string) []Exchange {
 }
 
 func slicesCloneExchanges(h []Exchange) []Exchange { return append([]Exchange(nil), h...) }
+
+// A context limit caps the window the report shows and the 95% safety net applies to the cap
+// with session.auto_compact off; a cap above the model's window changes nothing.
+func TestContextLimitCapsDisplayAndCompaction(t *testing.T) {
+	limits.Fake(t, limits.TestCatalog)
+	sv, _ := compactionTestServer(t)
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	for _, tc := range []struct {
+		config string
+		window int64
+		from   string
+		queued bool
+	}{
+		{`{}`, 272000, "", false},
+		{`{"context":{"limit":"200k"}}`, 200000, "global", true},
+		{`{"context":{"limit":"200k","limit_models":"gpt-6-luna=900k"}}`, 272000, "", false},
+		{`{"context":{"limit":"900k","limit_providers":"codex=250k"}}`, 250000, "provider", false},
+		{`{"context":{"limit_providers":"codex=250k","limit_models":"gpt-6-luna=210k"}}`, 210000, "model", true},
+	} {
+		if err := os.WriteFile(cfg, []byte(tc.config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		r := &compactTestRunner{}
+		l := &live{s: Session{ID: "s-cap", Agent: "codex", Model: "gpt-6-luna"}, runner: r, history: pairedHistory(12, "useful exchange")}
+		sv.sessions[l.s.ID] = l
+		l.context = &ContextReport{Model: "gpt-6-luna", Window: 272000, Used: 200000}
+		report := sessionContext(l.s, l.history)
+		if report.Window != tc.window || report.LimitFrom != tc.from {
+			t.Errorf("%s: report window %d from %q, want %d from %q", tc.config, report.Window, report.LimitFrom, tc.window, tc.from)
+		}
+		sv.maybeAutoCompact(l)
+		if l.compactRequested != tc.queued {
+			t.Errorf("%s: queued %v, want %v", tc.config, l.compactRequested, tc.queued)
+		}
+	}
+}

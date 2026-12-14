@@ -18,7 +18,9 @@ export function args(arg: string): { to: string; path: string } {
 
 // done is what the composer note says once the daemon answers.
 export const done = (h: Handoff): string =>
-  h.migrated ? "continued in session " + h.migrated + " on " + [h.agent, h.model].filter(Boolean).join(" ") + " from " + h.path : "handoff written: " + h.path;
+  h.migrated
+    ? "continued in session " + h.migrated + " on " + [h.agent, h.model].filter(Boolean).join(" ") + " from " + h.path
+    : "handoff written: " + h.path;
 
 export async function run(id: string, arg: string, note: (n: string) => void): Promise<void> {
   const { to, path } = args(arg);

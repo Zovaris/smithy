@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func TestStyle(t *testing.T) {
@@ -249,7 +251,7 @@ func TestCommitFailurePrintsErrorLast(t *testing.T) {
 		exec.Command("git", append([]string{"-C", dir}, a...)...).Run()
 	}
 	hook := filepath.Join(dir, ".git", "hooks", "pre-commit")
-	os.WriteFile(hook, []byte("#!/bin/sh\necho hook says no >&2\nexit 1\n"), 0o755)
+	testkit.Exe(hook, "#!/bin/sh\necho hook says no >&2\nexit 1\n")
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("x"), 0o644)
 	t.Chdir(dir)
 	old := os.Stderr
@@ -275,7 +277,7 @@ func TestVerifyConflictExit4(t *testing.T) {
 		if checks != "PENDING" {
 			js = strings.Replace(js, `"conclusion":""`, `"conclusion":"`+checks+`"`, 1)
 		}
-		os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\necho '"+js+"'\n"), 0o755)
+		testkit.Exe(filepath.Join(bin, "gh"), "#!/bin/sh\necho '"+js+"'\n")
 		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 		if c := VerifyMain([]string{dir, "b", "5"}); c != 4 {
 			t.Errorf("%s + CONFLICTING: exit %d, want 4", checks, c)

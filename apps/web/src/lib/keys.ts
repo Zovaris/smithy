@@ -6,11 +6,13 @@ const NAME: Record<string, string> = { mod: "Ctrl", alt: "Alt", shift: "Shift", 
 
 export const isMac = (platform: string) => /mac|iphone|ipad/i.test(platform);
 
-const nav = typeof navigator === "undefined" ? undefined : navigator as Navigator & { userAgentData?: { platform?: string } };
+const nav =
+  typeof navigator === "undefined" ? undefined : (navigator as Navigator & { userAgentData?: { platform?: string } });
 export const MAC = isMac(nav?.userAgentData?.platform || nav?.platform || "");
 
 // keys("mod+K") is "⌘K" on a Mac and "Ctrl+K" elsewhere; the last part is the key itself.
 export function keys(combo: string, mac = MAC): string {
-  const p = combo.split("+"), key = p.pop()!;
+  const p = combo.split("+"),
+    key = p.pop()!;
   return p.map((m) => (mac ? GLYPH : NAME)[m]).join(mac ? "" : "+") + (mac || !p.length ? "" : "+") + key;
 }

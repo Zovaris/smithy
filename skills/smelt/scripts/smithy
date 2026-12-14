@@ -27,9 +27,10 @@ for root in "$here/../../.." "$here/../.."; do
   if [ -f "$root/go.mod" ] && grep -q "^module github.com/$repo\$" "$root/go.mod" && command -v go >/dev/null 2>&1; then
     root=$(cd "$root" && pwd -P); key=$(printf %s "$root" | cksum | cut -d ' ' -f 1)
     bin="$data/dev/$key/smithy"
-    if [ ! -x "$bin" ] || [ -n "$(find "$root/apps/cli/cmd" "$root/apps/cli/internal" "$root/go.mod" -newer "$bin" -print 2>/dev/null | head -n 1)" ]; then
+    # smithy-ai sits beside the dev smithy, where smithy looks for it (provider.Find)
+    if [ ! -x "$bin" ] || [ ! -x "$data/dev/$key/smithy-ai" ] || [ -n "$(find "$root/apps/cli/cmd" "$root/apps/cli/internal" "$root/go.mod" -newer "$bin" -print 2>/dev/null | head -n 1)" ]; then
       mkdir -p "$data/dev/$key"
-      (cd "$root" && go build -trimpath -ldflags "-s -w -X main.version=dev" -o "$bin" ./apps/cli/cmd/smithy) >&2
+      (cd "$root" && go build -trimpath -ldflags "-s -w -X main.version=dev" -o "$bin" ./apps/cli/cmd/smithy && go build -trimpath -ldflags "-s -w" -o "$data/dev/$key/smithy-ai" ./apps/cli/cmd/smithy-ai) >&2
     fi
     exec "$bin" "$@"  # a dev build never takes over the smithy command on PATH
   fi

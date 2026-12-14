@@ -15,11 +15,63 @@ import (
 )
 
 type fakeSetup struct {
-	s       api.Setup
-	set     []string
-	kits    []api.KitChoice
-	install []string
-	fail    error
+	s             api.Setup
+	set           []string
+	kits          []api.KitChoice
+	install       []string
+	agentInstalls []string
+	agentFound    bool
+	fail          error
+}
+
+// A missing agent with an install command the app may run: the first pick shows the command, the
+// second runs it, and the result says whether the agent is on the PATH.
+func TestMissingAgentInstallsOnASecondPick(t *testing.T) {
+	t.Parallel()
+	f := firstRunSetup()
+	f.s.Agents[1].Installable = true
+	f.agentFound = true
+	m := sendKey(setupScene(f), ckey("enter"))
+	m = sendKey(m, ckey("down"))
+	m = sendKey(m, ckey("enter"))
+	if len(f.agentInstalls) != 0 || !strings.Contains(m.setupNote, "Pick it again to install it by running: npm install -g @openai/codex") {
+		t.Fatalf("the first pick must only show the command: ran %v, note %q", f.agentInstalls, m.setupNote)
+	}
+	m = sendKey(m, ckey("enter"))
+	if len(f.agentInstalls) != 1 || f.agentInstalls[0] != "codex" {
+		t.Fatalf("the second pick runs the install for codex: %v", f.agentInstalls)
+	}
+	if !strings.Contains(m.setupNote, "codex installed.") {
+		t.Fatalf("the result is shown: %q", m.setupNote)
+	}
+}
+
+// An agent the daemon's PATH cannot find after the install says so, instead of "installed".
+func TestInstalledAgentNotOnThePathSaysSo(t *testing.T) {
+	t.Parallel()
+	f := firstRunSetup()
+	f.s.Agents[1].Installable = true
+	f.agentFound = false
+	m := sendKey(setupScene(f), ckey("enter"))
+	m = sendKey(m, ckey("down"))
+	m = sendKey(m, ckey("enter"))
+	m = sendKey(m, ckey("enter"))
+	if !strings.Contains(m.setupNote, "can't find it on its PATH") {
+		t.Fatalf("a CLI off the PATH must be reported: %q", m.setupNote)
+	}
+}
+
+// A missing agent without a runnable command keeps the plain note: no install is offered.
+func TestMissingAgentWithoutAnInstallCommandOffersNothing(t *testing.T) {
+	t.Parallel()
+	f := firstRunSetup()
+	m := sendKey(setupScene(f), ckey("enter"))
+	m = sendKey(m, ckey("down"))
+	m = sendKey(m, ckey("enter"))
+	m = sendKey(m, ckey("enter"))
+	if len(f.agentInstalls) != 0 || !strings.Contains(m.setupNote, "is missing: npm install -g @openai/codex") {
+		t.Fatalf("no install offered: ran %v, note %q", f.agentInstalls, m.setupNote)
+	}
 }
 
 func (f *fakeSetup) Setup(context.Context) (api.Setup, error) { return f.s, f.fail }
@@ -36,6 +88,10 @@ func (f *fakeSetup) SetKit(_ context.Context, k api.KitChoice) error {
 func (f *fakeSetup) InstallSkills(_ context.Context, h string) (string, error) {
 	f.install = append(f.install, h)
 	return "installed 8 skills into claude", f.fail
+}
+func (f *fakeSetup) InstallAgent(_ context.Context, a string) (api.AgentInstall, error) {
+	f.agentInstalls = append(f.agentInstalls, a)
+	return api.AgentInstall{OK: true, Output: "added 1 package", Found: f.agentFound}, nil
 }
 
 func firstRunSetup() *fakeSetup {

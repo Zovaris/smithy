@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -151,6 +152,7 @@ type chatView struct {
 	setupSel     int
 	setupStep    setupStep
 	setupNote    string // a fix, an error or install output shown in the open overlay
+	installAsk   string // the agent whose install command is shown, waiting for a second pick
 	modelFor     string
 	modelIn      string // the filter typed over the model list
 	modelSel     int    // the selected row of modelRows
@@ -378,15 +380,46 @@ func parseChatArgs(args []string) (chatArgs, error) {
 	return a, nil
 }
 
-// versionNote warns when the daemon runs another version than this binary; "" when they match.
-func versionNote(daemonV, mine string) string {
-	if daemonV == mine {
+// versionBlock is why this smithy may not talk to a daemon at daemonV, "" when they run the same
+// version (or either is a dev build). remote names the server when the daemon is on another machine.
+// The fix: an older client updates itself; an older daemon on this machine restarts on this binary,
+// one elsewhere is updated there.
+func versionBlock(daemonV, mine, remote string) string {
+	if daemon.SameVersion(mine, daemonV) && daemonV != "" {
 		return ""
 	}
-	if daemonV == "" {
-		daemonV = "an older version"
+	if daemonV == "" && (mine == "" || mine == "dev") {
+		return ""
 	}
-	return fmt.Sprintf("the daemon runs %s, this smithy is %s; to switch: smithy stop, then smithy", daemonV, mine)
+	shown := "an older version"
+	if daemonV != "" {
+		shown = daemon.VTag(daemonV)
+	}
+	fix := "smithy update"
+	switch {
+	case !olderVersion(daemonV, mine):
+	case remote != "":
+		fix = "run smithy update on " + remote + ", then smithy again"
+	default:
+		fix = "smithy stop, then smithy (the daemon restarts on this binary)"
+	}
+	return fmt.Sprintf("This app is %s, the daemon is %s. Update to continue: %s", daemon.VTag(mine), shown, fix)
+}
+
+// olderVersion reports whether version a comes before b (an empty a is older than anything).
+func olderVersion(a, b string) bool {
+	if a == "" {
+		return true
+	}
+	pa, pb := strings.Split(strings.TrimPrefix(a, "v"), "."), strings.Split(strings.TrimPrefix(b, "v"), ".")
+	for i := 0; i < len(pa) && i < len(pb); i++ {
+		x, _ := strconv.Atoi(pa[i])
+		y, _ := strconv.Atoi(pb[i])
+		if x != y {
+			return x < y
+		}
+	}
+	return len(pa) < len(pb)
 }
 
 // startedNote is the first transcript line after bare smithy started the daemon itself.
@@ -485,12 +518,8 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 			if err != nil {
 				return nil, err
 			}
-			var warn string
-			if life, warn, err = daemon.ConfigLifecycle(); err != nil {
+			if life, err = daemon.ConfigLifecycle(); err != nil {
 				return nil, err
-			}
-			if warn != "" {
-				notes = append(notes, warn)
 			}
 			fmt.Fprintln(os.Stderr, "smithy: starting the daemon in the background…")
 			return daemon.StartBackground(port, life, nil)
@@ -524,8 +553,16 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		}
 		return 1, nil
 	}
-	if n := versionNote(st.Version, kit.Version); n != "" && where != whereStandalone {
-		notes = append(notes, n)
+	if where != whereStandalone {
+		remoteName := ""
+		if where == whereRemote && !loopbackURL(url) {
+			remoteName = serverName
+		}
+		if b := versionBlock(st.Version, kit.Version, remoteName); b != "" {
+			fmt.Fprintln(os.Stderr, b)
+			return 1, nil
+		}
+		c.Header = map[string]string{daemon.VersionHeader: kit.Version}
 	}
 	ch := make(chan api.ClientMsg, 256)
 	go c.Follow(ctx, 0, ch)

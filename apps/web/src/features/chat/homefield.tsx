@@ -18,10 +18,16 @@ const hash = (x: number, y: number) => {
 };
 // Smooth value noise, three octaves.
 function noise(x: number, y: number) {
-  const xi = Math.floor(x), yi = Math.floor(y);
-  let fx = x - xi, fy = y - yi;
-  fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  const xi = Math.floor(x),
+    yi = Math.floor(y);
+  let fx = x - xi,
+    fy = y - yi;
+  fx = fx * fx * (3 - 2 * fx);
+  fy = fy * fy * (3 - 2 * fy);
+  const a = hash(xi, yi),
+    b = hash(xi + 1, yi),
+    c = hash(xi, yi + 1),
+    d = hash(xi + 1, yi + 1);
   return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
 }
 const fbm = (x: number, y: number) => 0.6 * noise(x, y) + 0.3 * noise(x * 2.1, y * 2.1) + 0.1 * noise(x * 4.3, y * 4.3);
@@ -48,26 +54,38 @@ export function drawField(cv: HTMLCanvasElement, vis: number) {
   const r = cv.getBoundingClientRect();
   if (!r.width || !r.height) return;
   const dpr = Math.min(2, devicePixelRatio || 1);
-  const W = (cv.width = Math.round(r.width * dpr)), H = (cv.height = Math.round(r.height * dpr));
+  const W = (cv.width = Math.round(r.width * dpr)),
+    H = (cv.height = Math.round(r.height * dpr));
   const ctx = cv.getContext("2d")!;
   const cs = getComputedStyle(cv);
   const ink = rgbOf(cs.getPropertyValue("--t-text").trim() || "#888");
   const ember = rgbOf(cs.getPropertyValue("--t-ember").trim() || "#c2410c");
-  const cell = 2.5, ds = Math.round(2 * dpr);
-  const gw = Math.ceil(r.width / cell), gh = Math.ceil(r.height / cell), a = r.width / r.height;
-  const out = ctx.createImageData(W, H), o = out.data;
+  const cell = 2.5,
+    ds = Math.round(2 * dpr);
+  const gw = Math.ceil(r.width / cell),
+    gh = Math.ceil(r.height / cell),
+    a = r.width / r.height;
+  const out = ctx.createImageData(W, H),
+    o = out.data;
   // Visibility 0 is a whisper, 60 the default look, 100 the densest.
-  const k = 0.3 + vis, ia = Math.round(255 * (0.06 + 0.3 * vis)), ea = Math.round(255 * (0.15 + 0.6 * vis));
+  const k = 0.3 + vis,
+    ia = Math.round(255 * (0.06 + 0.3 * vis)),
+    ea = Math.round(255 * (0.15 + 0.6 * vis));
   for (let y = 0; y < gh; y++) {
     for (let x = 0; x < gw; x++) {
       const [p, hot] = fieldAt(x / gw, y / gh, a);
       if (BAYER[(y & 3) * 4 + (x & 3)] > p * k) continue;
-      const t = hot ? ember : ink, al = hot ? ea : ia;
-      const px = Math.round(x * cell * dpr), py = Math.round(y * cell * dpr);
+      const t = hot ? ember : ink,
+        al = hot ? ea : ia;
+      const px = Math.round(x * cell * dpr),
+        py = Math.round(y * cell * dpr);
       for (let yy = py; yy < Math.min(H, py + ds); yy++) {
         for (let xx = px; xx < Math.min(W, px + ds); xx++) {
           const j = (yy * W + xx) * 4;
-          o[j] = t[0]; o[j + 1] = t[1]; o[j + 2] = t[2]; o[j + 3] = al;
+          o[j] = t[0];
+          o[j + 1] = t[1];
+          o[j + 2] = t[2];
+          o[j + 3] = al;
         }
       }
     }
@@ -81,16 +99,38 @@ export function HomeField() {
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return;
-    let vis = -1, alive = true, t = 0;
+    let vis = -1,
+      alive = true,
+      t = 0;
     const run = () => alive && vis >= 0 && drawField(cv, vis);
-    void loadSettings().catch(() => null).then((s) => { vis = homeArtOf(s).vis / 100; run(); });
-    const ro = new ResizeObserver(() => { clearTimeout(t); t = window.setTimeout(run, 150); });
+    void loadSettings()
+      .catch(() => null)
+      .then((s) => {
+        vis = homeArtOf(s).vis / 100;
+        run();
+      });
+    const ro = new ResizeObserver(() => {
+      clearTimeout(t);
+      t = window.setTimeout(run, 150);
+    });
     ro.observe(cv);
-    const mo = new MutationObserver(() => { requestAnimationFrame(run); window.setTimeout(run, 400); });
+    const mo = new MutationObserver(() => {
+      requestAnimationFrame(run);
+      window.setTimeout(run, 400);
+    });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-accent"] });
-    const onVis = (e: Event) => { vis = (e as CustomEvent<number>).detail / 100; run(); };
+    const onVis = (e: Event) => {
+      vis = (e as CustomEvent<number>).detail / 100;
+      run();
+    };
     addEventListener(HOME_VIS_EVENT, onVis);
-    return () => { alive = false; ro.disconnect(); mo.disconnect(); clearTimeout(t); removeEventListener(HOME_VIS_EVENT, onVis); };
+    return () => {
+      alive = false;
+      ro.disconnect();
+      mo.disconnect();
+      clearTimeout(t);
+      removeEventListener(HOME_VIS_EVENT, onVis);
+    };
   }, []);
   return <canvas ref={ref} class="ns-bg" aria-hidden="true" />;
 }

@@ -61,6 +61,7 @@ export type CommitRow = {
   date: string;
   refs: string[];
   graph: string;
+  sig: string;
 };
 
 export type Decision = {
@@ -351,6 +352,7 @@ export type Ready = {
   ready: boolean;
   detail: string;
   fix?: string;
+  installable?: boolean;
 };
 
 export type ServiceAuto = {

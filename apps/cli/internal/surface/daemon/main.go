@@ -40,14 +40,14 @@ foreground form is for hosts (systemd, a server); on a laptop bare smithy starts
   --mode       attached (exits ~10s after the last client closes), linger, or persistent (until
                smithy stop, the foreground default); running work always holds the exit
   --linger     with linger: how long after the last client (default daemon.linger, 5m)
-  --persist    same as --mode persistent (--idle-exit <d> is still read, deprecated)
+  --persist    same as --mode persistent
   --port       listen port (default: daemon.port); the address is always loopback
   --demo       every session runs a scripted agent (tool calls, one decision): no CLI or key needed
   --agent, --once, --max-hours   as smithy auto serve
 API (every request needs "Authorization: Bearer <~/.smithy/daemon.token>", or through tailscale
 serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   GET  /v1/state                 pid, last seq, pending decisions, the loop's heartbeat, sessions {live,max,queued}
-  GET  /v1/live                  WebSocket live channel (ADR 0018): topic "events" = every event, resumed by seq; ?token= for browsers
+  GET  /v1/live                  WebSocket live channel (ADR 0018): topic "events" = every event, resumed by seq; ?ticket= from POST /v1/live/ticket for browsers
   POST /v1/hooks/github, /v1/hooks/linear   signed webhooks (secrets github_webhook, linear_webhook) published to gh/<repo>, linear/<team>
   GET  /v1/metrics               requests per route and live channel counters since start (this machine's token)
   POST /v1/decisions             {"id","answer"}: the first answer wins (200); later ones get
@@ -101,7 +101,7 @@ Stop a background daemon with: smithy stop.`
 type flags struct {
 	bg   bool
 	port int
-	// life is the lifecycle --mode, --linger, --persist or --idle-exit gave; lifeSet is true then.
+	// life is the lifecycle --mode, --linger or --persist gave; lifeSet is true then.
 	life    Lifecycle
 	lifeSet bool
 	// demo runs every session on DemoRunner.
@@ -127,7 +127,7 @@ func splitFlags(args []string) (flags, []string, error) {
 		var v string
 		var err error
 		switch a {
-		case "--port", "--mode", "--linger", "--idle-exit":
+		case "--port", "--mode", "--linger":
 			if v, err = value(&i, a); err != nil {
 				return f, nil, err
 			}
@@ -155,12 +155,6 @@ func splitFlags(args []string) (flags, []string, error) {
 			if linger, err = ParseLinger(v); err != nil {
 				return f, nil, errors.New("--linger takes a positive duration like 5m")
 			}
-		case "--idle-exit":
-			l, err := LegacyIdle(v)
-			if err != nil {
-				return f, nil, errors.New("--idle-exit takes a duration like 30m, or 0")
-			}
-			f.life, f.lifeSet = l, true
 		default:
 			rest = append(rest, a)
 		}
@@ -176,20 +170,44 @@ func splitFlags(args []string) (flags, []string, error) {
 	}
 	if f.lifeSet && f.life.Mode == Linger && f.life.Linger == 0 {
 		f.life.Linger = DefaultLinger
-		if l, _, err := ConfigLifecycle(); err == nil && l.Mode == Linger {
+		if l, err := ConfigLifecycle(); err == nil && l.Mode == Linger {
 			f.life.Linger = l.Linger
 		}
 	}
 	return f, rest, nil
 }
 
-// Running is the live daemon's info, or nil when none runs.
+// Running is the live daemon's info, or nil when none runs. The recorded pid counts only when
+// it is alive and a smithy daemon answers hello at the recorded address: a daemon.json left in
+// a volume names a pid that is unrelated now, and a pid with no start time reads as alive.
 func Running() *Info {
 	i, err := ReadInfo()
-	if err != nil || i == nil || !auto.AliveAs(i.PID, i.PIDStart) {
+	if err != nil || i == nil || !auto.AliveAs(i.PID, i.PIDStart) || !answersAsSmithy(i.URL()) {
 		return nil
 	}
 	return i
+}
+
+// answersAsSmithy reports whether base answers /v1/hello as a smithy daemon.
+func answersAsSmithy(base string) bool {
+	c := &http.Client{Timeout: 2 * time.Second}
+	res, err := c.Get(base + "/v1/hello")
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	var h struct {
+		Smithy bool `json:"smithy"`
+	}
+	return res.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(res.Body, 4<<10)).Decode(&h) == nil && h.Smithy
+}
+
+// discardStaleInfo removes a daemon.json that no running smithy daemon backs, so the next start
+// writes its own.
+func discardStaleInfo() {
+	if i, err := ReadInfo(); err == nil && i != nil {
+		_ = os.Remove(InfoFile())
+	}
 }
 
 // Main runs `smithy daemon`.
@@ -215,6 +233,7 @@ func Main(args []string, view auto.View) int {
 		fmt.Fprintf(os.Stderr, "smithy daemon: already running (pid %d, %s)\n", i.PID, i.URL())
 		return 1
 	}
+	discardStaleInfo()
 	if f.port < 0 {
 		f.port, err = strconv.Atoi(config.Get("daemon.port", strconv.Itoa(DefaultPort)))
 		if err != nil || f.port < 0 || f.port > 65535 {
@@ -225,13 +244,9 @@ func Main(args []string, view auto.View) int {
 	if f.bg {
 		life := f.life
 		if !f.lifeSet {
-			var warn string
-			if life, warn, err = ConfigLifecycle(); err != nil {
+			if life, err = ConfigLifecycle(); err != nil {
 				fmt.Fprintln(os.Stderr, "smithy daemon:", err)
 				return 2
-			}
-			if warn != "" {
-				fmt.Fprintln(os.Stderr, "smithy daemon:", warn)
 			}
 		}
 		bgArgs := rest
@@ -437,34 +452,65 @@ func foreground(ctx context.Context, o runOpts) int {
 		Quiet: o.quiet,
 		Tap:   func(l string) { _, _ = api.Append("log", "", map[string]string{"line": l}) },
 		Started: func(sv *auto.Server) (func(), error) {
+			// The opt-in must not fall back to loopback silently: a container that asked for every
+			// interface would run with a listener it cannot reach. Refuse the start instead.
+			if ListenAllOn() && !o.writeInfo {
+				return nil, fmt.Errorf("%s=1 is set, but this run does not write %s and cannot listen on every interface; unset %s or run smithy daemon", ListenAllEnv, InfoFile(), ListenAllEnv)
+			}
 			if len(conns) > 0 {
 				sv.StopNotify()
 			}
-			ln, err := Listen(port)
+			// The container opt-in listens on every interface instead of loopback (the two would collide
+			// on the port), so its TCP server is tcp; hs keeps the Unix socket either way.
+			containers := ListenAllOn()
+			var ln net.Listener
+			var err error
+			if containers {
+				ln, err = ListenAll(port, tok)
+			} else {
+				ln, err = Listen(port)
+			}
 			if err != nil {
+				if containers {
+					return nil, err
+				}
 				return nil, fmt.Errorf("listen on 127.0.0.1:%d: %w", port, err)
 			}
 			api.ServeState = func() any { return sv.Heartbeat() }
 			hs := &http.Server{Handler: api.Handler(), ReadHeaderTimeout: 10 * time.Second}
 			hs.RegisterOnShutdown(api.Hub().Close)
-			go func() { _ = hs.Serve(ln) }()
+			tcp := hs
+			if containers {
+				tcp = &http.Server{Handler: api.ContainerHandler(), ReadHeaderTimeout: 10 * time.Second}
+				tcp.RegisterOnShutdown(api.Hub().Close)
+				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + ln.Addr().String() + " (daemon token required on every route but hello)"})
+			}
+			go func() { _ = tcp.Serve(ln) }()
 			go api.ForwardGitHub(api.Ctx, port)
 			var rs *http.Server
 			if addr := config.Get("daemon.listen", ""); addr != "" && o.writeInfo {
 				if err := CheckRemoteListen(addr); err != nil {
 					hs.Close()
+					tcp.Close()
 					return nil, err
 				}
 				rln, err := net.Listen("tcp", addr)
 				if err != nil {
 					hs.Close()
+					tcp.Close()
 					return nil, fmt.Errorf("daemon.listen %s: %w", addr, err)
 				}
 				rs = &http.Server{Handler: api.RemoteHandler(), ReadHeaderTimeout: 10 * time.Second}
 				go func() { _ = rs.Serve(rln) }()
 				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + rln.Addr().String() + " (bearer token or paired device only)"})
 			}
-			info := Info{PID: os.Getpid(), PIDStart: auto.ProcStart(os.Getpid()), Addr: ln.Addr().String(), Started: time.Now().UTC(), Log: os.Getenv("SMITHY_DAEMON_LOG"), Mode: string(o.life.Mode)}
+			addr := ln.Addr().String()
+			if containers {
+				// Local clients (the CLI, bridge, doctor) dial loopback; a 0.0.0.0 Host would fail Authorize.
+				_, p, _ := net.SplitHostPort(addr)
+				addr = net.JoinHostPort("127.0.0.1", p)
+			}
+			info := Info{PID: os.Getpid(), PIDStart: auto.ProcStart(os.Getpid()), Addr: addr, Started: time.Now().UTC(), Log: os.Getenv("SMITHY_DAEMON_LOG"), Mode: string(o.life.Mode)}
 			if o.life.Mode == Linger {
 				info.Linger = o.life.Linger.String()
 			}
@@ -479,6 +525,7 @@ func foreground(ctx context.Context, o runOpts) int {
 			if o.writeInfo {
 				if err := WriteInfo(info); err != nil {
 					hs.Close()
+					tcp.Close()
 					return nil, err
 				}
 			}
@@ -513,6 +560,7 @@ func foreground(ctx context.Context, o runOpts) int {
 				defer cancel()
 				api.StopTunnel()
 				_ = hs.Shutdown(ctx)
+				_ = tcp.Shutdown(ctx)
 				api.StopTailnet()
 				if rs != nil {
 					_ = rs.Shutdown(ctx)
@@ -563,6 +611,9 @@ func StartBackground(port int, life Lifecycle, serveArgs []string) (*Info, error
 		}
 		select {
 		case <-exited:
+			if why := lastLogLine(logPath); why != "" {
+				return nil, fmt.Errorf("the daemon exited before it listened: %s (log: %s)", why, logPath)
+			}
 			return nil, fmt.Errorf("the daemon exited before it listened; see %s", logPath)
 		case <-deadline:
 			return nil, fmt.Errorf("daemon pid %d did not listen within 10s; see %s", pid, logPath)

@@ -62,3 +62,32 @@ func TestSecretMarkersPreserveRuleMatches(t *testing.T) {
 		}
 	}
 }
+
+// TestRedactMatchesEveryRule checks Redact against the scan rules applied all the way through,
+// so the skipped rules (no marker character in the text) can only be the ones that could not match.
+func TestRedactMatchesEveryRule(t *testing.T) {
+	unfiltered := func(s string) string {
+		for _, r := range rules {
+			s = r.re.ReplaceAllStringFunc(s, mask)
+		}
+		return secretArg.ReplaceAllStringFunc(s, func(m string) string {
+			g := secretArg.FindStringSubmatch(m)
+			return g[1] + mask(g[2])
+		})
+	}
+	inputs := []string{
+		"", "plain words with no marks", "a - b : c = d . e @ f _ g",
+		"--token abc123def456 and password=hunter22", "Bearer abcdefghijklmnop",
+		"https://user:" + strings.Repeat("q", 12) + "@example.invalid",
+		"key sk-ant-" + strings.Repeat("r", 40), "AKIA" + strings.Repeat("S", 16),
+		"ghp_" + strings.Repeat("t", 36), "xoxb-" + strings.Repeat("u", 12),
+		"eyJ" + strings.Repeat("v", 10) + ".eyJ" + strings.Repeat("w", 10) + "." + strings.Repeat("x", 10),
+		"PaSsWoRd: '" + strings.Repeat("y", 9) + "'", "-----BEGIN PRIVATE KEY-----",
+		"fé 漢 😀 " + "api_key = \"" + strings.Repeat("z", 20) + "\"",
+	}
+	for _, s := range inputs {
+		if got, want := Redact(s), unfiltered(s); got != want {
+			t.Errorf("Redact(%q) = %q, want %q", s, got, want)
+		}
+	}
+}

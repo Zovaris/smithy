@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 const fakeGH = `#!/bin/sh
@@ -20,7 +22,7 @@ esac
 func fakeGitHub(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "gh"), []byte(fakeGH), 0o755); err != nil {
+	if err := testkit.Exe(filepath.Join(root, "gh"), fakeGH); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", root+string(os.PathListSeparator)+os.Getenv("PATH"))

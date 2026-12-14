@@ -119,7 +119,8 @@ type live struct {
 	compactRequested bool
 	compactWake      chan struct{}
 	context          *ContextReport
-	partial          string // the running turn's reply so far, for /btw; empty between turns
+	pmu              sync.Mutex // guards partial; taken without sv.mu so a streamed chunk never waits on a store write
+	partial          []byte     // the running turn's reply so far (its last btwPartial bytes), for /btw; empty between turns
 	changes          *SessionChanges
 }
 
@@ -861,6 +862,7 @@ func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runn
 		if sv.takeCompactRequest(l) {
 			sv.doCompact(ctx, l, r)
 		}
+		idle, stopIdle := sv.idleTimer(l)
 		select {
 		case <-ctx.Done():
 			return
@@ -870,7 +872,10 @@ func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runn
 			}
 			sv.runTurn(ctx, l, r, msg)
 		case <-wake:
+		case <-idle:
+			sv.idleCompact(l)
 		}
+		stopIdle()
 	}
 }
 
@@ -884,15 +889,13 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 	if l.s.Goal != "" && l.s.GoalState == "" {
 		msg = goalPrompt(l.s.Goal, msg)
 	}
-	l.partial = ""
+	l.resetPartial()
 	sv.mu.Unlock()
 	sv.setStatus(id, StatusWorking, "")
-	e := &emitter{sv: sv, id: id}
+	e := &emitter{sv: sv, id: id, l: l}
 	reply, err := r.Turn(tools.WithJobs(ctx, agentJobs{sv: sv, session: id}), msg, hist, e)
 	e.flush()
-	sv.mu.Lock()
-	l.partial = ""
-	sv.mu.Unlock()
+	l.resetPartial()
 	if reply = strings.TrimSpace(reply); reply != "" {
 		sv.mu.Lock()
 		if _, aerr := sv.appendLocked(KindSessionMessage, id, map[string]string{"role": "agent", "text": reply}); aerr == nil {
@@ -935,6 +938,7 @@ var textBatch = 40 * time.Millisecond
 type emitter struct {
 	sv            *Server
 	id            string
+	l             *live // the session's live entry, when known: its partial is set without sv.mu
 	tmu           sync.Mutex
 	pending       strings.Builder
 	timer         *time.Timer
@@ -953,11 +957,31 @@ func (e *emitter) Text(t string) {
 		e.timer = time.AfterFunc(textBatch, e.flush)
 	}
 	e.tmu.Unlock()
-	e.sv.mu.Lock()
-	if l := e.sv.sessions[e.id]; l != nil {
-		l.partial = tailBytes(l.partial+t, btwPartial)
+	l := e.l
+	if l == nil {
+		e.sv.mu.Lock()
+		l = e.sv.sessions[e.id]
+		e.sv.mu.Unlock()
 	}
-	e.sv.mu.Unlock()
+	if l != nil {
+		l.pmu.Lock()
+		l.partial = appendTail(l.partial, t, btwPartial)
+		l.pmu.Unlock()
+	}
+}
+
+// resetPartial clears the running reply's tail at a turn's start and end.
+func (l *live) resetPartial() {
+	l.pmu.Lock()
+	l.partial = l.partial[:0]
+	l.pmu.Unlock()
+}
+
+// partialText is the running reply's tail, for /btw and handoffs.
+func (l *live) partialText() string {
+	l.pmu.Lock()
+	defer l.pmu.Unlock()
+	return string(l.partial)
 }
 
 func (e *emitter) flush() {
@@ -972,6 +996,21 @@ func (e *emitter) flush() {
 	}
 	_, _ = e.sv.Append(KindSessionText, e.id, map[string]string{"text": e.pending.String()})
 	e.pending.Reset()
+}
+
+// appendTail is tailBytes(string(b)+t, n) that reuses b's array: it appends t, then drops the
+// front so only the last n bytes remain, cut at a rune boundary, without copying the whole tail
+// for every chunk.
+func appendTail(b []byte, t string, n int) []byte {
+	b = append(b, t...)
+	if len(b) <= n {
+		return b
+	}
+	cut := len(b) - n
+	for cut < len(b) && !utf8.RuneStart(b[cut]) {
+		cut++
+	}
+	return b[:copy(b, b[cut:])]
 }
 
 // tailBytes is the last n bytes of s, cut at a rune boundary.

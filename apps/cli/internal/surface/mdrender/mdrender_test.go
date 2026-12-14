@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 // fake writes a shell script named smithy-md into dir that runs body.
@@ -16,7 +18,7 @@ func fake(t *testing.T, dir, body string) string {
 		t.Skip("shell fake")
 	}
 	p := filepath.Join(dir, Name)
-	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil { // #nosec G306 -- test helper must be executable
+	if err := testkit.Exe(p, "#!/bin/sh\n"+body+"\n"); err != nil { // #nosec G306 -- test helper must be executable
 		t.Fatal(err)
 	}
 	return p

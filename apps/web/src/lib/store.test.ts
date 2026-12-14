@@ -1,50 +1,110 @@
 import { describe, expect, it } from "vitest";
 import type { Ev } from "./model";
-import { agentName, sessionModel, ago, argLine, blank, copied, fold, foldAll, initials, kindOf, open, picks, primary, seed, sessionOf, sessions, setNames, tree, groupSessions, projectGroups, type Sess, type Store } from "./store";
+import {
+  agentName,
+  sessionModel,
+  ago,
+  argLine,
+  blank,
+  copied,
+  fold,
+  foldAll,
+  initials,
+  kindOf,
+  open,
+  picks,
+  primary,
+  seed,
+  sessionOf,
+  sessions,
+  setNames,
+  tree,
+  groupSessions,
+  projectGroups,
+  type Sess,
+  type Store,
+} from "./store";
 import { parse, totals, withComments } from "./diff";
 import { strays } from "./strays";
 import { fallbacks } from "./fallback";
 
 let seq = 0;
-const ev = (kind: string, data: unknown, session = "s-1", time = "2026-11-25T10:00:00Z"): Ev => ({ seq: ++seq, time, kind, session, data });
+const ev = (kind: string, data: unknown, session = "s-1", time = "2026-11-25T10:00:00Z"): Ev => ({
+  seq: ++seq,
+  time,
+  kind,
+  session,
+  data,
+});
 const run = (...es: Ev[]): Store => es.reduce(fold, blank());
-const started = (id = "s-1", title = "Add retry") => ev("session_started", { id, agent: "claude", model: "sonnet", dir: "/r", title, status: "done" }, id);
+const started = (id = "s-1", title = "Add retry") =>
+  ev("session_started", { id, agent: "claude", model: "sonnet", dir: "/r", title, status: "done" }, id);
 
 describe("fold", () => {
   it("records a child's parent and orders children under their parent", () => {
-    const s = run(started("s-a", "parent"), started("s-z", "other"), ev("session_started", { id: "s-b", agent: "claude", dir: "/r", title: "child", parent: "s-a" }, "s-b"));
+    const s = run(
+      started("s-a", "parent"),
+      started("s-z", "other"),
+      ev("session_started", { id: "s-b", agent: "claude", dir: "/r", title: "child", parent: "s-a" }, "s-b"),
+    );
     expect(s.sessions["s-b"].parent).toBe("s-a");
     expect(tree(sessions(s)).map((x) => x.id)).toEqual(["s-z", "s-a", "s-b"]);
   });
   it("marks the answer a failed status ends as failed, and only that one", () => {
-    const s = run(started(), ev("session_message", { role: "user", text: "a" }), ev("session_message", { role: "agent", text: "ok" }), ev("session_status", { status: "done" }),
-      ev("session_message", { role: "user", text: "b" }), ev("session_message", { role: "agent", text: "error: no key" }), ev("session_status", { status: "failed" }));
+    const s = run(
+      started(),
+      ev("session_message", { role: "user", text: "a" }),
+      ev("session_message", { role: "agent", text: "ok" }),
+      ev("session_status", { status: "done" }),
+      ev("session_message", { role: "user", text: "b" }),
+      ev("session_message", { role: "agent", text: "error: no key" }),
+      ev("session_status", { status: "failed" }),
+    );
     const l = s.convo["s-1"];
     expect(l[1]).not.toHaveProperty("failed");
     expect(l[3]).toMatchObject({ kind: "agent", failed: true });
   });
   it("puts usage sent before a whole answer (codex) on that answer's turn", () => {
-    const s = run(started(), ev("session_message", { role: "user", text: "hi" }), ev("session_usage", { input_tokens: 9, output_tokens: 154, gen_ms: 5250 }), ev("session_message", { role: "agent", text: "answer" }));
+    const s = run(
+      started(),
+      ev("session_message", { role: "user", text: "hi" }),
+      ev("session_usage", { input_tokens: 9, output_tokens: 154, gen_ms: 5250 }),
+      ev("session_message", { role: "agent", text: "answer" }),
+    );
     const l = s.convo["s-1"];
     expect(l.length).toBe(2);
     expect(l[1]).toMatchObject({ kind: "agent", out: 154, gen: 5250 });
   });
   it("keeps each message's seq, the id a fork starts from, and the fork's parent", () => {
-    const s = run(started(), ev("session_message", { role: "user", text: "hi" }), ev("session_text", { text: "hel" }), ev("session_message", { role: "agent", text: "hel" }),
-      ev("session_started", { id: "s-f", agent: "claude", dir: "/r", title: "Add retry", fork_of: "s-1", fork_at: 4 }, "s-f"));
+    const s = run(
+      started(),
+      ev("session_message", { role: "user", text: "hi" }),
+      ev("session_text", { text: "hel" }),
+      ev("session_message", { role: "agent", text: "hel" }),
+      ev(
+        "session_started",
+        { id: "s-f", agent: "claude", dir: "/r", title: "Add retry", fork_of: "s-1", fork_at: 4 },
+        "s-f",
+      ),
+    );
     const [you, agent] = s.convo["s-1"] as { kind: string; seq?: number }[];
     expect([you.kind, you.seq, agent.kind, agent.seq]).toEqual(["you", seq - 3, "agent", seq - 1]);
     expect(s.sessions["s-f"]).toMatchObject({ fork_of: "s-1", fork_at: 4 });
   });
   it("links a cut session to its successor both ways", () => {
-    const s = run(started(),
+    const s = run(
+      started(),
       ev("session_started", { id: "s-c", agent: "claude", dir: "/r", title: "t", cut_from: "s-1" }, "s-c"),
-      ev("session_cut", { to: "s-c" }));
+      ev("session_cut", { to: "s-c" }),
+    );
     expect(s.sessions["s-1"].cut_to).toBe("s-c");
     expect(s.sessions["s-c"].cut_from).toBe("s-1");
   });
   it("shows a bus message where the receiver got it", () => {
-    const s = run(started("s-a"), ev("session_message", { role: "user", by: "session:s-b", text: "Message from session s-b: done" }, "s-a"));
+    const s = run(
+      started("s-a"),
+      ev("session_message", { role: "user", by: "session:s-b", text: "Message from session s-b: done" }, "s-a"),
+    );
     expect(s.convo["s-a"]).toMatchObject([{ kind: "you", text: "Message from session s-b: done" }]);
   });
   it("keeps the daemon's log lines for /log, newest last and at most 200", () => {
@@ -54,14 +114,23 @@ describe("fold", () => {
     expect(s.log[199]).toBe("daemon: 204");
   });
   it("keeps workflow notifications, newest last and at most 20", () => {
-    const s = run(...Array.from({ length: 22 }, (_, i) => ev("workflow_note", { workflow: "d", title: "t" + i, text: "why" }, "")));
+    const s = run(
+      ...Array.from({ length: 22 }, (_, i) => ev("workflow_note", { workflow: "d", title: "t" + i, text: "why" }, "")),
+    );
     expect(s.notes.length).toBe(20);
     expect(s.notes[19]).toEqual({ at: "2026-11-25T10:00:00Z", workflow: "d", title: "t21", text: "why" });
   });
   it("pins a session's goal and notes each change in the conversation", () => {
-    const s = run(started(), ev("session_goal", { goal: "ship it" }), ev("session_goal", { goal: "ship it", state: "met", turns: 2 }));
+    const s = run(
+      started(),
+      ev("session_goal", { goal: "ship it" }),
+      ev("session_goal", { goal: "ship it", state: "met", turns: 2 }),
+    );
     expect([s.sessions["s-1"].goal, s.sessions["s-1"].goal_state]).toEqual(["ship it", "met"]);
-    const said = (st: Store) => st.convo["s-1"].flatMap((i) => (i.kind === "agent" ? i.parts : [])).map((p) => (p.kind === "text" ? p.text.trim() : ""));
+    const said = (st: Store) =>
+      st.convo["s-1"]
+        .flatMap((i) => (i.kind === "agent" ? i.parts : []))
+        .map((p) => (p.kind === "text" ? p.text.trim() : ""));
     expect(said(s)).toEqual(["goal set: ship it", "goal met"]);
     const c = run(started(), ev("session_goal", { goal: "x" }), ev("session_goal", { goal: "" }));
     expect(c.sessions["s-1"].goal).toBe("");
@@ -73,21 +142,36 @@ describe("fold", () => {
   });
   it("moves a role session to its fallback agent and notes it", () => {
     const note = "claude usage limit → using codex:gpt-5 (role main)";
-    const s = run(started(), ev("session_notice", { text: note, fallback: "true" }), ev("session_model", { model: "gpt-5", effort: "", agent: "codex" }));
+    const s = run(
+      started(),
+      ev("session_notice", { text: note, fallback: "true" }),
+      ev("session_model", { model: "gpt-5", effort: "", agent: "codex" }),
+    );
     expect([s.sessions["s-1"].agent, s.sessions["s-1"].model]).toEqual(["codex", "gpt-5"]);
     expect(s.convo["s-1"].at(-1)).toMatchObject({ kind: "note", text: note });
     const t = Date.parse("2026-11-25T10:00:00Z");
-    const w = run(started(), ev("session_notice", { text: "warning: x" }), ev("session_notice", { text: note, fallback: "true" }));
+    const w = run(
+      started(),
+      ev("session_notice", { text: "warning: x" }),
+      ev("session_notice", { text: note, fallback: "true" }),
+    );
     expect(fallbacks(w.convo["s-1"], t)).toEqual([note]);
     expect(fallbacks(w.convo["s-1"], t + 1000)).toEqual([]);
   });
   it("ends a cancelled spawned task as cancelled, not working", () => {
-    const s = run(started("s-1", "one"), ev("session_status", { status: "working" }, "s-1"), ev("session_status", { status: "cancelled", detail: "cancelled" }, "s-1"));
+    const s = run(
+      started("s-1", "one"),
+      ev("session_status", { status: "working" }, "s-1"),
+      ev("session_status", { status: "cancelled", detail: "cancelled" }, "s-1"),
+    );
     expect(sessions(s).map((x) => x.status)).toEqual(["cancelled"]);
   });
   it("starts a session and moves the latest updated to the top", () => {
     const s = run(started("s-1", "one"), started("s-2", "two"), ev("session_status", { status: "working" }, "s-1"));
-    expect(sessions(s).map((x) => [x.id, x.status])).toEqual([["s-1", "working"], ["s-2", "done"]]);
+    expect(sessions(s).map((x) => [x.id, x.status])).toEqual([
+      ["s-1", "working"],
+      ["s-2", "done"],
+    ]);
   });
   it("ignores events at or below the last seq", () => {
     const a = started();
@@ -107,20 +191,39 @@ describe("fold", () => {
     );
     const c = s.convo["s-1"];
     expect(c.map((i) => i.kind)).toEqual(["you", "agent"]);
-    const parts = (c[1] as Extract<typeof c[1], { kind: "agent" }>).parts;
+    const parts = (c[1] as Extract<(typeof c)[1], { kind: "agent" }>).parts;
     expect(parts.map((p) => p.kind)).toEqual(["text", "tools", "text"]);
     expect(parts[0]).toEqual({ kind: "text", text: "Reading the sender." });
   });
   it("lets a different final reply replace noisy streamed text", () => {
-    const s = run(started(), ev("session_text", { text: 'ms":1}\n' }), ev("session_tool", { name: "Read" }), ev("session_message", { role: "agent", text: "Clean." }));
-    expect((s.convo["s-1"][0] as any).parts).toEqual([{ kind: "tools", tools: [{ name: "Read", at: "2026-11-25T10:00:00Z" }] }, { kind: "text", text: "Clean." }]);
+    const s = run(
+      started(),
+      ev("session_text", { text: 'ms":1}\n' }),
+      ev("session_tool", { name: "Read" }),
+      ev("session_message", { role: "agent", text: "Clean." }),
+    );
+    expect((s.convo["s-1"][0] as any).parts).toEqual([
+      { kind: "tools", tools: [{ name: "Read", at: "2026-11-25T10:00:00Z" }] },
+      { kind: "text", text: "Clean." },
+    ]);
   });
   it("uses the final reply when nothing streamed", () => {
-    const s = run(started(), ev("session_message", { role: "user", text: "hi" }), ev("session_message", { role: "agent", text: "hello" }));
+    const s = run(
+      started(),
+      ev("session_message", { role: "user", text: "hi" }),
+      ev("session_message", { role: "agent", text: "hello" }),
+    );
     expect(s.convo["s-1"][1]).toMatchObject({ kind: "agent", parts: [{ kind: "text", text: "hello" }] });
   });
   it("puts a decision inline in its session and closes it when answered", () => {
-    let s = run(started(), ev("decision_asked", { id: "perm:s-1/1", question: "Run rm?", options: ["run once", "always allow this pattern", "deny"] }));
+    let s = run(
+      started(),
+      ev("decision_asked", {
+        id: "perm:s-1/1",
+        question: "Run rm?",
+        options: ["run once", "always allow this pattern", "deny"],
+      }),
+    );
     expect(open(s).map((d) => [d.id, d.session])).toEqual([["perm:s-1/1", "s-1"]]);
     expect(s.convo["s-1"][0]).toMatchObject({ kind: "agent", parts: [{ kind: "decision", id: "perm:s-1/1" }] });
     s = fold(s, ev("decision_answered", { id: "perm:s-1/1", answer: "deny", by: "me" }, ""));
@@ -138,7 +241,13 @@ describe("fold", () => {
     expect((fold(s, evs[1]).convo["s-1"][0] as { parts: unknown[] }).parts).toHaveLength(1);
   });
   it("sums usage and keeps the latest diff", () => {
-    const s = run(started(), ev("session_usage", { input_tokens: 10, output_tokens: 2, cost_usd: 0.1 }), ev("session_usage", { input_tokens: 5, output_tokens: 1 }), ev("session_diff", { stat: "1 file", patch: "p1" }), ev("session_diff", { stat: "2 files", patch: "p2" }));
+    const s = run(
+      started(),
+      ev("session_usage", { input_tokens: 10, output_tokens: 2, cost_usd: 0.1 }),
+      ev("session_usage", { input_tokens: 5, output_tokens: 1 }),
+      ev("session_diff", { stat: "1 file", patch: "p1" }),
+      ev("session_diff", { stat: "2 files", patch: "p2" }),
+    );
     expect(s.sessions["s-1"].usage).toEqual({ input_tokens: 15, output_tokens: 3, cost_usd: 0.1 });
     expect(s.diffs["s-1"].patch).toBe("p2");
   });
@@ -147,7 +256,16 @@ describe("fold", () => {
     expect(s.sessions["s-1"].usage?.cost_usd).toBeUndefined();
   });
   it("keeps multi-select and free-text flags of a question", () => {
-    const s = run(started(), ev("decision_asked", { id: "ask:q1", question: "Which checks?", options: ["lint", "test"], multi: true, other: true }));
+    const s = run(
+      started(),
+      ev("decision_asked", {
+        id: "ask:q1",
+        question: "Which checks?",
+        options: ["lint", "test"],
+        multi: true,
+        other: true,
+      }),
+    );
     expect(s.decisions[0]).toMatchObject({ multi: true, other: true });
     const t = seed(blank(), [{ id: "ask:q2", question: "Db?", options: ["a"], other: true }]);
     expect(t.decisions[0]).toMatchObject({ multi: false, other: true });
@@ -177,20 +295,36 @@ describe("helpers", () => {
     setNames([]);
     expect(agentName("pi")).toBe("pi");
     expect(agentName("acp:dsh")).toBe("dsh");
-    setNames([{ name: "pi", display: "Pi" }, { name: "dsh", display: "dsh" }, { name: "api:anthropic", display: "Anthropic API" }, { name: "zed" }]);
+    setNames([
+      { name: "pi", display: "Pi" },
+      { name: "dsh", display: "dsh" },
+      { name: "api:anthropic", display: "Anthropic API" },
+      { name: "zed" },
+    ]);
     expect(agentName("pi")).toBe("Pi");
     expect(agentName("api:anthropic/claude-sonnet-5-5")).toBe("Anthropic API");
     expect(agentName("zed")).toBe("zed");
     expect(agentName("")).toBe("agent");
   });
   it("names agents and decision kinds", () => {
-    setNames([{ name: "claude", display: "Claude Code" }, { name: "codex", display: "Codex" }, { name: "opencode", display: "OpenCode" }, { name: "api:anthropic", display: "Anthropic API" }]);
+    setNames([
+      { name: "claude", display: "Claude Code" },
+      { name: "codex", display: "Codex" },
+      { name: "opencode", display: "OpenCode" },
+      { name: "api:anthropic", display: "Anthropic API" },
+    ]);
     expect(agentName("claude")).toBe("Claude Code");
     expect(agentName("acp:codex")).toBe("Codex");
     expect(agentName("api:anthropic/claude-sonnet-5-5")).toBe("Anthropic API");
     expect(initials("claude")).toBe("CC");
     expect(initials("opencode")).toBe("OP");
-    const d = { id: "guard:1", session: "", question: "Run git reset --hard?", options: ["run once", "deny"], asked: "" };
+    const d = {
+      id: "guard:1",
+      session: "",
+      question: "Run git reset --hard?",
+      options: ["run once", "deny"],
+      asked: "",
+    };
     expect(kindOf(d)).toBe("guard · blocked command");
     expect(primary(d)).toBe("deny");
     expect(primary({ ...d, options: ["merge", "later"] })).toBe("merge");
@@ -235,12 +369,23 @@ describe("diff", () => {
   ].join("\n");
   it("splits files and counts lines with numbers", () => {
     const fs = parse(patch);
-    expect(fs.map((f) => [f.path, f.add, f.del])).toEqual([["notify/webhook.go", 2, 1], ["old.txt", 0, 1]]);
-    expect(fs[0].lines.map((l) => [l.t, l.n])).toEqual([["hunk", undefined], ["ctx", 40], ["del", 41], ["add", 41], ["add", 42]]);
+    expect(fs.map((f) => [f.path, f.add, f.del])).toEqual([
+      ["notify/webhook.go", 2, 1],
+      ["old.txt", 0, 1],
+    ]);
+    expect(fs[0].lines.map((l) => [l.t, l.n])).toEqual([
+      ["hunk", undefined],
+      ["ctx", 40],
+      ["del", 41],
+      ["add", 41],
+      ["add", 42],
+    ]);
     expect(totals(fs)).toEqual({ add: 2, del: 2 });
   });
   it("puts diff comments before the next message", () => {
-    expect(withComments("go on", [{ path: "a.go", line: 4, text: "use ctx" }])).toBe("Comments on the diff:\n- a.go:4: use ctx\n\ngo on");
+    expect(withComments("go on", [{ path: "a.go", line: 4, text: "use ctx" }])).toBe(
+      "Comments on the diff:\n- a.go:4: use ctx\n\ngo on",
+    );
     expect(withComments("go on", [])).toBe("go on");
   });
 });
@@ -248,8 +393,14 @@ describe("diff", () => {
 import { split } from "../components/ui";
 describe("guard questions", () => {
   it("pull the command or host out as code", () => {
-    expect(split("Run this command? git reset --hard origin/main")).toEqual({ title: "Run a command that matches the guard?", code: "git reset --hard origin/main" });
-    expect(split("Fetch from evil.example?")).toEqual({ title: "Fetch from a host the guard blocks?", code: "evil.example" });
+    expect(split("Run this command? git reset --hard origin/main")).toEqual({
+      title: "Run a command that matches the guard?",
+      code: "git reset --hard origin/main",
+    });
+    expect(split("Fetch from evil.example?")).toEqual({
+      title: "Fetch from a host the guard blocks?",
+      code: "evil.example",
+    });
     expect(split("Merge #12?")).toEqual({ title: "Merge #12?", code: "" });
   });
 });
@@ -258,22 +409,47 @@ import { prose } from "./store";
 describe("prose", () => {
   it("drops stream-json lines a CLI log leaks and keeps the words", () => {
     expect(prose("all green\nGOAL MET: go test ok")).toBe("all green");
-    expect(prose('{"type":"system"}\nDone: retry added.\n{"result":"x","n":1}\n{not json}')).toBe("Done: retry added.\n{not json}");
+    expect(prose('{"type":"system"}\nDone: retry added.\n{"result":"x","n":1}\n{not json}')).toBe(
+      "Done: retry added.\n{not json}",
+    );
   });
 });
 
 import { blocks } from "../components/md";
 describe("md blocks", () => {
   it("splits paragraphs, lists and fences", () => {
-    expect(blocks("Done.\n\n- one\n- two\n1. a\n```\nx := 1\n```\nend").map((b) => [b.t, b.lines.length])).toEqual([["p", 1], ["ul", 2], ["ol", 1], ["pre", 1], ["p", 1]]);
+    expect(blocks("Done.\n\n- one\n- two\n1. a\n```\nx := 1\n```\nend").map((b) => [b.t, b.lines.length])).toEqual([
+      ["p", 1],
+      ["ul", 2],
+      ["ol", 1],
+      ["pre", 1],
+      ["p", 1],
+    ]);
   });
   it("marks a ```bash run fence as runnable, plain fences not", () => {
     const b = blocks("Try:\n```bash run\ngo test ./...\n```\n```bash\nls\n```\n```sh run\na\nb\n```");
-    expect(b.filter((x) => x.t === "pre").map((x) => [x.run, x.lines.join("\n")])).toEqual([[true, "go test ./..."], [undefined, "ls"], [true, "a\nb"]]);
+    expect(b.filter((x) => x.t === "pre").map((x) => [x.run, x.lines.join("\n")])).toEqual([
+      [true, "go test ./..."],
+      [undefined, "ls"],
+      [true, "a\nb"],
+    ]);
   });
   it("keeps a !cmd run from session_shell once, in transcript order", () => {
-    const sh = { id: "sh-1", cmd: "ls", dir: "/p", lines: [{ text: "a" }, { text: "b", err: true }], code: 2, took_ms: 40, cut: true };
-    const s = run(started(), ev("session_message", { role: "user", text: "hi" }), ev("session_shell", sh), ev("session_shell", sh));
+    const sh = {
+      id: "sh-1",
+      cmd: "ls",
+      dir: "/p",
+      lines: [{ text: "a" }, { text: "b", err: true }],
+      code: 2,
+      took_ms: 40,
+      cut: true,
+    };
+    const s = run(
+      started(),
+      ev("session_message", { role: "user", text: "hi" }),
+      ev("session_shell", sh),
+      ev("session_shell", sh),
+    );
     const c = s.convo[Object.keys(s.convo)[0]];
     expect(c.map((i) => i.kind)).toEqual(["you", "shell"]);
     expect(c[1]).toMatchObject({ kind: "shell", x: { id: "sh-1", cmd: "ls", code: 2, cut: true, lines: sh.lines } });
@@ -282,7 +458,12 @@ describe("md blocks", () => {
 
 describe("v0.26 session events", () => {
   it("shows a CLI notice as its own note, not in the reply", () => {
-    const s = run(started(), ev("session_message", { role: "user", text: "hi" }), ev("session_notice", { text: "warning: --mode auto is not available" }), ev("session_text", { text: "Hello." }));
+    const s = run(
+      started(),
+      ev("session_message", { role: "user", text: "hi" }),
+      ev("session_notice", { text: "warning: --mode auto is not available" }),
+      ev("session_text", { text: "Hello." }),
+    );
     const c = s.convo[Object.keys(s.convo)[0]];
     expect(c.map((i) => i.kind)).toEqual(["you", "note", "agent"]);
     expect(c[1]).toMatchObject({ kind: "note", text: "warning: --mode auto is not available" });
@@ -297,11 +478,22 @@ describe("v0.26 session events", () => {
     expect(s.sessions["s-1"].active).toBe("2026-11-25T11:00:00Z");
   });
   it("keeps the last session_changes", () => {
-    const c = { session: "s-1", branch: "main", added: 3, removed: 1, files: 2, gh: true, pr: { number: 7, title: "x", url: "u", checks: "failing" } };
+    const c = {
+      session: "s-1",
+      branch: "main",
+      added: 3,
+      removed: 1,
+      files: 2,
+      gh: true,
+      pr: { number: 7, title: "x", url: "u", checks: "failing" },
+    };
     expect(run(started(), ev("session_changes", c)).changes?.["s-1"]).toEqual(c);
   });
   it("takes context from the last turn, then a later estimate, and keeps the turn's cache", () => {
-    let s = run(started(), ev("session_usage", { input_tokens: 10, cache_read_tokens: 80, cache_write_tokens: 10, context_tokens: 2000 }));
+    let s = run(
+      started(),
+      ev("session_usage", { input_tokens: 10, cache_read_tokens: 80, cache_write_tokens: 10, context_tokens: 2000 }),
+    );
     expect(s.ctx?.["s-1"]).toEqual({ used: 2000 });
     s = fold(s, ev("session_usage", { input_tokens: 500, cache_read_tokens: 100 }));
     expect(s.ctx?.["s-1"]).toEqual({ used: 600 });
@@ -316,7 +508,12 @@ describe("v0.26 session events", () => {
 
 describe("groupSessions", () => {
   it("puts working and waiting sessions under Running, the rest under Recent, order kept", () => {
-    const ss = [{ id: "a", status: "done" }, { id: "b", status: "working" }, { id: "c", status: "needs_you" }, { id: "d", status: "failed" }] as Sess[];
+    const ss = [
+      { id: "a", status: "done" },
+      { id: "b", status: "working" },
+      { id: "c", status: "needs_you" },
+      { id: "d", status: "failed" },
+    ] as Sess[];
     const g = groupSessions(ss);
     expect(g.running.map((s) => s.id)).toEqual(["b", "c"]);
     expect(g.recent.map((s) => s.id)).toEqual(["a", "d"]);
@@ -326,20 +523,28 @@ describe("groupSessions", () => {
 describe("projectGroups", () => {
   it("groups by project in first-seen order, running and waiting first inside each", () => {
     const ss = [
-      { id: "a", status: "done", dir: "/r/web" }, { id: "b", status: "working", dir: "/r/api/" },
-      { id: "c", status: "needs_you", dir: "/r/web" }, { id: "d", status: "failed", dir: "" },
+      { id: "a", status: "done", dir: "/r/web" },
+      { id: "b", status: "working", dir: "/r/api/" },
+      { id: "c", status: "needs_you", dir: "/r/web" },
+      { id: "d", status: "failed", dir: "" },
     ] as Sess[];
-    expect(projectGroups(ss).map((g) => [g.name, g.items.map((s) => s.id), g.live])).toEqual([["web", ["c", "a"], 1], ["api", ["b"], 1], ["", ["d"], 0]]);
+    expect(projectGroups(ss).map((g) => [g.name, g.items.map((s) => s.id), g.live])).toEqual([
+      ["web", ["c", "a"], 1],
+      ["api", ["b"], 1],
+      ["", ["d"], 0],
+    ]);
   });
 });
 
 // backlog is a replay's worth of events for n sessions: every kind fold reads, interleaved so
 // turns, tool runs, decisions and order moves cross sessions, with some events sent twice.
 function backlog(n: number): Ev[] {
-  let q = 0, r = 7;
+  let q = 0,
+    r = 7;
   const rnd = (k: number) => ((r = (r * 1103515245 + 12345) & 0x7fffffff), r % k);
   const out: Ev[] = [];
-  const e = (kind: string, session: string, data: unknown) => out.push({ seq: ++q, time: "2026-11-25T10:00:" + String(q % 60).padStart(2, "0") + "Z", kind, session, data });
+  const e = (kind: string, session: string, data: unknown) =>
+    out.push({ seq: ++q, time: "2026-11-25T10:00:" + String(q % 60).padStart(2, "0") + "Z", kind, session, data });
   for (let i = 0; i < n; i++) {
     const id = "s-" + i;
     e("session_started", id, { id, agent: "claude", dir: "/r/" + (i % 5), title: "t" + i, status: "working" });
@@ -371,7 +576,7 @@ function backlog(n: number): Ev[] {
   return out;
 }
 
-const freeze = <T,>(x: T): T => {
+const freeze = <T>(x: T): T => {
   if (x && typeof x === "object" && !Object.isFrozen(x)) {
     Object.freeze(x);
     Object.values(x).forEach(freeze);
@@ -385,7 +590,8 @@ describe("foldAll", () => {
     expect(foldAll(blank(), evs)).toEqual(evs.reduce(fold, blank()));
   });
   it("continues a store in batches without changing the store it was given", () => {
-    const evs = backlog(200), half = Math.floor(evs.length / 2);
+    const evs = backlog(200),
+      half = Math.floor(evs.length / 2);
     const start = () => seed(blank(), [{ id: "d-3", question: "seeded?" }]);
     const one = freeze(foldAll(start(), evs.slice(0, half)));
     expect(foldAll(one, evs.slice(half - 5))).toEqual(evs.reduce(fold, start()));

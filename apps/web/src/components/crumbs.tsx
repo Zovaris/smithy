@@ -9,7 +9,16 @@ export default function Crumbs({ store, id }: { store: Store; id: string }) {
   if (!up.length) return null;
   return (
     <nav class="crumbs t3" aria-label="Parent agents">
-      {up.map((x) => <><a href={href({ name: "session", id: x.id })} title={x.title}>{x.title}</a><span class="crumb-sep" aria-hidden="true">›</span></>)}
+      {up.map((x) => (
+        <>
+          <a href={href({ name: "session", id: x.id })} title={x.title}>
+            {x.title}
+          </a>
+          <span class="crumb-sep" aria-hidden="true">
+            ›
+          </span>
+        </>
+      ))}
     </nav>
   );
 }

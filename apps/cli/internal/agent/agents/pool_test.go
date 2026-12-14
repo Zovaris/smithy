@@ -25,7 +25,7 @@ func fakePoolClaude(t *testing.T) (prompt, log, ran string) {
 		"[ -n \"$FAKE_TOUCH\" ] && echo partial > touched.txt\n" +
 		"case \"$CLAUDE_CONFIG_DIR\" in *-limited) echo 'first attempt'; echo '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":true,\"result\":\"You'\"'\"'ve hit your limit · resets 3pm (UTC)\",\"usage\":{\"input_tokens\":1,\"output_tokens\":0}}'; exit 1;; esac\n" +
 		"echo '{\"type\":\"result\",\"result\":\"all done\",\"total_cost_usd\":0.5,\"usage\":{\"input_tokens\":3,\"output_tokens\":7}}'\n"
-	os.WriteFile(bin, []byte(script), 0o755)
+	testkit.Exe(bin, script)
 	t.Setenv("AGENT_CLI", bin)
 	t.Setenv("SMITHY_HOME", d)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")

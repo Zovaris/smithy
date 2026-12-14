@@ -1,6 +1,6 @@
 # 0012 · Official provider SDKs for the API-key backend
 
-- Status: accepted; superseded in part by [0020](0020-one-build.md) (one build): there is no `-tags harness` build any more
+- Status: accepted; amended 2026-12-11 (the SDKs run in the smithy-ai helper); superseded in part by [0020](0020-one-build.md) (one build): there is no `-tags harness` build any more
 - Date: 2026-11-25
 
 ## Context and Problem Statement
@@ -32,3 +32,13 @@ only), are handed to the SDK client in process and never go on argv, in env vars
   arrive as SDK updates.
 - Bad: the harness build grows by the SDKs and their modules (genai brings gRPC protobuf types);
   `go.mod` lists them for both builds, so a test fails if the skills build links any of them.
+
+## Amendment (2026-12-11): the SDKs run in the smithy-ai helper
+
+The SDKs stay, but they no longer link into the smithy binary. `apps/cli/internal/agent/aihost` holds
+the provider clients and only `cmd/smithy-ai` links it. smithy starts `smithy-ai` once per model call,
+sends the call as JSON on stdin (the key too, never argv) and reads the reply as events (`aiwire`).
+Measured on darwin/arm64: smithy goes from 69.1 MB to 40.2 MB and `--version` from 8.3 to 6.1 ms;
+smithy-ai is 36.7 MB and ships beside it. Like smithy-md, it is found next to smithy (or `SMITHY_AI`)
+and `smithy` refuses an API call when it is missing. Rejected: a Smithy-owned AI client, because
+it would only re-implement what the SDKs already do.

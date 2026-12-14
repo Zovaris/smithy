@@ -1,10 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { type Life, tiles, weekRows, weeksFor } from "./model";
 
-const day = (d: string, n = 0) => ({ day: d, runs: n, sessions: n ? 1 : 0, input: n * 100, cache_read: n * 1000, output: n * 10, cost: n * 0.5, level: n ? 2 : 0 });
+const day = (d: string, n = 0) => ({
+  day: d,
+  runs: n,
+  sessions: n ? 1 : 0,
+  input: n * 100,
+  cache_read: n * 1000,
+  output: n * 10,
+  cost: n * 0.5,
+  level: n ? 2 : 0,
+});
 const life: Life = {
-  tokens: 1_234_567, runs: 42, cost: 12.5, estimated: true, days_used: 9, first: "2025-10-02",
-  peak_day: "2026-11-20", peak_tokens: 345_000, streak: 3, longest: 11,
+  tokens: 1_234_567,
+  runs: 42,
+  cost: 12.5,
+  estimated: true,
+  days_used: 9,
+  first: "2025-10-02",
+  peak_day: "2026-11-20",
+  peak_tokens: 345_000,
+  streak: 3,
+  longest: 11,
   series: [day("2026-11-29", 1), day("2026-11-30")],
   week: [day("2026-11-24", 2), day("2026-11-25")],
 };

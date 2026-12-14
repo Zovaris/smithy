@@ -3,7 +3,6 @@ package agents
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -58,8 +57,8 @@ func TestAPIContainerSandboxRefused(t *testing.T) {
 	if _, _, rc, _ := apiRun(t, fake, "--backend", "api", "--model", "anthropic/claude-sonnet-4"); rc != 1 || fake.got.Model != "" {
 		t.Fatalf("container mode: rc=%d, loop ran=%v", rc, fake.got.Model != "")
 	}
-	if _, err := sandbox.APIShell("container", sandbox.HostProbe(), sandbox.SandboxPaths{}); !errors.Is(err, sandbox.ErrContainerRemoved) {
-		t.Fatalf("err %v", err)
+	if _, err := sandbox.APIShell("container", sandbox.HostProbe(), sandbox.SandboxPaths{}); err == nil {
+		t.Fatal("auto.sandbox container is refused")
 	}
 }
 

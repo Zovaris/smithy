@@ -7,7 +7,10 @@ import { go } from "../../lib/router";
 
 export default function Missing({ loaded }: { loaded: boolean }) {
   return (
-    <EmptyState className="empty" title={loaded ? "No such session" : "Loading…"}
-      action={loaded ? <Button onClick={() => go({ name: "new" })}>New session</Button> : undefined} />
+    <EmptyState
+      className="empty"
+      title={loaded ? "No such session" : "Loading…"}
+      action={loaded ? <Button onClick={() => go({ name: "new" })}>New session</Button> : undefined}
+    />
   );
 }

@@ -268,7 +268,7 @@ func (sv *Server) HandoffSession(id, to, path, by string) (Handoff, error) {
 	}
 	s := l.s
 	history := sv.effectiveHistoryLocked(l)
-	partial := l.partial
+	partial := l.partialText()
 	sv.mu.Unlock()
 	h := Handoff{Session: id}
 	if to != "" {

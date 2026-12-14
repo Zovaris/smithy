@@ -25,7 +25,9 @@ export default function Inbox() {
         const here = document.visibilityState === "visible" && document.hasFocus();
         const news = fresh(ns, seen);
         const quiet = news.filter((n) => watching(n, location.hash, here));
-        news.filter((n) => !quiet.includes(n)).forEach((n) => void notify(n.text ? n.title + ": " + n.text.split("\n")[0] : n.title));
+        news
+          .filter((n) => !quiet.includes(n))
+          .forEach((n) => void notify(n.text ? n.title + ": " + n.text.split("\n")[0] : n.title));
         if (quiet.length) void postJSON("/v1/notices/read", { ids: quiet.map((n) => n.id) }).then(load, () => {});
         seen = Math.max(seen, ns[0]?.id ?? 0);
         setList(ns);
@@ -47,8 +49,16 @@ export default function Inbox() {
     else location.hash = t.hash;
   };
   return (
-    <NotificationInbox notifications={rows(list)} title="Inbox" triggerLabel={`Inbox, ${list.filter((n) => !n.read).length} unread`}
-      emptyLabel="Nothing yet. Decisions, finished or failed sessions and red CI land here." open={open} onOpenChange={setOpen}
-      onSelect={select} onMarkAllRead={() => void read([])} className="inbox" />
+    <NotificationInbox
+      notifications={rows(list)}
+      title="Inbox"
+      triggerLabel={`Inbox, ${list.filter((n) => !n.read).length} unread`}
+      emptyLabel="Nothing yet. Decisions, finished or failed sessions and red CI land here."
+      open={open}
+      onOpenChange={setOpen}
+      onSelect={select}
+      onMarkAllRead={() => void read([])}
+      className="inbox"
+    />
   );
 }

@@ -15,16 +15,18 @@ export type Socket = {
 
 // ticketURL is the live channel's URL on t with a one-use ticket (ADR 0022): a WebSocket cannot
 // send headers, and a token in a URL would land in proxy logs. The ticket always comes from t's
-// daemon, also for a picked server, whose socket goes through that daemon's proxy. A daemon from
-// before tickets (404) gets the token in the query, deprecated until v0.31.
+// daemon, also for a picked server, whose socket goes through that daemon's proxy.
 export async function ticketURL(t: Target, path: string): Promise<string> {
   const u = new URL(t.base + path, location.href);
   u.protocol = u.protocol == "https:" ? "wss:" : "ws:";
   if (t.token) {
-    const r = await transport().fetch(t.base + "/v1/live/ticket", { method: "POST", headers: { Authorization: `Bearer ${t.token}`, "Content-Type": "application/json" }, body: "{}" });
-    if (r.status == 404) u.searchParams.set("token", t.token);
-    else if (r.ok) u.searchParams.set("ticket", ((await r.json()) as { ticket: string }).ticket);
-    else throw new Error(`live ticket: ${r.status}`);
+    const r = await transport().fetch(t.base + "/v1/live/ticket", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${t.token}`, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!r.ok) throw new Error(`live ticket: ${r.status}`);
+    u.searchParams.set("ticket", ((await r.json()) as { ticket: string }).ticket);
   }
   return u.toString();
 }
@@ -32,7 +34,16 @@ export async function ticketURL(t: Target, path: string): Promise<string> {
 // last is the newest connection, for lazy chunks that add a topic to it (/btw).
 export let last: Socket | undefined;
 
-export function connect(url: string | (() => Promise<string>), o: { onState?: (up: boolean) => void; onDown?: () => void; onSynced?: () => void; tries?: number; WS?: typeof WebSocket } = {}): Socket {
+export function connect(
+  url: string | (() => Promise<string>),
+  o: {
+    onState?: (up: boolean) => void;
+    onDown?: () => void;
+    onSynced?: () => void;
+    tries?: number;
+    WS?: typeof WebSocket;
+  } = {},
+): Socket {
   const WS = o.WS ?? WebSocket;
   const subs = new Map<string, Set<(m: Push) => void>>();
   const seq: Record<string, number> = {};
@@ -52,7 +63,12 @@ export function connect(url: string | (() => Promise<string>), o: { onState?: (u
       ws.send(JSON.stringify({ id, method, params }));
     });
   const subscribe = (topics: string[]) =>
-    topics.length && send("subscribe", { topics, since: Object.fromEntries(topics.filter((t) => t in seq).map((t) => [t, seq[t]])), epoch }).catch(() => {});
+    topics.length &&
+    send("subscribe", {
+      topics,
+      since: Object.fromEntries(topics.filter((t) => t in seq).map((t) => [t, seq[t]])),
+      epoch,
+    }).catch(() => {});
 
   const retry = (up: boolean) => {
     wait.forEach((p) => p[1](new Error("closed")));

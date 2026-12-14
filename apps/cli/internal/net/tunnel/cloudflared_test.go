@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func sum(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
@@ -121,7 +123,7 @@ func TestFindRechecksTheDownloadedCopy(t *testing.T) {
 	if _, err := Find(dir); err != ErrNotFound {
 		t.Fatalf("none: %v", err)
 	}
-	os.WriteFile(filepath.Join(dir, BinName()), []byte("changed"), 0o755)
+	testkit.Exe(filepath.Join(dir, BinName()), "changed")
 	if _, err := Find(dir); err == nil || !strings.Contains(err.Error(), a.Bin) {
 		t.Fatalf("a changed copy is refused: %v", err)
 	}
@@ -145,7 +147,7 @@ func TestStartReadsTheURLAndStops(t *testing.T) {
 		t.Skip("shell script")
 	}
 	p := filepath.Join(t.TempDir(), "cloudflared")
-	os.WriteFile(p, []byte("#!/bin/sh\necho 'INF |  https://abc-def-1.trycloudflare.com  |' >&2\nexec sleep 60\n"), 0o755)
+	testkit.Exe(p, "#!/bin/sh\necho 'INF |  https://abc-def-1.trycloudflare.com  |' >&2\nexec sleep 60\n")
 	tn, err := Start(context.Background(), p, "http://127.0.0.1:1", 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
@@ -166,7 +168,7 @@ func TestStartReportsAnEarlyExit(t *testing.T) {
 		t.Skip("shell script")
 	}
 	p := filepath.Join(t.TempDir(), "cloudflared")
-	os.WriteFile(p, []byte("#!/bin/sh\necho 'failed to request quick Tunnel' >&2\nexit 1\n"), 0o755)
+	testkit.Exe(p, "#!/bin/sh\necho 'failed to request quick Tunnel' >&2\nexit 1\n")
 	if _, err := Start(context.Background(), p, "http://127.0.0.1:1", 5*time.Second); err == nil || !strings.Contains(err.Error(), "quick Tunnel") {
 		t.Fatalf("%v", err)
 	}

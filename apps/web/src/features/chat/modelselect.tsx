@@ -8,7 +8,19 @@ import { loadModels, modelRows, modelShown, type ModelList, type Ready } from ".
 
 // ModelSelect is the Model field: a searchable list of what the agent reports by display name
 // with the id beside it, its default first, and Other (the typed text) only when nothing matches.
-export function ModelSelect({ agent, value, onChange, id = "model", label }: { agent: Ready; value: string; onChange: (m: string) => void; id?: string; label?: string }) {
+export function ModelSelect({
+  agent,
+  value,
+  onChange,
+  id = "model",
+  label,
+}: {
+  agent: Ready;
+  value: string;
+  onChange: (m: string) => void;
+  id?: string;
+  label?: string;
+}) {
   const [list, setList] = useState<ModelList | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -59,8 +71,7 @@ export function ModelSelect({ agent, value, onChange, id = "model", label }: { a
     } else if (e.key === "Enter" && open) {
       e.preventDefault();
       pick(sel);
-    }
-    else if (e.key === "Escape") setOpen(false);
+    } else if (e.key === "Escape") setOpen(false);
   };
 
   return (
@@ -80,12 +91,30 @@ export function ModelSelect({ agent, value, onChange, id = "model", label }: { a
         spellcheck={false}
         autoComplete="off"
       />
-      <Button variant="secondary" size="sm" className="refresh" title="Ask the agent for its models again" loading={busy} onClick={() => fetch(true)}>Refresh models</Button>
+      <Button
+        variant="secondary"
+        size="sm"
+        className="refresh"
+        title="Ask the agent for its models again"
+        loading={busy}
+        onClick={() => fetch(true)}
+      >
+        Refresh models
+      </Button>
       {open && (
         <ul id={id + "-list"} role="listbox" class="msel-list">
           {rows.flatMap((r, i) => [
             ...(r.group && r.group !== rows[i - 1]?.group
-              ? [<li key={"g:" + r.group} class="t3 grp" role="presentation" style={{ cursor: "default", paddingTop: 8 }}>{r.group}</li>]
+              ? [
+                  <li
+                    key={"g:" + r.group}
+                    class="t3 grp"
+                    role="presentation"
+                    style={{ cursor: "default", paddingTop: 8 }}
+                  >
+                    {r.group}
+                  </li>,
+                ]
               : []),
             <li
               key={r.id}
@@ -102,10 +131,20 @@ export function ModelSelect({ agent, value, onChange, id = "model", label }: { a
             </li>,
           ])}
           {!rows.length && <li class="t3">{busy ? "Asking the agent…" : "Type a model name"}</li>}
-          <li class="t3 src" aria-hidden="true">{busy && !list ? "Asking " + agent.name + " for its models…" : list ? list.models.length + " from " + list.source : ""}</li>
+          <li class="t3 src" aria-hidden="true">
+            {busy && !list
+              ? "Asking " + agent.name + " for its models…"
+              : list
+                ? list.models.length + " from " + list.source
+                : ""}
+          </li>
         </ul>
       )}
-      {err && <FieldMessage className="msel-err" variant="error" title={err}>{err}</FieldMessage>}
+      {err && (
+        <FieldMessage className="msel-err" variant="error" title={err}>
+          {err}
+        </FieldMessage>
+      )}
     </div>
   );
 }

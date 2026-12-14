@@ -12,9 +12,23 @@ export const groupOf = (r: SettingRow) => r.group || "Advanced";
 // PANELED are keys a panel already edits (the theme picker, the Serve toggle, the default agent,
 // the session kit, the read-aloud voice, the desktop app's local daemon switch, Storage's worktree switch); they get no
 // second row.
-const PANELED = ["ui.theme", "ui.home_art", "ui.home_art_vis", "ui.transparency", "ui.transparency_level", "ui.voice", "auto.paused", "session.agent", "kit.mcp", "kit.skills", "client.local_daemon", "git.worktree_auto_remove"];
+const PANELED = [
+  "ui.theme",
+  "ui.home_art",
+  "ui.home_art_vis",
+  "ui.transparency",
+  "ui.transparency_level",
+  "ui.voice",
+  "auto.paused",
+  "session.agent",
+  "kit.mcp",
+  "kit.skills",
+  "client.local_daemon",
+  "git.worktree_auto_remove",
+];
 
-const own = (r: SettingRow) => !r.key.startsWith("roles.") && !r.key.startsWith("provider.") && !PANELED.includes(r.key);
+const own = (r: SettingRow) =>
+  !r.key.startsWith("roles.") && !r.key.startsWith("provider.") && !PANELED.includes(r.key);
 
 // titleOf is how a row reads: the daemon's label (the TUI's too), else the key.
 export const titleOf = (r: SettingRow) => r.label || r.key;
@@ -53,44 +67,120 @@ const PARTS: Record<string, PartSpec[]> = {
     { label: "Branches & worktrees", keys: [], more: ["git.branch", "git.worktree"] },
     { label: "Batches", keys: ["warden.merge", "warden.cleanup", "warden.max", "warden.mode", "warden.stuck_minutes"] },
     { label: "Checks", keys: [], more: ["stack.test", "ci.none", "route.domain"] },
-    { label: "Linear", keys: ["board.linear_sync", "linear.team", "linear.project", "linear.milestone", "linear.cycle", "linear.initiative", "linear.states"], more: ["linear.key_env"] },
+    {
+      label: "Linear",
+      keys: [
+        "board.linear_sync",
+        "linear.team",
+        "linear.project",
+        "linear.milestone",
+        "linear.cycle",
+        "linear.initiative",
+        "linear.states",
+      ],
+      more: ["linear.key_env"],
+    },
   ],
   advanced: [
-    { label: "Daemon", keys: ["daemon.mode", "daemon.linger", "daemon.idle_exit"], more: ["daemon.port", "daemon.socket"] },
-    { label: "Remote access", keys: ["daemon.listen", "daemon.allow", "remote.tailnet", "remote.tailnet_name", "remote.tailnet_tags", "remote.tailnet_ephemeral", "remote.tailnet_control_url"] },
+    {
+      label: "Daemon",
+      keys: ["daemon.mode", "daemon.linger"],
+      more: ["daemon.port", "daemon.socket"],
+    },
+    {
+      label: "Remote access",
+      keys: [
+        "daemon.listen",
+        "daemon.allow",
+        "remote.tailnet",
+        "remote.tailnet_name",
+        "remote.tailnet_tags",
+        "remote.tailnet_ephemeral",
+        "remote.tailnet_control_url",
+      ],
+    },
     { label: "Web & security", keys: ["daemon.trusted_proxies", "daemon.origins"] },
     { label: "GitHub webhooks", keys: ["webhooks.github_forward"], more: ["webhooks.github_events"] },
-    { label: "Guard", keys: ["guard.enabled", "guard.fetch_allow", "guard.fetch_block"], more: ["guard.block", "guard.allow"] },
+    {
+      label: "Guard",
+      keys: ["guard.enabled", "guard.fetch_allow", "guard.fetch_block"],
+      more: ["guard.block", "guard.allow"],
+    },
     { label: "Usage scripts", keys: [], more: ["usage.interval", "usage.timeout"] },
   ],
   agent: [
-    { label: "Effort and limits", keys: ["agent.effort", "agent.timeout", "ask.timeout", "agent.code_mode", "session.max"] },
+    {
+      label: "Effort and limits",
+      keys: ["agent.effort", "agent.timeout", "ask.timeout", "agent.code_mode", "session.max"],
+    },
     { label: "Goals", keys: ["session.goal_max_turns", "session.goal_max_cost"] },
-    { label: "Context and history", keys: ["session.auto_compact", "session.auto_compact_percent", "sessions.auto_archive"] },
+    {
+      label: "Context and history",
+      keys: [
+        "session.auto_compact",
+        "session.auto_compact_percent",
+        "session.idle_compact",
+        "context.limit",
+        "context.limit_providers",
+        "context.limit_models",
+        "sessions.auto_archive",
+      ],
+    },
     { label: "Chat", keys: ["shell.background_after", "files.show_sensitive"] },
   ],
   models: [
     { label: "Models", keys: ["session.model", "btw.model", "warden.worker_model"], more: ["pool.order"] },
-    { label: "Decision model", keys: ["decide.enabled", "decide.model", "decide.url"], more: ["decide.key_env", "decide.timeout"] },
+    {
+      label: "Decision model",
+      keys: ["decide.enabled", "decide.model", "decide.url"],
+      more: ["decide.key_env", "decide.timeout"],
+    },
   ],
   serve: [
-    { label: "Sources", keys: ["auto.enabled", "auto.sources", "auto.mode", "auto.label", "auto.every"], more: ["auto.model_prefix", "auto.speed_prefix"] },
+    {
+      label: "Sources",
+      keys: ["auto.enabled", "auto.sources", "auto.mode", "auto.label", "auto.every"],
+      more: ["auto.model_prefix", "auto.speed_prefix"],
+    },
     { label: "Workers", keys: ["auto.agent", "auto.merge", "auto.retry_stronger"] },
-    { label: "Limits", keys: ["auto.max_per_day", "auto.max_cost_per_day", "auto.hours", "auto.session_hours"], more: ["schedule.grace"] },
+    {
+      label: "Limits",
+      keys: ["auto.max_per_day", "auto.max_cost_per_day", "auto.hours", "auto.session_hours"],
+      more: ["schedule.grace"],
+    },
     { label: "Sandbox", keys: ["auto.sandbox", "auto.sandbox_domains"], more: ["auto.sandbox_weaker_net"] },
   ],
   notify: [
     { label: "Alerts", keys: ["notify.kinds", "notify.style", "notify.telegram.chat", "connect.push.kinds"] },
-    { label: "Telegram", keys: ["connect.telegram.notify", "connect.telegram.chat", "connect.telegram.kinds", "connect.telegram.users"] },
-    { label: "Slack", keys: ["connect.slack.channel", "connect.slack.notify", "connect.slack.chat", "connect.slack.kinds", "connect.slack.users"] },
-    { label: "Discord", keys: ["connect.discord.channel", "connect.discord.notify", "connect.discord.chat", "connect.discord.kinds", "connect.discord.users"] },
+    {
+      label: "Telegram",
+      keys: ["connect.telegram.notify", "connect.telegram.chat", "connect.telegram.kinds", "connect.telegram.users"],
+    },
+    {
+      label: "Slack",
+      keys: [
+        "connect.slack.channel",
+        "connect.slack.notify",
+        "connect.slack.chat",
+        "connect.slack.kinds",
+        "connect.slack.users",
+      ],
+    },
+    {
+      label: "Discord",
+      keys: [
+        "connect.discord.channel",
+        "connect.discord.notify",
+        "connect.discord.chat",
+        "connect.discord.kinds",
+        "connect.discord.users",
+      ],
+    },
   ],
 };
 
 // shown leaves out a deprecated key nobody set and the tailnet node's settings while it is off.
-const set = (r?: SettingRow) => !!r && r.src !== "default" && r.src !== "unset" && !!r.value;
 function shown(r: SettingRow, rows: SettingRow[]): boolean {
-  if (r.key === "daemon.idle_exit") return set(r);
   if (r.key.startsWith("remote.tailnet_")) return rows.find((x) => x.key === "remote.tailnet")?.value === "on";
   return true;
 }
@@ -103,7 +193,10 @@ export function partsOf(id: string, rows: SettingRow[]): Part[] | undefined {
   if (!spec) return undefined;
   const named = spec.flatMap((p) => [...p.keys, ...(p.more ?? [])]);
   const pick = (keys: string[]) => rows.filter((r) => keys.includes(r.key) && shown(r, rows));
-  return [...spec.map((p) => ({ label: p.label, rows: pick(p.keys), more: pick(p.more ?? []) })), { label: "More", rows: rows.filter((r) => !named.includes(r.key)), more: [] }];
+  return [
+    ...spec.map((p) => ({ label: p.label, rows: pick(p.keys), more: pick(p.more ?? []) })),
+    { label: "More", rows: rows.filter((r) => !named.includes(r.key)), more: [] },
+  ];
 }
 
 export function appearanceParts(rows: SettingRow[]): { label: string; rows: SettingRow[] }[] {
@@ -147,7 +240,11 @@ const HEAD: Section[] = [
   { id: "harnesses", label: "Harnesses" },
   { id: "keys", label: "API keys" },
 ];
-const TAIL: Section[] = [{ id: "devices", label: "Devices" }, { id: "storage", label: "Storage" }, { id: "doctor", label: "Doctor" }];
+const TAIL: Section[] = [
+  { id: "devices", label: "Devices" },
+  { id: "storage", label: "Storage" },
+  { id: "doctor", label: "Doctor" },
+];
 
 // NAMES are the side list's words for a daemon group whose own name reads too close to another
 const NAMES: Record<string, string> = { Agent: "Sessions", Models: "Roster" };
@@ -168,25 +265,41 @@ export function sections(groups: ConfigGroup[]): Section[] {
 }
 
 // sectionOf is the <id> of #/settings/<id> or #/setup/<id>; "" is the first section.
-export const sectionOf = (loc: string) => loc.replace(/^#?\/?/, "").split("?")[0].split("/")[1] ?? "";
+export const sectionOf = (loc: string) =>
+  loc
+    .replace(/^#?\/?/, "")
+    .split("?")[0]
+    .split("/")[1] ?? "";
 
-const KINDS = ["pr_ready", "blocked", "stuck", "decision", "orchestrator_failed", "serve_down", "cap_reached", "limited"];
+const KINDS = [
+  "pr_ready",
+  "blocked",
+  "stuck",
+  "decision",
+  "orchestrator_failed",
+  "serve_down",
+  "cap_reached",
+  "limited",
+];
 // VOCAB are the list keys whose entries come from a fixed set.
 export function vocabOf(key: string): string[] | undefined {
   if (key === "notify.kinds" || /^connect\.\w+\.kinds$/.test(key)) return KINDS;
   if (key === "auto.sources") return ["github", "linear", "board"];
   if (key === "linear.states") return ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
-  if (key === "watch.events") return ["checks", "merged", "closed", "conflict", "review", "comment", "push", "new", "updated"];
+  if (key === "watch.events")
+    return ["checks", "merged", "closed", "conflict", "review", "comment", "push", "new", "updated"];
   return undefined;
 }
 
-export type SettingControl = Control | "agent" | "model" | "multi";
+export type SettingControl = Control | "agent" | "model" | "multi" | "ctxlimit" | "ctxmap";
 
 // controlFor picks the editor: a fixed value is a toggle, select or multi-select, never free text.
 export function controlFor(r: SettingRow): SettingControl {
   if (r.secret) return "secret";
   if (r.key === "session.agent" || r.key === "auto.agent") return "agent";
   if (r.key === "session.model") return "model";
+  if (r.key === "context.limit") return "ctxlimit";
+  if (r.key === "context.limit_providers" || r.key === "context.limit_models") return "ctxmap";
   if (vocabOf(r.key)) return "multi";
   return controlOf(r);
 }
@@ -196,23 +309,32 @@ const PLAIN: Record<string, string> = {
   "notify.kinds": "Which events send a message. Pick the ones you want to hear about.",
   "notify.style": "How a Telegram message looks: with an icon per line, or plain text.",
   "notify.telegram.chat": "The Telegram chat that gets alerts. Leave empty for no Telegram alerts.",
-  "connect.telegram.notify": "The Telegram group for alerts, with a topic per session. Leave empty to use the alerts chat above.",
-  "connect.telegram.chat": "The Telegram group where you can start and steer sessions by message. Leave empty to turn it off.",
+  "connect.telegram.notify":
+    "The Telegram group for alerts, with a topic per session. Leave empty to use the alerts chat above.",
+  "connect.telegram.chat":
+    "The Telegram group where you can start and steer sessions by message. Leave empty to turn it off.",
   "connect.telegram.kinds": "Which events go to Telegram. Leave empty to use the events chosen above.",
   "connect.telegram.users": "Who may answer from Telegram, by user id. Leave empty and Telegram only receives.",
-  "connect.slack.notify": "The Slack channel for alerts, with a thread per session. Leave empty to use the Slack channel below.",
-  "connect.slack.chat": "The Slack channel where you can start and steer sessions by message. Leave empty to turn it off.",
-  "connect.slack.channel": "The Slack channel smithy posts in, with a thread per session. Leave empty to turn Slack off.",
+  "connect.slack.notify":
+    "The Slack channel for alerts, with a thread per session. Leave empty to use the Slack channel below.",
+  "connect.slack.chat":
+    "The Slack channel where you can start and steer sessions by message. Leave empty to turn it off.",
+  "connect.slack.channel":
+    "The Slack channel smithy posts in, with a thread per session. Leave empty to turn Slack off.",
   "connect.slack.kinds": "Which events go to Slack. Leave empty to use the events chosen above.",
   "connect.slack.users": "Who may answer from Slack, by user id. Leave empty and Slack only receives.",
-  "connect.discord.notify": "The Discord channel for alerts, with a thread per session. Leave empty to use the Discord channel below.",
-  "connect.discord.chat": "The Discord channel where you can start and steer sessions by message. Leave empty to turn it off.",
-  "connect.discord.channel": "The Discord channel smithy posts in, with a thread per session. Leave empty to turn Discord off.",
+  "connect.discord.notify":
+    "The Discord channel for alerts, with a thread per session. Leave empty to use the Discord channel below.",
+  "connect.discord.chat":
+    "The Discord channel where you can start and steer sessions by message. Leave empty to turn it off.",
+  "connect.discord.channel":
+    "The Discord channel smithy posts in, with a thread per session. Leave empty to turn Discord off.",
   "connect.discord.kinds": "Which events go to Discord. Leave empty to use the events chosen above.",
   "connect.discord.users": "Who may answer from Discord, by user id. Leave empty and Discord only receives.",
   "tasks.location": "Where specs and task lists are kept: in the repo, on this machine only, or on the board.",
   "tasks.commit": "Whether specs and task lists are committed with the code or kept out of git.",
-  "tasks.ignore": "How task lists kept out of git stay out: a committed .gitignore line or this clone's own exclude file.",
+  "tasks.ignore":
+    "How task lists kept out of git stay out: a committed .gitignore line or this clone's own exclude file.",
   "git.branch": "Placeholders: {type}, {key}, {slug}.",
   "git.worktree": "Placeholders: {parent}, {repo}, {branch}.",
   "warden.merge": "Whether green batch PRs merge on their own, are listed for you, or you are asked each time.",
@@ -231,9 +353,9 @@ const PLAIN: Record<string, string> = {
   "linear.cycle": "Only issues in this cycle: current, or its number.",
   "linear.initiative": "Only issues whose project is in this initiative.",
   "linear.states": "Which Linear states count as new work.",
-  "daemon.mode": "How long the background daemon lives: with its windows, a while after the last one closes, or always.",
+  "daemon.mode":
+    "How long the background daemon lives: with its windows, a while after the last one closes, or always.",
   "daemon.linger": "How long the daemon stays after the last window closes, such as 5m or 1h.",
-  "daemon.idle_exit": "Replaced by Daemon lifecycle and Daemon lingers; clear it to use those.",
   "daemon.port": "The port the daemon listens on, on this machine only.",
   "daemon.socket": "Also listen on a private Unix socket in the smithy home.",
   "daemon.listen": "This machine's Tailscale address and port, so your other devices can reach it.",
@@ -245,7 +367,8 @@ const PLAIN: Record<string, string> = {
   "remote.tailnet_control_url": "Another coordination server, such as Headscale. Empty: Tailscale's.",
   "daemon.trusted_proxies": "Addresses of reverse proxies in front of the daemon whose client address is believed.",
   "daemon.origins": "Web pages on other addresses that may use this daemon, such as https://smithy.example.com.",
-  "webhooks.github_forward": "Repositories (owner/repo) whose GitHub events reach smithy at once, instead of by polling.",
+  "webhooks.github_forward":
+    "Repositories (owner/repo) whose GitHub events reach smithy at once, instead of by polling.",
   "webhooks.github_events": "Which GitHub events are forwarded.",
   "guard.enabled": "Ask before an agent runs a command that looks dangerous.",
   "guard.fetch_allow": "Sites agents fetch from without asking, such as *.github.com.",
@@ -280,7 +403,12 @@ const PLAIN: Record<string, string> = {
   "session.goal_max_turns": "Turns a session takes on its own toward a goal before it hands back to you.",
   "session.goal_max_cost": "Dollars a goal may spend before it stops. 0: no cap.",
   "session.auto_compact": "Summarize older messages when the context fills up; the full transcript is kept.",
-  "session.auto_compact_percent": "How full the context gets before it is summarized.",
+  "session.auto_compact_percent":
+    "How full the context gets before it is summarized. With auto-compaction off, a safety net compacts at 95%.",
+  "session.idle_compact": "Compact a conversation nobody wrote in for this long, such as 30m. Off: never.",
+  "context.limit": "Cap the context window of every model. A cap above a model's own window changes nothing.",
+  "context.limit_providers": "Cap the context window per agent or provider; overrides the cap for all models.",
+  "context.limit_models": "Cap the context window per model; overrides the provider and all-models caps.",
   "sessions.auto_archive": "Archive sessions idle this long, such as 30d. Off: never.",
   "shell.background_after": "How long a !command runs in the chat before it moves to a background task.",
   "files.show_sensitive": "The file explorer also shows the content of secret files such as .env.",
@@ -293,14 +421,18 @@ const PLAIN: Record<string, string> = {
   "decide.url": "The decision model's endpoint.",
   "decide.key_env": "The environment variable that holds its key. Empty for a local model.",
   "decide.timeout": "Milliseconds before a decision call is dropped.",
-  "connect.push.kinds": "Which events reach browsers that turned on Notify this device. Leave empty to use the events chosen above.",
+  "connect.push.kinds":
+    "Which events reach browsers that turned on Notify this device. Leave empty to use the events chosen above.",
 };
 
 // plainHelp is a setting's help in plain words, or undefined to show the daemon's own text.
 export const plainHelp = (key: string): string | undefined => PLAIN[key];
 
 // testLine is a "Send test" result line in plain words; the daemon's no-connector error names keys.
-export const testLine = (l: string): string => (/no chat connector is set up/i.test(l) ? "No channel is set up yet: add a Telegram, Slack or Discord channel below." : l);
+export const testLine = (l: string): string =>
+  /no chat connector is set up/i.test(l)
+    ? "No channel is set up yet: add a Telegram, Slack or Discord channel below."
+    : l;
 
 // Settings opens on the section last viewed (the button, ⌥0, Back and reopen, a relaunch): a bare
 // #/settings reads it from this device; a section named in the link wins and becomes the last.

@@ -204,7 +204,7 @@ func TestHangingRgStopsWithItsContext(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "a.txt", "needle\n")
 	rg := filepath.Join(t.TempDir(), "rg")
-	if err := os.WriteFile(rg, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil {
+	if err := testkit.Exe(rg, "#!/bin/sh\nexec sleep 30\n"); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)

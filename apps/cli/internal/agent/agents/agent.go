@@ -23,6 +23,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/catalog"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/sandbox"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/limits"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/pool"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
@@ -490,6 +491,10 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		opt("-m")
 		if o.Effort != "" {
 			a = append(a, "-c", "model_reasoning_effort="+o.Effort)
+		}
+		// codex's documented model_context_window sets the window it compacts against.
+		if window, level := config.CapWindow(limits.Context("codex", o.Model), "codex", o.Model); level != "" {
+			a = append(a, "-c", "model_context_window="+strconv.FormatInt(window, 10))
 		}
 		a = append(append(append(a, kit...), extra...), "-")
 		stdin = true

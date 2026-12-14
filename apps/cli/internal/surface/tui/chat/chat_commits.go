@@ -492,7 +492,7 @@ func (m chatView) commitsList(w, h int) []string {
 			age = ago(now.Sub(at))
 		}
 		right := t.Fg(t.Muted).Render(ansi.Truncate(r.Author, 18, "…")) + " " + t.Fg(t.Dim).Render(padW(age, 9)) + " "
-		left := " " + t.Fg(t.Accent).Render(r.Short) + " " + t.Fg(t.Muted).Render(padW(ansi.Truncate(r.Graph, gw, ""), gw)) + " "
+		left := " " + t.Fg(t.Accent).Render(r.Short) + " " + m.commitSig(r.Sig) + " " + t.Fg(t.Muted).Render(padW(ansi.Truncate(r.Graph, gw, ""), gw)) + " "
 		for _, ref := range r.Refs {
 			left += t.Fg(t.Dim).Render("(") + m.commitRef(ref) + t.Fg(t.Dim).Render(") ")
 		}
@@ -545,4 +545,19 @@ func padW(s string, n int) string {
 		return s + strings.Repeat(" ", n-w)
 	}
 	return s
+}
+
+// commitSig is a one-column mark for a commit's signature: signed, bad, unknown, or blank when
+// unsigned.
+func (m chatView) commitSig(sig string) string {
+	t := m.th
+	switch sig {
+	case "signed":
+		return t.Fg(t.Ok).Render("✓")
+	case "bad":
+		return t.Fg(t.Err).Render("✗")
+	case "unknown":
+		return t.Fg(t.Dim).Render("?")
+	}
+	return " "
 }

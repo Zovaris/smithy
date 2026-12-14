@@ -7,12 +7,13 @@
     "build:app": "vite build --mode app && node scripts/budget.mjs dist-app",
     "budget": "node scripts/budget.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "lint": "oxlint --deny-warnings"
+    "typecheck": "bun check && tsc --noEmit",
+    "format": "tidy up src scripts vite.config.ts tsconfig.json package.json",
+    "lint": "tidy check src scripts vite.config.ts tsconfig.json package.json"
   },
   "dependencies": {
-    "@tanstack/virtual-core": "3.19.17",
-    "@zovaris/sephiro": "^1.6.7",
+    "@tanstack/virtual-core": "3.20.0",
+    "@zovaris/sephiro": "^1.7.0",
     "preact": "11.3.0",
     "wouter-preact": "3.13.0"
   },
@@ -20,8 +21,7 @@
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@preact/preset-vite": "2.10.6",
-    "oxlint": "1.97.0",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "typescript": "7.0.2",
     "vite": "8.4.2",
     "vitest": "5.1.2"

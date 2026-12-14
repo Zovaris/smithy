@@ -135,7 +135,8 @@ type Sink interface {
 // Options tune a run: Provider names the provider for pricing, MaxTurns caps the replies
 // (default 50), MaxElapsed caps the wall-clock time (0: none) and Retries the retries per reply
 // on 429/5xx (default 5). Compact lets the loop summarize its history when the last prompt
-// reached 80% of Window (0: no such check) and when the provider says the prompt is too long.
+// reached CompactPercent of Window (default 80; Window 0: no such check) and when the provider
+// says the prompt is too long.
 type Options struct {
 	Provider   string
 	MaxTurns   int
@@ -143,9 +144,11 @@ type Options struct {
 	Compact    bool
 	NoForget   bool
 	Window     int
-	Retries    int
-	Sleep      func(ctx context.Context, d time.Duration) error
-	Now        func() time.Time
+	// CompactPercent is the share of Window, 1 to 99, at which the loop compacts; 0 means 80.
+	CompactPercent int
+	Retries        int
+	Sleep          func(ctx context.Context, d time.Duration) error
+	Now            func() time.Time
 }
 
 // Result is how a run ended.
@@ -217,7 +220,7 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 		if o.MaxElapsed > 0 && o.Now().Sub(start) >= o.MaxElapsed {
 			return res, ErrMaxElapsed
 		}
-		if o.Compact && o.Window > 0 && float64(lastCtx) >= compactAt*float64(o.Window) {
+		if o.Compact && o.Window > 0 && lastCtx*100 >= int64(compactPercent(o))*int64(o.Window) {
 			if msgs, u, err := compact(callCtx, p, req, o); err == nil {
 				req.Messages, pending, pendingTo = msgs, nil, nil
 				res.Usage = res.Usage.Add(u)

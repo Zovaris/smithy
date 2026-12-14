@@ -40,8 +40,7 @@ desktop app. A device gets its token by redeeming a one-time pairing code.
   and opens `/v1/live?ticket=...`. A ticket is random and single use. It is valid for 30 s and
   bound to the identity that asked for it, so a URL that lands in a proxy log stops working
   almost at once. Clients that can set headers keep `Authorization: Bearer`: the TUI, the CLI
-  and the desktop app's native socket. `?token=` keeps working in v0.30 and logs a deprecation
-  line; v0.31 removes it. The Origin check on the upgrade stays.
+  and the desktop app's native socket. `?token=` worked in v0.30 with a deprecation line; its removal is the TK-242 amendment below. The Origin check on the upgrade stays.
 - **Pairing limits.** The per-address limit (5 wrong codes in 15 min) stays. A new global cap
   cancels every open code after 10 wrong codes in 15 min across all addresses; the owner then
   runs `smithy pair` again. A locked-out request gets `429` with `Retry-After`. Behind a proxy,
@@ -50,6 +49,11 @@ desktop app. A device gets its token by redeeming a one-time pairing code.
   proxied clients share one bucket, and the global cap bounds it.
 - **Local-only stays local-only.** These still require the local owner: minting pairing codes,
   other devices' records, saved servers, settings, setup and metrics.
+- **Amendment (2026-12-13, TK-242): `?token=` is removed.** The live channel takes a ticket from
+  `POST /v1/live/ticket` (`/v1/live?ticket=...`), or `Authorization: Bearer` from clients that can
+  set headers. The daemon answers `/v1/live?token=` with 401, and the web client has no query-token
+  fallback: a daemon without tickets (before v0.30) is not supported and must be updated. The
+  deprecation log line and the v0.31 date in the bullet above are gone with it.
 - **Amendment (2026-12-04): settings follow the device scope.** A client must be able to configure
   its server: an rw device (or a verified Tailscale login) reads and changes settings (`GET`, `PUT`, `DELETE /v1/settings`), from
   no foreign origin. An ro device reads them and gets 403 on writes. Secrets are never returned to
@@ -75,8 +79,8 @@ desktop app. A device gets its token by redeeming a one-time pairing code.
 - Good: one credential, one way to revoke and one audit trail, whatever the front. Tokens no
   longer appear in URLs. The global cap bounds a distributed pairing brute force, and one client
   behind a proxy can no longer lock out everyone else.
-- Bad: browser clients make one extra request each time they connect the socket. For one release
-  the live channel has two auth paths. Whois adds a call per request on the header path (cached
+- Bad: browser clients make one extra request each time they connect the socket. (The live channel
+  had two auth paths for one release, v0.30; the query-token path was removed in TK-242.) Whois adds a call per request on the header path (cached
   per peer). Every mutating route must enforce `ro`, so each new route needs a test for it.
 
 ## Sources

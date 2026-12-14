@@ -63,7 +63,7 @@ TK-163 (apps, tauri3).
   the server and its addresses: any web page can open such a link.
 - **No sidecar; `client.local_daemon`.** The app runs the smithy the user installed (PATH,
   `~/.local/bin`, `/opt/homebrew/bin`, `%LOCALAPPDATA%\smithy\bin`) only while
-  `client.local_daemon` is on (default; the installer's client role sets off). No binary: remote
+  `client.local_daemon` is on (default). No binary: remote
   servers only, with a hint to install smithy.
 - **Title bar.** macOS: overlay title bar with a hidden title, the traffic lights inside the
   app's top-left corner and the headers as drag regions (double-click zooms). Windows and Linux
@@ -87,6 +87,20 @@ TK-163 (apps, tauri3).
 - CI notes: release builds run no tests (the pull request check runs them) and restore a per-target
   Rust cache warmed on `main`, with a 45-minute limit. A failed desktop build is redone with a
   `desktop-vX.Y.Z` tag that uploads to the existing `vX.Y.Z` release, without re-tagging the CLI.
+
+## Amendment (2026-12-11): no installer client role
+
+The installer no longer has a client role, so it no longer sets `client.local_daemon` off (see [install.md](../install.md)).
+
+## Amendment (2026-12-13): one version, no range
+
+The bundled UI no longer supports a range of daemon versions. The web app, the desktop app and the
+TUI run exactly the daemon's version (major.minor.patch; a dev build on either side is not checked).
+On connect a client reads `GET /v1/hello` and, on a mismatch, blocks with "This app is vX, the daemon
+is vY. Update to continue." and a one-click update: the desktop app's Tauri updater when the daemon
+is newer, `POST /v1/update` (this machine's daemon runs `smithy update` and restarts) when it is
+older. Clients send `X-Smithy-Version`, and the daemon answers any other version with
+426 Upgrade Required. The contract test the range needed is not written.
 
 ## Sources
 

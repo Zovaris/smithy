@@ -9,7 +9,9 @@ export function LoadError({ what, err, onRetry }: { what: string; err: string; o
   return (
     <Notice variant="danger" role="alert">
       <span>{loadFailed(what, err)}</span>{" "}
-      <Button size="sm" onClick={onRetry}>Retry</Button>
+      <Button size="sm" onClick={onRetry}>
+        Retry
+      </Button>
     </Notice>
   );
 }

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 // testdata/opencode-stream.jsonl is a recorded `opencode run --format json` turn: a read, a
@@ -91,7 +93,7 @@ func TestOpencodeTurnWithAnErrorEventFailsWithItsMessage(t *testing.T) {
 	exe := filepath.Join(dir, "fake")
 	src, _ := filepath.Abs("testdata/opencode-free-limit.jsonl")
 	script := "#!/bin/sh\nwhile [ \"$1\" != --log ]; do shift; done\ncat '" + src + "' > \"$2\"\necho 'smithy agent: exit status 1' >&2\nexit 1\n"
-	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+	if err := testkit.Exe(exe, script); err != nil {
 		t.Fatal(err)
 	}
 	r := &cliRunner{exe: exe, agent: "opencode", dir: dir, sdir: dir}

@@ -1,12 +1,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_VERSION, compatible, setTransport, transport } from "./transport";
 import { ticketURL } from "./socket";
-import { appAuth, checkBase, daemonUI, readTarget, saveTarget, shellTitlebar, shellTransport, winRadius } from "./target";
+import {
+  appAuth,
+  checkBase,
+  daemonUI,
+  readTarget,
+  saveTarget,
+  shellTitlebar,
+  shellTransport,
+  winRadius,
+} from "./target";
 import { api, liveURL, setTarget, UNREACHABLE } from "./auth";
 
 function mem() {
   const m = new Map<string, string>();
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+  };
 }
 
 describe("transport seam", () => {
@@ -34,7 +47,11 @@ describe("transport seam", () => {
     setTarget({ base: "https://box.example.ts.net", token: "dev" });
     await api("/v1/sessions", { method: "POST", headers: { "Content-Type": "application/json" } });
     expect(f.mock.calls[0][0]).toBe("https://box.example.ts.net/v1/sessions");
-    expect(f.mock.calls[0][1]!.headers).toEqual({ Authorization: "Bearer dev", "Content-Type": "application/json" });
+    expect(f.mock.calls[0][1]!.headers).toEqual({
+      Authorization: "Bearer dev",
+      "X-Smithy-Version": "dev",
+      "Content-Type": "application/json",
+    });
   });
 
   it("api keeps the unreachable wording through an injected fetch", async () => {
@@ -59,11 +76,13 @@ describe("transport seam", () => {
     expect((calls[0][1].headers as Record<string, string>).Authorization).toBe("Bearer t k");
   });
 
-  it("liveURL falls back to the token on a daemon without tickets", async () => {
+  it("liveURL fails on a daemon without tickets, never sends the token in the URL", async () => {
     vi.stubGlobal("location", { href: "https://pwa.example/" });
-    setTransport({ fetch: (() => Promise.resolve(new Response("404 page not found", { status: 404 }))) as typeof fetch });
+    setTransport({
+      fetch: (() => Promise.resolve(new Response("404 page not found", { status: 404 }))) as typeof fetch,
+    });
     setTarget({ base: "https://box.example:8443", token: "t k" });
-    expect(await liveURL()).toBe("wss://box.example:8443/v1/live?token=t+k");
+    await expect(liveURL()).rejects.toThrow("live ticket: 404");
   });
 
   it("liveURL needs no ticket without a token (tailscale serve's login)", async () => {
@@ -145,9 +164,17 @@ describe("readTarget", () => {
     expect(r.error).toMatch(/https/);
   });
   it("takes an http target from the shell, whose native transport has no mixed-content rule", () => {
-    const r = readTarget({ injected: { base: "http://100.64.0.1:7478", token: "k" }, shell: true, hash: "", store: mem(), page: "http://tauri.localhost/app/index.html" });
+    const r = readTarget({
+      injected: { base: "http://100.64.0.1:7478", token: "k" },
+      shell: true,
+      hash: "",
+      store: mem(),
+      page: "http://tauri.localhost/app/index.html",
+    });
     expect(r.target).toEqual({ base: "http://100.64.0.1:7478", token: "k" });
-    expect(readTarget({ injected: { base: "http://h/x", token: "k" }, shell: true, hash: "", store: mem(), page }).target).toBeNull();
+    expect(
+      readTarget({ injected: { base: "http://h/x", token: "k" }, shell: true, hash: "", store: mem(), page }).target,
+    ).toBeNull();
   });
   it("saveTarget trims a trailing slash", () => {
     const s = mem();
@@ -183,7 +210,8 @@ describe("version handshake", () => {
 
 describe("appAuth", () => {
   afterEach(() => (setTransport(null), setTarget({ base: "", token: "" })));
-  const reply = (code: number, body: unknown) => setTransport({ fetch: (async () => new Response(JSON.stringify(body), { status: code })) as typeof fetch });
+  const reply = (code: number, body: unknown) =>
+    setTransport({ fetch: (async () => new Response(JSON.stringify(body), { status: code })) as typeof fetch });
   it("is ok against a daemon on this API version", async () => {
     setTarget({ base: "https://box.example", token: "t" });
     reply(200, { api: API_VERSION });

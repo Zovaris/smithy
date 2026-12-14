@@ -11,6 +11,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 // limitAgent stands in for smithy agent: codex hits its usage limit, any other CLI answers.
@@ -31,7 +32,7 @@ func limitRunner(t *testing.T, chain string) (*cliRunner, *[]string) {
 		t.Skip("shell script stand-in")
 	}
 	exe := filepath.Join(t.TempDir(), "smithy")
-	os.WriteFile(exe, []byte(limitAgent), 0o755)
+	testkit.Exe(exe, limitAgent)
 	c, err := roles.ParseChain(chain)
 	if err != nil {
 		t.Fatal(err)

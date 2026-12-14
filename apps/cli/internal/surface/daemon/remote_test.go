@@ -118,10 +118,10 @@ func TestServersProxyLive(t *testing.T) {
 		return []RemoteServer{{Name: "home", URL: otherRemote.URL, Token: devTok}}, nil
 	}
 	base := local.URL + "/v1/servers/home"
-	if _, err := liveDial(t, base, "?token="+testToken, http.Header{"Origin": {"http://evil.example"}}); err == nil {
+	if _, err := liveDial(t, base, "?ticket="+ticketFor(t, local.URL, auth), http.Header{"Origin": {"http://evil.example"}}); err == nil {
 		t.Fatal("foreign origin accepted through the proxy")
 	}
-	c, err := liveDial(t, base, "?token="+testToken, nil)
+	c, err := liveDial(t, base, "?ticket="+ticketFor(t, local.URL, auth), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

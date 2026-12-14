@@ -22,4 +22,4 @@ runs:
     - uses: actions/cache/save@v6
       with:
         path: ${{ steps.go-cache.outputs.build }}
-        key: ${{ steps.go-cache.outputs.prefix }}build-${{ inputs.scope }}-${{ github.run_id }}
+        key: ${{ steps.go-cache.outputs.prefix }}build-${{ inputs.scope }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}

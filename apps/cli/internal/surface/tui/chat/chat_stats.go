@@ -76,7 +76,7 @@ func (m chatView) statsLoaded(msg statsMsg) (chatView, tea.Cmd) {
 		m.forge.sel = m.statsStep(min(m.forge.sel, max(len(m.statsRows())-1, 0)), 0)
 	}
 	seq := m.forge.seq
-	return m, tea.Tick(statsEvery, func(time.Time) tea.Msg { return statsTickMsg{seq: seq} })
+	return m, tick(statsEvery, func(time.Time) tea.Msg { return statsTickMsg{seq: seq} })
 }
 
 func (m chatView) statsView() (stats.View, bool) {

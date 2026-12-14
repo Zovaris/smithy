@@ -16,8 +16,12 @@
      and the waiting count on it must keep 4.5:1. */
   --t-sel: color-mix(in srgb, var(--t-text) 8%, transparent);
 }
-:root[data-glass] body { background: transparent; }
-:root[data-glass] .tabbar { background: var(--t-bg); }
+:root[data-glass] body {
+  background: transparent;
+}
+:root[data-glass] .tabbar {
+  background: var(--t-bg);
+}
 /* The bench is the app's own background (app.css reads --t-bench): the sidebar, the side panel,
    the status bar and the 6px around the sheet are one sheet of glass, tinted once. The sheet
    (.main) keeps its solid --t-bg. */

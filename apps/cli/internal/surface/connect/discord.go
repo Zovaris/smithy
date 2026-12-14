@@ -10,10 +10,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
@@ -30,8 +31,8 @@ var (
 const discordIntents = 1<<9 | 1<<15
 
 var (
-	snowflakeRe = regexp.MustCompile(`^[0-9]{1,20}$`)
-	itokenRe    = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,500}$`)
+	snowflakeRe = lazyre.Lazy(`^[0-9]{1,20}$`)
+	itokenRe    = lazyre.Lazy(`^[A-Za-z0-9_.-]{1,500}$`)
 )
 
 // Discord is the bot connector: one public thread per session in Channel, button components for
