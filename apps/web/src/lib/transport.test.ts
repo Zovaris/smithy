@@ -72,13 +72,13 @@ describe("transport seam", () => {
     expect((calls[0][1].headers as Record<string, string>).Authorization).toBe("Bearer t k");
   });
 
-  it("liveURL falls back to the token on a daemon without tickets", async () => {
+  it("liveURL fails on a daemon without tickets, never sends the token in the URL", async () => {
     vi.stubGlobal("location", { href: "https://pwa.example/" });
     setTransport({
       fetch: (() => Promise.resolve(new Response("404 page not found", { status: 404 }))) as typeof fetch,
     });
     setTarget({ base: "https://box.example:8443", token: "t k" });
-    expect(await liveURL()).toBe("wss://box.example:8443/v1/live?token=t+k");
+    await expect(liveURL()).rejects.toThrow("live ticket: 404");
   });
 
   it("liveURL needs no ticket without a token (tailscale serve's login)", async () => {
