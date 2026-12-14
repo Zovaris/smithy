@@ -297,7 +297,7 @@ func (s service) install(out, errw io.Writer, dry bool) int {
 	if !dry {
 		if i := Running(); i != nil {
 			fmt.Fprintf(out, "stopping the running daemon (pid %d) so the service can take its port\n", i.PID)
-			Stop(out, 10*time.Second)
+			Stop(out)
 		}
 	}
 	if err := s.run(out, dry, s.loadCmds(), s.goos == "darwin"); err != nil {
