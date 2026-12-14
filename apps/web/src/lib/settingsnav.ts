@@ -116,7 +116,15 @@ const PARTS: Record<string, PartSpec[]> = {
     { label: "Goals", keys: ["session.goal_max_turns", "session.goal_max_cost"] },
     {
       label: "Context and history",
-      keys: ["session.auto_compact", "session.auto_compact_percent", "session.idle_compact", "sessions.auto_archive"],
+      keys: [
+        "session.auto_compact",
+        "session.auto_compact_percent",
+        "session.idle_compact",
+        "context.limit",
+        "context.limit_providers",
+        "context.limit_models",
+        "sessions.auto_archive",
+      ],
     },
     { label: "Chat", keys: ["shell.background_after", "files.show_sensitive"] },
   ],
@@ -283,13 +291,15 @@ export function vocabOf(key: string): string[] | undefined {
   return undefined;
 }
 
-export type SettingControl = Control | "agent" | "model" | "multi";
+export type SettingControl = Control | "agent" | "model" | "multi" | "ctxlimit" | "ctxmap";
 
 // controlFor picks the editor: a fixed value is a toggle, select or multi-select, never free text.
 export function controlFor(r: SettingRow): SettingControl {
   if (r.secret) return "secret";
   if (r.key === "session.agent" || r.key === "auto.agent") return "agent";
   if (r.key === "session.model") return "model";
+  if (r.key === "context.limit") return "ctxlimit";
+  if (r.key === "context.limit_providers" || r.key === "context.limit_models") return "ctxmap";
   if (vocabOf(r.key)) return "multi";
   return controlOf(r);
 }
@@ -395,6 +405,9 @@ const PLAIN: Record<string, string> = {
   "session.auto_compact": "Summarize older messages when the context fills up; the full transcript is kept.",
   "session.auto_compact_percent": "How full the context gets before it is summarized.",
   "session.idle_compact": "Compact a conversation nobody wrote in for this long, such as 30m. Off: never.",
+  "context.limit": "Cap the context window of every model. A cap above a model's own window changes nothing.",
+  "context.limit_providers": "Cap the context window per agent or provider; overrides the cap for all models.",
+  "context.limit_models": "Cap the context window per model; overrides the provider and all-models caps.",
   "sessions.auto_archive": "Archive sessions idle this long, such as 30d. Off: never.",
   "shell.background_after": "How long a !command runs in the chat before it moves to a background task.",
   "files.show_sensitive": "The file explorer also shows the content of secret files such as .env.",

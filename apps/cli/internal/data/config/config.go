@@ -146,6 +146,9 @@ var Known = []Setting{
 	{"session.auto_compact", "false", "smithy daemon", "automatically summarize older conversation when context usage reaches session.auto_compact_percent; the full transcript stays available"},
 	{"session.idle_compact", "30m", "smithy daemon", "off, or a number of minutes (15m, 30m, 40): compact a conversation once nobody wrote in it for that long; never while a turn runs or a question waits on you, and not again until there is new activity"},
 	{"session.auto_compact_percent", "90", "smithy daemon", "percentage of the model’s context window that starts automatic compaction; 1 to 99"},
+	{"context.limit", "", "smithy daemon, smithy agent", "cap on the context window for every model: empty for each model's own window, or a token count such as 400k (steps of 100k, or any count of at least 1000); a cap above a model's window changes nothing. It sets when auto-compaction starts, the context usage shown, and what API sessions keep; context.limit_providers and context.limit_models override it"},
+	{"context.limit_providers", "", "smithy daemon, smithy agent", "context window cap per agent or API provider, comma separated name=size: claude=200k,api:openrouter=400k; overrides context.limit"},
+	{"context.limit_models", "", "smithy daemon, smithy agent", "context window cap per model, comma separated model=size: claude-opus-4-1=600k; overrides context.limit_providers and context.limit"},
 	{"kit.mcp", "true", "smithy agent", "false: driven CLIs don't get smithy's own MCP server (smithy mcp); /skills in the TUI and the web Setup screen toggle it"},
 	{"kit.skills", "", "smithy agent", "comma list of installed skills linked into every driven CLI that takes skills (claude, codex, opencode, pi); /skills toggles them"},
 	{"ui.theme", "steel", "smithy, smithy stats, web", "color theme the TUI and web share: steel (graphite, ember accent), frost, plum, moss, dune, dusk, rose, flexoki or tinta, each a full palette; /theme and the web palette pick it"},
@@ -587,6 +590,10 @@ func Normalize(key, value string) (string, string, error) {
 	}
 	if strings.HasPrefix(key, "provider.") {
 		return normalizeProvider(key, value)
+	}
+	if key == ContextLimitKey || key == ContextLimitProvidersKey || key == ContextLimitModelsKey {
+		v, err := normalizeContextLimit(key, value)
+		return v, "", err
 	}
 	if key == "ask.timeout" {
 		v := strings.TrimSpace(value)

@@ -166,7 +166,9 @@ func KindOf(key string) (string, []string) {
 		return "enum", enums[key]
 	case numbers[key]:
 		return "number", nil
-	case lists[key], strings.HasPrefix(key, "roles."):
+	case key == ContextLimitKey:
+		return "enum", append([]string{"default"}, ContextSteps...)
+	case lists[key], strings.HasPrefix(key, "roles."), key == ContextLimitProvidersKey, key == ContextLimitModelsKey:
 		return "list", nil
 	}
 	return "text", nil
