@@ -62,6 +62,7 @@ Older versions: [docs/changelogs/archive.md](docs/changelogs/archive.md).
 
 ### Fixed
 
+- `install.sh` on Windows without `unzip` unpacks with Windows' own `tar.exe`; Git Bash's GNU tar read the `C:` path as a remote host and failed.
 - The container listener (`SMITHY_DAEMON_LISTEN_ALL=1`) now refuses `POST /v1/update`, even with the daemon token. Update the daemon from the host.
 - `smithy uninstall` stops the daemon only when the recorded pid is still the smithy daemon; a pid reused by another program is left alone and the output says so.
 
