@@ -220,25 +220,18 @@ func TestLiveTicketIsSingleUseShortAndBound(t *testing.T) {
 	}
 }
 
-func TestLiveQueryTokenIsDeprecated(t *testing.T) {
+func TestLiveQueryTokenIsRefused(t *testing.T) {
 	t.Parallel()
-	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
-	for range 2 {
-		c, err := liveDial(t, hs.URL, "?token="+testToken, nil)
-		if err != nil {
-			t.Fatalf("?token= still works in v0.30: %v", err)
-		}
-		c.Close()
+	_, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	if code, _ := status(t, do(t, "GET", hs.URL+"/v1/live?token="+testToken, "", nil)); code != 401 {
+		t.Fatalf("GET /v1/live?token=: %d, want 401", code)
 	}
-	sv.auth.mu.Lock()
-	warned := sv.auth.warned
-	sv.auth.mu.Unlock()
-	if !warned {
-		t.Fatal("?token= logs a deprecation line")
+	if _, err := liveDial(t, hs.URL, "?token="+testToken, nil); err == nil {
+		t.Fatal("a socket opened with ?token=")
 	}
-	c, err := liveDial(t, hs.URL, "?ticket="+ticketFor(t, hs.URL, auth)+"&token=wrong", nil)
+	c, err := liveDial(t, hs.URL, "?ticket="+ticketFor(t, hs.URL, auth), nil)
 	if err != nil {
-		t.Fatalf("a ticket wins over a stray token: %v", err)
+		t.Fatalf("a ticket still opens the socket: %v", err)
 	}
 	c.Close()
 }

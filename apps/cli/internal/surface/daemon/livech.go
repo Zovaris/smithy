@@ -114,7 +114,7 @@ func (sv *Server) pumpEvents(last int64, wake chan struct{}) {
 }
 
 // liveSocket is GET /v1/live. A browser cannot set headers on a WebSocket, so it opens the route
-// with a ticket from POST /v1/live/ticket (or, deprecated, ?token=), and must come from this
+// with a ticket from POST /v1/live/ticket, and must come from this
 // page's own origin. Revoking a paired device closes its sockets.
 func (sv *Server) liveSocket(w http.ResponseWriter, r *http.Request) {
 	if !ownOrigin(w, r) {
