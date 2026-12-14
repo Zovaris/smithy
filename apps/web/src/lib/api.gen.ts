@@ -61,6 +61,7 @@ export type CommitRow = {
   date: string;
   refs: string[];
   graph: string;
+  sig: string;
 };
 
 export type Decision = {
