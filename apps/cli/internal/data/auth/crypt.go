@@ -112,7 +112,7 @@ func seal(plain []byte) ([]byte, error) {
 func open(b []byte) ([]byte, error) {
 	var s sealed
 	if json.Unmarshal(b, &s) != nil || s.V == 0 {
-		return nil, fmt.Errorf("%s is not sealed (written before smithy v0.22); update through v0.27 first, or remove it and set the keys again", File())
+		return nil, fmt.Errorf("%s is not sealed; remove it and set the keys again", File())
 	}
 	if s.V != 1 {
 		return nil, fmt.Errorf("%s: unknown format %d (newer smithy?)", File(), s.V)
