@@ -862,6 +862,7 @@ func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runn
 		if sv.takeCompactRequest(l) {
 			sv.doCompact(ctx, l, r)
 		}
+		idle, stopIdle := sv.idleTimer(l)
 		select {
 		case <-ctx.Done():
 			return
@@ -871,7 +872,10 @@ func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runn
 			}
 			sv.runTurn(ctx, l, r, msg)
 		case <-wake:
+		case <-idle:
+			sv.idleCompact(l)
 		}
+		stopIdle()
 	}
 }
 
