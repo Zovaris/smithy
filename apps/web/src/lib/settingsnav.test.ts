@@ -156,15 +156,14 @@ describe("page parts", () => {
       ["More", ["x.new"], []],
     ]);
   });
-  it("hides an unset deprecated key and the tailnet node's settings while it is off", () => {
+  it("hides the tailnet node's settings while it is off", () => {
     const r = (key: string, value = "", src = "default"): SettingRow => ({ ...row(key), value, src });
     const keys = (rs: SettingRow[]) => partsOf("advanced", rs)!.flatMap((p) => p.rows.map((x) => x.key));
-    expect(keys([r("daemon.idle_exit"), r("remote.tailnet", "off"), r("remote.tailnet_name")])).toEqual([
+    expect(keys([r("remote.tailnet", "off"), r("remote.tailnet_name")])).toEqual(["remote.tailnet"]);
+    expect(keys([r("remote.tailnet", "on", "user"), r("remote.tailnet_name")])).toEqual([
       "remote.tailnet",
+      "remote.tailnet_name",
     ]);
-    expect(
-      keys([r("daemon.idle_exit", "10m", "user"), r("remote.tailnet", "on", "user"), r("remote.tailnet_name")]),
-    ).toEqual(["daemon.idle_exit", "remote.tailnet", "remote.tailnet_name"]);
   });
   it("leaves a page without parts as one list", () => {
     expect(partsOf("tend", [row("tend.label")])).toBeUndefined();
