@@ -11,7 +11,8 @@ import (
 )
 
 func registerGit() {
-	register("commit", "atomic commits in the repo's message style", gitx.CommitUsage, "", gitx.CommitMain)
+	register("commit", "atomic commits in the repo's message style", gitx.CommitUsage, "--require", gitx.CommitMain)
+	registerSub("commit", "signatures", "--require")
 	register("pr", "pull requests that follow the repo's PR template", gitx.PRUsage,
 		"--base= --title= --body-file= --draft", gitx.PRMain)
 	registerSub("pr", "create", "--base= --title= --body-file= --draft")
