@@ -1,6 +1,7 @@
 // Gate is what the app shows when the daemon refuses or does not answer, and in the app build
 // (desktop shell, detached PWA) when no server is set yet or the server speaks another API
-// version. Loaded lazily: a working first load never needs it.
+// version, and everywhere when the daemon runs another smithy version than this build (lib/version):
+// then it offers the one-click update. Loaded lazily: a working first load never needs it.
 import { Button } from "@zovaris/sephiro/button";
 import { EmptyState } from "@zovaris/sephiro/empty-state";
 import { Input } from "@zovaris/sephiro/input";
@@ -9,12 +10,77 @@ import "@zovaris/sephiro/css/empty-state.css";
 import "@zovaris/sephiro/css/input.css";
 import "./gate.css";
 import { useState } from "preact/hooks";
+import { getTarget } from "../lib/auth";
+import { desktopShell } from "../lib/servers";
 import { checkBase, daemonUI, saveTarget } from "../lib/target";
 import type { Target } from "../lib/transport";
+import { isLoopback, updateDaemon, updatePlan } from "../lib/update";
+import type { VersionSkew } from "../lib/version";
 import Splash from "./splash";
 
 // GateAuth is the check that failed: denied, down (error), and in the app build unset or skew.
-export type GateAuth = { state: string; error?: string; target?: Target };
+export type GateAuth = { state: string; error?: string; target?: Target; app?: string; daemon?: string };
+
+// Version is the blocking screen for a version skew, with the update that fits where the page runs.
+function Version({ skew }: { skew: VersionSkew }) {
+  const base = getTarget().base;
+  const host = new URL(base || location.href).hostname;
+  const invoke = desktopShell(window as never);
+  const plan = updatePlan(skew, {
+    appBuild: import.meta.env.MODE === "app",
+    desktop: !!invoke,
+    local: isLoopback(host),
+    host,
+  });
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const go = async () => {
+    setErr("");
+    if (plan.action === "reload" || plan.action === "command") return location.reload();
+    if (plan.action === "desktop") {
+      setBusy("Installing the update…");
+      return invoke?.("update_app").catch((e: unknown) => (setBusy(""), setErr(String(e))));
+    }
+    setBusy("Updating the daemon…");
+    const why = await updateDaemon(base, skew.app, host);
+    if (!why) return location.reload();
+    setBusy("");
+    setErr(why);
+  };
+  return (
+    <div class="gate">
+      <Splash />
+      <EmptyState
+        role="alert"
+        icon={null}
+        title={plan.title}
+        description={
+          <>
+            {plan.text}
+            {plan.action === "command" && (
+              <>
+                {" "}
+                <code>{plan.command}</code>
+              </>
+            )}
+          </>
+        }
+        action={
+          <div class="gate-form">
+            <Button onClick={() => void go()} disabled={!!busy}>
+              {busy || plan.label}
+            </Button>
+            {err && (
+              <p class="gate-err" role="alert">
+                {err}
+              </p>
+            )}
+          </div>
+        }
+      />
+    </div>
+  );
+}
 
 // Connect sets the app build's server: its https origin and a paired device token.
 function Connect({ why }: { why: string }) {
@@ -59,6 +125,8 @@ function Connect({ why }: { why: string }) {
 export default function Gate({ auth }: { auth: GateAuth }) {
   const denied = auth.state === "denied";
   const skew = auth.state === "skew" && auth.target;
+  if (auth.state === "version")
+    return <Version skew={{ state: "version", app: auth.app ?? "", daemon: auth.daemon ?? "" }} />;
   if (auth.state === "unset")
     return (
       <div class="gate">

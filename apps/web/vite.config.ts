@@ -1,6 +1,15 @@
 import { defineConfig } from "vitest/config";
 import preact from "@preact/preset-vite";
 
+// node:fs by a computed name: this project has no node types (as in fixes.test.ts).
+const fsMod = "node:fs";
+const { readFileSync } = (await import(fsMod)) as { readFileSync: (p: URL, enc: "utf8") => string };
+
+// version is the build's own (tools/launcher/VERSION), which the daemon it talks to must run too
+// (lib/version); "dev" under vite dev and in tests, which no daemon checks.
+const version = (command: string) =>
+  command === "build" ? readFileSync(new URL("../../tools/launcher/VERSION", import.meta.url), "utf8").trim() : "dev";
+
 // appCSP is the app build's own policy (the daemon's web.CSP covers only the page it serves): its
 // daemon is on another origin. connect-src lists only the targets: SMITHY_APP_TARGETS (comma list
 // of https origins) for a hosted PWA that serves known daemons, else any https/wss daemon, and
@@ -20,8 +29,9 @@ export function appCSP(targets = ""): string {
 
 // --mode app is the bundled build for the desktop shell and the detached PWA: relative asset URLs
 // (it is served from any path or from disk), its own CSP, and its own output folder.
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command }) => ({
   base: mode === "app" ? "./" : "/",
+  define: { __SMITHY_VERSION__: JSON.stringify(version(command)) },
   plugins: [
     preact(),
     {
