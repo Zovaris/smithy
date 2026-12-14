@@ -162,3 +162,27 @@ func capWindow(get func(key, fallback string) string, window int64, agent, model
 	}
 	return window, ""
 }
+
+// AutoCompactPercents are the thresholds session.auto_compact_percent accepts.
+var AutoCompactPercents = []string{"50", "60", "70", "80", "90"}
+
+// SafetyCompactPercent is where a conversation compacts with session.auto_compact off, so a turn
+// never reaches the hard limit of the window.
+const SafetyCompactPercent = 95
+
+// CompactPercent is the share of the effective context window (the model's, or the context
+// limit) at which every harness compacts: session.auto_compact_percent when session.auto_compact
+// is on (90 when unset or invalid), SafetyCompactPercent when it is off.
+func CompactPercent() int {
+	if Get("session.auto_compact", "false") != "true" {
+		return SafetyCompactPercent
+	}
+	v := Get("session.auto_compact_percent", "90")
+	for _, p := range AutoCompactPercents {
+		if v == p {
+			n, _ := strconv.Atoi(v)
+			return n
+		}
+	}
+	return 90
+}

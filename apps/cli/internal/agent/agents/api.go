@@ -322,14 +322,15 @@ func openLog(o Options) (*os.File, string, error) {
 	return f, o.Log, err
 }
 
-// LimitOptions turns on the loop's own compaction at the context limit (context.limit and its
-// per-provider and per-model forms) when one caps provider's model below its window, so a run
-// never sends a prompt over it; without a cap o is unchanged.
+// LimitOptions turns on the loop's own compaction over the effective window (the model's, or the
+// context limit when one caps it) at the same point as every other harness: config.CompactPercent,
+// session.auto_compact_percent when auto-compaction is on and 95% when off. Without a known
+// window o is unchanged.
 func LimitOptions(o apiloop.Options, provider, model string) apiloop.Options {
 	agent := "api:" + provider
-	window, level := config.CapWindow(limits.Context(agent, model), agent, model)
-	if level != "" && window > 0 {
-		o.Compact, o.Window = true, int(window)
+	window, _ := config.CapWindow(limits.Context(agent, model), agent, model)
+	if window > 0 {
+		o.Compact, o.Window, o.CompactPercent = true, int(window), config.CompactPercent()
 	}
 	return o
 }

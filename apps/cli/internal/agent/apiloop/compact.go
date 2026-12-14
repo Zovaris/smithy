@@ -8,7 +8,14 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 )
 
-const compactAt = 0.8
+const compactAt = 80
+
+func compactPercent(o Options) int {
+	if o.CompactPercent > 0 && o.CompactPercent < 100 {
+		return o.CompactPercent
+	}
+	return compactAt
+}
 
 const compactPrompt = "Stop using tools. Write a summary of the work so far for yourself to continue from: the goal, what was done (files changed, commands run and their outcomes), what is left, and any facts you still need. Plain text only."
 
