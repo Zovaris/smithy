@@ -89,3 +89,27 @@ func TestMaxElapsedStopsTheRun(t *testing.T) {
 		t.Fatalf("turns=%d err=%v", res.Turns, err)
 	}
 }
+
+// CompactPercent moves the point the loop compacts at: 949 of 1000 stays under 95%, 950 reaches it.
+func TestCompactsAtCompactPercent(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		used    int64
+		compact bool
+	}{{949, false}, {950, true}} {
+		p := &fakeProvider{steps: []step{
+			bigStep(tc.used, echoCall("1", "aaa")),
+			{reply: Reply{Parts: []Part{{Text: "SUMMARY"}}, Stop: StopEnd}},
+			endStep(),
+		}}
+		var r rec
+		if _, err := Run(context.Background(), p, Request{Messages: []Message{UserText("task")}}, echoTools{}, &r, Options{Sleep: noSleep, Compact: true, Window: 1000, CompactPercent: 95}); err != nil {
+			t.Fatal(err)
+		}
+		m := p.seen[1].Messages
+		last := m[len(m)-1].Parts
+		if got := strings.Contains(last[len(last)-1].Text, compactPrompt); got != tc.compact {
+			t.Errorf("used %d: compacted %v, want %v", tc.used, got, tc.compact)
+		}
+	}
+}
