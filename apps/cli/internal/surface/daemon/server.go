@@ -595,11 +595,16 @@ func (sv *Server) Handler() http.Handler {
 // origin (answersPreflight), which cors answers without reaching any route. Paired devices and
 // Tailscale logins are refused here: only the daemon token passes, and that includes the pairing and
 // webhook routes, which the loopback listener serves without it. The web shell's files carry no
-// secret and stay as they are on loopback (ShellAllowed).
+// secret and stay as they are on loopback (ShellAllowed). POST /v1/update is refused here even with
+// the token: replacing the host's binary is for the host, not for a container.
 func (sv *Server) ContainerHandler() http.Handler {
 	h := sv.Handler()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
+		if p == "/v1/update" {
+			http.Error(w, "update the daemon from the host, not through the container port", http.StatusForbidden)
+			return
+		}
 		open := (r.Method == http.MethodGet && p == "/v1/hello") || sv.answersPreflight(r)
 		if (p == "/v1" || strings.HasPrefix(p, "/v1/")) && !open {
 			if _, ok := Authorize(r, sv.token); !ok {
