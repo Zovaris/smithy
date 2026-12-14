@@ -56,12 +56,20 @@ export default function ContextView({
                 {!list.length && <span class="free" style={{ flexGrow: Math.max(0, w - used) }} />}
               </div>
             )}
-            {(report.model || h != null) && (
+            {(report.model || h != null || report.limit_from) && (
               <MetadataList
                 size="sm"
                 items={[
                   ...(report.model ? [{ label: "Model", value: <span class="mono">{report.model}</span> }] : []),
                   ...(h != null ? [{ label: "Cache hit", value: <span class="mono">{h}%</span> }] : []),
+                  ...(report.limit_from && w
+                    ? [
+                        {
+                          label: "Context limit",
+                          value: <span class="mono">{kilo(w) + " (" + report.limit_from + ")"}</span>,
+                        },
+                      ]
+                    : []),
                 ]}
               />
             )}
