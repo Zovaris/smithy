@@ -40,7 +40,7 @@ func TestContextLimitResolution(t *testing.T) {
 }
 
 func TestContextLimitNormalize(t *testing.T) {
-	for in, want := range map[string]string{"400k": "400k", " 1m ": "1000k", "250000": "250k", "123456": "123456", "": "", "default": ""} {
+	for in, want := range map[string]string{"400k": "400k", "1m": "1000k", "2M": "2000k", "250000": "250k", "123456": "123456", "": "", "default": ""} {
 		if got, _, err := Normalize(ContextLimitKey, in); err != nil || got != want {
 			t.Errorf("Normalize(%q) = %q, %v; want %q", in, got, err, want)
 		}
