@@ -50,10 +50,12 @@ type Server struct {
 	// AllowFrom, when set, is daemon.allow read now, so smithy remote on applies without a restart.
 	AllowFrom func() []string
 	// ID is this daemon's id (daemon.id), in hello so a client notices another daemon at its URL.
-	ID      string
-	log     func(string)
-	started time.Time
-	life    events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
+	ID string
+	// StartUpdate, when set, replaces how POST /v1/update starts `smithy update` (tests).
+	StartUpdate func() (string, error)
+	log         func(string)
+	started     time.Time
+	life        events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
 	// Tend, when set, is the PR tender GET /v1/tend reports.
 	Tend *Tender
 	// Links, when set, keeps each session's PR and issue links live (GET /v1/sessions/{id}/links).
@@ -581,6 +583,7 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/remote/cloudflare", sv.cloudflareStatus)
 	mux.HandleFunc("POST /v1/remote/cloudflare", sv.cloudflareOn)
 	mux.HandleFunc("DELETE /v1/remote/cloudflare", sv.cloudflareOff)
+	mux.HandleFunc("POST /v1/update", sv.updateDaemon)
 	return sv.guarded(mux, false)
 }
 
@@ -625,7 +628,7 @@ func (sv *Server) guarded(mux *http.ServeMux, remote bool) http.Handler {
 			return
 		}
 		r, done := sv.cors(w, r)
-		if done || sv.public(w, r) {
+		if done || sv.public(w, r) || sv.versionRefused(w, r) {
 			return
 		}
 		c, ok := sv.authenticate(r, remote)

@@ -61,7 +61,7 @@ func (sv *Server) cors(w http.ResponseWriter, r *http.Request) (*http.Request, b
 	h.Add("Vary", "Origin")
 	if preflight(r) {
 		h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE")
-		h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+		h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Smithy-Version")
 		h.Set("Access-Control-Max-Age", "600")
 		w.WriteHeader(http.StatusNoContent)
 		return r, true
