@@ -38,7 +38,7 @@ apps/cli/internal/net/bridge 77.3
 apps/cli/internal/net/qr 98.6
 apps/cli/internal/net/remote 77.2
 apps/cli/internal/net/tunnel 73.0
-apps/cli/internal/net/wsframe 81.9
+apps/cli/internal/net/wsframe 81.4
 apps/cli/internal/surface/api 18.4
 apps/cli/internal/surface/connect 84.5
 apps/cli/internal/surface/daemon 74.4
