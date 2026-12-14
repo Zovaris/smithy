@@ -3,11 +3,15 @@ package uninstall
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
@@ -210,5 +214,85 @@ func TestShortcutAndDesktopLinksRemovedOnlyWhenTheyAreSmithys(t *testing.T) {
 	}
 	if !exists(filepath.Join(f.bin, "smt")) {
 		t.Fatal("removed an smt that is not smithy's")
+	}
+}
+
+// startProcess runs path as a stand-in daemon and records it in daemon.json, as the daemon would.
+// It returns the pid and a channel closed once the process has exited.
+func startProcess(t *testing.T, path string, args ...string) (int, <-chan struct{}) {
+	t.Helper()
+	cmd := exec.Command(path, args...)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	exited := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(exited) }()
+	t.Cleanup(func() { _ = cmd.Process.Kill() })
+	pid := cmd.Process.Pid
+	if err := daemon.WriteInfo(daemon.Info{PID: pid, PIDStart: auto.ProcStart(pid), Addr: "127.0.0.1:1"}); err != nil {
+		t.Fatal(err)
+	}
+	return pid, exited
+}
+
+// namedBinary builds a stand-in that sleeps, as an executable called name, so ps reports it as name.
+func namedBinary(t *testing.T, name string) string {
+	t.Helper()
+	dir := t.TempDir()
+	src := filepath.Join(dir, "sleeper.go")
+	if err := os.WriteFile(src, []byte("package main\n\nimport \"time\"\n\nfunc main() { time.Sleep(time.Minute) }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(dir, name)
+	if out, err := exec.Command("go", "build", "-o", bin, src).CombinedOutput(); err != nil {
+		t.Fatalf("build the stand-in: %v\n%s", err, out)
+	}
+	return bin
+}
+
+func TestUninstallDoesNotSignalAnUnrelatedProcess(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the process name check is unix only")
+	}
+	setup(t)
+	sleep, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Skip("no sleep binary")
+	}
+	pid, exited := startProcess(t, sleep, "60")
+	var out bytes.Buffer
+	if c := Run([]string{"--yes"}, strings.NewReader(""), false, &out, ""); c != 0 {
+		t.Fatalf("exit %d\n%s", c, out.String())
+	}
+	select {
+	case <-exited:
+		t.Fatalf("an unrelated process was signaled:\n%s", out.String())
+	default:
+	}
+	if !auto.Alive(pid) {
+		t.Fatal("an unrelated process was killed")
+	}
+	if !strings.Contains(out.String(), "not signaled") {
+		t.Fatalf("no word on the pid left alone:\n%s", out.String())
+	}
+}
+
+func TestUninstallSignalsARecordedSmithyDaemon(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the process name check is unix only")
+	}
+	setup(t)
+	_, exited := startProcess(t, namedBinary(t, "smithy-daemon"))
+	var out bytes.Buffer
+	if c := Run([]string{"--yes"}, strings.NewReader(""), false, &out, ""); c != 0 {
+		t.Fatalf("exit %d\n%s", c, out.String())
+	}
+	select {
+	case <-exited:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("the recorded smithy daemon was not stopped:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), "stopped the daemon") {
+		t.Fatalf("no word on the daemon stopped:\n%s", out.String())
 	}
 }
