@@ -109,6 +109,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `usage.<name>.agent` | `api:<provider>` | The agent the script's report shows as in the status bar and on the Usage page. |
 | `session.goal_max_turns` | `10` | Turns the daemon sends on its own toward a session's `/goal` before it stops and leaves it to you. |
 | `session.goal_max_cost` | `5` | USD of reported agent cost a `/goal` loop may spend before it stops (unknown cost counts as 0); `0` is no cap. |
+| `session.idle_compact` | `30m` | `off`, or a number of minutes (`15m`, `30m`, `40`): the daemon compacts a conversation once neither you nor the agent wrote in it for that long, as `/compact` would. Never while a turn runs or a question waits on you, and not again until there is new activity. The full transcript stays readable. |
 | `sessions.auto_archive` | `off` | `off`, or a number of days (`30d` or `30`): the daemon archives a session idle longer than that, checked every 15 minutes; a running one or one waiting on a decision never is. Archived sessions stay searchable and restorable ([Storage](#storage)). |
 | `kit.mcp` | `true` | `false` stops giving driven CLIs smithy's own MCP server (`smithy mcp`). Toggled by `/skills` in the TUI and the web Setup screen. |
 | `kit.skills` | (empty) | Comma list of installed skills (smithy's, then `~/.agents/skills` and `~/.smithy/skills`) linked into every driven CLI that takes skills (claude, codex, opencode, pi). Toggled by `/skills`. |
