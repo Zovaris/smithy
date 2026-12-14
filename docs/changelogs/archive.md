@@ -2,6 +2,31 @@
 
 Older versions, newest first. The current ones are in [CHANGELOG.md](../CHANGELOG.md).
 
+## v0.30.2 — 2026-12-08 — Faster CI and desktop releases
+
+### Highlights
+
+- smithy is now licensed under Apache-2.0 (was MIT), and the smithy name and logo are covered by a
+  trademark policy.
+
+### Fixed
+
+- File previews avoid running secret-detection patterns on text that cannot
+  match them, keeping scans of ordinary source files responsive.
+- Desktop installers are published for macOS Apple Silicon, Linux x64 and Windows x64.
+  The macOS Intel CLI remains available.
+
+### Details
+
+- `LICENSE` is Apache-2.0; release archives and the desktop app ship it. New `TRADEMARKS.md` and
+  `SECURITY.md`; README links both. Releases up to v0.30.1 stay MIT (TK-187).
+- `TestFileOpensAWindow`: its 500ms limit is ten times wider under `-race`, which slows the handler about 9x against a plain read (failed at 542ms on CI).
+- CI selects Go, web, skill integration and launcher checks by changed path.
+  Pushes to main warm the Go cache with race coverage and the embedded web build;
+  pull requests and releases reuse the compiled dependencies.
+- Desktop builds start after the CLI release and share the Rust cache across tags.
+  Cold packaging can run for up to 30 minutes.
+
 ## v0.30.1 — 2026-12-08 — desktop
 
 ### Fixed

@@ -4,7 +4,9 @@ import { ago, loadCommit, loadLog, refKind, refOptions } from "./commits";
 describe("commits", () => {
   afterEach(() => vi.unstubAllGlobals());
   it("asks the daemon for a page of the log with the query", async () => {
-    const f = vi.fn(async () => new Response(JSON.stringify({ commits: [], skip: 100, more: false, ref: "v1" }), { status: 200 }));
+    const f = vi.fn(
+      async () => new Response(JSON.stringify({ commits: [], skip: 100, more: false, ref: "v1" }), { status: 200 }),
+    );
     vi.stubGlobal("fetch", f);
     await loadLog("s 1", { ref: "v1", path: "web/src", text: "fix" }, 100);
     await loadCommit("s 1", "abc1234");
@@ -20,8 +22,15 @@ describe("commits", () => {
     expect(ago("2026-11-20T12:00:00Z", now)).toBe("13d ago");
   });
   it("tones refs and lists every ref to pick", () => {
-    expect(["HEAD -> main", "tag: v1", "origin/main", "feat"].map(refKind)).toEqual(["head", "tag", "remote", "branch"]);
-    expect(refOptions({ head: "feat", local: ["feat"], remote: ["origin/main"], tags: ["v1"] }).map((o) => o.v)).toEqual(["", "feat", "origin/main", "v1"]);
+    expect(["HEAD -> main", "tag: v1", "origin/main", "feat"].map(refKind)).toEqual([
+      "head",
+      "tag",
+      "remote",
+      "branch",
+    ]);
+    expect(
+      refOptions({ head: "feat", local: ["feat"], remote: ["origin/main"], tags: ["v1"] }).map((o) => o.v),
+    ).toEqual(["", "feat", "origin/main", "v1"]);
     expect(refOptions(null)).toEqual([{ v: "", l: "HEAD" }]);
   });
 });

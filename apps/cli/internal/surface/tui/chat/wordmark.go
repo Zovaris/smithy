@@ -250,6 +250,27 @@ func wordmarkField(t kit.Theme, sc markScene, w, h, top int) []string {
 		}
 		return s
 	}
+	// Render is pure, and a frame repeats a handful of (fg, bg, glyph) combinations across
+	// thousands of cells, so each combination is rendered once per frame.
+	type cell struct {
+		fg, bg color.Color
+		s      string
+		bold   bool
+	}
+	seen := make(map[cell]string)
+	paint := func(fg, bg color.Color, s string, bold bool) string {
+		k := cell{fg, bg, s, bold}
+		if v, ok := seen[k]; ok {
+			return v
+		}
+		st := style(fg, bg)
+		if bold {
+			st = st.Bold(true)
+		}
+		v := st.Render(s)
+		seen[k] = v
+		return v
+	}
 	rows := make([]string, h)
 	for row := range rows {
 		var b strings.Builder
@@ -278,20 +299,20 @@ func wordmarkField(t kit.Theme, sc markScene, w, h, top int) []string {
 			switch c.kind {
 			case 0:
 				if field {
-					b.WriteString(style(tp, bt).Render("▀"))
+					b.WriteString(paint(tp, bt, "▀", false))
 				} else {
 					b.WriteByte(' ')
 				}
 			case 1:
-				b.WriteString(style(fg, nil).Render("█"))
+				b.WriteString(paint(fg, nil, "█", false))
 			case 2:
-				b.WriteString(style(fg, bt).Render("▀"))
+				b.WriteString(paint(fg, bt, "▀", false))
 			case 3:
-				b.WriteString(style(fg, tp).Render("▄"))
+				b.WriteString(paint(fg, tp, "▄", false))
 			case 4:
-				b.WriteString(style(fg, bt).Render(string(c.r)))
+				b.WriteString(paint(fg, bt, string(c.r), false))
 			default:
-				b.WriteString(style(fg, bt).Bold(true).Render(string(c.r)))
+				b.WriteString(paint(fg, bt, string(c.r), true))
 			}
 		}
 		rows[row] = b.String()

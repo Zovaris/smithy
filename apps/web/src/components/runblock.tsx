@@ -10,7 +10,17 @@ import "../features/chat/shellblock.css";
 import { fails } from "../lib/notify";
 
 const G = ({ d, fill }: { d: string; fill?: boolean }) => (
-  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill={fill ? "currentColor" : "none"} stroke={fill ? "none" : "currentColor"} stroke-width="1.5"><path d={d} /></svg>
+  <svg
+    viewBox="0 0 24 24"
+    width="16"
+    height="16"
+    aria-hidden="true"
+    fill={fill ? "currentColor" : "none"}
+    stroke={fill ? "none" : "currentColor"}
+    stroke-width="1.5"
+  >
+    <path d={d} />
+  </svg>
 );
 
 export default function RunBlock({ sid, code }: { sid: string; code: string }) {
@@ -30,25 +40,72 @@ export default function RunBlock({ sid, code }: { sid: string; code: string }) {
       setState((e as Error).message);
     }
   };
-  const copy = () => navigator.clipboard?.writeText(cmd).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, fails("Could not copy"));
+  const copy = () =>
+    navigator.clipboard?.writeText(cmd).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }, fails("Could not copy"));
   return (
     <div class="shell runb" role="group" aria-label={"Suggested command: " + cmd}>
       <header>
         <span class="c t3">bash</span>
         <span class="sp" />
-        <IconButton className="runb-hover" size="sm" variant="ghost" icon={<G d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />} label="Edit" aria-pressed={edit} onClick={() => setEdit(!edit)} />
-        <IconButton className="runb-hover" size="sm" variant="ghost" icon={<G d="M18 6 6 18M6 6l12 12" />} label="Dismiss" onClick={() => setGone(true)} />
-        <IconButton size="sm" variant="ghost" icon={<G d={copied ? "m5 12 5 5 9-10" : "M9 9h11v11H9zM5 15H4V4h11v1"} />} label={copied ? "Copied" : "Copy"} onClick={copy} />
-        <IconButton size="sm" variant="ghost" icon={<G d="M7 4.5v15l12-7.5z" fill />} label="Run" loading={state === "busy"} disabled={!cmd.trim() || state === "busy"} onClick={run} />
+        <IconButton
+          className="runb-hover"
+          size="sm"
+          variant="ghost"
+          icon={<G d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />}
+          label="Edit"
+          aria-pressed={edit}
+          onClick={() => setEdit(!edit)}
+        />
+        <IconButton
+          className="runb-hover"
+          size="sm"
+          variant="ghost"
+          icon={<G d="M18 6 6 18M6 6l12 12" />}
+          label="Dismiss"
+          onClick={() => setGone(true)}
+        />
+        <IconButton
+          size="sm"
+          variant="ghost"
+          icon={<G d={copied ? "m5 12 5 5 9-10" : "M9 9h11v11H9zM5 15H4V4h11v1"} />}
+          label={copied ? "Copied" : "Copy"}
+          onClick={copy}
+        />
+        <IconButton
+          size="sm"
+          variant="ghost"
+          icon={<G d="M7 4.5v15l12-7.5z" fill />}
+          label="Run"
+          loading={state === "busy"}
+          disabled={!cmd.trim() || state === "busy"}
+          onClick={run}
+        />
       </header>
       {edit ? (
-        <textarea class="runb-edit" aria-label="Edit the command" value={cmd} rows={Math.min(8, cmd.split("\n").length + 1)}
+        <textarea
+          class="runb-edit"
+          aria-label="Edit the command"
+          value={cmd}
+          rows={Math.min(8, cmd.split("\n").length + 1)}
           onInput={(e) => setCmd((e.target as HTMLTextAreaElement).value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void run(); } }} />
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              void run();
+            }
+          }}
+        />
       ) : (
         <pre class="out runb-code">{cmd}</pre>
       )}
-      {state && state !== "busy" && <p class="runb-note t3" role="status">{state === "sent" ? "Running; the result goes back to the agent." : state}</p>}
+      {state && state !== "busy" && (
+        <p class="runb-note t3" role="status">
+          {state === "sent" ? "Running; the result goes back to the agent." : state}
+        </p>
+      )}
     </div>
   );
 }

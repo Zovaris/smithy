@@ -6,11 +6,20 @@ import type { Dec } from "./store";
 export function step(d: Dec, i: number): Dec {
   const q = d.questions?.[i];
   if (!q || (d.questions?.length ?? 0) < 2) return d;
-  return { ...d, question: q.question, options: q.options?.length ? q.options : ["yes", "no"], previews: q.previews, topic: q.topic, other: q.other === true, multi: false };
+  return {
+    ...d,
+    question: q.question,
+    options: q.options?.length ? q.options : ["yes", "no"],
+    previews: q.previews,
+    topic: q.topic,
+    other: q.other === true,
+    multi: false,
+  };
 }
 
 // joinAnswers is a stepped ask's one answer, as the daemon's api.JoinAnswers writes it.
-export const joinAnswers = (qs: { question: string }[], as: string[]) => qs.map((q, i) => `${q.question} → ${as[i]?.trim() || "skipped"}`).join("\n");
+export const joinAnswers = (qs: { question: string }[], as: string[]) =>
+  qs.map((q, i) => `${q.question} → ${as[i]?.trim() || "skipped"}`).join("\n");
 
 export type Opt = { label: string; desc: string; recommended: boolean };
 
@@ -33,8 +42,10 @@ export const hasPreview = (d: Dec) => !!d.previews?.some((p) => p.trim());
 
 export type Tok = { t: string; k?: "kw" | "str" | "com" | "num" | "add" | "del" | "hunk" };
 
-const KW = /^(func|return|if|else|for|range|const|let|var|function|import|export|from|type|interface|struct|package|class|def|async|await|new|nil|null|true|false|switch|case|default|break|continue)$/;
-const TOKEN = /(\/\/.*$|#.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)|(\b\d[\d_.]*\b)|([A-Za-z_]\w*)|([^A-Za-z_\d"'`/#]+|.)/g;
+const KW =
+  /^(func|return|if|else|for|range|const|let|var|function|import|export|from|type|interface|struct|package|class|def|async|await|new|nil|null|true|false|switch|case|default|break|continue)$/;
+const TOKEN =
+  /(\/\/.*$|#.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)|(\b\d[\d_.]*\b)|([A-Za-z_]\w*)|([^A-Za-z_\d"'`/#]+|.)/g;
 
 // highlight splits code into tokens; a diff (lang "diff" or every changed line +/-) marks whole lines.
 export function highlight(code: string, lang = ""): Tok[][] {
@@ -61,7 +72,8 @@ export function highlight(code: string, lang = ""): Tok[][] {
   });
 }
 
-export type Piece = { t: "md"; text: string } | { t: "code"; lang: string; code: string } | { t: "img"; alt: string; src: string };
+export type Piece =
+  { t: "md"; text: string } | { t: "code"; lang: string; code: string } | { t: "img"; alt: string; src: string };
 
 const IMG = /^!\[([^\]]*)\]\(([^)\s]+)\)\s*$/;
 

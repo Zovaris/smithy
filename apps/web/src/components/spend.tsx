@@ -8,5 +8,12 @@ export function Spend({ className = "" }: { className?: string }) {
   useEffect(() => void loadBudget().then(setB, () => setB(null)), []);
   if (!b) return null;
   const { text, over } = budgetText(b);
-  return <span class={"spend small " + (over ? "over " : "t3 ") + className} title="Reported agent spend today against auto.max_cost_per_day">{text}</span>;
+  return (
+    <span
+      class={"spend small " + (over ? "over " : "t3 ") + className}
+      title="Reported agent spend today against auto.max_cost_per_day"
+    >
+      {text}
+    </span>
+  );
 }

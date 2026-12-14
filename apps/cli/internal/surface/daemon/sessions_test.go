@@ -21,6 +21,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 type fakeRunner struct {
@@ -530,7 +531,7 @@ func TestCLIRunnerTurn(t *testing.T) {
 		t.Skip("shell script stand-in")
 	}
 	exe := filepath.Join(t.TempDir(), "smithy")
-	os.WriteFile(exe, []byte(fakeAgent), 0o755)
+	testkit.Exe(exe, fakeAgent)
 	dir, sdir := t.TempDir(), t.TempDir()
 	r := &cliRunner{exe: exe, agent: "acp:agy", dir: dir, sdir: sdir}
 	e := &recEmit{}
@@ -652,7 +653,7 @@ func TestAgyModeWarningIsANoticeAndDropsAuto(t *testing.T) {
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "fake")
 	script := "#!/bin/sh\necho \"$AGENT_AGY_MODE\" >> " + filepath.Join(dir, "modes") + "\nwhile [ \"$1\" != --log ]; do shift; done\nprintf '\\033[33mwarning: --mode auto is not available for this account; continuing in the default mode.\\033[0m Hello.\\n' > \"$2\"\n"
-	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+	if err := testkit.Exe(exe, script); err != nil {
 		t.Fatal(err)
 	}
 	e := &noticeEmit{}

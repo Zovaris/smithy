@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func readyByName(rs []Ready) map[string]Ready {
@@ -19,7 +21,7 @@ func TestDetectReadyFindsCLIsOnPathAndInKnownFolders(t *testing.T) {
 	home := t.TempDir()
 	local := filepath.Join(home, ".claude", "local")
 	os.MkdirAll(local, 0o755)
-	os.WriteFile(filepath.Join(local, "claude"), []byte("#!/bin/sh\n"), 0o755)
+	testkit.Exe(filepath.Join(local, "claude"), "#!/bin/sh\n")
 	look := func(bin string) (string, error) {
 		if bin == "codex" {
 			return "/usr/bin/codex", nil
@@ -108,7 +110,7 @@ func TestDetectReadyPathOnlySkipsInstallFolders(t *testing.T) {
 	home := t.TempDir()
 	local := filepath.Join(home, ".claude", "local")
 	os.MkdirAll(local, 0o755)
-	os.WriteFile(filepath.Join(local, "claude"), []byte("#!/bin/sh\n"), 0o755)
+	testkit.Exe(filepath.Join(local, "claude"), "#!/bin/sh\n")
 	look := func(bin string) (string, error) {
 		if bin == "codex" {
 			return "/demo/bin/codex", nil
@@ -151,9 +153,9 @@ func TestCLIPathAddsFoldersOffPath(t *testing.T) {
 	home := t.TempDir()
 	local := filepath.Join(home, ".claude", "local")
 	os.MkdirAll(local, 0o755)
-	os.WriteFile(filepath.Join(local, "claude"), []byte("#!/bin/sh\n"), 0o755)
+	testkit.Exe(filepath.Join(local, "claude"), "#!/bin/sh\n")
 	bin := t.TempDir()
-	os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\n"), 0o755)
+	testkit.Exe(filepath.Join(bin, "codex"), "#!/bin/sh\n")
 	got := CLIPath(bin, func(k string) string { return map[string]string{"HOME": home}[k] })
 	parts := filepath.SplitList(got)
 	if parts[0] != bin || parts[1] != local {

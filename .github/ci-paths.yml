@@ -20,6 +20,7 @@ go: &go
   - 'uninstall.sh'
   - 'tools/launcher/**'
   - 'tools/sync-shared/**'
+  - 'tools/rules/**'
   - 'tests/shared/**'
   - 'skills/*/scripts/**'
 

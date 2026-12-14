@@ -21,9 +21,18 @@ const { run } = await import("./slash");
 function ctx(s?: { id: string; agent: string; model?: string }) {
   const out = { note: "", shimmer: 0, pick: false, context: false, files: false };
   const c = {
-    s: s as never, pend: [], log: [], detail: "expandable" as const,
-    setPick: (o: boolean) => (out.pick = o), setNote: (n: string) => (out.note = n), setAccent: () => {},
-    setDetail: () => {}, setInfo: () => {}, showTend: () => {}, shimmer: () => out.shimmer++, openContext: () => void (out.context = true),
+    s: s as never,
+    pend: [],
+    log: [],
+    detail: "expandable" as const,
+    setPick: (o: boolean) => (out.pick = o),
+    setNote: (n: string) => (out.note = n),
+    setAccent: () => {},
+    setDetail: () => {},
+    setInfo: () => {},
+    showTend: () => {},
+    shimmer: () => out.shimmer++,
+    openContext: () => void (out.context = true),
   };
   return { c, out };
 }
@@ -114,7 +123,12 @@ describe("/files, /pr and /commits", () => {
     run("files", "web/a.ts:12", a.c);
     run("pr", "", a.c);
     run("commits", "", a.c);
-    expect(got).toEqual([{ kind: "files", id: "s-1" }, { kind: "files", id: "s-1", path: "web/a.ts", line: 12 }, { kind: "pr", id: "s-1" }, { kind: "commits", id: "s-1" }]);
+    expect(got).toEqual([
+      { kind: "files", id: "s-1" },
+      { kind: "files", id: "s-1", path: "web/a.ts", line: 12 },
+      { kind: "pr", id: "s-1" },
+      { kind: "commits", id: "s-1" },
+    ]);
     const b = ctx();
     run("files", "", b.c);
     expect(b.out.note).toBe("open a session first to browse its files");

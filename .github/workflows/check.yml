@@ -30,9 +30,9 @@ jobs:
         run: |
           go test -run '^$' ./apps/cli/internal/surface/web ./apps/cli/internal/surface/daemon >/dev/null
           go test -race -vet=off -covermode=atomic -coverprofile=cover.out -run '^$' ./... >/dev/null
-          go build -trimpath -o /dev/null ./apps/cli/cmd/smithy
+          go build -trimpath -o /dev/null ./apps/cli/cmd/smithy ./apps/cli/cmd/smithy-ai
           for t in windows/amd64 darwin/arm64; do
-            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -o /dev/null ./apps/cli/cmd/smithy
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags "$(paste -sd, tools/scripts/release-tags.txt)" -trimpath -o /dev/null ./apps/cli/cmd/smithy
           done
       - uses: ./.github/actions/go-save
         with:
@@ -56,6 +56,16 @@ jobs:
         id: paths
         with:
           filters: .github/ci-paths.yml
+  changelog:
+    # Its own job: the changelog check gates the pull request through check, but the jobs that
+    # route on scope never wait for a Go toolchain install to start.
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -66,6 +76,41 @@ jobs:
         run: |
           git fetch -q --depth=1 origin "$CHANGES_BASE"
           go run ./tools/changes check
+      - name: No CHANGELOG.md edits outside a release (tools/rules)
+        env:
+          CHANGES_BASE: ${{ github.event.pull_request.base.sha }}
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git fetch -q --deepen=100 origin "$CHANGES_BASE" HEAD
+          go run ./tools/rules changelog
+  lint:
+    # gofmt, launcher syntax and golangci-lint run beside the tests, so a slow lint doesn't add to them.
+    needs: scope
+    if: |
+      !cancelled() &&
+      needs.scope.result == 'success' && needs.scope.outputs.go == 'true' &&
+      github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # scope go: lint only reads the build cache the go job saves (it never saves one), so it
+      # starts from compiled dependencies instead of compiling them cold.
+      - uses: ./.github/actions/go
+        with:
+          scope: go
+      - name: Go format, launcher syntax (vet runs inside golangci-lint)
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          sh -n tools/launcher/smithy
+      - name: Repo rules (dependency allowlist and import scopes, sync-shared drift; tools/rules)
+        run: |
+          go run ./tools/rules deps
+          go run ./tools/rules sync
+      - name: golangci-lint (config in .golangci.yml)
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
   go:
     # Changelog, gofmt, vet, golangci-lint, go test, every offline test through the binary; into
     # main also -race, the 10s fuzz and a build of every release target.
@@ -87,16 +132,6 @@ jobs:
         with:
           scope: go
       - uses: ./.github/actions/webui
-      - name: Go format, launcher syntax (vet runs inside golangci-lint)
-        if: env.PUSH != 'true' && needs.scope.outputs.go == 'true'
-        run: |
-          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-          sh -n tools/launcher/smithy
-      - name: golangci-lint (config in .golangci.yml)
-        if: env.PUSH != 'true' && needs.scope.outputs.go == 'true'
-        uses: golangci/golangci-lint-action@v9
-        with:
-          version: v2.15.0
       - name: Go tests (coverage; race detector into main)
         if: env.PUSH == 'true' || needs.scope.outputs.go == 'true'
         env:
@@ -109,6 +144,9 @@ jobs:
           total="$(go tool cover -func=cover.out | awk '/^total:/ {print $3}')"
           echo "## Go coverage: $total" >> "$GITHUB_STEP_SUMMARY"
           awk -v t="${total%\%}" -v min="$COVERAGE_MIN" 'BEGIN { if (t+0 < min+0) { print "coverage " t "% is below " min "%"; exit 1 } }'
+      - name: Coverage ratchet (no package more than 0.5 points below tools/rules/cover-baseline.txt)
+        if: env.PUSH == 'true' || needs.scope.outputs.go == 'true'
+        run: go run ./tools/rules coverage cover.out
       - name: Go tests for the embedded web UI
         if: needs.scope.outputs.web == 'true' && needs.scope.outputs.go != 'true'
         env:
@@ -130,7 +168,7 @@ jobs:
         if: env.INTO_MAIN == 'true' && needs.scope.outputs.go == 'true'
         run: |
           for t in windows/amd64 darwin/arm64; do
-            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -o /dev/null ./apps/cli/cmd/smithy
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -tags "$(paste -sd, tools/scripts/release-tags.txt)" -trimpath -o /dev/null ./apps/cli/cmd/smithy
           done
       - uses: ./.github/actions/go-save
         if: steps.go.outcome == 'success' && (env.PUSH == 'true' || steps.go.outputs.warm != 'true')
@@ -167,6 +205,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+      - name: Install tidy (the web lint and format tool, pinned to the apps/web/tidy.json schema)
+        run: |
+          curl -fsSL https://tidy.lukeed.com | TIDY_VERSION=v2.2.1 sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Web UI tests, typecheck, lint, build within budget (ADR 0010, 0011)
         working-directory: apps/web
         run: |
@@ -216,7 +258,7 @@ jobs:
           findstr /c:"is not installed" "%RUNNER_TEMP%\err.txt" || exit /b 1
   check:
     # the single gate: success when every job passed or was skipped on purpose
-    needs: [scope, go, skills, web, windows-launcher]
+    needs: [scope, changelog, lint, go, skills, web, windows-launcher]
     if: always() && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Merge pull request'))
     runs-on: ubuntu-slim
     timeout-minutes: 5

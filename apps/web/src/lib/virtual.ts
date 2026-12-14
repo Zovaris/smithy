@@ -1,4 +1,12 @@
-import { defaultRangeExtractor, elementScroll, observeElementOffset, observeElementRect, Virtualizer, type VirtualizerOptions, type VirtualItem } from "@tanstack/virtual-core";
+import {
+  defaultRangeExtractor,
+  elementScroll,
+  observeElementOffset,
+  observeElementRect,
+  Virtualizer,
+  type VirtualizerOptions,
+  type VirtualItem,
+} from "@tanstack/virtual-core";
 import type { RefObject } from "preact";
 import { useLayoutEffect, useReducer, useState } from "preact/hooks";
 
@@ -21,10 +29,15 @@ export type ListOpts = {
   end?: boolean;
 };
 
-export type Rows = { on: false } | { on: true; items: VirtualItem[]; size: number; v: Virtualizer<HTMLElement, HTMLElement> };
+export type Rows =
+  { on: false } | { on: true; items: VirtualItem[]; size: number; v: Virtualizer<HTMLElement, HTMLElement> };
 
 // options maps ListOpts to virtual-core's; split out so it can be tested without a browser.
-export function options(o: ListOpts, margin: number, onChange: () => void): VirtualizerOptions<HTMLElement, HTMLElement> {
+export function options(
+  o: ListOpts,
+  margin: number,
+  onChange: () => void,
+): VirtualizerOptions<HTMLElement, HTMLElement> {
   const keep = (o.keep ?? []).filter((i) => i >= 0 && i < o.count);
   return {
     count: o.count,
@@ -36,7 +49,9 @@ export function options(o: ListOpts, margin: number, onChange: () => void): Virt
     overscan: o.overscan ?? 6,
     scrollMargin: margin,
     initialOffset: o.end ? () => margin + o.count * o.estimate(o.count - 1) : 0,
-    rangeExtractor: keep.length ? (r) => [...new Set([...defaultRangeExtractor(r), ...keep])].sort((a, b) => a - b) : defaultRangeExtractor,
+    rangeExtractor: keep.length
+      ? (r) => [...new Set([...defaultRangeExtractor(r), ...keep])].sort((a, b) => a - b)
+      : defaultRangeExtractor,
     scrollToFn: elementScroll,
     observeElementRect,
     observeElementOffset,
@@ -46,7 +61,8 @@ export function options(o: ListOpts, margin: number, onChange: () => void): Virt
 
 // at places a row in the list box (position:relative, the full height); a column flexbox, so a
 // row keeps its align-self (your messages sit on the right).
-export const at = (it: VirtualItem, margin: number) => `position:absolute;top:0;left:0;width:100%;display:flex;flex-direction:column;transform:translateY(${it.start - margin}px)`;
+export const at = (it: VirtualItem, margin: number) =>
+  `position:absolute;top:0;left:0;width:100%;display:flex;flex-direction:column;transform:translateY(${it.start - margin}px)`;
 
 // useRows renders a long list's visible rows. Each row needs data-index={item.index} and
 // ref={v.measureElement} so its real height (code blocks, tool output, a streaming reply) replaces
@@ -60,7 +76,8 @@ export function useRows(o: ListOpts): Rows {
   useLayoutEffect(() => v._didMount(), []);
   useLayoutEffect(() => {
     v._willUpdate();
-    const s = o.scroller.current, l = o.list.current;
+    const s = o.scroller.current,
+      l = o.list.current;
     if (!s || !l) return;
     const m = Math.round(l.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop);
     if (m !== margin) setMargin(m);
@@ -71,4 +88,5 @@ export function useRows(o: ListOpts): Rows {
 
 // atBottom says a chat follows new output: the reader is within 48px of the end. Scrolling up
 // stops following; scrolling back down resumes it.
-export const atBottom = (b: { scrollHeight: number; scrollTop: number; clientHeight: number }) => b.scrollHeight - b.scrollTop - b.clientHeight < 48;
+export const atBottom = (b: { scrollHeight: number; scrollTop: number; clientHeight: number }) =>
+  b.scrollHeight - b.scrollTop - b.clientHeight < 48;

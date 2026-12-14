@@ -15,6 +15,25 @@ export function Loading({ label, page = true }: { label: string; page?: boolean 
     const t = setTimeout(() => set(true), LOAD_DELAY);
     return () => clearTimeout(t);
   }, []);
-  if (page) return <section class="page" role="status" aria-busy="true" aria-label={label}>{on && <><div class="ld-line" aria-hidden="true" /><p class="ld-still">{label}…</p></>}</section>;
-  return <div class="ld-row" role="status" aria-busy="true" aria-label={label}>{on && <><Spinner size="md" className="ld-spin" />{label}…</>}</div>;
+  if (page)
+    return (
+      <section class="page" role="status" aria-busy="true" aria-label={label}>
+        {on && (
+          <>
+            <div class="ld-line" aria-hidden="true" />
+            <p class="ld-still">{label}…</p>
+          </>
+        )}
+      </section>
+    );
+  return (
+    <div class="ld-row" role="status" aria-busy="true" aria-label={label}>
+      {on && (
+        <>
+          <Spinner size="md" className="ld-spin" />
+          {label}…
+        </>
+      )}
+    </div>
+  );
 }

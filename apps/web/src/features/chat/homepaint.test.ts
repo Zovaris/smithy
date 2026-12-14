@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { calmAt, COVER, toneOf } from "./homepaint";
 
-const W = 160, H = 100;
-const grid = (f: (x: number, y: number) => number) => Float32Array.from({ length: W * H }, (_, i) => f(i % W, Math.floor(i / W)));
+const W = 160,
+  H = 100;
+const grid = (f: (x: number, y: number) => number) =>
+  Float32Array.from({ length: W * H }, (_, i) => f(i % W, Math.floor(i / W)));
 const mean = (a: Float32Array) => a.reduce((s, v) => s + v, 0) / a.length;
 
 describe("toneOf", () => {

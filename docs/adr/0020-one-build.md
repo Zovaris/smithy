@@ -17,7 +17,10 @@ There is one build: `go build ./apps/cli/cmd/smithy`. The `harness` tag, the `!h
 "needs the harness build" messages are gone. The dependency rules of ADRs 0009, 0012 and 0013
 stay, now for the module as a whole: the standard library, plus Charm in `apps/cli/internal/surface/tui`, SQLite in
 the store, the provider SDKs in the API backend and QuickJS on wazero in code mode. Release builds
-add only `grpcnotrace`.
+add only the tags in `tools/scripts/release-tags.txt`: `grpcnotrace`, and (amended 2026-12-10)
+`ts_omit_*` tags for tailscale features the tailnet node does not use (ssh, serve, taildrop,
+logtail, metrics, routing…), about 2 MB. The node keeps netstack, acme (for `ListenTLS`), DNS,
+NAT traversal and tailnet lock.
 
 ## Consequences
 

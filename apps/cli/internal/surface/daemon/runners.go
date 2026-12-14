@@ -180,7 +180,7 @@ func (r *apiRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 		tl = agents.Join(tl, r.tasks)
 	}
 	t := &askTools{Tools: tl, hard: r.chat.Hard, e: e}
-	res, err := apiloop.Run(ctx, r.chat.Provider, req, t, s, apiloop.Options{Provider: r.chat.Name})
+	res, err := apiloop.Run(ctx, r.chat.Provider, req, t, s, agents.LimitOptions(apiloop.Options{Provider: r.chat.Name}, r.chat.Name, r.chat.Model))
 	if len(res.Messages) > 0 {
 		r.msgs = res.Messages
 	}

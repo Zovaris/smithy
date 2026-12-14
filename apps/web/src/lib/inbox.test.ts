@@ -2,11 +2,20 @@ import { describe, expect, it } from "vitest";
 import { fresh, rows, target, watching, type Notice } from "./inbox";
 
 const now = Date.parse("2026-12-04T12:00:00Z");
-const n = (o: Partial<Notice>): Notice => ({ id: 1, time: "2026-12-04T11:58:00Z", kind: "decision", title: "Decision needed", ...o });
+const n = (o: Partial<Notice>): Notice => ({
+  id: 1,
+  time: "2026-12-04T11:58:00Z",
+  kind: "decision",
+  title: "Decision needed",
+  ...o,
+});
 
 describe("inbox", () => {
   it("lists notices with tone, unread and an answer", () => {
-    const r = rows([n({ id: 2, kind: "ci_red", title: "CI red · x" }), n({ id: 1, read: true, answered: "pg (by ana)" })], now);
+    const r = rows(
+      [n({ id: 2, kind: "ci_red", title: "CI red · x" }), n({ id: 1, read: true, answered: "pg (by ana)" })],
+      now,
+    );
     expect(r[0]).toMatchObject({ id: "2", tone: "danger", unread: true, title: "CI red · x" });
     expect(r[1]).toMatchObject({ unread: false, description: "Answered: pg (by ana)" });
     expect(String(r[0].time)).not.toContain("·");
@@ -19,7 +28,10 @@ describe("inbox", () => {
   it("opens the session, else the decisions page, on the notice's server", () => {
     expect(target(n({ session: "s1" }), (id) => id === "s1")).toEqual({ server: "", hash: "#/s/s1" });
     expect(target(n({ session: "gone", decision: "ask:k" }), () => false)).toEqual({ server: "", hash: "#/decisions" });
-    expect(target(n({ server: "box", session: "s9", decision: "ask:k" }), () => false)).toEqual({ server: "box", hash: "#/s/s9" });
+    expect(target(n({ server: "box", session: "s9", decision: "ask:k" }), () => false)).toEqual({
+      server: "box",
+      hash: "#/s/s9",
+    });
     expect(target(n({ kind: "ci_red", decision: undefined }), () => false)).toBeNull();
   });
   it("toasts only unread notices newer than the last one shown, never on first load", () => {

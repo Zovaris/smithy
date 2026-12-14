@@ -29,7 +29,10 @@ type Event struct {
 type Store struct {
 	db   *sql.DB
 	path string
+	ins  *sql.Stmt // the events insert, prepared once: every append reuses it instead of re-parsing SQL
 }
+
+const insertEvent = `INSERT INTO events (time, kind, session, data) VALUES (?, ?, ?, ?)`
 
 // migrations run in order, once each; append new ones, never edit a shipped one.
 var migrations = []string{
@@ -173,6 +176,10 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if s.ins, err = db.Prepare(insertEvent); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -180,7 +187,10 @@ func Open(path string) (*Store, error) {
 func (s *Store) DB() *sql.DB { return s.db }
 
 // Close closes the database.
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error {
+	_ = s.ins.Close()
+	return s.db.Close()
+}
 
 func (s *Store) migrate() error {
 	tx, err := s.db.Begin()
@@ -225,7 +235,7 @@ func (s *Store) Append(e Event) (int64, error) {
 	if !json.Valid(data) {
 		return 0, errors.New("store: event data is not valid JSON")
 	}
-	res, err := s.db.Exec(`INSERT INTO events (time, kind, session, data) VALUES (?, ?, ?, ?)`, now(), e.Kind, e.Session, string(data))
+	res, err := s.ins.Exec(now(), e.Kind, e.Session, string(data))
 	if err != nil {
 		return 0, err
 	}
@@ -310,7 +320,7 @@ func (s *Store) AppendCursor(e *Event, source, cursor string) (int64, error) {
 		if !json.Valid(data) {
 			return 0, errors.New("store: event data is not valid JSON")
 		}
-		res, err := tx.Exec(`INSERT INTO events (time, kind, session, data) VALUES (?, ?, ?, ?)`, now(), e.Kind, e.Session, string(data))
+		res, err := tx.Stmt(s.ins).Exec(now(), e.Kind, e.Session, string(data))
 		if err != nil {
 			return 0, err
 		}

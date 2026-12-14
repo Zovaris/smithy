@@ -16,5 +16,8 @@ export function doctorRows(lines: string[]): DoctorRow[] {
     } else if (m) rows.push({ level: m[1] === "error" ? "fail" : (m[1] as DoctorLevel), text: m[2] });
     else if (l.trim()) rows.push({ level: "info", text: l });
   }
-  return rows.map((r, i) => ({ r, i })).sort((a, b) => RANK[a.r.level] - RANK[b.r.level] || a.i - b.i).map((x) => x.r);
+  return rows
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => RANK[a.r.level] - RANK[b.r.level] || a.i - b.i)
+    .map((x) => x.r);
 }

@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
-import { lazy, Suspense } from "preact/compat";
-import { useContext } from "preact/hooks";
+import { lazy, memo, Suspense } from "preact/compat";
+import { useContext, useRef } from "preact/hooks";
 import { safeHref } from "../lib/href";
 import { mentions } from "../lib/jump";
 import "./md.css";
@@ -18,10 +18,17 @@ export { safeHref };
 
 function link(text: ComponentChildren, u: string): ComponentChildren {
   const href = safeHref(u);
-  return href ? <a href={href} target="_blank" rel="noopener noreferrer">{text}</a> : <span>{text}</span>;
+  return href ? (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {text}
+    </a>
+  ) : (
+    <span>{text}</span>
+  );
 }
 
-const INLINE = /`([^`]+)`|\*\*(.+?)\*\*|__(.+?)__|(?<![\w*])\*(?![\s*])(.+?)(?<![\s*])\*(?![\w*])|(?<![\w_])_(?![\s_])(.+?)(?<![\s_])_(?![\w_])|\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<(https?:\/\/[^>\s]+)>/g;
+const INLINE =
+  /`([^`]+)`|\*\*(.+?)\*\*|__(.+?)__|(?<![\w*])\*(?![\s*])(.+?)(?<![\s*])\*(?![\w*])|(?<![\w_])_(?![\s_])(.+?)(?<![\s_])_(?![\w_])|\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<(https?:\/\/[^>\s]+)>/g;
 
 // Known, when provided, says which paths are real in this session: a plain-text path:line naming
 // one renders as a link that opens it in /files (data-path and data-line; the host handles the
@@ -36,7 +43,11 @@ export function linked(t: string, known: ((path: string) => boolean) | null): Co
   for (const m of mentions(t)) {
     if (!known(m.path)) continue;
     out.push(t.slice(last, m.at));
-    out.push(<span class="md-jump" role="link" tabIndex={0} title="Open in Files" data-path={m.path} data-line={m.line}>{t.slice(m.at, m.end)}</span>);
+    out.push(
+      <span class="md-jump" role="link" tabIndex={0} title="Open in Files" data-path={m.path} data-line={m.line}>
+        {t.slice(m.at, m.end)}
+      </span>,
+    );
     last = m.end;
   }
   out.push(t.slice(last));
@@ -52,7 +63,8 @@ const plain = (t: string): ComponentChildren => (mentions(t).length ? <Plain t={
 export function inline(t: string): ComponentChildren[] {
   const out: ComponentChildren[] = [];
   const re = new RegExp(INLINE);
-  let last = 0, m: RegExpExecArray | null;
+  let last = 0,
+    m: RegExpExecArray | null;
   while ((m = re.exec(t))) {
     if (m.index > last) out.push(plain(t.slice(last, m.index)));
     if (m[1] != null) out.push(<code>{m[1]}</code>);
@@ -67,7 +79,14 @@ export function inline(t: string): ComponentChildren[] {
 }
 
 type Align = "left" | "center" | "right" | undefined;
-export type Block = { t: "p" | "ul" | "ol" | "pre" | "h" | "quote" | "hr" | "table"; lines: string[]; run?: boolean; level?: number; rows?: string[][]; align?: Align[] };
+export type Block = {
+  t: "p" | "ul" | "ol" | "pre" | "h" | "quote" | "hr" | "table";
+  lines: string[];
+  run?: boolean;
+  level?: number;
+  rows?: string[][];
+  align?: Align[];
+};
 
 const HEAD = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
@@ -75,13 +94,25 @@ const SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
 // cells splits a table row on its pipes (a \| stays in the cell).
 function cells(l: string): string[] {
-  const s = l.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "");
+  const s = l
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/(?<!\\)\|$/, "");
   return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
 }
 
-export function blocks(src: string): Block[] {
+// scan reads lines into blocks. cutLine is the last complete blank line it reads at the top level
+// (a fence runs across blank lines, so a blank inside one is no cut) after which the last block is
+// not a list, and cutBlocks is how many blocks come before it. A table and a quote end at a blank
+// line, but a list joins its next item across one, so a list is final only once a block that is not
+// a list follows it. Past such a cut nothing can join the blocks before it, and nothing before it
+// reads a line after it, so the blocks after it are the same as a parse that starts at the cut.
+type Scan = { out: Block[]; cutLine: number; cutBlocks: number };
+
+function scan(ls: string[]): Scan {
   const out: Block[] = [];
-  const ls = src.replace(/\r/g, "").split("\n");
+  let cutLine = -1,
+    cutBlocks = 0;
   for (let i = 0; i < ls.length; i++) {
     const l = ls[i];
     if (l.startsWith("```")) {
@@ -90,7 +121,14 @@ export function blocks(src: string): Block[] {
       out.push({ t: "pre", lines: body, run: l.endsWith(" run") || undefined });
       continue;
     }
-    if (!l.trim()) continue;
+    if (!l.trim()) {
+      const last = out[out.length - 1];
+      if (i < ls.length - 1 && last?.t !== "ul" && last?.t !== "ol") {
+        cutLine = i;
+        cutBlocks = out.length;
+      }
+      continue;
+    }
     const h = HEAD.exec(l);
     if (h) {
       out.push({ t: "h", level: h[1].length, lines: [h[2]] });
@@ -102,7 +140,15 @@ export function blocks(src: string): Block[] {
     }
     if (l.includes("|") && SEP.test(ls[i + 1] ?? "") && ls[i + 1].includes("-")) {
       const rows = [cells(l)];
-      const align: Align[] = cells(ls[i + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : undefined));
+      const align: Align[] = cells(ls[i + 1]).map((c) =>
+        c.startsWith(":") && c.endsWith(":")
+          ? "center"
+          : c.endsWith(":")
+            ? "right"
+            : c.startsWith(":")
+              ? "left"
+              : undefined,
+      );
       for (i += 2; i < ls.length && ls[i].includes("|") && ls[i].trim(); i++) rows.push(cells(ls[i]));
       i--;
       out.push({ t: "table", lines: [], rows, align });
@@ -115,14 +161,40 @@ export function blocks(src: string): Block[] {
       else out.push({ t: "quote", lines: [q[1]] });
       continue;
     }
-    const ul = /^\s*[-*+] (.*)$/.exec(l), ol = /^\s*\d+[.)] (.*)$/.exec(l);
+    const ul = /^\s*[-*+] (.*)$/.exec(l),
+      ol = /^\s*\d+[.)] (.*)$/.exec(l);
     const t = ul ? "ul" : ol ? "ol" : "p";
     const text = ul ? ul[1] : ol ? ol[1] : l;
     const prev = out[out.length - 1];
     if (prev && prev.t === t && (t !== "p" || ls[i - 1]?.trim())) prev.lines.push(text);
     else out.push({ t, lines: [text] });
   }
-  return out;
+  return { out, cutLine, cutBlocks };
+}
+
+export function blocks(src: string): Block[] {
+  return scan(src.replace(/\r/g, "").split("\n")).out;
+}
+
+// Stream is a reply parsed as it streams. done are the blocks before head, which no later text can
+// change; open are the blocks after head, which a token re-parses. head is the text they come from.
+export type Stream = { head: string; done: Block[]; open: Block[] };
+
+// advance returns the stream for text, which is the previous text plus more (or, if it is not, a
+// full parse). Its blocks are blocks(text), but only the text after the last cut is parsed.
+export function advance(prev: Stream | undefined, text: string): Stream {
+  const src = text.replace(/\r/g, "");
+  const base = prev && src.startsWith(prev.head) ? prev : { head: "", done: [] as Block[], open: [] as Block[] };
+  const ls = src.slice(base.head.length).split("\n");
+  const r = scan(ls);
+  if (r.cutLine < 0) return { head: base.head, done: base.done, open: r.out };
+  let n = base.head.length;
+  for (let k = 0; k <= r.cutLine; k++) n += ls[k].length + 1;
+  return {
+    head: src.slice(0, n),
+    done: r.cutBlocks ? base.done.concat(r.out.slice(0, r.cutBlocks)) : base.done,
+    open: r.out.slice(r.cutBlocks),
+  };
 }
 
 // item is a list item; a [ ] or [x] start shows as an unchecked or checked mark.
@@ -130,13 +202,26 @@ function item(l: string) {
   const c = /^\[([ xX])\] (.*)$/.exec(l);
   if (!c) return <li>{inline(l)}</li>;
   const done = c[1] !== " ";
-  return <li class="md-task"><span class="md-check" role="img" aria-label={done ? "done" : "not done"}>{done ? "☑" : "☐"}</span>{inline(c[2])}</li>;
+  return (
+    <li class="md-task">
+      <span class="md-check" role="img" aria-label={done ? "done" : "not done"}>
+        {done ? "☑" : "☐"}
+      </span>
+      {inline(c[2])}
+    </li>
+  );
 }
 
-function block(b: Block, sid?: string): ComponentChildren {
+export function block(b: Block, sid?: string): ComponentChildren {
   switch (b.t) {
     case "pre":
-      return b.run && sid ? <Suspense fallback={<pre>{b.lines.join("\n")}</pre>}><RunBlock sid={sid} code={b.lines.join("\n")} /></Suspense> : <pre>{b.lines.join("\n")}</pre>;
+      return b.run && sid ? (
+        <Suspense fallback={<pre>{b.lines.join("\n")}</pre>}>
+          <RunBlock sid={sid} code={b.lines.join("\n")} />
+        </Suspense>
+      ) : (
+        <pre>{b.lines.join("\n")}</pre>
+      );
     case "h": {
       const H = `h${Math.min((b.level ?? 1) + 2, 6)}` as "h3";
       return <H class={"md-h md-h" + b.level}>{inline(b.lines[0])}</H>;
@@ -151,8 +236,22 @@ function block(b: Block, sid?: string): ComponentChildren {
       return (
         <div class="md-table">
           <table>
-            <thead><tr>{head.map((c, i) => <th style={st(i)}>{inline(c)}</th>)}</tr></thead>
-            <tbody>{rows.map((r) => <tr>{head.map((_, i) => <td style={st(i)}>{inline(r[i] ?? "")}</td>)}</tr>)}</tbody>
+            <thead>
+              <tr>
+                {head.map((c, i) => (
+                  <th style={st(i)}>{inline(c)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr>
+                  {head.map((_, i) => (
+                    <td style={st(i)}>{inline(r[i] ?? "")}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
           </table>
         </div>
       );
@@ -166,7 +265,24 @@ function block(b: Block, sid?: string): ComponentChildren {
   }
 }
 
-// sid, when given, lets a runnable block run in that session.
+// Closed is one finished block. It is memoised on its block, so a streamed token re-renders none of
+// the finished blocks, only the open ones.
+const Closed = memo(function Closed({ b, sid }: { b: Block; sid?: string }) {
+  return <>{block(b, sid)}</>;
+});
+
+// sid, when given, lets a runnable block run in that session. Its text streams: the finished
+// blocks are kept in a ref between renders, and each render parses only the text after them.
 export function Md({ text, sid }: { text: string; sid?: string }) {
-  return <div class="md">{blocks(text).map((b) => block(b, sid))}</div>;
+  const ref = useRef<Stream | undefined>(undefined);
+  const s = advance(ref.current, text);
+  ref.current = s;
+  return (
+    <div class="md">
+      {s.done.map((b) => (
+        <Closed b={b} sid={sid} />
+      ))}
+      {s.open.map((b) => block(b, sid))}
+    </div>
+  );
 }

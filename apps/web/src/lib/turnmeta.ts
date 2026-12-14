@@ -1,7 +1,14 @@
 import type { Item } from "./store";
 
 // turnText is an agent turn's prose, what copy and read aloud take.
-export const turnText = (it: Item) => (it.kind === "agent" ? it.parts.map((p) => (p.kind === "text" ? p.text : "")).filter(Boolean).join("\n\n").trim() : "");
+export const turnText = (it: Item) =>
+  it.kind === "agent"
+    ? it.parts
+        .map((p) => (p.kind === "text" ? p.text : ""))
+        .filter(Boolean)
+        .join("\n\n")
+        .trim()
+    : "";
 
 // MAX_TPS is the fastest rate shown; above it the timing is wrong, not the model fast.
 const MAX_TPS = 2000;
@@ -49,7 +56,11 @@ export function turnMeta(items: Item[], k: number, updated: string, running: boo
   const start = Date.parse(items[k].at);
   const from = prev?.kind === "you" && Date.parse(prev.at) <= start ? Date.parse(prev.at) : start;
   const total = sp.secs + (start - from) / 1000;
-  const took = !(total >= 0.1) ? "" : total < 60 ? total.toFixed(1) + "s" : Math.floor(total / 60) + "m " + Math.round(total % 60) + "s";
+  const took = !(total >= 0.1)
+    ? ""
+    : total < 60
+      ? total.toFixed(1) + "s"
+      : Math.floor(total / 60) + "m " + Math.round(total % 60) + "s";
   const r = (items[k] as { failed?: boolean }).failed ? "" : rateText(sp.tokens, sp.secs, sp.real);
   return { took, tps: r && r + " avg" };
 }
@@ -85,8 +96,14 @@ export function speed(items: Item[] | undefined, updated: string, working: boole
 
 // sessionRate is a session's average output tok/s: all output tokens over all streaming time of
 // its finished turns that streamed for at least a second. Null when none did.
-export function sessionRate(items: Item[] | undefined, updated: string, running: boolean): { rate: number; real: boolean } | null {
-  let tokens = 0, secs = 0, real = true;
+export function sessionRate(
+  items: Item[] | undefined,
+  updated: string,
+  running: boolean,
+): { rate: number; real: boolean } | null {
+  let tokens = 0,
+    secs = 0,
+    real = true;
   const l = items ?? [];
   l.forEach((_, k) => {
     const sp = span(l, k, updated, running);
@@ -99,10 +116,14 @@ export function sessionRate(items: Item[] | undefined, updated: string, running:
   return rate >= 1 && rate <= MAX_TPS ? { rate, real } : null;
 }
 
+// clockFmt is built once: toLocaleTimeString builds a formatter on every call, and every answer's
+// footer asks for one on each streamed token.
+const clockFmt = new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit" });
+
 // clock is when a turn happened: "Just now" in its first minute, else the local time of day.
 export function clock(at: string, now = Date.now()): string {
   const t = Date.parse(at);
   if (!t) return "";
   if (now - t < 60_000) return "Just now";
-  return new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return clockFmt.format(new Date(t));
 }

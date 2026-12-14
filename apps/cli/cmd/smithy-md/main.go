@@ -5,10 +5,14 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"runtime"
+	"sync"
+	"sync/atomic"
 
 	"charm.land/glamour/v2"
 	"charm.land/glamour/v2/ansi"
@@ -77,12 +81,10 @@ func run(args []string, in io.Reader, out, errw io.Writer) int {
 			fmt.Fprintln(errw, "smithy-md: --batch wants a JSON array of strings:", err)
 			return 1
 		}
-		outs := make([]string, len(docs))
-		for i, d := range docs {
-			if outs[i], err = r.Render(d); err != nil {
-				fmt.Fprintln(errw, "smithy-md:", err)
-				return 1
-			}
+		outs, err := renderAll(r, docs, func() (*glamour.TermRenderer, error) { return glamour.NewTermRenderer(opts...) })
+		if err != nil {
+			fmt.Fprintln(errw, "smithy-md:", err)
+			return 1
 		}
 		_ = json.NewEncoder(out).Encode(outs)
 		return 0
@@ -94,4 +96,36 @@ func run(args []string, in io.Reader, out, errw io.Writer) int {
 	}
 	_, _ = io.WriteString(out, s)
 	return 0
+}
+
+// renderAll renders docs across the CPUs: a TermRenderer is not safe for concurrent use, so each
+// worker past the first gets its own from mk. Opening a long transcript renders hundreds of
+// docs, and one core made that the slow part of the view.
+func renderAll(r *glamour.TermRenderer, docs []string, mk func() (*glamour.TermRenderer, error)) ([]string, error) {
+	outs := make([]string, len(docs))
+	workers := min(runtime.GOMAXPROCS(0), len(docs))
+	var next atomic.Int64
+	errs := make([]error, workers)
+	var wg sync.WaitGroup
+	for w := range workers {
+		wr := r
+		if w > 0 {
+			var err error
+			if wr, err = mk(); err != nil {
+				errs[w] = err
+				continue
+			}
+		}
+		wg.Go(func() {
+			for i := int(next.Add(1) - 1); i < len(docs); i = int(next.Add(1) - 1) {
+				var err error
+				if outs[i], err = wr.Render(docs[i]); err != nil {
+					errs[w] = err
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	return outs, errors.Join(errs...)
 }

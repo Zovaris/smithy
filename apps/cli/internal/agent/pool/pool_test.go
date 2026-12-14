@@ -11,6 +11,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func home(t *testing.T) string {
@@ -197,7 +198,7 @@ func TestAddRejectsUnsafeNamesAndDirs(t *testing.T) {
 func TestMainListAndLogin(t *testing.T) {
 	h := home(t)
 	bin := t.TempDir()
-	os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\necho \"login $1 $CODEX_HOME\"\n"), 0o755)
+	testkit.Exe(filepath.Join(bin, "codex"), "#!/bin/sh\necho \"login $1 $CODEX_HOME\"\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	var out, errb bytes.Buffer
 	if rc := Main([]string{"list"}, &out, &errb); rc != 0 || !strings.Contains(out.String(), "no accounts") {
@@ -238,7 +239,7 @@ func TestEveryHarnessLogsInWithItsOwnDir(t *testing.T) {
 		"dsh":      {"dsh", "DSH_HOME"},
 	}
 	for _, c := range cases {
-		os.WriteFile(filepath.Join(bin, c[0]), []byte("#!/bin/sh\necho \"dir $"+c[1]+"\"\n"), 0o755)
+		testkit.Exe(filepath.Join(bin, c[0]), "#!/bin/sh\necho \"dir $"+c[1]+"\"\n")
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	for harness, c := range cases {

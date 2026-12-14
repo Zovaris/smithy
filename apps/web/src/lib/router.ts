@@ -2,7 +2,18 @@ import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 
 // A view is what the center column shows: a session's conversation, the new-session page, or one
 // of the overview pages. Automations holds two tabs (lib/canonical).
-export type Page = "sessions" | "stats" | "usage" | "board" | "plans" | "decisions" | "setup" | "bench" | "automations" | "memory" | "projects";
+export type Page =
+  | "sessions"
+  | "stats"
+  | "usage"
+  | "board"
+  | "plans"
+  | "decisions"
+  | "setup"
+  | "bench"
+  | "automations"
+  | "memory"
+  | "projects";
 export type View = { name: "session"; id: string } | { name: "new" } | { name: Page };
 
 // AUTOMATIONS is the page the Automations item opens (#/automations/<tab>).
@@ -10,17 +21,33 @@ export const AUTOMATIONS: Page = "automations";
 
 // The navigation the web and the TUI share (docs/GLOSSARY.md): the same labels, order and groups;
 // key is the web's Alt+Shift+<key> jump, 1 to 9 then 0 (Alt+1 and Alt+2 focus the split panes).
-export type NavId = "sessions" | "decisions" | "board" | "plans" | "stats" | "usage" | "bench" | "automations" | "memory" | "settings";
+export type NavId =
+  "sessions" | "decisions" | "board" | "plans" | "stats" | "usage" | "bench" | "automations" | "memory" | "settings";
 export type NavItem = { id: NavId; label: string; view: View; key: string };
-const item = (label: string, page: Page, id = page as NavId): Omit<NavItem, "key"> => ({ id, label, view: { name: page } });
+const item = (label: string, page: Page, id = page as NavId): Omit<NavItem, "key"> => ({
+  id,
+  label,
+  view: { name: page },
+});
 const groups: { label: string; items: Omit<NavItem, "key">[] }[] = [
-  { label: "Work", items: [item("Sessions", "sessions"), item("Decisions", "decisions"), item("Board", "board"), item("Plans", "plans")] },
+  {
+    label: "Work",
+    items: [
+      item("Sessions", "sessions"),
+      item("Decisions", "decisions"),
+      item("Board", "board"),
+      item("Plans", "plans"),
+    ],
+  },
   { label: "Watch", items: [item("Stats", "stats"), item("Usage", "usage"), item("Bench", "bench")] },
   { label: "Automate", items: [item("Automations", AUTOMATIONS), item("Memory", "memory")] },
   { label: "Configure", items: [item("Settings", "setup", "settings")] },
 ];
 let n = 0;
-export const GROUPS: { label: string; items: NavItem[] }[] = groups.map((g) => ({ label: g.label, items: g.items.map((i) => ({ ...i, key: String(++n % 10) })) }));
+export const GROUPS: { label: string; items: NavItem[] }[] = groups.map((g) => ({
+  label: g.label,
+  items: g.items.map((i) => ({ ...i, key: String(++n % 10) })),
+}));
 export const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
 // The desktop sidebar lists Decisions, Sessions, Stats and Projects as rows, folds every other
 // page under More (each keeps its Alt+Shift key) and puts Settings at its foot.
@@ -28,7 +55,10 @@ export const ROWS: NavId[] = ["decisions", "sessions", "stats"];
 export const MORE: NavItem[] = NAV.filter((i) => !ROWS.includes(i.id) && i.id !== "settings");
 
 // PAGES is every routed page and its title: each navigation item's page.
-export const PAGES: { id: Page; label: string }[] = [...NAV.map((i) => ({ id: (i.view as { name: Page }).name, label: i.label })), { id: "projects", label: "Projects" }];
+export const PAGES: { id: Page; label: string }[] = [
+  ...NAV.map((i) => ({ id: (i.view as { name: Page }).name, label: i.label })),
+  { id: "projects", label: "Projects" },
+];
 
 // navActive says whether a nav item is the one the view belongs to: Sessions holds its list, a
 // session and New session.
@@ -38,7 +68,13 @@ export function navActive(i: NavItem, v: View): boolean {
 }
 
 // Old #/workflows, #/cron and #/schedules open Automations; its page reads the tab (lib/canonical).
-const ALIAS: Record<string, Page> = { settings: "setup", agents: "usage", workflows: "automations", cron: "automations", schedules: "automations" };
+const ALIAS: Record<string, Page> = {
+  settings: "setup",
+  agents: "usage",
+  workflows: "automations",
+  cron: "automations",
+  schedules: "automations",
+};
 
 // Old links (#/sessions?s=<id>) keep working; a bare #/sessions is the Sessions list.
 export function route(hash: string): View {
@@ -63,8 +99,17 @@ type VT = { startViewTransition?: (cb: () => Promise<void>) => { finished?: Prom
 // the callback waits a task so Preact has rendered the new view before the snapshot.
 // With ready, it goes on waiting (a quarter second at most: the page is frozen meanwhile) until ready() is truthy: a view whose
 // data arrives a moment later is in the snapshot too.
-export function transition(run: () => void, doc: Document & VT = document as Document & VT, ready?: () => unknown): { finished?: Promise<unknown> } | void {
-  if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches || doc.documentElement?.hasAttribute("data-still")) return run();
+export function transition(
+  run: () => void,
+  doc: Document & VT = document as Document & VT,
+  ready?: () => unknown,
+): { finished?: Promise<unknown> } | void {
+  if (
+    !doc.startViewTransition ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    doc.documentElement?.hasAttribute("data-still")
+  )
+    return run();
   return doc.startViewTransition(async () => {
     run();
     for (let i = 0; i < 16; i++) {
@@ -75,7 +120,8 @@ export function transition(run: () => void, doc: Document & VT = document as Doc
 }
 
 // Only page-to-page navigation animates; opening or switching a session is instant.
-export const animates = (from: View, to: View) => from.name !== "session" && to.name !== "session" && from.name !== to.name;
+export const animates = (from: View, to: View) =>
+  from.name !== "session" && to.name !== "session" && from.name !== to.name;
 
 export const go = (v: View) => {
   const run = () => navigate(path(v));

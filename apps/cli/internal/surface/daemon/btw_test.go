@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"math/rand/v2"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 )
 
 type btwRunner struct {
@@ -253,5 +256,60 @@ func TestBtwFollowUpKeepsTheThread(t *testing.T) {
 	q, x, n := strings.Index(p, "what did we talk about?"), strings.Index(p, "the login bug"), strings.Index(p, "explain that")
 	if q < 0 || x < q || n < x {
 		t.Errorf("the thread comes before the new question: %q", p)
+	}
+}
+
+// TestAppendTailMatchesTailBytes checks the reused-buffer tail against tailBytes over random chunks
+// of ASCII and multi-byte text, cut at every size around the limit.
+func TestAppendTailMatchesTailBytes(t *testing.T) {
+	alphabet := []string{"a", "b", " ", "é", "漢", "😀", "\n"}
+	rng := rand.New(rand.NewPCG(1, 2))
+	for _, n := range []int{1, 2, 3, 7, 64, btwPartial} {
+		var want string
+		var got []byte
+		for range 400 {
+			var chunk strings.Builder
+			for range rng.IntN(3*n/2 + 1) {
+				chunk.WriteString(alphabet[rng.IntN(len(alphabet))])
+			}
+			c := chunk.String()
+			want = tailBytes(want+c, n)
+			got = appendTail(got, c, n)
+			if string(got) != want {
+				t.Fatalf("n=%d after %q: got %q want %q", n, c, got, want)
+			}
+		}
+	}
+}
+
+// TestEmitterPartialKeepsTheReplyTail checks that a streamed reply's partial (what /btw reads)
+// is the last btwPartial bytes of everything streamed so far, and empties at a turn's reset.
+func TestEmitterPartialKeepsTheReplyTail(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "p.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	sv, err := New(st, testToken, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := &live{s: Session{ID: "p1", Dir: t.TempDir(), Status: StatusWorking}}
+	sv.mu.Lock()
+	sv.sessions["p1"] = l
+	sv.mu.Unlock()
+	e := &emitter{sv: sv, id: "p1", l: l}
+	var all string
+	for i := range 300 {
+		c := strings.Repeat("reply words ", i%7+1) + "é"
+		all += c
+		e.Text(c)
+		if got, want := l.partialText(), tailBytes(all, btwPartial); got != want {
+			t.Fatalf("after chunk %d: partial %d bytes, want %d", i, len(got), len(want))
+		}
+	}
+	l.resetPartial()
+	if got := l.partialText(); got != "" {
+		t.Fatalf("after reset: %q", got)
 	}
 }

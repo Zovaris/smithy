@@ -9,10 +9,11 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/catalog"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
@@ -60,9 +61,9 @@ func (e Entry) String() string {
 }
 
 var (
-	agentRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
-	modelRe = regexp.MustCompile(`^[A-Za-z0-9._:/@+-]{1,128}$`)
-	apiRe   = regexp.MustCompile(`^(api:[A-Za-z0-9._/@+-]{1,160}|acp:[a-z][a-z0-9_-]{0,63})$`)
+	agentRe = lazyre.Lazy(`^[a-z][a-z0-9_-]{0,63}$`)
+	modelRe = lazyre.Lazy(`^[A-Za-z0-9._:/@+-]{1,128}$`)
+	apiRe   = lazyre.Lazy(`^(api:[A-Za-z0-9._/@+-]{1,160}|acp:[a-z][a-z0-9_-]{0,63})$`)
 )
 
 // Parse reads one entry.
@@ -244,10 +245,10 @@ func Faked(e Entry) bool {
 }
 
 var (
-	ansiRe  = regexp.MustCompile(`\x1b\[[0-9;]*m`)
-	authRe  = regexp.MustCompile(`(?i)(invalid[ _-]?(x-)?api[ _-]?key|authentication_error|\b401\b.*unauthori[sz]ed|unauthori[sz]ed.*\b401\b|not logged in|please run /login|oauth token (has )?expired|invalid_api_key)`)
-	quotaRe = regexp.MustCompile(`(?i)(insufficient_quota|quota exceeded|exceeded your current quota|credit balance is too low|billing_hard_limit)`)
-	httpRe  = regexp.MustCompile(`^smithy agent: HTTP (\d{3})\b`)
+	ansiRe  = lazyre.Lazy(`\x1b\[[0-9;]*m`)
+	authRe  = lazyre.Lazy(`(?i)(invalid[ _-]?(x-)?api[ _-]?key|authentication_error|\b401\b.*unauthori[sz]ed|unauthori[sz]ed.*\b401\b|not logged in|please run /login|oauth token (has )?expired|invalid_api_key)`)
+	quotaRe = lazyre.Lazy(`(?i)(insufficient_quota|quota exceeded|exceeded your current quota|credit balance is too low|billing_hard_limit)`)
+	httpRe  = lazyre.Lazy(`^smithy agent: HTTP (\d{3})\b`)
 )
 
 // StatusFailover is the reason an API entry's HTTP status moves a chain on: a rejected key (401,

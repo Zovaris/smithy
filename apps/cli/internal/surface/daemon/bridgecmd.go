@@ -59,7 +59,7 @@ func (e *BridgeEnv) defaults() {
 			if err != nil {
 				return nil, err
 			}
-			life, _, err := ConfigLifecycle()
+			life, err := ConfigLifecycle()
 			if err != nil {
 				return nil, err
 			}

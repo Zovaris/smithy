@@ -8,10 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // Tier is a model's one ordinal axis.
@@ -124,8 +125,8 @@ type Roster struct {
 }
 
 var (
-	idRe   = regexp.MustCompile(`^([a-z][a-z0-9_-]{0,63}):([A-Za-z0-9._-]{1,64})/([A-Za-z0-9._:/@+-]{1,128}?)(?:#([a-z]{1,16}))?$`)
-	roleRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+	idRe   = lazyre.Lazy(`^([a-z][a-z0-9_-]{0,63}):([A-Za-z0-9._-]{1,64})/([A-Za-z0-9._:/@+-]{1,128}?)(?:#([a-z]{1,16}))?$`)
+	roleRe = lazyre.Lazy(`^[a-z][a-z0-9-]{0,31}$`)
 )
 
 // ParseID reads <harness>:<provider>/<model>[#effort] into an Entry with those fields set.

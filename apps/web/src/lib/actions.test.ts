@@ -7,7 +7,8 @@ function daemonLike(calls: { method: string; url: string }[]) {
     calls.push({ method: init.method ?? "GET", url });
     const ct = (init.headers as Record<string, string> | undefined)?.["Content-Type"] ?? "";
     const bodyless = init.method === "DELETE" && init.body == null;
-    if (ct !== "application/json" && !bodyless) return new Response(JSON.stringify({ error: "Content-Type must be application/json" }), { status: 415 });
+    if (ct !== "application/json" && !bodyless)
+      return new Response(JSON.stringify({ error: "Content-Type must be application/json" }), { status: 415 });
     return new Response(JSON.stringify({ found: true }), { status: 200 });
   });
 }
@@ -57,7 +58,11 @@ describe("the roster", () => {
   it("reads /v1/roster and saves it whole with a JSON body", async () => {
     const calls: { method: string; url: string }[] = [];
     const like = daemonLike(calls);
-    vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => (init.method === "GET" ? (calls.push({ method: "GET", url }), Promise.resolve(new Response("{}"))) : like(url, init)));
+    vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) =>
+      init.method === "GET"
+        ? (calls.push({ method: "GET", url }), Promise.resolve(new Response("{}")))
+        : like(url, init),
+    );
     await loadRoster();
     await saveRoster({ limits: { max_depth: 3, max_running: 20 }, models: [], roles: {} });
     expect(calls).toEqual([

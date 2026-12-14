@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
@@ -17,6 +18,16 @@ type setupAPI interface {
 	SetDefault(ctx context.Context, agent, model string) error
 	SetKit(ctx context.Context, k api.KitChoice) error
 	InstallSkills(ctx context.Context, harness string) (string, error)
+	InstallAgent(ctx context.Context, agent string) (api.AgentInstall, error)
+}
+
+// agentInstallTimeout bounds one install from the TUI: a CLI install can take minutes.
+const agentInstallTimeout = 11 * time.Minute
+
+type agentInstalledMsg struct {
+	name string
+	res  api.AgentInstall
+	err  error
 }
 
 // modelsAPI is the daemon's model list; *api.Client is one. A setupAPI without it gets
@@ -109,6 +120,21 @@ func (m chatView) installSkills() tea.Cmd {
 		defer cancel()
 		out, err := api.InstallSkills(ctx, "")
 		return skillsInstalledMsg{out: out, err: err}
+	}
+}
+
+// installAgent runs agent's catalog install command on the daemon, with a longer wait than the
+// other calls get.
+func (m chatView) installAgent(name string) tea.Cmd {
+	api := m.setup
+	if api == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), agentInstallTimeout)
+		defer cancel()
+		res, err := api.InstallAgent(ctx, name)
+		return agentInstalledMsg{name: name, res: res, err: err}
 	}
 }
 
@@ -215,6 +241,16 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 		}
 		m.modelSel = min(m.modelSel, max(len(next)-1, 0))
 		return m, nil, true
+	case agentInstalledMsg:
+		switch {
+		case msg.err != nil:
+			m.setupNote = msg.name + " not installed: " + msg.err.Error()
+		case !msg.res.Found:
+			m.setupNote = msg.name + " installed, but this smithy can't find it on its PATH yet. Add its folder and restart smithy."
+		default:
+			m.setupNote = msg.name + " installed."
+		}
+		return m, m.loadSetup(false), true
 	case skillsInstalledMsg:
 		out := strings.TrimSpace(msg.out)
 		if msg.err != nil {
@@ -374,6 +410,16 @@ func (m chatView) readyRow(name string) (agents.Ready, bool) {
 // models; a ready CLI on first run becomes the default; a missing one shows its fix.
 func (m *chatView) pick(a agents.Ready) tea.Cmd {
 	switch {
+	case !a.Ready && a.Installable && m.setup != nil:
+		// The first pick shows the command; the second, on the same agent, runs it.
+		if m.installAsk == a.Name {
+			m.installAsk = ""
+			m.setupNote = "installing " + a.Name + "…"
+			return m.installAgent(a.Name)
+		}
+		m.installAsk = a.Name
+		m.setupNote = a.Name + " is missing. Pick it again to install it by running: " + a.Fix
+		return nil
 	case !a.Ready:
 		m.setupNote = a.Name + " is missing: " + a.Fix
 		return nil

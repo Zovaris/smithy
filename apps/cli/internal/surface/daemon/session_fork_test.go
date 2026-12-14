@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // messageSeqs is the seq of each session_message of session id, oldest first.
@@ -174,6 +175,26 @@ func TestForkKeepsTheParentsSummary(t *testing.T) {
 	}
 }
 
+// waitCompactionSettled waits until session id's compaction is no longer queued or running.
+func waitCompactionSettled(t *testing.T, sv *Server, id string) {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		sv.mu.Lock()
+		l := sv.sessions[id]
+		state := ""
+		if l != nil {
+			state = l.compaction.State
+		}
+		sv.mu.Unlock()
+		if state != "queued" && state != "running" {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("compaction of fork %s never settled", id)
+}
+
 func TestForkNoteSaysHowTheAgentGetsALongConversation(t *testing.T) {
 	for _, c := range []struct{ agent, want string }{
 		{"claude", "summarizes"},
@@ -198,6 +219,9 @@ func TestForkNoteSaysHowTheAgentGetsALongConversation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// A claude fork starts a compaction goroutine that writes to the store after this
+			// returns; wait for it to settle, or the test's DB folder is removed under it.
+			waitCompactionSettled(t, sv, f.ID)
 			evs, _ := sv.st.SessionEvents(f.ID, 1<<62)
 			var note string
 			for _, e := range evs {

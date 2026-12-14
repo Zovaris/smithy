@@ -25,8 +25,13 @@ describe("setup", () => {
 
 describe("model rows", () => {
   const list: ModelList = {
-    agent: "opencode", source: "ACP session/new", fetched: "",
-    models: [{ id: "oc/a", name: "Alpha", default: true }, { id: "oc/b", name: "Beta", in_per_m: 3, out_per_m: 15 }],
+    agent: "opencode",
+    source: "ACP session/new",
+    fetched: "",
+    models: [
+      { id: "oc/a", name: "Alpha", default: true },
+      { id: "oc/b", name: "Beta", in_per_m: 3, out_per_m: 15 },
+    ],
   };
   it("a CLI starts with the agent default, then what it reports", () => {
     expect(modelRows(list, "", "cli").map((r) => r.id)).toEqual(["", "oc/a", "oc/b"]);
@@ -35,16 +40,33 @@ describe("model rows", () => {
     expect(modelRows(list, "", "api").map((r) => r.id)).toEqual(["oc/a", "oc/b"]);
   });
   it("filters by id or name and offers Other only when nothing matches exactly", () => {
-    expect(modelRows(list, "beta", "cli").map((r) => [r.id, !!r.other])).toEqual([["oc/b", false], ["beta", true]]);
+    expect(modelRows(list, "beta", "cli").map((r) => [r.id, !!r.other])).toEqual([
+      ["oc/b", false],
+      ["beta", true],
+    ]);
     expect(modelRows(list, "oc/b", "cli").map((r) => r.id)).toEqual(["oc/b"]);
-    expect(modelRows(null, "mine", "cli")).toEqual([{ id: "mine", label: "Other: mine", hint: "use this name as typed", other: true }]);
+    expect(modelRows(null, "mine", "cli")).toEqual([
+      { id: "mine", label: "Other: mine", hint: "use this name as typed", other: true },
+    ]);
   });
   it("shows the price when the source gives one", () => {
     expect(modelRows(list, "oc/b", "cli")[0].hint).toBe("oc/b · $3.00/$15.00 per M");
   });
   it("says which model an alias runs and finds it by that id", () => {
-    const claude: ModelList = { agent: "claude", source: "models.dev", fetched: "", models: [{ id: "opus", name: "Opus (latest)", alias: "claude-opus-5-5" }, { id: "claude-opus-5-5", name: "Claude Opus 5.5" }] };
-    expect(modelRows(claude, "", "cli")[1]).toEqual({ id: "opus", label: "Opus (latest)", hint: "alias → claude-opus-5-5" });
+    const claude: ModelList = {
+      agent: "claude",
+      source: "models.dev",
+      fetched: "",
+      models: [
+        { id: "opus", name: "Opus (latest)", alias: "claude-opus-5-5" },
+        { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+      ],
+    };
+    expect(modelRows(claude, "", "cli")[1]).toEqual({
+      id: "opus",
+      label: "Opus (latest)",
+      hint: "alias → claude-opus-5-5",
+    });
     expect(modelRows(claude, "opus-5-5", "cli").map((r) => r.id)).toEqual(["opus", "claude-opus-5-5", "opus-5-5"]);
   });
   it("groups a long list by the provider in its ids", () => {
@@ -56,13 +78,20 @@ describe("model rows", () => {
     expect(modelRows(list, "", "cli")[1].group).toBeUndefined();
   });
   it("labels a model by its display name and keeps the id beside it", () => {
-    expect(modelRows(list, "", "api").map((r) => [r.label, r.hint])).toEqual([["Alpha", "oc/a"], ["Beta", "oc/b · $3.00/$15.00 per M"]]);
+    expect(modelRows(list, "", "api").map((r) => [r.label, r.hint])).toEqual([
+      ["Alpha", "oc/a"],
+      ["Beta", "oc/b · $3.00/$15.00 per M"],
+    ]);
   });
 });
 
 describe("defaults line", () => {
   it("says the agent, model, effort and project in one row", () => {
-    expect(defaultsLine({ agent: "Claude Code", model: "haiku", effort: "", project: "skills" })).toBe("Claude Code · haiku · default effort · skills");
-    expect(defaultsLine({ agent: "Codex", model: "", effort: "high", project: "" })).toBe("Codex · default model · high effort");
+    expect(defaultsLine({ agent: "Claude Code", model: "haiku", effort: "", project: "skills" })).toBe(
+      "Claude Code · haiku · default effort · skills",
+    );
+    expect(defaultsLine({ agent: "Codex", model: "", effort: "high", project: "" })).toBe(
+      "Codex · default model · high effort",
+    );
   });
 });

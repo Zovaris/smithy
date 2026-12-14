@@ -36,6 +36,9 @@ type ContextReport struct {
 	Parts []ContextItem `json:"parts,omitempty"`
 	// Reserved is what the harness keeps free before it compacts (Claude Code's autocompact buffer).
 	Reserved int64 `json:"reserved,omitempty"`
+	// LimitFrom is the context limit level (model, provider or global) that capped Window; "" when
+	// Window is the model's own.
+	LimitFrom string `json:"limit_from,omitempty"`
 }
 
 // Categories is the report's prompt categories, from Parts or the older System/Tools/Skills/History.

@@ -17,6 +17,8 @@ type CommitRow struct {
 	Date    string   `json:"date"`
 	Refs    []string `json:"refs"`
 	Graph   string   `json:"graph"`
+	// Sig is the commit's signature as git checks it: signed, unsigned, bad or unknown.
+	Sig string `json:"sig"`
 }
 
 // CommitLog is GET /v1/sessions/{id}/commits?ref=&path=&q=&skip=&limit=: one page of the

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
@@ -28,14 +27,14 @@ func registerHarness() {
 	kit.Version, daemon.Version, stats.Version = version, version, version
 	agents.APIProvider = provider.New
 	agents.CodeMode = func(t apiloop.Tools) apiloop.Tools { return codemode.Wrap(t, codemode.Limits{}) }
-	register("daemon", harnessSummary["daemon"], daemon.Usage, "--bg --port= --mode= --linger= --persist --idle-exit= --demo --agent= --once --max-hours=", func(args []string) int {
+	register("daemon", harnessSummary["daemon"], daemon.Usage, "--bg --port= --mode= --linger= --persist --demo --agent= --once --max-hours=", func(args []string) int {
 		return daemon.Main(args, serveview.RunServeView)
 	})
 	registerSub("daemon", "install", "--system --port= --dry-run")
 	registerSub("daemon", "uninstall", "--system --dry-run")
 	registerSub("daemon", "status", "")
 	register("stop", harnessSummary["stop"], daemon.StopUsage, "", func([]string) int {
-		return daemon.Stop(os.Stdout, 10*time.Second)
+		return daemon.Stop(os.Stdout)
 	})
 	register("attach", harnessSummary["attach"], chat.AttachUsage, "--", chat.Attach)
 	register("chat", harnessSummary["chat"], chat.ChatUsage, "--standalone --server= --session= --", chat.Chat)

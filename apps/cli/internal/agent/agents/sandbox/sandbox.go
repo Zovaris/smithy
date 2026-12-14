@@ -3,7 +3,6 @@ package sandbox
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -66,9 +65,6 @@ func SandboxSetting(key, fallback string) (string, error) {
 	return v, nil
 }
 
-// ErrContainerRemoved is why auto.sandbox container is refused: the container mode was removed.
-var ErrContainerRemoved = errors.New("auto.sandbox container was removed in v0.23: smithy config set auto.sandbox native (or off)")
-
 // SandboxMode is auto.sandbox from the user's settings: off or native.
 func SandboxMode() (string, error) {
 	m, err := SandboxSetting("auto.sandbox", "off")
@@ -80,8 +76,6 @@ func SandboxMode() (string, error) {
 		return "off", nil
 	case "native":
 		return m, nil
-	case "container":
-		return "", ErrContainerRemoved
 	}
 	return "", fmt.Errorf("auto.sandbox %q is not off or native", m)
 }

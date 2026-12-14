@@ -50,7 +50,7 @@ func TestSandboxDoctor(t *testing.T) {
 		{"native", "darwin", []string{"/usr/bin/sandbox-exec"}, "ok    sandbox: native (claude, hosts github.com,", false},
 		{"native", "darwin", nil, "FAIL  sandbox native: sandbox-exec missing", true},
 		{"native", "linux", []string{"bwrap"}, "socat missing", true},
-		{"container", "linux", []string{"docker", "podman"}, "auto.sandbox container was removed", true},
+		{"container", "linux", []string{"docker", "podman"}, "auto.sandbox \"container\" is not off or native", true},
 		{"native", "old", []string{"/usr/bin/sandbox-exec"}, "older than 2.1.331", true},
 	}
 	for _, c := range cases {

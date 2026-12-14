@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func noCIRepo(t *testing.T, on bool) (dir, head string) {
@@ -65,7 +67,7 @@ func TestVerifyAndMergeHonourNoCI(t *testing.T) {
 	gitIn(t, dir, "branch", "-q", "b")
 	js := `{"url":"u","state":"OPEN","headRefOid":"` + head + `","mergeable":"MERGEABLE","isDraft":false,"statusCheckRollup":[]}`
 	bin := t.TempDir()
-	os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\necho '"+js+"'\n"), 0o755)
+	testkit.Exe(filepath.Join(bin, "gh"), "#!/bin/sh\necho '"+js+"'\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")

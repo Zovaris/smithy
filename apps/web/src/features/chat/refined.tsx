@@ -24,7 +24,9 @@ export default function Refined({ s, items = [] }: { s: Sess; items?: Item[] }) 
       <span class="sp" />
       {note && <span class="t3">{note}</span>}
       <CopyButton variant="outline" size="sm" text={text} label="Copy the refined prompt" />
-      <Button variant="primary" size="sm" onClick={open}>New session</Button>
+      <Button variant="primary" size="sm" onClick={open}>
+        New session
+      </Button>
     </div>
   );
 }

@@ -13,7 +13,7 @@ apps/            what ships to users, each app self-contained:
 go.mod           one Go module, at the root
 packages/        TypeScript shared by several apps (create it when a second app needs the code)
 skills/          the skills; install.sh and uninstall.sh stay at the root (their URLs are public)
-tools/           repo tooling: changes, gen-ts, sync-shared, scripts/, launcher/, demo/
+tools/           repo tooling: changes, gen-ts, rules, sync-shared, scripts/, launcher/, demo/
 tests/           offline tests across components; an app's own tests live in that app
 docs/            docs, ADRs, design notes, changelogs/ (older releases)
 ```
@@ -32,6 +32,11 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   placeholder page. The CI `web` job runs tests, typecheck, `bun check` (type check), Oxlint
   (`npm run lint`, warnings fail) and the size budget; run `bun check` and `npm run lint` in `apps/web/`
   to check locally.
+- `tools/rules` checks these rules in CI: `deps` (go.mod's direct requires must be in
+  `tools/rules/allow.txt`, scoped ones such as Charm imported only where that file says), `changelog`
+  (a pull request never edits `CHANGELOG.md`; only a release does), `sync` (`tools/sync-shared` leaves
+  no diff) and `coverage cover.out` (no package more than 0.5 points below `tools/rules/cover-baseline.txt`;
+  `coverage -update cover.out` raises the baseline when coverage rises).
 - `apps/desktop` is the desktop app (ADR 0024), the one place Rust is allowed: Tauri 2 and its
   official plugins, `serde`, `tokio` and, on macOS, the `objc2` notification crates, always at
   their latest release. `src-tauri/` is the thin shell (the window, tray, deep links, the inbox
@@ -48,7 +53,7 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   (`go`: Go tests, lint and CLI integration tests; `web`: the web build and 32px control walk;
   `skills`: the `skills` job, `SKILL_TESTS=1 tests/skills.sh`, also run on Go changes; `launcher`:
   the Windows launcher smoke test). Docs and `apps/desktop/` run none; a path no bucket names runs
-  all. Edit routing only there; `tests/ci/run.sh` checks it. The `scope` job checks changelog
+  all. Edit routing only there; `tests/ci/run.sh` checks it. The `changelog` job checks changelog
   fragments on every ready pull request. Go changes into `main` also run race detection, fuzzing and Windows/macOS cross-builds.
   A push that merges a pull request runs no tests (the pull request passed them): merging a
   `release/*` branch into `main` runs nothing, other merges only warm the Go cache. A direct push runs the full checks.

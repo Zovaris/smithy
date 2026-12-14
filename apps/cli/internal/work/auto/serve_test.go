@@ -16,6 +16,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 // fakeSmithy is a stand-in for `smithy agent --bg`: it records its argv and the prompt, then
@@ -31,7 +32,7 @@ func fakeSmithy(t *testing.T) (dir string) {
 		"for a; do last=$a; done\ncat \"$last\" >> " + filepath.Join(dir, "prompts") + "\n" +
 		"echo \"$SMITHY_SANDBOX_ROLE\" >> " + filepath.Join(dir, "role") + "\n" +
 		"echo \"$FAKE_PID $4/x.log\"\n"
-	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+	if err := testkit.Exe(script, body); err != nil {
 		t.Fatal(err)
 	}
 	return dir

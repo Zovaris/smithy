@@ -33,6 +33,7 @@ var Known = []Setting{
 	{"git.branch", "{type}/{key}-{slug}", "smelt warden", "branch name template: {type} feat/fix/docs/refactor/test/chore, {key} ticket or task id, {slug} from the title"},
 	{"git.worktree", "{parent}/worktrees/{repo}-{branch}", "smelt warden tend", "worktree path template ({branch} with / as -)"},
 	{"git.worktree_auto_remove", "false", "smithy daemon", "true: the daemon removes a project's worktree once its PR merged, when it is clean, unlocked and no session works in it (Settings > Storage, smithy storage)"},
+	{"git.verify_signatures", "off", "smithy cleanup", "check commit signatures (smithy commit signatures) when smithy cleanup fast-forwards the local base branch to origin: off; warn names the new commits that are not validly signed and still fast-forwards; require names them and leaves the local base branch where it was"},
 	{"tasks.ignore", "ask", "smelt plan", "with tasks.commit false: gitignore (commit a .gitignore line) or exclude (local .git/info/exclude)"},
 	{"warden.merge", "ask", "warden", "auto: warden merges green PRs (workers never do); manual: warden lists green PRs for the user; unset: warden asks per batch"},
 	{"warden.cleanup", "auto", "warden", "auto: end finished workers and remove worktrees and local branches without asking; ask: warden asks before ending them"},
@@ -83,7 +84,6 @@ var Known = []Setting{
 	{"files.show_sensitive", "false", "smithy daemon", "true: the read-only file explorer (/files) shows the content and diff of sensitive files (.env*, *.pem, *.key, id_* ssh keys, credential files, and files the secret scanner flags); false lists them with a notice instead"},
 	{"daemon.mode", "linger", "smithy daemon", "how long the background daemon bare smithy, chat and web start lives: attached exits about 10s after the last client (TUI, web, app) closes, linger stays daemon.linger after that, persistent runs until smithy stop; running work always holds the exit until it ends. Schedules, chat-connector replies and webhooks only run while the daemon runs (persistent or smithy daemon install); attached pays a cold start on each reopen"},
 	{"daemon.linger", "5m", "smithy daemon", "with daemon.mode linger: how long the daemon stays after the last client closes, or until running work ends, whichever is later; a duration like 30s, 5m or 2h (no 0: that is daemon.mode attached)"},
-	{"daemon.idle_exit", "", "smithy daemon", "deprecated, read for one release when daemon.mode and daemon.linger are unset: a duration is daemon.mode linger with that daemon.linger, 0 or off is daemon.mode persistent"},
 	{"daemon.listen", "", "smithy daemon", "this machine's Tailscale ip:port (e.g. 100.x.y.z:7478; any other address is refused, the listener is plain HTTP) the background daemon also listens on for other machines; every request there needs a paired device's token (smithy pair), never the daemon token or the Tailscale login header; empty: loopback only"},
 	{"webhooks.github_forward", "", "smithy daemon", "comma list of owner/repo the daemon receives GitHub webhooks for through `gh webhook forward` (needs `gh extension install cli/gh-webhook` and the github_webhook secret); while deliveries arrive, tend and link polling drop to every 30 and 10 minutes"},
 	{"webhooks.github_events", "pull_request,pull_request_review,check_suite,check_run,status,issues,issue_comment", "smithy daemon", "the GitHub events webhooks.github_forward asks for"},
@@ -144,7 +144,11 @@ var Known = []Setting{
 	{"sessions.auto_archive", "off", "smithy daemon", "off, or a number of days (10d, 15d, 30d, 45): the daemon archives a session idle longer than that, every 15 minutes; a running one or one waiting on a decision never is. Archived sessions stay searchable and restorable (Settings > Storage, smithy storage)"},
 	{"session.max", "20", "smithy daemon", "sessions working at once, 20 to 100; a start or message over it waits in a first-in first-out queue until one ends"},
 	{"session.auto_compact", "false", "smithy daemon", "automatically summarize older conversation when context usage reaches session.auto_compact_percent; the full transcript stays available"},
-	{"session.auto_compact_percent", "90", "smithy daemon", "percentage of the model’s context window that starts automatic compaction; 1 to 99"},
+	{"session.idle_compact", "30m", "smithy daemon", "off, or a number of minutes (15m, 30m, 40): compact a conversation once nobody wrote in it for that long; never while a turn runs or a question waits on you, and not again until there is new activity"},
+	{"session.auto_compact_percent", "90", "smithy daemon", "percentage of the context window (the model’s, or context.limit when set) that starts automatic compaction: 50, 60, 70, 80 or 90; with session.auto_compact off a fixed safety net compacts at 95%"},
+	{"context.limit", "", "smithy daemon, smithy agent", "cap on the context window for every model: empty for each model's own window, or a token count such as 400k (steps of 100k, or any count of at least 1000); a cap above a model's window changes nothing. It sets when auto-compaction starts, the context usage shown, and what API sessions keep; context.limit_providers and context.limit_models override it"},
+	{"context.limit_providers", "", "smithy daemon, smithy agent", "context window cap per agent or API provider, comma separated name=size: claude=200k,api:openrouter=400k; overrides context.limit"},
+	{"context.limit_models", "", "smithy daemon, smithy agent", "context window cap per model, comma separated model=size: claude-opus-4-1=600k; overrides context.limit_providers and context.limit"},
 	{"kit.mcp", "true", "smithy agent", "false: driven CLIs don't get smithy's own MCP server (smithy mcp); /skills in the TUI and the web Setup screen toggle it"},
 	{"kit.skills", "", "smithy agent", "comma list of installed skills linked into every driven CLI that takes skills (claude, codex, opencode, pi); /skills toggles them"},
 	{"ui.theme", "steel", "smithy, smithy stats, web", "color theme the TUI and web share: steel (graphite, ember accent), frost, plum, moss, dune, dusk, rose, flexoki or tinta, each a full palette; /theme and the web palette pick it"},
@@ -586,6 +590,10 @@ func Normalize(key, value string) (string, string, error) {
 	}
 	if strings.HasPrefix(key, "provider.") {
 		return normalizeProvider(key, value)
+	}
+	if key == ContextLimitKey || key == ContextLimitProvidersKey || key == ContextLimitModelsKey {
+		v, err := normalizeContextLimit(key, value)
+		return v, "", err
 	}
 	if key == "ask.timeout" {
 		v := strings.TrimSpace(value)

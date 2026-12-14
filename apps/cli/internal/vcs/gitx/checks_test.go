@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func TestEvaluateEmptyIsNeverGreen(t *testing.T) {
@@ -117,7 +119,7 @@ func verifyOut(t *testing.T, js string, args ...string) (string, int) {
 	exec.Command("git", "-C", dir, "init", "-q").Run()
 	t.Chdir(dir)
 	bin := t.TempDir()
-	os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\necho '"+js+"'\n"), 0o755)
+	testkit.Exe(filepath.Join(bin, "gh"), "#!/bin/sh\necho '"+js+"'\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
@@ -166,7 +168,7 @@ func TestVerifyJustPushedGreenIsPending(t *testing.T) {
 	gitIn(t, dir, "update-ref", "-m", "push", "refs/remotes/origin/b", head)
 	js := `{"url":"u","state":"OPEN","headRefOid":"` + head + `","mergeable":"MERGEABLE","isDraft":false,"statusCheckRollup":[{"name":"go","status":"COMPLETED","conclusion":"SUCCESS"}]}`
 	bin := t.TempDir()
-	os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\necho '"+js+"'\n"), 0o755)
+	testkit.Exe(filepath.Join(bin, "gh"), "#!/bin/sh\necho '"+js+"'\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
@@ -221,7 +223,7 @@ func fakeMergeGH(t *testing.T, rollup string) string {
 	bin := t.TempDir()
 	log := filepath.Join(bin, "calls")
 	js := `{"url":"https://github.com/o/r/pull/5","state":"OPEN","headRefOid":"abc","mergeable":"MERGEABLE","isDraft":false,"baseRefName":"main","statusCheckRollup":` + rollup + `}`
-	os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\necho \"$*\" >> '"+log+"'\necho '"+js+"'\n"), 0o755)
+	testkit.Exe(filepath.Join(bin, "gh"), "#!/bin/sh\necho \"$*\" >> '"+log+"'\necho '"+js+"'\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func mkbin(t *testing.T, dir, ver string, size int) {
@@ -38,7 +39,7 @@ func TestBuildsKeepsCurrentAndOnePrevious(t *testing.T) {
 	old := time.Now().Add(-30 * 24 * time.Hour)
 	os.Chtimes(filepath.Join(bin, "dev", "old", "smithy"), old, old)
 	os.Chtimes(filepath.Join(bin, "dev", "old"), old, old)
-	if err := os.WriteFile(filepath.Join(bin, "smithy-linux-arm64"), []byte("x"), 0o755); err != nil {
+	if err := testkit.Exe(filepath.Join(bin, "smithy-linux-arm64"), "x"); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(filepath.Join(bin, "0.18.0", "smithy"), filepath.Join(bin, "smithy")); err != nil {
@@ -149,7 +150,7 @@ func TestBuildsDevAgeFromBinaryNotFolder(t *testing.T) {
 			t.Fatal(err)
 		}
 		f := filepath.Join(d, "smithy")
-		if err := os.WriteFile(f, []byte("x"), 0o755); err != nil {
+		if err := testkit.Exe(f, "x"); err != nil {
 			t.Fatal(err)
 		}
 		if k == "stale" {

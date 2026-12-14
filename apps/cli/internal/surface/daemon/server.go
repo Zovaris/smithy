@@ -50,10 +50,12 @@ type Server struct {
 	// AllowFrom, when set, is daemon.allow read now, so smithy remote on applies without a restart.
 	AllowFrom func() []string
 	// ID is this daemon's id (daemon.id), in hello so a client notices another daemon at its URL.
-	ID      string
-	log     func(string)
-	started time.Time
-	life    events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
+	ID string
+	// StartUpdate, when set, replaces how POST /v1/update starts `smithy update` (tests).
+	StartUpdate func() (string, error)
+	log         func(string)
+	started     time.Time
+	life        events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
 	// Tend, when set, is the PR tender GET /v1/tend reports.
 	Tend *Tender
 	// Links, when set, keeps each session's PR and issue links live (GET /v1/sessions/{id}/links).
@@ -93,6 +95,8 @@ type Server struct {
 	Models func(ctx context.Context, agent string, refresh bool) models.List
 	// SkillsInstall, when set, replaces running `smithy skills install` (tests).
 	SkillsInstall func(ctx context.Context, harness string) (string, error)
+	// AgentInstall, when set, replaces running an agent CLI's install command (tests).
+	AgentInstall func(ctx context.Context, command string) (string, error)
 	// Ctx is the daemon's lifetime (cancelled on shutdown) for background work like planning; nil: Background.
 	Ctx context.Context
 	// Pair hands out pairing codes and checks device tokens; nil: pairing is off.
@@ -163,6 +167,8 @@ type Server struct {
 	HookBase string
 	// Now, when set, replaces the clock for webhook timestamps (tests).
 	Now func() time.Time
+	// IdleAfter, when set, replaces the timer idle compaction waits on (tests).
+	IdleAfter func(time.Duration) <-chan time.Time
 }
 
 // New loads the decisions recorded in st. log may be nil.
@@ -468,6 +474,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("PUT /v1/setup/default", sv.setDefault)
 	mux.HandleFunc("PUT /v1/setup/kit", sv.setKit)
 	mux.HandleFunc("POST /v1/setup/skills/install", sv.installSkills)
+	mux.HandleFunc("POST /v1/setup/agents/install", sv.installAgent)
 	mux.HandleFunc("GET /v1/agents/{id}/models", sv.agentModels)
 	mux.HandleFunc("GET /v1/bench", sv.benchRuns)
 	mux.HandleFunc("GET /v1/mcp/{name}/tools", sv.externalMCPTools)
@@ -578,7 +585,36 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/remote/cloudflare", sv.cloudflareStatus)
 	mux.HandleFunc("POST /v1/remote/cloudflare", sv.cloudflareOn)
 	mux.HandleFunc("DELETE /v1/remote/cloudflare", sv.cloudflareOff)
+	mux.HandleFunc("POST /v1/update", sv.updateDaemon)
 	return sv.guarded(mux, false)
+}
+
+// ContainerHandler is the SMITHY_DAEMON_LISTEN_ALL listener, the one a container's published port
+// reaches. Every /v1 route but GET /v1/hello needs the daemon token with a loopback Host, checked
+// as on the loopback listener (Authorize). The one exception is a true CORS preflight from a listed
+// origin (answersPreflight), which cors answers without reaching any route. Paired devices and
+// Tailscale logins are refused here: only the daemon token passes, and that includes the pairing and
+// webhook routes, which the loopback listener serves without it. The web shell's files carry no
+// secret and stay as they are on loopback (ShellAllowed). POST /v1/update is refused here even with
+// the token: replacing the host's binary is for the host, not for a container.
+func (sv *Server) ContainerHandler() http.Handler {
+	h := sv.Handler()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if p == "/v1/update" {
+			http.Error(w, "update the daemon from the host, not through the container port", http.StatusForbidden)
+			return
+		}
+		open := (r.Method == http.MethodGet && p == "/v1/hello") || sv.answersPreflight(r)
+		if (p == "/v1" || strings.HasPrefix(p, "/v1/")) && !open {
+			if _, ok := Authorize(r, sv.token); !ok {
+				w.Header().Set("WWW-Authenticate", `Bearer realm="smithy"`)
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+		}
+		h.ServeHTTP(w, r)
+	})
 }
 
 // RemoteHandler is the daemon.listen API: a paired device's bearer token (never the daemon's) on
@@ -599,7 +635,7 @@ func (sv *Server) guarded(mux *http.ServeMux, remote bool) http.Handler {
 			return
 		}
 		r, done := sv.cors(w, r)
-		if done || sv.public(w, r) {
+		if done || sv.public(w, r) || sv.versionRefused(w, r) {
 			return
 		}
 		c, ok := sv.authenticate(r, remote)

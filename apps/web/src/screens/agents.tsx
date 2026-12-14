@@ -27,10 +27,22 @@ export default function Usage() {
   const [all, setAll] = useState(true);
   const [gen, setGen] = useState(0);
   const cur = current();
-  const st = all || !cur ? l.store : { ...l.store, order: l.store.order.filter((id) => inside(l.store.sessions[id]?.dir ?? "", cur)) };
+  const st =
+    all || !cur
+      ? l.store
+      : { ...l.store, order: l.store.order.filter((id) => inside(l.store.sessions[id]?.dir ?? "", cur)) };
   return (
     <section class="page agents-page" aria-label="Usage">
-      <PageHead title="Usage" sub={<>Spend, tokens and activity across {sessions(st).length} sessions. <Spend /></>} range="last 24 h" onReload={async () => setGen(gen + 1)}>
+      <PageHead
+        title="Usage"
+        sub={
+          <>
+            Spend, tokens and activity across {sessions(st).length} sessions. <Spend />
+          </>
+        }
+        range="last 24 h"
+        onReload={async () => setGen(gen + 1)}
+      >
         <Scope all={all} onChange={setAll} label="Project filter" />
       </PageHead>
       <div>

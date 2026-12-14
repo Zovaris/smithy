@@ -262,7 +262,7 @@ func TestSSHRemoteServer(t *testing.T) {
 	})
 
 	t.Run("live socket through the proxy", func(t *testing.T) {
-		u, _ := url.Parse(strings.Replace(hbase, "http", "ws", 1) + "/v1/servers/" + name + "/v1/live?token=" + url.QueryEscape(htok))
+		u, _ := url.Parse(strings.Replace(hbase, "http", "ws", 1) + "/v1/servers/" + name + "/v1/live?ticket=" + liveTicket(t, hbase, htok))
 		c, err := wsframe.Dial(ctx, u, nil)
 		if err != nil {
 			t.Fatalf("live through the proxy: %v", err)
@@ -355,6 +355,26 @@ func getJSON(t *testing.T, u, token string, v any) {
 	if err := json.Unmarshal(b, v); err != nil {
 		t.Fatalf("GET %s: %v in %s", u, err, b)
 	}
+}
+
+// liveTicket mints a one-use live ticket from the daemon at base (ADR 0022).
+func liveTicket(t *testing.T, base, token string) string {
+	t.Helper()
+	req, _ := http.NewRequestWithContext(t.Context(), "POST", base+"/v1/live/ticket", strings.NewReader("{}"))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var b struct {
+		Ticket string `json:"ticket"`
+	}
+	if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&b) != nil {
+		t.Fatalf("live ticket: %d", res.StatusCode)
+	}
+	return b.Ticket
 }
 
 // liveUntil reads live frames until one carries want.

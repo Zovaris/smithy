@@ -115,26 +115,70 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
   const peek = hasPreview(d) && peekAt < n && d.previews?.[peekAt]?.trim() ? peekAt : -1;
   const done = qs ? qs.slice(0, at).map((q, i) => [q.question, steps[i] ? option(steps[i]).label : "skipped"]) : [];
   return (
-    <section ref={root} class={"askp" + (solo ? " solo" : "") + (glass ? " glass" : "")} role="group" aria-label={d.question} data-decision={whole.id}>
-      {done.map(([q, a]) => <p class="done-line"><span class="ck">✓</span><span class="q">{q}</span><span class="t3">·</span><span>{a}</span></p>)}
+    <section
+      ref={root}
+      class={"askp" + (solo ? " solo" : "") + (glass ? " glass" : "")}
+      role="group"
+      aria-label={d.question}
+      data-decision={whole.id}
+    >
+      {done.map(([q, a]) => (
+        <p class="done-line">
+          <span class="ck">✓</span>
+          <span class="q">{q}</span>
+          <span class="t3">·</span>
+          <span>{a}</span>
+        </p>
+      ))}
       <header class="hd">
         <span class="mk" aria-hidden="true" />
-        {from && <a class="from" href={href({ name: "session", id: from.id })}>{originLabel(from)}</a>}
+        {from && (
+          <a class="from" href={href({ name: "session", id: from.id })}>
+            {originLabel(from)}
+          </a>
+        )}
         {!from && d.topic && <span class="chip">{d.topic}</span>}
-        {qs && <span class="steps" aria-hidden="true">{qs.map((_, i) => <i class={i < at ? "d" : i === at ? "c" : ""} />)}</span>}
-        {qs && <span class="cnt">{at + 1}/{qs.length}</span>}
+        {qs && (
+          <span class="steps" aria-hidden="true">
+            {qs.map((_, i) => (
+              <i class={i < at ? "d" : i === at ? "c" : ""} />
+            ))}
+          </span>
+        )}
+        {qs && (
+          <span class="cnt">
+            {at + 1}/{qs.length}
+          </span>
+        )}
         <span class="sp" />
-        <button type="button" class="verb" onClick={skip}>Skip <kbd class="kb w">Esc</kbd></button>
+        <button type="button" class="verb" onClick={skip}>
+          Skip <kbd class="kb w">Esc</kbd>
+        </button>
       </header>
       <p class="qt">{title}</p>
       <div class="opts">
-        {code && <div class="opt cmd"><span class="dl">$</span><span class="l">{code}</span></div>}
+        {code && (
+          <div class="opt cmd">
+            <span class="dl">$</span>
+            <span class="l">{code}</span>
+          </div>
+        )}
         {d.options.map((o, i) => {
           const p = ask ? option(o) : { label: label(o), desc: "", recommended: false };
-          const desc = [p.recommended ? p.desc.replace(/\.$/, "") : p.desc, p.recommended && "recommended"].filter(Boolean).join(", ");
+          const desc = [p.recommended ? p.desc.replace(/\.$/, "") : p.desc, p.recommended && "recommended"]
+            .filter(Boolean)
+            .join(", ");
           return (
-            <button type="button" aria-current={i === cur || undefined} class={"opt" + (i === cur ? " f" : "") + (picked.includes(i) ? " on" : "") + (o === "deny" ? " no" : "")} disabled={busy}
-              onClick={() => pick(i)} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(-1)} onFocus={() => setCur(i)}>
+            <button
+              type="button"
+              aria-current={i === cur || undefined}
+              class={"opt" + (i === cur ? " f" : "") + (picked.includes(i) ? " on" : "") + (o === "deny" ? " no" : "")}
+              disabled={busy}
+              onClick={() => pick(i)}
+              onMouseEnter={() => setHover(i)}
+              onMouseLeave={() => setHover(-1)}
+              onFocus={() => setCur(i)}
+            >
               <span class="kb">{i + 1}</span>
               <span class="l">{p.label}</span>
               {desc && <span class="h">{desc}</span>}
@@ -142,7 +186,12 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
           );
         })}
         {(ask || onOther) && (
-          <button type="button" class={"opt other" + (cur === n ? " f" : "")} onClick={() => pick(n)} onFocus={() => setCur(n)}>
+          <button
+            type="button"
+            class={"opt other" + (cur === n ? " f" : "")}
+            onClick={() => pick(n)}
+            onFocus={() => setCur(n)}
+          >
             <span class="kb">{n + 1}</span>
             <span class="l">Other…</span>
             <span class="h">{ask ? "type an answer" : "tell smithy why below"}</span>

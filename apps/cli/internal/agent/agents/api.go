@@ -16,6 +16,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop/tools"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/guard"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/limits"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/auth"
@@ -242,7 +243,7 @@ func runAPI(o Options, cli string) int {
 	defer set.Close()
 	loopTools := withCodeMode(withSpawn(withMemory(set, o.Cwd, o.ReadOnly), o.Cwd, o.ReadOnly), config.Get("agent.code_mode", "false") == "true")
 	res, err := apiloop.Run(ctx, p, apiloop.Request{Model: model, System: MemoryBlock(o.Cwd, string(prompt)), Messages: []apiloop.Message{apiloop.UserText(strings.TrimSpace(string(prompt)))}},
-		loopTools, apiSink{out: out, item: item, log: o.Log}, apiloop.Options{Provider: name, NoForget: o.ReadOnly})
+		loopTools, apiSink{out: out, item: item, log: o.Log}, LimitOptions(apiloop.Options{Provider: name, NoForget: o.ReadOnly}, name, model))
 	fmt.Fprintln(out)
 	rc := 0
 	switch {
@@ -319,4 +320,17 @@ func openLog(o Options) (*os.File, string, error) {
 	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	return f, o.Log, err
+}
+
+// LimitOptions turns on the loop's own compaction over the effective window (the model's, or the
+// context limit when one caps it) at the same point as every other harness: config.CompactPercent,
+// session.auto_compact_percent when auto-compaction is on and 95% when off. Without a known
+// window o is unchanged.
+func LimitOptions(o apiloop.Options, provider, model string) apiloop.Options {
+	agent := "api:" + provider
+	window, _ := config.CapWindow(limits.Context(agent, model), agent, model)
+	if window > 0 {
+		o.Compact, o.Window, o.CompactPercent = true, int(window), config.CompactPercent()
+	}
+	return o
 }
