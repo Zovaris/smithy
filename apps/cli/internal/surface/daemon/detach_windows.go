@@ -20,3 +20,10 @@ func terminate(pid int) error {
 	}
 	return p.Kill()
 }
+
+// killHard is terminate: on Windows there is no gentler step to escalate from.
+func killHard(pid int) error { return terminate(pid) }
+
+// procName is "" on Windows: the process name is not read here, so identity falls back to the
+// daemon's hello answer (see identifiedAsSmithy).
+func procName(int) string { return "" }
