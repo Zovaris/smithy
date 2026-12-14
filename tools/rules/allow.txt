@@ -1,0 +1,19 @@
+# Direct Go dependencies smithy may require (AGENTS.md, CONTRIBUTING.md: standard library only,
+# except these). One per line: module, the directories that may import it (* for any), reason.
+# A new direct requirement needs an ADR and a line here; `go run ./tools/rules deps` checks both.
+charm.land/bubbles/v2                       apps/cli/internal/surface/tui  Charm v2 TUI widgets (TUI only, CONTRIBUTING.md)
+charm.land/bubbletea/v2                     apps/cli/internal/surface/tui  Charm v2 TUI runtime (TUI only)
+charm.land/lipgloss/v2                      apps/cli/internal/surface/tui  Charm v2 TUI styling (TUI only)
+github.com/charmbracelet/harmonica          apps/cli/internal/surface/tui  TUI spring animations (TUI only)
+github.com/charmbracelet/colorprofile       apps/cli/internal/surface/tui  terminal color detection for the TUI
+github.com/charmbracelet/ultraviolet        apps/cli/internal/surface/tui  Bubble Tea v2 screen layer used by the TUI
+github.com/charmbracelet/x/ansi             apps/cli/internal/surface/tui  ANSI width and cut helpers for the TUI
+charm.land/glamour/v2                       apps/cli/cmd/smithy-md         markdown rendering, smithy-md only (ADR 0009)
+github.com/alecthomas/chroma/v2             apps/cli/cmd/smithy-md         code highlighting, smithy-md only (ADR 0021)
+modernc.org/sqlite                          *                              pure-Go SQLite store
+github.com/anthropics/anthropic-sdk-go      *                              provider SDK for the API backend (ADR 0012)
+github.com/openai/openai-go/v3              *                              provider SDK for the API backend (ADR 0012)
+google.golang.org/genai                     *                              provider SDK for the API backend (ADR 0012)
+github.com/fastschema/qjs                   *                              QuickJS for code mode (ADR 0013)
+github.com/tetratelabs/wazero               *                              WebAssembly runtime for code mode (ADR 0013)
+tailscale.com                               *                              tsnet remote transport (ADR 0022, 0023)
