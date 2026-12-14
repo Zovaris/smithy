@@ -16,6 +16,10 @@ const commitUsage = `Atomic commits in the repo's own message style.
   smithy commit style                    detected style, rules and recent examples (read before writing messages)
   smithy commit check "<message>"        exit 1 with the reason if the message breaks the style
   smithy commit "<message>" <path>...    commit exactly these paths with this message (after check)
+  smithy commit signatures [<range>] [--require]
+                                         each commit as signed, unsigned, bad or unknown (git's own check), then a
+                                         summary; default range: the last 20 commits; --require exits 1
+                                         unless every one is validly signed
 Style: commitlint config > .gitmessage > the last 30 subjects (conventional, gitmoji or plain).
 Atomic means one concern per commit: call it once per group of paths, never ` + "`git add -A`" + `.
 Never bypasses hooks; a failing hook fails the commit.`
@@ -160,6 +164,8 @@ func CommitMain(args []string) int {
 			fmt.Println("  " + s)
 		}
 		return 0
+	case "signatures":
+		return signaturesMain(args[1:])
 	case "check":
 		if len(args) != 2 {
 			die(p, `usage: smithy commit check "<message>"`)
