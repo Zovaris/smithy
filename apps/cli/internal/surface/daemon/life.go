@@ -61,56 +61,33 @@ func ParseLinger(s string) (time.Duration, error) {
 	return d, nil
 }
 
-// LegacyIdle maps the deprecated daemon.idle_exit (or --idle-exit): a duration is linger, 0 or
-// off is persistent.
-func LegacyIdle(s string) (Lifecycle, error) {
-	s = strings.TrimSpace(s)
-	if s == "0" || s == "0s" || strings.EqualFold(s, "off") {
-		return Lifecycle{Mode: Persistent}, nil
-	}
-	d, err := time.ParseDuration(s)
-	if err != nil || d < 0 {
-		return Lifecycle{}, fmt.Errorf("daemon.idle_exit takes a duration like 30m, or 0/off (got %q)", s)
-	}
-	return Lifecycle{Mode: Linger, Linger: d}, nil
-}
-
-// ConfigLifecycle reads daemon.mode and daemon.linger. With neither set and the deprecated
-// daemon.idle_exit set, it maps that and returns a warning naming the new keys.
-func ConfigLifecycle() (Lifecycle, string, error) {
+// ConfigLifecycle reads daemon.mode and daemon.linger.
+func ConfigLifecycle() (Lifecycle, error) {
 	return lifecycleFrom(config.Effective)
 }
 
-func lifecycleFrom(get func(string) (string, string, error)) (Lifecycle, string, error) {
-	mode, msrc, merr := get("daemon.mode")
-	lin, lsrc, lerr := get("daemon.linger")
-	explicit := (merr == nil && msrc != "default") || (lerr == nil && lsrc != "default")
-	if old, src, err := get("daemon.idle_exit"); !explicit && err == nil && src != "default" && old != "" {
-		l, err := LegacyIdle(old)
-		if err != nil {
-			return Lifecycle{}, "", err
-		}
-		return l, fmt.Sprintf("daemon.idle_exit is deprecated: set daemon.mode (and daemon.linger) instead; read as %s", l), nil
-	}
+func lifecycleFrom(get func(string) (string, string, error)) (Lifecycle, error) {
+	mode, _, merr := get("daemon.mode")
+	lin, _, lerr := get("daemon.linger")
 	l := DefaultLifecycle
 	if merr == nil && mode != "" {
 		m, err := ParseMode(mode)
 		if err != nil {
-			return Lifecycle{}, "", err
+			return Lifecycle{}, err
 		}
 		l.Mode = m
 	}
 	if lerr == nil && lin != "" {
 		d, err := ParseLinger(lin)
 		if err != nil {
-			return Lifecycle{}, "", err
+			return Lifecycle{}, err
 		}
 		l.Linger = d
 	}
 	if l.Mode != Linger {
 		l.Linger = 0
 	}
-	return l, "", nil
+	return l, nil
 }
 
 // Grace is how long after the last client closes the daemon may exit; 0 for persistent.

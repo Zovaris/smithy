@@ -183,29 +183,24 @@ func TestLifecycleFromConfig(t *testing.T) {
 	cases := []struct {
 		set  map[string]string
 		want Lifecycle
-		warn bool
 	}{
-		{nil, Lifecycle{Linger, 5 * time.Minute}, false},
-		{map[string]string{"daemon.mode": "attached"}, Lifecycle{Attached, 0}, false},
-		{map[string]string{"daemon.mode": "persistent", "daemon.linger": "1h"}, Lifecycle{Persistent, 0}, false},
-		{map[string]string{"daemon.linger": "2h"}, Lifecycle{Linger, 2 * time.Hour}, false},
-		{map[string]string{"daemon.idle_exit": "30m"}, Lifecycle{Linger, 30 * time.Minute}, true},
-		{map[string]string{"daemon.idle_exit": "0"}, Lifecycle{Persistent, 0}, true},
-		{map[string]string{"daemon.idle_exit": "off"}, Lifecycle{Persistent, 0}, true},
-		{map[string]string{"daemon.idle_exit": "0", "daemon.mode": "attached"}, Lifecycle{Attached, 0}, false},
+		{nil, Lifecycle{Linger, 5 * time.Minute}},
+		{map[string]string{"daemon.mode": "attached"}, Lifecycle{Attached, 0}},
+		{map[string]string{"daemon.mode": "persistent", "daemon.linger": "1h"}, Lifecycle{Persistent, 0}},
+		{map[string]string{"daemon.linger": "2h"}, Lifecycle{Linger, 2 * time.Hour}},
 	}
 	for _, c := range cases {
-		got, warn, err := lifecycleFrom(get(c.set))
-		if err != nil || got != c.want || (warn != "") != c.warn {
-			t.Errorf("%v: got %+v warn %q err %v; want %+v warn %v", c.set, got, warn, err, c.want, c.warn)
+		got, err := lifecycleFrom(get(c.set))
+		if err != nil || got != c.want {
+			t.Errorf("%v: got %+v err %v; want %+v", c.set, got, err, c.want)
 		}
 	}
-	for _, bad := range []map[string]string{{"daemon.mode": "sometimes"}, {"daemon.linger": "0"}, {"daemon.linger": "soon"}, {"daemon.idle_exit": "-1m"}} {
-		if _, _, err := lifecycleFrom(get(bad)); err == nil {
+	for _, bad := range []map[string]string{{"daemon.mode": "sometimes"}, {"daemon.linger": "0"}, {"daemon.linger": "soon"}} {
+		if _, err := lifecycleFrom(get(bad)); err == nil {
 			t.Errorf("%v accepted", bad)
 		}
 	}
-	if _, _, err := lifecycleFrom(func(string) (string, string, error) { return "", "", errors.New("x") }); err != nil {
+	if _, err := lifecycleFrom(func(string) (string, string, error) { return "", "", errors.New("x") }); err != nil {
 		t.Errorf("no settings at all: %v", err)
 	}
 }
@@ -217,8 +212,6 @@ func TestLifecycleFlags(t *testing.T) {
 		"--mode linger --linger 2h": {Linger, 2 * time.Hour},
 		"--linger 30s":              {Linger, 30 * time.Second},
 		"--persist":                 {Persistent, 0},
-		"--idle-exit 0":             {Persistent, 0},
-		"--idle-exit 45m":           {Linger, 45 * time.Minute},
 	}
 	for in, want := range cases {
 		f, _, err := splitFlags(strings.Fields(in))

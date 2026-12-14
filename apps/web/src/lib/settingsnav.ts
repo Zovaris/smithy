@@ -84,7 +84,7 @@ const PARTS: Record<string, PartSpec[]> = {
   advanced: [
     {
       label: "Daemon",
-      keys: ["daemon.mode", "daemon.linger", "daemon.idle_exit"],
+      keys: ["daemon.mode", "daemon.linger"],
       more: ["daemon.port", "daemon.socket"],
     },
     {
@@ -172,9 +172,7 @@ const PARTS: Record<string, PartSpec[]> = {
 };
 
 // shown leaves out a deprecated key nobody set and the tailnet node's settings while it is off.
-const set = (r?: SettingRow) => !!r && r.src !== "default" && r.src !== "unset" && !!r.value;
 function shown(r: SettingRow, rows: SettingRow[]): boolean {
-  if (r.key === "daemon.idle_exit") return set(r);
   if (r.key.startsWith("remote.tailnet_")) return rows.find((x) => x.key === "remote.tailnet")?.value === "on";
   return true;
 }
@@ -348,7 +346,6 @@ const PLAIN: Record<string, string> = {
   "daemon.mode":
     "How long the background daemon lives: with its windows, a while after the last one closes, or always.",
   "daemon.linger": "How long the daemon stays after the last window closes, such as 5m or 1h.",
-  "daemon.idle_exit": "Replaced by Daemon lifecycle and Daemon lingers; clear it to use those.",
   "daemon.port": "The port the daemon listens on, on this machine only.",
   "daemon.socket": "Also listen on a private Unix socket in the smithy home.",
   "daemon.listen": "This machine's Tailscale address and port, so your other devices can reach it.",

@@ -260,7 +260,7 @@ func TestSandboxModeContainerRemoved(t *testing.T) {
 	if err := config.Set(config.UserFile(), "auto.sandbox", "container"); err != nil {
 		t.Fatal(err)
 	}
-	if m, err := SandboxMode(); !errors.Is(err, ErrContainerRemoved) || m != "" {
-		t.Fatalf("SandboxMode() = %q, %v; want ErrContainerRemoved", m, err)
+	if m, err := SandboxMode(); err == nil || m != "" {
+		t.Fatalf("SandboxMode() = %q, %v; want an error", m, err)
 	}
 }

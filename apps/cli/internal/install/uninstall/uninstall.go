@@ -27,7 +27,7 @@ const Usage = `usage: smithy uninstall [--yes] [--purge [--confirm-purge]]
   Lists what it would remove, with sizes, then asks (a terminal) or needs --yes:
   the installed versions and the smithy command (~/.local/share/smithy, ~/.local/bin/smithy, the
   old ~/.smithy/bin), the skill folders ` + "`smithy skills install`" + ` wrote, a running daemon,
-  smithy-* container images and smithy-internal/smithy-egress networks older versions left, and the PATH line
+  smithy-* container images (the docker build of the deploy image), and the PATH line
   install.sh or ` + "`smithy setup path add`" + ` added. ~/.smithy (keys, db, plans) stays unless --purge,
   and then only after typing purge (or --confirm-purge without a terminal).`
 
@@ -40,7 +40,6 @@ type Plan struct {
 	DaemonNote string       // a recorded daemon pid that is not smithy's now: not signaled, and why
 	Engine     string
 	Images     []string
-	Networks   []string
 	RCFiles    []string // startup files holding the PATH line
 	Home       string   // set with --purge
 	Refused    string   // why --purge keeps the smithy home (it does not look like smithy's)
@@ -138,7 +137,7 @@ func lines(file string) []string {
 	return out
 }
 
-// Gather builds the plan from the machine; engine is "" to skip images and networks.
+// Gather builds the plan from the machine; engine is "" to skip the images.
 func Gather(purge bool, engine string) Plan {
 	var p Plan
 	data := layout.DataDir()
@@ -196,11 +195,6 @@ func Gather(purge bool, engine string) Plan {
 				}
 			}
 		}
-		for _, n := range []string{"smithy-internal", "smithy-egress"} { // left by the container sandbox (removed in v0.23)
-			if _, err := Engine(engine, "network", "inspect", n); err == nil {
-				p.Networks = append(p.Networks, n)
-			}
-		}
 	}
 	for _, rc := range lines(layout.PathRecord()) {
 		if b, err := os.ReadFile(rc); err == nil && hasLine(string(b), layout.PathMarker) {
@@ -239,7 +233,7 @@ func hasLine(text, line string) bool {
 
 // Empty reports whether there is nothing to remove.
 func (p Plan) Empty() bool {
-	return len(p.Paths)+len(p.Images)+len(p.Networks)+len(p.RCFiles) == 0 && p.DaemonPID == 0 && p.Home == ""
+	return len(p.Paths)+len(p.Images)+len(p.RCFiles) == 0 && p.DaemonPID == 0 && p.Home == ""
 }
 
 func size(p string) string {
@@ -272,9 +266,6 @@ func (p Plan) List(w io.Writer) {
 	}
 	for _, i := range p.Images {
 		fmt.Fprintf(w, "  image    %s\n", i)
-	}
-	for _, n := range p.Networks {
-		fmt.Fprintf(w, "  network  %s\n", n)
 	}
 	for _, rc := range p.RCFiles {
 		fmt.Fprintf(w, "  PATH line in %s\n", rc)
@@ -320,14 +311,6 @@ func (p Plan) Apply(w io.Writer) int {
 			say("could not remove image %s: %v", i, err)
 		} else {
 			say("removed image %s", i)
-		}
-	}
-	for _, n := range p.Networks {
-		if _, err := Engine(p.Engine, "network", "rm", n); err != nil {
-			failed++
-			say("could not remove network %s: %v", n, err)
-		} else {
-			say("removed network %s", n)
 		}
 	}
 	for _, rc := range p.RCFiles {
@@ -405,8 +388,7 @@ func Main(args []string) int {
 	return Run(args, os.Stdin, isTerminal(os.Stdin), os.Stderr, leftoverEngine())
 }
 
-// leftoverEngine is docker or podman when one is on PATH, to remove the images and networks the
-// container sandbox (removed in v0.23) left behind; "" skips them.
+// leftoverEngine is docker or podman when one is on PATH, to remove the smithy-* images; "" skips them.
 func leftoverEngine() string {
 	for _, e := range []string{"docker", "podman"} {
 		if _, err := exec.LookPath(e); err == nil {
