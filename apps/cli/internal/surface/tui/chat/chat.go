@@ -486,12 +486,8 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 			if err != nil {
 				return nil, err
 			}
-			var warn string
-			if life, warn, err = daemon.ConfigLifecycle(); err != nil {
+			if life, err = daemon.ConfigLifecycle(); err != nil {
 				return nil, err
-			}
-			if warn != "" {
-				notes = append(notes, warn)
 			}
 			fmt.Fprintln(os.Stderr, "smithy: starting the daemon in the background…")
 			return daemon.StartBackground(port, life, nil)

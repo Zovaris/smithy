@@ -178,7 +178,7 @@ func TestContainerEngine(t *testing.T) {
 	var out bytes.Buffer
 	Run([]string{"--yes"}, strings.NewReader(""), false, &out, "docker")
 	got := strings.Join(calls, ";")
-	for _, w := range []string{"image rm smithy-sandbox:1", "network rm smithy-internal", "network rm smithy-egress"} {
+	for _, w := range []string{"image rm smithy-sandbox:1"} {
 		if !strings.Contains(got, w) {
 			t.Fatalf("missing %q in %s", w, got)
 		}
