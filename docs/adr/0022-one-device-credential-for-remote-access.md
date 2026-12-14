@@ -40,8 +40,7 @@ desktop app. A device gets its token by redeeming a one-time pairing code.
   and opens `/v1/live?ticket=...`. A ticket is random and single use. It is valid for 30 s and
   bound to the identity that asked for it, so a URL that lands in a proxy log stops working
   almost at once. Clients that can set headers keep `Authorization: Bearer`: the TUI, the CLI
-  and the desktop app's native socket. `?token=` keeps working in v0.30 and logs a deprecation
-  line; v0.31 removes it. The Origin check on the upgrade stays.
+  and the desktop app's native socket. `?token=` worked in v0.30 with a deprecation line; its removal is the TK-242 amendment below. The Origin check on the upgrade stays.
 - **Pairing limits.** The per-address limit (5 wrong codes in 15 min) stays. A new global cap
   cancels every open code after 10 wrong codes in 15 min across all addresses; the owner then
   runs `smithy pair` again. A locked-out request gets `429` with `Retry-After`. Behind a proxy,
