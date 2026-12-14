@@ -91,7 +91,7 @@ func (sv *Server) commitLog(w http.ResponseWriter, r *http.Request) {
 	}
 	limit := queryInt(r, "limit", commitPage, 1, commitPageMax)
 	args := []string{"log", "--graph", "--no-color", "-n", strconv.Itoa(limit + 1), "--skip", strconv.Itoa(out.Skip),
-		"--format=%x1e%H%x1f%h%x1f%P%x1f%s%x1f%an%x1f%cI%x1f%D"}
+		"--format=%x1e%H%x1f%h%x1f%P%x1f%s%x1f%an%x1f%cI%x1f%D%x1f%G?"}
 	if text != "" {
 		args = append(args, "--regexp-ignore-case", "--fixed-strings", "--grep="+text)
 	}
@@ -106,7 +106,7 @@ func (sv *Server) commitLog(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		f := strings.Split(rec, "\x1f")
-		if len(f) != 7 {
+		if len(f) != 8 {
 			continue
 		}
 		if len(out.Commits) == limit {
@@ -114,7 +114,7 @@ func (sv *Server) commitLog(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		out.Commits = append(out.Commits, CommitRow{SHA: f[0], Short: f[1], Parents: strings.Fields(f[2]), Subject: f[3],
-			Author: f[4], Date: f[5], Refs: splitRefs(f[6]), Graph: strings.TrimRight(graph, " ")})
+			Author: f[4], Date: f[5], Refs: splitRefs(f[6]), Graph: strings.TrimRight(graph, " "), Sig: gitx.SigCommit{Code: f[7]}.State()})
 	}
 	writeJSON(w, 200, out)
 }

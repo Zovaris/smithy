@@ -21,7 +21,7 @@ func TestCommitsLogGraphRefsAndPaging(t *testing.T) {
 	if c := getJSONAt(t, s+"/commits", &lg); c != 200 {
 		t.Fatalf("code %d", c)
 	}
-	if len(lg.Commits) != 3 || lg.More || lg.Commits[0].Subject != "rename and key" || lg.Commits[2].Subject != "init" {
+	if len(lg.Commits) != 3 || lg.More || lg.Commits[0].Subject != "rename and key" || lg.Commits[2].Subject != "init" || lg.Commits[0].Sig != "unsigned" {
 		t.Fatalf("log %+v", lg)
 	}
 	top := lg.Commits[0]
