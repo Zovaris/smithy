@@ -14,6 +14,14 @@ import "./log.css";
 // bar picks the ref and filters by path and message text. A commit opens in the PR viewer (its
 // message, files and diff); esc there comes back here. Keys: j/k move, enter open, / text.
 
+// A commit's signature as git checks it: a mark for signed, bad and unknown; unsigned is blank.
+const sigMark: Record<string, string> = { signed: "✓", bad: "✗", unknown: "?" };
+const sigTitle: Record<string, string> = {
+  signed: "Signed",
+  bad: "Bad signature",
+  unknown: "Signed, but git can't check it (expired, revoked or no key)",
+};
+
 export default function CommitLog({ id, at, onClose }: { id: string; at?: LogAt; onClose: () => void }) {
   const [q, setQ] = useState<Query>({ ref: at?.ref ?? "", path: at?.path ?? "", text: at?.text ?? "" });
   const [path, setPath] = useState(q.path),
@@ -115,6 +123,9 @@ export default function CommitLog({ id, at, onClose }: { id: string; at?: LogAt;
         title={c.subject}
       >
         <span class="cm-sha">{c.short}</span>
+        <span class={"cm-sig s-" + c.sig} title={sigTitle[c.sig] ?? ""}>
+          {sigMark[c.sig] ?? ""}
+        </span>
         <span class="cm-graph">{c.graph}</span>
         <span class="cm-subj">
           {c.refs.map((r) => (

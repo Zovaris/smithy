@@ -128,6 +128,9 @@ func fastForward(base string) {
 	if quiet("git", "merge-base", "--is-ancestor", local, base) != nil {
 		return
 	}
+	if !pullSignaturesOK(local + ".." + base) {
+		return
+	}
 	switch other := WorktreeOf(git("worktree", "list", "--porcelain"), local); {
 	case other == "":
 		if quiet("git", "update-ref", "refs/heads/"+local, base) != nil {

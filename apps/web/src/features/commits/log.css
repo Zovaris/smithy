@@ -4,7 +4,7 @@
 }
 .cm-row {
   display: grid;
-  grid-template-columns: 8ch minmax(3ch, max-content) 1fr minmax(0, 16ch) 8ch;
+  grid-template-columns: 8ch 1ch minmax(3ch, max-content) 1fr minmax(0, 16ch) 8ch;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -27,6 +27,15 @@
 }
 .cm-sha {
   color: var(--t-ember);
+}
+.cm-sig {
+  color: var(--t-text-3);
+}
+.cm-sig.s-signed {
+  color: var(--t-ok-text);
+}
+.cm-sig.s-bad {
+  color: var(--t-fail-text);
 }
 .cm-graph {
   white-space: pre;
@@ -83,7 +92,7 @@
 }
 @media (max-width: 640px) {
   .cm-row {
-    grid-template-columns: 8ch 1fr 7ch;
+    grid-template-columns: 8ch 1ch 1fr 7ch;
   }
   .cm-graph,
   .cm-who {

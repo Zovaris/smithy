@@ -97,7 +97,7 @@ var helpDocs = map[string]helpDoc{
 	"cards":       {groupSkills, []string{"smithy cards set my-batch t1 state=working", "smithy cards beat my-batch t1"}, []string{"status", "batch"}},
 	"changed":     {groupSkills, []string{"smithy changed", "smithy changed main --csv"}, []string{"stack"}},
 	"comments":    {groupSkills, []string{"smithy comments", "smithy comments --diff main"}, []string{"drift"}},
-	"commit":      {groupSkills, []string{"smithy commit style", `smithy commit "fix: handle empty input" main.go`}, []string{"pr"}},
+	"commit":      {groupSkills, []string{"smithy commit style", `smithy commit "fix: handle empty input" main.go`, "smithy commit signatures origin/main..HEAD --require"}, []string{"pr"}},
 	"consult":     {groupSkills, []string{`smithy consult "Which cache?" "redis | memory"`}, []string{"decisions", "decide"}},
 	"decide":      {groupSkills, []string{"smithy decide rules --base main", `smithy decide impact "Drop the v1 API?"`}, []string{"consult"}},
 	"guard":       {groupSkills, []string{`smithy guard check "rm -rf /"`, "smithy guard list"}, []string{"agent", "config"}},
