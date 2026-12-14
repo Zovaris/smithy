@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -136,12 +135,9 @@ func (sv *Server) maybeAutoCompact(l *live) {
 		sv.mu.Unlock()
 		report = sessionContext(session, history)
 	}
-	// A context limit the user set is kept even with auto-compaction off: it is a cap, not a hint.
-	if config.Get("session.auto_compact", "false") != "true" && report.LimitFrom == "" {
-		return
-	}
-	percent, err := strconv.ParseInt(config.Get("session.auto_compact_percent", "90"), 10, 64)
-	if err == nil && percent > 0 && percent < 100 && report.Window > 0 && report.Used >= (report.Window*percent+99)/100 {
+	// session.auto_compact_percent when auto-compaction is on; a fixed 95% safety net when off.
+	percent := int64(config.CompactPercent())
+	if report.Window > 0 && report.Used >= (report.Window*percent+99)/100 {
 		_ = sv.CompactSession(l.s.ID)
 	}
 }
