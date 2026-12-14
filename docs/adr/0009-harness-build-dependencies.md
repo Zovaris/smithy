@@ -27,7 +27,7 @@ One command, two builds from the same source, commands and config:
   `CGO_ENABLED=0`: `smithy-<os>-<arch>` (skills) and `smithy-harness-<os>-<arch>` (harness),
   gzipped except on Windows (`.exe`), both in `checksums.txt` and attested.
 - CI vets, tests and cross-builds both builds; a test fails if the skills build links SQLite.
-- `install.sh` keeps installing the skills build until v0.19.
+- Until v0.19, `install.sh` installed the skills build.
 
 ## Consequences
 

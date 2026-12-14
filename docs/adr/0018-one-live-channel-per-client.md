@@ -51,10 +51,10 @@ Go or npm dependencies and no protobuf.
   never blocks the hub.
 - **Commands stay REST.** Only subscriptions and live events use the socket. Moving calls onto it
   would be a later, separate decision.
-- **SSE stays one release.** `/v1/events` remains as the fallback. The web client switches to it
-  after 3 failed WebSocket attempts, and it can be forced with `?transport=sse`. It is removed in
-  the release after the one that ships `/v1/live`. *Update (v0.28, TK-135):* removed. Every client
-  uses `/v1/live`; a saved server's socket goes through the `/v1/servers/<name>` proxy.
+- **SSE stays one release.** `/v1/events` was the fallback. The web client switched to it
+  after 3 failed WebSocket attempts, and `?transport=sse` forced it.
+  *Update (v0.28, TK-135):* removed. Every client uses `/v1/live`; a saved server's socket goes
+  through the `/v1/servers/<name>` proxy.
 - **Types.** Go structs are the source. `tools/gen-ts` uses only the standard library (`go/ast`,
   `go/types`). It writes `apps/web/src/lib/api.gen.ts` from the envelope, the method table and the
   REST payload types. CI runs it and fails when `git diff` is not empty. Because this is a build
@@ -81,5 +81,5 @@ came second, and it is kept as the fallback.
   number of panels. Events are pushed, and replayed after a reconnect. There are no new
   dependencies, the web client is about 1 KB, and Go and TS share one set of types.
 - Bad: we own the framing, fragmentation, ping and back-pressure code, so it needs `-race` and
-  fuzz tests. Each topic's ring buffer holds up to 1000 events in memory. For one release there
-  are two transports to keep working.
+  fuzz tests. Each topic's ring buffer holds up to 1000 events in memory. Until v0.28 there
+  were two transports to keep working.
