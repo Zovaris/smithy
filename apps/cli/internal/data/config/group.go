@@ -16,6 +16,7 @@ var groupPrefixes = map[string]string{
 	"shell.":              "Agent",
 	"files.":              "Agent",
 	"kit.":                "Agent",
+	"context.":            "Agent",
 	"guard.":              "Advanced",
 	"kit.mcp":             "Servers",
 	"session.model":       "Models",

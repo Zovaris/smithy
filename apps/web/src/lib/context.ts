@@ -18,6 +18,8 @@ export type Report = {
   tools_known?: boolean;
   skills_known?: boolean;
   reserved?: number;
+  // limit_from is the context limit level (model, provider or global) that capped window.
+  limit_from?: string;
 };
 
 export const kilo = (n: number) =>
