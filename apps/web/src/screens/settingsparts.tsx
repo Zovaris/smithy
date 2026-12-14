@@ -86,6 +86,131 @@ function agentOptions(r: SettingRow, agents: Ready[]) {
   return o;
 }
 
+// CTX_STEPS are the context limit sizes offered besides the model's own window and a custom one.
+const CTX_STEPS = ["100k", "200k", "300k", "400k", "500k", "600k", "700k", "800k", "900k", "1000k"];
+
+// ContextLimitSelect picks a context limit: the model's own window, a step of 100k, or a custom count.
+function ContextLimitSelect({
+  id,
+  label,
+  value,
+  onPick,
+  noDefault,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onPick: (v: string) => void;
+  noDefault?: boolean;
+}) {
+  const [custom, setCustom] = useState(false);
+  const [text, setText] = useState("");
+  const opts = [
+    ...(noDefault ? [] : [{ value: "", label: "model default" }]),
+    ...CTX_STEPS.map((x) => ({ value: x, label: x })),
+    ...(value && !CTX_STEPS.includes(value) ? [{ value, label: value }] : []),
+    { value: "custom", label: "Custom…" },
+  ];
+  if (custom)
+    return (
+      <form
+        onSubmit={(e) => (e.preventDefault(), setCustom(false), text.trim() && onPick(text.trim()))}
+        style="display:flex;gap:6px"
+      >
+        <Input
+          size="sm"
+          id={id}
+          value={text}
+          placeholder="such as 250k"
+          aria-label={label}
+          onInput={(e) => setText(e.currentTarget.value)}
+          spellcheck={false}
+        />
+        <Button size="sm" type="submit">
+          Save
+        </Button>
+      </form>
+    );
+  return (
+    <Select
+      id={id}
+      ariaLabel={label}
+      value={value}
+      options={opts}
+      onValueChange={(x) => (x === "custom" ? setCustom(true) : onPick(x))}
+      size="sm"
+    />
+  );
+}
+
+// ContextLimitMap edits a name=size list (context.limit_providers, context.limit_models): a size
+// selector per entry, a remove button, and a row to add one.
+function ContextLimitMap({
+  id,
+  label,
+  value,
+  what,
+  names,
+  onPick,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  what: string;
+  names: string[];
+  onPick: (v: string) => void;
+}) {
+  const entries = value
+    .split(",")
+    .map((x) => x.split("=").map((y) => y.trim()))
+    .filter((x) => x.length === 2 && x[0] && x[1]);
+  const [name, setName] = useState("");
+  const save = (es: string[][]) => onPick(es.map((x) => x[0] + "=" + x[1]).join(","));
+  return (
+    <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+      {entries.map(([n, size], i) => (
+        <div style="display:flex;gap:6px;align-items:center" key={n}>
+          <span class="mono">{n}</span>
+          <ContextLimitSelect
+            id={id + "-" + i}
+            label={label + " " + n}
+            value={size}
+            noDefault
+            onPick={(x) => save(entries.map((e) => (e[0] === n ? [n, x] : e)))}
+          />
+          <Button size="sm" variant="quiet" onClick={() => save(entries.filter((e) => e[0] !== n))}>
+            Remove
+          </Button>
+        </div>
+      ))}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const n = name.trim();
+          if (n && !entries.some((x) => x[0] === n)) save([...entries, [n, "200k"]]);
+          setName("");
+        }}
+        style="display:flex;gap:6px"
+      >
+        <Input
+          size="sm"
+          id={id}
+          value={name}
+          placeholder={names.length ? "add: " + names.slice(0, 2).join(", ") : "add a " + what}
+          aria-label={"Add a " + what + " to " + label}
+          onInput={(e) => setName(e.currentTarget.value)}
+          spellcheck={false}
+        />
+        {name.trim() && (
+          <Button size="sm" type="submit">
+            Add
+          </Button>
+        )}
+      </form>
+    </div>
+  );
+}
+
 export type Ctx = { agents: Ready[]; rows: SettingRow[]; onSaved: (msg: string) => void };
 
 // Control is the typed editor of one config key, at the row's right edge; once the user has set it,
@@ -173,7 +298,19 @@ function Control({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
         onValuesChange={(xs) => pick(xs.join(","))}
       />
     );
-  } else if (c === "secret") el = <span class="mono t3">{r.value || "unset"} · set it under API keys</span>;
+  } else if (c === "ctxlimit") el = <ContextLimitSelect id={id} label={titleOf(r)} value={v} onPick={pick} />;
+  else if (c === "ctxmap")
+    el = (
+      <ContextLimitMap
+        id={id}
+        label={titleOf(r)}
+        value={v}
+        what={r.key === "context.limit_models" ? "model" : "provider"}
+        names={r.key === "context.limit_providers" ? ctx.agents.map((a) => a.name) : []}
+        onPick={pick}
+      />
+    );
+  else if (c === "secret") el = <span class="mono t3">{r.value || "unset"} · set it under API keys</span>;
   else if (c === "model" && agentOf())
     el = <ModelSelect agent={agentOf()!} value={v} onChange={pick} id={id} label={titleOf(r)} />;
   else
