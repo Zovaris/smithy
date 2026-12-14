@@ -57,7 +57,7 @@ func TestWebScreensServed(t *testing.T) {
 		t.Fatal(err)
 	}
 	auth := map[string]string{"Authorization": "Bearer " + testToken}
-	c, err := liveDial(t, hs.URL, "?token="+testToken, nil)
+	c, err := liveDial(t, hs.URL, "?ticket="+ticketFor(t, hs.URL, auth), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

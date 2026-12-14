@@ -35,7 +35,7 @@ func TestIdleCountsOpenStreams(t *testing.T) {
 	if n := sv.Clients(); n != 0 {
 		t.Fatalf("clients before any stream = %d", n)
 	}
-	c, err := liveDial(t, hs.URL, "?token="+testToken, nil)
+	c, err := liveDial(t, hs.URL, "?ticket="+ticketFor(t, hs.URL, auth), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

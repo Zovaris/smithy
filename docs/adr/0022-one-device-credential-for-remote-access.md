@@ -50,6 +50,11 @@ desktop app. A device gets its token by redeeming a one-time pairing code.
   proxied clients share one bucket, and the global cap bounds it.
 - **Local-only stays local-only.** These still require the local owner: minting pairing codes,
   other devices' records, saved servers, settings, setup and metrics.
+- **Amendment (2026-12-13, TK-242): `?token=` is removed.** The live channel takes a ticket from
+  `POST /v1/live/ticket` (`/v1/live?ticket=...`), or `Authorization: Bearer` from clients that can
+  set headers. The daemon answers `/v1/live?token=` with 401, and the web client has no query-token
+  fallback: a daemon without tickets (before v0.30) is not supported and must be updated. The
+  deprecation log line and the v0.31 date in the bullet above are gone with it.
 - **Amendment (2026-12-04): settings follow the device scope.** A client must be able to configure
   its server: an rw device (or a verified Tailscale login) reads and changes settings (`GET`, `PUT`, `DELETE /v1/settings`), from
   no foreign origin. An ro device reads them and gets 403 on writes. Secrets are never returned to
@@ -75,8 +80,8 @@ desktop app. A device gets its token by redeeming a one-time pairing code.
 - Good: one credential, one way to revoke and one audit trail, whatever the front. Tokens no
   longer appear in URLs. The global cap bounds a distributed pairing brute force, and one client
   behind a proxy can no longer lock out everyone else.
-- Bad: browser clients make one extra request each time they connect the socket. For one release
-  the live channel has two auth paths. Whois adds a call per request on the header path (cached
+- Bad: browser clients make one extra request each time they connect the socket. (The live channel
+  had two auth paths for one release, v0.30; the query-token path was removed in TK-242.) Whois adds a call per request on the header path (cached
   per peer). Every mutating route must enforce `ro`, so each new route needs a test for it.
 
 ## Sources
