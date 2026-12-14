@@ -7,6 +7,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/models"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 )
 
 const KindSessionContext = "session_context"
@@ -26,27 +27,41 @@ func contextModel(s Session) string {
 	return model
 }
 
-func sessionContextWindow(s Session) int64 {
+// sessionContextWindow is the window Smithy works with for s: the model's own, capped by the
+// context limit settings, and the level whose cap applied.
+func sessionContextWindow(s Session) (int64, string) {
 	agent := strings.TrimPrefix(s.Agent, "acp:")
 	if provider, ok := strings.CutPrefix(agent, "api:"); ok {
 		provider, _, _ = strings.Cut(provider, "/")
 		agent = "api:" + provider
 	}
 	catalog, _ := models.Cached(models.DefaultDeps(), agent)
-	return catalog.Window(contextModel(s))
+	model := contextModel(s)
+	return config.CapWindow(catalog.Window(model), s.Agent, model)
+}
+
+// capContext sets report's window to s's effective one.
+func capContext(s Session, report *ContextReport) {
+	report.Window, report.LimitFrom = sessionContextWindow(s)
 }
 
 func sessionContext(s Session, h []Exchange) ContextReport {
 	model := contextModel(s)
 	report := ContextReport{
-		Model: model, Window: sessionContextWindow(s), Estimated: true, Breakdown: true,
+		Model: model, Estimated: true, Breakdown: true,
 		System: estimateTokens(len(SystemPrompt(s.Agent, false))), History: estimateTokens(exchangeBytes(h)),
 	}
 	report.Used = report.System + report.History
+	capContext(s, &report)
 	return report
 }
 
 func (sv *Server) writeContextLocked(l *live, report ContextReport) {
+	if report.Window > 0 {
+		report.Window, report.LimitFrom = config.CapWindow(report.Window, l.s.Agent, contextModel(l.s))
+	} else {
+		capContext(l.s, &report)
+	}
 	if _, err := sv.appendLocked(KindSessionContext, l.s.ID, report); err == nil {
 		l.context = &report
 	}
@@ -65,7 +80,7 @@ func (sv *Server) getSessionContext(w http.ResponseWriter, r *http.Request) {
 	sv.mu.Unlock()
 	if snapshot != nil && snapshot.Model == contextModel(s) {
 		report := *snapshot
-		report.Window = sessionContextWindow(s)
+		capContext(s, &report)
 		writeJSON(w, http.StatusOK, report)
 		return
 	}

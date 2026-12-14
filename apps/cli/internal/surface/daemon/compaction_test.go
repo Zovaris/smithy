@@ -212,3 +212,40 @@ func pairedHistory(n int, body string) []Exchange {
 }
 
 func slicesCloneExchanges(h []Exchange) []Exchange { return append([]Exchange(nil), h...) }
+
+// A context limit caps the window the report shows and starts compaction at the capped threshold,
+// even with session.auto_compact off; a cap above the model's window changes nothing.
+func TestContextLimitCapsDisplayAndCompaction(t *testing.T) {
+	limits.Fake(t, limits.TestCatalog)
+	sv, _ := compactionTestServer(t)
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	for _, tc := range []struct {
+		config string
+		window int64
+		from   string
+		queued bool
+	}{
+		{`{}`, 272000, "", false},
+		{`{"context":{"limit":"200k"}}`, 200000, "global", true},
+		{`{"context":{"limit":"200k","limit_models":"gpt-6-luna=900k"}}`, 272000, "", false},
+		{`{"context":{"limit":"900k","limit_providers":"codex=250k"}}`, 250000, "provider", false},
+		{`{"context":{"limit_providers":"codex=250k","limit_models":"gpt-6-luna=210k"}}`, 210000, "model", true},
+	} {
+		if err := os.WriteFile(cfg, []byte(tc.config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		r := &compactTestRunner{}
+		l := &live{s: Session{ID: "s-cap", Agent: "codex", Model: "gpt-6-luna"}, runner: r, history: pairedHistory(12, "useful exchange")}
+		sv.sessions[l.s.ID] = l
+		l.context = &ContextReport{Model: "gpt-6-luna", Window: 272000, Used: 200000}
+		report := sessionContext(l.s, l.history)
+		if report.Window != tc.window || report.LimitFrom != tc.from {
+			t.Errorf("%s: report window %d from %q, want %d from %q", tc.config, report.Window, report.LimitFrom, tc.window, tc.from)
+		}
+		sv.maybeAutoCompact(l)
+		if l.compactRequested != tc.queued {
+			t.Errorf("%s: queued %v, want %v", tc.config, l.compactRequested, tc.queued)
+		}
+	}
+}

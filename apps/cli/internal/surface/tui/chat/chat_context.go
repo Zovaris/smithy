@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 )
 
 type contextAPI interface {
@@ -81,7 +82,7 @@ func (m chatView) activeContext() (model string, used, window int64, estimated b
 	if model == "" && m.context != nil {
 		model = m.context.Model
 	}
-	window = m.modelLists[agent].Window(model)
+	window, _ = config.CapWindow(m.modelLists[agent].Window(model), agent, model)
 	measured := m.ctx[m.current]
 	if m.context != nil {
 		if m.context.Model == model || m.context.Model == "" {
@@ -185,6 +186,9 @@ func (m chatView) contextBox(screen []string, w, h int) []string {
 	of := count
 	if window > 0 {
 		of += " of " + kTokUp(window)
+		if m.context != nil && m.context.LimitFrom != "" && m.context.Window == window {
+			of += " (" + m.context.LimitFrom + " limit)"
+		}
 	}
 	out = append(out, row(spread("  "+t.Fg(t.Strong).Bold(true).Render(of)+t.Fg(t.Muted).Render(" tokens"), t.Fg(t.Strong).Bold(true).Render(share)+"  ", bw)))
 	if window > 0 {

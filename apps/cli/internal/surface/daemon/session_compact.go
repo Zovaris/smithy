@@ -126,18 +126,19 @@ func (sv *Server) maybeAutoCompact(l *live) {
 	}
 	snapshot, session := l.context, l.s
 	sv.mu.Unlock()
-	if config.Get("session.auto_compact", "false") != "true" {
-		return
-	}
 	var report ContextReport
 	if snapshot != nil && snapshot.Model == contextModel(session) {
 		report = *snapshot
-		report.Window = sessionContextWindow(session)
+		capContext(session, &report)
 	} else {
 		sv.mu.Lock()
 		history := sv.effectiveHistoryLocked(l)
 		sv.mu.Unlock()
 		report = sessionContext(session, history)
+	}
+	// A context limit the user set is kept even with auto-compaction off: it is a cap, not a hint.
+	if config.Get("session.auto_compact", "false") != "true" && report.LimitFrom == "" {
+		return
 	}
 	percent, err := strconv.ParseInt(config.Get("session.auto_compact_percent", "90"), 10, 64)
 	if err == nil && percent > 0 && percent < 100 && report.Window > 0 && report.Used >= (report.Window*percent+99)/100 {
