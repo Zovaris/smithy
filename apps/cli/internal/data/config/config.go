@@ -143,6 +143,7 @@ var Known = []Setting{
 	{"sessions.auto_archive", "off", "smithy daemon", "off, or a number of days (10d, 15d, 30d, 45): the daemon archives a session idle longer than that, every 15 minutes; a running one or one waiting on a decision never is. Archived sessions stay searchable and restorable (Settings > Storage, smithy storage)"},
 	{"session.max", "20", "smithy daemon", "sessions working at once, 20 to 100; a start or message over it waits in a first-in first-out queue until one ends"},
 	{"session.auto_compact", "false", "smithy daemon", "automatically summarize older conversation when context usage reaches session.auto_compact_percent; the full transcript stays available"},
+	{"session.idle_compact", "30m", "smithy daemon", "off, or a number of minutes (15m, 30m, 40): compact a conversation once nobody wrote in it for that long; never while a turn runs or a question waits on you, and not again until there is new activity"},
 	{"session.auto_compact_percent", "90", "smithy daemon", "percentage of the model’s context window that starts automatic compaction; 1 to 99"},
 	{"kit.mcp", "true", "smithy agent", "false: driven CLIs don't get smithy's own MCP server (smithy mcp); /skills in the TUI and the web Setup screen toggle it"},
 	{"kit.skills", "", "smithy agent", "comma list of installed skills linked into every driven CLI that takes skills (claude, codex, opencode, pi); /skills toggles them"},
