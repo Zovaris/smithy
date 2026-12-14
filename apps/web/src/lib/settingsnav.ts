@@ -116,7 +116,7 @@ const PARTS: Record<string, PartSpec[]> = {
     { label: "Goals", keys: ["session.goal_max_turns", "session.goal_max_cost"] },
     {
       label: "Context and history",
-      keys: ["session.auto_compact", "session.auto_compact_percent", "sessions.auto_archive"],
+      keys: ["session.auto_compact", "session.auto_compact_percent", "session.idle_compact", "sessions.auto_archive"],
     },
     { label: "Chat", keys: ["shell.background_after", "files.show_sensitive"] },
   ],
@@ -394,6 +394,7 @@ const PLAIN: Record<string, string> = {
   "session.goal_max_cost": "Dollars a goal may spend before it stops. 0: no cap.",
   "session.auto_compact": "Summarize older messages when the context fills up; the full transcript is kept.",
   "session.auto_compact_percent": "How full the context gets before it is summarized.",
+  "session.idle_compact": "Compact a conversation nobody wrote in for this long, such as 30m. Off: never.",
   "sessions.auto_archive": "Archive sessions idle this long, such as 30d. Off: never.",
   "shell.background_after": "How long a !command runs in the chat before it moves to a background task.",
   "files.show_sensitive": "The file explorer also shows the content of secret files such as .env.",

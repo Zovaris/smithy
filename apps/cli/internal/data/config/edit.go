@@ -199,6 +199,26 @@ func ArchiveDays(v string) (int, error) {
 	return n, nil
 }
 
+// IdleCompactKey compacts a conversation that sat unused that long: off, or a number of minutes (30m, 15).
+const IdleCompactKey = "session.idle_compact"
+
+// IdleCompactMinutes reads session.idle_compact: off (0) or a whole number of minutes, with or
+// without a trailing m; empty is the default, 30.
+func IdleCompactMinutes(v string) (int, error) {
+	v = strings.ToLower(strings.TrimSpace(v))
+	switch v {
+	case "":
+		return 30, nil
+	case "off":
+		return 0, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSuffix(v, "m"))
+	if err != nil || n < 1 || n > 10080 {
+		return 0, fmt.Errorf("%s must be off or a number of minutes like 15m, 30m or 40, got %q", IdleCompactKey, v)
+	}
+	return n, nil
+}
+
 // typed checks value against the key's kind and returns its saved form.
 func typed(key, value string) (string, error) {
 	v := strings.TrimSpace(value)
@@ -211,6 +231,19 @@ func typed(key, value string) (string, error) {
 			return "off", nil
 		}
 		return strconv.Itoa(n) + "d", nil
+	}
+	if key == IdleCompactKey {
+		if strings.TrimSpace(v) == "" {
+			return "30m", nil
+		}
+		n, err := IdleCompactMinutes(v)
+		if err != nil {
+			return "", err
+		}
+		if n == 0 {
+			return "off", nil
+		}
+		return strconv.Itoa(n) + "m", nil
 	}
 	kind, opts := KindOf(key)
 	switch kind {
