@@ -15,7 +15,6 @@ import "@zovaris/sephiro/css/select.css";
 import { useEffect, useState } from "preact/hooks";
 import { G } from "../components/glyphs";
 import { Loading } from "../components/loading";
-import { getJSON } from "../lib/client";
 import { PROJECT } from "../lib/projects";
 import {
   blocked,
@@ -27,8 +26,6 @@ import {
   loadStorage,
   loadWorktrees,
   mergedOf,
-  missing,
-  olderServer,
   removeMerged,
   removeWorktree,
   setAutoRemove,
@@ -90,19 +87,9 @@ export default function Storage({ onMsg }: { onMsg: (m: string) => void }) {
   const [wErr, setWErr] = useState("");
   const [ask, setAsk] = useState("");
   const [busy, setBusy] = useState("");
-  const [old, setOld] = useState(false);
-  const [version, setVersion] = useState("");
-  const fail = (set: (m: string) => void) => (e: unknown) => (missing(e) ? setOld(true) : set(msg(e)));
-  const loadR = () => void loadStorage(days).then((x) => (setR(x), setErr(""), setOld(false)), fail(setErr));
+  const fail = (set: (m: string) => void) => (e: unknown) => set(msg(e));
+  const loadR = () => void loadStorage(days).then((x) => (setR(x), setErr("")), fail(setErr));
   const loadW = () => void loadWorktrees().then((x) => (setWt(x), setWErr("")), fail(setWErr));
-  useEffect(
-    () =>
-      void getJSON<{ version?: string }>("/v1/state").then(
-        (x) => setVersion(x?.version ?? ""),
-        () => {},
-      ),
-    [],
-  );
   useEffect(loadR, [days]);
   useEffect(loadW, []);
   const run = async (key: string, fn: () => Promise<StorageFreed>, what: string, after?: (e: unknown) => boolean) => {
@@ -304,12 +291,6 @@ export default function Storage({ onMsg }: { onMsg: (m: string) => void }) {
     );
   };
 
-  if (old)
-    return (
-      <p class="hint sto-old" id="set-storage" role="status">
-        {olderServer(version)}
-      </p>
-    );
   const parts = r?.parts ?? [];
   const cur = current();
   const repos = sortRepos(wt?.repos ?? [], cur);
