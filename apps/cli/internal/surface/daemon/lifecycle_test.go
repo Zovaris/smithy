@@ -114,7 +114,7 @@ func TestAttachedSurvivesAReload(t *testing.T) {
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.Life = Lifecycle{Mode: Attached}
 	stopped := watch(t, sv)
-	c, err := liveDial(t, hs.URL, "?token="+testToken, nil)
+	c, err := liveDial(t, hs.URL, "?ticket="+ticketFor(t, hs.URL, auth), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestAttachedSurvivesAReload(t *testing.T) {
 	if at := sv.exitAt(false); at.Before(time.Now().Add(AttachedGrace - time.Second)) {
 		t.Fatalf("attached exit at %v, want about %v from now", at, AttachedGrace)
 	}
-	c, err = liveDial(t, hs.URL, "?token="+testToken, nil)
+	c, err = liveDial(t, hs.URL, "?ticket="+ticketFor(t, hs.URL, auth), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

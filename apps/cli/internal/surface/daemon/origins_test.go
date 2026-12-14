@@ -91,12 +91,12 @@ func TestLiveAllowedOrigin(t *testing.T) {
 	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	sv.Origins = []string{"https://pwa.example"}
-	c, err := liveDial(t, hs.URL, "?token="+testToken, http.Header{"Origin": {"https://pwa.example"}})
+	c, err := liveDial(t, hs.URL, "?ticket="+ticketFor(t, hs.URL, auth), http.Header{"Origin": {"https://pwa.example"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	c.Close()
-	if _, err := liveDial(t, hs.URL, "?token="+testToken, http.Header{"Origin": {"https://evil.example"}}); err == nil {
+	if _, err := liveDial(t, hs.URL, "?ticket="+ticketFor(t, hs.URL, auth), http.Header{"Origin": {"https://evil.example"}}); err == nil {
 		t.Fatal("foreign origin accepted")
 	}
 }

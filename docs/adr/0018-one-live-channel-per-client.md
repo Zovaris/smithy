@@ -1,6 +1,6 @@
 # 0018 · One live channel per client: stdlib WebSocket with topics and resume
 
-- Status: accepted; Auth bullet amended by [0022](0022-one-device-credential-for-remote-access.md) (ticket instead of `?token=`)
+- Status: accepted; Auth bullet amended by [0022](0022-one-device-credential-for-remote-access.md) (ticket instead of `?token=`, which TK-242 removed on 2026-12-13)
 - Date: 2026-12-01
 
 ## Context and Problem Statement
@@ -24,8 +24,9 @@ Go or npm dependencies and no protobuf.
   client and the server use the same reader and writer. A message may be at most 1 MiB, and
   anything larger closes the connection with code 1009. The server pings every 30 s and drops a
   client after 2 missed pongs.
-- **Auth.** The same token as REST: `Authorization: Bearer`, or `?token=` for browsers, which
-  cannot set headers on a WebSocket. Behind `tailscale serve`, the proxy's login header works as
+- **Auth.** The same token as REST: `Authorization: Bearer`, or a one-use ticket from
+  `POST /v1/live/ticket` (`?ticket=`) for browsers, which cannot set headers on a WebSocket
+  (ADR 0022). A token in the query is refused. Behind `tailscale serve`, the proxy's login header works as
   it does for REST. `Origin` must be the same origin, as for the other mutating routes.
 - **Envelope.** Every frame is one JSON object, shaped like JSON-RPC 2.0 without the `jsonrpc`
   field:
