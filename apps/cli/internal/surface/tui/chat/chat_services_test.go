@@ -14,10 +14,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// fakeServicesDaemon serves /v1/services, PUT /v1/auto and PUT /v1/tend, or 404s them when old.
+// fakeServicesDaemon serves /v1/services, PUT /v1/auto and PUT /v1/tend .
 type fakeServicesDaemon struct {
 	mu   sync.Mutex
-	old  bool
 	auto bool
 	tend string
 	set  map[string]string
@@ -27,15 +26,15 @@ func (f *fakeServicesDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch {
-	case r.URL.Path == "/v1/services" && !f.old:
+	case r.URL.Path == "/v1/services":
 		var s api.Services
 		s.Auto.Enabled, s.Tend.Mode, s.Tend.PRs = f.auto, f.tend, 2
 		_ = json.NewEncoder(w).Encode(s)
-	case r.URL.Path == "/v1/auto" && r.Method == "PUT" && !f.old:
+	case r.URL.Path == "/v1/auto" && r.Method == "PUT":
 		var b struct{ Enabled bool }
 		_ = json.NewDecoder(r.Body).Decode(&b)
 		f.auto = b.Enabled
-	case r.URL.Path == "/v1/tend" && r.Method == "PUT" && !f.old:
+	case r.URL.Path == "/v1/tend" && r.Method == "PUT":
 		var b struct{ Mode string }
 		_ = json.NewDecoder(r.Body).Decode(&b)
 		f.tend = b.Mode
@@ -108,25 +107,6 @@ func TestConfigSwitchesAutoLive(t *testing.T) {
 	defer f.mu.Unlock()
 	if !f.auto || f.tend != "fix" || f.set["tend.daemon"] != "" || f.set["auto.enabled"] != "" {
 		t.Fatalf("want PUTs to /v1/auto and /v1/tend, got auto=%v tend=%q set=%v", f.auto, f.tend, f.set)
-	}
-}
-
-func TestOldDaemonFallsBackToTendSetting(t *testing.T) {
-	t.Parallel()
-	f := &fakeServicesDaemon{old: true, tend: "fix"}
-	m := servicesChat(t, f)
-	h := strings.Join(m.header(160), "")
-	if strings.Contains(h, "auto") || !strings.Contains(h, "tend fix") {
-		t.Fatalf("old daemon header: %q", h)
-	}
-	m = cpress(typeIn(m, "t"), ckey("enter"))
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.set["tend.daemon"] != "off" {
-		t.Fatalf("fallback did not write tend.daemon: %v", f.set)
-	}
-	if h := strings.Join(m.header(160), ""); !strings.Contains(h, "tend off") {
-		t.Fatalf("header did not follow the fallback switch: %q", h)
 	}
 }
 

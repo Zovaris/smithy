@@ -98,6 +98,18 @@ func TestSettingsCommandsGoThroughTheDaemon(t *testing.T) {
 	}
 }
 
+// Services is the current daemon's /v1/services: auto off, tend in the fake's mode with its PRs.
+func (f *fakeSettings) Services(context.Context) (api.Services, error) {
+	return api.Services{Tend: api.ServiceTend{Mode: "fix", PRs: 3}}, nil
+}
+func (f *fakeSettings) SetAuto(_ context.Context, on bool) (api.ServiceAuto, error) {
+	f.set = append(f.set, [2]string{"auto.enabled", map[bool]string{true: "true", false: "false"}[on]})
+	return api.ServiceAuto{Enabled: on}, nil
+}
+func (f *fakeSettings) SetTend(_ context.Context, mode string) (api.ServiceTend, error) {
+	f.set = append(f.set, [2]string{"tend.daemon", mode})
+	return api.ServiceTend{Mode: mode}, nil
+}
 func (f *fakeSettings) Tend(context.Context) (api.TendList, error) {
 	return api.TendList{Mode: "fix", PRs: []api.TendPR{
 		{TendRef: api.TendRef{URL: "https://github.com/o/r/pull/7", Batch: "b1", Item: "01"}, Action: "fix-ci", Checks: "red", Status: "fixing", PID: 42},
