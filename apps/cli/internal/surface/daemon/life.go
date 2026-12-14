@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -238,35 +240,88 @@ func Ensure(running func() *Info, start func() (*Info, error)) (i *Info, fresh b
 	return i, true, nil
 }
 
-// Stop is `smithy stop`: it ends the local daemon and waits up to wait for it to exit. With none
-// running it says so and succeeds.
-func Stop(w io.Writer, wait time.Duration) int {
-	i := Running()
+// identifiedAsSmithy reports whether i's pid is still the smithy daemon it records: alive, still
+// the process that started then, and running a binary named smithy. A pid that fails any of
+// these belongs to another program now, and must never be signaled. Where the OS gives no
+// process name (Windows), a smithy hello answer at the recorded address stands in for it.
+func identifiedAsSmithy(i *Info) bool {
+	if !auto.Alive(i.PID) {
+		return false
+	}
+	if i.PIDStart != "" && auto.ProcStart(i.PID) != i.PIDStart {
+		return false
+	}
+	if name := procName(i.PID); name != "" {
+		return strings.Contains(strings.ToLower(filepath.Base(name)), "smithy")
+	}
+	return runtime.GOOS == "windows" && answersAsSmithy(i.URL())
+}
+
+// daemonStopGrace is how long `smithy stop` waits after SIGTERM before it kills the daemon.
+const daemonStopGrace = 5 * time.Second
+
+// Stop is `smithy stop`: it ends the local daemon and waits for it to exit, killing it only if it
+// ignores SIGTERM for daemonStopGrace. A daemon.json whose pid is gone or belongs to another program is
+// removed without signaling anything. With none recorded it says so and succeeds.
+func Stop(w io.Writer) int {
+	i, _ := ReadInfo()
 	if i == nil {
 		fmt.Fprintln(w, "smithy stop: no daemon running")
+		return 0
+	}
+	if !auto.Alive(i.PID) {
+		_ = os.Remove(InfoFile())
+		fmt.Fprintf(w, "smithy stop: no daemon running (pid %d is gone; removed daemon.json)\n", i.PID)
+		return 0
+	}
+	if !identifiedAsSmithy(i) {
+		_ = os.Remove(InfoFile())
+		fmt.Fprintf(w, "smithy stop: pid %d is not the recorded smithy daemon (the pid was reused by another program); not signaled; removed the stale daemon.json\n", i.PID)
 		return 0
 	}
 	if err := terminate(i.PID); err != nil {
 		fmt.Fprintf(w, "smithy stop: pid %d: %v\n", i.PID, err)
 		return 1
 	}
+	if waitGone(i, daemonStopGrace) {
+		fmt.Fprintf(w, "smithy daemon stopped (pid %d)\n", i.PID)
+	} else {
+		// Re-check identity before the kill: the pid may have been reused since the SIGTERM.
+		if !identifiedAsSmithy(i) {
+			fmt.Fprintf(w, "smithy stop: pid %d did not exit and is no longer the smithy daemon; not killed\n", i.PID)
+			return 1
+		}
+		if err := killHard(i.PID); err != nil {
+			fmt.Fprintf(w, "smithy stop: pid %d: %v\n", i.PID, err)
+			return 1
+		}
+		if !waitGone(i, 2*time.Second) {
+			fmt.Fprintf(w, "smithy stop: pid %d survived SIGKILL\n", i.PID)
+			return 1
+		}
+		fmt.Fprintf(w, "smithy daemon killed (pid %d) after it ignored SIGTERM for %s\n", i.PID, daemonStopGrace)
+	}
+	if cur, _ := ReadInfo(); cur != nil && cur.PID == i.PID {
+		_ = os.Remove(InfoFile())
+	}
+	return 0
+}
+
+// waitGone polls until i's pid has exited or wait has passed; it reports whether it exited.
+func waitGone(i *Info, wait time.Duration) bool {
 	deadline := time.Now().Add(wait)
 	for auto.AliveAs(i.PID, i.PIDStart) {
 		if time.Now().After(deadline) {
-			fmt.Fprintf(w, "smithy stop: pid %d did not exit within %s; kill it with: kill -9 %d\n", i.PID, wait, i.PID)
-			return 1
+			return false
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	if cur, _ := ReadInfo(); cur != nil && cur.PID == i.PID {
-		os.Remove(InfoFile())
-	}
-	fmt.Fprintf(w, "smithy daemon stopped (pid %d)\n", i.PID)
-	return 0
+	return true
 }
 
 // StopUsage is the text for `smithy stop --help`.
 const StopUsage = `usage: smithy stop
-Stops the local background daemon (the one bare smithy starts, or smithy daemon started detached), waiting up to
-10s for it to exit. Running workers keep going; the next smithy starts a new daemon. With no
-daemon running it says so and exits 0.`
+Stops the local background daemon (the one bare smithy starts, or smithy daemon started detached):
+SIGTERM, then SIGKILL after 5s if it is still running. It signals only a process it can verify as
+the recorded smithy daemon; a stale daemon.json is removed. Running workers keep going; the next
+smithy starts a new daemon. With no daemon running it says so and exits 0.`
