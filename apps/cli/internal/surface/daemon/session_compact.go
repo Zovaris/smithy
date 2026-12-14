@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/limits"
@@ -142,6 +143,43 @@ func (sv *Server) maybeAutoCompact(l *live) {
 	if err == nil && percent > 0 && percent < 100 && report.Window > 0 && report.Used >= (report.Window*percent+99)/100 {
 		_ = sv.CompactSession(l.s.ID)
 	}
+}
+
+// idleTimer arms the idle compaction timer for the wait between two turns: the loop calls it
+// after each turn, compaction or wake, so any activity from either side starts the wait again. It
+// returns a nil channel when session.idle_compact is off or there is nothing new to compact (a
+// conversation just compacted stays as it is until new exchanges arrive).
+func (sv *Server) idleTimer(l *live) (<-chan time.Time, func()) {
+	if !sv.idleCompactable(l) {
+		return nil, func() {}
+	}
+	mins, err := config.IdleCompactMinutes(config.Get(config.IdleCompactKey, "30m"))
+	if err != nil || mins == 0 {
+		return nil, func() {}
+	}
+	d := time.Duration(mins) * time.Minute
+	if sv.IdleAfter != nil {
+		return sv.IdleAfter(d), func() {}
+	}
+	t := time.NewTimer(d)
+	return t.C, func() { t.Stop() }
+}
+
+func (sv *Server) idleCompactable(l *live) bool {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	return !l.stopped && !l.s.Archived && l.s.Status != StatusWorking && l.s.Status != StatusNeedsYou &&
+		l.compaction.State != "queued" && l.compaction.State != "running" && l.compaction.State != "failed" &&
+		completedHistoryEnd(l.history)-l.compaction.Through > compactKeepExchanges
+}
+
+// idleCompact compacts a session whose idle timer fired, unless a question now waits on the user
+// or nothing new arrived since the last compaction.
+func (sv *Server) idleCompact(l *live) {
+	if !sv.idleCompactable(l) {
+		return
+	}
+	_ = sv.CompactSession(l.s.ID)
 }
 
 func completedHistoryEnd(history []Exchange) int {

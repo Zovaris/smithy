@@ -132,7 +132,7 @@ func RestartForUpdate(out io.Writer) {
 	if Stop(out) != 0 {
 		return
 	}
-	life, _, err := ConfigLifecycle()
+	life, err := ConfigLifecycle()
 	if err != nil {
 		fmt.Fprintln(out, "smithy update: daemon lifecycle:", err)
 		return

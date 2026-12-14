@@ -167,6 +167,8 @@ type Server struct {
 	HookBase string
 	// Now, when set, replaces the clock for webhook timestamps (tests).
 	Now func() time.Time
+	// IdleAfter, when set, replaces the timer idle compaction waits on (tests).
+	IdleAfter func(time.Duration) <-chan time.Time
 }
 
 // New loads the decisions recorded in st. log may be nil.
