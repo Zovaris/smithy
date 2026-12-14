@@ -76,6 +76,13 @@ jobs:
         run: |
           git fetch -q --depth=1 origin "$CHANGES_BASE"
           go run ./tools/changes check
+      - name: No CHANGELOG.md edits outside a release (tools/rules)
+        env:
+          CHANGES_BASE: ${{ github.event.pull_request.base.sha }}
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git fetch -q --deepen=100 origin "$CHANGES_BASE" HEAD
+          go run ./tools/rules changelog
   lint:
     # gofmt, launcher syntax and golangci-lint run beside the tests, so a slow lint doesn't add to them.
     needs: scope
@@ -96,6 +103,10 @@ jobs:
         run: |
           test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
           sh -n tools/launcher/smithy
+      - name: Repo rules (dependency allowlist and import scopes, sync-shared drift; tools/rules)
+        run: |
+          go run ./tools/rules deps
+          go run ./tools/rules sync
       - name: golangci-lint (config in .golangci.yml)
         uses: golangci/golangci-lint-action@v9
         with:
@@ -133,6 +144,9 @@ jobs:
           total="$(go tool cover -func=cover.out | awk '/^total:/ {print $3}')"
           echo "## Go coverage: $total" >> "$GITHUB_STEP_SUMMARY"
           awk -v t="${total%\%}" -v min="$COVERAGE_MIN" 'BEGIN { if (t+0 < min+0) { print "coverage " t "% is below " min "%"; exit 1 } }'
+      - name: Coverage ratchet (no package more than 0.5 points below tools/rules/cover-baseline.txt)
+        if: env.PUSH == 'true' || needs.scope.outputs.go == 'true'
+        run: go run ./tools/rules coverage cover.out
       - name: Go tests for the embedded web UI
         if: needs.scope.outputs.web == 'true' && needs.scope.outputs.go != 'true'
         env:
