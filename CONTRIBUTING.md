@@ -13,7 +13,7 @@ apps/            what ships to users, each app self-contained:
 go.mod           one Go module, at the root
 packages/        TypeScript shared by several apps (create it when a second app needs the code)
 skills/          the skills; install.sh and uninstall.sh stay at the root (their URLs are public)
-tools/           repo tooling: changes, gen-ts, sync-shared, scripts/, launcher/, demo/
+tools/           repo tooling: changes, gen-ts, rules, sync-shared, scripts/, launcher/, demo/
 tests/           offline tests across components; an app's own tests live in that app
 docs/            docs, ADRs, design notes, changelogs/ (older releases)
 ```
@@ -32,6 +32,11 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   placeholder page. The CI `web` job runs tests, typecheck, `bun check` (type check), Oxlint
   (`npm run lint`, warnings fail) and the size budget; run `bun check` and `npm run lint` in `apps/web/`
   to check locally.
+- `tools/rules` checks these rules in CI: `deps` (go.mod's direct requires must be in
+  `tools/rules/allow.txt`, scoped ones such as Charm imported only where that file says), `changelog`
+  (a pull request never edits `CHANGELOG.md`; only a release does), `sync` (`tools/sync-shared` leaves
+  no diff) and `coverage cover.out` (no package more than 0.5 points below `tools/rules/cover-baseline.txt`;
+  `coverage -update cover.out` raises the baseline when coverage rises).
 - `apps/desktop` is the desktop app (ADR 0024), the one place Rust is allowed: Tauri 2 and its
   official plugins, `serde`, `tokio` and, on macOS, the `objc2` notification crates, always at
   their latest release. `src-tauri/` is the thin shell (the window, tray, deep links, the inbox
