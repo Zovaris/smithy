@@ -46,7 +46,7 @@ func TestCORSAllowlist(t *testing.T) {
 	if h.Get("Access-Control-Allow-Origin") != "https://pwa.example" || h.Get("Access-Control-Allow-Credentials") != "" || h.Get("Vary") != "Origin" {
 		t.Fatalf("preflight headers %v", h)
 	}
-	if h.Get("Access-Control-Allow-Headers") != "Authorization, Content-Type" {
+	if h.Get("Access-Control-Allow-Headers") != "Authorization, Content-Type, X-Smithy-Version" {
 		t.Fatalf("allow headers %q", h.Get("Access-Control-Allow-Headers"))
 	}
 

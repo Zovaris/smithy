@@ -47,7 +47,11 @@ describe("transport seam", () => {
     setTarget({ base: "https://box.example.ts.net", token: "dev" });
     await api("/v1/sessions", { method: "POST", headers: { "Content-Type": "application/json" } });
     expect(f.mock.calls[0][0]).toBe("https://box.example.ts.net/v1/sessions");
-    expect(f.mock.calls[0][1]!.headers).toEqual({ Authorization: "Bearer dev", "Content-Type": "application/json" });
+    expect(f.mock.calls[0][1]!.headers).toEqual({
+      Authorization: "Bearer dev",
+      "X-Smithy-Version": "dev",
+      "Content-Type": "application/json",
+    });
   });
 
   it("api keeps the unreachable wording through an injected fetch", async () => {
