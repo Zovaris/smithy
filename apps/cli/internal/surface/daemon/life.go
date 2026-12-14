@@ -257,6 +257,10 @@ func identifiedAsSmithy(i *Info) bool {
 	return runtime.GOOS == "windows" && answersAsSmithy(i.URL())
 }
 
+// IdentifiedAsSmithy is identifiedAsSmithy for other commands (smithy uninstall): true only when
+// the recorded pid may be signaled as the smithy daemon.
+func IdentifiedAsSmithy(i *Info) bool { return identifiedAsSmithy(i) }
+
 // daemonStopGrace is how long `smithy stop` waits after SIGTERM before it kills the daemon.
 const daemonStopGrace = 5 * time.Second
 

@@ -33,15 +33,17 @@ const Usage = `usage: smithy uninstall [--yes] [--purge [--confirm-purge]]
 
 // Plan is what uninstall would remove.
 type Plan struct {
-	Paths     []string // folders and links, removed with RemoveAll
-	Skills    []string // skill folders from the manifest (also in Paths)
-	DaemonPID int
-	Engine    string
-	Images    []string
-	Networks  []string
-	RCFiles   []string // startup files holding the PATH line
-	Home      string   // set with --purge
-	Refused   string   // why --purge keeps the smithy home (it does not look like smithy's)
+	Paths      []string // folders and links, removed with RemoveAll
+	Skills     []string // skill folders from the manifest (also in Paths)
+	DaemonPID  int
+	daemonInfo *daemon.Info // the recorded daemon; its identity is checked again before the signal
+	DaemonNote string       // a recorded daemon pid that is not smithy's now: not signaled, and why
+	Engine     string
+	Images     []string
+	Networks   []string
+	RCFiles    []string // startup files holding the PATH line
+	Home       string   // set with --purge
+	Refused    string   // why --purge keeps the smithy home (it does not look like smithy's)
 }
 
 // HomeMarker marks a folder as smithy's home; install.sh writes it.
@@ -178,8 +180,12 @@ func Gather(purge bool, engine string) Plan {
 			p.Paths = append(p.Paths, d)
 		}
 	}
-	if i, err := daemon.ReadInfo(); err == nil && i != nil && auto.AliveAs(i.PID, i.PIDStart) {
-		p.DaemonPID = i.PID
+	if i, err := daemon.ReadInfo(); err == nil && i != nil && auto.Alive(i.PID) {
+		if daemon.IdentifiedAsSmithy(i) {
+			p.DaemonPID, p.daemonInfo = i.PID, i
+		} else {
+			p.DaemonNote = fmt.Sprintf("smithy uninstall: pid %d in daemon.json is not the smithy daemon (the pid was reused by another program); not signaled", i.PID)
+		}
 	}
 	if engine != "" {
 		p.Engine = engine
@@ -279,6 +285,9 @@ func (p Plan) List(w io.Writer) {
 	if p.Refused != "" {
 		fmt.Fprintln(w, p.Refused)
 	}
+	if p.DaemonNote != "" {
+		fmt.Fprintln(w, p.DaemonNote)
+	}
 }
 
 func entries(dir string) []string {
@@ -295,7 +304,10 @@ func (p Plan) Apply(w io.Writer) int {
 	failed := 0
 	say := func(f string, a ...any) { fmt.Fprintf(w, "smithy uninstall: "+f+"\n", a...) }
 	if p.DaemonPID != 0 {
-		if pr, err := os.FindProcess(p.DaemonPID); err == nil && (pr.Signal(syscall.SIGTERM) == nil || pr.Kill() == nil) {
+		// Check identity again: the pid may have been reused since the plan was made.
+		if !daemon.IdentifiedAsSmithy(p.daemonInfo) {
+			say("daemon pid %d is no longer the smithy daemon; not signaled", p.DaemonPID)
+		} else if pr, err := os.FindProcess(p.DaemonPID); err == nil && (pr.Signal(syscall.SIGTERM) == nil || pr.Kill() == nil) {
 			say("stopped the daemon (pid %d)", p.DaemonPID)
 		} else {
 			failed++
@@ -427,6 +439,9 @@ func Run(args []string, stdin io.Reader, tty bool, w io.Writer, engine string) i
 	if p.Empty() {
 		if p.Refused != "" {
 			fmt.Fprintln(w, p.Refused)
+		}
+		if p.DaemonNote != "" {
+			fmt.Fprintln(w, p.DaemonNote)
 		}
 		fmt.Fprintln(w, "smithy uninstall: nothing to remove")
 		return 0
