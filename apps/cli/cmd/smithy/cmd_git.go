@@ -19,7 +19,13 @@ func registerGit() {
 	register("cleanup", "remove a finished task's worktree and local branch, or old builds, images and worktrees", gitx.CleanupUsage+"\n"+cleanup.Usage, "--force --drop-holdout --yes", cleanupMain)
 	register("uninstall", "remove smithy: binaries, the skills it installed, daemon, images, PATH line (lists first)", uninstall.Usage, "--yes -y --purge --confirm-purge", uninstall.Main)
 	register("update", "update the binary and the skills to the latest release", selfupdate.Usage, "--check --force", func(args []string) int {
-		return selfupdate.Main(args, version, func() { daemon.RestartAfterUpdate(os.Stdin, os.Stdout) })
+		return selfupdate.Main(args, version, func() {
+			if os.Getenv(daemon.UpdateRestartEnv) == "1" {
+				daemon.RestartForUpdate(os.Stdout) // started by POST /v1/update
+				return
+			}
+			daemon.RestartAfterUpdate(os.Stdin, os.Stdout)
+		})
 	})
 	register("verify", "proof for a worker's PR claim", gitx.VerifyUsage, "", gitx.VerifyMain)
 	register("pr-state", "compact JSON state of one PR (tend)", gitx.PRStateUsage, "--from", gitx.PRStateMain)
