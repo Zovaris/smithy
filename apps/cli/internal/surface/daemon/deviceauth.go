@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"log"
 	"math"
 	"net"
 	"net/http"
@@ -28,13 +27,12 @@ const maxTickets = 1024
 const whoisTTL = time.Minute
 
 // authState is what the daemon keeps to authenticate clients beyond its own token: live tickets,
-// whois answers, the open live sockets of paired devices and the ?token= deprecation note.
+// whois answers and the open live sockets of paired devices.
 type authState struct {
 	mu      sync.Mutex
 	tickets map[string]ticket
 	whois   map[string]whoisHit
 	sockets map[string]map[*int]context.CancelFunc // open live sockets per device id
-	warned  bool
 }
 
 type ticket struct {
@@ -61,9 +59,6 @@ type caller struct {
 func (sv *Server) authenticate(r *http.Request, remote bool) (caller, bool) {
 	if c, ok, used := sv.redeemTicket(r); used {
 		return c, ok
-	}
-	if sv.liveToken(r) {
-		sv.noteDeprecatedToken()
 	}
 	loopback, tailnet := hostKind(r)
 	if !remote {
@@ -183,34 +178,6 @@ func (sv *Server) redeemTicket(r *http.Request) (c caller, ok, used bool) {
 		return caller{who: "device:" + ds[i].Name, scope: ds[i].Scope, device: ds[i].ID}, true, true
 	}
 	return caller{who: tk.who, scope: tk.scope}, true, true
-}
-
-// liveToken moves a /v1/live ?token= into the Authorization header and out of the URL, also for
-// a saved server's live channel through the proxy (/v1/servers/<name>/v1/live). It reports
-// whether there was one. Deprecated by tickets; v0.31 removes it.
-func (sv *Server) liveToken(r *http.Request) bool {
-	if !isLivePath(r.URL.Path) || r.Header.Get("Authorization") != "" {
-		return false
-	}
-	q := r.URL.Query()
-	t := q.Get("token")
-	if t == "" {
-		return false
-	}
-	r.Header.Set("Authorization", "Bearer "+t)
-	q.Del("token")
-	r.URL.RawQuery = q.Encode()
-	return true
-}
-
-func (sv *Server) noteDeprecatedToken() {
-	sv.auth.mu.Lock()
-	first := !sv.auth.warned
-	sv.auth.warned = true
-	sv.auth.mu.Unlock()
-	if first {
-		log.Print("smithy daemon: a client opened /v1/live with ?token=, which is deprecated and goes away in v0.31; update it to get a ticket from POST /v1/live/ticket")
-	}
 }
 
 // trackSocket registers a paired device's open live socket so revoking the device closes it; the
