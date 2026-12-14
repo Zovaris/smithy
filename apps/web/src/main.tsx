@@ -13,6 +13,7 @@ import "./theme/temper.css";
 import "./app.css";
 import { api, currentServer, getTarget, initAuth, UNREACHABLE } from "./lib/auth";
 import type { AppAuth } from "./lib/target";
+import { checkVersion, VERSION_EVENT, type VersionSkew } from "./lib/version";
 import { get, getJSON, status } from "./lib/client";
 import type { Comment } from "./lib/diff";
 import { delta } from "./lib/delta";
@@ -79,20 +80,34 @@ const CK: Record<string, string> = { failing: "checks failed", pending: "checks 
 const Panes = lazy(() => import("./features/split/panes"));
 const NewSession = lazy(() => import("./features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
-type Auth = { state: "checking" } | { state: "ok" } | { state: "denied" } | { state: "down"; error: string } | AppAuth;
+type Auth =
+  | { state: "checking" }
+  | { state: "ok" }
+  | { state: "denied" }
+  | { state: "down"; error: string }
+  | AppAuth
+  | VersionSkew;
 
+// useAuth is the first check: the daemon takes this page's token and runs this build's version
+// (GET /v1/hello, read on connect and again whenever the daemon answers 426). A version skew wins.
 function useAuth(): Auth {
-  const [a, set] = useState<Auth>({ state: "checking" });
+  const [a, put] = useState<Auth>({ state: "checking" });
+  const set = (n: Auth) => put((p) => (p.state === "version" ? p : n));
   useEffect(() => {
+    const skew = () => void checkVersion(getTarget().base).then((s) => s && put(s));
+    skew();
+    addEventListener(VERSION_EVENT, skew);
+    const off = () => removeEventListener(VERSION_EVENT, skew);
     if (import.meta.env.MODE === "app") {
       import("./lib/target").then((m) => m.appAuth()).then(set, (e) => set({ state: "down", error: String(e) }));
-      return;
+      return off;
     }
     status("/v1/state")
       .then((c) =>
         set(c === 200 ? { state: "ok" } : c === 401 ? { state: "denied" } : { state: "down", error: `HTTP ${c}` }),
       )
       .catch((e) => set({ state: "down", error: String(e) }));
+    return off;
   }, []);
   return a;
 }
