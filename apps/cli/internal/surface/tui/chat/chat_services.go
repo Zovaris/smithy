@@ -13,8 +13,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 )
 
-// servicesAPI is the daemon's services endpoints; *api.Client is one. An older daemon answers
-// them with api.ErrNotFound and the chat falls back to /v1/tend and the tend.daemon setting.
+// servicesAPI is the daemon's services endpoints; *api.Client is one.
 type servicesAPI interface {
 	Services(ctx context.Context) (api.Services, error)
 	SetAuto(ctx context.Context, on bool) (api.ServiceAuto, error)
@@ -27,36 +26,31 @@ type servicesMsg struct{ s api.Services }
 // tendModes are the tend modes in the order a switch cycles them.
 var tendModes = []string{"off", "watch", "fix"}
 
-// loadServices reads auto and tend for the header and home: /v1/services, else /v1/tend.
+// loadServices reads auto and tend for the header and home from /v1/services.
 func (m chatView) loadServices() tea.Cmd {
-	if m.cfg == nil {
+	sa, ok := m.cfg.(servicesAPI)
+	if !ok {
 		return nil
 	}
-	cfg := m.cfg
 	return func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
-		if sa, ok := cfg.(servicesAPI); ok {
-			if s, err := sa.Services(ctx); err == nil {
-				return servicesMsg{s: s}
-			}
-		}
-		l, err := cfg.Tend(ctx)
+		s, err := sa.Services(ctx)
 		if err != nil {
 			return nil
 		}
-		return tendStateMsg{l: l}
+		return servicesMsg{s: s}
 	}
 }
 
-// putTend sets the tend mode live through PUT /v1/tend, else through the tend.daemon setting.
+// putTend sets the tend mode live through PUT /v1/tend.
 func putTend(ctx context.Context, cfg settingsAPI, mode string) error {
-	if sa, ok := cfg.(servicesAPI); ok {
-		if _, err := sa.SetTend(ctx, mode); !errors.Is(err, api.ErrNotFound) {
-			return err
-		}
+	sa, ok := cfg.(servicesAPI)
+	if !ok {
+		return errors.New("tend needs a daemon with /v1/services")
 	}
-	return cfg.SetSetting(ctx, "tend.daemon", mode)
+	_, err := sa.SetTend(ctx, mode)
+	return err
 }
 
 // setAuto switches auto on or off live; the header shows the new state at once.
