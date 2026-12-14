@@ -201,8 +201,9 @@ else
 fi
 
 x="$tmp/x"; mkdir "$x"
+# Without unzip, Windows' own bsdtar reads the zip; Git Bash's tar.exe is GNU tar, which takes C: for a host.
 if [ "$os" = windows ]; then
-  if command -v unzip >/dev/null 2>&1; then unzip -q "$tmp/$asset" -d "$x"; else tar.exe -xf "$(cygpath -w "$tmp/$asset")" -C "$(cygpath -w "$x")"; fi || die "can't unpack $asset, not installed"
+  if command -v unzip >/dev/null 2>&1; then unzip -q "$tmp/$asset" -d "$x"; else "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe" -xf "$(cygpath -w "$tmp/$asset")" -C "$(cygpath -w "$x")"; fi || die "can't unpack $asset, not installed"
 else
   tar -xzf "$tmp/$asset" -C "$x" || die "can't unpack $asset, not installed"
 fi
