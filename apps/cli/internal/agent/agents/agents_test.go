@@ -197,13 +197,13 @@ func TestEnv(t *testing.T) {
 	}
 }
 
-func TestEnvDropsLinearKey(t *testing.T) {
+func TestEnvDropsTheKeysOfLinearAndTheChatBots(t *testing.T) {
 	h := t.TempDir()
 	t.Setenv("SMITHY_HOME", h)
 	t.Setenv("SMITHY_CONFIG", filepath.Join(h, "config.json"))
 	t.Chdir(t.TempDir())
-	os.WriteFile(filepath.Join(h, "config.json"), []byte(`{"linear":{"key_env":"MY_LIN"}}`), 0o644)
-	got := Scrub([]string{"MY_LIN=s1", "LINEAR_API_KEY=s2", "PATH=/bin"})
+	os.WriteFile(filepath.Join(h, "config.json"), []byte(`{"linear":{"key_env":"MY_LIN"},"telegram":{"key_env":"MY_TG"}}`), 0o644)
+	got := Scrub([]string{"MY_LIN=s1", "LINEAR_API_KEY=s2", "PATH=/bin", "MY_TG=s3", "TELEGRAM_API_KEY=s4", "SLACK_API_KEY=s5", "SLACK_APP_API_KEY=s6", "DISCORD_API_KEY=s7"})
 	if !reflect.DeepEqual(got, []string{"PATH=/bin"}) {
 		t.Errorf("Scrub = %q", got)
 	}
