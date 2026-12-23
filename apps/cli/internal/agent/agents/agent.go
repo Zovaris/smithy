@@ -143,6 +143,19 @@ const ProfileEnv = "SMITHY_AGENT_PROFILE"
 // user may run (smithy auto report) refuse when it is set.
 const WorkerEnv = "SMITHY_WARDEN_ITEM"
 
+// checkTools run a repo's tests, linters and builds. All of them run code of the repo, which the
+// worker writes, so one more test runner gives it nothing go test did not.
+var checkTools = []string{"go test", "go vet", "go build", "gofmt -l", "go fmt",
+	"node --test", "npm test", "npm run", "pnpm test", "pnpm run", "yarn test", "yarn run", "bun test", "bun run",
+	"cargo test", "cargo check", "cargo clippy", "cargo build", "cargo fmt",
+	"pytest", "python -m pytest", "python3 -m pytest", "uv run pytest", "poetry run pytest", "ruff check", "mypy",
+	"make test", "make lint", "make check", "make build"}
+
+// installTools install what a lockfile names, which a new worktree lacks. No arguments: a flag could
+// name another registry or package.
+var installTools = []string{"npm ci", "pnpm install --frozen-lockfile", "yarn install --frozen-lockfile", "yarn install --immutable",
+	"bun install --frozen-lockfile", "go mod download", "cargo fetch --locked", "uv sync --locked", "uv sync", "poetry install"}
+
 // AutoTools are the only tools a claude session under --profile auto may use; everything else
 // is denied (permission mode dontAsk), so an unattended run never asks and never bypasses.
 // smithy itself is allowed only by the absolute paths in Options.SmithyBins.
@@ -160,7 +173,12 @@ func AutoTools(smithy []string) []string {
 		t = append(t, "Bash("+c+")", "Bash("+c+" *)")
 	}
 	t = append(t, "mcp__smithy")
-	t = append(t, "Bash(go test *)", "Bash(go vet *)", "Bash(go build *)", "Bash(gofmt -l *)", "Bash(go fmt *)", "Bash(npm test *)", "Bash(npm run test *)")
+	for _, c := range checkTools {
+		t = append(t, "Bash("+c+")", "Bash("+c+" *)")
+	}
+	for _, c := range installTools {
+		t = append(t, "Bash("+c+")")
+	}
 	for _, b := range smithy {
 		if filepath.IsAbs(b) {
 			t = append(t, "Bash("+b+" *)", "Bash('"+b+"' *)", "Bash(\""+b+"\" *)")
