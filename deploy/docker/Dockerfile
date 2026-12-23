@@ -4,10 +4,12 @@
 # the token is a build secret and is not kept in any layer):
 #   GH_TOKEN=$(gh auth token) docker build -t smithy-local -f deploy/docker/Dockerfile \
 #     --secret id=gh_token,env=GH_TOKEN .
-FROM node:24-bookworm-slim
+# This checkout instead of a release (testing, or a branch): --build-arg SMITHY_SOURCE=checkout, no
+# token. BuildKit builds only the stages the chosen source needs.
+ARG SMITHY_SOURCE=release
 
-# The release to install (a published GitHub release of Zovaris/smithy, v0.28 or later).
-ARG SMITHY_VERSION=0.32.0
+FROM node:24-bookworm-slim AS base
+
 # Agent CLIs by catalog name (apps/cli/internal/agent/agents/catalog/catalog.go). Only entries whose
 # catalog install is "npm install -g <package>" are accepted.
 ARG AGENT_CLIS="claude codex"
@@ -58,6 +60,10 @@ USER smithy
 # CLAUDE_CONFIG_DIR: Claude Code then keeps .claude.json in the folder too, so one volume holds its login.
 ENV PATH=/home/smithy/.local/bin:$PATH \
     CLAUDE_CONFIG_DIR=/home/smithy/.claude
+
+# The default: a published GitHub release of Zovaris/smithy, v0.28 or later.
+FROM base AS release
+ARG SMITHY_VERSION=0.32.0
 # install.sh (bind-mounted, so nothing is left behind): the release's checksum, then its build
 # attestation through gh (GH_TOKEN from the build secret). No SMITHY_ALLOW_UNATTESTED: without a
 # token the build stops here.
@@ -66,6 +72,39 @@ RUN --mount=type=bind,source=install.sh,target=/tmp/install.sh \
     GH_TOKEN="$(cat /run/secrets/gh_token)" sh /tmp/install.sh --yes --no-skills "$SMITHY_VERSION" \
  && smithy version
 
+# SMITHY_SOURCE=checkout: the web UI, then the archive a release would ship, from the build context.
+FROM node:24-bookworm-slim AS web
+WORKDIR /src/apps/web
+COPY apps/web/package.json apps/web/package-lock.json ./
+RUN npm ci
+COPY tools/launcher/VERSION /src/tools/launcher/VERSION
+COPY apps/web ./
+RUN npm run build
+
+FROM golang:1.27-bookworm AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+COPY --from=web /src/apps/cli/internal/surface/web/dist/app apps/cli/internal/surface/web/dist/app
+RUN SMITHY_REQUIRE_WEB_BUILD=1 go test -run TestReleaseEmbedsBuild ./apps/cli/internal/surface/web/ \
+ && SMITHY_TARGETS=linux/$(go env GOARCH) sh tools/scripts/release-build.sh dev /out \
+ && mkdir /smithy /smithy/skills \
+ && tar -xzf /out/smithy-linux-*.tar.gz -C /smithy \
+ && tar -xzf /out/smithy-skills.tar.gz -C /smithy/skills
+
+# Laid out as install.sh does, under the version its skills look for. The entry point copies the
+# skills: there is no release to download them from.
+FROM base AS checkout
+COPY --from=build --chown=smithy:smithy /smithy /tmp/smithy
+RUN set -eu; share=$HOME/.local/share/smithy; \
+    dir=$share/versions/$(cat /tmp/smithy/skills/tend/scripts/VERSION); \
+    mkdir -p "$dir" "$HOME/.local/bin"; \
+    mv /tmp/smithy/skills "$share/checkout-skills"; mv /tmp/smithy/* "$dir/"; rmdir /tmp/smithy; \
+    ln -s "$dir/smithy" "$HOME/.local/bin/smithy"; ln -s "$dir/smithy" "$HOME/.local/bin/smt"; \
+    smithy version
+
+FROM ${SMITHY_SOURCE}
 # State survives restarts: mount a named volume here (see README).
 VOLUME ["/home/smithy/.smithy"]
 WORKDIR /work
