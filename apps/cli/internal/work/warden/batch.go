@@ -66,6 +66,8 @@ type batchItem struct {
 	Launches int      `json:"launches"`
 	Route    string   `json:"route,omitempty"`
 	Risky    bool     `json:"risky,omitempty"`
+	// Pick is the model a person chose, for the warden to see; smithy agent reads the choice itself.
+	Pick string `json:"pick,omitempty"`
 }
 
 var roleRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
@@ -298,6 +300,9 @@ func batchInit(args []string) error {
 		it.Role = roster.Build
 		if r := header(text, "Role"); roleRe.MatchString(r) {
 			it.Role = r
+		}
+		if p, ok := auto.PickOf(slug, t.NN); isAuto && ok {
+			it.Pick = p.String()
 		}
 		items = append(items, it)
 	}

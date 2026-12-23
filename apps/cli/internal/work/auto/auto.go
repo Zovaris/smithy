@@ -221,7 +221,8 @@ func nextTier(model string) string {
 
 // Retry puts a failed launched issue (ref as Report takes it) back at the head of the queue on
 // the next model tier, once per issue, and records a retry_stronger event. ok is false when the
-// issue was already retried, is on the strongest tier or is not a launched issue.
+// issue was already retried, is on the strongest tier, runs on a model a person chose or is not a
+// launched issue.
 func Retry(ref string) (model string, ok bool, err error) {
 	name, id, hasSource := strings.Cut(ref, ":")
 	if !hasSource {
@@ -240,6 +241,9 @@ func Retry(ref string) (model string, ok bool, err error) {
 		}
 		if hit == nil {
 			return nil
+		}
+		if _, chosen := st.pickOf(hit); chosen {
+			return nil // a person named the model: no tier replaces it
 		}
 		k := hit.Source + ":" + hit.Key
 		if _, done := st.Retried[k]; done {

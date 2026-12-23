@@ -1240,6 +1240,9 @@ loop:
 }
 
 func runChosen(o Options) (rc int, plain bool) {
+	if p, ok := picked(o); ok {
+		return runPick(o, p), false
+	}
 	if r, present := rosterRoleNames(); present {
 		if o.Role != "" {
 			role, min := rosterRole(o.Role, o.Model)
