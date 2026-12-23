@@ -79,4 +79,7 @@ export const setServe = (on: boolean) => call("PUT", "/v1/serve", { on });
 export const runDoctor = (): Promise<{ lines: string[] }> => call("GET", "/v1/doctor");
 export const tokenUsage = <R>(session: string): Promise<R> =>
   call("GET", "/v1/usage?session=" + encodeURIComponent(session));
-export const connectTest = (): Promise<{ results: string[]; error?: string }> => call("POST", "/v1/connect/test", {});
+export const loadChannels = (): Promise<import("./api.gen").ChannelList> => call("GET", "/v1/connect/channels");
+/** Sends a test message to the channel with this key, or to every one. */
+export const connectTest = (channel = ""): Promise<import("./api.gen").ConnectTestResult> =>
+  call("POST", "/v1/connect/test", { channel });

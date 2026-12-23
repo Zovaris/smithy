@@ -58,7 +58,7 @@ func (a *restAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func dc(t *testing.T, a *restAPI) *Discord {
 	srv := httptest.NewServer(a)
 	t.Cleanup(srv.Close)
-	return &Discord{API: srv.URL, Token: dTok, Channel: "500", Users: map[string]bool{"5": true}}
+	return &Discord{API: srv.URL, Token: dTok, Channels: []Channel{{Name: "alerts", App: "discord", ID: "500", Mode: ModeNotify, Users: []string{"5"}, alerts: true}}}
 }
 
 func TestDiscordThreadSendUpdate(t *testing.T) {
@@ -66,16 +66,16 @@ func TestDiscordThreadSendUpdate(t *testing.T) {
 	a := &restAPI{}
 	d := dc(t, a)
 	ctx := context.Background()
-	th, err := d.Thread(ctx, "batch/v1", "batch/v1")
+	th, err := d.Thread(ctx, "500", "batch/v1")
 	if err != nil || th != "700" {
 		t.Fatalf("%q %v", th, err)
 	}
 	n := Note{Kind: "decision", Title: "Merge *now*? @everyone", Text: "line one\n[x](javascript:1)", URL: "https://github.com/o/r/pull/1"}
-	ref, err := d.Send(ctx, th, n, []Button{{"yes", "h:0"}, {"no", "h:1"}, {"a", "h:2"}, {"b", "h:3"}, {"c", "h:4"}, {"d", "h:5"}})
+	ref, err := d.Send(ctx, "500", th, n, []Button{{"yes", "h:0"}, {"no", "h:1"}, {"a", "h:2"}, {"b", "h:3"}, {"c", "h:4"}, {"d", "h:5"}})
 	if err != nil || ref != "700/900" {
 		t.Fatalf("%q %v", ref, err)
 	}
-	if err := d.Update(ctx, ref, n); err != nil {
+	if err := d.Update(ctx, "500", ref, n); err != nil {
 		t.Fatal(err)
 	}
 	if a.calls[0] != "POST /channels/500/threads" || a.calls[1] != "POST /channels/700/messages" || a.calls[2] != "PATCH /channels/700/messages/900" {
@@ -102,11 +102,11 @@ func TestDiscordThreadSendUpdate(t *testing.T) {
 	if rows := a.bodies[2]["components"].([]any); len(rows) != 0 {
 		t.Fatalf("update keeps buttons %v", rows)
 	}
-	if err := d.Update(ctx, "../x/1", n); err == nil {
+	if err := d.Update(ctx, "500", "../x/1", n); err == nil {
 		t.Fatal("bad ref accepted")
 	}
 	a.fail = true
-	_, err = d.Send(ctx, "", n, nil)
+	_, err = d.Send(ctx, "500", "", n, nil)
 	if err == nil || strings.Contains(err.Error(), "SECRET") || !strings.Contains(err.Error(), "403") {
 		t.Fatalf("error %v", err)
 	}
@@ -179,7 +179,7 @@ func TestDiscordMultiSelect(t *testing.T) {
 	t.Parallel()
 	a := &restAPI{}
 	d := dc(t, a)
-	if _, err := d.Send(context.Background(), "", Note{Kind: "decision", Title: "Which?", Multi: true},
+	if _, err := d.Send(context.Background(), "500", "", Note{Kind: "decision", Title: "Which?", Multi: true},
 		[]Button{{"a", "h:0"}, {"b", "h:1"}, {"c", "h:2"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -193,12 +193,12 @@ func TestDiscordMultiSelect(t *testing.T) {
 		return dEvent{Op: 0, T: "INTERACTION_CREATE", D: json.RawMessage(`{"id":"11","token":"tok_A","type":3,"guild_id":"42","member":{"user":{"id":"` + user +
 			`"}},"data":{"custom_id":"h:multi","component_type":3,"values":["h:2","h:0"]},"message":{"id":"900","channel_id":"700"}}`)}
 	}
-	d.guild = "42"
+	d.guilds = map[string]string{"500": "42"}
 	if _, ok := d.event(pick("6"), nil); ok {
 		t.Fatal("a user outside connect.discord.users counted")
 	}
 	in, ok := d.event(pick("5"), nil)
-	if !ok || in != (Inbound{Picks: "h:2,h:0", Ref: "700/900", By: "5"}) {
+	if !ok || in != (Inbound{Thread: "700", Picks: "h:2,h:0", Ref: "700/900", By: "5"}) {
 		t.Fatalf("%+v %v", in, ok)
 	}
 }
@@ -231,7 +231,7 @@ func TestDiscordReceive(t *testing.T) {
 		}
 		got = append(got, ins...)
 	}
-	if len(got) != 2 || got[0] != (Inbound{Thread: "700", Text: "go on", By: "5"}) || got[1] != (Inbound{Button: "h:0", Ref: "700/900", By: "5"}) {
+	if len(got) != 2 || got[0] != (Inbound{Thread: "700", Text: "go on", By: "5"}) || got[1] != (Inbound{Thread: "700", Button: "h:0", Ref: "700/900", By: "5"}) {
 		t.Fatalf("%+v", got)
 	}
 	ident := ""
@@ -318,8 +318,8 @@ func TestDiscordFromConfig(t *testing.T) {
 	if err != nil || len(cs) != 1 {
 		t.Fatalf("%v %v", cs, err)
 	}
-	if d := cs[0].(*Discord); d.Channel != "500" || !d.Users["5"] || d.Token != dTok {
-		t.Fatalf("%+v", d)
+	if r := cs[0].(*Room); r.ID != "500" || !r.allows("5") || r.Bot.(*Discord).Token != dTok {
+		t.Fatalf("%+v", r)
 	}
 }
 
@@ -327,7 +327,7 @@ func TestDiscordAckStopsWithTheGateway(t *testing.T) {
 	t.Parallel()
 	a := &restAPI{}
 	d := dc(t, a)
-	d.Users = nil
+	d.Channels[0].Users = nil
 	done := make(chan struct{})
 	close(done)
 	d.event(dEvent{Op: 0, T: "INTERACTION_CREATE", D: json.RawMessage(`{"id":"11","token":"tok_A","type":3,"data":{"custom_id":"h:0"}}`)}, done)

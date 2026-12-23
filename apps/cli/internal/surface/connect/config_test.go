@@ -31,8 +31,8 @@ func TestFromConfig(t *testing.T) {
 	if err != nil || len(cs) != 1 {
 		t.Fatalf("%v %v", cs, err)
 	}
-	tg := cs[0].(*Telegram)
-	if tg.Chat != "-100500" || !tg.Users["6"] || len(tg.Users) != 2 {
+	tg := cs[0].(*Room)
+	if tg.ID != "-100500" || !tg.allows("6") || len(tg.Users) != 2 {
 		t.Fatalf("%+v", tg)
 	}
 	if k := Kinds("telegram"); !k["blocked"] || !k["decision"] || !k["pr_merged"] || !k["ci_red"] || k["report"] {
@@ -77,7 +77,7 @@ func TestSlackFromConfig(t *testing.T) {
 	if err != nil || len(cs) != 1 {
 		t.Fatalf("%v %v", cs, err)
 	}
-	if s := cs[0].(*Slack); s.Channel != "C0123456" || !s.Users["U2"] || s.AppToken != "xapp-1-abc" {
+	if s := cs[0].(*Room); s.ID != "C0123456" || !s.allows("U2") || s.Bot.(*Slack).AppToken != "xapp-1-abc" {
 		t.Fatalf("%+v", s)
 	}
 }

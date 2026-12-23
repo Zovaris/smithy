@@ -14,9 +14,9 @@ func (c *calls) backend(name string) Backend {
 	return Backend{
 		Answer: func(id, answer, by string) error { c.got = append(c.got, name+" answer "+id+"="+answer); return nil },
 		Input:  func(s, text, by string) error { c.got = append(c.got, name+" input "+s+"="+text); return nil },
-		Intake: func(idea, by string) error { c.got = append(c.got, name+" idea "+idea); return nil },
-		Start: func(text, by string) (string, error) {
-			c.got = append(c.got, name+" start "+text)
+		Intake: func(q Request) error { c.got = append(c.got, name+" idea "+q.Text); return nil },
+		Start: func(q Request) (string, error) {
+			c.got = append(c.got, name+" start "+q.Text)
 			return "s-" + name, nil
 		},
 		Free: func(id string) bool { return strings.HasPrefix(id, "ask:") },

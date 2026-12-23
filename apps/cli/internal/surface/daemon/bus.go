@@ -132,7 +132,7 @@ func (sv *Server) BusStart(key string, req BusStartReq) (Session, error) {
 	if !InProject(d, projectRoot(pdir)) {
 		return Session{}, fmt.Errorf("%w: a child session starts in its parent's project", errBusDenied)
 	}
-	return sv.newSession(pid, req.Agent, req.Model, req.Effort, d, req.Message, "session:"+pid)
+	return sv.newSession(pid, req.Agent, req.Model, req.Effort, d, req.Message, "session:"+pid, "")
 }
 
 // BusSend delivers text from the session that holds key to session to ("parent": its parent).

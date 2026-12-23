@@ -19,3 +19,5 @@ coverage.*
 Thumbs.db
 /demo/out/
 tools/demo/review/
+# the compose setup's secrets
+/deploy/docker/.env

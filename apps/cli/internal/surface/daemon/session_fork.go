@@ -72,7 +72,7 @@ func (sv *Server) ForkSession(id string, at int64) (Session, error) {
 		return Session{}, err
 	}
 	now := time.Now().UTC()
-	s := Session{ID: fid, Agent: p.Agent, Model: p.Model, Role: p.Role, Provider: p.Provider, Effort: p.Effort, Dir: p.Dir,
+	s := Session{ID: fid, Agent: p.Agent, Model: p.Model, Role: p.Role, Provider: p.Provider, Effort: p.Effort, Dir: p.Dir, Instructions: p.Instructions,
 		Title: p.Title, Status: StatusDone, Created: now, Updated: now, Active: now, ForkOf: id, ForkAt: at}
 	f := &live{s: s}
 	sv.mu.Lock()
