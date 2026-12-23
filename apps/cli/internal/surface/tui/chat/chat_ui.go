@@ -46,6 +46,7 @@ const (
 	overlayBoard     // /board: the task files by status
 	overlayWorkflows // /workflows
 	overlayScheduled // /cron: entries and templates
+	overlayChannels  // /channels: chat channels and bots
 	overlayConfig    // /config: every setting, grouped and searchable
 	overlayMCP       // /tools and /mcps
 	overlayQueue     // /queue: pending messages
@@ -710,6 +711,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.workflowsKey(k)
 	case overlayScheduled:
 		return m.scheduledKey(msg)
+	case overlayChannels:
+		return m.channelsKey(msg)
 	case overlayHelp, overlayInfo:
 		if m.overlay == overlayInfo && m.info.urls != nil {
 			if n, cmd, ok := m.linksKey(k); ok {

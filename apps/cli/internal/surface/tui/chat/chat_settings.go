@@ -3,7 +3,6 @@ package chat
 import (
 	"cmp"
 	"context"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,6 +21,10 @@ type settingsAPI interface {
 	Doctor(ctx context.Context) ([]string, error)
 	Tend(ctx context.Context) (api.TendList, error)
 	Channels(ctx context.Context) (api.ChannelList, error)
+	SaveChannel(ctx context.Context, e api.ChannelEdit) (api.ChannelsSaved, error)
+	RemoveChannel(ctx context.Context, e api.ChannelEdit) (api.ChannelsSaved, error)
+	SaveBot(ctx context.Context, app, bot string, t api.BotTokens) (api.ChannelsSaved, error)
+	RemoveBot(ctx context.Context, app, bot string) (api.ChannelsSaved, error)
 	ConnectTest(ctx context.Context, channel string) (api.ConnectTestResult, error)
 	SessionLinks(ctx context.Context, id string) (api.SessionLinks, error)
 	AddLink(ctx context.Context, id, ref string) (api.SessionLinks, error)
@@ -283,15 +286,7 @@ func (m chatView) settingsCommand(name, arg string) (tea.Model, tea.Cmd) {
 			return r.Results, err
 		}
 	case name == "channels" && len(f) == 0:
-		return m, func() tea.Msg {
-			ctx, cancel := daemonCtx()
-			defer cancel()
-			s, err := api.Channels(ctx)
-			if err != nil {
-				return sessionErrMsg{what: "/channels", err: err}
-			}
-			return settingsDoneMsg{panel: channelsPanel(s)}
-		}
+		return m.openChannels()
 	case name == "doctor":
 		m.info, m.overlay, m.pal = infoPanel{title: "Doctor", lines: []string{"running smithy doctor…"}}, overlayInfo, palette{}
 		return m, func() tea.Msg {
@@ -331,55 +326,6 @@ func keysPanel(s api.Settings) *infoPanel {
 	lines = append(lines, "#ADD OR REPLACE ONE", "-> smithy auth set <service>\tin a terminal; the key is read without echo",
 		"#SERVE", map[bool]string{true: "ok serve on\t/serve off pauses new work", false: "serve off (auto.paused)\t/serve on resumes it"}[s.Serve])
 	return &infoPanel{title: "API keys", lines: lines}
-}
-
-// channelsPanel is /channels: each chat channel by app with its mode, trigger, project and who it
-// hears, or why it is off; how to add one, and the test-send.
-func channelsPanel(l api.ChannelList) *infoPanel {
-	lines := []string{}
-	app := ""
-	for _, c := range l.Channels {
-		if c.App != app {
-			app = c.App
-			lines = append(lines, "#"+strings.ToUpper(app))
-		}
-		mark, what := "ok ", []string{c.Mode}
-		switch c.Trigger {
-		case "all":
-			what = append(what, "all messages")
-		case "tag":
-			what = append(what, "#smithy only")
-		}
-		if c.Project != "" {
-			what = append(what, "in "+filepath.Base(c.Project))
-		} else if c.Mode != "notify" {
-			what = append(what, "default project")
-		}
-		if len(c.Users) == 0 {
-			what = append(what, "hears nobody")
-			if c.Mode != "notify" {
-				mark = "?? "
-			}
-		}
-		if c.Error != "" {
-			mark, what = "!! ", []string{"off: " + c.Error}
-		}
-		lines = append(lines, mark+c.Name+"\t"+strings.Join(what, " · "))
-	}
-	if l.Error != "" {
-		lines = append(lines, "#PROBLEMS")
-		for _, e := range strings.Split(l.Error, "\n") {
-			lines = append(lines, "!! "+e)
-		}
-	}
-	if len(l.Channels) == 0 {
-		lines = append(lines, "#CHANNELS", "none yet")
-	}
-	lines = append(lines, "#ADD ONE", "-> /set connect.<app>.notify <id>\talerts (telegram, slack, discord)",
-		"-> /set connect.<app>.chat <id>\ta message starts a session",
-		"-> connect.channels\tmore, with modes and triggers: docs/settings.md",
-		"#TEST", "-> /channels test [name]\ta test message to one or to all")
-	return &infoPanel{title: "Chat channels", lines: lines, scroll: true}
 }
 
 // tendPanel is /tend: the warden batch and chat session PRs the daemon tends, each with its status, tend's next
