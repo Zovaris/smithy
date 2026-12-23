@@ -21,6 +21,9 @@ const KindInput = "user_input"
 const notesSource = "notes:connect"
 
 func session(id string) string {
+	if i := ideaOf(id); strings.HasPrefix(i, connect.IdeaPrefix) {
+		return i
+	}
 	kind, rest, _ := strings.Cut(id, ":")
 	if kind == "perm" {
 		s, _, _ := strings.Cut(rest, "/")
@@ -49,7 +52,7 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 		}
 		n := connect.Note{Key: "asked|" + d.ID, Kind: "decision", Session: session(d.ID), Title: "Decision needed",
 			Text: line1(d.Question, 500), Decision: d.ID, Options: d.Options, Multi: d.Multi}
-		if strings.HasPrefix(d.ID, "intake:") || strings.HasPrefix(d.ID, "perm:") {
+		if ideaOf(d.ID) != "" || strings.HasPrefix(d.ID, "perm:") {
 			n.Text = lines(d.Question, 3500)
 		}
 		if strings.HasPrefix(d.ID, "merge:") {
@@ -59,6 +62,8 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 			n.Text += "\nReply in this thread to answer."
 		}
 		return n, true
+	case KindIdea, KindIdeaNote:
+		return ideaNoteOf(e)
 	case "event":
 		var ev events.Event
 		if json.Unmarshal(e.Data, &ev) != nil {
@@ -100,8 +105,12 @@ func lines(s string, n int) string {
 	return text.Cut(strings.Join(ls, "\n"), n)
 }
 
-// Input records text from a chat thread as the session's user input.
+// Input records text from a chat thread as the session's user input, or gives it to the idea the
+// thread is about.
 func (sv *Server) Input(session, text, by string) error {
+	if connect.IsIdea(session) {
+		return sv.ideaInput(session, text, by)
+	}
 	sv.mu.Lock()
 	_, ok := sv.sessions[session]
 	sv.mu.Unlock()

@@ -69,7 +69,7 @@ type Server struct {
 	// Route, when set, sends a won answer back to its asker (RouteBack); an error leaves it for Resume.
 	Route func(Decision, Outcome) error
 	// Plan, when set, replaces AgentPlan for chat intake (tests).
-	Plan func(ctx context.Context, dir, idea string) ([]PlanTask, error)
+	Plan func(ctx context.Context, dir string, q PlanAsk) (PlanReply, error)
 	// BenchDir is where bench runs are read from; empty: bench.Dir().
 	BenchDir string
 	// BenchRun, when set, replaces running `smithy <args>` for a web-started bench run (tests).
@@ -131,8 +131,10 @@ type Server struct {
 	folders    map[string]bool // folders local TUIs registered (POST /v1/folders), under mu
 	decisions  map[string]*Decision
 	routed     map[string]bool
-	intakes    map[string]*intakePlan
-	planning   atomic.Bool
+	ideas      map[string]*idea
+	ideaWork   map[string]bool // the idea states a worker runs on
+	ideaNow    string          // the idea the planner has
+	ideaWaits  []time.Duration // replaces ideaWaits (tests)
 	installing atomic.Bool
 	bench      benchRun
 	lastSeq    int64
@@ -177,7 +179,7 @@ func New(st *store.Store, token string, allow []string, log func(string)) (*Serv
 		return nil, errors.New("daemon: empty token")
 	}
 	sv := &Server{st: st, token: token, allow: allow, log: log, started: time.Now(),
-		decisions: map[string]*Decision{}, routed: map[string]bool{}, intakes: map[string]*intakePlan{}, wake: make(chan struct{}), sessions: map[string]*live{}}
+		decisions: map[string]*Decision{}, routed: map[string]bool{}, ideas: map[string]*idea{}, ideaWork: map[string]bool{}, wake: make(chan struct{}), sessions: map[string]*live{}}
 	sv.touch()
 	if err := st.Each(0, func(e store.Event) error {
 		sv.apply(e)
@@ -210,8 +212,8 @@ func (sv *Server) apply(e store.Event) {
 				d.Outcome = &o
 			}
 		}
-	case KindIntake:
-		sv.applyIntake(e.Data)
+	case KindIdea, KindIntake:
+		sv.applyIdea(e)
 	case KindSessionLimits:
 		sv.applyLimits(e.Data, e.Time)
 	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
