@@ -58,6 +58,32 @@ func TestParsePlanTakesOnlyAWholePlan(t *testing.T) {
 	}
 }
 
+// What a person approves is what a worker may add, so each package is a plain registry name.
+func TestAPlanNamesItsPackages(t *testing.T) {
+	t.Parallel()
+	head := "SUMMARY: A shop.\nSTACK: Bun\nPACKAGES: "
+	r, err := ParsePlan(planned(head+"zod, `@types/bun`, zod, github.com/a/b/v2@v2.1.0", "Cart\nPR: 1"), "n1")
+	if err != nil || !slices.Equal(r.Packages, []string{"zod", "@types/bun", "github.com/a/b/v2@v2.1.0"}) {
+		t.Fatalf("%q %v", r.Packages, err)
+	}
+	if r, err := ParsePlan(planned(head+"none", "Cart\nPR: 1"), "n1"); err != nil || len(r.Packages) != 0 {
+		t.Fatalf("%q %v", r.Packages, err)
+	}
+	for _, bad := range []string{"--registry=x", "https://evil.example/x.tgz", "owner/repo", "../x", "a;b", "git+ssh://x", strings.Repeat("p1,", 1) + strings.Join(strings.Split(strings.Repeat("abcdefghijklmnopqrstuvwxyz0123456789", 1), ""), ",")} {
+		if r, err := ParsePlan(planned(head+bad, "Cart\nPR: 1"), "n1"); err == nil {
+			t.Errorf("%q passed as %q", bad, r.Packages)
+		}
+	}
+	it := idea{ID: "idea-0", Rev: 1, Text: "x", Packages: []string{"zod", "@types/bun"}, Tasks: []ideaTask{{PlanTask: PlanTask{Title: "a", PR: 1}}}}
+	was := it.planID()
+	if !strings.Contains(it.planText(), "\nAdds packages: zod, @types/bun\n") || !strings.Contains(it.planDoc(), "Adds packages: zod, @types/bun.") || !slices.Equal(it.record(true).Packages, it.Packages) {
+		t.Fatalf("not shown or not recorded:\n%s", it.planText())
+	}
+	if it.Packages = append(it.Packages, "left-pad"); it.planID() == was {
+		t.Fatal("a plan with another package has the same id")
+	}
+}
+
 func TestMissingToolsAreTheKnownOnesThePlanNames(t *testing.T) {
 	t.Parallel()
 	r := PlanReply{Tools: []string{"bun", "rm", "go"}, Tasks: []PlanTask{{Body: "Run `cargo test` and `evil`, then `python -m x`."}}}

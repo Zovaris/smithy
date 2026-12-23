@@ -32,6 +32,8 @@ every item is ready, merged or blocked, or when `auto.session_hours` passes; wor
    its pull request is ready, `completed` when it is done with no pull request, `blocked` with the
    reason. The loop itself reports a merged pull request as completed, also after this session ended. With `auto.retry_stronger` on, an issue's first
    `blocked` prints `auto retry <Ref> on <tier>` instead: it is queued again on the next tier.
+   Add `--needs-person` when no model can solve it (a denied command, a missing tool, key or
+   package): then it is not tried again until a person approves it.
 
 Tasks with a `Base:` header are part of a chat idea. Branch from that base and open each pull
 request to it; `smithy batch init` sets merge `auto`, so warden merges each one there when it is
