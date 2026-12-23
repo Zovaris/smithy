@@ -19,7 +19,7 @@ spec() {
 }
 if [[ $prompt =~ PLAN-BEGIN-([0-9a-f]+) ]]; then
   n=${BASH_REMATCH[1]} stack="plain Node, as nothing says otherwise"
-  if [[ $prompt == *"<<<CHANGE"*"use Bun"* ]]; then note "change"; stack="Bun, as you asked"; else note "plan"; fi
+  if [[ $prompt == *"<<<REPLY"*"use Bun"* ]]; then note "change"; stack="Bun, as you asked"; else note "plan"; fi
   plan="PLAN-BEGIN-$n
 SUMMARY: A dark mode that is kept.
 STACK: $stack
