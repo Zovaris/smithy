@@ -7,7 +7,7 @@
 FROM node:24-bookworm-slim
 
 # The release to install (a published GitHub release of Zovaris/smithy, v0.28 or later).
-ARG SMITHY_VERSION=0.31.0
+ARG SMITHY_VERSION=0.32.0
 # Agent CLIs by catalog name (apps/cli/internal/agent/agents/catalog/catalog.go). Only entries whose
 # catalog install is "npm install -g <package>" are accepted.
 ARG AGENT_CLIS="claude codex"
@@ -16,9 +16,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
     NPM_CONFIG_UPDATE_NOTIFIER=false
 
 # gh comes from GitHub's official apt repository, its signing key checked against the published
-# fingerprint. tini is PID 1, so agent processes are reaped and signals reach the daemon.
+# fingerprint. tini is PID 1, so agent processes are reaped and signals reach the daemon. smithy reads
+# process start times with ps (procps), so a pid kept in a volume is not taken for a live process.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl git gnupg tini \
+ && apt-get install -y --no-install-recommends ca-certificates curl git gnupg procps tini \
  && install -d -m 0755 /etc/apt/keyrings \
  && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
  && gpg --show-keys --with-colons /etc/apt/keyrings/githubcli-archive-keyring.gpg | grep -q '^fpr:.*:2C6106201985B60E6C7AC87323F3D4EA75716059:' \
@@ -42,18 +43,27 @@ RUN set -eu; \
     done; \
     rm -f /tmp/catalog.go; npm cache clean --force
 
-# A non-root user with a home directory. ~/.smithy is the state dir (data and config).
+# git reaches GitHub over HTTPS with gh's credentials: GH_TOKEN, or a `gh auth login`.
+RUN git config --system credential.https://github.com.helper '!gh auth git-credential'
+
+# A non-root user with a home directory. ~/.smithy is the state dir (data and config). The folders
+# that get a volume exist here, so a new volume takes their owner.
 RUN useradd --create-home --uid 10001 --shell /bin/bash smithy \
- && install -d -o smithy -g smithy /home/smithy/.smithy /work
+ && cd /home/smithy \
+ && install -d -o smithy -g smithy .smithy .claude .codex .config .config/gh /work
+
+COPY --chmod=0755 deploy/docker/entrypoint.sh /usr/local/bin/smithy-entrypoint
 
 USER smithy
-ENV PATH=/home/smithy/.local/bin:$PATH
+# CLAUDE_CONFIG_DIR: Claude Code then keeps .claude.json in the folder too, so one volume holds its login.
+ENV PATH=/home/smithy/.local/bin:$PATH \
+    CLAUDE_CONFIG_DIR=/home/smithy/.claude
 # install.sh (bind-mounted, so nothing is left behind): the release's checksum, then its build
 # attestation through gh (GH_TOKEN from the build secret). No SMITHY_ALLOW_UNATTESTED: without a
 # token the build stops here.
 RUN --mount=type=bind,source=install.sh,target=/tmp/install.sh \
     --mount=type=secret,id=gh_token,required=true,uid=10001 \
-    GH_TOKEN="$(cat /run/secrets/gh_token)" sh /tmp/install.sh --both --yes "$SMITHY_VERSION" \
+    GH_TOKEN="$(cat /run/secrets/gh_token)" sh /tmp/install.sh --yes --no-skills "$SMITHY_VERSION" \
  && smithy version
 
 # State survives restarts: mount a named volume here (see README).
@@ -65,5 +75,6 @@ WORKDIR /work
 ENV SMITHY_DAEMON_LISTEN_ALL=1
 EXPOSE 7477
 
-ENTRYPOINT ["/usr/bin/tini", "--"]
+# The entry point installs the skills on the first daemon start, then becomes the command.
+ENTRYPOINT ["/usr/bin/tini", "--", "smithy-entrypoint"]
 CMD ["smithy", "daemon"]
