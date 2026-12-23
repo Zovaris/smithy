@@ -26,6 +26,7 @@ type oneIssue struct {
 	body, status, kind string
 	minute             int
 	updates            int
+	labels             []any
 }
 
 var linearKinds = map[string]string{"Accepted": "unstarted", "Spec in review": "started", "Approved": "unstarted", "In Progress": "started", "Done": "completed", "Todo": "unstarted"}
@@ -55,7 +56,7 @@ func (o *oneIssue) serve(t *testing.T) {
 		o.mu.Lock()
 		defer o.mu.Unlock()
 		node := map[string]any{"id": "uuid-1", "identifier": "TK-1", "title": "T", "description": o.body, "url": "https://linear.app/x/TK-1",
-			"state": map[string]any{"name": o.status, "type": o.kind}, "labels": map[string]any{"nodes": []any{}}, "team": map[string]any{"key": "TK"},
+			"state": map[string]any{"name": o.status, "type": o.kind}, "labels": map[string]any{"nodes": o.labels}, "team": map[string]any{"key": "TK"},
 			"updatedAt": time.Date(2026, 11, 24, 10, o.minute, 0, 0, time.UTC).Format("2006-01-02T15:04:05.000Z")}
 		data := map[string]any{}
 		switch {
@@ -151,10 +152,15 @@ var specSettings = map[string]string{"auto.enabled": "true", "auto.sources": "bo
 const text = "The export is slow.\r\n\n- keep\tme  \n"
 
 // The spec step on both boards: a local task moved with --status, and a task whose text and status
-// Linear owns. Same steps, same result.
+// Linear owns. Same steps, same result, also for an idea from chat, whose intake label stays on, and with
+// the auto label, which never builds an issue in the spec step.
 func TestSpecStepOnTheBoard(t *testing.T) {
-	for _, synced := range []bool{false, true} {
-		t.Run(fmt.Sprintf("synced %v", synced), func(t *testing.T) {
+	for _, c := range []struct {
+		synced bool
+		labels []string
+	}{{false, nil}, {true, nil}, {false, []string{IntakeLabel}}, {true, []string{IntakeLabel}}, {false, []string{IntakeLabel, "auto"}}, {true, []string{IntakeLabel, "auto"}}} {
+		synced := c.synced
+		t.Run(fmt.Sprintf("synced %v %v", synced, c.labels), func(t *testing.T) {
 			set := map[string]string{"linear.team": "TK", "board.linear_sync": fmt.Sprint(synced)}
 			for k, v := range specSettings {
 				set[k] = v
@@ -164,7 +170,10 @@ func TestSpecStepOnTheBoard(t *testing.T) {
 				t.Fatalf("git init: %v %s", err, out)
 			}
 			RegisterSource()
-			lin := &oneIssue{}
+			lin := &oneIssue{labels: []any{}}
+			for _, l := range c.labels {
+				lin.labels = append(lin.labels, map[string]any{"name": l})
+			}
 			lin.serve(t)
 			move := func(body, status string) {
 				t.Helper()
@@ -192,7 +201,7 @@ func TestSpecStepOnTheBoard(t *testing.T) {
 				}
 			}
 			if !synced {
-				if _, err := b.Add(Task{Title: "T"}); err != nil {
+				if _, err := b.Add(Task{Title: "T", Labels: c.labels}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -262,21 +271,19 @@ func mustSettings(t *testing.T) auto.Settings {
 	return s
 }
 
-func TestIntakeHoldsBackASpec(t *testing.T) {
+// A local idea nobody moved gets no spec and no build, with auto.mode all and the auto label too.
+func TestAnIdeaNobodyMovedGetsNoSpec(t *testing.T) {
 	b := setup(t, specSettings)
 	RegisterSource()
-	if _, err := b.Add(Task{Title: "T", Labels: []string{IntakeLabel}}); err != nil {
+	if _, err := b.Add(Task{Title: "T", Labels: []string{IntakeLabel, "auto"}}); err != nil {
 		t.Fatal(err)
 	}
-	b.Set(1, map[string]string{"status": "Accepted"})
-	serveOnce(t)
-	if runs() != 0 {
-		t.Fatal("a task nobody reviewed got a spec")
-	}
-	b.Set(1, map[string]string{"labels": ""})
-	serveOnce(t)
-	if runs() != 1 {
-		t.Fatalf("%d specs after the review, want 1", runs())
+	for _, st := range []string{"", "Backlog", "Spec in review"} {
+		b.Set(1, map[string]string{"status": st})
+		serveOnce(t)
+		if n, _ := launchedText(t); runs() != 0 || n != 0 {
+			t.Fatalf("in %q: %d specs and %d builds", st, runs(), n)
+		}
 	}
 }
 

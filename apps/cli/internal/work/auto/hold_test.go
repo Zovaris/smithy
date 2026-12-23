@@ -44,3 +44,24 @@ func TestAnIdeaFromChatWaitsForAPersonInEverySource(t *testing.T) {
 		})
 	}
 }
+
+// An idea a person moves to auto.spec_statuses asks for its spec once and is never built from the spec
+// step, whatever its labels and auto.mode; only an auto.statuses status builds it.
+func TestAnIdeaGoesThroughTheSpecStep(t *testing.T) {
+	for _, mode := range []string{"labeled", "all"} {
+		for _, labels := range [][]string{{"intake"}, {"intake", "auto"}} {
+			t.Setenv("SMITHY_HOME", t.TempDir())
+			s := Settings{Mode: mode, Label: "auto", Statuses: []string{"Approved"}, SpecStatuses: []string{"Accepted"}, SpecReview: "Spec in review"}
+			for _, c := range []struct {
+				status        string
+				queued, specs int
+			}{{"Accepted", 0, 1}, {"Accepted", 0, 1}, {"Spec in review", 0, 0}, {"Backlog", 0, 0}, {"Approved", 1, 0}} {
+				got, err := Poll(s, []Source{listSource{"linear", []Issue{{Key: "k", ID: "X-1", Labels: labels, Status: c.status}}}}, io.Discard)
+				st, lerr := Load()
+				if err != nil || lerr != nil || len(got) != c.queued || len(st.ActiveSpecs()) != c.specs {
+					t.Fatalf("%s %v in %s: queued %+v, specs %+v (%v %v)", mode, labels, c.status, got, st.ActiveSpecs(), err, lerr)
+				}
+			}
+		}
+	}
+}

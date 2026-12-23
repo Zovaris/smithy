@@ -546,7 +546,8 @@ func (s *Source) Poll(time.Time) ([]auto.Issue, error) {
 	var out []auto.Issue
 	for _, t := range ts {
 		status, offer := s.status(t), false
-		held := auto.HasIntake(t.Labels)
+		// A local idea is released by its status or by removing the label, a synced one as in Linear.
+		held := auto.HasIntake(t.Labels) && !s.set.Wanted(status)
 		if held && s.lin != nil && t.LinearID != "" {
 			held = s.set.Held(t.Labels, t.LinearStatus)
 		}
