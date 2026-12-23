@@ -187,6 +187,7 @@ smithy wait pr:42                    # until checks finish, merge, conflict or r
 smithy status                        # every task list and batch on this machine
 smithy receipt run -- go test ./...  # record a test run for the PR
 smithy scan                          # secrets in what the change adds
+smithy rules                         # which AGENTS.md rules a CI check or hook can enforce
 ```
 
 `smithy help` lists the commands by task; `smithy help <command>` shows usage, flags and

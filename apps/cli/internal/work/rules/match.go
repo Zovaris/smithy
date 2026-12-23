@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -48,17 +49,15 @@ func words(s string) map[string]bool {
 // The words a rule may use around its command, path or subject. One word outside them (after, on
 // Windows, when, unless, for, …) and the rule is not enforceable: it says more than the check would.
 var (
-	leads     = words("please always also and then you agents must should need needs to have make sure ensure that & just")
-	runs      = words("run execute rerun re-run")
-	passes    = words("pass passes passing green clean succeed succeeds")
-	musts     = words("must should need needs ensure sure keep")
-	subjects  = words("the all our your full whole entire complete unit test tests suite lint linter linters linting type types typecheck type-check typechecks type-checks typechecker typechecking check checks checker checking with using via by is are be running keep")
-	moments   = words("before prior to every each any the a an your you and or commit commits committing push pushing pushes pr prs pull request requests merge merging merges open opening opens create creating submit submitting send sending finish finishing done handing off review")
-	editWords = words("please always also you agents must should ever any the all file files anything content contents in inside under of folder directory or and be to edit modify change touch alter update delete edited modified changed touched altered updated deleted")
-	edits     = words("edit modify change touch alter update edited modified changed touched altered updated")
-	nots      = words("never not don't dont mustn't shouldn't")
-	byHand    = words("hand manually directly")
-	labels    = words("important note must rule rules always required testing tests linting lint commits ci")
+	leads    = words("please always also and then you agents must should need needs to have make sure ensure that & just")
+	runs     = words("run execute rerun re-run")
+	passes   = words("pass passes passing green clean succeed succeeds")
+	musts    = words("must should need needs ensure sure keep")
+	subjects = words("the all our your full whole entire complete unit test tests suite lint linter linters linting type types typecheck type-check typechecks type-checks typechecker typechecking check checks checker checking with using via by is are be running keep")
+	moments  = words("before prior to every each any the a an your you and or commit commits committing push pushing pushes pr prs pull request requests merge merging merges open opening opens create creating submit submitting send sending finish finishing done handing off review")
+	nots     = words("never not don't dont mustn't shouldn't")
+	byHand   = words("hand manually directly")
+	labels   = words("important note must rule rules always required testing tests linting lint commits ci")
 )
 
 // token is a word outside code, lower-cased, or a code span with its text as written.
@@ -232,43 +231,67 @@ func (r *repo) commands(ts []token) ([]Check, string) {
 	return out, ""
 }
 
-var pathRe = regexp.MustCompile(`^[A-Za-z0-9_.@+][A-Za-z0-9_.@+/*-]*$`)
+var (
+	pathRe  = regexp.MustCompile(`^[A-Za-z0-9_.@+*][A-Za-z0-9_.@+/*-]*$`)
+	not     = `(?:never|(?:must |should |do )not|don't|dont|mustn't|shouldn't) (?:ever )?`
+	files   = `(?:(?:any|the|all|of|file|files|anything|contents?|in|inside|under|folder|directory) )*`
+	paths   = files + `§(?:(?: and| or)?(?: the)? §)*(?: files?| folders?| director(?:y|ies))?`
+	verbs   = `(?:edit|modify|change|touch|alter|update|delete|make (?:any )?changes to)`
+	done    = `(?:edited|modified|changed|touched|altered|updated|deleted)`
+	noEdit  = regexp.MustCompile(`^(?:please |always |also |you |agents )*` + not + verbs + `(?: (?:or |and )?` + verbs + `)* ` + paths + `$`)
+	noEdit2 = regexp.MustCompile(`^` + paths + ` ` + not + `be ` + done + `(?: (?:or |and )?` + done + `)*$`)
+	edits   = regexp.MustCompile(` (?:edit|modify|change|touch|alter|update|make (?:any )?changes|be ` + done + `)\b`)
+	lockRe  = regexp.MustCompile(`(^|/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|bun\.lockb?|go\.sum|[A-Za-z]+\.lock)$`)
+)
 
-// forbidden matches "never edit X": files that exist must not change or go; new ones may come.
+const byTool = "a tool changes these files too, and a diff doesn't show who made a change"
+
+// forbidden matches "never edit X" and "X must not be edited": files that exist must not change or
+// go; new ones may come.
 func (r *repo) forbidden(ts []token) ([]Check, string) {
-	if count(ts, nots) == 0 || count(ts, edits) == 0 {
+	if count(ts, nots) == 0 {
 		return nil, ""
 	}
-	if count(ts, byHand) > 0 {
-		return nil, "it allows changes a tool makes, and a diff doesn't show who made them"
+	var names, w []string
+	for _, t := range ts {
+		switch {
+		case t.code, strings.ContainsAny(t.text, "./") && len(t.text) > 2:
+			names, w = append(names, t.text), append(w, "§")
+		default:
+			w = append(w, t.low)
+		}
 	}
-	var specs []string
-	why := ""
-	rest := slices.DeleteFunc(slices.Clone(ts), func(t token) bool {
-		if !t.code && (!strings.ContainsAny(t.text, "./") || strings.HasPrefix(t.text, ".") && len(t.text) < 3) {
-			return false
-		}
-		spec, w := r.pathspec(t.text)
-		if w != "" {
-			why = w
-		}
-		specs = append(specs, spec)
-		return true
-	})
+	s := strings.Join(w, " ")
 	switch {
-	case len(specs) == 0:
+	case !edits.MatchString(s):
+		return nil, ""
+	case count(ts, byHand) > 0:
+		return nil, byTool
+	case len(names) == 0:
 		return nil, "it names no file or folder"
-	case count(ts, nots) != 1 || !only(rest, nots, editWords):
+	case !noEdit.MatchString(s) && !noEdit2.MatchString(s):
 		return nil, notPlain
-	case why != "":
-		return nil, why
+	}
+	var specs, raw []string
+	for _, n := range names {
+		spec, why := r.pathspec(n)
+		if why != "" {
+			return nil, why
+		}
+		if lockRe.MatchString(n) {
+			return nil, byTool
+		}
+		specs, raw = append(specs, "'"+spec+"'"), append(raw, spec)
+	}
+	if ghx.GitOK(ghx.Exec{}, r.root, append([]string{"grep", "-qiE", `(code |auto(matically)?[ -]?)generated|@generated`, "--"}, raw...)...) {
+		return nil, byTool
 	}
 	sh := `bad=$(for c in $commits; do git diff-tree --no-commit-id --name-only -r --no-renames --diff-filter=MDT "$c" -- ` +
 		strings.Join(specs, " ") + ` || exit 1; done); test -z "$bad" || { echo "must not be edited: $bad" >&2; exit 1; }`
 	return []Check{{Kind: Forbidden, Command: sh, Note: "changed or deleted files fail; new files pass"}}, ""
 }
 
-// pathspec is a single-quoted git pathspec for a path or glob that matches files git tracks.
+// pathspec is a git pathspec, safe in single quotes, for a path or glob that matches files git tracks.
 func (r *repo) pathspec(p string) (string, string) {
 	bad := "`" + p + "` matches no file git tracks here"
 	p = strings.TrimPrefix(p, "./")
@@ -285,14 +308,14 @@ func (r *repo) pathspec(p string) (string, string) {
 	if !r.tracked(spec) {
 		return "", bad
 	}
-	return "'" + spec + "'", ""
+	return spec, ""
 }
 
 var (
-	depWord = `(?:direct |runtime |third-party |external )*(?:dependencies|packages|modules|libraries)`
+	depNoun = `(?:direct |runtime |third-party |external )*(?:dependencies|packages|modules|libraries)`
 	depList = `§(?:,? ?(?:and |or )?§)*`
-	depsRe  = regexp.MustCompile(`^(?:use |we |you |may |only |the )*(?:only (?:use |add |import )?(?:these |the following )?` + depWord + `|(?:allowed|approved) ` + depWord + `(?: only)?|only depend on)(?: are)?(?: allowed| approved)? ` + depList + `(?: are)?(?: allowed| approved)?$`)
-	onlyAre = regexp.MustCompile(`^only ` + depList + ` (?:is|are) allowed as ` + depWord + `$`)
+	depsRe  = regexp.MustCompile(`^(?:use |we |you |may |only |the )*(?:only (?:use |add |import )?(?:these |the following )?` + depNoun + `|(?:allowed|approved) ` + depNoun + `(?: only)?|only depend on)(?: are)?(?: allowed| approved)? ` + depList + `(?: are)?(?: allowed| approved)?$`)
+	onlyAre = regexp.MustCompile(`^only ` + depList + ` (?:is|are) allowed as ` + depNoun + `$`)
 	noDeps  = regexp.MustCompile(`^(?:use |we |have |allow )*(?:no|zero) (?:runtime |third-party |external )+(?:dependencies|packages|modules|libraries)(?: allowed| are allowed)?$`)
 	stdlib  = regexp.MustCompile(`^(?:use |the |please |always )*(?:only (?:use )?(?:the )?(?:go )?standard library|(?:go )?standard library only|(?:go )?stdlib only)$`)
 	depName = regexp.MustCompile(`^@?[A-Za-z0-9][A-Za-z0-9_.~/@-]*$`)

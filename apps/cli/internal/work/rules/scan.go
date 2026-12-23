@@ -143,9 +143,7 @@ func clauses(file, body string) []clause {
 		for _, p := range parents {
 			around = append(around, p.text)
 		}
-		for _, h := range heads[2:] {
-			around = append(around, h)
-		}
+		around = append(around, heads[2:]...)
 		for _, a := range around {
 			if negated.MatchString(a) || conditional.MatchString(a) {
 				return a
