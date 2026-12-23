@@ -1,0 +1,26 @@
+.chan-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.chan-form .sph-textarea {
+  width: 100%;
+  resize: vertical;
+}
+.chan-form .sph-field__description {
+  overflow-wrap: anywhere;
+}
+#set-channels .btns,
+#set-bots .btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chan-form .sph-combobox,
+.chan-form .sph-combobox__trigger {
+  width: 100%;
+}
+/* A question that is all in its description has no body. */
+.sph-alert-dialog .sph-dialog__content:empty {
+  display: none;
+}

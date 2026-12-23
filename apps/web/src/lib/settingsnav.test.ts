@@ -231,7 +231,7 @@ describe("test result line", () => {
   it("rewrites the no-connector error and keeps the rest", () => {
     expect(
       testLine("no chat connector is set up (connect.<telegram|slack|discord>.notify or .chat, and its token)"),
-    ).toBe("No channel is set up yet: add a Telegram, Slack or Discord channel below.");
+    ).toBe("No channel is set up yet: add one first.");
     expect(testLine("telegram: sent")).toBe("telegram: sent");
   });
 });

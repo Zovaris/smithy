@@ -175,6 +175,9 @@ func channelWords(c api.Channel) string {
 	return strings.Join(what, " · ")
 }
 
+// blankRow is one empty row between two parts of a box.
+var blankRow = boxItem{label: " ", static: true}
+
 // wrapped are static rows with a long text under the row they belong to.
 func (m chatView) wrapped(glyph string, c color.Color, s string, bw int) (out []boxItem) {
 	for _, l := range strings.Split(ansi.Wordwrap(text.Clean(s), max(bw-12, 16), ""), "\n") {
@@ -202,9 +205,9 @@ func (m chatView) channelsBox(screen []string, w, h int) []string {
 	}
 	switch {
 	case v.busy != "":
-		items = append(items, boxItem{}, boxItem{glyph: t.G.Wait, color: t.Muted, label: v.busy, static: true})
+		items = append(items, blankRow, boxItem{glyph: t.G.Wait, color: t.Muted, label: v.busy, static: true})
 	case v.note != "":
-		items = append(items, boxItem{})
+		items = append(items, blankRow)
 		for _, l := range strings.Split(v.note, "\n") {
 			items = append(items, m.wrapped(t.G.Dot, t.Muted, l, bw)...)
 		}
@@ -262,6 +265,9 @@ func (m chatView) channelItems(bw int) (items []boxItem) {
 	}
 	for i, b := range v.l.Bots {
 		it := boxItem{glyph: t.G.On, color: t.Ok, label: v.app(b.App).Label + " " + b.Name, hint: countOf(b.Channels, "channel")}
+		if b.Channels == 0 {
+			it.glyph, it.color, it.hint = t.G.Off, t.Muted, "no channel uses it"
+		}
 		if b.Error != "" {
 			it.glyph, it.color, it.hint = t.G.Fail, t.Err, "off: "+b.Error
 		}
@@ -282,7 +288,7 @@ func (m chatView) channelItems(bw int) (items []boxItem) {
 		}
 	}
 	if !v.l.Editable {
-		items = append(items, boxItem{}, boxItem{glyph: t.G.Dot, color: t.Muted, label: "only the daemon's own machine can change these", static: true})
+		items = append(items, blankRow, boxItem{glyph: t.G.Dot, color: t.Muted, label: "only the daemon's own machine can change these", static: true})
 	}
 	return items
 }
@@ -717,15 +723,15 @@ func (m chatView) channelFormBox(screen []string, w, h int) []string {
 		if f.was.App == "telegram" && f.was.Mode == "notify" {
 			s += " An alerts channel of the list does not take idea: and /server messages."
 		}
-		items = append(items, boxItem{})
+		items = append(items, blankRow)
 		items = append(items, m.wrapped(t.G.Dot, t.Muted, s, bw)...)
 	}
 	if f.err != "" {
-		items = append(items, boxItem{})
+		items = append(items, blankRow)
 		items = append(items, m.wrapped(t.G.Fail, t.Err, f.err, bw)...)
 	}
 	if v.busy != "" {
-		items = append(items, boxItem{}, boxItem{glyph: t.G.Wait, color: t.Muted, label: v.busy, static: true})
+		items = append(items, blankRow, boxItem{glyph: t.G.Wait, color: t.Muted, label: v.busy, static: true})
 	}
 	foot := "  " + keyHints(t, "ctrl+s", "save", "↑↓", "field", "←→", "choose", "esc", "back")
 	return m.overBox(screen, m.floatBox(bw, bh, "", title, items, sel, foot), w)

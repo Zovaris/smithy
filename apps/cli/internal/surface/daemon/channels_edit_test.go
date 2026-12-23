@@ -66,6 +66,18 @@ func TestChannelsAreEditedOverTheAPI(t *testing.T) {
 	if _, err := c.SaveChannel(ctx, api.ChannelEdit{Rev: l.Rev, At: -1, Channel: ch}); fieldOf(err) != "rev" {
 		t.Fatalf("saved on old settings: %v", err)
 	}
+	if _, err := c.SaveBot(ctx, "telegram", "default", api.BotTokens{Token: tokB}); fieldOf(err) != "token" {
+		t.Fatalf("one token for two bots: %v", err)
+	}
+	two := ch
+	two.Name, two.Bot = "second", "default"
+	s2, err := c.SaveChannel(ctx, api.ChannelEdit{Rev: s.List.Rev, At: -1, Channel: two})
+	if err != nil || !strings.HasSuffix(s2.List.Channels[1].Shared, ": shop, second.") || s2.List.Channels[1].Error == "" {
+		t.Fatalf("%+v %v", s2, err)
+	}
+	if s, err = c.RemoveChannel(ctx, api.ChannelEdit{Rev: s2.List.Rev, At: 1}); err != nil {
+		t.Fatal(err)
+	}
 	ch.Users = []string{"@ana"}
 	if _, err := c.SaveChannel(ctx, api.ChannelEdit{Rev: s.List.Rev, At: 0, Channel: ch}); fieldOf(err) != "users" {
 		t.Fatalf("%v", err)

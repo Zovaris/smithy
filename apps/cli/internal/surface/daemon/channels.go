@@ -74,7 +74,7 @@ func (sv *Server) applyChannels() bool {
 var chatApps = []api.ChatApp{
 	{Name: "telegram", Label: "Telegram",
 		Channel: "Open the group at web.telegram.org: its id is the number after # in the address, minus sign included (-100…). The group needs Topics on and the bot as an admin that can manage topics.",
-		Users:   "Numbers, not @names: each person sends any message to @userinfobot, which answers with their id.",
+		Users:   "Numbers, not @names: a bot such as @userinfobot (not smithy's) answers a message with the sender's id.",
 		Token:   "@BotFather gives it when you make the bot with /newbot, or with /token later."},
 	{Name: "slack", Label: "Slack",
 		Channel: "Open the channel, click its name, and copy the Channel ID at the bottom of About (C…). Then /invite the bot there.",
@@ -119,10 +119,12 @@ func sharedNote(v connect.View, s connect.Status) string {
 		return ""
 	}
 	var names []string
-	for _, o := range with {
-		names = append(names, text.Clean(o.Name))
+	for _, o := range v.Channels { // in list order, s in its place
+		if o.Key() == s.Key() || slices.ContainsFunc(with, func(w connect.Status) bool { return w.Key() == o.Key() }) {
+			names = append(names, text.Clean(o.Name))
+		}
 	}
-	return "Same place as " + strings.Join(names, ", ") + ". A bot answers when it is mentioned; other messages go to the first of these in the list that takes them."
+	return "Several bots share this place. A mention picks the bot; any other message goes to the first that takes it: " + strings.Join(names, ", ") + "."
 }
 
 // listChannels is GET /v1/connect/channels: the channels and bots of the current config, on or off.
