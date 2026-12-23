@@ -145,6 +145,7 @@ export type Decision = {
   other?: boolean;
   asked: string;
   session?: string;
+  until?: string;
   outcome?: Outcome;
 };
 

@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -230,16 +231,14 @@ func (sv *Server) Ingest(e events.Event, source string) {
 		sv.tellSpec(e)
 	case "secret_ask":
 		if source == ProxySource {
-			if err := sv.Ask(events.DecisionID(e, ""), "Allow "+line1(e.Detail, 300)+"?", []string{"approve", "deny"}); err != nil {
-				_ = events.AppendProxy(events.Event{Kind: "secret_denied", ID: e.ID, Detail: "daemon could not record the ask: " + text.Clean(err.Error())})
-			}
+			sv.askSecret(e)
 		}
 	case "secret_approved", "secret_denied":
 		if source != ProxySource {
 			return
 		}
 		ans := map[string]string{"secret_approved": "approve", "secret_denied": "deny"}[e.Kind]
-		sv.closeAnswered(events.DecisionID(e, ""), ans, "proxy")
+		sv.closeAnswered(events.DecisionID(e, ""), ans, cmp.Or(line1(e.Source, 80), "proxy"))
 	case "stage":
 		card := readCard(e.Batch, e.Item)
 		switch e.Detail {
@@ -310,19 +309,21 @@ func routable(id string) bool {
 	return strings.HasPrefix(id, "secret:") || strings.HasPrefix(id, "merge:") || strings.HasPrefix(id, "decide:") || ideaOf(id) != ""
 }
 
-// RouteBack hands an answer to its asker: the proxy's approve/deny event for a secret (the path
-// smithy proxy approve|deny takes, same id), the item's card (answer, answer_id, answered_by) for
+// RouteBack hands an answer to its asker: the proxy's approve/deny event for a secret (one an older
+// daemon recorded but never handed over; answerSecret writes it first), the item's card (answer, answer_id, answered_by) for
 // warden items.
 func RouteBack(d Decision, o Outcome) error {
 	kind, rest, _ := strings.Cut(d.ID, ":")
 	by := text.Clean(o.By)
 	switch kind {
 	case "secret":
-		k := map[string]string{"approve": "secret_approved", "deny": "secret_denied"}[o.Answer]
-		if k == "" {
+		if o.Answer != "approve" && o.Answer != "deny" {
 			return fmt.Errorf("secret answer must be approve or deny, got %q", o.Answer)
 		}
-		return events.AppendProxy(events.Event{Kind: k, ID: rest, Detail: "answered by " + by})
+		if _, _, err := events.AnswerSecret(rest, o.Answer == "approve", by); !errors.Is(err, events.ErrNoAsk) {
+			return err
+		}
+		return nil
 	case "merge", "decide":
 		parts := strings.Split(rest, "/")
 		if len(parts) < 2 {
