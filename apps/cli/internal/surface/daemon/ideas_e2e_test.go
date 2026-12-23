@@ -191,7 +191,7 @@ esac
 	old := posted("200", "plain Node")
 	dc.Say(old.Place, "5", "use Bun")
 	plan := posted("200", "Bun, as you asked")
-	for _, s := range []string{"dark mode in the shop", "1. Dark mode\n2. Remember the choice\n3. Search\n2 pull requests: 1-2, 3\n", "Missing on this machine: zig", "Build this? Reply to change it."} {
+	for _, s := range []string{"dark mode in the shop", "1. Dark mode\n2. Remember the choice\n3. Search\n2 pull requests: 1-2, 3\n", "Missing on this machine: zig", "Build this? Reply to ask or to change it."} {
 		if !strings.Contains(strings.ReplaceAll(plan.Text, `\`, ""), s) {
 			t.Fatalf("the plan lacks %q: %q", s, plan.Text)
 		}

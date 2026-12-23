@@ -118,11 +118,11 @@ func TestAPlanIsChangedUpToTheLimit(t *testing.T) {
 	c.say("1", "", "#smithy x")
 	first := c.see("t1", "1. v1")
 	old := sv.Pending()[0].ID
-	if !strings.HasSuffix(first.n.Text, "Build this? Reply to change it.") || len(first.btns) != 3 || first.n.File == nil || !strings.Contains(first.n.File.Text, "do v1") {
+	if !strings.HasSuffix(first.n.Text, "Build this? Reply to ask or to change it.") || len(first.btns) != 3 || first.n.File == nil || !strings.Contains(first.n.File.Text, "do v1") {
 		t.Fatalf("plan %+v", first)
 	}
 	c.say("2", "t1", "use 123456789:"+strings.Repeat("A", 35))
-	c.see("t1", "looks like it carries a secret, so it is not used")
+	c.see("t1", "That message was not taken: it looks like it carries a secret")
 	c.say("3", "t1", "no login please")
 	c.see("t1", "1. v2")
 	if q := asked[1]; q.Change != "no login please" || !strings.Contains(q.Plan, "do v1") || q.Idea != "x" {
@@ -140,12 +140,16 @@ func TestAPlanIsChangedUpToTheLimit(t *testing.T) {
 	}
 	rest(t, sv)
 	last := c.see("t1", "This plan was changed 5 times, which is the limit.\n\nBuild this?")
-	if strings.Contains(last.n.Text, "Reply to change it") || sv.Pending()[0].Other {
+	if strings.Contains(last.n.Text, "Reply to ask") || sv.Pending()[0].Other {
 		t.Fatalf("at the limit %+v", last.n)
 	}
 	n := len(asked)
+	heard := answering(sv, "It is Go.")
 	c.say("30", "t1", "once more")
-	c.see("t1", "Answer approve, manual or cancel")
+	c.see("t1", "It is Go.")
+	if got := heard(); len(got) != 1 || !strings.Contains(got[0], "can be changed no more") {
+		t.Fatalf("the session heard %q", got)
+	}
 	if _, err := sv.Answer(sv.Pending()[0].ID, "once more", "me"); err == nil {
 		t.Fatal("a sixth change was taken")
 	}
@@ -248,11 +252,15 @@ func TestTheThreadHearsWhatStopsABuild(t *testing.T) {
 		sv.Ingest(events.Event{T: now, Kind: kind, Batch: "auto-1", Item: "01", Detail: detail, PR: pr}, "tail:events")
 	}
 	ev("stage", "blocked", "")
-	if p := c.see("t1", "TK-1 is blocked: the worker may not run bun. The rest of that pull request waits for it."); !strings.Contains(p.n.Text, "\nWhen that is fixed, move TK-1 to Approved again.") {
-		t.Fatalf("told %q", p.n.Text)
+	p := c.see("t1", "the worker may not run bun. The rest of that pull request waits for it.\nWrite here to sort it out with me. When it is fixed, press Try again.")
+	if p.n.Title != "TK-1 is blocked" || len(p.btns) != 2 {
+		t.Fatalf("told %+v", p)
 	}
 	ev("retry_stronger", "", "")
 	c.see("t1", "TK-1 is tried once more with a stronger model.")
+	if now, _ := c.room.last("200/t1", "may not run bun"); !strings.Contains(now.upd, "Answered: started again with a stronger model") {
+		t.Fatalf("the buttons stayed: %+v", now)
+	}
 	ev("outcome", "closed", "https://github.com/o/r/pull/1")
 	c.see("t1", "The pull request of TK-1 was closed without merging.")
 	n := len(sv.Pending())
