@@ -11,6 +11,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/plan"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
 // Usage is the text for `smithy auto --help`.
@@ -26,7 +27,9 @@ Autonomous intake (settings auto.*; state in ~/.smithy/auto/state.json).
   report  writes back to the issue: started, completed or blocked (GitHub: a comment; Linear: a comment,
           the workflow state and the PR attached); the issue is <source>:<id> (linear:TES-1 or
           linear:<uuid>) or a bare id taken by auto take
-  status  queue, today's count and cap, hours, last poll per source, watcher alive or stale, serve
+  specs   an issue in one of auto.spec_statuses gets a spec below its text instead of a build; the
+          serve loop writes them, a person approves one by moving it to one of auto.statuses
+  status  queue, specs, today's count and cap, hours, last poll per source, watcher alive or stale, serve
   serve   the unattended loop in the foreground (via smithy daemon), no tokens while idle: polls every auto.every and per
           task dir from take starts one headless orchestrator (smithy agent with the auto profile, running
           tend auto once <dir>, log in ~/.smithy/auto/sessions/), one at a time; --agent <cli> (default
@@ -211,7 +214,11 @@ func printStatus(st Status) {
 		}
 		fmt.Printf("source %s: last poll %s\n", src, last)
 	}
-	fmt.Printf("today: %d/%d\n", st.Today, st.Cap)
+	specs := ""
+	if st.SpecsToday > 0 {
+		specs = fmt.Sprintf(" (%d launched, %s)", st.Today-st.SpecsToday, text.Plural(st.SpecsToday, "spec run", "spec runs"))
+	}
+	fmt.Printf("today: %d/%d%s\n", st.Today, st.Cap, specs)
 	hours, open := "any time", "open"
 	if st.Hours != "" {
 		hours = st.Hours
@@ -223,6 +230,12 @@ func printStatus(st Status) {
 	fmt.Printf("queue: %d\n", st.Queued)
 	for _, q := range st.Queue {
 		fmt.Printf("  %s %s %s %s %s\n", q.Source, q.ID, dash(q.Model), dash(q.Speed), q.URL)
+	}
+	if len(st.Specs) > 0 {
+		fmt.Printf("specs: %d\n", len(st.Specs))
+	}
+	for _, sp := range st.Specs {
+		fmt.Printf("  %s %s %s %s\n", sp.Source, sp.ID, sp.Doing(st.Serve), Clean(sp.URL))
 	}
 }
 
