@@ -370,6 +370,9 @@ larger one into pull requests that can each be reviewed and merged alone.
   one is yours to merge; `auto.merge` changes nothing about it.
 - A pull request that depends on another starts when you have merged that one.
 - With Manual every task gets its own pull request to the default branch, in the same order.
+- The plan lists the packages the build adds, and Approve allows exactly those: a worker adds them with
+  `smithy deps add`, which uses the project's package manager and runs no install scripts. Any other package
+  is refused, and the task is blocked with its name.
 - CI must run on pull requests to `idea/**` branches, or `ci.none` be `true` in a repo without CI; else a task
   never turns green and the thread says it was not merged.
 
@@ -458,7 +461,7 @@ machine, with a fine-grained, repo-scoped GitHub token and a test or least-privi
 
   | Harness | Allow-list |
   |---|---|
-  | Claude Code | smithy's allow-list: explicit git/gh subcommands, the usual test, lint and build commands (`go test`, `node --test`, `npm run`, `cargo test`, `pytest`, `make test`…) and installs from a lockfile (`npm ci`); config edits, credential and network commands, and secret files denied |
+  | Claude Code | smithy's allow-list: explicit git/gh subcommands, the usual test, lint and build commands (`go test`, `node --test`, `npm run`, `cargo test`, `pytest`, `make test`…) installs from a lockfile (`npm ci`) and `smithy deps add` for the packages an approved plan names; config edits, credential and network commands, and secret files denied |
   | Codex | its workspace-write sandbox, network on (push needs it), approvals off; `auto.sandbox native` turns its network off |
   | OpenCode | smithy's allow-list as `OPENCODE_PERMISSION` rules: bash allow-list, web fetch and outside directories denied, secret files denied for read and edit (also for `--readonly` runs such as the intake planner) |
   | Any CLI over ACP (`AGENT_PROTOCOL=acp`) | each permission request goes through the same allow-list: a command must match an allowed rule and no denied one (no `;`, `&&`, pipes, redirects or `$`), edits stay inside the worktree and off denied paths, reads off secret paths; fetch, delete, move and anything smithy can't classify are rejected |

@@ -612,3 +612,26 @@ func TestDailyLimitDefaultSavedAndUnlimited(t *testing.T) {
 		t.Fatalf("0 = no daily limit: %+v %v", r, err)
 	}
 }
+
+// An orchestrator that reported its issue did look at it: the issue is not launched again by itself.
+func TestAReportedIssueIsNotRequeued(t *testing.T) {
+	home(t)
+	plans := t.TempDir()
+	src := &fakeSource{name: "github", issues: []Issue{{ID: "7", Title: "fix", Body: "do it", Labels: []string{"auto"}}}}
+	if _, err := Poll(defaults(), []Source{src}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Take(defaults(), 0, func(slug string) (string, error) {
+		d := filepath.Join(plans, slug)
+		return d, os.MkdirAll(d, 0o755)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := recordReport("github", "7", "blocked", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if n, gaveUp, err := Requeue(r.Dir); n != 0 || len(gaveUp) != 0 || err != nil {
+		t.Fatalf("requeued %d, gave up %v, %v", n, gaveUp, err)
+	}
+}

@@ -64,6 +64,7 @@ type PlanReply struct {
 	// Stack is what the plan builds with and where that comes from; Tools the commands it needs.
 	Stack     string
 	Tools     []string
+	Packages  []string // new dependencies: what the workers may add
 	Decisions []string
 	Tasks     []PlanTask
 }
@@ -140,6 +141,8 @@ func (r *PlanReply) head(l string) error {
 		r.Stack = v
 	} else if v, ok := planField(l, "TOOLS"); ok {
 		r.Tools = words(v)
+	} else if v, ok := planField(l, "PACKAGES"); ok {
+		r.Packages = listed(v)
 	} else if v, ok := planField(l, "DECISION"); ok && v != "" {
 		r.Decisions = append(r.Decisions, v)
 	} else {
@@ -167,10 +170,19 @@ func (t *PlanTask) head(l string, err *error) bool {
 	return ok
 }
 
-// words are the items of a comma list, without "none".
-func words(s string) []string {
-	ws := strings.FieldsFunc(strings.ToLower(s), func(c rune) bool { return c == ',' || c == ' ' || c == '`' })
-	return slices.DeleteFunc(ws, func(w string) bool { return w == "none" })
+// words are the items of a comma list in lower case, without "none".
+func words(s string) []string { return listed(strings.ToLower(s)) }
+
+// listed are the items of a comma list, each once, without "none".
+func listed(s string) []string {
+	ws := strings.FieldsFunc(s, func(c rune) bool { return c == ',' || c == ' ' || c == '`' })
+	var out []string
+	for _, w := range ws {
+		if w != "none" && !slices.Contains(out, w) {
+			out = append(out, w)
+		}
+	}
+	return out
 }
 
 // check holds the plan to what the rest relies on: sizes, dependencies on earlier tasks only (so there
@@ -185,13 +197,21 @@ func (r *PlanReply) check() error {
 	if len(r.Decisions) > maxDecisions {
 		return fmt.Errorf("the plan has %d decisions, over %d", len(r.Decisions), maxDecisions)
 	}
-	top := append([]string{r.Summary, r.Stack, strings.Join(r.Tools, " ")}, r.Decisions...)
+	top := append([]string{r.Summary, r.Stack, strings.Join(r.Tools, " "), strings.Join(r.Packages, " ")}, r.Decisions...)
 	if s := proof.Secret(strings.Join(top, "\n")); s != "" {
 		return fmt.Errorf("the plan looks like it carries a secret (%s), so it was dropped", s)
 	}
 	for _, f := range top {
 		if len([]rune(f)) > 1000 {
 			return errors.New("the summary, the stack, the tools or a decision is over 1000 characters")
+		}
+	}
+	if len(r.Packages) > auto.MaxPackages {
+		return fmt.Errorf("the plan adds %d packages, over %d", len(r.Packages), auto.MaxPackages)
+	}
+	for _, p := range r.Packages {
+		if !auto.PackageName(p) {
+			return fmt.Errorf("%q in PACKAGES is not the name of a package", line1(p, 60))
 		}
 	}
 	size, pr := 0, 1
@@ -289,6 +309,7 @@ PLAN-BEGIN-` + nonce + `
 SUMMARY: <what gets built, at most 3 short sentences, on one line>
 STACK: <languages, runtime, test runner and main libraries, and whether the idea, an answer or the repository says so>
 TOOLS: <the commands a developer must have installed to build and test it, such as go, bun; or none>
+PACKAGES: <every new dependency the build adds, runtime or development, by its registry name, such as zod, @types/bun; or none. The build can add no other, so forget none and list only what it needs>
 DECISION: <one other choice you made, and why, on one line; repeat the line for each, or leave it out>
 TASK-` + nonce + ` 1: <short title>
 AFTER: <numbers of the earlier tasks it needs, such as 1, 2; or none>

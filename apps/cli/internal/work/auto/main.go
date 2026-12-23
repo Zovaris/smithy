@@ -15,7 +15,7 @@ import (
 )
 
 // Usage is the text for `smithy auto --help`.
-const Usage = `usage: smithy auto on | off | poll [--source <s>] | take [--max <n>] | report <source:id> <state> [--pr <url>] | status [--json] | serve [--agent <cli>] [--once] [--max-hours <n>]
+const Usage = `usage: smithy auto on | off | poll [--source <s>] | take [--max <n>] | report <source:id> <state> [--pr <url>] [--needs-person] | status [--json] | serve [--agent <cli>] [--once] [--max-hours <n>]
 Autonomous intake (settings auto.*; state in ~/.smithy/auto/state.json).
   on, off turns auto mode on or off (auto.enabled, user settings; default off): the daemon polls and
           launches only while it is on, from its next tick; auto.paused holds launches while on
@@ -26,7 +26,8 @@ Autonomous intake (settings auto.*; state in ~/.smithy/auto/state.json).
           "auto none: <why>"
   report  writes back to the issue: started, completed or blocked (GitHub: a comment; Linear: a comment,
           the workflow state and the PR attached); the issue is <source>:<id> (linear:TES-1 or
-          linear:<uuid>) or a bare id taken by auto take
+          linear:<uuid>) or a bare id taken by auto take; blocked --needs-person skips the retry on a
+          stronger model, for what no model can solve
   specs   an issue in one of auto.spec_statuses gets a spec below its text instead of a build; the
           serve loop writes them, a person approves one by moving it to one of auto.statuses
   status  queue, specs, today's count and cap, hours, last poll per source, watcher alive or stale, serve
@@ -72,7 +73,7 @@ func Main(args []string) int {
 			}
 			i++
 			flags[a] = args[i]
-		case "--json":
+		case "--json", "--needs-person":
 			flags[a] = "1"
 		default:
 			pos = append(pos, a)
@@ -126,7 +127,7 @@ func Main(args []string) int {
 			fmt.Fprintln(os.Stderr, "smithy auto:", errText(openErr))
 			return openCode(openErr)
 		}
-		if pos[1] == "blocked" && s.RetryStronger {
+		if pos[1] == "blocked" && s.RetryStronger && flags["--needs-person"] == "" {
 			if model, ok, err := Retry(pos[0]); err != nil {
 				fmt.Fprintln(os.Stderr, "smithy auto: retry:", Clean(err.Error()))
 			} else if ok {
