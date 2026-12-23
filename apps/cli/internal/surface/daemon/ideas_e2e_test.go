@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
@@ -38,6 +39,13 @@ func standInAgent(args []string) {
 	case slices.Contains(args, "--bg"):
 		kind = "build"
 		fmt.Println("999998 /dev/null")
+	case strings.Contains(prompt, "SHOW-BEGIN-"):
+		kind = "show"
+		n := regexp.MustCompile(`SHOW-BEGIN-(\w+)`).FindStringSubmatch(prompt)[1]
+		if err := os.WriteFile(filepath.Join(os.Getenv(agents.ShowEnv), "files", "phone.png"), []byte("PNG"), 0o600); err != nil {
+			panic(err)
+		}
+		fmt.Printf("SHOW-BEGIN-%s\nIt stays dark after a reload.\nSHOW-END-%s\n", n, n)
 	case nonce != nil:
 		stack := "plain Node, as nothing says otherwise"
 		if strings.Contains(prompt, "use Bun") {
@@ -49,7 +57,7 @@ func standInAgent(args []string) {
 		}
 		fmt.Print(strings.ReplaceAll(out+"PLAN-END-n1\n", "n1", nonce[1]))
 	}
-	if kind != "build" && !slices.Contains(args, "--readonly") {
+	if kind != "build" && kind != "show" && !slices.Contains(args, "--readonly") {
 		kind += " with write access"
 	}
 	f, err := os.OpenFile(filepath.Join(os.Getenv("SMITHY_HOME"), "agent-runs"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
@@ -78,7 +86,7 @@ func TestFromAChatMessageToAPullRequest(t *testing.T) {
 	bin := t.TempDir() // gh: a pull request is open until bin/<number> holds another state
 	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(`#!/bin/sh
 case "$1 $2" in
-"pr view") s=$(cat "`+bin+`/${3##*/}" 2>/dev/null || echo OPEN); echo "{\"state\":\"$s\"}" ;;
+"pr view") s=$(cat "`+bin+`/${3##*/}" 2>/dev/null || echo OPEN); echo "{\"state\":\"$s\",\"headRefName\":\"x\",\"headRefOid\":\"$(cat "`+bin+`/head")\"}" ;;
 "pr list") echo "[]" ;;
 "pr create") echo "$*" >> "`+bin+`/created"; echo https://github.com/acme/shop/pull/90 ;;
 *) exit 1 ;;
@@ -100,6 +108,9 @@ esac
 	testkit.Git(t, cwd, "remote", "add", "origin", origin)
 	testkit.Git(t, cwd, "push", "-q", "origin", "HEAD:main")
 	linear.RegisterSource()
+	if err := os.WriteFile(filepath.Join(bin, "head"), []byte(strings.TrimSpace(testkit.Git(t, cwd, "rev-parse", "HEAD"))), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	path := filepath.Join(t.TempDir(), "s.db")
 	newTest(t, path)
@@ -280,7 +291,11 @@ esac
 		t.Fatalf("gh was asked %s", b)
 	}
 	states("In Review", "In Review", "Approved")
-	runs("plan", "change", "build", "build") // the third waits for a person's merge
+	cycles(1)
+	if p := posted("200", "It stays dark after a reload."); !strings.Contains(p.Text, "Merge it? Reply to change it.") {
+		t.Fatalf("what was built is not shown with its question: %+v", p)
+	}
+	runs("plan", "change", "build", "build", "show") // the third waits for a person's merge
 	merge("90")
 	cycles(1)
 	if task := built(3, "TK-3", pulls+"3"); strings.Contains(task, "Base:") {
@@ -292,7 +307,7 @@ esac
 	merge("3")
 	cycles(2)
 	states("Done", "Done", "Done")
-	runs("plan", "change", "build", "build", "build")
+	runs("plan", "change", "build", "build", "show", "build", "show")
 
 	// Who heard what: the idea's thread its own story, a line for each event that matters.
 	var thread []string
@@ -307,7 +322,7 @@ esac
 			thread = append(thread, p.Text)
 		}
 	}
-	if len(thread) != 9 { // taken, plan, reading, plan, outdated, created, one not merged, two pull requests
+	if len(thread) != 11 { // two that show what was built, taken, plan, reading, plan, outdated, created, one not merged, two pull requests
 		t.Errorf("the thread got %d: %q", len(thread), thread)
 	}
 	posted("100", pulls+"90")

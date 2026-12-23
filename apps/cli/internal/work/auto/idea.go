@@ -377,6 +377,7 @@ func (sv *Server) ideaWork(building bool) {
 				switch {
 				case err == nil && state == "MERGED":
 					p.Merged = true
+					_ = events.Append(events.Event{Kind: "idea_merged", ID: i.ID, PR: p.URL, Detail: i.prTitle(n)})
 				case err == nil && state == "CLOSED" && !p.Closed:
 					p.Closed = true
 					_ = events.Append(events.Event{Kind: "idea_closed", ID: i.ID, PR: p.URL, Detail: i.prTitle(n)})

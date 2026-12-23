@@ -75,14 +75,14 @@ func TestVerifyAndMergeHonourNoCI(t *testing.T) {
 	if c := VerifyMain([]string{dir, "b", "5"}); c != 1 {
 		t.Fatalf("no receipt: exit %d", c)
 	}
-	if why := mergeBlock("5"); !strings.Contains(why, "no passing test receipt") {
+	if why := MergeBlock("5", dir); !strings.Contains(why, "no passing test receipt") {
 		t.Fatalf("merge without receipt: %q", why)
 	}
 	receipt(t, dir, `{"commit":"`+head+`","exit":0}`)
 	if c := VerifyMain([]string{dir, "b", "5"}); c != 0 {
 		t.Fatalf("passing receipt: exit %d", c)
 	}
-	if why := mergeBlock("5"); why != "" {
+	if why := MergeBlock("5", dir); why != "" {
 		t.Fatalf("merge with receipt blocked: %q", why)
 	}
 }

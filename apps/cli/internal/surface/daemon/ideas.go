@@ -301,6 +301,9 @@ func (sv *Server) tellBuild(e events.Event) (mine bool) {
 	idea, key, said := e.ID, e.Kind+"|"+e.PR, ""
 	const trying = "\nI am trying it out now, and post here what it does."
 	switch e.Kind {
+	case "idea_merged":
+		sv.closeShips(e.ID, e.PR)
+		return false
 	case "idea_show":
 		sv.tellShow(e)
 		return false
@@ -314,6 +317,7 @@ func (sv *Server) tellBuild(e events.Event) (mine bool) {
 		key += "|" + e.T.Format(time.RFC3339)
 		said = "Pull request ready: " + line1(e.Detail, 120) + "\n" + line1(e.PR, 200) + trying
 	case "idea_closed":
+		sv.closeShips(e.ID, e.PR)
 		said = "The pull request of " + line1(e.Detail, 120) + " was closed without merging.\n" + line1(e.PR, 200)
 	default:
 		l, ok := auto.IdeaItem(e.Batch, e.Item)
@@ -336,7 +340,11 @@ func (sv *Server) tellBuild(e events.Event) (mine bool) {
 		case "stage blocked", "stage failed":
 			sv.askBlocked(l, e.Batch, e.Item, e.T)
 			return mine
+		case "outcome merged":
+			sv.closeShips(idea, e.PR)
+			return mine
 		case "outcome closed":
+			sv.closeShips(idea, e.PR)
 			said = "The pull request of " + id + " was closed without merging." + waits + "\n" + line1(e.PR, 200)
 		default:
 			switch e.Kind {
