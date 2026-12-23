@@ -1,6 +1,6 @@
 #!/bin/bash
 # Stands in for the agent CLI in e2e.sh, behind the real `smithy agent`: it plans an idea
-# (one task, or two in one pull request), or plays tend and warden for a build with the real smithy, git and gh. Each run is noted.
+# (one task, or two in one pull request), answers a question about it, talks in a chat thread, or plays tend and warden for a build with the real smithy, git and gh. Each run is noted.
 set -euo pipefail
 case " $* " in *" -p "*|*" exec "*) ;; *) echo "stand-in agent"; exit 0 ;; esac
 prompt=$(cat)
@@ -19,7 +19,11 @@ spec() {
 }
 if [[ $prompt =~ PLAN-BEGIN-([0-9a-f]+) ]]; then
   n=${BASH_REMATCH[1]} stack="plain Node, as nothing says otherwise"
-  if [[ $prompt == *"<<<REPLY"*"use Bun"* ]]; then note "change"; stack="Bun, as you asked"; else note "plan"; fi
+  if [[ $prompt == *"<<<REPLY"*"why Node"* ]]; then
+    note "question"
+    say "ANSWER: The shop has no framework yet."
+    exit 0
+  elif [[ $prompt == *"<<<REPLY"*"use Bun"* ]]; then note "change"; stack="Bun, as you asked"; else note "plan"; fi
   plan="PLAN-BEGIN-$n
 SUMMARY: A dark mode that is kept.
 STACK: $stack
@@ -47,6 +51,12 @@ elif [[ $prompt =~ tend\ auto\ once\ ([^\`]+) ]]; then
   sleep 3 # long enough for the test to see it build
   smithy auto report "$ref" started
   smithy cards set "$batch" "$item" state=working
+  if grep -q 'counter' "$task" && [ ! -e "$HOME/.smithy/bun-is-there" ]; then
+    smithy cards set "$batch" "$item" note="bun is not installed" state=blocked
+    smithy auto report "$ref" blocked --needs-person
+    say "auto $ref blocked"
+    exit 0
+  fi
   branch=$(sed -n 's/.*"branch": "\(.*\)".*/\1/p' "$HOME/.smithy/warden/$batch/batch.json")
   tree=$(smithy names worktree "$branch")
   git worktree add -q -b "$branch" "$tree" "origin/$base"
@@ -65,6 +75,15 @@ elif [[ $prompt =~ tend\ auto\ once\ ([^\`]+) ]]; then
   fi
   say "auto $ref ready $pr
 done: 1 issue"
+elif [[ $prompt == *"como lo arreglamos"*"bun is not installed"* ]]; then
+  note "talk"
+  say "Install bun in the image, then press Try again."
+elif [[ $prompt == *"thanks, all good"*"its pull request is"*  || $prompt == *"thanks, all good"*": done"* ]]; then
+  note "talk"
+  say "Glad it works."
+elif [[ $prompt == *"a visit counter"* ]]; then
+  note "talk"
+  say "A counter in the footer is enough."
 else
   note "other: ${prompt:0:80}"
   say "ok"

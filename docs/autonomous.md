@@ -326,11 +326,33 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 
 ### Ideas from chat
 
-Write `#smithy <what you want>` in a channel of [mode `ideas`](settings.md#chat-channels), or
-`idea: <what you want>` in a `chat` channel (or in a Telegram alerts channel that comes from the
-[older settings](settings.md#channels-from-older-settings)). It works the same on Discord, Slack and
-Telegram, and everything about the idea happens in one thread on your message (a Telegram topic; a
-Telegram group without topics uses the chat itself):
+In a [`chat` channel](settings.md#chat-channels) a message talks and `#smithy` builds. Write
+`#smithy <what you want>` in the channel, or `#smithy` in the thread of a conversation, with or without
+text: the conversation so far goes to the planner. An `ideas` channel only takes ideas. (`idea: <what you
+want>` does the same as the tag in a channel, also in a Telegram alerts channel from the
+[older settings](settings.md#channels-from-older-settings).) It works the same on Discord, Slack and
+Telegram, and everything about the idea happens in one thread (a Telegram topic; a Telegram group without
+topics uses the chat itself):
+
+```mermaid
+flowchart TD
+    M[A message in the channel] --> T([Talk in its thread])
+    M -- "#smithy" --> P[Plan]
+    T -- "#smithy" --> P
+    P -- "a question: answered, same plan" --> P
+    P -- "a change: new plan" --> P
+    P -- Cancel --> C[Nothing is created]
+    P -- Manual --> I[Issues wait for you]
+    P -- Approve --> B[Build]
+    I -- "you approve one" --> B
+    B --> X[Blocked]
+    X -- "talk and fix it, Try again" --> B
+    X -- Stop --> S[Stays blocked]
+    B --> R[Pull request ready]
+    R -- "you merge it" --> D[Done]
+    C & S & D -. "#smithy: what comes next" .-> P
+    P & I & B & X & R & C & S & D -. "write in the thread" .-> T
+```
 
 1. A read-only agent studies the channel's project (its docs, manifests, tests and the code the idea
    touches) and plans the idea. Where an answer changes the plan it asks up to three short questions, once;
@@ -341,11 +363,22 @@ Telegram group without topics uses the chat itself):
    `plan.md` on Discord and Telegram, messages in the thread on Slack, and in the TUI (ctrl+o) and the web
    app.
 3. **Approve** creates the issues and builds them, with nothing more to approve. **Manual** creates the same
-   issues and each waits for you. **Cancel** creates nothing. Any other reply changes the plan: a new one
-   comes with its own buttons and the old ones stop working, up to five times. `yes`, `no` and `manual` can be
+   issues and each waits for you. **Cancel** creates nothing. Any other reply goes to the planner:
+   a question gets an answer and the plan waits on with its buttons; a change brings a new plan with its
+   own buttons, and the old ones stop working, up to five times. `yes`, `no` and `manual` can be
    typed. Only the channel's `users` can answer there; the same question waits in the TUI and the web app.
-4. The thread gets one line for what matters: the issues with their links, a pull request that is ready, a
-   task that is blocked and what to do about it.
+4. The thread gets one line for what matters: the issues with their links, and a pull request that is
+   ready. A blocked task says why and has two buttons. **Try again** starts it afresh with the text its
+   issue has now, as moving the issue to a status of `auto.statuses` does, and **Stop** leaves it. When it
+   needs packages the plan did not list, they are named and **Allow and try again** allows exactly those.
+5. The thread stays open. From the approval on, also after the merge, a message in it is answered by a
+   session in the idea's project that knows the plan, the issues, the pull requests and what blocked a
+   task, with the permissions of any chat session: what needs a yes comes as buttons in the thread. It
+   has no tool to approve a plan or to start a blocked task: those take a person's button. `#smithy <what
+   next>` there plans a follow-up that knows the earlier plan.
+
+A chat session also says how it is: its context when it passes 50% and 80%, when earlier messages were
+compacted into a summary, a usage limit with the time it ends, and why a turn failed.
 
 **Where they go.** To Linear when smithy has a Linear key and `linear.team` is set, else to the
 built-in board. The settings are read as in the channel's project folder, so each project can have its

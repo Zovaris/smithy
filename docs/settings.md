@@ -162,12 +162,12 @@ change counts in a few seconds without a restart: open threads and running sessi
 | `name` | text, required | What `/channels` and Settings call it; no two alike. |
 | `app` | `telegram`, `slack`, `discord` | The chat app. |
 | `channel` | id in quotes, required | The channel (Slack `C…`, Discord id) or Telegram supergroup id. Discord channels may be on different servers; the bot must be in each. |
-| `mode` | `notify`, `chat`, `ideas` | `notify` only sends. In `chat` a message starts a session. In `ideas` a message is planned in its thread and, after your yes, becomes [issues in Linear or on the board](autonomous.md#ideas-from-chat). |
-| `trigger` | `all`, `tag` | Which messages count: all, or only those with `#smithy`, starting with `smithy:` or mentioning the bot. Unset, `tag` for ideas and `all` for chat. Anything else is dropped before a model sees it; replies in a thread smithy opened need no tag. |
+| `mode` | `notify`, `chat`, `ideas` | `notify` only sends. In `chat` a message talks: it starts a session in a thread. `#smithy` in the channel or in a thread builds: it is planned as in `ideas`. In `ideas` a message is planned in its thread and, after your yes, becomes [issues in Linear or on the board](autonomous.md#ideas-from-chat). |
+| `trigger` | `all`, `tag` | Which messages count: all, or only those with `#smithy`, starting with `smithy:` or mentioning the bot. Unset, `tag` for ideas and `all` for chat. In a `chat` channel `#smithy` always builds, so with `tag` a mention or `smithy:` talks. Anything else is dropped before a model sees it and gets a hint, once a day per channel or thread; replies in a thread smithy opened need no tag. |
 | `project` | full folder path or `~/…` | Where sessions start and ideas are planned. Unset, the default project. |
 | `users` | list of user ids | Who is heard there. Unset or empty, nobody. |
 | `kinds` | list of `notify.kinds`, `pr_merged`, `ci_red`, `report` | Alerts it gets. Unset, a `notify` channel gets those of `notify.kinds` or, while that is unset too, its default ones plus `pr_merged` and `ci_red`; a chat or ideas channel gets only what its own sessions and ideas send. An idea's questions, plan and result always go to its own thread, and to no other channel. |
-| `prompt` | text, up to 4000 characters | Instructions for the sessions of a `chat` channel. It grants no permission. |
+| `prompt` | text, up to 4000 characters | Instructions for the sessions of a `chat` channel, also in the threads of its ideas. It grants no permission. |
 | `bot` | name, up to 32 lowercase letters, digits, `-` and `_` | Which of the app's bots it uses. Unset, `default`. See [Several bots](#several-bots). |
 
 An entry with a mistake is off and says why in `/channels`; the others keep working. A channel with a

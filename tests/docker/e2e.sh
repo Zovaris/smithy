@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The real image from an idea in Discord to its merged pull request with one yes, re-created twice on
-# the way, and a second idea whose issue a person approves in Linear. Real: the
+# the way, a second idea whose issue a person approves in Linear, and a conversation that
+# becomes an idea, blocks, is talked about and tried again. Real: the
 # image, deploy/docker/compose.yaml, the daemon, `smithy agent`, git and gh. Simulated: Discord, Linear
 # and GitHub (apps/cli/internal/x/testkit/fakes) and the agent CLI (agent.sh). It needs Docker and Go,
 # no account and no token; the containers have no way out to the internet.
@@ -83,7 +84,7 @@ until_ok "the daemon" in_smithy curl -fsS http://127.0.0.1:7477/v1/hello
 printf %s "$discord_key" | in_smithy smithy auth set discord
 printf %s lin_api_e2e | in_smithy smithy auth set linear
 in_smithy smithy config set connect.channels '[
-  {"name": "ideas", "app": "discord", "channel": "'$ideas'", "mode": "ideas", "project": "/work/shop", "users": ["'$me'"]},
+  {"name": "smithy", "app": "discord", "channel": "'$ideas'", "mode": "chat", "project": "/work/shop", "users": ["'$me'"]},
   {"name": "alerts", "app": "discord", "channel": "'$alerts'", "mode": "notify", "users": ["'$me'"]}
 ]'
 in_smithy smithy config set auto.sources linear
@@ -112,11 +113,13 @@ other=(docker run --rm --entrypoint curl "$SMITHY_IMAGE" -H "Host: 127.0.0.1")
 docker rm -fv smithy-e2e-port >/dev/null
 
 step "an idea, its thread and its plan"
-ctl say place=$ideas user=$me text="just chatting"
 ctl say place=$ideas user=666 text="#smithy from a stranger"
 ctl say place=$ideas user=$me text="#smithy dark mode in the shop"
 until_ok "the plan" posted $ideas "plain Node"
 want_runs plan
+ctl say place="$(ctl posts | grep -F "plain Node" | cut -f 2)" user=$me text="why Node?"
+until_ok "the answer" posted $ideas "no framework yet"
+want_runs plan,question
 ctl posts | awk -F'\t' '$1 == $2' | grep . && die "a message outside the idea's thread"
 
 step "re-create the container while the plan waits for its yes"
@@ -124,7 +127,7 @@ recreate
 polls 3
 [ "$(count 'plain Node')" = 1 ] || die "the plan was posted again"
 [ -z "$(ctl issues)" ] || die "an issue before the yes"
-want_runs plan
+want_runs plan,question
 
 step "a reply changes the plan"
 thread=$(ctl posts | grep -F "plain Node" | cut -f 2)
@@ -132,7 +135,7 @@ ctl say place="$thread" user=666 text="use Perl"
 ctl say place="$thread" user=$me text="use Bun"
 until_ok "the new plan" posted $ideas "Bun, as you asked"
 posted $ideas "Missing on this machine: zig" || die "the missing tool is not named"
-want_runs plan,change
+want_runs plan,question,change
 [ "$(ctl files | grep -c 'too bright')" = 4 ] || die "plan.md is not with both plans: $(ctl files)"
 
 step "Approve: two issues, built one after the other on the idea's branch"
@@ -140,7 +143,7 @@ ctl press label=Approve user=666
 ctl press label=Approve user=$me
 until_ok "the issues" posted $ideas "2 issues created"
 until_ok "the idea's pull request" posted $ideas "https://github.com/acme/shop/pull/3"
-want_runs plan,change,build,build
+want_runs plan,question,change,build,build
 git -C "$E2E_DIR/git/acme/shop.git" rev-parse -q --verify main:README.md >/dev/null || die "main is gone"
 [ "$(git -C "$E2E_DIR/git/acme/shop.git" ls-tree --name-only main | paste -sd, -)" = README.md ] || die "something reached main without a person"
 branch=$(ctl pulls | awk -F'\t' '$1 == 3 { print $3 }')
@@ -152,7 +155,7 @@ step "re-create the container while the pull request waits"
 recreate
 polls 3
 until_ok "both issues in review" eval '[ "$(ctl issues | cut -f 2 | paste -sd, -)" = "In Review,In Review" ]'
-want_runs plan,change,build,build
+want_runs plan,question,change,build,build
 
 step "a person merges it: both issues are done"
 ctl merge n=3
@@ -166,13 +169,41 @@ ctl press label=Manual user=$me
 until_ok "the issue" posted $ideas "To build one, move it to Approved."
 polls 3
 [ "$(ctl issues | tail -n 1 | cut -f 1-3)" = "$(printf 'TK-3\tTriage\tintake')" ] || die "issues: $(ctl issues)"
-want_runs plan,change,build,build,plan
+want_runs plan,question,change,build,build,plan
 ctl edit id=TK-3 old="too bright one" new="too bright at night"
 ctl move id=TK-3 state=Approved
 until_ok "its pull request" posted $ideas "https://github.com/acme/shop/pull/4"
 until_ok "its alert" posted $alerts "https://github.com/acme/shop/pull/4"
 [ "$(ctl pulls | tail -n 1 | cut -f 4)" = main ] || die "pull requests: $(ctl pulls)"
 git -C "$E2E_DIR/git/acme/shop.git" grep -q "too bright at night" "$(ctl pulls | tail -n 1 | cut -f 3)" || die "the build did not get the edited text"
+
+step "a message talks, and #smithy in its thread plans it"
+ctl say place=$ideas user=$me text="hola, a visit counter?"
+until_ok "an answer" posted $ideas "in the footer is enough"
+talk=$(ctl posts | grep -F "in the footer" | cut -f 2)
+[ "$talk" != $ideas ] || die "the answer is not in a thread"
+ctl say place="$talk" user=$me text="#smithy a counter, a small fix"
+until_ok "its plan" posted $ideas "Plan: a counter"
+[ "$(ctl posts | grep -F "Plan: a counter" | cut -f 2)" = "$talk" ] || die "the plan left the thread"
+ctl press label=Approve user=$me
+until_ok "the block" posted $ideas "bun is not installed"
+[ "$(ctl posts | grep -F "bun is not installed" | cut -f 2 | head -n 1)" = "$talk" ] || die "the block left the thread"
+
+step "blocked: it is talked about, fixed and tried again"
+ctl say place="$talk" user=$me text="como lo arreglamos?"
+until_ok "the session answers" posted $ideas "Install bun in the image"
+ctl press label="Try again" user=666
+in_smithy sh -c 'touch ~/.smithy/bun-is-there'
+ctl press label="Try again" user=$me
+until_ok "it starts again" posted $ideas "TK-4 starts again."
+until_ok "its pull request" posted $ideas "https://github.com/acme/shop/pull/5"
+
+step "after the merge the thread still answers"
+ctl merge n=5
+until_ok "the issue is done" eval '[ "$(ctl issues | tail -n 1 | cut -f 2)" = Done ]'
+ctl say place="$talk" user=$me text="thanks, all good"
+until_ok "the session answers" posted $ideas "Glad it works."
+want_runs plan,question,change,build,build,plan,build,talk,plan,build,talk,build,talk
 [ -z "$(ctl unknown)" ] || die "requests the fakes do not know: $(ctl unknown)"
 
 echo; echo "what the fakes saw:"; ctl journal
