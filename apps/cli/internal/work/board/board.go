@@ -52,6 +52,7 @@ type Task struct {
 	Updated      time.Time `json:"updated_at"`
 	LinearID     string    `json:"linear_id,omitempty"`
 	LinearKey    string    `json:"linear_key,omitempty"`
+	LinearStatus string    `json:"linear_status,omitempty"` // the Linear status name last read or pushed
 }
 
 // Board is the tracker over an open store.
@@ -88,7 +89,7 @@ func (b *Board) Add(t Task) (int64, error) {
 }
 
 const cols = `t.id, t.title, t.body, t.state, t.priority, t.labels, t.blocked_by, t.pr_urls, t.branch, t.claimed_by,
-	t.claim_expires_at, t.created_at, t.updated_at, COALESCE(t.linear_id, ''), COALESCE(m.ext_key, '')`
+	t.claim_expires_at, t.created_at, t.updated_at, COALESCE(t.linear_id, ''), COALESCE(m.ext_key, ''), t.linear_status`
 
 const from = ` FROM tasks t LEFT JOIN task_map m ON m.task_id = t.id AND m.source = 'linear'`
 
@@ -96,7 +97,7 @@ func scan(r interface{ Scan(...any) error }) (Task, error) {
 	var t Task
 	var labels, blocked, prs, exp, created, updated string
 	if err := r.Scan(&t.ID, &t.Title, &t.Body, &t.State, &t.Priority, &labels, &blocked, &prs, &t.Branch, &t.ClaimedBy,
-		&exp, &created, &updated, &t.LinearID, &t.LinearKey); err != nil {
+		&exp, &created, &updated, &t.LinearID, &t.LinearKey, &t.LinearStatus); err != nil {
 		return t, err
 	}
 	_ = json.Unmarshal([]byte(labels), &t.Labels)
@@ -267,8 +268,9 @@ func (b *Board) ready(t Task) (bool, error) {
 
 // Sync pulls Linear changes since the stored cursor, then pushes harness-owned changes. Pull
 // updates only Linear-owned fields of linked tasks (and only from a newer updatedAt) and imports
-// unlinked issues in linear.states as todo; push moves each linked issue whose task state changed
-// to the matching Linear state type and attaches new PR urls. Progress lines go to log.
+// unlinked issues in linear.states or auto.statuses as todo; reopen puts a finished task a person
+// approved again back to todo; push moves each linked issue whose task state changed to the
+// matching Linear state type and attaches new PR urls. Progress lines go to log.
 func (b *Board) Sync(lin *linear.Source, log io.Writer) error {
 	var cursor string
 	_ = b.db.QueryRow(`SELECT cursor FROM sync_cursors WHERE source='linear'`).Scan(&cursor)
@@ -284,7 +286,60 @@ func (b *Board) Sync(lin *linear.Source, log io.Writer) error {
 	if _, err := b.db.Exec(`INSERT INTO sync_cursors (source, cursor) VALUES ('linear', ?) ON CONFLICT(source) DO UPDATE SET cursor=excluded.cursor`, next); err != nil {
 		return err
 	}
+	if err := b.reopen(lin, log); err != nil {
+		return err
+	}
 	return b.push(lin, log)
+}
+
+// reopen is the one case where Linear changes a task's state: its issue left auto.statuses and a
+// person moved it back, so a task that is blocked, in review, done or canceled is todo again. One
+// in progress waits until it ends, and one whose end Linear was not told yet waits for the push. The
+// state counts as pushed, or the push would move the issue out of the status the person chose.
+func (b *Board) reopen(lin *linear.Source, log io.Writer) error {
+	if len(lin.Settings.Statuses) == 0 {
+		return nil
+	}
+	rows, err := b.db.Query(`SELECT t.id, t.linear_status FROM tasks t JOIN task_map m ON m.task_id = t.id AND m.source = 'linear'
+		WHERE t.linear_left <> '' AND t.state IN ('blocked','review','done','canceled') AND m.pushed_state = t.state`)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		var status string
+		if err := rows.Scan(&id, &status); err != nil {
+			rows.Close()
+			return err
+		}
+		if lin.Settings.Approved(status) {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		tx, err := b.db.Begin()
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(`UPDATE tasks SET state='todo', linear_left='', claimed_by='', claim_expires_at='', updated_at=? WHERE id=?`, stamp(clock()), id)
+		if err == nil {
+			_, err = tx.Exec(`UPDATE task_map SET pushed_state='todo' WHERE source='linear' AND task_id=?`, id)
+		}
+		if err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		fmt.Fprintf(log, "board: B-%d approved again in Linear, back to todo\n", id)
+	}
+	return nil
 }
 
 // maxBody caps an imported Linear description; it ends up in a worker's prompt.
@@ -295,10 +350,14 @@ func (b *Board) pull(lin *linear.Source, c linear.Change, log io.Writer) error {
 		c.Body = c.Body[:maxBody]
 	}
 	n := stamp(clock())
+	left := c.Status
+	if lin.Settings.Approved(left) {
+		left = ""
+	}
 	var id int64
 	err := b.db.QueryRow(`SELECT task_id FROM task_map WHERE source='linear' AND ext_id=?`, c.ID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		if !lin.NewWork(c.StateType) {
+		if !lin.NewWork(c.StateType, c.Status) {
 			return nil
 		}
 		tx, err := b.db.Begin()
@@ -306,8 +365,8 @@ func (b *Board) pull(lin *linear.Source, c linear.Change, log io.Writer) error {
 			return err
 		}
 		defer func() { _ = tx.Rollback() }()
-		res, err := tx.Exec(`INSERT INTO tasks (title, body, priority, labels, created_at, updated_at, linear_id, linear_updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			c.Title, c.Body, c.Priority, js(c.Labels), n, n, c.ID, c.UpdatedAt)
+		res, err := tx.Exec(`INSERT INTO tasks (title, body, priority, labels, created_at, updated_at, linear_id, linear_updated_at, linear_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			c.Title, c.Body, c.Priority, js(c.Labels), n, n, c.ID, c.UpdatedAt, c.Status)
 		if err != nil {
 			return err
 		}
@@ -321,8 +380,8 @@ func (b *Board) pull(lin *linear.Source, c linear.Change, log io.Writer) error {
 	if err != nil {
 		return err
 	}
-	res, err := b.db.Exec(`UPDATE tasks SET title=?, body=?, priority=?, labels=?, linear_updated_at=?, updated_at=? WHERE id=? AND linear_updated_at < ?`,
-		c.Title, c.Body, c.Priority, js(c.Labels), c.UpdatedAt, n, id, c.UpdatedAt)
+	res, err := b.db.Exec(`UPDATE tasks SET title=?, body=?, priority=?, labels=?, linear_updated_at=?, linear_status=?, linear_left=CASE WHEN ?<>'' THEN ? WHEN state='todo' THEN '' ELSE linear_left END, updated_at=? WHERE id=? AND linear_updated_at < ?`,
+		c.Title, c.Body, c.Priority, js(c.Labels), c.UpdatedAt, c.Status, left, left, n, id, c.UpdatedAt)
 	if err != nil {
 		return err
 	}
@@ -355,9 +414,15 @@ func (b *Board) push(lin *linear.Source, log io.Writer) error {
 	for _, r := range todo {
 		if r.state != r.pushed {
 			if linearType[r.state] != linearType[r.pushed] {
-				if err := lin.SetState(r.ext, linearType[r.state]); err != nil {
+				name, err := lin.SetState(r.ext, linearType[r.state])
+				if err != nil {
 					errs = append(errs, fmt.Errorf("%s: %w", r.key, err))
 					continue
+				}
+				if name != "" {
+					if _, err := b.db.Exec(`UPDATE tasks SET linear_status=?, linear_left=? WHERE id=?`, name, name, r.id); err != nil {
+						errs = append(errs, err)
+					}
 				}
 				fmt.Fprintf(log, "board: %s moved to %s\n", auto.Clean(r.key), linearType[r.state])
 			}
@@ -393,8 +458,9 @@ func LinearSync() bool { return config.Get("board.linear_sync", "false") == "tru
 
 // Source is the `board` source of smithy auto.
 type Source struct {
-	b   *Board
-	lin *linear.Source
+	b     *Board
+	lin   *linear.Source
+	moved string
 }
 
 // shared is the store the board source keeps open for the process: smithy auto serve builds
@@ -445,26 +511,37 @@ func (*Source) Name() string { return "board" }
 
 // Poll syncs with Linear when board.linear_sync is on (a failed sync is a warning: the local
 // board still works), then returns every ready task not held by IntakeLabel; since is ignored because a task becomes
-// ready when another one closes, and the watcher dedupes by key.
+// ready when another one closes, and the watcher dedupes by key. With auto.statuses set, a synced
+// task carries its Linear status, and one not offered comes back as Watch so auto sees it leave.
 func (s *Source) Poll(time.Time) ([]auto.Issue, error) {
 	if s.lin != nil {
 		if err := s.b.Sync(s.lin, io.Discard); err != nil {
 			fmt.Fprintf(os.Stderr, "board: linear sync: %s\n", auto.Clean(err.Error()))
 		}
 	}
-	ts, err := s.b.List("todo")
+	byStatus := s.lin != nil && len(s.lin.Settings.Statuses) > 0
+	state := "todo"
+	if byStatus {
+		state = ""
+	}
+	ts, err := s.b.List(state)
 	if err != nil {
 		return nil, err
 	}
 	var out []auto.Issue
 	for _, t := range ts {
-		if slices.Contains(t.Labels, IntakeLabel) {
+		offer := false
+		if !slices.Contains(t.Labels, IntakeLabel) {
+			ok, err := s.b.ready(t)
+			offer = ok && err == nil
+		}
+		if !offer && !(byStatus && t.LinearID != "") {
 			continue
 		}
-		if ok, err := s.b.ready(t); err != nil || !ok {
-			continue
+		i := auto.Issue{Source: "board", Key: strconv.FormatInt(t.ID, 10), ID: fmt.Sprintf("B-%d", t.ID), Title: t.Title, Body: t.Body, Labels: t.Labels, Watch: !offer}
+		if byStatus {
+			i.Status = t.LinearStatus
 		}
-		i := auto.Issue{Source: "board", Key: strconv.FormatInt(t.ID, 10), ID: fmt.Sprintf("B-%d", t.ID), Title: t.Title, Body: t.Body, Labels: t.Labels}
 		if t.LinearKey != "" {
 			i.URL = "linear:" + t.LinearKey
 		}
@@ -485,6 +562,7 @@ func ParseID(s string) (int64, error) {
 // Report maps auto's states onto the board: started is in_progress, blocked is blocked,
 // completed is review with a PR (it waits on the merge) and done without one.
 func (s *Source) Report(id, state, pr string) error {
+	s.moved = ""
 	n, err := ParseID(id)
 	if err != nil {
 		return err
@@ -506,5 +584,15 @@ func (s *Source) Report(id, state, pr string) error {
 	if pr != "" {
 		f["pr"] = pr
 	}
-	return s.b.Set(n, f)
+	if err := s.b.Set(n, f); err != nil {
+		return err
+	}
+	if t, err := s.b.Get(n); s.lin != nil && err == nil && t.LinearID != "" {
+		s.moved = f["state"]
+	}
+	return nil
 }
+
+// Moved is the board state the last Report gave a synced task; the next sync takes its Linear
+// issue out of auto.statuses with it (auto.Mover).
+func (s *Source) Moved() string { return s.moved }

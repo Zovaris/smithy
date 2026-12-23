@@ -39,7 +39,7 @@ var labels = map[string]string{
 	"guard.fetch_block": "Ask before fetching from", "guard.fetch_allow": "Fetch without asking from",
 	"decide.url": "Decision model endpoint", "decide.model": "Decision model", "decide.key_env": "Decision key variable",
 	"decide.enabled": "Decision model on", "decide.timeout": "Decision call timeout (ms)",
-	"auto.sources": "Serve takes issues from", "auto.mode": "Serve takes which issues", "auto.label": "Label that opts an issue in",
+	"auto.sources": "Serve takes issues from", "auto.mode": "Serve takes which issues", "auto.label": "Label that opts an issue in", "auto.statuses": "Statuses that opt an issue in",
 	"auto.model_prefix": "Label prefix for the model tier", "auto.speed_prefix": "Label prefix for the speed",
 	"auto.retry_stronger": "Retry blocked issues on a stronger model", "auto.hours": "Serve launches only between",
 	"auto.every": "Serve polls each source every (s)", "auto.enabled": "Auto mode on", "auto.paused": "Serve paused", "pool.order": "Pool tries harnesses in order",

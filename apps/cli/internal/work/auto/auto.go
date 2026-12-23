@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,10 +41,15 @@ type Issue struct {
 	URL    string   `json:"url"`
 	Body   string   `json:"body"`
 	Labels []string `json:"labels"`
+	Status string   `json:"status,omitempty"` // the source's own status name; empty for a source without statuses
+	// Watch marks an issue outside the source's filters, returned only so its Status is seen: it is
+	// never queued.
+	Watch bool `json:"watch,omitempty"`
 }
 
 // Source is where issues come from. Poll returns the open issues that pass the source's own
-// filters (since is the last poll, zero on the first); the label rule is applied by the caller.
+// filters (since is the last poll, zero on the first); the caller applies Settings.Qualified. A
+// source with statuses also returns, with auto.statuses set, the issues that left them (Watch).
 // Report writes state (started, completed or blocked) and the PR url, if any, back to issue id.
 type Source interface {
 	Name() string
@@ -89,6 +95,8 @@ type State struct {
 	Rate     map[string]int       `json:"rate,omitempty"`     // API requests left in the window, per source that reports it
 	Retried  map[string]string    `json:"retried,omitempty"`  // "<source>:<key>": model tier of its one stronger retry
 	Requeued map[string]int       `json:"requeued,omitempty"` // "<source>:<key>": times put back after an orchestrator started nothing
+	Left     map[string]string    `json:"left,omitempty"`     // "<source>:<key>": status outside auto.statuses the issue was in since it was last queued
+	Pending  map[string]Queued    `json:"pending,omitempty"`  // "<source>:<key>": approved again during its run; queued when the run ends
 }
 
 // MaxRequeues is how often one issue goes back to the queue after an orchestrator started nothing.
@@ -285,6 +293,7 @@ type Launch struct {
 	Dir    string    `json:"dir"`
 	Item   string    `json:"item"`
 	At     time.Time `json:"at"`
+	Ended  time.Time `json:"ended,omitzero"` // when completed or blocked was reported
 }
 
 // Line is the poll output line: auto <source> <id> queued <model|-> <speed|-> <url>.
@@ -363,6 +372,7 @@ func update(f func(*State) error) error {
 type Settings struct {
 	Sources                               []string
 	Mode, Label, ModelPrefix, SpeedPrefix string
+	Statuses                              []string // auto.statuses; empty: no status rule
 	Hours                                 string
 	MaxPerDay, Every                      int
 	Paused                                bool
@@ -394,11 +404,8 @@ func LoadSettings() (Settings, error) {
 		Paused:        config.Get("auto.paused", "false") == "true",
 		RetryStronger: config.Get("auto.retry_stronger", "true") != "false",
 	}
-	for _, x := range strings.Split(config.Get("auto.sources", "github"), ",") {
-		if x = strings.TrimSpace(x); x != "" {
-			s.Sources = append(s.Sources, x)
-		}
-	}
+	s.Sources = commaList(config.Get("auto.sources", "github"))
+	s.Statuses = commaList(config.Get("auto.statuses", ""))
 	var err error
 	if s.MaxPerDay, err = strconv.Atoi(config.Get("auto.max_per_day", "50")); err != nil || s.MaxPerDay < 0 {
 		return s, fmt.Errorf("auto.max_per_day must be a whole number >= 0")
@@ -420,6 +427,16 @@ func LoadSettings() (Settings, error) {
 		return s, err
 	}
 	return s, nil
+}
+
+func commaList(v string) []string {
+	var out []string
+	for _, x := range strings.Split(v, ",") {
+		if x = strings.TrimSpace(x); x != "" {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 // Open builds the configured sources (or only the one named). A source that fails to open is
@@ -456,9 +473,15 @@ func known() []string {
 	return k
 }
 
-// Qualified applies the label rule.
+// Approved reports whether status is one of auto.statuses, ignoring case.
+func (s Settings) Approved(status string) bool {
+	return status != "" && slices.ContainsFunc(s.Statuses, func(x string) bool { return strings.EqualFold(x, status) })
+}
+
+// Qualified says whether i opts in: auto.mode all, a status in auto.statuses, or the auto.label
+// label. Any one is enough.
 func (s Settings) Qualified(i Issue) bool {
-	if s.Mode == "all" {
+	if s.Mode == "all" || s.Approved(i.Status) {
 		return true
 	}
 	for _, l := range i.Labels {
@@ -537,9 +560,9 @@ func day(t time.Time) string { return t.Format("2006-01-02") }
 
 // Poll polls each source once and queues the new qualified issues, returning them. The last
 // poll recorded is the time the fetch started, so an issue updated during a slow fetch is seen
-// next time. An issue
-// is queued at most once per source, whatever its labels do later. A failing source is
-// returned as an error after the others are recorded.
+// next time. An issue is queued once per source, whatever its labels do later; only leaving
+// auto.statuses and coming back queues it again (State.again). A failing source is returned as an
+// error after the others are recorded.
 func Poll(s Settings, srcs []Source, warn io.Writer) ([]Queued, error) {
 	st, err := Load()
 	if err != nil {
@@ -586,27 +609,44 @@ func Poll(s Settings, srcs []Source, warn io.Writer) ([]Queued, error) {
 				if i.Key == "" {
 					i.Key = i.ID
 				}
-				if contains(st.Seen[f.name], i.Key) {
+				seen := contains(st.Seen[f.name], i.Key)
+				if seen && !st.again(s, i) || !seen && i.Watch {
 					continue
 				}
-				if !s.Qualified(i) {
-					skipped = append(skipped, events.Event{T: f.at, Kind: "skipped", Source: f.name, ID: i.ID, Detail: "no " + s.Label + " label: " + i.Title})
+				if !seen && !s.Qualified(i) {
+					why := "no " + s.Label + " label"
+					if len(s.Statuses) > 0 && i.Status != "" {
+						why += ", status " + i.Status
+					}
+					skipped = append(skipped, events.Event{T: f.at, Kind: "skipped", Source: f.name, ID: i.ID, Detail: why + ": " + i.Title})
 					continue
 				}
 				m, sp := s.Tier(i, warn)
 				q := Queued{Source: f.name, Key: i.Key, ID: i.ID, Title: i.Title, URL: i.URL, Body: i.Body, Model: m, Speed: sp, QueuedAt: f.at}
-				st.Queue = append(st.Queue, q)
-				st.Seen[f.name] = append(st.Seen[f.name], i.Key)
+				switch {
+				case seen && st.running(q.Source, q.Key):
+					setKey(&st.Pending, q.ref(), q)
+					continue
+				case seen:
+					st.requeue(q)
+				default:
+					st.Seen[f.name] = append(st.Seen[f.name], i.Key)
+					if len(s.Statuses) > 0 && i.Status != "" && !s.Approved(i.Status) {
+						setKey(&st.Left, q.ref(), i.Status)
+					}
+					st.Queue = append(st.Queue, q)
+				}
 				queued = append(queued, q)
 			}
 		}
+		queued = append(queued, st.flushPending(s)...)
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	for _, f := range got {
-		_ = events.Append(events.Event{T: f.at, Kind: "poll", Source: f.name, Detail: fmt.Sprintf("%d issues", len(f.issues))})
+		_ = events.Append(events.Event{T: f.at, Kind: "poll", Source: f.name, Detail: fmt.Sprintf("%d issues", offered(f.issues))})
 	}
 	for _, e := range skipped {
 		_ = events.Append(e)
@@ -767,6 +807,14 @@ func Report(srcs []Source, ref, state, pr string) error {
 	for _, s := range srcs {
 		if s.Name() == name {
 			err := s.Report(id, state, pr)
+			moved := ""
+			if m, ok := s.(Mover); ok {
+				moved = m.Moved()
+			}
+			if rerr := recordReport(name, id, state, moved); rerr != nil {
+				// the source already has the report: failing here would make the caller send it twice
+				fmt.Fprintln(os.Stderr, "smithy auto: report not kept in the state:", Clean(rerr.Error()))
+			}
 			if err == nil {
 				_ = events.Append(events.Event{Kind: "report", Source: name, ID: id, PR: pr, Detail: state})
 			}
@@ -887,6 +935,19 @@ func bodyLines(s string) []string {
 // batchStarted reports whether a warden batch over dir has a card past queued: its workers
 // started even if nobody moved the task files off todo.
 func batchStarted(dir string) bool {
+	for _, c := range cardStates(dir) {
+		if c.state != "queued" {
+			return true
+		}
+	}
+	return false
+}
+
+type cardState struct{ id, state string }
+
+// cardStates are the cards with a state of every warden batch over dir.
+func cardStates(dir string) []cardState {
+	var out []cardState
 	home := layout.Home()
 	want, _ := filepath.EvalSymlinks(dir)
 	batches, _ := os.ReadDir(filepath.Join(home, "warden"))
@@ -913,10 +974,10 @@ func batchStarted(dir string) bool {
 			var card struct {
 				State string `json:"state"`
 			}
-			if raw, err := os.ReadFile(filepath.Join(bd, c.Name())); err == nil && json.Unmarshal(raw, &card) == nil && card.State != "" && card.State != "queued" {
-				return true
+			if raw, err := os.ReadFile(filepath.Join(bd, c.Name())); err == nil && json.Unmarshal(raw, &card) == nil && card.State != "" {
+				out = append(out, cardState{strings.TrimSuffix(c.Name(), ".json"), card.State})
 			}
 		}
 	}
-	return false
+	return out
 }

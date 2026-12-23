@@ -169,7 +169,11 @@ func run(b *Board, sub string, pos []string, f map[string]string, out io.Writer)
 		if !LinearSync() {
 			return fmt.Errorf("board: Linear sync is off; turn it on with smithy config set board.linear_sync true")
 		}
-		lin, err := linear.Open(auto.Settings{})
+		s, err := auto.LoadSettings()
+		if err != nil {
+			return err
+		}
+		lin, err := linear.Open(s)
 		if err != nil {
 			return err
 		}
