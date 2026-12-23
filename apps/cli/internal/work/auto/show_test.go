@@ -18,6 +18,7 @@ type showing struct {
 	sv                *Server
 	head, block, said string
 	fail              error
+	tested            bool
 	runs, merges      int
 	state             string
 }
@@ -36,12 +37,12 @@ func onShow(t *testing.T, mode string) *showing {
 	}
 	c := &showing{head: "aaa", said: "It works", state: "OPEN"}
 	c.sv = &Server{Log: func(string) {}, sandboxReady: func(string) error { return nil },
-		runShow: func(context.Context, pull, string) (string, []string, error) {
+		runShow: func(context.Context, pull, string) (string, []string, bool, error) {
 			c.runs++
 			if c.fail != nil {
-				return "", nil, c.fail
+				return "", nil, false, c.fail
 			}
-			return c.said, []string{"/x/phone.png"}, nil
+			return c.said, []string{"/x/phone.png"}, c.tested, nil
 		},
 		pullHead:   func(string) (string, string, error) { return c.state, c.head, nil },
 		mergeBlock: func(string, string) string { return c.block },
@@ -159,5 +160,22 @@ func TestShowTextAndFiles(t *testing.T) {
 	}
 	if got := showFiles(dir); !slices.Equal(got, []string{filepath.Join(dir, "a.png"), filepath.Join(dir, "b.txt")}) {
 		t.Fatalf("%q", got)
+	}
+}
+
+// A repo without CI has only the tests that ran where it was shown.
+func TestWithoutCITheTestsThatRanDecide(t *testing.T) {
+	for _, tested := range []bool{true, false} {
+		c := onShow(t, MergeMain)
+		if err := config.Set(config.UserFile(), "ci.none", "true"); err != nil {
+			t.Fatal(err)
+		}
+		c.tested, c.block = tested, "pending: ci.none: no passing test receipt for head"
+		c.cycle()
+		c.cycle()
+		want := map[bool]string{true: "idea_show idea_shipped", false: "idea_show idea_unshipped"}[tested]
+		if kinds(t) != want {
+			t.Fatalf("tested %v: %s", tested, kinds(t))
+		}
 	}
 }

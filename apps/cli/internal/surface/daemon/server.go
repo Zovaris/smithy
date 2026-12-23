@@ -893,6 +893,14 @@ func (sv *Server) ask(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "body must be {\"id\":…,\"question\":…,\"options\":[…]}"})
 		return
 	}
+	if mode, key, ok := modeOf(req.ID); ok && cardID(key) {
+		if err := sv.askMode(mode, req.ID, req.Session); err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]string{"id": req.ID})
+		return
+	}
 	parts := strings.Split(strings.TrimPrefix(req.ID, "decide:"), "/")
 	guardID := strings.HasPrefix(req.ID, "guard:") && cardID(strings.TrimPrefix(req.ID, "guard:"))
 	chatID := strings.HasPrefix(req.ID, "ask:") && cardID(strings.TrimPrefix(req.ID, "ask:"))

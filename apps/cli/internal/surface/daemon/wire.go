@@ -320,6 +320,8 @@ func RouteBack(d Decision, o Outcome) error {
 	kind, rest, _ := strings.Cut(d.ID, ":")
 	by := text.Clean(o.By)
 	switch kind {
+	case "mode":
+		return answerMode(d, o)
 	case "secret":
 		if o.Answer != "approve" && o.Answer != "deny" {
 			return fmt.Errorf("secret answer must be approve or deny, got %q", o.Answer)

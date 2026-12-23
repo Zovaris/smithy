@@ -91,6 +91,7 @@ in_smithy smithy config set auto.sources linear
 in_smithy smithy config set linear.team TK
 in_smithy smithy config set auto.statuses Approved
 in_smithy smithy config set auto.every 2 # the guide keeps 60
+in_smithy smithy config set ci.none true # these pull requests have no checks
 in_smithy smithy auto on
 until_ok "the bot" ctl connected
 in_smithy sh -c 'curl -fsS http://127.0.0.1:7477/ | grep -q "/assets/"' || die "the web app is the placeholder"
@@ -158,10 +159,14 @@ polls 3
 until_ok "both issues in review" eval '[ "$(ctl issues | cut -f 2 | paste -sd, -)" = "In Review,In Review" ]'
 want_runs plan,question,change,build,build
 
-step "a person merges it: both issues are done"
-ctl merge n=3
+step "it is shown, and a person merges it in the thread: both issues are done"
+until_ok "what it does" posted "$ideas" "It stays dark after a reload."
+ctl files | grep -q PNG || die "no screenshot: $(ctl files)"
+ctl press label=Merge user=666
+ctl press label=Merge user=$me
 until_ok "both issues done" eval '[ "$(ctl issues | cut -f 2 | paste -sd, -)" = "Done,Done" ]'
-[ "$(count 'pull/3')" = 2 ] || die "the pull request was told again" # the thread and the alerts
+until_ok "it is told" posted "$ideas" "Merged:"
+[ "$(count 'pull/3')" = 4 ] || die "the pull request was told again" # ready, shown and merged in the thread, ready in the alerts
 
 step "Manual: the issue waits for a person in Linear"
 ctl say place=$ideas user=$me text="#smithy a small fix"
@@ -200,11 +205,21 @@ until_ok "it starts again" posted $ideas "TK-4 starts again."
 until_ok "its pull request" posted $ideas "https://github.com/acme/shop/pull/5"
 
 step "after the merge the thread still answers"
+until_ok "it is shown" eval '[ "$(count "It stays dark after a reload.")" = 3 ]'
 ctl merge n=5
 until_ok "the issue is done" eval '[ "$(ctl issues | tail -n 1 | cut -f 2)" = Done ]'
 ctl say place="$talk" user=$me text="thanks, all good"
 until_ok "the session answers" posted $ideas "Glad it works."
-want_runs plan,question,change,build,build,plan,build,talk,plan,build,talk,build,talk
+want_runs plan,question,change,build,build,plan,build,talk,plan,build,talk,build,question
+
+step "auto mode: a change is built, shown and merged with no other yes"
+in_smithy smithy config set auto.merge main
+ctl say place="$talk" user=$me text="make it darker"
+until_ok "it starts" posted $ideas "On it:"
+until_ok "it is merged" posted $ideas "Merged: Dark mode"
+until_ok "its issue is done" eval '[ "$(ctl issues | tail -n 1 | cut -f 2)" = Done ]'
+[ "$(ctl pulls | tail -n 1 | cut -f 2,4)" = "$(printf 'MERGED\tmain')" ] || die "pull requests: $(ctl pulls)"
+want_runs plan,question,change,build,build,plan,build,talk,plan,build,talk,build,question,change,build
 [ -z "$(ctl unknown)" ] || die "requests the fakes do not know: $(ctl unknown)"
 
 echo; echo "what the fakes saw:"; ctl journal

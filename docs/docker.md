@@ -132,6 +132,7 @@ docker compose exec smithy smithy config set auto.sources linear
 docker compose exec smithy smithy config set linear.team ENG
 docker compose exec smithy smithy config set auto.statuses Approved
 docker compose exec smithy smithy config set auto.max_cost_per_day 15
+docker compose exec smithy smithy config set auto.merge main     # auto mode; leave it out to press Merge yourself
 docker compose exec smithy smithy doctor                # warns about a status the team does not have
 docker compose exec smithy smithy auto on
 ```
@@ -152,9 +153,12 @@ anything else. `#smithy` builds.
    when you move it to **Approved**. **Cancel** creates nothing.
 4. When a task is blocked, the thread says why. Talk about it there to sort it out, then press **Try
    again**, or **Stop** to leave it.
-5. The thread says when a pull request is ready. Merge it on GitHub: its issues then move to Done, and the
-   tasks that wait for it start. You can go on talking in the thread, and `#smithy` there plans what comes
-   next.
+5. When a pull request is ready, smithy runs what it built and shows you: screenshots, requests with their
+   answers, a command's output, whatever fits. In auto mode it merges it once the checks pass; else press
+   **Merge**. Its issues then move to Done, and the tasks that wait for it start.
+6. Not what you wanted? Say it in the thread. smithy builds the change and shows it again, until you like it.
+
+To change the mode, say it in the chat ("work in manual mode") and press the button.
 
 A small idea is one pull request; the plan says how many a larger one gets. The tasks of one pull request
 are merged into a branch `idea/…` as each turns green, so the repo's CI must run on pull requests to that

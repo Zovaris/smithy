@@ -20,6 +20,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
@@ -32,16 +33,18 @@ const MergeMain = "main"
 // Show is one pull request of a chat idea on its way to a person: an agent runs what was built and
 // says what came out, then it is merged when a person says so, or by itself with auto.merge main.
 type Show struct {
-	Idea  string    `json:"idea"`
-	PR    string    `json:"pr"`
-	Title string    `json:"title"`
-	Head  string    `json:"head,omitempty"` // the commit that was shown
-	Done  bool      `json:"done,omitempty"`
-	Tries int       `json:"tries,omitempty"`
-	Text  string    `json:"text,omitempty"`  // what the agent says; "" with Done: it could not show it
-	Files []string  `json:"files,omitempty"` // paths under showDir
-	At    time.Time `json:"at,omitzero"`
-	Ship  bool      `json:"ship,omitempty"` // a person said to merge Head
+	Idea  string   `json:"idea"`
+	PR    string   `json:"pr"`
+	Title string   `json:"title"`
+	Head  string   `json:"head,omitempty"` // the commit that was shown
+	Done  bool     `json:"done,omitempty"`
+	Tries int      `json:"tries,omitempty"`
+	Text  string   `json:"text,omitempty"`  // what the agent says; "" with Done: it could not show it
+	Files []string `json:"files,omitempty"` // paths under showDir
+	// Tested says the project's tests passed on Head: what a repo without CI (ci.none) is merged on.
+	Tested bool      `json:"tested,omitempty"`
+	At     time.Time `json:"at,omitzero"`
+	Ship   bool      `json:"ship,omitempty"` // a person said to merge Head
 	// Shipped is set once smithy merged it, Stuck is why it could not, as it was told.
 	Shipped bool   `json:"shipped,omitempty"`
 	Stuck   string `json:"stuck,omitempty"`
@@ -237,8 +240,13 @@ func (sv *Server) ship(sh Show) {
 		return
 	}
 	why := sv.mergeBlock(sh.PR, sv.Opt.Cwd)
-	if strings.HasPrefix(why, "pending") && now().Sub(sh.At) < showPatience {
+	if strings.HasPrefix(why, "pending") && !gitx.NoCI() && now().Sub(sh.At) < showPatience {
 		return
+	}
+	if strings.HasPrefix(why, "pending") && gitx.NoCI() {
+		if why = "the project's tests were not run on it, or did not pass"; sh.Tested {
+			why = ""
+		}
 	}
 	if why == "" {
 		if err := sv.merge(sh.PR); err != nil {
@@ -295,10 +303,10 @@ func (sv *Server) show(ctx context.Context, p pull) {
 		x.Tries++
 		x.Idea, x.Title, tries = p.idea, p.title, x.Tries
 	})
-	said, files := "", []string(nil)
+	said, files, tested := "", []string(nil), false
 	if tries <= maxShowTries { // more: runs that a crash cut
 		sv.logf("showing %s", p.url)
-		said, files, err = sv.runShow(ctx, p, head)
+		said, files, tested, err = sv.runShow(ctx, p, head)
 		if ctx.Err() != nil {
 			sv.keepShow(p.url, func(x *Show) { x.Tries-- })
 			return
@@ -310,15 +318,17 @@ func (sv *Server) show(ctx context.Context, p pull) {
 			}
 		}
 	}
-	sv.keepShow(p.url, func(x *Show) { x.Done, x.Head, x.Text, x.Files, x.At = true, head, said, files, now() })
+	sv.keepShow(p.url, func(x *Show) {
+		x.Done, x.Head, x.Text, x.Files, x.Tested, x.At = true, head, said, files, tested, now()
+	})
 	_ = events.Append(events.Event{Kind: "idea_show", ID: p.idea, PR: p.url, Detail: head})
 }
 
 // showAgent runs an unattended agent on a checkout of the pull request and reads what it left.
-func (sv *Server) showAgent(ctx context.Context, p pull, head string) (said string, files []string, err error) {
+func (sv *Server) showAgent(ctx context.Context, p pull, head string) (said string, files []string, tested bool, err error) {
 	exe, err := sv.exe()
 	if err != nil {
-		return "", nil, err
+		return "", nil, false, err
 	}
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
@@ -327,7 +337,7 @@ func (sv *Server) showAgent(ctx context.Context, p pull, head string) (said stri
 	sweepShows(now())
 	for _, d := range []string{"files", "work"} {
 		if err := os.MkdirAll(filepath.Join(dir, d), 0o700); err != nil {
-			return "", nil, err
+			return "", nil, false, err
 		}
 	}
 	tree := filepath.Join(dir, "tree")
@@ -339,22 +349,22 @@ func (sv *Server) showAgent(ctx context.Context, p pull, head string) (said stri
 		return nil
 	}
 	if !commitRe.MatchString(head) {
-		return "", nil, errors.New("the pull request has no commit")
+		return "", nil, false, errors.New("the pull request has no commit")
 	}
 	if err := git(ctx, "fetch", "-q", "origin", head); err != nil {
-		return "", nil, err
+		return "", nil, false, err
 	}
 	if err := git(ctx, "worktree", "add", "-q", "--detach", tree, head); err != nil {
-		return "", nil, err
+		return "", nil, false, err
 	}
 	defer func() {
 		_ = git(context.WithoutCancel(ctx), "worktree", "remove", "--force", tree)
 		_ = os.RemoveAll(filepath.Join(dir, "work"))
 	}()
 	prompt := filepath.Join(dir, "work", "prompt.md")
-	text := strings.NewReplacer("{{title}}", Clean(p.title), "{{pr}}", p.url, "{{dir}}", dir, "{{nonce}}", nonce).Replace(showPrompt)
+	text := strings.NewReplacer("{{title}}", Clean(p.title), "{{pr}}", p.url, "{{dir}}", dir, "{{nonce}}", nonce, "{{smithy}}", exe).Replace(showPrompt)
 	if err := os.WriteFile(prompt, []byte(text), 0o600); err != nil {
-		return "", nil, err
+		return "", nil, false, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, showTimeout+time.Minute)
 	defer cancel()
@@ -373,12 +383,12 @@ func (sv *Server) showAgent(ctx context.Context, p pull, head string) (said stri
 	out, errOut := tail{n: maxSpecOutput}, tail{n: 4 << 10}
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	if err := cmd.Run(); err != nil {
-		return "", nil, RunError(err, errOut.String(), out.String())
+		return "", nil, false, RunError(err, errOut.String(), out.String())
 	}
 	if said, err = showText(out.String(), nonce); err != nil {
-		return "", nil, err
+		return "", nil, false, err
 	}
-	return said, showFiles(filepath.Join(dir, "files")), nil
+	return said, showFiles(filepath.Join(dir, "files")), gitx.ReceiptPasses(tree, head), nil
 }
 
 // showText is the message between the last pair of markers.

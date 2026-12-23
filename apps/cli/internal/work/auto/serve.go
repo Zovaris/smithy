@@ -225,7 +225,7 @@ type Server struct {
 	prOutcome func(pr string) (state, review string, err error)
 	openPR    func(i *Idea, n int) (string, error)
 	// runShow, pullHead, mergeBlock and merge show a pull request and merge it; showBusy says one is shown.
-	runShow    func(ctx context.Context, p pull, head string) (string, []string, error)
+	runShow    func(ctx context.Context, p pull, head string) (string, []string, bool, error)
 	pullHead   func(pr string) (state, head string, err error)
 	mergeBlock func(pr, dir string) string
 	merge      func(pr string) error

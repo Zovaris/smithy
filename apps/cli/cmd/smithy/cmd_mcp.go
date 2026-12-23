@@ -132,6 +132,15 @@ func registerMcp() {
 				Call: func(context.Context, mcp.Args) (string, error) { return mcp.Now(time.Now()), nil }})
 		}
 		if key := os.Getenv("SMITHY_SESSION_KEY"); key != "" && !ro {
+			if card == "" && os.Getenv(agents.WorkerEnv) == "" && os.Getenv("SMITHY_MCP_WORKER") == "" && os.Getenv(tasktree.TaskEnv) == "" {
+				tools = append(tools, mcp.ModeTool(func() (mcp.Asker, error) {
+					a, err := daemon.LocalAsker()
+					if err != nil {
+						return nil, err
+					}
+					return a, nil
+				}))
+			}
 			tools = append(tools, mcp.BusTools(os.Getenv("SMITHY_SESSION"), func() (mcp.Bus, error) {
 				a, err := daemon.LocalAsker()
 				if err != nil {

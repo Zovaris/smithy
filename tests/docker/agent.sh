@@ -17,12 +17,24 @@ say() {
 spec() {
   printf '### Problem\nthe shop is too bright %s\n### Scope\na toggle\n### Out of scope\nother themes\n### Acceptance criteria\nit is kept after a reload\n### Technical approach\na class on the root element\n' "$1"
 }
-if [[ $prompt =~ PLAN-BEGIN-([0-9a-f]+) ]]; then
+if [[ $prompt =~ SHOW-BEGIN-([0-9a-f]+) ]]; then
+  n=${BASH_REMATCH[1]}
+  smithy receipt run -- true >&2
+  printf 'PNG' > "$SMITHY_SHOW_DIR/files/phone.png"
+  say "SHOW-BEGIN-$n
+It stays dark after a reload.
+SHOW-END-$n"
+elif [[ $prompt =~ PLAN-BEGIN-([0-9a-f]+) ]]; then
   n=${BASH_REMATCH[1]} stack="plain Node, as nothing says otherwise"
   if [[ $prompt == *"<<<REPLY"*"why Node"* ]]; then
     note "question"
     say "ANSWER: The shop has no framework yet."
     exit 0
+  elif [[ $prompt == *"<<<REPLY"*"thanks, all good"* ]]; then
+    note "question"
+    say "ANSWER: Glad it works."
+    exit 0
+  elif [[ $prompt == *"<<<REPLY"*"make it darker"* ]]; then note "change"
   elif [[ $prompt == *"<<<REPLY"*"use Bun"* ]]; then note "change"; stack="Bun, as you asked"; else note "plan"; fi
   plan="PLAN-BEGIN-$n
 SUMMARY: A dark mode that is kept.
@@ -32,7 +44,7 @@ TASK-$n 1: Dark mode
 AFTER: none
 PR: 1
 $(spec one)"
-  [[ $prompt == *"a small fix"* ]] || plan="$plan
+  [[ $prompt == *"a small fix"* || $prompt == *"make it darker"* ]] || plan="$plan
 TASK-$n 2: Remember the choice
 AFTER: 1
 PR: 1

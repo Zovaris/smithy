@@ -76,6 +76,10 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 		if strings.HasPrefix(d.ID, events.SecretPrefix) {
 			n.Session, n.Title, n.Text = d.Session, "Approve a call with a stored key", lines(d.Question, 3500)
 		}
+		if _, _, ok := modeOf(d.ID); ok {
+			n.Session = d.Session
+			n.Title, n.Text, _ = strings.Cut(lines(d.Question, 1000), "\n")
+		}
 		if strings.HasPrefix(d.ID, "merge:") {
 			n.Kind, n.Title = "pr_ready", "PR ready for review"
 		}
