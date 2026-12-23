@@ -1095,7 +1095,7 @@ func (it *idea) planDoc() string {
 			}
 			ls = append(ls, "Built after task "+strings.Join(after, ", ")+".", "")
 		}
-		ls = append(ls, t.Body)
+		ls = append(ls, strings.TrimSpace(t.Body))
 	}
 	return strings.Join(ls, "\n") + "\n"
 }
