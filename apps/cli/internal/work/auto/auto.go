@@ -101,6 +101,7 @@ type State struct {
 	Specs    map[string]*SpecIssue `json:"specs,omitempty"`     // "<source>:<key>": issues that were in auto.spec_statuses
 	SpecRuns map[string]int        `json:"spec_runs,omitempty"` // spec agent runs per local day; they count toward auto.max_per_day
 	Ideas    map[string]*Idea      `json:"ideas,omitempty"`     // chat ideas whose issues smithy made, by id
+	Shows    map[string]*Show      `json:"shows,omitempty"`     // what was shown of ideas' pull requests, by link
 	Reports  []WaitingReport       `json:"reports,omitempty"`   // reports of agents that have no key; the loop sends them
 }
 

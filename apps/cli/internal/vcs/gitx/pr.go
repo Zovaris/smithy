@@ -212,7 +212,8 @@ func prMerge(args []string) int {
 		die(p, use)
 		return 2
 	}
-	if why := mergeBlock(ref); why != "" {
+	cwd, _ := os.Getwd()
+	if why := MergeBlock(ref, cwd); why != "" {
 		return die(p, "not merging %s: %s", ref, why)
 	}
 	if err := ghx.PRMerge(ref, method); err != nil {
@@ -222,10 +223,10 @@ func prMerge(args []string) int {
 	return 0
 }
 
-// mergeBlock says why a PR must not merge yet ("" when its checks are green): the same rule as
+// MergeBlock says why a PR must not merge yet ("" when its checks are green): the same rule as
 // smithy verify, so no checks, only skipped ones, a required check missing or a push younger
 // than Grace is never green.
-func mergeBlock(ref string) string {
+func MergeBlock(ref, cwd string) string {
 	var v prView
 	if err := ghx.PRView(ref, &v); err != nil {
 		return err.Error()
@@ -235,7 +236,6 @@ func mergeBlock(ref string) string {
 	}
 	head := jqText(v.HeadRefOid)
 	repo := PRRepo(jqText(v.URL))
-	cwd, _ := os.Getwd()
 	ci := WithNoCI(InGrace(Evaluate(v.StatusCheckRollup, Required(repo, v.BaseRefName)), PushedAt(cwd, v.HeadRefName, head), time.Now()), cwd, head)
 	switch {
 	case ci.State == "red":

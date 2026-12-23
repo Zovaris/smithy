@@ -28,6 +28,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/notify"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
 )
@@ -223,7 +224,13 @@ type Server struct {
 	// prOutcome reads a pull request's state and review; openPR opens the one of an idea branch.
 	prOutcome func(pr string) (state, review string, err error)
 	openPR    func(i *Idea, n int) (string, error)
-	toldDir   string // the last task dir tellUnmerged looked at
+	// runShow, pullHead, mergeBlock and merge show a pull request and merge it; showBusy says one is shown.
+	runShow    func(ctx context.Context, p pull, head string) (string, []string, error)
+	pullHead   func(pr string) (state, head string, err error)
+	mergeBlock func(pr, dir string) string
+	merge      func(pr string) error
+	showBusy   atomic.Bool
+	toldDir    string // the last task dir tellUnmerged looked at
 }
 
 // NewServer checks no other serve is running and writes the first heartbeat.
@@ -259,6 +266,7 @@ func NewServer(o ServeOptions, log func(string)) (*Server, error) {
 		exe: os.Executable, sandboxReady: sandboxReadyFor, grace: 30 * time.Second, capWait: 2 * time.Minute,
 		hb: Heartbeat{PID: os.Getpid(), PIDStart: procStart(os.Getpid()), Started: now(), Agent: o.Agent, Every: s.Every, State: "idle"}}
 	sv.runSpecAgent, sv.prOutcome, sv.openPR = sv.specAgent, prOutcome, sv.openIdeaPR
+	sv.runShow, sv.pullHead, sv.mergeBlock, sv.merge = sv.showAgent, pullHead, gitx.MergeBlock, mergePR
 	sv.adopt()
 	return sv, sv.beat()
 }
@@ -502,6 +510,7 @@ func (sv *Server) Cycle() time.Duration {
 	held := sync.OnceValue(func() bool { return sv.overCap(s) || sv.poolHeld() })
 	if open, _ := InHours(s.Hours, now()); open && !s.Paused {
 		sv.startSpec(s, srcs, held)
+		sv.showWork(held)
 	}
 	switch {
 	case sv.hb.SessionRunning():

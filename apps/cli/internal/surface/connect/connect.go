@@ -38,6 +38,7 @@ type Note struct {
 	Options                              []string
 	Multi                                bool
 	File                                 *Attachment
+	Media                                []string // paths of files to show with it, such as screenshots
 }
 
 // Button is one decision option; Data is opaque to the connector and comes back in Inbound.Button.
@@ -385,7 +386,7 @@ func (h *Hub) send(ctx context.Context, c Connector, n Note) error {
 		if hd != "" {
 			d := st.Decisions[hd]
 			if d == nil {
-				n.File = nil // sent, and an edit keeps it
+				n.File, n.Media = nil, nil // sent, and an edit keeps it
 				d = &decision{ID: n.Decision, Options: n.Options, Note: n, At: time.Now(), Refs: map[string]string{}, Multi: n.Multi}
 				st.Decisions[hd] = d
 			}
