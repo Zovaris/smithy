@@ -322,6 +322,8 @@ func TestAChatSessionTellsHowItIs(t *testing.T) {
 	for _, n := range []int64{10, 52, 60, 85, 20, 55, 90} {
 		at(n)
 	}
+	_, _ = sv.Append(KindSessionMessage, sid, map[string]string{"role": "agent", "text": "all at once"})
+	_, _ = sv.Append(KindSessionStatus, sid, map[string]string{"status": StatusDone})
 	_, _ = sv.Append(KindSessionCompaction, sid, compactionRecord{State: "running"})
 	_, _ = sv.Append(KindSessionCompaction, sid, compactionRecord{State: "done", Summary: "s"})
 	for range 2 {
@@ -334,7 +336,7 @@ func TestAChatSessionTellsHowItIs(t *testing.T) {
 	for _, p := range c.room.posts {
 		got = append(got, p.n.Text)
 	}
-	want := []string{"ok", "Context at 52%.", "Context at 85%.", "Compacted: earlier messages are now a summary.",
+	want := []string{"ok", "Context at 52%.", "Context at 85%.", "all at once", "Compacted: earlier messages are now a summary.",
 		"Usage limit reached until " + time.Unix(1796670000, 0).Format("Mon 15:04 MST") + ". Write again after that to go on.",
 		"claude usage limit → using codex (role main)", "That failed: no network\nWrite again to go on."}
 	if !slices.Equal(got, want) {

@@ -71,6 +71,7 @@ elif [[ $prompt =~ tend\ auto\ once\ ([^\`]+) ]]; then
   fi
   branch=$(sed -n 's/.*"branch": "\(.*\)".*/\1/p' "$HOME/.smithy/warden/$batch/batch.json")
   tree=$(smithy names worktree "$branch")
+  git fetch -q origin # as a worker does
   git worktree add -q -b "$branch" "$tree" "origin/$base"
   cp "$task" "$tree/$ref.md"
   git -C "$tree" add .
