@@ -1018,6 +1018,14 @@ func (b *BusClient) Start(ctx context.Context, req BusStartReq) (Session, error)
 	return s, err
 }
 
+// Model is POST /v1/bus/model: the model a person named in this session's chat. The answer is what to tell
+// them.
+func (b *BusClient) Model(ctx context.Context, req ModelReq) (string, error) {
+	var out struct{ Text string }
+	err := b.call(ctx, "POST", "/v1/bus/model", req, &out)
+	return out.Text, err
+}
+
 // TaskRun is POST /v1/bus/task: a background task for this session.
 func (b *BusClient) TaskRun(ctx context.Context, req TaskRunReq) (TaskRunView, error) {
 	var v TaskRunView

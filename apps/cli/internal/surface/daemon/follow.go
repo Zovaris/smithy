@@ -159,7 +159,10 @@ func (sv *Server) followed(was, next idea, answer string, err error) {
 		n.Onto, n.OntoBranch = sh.PR, branch
 	}
 	n.Earlier = "" // the planner of a change to this plan gets the facts of was again
-	goes := shipsItself() && len(n.Packages)+len(n.Installs) == 0
+	if samePick(next.Pick, was.Pick) {
+		n.Pick = c.Pick // as it is now
+	}
+	goes := shipsItself() && len(n.Packages)+len(n.Installs) == 0 && samePick(n.Pick, c.Pick) && n.PickNote == c.PickNote
 	if goes {
 		n.State = ideaCreating
 	}

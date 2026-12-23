@@ -101,6 +101,7 @@ var Known = []Setting{
 	{"auto.enabled", "false", "smithy auto on|off", "the switch for auto mode: the daemon polls auto.sources and launches only while true; read from the user settings only; a running daemon picks it up on its next tick"},
 	{"auto.paused", "false", "smithy auto", "true holds launches while auto is on (auto.enabled): smithy auto take and serve start nothing until it is false again; polling goes on"},
 	{"auto.agent", "", "smithy auto serve", "agent CLI for serve's orchestrator, the spec step and the plans of chat ideas (claude, codex, opencode…, pool: any smithy pool account, or api:<provider>/<model>: smithy's own loop on your key, read from the user settings only); empty = the one smithy agent detects"},
+	{"auto.model", "", "smithy agent", "the model every worker auto mode launches runs on, <agent>:<model>[#low|#medium] (e.g. opencode:openrouter/deepseek/deepseek-chat); it wins over the roster, tiers and auto.retry_stronger, and a model chosen for one chat idea wins over it; read from the user settings only; empty = the roster or the warden's tier"},
 	{"pool.order", "", "smithy agent", "comma list of harnesses a pool run (AGENT_CLI or auto.agent pool) tries in order, e.g. claude,codex: it stays on the first with a free account, falls back when all of that harness's accounts are limited (logged as pool_fallback) and goes back once a limit resets; empty = least recently used account of any harness"},
 	{"auto.session_hours", "3", "smithy auto serve", "hours one orchestrator session may run before smithy agent ends it (its workers keep going)"},
 	{"auto.sandbox", "off", "smithy agent", "isolation for unattended workers (--profile auto) on top of the allow-list: off or native (the OS sandbox: Seatbelt on macOS, bubblewrap on Linux; claude, codex and the api loop shell); fails closed: a worker whose sandbox can't start is not started; auto.sandbox* are read from the user settings only, never a repo's"},
@@ -476,7 +477,7 @@ func Snapshot() func(key string) (string, string, error) {
 // setting it could hand the user's key to another host. The chat channels decide who can drive
 // agents, so they are the user's too.
 func UserOnly(key string) bool {
-	return channelKey(key) || key == "roster" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
+	return channelKey(key) || key == "roster" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || strings.HasSuffix(key, ".key_env")
 }
 
 // ChannelsKey is the list of chat channels: a JSON list the connect package reads and checks.
@@ -663,6 +664,10 @@ func Normalize(key, value string) (string, string, error) {
 	if strings.HasPrefix(key, "roles.") {
 		return normalizeChain(key, value)
 	}
+	if key == "auto.model" && strings.TrimSpace(value) != "" && NormalPick != nil {
+		v, err := NormalPick(value)
+		return v, "", err
+	}
 	if strings.HasPrefix(key, "provider.") {
 		return normalizeProvider(key, value)
 	}
@@ -689,6 +694,9 @@ func Normalize(key, value string) (string, string, error) {
 	}
 	return "", "", fmt.Errorf("agent.effort must be low or medium, got %q", value)
 }
+
+// NormalPick checks an auto.model value and gives it as saved; the agents package sets it (it imports config).
+var NormalPick func(raw string) (string, error)
 
 // CheckRoster validates a roster value; the roster package sets it (it imports config).
 var CheckRoster func(raw string) error

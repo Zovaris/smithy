@@ -399,6 +399,9 @@ func (l localTasker) TaskOutput(_ context.Context, id string) (TaskOut, error) {
 
 // SetTasks gives an API session task_run and task_output.
 func (r *apiRunner) SetTasks(sv *Server, key string) {
+	if config.MCPToolAllowed("model") {
+		r.model = mcp.APITools([]mcp.Tool{mcp.ModelTool(func() (mcp.Modeler, error) { return localTasker{sv, key}, nil })})
+	}
 	if !config.MCPToolAllowed("task_run") {
 		return
 	}

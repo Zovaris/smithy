@@ -390,6 +390,22 @@ In manual mode (`auto.merge manual`, the default) you press **Merge** and **Appr
 merged that was not shown as it is: a new commit is shown again first, and what could not be shown waits for
 you.
 
+**Which model does the work.** Say it in the chat, in your own words: "go on with Opus 5.6", "build this one
+with GPT Luna 5.0 through OpenRouter", "use OpenCode with DeepSeek Flash 4.1 on max from now on". smithy looks for it
+among the models that the agents ready on this machine report. When none or several fit, it names the closest ones and
+asks; it never picks one for you. An effort above `medium`, smithy's cap, runs as `medium`, and the thread says so.
+
+| You mean | What happens |
+| --- | --- |
+| This conversation | From the next answer on it runs on that model, with everything said so far, also when another agent takes over. The thread gets a line about it. No button. |
+| This idea | The plan says "Builds with: …", so **Approve** covers it. Name it in the conversation, in the text after `#smithy` or in a reply to the plan. After Approve it takes a button, and counts for the tasks that have not started and for **Try again**. A change to what was built uses the same model. |
+| Everything from now on | It takes a button. New conversations start with it (`roles.main`) and builds use it ([`auto.model`](settings.md)). An effort you name becomes `agent.effort`. |
+
+A model you chose for a build wins over the roster, the `model:` labels and the retry on a stronger model, and it has no
+fallback to another model. It is kept in smithy's own state. A model
+named in an issue or a file never counts, and workers cannot choose one. The planner, the orchestrator, the reviews and
+the agents that fix CI are not part of the build: they stay on `auto.agent` and your roster.
+
 A chat session also says how it is: its context when it passes 50% and 80%, when earlier messages were
 compacted into a summary, a usage limit with the time it ends, and why a turn failed.
 

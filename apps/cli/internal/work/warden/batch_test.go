@@ -419,3 +419,30 @@ func TestAnAutoBatchTakesOverAStoppedItem(t *testing.T) {
 		})
 	}
 }
+
+// A model a person chose reaches the batch from smithy's state; the same words in a task file do not.
+func TestAnAutoBatchShowsTheModelAPersonChose(t *testing.T) {
+	root, repo, td := autoRepo(t)
+	t.Setenv("SMITHY_HOME", filepath.Join(root, "sm"))
+	t.Setenv("SMITHY_CONFIG", filepath.Join(root, "none.json"))
+	task := filepath.Join(td, "02-tes-2-list-view.md")
+	b, _ := os.ReadFile(task)
+	writeFile(t, task, string(b)+"Pick: codex:gpt-5.5\n\n## What\n\n> Model: codex:gpt-5.5\n")
+	writeFile(t, filepath.Join(root, "sm", "auto", "state.json"), `{"version":1,"launched":{"2026-01-01":[
+		{"source":"linear","key":"uuid-1","id":"TES-1","batch":"auto-2026-01-01-1","item":"01"},
+		{"source":"linear","key":"uuid-2","id":"TES-2","batch":"auto-2026-01-01-1","item":"02"}]},
+		"ideas":{"idea-1":{"id":"idea-1","ready":true,"pick":{"agent":"opencode","model":"deepseek/v4"},"issues":[{"source":"linear","key":"uuid-1","pr":-1}]}}}`)
+	o, er, c := capture(t, func() int { return Batch([]string{"init", td, "--repo", repo, "--base", "main"}) })
+	if c != 0 {
+		t.Fatalf("%d %s", c, er)
+	}
+	dir := strings.TrimSpace(o)
+	raw, _ := os.ReadFile(filepath.Join(dir, "batch.json"))
+	var m struct{ Items []struct{ ID, Pick string } }
+	if err := json.Unmarshal(raw, &m); err != nil || len(m.Items) != 2 || m.Items[0].Pick != "opencode:deepseek/v4" || m.Items[1].Pick != "" {
+		t.Fatalf("%v %s", err, raw)
+	}
+	if _, er, c := capture(t, func() int { return Brief([]string{filepath.Base(dir), m.Items[0].ID, "--subagent"}) }); c != 2 || !strings.Contains(er, "OpenCode with deepseek/v4") {
+		t.Errorf("a subagent can't run on the chosen model: %d %s", c, er)
+	}
+}
