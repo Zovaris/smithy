@@ -156,6 +156,16 @@ describe("page parts", () => {
       ["More", ["x.new"], []],
     ]);
   });
+  it("shows the opt-in statuses next to the label, as an editable list", () => {
+    const parts = partsOf("serve", ["auto.mode", "auto.label", "auto.statuses"].map(row))!;
+    expect(parts.find((p) => p.label === "Sources")?.rows.map((r) => r.key)).toEqual([
+      "auto.mode",
+      "auto.label",
+      "auto.statuses",
+    ]);
+    expect(controlFor({ ...row("auto.statuses"), kind: "list" })).toBe("list");
+    expect(plainHelp("auto.statuses")).toContain("without the label");
+  });
   it("hides the tailnet node's settings while it is off", () => {
     const r = (key: string, value = "", src = "default"): SettingRow => ({ ...row(key), value, src });
     const keys = (rs: SettingRow[]) => partsOf("advanced", rs)!.flatMap((p) => p.rows.map((x) => x.key));
