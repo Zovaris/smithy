@@ -482,6 +482,7 @@ func (sv *Server) Cycle() time.Duration {
 		sv.logf("serve: %v", openErr)
 	}
 	if len(srcs) > 0 {
+		sv.sendReports(srcs)
 		got, err := Poll(s, srcs, logWriter{sv})
 		for _, q := range got {
 			sv.logf("%s", q.Line())
