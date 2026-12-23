@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -64,6 +65,7 @@ type Source struct {
 	client       *http.Client
 	remaining    int
 	hasRemaining bool
+	moved        string
 }
 
 // Open reads the linear.* settings and the key. A missing team or key is an auto.ErrNoAccess
@@ -128,15 +130,29 @@ const issuesQuery = `query($first: Int!, $after: String, $filter: IssueFilter) {
   }
 }`
 
-// Filter is the IssueFilter for the settings and since, less a short overlap. With no since
-// (the first poll) only issues updated in the last 7 days are read.
 // Remaining is the rate-limit headroom the last request reported (auto.Rater).
 func (s *Source) Remaining() (int, bool) { return s.remaining, s.hasRemaining }
 
+// stateFilter lets through linear.states (types) and, when set, auto.statuses (names, whatever
+// their type).
+func (s *Source) stateFilter() map[string]any {
+	byType := map[string]any{"type": map[string]any{"in": s.Filters.States}}
+	if len(s.Settings.Statuses) == 0 {
+		return byType
+	}
+	or := []any{byType}
+	for _, n := range s.Settings.Statuses {
+		or = append(or, map[string]any{"name": map[string]any{"eqIgnoreCase": n}})
+	}
+	return map[string]any{"or": or}
+}
+
+// Filter is the IssueFilter for the settings and since, less a short overlap. With no since
+// (the first poll) only issues updated in the last 7 days are read.
 func (s *Source) Filter(since time.Time) map[string]any {
 	in := func(v []string) map[string]any { return map[string]any{"in": v} }
 	f := map[string]any{"team": map[string]any{"key": in(s.Filters.Teams)}}
-	f["state"] = map[string]any{"type": in(s.Filters.States)}
+	f["state"] = s.stateFilter()
 	project := map[string]any{}
 	if len(s.Filters.Projects) > 0 {
 		project["name"] = in(s.Filters.Projects)
@@ -168,18 +184,25 @@ func (s *Source) Filter(since time.Time) map[string]any {
 
 type node struct {
 	ID, Identifier, Title, Description, URL string
+	State                                   struct{ Name, Type string }
 	Labels                                  struct{ Nodes []struct{ Name string } }
 	Team                                    struct{ Key string }
 }
 
 // Poll lists the issues passing the filters updated after since, page by page (at most
 // maxPages, stopping when the cursor does not advance). An issue from a team outside
-// linear.team is dropped even if the API returns it.
+// linear.team is dropped even if the API returns it. With auto.statuses set, every poll but the
+// first reads issues in any state and marks those outside the state filter Watch, so auto sees an
+// issue leave its status.
 func (s *Source) Poll(since time.Time) ([]auto.Issue, error) {
 	var out []auto.Issue
 	after := ""
+	filter := s.Filter(since)
+	if len(s.Settings.Statuses) > 0 && !since.IsZero() {
+		delete(filter, "state")
+	}
 	for page := 1; ; page++ {
-		vars := map[string]any{"first": 50, "filter": s.Filter(since)}
+		vars := map[string]any{"first": 50, "filter": filter}
 		if after != "" {
 			vars["after"] = after
 		}
@@ -199,7 +222,8 @@ func (s *Source) Poll(since time.Time) ([]auto.Issue, error) {
 			if !s.allowed(n.Team.Key) {
 				continue
 			}
-			i := auto.Issue{Source: "linear", Key: n.ID, ID: n.Identifier, Title: n.Title, URL: n.URL, Body: n.Description}
+			i := auto.Issue{Source: "linear", Key: n.ID, ID: n.Identifier, Title: n.Title, URL: n.URL, Body: n.Description, Status: n.State.Name}
+			i.Watch = len(s.Settings.Statuses) > 0 && !s.NewWork(n.State.Type, n.State.Name)
 			for _, l := range n.Labels.Nodes {
 				i.Labels = append(i.Labels, l.Name)
 			}
@@ -227,17 +251,21 @@ func (s *Source) allowed(team string) bool {
 	return false
 }
 
+// Moved is the status the last Report moved its issue to (auto.Mover).
+func (s *Source) Moved() string { return s.moved }
+
 // Report moves issue id (identifier or UUID) to the team's started or completed workflow
-// state with the lowest position, attaches the PR url, then comments; the comment goes last so
-// a retry after a failed move or attachment does not post it twice. Issues outside linear.team
-// are refused.
+// state with the lowest position (see move), attaches the PR url, then comments; the comment goes
+// last so a retry after a failed move or attachment does not post it twice. Issues outside
+// linear.team are refused.
 func (s *Source) Report(id, state, pr string) error {
+	s.moved = ""
 	uid, team, err := s.issue(id)
 	if err != nil {
 		return err
 	}
 	if state == "started" || state == "completed" {
-		if err := s.move(uid, team, state); err != nil {
+		if s.moved, err = s.move(uid, team, state); err != nil {
 			return err
 		}
 	}
@@ -270,8 +298,10 @@ func (s *Source) issue(id string) (uid, team string, err error) {
 	return is.Issue.ID, is.Issue.Team.Key, nil
 }
 
-// move sets issue uid to team's workflow state of type stateType with the lowest position.
-func (s *Source) move(uid, team, stateType string) error {
+// move sets issue uid to team's workflow state of type stateType with the lowest position, one
+// outside auto.statuses when there is any: work that starts or ends takes the card out of the
+// status that approved it. It returns the state's name, "" when that is one of auto.statuses.
+func (s *Source) move(uid, team, stateType string) (string, error) {
 	var ws struct {
 		WorkflowStates struct {
 			Nodes []struct {
@@ -282,26 +312,35 @@ func (s *Source) move(uid, team, stateType string) error {
 	}
 	if err := s.do(`query($team: String!) { workflowStates(filter: { team: { key: { eq: $team } } }) { nodes { id name type position } } }`,
 		map[string]any{"team": team}, &ws); err != nil {
-		return err
+		return "", err
 	}
-	sid, best := "", 0.0
+	sid, name, best, approved := "", "", 0.0, false
 	for _, w := range ws.WorkflowStates.Nodes {
-		if w.Type == stateType && (sid == "" || w.Position < best) {
-			sid, best = w.ID, w.Position
+		a := s.Settings.Approved(w.Name)
+		if w.Type == stateType && (sid == "" || approved && !a || approved == a && w.Position < best) {
+			sid, name, best, approved = w.ID, w.Name, w.Position, a
 		}
 	}
 	if sid == "" {
-		return fmt.Errorf("linear: team %s has no %s workflow state", team, stateType)
+		return "", fmt.Errorf("linear: team %s has no %s workflow state", team, stateType)
 	}
-	return s.do(`mutation($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success } }`,
+	if approved {
+		name = ""
+	}
+	err := s.do(`mutation($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success } }`,
 		map[string]any{"id": uid, "input": map[string]any{"stateId": sid}}, nil)
+	if err != nil {
+		return "", err
+	}
+	return name, nil
 }
 
-// SetState moves issue id to its team's first workflow state of stateType (one of stateTypes).
-func (s *Source) SetState(id, stateType string) error {
+// SetState moves issue id to its team's first workflow state of stateType (one of stateTypes) and
+// returns that state's name as move does.
+func (s *Source) SetState(id, stateType string) (string, error) {
 	uid, team, err := s.issue(id)
 	if err != nil {
-		return err
+		return "", err
 	}
 	return s.move(uid, team, stateType)
 }
@@ -321,25 +360,25 @@ func (s *Source) attach(id, url string) error {
 		map[string]any{"issueId": id, "url": url, "title": "Pull request"}, nil)
 }
 
-// Change is one issue as the board sync reads it: the fields Linear owns plus its state type
-// and updatedAt (the sync cursor).
+// Change is one issue as the board sync reads it: the fields Linear owns plus its state (Status is
+// its name) and updatedAt (the sync cursor).
 type Change struct {
-	ID, Identifier, Title, Body, StateType, UpdatedAt, URL string
-	Priority                                               int
-	Labels                                                 []string
+	ID, Identifier, Title, Body, Status, StateType, UpdatedAt, URL string
+	Priority                                                       int
+	Labels                                                         []string
 }
 
 const changesQuery = `query($first: Int!, $after: String, $filter: IssueFilter) {
   issues(first: $first, after: $after, filter: $filter, orderBy: updatedAt) {
-    nodes { id identifier title description url priority state { type } labels { nodes { name } }
+    nodes { id identifier title description url priority state { name type } labels { nodes { name } }
       team { key } updatedAt }
     pageInfo { hasNextPage endCursor }
   }
 }`
 
 // Changes lists issues in the linear.* filters for the board sync. With an empty cursor (the
-// first sync) only issues in linear.states are read; after that every issue updated at or after
-// cursor (Linear's own updatedAt, so no clock skew), whatever its state, so edits to linked
+// first sync) only issues in linear.states or auto.statuses are read; after that every issue updated
+// at or after cursor (Linear's own updatedAt, so no clock skew), whatever its state, so edits to linked
 // tasks are seen. The new cursor is the latest updatedAt read; it stays at cursor when the page
 // cap cut the read short, since pages need not come oldest first.
 func (s *Source) Changes(cursor string) ([]Change, string, error) {
@@ -361,7 +400,7 @@ func (s *Source) Changes(cursor string) ([]Change, string, error) {
 				Nodes []struct {
 					ID, Identifier, Title, Description, URL, UpdatedAt string
 					Priority                                           float64
-					State                                              struct{ Type string }
+					State                                              struct{ Name, Type string }
 					Labels                                             struct{ Nodes []struct{ Name string } }
 					Team                                               struct{ Key string }
 				}
@@ -379,7 +418,7 @@ func (s *Source) Changes(cursor string) ([]Change, string, error) {
 				continue
 			}
 			c := Change{ID: n.ID, Identifier: n.Identifier, Title: n.Title, Body: n.Description, URL: n.URL,
-				StateType: n.State.Type, UpdatedAt: n.UpdatedAt, Priority: int(n.Priority)}
+				Status: n.State.Name, StateType: n.State.Type, UpdatedAt: n.UpdatedAt, Priority: int(n.Priority)}
 			for _, l := range n.Labels.Nodes {
 				c.Labels = append(c.Labels, l.Name)
 			}
@@ -400,14 +439,45 @@ func (s *Source) Changes(cursor string) ([]Change, string, error) {
 	}
 }
 
-// NewWork reports whether a Linear state type counts as new work (linear.states).
-func (s *Source) NewWork(stateType string) bool {
-	for _, x := range s.Filters.States {
-		if x == stateType {
-			return true
+// NewWork reports whether an issue in the state named status counts as new work: its type is in
+// linear.states or its name in auto.statuses.
+func (s *Source) NewWork(stateType, status string) bool {
+	return slices.Contains(s.Filters.States, stateType) || s.Settings.Approved(status)
+}
+
+// MissingStatuses lists, per name in auto.statuses, the linear.team teams with no workflow state
+// of that name (smithy doctor); a name every team has is left out.
+func (s *Source) MissingStatuses() (map[string][]string, error) {
+	var ws struct {
+		WorkflowStates struct {
+			Nodes []struct {
+				Name string
+				Team struct{ Key string }
+			}
 		}
 	}
-	return false
+	s.client = &http.Client{Timeout: 10 * time.Second} // inside the daemon's 20 s cap on a doctor run
+	var or []any
+	for _, n := range s.Settings.Statuses {
+		or = append(or, map[string]any{"name": map[string]any{"eqIgnoreCase": n}})
+	}
+	if err := s.do(`query($filter: WorkflowStateFilter) { workflowStates(first: 250, filter: $filter) { nodes { name team { key } } } }`,
+		map[string]any{"filter": map[string]any{"team": map[string]any{"key": map[string]any{"in": s.Filters.Teams}}, "or": or}}, &ws); err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, n := range s.Settings.Statuses {
+		for _, t := range s.Filters.Teams {
+			has := false
+			for _, w := range ws.WorkflowStates.Nodes {
+				has = has || strings.EqualFold(w.Name, n) && strings.EqualFold(w.Team.Key, t)
+			}
+			if !has {
+				out[n] = append(out[n], t)
+			}
+		}
+	}
+	return out, nil
 }
 
 // do posts one GraphQL request and decodes data into out (nil: ignored). Errors never carry
