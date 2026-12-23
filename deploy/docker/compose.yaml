@@ -16,6 +16,7 @@ services:
         - NPM_TOOLS
         - APT_TOOLS
         - DESIGN_ATLAS
+        - MISE
       secrets: [gh_token]
     restart: unless-stopped
     env_file:
@@ -27,6 +28,7 @@ services:
       - claude:/home/smithy/.claude
       - codex:/home/smithy/.codex
       - gh:/home/smithy/.config/gh
+      - tools:/home/smithy/.local/share/mise
       - ${SMITHY_WORK:-work}:/work
     # No port: Discord is an outbound connection and Linear is polled. To reach the API from this
     # machine, uncomment (the address keeps it on loopback):
@@ -44,6 +46,7 @@ volumes:
   claude:
   codex:
   gh:
+  tools:
   work:
 
 # Used by the build only (install.sh's attestation check); it is in no layer and not in the container.

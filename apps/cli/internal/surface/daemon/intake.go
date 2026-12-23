@@ -384,7 +384,8 @@ func runPlanner(ctx context.Context, exe, agent, project, dir, prompt string) (s
 }
 
 // toolNames are the commands smithy looks for when a plan needs them, each with the names it goes by.
-// Workers can't install anything, so a person hears of a missing one before the build.
+// Workers can't install them: Approve installs the ones in miseTools, and a person hears of the rest
+// before the build.
 var toolNames = map[string][]string{
 	"bun": nil, "node": nil, "npm": nil, "pnpm": nil, "yarn": nil, "deno": nil, "go": nil, "cargo": nil, "rustc": nil,
 	"python": {"python3", "python"}, "python3": nil, "pip": {"pip3", "pip"}, "uv": nil, "poetry": nil, "ruby": nil, "bundle": nil,

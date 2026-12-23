@@ -141,29 +141,32 @@ type Server struct {
 	ideaWaits []time.Duration // replaces ideaWaits (tests)
 	// toolInstalled replaces installed (tests).
 	toolInstalled func(name string) bool
-	installing    atomic.Bool
-	bench         benchRun
-	lastSeq       int64
-	scanned       int64
-	own           map[int64]bool
-	wake          chan struct{}
-	sessions      map[string]*live
-	sorted        []*Session // sortedLocked's order, kept across calls
-	busKeys       map[string]string
-	lastAgent     string
-	lastModel     string
-	starting      int
-	waitStarts    int
-	waitq         []*live
-	clients       atomic.Int64 // open event streams
-	live          liveHub
-	auth          authState
-	hooks         hookState
-	routes        routeCounts
-	jobs          jobs
-	taskRuns      taskRuns
-	seen          atomic.Int64 // unix nanos of the last API request or stream end
-	workEnd       atomic.Int64 // unix nanos running work last ended, for the exit rule
+	// toolsInstallable and installTool replace miseWorks and installTool (tests).
+	toolsInstallable func() bool
+	installTool      func(ctx context.Context, tool string) error
+	installing       atomic.Bool
+	bench            benchRun
+	lastSeq          int64
+	scanned          int64
+	own              map[int64]bool
+	wake             chan struct{}
+	sessions         map[string]*live
+	sorted           []*Session // sortedLocked's order, kept across calls
+	busKeys          map[string]string
+	lastAgent        string
+	lastModel        string
+	starting         int
+	waitStarts       int
+	waitq            []*live
+	clients          atomic.Int64 // open event streams
+	live             liveHub
+	auth             authState
+	hooks            hookState
+	routes           routeCounts
+	jobs             jobs
+	taskRuns         taskRuns
+	seen             atomic.Int64 // unix nanos of the last API request or stream end
+	workEnd          atomic.Int64 // unix nanos running work last ended, for the exit rule
 	// Life is when this daemon exits on its own (WatchLife); the zero value never does.
 	Life   Lifecycle
 	limits limitState

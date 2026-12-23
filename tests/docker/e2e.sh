@@ -132,7 +132,7 @@ thread=$(ctl posts | grep -F "plain Node" | cut -f 2)
 ctl say place="$thread" user=666 text="use Perl"
 ctl say place="$thread" user=$me text="use Bun"
 until_ok "the new plan" posted $ideas "Bun, as you asked"
-posted $ideas "Missing on this machine: zig" || die "the missing tool is not named"
+posted $ideas "Missing on this machine: flutter" || die "the missing tool is not named"
 want_runs plan,change
 [ "$(ctl files | grep -c 'too bright')" = 4 ] || die "plan.md is not with both plans: $(ctl files)"
 

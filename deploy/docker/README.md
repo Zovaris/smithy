@@ -36,7 +36,10 @@ Build arguments:
   (for example `opencode`). The others (`agy`, `grok`, `cursor`) install by curl and are refused.
 - `NPM_TOOLS` (default `bun`): npm packages your projects need as commands, such as `"bun pnpm"`.
 - `APT_TOOLS` (default none): Debian packages, such as `"python3 make golang"`. Agents run as a user that
-  cannot install packages, so what a project needs to build and test must be in the image.
+  cannot install Debian packages, so a compiler or a library a project needs must be in the image.
+- `MISE` (a pinned version by default): [mise](https://mise.jdx.dev), which smithy uses to install the tools an
+  approved plan needs: Bun, Deno, Go, Python, uv, Java, Maven, Gradle, Zig, pnpm and Terraform. Mount a volume at
+  `/home/smithy/.local/share/mise` to keep them. Leave it empty (`MISE=`) for an image without it.
 - `DESIGN_ATLAS` (a pinned commit by default): the [Design Atlas](https://atlas.justcallmebryan.com)
   skills (research, studio, ui, slop, voice), so agents can design and check an interface, and the headless
   Chromium their captures need. Give a tag or commit of

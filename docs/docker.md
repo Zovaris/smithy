@@ -40,9 +40,10 @@ SMITHY_SOURCE=checkout docker compose build
 docker compose up -d
 ```
 
-**Your project's tools.** The image has Node, npm and Bun. For anything else, such as Go or Python, set
-`APT_TOOLS` or `NPM_TOOLS` in `.env` before the build
-([build arguments](../deploy/docker/README.md)): agents cannot install them.
+**Your project's tools.** The image has Node, npm and Bun. When a plan needs another tool, such as Go or
+Python, the plan says "Installs on this machine: go", and Approve installs it with
+[mise](https://mise.jdx.dev) into the `tools` volume. A compiler or a Debian package goes in the image: set
+`APT_TOOLS` or `NPM_TOOLS` in `.env` before the build ([build arguments](../deploy/docker/README.md)).
 
 ## 2. Sign in the agent CLI
 
@@ -179,7 +180,8 @@ daemon starts inherit its environment, `GH_TOKEN` included, but not the Discord 
 ## Upgrade, back up, remove
 
 Re-creating the container keeps everything in the volumes: `data` (`~/.smithy`: settings, stored keys,
-threads, queue, sessions), `claude`, `codex`, `gh` and `work`. Work running at that moment stops.
+threads, queue, sessions), `claude`, `codex`, `gh`, `tools` (what mise
+installed) and `work`. Work running at that moment stops.
 
 ```sh
 git pull
