@@ -55,6 +55,46 @@ started status it was moved to, so moving a done or blocked card back to Approve
 - smithy has to see the card outside the status, in a poll or through its own report. A card you move
   out and back between two polls (`auto.every`, 60 s) looks unmoved: leave it out for one poll.
 
+## A spec first
+
+With `auto.spec_statuses` set there are two decisions: "worth doing" and "this is how". Off by
+default, and then approving an issue builds it directly.
+
+```
+smithy config set auto.statuses Approved
+smithy config set auto.spec_statuses Accepted
+smithy config set auto.spec_review_status "Spec in review"    # optional
+```
+
+1. Move a card to **Accepted**. A read-only agent studies the repo and writes a spec in the issue, below
+   your text: problem, scope, out of scope, acceptance criteria and technical approach. Nothing is
+   committed. The card then moves to **Spec in review**, or stays where it is without that setting.
+2. Read it and edit it in the issue. To have it written again, move the card back to Accepted: only the
+   part from the line `Spec drafted by smithy` to `End of the spec drafted by smithy` is replaced, and
+   the agent sees your edits to it. Your own text is never changed. If one of those lines is gone or
+   copied, a rerun keeps everything it can't place and adds or replaces one whole spec.
+3. Move it to **Approved**. The build gets the issue as it stands when smithy reads it there, your edits
+   included.
+
+Until a person approves it, an issue in the spec step is never built, whatever `auto.mode` and its
+labels say; one waiting in the queue leaves it. smithy never moves an issue to one of `auto.statuses`,
+and refuses settings where one status has two of these jobs.
+
+- The serve loop writes specs, one at a time, also while an orchestrator builds other issues. They
+  respect `auto.paused`, `auto.hours` and both daily caps: each agent run counts as one issue.
+- A run that fails or prints no usable spec is tried once more, then given up (`spec_failed` in
+  `smithy stats`, Activity). Move the card out and back to ask again.
+- The agent runs like every unattended worker (`auto.agent`, `auto.sandbox`) but read-only. The issue is
+  untrusted text and what it writes is text in the issue; a spec that looks like it holds a secret is
+  dropped. Anyone who can read the issue reads what the spec says about your code. Cursor and FreeHand
+  have no read-only mode, so they write no specs.
+- Linear has no conditional update. smithy reads the issue again right before it writes and starts over
+  if it changed; an edit saved in that same instant can still be lost (Linear's issue history has it).
+- On the built-in board without Linear a task has its own status, used only with `auto.spec_statuses`
+  set: `smithy board set 12 --status Accepted`, then `--status Approved`. A finished task also needs
+  `--state todo` to be built again.
+- `smithy auto status` and `smithy stats` (Incoming) list specs apart from the build queue.
+
 ## Daemon
 
 The daemon also tends PRs: it watches the warden batch PRs (cards in `pr_open` or `ready`) and the
