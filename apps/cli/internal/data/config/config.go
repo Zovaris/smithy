@@ -69,7 +69,7 @@ var Known = []Setting{
 	{"auto.mode", "labeled", "smithy auto", "labeled: only issues with the auto.label label or in an auto.statuses status; all: every issue that passes the source's filters"},
 	{"auto.label", "auto", "smithy auto", "label that opts an issue in (auto.mode labeled)"},
 	{"auto.statuses", "", "smithy auto", "comma list of status names that also opt an issue in, label or not (e.g. Approved); moving it out and back queues it again; Linear, and the board with board.linear_sync; empty = off"},
-	{"auto.spec_statuses", "", "smithy auto", "comma list of status names (e.g. Accepted) where a read-only agent writes a spec below the issue's text instead of building it; a person then moves it to one of auto.statuses to build it; needs auto.statuses; empty = no spec step"},
+	{"auto.spec_statuses", "", "smithy auto", "ask for a spec, not a build (comma list, e.g. Accepted): a read-only agent writes it below the issue's text, and a person approves it by moving the issue to one of auto.statuses; empty = no spec step"},
 	{"auto.spec_review_status", "", "smithy auto", "status an issue moves to once its spec is written (e.g. Spec in review); empty = it stays where it is"},
 	{"auto.model_prefix", "model:", "smithy auto", "label prefix for the worker tier (model:cheap, model:mid, model:strong)"},
 	{"auto.speed_prefix", "speed:", "smithy auto", "label prefix for the smelt speed (speed:fast, speed:normal, speed:full)"},
