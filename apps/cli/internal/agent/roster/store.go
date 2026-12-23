@@ -1,7 +1,7 @@
 package roster
 
 import (
-	"strings"
+	"cmp"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 )
@@ -14,34 +14,19 @@ func ConfigSource(key string) (string, bool) {
 	return v, err == nil && v != ""
 }
 
-var migrateFn = Migrate
+// Current is the user's roster; with none saved, the built-in roles and no models.
+func Current() (Roster, error) { return Load(ConfigSource) }
 
-// Current is the user's roster. The first load with none saved migrates models.* and roles.*
-// into one and saves it; notes say so, and name old keys that are deprecated from then on.
-func Current() (Roster, []string, error) {
-	r, err := Load(ConfigSource)
-	if err != nil {
-		return r, nil, err
-	}
-	var notes []string
-	if !r.Present {
-		m, ok, err := migrateFn(userSource)
-		if err != nil {
-			return r, []string{"roster migration failed, nothing migrated: " + err.Error() + " (smithy onboard or smithy roster model add)"}, nil
+// CheapModel is the first cheap roster model of harness through provider ("" is the harness's own
+// vendor, any for a harness with none); false when none.
+func (r Roster) CheapModel(harness, provider string) (Entry, bool) {
+	provider = cmp.Or(provider, vendor[harness])
+	for _, e := range r.Models {
+		if e.Tier == Cheap && e.Harness == harness && (provider == "" || e.Provider == provider) {
+			return e, true
 		}
-		if !ok {
-			return r, nil, nil
-		}
-		if err := Save(m); err != nil {
-			return r, nil, err
-		}
-		r = m
-		notes = append(notes, "migrated models.* and roles.* into roster (once; smithy roster shows it)")
 	}
-	if d := Deprecated(ConfigSource); len(d) > 0 {
-		notes = append(notes, "deprecated: "+strings.Join(d, ", ")+" (the roster replaces them; smithy config unset <key>)")
-	}
-	return r, notes, nil
+	return Entry{}, false
 }
 
 // Save validates r and writes it to the user's config.json.
@@ -54,9 +39,4 @@ func Save(r Roster) error {
 		return err
 	}
 	return config.Set(config.UserFile(), Key, string(b))
-}
-
-func userSource(key string) (string, bool) {
-	v, err := config.UserGet(key, "")
-	return v, err == nil && v != ""
 }

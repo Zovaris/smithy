@@ -25,7 +25,7 @@ func noteUse(o Options, rc int) {
 		return
 	}
 	defer st.Close()
-	r, _, err := roster.Current()
+	r, err := roster.Current()
 	if err != nil {
 		return
 	}

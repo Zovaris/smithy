@@ -9,7 +9,7 @@ import (
 )
 
 // RosterView is the user's roster (built-in roles filled in), the names the Roster screen offers and
-// smithy's notes (a migration, deprecated keys).
+// smithy's notes (there is no roster yet).
 type RosterView struct {
 	Roster   json.RawMessage `json:"roster"`
 	BuiltIns []string        `json:"builtins"`
@@ -21,7 +21,7 @@ func (sv *Server) getRoster(w http.ResponseWriter, r *http.Request) {
 	if !configGuard(w, r) {
 		return
 	}
-	ro, notes, err := roster.Current()
+	ro, err := roster.Current()
 	if err != nil {
 		writeJSON(w, 500, map[string]string{"error": text.Clean(err.Error())})
 		return
@@ -38,8 +38,9 @@ func (sv *Server) getRoster(w http.ResponseWriter, r *http.Request) {
 		full.Models = []roster.Entry{}
 	}
 	b, _ := json.Marshal(full)
-	if notes == nil {
-		notes = []string{}
+	notes := []string{}
+	if !ro.Present {
+		notes = append(notes, "No roster yet: agents run on their own default model until you add models here or run smithy onboard.")
 	}
 	writeJSON(w, 200, RosterView{Roster: b, BuiltIns: roster.BuiltIns, Tiers: roster.Tiers, Notes: notes})
 }

@@ -171,7 +171,7 @@ func TestAskHoldsWritesForApproval(t *testing.T) {
 	if w := r.do(t, "POST", "/s/linear/graphql?op=x", nil); w.Code != http.StatusForbidden || r.asked != 1 {
 		t.Fatalf("denied ask: %d asked %d", w.Code, r.asked)
 	}
-	if r.lastAsk != (Ask{Name: "linear", Host: "api.linear.app", Method: "POST", Path: "/graphql?op=x"}) {
+	if r.lastAsk != (Ask{Name: "linear", Host: "api.linear.app", Method: "POST", Path: "/graphql?op=x", Body: r.lastAsk.Body}) || r.lastAsk.Body <= 0 {
 		t.Errorf("ask %+v", r.lastAsk)
 	}
 	r.approved = true

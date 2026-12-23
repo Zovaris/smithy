@@ -572,13 +572,10 @@ func userSetting(key, def string) string {
 }
 
 func rosterDoctor(r *report) {
-	ro, notes, err := roster.Current()
+	ro, err := roster.Current()
 	if err != nil {
 		r.warn("roster: "+err.Error(), "fix it with smithy roster")
 		return
-	}
-	for _, n := range notes {
-		r.ok(n)
 	}
 	if !ro.Present {
 		r.warn("no roster: workers run on the session model", "ask the user, then: smithy roster model add <harness>:<provider>/<model> --tier <t> --roles build,review")

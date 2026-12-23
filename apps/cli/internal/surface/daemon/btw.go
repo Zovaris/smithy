@@ -16,8 +16,8 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
-	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -41,22 +41,23 @@ type sideAsker interface {
 
 var btwSeq atomic.Int64
 
-// btwTarget is the agent and model a side question runs on: the cheap tier saved for the agent
-// (models.<agent>.cheap), else haiku for claude, else the session's own model.
-func btwTarget(agent, model string) (string, string) {
+// btwTarget is the agent and model a side question runs on: the roster's first cheap model
+// of the same harness (through the session's provider when it has one), else haiku for claude, else the session's own model.
+func btwTarget(agent, model, provider string) (string, string) {
+	r, _ := roster.Current()
 	name := strings.TrimPrefix(agent, "acp:")
 	if strings.HasPrefix(agent, "api:") {
 		p, _, err := apiloop.ParseTarget(agent)
 		if err != nil {
 			return agent, model
 		}
-		if m, err := config.ModelFor("api:"+p, "cheap"); err == nil && m != "" {
-			return "api:" + p + "/" + m, model
+		if e, ok := r.CheapModel("api", p); ok {
+			return "api:" + p + "/" + e.Model, model
 		}
 		return agent, model
 	}
-	if m, err := config.ModelFor(name, "cheap"); err == nil && m != "" {
-		return agent, m
+	if e, ok := r.CheapModel(name, provider); ok {
+		return agent, e.CLIModel()
 	}
 	if name == "claude" {
 		return agent, "haiku"

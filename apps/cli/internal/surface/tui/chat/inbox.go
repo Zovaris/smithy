@@ -115,7 +115,7 @@ func (m *chatView) openNotice(n api.Notice) {
 		m.sortPending()
 		i = slices.IndexFunc(m.pending, func(d api.Decision) bool { return d.ID == n.Decision })
 		m.pending[0], m.pending[i] = m.pending[i], m.pending[0]
-		m.card = askCard{id: n.Decision, picked: map[int]bool{}}
+		m.card = newAskCard(m.pending[0])
 		m.overlay = overlayAsk
 		return
 	}

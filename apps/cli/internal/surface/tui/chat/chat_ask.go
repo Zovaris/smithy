@@ -12,6 +12,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 )
 
 // askCard is the state of the question card: which decision it shows, the selected row (the
@@ -24,6 +25,16 @@ type askCard struct {
 	step    int       // the question a stepped ask is on
 	answers []string  // a stepped ask's answers so far ("" skipped)
 	popped  time.Time // when a question arriving opened the card on its own; zero once seen or opened by you
+}
+
+// newAskCard is the card for d, on its first option; on deny for a proxy ask, so an enter typed for
+// something else as the card opens never sends a key.
+func newAskCard(d api.Decision) askCard {
+	c := askCard{id: d.ID, picked: map[int]bool{}}
+	if isSecret(d.ID) {
+		c.sel = max(slices.Index(d.Options, "deny"), 0)
+	}
+	return c
 }
 
 // askSettle is how long a card that popped up on its own ignores digits: a number typed for
@@ -51,7 +62,7 @@ func (m *chatView) openAsk() {
 		return
 	}
 	m.sortPending()
-	m.card = askCard{id: m.pending[0].ID, picked: map[int]bool{}}
+	m.card = newAskCard(m.pending[0])
 	m.overlay = overlayAsk
 }
 
@@ -63,7 +74,7 @@ func (m chatView) askKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	d := m.askCur()
 	n := len(d.Options)
 	last := n // the "Other" row
-	if isPlan(d) {
+	if onlyOptions(d) {
 		last = n - 1
 	}
 	onOther := m.card.sel == n
@@ -150,7 +161,7 @@ func (m chatView) askKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 // isAsk reports an agent's question (it takes a free answer); a warden decision, a guard or a
 // permission is a decision.
 func isAsk(d api.Decision) bool {
-	for _, p := range []string{"decide:", "guard:", "perm:", "intake:"} {
+	for _, p := range []string{"decide:", "guard:", "perm:", "intake:", events.SecretPrefix} {
 		if strings.HasPrefix(d.ID, p) {
 			return false
 		}
@@ -158,8 +169,9 @@ func isAsk(d api.Decision) bool {
 	return true
 }
 
-// isPlan reports the plan of a chat idea, which takes one of its options and nothing else.
-func isPlan(d api.Decision) bool { return strings.HasPrefix(d.ID, "intake:") }
+// onlyOptions reports a decision that takes one of its options and nothing else: the plan of a chat
+// idea and a proxy ask.
+func onlyOptions(d api.Decision) bool { return strings.HasPrefix(d.ID, "intake:") || isSecret(d.ID) }
 
 // askFrom names the session a decision came from when it is not the open one: "from" its title,
 // project and short id. A warden or workflow question, or one from the open session (outside
@@ -317,7 +329,7 @@ func (m chatView) askRows() ([]string, []int) {
 	if m.card.other != "" {
 		other = m.card.other + "▏"
 	}
-	if !isPlan(d) {
+	if !onlyOptions(d) {
 		opt(len(d.Options), other, "")
 	}
 	nums := ""

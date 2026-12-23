@@ -295,7 +295,7 @@ func (sv *Server) modelDigest(session, want string, lines []string) string {
 // digestEntry is the cheap model a digest runs on: the session's agent's cheap model, through the
 // session's provider when it has one, like /btw.
 func digestEntry(s Session) roles.Entry {
-	return onProvider(s)(btwTarget(s.Agent, s.Model))
+	return onProvider(s)(btwTarget(s.Agent, s.Model, s.Provider))
 }
 
 func cut(s string) string {

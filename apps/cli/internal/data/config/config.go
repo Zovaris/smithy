@@ -17,7 +17,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
@@ -139,9 +138,6 @@ var Known = []Setting{
 	{"session.model", "", "smithy daemon", "model a new CLI session passes to its agent (--model); the picker (/model) sets it and roles.main's primary follows; switching session.agent brings back that agent's last pick (session.models.<agent>); empty = the agent's own default"},
 	{"btw.model", "session", "smithy daemon", "model a /btw side thread runs on: session (the session's own harness and model) or <harness>:<model> (claude:haiku, opencode:deepseek/deepseek-chat, api:<provider>/<model>); the btw role's alias: roles.btw, when set, wins and adds fallbacks"},
 	{"roles.main", "", "smithy daemon", "model chain for new sessions: <agent>:<model> entries, first is the primary, the rest fallbacks on a usage limit, quota or auth error (claude:opus,codex:gpt-5); empty = session.agent and session.model"},
-	{"roles.cheap", "", "smithy agent --role cheap", "model chain for cheap workers; empty = models.<harness>.cheap"},
-	{"roles.strong", "", "smithy agent --role strong", "model chain for strong workers; empty = models.<harness>.strong"},
-	{"roles.decisions", "", "smithy consult", "model chain that settles decisions; empty = $CONSULT_MODEL, else strong; deprecated once a roster exists (its decide role)"},
 	{"roles.btw", "", "smithy daemon", "model chain for /btw side questions; session = the session's own agent and model; empty = btw.model, else session"},
 	{"session.goal_max_turns", "10", "smithy daemon", "turns the daemon sends on its own toward a session's /goal before it stops and leaves it to you"},
 	{"session.goal_max_cost", "5", "smithy daemon", "USD of reported agent cost a /goal loop may spend before it stops (unknown cost counts as 0); 0 = no cost cap"},
@@ -697,33 +693,12 @@ func Normalize(key, value string) (string, string, error) {
 // CheckRoster validates a roster value; the roster package sets it (it imports config).
 var CheckRoster func(raw string) error
 
-func tier(t string) bool { return t == "cheap" || t == "mid" || t == "strong" }
-
-// Model returns the user's model for a tier in the current harness.
-func Model(t string) (string, error) {
-	h, _ := harness.Detect()
-	return ModelFor(h, t)
-}
-
-// ModelFor returns the user's model for a tier in harness h.
-func ModelFor(h, t string) (string, error) {
-	v, ok, err := readKeyErr(UserFile(), "models."+h+"."+t)
-	if err != nil {
-		return "", err
-	}
-	if ok {
-		return v, nil
-	}
-	return "", ErrUnset
-}
-
 const usage = `usage: smithy config <command>
-  model <cheap|mid|strong>              model for this harness; exit 3 when unset
-  set-model <cheap|mid|strong> <name> [harness]
   get <key>                             effective value (repo, user, default); exit 3 when unset
   set [--repo] <key> <value>            value stored as JSON when it is JSON
   unset [--repo] <key>                  remove a saved value (back to the default)
   list                                  every setting: value, source, what it does
+Models per tier and role are the roster: smithy roster.
 Unset with no default: ask the user once, then save with set (--repo when it only applies here).`
 
 // readFail returns 3 for an unset value, else prints err and returns 1.
@@ -741,40 +716,7 @@ func Main(args []string) int {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	h, _ := harness.Detect()
 	switch args[0] {
-	case "model":
-		if len(args) < 2 || !tier(args[1]) {
-			fmt.Fprintln(os.Stderr, "usage: smithy config model <cheap|mid|strong>")
-			return 2
-		}
-		m, err := Model(args[1])
-		if err != nil {
-			return readFail(err)
-		}
-		fmt.Println(m)
-	case "set-model":
-		if len(args) < 3 || !tier(args[1]) {
-			fmt.Fprintln(os.Stderr, "usage: smithy config set-model <cheap|mid|strong> <name> [harness]")
-			return 2
-		}
-		if len(args) > 3 {
-			h = args[3]
-		}
-		if h == "" || strings.ContainsAny(h, "/.") || strings.TrimSpace(h) != h {
-			fmt.Fprintf(os.Stderr, "bad harness name %q: no /, . or spaces, not empty\n", h)
-			return 2
-		}
-		if strings.TrimSpace(args[2]) == "" {
-			fmt.Fprintln(os.Stderr, "the model name is empty")
-			return 2
-		}
-		key := "models." + h + "." + args[1]
-		if err := Set(UserFile(), key, strconv.Quote(args[2])); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
-		fmt.Printf("saved %s = %s (%s)\n", key, args[2], UserFile())
 	case "get":
 		if len(args) < 2 {
 			return 2
@@ -844,16 +786,6 @@ func Main(args []string) int {
 			if _, err := loadFile(f); err != nil {
 				return readFail(err)
 			}
-		}
-		for _, t := range []string{"cheap", "mid", "strong"} {
-			v, ok := readKey(UserFile(), "models."+h+"."+t)
-			src := ""
-			if ok {
-				src = "user"
-			} else {
-				v = "unset"
-			}
-			fmt.Printf("%-16s %-14s %-8s %s model in %s\n", "models."+t, v, src, t, h)
 		}
 		for _, s := range Known {
 			v, src, err := Effective(s.Key)

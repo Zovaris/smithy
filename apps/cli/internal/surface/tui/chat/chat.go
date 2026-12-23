@@ -20,6 +20,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/models"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
@@ -468,6 +469,7 @@ func Chat(args []string) int {
 // runChat runs one chat program against the server a resolves to; a non-nil switch means
 // /connect picked another server and Chat should run again there.
 func runChat(a chatArgs, env string) (int, *chatSwitch) {
+	agent := harness.UnderAgent() // read first: --standalone runs a daemon in this process, which marks it
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	srv := remote.Server{Name: remote.Local}
@@ -626,6 +628,9 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	}
 	m.decide = func(id, answer string) tea.Cmd {
 		return func() tea.Msg {
+			if isSecret(id) && answer == "approve" && where != whereRemote {
+				return chatDecidedMsg{id: id, err: approveSecret(id, agent)}
+			}
 			_, err := c.Decide(ctx, id, answer)
 			return chatDecidedMsg{id: id, err: err}
 		}

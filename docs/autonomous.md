@@ -213,7 +213,7 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `ask` tool calls it.
 - It tails `~/.smithy/events.jsonl` and the proxy's log into its store (once per line, across
   rotation and restarts) and turns them into decisions: a proxy `secret_ask` is `secret:<id>`
-  (approve/deny, handed back as `smithy proxy approve|deny` would), a ready item is
+  (approve/deny, see [Calls with a stored key](#calls-with-a-stored-key)), a ready item is
   `merge:<batch>/<item>` (merge/hold) and a `needs_decision` item `decide:<batch>/<item>/<key>`;
   warden answers land on the card as `answer`, `answer_id` and `answered_by`. Telegram alerts
   show the same id.
@@ -488,8 +488,26 @@ smithy auth bind linear api.linear.app GET,POST
 # a worker: curl http://127.0.0.1:8877/s/linear/graphql, or the secret tool
 ```
 
-Writes are refused unless bound; `smithy auth ask <name> on` holds them until
-`smithy proxy approve <id>`.
+Writes are refused unless bound; `smithy auth ask <name> on` holds each one until you answer.
+
+### Calls with a stored key
+
+The question says the method, host, path and query, the key's name, the size of the body, who asks and
+when it lapses. It never shows the key or the body. A long path is cut and says how much is missing.
+The first answer counts and closes the question everywhere; without one the call is denied after 5
+minutes (`smithy proxy serve --ask-timeout`).
+
+| Where | Approve | Deny |
+| --- | --- | --- |
+| `smithy proxy approve\|deny <id>` in your own terminal | yes | yes |
+| The TUI or `smithy attach`, on the machine that asks | yes | yes |
+| Telegram, Slack or Discord buttons, from a user in the channel's `users` | yes | yes |
+| The web app, a paired device, a saved server, `POST /v1/decisions` | no | yes |
+
+The API takes no approval because it cannot tell you from an agent: both can hold the same token.
+The commands and the TUI refuse to approve inside an agent's shell or one the daemon started. That
+stops workers and sessions; a program that runs unconfined as your user can still get around it, so
+bind a key only to what you would let such a program do.
 
 ## Account pool
 

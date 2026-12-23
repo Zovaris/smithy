@@ -40,21 +40,10 @@ func registerCore() {
 
 // configMain gives the lookups that exit 3 when unset a one-line reason on stderr.
 func configMain(args []string) int {
-	if len(args) == 2 {
-		switch args[0] {
-		case "model":
-			if _, err := config.Model(args[1]); err != nil {
-				switch args[1] {
-				case "cheap", "mid", "strong":
-					fmt.Fprintf(os.Stderr, "smithy config: no %s model set for this harness; ask the user, then smithy config set-model %s <name>\n", args[1], args[1])
-					return 3
-				}
-			}
-		case "get":
-			if _, _, err := config.Effective(args[1]); err != nil {
-				fmt.Fprintf(os.Stderr, "smithy config: %s is unset; ask the user, then smithy config set %s <value>\n", args[1], args[1])
-				return 3
-			}
+	if len(args) == 2 && args[0] == "get" {
+		if _, _, err := config.Effective(args[1]); err != nil {
+			fmt.Fprintf(os.Stderr, "smithy config: %s is unset; ask the user, then smithy config set %s <value>\n", args[1], args[1])
+			return 3
 		}
 	}
 	if len(args) == 1 && args[0] == "get" {

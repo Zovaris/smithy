@@ -11,7 +11,7 @@ type Agent struct {
 	Effort  bool     // takes an effort flag; the rest only get $AGENT_EFFORT
 	Skills  bool     // `smithy skills install` writes into its skills dir
 	Consult bool     // a fallback CLI for consult when the harness's own is missing
-	Tier    string   // the harness whose models.<harness>.<tier> settings it uses
+	Tier    string   // its name as smithy harness detects it
 	ACP     []string // its Agent Client Protocol command, when it speaks ACP
 	Models  []string // the command that lists its models, when it has one
 	Login   []string // the interactive command that signs a pool account in

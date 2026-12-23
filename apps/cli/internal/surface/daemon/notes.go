@@ -55,6 +55,9 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 		if ideaOf(d.ID) != "" || strings.HasPrefix(d.ID, "perm:") {
 			n.Text = lines(d.Question, 3500)
 		}
+		if strings.HasPrefix(d.ID, events.SecretPrefix) {
+			n.Session, n.Title, n.Text = d.Session, "Approve a call with a stored key", lines(d.Question, 3500)
+		}
 		if strings.HasPrefix(d.ID, "merge:") {
 			n.Kind, n.Title = "pr_ready", "PR ready for review"
 		}
@@ -173,6 +176,9 @@ func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[strin
 			return
 		}
 		if server != "" && server != connect.Local {
+			if strings.HasPrefix(n.Decision, events.SecretPrefix) { // that server takes only a denial over its API
+				n.Options, n.Text = []string{"deny"}, n.Text+"\n"+secretByAPI(n.Decision)
+			}
 			n.Server, n.Key = server, server+"|"+n.Key
 			n.Session, n.Decision = connect.Qualify(server, n.Session), connect.Qualify(server, n.Decision)
 		}

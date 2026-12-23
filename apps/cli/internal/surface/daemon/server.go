@@ -328,6 +328,9 @@ func (sv *Server) askDecision(d Decision) error {
 func FreeAnswer(id string) bool { return strings.HasPrefix(id, "ask:") }
 
 func (sv *Server) Answer(id, answer, by string) (Outcome, error) {
+	if strings.HasPrefix(id, events.SecretPrefix) {
+		return sv.answerSecret(id, answer, by)
+	}
 	sv.mu.Lock()
 	o, err := sv.answerLocked(id, answer, by)
 	var d Decision
@@ -962,6 +965,10 @@ func (sv *Server) decide(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil || req.ID == "" || req.Answer == "" {
 		writeJSON(w, 400, map[string]string{"error": "body must be {\"id\":…,\"answer\":…}"})
+		return
+	}
+	if strings.HasPrefix(req.ID, events.SecretPrefix) && req.Answer != "deny" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": secretByAPI(req.ID)})
 		return
 	}
 	o, err := sv.Answer(req.ID, req.Answer, r.Header.Get("X-Smithy-Who"))

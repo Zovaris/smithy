@@ -20,9 +20,13 @@ func TestRosterReadAndSave(t *testing.T) {
 		} `json:"roster"`
 		BuiltIns []string `json:"builtins"`
 		Tiers    []string `json:"tiers"`
+		Notes    []string `json:"notes"`
 	}
 	if code != 200 || json.Unmarshal([]byte(b), &got) != nil || got.Roster.Limits.MaxDepth != 3 || got.Roster.Roles["build"].Spawn == nil || len(got.BuiltIns) != 9 || len(got.Tiers) != 4 {
 		t.Fatalf("roster: %d %s", code, b)
+	}
+	if len(got.Notes) != 1 || !strings.Contains(got.Notes[0], "No roster yet") {
+		t.Errorf("a missing roster is not said: %v", got.Notes)
 	}
 	good := `{"roster":{"limits":{"max_depth":2,"max_running":10},"models":[{"id":"claude:anthropic/sonnet","tier":"mid","roles":["build","fixer"]}],"roles":{"fixer":{"spawn":["explore"],"about":"fixes"}}}}`
 	if code, b := status(t, do(t, "PUT", c.Base+"/v1/roster", good, bearer(testToken))); code != 200 {

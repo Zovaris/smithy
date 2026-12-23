@@ -40,7 +40,7 @@ func openTree() (tr *tasktree.Tree, close func(), err error) {
 	tr = &tasktree.Tree{
 		S: tasktree.New(st.DB()),
 		Roster: func() (roster.Roster, error) {
-			r, _, err := roster.Current()
+			r, err := roster.Current()
 			return r, err
 		},
 		Installed: agents.HarnessInstalled,

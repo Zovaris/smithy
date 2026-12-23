@@ -29,8 +29,7 @@ Without --agent it routes the task given by --file, --text or --board (kind ship
 review review, tend watch, test test).
 Prints ` + "`<tier> <model>  # role <role>, min tier <tier>; reasons`" + `, or JSON with --json. The tier is the
 minimum; <model> is the roster's first model with the role at that tier or above, cheapest tier
-first, then roster order (smithy roster). Without a roster it is the tier's model in this harness
-(smithy config model <tier>). ` + "`-`" + ` when none: ask the user once and add it (smithy roster model add),
+first, then roster order (smithy roster). ` + "`-`" + ` when none, or with no roster: ask the user once and add it (smithy roster model add),
 or with nobody to ask use the session model and log it. The caller may move one tier up or down with a stated reason;
 a user's explicit model always wins.
 Tiers: cheap (mechanical, read-only, small), mid (most feature work), strong (risky, ambiguous,
@@ -407,25 +406,17 @@ var harnessInstalled = func(h string) bool {
 	return installed(Bin(h))
 }
 
-// RouteModel is the model for role at tier min or above: the roster's pick when a roster exists,
-// else the tier's model in this harness; "" when none, with the reasons. An unknown role is an error.
+// RouteModel is the model for role at tier min or above: the roster's pick, "" when none, with the reasons. An unknown role is an error.
 func RouteModel(role, min string) (string, []string, error) {
-	r, notes, err := roster.Current()
+	r, err := roster.Current()
 	if err != nil {
 		return "", nil, err
-	}
-	for _, n := range notes {
-		fmt.Fprintln(os.Stderr, "smithy:", n)
 	}
 	if _, ok := r.Roles[role]; !ok {
 		return "", nil, fmt.Errorf("unknown role %q (%s)", role, strings.Join(r.RoleNames(), ", "))
 	}
 	if !r.Present {
-		if min == string(roster.Top) {
-			min = string(roster.Strong)
-		}
-		m, _ := config.Model(min)
-		return m, nil, nil
+		return "", []string{"no roster: ask the user once (smithy onboard, or smithy roster model add), else use the session model and log it"}, nil
 	}
 	e, why, err := roster.Resolve(r, role, roster.Tier(min), harnessInstalled)
 	if err != nil {

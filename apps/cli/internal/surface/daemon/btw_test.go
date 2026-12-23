@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"math/rand/v2"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -187,9 +188,30 @@ func TestBtwModel(t *testing.T) {
 		{"acp:claude", "", "acp:claude", "haiku"},
 		{"api:openai/gpt-5", "", "api:openai/gpt-5", ""},
 	} {
-		a, m := btwTarget(c.agent, c.model)
+		a, m := btwTarget(c.agent, c.model, "")
 		if a != c.wantAgent || m != c.wantModel {
 			t.Errorf("%s/%s: got %s/%s", c.agent, c.model, a, m)
+		}
+	}
+}
+
+func TestDigestRunsOnTheRostersCheapModel(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("SMITHY_CONFIG", f)
+	os.WriteFile(f, []byte(`{"models":{"codex":{"cheap":"old-mini"}},"roster":{"models":[
+ {"id":"codex:openai/gpt-5","tier":"strong","roles":["build"]},{"id":"codex:openai/gpt-mini","tier":"cheap","roles":["explore"]},
+ {"id":"claude:mygw/small","tier":"cheap","roles":["explore"]},{"id":"opencode:deepseek/chat","tier":"cheap","roles":["explore"]},
+ {"id":"api:deepseek/k-small","tier":"cheap","roles":["explore"]}]}}`), 0o600)
+	for _, c := range []struct{ agent, provider, want string }{
+		{"codex", "", "codex:gpt-mini"}, {"claude", "", "claude:haiku"}, {"claude", "mygw", "mygw:small"},
+		{"opencode", "", "opencode:deepseek/chat"}, {"api:deepseek/k-large", "", "api:deepseek/k-small"}, {"pi", "", "pi:big"},
+	} {
+		e := digestEntry(Session{Agent: c.agent, Model: "big", Provider: c.provider})
+		if strings.HasPrefix(c.agent, "api:") {
+			e.Model = ""
+		}
+		if e.String() != c.want {
+			t.Errorf("%s through %q = %s, want %s", c.agent, c.provider, e, c.want)
 		}
 	}
 }
