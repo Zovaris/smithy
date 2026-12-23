@@ -46,7 +46,10 @@ func codexTurnUpdate(line []byte) (*usage.Usage, string) {
 // codexStarted reports a turn.started event. codex's events carry no times and its answer comes
 // whole at the end, so the daemon times a turn by when it reads turn.started and turn.completed.
 func codexStarted(line []byte) bool {
-	return bytes.HasPrefix(bytes.TrimSpace(line), []byte(`{"type":"turn.started"`))
+	var ev struct {
+		Type string `json:"type"`
+	}
+	return bytes.Contains(line, []byte(`"turn.started"`)) && json.Unmarshal(line, &ev) == nil && ev.Type == "turn.started"
 }
 
 // codexGen is a turn's time in milliseconds from turn.started to turn.completed as read; 0 when
