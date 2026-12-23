@@ -460,9 +460,12 @@ func Scan(root string) Report {
 	for _, f := range files {
 		for _, c := range clauses(f, body[f]) {
 			checks, why := r.match(c)
-			if len(checks) == 0 && !isRule.MatchString(c.Text) && !r.hasCommand(c.Text) {
-				rep.Other++
-				continue
+			if len(checks) == 0 && !isRule.MatchString(c.Text) {
+				if !r.hasCommand(c.Text) {
+					rep.Other++
+					continue
+				}
+				why = "it names a check but doesn't plainly say to run it before every push or pull request"
 			}
 			id := fmt.Sprintf("%s:%d", c.File, c.Line)
 			if seen[id]++; seen[id] > 1 {

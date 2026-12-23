@@ -66,6 +66,7 @@ apps/cli/internal/work/names 66.3
 apps/cli/internal/work/plan 79.0
 apps/cli/internal/work/proof 88.3
 apps/cli/internal/work/report 98.2
+apps/cli/internal/work/rules 93.9
 apps/cli/internal/work/stats 72.3
 apps/cli/internal/work/tasks 93.2
 apps/cli/internal/work/tasktree 77.5

@@ -692,6 +692,10 @@ func TestWorkflow(t *testing.T) {
 
 func TestPrintAndJSON(t *testing.T) {
 	user(t)
+	after := Scan(project(t, map[string]string{"AGENTS.md": "- `make test` after an API edit\n"}))
+	if len(after.Rules) != 1 || after.Rules[0].Enforceable || !strings.Contains(after.Rules[0].Reason, "names a check") {
+		t.Errorf("a conditional command: %+v", after)
+	}
 	dir := project(t, map[string]string{"AGENTS.md": "- Run `npm test`\n- Never edit CHANGELOG.md\n- Always be \x1b[31mnice\n- Run `golangci-lint run`\n\nThis is a repo.\n", "CLAUDE.md": "@/etc/x.md\n"})
 	t.Chdir(dir)
 	rc, out, _ := smithy("", false)
