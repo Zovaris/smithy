@@ -179,7 +179,7 @@ func TestReadyWaitsInReviewAndMergedIsDone(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := fakeTeam(t, map[string]string{"linear.team": "TK"})
-			f.States = append(c.states, "Triage/triage", "Done/completed")
+			f.States = slices.Concat(c.states, []string{"Triage/triage", "Done/completed"})
 			in, err := OpenIntake("TK", Place{})
 			if err != nil {
 				t.Fatal(err)
