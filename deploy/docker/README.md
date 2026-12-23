@@ -53,9 +53,10 @@ docker run -d --name smithy \
 The API needs the daemon token even on loopback (see Connect a client). If the Docker host already
 runs a smithy daemon on 7477, publish another host port, such as `-p 127.0.0.1:17477:7477`.
 
-Publishing without the address (`-p 7477:7477`) opens the port on every interface of the Docker
-host. Only use that deliberately. The API still refuses a request whose Host is not `localhost` or
-`127.0.0.1`, so a machine on your network gets 401 even with the token.
+Keep the `127.0.0.1`. The port is plain HTTP, so the daemon serves only the Docker host itself there and
+answers 403 to the rest, also when the port is published without the address (`-p 7477:7477`). For
+another machine see [From another machine](#from-another-machine). The 403 cannot take back a token that a
+client already sent: do not try it with the token over a network.
 
 The `smithy-data` volume keeps `~/.smithy` (config, `smithy.db`, `daemon.token`, `auth.json`)
 across restarts and re-creation. `-e ANTHROPIC_API_KEY` passes the key from your shell at run time;
@@ -97,8 +98,9 @@ The port takes the same token as the loopback API:
 - Every other `/v1` route needs `Authorization: Bearer <daemon.token>`, or it gets 401. Pairing
   (`/v1/pair`), webhooks (`/v1/hooks/...`) and paired devices are not served on the port: pair from
   inside the container (`docker exec`).
-- The request's Host must be `localhost` or `127.0.0.1`. That is the check loopback has always had,
-  so a client that reaches the host by its LAN address gets 401 even with the token.
+- The request must come from the Docker host, to `localhost` or `127.0.0.1`. Anything else gets 403 on
+  every route, `/v1/hello` and the web app included, so a health check from another machine or
+  container does not work: use the container's own.
 
 The token is the daemon's own key: anyone who has it controls the daemon's sessions and stored keys.
 It is `/home/smithy/.smithy/daemon.token` in the volume: 32 random bytes, written by the daemon on
@@ -117,8 +119,27 @@ docker exec -it smithy smithy            # the TUI
 docker exec smithy smithy daemon status  # pid, address, mode
 ```
 
-Pairing another machine, and `daemon.listen` with a Tailscale IP, stay separate choices: the port
-above is for a client on the Docker host, not for a remote device.
+## From another machine
+
+The published port has no TLS: over a network, the daemon token would travel in clear text. Leave the
+port on `127.0.0.1` and use one of these, which encrypt:
+
+- **Your tailnet.** `docker exec -it smithy smithy remote on --tailnet` makes the daemon a device of your
+  tailnet, with HTTPS on its own `*.ts.net` name, and prints what to run on the other machine. It needs no
+  published port and no Tailscale on the host, and each device gets its own token, which you can revoke
+  ([details](../../docs/autonomous.md#daemon)).
+- **SSH**, if you can log in to the Docker host: `ssh -L 7477:127.0.0.1:7477 <docker host>`. While it runs,
+  `http://127.0.0.1:7477` on your machine is the published port, with the daemon token as above.
+- **A TLS proxy of your own** on the Docker host, in front of `127.0.0.1:7477`. It must send
+  `Host: localhost`. If it runs in another container, put both on one Docker network and list its address:
+  `docker exec smithy smithy config set daemon.trusted_proxies <address or CIDR>`, then restart. The
+  daemon serves plain HTTP to every address in that list, so list nothing that is across a network.
+
+How the daemon tells: the request's Host must be loopback, and its peer must be the container itself, its
+gateway (how Docker shows the host's own `127.0.0.1`) or a listed proxy. Where Docker runs in a VM (macOS,
+Windows) or rootless, every peer looks like the gateway, so only the Host is left. A client that goes out
+of its way to send `Host: localhost` over the network is then served, in clear text. With the port on
+`127.0.0.1` it cannot connect at all.
 
 ## Verified
 
@@ -136,6 +157,10 @@ With v0.32.0 on linux/arm64 (Docker 28.0), using `compose.yaml` unless noted:
 - With `docker run` and the port on `127.0.0.1`: `/v1/hello` gives 200 without a token; `/v1/servers`
   gives 200 with the token, and 401 without it or under another Host; `POST /v1/pair/code` gives 401.
 - No key or token is in the image's environment, history or files.
+
+The 403 for anything but the Docker host is newer than v0.32.0 (which gave 401 under another Host and
+checked no peer). With an image of this checkout, published with `-p 7477:7477` and with `--network host` on
+Docker 28 for Linux: the host's own `127.0.0.1` is served, another machine gets 403, also with a forged Host.
 
 [`tests/docker/e2e.sh`](../../tests/docker/e2e.sh) builds the image from the checkout and takes one idea
 from Discord to its pull request, re-creating the container twice on the way. Discord, Linear, GitHub and

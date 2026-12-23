@@ -490,7 +490,7 @@ func foreground(ctx context.Context, o runOpts) int {
 			if containers {
 				tcp = &http.Server{Handler: api.ContainerHandler(), ReadHeaderTimeout: 10 * time.Second}
 				tcp.RegisterOnShutdown(api.Hub().Close)
-				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + ln.Addr().String() + " (daemon token required on every route but hello)"})
+				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + ln.Addr().String() + " (plain HTTP, for the Docker host only; daemon token required on every route but hello)"})
 			}
 			go func() { _ = tcp.Serve(ln) }()
 			go api.ForwardGitHub(api.Ctx, port)

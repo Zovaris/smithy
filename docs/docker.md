@@ -3,8 +3,9 @@
 One container runs `smithy daemon` all the time: it takes ideas in Discord, plans them, keeps them as
 issues in Linear, and builds the ones you approve in one repo, up to the pull request. It needs no
 public port: Discord is an outbound connection and Linear is polled. The image is described in
-[deploy/docker/README.md](../deploy/docker/README.md); read [Security](autonomous.md#security) before
-you turn unattended builds on.
+[deploy/docker/README.md](../deploy/docker/README.md), with the safe ways to
+[reach it from another machine](../deploy/docker/README.md#from-another-machine); read
+[Security](autonomous.md#security) before you turn unattended builds on.
 
 **Run one daemon per bot token and one per tracker.** A bot token has one listener, and the queue of
 issues is local to each daemon, so two daemons that poll the same Linear team (or the same GitHub
