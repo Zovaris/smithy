@@ -388,7 +388,6 @@ func foreground(ctx context.Context, o runOpts) int {
 	api.HookBase = fmt.Sprintf("http://127.0.0.1:%d", port)
 	api.Peers = remote.Discoverer{Status: remote.TailscaleStatus}.Discover
 	api.Route = api.RouteIntake(RouteBack)
-	_ = api.Resume()
 	tctx, stopTails := context.WithCancel(context.Background())
 	var bg sync.WaitGroup
 	defer func() {
@@ -399,6 +398,8 @@ func foreground(ctx context.Context, o runOpts) int {
 	}()
 	spawn := func(f func()) { bg.Add(1); go func() { defer bg.Done(); f() }() }
 	api.Ctx = tctx
+	_ = api.Resume()
+	api.ResumeIdeas()
 	spawn(func() {
 		api.RunTails(tctx, time.Second, &Tail{Path: events.File(), Source: "tail:events"}, &Tail{Path: events.ProxyFile(), Source: ProxySource})
 	})

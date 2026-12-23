@@ -119,19 +119,18 @@ func TestIdeaIsPlannedInTheChannelsProject(t *testing.T) {
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	project := t.TempDir()
 	var dir, idea string
-	sv.Plan = func(_ context.Context, d, i string) ([]PlanTask, error) {
-		dir, idea = d, i
-		return []PlanTask{{Title: "a"}}, nil
+	sv.Plan = func(_ context.Context, d string, q PlanAsk) (PlanReply, error) {
+		dir, idea = d, q.Idea
+		return PlanReply{Tasks: []PlanTask{{Title: "a"}}}, nil
 	}
-	if err := sv.IntakeNow(context.Background(), connect.Request{Text: "dark mode", By: "discord:5", Project: project}); err != nil {
-		t.Fatal(err)
-	}
+	takeIdea(t, sv, connect.Request{Text: "dark mode", By: "discord:5", Project: project})
 	want, _ := filepath.EvalSymlinks(project)
 	if got, _ := filepath.EvalSymlinks(dir); got != want || idea != "dark mode" {
 		t.Fatalf("planned %q in %q", idea, dir)
 	}
-	if err := sv.IntakeNow(context.Background(), connect.Request{Text: "x", Project: filepath.Join(project, "gone")}); err == nil {
-		t.Fatal("a missing project must not be planned elsewhere")
+	dir = ""
+	if it := takeIdea(t, sv, connect.Request{Text: "x", Project: filepath.Join(project, "gone")}); it.State != ideaFailed || dir != "" {
+		t.Fatalf("a missing project must not be planned elsewhere: %+v in %q", it, dir)
 	}
 }
 

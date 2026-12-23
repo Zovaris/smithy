@@ -23,8 +23,9 @@ import (
 )
 
 // IntakeLabel marks a task planned from a chat idea: smithy auto skips it until a person reviews
-// it and removes the label.
-const IntakeLabel = "intake"
+// it and removes the label. A task synced from Linear follows auto.Settings.Held, as the linear
+// source does, so approving it by status is enough.
+const IntakeLabel = auto.IntakeLabel
 
 // States are the task states, in board order.
 var States = []string{"todo", "in_progress", "blocked", "review", "done", "canceled"}
@@ -545,7 +546,12 @@ func (s *Source) Poll(time.Time) ([]auto.Issue, error) {
 	var out []auto.Issue
 	for _, t := range ts {
 		status, offer := s.status(t), false
-		if !slices.Contains(t.Labels, IntakeLabel) {
+		// A local idea is released by its status or by removing the label, a synced one as in Linear.
+		held := auto.HasIntake(t.Labels) && !s.set.Wanted(status)
+		if held && s.lin != nil && t.LinearID != "" {
+			held = s.set.Held(t.Labels, t.LinearStatus)
+		}
+		if !held {
 			ok, err := s.b.ready(t)
 			offer = ok && err == nil || s.set.InSpec(status) && t.State != "in_progress"
 		}
@@ -582,7 +588,7 @@ func (s *Source) Read(key string) (auto.Issue, error) {
 	}
 	l, err := s.lin.Read(t.LinearID)
 	i := s.issue(t)
-	i.Title, i.Body, i.Status = l.Title, l.Body, l.Status
+	i.Title, i.Body, i.Status, i.URL = l.Title, l.Body, l.Status, l.URL
 	return i, err
 }
 

@@ -7,7 +7,7 @@ import "@zovaris/sephiro/css/notification-inbox.css";
 import "./inbox.css";
 import { currentServer, pickServer } from "../lib/auth";
 import { getJSON, postJSON } from "../lib/client";
-import { fresh, rows, target, watching, type Notice, type NoticeList } from "../lib/inbox";
+import { fresh, link, rows, target, watching, type Notice, type NoticeList } from "../lib/inbox";
 import { live, watch } from "../lib/live";
 import { fails, notify } from "../lib/notify";
 
@@ -44,7 +44,10 @@ export default function Inbox() {
     setOpen(false);
     void read([n.id]);
     const t = target(n, (s) => !!live().store.sessions[s]);
-    if (!t) return;
+    if (!t) {
+      if (link(n)) window.open(link(n), "_blank", "noopener");
+      return;
+    }
     if (t.server && t.server !== currentServer()) pickServer(t.server, t.hash);
     else location.hash = t.hash;
   };

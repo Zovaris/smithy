@@ -346,7 +346,7 @@ func TestTestAllSendsEveryKind(t *testing.T) {
 	if err := TestAll(); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.msgs) != len(Kinds)+1 || len(f.msgs) > 10 {
+	if len(f.msgs) != len(Kinds)+1 || len(f.msgs) > 12 {
 		t.Fatalf("sent %d", len(f.msgs))
 	}
 }
@@ -368,7 +368,7 @@ func TestRenderPlainDefault(t *testing.T) {
 func TestClassifyExported(t *testing.T) {
 	t.Parallel()
 	a, ok := Classify(events.Event{Kind: "stage", Batch: "b", Item: "i", Detail: "failed", PR: "javascript:x"})
-	if !ok || a.Kind != "blocked" || a.Label != "Blocked" || a.PR != "" || a.Dedupe == "" {
+	if !ok || a.Kind != "blocked" || a.Label != "Blocked" || a.Link != "" || a.Dedupe == "" {
 		t.Fatalf("%+v %v", a, ok)
 	}
 	if _, ok := Classify(events.Event{Kind: "usage"}); ok {
@@ -386,5 +386,25 @@ func TestFlushPanicIsReportedNotHidden(t *testing.T) {
 	}()
 	if len(got) != 1 || !strings.Contains(got[0], "notify: flush panicked: boom") || !strings.Contains(got[0], "goroutine") {
 		t.Fatalf("logged %q", got)
+	}
+}
+
+// A spec's alert carries the issue's link, on the button and to other senders, also after a failed send.
+func TestSpecAlertsLinkTheIssue(t *testing.T) {
+	const link = "https://linear.app/acme/issue/TK-1/x"
+	for kind, title := range map[string]string{"spec_written": "Spec written", "spec_failed": "Spec failed"} {
+		e := events.Event{T: time.Now(), Kind: kind, Source: "linear", ID: "TK-1", PR: link, Detail: "why"}
+		it, ok := classify(e)
+		msg, kb := render(it)
+		if !ok || !strings.Contains(msg, title) || !strings.Contains(msg, "TK-1") || !strings.Contains(msg, "why") || len(kb) != 1 || kb[0] != (button{"Open issue", link}) {
+			t.Fatalf("%s: %q %+v", kind, msg, kb)
+		}
+		if a, ok := Classify(e); !ok || a.Kind != kind || a.Link != link || a.Label != title {
+			t.Fatalf("alert %+v", a)
+		}
+		e.PR = "linear:TK-1"
+		if a, _ := Classify(e); a.Link != "" {
+			t.Fatalf("link %q", a.Link)
+		}
 	}
 }

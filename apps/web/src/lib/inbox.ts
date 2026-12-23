@@ -24,12 +24,15 @@ const TONE: Record<string, InboxNotificationTone> = {
   pr_ready: "accent",
   blocked: "warning",
   session_done: "success",
+  idea: "accent",
   pr_merged: "success",
+  spec_written: "accent",
   session_failed: "danger",
   ci_red: "danger",
   orchestrator_failed: "danger",
   serve_down: "danger",
   stuck: "danger",
+  spec_failed: "danger",
 };
 
 export const tone = (kind: string): InboxNotificationTone => TONE[kind] ?? "neutral";
@@ -62,6 +65,9 @@ export function target(n: Notice, known: (id: string) => boolean): { server: str
   if (n.decision) return { server, hash: "#/decisions" };
   return null;
 }
+
+// link is the page a notice with nowhere to go in smithy opens: an idea's new issue. Only https.
+export const link = (n: Notice): string => (n.url?.startsWith("https://") ? n.url : "");
 
 // fresh is the unread notices newer than seen (the newest id already shown), oldest first, for
 // toasts; seen < 0 is the first load, which toasts nothing.

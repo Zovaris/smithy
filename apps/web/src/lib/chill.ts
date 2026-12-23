@@ -31,8 +31,8 @@ export function status(
 }
 
 // isAsk is an agent's question (it takes a free answer); a warden decision, a guard or a
-// permission is a decision.
-export const isAsk = (d: { id: string }) => !/^(decide|guard|perm):/.test(d.id);
+// permission is a decision, and so is an idea's plan.
+export const isAsk = (d: { id: string }) => !/^(decide|guard|perm|intake):/.test(d.id);
 
 // IDLE_MS is how long the pointer rests before full-screen /chill hides it.
 export const IDLE_MS = 3000;

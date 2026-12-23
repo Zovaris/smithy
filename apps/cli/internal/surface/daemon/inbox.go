@@ -29,7 +29,7 @@ func inboxKinds(name string) map[string]bool {
 	if name != "inbox" {
 		return connect.Kinds(name)
 	}
-	k := map[string]bool{KindSessionDone: true, KindSessionFailed: true}
+	k := map[string]bool{KindSessionDone: true, KindSessionFailed: true, connect.KindIdea: true}
 	for _, x := range connect.DefaultKinds() {
 		k[x] = true
 	}
@@ -58,8 +58,17 @@ func (in *Inbox) Send(_ context.Context, _ string, n connect.Note, _ []connect.B
 	for _, hint := range chatHints {
 		body = strings.TrimSpace(strings.TrimSuffix(body, hint))
 	}
-	got, err := in.sv.st.AddNotice(store.Notice{Key: n.Key, Kind: n.Kind, Server: n.Server, Session: unqualify(n.Server, n.Session),
-		Title: text.Cut(n.Title, 200), Text: text.Cut(body, 2000), URL: n.URL, Decision: unqualify(n.Server, n.Decision)})
+	session, link := unqualify(n.Server, n.Session), n.URL
+	if connect.IsIdea(session) {
+		session = "" // there is none to open
+		for _, w := range strings.Fields(body) {
+			if link == "" && strings.HasPrefix(w, "https://") {
+				link = w // of several issues, the first
+			}
+		}
+	}
+	got, err := in.sv.st.AddNotice(store.Notice{Key: n.Key, Kind: n.Kind, Server: n.Server, Session: session,
+		Title: text.Cut(n.Title, 200), Text: text.Cut(body, 2000), URL: link, Decision: unqualify(n.Server, n.Decision)})
 	if err != nil {
 		return "", err
 	}

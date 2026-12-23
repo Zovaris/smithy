@@ -51,3 +51,18 @@ channels of a bot share its one connection, because a bot token has a single rec
   `users` to its sender allowlist.
 - Adding and editing channels from the UI, more bots per app and the Linear side of ideas build on
   this list without changing its shape.
+
+## Amendment: ideas become issues (TK-294)
+
+- **The model proposes, code decides.** The planner prints questions or tasks. The daemon allows one
+  round of at most three questions, and creates nothing without a yes from a user of the channel.
+- **An idea's notes go only to the thread of its message**, whatever the channel's `kinds`, and to no
+  other channel, so a `users` list elsewhere never approves it. The inbox and push get them too.
+- **One tracker, fixed with the plan**: Linear when it has a key and a team, else the board. There is
+  no fallback after the yes; a failing Linear asks to try again.
+- **An id per issue before it is sent.** Linear takes a UUID from the client, stored with the plan. After
+  any error the issue is looked up by it, so a lost answer is found and not repeated.
+- **The `intake` label holds an issue in every source** until a person acts on it. A status of
+  `auto.statuses` or `auto.spec_statuses`, or the opt-in label, outranks it, so a person approves or asks
+  for a spec with one move and never has to remove a label. The spec step outranks the opt-in label. A
+  board task with no Linear issue has a status only with the spec step on; else the label is removed.

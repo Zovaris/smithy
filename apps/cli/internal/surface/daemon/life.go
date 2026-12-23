@@ -152,9 +152,9 @@ func (sv *Server) touch() { sv.seen.Store(time.Now().UnixNano()) }
 // Clients is how many event streams (TUI, web, attach) are open.
 func (sv *Server) Clients() int { return int(sv.clients.Load()) }
 
-// working reports running work: planning, a working session or Busy.
+// working reports running work: an idea being planned or created, a working session or Busy.
 func (sv *Server) working() bool {
-	if sv.planning.Load() || sv.SessionsWorking() {
+	if sv.ideasWorking() || sv.SessionsWorking() {
 		return true
 	}
 	return sv.Busy != nil && sv.Busy()

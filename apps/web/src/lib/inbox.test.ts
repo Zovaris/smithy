@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fresh, rows, target, watching, type Notice } from "./inbox";
+import { fresh, link, rows, target, watching, type Notice } from "./inbox";
 
 const now = Date.parse("2026-12-04T12:00:00Z");
 const n = (o: Partial<Notice>): Notice => ({
@@ -33,6 +33,13 @@ describe("inbox", () => {
       hash: "#/s/s9",
     });
     expect(target(n({ kind: "ci_red", decision: undefined }), () => false)).toBeNull();
+  });
+  it("opens a new issue's link, and only an https one", () => {
+    expect(link(n({ kind: "idea", url: "https://linear.app/acme/issue/TK-1" }))).toBe(
+      "https://linear.app/acme/issue/TK-1",
+    );
+    expect(link(n({ url: "javascript:alert(1)" }))).toBe("");
+    expect(link(n({}))).toBe("");
   });
   it("toasts only unread notices newer than the last one shown, never on first load", () => {
     const ns = [n({ id: 3 }), n({ id: 2, read: true }), n({ id: 1 })];

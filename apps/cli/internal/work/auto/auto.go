@@ -478,9 +478,10 @@ func (s Settings) Approved(status string) bool {
 }
 
 // Qualified says whether i opts in: auto.mode all, a status in auto.statuses, or the auto.label
-// label. Any one is enough, except in a status of the spec step, which never starts a build.
+// label. Any one is enough, except in a status of the spec step, which never starts a build, and for
+// an issue planned from a chat idea, which waits for a person (Held).
 func (s Settings) Qualified(i Issue) bool {
-	if s.InSpecStep(i.Status) {
+	if s.InSpecStep(i.Status) || s.Held(i.Labels, i.Status) {
 		return false
 	}
 	if s.Mode == "all" || s.Approved(i.Status) {
@@ -622,6 +623,9 @@ func Poll(s Settings, srcs []Source, warn io.Writer) ([]Queued, error) {
 				}
 				if !seen && !s.Qualified(i) {
 					why := "no " + s.Label + " label"
+					if s.Held(i.Labels, i.Status) {
+						why = "from a chat idea, waits for approval (" + IntakeLabel + " label)"
+					}
 					if len(s.Statuses) > 0 && i.Status != "" {
 						why += ", status " + i.Status
 					}

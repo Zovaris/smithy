@@ -1,6 +1,7 @@
 package auto
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -170,6 +171,7 @@ type specRun struct {
 	src   Specer
 	sp    SpecIssue
 	agent string
+	url   string // the issue's web link, when Read gives one better than the poll's
 }
 
 // keep changes the issue's entry in the state.
@@ -197,7 +199,7 @@ func (r *specRun) end(status, kind, detail string) {
 	})
 	r.sv.logf("spec %s %s: %s", r.sp.Source, r.sp.ID, detail)
 	if kind != "" {
-		_ = events.Append(events.Event{Kind: kind, Source: r.sp.Source, ID: r.sp.ID, PR: r.sp.URL, Detail: detail})
+		_ = events.Append(events.Event{Kind: kind, Source: r.sp.Source, ID: r.sp.ID, PR: cmp.Or(r.url, r.sp.URL), Detail: detail})
 	}
 }
 
@@ -209,6 +211,13 @@ func (r *specRun) later(err error) {
 	}
 	r.keep(func(_ *State, sp *SpecIssue) { sp.Failed = now() })
 	r.sv.logf("serve: spec %s: %v; it is tried again", r.sp.ID, err)
+}
+
+// read is the issue as it stands now; the board knows a synced issue's web link only from here.
+func (r *specRun) read() (Issue, error) {
+	i, err := r.src.Read(r.sp.Key)
+	r.url = i.URL
+	return i, err
 }
 
 // moved ends the run when the issue is no longer in a status that asks for a spec.
@@ -229,7 +238,7 @@ func (r *specRun) do(ctx context.Context) {
 
 // draft runs the agent and keeps what it wrote; false when there is nothing to put in the issue.
 func (r *specRun) draft(ctx context.Context) bool {
-	i, err := r.src.Read(r.sp.Key)
+	i, err := r.read()
 	if err != nil {
 		r.later(err)
 		return false
@@ -306,7 +315,7 @@ func (r *specRun) write() {
 		to = "" // LoadSettings refuses this; smithy never approves
 	}
 	for try := 0; ; try++ {
-		i, err := r.src.Read(r.sp.Key)
+		i, err := r.read()
 		if err != nil {
 			r.later(err)
 			return

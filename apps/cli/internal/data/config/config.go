@@ -4,6 +4,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -110,7 +111,7 @@ var Known = []Setting{
 	{"auto.merge", "manual", "tend auto", "merge mode for auto batches (production stays the user's, always)"},
 	{"notify.telegram.chat", "", "smithy auto serve", "Telegram chat id serve notifies (bot token: smithy auth set telegram); empty = no notifications"},
 	{"notify.style", "plain", "smithy auto serve", "Telegram message look: emoji (an icon per line) or plain (status tag, one monospace detail line, no emoji)"},
-	{"notify.kinds", "pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited", "smithy auto serve", "comma list of notification kinds sent to Telegram"},
+	{"notify.kinds", "pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited,spec_written,spec_failed", "smithy auto serve", "comma list of notification kinds sent to Telegram"},
 	{"connect.telegram.notify", "", "smithy daemon", "Telegram notifications channel: numeric id of a supergroup with topics, alerts only, a topic per session; empty = notify.telegram.chat"},
 	{"connect.telegram.chat", "", "smithy daemon", "Telegram chat channel: numeric id of a supergroup with topics; a new message starts a session in its own topic, replies continue it; empty = off"},
 	{"connect.telegram.kinds", "", "smithy daemon", "comma list of kinds the daemon's Telegram connector sends; empty = notify.kinds; notify.telegram.chat must be a supergroup with topics, the bot an admin that can manage topics"},
@@ -208,7 +209,14 @@ func repoTop() string {
 		return c.top
 	}
 	repoLookups.Add(1)
-	top := ghx.RepoRoot(cwd)
+	top := settingsTop(cwd)
+	repoMemo.Store(&repoCache{cwd: cwd, top: top, at: time.Now()})
+	return top
+}
+
+// settingsTop is the checkout whose .smithy holds dir's repo settings ("" outside a repo).
+func settingsTop(dir string) string {
+	top := ghx.RepoRoot(dir)
 	if top != "" {
 		if _, err := ghx.Run("git", "-C", top, "ls-files", "--error-unmatch", ".smithy/config.json"); err != nil {
 			if common, err := ghx.Run("git", "-C", top, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil && filepath.Base(common) == ".git" {
@@ -218,7 +226,6 @@ func repoTop() string {
 			}
 		}
 	}
-	repoMemo.Store(&repoCache{cwd: cwd, top: top, at: time.Now()})
 	return top
 }
 
@@ -506,6 +513,23 @@ func Get(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// GetIn is Get as run in the project folder dir: its repo's settings, then the user's. An empty dir
+// is the current folder.
+func GetIn(dir, key, fallback string) string {
+	if dir == "" {
+		return Get(key, fallback)
+	}
+	if top := settingsTop(dir); top != "" && !UserOnly(key) {
+		if v, ok := readKey(filepath.Join(top, ".smithy", "config.json"), key); ok {
+			return v
+		}
+	}
+	if v, ok := readKey(UserFile(), key); ok {
+		return v
+	}
+	return cmp.Or(defaultOf(key), fallback)
 }
 
 // Set writes key = value into file; value is stored as JSON when it parses as JSON.

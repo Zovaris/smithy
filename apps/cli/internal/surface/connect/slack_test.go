@@ -43,6 +43,12 @@ func (a *slackAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			ts = "100.2"
 		}
 		w.Write([]byte(`{"ok":true,"ts":"` + ts + `"}`))
+	case "chat.getPermalink":
+		if r.Method != "GET" || r.URL.Query().Get("channel") == "" {
+			w.Write([]byte(`{"ok":false,"error":"missing_argument"}`))
+			return
+		}
+		w.Write([]byte(`{"ok":true,"permalink":"https://acme.slack.com/archives/` + r.URL.Query().Get("channel") + `/p` + strings.ReplaceAll(r.URL.Query().Get("message_ts"), ".", "") + `"}`))
 	case "apps.connections.open":
 		w.Write([]byte(`{"ok":true,"url":"` + a.wsURL + `"}`))
 	default:

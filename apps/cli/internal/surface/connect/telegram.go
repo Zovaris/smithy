@@ -182,7 +182,7 @@ func (t *Telegram) topic(ctx context.Context, chat, title string) (string, error
 var tgEsc = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace
 
 var tgTag = map[string]string{"pr_ready": "READY", "blocked": "BLOCKED", "stuck": "STUCK", "decision": "DECIDE",
-	"orchestrator_failed": "FAILED", "serve_down": "STOPPED", "cap_reached": "CAP", "limited": "LIMITED", "pr_merged": "MERGED", "ci_red": "CI RED"}
+	"orchestrator_failed": "FAILED", "serve_down": "STOPPED", "cap_reached": "CAP", "limited": "LIMITED", "spec_written": "SPEC", "spec_failed": "FAILED", "pr_merged": "MERGED", "ci_red": "CI RED"}
 
 // lineCap is the most runes kept of one line of n's text: a chat answer keeps whole lines.
 func lineCap(n Note) int {
