@@ -329,7 +329,7 @@ func Apply(repo bool, key, value string) (file, saved, note string, err error) {
 		return
 	}
 	if repo && UserOnly(key) {
-		err = fmt.Errorf("%s is read from your user settings only, so a repo can't send your keys elsewhere: drop --repo", key)
+		err = fmt.Errorf("%s is read from your user settings only, so a repo can't send your keys elsewhere or pick who drives your agents: drop --repo", key)
 		return
 	}
 	if file, err = scopeFile(repo); err != nil {
@@ -382,7 +382,8 @@ func OwnerOnly(key string) bool {
 			return true
 		}
 	}
-	if UserOnly(key) || strings.HasPrefix(key, "connect.") && strings.HasSuffix(key, ".users") {
+	if UserOnly(key) && !channelKey(key) || key == ChannelsKey || strings.HasPrefix(key, ChannelsKey+".") ||
+		strings.HasPrefix(key, "connect.") && strings.HasSuffix(key, ".users") {
 		return true
 	}
 	for _, k := range append(slices.Clone(Known), Setting{Key: "provider.x.url"}, Setting{Key: "usage.x"}, Setting{Key: "connect.x.users"}) {
