@@ -425,6 +425,7 @@ func Doctor(args []string) int {
 		}
 	}
 	sandboxDoctor(r, sandbox.HostProbe())
+	statusesDoctor(r)
 	daemonDoctor(r)
 	for _, s := range []string{"smelt", "hush", "scout", "tend", "use-smithy"} {
 		if p, ok := findSkill(s); ok {
