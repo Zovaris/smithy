@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Offline tests for deploy/docker: the entry point against a fake smithy, and no secret in the
-# compose file or the env example. e2e.sh builds and runs the image (needs Docker; by hand).
+# compose file or the env example; and the real daemon with the image's opt-in, asked from this machine
+# and over its network address. e2e.sh builds and runs the image (needs Docker; by hand).
 set -uo pipefail
 D="$(cd "$(dirname "$0")/../../deploy/docker" && pwd -P)"
 pass=0; fail=0
@@ -48,6 +49,27 @@ t "no secret value in the env example" '! grep -E "^# ?[A-Z_]+=" "$D/.env.exampl
 t "the compose file gives no secret a value" '! grep -vE "^ *#|environment: GH_TOKEN$" "$D/compose.yaml" | grep -qE "$secret"'
 t "the compose file publishes only on loopback" '! grep -E "^ *#? *- .*:7477\"?$" "$D/compose.yaml" | grep -qv "127\.0\.0\.1:"'
 t ".env is ignored by git" 'git -C "$D" check-ignore -q .env && ! git -C "$D" check-ignore -q .env.example'
+
+# The real daemon, listening as in the image. The port is plain HTTP: this machine is served at
+# 127.0.0.1, and a request that arrives on a network address is refused, whatever Host it claims.
+if [ -z "${SMITHY_BIN:-}" ]; then
+  (cd "$D/../.." && go build -trimpath -o "$T/smithy" ./apps/cli/cmd/smithy) || exit 1
+  SMITHY_BIN="$T/smithy"
+fi
+H="$T/daemon"; mkdir -p "$H"
+env HOME="$H" SMITHY_HOME="$H/.smithy" SMITHY_DAEMON_LISTEN_ALL=1 "$SMITHY_BIN" daemon --port 0 > "$T/daemon.log" 2>&1 & daemon=$!
+trap 'kill $daemon 2>/dev/null; wait $daemon 2>/dev/null; rm -rf "$T"' EXIT
+for _ in $(seq 100); do [ -s "$H/.smithy/daemon.json" ] && break; sleep 0.1; done
+port="$(sed -n 's/.*"addr": "127.0.0.1:\([0-9]*\)".*/\1/p' "$H/.smithy/daemon.json")"
+lan="$( (ip -4 addr 2>/dev/null || ifconfig) | awk '$1 == "inet" && $2 !~ /^127\./ { sub("/.*", "", $2); print $2; exit }')"
+code() { curl -s -m 5 -o "$T/body" -w '%{http_code}' -H "Authorization: Bearer $(cat "$H/.smithy/daemon.token")" "$@"; }
+t "this machine reaches the published port at 127.0.0.1" '[ "$(code "http://127.0.0.1:$port/v1/servers")" = 200 ]'
+t "a network name is refused before any token is asked for" '[ "$(code -H "Host: nas.local:7477" "http://127.0.0.1:$port/v1/hello")" = 403 ] && grep -q "smithy remote on --tailnet" "$T/body"'
+if [ -n "$lan" ]; then
+  t "a network address is refused" '[ "$(code "http://$lan:$port/v1/servers")" = 403 ]'
+  t "a network peer is refused with a loopback Host too" '[ "$(code -H "Host: 127.0.0.1" "http://$lan:$port/v1/servers")" = 403 ]'
+fi
+t "the docs publish the port only on loopback" '! grep -hE "^ *(docker run .*)?-p [^ ]*7477" "$D/README.md" "$D/../../docs/docker.md" | grep -v " 127\.0\.0\.1:"'
 
 echo "docker: $pass passed, $fail failed"
 [ "$fail" = 0 ]

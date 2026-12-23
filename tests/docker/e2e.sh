@@ -18,7 +18,7 @@ dc() { docker compose -p smithy-e2e -f "$root/deploy/docker/compose.yaml" -f "$r
 finish() {
   rc=$?
   if [ "$rc" != 0 ]; then echo "--- journal"; ctl journal || true; echo "--- agent runs"; runs || true; echo "--- daemon"; dc logs --no-log-prefix --tail 40 smithy || true; fi
-  if [ -z "${E2E_KEEP:-}" ]; then dc down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "$E2E_DIR"; fi
+  if [ -z "${E2E_KEEP:-}" ]; then docker rm -fv smithy-e2e-port >/dev/null 2>&1 || true; dc down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "$E2E_DIR"; fi
   exit "$rc"
 }
 trap finish EXIT
@@ -97,6 +97,20 @@ in_smithy sh -c 'curl -fsS http://127.0.0.1:7477/ | grep -q "/assets/"' || die "
 doctor=$(in_smithy smithy doctor || true)
 grep -q "auto.spec_review_status: Spec in review" <<<"$doctor" || die "doctor: $doctor"
 in_smithy sh -c 'test -f ~/.claude/skills/tend/SKILL.md && test -f ~/.agents/skills/tend/SKILL.md' || die "no skills"
+
+step "a published port serves this machine and nothing over a network"
+docker rm -fv smithy-e2e-port >/dev/null 2>&1 || true
+docker run -d --name smithy-e2e-port -p 127.0.0.1:0:7477 "$SMITHY_IMAGE" >/dev/null
+port=$(docker port smithy-e2e-port 7477/tcp | sed 's/.*://')
+until_ok "the published port" curl -fsS "http://127.0.0.1:$port/v1/hello"
+token=$(docker exec smithy-e2e-port cat /home/smithy/.smithy/daemon.token)
+code() { "$@" -s -m 5 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" || true; }
+[ "$(code curl "http://127.0.0.1:$port/v1/servers")" = 200 ] || die "this machine is refused"
+[ "$(code curl -H "Host: nas.local" "http://127.0.0.1:$port/v1/hello")" = 403 ] || die "a network name is served"
+ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' smithy-e2e-port)
+other=(docker run --rm --entrypoint curl "$SMITHY_IMAGE" -H "Host: 127.0.0.1")
+[ "$(code "${other[@]}" "http://$ip:7477/v1/servers")" = 403 ] || die "another address is served"
+docker rm -fv smithy-e2e-port >/dev/null
 
 step "an idea, its thread and its plan"
 ctl say place=$ideas user=$me text="just chatting"
