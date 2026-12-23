@@ -155,7 +155,7 @@ func (st *State) running(source, key string) bool {
 
 // recordReport keeps what a report says about a launched issue: whether its run ended and the
 // status outside auto.statuses it was moved to.
-func recordReport(source, id, state, moved string) error {
+func recordReport(source, id, state, pr, moved string) error {
 	if st, err := Load(); err != nil || st.launch(source, id) == nil {
 		return err
 	}
@@ -168,6 +168,7 @@ func recordReport(source, id, state, moved string) error {
 			l.Ended = time.Time{}
 		} else {
 			l.Ended = now()
+			l.PR = pr
 		}
 		if moved != "" {
 			k := source + ":" + l.Key

@@ -553,6 +553,11 @@ func (s *Source) Poll(time.Time) ([]auto.Issue, error) {
 		}
 		if !held {
 			ok, err := s.b.ready(t)
+			if !ok && err == nil && len(t.BlockedBy) > 0 && auto.InIdea("board", strconv.FormatInt(t.ID, 10)) {
+				free := t
+				free.BlockedBy = nil // smithy auto holds the tasks of an idea until their blockers are merged
+				ok, err = s.b.ready(free)
+			}
 			offer = ok && err == nil || s.set.InSpec(status) && t.State != "in_progress"
 		}
 		if !offer && status == "" && !(s.lin != nil && s.set.ByStatus() && t.LinearID != "") {
@@ -561,6 +566,36 @@ func (s *Source) Poll(time.Time) ([]auto.Issue, error) {
 		i := s.issue(t)
 		i.Watch = !offer
 		out = append(out, i)
+	}
+	return out, nil
+}
+
+// Links gives the state and blockers of board tasks, and of Linear issues while syncing (auto.Linker).
+func (s *Source) Links(tracker string, keys []string) (map[string]auto.Link, error) {
+	if tracker != s.Name() {
+		if s.lin == nil {
+			return nil, nil
+		}
+		return s.lin.Links(tracker, keys)
+	}
+	state := func(t Task) string { return map[string]string{"done": "completed", "canceled": "canceled"}[t.State] }
+	out := map[string]auto.Link{}
+	for _, k := range keys {
+		n, err := ParseID(k)
+		if err != nil {
+			continue
+		}
+		t, err := s.b.Get(n)
+		if err != nil {
+			continue
+		}
+		l := auto.Link{State: state(t)}
+		for _, id := range t.BlockedBy {
+			if b, err := s.b.Get(id); err == nil { // a deleted blocker blocks nothing
+				l.After = append(l.After, auto.Blocker{Key: strconv.FormatInt(id, 10), ID: fmt.Sprintf("B-%d", id), State: state(b)})
+			}
+		}
+		out[k] = l
 	}
 	return out, nil
 }

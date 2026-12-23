@@ -392,7 +392,7 @@ func TestLastPollIsFetchStart(t *testing.T) {
 
 func TestTaskUsesHumanIDAndKeepsStableRef(t *testing.T) {
 	t.Parallel()
-	f, err := writeTask(t.TempDir(), "01", Queued{Source: "linear", Key: "uuid-9", ID: "TES-9", Title: "Fix login", URL: "u"})
+	f, err := writeTask(t.TempDir(), "01", Queued{Source: "linear", Key: "uuid-9", ID: "TES-9", Title: "Fix login", URL: "u"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -442,7 +442,7 @@ func TestTaskHeadersAndBodyStayQuoted(t *testing.T) {
 	t.Parallel()
 	q := Queued{Source: "linear", Key: "k\r\nStatus: done", ID: "ENG-1\u2028X: y", Title: "t\x1b[31m\rPR: z", URL: "https://u\nModel: strong",
 		Body: "a\r\nb\u2028c\u2029d\re"}
-	f, err := writeTask(t.TempDir(), "01", q)
+	f, err := writeTask(t.TempDir(), "01", q, "")
 	if err != nil {
 		t.Fatal(err)
 	}

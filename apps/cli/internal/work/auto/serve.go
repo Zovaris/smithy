@@ -220,6 +220,10 @@ type Server struct {
 	specBusy atomic.Bool
 	// runSpecAgent runs the spec agent on a prompt and returns its output.
 	runSpecAgent func(ctx context.Context, agent, prompt string) (string, error)
+	// prOutcome reads a pull request's state and review; openPR opens the one of an idea branch.
+	prOutcome func(pr string) (state, review string, err error)
+	openPR    func(i *Idea, n int) (string, error)
+	toldDir   string // the last task dir tellUnmerged looked at
 }
 
 // NewServer checks no other serve is running and writes the first heartbeat.
@@ -254,7 +258,7 @@ func NewServer(o ServeOptions, log func(string)) (*Server, error) {
 	sv := &Server{Opt: o, Log: log, mkdr: taskDir, note: notify.New(log),
 		exe: os.Executable, sandboxReady: sandboxReadyFor, grace: 30 * time.Second, capWait: 2 * time.Minute,
 		hb: Heartbeat{PID: os.Getpid(), PIDStart: procStart(os.Getpid()), Started: now(), Agent: o.Agent, Every: s.Every, State: "idle"}}
-	sv.runSpecAgent = sv.specAgent
+	sv.runSpecAgent, sv.prOutcome, sv.openPR = sv.specAgent, prOutcome, sv.openIdeaPR
 	sv.adopt()
 	return sv, sv.beat()
 }
@@ -490,9 +494,10 @@ func (sv *Server) Cycle() time.Duration {
 			sv.logf("serve: poll: %v", err)
 		}
 	}
-	sv.recordOutcomes()
+	es := sv.recordOutcomes()
 	sv.hb.LastCycle = now()
 	sv.adopt()
+	sv.ideaWork(es, sv.hb.SessionRunning())
 	held := sync.OnceValue(func() bool { return sv.overCap(s) || sv.poolHeld() })
 	if open, _ := InHours(s.Hours, now()); open && !s.Paused {
 		sv.startSpec(s, srcs, held)
@@ -518,6 +523,7 @@ func (sv *Server) Cycle() time.Duration {
 				sv.logf("giving up on %s: orchestrators started nothing %d times; it stays launched", id, MaxRequeues+1)
 				_ = events.Append(events.Event{Kind: "orchestrator_failed", ID: id, Detail: "orchestrators started nothing; gave up"})
 			}
+			sv.tellUnmerged(sv.hb.SessionDir)
 			sv.hb.SessionPID, sv.hb.SessionDir = 0, ""
 		}
 		if held() {
@@ -545,7 +551,14 @@ func (sv *Server) Cycle() time.Duration {
 				sv.capReached(r.Why)
 			}
 		default:
-			if err := sv.launch(r.Dir); err != nil {
+			var err error
+			if r.Branch != "" {
+				err = startBranch(sv.Opt.Cwd, r.Branch)
+			}
+			if err == nil {
+				err = sv.launch(r.Dir)
+			}
+			if err != nil {
 				os.Remove(LockFile())
 				if before != nil {
 					if err := untake(before); err != nil {
@@ -573,17 +586,19 @@ func (sv *Server) Cycle() time.Duration {
 }
 
 // recordOutcomes appends an "outcome" event for each auto PR merged, closed or sent back with
-// changes requested since the last cycle, over the last 30 days of events.
-func (sv *Server) recordOutcomes() {
+// changes requested since the last cycle, over the last 30 days of events, and returns those events.
+func (sv *Server) recordOutcomes() []events.Event {
 	es, err := events.Read(now().AddDate(0, 0, -30), 0)
 	if err != nil {
 		sv.logf("serve: outcomes: %v", err)
-		return
+		return nil
 	}
-	for _, e := range Outcomes(es, prOutcome) {
+	for _, e := range Outcomes(es, sv.prOutcome) {
 		sv.logf("outcome %s/%s %s %s", e.Batch, e.Item, e.Detail, e.PR)
 		_ = events.Append(e)
+		es = append(es, e)
 	}
+	return es
 }
 
 // overCap reports whether today's reported spend is at or over auto.max_cost_per_day; it logs
@@ -625,7 +640,7 @@ func untake(before []byte) error {
 		if err := json.Unmarshal(before, &old); err != nil {
 			return err
 		}
-		old.Specs, old.SpecRuns = st.Specs, st.SpecRuns
+		old.Specs, old.SpecRuns, old.Ideas = st.Specs, st.SpecRuns, st.Ideas
 		*st = old
 		return nil
 	})

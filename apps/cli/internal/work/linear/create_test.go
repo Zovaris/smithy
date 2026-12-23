@@ -41,7 +41,7 @@ func TestIntakePlacesIssuesInTriageElseBacklogNeverInAnApprovedStatus(t *testing
 		t.Run(c.name, func(t *testing.T) {
 			f := fakeTeam(t, nil)
 			f.Triage = c.triage
-			in, err := OpenIntake("TK", c.statuses, nil)
+			in, err := OpenIntake("TK", Place{Avoid: c.statuses})
 			if c.want == "" {
 				if err == nil || !strings.Contains(err.Error(), "auto.statuses") {
 					t.Fatalf("error %v", err)
@@ -64,7 +64,7 @@ func TestIntakePlacesIssuesInTriageElseBacklogNeverInAnApprovedStatus(t *testing
 func TestIntakeUsesTheTeamsLabelAndTheConfiguredProject(t *testing.T) {
 	f := fakeTeam(t, nil)
 	f.Labels, f.Projects = []string{"Intake"}, []string{"Shop"}
-	in, err := OpenIntake("TK", nil, []string{"Elsewhere", "Shop"})
+	in, err := OpenIntake("TK", Place{Projects: []string{"Elsewhere", "Shop"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,14 +74,14 @@ func TestIntakeUsesTheTeamsLabelAndTheConfiguredProject(t *testing.T) {
 	if got := f.Issues()[0]; got.Project != "Shop" || !slices.Equal(got.Labels, []string{"Intake"}) || len(f.Labels) != 1 {
 		t.Fatalf("created %+v, labels %v", got, f.Labels)
 	}
-	if _, err := OpenIntake("NO", nil, nil); err == nil {
+	if _, err := OpenIntake("NO", Place{}); err == nil {
 		t.Fatal("an unknown team was accepted")
 	}
 }
 
 func TestCreateIsIdempotent(t *testing.T) {
 	f := fakeTeam(t, nil)
-	in, err := OpenIntake("TK", nil, nil)
+	in, err := OpenIntake("TK", Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestIntakeTeamIsTheProjectsFirst(t *testing.T) {
 func TestCreatedIssuesDoNotQualifyUntilApproved(t *testing.T) {
 	f := fakeTeam(t, map[string]string{"linear.team": "TK", "linear.states": "triage,backlog,unstarted"})
 	s := auto.Settings{Mode: "all", Label: "auto", Statuses: []string{"Approved"}}
-	in, err := OpenIntake("TK", s.Statuses, nil)
+	in, err := OpenIntake("TK", Place{Avoid: s.Statuses})
 	if err != nil {
 		t.Fatal(err)
 	}
