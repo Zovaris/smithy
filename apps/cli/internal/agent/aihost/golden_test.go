@@ -9,7 +9,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,10 +23,59 @@ import (
 )
 
 // The golden files under testdata/golden hold, per call, the HTTP requests the provider got and
-// the events the helper produced. They were recorded from the official SDKs (openai-go v3.111.0,
-// genai v1.85.0) before our own clients replaced them, so they say what "unchanged" means. Where
-// ours differs on purpose, the case is listed in deliberate (golden_cases_test.go) with the reason.
-var update = flag.Bool("update", false, "rewrite testdata/golden from the current implementation")
+// the events the helper produced. chat, responses and gemini were recorded from the official SDKs
+// (openai-go v3.111.0, genai v1.85.0) before our own clients replaced them, so they say what
+// "unchanged" means and are never rewritten. Where ours differs on purpose the case matches one of
+// deliberate below and ours.json holds our result.
+var update = flag.Bool("update", false, "rewrite ours.json and anthropic.json in testdata/golden")
+
+// difference is a deliberate change from what the SDKs did, for the cases of group ("" = all three)
+// whose name starts with one of names.
+type difference struct {
+	group   string
+	names   []string
+	why     string
+	wording bool // only the error's text may differ
+}
+
+var deliberate = []difference{
+	{"", []string{"base URL: ://", "base URL: http://[::1", "base URL: ftp"}, "the text names the base URL, not an SDK function", true},
+	{"", []string{"redirect without a location"}, "a 3xx that can't be followed is an HTTP error, not an empty reply", false},
+	{"", []string{"framing: no blank line at the end", "framing: one newline at the end"}, "a complete last event counts without its blank line; openai-go dropped it, usage included", false},
+	{"", []string{"framing: json array", "framing: bad json", "framing: empty data", "framing: cut connection"}, "the text doesn't name SDK types", true},
+	{"", []string{"framing: error json without data", "framing: indented error json without data"}, "an error sent as plain JSON with HTTP 200 is reported; openai-go skipped it", false},
+	{"", []string{"framing: nothing at all", "framing: html with status 200", "framing: one event then the end", "stream: ends without a finish reason", "stream: ends in the middle of a tool"},
+		"a stream that ends early is an error, not a complete reply", false},
+	{"chat", []string{"error: string error"}, "an error that is just a string keeps its HTTP status, so 429 and 5xx retry", false},
+	{"responses", []string{"error: string error"}, "an error that is just a string keeps its HTTP status, so 429 and 5xx retry", false},
+	{"chat", []string{"error: "}, "openai-go hides the provider's message; the loop needs it to compact a prompt that is too long", true},
+	{"responses", []string{"error: "}, "openai-go hides the provider's message; the loop needs it to compact a prompt that is too long", true},
+	{"chat", []string{"stream: duplicate keys"}, "encoding/json takes the last of two equal keys, openai-go the first; no provider sends any", false},
+	{"chat", []string{"stream: error null mid-stream"}, "\"error\": null is no error", false},
+	{"responses", []string{"stream: failed"}, "the code and message are in response.error; reading them from the event gave an empty text", true},
+	{"responses", []string{"stream: tool with empty arguments", "stream: tool with object arguments", "stream: tool with null arguments"},
+		"arguments that aren't a string became empty JSON, which the helper could not send", false},
+	{"responses", []string{"stream: unknown items"}, "an output item we can't read no longer drops the others", false},
+	{"gemini", []string{"request: model with", "request: no model"}, "the text doesn't name SDK functions", true},
+	{"gemini", []string{"error: no code"}, "an error without a code takes the HTTP status, so 429 and 5xx retry", false},
+	{"gemini", []string{"error: cut body"}, "the text doesn't name SDK functions", true},
+	{"gemini", []string{"framing: comments", "framing: event, id and retry fields", "framing: data over two lines", "framing: done"}, "legal server-sent events genai rejected", false},
+	{"gemini", []string{"stream: bad thought signature"}, "fields we don't use aren't checked", false},
+	{"gemini", []string{"stream: other parts", "stream: candidates object"}, "genai or our code on top of it crashed", false},
+	{"gemini", []string{"stream: usage string", "stream: usage float", "stream: text number"}, "the text doesn't name SDK functions", true},
+	{"gemini", []string{"stream: error string mid-stream"}, "an error that is just a string is still an error", false},
+	{"gemini", []string{"continuation: empty hops until it gives up", "continuation: cut then progress then empty"}, "a continued stream that never finishes is an error, not a complete reply", false},
+}
+
+func findDifference(group, name string) *difference {
+	for i, d := range deliberate {
+		if group != "anthropic" && (d.group == "" || d.group == group) &&
+			slices.ContainsFunc(d.names, func(p string) bool { return strings.HasPrefix(name, p) }) {
+			return &deliberate[i]
+		}
+	}
+	return nil
+}
 
 // serverReply is what the fake provider answers to one request.
 type serverReply struct {
@@ -192,50 +240,88 @@ func (c goldenCase) run(t *testing.T) goldenResult {
 }
 
 func TestGolden(t *testing.T) {
-	groups := goldenCases()
-	for _, group := range slices.Sorted(maps.Keys(groups)) {
-		t.Run(group, func(t *testing.T) {
-			path := filepath.Join("testdata", "golden", group+".json")
-			want := map[string]json.RawMessage{}
-			if !*update {
-				b, err := os.ReadFile(path)
-				if err != nil {
-					t.Fatal(err)
+	ours := readGolden(t, "ours")
+	fresh := map[string]json.RawMessage{}
+	for group, cases := range goldenCases() {
+		want := readGolden(t, group)
+		for _, c := range cases {
+			id := group + "/" + c.name
+			t.Run(id, func(t *testing.T) {
+				got := marshalGolden(t, c.run(t))
+				if *update && group == "anthropic" {
+					want[c.name] = got
+					return
 				}
-				if err := json.Unmarshal(b, &want); err != nil {
-					t.Fatal(err)
+				if sameJSON(got, want[c.name]) {
+					return
 				}
-			}
-			got := map[string]json.RawMessage{}
-			for _, c := range groups[group] {
-				if _, dup := got[c.name]; dup {
-					t.Fatalf("two cases named %q", c.name)
+				d := findDifference(group, c.name)
+				if d == nil {
+					t.Fatalf("differs from the SDK:\nwant %s\ngot  %s", want[c.name], got)
 				}
-				t.Run(c.name, func(t *testing.T) {
-					b := marshalGolden(t, c.run(t))
-					got[c.name] = b
-					if *update {
-						return
-					}
-					var w bytes.Buffer
-					_ = json.Indent(&w, want[c.name], "", " ")
-					var g bytes.Buffer
-					_ = json.Indent(&g, b, "", " ")
-					if w.String() != g.String() {
-						t.Errorf("want %s\ngot %s", w.String(), g.String())
-					}
-				})
-			}
-			if *update {
-				b := marshalGolden(t, got)
-				var out bytes.Buffer
-				_ = json.Indent(&out, b, "", " ")
-				out.WriteByte('\n')
-				if err := os.WriteFile(path, out.Bytes(), 0o600); err != nil {
-					t.Fatal(err)
+				if d.wording && !sameJSON(withoutMessage(t, got), withoutMessage(t, want[c.name])) {
+					t.Fatalf("more than the error's text differs from the SDK:\nwant %s\ngot  %s", want[c.name], got)
 				}
-			}
-		})
+				fresh[id] = got
+				if !*update && !sameJSON(got, ours[id]) {
+					t.Errorf("(%s)\nwant %s\ngot  %s", d.why, ours[id], got)
+				}
+				delete(ours, id)
+			})
+		}
+		if *update && group == "anthropic" {
+			writeGolden(t, group, want)
+		}
+	}
+	if *update {
+		writeGolden(t, "ours", fresh)
+		return
+	}
+	for id := range ours {
+		t.Errorf("ours.json has %q, which no longer differs from the SDK", id)
+	}
+}
+
+func withoutMessage(t *testing.T, b json.RawMessage) json.RawMessage {
+	t.Helper()
+	var r goldenResult
+	if err := json.Unmarshal(b, &r); err != nil {
+		t.Fatal(err)
+	}
+	if r.Error != nil {
+		r.Error.Message = ""
+	}
+	return marshalGolden(t, r)
+}
+
+func sameJSON(a, b json.RawMessage) bool {
+	var x, y bytes.Buffer
+	return json.Compact(&x, a) == nil && json.Compact(&y, b) == nil && bytes.Equal(x.Bytes(), y.Bytes())
+}
+
+func readGolden(t *testing.T, name string) map[string]json.RawMessage {
+	t.Helper()
+	m := map[string]json.RawMessage{}
+	b, err := os.ReadFile(filepath.Join("testdata", "golden", name+".json"))
+	if err != nil {
+		if *update {
+			return m
+		}
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func writeGolden(t *testing.T, name string, m map[string]json.RawMessage) {
+	t.Helper()
+	var out bytes.Buffer
+	_ = json.Indent(&out, marshalGolden(t, m), "", " ")
+	out.WriteByte('\n')
+	if err := os.WriteFile(filepath.Join("testdata", "golden", name+".json"), out.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 

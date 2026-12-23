@@ -120,6 +120,9 @@ func geminiErr(code int, status, text string, raw json.RawMessage) error {
 		e.Code = code
 	}
 	err := fmt.Errorf("Error %d, Message: %s, Status: %s, Details: %v", e.Code, e.Message, e.Status, e.Details) //nolint:staticcheck // the text users already know from Google's SDK
+	if e.Code == 0 {
+		return err
+	}
 	return &apiloop.StatusError{Code: e.Code, Err: err}
 }
 
