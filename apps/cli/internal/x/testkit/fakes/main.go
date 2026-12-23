@@ -344,6 +344,10 @@ func (g *github) api(w http.ResponseWriter, r *http.Request) {
 			"commits": m{"totalCount": 1, "nodes": []m{}}, "statusCheckRollup": m{"nodes": []m{}}}
 	}
 	switch {
+	case strings.HasPrefix(r.URL.Path, "/repos/acme/shop/branches/"): // no required check
+		reply(m{"name": "main", "protected": false})
+	case strings.HasPrefix(r.URL.Path, "/repos/acme/shop/rules/branches/"):
+		reply([]m{})
 	case r.URL.Path == "/" || r.URL.Path == "/user":
 		reply(m{"login": "e2e"})
 	case strings.Contains(q.Query, "createPullRequest("):
