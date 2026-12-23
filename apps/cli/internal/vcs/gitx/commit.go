@@ -80,6 +80,17 @@ func detect() string {
 	return Style(hasCommitlint(git("rev-parse", "--show-toplevel")), subjects())
 }
 
+// Subject is an imperative summary as a commit subject in the style of the repo smithy runs in.
+func Subject(typ, emoji, summary string) string {
+	switch detect() {
+	case "conventional":
+		return typ + ": " + summary
+	case "gitmoji":
+		return emoji + " " + strings.ToUpper(summary[:1]) + summary[1:]
+	}
+	return strings.ToUpper(summary[:1]) + summary[1:]
+}
+
 // Check returns why a message breaks the style, or nil when it follows it.
 func Check(msg, style string) error {
 	subject, _, _ := strings.Cut(msg, "\n")

@@ -208,7 +208,7 @@ func AutoDenied(smithy []string) []string {
 		if b != "smithy" && !filepath.IsAbs(b) {
 			continue
 		}
-		d = append(d, "Bash("+b+" proxy approve *)", "Bash("+b+" proxy deny *)")
+		d = append(d, "Bash("+b+" proxy approve *)", "Bash("+b+" proxy deny *)", "Bash("+b+" rules *--yes*)")
 		// memory writes from the shell would skip the user's approval of user memories (MCP only)
 		for _, c := range []string{"add", "edit", "forget", "approve", "reject", "pin", "unpin", "import", "import-claude"} {
 			d = append(d, "Bash("+b+" memory "+c+" *)", "Bash("+b+" memory "+c+")")

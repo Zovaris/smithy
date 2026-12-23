@@ -160,28 +160,36 @@ func PRMain(args []string) int {
 			return die(p, "body drops template headings from %s: %s", rel, strings.Join(miss, "|"))
 		}
 	}
+	_, rc := OpenPR(base, branch, title, body, draft)
+	return rc
+}
+
+// OpenPR pushes branch to origin and opens its pull request, printing the URL (without gh or a
+// token, the page that opens it). pushed is false when the push failed and there is no PR.
+func OpenPR(base, branch, title, bodyFile string, draft bool) (pushed bool, rc int) {
+	const p = "smithy pr"
 	// GitHub's "Create a pull request for ..." hint is dropped (the PR URL printed below is the one
 	// to use); every other line of the push's output is kept.
 	out, err := gitPush(branch)
 	os.Stderr.WriteString(withoutPRHint(string(out)))
 	if err != nil {
-		return code(err)
+		return false, code(err)
 	}
 	if ghx.Mode() == "none" {
 		repo, err := ghx.RepoName()
 		if err != nil {
-			return die(p, "%s; open the PR on GitHub", err)
+			return true, die(p, "%s; open the PR on GitHub", err)
 		}
 		fmt.Fprintf(os.Stderr, "smithy pr: no GitHub CLI and no GH_TOKEN: open the PR from this URL\n")
 		fmt.Println(ghx.CompareURL(repo, base, branch))
-		return 0
+		return true, 0
 	}
-	u, err := ghx.PRCreate(base, branch, title, body, draft)
+	u, err := ghx.PRCreate(base, branch, title, bodyFile, draft)
 	if err != nil {
-		return die(p, "%s", err)
+		return true, die(p, "%s", err)
 	}
 	fmt.Println(u)
-	return 0
+	return true, 0
 }
 
 func prMerge(args []string) int {
