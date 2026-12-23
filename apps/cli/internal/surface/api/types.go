@@ -176,8 +176,9 @@ type Decision struct {
 	// Questions, when set, makes this a stepped ask of 2 to QuestionsMax questions answered
 	// together; Question, Options, Previews and Topic then mirror the first one.
 	Questions []Question `json:"questions,omitempty"`
-	Multi     bool       `json:"multi,omitempty"` // several options may be picked; the answer joins them with ", "
-	Other     bool       `json:"other,omitempty"` // a free-text answer is taken besides the options
+	Multi     bool       `json:"multi,omitempty"`  // several options may be picked; the answer joins them with ", "
+	Other     bool       `json:"other,omitempty"`  // a free-text answer is taken besides the options
+	Detail    string     `json:"detail,omitempty"` // markdown behind the question, e.g. the whole plan of an idea
 	Asked     time.Time  `json:"asked"`
 	Session   string     `json:"session,omitempty"` // the session that asked; "" for a warden or workflow question
 	Until     time.Time  `json:"until,omitzero"`    // when an unanswered secret: decision is denied

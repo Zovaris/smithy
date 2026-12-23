@@ -39,6 +39,9 @@ func session(id string) string {
 	return p[0] + "/" + p[1]
 }
 
+// replyChanges ends the question of a plan in a chat thread.
+const replyChanges = " Reply to change it."
+
 // NoteOf maps one store event to a notification. A ready or needs_decision stage is sent as the
 // decision the daemon asks for it (with buttons), never twice.
 func NoteOf(e store.Event) (connect.Note, bool) {
@@ -54,6 +57,12 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 			Text: line1(d.Question, 500), Decision: d.ID, Options: d.Options, Multi: d.Multi}
 		if ideaOf(d.ID) != "" || strings.HasPrefix(d.ID, "perm:") {
 			n.Text = lines(d.Question, 3500)
+		}
+		if title, rest, ok := strings.Cut(n.Text, "\n"); ok && d.Detail != "" && ideaOf(d.ID) != "" {
+			n.Title, n.Text, n.File = title, rest, &connect.Attachment{Name: "plan.md", Text: d.Detail}
+			if d.Other {
+				n.Text += replyChanges
+			}
 		}
 		if strings.HasPrefix(d.ID, events.SecretPrefix) {
 			n.Session, n.Title, n.Text = d.Session, "Approve a call with a stored key", lines(d.Question, 3500)

@@ -131,37 +131,39 @@ type Server struct {
 	// StoragePRs maps a repo's branches to their newest PR for Settings > Storage; nil: gh.
 	StoragePRs func(repo string) (map[string]api.StoragePR, error)
 
-	mu         sync.Mutex
-	folders    map[string]bool // folders local TUIs registered (POST /v1/folders), under mu
-	decisions  map[string]*Decision
-	routed     map[string]bool
-	ideas      map[string]*idea
-	ideaWork   map[string]bool // the idea states a worker runs on
-	ideaNow    string          // the idea the planner has
-	ideaWaits  []time.Duration // replaces ideaWaits (tests)
-	installing atomic.Bool
-	bench      benchRun
-	lastSeq    int64
-	scanned    int64
-	own        map[int64]bool
-	wake       chan struct{}
-	sessions   map[string]*live
-	sorted     []*Session // sortedLocked's order, kept across calls
-	busKeys    map[string]string
-	lastAgent  string
-	lastModel  string
-	starting   int
-	waitStarts int
-	waitq      []*live
-	clients    atomic.Int64 // open event streams
-	live       liveHub
-	auth       authState
-	hooks      hookState
-	routes     routeCounts
-	jobs       jobs
-	taskRuns   taskRuns
-	seen       atomic.Int64 // unix nanos of the last API request or stream end
-	workEnd    atomic.Int64 // unix nanos running work last ended, for the exit rule
+	mu        sync.Mutex
+	folders   map[string]bool // folders local TUIs registered (POST /v1/folders), under mu
+	decisions map[string]*Decision
+	routed    map[string]bool
+	ideas     map[string]*idea
+	ideaWork  map[string]bool // the idea states a worker runs on
+	ideaNow   string          // the idea the planner has
+	ideaWaits []time.Duration // replaces ideaWaits (tests)
+	// toolInstalled replaces installed (tests).
+	toolInstalled func(name string) bool
+	installing    atomic.Bool
+	bench         benchRun
+	lastSeq       int64
+	scanned       int64
+	own           map[int64]bool
+	wake          chan struct{}
+	sessions      map[string]*live
+	sorted        []*Session // sortedLocked's order, kept across calls
+	busKeys       map[string]string
+	lastAgent     string
+	lastModel     string
+	starting      int
+	waitStarts    int
+	waitq         []*live
+	clients       atomic.Int64 // open event streams
+	live          liveHub
+	auth          authState
+	hooks         hookState
+	routes        routeCounts
+	jobs          jobs
+	taskRuns      taskRuns
+	seen          atomic.Int64 // unix nanos of the last API request or stream end
+	workEnd       atomic.Int64 // unix nanos running work last ended, for the exit rule
 	// Life is when this daemon exits on its own (WatchLife); the zero value never does.
 	Life   Lifecycle
 	limits limitState

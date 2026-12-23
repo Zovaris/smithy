@@ -275,8 +275,10 @@ Study the project first: AGENTS.md or CLAUDE.md, README, DESIGN.md, docs and ADR
 lockfiles, the tests, and the code the idea touches or depends on. Name real files and functions.
 
 Stack: use what the idea says, else what the repository shows.
-Tasks: as few as the idea needs, at most ` + strconv.Itoa(MaxPlanTasks) + `, in the order to build them. Each one builds a working piece
-with its own tests and docs: work that would only verify or document the others belongs inside them.
+Tasks: the fewest that can each be reviewed on their own, at most ` + strconv.Itoa(MaxPlanTasks) + `, in the order to build them. A small
+idea is normally ONE task: each task costs its own build, reviews and pull request, so never split
+one by layer or file (logic, storage, page, README). Each one builds a working piece with its own
+tests and docs: work that would only verify or document the others belongs inside them.
 A task may need earlier tasks, never later ones.
 Pull requests: every task belongs to exactly one. A small idea is one pull request. Split a large one
 into pieces that a person can review and merge by themselves, each made of tasks that follow each

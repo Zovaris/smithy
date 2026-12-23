@@ -136,7 +136,13 @@ func (d *Discord) call1(ctx context.Context, method, path string, body, out any)
 		cl = &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
 	var rd io.Reader
-	if body != nil {
+	ctype := "application/json"
+	if u, ok := body.(upload); ok {
+		p, _ := json.Marshal(u.payload)
+		var b []byte
+		ctype, b = form(map[string]string{"payload_json": string(p)}, "files[0]", u.file)
+		rd = bytes.NewReader(b)
+	} else if body != nil {
 		b, _ := json.Marshal(body)
 		rd = bytes.NewReader(b)
 	}
@@ -151,7 +157,7 @@ func (d *Discord) call1(ctx context.Context, method, path string, body, out any)
 	req.Header.Set("Authorization", "Bot "+d.Token)
 	req.Header.Set("User-Agent", "DiscordBot (https://github.com/Zovaris/smithy, 1)")
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", ctype)
 	}
 	resp, err := cl.Do(req)
 	if err != nil {
@@ -176,6 +182,8 @@ func (d *Discord) call1(ctx context.Context, method, path string, body, out any)
 		err := fmt.Errorf("discord %s %s: HTTP %d %s", method, routeOf(path), resp.StatusCode, d.scrub(r.Message))
 		if resp.StatusCode == http.StatusUnauthorized {
 			err = refused{err}
+		} else if wait == 0 && resp.StatusCode/100 == 4 {
+			err = rejected{err}
 		}
 		return wait, err
 	}
@@ -183,6 +191,12 @@ func (d *Discord) call1(ctx context.Context, method, path string, body, out any)
 		return 0, json.Unmarshal(b, out)
 	}
 	return 0, nil
+}
+
+// upload is a message with a file.
+type upload struct {
+	payload any
+	file    Attachment
 }
 
 // routeOf keeps a path's shape for errors without ids or interaction tokens.
@@ -308,7 +322,8 @@ func (d *Discord) message(n Note, buttons []Button) map[string]any {
 }
 
 // Send posts n in thread ("" is channel itself) with one button per option. The ref is
-// channel/message, a thread being a channel of its own on Discord.
+// channel/message, a thread being a channel of its own on Discord. A file goes with the message, or
+// before it as text when the bot may not attach files.
 func (d *Discord) Send(ctx context.Context, channel, thread string, n Note, buttons []Button) (string, error) {
 	ch := cmp.Or(thread, channel)
 	if !snowflakeRe.MatchString(ch) {
@@ -317,7 +332,18 @@ func (d *Discord) Send(ctx context.Context, channel, thread string, n Note, butt
 	var r struct {
 		ID string `json:"id"`
 	}
-	if err := d.call(ctx, "POST", "/channels/"+ch+"/messages", d.message(n, buttons), &r); err != nil {
+	post := func(body any) error { return d.call(ctx, "POST", "/channels/"+ch+"/messages", body, &r) }
+	msg := d.message(n, buttons)
+	var err error
+	if n.File == nil {
+		err = post(msg)
+	} else if err = post(upload{msg, *n.File}); isRejected(err) { // a bot invited without Attach Files
+		fits := func(p Note) bool { return len([]rune(renderDiscord(p))) < 1950 }
+		if err = sendPages(ctx, *n.File, fits, func(_ context.Context, p Note) error { return post(d.message(p, nil)) }); err == nil {
+			err = post(msg)
+		}
+	}
+	if err != nil {
 		return "", err
 	}
 	if !snowflakeRe.MatchString(r.ID) {

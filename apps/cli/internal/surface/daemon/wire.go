@@ -229,6 +229,8 @@ func (sv *Server) Ingest(e events.Event, source string) {
 	switch e.Kind {
 	case "spec_written", "spec_failed":
 		sv.tellSpec(e)
+	case "idea_pr", "idea_unmerged", "outcome", "retry_stronger":
+		sv.tellBuild(e)
 	case "secret_ask":
 		if source == ProxySource {
 			sv.askSecret(e)
@@ -247,7 +249,7 @@ func (sv *Server) Ingest(e events.Event, source string) {
 			if pr == "" {
 				pr = str(card, "pr")
 			}
-			if pr == "" {
+			if e.PR = pr; pr == "" || sv.tellBuild(e) {
 				return
 			}
 			_ = sv.Ask(events.DecisionID(e, ""), fmt.Sprintf("Merge %s (%s/%s)?", line1(pr, 200), line1(e.Batch, 80), line1(e.Item, 80)), []string{"merge", "hold"})
@@ -257,6 +259,8 @@ func (sv *Server) Ingest(e events.Event, source string) {
 				return
 			}
 			_ = sv.Ask(id, line1(str(card, "question"), 500), options(card["options"]))
+		case "blocked", "failed":
+			sv.tellBuild(e)
 		}
 	}
 }

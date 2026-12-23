@@ -206,8 +206,18 @@ func (s *Slack) Thread(ctx context.Context, channel, title string) (string, erro
 	return r.TS, nil
 }
 
-// Send posts n in thread ("" is the channel itself) with one button per option.
+// Send posts n in thread ("" is the channel itself) with one button per option. A file
+// goes first as text: uploading one takes an OAuth scope the app does not ask for.
 func (s *Slack) Send(ctx context.Context, channel, thread string, n Note, buttons []Button) (string, error) {
+	if n.File != nil {
+		fits := func(p Note) bool { return len([]rune(slackText(p))) < 2800 }
+		if err := sendPages(ctx, *n.File, fits, func(ctx context.Context, p Note) error {
+			_, err := s.Send(ctx, channel, thread, p, nil)
+			return err
+		}); err != nil {
+			return "", err
+		}
+	}
 	body := map[string]any{"channel": channel, "text": text.Clip(text.Clean(n.Title+" "+line(n.Text, 120)), 200), "blocks": slackBlocks(n, buttons),
 		"unfurl_links": false, "unfurl_media": false}
 	if thread != "" {
@@ -307,7 +317,8 @@ type slackEnvelope struct {
 		User    struct{ ID string } `json:"user"`
 		Channel struct{ ID string } `json:"channel"`
 		Message struct {
-			TS string `json:"ts"`
+			TS       string `json:"ts"`
+			ThreadTS string `json:"thread_ts"`
 		} `json:"message"`
 		Actions []struct {
 			Type     string `json:"type"`
@@ -359,7 +370,7 @@ func (s *Slack) inbound(e slackEnvelope) []Inbound {
 			return []Inbound{{Channel: p.Channel.ID, Picks: strings.Join(picks, ","), Ref: p.Message.TS, By: p.User.ID}}
 		}
 		if p.Type == "block_actions" && len(p.Actions) == 1 && len(p.Actions[0].Value) <= 64 && p.Channel.ID != "" && heard(s.Channels, p.Channel.ID, p.User.ID) {
-			return []Inbound{{Channel: p.Channel.ID, Button: p.Actions[0].Value, Ref: p.Message.TS, By: p.User.ID}}
+			return []Inbound{{Channel: p.Channel.ID, Button: p.Actions[0].Value, Ref: p.Message.TS, Thread: p.Message.ThreadTS, By: p.User.ID}}
 		}
 	}
 	return nil

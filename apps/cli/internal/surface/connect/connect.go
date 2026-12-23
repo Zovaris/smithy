@@ -28,7 +28,8 @@ import (
 
 // Note is one notification. Key makes it unique (sent once per connector); Session groups it in
 // a thread ("" is the main chat). Decision and Options make it answerable; Multi lets several
-// options be picked together (the answer joins them with ", "). Server names the saved server a
+// options be picked together (the answer joins them with ", "). File goes with it, so everything the
+// decision covers can be read in the chat. Server names the saved server a
 // note came from ("" is the local one); Session and Decision are then Qualify'd with it.
 type Note struct {
 	Key, Kind, Session, Title, Text, URL string
@@ -36,6 +37,7 @@ type Note struct {
 	Decision                             string
 	Options                              []string
 	Multi                                bool
+	File                                 *Attachment
 }
 
 // Button is one decision option; Data is opaque to the connector and comes back in Inbound.Button.
@@ -381,6 +383,7 @@ func (h *Hub) send(ctx context.Context, c Connector, n Note) error {
 		if hd != "" {
 			d := st.Decisions[hd]
 			if d == nil {
+				n.File = nil // sent, and an edit keeps it
 				d = &decision{ID: n.Decision, Options: n.Options, Note: n, At: time.Now(), Refs: map[string]string{}, Multi: n.Multi}
 				st.Decisions[hd] = d
 			}
@@ -438,7 +441,7 @@ func (h *Hub) Resolve(ctx context.Context, id, answer, by string) {
 	}
 	n := d.Note
 	n.Options = nil
-	n.Text = strings.TrimSpace(n.Text + "\nAnswered: " + answer + " (by " + by + ")")
+	n.Text = strings.TrimSpace(n.Text + "\nAnswered: " + text.Clip(text.FirstLine(answer), 200) + " (by " + by + ")")
 	for _, c := range h.Conns {
 		if ref := d.Refs[c.Name()]; ref != "" {
 			h.logOnce(c.Name(), c.Update(ctx, ref, n))
@@ -475,7 +478,7 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		msg, called = Tagged(in.Text, in.Mention)
 	}
 	var id, answer, session, idea, start, cmdName string
-	cmd := false
+	cmd, outdated := false, false
 	switch {
 	case in.Picks != "":
 		var d *decision
@@ -498,7 +501,13 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		i, err := strconv.Atoi(idx)
 		d := st.Decisions[hd]
 		switch {
-		case d == nil || d.Refs[name] != in.Ref:
+		case d == nil: // answered, or its plan was replaced, before the app dropped the buttons
+			outdated = !root && h.sessionOf(name, in.Thread) != "" && st.Sent[name+"|outdated|"+in.Ref].IsZero()
+			if outdated {
+				st.Sent[name+"|outdated|"+in.Ref] = time.Now()
+				h.save()
+			}
+		case d.Refs[name] != in.Ref:
 		case d.Multi && idx == "done":
 			id, answer = d.ID, joinPicks(d, d.Picked[name])
 		case err != nil || i < 0 || i >= len(d.Options):
@@ -547,6 +556,10 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 	}
 	req := Request{By: by, Source: ch.App, Project: ch.Project, Prompt: ch.Prompt}
 	h.mu.Unlock()
+	if outdated {
+		h.tell(ctx, c, in.Thread, Note{Kind: KindIdeaNote, Text: "That button is outdated: its question was answered or replaced by a newer one."})
+		return
+	}
 	if cmd {
 		h.tell(ctx, c, in.Thread, reply)
 		return

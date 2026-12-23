@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -21,6 +22,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/work/board"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/linear"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/names"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
@@ -35,8 +37,19 @@ const (
 	KindIntake = "intake_plan"
 )
 
-// MaxIdeas is how many ideas wait for the planner; past it an idea is refused, in its thread.
-const MaxIdeas = 20
+const (
+	// MaxIdeas is how many ideas wait for the planner; past it an idea is refused, in its thread.
+	MaxIdeas = 20
+	// MaxChanges is how often a person can have one plan changed.
+	MaxChanges = 5
+)
+
+// The answers to a plan. Any other text is a change to it.
+const (
+	planApprove = "Approve"
+	planManual  = "Manual"
+	planCancel  = "Cancel"
+)
 
 // What an idea waits for: the planner, answers, a yes, its tasks to be created, or a person after
 // that failed. The last three states are ends.
@@ -72,6 +85,15 @@ type idea struct {
 	Questions []string   `json:"questions,omitempty"`
 	Answers   string     `json:"answers,omitempty"`
 	Tasks     []ideaTask `json:"tasks,omitempty"`
+	// Rev counts the plans shown, from 1; 0 is a plan from before v0.33, whose tasks have no spec.
+	Rev       int      `json:"rev,omitempty"`
+	Change    string   `json:"change,omitempty"` // what the plan being made changes in the one stored here
+	Summary   string   `json:"summary,omitempty"`
+	Stack     string   `json:"stack,omitempty"`
+	Decisions []string `json:"decisions,omitempty"`
+	Missing   []string `json:"missing,omitempty"` // tools the plan needs and this machine lacks
+	Manual    bool     `json:"manual,omitempty"`  // the issues wait for a person, one by one
+	Next      string   `json:"next,omitempty"`    // once done, what a person has to do for the build
 	// Team is the Linear team the plan named; "" is the board. It is fixed with the plan, so a yes
 	// creates what was asked and a failing Linear never falls back to a second task on the board.
 	Team  string `json:"team,omitempty"`
@@ -88,11 +110,23 @@ type ideaNote struct {
 	Text string `json:"text"`
 }
 
-// Decision ids of an idea: its questions take a free answer (FreeAnswer), its plan a yes or no, and
-// each failed creation asks anew.
+// Decision ids of an idea: its questions take a free answer (FreeAnswer), and each failed creation asks
+// anew. The id of a plan holds its number and a hash of all of it, so an answer only ever counts for
+// the plan that was shown with it.
 func (it *idea) askID() string   { return "ask:" + it.ID }
-func (it *idea) planID() string  { return "intake:" + it.ID }
-func (it *idea) retryID() string { return it.planID() + "/retry-" + strconv.Itoa(it.Tries) }
+func (it *idea) retryID() string { return "intake:" + it.ID + "/retry-" + strconv.Itoa(it.Tries) }
+func (it *idea) planID() string {
+	if it.Rev == 0 {
+		return "intake:" + it.ID
+	}
+	var tasks []PlanTask
+	for _, t := range it.Tasks {
+		tasks = append(tasks, t.PlanTask)
+	}
+	b, _ := json.Marshal([]any{it.Team, it.Summary, it.Stack, it.Decisions, it.Missing, tasks})
+	h := sha256.Sum256(b)
+	return "intake:" + it.ID + "/plan-" + strconv.Itoa(it.Rev) + "-" + hex.EncodeToString(h[:6])
+}
 
 const (
 	tryAgain = "try again"
@@ -235,6 +269,64 @@ func (it *idea) isTask(t ideaTask, e events.Event) bool {
 	return e.Source == "board" && (e.PR == "linear:"+t.Key || strings.Contains(e.PR+"/", "/issue/"+t.Key+"/"))
 }
 
+// tellBuild says in an idea's thread what happened to the build of one of its issues, when a person needs
+// to know: a pull request to merge, or what stopped and what to do. mine is true for a task whose pull
+// request goes to the idea's own branch, which smithy merges.
+func (sv *Server) tellBuild(e events.Event) (mine bool) {
+	idea, key, said := e.ID, e.Kind+"|"+e.PR, ""
+	if e.Kind == "idea_pr" {
+		said = "Pull request ready: " + line1(e.Detail, 120) + "\n" + line1(e.PR, 200)
+	} else {
+		l, ok := auto.IdeaItem(e.Batch, e.Item)
+		if !ok {
+			return false
+		}
+		mine = l.Branch != ""
+		idea, key = l.Idea, e.Kind+"|"+e.Detail+"|"+e.Batch+"/"+e.Item+"|"+e.PR
+		id, waits := l.Issue.ID, ""
+		if mine {
+			waits = " The rest of that pull request waits for it."
+		}
+		switch e.Kind + " " + e.Detail {
+		case "stage ready":
+			if mine || e.PR == "" {
+				return mine
+			}
+			said = "Pull request ready: " + id + " " + line1(l.Issue.Title, 90) + "\n" + line1(e.PR, 200)
+		case "stage blocked", "stage failed":
+			why := line1(str(readCard(e.Batch, e.Item), "note"), 300)
+			if proof.Secret(why) != "" {
+				why = "the reason looks like it carries a secret; it is in the task's card"
+			}
+			said = id + " is blocked: " + cmp.Or(why, "the worker gave no reason") + waits
+			if s, _ := auto.LoadSettings(); len(s.Statuses) > 0 {
+				said += "\nWhen that is fixed, move " + id + " to " + s.Statuses[0] + " again."
+			}
+			key += "|" + e.T.Format(time.RFC3339)
+		case "outcome closed":
+			said = "The pull request of " + id + " was closed without merging." + waits + "\n" + line1(e.PR, 200)
+		default:
+			switch e.Kind {
+			case "retry_stronger":
+				said = id + " is tried once more with a stronger model."
+			case "idea_unmerged":
+				said = id + " was not merged into " + line1(e.Detail, 100) + "." + waits + " Look at its pull request and merge it there."
+				if e.PR != "" {
+					said += "\n" + line1(e.PR, 200)
+				}
+			default:
+				return mine
+			}
+		}
+	}
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	if sv.ideas[idea] != nil {
+		sv.tellIdea(idea, key, said)
+	}
+	return mine
+}
+
 func (sv *Server) applyIdea(e store.Event) {
 	it := &idea{}
 	switch e.Kind {
@@ -283,7 +375,11 @@ func (sv *Server) askIdea(it idea) error {
 	case ideaAsking:
 		return sv.Ask(it.askID(), it.questionsText(), nil)
 	case ideaPlanned:
-		return sv.Ask(it.planID(), it.planText(), []string{"yes", "no"})
+		if it.Rev == 0 {
+			return sv.Ask(it.planID(), it.planText(), []string{"yes", "no"})
+		}
+		return sv.askDecision(Decision{ID: it.planID(), Question: it.planText(), Detail: it.planDoc(),
+			Options: []string{planApprove, planManual, planCancel}, Other: it.Rev <= MaxChanges})
 	case ideaStuck:
 		return sv.Ask(it.retryID(), it.stuckText(), []string{tryAgain, stopHere})
 	}
@@ -364,24 +460,36 @@ func (sv *Server) moveIdea(id, from string, f func(*idea)) (idea, bool) {
 }
 
 // planIdea has it planned and asks its questions or for a yes. The model only proposes: an idea gets
-// one round of questions, and a plan needs a task and no secret.
+// one round of questions, and a plan must pass check. A change that fails leaves the plan as it was.
 func (sv *Server) planIdea(ctx context.Context, it idea) {
 	next, err := sv.plan(ctx, it)
 	if ctx.Err() != nil {
 		return
 	}
+	unchanged := ""
 	got, ok := sv.moveIdea(it.ID, ideaQueued, func(x *idea) {
 		if err != nil {
 			why := line1(err.Error(), 400)
 			if proof.Secret(why) != "" {
 				why = "the planner failed"
 			}
+			if x.Change = ""; x.Rev > 0 {
+				x.State, unchanged = ideaPlanned, why
+				return
+			}
 			x.State, x.Error = ideaFailed, why+"\nTo try again, write it in the channel as a new message."
 			return
 		}
-		x.State, x.Questions, x.Tasks, x.Team = next.State, next.Questions, next.Tasks, next.Team
+		seq := x.seq
+		*x = next
+		x.seq = seq
 	})
 	if ok {
+		if unchanged != "" {
+			sv.mu.Lock()
+			sv.tellIdea(it.ID, "unchanged-"+strconv.Itoa(got.Rev), "The plan was not changed: "+unchanged)
+			sv.mu.Unlock()
+		}
 		if err := sv.askIdea(got); err != nil && sv.log != nil {
 			sv.log("idea " + it.ID + ": " + err.Error())
 		}
@@ -404,25 +512,31 @@ func (sv *Server) plan(ctx context.Context, it idea) (idea, error) {
 	if run == nil {
 		run = AgentPlan
 	}
-	r, err := run(ctx, dir, PlanAsk{Idea: it.Text, Questions: it.Questions, Answers: it.Answers})
+	q := PlanAsk{Idea: it.Text, Questions: it.Questions, Answers: it.Answers}
+	if it.Rev > 0 {
+		q.Plan, q.Change = it.planDoc(), it.Change
+	}
+	r, err := run(ctx, dir, q)
 	if err != nil {
 		return it, err
 	}
-	if len(it.Questions) == 0 && len(r.Questions) > 0 {
+	if len(it.Questions) == 0 && it.Rev == 0 && len(r.Questions) > 0 {
 		it.State, it.Questions = ideaAsking, r.Questions[:min(len(r.Questions), MaxQuestions)]
 		if s := proof.Secret(strings.Join(it.Questions, "\n")); s != "" {
 			return it, fmt.Errorf("the planner's questions look like they carry a secret (%s)", s)
 		}
 		return it, nil
 	}
-	if len(r.Tasks) == 0 {
-		return it, errors.New("the planner found no tasks in it; say what to build and how to tell it works")
+	if err := r.check(); err != nil {
+		return it, err
 	}
-	it.State, it.Team, it.Tasks = ideaPlanned, team, nil
-	for i, t := range r.Tasks[:min(len(r.Tasks), MaxPlanTasks)] {
-		if s := proof.Secret(t.Title + "\n" + t.Body); s != "" {
-			return it, fmt.Errorf("planned task %d looks like it carries a secret (%s), so the plan was dropped", i+1, s)
-		}
+	have := sv.toolInstalled
+	if have == nil {
+		have = installed
+	}
+	it.State, it.Team, it.Tasks, it.Change, it.Rev = ideaPlanned, team, nil, "", max(it.Rev, 1)
+	it.Summary, it.Stack, it.Decisions, it.Missing = r.Summary, r.Stack, r.Decisions, r.missingTools(have)
+	for _, t := range r.Tasks {
 		it.Tasks = append(it.Tasks, ideaTask{PlanTask: t, UUID: uuid4()})
 	}
 	return it, nil
@@ -453,7 +567,8 @@ func (sv *Server) createIdea(ctx context.Context, it idea) {
 			return
 		}
 		if err == nil {
-			sv.moveIdea(it.ID, ideaCreating, func(x *idea) { x.State, x.Error = ideaDone, "" })
+			next := it.nextStep()
+			sv.moveIdea(it.ID, ideaCreating, func(x *idea) { x.State, x.Error, x.Next = ideaDone, "", next })
 			return
 		}
 		if i >= len(waits) || errors.Is(err, auto.ErrNoAccess) {
@@ -472,32 +587,46 @@ func (sv *Server) createIdea(ctx context.Context, it idea) {
 	}
 }
 
+// maker creates an idea's tasks in one tracker: task gives task i its key and link, and finish does
+// what needs all of them.
+type maker struct {
+	task   func(i int) (key, url string, err error)
+	finish func(it idea) error
+}
+
 // createTasks creates the tasks of idea id that have no key yet, in order, storing each one's key as
-// it gets it. The first failure ends it.
+// it gets it. The first failure ends it. smithy auto knows the idea before its first issue exists and
+// starts none of them until all are there.
 func (sv *Server) createTasks(ctx context.Context, id string) error {
-	sv.mu.Lock()
-	it := *sv.ideas[id]
-	it.Tasks = slices.Clone(it.Tasks)
-	sv.mu.Unlock()
-	add := sv.boardAdder
-	if it.Team != "" {
-		add = linearAdder
+	now := func() idea {
+		sv.mu.Lock()
+		defer sv.mu.Unlock()
+		it := *sv.ideas[id]
+		it.Tasks = slices.Clone(it.Tasks)
+		return it
 	}
-	var create func(i int) (key, url string, err error)
+	it := now()
+	open := sv.boardMaker
+	if it.Team != "" {
+		open = linearMaker
+		if it.Rev > 0 {
+			if err := auto.RecordIdea(it.record(false)); err != nil {
+				return err
+			}
+		}
+	}
+	m, err := open(it)
+	if err != nil {
+		return err
+	}
 	for i := range it.Tasks {
 		if it.Tasks[i].Key != "" {
 			continue
 		}
-		var err error
-		if create == nil {
-			if create, err = add(it); err != nil {
-				return err
-			}
-		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		key, link, err := create(i)
+		key, link, err := m.task(i)
 		if err != nil {
 			return err
 		}
@@ -505,18 +634,86 @@ func (sv *Server) createTasks(ctx context.Context, id string) error {
 			return errors.Join(err, ctx.Err())
 		}
 	}
-	return nil
+	if it = now(); it.Rev == 0 {
+		return nil
+	}
+	if err := m.finish(it); err != nil {
+		return err
+	}
+	return auto.RecordIdea(it.record(true))
 }
 
-func linearAdder(it idea) (func(int) (string, string, error), error) {
-	in, err := linear.OpenIntake(it.Team, stepStatuses(it.Project), splitList(config.GetIn(it.Project, "linear.project", "")))
-	if err != nil {
-		return nil, err
+// record is the idea as smithy auto keeps it. Approved tasks that share a pull request share a branch;
+// one that is alone in its pull request, or that a person approves by itself, opens its own.
+func (it *idea) record(ready bool) auto.Idea {
+	out := auto.Idea{ID: it.ID, Title: text.Clip(text.FirstLine(text.Clean(it.Text)), 80), Ready: ready}
+	source := "board"
+	if it.Team != "" {
+		source = "linear"
 	}
-	return func(i int) (string, string, error) {
+	in := map[int]int{} // tasks per pull request
+	for _, t := range it.Tasks {
+		in[t.PR]++
+	}
+	at := map[int]int{}
+	stem := auto.IdeaBranch + cmp.Or(text.Cut(names.Slug(out.Title), 40), "plan") + "-" + it.ID[max(len(it.ID)-4, 0):]
+	for _, t := range it.Tasks {
+		x := auto.IdeaIssue{Source: source, Key: it.trackerKey(t), ID: t.Key, Title: t.Title, URL: shortLink(t.URL, t.Key), PR: -1}
+		if !it.Manual && in[t.PR] > 1 {
+			if _, ok := at[t.PR]; !ok {
+				at[t.PR] = len(out.PRs)
+				branch := stem
+				if len(in) > 1 {
+					branch += "-" + strconv.Itoa(t.PR)
+				}
+				out.PRs = append(out.PRs, auto.IdeaPR{Branch: branch})
+			}
+			x.PR = at[t.PR]
+		}
+		for _, n := range t.After {
+			x.After = append(x.After, auto.Blocker{Key: it.trackerKey(it.Tasks[n-1]), ID: it.Tasks[n-1].Key})
+		}
+		out.Issues = append(out.Issues, x)
+	}
+	return out
+}
+
+// trackerKey is the stable key smithy auto knows task t by.
+func (it *idea) trackerKey(t ideaTask) string {
+	if it.Team != "" {
+		return t.UUID
+	}
+	return strings.TrimPrefix(t.Key, "B-")
+}
+
+func linearMaker(it idea) (maker, error) {
+	p := linear.Place{Avoid: stepStatuses(it.Project), Projects: splitList(config.GetIn(it.Project, "linear.project", ""))}
+	if it.Rev > 0 && !it.Manual {
+		if s, _ := auto.LoadSettings(); len(s.Statuses) > 0 {
+			p.Approved = s.Statuses[0]
+		} else {
+			p.Label = s.Label
+		}
+	}
+	in, err := linear.OpenIntake(it.Team, p)
+	if err != nil {
+		return maker{}, err
+	}
+	return maker{task: func(i int) (string, string, error) {
 		t := it.Tasks[i]
 		return in.Create(linear.NewIssue{ID: t.UUID, Title: t.Title, Body: it.body(i)})
-	}, nil
+	}, finish: func(it idea) error {
+		after := map[string][]string{}
+		for _, t := range it.Tasks {
+			for _, n := range t.After {
+				after[t.UUID] = append(after[t.UUID], it.Tasks[n-1].UUID)
+			}
+		}
+		if len(after) == 0 {
+			return nil
+		}
+		return in.Block(after)
+	}}, nil
 }
 
 // stepStatuses are the statuses that could build an issue of an idea planned in dir or belong to the
@@ -529,55 +726,85 @@ func stepStatuses(dir string) []string {
 	return out
 }
 
-// nextStep says how a person has smithy auto build a created issue, by the settings its loop runs with.
+// nextStep is what a person has to do for the created issues to be built, "" for nothing: what stops
+// smithy auto or, for issues that wait, how to approve one.
 func (it *idea) nextStep() string {
-	s, _ := auto.LoadSettings() // the names are read even when another setting is wrong
-	local, build := it.Team == "", ""
+	s, err := auto.LoadSettings() // the names are read even when another setting is wrong
+	if it.Rev == 0 || it.Manual {
+		switch {
+		case it.Team == "":
+			return "To build one, remove its label " + board.IntakeLabel + " and give it the label " + s.Label + "."
+		case len(s.Statuses) > 0:
+			return "To build one, move it to " + s.Statuses[0] + "."
+		}
+		return "To build one, add the label " + s.Label + "."
+	}
+	source := "board"
+	if it.Team != "" && !(slices.Contains(s.Sources, "board") && board.LinearSync()) {
+		source = "linear"
+	}
 	switch {
-	case local && len(s.SpecStatuses) == 0: // a local task has no status then
-		build = "remove its label " + board.IntakeLabel
-		if s.Mode != "all" {
-			build += " and give it the label " + s.Label
-		}
-	case len(s.Statuses) > 0:
-		build = "move one to " + s.Statuses[0]
+	case err != nil:
+		return "Not building: " + line1(err.Error(), 200)
+	case !auto.Enabled():
+		return "Auto mode is off: smithy auto on"
+	case s.Paused:
+		return "Auto mode is paused: smithy config set auto.paused false"
+	case !slices.Contains(s.Sources, source):
+		return "Auto mode does not read " + source + ": smithy config set auto.sources " + strings.Join(append(s.Sources, source), ",")
+	case it.Team == "":
+		return ""
+	case !slices.ContainsFunc(splitList(config.Get("linear.team", "")), func(t string) bool { return strings.EqualFold(t, it.Team) }):
+		return "Auto mode does not read team " + it.Team + ": add it to linear.team"
 	}
-	if len(s.SpecStatuses) > 0 {
-		to := s.SpecStatuses[0]
-		spec := "move one to " + to + " and smithy auto writes its spec"
-		if local {
-			spec = "give one the status " + to + " (smithy board set <id> --status) and smithy auto writes its spec"
+	for _, k := range []string{"linear.cycle", "linear.milestone", "linear.initiative"} {
+		if config.Get(k, "") != "" {
+			return "Auto mode reads only the issues " + k + " names: add these to it"
 		}
-		if build != "" {
-			spec += "; then to " + s.Statuses[0] + " to have it built"
-		}
-		return spec + "."
 	}
-	if !local {
-		label := "add the label " + s.Label
-		if build != "" {
-			label = build + " or " + label
-		}
-		build = label
-	}
-	return "to have smithy auto build one, " + build + "."
+	return ""
 }
 
-// boardAdder adds to the board; a mark in the body finds a task added just before a crash.
-func (sv *Server) boardAdder(it idea) (func(int) (string, string, error), error) {
+// boardMaker adds to the board; a mark in the body finds a task added just before a crash. An approved
+// task waits with IntakeLabel like any other until all of them exist.
+func (sv *Server) boardMaker(it idea) (maker, error) {
 	bd := board.New(sv.st)
 	have, err := bd.List("")
 	if err != nil {
-		return nil, err
+		return maker{}, err
 	}
-	return func(i int) (string, string, error) {
-		mark := "[" + it.planID() + "#" + strconv.Itoa(i+1) + "]"
+	ids := make([]int64, len(it.Tasks))
+	for i, t := range it.Tasks {
+		ids[i], _ = board.ParseID(t.Key)
+	}
+	return maker{task: func(i int) (string, string, error) {
+		mark := "[intake:" + it.ID + "#" + strconv.Itoa(i+1) + "]"
 		if j := slices.IndexFunc(have, func(x board.Task) bool { return strings.Contains(x.Body, mark) }); j >= 0 {
-			return "B-" + strconv.FormatInt(have[j].ID, 10), "", nil
+			ids[i] = have[j].ID
+			return "B-" + strconv.FormatInt(ids[i], 10), "", nil
 		}
-		id, err := bd.Add(board.Task{Title: it.Tasks[i].Title, Body: it.body(i) + "\n\n" + mark, Labels: []string{board.IntakeLabel}})
+		t := board.Task{Title: it.Tasks[i].Title, Body: it.body(i) + "\n\n" + mark, Labels: []string{board.IntakeLabel}}
+		for _, n := range it.Tasks[i].After {
+			t.BlockedBy = append(t.BlockedBy, ids[n-1])
+		}
+		id, err := bd.Add(t)
+		ids[i] = id
 		return "B-" + strconv.FormatInt(id, 10), "", err
-	}, nil
+	}, finish: func(it idea) error {
+		if it.Manual {
+			return nil
+		}
+		if err := auto.RecordIdea(it.record(false)); err != nil {
+			return err
+		}
+		s, _ := auto.LoadSettings()
+		for _, id := range ids {
+			if err := bd.Set(id, map[string]string{"labels": s.Label}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}}, nil
 }
 
 // body is task i's description: the plan's, then where the idea came from, quoted.
@@ -597,8 +824,22 @@ func (it *idea) body(i int) string {
 	return strings.TrimSpace(it.Tasks[i].Body + "\n\n" + from + "\n\n" + strings.Join(quote, "\n"))
 }
 
-// RouteIntake returns a Route that takes an idea's answers, its yes or no and whether to try again,
-// and passes every other decision to next (nil: none).
+// planAnswer is the option a person's words name, "" for a change to the plan. yes and no are also the
+// options of a plan from before v0.33, where yes meant issues that wait.
+func planAnswer(said string) string {
+	switch strings.ToLower(strings.TrimRight(strings.TrimSpace(said), ".! ")) {
+	case "approve", "yes":
+		return planApprove
+	case "manual":
+		return planManual
+	case "cancel", "no":
+		return planCancel
+	}
+	return ""
+}
+
+// RouteIntake returns a Route that takes an idea's answers, what to do with its plan and whether to try
+// again, and passes every other decision to next (nil: none).
 func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision, Outcome) error {
 	return func(d Decision, o Outcome) error {
 		id := ideaOf(d.ID)
@@ -618,7 +859,9 @@ func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision,
 		if it == nil {
 			return fmt.Errorf("idea %s not found", id)
 		}
-		if _, _, err := sv.changeIdea(id, from, func(x *idea) {
+		said, stopped := "", false
+		key := "said-"
+		got, ok, err := sv.changeIdea(id, from, func(x *idea) {
 			switch {
 			case from == ideaAsking:
 				x.State, x.Answers = ideaQueued, text.Cut(strings.TrimSpace(o.Answer), 4000)
@@ -626,22 +869,51 @@ func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision,
 					x.State, x.Answers = ideaFailed, ""
 					x.Error = "The answer looks like it carries a secret (" + r + "), so this idea was dropped. Delete it, and write the idea in the channel again without it."
 				}
-			case o.Answer == "yes" || o.Answer == tryAgain:
+			case from == ideaStuck && o.Answer == tryAgain:
 				x.State = ideaCreating
-			default:
+			case from == ideaStuck:
+				x.State, stopped = ideaDropped, x.Rev > 0
+			case planAnswer(o.Answer) == planCancel:
 				x.State = ideaDropped
+			case planAnswer(o.Answer) != "":
+				x.State, x.Manual = ideaCreating, x.Rev == 0 || planAnswer(o.Answer) == planManual
+			case x.Rev == 0 || x.Rev > MaxChanges:
+				x.State = ideaDropped // no option of that plan: Answer refuses it
+			default:
+				x.Rev++
+				change := text.Cut(strings.TrimSpace(o.Answer), 2000)
+				if r := proof.Secret(change); r != "" {
+					said = "The change looks like it carries a secret (" + r + "), so the plan stays as it was. Delete that message."
+					return
+				}
+				x.State, x.Change, said = ideaQueued, change, "Changing the plan. The new one comes here."
 			}
-		}); err != nil {
+		})
+		if err != nil || !ok {
 			return err
 		}
+		if stopped {
+			if err := auto.StopIdea(id); err != nil {
+				return err
+			}
+			if made, _ := got.made(); len(made) > 0 {
+				key, said = "stopped-", "Stopped. What was created stays and is not built:\n" + strings.Join(made, "\n")
+			}
+		}
 		sv.mu.Lock()
-		defer sv.mu.Unlock()
+		if said != "" {
+			sv.tellIdea(id, key+strconv.Itoa(got.Rev), said)
+		}
 		sv.workIdeas()
+		sv.mu.Unlock()
+		if got.State == ideaPlanned {
+			return sv.askIdea(got)
+		}
 		return nil
 	}
 }
 
-// ideaInput is a reply in an idea's thread: it answers the open questions, says yes or no to the
+// ideaInput is a reply in an idea's thread: it answers the open questions, answers or changes the
 // plan, or adds to an idea that still waits for the planner. Anything else gets one hint per step.
 func (sv *Server) ideaInput(id, said, by string) error {
 	if said = strings.TrimSpace(said); said == "" {
@@ -659,10 +931,19 @@ func (sv *Server) ideaInput(id, said, by string) error {
 	case ideaAsking:
 		answer = it.askID()
 	case ideaPlanned:
-		if word == "yes" || word == "no" {
+		switch opt := planAnswer(said); {
+		case it.Rev == 0 && (word == "yes" || word == "no"):
 			answer, said = it.planID(), word
-		} else {
+		case it.Rev == 0:
 			hint = "Answer yes or no to the plan above. To change it, say no and write the idea in the channel again."
+		case opt != "":
+			answer, said = it.planID(), opt
+		case it.Rev > MaxChanges:
+			hint = "This plan was changed " + strconv.Itoa(MaxChanges) + " times, which is the limit. Answer approve, manual or cancel."
+		case proof.Secret(said) != "":
+			hint = "That message looks like it carries a secret, so it is not used. Delete it, and write the change without it."
+		default:
+			answer = it.planID()
 		}
 	case ideaStuck:
 		if word == tryAgain || word == stopHere {
@@ -671,7 +952,14 @@ func (sv *Server) ideaInput(id, said, by string) error {
 			hint = "Answer try again or stop to the question above."
 		}
 	case ideaQueued:
-		if more := it.Text + "\n" + said; sv.ideaNow != id && it.Answers == "" && len([]rune(more)) <= 2000 && proof.Secret(more) == "" {
+		if more := it.Change + "\n" + said; it.Rev > 0 && sv.ideaNow != id && len([]rune(more)) <= 2000 && proof.Secret(more) == "" {
+			c := *it
+			c.Change = more
+			err := sv.saveIdea(&c)
+			sv.mu.Unlock()
+			return err
+		}
+		if more := it.Text + "\n" + said; it.Rev == 0 && sv.ideaNow != id && it.Answers == "" && len([]rune(more)) <= 2000 && proof.Secret(more) == "" {
 			c := *it
 			c.Text = more
 			err := sv.saveIdea(&c)
@@ -685,7 +973,7 @@ func (sv *Server) ideaInput(id, said, by string) error {
 		hint = "This idea is closed. For another one, write a new message in the channel."
 	}
 	if answer == "" {
-		sv.tellIdea(id, "hint-"+it.State+strconv.Itoa(it.Tries), hint)
+		sv.tellIdea(id, "hint-"+it.State+strconv.Itoa(it.Tries+it.Rev), hint)
 		sv.mu.Unlock()
 		return nil
 	}
@@ -694,8 +982,8 @@ func (sv *Server) ideaInput(id, said, by string) error {
 	return err
 }
 
-// ideaSpace is the most characters of a question about an idea. Discord cuts a message at 2000 with
-// its escapes, and a yes must never cover a task the message does not show.
+// ideaSpace is about how long a plan's message gets. Discord cuts a message at 2000 with its escapes,
+// and a yes must never cover a task the message does not show.
 const ideaSpace = 1500
 
 func (it *idea) questionsText() string {
@@ -706,36 +994,107 @@ func (it *idea) questionsText() string {
 	return strings.Join(ls, "\n")
 }
 
+// planText is the plan as a chat message: what decides a yes, short enough to read whole. planDoc has
+// the rest. The first line is its title.
 func (it *idea) planText() string {
 	n := len(it.Tasks)
-	head := "Plan for: " + text.Clip(text.Clean(it.Text), 160)
-	end := "Add " + these(n, "task") + " to the board?"
-	if it.Team != "" {
-		end = "Create " + these(n, "issue") + " in Linear team " + it.Team + "?"
+	wide, long := 90, 400 // of a task's title and of the summary
+	if n > 6 {
+		wide, long = 60, 250
 	}
-	end += " Nothing starts by itself: " + it.nextStep()
-	used := len([]rune(head)) + len([]rune(end)) + 2
-	titles := make([]string, n)
-	for i, t := range it.Tasks {
-		titles[i] = strconv.Itoa(i+1) + ". " + text.Clip(t.Title, 90)
-		used += len([]rune(titles[i])) + 1
+	head := []string{"Plan: " + text.Clip(text.Clean(it.Text), 120)}
+	if it.Summary != "" {
+		head = append(head, text.Clip(it.Summary, long))
 	}
-	each := min((ideaSpace-used)/max(n, 1)-4, 300)
-	ls := []string{head}
+	tail := []string{"Tasks"}
 	for i, t := range it.Tasks {
-		ls = append(ls, titles[i])
-		if t.Body != "" && each >= 40 {
-			ls = append(ls, "   "+text.Clip(t.Body, each))
+		tail = append(tail, strconv.Itoa(i+1)+". "+text.Clip(t.Title, wide))
+	}
+	if it.Rev == 0 {
+		noun := "issues in Linear team " + it.Team
+		if it.Team == "" {
+			noun = "tasks on the board"
 		}
+		return strings.Join(append(append(head, tail...), "Create these "+noun+"?"), "\n")
 	}
-	return strings.Join(append(ls, end), "\n")
+	tail = append(tail, it.pullRequests())
+	if len(it.Missing) > 0 {
+		tail = append(tail, "Missing on this machine: "+strings.Join(it.Missing, ", "))
+	}
+	if it.Rev > MaxChanges {
+		tail = append(tail, "This plan was changed "+strconv.Itoa(MaxChanges)+" times, which is the limit.")
+	}
+	tail = append(tail, "Build this?")
+	ds := it.decisions()
+	if len(ds) == 0 {
+		return strings.Join(append(head, tail...), "\n")
+	}
+	shown := ds[:min(len(ds), 5)]
+	room := ideaSpace - len([]rune(strings.Join(append(slices.Clone(head), tail...), "\n"))) - 40
+	each := max(min(room/len(shown)-3, 160), 40)
+	head = append(head, "Decisions")
+	for _, d := range shown {
+		head = append(head, "- "+text.Clip(d, each))
+	}
+	if more := len(ds) - len(shown); more > 0 {
+		head = append(head, "+"+strconv.Itoa(more)+" more in the plan")
+	}
+	return strings.Join(append(head, tail...), "\n")
 }
 
-func these(n int, noun string) string {
-	if n == 1 {
-		return "this " + noun
+// decisions are what the planner decided, the stack first.
+func (it *idea) decisions() []string {
+	if it.Stack == "" {
+		return it.Decisions
 	}
-	return "these " + strconv.Itoa(n) + " " + noun + "s"
+	return append([]string{"Stack: " + it.Stack}, it.Decisions...)
+}
+
+// pullRequests says how the tasks are split: "3 pull requests: 1-2, 3-5, 6".
+func (it *idea) pullRequests() string {
+	var parts []string
+	for i := 0; i < len(it.Tasks); {
+		j := i
+		for j+1 < len(it.Tasks) && it.Tasks[j+1].PR == it.Tasks[i].PR {
+			j++
+		}
+		part := strconv.Itoa(i + 1)
+		if j > i {
+			part += "-" + strconv.Itoa(j+1)
+		}
+		parts, i = append(parts, part), j+1
+	}
+	if len(parts) == 1 {
+		return "1 pull request"
+	}
+	return strconv.Itoa(len(parts)) + " pull requests: " + strings.Join(parts, ", ")
+}
+
+// planDoc is the whole plan in Markdown, every spec included: what a yes covers.
+func (it *idea) planDoc() string {
+	ls := []string{"# Plan: " + text.Clip(text.Clean(it.Text), 200), "", it.Summary}
+	if ds := it.decisions(); len(ds) > 0 {
+		ls = append(ls, "", "## Decisions", "")
+		for _, d := range ds {
+			ls = append(ls, "- "+d)
+		}
+	}
+	ls = append(ls, "", "## Tasks", "", it.pullRequests()+".")
+	if len(it.Missing) > 0 {
+		ls = append(ls, "", "Missing on this machine: "+strings.Join(it.Missing, ", ")+".")
+	}
+	for i, t := range it.Tasks {
+		ls = append(ls, "", "## "+strconv.Itoa(i+1)+". "+t.Title, "")
+		if len(t.After) > 0 {
+			var after []string
+			for _, n := range t.After {
+				after = append(after, strconv.Itoa(n))
+			}
+			ls = append(ls, "Built after task "+strings.Join(after, ", ")+".", "")
+		}
+		ls = append(ls, t.Body)
+	}
+	return strings.Join(ls, "\n") + "\n"
 }
 
 func (it *idea) noun() string {
@@ -752,10 +1111,11 @@ func (it *idea) made() (made, left []string) {
 			left = append(left, "- "+text.Clip(t.Title, 60))
 			continue
 		}
-		made = append(made, t.Key+" · "+text.Clip(t.Title, 60))
+		l := t.Key + " · " + text.Clip(t.Title, 60)
 		if t.URL != "" {
-			made = append(made, shortLink(t.URL, t.Key))
+			l += " · " + shortLink(t.URL, t.Key)
 		}
+		made = append(made, l)
 	}
 	return made, left
 }
@@ -798,9 +1158,10 @@ func ideaNoteOf(e store.Event) (connect.Note, bool) {
 	case ideaDone:
 		made, _ := it.made()
 		n.Title = text.Plural(len(it.Tasks), it.noun(), it.noun()+"s") + " created"
-		if n.Text = strings.Join(made, "\n"); len(it.Tasks) == 1 && len(made) == 2 {
-			n.Text, n.URL = made[0], made[1]
+		if it.Next != "" {
+			made = append(made, it.Next)
 		}
+		n.Text = strings.Join(made, "\n")
 	default:
 		return connect.Note{}, false
 	}
