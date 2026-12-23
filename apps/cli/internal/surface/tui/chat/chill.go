@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -42,7 +43,7 @@ type chillState struct {
 	rng        *rand.Rand
 }
 
-var chillGen int
+var chillGen atomic.Int64
 
 // startChill opens /chill while a session works; reduced motion draws one still frame.
 func (m *chatView) startChill() tea.Cmd {
@@ -50,8 +51,7 @@ func (m *chatView) startChill() tea.Cmd {
 		m.status("/chill plays while a turn runs")
 		return nil
 	}
-	chillGen++
-	c := &chillState{gen: chillGen, rng: rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 7))}
+	c := &chillState{gen: int(chillGen.Add(1)), rng: rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 7))}
 	m.chill = c
 	m.input.SetValue("")
 	if len(m.pending) > 0 && m.overlay == overlayNone {
