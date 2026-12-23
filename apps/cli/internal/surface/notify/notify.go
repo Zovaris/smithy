@@ -7,6 +7,7 @@
 package notify
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -35,7 +36,7 @@ const Usage = `usage: smithy notify test [--all] | status
 Telegram notifications, sent by smithy auto serve from events.jsonl. Setup:
   smithy auth set telegram            (the bot token from @BotFather, on stdin)
   smithy config set notify.telegram.chat <chat id>
-  smithy config set notify.kinds pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited
+  smithy config set notify.kinds pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited,spec_written,spec_failed
 test sends one test message (--all: one sample of every kind); status shows the token (masked), chat, kinds, last send and last error.
 Harness build: smithy daemon sends instead, through its chat connectors: notify.telegram.chat is then
 the numeric id of a supergroup with topics on (one topic per session); decision buttons answer the
@@ -43,11 +44,11 @@ decision, a reply in a session's topic goes to that session. connect.telegram.ki
 it sends; connect.telegram.users (Telegram user ids) is who it hears, and unset it hears nobody.`
 
 // Kinds are every notification kind, in the default notify.kinds order.
-var Kinds = []string{"pr_ready", "blocked", "stuck", "decision", "orchestrator_failed", "serve_down", "cap_reached", "limited"}
+var Kinds = []string{"pr_ready", "blocked", "stuck", "decision", "orchestrator_failed", "serve_down", "cap_reached", "limited", "spec_written", "spec_failed"}
 
 var label = map[string]string{"pr_ready": "PR ready", "blocked": "blocked", "stuck": "stuck", "decision": "decision pending",
 	"orchestrator_failed": "orchestrator failed", "serve_down": "serve stopped", "cap_reached": "daily cap reached",
-	"limited": "every pool account limited"}
+	"limited": "every pool account limited", "spec_written": "spec written", "spec_failed": "spec failed"}
 
 // APIBase is the Telegram Bot API origin (a var for tests only; never a setting, so the token
 // can't be sent elsewhere by a config edit).
@@ -78,7 +79,7 @@ type state struct {
 // retry is an alert whose send failed; it is tried again each flush for RetryFor.
 type retry struct {
 	Kind, Key, Title, PR, Reason, Dedupe string
-	Batch, Stage                         string `json:",omitempty"`
+	Batch, Stage, Issue                  string `json:",omitempty"`
 	First                                time.Time
 }
 
@@ -206,6 +207,8 @@ func TestAll() error {
 		{kind: "serve_down", reason: "serve stopped"},
 		{kind: "cap_reached", reason: "3 of 3 issues launched today"},
 		{kind: "limited", reason: "earliest reset 15:00"},
+		{kind: "spec_written", key: "#48", reason: "spec written, now in Spec in review", issue: issue},
+		{kind: "spec_failed", key: "#49", reason: "given up after 2 runs: no spec in the output", issue: issue},
 	}
 	for _, it := range samples {
 		m, kb := render(it)
@@ -237,7 +240,8 @@ type item struct {
 
 var header = map[string]string{"pr_ready": "✅ <b>PR ready</b>", "blocked": "⛔ <b>Blocked</b>", "stuck": "⏳ <b>Stuck</b>",
 	"decision": "🤔 <b>Decision needed</b>", "orchestrator_failed": "💥 <b>Orchestrator failed</b>", "serve_down": "🛑 <b>Serve stopped</b>",
-	"cap_reached": "💸 <b>Daily cap reached</b>", "limited": "🔒 <b>Every pool account limited</b>", "test": "🧪 <b>smithy test</b>"}
+	"cap_reached": "💸 <b>Daily cap reached</b>", "limited": "🔒 <b>Every pool account limited</b>",
+	"spec_written": "📝 <b>Spec written</b>", "spec_failed": "❌ <b>Spec failed</b>", "test": "🧪 <b>smithy test</b>"}
 
 // esc escapes text for Telegram HTML (only &, < and > need it, per the Bot API docs).
 var esc = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace
@@ -414,6 +418,10 @@ func classify(e events.Event) (item, bool) {
 		it.kind = e.Kind
 		it.dedupe = e.Kind + "|" + e.T.Local().Format("2006-01-02")
 		return it, true
+	case e.Kind == "spec_written", e.Kind == "spec_failed": // its link is the issue's
+		it.kind, it.issue, it.pr = e.Kind, e.PR, ""
+		it.dedupe = e.Kind + "|" + e.Source + "|" + e.ID + "|" + e.T.Format(time.RFC3339)
+		return it, true
 	default:
 		return it, false
 	}
@@ -517,7 +525,7 @@ func (n *Notifier) Flush(now time.Time) {
 			st.Sent[r.Dedupe] = now
 			continue
 		}
-		pending = append(pending, item{kind: r.Kind, batch: r.Batch, key: r.Key, title: r.Title, pr: r.PR, stage: r.Stage, reason: r.Reason, dedupe: r.Dedupe, first: r.First})
+		pending = append(pending, item{kind: r.Kind, batch: r.Batch, key: r.Key, title: r.Title, pr: r.PR, issue: r.Issue, stage: r.Stage, reason: r.Reason, dedupe: r.Dedupe, first: r.First})
 	}
 	st.Retry = nil
 	cursor := st.Cursor
@@ -560,7 +568,7 @@ func (n *Notifier) Flush(now time.Time) {
 			if it.first.IsZero() {
 				it.first = now
 			}
-			st.Retry = append(st.Retry, retry{Kind: it.kind, Batch: it.batch, Key: it.key, Title: it.title, PR: it.pr, Stage: it.stage, Reason: it.reason, Dedupe: it.dedupe, First: it.first})
+			st.Retry = append(st.Retry, retry{Kind: it.kind, Batch: it.batch, Key: it.key, Title: it.title, PR: it.pr, Issue: it.issue, Stage: it.stage, Reason: it.reason, Dedupe: it.dedupe, First: it.first})
 		}
 	}
 	if len(todo) > 0 && (budget < 1 || (len(todo) > budget && budget < 2)) {
@@ -707,11 +715,11 @@ func style() string {
 }
 
 var plainTag = map[string]string{"pr_ready": "READY", "blocked": "BLOCKED", "stuck": "STUCK", "decision": "DECIDE",
-	"orchestrator_failed": "FAILED", "serve_down": "STOPPED", "cap_reached": "CAP", "limited": "LIMITED", "test": "TEST"}
+	"orchestrator_failed": "FAILED", "serve_down": "STOPPED", "cap_reached": "CAP", "limited": "LIMITED", "spec_written": "SPEC", "spec_failed": "FAILED", "test": "TEST"}
 
 var plainTitle = map[string]string{"pr_ready": "PR ready for review", "blocked": "Blocked", "stuck": "No heartbeat",
 	"decision": "Decision needed", "orchestrator_failed": "Orchestrator failed", "serve_down": "Serve stopped",
-	"cap_reached": "Daily cap reached", "limited": "All pool accounts limited", "test": "smithy"}
+	"cap_reached": "Daily cap reached", "limited": "All pool accounts limited", "spec_written": "Spec written", "spec_failed": "Spec failed", "test": "smithy"}
 
 // renderPlain: a code-font status tag, a bold title line, one monospace meta line, the reason quoted.
 func renderPlain(it item) (string, []button) {
@@ -758,8 +766,9 @@ func renderPlain(it item) (string, []button) {
 	return strings.Join(lines, "\n"), kb
 }
 
-// Alert is one event's notification, for other senders (the daemon's connectors).
-type Alert struct{ Kind, Label, Key, PR, Reason, Dedupe string }
+// Alert is one event's notification, for other senders (the daemon's connectors). Link is its PR, or
+// the issue for one about a spec.
+type Alert struct{ Kind, Label, Key, Link, Reason, Dedupe string }
 
 // Classify maps one event to an alert, or ok false (the same rules Flush uses).
 func Classify(e events.Event) (Alert, bool) {
@@ -767,5 +776,5 @@ func Classify(e events.Event) (Alert, bool) {
 	if !ok {
 		return Alert{}, false
 	}
-	return Alert{Kind: it.kind, Label: plainTitle[it.kind], Key: it.key, PR: webURL(it.pr), Reason: it.reason, Dedupe: it.dedupe}, true
+	return Alert{Kind: it.kind, Label: plainTitle[it.kind], Key: it.key, Link: cmp.Or(webURL(it.pr), webURL(it.issue)), Reason: it.reason, Dedupe: it.dedupe}, true
 }

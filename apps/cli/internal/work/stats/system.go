@@ -68,7 +68,7 @@ func LoadSystem(now time.Time) System {
 func demoSystem() System {
 	return System{
 		Auth: []string{"github ****9f2c", "linear ****a41b"},
-		Notify: []string{"token  ****x7Qa (/home/dev/.smithy/auth.json)", "chat 123456789", "kinds  pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited",
+		Notify: []string{"token  ****x7Qa (/home/dev/.smithy/auth.json)", "chat 123456789", "kinds  pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited,spec_written,spec_failed",
 			"state  on (smithy auto serve sends)", "last sent 2026-11-23 09:12"},
 		Pool: []pool.Row{{Name: "work", Harness: "claude", Status: "ok", Resets: "-", Runs: 6, Cost: ptr(3.42)},
 			{Name: "home", Harness: "claude", Status: "limited", Resets: "11-23 14:00", Runs: 9, Cost: ptr(5.10)},

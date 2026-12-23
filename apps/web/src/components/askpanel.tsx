@@ -5,7 +5,8 @@
 // badge ember. An option with a preview opens a peek beside it while focused or hovered. A
 // stepped ask shows progress squares and "2/3" with the answered steps as "✓ question · answer"
 // lines; a permission shows its command and the verbs as options. A single choice answers at
-// once. Keys: 1-9, ↑↓, Enter, Esc. The same panel stands alone on Decisions and over /chill.
+// once. Keys: 1-9, ↑↓, Enter, Esc. The same panel stands alone on Decisions, where "Other…" opens
+// a text box of its own and the keys go to one panel at a time, and over /chill.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { hasPreview, joinAnswers, option, step } from "../lib/askview";
 import { isAsk } from "../lib/chill";
@@ -45,7 +46,12 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
   const [picked, setPicked] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [free, setFree] = useState(false);
   const root = useRef<HTMLElement>(null);
+  // An idea's plan takes only its options.
+  const other = ask || (!!onOther && !whole.id.startsWith("intake:"));
+  const last = other ? n : n - 1;
+  const box = !onOther && ask && (free || !n);
 
   const send = async (a: string) => {
     if (!a.trim() || busy) return;
@@ -62,7 +68,7 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
     setBusy(false);
   };
   const pick = (i: number) => {
-    if (i === n) return onOther?.();
+    if (i === n) return onOther ? onOther() : setFree(true);
     if (!d.multi) return send(d.options[i]);
     setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]));
   };
@@ -83,15 +89,16 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
     const on = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       const inside = !!root.current?.contains(el);
-      if (!inside && el.closest("input, textarea, [contenteditable]")) return;
+      if (el.closest("input, textarea, [contenteditable]")) return;
+      if (solo && !inside && (el.closest(".askp") ?? document.querySelector(".askp")) !== root.current) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = Number(e.key);
       if (e.key === "Escape") skip();
-      else if (e.key === "ArrowDown") setCur((c) => Math.min(c + 1, n));
+      else if (e.key === "ArrowDown") setCur((c) => Math.min(c + 1, last));
       else if (e.key === "ArrowUp") setCur((c) => Math.max(c - 1, 0));
       else if (e.key === "Enter" && d.multi && picked.length) void send(picked.map((i) => d.options[i]).join(", "));
       else if (e.key === "Enter") void pick(cur);
-      else if (Number.isInteger(k) && k >= 1 && k <= n + 1) pick(k - 1);
+      else if (Number.isInteger(k) && k >= 1 && k <= last + 1) pick(k - 1);
       else return;
       e.preventDefault();
     };
@@ -185,7 +192,7 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
             </button>
           );
         })}
-        {(ask || onOther) && (
+        {other && !box && (
           <button
             type="button"
             class={"opt other" + (cur === n ? " f" : "")}
@@ -196,6 +203,20 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
             <span class="l">Other…</span>
             <span class="h">{ask ? "type an answer" : "tell smithy why below"}</span>
           </button>
+        )}
+        {box && (
+          <textarea
+            class="free"
+            autoFocus={free}
+            aria-label="Your answer"
+            placeholder="Type an answer, enter sends"
+            disabled={busy}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+              e.preventDefault();
+              void send(e.currentTarget.value);
+            }}
+          />
         )}
       </div>
       {peek >= 0 && (

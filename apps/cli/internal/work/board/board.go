@@ -23,8 +23,9 @@ import (
 )
 
 // IntakeLabel marks a task planned from a chat idea: smithy auto skips it until a person reviews
-// it and removes the label.
-const IntakeLabel = "intake"
+// it and removes the label. A task synced from Linear follows auto.Settings.Held, as the linear
+// source does, so approving it by status is enough.
+const IntakeLabel = auto.IntakeLabel
 
 // States are the task states, in board order.
 var States = []string{"todo", "in_progress", "blocked", "review", "done", "canceled"}
@@ -52,7 +53,7 @@ type Task struct {
 	Updated      time.Time `json:"updated_at"`
 	LinearID     string    `json:"linear_id,omitempty"`
 	LinearKey    string    `json:"linear_key,omitempty"`
-	LinearStatus string    `json:"linear_status,omitempty"` // the Linear status name last read or pushed
+	LinearStatus string    `json:"linear_status,omitempty"` // the Linear status name last read or pushed; a local task's own status (Set status)
 }
 
 // Board is the tracker over an open store.
@@ -147,10 +148,11 @@ func (b *Board) List(state string) ([]Task, error) {
 }
 
 // linearOwned are the fields a Linear task takes only from Linear.
-var linearOwned = map[string]bool{"title": true, "body": true, "priority": true, "labels": true}
+var linearOwned = map[string]bool{"title": true, "body": true, "priority": true, "labels": true, "status": true}
 
 // Set changes fields of task id: state, title, body, priority, labels (comma list), blocked_by
-// (comma ids), branch, and pr (adds one url). Linear-owned fields of a synced task are refused.
+// (comma ids), branch, pr (adds one url) and status, the name auto.statuses and auto.spec_statuses
+// match (a person's word: agents get no tool that sets it). Linear-owned fields of a synced task are refused.
 func (b *Board) Set(id int64, f map[string]string) error {
 	t, err := b.Get(id)
 	if err != nil {
@@ -192,6 +194,8 @@ func (b *Board) Set(id int64, f map[string]string) error {
 			}
 		case "branch":
 			t.Branch = v
+		case "status":
+			t.LinearStatus = auto.Clean(v)
 		case "pr":
 			if !slices.Contains(t.PRs, v) {
 				t.PRs = append(t.PRs, v)
@@ -200,8 +204,8 @@ func (b *Board) Set(id int64, f map[string]string) error {
 			return fmt.Errorf("board: unknown field %q", k)
 		}
 	}
-	_, err = b.db.Exec(`UPDATE tasks SET state=?, title=?, body=?, priority=?, labels=?, blocked_by=?, branch=?, pr_urls=?, updated_at=? WHERE id=?`,
-		t.State, t.Title, t.Body, t.Priority, js(t.Labels), js(t.BlockedBy), t.Branch, js(t.PRs), stamp(clock()), id)
+	_, err = b.db.Exec(`UPDATE tasks SET state=?, title=?, body=?, priority=?, labels=?, blocked_by=?, branch=?, pr_urls=?, linear_status=?, updated_at=? WHERE id=?`,
+		t.State, t.Title, t.Body, t.Priority, js(t.Labels), js(t.BlockedBy), t.Branch, js(t.PRs), t.LinearStatus, stamp(clock()), id)
 	return err
 }
 
@@ -268,7 +272,7 @@ func (b *Board) ready(t Task) (bool, error) {
 
 // Sync pulls Linear changes since the stored cursor, then pushes harness-owned changes. Pull
 // updates only Linear-owned fields of linked tasks (and only from a newer updatedAt) and imports
-// unlinked issues in linear.states or auto.statuses as todo; reopen puts a finished task a person
+// unlinked issues in linear.states, auto.statuses or auto.spec_statuses as todo; reopen puts a finished task a person
 // approved again back to todo; push moves each linked issue whose task state changed to the
 // matching Linear state type and attaches new PR urls. Progress lines go to log.
 func (b *Board) Sync(lin *linear.Source, log io.Writer) error {
@@ -343,7 +347,7 @@ func (b *Board) reopen(lin *linear.Source, log io.Writer) error {
 }
 
 // maxBody caps an imported Linear description; it ends up in a worker's prompt.
-const maxBody = 64 << 10
+const maxBody = auto.MaxBody
 
 func (b *Board) pull(lin *linear.Source, c linear.Change, log io.Writer) error {
 	if len(c.Body) > maxBody {
@@ -460,6 +464,7 @@ func LinearSync() bool { return config.Get("board.linear_sync", "false") == "tru
 type Source struct {
 	b     *Board
 	lin   *linear.Source
+	set   auto.Settings
 	moved string
 }
 
@@ -496,7 +501,7 @@ func RegisterSource() {
 		if err != nil {
 			return nil, err
 		}
-		src := &Source{b: New(st)}
+		src := &Source{b: New(st), set: s}
 		if LinearSync() {
 			if src.lin, err = linear.Open(s); err != nil {
 				return nil, err
@@ -509,19 +514,29 @@ func RegisterSource() {
 // Name is "board".
 func (*Source) Name() string { return "board" }
 
+// status is the name auto.statuses and auto.spec_statuses match: the Linear status while syncing,
+// and, with the spec step on, a local task's own; "" for a Linear task with the sync off, whose
+// status may be old.
+func (s *Source) status(t Task) string {
+	if s.lin != nil && s.set.ByStatus() && t.LinearID != "" || t.LinearID == "" && len(s.set.SpecStatuses) > 0 {
+		return t.LinearStatus
+	}
+	return ""
+}
+
 // Poll syncs with Linear when board.linear_sync is on (a failed sync is a warning: the local
 // board still works), then returns every ready task not held by IntakeLabel; since is ignored because a task becomes
-// ready when another one closes, and the watcher dedupes by key. With auto.statuses set, a synced
-// task carries its Linear status, and one not offered comes back as Watch so auto sees it leave.
+// ready when another one closes, and the watcher dedupes by key. A task in auto.spec_statuses is
+// offered in any state but in_progress: a spec changes no code. With auto.statuses or
+// auto.spec_statuses set, a task with a status not offered comes back as Watch so auto sees it leave.
 func (s *Source) Poll(time.Time) ([]auto.Issue, error) {
 	if s.lin != nil {
 		if err := s.b.Sync(s.lin, io.Discard); err != nil {
 			fmt.Fprintf(os.Stderr, "board: linear sync: %s\n", auto.Clean(err.Error()))
 		}
 	}
-	byStatus := s.lin != nil && len(s.lin.Settings.Statuses) > 0
 	state := "todo"
-	if byStatus {
+	if s.set.ByStatus() {
 		state = ""
 	}
 	ts, err := s.b.List(state)
@@ -530,24 +545,83 @@ func (s *Source) Poll(time.Time) ([]auto.Issue, error) {
 	}
 	var out []auto.Issue
 	for _, t := range ts {
-		offer := false
-		if !slices.Contains(t.Labels, IntakeLabel) {
-			ok, err := s.b.ready(t)
-			offer = ok && err == nil
+		status, offer := s.status(t), false
+		// A local idea is released by its status or by removing the label, a synced one as in Linear.
+		held := auto.HasIntake(t.Labels) && !s.set.Wanted(status)
+		if held && s.lin != nil && t.LinearID != "" {
+			held = s.set.Held(t.Labels, t.LinearStatus)
 		}
-		if !offer && !(byStatus && t.LinearID != "") {
+		if !held {
+			ok, err := s.b.ready(t)
+			offer = ok && err == nil || s.set.InSpec(status) && t.State != "in_progress"
+		}
+		if !offer && status == "" && !(s.lin != nil && s.set.ByStatus() && t.LinearID != "") {
 			continue
 		}
-		i := auto.Issue{Source: "board", Key: strconv.FormatInt(t.ID, 10), ID: fmt.Sprintf("B-%d", t.ID), Title: t.Title, Body: t.Body, Labels: t.Labels, Watch: !offer}
-		if byStatus {
-			i.Status = t.LinearStatus
-		}
-		if t.LinearKey != "" {
-			i.URL = "linear:" + t.LinearKey
-		}
+		i := s.issue(t)
+		i.Watch = !offer
 		out = append(out, i)
 	}
 	return out, nil
+}
+
+func (s *Source) issue(t Task) auto.Issue {
+	i := auto.Issue{Source: "board", Key: strconv.FormatInt(t.ID, 10), ID: fmt.Sprintf("B-%d", t.ID), Title: t.Title, Body: t.Body, Labels: t.Labels, Status: s.status(t)}
+	if t.LinearKey != "" {
+		i.URL = "linear:" + t.LinearKey
+	}
+	return i
+}
+
+// Read returns the task as it stands now (auto.Specer); Linear holds the text and status of a synced one.
+func (s *Source) Read(key string) (auto.Issue, error) {
+	n, err := ParseID(key)
+	if err != nil {
+		return auto.Issue{}, err
+	}
+	t, err := s.b.Get(n)
+	if err != nil || t.LinearID == "" {
+		return s.issue(t), err
+	}
+	if s.lin == nil {
+		return auto.Issue{}, fmt.Errorf("board: %s is a Linear task and board.linear_sync is off", t.LinearKey)
+	}
+	l, err := s.lin.Read(t.LinearID)
+	i := s.issue(t)
+	i.Title, i.Body, i.Status, i.URL = l.Title, l.Body, l.Status, l.URL
+	return i, err
+}
+
+// Write sets the task's body and, when given, its status (auto.Specer): in Linear for a synced task,
+// and the next sync brings it here.
+func (s *Source) Write(was auto.Issue, body, status string) error {
+	n, err := ParseID(was.Key)
+	if err != nil {
+		return err
+	}
+	t, err := s.b.Get(n)
+	if err != nil {
+		return err
+	}
+	if t.LinearID != "" {
+		if s.lin == nil {
+			return fmt.Errorf("board: %s is a Linear task and board.linear_sync is off", t.LinearKey)
+		}
+		was.Key, was.ID = t.LinearID, t.LinearKey
+		return s.lin.Write(was, body, status)
+	}
+	if status == "" {
+		status = was.Status
+	}
+	res, err := s.b.db.Exec(`UPDATE tasks SET body=?, linear_status=?, updated_at=? WHERE id=? AND body=? AND linear_status=?`,
+		body, status, stamp(clock()), n, was.Body, was.Status)
+	if err != nil {
+		return err
+	}
+	if k, _ := res.RowsAffected(); k == 0 {
+		return auto.ErrChanged
+	}
+	return nil
 }
 
 // ParseID accepts 12 or B-12.
@@ -560,7 +634,8 @@ func ParseID(s string) (int64, error) {
 }
 
 // Report maps auto's states onto the board: started is in_progress, blocked is blocked,
-// completed is review with a PR (it waits on the merge) and done without one.
+// completed is review with a PR (it waits on the merge) and done without one. Started and completed
+// clear a local task's status, as Linear moves its card on, so approving it again shows.
 func (s *Source) Report(id, state, pr string) error {
 	s.moved = ""
 	n, err := ParseID(id)
@@ -584,15 +659,23 @@ func (s *Source) Report(id, state, pr string) error {
 	if pr != "" {
 		f["pr"] = pr
 	}
+	t, err := s.b.Get(n)
+	if err != nil {
+		return err
+	}
+	local := t.LinearID == "" && t.LinearStatus != "" && state != "blocked"
+	if local {
+		f["status"] = ""
+	}
 	if err := s.b.Set(n, f); err != nil {
 		return err
 	}
-	if t, err := s.b.Get(n); s.lin != nil && err == nil && t.LinearID != "" {
+	if local || s.lin != nil && t.LinearID != "" {
 		s.moved = f["state"]
 	}
 	return nil
 }
 
-// Moved is the board state the last Report gave a synced task; the next sync takes its Linear
-// issue out of auto.statuses with it (auto.Mover).
+// Moved is the board state the last Report gave a task with a status; the next sync takes a synced
+// one's Linear issue out of auto.statuses with it (auto.Mover).
 func (s *Source) Moved() string { return s.moved }

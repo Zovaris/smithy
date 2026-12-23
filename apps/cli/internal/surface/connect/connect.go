@@ -54,9 +54,11 @@ type Inbound struct {
 	Others, Chat                         bool
 }
 
-// Request is what a channel's message asks a server to do: Text without its tag, By who sent it,
-// and the channel's Project ("" for the default one) and Prompt.
-type Request struct{ Text, By, Project, Prompt string }
+// Request is what a message asks a server to do: Text without its tag, By who sent it, and the
+// channel's Project ("" for the default one) and Prompt. An idea has the same shape whatever it
+// comes from: its Source ("discord"), the message's URL ("" when it has none) and an ID
+// (IdeaPrefix…) that is the same when the same message comes again.
+type Request struct{ Text, By, Project, Prompt, ID, Source, URL string }
 
 // ChatRoot is the thread value that means the chat channel itself (not a thread in it).
 const ChatRoot = "chat:"
@@ -288,6 +290,9 @@ func (h *Hub) Notify(ctx context.Context, n Note) {
 // wants reports whether c takes n. A note about a session a channel started goes to its thread
 // there, not to the other channels of the same bot or place.
 func (h *Hub) wants(c Connector, n Note) bool {
+	if IsIdea(n.Session) {
+		return h.wantsIdea(c, n)
+	}
 	r, ok := c.(*Room)
 	if !ok {
 		return h.Kinds == nil || h.Kinds(c.Name())[n.Kind]
@@ -445,7 +450,7 @@ func (h *Hub) Resolve(ctx context.Context, id, answer, by string) {
 
 // Handle routes one inbound message from c: a known button answers its decision; a reply to a
 // decision message answers it in the sender's words (when Free allows); a text in a known thread
-// goes to that thread's session. Any other text may start something: in a tag channel only when
+// goes to that thread's session (or idea). Any other text may start something: in a tag channel only when
 // tagged, then by mode (a session in a thread of its own, or an idea for Intake). The rest is
 // dropped here, with no model call, and so is everything from a user the channel does not list.
 func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
@@ -463,7 +468,8 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		}
 	}
 	by := ch.App + ":" + in.By
-	root := in.Thread == "" || in.Thread == ChatRoot
+	// Slack gives a message in the channel itself its own id as thread.
+	root := in.Thread == "" || in.Thread == ChatRoot || in.Thread == in.Ref
 	msg, called := strings.TrimSpace(in.Text), true
 	if ch.Trigger == TriggerTag {
 		msg, called = Tagged(in.Text, in.Mention)
@@ -526,7 +532,7 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 	case root && ch.commands && IdeaOf(msg) != "":
 		idea = IdeaOf(msg)
 	case ch.Mode == ModeIdeas:
-		idea = msg
+		idea = cmp.Or(IdeaOf(msg), msg)
 	case ch.Mode == ModeChat:
 		start = msg
 	}
@@ -539,7 +545,7 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		target = Local
 		reply.Text += "\nThis channel has its own project or prompt, so it always uses " + Local + "."
 	}
-	req := Request{By: by, Project: ch.Project, Prompt: ch.Prompt}
+	req := Request{By: by, Source: ch.App, Project: ch.Project, Prompt: ch.Prompt}
 	h.mu.Unlock()
 	if cmd {
 		h.tell(ctx, c, in.Thread, reply)
@@ -561,14 +567,19 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		if b.Input == nil {
 			return
 		}
-		err = b.Input(session, in.Text, by)
+		said := in.Text
+		if IsIdea(session) {
+			said, _ = Tagged(said, in.Mention)
+		}
+		err = b.Input(session, said, by)
 	case idea != "":
 		b, _ := h.server(target)
 		if b.Intake == nil {
 			return
 		}
 		req.Text = idea
-		err = b.Intake(req)
+		err = h.startIdea(ctx, c, in, req, target, b.Intake)
+		server = Local // startIdea says what failed itself
 	case start != "":
 		b, _ := h.server(target)
 		if b.Start == nil {

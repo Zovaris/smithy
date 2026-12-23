@@ -29,6 +29,7 @@ type Snapshot struct {
 	At        time.Time
 	Watcher   Watcher
 	Queue     []auto.Queued
+	Specs     []auto.SpecIssue // issues waiting for a spec or getting one
 	Batches   []Batch
 	Tasks     []TaskList
 	Decisions []string
@@ -73,7 +74,8 @@ type Watcher struct {
 	Polled   bool
 	Sources  []string
 	LastPoll time.Time
-	Today    int
+	Today    int // issues launched
+	Specs    int // spec runs, counted in Cap too
 	Cap      int
 	Hours    string
 	OpenNow  bool
@@ -143,7 +145,7 @@ func Load(now time.Time) Snapshot {
 	}
 	w := Watcher{Sources: s.Sources, Cap: s.MaxPerDay, Hours: s.Hours, Every: s.Every, Paused: s.Paused,
 		Team:  config.Get("linear.team", ""),
-		Today: len(st.Launched[now.Format("2006-01-02")])}
+		Today: len(st.Launched[now.Format("2006-01-02")]), Specs: st.SpecRuns[now.Format("2006-01-02")]}
 	w.OpenNow, _ = auto.InHours(s.Hours, now)
 	for d := 13; d >= 0; d-- {
 		w.Daily = append(w.Daily, len(st.Launched[now.AddDate(0, 0, -d).Format("2006-01-02")]))
@@ -163,7 +165,7 @@ func Load(now time.Time) Snapshot {
 	w.Serve = auto.ServeOf(now)
 	w.Serve.Agent, w.Serve.SessionLog, w.Serve.Loop, w.Serve.SessionDir = text.Clean(w.Serve.Agent), text.Clean(w.Serve.SessionLog), text.Clean(w.Serve.Loop), text.Clean(w.Serve.SessionDir)
 	snap.Watcher = w
-	snap.Queue = st.Queue
+	snap.Queue, snap.Specs = st.Queue, st.ActiveSpecs()
 
 	for _, name := range cards.Batches() {
 		rows, err := cards.Rows(name)

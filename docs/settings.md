@@ -35,7 +35,9 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `auto.sources` | `github` | Comma list of issue sources `smithy auto` polls: `github`, `linear`, `board` (the built-in tracker). |
 | `auto.mode` | `labeled` | `labeled`: only issues with the `auto.label` label or in an `auto.statuses` status; `all`: every issue that passes the source's filters. |
 | `auto.label` | `auto` | Label that opts an issue in (`auto.mode labeled`). |
-| `auto.statuses` | unset (off) | Comma list of status names (`Approved,Ready for Dev`, any case) that also opt an issue in, whatever its labels: an issue qualifies when `auto.mode` is `all`, or it has the label, or it is in one of these statuses. They count whatever `linear.states` says. Moving an issue out and back in queues it again, never while it is queued or running ([autonomous.md](autonomous.md#what-qualifies)). For sources with statuses: `linear`, and `board` with `board.linear_sync`; GitHub issues use the label. `smithy doctor` warns about a name a team does not have. |
+| `auto.statuses` | unset (off) | Comma list of status names (`Approved,Ready for Dev`, any case) that also opt an issue in, whatever its labels: an issue qualifies when `auto.mode` is `all`, or it has the label, or it is in one of these statuses. An issue from a chat idea always needs the label or the status, also with `all`. They count whatever `linear.states` says. Moving an issue out and back in queues it again, never while it is queued or running ([autonomous.md](autonomous.md#what-qualifies)). For sources with statuses: `linear`, and `board` with `board.linear_sync` (with `auto.spec_statuses` set, also a local task's own status, `smithy board set <id> --status`); GitHub issues use the label. `smithy doctor` warns about a name a team does not have. |
+| `auto.spec_statuses` | unset (off) | Comma list of status names (`Accepted`, any case) that ask for a spec before any build: a read-only agent writes it below the issue's own text, and the issue is built only after a person moves it to one of `auto.statuses` (set that too; `smithy doctor` warns). A status here never starts a build, whatever `auto.mode` and the labels say, and can't also be in `auto.statuses`. Each spec run counts as one toward `auto.max_per_day`, and its cost toward `auto.max_cost_per_day` ([autonomous.md](autonomous.md#a-spec-first)). |
+| `auto.spec_review_status` | unset | Status an issue moves to once its spec is written (`Spec in review`); unset, it stays where it is. It never starts a build and can't be in `auto.statuses` or `auto.spec_statuses`. |
 | `auto.model_prefix` / `auto.speed_prefix` | `model:` / `speed:` | Label prefixes for the worker tier (`model:cheap`…) and the smelt speed (`speed:fast`…). |
 | `auto.max_per_day` | `50` | Issues launched per local calendar day, `0` for no daily limit (new values are `0` or 50 to 200; a value saved before stays as saved); the rest stay queued (an `auto.hours` window across midnight can launch up to 2x this overnight). Owner-only. |
 | `auto.max_cost_per_day` | | USD of reported agent cost per local day. At or over it `smithy auto serve` starts no new orchestrator until tomorrow and records `cap_reached`; workers already running finish. Only cost a CLI reports counts (Claude Code today); runs with unknown cost (codex, opencode, killed or timed-out runs) count as 0. Empty = no cap. |
@@ -75,7 +77,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `auto.session_hours` | `3` | Hours one serve orchestrator may run before `smithy agent` ends it; its workers keep going. |
 | `notify.telegram.chat` | unset (off) | Telegram chat id (numeric, or `@channel`) that `smithy auto serve` notifies; the bot token goes in `smithy auth set telegram` (or `TELEGRAM_API_KEY`). `smithy notify test` sends a test message (`--all`: a sample of every kind), `smithy notify status` shows the setup. Messages are short HTML (every value escaped, link previews off): the kind, item key and title, repo, stage, model · speed, known cost, duration, the reason or pending question, and Open PR / Open issue buttons; never an issue body or a key; each (item, kind) once, at most 20 a minute (the overflow in one summary). |
 | `notify.style` | `plain` | Telegram message look: `plain` (status tag, one monospace detail line) or `emoji` (an icon per line). |
-| `notify.kinds` | `pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited` | Comma list of the notification kinds sent; drop one to turn it off. Decision alerts carry the decision id (`Decision <id>`) so an answer can name it. |
+| `notify.kinds` | `pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited,spec_written,spec_failed` | Comma list of the notification kinds sent; drop one to turn it off. Decision alerts carry the decision id (`Decision <id>`) so an answer can name it. |
 | `connect.channels` | unset | Harness build: the list of chat channels, a JSON list in your user settings (never a repo's); see [Chat channels](#chat-channels). The `connect.<app>.notify` and `.chat` keys below are the short way to set one of each and keep working next to it. |
 | `connect.telegram.notify` | unset (`notify.telegram.chat`) | Harness build: numeric id of the Telegram supergroup (topics on) the daemon sends notifications to: alerts and decisions, a topic per session. Unset, `notify.telegram.chat` (the old single key) is used, else the chat channel. |
 | `connect.telegram.chat` | unset (off) | Harness build: numeric id of the Telegram supergroup (topics on) used as the chat channel; it may be the same group as the notifications one. A message in its General topic starts a session in a new topic named after it; a message in a topic you made starts one bound to that topic; replies in the topic continue it and the answer comes back there. The bot must be an admin with the Manage Topics right (or privacy mode off) to hear and make topics. |
@@ -93,7 +95,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `connect.discord.users` | unset (send only) | Harness build: comma list of Discord user ids whose button presses and thread replies count. Unset, the connector only sends. Messages from a bot, a webhook, another server or an unlisted user are ignored, and a button counts only on the message that asked it. |
 | `connect.discord.kinds` | unset (`notify.kinds`) | Harness build: kinds the Discord connector sends. |
 | `board.linear_sync` | `false` | `true`: `smithy board sync` and the `board` source pull title, body, priority and labels from Linear (`linear.*` filters, `updatedAt` cursor) and push states and PR links back. |
-| `linear.team` | unset (required) | Linear team keys smithy may work in (e.g. `ENG,OPS`); empty, the Linear source refuses to poll. |
+| `linear.team` | unset (required) | Linear team keys smithy may work in (e.g. `ENG,OPS`); empty, the Linear source refuses to poll. Issues from [chat ideas](autonomous.md#ideas-from-chat) go to the first one, read as in the channel's project. |
 | `linear.key_env` | `LINEAR_API_KEY` | Name of the env var holding the Linear personal API key (never the key); wins over `smithy auth set linear` (`~/.smithy/auth.json`). |
 | `linear.project` / `linear.milestone` / `linear.initiative` | unset | Name filters (project: a comma list; initiative via the issue's project). |
 | `linear.cycle` | unset | `current` or a cycle number. |
@@ -145,7 +147,7 @@ change counts in a few seconds without a restart: open threads and running sessi
 ```json
 {"connect": {"channels": [
   {"name": "client ideas", "app": "discord", "channel": "600600600", "mode": "ideas",
-   "project": "~/code/shop", "users": ["5"], "kinds": ["decision"]},
+   "project": "~/code/shop", "users": ["5"]},
   {"name": "alerts", "app": "discord", "channel": "500500500", "mode": "notify",
    "kinds": ["blocked", "decision"], "users": ["5"]},
   {"name": "support", "app": "slack", "channel": "C0123456", "mode": "chat", "trigger": "tag",
@@ -160,11 +162,11 @@ change counts in a few seconds without a restart: open threads and running sessi
 | `name` | text, required | What `/channels` and Settings call it; no two alike. |
 | `app` | `telegram`, `slack`, `discord` | The chat app. |
 | `channel` | id in quotes, required | The channel (Slack `C…`, Discord id) or Telegram supergroup id. Discord channels may be on different servers; the bot must be in each. |
-| `mode` | `notify`, `chat`, `ideas` | `notify` only sends. In `chat` a message starts a session. In `ideas` a message is planned like `idea:`, and its tasks wait for your yes. |
+| `mode` | `notify`, `chat`, `ideas` | `notify` only sends. In `chat` a message starts a session. In `ideas` a message is planned in its thread and, after your yes, becomes [issues in Linear or on the board](autonomous.md#ideas-from-chat). |
 | `trigger` | `all`, `tag` | Which messages count: all, or only those with `#smithy`, starting with `smithy:` or mentioning the bot. Unset, `tag` for ideas and `all` for chat. Anything else is dropped before a model sees it; replies in a thread smithy opened need no tag. |
 | `project` | full folder path or `~/…` | Where sessions start and ideas are planned. Unset, the default project. |
 | `users` | list of user ids | Who is heard there. Unset or empty, nobody. |
-| `kinds` | list of `notify.kinds` | Alerts it gets. Unset, a `notify` channel gets those of `notify.kinds`; a chat or ideas channel gets only what its own sessions send. The yes or no on an idea's plan is a `decision`. |
+| `kinds` | list of `notify.kinds` | Alerts it gets. Unset, a `notify` channel gets those of `notify.kinds`; a chat or ideas channel gets only what its own sessions and ideas send. An idea's questions, plan and result always go to its own thread, and to no other channel. |
 | `prompt` | text, up to 4000 characters | Instructions for the sessions of a `chat` channel. It grants no permission. |
 | `bot` | name, up to 32 lowercase letters, digits, `-` and `_` | Which of the app's bots it uses. Unset, `default`. See [Several bots](#several-bots). |
 

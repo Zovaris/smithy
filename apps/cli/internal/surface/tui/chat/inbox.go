@@ -137,9 +137,9 @@ func (m chatView) noticeGlyph(kind string) (string, color.Color) {
 	switch kind {
 	case "decision", "pr_ready", "blocked":
 		return "?", t.Warn
-	case "session_done", "pr_merged":
+	case "session_done", "pr_merged", "spec_written":
 		return t.G.Pass, t.Ok
-	case "session_failed", "ci_red", "orchestrator_failed", "serve_down", "stuck":
+	case "session_failed", "ci_red", "orchestrator_failed", "serve_down", "stuck", "spec_failed":
 		return t.G.Fail, t.Err
 	}
 	return t.G.Dot, t.Muted

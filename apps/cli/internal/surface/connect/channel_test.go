@@ -273,7 +273,7 @@ func TestTagChannelDropsWhatIsNotForSmithy(t *testing.T) {
 	if got := did.all(); !slices.Equal(got, []string{"start fix it in  prompt ", "start fix two in  prompt ", "start please fix three in  prompt ", "idea dark mode in  discord:5"}) {
 		t.Fatalf("got %q", got)
 	}
-	if a.mu.Lock(); a.n != 3 {
+	if a.mu.Lock(); a.n != 4 { // a thread for each of the four above
 		t.Errorf("an untagged message made a call: %d threads or messages", a.n)
 	}
 	a.mu.Unlock()

@@ -38,6 +38,10 @@ An issue is queued when it passes the source's filters and **any** of these is t
 smithy config set auto.statuses "Approved,Ready for Dev"
 ```
 
+One exception: an issue made from a chat idea carries the `intake` label and waits for a person, even
+with `auto.mode all`. Moving it to one of `auto.statuses` or adding the `auto.label` label approves it,
+and the `intake` label can stay ([ideas](#ideas-from-chat)).
+
 Moving a Linear card to Approved then starts it on the next poll, label or not. The names count
 whatever their type, so a status Linear files under "started" works without touching
 `linear.states`. GitHub issues have no status and keep using the label. `smithy doctor` warns when a
@@ -54,6 +58,49 @@ started status it was moved to, so moving a done or blocked card back to Approve
 - A card that stays in Approved, because the run ended without moving it, is not a new approval.
 - smithy has to see the card outside the status, in a poll or through its own report. A card you move
   out and back between two polls (`auto.every`, 60 s) looks unmoved: leave it out for one poll.
+
+## A spec first
+
+With `auto.spec_statuses` set there are two decisions: "worth doing" and "this is how". Off by
+default, and then approving an issue builds it directly.
+
+```
+smithy config set auto.statuses Approved
+smithy config set auto.spec_statuses Accepted
+smithy config set auto.spec_review_status "Spec in review"    # optional
+```
+
+1. Move a card to **Accepted**. A read-only agent studies the repo and writes a spec in the issue, below
+   your text: problem, scope, out of scope, acceptance criteria and technical approach. Nothing is
+   committed. The card then moves to **Spec in review**, or stays where it is without that setting.
+2. Read it and edit it in the issue. To have it written again, move the card back to Accepted: only the
+   part from the line `Spec drafted by smithy` to `End of the spec drafted by smithy` is replaced, and
+   the agent sees your edits to it. Your own text is never changed. If one of those lines is gone or
+   copied, a rerun keeps everything it can't place and adds or replaces one whole spec.
+3. Move it to **Approved**. The build gets the issue as it stands when smithy reads it there, your edits
+   included.
+
+Until a person approves it, an issue in the spec step is never built, whatever `auto.mode` and its
+labels say; one waiting in the queue leaves it. smithy never moves an issue to one of `auto.statuses`,
+and refuses settings where one status has two of these jobs.
+
+- The serve loop writes specs, one at a time, also while an orchestrator builds other issues. They
+  respect `auto.paused`, `auto.hours` and both daily caps: each agent run counts as one issue.
+- A run that fails or prints no usable spec is tried once more, then given up (`spec_failed` in
+  `smithy stats`, Activity). Move the card out and back to ask again.
+- The agent runs like every unattended worker (`auto.agent`, `auto.sandbox`) but read-only. The issue is
+  untrusted text and what it writes is text in the issue; a spec that looks like it holds a secret is
+  dropped. Anyone who can read the issue reads what the spec says about your code. Cursor and FreeHand
+  have no read-only mode, so they write no specs.
+- Linear has no conditional update. smithy reads the issue again right before it writes and starts over
+  if it changed; an edit saved in that same instant can still be lost (Linear's issue history has it).
+- On the built-in board without Linear a task has its own status, used only with `auto.spec_statuses`
+  set: `smithy board set 12 --status Accepted`, then `--status Approved`. A finished task also needs
+  `--state todo` to be built again.
+- `smithy auto status` and `smithy stats` (Incoming) list specs apart from the build queue. A written or
+  failed spec is also a notification with the issue's link (kinds `spec_written` and `spec_failed`).
+- An issue from a [chat idea](#ideas-from-chat) takes the same steps with its `intake` label on, and its
+  thread hears about the spec too.
 
 ## Daemon
 
@@ -256,9 +303,8 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   bots; `/channels test [name]` sends a test message to one or to all.
 - The ask tool's questions arrive with one button per option; reply to the message (in Slack, in
   its thread) to answer in your own words instead.
-- `idea:` intake: write `idea: <what you want>` in the main Telegram chat and smithy plans it and
-  posts the plan back. Nothing runs without your yes; on yes the tasks land on the board with the
-  `intake` label and wait there for your review.
+- Ideas: a message in an ideas channel, or `idea: <what you want>` in a main chat, is planned and,
+  after your yes, becomes issues ([below](#ideas-from-chat)).
 - One bot for many servers: the daemon with the bot also follows every saved server
   (`servers.json`, `smithy join`) and relays its decisions, notes and chat answers, each resuming
   from its own cursor. With more than one server, titles start with `[server]`. In the main chat
@@ -271,6 +317,42 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 - `smithy web [open]` prints (or opens) the link to the web UI the daemon serves: sessions,
   decisions, agents, the board and the Bench screen (`smithy bench` runs and comparisons) in the
   browser.
+
+### Ideas from chat
+
+Write `#smithy <what you want>` in a channel of [mode `ideas`](settings.md#chat-channels), or
+`idea: <what you want>` in a chat or notifications channel. It works the same on Discord, Slack and
+Telegram, and everything about the idea happens in one thread on your message (a Telegram topic; a
+Telegram group without topics uses the chat itself):
+
+1. A read-only agent plans it in the channel's project. When the idea is too vague it asks up to three
+   short questions, once. Answer them in one reply; replies in the thread need no tag.
+2. The plan arrives with yes and no. Only the channel's `users` can answer there; the same question
+   waits in the TUI and the web app for you. Nothing is created without a yes. To change the plan, say
+   no and write the idea again.
+3. On yes the issues are created and the thread gets their links. Each issue links back to your
+   message and quotes it.
+
+**Where they go.** To Linear when smithy has a Linear key and `linear.team` is set, else to the
+built-in board. The settings are read as in the channel's project folder, so each project can have its
+own team. With several teams in `linear.team` the first is used, and with several names in
+`linear.project` the first one that team has. An issue lands in the team's Triage, or in its first
+backlog status when triage is off, never in a status of `auto.statuses` or of the spec step. The plan names the team, and
+that is the only place its issues go: when Linear fails, nothing is added to the board instead.
+
+**They wait for you.** Every issue has the `intake` label (made in Linear when missing) and
+`smithy auto` skips it, from any source and with `auto.mode all`. Approve one by moving it to a status
+of `auto.statuses` or by adding the `auto.label` label. With [the spec step](#a-spec-first) on, move it
+to one of `auto.spec_statuses` for a spec first; from there only a status of `auto.statuses` builds it.
+A task on the board without a Linear issue has a status only with the spec step on
+(`smithy board set <id> --status`); without it, remove its `intake` label. The plan's question names
+the step for your settings.
+
+**When something fails.** Ideas are planned one at a time, in order, and up to 20 wait; the queue
+survives a restart. An idea that is refused or cannot be planned says why in its thread. When creating
+fails, smithy tries three times, then lists what exists and what does not and asks whether to try
+again. Each issue has its id before it is sent, so no retry or restart creates it twice. A message that
+looks like it carries a secret is refused and not stored.
 
 ## Built-in tracker
 
@@ -293,8 +375,9 @@ and branch. Issues in `linear.states` or `auto.statuses` under the `linear.*` fi
 edits are read with an `updatedAt` cursor (no webhooks), and state changes and new PR links are
 pushed back. A board task linked to Linear refuses local edits to the fields Linear owns. One case
 goes the other way: moving a blocked, in review, done or canceled task's issue back to an
-`auto.statuses` status puts the task back to `todo`. The `intake` label holds a task back whatever
-its status.
+`auto.statuses` status puts the task back to `todo`. The `intake` label holds a task back until you
+remove it or move it to a status of `auto.statuses` or `auto.spec_statuses` ([ideas](#ideas-from-chat)).
+With the sync on, leave `linear` out of `auto.sources`: each source would build the same issue.
 
 ### Tools for the agents (smithy mcp)
 

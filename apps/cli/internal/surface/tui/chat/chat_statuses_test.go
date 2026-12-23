@@ -61,3 +61,39 @@ func TestConfigEditsAutoStatuses(t *testing.T) {
 		t.Fatalf("the saved value does not show:\n%s", out)
 	}
 }
+
+// The spec step's settings sit next to auto.statuses and edit the same way.
+func TestConfigEditsTheSpecSettings(t *testing.T) {
+	f := &knownSettings{}
+	m := newChatTest(0)
+	m.width, m.height = 140, 40
+	m.cfg = f
+	m = cpress(typeIn(m, "/config"), ckey("enter"))
+	m = typeIn(m, "auto.spec_")
+	keep := func(name string) string {
+		out := ansi.Strip(screen(m))
+		if d := os.Getenv("SMITHY_RENDER_DIR"); d != "" {
+			if err := os.WriteFile(d+"/"+name, []byte(out), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return out
+	}
+	for _, c := range []struct{ label, help, key, value, file string }{
+		{"Statuses that ask for a spec first", "ask for a spec, not a build", "auto.spec_statuses", "Accepted, Needs spec", "tui-spec-statuses"},
+		{"Status once the spec is written", "once its spec is written", "auto.spec_review_status", "Spec in review", "tui-spec-review"},
+	} {
+		if out := keep(c.file + ".txt"); !strings.Contains(out, c.label) || !strings.Contains(out, c.help) {
+			t.Fatalf("%s does not show with its meaning:\n%s", c.key, out)
+		}
+		m = cpress(m, ckey("enter"))
+		m = cpress(typeIn(m, c.value), ckey("enter"))
+		if n := len(f.set); n == 0 || f.set[n-1] != [2]string{c.key, c.value} {
+			t.Fatalf("saved %v, want %s", f.set, c.key)
+		}
+		if out := keep(c.file + "-saved.txt"); !strings.Contains(out, c.value) {
+			t.Fatalf("the saved value does not show:\n%s", out)
+		}
+		m = cpress(m, ckey("down"))
+	}
+}
