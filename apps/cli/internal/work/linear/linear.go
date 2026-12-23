@@ -470,8 +470,8 @@ func (s *Source) stateID(team, name string) (string, error) {
 	return "", fmt.Errorf("linear: team %s: %w: %s", team, auto.ErrNoStatus, auto.Clean(name))
 }
 
-// AttachPR links url to issue id (UUID or identifier) as a "Pull request" attachment; Linear
-// dedupes the same url on one issue. Issues outside linear.team are refused.
+// AttachPR links url to issue id (UUID or identifier) as a "Pull request" attachment, once.
+// Issues outside linear.team are refused.
 func (s *Source) AttachPR(id, url string) error {
 	uid, _, err := s.issue(id)
 	if err != nil {
@@ -480,9 +480,28 @@ func (s *Source) AttachPR(id, url string) error {
 	return s.attach(uid, url)
 }
 
+// attach takes a refusal for success when the link is there: Linear's GitHub integration links a pull
+// request by its branch name, and attachmentLinkURL refuses a url the issue has.
 func (s *Source) attach(id, url string) error {
-	return s.do(`mutation($issueId: String!, $url: String!, $title: String) { attachmentLinkURL(issueId: $issueId, url: $url, title: $title) { success } }`,
+	err := s.do(`mutation($issueId: String!, $url: String!, $title: String) { attachmentLinkURL(issueId: $issueId, url: $url, title: $title) { success } }`,
 		map[string]any{"issueId": id, "url": url, "title": "Pull request"}, nil)
+	if err == nil {
+		return nil
+	}
+	var is struct {
+		Issue struct {
+			Attachments struct{ Nodes []struct{ URL string } }
+		}
+	}
+	if s.do(`query($id: String!) { issue(id: $id) { attachments(first: 100) { nodes { url } } } }`, map[string]any{"id": id}, &is) != nil {
+		return err
+	}
+	for _, a := range is.Issue.Attachments.Nodes {
+		if a.URL == url {
+			return nil
+		}
+	}
+	return err
 }
 
 // Change is one issue as the board sync reads it: the fields Linear owns plus its state (Status is

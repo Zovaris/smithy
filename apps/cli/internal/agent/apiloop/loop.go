@@ -1,7 +1,7 @@
 // Package apiloop is smithy's own agent loop for `smithy agent --backend api`: it sends the
 // conversation to a provider, runs the tool calls the model asks for (each through a permission
 // check), feeds the results back and repeats until the model ends its turn. Providers (the
-// provider SDK adapters) stream text and report token usage; the loop retries 429 and 5xx
+// clients in aihost) stream text and report token usage; the loop retries 429 and 5xx
 // answers with backoff and prices the usage. It never sees or logs a key: providers are built
 // with one already.
 package apiloop
@@ -382,12 +382,12 @@ func SinkFrom(ctx context.Context) Sink {
 	return s
 }
 
-// Wire protocols a provider speaks: each is one official SDK client.
+// Wire protocols a provider speaks: each is one client in aihost.
 const (
 	ProtoAnthropic = "anthropic" // Anthropic Messages (anthropic-sdk-go)
-	ProtoOpenAI    = "openai"    // OpenAI Chat Completions (openai-go), the common compatible API
-	ProtoResponses = "responses" // OpenAI Responses (openai-go)
-	ProtoGemini    = "gemini"    // Gemini API (genai)
+	ProtoOpenAI    = "openai"    // OpenAI Chat Completions (our client), the common compatible API
+	ProtoResponses = "responses" // OpenAI Responses (our client)
+	ProtoGemini    = "gemini"    // Gemini API (our client)
 )
 
 // ProviderInfo is one API provider: the service `smithy auth set` keeps its key under ("" when it

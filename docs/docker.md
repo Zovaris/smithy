@@ -40,6 +40,10 @@ SMITHY_SOURCE=checkout docker compose build
 docker compose up -d
 ```
 
+**Your project's tools.** The image has Node, npm and Bun. For anything else, such as Go or Python, set
+`APT_TOOLS` or `NPM_TOOLS` in `.env` before the build
+([build arguments](../deploy/docker/README.md)): agents cannot install them.
+
 ## 2. Sign in the agent CLI
 
 Any one of these:
