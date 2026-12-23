@@ -1,0 +1,7772 @@
+{
+ "base URL: /": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "base URL: /a%2Fb/c": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/a/b/c/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "base URL: /a/../b": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/b/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "base URL: /a/b//": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/a/b//responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "base URL: /v1": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "base URL: /v1#f": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "base URL: /v1/": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "base URL: /v1/?x=1": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "base URL: /v1?x=1": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "base URL: ://": {
+  "requests": null,
+  "error": {
+   "message": "requestoption: WithBaseURL failed to parse url parse \"://\": missing protocol scheme"
+  }
+ },
+ "base URL: ftp://host/": {
+  "requests": null,
+  "error": {
+   "message": "Post \"ftp://host/responses\": unsupported protocol scheme \"ftp\""
+  }
+ },
+ "base URL: http://[::1": {
+  "requests": null,
+  "error": {
+   "message": "requestoption: WithBaseURL failed to parse url parse \"http://[::1\": missing ']' in host"
+  }
+ },
+ "environment": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "text/plain",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json",
+     "Openai-Organization": "org-2",
+     "Openai-Project": "proj-1",
+     "X-Extra": "a:b"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "environment admin key only": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "environment beta version": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "environment without a key": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "text/plain",
+     "Authorization": "Bearer custom",
+     "Content-Type": "application/json",
+     "Openai-Organization": "org-2",
+     "Openai-Project": "proj-1",
+     "X-Extra": "a:b"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "error: HTTP 400": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 400,
+   "message": "HTTP 400: OpenAI API error: 400 Bad Request"
+  }
+ },
+ "error: HTTP 401": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 401,
+   "message": "HTTP 401: OpenAI API error: 401 Unauthorized"
+  }
+ },
+ "error: HTTP 403": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 403,
+   "message": "HTTP 403: OpenAI API error: 403 Forbidden"
+  }
+ },
+ "error: HTTP 404": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 404,
+   "message": "HTTP 404: OpenAI API error: 404 Not Found"
+  }
+ },
+ "error: HTTP 408": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 408,
+   "message": "HTTP 408: OpenAI API error: 408 Request Timeout"
+  }
+ },
+ "error: HTTP 409": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 409,
+   "message": "HTTP 409: OpenAI API error: 409 Conflict"
+  }
+ },
+ "error: HTTP 413": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 413,
+   "message": "HTTP 413: OpenAI API error: 413 Request Entity Too Large"
+  }
+ },
+ "error: HTTP 422": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 422,
+   "message": "HTTP 422: OpenAI API error: 422 Unprocessable Entity"
+  }
+ },
+ "error: HTTP 429": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: OpenAI API error: 429 Too Many Requests",
+   "retryable": true
+  }
+ },
+ "error: HTTP 500": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 500,
+   "message": "HTTP 500: OpenAI API error: 500 Internal Server Error",
+   "retryable": true
+  }
+ },
+ "error: HTTP 502": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 502,
+   "message": "HTTP 502: OpenAI API error: 502 Bad Gateway",
+   "retryable": true
+  }
+ },
+ "error: HTTP 503": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 503,
+   "message": "HTTP 503: OpenAI API error: 503 Service Unavailable",
+   "retryable": true
+  }
+ },
+ "error: HTTP 504": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 504,
+   "message": "HTTP 504: OpenAI API error: 504 Gateway Timeout",
+   "retryable": true
+  }
+ },
+ "error: HTTP 529": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 529,
+   "message": "HTTP 529: OpenAI API error: 529",
+   "retryable": true
+  }
+ },
+ "error: HTTP 599": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 599,
+   "message": "HTTP 599: OpenAI API error: 599",
+   "retryable": true
+  }
+ },
+ "error: Retry-After  7 ": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "retry_after_ms": 7000,
+   "message": "HTTP 429: OpenAI API error: 429 Too Many Requests",
+   "retryable": true
+  }
+ },
+ "error: Retry-After -3": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: OpenAI API error: 429 Too Many Requests",
+   "retryable": true
+  }
+ },
+ "error: Retry-After 0": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: OpenAI API error: 429 Too Many Requests",
+   "retryable": true
+  }
+ },
+ "error: Retry-After 1.5": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: OpenAI API error: 429 Too Many Requests",
+   "retryable": true
+  }
+ },
+ "error: Retry-After 7": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "retry_after_ms": 7000,
+   "message": "HTTP 429: OpenAI API error: 429 Too Many Requests",
+   "retryable": true
+  }
+ },
+ "error: Retry-After Wed, 21 Oct 2099 07:28:00 GMT": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: OpenAI API error: 429 Too Many Requests",
+   "retryable": true
+  }
+ },
+ "error: Retry-After soon": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: OpenAI API error: 429 Too Many Requests",
+   "retryable": true
+  }
+ },
+ "error: array body": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 400,
+   "message": "HTTP 400: OpenAI API error: 400 Bad Request"
+  }
+ },
+ "error: code differs from the status": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 500,
+   "message": "HTTP 500: OpenAI API error: 500 Internal Server Error",
+   "retryable": true
+  }
+ },
+ "error: context length": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 400,
+   "message": "HTTP 400: OpenAI API error: 400 Bad Request"
+  }
+ },
+ "error: cut body": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "unexpected EOF"
+  }
+ },
+ "error: details": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: OpenAI API error: 429 Too Many Requests",
+   "retryable": true
+  }
+ },
+ "error: empty body": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 500,
+   "message": "HTTP 500: OpenAI API error: 500 Internal Server Error",
+   "retryable": true
+  }
+ },
+ "error: html": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 503,
+   "message": "HTTP 503: OpenAI API error: 503 Service Unavailable",
+   "retryable": true
+  }
+ },
+ "error: no code": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 503,
+   "message": "HTTP 503: OpenAI API error: 503 Service Unavailable",
+   "retryable": true
+  }
+ },
+ "error: no error field": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 500,
+   "message": "HTTP 500: OpenAI API error: 500 Internal Server Error",
+   "retryable": true
+  }
+ },
+ "error: null error": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 400,
+   "message": "HTTP 400: OpenAI API error: 400 Bad Request"
+  }
+ },
+ "error: plain text": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 502,
+   "message": "HTTP 502: OpenAI API error: 502 Bad Gateway",
+   "retryable": true
+  }
+ },
+ "error: retry-after-ms": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: OpenAI API error: 429 Too Many Requests",
+   "retryable": true
+  }
+ },
+ "error: string error": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "json: cannot unmarshal string into Go value of type apierror.Error"
+  }
+ },
+ "framing: bad json": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "unexpected end of JSON input"
+  }
+ },
+ "framing: comments": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "framing: crlf": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "framing: cut before any event": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "unexpected EOF"
+  }
+ },
+ "framing: cut connection": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "error": {
+   "message": "unexpected EOF"
+  }
+ },
+ "framing: data over two lines": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "framing: done after the events": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "framing: done only": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "openai: the stream ended without a response"
+  }
+ },
+ "framing: empty data": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "unexpected end of JSON input"
+  }
+ },
+ "framing: empty object": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "framing: error json without data": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "openai: the stream ended without a response"
+  }
+ },
+ "framing: event, id and retry fields": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "framing: extra blank lines": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "framing: html with status 200": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "openai: the stream ended without a response"
+  }
+ },
+ "framing: indented error json without data": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "openai: the stream ended without a response"
+  }
+ },
+ "framing: json array": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "json: cannot unmarshal array into Go value of type responses.ResponseStreamEventUnion"
+  }
+ },
+ "framing: json null": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "framing: lf": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "framing: no blank line at the end": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "error": {
+   "message": "openai: the stream ended without a response"
+  }
+ },
+ "framing: no space after the colon": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "framing: nothing at all": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "openai: the stream ended without a response"
+  }
+ },
+ "framing: one event then the end": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "openai: the stream ended without a response"
+  }
+ },
+ "framing: one newline at the end": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "error": {
+   "message": "openai: the stream ended without a response"
+  }
+ },
+ "no key": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "redirect 303": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   },
+   {
+    "method": "GET",
+    "uri": "/moved",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Referer": "http://SERVER/responses"
+    },
+    "body": "not JSON: "
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "redirect on the same host": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   },
+   {
+    "method": "POST",
+    "uri": "/moved?y=1",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json",
+     "Referer": "http://SERVER/responses"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "redirect without a location": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "error": {
+   "message": "openai: the stream ended without a response"
+  }
+ },
+ "request: conversation": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: empty parts": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "x",
+       "role": "user"
+      },
+      {
+       "content": "other role",
+       "role": "user"
+      },
+      {
+       "content": "tail",
+       "role": "assistant"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: huge max tokens": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 1099511627776,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: minimal": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: model with a query": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m?x=1\u0026y",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: model with dots": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "../../m",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: model with odd characters": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "a b%20#é+",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: model with prefix": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "models/m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: model with slash": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "vendor/model-1:free",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: negative max tokens": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: no messages": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: no model": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: odd characters": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "a\u003cb\u003e\u0026c \u2028 � bad utf-8 \u0000 nul",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"k\u003c\":\"\u003c\u0026\u003e\\u2028é\"}",
+       "call_id": "i\u003cd",
+       "name": "n\u0026m",
+       "type": "function_call"
+      },
+      {
+       "call_id": "i\u003cd",
+       "output": "�\u003c\u0026\u003e\n",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "\u003cb\u003e\u0026\u2028\u2029é 🙂 \"q\" \\ \t\u0001",
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: odd schemas": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "",
+       "name": "none",
+       "parameters": {
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      },
+      {
+       "description": "d",
+       "name": "no type",
+       "parameters": {
+        "properties": {
+         "a": {
+          "description": "\u003cx\u003e \u0026 y",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      },
+      {
+       "description": "d",
+       "name": "bad",
+       "parameters": {
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      },
+      {
+       "description": "d",
+       "name": "array",
+       "parameters": {
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      },
+      {
+       "description": "d",
+       "name": "null",
+       "parameters": {
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      },
+      {
+       "description": "d",
+       "name": "null type",
+       "parameters": {
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      },
+      {
+       "description": "d",
+       "name": "numbers",
+       "parameters": {
+        "properties": {
+         "n": {
+          "enum": [
+           1,
+           100
+          ],
+          "maximum": 9007199254740992,
+          "minimum": -1e+21,
+          "multipleOf": 0.1,
+          "type": "integer"
+         }
+        },
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      },
+      {
+       "description": "d",
+       "name": "deep",
+       "parameters": {
+        "$defs": {
+         "x": {
+          "$ref": "#/$defs/x"
+         }
+        },
+        "properties": {
+         "o": {
+          "additionalProperties": false,
+          "default": null,
+          "properties": {},
+          "required": [],
+          "type": "object"
+         }
+        },
+        "required": [
+         "o"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      },
+      {
+       "description": "no name",
+       "name": "",
+       "parameters": {
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: odd tool args": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "[1,2]",
+       "call_id": "1",
+       "name": "t",
+       "type": "function_call"
+      },
+      {
+       "arguments": "null",
+       "call_id": "2",
+       "name": "t",
+       "type": "function_call"
+      },
+      {
+       "arguments": "not json",
+       "call_id": "3",
+       "name": "t",
+       "type": "function_call"
+      },
+      {
+       "arguments": "\"s\"",
+       "call_id": "4",
+       "name": "t",
+       "type": "function_call"
+      },
+      {
+       "arguments": "{\"a\":{\"b\":[]},\"n\":null}",
+       "call_id": "5",
+       "name": "t",
+       "type": "function_call"
+      },
+      {
+       "arguments": "{\"a\":1}",
+       "call_id": "",
+       "name": "",
+       "type": "function_call"
+      },
+      {
+       "call_id": "1",
+       "output": "r",
+       "type": "function_call_output"
+      },
+      {
+       "call_id": "",
+       "output": "r",
+       "type": "function_call_output"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: parallel tools": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "one",
+       "role": "user"
+      },
+      {
+       "content": "two",
+       "role": "user"
+      },
+      {
+       "content": "let me ",
+       "role": "assistant"
+      },
+      {
+       "content": "look",
+       "role": "assistant"
+      },
+      {
+       "arguments": "{\"p\":\"x\",\"n\":9007199254740993,\"f\":1.50}",
+       "call_id": "a",
+       "name": "read",
+       "type": "function_call"
+      },
+      {
+       "arguments": "{}",
+       "call_id": "b",
+       "name": "list",
+       "type": "function_call"
+      },
+      {
+       "call_id": "a",
+       "output": "ok",
+       "type": "function_call_output"
+      },
+      {
+       "call_id": "b",
+       "output": "no such file",
+       "type": "function_call_output"
+      },
+      {
+       "content": "and then?",
+       "role": "user"
+      },
+      {
+       "arguments": "{}",
+       "call_id": "c",
+       "name": "read",
+       "type": "function_call"
+      },
+      {
+       "content": "after",
+       "role": "assistant"
+      },
+      {
+       "call_id": "c",
+       "output": "",
+       "type": "function_call_output"
+      },
+      {
+       "content": "done",
+       "role": "assistant"
+      },
+      {
+       "content": "thanks",
+       "role": "user"
+      }
+     ],
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "request: system only": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "instructions": "be brief",
+     "max_output_tokens": 16384,
+     "model": "m-1",
+     "store": false,
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "stream: all event kinds": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   },
+   {
+    "tool_call": {
+     "id": "c1",
+     "name": "echo",
+     "args": {
+      "s": 1
+     }
+    }
+   }
+  ],
+  "stop": "tool_use",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "stream: cache with another ttl": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "stream: completed twice": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: ends without completed": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo"
+  ],
+  "error": {
+   "message": "openai: the stream ended without a response"
+  }
+ },
+ "stream: ends without completed but done": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel"
+  ],
+  "error": {
+   "message": "openai: the stream ended without a response"
+  }
+ },
+ "stream: error event": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel"
+  ],
+  "error": {
+   "message": "openai: ERR_SOMETHING Something went wrong"
+  }
+ },
+ "stream: error event with an error object": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "received error while streaming: {\"type\":\"invalid_request_error\",\"code\":\"context_length_exceeded\",\"message\":\"Your input exceeds the context window of this model.\"}"
+  }
+ },
+ "stream: escapes": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "é🙂\n <&>"
+  ],
+  "parts": [
+   {
+    "text": "é🙂\n <&>"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: events after completed": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel",
+   "lo",
+   "late"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "stream: failed": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel"
+  ],
+  "error": {
+   "message": "openai:  "
+  }
+ },
+ "stream: failed rate limit": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "openai:  "
+  }
+ },
+ "stream: incomplete": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hel"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "max_tokens",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "stream: incomplete content filter": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "stop": "max_tokens",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "stream: incomplete with a tool": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "tool_call": {
+     "id": "c1",
+     "name": "echo",
+     "args": "INVALID JSON: {\"s\""
+    }
+   }
+  ],
+  "stop": "tool_use",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "stream: long line": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "3145728 bytes, sha256 5bcd44e1ae4d34173b36402d6b2f1ecdb3460aac1d66937a5fcc92beb5ec6779"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "stream: no output": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: null output": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: parallel tools": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "tool_call": {
+     "id": "c1",
+     "name": "echo",
+     "args": {
+      "s": 1
+     }
+    }
+   },
+   {
+    "tool_call": {
+     "id": "c2",
+     "name": "echo",
+     "args": {}
+    }
+   }
+  ],
+  "stop": "tool_use",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "stream: refusal": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "stream: several texts": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "a",
+   "b"
+  ],
+  "parts": [
+   {
+    "text": "a"
+   },
+   {},
+   {
+    "text": "b"
+   },
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: text odd types": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "5",
+   "",
+   "[\"a\"]",
+   "{\"a\":1}"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  }
+ },
+ "stream: tool with bad arguments": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "tool_call": {
+     "id": "c1",
+     "name": "echo",
+     "args": "INVALID JSON: {\"s\""
+    }
+   }
+  ],
+  "stop": "tool_use",
+  "usage": {
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: tool with empty arguments": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "tool_call": {
+     "id": "c1",
+     "name": "echo",
+     "args": "INVALID JSON: "
+    }
+   }
+  ],
+  "stop": "tool_use",
+  "usage": {
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: tool with null arguments": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "tool_call": {
+     "id": "c1",
+     "name": "echo",
+     "args": "INVALID JSON: "
+    }
+   }
+  ],
+  "stop": "tool_use",
+  "usage": {
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: tool with object arguments": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "tool_call": {
+     "id": "c1",
+     "name": "echo",
+     "args": "INVALID JSON: "
+    }
+   }
+  ],
+  "stop": "tool_use",
+  "usage": {
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: unknown items": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: usage \"input_tokens\":\"10\",\"output_tokens\":2.0,\"input_tokens_details\":{\"cached_tokens\":\"3\"}": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 7,
+   "output_tokens": 2,
+   "cache_read_tokens": 3,
+   "cache_write_tokens": 0,
+   "cache_read_known": true,
+   "cache_expiry_minimum": true
+  },
+  "expires": "30m0s"
+ },
+ "stream: usage \"input_tokens\":10,\"output_tokens\":2,\"input_tokens_details\":null": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 10,
+   "output_tokens": 2,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: usage \"input_tokens\":10,\"output_tokens\":2,\"input_tokens_details\":{\"cached_tokens\":-1}": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 10,
+   "output_tokens": 2,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: usage \"input_tokens\":10,\"output_tokens\":2,\"input_tokens_details\":{\"cached_tokens\":11}": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 10,
+   "output_tokens": 2,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: usage \"input_tokens\":10,\"output_tokens\":2,\"input_tokens_details\":{\"cached_tokens\":null}": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 10,
+   "output_tokens": 2,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "stream: usage \"input_tokens\":200,\"output_tokens\":2,\"input_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":150}": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 50,
+   "output_tokens": 2,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 150,
+   "cache_read_known": true,
+   "cache_expiry_minimum": true
+  },
+  "expires": "30m0s"
+ },
+ "stream: usage \"input_tokens\":200,\"output_tokens\":2,\"input_tokens_details\":{\"cached_tokens\":100,\"cache_write_tokens\":150}": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 100,
+   "output_tokens": 2,
+   "cache_read_tokens": 100,
+   "cache_write_tokens": 0,
+   "cache_read_known": true,
+   "cache_expiry_minimum": true
+  },
+  "expires": "30m0s"
+ },
+ "stream: usage \"input_tokens\":200,\"output_tokens\":2,\"input_tokens_details\":{\"cached_tokens\":50,\"cache_write_tokens\":150}": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 0,
+   "output_tokens": 2,
+   "cache_read_tokens": 50,
+   "cache_write_tokens": 150,
+   "cache_read_known": true,
+   "cache_expiry_minimum": true
+  },
+  "expires": "30m0s"
+ },
+ "stream: usage \"input_tokens\":{},\"output_tokens\":\"x\"": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/responses",
+    "headers": {
+     "Accept": "application/json",
+     "Authorization": "Bearer test-placeholder",
+     "Content-Type": "application/json"
+    },
+    "body": {
+     "input": [
+      {
+       "content": "hi",
+       "role": "user"
+      },
+      {
+       "arguments": "{\"s\":0}",
+       "call_id": "c0",
+       "name": "echo",
+       "type": "function_call"
+      },
+      {
+       "call_id": "c0",
+       "output": "0",
+       "type": "function_call_output"
+      }
+     ],
+     "instructions": "be brief",
+     "max_output_tokens": 100,
+     "model": "m-1",
+     "store": false,
+     "stream": true,
+     "tools": [
+      {
+       "description": "echo s",
+       "name": "echo",
+       "parameters": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "strict": false,
+       "type": "function"
+      }
+     ]
+    }
+   }
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ }
+}

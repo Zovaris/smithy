@@ -86,6 +86,9 @@ func schema(s json.RawMessage) map[string]any {
 	if len(s) > 0 {
 		_ = json.Unmarshal(s, &m)
 	}
+	if m == nil { // the schema was a JSON null
+		m = map[string]any{}
+	}
 	if m["type"] == nil {
 		m["type"] = "object"
 	}
