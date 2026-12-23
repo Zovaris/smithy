@@ -19,6 +19,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/board"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/linear"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
@@ -193,6 +194,45 @@ func (sv *Server) changeIdea(id, from string, f func(*idea)) (it idea, ok bool, 
 // tellIdea says s in the idea's thread, once per key; sv.mu is held.
 func (sv *Server) tellIdea(id, key, s string) {
 	_, _ = sv.appendLocked(KindIdeaNote, "", ideaNote{ID: id, Key: key, Text: s})
+}
+
+// tellSpec says in the idea's thread that the spec of one of its issues was written or given up.
+func (sv *Server) tellSpec(e events.Event) {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	for _, it := range sv.ideas {
+		for _, t := range it.Tasks {
+			if !it.isTask(t, e) {
+				continue
+			}
+			said := "The spec of " + t.Key + " was not written: " + line1(e.Detail, 300)
+			if e.Kind == "spec_written" {
+				said = "The spec of " + t.Key + " is written. Read it there and edit what you like."
+				if s, _ := auto.LoadSettings(); len(s.Statuses) > 0 {
+					said += " Move it to " + s.Statuses[0] + " to have it built."
+				}
+			}
+			if t.URL != "" {
+				said += "\n" + shortLink(t.URL, t.Key)
+			}
+			sv.tellIdea(it.ID, e.Kind+"|"+t.Key+"|"+e.T.Format(time.RFC3339), said)
+			return
+		}
+	}
+}
+
+// isTask reports whether event e is about task t: by its id, or by the Linear issue in e's link when
+// the board has it under an id of its own.
+func (it *idea) isTask(t ideaTask, e events.Event) bool {
+	switch {
+	case t.Key == "":
+		return false
+	case it.Team == "":
+		return e.Source == "board" && e.ID == t.Key
+	case e.Source == "linear":
+		return e.ID == t.Key
+	}
+	return e.Source == "board" && (e.PR == "linear:"+t.Key || strings.Contains(e.PR+"/", "/issue/"+t.Key+"/"))
 }
 
 func (sv *Server) applyIdea(e store.Event) {

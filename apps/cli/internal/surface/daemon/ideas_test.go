@@ -19,6 +19,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/board"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/linear"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
@@ -623,7 +624,10 @@ func TestACreatedIssueStaysOneHeldTaskOnASyncedBoard(t *testing.T) {
 	poll(0)
 	poll(0)
 	f.Edit("TK-1", func(i *testkit.LinearIssue) { i.State, i.StateType = "Approved", "unstarted" })
-	// The fake's updatedAt does not move, so only the linear source sees it; the board's own test covers its side.
+	// Both sources would each offer an approved issue, idea or not, so one is on from here.
+	if err := config.Set(config.UserFile(), "auto.sources", "board"); err != nil {
+		t.Fatal(err)
+	}
 	poll(1)
 }
 
@@ -815,5 +819,42 @@ func TestANewIssueNeverLandsInTheSpecStep(t *testing.T) {
 	}
 	if rest(t, sv); len(f.Issues()) != 1 || f.Issues()[0].State != "Backlog" {
 		t.Fatalf("issues %+v", f.Issues())
+	}
+}
+
+// The end of a spec is told in the thread of the idea its issue came from, whichever source had it, and
+// nowhere for any other issue.
+func TestASpecIsToldInTheIdeasThread(t *testing.T) {
+	f := withLinear(t, map[string]string{"linear.team": "TK", "auto.statuses": "Approved"})
+	path := filepath.Join(t.TempDir(), "s.db")
+	newTest(t, path)
+	sv := reopen(t, path)
+	sv.Plan = planner(plans("a", "b"))
+	c := newChat(t, sv)
+	c.say("1", "", "#smithy x")
+	c.press(c.see("t1", "Plan for"), "yes", "5")
+	c.see("t1", "2 issues created")
+	if len(f.Issues()) != 2 {
+		t.Fatalf("issues %+v", f.Issues())
+	}
+	sv = reopen(t, path) // the link is kept over a restart
+	c.use(sv)
+	at := time.Now()
+	n := func() int { c.room.mu.Lock(); defer c.room.mu.Unlock(); return len(c.room.posts) }
+	before := n()
+	sv.Ingest(events.Event{T: at, Kind: "spec_written", Source: "linear", ID: "TK-20", PR: "https://linear.app/acme/issue/TK-20/x"}, "tail:events")
+	sv.Ingest(events.Event{T: at, Kind: "spec_written", Source: "github", ID: "TK-2"}, "tail:events")
+	sv.Ingest(events.Event{T: at, Kind: "spec_written", Source: "board", ID: "B-1", PR: "https://linear.app/acme/issue/TK-20/x"}, "tail:events")
+	if c.notes(); n() != before {
+		t.Fatalf("told about another issue: %+v", c.room.posts[before:])
+	}
+	sv.Ingest(events.Event{T: at, Kind: "spec_failed", Source: "linear", ID: "TK-1", Detail: "given up after 2 runs"}, "tail:events")
+	if p := c.see("t1", "The spec of TK-1 was not written: given up after 2 runs"); !strings.Contains(p.n.Text, "\nhttps://linear.app/acme/issue/TK-1") {
+		t.Fatalf("told %q", p.n.Text)
+	}
+	sv.Ingest(events.Event{T: at, Kind: "spec_written", Source: "board", ID: "B-7", PR: "https://linear.app/acme/issue/TK-2/renamed"}, "tail:events")
+	c.see("t1", "The spec of TK-2 is written. Read it there and edit what you like. Move it to Approved to have it built.")
+	if n() != before+2 {
+		t.Fatalf("posts %+v", c.room.posts[before:])
 	}
 }

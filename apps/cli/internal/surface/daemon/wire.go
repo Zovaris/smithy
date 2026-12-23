@@ -226,6 +226,8 @@ func str(m map[string]any, k string) string { v, _ := m[k].(string); return v }
 // events.jsonl must not ask, approve or deny in the proxy's name.
 func (sv *Server) Ingest(e events.Event, source string) {
 	switch e.Kind {
+	case "spec_written", "spec_failed":
+		sv.tellSpec(e)
 	case "secret_ask":
 		if source == ProxySource {
 			if err := sv.Ask(events.DecisionID(e, ""), "Allow "+line1(e.Detail, 300)+"?", []string{"approve", "deny"}); err != nil {

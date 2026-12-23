@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Linear is a fake Linear with one team, TK, that keeps the issues created on it. Like the real one
@@ -31,6 +32,10 @@ type Linear struct {
 type LinearIssue struct {
 	ID, Identifier, URL, Title, Body, State, StateType, Project string
 	Labels                                                      []string
+	// Links are the PRs attached to it, Comments its comments.
+	Links, Comments []string
+
+	edits int // moves its updatedAt
 }
 
 // Issues are the issues created so far.
@@ -52,10 +57,11 @@ func (l *Linear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var q struct {
 		Query     string
 		Variables struct {
-			ID, Team string
-			Input    struct {
-				ID, TeamID, StateID, Title, Description, Name, ProjectID string
-				LabelIDs                                                 []string
+			ID, Team, Name, IssueID, URL string
+			Input                        struct {
+				ID, TeamID, StateID, Title, Name, ProjectID, IssueID, Body string
+				Description                                                *string
+				LabelIDs                                                   []string
 			}
 			Filter struct {
 				Name struct{ Eq string }
@@ -82,6 +88,25 @@ func (l *Linear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return l.issues[i], true
 	}
+	node := func(is LinearIssue) m {
+		ls := []m{}
+		for _, n := range is.Labels {
+			ls = append(ls, m{"name": n})
+		}
+		return m{"id": is.ID, "identifier": is.Identifier, "title": is.Title, "description": is.Body, "url": is.URL,
+			"state": m{"name": is.State, "type": is.StateType}, "labels": m{"nodes": ls}, "team": m{"key": "TK"},
+			"updatedAt": time.Date(2026, 12, 23, 10, is.edits, 0, 0, time.UTC).Format("2006-01-02T15:04:05.000Z")}
+	}
+	states := func(name string) []m {
+		out := []m{}
+		for i, s := range l.States {
+			n, typ, _ := strings.Cut(s, "/")
+			if name == "" || strings.EqualFold(n, name) {
+				out = append(out, m{"id": s, "name": n, "type": typ, "position": i})
+			}
+		}
+		return out
+	}
 	in := q.Variables.Input
 	switch {
 	case strings.Contains(q.Query, "issueCreate("):
@@ -100,7 +125,11 @@ func (l *Linear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		name, typ, _ := strings.Cut(in.StateID, "/")
 		key := "TK-" + strconv.Itoa(len(l.issues)+1)
-		is := LinearIssue{ID: in.ID, Identifier: key, URL: "https://linear.app/acme/issue/" + key + "/a-slug", Title: in.Title, Body: in.Description,
+		body := ""
+		if in.Description != nil {
+			body = *in.Description
+		}
+		is := LinearIssue{ID: in.ID, Identifier: key, URL: "https://linear.app/acme/issue/" + key + "/a-slug", Title: in.Title, Body: body,
 			State: name, StateType: typ, Project: in.ProjectID, Labels: in.LabelIDs}
 		l.issues = append(l.issues, is)
 		if fault == "lost" {
@@ -120,29 +149,36 @@ func (l *Linear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			data(m{"teams": m{"nodes": []m{}}})
 			return
 		}
-		var sts []m
-		for i, s := range l.States {
-			name, typ, _ := strings.Cut(s, "/")
-			sts = append(sts, m{"id": s, "name": name, "type": typ, "position": i})
-		}
-		data(m{"teams": m{"nodes": []m{{"id": "team-TK", "triageEnabled": l.Triage, "states": m{"nodes": sts}}}}})
+		data(m{"teams": m{"nodes": []m{{"id": "team-TK", "triageEnabled": l.Triage, "states": m{"nodes": states("")}}}}})
+	case strings.Contains(q.Query, "workflowStates("):
+		data(m{"workflowStates": m{"nodes": states(q.Variables.Name)}})
+	case strings.Contains(q.Query, "issueUpdate("):
+		l.edit(q.Variables.ID, func(is *LinearIssue) {
+			if in.Description != nil {
+				is.Body = *in.Description
+			}
+			if in.StateID != "" {
+				is.State, is.StateType, _ = strings.Cut(in.StateID, "/")
+			}
+		})
+		data(m{"issueUpdate": m{"success": true}})
+	case strings.Contains(q.Query, "commentCreate("):
+		l.edit(in.IssueID, func(is *LinearIssue) { is.Comments = append(is.Comments, in.Body) })
+		data(m{"commentCreate": m{"success": true}})
+	case strings.Contains(q.Query, "attachmentLinkURL("):
+		l.edit(q.Variables.IssueID, func(is *LinearIssue) { is.Links = append(is.Links, q.Variables.URL) })
+		data(m{"attachmentLinkURL": m{"success": true}})
 	case strings.Contains(q.Query, "issue(id"):
 		is, ok := find(q.Variables.ID)
 		if !ok {
 			fail("Entity not found: Issue")
 			return
 		}
-		data(m{"issue": m{"id": is.ID, "identifier": is.Identifier, "url": is.URL, "team": m{"key": "TK"}}})
+		data(m{"issue": node(is)})
 	case strings.Contains(q.Query, "issues("):
 		nodes := []m{}
-		for i, is := range l.issues {
-			var ls []m
-			for _, n := range is.Labels {
-				ls = append(ls, m{"name": n})
-			}
-			nodes = append(nodes, m{"id": is.ID, "identifier": is.Identifier, "title": is.Title, "description": is.Body, "url": is.URL,
-				"state": m{"name": is.State, "type": is.StateType}, "labels": m{"nodes": ls}, "team": m{"key": "TK"},
-				"updatedAt": "2026-12-23T10:00:0" + strconv.Itoa(i%10) + ".000Z"})
+		for _, is := range l.issues {
+			nodes = append(nodes, node(is))
 		}
 		data(m{"issues": m{"nodes": nodes, "pageInfo": m{"hasNextPage": false}}})
 	default:
@@ -155,9 +191,14 @@ func (l *Linear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (l *Linear) Edit(identifier string, f func(*LinearIssue)) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.edit(identifier, f)
+}
+
+func (l *Linear) edit(id string, f func(*LinearIssue)) {
 	for i := range l.issues {
-		if l.issues[i].Identifier == identifier {
-			f(&l.issues[i])
+		if is := &l.issues[i]; is.Identifier == id || is.ID == id {
+			f(is)
+			is.edits++
 		}
 	}
 }
