@@ -8,7 +8,7 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 env:
-  NODE_VERSION: '24'
+  NODE_VERSION: '26'
 # A push runs no tests when it merges a pull request: that pull request already passed them. A
 # release/* branch merged into main runs nothing at all. Merges into main or release/* from other
 # branches only warm the Go cache for the next pull requests; a direct push runs the full checks.
@@ -108,9 +108,9 @@ jobs:
           go run ./tools/rules deps
           go run ./tools/rules sync
       - name: golangci-lint (config in .golangci.yml)
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@8f25b365ccfb0031033010d663245469e2b1e7f7 # v10.0.0
         with:
-          version: v2.15.0
+          version: v2.16.0
   go:
     # Changelog, gofmt, vet, golangci-lint, go test, every offline test through the binary; into
     # main also -race, the 10s fuzz and a build of every release target.
@@ -204,10 +204,10 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - name: Install tidy (the web lint and format tool, pinned to the apps/web/tidy.json schema)
         run: |
-          curl -fsSL https://tidy.lukeed.com | TIDY_VERSION=v2.2.1 sh
+          curl -fsSL https://tidy.lukeed.com | TIDY_VERSION=v2.2.3 sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Web UI tests, typecheck, lint, build within budget (ADR 0010, 0011)
         working-directory: apps/web

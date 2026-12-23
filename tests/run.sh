@@ -22,7 +22,7 @@ go run ./tools/gen-ts --check || rc=1
 go run ./tools/changes check || rc=1
 # golangci-lint runs when installed; CI pins the version (GOLANGCI_LINT_VERSION) and always runs it.
 if [ -z "${SKIP_GO_LINT:-}" ]; then
-  GOLANGCI_LINT_VERSION=2.15.0
+  GOLANGCI_LINT_VERSION=2.16.0
   if command -v golangci-lint >/dev/null 2>&1; then
     have="$(golangci-lint version --short 2>/dev/null)"
     [ "${have#v}" = "$GOLANGCI_LINT_VERSION" ] || echo "note: golangci-lint $have here, CI pins $GOLANGCI_LINT_VERSION" >&2
