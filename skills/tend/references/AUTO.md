@@ -28,9 +28,15 @@ every item is ready, merged or blocked, or when `auto.session_hours` passes; wor
    `Speed:` headers (`route`: `smithy route` decides the tier, the roster's `build` role the model), `production` recorded; cleanup `auto`. No
    plan-line question; change a value only with `smithy batch set`.
 2. As cards move, `smithy auto report <Ref> <state> [--pr <url>]` (`Ref:` header, or
-   `<source>:<Key>` such as `linear:TES-1`): `started` at launch, `completed --pr <url>` when
-   merged or ready, `blocked` with the reason. With `auto.retry_stronger` on, an issue's first
+   `<source>:<Key>` such as `linear:TES-1`): `started` at launch, `ready --pr <url>` when
+   its pull request is ready, `completed` when it is done with no pull request, `blocked` with the
+   reason. The loop itself reports a merged pull request as completed, also after this session ended. With `auto.retry_stronger` on, an issue's first
    `blocked` prints `auto retry <Ref> on <tier>` instead: it is queued again on the next tier.
+
+Tasks with a `Base:` header are part of a chat idea. Branch from that base and open each pull
+request to it; `smithy batch init` sets merge `auto`, so warden merges each one there when it is
+green. Never merge or open a pull request from that base to the default branch: the loop opens it
+once all its tasks are in, and the user merges it.
 
 ## Rules
 - Unattended runs need workers that outlive this session: run tend where warden launches them
@@ -48,4 +54,4 @@ every item is ready, merged or blocked, or when `auto.session_hours` passes; wor
 - Stop when the user asks (`smithy auto off`): leave running batches to warden, report.
 
 ## End
-One line per issue: `auto <source:id> started|completed <pr>|blocked: <why>`, then `done:`.
+One line per issue: `auto <source:id> started|ready <pr>|completed|blocked: <why>`, then `done:`.

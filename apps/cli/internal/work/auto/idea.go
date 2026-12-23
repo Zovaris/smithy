@@ -29,6 +29,7 @@ type IdeaPR struct {
 	Branch string `json:"branch"`
 	URL    string `json:"url,omitempty"`
 	Merged bool   `json:"merged,omitempty"`
+	Closed bool   `json:"closed,omitempty"` // without merging, by a person
 }
 
 // IdeaIssue is one task of an idea. PR is the index of its pull request in Idea.PRs, -1 when it opens
@@ -354,10 +355,15 @@ func (sv *Server) ideaWork(building bool) {
 				continue
 			case p.URL != "":
 				state, _, err := sv.prOutcome(p.URL)
-				if err != nil || state != "MERGED" {
+				switch {
+				case err == nil && state == "MERGED":
+					p.Merged = true
+				case err == nil && state == "CLOSED" && !p.Closed:
+					p.Closed = true
+					_ = events.Append(events.Event{Kind: "idea_closed", ID: i.ID, PR: p.URL, Detail: i.prTitle(n)})
+				default:
 					continue
 				}
-				p.Merged = true
 			case building || !st.allIn(i, n):
 				continue
 			default:
@@ -380,7 +386,7 @@ func (sv *Server) ideaWork(building bool) {
 					case l == nil || x.PR != n || !x.Merged:
 					case p.Merged:
 						st.keepMerged(l.Source, l.Key, p.URL)
-					default:
+					case !p.Closed:
 						st.Reports = append(st.Reports, WaitingReport{Source: l.Source, ID: l.Key, State: "ready", PR: p.URL, At: now()})
 					}
 				}

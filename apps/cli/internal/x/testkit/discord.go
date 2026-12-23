@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -21,8 +22,10 @@ type Discord struct {
 	next  int
 	of    map[string]string // the channel of each thread
 	posts []DiscordPost
-	conn  *wsframe.Conn
-	seq   int
+	// NoFiles refuses attachments, as for a bot invited without that permission.
+	NoFiles bool
+	conn    *wsframe.Conn
+	seq     int
 }
 
 // DiscordPost is a message the bot sent in Place, a channel or thread id, of Channel; Text is what it
@@ -30,6 +33,7 @@ type Discord struct {
 type DiscordPost struct {
 	ID, Place, Channel, Text string
 	Buttons                  map[string]string // label to custom_id
+	File                     string            // the text of the file sent with it
 }
 
 func (d *Discord) id() string { d.next++; return strconv.Itoa(9000 + d.next) }
@@ -50,7 +54,21 @@ func (d *Discord) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	file := ""
+	if payload := r.FormValue("payload_json"); payload != "" {
+		_ = json.Unmarshal([]byte(payload), &body)
+		if d.NoFiles {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"message":"Missing Permissions","code":50013}`))
+			return
+		}
+		if f, _, err := r.FormFile("files[0]"); err == nil {
+			b, _ := io.ReadAll(f)
+			file = string(b)
+		}
+	} else {
+		_ = json.NewDecoder(r.Body).Decode(&body)
+	}
 	p := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 	reply := func(v map[string]string) { _ = json.NewEncoder(w).Encode(v) }
 	switch last := p[len(p)-1]; {
@@ -64,7 +82,7 @@ func (d *Discord) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		d.of[id] = p[1]
 		reply(map[string]string{"id": id})
 	case last == "messages":
-		m := DiscordPost{ID: d.id(), Place: p[1], Channel: cmp.Or(d.of[p[1]], p[1]), Text: body.Content, Buttons: map[string]string{}}
+		m := DiscordPost{ID: d.id(), Place: p[1], Channel: cmp.Or(d.of[p[1]], p[1]), Text: body.Content, File: file, Buttons: map[string]string{}}
 		for _, row := range body.Components {
 			for _, b := range row.Components {
 				m.Buttons[b.Label] = b.ID

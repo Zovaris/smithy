@@ -274,9 +274,12 @@ func (it *idea) isTask(t ideaTask, e events.Event) bool {
 // request goes to the idea's own branch, which smithy merges.
 func (sv *Server) tellBuild(e events.Event) (mine bool) {
 	idea, key, said := e.ID, e.Kind+"|"+e.PR, ""
-	if e.Kind == "idea_pr" {
+	switch e.Kind {
+	case "idea_pr":
 		said = "Pull request ready: " + line1(e.Detail, 120) + "\n" + line1(e.PR, 200)
-	} else {
+	case "idea_closed":
+		said = "The pull request of " + line1(e.Detail, 120) + " was closed without merging.\n" + line1(e.PR, 200)
+	default:
 		l, ok := auto.IdeaItem(e.Batch, e.Item)
 		if !ok {
 			return false
@@ -897,7 +900,7 @@ func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision,
 				return err
 			}
 			if made, _ := got.made(); len(made) > 0 {
-				key, said = "stopped-", "Stopped. What was created stays and is not built:\n" + strings.Join(made, "\n")
+				key, said = "stopped-", "Stopped. What was created stays and is not built:\n"+strings.Join(made, "\n")
 			}
 		}
 		sv.mu.Lock()
