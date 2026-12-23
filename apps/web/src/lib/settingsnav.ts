@@ -401,7 +401,8 @@ const PLAIN: Record<string, string> = {
   "auto.model_prefix": "Label prefix that picks the worker tier, as in model:cheap.",
   "auto.speed_prefix": "Label prefix that picks the check speed, as in speed:fast.",
   "auto.agent": "The agent that runs serve's orchestrator. Default: the one smithy finds.",
-  "auto.merge": "How batches serve starts merge. Production is always yours.",
+  "auto.merge":
+    "How batches serve starts merge. The default branch is yours, except with main: then smithy merges chat ideas there too.",
   "auto.retry_stronger": "A blocked issue goes back to the queue once, on the next stronger model.",
   "auto.max_per_day": "Issues launched a day at most, 50 to 200; the rest wait in the queue. 0: no daily limit.",
   "auto.max_cost_per_day": "Dollars a day at most; at the cap serve starts nothing new until tomorrow. Empty: no cap.",

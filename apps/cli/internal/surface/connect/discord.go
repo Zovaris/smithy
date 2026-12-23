@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -140,7 +141,10 @@ func (d *Discord) call1(ctx context.Context, method, path string, body, out any)
 	if u, ok := body.(upload); ok {
 		p, _ := json.Marshal(u.payload)
 		var b []byte
-		ctype, b = form(map[string]string{"payload_json": string(p)}, "files[0]", u.file)
+		for i := range u.files {
+			u.files[i].field = "files[" + strconv.Itoa(i) + "]"
+		}
+		ctype, b = forms(map[string]string{"payload_json": string(p)}, u.files)
 		rd = bytes.NewReader(b)
 	} else if body != nil {
 		b, _ := json.Marshal(body)
@@ -193,10 +197,10 @@ func (d *Discord) call1(ctx context.Context, method, path string, body, out any)
 	return 0, nil
 }
 
-// upload is a message with a file.
+// upload is a message with files.
 type upload struct {
 	payload any
-	file    Attachment
+	files   []part
 }
 
 // routeOf keeps a path's shape for errors without ids or interaction tokens.
@@ -226,6 +230,11 @@ func (d *Discord) StartChat(ctx context.Context, channel string, in Inbound, tit
 		return "", errors.New("discord: thread without an id")
 	}
 	return r.ID, nil
+}
+
+// Typing shows for 10 s, or until its next message, that the bot is writing.
+func (d *Discord) Typing(ctx context.Context, channel, thread string) error {
+	return d.call(ctx, "POST", "/channels/"+cmp.Or(thread, channel)+"/typing", nil, nil)
 }
 
 func threadName(title string) string {
@@ -335,9 +344,20 @@ func (d *Discord) Send(ctx context.Context, channel, thread string, n Note, butt
 	post := func(body any) error { return d.call(ctx, "POST", "/channels/"+ch+"/messages", body, &r) }
 	msg := d.message(n, buttons)
 	var err error
-	if n.File == nil {
+	if len(n.Media) > 0 {
+		files, left := readMedia(n.Media)
+		n.Text = notSent(n.Text, left)
+		msg = d.message(n, buttons)
+		if len(files) > 0 {
+			err = post(upload{msg, files})
+		}
+		if len(files) == 0 || isRejected(err) {
+			n.Text = notSent(n.Text, len(files))
+			err = post(d.message(n, buttons))
+		}
+	} else if n.File == nil {
 		err = post(msg)
-	} else if err = post(upload{msg, *n.File}); isRejected(err) { // a bot invited without Attach Files
+	} else if err = post(upload{msg, []part{{"", n.File.Name, []byte(n.File.Text)}}}); isRejected(err) { // a bot invited without Attach Files
 		fits := func(p Note) bool { return len([]rune(renderDiscord(p))) < 1950 }
 		if err = sendPages(ctx, *n.File, fits, func(_ context.Context, p Note) error { return post(d.message(p, nil)) }); err == nil {
 			err = post(msg)

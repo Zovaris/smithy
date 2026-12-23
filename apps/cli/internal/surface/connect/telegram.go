@@ -256,6 +256,29 @@ func (t *Telegram) Send(ctx context.Context, chat, thread string, n Note, button
 			return "", err
 		}
 	}
+	files, left := readMedia(n.Media)
+	for _, f := range files {
+		fields, method := map[string]string{"chat_id": chat}, "sendDocument"
+		if f.field = "document"; slices.Contains([]string{".png", ".jpg", ".jpeg"}, strings.ToLower(filepath.Ext(f.name))) {
+			method, f.field = "sendPhoto", "photo"
+		}
+		if thread != "" {
+			fields["message_thread_id"] = thread
+		}
+		ctype, body := forms(fields, []part{f})
+		err := t.post(ctx, method, ctype, body, nil)
+		if isRejected(err) && method == "sendPhoto" { // too long or too wide for a photo
+			f.field = "document"
+			ctype, body = forms(fields, []part{f})
+			err = t.post(ctx, "sendDocument", ctype, body, nil)
+		}
+		if isRejected(err) {
+			left++
+		} else if err != nil {
+			return "", err
+		}
+	}
+	n.Text = notSent(n.Text, left)
 	form := url.Values{"chat_id": {chat}, "text": {render(n)}, "parse_mode": {"HTML"}, "link_preview_options": {`{"is_disabled":true}`}}
 	if thread != "" {
 		form.Set("message_thread_id", thread)
@@ -270,6 +293,15 @@ func (t *Telegram) Send(ctx context.Context, chat, thread string, n Note, button
 		return "", err
 	}
 	return strconv.FormatInt(r.ID, 10), nil
+}
+
+// Typing shows for 5 s, or until its next message, that the bot is writing.
+func (t *Telegram) Typing(ctx context.Context, chat, thread string) error {
+	form := url.Values{"chat_id": {chat}, "action": {"typing"}}
+	if thread != "" {
+		form.Set("message_thread_id", thread)
+	}
+	return t.call(ctx, "sendChatAction", form, nil)
 }
 
 // tgKeyboard is an inline keyboard with one button per row.

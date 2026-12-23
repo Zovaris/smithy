@@ -2,9 +2,11 @@
 // token (Bot). Every note worth a human goes once to each channel that takes its kind, in a thread
 // per session, with buttons for a decision's options. Inbound button presses answer the decision; a
 // reply to a decision message answers it in the user's own words when the decision allows that; a
-// reply in a session's thread goes to that session as user input. Any other message does what its
-// channel's mode says, when its trigger lets it: start a session in a thread of its own, whose
-// answers come back there (chat), go to Intake (ideas), or nothing (notify). State (sent notes,
+// reply in a session's thread goes to that session as user input, and #smithy there makes an idea of
+// it. Any other message does what its channel's mode says: in chat a message starts a session in a
+// thread of its own, whose answers come back there, and #smithy goes to Intake; in ideas what its
+// trigger lets in goes to Intake; notify starts nothing. A message a chat or ideas channel leaves
+// alone gets one hint a day. State (sent notes,
 // threads, decision buttons) is a JSON file keyed by channel, so channels never meet.
 package connect
 
@@ -38,6 +40,7 @@ type Note struct {
 	Options                              []string
 	Multi                                bool
 	File                                 *Attachment
+	Media                                []string // paths of files to show with it, such as screenshots
 }
 
 // Button is one decision option; Data is opaque to the connector and comes back in Inbound.Button.
@@ -60,8 +63,9 @@ type Inbound struct {
 // Request is what a message asks a server to do: Text without its tag, By who sent it, and the
 // channel's Project ("" for the default one) and Prompt. An idea has the same shape whatever it
 // comes from: its Source ("discord"), the message's URL ("" when it has none) and an ID
-// (IdeaPrefix…) that is the same when the same message comes again.
-type Request struct{ Text, By, Name, Project, Prompt, ID, Source, URL string }
+// (IdeaPrefix…) that is the same when the same message comes again. From is the session or idea in
+// whose thread the idea was written ("" for a message in the channel); Text may then be empty.
+type Request struct{ Text, By, Name, Project, Prompt, ID, Source, URL, From string }
 
 // ChatRoot is the thread value that means the chat channel itself (not a thread in it).
 const ChatRoot = "chat:"
@@ -106,9 +110,12 @@ type decision struct {
 }
 
 type state struct {
-	Sent      map[string]time.Time `json:"sent"`
-	Threads   map[string]string    `json:"threads"`
-	Chats     map[string]bool      `json:"chats,omitempty"`
+	Sent    map[string]time.Time `json:"sent"`
+	Threads map[string]string    `json:"threads"`
+	Chats   map[string]bool      `json:"chats,omitempty"`
+	// Hears is who a message in a thread goes to ("<conn>|<thread>" to a session or idea), as several
+	// can write in one: Threads says where each of them writes.
+	Hears     map[string]string    `json:"hears,omitempty"`
 	Decisions map[string]*decision `json:"decisions"`
 	Queue     []*queued            `json:"queue,omitempty"`
 	// Targets is the server each chat user's new chats and ideas go to (absent: local).
@@ -150,7 +157,8 @@ type Hub struct {
 	mu     sync.Mutex
 	st     *state
 	logged map[string]string
-	people map[string]string // what the app calls each sender heard, by "app:id"
+	people map[string]string    // what the app calls each sender heard, by "app:id"
+	typed  map[string]time.Time // when each thread was last told that smithy works
 	link   links
 }
 
@@ -176,6 +184,9 @@ func (h *Hub) load() *state {
 	}
 	if s.Chats == nil {
 		s.Chats = map[string]bool{}
+	}
+	if s.Hears == nil {
+		s.Hears = map[string]string{}
 	}
 	if s.Targets == nil {
 		s.Targets = map[string]string{}
@@ -385,7 +396,7 @@ func (h *Hub) send(ctx context.Context, c Connector, n Note) error {
 		if hd != "" {
 			d := st.Decisions[hd]
 			if d == nil {
-				n.File = nil // sent, and an edit keeps it
+				n.File, n.Media = nil, nil // sent, and an edit keeps it
 				d = &decision{ID: n.Decision, Options: n.Options, Note: n, At: time.Now(), Refs: map[string]string{}, Multi: n.Multi}
 				st.Decisions[hd] = d
 			}
@@ -480,9 +491,10 @@ func (h *Hub) Resolve(ctx context.Context, id, answer, by string) {
 
 // Handle routes one inbound message from c: a known button answers its decision; a reply to a
 // decision message answers it in the sender's words (when Free allows); a text in a known thread
-// goes to that thread's session (or idea). Any other text may start something: in a tag channel only when
-// tagged, then by mode (a session in a thread of its own, or an idea for Intake). The rest is
-// dropped here, with no model call, and so is everything from a user the channel does not list.
+// goes to that thread's session (or idea), or with #smithy becomes an idea in the same thread. Any
+// other text may start something: #smithy an idea for Intake, else by mode and trigger (a session in
+// a thread of its own, or an idea). The rest gets a hint once a day, with no model call; a user the
+// channel does not list gets nothing.
 func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 	h.mu.Lock()
 	st := h.load()
@@ -510,7 +522,8 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 	if ch.Trigger == TriggerTag {
 		msg, called = Tagged(in.Text, in.Mention)
 	}
-	var id, answer, session, idea, start, cmdName string
+	build, hash := hashtag(in.Text, in.Mention)
+	var id, answer, session, from, idea, start, hint, cmdName string
 	cmd, outdated := false, false
 	switch {
 	case in.Picks != "":
@@ -567,8 +580,15 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 	case h.freeReply(name, cmp.Or(in.ReplyTo, in.Thread)) != "":
 		id, answer = h.freeReply(name, cmp.Or(in.ReplyTo, in.Thread)), strings.TrimSpace(in.Text)
 	case !root && h.sessionOf(name, in.Thread) != "":
-		session = h.sessionOf(name, in.Thread)
+		if session = h.sessionOf(name, in.Thread); hash && st.Chats[name+"|"+session] {
+			from, session = session, ""
+		}
+	case hash && build == "" && ch.Mode != ModeNotify:
+		hint = "Write what to build after #smithy."
+	case ch.Mode == ModeChat && hash:
+		idea = cmp.Or(IdeaOf(build), build)
 	case !called || msg == "":
+		hint = ch.hint()
 	case root && ch.commands && isServerCommand(msg):
 		cmdName, cmd = ServerCommand(msg)
 	case root && ch.commands && IdeaOf(msg) != "":
@@ -588,7 +608,23 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		reply.Text += "\nThis channel has its own project or prompt, so it always uses " + Local + "."
 	}
 	req := Request{By: by, Name: h.people[by], Source: ch.App, Project: ch.Project, Prompt: ch.Prompt}
+	if hint != "" {
+		key := name + "|hint|" + in.Thread + "|" + h.now().Format(time.DateOnly)
+		if in.Thread == in.Ref { // a message in the channel itself, as Slack gives it
+			key = name + "|hint||" + h.now().Format(time.DateOnly)
+		}
+		if _, said := st.Sent[key]; said {
+			hint = ""
+		} else {
+			st.Sent[key] = time.Now()
+			h.save()
+		}
+	}
 	h.mu.Unlock()
+	if hint != "" {
+		h.tell(ctx, c, in.Thread, Note{Kind: KindIdeaNote, Text: hint})
+		return
+	}
 	if outdated {
 		h.tell(ctx, c, in.Thread, Note{Kind: KindIdeaNote, Text: "That button no longer works: its question was answered or replaced by a newer one."})
 		return
@@ -617,7 +653,19 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		if IsIdea(session) {
 			said, _ = Tagged(said, in.Mention)
 		}
-		err = b.Input(session, said, by)
+		if err = b.Input(session, said, by); err != nil && server == Local {
+			h.tell(ctx, c, in.Thread, Note{Kind: KindChat, Text: "That message was not taken: " + text.Clean(err.Error())})
+		}
+	case from != "":
+		_, b, of := h.backend(from)
+		if b.Intake == nil {
+			return
+		}
+		req.Text, req.From, req.ID, req.URL = build, of, ideaID(name, in), linkOf(ctx, c, in)
+		if err = b.Intake(req); err != nil {
+			h.tell(ctx, c, in.Thread, notTaken(err))
+		}
+		server = Local // told here
 	case idea != "":
 		b, _ := h.server(target)
 		if b.Intake == nil {
@@ -644,15 +692,82 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 	}
 }
 
-// sessionOf is the session whose thread on connector name is thread, or ""; h.mu is held.
+// sessionOf is the session (or idea) that hears thread on connector name, or ""; h.mu is held.
 func (h *Hub) sessionOf(name, thread string) string {
-	prefix := name + "|"
+	if s := h.st.Hears[name+"|"+thread]; s != "" {
+		return s
+	}
+	prefix, first := name+"|", ""
 	for k, t := range h.st.Threads {
-		if t == thread && strings.HasPrefix(k, prefix) {
-			return strings.TrimPrefix(k, prefix)
+		if s, ok := strings.CutPrefix(k, prefix); ok && t == thread && (first == "" || s < first) {
+			first = s
 		}
 	}
-	return ""
+	return first
+}
+
+// bind gives session the thread on connector name: it writes there, and hears it when hears is set;
+// h.mu is held.
+func (h *Hub) bind(name, session, thread string, hears bool) {
+	h.st.Chats[name+"|"+session] = true
+	if thread == "" {
+		return
+	}
+	h.st.Threads[name+"|"+session] = thread
+	if hears {
+		h.st.Hears[name+"|"+thread] = session
+	}
+}
+
+// Join lets session write in the chat thread of another one, of. With hears, messages in the thread
+// go to session from now on. Joining twice changes nothing, so an event that comes again is harmless.
+func (h *Hub) Join(session, of string, hears bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	st := h.load()
+	joined := false
+	for _, c := range h.Conns {
+		if name := c.Name(); st.Chats[name+"|"+of] && !st.Chats[name+"|"+session] {
+			h.bind(name, session, st.Threads[name+"|"+of], hears)
+			joined = true
+		}
+	}
+	if joined {
+		h.save()
+	}
+}
+
+// Typing shows in the chat thread of session that smithy works, on the apps that can. They drop it
+// after 5 to 10 s, so it is sent again as the session goes on, at most every 4 s.
+func (h *Hub) Typing(ctx context.Context, session string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	st := h.load()
+	for _, c := range h.Conns {
+		r, ok := c.(*Room)
+		if !ok || !st.Chats[r.Name()+"|"+session] || h.refused(c) {
+			continue
+		}
+		t, ok := r.Bot.(typer)
+		key := r.Name() + "|" + st.Threads[r.Name()+"|"+session]
+		if !ok || h.now().Sub(h.typed[key]) < 4*time.Second {
+			continue
+		}
+		if h.typed == nil {
+			h.typed = map[string]time.Time{}
+		}
+		h.typed[key] = h.now()
+		go func(thread string) {
+			ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+			defer cancel()
+			_ = t.Typing(ctx, r.ID, thread)
+		}(st.Threads[r.Name()+"|"+session])
+	}
+}
+
+// typer is a Bot that can show that it is writing.
+type typer interface {
+	Typing(ctx context.Context, channel, thread string) error
 }
 
 // freeReply is the open decision whose message on connector name is ref, when it takes an answer
@@ -682,21 +797,24 @@ func (h *Hub) startChat(ctx context.Context, c Connector, in Inbound, req Reques
 		}
 		t, err := cs.StartChat(ctx, in, line(req.Text, 80))
 		if err != nil {
+			h.tell(ctx, c, in.Thread, Note{Kind: KindChat, Text: "No conversation was started: " + text.Clean(err.Error())})
 			return err
 		}
 		thread = t
 	}
 	session, err := start(req)
+	if err != nil && server == Local {
+		h.tell(ctx, c, thread, Note{Kind: KindChat, Text: "No conversation was started: " + text.Clean(err.Error())})
+	}
 	if err != nil || session == "" {
 		return err
 	}
 	session = Qualify(server, session)
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	st := h.load()
+	h.load()
 	h.own(c, thread)
-	st.Threads[name+"|"+session] = thread
-	st.Chats[name+"|"+session] = true
+	h.bind(name, session, thread, true)
 	h.save()
 	return nil
 }

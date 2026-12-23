@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -24,6 +25,9 @@ func appAPI(t *testing.T, noFiles bool) (url string, calls func() []string) {
 				t.Error(err)
 				return
 			}
+			if r.MultipartForm.File["files[1]"] != nil {
+				got = append(got, path+" two files")
+			}
 			for name, fs := range r.MultipartForm.File {
 				f, _ := fs[0].Open()
 				b, _ := io.ReadAll(f)
@@ -38,7 +42,7 @@ func appAPI(t *testing.T, noFiles bool) (url string, calls func() []string) {
 			b, _ := io.ReadAll(r.Body)
 			got = append(got, path+" "+string(b))
 		}
-		_, _ = w.Write([]byte(`{"id":"9","ok":true,"ts":"1.1","result":{"message_id":9}}`))
+		_, _ = w.Write([]byte(`{"id":"9","ok":true,"ts":"1.1","result":{"message_id":9},"file_id":"F1","upload_url":"http://` + r.Host + `/put"}`))
 	}))
 	t.Cleanup(srv.Close)
 	return srv.URL, func() []string { return got }
@@ -105,5 +109,51 @@ func TestAnOutdatedButtonSaysSo(t *testing.T) {
 	}
 	if got := calls(); len(got) != 1 || !strings.Contains(got[0], "That button no longer works") {
 		t.Fatalf("said %q", got)
+	}
+}
+
+func TestScreenshotsGoWithANote(t *testing.T) {
+	dir := t.TempDir()
+	shot, log := filepath.Join(dir, "phone.png"), filepath.Join(dir, "run.txt")
+	for p, b := range map[string]string{shot: "PNGDATA", log: "200 OK"} {
+		if err := os.WriteFile(p, []byte(b), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n := Note{Kind: KindChat, Text: "Look", Media: []string{shot, log, filepath.Join(dir, "gone.png")}}
+	for _, noFiles := range []bool{false, true} {
+		for _, app := range []string{"discord", "telegram", "slack"} {
+			t.Run(app, func(t *testing.T) {
+				url, calls := appAPI(t, noFiles)
+				send := map[string]func(context.Context, string, string, Note, []Button) (string, error){
+					"discord": (&Discord{Token: dTok, API: url}).Send, "telegram": (&Telegram{Base: url, Token: "1:x"}).Send, "slack": (&Slack{Base: url, Token: "xoxb-1"}).Send}[app]
+				if ref, err := send(context.Background(), "200", "7", n, nil); err != nil || ref == "" {
+					t.Fatalf("%q %v", ref, err)
+				}
+				all := strings.ReplaceAll(strings.Join(calls(), "\n"), "+", " ")
+				want := []string{"PNGDATA", "200 OK", "Look", "1 file could not be attached."}
+				if noFiles && app != "slack" { // this fake refuses only forms
+					want = []string{"Look", "2 files could not be attached."}
+					if app == "telegram" {
+						want[1] = "3 files could not be attached."
+					}
+				}
+				for _, w := range want {
+					if !strings.Contains(all, w) {
+						t.Fatalf("no %q in %.600q", w, all)
+					}
+				}
+				if app == "telegram" && !noFiles && !strings.Contains(all, "/sendPhoto file photo phone.png") {
+					t.Fatalf("a screenshot is not a photo: %.300q", all)
+				}
+			})
+		}
+	}
+	big := filepath.Join(dir, "big.png")
+	if err := os.WriteFile(big, make([]byte, maxMediaBytes), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if fs, left := readMedia([]string{shot, big}); len(fs) != 1 || left != 1 {
+		t.Fatalf("%d files, %d left", len(fs), left)
 	}
 }

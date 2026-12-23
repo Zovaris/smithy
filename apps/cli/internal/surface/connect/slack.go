@@ -218,6 +218,13 @@ func (s *Slack) Send(ctx context.Context, channel, thread string, n Note, button
 			return "", err
 		}
 	}
+	files, left := readMedia(n.Media)
+	if len(files) > 0 {
+		if err := s.upload(ctx, channel, thread, files); err != nil {
+			left += len(files)
+		}
+	}
+	n.Text = notSent(n.Text, left)
 	body := map[string]any{"channel": channel, "text": text.Clip(text.Clean(n.Title+" "+line(n.Text, 120)), 200), "blocks": slackBlocks(n, buttons),
 		"unfurl_links": false, "unfurl_media": false}
 	if thread != "" {
@@ -230,6 +237,61 @@ func (s *Slack) Send(ctx context.Context, channel, thread string, n Note, button
 		return "", err
 	}
 	return r.TS, nil
+}
+
+// upload shares files in one message. It needs the files:write scope; without it the note goes alone.
+func (s *Slack) upload(ctx context.Context, channel, thread string, files []part) error {
+	type shared struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	var done []shared
+	for _, f := range files {
+		var r struct {
+			URL string `json:"upload_url"`
+			ID  string `json:"file_id"`
+		}
+		q := url.Values{"filename": {f.name}, "length": {strconv.Itoa(len(f.data))}}
+		if err := s.call(ctx, "files.getUploadURLExternal?"+q.Encode(), s.Token, nil, &r); err != nil {
+			return err
+		}
+		if err := s.put(ctx, r.URL, f.data); err != nil {
+			return err
+		}
+		done = append(done, shared{r.ID, f.name})
+	}
+	body := map[string]any{"files": done, "channel_id": channel}
+	if thread != "" {
+		body["thread_ts"] = thread
+	}
+	return s.call(ctx, "files.completeUploadExternal", s.Token, body, nil)
+}
+
+// put sends a file to the address Slack gave for it, which must be Slack's. No token goes with it.
+func (s *Slack) put(ctx context.Context, to string, data []byte) error {
+	u, err := url.Parse(to)
+	if err != nil || s.Base == "" && (u.Scheme != "https" || u.Host != "slack.com" && !strings.HasSuffix(u.Host, ".slack.com")) {
+		return errors.New("slack: an unexpected address for a file")
+	}
+	req, err := http.NewRequestWithContext(ctx, "POST", to, bytes.NewReader(data))
+	if err != nil {
+		return errors.New("slack: an unexpected address for a file")
+	}
+	req.Header.Set("Content-Type", "application/octet-stream")
+	cl := s.Client
+	if cl == nil {
+		cl = &http.Client{Timeout: time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	}
+	resp, err := cl.Do(req)
+	if err != nil {
+		return errors.New("slack: a file was not sent")
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("slack: a file was not sent: HTTP %d", resp.StatusCode)
+	}
+	return nil
 }
 
 // Update replaces message ref and removes its buttons.

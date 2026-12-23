@@ -200,7 +200,9 @@ func batchInit(args []string) error {
 	isAuto := strings.HasPrefix(filepath.Base(td), "auto-")
 	merge := o["--merge"]
 	if merge == "" && isAuto {
-		merge = config.Get("auto.merge", "manual")
+		if merge = config.Get("auto.merge", "manual"); merge == auto.MergeMain {
+			merge = "auto" // the loop merges into the default branch, never a worker
+		}
 	}
 	if merge == "" {
 		merge = config.Get("warden.merge", "")

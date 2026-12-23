@@ -20,12 +20,12 @@ import (
 // smithy opened and an answer to a decision count in all of them.
 const (
 	ModeNotify = "notify" // starts nothing
-	ModeChat   = "chat"   // starts a session in a thread of its own
+	ModeChat   = "chat"   // starts a session in a thread of its own; with #smithy it is an idea
 	ModeIdeas  = "ideas"  // goes to Intake, which plans it and asks before it adds anything
 )
 
-// Which messages may start something: every one, or only those tagged #smithy, smithy: or with a
-// mention of the bot.
+// Which messages may start something: every one, or only those that call smithy with #smithy, smithy:
+// or a mention of the bot. In a chat channel #smithy builds, and the other two talk.
 const (
 	TriggerAll = "all"
 	TriggerTag = "tag"
@@ -176,6 +176,27 @@ func Tagged(msg, mention string) (string, bool) {
 		msg, ok = msg[m[1]:], true
 	}
 	return strings.TrimSpace(msg), ok
+}
+
+// hashtag reports whether msg holds #smithy, which asks for a plan and a build wherever it is
+// written, and returns msg without it (and without mention).
+func hashtag(msg, mention string) (string, bool) {
+	if !tagRe.MatchString(msg) {
+		return "", false
+	}
+	msg, _ = Tagged(msg, mention)
+	return msg, true
+}
+
+// hint is what the channel answers, once a day, to a message it leaves alone; "" for none.
+func (c Channel) hint() string {
+	switch {
+	case c.Mode == ModeIdeas:
+		return "Start with #smithy to have it planned."
+	case c.Mode == ModeChat && c.Trigger == TriggerTag:
+		return "Mention me to talk, or start with #smithy to have it planned."
+	}
+	return ""
 }
 
 // Status is a configured channel and why it is off ("" when it can run).

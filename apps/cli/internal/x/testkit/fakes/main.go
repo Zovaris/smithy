@@ -274,6 +274,12 @@ type github struct {
 
 type pull struct{ title, head, base, state string }
 
+// sha is the commit at the end of branch.
+func (g *github) sha(branch string) string {
+	out, _ := exec.Command("git", "-c", "safe.directory=*", "--git-dir", filepath.Join(g.root, "acme/shop.git"), "rev-parse", "-q", "--verify", "refs/heads/"+branch).Output() //nolint:gosec // a test's own arguments
+	return strings.TrimSpace(string(out))
+}
+
 // merge moves the base branch of pull request n to its head, which must hold it. g.mu is held.
 func (g *github) merge(n int) error {
 	if n < 1 || n > len(g.prs) || g.prs[n-1].state != "OPEN" {
@@ -333,11 +339,15 @@ func (g *github) api(w http.ResponseWriter, r *http.Request) {
 	node := func(n int) m {
 		p := g.prs[n-1]
 		return m{"id": fmt.Sprint("PR", n), "number": n, "title": p.title, "url": prURL(n), "state": p.state, "mergeable": "MERGEABLE", "reviewDecision": "",
-			"headRefName": p.head, "baseRefName": p.base, "headRefOid": strings.Repeat("a", 40), "isDraft": false, "headRepositoryOwner": m{"login": "acme"},
+			"headRefName": p.head, "baseRefName": p.base, "headRefOid": g.sha(p.head), "isDraft": false, "headRepositoryOwner": m{"login": "acme"},
 			"comments": m{"nodes": []m{}, "totalCount": 0}, "reviews": m{"nodes": []m{}, "totalCount": 0}, "reviewThreads": m{"nodes": []m{}},
 			"commits": m{"totalCount": 1, "nodes": []m{}}, "statusCheckRollup": m{"nodes": []m{}}}
 	}
 	switch {
+	case strings.HasPrefix(r.URL.Path, "/repos/acme/shop/branches/"): // no required check
+		reply(m{"name": "main", "protected": false})
+	case strings.HasPrefix(r.URL.Path, "/repos/acme/shop/rules/branches/"):
+		reply([]m{})
 	case r.URL.Path == "/" || r.URL.Path == "/user":
 		reply(m{"login": "e2e"})
 	case strings.Contains(q.Query, "createPullRequest("):

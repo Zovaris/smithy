@@ -229,7 +229,7 @@ func (sv *Server) Ingest(e events.Event, source string) {
 	switch e.Kind {
 	case "spec_written", "spec_failed":
 		sv.tellSpec(e)
-	case "idea_pr", "idea_closed", "idea_unmerged", "outcome", "retry_stronger":
+	case "idea_pr", "idea_closed", "idea_merged", "idea_show", "idea_shipped", "idea_unshipped", "idea_unmerged", "outcome", "retry_stronger":
 		sv.tellBuild(e)
 	case "secret_ask":
 		if source == ProxySource {
@@ -320,6 +320,8 @@ func RouteBack(d Decision, o Outcome) error {
 	kind, rest, _ := strings.Cut(d.ID, ":")
 	by := text.Clean(o.By)
 	switch kind {
+	case "mode":
+		return answerMode(d, o)
 	case "secret":
 		if o.Answer != "approve" && o.Answer != "deny" {
 			return fmt.Errorf("secret answer must be approve or deny, got %q", o.Answer)

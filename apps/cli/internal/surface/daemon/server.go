@@ -136,9 +136,11 @@ type Server struct {
 	decisions map[string]*Decision
 	routed    map[string]bool
 	ideas     map[string]*idea
-	ideaWork  map[string]bool // the idea states a worker runs on
-	ideaNow   string          // the idea the planner has
-	ideaWaits []time.Duration // replaces ideaWaits (tests)
+	ideaWork  map[string]bool   // the idea states a worker runs on
+	ideaNow   string            // the idea the planner has
+	talkMu    sync.Mutex        // one message in an idea's thread at a time; taken before mu
+	toldFacts map[string]string // how the idea stood when each session in its thread was last told; under talkMu
+	ideaWaits []time.Duration   // replaces ideaWaits (tests)
 	// toolInstalled replaces installed (tests).
 	toolInstalled func(name string) bool
 	// toolsInstallable and installTool replace miseWorks and installTool (tests).
@@ -336,6 +338,9 @@ func (sv *Server) Answer(id, answer, by string) (Outcome, error) {
 	if strings.HasPrefix(id, events.SecretPrefix) {
 		return sv.answerSecret(id, answer, by)
 	}
+	if o, ok, err := sv.planReply(id, answer, by); ok {
+		return o, err
+	}
 	sv.mu.Lock()
 	o, err := sv.answerLocked(id, answer, by)
 	var d Decision
@@ -362,7 +367,12 @@ func (sv *Server) answerLocked(id, answer, by string) (Outcome, error) {
 	if len(d.Options) > 0 && !d.Other && !FreeAnswer(id) && !picked(d, answer) {
 		return Outcome{}, fmt.Errorf("%w: answer must be one of %s", errBadRequest, strings.Join(d.Options, ", "))
 	}
-	o := Outcome{ID: id, Answer: answer, By: by, At: time.Now().UTC()}
+	return sv.recordLocked(d, answer, by)
+}
+
+// recordLocked records answer as the outcome of the open decision d, whatever its options.
+func (sv *Server) recordLocked(d *Decision, answer, by string) (Outcome, error) {
+	o := Outcome{ID: d.ID, Answer: answer, By: by, At: time.Now().UTC()}
 	if _, err := sv.appendLocked(KindAnswered, "", o); err != nil {
 		return Outcome{}, err
 	}
@@ -881,6 +891,14 @@ func (sv *Server) ask(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil || req.Question == "" || len(req.Options) > 6 || len(req.Previews) > len(req.Options) || !previewsFit(req.Previews) {
 		writeJSON(w, 400, map[string]string{"error": "body must be {\"id\":…,\"question\":…,\"options\":[…]}"})
+		return
+	}
+	if mode, key, ok := modeOf(req.ID); ok && cardID(key) {
+		if err := sv.askMode(mode, req.ID, req.Session); err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]string{"id": req.ID})
 		return
 	}
 	parts := strings.Split(strings.TrimPrefix(req.ID, "decide:"), "/")

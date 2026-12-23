@@ -26,7 +26,7 @@ var enums = map[string][]string{
 	"daemon.mode":                  {"attached", "linger", "persistent"},
 	"remote.tailnet":               {"on", "off"},
 	"notify.style":                 {"emoji", "plain"},
-	"auto.merge":                   {"manual", "auto"},
+	"auto.merge":                   {"manual", "auto", "main"},
 	"ui.theme":                     {"steel", "frost", "plum", "moss", "dune", "dusk", "rose", "flexoki", "tinta"},
 	"ui.transparency":              {"auto", "on", "off"},
 	"ui.images":                    {"hover", "inline"},

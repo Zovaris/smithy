@@ -101,6 +101,7 @@ type State struct {
 	Specs    map[string]*SpecIssue `json:"specs,omitempty"`     // "<source>:<key>": issues that were in auto.spec_statuses
 	SpecRuns map[string]int        `json:"spec_runs,omitempty"` // spec agent runs per local day; they count toward auto.max_per_day
 	Ideas    map[string]*Idea      `json:"ideas,omitempty"`     // chat ideas whose issues smithy made, by id
+	Shows    map[string]*Show      `json:"shows,omitempty"`     // what was shown of ideas' pull requests, by link
 	Reports  []WaitingReport       `json:"reports,omitempty"`   // reports of agents that have no key; the loop sends them
 }
 
@@ -997,7 +998,7 @@ func batchStarted(dir string) bool {
 	return false
 }
 
-type cardState struct{ id, state string }
+type cardState struct{ batch, id, state string }
 
 // cardStates are the cards with a state of every warden batch over dir.
 func cardStates(dir string) []cardState {
@@ -1029,7 +1030,7 @@ func cardStates(dir string) []cardState {
 				State string `json:"state"`
 			}
 			if raw, err := os.ReadFile(filepath.Join(bd, c.Name())); err == nil && json.Unmarshal(raw, &card) == nil && card.State != "" {
-				out = append(out, cardState{strings.TrimSuffix(c.Name(), ".json"), card.State})
+				out = append(out, cardState{b.Name(), strings.TrimSuffix(c.Name(), ".json"), card.State})
 			}
 		}
 	}

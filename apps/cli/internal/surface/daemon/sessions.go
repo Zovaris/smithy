@@ -435,6 +435,11 @@ func (sv *Server) StartSessionEffort(agent, model, effort, dir, msg, by string) 
 
 // newSession starts a session; instructions are the standing ones of the chat channel it came from.
 func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by, instructions string) (Session, error) {
+	return sv.newSessionIn("", parent, agent, model, effort, dir, msg, by, instructions)
+}
+
+// newSessionIn is newSession for one that answers in the chat thread of thread, an idea ("": none).
+func (sv *Server) newSessionIn(thread, parent, agent, model, effort, dir, msg, by, instructions string) (Session, error) {
 	if len(msg) > MaxMessage {
 		return Session{}, fmt.Errorf("%w: message over %d bytes", errBadRequest, MaxMessage)
 	}
@@ -514,7 +519,8 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by, instruc
 	}
 	sv.setBus(r, id)
 	now := time.Now().UTC()
-	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Title: titleOf(msg), Status: StatusDone, Created: now, Updated: now, Parent: parent}
+	title, _, _ := strings.Cut(msg, "\n\n"+factsMark)
+	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Title: titleOf(title), Status: StatusDone, Created: now, Updated: now, Parent: parent, Thread: thread}
 	sv.attachRole(r, id, s)
 	instruct(r, instructions)
 	ctx, cancel := context.WithCancel(sv.ctx())

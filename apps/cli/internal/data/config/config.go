@@ -107,7 +107,7 @@ var Known = []Setting{
 	{"auto.sandbox_domains", "", "smithy agent", "comma list of extra hosts a native-sandboxed worker may reach (github.com, api.github.com, api.anthropic.com, api.linear.app always)"},
 	{"auto.sandbox_weaker_net", "true", "smithy agent", "macOS native sandbox: enableWeakerNetworkIsolation so gh and other Go CLIs can verify TLS (opens the system TLS trust service to the worker); false turns it off and gh then fails inside workers"},
 	{"ci.none", "false", "smithy verify", "true: this repo has no CI, so verify, wait and pr merge take a fresh passing local test receipt (smithy receipt run, clean tree, tests ran) on the PR's head commit as green instead of PR checks; no such receipt keeps the PR pending. false: PR checks only, and no checks is never green"},
-	{"auto.merge", "manual", "tend auto", "merge mode for auto batches (production stays the user's, always)"},
+	{"auto.merge", "manual", "tend auto", "merge mode for auto batches: manual, auto (all but the default branch), main (also merges the pull requests of chat ideas there, once their checks pass)"},
 	{"notify.telegram.chat", "", "smithy auto serve", "Telegram chat id serve notifies (bot token: smithy auth set telegram); empty = no notifications"},
 	{"notify.style", "plain", "smithy auto serve", "Telegram message look: emoji (an icon per line) or plain (status tag, one monospace detail line, no emoji)"},
 	{"notify.kinds", "pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited,spec_written,spec_failed", "smithy auto serve", "comma list of notification kinds sent to Telegram"},

@@ -156,6 +156,9 @@ var checkTools = []string{"go test", "go vet", "go build", "gofmt -l", "go fmt",
 var installTools = []string{"npm ci", "pnpm install --frozen-lockfile", "yarn install --frozen-lockfile", "yarn install --immutable",
 	"bun install --frozen-lockfile", "go mod download", "cargo fetch --locked", "uv sync --locked", "uv sync", "poetry install"}
 
+// ShowEnv names the folder in which the agent that shows a pull request writes its scripts and files.
+const ShowEnv = "SMITHY_SHOW_DIR"
+
 // AutoTools are the only tools a claude session under --profile auto may use; everything else
 // is denied (permission mode dontAsk), so an unattended run never asks and never bypasses.
 // smithy itself is allowed only by the absolute paths in Options.SmithyBins.
@@ -183,6 +186,10 @@ func AutoTools(smithy []string) []string {
 		if filepath.IsAbs(b) {
 			t = append(t, "Bash("+b+" *)", "Bash('"+b+"' *)", "Bash(\""+b+"\" *)")
 		}
+	}
+	// the scripts an agent writes to show what was built (work/auto/show.go)
+	if d := os.Getenv(ShowEnv); filepath.IsAbs(d) {
+		t = append(t, "Bash(node "+d+"/work/*)")
 	}
 	// the scripts of the skills installed next to smithy's own
 	for _, r := range skillRoots(smithy) {

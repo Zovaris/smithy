@@ -83,6 +83,7 @@ func (h *Hub) Rekey(from, to string) {
 	p := from + "|"
 	rename(st.Threads, p, to+"|")
 	rename(st.Chats, p, to+"|")
+	rename(st.Hears, p, to+"|")
 	rename(st.Sent, p, to+"|")
 	for _, d := range st.Decisions {
 		if ref, ok := d.Refs[from]; ok {

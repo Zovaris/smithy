@@ -52,7 +52,8 @@ const (
 )
 
 // What an idea waits for: the planner, answers, a yes, its tasks to be created, or a person after
-// that failed. The last three states are ends.
+// that failed. The last three states are ends. An idea in planned with a Change has a reply the planner
+// still reads.
 const (
 	ideaQueued   = "queued"
 	ideaAsking   = "asking"
@@ -75,20 +76,26 @@ type ideaTask struct {
 
 // idea is one idea from its message to its issues.
 type idea struct {
-	ID        string     `json:"id"`
-	State     string     `json:"state"`
-	Source    string     `json:"source,omitempty"`
-	By        string     `json:"by,omitempty"`
-	Name      string     `json:"name,omitempty"` // of By, as the app shows it
-	Text      string     `json:"text"`
-	URL       string     `json:"url,omitempty"`
-	Project   string     `json:"project,omitempty"`
+	ID      string `json:"id"`
+	State   string `json:"state"`
+	Source  string `json:"source,omitempty"`
+	By      string `json:"by,omitempty"`
+	Name    string `json:"name,omitempty"` // of By, as the app shows it
+	Text    string `json:"text"`
+	URL     string `json:"url,omitempty"`
+	Project string `json:"project,omitempty"`
+	Prompt  string `json:"prompt,omitempty"` // of the channel it came from
+	// From is the session or idea in whose chat thread #smithy made it, Talk what was said there and
+	// Earlier how that idea stood; "" for one from a message in the channel.
+	From      string     `json:"from,omitempty"`
+	Talk      string     `json:"talk,omitempty"`
+	Earlier   string     `json:"earlier,omitempty"`
 	Questions []string   `json:"questions,omitempty"`
 	Answers   string     `json:"answers,omitempty"`
 	Tasks     []ideaTask `json:"tasks,omitempty"`
 	// Rev counts the plans shown, from 1; 0 is a plan from before v0.33, whose tasks have no spec.
 	Rev       int      `json:"rev,omitempty"`
-	Change    string   `json:"change,omitempty"` // what the plan being made changes in the one stored here
+	Change    string   `json:"change,omitempty"` // a reply to the plan for the planner to answer or carry out
 	Summary   string   `json:"summary,omitempty"`
 	Stack     string   `json:"stack,omitempty"`
 	Decisions []string `json:"decisions,omitempty"`
@@ -99,9 +106,12 @@ type idea struct {
 	Next      string   `json:"next,omitempty"`     // once done, what a person has to do for the build
 	// Team is the Linear team the plan named; "" is the board. It is fixed with the plan, so a yes
 	// creates what was asked and a failing Linear never falls back to a second task on the board.
-	Team  string `json:"team,omitempty"`
-	Tries int    `json:"tries,omitempty"` // how often creating failed and a person was asked
-	Error string `json:"error,omitempty"`
+	Team string `json:"team,omitempty"`
+	// Onto is the open pull request that this idea changes, OntoBranch its branch.
+	Onto       string `json:"onto,omitempty"`
+	OntoBranch string `json:"onto_branch,omitempty"`
+	Tries      int    `json:"tries,omitempty"` // how often creating failed and a person was asked
+	Error      string `json:"error,omitempty"`
 
 	seq int64 // the event that brought it: ideas are planned in this order
 }
@@ -111,6 +121,7 @@ type ideaNote struct {
 	ID   string `json:"id"`
 	Key  string `json:"key"`
 	Text string `json:"text"`
+	Show string `json:"show,omitempty"` // the pull request whose files go with it
 }
 
 // Decision ids of an idea: its questions take a free answer (FreeAnswer), and each failed creation asks
@@ -131,10 +142,16 @@ func (it *idea) planID() string {
 	return "intake:" + it.ID + "/plan-" + strconv.Itoa(it.Rev) + "-" + hex.EncodeToString(h[:6])
 }
 
+// The answers to a failed creation; plans from before v0.33 asked with them in lower case.
 const (
-	tryAgain = "try again"
-	stopHere = "stop"
+	tryAgain = "Try again"
+	stopHere = "Stop"
 )
+
+// is reports whether said is the answer word, however it is written.
+func is(said, word string) bool {
+	return strings.EqualFold(strings.TrimRight(strings.TrimSpace(said), ".! "), word)
+}
 
 // ideaOf is the idea a decision id belongs to, "" for any other decision.
 func ideaOf(decision string) string {
@@ -152,7 +169,7 @@ var ideaIDRe = lazyre.Lazy(`^` + connect.IdeaPrefix + `[0-9a-f]{16}$`)
 // they came. An id that is known already is the same message again and does nothing. The error says
 // why an idea was not taken, for its author.
 func (sv *Server) Intake(q connect.Request) error {
-	it := &idea{ID: q.ID, State: ideaQueued, Source: line1(q.Source, 40), By: line1(q.By, 120), Name: connect.ShownName(q.Name), Text: text.Cut(strings.TrimSpace(q.Text), 2000), Project: q.Project}
+	it := &idea{ID: q.ID, State: ideaQueued, Source: line1(q.Source, 40), By: line1(q.By, 120), Name: connect.ShownName(q.Name), Text: text.Cut(strings.TrimSpace(q.Text), 2000), Project: q.Project, Prompt: q.Prompt}
 	if !ideaIDRe.MatchString(it.ID) {
 		b := make([]byte, 8)
 		_, _ = rand.Read(b)
@@ -160,6 +177,11 @@ func (sv *Server) Intake(q connect.Request) error {
 	}
 	if u, err := url.Parse(q.URL); err == nil && u.Scheme == "https" && u.Host != "" && len(q.URL) <= 500 && !strings.ContainsAny(q.URL, " <>()") {
 		it.URL = q.URL
+	}
+	if q.From != "" {
+		if taken, err := sv.follow(it, q.From); taken || err != nil {
+			return err
+		}
 	}
 	if it.Text == "" {
 		return errors.New("the idea is empty")
@@ -277,10 +299,25 @@ func (it *idea) isTask(t ideaTask, e events.Event) bool {
 // request goes to the idea's own branch, which smithy merges.
 func (sv *Server) tellBuild(e events.Event) (mine bool) {
 	idea, key, said := e.ID, e.Kind+"|"+e.PR, ""
+	const trying = "\nI am trying it out now, and post here what it does."
 	switch e.Kind {
+	case "idea_merged":
+		sv.closeShips(e.ID, e.PR)
+		return false
+	case "idea_show":
+		sv.tellShow(e)
+		return false
+	case "idea_shipped":
+		key += "|" + e.T.Format(time.RFC3339)
+		said = "Merged: " + line1(e.Detail, 120) + "\n" + line1(e.PR, 200) + "\nWrite here if you want something changed."
+	case "idea_unshipped":
+		key += "|" + e.T.Format(time.RFC3339)
+		said = "Not merged yet: " + line1(e.Detail, 300) + "\n" + line1(e.PR, 200) + "\nI merge it when that is fixed. Write here to sort it out with me."
 	case "idea_pr":
-		said = "Pull request ready: " + line1(e.Detail, 120) + "\n" + line1(e.PR, 200)
+		key += "|" + e.T.Format(time.RFC3339)
+		said = "Pull request ready: " + line1(e.Detail, 120) + "\n" + line1(e.PR, 200) + trying
 	case "idea_closed":
+		sv.closeShips(e.ID, e.PR)
 		said = "The pull request of " + line1(e.Detail, 120) + " was closed without merging.\n" + line1(e.PR, 200)
 	default:
 		l, ok := auto.IdeaItem(e.Batch, e.Item)
@@ -288,6 +325,7 @@ func (sv *Server) tellBuild(e events.Event) (mine bool) {
 			return false
 		}
 		mine = l.Branch != ""
+		sv.tellRun(l, e)
 		idea, key = l.Idea, e.Kind+"|"+e.Detail+"|"+e.Batch+"/"+e.Item+"|"+e.PR
 		id, waits := l.Issue.ID, ""
 		if mine {
@@ -298,18 +336,15 @@ func (sv *Server) tellBuild(e events.Event) (mine bool) {
 			if mine || e.PR == "" {
 				return mine
 			}
-			said = "Pull request ready: " + id + " " + line1(l.Issue.Title, 90) + "\n" + line1(e.PR, 200)
+			said = "Pull request ready: " + id + " " + line1(l.Issue.Title, 90) + "\n" + line1(e.PR, 200) + trying
 		case "stage blocked", "stage failed":
-			why := line1(str(readCard(e.Batch, e.Item), "note"), 300)
-			if proof.Secret(why) != "" {
-				why = "the reason looks like it carries a secret; it is in the task's card"
-			}
-			said = id + " is blocked: " + strings.TrimRight(cmp.Or(why, "the worker gave no reason"), ". ") + "." + waits
-			if s, _ := auto.LoadSettings(); len(s.Statuses) > 0 {
-				said += "\nWhen that is fixed, move " + id + " to " + s.Statuses[0] + " again."
-			}
-			key += "|" + e.T.Format(time.RFC3339)
+			sv.askBlocked(l, e.Batch, e.Item, e.T)
+			return mine
+		case "outcome merged":
+			sv.closeShips(idea, e.PR)
+			return mine
 		case "outcome closed":
+			sv.closeShips(idea, e.PR)
 			said = "The pull request of " + id + " was closed without merging." + waits + "\n" + line1(e.PR, 200)
 		default:
 			switch e.Kind {
@@ -409,7 +444,7 @@ func (sv *Server) workOn(ctx context.Context, state string, step func(context.Co
 	next := func() *idea {
 		var first *idea
 		for _, it := range sv.ideas {
-			if it.State == state && (first == nil || it.seq < first.seq) {
+			if (it.State == state || state == ideaQueued && (it.State == ideaPlanned || it.State == ideaDone) && it.Change != "") && (first == nil || it.seq < first.seq) {
 				first = it
 			}
 		}
@@ -466,24 +501,27 @@ func (sv *Server) moveIdea(id, from string, f func(*idea)) (idea, bool) {
 }
 
 // planIdea has it planned and asks its questions or for a yes. The model only proposes: an idea gets
-// one round of questions, and a plan must pass check. A change that fails leaves the plan as it was.
+// one round of questions, and a plan must pass check.
 func (sv *Server) planIdea(ctx context.Context, it idea) {
-	next, err := sv.plan(ctx, it)
+	if it.State == ideaDone {
+		sv.readShown(ctx, it)
+		return
+	}
+	next, answer, err := sv.plan(ctx, it)
 	if ctx.Err() != nil {
 		return
 	}
-	unchanged := ""
+	if it.State == ideaPlanned {
+		sv.replied(it, next, answer, err)
+		return
+	}
 	got, ok := sv.moveIdea(it.ID, ideaQueued, func(x *idea) {
 		if err != nil {
 			why := line1(err.Error(), 400)
 			if proof.Secret(why) != "" {
 				why = "the planner failed"
 			}
-			if x.Change = ""; x.Rev > 0 {
-				x.State, unchanged = ideaPlanned, why
-				return
-			}
-			x.State, x.Error = ideaFailed, why+"\nTo try again, write it in the channel as a new message."
+			x.State, x.Error = ideaFailed, why+"\nTo try again, write #smithy here."
 			return
 		}
 		seq := x.seq
@@ -491,50 +529,53 @@ func (sv *Server) planIdea(ctx context.Context, it idea) {
 		x.seq = seq
 	})
 	if ok {
-		if unchanged != "" {
-			sv.mu.Lock()
-			sv.tellIdea(it.ID, "unchanged-"+strconv.Itoa(got.Rev), "The plan was not changed: "+unchanged)
-			sv.mu.Unlock()
-		}
 		if err := sv.askIdea(got); err != nil && sv.log != nil {
 			sv.log("idea " + it.ID + ": " + err.Error())
 		}
 	}
 }
 
-func (sv *Server) plan(ctx context.Context, it idea) (idea, error) {
+// plan is it with what the planner made of it: questions, a plan, or for a reply to a plan also an
+// answer that leaves the plan alone.
+func (sv *Server) plan(ctx context.Context, it idea) (next idea, answer string, err error) {
 	dir := it.Project
 	if dir != "" {
-		var err error
 		if dir, err = cleanDir(dir); err != nil {
-			return it, fmt.Errorf("the channel's project: %w", err)
+			return it, "", fmt.Errorf("the channel's project: %w", err)
 		}
 	}
 	team, err := linear.IntakeTeam(dir)
 	if err != nil {
-		return it, err
+		return it, "", err
 	}
 	run := sv.Plan
 	if run == nil {
 		run = AgentPlan
 	}
-	q := PlanAsk{Idea: it.Text, Questions: it.Questions, Answers: it.Answers}
+	q := PlanAsk{Idea: it.Text, Questions: it.Questions, Answers: it.Answers, Talk: it.Talk, Earlier: it.Earlier}
 	if it.Rev > 0 {
 		q.Plan, q.Change = it.planDoc(), it.Change
+		q.Built = it.State == ideaDone
+		if q.Built {
+			_, q.Branch = auto.LastShown(it.ID)
+		}
 	}
 	r, err := run(ctx, dir, q)
 	if err != nil {
-		return it, err
+		return it, "", err
+	}
+	if it.Rev > 0 && r.Answer != "" {
+		return it, r.Answer, nil
 	}
 	if len(it.Questions) == 0 && it.Rev == 0 && len(r.Questions) > 0 {
 		it.State, it.Questions = ideaAsking, r.Questions[:min(len(r.Questions), MaxQuestions)]
 		if s := proof.Secret(strings.Join(it.Questions, "\n")); s != "" {
-			return it, fmt.Errorf("the planner's questions look like they carry a secret (%s)", s)
+			return it, "", fmt.Errorf("the planner's questions look like they carry a secret (%s)", s)
 		}
-		return it, nil
+		return it, "", nil
 	}
 	if err := r.check(); err != nil {
-		return it, err
+		return it, "", err
 	}
 	have := sv.toolInstalled
 	if have == nil {
@@ -550,7 +591,7 @@ func (sv *Server) plan(ctx context.Context, it idea) (idea, error) {
 	for _, t := range r.Tasks {
 		it.Tasks = append(it.Tasks, ideaTask{PlanTask: t, UUID: uuid4()})
 	}
-	return it, nil
+	return it, "", nil
 }
 
 // uuid4 is a random UUID v4, the form Linear takes for an id the client picks.
@@ -677,7 +718,13 @@ func (it *idea) record(ready bool) auto.Idea {
 	}
 	at := map[int]int{}
 	stem := auto.IdeaBranch + cmp.Or(text.Cut(names.Slug(out.Title), 40), "plan") + "-" + it.ID[max(len(it.ID)-4, 0):]
+	if it.Onto != "" && !it.Manual {
+		in, stem = map[int]int{1: 2}, auto.IdeaBranch+"change-"+it.ID[max(len(it.ID)-8, 0):]
+	}
 	for _, t := range it.Tasks {
+		if it.Onto != "" {
+			t.PR = 1 // all of it goes into the pull request it changes
+		}
 		x := auto.IdeaIssue{Source: source, Key: it.trackerKey(t), ID: t.Key, Title: t.Title, URL: shortLink(t.URL, t.Key), PR: -1}
 		if !it.Manual && in[t.PR] > 1 {
 			if _, ok := at[t.PR]; !ok {
@@ -686,7 +733,7 @@ func (it *idea) record(ready bool) auto.Idea {
 				if len(in) > 1 {
 					branch += "-" + strconv.Itoa(t.PR)
 				}
-				out.PRs = append(out.PRs, auto.IdeaPR{Branch: branch})
+				out.PRs = append(out.PRs, auto.IdeaPR{Branch: branch, From: it.OntoBranch, Update: it.Onto})
 			}
 			x.PR = at[t.PR]
 		}
@@ -749,8 +796,8 @@ func stepStatuses(dir string) []string {
 // nextStep is what a person has to do for the created issues to be built, "" for nothing: what stops
 // smithy auto or, for issues that wait, how to approve one.
 func (it *idea) nextStep() string {
-	s, err := auto.LoadSettings() // the names are read even when another setting is wrong
 	if it.Rev == 0 || it.Manual {
+		s, _ := auto.LoadSettings() // the names are read even when another setting is wrong
 		switch {
 		case it.Team == "":
 			return "To build one, remove its label " + board.IntakeLabel + " and give it the label " + s.Label + "."
@@ -759,6 +806,12 @@ func (it *idea) nextStep() string {
 		}
 		return "To build one, add the label " + s.Label + "."
 	}
+	return it.autoOff()
+}
+
+// autoOff is what keeps smithy auto from building the idea's issues, "" when nothing does.
+func (it *idea) autoOff() string {
+	s, err := auto.LoadSettings()
 	source := "board"
 	if it.Team != "" && !(slices.Contains(s.Sources, "board") && board.LinearSync()) {
 		source = "linear"
@@ -877,6 +930,14 @@ func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision,
 			}
 			return next(d, o)
 		}
+		if _, _, ok := shipOf(d.ID); ok {
+			sv.answerShip(d, o)
+			return nil
+		}
+		if _, ok := blockedOf(d.ID); ok {
+			sv.answerBlocked(d, o)
+			return nil
+		}
 		sv.mu.Lock()
 		it := sv.ideas[id]
 		var from string
@@ -887,8 +948,7 @@ func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision,
 		if it == nil {
 			return fmt.Errorf("idea %s not found", id)
 		}
-		said, stopped := "", false
-		key := "said-"
+		stopped := false
 		got, ok, err := sv.changeIdea(id, from, func(x *idea) {
 			switch {
 			case from == ideaAsking:
@@ -897,7 +957,7 @@ func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision,
 					x.State, x.Answers = ideaFailed, ""
 					x.Error = "The answer looks like it carries a secret (" + r + "), so this idea was dropped. Delete it, and write the idea in the channel again without it."
 				}
-			case from == ideaStuck && o.Answer == tryAgain:
+			case from == ideaStuck && is(o.Answer, tryAgain):
 				x.State = ideaCreating
 			case from == ideaStuck:
 				x.State, stopped = ideaDropped, x.Rev > 0
@@ -905,16 +965,8 @@ func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision,
 				x.State = ideaDropped
 			case planAnswer(o.Answer) != "":
 				x.State, x.Manual = ideaCreating, x.Rev == 0 || planAnswer(o.Answer) == planManual
-			case x.Rev == 0 || x.Rev > MaxChanges:
-				x.State = ideaDropped // no option of that plan: Answer refuses it
 			default:
-				x.Rev++
-				change := text.Cut(strings.TrimSpace(o.Answer), 2000)
-				if r := proof.Secret(change); r != "" {
-					said = "The change looks like it carries a secret (" + r + "), so the plan stays as it was. Delete that message."
-					return
-				}
-				x.State, x.Change, said = ideaQueued, change, "Changing the plan. The new one comes here."
+				x.State = ideaDropped // no option of that plan: Answer takes no other text
 			}
 		})
 		if err != nil || !ok {
@@ -925,24 +977,21 @@ func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision,
 				return err
 			}
 			if made, _ := got.made(); len(made) > 0 {
-				key, said = "stopped-", "Stopped. These were created and will not be built:\n"+strings.Join(made, "\n")
+				sv.mu.Lock()
+				sv.tellIdea(id, "stopped-"+strconv.Itoa(got.Rev), "Stopped. These were created and will not be built:\n"+strings.Join(made, "\n"))
+				sv.mu.Unlock()
 			}
 		}
 		sv.mu.Lock()
-		if said != "" {
-			sv.tellIdea(id, key+strconv.Itoa(got.Rev), said)
-		}
 		sv.workIdeas()
 		sv.mu.Unlock()
-		if got.State == ideaPlanned {
-			return sv.askIdea(got)
-		}
 		return nil
 	}
 }
 
-// ideaInput is a reply in an idea's thread: it answers the open questions, answers or changes the
-// plan, or adds to an idea that still waits for the planner. Anything else gets one hint per step.
+// ideaInput is a message in an idea's thread: it answers the open questions, answers the plan, asks
+// about it or changes it, or adds to an idea that still waits for the planner. Once there is nothing
+// of that to answer, a session answers it (talk).
 func (sv *Server) ideaInput(id, said, by string) error {
 	if said = strings.TrimSpace(said); said == "" {
 		return nil
@@ -951,10 +1000,10 @@ func (sv *Server) ideaInput(id, said, by string) error {
 	it := sv.ideas[id]
 	if it == nil {
 		sv.mu.Unlock()
-		return fmt.Errorf("idea %s not found", id)
+		return errors.New("smithy no longer knows this idea; write it in the channel again")
 	}
 	word := strings.ToLower(strings.TrimRight(said, ".! "))
-	answer, hint := "", ""
+	answer, hint, talk := "", "", false
 	switch it.State {
 	case ideaAsking:
 		answer = it.askID()
@@ -967,27 +1016,23 @@ func (sv *Server) ideaInput(id, said, by string) error {
 		case opt != "":
 			answer, said = it.planID(), opt
 		case it.Rev > MaxChanges:
-			hint = "This plan was changed " + strconv.Itoa(MaxChanges) + " times, which is the limit. Answer approve, manual or cancel."
-		case proof.Secret(said) != "":
-			hint = "That message looks like it carries a secret, so it is not used. Delete it, and write the change without it."
+			talk = true
 		default:
-			answer = it.planID()
-		}
-	case ideaStuck:
-		if word == tryAgain || word == stopHere {
-			answer, said = it.retryID(), word
-		} else {
-			hint = "Answer try again or stop to the question above."
-		}
-	case ideaQueued:
-		if more := it.Change + "\n" + said; it.Rev > 0 && sv.ideaNow != id && len([]rune(more)) <= 2000 && proof.Secret(more) == "" {
-			c := *it
-			c.Change = more
-			err := sv.saveIdea(&c)
+			err := sv.replyLocked(it, said)
 			sv.mu.Unlock()
 			return err
 		}
-		if more := it.Text + "\n" + said; it.Rev == 0 && sv.ideaNow != id && it.Answers == "" && len([]rune(more)) <= 2000 && proof.Secret(more) == "" {
+	case ideaStuck:
+		answer, talk = it.retryID(), !is(said, tryAgain) && !is(said, stopHere)
+		if d := sv.decisions[answer]; d != nil && !talk { // as its options spell it
+			for _, o := range d.Options {
+				if is(said, o) {
+					said = o
+				}
+			}
+		}
+	case ideaQueued:
+		if more := it.Text + "\n" + said; sv.ideaNow != id && it.Answers == "" && len([]rune(more)) <= 2000 && proof.Secret(more) == "" {
 			c := *it
 			c.Text = more
 			err := sv.saveIdea(&c)
@@ -995,10 +1040,15 @@ func (sv *Server) ideaInput(id, said, by string) error {
 			return err
 		}
 		hint = "The plan is already being written, so this message is not in it. When the plan is here, reply to change it."
-	case ideaCreating:
-		hint = "The issues are being created, so this message changes nothing."
+	case ideaDone:
+		sv.mu.Unlock()
+		return sv.builtInput(id, said, by)
 	default:
-		hint = "This idea is closed. For another one, write a new message in the channel."
+		talk = true
+	}
+	if talk {
+		sv.mu.Unlock()
+		return sv.talk(id, said, by)
 	}
 	if answer == "" {
 		sv.tellIdea(id, "hint-"+it.State+strconv.Itoa(it.Tries+it.Rev), hint)
@@ -1185,7 +1235,7 @@ func ideaNoteOf(e store.Event) (connect.Note, bool) {
 		if json.Unmarshal(e.Data, &n) != nil {
 			return connect.Note{}, false
 		}
-		return connect.Note{Key: "idea|" + n.ID + "|" + n.Key, Kind: connect.KindIdeaNote, Session: n.ID, Text: n.Text}, true
+		return connect.Note{Key: "idea|" + n.ID + "|" + n.Key, Kind: connect.KindIdeaNote, Session: n.ID, Text: n.Text, Media: shownFiles(n.Show)}, true
 	}
 	var it idea
 	if json.Unmarshal(e.Data, &it) != nil {

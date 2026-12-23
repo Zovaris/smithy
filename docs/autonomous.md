@@ -326,11 +326,35 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 
 ### Ideas from chat
 
-Write `#smithy <what you want>` in a channel of [mode `ideas`](settings.md#chat-channels), or
-`idea: <what you want>` in a `chat` channel (or in a Telegram alerts channel that comes from the
-[older settings](settings.md#channels-from-older-settings)). It works the same on Discord, Slack and
-Telegram, and everything about the idea happens in one thread on your message (a Telegram topic; a
-Telegram group without topics uses the chat itself):
+In a [`chat` channel](settings.md#chat-channels) a message talks and `#smithy` builds. Write
+`#smithy <what you want>` in the channel, or `#smithy` in the thread of a conversation, with or without
+text: the conversation so far goes to the planner. An `ideas` channel only takes ideas. (`idea: <what you
+want>` does the same as the tag in a channel, also in a Telegram alerts channel from the
+[older settings](settings.md#channels-from-older-settings).) It works the same on Discord, Slack and
+Telegram, and everything about the idea happens in one thread (a Telegram topic; a Telegram group without
+topics uses the chat itself):
+
+```mermaid
+flowchart TD
+    M[A message in the channel] --> T([Talk in its thread])
+    M -- "#smithy" --> P[Plan]
+    T -- "#smithy" --> P
+    P -- "a question: answered, same plan" --> P
+    P -- "a change: new plan" --> P
+    P -- Cancel --> C[Nothing is created]
+    P -- Manual --> I[Issues wait for you]
+    P -- Approve --> B[Build]
+    I -- "you approve one" --> B
+    B --> X[Blocked]
+    X -- "talk and fix it, Try again" --> B
+    X -- Stop --> S[Stays blocked]
+    B --> R[Shown: what it does now]
+    R -- "a change: planned like an idea" --> P
+    R -- "Merge, or by itself in auto mode" --> D[Merged]
+    D -- "a change" --> P
+    C & S & D -. "#smithy: what comes next" .-> P
+    P & I & B & X & R & C & S & D -. "write in the thread" .-> T
+```
 
 1. A read-only agent studies the channel's project (its docs, manifests, tests and the code the idea
    touches) and plans the idea. Where an answer changes the plan it asks up to three short questions, once;
@@ -341,11 +365,33 @@ Telegram group without topics uses the chat itself):
    `plan.md` on Discord and Telegram, messages in the thread on Slack, and in the TUI (ctrl+o) and the web
    app.
 3. **Approve** creates the issues and builds them, with nothing more to approve. **Manual** creates the same
-   issues and each waits for you. **Cancel** creates nothing. Any other reply changes the plan: a new one
-   comes with its own buttons and the old ones stop working, up to five times. `yes`, `no` and `manual` can be
+   issues and each waits for you. **Cancel** creates nothing. Any other reply goes to the planner:
+   a question gets an answer and the plan waits on with its buttons; a change brings a new plan with its
+   own buttons, and the old ones stop working, up to five times. `yes`, `no` and `manual` can be
    typed. Only the channel's `users` can answer there; the same question waits in the TUI and the web app.
-4. The thread gets one line for what matters: the issues with their links, a pull request that is ready, a
-   task that is blocked and what to do about it.
+4. When a pull request is ready, an agent runs what was built and shows it in the thread. It picks what
+   proves it best: screenshots, real requests with their answers, a command's output. It also says what
+   does not work or could not be checked, and asks when it is deployed somewhere and you may want to see it
+   there. Then **Merge**, or say what to change. A change is planned and built the same way, on the same pull
+   request while that is open, and is shown again, until you like it.
+5. The thread gets one line for what else matters, such as the issues with their links. A blocked task says why and has two buttons. **Try again** starts it afresh with the text its
+   issue has now, as moving the issue to a status of `auto.statuses` does, and **Stop** leaves it. When it
+   needs packages the plan did not list, they are named and **Allow and try again** allows exactly those.
+6. The thread stays open. While it is built a message in it is answered by a
+   session in the idea's project that knows the plan, the issues, the pull requests and what blocked a
+   task, with the permissions of any chat session: what needs a yes comes as buttons in the thread. It
+   has no tool to approve a plan or to start a blocked task: those take a person's button. `#smithy <what
+   next>` there plans a follow-up that knows the earlier plan.
+
+**Auto and manual mode.** Say in the chat which one you want ("work in auto mode"), and confirm it with the
+button. In auto mode (`auto.merge main`) smithy merges a pull request of an idea by itself, once it was shown
+and its checks pass, and builds a change you ask for without another yes, unless it adds packages or tools.
+In manual mode (`auto.merge manual`, the default) you press **Merge** and **Approve**. In both, nothing is
+merged that was not shown as it is: a new commit is shown again first, and what could not be shown waits for
+you.
+
+A chat session also says how it is: its context when it passes 50% and 80%, when earlier messages were
+compacted into a summary, a usage limit with the time it ends, and why a turn failed.
 
 **Where they go.** To Linear when smithy has a Linear key and `linear.team` is set, else to the
 built-in board. The settings are read as in the channel's project folder, so each project can have its
@@ -367,8 +413,8 @@ larger one into pull requests that can each be reviewed and merged alone.
   such a relation there and smithy follows it.
 - Tasks that share a pull request are built one after the other. Each is merged into a branch `idea/<name>`
   once it is green, and when all are in, smithy opens one pull request from it to the default branch. That
-  one is yours to merge; `auto.merge` changes nothing about it.
-- A pull request that depends on another starts when you have merged that one.
+  one is merged as [above](#ideas-from-chat): by you, or by smithy in auto mode.
+- A pull request that depends on another starts when that one is merged.
 - With Manual every task gets its own pull request to the default branch, in the same order.
 - The plan lists the packages the build adds, and Approve allows exactly those: a worker adds them with
   `smithy deps add`, which uses the project's package manager and runs no install scripts. Any other package

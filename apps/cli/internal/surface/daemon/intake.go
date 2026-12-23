@@ -54,12 +54,19 @@ type PlanAsk struct {
 	Answers   string
 	Plan      string
 	Change    string
+	// Talk is the conversation the idea comes from, Earlier how the idea before it in that thread stands.
+	Talk, Earlier string
+	// Built says Plan was built already and Change is what its author wrote about the result; Branch holds
+	// it while its pull request is open.
+	Built  bool
+	Branch string
 }
 
 // PlanReply is what a planner gives: a plan, or questions when the idea is too vague to plan. It only
 // proposes: what is asked and created is decided in planIdea.
 type PlanReply struct {
 	Questions []string
+	Answer    string // to a reply that asked something: the plan stays as it is
 	Summary   string
 	// Stack is what the plan builds with and where that comes from; Tools the commands it needs.
 	Stack     string
@@ -261,10 +268,13 @@ func ParseQuestions(out string) []string {
 // MaxQuestions questions when none were asked yet. What people wrote is fenced as untrusted data;
 // nonce, which they can't know, marks the answer.
 func PlanPrompt(q PlanAsk, nonce string) string {
-	fence := func(name, s string) string {
-		return "<<<" + name + "\n" + strings.NewReplacer("<<<", "‹‹‹", ">>>", "›››").Replace(s) + "\n" + name + ">>>\n"
+	data := fenced("IDEA", q.Idea)
+	if q.Earlier != "" {
+		data += "\nIt goes on from an earlier idea, which stands like this:\n\n" + fenced("EARLIER", q.Earlier)
 	}
-	data := fence("IDEA", q.Idea)
+	if q.Talk != "" {
+		data += "\nIt was written at the end of this conversation; plan what the person wants built after all of it:\n\n" + fenced("CONVERSATION", q.Talk)
+	}
 	ask := `Ask only where the answer changes the plan. Then print only 1 to ` + strconv.Itoa(MaxQuestions) + ` lines, short enough to answer in a
 chat, each exactly:
 QUESTION: <question>
@@ -274,14 +284,32 @@ recommend first and marked (recommended).
 
 Else end`
 	if len(q.Questions) > 0 {
-		data += "\nYou asked, and the author answered:\n\n" + fence("ANSWERS", "- "+strings.Join(q.Questions, "\n- ")+"\n\n"+q.Answers)
+		data += "\nYou asked, and the author answered:\n\n" + fenced("ANSWERS", "- "+strings.Join(q.Questions, "\n- ")+"\n\n"+q.Answers)
 	}
-	if q.Change != "" {
-		data += "\nThis is the plan so far:\n\n" + fence("PLAN", q.Plan) + "\nThe author wants this changed. Keep the rest of the plan as it is:\n\n" + fence("CHANGE", q.Change)
+	if q.Built {
+		data += "\nThis plan was built:\n\n" + fenced("PLAN", q.Plan) + "\nThe author saw what came out and wrote:\n\n" + fenced("REPLY", q.Change)
+		if q.Branch != "" {
+			data += "\nWhat was built is on the branch origin/" + q.Branch + ", not in this folder: read it with git show origin/" + q.Branch + ":<path>. The new tasks go on from there.\n"
+		}
+	} else if q.Change != "" {
+		data += "\nThis is the plan so far:\n\n" + fenced("PLAN", q.Plan) + "\nThe author replied to it:\n\n" + fenced("REPLY", q.Change)
 	}
 	if len(q.Questions) > 0 || q.Change != "" {
 		ask = `Ask nothing more; where something is still open take the simplest reading and name it as a decision.
 End`
+	}
+	if q.Change != "" {
+		ask = `Ask nothing more; where something is still open take the simplest reading and name it as a decision.
+When the reply only asks something and wants nothing changed, give no plan and end with exactly:
+ANSWER: <your answer, for a chat: at most 5 short sentences, in the language of the reply>
+When it wants a change, keep the rest of the plan as it is and end`
+	}
+	if q.Built {
+		ask = `Ask nothing more; where something is still open take the simplest reading and name it as a decision.
+When the message only asks something, or wants nothing changed, give no plan and end with exactly:
+ANSWER: <your answer, for a chat: at most 5 short sentences, in the language of the message>
+When it wants something changed, fixed or added, plan only that: what is built already is no task
+again, and everything is one pull request. End`
 	}
 	return `Plan the idea below for this repository. The author approves the plan once, and then every task is
 built from it with no other question, so the plan must be complete and right.
@@ -350,6 +378,9 @@ func AgentPlan(ctx context.Context, project string, q PlanAsk) (PlanReply, error
 		}
 		if qs := ParseQuestions(out); len(qs) > 0 && len(q.Questions) == 0 && q.Change == "" && !strings.Contains(out, "PLAN-END-"+nonce) {
 			return PlanReply{Questions: qs}, nil
+		}
+		if a := ParseAnswer(out, nonce); a != "" && q.Change != "" {
+			return PlanReply{Answer: a}, nil
 		}
 		r, err := ParsePlan(out, nonce)
 		if err == nil || try == 2 {
@@ -432,4 +463,18 @@ func (c *capped) Write(p []byte) (int, error) {
 		c.b.Write(p[:min(len(p), room)])
 	}
 	return len(p), nil
+}
+
+// ParseAnswer is the planner's answer to a reply that asked something, "" when it gave a plan.
+func ParseAnswer(out, nonce string) string {
+	if strings.Contains(out, "PLAN-BEGIN-"+nonce) {
+		return ""
+	}
+	_, a, _ := strings.Cut("\n"+out, "\nANSWER:")
+	return strings.TrimSpace(a)
+}
+
+// fenced marks s as data in a prompt; s cannot end its own fence.
+func fenced(name, s string) string {
+	return "<<<" + name + "\n" + strings.NewReplacer("<<<", "‹‹‹", ">>>", "›››").Replace(s) + "\n" + name + ">>>\n"
 }

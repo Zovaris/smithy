@@ -1,8 +1,10 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -40,7 +42,7 @@ func session(id string) string {
 }
 
 // replyChanges ends the question of a plan in a chat thread.
-const replyChanges = " Reply to change it."
+const replyChanges = " Reply to ask or to change it."
 
 // NoteOf maps one store event to a notification. A ready or needs_decision stage is sent as the
 // decision the daemon asks for it (with buttons), never twice.
@@ -64,8 +66,19 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 				n.Text += replyChanges
 			}
 		}
+		if _, ok := blockedOf(d.ID); ok {
+			n.Title, n.Text, _ = strings.Cut(n.Text, "\n")
+		}
+		if pr, _, ok := shipOf(d.ID); ok {
+			n.Title, n.Text, _ = strings.Cut(n.Text, "\n")
+			n.Media = shownFiles(pr)
+		}
 		if strings.HasPrefix(d.ID, events.SecretPrefix) {
 			n.Session, n.Title, n.Text = d.Session, "Approve a call with a stored key", lines(d.Question, 3500)
+		}
+		if _, _, ok := modeOf(d.ID); ok {
+			n.Session = d.Session
+			n.Title, n.Text, _ = strings.Cut(lines(d.Question, 1000), "\n")
 		}
 		if strings.HasPrefix(d.ID, "merge:") {
 			n.Kind, n.Title = "pr_ready", "PR ready for review"
@@ -129,6 +142,9 @@ func (sv *Server) Input(session, text, by string) error {
 	if ok {
 		return sv.SendSession(session, text, by)
 	}
+	if strings.HasPrefix(session, sessionIDPrefix) {
+		return errNoSession
+	}
 	_, err := sv.Append(KindInput, session, map[string]string{"text": text, "by": by, "via": "chat"})
 	return err
 }
@@ -171,8 +187,10 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 // an answered decision (editing its messages) or a note. A saved server's sessions, decisions and
 // keys are qualified with its name, so they never meet this daemon's.
 func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[string]string, e store.Event) {
+	joinThread(h, server, e)
+	chatStatus(ctx, h, server, buf, e)
 	switch {
-	case e.Kind == KindSessionText || e.Kind == KindSessionStatus:
+	case e.Kind == KindSessionText || e.Kind == KindSessionMessage || e.Kind == KindSessionStatus:
 		chatNote(ctx, h, server, buf, e)
 	case e.Kind == KindAnswered:
 		var o Outcome
@@ -209,6 +227,15 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 	if json.Unmarshal(e.Data, &d) != nil {
 		return
 	}
+	if working := e.Kind == KindSessionText || d["status"] == StatusWorking; working && time.Since(e.Time) < 30*time.Second {
+		h.Typing(ctx, s)
+	}
+	if e.Kind == KindSessionMessage {
+		if d["role"] == "agent" && buf[s] == "" { // a CLI that gives its answer only at the end
+			buf[s] = d["text"]
+		}
+		return
+	}
 	if e.Kind == KindSessionText {
 		b := buf[s] + d["text"]
 		if len(b) > maxChatBuf {
@@ -217,18 +244,37 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 		buf[s] = b
 		return
 	}
-	if d["status"] == StatusWorking || buf[s] == "" {
+	if d["status"] == StatusWorking {
 		return
 	}
-	h.Reply(ctx, s, strconv.FormatInt(e.Seq, 10), strings.ToValidUTF8(buf[s], ""))
+	seq := strconv.FormatInt(e.Seq, 10)
+	h.Reply(ctx, s, seq, strings.ToValidUTF8(buf[s], ""))
 	delete(buf, s)
+	if d["status"] == StatusFailed {
+		h.Reply(ctx, s, "failed-"+seq, "That failed: "+cmp.Or(line1(d["detail"], 300), "the agent gave no reason")+"\nWrite again to go on.")
+	}
+	if key, said, ok := strings.Cut(buf["after|"+s], "|"); ok {
+		h.Reply(ctx, s, key, said)
+		delete(buf, "after|"+s)
+	}
 }
 
 // ChatStart starts a session for a message in a chat channel, in the channel's project (else the
-// default one) with the default agent and the channel's prompt, and returns its id.
+// default one) with the default agent, chat.md and the channel's prompt, and returns its id.
 func (sv *Server) ChatStart(q connect.Request) (string, error) {
-	s, err := sv.newSession("", "", "", "", q.Project, q.Text, q.By, q.Prompt)
+	if err := hasFolder(q.Project); err != nil {
+		return "", err
+	}
+	s, err := sv.newSession("", "", "", "", q.Project, q.Text, q.By, chatInstructions(q.Prompt))
 	return s.ID, err
+}
+
+// hasFolder says what to set when neither the channel nor smithy has a project folder.
+func hasFolder(project string) error {
+	if project == "" && Projects().Default == "" {
+		return errors.New("this channel has no project folder; set it as project in the channel's settings")
+	}
+	return nil
 }
 
 // RunNotes runs NotesOnce on every new event (or every interval) until ctx ends.
