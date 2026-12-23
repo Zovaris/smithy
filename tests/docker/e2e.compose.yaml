@@ -1,0 +1,28 @@
+# Laid over deploy/docker/compose.yaml by e2e.sh: the container sees Discord, Linear and GitHub by
+# their real names, but they are the fakes, on a network with no way out, under a test CA.
+services:
+  smithy:
+    environment:
+      GH_TOKEN: e2e-github-token
+      GIT_AUTHOR_NAME: smithy e2e
+      GIT_AUTHOR_EMAIL: e2e@example.invalid
+      GIT_COMMITTER_NAME: smithy e2e
+      GIT_COMMITTER_EMAIL: e2e@example.invalid
+    networks: [sealed]
+    volumes:
+      - ${E2E_DIR}/ca.pem:/etc/ssl/certs/ca-certificates.crt:ro
+      - ${E2E_DIR}/agent.sh:/home/smithy/.local/bin/${E2E_AGENT}:ro
+  fakes:
+    image: ${SMITHY_IMAGE}
+    user: root
+    entrypoint: ["/usr/bin/tini", "--", "/fakes/fakes", "serve", "/fakes"]
+    command: []
+    volumes:
+      - ${E2E_DIR}:/fakes
+    networks:
+      sealed:
+        aliases: [discord.com, gateway.discord.gg, api.linear.app, github.com, api.github.com]
+
+networks:
+  sealed:
+    internal: true
