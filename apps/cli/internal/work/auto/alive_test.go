@@ -105,3 +105,47 @@ func TestAPullRequestNobodyReportedIsKept(t *testing.T) {
 		t.Fatalf("kept again after it was said: %+v", got)
 	}
 }
+
+// Try again pressed while the run is still ending counts when it has ended, whatever its late report and
+// the next poll say about the issue's status.
+func TestTryAgainOutlivesTheLateReport(t *testing.T) {
+	h := home(t)
+	tasks := filepath.Join(h, "plans", "shop", "auto-1")
+	batch := filepath.Join(h, "warden", "shop-auto-1")
+	for p, s := range map[string]string{
+		filepath.Join(batch, "batch.json"):     `{"tasks_dir":"` + tasks + `"}`,
+		filepath.Join(batch, "auto-1-01.json"): `{"state":"building"}`,
+		filepath.Join(tasks, "01-a.md"):        "# 01 · A\nStatus: doing\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	planned(t)
+	if err := update(func(st *State) error {
+		st.Launched = map[string][]Launch{day(now()): {{Source: "fake", Key: "a", ID: "T-a", Title: "A", Batch: "auto-1", Dir: tasks, Item: "01", At: now()}}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := Again("shop-auto-1", "auto-1-01"); err != nil || id != "T-a" {
+		t.Fatalf("%q %v", id, err)
+	}
+	if err := recordReport("fake", "a", "blocked", "", "In Progress"); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []Settings{{Statuses: []string{"Approved"}}, {Label: "auto"}} {
+		st, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		st.again(s, Issue{Source: "fake", Key: "a", Status: "In Progress"})
+		st.flushPending(s)
+		if !st.queued("fake", "a") || len(st.Pending) != 0 || st.Queue[len(st.Queue)-1].Pressed {
+			t.Errorf("with statuses %v: queue %+v, pending %+v", s.Statuses, st.Queue, st.Pending)
+		}
+	}
+}

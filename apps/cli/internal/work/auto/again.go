@@ -44,14 +44,14 @@ func offered(is []Issue) int {
 func (st *State) again(s Settings, i Issue) bool {
 	k := i.Source + ":" + i.Key
 	if i.Watch {
-		delete(st.Pending, k)
+		st.unapprove(k)
 	}
 	if len(s.Statuses) == 0 || i.Status == "" {
 		return false
 	}
 	if !s.Approved(i.Status) {
 		setKey(&st.Left, k, i.Status)
-		delete(st.Pending, k)
+		st.unapprove(k)
 		return false
 	}
 	if i.Watch || st.Left[k] == "" {
@@ -74,7 +74,15 @@ func (st *State) requeue(q Queued) {
 	delete(st.Pending, k)
 	delete(st.Requeued, k)
 	delete(st.Retried, k)
+	q.Pressed = false
 	st.Queue = append(st.Queue, q)
+}
+
+// unapprove forgets that issue k waits to start again, as its status no longer asks for it.
+func (st *State) unapprove(k string) {
+	if !st.Pending[k].Pressed {
+		delete(st.Pending, k)
+	}
 }
 
 // flushPending queues the issues approved again during a run that has ended since. An issue back
@@ -84,7 +92,7 @@ func (st *State) flushPending(s Settings) []Queued {
 	var out []Queued
 	for k, q := range st.Pending {
 		switch {
-		case len(s.Statuses) == 0 || st.queued(q.Source, q.Key):
+		case len(s.Statuses) == 0 && !q.Pressed || st.queued(q.Source, q.Key):
 			if len(s.SpecStatuses) > 0 && len(s.Statuses) > 0 {
 				st.retext(q.Source, q.Key, q.Title, q.Body)
 			}
@@ -175,7 +183,7 @@ func recordReport(source, id, state, pr, moved string) error {
 		if moved != "" {
 			k := source + ":" + l.Key
 			setKey(&st.Left, k, moved)
-			delete(st.Pending, k)
+			st.unapprove(k)
 		}
 		return nil
 	})

@@ -290,6 +290,8 @@ type Queued struct {
 	Model    string    `json:"model"`
 	Speed    string    `json:"speed"`
 	QueuedAt time.Time `json:"queued_at"`
+	// Pressed: a person started it with a button, not by the issue's status, so no status takes it back.
+	Pressed bool `json:"pressed,omitempty"`
 }
 
 // Launch is an issue `smithy auto take` turned into a task file.
