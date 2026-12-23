@@ -42,11 +42,13 @@ type Server struct {
 	taskHooks hookTokens
 	// Connectors builds the chat connectors from the current config (nil: connect.FromConfig).
 	Connectors func() ([]connect.Connector, error)
-	pastes     pastes
-	chatBuf    map[string]string // a chat session's answer so far, sent when its turn ends
-	st         *store.Store
-	token      string
-	allow      []string
+	// Chat, when set, is the running chat hub's channels (ChatRun); nil: a change needs a restart.
+	Chat    *ChatRun
+	pastes  pastes
+	chatBuf map[string]string // a chat session's answer so far, sent when its turn ends
+	st      *store.Store
+	token   string
+	allow   []string
 	// AllowFrom, when set, is daemon.allow read now, so smithy remote on applies without a restart.
 	AllowFrom func() []string
 	// ID is this daemon's id (daemon.id), in hello so a client notices another daemon at its URL.
@@ -482,6 +484,10 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("PUT /v1/mcp", sv.changeMCP)
 	mux.HandleFunc("GET /v1/settings", sv.listSettings)
 	mux.HandleFunc("GET /v1/connect/channels", sv.listChannels)
+	mux.HandleFunc("POST /v1/connect/channels", sv.saveChannel)
+	mux.HandleFunc("DELETE /v1/connect/channels", sv.removeChannel)
+	mux.HandleFunc("PUT /v1/connect/bots/{app}/{bot}", sv.saveBot)
+	mux.HandleFunc("DELETE /v1/connect/bots/{app}/{bot}", sv.removeBot)
 	mux.HandleFunc("POST /v1/connect/test", sv.connectTest)
 	mux.HandleFunc("PUT /v1/settings/{key}", sv.putSetting)
 	mux.HandleFunc("DELETE /v1/settings/{key}", sv.deleteSetting)

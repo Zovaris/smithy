@@ -394,8 +394,11 @@ func (c *Client) call(ctx context.Context, method, path string, body, out any) e
 	}
 	defer res.Body.Close()
 	if res.StatusCode/100 != 2 {
-		var e struct{ Error string }
+		var e struct{ Error, Field string }
 		_ = json.NewDecoder(io.LimitReader(res.Body, 4<<10)).Decode(&e)
+		if e.Field != "" {
+			return &FieldError{Field: e.Field, Msg: e.Error}
+		}
 		if e.Error != "" {
 			return fmt.Errorf("daemon %s: %s", path, e.Error)
 		}
@@ -799,6 +802,35 @@ func (c *Client) Channels(ctx context.Context) (ChannelList, error) {
 	var l ChannelList
 	err := c.call(ctx, "GET", "/v1/connect/channels", nil, &l)
 	return l, err
+}
+
+// SaveChannel is POST /v1/connect/channels: adds a channel or saves an edited one. A *FieldError names
+// the field that is wrong.
+func (c *Client) SaveChannel(ctx context.Context, e ChannelEdit) (ChannelsSaved, error) {
+	var s ChannelsSaved
+	err := c.call(ctx, "POST", "/v1/connect/channels", e, &s)
+	return s, err
+}
+
+// RemoveChannel is DELETE /v1/connect/channels.
+func (c *Client) RemoveChannel(ctx context.Context, e ChannelEdit) (ChannelsSaved, error) {
+	var s ChannelsSaved
+	err := c.call(ctx, "DELETE", "/v1/connect/channels", e, &s)
+	return s, err
+}
+
+// SaveBot is PUT /v1/connect/bots/{app}/{bot}: stores the bot's tokens in the daemon's key store.
+func (c *Client) SaveBot(ctx context.Context, app, bot string, t BotTokens) (ChannelsSaved, error) {
+	var s ChannelsSaved
+	err := c.call(ctx, "PUT", "/v1/connect/bots/"+url.PathEscape(app)+"/"+url.PathEscape(bot), t, &s)
+	return s, err
+}
+
+// RemoveBot is DELETE /v1/connect/bots/{app}/{bot}: forgets a bot no channel uses.
+func (c *Client) RemoveBot(ctx context.Context, app, bot string) (ChannelsSaved, error) {
+	var s ChannelsSaved
+	err := c.call(ctx, "DELETE", "/v1/connect/bots/"+url.PathEscape(app)+"/"+url.PathEscape(bot), nil, &s)
+	return s, err
 }
 
 // ConnectTest is POST /v1/connect/test: a test message on every chat channel, or on the one
