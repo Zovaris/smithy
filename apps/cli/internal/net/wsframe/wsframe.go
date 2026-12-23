@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -171,6 +172,12 @@ func headerHas(h http.Header, name, token string) bool {
 	return false
 }
 
+// Closed is ErrClosed with the code the peer's close frame gave.
+type Closed uint16
+
+func (c Closed) Error() string        { return ErrClosed.Error() + " (code " + strconv.Itoa(int(c)) + ")" }
+func (c Closed) Is(target error) bool { return target == ErrClosed }
+
 // AppendFrame appends one final frame; mask nil means unmasked (server to client).
 func AppendFrame(b []byte, op byte, p []byte, mask []byte) []byte {
 	b = append(b, 0x80|op)
@@ -237,6 +244,9 @@ func (w *Conn) Read(deadline time.Time) ([]byte, error) {
 		switch op {
 		case OpClose:
 			_ = w.write(OpClose, nil)
+			if len(p) >= 2 {
+				return Closed(binary.BigEndian.Uint16(p))
+			}
 			return ErrClosed
 		case OpPing:
 			return w.write(OpPong, p)
