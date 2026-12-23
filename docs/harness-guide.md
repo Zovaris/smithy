@@ -95,7 +95,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/tend` | the PRs the daemon tends and their state |
 | `/doctor` | `smithy doctor` on the daemon's machine, in a modal: problems with their fix first, then things worth a look, then what is fine |
 | `/usage` | tokens in, out and cached, and cost: this session, today, 7 days, all time, per agent and model. Plan limits (the 5 hour and weekly windows from `GET /v1/usage/limits`) show in the web only |
-| `/channels [test]` | chat connectors' notifications and chat channels; `test` sends to each |
+| `/channels [test [name]]` | chat channels and bots: add, edit, test, remove; `test` sends a test message to one or all |
 | `/memory` | what agents remember about you and this project: search (`/`), edit (`e`), forget (`x`), and approve (`a`) or reject (`r`) the user memories agents propose ([autonomous.md](autonomous.md#memory)) |
 | `/stats` | the forge at a glance: Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System, History (`smithy stats` opens it) |
 | `/plans` | every plan's spec and tasks, their status and PRs; open a task file (read-only) |

@@ -82,7 +82,9 @@ binary that is not `~/.local/bin/smithy` (a dev build) unless you pass `--force`
 
 Versions before v0.28 can't be installed or pinned: their releases have no archive, and both
 `install.sh` and `smithy update` refuse them with a message. To upgrade from before v0.28, stop at
-v0.28 first (`smithy update 0.28.0`), then update to the latest.
+v0.28 first (`smithy update 0.28.0`), then update to the latest. From v0.31 or older, stop at v0.32 and
+run `smithy roster` once to keep your model settings, or set them again afterwards
+([why](roster.md#settings-from-before-the-roster)).
 
 [`install.sh`](../install.sh) downloads one archive for your platform from the GitHub release
 (`smithy-<os>-<arch>.tar.gz`, `smithy-windows-amd64.zip` on Windows) and unpacks smithy, its

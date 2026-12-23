@@ -182,6 +182,8 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   and `rev`), `POST|DELETE /v1/connect/channels` (`{"rev","at","key","channel"}`; 409 when the
   settings changed since `rev`), `PUT|DELETE /v1/connect/bots/{app}/{bot}` (`{"token","socket"}`,
   never returned) and `POST /v1/connect/test`. A refused change names its `field`.
+- Ideas: `POST /v1/chat/intake` (`{"idea"}`, optional `id`, `source`, `by`, `url`, `project`) queues an
+  idea to plan, as a message in an ideas channel does ([below](#ideas-from-chat)).
 - Tend: `GET /v1/tend` lists the warden batch PRs the daemon tends (cards in `pr_open` or
   `ready`) and the PRs chat sessions opened (a `gh pr create` or `smithy pr create` the session
   ran printed the PR, and it belongs to the session folder's `origin`; `session` names it) with
@@ -321,7 +323,8 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 ### Ideas from chat
 
 Write `#smithy <what you want>` in a channel of [mode `ideas`](settings.md#chat-channels), or
-`idea: <what you want>` in a chat or notifications channel. It works the same on Discord, Slack and
+`idea: <what you want>` in a `chat` channel (or in a Telegram alerts channel that comes from the
+[older settings](settings.md#channels-from-older-settings)). It works the same on Discord, Slack and
 Telegram, and everything about the idea happens in one thread on your message (a Telegram topic; a
 Telegram group without topics uses the chat itself):
 

@@ -43,7 +43,7 @@ the failing test first, runs tasks in parallel and keeps every pull request gree
 - **PRs stay green.** CI fixes, rebases and review threads are handled for you.
 - **You decide.** Nothing reaches production without your yes.
 - **Learns with your yes.** Lessons backed by evidence go into your repo's standards.
-- **Runs unattended.** Label an issue `auto` and it gets built.
+- **Runs unattended.** Label an issue `auto`, or move it to a status you choose, and it gets built.
 - **Any harness.** Claude Code, Codex, OpenCode, Cursor, Antigravity CLI, Copilot CLI, Grok Build, Pi, DeepSeek Harness, Qwen Code and FreeHand.
 - **One roster.** Your models with a tier and the roles each may do; agents spawn children by role on any harness, up to a depth you set (1-5).
 - **Desktop app.** One window for every session, on macOS, Linux and Windows.
@@ -135,7 +135,9 @@ More options: [docs/install.md](docs/install.md).
 
 ## Autonomous mode
 
-Label an issue `auto` on GitHub or Linear, and smithy builds it unattended and reports back.
+Label an issue `auto` on GitHub or Linear, or move it to a Linear status you choose, and smithy builds it
+unattended and reports back. It can also [take ideas from chat](docs/autonomous.md#ideas-from-chat) and
+[write a spec first](docs/autonomous.md#a-spec-first).
 
 ![How autonomous mode works](docs/auto.svg)
 
@@ -143,7 +145,7 @@ Autonomous mode and the repo watcher are off by default; you turn each on.
 
 ```bash
 smithy config set auto.sources github,linear
-smithy auto on         # builds labeled issues in the daemon; smithy auto off stops it
+smithy auto on         # builds approved issues in the daemon; smithy auto off stops it
 smithy auto serve      # the same without the harness; Esc/q stops it
 smithy tend fix        # the daemon fixes batch PRs; smithy tend watch only shows them, smithy tend off stops it
 smithy status          # the daemon's services, one line each

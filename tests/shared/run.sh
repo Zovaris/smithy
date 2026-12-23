@@ -32,6 +32,7 @@ git worktree remove --force "$T/repo/.claude/wt-nw"; git branch -q -D nw; rm -rf
 t "branch template setting" '$S/smithy config set git.branch "agent/{key}-{slug}" && [ "$($S/smithy names branch 7 "Add box")" = agent/7-add-box ] && $S/smithy config set git.branch "{type}/{key}-{slug}"'
 
 # A release tag builds the desktop app only when its version is the repo's.
+t "Docker image version matches tools/launcher/VERSION" 'v=$(cat "$S/VERSION"); grep -qx "ARG SMITHY_VERSION=$v" "$S/../../deploy/docker/Dockerfile" && grep -qF "SMITHY_VERSION\` (default \`$v\`)" "$S/../../deploy/docker/README.md"'
 t "desktop app version matches tools/launcher/VERSION" 'v=$(cat "$S/VERSION"); grep -q "\"version\": \"$v\"" "$S/../../apps/desktop/src-tauri/tauri.conf.json" && grep -q "^version = \"$v\"" "$S/../../apps/desktop/src-tauri/Cargo.toml"'
 
 # smithy wait with a fake gh
