@@ -48,7 +48,7 @@ var decimals = map[string]bool{"auto.max_cost_per_day": true, "session.goal_max_
 // atLeastOne are whole numbers the code rejects below 1.
 var atLeastOne = map[string]bool{"warden.max": true, "auto.every": true, "schedule.grace": true}
 
-var lists = map[string]bool{"route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.statuses": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
+var lists = map[string]bool{"route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.statuses": true, "auto.spec_statuses": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
 	"linear.team": true, "linear.project": true, "linear.states": true}
 
 var (
@@ -338,10 +338,60 @@ func Apply(repo bool, key, value string) (file, saved, note string, err error) {
 	if saved, note, err = Normalize(key, value); err != nil {
 		return
 	}
+	if err = statusClash(key, saved); err != nil {
+		return
+	}
 	if err = Set(file, key, saved); err == nil && !repo && Linked != nil {
 		_, _, err = Linked(key)
 	}
 	return
+}
+
+// StatusClash refuses a status with two jobs in auto mode: one that asks for a spec or holds it for
+// review must never be one that approves the build, nor may a written spec move back to where it is
+// written again. Names compare ignoring case.
+func StatusClash(statuses, spec []string, review string) error {
+	in := func(l []string, n string) bool {
+		return slices.ContainsFunc(l, func(x string) bool { return strings.EqualFold(x, n) })
+	}
+	for _, n := range spec {
+		if in(statuses, n) {
+			return fmt.Errorf("status %q is in both auto.statuses (builds) and auto.spec_statuses (writes a spec): keep it in one", n)
+		}
+	}
+	switch {
+	case review == "":
+	case in(statuses, review):
+		return fmt.Errorf("auto.spec_review_status %q is in auto.statuses, so a written spec would build with nobody's approval: use another status", review)
+	case in(spec, review):
+		return fmt.Errorf("auto.spec_review_status %q is in auto.spec_statuses, so a written spec would be written again: use another status", review)
+	}
+	return nil
+}
+
+// statusClash is StatusClash with key about to become value.
+func statusClash(key, value string) error {
+	if key != "auto.statuses" && key != "auto.spec_statuses" && key != "auto.spec_review_status" {
+		return nil
+	}
+	get := func(k string) string {
+		if k == key {
+			return value
+		}
+		return Get(k, "")
+	}
+	return StatusClash(CommaList(get("auto.statuses")), CommaList(get("auto.spec_statuses")), strings.TrimSpace(get("auto.spec_review_status")))
+}
+
+// CommaList splits a comma list setting, without blanks.
+func CommaList(v string) []string {
+	var out []string
+	for _, x := range strings.Split(v, ",") {
+		if x = strings.TrimSpace(x); x != "" {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 // Linked keeps settings that name one choice in step after key changed in the user's file

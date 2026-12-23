@@ -239,3 +239,29 @@ func TestOwnerOnlyCoversLimitsMergeAndDestinations(t *testing.T) {
 		}
 	}
 }
+
+// One status never both asks for a spec and approves the build, whichever setting is saved last.
+func TestApplyRefusesAStatusWithTwoJobs(t *testing.T) {
+	setup(t)
+	apply := func(k, v string) error { _, _, _, err := Apply(false, k, v); return err }
+	for _, c := range []struct {
+		key, value string
+		ok         bool
+	}{
+		{"auto.statuses", "Approved, Ready", true},
+		{"auto.spec_statuses", "Accepted, approved", false},
+		{"auto.spec_statuses", "Accepted", true},
+		{"auto.statuses", "Approved,ACCEPTED", false},
+		{"auto.spec_review_status", "ready", false},
+		{"auto.spec_review_status", "accepted", false},
+		{"auto.spec_review_status", " Spec in review ", true},
+		{"auto.statuses", "spec in review", false},
+		{"auto.spec_statuses", "Spec in review", false},
+		{"auto.spec_statuses", "", true},
+		{"auto.statuses", "Accepted", true},
+	} {
+		if err := apply(c.key, c.value); (err == nil) != c.ok || err != nil && !strings.Contains(err.Error(), "auto.statuses") && !strings.Contains(err.Error(), "auto.spec_statuses") {
+			t.Errorf("%s = %q: %v, want ok %v", c.key, c.value, err, c.ok)
+		}
+	}
+}
