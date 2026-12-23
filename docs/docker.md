@@ -1,8 +1,8 @@
 # Always-on smithy in Docker, with Discord and Linear
 
-One container runs `smithy daemon` all the time: it talks to you in Discord, polls Linear for issues
-you labeled, builds them in one repo and opens the pull requests. It needs no public port: Discord is
-an outbound connection and Linear is polled. The image is described in
+One container runs `smithy daemon` all the time: it takes ideas in Discord, plans them, keeps them as
+issues in Linear, and builds the ones you approve in one repo, up to the pull request. It needs no
+public port: Discord is an outbound connection and Linear is polled. The image is described in
 [deploy/docker/README.md](../deploy/docker/README.md); read [Security](autonomous.md#security) before
 you turn unattended builds on.
 
@@ -30,6 +30,15 @@ docker compose exec smithy smithy doctor
 
 The first start installs the skills into Claude Code and Codex.
 
+**From a branch or your own changes.** The build above installs a published release. To run the code of
+the checkout instead, build with `SMITHY_SOURCE=checkout`, which needs no token (about 2 minutes;
+nobody has attested that build but you):
+
+```sh
+SMITHY_SOURCE=checkout docker compose build
+docker compose up -d
+```
+
 ## 2. Sign in the agent CLI
 
 Any one of these:
@@ -39,8 +48,8 @@ docker compose exec smithy claude auth login          # Claude Code; follow the 
 docker compose exec smithy codex login --device-auth  # Codex
 ```
 
-or `ANTHROPIC_API_KEY` in `.env` for Claude Code. Then name the CLI that builds issues:
-`docker compose exec smithy smithy config set auto.agent claude` (or `codex`).
+or `ANTHROPIC_API_KEY` in `.env` for Claude Code. Then name the CLI that plans ideas, writes specs and
+builds issues: `docker compose exec smithy smithy config set auto.agent claude` (or `codex`).
 
 ## 3. Clone the repo
 
@@ -67,42 +76,87 @@ that holds them (not to the clone itself). On Linux it must belong to uid 10001
 
 ## 4. Discord
 
-1. In the [Discord developer portal](https://discord.com/developers/applications) create an
-   application with a bot and turn on its **Message Content** intent.
-2. Invite the bot to your server with View Channel, Read Message History, Send Messages, Create Public
-   Threads and Send Messages in Threads.
-3. Turn on Developer Mode in Discord, then copy the ids of two text channels (one for notifications,
-   one for chat) and your own user id.
+Sections 4 and 5 need v0.33 or later (`docker compose exec smithy smithy version`; a build from a
+checkout says `dev`). Two text channels: one takes ideas, the other gets the news.
+
+1. **The bot.** In the [Discord developer portal](https://discord.com/developers/applications) click
+   New Application. On its **Bot** page turn on **Message Content Intent** (the other two privileged
+   intents stay off) and save, then Reset Token and copy the token.
+2. **The invite.** Copy the Application ID from the **General Information** page into this link, open it
+   and pick your server (you need Manage Server there). Its scope is `bot`; the permissions are View
+   Channels, Read Message History, Send Messages, Create Public Threads and Send Messages in Threads.
+
+   ```
+   https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=309237713920
+   ```
+
+   In a private channel, add the bot under Edit Channel → Permissions as well.
+3. **The ids.** In Discord turn on User Settings → Advanced → Developer Mode. Then right-click a channel →
+   Copy Channel ID, for both channels, and right-click your own name → Copy User ID.
+
+Store the token, then the channels, with your ids in place of the `<…>`:
 
 ```sh
 docker compose exec smithy smithy auth set discord      # paste the bot token; it is not shown
-docker compose exec smithy smithy config set connect.discord.notify '"<channel id>"'
-docker compose exec smithy smithy config set connect.discord.chat '"<channel id>"'
-docker compose exec smithy smithy config set connect.discord.users '"<your user id>"'
-docker compose restart
+docker compose exec smithy smithy config set connect.channels '[
+  {"name": "ideas", "app": "discord", "channel": "<ideas channel id>", "mode": "ideas",
+   "project": "/work/<repo>", "users": ["<your user id>"]},
+  {"name": "alerts", "app": "discord", "channel": "<alerts channel id>", "mode": "notify",
+   "users": ["<your user id>"]}
+]'
 ```
 
-Keep both pairs of quotes around an id: without the inner ones it is saved as a number and its last
-digits are rounded.
-
-A message in the chat channel starts a session in a thread, and replies there continue it. Alerts and
-decisions go to the notifications channel. Only the users listed are heard; with none, the bot only
-sends. To test, run `docker compose exec smithy smithy` and type `/channels test`.
+Ids go in double quotes. The daemon picks a change up in a few seconds, without a restart. Only the
+`users` of a channel are heard there. To test, run `docker compose exec -it smithy smithy` and type
+`/channels test`: each channel gets a message. `/channels` alone says why one is off. Every field, and a
+channel that chats with an agent: [Chat channels](settings.md#chat-channels).
 
 ## 5. Linear
 
+Create a personal API key in Linear (Settings → Security & access) and note the team's key, the `ENG` of
+`ENG-123`. The flow has two decisions of yours, each a status you move the issue to, so the team needs
+these statuses (team settings → Issue statuses & automations). Any names work:
+
+| Status | Category | Who moves an issue there |
+|---|---|---|
+| Accepted | Unstarted | You: worth doing, write a spec. |
+| Spec in review | Started | smithy, once the spec is in the issue. |
+| Approved | Unstarted | You: build it as it is written now. |
+
 ```sh
-docker compose exec smithy smithy auth set linear       # paste a personal API key
+docker compose exec smithy smithy auth set linear       # paste the API key
 docker compose exec smithy smithy config set auto.sources linear
 docker compose exec smithy smithy config set linear.team ENG
+docker compose exec smithy smithy config set auto.spec_statuses Accepted
+docker compose exec smithy smithy config set auto.spec_review_status "Spec in review"
+docker compose exec smithy smithy config set auto.statuses Approved
 docker compose exec smithy smithy config set auto.max_cost_per_day 15
+docker compose exec smithy smithy doctor                # warns about a status the team does not have
 docker compose exec smithy smithy auto on
 ```
 
-The daemon now takes issues of that team that have the `auto` label and are in a backlog or unstarted
-state, moves each to a started state and attaches the pull request. Merging stays yours. Narrow it with
-`linear.project`, `linear.states` and the other [settings](settings.md); `smithy auto status` shows
-the queue and `smithy auto off` stops new work.
+## 6. From an idea to a pull request
+
+1. Write `#smithy dark mode in the shop` in the ideas channel. Without `#smithy` (or a mention of the bot)
+   a message is ignored. The bot opens a thread, plans the idea and shows the plan with yes and no; it may
+   ask up to three questions first.
+2. Press **yes**. The issues are created in Linear, in Triage or the first backlog status, with the
+   `intake` label. Nothing else happens until you move one.
+3. Move it to **Accepted**. A read-only agent writes a spec below the issue's text and the issue moves to
+   **Spec in review**. The thread and the alerts channel say so.
+4. Read the spec in Linear, edit what you like, and move the issue to **Approved**. It is built from the
+   text it has then. The issue moves to a started status, and when the pull request is ready it gets the
+   link and moves to a completed one. The alerts channel announces the pull request. Merging stays yours.
+
+Linear is polled every minute (`auto.every`), so a move takes up to that long to count.
+`docker compose exec smithy smithy auto status` shows the queue and the specs, `smithy auto off` stops new
+work. An issue you write yourself takes the same steps; one with the `auto` label is built without a
+spec. More: [ideas](autonomous.md#ideas-from-chat), [specs](autonomous.md#a-spec-first).
+
+**While the container is down** Discord keeps nothing for the bot: write again a message sent then, and
+press again a button that said "This interaction failed". Moves in Linear are not lost. Plans, specs
+and approvals that wait survive a restart and are not posted twice. Each stop posts one "Serve stopped"
+in the alerts channel once the daemon is back; to leave it out, list the other `kinds` for that channel.
 
 ## Secrets
 
@@ -114,8 +168,8 @@ the queue and `smithy auto off` stops new work.
 | Claude Code | `claude auth login` | `ANTHROPIC_API_KEY` |
 | Provider key for `api:` sessions | `smithy auth set <provider>` | none: only the stored key is read |
 
-A variable wins over the stored key. Prefer the store for the Discord token: the agents the daemon
-starts inherit its environment, all of it except the Linear key. `docker inspect` shows variables too.
+A variable wins over the stored key. Prefer the store: `docker inspect` shows variables. The agents the
+daemon starts inherit its environment, `GH_TOKEN` included, but not the Discord and Linear keys.
 
 ## Upgrade, back up, remove
 

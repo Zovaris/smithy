@@ -1,6 +1,7 @@
 package testkit
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"net/http"
@@ -97,9 +98,20 @@ func (d *Discord) gateway(w http.ResponseWriter, r *http.Request) {
 	d.mu.Lock()
 	d.conn = c
 	d.mu.Unlock()
+	defer func() {
+		d.mu.Lock()
+		if d.conn == c {
+			d.conn = nil
+		}
+		d.mu.Unlock()
+	}()
 	for {
-		if _, err := c.Read(time.Time{}); err != nil {
+		b, err := c.Read(time.Time{})
+		if err != nil {
 			return
+		}
+		if bytes.HasPrefix(b, []byte(`{"d":`)) && bytes.Contains(b, []byte(`"op":1`)) { // heartbeat
+			_ = c.WriteText([]byte(`{"op":11}`))
 		}
 	}
 }
@@ -110,6 +122,9 @@ func (d *Discord) Connected() bool { d.mu.Lock(); defer d.mu.Unlock(); return d.
 func (d *Discord) dispatch(kind string, data map[string]any) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.conn == nil {
+		return // as on Discord: what happens while the bot is away does not reach it
+	}
 	d.seq++
 	b, _ := json.Marshal(map[string]any{"op": 0, "s": d.seq + 1, "t": kind, "d": data})
 	_ = d.conn.WriteText(b)

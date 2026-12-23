@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline tests for deploy/docker: the entry point against a fake smithy, and no secret in the
-# compose file or the env example. Building and starting the image is a manual check (needs Docker).
+# compose file or the env example. e2e.sh builds and runs the image (needs Docker; by hand).
 set -uo pipefail
 D="$(cd "$(dirname "$0")/../../deploy/docker" && pwd -P)"
 pass=0; fail=0
@@ -32,6 +32,15 @@ t "a signal reaches the daemon, which replaces the script" '
   FAKE_WAIT=1 HOME="$T/home" PATH="$T/bin:$PATH" "$D/entrypoint.sh" smithy daemon > "$T/out" & p=$!
   for _ in $(seq 100); do [ -e "$T/home/up" ] && break; sleep 0.1; done
   kill -TERM $p; wait $p; [ $? = 7 ] && [ "$(cat "$T/out")" = "pid $p" ]'
+
+reset
+t "an image of a checkout copies its own skills over old ones" '
+  own="$T/home/.local/share/smithy/checkout-skills"
+  mkdir -p "$own/tend" "$T/home/.claude/skills/tend" "$T/home/.claude/skills/mine"
+  echo new > "$own/tend/SKILL.md"; echo old > "$T/home/.claude/skills/tend/gone.md"
+  run smithy daemon && [ "$(calls)" = daemon ] && [ -d "$T/home/.claude/skills/mine" ] &&
+    [ ! -e "$T/home/.claude/skills/tend/gone.md" ] && [ "$(cat "$T/home/.claude/skills/tend/SKILL.md" "$T/home/.agents/skills/tend/SKILL.md")" = "$(printf "new\nnew")" ]'
+t "a release is the default source" 'grep -qx "ARG SMITHY_SOURCE=release" "$D/Dockerfile"'
 
 secret='(TOKEN|KEY|SECRET|PASSWORD)[A-Z_]*["'"'"']?[[:space:]]*[:=][[:space:]]*[^[:space:]]'
 t "the env example sets nothing" '! grep -qvE "^(#|$)" "$D/.env.example"'

@@ -102,7 +102,7 @@ func (l *Linear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for i, s := range l.States {
 			n, typ, _ := strings.Cut(s, "/")
 			if name == "" || strings.EqualFold(n, name) {
-				out = append(out, m{"id": s, "name": n, "type": typ, "position": i})
+				out = append(out, m{"id": s, "name": n, "type": typ, "position": i, "team": m{"key": "TK"}})
 			}
 		}
 		return out

@@ -27,6 +27,10 @@ import (
 // standInAgent plays `smithy agent` for the daemon and the serve loop, which run their own binary: it
 // plans one task, writes a spec, or (--bg) is an orchestrator that is already gone. Each run is noted.
 func standInAgent(args []string) {
+	if os.Getenv("STAND_IN_SIGNED_OUT") != "" { // as `smithy agent` ends when its CLI fails: all on stdout
+		fmt.Printf("starting\nNot logged in: %s\n", os.Getenv("AGENT_CLI"))
+		os.Exit(1)
+	}
 	b, _ := os.ReadFile(args[len(args)-1])
 	prompt, kind := string(b), "plan"
 	spec := regexp.MustCompile(`SPEC-BEGIN-(\w+)`).FindStringSubmatch(prompt)

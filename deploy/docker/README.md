@@ -18,8 +18,18 @@ GH_TOKEN=$(gh auth token) docker build -t smithy-local -f deploy/docker/Dockerfi
   --secret id=gh_token,env=GH_TOKEN .
 ```
 
+To build the binary, web app and skills from this checkout instead, without a token:
+
+```sh
+docker build -t smithy-local -f deploy/docker/Dockerfile --build-arg SMITHY_SOURCE=checkout .
+```
+
+It skips the checksum and attestation checks (there is no release to check), reports version `dev`, and
+the entry point copies the skills it was built with.
+
 Build arguments:
 
+- `SMITHY_SOURCE` (default `release`): `release`, or `checkout` for the code in the build context.
 - `SMITHY_VERSION` (default `0.32.0`): the GitHub release to install (v0.28 or later).
 - `AGENT_CLIS` (default `"claude codex"`): agent CLIs by catalog name. Each must be an
   `npm install -g <package>` entry in `apps/cli/internal/agent/agents/catalog/catalog.go`
@@ -127,9 +137,14 @@ With v0.32.0 on linux/arm64 (Docker 28.0), using `compose.yaml` unless noted:
   gives 200 with the token, and 401 without it or under another Host; `POST /v1/pair/code` gives 401.
 - No key or token is in the image's environment, history or files.
 
+[`tests/docker/e2e.sh`](../../tests/docker/e2e.sh) builds the image from the checkout and takes one idea
+from Discord to its pull request, re-creating the container twice on the way. Discord, Linear, GitHub and
+the agent CLI are stand-ins. It needs Docker and Go, no account, and takes about a minute after the
+build. It is not part of `tests/run.sh`.
+
 ## Not included
 
 - **A sandbox for workers.** `auto.sandbox native` needs bubblewrap and socat, which are not installed.
 - **An ssh client.** git reaches GitHub over HTTPS.
-- **Tailscale, cloudflared, the desktop app and the Go source.** The image runs the release binary.
+- **Tailscale, cloudflared, the desktop app and the Go source.** The image runs a built binary.
 - **Agent CLIs other than the defaults.** Add them with `AGENT_CLIS` (npm-installable only).

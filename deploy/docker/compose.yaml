@@ -1,14 +1,18 @@
 # An always-on smithy daemon. Setup: docs/docker.md. Secrets go in .env or `smithy auth`, not here.
 #   GH_TOKEN=$(gh auth token) docker compose -f deploy/docker/compose.yaml build
 #   docker compose -f deploy/docker/compose.yaml up -d
+# SMITHY_SOURCE=checkout builds the image from this checkout instead of a release, without a token.
 name: smithy
 
 services:
   smithy:
-    image: smithy-local
+    image: ${SMITHY_IMAGE:-smithy-local}
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
+      args: # from your shell or .env; the Dockerfile has the defaults
+        - SMITHY_SOURCE
+        - SMITHY_VERSION
       secrets: [gh_token]
     restart: unless-stopped
     env_file:
