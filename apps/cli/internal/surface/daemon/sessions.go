@@ -122,6 +122,9 @@ type live struct {
 	pmu              sync.Mutex // guards partial; taken without sv.mu so a streamed chunk never waits on a store write
 	partial          []byte     // the running turn's reply so far (its last btwPartial bytes), for /btw; empty between turns
 	changes          *SessionChanges
+	next             *agents.Pick // the model a person named in the running turn, for the ones after it
+	picked           bool         // a person named the model it runs on in the chat
+	builds           *agents.Pick // the model they named for the idea this conversation becomes
 }
 
 var (
@@ -193,13 +196,18 @@ func (sv *Server) applySession(e store.Event) {
 			sv.lastAgent, sv.lastModel = s.Agent, s.Model
 		}
 	case KindSessionModel:
-		var c struct{ Model, Effort, Agent, Provider string }
+		var c struct{ Model, Effort, Agent, Provider, Picked string }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &c) == nil {
 			l.s.Model, l.s.Effort, l.s.Updated = c.Model, c.Effort, e.Time
 			if c.Agent != "" {
 				l.s.Agent, l.s.Provider = c.Agent, c.Provider
 			}
-			l.context = nil
+			l.context, l.picked = nil, c.Picked != ""
+		}
+	case KindSessionBuilds:
+		var p agents.Pick
+		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &p) == nil {
+			l.builds = &p
 		}
 	case KindSessionGoal:
 		if l := sv.sessions[e.Session]; l != nil {
@@ -645,26 +653,16 @@ func (sv *Server) SendSession(id, msg, by string) error {
 	}
 	wait := l.s.Status != StatusWorking && l.s.Status != StatusNeedsYou && sv.mustWaitLocked()
 	if l.runner == nil || l.stopped {
-		rf := sv.Runners
-		if rf == nil {
-			rf = DefaultRunner
-		}
-		agent, model, effort, dir := l.s.Agent, l.s.Model, l.s.Effort, l.s.Dir
 		snap := l.s
 		sv.mu.Unlock()
-		r, err := rf(agent, model, dir, filepath.Join(SessionsDir(), id))
+		r, err := sv.newRunner(snap)
 		if err != nil {
-			return fmt.Errorf("%w: %v", errBadRequest, text.Clean(err.Error()))
+			return err
 		}
-		if es, ok := r.(effortSetter); ok && effort != "" {
-			es.SetEffort(effort)
-		}
-		sv.setBus(r, id)
-		sv.attachRole(r, id, snap)
-		instruct(r, snap.Instructions)
 		sv.mu.Lock()
 		if l.runner == nil || l.stopped {
 			ctx, cancel := context.WithCancel(sv.ctx())
+			l.next = nil
 			l.runner, l.inbox, l.cancel, l.stopped, l.done = r, make(chan string, MaxQueued), cancel, false, make(chan struct{})
 			if l.compactWake == nil {
 				l.compactWake = make(chan struct{}, 1)
@@ -861,7 +859,7 @@ func (sv *Server) ctx() context.Context {
 
 func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runner, done chan struct{}) {
 	defer close(done)
-	defer r.Close()
+	defer func() { r.Close() }()
 	wake := l.compactWake
 	for {
 		if ctx.Err() != nil {
@@ -880,6 +878,10 @@ func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runn
 				return
 			}
 			sv.runTurn(ctx, l, r, msg)
+			if nr := sv.switchModel(ctx, l); nr != nil {
+				r.Close()
+				r = nr
+			}
 		case <-wake:
 		case <-idle:
 			sv.idleCompact(l)

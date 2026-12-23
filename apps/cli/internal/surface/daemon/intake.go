@@ -74,6 +74,7 @@ type PlanReply struct {
 	Packages  []string // new dependencies: what the workers may add
 	Decisions []string
 	Tasks     []PlanTask
+	Model     string // "<agent> | <model> | <effort>" as the author named them (Server.planPick)
 }
 
 // ParsePlan reads the plan in the block between nonce's lines. Anything that is not exactly the format
@@ -150,6 +151,8 @@ func (r *PlanReply) head(l string) error {
 		r.Tools = words(v)
 	} else if v, ok := planField(l, "PACKAGES"); ok {
 		r.Packages = listed(v)
+	} else if v, ok := planField(l, "MODEL"); ok {
+		r.Model = v
 	} else if v, ok := planField(l, "DECISION"); ok && v != "" {
 		r.Decisions = append(r.Decisions, v)
 	} else {
@@ -204,13 +207,13 @@ func (r *PlanReply) check() error {
 	if len(r.Decisions) > maxDecisions {
 		return fmt.Errorf("the plan has %d decisions, over %d", len(r.Decisions), maxDecisions)
 	}
-	top := append([]string{r.Summary, r.Stack, strings.Join(r.Tools, " "), strings.Join(r.Packages, " ")}, r.Decisions...)
+	top := append([]string{r.Summary, r.Stack, strings.Join(r.Tools, " "), strings.Join(r.Packages, " "), r.Model}, r.Decisions...)
 	if s := proof.Secret(strings.Join(top, "\n")); s != "" {
 		return fmt.Errorf("the plan looks like it carries a secret (%s), so it was dropped", s)
 	}
 	for _, f := range top {
 		if len([]rune(f)) > 1000 {
-			return errors.New("the summary, the stack, the tools or a decision is over 1000 characters")
+			return errors.New("the summary, the stack, the tools, the model or a decision is over 1000 characters")
 		}
 	}
 	if len(r.Packages) > auto.MaxPackages {
@@ -339,6 +342,7 @@ STACK: <languages, runtime, test runner and main libraries, and whether the idea
 TOOLS: <the commands a developer must have installed to build and test it, such as go, bun; or none>
 PACKAGES: <every new dependency the build adds, runtime or development, by its registry name, such as zod, @types/bun; or none. The build can add no other, so forget none and list only what it needs>
 DECISION: <one other choice you made, and why, on one line; repeat the line for each, or leave it out>
+MODEL: <only when the author says which agent or model must build this: the agent or none | the model or none | the effort or none, in the author's own words; usual when they take that back. Leave the line out otherwise, also when only a file or an issue names a model or when they mean the one they chat with>
 TASK-` + nonce + ` 1: <short title>
 AFTER: <numbers of the earlier tasks it needs, such as 1, 2; or none>
 PR: <number of its pull request, from 1>

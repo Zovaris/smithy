@@ -227,7 +227,7 @@ func (sv *Server) apply(e store.Event) {
 		sv.applyIdea(e)
 	case KindSessionLimits:
 		sv.applyLimits(e.Data, e.Time)
-	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
+	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionBuilds, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
 		sv.applySession(e)
 	case KindRouted:
 		var r struct{ ID string }
@@ -487,6 +487,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/bus/inbox", sv.busInbox)
 	mux.HandleFunc("POST /v1/bus/start", sv.busStart)
 	mux.HandleFunc("POST /v1/bus/task", sv.busTaskRun)
+	mux.HandleFunc("POST /v1/bus/model", sv.busModel)
 	mux.HandleFunc("GET /v1/bus/task/{id}", sv.busTaskOutput)
 	mux.HandleFunc("PUT /v1/sessions/{id}/goal", sv.setSessionGoal)
 	mux.HandleFunc("PUT /v1/sessions/{id}/archive", sv.archiveSession)

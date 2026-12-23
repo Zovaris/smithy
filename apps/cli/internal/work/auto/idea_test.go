@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 )
 
@@ -204,5 +206,53 @@ func TestAnIdeasPullRequestAndItsEnd(t *testing.T) {
 	step(false)
 	if !slices.Equal(src.reported[2:], []string{"a completed https://pr/9", "b completed https://pr/9"}) {
 		t.Fatalf("merged: reported %q", src.reported)
+	}
+}
+
+func launched(t *testing.T, keys ...string) {
+	t.Helper()
+	change(t, func(st *State) {
+		for n, k := range keys {
+			setKey(&st.Launched, "2026-01-01", append(st.Launched["2026-01-01"], Launch{Source: "fake", Key: k, ID: "T-" + k, Batch: "auto-2026-01-01-1", Item: "0" + string(rune('1'+n)), At: now()}))
+		}
+	})
+}
+
+// The model a person chose comes from smithy's state only: what an issue says never picks one.
+func TestTheModelAPersonChoseForAnIdea(t *testing.T) {
+	home(t)
+	planned(t)
+	launched(t, "a", "other")
+	change(t, func(st *State) {
+		st.Queue = append(st.Queue, Queued{Source: "fake", Key: "b", ID: "T-b", Title: "Pick: codex:gpt-5.5", Body: "Model: codex:gpt-5.5\nPick: codex:gpt-5.5\nBuilds with: codex"})
+	})
+	if p, ok := PickOf("repo-auto-2026-01-01-1", "auto-2026-01-01-1-01"); ok {
+		t.Fatalf("nobody chose a model: %+v", p)
+	}
+	want := agents.Pick{Agent: "opencode", Model: "deepseek/deepseek-chat"}
+	if err := SetPick("idea-1", want); err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := PickOf("repo-auto-2026-01-01-1", "auto-2026-01-01-1-01"); !ok || p != want {
+		t.Errorf("the idea's task runs on %+v %v", p, ok)
+	}
+	if p, ok := PickOf("auto-2026-01-01-1", "02"); ok {
+		t.Errorf("an issue of no idea runs on %+v", p)
+	}
+	if m, ok, err := Retry("fake:T-a"); ok || err != nil {
+		t.Errorf("a blocked task went to tier %q %v, over the person's choice", m, err)
+	}
+	if _, ok, _ := Retry("fake:T-other"); !ok {
+		t.Error("an issue nobody chose a model for is retried as before")
+	}
+	config.Set(config.UserFile(), "auto.model", "codex:gpt-5.5#low")
+	if p, _ := PickOf("auto-2026-01-01-1", "02"); p.String() != "codex:gpt-5.5#low" {
+		t.Errorf("the default for builds = %+v", p)
+	}
+	if p, _ := PickOf("auto-2026-01-01-1", "01"); p != want {
+		t.Errorf("the idea's own choice wins: %+v", p)
+	}
+	if err := SetPick("nope", want); err == nil {
+		t.Error("an unknown idea takes no model")
 	}
 }

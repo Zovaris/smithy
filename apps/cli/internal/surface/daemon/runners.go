@@ -53,11 +53,12 @@ type apiRunner struct {
 	msgs    []apiloop.Message
 	first   string // the session's first message, which ranks its memory block
 	tasks   apiloop.Tools
-	role    *roleChain // the chain a role session falls back along; nil for a named agent
-	cli     *cliRunner // the CLI entry the chain moved to, which runs the turns from then on
-	side    bool       // a /btw side question
-	sideMax int        // the side reply's token limit; 0 is 1024
-	instr   string     // the chat channel's standing instructions
+	model   apiloop.Tools // the tool model, for a chat session only
+	role    *roleChain    // the chain a role session falls back along; nil for a named agent
+	cli     *cliRunner    // the CLI entry the chain moved to, which runs the turns from then on
+	side    bool          // a /btw side question
+	sideMax int           // the side reply's token limit; 0 is 1024
+	instr   string        // the chat channel's standing instructions
 }
 
 // SetInstructions adds a chat channel's standing instructions to the system prompt.
@@ -186,6 +187,9 @@ func (r *apiRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 	tl := r.chat.Tools
 	if r.tasks != nil && tl != nil {
 		tl = agents.Join(tl, r.tasks)
+	}
+	if r.model != nil && tl != nil && r.instr != "" {
+		tl = agents.Join(tl, r.model)
 	}
 	t := &askTools{Tools: tl, hard: r.chat.Hard, e: e}
 	res, err := apiloop.Run(ctx, r.chat.Provider, req, t, s, agents.LimitOptions(apiloop.Options{Provider: r.chat.Name}, r.chat.Name, r.chat.Model))
@@ -448,9 +452,12 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 	}
 	if r.busKey != "" {
 		env = append(env, "SMITHY_SESSION="+r.busID, "SMITHY_SESSION_KEY="+r.busKey)
+		if r.instr != "" {
+			env = append(env, agents.ChatEnv+"=1")
+		}
 	}
 	if r.readonly {
-		env = append(env, "AGENT_PROTOCOL=cli", "AGENT_CMD=", "SMITHY_SESSION=", "SMITHY_SESSION_KEY=")
+		env = append(env, "AGENT_PROTOCOL=cli", "AGENT_CMD=", "SMITHY_SESSION=", "SMITHY_SESSION_KEY=", agents.ChatEnv+"=")
 	}
 	if r.agent == "codex" {
 		args := "--skip-git-repo-check"

@@ -17,6 +17,14 @@ type AgentChoice struct {
 	Model string `json:"model,omitempty"`
 }
 
+// ModelReq is a model as a person named it, for the MCP tool model. Scope is conversation, idea or default.
+type ModelReq struct {
+	Agent  string `json:"agent,omitempty"`
+	Model  string `json:"model"`
+	Effort string `json:"effort,omitempty"`
+	Scope  string `json:"scope"`
+}
+
 // BusStartReq is what a session asks for when it starts a child session.
 type BusStartReq struct {
 	Agent   string `json:"agent"`

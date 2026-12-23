@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 )
@@ -29,6 +31,8 @@ type Idea struct {
 	// Packages are the new dependencies a person approved, Wanted the ones a worker asked for since.
 	Packages []string `json:"packages,omitempty"`
 	Wanted   []string `json:"wanted,omitempty"`
+	// Pick is the model a person chose for its workers.
+	Pick *agents.Pick `json:"pick,omitempty"`
 }
 
 // IdeaPR is one pull request of an idea made of several tasks: each task is merged into Branch, and
@@ -102,6 +106,54 @@ func RecordIdea(i Idea) error {
 		setKey(&st.Ideas, i.ID, &i)
 		return nil
 	})
+}
+
+func init() { agents.PickOf = PickOf }
+
+// SetPick makes p the model of the tasks of idea id that start from now on.
+func SetPick(id string, p agents.Pick) error {
+	return update(func(st *State) error {
+		i := st.Ideas[id]
+		if i == nil {
+			return errors.New("smithy auto does not know that idea")
+		}
+		i.Pick = &p
+		return nil
+	})
+}
+
+// PickOf is the model a person chose for the workers of item of batch: the one of its idea, else
+// auto.model for anything auto mode launched. The text of an issue never counts.
+func PickOf(batch, item string) (agents.Pick, bool) {
+	st, err := Load()
+	if err != nil {
+		return agents.Pick{}, false
+	}
+	for _, ls := range st.Launched {
+		for k := range ls {
+			if ls[k].item(batch, item) {
+				return st.pickOf(&ls[k])
+			}
+		}
+	}
+	return agents.Pick{}, false
+}
+
+func (st *State) pickOf(l *Launch) (agents.Pick, bool) {
+	if i, _ := st.ideaOf(l.Source, l.Key, l.URL); i != nil && i.Pick != nil {
+		return *i.Pick, true
+	}
+	return DefaultPick()
+}
+
+// DefaultPick is auto.model, the model a person chose for every build. Only the user's own settings count.
+func DefaultPick() (agents.Pick, bool) {
+	v, err := config.UserGet("auto.model", "")
+	if err != nil || v == "" {
+		return agents.Pick{}, false
+	}
+	p, err := agents.ParsePick(v)
+	return p, err == nil
 }
 
 // StopIdea forgets idea id, whose issues were not all made. The ones that exist are not built unless a

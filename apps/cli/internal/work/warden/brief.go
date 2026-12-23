@@ -11,6 +11,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 )
 
 const briefUsage = `usage: smithy brief <batch> <id> [--to <warden-name>] [--subagent]
@@ -293,6 +294,9 @@ func Brief(args []string) int {
 	}
 	if it == nil {
 		return fail("no item %s in batch.json", id)
+	}
+	if p, ok := auto.PickOf(batch, id); ok && subagent {
+		return fail("a person chose %s for it, which a subagent can't run on: launch it with smithy agent", p.Text())
 	}
 	merge := it.Merge
 	if merge == "" {

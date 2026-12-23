@@ -13,7 +13,7 @@ An `auto-*` task dir (from `smithy auto on`/`smithy auto serve`, the user's yes)
 
 `{"batch","repo","max","stack","production","mode","base_sha","merge","cleanup","tasks_dir","items":[{"id","title","kind",
 "intent","source","speed","model","base","prereqs","merge","branch","worktree","session","pid","log","hold",
-"launches","route","risky"}]}`
+"launches","route","risky","pick"}]}`
 
 - `intent`: the user's own words for the task, verbatim, never rewritten or enriched (for a task
   file or board item: its path or key, which the worker reads). Later asks are appended verbatim.
@@ -27,6 +27,7 @@ An `auto-*` task dir (from `smithy auto on`/`smithy auto serve`, the user's yes)
   blocks a merge exactly like a production base; only an explicit `false` allows it.
 - `route`: `debug` for a bug report (`references/intake.md`), else absent; `risky`: true when the
   item is risky (smelt's SKILL.md), so its brief requires the security agent.
+- `pick`: the model a person chose for the item, else absent; smithy writes it (`references/models.md`).
 - `launches`: starts so far, first included; at most 3 (see `acting.md`).
 - `hold`: set when the user says wait/stop for an item, cleared only by the user. A held item is
   never launched, relaunched or nudged.
