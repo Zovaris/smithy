@@ -772,3 +772,48 @@ func TestIdeaRelayedToASavedServerKeepsItsThread(t *testing.T) {
 		t.Fatalf("on box %+v", ts)
 	}
 }
+
+// The yes or no names what a person does next, by the settings smithy auto runs with.
+func TestThePlanNamesTheNextStep(t *testing.T) {
+	spec := map[string]string{"auto.spec_statuses": "Accepted, Ready to spec"}
+	both := map[string]string{"auto.spec_statuses": "Accepted", "auto.statuses": "Approved"}
+	for _, c := range []struct {
+		name, team string
+		set        map[string]string
+		want, not  string
+	}{
+		{"label", "TK", map[string]string{"auto.label": "go"}, "to have smithy auto build one, add the label go.", "move one"},
+		{"status", "TK", map[string]string{"auto.statuses": "Approved"}, "to have smithy auto build one, move one to Approved or add the label auto.", "spec"},
+		{"spec, then status", "TK", both, "move one to Accepted and smithy auto writes its spec; then to Approved to have it built.", "label"},
+		{"spec only", "TK", spec, "move one to Accepted and smithy auto writes its spec.", "built"},
+		{"board", "", map[string]string{"auto.statuses": "Approved"}, "to have smithy auto build one, remove its label intake and give it the label auto.", "Approved"},
+		{"board, mode all", "", map[string]string{"auto.mode": "all"}, "to have smithy auto build one, remove its label intake.", "label auto"},
+		{"board, spec", "", both, "give one the status Accepted (smithy board set <id> --status) and smithy auto writes its spec; then to Approved to have it built.", "label"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			withLinear(t, c.set)
+			it := idea{ID: "idea-0", Team: c.team, Tasks: []ideaTask{{PlanTask: PlanTask{Title: "a"}}}}
+			got := it.planText()
+			if _, next, _ := strings.Cut(got, "Nothing starts by itself: "); next != c.want || strings.Contains(next, c.not) {
+				t.Fatalf("question %q", got)
+			}
+		})
+	}
+}
+
+// A backlog status named like the spec step is skipped: an issue made there would get a spec at once.
+func TestANewIssueNeverLandsInTheSpecStep(t *testing.T) {
+	f := withLinear(t, map[string]string{"linear.team": "TK", "auto.statuses": "Approved", "auto.spec_statuses": "accepted", "auto.spec_review_status": "Spec in review"})
+	f.Triage, f.States = false, []string{"Accepted/backlog", "Spec in review/backlog", "Approved/backlog", "Backlog/backlog"}
+	path := filepath.Join(t.TempDir(), "s.db")
+	newTest(t, path)
+	sv := reopen(t, path)
+	sv.Plan = planner(plans("a"))
+	it := takeIdea(t, sv, connect.Request{Text: "x", By: "discord:5"})
+	if _, err := sv.Answer(it.planID(), "yes", "me"); err != nil {
+		t.Fatal(err)
+	}
+	if rest(t, sv); len(f.Issues()) != 1 || f.Issues()[0].State != "Backlog" {
+		t.Fatalf("issues %+v", f.Issues())
+	}
+}

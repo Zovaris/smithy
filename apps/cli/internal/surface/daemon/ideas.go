@@ -469,7 +469,7 @@ func (sv *Server) createTasks(ctx context.Context, id string) error {
 }
 
 func linearAdder(it idea) (func(int) (string, string, error), error) {
-	in, err := linear.OpenIntake(it.Team, approvals(it.Project), splitList(config.GetIn(it.Project, "linear.project", "")))
+	in, err := linear.OpenIntake(it.Team, stepStatuses(it.Project), splitList(config.GetIn(it.Project, "linear.project", "")))
 	if err != nil {
 		return nil, err
 	}
@@ -479,10 +479,48 @@ func linearAdder(it idea) (func(int) (string, string, error), error) {
 	}, nil
 }
 
-// approvals are the auto.statuses that could start an issue of an idea planned in dir: the ones set
-// for its project and the ones set for this daemon.
-func approvals(dir string) []string {
-	return append(splitList(config.GetIn(dir, "auto.statuses", "")), splitList(config.Get("auto.statuses", ""))...)
+// stepStatuses are the statuses that could build an issue of an idea planned in dir or belong to the
+// spec step: the ones set for its project and the ones set for this daemon.
+func stepStatuses(dir string) []string {
+	var out []string
+	for _, k := range []string{"auto.statuses", "auto.spec_statuses", "auto.spec_review_status"} {
+		out = append(append(out, splitList(config.GetIn(dir, k, ""))...), splitList(config.Get(k, ""))...)
+	}
+	return out
+}
+
+// nextStep says how a person has smithy auto build a created issue, by the settings its loop runs with.
+func (it *idea) nextStep() string {
+	s, _ := auto.LoadSettings() // the names are read even when another setting is wrong
+	local, build := it.Team == "", ""
+	switch {
+	case local && len(s.SpecStatuses) == 0: // a local task has no status then
+		build = "remove its label " + board.IntakeLabel
+		if s.Mode != "all" {
+			build += " and give it the label " + s.Label
+		}
+	case len(s.Statuses) > 0:
+		build = "move one to " + s.Statuses[0]
+	}
+	if len(s.SpecStatuses) > 0 {
+		to := s.SpecStatuses[0]
+		spec := "move one to " + to + " and smithy auto writes its spec"
+		if local {
+			spec = "give one the status " + to + " (smithy board set <id> --status) and smithy auto writes its spec"
+		}
+		if build != "" {
+			spec += "; then to " + s.Statuses[0] + " to have it built"
+		}
+		return spec + "."
+	}
+	if !local {
+		label := "add the label " + s.Label
+		if build != "" {
+			label = build + " or " + label
+		}
+		build = label
+	}
+	return "to have smithy auto build one, " + build + "."
 }
 
 // boardAdder adds to the board; a mark in the body finds a task added just before a crash.
@@ -631,14 +669,11 @@ func (it *idea) questionsText() string {
 func (it *idea) planText() string {
 	n := len(it.Tasks)
 	head := "Plan for: " + text.Clip(text.Clean(it.Text), 160)
-	end := "Add " + these(n, "task") + " to the board? They wait with the label " + board.IntakeLabel + " until you review them: smithy auto skips them while it is on."
+	end := "Add " + these(n, "task") + " to the board?"
 	if it.Team != "" {
-		approve := "add the label " + config.GetIn(it.Project, "auto.label", "auto")
-		if st := approvals(it.Project); len(st) > 0 {
-			approve = "move one to " + st[0] + " or " + approve
-		}
-		end = "Create " + these(n, "issue") + " in Linear team " + it.Team + "? Nothing starts by itself: to have smithy auto build one, " + approve + "."
+		end = "Create " + these(n, "issue") + " in Linear team " + it.Team + "?"
 	}
+	end += " Nothing starts by itself: " + it.nextStep()
 	used := len([]rune(head)) + len([]rune(end)) + 2
 	titles := make([]string, n)
 	for i, t := range it.Tasks {

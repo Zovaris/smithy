@@ -3,6 +3,7 @@ package linear
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,9 +40,9 @@ type Intake struct {
 }
 
 // OpenIntake looks up what an issue in team needs: the state (triage when the team has it on, else
-// backlog, never one of statuses, which would start it), auto.IntakeLabel, made when missing, and
+// backlog, never one of avoid, which would build it or ask for its spec), auto.IntakeLabel, made when missing, and
 // the first of projects the team has, so the linear.project filter lets the issue through.
-func OpenIntake(team string, statuses, projects []string) (*Intake, error) {
+func OpenIntake(team string, avoid, projects []string) (*Intake, error) {
 	key, _, err := auth.Get("linear")
 	if err != nil {
 		return nil, fmt.Errorf("linear: %s: %w", auto.Clean(err.Error()), auto.ErrNoAccess)
@@ -51,7 +52,7 @@ func OpenIntake(team string, statuses, projects []string) (*Intake, error) {
 	}
 	s := &Source{key: key, client: &http.Client{Timeout: 30 * time.Second}}
 	in := &Intake{s: s}
-	if err := in.place(team, auto.Settings{Statuses: statuses}); err != nil {
+	if err := in.place(team, avoid); err != nil {
 		return nil, err
 	}
 	if in.label, err = in.findLabel(team); err != nil {
@@ -77,7 +78,7 @@ const teamQuery = `query($team: String!) { teams(first: 1, filter: { key: { eq: 
   id triageEnabled states(first: 250) { nodes { id name type position } } } } }`
 
 // place finds the team and the state a new issue starts in.
-func (in *Intake) place(team string, s auto.Settings) error {
+func (in *Intake) place(team string, avoid []string) error {
 	var r struct {
 		Teams struct {
 			Nodes []struct {
@@ -100,13 +101,16 @@ func (in *Intake) place(team string, s auto.Settings) error {
 	}
 	t := r.Teams.Nodes[0]
 	in.team = t.ID
+	avoided := func(name string) bool {
+		return slices.ContainsFunc(avoid, func(x string) bool { return strings.EqualFold(x, name) })
+	}
 	for _, typ := range []string{"triage", "backlog"} {
 		if typ == "triage" && !t.TriageEnabled {
 			continue
 		}
 		best := 0.0
 		for _, w := range t.States.Nodes {
-			if w.Type == typ && !s.Approved(w.Name) && (in.state == "" || w.Position < best) {
+			if w.Type == typ && !avoided(w.Name) && (in.state == "" || w.Position < best) {
 				in.state, best = w.ID, w.Position
 			}
 		}
@@ -114,7 +118,7 @@ func (in *Intake) place(team string, s auto.Settings) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("linear: team %s has no triage or backlog status outside auto.statuses, and in one of those the issue would start by itself", team)
+	return fmt.Errorf("linear: team %s has no triage or backlog status outside auto.statuses and the spec step (auto.spec_statuses, auto.spec_review_status), and in one of those the issue would start by itself", team)
 }
 
 const labelQuery = `query($filter: IssueLabelFilter) { issueLabels(first: 1, filter: $filter) { nodes { id } } }`
