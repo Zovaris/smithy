@@ -35,6 +35,8 @@ Daily
                 string
   report        weekly report: shipped, failed, time and cost per harness, open
                 decisions
+  rules         which rules in AGENTS.md and CLAUDE.md a check can enforce;
+                opens a PR with it
   run           run a workflow, a cron template or a one-off prompt now
   scan          check a change's added lines and files for secrets
   search        search ADRs, glossary and docs, best sources first (--code: the
