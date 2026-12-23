@@ -4,6 +4,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -206,7 +207,14 @@ func repoTop() string {
 		return c.top
 	}
 	repoLookups.Add(1)
-	top := ghx.RepoRoot(cwd)
+	top := settingsTop(cwd)
+	repoMemo.Store(&repoCache{cwd: cwd, top: top, at: time.Now()})
+	return top
+}
+
+// settingsTop is the checkout whose .smithy holds dir's repo settings ("" outside a repo).
+func settingsTop(dir string) string {
+	top := ghx.RepoRoot(dir)
 	if top != "" {
 		if _, err := ghx.Run("git", "-C", top, "ls-files", "--error-unmatch", ".smithy/config.json"); err != nil {
 			if common, err := ghx.Run("git", "-C", top, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil && filepath.Base(common) == ".git" {
@@ -216,7 +224,6 @@ func repoTop() string {
 			}
 		}
 	}
-	repoMemo.Store(&repoCache{cwd: cwd, top: top, at: time.Now()})
 	return top
 }
 
@@ -504,6 +511,23 @@ func Get(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// GetIn is Get as run in the project folder dir: its repo's settings, then the user's. An empty dir
+// is the current folder.
+func GetIn(dir, key, fallback string) string {
+	if dir == "" {
+		return Get(key, fallback)
+	}
+	if top := settingsTop(dir); top != "" && !UserOnly(key) {
+		if v, ok := readKey(filepath.Join(top, ".smithy", "config.json"), key); ok {
+			return v
+		}
+	}
+	if v, ok := readKey(UserFile(), key); ok {
+		return v
+	}
+	return cmp.Or(defaultOf(key), fallback)
 }
 
 // Set writes key = value into file; value is stored as JSON when it parses as JSON.
