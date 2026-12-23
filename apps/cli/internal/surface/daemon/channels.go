@@ -76,12 +76,12 @@ var chatApps = []api.ChatApp{
 		Channel: "Open the group at web.telegram.org: its id is the number after # in the address, minus sign included (-100…). The group needs Topics on and the bot as an admin that can manage topics.",
 		Users:   "Numbers, not @names: a bot such as @userinfobot (not smithy's) answers a message with the sender's id.",
 		Token:   "@BotFather gives it when you make the bot with /newbot, or with /token later."},
-	{Name: "slack", Label: "Slack",
+	{Name: "slack", Label: "Slack", //nolint:gosec // help text on where a token is, no token
 		Channel: "Open the channel, click its name, and copy the Channel ID at the bottom of About (C…). Then /invite the bot there.",
 		Users:   "On a person's profile, ⋮ → Copy member ID (U…).",
 		Token:   "api.slack.com/apps → your app → OAuth & Permissions → Bot User OAuth Token (xoxb-…).",
 		Socket:  "The same app → Basic Information → App-Level Tokens, with connections:write (xapp-…). Socket Mode must be on."},
-	{Name: "discord", Label: "Discord",
+	{Name: "discord", Label: "Discord", //nolint:gosec // help text on where a token is, no token
 		Channel: "Turn on User Settings → Advanced → Developer Mode, then right-click the channel → Copy Channel ID.",
 		Users:   "With Developer Mode on, right-click a person → Copy User ID.",
 		Token:   "discord.com/developers/applications → your app → Bot → Reset Token. Turn on Message Content Intent on the same page."},
