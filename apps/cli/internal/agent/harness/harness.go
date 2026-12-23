@@ -67,3 +67,25 @@ func Detect() (string, string) {
 	}
 	return h, "any"
 }
+
+// DaemonChild is set in everything smithy daemon starts, so a command run through its API (a
+// session's shell, a job) is not taken for the user's own terminal.
+const DaemonChild = "SMITHY_DAEMON_CHILD"
+
+// agentVars are set in what an agent runs: smithy's own marks on its workers, tasks and sessions,
+// and each harness's marks on its shells. Editors' variables are not here: people use those terminals.
+var agentVars = []string{"SMITHY_AGENT_PROFILE", "SMITHY_WARDEN_ITEM", "SMITHY_MCP_WORKER", "SMITHY_TASK_ID", "SMITHY_SESSION_KEY", DaemonChild, "AGENT_PROMPT_FILE",
+	"CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CODEX_THREAD_ID", "CODEX_CI", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED",
+	"OPENCODE", "OPENCODE_SESSION_ID", "GEMINI_CLI", "PI_CODING_AGENT", "PI_SESSION_ID", "DSH_SESSION_ID", "CURSOR_AGENT", "AI_AGENT"}
+
+// UnderAgent is the variable that shows this process was started by an agent or by the daemon, ""
+// in the user's own terminal. It stops an agent that follows the rules and one that is confined; a
+// program running as the user can clear its environment.
+func UnderAgent() string {
+	for _, k := range agentVars {
+		if os.Getenv(k) != "" {
+			return k
+		}
+	}
+	return ""
+}

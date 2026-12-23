@@ -1,20 +1,22 @@
 package proxy
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/guard"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/auth"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
 // Usage is the text for `smithy proxy --help`.
@@ -22,40 +24,71 @@ const Usage = `usage: smithy proxy serve [--addr 127.0.0.1:8877] [--allow host,.
 serve runs the egress proxy natively on this machine (loopback by default; no container needed):
 CONNECT only to --allow hosts on 443, and
 /s/<secret>/<path> sends a key bound with smithy auth bind to its host. A write held by an ask
-secret is logged as a secret_ask event; approve or deny it by id, else it is denied after --ask-timeout.`
+secret waits for you: answer it in the TUI, in a chat app or here by its id, once; else it is denied
+after --ask-timeout. approve and deny refuse to run inside an agent.`
 
 var askID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
-// EventsApprover holds an ask for an approve or deny event with its id (smithy proxy approve,
-// the TUI or Telegram), denying it after timeout.
-func EventsApprover(timeout, poll time.Duration) func(context.Context, Ask) bool {
+// EventsApprover holds an ask until someone answers it (smithy proxy approve|deny, the TUI or a chat
+// app: all through events.AnswerSecret), denying it after timeout. from says who asks and session is
+// the daemon session it comes from ("" none).
+func EventsApprover(timeout, poll time.Duration, from, session string) func(context.Context, Ask) bool {
 	return func(ctx context.Context, a Ask) bool {
 		b := make([]byte, 8)
 		rand.Read(b)
 		id := hex.EncodeToString(b)
-		start := time.Now().Add(-time.Second)
-		if events.AppendProxy(events.Event{Kind: "secret_ask", ID: id, Detail: a.Name + " " + a.Method + " " + a.Host + a.Path + " (smithy proxy approve " + id + ")"}) != nil {
+		now := time.Now()
+		if events.AppendProxy(events.Event{T: now, Kind: "secret_ask", ID: id, Detail: a.String(), From: from, Session: session, Until: now.Add(timeout).UTC()}) != nil {
 			return false
 		}
-		ctx, cancel := context.WithTimeout(ctx, timeout)
-		defer cancel()
+		end := time.NewTimer(timeout)
+		defer end.Stop()
 		t := time.NewTicker(poll)
 		defer t.Stop()
 		for {
-			es, _ := events.Read(start, 0)
-			for _, e := range es {
-				if e.ID == id && (e.Kind == "secret_approved" || e.Kind == "secret_denied") {
-					return e.Kind == "secret_approved"
-				}
+			if e, _ := events.SecretAnswer(id); e != nil {
+				return events.Approved(*e)
 			}
 			select {
-			case <-ctx.Done():
-				_ = events.AppendProxy(events.Event{Kind: "secret_denied", ID: id, Detail: "timed out"})
+			case <-ctx.Done(): // the caller is gone, so an approval has nothing to let through
+				_, _, _ = events.AnswerSecret(id, false, "the asker, which stopped waiting")
 				return false
+			case <-end.C:
+				// The answer that came first holds, also one given in the last poll.
+				e, _, err := events.AnswerSecret(id, false, "timeout")
+				return err == nil && events.Approved(e)
 			case <-t.C:
 			}
 		}
 	}
+}
+
+// maxPath is the most of a path and its query the question shows.
+const maxPath = 300
+
+// String is what the user is asked to approve: method, host, path with its query, key and the size
+// of the body. The path is printable ASCII with the key taken out, and says so when it is cut.
+func (a Ask) String() string {
+	var b strings.Builder
+	for _, c := range []byte(a.Path) {
+		if c <= ' ' || c >= 0x7f {
+			fmt.Fprintf(&b, "%%%02X", c)
+		} else {
+			b.WriteByte(c)
+		}
+	}
+	p := b.String()
+	if n := len(p) - maxPath; n > 0 {
+		p = fmt.Sprintf("%s… (cut: %d more characters)", p[:maxPath], n)
+	}
+	s := a.Method + " " + a.Host + p + " with the key " + a.Name
+	switch {
+	case a.Body > 0:
+		s += fmt.Sprintf(" and a body of %d bytes, not shown", a.Body)
+	case a.Body < 0:
+		s += " and a body of unknown size, not shown"
+	}
+	return s
 }
 
 // DefaultDomains are the hosts a proxied worker always reaches: GitHub, the harnesses' model APIs
@@ -72,18 +105,21 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case len(args) == 2 && (args[0] == "approve" || args[0] == "deny"):
-		// approvals come from the user (TUI, web or chat through smithy daemon), never from a worker
-		if os.Getenv("SMITHY_AGENT_PROFILE") == "auto" {
-			return fail(1, fmt.Errorf("%s refused: this process runs under an unattended worker (--profile auto); answer from the TUI, web or chat", args[0]))
+		// Answers come from the user, never from an agent or what the daemon runs for one.
+		if v := harness.UnderAgent(); v != "" {
+			return fail(1, fmt.Errorf("%s refused: this shell belongs to an agent or to smithy daemon (%s is set); answer from the TUI, a chat app or a terminal of your own", args[0], v))
 		}
 		if !askID.MatchString(args[1]) {
 			return fail(2, fmt.Errorf("bad id %q", args[1]))
 		}
-		kind := map[string]string{"approve": "secret_approved", "deny": "secret_denied"}[args[0]]
-		if err := events.AppendProxy(events.Event{Kind: kind, ID: args[1]}); err != nil {
-			return fail(1, err)
+		e, won, err := events.AnswerSecret(args[1], args[0] == "approve", "smithy proxy")
+		if err != nil {
+			return fail(1, fmt.Errorf("%s: %w", args[1], err))
 		}
-		fmt.Fprintln(stdout, kind, args[1])
+		if !won {
+			return fail(1, fmt.Errorf("%s was already closed: %s, %s", args[1], strings.TrimPrefix(e.Kind, "secret_"), cmp.Or(text.Clean(e.Detail), "answered")))
+		}
+		fmt.Fprintln(stdout, e.Kind, args[1])
 		return 0
 	case len(args) >= 1 && args[0] == "serve":
 		addr, allow, timeout := DefaultAddr, DefaultDomains, 5*time.Minute
@@ -111,7 +147,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 				return fail(2, fmt.Errorf("unknown flag %s", rest[0]))
 			}
 		}
-		p := &Proxy{Allow: allow, Secrets: auth.Secret, Approve: EventsApprover(timeout, time.Second),
+		p := &Proxy{Allow: allow, Secrets: auth.Secret, Approve: EventsApprover(timeout, time.Second, "a program using smithy proxy serve", ""),
 			Guard: func(ctx context.Context, host string) (bool, string) { return guard.HookGuard().CheckFetch(ctx, host) },
 			Log: func(e Entry) {
 				line := fmt.Sprintf("%s %s %s %s %d", e.Kind, e.Name, e.Method, e.Host, e.Status)

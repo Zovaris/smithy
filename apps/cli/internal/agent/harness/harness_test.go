@@ -66,3 +66,17 @@ func TestDetect(t *testing.T) {
 		})
 	}
 }
+
+func TestUnderAgent(t *testing.T) {
+	for _, k := range agentVars {
+		t.Setenv(k, "")
+	}
+	t.Setenv("CURSOR_TRACE_ID", "x") // an editor's terminal is the user's
+	if v := UnderAgent(); v != "" {
+		t.Fatalf("a plain terminal is taken for an agent's: %s", v)
+	}
+	t.Setenv("SMITHY_SESSION_KEY", "k")
+	if v := UnderAgent(); v != "SMITHY_SESSION_KEY" {
+		t.Fatalf("got %q", v)
+	}
+}

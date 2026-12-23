@@ -39,9 +39,12 @@ type Entry struct {
 	Status int
 }
 
-// Ask is a write held for the user's approval; Path (with its query) is shown to the user only,
-// never logged.
-type Ask struct{ Name, Host, Method, Path string }
+// Ask is a write held for the user's approval. Path (with its query) has the key taken out; Body is
+// the request body's size, -1 when unknown.
+type Ask struct {
+	Name, Host, Method, Path string
+	Body                     int64
+}
 
 // Proxy serves CONNECT tunnels and /s/<name>/<path> secret calls.
 type Proxy struct {
@@ -243,10 +246,11 @@ func (p *Proxy) secret(w http.ResponseWriter, r *http.Request) {
 			refuse(http.StatusTooManyRequests, "an approval for "+name+" is already waiting")
 			return
 		}
-		ask := Ask{Name: name, Host: host, Method: r.Method, Path: rest}
+		ask := Ask{Name: name, Host: host, Method: r.Method, Path: rest, Body: r.ContentLength}
 		if r.URL.RawQuery != "" {
 			ask.Path += "?" + r.URL.RawQuery
 		}
+		ask.Path = shown(ask.Path, name, s.Value)
 		ok := p.Approve(r.Context(), ask)
 		p.release(name)
 		if !ok {
@@ -314,6 +318,15 @@ func setPath(u *url.URL, escaped string) error {
 	}
 	u.Path, u.RawPath = p, escaped
 	return nil
+}
+
+// shown is path without the key. One that hides it in another spelling is not shown at all.
+func shown(path, name, key string) string {
+	path = string(scrub([]byte(path), name, key))
+	if plain, err := url.QueryUnescape(path); key != "" && (err != nil || strings.Contains(plain, key)) {
+		return "/[path not shown: it holds the key or is malformed]"
+	}
+	return path
 }
 
 // scrub replaces the key, raw, URL-escaped and base64-encoded, with [secret:<name>].

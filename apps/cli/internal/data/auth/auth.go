@@ -32,7 +32,8 @@ from arguments; in a terminal it prompts with echo off. The env var named by <se
 bind lets the egress proxy (smithy proxy serve, smithy mcp's secret tool) send the key to host for METHODS (comma
 list, default GET,HEAD) in --header (default Authorization) as "<prefix> <key>"; bind again to add
 a host. A worker calls http://127.0.0.1:8877/s/<service>/<path> (or the secret tool) and never sees the key.
-ask on holds the other write methods until you run smithy proxy approve <id> (denied after a timeout).`
+ask on holds the other write methods until you approve each one: in the TUI, in a chat app or with
+smithy proxy approve <id> (denied after a timeout).`
 
 type entry struct {
 	Key string `json:"key"`
