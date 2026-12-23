@@ -10,7 +10,7 @@ import (
 func TestKindOf(t *testing.T) {
 	t.Parallel()
 	for key, want := range map[string]string{"auto.paused": "bool", "kit.mcp": "bool", "ci.none": "bool", "git.worktree_auto_remove": "bool", "remote.tailnet_ephemeral": "bool", "remote.tailnet": "enum", "ui.splash": "bool", "warden.max": "number", "auto.mode": "enum",
-		"auto.sources": "list", "linear.team": "list", "git.branch": "text", "models.claude.cheap": "text", "linear.key_env": "text"} {
+		"auto.sources": "list", "linear.team": "list", "git.branch": "text", "linear.key_env": "text"} {
 		if got, _ := KindOf(key); got != want {
 			t.Errorf("KindOf(%s) = %s, want %s", key, got, want)
 		}
@@ -98,13 +98,13 @@ func TestNormalizeRoleChains(t *testing.T) {
 			t.Errorf("Normalize(roles.btw, %q) accepted", in)
 		}
 	}
-	for _, key := range []string{"roles.mian", "roles.main.x", "roles.Main"} {
-		if _, _, err := Normalize(key, "claude:opus"); err == nil || !strings.Contains(err.Error(), "the roles are main, cheap, strong, decisions, btw") {
+	for _, key := range []string{"roles.mian", "roles.main.x", "roles.Main", "roles.cheap", "roles.strong", "roles.decisions"} {
+		if _, _, err := Normalize(key, "claude:opus"); err == nil || !strings.Contains(err.Error(), "the roles are main, btw") {
 			t.Errorf("Normalize(%s) err = %v, want an unknown role error listing the roles", key, err)
 		}
 	}
-	if k, _ := KindOf("roles.cheap"); k != "list" {
-		t.Errorf("roles.cheap kind = %s", k)
+	if k, _ := KindOf("roles.main"); k != "list" {
+		t.Errorf("roles.main kind = %s", k)
 	}
 }
 

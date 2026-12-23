@@ -80,7 +80,7 @@ var helpDocs = map[string]helpDoc{
 
 	"auth":   {groupAccounts, []string{"smithy auth set linear < key.txt", "smithy auth list", "smithy auth remove linear"}, []string{"pool", "config"}},
 	"pool":   {groupAccounts, []string{"smithy pool add work claude", "smithy pool login work", "smithy pool list"}, []string{"agent", "auth"}},
-	"config": {groupAccounts, []string{"smithy config list", "smithy config get auto.sources", "smithy config set-model cheap haiku"}, []string{"setup", "auth"}},
+	"config": {groupAccounts, []string{"smithy config list", "smithy config get auto.sources", "smithy config set session.max 40"}, []string{"setup", "auth"}},
 	"notify": {groupAccounts, []string{"smithy notify status", "smithy notify test"}, []string{"auth", "auto"}},
 
 	"storage":   {groupMaint, []string{"smithy storage", "smithy storage clean sessions --days 30", "smithy storage worktrees", "smithy storage worktrees merged"}, []string{"cleanup", "worktree"}},

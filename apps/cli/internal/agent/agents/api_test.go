@@ -124,7 +124,7 @@ func (f failFake) Stream(context.Context, apiloop.Request, func(string)) (apiloo
 func TestRoleChainFallsBackFromACustomAPIProvider(t *testing.T) {
 	cfg := filepath.Join(t.TempDir(), "config.json")
 	t.Setenv("SMITHY_CONFIG", cfg)
-	os.WriteFile(cfg, []byte(`{"roles":{"cheap":"api:kodo/kodo-1,api:anthropic/m"},"provider":{"kodo":{"url":"https://kodo.example.com/v1","protocol":"openai"}}}`), 0o600)
+	os.WriteFile(cfg, []byte(`{"roles":{"main":"api:kodo/kodo-1,api:anthropic/m"},"provider":{"kodo":{"url":"https://kodo.example.com/v1","protocol":"openai"}}}`), 0o600)
 	t.Setenv("SMITHY_HOME", t.TempDir())
 	if err := auth.Set("provider-kodo", "kodo-placeholder"); err != nil {
 		t.Fatal(err)
@@ -146,7 +146,7 @@ func TestRoleChainFallsBackFromACustomAPIProvider(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "prompt.md")
 	os.WriteFile(p, []byte("fix it\n"), 0o644)
-	rc := AgentMain([]string{"--readonly", "--role", "cheap", "--log", filepath.Join(dir, "run.log"), p})
+	rc := AgentMain([]string{"--readonly", "--role", "main", "--log", filepath.Join(dir, "run.log"), p})
 	if rc != 0 || strings.Join(keys, " ") != "kodo=kodo-placeholder anthropic=stored-placeholder" || ok.got.Model != "m" {
 		t.Fatalf("rc=%d keys=%v model=%q", rc, keys, ok.got.Model)
 	}

@@ -81,7 +81,7 @@ func ProviderNames() []string {
 // normalizeChain checks a roles.<role> value: a comma list of <agent>:<model>, <agent> or session
 // (the grammar apps/cli/internal/agent/roles parses).
 // RoleNames are the roles a roles.<name> setting can name, in the order the settings show them.
-var RoleNames = []string{"main", "cheap", "strong", "decisions", "btw"}
+var RoleNames = []string{"main", "btw"}
 
 func normalizeChain(key, value string) (string, string, error) {
 	if !slices.Contains(RoleNames, strings.TrimPrefix(key, "roles.")) {

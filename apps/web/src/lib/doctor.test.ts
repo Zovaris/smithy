@@ -7,13 +7,13 @@ describe("doctorRows", () => {
       "daemon running",
       "ok git found",
       "warn no cheap model",
-      "fix: smithy config set-model cheap x",
+      "fix: smithy roster model add x",
       "fail gh missing",
       "",
     ]);
     expect(rows).toEqual([
       { level: "fail", text: "gh missing" },
-      { level: "warn", text: "no cheap model", fix: "smithy config set-model cheap x" },
+      { level: "warn", text: "no cheap model", fix: "smithy roster model add x" },
       { level: "info", text: "daemon running" },
       { level: "ok", text: "git found" },
     ]);

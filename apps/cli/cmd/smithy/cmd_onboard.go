@@ -11,7 +11,6 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/catalog"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
-	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mcp"
 )
 
@@ -34,11 +33,6 @@ func found() []roster.Found {
 			continue
 		}
 		f := roster.Found{Harness: a.Name, Tiers: map[roster.Tier]string{}}
-		for _, t := range roster.Tiers {
-			if m, err := config.ModelFor(a.Tier, string(t)); err == nil && m != "" {
-				f.Tiers[t] = m
-			}
-		}
 		f.Models = listModels(a.Models)
 		out = append(out, f)
 	}
@@ -74,13 +68,10 @@ func onboardMain(args []string) int {
 		fmt.Fprintln(os.Stderr, onboardUsage)
 		return 2
 	}
-	cur, notes, err := roster.Current()
+	cur, err := roster.Current()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "smithy onboard:", err)
 		return 1
-	}
-	for _, n := range notes {
-		fmt.Fprintln(os.Stderr, "smithy onboard:", n)
 	}
 	f := found()
 	if detect {

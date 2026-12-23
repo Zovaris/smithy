@@ -9,7 +9,7 @@ import (
 
 func TestReadPathsReportBrokenFile(t *testing.T) {
 	for _, content := range []string{`{not json`, `null`, `[1]`, `"x"`} {
-		for _, args := range [][]string{{"model", "cheap"}, {"get", "warden.max"}, {"list"}} {
+		for _, args := range [][]string{{"get", "warden.max"}, {"list"}} {
 			e := setup(t)
 			write(t, e.user, content)
 			_, se, code := capture(t, func() int { return Main(args) })
@@ -20,10 +20,10 @@ func TestReadPathsReportBrokenFile(t *testing.T) {
 	}
 }
 
-func TestSetModelNullFile(t *testing.T) {
+func TestSetNullFile(t *testing.T) {
 	e := setup(t)
 	write(t, e.user, "null")
-	_, se, code := capture(t, func() int { return Main([]string{"set-model", "cheap", "mini"}) })
+	_, se, code := capture(t, func() int { return Main([]string{"set", "warden.max", "4"}) })
 	if code != 1 || !strings.Contains(se, "not a JSON object") {
 		t.Fatalf("code %d err %q", code, se)
 	}
@@ -38,11 +38,6 @@ func TestRejectBadKeysAndNames(t *testing.T) {
 		{"unset", "a..b"},
 		{"get", ""},
 		{"get", "a..b"},
-		{"set-model", "cheap", ""},
-		{"set-model", "cheap", "  "},
-		{"set-model", "cheap", "m", "a/b"},
-		{"set-model", "cheap", "m", "a.b"},
-		{"set-model", "cheap", "m", ""},
 	} {
 		setup(t)
 		if _, se, code := capture(t, func() int { return Main(args) }); code != 2 || se == "" {

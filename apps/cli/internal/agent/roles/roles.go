@@ -16,7 +16,6 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/catalog"
-	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/pool"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 )
@@ -26,11 +25,8 @@ var Names = config.RoleNames
 
 // Meaning is what each role picks the model for.
 var Meaning = map[string]string{
-	"main":      "new sessions",
-	"cheap":     "cheap workers (smithy agent --role cheap)",
-	"strong":    "strong workers (smithy agent --role strong)",
-	"decisions": "smithy consult, the model that settles decisions",
-	"btw":       "/btw side questions",
+	"main": "new sessions",
+	"btw":  "/btw side questions",
 }
 
 // Key is the setting that holds role's chain.
@@ -116,16 +112,9 @@ func Format(c []Entry) string {
 // Source reads one setting: its value and whether it is set.
 type Source func(key string) (string, bool)
 
-// Chain is role's chain in the current harness: roles.<role> when set, else the older keys it
-// replaces (see ChainIn).
+// Chain is role's chain: roles.<role> when set, else main is session.agent + session.model and btw
+// is btw.model, else session. An empty chain means the agent's default.
 func Chain(role string, get Source) []Entry {
-	return ChainIn(role, get, func() string { h, _ := harness.Detect(); return h })
-}
-
-// ChainIn is Chain with the harness given. With roles.<role> unset the older keys still count:
-// main is session.agent + session.model, cheap and strong models.<harness>.<tier>, decisions the
-// judge tier else strong, btw is btw.model else session. An empty chain means the agent's default.
-func ChainIn(role string, get Source, h func() string) []Entry {
 	if v, ok := get(Key(role)); ok && strings.TrimSpace(v) != "" {
 		if c, err := ParseChain(v); err == nil && len(c) > 0 {
 			return c
@@ -137,17 +126,6 @@ func ChainIn(role string, get Source, h func() string) []Entry {
 			m, _ := get("session.model")
 			return []Entry{{Agent: a, Model: m}}
 		}
-	case "cheap", "strong", "decisions":
-		hh := h()
-		tiers := []string{role}
-		if role == "decisions" {
-			tiers = []string{"judge", "strong"}
-		}
-		for _, t := range tiers {
-			if m, ok := get("models." + hh + "." + t); ok && m != "" {
-				return []Entry{{Agent: TierOwner(hh), Model: m}}
-			}
-		}
 	case "btw":
 		if v, ok := get("btw.model"); ok && strings.TrimSpace(v) != "" {
 			if e, err := Parse(v); err == nil {
@@ -157,19 +135,6 @@ func ChainIn(role string, get Source, h func() string) []Entry {
 		return []Entry{{Agent: Session}}
 	}
 	return nil
-}
-
-// TierOwner is the CLI whose models a models.<harness>.<tier> setting names.
-func TierOwner(h string) string {
-	if strings.HasPrefix(h, "claude-") {
-		return "claude"
-	}
-	for _, a := range catalog.Known {
-		if a.Tier == h {
-			return a.Name
-		}
-	}
-	return h
 }
 
 // Provider is a custom model service an agent CLI reaches instead of its vendor's: a base URL in
