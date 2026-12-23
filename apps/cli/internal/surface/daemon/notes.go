@@ -86,7 +86,7 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 		if !ok {
 			return connect.Note{}, false
 		}
-		n := connect.Note{Key: a.Dedupe, Kind: a.Kind, Title: a.Label, Text: line1(a.Reason, 300), URL: a.PR}
+		n := connect.Note{Key: a.Dedupe, Kind: a.Kind, Title: a.Label, Text: line1(a.Reason, 300), URL: a.Link}
 		n.Session = sess
 		if a.Key != "" {
 			n.Title += " · " + line1(a.Key, 80)

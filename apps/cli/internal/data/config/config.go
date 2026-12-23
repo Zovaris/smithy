@@ -111,7 +111,7 @@ var Known = []Setting{
 	{"auto.merge", "manual", "tend auto", "merge mode for auto batches (production stays the user's, always)"},
 	{"notify.telegram.chat", "", "smithy auto serve", "Telegram chat id serve notifies (bot token: smithy auth set telegram); empty = no notifications"},
 	{"notify.style", "plain", "smithy auto serve", "Telegram message look: emoji (an icon per line) or plain (status tag, one monospace detail line, no emoji)"},
-	{"notify.kinds", "pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited", "smithy auto serve", "comma list of notification kinds sent to Telegram"},
+	{"notify.kinds", "pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited,spec_written,spec_failed", "smithy auto serve", "comma list of notification kinds sent to Telegram"},
 	{"connect.telegram.notify", "", "smithy daemon", "Telegram notifications channel: numeric id of a supergroup with topics, alerts only, a topic per session; empty = notify.telegram.chat"},
 	{"connect.telegram.chat", "", "smithy daemon", "Telegram chat channel: numeric id of a supergroup with topics; a new message starts a session in its own topic, replies continue it; empty = off"},
 	{"connect.telegram.kinds", "", "smithy daemon", "comma list of kinds the daemon's Telegram connector sends; empty = notify.kinds; notify.telegram.chat must be a supergroup with topics, the bot an admin that can manage topics"},

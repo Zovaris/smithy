@@ -289,6 +289,8 @@ const KINDS = [
   "serve_down",
   "cap_reached",
   "limited",
+  "spec_written",
+  "spec_failed",
 ];
 // VOCAB are the list keys whose entries come from a fixed set.
 export function vocabOf(key: string): string[] | undefined {

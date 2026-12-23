@@ -26,11 +26,13 @@ const TONE: Record<string, InboxNotificationTone> = {
   session_done: "success",
   idea: "accent",
   pr_merged: "success",
+  spec_written: "accent",
   session_failed: "danger",
   ci_red: "danger",
   orchestrator_failed: "danger",
   serve_down: "danger",
   stuck: "danger",
+  spec_failed: "danger",
 };
 
 export const tone = (kind: string): InboxNotificationTone => TONE[kind] ?? "neutral";

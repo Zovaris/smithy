@@ -588,7 +588,7 @@ func (s *Source) Read(key string) (auto.Issue, error) {
 	}
 	l, err := s.lin.Read(t.LinearID)
 	i := s.issue(t)
-	i.Title, i.Body, i.Status = l.Title, l.Body, l.Status
+	i.Title, i.Body, i.Status, i.URL = l.Title, l.Body, l.Status, l.URL
 	return i, err
 }
 
