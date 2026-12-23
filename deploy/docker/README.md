@@ -122,7 +122,8 @@ docker exec smithy smithy daemon status  # pid, address, mode
 ## From another machine
 
 The published port has no TLS: over a network, the daemon token would travel in clear text. Leave the
-port on `127.0.0.1` and use one of these, which encrypt:
+port on `127.0.0.1` and use one of these, which encrypt. The commands are for a container named `smithy`;
+with `compose.yaml`, run `docker compose exec smithy …` in place of `docker exec -it smithy …`:
 
 - **Your tailnet.** `docker exec -it smithy smithy remote on --tailnet` makes the daemon a device of your
   tailnet, with HTTPS on its own `*.ts.net` name, and prints what to run on the other machine. It needs no
