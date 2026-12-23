@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -78,6 +79,8 @@ func TestTooBigClosed(t *testing.T) {
 	_ = c.WriteText(make([]byte, Max+1))
 	if _, err := c.Read(time.Now().Add(5 * time.Second)); !errors.Is(err, ErrClosed) {
 		t.Fatalf("want close, got %v", err)
+	} else if code := Closed(0); errors.As(err, &code) && !strings.Contains(err.Error(), strconv.Itoa(int(code))) {
+		t.Fatalf("the close code is lost: %v", err)
 	}
 }
 

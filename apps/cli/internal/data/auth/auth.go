@@ -10,10 +10,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -164,14 +166,29 @@ func Get(svc string) (key, from string, err error) {
 // Stored is service's key from the auth file only, never an env var (whose name a repo's
 // <service>.key_env could pick). No key or an unreadable file is "".
 func Stored(svc string) string {
-	if check(svc) != nil {
-		return ""
+	k, _ := FromFile(svc)
+	return k
+}
+
+// FromFile is Stored with the reason a file could not be read.
+func FromFile(svc string) (string, error) {
+	if err := check(svc); err != nil {
+		return "", err
 	}
 	m, err := read()
 	if err != nil {
-		return ""
+		return "", err
 	}
-	return strings.TrimSpace(m[svc].Key)
+	return strings.TrimSpace(m[svc].Key), nil
+}
+
+// Names are the services with a stored key, sorted.
+func Names() ([]string, error) {
+	m, err := read()
+	if err != nil {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(m)), nil
 }
 
 // Set stores service's key, atomically, mode 0600.

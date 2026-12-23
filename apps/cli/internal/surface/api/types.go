@@ -26,10 +26,12 @@ type BusStartReq struct {
 	Message string `json:"message"`
 }
 
-// Channel is one chat channel of GET /v1/connect/channels. Key names it for a test; From is the
-// older setting it was read from; Error is why it is off.
+// Channel is one chat channel of GET /v1/connect/channels. Key names it for a test; At is its place in
+// connect.channels, -1 for a channel of the older setting From; Error is why it is off, or not
+// working right now.
 type Channel struct {
 	Key     string   `json:"key"`
+	At      int      `json:"at"`
 	Name    string   `json:"name"`
 	App     string   `json:"app"`
 	Bot     string   `json:"bot"`
@@ -42,13 +44,78 @@ type Channel struct {
 	Prompt  string   `json:"prompt,omitempty"`
 	From    string   `json:"from,omitempty"`
 	Error   string   `json:"error,omitempty"`
+	// Locked is an entry smithy cannot read whole: it can be removed, not edited.
+	Locked bool `json:"locked,omitempty"`
+	// Older are the older settings that name the same place; removing the channel removes them.
+	Older []string `json:"older,omitempty"`
+	// Shared says who answers when other bots have a channel in the same place.
+	Shared string `json:"shared,omitempty"`
 }
 
-// ChannelList is GET /v1/connect/channels; Error is a problem that belongs to no channel.
+// ChatBot is one bot connection. Its token is never in it.
+type ChatBot struct {
+	App      string `json:"app"`
+	Name     string `json:"name"`
+	Channels int    `json:"channels"`
+	Stored   bool   `json:"stored"`
+	Error    string `json:"error,omitempty"`
+}
+
+// ChatApp is a chat app and where a person finds what its forms ask for. Socket is the hint for its
+// second token, "" for an app with one.
+type ChatApp struct {
+	Name    string `json:"name"`
+	Label   string `json:"label"`
+	Channel string `json:"channel"`
+	Users   string `json:"users"`
+	Token   string `json:"token"`
+	Socket  string `json:"socket,omitempty"`
+}
+
+// ChannelList is GET /v1/connect/channels; Error is a problem that belongs to no channel. Rev names
+// the settings the list was read from, and a change sends it back. Editable says whether this
+// caller may change it.
 type ChannelList struct {
 	Channels []Channel `json:"channels"`
+	Bots     []ChatBot `json:"bots"`
+	Apps     []ChatApp `json:"apps"`
+	Kinds    []string  `json:"kinds"`
+	Rev      string    `json:"rev"`
+	Editable bool      `json:"editable"`
 	Error    string    `json:"error,omitempty"`
 }
+
+// ChannelEdit is POST (save) and DELETE /v1/connect/channels. At and Key are the channel's own; At -1
+// with no Key adds a new one. Rev is the list's: the answer is 409 when the settings changed since.
+type ChannelEdit struct {
+	Rev     string  `json:"rev"`
+	At      int     `json:"at"`
+	Key     string  `json:"key"`
+	Channel Channel `json:"channel"`
+}
+
+// BotTokens is PUT /v1/connect/bots/{app}/{bot}: an empty token keeps the stored one.
+type BotTokens struct {
+	Token  string `json:"token"`
+	Socket string `json:"socket"`
+}
+
+// ChannelsSaved is the answer to a change of the channels or bots: the list after it, the changed
+// channel's key, and whether the daemon must be restarted for it to count.
+type ChannelsSaved struct {
+	Key     string      `json:"key"`
+	Restart bool        `json:"restart"`
+	List    ChannelList `json:"list"`
+}
+
+// FieldError is a refused change with the form field it is about; Field "rev" means the settings
+// changed since they were read.
+type FieldError struct {
+	Field string `json:"field"`
+	Msg   string `json:"error"`
+}
+
+func (e *FieldError) Error() string { return e.Msg }
 
 // ConnectTestResult is POST /v1/connect/test: one line per channel tried, or why none was.
 type ConnectTestResult struct {

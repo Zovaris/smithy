@@ -16,6 +16,11 @@ type fakeSettings struct {
 	removed []string
 	tested  []string
 	doctor  []string
+
+	chans  *api.ChannelList // /channels
+	edits  []api.ChannelEdit
+	bots   []string
+	refuse error
 }
 
 func (f *fakeSettings) Settings(context.Context) (api.Settings, error) {

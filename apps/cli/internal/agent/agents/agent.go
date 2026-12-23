@@ -278,10 +278,15 @@ func supervisor(o Options, log string) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
-// Scrub drops the source API key env vars (LINEAR_API_KEY and the one named by linear.key_env)
-// so a child process, which may read injected issue text, cannot read them.
+// Scrub drops the env vars that hold the Linear key and the chat bots' tokens (LINEAR_API_KEY,
+// TELEGRAM_API_KEY…, and the ones <service>.key_env names) so a child process, which may read
+// injected issue text, cannot read them. Named bots' tokens are only in the key store.
 func Scrub(base []string) []string {
-	drop := map[string]bool{"LINEAR_API_KEY": true, config.Get("linear.key_env", "LINEAR_API_KEY"): true}
+	drop := map[string]bool{}
+	for _, svc := range []string{"linear", "telegram", "slack", "slack_app", "discord"} {
+		env := strings.ToUpper(svc) + "_API_KEY"
+		drop[env], drop[config.Get(svc+".key_env", env)] = true, true
+	}
 	var env []string
 	for _, kv := range base {
 		if k, _, _ := strings.Cut(kv, "="); !drop[k] {

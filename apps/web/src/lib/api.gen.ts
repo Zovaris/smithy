@@ -6,6 +6,11 @@ export type AgentChoice = {
   model?: string;
 };
 
+export type BotTokens = {
+  token: string;
+  socket: string;
+};
+
 export type BtwAnswer = {
   id: string;
   session: string;
@@ -23,6 +28,7 @@ export type BtwTurn = {
 
 export type Channel = {
   key: string;
+  at: number;
   name: string;
   app: string;
   bot: string;
@@ -35,10 +41,48 @@ export type Channel = {
   prompt?: string;
   from?: string;
   error?: string;
+  locked?: boolean;
+  older?: string[];
+  shared?: string;
+};
+
+export type ChannelEdit = {
+  rev: string;
+  at: number;
+  key: string;
+  channel: Channel;
 };
 
 export type ChannelList = {
   channels: Channel[];
+  bots: ChatBot[];
+  apps: ChatApp[];
+  kinds: string[];
+  rev: string;
+  editable: boolean;
+  error?: string;
+};
+
+export type ChannelsSaved = {
+  key: string;
+  restart: boolean;
+  list: ChannelList;
+};
+
+export type ChatApp = {
+  name: string;
+  label: string;
+  channel: string;
+  users: string;
+  token: string;
+  socket?: string;
+};
+
+export type ChatBot = {
+  app: string;
+  name: string;
+  channels: number;
+  stored: boolean;
   error?: string;
 };
 

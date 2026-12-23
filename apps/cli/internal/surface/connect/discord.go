@@ -8,12 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/net/wsframe"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
@@ -54,7 +57,7 @@ type Discord struct {
 	gw     *dgw
 	guilds map[string]string // each channel's guild; a channel not in it yet is not heard
 	lookup time.Time         // the last try to fill guilds
-	deaf   map[string]bool   // channels already logged as unreadable
+	deaf   map[string]string // why a channel cannot be read, already logged
 	me     string            // the bot's user id, from the Gateway's READY
 	log    func(string)
 }
@@ -170,7 +173,11 @@ func (d *Discord) call1(ctx context.Context, method, path string, body, out any)
 		if resp.StatusCode == http.StatusTooManyRequests {
 			wait = max(time.Duration(r.RetryAfter*float64(time.Second)), time.Second)
 		}
-		return wait, fmt.Errorf("discord %s %s: HTTP %d %s", method, routeOf(path), resp.StatusCode, d.scrub(r.Message))
+		err := fmt.Errorf("discord %s %s: HTTP %d %s", method, routeOf(path), resp.StatusCode, d.scrub(r.Message))
+		if resp.StatusCode == http.StatusUnauthorized {
+			err = refused{err}
+		}
+		return wait, err
 	}
 	if out != nil && len(b) > 0 {
 		return 0, json.Unmarshal(b, out)
@@ -384,11 +391,11 @@ func (d *Discord) resolve(ctx context.Context) error {
 			}
 			d.guilds[c.ID] = ch.Guild
 			delete(d.deaf, c.ID)
-		} else if !d.deaf[c.ID] {
+		} else if d.deaf[c.ID] == "" {
 			if d.deaf == nil {
-				d.deaf = map[string]bool{}
+				d.deaf = map[string]string{}
 			}
-			d.deaf[c.ID] = true
+			d.deaf[c.ID] = err.Error()
 			if d.log != nil {
 				d.log("connect discord: channel " + c.Name + " is not heard: " + err.Error())
 			}
@@ -405,6 +412,35 @@ func (d *Discord) resolve(ctx context.Context) error {
 		return nil
 	}
 	return first
+}
+
+// Deaf is why a channel cannot be read, by its id.
+func (d *Discord) Deaf() map[string]string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return maps.Clone(d.deaf)
+}
+
+var discordNameRe = lazyre.Lazy(`<@!?([0-9]+)>`)
+
+// others reports whether content names an account that is not this bot.
+func (d *Discord) others(content string) bool {
+	d.mu.Lock()
+	me := d.me
+	d.mu.Unlock()
+	return slices.ContainsFunc(discordNameRe.FindAllStringSubmatch(content, -1), func(m []string) bool { return m[1] != me })
+}
+
+// gone is a Gateway connection's end; the close codes that no retry mends are the bot's to fix.
+func (d *Discord) gone(err error) error {
+	var code wsframe.Closed
+	switch errors.As(err, &code); code {
+	case 4004:
+		return refused{errors.New("discord gateway: authentication failed")}
+	case 4014:
+		return refused{errors.New("discord gateway: turn on Message Content Intent in the bot's settings")}
+	}
+	return errors.New("discord gateway: " + d.scrub(err.Error()))
 }
 
 // mention is the bot's mention as content spells it, "" when it is not mentioned.
@@ -494,7 +530,7 @@ func (d *Discord) connect(ctx context.Context) (*dgw, error) {
 		for {
 			b, err := ws.Read(time.Time{})
 			if err != nil {
-				g.err = errors.New("discord gateway: " + d.scrub(err.Error()))
+				g.err = d.gone(err)
 				ws.Close()
 				return
 			}
@@ -561,7 +597,7 @@ func (d *Discord) event(ev dEvent, done <-chan struct{}) (Inbound, bool) {
 		if !ok {
 			return Inbound{}, false
 		}
-		in := Inbound{Channel: ch, Text: text.Clip(m.Content, 4000), Mention: d.mention(m.Content), By: m.Author.ID}
+		in := Inbound{Channel: ch, Text: text.Clip(m.Content, 4000), Mention: d.mention(m.Content), Others: d.others(m.Content), By: m.Author.ID}
 		if ch == "" {
 			in.Thread = m.Channel
 		} else {
@@ -641,6 +677,34 @@ func (d *Discord) event(ev dEvent, done <-chan struct{}) (Inbound, bool) {
 	return Inbound{}, false
 }
 
+// Close ends the Gateway connection and returns what it had received.
+func (d *Discord) Close() (left []Inbound) {
+	d.mu.Lock()
+	g := d.gw
+	d.gw = nil
+	d.mu.Unlock()
+	if g == nil {
+		return nil
+	}
+	g.ws.Close()
+	for {
+		select {
+		case in := <-g.in:
+			left = append(left, in)
+			continue
+		default:
+		}
+		select {
+		case in := <-g.in:
+			left = append(left, in)
+		case <-g.done:
+			if len(g.in) == 0 {
+				return left
+			}
+		}
+	}
+}
+
 // Receive waits up to Poll for thread replies and button presses, (re)connecting the Gateway.
 func (d *Discord) Receive(ctx context.Context) ([]Inbound, error) {
 	d.mu.Lock()
@@ -683,11 +747,7 @@ func (d *Discord) Receive(ctx context.Context) ([]Inbound, error) {
 			}
 			return nil, g.err
 		case <-ctx.Done():
-			g.ws.Close()
-			d.mu.Lock()
-			d.gw = nil
-			d.mu.Unlock()
-			return out, nil
+			return append(out, d.Close()...), nil
 		case <-t.C:
 			return out, nil
 		}

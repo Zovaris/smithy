@@ -43,7 +43,6 @@ import { I } from "../components/icons";
 import { SecIcon } from "./settingsicons";
 import {
   Appearance,
-  Channels,
   ConfigRows,
   type Ctx,
   DesktopNotify,
@@ -60,6 +59,7 @@ import { ServiceSwitches } from "../components/services";
 const Roster = lazy(() => import("./roster"));
 const ServersSection = lazy(() => import("./servers").then((m) => ({ default: m.ServersSection })));
 const DevicesSection = lazy(() => import("./servers").then((m) => ({ default: m.DevicesSection })));
+const Channels = lazy(() => import("./channels"));
 const Storage = lazy(() => import("./storage"));
 
 type Guard = {
@@ -277,10 +277,10 @@ export default function Setup() {
       if (
         x.key !== "Escape" ||
         x.defaultPrevented ||
-        t.closest("input, textarea, select, [role=dialog], [role=listbox], [role=menu]")
+        t.closest("input, textarea, select, [role=dialog], [role=alertdialog], [role=listbox], [role=menu]")
       )
         return;
-      if (document.querySelector("[role=dialog], [role=listbox]")) return;
+      if (document.querySelector("[role=dialog], [role=alertdialog], [role=listbox]")) return;
       goBack();
     };
     document.addEventListener("keydown", k);
@@ -468,7 +468,9 @@ export default function Setup() {
           <>
             <DesktopNotify onMsg={say} />
             <PushDevice onMsg={say} />
-            <Channels st={st} />
+            <Suspense fallback={<Loading page={false} label="Reading the channels" />}>
+              <Channels st={st} onMsg={say} />
+            </Suspense>
           </>
         )}
         {sec === "models" && (

@@ -112,17 +112,17 @@ var Known = []Setting{
 	{"notify.telegram.chat", "", "smithy auto serve", "Telegram chat id serve notifies (bot token: smithy auth set telegram); empty = no notifications"},
 	{"notify.style", "plain", "smithy auto serve", "Telegram message look: emoji (an icon per line) or plain (status tag, one monospace detail line, no emoji)"},
 	{"notify.kinds", "pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited,spec_written,spec_failed", "smithy auto serve", "comma list of notification kinds sent to Telegram"},
-	{"connect.telegram.notify", "", "smithy daemon", "Telegram notifications channel: numeric id of a supergroup with topics, alerts only, a topic per session; empty = notify.telegram.chat"},
+	{"connect.telegram.notify", "", "smithy daemon", "Telegram notifications channel: numeric id of a supergroup with topics, alerts only, a topic per session; empty = notify.telegram.chat, none = no alerts"},
 	{"connect.telegram.chat", "", "smithy daemon", "Telegram chat channel: numeric id of a supergroup with topics; a new message starts a session in its own topic, replies continue it; empty = off"},
 	{"connect.telegram.kinds", "", "smithy daemon", "comma list of kinds the daemon's Telegram connector sends; empty = notify.kinds; notify.telegram.chat must be a supergroup with topics, the bot an admin that can manage topics"},
 	{"connect.telegram.users", "", "smithy daemon", "comma list of Telegram user ids whose buttons, topic replies and idea: messages count; empty = send only"},
-	{"connect.slack.notify", "", "smithy daemon", "Slack notifications channel id (C…), alerts only, a thread per session; empty = connect.slack.channel"},
+	{"connect.slack.notify", "", "smithy daemon", "Slack notifications channel id (C…), alerts only, a thread per session; empty = connect.slack.channel, none = no alerts"},
 	{"connect.slack.chat", "", "smithy daemon", "Slack chat channel id (C…); a new message starts a session in its thread, replies continue it; empty = off"},
 	{"connect.slack.channel", "", "smithy daemon", "Slack channel id (C…) the daemon's Slack connector posts in, a thread per session (tokens: smithy auth set slack and slack_app); empty = off"},
 	{"connect.push.kinds", "", "smithy daemon", "comma list of kinds the daemon sends as Web Push to browsers that turned on Notify this device; empty = notify.kinds"},
 	{"connect.slack.kinds", "", "smithy daemon", "comma list of kinds the daemon's Slack connector sends; empty = notify.kinds"},
 	{"connect.slack.users", "", "smithy daemon", "comma list of Slack user ids whose buttons and thread replies count; empty = send only"},
-	{"connect.discord.notify", "", "smithy daemon", "Discord notifications channel id, alerts only, a thread per session; empty = connect.discord.channel"},
+	{"connect.discord.notify", "", "smithy daemon", "Discord notifications channel id, alerts only, a thread per session; empty = connect.discord.channel, none = no alerts"},
 	{"connect.discord.chat", "", "smithy daemon", "Discord chat channel id in the same server; a new message starts a session in a thread on it, replies continue it; empty = off"},
 	{"connect.discord.channel", "", "smithy daemon", "numeric Discord text channel id the daemon's Discord connector posts in, a public thread per session (token: smithy auth set discord); empty = off"},
 	{"connect.discord.users", "", "smithy daemon", "comma list of Discord user ids whose buttons and thread replies count; empty = send only"},
@@ -231,7 +231,21 @@ func settingsTop(dir string) string {
 
 // loadFile reads a settings file; a missing or empty file is an empty object, and one that
 // exists but isn't a JSON object is an error naming the file, so it is never taken as unset.
-func loadFile(file string) (map[string]any, error) {
+func loadFile(file string) (map[string]any, error) { return load(file, json.Unmarshal) }
+
+// loadExact is loadFile for a file that is written back: its numbers keep every digit.
+func loadExact(file string) (map[string]any, error) {
+	return load(file, func(b []byte, v any) error {
+		if !json.Valid(b) {
+			return json.Unmarshal(b, v) // its error names the place; a Decoder would stop at the first value
+		}
+		d := json.NewDecoder(bytes.NewReader(b))
+		d.UseNumber()
+		return d.Decode(v)
+	})
+}
+
+func load(file string, decode func([]byte, any) error) (map[string]any, error) {
 	m := map[string]any{}
 	if file == "" {
 		return m, nil
@@ -246,7 +260,7 @@ func loadFile(file string) (map[string]any, error) {
 	if len(bytes.TrimSpace(b)) == 0 {
 		return m, nil
 	}
-	if err := json.Unmarshal(b, &m); err != nil || m == nil {
+	if err := decode(b, &m); err != nil || m == nil {
 		if err == nil {
 			err = errors.New("null")
 		}
@@ -545,7 +559,7 @@ func Set(file, key, value string) error {
 }
 
 func set(file, key, value string) error {
-	m, err := loadFile(file)
+	m, err := loadExact(file)
 	if err != nil {
 		return err
 	}
@@ -557,18 +571,22 @@ func set(file, key, value string) error {
 	if n, ok := v.(float64); ok && math.Abs(n) >= 1<<53 {
 		v = strings.TrimSpace(value)
 	}
-	cur := m
+	put(m, key, v)
+	return writeJSON(file, m)
+}
+
+// put sets key in m, making the objects on the way.
+func put(m map[string]any, key string, v any) {
 	parts := strings.Split(key, ".")
 	for _, p := range parts[:len(parts)-1] {
-		next, ok := cur[p].(map[string]any)
+		next, ok := m[p].(map[string]any)
 		if !ok {
 			next = map[string]any{}
-			cur[p] = next
+			m[p] = next
 		}
-		cur = next
+		m = next
 	}
-	cur[parts[len(parts)-1]] = v
-	return writeJSON(file, m)
+	m[parts[len(parts)-1]] = v
 }
 
 func writeJSON(file string, m map[string]any) error {
@@ -599,24 +617,27 @@ func Unset(file, key string) (bool, error) {
 }
 
 func unset(file, key string) (bool, error) {
-	m, err := loadFile(file)
-	if err != nil {
+	m, err := loadExact(file)
+	if err != nil || !drop(m, key) {
 		return false, err
 	}
-	cur := m
+	return true, writeJSON(file, m)
+}
+
+// drop removes key from m; it reports whether the key was there.
+func drop(m map[string]any, key string) bool {
 	parts := strings.Split(key, ".")
 	for _, p := range parts[:len(parts)-1] {
-		next, ok := cur[p].(map[string]any)
+		next, ok := m[p].(map[string]any)
 		if !ok {
-			return false, nil
+			return false
 		}
-		cur = next
+		m = next
 	}
-	if _, ok := cur[parts[len(parts)-1]]; !ok {
-		return false, nil
-	}
-	delete(cur, parts[len(parts)-1])
-	return true, writeJSON(file, m)
+	last := parts[len(parts)-1]
+	_, ok := m[last]
+	delete(m, last)
+	return ok
 }
 
 // Normalize returns the value to save for key and a note for the user.

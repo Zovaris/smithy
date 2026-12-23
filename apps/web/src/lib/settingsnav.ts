@@ -446,9 +446,7 @@ export const plainHelp = (key: string): string | undefined => PLAIN[key];
 
 // testLine is a "Send test" result line in plain words; the daemon's no-connector error names keys.
 export const testLine = (l: string): string =>
-  /no chat connector is set up/i.test(l)
-    ? "No channel is set up yet: add a Telegram, Slack or Discord channel below."
-    : l;
+  /no chat connector is set up/i.test(l) ? "No channel is set up yet: add one first." : l;
 
 // Settings opens on the section last viewed (the button, ⌥0, Back and reopen, a relaunch): a bare
 // #/settings reads it from this device; a section named in the link wins and becomes the last.

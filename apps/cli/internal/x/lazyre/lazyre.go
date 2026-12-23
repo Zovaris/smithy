@@ -41,3 +41,8 @@ func (r *Regexp) FindStringSubmatch(s string) []string { return r.get().FindStri
 func (r *Regexp) ReplaceAllString(src, repl string) string {
 	return r.get().ReplaceAllString(src, repl)
 }
+
+// FindAllStringSubmatch returns the first n matches (all for -1) with their submatches.
+func (r *Regexp) FindAllStringSubmatch(s string, n int) [][]string {
+	return r.get().FindAllStringSubmatch(s, n)
+}

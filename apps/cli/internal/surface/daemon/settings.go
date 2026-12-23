@@ -120,7 +120,12 @@ func (sv *Server) listSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func readBody(w http.ResponseWriter, r *http.Request, v any, shape string) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(v); err != nil {
+	return readBodyN(w, r, v, shape, 4<<10)
+}
+
+// readBodyN is readBody for a body of up to n bytes.
+func readBodyN(w http.ResponseWriter, r *http.Request, v any, shape string, n int64) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, n)).Decode(v); err != nil {
 		writeJSON(w, 400, map[string]string{"error": "body must be " + shape})
 		return false
 	}
@@ -287,22 +292,6 @@ func (sv *Server) doctor(w http.ResponseWriter, r *http.Request) {
 		run = runDoctor
 	}
 	writeJSON(w, 200, map[string][]string{"lines": run(r.Context())})
-}
-
-// listChannels is GET /v1/connect/channels: the channels of the current config, on or off.
-func (sv *Server) listChannels(w http.ResponseWriter, r *http.Request) {
-	sts, err := connect.List()
-	out := api.ChannelList{Channels: []api.Channel{}}
-	if err != nil {
-		out.Error = text.Clean(err.Error())
-	}
-	for _, s := range sts {
-		c := api.Channel{Key: s.Key(), Name: text.Clean(s.Name), App: text.Clean(s.App), Bot: s.Bot, Channel: text.Clean(s.ID),
-			Mode: text.Clean(s.Mode), Trigger: text.Clean(s.Trigger), Project: text.Clean(s.Project), Prompt: s.Prompt,
-			Users: append([]string{}, s.Users...), Kinds: append([]string{}, s.Kinds...), From: s.From, Error: text.Clean(s.Err)}
-		out.Channels = append(out.Channels, c)
-	}
-	writeJSON(w, 200, out)
 }
 
 // connectTest sends a test message to each chat channel of the current config (so a settings

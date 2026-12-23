@@ -432,10 +432,11 @@ func foreground(ctx context.Context, o runOpts) int {
 	if cerr != nil {
 		fmt.Fprintf(os.Stderr, "%s: chat connectors: %s\n", name, text.Clean(cerr.Error()))
 	}
-	conns = append(conns, api.Inbox())
+	own := []connect.Connector{api.Inbox()}
 	if api.Push != nil {
-		conns = append(conns, api.Push)
+		own = append(own, api.Push)
 	}
+	conns = append(conns, own...)
 	if len(conns) > 0 {
 		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: inboxKinds, Input: api.Input, Intake: api.Intake,
 			Start: api.ChatStart, Free: FreeAnswer, Remotes: api.HubRemotes,
@@ -445,6 +446,8 @@ func foreground(ctx context.Context, o runOpts) int {
 		spawn(func() { api.RunRemoteNotes(tctx, hub, 30*time.Second) })
 		spawn(func() { RunReport(tctx, hub, time.Hour) })
 		spawn(func() { hub.Run(tctx) })
+		api.Chat = NewChatRun(hub, own)
+		spawn(func() { api.Chat.Watch(tctx, 5*time.Second) })
 	}
 	RaiseFileLimit()
 	life, quit := context.WithCancel(ctx)
