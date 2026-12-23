@@ -69,7 +69,7 @@ type Server struct {
 	// Route, when set, sends a won answer back to its asker (RouteBack); an error leaves it for Resume.
 	Route func(Decision, Outcome) error
 	// Plan, when set, replaces AgentPlan for chat intake (tests).
-	Plan func(ctx context.Context, idea string) ([]PlanTask, error)
+	Plan func(ctx context.Context, dir, idea string) ([]PlanTask, error)
 	// BenchDir is where bench runs are read from; empty: bench.Dir().
 	BenchDir string
 	// BenchRun, when set, replaces running `smithy <args>` for a web-started bench run (tests).
@@ -481,6 +481,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/mcp", sv.listMCPSettings)
 	mux.HandleFunc("PUT /v1/mcp", sv.changeMCP)
 	mux.HandleFunc("GET /v1/settings", sv.listSettings)
+	mux.HandleFunc("GET /v1/connect/channels", sv.listChannels)
 	mux.HandleFunc("POST /v1/connect/test", sv.connectTest)
 	mux.HandleFunc("PUT /v1/settings/{key}", sv.putSetting)
 	mux.HandleFunc("DELETE /v1/settings/{key}", sv.deleteSetting)

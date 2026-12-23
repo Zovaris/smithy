@@ -25,6 +25,12 @@ func (r *Regexp) get() *regexp.Regexp {
 	return r.re
 }
 
+// FindStringIndex returns the start and end of the first match in s, or nil.
+func (r *Regexp) FindStringIndex(s string) []int { return r.get().FindStringIndex(s) }
+
+// FindStringSubmatchIndex returns the start and end of the first match in s and of its groups, or nil.
+func (r *Regexp) FindStringSubmatchIndex(s string) []int { return r.get().FindStringSubmatchIndex(s) }
+
 // MatchString reports whether s contains a match.
 func (r *Regexp) MatchString(s string) bool { return r.get().MatchString(s) }
 

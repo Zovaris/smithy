@@ -200,10 +200,10 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 	delete(buf, s)
 }
 
-// ChatStart starts a session for a message in a chat channel, in the default project with the
-// default agent, and returns its id.
-func (sv *Server) ChatStart(text, by string) (string, error) {
-	s, err := sv.StartSession("", "", text, by)
+// ChatStart starts a session for a message in a chat channel, in the channel's project (else the
+// default one) with the default agent and the channel's prompt, and returns its id.
+func (sv *Server) ChatStart(q connect.Request) (string, error) {
+	s, err := sv.newSession("", "", "", "", q.Project, q.Text, q.By, q.Prompt)
 	return s.ID, err
 }
 

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/board"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
@@ -83,8 +84,8 @@ TASK: <short title> | <one-line description with its acceptance check>
 `
 }
 
-// AgentPlan plans idea with a read-only smithy agent in the daemon's working directory.
-func AgentPlan(ctx context.Context, idea string) ([]PlanTask, error) {
+// AgentPlan plans idea with a read-only smithy agent in project ("": the daemon's working directory).
+func AgentPlan(ctx context.Context, project, idea string) ([]PlanTask, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return nil, err
@@ -101,6 +102,7 @@ func AgentPlan(ctx context.Context, idea string) ([]PlanTask, error) {
 	ctx, cancel := context.WithTimeout(ctx, PlanTimeout+time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, exe, "agent", "--readonly", "--timeout", strconv.Itoa(int(PlanTimeout.Minutes())), prompt)
+	cmd.Dir = project
 	cmd.Env = agents.Scrub(os.Environ())
 	out, errOut := capped{n: MaxPlanOutput}, capped{n: 4 << 10}
 	cmd.Stdout, cmd.Stderr = &out, &errOut
@@ -131,14 +133,22 @@ func (c *capped) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// IntakeNow plans idea and asks for a yes before its tasks go on the board.
-func (sv *Server) IntakeNow(ctx context.Context, idea, by string) error {
+// IntakeNow plans q's idea in its project and asks for a yes before its tasks go on the board.
+func (sv *Server) IntakeNow(ctx context.Context, q connect.Request) error {
 	plan := sv.Plan
 	if plan == nil {
 		plan = AgentPlan
 	}
-	idea = text.Cut(strings.TrimSpace(idea), 2000)
-	tasks, err := plan(ctx, idea)
+	dir := q.Project
+	if dir != "" {
+		d, err := cleanDir(dir)
+		if err != nil {
+			return fmt.Errorf("intake: %w", err)
+		}
+		dir = d
+	}
+	idea, by := text.Cut(strings.TrimSpace(q.Text), 2000), q.By
+	tasks, err := plan(ctx, dir, idea)
 	if err != nil {
 		return err
 	}
@@ -158,35 +168,34 @@ func (sv *Server) IntakeNow(ctx context.Context, idea, by string) error {
 	sv.mu.Lock()
 	sv.intakes[p.ID] = &p
 	sv.mu.Unlock()
-	q := []string{"Plan for: " + text.Clean(text.Cut(idea, 300))}
+	ask := []string{"Plan for: " + text.Clean(text.Cut(idea, 300))}
 	for i, t := range tasks {
-		q = append(q, strconv.Itoa(i+1)+". "+t.Title)
+		ask = append(ask, strconv.Itoa(i+1)+". "+t.Title)
 		if t.Body != "" {
 			b := text.Cut(t.Body, 300)
 			if b != t.Body {
 				b += "…"
 			}
-			q = append(q, "   "+b)
+			ask = append(ask, "   "+b)
 		}
 	}
-	q = append(q, "Add these "+strconv.Itoa(len(tasks))+" tasks to the board? They wait with label "+board.IntakeLabel+" until you review them; smithy auto skips them until the label is removed.")
-	return sv.Ask(p.ID, strings.Join(q, "\n"), []string{"yes", "no"})
+	ask = append(ask, "Add these "+strconv.Itoa(len(tasks))+" tasks to the board? They wait with label "+board.IntakeLabel+" until you review them; smithy auto skips them until the label is removed.")
+	return sv.Ask(p.ID, strings.Join(ask, "\n"), []string{"yes", "no"})
 }
 
-// Intake plans idea in the background (planning takes minutes), one planner at a time; an idea
+// Intake plans q's idea in the background (planning takes minutes), one planner at a time; an idea
 // sent while one runs is refused, and a failure is logged.
-func (sv *Server) Intake(idea, by string) error {
+func (sv *Server) Intake(q connect.Request) error {
 	if !sv.planning.CompareAndSwap(false, true) {
 		return errors.New("intake: a plan is already being made; send the idea again when it is posted")
 	}
-	idea = text.Cut(idea, 2000)
 	ctx := sv.Ctx
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	go func() {
 		defer sv.planning.Store(false)
-		if err := sv.IntakeNow(ctx, idea, by); err != nil {
+		if err := sv.IntakeNow(ctx, q); err != nil {
 			_, _ = sv.Append("log", "", map[string]string{"line": "intake: " + text.Clean(err.Error())})
 		}
 	}()

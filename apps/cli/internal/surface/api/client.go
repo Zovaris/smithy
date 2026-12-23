@@ -794,10 +794,18 @@ func (c *Client) Settings(ctx context.Context) (Settings, error) {
 	return s, err
 }
 
-// ConnectTest is POST /v1/connect/test: a test message on every chat connector's channels.
-func (c *Client) ConnectTest(ctx context.Context) (ConnectTestResult, error) {
+// Channels is GET /v1/connect/channels: the chat channels and what each does.
+func (c *Client) Channels(ctx context.Context) (ChannelList, error) {
+	var l ChannelList
+	err := c.call(ctx, "GET", "/v1/connect/channels", nil, &l)
+	return l, err
+}
+
+// ConnectTest is POST /v1/connect/test: a test message on every chat channel, or on the one
+// channel names (its name or key).
+func (c *Client) ConnectTest(ctx context.Context, channel string) (ConnectTestResult, error) {
 	var r ConnectTestResult
-	err := c.call(ctx, "POST", "/v1/connect/test", map[string]string{}, &r)
+	err := c.call(ctx, "POST", "/v1/connect/test", map[string]string{"channel": channel}, &r)
 	return r, err
 }
 

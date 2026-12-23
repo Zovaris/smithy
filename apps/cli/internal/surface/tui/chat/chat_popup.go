@@ -64,7 +64,7 @@ var slashCommands = []slashCommand{
 	{"plans", "", "plans: each one's spec and tasks, their status and PRs; open a task file (read-only)"},
 	{"stats", "", "the forge: agents, incoming, decisions, done, activity, worktrees, plans, system, history"},
 	{"usage", "", "tokens in, out and cached, and cost: this session, today, this week, all time, per agent and model"},
-	{"channels", "[test]", "chat connectors' notifications and chat channels; test sends a test message to each"},
+	{"channels", "[test [name]]", "chat channels: mode, trigger and project of each; test sends a test message to one or all"},
 	{"board", "[task dir]", "the task files by status: move, filter by task dir, open a file or its PR"},
 	{"chill", "", "while a turn runs, a calm full-screen forge; asks and finished sessions show on it, ↑ replies, esc returns"},
 	{"sidebar", "", "show or hide the right sidebar: context, cost and linked PRs"},
