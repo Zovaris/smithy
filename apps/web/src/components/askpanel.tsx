@@ -8,7 +8,7 @@
 // once. Keys: 1-9, ↑↓, Enter, Esc. The same panel stands alone on Decisions, where "Other…" opens
 // a text box of its own and the keys go to one panel at a time, and over /chill.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { hasPreview, joinAnswers, option, step } from "../lib/askview";
+import { denyOnly, hasPreview, joinAnswers, option, step } from "../lib/askview";
 import { isAsk } from "../lib/chill";
 import { decide, useLive } from "../lib/live";
 import { origin, originLabel } from "../lib/origin";
@@ -36,7 +36,8 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
   const qs = whole.questions && whole.questions.length > 1 ? whole.questions : null;
   const [at, setAt] = useState(0);
   const [steps, setSteps] = useState<string[]>([]);
-  const d = step(whole, at);
+  const secret = whole.id.startsWith("secret:");
+  const d = denyOnly(step(whole, at));
   const ask = isAsk(d);
   const from = origin(d, store.sessions, here);
   const { title, code } = split(d.question);
@@ -48,8 +49,8 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
   const [err, setErr] = useState("");
   const [free, setFree] = useState(false);
   const root = useRef<HTMLElement>(null);
-  // An idea's plan takes only its options.
-  const other = ask || (!!onOther && !whole.id.startsWith("intake:"));
+  // An idea's plan and a call with a stored key take only their options.
+  const other = ask || (!!onOther && !secret && !whole.id.startsWith("intake:"));
   const last = other ? n : n - 1;
   const box = !onOther && ask && (free || !n);
 
@@ -82,7 +83,7 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
     else void decide(whole.id, joinAnswers(qs, all));
   };
   useEffect(() => {
-    typed?.((t) => void send(t));
+    typed?.(secret ? null : (t) => void send(t));
     return () => typed?.(null);
   });
   useEffect(() => {
@@ -224,6 +225,12 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
           <div class="ph">Preview · {option(d.options[peek]).label}</div>
           <Preview text={d.previews![peek]} sid={d.session} dir={store.sessions[d.session]?.dir ?? ""} />
         </div>
+      )}
+      {secret && (
+        <p class="note">
+          To approve it, use the TUI on the machine that asks, a chat app connected there, or{" "}
+          <code>smithy proxy approve {whole.id.slice(7)}</code> in your terminal. A browser can only deny it.
+        </p>
       )}
       {err && <p class="err">{err}</p>}
     </section>
