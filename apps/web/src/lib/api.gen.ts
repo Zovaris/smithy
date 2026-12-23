@@ -21,6 +21,27 @@ export type BtwTurn = {
   answer: string;
 };
 
+export type Channel = {
+  key: string;
+  name: string;
+  app: string;
+  bot: string;
+  channel: string;
+  mode: string;
+  trigger?: string;
+  project?: string;
+  users: string[];
+  kinds: string[];
+  prompt?: string;
+  from?: string;
+  error?: string;
+};
+
+export type ChannelList = {
+  channels: Channel[];
+  error?: string;
+};
+
 export type CommitDetail = {
   sha: string;
   short: string;
@@ -62,6 +83,11 @@ export type CommitRow = {
   refs: string[];
   graph: string;
   sig: string;
+};
+
+export type ConnectTestResult = {
+  results: string[];
+  error?: string;
 };
 
 export type Decision = {
@@ -399,6 +425,7 @@ export type Session = {
   provider?: string;
   effort?: string;
   dir: string;
+  instructions?: string;
   title: string;
   status: string;
   detail?: string;

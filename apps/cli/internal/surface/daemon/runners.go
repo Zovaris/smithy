@@ -57,6 +57,14 @@ type apiRunner struct {
 	cli     *cliRunner // the CLI entry the chain moved to, which runs the turns from then on
 	side    bool       // a /btw side question
 	sideMax int        // the side reply's token limit; 0 is 1024
+	instr   string     // the chat channel's standing instructions
+}
+
+// SetInstructions adds a chat channel's standing instructions to the system prompt.
+func (r *apiRunner) SetInstructions(s string) { r.instr = s }
+
+func (r *apiRunner) system() string {
+	return withInstructions(SystemPrompt("api:", hasRunCode(r.chat.Tools)), r.instr)
 }
 
 func (r *apiRunner) Close() { r.chat.Close() }
@@ -87,7 +95,7 @@ func (r *apiRunner) moveTo(e roles.Entry) {
 		r.chatErr = err
 		return
 	}
-	r.cli = &cliRunner{exe: exe, agent: agent, model: e.Model, provider: provider, dir: r.dir, sdir: r.sdir, side: r.side}
+	r.cli = &cliRunner{exe: exe, agent: agent, model: e.Model, provider: provider, dir: r.dir, sdir: r.sdir, side: r.side, instr: r.instr}
 	if r.side {
 		r.cli.readonly, r.cli.effort, r.cli.noTools = true, "low", true
 	}
@@ -173,7 +181,7 @@ func (r *apiRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 			r.first = history[0].Text
 		}
 	}
-	req := apiloop.Request{Model: r.chat.Model, System: withMemory(SystemPrompt("api:", hasRunCode(r.chat.Tools)), r.dir, r.first), Messages: append(r.msgs, apiloop.UserText(msg))}
+	req := apiloop.Request{Model: r.chat.Model, System: withMemory(r.system(), r.dir, r.first), Messages: append(r.msgs, apiloop.UserText(msg))}
 	s := &apiSink{e: e}
 	tl := r.chat.Tools
 	if r.tasks != nil && tl != nil {
@@ -244,7 +252,11 @@ type cliRunner struct {
 	role                         *roleChain // the chain a role session falls back along; nil for a named agent
 	lastLog                      string     // the last turn's log, read for a usage limit
 	hook                         func() ([]string, func())
+	instr                        string // the chat channel's standing instructions
 }
+
+// SetInstructions adds a chat channel's standing instructions to the system prompt.
+func (r *cliRunner) SetInstructions(s string) { r.instr = s }
 
 // SetHook gives PTY turns a status hook: issue returns its env and the call that revokes it.
 func (r *cliRunner) SetHook(issue func() ([]string, func())) { r.hook = issue }
@@ -459,7 +471,7 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 	if r.agent == "claude" && r.noTools {
 		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --tools '' --strict-mcp-config --disable-slash-commands --no-session-persistence")
 	} else if r.agent == "claude" {
-		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --append-system-prompt "+quoteArg(SystemPrompt(r.agent, false)))
+		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --append-system-prompt "+quoteArg(withInstructions(SystemPrompt(r.agent, false), r.instr)))
 	}
 	return append(env, "PATH="+agents.CLIPath(os.Getenv("PATH"), os.Getenv))
 }
@@ -470,7 +482,7 @@ func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 	prompt, log := base+".prompt.md", base+".log"
 	r.lastLog = log
 	limit := transcriptCap(r.agent, r.model)
-	if err := os.WriteFile(prompt, []byte(withSystem(r.agent, false, cliPrompt(history, msg, limit))), 0o600); err != nil {
+	if err := os.WriteFile(prompt, []byte(withSystem(r.agent, false, r.instr, cliPrompt(history, msg, limit))), 0o600); err != nil {
 		return "", err
 	}
 	args := []string{"agent"}

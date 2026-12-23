@@ -26,6 +26,30 @@ type BusStartReq struct {
 	Message string `json:"message"`
 }
 
+// Channel is one chat channel of GET /v1/connect/channels. Key names it for a test; From is the
+// older setting it was read from; Error is why it is off.
+type Channel struct {
+	Key     string   `json:"key"`
+	Name    string   `json:"name"`
+	App     string   `json:"app"`
+	Bot     string   `json:"bot"`
+	Channel string   `json:"channel"`
+	Mode    string   `json:"mode"`
+	Trigger string   `json:"trigger,omitempty"`
+	Project string   `json:"project,omitempty"`
+	Users   []string `json:"users"`
+	Kinds   []string `json:"kinds"`
+	Prompt  string   `json:"prompt,omitempty"`
+	From    string   `json:"from,omitempty"`
+	Error   string   `json:"error,omitempty"`
+}
+
+// ChannelList is GET /v1/connect/channels; Error is a problem that belongs to no channel.
+type ChannelList struct {
+	Channels []Channel `json:"channels"`
+	Error    string    `json:"error,omitempty"`
+}
+
 // ConnectTestResult is POST /v1/connect/test: one line per channel tried, or why none was.
 type ConnectTestResult struct {
 	Results []string `json:"results"`
@@ -198,15 +222,17 @@ type Session struct {
 	Model string `json:"model,omitempty"`
 	// Role is the model role (roles.main) whose chain the session follows on a usage limit;
 	// Provider the custom provider its CLI reaches. Both empty for a session started on a named agent.
-	Role     string    `json:"role,omitempty"`
-	Provider string    `json:"provider,omitempty"`
-	Effort   string    `json:"effort,omitempty"`
-	Dir      string    `json:"dir"`
-	Title    string    `json:"title"`
-	Status   string    `json:"status"`
-	Detail   string    `json:"detail,omitempty"`
-	Created  time.Time `json:"created"`
-	Updated  time.Time `json:"updated"`
+	Role     string `json:"role,omitempty"`
+	Provider string `json:"provider,omitempty"`
+	Effort   string `json:"effort,omitempty"`
+	Dir      string `json:"dir"`
+	// Instructions are the standing ones of the chat channel that started the session.
+	Instructions string    `json:"instructions,omitempty"`
+	Title        string    `json:"title"`
+	Status       string    `json:"status"`
+	Detail       string    `json:"detail,omitempty"`
+	Created      time.Time `json:"created"`
+	Updated      time.Time `json:"updated"`
 	// Active is the last message in the session, you or the agent; its start before one.
 	Active time.Time    `json:"active,omitempty"`
 	Usage  *usage.Usage `json:"usage,omitempty"`

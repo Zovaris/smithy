@@ -43,7 +43,7 @@ func (sv *Server) ImportSession(harness, ref, dir, to, by string) (ImportedSessi
 	if err != nil {
 		return ImportedSession{}, fmt.Errorf("%w: %v", errBadRequest, err)
 	}
-	ns, err := sv.newSession("", agent, model, "", d, migrate.Brief(src, dg, d), by)
+	ns, err := sv.newSession("", agent, model, "", d, migrate.Brief(src, dg, d), by, "")
 	out := ImportedSession{Session: ns.ID, Harness: src.Harness, Source: src.ID, Resume: src.Resume, Dir: d}
 	if err != nil && ns.ID == "" {
 		return ImportedSession{}, err
