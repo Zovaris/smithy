@@ -50,7 +50,7 @@ type Issue struct {
 // Source is where issues come from. Poll returns the open issues that pass the source's own
 // filters (since is the last poll, zero on the first); the caller applies Settings.Qualified. A
 // source with statuses also returns, with auto.statuses set, the issues that left them (Watch).
-// Report writes state (started, completed or blocked) and the PR url, if any, back to issue id.
+// Report writes state (one of ReportStates) and the PR url, if any, back to issue id.
 type Source interface {
 	Name() string
 	Poll(since time.Time) ([]Issue, error)
@@ -65,8 +65,9 @@ var Sources = map[string]func(Settings) (Source, error){
 	"github": func(s Settings) (Source, error) { return GitHub{Settings: s}, nil },
 }
 
-// ReportStates are the states `smithy auto report` accepts.
-var ReportStates = []string{"started", "completed", "blocked"}
+// ReportStates are the states `smithy auto report` accepts. ready is a pull request that waits to be
+// merged; completed is merged, or done with no pull request.
+var ReportStates = []string{"started", "ready", "completed", "blocked"}
 
 // State is ~/.smithy/auto/state.json ($SMITHY_HOME/auto/state.json). The TUI and tend read it;
 // keep it stable and bump Version on a breaking change. Shape (version 1):
@@ -808,10 +809,19 @@ func orRoute(s string) string {
 	return s
 }
 
-// Report writes state back to the issue ref: "<source>:<id>" with the display id (TES-1) or
+// Report is an agent's report. A pull request is completed once it is merged, which the loop sees by
+// itself, long after the agent ended: an agent's completed with one counts as ready.
+func Report(srcs []Source, ref, state, pr string) error {
+	if state == "completed" && pr != "" {
+		state = "ready"
+	}
+	return report(srcs, ref, state, pr)
+}
+
+// report writes state back to the issue ref: "<source>:<id>" with the display id (TES-1) or
 // the stable key (a Linear UUID), or a bare id, whose source is the only configured one or the
 // one `auto take` launched it from.
-func Report(srcs []Source, ref, state, pr string) error {
+func report(srcs []Source, ref, state, pr string) error {
 	name, id, err := reportTo(srcs, ref, state)
 	if err != nil {
 		return err

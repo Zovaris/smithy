@@ -42,11 +42,15 @@ func (g GitHub) Poll(time.Time) ([]Issue, error) {
 	return out, nil
 }
 
-// Report comments on the issue.
+// Report comments on the issue. A merged pull request says nothing more: GitHub links it to the issue
+// and closes the issue when its description says so.
 func (GitHub) Report(id, state, pr string) error {
 	n, err := strconv.Atoi(id)
 	if err != nil || n <= 0 {
 		return fmt.Errorf("github issue id must be a number, not %q", id)
+	}
+	if state == "completed" && pr != "" {
+		return nil
 	}
 	return ghx.IssueComment(n, Comment(state, pr))
 }
@@ -55,6 +59,7 @@ func (GitHub) Report(id, state, pr string) error {
 func Comment(state, pr string) string {
 	msg := map[string]string{
 		"started":   "smithy auto: work started.",
+		"ready":     "smithy auto: the pull request is ready for review.",
 		"completed": "smithy auto: done.",
 		"blocked":   "smithy auto: blocked; it needs a person.",
 	}[state]

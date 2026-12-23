@@ -178,14 +178,12 @@ func (i *Idea) branch(x *IdeaIssue) string {
 	return i.PRs[x.PR].Branch
 }
 
-// settled reports whether x needs nothing more: merged, canceled, or done by a person. smithy's own
-// report completes an issue when its pull request is ready, so that alone proves nothing.
+// settled reports whether x needs nothing more: merged, canceled or done by a person.
 func (st *State) settled(x *IdeaIssue) bool {
 	if x.Merged || x.State == "canceled" {
 		return true
 	}
-	l := st.launchOf(x)
-	return x.State == "completed" && (l == nil || !l.Ended.IsZero() && l.PR == "")
+	return x.State == "completed"
 }
 
 func (st *State) launchOf(x *IdeaIssue) *Launch {
@@ -239,7 +237,7 @@ func (st *State) free(b Blocker, bi *Idea, bx *IdeaIssue, same bool) bool {
 	case !st.settled(bx):
 		return false
 	}
-	return same || !bx.Merged || bi.branch(bx) == "" || bi.PRs[bx.PR].Merged
+	return same || bx.State == "canceled" || bi.branch(bx) == "" || bi.PRs[bx.PR].Merged || st.launchOf(bx) == nil
 }
 
 // next picks what one orchestrator builds from the queue, at most n: the issues that wait for nothing
@@ -322,36 +320,30 @@ func refreshLinks(srcs []Source) error {
 	})
 }
 
-// markMerged notes which issues of ideas had their pull request merged, from the outcome events.
-func (st *State) markMerged(es []events.Event) {
-	for _, e := range es {
-		if e.Kind != "outcome" || e.Detail != "merged" {
-			continue
-		}
-		for _, ls := range st.Launched {
-			for _, l := range ls {
-				if l.item(e.Batch, e.Item) {
-					if _, x := st.ideaOf(l.Source, l.Key, l.URL); x != nil {
-						x.Merged = true
-					}
-				}
+// merged takes in that the pull request of a launched item was merged: its issue is completed, or, when
+// it went to the branch of an idea, waits there for that branch's own pull request.
+func (st *State) merged(e events.Event) {
+	for _, ls := range st.Launched {
+		for _, l := range ls {
+			if !l.item(e.Batch, e.Item) {
+				continue
+			}
+			i, x := st.ideaOf(l.Source, l.Key, l.URL)
+			if x != nil {
+				x.Merged = true
+			}
+			if x == nil || i.branch(x) == "" {
+				st.keepMerged(l.Source, l.Key, e.PR)
 			}
 		}
 	}
 }
 
-// ideaWork moves ideas on between orchestrators: it notes merged tasks and pull requests, and opens the
-// pull request of each branch whose tasks are all in.
-func (sv *Server) ideaWork(es []events.Event, building bool) {
+// ideaWork moves ideas on between orchestrators: it opens the pull request of each idea branch whose
+// tasks are all in, and completes their issues when a person merged it.
+func (sv *Server) ideaWork(building bool) {
 	st, err := Load()
-	if err != nil || len(st.openIdeas()) == 0 {
-		return
-	}
-	if err := update(func(st *State) error { st.markMerged(es); return nil }); err != nil {
-		sv.logf("serve: ideas: %v", err)
-		return
-	}
-	if st, err = Load(); err != nil {
+	if err != nil {
 		return
 	}
 	for _, i := range st.openIdeas() {
@@ -376,8 +368,21 @@ func (sv *Server) ideaWork(es []events.Event, building bool) {
 				_ = events.Append(events.Event{Kind: "idea_pr", ID: i.ID, PR: p.URL, Detail: i.prTitle(n)})
 			}
 			if err := update(func(st *State) error {
-				if x := st.Ideas[i.ID]; x != nil && n < len(x.PRs) {
-					x.PRs[n] = p
+				i := st.Ideas[i.ID]
+				if i == nil || n >= len(i.PRs) {
+					return nil
+				}
+				i.PRs[n] = p
+				for k := range i.Issues {
+					x := &i.Issues[k]
+					l := st.launchOf(x)
+					switch {
+					case l == nil || x.PR != n || !x.Merged:
+					case p.Merged:
+						st.keepMerged(l.Source, l.Key, p.URL)
+					default:
+						st.Reports = append(st.Reports, WaitingReport{Source: l.Source, ID: l.Key, State: "ready", PR: p.URL, At: now()})
+					}
 				}
 				return nil
 			}); err != nil {

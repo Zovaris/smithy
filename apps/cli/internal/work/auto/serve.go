@@ -495,10 +495,10 @@ func (sv *Server) Cycle() time.Duration {
 			sv.logf("serve: poll: %v", err)
 		}
 	}
-	es := sv.recordOutcomes()
+	sv.recordOutcomes()
 	sv.hb.LastCycle = now()
 	sv.adopt()
-	sv.ideaWork(es, sv.hb.SessionRunning())
+	sv.ideaWork(sv.hb.SessionRunning())
 	held := sync.OnceValue(func() bool { return sv.overCap(s) || sv.poolHeld() })
 	if open, _ := InHours(s.Hours, now()); open && !s.Paused {
 		sv.startSpec(s, srcs, held)
@@ -587,19 +587,24 @@ func (sv *Server) Cycle() time.Duration {
 }
 
 // recordOutcomes appends an "outcome" event for each auto PR merged, closed or sent back with
-// changes requested since the last cycle, over the last 30 days of events, and returns those events.
-func (sv *Server) recordOutcomes() []events.Event {
+// changes requested since the last cycle, over the last 30 days of events. An issue whose pull request
+// is merged is reported completed.
+func (sv *Server) recordOutcomes() {
 	es, err := events.Read(now().AddDate(0, 0, -30), 0)
 	if err != nil {
 		sv.logf("serve: outcomes: %v", err)
-		return nil
+		return
 	}
 	for _, e := range Outcomes(es, sv.prOutcome) {
 		sv.logf("outcome %s/%s %s %s", e.Batch, e.Item, e.Detail, e.PR)
+		if e.Detail == "merged" {
+			if err := update(func(st *State) error { st.merged(e); return nil }); err != nil {
+				sv.logf("serve: outcomes: %v", err)
+				continue // seen again next cycle
+			}
+		}
 		_ = events.Append(e)
-		es = append(es, e)
 	}
-	return es
 }
 
 // overCap reports whether today's reported spend is at or over auto.max_cost_per_day; it logs
@@ -641,7 +646,7 @@ func untake(before []byte) error {
 		if err := json.Unmarshal(before, &old); err != nil {
 			return err
 		}
-		old.Specs, old.SpecRuns, old.Ideas = st.Specs, st.SpecRuns, st.Ideas
+		old.Specs, old.SpecRuns, old.Ideas, old.Reports = st.Specs, st.SpecRuns, st.Ideas, st.Reports
 		*st = old
 		return nil
 	})

@@ -40,7 +40,7 @@ func TestGitHubPollAndReport(t *testing.T) {
 	if err != nil || len(is) != 1 || is[0].ID != "7" || is[0].Labels[1] != "model:mid" || is[0].Body != "B" {
 		t.Fatalf("poll = %+v %v", is, err)
 	}
-	if err := g.Report("7", "completed", "https://github.com/o/r/pull/9"); err != nil {
+	if err := g.Report("7", "ready", "https://github.com/o/r/pull/9"); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(filepath.Join(d, "calls"))
@@ -48,8 +48,14 @@ func TestGitHubPollAndReport(t *testing.T) {
 	if !strings.Contains(calls, "--label auto") {
 		t.Errorf("labeled mode should filter by label: %s", calls)
 	}
-	if !strings.Contains(calls, "issue comment 7 --body smithy auto: done. PR: https://github.com/o/r/pull/9") {
+	if !strings.Contains(calls, "issue comment 7 --body smithy auto: the pull request is ready for review. PR: https://github.com/o/r/pull/9") {
 		t.Errorf("comment call: %s", calls)
+	}
+	if err := g.Report("7", "completed", "https://github.com/o/r/pull/9"); err != nil {
+		t.Fatal(err)
+	}
+	if b2, _ := os.ReadFile(filepath.Join(d, "calls")); string(b2) != calls {
+		t.Errorf("a merged pull request was commented on: %s", b2)
 	}
 	if err := g.Report("ENG-1", "started", ""); err == nil {
 		t.Error("non-numeric id accepted")

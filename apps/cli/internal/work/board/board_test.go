@@ -109,7 +109,7 @@ func TestPollAndReport(t *testing.T) {
 	if err != nil || len(is) != 1 || is[0].Key != "1" || is[0].ID != "B-1" || is[0].Source != "board" {
 		t.Fatalf("poll %+v %v", is, err)
 	}
-	if err := src.Report("B-1", "completed", "https://x/pr/9"); err != nil {
+	if err := src.Report("B-1", "ready", "https://x/pr/9"); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := b.Get(blocker); got.State != "review" || got.PRs[0] != "https://x/pr/9" {

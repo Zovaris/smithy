@@ -287,7 +287,7 @@ func TestReportRoutesToSource(t *testing.T) {
 	if err := Report([]Source{src}, "github:42", "completed", "https://pr/1"); err != nil {
 		t.Fatal(err)
 	}
-	if len(src.reported) != 1 || src.reported[0] != "42 completed https://pr/1" {
+	if len(src.reported) != 1 || src.reported[0] != "42 ready https://pr/1" {
 		t.Errorf("reported = %v", src.reported)
 	}
 	if err := Report([]Source{src}, "github:42", "exploded", ""); err == nil {
