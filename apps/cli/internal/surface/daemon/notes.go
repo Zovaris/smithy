@@ -182,7 +182,7 @@ func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[strin
 	joinThread(h, server, e)
 	chatStatus(ctx, h, server, buf, e)
 	switch {
-	case e.Kind == KindSessionText || e.Kind == KindSessionStatus:
+	case e.Kind == KindSessionText || e.Kind == KindSessionMessage || e.Kind == KindSessionStatus:
 		chatNote(ctx, h, server, buf, e)
 	case e.Kind == KindAnswered:
 		var o Outcome
@@ -221,6 +221,12 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 	}
 	if working := e.Kind == KindSessionText || d["status"] == StatusWorking; working && time.Since(e.Time) < 30*time.Second {
 		h.Typing(ctx, s)
+	}
+	if e.Kind == KindSessionMessage {
+		if d["role"] == "agent" && buf[s] == "" { // a CLI that gives its answer only at the end
+			buf[s] = d["text"]
+		}
+		return
 	}
 	if e.Kind == KindSessionText {
 		b := buf[s] + d["text"]
