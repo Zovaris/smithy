@@ -60,7 +60,7 @@ PR target: {{base}}. Merge mode: {{merge}}.[if stack] Stacked on {{prereq}}: mer
   its folder between calls, so start every command with `cd {{worktree}} &&`. Then check `pwd -P`
   and `git rev-parse --show-toplevel` equal {{worktree}} and the branch is {{branch}}. If not:
   state=blocked note=wrong-worktree, stop. A fresh worktree has no dependencies: install them with
-  the lockfile command (`npm ci`, `go mod download`, `uv sync`) so a red test fails for the right reason.
+  the lockfile command (`npm ci`, `go mod download`, `uv sync`) so a red test fails for the right reason. New package on a chat idea: `'{{smithy}}' deps add [--dev] <name>`.
 [if wait]
 [if !subagent]- Then wait for your turn: run `'{{smithy}}' wait-turn {{batch}} {{id}} {{minutes}}` in the background and wait
   for it to end (no tokens while it waits; never poll); exit 4: run it again; 0: go.[end][if subagent]- Then wait for your turn: `'{{smithy}}' wait-turn {{batch}} {{id}} --max 1`, one run per shell call, in the

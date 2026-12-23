@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/names"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
@@ -44,10 +45,24 @@ func worktreeMain(args []string) int {
 		fmt.Fprintln(os.Stderr, "smithy worktree: fetch origin:", text.FirstLine(err.Error()))
 		return 1
 	}
+	// A task that starts again goes on where it stopped.
+	if have, err := ghx.Run("git", "-C", repo, "worktree", "list", "--porcelain"); err == nil {
+		if at := gitx.WorktreeOf(have, branch); at != "" && samePath(at, path) {
+			fmt.Fprintln(os.Stderr, "smithy worktree: "+branch+" has this worktree already; going on in it")
+			fmt.Println(path)
+			return 0
+		}
+	}
 	if _, err := ghx.Run("git", "-C", repo, "worktree", "add", "--no-track", "-b", branch, path, "origin/"+from); err != nil {
 		fmt.Fprintln(os.Stderr, "smithy worktree:", text.FirstLine(err.Error()))
 		return 1
 	}
 	fmt.Println(path)
 	return 0
+}
+
+func samePath(a, b string) bool {
+	x, err := os.Stat(a)
+	y, err2 := os.Stat(b)
+	return err == nil && err2 == nil && os.SameFile(x, y)
 }

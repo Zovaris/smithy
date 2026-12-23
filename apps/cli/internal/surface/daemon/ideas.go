@@ -99,9 +99,10 @@ type idea struct {
 	Summary   string   `json:"summary,omitempty"`
 	Stack     string   `json:"stack,omitempty"`
 	Decisions []string `json:"decisions,omitempty"`
-	Missing   []string `json:"missing,omitempty"` // tools the plan needs and this machine lacks
-	Manual    bool     `json:"manual,omitempty"`  // the issues wait for a person, one by one
-	Next      string   `json:"next,omitempty"`    // once done, what a person has to do for the build
+	Packages  []string `json:"packages,omitempty"` // new dependencies the build may add
+	Missing   []string `json:"missing,omitempty"`  // tools the plan needs and this machine lacks
+	Manual    bool     `json:"manual,omitempty"`   // the issues wait for a person, one by one
+	Next      string   `json:"next,omitempty"`     // once done, what a person has to do for the build
 	// Team is the Linear team the plan named; "" is the board. It is fixed with the plan, so a yes
 	// creates what was asked and a failing Linear never falls back to a second task on the board.
 	Team  string `json:"team,omitempty"`
@@ -131,7 +132,7 @@ func (it *idea) planID() string {
 	for _, t := range it.Tasks {
 		tasks = append(tasks, t.PlanTask)
 	}
-	b, _ := json.Marshal([]any{it.Team, it.Summary, it.Stack, it.Decisions, it.Missing, tasks})
+	b, _ := json.Marshal([]any{it.Team, it.Summary, it.Stack, it.Decisions, it.Packages, it.Missing, tasks})
 	h := sha256.Sum256(b)
 	return "intake:" + it.ID + "/plan-" + strconv.Itoa(it.Rev) + "-" + hex.EncodeToString(h[:6])
 }
@@ -549,7 +550,7 @@ func (sv *Server) plan(ctx context.Context, it idea) (next idea, answer string, 
 		have = installed
 	}
 	it.State, it.Team, it.Tasks, it.Change, it.Rev = ideaPlanned, team, nil, "", max(it.Rev, 1)
-	it.Summary, it.Stack, it.Decisions, it.Missing = r.Summary, r.Stack, r.Decisions, r.missingTools(have)
+	it.Summary, it.Stack, it.Decisions, it.Packages, it.Missing = r.Summary, r.Stack, r.Decisions, r.Packages, r.missingTools(have)
 	for _, t := range r.Tasks {
 		it.Tasks = append(it.Tasks, ideaTask{PlanTask: t, UUID: uuid4()})
 	}
@@ -660,7 +661,7 @@ func (sv *Server) createTasks(ctx context.Context, id string) error {
 // record is the idea as smithy auto keeps it. Approved tasks that share a pull request share a branch;
 // one that is alone in its pull request, or that a person approves by itself, opens its own.
 func (it *idea) record(ready bool) auto.Idea {
-	out := auto.Idea{ID: it.ID, Title: text.Clip(text.FirstLine(text.Clean(it.Text)), 80), Ready: ready}
+	out := auto.Idea{ID: it.ID, Title: text.Clip(text.FirstLine(text.Clean(it.Text)), 80), Ready: ready, Packages: it.Packages}
 	source := "board"
 	if it.Team != "" {
 		source = "linear"
@@ -1042,6 +1043,9 @@ func (it *idea) planText() string {
 		return strings.Join(append(append(head, tail...), "Create these "+noun+"?"), "\n")
 	}
 	tail = append(tail, it.pullRequests())
+	if len(it.Packages) > 0 {
+		tail = append(tail, "Adds packages: "+strings.Join(it.Packages, ", "))
+	}
 	if len(it.Missing) > 0 {
 		tail = append(tail, "Missing on this machine: "+strings.Join(it.Missing, ", "))
 	}
@@ -1104,6 +1108,9 @@ func (it *idea) planDoc() string {
 		}
 	}
 	ls = append(ls, "", "## Tasks", "", it.pullRequests()+".")
+	if len(it.Packages) > 0 {
+		ls = append(ls, "", "Adds packages: "+strings.Join(it.Packages, ", ")+".")
+	}
 	if len(it.Missing) > 0 {
 		ls = append(ls, "", "Missing on this machine: "+strings.Join(it.Missing, ", ")+".")
 	}

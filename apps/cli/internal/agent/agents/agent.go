@@ -236,7 +236,7 @@ func AutoDenied(smithy []string) []string {
 		}
 	}
 	d = append(d, SecretDenied()...)
-	for _, f := range []string{"~/.smithy/auth.json", "~/.smithy/auth.key", "~/.smithy/config.json", "~/.smithy/accounts/**", "~/.smithy/pool.json", "~/.smithy/pool-state.json", "~/.ssh/**", "~/.config/**", "~/.aws/**", "~/.gitconfig", "~/.netrc",
+	for _, f := range []string{"~/.smithy/auth.json", "~/.smithy/auth.key", "~/.smithy/config.json", "~/.smithy/accounts/**", "~/.smithy/auto/*.json", "~/.smithy/pool.json", "~/.smithy/pool-state.json", "~/.ssh/**", "~/.config/**", "~/.aws/**", "~/.gitconfig", "~/.netrc",
 		"~/.bashrc", "~/.bash_profile", "~/.profile", "~/.zshrc", "~/.zprofile", "~/.zshenv", "~/.claude/**",
 		"**/.git/hooks/**", "**/.git/config", "**/.claude/settings*.json", "**/.smithy/config.json", "~/.smithy/warden/**/*.json"} {
 		d = append(d, "Edit("+f+")") // Edit rules cover every file-editing tool, Write included
@@ -1329,7 +1329,8 @@ const AutoNote = "Unattended run: shell access is limited by policy. If a comman
 	"use the Read, Grep and Glob tools for files, split chained commands into single ones, and " +
 	"use smithy commands (smithy worktree add, smithy commit, smithy pr) instead of raw git or gh " +
 	"where they exist. Report blocked only when a git, gh, test or smithy step your task needs " +
-	"is denied in its simplest form."
+	"is denied in its simplest form. Add a package only with smithy deps add [--dev] <name>: it takes " +
+	"the ones in the approved plan."
 
 func rosterRoleNames() ([]string, bool) {
 	r, err := roster.Current()

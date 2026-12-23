@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/work/cards"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
@@ -381,5 +382,40 @@ func TestBatchInitIdeaBranch(t *testing.T) {
 		if err := json.Unmarshal(raw, &m); err != nil || len(m.Items) != 2 || m.Items[1].Base != c.wantBase || m.Merge != c.wantMerge || (m.Production == false) != (c.wantBase != "main") {
 			t.Errorf("%+v: %v %s", c, err, raw)
 		}
+	}
+}
+
+// A retry or an issue approved again takes over the stopped item of the earlier auto batch, and only that.
+func TestAnAutoBatchTakesOverAStoppedItem(t *testing.T) {
+	for _, c := range []struct {
+		state, ref string
+		ok         bool
+	}{{"blocked", "linear:uuid-1", true}, {"failed", "linear:uuid-1", true}, {"working", "linear:uuid-1", false}, {"", "linear:uuid-1", false}, {"blocked", "linear:other", false}} {
+		t.Run(c.state+" "+c.ref, func(t *testing.T) {
+			root, repo, td := autoRepo(t)
+			t.Setenv("SMITHY_CONFIG", filepath.Join(root, "config.json"))
+			os.Remove(filepath.Join(td, "02-tes-2-list-view.md"))
+			o, er, code := capture(t, func() int { return Batch([]string{"init", td, "--repo", repo}) })
+			if code != 0 {
+				t.Fatal(er)
+			}
+			first := filepath.Base(strings.TrimSpace(o))
+			if c.state != "" {
+				if _, err := cards.Set(first, "auto-2026-01-01-1-01", []string{"state=" + c.state}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			td2 := filepath.Join(filepath.Dir(td), "auto-2026-01-01-2")
+			os.MkdirAll(td2, 0o755)
+			raw, _ := os.ReadFile(filepath.Join(td, "01-tes-1-add-pagination.md"))
+			writeFile(t, filepath.Join(td2, "01-tes-1-add-pagination.md"), strings.Replace(string(raw), "linear:uuid-1", c.ref, 1))
+			_, er, code = capture(t, func() int { return Batch([]string{"init", td2, "--repo", repo}) })
+			if (code == 0) != c.ok {
+				t.Fatalf("code %d: %s", code, er)
+			}
+			if got := storedState(first, "auto-2026-01-01-1-01"); (got == "dropped") != c.ok {
+				t.Fatalf("the first item is %q", got)
+			}
+		})
 	}
 }

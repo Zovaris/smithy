@@ -23,6 +23,9 @@ type Idea struct {
 	Ready  bool        `json:"ready"` // every issue and relation exists; until then none of them starts
 	PRs    []IdeaPR    `json:"prs,omitempty"`
 	Issues []IdeaIssue `json:"issues"`
+	// Packages are the new dependencies a person approved, Wanted the ones a worker asked for since.
+	Packages []string `json:"packages,omitempty"`
+	Wanted   []string `json:"wanted,omitempty"`
 }
 
 // IdeaPR is one pull request of an idea made of several tasks: each task is merged into Branch, and
@@ -71,6 +74,12 @@ type Linker interface {
 func RecordIdea(i Idea) error {
 	return update(func(st *State) error {
 		if old := st.Ideas[i.ID]; old != nil {
+			i.Wanted = old.Wanted
+			for _, p := range old.Packages {
+				if !slices.Contains(i.Packages, p) {
+					i.Packages = append(i.Packages, p)
+				}
+			}
 			for k := range i.PRs {
 				if k < len(old.PRs) {
 					i.PRs[k] = old.PRs[k]
