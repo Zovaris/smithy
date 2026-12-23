@@ -313,9 +313,9 @@ type slackEnvelope struct {
 			User string `json:"user_id"`
 			Bot  bool   `json:"is_bot"`
 		} `json:"authorizations"`
-		Type    string              `json:"type"`
-		User    struct{ ID string } `json:"user"`
-		Channel struct{ ID string } `json:"channel"`
+		Type    string                    `json:"type"`
+		User    struct{ ID, Name string } `json:"user"`
+		Channel struct{ ID string }       `json:"channel"`
 		Message struct {
 			TS       string `json:"ts"`
 			ThreadTS string `json:"thread_ts"`
@@ -367,10 +367,10 @@ func (s *Slack) inbound(e slackEnvelope) []Inbound {
 			if len(picks) == 0 || len(picks) > 100 {
 				return nil
 			}
-			return []Inbound{{Channel: p.Channel.ID, Picks: strings.Join(picks, ","), Ref: p.Message.TS, By: p.User.ID}}
+			return []Inbound{{Channel: p.Channel.ID, Picks: strings.Join(picks, ","), Ref: p.Message.TS, By: p.User.ID, Name: p.User.Name}}
 		}
 		if p.Type == "block_actions" && len(p.Actions) == 1 && len(p.Actions[0].Value) <= 64 && p.Channel.ID != "" && heard(s.Channels, p.Channel.ID, p.User.ID) {
-			return []Inbound{{Channel: p.Channel.ID, Button: p.Actions[0].Value, Ref: p.Message.TS, Thread: p.Message.ThreadTS, By: p.User.ID}}
+			return []Inbound{{Channel: p.Channel.ID, Button: p.Actions[0].Value, Ref: p.Message.TS, Thread: p.Message.ThreadTS, By: p.User.ID, Name: p.User.Name}}
 		}
 	}
 	return nil

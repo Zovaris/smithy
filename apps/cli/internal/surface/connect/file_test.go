@@ -103,7 +103,7 @@ func TestAnOutdatedButtonSaysSo(t *testing.T) {
 	} {
 		h.Handle(context.Background(), r, in)
 	}
-	if got := calls(); len(got) != 1 || !strings.Contains(got[0], "That button is outdated") {
+	if got := calls(); len(got) != 1 || !strings.Contains(got[0], "That button no longer works") {
 		t.Fatalf("said %q", got)
 	}
 }

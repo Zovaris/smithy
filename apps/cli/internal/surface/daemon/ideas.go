@@ -79,6 +79,7 @@ type idea struct {
 	State     string     `json:"state"`
 	Source    string     `json:"source,omitempty"`
 	By        string     `json:"by,omitempty"`
+	Name      string     `json:"name,omitempty"` // of By, as the app shows it
 	Text      string     `json:"text"`
 	URL       string     `json:"url,omitempty"`
 	Project   string     `json:"project,omitempty"`
@@ -149,7 +150,7 @@ var ideaIDRe = lazyre.Lazy(`^` + connect.IdeaPrefix + `[0-9a-f]{16}$`)
 // they came. An id that is known already is the same message again and does nothing. The error says
 // why an idea was not taken, for its author.
 func (sv *Server) Intake(q connect.Request) error {
-	it := &idea{ID: q.ID, State: ideaQueued, Source: line1(q.Source, 40), By: line1(q.By, 120), Text: text.Cut(strings.TrimSpace(q.Text), 2000), Project: q.Project}
+	it := &idea{ID: q.ID, State: ideaQueued, Source: line1(q.Source, 40), By: line1(q.By, 120), Name: connect.ShownName(q.Name), Text: text.Cut(strings.TrimSpace(q.Text), 2000), Project: q.Project}
 	if !ideaIDRe.MatchString(it.ID) {
 		b := make([]byte, 8)
 		_, _ = rand.Read(b)
@@ -181,9 +182,9 @@ func (sv *Server) Intake(q connect.Request) error {
 	if err := sv.saveIdea(it); err != nil {
 		return errors.New("the idea could not be stored; send it again")
 	}
-	ack := "Planning this idea. The plan comes here, and nothing is created without your yes."
+	ack := "Reading the project first. The plan comes here for you to approve."
 	if waiting > 0 {
-		ack = text.Plural(waiting, "idea is", "ideas are") + " ahead of this one. Its plan comes here, and nothing is created without your yes."
+		ack = text.Plural(waiting, "idea is", "ideas are") + " ahead of this one. Its plan comes here for you to approve."
 	}
 	sv.tellIdea(it.ID, "taken", ack)
 	sv.workIdeas()
@@ -810,9 +811,17 @@ func (sv *Server) boardMaker(it idea) (maker, error) {
 	}}, nil
 }
 
+// author is who had the idea as people read it: their name, or the app it came from.
+func (it *idea) author() string {
+	if app := connect.AppName(it.Source); app != "" {
+		return cmp.Or(it.Name, "someone") + " on " + app
+	}
+	return cmp.Or(it.Name, text.Clean(it.By), it.Source, "someone")
+}
+
 // body is task i's description: the plan's, then where the idea came from, quoted.
 func (it *idea) body(i int) string {
-	from := "From an idea by " + cmp.Or(text.Clean(it.By), it.Source, "someone")
+	from := "From an idea by " + it.author()
 	if it.URL != "" {
 		from += ": [original message](" + it.URL + ")"
 	}
@@ -900,7 +909,7 @@ func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision,
 				return err
 			}
 			if made, _ := got.made(); len(made) > 0 {
-				key, said = "stopped-", "Stopped. What was created stays and is not built:\n"+strings.Join(made, "\n")
+				key, said = "stopped-", "Stopped. These were created and will not be built:\n"+strings.Join(made, "\n")
 			}
 		}
 		sv.mu.Lock()
@@ -969,9 +978,9 @@ func (sv *Server) ideaInput(id, said, by string) error {
 			sv.mu.Unlock()
 			return err
 		}
-		hint = "The planner has this idea already and does not read this message."
+		hint = "The plan is already being written, so this message is not in it. When the plan is here, reply to change it."
 	case ideaCreating:
-		hint = "The issues are being created and this message is not read."
+		hint = "The issues are being created, so this message changes nothing."
 	default:
 		hint = "This idea is closed. For another one, write a new message in the channel."
 	}
@@ -1009,7 +1018,7 @@ func (it *idea) planText() string {
 	if it.Summary != "" {
 		head = append(head, text.Clip(it.Summary, long))
 	}
-	tail := []string{"Tasks"}
+	tail := []string{"", "Tasks"}
 	for i, t := range it.Tasks {
 		tail = append(tail, strconv.Itoa(i+1)+". "+text.Clip(t.Title, wide))
 	}
@@ -1027,7 +1036,7 @@ func (it *idea) planText() string {
 	if it.Rev > MaxChanges {
 		tail = append(tail, "This plan was changed "+strconv.Itoa(MaxChanges)+" times, which is the limit.")
 	}
-	tail = append(tail, "Build this?")
+	tail = append(tail, "", "Build this?")
 	ds := it.decisions()
 	if len(ds) == 0 {
 		return strings.Join(append(head, tail...), "\n")
@@ -1035,7 +1044,7 @@ func (it *idea) planText() string {
 	shown := ds[:min(len(ds), 5)]
 	room := ideaSpace - len([]rune(strings.Join(append(slices.Clone(head), tail...), "\n"))) - 40
 	each := max(min(room/len(shown)-3, 160), 40)
-	head = append(head, "Decisions")
+	head = append(head, "", "Decisions")
 	for _, d := range shown {
 		head = append(head, "- "+text.Clip(d, each))
 	}
@@ -1138,7 +1147,7 @@ func (it *idea) stuckText() string {
 		ls = append(append(ls, "Created:"), made...)
 	}
 	ls = append(append(ls, "Not created:"), left...)
-	return strings.Join(append(ls, "Reason: "+it.Error, "Try again? What exists is not created twice."), "\n")
+	return strings.Join(append(ls, "Reason: "+it.Error, "Try again? What was created stays as it is."), "\n")
 }
 
 // ideaNoteOf is an idea's end, or a word on the way, as a note for its thread.

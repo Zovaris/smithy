@@ -263,3 +263,24 @@ func (b ideaBot) Update(ctx context.Context, _, ref string, n Note) error {
 	return b.f.Update(ctx, ref, n)
 }
 func (b ideaBot) Receive(ctx context.Context) ([]Inbound, error) { return b.f.Receive(ctx) }
+
+// People see the name an app gives them, never an id, and a name cannot carry a link or a mention.
+func TestNamesAreShownNotIDs(t *testing.T) {
+	for name, want := range map[string]string{
+		"Ana López":                       "Ana López on Discord",
+		"":                                "someone on Discord",
+		"[x](https://evil.example) @here": "xhttps://evil.example here on Discord",
+		strings.Repeat("n", 90):           strings.Repeat("n", 39) + "… on Discord",
+	} {
+		h := &Hub{people: map[string]string{"discord:5": ShownName(name)}}
+		if got := h.who("discord:5"); got != want {
+			t.Errorf("%q is shown as %q, want %q", name, got, want)
+		}
+	}
+	h := &Hub{}
+	for by, want := range map[string]string{"local": "local", "me@example.com": "me@example.com", "smithy proxy": "smithy proxy", "timeout": "timeout"} {
+		if got := h.who(by); got != want {
+			t.Errorf("%q is shown as %q", by, got)
+		}
+	}
+}

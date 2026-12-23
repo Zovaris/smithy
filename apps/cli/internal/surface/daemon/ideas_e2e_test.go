@@ -200,7 +200,7 @@ esac
 		t.Fatalf("plan %+v", plan)
 	}
 	dc.Press(old, "Approve", "5") // the app still shows it somewhere
-	posted("200", "That button is outdated")
+	posted("200", "That button no longer works")
 	cycles(1)
 	states()
 
