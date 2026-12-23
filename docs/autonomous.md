@@ -131,7 +131,10 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 - Settings (daemon token only): `GET /v1/settings` (every setting, API keys masked, serve on/off),
   `PUT|DELETE /v1/settings/{key}` (user file; secret keys refused), `PUT|DELETE /v1/keys/{service}`,
   `POST /v1/providers/{name}/test` (a custom API provider's `/models`, no tokens spent),
-  `PUT /v1/serve` and `GET /v1/doctor`.
+  `PUT /v1/serve` and `GET /v1/doctor`. Chat channels: `GET /v1/connect/channels` (channels, bots
+  and `rev`), `POST|DELETE /v1/connect/channels` (`{"rev","at","key","channel"}`; 409 when the
+  settings changed since `rev`), `PUT|DELETE /v1/connect/bots/{app}/{bot}` (`{"token","socket"}`,
+  never returned) and `POST /v1/connect/test`. A refused change names its `field`.
 - Tend: `GET /v1/tend` lists the warden batch PRs the daemon tends (cards in `pr_open` or
   `ready`) and the PRs chat sessions opened (a `gh pr create` or `smithy pr create` the session
   ran printed the PR, and it belongs to the session folder's `origin`; `session` names it) with
@@ -246,11 +249,11 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   (or the topic you wrote in). Replies there continue the session, and when its turn ends the
   answer comes back in the thread, split into chunks for long answers. Only users in
   `connect.<name>.users` start or steer anything; a message from anyone else is ignored.
-- More channels: `connect.channels` lists as many as you want on the same bot, on several Discord
-  servers too, each with a mode (`notify`, `chat` or `ideas`), a trigger, a project, its own users
-  and a prompt. [Format and example](settings.md#chat-channels).
-- `/channels` in the TUI and Settings → Chat channels on the web list every channel;
-  `/channels test [name]` or Send test sends a test message to one or to all.
+- More channels: `connect.channels` lists as many as you want, on several Discord servers and with
+  several bots per app too, each with a mode (`notify`, `chat` or `ideas`), a trigger, a project, its
+  own users and a prompt. [Format and example](settings.md#chat-channels).
+- `/channels` in the TUI and Settings → Notify on the web add, edit, test and remove channels and
+  bots; `/channels test [name]` sends a test message to one or to all.
 - The ask tool's questions arrive with one button per option; reply to the message (in Slack, in
   its thread) to answer in your own words instead.
 - `idea:` intake: write `idea: <what you want>` in the main Telegram chat and smithy plans it and

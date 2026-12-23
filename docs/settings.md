@@ -137,10 +137,10 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 
 ## Chat channels
 
-`connect.channels` lists the chat channels the daemon serves. Every channel of an app shares that
-app's bot (`smithy auth set discord`, `slack` and `slack_app`, or `telegram`) and its one connection.
-Edit it in `~/.smithy/config.json`, or with `smithy config set connect.channels '[…]'`, then restart
-the daemon (`smithy stop`; the next `smithy` starts it).
+`connect.channels` lists the chat channels the daemon serves. Add, edit, test and remove them in
+`/channels` in the TUI or in Settings → Notify on the web, from the daemon's own machine. The list is
+in `~/.smithy/config.json`, so `smithy config set connect.channels '[…]'` and your editor work too. A
+change counts in a few seconds without a restart: open threads and running sessions stay.
 
 ```json
 {"connect": {"channels": [
@@ -149,7 +149,9 @@ the daemon (`smithy stop`; the next `smithy` starts it).
   {"name": "alerts", "app": "discord", "channel": "500500500", "mode": "notify",
    "kinds": ["blocked", "decision"], "users": ["5"]},
   {"name": "support", "app": "slack", "channel": "C0123456", "mode": "chat", "trigger": "tag",
-   "prompt": "Answer in two sentences.", "users": ["U1"]}
+   "prompt": "Answer in two sentences.", "users": ["U1"]},
+  {"name": "client b", "app": "telegram", "bot": "clientb", "channel": "-1001234567890",
+   "mode": "chat", "users": ["5"]}
 ]}}
 ```
 
@@ -164,10 +166,48 @@ the daemon (`smithy stop`; the next `smithy` starts it).
 | `users` | list of user ids | Who is heard there. Unset or empty, nobody. |
 | `kinds` | list of `notify.kinds` | Alerts it gets. Unset, a `notify` channel gets those of `notify.kinds`; a chat or ideas channel gets only what its own sessions send. The yes or no on an idea's plan is a `decision`. |
 | `prompt` | text, up to 4000 characters | Instructions for the sessions of a `chat` channel. It grants no permission. |
-| `bot` | leave out | Only one bot per app for now. |
+| `bot` | name, up to 32 lowercase letters, digits, `-` and `_` | Which of the app's bots it uses. Unset, `default`. See [Several bots](#several-bots). |
 
 An entry with a mistake is off and says why in `/channels`; the others keep working. A channel with a
 `project` or a `prompt` always runs on the server that has the bot, whatever `/server` says.
+
+### Several bots
+
+A bot is a connection with a token of its own. The app's first bot is `default`; any other has a name,
+which its channels give in `bot`. The channel form asks for the token, or set it in a terminal:
+
+| Bot | Telegram | Discord | Slack (both) |
+|---|---|---|---|
+| `default` | `smithy auth set telegram` | `smithy auth set discord` | `smithy auth set slack` and `slack_app` |
+| `clientb` | `smithy auth set telegram:clientb` | `smithy auth set discord:clientb` | `smithy auth set slack:clientb` and `slack_app:clientb` |
+
+Tokens stay in the key store: never in the config, never shown again, and not passed to agents. Only
+the default bot's may come from an environment variable. A missing, repeated or refused token turns off that bot's
+channels alone, each with the reason; a refused one is tried again every minute.
+
+One bot can serve many channels, and one channel can have several bots (an entry for each). There,
+one bot answers:
+
+1. A message that mentions a bot goes to that bot. One that mentions only somebody else goes to none.
+2. A reply to a question goes to the bot that asked. A message in a thread goes to the bot that
+   opened it; another bot can be called in with a mention and does not take the thread over.
+3. Anything else (`#smithy`, `smithy:` or no tag) goes to the first channel in the list that is on,
+   has the sender in `users` and whose `trigger` lets it in.
+
+Messages from bots are never heard, smithy's own included, so bots do not answer each other.
+
+### Channels from older settings
+
+`connect.<app>.notify`, `connect.<app>.chat` and the single keys before them still make channels, and
+`/channels` lists them with the setting they come from. Nothing rewrites them on its own:
+
+- Editing one adds an entry to `connect.channels`, which goes before the setting. A Telegram alerts
+  channel then stops taking `idea:` and `/server` messages: make it an `ideas` or `chat` channel for those.
+- Moving it to another place, or removing it, also removes the setting that named the old place. The
+  question before a removal names it.
+- `connect.<app>.notify` set to `none` sends that app's alerts nowhere. smithy writes it when a removed
+  alerts channel would otherwise hand its alerts to the chat channel.
+- Threads are kept: add the channel again and its conversations go on.
 
 ## Storage
 

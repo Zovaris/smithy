@@ -37,8 +37,8 @@ channels of a bot share its one connection, because a bot token has a single rec
 - **Old keys stay.** They are read as channels ("discord notifications", "discord chat") and are not
   rewritten, so nothing changes for whoever sets nothing new. A list entry for the same place
   replaces the old one.
-- **`bot` is a field now**, with `default` as its only value until more bots per app exist; a named
-  bot will add its name to the state key, so today's state stays valid.
+- **`bot` names the connection**, `default` unless set. A named bot adds its name to the state key
+  (`<app>:<bot>/<id>`), so state from before stays valid. See the amendment.
 - **A channel with a project or a prompt stays on the daemon that has the bot**: both belong to that
   machine, so `/server` does not move them.
 
@@ -49,5 +49,26 @@ channels of a bot share its one connection, because a bot token has a single rec
 - The channels page of [bot channels](../design/bot-channels.md) is about agents talking to each
   other. A chat channel here is one of the adapters it names: `(app, bot, id)` maps to its channel and
   `users` to its sender allowlist.
-- Adding and editing channels from the UI, more bots per app and the Linear side of ideas build on
-  this list without changing its shape.
+- The Linear side of ideas builds on this list without changing its shape.
+
+## Amendment: several bots, and channels edited in the UI (TK-297)
+
+- **A bot is only a name and a token**, `<app>:<bot>` in the key store. It has no config of its own:
+  what a bot remembers or is like belongs to an agent, which can later attach to a channel.
+- **One bot answers in a shared channel**, picked in code before a model runs: a mention, then the
+  thread's owner, then the first channel in the list that takes the message. List order was chosen
+  over a "main bot" setting because it needs no new concept and always gives one answer. If that bot
+  is off, the next one takes over. Messages from any bot are dropped, which is what prevents loops.
+- **A refused token is that bot's state, not an error of the daemon**: its channels show the reason,
+  nothing is queued for them, and it is tried again every minute.
+- **Changes count while the daemon runs.** It reads the settings every few seconds and after each
+  save, and replaces only the connections whose token or channels changed. The old receiver ends
+  before the new one starts, so a token never has two. Threads and sessions are state, not part of a
+  connection. A channel moved to another bot in the same place keeps its threads.
+- **An edit is refused rather than merged** when the settings changed since the list was read (409).
+  Other entries are written back as they were read, also those smithy cannot read; one of those can
+  be removed but not edited.
+- **Older settings are never changed silently.** Editing such a channel adds an entry over it; only
+  moving or removing the channel drops the setting, after a question that names it.
+- **Two endpoints instead of the generic setting one**, whose 4 KB body is too small for a prompt.
+  Both take the owner's token only, as the setting does.
