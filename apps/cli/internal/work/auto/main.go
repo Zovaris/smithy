@@ -120,7 +120,9 @@ func Main(args []string) int {
 			return 2
 		}
 		srcs, openErr := s.Open("")
-		if len(srcs) == 0 {
+		// An agent has no key when it is set in the daemon's environment only (agents.Scrub).
+		keep := errors.Is(openErr, ErrNoAccess) && canKeep(srcs, pos[0], pos[1])
+		if len(srcs) == 0 && !keep {
 			fmt.Fprintln(os.Stderr, "smithy auto:", errText(openErr))
 			return openCode(openErr)
 		}
@@ -131,6 +133,14 @@ func Main(args []string) int {
 				fmt.Println("auto retry", pos[0], "on", model)
 				return 0
 			}
+		}
+		if keep {
+			if err := keepReport(srcs, pos[0], pos[1], flags["--pr"]); err != nil {
+				fmt.Fprintln(os.Stderr, "smithy auto:", Clean(err.Error()))
+				return 1
+			}
+			fmt.Println("auto report kept, smithy serve sends it:", pos[0], pos[1])
+			return 0
 		}
 		if err := Report(srcs, pos[0], pos[1], flags["--pr"]); err != nil {
 			fmt.Fprintln(os.Stderr, "smithy auto:", Clean(err.Error()))

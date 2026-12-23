@@ -100,6 +100,7 @@ type State struct {
 	Specs    map[string]*SpecIssue `json:"specs,omitempty"`     // "<source>:<key>": issues that were in auto.spec_statuses
 	SpecRuns map[string]int        `json:"spec_runs,omitempty"` // spec agent runs per local day; they count toward auto.max_per_day
 	Ideas    map[string]*Idea      `json:"ideas,omitempty"`     // chat ideas whose issues smithy made, by id
+	Reports  []WaitingReport       `json:"reports,omitempty"`   // reports of agents that have no key; the loop sends them
 }
 
 // MaxRequeues is how often one issue goes back to the queue after an orchestrator started nothing.
@@ -811,29 +812,9 @@ func orRoute(s string) string {
 // the stable key (a Linear UUID), or a bare id, whose source is the only configured one or the
 // one `auto take` launched it from.
 func Report(srcs []Source, ref, state, pr string) error {
-	if !contains(ReportStates, state) {
-		return fmt.Errorf("unknown state %q (%s)", state, strings.Join(ReportStates, ", "))
-	}
-	name, id, ok := strings.Cut(ref, ":")
-	if !ok {
-		id = ref
-		switch from := launchedSources(ref); len(from) {
-		case 0:
-		case 1:
-			name = from[0]
-		default:
-			refs := make([]string, len(from))
-			for i, f := range from {
-				refs[i] = f + ":" + ref
-			}
-			return fmt.Errorf("%w: %s matches %s; say which", ErrAmbiguous, ref, strings.Join(refs, " and "))
-		}
-		if name == "" && len(srcs) == 1 {
-			name = srcs[0].Name()
-		}
-		if name == "" {
-			return fmt.Errorf("say which source: <source>:%s", ref)
-		}
+	name, id, err := reportTo(srcs, ref, state)
+	if err != nil {
+		return err
 	}
 	for _, s := range srcs {
 		if s.Name() == name {
@@ -853,6 +834,35 @@ func Report(srcs []Source, ref, state, pr string) error {
 		}
 	}
 	return fmt.Errorf("source %q is not configured (auto.sources)", name)
+}
+
+// reportTo checks state and finds the source and issue id ref names.
+func reportTo(srcs []Source, ref, state string) (name, id string, err error) {
+	if !contains(ReportStates, state) {
+		return "", "", fmt.Errorf("unknown state %q (%s)", state, strings.Join(ReportStates, ", "))
+	}
+	name, id, ok := strings.Cut(ref, ":")
+	if !ok {
+		id = ref
+		switch from := launchedSources(ref); len(from) {
+		case 0:
+		case 1:
+			name = from[0]
+		default:
+			refs := make([]string, len(from))
+			for i, f := range from {
+				refs[i] = f + ":" + ref
+			}
+			return "", "", fmt.Errorf("%w: %s matches %s; say which", ErrAmbiguous, ref, strings.Join(refs, " and "))
+		}
+		if name == "" && len(srcs) == 1 {
+			name = srcs[0].Name()
+		}
+		if name == "" {
+			return "", "", fmt.Errorf("say which source: <source>:%s", ref)
+		}
+	}
+	return name, id, nil
 }
 
 // ErrAmbiguous marks a bare id that launched issues from more than one source share (exit 2).
