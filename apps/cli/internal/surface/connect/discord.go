@@ -362,9 +362,13 @@ func (d *Discord) Update(ctx context.Context, _, ref string, n Note) error {
 }
 
 type dUser struct {
-	ID  string `json:"id"`
-	Bot bool   `json:"bot"`
+	ID     string `json:"id"`
+	Bot    bool   `json:"bot"`
+	Name   string `json:"username"`
+	Global string `json:"global_name"`
 }
+
+func (u dUser) name() string { return cmp.Or(u.Global, u.Name) }
 
 type dEvent struct {
 	Op int             `json:"op"`
@@ -623,7 +627,7 @@ func (d *Discord) event(ev dEvent, done <-chan struct{}) (Inbound, bool) {
 		if !ok {
 			return Inbound{}, false
 		}
-		in := Inbound{Channel: ch, Text: text.Clip(m.Content, 4000), Mention: d.mention(m.Content), Others: d.others(m.Content), By: m.Author.ID}
+		in := Inbound{Channel: ch, Text: text.Clip(m.Content, 4000), Mention: d.mention(m.Content), Others: d.others(m.Content), By: m.Author.ID, Name: m.Author.name()}
 		if ch == "" {
 			in.Thread = m.Channel
 		} else {
@@ -681,7 +685,7 @@ func (d *Discord) event(ev dEvent, done <-chan struct{}) (Inbound, bool) {
 		if !ok {
 			return Inbound{}, false
 		}
-		in := Inbound{Channel: ch, Ref: it.Message.Channel + "/" + it.Message.ID, By: it.Member.User.ID}
+		in := Inbound{Channel: ch, Ref: it.Message.Channel + "/" + it.Message.ID, By: it.Member.User.ID, Name: it.Member.User.name()}
 		if ch == "" {
 			in.Thread = it.Message.Channel
 		}

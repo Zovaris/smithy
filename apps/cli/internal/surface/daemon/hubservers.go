@@ -76,7 +76,7 @@ func remoteBackend(s RemoteServer) connect.Backend {
 			return wrap(call("/v1/chat/input", map[string]string{"session": session, "text": msg}))
 		},
 		Intake: func(q connect.Request) error {
-			return wrap(call("/v1/chat/intake", chatIdea{ID: q.ID, Idea: q.Text, Source: q.Source, By: q.By, URL: q.URL}))
+			return wrap(call("/v1/chat/intake", chatIdea{ID: q.ID, Idea: q.Text, Source: q.Source, By: q.By, Name: q.Name, URL: q.URL}))
 		},
 		Start: func(q connect.Request) (string, error) {
 			ctx, cancel := context.WithTimeout(context.Background(), remoteCall)
@@ -113,6 +113,7 @@ type chatIdea struct {
 	Idea    string `json:"idea"`
 	Source  string `json:"source,omitempty"`
 	By      string `json:"by,omitempty"`
+	Name    string `json:"name,omitempty"`
 	URL     string `json:"url,omitempty"`
 	Project string `json:"project,omitempty"`
 }
@@ -129,7 +130,7 @@ func (sv *Server) chatIntake(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "body must be {\"idea\":…}"})
 		return
 	}
-	if err := sv.Intake(connect.Request{ID: req.ID, Text: req.Idea, Source: req.Source, By: cmp.Or(req.By, r.Header.Get("X-Smithy-Who")), URL: req.URL, Project: req.Project}); err != nil {
+	if err := sv.Intake(connect.Request{ID: req.ID, Text: req.Idea, Source: req.Source, By: cmp.Or(req.By, r.Header.Get("X-Smithy-Who")), Name: req.Name, URL: req.URL, Project: req.Project}); err != nil {
 		writeJSON(w, 409, map[string]string{"error": err.Error()})
 		return
 	}

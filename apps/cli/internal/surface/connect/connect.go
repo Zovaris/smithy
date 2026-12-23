@@ -52,6 +52,7 @@ type Button struct{ Label, Data string }
 // chat channel of a Connector that is no Room.
 type Inbound struct {
 	Thread, Text, Button, Picks, Ref, By string
+	Name                                 string // what the app calls the sender: shown, never trusted
 	ReplyTo, Mention, Channel            string
 	Others, Chat                         bool
 }
@@ -60,7 +61,7 @@ type Inbound struct {
 // channel's Project ("" for the default one) and Prompt. An idea has the same shape whatever it
 // comes from: its Source ("discord"), the message's URL ("" when it has none) and an ID
 // (IdeaPrefix…) that is the same when the same message comes again.
-type Request struct{ Text, By, Project, Prompt, ID, Source, URL string }
+type Request struct{ Text, By, Name, Project, Prompt, ID, Source, URL string }
 
 // ChatRoot is the thread value that means the chat channel itself (not a thread in it).
 const ChatRoot = "chat:"
@@ -149,6 +150,7 @@ type Hub struct {
 	mu     sync.Mutex
 	st     *state
 	logged map[string]string
+	people map[string]string // what the app calls each sender heard, by "app:id"
 	link   links
 }
 
@@ -429,6 +431,31 @@ func joinPicks(d *decision, picked []int) string {
 	return strings.Join(out, ", ")
 }
 
+// ShownName is a sender's name as chosen in the app, made safe to show in a message or an issue.
+func ShownName(s string) string {
+	s = strings.Map(func(c rune) rune {
+		if strings.ContainsRune("[]()<>{}*_`|#\\~@", c) {
+			return -1
+		}
+		return c
+	}, text.Clean(s))
+	return text.Clip(strings.TrimSpace(s), 40)
+}
+
+// who is by as people read it: the name of a chat user, or their app when it gave none.
+func (h *Hub) who(by string) string {
+	app, _, ok := strings.Cut(by, ":")
+	if name := AppName(app); ok && name != "" {
+		return cmp.Or(h.people[by], "someone") + " on " + name
+	}
+	return by
+}
+
+// AppName is how a chat app writes its own name, "" for anything else.
+func AppName(app string) string {
+	return map[string]string{"discord": "Discord", "slack": "Slack", "telegram": "Telegram"}[app]
+}
+
 // Resolve edits every message that asked decision id to show its answer and drops its buttons.
 func (h *Hub) Resolve(ctx context.Context, id, answer, by string) {
 	h.mu.Lock()
@@ -441,7 +468,7 @@ func (h *Hub) Resolve(ctx context.Context, id, answer, by string) {
 	}
 	n := d.Note
 	n.Options = nil
-	n.Text = strings.TrimSpace(n.Text + "\nAnswered: " + text.Clip(text.FirstLine(answer), 200) + " (by " + by + ")")
+	n.Text = strings.TrimSpace(n.Text + "\nAnswered: " + text.Clip(text.FirstLine(answer), 200) + " (by " + h.who(by) + ")")
 	for _, c := range h.Conns {
 		if ref := d.Refs[c.Name()]; ref != "" {
 			h.logOnce(c.Name(), c.Update(ctx, ref, n))
@@ -471,6 +498,12 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		}
 	}
 	by := ch.App + ":" + in.By
+	if n := ShownName(in.Name); n != "" {
+		if h.people == nil {
+			h.people = map[string]string{}
+		}
+		h.people[by] = n
+	}
 	// Slack gives a message in the channel itself its own id as thread.
 	root := in.Thread == "" || in.Thread == ChatRoot || in.Thread == in.Ref
 	msg, called := strings.TrimSpace(in.Text), true
@@ -554,10 +587,10 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		target = Local
 		reply.Text += "\nThis channel has its own project or prompt, so it always uses " + Local + "."
 	}
-	req := Request{By: by, Source: ch.App, Project: ch.Project, Prompt: ch.Prompt}
+	req := Request{By: by, Name: h.people[by], Source: ch.App, Project: ch.Project, Prompt: ch.Prompt}
 	h.mu.Unlock()
 	if outdated {
-		h.tell(ctx, c, in.Thread, Note{Kind: KindIdeaNote, Text: "That button is outdated: its question was answered or replaced by a newer one."})
+		h.tell(ctx, c, in.Thread, Note{Kind: KindIdeaNote, Text: "That button no longer works: its question was answered or replaced by a newer one."})
 		return
 	}
 	if cmd {

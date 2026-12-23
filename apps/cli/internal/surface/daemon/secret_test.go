@@ -269,7 +269,7 @@ func TestSecretApprovedFromTelegram(t *testing.T) {
 		t.Fatalf("a listed user's approve: %q", got)
 	}
 	notes()
-	if m := api.sent[len(api.sent)-1]; m["method"] != "editMessageText" || m["markup"] != "" || !strings.Contains(m["text"], "Answered: approve (by telegram:5)") {
+	if m := api.sent[len(api.sent)-1]; m["method"] != "editMessageText" || m["markup"] != "" || !strings.Contains(m["text"], "Answered: approve (by someone on Telegram)") {
 		t.Fatalf("the message is not closed: %+v", m)
 	}
 

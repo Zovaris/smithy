@@ -239,7 +239,7 @@ func TestAClearIdeaBecomesALinearIssueWithItsLinkInTheThread(t *testing.T) {
 	c := newChat(t, sv)
 	c.say("1", "", "nobody asked smithy")
 	c.say("2", "", "#smithy dark mode in the shop")
-	c.see("t2", "nothing is created without your yes")
+	c.see("t2", "The plan comes here for you to approve")
 	p := c.see("t2", "Build this? Reply to change it.")
 	if !strings.Contains(p.n.Text, "1. Dark mode\n") || p.n.Title != "Plan: dark mode in the shop" || p.n.Kind != "decision" {
 		t.Fatalf("plan %+v", p.n)
@@ -255,7 +255,7 @@ func TestAClearIdeaBecomesALinearIssueWithItsLinkInTheThread(t *testing.T) {
 	}
 	is := f.Issues()
 	if len(is) != 1 || is[0].State != "Triage" || !slices.Equal(is[0].Labels, []string{"intake"}) ||
-		!strings.Contains(is[0].Body, "do Dark mode") || !strings.Contains(is[0].Body, "discord:5") ||
+		!strings.Contains(is[0].Body, "do Dark mode") || !strings.Contains(is[0].Body, "by someone on Discord") ||
 		!strings.Contains(is[0].Body, "(https://chat.example/200/2)") || !strings.Contains(is[0].Body, "> dark mode in the shop") {
 		t.Fatalf("issue %+v", is)
 	}
@@ -340,7 +340,7 @@ func TestTwoIdeasTogetherAreBothPlannedInOrder(t *testing.T) {
 	c.say("2", "", "#smithy two") // the app delivers it again
 	c.say("4", "t2", "and a bit more")
 	c.say("5", "t1", "too late")
-	c.see("t1", "does not read this message")
+	c.see("t1", "so this message is not in it")
 	c.see("t3", "2 ideas are ahead")
 	close(release)
 	for _, x := range []string{"one", "two", "three"} {
@@ -552,7 +552,7 @@ func TestIdeasGoToTheBoardWithoutLinear(t *testing.T) {
 			sv.Plan = planner(plans("a", "b"))
 			it := takeIdea(t, sv, connect.Request{Text: "idea text", By: "telegram:5", URL: "https://t.me/c/1/2"})
 			q := sv.Pending()[0].Question
-			if !strings.Contains(q, "1. a\n2. b\n1 pull request\nBuild this?") {
+			if !strings.Contains(q, "1. a\n2. b\n1 pull request\n\nBuild this?") {
 				t.Fatalf("question %q", q)
 			}
 			r, o := sv.RouteIntake(nil), Outcome{Answer: "Manual"}
@@ -734,7 +734,7 @@ func TestEveryPlannedTaskFitsTheMessage(t *testing.T) {
 	}
 	it.Rev, it.Summary, it.Stack, it.Decisions = 1, strings.Repeat("y", 900), strings.Repeat("y", 900), slices.Repeat([]string{strings.Repeat("y", 900)}, 12)
 	s := it.planText()
-	if n := len([]rune(s)); n > 1800 || !strings.Contains(s, "\n+8 more in the plan\nTasks\n") || strings.Count(s, "\n- ") != 5 {
+	if n := len([]rune(s)); n > 1800 || !strings.Contains(s, "\n+8 more in the plan\n\nTasks\n") || strings.Count(s, "\n- ") != 5 {
 		t.Errorf("%d characters:\n%s", n, s)
 	}
 	if doc := it.planDoc(); strings.Count(doc, strings.Repeat("y", 900)) != 14 || strings.Count(doc, long(2000)) != MaxPlanTasks {
@@ -768,7 +768,7 @@ func TestIdeaRelayedToASavedServerKeepsItsThread(t *testing.T) {
 	c.press(p, "Manual", "5")
 	c.see("t2", "1 task created")
 	ts, _ := board.New(box.st).List("")
-	if len(ts) != 1 || !strings.Contains(ts[0].Body, "discord:5") || !strings.Contains(ts[0].Body, "https://chat.example/200/2") {
+	if len(ts) != 1 || !strings.Contains(ts[0].Body, "From an idea by someone on Discord") || !strings.Contains(ts[0].Body, "https://chat.example/200/2") {
 		t.Fatalf("on box %+v", ts)
 	}
 }

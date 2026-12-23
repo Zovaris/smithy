@@ -299,8 +299,9 @@ func (t *Telegram) Update(ctx context.Context, chat, ref string, n Note) error {
 }
 
 type tgUser struct {
-	ID    int64 `json:"id"`
-	IsBot bool  `json:"is_bot"`
+	ID    int64  `json:"id"`
+	IsBot bool   `json:"is_bot"`
+	Name  string `json:"first_name"`
 }
 
 type tgChat struct {
@@ -409,7 +410,7 @@ func (t *Telegram) Receive(ctx context.Context) ([]Inbound, error) {
 			_ = t.call(ctx, "answerCallbackQuery", url.Values{"callback_query_id": {u.Callback.ID}}, nil)
 			if m := u.Callback.Message; m != nil && len(u.Callback.Data) <= 64 {
 				if chat := strconv.FormatInt(m.Chat.ID, 10); t.allowed(chat, u.Callback.From) {
-					in := Inbound{Channel: chat, Button: u.Callback.Data, Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(u.Callback.From.ID, 10)}
+					in := Inbound{Channel: chat, Button: u.Callback.Data, Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(u.Callback.From.ID, 10), Name: u.Callback.From.Name}
 					if m.IsTopic && m.Thread != 0 {
 						in.Thread = strconv.FormatInt(m.Thread, 10)
 					}
@@ -422,7 +423,7 @@ func (t *Telegram) Receive(ctx context.Context) ([]Inbound, error) {
 			if m.Text == "" || !t.allowed(chat, m.From) {
 				continue
 			}
-			in := Inbound{Channel: chat, Text: text.Clip(m.Text, 4000), Mention: t.mention(m.Text), Others: t.others(m.Text), Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(m.From.ID, 10)}
+			in := Inbound{Channel: chat, Text: text.Clip(m.Text, 4000), Mention: t.mention(m.Text), Others: t.others(m.Text), Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(m.From.ID, 10), Name: m.From.Name}
 			if m.IsTopic && m.Thread != 0 {
 				in.Thread = strconv.FormatInt(m.Thread, 10)
 			}

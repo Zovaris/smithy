@@ -139,7 +139,7 @@ func TestAPlanIsChangedUpToTheLimit(t *testing.T) {
 		c.see("t1", "1. v"+strconv.Itoa(i+1))
 	}
 	rest(t, sv)
-	last := c.see("t1", "This plan was changed 5 times, which is the limit.\nBuild this?")
+	last := c.see("t1", "This plan was changed 5 times, which is the limit.\n\nBuild this?")
 	if strings.Contains(last.n.Text, "Reply to change it") || sv.Pending()[0].Other {
 		t.Fatalf("at the limit %+v", last.n)
 	}
@@ -207,7 +207,7 @@ func TestStopAfterAFailureBuildsNothing(t *testing.T) {
 		}
 	}
 	c.press(p, stopHere, "5")
-	c.see("t1", "Stopped. What was created stays and is not built:\nTK-1 · a")
+	c.see("t1", "Stopped. These were created and will not be built:\nTK-1 · a")
 	if st, _ := auto.Load(); len(st.Ideas) != 0 || len(st.Seen["linear"]) == 0 {
 		t.Fatalf("after stop %+v", st)
 	}
