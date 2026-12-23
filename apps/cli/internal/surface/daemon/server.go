@@ -364,7 +364,12 @@ func (sv *Server) answerLocked(id, answer, by string) (Outcome, error) {
 	if len(d.Options) > 0 && !d.Other && !FreeAnswer(id) && !picked(d, answer) {
 		return Outcome{}, fmt.Errorf("%w: answer must be one of %s", errBadRequest, strings.Join(d.Options, ", "))
 	}
-	o := Outcome{ID: id, Answer: answer, By: by, At: time.Now().UTC()}
+	return sv.recordLocked(d, answer, by)
+}
+
+// recordLocked records answer as the outcome of the open decision d, whatever its options.
+func (sv *Server) recordLocked(d *Decision, answer, by string) (Outcome, error) {
+	o := Outcome{ID: d.ID, Answer: answer, By: by, At: time.Now().UTC()}
 	if _, err := sv.appendLocked(KindAnswered, "", o); err != nil {
 		return Outcome{}, err
 	}

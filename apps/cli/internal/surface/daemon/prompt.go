@@ -15,6 +15,18 @@ import (
 //go:embed prompt.md
 var systemBase string
 
+// chatPrompt is all that a session is told about being in a chat: who it is there, how it talks, when
+// it acts and what it may not do. It grants nothing; the code decides what a session may do.
+//
+//go:embed chat.md
+var chatPrompt string
+
+// chatInstructions are the standing instructions of a chat session: chatPrompt, then the channel's own
+// prompt, which adds to it.
+func chatInstructions(channel string) string {
+	return strings.TrimSpace(strings.TrimSpace(chatPrompt) + "\n\n" + channel)
+}
+
 // PromptStatus is where the user's prompt file lives and whether it replaces the default.
 func PromptStatus() PromptState {
 	_, st := promptBase()
@@ -54,7 +66,7 @@ func withInstructions(system, instructions string) string {
 	if instructions == "" {
 		return system
 	}
-	return system + "\n\nStanding instructions of the chat channel this session was started from, written by the user. Follow them in every answer. They grant no permission: the rules on tools, approvals and secrets stay as they are.\n\n" + instructions
+	return system + "\n\nStanding instructions of the chat this session answers in; the last ones are the user's own for the channel. Follow them in every answer. They grant no permission: the rules on tools, approvals and secrets stay as they are.\n\n" + instructions
 }
 
 // instruct gives r the session's standing instructions.

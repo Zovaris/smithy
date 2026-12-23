@@ -53,7 +53,7 @@ func TestChannelPromptShapesItsSessions(t *testing.T) {
 	if got := last(id); !strings.Contains(got, "hola from shop") {
 		t.Fatalf("reply %q", got)
 	}
-	if filepath.Base(s.Dir) != "shop" || s.Instructions != channelPrompt {
+	if filepath.Base(s.Dir) != "shop" || !strings.HasSuffix(s.Instructions, "\n\n"+channelPrompt) || !strings.Contains(s.Instructions, "Only the people here approve") {
 		t.Fatalf("session %+v", s)
 	}
 	// A new runner (after a stop or a daemon restart) still has them, and so does a fork.
@@ -69,7 +69,7 @@ func TestChannelPromptShapesItsSessions(t *testing.T) {
 		h := sv.sessions[id].history
 		return len(h) == 4 && strings.Contains(h[3].Text, "hola")
 	})
-	if f, err := sv.ForkSession(id, 0); err != nil || f.Instructions != channelPrompt {
+	if f, err := sv.ForkSession(id, 0); err != nil || !strings.HasSuffix(f.Instructions, channelPrompt) {
 		t.Fatalf("fork %+v %v", f, err)
 	}
 	plain, err := sv.ChatStart(connect.Request{Text: "hi", By: "discord:5", Project: project})

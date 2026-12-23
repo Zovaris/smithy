@@ -295,7 +295,7 @@ type Session struct {
 	Provider string `json:"provider,omitempty"`
 	Effort   string `json:"effort,omitempty"`
 	Dir      string `json:"dir"`
-	// Instructions are the standing ones of the chat channel that started the session.
+	// Instructions are the standing ones of a session in a chat, the channel's prompt last.
 	Instructions string    `json:"instructions,omitempty"`
 	Title        string    `json:"title"`
 	Status       string    `json:"status"`

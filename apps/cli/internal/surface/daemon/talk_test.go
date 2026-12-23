@@ -13,10 +13,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/cards"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/linear"
 )
 
 // answering makes every session answer reply; the result lists the messages they got.
@@ -50,16 +52,16 @@ func TestAConversationBecomesAnIdeaAndGoesOnAfterIt(t *testing.T) {
 	withLinear(t, nil)
 	sv, c := talkServer(t)
 	heard := answering(sv, "Hola. A counter fits.")
-	var asked []PlanAsk
+	asked := make(chan PlanAsk, 2)
 	sv.Plan = func(_ context.Context, _ string, q PlanAsk) (PlanReply, error) {
-		asked = append(asked, q)
+		asked <- q
 		return plans("counter"), nil
 	}
 	c.say("1", "", "hola, a visit counter?")
 	c.see("t1", "A counter fits.")
 	c.say("2", "t1", "#smithy")
 	plan := c.see("t1", "Build this?")
-	if q := asked[0]; q.Idea != "hola, a visit counter?" || !strings.Contains(q.Talk, "Person: hola, a visit counter?") || !strings.Contains(q.Talk, "smithy: Hola. A counter fits.") {
+	if q := <-asked; q.Idea != "hola, a visit counter?" || !strings.Contains(q.Talk, "Person: hola, a visit counter?") || !strings.Contains(q.Talk, "smithy: Hola. A counter fits.") {
 		t.Fatalf("the planner got %+v", q)
 	}
 	c.press(plan, planCancel, "5")
@@ -88,8 +90,8 @@ func TestAConversationBecomesAnIdeaAndGoesOnAfterIt(t *testing.T) {
 	}
 	c.see("t1", "A counter fits.")
 	c.say("5", "t1", "#smithy in red")
-	eventually(t, "the second plan", func() bool { c.notes(); return len(asked) == 2 && len(sv.Pending()) == 1 })
-	if q := asked[1]; q.Idea != "in red" || !strings.Contains(q.Earlier, "do counter") || !strings.Contains(q.Talk, "Person: why not?") || strings.Contains(q.Talk, "<<<IDEA") {
+	eventually(t, "the second plan", func() bool { c.notes(); return len(sv.Pending()) == 1 })
+	if q := <-asked; q.Idea != "in red" || !strings.Contains(q.Earlier, "do counter") || !strings.Contains(q.Talk, "Person: why not?") || strings.Contains(q.Talk, "<<<IDEA") {
 		t.Fatalf("the planner got %+v", q)
 	}
 	c.notes()
@@ -181,6 +183,13 @@ func block(t *testing.T, sv *Server, at time.Time) (key string) {
 	if err := os.WriteFile(auto.StateFile(), b, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	b, _ = json.Marshal(map[string]string{"tasks_dir": dir})
+	if err := os.MkdirAll(filepath.Join(layout.WardenHome(), "auto-1"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(layout.WardenHome(), "auto-1", "batch.json"), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := cards.Set("auto-1", "01", []string{"state=blocked", "note=bun is not installed"}); err != nil {
 		t.Fatal(err)
 	}
@@ -191,6 +200,7 @@ func block(t *testing.T, sv *Server, at time.Time) (key string) {
 func TestABlockedTaskIsTalkedAboutAndTriedAgain(t *testing.T) {
 	f := withLinear(t, map[string]string{"linear.team": "TK", "auto.enabled": "true", "auto.sources": "linear", "auto.statuses": "Approved"})
 	f.States = append(f.States, "Approved/unstarted")
+	linear.RegisterSource()
 	sv, c := talkServer(t)
 	heard := answering(sv, "Install bun.")
 	sv.Plan = planner(plans("a", "b"))
@@ -243,6 +253,47 @@ func TestABlockedTaskIsTalkedAboutAndTriedAgain(t *testing.T) {
 	c.say("4", "t1", "stop")
 	if len(sv.Pending()) != 0 || len(heard()) != 1 {
 		t.Fatalf("stop: %+v, heard %q", sv.Pending(), heard())
+	}
+}
+
+// The packages a worker may not add by itself are allowed by the button of the message that names them,
+// and only those.
+func TestABlockedTaskAsksForItsPackages(t *testing.T) {
+	f := withLinear(t, map[string]string{"linear.team": "TK", "auto.enabled": "true", "auto.sources": "linear", "auto.statuses": "Approved"})
+	f.States = append(f.States, "Approved/unstarted")
+	sv, c := talkServer(t)
+	sv.Plan = planner(plans("a"))
+	c.say("1", "", "#smithy x")
+	c.press(c.see("t1", "Build this?"), planApprove, "5")
+	c.see("t1", "1 issue created")
+	want := func(names string) {
+		b, _ := os.ReadFile(auto.StateFile())
+		var raw map[string]any
+		if err := json.Unmarshal(b, &raw); err != nil {
+			t.Fatal(err)
+		}
+		raw["ideas"].(map[string]any)[sv.newest()].(map[string]any)["wanted"] = strings.Fields(names)
+		b, _ = json.Marshal(raw)
+		if err := os.WriteFile(auto.StateFile(), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want("left-pad @acme/ui")
+	block(t, sv, time.Now())
+	p := c.see("t1", "TK-1 needs the packages left-pad, @acme/ui.")
+	if len(p.btns) != 3 || p.btns[0].Label != allowButton || !strings.Contains(p.n.Text, "bun is not installed") {
+		t.Fatalf("asked %+v", p)
+	}
+	want("left-pad @acme/ui evil") // asked for after the message
+	c.press(p, allowButton, "5")
+	c.see("t1", "TK-1 starts again.")
+	st, err := auto.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := st.Ideas[sv.newest()]
+	if !slices.Equal(i.Packages, []string{"left-pad", "@acme/ui"}) || !slices.Equal(i.Wanted, []string{"evil"}) || len(st.Queue) != 1 {
+		t.Fatalf("idea %+v, queue %+v", i, st.Queue)
 	}
 }
 

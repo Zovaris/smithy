@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -65,7 +66,7 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 				n.Text += replyChanges
 			}
 		}
-		if _, _, _, ok := blockedOf(d.ID); ok {
+		if _, ok := blockedOf(d.ID); ok {
 			n.Title, n.Text, _ = strings.Cut(n.Text, "\n")
 		}
 		if strings.HasPrefix(d.ID, events.SecretPrefix) {
@@ -245,10 +246,21 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 }
 
 // ChatStart starts a session for a message in a chat channel, in the channel's project (else the
-// default one) with the default agent and the channel's prompt, and returns its id.
+// default one) with the default agent, chat.md and the channel's prompt, and returns its id.
 func (sv *Server) ChatStart(q connect.Request) (string, error) {
-	s, err := sv.newSession("", "", "", "", q.Project, q.Text, q.By, q.Prompt)
+	if err := hasFolder(q.Project); err != nil {
+		return "", err
+	}
+	s, err := sv.newSession("", "", "", "", q.Project, q.Text, q.By, chatInstructions(q.Prompt))
 	return s.ID, err
+}
+
+// hasFolder says what to set when neither the channel nor smithy has a project folder.
+func hasFolder(project string) error {
+	if project == "" && Projects().Default == "" {
+		return errors.New("this channel has no project folder; set it as project in the channel's settings")
+	}
+	return nil
 }
 
 // RunNotes runs NotesOnce on every new event (or every interval) until ctx ends.

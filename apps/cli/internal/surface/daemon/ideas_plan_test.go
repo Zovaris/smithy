@@ -133,7 +133,7 @@ func TestAPlanIsChangedUpToTheLimit(t *testing.T) {
 	c.see("t1", "The plan was not changed: no plan came")
 	eventually(t, "the same plan again", func() bool { return len(sv.Pending()) == 1 && strings.Contains(sv.Pending()[0].Question, "v2") })
 	fail = false
-	for i := 3; i <= MaxChanges; i++ {
+	for i := 3; i <= MaxChanges+1; i++ { // the one that failed did not count
 		rest(t, sv)
 		c.say(strconv.Itoa(10+i), "t1", "and again")
 		c.see("t1", "1. v"+strconv.Itoa(i+1))

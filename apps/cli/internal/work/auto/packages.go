@@ -70,6 +70,15 @@ func WantPackages(batch, item string, names []string) error {
 	})
 }
 
+// WantedBy are the packages the workers of idea id asked for that nobody allowed yet.
+func WantedBy(id string) []string {
+	st, err := Load()
+	if err != nil || st.Ideas[id] == nil {
+		return nil
+	}
+	return st.Ideas[id].Wanted
+}
+
 // AllowWanted approves the packages names of idea id that its workers asked for. Only a person's answer
 // to a question that showed them may call it.
 func AllowWanted(id string, names []string) error {

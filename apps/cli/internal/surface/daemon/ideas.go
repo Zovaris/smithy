@@ -878,7 +878,7 @@ func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision,
 			}
 			return next(d, o)
 		}
-		if _, _, _, ok := blockedOf(d.ID); ok {
+		if _, ok := blockedOf(d.ID); ok {
 			sv.answerBlocked(d, o)
 			return nil
 		}
@@ -984,14 +984,11 @@ func (sv *Server) ideaInput(id, said, by string) error {
 			return err
 		}
 		hint = "The plan is already being written, so this message is not in it. When the plan is here, reply to change it."
+	case ideaDone:
+		sv.mu.Unlock()
+		return sv.builtInput(id, said, by)
 	default:
-		open := sv.blockedLocked(id, "")
-		for _, o := range []string{againButton, stopButton} {
-			if len(open) == 1 && is(said, o) {
-				answer, said = open[0], o
-			}
-		}
-		talk = answer == ""
+		talk = true
 	}
 	if talk {
 		sv.mu.Unlock()
