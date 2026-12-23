@@ -401,7 +401,8 @@ const PLAIN: Record<string, string> = {
   "auto.model_prefix": "Label prefix that picks the worker tier, as in model:cheap.",
   "auto.speed_prefix": "Label prefix that picks the check speed, as in speed:fast.",
   "auto.agent": "The agent that runs serve's orchestrator. Default: the one smithy finds.",
-  "auto.model": "The model that builds, as in codex:gpt-5.5. It wins over the roster. Empty: the roster or the task's tier picks.",
+  "auto.model":
+    "The model that builds, as in codex:gpt-5.5. It wins over the roster. Empty: the roster or the task's tier picks.",
   "auto.merge":
     "How batches serve starts merge. The default branch is yours, except with main: then smithy merges chat ideas there too.",
   "auto.retry_stronger": "A blocked issue goes back to the queue once, on the next stronger model.",
