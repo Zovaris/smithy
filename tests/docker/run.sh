@@ -41,6 +41,13 @@ t "an image of a checkout copies its own skills over old ones" '
   echo new > "$own/tend/SKILL.md"; echo old > "$T/home/.claude/skills/tend/gone.md"
   run smithy daemon && [ "$(calls)" = daemon ] && [ -d "$T/home/.claude/skills/mine" ] &&
     [ ! -e "$T/home/.claude/skills/tend/gone.md" ] && [ "$(cat "$T/home/.claude/skills/tend/SKILL.md" "$T/home/.agents/skills/tend/SKILL.md")" = "$(printf "new\nnew")" ]'
+reset
+t "the skills the image adds are copied next to smithy's" '
+  mkdir -p "$T/extra/design-atlas-ui" && echo atlas > "$T/extra/design-atlas-ui/SKILL.md"
+  SMITHY_EXTRA_SKILLS="$T/extra" run smithy daemon && [ -f "$T/home/.claude/skills/tend/SKILL.md" ] &&
+    [ "$(cat "$T/home/.claude/skills/design-atlas-ui/SKILL.md" "$T/home/.agents/skills/design-atlas-ui/SKILL.md")" = "$(printf "atlas\natlas")" ]'
+reset
+t "an image without them starts the same" 'SMITHY_EXTRA_SKILLS="$T/none" run smithy daemon && [ "$(calls)" = daemon ]'
 t "a release is the default source" 'grep -qx "ARG SMITHY_SOURCE=release" "$D/Dockerfile"'
 
 secret='(TOKEN|KEY|SECRET|PASSWORD)[A-Z_]*["'"'"']?[[:space:]]*[:=][[:space:]]*[^[:space:]]'

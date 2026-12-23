@@ -160,7 +160,7 @@ var installTools = []string{"npm ci", "pnpm install --frozen-lockfile", "yarn in
 // is denied (permission mode dontAsk), so an unattended run never asks and never bypasses.
 // smithy itself is allowed only by the absolute paths in Options.SmithyBins.
 func AutoTools(smithy []string) []string {
-	t := []string{"Read", "Edit", "Write", "Glob", "Grep"}
+	t := []string{"Read", "Edit", "Write", "Glob", "Grep", "Skill"}
 	for _, g := range []string{"status", "diff", "add", "commit", "checkout", "switch", "branch", "log", "merge", "rev-parse", "show"} {
 		t = append(t, "Bash(git "+g+" *)", "Bash(git "+g+")")
 	}
@@ -183,6 +183,10 @@ func AutoTools(smithy []string) []string {
 		if filepath.IsAbs(b) {
 			t = append(t, "Bash("+b+" *)", "Bash('"+b+"' *)", "Bash(\""+b+"\" *)")
 		}
+	}
+	// the scripts of the skills installed next to smithy's own
+	for _, r := range skillRoots(smithy) {
+		t = append(t, "Bash(node "+r+"/*/scripts/*)")
 	}
 	return t
 }
@@ -1295,6 +1299,17 @@ func SmithyPaths() []string {
 	return out
 }
 
+// skillRoots are the folders of installed skills that hold one of bins, a <root>/<skill>/scripts/smithy.
+func skillRoots(bins []string) []string {
+	var out []string
+	for _, b := range bins {
+		if r := filepath.Dir(filepath.Dir(filepath.Dir(b))); filepath.IsAbs(b) && filepath.Base(filepath.Dir(b)) == "scripts" && !slices.Contains(out, r) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // AutoDirs lists what an unattended agent needs outside its working dir: smithy's home (plans,
 // batches, cards; secrets there stay behind the Read/Edit deny rules), each skills root, and the
 // parent of the repo, where sibling worktrees are created. Claude Code otherwise refuses any
@@ -1311,10 +1326,8 @@ func AutoDirs(bins []string) []string {
 		}
 	}
 	add(layout.Home())
-	for _, b := range bins {
-		if filepath.Base(filepath.Dir(b)) == "scripts" {
-			add(filepath.Dir(filepath.Dir(filepath.Dir(b))))
-		}
+	for _, r := range skillRoots(bins) {
+		add(r)
 	}
 	if wd, err := os.Getwd(); err == nil {
 		if top, err := ghx.Git(ghx.Exec{}, wd, "rev-parse", "--show-toplevel"); err == nil {
@@ -1330,7 +1343,7 @@ const AutoNote = "Unattended run: shell access is limited by policy. If a comman
 	"use smithy commands (smithy worktree add, smithy commit, smithy pr) instead of raw git or gh " +
 	"where they exist. Report blocked only when a git, gh, test or smithy step your task needs " +
 	"is denied in its simplest form. Add a package only with smithy deps add [--dev] <name>: it takes " +
-	"the ones in the approved plan."
+	"the ones in the approved plan. Run a skill's script by its full path: node <skill folder>/scripts/<file>."
 
 func rosterRoleNames() ([]string, bool) {
 	r, err := roster.Current()

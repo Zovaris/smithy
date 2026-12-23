@@ -15,7 +15,7 @@ E2E_DIR="$(mktemp -d "${TMPDIR:-/tmp}/smithy-e2e.XXXXXX")"
 export E2E_DIR E2E_AGENT="${E2E_AGENT:-claude}" SMITHY_IMAGE=smithy-e2e SMITHY_SOURCE=checkout
 export SMITHY_HOME="$E2E_DIR/home" # nothing on this machine reads or writes the real one
 unset GH_TOKEN SMITHY_WORK SMITHY_REPO
-dc() { docker compose -p smithy-e2e -f "$root/deploy/docker/compose.yaml" -f "$root/tests/docker/e2e.compose.yaml" "$@"; }
+dc() { docker compose -p smithy-e2e --env-file /dev/null -f "$root/deploy/docker/compose.yaml" -f "$root/tests/docker/e2e.compose.yaml" "$@"; }
 finish() {
   rc=$?
   if [ "$rc" != 0 ]; then echo "--- journal"; ctl journal || true; echo "--- agent runs"; runs || true; echo "--- daemon"; dc logs --no-log-prefix --tail 40 smithy || true; fi
@@ -96,6 +96,7 @@ in_smithy sh -c 'curl -fsS http://127.0.0.1:7477/ | grep -q "/assets/"' || die "
 doctor=$(in_smithy smithy doctor || true)
 grep -q "auto.statuses: Approved" <<<"$doctor" || die "doctor: $doctor"
 in_smithy sh -c 'test -f ~/.claude/skills/tend/SKILL.md && test -f ~/.agents/skills/tend/SKILL.md' || die "no skills"
+in_smithy sh -c 'echo "<h1>hi</h1>" > /tmp/hi.html && node ~/.claude/skills/design-atlas-studio/scripts/shot.mjs file:///tmp/hi.html --local --widths 390 --out /tmp/shot >/dev/null && ls /tmp/shot/*.png' || die "Design Atlas cannot take a capture"
 
 step "a published port serves this machine and nothing over a network"
 docker rm -fv smithy-e2e-port >/dev/null 2>&1 || true
