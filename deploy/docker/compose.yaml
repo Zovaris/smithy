@@ -13,6 +13,8 @@ services:
       args: # from your shell or .env; the Dockerfile has the defaults
         - SMITHY_SOURCE
         - SMITHY_VERSION
+        - NPM_TOOLS
+        - APT_TOOLS
       secrets: [gh_token]
     restart: unless-stopped
     env_file:

@@ -214,6 +214,37 @@ func TestReportMutations(t *testing.T) {
 	}
 }
 
+func TestReportWhenThePRIsLinkedAlready(t *testing.T) {
+	const pr = "https://github.com/o/r/pull/5"
+	for name, c := range map[string]struct {
+		attached string
+		ok       bool
+	}{
+		"linked by Linear's GitHub integration": {`{"data":{"issue":{"attachments":{"nodes":[{"url":"https://x"},{"url":"` + pr + `"}]}}}}`, true},
+		"refused for another reason":            {`{"data":{"issue":{"attachments":{"nodes":[{"url":"https://x"}]}}}}`, false},
+		"the links can't be read":               {`{"errors":[{"message":"boom"}]}`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			setup(t, map[string]string{"linear.team": "ENG"})
+			calls := fake(t,
+				`{"data":{"issue":{"id":"uuid-1","team":{"key":"ENG"}}}}`,
+				`{"data":{"workflowStates":{"nodes":[{"id":"s-done","name":"Done","type":"completed","position":2}]}}}`,
+				`{"data":{"issueUpdate":{"success":true}}}`,
+				`{"errors":[{"message":"Unable to create issue attachment"}]}`,
+				c.attached,
+				`{"data":{"commentCreate":{"success":true}}}`,
+			)
+			err := open(t).Report("ENG-1", "completed", pr)
+			if (err == nil) != c.ok || c.ok != (len(*calls) == 6) {
+				t.Fatalf("err %v, %d calls", err, len(*calls))
+			}
+			if !c.ok && !strings.Contains(err.Error(), "Unable to create") {
+				t.Fatalf("the first error is lost: %v", err)
+			}
+		})
+	}
+}
+
 func TestReportNoCommentWhenStateMoveFails(t *testing.T) {
 	setup(t, map[string]string{"linear.team": "ENG"})
 	calls := fake(t,
