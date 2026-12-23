@@ -89,7 +89,7 @@ func TestAReportWithoutTheKeyIsSentByTheLoop(t *testing.T) {
 	src.fail = false
 	sv.sendReports([]Source{src})
 	sv.sendReports([]Source{src})
-	if want := []string{"TES-1 started ", "TES-1 completed https://pr/1"}; !slices.Equal(src.reported, want) || len(waiting(t)) != 0 {
+	if want := []string{"TES-1 started ", "TES-1 ready https://pr/1"}; !slices.Equal(src.reported, want) || len(waiting(t)) != 0 {
 		t.Fatalf("sent %q, left %+v", src.reported, waiting(t))
 	}
 	if st, _ := Load(); st.launch("linear", "TES-1").Ended.IsZero() {

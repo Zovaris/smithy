@@ -45,6 +45,37 @@ func TestAnIdeasPlanIsReadableAndTakesYesOrNo(t *testing.T) {
 	}
 }
 
+// A plan that can be changed takes words too, and all of it is a key away.
+func TestAPlanIsReadWholeAndChangedInTheTUI(t *testing.T) {
+	t.Parallel()
+	m, got := askScene()
+	d := planAsk(3)
+	d.ID, d.Options, d.Other, d.Detail = "intake:idea-0011223344556677/plan-1-aabb", []string{"Approve", "Manual", "Cancel"}, true, "# Plan: dark mode\n\n## 1. Toggle\n\n### Problem\n"
+	for i := range 80 {
+		d.Detail += fmt.Sprintf("Line %d of the spec.\n", i+1)
+	}
+	m.pending = []api.Decision{d}
+	m = chatStep(m, ckey("enter"))
+	if out := screen(m); !strings.Contains(out, "Approve") || !strings.Contains(out, "Type a change to it") || !strings.Contains(out, "ctrl+o whole plan") {
+		t.Fatalf("plan:\n%s", out)
+	}
+	m = chatStep(m, ckey("ctrl+o"))
+	if out := screen(m); !strings.Contains(out, "1. Toggle") || strings.Contains(out, "Approve") || strings.Contains(out, "Line 80 ") {
+		t.Fatalf("whole plan:\n%s", out)
+	}
+	m = chatStep(m, ckey("end"))
+	if out := screen(m); !strings.Contains(out, "Line 80 of the spec.") {
+		t.Fatalf("its end:\n%s", out)
+	}
+	m = chatStep(m, ckey("enter")) // answers nothing from here
+	m = chatStep(m, ckey("esc"))
+	m = typeIn(m, "use Bun")
+	chatStep(m, ckey("enter"))
+	if len(*got) != 1 || (*got)[0] != d.ID+"=use Bun" {
+		t.Fatalf("decide %v", *got)
+	}
+}
+
 func TestAPlanCutByAShortWindowSaysSo(t *testing.T) {
 	t.Parallel()
 	m, _ := askScene()

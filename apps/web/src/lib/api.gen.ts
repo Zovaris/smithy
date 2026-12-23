@@ -143,6 +143,7 @@ export type Decision = {
   questions?: Question[];
   multi?: boolean;
   other?: boolean;
+  detail?: string;
   asked: string;
   session?: string;
   until?: string;

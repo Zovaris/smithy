@@ -50,7 +50,7 @@ func (in *Inbox) Name() string { return "inbox" }
 func (in *Inbox) Thread(_ context.Context, session, _ string) (string, error) { return session, nil }
 
 // chatHints are what the hub and NoteOf add for chat threads; the inbox answers elsewhere.
-var chatHints = []string{"Or reply to this message to answer in your own words.", "Reply in this thread to answer."}
+var chatHints = []string{"Or reply to this message to answer in your own words.", "Reply in this thread to answer.", replyChanges}
 
 // Send keeps n and publishes it; the ref is the notice id.
 func (in *Inbox) Send(_ context.Context, _ string, n connect.Note, _ []connect.Button) (string, error) {

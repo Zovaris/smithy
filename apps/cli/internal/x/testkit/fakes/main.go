@@ -21,9 +21,11 @@ import (
 	"net/http"
 	"net/http/cgi" //nolint:gosec // G504 is about Go before 1.6.3
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -121,8 +123,8 @@ func one(s string) string { return strings.ReplaceAll(strings.TrimSpace(s), "\n"
 func serve(dir string) error {
 	j := &journal{}
 	dc := &testkit.Discord{}
-	lin := &testkit.Linear{Triage: true, States: []string{"Triage/triage", "Backlog/backlog", "Accepted/unstarted", "Approved/unstarted",
-		"Spec in review/started", "In Progress/started", "Done/completed"}}
+	lin := &testkit.Linear{Triage: true, States: []string{"Triage/triage", "Backlog/backlog", "Approved/unstarted",
+		"In Progress/started", "In Review/started", "Done/completed"}}
 	gh := &github{root: filepath.Join(dir, "git"), j: j}
 	go func() { log.Fatal(http.ListenAndServe("127.0.0.1:8080", control(j, dc, lin, gh))) }()            //nolint:gosec // a test's own port
 	return http.ListenAndServeTLS(":443", filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem"), //nolint:gosec // a test's own port
@@ -223,12 +225,28 @@ func control(j *journal, dc *testkit.Discord, lin *testkit.Linear, gh *github) h
 			is.Body = strings.Replace(is.Body, r.FormValue("old"), r.FormValue("new"), 1)
 		})
 	})
-	mux.HandleFunc("POST /merge", func(_ http.ResponseWriter, _ *http.Request) {
-		j.add("person", "merges the pull request")
+	mux.HandleFunc("POST /merge", func(w http.ResponseWriter, r *http.Request) {
+		n, _ := strconv.Atoi(r.FormValue("n"))
+		j.add("person", "merges pull request "+r.FormValue("n"))
 		gh.mu.Lock()
 		defer gh.mu.Unlock()
-		for i := range gh.prs {
-			gh.prs[i].state = "MERGED"
+		if err := gh.merge(n); err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+		}
+	})
+	// one line per pull request: number, state, head, base, title
+	mux.HandleFunc("GET /pulls", func(w http.ResponseWriter, _ *http.Request) {
+		gh.mu.Lock()
+		defer gh.mu.Unlock()
+		for i, p := range gh.prs {
+			fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%s\n", i+1, p.state, p.head, p.base, p.title)
+		}
+	})
+	mux.HandleFunc("GET /files", func(w http.ResponseWriter, _ *http.Request) {
+		for _, p := range dc.Posts() {
+			if p.File != "" {
+				fmt.Fprintln(w, p.File)
+			}
 		}
 	})
 	mux.HandleFunc("GET /journal", func(w http.ResponseWriter, _ *http.Request) {
@@ -256,6 +274,26 @@ type github struct {
 
 type pull struct{ title, head, base, state string }
 
+// merge moves the base branch of pull request n to its head, which must hold it. g.mu is held.
+func (g *github) merge(n int) error {
+	if n < 1 || n > len(g.prs) || g.prs[n-1].state != "OPEN" {
+		return fmt.Errorf("pull request %d is not open", n)
+	}
+	p := &g.prs[n-1]
+	git := func(args ...string) error {
+		return exec.Command("git", append([]string{"-c", "safe.directory=*", "--git-dir", filepath.Join(g.root, "acme/shop.git")}, args...)...).Run() //nolint:gosec // a test's own arguments
+	}
+	if err := git("merge-base", "--is-ancestor", p.base, p.head); err != nil {
+		return fmt.Errorf("%s is behind %s", p.head, p.base)
+	}
+	if err := git("update-ref", "refs/heads/"+p.base, "refs/heads/"+p.head); err != nil {
+		return err
+	}
+	p.state = "MERGED"
+	g.j.add("github", fmt.Sprintf("pull request %d merged into %s", n, p.base))
+	return nil
+}
+
 func (g *github) git(w http.ResponseWriter, r *http.Request) {
 	if _, pass, _ := r.BasicAuth(); pass != githubKey {
 		w.Header().Set("WWW-Authenticate", `Basic realm="GitHub"`)
@@ -277,7 +315,9 @@ func (g *github) api(w http.ResponseWriter, r *http.Request) {
 		Variables struct {
 			Owner, Name, Repo string
 			Number            int `json:"pr_number"`
-			Input             struct{ Title, HeadRefName, BaseRefName string }
+			Input             struct{ Title, HeadRefName, BaseRefName, PullRequestID string }
+			HeadBranch        string
+			State             []string
 		}
 	}
 	b, _ := io.ReadAll(r.Body)
@@ -312,8 +352,21 @@ func (g *github) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data(m{"repository": m{"pullRequest": node(q.Variables.Number)}})
+	case strings.Contains(q.Query, "mergePullRequest("):
+		n, _ := strconv.Atoi(strings.TrimPrefix(q.Variables.Input.PullRequestID, "PR"))
+		if err := g.merge(n); err != nil {
+			reply(m{"errors": []m{{"message": err.Error()}}})
+			return
+		}
+		data(m{"mergePullRequest": m{"clientMutationId": ""}})
 	case strings.Contains(q.Query, "pullRequests("):
-		repo["pullRequests"] = m{"nodes": []m{}, "totalCount": 0}
+		nodes := []m{}
+		for i, p := range g.prs {
+			if p.head == q.Variables.HeadBranch && (len(q.Variables.State) == 0 || slices.Contains(q.Variables.State, p.state)) {
+				nodes = append(nodes, node(i+1))
+			}
+		}
+		repo["pullRequests"] = m{"nodes": nodes, "totalCount": len(nodes), "pageInfo": m{"hasNextPage": false}}
 		data(m{"repository": repo})
 	case strings.Contains(q.Query, "repo_000"):
 		data(m{"viewer": m{"login": "e2e"}, "repo_000": repo})

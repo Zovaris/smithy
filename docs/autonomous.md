@@ -38,9 +38,14 @@ An issue is queued when it passes the source's filters and **any** of these is t
 smithy config set auto.statuses "Approved,Ready for Dev"
 ```
 
-One exception: an issue made from a chat idea carries the `intake` label and waits for a person, even
-with `auto.mode all`. Moving it to one of `auto.statuses` or adding the `auto.label` label approves it,
-and the `intake` label can stay ([ideas](#ideas-from-chat)).
+One exception: an issue made from a chat idea with **Manual** carries the `intake` label and waits for a
+person, even with `auto.mode all`. Moving it to one of `auto.statuses` or adding the `auto.label` label
+approves it, and the `intake` label can stay ([ideas](#ideas-from-chat)).
+
+While its pull request waits, a Linear issue sits in the team's started status with "review" in its name
+(In Review), or stays in progress when there is none. It is completed when the pull request is merged. One
+closed without merging leaves the issue where it is. On GitHub smithy comments that the pull request is
+ready, and the merge closes the issue when the pull request says so.
 
 Moving a Linear card to Approved then starts it on the next poll, label or not. The names count
 whatever their type, so a status Linear files under "started" works without touching
@@ -54,15 +59,16 @@ started status it was moved to, so moving a done or blocked card back to Approve
 
 - An issue queued or running is never queued twice. Approved again while it waits in the queue, that
   run serves it; approved again while it runs, it is queued when the run ends, unless the report
-  that ends it moves the card on (`completed` moves it to Done).
+  that ends it moves the card on (`ready` moves it to In Review).
 - A card that stays in Approved, because the run ended without moving it, is not a new approval.
 - smithy has to see the card outside the status, in a poll or through its own report. A card you move
   out and back between two polls (`auto.every`, 60 s) looks unmoved: leave it out for one poll.
 
 ## A spec first
 
-With `auto.spec_statuses` set there are two decisions: "worth doing" and "this is how". Off by
-default, and then approving an issue builds it directly.
+An extra for issues people write by hand, off by default: approving an issue builds it directly. With
+`auto.spec_statuses` set there are two decisions, "worth doing" and "this is how". Issues from a
+[chat idea](#ideas-from-chat) have a spec already and skip this.
 
 ```
 smithy config set auto.statuses Approved
@@ -99,8 +105,6 @@ and refuses settings where one status has two of these jobs.
   `--state todo` to be built again.
 - `smithy auto status` and `smithy stats` (Incoming) list specs apart from the build queue. A written or
   failed spec is also a notification with the issue's link (kinds `spec_written` and `spec_failed`).
-- An issue from a [chat idea](#ideas-from-chat) takes the same steps with its `intake` label on, and its
-  thread hears about the spec too.
 
 ## Daemon
 
@@ -328,28 +332,46 @@ Write `#smithy <what you want>` in a channel of [mode `ideas`](settings.md#chat-
 Telegram, and everything about the idea happens in one thread on your message (a Telegram topic; a
 Telegram group without topics uses the chat itself):
 
-1. A read-only agent plans it in the channel's project. When the idea is too vague it asks up to three
-   short questions, once. Answer them in one reply; replies in the thread need no tag.
-2. The plan arrives with yes and no. Only the channel's `users` can answer there; the same question
-   waits in the TUI and the web app for you. Nothing is created without a yes. To change the plan, say
-   no and write the idea again.
-3. On yes the issues are created and the thread gets their links. Each issue links back to your
-   message and quotes it.
+1. A read-only agent studies the channel's project (its docs, manifests, tests and the code the idea
+   touches) and plans the idea. Where an answer changes the plan it asks up to three short questions, once;
+   answer them in one reply. One of them is the stack, when neither the idea nor the repo says it. Replies in
+   the thread need no tag.
+2. The plan arrives: a summary, the decisions (the stack first), the tasks, how many pull requests they
+   make, and any tool it needs that this machine lacks. The whole plan, with the spec of every task, is
+   `plan.md` on Discord and Telegram, messages in the thread on Slack, and in the TUI (ctrl+o) and the web
+   app.
+3. **Approve** creates the issues and builds them, with nothing more to approve. **Manual** creates the same
+   issues and each waits for you. **Cancel** creates nothing. Any other reply changes the plan: a new one
+   comes with its own buttons and the old ones stop working, up to five times. `yes`, `no` and `manual` can be
+   typed. Only the channel's `users` can answer there; the same question waits in the TUI and the web app.
+4. The thread gets one line for what matters: the issues with their links, a pull request that is ready, a
+   task that is blocked and what to do about it.
 
 **Where they go.** To Linear when smithy has a Linear key and `linear.team` is set, else to the
 built-in board. The settings are read as in the channel's project folder, so each project can have its
 own team. With several teams in `linear.team` the first is used, and with several names in
-`linear.project` the first one that team has. An issue lands in the team's Triage, or in its first
-backlog status when triage is off, never in a status of `auto.statuses` or of the spec step. The plan names the team, and
-that is the only place its issues go: when Linear fails, nothing is added to the board instead.
+`linear.project` the first one that team has. That is the only place its issues go: when Linear fails,
+nothing is added to the board instead.
 
-**They wait for you.** Every issue has the `intake` label (made in Linear when missing) and
-`smithy auto` skips it, from any source and with `auto.mode all`. Approve one by moving it to a status
-of `auto.statuses` or by adding the `auto.label` label. With [the spec step](#a-spec-first) on, move it
-to one of `auto.spec_statuses` for a spec first; from there only a status of `auto.statuses` builds it.
-A task on the board without a Linear issue has a status only with the spec step on
-(`smithy board set <id> --status`); without it, remove its `intake` label. The plan's question names
-the step for your settings.
+- Approve puts them in the first status of `auto.statuses`, or gives them the `auto.label` label when no
+  status is set. When something keeps `smithy auto` from building them, such as `smithy auto off`, the thread
+  says what.
+- Manual puts them in the team's Triage, or in its first backlog status when triage is off, with the
+  `intake` label. Approve one by moving it to a status of `auto.statuses` or by adding the `auto.label`
+  label; on the board, replace the `intake` label with `auto.label`.
+
+**Order and pull requests.** A small idea is normally one task and one pull request; the planner splits a
+larger one into pull requests that can each be reviewed and merged alone.
+
+- A task waits until the tasks it depends on are merged, and Linear shows that as "blocked by". Add or remove
+  such a relation there and smithy follows it.
+- Tasks that share a pull request are built one after the other. Each is merged into a branch `idea/<name>`
+  once it is green, and when all are in, smithy opens one pull request from it to the default branch. That
+  one is yours to merge; `auto.merge` changes nothing about it.
+- A pull request that depends on another starts when you have merged that one.
+- With Manual every task gets its own pull request to the default branch, in the same order.
+- CI must run on pull requests to `idea/**` branches, or `ci.none` be `true` in a repo without CI; else a task
+  never turns green and the thread says it was not merged.
 
 **When something fails.** Ideas are planned one at a time, in order, and up to 20 wait; the queue
 survives a restart. An idea that is refused or cannot be planned says why in its thread. When creating

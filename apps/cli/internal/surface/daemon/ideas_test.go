@@ -240,17 +240,17 @@ func TestAClearIdeaBecomesALinearIssueWithItsLinkInTheThread(t *testing.T) {
 	c.say("1", "", "nobody asked smithy")
 	c.say("2", "", "#smithy dark mode in the shop")
 	c.see("t2", "nothing is created without your yes")
-	p := c.see("t2", "Create this issue in Linear team TK?")
-	if !strings.Contains(p.n.Text, "1. Dark mode\n") || !strings.Contains(p.n.Text, "dark mode in the shop") || p.n.Kind != "decision" {
+	p := c.see("t2", "Build this? Reply to change it.")
+	if !strings.Contains(p.n.Text, "1. Dark mode\n") || p.n.Title != "Plan: dark mode in the shop" || p.n.Kind != "decision" {
 		t.Fatalf("plan %+v", p.n)
 	}
-	c.press(p, "yes", "6") // listed in the alerts channel only
+	c.press(p, "Manual", "6") // listed in the alerts channel only
 	if rest(t, sv); f.Creates() != 0 {
 		t.Fatal("created without a yes from a listed user")
 	}
-	c.press(p, "yes", "5")
+	c.press(p, "Manual", "5")
 	done := c.see("t2", "1 issue created")
-	if done.n.URL != "https://linear.app/acme/issue/TK-1" || done.n.Text != "TK-1 · Dark mode" {
+	if done.n.Text != "TK-1 · Dark mode · https://linear.app/acme/issue/TK-1\nTo build one, add the label auto." {
 		t.Fatalf("result %+v", done.n)
 	}
 	is := f.Issues()
@@ -269,7 +269,7 @@ func TestAClearIdeaBecomesALinearIssueWithItsLinkInTheThread(t *testing.T) {
 		}
 	}
 	ns, _, err := sv.st.Notices("local", 10)
-	if err != nil || len(ns) != 2 || ns[0].URL != "https://linear.app/acme/issue/TK-1" || ns[0].Session != "" || ns[1].Answered == "" || !strings.Contains(ns[1].Text, "1. Dark mode") {
+	if err != nil || len(ns) != 2 || !strings.Contains(ns[0].Text, "https://linear.app/acme/issue/TK-1") || ns[0].Session != "" || ns[1].Answered == "" || !strings.Contains(ns[1].Text, "1. Dark mode") {
 		t.Fatalf("inbox %+v %v", ns, err)
 	}
 	c.say("3", "t2", "thanks!")
@@ -307,8 +307,6 @@ func TestAVagueIdeaAsksFirstInItsThread(t *testing.T) {
 	if got, _ := c.room.last("200/t1", "Which page?"); !strings.Contains(got.upd, "Answered: the checkout") {
 		t.Fatalf("the question is still open: %+v", got)
 	}
-	c.say("10", "t1", "hmm")
-	c.see("t1", "Answer yes or no")
 	if rest(t, sv); f.Creates() != 0 {
 		t.Fatal("created without a yes")
 	}
@@ -346,7 +344,7 @@ func TestTwoIdeasTogetherAreBothPlannedInOrder(t *testing.T) {
 	c.see("t3", "2 ideas are ahead")
 	close(release)
 	for _, x := range []string{"one", "two", "three"} {
-		c.see("t"+map[string]string{"one": "1", "two": "2", "three": "3"}[x], "Plan for: "+x)
+		c.see("t"+map[string]string{"one": "1", "two": "2", "three": "3"}[x], "Plan: "+x)
 	}
 	if !slices.Equal(order, []string{"one", "two\nand a bit more", "three"}) {
 		t.Fatalf("planned %q", order)
@@ -412,8 +410,8 @@ func TestQueueSurvivesARestart(t *testing.T) {
 	}
 	c.use(sv2)
 	sv2.ResumeIdeas()
-	c.see("t1", "Plan for: one")
-	c.see("t2", "Plan for: two")
+	c.see("t1", "Plan: one")
+	c.see("t2", "Plan: two")
 	sv3 := reopen(t, path) // and once more, with both plans waiting
 	c.use(sv3)
 	sv3.ResumeIdeas()
@@ -424,7 +422,7 @@ func TestQueueSurvivesARestart(t *testing.T) {
 	}
 	n := 0
 	for _, p := range c.room.posts {
-		if strings.Contains(p.n.Text, "Plan for:") {
+		if strings.HasPrefix(p.n.Title, "Plan: ") {
 			n++
 		}
 	}
@@ -516,9 +514,9 @@ func TestAPartialFailureSaysWhatExistsAndTriesAgain(t *testing.T) {
 	}
 	c := newChat(t, sv)
 	c.say("1", "", "#smithy x")
-	c.press(c.see("t1", "Plan for"), "yes", "5")
+	c.press(c.see("t1", "Plan: "), "Approve", "5")
 	p := c.see("t1", "Not created:")
-	if want := "Created:\nTK-1 · a\nhttps://linear.app/acme/issue/TK-1\nNot created:\n- b\n- c\nReason: linear: cannot create the issue\nTry again?"; !strings.Contains(p.n.Text, want) {
+	if want := "Created:\nTK-1 · a · https://linear.app/acme/issue/TK-1\nNot created:\n- b\n- c\nReason: linear: cannot create the issue\nTry again?"; !strings.Contains(p.n.Text, want) {
 		t.Fatalf("told %q", p.n.Text)
 	}
 	if n := f.Creates(); n != 3 { // a, then b twice
@@ -554,10 +552,10 @@ func TestIdeasGoToTheBoardWithoutLinear(t *testing.T) {
 			sv.Plan = planner(plans("a", "b"))
 			it := takeIdea(t, sv, connect.Request{Text: "idea text", By: "telegram:5", URL: "https://t.me/c/1/2"})
 			q := sv.Pending()[0].Question
-			if !strings.Contains(q, "Add these 2 tasks to the board?") {
+			if !strings.Contains(q, "1. a\n2. b\n1 pull request\nBuild this?") {
 				t.Fatalf("question %q", q)
 			}
-			r, o := sv.RouteIntake(nil), Outcome{Answer: "yes"}
+			r, o := sv.RouteIntake(nil), Outcome{Answer: "Manual"}
 			for range 2 {
 				if err := r(Decision{ID: it.planID()}, o); err != nil {
 					t.Fatal(err)
@@ -595,10 +593,7 @@ func TestACreatedIssueStaysOneHeldTaskOnASyncedBoard(t *testing.T) {
 	sv := reopen(t, store.DefaultPath())
 	sv.Plan = planner(plans("a"))
 	it := takeIdea(t, sv, connect.Request{Text: "x", By: "discord:5"})
-	if !strings.Contains(sv.Pending()[0].Question, "move one to Approved or add the label auto") {
-		t.Fatalf("question %q", sv.Pending()[0].Question)
-	}
-	if _, err := sv.Answer(it.planID(), "yes", "me"); err != nil {
+	if _, err := sv.Answer(it.planID(), "manual", "me"); err != nil {
 		t.Fatal(err)
 	}
 	rest(t, sv)
@@ -667,9 +662,6 @@ func TestNoCreatesNothingAndOtherDecisionsPassThrough(t *testing.T) {
 	var passed []string
 	sv.Route = sv.RouteIntake(func(d Decision, _ Outcome) error { passed = append(passed, d.ID); return nil })
 	it := takeIdea(t, sv, connect.Request{Text: "idea", By: "a:1"})
-	if _, err := sv.Answer(it.planID(), "maybe", "a:1"); err == nil {
-		t.Fatal("an answer that is no option counted")
-	}
 	if _, err := sv.Answer(it.planID(), "no", "a:1"); err != nil {
 		t.Fatal(err)
 	}
@@ -740,9 +732,13 @@ func TestEveryPlannedTaskFitsTheMessage(t *testing.T) {
 			}
 		}
 	}
-	it.Tasks = it.Tasks[:2]
-	if s := it.planText(); !strings.Contains(s, long(290)) {
-		t.Errorf("a short plan drops its descriptions:\n%s", s)
+	it.Rev, it.Summary, it.Stack, it.Decisions = 1, strings.Repeat("y", 900), strings.Repeat("y", 900), slices.Repeat([]string{strings.Repeat("y", 900)}, 12)
+	s := it.planText()
+	if n := len([]rune(s)); n > 1800 || !strings.Contains(s, "\n+8 more in the plan\nTasks\n") || strings.Count(s, "\n- ") != 5 {
+		t.Errorf("%d characters:\n%s", n, s)
+	}
+	if doc := it.planDoc(); strings.Count(doc, strings.Repeat("y", 900)) != 14 || strings.Count(doc, long(2000)) != MaxPlanTasks {
+		t.Errorf("the whole plan lacks a part:\n%s", doc)
 	}
 }
 
@@ -769,39 +765,11 @@ func TestIdeaRelayedToASavedServerKeepsItsThread(t *testing.T) {
 	if !strings.HasPrefix(p.n.Title, "[box] ") {
 		t.Fatalf("title %q", p.n.Title)
 	}
-	c.press(p, "yes", "5")
+	c.press(p, "Manual", "5")
 	c.see("t2", "1 task created")
 	ts, _ := board.New(box.st).List("")
 	if len(ts) != 1 || !strings.Contains(ts[0].Body, "discord:5") || !strings.Contains(ts[0].Body, "https://chat.example/200/2") {
 		t.Fatalf("on box %+v", ts)
-	}
-}
-
-// The yes or no names what a person does next, by the settings smithy auto runs with.
-func TestThePlanNamesTheNextStep(t *testing.T) {
-	spec := map[string]string{"auto.spec_statuses": "Accepted, Ready to spec"}
-	both := map[string]string{"auto.spec_statuses": "Accepted", "auto.statuses": "Approved"}
-	for _, c := range []struct {
-		name, team string
-		set        map[string]string
-		want, not  string
-	}{
-		{"label", "TK", map[string]string{"auto.label": "go"}, "to have smithy auto build one, add the label go.", "move one"},
-		{"status", "TK", map[string]string{"auto.statuses": "Approved"}, "to have smithy auto build one, move one to Approved or add the label auto.", "spec"},
-		{"spec, then status", "TK", both, "move one to Accepted and smithy auto writes its spec; then to Approved to have it built.", "label"},
-		{"spec only", "TK", spec, "move one to Accepted and smithy auto writes its spec.", "built"},
-		{"board", "", map[string]string{"auto.statuses": "Approved"}, "to have smithy auto build one, remove its label intake and give it the label auto.", "Approved"},
-		{"board, mode all", "", map[string]string{"auto.mode": "all"}, "to have smithy auto build one, remove its label intake.", "label auto"},
-		{"board, spec", "", both, "give one the status Accepted (smithy board set <id> --status) and smithy auto writes its spec; then to Approved to have it built.", "label"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			withLinear(t, c.set)
-			it := idea{ID: "idea-0", Team: c.team, Tasks: []ideaTask{{PlanTask: PlanTask{Title: "a"}}}}
-			got := it.planText()
-			if _, next, _ := strings.Cut(got, "Nothing starts by itself: "); next != c.want || strings.Contains(next, c.not) {
-				t.Fatalf("question %q", got)
-			}
-		})
 	}
 }
 
@@ -814,7 +782,7 @@ func TestANewIssueNeverLandsInTheSpecStep(t *testing.T) {
 	sv := reopen(t, path)
 	sv.Plan = planner(plans("a"))
 	it := takeIdea(t, sv, connect.Request{Text: "x", By: "discord:5"})
-	if _, err := sv.Answer(it.planID(), "yes", "me"); err != nil {
+	if _, err := sv.Answer(it.planID(), "Manual", "me"); err != nil {
 		t.Fatal(err)
 	}
 	if rest(t, sv); len(f.Issues()) != 1 || f.Issues()[0].State != "Backlog" {
@@ -832,7 +800,7 @@ func TestASpecIsToldInTheIdeasThread(t *testing.T) {
 	sv.Plan = planner(plans("a", "b"))
 	c := newChat(t, sv)
 	c.say("1", "", "#smithy x")
-	c.press(c.see("t1", "Plan for"), "yes", "5")
+	c.press(c.see("t1", "Plan: "), "Manual", "5")
 	c.see("t1", "2 issues created")
 	if len(f.Issues()) != 2 {
 		t.Fatalf("issues %+v", f.Issues())

@@ -100,10 +100,19 @@ Acceptance criteria are a list of checks, each one a person can verify.
 `, nonce, Clean(i.Title), strings.Join(bodyLines(i.Body), "\n"), SpecStart, SpecEnd, strings.Join(specHeads, "\n"))
 }
 
-// ParseSpec takes the spec out of the agent's output: the last block between nonce's lines, as plain
-// text with no escape sequences, marker lines or images (an image address could carry what the agent
-// read to another server). It fails when a heading is missing or empty, or a secret shows.
+// ParseSpec takes the spec out of the agent's output: the last block between nonce's lines (Block),
+// checked by CheckSpec.
 func ParseSpec(out, nonce string) (string, error) {
+	lines, ok := Block(out, "SPEC", nonce)
+	if !ok {
+		return "", errors.New("the agent printed no spec")
+	}
+	return CheckSpec(lines)
+}
+
+// Block is the lines of the last block between <name>-BEGIN-<nonce> and <name>-END-<nonce> in an
+// agent's output, without escape sequences.
+func Block(out, name, nonce string) ([]string, bool) {
 	lines := bodyLines(strings.ToValidUTF8(out, ""))
 	at := func(ls []string, mark string) int {
 		for i := len(ls) - 1; i >= 0; i-- {
@@ -113,15 +122,25 @@ func ParseSpec(out, nonce string) (string, error) {
 		}
 		return -1
 	}
-	end := at(lines, "SPEC-END-"+nonce)
+	end := at(lines, name+"-END-"+nonce)
 	if end < 0 {
-		return "", errors.New("the agent printed no spec")
+		return nil, false
 	}
-	begin := at(lines[:end], "SPEC-BEGIN-"+nonce)
+	begin := at(lines[:end], name+"-BEGIN-"+nonce)
 	if begin < 0 {
-		return "", errors.New("the agent printed no spec")
+		return nil, false
 	}
-	lines = slices.DeleteFunc(lines[begin+1:end], func(l string) bool {
+	return lines[begin+1 : end], true
+}
+
+// SpecHeads are the headings of a spec, one per line, as a prompt lists them.
+func SpecHeads() string { return strings.Join(specHeads, "\n") }
+
+// CheckSpec is the spec in lines as plain text with no marker lines or images (an image address could
+// carry what the agent read to another server). It fails when a heading is missing or empty, a secret
+// shows or it is over the size cap.
+func CheckSpec(lines []string) (string, error) {
+	lines = slices.DeleteFunc(slices.Clone(lines), func(l string) bool {
 		l = strings.ToLower(l)
 		return strings.Contains(l, strings.ToLower(strings.TrimLeft(SpecStart, "# "))) || strings.Contains(l, strings.ToLower(SpecEnd))
 	})

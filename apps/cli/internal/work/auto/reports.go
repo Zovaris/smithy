@@ -18,10 +18,11 @@ type WaitingReport struct {
 	PR     string    `json:"pr,omitempty"`
 	At     time.Time `json:"at"`
 	Tries  int       `json:"tries,omitempty"`
+	Merged bool      `json:"merged,omitempty"` // from the loop itself, which saw the pull request merged
 }
 
 func (r WaitingReport) same(o WaitingReport) bool {
-	return r.Source == o.Source && r.ID == o.ID && r.State == o.State && r.PR == o.PR
+	return r.Source == o.Source && r.ID == o.ID && r.State == o.State && r.PR == o.PR && r.Merged == o.Merged
 }
 
 // canKeep reports whether a running loop can send the report of ref: its source is one this process
@@ -36,6 +37,14 @@ func canKeep(srcs []Source, ref, state string) bool {
 	}
 	st, err := Load()
 	return err == nil && st.launch(name, id) != nil
+}
+
+// keepMerged has the loop report issue id completed, now that pr is merged.
+func (st *State) keepMerged(source, id, pr string) {
+	w := WaitingReport{Source: source, ID: id, State: "completed", PR: pr, At: now(), Merged: true}
+	if !slices.ContainsFunc(st.Reports, w.same) {
+		st.Reports = append(st.Reports, w)
+	}
 }
 
 func keepReport(srcs []Source, ref, state, pr string) error {
@@ -65,7 +74,11 @@ func (sv *Server) sendReports(srcs []Source) {
 		if held[ref] || !slices.ContainsFunc(srcs, func(s Source) bool { return s.Name() == w.Source }) {
 			continue
 		}
-		err := Report(srcs, ref, w.State, w.PR)
+		send := Report
+		if w.Merged {
+			send = report
+		}
+		err := send(srcs, ref, w.State, w.PR)
 		drop := err == nil || w.Tries+1 >= maxReportTries
 		switch {
 		case err == nil:

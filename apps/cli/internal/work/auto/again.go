@@ -118,7 +118,7 @@ func (st *State) launch(source, id string) *Launch {
 }
 
 // running reports whether the issue's latest launch may still be at work. A completed or blocked
-// report ends it. Without one (the orchestrator died, or an older smithy ran it) the orchestrator
+// report, or a ready one, ends it. Without one (the orchestrator died, or an older smithy ran it) the orchestrator
 // lock, the warden card and the task file decide, and what they leave open counts as running.
 func (st *State) running(source, key string) bool {
 	l := st.launch(source, key)
@@ -155,7 +155,7 @@ func (st *State) running(source, key string) bool {
 
 // recordReport keeps what a report says about a launched issue: whether its run ended and the
 // status outside auto.statuses it was moved to.
-func recordReport(source, id, state, moved string) error {
+func recordReport(source, id, state, pr, moved string) error {
 	if st, err := Load(); err != nil || st.launch(source, id) == nil {
 		return err
 	}
@@ -168,6 +168,9 @@ func recordReport(source, id, state, moved string) error {
 			l.Ended = time.Time{}
 		} else {
 			l.Ended = now()
+			if pr != "" {
+				l.PR = pr
+			}
 		}
 		if moved != "" {
 			k := source + ":" + l.Key

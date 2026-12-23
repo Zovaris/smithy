@@ -25,7 +25,7 @@ import (
 )
 
 // standInAgent plays `smithy agent` for the daemon and the serve loop, which run their own binary: it
-// plans one task, writes a spec, or (--bg) is an orchestrator that is already gone. Each run is noted.
+// plans an idea in two pull requests (search last, or first once asked to), or (--bg) is an orchestrator that is already gone. Each run is noted.
 func standInAgent(args []string) {
 	if os.Getenv("STAND_IN_SIGNED_OUT") != "" { // as `smithy agent` ends when its CLI fails: all on stdout
 		fmt.Printf("starting\nNot logged in: %s\n", os.Getenv("AGENT_CLI"))
@@ -33,16 +33,21 @@ func standInAgent(args []string) {
 	}
 	b, _ := os.ReadFile(args[len(args)-1])
 	prompt, kind := string(b), "plan"
-	spec := regexp.MustCompile(`SPEC-BEGIN-(\w+)`).FindStringSubmatch(prompt)
+	nonce := regexp.MustCompile(`PLAN-BEGIN-(\w+)`).FindStringSubmatch(prompt)
 	switch {
 	case slices.Contains(args, "--bg"):
 		kind = "build"
 		fmt.Println("999998 /dev/null")
-	case spec != nil:
-		kind = "spec"
-		fmt.Printf("SPEC-BEGIN-%[1]s\n### Problem\nthe shop is too bright\n### Scope\ns\n### Out of scope\no\n### Acceptance criteria\na\n### Technical approach\nt\nSPEC-END-%[1]s\n", spec[1])
-	default:
-		fmt.Println("TASK: Dark mode | Add a toggle; it is kept after a reload")
+	case nonce != nil:
+		stack := "plain Node, as nothing says otherwise"
+		if strings.Contains(prompt, "use Bun") {
+			kind, stack = "change", "Bun, as you asked"
+		}
+		out := "PLAN-BEGIN-n1\nSUMMARY: Dark mode and a search.\nSTACK: " + stack + "\nTOOLS: git, zig\n"
+		for i, t := range []string{"Dark mode\nAFTER: none\nPR: 1", "Remember the choice\nAFTER: 1\nPR: 1", "Search\nAFTER: 2\nPR: 2"} {
+			out += fmt.Sprintf("TASK-n1 %d: %s\n### Problem\nthe shop is too bright %d\n### Scope\ns\n### Out of scope\no\n### Acceptance criteria\na\n### Technical approach\nt\n", i+1, t, i+1)
+		}
+		fmt.Print(strings.ReplaceAll(out+"PLAN-END-n1\n", "n1", nonce[1]))
 	}
 	if kind != "build" && !slices.Contains(args, "--readonly") {
 		kind += " with write access"
@@ -54,27 +59,46 @@ func standInAgent(args []string) {
 	}
 }
 
-// From a tagged chat message to a reported PR, through both waits for a person. Real: the hub with its
+// From a tagged chat message to merged pull requests with one yes: a plan, a change to it, Approve, two
+// tasks one after the other on the idea's branch, its one pull request, and the task that waits for it.
+// Real: the hub with its
 // Discord connector and Gateway client, the daemon with its store, planner call, event tail and notes,
-// the Linear client, and the serve loop with its state. Stand-ins: Discord and Linear (testkit's fakes),
+// the Linear client, git, and the serve loop with its state. Stand-ins: Discord and Linear (testkit's fakes),
 // the agent CLI (standInAgent), gh, and warden, whose card and reports the test writes itself.
 func TestFromAChatMessageToAPullRequest(t *testing.T) {
 	lin := withLinear(t, map[string]string{"linear.team": "TK", "auto.enabled": "true", "auto.mode": "all", "auto.sources": "linear",
-		"auto.statuses": "Approved", "auto.spec_statuses": "Accepted", "auto.spec_review_status": "Spec in review"})
-	lin.States = []string{"Triage/triage", "Backlog/backlog", "Accepted/unstarted", "Approved/unstarted", "Spec in review/started", "In Progress/started", "Done/completed"}
+		"auto.statuses": "Approved"})
+	lin.States = []string{"Triage/triage", "Backlog/backlog", "Approved/unstarted", "In Progress/started", "In Review/started", "Done/completed"}
 	t.Setenv("DISCORD_API_KEY", strings.Repeat("A", 24)+".AbCdEf."+strings.Repeat("b", 27))
 	if err := config.Set(config.UserFile(), config.ChannelsKey, `[{"name":"alerts","app":"discord","channel":"100","mode":"notify","users":["6"]},
 		{"name":"ideas","app":"discord","channel":"200","mode":"ideas","users":["5"]}]`); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("WARDEN_HOME", filepath.Join(os.Getenv("SMITHY_HOME"), "warden"))
-	bin := t.TempDir() // no gh: the loop asks it how the PR ended
-	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+	bin := t.TempDir() // gh: a pull request is open until bin/<number> holds another state
+	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(`#!/bin/sh
+case "$1 $2" in
+"pr view") s=$(cat "`+bin+`/${3##*/}" 2>/dev/null || echo OPEN); echo "{\"state\":\"$s\"}" ;;
+"pr list") echo "[]" ;;
+"pr create") echo "$*" >> "`+bin+`/created"; echo https://github.com/acme/shop/pull/90 ;;
+*) exit 1 ;;
+esac
+`), 0o755); err != nil {
 		t.Fatal(err)
+	}
+	merge := func(n string) {
+		if err := os.WriteFile(filepath.Join(bin, n), []byte("MERGED"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	cwd, _ := os.Getwd()
-	testkit.Git(t, cwd, "init", "-q") // the task dir is named after the repo
+	origin := filepath.Join(t.TempDir(), "shop.git")
+	testkit.Git(t, cwd, "init", "-q", "--bare", origin)
+	testkit.Git(t, cwd, "init", "-q")
+	testkit.CommitFile(t, cwd, "README.md", "# shop\n")
+	testkit.Git(t, cwd, "remote", "add", "origin", origin)
+	testkit.Git(t, cwd, "push", "-q", "origin", "HEAD:main")
 	linear.RegisterSource()
 
 	path := filepath.Join(t.TempDir(), "s.db")
@@ -150,69 +174,46 @@ func TestFromAChatMessageToAPullRequest(t *testing.T) {
 			}
 		}
 	}
-	move := func(status string) {
-		lin.Edit("TK-1", func(i *testkit.LinearIssue) { i.State, i.StateType = status, "unstarted" })
+	states := func(want ...string) {
+		t.Helper()
+		var got []string
+		for _, is := range lin.Issues() {
+			got = append(got, is.State)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("issues are %q, want %q", got, want)
+		}
 	}
 
-	// The idea, its plan and a yes in its thread.
+	// The idea and its plan, then a change to it.
 	dc.Say("200", "5", "just chatting")
 	dc.Say("200", "5", "<@77> dark mode in the shop")
-	plan := posted("200", "1. Dark mode")
-	if !strings.Contains(plan.Text, "to Accepted") || !strings.Contains(plan.Text, "to Approved") || plan.Place == "200" {
+	old := posted("200", "plain Node")
+	dc.Say(old.Place, "5", "use Bun")
+	plan := posted("200", "Bun, as you asked")
+	for _, s := range []string{"dark mode in the shop", "1. Dark mode\n2. Remember the choice\n3. Search\n2 pull requests: 1-2, 3\n", "Missing on this machine: zig", "Build this? Reply to change it."} {
+		if !strings.Contains(strings.ReplaceAll(plan.Text, `\`, ""), s) {
+			t.Fatalf("the plan lacks %q: %q", s, plan.Text)
+		}
+	}
+	if strings.Count(plan.File, "too bright") != 3 || !strings.Contains(plan.File, "Built after task 2") || plan.Place == "200" {
 		t.Fatalf("plan %+v", plan)
 	}
+	dc.Press(old, "Approve", "5") // the app still shows it somewhere
+	posted("200", "That button is outdated")
 	cycles(1)
-	if len(lin.Issues()) != 0 {
-		t.Fatal("created before the yes")
-	}
-	dc.Press(plan, "yes", "5")
-	made := posted("200", "1 issue created")
-	if is := lin.Issues(); len(is) != 1 || is[0].State != "Triage" || !strings.Contains(made.Text, "https://linear.app/acme/issue/TK-1") {
+	states()
+
+	// One yes: issues with their whole spec, their order, and no other wait.
+	dc.Press(plan, "Approve", "5")
+	made := posted("200", "3 issues created")
+	states("Approved", "Approved", "Approved")
+	is := lin.Issues()
+	if !strings.Contains(made.Text, "https://linear.app/acme/issue/TK-1") || !strings.Contains(is[0].Body, "### Acceptance criteria") || !strings.Contains(is[0].Body, "> dark mode in the shop") ||
+		len(is[0].Labels) != 0 || len(is[0].BlockedBy) != 0 || !slices.Equal(is[1].BlockedBy, []string{is[0].ID}) || !slices.Equal(is[2].BlockedBy, []string{is[1].ID}) {
 		t.Fatalf("issues %+v, told %q", is, made.Text)
 	}
 
-	// It waits, with auto.mode all.
-	cycles(2)
-	runs("plan")
-
-	// Accepted: a spec, and still no build.
-	move("Accepted")
-	cycles(3)
-	runs("plan", "spec")
-	is := lin.Issues()[0]
-	if is.State != "Spec in review" || !strings.Contains(is.Body, "the shop is too bright") || !strings.Contains(is.Body, "> dark mode in the shop") {
-		t.Fatalf("after the spec %+v", is)
-	}
-	if n := launched(); len(n) != 0 {
-		t.Fatalf("launched before Approved: %+v", n)
-	}
-	if es, err := events.Read(time.Time{}, 0); err != nil || slices.ContainsFunc(es, func(e events.Event) bool { return e.Kind == "launched" || e.Kind == "queued" }) {
-		t.Fatalf("queued or launched before Approved: %+v %v", es, err)
-	}
-
-	// A person edits it and moves it to Approved: one build, with the edited text.
-	lin.Edit("TK-1", func(i *testkit.LinearIssue) {
-		i.Body = strings.Replace(i.Body, "the shop is too bright", "it hurts at night", 1)
-	})
-	cycles(1)
-	runs("plan", "spec")
-	move("Approved")
-	cycles(1)
-	runs("plan", "spec", "build")
-	ls := launched()
-	if len(ls) != 1 || ls[0].ID != "TK-1" {
-		t.Fatalf("launched %+v", ls)
-	}
-	files, _ := filepath.Glob(filepath.Join(ls[0].Dir, ls[0].Item+"-*.md"))
-	if len(files) != 1 {
-		t.Fatalf("task files %q", files)
-	}
-	if task, _ := os.ReadFile(files[0]); !strings.Contains(string(task), "> it hurts at night") || strings.Contains(string(task), "too bright") {
-		t.Fatalf("the worker's task:\n%s", task)
-	}
-
-	// Warden's side: it starts, opens a PR and reports.
-	const pr = "https://github.com/acme/shop/pull/7"
 	s, err := auto.LoadSettings()
 	if err != nil {
 		t.Fatal(err)
@@ -221,78 +222,95 @@ func TestFromAChatMessageToAPullRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	card := func(kv ...string) {
+	// built plays warden for the n-th launch: it is id alone, and ends with a pull request.
+	built := func(n int, id, pr string) (task string) {
 		t.Helper()
-		if _, err := cards.Set(ls[0].Batch, ls[0].Item, kv); err != nil {
+		all := launched()
+		if len(all) != n {
+			t.Fatalf("%d launched, want %d: %+v", len(all), n, all)
+		}
+		i := slices.IndexFunc(all, func(l auto.Launch) bool { return l.ID == id })
+		if i < 0 {
+			t.Fatalf("%s is not launched: %+v", id, all)
+		}
+		l := all[i]
+		files, _ := filepath.Glob(filepath.Join(l.Dir, "*.md"))
+		if len(files) != 1 {
+			t.Fatalf("task files %q", files)
+		}
+		b, _ := os.ReadFile(files[0])
+		batch, _ := json.Marshal(map[string]string{"tasks_dir": l.Dir})
+		if err := os.MkdirAll(filepath.Join(layout.WardenHome(), l.Batch), 0o700); err != nil {
 			t.Fatal(err)
 		}
+		if err := os.WriteFile(filepath.Join(layout.WardenHome(), l.Batch, "batch.json"), batch, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := auto.Report(srcs, "linear:"+id, "started", ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := cards.Set(l.Batch, l.Item, []string{"pr=" + pr, "state=ready"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := auto.Report(srcs, "linear:"+id, "ready", pr); err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
 	}
-	card("state=working")
-	batch, _ := json.Marshal(map[string]string{"tasks_dir": ls[0].Dir})
-	if err := os.WriteFile(filepath.Join(layout.WardenHome(), ls[0].Batch, "batch.json"), batch, 0o600); err != nil {
-		t.Fatal(err)
+	const pulls = "https://github.com/acme/shop/pull/"
+	cycles(1)
+	task := built(1, "TK-1", pulls+"1")
+	base := regexp.MustCompile(`(?m)^Base: (idea/dark-mode-in-the-shop-\w{4}-1)$`).FindStringSubmatch(task)
+	if base == nil || !strings.Contains(task, "too bright 1") {
+		t.Fatalf("the worker's task:\n%s", task)
 	}
-	if err := auto.Report(srcs, "linear:TK-1", "started", ""); err != nil {
-		t.Fatal(err)
+	testkit.Git(t, cwd, "ls-remote", "--exit-code", "origin", "refs/heads/"+base[1])
+	states("In Review", "Approved", "Approved")
+	cycles(2) // ready is not merged: the second waits
+	runs("plan", "change", "build")
+	merge("1")
+	cycles(1)
+	if task := built(2, "TK-2", pulls+"2"); !strings.Contains(task, base[0]) {
+		t.Fatalf("the second task:\n%s", task)
 	}
-	if is := lin.Issues()[0]; is.State != "In Progress" {
-		t.Fatalf("started: %+v", is)
+	merge("2")
+	cycles(2)
+	posted("200", pulls+"90")
+	if b, _ := os.ReadFile(filepath.Join(bin, "created")); strings.Count(string(b), "pr create") != 1 || !strings.Contains(string(b), "--base main --head "+base[1]) {
+		t.Fatalf("gh was asked %s", b)
 	}
-	card("pr="+pr, "state=ready")
-	if err := auto.Report(srcs, "linear:TK-1", "completed", pr); err != nil {
-		t.Fatal(err)
-	}
-	if is := lin.Issues()[0]; is.State != "Done" || !slices.Equal(is.Links, []string{pr}) || len(is.Comments) != 2 || !slices.Equal(is.Labels, []string{"intake"}) {
-		t.Fatalf("completed: %+v", is)
+	states("In Review", "In Review", "Approved")
+	runs("plan", "change", "build", "build") // the third waits for a person's merge
+	merge("90")
+	cycles(1)
+	if task := built(3, "TK-3", pulls+"3"); strings.Contains(task, "Base:") {
+		t.Fatalf("the third task:\n%s", task)
 	}
 	cycles(1)
-	runs("plan", "spec", "build")
+	states("Done", "Done", "In Review")
+	posted("200", pulls+"3")
+	merge("3")
+	cycles(2)
+	states("Done", "Done", "Done")
+	runs("plan", "change", "build", "build", "build")
 
-	// Who heard what: the idea's thread its own story, the alerts channel the alerts.
-	const link = "https://linear.app/acme/issue/TK-1"
-	ready := posted("100", pr)
-	spec := posted("100", "Spec written")
-	if !strings.Contains(spec.Text, link) || !strings.Contains(spec.Text, "TK-1") || !strings.Contains(ready.Text, "PR ready") {
-		t.Fatalf("alerts %q, %q", spec.Text, ready.Text)
-	}
-	if p := posted("200", "The spec of TK-1 is written"); !strings.Contains(p.Text, link) || !strings.Contains(p.Text, "Move it to Approved") {
-		t.Fatalf("thread %q", p.Text)
-	}
-	var thread, alerts []string
+	// Who heard what: the idea's thread its own story, a line for each event that matters.
+	var thread []string
 	for _, p := range dc.Posts() {
-		if p.Channel == "100" {
-			alerts = append(alerts, p.Text)
+		if p.Channel != "200" {
 			continue
 		}
-		thread = append(thread, p.Text)
 		if p.Place != plan.Place {
 			t.Errorf("outside the idea's thread: %+v", p)
 		}
-	}
-	if len(thread) != 4 || len(alerts) != 2 { // taken, plan, created, spec; spec, PR ready
-		t.Errorf("thread got %d: %q\nalerts got %d: %q", len(thread), thread, len(alerts), alerts)
-	}
-	// The inbox gets a note just after the chat apps do.
-	inbox := []string{"decision", "idea", "pr_ready", "spec_written"}
-	var kinds []string
-	eventually(t, "the inbox", func() bool {
-		ns, _, err := sv.st.Notices("local", 10)
-		if err != nil {
-			t.Fatal(err)
+		if p.Text != "" {
+			thread = append(thread, p.Text)
 		}
-		kinds = nil
-		for _, n := range ns {
-			kinds = append(kinds, n.Kind)
-			if n.Kind == "spec_written" && !strings.HasPrefix(n.URL, link) {
-				t.Errorf("notice %+v", n)
-			}
-		}
-		slices.Sort(kinds)
-		return len(kinds) >= len(inbox)
-	})
-	if !slices.Equal(kinds, inbox) {
-		t.Errorf("inbox %q", kinds)
 	}
+	if len(thread) != 9 { // taken, plan, changing, plan, outdated, created, one not merged, two pull requests
+		t.Errorf("the thread got %d: %q", len(thread), thread)
+	}
+	posted("100", pulls+"90")
 	if u := lin.Unknown(); len(u) != 0 {
 		t.Errorf("queries the fake does not know: %v", u)
 	}

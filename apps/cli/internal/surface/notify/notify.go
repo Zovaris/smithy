@@ -418,6 +418,9 @@ func classify(e events.Event) (item, bool) {
 		it.kind = e.Kind
 		it.dedupe = e.Kind + "|" + e.T.Local().Format("2006-01-02")
 		return it, true
+	case e.Kind == "idea_pr": // the one pull request of several tasks; Detail is its title
+		it.kind, it.key, it.reason, it.dedupe = "pr_ready", e.Detail, "", "pr_ready|"+e.PR
+		return it, true
 	case e.Kind == "spec_written", e.Kind == "spec_failed": // its link is the issue's
 		it.kind, it.issue, it.pr = e.Kind, e.PR, ""
 		it.dedupe = e.Kind + "|" + e.Source + "|" + e.ID + "|" + e.T.Format(time.RFC3339)

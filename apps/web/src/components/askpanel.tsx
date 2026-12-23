@@ -49,10 +49,12 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
   const [err, setErr] = useState("");
   const [free, setFree] = useState(false);
   const root = useRef<HTMLElement>(null);
-  // An idea's plan and a call with a stored key take only their options.
-  const other = ask || (!!onOther && !secret && !whole.id.startsWith("intake:"));
+  // A call with a stored key takes only its options, and so does an idea's plan at its last change.
+  const other = ask || whole.other || (!!onOther && !secret && !whole.id.startsWith("intake:"));
   const last = other ? n : n - 1;
-  const box = !onOther && ask && (free || !n);
+  // A plan's question is its title and then what decides the yes.
+  const [head, ...lines] = whole.detail ? title.split("\n") : [title];
+  const box = !onOther && other && (free || !n);
 
   const send = async (a: string) => {
     if (!a.trim() || busy) return;
@@ -90,7 +92,7 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
     const on = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       const inside = !!root.current?.contains(el);
-      if (el.closest("input, textarea, [contenteditable]")) return;
+      if (el.closest("input, textarea, [contenteditable], summary, .plan")) return;
       if (solo && !inside && (el.closest(".askp") ?? document.querySelector(".askp")) !== root.current) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = Number(e.key);
@@ -163,7 +165,18 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
           Skip <kbd class="kb w">Esc</kbd>
         </button>
       </header>
-      <p class="qt">{title}</p>
+      <p class="qt">{head}</p>
+      {whole.detail && (
+        <>
+          <p class="pt">{lines.join("\n")}</p>
+          <details class="plan">
+            <summary>Whole plan</summary>
+            <div class="txt" tabIndex={0} role="region" aria-label="Whole plan">
+              <Preview text={whole.detail} sid="" dir="" />
+            </div>
+          </details>
+        </>
+      )}
       <div class="opts">
         {code && (
           <div class="opt cmd">
@@ -202,7 +215,9 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
           >
             <span class="kb">{n + 1}</span>
             <span class="l">Other…</span>
-            <span class="h">{ask ? "type an answer" : "tell smithy why below"}</span>
+            <span class="h">
+              {ask ? "type an answer" : whole.detail ? "type a change to the plan" : "tell smithy why below"}
+            </span>
           </button>
         )}
         {box && (
@@ -210,7 +225,7 @@ export default function AskPanel({ d: whole, here, solo, glass, onSkip, onOther,
             class="free"
             autoFocus={free}
             aria-label="Your answer"
-            placeholder="Type an answer, enter sends"
+            placeholder={whole.detail ? "Type a change to the plan, enter sends" : "Type an answer, enter sends"}
             disabled={busy}
             onKeyDown={(e) => {
               if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;

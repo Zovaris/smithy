@@ -261,19 +261,28 @@ func (s *Source) allowed(team string) bool {
 func (s *Source) Moved() string { return s.moved }
 
 // Report moves issue id (identifier or UUID) to the team's started or completed workflow
-// state with the lowest position (see move), attaches the PR url, then comments; the comment goes
+// state with the lowest position (see move), or a ready one to its review status (see review),
+// attaches the PR url, then comments; the comment goes
 // last so a retry after a failed move or attachment does not post it twice. Issues outside
-// linear.team are refused.
+// linear.team are refused. A completed report on an issue that is done or canceled already (Linear's own GitHub
+// integration may have moved it) changes nothing.
 func (s *Source) Report(id, state, pr string) error {
 	s.moved = ""
-	uid, team, err := s.issue(id)
+	uid, team, typ, err := s.issueNow(id)
 	if err != nil {
 		return err
 	}
-	if state == "started" || state == "completed" {
-		if s.moved, err = s.move(uid, team, state); err != nil {
-			return err
-		}
+	closed := typ == "completed" || typ == "canceled"
+	switch {
+	case state == "completed" && closed:
+		return nil
+	case state == "started" || state == "completed":
+		s.moved, err = s.move(uid, team, state)
+	case state == "ready" && !closed:
+		s.moved, err = s.review(uid, team)
+	}
+	if err != nil {
+		return err
 	}
 	if pr != "" {
 		if err := s.attach(uid, pr); err != nil {
@@ -286,22 +295,29 @@ func (s *Source) Report(id, state, pr string) error {
 
 // issue resolves id (identifier or UUID) to its UUID and team key, refusing teams outside linear.team.
 func (s *Source) issue(id string) (uid, team string, err error) {
+	uid, team, _, err = s.issueNow(id)
+	return uid, team, err
+}
+
+// issueNow is issue with the type of the state the issue is in.
+func (s *Source) issueNow(id string) (uid, team, typ string, err error) {
 	var is struct {
 		Issue struct {
-			ID   string
-			Team struct{ Key string }
+			ID    string
+			Team  struct{ Key string }
+			State struct{ Type string }
 		}
 	}
-	if err := s.do(`query($id: String!) { issue(id: $id) { id team { key } } }`, map[string]any{"id": id}, &is); err != nil {
-		return "", "", err
+	if err := s.do(`query($id: String!) { issue(id: $id) { id team { key } state { type } } }`, map[string]any{"id": id}, &is); err != nil {
+		return "", "", "", err
 	}
 	if is.Issue.ID == "" {
-		return "", "", fmt.Errorf("linear: issue %s not found", id)
+		return "", "", "", fmt.Errorf("linear: issue %s not found", id)
 	}
 	if !s.allowed(is.Issue.Team.Key) {
-		return "", "", fmt.Errorf("linear: issue %s is in team %s, not in linear.team", id, is.Issue.Team.Key)
+		return "", "", "", fmt.Errorf("linear: issue %s is in team %s, not in linear.team", id, is.Issue.Team.Key)
 	}
-	return is.Issue.ID, is.Issue.Team.Key, nil
+	return is.Issue.ID, is.Issue.Team.Key, is.Issue.State.Type, nil
 }
 
 // move sets issue uid to team's workflow state of type stateType with the lowest position, one
@@ -309,6 +325,19 @@ func (s *Source) issue(id string) (uid, team string, err error) {
 // status that approved it. The statuses of the spec step are never picked: that would ask for a spec
 // nobody wanted. It returns the state's name, "" when that is one of auto.statuses.
 func (s *Source) move(uid, team, stateType string) (string, error) {
+	return s.moveTo(uid, team, stateType, "")
+}
+
+// review moves issue uid to the started status of team whose name contains "review", where a pull
+// request waits to be merged. A team without one, or with one that only means something else to smithy
+// (auto.statuses, the spec step), keeps the issue where it is.
+func (s *Source) review(uid, team string) (string, error) {
+	return s.moveTo(uid, team, "started", "review")
+}
+
+// moveTo is move among the states whose name contains part; with a part, it is no error when there is
+// none.
+func (s *Source) moveTo(uid, team, stateType, part string) (string, error) {
 	var ws struct {
 		WorkflowStates struct {
 			Nodes []struct {
@@ -323,13 +352,16 @@ func (s *Source) move(uid, team, stateType string) (string, error) {
 	}
 	sid, name, best, approved := "", "", 0.0, false
 	for _, w := range ws.WorkflowStates.Nodes {
-		if s.Settings.InSpecStep(w.Name) {
+		a := s.Settings.Approved(w.Name)
+		if s.Settings.InSpecStep(w.Name) || part != "" && (a || !strings.Contains(strings.ToLower(w.Name), part)) {
 			continue
 		}
-		a := s.Settings.Approved(w.Name)
 		if w.Type == stateType && (sid == "" || approved && !a || approved == a && w.Position < best) {
 			sid, name, best, approved = w.ID, w.Name, w.Position, a
 		}
+	}
+	if sid == "" && part != "" {
+		return "", nil
 	}
 	if sid == "" {
 		return "", fmt.Errorf("linear: team %s has no %s workflow state", team, stateType)
@@ -353,6 +385,15 @@ func (s *Source) SetState(id, stateType string) (string, error) {
 		return "", err
 	}
 	return s.move(uid, team, stateType)
+}
+
+// SetReview moves issue id to its team's review status as a ready report does.
+func (s *Source) SetReview(id string) (string, error) {
+	uid, team, typ, err := s.issueNow(id)
+	if err != nil || typ == "completed" || typ == "canceled" {
+		return "", err
+	}
+	return s.review(uid, team)
 }
 
 func (s *Source) read(id string) (i auto.Issue, team string, err error) {

@@ -1,0 +1,528 @@
+package auto
+
+import (
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+)
+
+// IdeaBranch starts the name of every branch that collects the tasks of one pull request of an idea.
+const IdeaBranch = "idea/"
+
+// Idea is a chat idea whose issues smithy made with a person's yes. It keeps what an issue alone does
+// not say: which ones must be merged before another starts, and which of them share a pull request.
+type Idea struct {
+	ID     string      `json:"id"`
+	Title  string      `json:"title"`
+	Ready  bool        `json:"ready"` // every issue and relation exists; until then none of them starts
+	PRs    []IdeaPR    `json:"prs,omitempty"`
+	Issues []IdeaIssue `json:"issues"`
+}
+
+// IdeaPR is one pull request of an idea made of several tasks: each task is merged into Branch, and
+// Branch ends in one pull request (URL) to the default branch, which only a person merges.
+type IdeaPR struct {
+	Branch string `json:"branch"`
+	URL    string `json:"url,omitempty"`
+	Merged bool   `json:"merged,omitempty"`
+	Closed bool   `json:"closed,omitempty"` // without merging, by a person
+}
+
+// IdeaIssue is one task of an idea. PR is the index of its pull request in Idea.PRs, -1 when it opens
+// its own to the default branch. State is what the tracker last said: "", completed or canceled.
+type IdeaIssue struct {
+	Source string    `json:"source"`
+	Key    string    `json:"key"`
+	ID     string    `json:"id"`
+	Title  string    `json:"title"`
+	URL    string    `json:"url,omitempty"`
+	PR     int       `json:"pr"`
+	After  []Blocker `json:"after,omitempty"`
+	State  string    `json:"state,omitempty"`
+	Merged bool      `json:"merged,omitempty"`
+}
+
+// Blocker is an issue another one waits for, with its state as the tracker last gave it.
+type Blocker struct {
+	Key   string `json:"key"`
+	ID    string `json:"id"`
+	State string `json:"state,omitempty"`
+}
+
+// Link is what a tracker knows about an issue: its state and what blocks it.
+type Link struct {
+	State string
+	After []Blocker
+}
+
+// Linker is a Source that knows the relations between issues. Links reads those of the issues of
+// tracker (a Source's name) with these keys; a tracker it does not know gives none.
+type Linker interface {
+	Links(tracker string, keys []string) (map[string]Link, error)
+}
+
+// RecordIdea keeps i; recording it again changes what a person approved and keeps how far it got.
+func RecordIdea(i Idea) error {
+	return update(func(st *State) error {
+		if old := st.Ideas[i.ID]; old != nil {
+			for k := range i.PRs {
+				if k < len(old.PRs) {
+					i.PRs[k] = old.PRs[k]
+				}
+			}
+			for k := range i.Issues {
+				if o := old.issue(i.Issues[k].Source, i.Issues[k].Key); o != nil {
+					i.Issues[k].State, i.Issues[k].Merged = o.State, o.Merged
+				}
+			}
+		}
+		setKey(&st.Ideas, i.ID, &i)
+		return nil
+	})
+}
+
+// StopIdea forgets idea id, whose issues were not all made. The ones that exist are not built unless a
+// person approves them again.
+func StopIdea(id string) error {
+	return update(func(st *State) error {
+		i := st.Ideas[id]
+		if i == nil {
+			return nil
+		}
+		for _, x := range i.Issues {
+			if !contains(st.Seen[x.Source], x.Key) {
+				st.Seen[x.Source] = append(st.Seen[x.Source], x.Key)
+			}
+			st.Queue = slices.DeleteFunc(st.Queue, func(q Queued) bool { return x.is(q.Source, q.Key, q.URL) })
+		}
+		delete(st.Ideas, id)
+		return nil
+	})
+}
+
+func (i *Idea) issue(source, key string) *IdeaIssue {
+	for k := range i.Issues {
+		if x := &i.Issues[k]; x.Source == source && x.Key == key {
+			return x
+		}
+	}
+	return nil
+}
+
+// is reports whether the issue a source offers is x: by its key, or by the Linear issue a synced board
+// task names.
+func (x *IdeaIssue) is(source, key, url string) bool {
+	return x.Source == source && x.Key == key || source == "board" && x.Source == "linear" && x.ID != "" && url == "linear:"+x.ID
+}
+
+// ideaOf is the idea an issue came from and its entry there, nil for any other issue.
+func (st *State) ideaOf(source, key, url string) (*Idea, *IdeaIssue) {
+	for _, i := range st.Ideas {
+		for k := range i.Issues {
+			if i.Issues[k].is(source, key, url) {
+				return i, &i.Issues[k]
+			}
+		}
+	}
+	return nil, nil
+}
+
+// InIdea reports whether the issue came from an idea.
+func InIdea(source, key string) bool {
+	st, err := Load()
+	if err != nil {
+		return false
+	}
+	i, _ := st.ideaOf(source, key, "")
+	return i != nil
+}
+
+// Launched is a launched issue of an idea as a warden event names it.
+type Launched struct {
+	Idea   string
+	Issue  IdeaIssue
+	Branch string // the idea branch its pull request goes to, "" for the default branch
+}
+
+// IdeaItem is the issue of an idea that item of batch builds; ok is false for any other item.
+func IdeaItem(batch, item string) (l Launched, ok bool) {
+	st, err := Load()
+	if err != nil {
+		return l, false
+	}
+	for _, ls := range st.Launched {
+		for _, x := range ls {
+			if !x.item(batch, item) {
+				continue
+			}
+			if i, is := st.ideaOf(x.Source, x.Key, x.URL); i != nil {
+				return Launched{Idea: i.ID, Issue: *is, Branch: i.branch(is)}, true
+			}
+		}
+	}
+	return l, false
+}
+
+// item reports whether warden's item of batch is l: as launched, or as warden names it.
+func (l Launch) item(batch, item string) bool {
+	return batch == l.Batch && item == l.Item || item == l.Batch+"-"+l.Item
+}
+
+func (i *Idea) branch(x *IdeaIssue) string {
+	if x.PR < 0 || x.PR >= len(i.PRs) {
+		return ""
+	}
+	return i.PRs[x.PR].Branch
+}
+
+// settled reports whether x needs nothing more: merged, canceled or done by a person.
+func (st *State) settled(x *IdeaIssue) bool {
+	if x.Merged || x.State == "canceled" {
+		return true
+	}
+	return x.State == "completed"
+}
+
+func (st *State) launchOf(x *IdeaIssue) *Launch {
+	var hit *Launch
+	for _, ls := range st.Launched {
+		for k := range ls {
+			if l := &ls[k]; x.is(l.Source, l.Key, l.URL) && (hit == nil || !l.At.Before(hit.At)) {
+				hit = l
+			}
+		}
+	}
+	return hit
+}
+
+// waits lists the ids of the issues q waits for; hold is true also while its idea is not whole yet. A
+// task of the same pull request counts once it is merged into their branch, any other once it is in
+// the default branch. What one task of a pull request needs from outside it, all of them wait for:
+// their branch starts from the default branch and must hold it.
+func (st *State) waits(q Queued) (ids []string, hold bool) {
+	i, x := st.ideaOf(q.Source, q.Key, q.URL)
+	if i == nil {
+		return nil, false
+	}
+	if !i.Ready {
+		return nil, true
+	}
+	branch := i.branch(x)
+	for k := range i.Issues {
+		o := &i.Issues[k]
+		if o != x && (branch == "" || o.PR != x.PR) {
+			continue
+		}
+		for _, b := range o.After {
+			bi, bx := st.ideaOf(o.Source, b.Key, "")
+			same := bx != nil && branch != "" && bi.branch(bx) == branch
+			if o != x && same || st.free(b, bi, bx, same) || contains(ids, b.ID) {
+				continue
+			}
+			ids = append(ids, b.ID)
+		}
+	}
+	return ids, len(ids) > 0
+}
+
+// free reports whether blocker b holds nothing back any more. bi and bx are its idea and its entry
+// there, nil for an issue smithy did not plan; same says it shares the pull request of what waits.
+func (st *State) free(b Blocker, bi *Idea, bx *IdeaIssue, same bool) bool {
+	switch {
+	case bx == nil:
+		return b.State != ""
+	case !st.settled(bx):
+		return false
+	}
+	return same || bx.State == "canceled" || bi.branch(bx) == "" || bi.PRs[bx.PR].Merged || st.launchOf(bx) == nil
+}
+
+// next picks what one orchestrator builds from the queue, at most n: the issues that wait for nothing
+// and go to the same branch as the first of them ("" is the default branch).
+func (st *State) next(n int) (take, rest []Queued, branch string) {
+	for _, q := range st.Queue {
+		b := ""
+		if i, x := st.ideaOf(q.Source, q.Key, q.URL); i != nil {
+			b = i.branch(x)
+		}
+		if _, hold := st.waits(q); hold || len(take) == n || len(take) > 0 && b != branch {
+			rest = append(rest, q)
+			continue
+		}
+		take, branch = append(take, q), b
+	}
+	return take, rest, branch
+}
+
+// open lists the ideas with work left, by id.
+func (st *State) openIdeas() []*Idea {
+	var out []*Idea
+	for _, i := range st.Ideas {
+		left := !i.Ready || slices.ContainsFunc(i.PRs, func(p IdeaPR) bool { return !p.Merged })
+		for k := range i.Issues {
+			left = left || !st.settled(&i.Issues[k])
+		}
+		if left {
+			out = append(out, i)
+		}
+	}
+	slices.SortFunc(out, func(a, b *Idea) int { return strings.Compare(a.ID, b.ID) })
+	return out
+}
+
+// refreshLinks reads the relations and states of the ideas with work left. A relation a person added or
+// removed counts from here on.
+func refreshLinks(srcs []Source) error {
+	st, err := Load()
+	if err != nil {
+		return err
+	}
+	keys := map[string][]string{}
+	for _, i := range st.openIdeas() {
+		for _, x := range i.Issues {
+			if i.Ready {
+				keys[x.Source] = append(keys[x.Source], x.Key)
+			}
+		}
+	}
+	got := map[string]map[string]Link{}
+	for tracker, ks := range keys {
+		for _, s := range srcs {
+			l, ok := s.(Linker)
+			if !ok {
+				continue
+			}
+			m, err := l.Links(tracker, ks)
+			if err != nil {
+				return fmt.Errorf("%s: relations: %w", s.Name(), err)
+			}
+			if m != nil {
+				got[tracker] = m
+				break
+			}
+		}
+	}
+	if len(got) == 0 {
+		return nil
+	}
+	return update(func(st *State) error {
+		for _, i := range st.Ideas {
+			for k := range i.Issues {
+				if l, ok := got[i.Issues[k].Source][i.Issues[k].Key]; ok && i.Ready {
+					i.Issues[k].State, i.Issues[k].After = l.State, l.After
+				}
+			}
+		}
+		return nil
+	})
+}
+
+// merged takes in that the pull request of a launched item was merged: its issue is completed, or, when
+// it went to the branch of an idea, waits there for that branch's own pull request.
+func (st *State) merged(e events.Event) {
+	for _, ls := range st.Launched {
+		for _, l := range ls {
+			if !l.item(e.Batch, e.Item) {
+				continue
+			}
+			i, x := st.ideaOf(l.Source, l.Key, l.URL)
+			if x != nil {
+				x.Merged = true
+			}
+			if x == nil || i.branch(x) == "" {
+				st.keepMerged(l.Source, l.Key, e.PR)
+			}
+		}
+	}
+}
+
+// ideaWork moves ideas on between orchestrators: it opens the pull request of each idea branch whose
+// tasks are all in, and completes their issues when a person merged it.
+func (sv *Server) ideaWork(building bool) {
+	st, err := Load()
+	if err != nil {
+		return
+	}
+	for _, i := range st.openIdeas() {
+		for n := range i.PRs {
+			p := i.PRs[n]
+			switch {
+			case p.Merged || !i.Ready:
+				continue
+			case p.URL != "":
+				state, _, err := sv.prOutcome(p.URL)
+				switch {
+				case err == nil && state == "MERGED":
+					p.Merged = true
+				case err == nil && state == "CLOSED" && !p.Closed:
+					p.Closed = true
+					_ = events.Append(events.Event{Kind: "idea_closed", ID: i.ID, PR: p.URL, Detail: i.prTitle(n)})
+				default:
+					continue
+				}
+			case building || !st.allIn(i, n):
+				continue
+			default:
+				if p.URL, err = sv.openPR(i, n); err != nil {
+					sv.logf("serve: pull request of %s: %v", p.Branch, err)
+					continue
+				}
+				_ = events.Append(events.Event{Kind: "idea_pr", ID: i.ID, PR: p.URL, Detail: i.prTitle(n)})
+			}
+			if err := update(func(st *State) error {
+				i := st.Ideas[i.ID]
+				if i == nil || n >= len(i.PRs) {
+					return nil
+				}
+				i.PRs[n] = p
+				for k := range i.Issues {
+					x := &i.Issues[k]
+					l := st.launchOf(x)
+					switch {
+					case l == nil || x.PR != n || !x.Merged:
+					case p.Merged:
+						st.keepMerged(l.Source, l.Key, p.URL)
+					case !p.Closed:
+						st.Reports = append(st.Reports, WaitingReport{Source: l.Source, ID: l.Key, State: "ready", PR: p.URL, At: now()})
+					}
+				}
+				return nil
+			}); err != nil {
+				sv.logf("serve: ideas: %v", err)
+			}
+		}
+	}
+}
+
+// allIn reports whether every task of pull request n is settled and at least one of them merged.
+func (st *State) allIn(i *Idea, n int) bool {
+	merged := false
+	for k := range i.Issues {
+		if x := &i.Issues[k]; x.PR == n {
+			if !st.settled(x) {
+				return false
+			}
+			merged = merged || x.Merged
+		}
+	}
+	return merged
+}
+
+func (i *Idea) prTitle(n int) string {
+	if len(i.PRs) < 2 {
+		return i.Title
+	}
+	return fmt.Sprintf("%s (%d of %d)", i.Title, n+1, len(i.PRs))
+}
+
+// openIdeaPR opens the pull request from branch n of i to the default branch, or finds the one a crash
+// left unrecorded.
+func (sv *Server) openIdeaPR(i *Idea, n int) (string, error) {
+	base, err := defaultBranch(sv.Opt.Cwd)
+	if err != nil {
+		return "", err
+	}
+	var have []struct {
+		URL string `json:"url"`
+	}
+	if err := ghx.PRList(i.PRs[n].Branch, "open", &have); err == nil && len(have) > 0 {
+		return have[0].URL, nil
+	}
+	var b strings.Builder
+	b.WriteString("Built by smithy from an approved plan. It holds:\n\n")
+	for _, x := range i.Issues {
+		if x.PR != n || !x.Merged {
+			continue
+		}
+		line := "- " + Clean(x.ID) + " " + Clean(x.Title)
+		if x.URL != "" {
+			line = "- [" + Clean(x.ID) + "](" + x.URL + ") " + Clean(x.Title)
+		}
+		b.WriteString(line + "\n")
+	}
+	f, err := os.CreateTemp("", "smithy-pr-*.md")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.WriteString(b.String())
+	if cerr := f.Close(); err != nil || cerr != nil {
+		return "", fmt.Errorf("the description could not be written: %v %v", err, cerr)
+	}
+	return ghx.PRCreate(base, i.PRs[n].Branch, Clean(i.prTitle(n)), f.Name(), false)
+}
+
+// startBranch makes the idea branch on origin from the default branch as it is now, unless it exists.
+func startBranch(dir, branch string) error {
+	git := func(args ...string) (string, error) {
+		out, err := ghx.Git(ghx.Exec{}, dir, args...)
+		if err != nil {
+			return "", fmt.Errorf("git %s: %w", args[0], err)
+		}
+		return out, nil
+	}
+	have, err := git("ls-remote", "origin", "refs/heads/"+branch)
+	if err != nil {
+		return err
+	}
+	if have == "" {
+		base, err := defaultBranch(dir)
+		if err != nil {
+			return err
+		}
+		if _, err := git("fetch", "-q", "origin", base); err != nil {
+			return err
+		}
+		if _, err := git("push", "-q", "origin", "FETCH_HEAD:refs/heads/"+branch); err != nil {
+			return err
+		}
+	}
+	_, err = git("fetch", "-q", "origin", "+refs/heads/"+branch+":refs/remotes/origin/"+branch)
+	return err
+}
+
+// defaultBranch is origin's default branch, asked of origin itself.
+func defaultBranch(dir string) (string, error) {
+	out, err := ghx.Git(ghx.Exec{}, dir, "ls-remote", "--symref", "origin", "HEAD")
+	if err != nil {
+		return "", fmt.Errorf("git ls-remote: %w", err)
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if ref, ok := strings.CutPrefix(l, "ref: refs/heads/"); ok {
+			b, _, _ := strings.Cut(ref, "\t")
+			return b, nil
+		}
+	}
+	return "", fmt.Errorf("origin names no default branch")
+}
+
+// tellUnmerged records, once an orchestrator over dir has ended, each task it left with a pull request
+// that is not merged into its idea branch: the rest of the idea waits for it.
+func (sv *Server) tellUnmerged(dir string) {
+	st, err := Load()
+	if err != nil || sv.toldDir == dir {
+		return
+	}
+	sv.toldDir = dir
+	for _, ls := range st.Launched {
+		for _, l := range ls {
+			i, x := st.ideaOf(l.Source, l.Key, l.URL)
+			if l.Dir != dir || i == nil || i.branch(x) == "" || st.settled(x) {
+				continue
+			}
+			blocked := false
+			for _, c := range cardStates(dir) {
+				if c.id == l.Item || strings.HasSuffix(c.id, "-"+l.Item) {
+					blocked = c.state == "blocked" || c.state == "failed" // told when it happened
+				}
+			}
+			if !blocked {
+				_ = events.Append(events.Event{Kind: "idea_unmerged", Source: l.Source, ID: l.ID, Batch: l.Batch, Item: l.Item, PR: l.PR, Detail: i.branch(x)})
+			}
+		}
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -42,7 +43,7 @@ type chillState struct {
 	rng        *rand.Rand
 }
 
-var chillGen int
+var chillGen atomic.Int64
 
 // startChill opens /chill while a session works; reduced motion draws one still frame.
 func (m *chatView) startChill() tea.Cmd {
@@ -50,8 +51,7 @@ func (m *chatView) startChill() tea.Cmd {
 		m.status("/chill plays while a turn runs")
 		return nil
 	}
-	chillGen++
-	c := &chillState{gen: chillGen, rng: rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 7))}
+	c := &chillState{gen: int(chillGen.Add(1)), rng: rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 7))}
 	m.chill = c
 	m.input.SetValue("")
 	if len(m.pending) > 0 && m.overlay == overlayNone {
@@ -492,6 +492,9 @@ func (m chatView) chillAskBox(cv *canvas) {
 		qs = strings.Split(ansi.Wrap(d.Question, pw-10-len(head)-5, ""), "\n")
 		if room := max(cv.h-len(rs)-9, 1); len(qs) > room {
 			qs = append(qs[:room-1:room-1], fmt.Sprintf("… %d more lines: leave /chill to read them", len(qs)-room+1))
+		}
+		if d.Detail != "" {
+			qs = append(qs, "ctrl+o leaves /chill and shows the whole plan")
 		}
 	}
 	ph := len(rs) + len(qs) + 3

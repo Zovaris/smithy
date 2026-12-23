@@ -1,6 +1,7 @@
 package connect
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -103,15 +104,19 @@ func rateLimited(ctx context.Context, d time.Duration, try int) bool {
 }
 
 func (t *Telegram) call(ctx context.Context, method string, form url.Values, out any) error {
+	return t.post(ctx, method, "application/x-www-form-urlencoded", []byte(form.Encode()), out)
+}
+
+func (t *Telegram) post(ctx context.Context, method, ctype string, body []byte, out any) error {
 	for try := 0; ; try++ {
-		wait, err := t.call1(ctx, method, form, out)
+		wait, err := t.call1(ctx, method, ctype, body, out)
 		if wait == 0 || !rateLimited(ctx, wait, try) {
 			return err
 		}
 	}
 }
 
-func (t *Telegram) call1(ctx context.Context, method string, form url.Values, out any) (time.Duration, error) {
+func (t *Telegram) call1(ctx context.Context, method, ctype string, body []byte, out any) (time.Duration, error) {
 	base := t.Base
 	if base == "" {
 		base = TelegramAPI
@@ -120,11 +125,11 @@ func (t *Telegram) call1(ctx context.Context, method string, form url.Values, ou
 	if cl == nil {
 		cl = &http.Client{Timeout: t.poll() + 15*time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
-	req, err := http.NewRequestWithContext(ctx, "POST", base+"/bot"+t.Token+"/"+method, strings.NewReader(form.Encode()))
+	req, err := http.NewRequestWithContext(ctx, "POST", base+"/bot"+t.Token+"/"+method, bytes.NewReader(body))
 	if err != nil {
 		return 0, errors.New("telegram: bad request")
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Content-Type", ctype)
 	resp, err := cl.Do(req)
 	if err != nil {
 		var ue *url.Error
@@ -152,6 +157,8 @@ func (t *Telegram) call1(ctx context.Context, method string, form url.Values, ou
 		// A token of the wrong shape or of a deleted bot is a 404 on every method.
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusNotFound {
 			err = refused{err}
+		} else if wait == 0 && resp.StatusCode/100 == 4 {
+			err = rejected{err}
 		}
 		return wait, err
 	}
@@ -228,8 +235,27 @@ func render(n Note) string {
 	return strings.Join(lines, "\n")
 }
 
-// Send posts n in thread ("" is the chat's main topic) with one button per option.
+// Send posts n in thread ("" is the chat's main topic) with one button per option. A file
+// goes first, as a document (a caption is too short for a decision), or as text where the bot may not
+// send one.
 func (t *Telegram) Send(ctx context.Context, chat, thread string, n Note, buttons []Button) (string, error) {
+	if n.File != nil {
+		fields := map[string]string{"chat_id": chat}
+		if thread != "" {
+			fields["message_thread_id"] = thread
+		}
+		ctype, body := form(fields, "document", *n.File)
+		err := t.post(ctx, "sendDocument", ctype, body, nil)
+		if isRejected(err) {
+			err = sendPages(ctx, *n.File, func(p Note) bool { return len([]rune(render(p))) < 4000 }, func(ctx context.Context, p Note) error {
+				_, err := t.Send(ctx, chat, thread, p, nil)
+				return err
+			})
+		}
+		if err != nil {
+			return "", err
+		}
+	}
 	form := url.Values{"chat_id": {chat}, "text": {render(n)}, "parse_mode": {"HTML"}, "link_preview_options": {`{"is_disabled":true}`}}
 	if thread != "" {
 		form.Set("message_thread_id", thread)
@@ -383,7 +409,11 @@ func (t *Telegram) Receive(ctx context.Context) ([]Inbound, error) {
 			_ = t.call(ctx, "answerCallbackQuery", url.Values{"callback_query_id": {u.Callback.ID}}, nil)
 			if m := u.Callback.Message; m != nil && len(u.Callback.Data) <= 64 {
 				if chat := strconv.FormatInt(m.Chat.ID, 10); t.allowed(chat, u.Callback.From) {
-					out = append(out, Inbound{Channel: chat, Button: u.Callback.Data, Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(u.Callback.From.ID, 10)})
+					in := Inbound{Channel: chat, Button: u.Callback.Data, Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(u.Callback.From.ID, 10)}
+					if m.IsTopic && m.Thread != 0 {
+						in.Thread = strconv.FormatInt(m.Thread, 10)
+					}
+					out = append(out, in)
 				}
 			}
 		case u.Message != nil:

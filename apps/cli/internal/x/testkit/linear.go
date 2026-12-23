@@ -34,6 +34,8 @@ type LinearIssue struct {
 	Labels                                                      []string
 	// Links are the PRs attached to it, Comments its comments.
 	Links, Comments []string
+	// BlockedBy are the ids of the issues that block it.
+	BlockedBy []string
 
 	edits int // moves its updatedAt
 }
@@ -59,12 +61,13 @@ func (l *Linear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Variables struct {
 			ID, Team, Name, IssueID, URL string
 			Input                        struct {
-				ID, TeamID, StateID, Title, Name, ProjectID, IssueID, Body string
-				Description                                                *string
-				LabelIDs                                                   []string
+				ID, TeamID, StateID, Title, Name, ProjectID, IssueID, RelatedIssueID, Type, Body string
+				Description                                                                      *string
+				LabelIDs                                                                         []string
 			}
 			Filter struct {
-				Name struct{ Eq string }
+				Name struct{ Eq, EqIgnoreCase string }
+				ID   struct{ In []string }
 			}
 		}
 	}
@@ -93,9 +96,16 @@ func (l *Linear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for _, n := range is.Labels {
 			ls = append(ls, m{"name": n})
 		}
+		blockers := []m{}
+		for _, b := range is.BlockedBy {
+			if x, ok := find(b); ok {
+				blockers = append(blockers, m{"type": "blocks", "issue": m{"id": x.ID, "identifier": x.Identifier, "state": m{"type": x.StateType}}})
+			}
+		}
 		return m{"id": is.ID, "identifier": is.Identifier, "title": is.Title, "description": is.Body, "url": is.URL,
 			"state": m{"name": is.State, "type": is.StateType}, "labels": m{"nodes": ls}, "team": m{"key": "TK"},
-			"updatedAt": time.Date(2026, 12, 23, 10, is.edits, 0, 0, time.UTC).Format("2006-01-02T15:04:05.000Z")}
+			"inverseRelations": m{"nodes": blockers},
+			"updatedAt":        time.Date(2026, 12, 23, 10, is.edits, 0, 0, time.UTC).Format("2006-01-02T15:04:05.000Z")}
 	}
 	states := func(name string) []m {
 		out := []m{}
@@ -137,11 +147,18 @@ func (l *Linear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data(m{"issueCreate": m{"success": true, "issue": m{"identifier": is.Identifier, "url": is.URL}}})
+	case strings.Contains(q.Query, "issueRelationCreate("):
+		if in.Type != "blocks" {
+			fail("only blocks is known")
+			return
+		}
+		l.edit(in.RelatedIssueID, func(is *LinearIssue) { is.BlockedBy = append(is.BlockedBy, in.IssueID) })
+		data(m{"issueRelationCreate": m{"success": true}})
 	case strings.Contains(q.Query, "issueLabelCreate("):
 		l.Labels = append(l.Labels, in.Name)
 		data(m{"issueLabelCreate": m{"success": true, "issueLabel": m{"id": in.Name}}})
 	case strings.Contains(q.Query, "issueLabels("):
-		data(m{"issueLabels": m{"nodes": ids(l.Labels, func(n string) bool { return strings.EqualFold(n, "intake") })}})
+		data(m{"issueLabels": m{"nodes": ids(l.Labels, func(n string) bool { return strings.EqualFold(n, q.Variables.Filter.Name.EqIgnoreCase) })}})
 	case strings.Contains(q.Query, "projects("):
 		data(m{"projects": m{"nodes": ids(l.Projects, func(n string) bool { return n == q.Variables.Filter.Name.Eq })}})
 	case strings.Contains(q.Query, "teams("):
@@ -178,7 +195,9 @@ func (l *Linear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.Contains(q.Query, "issues("):
 		nodes := []m{}
 		for _, is := range l.issues {
-			nodes = append(nodes, node(is))
+			if in := q.Variables.Filter.ID.In; len(in) == 0 || slices.Contains(in, is.ID) {
+				nodes = append(nodes, node(is))
+			}
 		}
 		data(m{"issues": m{"nodes": nodes, "pageInfo": m{"hasNextPage": false}}})
 	default:
