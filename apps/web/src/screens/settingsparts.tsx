@@ -24,11 +24,12 @@ import "@zovaris/sephiro/css/toggle.css";
 import "../components/switch.css";
 import "./settings.css";
 import { ART_TITLES, type HomeArt, homeArtFrom, homeArtOf, homeArtValue, isDesktop, keepVis } from "../lib/homeart";
-import type { ComponentChildren } from "preact";
+import { type ComponentChildren, Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type PushState, pushState, turnOff, turnOn } from "../lib/push";
 import {
   connectTest,
+  loadChannels,
   removeKey,
   runDoctor,
   setKey,
@@ -37,7 +38,9 @@ import {
   type Settings,
   unsetSetting,
 } from "../lib/actions";
+import type { ChannelList } from "../lib/api.gen";
 import { api } from "../lib/auth";
+import { channelFacts, channelState } from "../lib/channels";
 import { onOff, type SettingRow } from "../lib/parity";
 import { type DoctorRow, doctorRows } from "../lib/doctor";
 import { fails, notify } from "../lib/notify";
@@ -64,6 +67,7 @@ import { Loading } from "../components/loading";
 import { applyAccent, current, saveAccent, THEMES, type ThemeName, themeOf } from "../lib/theme";
 import { swatches } from "../lib/palettes";
 import { G } from "../components/glyphs";
+import { St } from "../components/ui";
 import { type Choice, choice, setChoice } from "../lib/mode";
 
 export const err = (e: unknown) => String((e as Error).message ?? e);
@@ -969,35 +973,83 @@ export function DesktopNotify({ onMsg }: { onMsg: (m: string) => void }) {
   );
 }
 
-export function Channels() {
-  const [sent, setSent] = useState<string[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const test = async () => {
-    setBusy(true);
-    setSent(
-      await connectTest().then(
-        (r) => [...r.results, ...(r.error ? [r.error] : [])],
-        (x) => ["test: " + err(x)],
-      ),
+// Channels lists the chat channels and what each one does, each with its own test message. st is
+// the settings the list is read again for; a daemon without the list shows only the test for all.
+export function Channels({ st }: { st: Settings | null }) {
+  const [list, setList] = useState<ChannelList | null>(null);
+  const [sent, setSent] = useState<{ key: string; lines: string[] } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => void loadChannels().then(setList, () => setList(null)), [st]);
+  const test = async (key: string) => {
+    setBusy(key);
+    const lines = await connectTest(key).then(
+      (r) => [...r.results, ...(r.error ? [r.error] : [])],
+      (x) => ["test: " + err(x)],
     );
-    setBusy(false);
+    setSent({ key, lines });
+    setBusy(null);
   };
+  const out = (key: string) =>
+    sent?.key === key && (
+      <p class="t3 small test-out" role="status">
+        {sent.lines.length ? sent.lines.map(testLine).join(" · ") : "No channel is set up yet, so nothing was sent."}
+      </p>
+    );
+  const button = (key: string, text: string, name?: string) => (
+    <Button
+      size="sm"
+      variant={key ? "quiet" : undefined}
+      className="nowrap"
+      aria-label={name && `${text} to ${name}`}
+      disabled={busy !== null && busy !== key}
+      loading={busy === key}
+      labels={{ loading: "Sending" }}
+      onClick={() => test(key)}
+    >
+      {text}
+    </Button>
+  );
   return (
     <div class="card" id="set-channels">
       <div class="kv">
         <span class="lbl">
-          <b>Test the connections</b>
-          <span class="t3">Sends a short test message to each Telegram, Slack or Discord channel you set up.</span>
+          <b>Chat channels</b>
+          <span class="t3">
+            {list && !list.channels.length
+              ? "None yet: add a Telegram, Slack or Discord channel below."
+              : "Where smithy talks on Telegram, Slack and Discord, and what a message does there."}
+          </span>
+          {list?.error && (
+            <span class="set-warn">
+              <span aria-hidden="true">⚠</span> {list.error}
+            </span>
+          )}
         </span>
-        <Button size="sm" className="nowrap" loading={busy} labels={{ loading: "Sending" }} onClick={test}>
-          Send test
-        </Button>
+        {button("", list?.channels.length ? "Test all" : "Send test")}
       </div>
-      {sent && (
-        <p class="t3 small test-out" role="status">
-          {sent.length ? sent.map(testLine).join(" · ") : "No channel is set up yet, so nothing was sent."}
-        </p>
-      )}
+      {out("")}
+      {list?.channels.map((c, i) => {
+        const state = channelState(c);
+        return (
+          <Fragment key={c.key + i}>
+            <div class="kv">
+              <span class="lbl">
+                <b>{c.name}</b>
+                <span class="t3">{channelFacts(c).join(" · ")}</span>
+                {c.prompt && <span class="t3 chan-prompt">Prompt: {c.prompt}</span>}
+                {c.error && (
+                  <span class="set-warn">
+                    <span aria-hidden="true">⚠</span> {c.error}
+                  </span>
+                )}
+              </span>
+              <St s={state.s} word={state.word} />
+              {!c.error && button(c.key, "Send test", c.name)}
+            </div>
+            {out(c.key)}
+          </Fragment>
+        );
+      })}
     </div>
   );
 }

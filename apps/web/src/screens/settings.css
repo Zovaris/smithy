@@ -770,6 +770,12 @@
   white-space: nowrap;
   flex: none;
 }
+.chan-prompt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .test-out {
   margin: 0;
   padding: 0 0 8px;
