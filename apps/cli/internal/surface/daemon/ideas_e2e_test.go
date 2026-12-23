@@ -272,18 +272,25 @@ func TestFromAChatMessageToAPullRequest(t *testing.T) {
 	if len(thread) != 4 || len(alerts) != 2 { // taken, plan, created, spec; spec, PR ready
 		t.Errorf("thread got %d: %q\nalerts got %d: %q", len(thread), thread, len(alerts), alerts)
 	}
-	ns, _, err := sv.st.Notices("local", 10)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The inbox gets a note just after the chat apps do.
+	inbox := []string{"decision", "idea", "pr_ready", "spec_written"}
 	var kinds []string
-	for _, n := range ns {
-		kinds = append(kinds, n.Kind)
-		if n.Kind == "spec_written" && !strings.HasPrefix(n.URL, link) {
-			t.Errorf("notice %+v", n)
+	eventually(t, "the inbox", func() bool {
+		ns, _, err := sv.st.Notices("local", 10)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if slices.Sort(kinds); !slices.Equal(kinds, []string{"decision", "idea", "pr_ready", "spec_written"}) {
+		kinds = nil
+		for _, n := range ns {
+			kinds = append(kinds, n.Kind)
+			if n.Kind == "spec_written" && !strings.HasPrefix(n.URL, link) {
+				t.Errorf("notice %+v", n)
+			}
+		}
+		slices.Sort(kinds)
+		return len(kinds) >= len(inbox)
+	})
+	if !slices.Equal(kinds, inbox) {
 		t.Errorf("inbox %q", kinds)
 	}
 	if u := lin.Unknown(); len(u) != 0 {
