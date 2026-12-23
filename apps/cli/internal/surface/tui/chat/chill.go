@@ -493,6 +493,9 @@ func (m chatView) chillAskBox(cv *canvas) {
 		if room := max(cv.h-len(rs)-9, 1); len(qs) > room {
 			qs = append(qs[:room-1:room-1], fmt.Sprintf("… %d more lines: leave /chill to read them", len(qs)-room+1))
 		}
+		if d.Detail != "" {
+			qs = append(qs, "ctrl+o leaves /chill and shows the whole plan")
+		}
 	}
 	ph := len(rs) + len(qs) + 3
 	px, py := (cv.w-pw)/2, cv.h-ph-4

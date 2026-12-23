@@ -109,6 +109,7 @@ export type Dec = {
   previews?: string[];
   topic?: string;
   questions?: Question[];
+  detail?: string; // markdown behind the question: an idea's whole plan
 };
 export type Store = {
   last: number;
@@ -461,10 +462,11 @@ export function foldAll(s: Store, evs: Ev[]): Store {
 
 // extras keeps a decision's optional option previews, topic and stepped questions (the daemon
 // checks them: questions only when there are two or more).
-const extras = (d: Partial<Pick<Dec, "previews" | "topic" | "questions">>) => ({
+const extras = (d: Partial<Pick<Dec, "previews" | "topic" | "questions" | "detail">>) => ({
   previews: d.previews,
   topic: d.topic,
   questions: d.questions,
+  detail: d.detail,
 });
 
 // seed adds the pending decisions /v1/state lists that the stream has not shown yet.
@@ -480,6 +482,7 @@ export function seed(
     previews?: string[];
     topic?: string;
     questions?: Question[];
+    detail?: string;
   }[],
 ): Store {
   const add = pending.filter((p) => !s.decisions.some((d) => d.id === p.id));
