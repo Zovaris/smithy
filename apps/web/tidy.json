@@ -1,5 +1,5 @@
 {
-  "$schema": "https://tidy.lukeed.com/2.2.1/schema.json",
+  "$schema": "https://tidy.lukeed.com/2.2.3/schema.json",
   "width": 120,
   "quote": "double",
   "js": {
