@@ -468,7 +468,7 @@ export default function Setup() {
           <>
             <DesktopNotify onMsg={say} />
             <PushDevice onMsg={say} />
-            <Channels />
+            <Channels st={st} />
           </>
         )}
         {sec === "models" && (

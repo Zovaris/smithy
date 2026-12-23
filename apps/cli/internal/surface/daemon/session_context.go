@@ -49,7 +49,7 @@ func sessionContext(s Session, h []Exchange) ContextReport {
 	model := contextModel(s)
 	report := ContextReport{
 		Model: model, Estimated: true, Breakdown: true,
-		System: estimateTokens(len(SystemPrompt(s.Agent, false))), History: estimateTokens(exchangeBytes(h)),
+		System: estimateTokens(len(withInstructions(SystemPrompt(s.Agent, false), s.Instructions))), History: estimateTokens(exchangeBytes(h)),
 	}
 	report.Used = report.System + report.History
 	capContext(s, &report)
@@ -88,7 +88,7 @@ func (sv *Server) getSessionContext(w http.ResponseWriter, r *http.Request) {
 }
 
 func (r *apiRunner) describeContext(report *ContextReport) {
-	report.System = estimateTokens(len(SystemPrompt("api:", hasRunCode(r.chat.Tools))))
+	report.System = estimateTokens(len(r.system()))
 	history, _ := json.Marshal(r.msgs)
 	report.History = estimateTokens(len(history))
 	report.ToolsKnown, report.SkillsKnown = true, true

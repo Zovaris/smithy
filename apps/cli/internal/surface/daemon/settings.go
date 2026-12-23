@@ -289,10 +289,30 @@ func (sv *Server) doctor(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string][]string{"lines": run(r.Context())})
 }
 
-// connectTest sends a test message through each chat connector built from the current config
-// (so a settings change is tried without a restart), to its notifications and chat channels.
+// listChannels is GET /v1/connect/channels: the channels of the current config, on or off.
+func (sv *Server) listChannels(w http.ResponseWriter, r *http.Request) {
+	sts, err := connect.List()
+	out := api.ChannelList{Channels: []api.Channel{}}
+	if err != nil {
+		out.Error = text.Clean(err.Error())
+	}
+	for _, s := range sts {
+		c := api.Channel{Key: s.Key(), Name: text.Clean(s.Name), App: text.Clean(s.App), Bot: s.Bot, Channel: text.Clean(s.ID),
+			Mode: text.Clean(s.Mode), Trigger: text.Clean(s.Trigger), Project: text.Clean(s.Project), Prompt: s.Prompt,
+			Users: append([]string{}, s.Users...), Kinds: append([]string{}, s.Kinds...), From: s.From, Error: text.Clean(s.Err)}
+		out.Channels = append(out.Channels, c)
+	}
+	writeJSON(w, 200, out)
+}
+
+// connectTest sends a test message to each chat channel of the current config (so a settings
+// change is tried without a restart), or to the one {"channel"} names.
 func (sv *Server) connectTest(w http.ResponseWriter, r *http.Request) {
 	if !settingsGuard(w, r) {
+		return
+	}
+	var req struct{ Channel string }
+	if !readBody(w, r, &req, `{"channel":"<name or key>"} or {}`) {
 		return
 	}
 	build := sv.Connectors
@@ -305,12 +325,20 @@ func (sv *Server) connectTest(w http.ResponseWriter, r *http.Request) {
 		out.Error = text.Clean(err.Error())
 	}
 	if len(cs) == 0 && out.Error == "" {
-		out.Error = "no chat connector is set up (connect.<telegram|slack|discord>.notify or .chat, and its token)"
+		out.Error = "no chat connector is set up (connect.<telegram|slack|discord>.notify or .chat, or connect.channels, and its bot token)"
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	for _, l := range (&connect.Hub{Conns: cs}).Test(ctx) {
+	for _, l := range (&connect.Hub{Conns: cs}).Test(ctx, req.Channel) {
 		out.Results = append(out.Results, text.Clean(l))
+	}
+	if req.Channel != "" {
+		switch {
+		case len(out.Results) > 0:
+			out.Error = "" // the other channels' problems
+		case len(cs) > 0:
+			out.Error = "no working channel " + text.Clean(req.Channel) + strings.TrimSuffix(": "+out.Error, ": ")
+		}
 	}
 	writeJSON(w, 200, out)
 }

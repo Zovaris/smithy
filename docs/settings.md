@@ -76,6 +76,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `notify.telegram.chat` | unset (off) | Telegram chat id (numeric, or `@channel`) that `smithy auto serve` notifies; the bot token goes in `smithy auth set telegram` (or `TELEGRAM_API_KEY`). `smithy notify test` sends a test message (`--all`: a sample of every kind), `smithy notify status` shows the setup. Messages are short HTML (every value escaped, link previews off): the kind, item key and title, repo, stage, model · speed, known cost, duration, the reason or pending question, and Open PR / Open issue buttons; never an issue body or a key; each (item, kind) once, at most 20 a minute (the overflow in one summary). |
 | `notify.style` | `plain` | Telegram message look: `plain` (status tag, one monospace detail line) or `emoji` (an icon per line). |
 | `notify.kinds` | `pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited` | Comma list of the notification kinds sent; drop one to turn it off. Decision alerts carry the decision id (`Decision <id>`) so an answer can name it. |
+| `connect.channels` | unset | Harness build: the list of chat channels, a JSON list in your user settings (never a repo's); see [Chat channels](#chat-channels). The `connect.<app>.notify` and `.chat` keys below are the short way to set one of each and keep working next to it. |
 | `connect.telegram.notify` | unset (`notify.telegram.chat`) | Harness build: numeric id of the Telegram supergroup (topics on) the daemon sends notifications to: alerts and decisions, a topic per session. Unset, `notify.telegram.chat` (the old single key) is used, else the chat channel. |
 | `connect.telegram.chat` | unset (off) | Harness build: numeric id of the Telegram supergroup (topics on) used as the chat channel; it may be the same group as the notifications one. A message in its General topic starts a session in a new topic named after it; a message in a topic you made starts one bound to that topic; replies in the topic continue it and the answer comes back there. The bot must be an admin with the Manage Topics right (or privacy mode off) to hear and make topics. |
 | `connect.telegram.kinds` | unset (`notify.kinds`) | Harness build: kinds `smithy daemon` sends through its Telegram connector. The daemon replaces serve's Telegram alerts there: `notify.telegram.chat` must be the numeric id of a supergroup with topics on, and the bot an admin there with the Manage Topics right (admin bots receive every message; a bot that is not an admin needs privacy mode off with BotFather's `/setprivacy`, then re-added, to hear topic replies and `idea:` messages); each session (batch/item) gets its own topic, a decision comes with one button per option (a press answers it through the daemon, and the message then shows the answer), and a reply in a session's topic is recorded as that session's `user_input`. Connectors also get kinds `pr_merged`, `ci_red` and `report` (the Monday weekly report, `smithy report week`, in the main chat). |
@@ -87,7 +88,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `connect.slack.kinds` | unset (`notify.kinds`) | Harness build: kinds `smithy daemon` sends through its Slack connector. |
 | `connect.slack.users` | unset (send only) | Harness build: comma list of Slack user ids (`U…`) whose button presses and thread replies count. Unset, the connector only sends. Anyone listed can steer a session with a reply. Everything from another channel, a bot, an edited or system message or an unlisted user is ignored, and a button counts only on the message that asked it. |
 | `connect.discord.notify` | unset (`connect.discord.channel`) | Harness build: numeric id of the Discord text channel for notifications, a public thread per session. Unset, `connect.discord.channel` (the old single key) is used, else the chat channel. |
-| `connect.discord.chat` | unset (off) | Harness build: numeric id of the Discord chat channel, in the same server. A message there starts a session in a public thread on that message; replies in the thread continue it and the answer comes back there. The bot needs View Channel, Read Message History, Send Messages, Create Public Threads and Send Messages in Threads there, and the Message Content intent. |
+| `connect.discord.chat` | unset (off) | Harness build: numeric id of the Discord chat channel. A message there starts a session in a public thread on that message; replies in the thread continue it and the answer comes back there. The bot needs View Channel, Read Message History, Send Messages, Create Public Threads and Send Messages in Threads there, and the Message Content intent. |
 | `connect.discord.channel` | unset (off) | Harness build: numeric id of the Discord server text channel `smithy daemon` posts to; the bot token goes in `smithy auth set discord` (or `DISCORD_API_KEY`). Each session gets its own public thread there, a decision comes with one button per option, and a reply in a session's thread is recorded as that session's `user_input`. The bot needs View Channel, Send Messages, Create Public Threads and Send Messages in Threads, and the Message Content intent on, or thread replies are not heard. |
 | `connect.discord.users` | unset (send only) | Harness build: comma list of Discord user ids whose button presses and thread replies count. Unset, the connector only sends. Messages from a bot, a webhook, another server or an unlisted user are ignored, and a button counts only on the message that asked it. |
 | `connect.discord.kinds` | unset (`notify.kinds`) | Harness build: kinds the Discord connector sends. |
@@ -133,6 +134,40 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `git.worktree` | `{parent}/worktrees/{repo}-{branch}` | Where worktrees go. |
 | `git.worktree_auto_remove` | `false` | `true`: the daemon removes a project's worktree once its PR merged, when it is clean, unlocked and no session works in it ([Storage](#storage)). |
 | `watch.events` / `watch.every` / `watch.max` | `checks,merged,closed,conflict,review,comment,push,new,updated` / `30` / `50` | What wakes a waiting agent on `pr:` and list targets (`actions`, `base` and `alerts` always report), seconds between polls, minutes before a heartbeat. |
+
+## Chat channels
+
+`connect.channels` lists the chat channels the daemon serves. Every channel of an app shares that
+app's bot (`smithy auth set discord`, `slack` and `slack_app`, or `telegram`) and its one connection.
+Edit it in `~/.smithy/config.json`, or with `smithy config set connect.channels '[…]'`, then restart
+the daemon (`smithy stop`; the next `smithy` starts it).
+
+```json
+{"connect": {"channels": [
+  {"name": "client ideas", "app": "discord", "channel": "600600600", "mode": "ideas",
+   "project": "~/code/shop", "users": ["5"], "kinds": ["decision"]},
+  {"name": "alerts", "app": "discord", "channel": "500500500", "mode": "notify",
+   "kinds": ["blocked", "decision"], "users": ["5"]},
+  {"name": "support", "app": "slack", "channel": "C0123456", "mode": "chat", "trigger": "tag",
+   "prompt": "Answer in two sentences.", "users": ["U1"]}
+]}}
+```
+
+| Field | Values | Meaning |
+|---|---|---|
+| `name` | text, required | What `/channels` and Settings call it; no two alike. |
+| `app` | `telegram`, `slack`, `discord` | The chat app. |
+| `channel` | id in quotes, required | The channel (Slack `C…`, Discord id) or Telegram supergroup id. Discord channels may be on different servers; the bot must be in each. |
+| `mode` | `notify`, `chat`, `ideas` | `notify` only sends. In `chat` a message starts a session. In `ideas` a message is planned like `idea:`, and its tasks wait for your yes. |
+| `trigger` | `all`, `tag` | Which messages count: all, or only those with `#smithy`, starting with `smithy:` or mentioning the bot. Unset, `tag` for ideas and `all` for chat. Anything else is dropped before a model sees it; replies in a thread smithy opened need no tag. |
+| `project` | full folder path or `~/…` | Where sessions start and ideas are planned. Unset, the default project. |
+| `users` | list of user ids | Who is heard there. Unset or empty, nobody. |
+| `kinds` | list of `notify.kinds` | Alerts it gets. Unset, a `notify` channel gets those of `notify.kinds`; a chat or ideas channel gets only what its own sessions send. The yes or no on an idea's plan is a `decision`. |
+| `prompt` | text, up to 4000 characters | Instructions for the sessions of a `chat` channel. It grants no permission. |
+| `bot` | leave out | Only one bot per app for now. |
+
+An entry with a mistake is off and says why in `/channels`; the others keep working. A channel with a
+`project` or a `prompt` always runs on the server that has the bot, whatever `/server` says.
 
 ## Storage
 

@@ -16,8 +16,8 @@ const KindServers = "servers"
 type Backend struct {
 	Answer func(id, answer, by string) error
 	Input  func(session, text, by string) error
-	Intake func(idea, by string) error
-	Start  func(text, by string) (string, error)
+	Intake func(Request) error
+	Start  func(Request) (string, error)
 	Free   func(id string) bool
 }
 

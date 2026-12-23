@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/board"
 )
 
@@ -32,11 +33,11 @@ func TestIntakePostsPlanAndAddsTasksOnlyOnYes(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.db")
 	sv, _ := newTest(t, path)
 	var gotIdea string
-	sv.Plan = func(_ context.Context, idea string) ([]PlanTask, error) {
+	sv.Plan = func(_ context.Context, _, idea string) ([]PlanTask, error) {
 		gotIdea = idea
 		return []PlanTask{{Title: "Parse CSV", Body: "b1"}, {Title: "Export button"}}, nil
 	}
-	if err := sv.IntakeNow(context.Background(), "export the board", "telegram:5"); err != nil {
+	if err := sv.IntakeNow(context.Background(), connect.Request{Text: "export the board", By: "telegram:5"}); err != nil {
 		t.Fatal(err)
 	}
 	if gotIdea != "export the board" {
@@ -81,10 +82,10 @@ func TestIntakePostsPlanAndAddsTasksOnlyOnYes(t *testing.T) {
 
 func TestIntakeNoAddsNothingAndOtherIDsPassThrough(t *testing.T) {
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
-	sv.Plan = func(context.Context, string) ([]PlanTask, error) { return []PlanTask{{Title: "x"}}, nil }
+	sv.Plan = func(context.Context, string, string) ([]PlanTask, error) { return []PlanTask{{Title: "x"}}, nil }
 	var passed []string
 	sv.Route = sv.RouteIntake(func(d Decision, o Outcome) error { passed = append(passed, d.ID); return nil })
-	if err := sv.IntakeNow(context.Background(), "idea", "a:1"); err != nil {
+	if err := sv.IntakeNow(context.Background(), connect.Request{Text: "idea", By: "a:1"}); err != nil {
 		t.Fatal(err)
 	}
 	id := sv.Pending()[0].ID
@@ -104,12 +105,12 @@ func TestIntakeNoAddsNothingAndOtherIDsPassThrough(t *testing.T) {
 func TestIntakePlanFailureAsksNothing(t *testing.T) {
 	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
-	sv.Plan = func(context.Context, string) ([]PlanTask, error) { return nil, errors.New("boom") }
-	if err := sv.IntakeNow(context.Background(), "idea", "a:1"); err == nil {
+	sv.Plan = func(context.Context, string, string) ([]PlanTask, error) { return nil, errors.New("boom") }
+	if err := sv.IntakeNow(context.Background(), connect.Request{Text: "idea", By: "a:1"}); err == nil {
 		t.Fatal("want error")
 	}
-	sv.Plan = func(context.Context, string) ([]PlanTask, error) { return nil, nil }
-	if err := sv.IntakeNow(context.Background(), "idea", "a:1"); err == nil {
+	sv.Plan = func(context.Context, string, string) ([]PlanTask, error) { return nil, nil }
+	if err := sv.IntakeNow(context.Background(), connect.Request{Text: "idea", By: "a:1"}); err == nil {
 		t.Fatal("want error for an empty plan")
 	}
 	if len(sv.Pending()) != 0 {
@@ -123,12 +124,12 @@ func TestIntakePlansUnderTheDaemonContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	sv.Ctx = ctx
 	got := make(chan error, 1)
-	sv.Plan = func(c context.Context, _ string) ([]PlanTask, error) {
+	sv.Plan = func(c context.Context, _, _ string) ([]PlanTask, error) {
 		<-c.Done()
 		got <- c.Err()
 		return nil, c.Err()
 	}
-	if err := sv.Intake("idea", "a:1"); err != nil {
+	if err := sv.Intake(connect.Request{Text: "idea", By: "a:1"}); err != nil {
 		t.Fatal(err)
 	}
 	cancel()
@@ -159,10 +160,10 @@ func TestIntakeRejectsAPlanCarryingASecret(t *testing.T) {
 	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	tok := "123456789:" + strings.Repeat("A", 35)
-	sv.Plan = func(context.Context, string) ([]PlanTask, error) {
+	sv.Plan = func(context.Context, string, string) ([]PlanTask, error) {
 		return []PlanTask{{Title: "ok"}, {Title: "Post status", Body: "with bot " + tok}}, nil
 	}
-	err := sv.IntakeNow(context.Background(), "idea", "a:1")
+	err := sv.IntakeNow(context.Background(), connect.Request{Text: "idea", By: "a:1"})
 	if err == nil || strings.Contains(err.Error(), tok) {
 		t.Fatalf("a plan with a token was accepted or echoed it: %v", err)
 	}
@@ -183,11 +184,14 @@ func TestIntakeRunsOnePlannerAtATime(t *testing.T) {
 	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	release := make(chan struct{})
-	sv.Plan = func(context.Context, string) ([]PlanTask, error) { <-release; return []PlanTask{{Title: "x"}}, nil }
-	if err := sv.Intake("one", "a:1"); err != nil {
+	sv.Plan = func(context.Context, string, string) ([]PlanTask, error) {
+		<-release
+		return []PlanTask{{Title: "x"}}, nil
+	}
+	if err := sv.Intake(connect.Request{Text: "one", By: "a:1"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := sv.Intake("two", "a:1"); err == nil {
+	if err := sv.Intake(connect.Request{Text: "two", By: "a:1"}); err == nil {
 		t.Fatal("second idea while planning: want refusal")
 	}
 	close(release)
@@ -196,8 +200,10 @@ func TestIntakeRunsOnePlannerAtATime(t *testing.T) {
 func TestIntakeYesTwiceAddsOnce(t *testing.T) {
 	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
-	sv.Plan = func(context.Context, string) ([]PlanTask, error) { return []PlanTask{{Title: "a"}, {Title: "b"}}, nil }
-	if err := sv.IntakeNow(context.Background(), "idea", "a:1"); err != nil {
+	sv.Plan = func(context.Context, string, string) ([]PlanTask, error) {
+		return []PlanTask{{Title: "a"}, {Title: "b"}}, nil
+	}
+	if err := sv.IntakeNow(context.Background(), connect.Request{Text: "idea", By: "a:1"}); err != nil {
 		t.Fatal(err)
 	}
 	d := sv.Pending()[0]

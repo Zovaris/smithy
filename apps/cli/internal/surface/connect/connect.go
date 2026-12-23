@@ -1,11 +1,11 @@
-// Package connect is the daemon's chat layer. Each connector has a notifications channel and,
-// optionally, a chat channel. Every note worth a human goes to the notifications channel once
-// (per-connector kinds), in a thread per session, with buttons for a decision's options. Inbound
-// button presses answer the decision; a reply to a decision message answers it in the user's own
-// words when the decision allows that; a reply in a session's thread goes to that session as user
-// input; a message in the main chat that starts with "idea:" (or /idea) goes to Intake. A new
-// message in the chat channel starts a session in a thread of its own, and the session's answers
-// come back there. State (sent notes, threads, decision buttons) is a JSON file.
+// Package connect is the daemon's chat layer: a list of channels (Channel) on one connection per bot
+// token (Bot). Every note worth a human goes once to each channel that takes its kind, in a thread
+// per session, with buttons for a decision's options. Inbound button presses answer the decision; a
+// reply to a decision message answers it in the user's own words when the decision allows that; a
+// reply in a session's thread goes to that session as user input. Any other message does what its
+// channel's mode says, when its trigger lets it: start a session in a thread of its own, whose
+// answers come back there (chat), go to Intake (ideas), or nothing (notify). State (sent notes,
+// threads, decision buttons) is a JSON file keyed by channel, so channels never meet.
 package connect
 
 import (
@@ -43,14 +43,19 @@ type Button struct{ Label, Data string }
 
 // Inbound is what a connector received: a button press (Button, on the message Ref), a
 // multi-select submit (Picks: the picked buttons' Data, comma-separated, on Ref) or a text
-// message (Thread, Text; Thread "" is the channel itself, Ref the message). Chat marks a message
-// in the chat channel; ReplyTo is the ref of the message it replies to, if any. By is the
-// sender's id on that connector.
+// message (Thread, Text; Thread "" is the channel itself, Ref the message). ReplyTo is the ref of
+// the message it replies to, if any, Mention the bot's own mention as Text spells it. By is the
+// sender's id on that app. Channel is the app's id of the channel, "" when the app names only the
+// thread (Discord). Chat marks a message in the chat channel of a Connector that is no Room.
 type Inbound struct {
 	Thread, Text, Button, Picks, Ref, By string
-	ReplyTo                              string
+	ReplyTo, Mention, Channel            string
 	Chat                                 bool
 }
+
+// Request is what a channel's message asks a server to do: Text without its tag, By who sent it,
+// and the channel's Project ("" for the default one) and Prompt.
+type Request struct{ Text, By, Project, Prompt string }
 
 // ChatRoot is the thread value that means the chat channel itself (not a thread in it).
 const ChatRoot = "chat:"
@@ -112,8 +117,8 @@ type queued struct {
 	Next  time.Time `json:"next"`
 }
 
-// Hub fans notes out to Conns and routes what they receive. Kinds gives a connector's enabled
-// kinds; Answer, Input and Intake (any may be nil) take a decision answer, a session's user input
+// Hub fans notes out to Conns and routes what they receive. Kinds gives the enabled kinds of a
+// connector that is no Room (a Room's channel names its own); Answer, Input and Intake (any may be nil) take a decision answer, a session's user input
 // and an idea from the main chat.
 type Hub struct {
 	Conns  []Connector
@@ -121,10 +126,10 @@ type Hub struct {
 	Kinds  func(name string) map[string]bool
 	Answer func(id, answer, by string) error
 	Input  func(session, text, by string) error
-	Intake func(idea, by string) error
+	Intake func(Request) error
 	// Start starts a session for a new chat-channel message and returns its id (nil: chat
 	// messages that start nothing are dropped).
-	Start func(text, by string) (string, error)
+	Start func(Request) (string, error)
 	// Free says whether decision id takes an answer in the user's own words.
 	Free func(id string) bool
 	Log  func(string)
@@ -165,6 +170,7 @@ func (h *Hub) load() *state {
 		s.Targets = map[string]string{}
 	}
 	h.st = s
+	h.adopt()
 	return s
 }
 
@@ -248,7 +254,7 @@ func (h *Hub) Notify(ctx context.Context, n Note) {
 			if !st.Chats[name+"|"+n.Session] {
 				continue
 			}
-		} else if h.Kinds != nil && !h.Kinds(name)[n.Kind] {
+		} else if !h.wants(c, n) {
 			continue
 		}
 		key := name + "|" + n.Key
@@ -266,6 +272,23 @@ func (h *Hub) Notify(ctx context.Context, n Note) {
 		}
 	}
 	h.save()
+}
+
+// wants reports whether c takes n. A note about a session a channel started goes to its thread
+// there, not to the other channels of the same bot.
+func (h *Hub) wants(c Connector, n Note) bool {
+	r, ok := c.(*Room)
+	if !ok {
+		return h.Kinds == nil || h.Kinds(c.Name())[n.Kind]
+	}
+	own := h.st.Chats[r.Name()+"|"+n.Session]
+	if !own && slices.ContainsFunc(h.Conns, func(x Connector) bool {
+		o, ok := x.(*Room)
+		return ok && o.Bot == r.Bot && h.st.Chats[o.Name()+"|"+n.Session]
+	}) {
+		return false
+	}
+	return r.wants(n.Kind, own)
 }
 
 // Retry sends every queued note whose backoff has passed; one that fails again waits longer.
@@ -411,14 +434,29 @@ func (h *Hub) Resolve(ctx context.Context, id, answer, by string) {
 
 // Handle routes one inbound message from c: a known button answers its decision; a reply to a
 // decision message answers it in the sender's words (when Free allows); a text in a known thread
-// goes to that thread's session; a new chat-channel message starts a session in a thread of its
-// own; an idea in the main chat goes to Intake. Anything else is dropped. Connectors only report
-// what came from their allowed users, so nothing here runs for an unknown sender.
+// goes to that thread's session. Any other text may start something: in a tag channel only when
+// tagged, then by mode (a session in a thread of its own, or an idea for Intake). The rest is
+// dropped here, with no model call, and so is everything from a user the channel does not list.
 func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 	h.mu.Lock()
 	st := h.load()
 	name := c.Name()
-	by := name + ":" + in.By
+	ch := Channel{App: name, Mode: ModeNotify, commands: true}
+	if in.Chat {
+		ch.Mode = ModeChat
+	}
+	if r, ok := c.(*Room); ok {
+		if ch = r.Channel; !ch.allows(in.By) || in.Channel != "" && in.Channel != ch.ID {
+			h.mu.Unlock()
+			return
+		}
+	}
+	by := ch.App + ":" + in.By
+	root := in.Thread == "" || in.Thread == ChatRoot
+	msg, called := strings.TrimSpace(in.Text), true
+	if ch.Trigger == TriggerTag {
+		msg, called = Tagged(in.Text, in.Mention)
+	}
 	var id, answer, session, idea, start, cmdName string
 	cmd := false
 	switch {
@@ -469,20 +507,28 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 	case strings.TrimSpace(in.Text) == "":
 	case h.freeReply(name, cmp.Or(in.ReplyTo, in.Thread)) != "":
 		id, answer = h.freeReply(name, cmp.Or(in.ReplyTo, in.Thread)), strings.TrimSpace(in.Text)
-	case in.Thread != "" && in.Thread != ChatRoot && h.sessionOf(name, in.Thread) != "":
+	case !root && h.sessionOf(name, in.Thread) != "":
 		session = h.sessionOf(name, in.Thread)
-	case (in.Thread == "" || in.Thread == ChatRoot) && isServerCommand(in.Text):
-		cmdName, cmd = ServerCommand(in.Text)
-	case IdeaOf(in.Text) != "" && (in.Thread == "" || in.Thread == ChatRoot):
-		idea = IdeaOf(in.Text)
-	case in.Chat:
-		start = strings.TrimSpace(in.Text)
+	case !called || msg == "":
+	case root && ch.commands && isServerCommand(msg):
+		cmdName, cmd = ServerCommand(msg)
+	case root && ch.commands && IdeaOf(msg) != "":
+		idea = IdeaOf(msg)
+	case ch.Mode == ModeIdeas:
+		idea = msg
+	case ch.Mode == ModeChat:
+		start = msg
 	}
 	var reply Note
 	if cmd {
 		reply = h.command(by, cmdName)
 	}
 	target := h.target(by)
+	if ch.pinned() {
+		target = Local
+		reply.Text += "\nThis channel has its own project or prompt, so it always uses " + Local + "."
+	}
+	req := Request{By: by, Project: ch.Project, Prompt: ch.Prompt}
 	h.mu.Unlock()
 	if cmd {
 		h.tell(ctx, c, in.Thread, reply)
@@ -510,13 +556,15 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		if b.Intake == nil {
 			return
 		}
-		err = b.Intake(idea, by)
+		req.Text = idea
+		err = b.Intake(req)
 	case start != "":
 		b, _ := h.server(target)
 		if b.Start == nil {
 			return
 		}
-		err = h.startChat(ctx, c, in, start, by, target, b.Start)
+		req.Text = start
+		err = h.startChat(ctx, c, in, req, target, b.Start)
 	default:
 		return
 	}
@@ -554,9 +602,9 @@ func (h *Hub) freeReply(name, ref string) string {
 }
 
 // startChat makes the conversation's thread (when the connector needs one made), starts its
-// session on server with text and binds the two, so replies continue the session and its answers
+// session on server with req and binds the two, so replies continue the session and its answers
 // come back.
-func (h *Hub) startChat(ctx context.Context, c Connector, in Inbound, text, by, server string, start func(text, by string) (string, error)) error {
+func (h *Hub) startChat(ctx context.Context, c Connector, in Inbound, req Request, server string, start func(Request) (string, error)) error {
 	name := c.Name()
 	thread := in.Thread
 	if thread == "" || thread == ChatRoot {
@@ -564,13 +612,13 @@ func (h *Hub) startChat(ctx context.Context, c Connector, in Inbound, text, by, 
 		if !ok {
 			return errors.New("chat: this connector cannot start a thread")
 		}
-		t, err := cs.StartChat(ctx, in, line(text, 80))
+		t, err := cs.StartChat(ctx, in, line(req.Text, 80))
 		if err != nil {
 			return err
 		}
 		thread = t
 	}
-	session, err := start(text, by)
+	session, err := start(req)
 	if err != nil || session == "" {
 		return err
 	}
@@ -630,37 +678,62 @@ func (h *Hub) IsChat(session string) bool {
 	return false
 }
 
-// Test sends a test message to every connector's notifications channel and, where one is set,
-// its chat channel; the result names each place and how it went.
-func (h *Hub) Test(ctx context.Context) []string {
+// Test sends a test message to every channel, or to the one whose name or key is only; the result
+// names each one and how it went.
+func (h *Hub) Test(ctx context.Context, only string) []string {
 	var out []string
 	for _, c := range h.Conns {
-		places := []string{""}
-		if cc, ok := c.(interface{ HasChat() bool }); ok && cc.HasChat() {
-			places = append(places, ChatRoot)
+		where := c.Name() + " notifications"
+		if r, ok := c.(*Room); ok {
+			where = r.Channel.Name
 		}
-		for _, p := range places {
-			where := c.Name() + " notifications"
-			if p == ChatRoot {
-				where = c.Name() + " chat"
-			}
-			_, err := c.Send(ctx, p, Note{Kind: "test", Title: "smithy test", Text: "This is the " + where + " channel."}, nil)
-			if err != nil {
-				out = append(out, where+": "+err.Error())
-			} else {
-				out = append(out, where+": sent")
-			}
+		if only != "" && only != c.Name() && !strings.EqualFold(only, where) {
+			continue
 		}
+		res := ": sent"
+		if _, err := c.Send(ctx, "", Note{Kind: "test", Title: "smithy test", Text: "This is the " + where + " channel."}, nil); err != nil {
+			res = ": " + err.Error()
+		}
+		out = append(out, where+res)
 	}
 	return out
 }
 
-// Run receives from every connector until ctx ends, backing off after an error, and retries
+// route is the channel an inbound of c's bot belongs to: the one the app named, else the one whose
+// session thread it came from. nil: no channel of ours, so it is dropped.
+func (h *Hub) route(c Connector, in Inbound) Connector {
+	r, ok := c.(*Room)
+	if !ok {
+		return c
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.load()
+	for _, x := range h.Conns {
+		if o, ok := x.(*Room); ok && o.Bot == r.Bot &&
+			(in.Channel == o.ID || in.Channel == "" && in.Thread != "" && h.sessionOf(o.Name(), in.Thread) != "") {
+			return o
+		}
+	}
+	return nil
+}
+
+// Run receives from every connector (once per bot, whatever its channels) until ctx ends, backing off after an error, and retries
 // queued sends every few seconds.
 func (h *Hub) Run(ctx context.Context) {
 	var wg sync.WaitGroup
+	var recv []Connector
+	bots := map[Bot]bool{}
 	for _, c := range h.Conns {
-		if l, ok := c.(interface{ SetLog(func(string)) }); ok && h.Log != nil {
+		var src any = c
+		if r, ok := c.(*Room); ok {
+			if bots[r.Bot] {
+				continue
+			}
+			bots[r.Bot], src = true, r.Bot
+		}
+		recv = append(recv, c)
+		if l, ok := src.(interface{ SetLog(func(string)) }); ok && h.Log != nil {
 			l.SetLog(h.Log)
 		}
 	}
@@ -676,14 +749,18 @@ func (h *Hub) Run(ctx context.Context) {
 			}
 		}
 	}()
-	for _, c := range h.Conns {
+	for _, c := range recv {
 		wg.Add(1)
 		go func(c Connector) {
 			defer wg.Done()
+			from := c.Name()
+			if r, ok := c.(*Room); ok {
+				from = r.App
+			}
 			for ctx.Err() == nil {
 				ins, err := c.Receive(ctx)
 				h.mu.Lock()
-				h.logOnce(c.Name()+" receive", err)
+				h.logOnce(from+" receive", err)
 				h.mu.Unlock()
 				if err != nil {
 					select {
@@ -693,7 +770,9 @@ func (h *Hub) Run(ctx context.Context) {
 					continue
 				}
 				for _, in := range ins {
-					h.Handle(ctx, c, in)
+					if to := h.route(c, in); to != nil {
+						h.Handle(ctx, to, in)
+					}
 				}
 			}
 		}(c)

@@ -120,11 +120,11 @@ func TestRemoteChatStartsAndRepliesOnItsServer(t *testing.T) {
 		t.Fatalf("input on box %+v", last)
 	}
 	planned := make(chan string, 1)
-	box.Plan = func(_ context.Context, idea string) ([]PlanTask, error) {
+	box.Plan = func(_ context.Context, _, idea string) ([]PlanTask, error) {
 		planned <- idea
 		return nil, errors.New("stub")
 	}
-	if err := b.Intake("dark mode", "chat"); err != nil {
+	if err := b.Intake(connect.Request{Text: "dark mode", By: "chat"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := <-planned; got != "dark mode" {

@@ -454,9 +454,25 @@ func Snapshot() func(key string) (string, string, error) {
 
 // UserOnly reports a key read from the user's settings only: it picks where a stored key goes
 // (provider.*, decide.url, usage.* for a usage script) or which env var is sent as one (*.key_env), so a checked-out repo
-// setting it could hand the user's key to another host.
+// setting it could hand the user's key to another host. The chat channels decide who can drive
+// agents, so they are the user's too.
 func UserOnly(key string) bool {
-	return key == "roster" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
+	return channelKey(key) || key == "roster" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
+}
+
+// ChannelsKey is the list of chat channels: a JSON list the connect package reads and checks.
+const ChannelsKey = "connect.channels"
+
+// CheckChannels validates a ChannelsKey value; the connect package sets it (it imports config).
+var CheckChannels func(raw string) error
+
+func channelKey(key string) bool {
+	for _, p := range []string{ChannelsKey, "connect.telegram", "connect.slack", "connect.discord"} {
+		if key == p || strings.HasPrefix(key, p+".") {
+			return true
+		}
+	}
+	return false
 }
 
 // warnedRepo holds the repo file and key pairs already warned about, so each repo warns once.
@@ -585,6 +601,17 @@ func Normalize(key, value string) (string, string, error) {
 		}
 		if CheckRoster != nil {
 			if err := CheckRoster(value); err != nil {
+				return "", "", err
+			}
+		}
+		return strings.TrimSpace(value), "", nil
+	}
+	if key == ChannelsKey || strings.HasPrefix(key, ChannelsKey+".") {
+		if key != ChannelsKey {
+			return "", "", fmt.Errorf("%s: edit the channels as a whole (smithy config set %s '<json>')", key, ChannelsKey)
+		}
+		if CheckChannels != nil {
+			if err := CheckChannels(value); err != nil {
 				return "", "", err
 			}
 		}

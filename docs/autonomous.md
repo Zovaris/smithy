@@ -246,8 +246,11 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   (or the topic you wrote in). Replies there continue the session, and when its turn ends the
   answer comes back in the thread, split into chunks for long answers. Only users in
   `connect.<name>.users` start or steer anything; a message from anyone else is ignored.
-  `/channels` in the TUI shows both places, and `/channels test` (or Settings → Chat channels →
-  Send test on the web) sends a test message to each.
+- More channels: `connect.channels` lists as many as you want on the same bot, on several Discord
+  servers too, each with a mode (`notify`, `chat` or `ideas`), a trigger, a project, its own users
+  and a prompt. [Format and example](settings.md#chat-channels).
+- `/channels` in the TUI and Settings → Chat channels on the web list every channel;
+  `/channels test [name]` or Send test sends a test message to one or to all.
 - The ask tool's questions arrive with one button per option; reply to the message (in Slack, in
   its thread) to answer in your own words instead.
 - `idea:` intake: write `idea: <what you want>` in the main Telegram chat and smithy plans it and

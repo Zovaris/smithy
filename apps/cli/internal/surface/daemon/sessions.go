@@ -430,10 +430,11 @@ func (sv *Server) StartSessionWith(agent, model, dir, msg, by string) (Session, 
 
 // StartSessionEffort is StartSessionWith with an effort for a CLI that takes one ("": agent.effort).
 func (sv *Server) StartSessionEffort(agent, model, effort, dir, msg, by string) (Session, error) {
-	return sv.newSession("", agent, model, effort, dir, msg, by)
+	return sv.newSession("", agent, model, effort, dir, msg, by, "")
 }
 
-func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) (Session, error) {
+// newSession starts a session; instructions are the standing ones of the chat channel it came from.
+func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by, instructions string) (Session, error) {
 	if len(msg) > MaxMessage {
 		return Session{}, fmt.Errorf("%w: message over %d bytes", errBadRequest, MaxMessage)
 	}
@@ -513,8 +514,9 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by string) 
 	}
 	sv.setBus(r, id)
 	now := time.Now().UTC()
-	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Title: titleOf(msg), Status: StatusDone, Created: now, Updated: now, Parent: parent}
+	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Title: titleOf(msg), Status: StatusDone, Created: now, Updated: now, Parent: parent}
 	sv.attachRole(r, id, s)
+	instruct(r, instructions)
 	ctx, cancel := context.WithCancel(sv.ctx())
 	l := &live{s: s, runner: r, inbox: make(chan string, MaxQueued), cancel: cancel, done: make(chan struct{}), compactWake: make(chan struct{}, 1)}
 	sv.mu.Lock()
@@ -653,6 +655,7 @@ func (sv *Server) SendSession(id, msg, by string) error {
 		}
 		sv.setBus(r, id)
 		sv.attachRole(r, id, snap)
+		instruct(r, snap.Instructions)
 		sv.mu.Lock()
 		if l.runner == nil || l.stopped {
 			ctx, cancel := context.WithCancel(sv.ctx())

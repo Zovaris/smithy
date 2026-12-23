@@ -206,7 +206,7 @@ func TestHandleMainChatIdeaGoesToIntake(t *testing.T) {
 	a := &fake{name: "a"}
 	h := hub(t, a)
 	var got []string
-	h.Intake = func(idea, by string) error { got = append(got, idea+"|"+by); return nil }
+	h.Intake = func(q Request) error { got = append(got, q.Text+"|"+q.By); return nil }
 	h.Input = func(session, text, by string) error { t.Fatalf("main chat is not session input"); return nil }
 	ctx := context.Background()
 	h.Handle(ctx, a, Inbound{Text: "idea: weekly digest", By: "5"})

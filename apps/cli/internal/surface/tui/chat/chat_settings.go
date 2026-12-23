@@ -3,6 +3,7 @@ package chat
 import (
 	"cmp"
 	"context"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,7 +21,8 @@ type settingsAPI interface {
 	SetServe(ctx context.Context, on bool) error
 	Doctor(ctx context.Context) ([]string, error)
 	Tend(ctx context.Context) (api.TendList, error)
-	ConnectTest(ctx context.Context) (api.ConnectTestResult, error)
+	Channels(ctx context.Context) (api.ChannelList, error)
+	ConnectTest(ctx context.Context, channel string) (api.ConnectTestResult, error)
 	SessionLinks(ctx context.Context, id string) (api.SessionLinks, error)
 	AddLink(ctx context.Context, id, ref string) (api.SessionLinks, error)
 	RemoveLink(ctx context.Context, id, ref string) (api.SessionLinks, error)
@@ -266,20 +268,25 @@ func (m chatView) settingsCommand(name, arg string) (tea.Model, tea.Cmd) {
 			}
 			return settingsDoneMsg{panel: tendPanel(l), tend: &l}
 		}
-	case name == "channels" && arg == "test":
-		m.system("sending a test message to every chat channel…")
+	case name == "channels" && len(f) > 0 && f[0] == "test":
+		only := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(arg), "test"))
+		if only == "" {
+			m.system("sending a test message to every chat channel…")
+		} else {
+			m.system("sending a test message to " + only + "…")
+		}
 		run = func(ctx context.Context) ([]string, error) {
-			r, err := api.ConnectTest(ctx)
+			r, err := api.ConnectTest(ctx, only)
 			if r.Error != "" {
 				r.Results = append(r.Results, r.Error)
 			}
 			return r.Results, err
 		}
-	case name == "channels":
+	case name == "channels" && len(f) == 0:
 		return m, func() tea.Msg {
 			ctx, cancel := daemonCtx()
 			defer cancel()
-			s, err := api.Settings(ctx)
+			s, err := api.Channels(ctx)
 			if err != nil {
 				return sessionErrMsg{what: "/channels", err: err}
 			}
@@ -326,27 +333,53 @@ func keysPanel(s api.Settings) *infoPanel {
 	return &infoPanel{title: "API keys", lines: lines}
 }
 
-// channelsPanel is /channels: each chat connector's notifications and chat channel, how to set
-// them, and the test-send.
-func channelsPanel(s api.Settings) *infoPanel {
-	val := map[string]string{}
-	for _, r := range s.Settings {
-		val[r.Key] = r.Value
-	}
+// channelsPanel is /channels: each chat channel by app with its mode, trigger, project and who it
+// hears, or why it is off; how to add one, and the test-send.
+func channelsPanel(l api.ChannelList) *infoPanel {
 	lines := []string{}
-	for _, svc := range []string{"telegram", "slack", "discord"} {
-		lines = append(lines, "#"+strings.ToUpper(svc))
-		for _, p := range []string{"notify", "chat"} {
-			k := "connect." + svc + "." + p
-			v := val[k]
-			if v == "" {
-				v = "unset"
+	app := ""
+	for _, c := range l.Channels {
+		if c.App != app {
+			app = c.App
+			lines = append(lines, "#"+strings.ToUpper(app))
+		}
+		mark, what := "ok ", []string{c.Mode}
+		switch c.Trigger {
+		case "all":
+			what = append(what, "all messages")
+		case "tag":
+			what = append(what, "#smithy only")
+		}
+		if c.Project != "" {
+			what = append(what, "in "+filepath.Base(c.Project))
+		} else if c.Mode != "notify" {
+			what = append(what, "default project")
+		}
+		if len(c.Users) == 0 {
+			what = append(what, "hears nobody")
+			if c.Mode != "notify" {
+				mark = "?? "
 			}
-			lines = append(lines, k+" "+v+"\t/set "+k+" <id>")
+		}
+		if c.Error != "" {
+			mark, what = "!! ", []string{"off: " + c.Error}
+		}
+		lines = append(lines, mark+c.Name+"\t"+strings.Join(what, " · "))
+	}
+	if l.Error != "" {
+		lines = append(lines, "#PROBLEMS")
+		for _, e := range strings.Split(l.Error, "\n") {
+			lines = append(lines, "!! "+e)
 		}
 	}
-	lines = append(lines, "#TEST", "-> /channels test\tsends a test message to every channel set, from the current settings")
-	return &infoPanel{title: "Chat channels", lines: lines}
+	if len(l.Channels) == 0 {
+		lines = append(lines, "#CHANNELS", "none yet")
+	}
+	lines = append(lines, "#ADD ONE", "-> /set connect.<app>.notify <id>\talerts (telegram, slack, discord)",
+		"-> /set connect.<app>.chat <id>\ta message starts a session",
+		"-> connect.channels\tmore, with modes and triggers: docs/settings.md",
+		"#TEST", "-> /channels test [name]\ta test message to one or to all")
+	return &infoPanel{title: "Chat channels", lines: lines, scroll: true}
 }
 
 // tendPanel is /tend: the warden batch and chat session PRs the daemon tends, each with its status, tend's next
