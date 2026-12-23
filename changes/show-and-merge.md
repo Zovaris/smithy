@@ -7,3 +7,5 @@
 
 - `auto.merge` takes a third value, `main`. `manual` and `auto` still leave the default branch to you.
 - On Slack the files need the `files:write` scope; without it the message goes without them.
+- In Docker, smithy no longer takes a running process for a dead one when the clock of the machine is corrected.
+- A pull request that the orchestrator did not report is taken from its card, and one that comes from a fork is never shown or merged.
