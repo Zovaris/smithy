@@ -1,6 +1,7 @@
 package serveview
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -68,5 +69,32 @@ func TestServeViewStopConfirm(t *testing.T) {
 	}
 	if _, cmd := tm.Update(serveDone{}); cmd == nil {
 		t.Error("serve end did not quit")
+	}
+}
+
+// Spec runs show apart from what was launched and queued. SMITHY_RENDER_DIR keeps the view as evidence.
+func TestServeViewShowsSpecsApart(t *testing.T) {
+	h := t.TempDir()
+	t.Setenv("SMITHY_HOME", h)
+	t.Setenv("SMITHY_CONFIG", h+"/config.json")
+	n := time.Now()
+	st := `{"version":1,"spec_runs":{"` + n.Format("2006-01-02") + `":1},"launched":{"` + n.Format("2006-01-02") + `":[{"id":"TK-1"},{"id":"TK-2"}]},
+ "specs":{"linear:a":{"source":"linear","key":"a","id":"TK-7","title":"Fix login","stage":"running"}}}`
+	if err := os.MkdirAll(h+"/auto", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(auto.StateFile(), []byte(st), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := newServeView(make(chan struct{}), nil, make(chan string), kit.NewTheme(true, colorprofile.Ascii, false), func() time.Time { return n },
+		func(time.Time) stats.Snapshot { return stats.Snapshot{} })
+	out := ansi.Strip(strings.Join(m.lines(), "\n"))
+	if d := os.Getenv("SMITHY_RENDER_DIR"); d != "" {
+		if err := os.WriteFile(d+"/tui-serve-specs.txt", []byte(out+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !strings.Contains(out, "3 / 50 (2 launched, 1 spec run)") || !strings.Contains(out, "queue 0") || !strings.Contains(out, "specs 1") {
+		t.Errorf("view:\n%s", out)
 	}
 }

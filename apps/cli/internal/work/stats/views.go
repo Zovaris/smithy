@@ -153,7 +153,7 @@ func overviewRows(s Snapshot) []Row {
 		hours = w.Hours
 	}
 	capTone := ""
-	if w.Cap > 0 && w.Today >= w.Cap {
+	if w.Cap > 0 && w.Today+w.Specs >= w.Cap {
 		capTone = "warn"
 	}
 	out := []Row{head("Watcher"),
@@ -162,6 +162,9 @@ func overviewRows(s Snapshot) []Row {
 		kv("last poll", poll, "muted"),
 		kv("hours", hours, "muted"),
 		kv("launched today", fmt.Sprintf("%d / %d", w.Today, w.Cap), capTone)}
+	if w.Specs > 0 {
+		out = append(out, kv("specs today", fmt.Sprintf("%d, in the same daily cap", w.Specs), capTone))
+	}
 	if w.Spend != nil {
 		sp := w.Spend[len(w.Spend)-1]
 		v := usage.Cost(&sp)
@@ -391,6 +394,14 @@ func incomingRows(s Snapshot) []Row {
 		out = append(out, Row{Cells: []string{q.ID, q.Title, q.Source, or(q.Model), or(q.Speed), text.Ago(s.At.Sub(q.QueuedAt))}, URL: webURL(q.URL),
 			Detail: [][2]string{{"source", q.Source}, {"issue", q.ID}, {"title", q.Title}, {"queued", q.QueuedAt.Local().Format("2006-01-02 15:04")}, {"url", q.URL}, {"text", q.Body}}})
 	}
+	if len(s.Specs) > 0 {
+		out = append(out, Row{Cells: []string{"Specs", "", "", "", "", ""}, Head: true})
+	}
+	for _, sp := range s.Specs {
+		doing := sp.Doing(s.Watcher.Serve)
+		out = append(out, Row{Cells: []string{sp.ID, doing + ": " + sp.Title, sp.Source, "-", "-", text.Ago(s.At.Sub(sp.Since))}, URL: webURL(sp.URL),
+			Detail: [][2]string{{"source", sp.Source}, {"issue", sp.ID}, {"title", sp.Title}, {"state", doing}, {"status", sp.Status}, {"since", sp.Since.Local().Format("2006-01-02 15:04")}, {"url", sp.URL}}})
+	}
 	skipped := false
 	for i := len(s.Events) - 1; i >= 0 && len(out) < 60; i-- {
 		e := s.Events[i]
@@ -483,7 +494,7 @@ func activityRows(s Snapshot) []Row {
 		e := es[i]
 		what := e.Detail
 		switch e.Kind {
-		case "queued", "launched", "skipped", "report":
+		case "queued", "launched", "skipped", "report", "spec_queued", "spec_started", "spec_written", "spec_failed":
 			what = strings.TrimSpace(e.ID + " " + e.Detail)
 		case "stage", "ci", "merged":
 			what = e.Item + " " + e.Detail
@@ -506,11 +517,13 @@ func kindTone(k, detail string) string {
 	switch k {
 	case "poll", "skipped":
 		return "muted"
-	case "queued", "launched":
+	case "queued", "launched", "spec_queued", "spec_started":
 		return "accent"
+	case "spec_failed":
+		return "err"
 	case "ci":
 		return map[string]string{"green": "ok", "red": "err", "running": "accent"}[ciWord(detail)]
-	case "merged", "report":
+	case "merged", "report", "spec_written":
 		return "ok"
 	case "stage":
 		switch detail {

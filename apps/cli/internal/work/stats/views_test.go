@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/tasks"
 )
@@ -144,5 +145,39 @@ func TestOverviewCountsCarryThePreviousDay(t *testing.T) {
 	}
 	if g := got["working"]; g[1] != "" {
 		t.Errorf("working has no earlier period, got prev %q", g[1])
+	}
+}
+
+// A spec run is in Incoming under its own heading and in the day's cap, never among the builds.
+func TestSpecsAreNotShownAsBuilds(t *testing.T) {
+	base := Snapshot{At: fixedNow, Watcher: Watcher{Today: 1, Cap: 2}}
+	text := func(s Snapshot) string {
+		b, _ := json.Marshal(Build(s).Views)
+		return string(b)
+	}
+	if got := text(base); strings.Contains(strings.ToLower(got), "spec") {
+		t.Errorf("no specs, yet it names them: %s", got)
+	}
+	s := base
+	s.Watcher.Specs = 1
+	s.Watcher.Serve.State = "running"
+	s.Specs = []auto.SpecIssue{{Source: "linear", ID: "TK-7", Title: "Fix login", Stage: "running", Since: fixedNow.Add(-time.Minute)}, {Source: "linear", ID: "TK-8", Title: "Next", Stage: "waiting", Since: fixedNow}}
+	s.Events = []events.Event{{T: fixedNow, Kind: "spec_started", Source: "linear", ID: "TK-7", Detail: "Fix login"}}
+	rows := incomingRows(s)
+	if len(rows) != 3 || !rows[0].Head || rows[1].Cells[1] != "writing the spec: Fix login" || rows[2].Cells[1] != "waiting for its spec: Next" {
+		t.Errorf("incoming = %+v", rows)
+	}
+	if n := len(agentRows(s)); n != 0 {
+		t.Errorf("%d agents", n)
+	}
+	got := map[string]Row{}
+	for _, r := range overviewRows(s) {
+		got[r.Cells[0]] = r
+	}
+	if got["launched today"].Cells[1] != "1 / 2" || got["launched today"].Tone != "warn" || got["specs today"].Cells[1] != "1, in the same daily cap" || got["launched, last 24 h"].Cells[1] != "0" {
+		t.Errorf("overview = %+v", got)
+	}
+	if r := activityRows(s); r[0].Cells[2] != "TK-7 Fix login" {
+		t.Errorf("activity = %+v", r)
 	}
 }
