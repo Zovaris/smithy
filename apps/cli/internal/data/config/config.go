@@ -510,6 +510,10 @@ func set(file, key, value string) error {
 	if err := json.Unmarshal([]byte(value), &v); err != nil {
 		v = value
 	}
+	// A number a float64 cannot hold exactly (a Discord id) stays text, or its last digits change.
+	if n, ok := v.(float64); ok && math.Abs(n) >= 1<<53 {
+		v = strings.TrimSpace(value)
+	}
 	cur := m
 	parts := strings.Split(key, ".")
 	for _, p := range parts[:len(parts)-1] {
