@@ -8,7 +8,7 @@
 # token. BuildKit builds only the stages the chosen source needs.
 ARG SMITHY_SOURCE=release
 
-FROM node:24-bookworm-slim AS base
+FROM node:26-trixie-slim AS base
 
 # Agent CLIs by catalog name (apps/cli/internal/agent/agents/catalog/catalog.go). Only entries whose
 # catalog install is "npm install -g <package>" are accepted.
@@ -73,7 +73,7 @@ RUN --mount=type=bind,source=install.sh,target=/tmp/install.sh \
  && smithy version
 
 # SMITHY_SOURCE=checkout: the web UI, then the archive a release would ship, from the build context.
-FROM node:24-bookworm-slim AS web
+FROM node:26-trixie-slim AS web
 WORKDIR /src/apps/web
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci
@@ -81,7 +81,7 @@ COPY tools/launcher/VERSION /src/tools/launcher/VERSION
 COPY apps/web ./
 RUN npm run build
 
-FROM golang:1.27-bookworm AS build
+FROM golang:1.27-trixie AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

@@ -26,7 +26,7 @@ import (
 )
 
 // Version is the cloudflared release smithy downloads. Each smithy release updates it and Assets.
-const Version = "2026.12.0"
+const Version = "2026.12.2"
 
 // ReleaseBase is where the pinned assets live: <ReleaseBase>/<Version>/<asset>.
 const ReleaseBase = "https://github.com/cloudflare/cloudflared/releases/download"
@@ -40,11 +40,11 @@ type Asset struct {
 // Assets are the pinned cloudflared downloads per GOOS/GOARCH, checked with gh api and by hashing
 // the downloads.
 var Assets = map[string]Asset{
-	"darwin/arm64":  {"cloudflared-darwin-arm64.tgz", "898c3fbb9660b56c1badc03e9cb978e9c503c206dc9ce611126da681de726d60", "95b34a85e06aa1d11e3b62fc305fa41078f33db0774f9c6ef5a298f52b1ba9dc"},
-	"darwin/amd64":  {"cloudflared-darwin-amd64.tgz", "09d1bf18ac1659e14d008e4111be2e312b0227173ace39f96219c8e1fa3bf5a7", "0a36e20797f48bf8db09baa95a99a5f1293ebdc027b46ad9bc82b3166e0d791b"},
-	"linux/amd64":   {"cloudflared-linux-amd64", "55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef", "55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef"},
-	"linux/arm64":   {"cloudflared-linux-arm64", "113022beb797eb4bb1fa4a32f451aac7ea013dbfad1a55ee22b59c424bf2d373", "113022beb797eb4bb1fa4a32f451aac7ea013dbfad1a55ee22b59c424bf2d373"},
-	"windows/amd64": {"cloudflared-windows-amd64.exe", "d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba", "d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba"},
+	"darwin/arm64":  {"cloudflared-darwin-arm64.tgz", "9a01239dc2fbdb1af4b7ea7230db612069ae2e6a2ca4466ee70e18b04b7156e3", "fc141a98e7ea45a691b9c5b72fde614b1e5f17bf4ae3e499084a8da6d6595082"},
+	"darwin/amd64":  {"cloudflared-darwin-amd64.tgz", "f64432dc7b116f78f70853900cc2bb2fd8bc2d9b38acd704b23dcdce2cacfa97", "9baf2bba0c2d8e7cf4e78e7a452cd69a045d4c02d4b46e2267d2bb8e5230bbe7"},
+	"linux/amd64":   {"cloudflared-linux-amd64", "758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2", "758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2"},
+	"linux/arm64":   {"cloudflared-linux-arm64", "4dcab96c353485a9b7f3919c2762f2875560553469460c821a696b6f16e2d947", "4dcab96c353485a9b7f3919c2762f2875560553469460c821a696b6f16e2d947"},
+	"windows/amd64": {"cloudflared-windows-amd64.exe", "6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264", "6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264"},
 }
 
 // maxDownload caps a download; the largest pinned asset is about 56 MB.

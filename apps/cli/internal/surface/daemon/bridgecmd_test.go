@@ -62,7 +62,8 @@ func TestJoinOverSSHBridge(t *testing.T) {
 		t.Fatalf("devices %+v", ds)
 	}
 
-	if st := remote.Probe(context.Background(), s, 0); !st.Online || st.Err != "" {
+	// Not the 2 s default: the stand-in ssh starts this whole test binary, slow on a busy runner.
+	if st := remote.Probe(context.Background(), s, 15*time.Second); !st.Online || st.Err != "" {
 		t.Fatalf("probe %+v", st)
 	}
 	if _, err := sv.Append("note", "", map[string]string{"n": "over ssh"}); err != nil {
