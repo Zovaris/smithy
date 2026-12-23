@@ -19,3 +19,18 @@ func TestAutoToolsRunTheRepoChecks(t *testing.T) {
 		}
 	}
 }
+
+func TestAutoToolsRunTheScriptsOfInstalledSkills(t *testing.T) {
+	bins := []string{"/h/.claude/skills/tend/scripts/smithy", "/h/.local/bin/smithy"}
+	for c, want := range map[string]bool{
+		"node /h/.claude/skills/design-atlas-ui/scripts/shot.mjs http://localhost:3000 --local": true,
+		"node /h/.claude/skills/design-atlas-ui/evals/x.mjs":                                    false,
+		"node /h/project/scripts/x.mjs":                                                         false,
+		"node /h/.local/x/scripts/x.mjs":                                                        false,
+		"node /h/.claude/skills/design-atlas-ui/scripts/shot.mjs x > /h/f":                      false,
+	} {
+		if got := matchAny(AutoTools(bins), "Bash", c) && !matchAny(AutoDenied(bins), "Bash", c); got != want {
+			t.Errorf("%q allowed: %v, want %v", c, got, want)
+		}
+	}
+}
