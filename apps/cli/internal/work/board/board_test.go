@@ -325,7 +325,7 @@ func TestStatusRuleThroughTheBoard(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			src := &Source{b: b, lin: lin}
+			src := &Source{b: b, lin: lin, set: s}
 			poll := func(want int, what string) {
 				t.Helper()
 				got, err := auto.Poll(s, []auto.Source{src}, io.Discard)
@@ -422,7 +422,7 @@ func TestAnIdeaIssueIsOneHeldTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.Add(Task{Title: "local", Labels: []string{"auto", IntakeLabel}})
-	src := &Source{b: b, lin: lin}
+	src := &Source{b: b, lin: lin, set: s}
 	for i, c := range []struct {
 		labels []string
 		want   int

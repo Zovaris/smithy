@@ -166,6 +166,14 @@ describe("page parts", () => {
     expect(controlFor({ ...row("auto.statuses"), kind: "list" })).toBe("list");
     expect(plainHelp("auto.statuses")).toContain("without the label");
   });
+  it("shows the spec step's settings right after the opt-in statuses, both editable", () => {
+    const keys = ["auto.statuses", "auto.spec_statuses", "auto.spec_review_status", "auto.every"];
+    const parts = partsOf("serve", keys.map(row))!;
+    expect(parts.find((p) => p.label === "Sources")?.rows.map((r) => r.key)).toEqual(keys);
+    expect(controlFor({ ...row("auto.spec_statuses"), kind: "list" })).toBe("list");
+    expect(plainHelp("auto.spec_statuses")).toContain("instead of building it");
+    expect(plainHelp("auto.spec_review_status")).toContain("once its spec is written");
+  });
   it("hides the tailnet node's settings while it is off", () => {
     const r = (key: string, value = "", src = "default"): SettingRow => ({ ...row(key), value, src });
     const keys = (rs: SettingRow[]) => partsOf("advanced", rs)!.flatMap((p) => p.rows.map((x) => x.key));

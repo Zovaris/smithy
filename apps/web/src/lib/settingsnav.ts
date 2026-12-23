@@ -139,7 +139,16 @@ const PARTS: Record<string, PartSpec[]> = {
   serve: [
     {
       label: "Sources",
-      keys: ["auto.enabled", "auto.sources", "auto.mode", "auto.label", "auto.statuses", "auto.every"],
+      keys: [
+        "auto.enabled",
+        "auto.sources",
+        "auto.mode",
+        "auto.label",
+        "auto.statuses",
+        "auto.spec_statuses",
+        "auto.spec_review_status",
+        "auto.every",
+      ],
       more: ["auto.model_prefix", "auto.speed_prefix"],
     },
     { label: "Workers", keys: ["auto.agent", "auto.merge", "auto.retry_stronger"] },
@@ -383,6 +392,9 @@ const PLAIN: Record<string, string> = {
   "auto.label": "The label that opts an issue in.",
   "auto.statuses":
     "Linear statuses that opt an issue in without the label, such as Approved. Separate names with commas. Empty: off.",
+  "auto.spec_statuses":
+    "Statuses where an agent writes a spec in the issue instead of building it, such as Accepted. Move it to an opt-in status to build. Empty: off.",
+  "auto.spec_review_status": "Where an issue goes once its spec is written, such as Spec in review. Empty: it stays.",
   "auto.every": "Seconds between two looks at each source.",
   "auto.model_prefix": "Label prefix that picks the worker tier, as in model:cheap.",
   "auto.speed_prefix": "Label prefix that picks the check speed, as in speed:fast.",

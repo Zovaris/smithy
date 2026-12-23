@@ -133,15 +133,21 @@ const issuesQuery = `query($first: Int!, $after: String, $filter: IssueFilter) {
 // Remaining is the rate-limit headroom the last request reported (auto.Rater).
 func (s *Source) Remaining() (int, bool) { return s.remaining, s.hasRemaining }
 
-// stateFilter lets through linear.states (types) and, when set, auto.statuses (names, whatever
-// their type).
+// named are the status names smithy auto acts on whatever their type: auto.statuses and
+// auto.spec_statuses.
+func (s *Source) named() []string {
+	return slices.Concat(s.Settings.Statuses, s.Settings.SpecStatuses)
+}
+
+// stateFilter lets through linear.states (types) and, when set, auto.statuses and auto.spec_statuses
+// (names, whatever their type).
 func (s *Source) stateFilter() map[string]any {
 	byType := map[string]any{"type": map[string]any{"in": s.Filters.States}}
-	if len(s.Settings.Statuses) == 0 {
+	if !s.Settings.ByStatus() {
 		return byType
 	}
 	or := []any{byType}
-	for _, n := range s.Settings.Statuses {
+	for _, n := range s.named() {
 		or = append(or, map[string]any{"name": map[string]any{"eqIgnoreCase": n}})
 	}
 	return map[string]any{"or": or}
@@ -191,14 +197,14 @@ type node struct {
 
 // Poll lists the issues passing the filters updated after since, page by page (at most
 // maxPages, stopping when the cursor does not advance). An issue from a team outside
-// linear.team is dropped even if the API returns it. With auto.statuses set, every poll but the
+// linear.team is dropped even if the API returns it. With auto.statuses or auto.spec_statuses set, every poll but the
 // first reads issues in any state and marks those outside the state filter Watch, so auto sees an
 // issue leave its status.
 func (s *Source) Poll(since time.Time) ([]auto.Issue, error) {
 	var out []auto.Issue
 	after := ""
 	filter := s.Filter(since)
-	if len(s.Settings.Statuses) > 0 && !since.IsZero() {
+	if s.Settings.ByStatus() && !since.IsZero() {
 		delete(filter, "state")
 	}
 	for page := 1; ; page++ {
@@ -223,7 +229,7 @@ func (s *Source) Poll(since time.Time) ([]auto.Issue, error) {
 				continue
 			}
 			i := auto.Issue{Source: "linear", Key: n.ID, ID: n.Identifier, Title: n.Title, URL: n.URL, Body: n.Description, Status: n.State.Name}
-			i.Watch = len(s.Settings.Statuses) > 0 && !s.NewWork(n.State.Type, n.State.Name)
+			i.Watch = s.Settings.ByStatus() && !s.NewWork(n.State.Type, n.State.Name)
 			for _, l := range n.Labels.Nodes {
 				i.Labels = append(i.Labels, l.Name)
 			}
@@ -300,7 +306,8 @@ func (s *Source) issue(id string) (uid, team string, err error) {
 
 // move sets issue uid to team's workflow state of type stateType with the lowest position, one
 // outside auto.statuses when there is any: work that starts or ends takes the card out of the
-// status that approved it. It returns the state's name, "" when that is one of auto.statuses.
+// status that approved it. The statuses of the spec step are never picked: that would ask for a spec
+// nobody wanted. It returns the state's name, "" when that is one of auto.statuses.
 func (s *Source) move(uid, team, stateType string) (string, error) {
 	var ws struct {
 		WorkflowStates struct {
@@ -316,6 +323,9 @@ func (s *Source) move(uid, team, stateType string) (string, error) {
 	}
 	sid, name, best, approved := "", "", 0.0, false
 	for _, w := range ws.WorkflowStates.Nodes {
+		if s.Settings.InSpecStep(w.Name) {
+			continue
+		}
 		a := s.Settings.Approved(w.Name)
 		if w.Type == stateType && (sid == "" || approved && !a || approved == a && w.Position < best) {
 			sid, name, best, approved = w.ID, w.Name, w.Position, a
@@ -343,6 +353,80 @@ func (s *Source) SetState(id, stateType string) (string, error) {
 		return "", err
 	}
 	return s.move(uid, team, stateType)
+}
+
+func (s *Source) read(id string) (i auto.Issue, team string, err error) {
+	var is struct{ Issue node }
+	if err := s.do(`query($id: String!) { issue(id: $id) { id identifier title description url state { name type } team { key } } }`, map[string]any{"id": id}, &is); err != nil {
+		return i, "", err
+	}
+	n := is.Issue
+	if n.ID == "" {
+		return i, "", fmt.Errorf("linear: issue %s not found", id)
+	}
+	if !s.allowed(n.Team.Key) {
+		return i, "", fmt.Errorf("linear: issue %s is in team %s, not in linear.team", id, n.Team.Key)
+	}
+	return auto.Issue{Source: "linear", Key: n.ID, ID: n.Identifier, Title: n.Title, URL: n.URL, Body: n.Description, Status: n.State.Name}, n.Team.Key, nil
+}
+
+// Read returns issue id as it stands now (auto.Specer).
+func (s *Source) Read(id string) (auto.Issue, error) {
+	i, _, err := s.read(id)
+	return i, err
+}
+
+// Write sets the description of issue was and, when given, its status, in one update (auto.Specer).
+// Linear has no conditional update, so the issue is read again right before it: an edit since was
+// was read gives auto.ErrChanged and writes nothing.
+func (s *Source) Write(was auto.Issue, body, status string) error {
+	input := map[string]any{"description": body}
+	if status != "" {
+		_, team, err := s.read(was.Key)
+		if err != nil {
+			return err
+		}
+		sid, err := s.stateID(team, status)
+		if err != nil {
+			return err
+		}
+		input["stateId"] = sid
+	}
+	cur, _, err := s.read(was.Key)
+	if err != nil {
+		return err
+	}
+	if cur.Body != was.Body || cur.Status != was.Status {
+		return auto.ErrChanged
+	}
+	var res struct {
+		IssueUpdate *struct{ Success bool }
+	}
+	if err := s.do(`mutation($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success } }`,
+		map[string]any{"id": cur.Key, "input": input}, &res); err != nil {
+		return err
+	}
+	if res.IssueUpdate == nil || !res.IssueUpdate.Success {
+		return fmt.Errorf("linear: issue %s was not updated", auto.Clean(was.ID))
+	}
+	return nil
+}
+
+// stateID is the id of team's workflow state named name, ignoring case.
+func (s *Source) stateID(team, name string) (string, error) {
+	var ws struct {
+		WorkflowStates struct{ Nodes []struct{ ID, Name string } }
+	}
+	if err := s.do(`query($team: String!, $name: String!) { workflowStates(filter: { team: { key: { eq: $team } }, name: { eqIgnoreCase: $name } }) { nodes { id name } } }`,
+		map[string]any{"team": team, "name": name}, &ws); err != nil {
+		return "", err
+	}
+	for _, w := range ws.WorkflowStates.Nodes {
+		if strings.EqualFold(w.Name, name) {
+			return w.ID, nil
+		}
+	}
+	return "", fmt.Errorf("linear: team %s: %w: %s", team, auto.ErrNoStatus, auto.Clean(name))
 }
 
 // AttachPR links url to issue id (UUID or identifier) as a "Pull request" attachment; Linear
@@ -377,7 +461,7 @@ const changesQuery = `query($first: Int!, $after: String, $filter: IssueFilter) 
 }`
 
 // Changes lists issues in the linear.* filters for the board sync. With an empty cursor (the
-// first sync) only issues in linear.states or auto.statuses are read; after that every issue updated
+// first sync) only issues in linear.states, auto.statuses or auto.spec_statuses are read; after that every issue updated
 // at or after cursor (Linear's own updatedAt, so no clock skew), whatever its state, so edits to linked
 // tasks are seen. The new cursor is the latest updatedAt read; it stays at cursor when the page
 // cap cut the read short, since pages need not come oldest first.
@@ -440,14 +524,14 @@ func (s *Source) Changes(cursor string) ([]Change, string, error) {
 }
 
 // NewWork reports whether an issue in the state named status counts as new work: its type is in
-// linear.states or its name in auto.statuses.
+// linear.states or its name in auto.statuses or auto.spec_statuses.
 func (s *Source) NewWork(stateType, status string) bool {
-	return slices.Contains(s.Filters.States, stateType) || s.Settings.Approved(status)
+	return slices.Contains(s.Filters.States, stateType) || s.Settings.Approved(status) || s.Settings.InSpec(status)
 }
 
-// MissingStatuses lists, per name in auto.statuses, the linear.team teams with no workflow state
-// of that name (smithy doctor); a name every team has is left out.
-func (s *Source) MissingStatuses() (map[string][]string, error) {
+// MissingStatuses lists, per name, the linear.team teams with no workflow state of that name (smithy
+// doctor); a name every team has is left out.
+func (s *Source) MissingStatuses(names []string) (map[string][]string, error) {
 	var ws struct {
 		WorkflowStates struct {
 			Nodes []struct {
@@ -458,7 +542,7 @@ func (s *Source) MissingStatuses() (map[string][]string, error) {
 	}
 	s.client = &http.Client{Timeout: 10 * time.Second} // inside the daemon's 20 s cap on a doctor run
 	var or []any
-	for _, n := range s.Settings.Statuses {
+	for _, n := range names {
 		or = append(or, map[string]any{"name": map[string]any{"eqIgnoreCase": n}})
 	}
 	if err := s.do(`query($filter: WorkflowStateFilter) { workflowStates(first: 250, filter: $filter) { nodes { name team { key } } } }`,
@@ -466,7 +550,7 @@ func (s *Source) MissingStatuses() (map[string][]string, error) {
 		return nil, err
 	}
 	out := map[string][]string{}
-	for _, n := range s.Settings.Statuses {
+	for _, n := range names {
 		for _, t := range s.Filters.Teams {
 			has := false
 			for _, w := range ws.WorkflowStates.Nodes {
