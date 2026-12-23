@@ -279,6 +279,32 @@ While deliveries arrive (the last verified one under 6 hours old), polling becom
 safety net: tend checks PRs every 30 minutes instead of every 2, and session links refresh
 every 10 minutes. With no webhook set up, polling stays as it is.
 
+## Repo rules as checks
+
+`smithy rules` reads a repo's `AGENTS.md`, `CLAUDE.md` and the files inside the repo they import with
+`@path`, and lists each rule with its file and line: what command can check it, or why none can. It
+uses no model. `--json` prints the same for scripts.
+
+| Kind | Rules it reads | Check |
+|---|---|---|
+| Tests, lint, type check | "Run `make test` before pushing", "`npm run lint` must pass", "All tests must pass" | the command in the rule or, when it names none, the one `smithy stack` finds; it must exist in the repo (a package.json script, a Makefile target, a tracked script, a known tool) |
+| Forbidden edits | "Never edit `CHANGELOG.md`", "`vendor/` must not be changed" | no new commit changes or deletes those files; new files pass |
+| Dependencies | "Go standard library only", "Allowed dependencies: `a`, `b`" | direct requires in go.mod, or `dependencies` in package.json |
+| Signed commits | "Commits must be signed" | each new commit has a signature; whose key made it is not checked |
+
+A rule with a condition ("after an API change"), an exception, a negation or any word the matcher
+doesn't know is listed as not checkable. So are files a tool regenerates, lockfiles included: a diff
+doesn't show who changed them.
+
+`smithy rules --ci` proposes `.github/workflows/smithy-rules.yml`, which runs the checks on pull
+requests with a read-only token and no secrets. `--hook` proposes `.githooks/pre-push`; use both for
+both, and `--only AGENTS.md:12,AGENTS.md:15` to pick rules. It prints the files, asks, then opens a PR
+from a new branch; your files, index and git settings stay as they are. Without a terminal it needs
+`--yes`, and in an agent's shell it only previews. It stops when the workflow or hook exists, when
+the repo or your clone already has hooks, and when a file it read the rules from differs from the
+PR's base. Each clone turns the hook on with `git config core.hooksPath .githooks`. The hook's test,
+lint and type check commands run on your working folder, not on a clean copy of the commits.
+
 ## Hooks (all optional)
 
 | Hook | Harness | Does |
