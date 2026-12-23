@@ -426,6 +426,9 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 	}
 	if k := getenv("SMITHY_SESSION_KEY"); k != "" && !o.ReadOnly {
 		env["SMITHY_SESSION"], env["SMITHY_SESSION_KEY"] = getenv("SMITHY_SESSION"), k
+		if v := getenv(ChatEnv); v != "" {
+			env[ChatEnv] = v
+		}
 	}
 	dir := ""
 	if o.Log != "" {

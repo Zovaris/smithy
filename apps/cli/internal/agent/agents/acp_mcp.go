@@ -32,6 +32,9 @@ func ACPMCPServers(o Options, getenv func(string) string) ([]acp.MCPServer, erro
 		}
 		if key := getenv("SMITHY_SESSION_KEY"); key != "" && !o.ReadOnly {
 			env["SMITHY_SESSION"], env["SMITHY_SESSION_KEY"] = getenv("SMITHY_SESSION"), key
+			if v := getenv(ChatEnv); v != "" {
+				env[ChatEnv] = v
+			}
 		}
 		servers = append(servers, acp.MCPServer{Name: "smithy", Command: KitMCP[0], Args: args, Env: env})
 	}

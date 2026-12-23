@@ -40,6 +40,7 @@ An MCP server on stdin/stdout that smithy agent gives every driven CLI:
   task_run, task_output
                in a daemon session: run a test, build or long command in the background; its
                digested result arrives later as a message in the session
+  model        in the session of a chat thread: the model a person names there
 --readonly keeps search, board_list, board_show, memory_search and config_get. Inputs are validated and output is capped.`
 
 // asker says who a secret_call comes from, for the question the user approves: what smithy started
@@ -140,6 +141,15 @@ func registerMcp() {
 					}
 					return a, nil
 				}))
+				if os.Getenv(agents.ChatEnv) != "" {
+					tools = append(tools, mcp.ModelTool(func() (mcp.Modeler, error) {
+						a, err := daemon.LocalAsker()
+						if err != nil {
+							return nil, err
+						}
+						return &api.BusClient{C: a.C, Key: key}, nil
+					}))
+				}
 			}
 			tools = append(tools, mcp.BusTools(os.Getenv("SMITHY_SESSION"), func() (mcp.Bus, error) {
 				a, err := daemon.LocalAsker()

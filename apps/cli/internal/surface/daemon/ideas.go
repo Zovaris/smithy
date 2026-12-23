@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
@@ -112,6 +113,10 @@ type idea struct {
 	OntoBranch string `json:"onto_branch,omitempty"`
 	Tries      int    `json:"tries,omitempty"` // how often creating failed and a person was asked
 	Error      string `json:"error,omitempty"`
+	// Pick is the model a person named to build it, PickNote what to say about that: an effort that was
+	// lowered, or why no model was set.
+	Pick     *agents.Pick `json:"pick,omitempty"`
+	PickNote string       `json:"pick_note,omitempty"`
 
 	seq int64 // the event that brought it: ideas are planned in this order
 }
@@ -137,7 +142,11 @@ func (it *idea) planID() string {
 	for _, t := range it.Tasks {
 		tasks = append(tasks, t.PlanTask)
 	}
-	b, _ := json.Marshal([]any{it.Team, it.Summary, it.Stack, it.Decisions, it.Packages, it.Installs, it.Missing, tasks})
+	all := []any{it.Team, it.Summary, it.Stack, it.Decisions, it.Packages, it.Installs, it.Missing, tasks}
+	if w := it.buildsWith(); w != "" {
+		all = append(all, it.Pick, w)
+	}
+	b, _ := json.Marshal(all)
 	h := sha256.Sum256(b)
 	return "intake:" + it.ID + "/plan-" + strconv.Itoa(it.Rev) + "-" + hex.EncodeToString(h[:6])
 }
@@ -577,6 +586,7 @@ func (sv *Server) plan(ctx context.Context, it idea) (next idea, answer string, 
 	if err := r.check(); err != nil {
 		return it, "", err
 	}
+	sv.planPick(ctx, &it, r.Model)
 	have := sv.toolInstalled
 	if have == nil {
 		have = installed
@@ -707,7 +717,7 @@ func (sv *Server) createTasks(ctx context.Context, id string) error {
 // record is the idea as smithy auto keeps it. Approved tasks that share a pull request share a branch;
 // one that is alone in its pull request, or that a person approves by itself, opens its own.
 func (it *idea) record(ready bool) auto.Idea {
-	out := auto.Idea{ID: it.ID, Title: text.Clip(text.FirstLine(text.Clean(it.Text)), 80), Ready: ready, Packages: it.Packages}
+	out := auto.Idea{ID: it.ID, Title: text.Clip(text.FirstLine(text.Clean(it.Text)), 80), Ready: ready, Packages: it.Packages, Pick: it.Pick}
 	source := "board"
 	if it.Team != "" {
 		source = "linear"
@@ -924,6 +934,10 @@ func planAnswer(said string) string {
 func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision, Outcome) error {
 	return func(d Decision, o Outcome) error {
 		id := ideaOf(d.ID)
+		if strings.HasPrefix(d.ID, "model:") {
+			sv.answerModel(d, o)
+			return nil
+		}
 		if id == "" {
 			if next == nil {
 				return nil
@@ -1096,6 +1110,9 @@ func (it *idea) planText() string {
 		return strings.Join(append(append(head, tail...), "Create these "+noun+"?"), "\n")
 	}
 	tail = append(tail, it.pullRequests())
+	if w := it.buildsWith(); w != "" {
+		tail = append(tail, w)
+	}
 	if len(it.Packages) > 0 {
 		tail = append(tail, "Adds packages: "+strings.Join(it.Packages, ", "))
 	}
@@ -1164,6 +1181,9 @@ func (it *idea) planDoc() string {
 		}
 	}
 	ls = append(ls, "", "## Tasks", "", it.pullRequests()+".")
+	if w := it.buildsWith(); w != "" {
+		ls = append(ls, "", w)
+	}
 	if len(it.Packages) > 0 {
 		ls = append(ls, "", "Adds packages: "+strings.Join(it.Packages, ", ")+".")
 	}

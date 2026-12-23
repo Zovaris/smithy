@@ -64,6 +64,10 @@ func (sv *Server) follow(it *idea, from string) (taken bool, err error) {
 	if l != nil {
 		it.Talk, title = transcript(sv.effectiveHistoryLocked(l)), l.s.Title
 		it.Project = cmp.Or(it.Project, l.s.Dir)
+		it.Pick = l.builds
+	}
+	if old != nil && it.Pick == nil {
+		it.Pick = old.Pick
 	}
 	sv.mu.Unlock()
 	switch {
@@ -158,6 +162,7 @@ func (sv *Server) talk(id, said, by string) error {
 	}
 	sv.mu.Lock()
 	it, sid := *sv.ideas[id], ""
+	p := sv.talkModelLocked(&it)
 	if l := sv.talkLocked(id); l != nil {
 		sid = l.s.ID
 	}
@@ -174,7 +179,7 @@ func (sv *Server) talk(id, said, by string) error {
 		if err := hasFolder(it.Project); err != nil {
 			return err
 		}
-		s, err := sv.newSessionIn(id, "", "", "", "", it.Project, msg, by, chatInstructions(it.Prompt))
+		s, err := sv.newSessionIn(id, "", p.Agent, p.Model, p.Effort, it.Project, msg, by, chatInstructions(it.Prompt))
 		if err != nil {
 			return err
 		}
@@ -531,8 +536,8 @@ func chatStatus(ctx context.Context, h *connect.Hub, server string, buf map[stri
 			h.Reply(ctx, s, "compacted-"+seq, "Compacted: earlier messages are now a summary.")
 		}
 	case KindSessionNotice:
-		var n struct{ Text, Fallback string }
-		if json.Unmarshal(e.Data, &n) == nil && n.Fallback != "" {
+		var n struct{ Text, Fallback, Chat string }
+		if json.Unmarshal(e.Data, &n) == nil && n.Fallback+n.Chat != "" {
 			h.Reply(ctx, s, "notice-"+seq, line1(n.Text, 300))
 		}
 	case KindSessionLimits:
