@@ -290,6 +290,8 @@ type Queued struct {
 	Model    string    `json:"model"`
 	Speed    string    `json:"speed"`
 	QueuedAt time.Time `json:"queued_at"`
+	// Pressed: a person started it with a button, not by the issue's status, so no status takes it back.
+	Pressed bool `json:"pressed,omitempty"`
 }
 
 // Launch is an issue `smithy auto take` turned into a task file.
@@ -1002,7 +1004,7 @@ func batchStarted(dir string) bool {
 	return false
 }
 
-type cardState struct{ batch, id, state string }
+type cardState struct{ batch, id, state, pr string }
 
 // cardStates are the cards with a state of every warden batch over dir.
 func cardStates(dir string) []cardState {
@@ -1032,9 +1034,10 @@ func cardStates(dir string) []cardState {
 			}
 			var card struct {
 				State string `json:"state"`
+				PR    string `json:"pr"`
 			}
 			if raw, err := os.ReadFile(filepath.Join(bd, c.Name())); err == nil && json.Unmarshal(raw, &card) == nil && card.State != "" {
-				out = append(out, cardState{b.Name(), strings.TrimSuffix(c.Name(), ".json"), card.State})
+				out = append(out, cardState{b.Name(), strings.TrimSuffix(c.Name(), ".json"), card.State, card.PR})
 			}
 		}
 	}

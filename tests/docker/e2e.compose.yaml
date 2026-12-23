@@ -5,6 +5,7 @@ services:
     env_file: !reset [] # never the .env of a real setup in this checkout
     environment:
       GH_TOKEN: e2e-github-token
+      LINEAR_API_KEY: lin_api_e2e # only here, as in .env: no agent gets it, so the daemon sends their reports
       GIT_AUTHOR_NAME: smithy e2e
       GIT_AUTHOR_EMAIL: e2e@example.invalid
       GIT_COMMITTER_NAME: smithy e2e

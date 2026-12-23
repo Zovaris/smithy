@@ -84,7 +84,6 @@ export SMITHY_REPO=/work/shop
 dc up -d >/dev/null 2>&1
 until_ok "the daemon" in_smithy curl -fsS http://127.0.0.1:7477/v1/hello
 printf %s "$discord_key" | in_smithy smithy auth set discord
-printf %s lin_api_e2e | in_smithy smithy auth set linear
 in_smithy smithy config set connect.channels '[
   {"name": "smithy", "app": "discord", "channel": "'$ideas'", "mode": "chat", "project": "/work/shop", "users": ["'$me'"]},
   {"name": "alerts", "app": "discord", "channel": "'$alerts'", "mode": "notify", "users": ["'$me'"]}

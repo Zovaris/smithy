@@ -1,6 +1,7 @@
 package auto
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -106,11 +107,37 @@ func (hb *Heartbeat) SessionRunning() bool {
 	return hb != nil && hb.SessionPID > 0 && AliveAs(hb.SessionPID, hb.SessionPS)
 }
 
-// procStart is the start time ps reports for pid ("" when unknown, as on Windows).
+// ticksPrefix marks a start that is counted from the boot, not told as a time.
+const ticksPrefix = "boot:"
+
+// procStart tells when pid started ("" when unknown, as on Windows). On Linux that is counted from
+// the boot: the time ps gives moves whenever the clock is corrected, as in Docker on a Mac.
 var procStart = func(pid int) string {
 	if runtime.GOOS == "windows" || pid <= 0 {
 		return ""
 	}
+	if s := bootStart("/proc", pid); s != "" {
+		return s
+	}
+	return psStart(pid)
+}
+
+// bootStart is "boot:<boot id>:<ticks>" for pid from the Linux process files in dir, "" elsewhere.
+func bootStart(dir string, pid int) string {
+	stat, err := os.ReadFile(filepath.Join(dir, strconv.Itoa(pid), "stat"))
+	if err != nil {
+		return ""
+	}
+	// The name in parentheses may hold anything, so the fields are counted after its end.
+	f := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
+	if len(f) < 20 {
+		return ""
+	}
+	boot, _ := os.ReadFile(filepath.Join(dir, "sys/kernel/random/boot_id"))
+	return ticksPrefix + strings.TrimSpace(string(boot)) + ":" + f[19]
+}
+
+func psStart(pid int) string {
 	out, err := exec.Command("ps", "-o", "lstart=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
 		return ""
@@ -118,7 +145,7 @@ var procStart = func(pid int) string {
 	return strings.Join(strings.Fields(string(out)), " ")
 }
 
-// ProcStart is the start time ps reports for pid ("" when unknown).
+// ProcStart tells when pid started, to know it again ("" when unknown).
 func ProcStart(pid int) string { return procStart(pid) }
 
 // AliveAs reports whether pid is alive and, when start is known, is still the process that
@@ -131,6 +158,9 @@ func AliveAs(pid int, start string) bool {
 		return true
 	}
 	now := procStart(pid)
+	if strings.HasPrefix(now, ticksPrefix) && !strings.HasPrefix(start, ticksPrefix) {
+		now = psStart(pid) // written before v0.33
+	}
 	return now == "" || now == start
 }
 
@@ -492,6 +522,9 @@ func (sv *Server) Cycle() time.Duration {
 	srcs, openErr := s.Open("")
 	if openErr != nil {
 		sv.logf("serve: %v", openErr)
+	}
+	if !sv.hb.SessionRunning() {
+		sv.keepUnsaid()
 	}
 	if len(srcs) > 0 {
 		sv.sendReports(srcs)

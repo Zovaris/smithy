@@ -286,8 +286,11 @@ func pullHead(pr string) (state, head string, err error) {
 	var v struct {
 		State string `json:"state"`
 		Head  string `json:"headRefOid"`
+		Fork  bool   `json:"isCrossRepository"`
 	}
-	err = ghx.PRView(pr, &v)
+	if err = ghx.PRView(pr, &v); err == nil && v.Fork {
+		err = errors.New(pr + " comes from a fork, which no task of smithy does")
+	}
 	return v.State, v.Head, err
 }
 

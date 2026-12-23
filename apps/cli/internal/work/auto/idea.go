@@ -709,7 +709,7 @@ func Again(batch, item string) (id string, err error) {
 	if l == nil {
 		return "", errors.New("smithy auto no longer knows that task")
 	}
-	q := Queued{Source: l.Source, Key: l.Key, ID: l.ID, Title: l.Title, URL: l.URL, QueuedAt: now()}
+	q := Queued{Source: l.Source, Key: l.Key, ID: l.ID, Title: l.Title, URL: l.URL, QueuedAt: now(), Pressed: true}
 	if fs, _ := filepath.Glob(filepath.Join(l.Dir, l.Item+"-*.md")); l.Dir != "" && l.Item != "" && len(fs) == 1 {
 		q.Body, q.Model, q.Speed = fromTask(fs[0])
 	}
