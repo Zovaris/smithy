@@ -161,7 +161,7 @@ func (f *fakeLinear) serve(t *testing.T) {
 		case strings.Contains(q.Query, "issue(id"):
 			w.Write([]byte(`{"data":{"issue":{"id":"uuid-1","team":{"key":"TK"}}}}`))
 		case strings.Contains(q.Query, "workflowStates"):
-			w.Write([]byte(`{"data":{"workflowStates":{"nodes":[{"id":"s-started","type":"started","position":1},{"id":"s-done","type":"completed","position":1}]}}}`))
+			w.Write([]byte(`{"data":{"workflowStates":{"nodes":[{"id":"s-started","name":"In Progress","type":"started","position":1},{"id":"s-done","name":"Done","type":"completed","position":1}]}}}`))
 		default:
 			w.Write([]byte(`{"data":{}}`))
 		}
@@ -377,28 +377,35 @@ func TestStatusRuleThroughTheBoard(t *testing.T) {
 
 // A run that starts and ends between two syncs is pushed, not mistaken for a new approval.
 func TestSyncDoesNotReopenWhatItHasNotPushed(t *testing.T) {
-	b := setup(t, map[string]string{"linear.team": "TK"})
-	f := &fakeLinear{issues: []map[string]any{statusIssue("Backlog", "backlog", "2026-11-24T10:00:00.000Z")}}
-	f.serve(t)
-	lin, err := linear.Open(auto.Settings{Statuses: []string{"Approved"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sync := func() {
-		t.Helper()
-		if err := b.Sync(lin, io.Discard); err != nil {
-			t.Fatal(err)
-		}
-	}
-	sync()
-	f.issues = []map[string]any{statusIssue("Todo", "unstarted", "2026-11-24T10:01:00.000Z")}
-	sync()
-	f.issues = []map[string]any{statusIssue("Approved", "unstarted", "2026-11-24T10:02:00.000Z")}
-	sync()
-	b.Set(1, map[string]string{"state": "done"})
-	sync()
-	sync()
-	if got, _ := b.Get(1); got.State != "done" {
-		t.Fatalf("task reopened: %+v", got)
+	for name, approvedFirst := range map[string]bool{"done after the approval synced": true, "both in one sync": false} {
+		t.Run(name, func(t *testing.T) {
+			b := setup(t, map[string]string{"linear.team": "TK"})
+			f := &fakeLinear{}
+			f.serve(t)
+			lin, err := linear.Open(auto.Settings{Statuses: []string{"Approved"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			sync := func() {
+				t.Helper()
+				if err := b.Sync(lin, io.Discard); err != nil {
+					t.Fatal(err)
+				}
+			}
+			f.issues = []map[string]any{statusIssue("Backlog", "backlog", "2026-11-24T10:00:00.000Z")}
+			sync()
+			f.issues = []map[string]any{statusIssue("Todo", "unstarted", "2026-11-24T10:01:00.000Z")}
+			sync()
+			f.issues = []map[string]any{statusIssue("Approved", "unstarted", "2026-11-24T10:02:00.000Z")}
+			if approvedFirst {
+				sync()
+			}
+			b.Set(1, map[string]string{"state": "done"})
+			sync()
+			sync()
+			if got, _ := b.Get(1); got.State != "done" {
+				t.Fatalf("task reopened: %+v", got)
+			}
+		})
 	}
 }
