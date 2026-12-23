@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 )
 
 var ownClients = []string{"openai", "deepseek", "gemini"}
@@ -236,4 +237,41 @@ func FuzzSSEReader(f *testing.F) {
 			t.Fatalf("sent %q, read %q", s, back)
 		}
 	})
+}
+
+type quiet struct{ apiloop.Sink }
+
+func (quiet) Text(string)       {}
+func (quiet) Usage(usage.Usage) {}
+
+// TestTooLongPromptIsCompacted runs the loop over a server that rejects the prompt once: the loop
+// knows a prompt that is too long only by the provider's message.
+func TestTooLongPromptIsCompacted(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ refusal, ok string }{
+		"openai": {
+			`{"error":{"message":"Your input exceeds the context window of this model.","code":"context_length_exceeded"}}`,
+			`{"type":"response.completed","response":{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"SUM"}]}]}}`,
+		},
+		"deepseek": {
+			`{"error":{"message":"This model's maximum context length is 65536 tokens.","type":"invalid_request_error"}}`,
+			`{"choices":[{"index":0,"delta":{"content":"SUM"},"finish_reason":"stop"}]}`,
+		},
+	} {
+		n := 0
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if n++; n == 1 {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = io.WriteString(w, tc.refusal)
+				return
+			}
+			_, _ = io.WriteString(w, "data: "+tc.ok+"\n\ndata: [DONE]\n\n")
+		}))
+		p, _ := Open(name, testKey, srv.URL)
+		res, err := apiloop.Run(context.Background(), p, req(), nil, quiet{}, apiloop.Options{Compact: true})
+		srv.Close()
+		if err != nil || res.Stop != apiloop.StopEnd || n != 3 {
+			t.Errorf("%s: %d requests (want refusal, summary, answer), stop %q, %v", name, n, res.Stop, err)
+		}
+	}
 }
