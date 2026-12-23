@@ -92,13 +92,17 @@ attempts:
 When every entry fails, the run stops with an error naming each. Try it without spending a limit:
 `SMITHY_FAKE_LIMIT=claude smithy daemon` makes every `claude…` entry count as limited.
 
-## Old keys
+## Settings from before the roster
 
-`models.<harness>.<tier>` and `roles.*` (`roles.main`, `cheap`, `strong`, `decisions`, `btw`) are
-deprecated. They keep working until a roster exists; the first load turns them into one roster
-(tiers from `models.*`, roles from `roles.*`; the old `judge` tier and `roles.decisions` become a
-`top` model with the `decide` role), and after that they are reported as deprecated. Without a roster,
-`smithy agent --role main|cheap|strong|decisions|btw` still runs `roles.<role>`; with one, use a role name.
+Up to 0.31 models lived in `models.<harness>.<tier>`, `roles.cheap`, `roles.strong` and
+`roles.decisions`. 0.32 turned them into a roster the first time it ran; from 0.33 on nothing reads
+them. If you skipped 0.32, run it once first (`smithy roster` is enough) or set your models again
+with `smithy onboard`. Until then smithy says there is no roster: `smithy route` prints `-`,
+`smithy agent --role <role>` stops, and a run with only a tier, or `smithy consult`, uses the CLI's
+default model and says so. `smithy config unset models` (and `roles.cheap`…) removes the leftovers.
+
+`roles.main` (new sessions) and `roles.btw` (`/btw`) are not models of the roster and stay as they
+are; without a roster `smithy agent --role main|btw` runs them.
 
 ## Custom providers
 

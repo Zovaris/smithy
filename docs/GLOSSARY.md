@@ -56,7 +56,7 @@ alt+1 and alt+2 already focus the split panes. `smithy stats` keeps 1–9 and 0 
   list for every harness: Settings → Roster on the web, `smithy roster` and `smithy onboard` in a
   terminal ([roster.md](roster.md)).
 - **Role**: what a model may do (orchestrate, plan, build, test, review, explore, docs, decide,
-  watch, or your own). Not a model selector: the old `roles.main` chains are deprecated.
+  watch, or your own). Not a model selector: `roles.main` is the model chain of new sessions.
 - **Task tree**: the children an agent starts with `spawn`, and theirs, kept across restarts; the
   agents panel and the web draw it under the parent at any depth.
 - **Tend**: smithy watching your PRs. Off leaves them alone, Watch tells you when one goes red or

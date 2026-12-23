@@ -25,7 +25,7 @@ access or what agents may do (`roster`, `guard.*`, `daemon.*`): those are the us
 
 - **Read freely.** Look a value up instead of guessing or asking the user for it.
 - **Change only on request.** Set a value when the user asked for that change, or when a skill
-  step says to save the user's answer (an unset tier, `ask.timeout`). Never to make your own
+  step says to save the user's answer (`ask.timeout`, a missing roster model). Never to make your own
   task pass: a cap you hit (`session.max`, `auto.max_per_day`, `agent.timeout`) is reported, not
   raised.
 - **One confirmation line.** After a change, say the key, the old and the new value, and the
