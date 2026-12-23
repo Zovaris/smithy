@@ -166,14 +166,20 @@ type chat struct {
 	file  string
 }
 
-func newChat(t *testing.T, sv *Server) *chat {
+func newChat(t *testing.T, sv *Server) *chat { t.Helper(); return newChatIn(t, sv, "ideas") }
+
+// newChatIn is newChat with channel 200 in mode.
+func newChatIn(t *testing.T, sv *Server, mode string) *chat {
 	t.Helper()
 	if os.Getenv("LINEAR_API_KEY") != "lin_api_test" {
 		withLinear(t, nil)
 	}
 	t.Setenv("DISCORD_API_KEY", strings.Repeat("A", 24)+".AbCdEf."+strings.Repeat("b", 27))
 	if err := config.Set(config.UserFile(), config.ChannelsKey, `[{"name":"alerts","app":"discord","channel":"100","mode":"notify","users":["6"]},
-		{"name":"ideas","app":"discord","channel":"200","mode":"ideas","users":["5"]}]`); err != nil {
+		{"name":"ideas","app":"discord","channel":"200","mode":"`+mode+`","users":["5"]}]`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AddProject(t.TempDir(), true); err != nil { // its sessions need a folder
 		t.Fatal(err)
 	}
 	c := &chat{T: t, room: &room{}, file: filepath.Join(t.TempDir(), "connect.json")}
@@ -191,7 +197,7 @@ func (c *chat) use(sv *Server) {
 		x.(*connect.Room).Bot = c.room
 	}
 	c.sv, c.ideas = sv, conns[1].(*connect.Room)
-	c.h = &connect.Hub{Conns: append(conns, sv.Inbox()), File: c.file, Kinds: inboxKinds, Input: sv.Input, Intake: sv.Intake, Free: FreeAnswer,
+	c.h = &connect.Hub{Conns: append(conns, sv.Inbox()), File: c.file, Kinds: inboxKinds, Input: sv.Input, Intake: sv.Intake, Start: sv.ChatStart, Free: FreeAnswer,
 		Answer: func(id, a, by string) error { _, err := sv.Answer(id, a, by); return err },
 		Log:    func(l string) { c.Log(l) }}
 	c.notes()
@@ -240,7 +246,7 @@ func TestAClearIdeaBecomesALinearIssueWithItsLinkInTheThread(t *testing.T) {
 	c.say("1", "", "nobody asked smithy")
 	c.say("2", "", "#smithy dark mode in the shop")
 	c.see("t2", "The plan comes here for you to approve")
-	p := c.see("t2", "Build this? Reply to change it.")
+	p := c.see("t2", "Build this? Reply to ask or to change it.")
 	if !strings.Contains(p.n.Text, "1. Dark mode\n") || p.n.Title != "Plan: dark mode in the shop" || p.n.Kind != "decision" {
 		t.Fatalf("plan %+v", p.n)
 	}
@@ -264,7 +270,7 @@ func TestAClearIdeaBecomesALinearIssueWithItsLinkInTheThread(t *testing.T) {
 	}
 	// Everything stayed in the thread, and the inbox has the plan and the link.
 	for _, p := range c.room.posts {
-		if p.place != "200/t2" {
+		if p.place != "200/t2" && !strings.Contains(p.n.Text, "Start with #smithy to have it planned.") {
 			t.Fatalf("posted in %s: %+v", p.place, p.n)
 		}
 	}
@@ -272,8 +278,9 @@ func TestAClearIdeaBecomesALinearIssueWithItsLinkInTheThread(t *testing.T) {
 	if err != nil || len(ns) != 2 || !strings.Contains(ns[0].Text, "https://linear.app/acme/issue/TK-1") || ns[0].Session != "" || ns[1].Answered == "" || !strings.Contains(ns[1].Text, "1. Dark mode") {
 		t.Fatalf("inbox %+v %v", ns, err)
 	}
+	answering(sv, "Any time.")
 	c.say("3", "t2", "thanks!")
-	c.see("t2", "This idea is closed")
+	c.see("t2", "Any time.")
 	if u := f.Unknown(); len(u) != 0 {
 		t.Fatalf("queries the fake does not know: %v", u)
 	}
@@ -522,7 +529,7 @@ func TestAPartialFailureSaysWhatExistsAndTriesAgain(t *testing.T) {
 	if n := f.Creates(); n != 3 { // a, then b twice
 		t.Fatalf("%d tries", n)
 	}
-	c.press(p, "try again", "5")
+	c.press(p, "Try again", "5")
 	eventually(t, "the second report", func() bool {
 		c.notes()
 		q, _ := c.room.last("200/t1", "Not created:")

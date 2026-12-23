@@ -229,7 +229,7 @@ func (sv *Server) Ingest(e events.Event, source string) {
 	switch e.Kind {
 	case "spec_written", "spec_failed":
 		sv.tellSpec(e)
-	case "idea_pr", "idea_closed", "idea_unmerged", "outcome", "retry_stronger":
+	case "idea_pr", "idea_closed", "idea_show", "idea_shipped", "idea_unshipped", "idea_unmerged", "outcome", "retry_stronger":
 		sv.tellBuild(e)
 	case "secret_ask":
 		if source == ProxySource {

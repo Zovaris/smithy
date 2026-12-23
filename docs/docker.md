@@ -83,7 +83,8 @@ that holds them (not to the clone itself). On Linux it must belong to uid 10001
 ## 4. Discord
 
 Sections 4 and 5 need v0.33 or later (`docker compose exec smithy smithy version`; a build from a
-checkout says `dev`). Two text channels: one takes ideas, the other gets the news.
+checkout says `dev`). Two text channels: in one you talk with smithy and have
+things built, the other gets the news.
 
 1. **The bot.** In the [Discord developer portal](https://discord.com/developers/applications) click
    New Application. On its **Bot** page turn on **Message Content Intent** (the other two privileged
@@ -106,7 +107,7 @@ Store the token, then the channels, with your ids in place of the `<…>`:
 ```sh
 docker compose exec smithy smithy auth set discord      # paste the bot token; it is not shown
 docker compose exec smithy smithy config set connect.channels '[
-  {"name": "ideas", "app": "discord", "channel": "<ideas channel id>", "mode": "ideas",
+  {"name": "smithy", "app": "discord", "channel": "<smithy channel id>", "mode": "chat",
    "project": "/work/<repo>", "users": ["<your user id>"]},
   {"name": "alerts", "app": "discord", "channel": "<alerts channel id>", "mode": "notify",
    "users": ["<your user id>"]}
@@ -116,7 +117,7 @@ docker compose exec smithy smithy config set connect.channels '[
 Ids go in double quotes. The daemon picks a change up in a few seconds, without a restart. Only the
 `users` of a channel are heard there. To test, run `docker compose exec -it smithy smithy` and type
 `/channels test`: each channel gets a message. `/channels` alone says why one is off. Every field, and a
-channel that chats with an agent: [Chat channels](settings.md#chat-channels).
+channel that only takes ideas: [Chat channels](settings.md#chat-channels).
 
 ## 5. Linear
 
@@ -137,16 +138,23 @@ docker compose exec smithy smithy auto on
 
 ## 6. From an idea to a pull request
 
-1. Write `#smithy dark mode in the shop` in the ideas channel. Without `#smithy` (or a mention of the bot)
-   a message is ignored. The bot opens a thread, studies the project and posts the plan: a summary, what
-   it decided and the tasks. `plan.md` next to it has all of it, with the spec of every task. It may ask up
-   to three questions first.
-2. To change the plan, reply in the thread. A new plan comes, up to five times.
+A message in the smithy channel talks: the bot opens a thread and answers there, about the project or
+anything else. `#smithy` builds.
+
+1. Write `#smithy dark mode in the shop` in the channel, or `#smithy` in the thread of a conversation to
+   have what you talked about planned. The bot studies the project and posts the plan in the thread: a
+   summary, what it decided and the tasks. `plan.md` next to it has all of it, with the spec of every
+   task. It may ask up to three questions first.
+2. Reply in the thread to ask about the plan or to change it. An answer leaves the plan and its buttons as
+   they are; a change brings a new plan, up to five times.
 3. Press **Approve**. The issues are created in Linear with their specs, in **Approved**, and smithy builds
    them in order. With **Manual** they are created in Triage or the first backlog status and each is built
    when you move it to **Approved**. **Cancel** creates nothing.
-4. The thread says when a pull request is ready, and when a task is blocked, why and what to do. Merge the
-   pull request on GitHub: its issues then move to Done, and the tasks that wait for it start.
+4. When a task is blocked, the thread says why. Talk about it there to sort it out, then press **Try
+   again**, or **Stop** to leave it.
+5. The thread says when a pull request is ready. Merge it on GitHub: its issues then move to Done, and the
+   tasks that wait for it start. You can go on talking in the thread, and `#smithy` there plans what comes
+   next.
 
 A small idea is one pull request; the plan says how many a larger one gets. The tasks of one pull request
 are merged into a branch `idea/…` as each turns green, so the repo's CI must run on pull requests to that

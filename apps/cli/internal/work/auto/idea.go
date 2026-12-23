@@ -1,8 +1,11 @@
 package auto
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -21,6 +24,8 @@ type Idea struct {
 	Ready  bool        `json:"ready"` // every issue and relation exists; until then none of them starts
 	PRs    []IdeaPR    `json:"prs,omitempty"`
 	Issues []IdeaIssue `json:"issues"`
+	// At is when it was approved, in a form that sorts.
+	At string `json:"at,omitempty"`
 	// Packages are the new dependencies a person approved, Wanted the ones a worker asked for since.
 	Packages []string `json:"packages,omitempty"`
 	Wanted   []string `json:"wanted,omitempty"`
@@ -33,6 +38,10 @@ type IdeaPR struct {
 	URL    string `json:"url,omitempty"`
 	Merged bool   `json:"merged,omitempty"`
 	Closed bool   `json:"closed,omitempty"` // without merging, by a person
+	// Of a change to an open pull request (Update): Branch starts at its branch From, goes back into it
+	// once every task is in, and then URL is Update.
+	From   string `json:"from,omitempty"`
+	Update string `json:"update,omitempty"`
 }
 
 // IdeaIssue is one task of an idea. PR is the index of its pull request in Idea.PRs, -1 when it opens
@@ -70,9 +79,10 @@ type Linker interface {
 
 // RecordIdea keeps i; recording it again changes what a person approved and keeps how far it got.
 func RecordIdea(i Idea) error {
+	i.At = cmp.Or(i.At, now().UTC().Format("2006-01-02T15:04:05.000000Z"))
 	return update(func(st *State) error {
 		if old := st.Ideas[i.ID]; old != nil {
-			i.Wanted = old.Wanted
+			i.Wanted, i.At = old.Wanted, old.At
 			for _, p := range old.Packages {
 				if !slices.Contains(i.Packages, p) {
 					i.Packages = append(i.Packages, p)
@@ -376,7 +386,16 @@ func (sv *Server) ideaWork(building bool) {
 			case building || !st.allIn(i, n):
 				continue
 			default:
-				if p.URL, err = sv.openPR(i, n); err != nil {
+				if p.Update != "" {
+					if state, _, err := sv.prOutcome(p.Update); err != nil {
+						continue
+					} else if state == "OPEN" && sv.pushOnto(p.Branch, p.From) == nil {
+						p.URL = p.Update
+					}
+				}
+				if p.URL != "" {
+					sv.showAgain(p.URL)
+				} else if p.URL, err = sv.openPR(i, n); err != nil {
 					sv.logf("serve: pull request of %s: %v", p.Branch, err)
 					continue
 				}
@@ -465,8 +484,37 @@ func (sv *Server) openIdeaPR(i *Idea, n int) (string, error) {
 	return ghx.PRCreate(base, i.PRs[n].Branch, Clean(i.prTitle(n)), f.Name(), false)
 }
 
-// startBranch makes the idea branch on origin from the default branch as it is now, unless it exists.
-func startBranch(dir, branch string) error {
+// pushOnto moves branch from, that of an open pull request, on to the end of branch. It never forces.
+func (sv *Server) pushOnto(branch, from string) error {
+	_, err := ghx.Git(ghx.Exec{}, sv.Opt.Cwd, "fetch", "-q", "origin", "refs/heads/"+branch)
+	if err == nil {
+		_, err = ghx.Git(ghx.Exec{}, sv.Opt.Cwd, "push", "-q", "origin", "FETCH_HEAD:refs/heads/"+from)
+	}
+	if err != nil {
+		sv.logf("serve: %s was not added to %s, it gets a pull request of its own: %v", branch, from, err)
+	}
+	return err
+}
+
+// branchFrom is the branch an idea branch starts at, "" for the default one.
+func branchFrom(branch string) string {
+	st, err := Load()
+	if err != nil {
+		return ""
+	}
+	for _, i := range st.Ideas {
+		for _, p := range i.PRs {
+			if p.Branch == branch {
+				return p.From
+			}
+		}
+	}
+	return ""
+}
+
+// startBranch makes the idea branch on origin from branch base ("" is the default one) as it is now, unless
+// it exists.
+func startBranch(dir, branch, base string) error {
 	git := func(args ...string) (string, error) {
 		out, err := ghx.Git(ghx.Exec{}, dir, args...)
 		if err != nil {
@@ -479,11 +527,12 @@ func startBranch(dir, branch string) error {
 		return err
 	}
 	if have == "" {
-		base, err := defaultBranch(dir)
-		if err != nil {
-			return err
+		if base == "" {
+			if base, err = defaultBranch(dir); err != nil {
+				return err
+			}
 		}
-		if _, err := git("fetch", "-q", "origin", base); err != nil {
+		if _, err := git("fetch", "-q", "origin", "refs/heads/"+base); err != nil {
 			return err
 		}
 		if _, err := git("push", "-q", "origin", "FETCH_HEAD:refs/heads/"+branch); err != nil {
@@ -534,4 +583,106 @@ func (sv *Server) tellUnmerged(dir string) {
 			}
 		}
 	}
+}
+
+// Step is how far the build of one issue of an idea is, with its latest Launch (nil: none yet).
+type Step struct {
+	IdeaIssue
+	Launch *Launch
+	Queued bool
+	Waits  []string // the ids of the issues it waits for
+	Card   string   // warden's card of the launch, as <batch>/<item>
+	Stage  string   // the state on that card
+	Pull   string   // the pull request that a person merges
+}
+
+// Steps are the issues of idea id in order, nil when smithy auto does not know it.
+func Steps(id string) []Step {
+	st, err := Load()
+	if err != nil || st.Ideas[id] == nil {
+		return nil
+	}
+	var out []Step
+	i := st.Ideas[id]
+	for k := range i.Issues {
+		x := &i.Issues[k]
+		s := Step{IdeaIssue: *x, Launch: st.launchOf(x)}
+		for _, q := range st.Queue {
+			if x.is(q.Source, q.Key, q.URL) {
+				s.Queued = true
+				s.Waits, _ = st.waits(q)
+			}
+		}
+		if l := s.Launch; l != nil {
+			s.Pull = l.PR
+			for _, c := range cardStates(l.Dir) {
+				if c.id == l.Item || strings.HasSuffix(c.id, "-"+l.Item) {
+					s.Card, s.Stage = c.batch+"/"+c.id, c.state
+				}
+			}
+		}
+		if i.branch(x) != "" {
+			s.Pull = i.PRs[x.PR].URL
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// ErrStarted: the issue was queued or launched again since.
+var ErrStarted = errors.New("it was started again already")
+
+// Again queues the issue of an idea that item of batch built, as approving it again in its tracker
+// does: it starts afresh with its text as it is now and its retries back. It is ErrStarted when that
+// launch is not the issue's latest.
+func Again(batch, item string) (id string, err error) {
+	find := func(st *State) *Launch {
+		for _, ls := range st.Launched {
+			for k := range ls {
+				if l := &ls[k]; l.item(batch, item) {
+					if _, x := st.ideaOf(l.Source, l.Key, l.URL); x != nil {
+						return l
+					}
+				}
+			}
+		}
+		return nil
+	}
+	st, err := Load()
+	if err != nil {
+		return "", err
+	}
+	l := find(st)
+	if l == nil {
+		return "", errors.New("smithy auto no longer knows that task")
+	}
+	q := Queued{Source: l.Source, Key: l.Key, ID: l.ID, Title: l.Title, URL: l.URL, QueuedAt: now()}
+	if fs, _ := filepath.Glob(filepath.Join(l.Dir, l.Item+"-*.md")); l.Dir != "" && l.Item != "" && len(fs) == 1 {
+		q.Body, q.Model, q.Speed = fromTask(fs[0])
+	}
+	if s, err := LoadSettings(); err == nil {
+		srcs, _ := s.Open("")
+		for _, src := range srcs {
+			if r, ok := src.(Specer); ok && src.Name() == l.Source {
+				if i, err := r.Read(l.Key); err == nil && i.Title != "" {
+					q.Title, q.Body = i.Title, i.Body
+				}
+			}
+		}
+	}
+	return l.ID, update(func(st *State) error {
+		l := find(st)
+		if l == nil {
+			return ErrStarted
+		}
+		if last := st.launch(q.Source, q.Key); last != l || st.queued(q.Source, q.Key) {
+			return ErrStarted
+		}
+		if st.running(q.Source, q.Key) { // its orchestrator is at another task: flushPending queues it
+			setKey(&st.Pending, q.ref(), q)
+			return nil
+		}
+		st.requeue(q)
+		return nil
+	})
 }

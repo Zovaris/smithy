@@ -191,7 +191,7 @@ esac
 	old := posted("200", "plain Node")
 	dc.Say(old.Place, "5", "use Bun")
 	plan := posted("200", "Bun, as you asked")
-	for _, s := range []string{"dark mode in the shop", "1. Dark mode\n2. Remember the choice\n3. Search\n2 pull requests: 1-2, 3\n", "Missing on this machine: flutter", "Build this? Reply to change it."} {
+	for _, s := range []string{"dark mode in the shop", "1. Dark mode\n2. Remember the choice\n3. Search\n2 pull requests: 1-2, 3\n", "Missing on this machine: flutter", "Build this? Reply to ask or to change it."} {
 		if !strings.Contains(strings.ReplaceAll(plan.Text, `\`, ""), s) {
 			t.Fatalf("the plan lacks %q: %q", s, plan.Text)
 		}
@@ -300,14 +300,14 @@ esac
 		if p.Channel != "200" {
 			continue
 		}
-		if p.Place != plan.Place {
+		if p.Place != plan.Place && !strings.Contains(p.Text, "to have it planned") {
 			t.Errorf("outside the idea's thread: %+v", p)
 		}
-		if p.Text != "" {
+		if p.Place == plan.Place && p.Text != "" {
 			thread = append(thread, p.Text)
 		}
 	}
-	if len(thread) != 9 { // taken, plan, changing, plan, outdated, created, one not merged, two pull requests
+	if len(thread) != 9 { // taken, plan, reading, plan, outdated, created, one not merged, two pull requests
 		t.Errorf("the thread got %d: %q", len(thread), thread)
 	}
 	posted("100", pulls+"90")

@@ -90,20 +90,38 @@ func Ship(pr, head string) error {
 	})
 }
 
-type pull struct{ idea, url, title string }
+type pull struct{ idea, at, url, title string }
 
-// pulls are the open pull requests of ideas that end in the default branch.
+// pulls are the open pull requests of ideas that end in the default branch. One that a change is being
+// built for is left out until the change is in.
 func (st *State) pulls() (out []pull) {
+	changing, by := map[string]bool{}, map[string]string{}
+	for _, i := range st.Ideas {
+		for _, p := range i.PRs {
+			switch {
+			case p.Update == "":
+			case p.URL == "":
+				changing[p.Update] = true
+			case p.URL == p.Update:
+				if by[p.URL] < i.At {
+					by[p.URL] = i.At
+				}
+			}
+		}
+	}
+	defer func() {
+		out = slices.DeleteFunc(out, func(p pull) bool { return changing[p.url] || by[p.url] > p.at })
+	}()
 	for _, i := range st.openIdeas() {
 		for n, p := range i.PRs {
 			if p.URL != "" && !p.Merged && !p.Closed {
-				out = append(out, pull{i.ID, p.URL, i.prTitle(n)})
+				out = append(out, pull{i.ID, i.At, p.URL, i.prTitle(n)})
 			}
 		}
 		for k := range i.Issues {
 			x := &i.Issues[k]
 			if l := st.launchOf(x); l != nil && l.PR != "" && i.branch(x) == "" && !x.Merged && x.State == "" {
-				out = append(out, pull{i.ID, l.PR, x.Title})
+				out = append(out, pull{i.ID, i.At, l.PR, x.Title})
 			}
 		}
 	}
@@ -164,6 +182,50 @@ func (sv *Server) keepShow(pr string, f func(*Show)) {
 	}
 }
 
+// showAgain forgets what was shown of pull request pr: it changed.
+func (sv *Server) showAgain(pr string) {
+	sv.keepShow(pr, func(x *Show) { *x = Show{PR: pr} })
+}
+
+// LastShown is the open pull request of idea id that a person saw last, nil when there is none, with its
+// branch.
+func LastShown(id string) (sh *Show, branch string) {
+	st, err := Load()
+	if err != nil {
+		return nil, ""
+	}
+	for _, x := range st.Shows {
+		if x.Idea == id && x.Done && !x.Shipped && (sh == nil || x.At.After(sh.At)) {
+			sh = x
+		}
+	}
+	if sh == nil {
+		return nil, ""
+	}
+	var v struct {
+		State string `json:"state"`
+		Head  string `json:"headRefName"`
+	}
+	if ghx.PRView(sh.PR, &v) != nil || v.State != "OPEN" || v.Head == "" {
+		return nil, ""
+	}
+	return sh, v.Head
+}
+
+// WasShown reports whether something of idea id was shown, merged or not.
+func WasShown(id string) bool {
+	st, err := Load()
+	if err != nil {
+		return false
+	}
+	for _, x := range st.Shows {
+		if x.Idea == id && x.Done {
+			return true
+		}
+	}
+	return false
+}
+
 // ship merges a pull request that is open, unchanged since it was shown and green.
 func (sv *Server) ship(sh Show) {
 	state, head, err := sv.pullHead(sh.PR)
@@ -186,12 +248,28 @@ func (sv *Server) ship(sh Show) {
 	if why = Clean(proof.Redact(why)); why == "" {
 		sv.keepShow(sh.PR, func(x *Show) { x.Shipped, x.Stuck = true, "" })
 		sv.logf("merged %s", sh.PR)
+		sv.followMain()
 		_ = events.Append(events.Event{Kind: "idea_shipped", ID: sh.Idea, PR: sh.PR, Detail: sh.Title})
 		return
 	}
 	if sh.Stuck == "" {
 		sv.keepShow(sh.PR, func(x *Show) { x.Stuck = why })
 		_ = events.Append(events.Event{Kind: "idea_unshipped", ID: sh.Idea, PR: sh.PR, Detail: why})
+	}
+}
+
+// followMain brings the project folder up to what was merged, when it is on the default branch: the
+// next plan reads it. It never overwrites a change there.
+func (sv *Server) followMain() {
+	base, err := defaultBranch(sv.Opt.Cwd)
+	if err != nil {
+		return
+	}
+	if on, err := ghx.Git(ghx.Exec{}, sv.Opt.Cwd, "rev-parse", "--abbrev-ref", "HEAD"); err != nil || strings.TrimSpace(on) != base {
+		return
+	}
+	if _, err := ghx.Git(ghx.Exec{}, sv.Opt.Cwd, "pull", "-q", "--ff-only", "origin", base); err != nil {
+		sv.logf("serve: %s was not updated after the merge: %v", sv.Opt.Cwd, err)
 	}
 }
 

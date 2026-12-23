@@ -482,6 +482,7 @@ export type Session = {
   prs?: string[];
   links?: string[];
   parent?: string;
+  thread?: string;
   fork_of?: string;
   fork_at?: number;
   cut_from?: string;

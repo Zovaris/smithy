@@ -563,7 +563,7 @@ func (sv *Server) Cycle() time.Duration {
 		default:
 			var err error
 			if r.Branch != "" {
-				err = startBranch(sv.Opt.Cwd, r.Branch)
+				err = startBranch(sv.Opt.Cwd, r.Branch, branchFrom(r.Branch))
 			}
 			if err == nil {
 				err = sv.launch(r.Dir)

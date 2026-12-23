@@ -78,16 +78,9 @@ func (h *Hub) startIdea(ctx context.Context, c Connector, in Inbound, req Reques
 		h.mu.Unlock()
 		thread = t // "" when it failed: send tries once more, then uses the channel itself
 	}
-	if l, ok := c.(interface {
-		Link(context.Context, Inbound) string
-	}); ok {
-		req.URL = l.Link(ctx, in)
-	}
+	req.URL = linkOf(ctx, c, in)
 	h.mu.Lock()
-	h.st.Chats[key] = true
-	if thread != "" {
-		h.st.Threads[key] = thread
-	}
+	h.bind(name, Qualify(server, req.ID), thread, true)
 	h.save()
 	h.mu.Unlock()
 	err := intake(req)
@@ -97,10 +90,26 @@ func (h *Hub) startIdea(ctx context.Context, c Connector, in Inbound, req Reques
 	h.mu.Lock()
 	delete(h.st.Chats, key)
 	delete(h.st.Threads, key)
+	delete(h.st.Hears, name+"|"+thread)
 	h.save()
 	h.mu.Unlock()
-	h.tell(ctx, c, cmp.Or(thread, in.Thread), Note{Kind: KindIdea, Title: "Idea not taken", Text: text.Clean(err.Error())})
+	h.tell(ctx, c, cmp.Or(thread, in.Thread), notTaken(err))
 	return err
+}
+
+func notTaken(err error) Note {
+	return Note{Kind: KindIdea, Title: "Idea not taken", Text: text.Clean(err.Error())}
+}
+
+// linkOf is the web link of message in on c, "" when there is none.
+func linkOf(ctx context.Context, c Connector, in Inbound) string {
+	l, ok := c.(interface {
+		Link(context.Context, Inbound) string
+	})
+	if !ok {
+		return ""
+	}
+	return l.Link(ctx, in)
 }
 
 // wantsIdea reports whether c takes n, a note about an idea. The channel the idea came from takes

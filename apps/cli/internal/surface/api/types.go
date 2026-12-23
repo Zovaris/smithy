@@ -295,7 +295,7 @@ type Session struct {
 	Provider string `json:"provider,omitempty"`
 	Effort   string `json:"effort,omitempty"`
 	Dir      string `json:"dir"`
-	// Instructions are the standing ones of the chat channel that started the session.
+	// Instructions are the standing ones of a session in a chat, the channel's prompt last.
 	Instructions string    `json:"instructions,omitempty"`
 	Title        string    `json:"title"`
 	Status       string    `json:"status"`
@@ -308,6 +308,8 @@ type Session struct {
 	PRs    []string     `json:"prs,omitempty"`
 	Links  []string     `json:"links,omitempty"`
 	Parent string       `json:"parent,omitempty"`
+	// Thread is the chat idea in whose thread the session answers.
+	Thread string `json:"thread,omitempty"`
 	// ForkOf is the session this one was forked from, at its message ForkAt (that message's
 	// event seq); the fork starts with the conversation up to it.
 	ForkOf string `json:"fork_of,omitempty"`
