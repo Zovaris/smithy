@@ -107,7 +107,9 @@ type Server struct {
 	Push *Pusher
 	// TrustedProxies (daemon.trusted_proxies) are the proxies whose X-Forwarded-For or
 	// CF-Connecting-IP names the real client, for the pairing limits and last-seen addresses.
+	// The container port also serves these peers (fromDockerHost).
 	TrustedProxies []*net.IPNet
+	routeFile      string // tests: the route table defaultGateways reads; empty: /proc/net/route
 	// Cloudflared, when set, replaces running cloudflared for a quick tunnel to target (tests).
 	Cloudflared func(ctx context.Context, target string) (*tunnel.Tunnel, error)
 	cf          cfState
@@ -599,8 +601,10 @@ func (sv *Server) Handler() http.Handler {
 }
 
 // ContainerHandler is the SMITHY_DAEMON_LISTEN_ALL listener, the one a container's published port
-// reaches. Every /v1 route but GET /v1/hello needs the daemon token with a loopback Host, checked
-// as on the loopback listener (Authorize). The one exception is a true CORS preflight from a listed
+// reaches. It is plain HTTP, so it serves only the Docker host itself (fromDockerHost) and refuses
+// anything else on every route, hello included: a client that checks a server asks hello first, and
+// without an answer it never sends a token. Every /v1 route but GET /v1/hello needs the daemon token
+// with a loopback Host, checked as on the loopback listener (Authorize). The one exception is a true CORS preflight from a listed
 // origin (answersPreflight), which cors answers without reaching any route. Paired devices and
 // Tailscale logins are refused here: only the daemon token passes, and that includes the pairing and
 // webhook routes, which the loopback listener serves without it. The web shell's files carry no
@@ -609,6 +613,10 @@ func (sv *Server) Handler() http.Handler {
 func (sv *Server) ContainerHandler() http.Handler {
 	h := sv.Handler()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !sv.fromDockerHost(r) {
+			http.Error(w, offHostText, http.StatusForbidden)
+			return
+		}
 		p := r.URL.Path
 		if p == "/v1/update" {
 			http.Error(w, "update the daemon from the host, not through the container port", http.StatusForbidden)
