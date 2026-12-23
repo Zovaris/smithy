@@ -18,7 +18,9 @@ func TestAPersonChangesTheMode(t *testing.T) {
 	sv.mu.Lock()
 	sv.sessions["s-1"] = &live{s: Session{ID: "s-1"}}
 	sv.mu.Unlock()
-	post := func(body string) int { return do(t, "POST", u+"/v1/asks", body, map[string]string{"Authorization": "Bearer " + testToken}).StatusCode }
+	post := func(body string) int {
+		return do(t, "POST", u+"/v1/asks", body, map[string]string{"Authorization": "Bearer " + testToken}).StatusCode
+	}
 	if c := post(`{"id":"mode:auto/k1","question":"Free pizza?","options":["yes"],"session":"nobody"}`); c != 400 {
 		t.Fatalf("asked for no session: %d", c)
 	}

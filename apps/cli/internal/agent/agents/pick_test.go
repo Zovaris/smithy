@@ -79,3 +79,30 @@ func TestAChosenModelRunsTheTask(t *testing.T) {
 		t.Errorf("another task keeps the roster: %q", got)
 	}
 }
+
+// The mark of a chat session reaches its own MCP server and no agent it starts.
+func TestOnlyTheChatSessionsMCPServerIsMarked(t *testing.T) {
+	old := KitMCP
+	t.Cleanup(func() { KitMCP = old })
+	KitMCP = []string{"/bin/smithy", "mcp"}
+	t.Setenv("SMITHY_CONFIG", filepath.Join(t.TempDir(), "config.json"))
+	env := map[string]string{"SMITHY_SESSION": "s-1", "SMITHY_SESSION_KEY": "k1", ChatEnv: "1"}
+	get := func(k string) string { return env[k] }
+	for ro, want := range map[bool]string{false: "1", true: ""} {
+		servers, err := ACPMCPServers(Options{ReadOnly: ro}, get)
+		if err != nil || len(servers) == 0 || servers[0].Env[ChatEnv] != want {
+			t.Errorf("read-only %v: %+v %v", ro, servers, err)
+		}
+		log := filepath.Join(t.TempDir(), "x.log")
+		if _, err := RunKit("claude", Options{Log: log, ReadOnly: ro}, get); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(filepath.Join(log+".kit", "claude-mcp.json"))
+		if strings.Contains(string(b), ChatEnv) == ro {
+			t.Errorf("read-only %v: %s", ro, b)
+		}
+	}
+	if e := strings.Join(Env([]string{ChatEnv + "=1", "A=1"}, Spec{Harness: "claude"}, Options{}), " "); strings.Contains(e, ChatEnv) {
+		t.Errorf("an agent it starts is marked too: %s", e)
+	}
+}
