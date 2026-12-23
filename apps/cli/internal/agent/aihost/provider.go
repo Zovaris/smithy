@@ -165,7 +165,7 @@ func (p anthropicP) Stream(ctx context.Context, r apiloop.Request, onText func(s
 	s := p.c.Messages.NewStreaming(ctx, params)
 	defer s.Close()
 	var msg anthropic.Message
-	var readKnown bool
+	var readKnown, stopped bool
 	for s.Next() {
 		ev := s.Current()
 		if ev.Type == "message_start" {
@@ -173,6 +173,7 @@ func (p anthropicP) Stream(ctx context.Context, r apiloop.Request, onText func(s
 		} else if ev.Type == "message_delta" {
 			readKnown = readKnown || ev.Usage.JSON.CacheReadInputTokens.Valid()
 		}
+		stopped = stopped || ev.Type == "message_stop"
 		if err := msg.Accumulate(ev); err != nil {
 			return apiloop.Reply{}, err
 		}
@@ -182,6 +183,9 @@ func (p anthropicP) Stream(ctx context.Context, r apiloop.Request, onText func(s
 	}
 	if err := s.Err(); err != nil {
 		return apiloop.Reply{}, statusErr(err)
+	}
+	if !stopped && msg.StopReason == "" {
+		return apiloop.Reply{}, errEarlyEnd
 	}
 	rep := apiloop.Reply{Usage: usage.Usage{Input: msg.Usage.InputTokens, Output: msg.Usage.OutputTokens,
 		CacheRead: msg.Usage.CacheReadInputTokens, CacheWrite: msg.Usage.CacheCreationInputTokens, CacheReadKnown: readKnown}}
