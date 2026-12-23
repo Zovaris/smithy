@@ -268,9 +268,9 @@ func TestTagChannelDropsWhatIsNotForSmithy(t *testing.T) {
 	g.evs <- said("1", "100", "53", "5", "please #Smithy fix three")
 	g.evs <- said("1", "200", "54", "5", "#smithy")
 	g.evs <- said("1", "200", "55", "5", "<@!77>, dark mode")
-	got := did.wait(t, 4)
+	did.wait(t, 4)
 	time.Sleep(50 * time.Millisecond)
-	if got = did.all(); !slices.Equal(got, []string{"start fix it in  prompt ", "start fix two in  prompt ", "start please fix three in  prompt ", "idea dark mode in  discord:5"}) {
+	if got := did.all(); !slices.Equal(got, []string{"start fix it in  prompt ", "start fix two in  prompt ", "start please fix three in  prompt ", "idea dark mode in  discord:5"}) {
 		t.Fatalf("got %q", got)
 	}
 	if a.mu.Lock(); a.n != 3 {
