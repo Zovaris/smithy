@@ -45,6 +45,17 @@ RUN set -eu; \
     done; \
     rm -f /tmp/catalog.go; npm cache clean --force
 
+# What the projects need to build and test: agents cannot install it. Node and npm are in the base
+# image. NPM_TOOLS are npm packages with a command, APT_TOOLS are Debian packages.
+ARG NPM_TOOLS="bun"
+ARG APT_TOOLS=""
+RUN set -eu; \
+    if [ -n "$APT_TOOLS" ]; then \
+      apt-get update; apt-get install -y --no-install-recommends $APT_TOOLS; rm -rf /var/lib/apt/lists/*; \
+    fi; \
+    if [ -n "$NPM_TOOLS" ]; then npm install -g $NPM_TOOLS; npm cache clean --force; fi; \
+    case " $NPM_TOOLS " in *" bun "*) bun --version ;; esac
+
 # git reaches GitHub over HTTPS with gh's credentials: GH_TOKEN, or a `gh auth login`.
 RUN git config --system credential.https://github.com.helper '!gh auth git-credential'
 

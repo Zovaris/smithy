@@ -34,6 +34,9 @@ Build arguments:
 - `AGENT_CLIS` (default `"claude codex"`): agent CLIs by catalog name. Each must be an
   `npm install -g <package>` entry in `apps/cli/internal/agent/agents/catalog/catalog.go`
   (for example `opencode`). The others (`agy`, `grok`, `cursor`) install by curl and are refused.
+- `NPM_TOOLS` (default `bun`): npm packages your projects need as commands, such as `"bun pnpm"`.
+- `APT_TOOLS` (default none): Debian packages, such as `"python3 make golang"`. Agents run as a user that
+  cannot install packages, so what a project needs to build and test must be in the image.
 
 The image is built for the Docker host's architecture (amd64 or arm64).
 
