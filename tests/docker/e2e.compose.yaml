@@ -2,6 +2,7 @@
 # their real names, but they are the fakes, on a network with no way out, under a test CA.
 services:
   smithy:
+    env_file: !reset [] # never the .env of a real setup in this checkout
     environment:
       GH_TOKEN: e2e-github-token
       GIT_AUTHOR_NAME: smithy e2e
