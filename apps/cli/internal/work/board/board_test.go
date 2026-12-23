@@ -325,7 +325,7 @@ func TestStatusRuleThroughTheBoard(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			src := &Source{b: b, lin: lin}
+			src := &Source{b: b, lin: lin, set: s}
 			poll := func(want int, what string) {
 				t.Helper()
 				got, err := auto.Poll(s, []auto.Source{src}, io.Discard)
