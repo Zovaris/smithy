@@ -23,7 +23,7 @@ if [[ $prompt =~ PLAN-BEGIN-([0-9a-f]+) ]]; then
   plan="PLAN-BEGIN-$n
 SUMMARY: A dark mode that is kept.
 STACK: $stack
-TOOLS: git, zig
+TOOLS: git, flutter
 TASK-$n 1: Dark mode
 AFTER: none
 PR: 1

@@ -43,7 +43,7 @@ func standInAgent(args []string) {
 		if strings.Contains(prompt, "use Bun") {
 			kind, stack = "change", "Bun, as you asked"
 		}
-		out := "PLAN-BEGIN-n1\nSUMMARY: Dark mode and a search.\nSTACK: " + stack + "\nTOOLS: git, zig\n"
+		out := "PLAN-BEGIN-n1\nSUMMARY: Dark mode and a search.\nSTACK: " + stack + "\nTOOLS: git, flutter\n"
 		for i, t := range []string{"Dark mode\nAFTER: none\nPR: 1", "Remember the choice\nAFTER: 1\nPR: 1", "Search\nAFTER: 2\nPR: 2"} {
 			out += fmt.Sprintf("TASK-n1 %d: %s\n### Problem\nthe shop is too bright %d\n### Scope\ns\n### Out of scope\no\n### Acceptance criteria\na\n### Technical approach\nt\n", i+1, t, i+1)
 		}
@@ -191,7 +191,7 @@ esac
 	old := posted("200", "plain Node")
 	dc.Say(old.Place, "5", "use Bun")
 	plan := posted("200", "Bun, as you asked")
-	for _, s := range []string{"dark mode in the shop", "1. Dark mode\n2. Remember the choice\n3. Search\n2 pull requests: 1-2, 3\n", "Missing on this machine: zig", "Build this? Reply to change it."} {
+	for _, s := range []string{"dark mode in the shop", "1. Dark mode\n2. Remember the choice\n3. Search\n2 pull requests: 1-2, 3\n", "Missing on this machine: flutter", "Build this? Reply to change it."} {
 		if !strings.Contains(strings.ReplaceAll(plan.Text, `\`, ""), s) {
 			t.Fatalf("the plan lacks %q: %q", s, plan.Text)
 		}

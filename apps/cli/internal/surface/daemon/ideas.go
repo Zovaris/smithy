@@ -93,6 +93,7 @@ type idea struct {
 	Stack     string   `json:"stack,omitempty"`
 	Decisions []string `json:"decisions,omitempty"`
 	Packages  []string `json:"packages,omitempty"` // new dependencies the build may add
+	Installs  []string `json:"installs,omitempty"` // tools Approve installs on this machine
 	Missing   []string `json:"missing,omitempty"`  // tools the plan needs and this machine lacks
 	Manual    bool     `json:"manual,omitempty"`   // the issues wait for a person, one by one
 	Next      string   `json:"next,omitempty"`     // once done, what a person has to do for the build
@@ -125,7 +126,7 @@ func (it *idea) planID() string {
 	for _, t := range it.Tasks {
 		tasks = append(tasks, t.PlanTask)
 	}
-	b, _ := json.Marshal([]any{it.Team, it.Summary, it.Stack, it.Decisions, it.Packages, it.Missing, tasks})
+	b, _ := json.Marshal([]any{it.Team, it.Summary, it.Stack, it.Decisions, it.Packages, it.Installs, it.Missing, tasks})
 	h := sha256.Sum256(b)
 	return "intake:" + it.ID + "/plan-" + strconv.Itoa(it.Rev) + "-" + hex.EncodeToString(h[:6])
 }
@@ -540,7 +541,12 @@ func (sv *Server) plan(ctx context.Context, it idea) (idea, error) {
 		have = installed
 	}
 	it.State, it.Team, it.Tasks, it.Change, it.Rev = ideaPlanned, team, nil, "", max(it.Rev, 1)
-	it.Summary, it.Stack, it.Decisions, it.Packages, it.Missing = r.Summary, r.Stack, r.Decisions, r.Packages, r.missingTools(have)
+	can := sv.toolsInstallable
+	if can == nil {
+		can = miseWorks
+	}
+	it.Summary, it.Stack, it.Decisions, it.Packages = r.Summary, r.Stack, r.Decisions, r.Packages
+	it.Installs, it.Missing = splitMissing(r.missingTools(have), can())
 	for _, t := range r.Tasks {
 		it.Tasks = append(it.Tasks, ideaTask{PlanTask: t, UUID: uuid4()})
 	}
@@ -611,6 +617,15 @@ func (sv *Server) createTasks(ctx context.Context, id string) error {
 		return it
 	}
 	it := now()
+	install := sv.installTool
+	if install == nil {
+		install = installTool
+	}
+	for _, t := range it.Installs {
+		if err := install(ctx, t); err != nil {
+			return err
+		}
+	}
 	open := sv.boardMaker
 	if it.Team != "" {
 		open = linearMaker
@@ -1034,6 +1049,9 @@ func (it *idea) planText() string {
 	if len(it.Packages) > 0 {
 		tail = append(tail, "Adds packages: "+strings.Join(it.Packages, ", "))
 	}
+	if len(it.Installs) > 0 {
+		tail = append(tail, "Installs on this machine: "+strings.Join(it.Installs, ", "))
+	}
 	if len(it.Missing) > 0 {
 		tail = append(tail, "Missing on this machine: "+strings.Join(it.Missing, ", "))
 	}
@@ -1098,6 +1116,9 @@ func (it *idea) planDoc() string {
 	ls = append(ls, "", "## Tasks", "", it.pullRequests()+".")
 	if len(it.Packages) > 0 {
 		ls = append(ls, "", "Adds packages: "+strings.Join(it.Packages, ", ")+".")
+	}
+	if len(it.Installs) > 0 {
+		ls = append(ls, "", "Installs on this machine: "+strings.Join(it.Installs, ", ")+".")
 	}
 	if len(it.Missing) > 0 {
 		ls = append(ls, "", "Missing on this machine: "+strings.Join(it.Missing, ", ")+".")

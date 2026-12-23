@@ -56,6 +56,11 @@ RUN set -eu; \
     if [ -n "$NPM_TOOLS" ]; then npm install -g $NPM_TOOLS; npm cache clean --force; fi; \
     case " $NPM_TOOLS " in *" bun "*) bun --version ;; esac
 
+# mise (https://mise.jdx.dev): the tools a plan needs and the image lacks, such as Go or Python, installed
+# for the smithy user when a person approves the plan. Empty leaves it out.
+ARG MISE=2026.12.16
+RUN set -eu; [ -n "$MISE" ] || exit 0; npm install -g "@jdxcode/mise@$MISE"; npm cache clean --force; mise --version
+
 # Design Atlas (https://atlas.justcallmebryan.com): skills to design, build and check interfaces, and
 # the browser their captures need. A commit or tag of its repo; empty leaves both out. The skills are
 # GPL-3.0 and keep their licence files. The entry point copies them to the agents.
@@ -84,13 +89,15 @@ RUN git config --system credential.https://github.com.helper '!gh auth git-crede
 # that get a volume exist here, so a new volume takes their owner.
 RUN useradd --create-home --uid 10001 --shell /bin/bash smithy \
  && cd /home/smithy \
- && install -d -o smithy -g smithy .smithy .claude .codex .config .config/gh /work
+ && install -d -o smithy -g smithy .smithy .claude .codex .config .config/gh .local .local/share .local/share/mise /work
 
 COPY --chmod=0755 deploy/docker/entrypoint.sh /usr/local/bin/smithy-entrypoint
 
 USER smithy
 # CLAUDE_CONFIG_DIR: Claude Code then keeps .claude.json in the folder too, so one volume holds its login.
-ENV PATH=/home/smithy/.local/bin:$PATH \
+# mise keeps its settings next to its tools for the same reason.
+ENV PATH=/home/smithy/.local/bin:/home/smithy/.local/share/mise/shims:$PATH \
+    MISE_GLOBAL_CONFIG_FILE=/home/smithy/.local/share/mise/config.toml \
     CLAUDE_CONFIG_DIR=/home/smithy/.claude
 
 # The default: a published GitHub release of Zovaris/smithy, v0.28 or later.
