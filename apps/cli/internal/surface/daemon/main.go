@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
@@ -51,7 +52,7 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   POST /v1/hooks/github, /v1/hooks/linear   signed webhooks (secrets github_webhook, linear_webhook) published to gh/<repo>, linear/<team>
   GET  /v1/metrics               requests per route and live channel counters since start (this machine's token)
   POST /v1/decisions             {"id","answer"}: the first answer wins (200); later ones get
-                                 the recorded outcome (409)
+                                 the recorded outcome (409); a secret:<id> takes only deny (403)
   GET  /v1/guard                 the command and fetch guard lists and the suggested fetch allowlist
   POST /v1/guard/suggested       add every suggested host to guard.fetch_allow
   POST /v1/sessions              {"agent","dir","message"}: start a session (agent: a CLI name,
@@ -345,6 +346,7 @@ func foreground(ctx context.Context, o runOpts) int {
 		return 1
 	}
 	defer st.Close()
+	_ = os.Setenv(harness.DaemonChild, "1")
 	tok, err := LoadToken(TokenFile(), true)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s: token: %v\n", name, err)
@@ -403,6 +405,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	spawn(func() {
 		api.RunTails(tctx, time.Second, &Tail{Path: events.File(), Source: "tail:events"}, &Tail{Path: events.ProxyFile(), Source: ProxySource})
 	})
+	spawn(func() { api.ExpireSecrets(tctx, time.Second) })
 	spawn(func() { api.PickUpEvery(tctx, time.Second) })
 	api.Tend = NewTender()
 	api.Tend.Sources = func() []TendRef { return mergeRefs(TendSources(), api.SessionTendRefs()) }

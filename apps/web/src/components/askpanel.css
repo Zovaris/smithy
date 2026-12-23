@@ -230,6 +230,13 @@
 .askp .done-line {
   border-bottom: 1px solid var(--t-line);
 }
+.askp .note {
+  margin: 0 0 8px 28px;
+  color: var(--t-text-3);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
 .askp .err {
   color: var(--t-fail-text);
   font-size: 12px;

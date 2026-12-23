@@ -180,6 +180,7 @@ type Decision struct {
 	Other     bool       `json:"other,omitempty"` // a free-text answer is taken besides the options
 	Asked     time.Time  `json:"asked"`
 	Session   string     `json:"session,omitempty"` // the session that asked; "" for a warden or workflow question
+	Until     time.Time  `json:"until,omitzero"`    // when an unanswered secret: decision is denied
 	Outcome   *Outcome   `json:"outcome,omitempty"`
 }
 

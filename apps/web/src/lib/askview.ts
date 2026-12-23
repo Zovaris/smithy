@@ -17,6 +17,10 @@ export function step(d: Dec, i: number): Dec {
   };
 }
 
+// denyOnly leaves deny as the one option of a call with a stored key: the daemon takes no approval
+// from a browser, which it cannot tell from an agent holding the same token.
+export const denyOnly = (d: Dec): Dec => (d.id.startsWith("secret:") ? { ...d, options: ["deny"] } : d);
+
 // joinAnswers is a stepped ask's one answer, as the daemon's api.JoinAnswers writes it.
 export const joinAnswers = (qs: { question: string }[], as: string[]) =>
   qs.map((q, i) => `${q.question} → ${as[i]?.trim() || "skipped"}`).join("\n");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasPreview, highlight, joinAnswers, option, pieces, step } from "./askview";
+import { denyOnly, hasPreview, highlight, joinAnswers, option, pieces, step } from "./askview";
 import type { Dec } from "./store";
 
 const dec = (o: Partial<Dec>): Dec => ({
@@ -24,6 +24,11 @@ describe("askview", () => {
       recommended: false,
     });
     expect(option("commit")).toEqual({ label: "commit", desc: "", recommended: false });
+  });
+  it("leaves only deny on a call with a stored key", () => {
+    const o = ["approve", "deny"];
+    expect(denyOnly(dec({ id: "secret:0123456789abcdef", options: o })).options).toEqual(["deny"]);
+    expect(denyOnly(dec({ id: "guard:x", options: o })).options).toEqual(o);
   });
   it("knows when an ask carries previews", () => {
     expect(hasPreview(dec({}))).toBe(false);

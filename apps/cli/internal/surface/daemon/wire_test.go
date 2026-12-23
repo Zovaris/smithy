@@ -200,7 +200,8 @@ func TestSecretAskBecomesDecisionAndAnswerReachesProxy(t *testing.T) {
 	t.Setenv("SMITHY_HOME", t.TempDir())
 	dir := t.TempDir()
 	sv := wired(t, filepath.Join(dir, "s.db"))
-	ask := events.Event{Kind: "secret_ask", ID: "abc123", Detail: "GH_TOKEN POST api.github.com/x"}
+	ask := events.Event{Kind: "secret_ask", ID: "abc123", Detail: "POST api.github.com/x with the key gh"}
+	events.AppendProxy(ask)
 	sv.Ingest(ask, ProxySource)
 	sv.Ingest(ask, ProxySource)
 	p := sv.Pending()
@@ -298,8 +299,11 @@ func TestUnroutedAnswerIsRoutedOnResume(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "s.db")
 	sv := wired(t, db)
 	sv.Route = func(Decision, Outcome) error { return os.ErrPermission }
+	events.AppendProxy(events.Event{Kind: "secret_ask", ID: "r1"})
 	sv.Ingest(events.Event{Kind: "secret_ask", ID: "r1"}, ProxySource)
-	sv.Answer("secret:r1", "deny", "me")
+	sv.mu.Lock() // an older daemon recorded the answer before it wrote it to the proxy's log
+	sv.answerLocked("secret:r1", "deny", "me")
+	sv.mu.Unlock()
 	sv.st.Close()
 	sv2 := wired(t, db)
 	sv2.st.Close()

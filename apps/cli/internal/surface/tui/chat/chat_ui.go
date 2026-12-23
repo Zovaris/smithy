@@ -243,6 +243,10 @@ func (m *chatView) unpend(id string) {
 func (m *chatView) decided(d chatDecidedMsg) {
 	if d.err != nil {
 		m.system(m.th.G.Fail + " answer failed: " + d.err.Error())
+		if isSecret(d.id) { // the card covers the message, and a yes that did nothing must be seen
+			m.overlay = overlayNone
+			m.status(m.th.G.Fail + " not approved: " + d.err.Error())
+		}
 		return
 	}
 	m.keepQA(d.id, m.sent[d.id])
@@ -950,7 +954,7 @@ func (m *chatView) visit(id string) {
 	i := slices.IndexFunc(m.pending, func(d api.Decision) bool { return d.Session == id })
 	d := m.pending[i]
 	m.pending = append([]api.Decision{d}, slices.Delete(slices.Clone(m.pending), i, i+1)...)
-	m.card = askCard{id: d.ID, picked: map[int]bool{}}
+	m.card = newAskCard(d)
 	m.overlay = overlayAsk
 }
 

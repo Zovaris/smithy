@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -40,6 +41,20 @@ An MCP server on stdin/stdout that smithy agent gives every driven CLI:
                in a daemon session: run a test, build or long command in the background; its
                digested result arrives later as a message in the session
 --readonly keeps search, board_list, board_show, memory_search and config_get. Inputs are validated and output is capped.`
+
+// asker says who a secret_call comes from, for the question the user approves: what smithy started
+// this server for, and the folder it works in.
+func asker(cwd string) string {
+	who := "an agent"
+	if v := cmp.Or(os.Getenv("SMITHY_MCP_CARD"), os.Getenv(agents.WorkerEnv)); v != "" {
+		who = "worker " + v
+	} else if v := os.Getenv(tasktree.TaskEnv); v != "" {
+		who = "task " + v
+	} else if v := os.Getenv("SMITHY_SESSION"); v != "" {
+		who = "session " + v
+	}
+	return who + " in " + cwd
+}
 
 func registerMcp() {
 	if exe, err := os.Executable(); err == nil {
@@ -92,7 +107,7 @@ func registerMcp() {
 		}
 		tools = append(tools, cfg...)
 		if !ro {
-			p := &proxy.Proxy{Secrets: auth.Secret, Approve: proxy.EventsApprover(5*time.Minute, time.Second),
+			p := &proxy.Proxy{Secrets: auth.Secret, Approve: proxy.EventsApprover(events.SecretWait, time.Second, asker(cwd), os.Getenv("SMITHY_SESSION")),
 				Log: func(e proxy.Entry) {
 					if e.Status >= 400 {
 						_ = events.AppendProxy(events.Event{Kind: "proxy_denied", Detail: fmt.Sprintf("%s %s %s %s %d", e.Kind, e.Name, e.Method, e.Host, e.Status)})
