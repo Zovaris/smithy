@@ -1,8 +1,6 @@
 package roster
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -63,45 +61,6 @@ func TestTopModelOnlyServesDecide(t *testing.T) {
 				t.Errorf("role %s at %s resolved to top model %s", role, min, e.ID)
 			}
 		}
-	}
-}
-
-func TestMigrateDecisionsToTop(t *testing.T) {
-	t.Parallel()
-	r, ok, err := Migrate(src(map[string]string{"roles.decisions": "claude:fable"}))
-	if err != nil || !ok {
-		t.Fatalf("migrate: %v %v", ok, err)
-	}
-	if e, _ := r.Find("claude:anthropic/fable"); e.Tier != Top {
-		t.Errorf("roles.decisions must map to top: %+v", e)
-	}
-}
-
-func TestMigrateDedupesChainEntries(t *testing.T) {
-	t.Parallel()
-	r, ok, err := Migrate(src(map[string]string{"roles.cheap": "claude:a,claude:a"}))
-	if err != nil || !ok {
-		t.Fatalf("migrate: %v %v", ok, err)
-	}
-	if len(r.Models) != 1 || len(r.Models[0].Fallback) != 0 {
-		t.Errorf("models = %+v", r.Models)
-	}
-}
-
-func TestCurrentSaysWhenMigrationFails(t *testing.T) {
-	f := filepath.Join(t.TempDir(), "config.json")
-	t.Setenv("SMITHY_CONFIG", f)
-	t.Chdir(t.TempDir())
-	os.WriteFile(f, []byte(`{"roles":{"cheap":"claude:a"}}`), 0o600)
-	saved := migrateFn
-	migrateFn = func(Source) (Roster, bool, error) { return Roster{}, false, os.ErrInvalid }
-	t.Cleanup(func() { migrateFn = saved })
-	_, notes, err := Current()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(strings.Join(notes, ";"), "migration failed") {
-		t.Errorf("notes = %v", notes)
 	}
 }
 

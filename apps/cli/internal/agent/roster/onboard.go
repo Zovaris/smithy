@@ -2,14 +2,17 @@ package roster
 
 import (
 	"bufio"
+	"cmp"
 	"fmt"
 	"io"
 	"slices"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 )
 
 // Found is one harness onboarding detected: its roster name, the model it uses for each tier as
-// the harness names it (from the user's models.* settings), and the models it lists, if it can.
+// the harness names it (as the user types them), and the models it lists, if it can.
 type Found struct {
 	Harness string
 	Tiers   map[Tier]string
@@ -39,7 +42,21 @@ func TierList(m map[Tier]string) string {
 
 // IDFor is the roster id of a model a harness names: the harness's vendor fills the provider
 // when the name has none. false when the pair can't make a valid id.
-func IDFor(harness, model string) (string, bool) { return idFor(harness, model) }
+func IDFor(harness, model string) (string, bool) {
+	if harness == "" || harness == "unknown" || model == "" || harness == roles.Session || strings.Contains(harness, ":") {
+		return "", false
+	}
+	if !strings.Contains(model, "/") {
+		model = cmp.Or(vendor[harness], harness) + "/" + model
+	}
+	id := harness + ":" + model
+	if _, err := ParseID(id); err != nil {
+		return "", false
+	}
+	return id, true
+}
+
+var vendor = map[string]string{"claude": "anthropic", "codex": "openai", "agy": "google", "copilot": "github", "grok": "xai"}
 
 // Proposal is what onboarding suggests: the roster to save, the models it found no tier for, the
 // roles no model has, and roster models whose harness is gone. Classic is true for one harness.
@@ -74,7 +91,7 @@ func Propose(found []Found, cur Roster) Proposal {
 		tiered := map[string]bool{}
 		for _, t := range Tiers {
 			name := strings.TrimSpace(f.Tiers[t])
-			id, ok := idFor(f.Harness, name)
+			id, ok := IDFor(f.Harness, name)
 			if !ok {
 				continue
 			}
@@ -89,7 +106,7 @@ func Propose(found []Found, cur Roster) Proposal {
 			have[id] = true
 		}
 		for _, m := range f.Models {
-			id, ok := idFor(f.Harness, m)
+			id, ok := IDFor(f.Harness, m)
 			if ok && !have[id] && !tiered[m] && !tiered[id] {
 				p.Unassigned = append(p.Unassigned, id)
 			}

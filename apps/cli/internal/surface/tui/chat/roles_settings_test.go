@@ -59,7 +59,7 @@ func TestRoleChainEditorAddsMovesAndRemoves(t *testing.T) {
 func TestRoleChainEditorRefusesABadEntry(t *testing.T) {
 	t.Parallel()
 	m := configChat(knownRows()...)
-	m = cpress(selectKey(t, m, "roles.decisions"), ckey("enter"))
+	m = cpress(selectKey(t, m, "roles.btw"), ckey("enter"))
 	m = typeText(m, "BadEntry")
 	m = cpress(m, ckey("enter"))
 	if m.cfgEd == nil || len(m.cfgEd.opts) != 0 || m.cfgEd.text != "BadEntry" {

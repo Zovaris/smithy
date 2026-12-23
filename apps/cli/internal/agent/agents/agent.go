@@ -40,7 +40,7 @@ const agentUsage = `Harness-agnostic agent runner: runs one headless coding agen
 --role <role> runs on the roster (smithy roster): its first model with the role at the minimum tier
 (--model cheap|mid|strong, default cheap) or above, then that model's fallbacks on a usage limit,
 quota or auth error; the pick and each try are logged. With a roster, --model <tier> alone means
-role build. Without one, --role main|cheap|strong|decisions|btw runs roles.<role> (docs/roster.md).
+role build. Without one, only --role main|btw runs: roles.<role> (docs/roster.md).
 Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list below.
   AGENT_CMD   any shell command; gets the prompt on stdin and in $AGENT_PROMPT_FILE, the model
               in $AGENT_MODEL, and $AGENT_READONLY=1 for read-only runs
@@ -190,7 +190,7 @@ func SecretDenied() []string {
 // credential commands, network fetchers, secrets on disk and files that run code later.
 func AutoDenied(smithy []string) []string {
 	d := []string{"Bash(git -c *)", "Bash(git config *)", "Bash(gh api *)", "Bash(gh auth *)", "Bash(gh gist *)", "Bash(gh alias *)",
-		"Bash(gh extension *)", "Bash(smithy auth *)", "Bash(smithy config set *)", "Bash(smithy config set-model *)", "Bash(curl *)", "Bash(wget *)",
+		"Bash(gh extension *)", "Bash(smithy auth *)", "Bash(smithy config set *)", "Bash(curl *)", "Bash(wget *)",
 		// remote-exec and URL options of fetch/push, and file output of any git command
 		"Bash(git * --upload-pack*)", "Bash(git * --receive-pack*)", "Bash(git * --exec*)", "Bash(git * --repo*)", "Bash(git * --output*)",
 		"Bash(git remote add *)", "Bash(git remote set-url *)", "Bash(git remote rename *)",
@@ -200,7 +200,7 @@ func AutoDenied(smithy []string) []string {
 		"Bash(find * -exec*)", "Bash(find * -delete*)", "Bash(sed -n *w *)", "Bash(smithy pool *)"}
 	for _, b := range smithy {
 		if filepath.IsAbs(b) {
-			d = append(d, "Bash("+b+" auth *)", "Bash("+b+" config set *)", "Bash("+b+" config set-model *)", "Bash("+b+" pool *)")
+			d = append(d, "Bash("+b+" auth *)", "Bash("+b+" config set *)", "Bash("+b+" pool *)")
 		}
 	}
 	// approvals and answers come only from the user's channels, never from a worker
@@ -1223,7 +1223,7 @@ func runChosen(o Options) (rc int, plain bool) {
 	}
 	if o.Role != "" {
 		if !roles.Valid(o.Role) {
-			fmt.Fprintf(os.Stderr, "smithy agent: role %s needs a roster (smithy roster)\n", o.Role)
+			fmt.Fprintf(os.Stderr, "smithy agent: role %s needs a roster (smithy onboard, or smithy roster model add)\n", o.Role)
 			return 2, false
 		}
 		return RunRole(o), false
@@ -1314,30 +1314,21 @@ const AutoNote = "Unattended run: shell access is limited by policy. If a comman
 	"is denied in its simplest form."
 
 func rosterRoleNames() ([]string, bool) {
-	r, _, err := roster.Current()
+	r, err := roster.Current()
 	if err != nil {
 		return roster.BuiltIns, false
 	}
 	return r.RoleNames(), r.Present
 }
 
-// ResolveTier turns a tier name (cheap, mid, strong) into the user's model for that CLI's
-// harness; an unset tier gives "" (the CLI's default model) with one warning. Any other value is a
-// model name and passes through.
+// ResolveTier drops a tier name (cheap, mid, strong) that reached a CLI with no roster to resolve
+// it: the CLI's default model runs, and stderr says so. Any other value is a model name and passes
+// through.
 func ResolveTier(cli, model string) string {
 	switch model {
 	case "cheap", "mid", "strong":
-	default:
-		return model
-	}
-	h := filepath.Base(cli)
-	if a, ok := catalog.Lookup(h); ok {
-		h = a.Tier
-	}
-	m, err := config.ModelFor(h, model)
-	if err != nil || m == "" {
-		fmt.Fprintf(os.Stderr, "smithy agent: no %s model set for %s (smithy config set-model %s <name>); using the CLI's default\n", model, h, model)
+		fmt.Fprintf(os.Stderr, "smithy agent: no roster to pick a %s model from (smithy onboard, or smithy roster model add); using %s's default model\n", model, filepath.Base(cli))
 		return ""
 	}
-	return m
+	return model
 }

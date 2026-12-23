@@ -187,45 +187,17 @@ func TestSet(t *testing.T) {
 	}
 }
 
-func TestModel(t *testing.T) {
-	e := setup(t)
-	for _, h := range []string{"claude-cli", "codex", "unknown"} {
-		t.Setenv("WARDEN_HARNESS", h)
-		if _, err := Model("cheap"); !errors.Is(err, ErrUnset) {
-			t.Fatalf("%s: err = %v", h, err)
-		}
-	}
-	write(t, e.user, `{"models":{"codex":{"cheap":"mini"},"claude-cli":{"cheap":"haiku-x"}}}`)
-	t.Setenv("WARDEN_HARNESS", "codex")
-	if m, err := Model("cheap"); err != nil || m != "mini" {
-		t.Fatalf("%q %v", m, err)
-	}
-	if _, err := Model("mid"); !errors.Is(err, ErrUnset) {
-		t.Fatal("mid should be unset")
-	}
-	t.Setenv("WARDEN_HARNESS", "claude-cli")
-	if m, _ := Model("cheap"); m != "haiku-x" {
-		t.Fatalf("got %q", m)
-	}
-}
-
 func TestMain_(t *testing.T) {
 	tests := []struct {
-		name     string
-		args     []string
-		harness  string
-		code     int
-		outHas   string
-		errHas   string
-		wantUser string
+		name    string
+		args    []string
+		harness string
+		code    int
+		outHas  string
+		errHas  string
 	}{
 		{name: "no args", code: 2, errHas: "usage: smithy config"},
 		{name: "unknown", args: []string{"bogus"}, code: 2, errHas: "usage: smithy config"},
-		{name: "model bad tier", args: []string{"model", "huge"}, code: 2, errHas: "usage"},
-		{name: "model missing tier", args: []string{"model"}, code: 2, errHas: "usage"},
-		{name: "model unset", args: []string{"model", "cheap"}, code: 3},
-		{name: "set-model bad", args: []string{"set-model", "cheap"}, code: 2, errHas: "usage"},
-		{name: "set-model", args: []string{"set-model", "cheap", "mini"}, code: 0, outHas: "saved models.codex.cheap = mini", wantUser: "mini"},
 		{name: "get no arg", args: []string{"get"}, code: 2},
 		{name: "get unset", args: []string{"get", "tasks.commit"}, code: 3},
 		{name: "get default", args: []string{"get", "warden.cleanup"}, code: 0, outHas: "auto\n"},
@@ -233,11 +205,11 @@ func TestMain_(t *testing.T) {
 		{name: "set usage", args: []string{"set", "onlykey"}, code: 2, errHas: "usage: smithy config set"},
 		{name: "set", args: []string{"set", "warden.max", "4"}, code: 0, outHas: "saved warden.max = 4"},
 		{name: "set --repo outside repo", args: []string{"set", "--repo", "k", "v"}, code: 2, errHas: "not in a git repo"},
-		{name: "list", args: []string{"list"}, code: 0, outHas: "models.cheap"},
+		{name: "list", args: []string{"list"}, code: 0, outHas: "warden.max"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			e := setup(t)
+			setup(t)
 			if tc.harness != "" {
 				t.Setenv("WARDEN_HARNESS", tc.harness)
 			}
@@ -248,32 +220,7 @@ func TestMain_(t *testing.T) {
 			if !strings.Contains(so, tc.outHas) || !strings.Contains(se, tc.errHas) {
 				t.Fatalf("out %q err %q", so, se)
 			}
-			if tc.wantUser != "" {
-				if got, _ := readKey(e.user, "models.codex.cheap"); got != tc.wantUser {
-					t.Fatalf("user file model = %q", got)
-				}
-			}
 		})
-	}
-}
-
-func TestMainSetModelHarnessArg(t *testing.T) {
-	e := setup(t)
-	_, _, code := capture(t, func() int { return Main([]string{"set-model", "mid", "big", "pi"}) })
-	if code != 0 {
-		t.Fatal(code)
-	}
-	if got, _ := readKey(e.user, "models.pi.mid"); got != "big" {
-		t.Fatalf("got %q", got)
-	}
-	so, _, code := capture(t, func() int { return Main([]string{"model", "mid"}) })
-	if code != 3 || so != "" {
-		t.Fatal("codex mid should stay unset")
-	}
-	t.Setenv("WARDEN_HARNESS", "pi")
-	so, _, code = capture(t, func() int { return Main([]string{"model", "mid"}) })
-	if code != 0 || so != "big\n" {
-		t.Fatalf("%q %d", so, code)
 	}
 }
 
@@ -294,27 +241,27 @@ func TestMainSetRepo(t *testing.T) {
 
 func TestMainListSources(t *testing.T) {
 	e := setup(t)
-	write(t, e.user, `{"models":{"codex":{"cheap":"mini"}},"warden":{"max":6}}`)
+	write(t, e.user, `{"warden":{"max":6}}`)
 	so, _, code := capture(t, func() int { return Main([]string{"list"}) })
 	if code != 0 {
 		t.Fatal(code)
 	}
-	for _, want := range []string{"mini", "user", "unset", "warden.max", "tasks.commit"} {
+	for _, want := range []string{"user", "unset", "warden.max", "tasks.commit"} {
 		if !strings.Contains(so, want) {
 			t.Fatalf("missing %q in %q", want, so)
 		}
 	}
-	if n := strings.Count(so, "\n"); n != 3+len(Known) {
+	if n := strings.Count(so, "\n"); n != len(Known) {
 		t.Fatalf("lines = %d", n)
 	}
 }
 
-func TestMainSetModelWriteError(t *testing.T) {
+func TestMainSetWriteError(t *testing.T) {
 	e := setup(t)
 	blocker := filepath.Join(e.home, "blocker")
 	write(t, blocker, "x")
 	t.Setenv("SMITHY_CONFIG", filepath.Join(blocker, "c.json"))
-	_, se, code := capture(t, func() int { return Main([]string{"set-model", "cheap", "m"}) })
+	_, se, code := capture(t, func() int { return Main([]string{"set", "warden.max", "4"}) })
 	if code != 1 || se == "" {
 		t.Fatalf("%d %q", code, se)
 	}

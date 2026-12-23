@@ -11,7 +11,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
-	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 )
@@ -214,11 +214,8 @@ func status() int {
 			}
 		}
 	}
-	for _, t := range []string{"cheap", "mid", "strong"} {
-		if _, err := config.Model(t); err != nil {
-			fmt.Printf("models for %s: ask the user to name each unset tier, then smithy config set-model <tier> <name>\n", h)
-			break
-		}
+	if r, err := roster.Current(); err == nil && !r.Present {
+		fmt.Println("roster: none; ask the user which models to use, then smithy roster model add (or the user runs smithy onboard)")
 	}
 	pathCmd(nil)
 	f := defaultFile()

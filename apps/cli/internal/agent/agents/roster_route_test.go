@@ -54,10 +54,10 @@ func TestRoutePrintsRoleTierAndRosterModel(t *testing.T) {
 	}
 }
 
-func TestRouteWithoutRosterKeepsTierModels(t *testing.T) {
+func TestRouteWithoutRosterNamesNoModel(t *testing.T) {
 	withRoster(t, "")
 	c, out := routeOut(t, "--text", "fix a typo in README")
-	if c != 0 || !strings.HasPrefix(out, "cheap - ") {
+	if c != 0 || !strings.HasPrefix(out, "cheap - ") || !strings.Contains(out, "no roster: ask the user once") {
 		t.Errorf("no roster = %d %q", c, out)
 	}
 }
@@ -85,7 +85,7 @@ func TestRosterPlanWalksFallbackAndLogsSession(t *testing.T) {
 }
 
 func TestTierRole(t *testing.T) {
-	for in, want := range map[string][2]string{"cheap": {"build", "cheap"}, "strong": {"build", "strong"}, "decisions": {"decide", "top"}, "main": {"orchestrate", "strong"}, "review": {"review", "cheap"}} {
+	for in, want := range map[string][2]string{"decide": {"decide", "top"}, "main": {"orchestrate", "strong"}, "review": {"review", "cheap"}} {
 		r, tier := rosterRole(in, "")
 		if r != want[0] || tier != want[1] {
 			t.Errorf("%s = %s %s", in, r, tier)
@@ -105,7 +105,7 @@ func TestRouteDecideIsTop(t *testing.T) {
 }
 
 func TestRunModelWalksTheEntrysFallback(t *testing.T) {
-	p, home := roleSetup(t, "cheap", "codex")
+	p, home := roleSetup(t, "main", "codex")
 	os.WriteFile(filepath.Join(home, "config.json"), []byte(`{"kit":{"mcp":"false"},"roster":{"models":[
  {"id":"claude:anthropic/opus","tier":"strong","roles":["build"],"fallback":["codex:openai/gpt-5"]},
  {"id":"codex:openai/gpt-5","tier":"strong","roles":["build"]}]}}`), 0o600)
