@@ -149,7 +149,7 @@ func (p geminiP) url(model string) (*url.URL, error) {
 	if err != nil {
 		return nil, fmt.Errorf("base URL: %w", err)
 	}
-	u = u.JoinPath(p.version, model+":streamGenerateContent")
+	u = u.JoinPath(p.version, model+":streamGenerateContent") //nolint:gosec // G125: model was checked above, no "..", escape or query
 	u.RawQuery = "alt=sse"
 	return u, nil
 }
