@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -79,5 +80,101 @@ func TestProxyLogIsWrittenWithTheLogOff(t *testing.T) {
 	askFor(t, "s1", time.Now().Add(time.Minute))
 	if _, won, err := AnswerSecret("s1", false, "me"); !won || err != nil {
 		t.Fatalf("a chat session's ask is lost: %v %v", won, err)
+	}
+}
+
+// An answer is taken only when it can be read against its ask and written down: anything else is an
+// error, never a yes.
+func TestAnswerSecretFailsClosedOnABadLog(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("file modes don't stop this user")
+	}
+	for name, damage := range map[string]func(t *testing.T){
+		"the log can't be read":         func(t *testing.T) { chmod(t, ProxyFile(), 0) },
+		"the older log can't be read":   func(t *testing.T) { os.WriteFile(ProxyFile()+".1", nil, 0) },
+		"the log is a folder":           func(t *testing.T) { os.Remove(ProxyFile()); os.Mkdir(ProxyFile(), 0o700) },
+		"the answer can't be written":   func(t *testing.T) { chmod(t, ProxyFile(), 0o400) },
+		"the lock file can't be placed": func(t *testing.T) { chmod(t, filepath.Dir(ProxyFile()), 0o500) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("SMITHY_HOME", filepath.Join(t.TempDir(), "h"))
+			askFor(t, "a1", time.Now().Add(time.Minute))
+			damage(t)
+			e, won, err := AnswerSecret("a1", true, "me")
+			if err == nil || errors.Is(err, ErrNoAsk) || won || Approved(e) {
+				t.Fatalf("%+v won %v, err %v", e, won, err)
+			}
+			if e, _ := SecretAnswer("a1"); e != nil {
+				t.Fatalf("an answer that failed is on record: %+v", e)
+			}
+		})
+	}
+}
+
+func chmod(t *testing.T, f string, mode os.FileMode) {
+	t.Helper()
+	if err := os.Chmod(f, mode); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(f, 0o700) })
+}
+
+func TestAnswerSecretAcrossARotation(t *testing.T) {
+	t.Setenv("SMITHY_HOME", filepath.Join(t.TempDir(), "h"))
+	askFor(t, "r1", time.Now().Add(time.Minute))
+	if err := os.Rename(ProxyFile(), ProxyFile()+".1"); err != nil {
+		t.Fatal(err)
+	}
+	if e, won, err := AnswerSecret("r1", true, "me"); err != nil || !won || !Approved(e) {
+		t.Fatalf("an ask in the older log: %+v %v %v", e, won, err)
+	}
+	if e, won, err := AnswerSecret("r1", false, "you"); err != nil || won || !Approved(e) || e.Source != "me" {
+		t.Fatalf("a second answer after the rotation: %+v %v %v", e, won, err)
+	}
+}
+
+func TestOnlyAnAsksOwnLinesAnswerIt(t *testing.T) {
+	t.Setenv("SMITHY_HOME", filepath.Join(t.TempDir(), "h"))
+	if _, _, err := AnswerSecret("", true, "me"); !errors.Is(err, ErrNoAsk) {
+		t.Fatalf("an empty id: %v", err)
+	}
+	askFor(t, "a1", time.Now().Add(time.Minute))
+	AppendProxy(Event{Kind: "secret_approved", ID: "b2", Detail: "for a1"}) // another ask's, naming this one
+	AppendProxy(Event{Kind: "proxy_denied", ID: "a1"})
+	f, err := os.OpenFile(ProxyFile(), os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString(`{"kind":"secret_approved","id":"a1"` + "\n") // a line cut short by a crash
+	f.Close()
+	if e, err := SecretAnswer("a1"); e != nil || err != nil {
+		t.Fatalf("%+v %v", e, err)
+	}
+	// Asking the same id again neither reopens it nor moves its deadline.
+	askFor(t, "l1", time.Now().Add(-time.Second))
+	askFor(t, "l1", time.Now().Add(time.Hour))
+	if e, won, err := AnswerSecret("l1", true, "me"); err != nil || won || Approved(e) {
+		t.Fatalf("a repeated ask got more time: %+v %v %v", e, won, err)
+	}
+}
+
+func TestDecisionID(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		e         Event
+		key, want string
+	}{
+		{Event{Kind: "secret_ask", ID: "a1"}, "", "secret:a1"},
+		{Event{Kind: "secret_denied", ID: "a1"}, "", "secret:a1"},
+		{Event{Kind: "secret_ask"}, "", ""},
+		{Event{Kind: "proxy_denied", ID: "a1"}, "", ""},
+		{Event{Kind: "stage", Batch: "b", Item: "i", Detail: "ready"}, "", "merge:b/i"},
+		{Event{Kind: "stage", Item: "i", Detail: "ready"}, "", ""},
+		{Event{Kind: "stage", Batch: "b", Item: "i", Detail: "needs_decision"}, "db", "decide:b/i/db"},
+		{Event{Kind: "stage", Batch: "b", Item: "i", Detail: "needs_decision"}, "", ""},
+	} {
+		if got := DecisionID(c.e, c.key); got != c.want {
+			t.Errorf("%+v with key %q = %q, want %q", c.e, c.key, got, c.want)
+		}
 	}
 }
