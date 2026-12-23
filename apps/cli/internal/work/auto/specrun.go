@@ -18,6 +18,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -99,16 +100,38 @@ func (sv *Server) specAgent(ctx context.Context, agent, prompt string) (string, 
 	out, errOut := tail{n: maxSpecOutput}, tail{n: 4 << 10}
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("%v: %s", err, text.Cut(Clean(errOut.String()), 300))
+		return "", RunError(err, errOut.String(), out.String())
 	}
 	return out.String(), nil
 }
 
-// specAgentReady refuses an agent that can't be trusted with a tracker's text here: one auto.sandbox
-// can't hold, or one with no read-only mode.
-func (sv *Server) specAgentReady(agent string) error {
+// RunError is why a `smithy agent` run ended in err, on one line without secrets. The agent's own
+// output, its errors included, comes on stdout, so without a stderr the last line of that says why.
+func RunError(err error, stderr, stdout string) error {
+	why := stderr
+	if strings.TrimSpace(why) == "" {
+		why = strings.TrimSpace(stdout)
+		why = why[strings.LastIndex(why, "\n")+1:]
+	}
+	if why = text.Cut(Clean(proof.Redact(why)), 300); why == "" {
+		return err
+	}
+	return fmt.Errorf("%w: %s", err, why)
+}
+
+// ReadOnlyAgent refuses an agent with no read-only mode, which can't be trusted with a tracker's or a
+// chat's text.
+func ReadOnlyAgent(agent string) error {
 	if k := agents.Kind(agent); k == "cursor" || k == "freehand" {
 		return fmt.Errorf("%s has no read-only mode: set auto.agent to another agent", k)
+	}
+	return nil
+}
+
+// specAgentReady refuses an agent ReadOnlyAgent does, or one auto.sandbox can't hold.
+func (sv *Server) specAgentReady(agent string) error {
+	if err := ReadOnlyAgent(agent); err != nil {
+		return err
 	}
 	return sv.sandboxReady(agent)
 }

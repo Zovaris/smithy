@@ -3,7 +3,6 @@ package daemon
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -108,8 +108,13 @@ TASK: <short title> | <one-line description with its acceptance check>
 `
 }
 
-// AgentPlan plans q with a read-only smithy agent in project ("": the daemon's working directory).
+// AgentPlan plans q with a read-only smithy agent, on the CLI that writes specs and builds (auto.agent),
+// in project ("": the daemon's working directory).
 func AgentPlan(ctx context.Context, project string, q PlanAsk) (PlanReply, error) {
+	agent := auto.DefaultAgent()
+	if err := auto.ReadOnlyAgent(agent); err != nil {
+		return PlanReply{}, err
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return PlanReply{}, err
@@ -128,14 +133,13 @@ func AgentPlan(ctx context.Context, project string, q PlanAsk) (PlanReply, error
 	cmd := exec.CommandContext(ctx, exe, "agent", "--readonly", "--timeout", strconv.Itoa(int(PlanTimeout.Minutes())), prompt)
 	cmd.Dir = project
 	cmd.Env = agents.Scrub(os.Environ())
+	if agent != "" && agent != "custom" {
+		cmd.Env = append(cmd.Env, "AGENT_CLI="+agent)
+	}
 	out, errOut := capped{n: MaxPlanOutput}, capped{n: 4 << 10}
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	if err := cmd.Run(); err != nil {
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
-			return PlanReply{}, fmt.Errorf("planner: %v: %s", err, text.Cut(text.Clean(errOut.b.String()), 300))
-		}
-		return PlanReply{}, fmt.Errorf("planner: %v", err)
+		return PlanReply{}, fmt.Errorf("planner: %w", auto.RunError(err, errOut.b.String(), out.b.String()))
 	}
 	return PlanReply{Questions: ParseQuestions(out.b.String()), Tasks: ParsePlan(out.b.String())}, nil
 }
