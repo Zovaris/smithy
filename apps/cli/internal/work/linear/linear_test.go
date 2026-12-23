@@ -384,11 +384,11 @@ func TestReportLeavesTheApprovedStatus(t *testing.T) {
 func TestMissingStatuses(t *testing.T) {
 	setup(t, map[string]string{"linear.team": "ENG,OPS"})
 	fake(t, `{"data":{"workflowStates":{"nodes":[{"name":"approved","team":{"key":"ENG"}},{"name":"Approved","team":{"key":"OPS"}},{"name":"Ready","team":{"key":"ENG"}}]}}}`)
-	s, err := Open(auto.Settings{Statuses: []string{"Approved", "Ready", "Aproved"}})
+	s, err := Open(auto.Settings{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.MissingStatuses()
+	got, err := s.MissingStatuses([]string{"Approved", "Ready", "Aproved"})
 	b, _ := json.Marshal(got)
 	if err != nil || string(b) != `{"Aproved":["ENG","OPS"],"Ready":["OPS"]}` {
 		t.Errorf("missing = %s %v", b, err)
