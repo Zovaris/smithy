@@ -36,6 +36,9 @@ type Event struct {
 	Agent   string `json:"agent,omitempty"`
 	Model   string `json:"model,omitempty"`
 	Session string `json:"session,omitempty"`
+	// From and Until are set on kind "secret_ask": who asks, and when the ask is denied unanswered.
+	From  string    `json:"from,omitempty"`
+	Until time.Time `json:"until,omitzero"`
 }
 
 // Spend is the known cost per local day of the "usage" events, the last days days (today last).
@@ -92,22 +95,28 @@ func Append(e Event) error {
 		}
 		Tap(t)
 	}
-	return appendTo(File(), e)
-}
-
-// AppendProxy writes one event to ProxyFile.
-func AppendProxy(e Event) error { return appendTo(ProxyFile(), e) }
-
-func appendTo(f string, e Event) error {
 	if Off {
 		return nil
 	}
+	return appendTo(File(), e)
+}
+
+// AppendProxy writes one event to ProxyFile, also when Off: a chat session's turns run with the log
+// off, and an ask nobody can see could only time out.
+func AppendProxy(e Event) error { return appendTo(ProxyFile(), e) }
+
+func appendTo(f string, e Event) error {
 	if e.T.IsZero() {
 		e.T = time.Now()
 	}
 	e.T = e.T.UTC().Truncate(time.Second)
 	e.Kind, e.Batch, e.Item, e.Source, e.ID = flat(e.Kind, 32), flat(e.Batch, 80), flat(e.Item, 80), flat(e.Source, 32), flat(e.ID, 80)
-	e.PR, e.Detail, e.Account = flat(e.PR, 200), flat(proof.Redact(e.Detail), 160), flat(e.Account, 80)
+	most := 160
+	if e.Kind == "secret_ask" { // the user approves what this says, so it is kept whole
+		most = MaxAsk
+	}
+	e.PR, e.Detail, e.Account = flat(e.PR, 200), flat(proof.Redact(e.Detail), most), flat(e.Account, 80)
+	e.From = flat(proof.Redact(e.From), 160)
 	b, err := json.Marshal(e)
 	if err != nil {
 		return err
