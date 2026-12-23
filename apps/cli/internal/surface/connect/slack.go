@@ -45,8 +45,11 @@ type Slack struct {
 // MultiSelect: a multi-select decision is one multi_static_select menu.
 func (s *Slack) MultiSelect() bool { return true }
 
-// StartChat is the thread of the message that began the conversation.
+// StartChat is the thread the message that began the conversation is in, or starts.
 func (s *Slack) StartChat(_ context.Context, _ string, in Inbound, _ string) (string, error) {
+	if in.Thread != "" && in.Thread != ChatRoot {
+		return in.Thread, nil
+	}
 	if in.Ref == "" {
 		return "", errors.New("slack: no message to start a thread on")
 	}
@@ -80,12 +83,19 @@ func (s *Slack) call1(ctx context.Context, method, token string, body any, out a
 	if cl == nil {
 		cl = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
-	b, _ := json.Marshal(body)
-	req, err := http.NewRequestWithContext(ctx, "POST", base+"/"+method, bytes.NewReader(b))
+	verb, b := "GET", []byte(nil)
+	if body != nil {
+		verb = "POST"
+		b, _ = json.Marshal(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, verb, base+"/"+method, bytes.NewReader(b))
 	if err != nil {
 		return 0, errors.New("slack: bad request")
 	}
-	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	if verb == "POST" {
+		req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	}
+	method, _, _ = strings.Cut(method, "?")
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := cl.Do(req)
 	if err != nil {
