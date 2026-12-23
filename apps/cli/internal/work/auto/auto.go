@@ -87,16 +87,18 @@ var ReportStates = []string{"started", "completed", "blocked"}
 // local calendar day, so an auto.hours window spanning midnight (22:00-07:00) can launch up to
 // twice the cap within one window: the cap before midnight and again after it.
 type State struct {
-	Version  int                  `json:"version"`
-	Seen     map[string][]string  `json:"seen"`
-	Queue    []Queued             `json:"queue"`
-	Launched map[string][]Launch  `json:"launched"`
-	LastPoll map[string]time.Time `json:"last_poll"`
-	Rate     map[string]int       `json:"rate,omitempty"`     // API requests left in the window, per source that reports it
-	Retried  map[string]string    `json:"retried,omitempty"`  // "<source>:<key>": model tier of its one stronger retry
-	Requeued map[string]int       `json:"requeued,omitempty"` // "<source>:<key>": times put back after an orchestrator started nothing
-	Left     map[string]string    `json:"left,omitempty"`     // "<source>:<key>": status outside auto.statuses the issue was in since it was last queued
-	Pending  map[string]Queued    `json:"pending,omitempty"`  // "<source>:<key>": approved again during its run; queued when the run ends
+	Version  int                   `json:"version"`
+	Seen     map[string][]string   `json:"seen"`
+	Queue    []Queued              `json:"queue"`
+	Launched map[string][]Launch   `json:"launched"`
+	LastPoll map[string]time.Time  `json:"last_poll"`
+	Rate     map[string]int        `json:"rate,omitempty"`      // API requests left in the window, per source that reports it
+	Retried  map[string]string     `json:"retried,omitempty"`   // "<source>:<key>": model tier of its one stronger retry
+	Requeued map[string]int        `json:"requeued,omitempty"`  // "<source>:<key>": times put back after an orchestrator started nothing
+	Left     map[string]string     `json:"left,omitempty"`      // "<source>:<key>": status outside auto.statuses the issue was in since it was last queued
+	Pending  map[string]Queued     `json:"pending,omitempty"`   // "<source>:<key>": approved again during its run; queued when the run ends
+	Specs    map[string]*SpecIssue `json:"specs,omitempty"`     // "<source>:<key>": issues that were in auto.spec_statuses
+	SpecRuns map[string]int        `json:"spec_runs,omitempty"` // spec agent runs per local day; they count toward auto.max_per_day
 }
 
 // MaxRequeues is how often one issue goes back to the queue after an orchestrator started nothing.
@@ -373,6 +375,8 @@ type Settings struct {
 	Sources                               []string
 	Mode, Label, ModelPrefix, SpeedPrefix string
 	Statuses                              []string // auto.statuses; empty: no status rule
+	SpecStatuses                          []string // auto.spec_statuses; empty: no spec step
+	SpecReview                            string   // auto.spec_review_status
 	Hours                                 string
 	MaxPerDay, Every                      int
 	Paused                                bool
@@ -404,9 +408,14 @@ func LoadSettings() (Settings, error) {
 		Paused:        config.Get("auto.paused", "false") == "true",
 		RetryStronger: config.Get("auto.retry_stronger", "true") != "false",
 	}
-	s.Sources = commaList(config.Get("auto.sources", "github"))
-	s.Statuses = commaList(config.Get("auto.statuses", ""))
-	var err error
+	s.Sources = config.CommaList(config.Get("auto.sources", "github"))
+	s.Statuses = config.CommaList(config.Get("auto.statuses", ""))
+	s.SpecStatuses = config.CommaList(config.Get("auto.spec_statuses", ""))
+	s.SpecReview = strings.TrimSpace(config.Get("auto.spec_review_status", ""))
+	err := config.StatusClash(s.Statuses, s.SpecStatuses, s.SpecReview)
+	if err != nil {
+		return s, err
+	}
 	if s.MaxPerDay, err = strconv.Atoi(config.Get("auto.max_per_day", "50")); err != nil || s.MaxPerDay < 0 {
 		return s, fmt.Errorf("auto.max_per_day must be a whole number >= 0")
 	}
@@ -427,16 +436,6 @@ func LoadSettings() (Settings, error) {
 		return s, err
 	}
 	return s, nil
-}
-
-func commaList(v string) []string {
-	var out []string
-	for _, x := range strings.Split(v, ",") {
-		if x = strings.TrimSpace(x); x != "" {
-			out = append(out, x)
-		}
-	}
-	return out
 }
 
 // Open builds the configured sources (or only the one named). A source that fails to open is
@@ -479,8 +478,11 @@ func (s Settings) Approved(status string) bool {
 }
 
 // Qualified says whether i opts in: auto.mode all, a status in auto.statuses, or the auto.label
-// label. Any one is enough.
+// label. Any one is enough, except in a status of the spec step, which never starts a build.
 func (s Settings) Qualified(i Issue) bool {
+	if s.InSpecStep(i.Status) {
+		return false
+	}
 	if s.Mode == "all" || s.Approved(i.Status) {
 		return true
 	}
@@ -592,7 +594,7 @@ func Poll(s Settings, srcs []Source, warn io.Writer) ([]Queued, error) {
 		}
 	}
 	var queued []Queued
-	var skipped []events.Event
+	var asked, skipped []events.Event
 	err = update(func(st *State) error {
 		for _, f := range got {
 			if f.at.After(st.LastPoll[f.name]) {
@@ -610,7 +612,12 @@ func Poll(s Settings, srcs []Source, warn io.Writer) ([]Queued, error) {
 					i.Key = i.ID
 				}
 				seen := contains(st.Seen[f.name], i.Key)
-				if seen && !st.again(s, i) || !seen && i.Watch {
+				again := seen && st.again(s, i)
+				held, ask := st.specStep(s, i, f.at)
+				if ask {
+					asked = append(asked, events.Event{T: f.at, Kind: "spec_queued", Source: f.name, ID: i.ID, PR: i.URL, Detail: i.Title})
+				}
+				if held || seen && !again || !seen && i.Watch {
 					continue
 				}
 				if !seen && !s.Qualified(i) {
@@ -639,6 +646,7 @@ func Poll(s Settings, srcs []Source, warn io.Writer) ([]Queued, error) {
 				queued = append(queued, q)
 			}
 		}
+		st.unqueueSpecs(s)
 		queued = append(queued, st.flushPending(s)...)
 		return nil
 	})
@@ -648,7 +656,7 @@ func Poll(s Settings, srcs []Source, warn io.Writer) ([]Queued, error) {
 	for _, f := range got {
 		_ = events.Append(events.Event{T: f.at, Kind: "poll", Source: f.name, Detail: fmt.Sprintf("%d issues", offered(f.issues))})
 	}
-	for _, e := range skipped {
+	for _, e := range append(skipped, asked...) {
 		_ = events.Append(e)
 	}
 	for _, q := range queued {
@@ -677,8 +685,9 @@ func Take(s Settings, max int, mkdir func(slug string) (string, error)) (TakeRes
 		if err != nil {
 			return err
 		}
+		st.unqueueSpecs(s)
 		today := st.Launched[day(t)]
-		n := s.MaxPerDay - len(today)
+		n := s.MaxPerDay - st.Started(t)
 		if s.MaxPerDay == 0 {
 			n = len(st.Queue)
 		}
@@ -847,17 +856,19 @@ func launchedSources(id string) []string {
 
 // Status is `smithy auto status --json`.
 type Status struct {
-	Alive    bool                 `json:"alive"`
-	LastPoll map[string]time.Time `json:"last_poll"`
-	Sources  []string             `json:"sources"`
-	Today    int                  `json:"today"`
-	Cap      int                  `json:"cap"`
-	Hours    string               `json:"hours"`
-	OpenNow  bool                 `json:"open_now"`
-	Every    int                  `json:"every"`
-	Queued   int                  `json:"queued"`
-	Queue    []Queued             `json:"queue"`
-	Serve    ServeStatus          `json:"serve"`
+	Alive      bool                 `json:"alive"`
+	LastPoll   map[string]time.Time `json:"last_poll"`
+	Sources    []string             `json:"sources"`
+	Today      int                  `json:"today"`
+	Cap        int                  `json:"cap"`
+	Hours      string               `json:"hours"`
+	OpenNow    bool                 `json:"open_now"`
+	Every      int                  `json:"every"`
+	Queued     int                  `json:"queued"`
+	Queue      []Queued             `json:"queue"`
+	Specs      []SpecIssue          `json:"specs,omitempty"`       // issues waiting for a spec or getting one: not builds, not in Queue
+	SpecsToday int                  `json:"specs_today,omitempty"` // spec runs in Today
+	Serve      ServeStatus          `json:"serve"`
 }
 
 // ServeStatus is smithy auto serve's health in Status.
@@ -904,8 +915,9 @@ func StatusOf(s Settings) (Status, error) {
 	}
 	t := now()
 	open, _ := InHours(s.Hours, t)
-	out := Status{LastPoll: st.LastPoll, Sources: s.Sources, Today: len(st.Launched[day(t)]), Cap: s.MaxPerDay,
-		Hours: s.Hours, OpenNow: open, Every: s.Every, Queued: len(st.Queue), Queue: st.Queue, Serve: ServeOf(t)}
+	out := Status{LastPoll: st.LastPoll, Sources: s.Sources, Today: st.Started(t), Cap: s.MaxPerDay,
+		Hours: s.Hours, OpenNow: open, Every: s.Every, Queued: len(st.Queue), Queue: st.Queue, Serve: ServeOf(t),
+		Specs: st.ActiveSpecs(), SpecsToday: st.SpecRuns[day(t)]}
 	for _, p := range st.LastPoll {
 		if t.Sub(p) <= time.Duration(3*s.Every)*time.Second {
 			out.Alive = true

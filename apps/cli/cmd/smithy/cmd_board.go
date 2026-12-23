@@ -13,7 +13,7 @@ func registerBoard() {
 	registerSub("board", "add", "--body= --priority= --labels= --blocked-by=")
 	registerSub("board", "list", "--state= --json")
 	registerSub("board", "show", "--json")
-	registerSub("board", "set", "--state= --title= --body= --priority= --labels= --blocked-by= --branch= --pr=")
+	registerSub("board", "set", "--state= --title= --body= --priority= --labels= --blocked-by= --branch= --pr= --status=")
 	registerSub("board", "claim", "--by= --ttl= --release")
 	registerSub("board", "sync", "")
 }

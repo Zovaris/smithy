@@ -12,6 +12,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/stats"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 	"github.com/charmbracelet/colorprofile"
 )
 
@@ -186,8 +187,15 @@ func (m serveView) lines() []string {
 	if m.st.Hours != "" {
 		hours = m.st.Hours
 	}
-	out = append(out, label("today")+val.Render(fmt.Sprintf("%d / %d", m.st.Today, m.st.Cap))+mut.Render(" launched")+dot+
-		mut.Render("queue ")+val.Render(fmt.Sprint(m.st.Queued))+dot+mut.Render("hours ")+val.Render(hours))
+	started, specs := " launched", ""
+	if m.st.SpecsToday > 0 {
+		started = fmt.Sprintf(" (%d launched, %s)", m.st.Today-m.st.SpecsToday, text.Plural(m.st.SpecsToday, "spec run", "spec runs"))
+	}
+	if n := len(m.st.Specs); n > 0 {
+		specs = dot + mut.Render("specs ") + val.Render(fmt.Sprint(n))
+	}
+	out = append(out, label("today")+val.Render(fmt.Sprintf("%d / %d", m.st.Today, m.st.Cap))+mut.Render(started)+dot+
+		mut.Render("queue ")+val.Render(fmt.Sprint(m.st.Queued))+specs+dot+mut.Render("hours ")+val.Render(hours))
 	sess := mut.Render("none")
 	if hb.SessionRunning() {
 		sess = val.Render(fmt.Sprintf("pid %d", hb.SessionPID)) + dot + val.Render(hb.Agent) + dot +

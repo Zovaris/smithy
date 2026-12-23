@@ -59,6 +59,9 @@ func (st *State) again(s Settings, i Issue) bool {
 	}
 	if st.queued(i.Source, i.Key) {
 		delete(st.Left, k) // the waiting run serves this approval
+		if len(s.SpecStatuses) > 0 {
+			st.retext(i.Source, i.Key, i.Title, i.Body)
+		}
 		return false
 	}
 	return true
@@ -75,12 +78,16 @@ func (st *State) requeue(q Queued) {
 }
 
 // flushPending queues the issues approved again during a run that has ended since. An issue back
-// in the queue by itself (a retry) already serves the approval.
+// in the queue by itself (a retry) already serves the approval; with a spec step it takes the text
+// approved last.
 func (st *State) flushPending(s Settings) []Queued {
 	var out []Queued
 	for k, q := range st.Pending {
 		switch {
 		case len(s.Statuses) == 0 || st.queued(q.Source, q.Key):
+			if len(s.SpecStatuses) > 0 && len(s.Statuses) > 0 {
+				st.retext(q.Source, q.Key, q.Title, q.Body)
+			}
 			delete(st.Pending, k)
 		case !st.running(q.Source, q.Key):
 			out = append(out, q)
