@@ -123,8 +123,8 @@ func one(s string) string { return strings.ReplaceAll(strings.TrimSpace(s), "\n"
 func serve(dir string) error {
 	j := &journal{}
 	dc := &testkit.Discord{}
-	lin := &testkit.Linear{Triage: true, States: []string{"Triage/triage", "Backlog/backlog", "Accepted/unstarted", "Approved/unstarted",
-		"Spec in review/started", "In Progress/started", "Done/completed"}}
+	lin := &testkit.Linear{Triage: true, States: []string{"Triage/triage", "Backlog/backlog", "Approved/unstarted",
+		"In Progress/started", "In Review/started", "Done/completed"}}
 	gh := &github{root: filepath.Join(dir, "git"), j: j}
 	go func() { log.Fatal(http.ListenAndServe("127.0.0.1:8080", control(j, dc, lin, gh))) }()            //nolint:gosec // a test's own port
 	return http.ListenAndServeTLS(":443", filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem"), //nolint:gosec // a test's own port

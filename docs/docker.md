@@ -85,10 +85,11 @@ checkout says `dev`). Two text channels: one takes ideas, the other gets the new
    intents stay off) and save, then Reset Token and copy the token.
 2. **The invite.** Copy the Application ID from the **General Information** page into this link, open it
    and pick your server (you need Manage Server there). Its scope is `bot`; the permissions are View
-   Channels, Read Message History, Send Messages, Create Public Threads and Send Messages in Threads.
+   Channels, Read Message History, Send Messages, Attach Files (the whole plan of an idea is a file),
+   Create Public Threads and Send Messages in Threads.
 
    ```
-   https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=309237713920
+   https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=309237746688
    ```
 
    In a private channel, add the bot under Edit Channel → Permissions as well.
@@ -115,21 +116,14 @@ channel that chats with an agent: [Chat channels](settings.md#chat-channels).
 ## 5. Linear
 
 Create a personal API key in Linear (Settings → Security & access) and note the team's key, the `ENG` of
-`ENG-123`. The flow has two decisions of yours, each a status you move the issue to, so the team needs
-these statuses (team settings → Issue statuses & automations). Any names work:
-
-| Status | Category | Who moves an issue there |
-|---|---|---|
-| Accepted | Unstarted | You: worth doing, write a spec. |
-| Spec in review | Started | smithy, once the spec is in the issue. |
-| Approved | Unstarted | You: build it as it is written now. |
+`ENG-123`. Add one status to the team, `Approved` in the Unstarted category (team settings → Issue
+statuses & automations): an issue there gets built. Any name works. When the team also has a started
+status with "review" in its name, such as In Review, an issue waits there while its pull request does.
 
 ```sh
 docker compose exec smithy smithy auth set linear       # paste the API key
 docker compose exec smithy smithy config set auto.sources linear
 docker compose exec smithy smithy config set linear.team ENG
-docker compose exec smithy smithy config set auto.spec_statuses Accepted
-docker compose exec smithy smithy config set auto.spec_review_status "Spec in review"
 docker compose exec smithy smithy config set auto.statuses Approved
 docker compose exec smithy smithy config set auto.max_cost_per_day 15
 docker compose exec smithy smithy doctor                # warns about a status the team does not have
@@ -139,24 +133,30 @@ docker compose exec smithy smithy auto on
 ## 6. From an idea to a pull request
 
 1. Write `#smithy dark mode in the shop` in the ideas channel. Without `#smithy` (or a mention of the bot)
-   a message is ignored. The bot opens a thread, plans the idea and shows the plan with yes and no; it may
-   ask up to three questions first.
-2. Press **yes**. The issues are created in Linear, in Triage or the first backlog status, with the
-   `intake` label. Nothing else happens until you move one.
-3. Move it to **Accepted**. A read-only agent writes a spec below the issue's text and the issue moves to
-   **Spec in review**. The thread and the alerts channel say so.
-4. Read the spec in Linear, edit what you like, and move the issue to **Approved**. It is built from the
-   text it has then. The issue moves to a started status, and when the pull request is ready it gets the
-   link and moves to a completed one. The alerts channel announces the pull request. Merging stays yours.
+   a message is ignored. The bot opens a thread, studies the project and posts the plan: a summary, what
+   it decided and the tasks. `plan.md` next to it has all of it, with the spec of every task. It may ask up
+   to three questions first.
+2. To change the plan, reply in the thread. A new plan comes, up to five times.
+3. Press **Approve**. The issues are created in Linear with their specs, in **Approved**, and smithy builds
+   them in order. With **Manual** they are created in Triage or the first backlog status and each is built
+   when you move it to **Approved**. **Cancel** creates nothing.
+4. The thread says when a pull request is ready, and when a task is blocked, why and what to do. Merge the
+   pull request on GitHub: its issues then move to Done, and the tasks that wait for it start.
+
+A small idea is one pull request; the plan says how many a larger one gets. The tasks of one pull request
+are merged into a branch `idea/…` as each turns green, so the repo's CI must run on pull requests to that
+branch too (in GitHub Actions, `on: pull_request` with no `branches` filter). A repo without CI needs
+`smithy config set ci.none true`.
 
 Linear is polled every minute (`auto.every`), so a move takes up to that long to count.
-`docker compose exec smithy smithy auto status` shows the queue and the specs, `smithy auto off` stops new
-work. An issue you write yourself takes the same steps; one with the `auto` label is built without a
-spec. More: [ideas](autonomous.md#ideas-from-chat), [specs](autonomous.md#a-spec-first).
+`docker compose exec smithy smithy auto status` shows the queue, `smithy auto off` stops new work. An issue
+you write yourself is built when you move it to Approved or give it the `auto` label. More:
+[ideas](autonomous.md#ideas-from-chat), and [a spec first](autonomous.md#a-spec-first) for issues written by
+hand.
 
 **While the container is down** Discord keeps nothing for the bot: write again a message sent then, and
-press again a button that said "This interaction failed". Moves in Linear are not lost. Plans, specs
-and approvals that wait survive a restart and are not posted twice. Each stop posts one "Serve stopped"
+press again a button that said "This interaction failed". Moves in Linear are not lost. Plans and
+approvals that wait survive a restart and are not posted twice. Each stop posts one "Serve stopped"
 in the alerts channel once the daemon is back; to leave it out, list the other `kinds` for that channel.
 
 ## Secrets
