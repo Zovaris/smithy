@@ -38,6 +38,10 @@ An issue is queued when it passes the source's filters and **any** of these is t
 smithy config set auto.statuses "Approved,Ready for Dev"
 ```
 
+One exception: an issue made from a chat idea carries the `intake` label and waits for a person, even
+with `auto.mode all`. Moving it to one of `auto.statuses` or adding the `auto.label` label approves it,
+and the `intake` label can stay ([ideas](#ideas-from-chat)).
+
 Moving a Linear card to Approved then starts it on the next poll, label or not. The names count
 whatever their type, so a status Linear files under "started" works without touching
 `linear.states`. GitHub issues have no status and keep using the label. `smithy doctor` warns when a
@@ -253,9 +257,8 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `/channels test [name]` or Send test sends a test message to one or to all.
 - The ask tool's questions arrive with one button per option; reply to the message (in Slack, in
   its thread) to answer in your own words instead.
-- `idea:` intake: write `idea: <what you want>` in the main Telegram chat and smithy plans it and
-  posts the plan back. Nothing runs without your yes; on yes the tasks land on the board with the
-  `intake` label and wait there for your review.
+- Ideas: a message in an ideas channel, or `idea: <what you want>` in a main chat, is planned and,
+  after your yes, becomes issues ([below](#ideas-from-chat)).
 - One bot for many servers: the daemon with the bot also follows every saved server
   (`servers.json`, `smithy join`) and relays its decisions, notes and chat answers, each resuming
   from its own cursor. With more than one server, titles start with `[server]`. In the main chat
@@ -268,6 +271,39 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 - `smithy web [open]` prints (or opens) the link to the web UI the daemon serves: sessions,
   decisions, agents, the board and the Bench screen (`smithy bench` runs and comparisons) in the
   browser.
+
+### Ideas from chat
+
+Write `#smithy <what you want>` in a channel of [mode `ideas`](settings.md#chat-channels), or
+`idea: <what you want>` in a chat or notifications channel. It works the same on Discord, Slack and
+Telegram, and everything about the idea happens in one thread on your message (a Telegram topic; a
+Telegram group without topics uses the chat itself):
+
+1. A read-only agent plans it in the channel's project. When the idea is too vague it asks up to three
+   short questions, once. Answer them in one reply; replies in the thread need no tag.
+2. The plan arrives with yes and no. Only the channel's `users` can answer there; the same question
+   waits in the TUI and the web app for you. Nothing is created without a yes. To change the plan, say
+   no and write the idea again.
+3. On yes the issues are created and the thread gets their links. Each issue links back to your
+   message and quotes it.
+
+**Where they go.** To Linear when smithy has a Linear key and `linear.team` is set, else to the
+built-in board. The settings are read as in the channel's project folder, so each project can have its
+own team. With several teams in `linear.team` the first is used, and with several names in
+`linear.project` the first one that team has. An issue lands in the team's Triage, or in its first
+backlog status when triage is off, never in a status of `auto.statuses`. The plan names the team, and
+that is the only place its issues go: when Linear fails, nothing is added to the board instead.
+
+**They wait for you.** Every issue has the `intake` label (made in Linear when missing) and
+`smithy auto` skips it, from any source and with `auto.mode all`. Approve one by moving it to a status
+of `auto.statuses` or by adding the `auto.label` label. A task on the board without a Linear issue
+has no such status: remove its `intake` label.
+
+**When something fails.** Ideas are planned one at a time, in order, and up to 20 wait; the queue
+survives a restart. An idea that is refused or cannot be planned says why in its thread. When creating
+fails, smithy tries three times, then lists what exists and what does not and asks whether to try
+again. Each issue has its id before it is sent, so no retry or restart creates it twice. A message that
+looks like it carries a secret is refused and not stored.
 
 ## Built-in tracker
 
@@ -290,8 +326,8 @@ and branch. Issues in `linear.states` or `auto.statuses` under the `linear.*` fi
 edits are read with an `updatedAt` cursor (no webhooks), and state changes and new PR links are
 pushed back. A board task linked to Linear refuses local edits to the fields Linear owns. One case
 goes the other way: moving a blocked, in review, done or canceled task's issue back to an
-`auto.statuses` status puts the task back to `todo`. The `intake` label holds a task back whatever
-its status.
+`auto.statuses` status puts the task back to `todo`. The `intake` label holds a task back until you
+remove it; one linked to Linear is also released by approving its issue ([ideas](#ideas-from-chat)).
 
 ### Tools for the agents (smithy mcp)
 
