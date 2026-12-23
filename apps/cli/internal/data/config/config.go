@@ -222,7 +222,21 @@ func repoTop() string {
 
 // loadFile reads a settings file; a missing or empty file is an empty object, and one that
 // exists but isn't a JSON object is an error naming the file, so it is never taken as unset.
-func loadFile(file string) (map[string]any, error) {
+func loadFile(file string) (map[string]any, error) { return load(file, json.Unmarshal) }
+
+// loadExact is loadFile for a file that is written back: its numbers keep every digit.
+func loadExact(file string) (map[string]any, error) {
+	return load(file, func(b []byte, v any) error {
+		if !json.Valid(b) {
+			return json.Unmarshal(b, v) // its error names the place; a Decoder would stop at the first value
+		}
+		d := json.NewDecoder(bytes.NewReader(b))
+		d.UseNumber()
+		return d.Decode(v)
+	})
+}
+
+func load(file string, decode func([]byte, any) error) (map[string]any, error) {
 	m := map[string]any{}
 	if file == "" {
 		return m, nil
@@ -237,7 +251,7 @@ func loadFile(file string) (map[string]any, error) {
 	if len(bytes.TrimSpace(b)) == 0 {
 		return m, nil
 	}
-	if err := json.Unmarshal(b, &m); err != nil || m == nil {
+	if err := decode(b, &m); err != nil || m == nil {
 		if err == nil {
 			err = errors.New("null")
 		}
@@ -519,7 +533,7 @@ func Set(file, key, value string) error {
 }
 
 func set(file, key, value string) error {
-	m, err := loadFile(file)
+	m, err := loadExact(file)
 	if err != nil {
 		return err
 	}
@@ -531,18 +545,22 @@ func set(file, key, value string) error {
 	if n, ok := v.(float64); ok && math.Abs(n) >= 1<<53 {
 		v = strings.TrimSpace(value)
 	}
-	cur := m
+	put(m, key, v)
+	return writeJSON(file, m)
+}
+
+// put sets key in m, making the objects on the way.
+func put(m map[string]any, key string, v any) {
 	parts := strings.Split(key, ".")
 	for _, p := range parts[:len(parts)-1] {
-		next, ok := cur[p].(map[string]any)
+		next, ok := m[p].(map[string]any)
 		if !ok {
 			next = map[string]any{}
-			cur[p] = next
+			m[p] = next
 		}
-		cur = next
+		m = next
 	}
-	cur[parts[len(parts)-1]] = v
-	return writeJSON(file, m)
+	m[parts[len(parts)-1]] = v
 }
 
 func writeJSON(file string, m map[string]any) error {
@@ -573,24 +591,27 @@ func Unset(file, key string) (bool, error) {
 }
 
 func unset(file, key string) (bool, error) {
-	m, err := loadFile(file)
-	if err != nil {
+	m, err := loadExact(file)
+	if err != nil || !drop(m, key) {
 		return false, err
 	}
-	cur := m
+	return true, writeJSON(file, m)
+}
+
+// drop removes key from m; it reports whether the key was there.
+func drop(m map[string]any, key string) bool {
 	parts := strings.Split(key, ".")
 	for _, p := range parts[:len(parts)-1] {
-		next, ok := cur[p].(map[string]any)
+		next, ok := m[p].(map[string]any)
 		if !ok {
-			return false, nil
+			return false
 		}
-		cur = next
+		m = next
 	}
-	if _, ok := cur[parts[len(parts)-1]]; !ok {
-		return false, nil
-	}
-	delete(cur, parts[len(parts)-1])
-	return true, writeJSON(file, m)
+	last := parts[len(parts)-1]
+	_, ok := m[last]
+	delete(m, last)
+	return ok
 }
 
 // Normalize returns the value to save for key and a note for the user.
