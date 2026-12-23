@@ -10,19 +10,21 @@
 #   E2E_AGENT=codex  the CLI the stand-in plays (default claude)
 #   E2E_KEEP=1       leave the containers up to look at
 #   E2E_NO_BUILD=1   use the image of the last run
+#   E2E_NAME=<name>  its project and image (default smithy-e2e); two runs at once need two names
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd -P)"
 E2E_DIR="$(mktemp -d "${TMPDIR:-/tmp}/smithy-e2e.XXXXXX")"
-export E2E_DIR E2E_AGENT="${E2E_AGENT:-claude}" SMITHY_IMAGE=smithy-e2e SMITHY_SOURCE=checkout
-export SMITHY_HOME="$E2E_DIR/home" # nothing on this machine reads or writes the real one
+export E2E_DIR E2E_AGENT="${E2E_AGENT:-claude}" E2E_NAME="${E2E_NAME:-smithy-e2e}" SMITHY_SOURCE=checkout
+export SMITHY_IMAGE="$E2E_NAME" SMITHY_HOME="$E2E_DIR/home" # nothing on this machine reads or writes the real one
 unset GH_TOKEN SMITHY_WORK SMITHY_REPO
-dc() { docker compose -p smithy-e2e --env-file /dev/null -f "$root/deploy/docker/compose.yaml" -f "$root/tests/docker/e2e.compose.yaml" "$@"; }
+dc() { docker compose -p "$E2E_NAME" --env-file /dev/null -f "$root/deploy/docker/compose.yaml" -f "$root/tests/docker/e2e.compose.yaml" "$@"; }
 finish() {
   rc=$?
   if [ "$rc" != 0 ]; then echo "--- journal"; ctl journal || true; echo "--- agent runs"; runs || true; echo "--- daemon"; dc logs --no-log-prefix --tail 40 smithy || true; fi
-  if [ -z "${E2E_KEEP:-}" ]; then docker rm -fv smithy-e2e-port >/dev/null 2>&1 || true; dc down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "$E2E_DIR"; fi
+  if [ -z "${E2E_KEEP:-}" ]; then docker rm -fv "$E2E_NAME-port" >/dev/null 2>&1 || true; dc down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "$E2E_DIR"; fi
   exit "$rc"
 }
+[ -z "$(dc ps -aq)" ] || { echo "FAIL: $E2E_NAME has containers already: another run, or one kept with E2E_KEEP. Set E2E_NAME, or remove them." >&2; rm -rf "$E2E_DIR"; exit 1; }
 trap finish EXIT
 
 in_smithy() { dc exec -T smithy "$@"; }
@@ -101,18 +103,18 @@ in_smithy sh -c 'test -f ~/.claude/skills/tend/SKILL.md && test -f ~/.agents/ski
 in_smithy sh -c 'echo "<h1>hi</h1>" > /tmp/hi.html && node ~/.claude/skills/design-atlas-studio/scripts/shot.mjs file:///tmp/hi.html --local --widths 390 --out /tmp/shot >/dev/null && ls /tmp/shot/*.png' || die "Design Atlas cannot take a capture"
 
 step "a published port serves this machine and nothing over a network"
-docker rm -fv smithy-e2e-port >/dev/null 2>&1 || true
-docker run -d --name smithy-e2e-port -p 127.0.0.1:0:7477 "$SMITHY_IMAGE" >/dev/null
-port=$(docker port smithy-e2e-port 7477/tcp | sed 's/.*://')
+docker rm -fv "$E2E_NAME-port" >/dev/null 2>&1 || true
+docker run -d --name "$E2E_NAME-port" -p 127.0.0.1:0:7477 "$SMITHY_IMAGE" >/dev/null
+port=$(docker port "$E2E_NAME-port" 7477/tcp | sed 's/.*://')
 until_ok "the published port" curl -fsS "http://127.0.0.1:$port/v1/hello"
-token=$(docker exec smithy-e2e-port cat /home/smithy/.smithy/daemon.token)
+token=$(docker exec "$E2E_NAME-port" cat /home/smithy/.smithy/daemon.token)
 code() { "$@" -s -m 5 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" || true; }
 [ "$(code curl "http://127.0.0.1:$port/v1/servers")" = 200 ] || die "this machine is refused"
 [ "$(code curl -H "Host: nas.local" "http://127.0.0.1:$port/v1/hello")" = 403 ] || die "a network name is served"
-ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' smithy-e2e-port)
+ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$E2E_NAME-port")
 other=(docker run --rm --entrypoint curl "$SMITHY_IMAGE" -H "Host: 127.0.0.1")
 [ "$(code "${other[@]}" "http://$ip:7477/v1/servers")" = 403 ] || die "another address is served"
-docker rm -fv smithy-e2e-port >/dev/null
+docker rm -fv "$E2E_NAME-port" >/dev/null
 
 step "an idea, its thread and its plan"
 ctl say place=$ideas user=666 text="#smithy from a stranger"

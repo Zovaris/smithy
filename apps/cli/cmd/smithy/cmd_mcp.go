@@ -57,6 +57,20 @@ func asker(cwd string) string {
 	return who + " in " + cwd
 }
 
+// unattended reports whether smithy started this server for a worker or a background task, not for a
+// conversation with a person.
+func unattended() bool {
+	return cmp.Or(os.Getenv("SMITHY_MCP_CARD"), os.Getenv(agents.WorkerEnv), os.Getenv("SMITHY_MCP_WORKER"), os.Getenv(tasktree.TaskEnv)) != ""
+}
+
+func askDaemon() (mcp.Asker, error) {
+	a, err := daemon.LocalAsker()
+	if err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
 func registerMcp() {
 	if exe, err := os.Executable(); err == nil {
 		agents.KitMCP = []string{exe, "mcp"}
@@ -117,13 +131,7 @@ func registerMcp() {
 			tools = append(tools, mcp.SecretTool(p))
 			inTask := os.Getenv(tasktree.TaskEnv) != ""
 			if !inTask {
-				tools = append(tools, mcp.AskTool(card, 2*time.Second, func() (mcp.Asker, error) {
-					a, err := daemon.LocalAsker()
-					if err != nil {
-						return nil, err
-					}
-					return a, nil
-				}))
+				tools = append(tools, mcp.AskTool(card, 2*time.Second, askDaemon))
 			}
 			cmds, done := taskCommands(caller())
 			defer done()
@@ -133,14 +141,8 @@ func registerMcp() {
 				Call: func(context.Context, mcp.Args) (string, error) { return mcp.Now(time.Now()), nil }})
 		}
 		if key := os.Getenv("SMITHY_SESSION_KEY"); key != "" && !ro {
-			if card == "" && os.Getenv(agents.WorkerEnv) == "" && os.Getenv("SMITHY_MCP_WORKER") == "" && os.Getenv(tasktree.TaskEnv) == "" {
-				tools = append(tools, mcp.ModeTool(func() (mcp.Asker, error) {
-					a, err := daemon.LocalAsker()
-					if err != nil {
-						return nil, err
-					}
-					return a, nil
-				}))
+			if !unattended() {
+				tools = append(tools, mcp.ModeTool(askDaemon))
 				if os.Getenv(agents.ChatEnv) != "" {
 					tools = append(tools, mcp.ModelTool(func() (mcp.Modeler, error) {
 						a, err := daemon.LocalAsker()
