@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,7 +31,7 @@ const (
 	TriggerTag = "tag"
 )
 
-// DefaultBot is an app's one bot, the token under the app's own name in smithy auth.
+// DefaultBot is an app's first bot, the token under the app's own name in smithy auth.
 const DefaultBot = "default"
 
 // MaxPrompt is the longest channel prompt, in characters.
@@ -59,15 +60,18 @@ type Channel struct {
 	// wasNotify and wasChat mark the places connect.<app>.notify and .chat name: state written
 	// under the app's name belongs to them.
 	wasNotify, wasChat bool
+	// shared: another bot's channel names the same place, so one of them answers (Hub.mine).
+	shared bool
 }
 
 // Key is what the hub's state files the channel under: its place, so a rename keeps the threads.
-func (c Channel) Key() string {
-	if c.Bot == "" || c.Bot == DefaultBot {
-		return c.App + "/" + c.ID
-	}
-	return c.App + ":" + c.Bot + "/" + c.ID
-}
+func (c Channel) Key() string { return c.BotKey() + "/" + c.ID }
+
+// BotKey names the channel's bot; see BotKey.
+func (c Channel) BotKey() string { return BotKey(c.App, c.Bot) }
+
+// place is where the channel is on its app, whatever bot is in it.
+func (c Channel) place() string { return c.App + "/" + c.ID }
 
 // allows reports whether user is on the channel's list; an empty list hears nobody.
 func (c Channel) allows(user string) bool { return user != "" && slices.Contains(c.Users, user) }
@@ -178,7 +182,19 @@ func Tagged(msg, mention string) (string, bool) {
 type Status struct {
 	Channel
 	Err string
+	// At is the entry's index in connect.channels, -1 for a channel of an older setting.
+	At int
+	// Locked is an entry smithy cannot read whole (a field it does not know, a wrong type): it can
+	// be removed but not edited, since saving it would lose what was not read.
+	Locked bool
 }
+
+// FieldError is what is wrong with one field of a channel or a bot, by its JSON name.
+type FieldError struct{ Field, Msg string }
+
+func (e *FieldError) Error() string { return e.Msg }
+
+func bad(field, format string, a ...any) error { return &FieldError{field, fmt.Sprintf(format, a...)} }
 
 var idShape = map[string]struct {
 	ok   func(string) bool
@@ -193,35 +209,39 @@ var idShape = map[string]struct {
 func (c *Channel) check() error {
 	c.Name, c.Project = strings.TrimSpace(c.Name), strings.TrimSpace(c.Project)
 	c.Prompt = strings.TrimSpace(c.Prompt)
+	if c.Bot == "" {
+		c.Bot = DefaultBot
+	}
 	shape, known := idShape[c.App]
 	switch {
 	case c.Name == "":
-		return errors.New("name is missing")
+		return bad("name", "name is missing")
 	case !known:
-		return fmt.Errorf("app must be one of %s", strings.Join(Apps, ", "))
-	case c.Bot != "" && c.Bot != DefaultBot:
-		return fmt.Errorf("bot %q: only one bot per app works for now; leave bot out", c.Bot)
+		return bad("app", "app must be one of %s", strings.Join(Apps, ", "))
+	case !botNameRe.MatchString(c.Bot):
+		return bad("bot", "bot %q: %s", c.Bot, botNameWant)
 	case !shape.ok(c.ID):
-		return fmt.Errorf("channel must be %s", shape.want)
+		return bad("channel", "channel must be %s", shape.want)
 	}
-	c.Bot = DefaultBot
 	switch c.Mode {
 	case ModeNotify:
-		if c.Trigger != "" || c.Project != "" || c.Prompt != "" {
-			return errors.New("a notify channel only sends: trigger, project and prompt are for chat and ideas")
+		for _, f := range [][2]string{{"trigger", c.Trigger}, {"project", c.Project}, {"prompt", c.Prompt}} {
+			if f[1] != "" {
+				return bad(f[0], "a notify channel only sends: trigger, project and prompt are for chat and ideas")
+			}
 		}
 	case ModeChat, ModeIdeas:
 		if c.Trigger == "" {
 			c.Trigger = map[string]string{ModeChat: TriggerAll, ModeIdeas: TriggerTag}[c.Mode]
 		}
 		if c.Trigger != TriggerAll && c.Trigger != TriggerTag {
-			return errors.New("trigger must be all or tag")
+			return bad("trigger", "trigger must be all or tag")
 		}
 		if c.Mode == ModeIdeas && c.Prompt != "" {
-			return errors.New("prompt is for chat channels")
+			return bad("prompt", "prompt is for chat channels")
 		}
 	default:
-		return errors.New("mode must be notify, chat or ideas")
+		return bad("mode", "mode must be notify, chat or ideas")
 	}
 	if rest, ok := strings.CutPrefix(c.Project, "~/"); ok {
 		if h, err := os.UserHomeDir(); err == nil {
@@ -229,10 +249,10 @@ func (c *Channel) check() error {
 		}
 	}
 	if c.Project != "" && !filepath.IsAbs(c.Project) {
-		return errors.New("project must be a full folder path")
+		return bad("project", "project must be a full folder path")
 	}
 	if utf8.RuneCountInString(c.Prompt) > MaxPrompt {
-		return fmt.Errorf("prompt is over %d characters", MaxPrompt)
+		return bad("prompt", "prompt is over %d characters", MaxPrompt)
 	}
 	c.alerts, c.commands = c.Mode == ModeNotify || len(c.Kinds) > 0, c.Mode != ModeNotify
 	return nil
@@ -241,21 +261,29 @@ func (c *Channel) check() error {
 // parseChannels reads a connect.channels value. A bad entry comes back with its Err set, so one
 // mistake turns off one channel; the error is a value that is no list at all.
 func parseChannels(raw string) ([]Status, error) {
+	sts, _, err := parseAll(raw)
+	return sts, err
+}
+
+// parseAll is parseChannels with each entry's own error, which names its field.
+func parseAll(raw string) ([]Status, []error, error) {
 	if strings.TrimSpace(raw) == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	var items []json.RawMessage
 	if err := json.Unmarshal([]byte(raw), &items); err != nil {
-		return nil, fmt.Errorf("%s must be a JSON list of channels", config.ChannelsKey)
+		return nil, nil, fmt.Errorf("%s must be a JSON list of channels", config.ChannelsKey)
 	}
 	var out []Status
+	var errs []error
 	names, keys := map[string]bool{}, map[string]string{}
 	for i, it := range items {
-		var s Status
+		s := Status{At: i}
 		d := json.NewDecoder(strings.NewReader(string(it)))
 		d.DisallowUnknownFields()
 		err := d.Decode(&s.Channel)
 		if err != nil {
+			s.Locked = true
 			var te *json.UnmarshalTypeError
 			if errors.As(err, &te) {
 				err = fmt.Errorf("%s has the wrong type (ids go in quotes)", te.Field)
@@ -270,9 +298,9 @@ func parseChannels(raw string) ([]Status, error) {
 			low := strings.ToLower(s.Name)
 			switch other := keys[s.Key()]; {
 			case names[low]:
-				err = errors.New("another channel has this name")
+				err = bad("name", "another channel has this name")
 			case other != "":
-				err = fmt.Errorf("the same place as %q", other)
+				err = bad("channel", "the same place as %q", other)
 			default:
 				names[low], keys[s.Key()] = true, s.Name
 			}
@@ -280,9 +308,9 @@ func parseChannels(raw string) ([]Status, error) {
 		if err != nil {
 			s.Err = err.Error()
 		}
-		out = append(out, s)
+		out, errs = append(out, s), append(errs, err)
 	}
-	return out, nil
+	return out, errs, nil
 }
 
 func init() {
@@ -297,18 +325,14 @@ func init() {
 	}
 }
 
+// noNotify is connect.<app>.notify for an app whose alerts go nowhere, not even to its chat channel.
+const noNotify = "none"
+
 // old is app's channels from the settings that came before connect.channels: a notifications
 // channel and a chat channel, or one that is both.
-func old(app string) ([]Status, error) {
+func old(d config.Doc, app string) []Status {
 	key := oldKey[app]
-	var err error
-	get := func(k string) string {
-		v, e := config.UserGet(k, "")
-		if e != nil {
-			err = e
-		}
-		return strings.TrimSpace(v)
-	}
+	get := func(k string) string { return strings.TrimSpace(d.Get(k)) }
 	chat, notify := get("connect."+app+".chat"), get("connect."+app+".notify")
 	from := "connect." + app + ".notify"
 	if notify == "" {
@@ -322,23 +346,22 @@ func old(app string) ([]Status, error) {
 			users = append(users, u)
 		}
 	}
-	if err != nil || notify == "" && chat == "" {
-		return nil, err
-	}
 	base := Channel{App: app, Bot: DefaultBot, Users: users}
 	mk := func(name, id, mode, from, bad string) Status {
 		c := base
 		c.Name, c.ID, c.Mode, c.From = app+" "+name, id, mode, from
-		s := Status{Channel: c}
+		s := Status{Channel: c, At: -1}
 		if !idShape[app].ok(id) {
 			s.Err = bad + " must be " + idShape[app].want
 		}
 		return s
 	}
+	kinds := Kinds(app)
 	var out []Status
-	if notify != "" && notify != chat {
+	if notify != "" && notify != noNotify && notify != chat {
 		s := mk("notifications", notify, ModeNotify, from, "connect."+app+".notify (or "+key+")")
 		s.alerts, s.commands, s.wasNotify = true, app == "telegram", true
+		s.Kinds = slices.Sorted(maps.Keys(kinds))
 		out = append(out, s)
 	}
 	if chat != "" {
@@ -346,57 +369,90 @@ func old(app string) ([]Status, error) {
 		s.Trigger, s.commands, s.wasChat = TriggerAll, true, true
 		s.alerts = notify == "" || notify == chat
 		s.wasNotify = s.alerts
+		if s.alerts {
+			s.Kinds = slices.Sorted(maps.Keys(kinds))
+		}
 		out = append(out, s)
 	}
-	return out, nil
+	return out
 }
 
 var oldKey = map[string]string{"telegram": "notify.telegram.chat", "slack": "connect.slack.channel", "discord": "connect.discord.channel"}
 
-// List is every channel in the user's own settings (a repo's are never read), those of the older
-// connect.<app>.* settings first, each with why it is off. An entry of connect.channels replaces an
-// older setting that names the same place. The error is what belongs to no channel.
+// View is the chat side of the user's own settings (a repo's are never read), as smithy runs it.
+type View struct {
+	// Channels are the older connect.<app>.* settings' first, then the entries of connect.channels,
+	// app by app, each with why it is off. An entry replaces an older setting for the same place.
+	Channels []Status
+	Bots     []BotStatus
+	// Rev names the settings the view was read from; Save and Remove refuse a change made on others.
+	Rev string
+	// Err is what belongs to no channel; Broken is settings that could not be read at all.
+	Err    error
+	Broken bool
+}
+
+// List is Read's channels and what belongs to none of them.
 func List() ([]Status, error) {
-	var errs []error
-	raw, err := config.UserGet(config.ChannelsKey, "")
+	v := Read()
+	return v.Channels, v.Err
+}
+
+// Read reads the channels and the bots they need.
+func Read() View {
+	d, err := config.User()
 	if err != nil {
-		return nil, err
+		return View{Err: err, Broken: true}
 	}
-	listed, err := parseChannels(raw)
-	errs = append(errs, err)
-	var out []Status
+	v := View{Rev: rev(d)}
+	listed, lerr := parseChannels(d.Get(config.ChannelsKey))
+	v.Broken = lerr != nil
+	errs := []error{lerr}
+	stored, nerr := storedBots()
+	errs = append(errs, nerr)
 	for _, app := range Apps {
-		was, err := old(app)
+		mine := merge(old(d, app), listed, app)
+		bots, err := readBots(app, stored[app], mine)
 		errs = append(errs, err)
-		var mine []Status
-		for _, o := range was {
-			i := slices.IndexFunc(listed, func(s Status) bool { return s.Err == "" && s.Key() == o.Key() })
-			if i < 0 {
-				mine = append(mine, o)
-				continue
-			}
-			listed[i].wasNotify, listed[i].wasChat = o.wasNotify, o.wasChat
-		}
-		for _, s := range listed {
-			if s.App == app {
-				mine = append(mine, s)
-			}
-		}
-		_, _, terr := token(app, len(mine) > 0)
-		if terr != nil && len(mine) == 0 {
-			errs = append(errs, terr)
-		}
-		for i := range mine {
-			if mine[i].Err == "" && terr != nil {
-				mine[i].Err = strings.TrimPrefix(terr.Error(), app+": ")
-			}
-		}
-		out = append(out, mine...)
+		v.Bots, v.Channels = append(v.Bots, bots...), append(v.Channels, mine...)
 	}
 	for _, s := range listed {
 		if !slices.Contains(Apps, s.App) {
+			v.Channels = append(v.Channels, s)
+		}
+	}
+	for i := range v.Channels {
+		c := &v.Channels[i].Channel
+		c.shared = len(v.Sharing(*c)) > 0
+	}
+	v.Err = errors.Join(errs...)
+	return v
+}
+
+// Sharing are the channels other bots have in c's place, on or off, in list order.
+func (v View) Sharing(c Channel) (out []Status) {
+	for _, s := range v.Channels {
+		if s.App != "" && s.ID != "" && s.place() == c.place() && s.BotKey() != c.BotKey() {
 			out = append(out, s)
 		}
 	}
-	return out, errors.Join(errs...)
+	return out
+}
+
+// merge is app's channels: those of its older settings no entry of listed replaces, then its entries.
+func merge(was, listed []Status, app string) (mine []Status) {
+	for _, o := range was {
+		i := slices.IndexFunc(listed, func(s Status) bool { return s.Err == "" && s.Key() == o.Key() })
+		if i < 0 {
+			mine = append(mine, o)
+			continue
+		}
+		listed[i].wasNotify, listed[i].wasChat = o.wasNotify, o.wasChat
+	}
+	for _, s := range listed {
+		if s.App == app {
+			mine = append(mine, s)
+		}
+	}
+	return mine
 }

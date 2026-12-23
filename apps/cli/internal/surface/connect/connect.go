@@ -46,11 +46,12 @@ type Button struct{ Label, Data string }
 // message (Thread, Text; Thread "" is the channel itself, Ref the message). ReplyTo is the ref of
 // the message it replies to, if any, Mention the bot's own mention as Text spells it. By is the
 // sender's id on that app. Channel is the app's id of the channel, "" when the app names only the
-// thread (Discord). Chat marks a message in the chat channel of a Connector that is no Room.
+// thread (Discord). Others says the text mentions some other account. Chat marks a message in the
+// chat channel of a Connector that is no Room.
 type Inbound struct {
 	Thread, Text, Button, Picks, Ref, By string
 	ReplyTo, Mention, Channel            string
-	Chat                                 bool
+	Others, Chat                         bool
 }
 
 // Request is what a channel's message asks a server to do: Text without its tag, By who sent it,
@@ -107,6 +108,9 @@ type state struct {
 	Queue     []*queued            `json:"queue,omitempty"`
 	// Targets is the server each chat user's new chats and ideas go to (absent: local).
 	Targets map[string]string `json:"targets,omitempty"`
+	// Owners is whose a thread is where a second bot was called into it ("<app>/<id>|<thread>": the
+	// channel that had it first).
+	Owners map[string]string `json:"owners,omitempty"`
 }
 
 // queued is a send that failed, waiting for its next try.
@@ -141,6 +145,7 @@ type Hub struct {
 	mu     sync.Mutex
 	st     *state
 	logged map[string]string
+	link   links
 }
 
 // Keep is how long sent keys and decision buttons are remembered.
@@ -168,6 +173,9 @@ func (h *Hub) load() *state {
 	}
 	if s.Targets == nil {
 		s.Targets = map[string]string{}
+	}
+	if s.Owners == nil {
+		s.Owners = map[string]string{}
 	}
 	h.st = s
 	h.adopt()
@@ -250,6 +258,9 @@ func (h *Hub) Notify(ctx context.Context, n Note) {
 	st := h.load()
 	for _, c := range h.Conns {
 		name := c.Name()
+		if h.refused(c) {
+			continue
+		}
 		if n.Kind == KindChat {
 			if !st.Chats[name+"|"+n.Session] {
 				continue
@@ -275,7 +286,7 @@ func (h *Hub) Notify(ctx context.Context, n Note) {
 }
 
 // wants reports whether c takes n. A note about a session a channel started goes to its thread
-// there, not to the other channels of the same bot.
+// there, not to the other channels of the same bot or place.
 func (h *Hub) wants(c Connector, n Note) bool {
 	r, ok := c.(*Room)
 	if !ok {
@@ -284,7 +295,7 @@ func (h *Hub) wants(c Connector, n Note) bool {
 	own := h.st.Chats[r.Name()+"|"+n.Session]
 	if !own && slices.ContainsFunc(h.Conns, func(x Connector) bool {
 		o, ok := x.(*Room)
-		return ok && o.Bot == r.Bot && h.st.Chats[o.Name()+"|"+n.Session]
+		return ok && (o.BotKey() == r.BotKey() || o.place() == r.place()) && h.st.Chats[o.Name()+"|"+n.Session]
 	}) {
 		return false
 	}
@@ -306,7 +317,7 @@ func (h *Hub) Retry(ctx context.Context) {
 		switch {
 		case i < 0:
 			continue
-		case q.Next.After(now):
+		case q.Next.After(now) || h.refused(h.Conns[i]):
 		case h.send(ctx, h.Conns[i], q.Note) == nil:
 			continue
 		default:
@@ -446,7 +457,7 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		ch.Mode = ModeChat
 	}
 	if r, ok := c.(*Room); ok {
-		if ch = r.Channel; !ch.allows(in.By) || in.Channel != "" && in.Channel != ch.ID {
+		if ch = r.Channel; !ch.allows(in.By) || in.Channel != "" && in.Channel != ch.ID || ch.shared && !h.mine(r, in) {
 			h.mu.Unlock()
 			return
 		}
@@ -626,6 +637,7 @@ func (h *Hub) startChat(ctx context.Context, c Connector, in Inbound, req Reques
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	st := h.load()
+	h.own(c, thread)
 	st.Threads[name+"|"+session] = thread
 	st.Chats[name+"|"+session] = true
 	h.save()
@@ -710,74 +722,12 @@ func (h *Hub) route(c Connector, in Inbound) Connector {
 	defer h.mu.Unlock()
 	h.load()
 	for _, x := range h.Conns {
-		if o, ok := x.(*Room); ok && o.Bot == r.Bot &&
-			(in.Channel == o.ID || in.Channel == "" && in.Thread != "" && h.sessionOf(o.Name(), in.Thread) != "") {
+		if o, ok := x.(*Room); ok && o.BotKey() == r.BotKey() &&
+			(in.Channel == o.ID || in.Channel == "" && in.Thread != "" && (h.sessionOf(o.Name(), in.Thread) != "" || o.shared && h.owner(o.place(), in.Thread) != "")) {
 			return o
 		}
 	}
 	return nil
-}
-
-// Run receives from every connector (once per bot, whatever its channels) until ctx ends, backing off after an error, and retries
-// queued sends every few seconds.
-func (h *Hub) Run(ctx context.Context) {
-	var wg sync.WaitGroup
-	var recv []Connector
-	bots := map[Bot]bool{}
-	for _, c := range h.Conns {
-		var src any = c
-		if r, ok := c.(*Room); ok {
-			if bots[r.Bot] {
-				continue
-			}
-			bots[r.Bot], src = true, r.Bot
-		}
-		recv = append(recv, c)
-		if l, ok := src.(interface{ SetLog(func(string)) }); ok && h.Log != nil {
-			l.SetLog(h.Log)
-		}
-	}
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(5 * time.Second):
-				h.Retry(ctx)
-			}
-		}
-	}()
-	for _, c := range recv {
-		wg.Add(1)
-		go func(c Connector) {
-			defer wg.Done()
-			from := c.Name()
-			if r, ok := c.(*Room); ok {
-				from = r.App
-			}
-			for ctx.Err() == nil {
-				ins, err := c.Receive(ctx)
-				h.mu.Lock()
-				h.logOnce(from+" receive", err)
-				h.mu.Unlock()
-				if err != nil {
-					select {
-					case <-ctx.Done():
-					case <-time.After(5 * time.Second):
-					}
-					continue
-				}
-				for _, in := range ins {
-					if to := h.route(c, in); to != nil {
-						h.Handle(ctx, to, in)
-					}
-				}
-			}
-		}(c)
-	}
-	wg.Wait()
 }
 
 // IdeaOf returns the idea in a main-chat message that starts with "idea:" or "/idea" (a bot

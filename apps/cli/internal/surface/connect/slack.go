@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -107,7 +108,11 @@ func (s *Slack) call1(ctx context.Context, method, token string, body any, out a
 			n, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
 			wait = max(time.Duration(n)*time.Second, time.Second)
 		}
-		return wait, fmt.Errorf("slack %s: HTTP %d %s", method, resp.StatusCode, s.scrub(r.Error))
+		err := fmt.Errorf("slack %s: HTTP %d %s", method, resp.StatusCode, s.scrub(r.Error))
+		if slices.Contains([]string{"invalid_auth", "not_authed", "account_inactive", "token_revoked", "token_expired"}, r.Error) {
+			err = refused{err}
+		}
+		return wait, err
 	}
 	if out != nil {
 		return 0, json.Unmarshal(rb, out)
@@ -262,6 +267,14 @@ func (s *Slack) drop() {
 	s.ws, s.msgs, s.errs, s.done = nil, nil, nil, nil
 }
 
+// Close ends the socket. An event nobody acknowledged comes again on the next one.
+func (s *Slack) Close() []Inbound {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.drop()
+	return nil
+}
+
 type slackEnvelope struct {
 	ID      string `json:"envelope_id"`
 	Type    string `json:"type"`
@@ -299,6 +312,8 @@ type slackEnvelope struct {
 // slackTag is a link Slack makes of "#smithy" when the workspace has a channel by that name.
 var slackTag = lazyre.Lazy(`<#[CG][A-Z0-9]+\|smithy>`)
 
+var slackNameRe = lazyre.Lazy(`<@[A-Z0-9]+(\|[^>]*)?>`)
+
 func (s *Slack) inbound(e slackEnvelope) []Inbound {
 	p := e.Payload
 	switch e.Type {
@@ -317,6 +332,7 @@ func (s *Slack) inbound(e slackEnvelope) []Inbound {
 				in.Mention = m
 			}
 		}
+		in.Others = slices.ContainsFunc(slackNameRe.FindAllStringSubmatch(ev.Text, -1), func(m []string) bool { return m[0] != in.Mention })
 		return []Inbound{in}
 	case "interactive":
 		if p.Type == "block_actions" && len(p.Actions) == 1 && p.Actions[0].Type == "multi_static_select" && p.Channel.ID != "" && heard(s.Channels, p.Channel.ID, p.User.ID) {

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -35,7 +36,7 @@ type Telegram struct {
 	OffsetFile string
 	offset     int64
 	loaded     bool
-	me         string // the bot's username, asked only when a channel's trigger is tag
+	me         string // the bot's username, asked only when a channel's trigger is tag or it is shared
 }
 
 func (t *Telegram) loadOffset() {
@@ -43,11 +44,21 @@ func (t *Telegram) loadOffset() {
 		return
 	}
 	t.loaded = true
-	if b, err := os.ReadFile(t.OffsetFile); err == nil {
-		if n, err := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64); err == nil && n > t.offset {
-			t.offset = n
-		}
+	b, err := os.ReadFile(t.OffsetFile)
+	if err != nil {
+		return
 	}
+	// "<offset> <bot id>". Update ids are each bot's own: another bot's offset would skip messages.
+	num, id, _ := strings.Cut(strings.TrimSpace(string(b)), " ")
+	if n, err := strconv.ParseInt(num, 10, 64); err == nil && n > t.offset && (id == "" || id == t.id()) {
+		t.offset = n
+	}
+}
+
+// id is the bot's own id, the public half of its token.
+func (t *Telegram) id() string {
+	id, _, _ := strings.Cut(t.Token, ":")
+	return id
 }
 
 func (t *Telegram) saveOffset() {
@@ -58,7 +69,7 @@ func (t *Telegram) saveOffset() {
 		return
 	}
 	tmp := t.OffsetFile + ".tmp"
-	if os.WriteFile(tmp, []byte(strconv.FormatInt(t.offset, 10)+"\n"), 0o600) == nil {
+	if os.WriteFile(tmp, []byte(strconv.FormatInt(t.offset, 10)+" "+t.id()+"\n"), 0o600) == nil {
 		_ = os.Rename(tmp, t.OffsetFile)
 	}
 }
@@ -137,7 +148,12 @@ func (t *Telegram) call1(ctx context.Context, method string, form url.Values, ou
 		if resp.StatusCode == http.StatusTooManyRequests {
 			wait = max(time.Duration(r.Params.RetryAfter)*time.Second, time.Second)
 		}
-		return wait, fmt.Errorf("telegram %s: HTTP %d %s", method, resp.StatusCode, t.scrub(r.Desc))
+		err := fmt.Errorf("telegram %s: HTTP %d %s", method, resp.StatusCode, t.scrub(r.Desc))
+		// A token of the wrong shape or of a deleted bot is a 404 on every method.
+		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusNotFound {
+			err = refused{err}
+		}
+		return wait, err
 	}
 	if out != nil {
 		return 0, json.Unmarshal(r.Result, out)
@@ -310,24 +326,40 @@ func (t *Telegram) mention(msg string) string {
 	}
 }
 
-// learnName asks once who the bot is, for mentions; until it works the other tags still count.
-func (t *Telegram) learnName(ctx context.Context) {
-	if t.me != "" || !slices.ContainsFunc(t.Channels, func(c Channel) bool { return c.Trigger == TriggerTag }) {
-		return
+var tgNamesRe = lazyre.Lazy(`(?:^/[A-Za-z0-9_]+|^|[^A-Za-z0-9_])@([A-Za-z][A-Za-z0-9_]{2,})`)
+
+// others reports whether msg names an account that is not this bot (@name, /command@name).
+func (t *Telegram) others(msg string) bool {
+	return slices.ContainsFunc(tgNamesRe.FindAllStringSubmatch(msg, -1), func(m []string) bool { return !strings.EqualFold(m[1], t.me) })
+}
+
+// learnName asks once who the bot is, for mentions; until it works the other tags still count. In a
+// shared channel the name decides whose a message is, so there the updates wait for it.
+func (t *Telegram) learnName(ctx context.Context) error {
+	shared := slices.ContainsFunc(t.Channels, func(c Channel) bool { return c.shared })
+	if t.me != "" || !shared && !slices.ContainsFunc(t.Channels, func(c Channel) bool { return c.Trigger == TriggerTag }) {
+		return nil
 	}
 	var me struct {
 		Username string `json:"username"`
 	}
-	if t.call(ctx, "getMe", url.Values{}, &me) == nil {
+	err := t.call(ctx, "getMe", url.Values{}, &me)
+	if err == nil {
 		t.me = me.Username
 	}
+	if shared {
+		return err
+	}
+	return nil
 }
 
 // Receive long-polls getUpdates once: topic and main-chat messages and button presses from Channels.
 // Every button press is acknowledged so the client stops its spinner, kept or not.
 func (t *Telegram) Receive(ctx context.Context) ([]Inbound, error) {
 	t.loadOffset()
-	t.learnName(ctx)
+	if err := t.learnName(ctx); err != nil {
+		return nil, err
+	}
 	form := url.Values{"timeout": {strconv.Itoa(int(t.poll().Seconds()))}, "allowed_updates": {`["message","callback_query"]`}}
 	if t.offset > 0 {
 		form.Set("offset", strconv.FormatInt(t.offset, 10))
@@ -360,7 +392,7 @@ func (t *Telegram) Receive(ctx context.Context) ([]Inbound, error) {
 			if m.Text == "" || !t.allowed(chat, m.From) {
 				continue
 			}
-			in := Inbound{Channel: chat, Text: text.Clip(m.Text, 4000), Mention: t.mention(m.Text), Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(m.From.ID, 10)}
+			in := Inbound{Channel: chat, Text: text.Clip(m.Text, 4000), Mention: t.mention(m.Text), Others: t.others(m.Text), Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(m.From.ID, 10)}
 			if m.IsTopic && m.Thread != 0 {
 				in.Thread = strconv.FormatInt(m.Thread, 10)
 			}
