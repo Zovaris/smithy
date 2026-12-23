@@ -41,7 +41,8 @@ func Open(name, key, baseURL string) (apiloop.Provider, error) {
 	var p apiloop.Provider
 	switch info.Protocol {
 	case apiloop.ProtoAnthropic:
-		opts := []aoption.RequestOption{aoption.WithAPIKey(key), aoption.WithMaxRetries(0)}
+		// our client, or a redirect to another host would carry x-api-key along
+		opts := []aoption.RequestOption{aoption.WithAPIKey(key), aoption.WithMaxRetries(0), aoption.WithHTTPClient(httpClient)}
 		if baseURL != "" {
 			opts = append(opts, aoption.WithBaseURL(baseURL))
 		}

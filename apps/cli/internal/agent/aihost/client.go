@@ -16,7 +16,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
 )
 
-// httpClient makes every call to OpenAI-style endpoints and Gemini. It takes proxies from the
+// httpClient makes every call, the Anthropic SDK's too. It takes proxies from the
 // environment, as http.DefaultTransport does, and never retries: apiloop does that.
 var httpClient = newHTTPClient()
 
