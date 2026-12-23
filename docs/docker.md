@@ -29,7 +29,7 @@ docker compose up -d
 docker compose exec smithy smithy doctor
 ```
 
-The first start installs the skills into Claude Code and Codex.
+The first start installs smithy's skills and the Design Atlas ones into Claude Code and Codex.
 
 **From a branch or your own changes.** The build above installs a published release. To run the code of
 the checkout instead, build with `SMITHY_SOURCE=checkout`, which needs no token (about 2 minutes;

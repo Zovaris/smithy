@@ -15,6 +15,7 @@ services:
         - SMITHY_VERSION
         - NPM_TOOLS
         - APT_TOOLS
+        - DESIGN_ATLAS
       secrets: [gh_token]
     restart: unless-stopped
     env_file:
