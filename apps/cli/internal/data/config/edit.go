@@ -48,7 +48,7 @@ var decimals = map[string]bool{"auto.max_cost_per_day": true, "session.goal_max_
 // atLeastOne are whole numbers the code rejects below 1.
 var atLeastOne = map[string]bool{"warden.max": true, "auto.every": true, "schedule.grace": true}
 
-var lists = map[string]bool{"route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
+var lists = map[string]bool{"route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.statuses": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
 	"linear.team": true, "linear.project": true, "linear.states": true}
 
 var (

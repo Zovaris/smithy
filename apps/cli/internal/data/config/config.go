@@ -66,8 +66,9 @@ var Known = []Setting{
 	{"decide.enabled", "true", "smithy decide", "false after three failed calls in a row; set true to turn it back on"},
 	{"decide.timeout", "3000", "smithy decide", "milliseconds before a decide call is dropped"},
 	{"auto.sources", "github", "smithy auto", "comma list of issue sources to poll: github, linear, board"},
-	{"auto.mode", "labeled", "smithy auto", "labeled: only issues with the auto.label label; all: every issue that passes the source's filters"},
+	{"auto.mode", "labeled", "smithy auto", "labeled: only issues with the auto.label label or in an auto.statuses status; all: every issue that passes the source's filters"},
 	{"auto.label", "auto", "smithy auto", "label that opts an issue in (auto.mode labeled)"},
+	{"auto.statuses", "", "smithy auto", "comma list of status names that also opt an issue in, label or not (e.g. Approved); moving it out and back queues it again; Linear, and the board with board.linear_sync; empty = off"},
 	{"auto.model_prefix", "model:", "smithy auto", "label prefix for the worker tier (model:cheap, model:mid, model:strong)"},
 	{"auto.speed_prefix", "speed:", "smithy auto", "label prefix for the smelt speed (speed:fast, speed:normal, speed:full)"},
 	{"auto.max_per_day", "50", "smithy auto", "issues launched per local calendar day, 0 = no daily limit (new values: 0 or 50 to 200; a value saved before stays as saved); the rest stay queued (an auto.hours window across midnight can launch up to 2x this overnight)"},
@@ -525,6 +526,10 @@ func set(file, key, value string) error {
 	var v any
 	if err := json.Unmarshal([]byte(value), &v); err != nil {
 		v = value
+	}
+	// A number a float64 cannot hold exactly (a Discord id) stays text, or its last digits change.
+	if n, ok := v.(float64); ok && math.Abs(n) >= 1<<53 {
+		v = strings.TrimSpace(value)
 	}
 	cur := m
 	parts := strings.Split(key, ".")

@@ -139,7 +139,7 @@ const PARTS: Record<string, PartSpec[]> = {
   serve: [
     {
       label: "Sources",
-      keys: ["auto.enabled", "auto.sources", "auto.mode", "auto.label", "auto.every"],
+      keys: ["auto.enabled", "auto.sources", "auto.mode", "auto.label", "auto.statuses", "auto.every"],
       more: ["auto.model_prefix", "auto.speed_prefix"],
     },
     { label: "Workers", keys: ["auto.agent", "auto.merge", "auto.retry_stronger"] },
@@ -379,8 +379,10 @@ const PLAIN: Record<string, string> = {
   "usage.timeout": "Seconds a usage script may run before it is stopped.",
   "auto.enabled": "Serve polls its sources and launches work only while this is on.",
   "auto.sources": "Where serve looks for issues.",
-  "auto.mode": "Only issues with the opt-in label, or every issue that passes the filters.",
+  "auto.mode": "Only issues with the opt-in label or status, or every issue that passes the filters.",
   "auto.label": "The label that opts an issue in.",
+  "auto.statuses":
+    "Linear statuses that opt an issue in without the label, such as Approved. Separate names with commas. Empty: off.",
   "auto.every": "Seconds between two looks at each source.",
   "auto.model_prefix": "Label prefix that picks the worker tier, as in model:cheap.",
   "auto.speed_prefix": "Label prefix that picks the check speed, as in speed:fast.",

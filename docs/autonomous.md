@@ -1,6 +1,6 @@
 # Autonomous mode
 
-tend `auto` watches labeled GitHub and Linear issues and builds each one unattended through
+tend `auto` watches GitHub and Linear issues you opt in, by label or status, and builds each one unattended through
 warden, reporting progress back on the issue.
 
 ![How autonomous mode works](auto.svg)
@@ -25,6 +25,35 @@ either cap records a `cap_reached` event (and notification) once that day. `smit
 agents and the cost of each issue, a History tab of past days' work with PR, cost and outcome, and
 edits settings in place. Every setting is listed in
 [settings.md](settings.md).
+
+## What qualifies
+
+An issue is queued when it passes the source's filters and **any** of these is true:
+
+- `auto.mode` is `all`;
+- it has the `auto.label` label (`auto`);
+- its status is one of `auto.statuses` (off by default).
+
+```
+smithy config set auto.statuses "Approved,Ready for Dev"
+```
+
+Moving a Linear card to Approved then starts it on the next poll, label or not. The names count
+whatever their type, so a status Linear files under "started" works without touching
+`linear.states`. GitHub issues have no status and keep using the label. `smithy doctor` warns when a
+team has no status of that name. A card already sitting in the status when you set this is read the
+next time it changes (the very first poll reads the last 7 days).
+
+The label queues an issue once, ever. A status queues it again when you approve it again: it left
+the status after it was queued and someone moved it back. While smithy works the card sits in the
+started status it was moved to, so moving a done or blocked card back to Approved is enough.
+
+- An issue queued or running is never queued twice. Approved again while it waits in the queue, that
+  run serves it; approved again while it runs, it is queued when the run ends, unless the report
+  that ends it moves the card on (`completed` moves it to Done).
+- A card that stays in Approved, because the run ended without moving it, is not a new approval.
+- smithy has to see the card outside the status, in a poll or through its own report. A card you move
+  out and back between two polls (`auto.every`, 60 s) looks unmoved: leave it out for one poll.
 
 ## Daemon
 
@@ -257,9 +286,12 @@ Every flag and subcommand: `smithy help board` (or `smithy help board <sub>`).
 
 With `board.linear_sync true`, `smithy board sync` (and every board poll) syncs with Linear by
 field ownership: Linear owns title, body, priority and labels; the board owns state, claims, PRs
-and branch. Issues in `linear.states` under the `linear.*` filters are imported as `todo`; later
+and branch. Issues in `linear.states` or `auto.statuses` under the `linear.*` filters are imported as `todo`; later
 edits are read with an `updatedAt` cursor (no webhooks), and state changes and new PR links are
-pushed back. A board task linked to Linear refuses local edits to the fields Linear owns.
+pushed back. A board task linked to Linear refuses local edits to the fields Linear owns. One case
+goes the other way: moving a blocked, in review, done or canceled task's issue back to an
+`auto.statuses` status puts the task back to `todo`. The `intake` label holds a task back whatever
+its status.
 
 ### Tools for the agents (smithy mcp)
 
