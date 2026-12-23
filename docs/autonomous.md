@@ -97,7 +97,10 @@ and refuses settings where one status has two of these jobs.
 - On the built-in board without Linear a task has its own status, used only with `auto.spec_statuses`
   set: `smithy board set 12 --status Accepted`, then `--status Approved`. A finished task also needs
   `--state todo` to be built again.
-- `smithy auto status` and `smithy stats` (Incoming) list specs apart from the build queue.
+- `smithy auto status` and `smithy stats` (Incoming) list specs apart from the build queue. A written or
+  failed spec is also a notification with the issue's link (kinds `spec_written` and `spec_failed`).
+- An issue from a [chat idea](#ideas-from-chat) takes the same steps with its `intake` label on, and its
+  thread hears about the spec too.
 
 ## Daemon
 
@@ -331,13 +334,16 @@ Telegram group without topics uses the chat itself):
 built-in board. The settings are read as in the channel's project folder, so each project can have its
 own team. With several teams in `linear.team` the first is used, and with several names in
 `linear.project` the first one that team has. An issue lands in the team's Triage, or in its first
-backlog status when triage is off, never in a status of `auto.statuses`. The plan names the team, and
+backlog status when triage is off, never in a status of `auto.statuses` or of the spec step. The plan names the team, and
 that is the only place its issues go: when Linear fails, nothing is added to the board instead.
 
 **They wait for you.** Every issue has the `intake` label (made in Linear when missing) and
 `smithy auto` skips it, from any source and with `auto.mode all`. Approve one by moving it to a status
-of `auto.statuses` or by adding the `auto.label` label. A task on the board without a Linear issue
-has no such status: remove its `intake` label.
+of `auto.statuses` or by adding the `auto.label` label. With [the spec step](#a-spec-first) on, move it
+to one of `auto.spec_statuses` for a spec first; from there only a status of `auto.statuses` builds it.
+A task on the board without a Linear issue has a status only with the spec step on
+(`smithy board set <id> --status`); without it, remove its `intake` label. The plan's question names
+the step for your settings.
 
 **When something fails.** Ideas are planned one at a time, in order, and up to 20 wait; the queue
 survives a restart. An idea that is refused or cannot be planned says why in its thread. When creating
@@ -367,7 +373,8 @@ edits are read with an `updatedAt` cursor (no webhooks), and state changes and n
 pushed back. A board task linked to Linear refuses local edits to the fields Linear owns. One case
 goes the other way: moving a blocked, in review, done or canceled task's issue back to an
 `auto.statuses` status puts the task back to `todo`. The `intake` label holds a task back until you
-remove it; one linked to Linear is also released by approving its issue ([ideas](#ideas-from-chat)).
+remove it or move it to a status of `auto.statuses` or `auto.spec_statuses` ([ideas](#ideas-from-chat)).
+With the sync on, leave `linear` out of `auto.sources`: each source would build the same issue.
 
 ### Tools for the agents (smithy mcp)
 
