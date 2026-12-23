@@ -56,6 +56,27 @@ RUN set -eu; \
     if [ -n "$NPM_TOOLS" ]; then npm install -g $NPM_TOOLS; npm cache clean --force; fi; \
     case " $NPM_TOOLS " in *" bun "*) bun --version ;; esac
 
+# Design Atlas (https://atlas.justcallmebryan.com): skills to design, build and check interfaces, and
+# the browser their captures need. A commit or tag of its repo; empty leaves both out. The skills are
+# GPL-3.0 and keep their licence files. The entry point copies them to the agents.
+# v4.4.0
+ARG DESIGN_ATLAS=cde952d7eba8c9b34d9238000a6e7a63647421e4
+RUN set -eu; mkdir -p /usr/local/share/smithy/skills; [ -n "$DESIGN_ATLAS" ] || exit 0; \
+    git init -q /tmp/atlas; cd /tmp/atlas; \
+    git fetch -q --depth 1 https://github.com/sthbryan/design-atlas.git "$DESIGN_ATLAS"; \
+    git checkout -q FETCH_HEAD -- skills; \
+    for s in research slop studio ui voice; do \
+      test -f "skills/design-atlas-$s/SKILL.md"; rm -rf "skills/design-atlas-$s/evals"; \
+      mv "skills/design-atlas-$s" /usr/local/share/smithy/skills/; \
+    done; \
+    cd /; rm -rf /tmp/atlas; \
+    apt-get update; apt-get install -y --no-install-recommends chromium-headless-shell fonts-liberation fonts-noto-color-emoji; \
+    rm -rf /var/lib/apt/lists/*
+# Chromium's own sandbox needs rights a container does not have; the container is the boundary.
+RUN printf '#!/bin/sh\nexec chromium-headless-shell --no-sandbox --disable-dev-shm-usage "$@"\n' > /usr/local/bin/smithy-chrome \
+ && chmod 0755 /usr/local/bin/smithy-chrome
+ENV CHROME_PATH=/usr/local/bin/smithy-chrome
+
 # git reaches GitHub over HTTPS with gh's credentials: GH_TOKEN, or a `gh auth login`.
 RUN git config --system credential.https://github.com.helper '!gh auth git-credential'
 

@@ -96,6 +96,7 @@ in_smithy sh -c 'curl -fsS http://127.0.0.1:7477/ | grep -q "/assets/"' || die "
 doctor=$(in_smithy smithy doctor || true)
 grep -q "auto.statuses: Approved" <<<"$doctor" || die "doctor: $doctor"
 in_smithy sh -c 'test -f ~/.claude/skills/tend/SKILL.md && test -f ~/.agents/skills/tend/SKILL.md' || die "no skills"
+in_smithy sh -c 'echo "<h1>hi</h1>" > /tmp/hi.html && node ~/.claude/skills/design-atlas-studio/scripts/shot.mjs file:///tmp/hi.html --local --widths 390 --out /tmp/shot >/dev/null && ls /tmp/shot/*.png' || die "Design Atlas cannot take a capture"
 
 step "a published port serves this machine and nothing over a network"
 docker rm -fv smithy-e2e-port >/dev/null 2>&1 || true

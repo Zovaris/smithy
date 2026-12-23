@@ -37,6 +37,14 @@ Build arguments:
 - `NPM_TOOLS` (default `bun`): npm packages your projects need as commands, such as `"bun pnpm"`.
 - `APT_TOOLS` (default none): Debian packages, such as `"python3 make golang"`. Agents run as a user that
   cannot install packages, so what a project needs to build and test must be in the image.
+- `DESIGN_ATLAS` (a pinned commit by default): the [Design Atlas](https://atlas.justcallmebryan.com)
+  skills (research, studio, ui, slop, voice), so agents can design and check an interface, and the headless
+  Chromium their captures need. Give a tag or commit of
+  [its repo](https://github.com/sthbryan/design-atlas) for another version, or leave it empty
+  (`DESIGN_ATLAS=`) for a smaller image without both. The skills are GPL-3.0. Chromium runs without its own
+  sandbox, which a container does not allow.
+
+A skill for one project belongs in its repo, in `.claude/skills`.
 
 The image is built for the Docker host's architecture (amd64 or arm64).
 
