@@ -301,7 +301,7 @@ func (sv *Server) tellBuild(e events.Event) (mine bool) {
 			if proof.Secret(why) != "" {
 				why = "the reason looks like it carries a secret; it is in the task's card"
 			}
-			said = id + " is blocked: " + cmp.Or(why, "the worker gave no reason") + waits
+			said = id + " is blocked: " + strings.TrimRight(cmp.Or(why, "the worker gave no reason"), ". ") + "." + waits
 			if s, _ := auto.LoadSettings(); len(s.Statuses) > 0 {
 				said += "\nWhen that is fixed, move " + id + " to " + s.Statuses[0] + " again."
 			}
