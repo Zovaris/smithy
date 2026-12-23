@@ -272,6 +272,15 @@ func (t *Telegram) Send(ctx context.Context, chat, thread string, n Note, button
 	return strconv.FormatInt(r.ID, 10), nil
 }
 
+// Typing shows for 5 s, or until its next message, that the bot is writing.
+func (t *Telegram) Typing(ctx context.Context, chat, thread string) error {
+	form := url.Values{"chat_id": {chat}, "action": {"typing"}}
+	if thread != "" {
+		form.Set("message_thread_id", thread)
+	}
+	return t.call(ctx, "sendChatAction", form, nil)
+}
+
 // tgKeyboard is an inline keyboard with one button per row.
 func tgKeyboard(buttons []Button) string {
 	type kb struct {

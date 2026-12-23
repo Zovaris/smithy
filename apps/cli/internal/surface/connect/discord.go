@@ -228,6 +228,11 @@ func (d *Discord) StartChat(ctx context.Context, channel string, in Inbound, tit
 	return r.ID, nil
 }
 
+// Typing shows for 10 s, or until its next message, that the bot is writing.
+func (d *Discord) Typing(ctx context.Context, channel, thread string) error {
+	return d.call(ctx, "POST", "/channels/"+cmp.Or(thread, channel)+"/typing", nil, nil)
+}
+
 func threadName(title string) string {
 	name := []rune(text.Clean(title))
 	if len(name) > 100 {

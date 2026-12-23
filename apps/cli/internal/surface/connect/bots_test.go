@@ -283,7 +283,7 @@ func TestTwoBotsPerAppRunAtOnceAndOneAnswers(t *testing.T) {
 	for i, m := range [][4]string{
 		{"telegram", "-1001", "hey @beta_bot one", "start tgB: hey @beta_bot one"},
 		{"telegram", "-1001", "@Alpha_bot two", "start tgA: @Alpha_bot two"},
-		{"telegram", "-1001", "#smithy three", "start tgA: #smithy three"},
+		{"telegram", "-1001", "smithy: three", "start tgA: smithy: three"},
 		{"telegram", "-1001", "four", "start tgA: four"},
 		{"discord", "100", "<@88> five", "start dB: <@88> five"},
 		{"discord", "100", "<@77> six", "start dA: <@77> six"},
@@ -331,11 +331,11 @@ func TestARefusedTokenTurnsOffOnlyItsBot(t *testing.T) {
 		t.Fatalf("the other bots: %q", p)
 	}
 	// The next bot in the list takes over what is not for a bot by name.
-	cl.say("telegram", "-1001", "", "#smithy one")
+	cl.say("telegram", "-1001", "", "smithy: one")
 	cl.say("telegram", "-1001", "", "@alpha_bot two")
 	did.wait(t, 1)
 	cl.say("discord", "100", "", "three")
-	if got := did.wait(t, 2); !slices.Equal(got, []string{"start tgB: #smithy one", "start dB: three"}) {
+	if got := did.wait(t, 2); !slices.Equal(got, []string{"start tgB: smithy: one", "start dB: three"}) {
 		t.Fatalf("got %q", got)
 	}
 	h.Notify(context.Background(), Note{Key: "k", Kind: "blocked"})
@@ -424,17 +424,17 @@ func TestWhoAnswersInASharedChannel(t *testing.T) {
 		in   func(r *Room) Inbound
 		want string
 	}{
-		{"a tag goes to the first in the list", func(*Room) Inbound { return Inbound{Text: "#smithy x", By: "U1"} }, "a"},
+		{"a tag goes to the first in the list", func(*Room) Inbound { return Inbound{Text: "smithy: x", By: "U1"} }, "a"},
 		{"no tag: the first that lets it in", func(*Room) Inbound { return Inbound{Text: "x", By: "U1"} }, "b"},
-		{"a user only b hears", func(*Room) Inbound { return Inbound{Text: "#smithy x", By: "U2"} }, "b"},
+		{"a user only b hears", func(*Room) Inbound { return Inbound{Text: "smithy: x", By: "U2"} }, "b"},
 		{"a mention of b", func(r *Room) Inbound {
 			if r == b {
-				return Inbound{Text: "<@B> #smithy x", Mention: "<@B>", By: "U1"}
+				return Inbound{Text: "<@B> x", Mention: "<@B>", By: "U1"}
 			}
-			return Inbound{Text: "<@B> #smithy x", Others: true, By: "U1"}
+			return Inbound{Text: "<@B> x", Others: true, By: "U1"}
 		}, "b"},
 		{"a mention of both", func(*Room) Inbound { return Inbound{Text: "<@A> <@B> x", Mention: "<@A>", Others: true, By: "U1"} }, "ab"},
-		{"a mention of a person", func(*Room) Inbound { return Inbound{Text: "#smithy <@U9> x", Others: true, By: "U1"} }, ""},
+		{"a mention of a person", func(*Room) Inbound { return Inbound{Text: "smithy: <@U9> x", Others: true, By: "U1"} }, ""},
 	} {
 		h := hub(t, n, a, b)
 		got := ""

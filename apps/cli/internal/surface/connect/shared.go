@@ -42,6 +42,9 @@ func (h *Hub) mine(r *Room, in Inbound) bool {
 		}
 	}
 	i := slices.IndexFunc(here, func(o *Room) bool { return !h.refused(o) && o.starts(in) })
+	if i < 0 { // the first that would say how to start something
+		i = slices.IndexFunc(here, func(o *Room) bool { return !h.refused(o) && o.allows(in.By) && o.hint() != "" })
+	}
 	if i < 0 || here[i].Name() != r.Name() {
 		return false
 	}

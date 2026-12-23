@@ -3,6 +3,7 @@ package connect
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -270,13 +271,16 @@ func TestTagChannelDropsWhatIsNotForSmithy(t *testing.T) {
 	g.evs <- said("1", "200", "55", "5", "<@!77>, dark mode")
 	did.wait(t, 4)
 	time.Sleep(50 * time.Millisecond)
-	if got := did.all(); !slices.Equal(got, []string{"start fix it in  prompt ", "start fix two in  prompt ", "start please fix three in  prompt ", "idea dark mode in  discord:5"}) {
+	if got := did.all(); !slices.Equal(got, []string{"start fix it in  prompt ", "start fix two in  prompt ", "idea please fix three in  discord:5", "idea dark mode in  discord:5"}) {
 		t.Fatalf("got %q", got)
 	}
-	if a.mu.Lock(); a.n != 4 { // a thread for each of the four above
-		t.Errorf("an untagged message made a call: %d threads or messages", a.n)
+	if a.mu.Lock(); a.n != 6 { // a thread for each of the four above, and one hint per channel
+		t.Errorf("%d threads or messages", a.n)
 	}
 	a.mu.Unlock()
+	if one, two := a.sentTo("100"), a.sentTo("200"); len(one) != 1 || !strings.Contains(one[0], "Mention me to talk") || len(two) != 1 || two[0] != `Start with \#smithy to have it planned.` {
+		t.Errorf("hints %q %q", one, two)
+	}
 }
 
 func TestTagged(t *testing.T) {
@@ -343,7 +347,7 @@ func TestTelegramTagChannel(t *testing.T) {
 	upd := func(id int, text string) string {
 		return `{"update_id":` + strconv.Itoa(id) + `,"message":{"message_id":` + strconv.Itoa(id) + `,"from":{"id":5},"chat":{"id":-100600},"text":"` + text + `"}}`
 	}
-	api := &botAPI{updates: "[" + strings.Join([]string{upd(1, "just talking"), upd(2, "@smithy_bot2 hi"), upd(3, "@Smithy_bot dark mode"), upd(4, "#smithy export")}, ",") + "]"}
+	api := &botAPI{updates: "[" + strings.Join([]string{upd(1, "just talking"), upd(2, "@smithy_bot2 hi"), upd(3, "@Smithy_bot dark mode"), upd(4, "smithy: export")}, ",") + "]"}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/getMe") {
 			w.Write([]byte(`{"ok":true,"result":{"id":1,"is_bot":true,"username":"smithy_bot"}}`))
@@ -542,5 +546,65 @@ func TestOneBadChannelLeavesTheOthersOn(t *testing.T) {
 	}
 	if r := cs[1].(*Room); !r.wasNotify || !r.allows("7") || r.allows("5") {
 		t.Fatalf("a listed channel replaces the old setting for its place: %+v", r)
+	}
+}
+
+// One rule in a chat channel: a message talks, #smithy builds, in the channel and in a thread.
+func TestAMessageTalksAndTheTagBuilds(t *testing.T) {
+	t.Parallel()
+	r := room("work", "default", ModeChat, TriggerAll)
+	r.shared = false
+	h := hub(t, r)
+	day := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	h.Now = func() time.Time { return day }
+	var did []string
+	h.Start = func(q Request) (string, error) { did = append(did, "start "+q.Text); return "s-1", nil }
+	h.Input = func(s, text, _ string) error { did = append(did, s+" "+text); return nil }
+	var last Request
+	h.Intake = func(q Request) error { last = q; did = append(did, "idea "+q.Text+" from "+q.From); return nil }
+	say := func(ref, thread, text string) {
+		h.Handle(context.Background(), r, Inbound{Channel: "C1", Ref: ref, Thread: thread, Text: text, By: "U1"})
+	}
+	say("1", "", "hola")
+	say("2", "", "build it #smithy please")
+	say("3", "", "#smithy")
+	say("4", "", "#smithy")
+	say("5", "c-C1-1", "and then?")
+	say("6", "c-C1-1", "#smithy")
+	if want := []string{"start hola", "idea build it please from ", "s-1 and then?", "idea  from s-1"}; !slices.Equal(did, want) {
+		t.Fatalf("did %q, want %q", did, want)
+	}
+	if n := len(r.Bot.(*fakeBot).sent); n != 1 {
+		t.Fatalf("%d hints for the tag alone, want 1", n)
+	}
+	// The daemon says the new idea is in the conversation's thread: it hears what comes next, and the
+	// conversation can still answer there. A second time, or for an older one, changes nothing.
+	h.Join(last.ID, "s-1", true)
+	h.Join("s-2", last.ID, false)
+	h.Join("s-1", last.ID, true)
+	say("7", "c-C1-1", "use Bun")
+	if got := did[len(did)-1]; got != last.ID+" use Bun" {
+		t.Fatalf("the thread's message went to %q", got)
+	}
+	for _, s := range []string{"s-1", "s-2", last.ID} {
+		if h.st.Threads[r.Name()+"|"+s] != "c-C1-1" || !h.IsChat(s) {
+			t.Fatalf("%s is not in the thread: %+v", s, h.st.Threads)
+		}
+	}
+	day = day.Add(24 * time.Hour)
+	say("8", "", "#smithy")
+	if n := len(r.Bot.(*fakeBot).sent); n != 2 {
+		t.Fatalf("%d hints on the next day, want 2", n)
+	}
+}
+
+func TestWhatWentWrongIsSaidInTheThread(t *testing.T) {
+	t.Parallel()
+	r := room("work", "default", ModeChat, TriggerAll)
+	h := hub(t, r)
+	h.Start = func(Request) (string, error) { return "", errors.New("no agent is installed") }
+	h.Handle(context.Background(), r, Inbound{Channel: "C1", Ref: "1", Text: "hola", By: "U1"})
+	if got := r.Bot.(*fakeBot).texts; len(got) != 1 || !strings.Contains(got[0], "No conversation was started: no agent is installed") {
+		t.Fatalf("said %q", got)
 	}
 }

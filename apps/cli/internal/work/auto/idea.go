@@ -1,8 +1,10 @@
 package auto
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -525,4 +527,106 @@ func (sv *Server) tellUnmerged(dir string) {
 			}
 		}
 	}
+}
+
+// Step is how far the build of one issue of an idea is, with its latest Launch (nil: none yet).
+type Step struct {
+	IdeaIssue
+	Launch *Launch
+	Queued bool
+	Waits  []string // the ids of the issues it waits for
+	Card   string   // warden's card of the launch, as <batch>/<item>
+	Stage  string   // the state on that card
+	Pull   string   // the pull request that a person merges
+}
+
+// Steps are the issues of idea id in order, nil when smithy auto does not know it.
+func Steps(id string) []Step {
+	st, err := Load()
+	if err != nil || st.Ideas[id] == nil {
+		return nil
+	}
+	var out []Step
+	i := st.Ideas[id]
+	for k := range i.Issues {
+		x := &i.Issues[k]
+		s := Step{IdeaIssue: *x, Launch: st.launchOf(x)}
+		for _, q := range st.Queue {
+			if x.is(q.Source, q.Key, q.URL) {
+				s.Queued = true
+				s.Waits, _ = st.waits(q)
+			}
+		}
+		if l := s.Launch; l != nil {
+			s.Pull = l.PR
+			for _, c := range cardStates(l.Dir) {
+				if c.id == l.Item || strings.HasSuffix(c.id, "-"+l.Item) {
+					s.Card, s.Stage = c.batch+"/"+c.id, c.state
+				}
+			}
+		}
+		if i.branch(x) != "" {
+			s.Pull = i.PRs[x.PR].URL
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// ErrStarted: the issue was queued or launched again since.
+var ErrStarted = errors.New("it was started again already")
+
+// Again queues the issue of an idea that item of batch built, as approving it again in its tracker
+// does: it starts afresh with its text as it is now and its retries back. It is ErrStarted when that
+// launch is not the issue's latest.
+func Again(batch, item string) (id string, err error) {
+	find := func(st *State) *Launch {
+		for _, ls := range st.Launched {
+			for k := range ls {
+				if l := &ls[k]; l.item(batch, item) {
+					if _, x := st.ideaOf(l.Source, l.Key, l.URL); x != nil {
+						return l
+					}
+				}
+			}
+		}
+		return nil
+	}
+	st, err := Load()
+	if err != nil {
+		return "", err
+	}
+	l := find(st)
+	if l == nil {
+		return "", errors.New("smithy auto no longer knows that task")
+	}
+	q := Queued{Source: l.Source, Key: l.Key, ID: l.ID, Title: l.Title, URL: l.URL, QueuedAt: now()}
+	if fs, _ := filepath.Glob(filepath.Join(l.Dir, l.Item+"-*.md")); l.Dir != "" && l.Item != "" && len(fs) == 1 {
+		q.Body, q.Model, q.Speed = fromTask(fs[0])
+	}
+	if s, err := LoadSettings(); err == nil {
+		srcs, _ := s.Open("")
+		for _, src := range srcs {
+			if r, ok := src.(Specer); ok && src.Name() == l.Source {
+				if i, err := r.Read(l.Key); err == nil && i.Title != "" {
+					q.Title, q.Body = i.Title, i.Body
+				}
+			}
+		}
+	}
+	return l.ID, update(func(st *State) error {
+		l := find(st)
+		if l == nil {
+			return ErrStarted
+		}
+		if last := st.launch(q.Source, q.Key); last != l || st.queued(q.Source, q.Key) {
+			return ErrStarted
+		}
+		if st.running(q.Source, q.Key) { // its orchestrator is at another task: flushPending queues it
+			setKey(&st.Pending, q.ref(), q)
+			return nil
+		}
+		st.requeue(q)
+		return nil
+	})
 }
