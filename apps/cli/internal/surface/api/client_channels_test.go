@@ -32,7 +32,9 @@ func TestChannelAndBotCalls(t *testing.T) {
 	defer srv.Close()
 	c, ctx := &Client{Base: srv.URL}, context.Background()
 	for _, call := range []func() (ChannelsSaved, error){
-		func() (ChannelsSaved, error) { return c.SaveChannel(ctx, ChannelEdit{Rev: "r", Channel: Channel{Name: "a"}}) },
+		func() (ChannelsSaved, error) {
+			return c.SaveChannel(ctx, ChannelEdit{Rev: "r", Channel: Channel{Name: "a"}})
+		},
 		func() (ChannelsSaved, error) { return c.RemoveChannel(ctx, ChannelEdit{Rev: "r"}) },
 		func() (ChannelsSaved, error) { return c.SaveBot(ctx, "slack", "a/b", BotTokens{Token: "t"}) },
 		func() (ChannelsSaved, error) { return c.RemoveBot(ctx, "slack", "b") },
