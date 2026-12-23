@@ -8,6 +8,8 @@ const MODE: Record<string, string> = {
 };
 const TRIGGER: Record<string, string> = { all: "every message", tag: "only #smithy, smithy: or a mention" };
 
+const base = (dir: string) => dir.split(/[\\/]/).filter(Boolean).pop() ?? dir;
+
 /** What a chat channel does, in plain words: app, mode, trigger, project and who it hears. */
 export function channelFacts(c: Channel): string[] {
   const n = c.users.length;
@@ -15,7 +17,7 @@ export function channelFacts(c: Channel): string[] {
     APP[c.app] ?? c.app,
     MODE[c.mode] ?? c.mode,
     c.mode === "notify" ? "" : (TRIGGER[c.trigger ?? ""] ?? ""),
-    c.mode === "notify" ? "" : (c.project ?? "default project"),
+    c.mode === "notify" ? "" : c.project ? "in " + base(c.project) : "in the default project",
     n ? `hears ${n} ${n === 1 ? "person" : "people"}` : "hears nobody",
   ].filter(Boolean);
 }

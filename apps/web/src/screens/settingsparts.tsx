@@ -24,7 +24,7 @@ import "@zovaris/sephiro/css/toggle.css";
 import "../components/switch.css";
 import "./settings.css";
 import { ART_TITLES, type HomeArt, homeArtFrom, homeArtOf, homeArtValue, isDesktop, keepVis } from "../lib/homeart";
-import { type ComponentChildren, Fragment } from "preact";
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type PushState, pushState, turnOff, turnOn } from "../lib/push";
 import {
@@ -991,9 +991,9 @@ export function Channels({ st }: { st: Settings | null }) {
   };
   const out = (key: string) =>
     sent?.key === key && (
-      <p class="t3 small test-out" role="status">
+      <span class={key ? "t3" : "t3 small test-out"} role="status">
         {sent.lines.length ? sent.lines.map(testLine).join(" · ") : "No channel is set up yet, so nothing was sent."}
-      </p>
+      </span>
     );
   const button = (key: string, text: string, name?: string) => (
     <Button
@@ -1031,23 +1031,23 @@ export function Channels({ st }: { st: Settings | null }) {
       {list?.channels.map((c, i) => {
         const state = channelState(c);
         return (
-          <Fragment key={c.key + i}>
-            <div class="kv">
-              <span class="lbl">
-                <b>{c.name}</b>
-                <span class="t3">{channelFacts(c).join(" · ")}</span>
-                {c.prompt && <span class="t3 chan-prompt">Prompt: {c.prompt}</span>}
-                {c.error && (
-                  <span class="set-warn">
-                    <span aria-hidden="true">⚠</span> {c.error}
-                  </span>
-                )}
+          <div class="kv" key={c.key + i}>
+            <span class="lbl">
+              <b>{c.name}</b>
+              <span class="t3" title={c.project}>
+                {channelFacts(c).join(" · ")}
               </span>
-              <St s={state.s} word={state.word} />
-              {!c.error && button(c.key, "Send test", c.name)}
-            </div>
-            {out(c.key)}
-          </Fragment>
+              {c.prompt && <span class="t3 chan-prompt">Prompt: {c.prompt}</span>}
+              {c.error && (
+                <span class="set-warn">
+                  <span aria-hidden="true">⚠</span> {c.error}
+                </span>
+              )}
+              {out(c.key)}
+            </span>
+            <St s={state.s} word={state.word} />
+            {!c.error && button(c.key, "Send test", c.name)}
+          </div>
         );
       })}
     </div>

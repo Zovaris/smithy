@@ -21,10 +21,10 @@ describe("chat channel rows", () => {
       "Discord",
       "Ideas: a message becomes a plan",
       "only #smithy, smithy: or a mention",
-      "/code/shop",
+      "in shop",
       "hears 1 person",
     ]);
-    expect(channelFacts(ch({ mode: "chat", trigger: "all", users: ["5", "6"] }))).toContain("default project");
+    expect(channelFacts(ch({ mode: "chat", trigger: "all", users: ["5", "6"] }))).toContain("in the default project");
   });
   it("marks a channel that is off or hears nobody", () => {
     expect(channelState(ch({})).word).toBe("on");
