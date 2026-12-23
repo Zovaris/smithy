@@ -272,6 +272,13 @@ describe("fold", () => {
     expect(picks(["lint", "test", "e2e"], new Set([2, 0]))).toBe("lint, e2e");
   });
 
+  it("gives an idea's questions no made-up yes or no", () => {
+    const s = seed(blank(), [
+      { id: "ask:idea-1", question: "Which page?", options: [] },
+      { id: "ask:q1", question: "Ship?", options: [] },
+    ]);
+    expect(s.decisions.map((d) => d.options)).toEqual([[], ["yes", "no"]]);
+  });
   it("seeds pending decisions once", () => {
     const s = seed(seed(blank(), [{ id: "guard:ab", question: "Run x?" }]), [{ id: "guard:ab", question: "Run x?" }]);
     expect(s.decisions).toHaveLength(1);

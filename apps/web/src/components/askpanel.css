@@ -41,6 +41,20 @@
   line-height: 20px;
   color: var(--t-text);
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.askp .free {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  margin: 4px 0 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--t-line-strong);
+  border-radius: var(--radius);
+  background: var(--t-card);
+  color: var(--t-text);
+  font: 14px/1.5 var(--sph-font-sans);
+  resize: vertical;
 }
 .askp .mk {
   width: 7px;

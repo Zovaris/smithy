@@ -62,6 +62,10 @@ func (m chatView) askKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	d := m.askCur()
 	n := len(d.Options)
+	last := n // the "Other" row
+	if isPlan(d) {
+		last = n - 1
+	}
 	onOther := m.card.sel == n
 	k := msg.String()
 	switch k {
@@ -83,7 +87,7 @@ func (m chatView) askKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.card.sel = max(m.card.sel-1, 0)
 		return m, nil
 	case "down", "tab":
-		m.card.sel = min(m.card.sel+1, n)
+		m.card.sel = min(m.card.sel+1, last)
 		return m, nil
 	case "backspace":
 		if r := []rune(m.card.other); len(r) > 0 {
@@ -136,6 +140,9 @@ func (m chatView) askKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.card.sel, m.card.picked[i] = i, !m.card.picked[i]
 		return m, nil
 	}
+	if last < n {
+		return m, nil
+	}
 	m.card.sel, m.card.other = n, m.card.other+t
 	return m, nil
 }
@@ -143,13 +150,16 @@ func (m chatView) askKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 // isAsk reports an agent's question (it takes a free answer); a warden decision, a guard or a
 // permission is a decision.
 func isAsk(d api.Decision) bool {
-	for _, p := range []string{"decide:", "guard:", "perm:"} {
+	for _, p := range []string{"decide:", "guard:", "perm:", "intake:"} {
 		if strings.HasPrefix(d.ID, p) {
 			return false
 		}
 	}
 	return true
 }
+
+// isPlan reports the plan of a chat idea, which takes one of its options and nothing else.
+func isPlan(d api.Decision) bool { return strings.HasPrefix(d.ID, "intake:") }
 
 // askFrom names the session a decision came from when it is not the open one: "from" its title,
 // project and short id. A warden or workflow question, or one from the open session (outside
@@ -234,11 +244,18 @@ func (m chatView) askBox(screen []string, w, h int) []string {
 }
 
 // askPlace is where the Questions panel's rows go on screen: docked above the input, cut from
-// the top when the screen is short.
+// the top when the screen is short, which its first row then says.
 func (m chatView) askPlace(screen []string, rows []string) (int, []string) {
 	bottom := len(screen) - 2 - len(m.composer(m.tw())) - 1
 	top := max(bottom-len(rows), headRows)
-	return top, rows[len(rows)-(bottom-top):]
+	cut := len(rows) - (bottom - top)
+	rows = slices.Clone(rows[cut:])
+	if cut > 0 && len(rows) > 0 {
+		p := strings.Repeat(" ", m.pad())
+		more := m.th.Fg(m.th.Warn).Render(m.railMark(true)) + " " + m.th.Fg(m.th.Warn).Render(fmt.Sprintf("↑ %d more lines: make the window taller to read them", cut+1))
+		rows[0] = p + fill(on(m.th.Raised), m.tw()-2*m.pad(), more) + p
+	}
+	return top, rows
 }
 
 // askRows draws the Questions panel's rows and, per row, the option it shows (-1 for none).
@@ -300,7 +317,9 @@ func (m chatView) askRows() ([]string, []int) {
 	if m.card.other != "" {
 		other = m.card.other + "▏"
 	}
-	opt(len(d.Options), other, "")
+	if !isPlan(d) {
+		opt(len(d.Options), other, "")
+	}
 	nums := ""
 	if n := min(len(d.Options), 9); n > 0 {
 		nums = fmt.Sprintf("1-%d answer ", n) + t.G.Dot + " "

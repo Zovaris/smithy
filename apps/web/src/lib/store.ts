@@ -430,7 +430,7 @@ export function foldAll(s: Store, evs: Ev[]): Store {
             id: did,
             session: sid,
             question: str(d.question),
-            options: Array.isArray(d.options) && d.options.length ? d.options : ["yes", "no"],
+            options: options(did, d.options),
             asked: str(d.asked) || at,
             multi: d.multi === true,
             other: d.other === true,
@@ -492,7 +492,7 @@ export function seed(
         id: p.id,
         session: sessionOf(p.id),
         question: p.question,
-        options: p.options?.length ? p.options : ["yes", "no"],
+        options: options(p.id, p.options),
         asked: p.asked ?? "",
         multi: p.multi === true,
         other: p.other === true,
@@ -501,6 +501,10 @@ export function seed(
     ],
   };
 }
+
+// options are a decision's choices, yes or no when it names none; an idea's questions take words.
+const options = (id: string, o: unknown): string[] =>
+  Array.isArray(o) && o.length ? o : id.startsWith("ask:idea-") ? [] : ["yes", "no"];
 
 export const open = (s: Store) => s.decisions.filter((d) => d.answer == null);
 export const tree = (l: Sess[], up?: string): Sess[] =>
