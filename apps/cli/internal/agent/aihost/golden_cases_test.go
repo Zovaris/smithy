@@ -444,7 +444,9 @@ func geminiCases() []goldenCase {
 
 // anthropicCases pin the client that still uses its SDK, so a dependency bump shows here too.
 func anthropicCases() []goldenCase {
-	ev := func(kind, rest string) string { return "event: " + kind + "\ndata: {\"type\":\"" + kind + "\"" + rest + "}\n\n" }
+	ev := func(kind, rest string) string {
+		return "event: " + kind + "\ndata: {\"type\":\"" + kind + "\"" + rest + "}\n\n"
+	}
 	ok := ev("message_start", `,"message":{"id":"m","type":"message","role":"assistant","model":"m-1","content":[],"stop_reason":null,"usage":{"input_tokens":6,"output_tokens":0,"cache_read_input_tokens":4}}`) +
 		ev("ping", "") + ev("content_block_start", `,"index":0,"content_block":{"type":"text","text":""}`) + ev("content_block_delta", `,"index":0,"delta":{"type":"text_delta","text":"hello"}`) +
 		ev("content_block_stop", `,"index":0`) + ev("message_delta", `,"delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}`) + ev("message_stop", "")
