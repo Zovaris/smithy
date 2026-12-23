@@ -22,6 +22,9 @@ func TestOutcomesRecordsEachAutoPRChangeOnce(t *testing.T) {
 		{T: t0, Kind: "outcome", Batch: "a", Item: "03", PR: "https://x/pull/3", Detail: "merged"},
 		{T: t0, Kind: "launched", Batch: "a", Item: "04"},
 		{T: t0, Kind: "stage", Batch: "w", Item: "09", PR: "https://x/pull/9", Detail: "pr_open"},
+		// the names `smithy batch init` gives a launched item's card
+		{T: t0, Kind: "launched", Batch: "auto-2026-11-20-1", Item: "01"},
+		{T: t0, Kind: "stage", Batch: "shop-auto-2026-11-20-1", Item: "auto-2026-11-20-1-01", PR: "https://x/pull/5", Detail: "ready"},
 	}
 	asked := map[string]bool{}
 	view := func(pr string) (string, string, error) {
@@ -31,12 +34,17 @@ func TestOutcomesRecordsEachAutoPRChangeOnce(t *testing.T) {
 			return "CLOSED", "", nil
 		case "https://x/pull/2":
 			return "OPEN", "CHANGES_REQUESTED", nil
+		case "https://x/pull/5":
+			return "MERGED", "", nil
 		}
 		return "", "", errors.New("unexpected")
 	}
 	got := Outcomes(es, view)
-	if len(got) != 1 || got[0].Kind != "outcome" || got[0].Item != "01" || got[0].Detail != "closed" || got[0].PR != "https://x/pull/1" {
-		t.Fatalf("outcomes = %+v, want only a/01 closed", got)
+	if len(got) != 2 || got[0].Kind != "outcome" || got[0].Item != "01" || got[0].Detail != "closed" || got[0].PR != "https://x/pull/1" {
+		t.Fatalf("outcomes = %+v, want a/01 closed and one more", got)
+	}
+	if got[1].Batch != "shop-auto-2026-11-20-1" || got[1].Item != "auto-2026-11-20-1-01" || got[1].Detail != "merged" {
+		t.Fatalf("a card named by warden: %+v", got[1])
 	}
 	if asked["https://x/pull/3"] || asked["https://x/pull/9"] {
 		t.Fatalf("asked a final or non-auto PR: %v", asked)

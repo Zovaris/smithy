@@ -22,7 +22,7 @@ func outcomeOf(state, review string) string {
 // Outcomes are the new "outcome" events for the PRs of launched (auto) items: one per change of
 // outcome, none once a PR is merged or closed. view returns a PR's state and review decision.
 func Outcomes(es []events.Event, view func(pr string) (state, review string, err error)) []events.Event {
-	auto := map[string]bool{}
+	auto := map[string]bool{} // launched items, as launched and as warden names them: <batch>-<item>
 	pr := map[string]string{}
 	last := map[string]string{}
 	var order []string
@@ -31,19 +31,20 @@ func Outcomes(es []events.Event, view func(pr string) (state, review string, err
 		switch {
 		case e.Item == "":
 		case e.Kind == "launched":
-			if !auto[k] {
-				auto[k] = true
-				order = append(order, k)
-			}
+			auto[k], auto[e.Batch+"-"+e.Item] = true, true
 		case e.Kind == "outcome":
 			last[k] = e.Detail
 		case e.PR != "":
+			if pr[k] == "" {
+				order = append(order, k)
+			}
 			pr[k] = e.PR
 		}
 	}
 	var out []events.Event
 	for _, k := range order {
-		if pr[k] == "" || last[k] == "merged" || last[k] == "closed" {
+		b, i := splitKey(k)
+		if (!auto[k] && !auto[i]) || last[k] == "merged" || last[k] == "closed" {
 			continue
 		}
 		state, review, err := view(pr[k])
@@ -51,7 +52,6 @@ func Outcomes(es []events.Event, view func(pr string) (state, review string, err
 			continue
 		}
 		if o := outcomeOf(state, review); o != "" && o != last[k] {
-			b, i := splitKey(k)
 			out = append(out, events.Event{Kind: "outcome", Batch: b, Item: i, PR: pr[k], Detail: o})
 		}
 	}
