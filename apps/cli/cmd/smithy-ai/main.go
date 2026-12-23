@@ -1,5 +1,5 @@
 // Command smithy-ai runs one provider call for smithy: it reads an aiwire.Call from stdin and
-// streams aiwire.Events to stdout. It is the only binary that links the provider SDKs.
+// streams aiwire.Events to stdout. It is the only binary that links the provider clients.
 package main
 
 import (

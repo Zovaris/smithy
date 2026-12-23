@@ -11,9 +11,7 @@ github.com/charmbracelet/x/ansi             apps/cli/internal/surface/tui  ANSI 
 charm.land/glamour/v2                       apps/cli/cmd/smithy-md         markdown rendering, smithy-md only (ADR 0009)
 github.com/alecthomas/chroma/v2             apps/cli/cmd/smithy-md         code highlighting, smithy-md only (ADR 0021)
 modernc.org/sqlite                          *                              pure-Go SQLite store
-github.com/anthropics/anthropic-sdk-go      *                              provider SDK for the API backend (ADR 0012)
-github.com/openai/openai-go/v3              *                              provider SDK for the API backend (ADR 0012)
-google.golang.org/genai                     *                              provider SDK for the API backend (ADR 0012)
+github.com/anthropics/anthropic-sdk-go      apps/cli/internal/agent/aihost  Anthropic SDK, smithy-ai only (ADR 0012)
 github.com/fastschema/qjs                   *                              QuickJS for code mode (ADR 0013)
 github.com/tetratelabs/wazero               *                              WebAssembly runtime for code mode (ADR 0013)
 tailscale.com                               *                              tsnet remote transport (ADR 0022, 0023)
