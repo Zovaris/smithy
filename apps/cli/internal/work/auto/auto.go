@@ -137,7 +137,7 @@ func Requeue(dir string) (requeued int, gaveUp []string, err error) {
 			keep := ls[:0:0]
 			for _, l := range ls {
 				k := l.Source + ":" + l.Key
-				if l.Dir != dir {
+				if l.Dir != dir || !l.Ended.IsZero() { // a report ended it: it was looked at, not lost
 					keep = append(keep, l)
 					continue
 				}

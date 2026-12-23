@@ -12,7 +12,7 @@ func registerAuto() {
 	register("auto", "autonomous intake: poll issue sources, take queued issues, report back, serve the loop", auto.Usage, "", autoMain)
 	registerSub("auto", "poll", "--source=")
 	registerSub("auto", "take", "--max=")
-	registerSub("auto", "report", "--pr=")
+	registerSub("auto", "report", "--pr= --needs-person")
 	registerSub("auto", "status", "--json")
 	registerSub("auto", "serve", "--agent= --once --max-hours=")
 }
