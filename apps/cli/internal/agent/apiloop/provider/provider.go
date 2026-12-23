@@ -1,6 +1,6 @@
-// Package provider reaches a model through the smithy-ai helper: the SDKs live in that binary, so
-// smithy itself links none of them. Each call starts the helper, sends it the request on stdin and
-// streams its events back (see aiwire).
+// Package provider reaches a model through the smithy-ai helper: the provider clients live in
+// that binary, so smithy itself links none of them. Each call starts the helper, sends it the
+// request on stdin and streams its events back (see aiwire).
 package provider
 
 import (

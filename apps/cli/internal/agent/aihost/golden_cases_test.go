@@ -450,12 +450,13 @@ func anthropicCases() []goldenCase {
 	ok := ev("message_start", `,"message":{"id":"m","type":"message","role":"assistant","model":"m-1","content":[],"stop_reason":null,"usage":{"input_tokens":6,"output_tokens":0,"cache_read_input_tokens":4}}`) +
 		ev("ping", "") + ev("content_block_start", `,"index":0,"content_block":{"type":"text","text":""}`) + ev("content_block_delta", `,"index":0,"delta":{"type":"text_delta","text":"hello"}`) +
 		ev("content_block_stop", `,"index":0`) + ev("message_delta", `,"delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}`) + ev("message_stop", "")
+	early, _, _ := strings.Cut(ok, "event: message_delta")
 	var out []goldenCase
 	for _, r := range requestShapes() {
 		out = append(out, goldenCase{name: "request: " + r.name, provider: "anthropic", req: r.req, replies: one(ok)})
 	}
 	out = append(out, errorCases("anthropic")...)
 	return append(out,
-		goldenCase{name: "stream: ends early", provider: "anthropic", req: req(), replies: one(ok[:strings.Index(ok, "event: message_delta")])},
+		goldenCase{name: "stream: ends early", provider: "anthropic", req: req(), replies: one(early)},
 		goldenCase{name: "stream: error event", provider: "anthropic", req: req(), replies: one(ev("error", `,"error":{"type":"overloaded_error","message":"Overloaded"}`))})
 }

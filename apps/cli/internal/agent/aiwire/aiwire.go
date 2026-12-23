@@ -1,8 +1,8 @@
 // Package aiwire is the protocol between smithy and its smithy-ai helper. smithy writes one Call
 // as JSON to the helper's stdin, and the helper writes Events to stdout, one JSON object per line:
 // "text" as the reply streams, then exactly one "done" (with the Reply) or "error". The key travels
-// in stdin, never in argv or the environment. This package imports no SDK, so smithy can use it
-// without linking one.
+// in stdin, never in argv or the environment. This package imports no provider client, so
+// smithy can use it without linking one.
 package aiwire
 
 import (

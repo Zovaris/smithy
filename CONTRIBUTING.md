@@ -22,7 +22,7 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   `apps/cli/internal/surface/tui`, which uses Charm's Bubble Tea, Lip Gloss and Bubbles v2 under `charm.land/...` plus harmonica,
   always at their latest release; keep `go.sum` committed). Glamour is linked only by the
   `apps/cli/cmd/smithy-md` helper (ADR 0009), never by `apps/cli/cmd/smithy`. smithy may also use
-  `modernc.org/sqlite`, the provider SDKs for the API backend (ADR 0012) and `fastschema/qjs` with
+  `modernc.org/sqlite`, the Anthropic SDK in the `smithy-ai` helper (ADR 0012) and `fastschema/qjs` with
   `wazero` for code mode (ADR 0013). There is one build, `go build ./apps/cli/cmd/smithy` (ADR 0020). Inside a
   checkout the launcher builds it from source when a `.go` file changed, so symlinked skills
   always run your working copy.
