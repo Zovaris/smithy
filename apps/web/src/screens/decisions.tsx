@@ -7,6 +7,7 @@ import AskPanel from "../features/chat/ask";
 import { DecisionRow, kindIcon, short } from "../kit/decision";
 import { Box, Btn, Empty, Fold, I, Page, Row, Seg } from "../kit/kit";
 import { option } from "../lib/askview";
+import { APP } from "../lib/channels";
 import { useLive } from "../lib/live";
 import { byProject, current, decisionHere, scopeAll, setScopeAll } from "../lib/scope";
 import { ageShort } from "../lib/sesslist";
@@ -122,7 +123,8 @@ function Ask({ d, sessions }: { d: Dec; sessions: Record<string, Sess> }) {
 }
 
 function Done({ d, s }: { d: Dec; s?: Sess }) {
-  const by = d.by && !/^(web|local)$/.test(d.by) ? " by " + d.by : "";
+  const app = APP[d.by?.split(":")[0] ?? ""];
+  const by = app ? " on " + app : d.by && !/^(web|local)$/.test(d.by) ? " by " + d.by : "";
   const said = option(label(d.answer!)).label;
   return (
     <Row

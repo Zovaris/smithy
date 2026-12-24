@@ -19,7 +19,7 @@ import { fails, notifyUndo } from "../../lib/notify";
 import { pref, setPref, usePref } from "../../lib/prefs";
 import { go, href } from "../../lib/router";
 import { clampSize, dropped, focus, other, show, without } from "../../lib/split";
-import { agentName, place, type Sess } from "../../lib/store";
+import { agentName, alone, place, type Sess } from "../../lib/store";
 import { strays } from "../../lib/strays";
 import { VIRTUAL_FROM } from "../../lib/virtual";
 import { setSchedule } from "../../lib/workflows";
@@ -461,7 +461,7 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
           PR {c.pr.number}
         </button>
       )}
-      {!!(c?.added || c?.removed) && (
+      {!!(c?.added || c?.removed) && alone(store, s) && (
         <button type="button" class="chip" title="See the changes" onClick={() => showBeside("Changes")}>
           <em>+{c.added ?? 0}</em>
           <s>−{c.removed ?? 0}</s>

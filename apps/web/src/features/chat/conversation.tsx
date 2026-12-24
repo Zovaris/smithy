@@ -28,7 +28,7 @@ import {
   type Tool,
 } from "../../lib/store";
 import { doing, toolArg, toolName } from "../../lib/toolname";
-import { liveRate, running, turnMeta, turnText } from "../../lib/turnmeta";
+import { failure, liveRate, running, turnMeta, turnText } from "../../lib/turnmeta";
 import { at, atBottom, useRows } from "../../lib/virtual";
 import { MsgBar } from "./msgbar";
 import { Shots } from "./shot";
@@ -326,6 +326,7 @@ export function Conversation({ s, store, items, detail = "expandable", hello, re
   };
   const cls = (k: number) => (k === target ? "cv-r hit" : "cv-r");
   const failed = s.status === "failed" && !!s.detail;
+  const why = failure(s.detail);
   const mine = lastYou(items);
   return (
     <div class="cv">
@@ -398,7 +399,15 @@ export function Conversation({ s, store, items, detail = "expandable", hello, re
             {failed && (
               <div class="did bad" role="alert">
                 <I n="warn" z={15} />
-                <span class="cv-q">The turn failed: {s.detail}</span>
+                <span class="cv-q">
+                  {why.more ? why.text : `The turn failed: ${why.text}`}
+                  {why.more && (
+                    <details>
+                      <summary>What it said</summary>
+                      {why.more}
+                    </details>
+                  )}
+                </span>
                 {mine?.kind === "you" && (
                   <Btn s i="turn" on={() => retry(mine.text)}>
                     Try again

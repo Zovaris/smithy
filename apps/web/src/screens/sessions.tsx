@@ -6,13 +6,14 @@ import { Badge, Box, Btn, Empty, Glide, I, Menu, Page, Row, Search, Who } from "
 import { look } from "../shell/list";
 import type { SessionList } from "../lib/api.gen";
 import { getJSON } from "../lib/client";
+import { lastSaid } from "../lib/home";
 import { archiveSession, stopSession, useLive } from "../lib/live";
 import { fails, tell } from "../lib/notify";
 import { loadProjects, type ProjectList } from "../lib/projects";
 import { go, href } from "../lib/router";
 import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
 import { ageShort, firstPage, nextPage, PAGE_SIZE, pageURL, prevPage, runsOf, type Filter } from "../lib/sesslist";
-import { agentName, background, place, sessions, STATUS_WORD, type Sess } from "../lib/store";
+import { agentName, alone, background, place, sessions, STATUS_WORD, type Sess } from "../lib/store";
 import "./sessions.css";
 
 const TABS = [
@@ -54,6 +55,7 @@ export function SessionRow({ s, after }: { s: Sess & { prs?: string[] }; after?:
   const { store } = useLive();
   const c = store.changes?.[s.id];
   const pr = c?.pr?.number ? "#" + c.pr.number : s.prs?.length ? "#" + s.prs[s.prs.length - 1].split("/").pop() : "";
+  const bg = background(s);
   const busy = s.status === "working" || s.status === "needs_you";
   const to = href({ name: "session", id: s.id });
   return (
@@ -62,11 +64,13 @@ export function SessionRow({ s, after }: { s: Sess & { prs?: string[] }; after?:
       href={to}
       lead={<Who bot={s.bot} agent={s.agent} z={36} state={look(s)} />}
       t={s.title || "New session"}
-      d={[s.bot, s.detail, place(s), s.model || agentName(s.agent)].filter(Boolean).join(" · ")}
+      d={[s.bot, bg && s.role, bg && place(s), lastSaid(store, s), s.model || agentName(s.agent)]
+        .filter(Boolean)
+        .join(" · ")}
       right={
         <>
           <span class="c1">
-            {!!c?.files && (
+            {!!c?.files && !bg && alone(store, s) && (
               <>
                 <em>+{c.added}</em> <s>−{c.removed}</s>
               </>

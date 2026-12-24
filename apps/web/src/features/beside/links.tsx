@@ -7,11 +7,6 @@ import { href } from "../../lib/router";
 import { agentName, type Sess, type Store } from "../../lib/store";
 import { Pic } from "./about";
 
-const words = (t: string) =>
-  t
-    .toLowerCase()
-    .replaceAll(" · ", ", ")
-    .replace(/^./, (c) => c.toUpperCase());
 export function Links({ store, s }: { store: Store; s: Sess }) {
   const pushed = store.links?.[s.id];
   const [got, set] = useState<L>();
@@ -45,7 +40,7 @@ export function Links({ store, s }: { store: Store; s: Sess }) {
               key={p.url}
               lead={<Pic n="merge" />}
               t={`${p.number} ${p.title}`}
-              d={words(prHint(p))}
+              d={prHint(p)}
               href={safeHref(p.url)}
               right={
                 <Badge k={{ done: "ok", fail: "fail", run: "" }[prTone(p)] as "ok"}>
@@ -59,7 +54,7 @@ export function Links({ store, s }: { store: Store; s: Sess }) {
               key={i.url}
               lead={<Pic n="list" />}
               t={`${i.id} ${i.title}`}
-              d={words(issueHint(i))}
+              d={issueHint(i)}
               href={safeHref(i.url)}
             />
           ))}

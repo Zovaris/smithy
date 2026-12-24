@@ -577,10 +577,11 @@ export function setNames(agents: { name: string; display?: string }[]): void {
   names = Object.fromEntries(agents.filter((a) => a.display).map((a) => [a.name, a.display!]));
 }
 
-// agentName is how a session's agent reads in the UI: the daemon's display name, else the raw name.
+// agentName is how a session's agent reads in the UI: the daemon's display name, else the raw
+// name; one that names no agent runs whichever smithy picks.
 export function agentName(agent: string): string {
   const a = agent.replace(/^acp:/, "");
-  return names[a] ?? (a.startsWith("api:") ? names[a.split("/")[0]] : undefined) ?? (a || "agent");
+  return names[a] ?? (a.startsWith("api:") ? names[a.split("/")[0]] : undefined) ?? (a || "smithy");
 }
 
 // sessionModel is the model a session runs: its own, else the one in an api:<provider>/<model>
@@ -646,6 +647,12 @@ export function projectGroups(ss: Sess[]): { name: string; items: Sess[]; live: 
 
 // place is the session's project: its folder's last name.
 export const place = (s: Sess) => s.dir.replace(/\/+$/, "").split("/").pop() ?? "";
+
+/** alone says the folder is this session's only, so its uncommitted lines are too. The sessions it called and the one it continues count as itself. */
+export const alone = (st: Store, s: Sess): boolean =>
+  !Object.values(st.sessions).some(
+    (x) => x.id !== s.id && x.dir === s.dir && x.parent !== s.id && x.id !== s.cut_from && x.cut_to !== s.id,
+  );
 
 /** background is a run made outside a chat: it has a state, and no conversation. */
 export const background = (s: { id: string }) => s.id.startsWith("h-");
