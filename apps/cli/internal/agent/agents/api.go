@@ -283,10 +283,14 @@ func runAPI(o Options, cli string) int {
 
 // apiTools is the core tool set under the --profile auto rules: AutoTools allowed, AutoDenied
 // (with SecretDenied) winning, and fetch limited to the sandbox domain allow-list. A read-only run
-// gets only the read tools; auto.sandbox native runs its shell commands under the OS sandbox.
+// gets only the read tools; agent.permissions bypass allows every command, off the secrets, which
+// this process could read for the model; auto.sandbox native runs its shell commands under the OS sandbox.
 func apiTools(o Options, model, mode string, p sandbox.Probe) (*tools.Set, error) {
 	extra, _ := sandbox.SandboxSetting("auto.sandbox_domains", "")
 	s := &tools.Set{Cwd: o.Cwd, Model: model, Allow: AutoTools(o.SmithyBins), Deny: AutoDenied(o.SmithyBins), Hosts: sandbox.SandboxDomains(extra), ReadOnly: o.ReadOnly}
+	if !o.ReadOnly && mode != "native" && BypassSet() {
+		s.Allow, s.Deny = everyTool, SecretDenied()
+	}
 	s.Guard = func(cmd string) (bool, string) { return guard.HookGuard().Check(context.Background(), cmd) }
 	s.FetchGuard = func(host string) (bool, string) { return guard.HookGuard().CheckFetch(context.Background(), host) }
 	if v := os.Getenv("HTTPS_PROXY"); v != "" {

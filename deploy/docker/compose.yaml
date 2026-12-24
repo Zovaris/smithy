@@ -27,6 +27,7 @@ services:
       - data:/home/smithy/.smithy
       - claude:/home/smithy/.claude
       - codex:/home/smithy/.codex
+      - opencode:/home/smithy/.local/share/opencode
       - gh:/home/smithy/.config/gh
       - tools:/home/smithy/.local/share/mise
       - ${SMITHY_WORK:-work}:/work
@@ -45,6 +46,7 @@ volumes:
   data:
   claude:
   codex:
+  opencode:
   gh:
   tools:
   work:

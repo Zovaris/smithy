@@ -520,7 +520,8 @@ bot an admin with the Manage Topics right; a bot that is not an admin needs priv
 Issue text can carry injected instructions. Run unattended mode under a dedicated OS user or
 machine, with a fine-grained, repo-scoped GitHub token and a test or least-privilege Linear key.
 
-- **What each harness gets under `--profile auto`:**
+- **What each harness gets under `--profile auto`,** unless `agent.permissions` is `bypass`: then every
+  harness runs any command, and only the guard and the limits of its machine and logins hold it.
 
   | Harness | Allow-list |
   |---|---|

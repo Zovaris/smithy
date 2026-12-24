@@ -55,7 +55,7 @@ func NewAPIChat(target, cwd string) (*APIChat, error) {
 	if err != nil {
 		return nil, fmt.Errorf("auto.sandbox: %v (fails closed)", err)
 	}
-	hard := &tools.Set{Cwd: cwd, Model: model, Allow: []string{"Read", "Edit", "Write", "Glob", "Grep", "Bash(*)"}, Deny: SecretDenied(), Hosts: set.Hosts}
+	hard := &tools.Set{Cwd: cwd, Model: model, Allow: everyTool, Deny: SecretDenied(), Hosts: set.Hosts}
 	return &APIChat{Provider: p, Name: name, Model: model, Hard: hard,
 		Tools: withCodeMode(withMemory(set, cwd, false), config.Get("agent.code_mode", "false") == "true"), Close: func() { set.Close() }}, nil
 }

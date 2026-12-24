@@ -43,6 +43,7 @@ var Known = []Setting{
 	{"warden.worker_model", "route", "warden", "route: pick cheap/mid/strong per task; session: same model as the parent session; or one model name for every worker"},
 	{"route.domain", "", "smithy route", "comma list of the product's own nouns (secret for a secret scanner) that never count as risk"},
 	{"agent.effort", "medium", "smelt warden scout tend", "reasoning effort for every agent smithy starts: low or medium; anything higher is capped at medium"},
+	{"agent.permissions", "default", "smithy agent", "default: each agent CLI keeps its permission checks, and unattended runs an allow-list; bypass: every one runs without them, for a machine or container of its own. Read from the user settings only; the Docker image starts with bypass"},
 	{"ask.timeout", "10", "use-smithy smelt warden", "minutes to wait for the user's answer to a decision before smithy consult picks (0 = don't start the timer: wait for the answer)"},
 	{"agent.code_mode", "false", "smithy agent --backend api", "true: the API loop also offers run_code, one sandboxed JavaScript program (QuickJS in WebAssembly: 64 MB, 30 s, no files or network) that calls the tools; off until the benchmark shows it saves tokens"},
 	{"agent.timeout", "90", "smelt warden", "minutes before smithy agent kills a headless agent (0 = no limit)"},
@@ -477,7 +478,7 @@ func Snapshot() func(key string) (string, string, error) {
 // setting it could hand the user's key to another host. The chat channels decide who can drive
 // agents, so they are the user's too.
 func UserOnly(key string) bool {
-	return channelKey(key) || key == "roster" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || strings.HasSuffix(key, ".key_env")
+	return channelKey(key) || key == "roster" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || key == "agent.permissions" || strings.HasSuffix(key, ".key_env")
 }
 
 // ChannelsKey is the list of chat channels: a JSON list the connect package reads and checks.

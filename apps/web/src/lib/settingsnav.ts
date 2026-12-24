@@ -111,7 +111,7 @@ const PARTS: Record<string, PartSpec[]> = {
   agent: [
     {
       label: "Effort and limits",
-      keys: ["agent.effort", "agent.timeout", "ask.timeout", "agent.code_mode", "session.max"],
+      keys: ["agent.effort", "agent.permissions", "agent.timeout", "ask.timeout", "agent.code_mode", "session.max"],
     },
     { label: "Goals", keys: ["session.goal_max_turns", "session.goal_max_cost"] },
     {
@@ -415,6 +415,7 @@ const PLAIN: Record<string, string> = {
   "auto.sandbox_domains": "More sites a sandboxed worker may reach, besides GitHub and the model APIs.",
   "auto.sandbox_weaker_net": "On macOS, lets gh and other Go tools check certificates inside the sandbox.",
   "agent.effort": "How hard every agent smithy starts thinks.",
+  "agent.permissions": "bypass: agents run any command without asking. For a container or machine of their own.",
   "agent.timeout": "Minutes before a headless agent is stopped. 0: no limit.",
   "ask.timeout": "Minutes smithy waits for your answer to a decision before it picks. 0: wait for you.",
   "agent.code_mode": "API agents may also run small sandboxed JavaScript programs.",
