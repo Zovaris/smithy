@@ -50,7 +50,14 @@
 .newbot-of {
   display: flex;
   flex-direction: column;
+  gap: 6px;
   font-weight: 400;
+}
+.newbot .newbot-about {
+  field-sizing: content;
+  min-height: 0;
+  max-height: 40dvh;
+  resize: none;
 }
 .newbot-skills {
   max-height: 340px;

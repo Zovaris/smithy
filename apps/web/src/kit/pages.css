@@ -1367,11 +1367,20 @@
     flex-wrap: wrap;
   }
   .cast {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .page .srch {
     width: 100%;
     order: 3;
+  }
+  /* A switch with a link or a menu after it takes a line of its own, and they stay by the title. */
+  .page header > .seg:has(+ :is(a, .an)) {
+    width: 100%;
+    order: 3;
+  }
+  .page header > .seg:has(+ :is(a, .an)) > button {
+    flex: 1;
+    height: 38px;
   }
   .page .row.set {
     flex-wrap: wrap;

@@ -71,19 +71,9 @@
   max-width: 640px;
   margin: 0 auto;
 }
-@media (max-width: 720px) {
-  .bots-cast {
-    grid-template-columns: 1fr 1fr;
-  }
+.bots-facts svg {
+  flex: none;
 }
-/* On a phone the title, the two parts and this fit on one line. */
-@media (max-width: 720px) {
-  .bots-edit {
-    padding: 0;
-    width: 40px;
-    justify-content: center;
-  }
-  .bots-edit span {
-    display: none;
-  }
+.bots-facts > span > span {
+  text-align: start;
 }

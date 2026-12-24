@@ -23,6 +23,7 @@ import {
 import { headOf, modelLine, runsOn, setHead, setTold, skillsOf, toldOf } from "../lib/botfile";
 import { APP } from "../lib/channels";
 import { useLive } from "../lib/live";
+import { useModelName } from "../lib/modelname";
 import { fails, notifyUndo } from "../lib/notify";
 import { effortOptions } from "../lib/parity";
 import type { Ready } from "../lib/setup";
@@ -252,7 +253,9 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
             {!b && <Name v={typed} set={setTyped} name={name} taken={taken} wrong={wrong} />}
             <label>
               What it does
-              <input
+              <textarea
+                class="newbot-about"
+                rows={2}
                 value={headOf(text, "about")}
                 placeholder="Reviews the pull requests people paste here"
                 onInput={(e) => set("about", e.currentTarget.value)}
@@ -404,6 +407,7 @@ function Runs({
     else setPop("model");
   };
   const efforts = agent ? effortOptions(agent) : [];
+  const model = useModelName(agent, half ? "" : run.model, !!run.model && !half);
   return (
     <div class="fld">
       Runs on
@@ -447,9 +451,7 @@ function Runs({
               aria-expanded={pop === "model"}
               onClick={() => setPop(pop === "model" ? "" : "model")}
             >
-              <span class="cut">
-                {(!half && run.model) || (cur?.kind === "api" ? "Pick a model" : "Its default model")}
-              </span>
+              <span class="cut">{model || (cur?.kind === "api" ? "Pick a model" : "Its default model")}</span>
               {effort && <span class="t3">{effort}</span>}
               <I n="chev" z={14} />
             </button>

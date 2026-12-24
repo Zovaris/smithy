@@ -402,6 +402,7 @@ export default function Apps() {
   }, []);
   const find = q.trim().toLowerCase();
   const app = data?.apps.find((a) => a.slug === open);
+  const badKey = /personal Composio key|did not accept the key/.test(data?.error ?? "");
   const forget = () =>
     void removeKey("composio").then(
       () => (tell({ k: "ok", t: "The key was removed", d: "The apps stay connected in Composio" }), void again()),
@@ -462,40 +463,57 @@ export default function Apps() {
           <Native q={find} />
           {!data.error && <Connected d={data} q={find} pick={setOpen} reload={again} />}
           {data.error ? (
-            <Empty i="warn" t="Composio did not answer as it should" d={data.error}>
-              <Btn i="key" on={() => setK(true)}>
+            <Empty
+              i="warn"
+              t={badKey ? "This key does not work here" : "Composio did not answer as it should"}
+              d={data.error}
+            >
+              <Btn k={badKey ? "p" : ""} i="key" on={() => setK(true)}>
                 Change the key
               </Btn>
-              <Btn i="turn" on={again}>
-                Try again
-              </Btn>
+              {badKey ? (
+                <Btn i="out" on={() => openExternal(KEYS)}>
+                  Get one
+                </Btn>
+              ) : (
+                <Btn i="turn" on={again}>
+                  Try again
+                </Btn>
+              )}
+              {!data.env && (
+                <Btn k="g" i="trash" on={forget}>
+                  Remove
+                </Btn>
+              )}
             </Empty>
           ) : (
             <More key={data.key} q={find} has={new Set(data.apps.map((a) => a.slug))} reload={again} />
           )}
-          <Box t="Composio">
-            <Row
-              lead={
-                <span class="ic">
-                  <I n="key" />
-                </span>
-              }
-              t={`Key ${data.key}`}
-              d={data.env ? `From the variable ${data.env}` : "Kept encrypted on this machine"}
-              right={
-                <>
-                  <Btn i="edit" on={() => setK(true)}>
-                    Change
-                  </Btn>
-                  {!data.env && (
-                    <Btn k="d" i="trash" on={forget}>
-                      Remove
+          {!data.error && (
+            <Box t="Composio">
+              <Row
+                lead={
+                  <span class="ic">
+                    <I n="key" />
+                  </span>
+                }
+                t={`Key ${data.key}`}
+                d={data.env ? `From the variable ${data.env}` : "Kept encrypted on this machine"}
+                right={
+                  <>
+                    <Btn i="edit" on={() => setK(true)}>
+                      Change
                     </Btn>
-                  )}
-                </>
-              }
-            />
-          </Box>
+                    {!data.env && (
+                      <Btn k="d" i="trash" on={forget}>
+                        Remove
+                      </Btn>
+                    )}
+                  </>
+                }
+              />
+            </Box>
+          )}
         </>
       )}
       <Key open={key} close={() => setK(false)} done={again} />

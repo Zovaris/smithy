@@ -129,7 +129,7 @@ function Card({ b }: { b: BotNow }) {
           {wakes && (
             <span title={"Works by itself: " + wakes}>
               <I n="clock" z={13} />
-              <span class="cut">{wakes}</span>
+              <span>{wakes}</span>
             </span>
           )}
         </span>
