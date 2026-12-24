@@ -117,6 +117,8 @@ WORKDIR /src/apps/web
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci
 COPY tools/launcher/VERSION /src/tools/launcher/VERSION
+# The paintings behind the home are the desktop app's.
+COPY apps/desktop/src-tauri/resources/art /src/apps/desktop/src-tauri/resources/art
 COPY apps/web ./
 RUN npm run build
 
