@@ -209,7 +209,7 @@ var tgTag = map[string]string{"pr_ready": "READY", "blocked": "BLOCKED", "stuck"
 
 // lineCap is the most runes kept of one line of n's text: a chat answer keeps whole lines.
 func lineCap(n Note) int {
-	if n.Kind == KindChat {
+	if n.Kind == KindChat || n.Kind == KindIdeaNote {
 		return ChatChunk
 	}
 	return 500

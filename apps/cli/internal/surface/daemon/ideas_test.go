@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -101,7 +102,10 @@ func reopen(t *testing.T, path string) *Server {
 type room struct {
 	mu    sync.Mutex
 	posts []chatPost
+	typed atomic.Int64
 }
+
+func (r *room) Typing(context.Context, string, string) error { r.typed.Add(1); return nil }
 
 type chatPost struct {
 	place string // "<channel>" or "<channel>/<thread>"

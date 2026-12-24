@@ -331,7 +331,7 @@ esac
 			thread = append(thread, p.Text)
 		}
 	}
-	if len(thread) != 11 { // two that show what was built, taken, plan, reading, plan, outdated, created, one not merged, two pull requests
+	if len(thread) != 10 { // two that show what was built, taken, plan, plan, outdated, created, one not merged, two pull requests
 		t.Errorf("the thread got %d: %q", len(thread), thread)
 	}
 	posted("100", pulls+"90")

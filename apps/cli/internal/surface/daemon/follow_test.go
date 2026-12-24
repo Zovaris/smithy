@@ -155,3 +155,18 @@ func TestWritingMergeMergesInAutoMode(t *testing.T) {
 		}
 	}
 }
+
+// A yes in any words is the planner's to read: it merges where smithy merges by itself, and asks for
+// the plain word where a person decides.
+func TestAYesInOwnWords(t *testing.T) {
+	for mode, says := range map[string]string{auto.MergeMain: "Merging it as soon as its checks pass.", "manual": `write only "merge"`} {
+		_, ch, _, reply := builtAndShown(t, mode)
+		ch.see("t1", "It opens on a phone.")
+		*reply = PlanReply{Merge: true}
+		ch.say("3", "t1", "Hazlo tú")
+		ch.see("t1", says)
+		if sh := auto.Shown(shownPR); sh.Ship != (mode == auto.MergeMain) {
+			t.Fatalf("%s: %+v", mode, sh)
+		}
+	}
+}

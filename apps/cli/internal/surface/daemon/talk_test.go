@@ -118,8 +118,10 @@ func TestAQuestionLeavesThePlanAndItsButtons(t *testing.T) {
 	c.say("1", "", "#smithy x")
 	p := c.see("t1", "Build this?")
 	id := sv.Pending()[0].ID
+	typed := c.room.typed.Load()
+	c.h.Now = func() time.Time { return time.Now().Add(time.Minute) }
 	c.say("2", "t1", "why v1?")
-	c.see("t1", "Reading it.")
+	eventually(t, "that it is writing", func() bool { c.notes(); return c.room.typed.Load() > typed })
 	gate <- struct{}{}
 	c.see("t1", "Because it is small.")
 	if it := rest(t, sv); it.Rev != 1 || it.Change != "" || len(sv.Pending()) != 1 || sv.Pending()[0].ID != id {

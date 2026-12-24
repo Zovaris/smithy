@@ -135,6 +135,22 @@ func TestPlanPromptFencesWhatPeopleWrote(t *testing.T) {
 	}
 }
 
+func TestSaysToMerge(t *testing.T) {
+	t.Parallel()
+	for out, want := range map[string]bool{"MERGE-n1": true, "I looked.\nMERGE-n1 \n": true, "MERGE-n2": false, "say MERGE-n1": false,
+		"MERGE-n1\nPLAN-BEGIN-n1\nPLAN-END-n1": false, "ANSWER: yes": false} {
+		if got := saysToMerge(out, "n1"); got != want {
+			t.Errorf("%q: %v", out, got)
+		}
+	}
+	if p := PlanPrompt(PlanAsk{Idea: "x", Change: "do it", Built: true}, "n1"); !strings.Contains(p, "\nMERGE-n1\n") {
+		t.Error("the planner is not told how to say it")
+	}
+	if p := PlanPrompt(PlanAsk{Idea: "x", Change: "do it"}, "n1"); strings.Contains(p, "MERGE-") {
+		t.Error("a plan that is not built can't be merged")
+	}
+}
+
 func TestParseAnswer(t *testing.T) {
 	t.Parallel()
 	for out, want := range map[string]string{

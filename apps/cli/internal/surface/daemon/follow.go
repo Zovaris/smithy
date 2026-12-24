@@ -97,6 +97,22 @@ func shipSaid(pr, head string) string {
 	return "Merging it as soon as its checks pass."
 }
 
+// errSaysMerge is the planner's word that a message about what was built says to merge it.
+var errSaysMerge = errors.New("the author says to merge it")
+
+// mergeSaid answers a message that the planner read as a yes to merge idea id. A person decides each
+// merge where smithy does not merge by itself, so there it only asks for the plain word.
+func mergeSaid(id string) string {
+	sh := auto.Waiting(id)
+	switch {
+	case sh == nil:
+		return "Nothing of this waits to be merged."
+	case !shipsItself():
+		return "Press Merge above, or write only \"merge\", and I merge it."
+	}
+	return shipSaid(sh.PR, sh.Head)
+}
+
 // saysMerge reports whether said is a plain yes to merge, with nothing else to read in it.
 func saysMerge(said string) bool {
 	return slices.ContainsFunc([]string{mergeButton, "merge it", "merge anyway", "haz merge", "haz el merge", "mergealo", "mergéalo", "fusiónalo", "fusionalo"},
@@ -137,6 +153,9 @@ func (sv *Server) shownInput(id, said, by string) (taken bool, err error) {
 func (sv *Server) followed(was, next idea, answer string, err error) {
 	if answer = lines(answer, 1500); err == nil && proof.Secret(answer) != "" {
 		answer, err = "", errors.New("the answer looks like it carries a secret")
+	}
+	if errors.Is(err, errSaysMerge) {
+		answer, err = mergeSaid(was.ID), nil
 	}
 	if err != nil {
 		why := line1(err.Error(), 400)

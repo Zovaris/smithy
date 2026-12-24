@@ -577,6 +577,9 @@ func (sv *Server) plan(ctx context.Context, it idea) (next idea, answer string, 
 	if err != nil {
 		return it, "", err
 	}
+	if q.Built && r.Merge {
+		return it, "", errSaysMerge
+	}
 	if it.Rev > 0 && r.Answer != "" {
 		return it, r.Answer, nil
 	}

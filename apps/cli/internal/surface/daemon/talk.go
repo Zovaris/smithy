@@ -410,9 +410,6 @@ func (sv *Server) replyLocked(it *idea, said string) error {
 		return errors.New("it looks like it carries a secret (" + r + "); delete it, and write it without")
 	}
 	c := *it
-	if c.Change == "" {
-		sv.tellIdea(it.ID, "reading-"+strconv.FormatInt(time.Now().UnixNano(), 36), "Reading it. The answer or the changed plan comes here.")
-	}
 	if c.Change = strings.TrimSpace(c.Change + "\n" + said); len([]rune(c.Change)) > 2000 {
 		return errors.New("it is over 2000 characters; write it shorter")
 	}

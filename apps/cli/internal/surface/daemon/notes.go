@@ -181,7 +181,25 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 			return err
 		}
 	}
+	for _, id := range sv.ideasRead() {
+		h.Typing(ctx, id)
+	}
 	return nil
+}
+
+// typingEvery keeps "is writing" on in a thread: the apps drop it after 5 to 10 s.
+const typingEvery = 4 * time.Second
+
+// ideasRead are the ideas whose message a planner reads now or next.
+func (sv *Server) ideasRead() (ids []string) {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	for id, it := range sv.ideas {
+		if it.State == ideaQueued || (it.State == ideaPlanned || it.State == ideaDone) && it.Change != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // noteEvent sends one event of server ("" is this daemon) through h: a chat session's text,
@@ -287,10 +305,14 @@ func (sv *Server) RunNotes(ctx context.Context, h *connect.Hub, every time.Durat
 		if err := sv.NotesOnce(ctx, h); err != nil && sv.log != nil {
 			sv.log("notes: " + err.Error())
 		}
+		wait := every
+		if len(sv.ideasRead()) > 0 {
+			wait = min(wait, typingEvery)
+		}
 		select {
 		case <-ctx.Done():
 		case <-wake:
-		case <-time.After(every):
+		case <-time.After(wait):
 		}
 	}
 }
