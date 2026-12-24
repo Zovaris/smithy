@@ -143,14 +143,15 @@ A bot is a drawn face: 30 shapes, 30 pairs of colours, 15 hairs, 15 eyes, 15 mou
 name chooses one that no other bot has, and you can change it. The 8 older `face:` names stay valid.
 
 - A face moves for a reason: it blinks now and then, looks at you when you point at it, breathes while it
-  works, closes its eyes when it is off. Not all at once, and never flickering.
+  works, closes its eyes when it is off. Not all at once, and never flickering. Appearance has a switch that
+  keeps faces still on this device; their expressions stay.
 - A session has the mark of its harness on a tile, never a face. That is how you tell them apart.
 - No animals, no hearts, no emojis.
 
 ## Backgrounds
 
 Home has one of four: Glow (from the colours of the bot you talk to), Painting, Lines, or none. The
-centre stays clean so text reads. In full screen the forge always burns: calm while nobody works, higher with each one who does. In a chat, it burns at both sides only while someone works, never behind the text; it can be put
+centre stays clean so text reads. In full screen the forge always burns: calm while nobody works, higher with each one who does. In a chat, it burns at both sides, low while nobody works, never behind the text; it can be put
 out, and there is a full-screen view of it. All are drawn on the graphics card at 24 frames a second,
 stop when the window is hidden, and stay still with reduced motion.
 
@@ -196,13 +197,14 @@ to do. The person's own text and the bot's answers keep their language.
 | Page | What it is for |
 |---|---|
 | Home | Say what you want, to a bot or a new session. Under it, what waits for you and what is recent |
-| Decisions, Sessions, Bots, Projects | One list each, with search |
+| Decisions, Sessions, Bots, Projects | One list each, with search. Background runs are a list of their own at the end of Sessions |
 | Board | What is being worked on now, large and first. Next, in order, and done under it |
 | Plans | The tickets of a plan and which can start |
 | Automations | Today as a line of time, then routines with their last runs, then what bots wait for |
 | Memory | What was learned and waits for your yes, then what is kept, by project |
 | Agents, Skills, Tools, Apps | What smithy can use, who uses it, how much, and a switch |
-| Stats, Usage | What was done, and what is left of each subscription |
+| Stats | What was done, and what works now |
+| Usage | What is left of each subscription, and what each hour, day, agent and model cost |
 | Bench | The same 20 tasks with your skills and without them, to know if they are worth their tokens |
 | Settings | One list of sections; a row is a name, one line of help and its control |
 | Components | Every piece on one page. Start here to build a screen |
@@ -242,9 +244,9 @@ and does not draw the mark.
 ## Agent marks
 
 A chat avatar shows the harness's mark: one monochrome path in `currentColor` (no brand colours),
-from `apps/web/src/components/marks.tsx`, a lazy chunk; until it loads, and for a harness without a mark
-(pi, dsh, anything new), the two-letter badge stays. The TUI keeps the agent's name: it has no text
-equivalent.
+from `apps/web/src/components/marks.tsx`. An agent that runs on an API key shows the mark of its service, on
+the Keys page too. One without a mark (FreeHand, a provider of your own, anything new) shows two letters:
+never draw one by hand. The TUI keeps the agent's name: it has no text equivalent.
 
 | Harness | Mark | Source | License |
 |---|---|---|---|
@@ -255,7 +257,15 @@ equivalent.
 | copilot | GitHub Copilot | Simple Icons 16.39.0 `githubcopilot` | CC0-1.0 |
 | grok | Grok | LobeHub icons-static-svg 1.107.0 `grok` | MIT |
 | cursor | Cursor | Simple Icons 16.39.0 `cursor` | CC0-1.0 |
+| pi | Pi | Simple Icons 16.41.0 `pi` | CC0-1.0 |
+| qwen | Qwen | Simple Icons 16.41.0 `qwen` | CC0-1.0 |
+| dsh, api:deepseek | DeepSeek | Simple Icons 16.41.0 `deepseek` | CC0-1.0 |
+| api:anthropic | Anthropic | Simple Icons 16.41.0 `anthropic` | CC0-1.0 |
+| api:gemini | Google Gemini | Simple Icons 16.41.0 `googlegemini` | CC0-1.0 |
+| api:ollama | Ollama | Simple Icons 16.41.0 `ollama` | CC0-1.0 |
+| api:openrouter | OpenRouter | Simple Icons 16.41.0 `openrouter` | CC0-1.0 |
+| api:openai | OpenAI | LobeHub icons-static-svg 1.107.0 `openai` | MIT |
 
 LobeHub icons are MIT (github.com/lobehub/lobe-icons). The marks are trademarks of their owners and
-only name the harness a session runs on.
+only name the harness or the service a session runs on.
 

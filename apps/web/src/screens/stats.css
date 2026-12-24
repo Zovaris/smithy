@@ -5,12 +5,7 @@
   font-size: 13px;
   color: var(--t-text-2);
   padding: 0 10px 16px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
 }
-.stats-sub span,
 .stats-nil,
 .stats-unit {
   color: var(--t-text-3);

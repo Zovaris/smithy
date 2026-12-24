@@ -1,8 +1,8 @@
 // The forge at both sides of a chat: it burns in the colours of who is working, throws sparks at
-// each step they take, and dies down to embers when nobody is. It can be put out, or fill the screen.
+// each step they take, and burns low when nobody is. It can be put out, or fill the screen.
+import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { forge, type Heat, rgb } from "../kit/bg";
-import { DecisionRow } from "../kit/decision";
 import { colorsOf, type Parts, pick } from "../kit/faces";
 import { Btn, I, useFaces, Who } from "../kit/kit";
 import { enter, still } from "../kit/move";
@@ -13,8 +13,11 @@ import { sendMessage, type useLive } from "../lib/live";
 import { fails } from "../lib/notify";
 import { setPref } from "../lib/prefs";
 import { open, place, type Sess, sessions, type Store } from "../lib/store";
+import { doing } from "../lib/toolname";
 import { Dots, useMode } from "./backdrop";
 import "./burn.css";
+
+const Ask = lazy(() => import("../features/chat/ask"));
 
 type Live = ReturnType<typeof useLive>;
 const EMBER = ["#FFB56B", "#F2762E", "#C2410C", "#FFD9A8"];
@@ -35,15 +38,21 @@ const blows = (st: Store, w: Sess[]) =>
     return n + (st.convo[s.id]?.length ?? 0) + (last?.kind === "agent" ? last.parts.length : 0);
   }, 0);
 
+// What a working session does now, else what it is about.
+const now = (st: Store, s: Sess) =>
+  /^queued:/.test(s.detail ?? "")
+    ? "Waiting for a free place"
+    : doing(st.convo[s.id]) || s.detail || (s.bot ? s.title : place(s));
+
 // rest is how strong the fire is when nobody works.
-function useHeat(st: Store, first?: Sess, rest = 0.08): Heat {
+function useHeat(st: Store, first?: Sess, rest = 0.45): Heat {
   const faces = useFaces();
   const w = working(st, first?.id);
   const h = useRef<Heat>({ left: tint(first, faces), right: tint(first, faces), level: 0, steps: 0 });
   Object.assign(h.current, {
     left: tint(w[0] ?? first, faces),
     right: tint(w[1] ?? w[0] ?? first, faces),
-    level: first?.status === "working" ? 1 : w.length ? Math.max(0.55, Math.min(1, rest + w.length * 0.2)) : rest,
+    level: first?.status === "working" ? 1 : Math.min(1, rest + (w.length ? 0.15 + w.length * 0.1 : 0)),
     steps: blows(st, w),
   });
   return h.current;
@@ -52,7 +61,7 @@ function useHeat(st: Store, first?: Sess, rest = 0.08): Heat {
 export function Burn({ s, w, show, live }: { s: Sess; w: number; show: boolean; live: Live }) {
   const on = useFire();
   const mode = useMode();
-  const h = useHeat(live.store, s);
+  const h = useHeat(live.store, s, live.conn === "reconnecting" ? 0.08 : undefined);
   const w0 = working(live.store).filter((x) => x.id !== s.id);
   return (
     <>
@@ -65,7 +74,7 @@ export function Burn({ s, w, show, live }: { s: Sess; w: number; show: boolean; 
                 <Who bot={c.bot} agent={c.agent} z={30} state="work" />
                 <span class="tx">
                   <b class="cut">{c.bot || c.title}</b>
-                  <span class="d cut">{c.bot ? c.title : place(c)}</span>
+                  <span class="d cut">{now(live.store, c)}</span>
                 </span>
               </a>
             ))}
@@ -118,7 +127,8 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
   const h = useHeat(live.store, undefined, cold ? 0.08 : 0.65);
   const mode = useMode();
   const l = working(live.store);
-  const all = open(live.store);
+  const [later, setLater] = useState<string[]>([]);
+  const all = open(live.store).filter((x) => !later.includes(x.id));
   const [n, setN] = useState(0);
   const [t, setT] = useState(() => new Date());
   const r = useRef<HTMLDivElement>(null);
@@ -172,9 +182,9 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
       <div class="crew">
         {l.slice(0, 8).map((c) => (
           <a key={c.id} href={"#/s/" + encodeURIComponent(c.id)} onClick={close}>
-            <Who bot={c.bot} agent={c.agent} z={92} state="work" />
+            <Who bot={c.bot} agent={c.agent} z={d ? (w < 720 ? 44 : 64) : 92} state="work" />
             <b>{c.bot || c.title}</b>
-            <span>{c.detail || (c.bot ? c.title : place(c))}</span>
+            <span>{now(live.store, c)}</span>
           </a>
         ))}
       </div>
@@ -182,8 +192,10 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
         <div class="calm-done">{done.map((id) => ss[id] && <Done key={id} s={ss[id]} close={close} />)}</div>
       )}
       {d && (
-        <div onClick={(e) => (e.target as HTMLElement).closest("a") && close()}>
-          <DecisionRow key={d.id} d={d} sessions={live.store.sessions} />
+        <div class="calm-ask" onClick={(e) => (e.target as HTMLElement).closest("a, .facts button") && close()}>
+          <Suspense fallback={null}>
+            <Ask key={d.id} d={d} own later={() => setLater([...later, d.id])} />
+          </Suspense>
           {all.length > 1 && (
             <div class="pager">
               <Btn s k="g" i="back" label="The one before" on={() => setN(n + all.length - 1)} />

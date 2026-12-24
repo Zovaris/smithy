@@ -21,13 +21,15 @@ type P = {
   // typed hands over what sends the text in the composer as the answer; null when it cannot be one.
   typed?: (send: ((t: string) => void) | null) => void;
   solo?: boolean;
+  // own gives it a field for what you type, where there is no composer under it.
+  own?: boolean;
 };
 
 /** plain is a question whose answers are only a few short buttons. */
 const plain = (d: Dec) =>
   !d.multi && !hasPreview(d) && d.options.length <= 3 && d.options.every((o) => o.length <= 28 && !option(o).desc);
 
-export default function Ask({ d: whole, later, typed, solo }: P) {
+export default function Ask({ d: whole, later, typed, solo, own: field }: P) {
   const { store } = useLive();
   const qs = whole.questions && whole.questions.length > 1 ? whole.questions : null;
   const [at, setAt] = useState(0);
@@ -238,7 +240,7 @@ export default function Ask({ d: whole, later, typed, solo }: P) {
           there, or run <code>smithy proxy approve {whole.id.slice(7)}</code>
         </p>
       )}
-      {solo && takesText(whole) && (
+      {(solo || field) && takesText(whole) && (
         <form class="ask-own" onSubmit={(e) => (e.preventDefault(), void send(own).then(() => setOwn("")))}>
           <input
             aria-label="Your answer"

@@ -11,6 +11,7 @@ import {
   failed,
   first,
   groups,
+  health,
   idle,
   loadTools,
   named,
@@ -43,7 +44,9 @@ const about = (s: ToolServer) =>
     : s.kind === "api"
       ? "Files, commands and code mode, for agents that run on an API key"
       : s.kind === "apps"
-        ? "Mail, calendar and the rest, through Composio"
+        ? s.enabled
+          ? "Mail, calendar and the rest, through Composio"
+          : "Off until you let a bot or a session use an app"
         : s.kind === "own"
           ? "From the agent's own settings, not from smithy"
           : [s.at, s.transport === "https" ? "over the network" : "runs on this machine"].filter(Boolean).join(", ");
@@ -305,6 +308,7 @@ export default function Tools() {
   const top = most.slice(0, 5);
   const look = shaky(most).slice(0, 3);
   const still = idle(all, added).slice(0, 3);
+  const well = health(all, d);
   const off = (s: ToolServer) =>
     void switchServer(s.name, false)
       .then(again)
@@ -387,9 +391,36 @@ export default function Tools() {
                     }
                   />
                 ))}
-                {!look.length && !still.length && (
-                  <Empty i="check" t="All good" d="A tool that fails often, or a server nobody uses, shows here." />
-                )}
+                {!look.length &&
+                  !still.length &&
+                  (well.calls ? (
+                    <>
+                      <Row
+                        lead={
+                          <span class="ic">
+                            <I n="check" />
+                          </span>
+                        }
+                        t="No tool fails often"
+                        d={`${well.failed} of ${plural(well.calls, "call", "calls")} failed in ${days}`}
+                      />
+                      <Row
+                        lead={
+                          <span class="ic">
+                            <I n="clock" />
+                          </span>
+                        }
+                        t={`${well.unused} of ${plural(well.tools, "tool", "tools")} not used in ${days}`}
+                        d="Open a server below to turn some off"
+                      />
+                    </>
+                  ) : (
+                    <Empty
+                      i="check"
+                      t="Nothing yet"
+                      d="A tool that fails often, or a server nobody uses, shows here."
+                    />
+                  ))}
               </Box>
             </div>
           )}

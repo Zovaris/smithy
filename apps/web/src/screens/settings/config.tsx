@@ -1,7 +1,7 @@
 // A config key as a row: its label, one line of help and the control its kind asks for. Every change
 // is saved at once; Reset puts a key back to its default.
 import { useEffect, useState } from "preact/hooks";
-import { Box, I, Switch } from "../../kit/kit";
+import { Box, Btn, I, Switch } from "../../kit/kit";
 import { setSetting, unsetSetting } from "../../lib/actions";
 import { onOff, type SettingRow } from "../../lib/parity";
 import {
@@ -15,6 +15,7 @@ import {
   titleOf,
   vocabOf,
 } from "../../lib/settingsnav";
+import { freeOf, word } from "../../lib/settingwords";
 import { loadServices } from "../../lib/services";
 import { keepVoice, voices } from "../../lib/voice";
 import { stillOf } from "../../lib/theme";
@@ -30,21 +31,6 @@ const list = (v: string) =>
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
-
-// What an enum's values are called; a value not named here reads as it is written.
-const WORDS: Record<string, Record<string, string>> = {
-  "tasks.location": { repo: "The repo", local: "This machine", board: "The board" },
-  "tasks.commit": { true: "Commit them", false: "Keep them out" },
-  "git.verify_signatures": { off: "Off", warn: "Warn", require: "Require" },
-  "warden.merge": { ask: "Ask me", auto: "By itself", manual: "I do it" },
-  "warden.cleanup": { auto: "By itself", ask: "Ask me" },
-  "tend.daemon": { off: "Off", watch: "Watch", fix: "Fix" },
-  "agent.permissions": { default: "Its own default", bypass: "Everything" },
-  "agent.effort": { low: "Low", medium: "Medium" },
-  "daemon.mode": { attached: "While a window is open", linger: "For a while after", persistent: "Always" },
-  "ui.images": { hover: "On hover", inline: "Shown" },
-};
-const word = (key: string, v: string) => WORDS[key]?.[v] ?? v;
 
 function options(r: SettingRow): Option[] {
   const o: Option[] = (r.options ?? []).map((x) => [x, word(r.key, x)]);
@@ -63,17 +49,35 @@ function agentOptions(r: SettingRow, agents: Ready[]): Option[] {
 
 const STEPS = ["100k", "200k", "300k", "400k", "500k", "600k", "700k", "800k", "900k", "1000k"];
 
-function Limit({ v, set, label, own }: { v: string; set: (v: string) => void; label: string; own?: boolean }) {
+/** Free is a menu of the usual values, and a field for one of your own. */
+function Free({
+  v,
+  of,
+  set,
+  label,
+  placeholder,
+}: {
+  v: string;
+  of: Option[];
+  set: (v: string) => void;
+  label: string;
+  placeholder: string;
+}) {
   const [custom, setCustom] = useState(false);
-  const of: Option[] = [
-    ...(own ? [] : ([["", "The model's own"]] as Option[])),
-    ...STEPS.map((x): Option => [x, x]),
-    ...(v && !STEPS.includes(v) ? ([[v, v]] as Option[]) : []),
-    ["custom", "Custom"],
-  ];
-  if (custom) return <Txt v="" label={label} placeholder="Such as 250k" set={(x) => (setCustom(false), x && set(x))} />;
-  return <Pick menu v={v} of={of} label={label} set={(x) => (x === "custom" ? setCustom(true) : set(x))} />;
+  const all: Option[] = [...of, ...(of.some((o) => o[0] === v) ? [] : ([[v, v]] as Option[])), ["custom", "Custom"]];
+  if (custom) return <Txt v="" label={label} placeholder={placeholder} set={(x) => (setCustom(false), x && set(x))} />;
+  return <Pick menu v={v} of={all} label={label} set={(x) => (x === "custom" ? setCustom(true) : set(x))} />;
 }
+
+const Limit = ({ v, set, label, own }: { v: string; set: (v: string) => void; label: string; own?: boolean }) => (
+  <Free
+    v={v}
+    set={set}
+    label={label}
+    placeholder="Such as 250k"
+    of={[...(own ? [] : ([["", "The model's own"]] as Option[])), ...STEPS.map((x): Option => [x, x])]}
+  />
+);
 
 // context.limit_providers and context.limit_models are name=size lists: a size per name.
 function LimitMap({
@@ -173,6 +177,7 @@ export function ConfigRow({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
   useEffect(() => setV(r.value), [r.value]);
   const c = controlFor(r);
   const title = titleOf(r);
+  const said = (x: string) => (c === "multi" ? list(x) : [x]).map((y) => word(r.key, y)).join(", ");
   const save = async (x: string) => {
     const was = v;
     setV(x);
@@ -181,7 +186,7 @@ export function ConfigRow({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
       after(r.key, x);
     } catch (e) {
       setV(was);
-      say("error: " + why(e) + ". " + title + " is back to " + (was || "its default"));
+      say("error: " + why(e) + ". " + title + " is back to " + (was ? said(was) : "its default"));
     }
     ctx.saved();
   };
@@ -210,7 +215,25 @@ export function ConfigRow({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
     el = <Pick v={v || (r.options?.includes(r.default) ? r.default : "")} of={options(r)} set={save} label={title} />;
   else if (c === "agent") el = <Pick menu v={v} of={agentOptions(r, ctx.agents)} set={save} label={title} />;
   else if (c === "multi" || c === "list")
-    el = <Tags v={list(v || r.default)} options={vocabOf(r.key)} label={title} set={(x) => void save(x.join(","))} />;
+    el = (
+      <Tags
+        v={list(v || r.default)}
+        options={vocabOf(r.key)}
+        word={(x) => word(r.key, x)}
+        label={title}
+        set={(x) => void save(x.join(","))}
+      />
+    );
+  else if (c === "free")
+    el = (
+      <Free
+        v={v || r.default}
+        of={freeOf(r.key)!.map((x) => [x, word(r.key, x)])}
+        set={save}
+        label={title}
+        placeholder={r.key.endsWith("model") ? "Such as claude:haiku" : "Such as " + freeOf(r.key)!.at(-1)}
+      />
+    );
   else if (c === "ctxlimit") el = <Limit v={v} set={save} label={title} />;
   else if (c === "ctxmap") {
     const model = r.key === "context.limit_models";
@@ -244,7 +267,7 @@ export function ConfigRow({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
         </>
       }
       reset={r.src === "user" ? reset : undefined}
-      resetTo={word(r.key, r.default)}
+      resetTo={said(r.default)}
       wide={c === "ctxmap"}
     >
       {el}
@@ -253,18 +276,22 @@ export function ConfigRow({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
 }
 
 // ConfigBoxes is a section's config keys, one Box per part, the rarely changed ones behind one button.
-// open shows them when a search lands on one. after puts a panel's own rows under a part's keys.
+// open shows them when a search lands on one. extra puts a panel's own rows under a part's keys. fold is
+// what a part says while nothing in it is set, instead of its empty rows.
 export function ConfigBoxes({
   parts,
   ctx,
   open,
   extra = {},
+  fold,
 }: {
   parts: Boxed[];
   ctx: Ctx;
   open?: boolean;
   extra?: Record<string, preact.ComponentChildren>;
+  fold?: string;
 }) {
+  const [unfolded, unfold] = useState<string[]>([]);
   const [adv, setAdv] = useState(advancedShown);
   const on = adv || !!open;
   const n = parts.reduce((a, p) => a + p.more.length, 0);
@@ -273,14 +300,23 @@ export function ConfigBoxes({
       {parts.map((p) => {
         const rows = [...p.rows, ...(on ? p.more : [])];
         return (
-          (rows.length > 0 || extra[p.label]) && (
+          (rows.length > 0 || extra[p.label]) &&
+          (fold && !open && !unfolded.includes(p.label) && !rows.some((r) => r.src !== "default" && r.value) ? (
+            <Box t={p.label} key={p.label}>
+              <SRow t={fold}>
+                <Btn label={"Set up " + p.label} on={() => unfold([...unfolded, p.label])}>
+                  Set up
+                </Btn>
+              </SRow>
+            </Box>
+          ) : (
             <Box t={p.label} key={p.label}>
               {rows.map((r) => (
                 <ConfigRow key={r.key} r={r} ctx={ctx} />
               ))}
               {extra[p.label]}
             </Box>
-          )
+          ))
         );
       })}
       {n > 0 && (

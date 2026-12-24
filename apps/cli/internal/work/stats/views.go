@@ -48,16 +48,16 @@ type Row struct {
 var Names = []string{"Overview", "Agents", "Incoming", "Decisions", "Done", "Activity", "Worktrees", "Plans", "System", "History"}
 
 var meanings = map[string]string{
-	"Overview":  "The forge at a glance: the watcher, the daily cap, workers by stage, CI health, lead time and spend.",
-	"Agents":    "Every worker: issue, title, repo, branch, model, stage, CI, PR, heartbeat, age and cost.",
+	"Overview":  "What works now, what starts by itself, and how long it takes to merge.",
+	"Agents":    "Every worker: its issue, branch, checks, pull request, age and cost.",
 	"Incoming":  "Issues waiting to start, and the ones recently skipped and why.",
-	"Decisions": "What waits on you: questions, decisions agents took alone, PRs ready for review, blocked work.",
-	"Done":      "Finished work: issue, title, PR, result, how long it took, cost and when.",
-	"Activity":  "Every event of the last 7 days, newest first.",
-	"Worktrees": "Every smithy worktree on disk: branch, item, age, dirty, ahead/behind, orphaned.",
-	"Plans":     "Task lists and their progress: done, doing, todo, and todo tasks waiting on a blocker. /plans opens each plan.",
-	"System":    "Versions, paths, keys, notifications and the account pool.",
-	"History":   "Past days' finished work from the last 30 days of events, by day.",
+	"Decisions": "Questions, choices agents made alone, pull requests to review and blocked work.",
+	"Done":      "Finished work: its pull request, how long it took and what it cost.",
+	"Activity":  "What happened in the last 7 days, newest first.",
+	"Worktrees": "The work folders smithy made, and which ones nothing uses any more.",
+	"Plans":     "Task lists and how far they are. /plans opens each plan.",
+	"System":    "Versions, folders, keys, notices and accounts.",
+	"History":   "Work finished in the last 30 days, by day.",
 }
 
 // Build shapes a snapshot into the report.
@@ -79,7 +79,7 @@ func Build(s Snapshot) Report {
 		case "Activity":
 			v.Cols, v.Rows = []string{"when", "kind", "what", "where"}, activityRows(s)
 		case "Worktrees":
-			v.Cols, v.Rows = []string{"path", "branch", "item", "age", "dirty", "ahead/behind", "state"}, worktreeRows(s)
+			v.Cols, v.Rows = []string{"folder", "state", "branch", "item", "age", "dirty", "ahead/behind"}, worktreeRows(s)
 		case "Plans":
 			v.Cols, v.Rows = []string{"plan", "done", "doing", "todo", "blocked"}, planRows(s)
 		case "System":
@@ -208,7 +208,7 @@ func overviewRows(s Snapshot) []Row {
 			t = "err"
 		}
 		out = append(out, kv("green", fmt.Sprintf("%d%% of the last %d runs", rate, len(runs)), t),
-			kv("CI time", fmt.Sprintf("median %s, p90 %s", Dur(percentile(took, 0.5)), Dur(percentile(took, 0.9))), ""))
+			kv("CI time", fmt.Sprintf("median %s, slowest 10%% %s", Dur(percentile(took, 0.5)), Dur(percentile(took, 0.9))), ""))
 	}
 	toReady, toMerge := leadTimes(s.Events)
 	lead := func(ds []time.Duration) string {
@@ -481,6 +481,9 @@ func needRows(s Snapshot) []Row {
 	return out
 }
 
+// maxActivity and maxPolls are how many rows Activity keeps.
+const maxActivity, maxPolls = 500, 50
+
 func activityRows(s Snapshot) []Row {
 	es := s.Events
 	if len(es) == 0 {
@@ -490,8 +493,22 @@ func activityRows(s Snapshot) []Row {
 		}
 	}
 	var out []Row
-	for i := len(es) - 1; i >= 0 && len(out) < 500; i-- {
+	polls, others := 0, 0
+	for i := len(es) - 1; i >= 0; i-- {
 		e := es[i]
+		// The watcher polls every few minutes: only the newest polls show, so they push nothing else
+		// out. Every launch stays, for the web counts them.
+		switch e.Kind {
+		case "launched":
+		case "poll":
+			if polls++; polls > maxPolls {
+				continue
+			}
+		default:
+			if others++; others > maxActivity {
+				continue
+			}
+		}
 		what := e.Detail
 		switch e.Kind {
 		case "queued", "launched", "skipped", "report", "spec_queued", "spec_started", "spec_written", "spec_failed":
@@ -507,7 +524,7 @@ func activityRows(s Snapshot) []Row {
 			where = e.Batch
 		}
 		out = append(out, Row{Cells: []string{text.Ago(s.At.Sub(e.T)), e.Kind, what, where}, Tone: kindTone(e.Kind, e.Detail), URL: webURL(e.PR),
-			Detail: [][2]string{{"time", e.T.Local().Format("2006-01-02 15:04:05")}, {"kind", e.Kind}, {"what", what}, {"source", or(e.Source)},
+			Detail: [][2]string{{"time", e.T.Format(time.RFC3339)}, {"kind", e.Kind}, {"what", what}, {"source", or(e.Source)},
 				{"issue", or(e.ID)}, {"batch", or(e.Batch)}, {"item", or(e.Item)}, {"pr", or(e.PR)}}})
 	}
 	return out
@@ -559,7 +576,7 @@ func worktreeRows(s Snapshot) []Row {
 			}
 			d = append(d, [2]string{k, l})
 		}
-		out = append(out, Row{Cells: []string{layout.Tilde(w.Path), or(w.Branch), or(w.Item), age, dirty, fmt.Sprintf("%d↑ %d↓", w.Ahead, w.Behind), state}, Tone: tone, Detail: d})
+		out = append(out, Row{Cells: []string{filepath.Base(w.Path), state, or(w.Branch), or(w.Item), age, dirty, fmt.Sprintf("%d↑ %d↓", w.Ahead, w.Behind)}, Tone: tone, Detail: d})
 	}
 	return out
 }

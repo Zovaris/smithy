@@ -13,7 +13,8 @@ gets it in `skillOverrides`, Codex in the private config smithy makes for it, an
 skill file is changed. The other agents have no way to be told, so a skill that only they load has no
 switch. The same goes for ACP sessions and for the ones you start yourself.
 
-**Give it to every agent** links a skill into the agents that do not have it (`kit.skills`).
+**Give it to every agent** opens Settings, Session kit: a skill that is on there is linked into the agents that
+do not have it (`kit.skills`).
 
 ## Tools
 

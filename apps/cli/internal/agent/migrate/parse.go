@@ -138,7 +138,7 @@ func openDB(path string) (*sql.DB, error) {
 	return db, nil
 }
 
-func listOpenCode(path string, limit int) []Session {
+func listOpenCode(path string, limit int, own func(Session) bool) []Session {
 	db, err := openDB(path)
 	if err != nil {
 		return nil
@@ -147,16 +147,16 @@ func listOpenCode(path string, limit int) []Session {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	rows, err := db.QueryContext(ctx, `SELECT id, COALESCE(title,''), directory, time_updated FROM session_v2
-		WHERE parent_id IS NULL AND time_archived IS NULL ORDER BY time_updated DESC LIMIT ?`, limit)
+		WHERE parent_id IS NULL AND time_archived IS NULL ORDER BY time_updated DESC`)
 	if err != nil {
 		return nil
 	}
 	defer rows.Close()
 	var out []Session
-	for rows.Next() {
+	for len(out) < limit && rows.Next() {
 		var s Session
 		var ms int64
-		if rows.Scan(&s.ID, &s.Title, &s.Dir, &ms) != nil || !ValidID(s.ID) {
+		if rows.Scan(&s.ID, &s.Title, &s.Dir, &ms) != nil || !ValidID(s.ID) || own(s) {
 			continue
 		}
 		s.Harness, s.Updated = OpenCode, time.UnixMilli(ms)

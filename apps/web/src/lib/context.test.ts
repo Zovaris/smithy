@@ -61,6 +61,8 @@ describe("context categories", () => {
       ["Free space", 50000, "50.0%", false],
     ]);
     expect(rows({ breakdown: false }, 10000, 100000)).toEqual([]);
+    const free = { breakdown: true, parts: [{ name: "Messages", tokens: 7000 }], reserved: 33000 };
+    expect(rows(free, 7000, 0)).toEqual([{ name: "Messages", tokens: 7000, pct: "", big: true }]);
   });
 });
 

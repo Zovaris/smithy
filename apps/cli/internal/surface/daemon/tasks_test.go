@@ -90,3 +90,32 @@ func TestTaskListUpdatedIsNewestFile(t *testing.T) {
 		t.Fatalf("updated: %+v", ls)
 	}
 }
+
+// With no saved project the board shows every known one, so a card there moves too.
+func TestMoveTaskOfAKnownProject(t *testing.T) {
+	proj, file := taskProject(t)
+	if err := os.MkdirAll(filepath.Join(proj, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SMELT_PLANS", t.TempDir())
+	sv, u, _ := sessionTest(t, okRun)
+	hdr := map[string]string{"Authorization": auth["Authorization"]}
+	body := `{"file":"` + file + `","status":"doing"}`
+	if res := do(t, "PUT", u+"/v1/tasks/status", body, hdr); res.StatusCode != 400 {
+		t.Fatalf("a folder nothing ran in: %d, want 400", res.StatusCode)
+	}
+	_, m := post(t, u+"/v1/sessions", `{"agent":"claude","dir":"`+proj+`","message":"hi"}`)
+	waitStatus(t, sv, m["id"].(string), StatusDone)
+	res := do(t, "GET", u+"/v1/tasks?all=1", "", auth)
+	defer res.Body.Close()
+	var b TaskBoard
+	if err := json.NewDecoder(res.Body).Decode(&b); err != nil || len(b.Lists) != 1 || filepath.Base(b.Lists[0].Project) != filepath.Base(proj) {
+		t.Fatalf("board: %v %+v", err, b)
+	}
+	if res := do(t, "PUT", u+"/v1/tasks/status", `{"file":"`+b.Lists[0].Tasks[0].File+`","status":"doing"}`, hdr); res.StatusCode != 200 {
+		t.Fatalf("move: %d", res.StatusCode)
+	}
+	if raw, _ := os.ReadFile(file); !strings.Contains(string(raw), "Status: doing") {
+		t.Errorf("file after move:\n%s", raw)
+	}
+}

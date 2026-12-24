@@ -119,11 +119,14 @@ export function ModelMenu({
 /** ModelChip is an open session's model and effort for its next turns. An API session's model is part of its agent. */
 export function ModelChip({
   s,
+  ran,
   open,
   setOpen,
   onTop,
 }: {
   s: Sess;
+  // ran is the model the agent said it runs, shown when you picked none.
+  ran?: string;
   open: boolean;
   setOpen: (o: boolean) => void;
   onTop?: () => void;
@@ -152,7 +155,7 @@ export function ModelChip({
         title={`${agentName(s.agent)}, model and effort`}
         onClick={() => setOpen(!open)}
       >
-        <span class="cut">{sessionModel(s.agent, model) || agentName(s.agent)}</span>
+        <span class="cut">{sessionModel(s.agent, model) || ran || agentName(s.agent)}</span>
         {effort && <span class="t3">{effort}</span>}
       </button>
       <Pop open={open} close={() => setOpen(false)} at="start" w={320} cls="up">

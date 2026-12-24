@@ -127,9 +127,9 @@ func (sv *Server) maybeAutoCompact(l *live) {
 	snapshot, session := l.context, l.s
 	sv.mu.Unlock()
 	var report ContextReport
-	if snapshot != nil && snapshot.Model == contextModel(session) {
+	if reportFor(snapshot, session) {
 		report = *snapshot
-		capContext(session, &report)
+		capContext(session, contextModel(session), &report)
 	} else {
 		sv.mu.Lock()
 		history := sv.effectiveHistoryLocked(l)
@@ -345,7 +345,8 @@ func (sv *Server) doCompact(ctx context.Context, l *live, r Runner) {
 	}
 	effective := sv.effectiveHistoryLocked(l)
 	report := sessionContext(l.s, effective)
-	if previous := l.context; previous != nil && previous.Model == report.Model {
+	if previous := l.context; reportFor(previous, l.s) {
+		report.Model = previous.Model
 		report.Used += max(0, previous.Used-previous.System-previous.History-previous.Tools-previous.Skills)
 	}
 	sv.mu.Unlock()

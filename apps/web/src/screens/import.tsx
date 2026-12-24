@@ -76,8 +76,10 @@ export default function Import() {
               </Glide>
             )}
             <span class="sp" />
-            <span class="t3 s13">Start it on</span>
-            <Pick label="Agent to start the session on" v={to} of={opts.map((a) => [a.value, a.label])} set={setTo} />
+            <span class="imp-to">
+              <span class="t3 s13">Start it on</span>
+              <Pick label="Agent to start the session on" v={to} of={opts.map((a) => [a.value, a.label])} set={setTo} />
+            </span>
           </div>
           <div class="bar2 imp-find">
             <Search v={q} set={setQ} label="Search title or folder" />

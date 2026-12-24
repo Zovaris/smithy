@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"bufio"
+	"cmp"
 	"io"
 	"os"
 	"path/filepath"
@@ -24,6 +25,7 @@ const (
 
 // claudeInit is what a claude stream's system/init event says the session loaded.
 type claudeInit struct {
+	Model   string   `json:"model"`
 	Tools   []string `json:"tools"`
 	Skills  []string `json:"skills"`
 	Plugins []struct {
@@ -136,6 +138,7 @@ func (r *cliRunner) describeContext(report *ContextReport) {
 	if r.init == nil {
 		return
 	}
+	report.Model = cmp.Or(report.Model, r.init.Model)
 	home, _ := os.UserHomeDir()
 	report.Parts = claudeParts(r.init, r.dir, home, report.System, report.History)
 	report.Reserved = claudeReserve

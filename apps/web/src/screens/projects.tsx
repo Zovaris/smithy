@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useHashLocation } from "wouter-preact/use-hash-location";
 import { Loading } from "../components/loading";
 import { useWork, WorkRows } from "../components/work";
-import { Badge, Box, Btn, Empty, Face, Fold, Glide, I, Menu, Page, Row, Who } from "../kit/kit";
+import { Badge, Box, Btn, Empty, Face, Fold, Glide, I, Menu, Page, Row, Search, Who } from "../kit/kit";
 import { look } from "../shell/list";
 import { branchOf, perDay, spent } from "../lib/ledger";
 import { useLive } from "../lib/live";
@@ -14,6 +14,7 @@ import {
   loadProjects,
   nestKnown,
   removeProject,
+  scratch,
   type Known,
   type ProjectList,
 } from "../lib/projects";
@@ -129,6 +130,7 @@ function List({ p }: { p: Api }) {
   const live = useLive();
   const [browse, setBrowse] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [q, setQ] = useState("");
   const ss = sessions(live.store);
   const now = Date.now();
   const off = p.l?.hidden ?? [];
@@ -187,8 +189,14 @@ function List({ p }: { p: Api }) {
       </section>
     );
   };
+  const all = nestKnown(p.known).map(({ k }) => k);
+  const found = all.filter((k) => (k.name + " " + k.dir).toLowerCase().includes(q.trim().toLowerCase()));
+  // A project used in the last two weeks has a card; the rest, and the folders made for a while, a row.
+  const busy = (k: Known) =>
+    k.dir === p.here || (!scratch(k.dir) && !!k.last && now - Date.parse(k.last) < 14 * 86400e3);
+  const quiet = found.filter((k) => !busy(k));
   return (
-    <Page t="Projects">
+    <Page t="Projects" tools={all.length > 4 && <Search v={q} set={setQ} label="Search projects" />}>
       {p.err && (
         <Empty i="warn" t="Could not read the projects" d={p.err}>
           <Btn i="turn" on={p.load}>
@@ -210,12 +218,37 @@ function List({ p }: { p: Api }) {
       )}
       {!!p.known.length && (
         <div class="projs pj-grid">
-          {nestKnown(p.known).map(({ k }) => card(k))}
-          <button type="button" class="addp" onClick={() => setBrowse(true)}>
-            <I n="plus" z={20} />
-            Add a folder
-          </button>
+          {found.filter(busy).map(card)}
+          {!q.trim() && (
+            <button type="button" class="addp" onClick={() => setBrowse(true)}>
+              <I n="plus" z={20} />
+              Add a folder
+            </button>
+          )}
         </div>
+      )}
+      {!!all.length && !found.length && <Empty i="search" t="No project has that name" d="Try another word." />}
+      {!!quiet.length && (
+        <Box t="Other folders" r={<span class="t3">{quiet.length}</span>}>
+          {quiet.map((k) => (
+            <Row
+              key={k.dir}
+              href={projectHref(k.dir)}
+              lead={<I n="folder" />}
+              t={k.name}
+              d={short(k.dir)}
+              right={
+                <>
+                  <span class="t3">{k.last ? ago(k.last) : "Not used yet"}</span>
+                  <Menu
+                    label={"More for " + k.name}
+                    of={menuOf(k, p).map((x) => [...x] as [any, string, () => void, boolean?])}
+                  />
+                </>
+              }
+            />
+          ))}
+        </Box>
       )}
       {!!off.length && (
         <div class="pj-hidden">

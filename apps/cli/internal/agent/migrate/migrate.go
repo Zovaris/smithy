@@ -108,15 +108,19 @@ func resumeCmd(h, id string) string {
 	}
 }
 
-// List is the newest sessions of every harness found, newest first, at most limit of each.
-func List(r Roots, limit int) []Session {
+// List is the newest sessions of every harness found, newest first, at most limit of each. own
+// reports a session smithy started itself, which is left out; nil leaves none out.
+func List(r Roots, limit int, own func(Session) bool) []Session {
 	if limit <= 0 {
 		limit = 20
 	}
+	if own == nil {
+		own = func(Session) bool { return false }
+	}
 	var all []Session
-	all = append(all, listFiles(r.Claude, Claude, limit)...)
-	all = append(all, listFiles(r.Codex, Codex, limit)...)
-	all = append(all, listOpenCode(r.OpenCode, limit)...)
+	all = append(all, listFiles(r.Claude, Claude, limit, own)...)
+	all = append(all, listFiles(r.Codex, Codex, limit, own)...)
+	all = append(all, listOpenCode(r.OpenCode, limit, own)...)
 	sort.SliceStable(all, func(i, j int) bool { return all[i].Updated.After(all[j].Updated) })
 	return all
 }
@@ -233,7 +237,7 @@ type fileRef struct {
 	mod  time.Time
 }
 
-func listFiles(root, h string, limit int) []Session {
+func listFiles(root, h string, limit int, own func(Session) bool) []Session {
 	var files []fileRef
 	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -255,7 +259,7 @@ func listFiles(root, h string, limit int) []Session {
 		if len(out) >= limit {
 			break
 		}
-		if s, err := headOf(f.path, h); err == nil && s.Title != "" {
+		if s, err := headOf(f.path, h); err == nil && s.Title != "" && !own(s) {
 			out = append(out, s)
 		}
 	}

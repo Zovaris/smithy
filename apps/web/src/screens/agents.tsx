@@ -19,11 +19,19 @@ import {
   type Ready,
   type Setup,
 } from "../lib/setup";
-import { agentName, type AgentLimits } from "../lib/shellbar";
-import { full, useLimits } from "../shell/limits";
+import { agentName, type AgentLimits, windowName } from "../lib/shellbar";
+import { useModelName } from "../lib/modelname";
+import { useLimits } from "../shell/limits";
 import "./agents.css";
 
 const title = (r: Ready) => r.display || agentName(r.name);
+/** nearest is the limit that matters first, its 5 hours or else its fullest one, with how full it is in percent. */
+const nearest = (l?: AgentLimits) => {
+  const w =
+    l?.windows.find((x) => x.id === "five_hour") ??
+    [...(l?.windows ?? [])].sort((a, b) => b.utilization - a.utilization)[0];
+  return w && { name: windowName(w)[1], used: Math.round(w.utilization) };
+};
 const copy = (text: string) =>
   void navigator.clipboard.writeText(text).then(() => void notify("Command copied"), fails("Could not copy"));
 
@@ -221,12 +229,15 @@ function Agent({
   const cur = isDefault(r, s.default);
   const h = harnessOf(s.harnesses, r.name);
   const missing = h?.present ? h.missing.length : 0;
-  const used = limits ? full(limits) : -1;
-  const model = cur ? s.default.model || "its own default model" : "its own default model";
+  const near = nearest(limits);
+  const used = limits?.limited_until ? 100 : (near?.used ?? -1);
+  const id = cur ? (s.default.model ?? "") : "";
+  // The agent says what it starts with; it is only asked once its card is open.
+  const model = useModelName(r.name, id, open);
   const account = limits?.limited_until
     ? "Limited until " + when(limits.limited_until)
-    : used >= 0
-      ? `${Math.round(used)}% of its nearest limit used`
+    : near
+      ? `${near.name}: ${near.used}% used`
       : "Reports no limits";
   return (
     <section class={open ? "open" : ""}>
@@ -239,7 +250,7 @@ function Agent({
             {title(r)}
             {cur && <em>default</em>}
           </b>
-          <span class="d">Ready, {model}</span>
+          <span class="d">{model ? `Ready, ${model}` : "Ready"}</span>
         </span>
         {!!missing && (
           <span class="need">
@@ -260,7 +271,7 @@ function Agent({
             </dd>
             <dt>Model</dt>
             <dd>
-              {model}
+              {model ? model + (id ? "" : ", its own default") : "Its own default"}
               <button type="button" class="lk" onClick={change}>
                 Change
               </button>
@@ -311,7 +322,10 @@ function Agent({
               </Btn>
             )}
           </div>
-          <p class="agents-sign">To sign in again, run {binary(r)} in a terminal.</p>
+          <p class="agents-sign">
+            To sign in again, run <code class="agents-cmd">{binary(r)}</code> in a terminal.
+            <Btn s k="g" i="copy" label={"Copy the command to sign in to " + title(r)} on={() => copy(binary(r))} />
+          </p>
         </div>
       </Fold>
     </section>

@@ -246,7 +246,7 @@ function run(cv: HTMLCanvasElement, still: boolean, mode: number, heat?: Heat): 
       seen = heat.steps;
       for (let i = 0; i < 26; i++) spark(i % 2, 1);
     }
-    if (lv > 0.4 && Math.random() < dt * 9) spark(Math.random() < 0.5 ? 0 : 1, 0.6);
+    if (lv > 0.4 && Math.random() < dt * (3 + 15 * lv)) spark(Math.random() < 0.5 ? 0 : 1, 0.6);
     for (let i = sp.length - 1; i >= 0; i--) {
       const s = sp[i];
       s[4] -= dt * s[6];

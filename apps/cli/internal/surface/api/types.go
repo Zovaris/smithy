@@ -557,9 +557,11 @@ type TaskCard struct {
 	Blockers []string `json:"blockers"`
 }
 
-// TaskList is one task dir and its tasks in NN order; Updated is its newest task file's change.
+// TaskList is one task dir and its tasks in NN order; Project is the folder of the project it
+// belongs to, Updated its newest task file's change.
 type TaskList struct {
 	Dir     string     `json:"dir"`
+	Project string     `json:"project"`
 	Name    string     `json:"name"`
 	Updated time.Time  `json:"updated"`
 	Tasks   []TaskCard `json:"tasks"`

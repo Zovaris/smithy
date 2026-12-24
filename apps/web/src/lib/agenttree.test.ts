@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { agentRows, crumbs, maxOf, resultLine, running, withKids } from "./agenttree";
 import { blank, fold, type Sess, type Store } from "./store";
-import type { Ev } from "./model";
+import type { Ev } from "./store";
 
 const s = (id: string, parent?: string, role?: string, model?: string, status: Sess["status"] = "working"): Sess => ({
   id,

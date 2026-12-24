@@ -23,7 +23,13 @@ const SETS: [string, string][] = [
 ];
 let box: HTMLElement | null = null,
   item: Element | null = null;
+// An item that leaves the list takes its mark with it.
+const left = new MutationObserver(() => item && !item.isConnected && off());
+// One that changes its size, a name that turned shorter, is marked again.
+const size = new ResizeObserver(() => box && item && to(box, item as HTMLElement));
 const off = () => {
+  left.disconnect();
+  size.disconnect();
   const h = box?.querySelector<HTMLElement>(":scope>.hov");
   if (h) {
     h.style.opacity = "0";
@@ -61,7 +67,12 @@ export function magnet() {
 }
 function to(b: HTMLElement, it: HTMLElement) {
   if (b !== box) off();
+  left.observe(b, { childList: true, subtree: true });
   box = b;
+  if (item !== it) {
+    size.disconnect();
+    size.observe(it);
+  }
   item = it;
   let h = b.querySelector<HTMLElement>(":scope>.hov");
   if (!h) {

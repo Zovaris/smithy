@@ -40,6 +40,9 @@
   font-size: 13px;
   color: var(--t-text-3);
   margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .agents-models {
   display: flex;

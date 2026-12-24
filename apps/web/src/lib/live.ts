@@ -6,16 +6,15 @@ import { useEffect, useState } from "preact/hooks";
 import { api, liveURL } from "./auth";
 import { transport } from "./transport";
 import { get, getJSON, send } from "./client";
-import { apply, empty, type Ev, type Model } from "./model";
-import { blank, foldAll, seed, setNames, type Sess, type Store } from "./store";
+import { blank, type Ev, foldAll, seed, setNames, type Sess, type Store } from "./store";
 import { setEffortRules } from "./parity";
 import type { Setup } from "./setup";
+import { pref } from "./prefs";
 import { ready } from "./ready";
 
 // synced is true once the backlog replay has landed: until then an empty list may only be unread.
 export type Live = {
   store: Store;
-  auto: Model;
   conn: "connecting" | "connected" | "reconnecting";
   error: string;
   setup: Setup | null;
@@ -23,7 +22,7 @@ export type Live = {
   synced?: boolean;
 };
 
-let cur: Live = { store: blank(), auto: empty(), conn: "connecting", error: "", setup: null, host: "" };
+let cur: Live = { store: blank(), conn: "connecting", error: "", setup: null, host: "" };
 const subs = new Set<(l: Live) => void>();
 let started = false;
 let queued: Ev[] = [];
@@ -40,8 +39,7 @@ function flush() {
   hold = false;
   const evs = queued;
   queued = [];
-  const auto = evs.filter((e) => !e.kind.startsWith("session_")).reduce(apply, cur.auto);
-  set({ ...cur, store: foldAll(cur.store, evs), auto, synced: cur.synced || !!evs.length });
+  set({ ...cur, store: foldAll(cur.store, evs), synced: cur.synced || !!evs.length });
 }
 
 // The backlog replays in batch frames, held until the subscribe reply says it has all arrived
@@ -143,7 +141,11 @@ export function useLive(): Live {
 
 export const startSession = (
   b: { dir: string; message: string } & ({ agent: string; model: string; effort?: string } | { bot: string }),
-): Promise<Sess> => send<Sess>("POST", "/v1/sessions", b);
+): Promise<Sess> =>
+  send<Sess>("POST", "/v1/sessions", b).then((s) => {
+    if (pref("start", "")) void import("./starttask").then((m) => m.started(b.message));
+    return s;
+  });
 export const sendMessage = (id: string, text: string) =>
   send("POST", `/v1/sessions/${encodeURIComponent(id)}/messages`, { text });
 export const archiveSession = (id: string, archived: boolean) =>

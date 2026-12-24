@@ -14,16 +14,19 @@ export function kindIcon(d: Dec): Icon {
   if (d.id.startsWith("secret:")) return "key";
   if (d.id.startsWith("routine:")) return "clock";
   if (/^(guard|perm):/.test(d.id)) return "shield";
-  if (/\bmerge|integr|pull request/i.test(d.question)) return "merge";
-  if (/\bcommit/i.test(d.question)) return "commit";
-  if (/\bplan|spec\b/i.test(d.question)) return "layers";
-  if (/\bschedule|routine|rutina|every (day|week)/i.test(d.question)) return "clock";
+  // What it asks is its first line; the rest is what to know first.
+  const q = d.question.split("\n")[0];
+  if (/^create the bot/i.test(q)) return "bot";
+  if (/\bmerge|integr|pull request/i.test(q)) return "merge";
+  if (/\bcommit/i.test(q)) return "commit";
+  if (/\bplan|spec\b/i.test(q)) return "layers";
+  if (/\bschedule|routine|rutina|every (day|week)/i.test(q)) return "clock";
   return "chat";
 }
 /** answerIcon is an answer's icon, from what it does; the main one falls back to a check. */
 export function answerIcon(o: string, main: boolean): Icon {
+  if (/later|not yet|wait|hold|todav/i.test(o)) return "clock";
   if (/^(deny|no|reject|cancel|discard|drop|stop|leave|keep it|dejar)/i.test(o)) return "x";
-  if (/later|not yet|wait|todav/i.test(o)) return "clock";
   if (/merge|integr/i.test(o)) return "merge";
   if (/commit/i.test(o)) return "commit";
   if (/^(run|start|begin|empez)/i.test(o)) return "play";

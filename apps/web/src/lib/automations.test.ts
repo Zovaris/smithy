@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moment, routines, today } from "./automations";
+import { abroad, clock, moment, routines, today } from "./automations";
 import type { RunRecord, TaskInfo } from "./workflows";
 
 const entry = (name: string, over: Partial<TaskInfo> = {}): TaskInfo => ({
@@ -52,5 +52,18 @@ describe("moment", () => {
     expect(moment(at(24, 9), now)).toMatch(/^today /);
     expect(moment(at(25, 9), now)).toMatch(/^tomorrow /);
     expect(moment(at(23, 9), now)).toMatch(/^yesterday /);
+  });
+});
+
+describe("clock", () => {
+  it("writes the 24 hours a schedule uses", () => {
+    expect(clock(new Date(2026, 11, 24, 17, 5))).toBe("17:05");
+    expect(clock(new Date(2026, 11, 24, 0, 5))).toBe("00:05");
+  });
+  it("tells a zone that has another time from yours", () => {
+    const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(abroad(here, at(24, 9))).toBe(false);
+    expect(abroad(undefined, at(24, 9))).toBe(false);
+    expect(abroad("Pacific/Kiritimati", at(24, 9)) || abroad("Pacific/Niue", at(24, 9))).toBe(true);
   });
 });

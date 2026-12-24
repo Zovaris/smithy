@@ -17,6 +17,7 @@ import {
   Grp,
   Harness,
   I,
+  type Icon,
   Key,
   Menu,
   Page,
@@ -78,7 +79,7 @@ const Still = ({ children }: { children: ComponentChildren }) => (
     class="components-still"
     onClickCapture={(e) => {
       const b = (e.target as Element).closest("button, a");
-      if (!b) return;
+      if (!b || b.matches('[role="checkbox"]')) return;
       e.preventDefault();
       e.stopPropagation();
       tell({
@@ -91,6 +92,84 @@ const Still = ({ children }: { children: ComponentChildren }) => (
     {children}
   </div>
 );
+
+const Said = ({ bot, icon, t, d }: { bot: string; icon: Icon; t: string; d: string }) => (
+  <div class="hd">
+    <span class="em2">
+      <Face n={bot} z={40} />
+      <i>
+        <I n={icon} z={12} />
+      </i>
+    </span>
+    <div class="tx">
+      <b>{t}</b>
+      <span class="d">{d}</span>
+    </div>
+  </div>
+);
+/** Cards are a decision as a chat shows it over the composer: with what to know first, and with several answers. */
+function Cards() {
+  const [on, set] = useState([true, true, false]);
+  const n = on.filter(Boolean).length;
+  return (
+    <>
+      <section class="dec card" aria-label="Merge the confetti button?">
+        <Said bot="reviewer" icon="merge" t="Merge the confetti button?" d="shop, pull request 208" />
+        <div class="facts">
+          <span>
+            <I n="check" z={14} />4 checks passed
+          </span>
+          <span>
+            <I n="file" z={14} />2 files
+          </span>
+          <span class="components-diff">
+            <em>+48</em>
+            <s>−6</s>
+          </span>
+        </div>
+        <div class="ans">
+          <Btn k="p" i="merge">
+            Merge
+          </Btn>
+          <Btn k="g" i="clock">
+            Not yet
+          </Btn>
+        </div>
+      </section>
+      <section class="dec card" aria-label="Which of these do I fix now?">
+        <Said bot="docs" icon="chat" t="Which of these do I fix now?" d="You can choose several" />
+        <div class="rich">
+          <div role="group" aria-label="Answers">
+            {["The name of the button for a screen reader", "The size of the button on a phone", "The colour"].map(
+              (t, i) => (
+                <button
+                  type="button"
+                  class="ro"
+                  role="checkbox"
+                  aria-checked={on[i]}
+                  onClick={() => set(on.map((x, j) => (j === i ? !x : x)))}
+                >
+                  <i>{on[i] && <I n="check" z={13} />}</i>
+                  <span class="tx">
+                    <b>{t}</b>
+                  </span>
+                </button>
+              ),
+            )}
+          </div>
+        </div>
+        <div class="ans">
+          <Btn k="p" i="check" off={!n}>
+            {`Send ${n || ""}`.trim()}
+          </Btn>
+          <Btn k="g" i="clock">
+            Later
+          </Btn>
+        </div>
+      </section>
+    </>
+  );
+}
 
 /** useMode shows the whole app in light or dark while this page is open, and keeps your choice as it was. */
 function useMode(): [string, (m: string) => void] {
@@ -144,6 +223,11 @@ export default function Components() {
             {ASKS.map((d) => (
               <DecisionRow key={d.id} d={d} sessions={WHO} />
             ))}
+          </Still>
+        </Pc>
+        <Pc t="Decisions in a chat" d="Over the composer, with what to know first, or with several answers." w>
+          <Still>
+            <Cards />
           </Still>
         </Pc>
         <Pc t="Notices" d="They come out of whoever sends them, and wait while the pointer is on them." w>

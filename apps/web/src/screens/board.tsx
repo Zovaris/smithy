@@ -13,6 +13,7 @@ import { fails, tell } from "../lib/notify";
 import { addProject } from "../lib/projects";
 import { go, href } from "../lib/router";
 import { current, setCurrent } from "../lib/scope";
+import { startTask } from "../lib/starttask";
 import {
   blocked,
   COLUMNS,
@@ -97,10 +98,12 @@ function useFlip() {
 function Columns({
   list,
   dropped,
+  onStart,
   onMove,
 }: {
   list: TaskList;
   dropped: boolean;
+  onStart: (t: TaskCard) => void;
   onMove: (t: TaskCard, status: string, undo?: boolean) => Promise<void>;
 }) {
   const l = useLive();
@@ -253,7 +256,7 @@ function Columns({
                 <span class="d">{stop ? `Waits for task ${t.blockers.join(", ")}` : "Task " + t.nn}</span>
               </div>
               {!stop && (
-                <Btn i="play" on={() => move(t, "doing")}>
+                <Btn i="play" on={() => onStart(t)}>
                   Start
                 </Btn>
               )}
@@ -323,7 +326,7 @@ export default function Board() {
   }, []);
   const load = () => {
     setErr("");
-    return loadTasks(all ? "*" : project)
+    return loadTasks(all || !project ? "*" : project)
       .then((b) => {
         setBoard(b);
         setList((cur) => [cur, saved()].find((d) => d && b.lists.some((l) => l.dir === d)) ?? latest(b.lists));
@@ -391,11 +394,7 @@ export default function Board() {
             />
           )
         )}
-        {cur && lists.length === 1 && (
-          <span class="t3 s13">
-            {pname} / {cur.name}
-          </span>
-        )}
+        {cur && lists.length === 1 && <span class="t3 s13">{[pname, cur.name].filter(Boolean).join(" / ")}</span>}
         <span class="sp" />
         {cur && (
           <>
@@ -439,7 +438,15 @@ export default function Board() {
           )}
         </Empty>
       )}
-      {cur && !err && <Columns key={cur.dir} list={cur} dropped={dropped} onMove={move} />}
+      {cur && !err && (
+        <Columns
+          key={cur.dir}
+          list={cur}
+          dropped={dropped}
+          onStart={(t) => (startTask(t, cur.project), go({ name: "new" }))}
+          onMove={move}
+        />
+      )}
       {browse && (
         <Suspense fallback={null}>
           <FolderPicker open={browse} host="this machine" onPick={add} onClose={() => setBrowse(false)} />

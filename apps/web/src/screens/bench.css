@@ -32,7 +32,7 @@
 }
 .bench-marks {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(16px, 26px));
   gap: 4px;
 }
 .bench-marks i {

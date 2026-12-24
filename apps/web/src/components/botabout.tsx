@@ -14,10 +14,13 @@ import {
   useBots,
   wakeWhen,
 } from "../lib/bots";
+import { runsOn } from "../lib/botfile";
 import { APP } from "../lib/channels";
+import { useModelName } from "../lib/modelname";
 import { fails, tell } from "../lib/notify";
 import { href } from "../lib/router";
 import { ageShort } from "../lib/sesslist";
+import { agentName } from "../lib/store";
 import { runTask, setSchedule } from "../lib/workflows";
 import { look } from "../shell/list";
 import { split } from "./ui";
@@ -60,8 +63,12 @@ export default function BotAbout({ b, cur = "" }: { b: BotNow; cur?: string }) {
         ]
       : []),
   ];
+  const role = /^role (.+)/.exec(b.runs ?? "")?.[1];
+  const run = runsOn(role ? "" : (b.runs ?? ""));
+  const model = useModelName(run.agent, run.model, !!run.model);
+  const runs = role ? `The ${role} role` : run.agent ? agentName(run.agent) : "The default agent";
   const how: [string, string][] = [
-    ["Runs on", [b.runs, b.effort].filter(Boolean).join(", ") || "The default model"],
+    ["Runs on", [runs, model, b.effort && b.effort + " effort"].filter(Boolean).join(", ")],
     ["Merges", b.merges === "auto" ? "By itself, once the checks pass" : "After you say yes"],
     ["Skills", b.skills?.join(", ") ?? ""],
     ["File", b.ours ? "Comes with smithy" : b.path.replace(/^\/(Users|home)\/[^/]+/, "~")],

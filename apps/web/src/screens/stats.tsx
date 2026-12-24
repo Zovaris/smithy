@@ -10,10 +10,12 @@ import type { StatsReport, StatsRow, StatsView } from "../lib/api.gen";
 import { change, loadForge, sections, usedCols } from "../lib/forge";
 import { openExternal, safeHref } from "../lib/href";
 import { launches, sentence, share } from "../lib/ledger";
+import { moment } from "../lib/automations";
 import { useLive } from "../lib/live";
 import { href } from "../lib/router";
 import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
 import { count, stats, usd } from "../lib/stats";
+import { open as waiting } from "../lib/store";
 import { overview, wallUnit } from "../lib/overview";
 import "./stats.css";
 
@@ -90,13 +92,7 @@ export default function Stats() {
           <p class="stats-nil">The daemon sent no stats views.</p>
         ) : (
           <>
-            <p class="stats-sub">
-              {view.meaning}
-              <span>
-                {rep.repo}, {rep.watch}
-                {rep.demo ? ", demo data" : ""}
-              </span>
-            </p>
+            <p class="stats-sub">{view.meaning}</p>
             {view.name === "Overview" ? (
               <Overview rep={rep} view={view} goto={goto} />
             ) : (
@@ -125,12 +121,14 @@ export default function Stats() {
           }
         >
           <dl class="stats-detail">
-            {(open.detail ?? []).map(([k, v]) => (
-              <div>
-                <dt>{sentence(String(k))}</dt>
-                <dd>{String(v)}</dd>
-              </div>
-            ))}
+            {(open.detail ?? [])
+              .filter((d) => d[1] !== "-")
+              .map(([k, v]) => (
+                <div>
+                  <dt>{sentence(String(k))}</dt>
+                  <dd>{k === "time" ? moment(String(v)) : String(v)}</dd>
+                </div>
+              ))}
           </dl>
         </Dialog>
       )}
@@ -138,7 +136,7 @@ export default function Stats() {
   );
 }
 
-// Wall is a square per launched session, per 15 minutes, over the last 24 hours.
+// Wall is a square per worker started by itself, per 15 minutes, over the last 24 hours.
 function Wall({ rep, o }: { rep: StatsReport; o: ReturnType<typeof overview> }) {
   const [at, setAt] = useState(-1);
   const rows = rep.views.find((v) => v.name === "Activity")?.rows ?? [];
@@ -151,7 +149,7 @@ function Wall({ rep, o }: { rep: StatsReport; o: ReturnType<typeof overview> }) 
   const total = o.launched ? Number(o.launched.cells[1]) : n;
   return (
     <Box
-      t="Sessions started"
+      t="Workers started"
       r={
         <span class="t3">
           {said ||
@@ -160,7 +158,7 @@ function Wall({ rep, o }: { rep: StatsReport; o: ReturnType<typeof overview> }) 
       }
       pad
     >
-      <Read n={96} at={at} set={setAt} text={said} label="Sessions started per 15 minutes" cls="stats-wall">
+      <Read n={96} at={at} set={setAt} text={said} label="Workers started per 15 minutes" cls="stats-wall">
         <div class="wall" aria-hidden="true">
           {c.map((v, i) => (
             <span
@@ -181,7 +179,7 @@ function Wall({ rep, o }: { rep: StatsReport; o: ReturnType<typeof overview> }) 
         ))}
         <span>now</span>
       </div>
-      {unit > 1 && <p class="stats-unit">A square is {unit} sessions.</p>}
+      {unit > 1 && <p class="stats-unit">A square is {unit} workers.</p>}
     </Box>
   );
 }
@@ -219,10 +217,10 @@ const Kv = ({ r }: { r: StatsRow }) => {
 
 function Overview({ rep, view, goto }: { rep: StatsReport; view: StatsView; goto: (tab: string) => void }) {
   const o = overview(view);
-  const decisions = rep.views.find((v) => v.name === "Decisions")?.rows.filter((r) => !r.head).length ?? 0;
+  const asks = waiting(useLive().store).length;
   const tiles: [string, number, string, () => void][] = [
     ["Working", o.n.working, "work", () => goto("Agents")],
-    ["Waiting on you", decisions, "wait", () => (location.hash = "#/decisions")],
+    ["Waiting on you", asks, "wait", () => (location.hash = "#/decisions")],
     ["Stuck", o.n.stuck, "fail", () => goto("Agents")],
     ["Ready to merge", o.n.ready, "ok", () => goto("Agents")],
     ["Checks running", o.n.ci, "", () => goto("Agents")],
@@ -279,6 +277,7 @@ const STATUS = ["", "stage", "result", "outcome", "state", "kind", "CI"];
 function View({ view, onOpen }: { view: StatsView; onOpen: (r: StatsRow) => void }) {
   const [q, setQ] = useState("");
   const [more, setMore] = useState(PAGE);
+  const { sessions } = useLive().store;
   const s = q.trim().toLowerCase();
   const rows = s ? view.rows.filter((r) => r.head || r.cells.join(" ").toLowerCase().includes(s)) : view.rows;
   const all = sections(rows);
@@ -308,6 +307,14 @@ function View({ view, onOpen }: { view: StatsView; onOpen: (r: StatsRow) => void
         <button type="button" class={"stats-open " + tone} onClick={() => onOpen(r)}>
           {v}
         </button>
+      );
+    // A row that names its session by id says its title and goes there.
+    const s = sessions[/^session (\S+)$/.exec(v)?.[1] ?? ""];
+    if (s)
+      return (
+        <a class="lk stats-link" href={session(s.id)}>
+          {s.title}
+        </a>
       );
     if (r.url && /^#\d+$/.test(v))
       return (
@@ -389,16 +396,16 @@ function Totals({ all }: { all: boolean }) {
   const s = stats(st);
   const hour = new Date().getHours();
   const labels = s.hourly.map((_, i) => `${String((hour + 1 + i) % 24).padStart(2, "0")}:00`);
-  const runs = s.hourly.reduce((a, b) => a + b, 0);
+  const started = s.hourly.reduce((a, b) => a + b, 0);
   const failed = s.failed.reduce((a, b) => a + b, 0);
   return (
     <>
-      <Box t="Runs per hour" r={<span class="t3">{runs} in 24 hours</span>} pad>
+      <Box t="Your sessions, by the hour they started" r={<span class="t3">{started} in 24 hours</span>} pad>
         {!live.synced ? (
           <p class="stats-nil">Reading the sessions…</p>
-        ) : runs ? (
+        ) : started ? (
           <Columns
-            label="Runs per hour, last 24 hours"
+            label="Sessions started per hour, last 24 hours"
             labels={labels}
             ticks={labels.map((l, i) => (i % 4 ? "" : l.slice(0, 2)))}
             series={[
@@ -407,30 +414,39 @@ function Totals({ all }: { all: boolean }) {
             ]}
           />
         ) : (
-          <p class="stats-nil">No runs yet.</p>
+          <p class="stats-nil">None in the last 24 hours.</p>
         )}
       </Box>
-      <Box t="Tokens a second, by run" r={s.tps != null && <span class="t3">{s.tps.toFixed(0)} on average</span>} pad>
+      <Box
+        t="Tokens a second, by session"
+        r={s.tps != null && <span class="t3">{s.tps.toFixed(0)} on average</span>}
+        pad
+      >
         {s.tpsSeries.length ? (
           <Columns
-            label="Output tokens a second of the last finished runs"
-            labels={s.tpsSeries.map((_, i) => `Run ${i + 1} of ${s.tpsSeries.length}`)}
+            label="Output tokens a second of the last sessions"
+            labels={s.tpsSeries.map((_, i) => `Session ${i + 1} of ${s.tpsSeries.length}`)}
             ticks={s.tpsSeries.map(() => "")}
             series={[{ name: "tokens a second", cls: "charts-1", values: s.tpsSeries }]}
             fmt={(n) => n.toFixed(0)}
           />
         ) : (
-          <p class="stats-nil">No finished runs yet.</p>
+          <p class="stats-nil">No session has written enough yet.</p>
         )}
       </Box>
       <div class="two2">
-        <Box t="Cost by session" r={s.cost != null && <span class="t3">{usd(s.cost)}</span>} pad>
+        <Box
+          t="Cost by session"
+          r={s.cost != null && <span class="t3">{usd(s.cost)} in the sessions you have</span>}
+          pad
+        >
           <Shares items={s.costBy} fmt={usd} empty="No cost reported yet." href={session} />
         </Box>
         <Box t="Tokens by session" r={<span class="t3">{`${count(s.input)} in, ${count(s.output)} out`}</span>} pad>
           <Shares items={s.tokensBy} fmt={count} empty="No tokens yet." href={session} />
         </Box>
       </div>
+      <p class="stats-sub">Since the start, in every project</p>
       <Suspense fallback={null}>
         <Lifetime />
       </Suspense>

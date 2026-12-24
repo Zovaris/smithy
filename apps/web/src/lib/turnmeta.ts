@@ -13,6 +13,12 @@ export const turnText = (it: Item) =>
 // MAX_TPS is the fastest rate shown; above it the timing is wrong, not the model fast.
 const MAX_TPS = 2000;
 
+/** failure is why a turn failed, for a person: a command line's own help is no reason, so it goes under more. */
+export function failure(detail = ""): { text: string; more?: string } {
+  if (/\busage: smithy\b|\bRun smithy help\b/.test(detail)) return { text: "The agent could not start", more: detail };
+  return { text: detail.replace(/^smithy agent: /, "") };
+}
+
 type Span = { secs: number; tokens: number; real: boolean } | null;
 
 // span is a finished agent turn's streaming time, from its first event to its last (or, without

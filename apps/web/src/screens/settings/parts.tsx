@@ -176,12 +176,14 @@ export function Tags({
   label,
   options,
   placeholder,
+  word = (x) => x,
 }: {
   v: string[];
   set: (v: string[]) => void;
   label: string;
   options?: string[];
   placeholder?: string;
+  word?: (x: string) => string;
 }) {
   const [t, setT] = useState("");
   const [open, setOpen] = useState(false);
@@ -195,8 +197,12 @@ export function Tags({
     <span class="tags" role="group" aria-label={label}>
       {v.map((x) => (
         <span key={x}>
-          {x}
-          <button type="button" aria-label={`Remove ${x} from ${label}`} onClick={() => set(v.filter((y) => y !== x))}>
+          {word(x)}
+          <button
+            type="button"
+            aria-label={`Remove ${word(x)} from ${label}`}
+            onClick={() => set(v.filter((y) => y !== x))}
+          >
             <I n="x" z={11} />
           </button>
         </span>
@@ -227,7 +233,7 @@ export function Tags({
             <Pop open={open} close={() => setOpen(false)} at="end" w={220} cls="menu">
               {rest.map((o) => (
                 <button type="button" class="opt" key={o} onClick={() => set([...v, o])}>
-                  <b>{o}</b>
+                  <b>{word(o)}</b>
                 </button>
               ))}
             </Pop>

@@ -61,8 +61,12 @@ func headingOf(r io.Reader) string {
 	return ""
 }
 
-// summary is a plan's info from its cards.
+// summary is a plan's info from its cards. A plan whose spec has no title, or
+// only the folder's name, is called by its first task's.
 func summary(repo, name, title string, cs []TaskCard) PlanInfo {
+	if (title == "" || title == name) && len(cs) > 0 {
+		title = cs[0].Title
+	}
 	p := PlanInfo{Repo: repo, Name: name, Title: title, Total: len(cs), Counts: map[string]int{}}
 	for _, c := range cs {
 		p.Counts[c.Status]++

@@ -127,7 +127,7 @@ function ListPage() {
         <ProjScope all={all} set={setAll} />
         {l && !!l.plans.length && (
           <span class="t3 s13">
-            {l.plans.length} plan{l.plans.length === 1 ? "" : "s"} in {l.home}
+            {l.plans.length} plan{l.plans.length === 1 ? "" : "s"}
           </span>
         )}
       </div>
@@ -160,7 +160,7 @@ function ListPage() {
                 <div class="tx">
                   <b>{p.title || p.name}</b>
                   <span class="d">
-                    {p.repo}/{p.name}, changed {ago(p.updated)}
+                    {p.repo}, changed {ago(p.updated)}
                   </span>
                 </div>
                 <span class="t3 s13">
@@ -215,7 +215,7 @@ function PlanBody({ p, repo, plan }: { p: Plan; repo: string; plan: string }) {
   return (
     <Page t={p.info.title || plan} up={PLANS_HREF}>
       <p class="why">
-        {repo}/{plan}. {done} of {p.tasks.length} done
+        {repo}. {done} of {p.tasks.length} done
         {p.info.blocked ? `, ${p.info.blocked} blocked` : ""}. Changed {ago(p.info.updated)}.
       </p>
       <div class="pl-steps">
@@ -229,13 +229,6 @@ function PlanBody({ p, repo, plan }: { p: Plan; repo: string; plan: string }) {
             </button>
           ))}
         </Glide>
-        <span class="sp" />
-        {p.spec && (
-          <a class="btn" href={fileHref(repo, plan, "spec.md")}>
-            <I n="file" z={16} />
-            spec.md
-          </a>
-        )}
       </div>
       {tab === "Tasks" ? (
         <Box pad={!p.tasks.length}>
@@ -298,7 +291,7 @@ function FilePage({ at }: { at: Required<At> }) {
   return (
     <Page t={title} up={up}>
       <p class="why">
-        {at.repo}/{at.plan}/{at.file}
+        {at.repo}, {at.file}
       </p>
       {!parts.fields.length && t && (
         <div class="bar2">

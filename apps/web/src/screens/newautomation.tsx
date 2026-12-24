@@ -5,8 +5,11 @@ import type { BotInfo, Channel } from "../lib/api.gen";
 import { Btn, Dialog, Seg } from "../kit/kit";
 import { Pick, type Choice } from "../components/pick";
 import { loadChannels } from "../lib/actions";
+import { useLive } from "../lib/live";
 import type { ProjectList } from "../lib/projects";
 import { projectName } from "../lib/scope";
+import { isDefault } from "../lib/setup";
+import { agentName } from "../lib/store";
 import { budgetText, loadBudget, type Budget } from "../lib/budget";
 import {
   draftOf,
@@ -19,6 +22,8 @@ import {
   type Template,
   type When,
 } from "../lib/workflows";
+import { ModelPick } from "./settings/modelpick";
+import "./settings/settings.css";
 
 export const DAY: Record<string, string> = {
   sun: "Sundays",
@@ -154,6 +159,11 @@ export function NewAutomation({
   if (f.dir && !dirs.some((x) => x[0] === f.dir)) dirs.unshift([f.dir, f.dir]);
   const n = f.kind === "hours" ? f.when.hours : f.when.minutes;
   const spend = budget && budgetText(budget);
+  const setup = useLive().setup;
+  const agents = (setup?.agents ?? []).filter((a) => a.ready && a.kind === "cli").map((a) => a.name);
+  if (f.agent && !agents.includes(f.agent)) agents.unshift(f.agent);
+  // Whose models are offered: the agent picked, else the default one.
+  const runs = setup?.agents.find((a) => (f.agent ? a.name === f.agent : isDefault(a, setup.default)));
   return (
     <Dialog
       open={open}
@@ -290,36 +300,37 @@ export function NewAutomation({
         <input class="inp" value={f.name} disabled={f.edit} onInput={(e) => set({ name: e.currentTarget.value })} />
         <small class="t3">{now ? "Optional. A name keeps it as a workflow." : "a-z, 0-9 and -"}</small>
       </label>
-      <div class="lab">
-        Project
-        <Pick
-          v={f.dir}
-          label="Project"
-          i="folder"
-          set={(dir) => set({ dir })}
-          of={[["", "The default project"], ...dirs]}
-        />
+      <div class="auto-fields">
+        <div class="lab">
+          Project
+          <Pick
+            v={f.dir}
+            label="Project"
+            i="folder"
+            set={(dir) => set({ dir })}
+            of={[["", "The default project"], ...dirs]}
+          />
+        </div>
       </div>
       {!now && (
-        <div class="auto-fields">
-          <label class="lab">
-            Agent
-            <input
-              class="inp"
-              value={f.agent}
-              placeholder="default"
-              onInput={(e) => set({ agent: e.currentTarget.value })}
-            />
-          </label>
-          <label class="lab">
-            Model
-            <input
-              class="inp"
-              value={f.model}
-              placeholder="default"
-              onInput={(e) => set({ model: e.currentTarget.value })}
-            />
-          </label>
+        <>
+          <div class="auto-fields auto-up">
+            <div class="lab">
+              Agent
+              <Pick
+                v={f.agent}
+                label="Agent"
+                set={(agent) => set({ agent, model: "" })}
+                of={[["", "The default agent"], ...agents.map((a): Choice => [a, agentName(a)])]}
+              />
+            </div>
+            {runs && (
+              <div class="lab">
+                Model
+                <ModelPick agent={runs} value={f.model} label="Model" onChange={(model) => set({ model })} />
+              </div>
+            )}
+          </div>
           <div class="lab">
             Effort
             <Seg
@@ -328,7 +339,7 @@ export function NewAutomation({
               set={(v) => set({ effort: v === "default" ? "" : v })}
             />
           </div>
-        </div>
+        </>
       )}
       {typeof d !== "string" && (
         <p class="t3">

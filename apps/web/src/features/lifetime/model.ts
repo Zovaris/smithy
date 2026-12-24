@@ -36,6 +36,8 @@ export const kilo = (n: number) =>
   n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n);
 export const total = (d: Day) => (d.input ?? 0) + (d.output ?? 0) + (d.cache_read ?? 0) + (d.cache_write ?? 0);
 const usd = (n: number) => "$" + n.toFixed(2);
+export const date = (iso: string) =>
+  new Date(iso + "T12:00:00").toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
 
 export type Tile = { label: string; value: string; hint?: string };
 
@@ -46,10 +48,14 @@ export const tiles = (l: Life): Tile[] => [
     value: usd(l.cost),
     hint: l.estimated ? "unrecorded runs priced from the model feed" : undefined,
   },
-  { label: "Peak day", value: l.peak_day ?? "—", hint: l.peak_tokens ? kilo(l.peak_tokens) + " tokens" : undefined },
+  {
+    label: "Peak day",
+    value: l.peak_day ? date(l.peak_day) : "None yet",
+    hint: l.peak_tokens ? kilo(l.peak_tokens) + " tokens" : undefined,
+  },
   { label: "Days used", value: String(l.days_used) },
   { label: "Streak", value: `${l.streak} day${l.streak === 1 ? "" : "s"}`, hint: `longest ${l.longest}` },
-  { label: "First used", value: l.first ?? "—" },
+  { label: "First used", value: l.first ? date(l.first) : "Today" },
 ];
 
 export const columns = [
@@ -71,13 +77,14 @@ const cells = (d: Day) => ({
 const weekday = (iso: string) =>
   new Date(iso + "T12:00:00").toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric" });
 
+/** weekRows is a row per day that had messages, and their total. */
 export function weekRows(week: Day[]) {
   const sum: Day = { day: "", runs: 0, input: 0, cache_read: 0, cache_write: 0, output: 0 };
   for (const d of week)
     for (const k of ["runs", "input", "cache_read", "cache_write", "output"] as const)
       sum[k] = (sum[k] ?? 0) + (d[k] ?? 0);
   return [
-    ...week.map((d) => ({ id: d.day, label: weekday(d.day), cells: cells(d) })),
+    ...week.filter((d) => d.runs).map((d) => ({ id: d.day, label: weekday(d.day), cells: cells(d) })),
     { id: "total", label: "Total", cells: cells(sum) },
   ];
 }

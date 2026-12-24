@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Ev } from "./model";
 import {
   agentName,
+  alone,
   sessionModel,
   ago,
   argLine,
@@ -21,6 +21,7 @@ import {
   tree,
   groupSessions,
   projectGroups,
+  type Ev,
   type Sess,
   type Store,
 } from "./store";
@@ -308,6 +309,28 @@ describe("helpers", () => {
     expect(sessionModel("claude", "")).toBe("");
     expect(sessionModel("claude", "opus")).toBe("opus");
   });
+  it("knows when a folder is one session's alone", () => {
+    const st = (...l: Partial<Sess>[]) =>
+      ({ ...blank(), sessions: Object.fromEntries(l.map((s) => [s.id, { dir: "/w", ...s }])) }) as Store;
+    const s = { id: "a", dir: "/w" } as Sess;
+    expect(alone(st(s), s)).toBe(true);
+    expect(alone(st(s, { id: "b" }), s)).toBe(false);
+    expect(alone(st(s, { id: "b", dir: "/x" }, { id: "c", parent: "a" }), s)).toBe(true);
+    expect(alone(st({ id: "a", cut_from: "b" }, { id: "b", cut_to: "a" }), { ...s, cut_from: "b" })).toBe(true);
+  });
+  it("gives a background run that only had a file name a title", () => {
+    const at = (id: string, title: string) =>
+      fold(blank(), {
+        seq: 1,
+        time: "t",
+        kind: "session_started",
+        session: id,
+        data: { id, title, dir: "/w", agent: "claude" },
+      }).sessions[id].title;
+    expect(at("h-1", "20261224-001145.prompt.md")).toBe("Background run");
+    expect(at("h-1", "Review pull request 9")).toBe("Review pull request 9");
+    expect(at("s-1", "README.md")).toBe("README.md");
+  });
   it("names agents by what the daemon serves, else the raw name", () => {
     setNames([]);
     expect(agentName("pi")).toBe("pi");
@@ -321,7 +344,7 @@ describe("helpers", () => {
     expect(agentName("pi")).toBe("Pi");
     expect(agentName("api:anthropic/claude-sonnet-5-5")).toBe("Anthropic API");
     expect(agentName("zed")).toBe("zed");
-    expect(agentName("")).toBe("agent");
+    expect(agentName("")).toBe("smithy");
   });
   it("names agents and decision kinds", () => {
     setNames([

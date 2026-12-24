@@ -18,6 +18,9 @@
   text-align: end;
   white-space: nowrap;
 }
+.auto-state {
+  display: none;
+}
 .auto-failed > i {
   background: var(--t-fail) !important;
 }
@@ -218,12 +221,31 @@
   margin-right: auto;
   font-size: 13px;
 }
+/* The last fields open upwards: under them the dialog ends. */
+.auto-up .pop {
+  top: auto;
+  bottom: calc(100% + 8px);
+  transform-origin: bottom;
+}
+.auto-fields .inp,
+.auto-fields .sel {
+  height: 40px;
+}
 .day button {
   border-radius: 30%;
 }
 @media (max-width: 720px) {
   .auto-next {
-    width: auto;
+    display: none;
+  }
+  .auto-rt .tx .cut {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .auto-state {
+    display: inline;
+    margin-right: 8px;
+    color: var(--t-text);
   }
   .auto-tmpl {
     grid-template-columns: 1fr;
@@ -235,10 +257,13 @@
     display: none;
   }
 }
-/* .row .ok is the dot of a row in pages.css: the squares of the runs keep their shape. */
+/* .row .ok is the green dot of a row in pages.css: the squares of the runs keep their shape and grey. */
 .row .runs i {
   width: 9px;
   height: 9px;
   border-radius: 2.5px;
   margin: 0;
+}
+.row .runs .ok {
+  background: color-mix(in srgb, var(--t-text) 55%, transparent);
 }

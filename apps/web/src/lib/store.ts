@@ -3,7 +3,6 @@
 // decision with the session it belongs to.
 import type { Wake } from "./api.gen";
 import type { Question } from "./api.gen";
-import type { Ev } from "./model";
 import type { Links } from "./links";
 
 export type Status = "working" | "needs_you" | "done" | "failed" | "cancelled";
@@ -138,6 +137,7 @@ export type Store = {
   compacting?: Record<string, boolean>;
 };
 
+export type Ev = { seq: number; time: string; kind: string; session?: string; data: unknown };
 export type Note = { at: string; workflow: string; title: string; text: string };
 
 export const blank = (): Store => ({
@@ -279,6 +279,7 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         own("sessions")[sid] = {
           ...(d as Sess),
           id: sid,
+          title: background({ id: sid }) && /\.md$/.test(str(d.title)) ? "Background run" : str(d.title),
           status: STATUSES.includes(d.status) ? d.status : "done",
           created: at,
           updated: at,
@@ -576,10 +577,11 @@ export function setNames(agents: { name: string; display?: string }[]): void {
   names = Object.fromEntries(agents.filter((a) => a.display).map((a) => [a.name, a.display!]));
 }
 
-// agentName is how a session's agent reads in the UI: the daemon's display name, else the raw name.
+// agentName is how a session's agent reads in the UI: the daemon's display name, else the raw
+// name; one that names no agent runs whichever smithy picks.
 export function agentName(agent: string): string {
   const a = agent.replace(/^acp:/, "");
-  return names[a] ?? (a.startsWith("api:") ? names[a.split("/")[0]] : undefined) ?? (a || "agent");
+  return names[a] ?? (a.startsWith("api:") ? names[a.split("/")[0]] : undefined) ?? (a || "smithy");
 }
 
 // sessionModel is the model a session runs: its own, else the one in an api:<provider>/<model>
@@ -645,6 +647,15 @@ export function projectGroups(ss: Sess[]): { name: string; items: Sess[]; live: 
 
 // place is the session's project: its folder's last name.
 export const place = (s: Sess) => s.dir.replace(/\/+$/, "").split("/").pop() ?? "";
+
+/** alone says the folder is this session's only, so its uncommitted lines are too. The sessions it called and the one it continues count as itself. */
+export const alone = (st: Store, s: Sess): boolean =>
+  !Object.values(st.sessions).some(
+    (x) => x.id !== s.id && x.dir === s.dir && x.parent !== s.id && x.id !== s.cut_from && x.cut_to !== s.id,
+  );
+
+/** background is a run made outside a chat: it has a state, and no conversation. */
+export const background = (s: { id: string }) => s.id.startsWith("h-");
 
 // filterSessions keeps the sessions whose title, project or agent holds q.
 export function filterSessions(list: Sess[], q: string): Sess[] {

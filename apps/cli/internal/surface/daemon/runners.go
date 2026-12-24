@@ -746,13 +746,16 @@ loop:
 	return reply, nil
 }
 
+// compactDir starts the name of the temporary folder a compaction runs in.
+const compactDir = "smithy-compact-"
+
 func (r *cliRunner) Compact(ctx context.Context, history []Exchange, e Emit) (string, error) {
 	switch r.agent {
 	case "codex", "claude", "opencode":
 	default:
 		return "", errors.New("this agent does not support context compaction")
 	}
-	dir, err := os.MkdirTemp("", "smithy-compact-")
+	dir, err := os.MkdirTemp("", compactDir)
 	if err != nil {
 		return "", err
 	}

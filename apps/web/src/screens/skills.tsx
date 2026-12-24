@@ -15,6 +15,7 @@ import {
   type SkillInfo,
   type SkillList,
   skillGroup,
+  skillLine,
   sortSkills,
   used,
 } from "../lib/reach";
@@ -52,22 +53,19 @@ function Text({ name, close }: { name: string; close: () => void }) {
 function Skill({ s, open, toggle, read, set }: Props) {
   const [busy, setBusy] = useState<boolean>();
   const on = busy ?? s.on;
-  const change = (e: { on?: boolean; every?: boolean }) => {
-    if (e.on != null) setBusy(e.on);
-    return changeSkill(s.name, e)
-      .then(set, fails("Could not change the skill"))
+  const flip = (x: boolean) => {
+    setBusy(x);
+    void changeSkill(s.name, { on: x })
+      .then((l) => (set(l), tell({ k: "ok", t: `${s.name} is ${x ? "on" : "off"}`, d: "From the next session" })))
+      .catch(fails("Could not change the skill"))
       .finally(() => setBusy(undefined));
   };
-  const flip = (x: boolean) =>
-    void change({ on: x }).then(() =>
-      tell({ k: "ok", t: `${s.name} is ${x ? "on" : "off"}`, d: "From the next session" }),
-    );
   const got = [...s.agents, ...s.fixed];
   return (
     <div class={`sk ${on || !s.switch ? "" : "off"} ${open ? "open" : ""}`}>
       <Row
         t={s.name}
-        d={s.about || "It does not say what it does"}
+        d={skillLine(s)}
         on={toggle}
         right={
           <>
@@ -83,6 +81,12 @@ function Skill({ s, open, toggle, read, set }: Props) {
       />
       <Fold open={open}>
         <div class="more2">
+          {s.about && s.about !== skillLine(s) && (
+            <span class="reach-fact">
+              {s.from === "smithy" ? "What agents read: " : ""}
+              {s.about}
+            </span>
+          )}
           <span class="reach-fact">
             {s.use.total
               ? `Used ${plural(s.use.calls7, "time", "times")} in 7 days, ${s.use.calls30} in 30, ${used({ ...s.use, calls30: 0 }, 30)}.`
@@ -95,10 +99,9 @@ function Skill({ s, open, toggle, read, set }: Props) {
           <code class="reach-path">{s.path}</code>
           <span class="sp" />
           {s.from !== "project" && (
-            <span class="reach-row">
-              Give it to every agent
-              <Switch on={s.every} set={(every) => void change({ every })} label={`Give ${s.name} to every agent`} />
-            </span>
+            <a class="lk" href="#/settings/kit">
+              {s.every ? "Given to every agent" : "Give it to every agent"}
+            </a>
           )}
           <Btn i="eye" on={read}>
             Read it
@@ -150,7 +153,7 @@ export default function Skills() {
   const all = sortSkills(data?.skills ?? []);
   const l = all.filter(
     (s) =>
-      (s.name + " " + s.about).toLowerCase().includes(q.trim().toLowerCase()) &&
+      (s.name + " " + skillLine(s) + " " + s.about).toLowerCase().includes(q.trim().toLowerCase()) &&
       (f === "All" || (s.on || !s.switch) === (f === "On")),
   );
   const missing = f === "All" && !q ? (data?.missing ?? []) : [];

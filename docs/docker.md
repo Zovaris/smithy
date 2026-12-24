@@ -40,6 +40,9 @@ SMITHY_SOURCE=checkout docker compose build
 docker compose up -d
 ```
 
+**Your hours.** The container counts in UTC. Set `TZ=America/Bogota` (your own zone) in `.env`, so that "today", the
+daily cap and the routines follow your day.
+
 **Your project's tools.** The image has Node, npm and Bun. Another tool, such as Go or Python, is one
 `mise use -g go` away, for you or for the bot: [mise](https://mise.jdx.dev) keeps it in the `tools` volume. A compiler or a Debian package goes in the image: set
 `APT_TOOLS` or `NPM_TOOLS` in `.env` before the build ([build arguments](../deploy/docker/README.md)).
