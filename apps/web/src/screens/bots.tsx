@@ -19,7 +19,7 @@ import "@zovaris/sephiro/css/textarea.css";
 import { useEffect, useState } from "preact/hooks";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import AskPanel from "../components/askpanel";
-import { Face } from "../components/face";
+import { Mark } from "../components/icons";
 import { Loading } from "../components/loading";
 import { PageHead } from "../components/pagehead";
 import { St } from "../components/ui";
@@ -31,6 +31,7 @@ import {
   botPath,
   botState,
   loadBots,
+  MAIN_BOT,
   NEW_BOT_FILE,
   removeBotFile,
   saveBotFile,
@@ -129,12 +130,21 @@ export default function Bots() {
   );
 }
 
+// Tile is smithy's mark for the main bot and the initial of any other.
+function Tile({ name, big }: { name: string; big?: boolean }) {
+  return (
+    <span class={"bot-tile" + (big ? " big" : "")} aria-hidden="true">
+      {name === MAIN_BOT ? <Mark /> : name[0].toUpperCase()}
+    </span>
+  );
+}
+
 function Row({ b }: { b: BotInfo }) {
   const st = botState(b);
   const last = b.sessions[0];
   return (
     <a class="bot-row" href={"#" + botPath(b.name)}>
-      <Face name={b.name} size={40} busy={b.state === "working"} />
+      <Tile name={b.name} />
       <span class="bot-t">
         <strong>{b.name}</strong>
         <span class="t3">{b.error || b.about}</span>
@@ -184,7 +194,7 @@ function One({
         ← All bots
       </a>
       <div class="bot-head">
-        <Face name={b.name} size={64} busy={b.state === "working"} />
+        <Tile name={b.name} big />
         <div>
           <h2>{b.name}</h2>
           <p class="t3">{b.about}</p>

@@ -31,9 +31,9 @@ describe("sidebar layout", () => {
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
-  it("lists the pages as rows with their counts and keys: Decisions, Sessions, Stats, Projects, then More", () => {
+  it("lists the pages as rows with their counts and keys: Decisions, Sessions, Bots, Stats, Projects, then More", () => {
     expect(side).toMatch(
-      /\{row\("decisions"\)\} \{row\("sessions"\)\} \{row\("stats"\)\} <a href="#\/projects"[\s\S]*?<Suspense fallback=\{<span class="more-btn" \/>\}> <MoreMenu v=\{v\} onPalette=\{onPalette\} \/>/,
+      /\{row\("decisions"\)\} \{row\("sessions"\)\} \{row\("bots"\)\} \{row\("stats"\)\} <a href="#\/projects"[\s\S]*?<Suspense fallback=\{<span class="more-btn" \/>\}> <MoreMenu v=\{v\} onPalette=\{onPalette\} \/>/,
     );
     const link = flat(new URL("./components/navlink.tsx", import.meta.url));
     expect(link).toContain('<span class="nl">{i.label}</span>');

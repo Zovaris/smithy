@@ -60,9 +60,9 @@ export const GROUPS: { label: string; items: NavItem[] }[] = groups.map((g) => (
   items: g.items.map((i) => ({ ...i, key: i.id === "bots" ? "-" : String(++n % 10) })),
 }));
 export const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
-// The desktop sidebar lists Decisions, Sessions, Stats and Projects as rows, folds every other
+// The desktop sidebar lists Decisions, Sessions, Bots, Stats and Projects as rows, folds every other
 // page under More (each keeps its Alt+Shift key) and puts Settings at its foot.
-export const ROWS: NavId[] = ["decisions", "sessions", "stats"];
+export const ROWS: NavId[] = ["decisions", "sessions", "bots", "stats"];
 export const MORE: NavItem[] = NAV.filter((i) => !ROWS.includes(i.id) && i.id !== "settings");
 
 // PAGES is every routed page and its title: each navigation item's page.
