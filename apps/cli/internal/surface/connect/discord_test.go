@@ -213,7 +213,7 @@ func TestDiscordReceive(t *testing.T) {
 	t.Cleanup(srv.Close)
 	d.Gateway = "ws" + strings.TrimPrefix(srv.URL, "http") + "/?v=10"
 	for _, e := range []string{
-		`{"op":0,"s":1,"t":"MESSAGE_CREATE","d":{"channel_id":"700","guild_id":"42","author":{"id":"5"},"content":"go on"}}`,
+		`{"op":0,"s":1,"t":"MESSAGE_CREATE","d":{"id":"901","channel_id":"700","guild_id":"42","author":{"id":"5"},"content":"go on"}}`,
 		`{"op":0,"s":2,"t":"MESSAGE_CREATE","d":{"channel_id":"700","guild_id":"42","author":{"id":"6"},"content":"stranger"}}`,
 		`{"op":0,"s":3,"t":"MESSAGE_CREATE","d":{"channel_id":"700","guild_id":"99","author":{"id":"5"},"content":"other guild"}}`,
 		`{"op":0,"s":4,"t":"MESSAGE_CREATE","d":{"channel_id":"700","guild_id":"42","author":{"id":"5","bot":true},"content":"bot"}}`,
@@ -231,7 +231,7 @@ func TestDiscordReceive(t *testing.T) {
 		}
 		got = append(got, ins...)
 	}
-	if len(got) != 2 || got[0] != (Inbound{Thread: "700", Text: "go on", By: "5"}) || got[1] != (Inbound{Thread: "700", Button: "h:0", Ref: "700/900", By: "5"}) {
+	if len(got) != 2 || got[0] != (Inbound{Thread: "700", Text: "go on", By: "5", At: "700/901"}) || got[1] != (Inbound{Thread: "700", Button: "h:0", Ref: "700/900", By: "5"}) {
 		t.Fatalf("%+v", got)
 	}
 	ident := ""

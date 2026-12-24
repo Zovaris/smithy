@@ -271,6 +271,9 @@ func renderDiscord(n Note) string {
 	if tag := tgTag[n.Kind]; tag != "" {
 		head = "`" + tag + "`  " + head
 	}
+	if n.Kind == KindChat && n.Title == "" && n.URL == "" {
+		return text.Clip(chatDiscord(n.Text), 2000)
+	}
 	var lines []string
 	if n.Title != "" {
 		lines = append(lines, head)
@@ -647,7 +650,7 @@ func (d *Discord) event(ev dEvent, done <-chan struct{}) (Inbound, bool) {
 		if !ok {
 			return Inbound{}, false
 		}
-		in := Inbound{Channel: ch, Text: text.Clip(m.Content, 4000), Mention: d.mention(m.Content), Others: d.others(m.Content), By: m.Author.ID, Name: m.Author.name()}
+		in := Inbound{Channel: ch, Text: text.Clip(m.Content, 4000), Mention: d.mention(m.Content), Others: d.others(m.Content), By: m.Author.ID, Name: m.Author.name(), At: m.Channel + "/" + m.ID}
 		if ch == "" {
 			in.Thread = m.Channel
 		} else {

@@ -220,6 +220,9 @@ func render(n Note) string {
 	if tag := tgTag[n.Kind]; tag != "" {
 		head = "<code>" + tag + "</code>  " + head
 	}
+	if n.Kind == KindChat && n.Title == "" && n.URL == "" {
+		return chatTelegram(n.Text)
+	}
 	var lines []string
 	if n.Title != "" {
 		lines = append(lines, head)
@@ -455,7 +458,7 @@ func (t *Telegram) Receive(ctx context.Context) ([]Inbound, error) {
 			if m.Text == "" || !t.allowed(chat, m.From) {
 				continue
 			}
-			in := Inbound{Channel: chat, Text: text.Clip(m.Text, 4000), Mention: t.mention(m.Text), Others: t.others(m.Text), Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(m.From.ID, 10), Name: m.From.Name}
+			in := Inbound{Channel: chat, Text: text.Clip(m.Text, 4000), Mention: t.mention(m.Text), Others: t.others(m.Text), Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(m.From.ID, 10), Name: m.From.Name, At: strconv.FormatInt(m.ID, 10)}
 			if m.IsTopic && m.Thread != 0 {
 				in.Thread = strconv.FormatInt(m.Thread, 10)
 			}

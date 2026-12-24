@@ -39,6 +39,28 @@ func TestChatSessionAnswerGoesBackToItsThread(t *testing.T) {
 	}
 }
 
+func TestEachMessageGetsItsOwnAnswer(t *testing.T) {
+	t.Parallel()
+	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	c := &chatRec{}
+	h := &connect.Hub{Conns: []connect.Connector{c}, File: filepath.Join(t.TempDir(), "c.json"), Kinds: inboxKinds,
+		Start: func(connect.Request) (string, error) { return "s-1", nil }}
+	ctx := context.Background()
+	sv.NotesOnce(ctx, h)
+	h.Handle(ctx, c, connect.Inbound{Chat: true, Ref: "m1", Text: "one", By: "5"})
+	for _, a := range []string{"First.", "Second."} { // the second message waited, so the session never left working
+		sv.Append(KindSessionStatus, "s-1", map[string]string{"status": StatusWorking})
+		sv.Append(KindSessionText, "s-1", map[string]string{"text": a})
+		sv.Append(KindSessionMessage, "s-1", map[string]string{"role": "agent", "text": a})
+		sv.Append(KindSessionCache, "s-1", map[string]int{})
+	}
+	sv.Append(KindSessionStatus, "s-1", map[string]string{"status": StatusDone})
+	sv.NotesOnce(ctx, h)
+	if len(c.sent) != 2 {
+		t.Fatalf("sent %v", c.sent)
+	}
+}
+
 func TestAskToolTakesAnAnswerInOwnWords(t *testing.T) {
 	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))

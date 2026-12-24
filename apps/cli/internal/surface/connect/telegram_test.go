@@ -221,7 +221,7 @@ func TestTelegramReceiveFiltersChatAndUsers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ins) != 3 || ins[0] != (Inbound{Channel: "-100500", Thread: "77", Text: "go on", Ref: "1", By: "5"}) || ins[1] != (Inbound{Channel: "-100500", Button: "abc:1", Ref: "9", By: "5"}) || ins[2] != (Inbound{Channel: "-100500", Text: "main chat", Ref: "4", By: "5"}) {
+	if len(ins) != 3 || ins[0] != (Inbound{Channel: "-100500", Thread: "77", Text: "go on", Ref: "1", By: "5", At: "1"}) || ins[1] != (Inbound{Channel: "-100500", Button: "abc:1", Ref: "9", By: "5"}) || ins[2] != (Inbound{Channel: "-100500", Text: "main chat", Ref: "4", By: "5", At: "4"}) {
 		t.Fatalf("got %+v", ins)
 	}
 	if c.offset != 7 {
