@@ -9,5 +9,6 @@
 ### Details
 
 - `smithy agent --resume <session>` continues a session of the harness, and a run with `--log <file>` leaves its id in `<file>.session`. Exit code 76 means the session could not be continued and nothing ran. Works with Claude Code, OpenCode, Codex and agents over ACP that offer `session/resume` or `session/load`; the others still get the conversation in the prompt.
+- A chat with no agent chosen (`session.agent` unset) continues too: smithy now names the installed CLI it runs, so it also shows that agent's tool calls and usage.
 - A new harness session starts when the old one is gone, when the agent, model, folder or instructions change, and after a compaction.
 - The cost of a turn in a continued session is the turn's own, not the session's total.

@@ -173,6 +173,17 @@ func CLIPath(path string, getenv func(string) string) string {
 	return strings.Join(parts, string(os.PathListSeparator))
 }
 
+// DefaultCLI is the agent CLI smithy agent runs when none is named, "" when that is no CLI of the
+// catalog: AGENT_CMD, a pool, a path, or nothing installed.
+func DefaultCLI(getenv func(string) string) string {
+	path := CLIPath(getenv("PATH"), getenv)
+	c := ResolveCLI(getenv, func(bin string) bool { _, err := lookIn(path, bin); return err == nil })
+	if !slices.Contains(CLIs, c) {
+		return ""
+	}
+	return c
+}
+
 func lookIn(path, bin string) (string, error) {
 	for _, d := range filepath.SplitList(path) {
 		p := filepath.Join(d, bin)

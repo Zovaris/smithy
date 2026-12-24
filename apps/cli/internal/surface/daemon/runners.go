@@ -42,6 +42,9 @@ func DefaultRunner(agent, model, dir, sessionDir string) (Runner, error) {
 	if err != nil {
 		return nil, err
 	}
+	if agent == "" {
+		agent = agents.DefaultCLI(os.Getenv) // its name tells how to read its output and continue its session
+	}
 	return &cliRunner{exe: exe, agent: agent, model: model, dir: dir, sdir: sessionDir}, nil
 }
 

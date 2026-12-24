@@ -157,3 +157,24 @@ func TestAFailedTurnDoesNotFailTheNextOnes(t *testing.T) {
 		t.Fatalf("calls = %q", c)
 	}
 }
+
+func TestASessionWithNoNamedAgentContinuesToo(t *testing.T) {
+	bin := t.TempDir()
+	if err := testkit.Exe(filepath.Join(bin, "codex"), "#!/bin/sh\n"); err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range map[string]string{"PATH": bin, "HOME": bin, "AGENT_CLI": "", "AGENT_CMD": "", "AGENT_PROTOCOL": ""} {
+		t.Setenv(k, v)
+	}
+	r, err := DefaultRunner("", "", bin, bin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := r.(*cliRunner); c.agent != "codex" || !c.keepsSession() {
+		t.Errorf("agent %q, continues %v", c.agent, c.keepsSession())
+	}
+	t.Setenv("AGENT_CMD", "my-agent")
+	if r, _ = DefaultRunner("", "", bin, bin); r.(*cliRunner).agent != "" || r.(*cliRunner).keepsSession() {
+		t.Error("a custom command has no name and no session smithy can continue")
+	}
+}
