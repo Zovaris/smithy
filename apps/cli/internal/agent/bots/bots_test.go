@@ -38,7 +38,7 @@ func TestABotFile(t *testing.T) {
 		t.Fatalf("%+v %v", b, err)
 	}
 	for s, want := range map[string]string{
-		"---\nmodell: claude\n---\nx":            `does not know "modell"`,
+		"---\nmodell: claude\n---\nx":           `does not know "modell"`,
 		"---\nabout: x\nno end":                 "no closing ---",
 		"---\njust words\n---\nx":               "is not key: value",
 		"---\nautonomy: yolo\n---\nx":           "auto or manual",
