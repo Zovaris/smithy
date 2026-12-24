@@ -257,8 +257,10 @@ function run(cv: HTMLCanvasElement, still: boolean, mode: number, heat?: Heat): 
     if (!sp.length) return;
     gl.useProgram(q);
     const hot = (c: number[]) => [c[0] / 255, c[1] / 255, c[2] / 255] as const;
-    gl.uniform3f(gl.getUniformLocation(q, "C"), ...hot(heat.left[3]));
-    gl.uniform3f(gl.getUniformLocation(q, "E"), ...hot(heat.right[3]));
+    // Pale sparks vanish on a light page: there they take the colour of the coals.
+    const at = dark ? 3 : 1;
+    gl.uniform3f(gl.getUniformLocation(q, "C"), ...hot(heat.left[at]));
+    gl.uniform3f(gl.getUniformLocation(q, "E"), ...hot(heat.right[at]));
     gl.bindBuffer(gl.ARRAY_BUFFER, qb);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sp.flatMap((s) => [s[0], s[1], s[4], s[5]])), gl.DYNAMIC_DRAW);
     const b = gl.getAttribLocation(q, "q");
