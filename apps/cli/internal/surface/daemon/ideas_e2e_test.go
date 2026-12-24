@@ -310,6 +310,15 @@ esac
 	runs("plan", "change", "build", "build", "show", "build", "show")
 
 	// Who heard what: the idea's thread its own story, a line for each event that matters.
+	eventually(t, "the second proof", func() bool {
+		n := 0
+		for _, p := range dc.Posts() {
+			if strings.Contains(p.Text, "It stays dark after a reload.") {
+				n++
+			}
+		}
+		return n == 2
+	})
 	var thread []string
 	for _, p := range dc.Posts() {
 		if p.Channel != "200" {
