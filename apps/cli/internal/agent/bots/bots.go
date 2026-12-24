@@ -35,10 +35,14 @@ const MaxInstructions = 20000
 // Bot is one bot. Role (of the roster) or Model says which model it runs on, neither for the default.
 type Bot struct {
 	Name, About, Role, Effort, Autonomy string
+	Face                                string // one of Faces, "" for the one its name gives
 	Model                               roles.Entry
 	Skills                              []string
 	Instructions                        string
 }
+
+// Faces are the faces a bot can have in the web app, the bauhaus set of @winkfold/avatars.
+var Faces = strings.Fields("chime clover crimp cuppa curl dawn dizzy drift fiddle fizz flare flint frill glint notch nova pip plop prong quill skip slink streak torch vault")
 
 // own are the bots that come with smithy; a file of the same name in Dir replaces one.
 //
@@ -195,6 +199,11 @@ func (b *Bot) set(k, v string) (err error) {
 			err = errors.New("model: session means nothing here; leave model out for the default one")
 		}
 		return err
+	case "face":
+		if !slices.Contains(Faces, v) {
+			return errors.New("face must be one of " + strings.Join(Faces, ", "))
+		}
+		b.Face = v
 	case "autonomy":
 		if v != Auto && v != Manual {
 			return errors.New("autonomy must be auto or manual")
@@ -211,7 +220,7 @@ func (b *Bot) set(k, v string) (err error) {
 			b.Skills = append(b.Skills, n)
 		}
 	default:
-		return fmt.Errorf("it does not know %q (about, role, model, effort, skills, autonomy)", k)
+		return fmt.Errorf("it does not know %q (about, role, model, effort, skills, autonomy, face)", k)
 	}
 	return nil
 }

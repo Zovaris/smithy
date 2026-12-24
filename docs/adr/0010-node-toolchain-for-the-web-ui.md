@@ -36,3 +36,10 @@ The embedded build keeps 36 KB (36864 bytes gzip). The app build (`npm run build
 `apps/web/dist-app`) gets 40 KB (40960 bytes): it carries the transport seam and server picker the
 embedded page does not need. `budget.mjs` picks the budget from the build it checks. Lazy-loading
 stays the rule: a screen that is not on the first load is a lazy chunk in both builds.
+
+## Amendment (2026-12-23): faces for the bots
+
+The Bots page draws each bot's face with `@winkfold/avatars` (MIT, exact version, no dependency of its
+own), in its bauhaus style. The face is made in the browser with the package's string renderer; its hosted API
+is not used, so no name leaves the machine. It loads with the Bots page, in a chunk of its own, and the first
+load does not grow by it.

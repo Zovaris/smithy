@@ -28,6 +28,7 @@ export type BotInfo = {
   runs?: string;
   effort?: string;
   skills?: string[];
+  face?: string;
   merges: string;
   channels: BotChannel[];
   waiting: Decision[];

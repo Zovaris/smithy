@@ -1,6 +1,10 @@
+import { BAUHAUS_AVATARS } from "@winkfold/avatars/core";
 import { describe, expect, it } from "vitest";
 import type { BotInfo } from "./api.gen";
 import { BOT_NAME, botAt, botFacts, botPath, botState } from "./bots";
+
+const fs = "node:fs";
+const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
 
 const bot = (p: Partial<BotInfo>) =>
   ({ name: "ideas", state: "idle", channels: [], routines: [], ...p }) as unknown as BotInfo;
@@ -26,5 +30,13 @@ describe("bots", () => {
   it("takes the names the daemon takes", () => {
     expect(["ops", "a_b-1"].every((n) => BOT_NAME.test(n))).toBe(true);
     expect(["", "Ops", "-a", "a/b", "a".repeat(33)].some((n) => BOT_NAME.test(n))).toBe(false);
+  });
+});
+
+describe("faces", () => {
+  it("are the ones a bot's file may name", () => {
+    const go = readFileSync(new URL("../../../cli/internal/agent/bots/bots.go", import.meta.url), "utf8");
+    const named = /Faces = strings\.Fields\("([^"]+)"\)/.exec(go)?.[1].split(" ");
+    expect(BAUHAUS_AVATARS.map((a) => a.slug).sort()).toEqual(named);
   });
 });

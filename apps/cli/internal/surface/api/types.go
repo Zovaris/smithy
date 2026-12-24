@@ -754,6 +754,7 @@ type BotInfo struct {
 	Runs     string              `json:"runs,omitempty"` // the agent and model it runs on; "" for the default
 	Effort   string              `json:"effort,omitempty"`
 	Skills   []string            `json:"skills,omitempty"`
+	Face     string              `json:"face,omitempty"` // a face it asks for; else its name gives one
 	Merges   string              `json:"merges"` // auto or manual, what counts now
 	Channels []BotChannel        `json:"channels"`
 	Waiting  []Decision          `json:"waiting"`
