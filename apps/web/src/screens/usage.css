@@ -47,3 +47,19 @@
 .usage-total td {
   font-weight: 600;
 }
+/* On a phone every column fits, so what it cost is in sight; a day keeps its total and not its parts. */
+@media (max-width: 720px) {
+  .usage-table :is(th, td) {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+  .usage-table td:first-child {
+    white-space: normal;
+  }
+  .usage-name {
+    gap: 8px;
+  }
+  .usage-week :is(th, td):nth-child(n + 3):nth-child(-n + 5) {
+    display: none;
+  }
+}

@@ -30,7 +30,7 @@ const nearest = (l?: AgentLimits) => {
   const w =
     l?.windows.find((x) => x.id === "five_hour") ??
     [...(l?.windows ?? [])].sort((a, b) => b.utilization - a.utilization)[0];
-  return w && { name: windowName(w)[1], used: Math.round(w.utilization * 100) };
+  return w && { name: windowName(w)[1], used: Math.round(w.utilization) };
 };
 const copy = (text: string) =>
   void navigator.clipboard.writeText(text).then(() => void notify("Command copied"), fails("Could not copy"));

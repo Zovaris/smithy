@@ -218,7 +218,7 @@ export default function Usage() {
       {life && week.length > 1 && (
         <Box t="Last 7 days" r={<span class="t3">Every project, ${spent.toFixed(2)}</span>}>
           <div class="tw">
-            <table class="usage-table">
+            <table class="usage-table usage-week">
               <thead>
                 <tr>
                   <th scope="col">Day</th>
