@@ -206,7 +206,7 @@ function One({
       {b.error && <Notice variant="danger">{b.error}</Notice>}
       {bad && <Notice variant="danger">{bad}</Notice>}
       {!!asks.length && (
-        <div>
+        <div class="bot-asks">
           <SectionHeader as="h3" title="Waiting on you" />
           {asks.map((d) => (
             <AskPanel d={d} solo />

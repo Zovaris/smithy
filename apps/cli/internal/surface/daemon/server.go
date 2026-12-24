@@ -610,7 +610,8 @@ func (sv *Server) Handler() http.Handler {
 // reaches. It is plain HTTP, so it serves only the Docker host itself (fromDockerHost) and refuses
 // anything else on every route, hello included: a client that checks a server asks hello first, and
 // without an answer it never sends a token. Every /v1 route but GET /v1/hello needs the daemon token
-// with a loopback Host, checked as on the loopback listener (Authorize). The one exception is a true CORS preflight from a listed
+// with a loopback Host, checked as on the loopback listener (Authorize), or on the live channel a ticket
+// that was asked for with it, since a browser cannot send the token there. The one exception is a true CORS preflight from a listed
 // origin (answersPreflight), which cors answers without reaching any route. Paired devices and
 // Tailscale logins are refused here: only the daemon token passes, and that includes the pairing and
 // webhook routes, which the loopback listener serves without it. The web shell's files carry no
@@ -630,7 +631,7 @@ func (sv *Server) ContainerHandler() http.Handler {
 		}
 		open := (r.Method == http.MethodGet && p == "/v1/hello") || sv.answersPreflight(r)
 		if (p == "/v1" || strings.HasPrefix(p, "/v1/")) && !open {
-			if _, ok := Authorize(r, sv.token); !ok {
+			if _, ok := Authorize(r, sv.token); !ok && !sv.tokenTicket(r) {
 				w.Header().Set("WWW-Authenticate", `Bearer realm="smithy"`)
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return

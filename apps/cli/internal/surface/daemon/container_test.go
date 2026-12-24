@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // containerOrigin is a page origin listed in daemon.origins for the container tests.
@@ -275,5 +277,44 @@ func TestDefaultGateways(t *testing.T) {
 	}
 	if got := defaultGateways(routeTable(t, "172.19.0.1")); len(got) != 1 || got[0].String() != "172.19.0.1" {
 		t.Fatalf("got %v, want 172.19.0.1", got)
+	}
+}
+
+// A browser cannot send the token on a WebSocket, so the web app opens the live channel with a ticket.
+func TestContainerLiveChannelTakesATicketOfTheToken(t *testing.T) {
+	t.Parallel()
+	sv, base := newContainerTest(t)
+	open := func(ticket string) int {
+		return containerDo(t, base, "GET", "/v1/live?ticket="+ticket, map[string]string{"Connection": "Upgrade", "Upgrade": "websocket",
+			"Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==", "Origin": base}).StatusCode
+	}
+	r, _ := http.NewRequest("POST", base+"/v1/live/ticket", strings.NewReader("{}"))
+	r.Header.Set("Authorization", "Bearer "+testToken)
+	r.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var got struct{ Ticket string }
+	if err := json.NewDecoder(res.Body).Decode(&got); err != nil || got.Ticket == "" {
+		t.Fatalf("no ticket: %d %v", res.StatusCode, err)
+	}
+	if c := open(got.Ticket); c != 101 {
+		t.Errorf("a ticket of the token: %d", c)
+	}
+	if c := open(got.Ticket); c != 401 {
+		t.Errorf("the same ticket again: %d", c)
+	}
+	sv.auth.mu.Lock()
+	sv.auth.tickets["phone"] = ticket{who: "device:phone", scope: ScopeRW, host: strings.TrimPrefix(base, "http://"), exp: time.Now().Add(time.Minute)}
+	sv.auth.mu.Unlock()
+	for _, bad := range []string{"", "made-up", "phone"} {
+		if c := open(bad); c != 401 {
+			t.Errorf("ticket %q: %d", bad, c)
+		}
+	}
+	if c := containerDo(t, base, "GET", "/v1/sessions?ticket="+got.Ticket, nil).StatusCode; c != 401 {
+		t.Errorf("a ticket on another route: %d", c)
 	}
 }
