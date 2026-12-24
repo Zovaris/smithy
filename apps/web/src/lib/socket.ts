@@ -11,6 +11,8 @@ export type Socket = {
   call<M extends keyof Methods>(method: M, params: Methods[M]["params"]): Promise<Methods[M]["result"]>;
   on(topic: string, f: (m: Push) => void, replay?: boolean): () => void;
   close(): void;
+  /** now tries to connect again at once instead of waiting for the next try. */
+  now(): void;
 };
 
 // ticketURL is the live channel's URL on t with a one-use ticket (ADR 0022): a WebSocket cannot
@@ -127,6 +129,11 @@ export function connect(
         subs.delete(topic);
         if (ws?.readyState === 1) send("unsubscribe", { topics: [topic] }).catch(() => {});
       };
+    },
+    now() {
+      if (closed || (ws && ws.readyState < 2)) return;
+      clearTimeout(timer);
+      void open();
     },
     close() {
       closed = true;

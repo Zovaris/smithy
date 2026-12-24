@@ -13,7 +13,7 @@ import { decide, sendMessage, startSession, useLive } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
 import { botChat, useBotsNow } from "../../lib/bots";
 import { fails } from "../../lib/notify";
-import { go, transition } from "../../lib/router";
+import { go } from "../../lib/router";
 import { pref, setPref } from "../../lib/prefs";
 import { choice, isDefault, type Ready, type Setup } from "../../lib/setup";
 import { G } from "../../components/glyphs";
@@ -118,17 +118,7 @@ export function NewSession({
       if (!to && !c) return "An API agent needs a model.";
       id = (await startSession(to ? { bot: to, dir, message: text } : { ...c!, effort, dir, message: text })).id;
     }
-    // The composer travels to its place at the foot of the session while the painting leaves upward
-    // (newsession.css); the transition waits for the session's own composer to be on the page.
-    const root = document.documentElement;
-    root.dataset.vt = "send";
-    const vt = transition(
-      () => go({ name: "session", id }),
-      undefined,
-      () => document.querySelector(".pane .composer"),
-    );
-    // The side panel waits for the composer to land, then slides in (app.css).
-    void (vt?.finished ?? Promise.resolve()).finally(() => delete root.dataset.vt);
+    go({ name: "session", id });
     return "";
   };
 

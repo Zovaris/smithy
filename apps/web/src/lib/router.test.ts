@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { AUTOMATIONS_PATH, canonical, tabIn, tabPath } from "./canonical";
-import { animates, AUTOMATIONS, GROUPS, MORE, href, NAV, path, PAGES, route, transition, viewOf } from "./router";
+import { AUTOMATIONS, GROUPS, MORE, href, NAV, path, PAGES, route, viewOf } from "./router";
 
 describe("route", () => {
   it("maps a hash to a view", () => {
@@ -28,8 +28,9 @@ describe("route", () => {
     expect(route("#/settings/servers")).toEqual({ name: "setup" });
     expect(route("#/setup/roles")).toEqual({ name: "setup" });
   });
-  it("opens Usage from the old #/agents links", () => {
-    expect(route("#/agents")).toEqual({ name: "usage" });
+  it("opens the pages with their own names", () => {
+    for (const name of ["agents", "skills", "tools", "apps", "newbot", "import"] as const)
+      expect(route("#/" + name)).toEqual({ name });
     expect(route("#/usage")).toEqual({ name: "usage" });
   });
   it("opens the Sessions list at #/sessions; a session stays at #/s/<id>", () => {
@@ -95,7 +96,6 @@ describe("automations", () => {
   });
   it("never sends an old page to New session", () => {
     const old: Record<string, string> = {
-      agents: "usage",
       settings: "setup",
       workflows: "automations",
       cron: "automations",
@@ -106,41 +106,11 @@ describe("automations", () => {
   });
 });
 
-describe("transition", () => {
-  const motion = (reduce: boolean) => vi.stubGlobal("matchMedia", () => ({ matches: reduce }));
-  it("runs the navigation inside a view transition", async () => {
-    motion(false);
-    let ran = 0;
-    const doc = { startViewTransition: vi.fn((cb: () => Promise<void>) => cb()) };
-    transition(() => ran++, doc as never);
-    expect(doc.startViewTransition).toHaveBeenCalledOnce();
-    expect(ran).toBe(1);
-  });
-  it("navigates without a transition when unsupported or motion is reduced", () => {
-    let ran = 0;
-    motion(false);
-    transition(() => ran++, {} as never);
-    motion(true);
-    const doc = { startViewTransition: vi.fn() };
-    transition(() => ran++, doc as never);
-    expect(ran).toBe(2);
-    expect(doc.startViewTransition).not.toHaveBeenCalled();
-  });
+describe("paths", () => {
   it("routes wouter paths like hashes", () => {
     expect(route("/s/a%2Fb")).toEqual({ name: "session", id: "a/b" });
     expect(route("/sessions?s=s-1")).toEqual({ name: "session", id: "s-1" });
     expect(path({ name: "board" })).toBe("/board");
-  });
-});
-
-describe("animates", () => {
-  it("animates page to page only, never a session switch", () => {
-    expect(animates({ name: "board" }, { name: "bench" })).toBe(true);
-    expect(animates({ name: "new" }, { name: "setup" })).toBe(true);
-    expect(animates({ name: "session", id: "a" }, { name: "session", id: "b" })).toBe(false);
-    expect(animates({ name: "new" }, { name: "session", id: "a" })).toBe(false);
-    expect(animates({ name: "session", id: "a" }, { name: "board" })).toBe(false);
-    expect(animates({ name: "board" }, { name: "board" })).toBe(false);
   });
 });
 

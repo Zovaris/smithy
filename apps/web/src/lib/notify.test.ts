@@ -1,28 +1,27 @@
-import { describe, expect, it, vi } from "vitest";
-import { errorToast, TOAST_MS, TOAST_OFFSET, TOAST_POSITION, toneOf, undoToast, why } from "./notify";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast, toasts, untoast } from "../kit/notices";
+import { toneOf, why } from "./notify";
 
-describe("island toast", () => {
-  it("offers Undo, which rewrites the island", () => {
+describe("notices", () => {
+  beforeEach(() => [...toasts].forEach((t) => untoast(t.id)));
+  it("picks the kind from the message", () => {
+    expect(toneOf("Copied.")).toBe("ok");
+    expect(toneOf("error: HTTP 500")).toBe("fail");
+    expect(toneOf("Could not copy.")).toBe("fail");
+    expect(toneOf("Warning: low disk")).toBe("warn");
+    expect(toneOf("Syncing the board…")).toBe("load");
+  });
+  it("reads an error's cause", () => expect(why(new Error("boom"))).toBe("boom"));
+  it("keeps the newest first, one of each, six at most", () => {
+    for (const t of "abcdefg") toast({ k: "ok", t });
+    toast({ k: "ok", t: "c" });
+    expect(toasts.map((t) => t.t)).toEqual(["c", "g", "f", "e", "d", "b"]);
+  });
+  it("offers Undo", async () => {
+    const { notifyUndo } = await import("./notify");
     const undo = vi.fn();
-    const o = undoToast(undo);
-    expect(o.duration).toBe(TOAST_MS);
-    expect(o.action.label).toBe("Undo");
-    expect(o.action.onClick()).toMatchObject({ title: "Undone", tone: "success" });
+    await notifyUndo("Archived", undo);
+    toasts[0].act![1]();
     expect(undo).toHaveBeenCalledOnce();
-  });
-  it("sits top-center, under the title strip", () => {
-    expect(TOAST_POSITION).toBe("top-center");
-    expect(TOAST_OFFSET).toBeGreaterThanOrEqual(48);
-  });
-  it("picks the icon from the message", () => {
-    expect(toneOf("Copied.")).toBe("success");
-    expect(toneOf("error: HTTP 500")).toBe("error");
-    expect(toneOf("Could not copy.")).toBe("error");
-    expect(toneOf("Warning: low disk")).toBe("warning");
-    expect(toneOf("Syncing the board…")).toBe("loading");
-  });
-  it("carries an error's cause", () => {
-    expect(errorToast("HTTP 500")).toEqual({ description: "HTTP 500" });
-    expect(why(new Error("boom"))).toBe("boom");
   });
 });
