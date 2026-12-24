@@ -33,3 +33,11 @@
   border: 0;
   background: none;
 }
+.calm-ask .pager {
+  justify-content: center;
+}
+.calm-ask .dec {
+  max-height: 56dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}

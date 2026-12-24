@@ -314,7 +314,7 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
                   <span class="cut">{place(s)}</span>
                 </span>
               )}
-              <ModelChip s={s} open={pop === "model"} setOpen={toggle("model")} onTop={() => setShim((n) => n + 1)} />
+              <ModelChip s={s} ran={report?.model} open={pop === "model"} setOpen={toggle("model")} onTop={() => setShim((n) => n + 1)} />
               {s.goal && (
                 <span class="an">
                   <button

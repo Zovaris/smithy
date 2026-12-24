@@ -60,6 +60,25 @@ describe("run timeline", () => {
     expect(r.count).toBe(4);
     expect(r.end).toBeGreaterThanOrEqual(bash.end);
   });
+  it("counts the turns, not the hours between them", () => {
+    const at = (h: string) => `2026-11-26T${h}Z`;
+    const st = [
+      ev("session_started", { id: "c", agent: "claude", dir: "/r", title: "x", status: "done" }, "c", at("10:00:00")),
+      ev("session_message", { role: "user", text: "one" }, "c", at("10:00:00")),
+      ev("session_tool", { id: "t1", name: "Read", took: "2s" }, "c", at("10:00:05")),
+      ev("session_message", { role: "assistant", text: "done" }, "c", at("10:00:10")),
+      ev("session_message", { role: "user", text: "two" }, "c", at("15:00:00")),
+      ev("session_tool", { id: "t2", name: "Bash", took: "4s" }, "c", at("15:00:20")),
+      ev("session_status", { status: "working" }, "c", at("15:00:20")),
+    ].reduce(fold, blank());
+    const still = run({ ...st, sessions: {} }, { ...st.sessions.c, status: "done" });
+    expect(still.end - still.start).toBe(30_000);
+    expect(still.steps.map((x) => [x.start, x.end])).toEqual([
+      [3000, 5000],
+      [26_000, 30_000],
+    ]);
+    expect(run(st, st.sessions.c, Date.parse(at("15:01:00"))).end).toBe(70_000);
+  });
   it("reads a runner's took and says a span", () => {
     expect(secs("1.2s")).toBe(1200);
     expect(secs("850ms")).toBe(850);

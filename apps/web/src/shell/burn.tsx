@@ -1,8 +1,8 @@
 // The forge at both sides of a chat: it burns in the colours of who is working, throws sparks at
 // each step they take, and burns low when nobody is. It can be put out, or fill the screen.
+import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { forge, type Heat, rgb } from "../kit/bg";
-import { DecisionRow } from "../kit/decision";
 import { colorsOf, type Parts, pick } from "../kit/faces";
 import { Btn, I, useFaces, Who } from "../kit/kit";
 import { enter, still } from "../kit/move";
@@ -16,6 +16,8 @@ import { open, place, type Sess, sessions, type Store } from "../lib/store";
 import { doing } from "../lib/toolname";
 import { Dots, useMode } from "./backdrop";
 import "./burn.css";
+
+const Ask = lazy(() => import("../features/chat/ask"));
 
 type Live = ReturnType<typeof useLive>;
 const EMBER = ["#FFB56B", "#F2762E", "#C2410C", "#FFD9A8"];
@@ -125,7 +127,8 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
   const h = useHeat(live.store, undefined, cold ? 0.08 : 0.65);
   const mode = useMode();
   const l = working(live.store);
-  const all = open(live.store);
+  const [later, setLater] = useState<string[]>([]);
+  const all = open(live.store).filter((x) => !later.includes(x.id));
   const [n, setN] = useState(0);
   const [t, setT] = useState(() => new Date());
   const r = useRef<HTMLDivElement>(null);
@@ -189,8 +192,10 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
         <div class="calm-done">{done.map((id) => ss[id] && <Done key={id} s={ss[id]} close={close} />)}</div>
       )}
       {d && (
-        <div onClick={(e) => (e.target as HTMLElement).closest("a") && close()}>
-          <DecisionRow key={d.id} d={d} sessions={live.store.sessions} />
+        <div class="calm-ask" onClick={(e) => (e.target as HTMLElement).closest("a, .facts button") && close()}>
+          <Suspense fallback={null}>
+            <Ask key={d.id} d={d} own later={() => setLater([...later, d.id])} />
+          </Suspense>
           {all.length > 1 && (
             <div class="pager">
               <Btn s k="g" i="back" label="The one before" on={() => setN(n + all.length - 1)} />

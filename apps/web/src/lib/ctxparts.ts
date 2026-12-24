@@ -33,13 +33,14 @@ const categories = (r: Report): Item[] =>
 export type Row = Item & { pct: string; big?: boolean; kind?: "reserved" | "free" };
 
 // rows is one legend row per non-empty category, the largest marked big, then the buffer and
-// free space; empty when the daemon sent no split or the window is unknown.
+// free space; empty when the daemon sent no split. With no known window it is the categories alone.
 export function rows(r: Report, used: number, window: number, est = false): Row[] {
-  if (!r.breakdown || !window) return [];
-  const p = (n: number) => ((n * 100) / window).toFixed(1) + "%";
+  if (!r.breakdown) return [];
+  const p = (n: number) => (window ? ((n * 100) / window).toFixed(1) + "%" : "");
   const parts = balance(categories(r), est ? 0 : used);
   const big = parts.reduce((b, x, i) => (x.tokens > parts[b].tokens ? i : b), 0);
   const out: Row[] = parts.map((x, i) => ({ ...x, pct: p(x.tokens), big: i === big }));
+  if (!window) return out;
   const reserved = r.reserved ?? 0;
   if (reserved > 0)
     out.push({ name: "Autocompact buffer", tokens: reserved, pct: p(reserved), big: false, kind: "reserved" });
