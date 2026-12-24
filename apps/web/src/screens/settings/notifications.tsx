@@ -1,6 +1,4 @@
 // Notifications: this device (the browser's or the desktop app's), sounds, and what smithy tells you about.
-import type { ComponentType } from "preact";
-import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { Box, Switch } from "../../kit/kit";
 import type { Settings } from "../../lib/actions";
@@ -10,11 +8,7 @@ import { desktopNotify } from "../../lib/servers";
 import { partsOf } from "../../lib/settingsnav";
 import { ConfigBoxes, type Ctx } from "./config";
 import { failed, say, SRow, why } from "./parts";
-
-// The Sounds group is sounds.tsx beside this file (export default function Sounds): it shows here as
-// soon as the file is there.
-const found = import.meta.glob<{ default: ComponentType }>("./sounds.tsx");
-const Sounds = found["./sounds.tsx"] && lazy(found["./sounds.tsx"]);
+import Sounds from "./sounds";
 
 const PUSH_HINT: Record<PushState, string> = {
   unsupported:
@@ -76,11 +70,7 @@ export default function Notifications({ st, ctx, open }: { st: Settings; ctx: Ct
   return (
     <>
       <Device />
-      {Sounds && (
-        <Suspense fallback={null}>
-          <Sounds />
-        </Suspense>
-      )}
+      <Sounds />
       <ConfigBoxes parts={partsOf("notifications", st.settings)} ctx={ctx} open={open} />
     </>
   );

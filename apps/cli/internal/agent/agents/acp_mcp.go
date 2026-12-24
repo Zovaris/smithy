@@ -41,13 +41,17 @@ func ACPMCPServers(o Options, getenv func(string) string) ([]acp.MCPServer, erro
 	if o.ReadOnly {
 		return servers, nil
 	}
+	apps, hasApps := appsServer(settings, getenv)
+	if s := apps; hasApps {
+		servers = append(servers, acp.MCPServer{Name: AppsServer, Command: s.Command, Args: s.Args, Env: s.Env})
+	}
 	external, err := config.MCPServers()
 	if err != nil {
 		return nil, err
 	}
 	for _, name := range sortedKeys(external) {
 		server := external[name]
-		if !server.Enabled || (server.Tools != nil && len(server.Tools) == 0) {
+		if !server.Enabled || hasApps && name == AppsServer || (server.Tools != nil && len(server.Tools) == 0) {
 			continue
 		}
 		if server.URL != "" {

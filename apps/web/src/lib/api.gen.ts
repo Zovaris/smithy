@@ -6,6 +6,43 @@ export type AgentChoice = {
   model?: string;
 };
 
+export type AppInfo = {
+  slug: string;
+  name: string;
+  about?: string;
+  tools?: number;
+  state?: string;
+  why?: string;
+  setup?: boolean;
+  use?: AppUse;
+};
+
+export type AppLink = {
+  url: string;
+  account: string;
+};
+
+export type AppList = {
+  key?: string;
+  env?: string;
+  error?: string;
+  apps: AppInfo[];
+  bots: string[];
+};
+
+export type AppPage = {
+  apps: AppInfo[];
+  next?: string;
+  total: number;
+};
+
+export type AppUse = {
+  all_bots: boolean;
+  bots: string[];
+  sessions: boolean;
+  ask: boolean;
+};
+
 export type BotChannel = {
   name: string;
   app: string;
@@ -306,6 +343,28 @@ export type LiveMsg = {
   epoch?: string;
   ts?: number;
   data?: unknown;
+};
+
+export type MCPChange = {
+  kind: string;
+  action: string;
+  name: string;
+  argv?: string[];
+  tools: string[];
+  url?: string;
+  enabled: boolean;
+};
+
+export type MCPEntry = {
+  name: string;
+  transport?: string;
+  enabled: boolean;
+};
+
+export type MCPState = {
+  tools: MCPEntry[];
+  allTools?: boolean;
+  servers: MCPEntry[];
 };
 
 export type NewBot = {
@@ -621,6 +680,37 @@ export type ShellLine = {
   err?: boolean;
 };
 
+export type SkillEdit = {
+  on?: boolean;
+  every?: boolean;
+};
+
+export type SkillInfo = {
+  name: string;
+  about?: string;
+  from: string;
+  projects?: string[];
+  path: string;
+  agents: string[];
+  fixed: string[];
+  every: boolean;
+  on: boolean;
+  switch: boolean;
+  use: Use;
+};
+
+export type SkillList = {
+  skills: SkillInfo[];
+  missing: string[];
+  silent: string[];
+};
+
+export type SkillText = {
+  name: string;
+  path: string;
+  text: string;
+};
+
 export type State = {
   pid: number;
   started: string;
@@ -788,6 +878,33 @@ export type TaskList = {
   tasks: TaskCard[];
 };
 
+export type ToolInfo = {
+  name: string;
+  about?: string;
+  group?: string;
+  who?: string;
+  enabled: boolean;
+  switch: boolean;
+  use: Use;
+};
+
+export type ToolList = {
+  servers: ToolServer[];
+  silent: string[];
+};
+
+export type ToolServer = {
+  name: string;
+  kind: string;
+  transport?: string;
+  at?: string;
+  enabled: boolean;
+  switch: boolean;
+  agents: string[];
+  use: Use;
+  tools: ToolInfo[];
+};
+
 export type UnsubscribeParams = {
   topics: string[];
 };
@@ -804,6 +921,15 @@ export type Usage = {
   cost_usd?: number;
   context_tokens?: number;
   gen_ms?: number;
+};
+
+export type Use = {
+  calls7: number;
+  failed7: number;
+  calls30: number;
+  failed30: number;
+  total: number;
+  last?: string;
 };
 
 export type Wake = {

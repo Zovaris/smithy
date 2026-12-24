@@ -83,6 +83,12 @@ export default function Frame() {
   const [railOn, setRailOn] = useState(() => pref("rail", "") === "open");
   const toggleRail = () => setRailOn((o) => (setPref("rail", o ? "closed" : "open"), !o));
   useEffect(() => setPref("side", pin ? "open" : "closed"), [pin]);
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void import("../lib/sound").then((m) => !gone && (stop = m.startSounds()));
+    return () => ((gone = true), stop?.());
+  }, []);
   const [accent, setAccent] = useState<ThemeName>("steel");
   const [pick, setPick] = useState(false);
   const [shim, setShim] = useState(0);

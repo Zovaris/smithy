@@ -153,6 +153,13 @@ var Known = []Setting{
 	{"context.limit_models", "", "smithy daemon, smithy agent", "context window cap per model, comma separated model=size: claude-opus-4-1=600k; overrides context.limit_providers and context.limit"},
 	{"kit.mcp", "true", "smithy agent", "false: driven CLIs don't get smithy's own MCP server (smithy mcp); /skills in the TUI and the web Setup screen toggle it"},
 	{"kit.skills", "", "smithy agent", "comma list of installed skills linked into every driven CLI that takes skills (claude, codex, opencode, pi); /skills toggles them"},
+	{"kit.skills_off", "", "smithy agent", "comma list of skills that sessions of claude, codex and opencode started by smithy leave out, by name, wherever they come from; no skill file is touched. The web Skills page switches them"},
+	{"ui.sounds", "true", "web", "false turns every sound of the web and desktop app off"},
+	{"ui.sounds_needs", "true", "web", "a short sound when something needs you"},
+	{"ui.sounds_done", "true", "web", "a short sound when a session or a task finishes"},
+	{"ui.sounds_failed", "true", "web", "a short sound when something fails"},
+	{"ui.sounds_bot", "true", "web", "a short sound when a bot writes to you"},
+	{"ui.sounds_volume", "50", "web", "how loud the sounds are, 0 to 100"},
 	{"ui.theme", "steel", "smithy, smithy stats, web", "color theme the TUI and web share: steel (graphite, ember accent), frost, plum, moss, dune, dusk, rose, flexoki or tinta, each a full palette; /theme and the web palette pick it"},
 	{"ui.home_art", "random", "web (desktop app)", "Home background in the desktop app: random (a public-domain painting picked per launch, never the last one twice), 0 to 19 for one painting, or off"},
 	{"ui.home_art_vis", "60", "web (desktop app)", "how strongly the Home background shows, 0 to 100"},
@@ -478,7 +485,7 @@ func Snapshot() func(key string) (string, string, error) {
 // setting it could hand the user's key to another host. The chat channels decide who can drive
 // agents, so they are the user's too.
 func UserOnly(key string) bool {
-	return channelKey(key) || key == "roster" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || key == "agent.permissions" || strings.HasSuffix(key, ".key_env")
+	return channelKey(key) || key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || key == "agent.permissions" || strings.HasSuffix(key, ".key_env")
 }
 
 // ChannelsKey is the list of chat channels: a JSON list the connect package reads and checks.
@@ -640,7 +647,7 @@ func drop(m map[string]any, key string) bool {
 
 // Normalize returns the value to save for key and a note for the user.
 func Normalize(key, value string) (string, string, error) {
-	if key == "roster" || strings.HasPrefix(key, "roster.") {
+	if key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") {
 		if key != "roster" {
 			return "", "", fmt.Errorf("%s: edit the roster as a whole (smithy roster, or smithy config set roster '<json>')", key)
 		}

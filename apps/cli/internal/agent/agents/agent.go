@@ -154,6 +154,9 @@ const ChatEnv = "SMITHY_CHAT"
 // BotSkillsEnv is the skills of the bot that answers, comma-separated: linked in besides kit.skills.
 const BotSkillsEnv = "SMITHY_BOT_SKILLS"
 
+// AppsEnv marks a session that may use one of the user's connected apps: it gets their MCP server.
+const AppsEnv = "SMITHY_APPS"
+
 // WorkerEnv names a warden worker's item (<batch>/<item>); commands only the orchestrator or the
 // user may run (smithy auto report) refuse when it is set.
 const WorkerEnv = "SMITHY_WARDEN_ITEM"
@@ -327,12 +330,12 @@ func supervisor(o Options, log string) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
-// Scrub drops the env vars that hold the Linear key and the chat bots' tokens (LINEAR_API_KEY,
+// Scrub drops the env vars that hold the Linear and Composio keys and the chat bots' tokens (LINEAR_API_KEY,
 // TELEGRAM_API_KEY…, and the ones <service>.key_env names) so a child process, which may read
 // injected issue text, cannot read them. Named bots' tokens are only in the key store.
 func Scrub(base []string) []string {
 	drop := map[string]bool{}
-	for _, svc := range []string{"linear", "telegram", "slack", "slack_app", "discord"} {
+	for _, svc := range []string{"linear", "telegram", "slack", "slack_app", "discord", "composio"} {
 		env := strings.ToUpper(svc) + "_API_KEY"
 		drop[env], drop[config.Get(svc+".key_env", env)] = true, true
 	}
@@ -776,7 +779,7 @@ func withPath(a []string, path string) []string {
 // Env is the worker's environment: base without the parent harness's variables, with
 // WARDEN_HARNESS and the AGENT_* run variables set.
 func Env(base []string, s Spec, o Options) []string {
-	drop := map[string]bool{roles.ProviderEnv: true, ProfileEnv: true, sandbox.SandboxRoleEnv: true, WorkerEnv: true, ChatEnv: true, BotSkillsEnv: true, "WARDEN_HARNESS": true, "AGENT_PROMPT_FILE": true, "AGENT_MODEL": true, "AGENT_READONLY": true, "AGENT_EFFORT": true}
+	drop := map[string]bool{roles.ProviderEnv: true, ProfileEnv: true, sandbox.SandboxRoleEnv: true, WorkerEnv: true, ChatEnv: true, BotSkillsEnv: true, AppsEnv: true, "WARDEN_HARNESS": true, "AGENT_PROMPT_FILE": true, "AGENT_MODEL": true, "AGENT_READONLY": true, "AGENT_EFFORT": true}
 	if len(o.PoolEnv) > 0 {
 		for _, k := range PoolDropEnv {
 			drop[k] = true
