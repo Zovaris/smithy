@@ -2,7 +2,22 @@ import { BLOOM_AVATARS } from "@winkfold/avatars/core";
 import { describe, expect, it } from "vitest";
 import { facesOf } from "../components/face";
 import type { BotInfo } from "./api.gen";
-import { BOT_NAME, botAt, botChat, botFacts, botNow, botPath, botState, newTopic, sortBots, talkPlace } from "./bots";
+import {
+  BOT_NAME,
+  botAt,
+  botChat,
+  botFacts,
+  botNow,
+  botPath,
+  botState,
+  comesBack,
+  itself,
+  newTopic,
+  said,
+  sortBots,
+  talkPlace,
+  wakeWhen,
+} from "./bots";
 import type { Dec, Sess } from "./store";
 
 const fs = "node:fs";
@@ -83,6 +98,43 @@ describe("a bot as it stands", () => {
     );
     expect(botChat(b)?.id).toBe("mine");
     expect(botChat(undefined)).toBeUndefined();
+  });
+  it("comes back by itself: the next time first, and says when", () => {
+    const now = new Date(2026, 11, 23, 10, 0);
+    const at = (d: number, h: number) => new Date(2026, 11, d, h, 0).toISOString();
+    const b = botNow(
+      bot({}),
+      store([
+        talk("a", "ideas", "1", { wakes: [{ id: "2", at: at(26, 9), note: "Later" }] }),
+        talk("b", "ideas", "2", {
+          wakes: [
+            { id: "1", at: at(23, 17), note: "Soon" },
+            { id: "3", at: at(30, 9), note: "Merge it", pr: "https://github.com/o/r/pull/7" },
+          ],
+        }),
+      ]),
+    );
+    expect(comesBack(b).map((w) => [w.session, w.note])).toEqual([
+      ["b", "Soon"],
+      ["a", "Later"],
+      ["b", "Merge it"],
+    ]);
+    expect(wakeWhen(comesBack(b)[0], now)).toMatch(/^today /);
+    expect(wakeWhen(comesBack(b)[1], now)).not.toMatch(/today/);
+    expect(wakeWhen(comesBack(b)[2], now)).toBe("when #7 moves");
+  });
+  it("says what wrote a message that no person did", () => {
+    const ss = { "s-1": talk("s-1", "smithy", "1") };
+    expect(["", undefined, "local", "discord:5"].map((by) => itself(by, ss))).toEqual(["", "", "", ""]);
+    expect(itself("wake", ss)).toBe("Came back by itself");
+    expect(itself("routine:digest", ss)).toBe("Started by its routine digest");
+    expect(itself("session:s-1", ss)).toBe("From smithy");
+    expect(itself("session:s-9", ss)).toBe("From another session");
+  });
+  it("leaves out the line that keeps an answer out of a channel", () => {
+    expect(said("All is well.\n\nNO_REPLY")).toBe("All is well.\n");
+    expect(said("`NO_REPLY`")).toBe("Nothing to tell.");
+    expect(said("NO_REPLY is a word")).toBe("NO_REPLY is a word");
   });
   it("says where a conversation is", () => {
     const one = bot({ channels: [{ name: "talk", app: "discord" }] });

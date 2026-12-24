@@ -168,7 +168,11 @@ func (sc *Scheduler) Tick(ctx context.Context, now time.Time) {
 		case s.GitHub != nil && s.GitHub.Event != EventPRMerged && sc.GitHub != nil:
 			sc.mu.Lock()
 			sc.init()
-			due := now.Sub(sc.polled[s.Name]) >= every
+			gap := every
+			if s.Task != nil && s.Task.Channel != "" { // what happens meanwhile comes in one run
+				gap = max(gap, MinGap)
+			}
+			due := now.Sub(sc.polled[s.Name]) >= gap
 			if due {
 				sc.polled[s.Name] = now
 			}
@@ -213,13 +217,34 @@ func (sc *Scheduler) github(ctx context.Context, s Schedule, now time.Time) {
 		return
 	}
 	b, _ := json.Marshal(fresh)
-	if !sc.fire(ctx, s, TriggerGitHub, map[string]string{"event": string(b)}, "", now) {
+	note := ""
+	if s.Task != nil {
+		note = itemLinks(fresh)
+	}
+	if !sc.fire(ctx, s, TriggerGitHub, map[string]string{"event": string(b)}, note, now) {
 		sc.mu.Lock()
 		for _, e := range fresh {
 			delete(seen, e.ID)
 		}
 		sc.mu.Unlock()
 	}
+}
+
+// maxLinks is how many items a task's run is told about.
+const maxLinks = 20
+
+// itemLinks tells a task's session what started it: the addresses only, never a title somebody wrote.
+func itemLinks(evs []Event) string {
+	var out []string
+	for _, e := range evs {
+		if itemURLRe.MatchString(e.URL) && len(out) < maxLinks {
+			out = append(out, "- "+e.URL)
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return "What started this run:\n" + strings.Join(out, "\n")
 }
 
 // snapshot is path → size and mtime for a file, or every file under a folder (no .git or
@@ -349,6 +374,8 @@ func GitHubEvents(ctx context.Context, dir string, t GitHubTrigger) ([]Event, er
 		cmd = `gh api 'repos/{owner}/{repo}/dependabot/alerts?state=open' --jq '[.[] | {id: (.number|tostring), title: (.security_advisory.severity + " " + .dependency.package.name + ": " + .security_advisory.summary), url: .html_url}]'`
 	case EventPRRed:
 		cmd = `gh pr list --state open --limit 50 --json number,title,url,headRefOid,statusCheckRollup --jq '[.[] | select([.statusCheckRollup[]? | (.conclusion // .state)] | any(. == "FAILURE" or . == "ERROR")) | {id: ((.number|tostring) + "@" + .headRefOid), title, url}]'`
+	case EventPROpened:
+		cmd = `gh pr list --state open --limit 50 --json number,title,url --jq '[.[] | {id: (.number|tostring), title, url}]'`
 	case EventIssue:
 		if strings.ContainsAny(t.Label, `'"\`+"`$") {
 			return nil, fmt.Errorf("label holds a quote")

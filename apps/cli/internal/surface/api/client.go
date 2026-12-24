@@ -1057,6 +1057,11 @@ func (b *BusClient) Wake(ctx context.Context, req WakeReq) (string, error) {
 	return b.tool(ctx, "wake", req)
 }
 
+// Bot is POST /v1/bus/bot: lists the bots, or asks the person of this session's chat for a new one.
+func (b *BusClient) Bot(ctx context.Context, req BotReq) (string, error) {
+	return b.tool(ctx, "bot", req)
+}
+
 // TaskRun is POST /v1/bus/task: a background task for this session.
 func (b *BusClient) TaskRun(ctx context.Context, req TaskRunReq) (TaskRunView, error) {
 	var v TaskRunView

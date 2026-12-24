@@ -145,8 +145,8 @@ func (sv *Server) Wake(_ context.Context, key string, q api.WakeReq) (string, er
 	default:
 		return "", fmt.Errorf("%w: action must be set, cancel or list", errBadRequest)
 	}
-	if (s.Routine != "" || s.Parent != "") && !sv.answered(s.ID) {
-		return "", fmt.Errorf("%w: only a conversation with a person is come back to; a routine runs again at its own time, and an answer to another bot ends here", errBusDenied)
+	if sv.alone(s) {
+		return "", fmt.Errorf("%w: only a conversation with a person in it is come back to", errBusDenied)
 	}
 	w := api.Wake{ID: strings.TrimPrefix(newSessionID(), sessionIDPrefix)[:6], PR: q.PR, Note: line1(q.Note, 500)}
 	if w.Note == "" {

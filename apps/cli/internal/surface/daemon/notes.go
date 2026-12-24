@@ -63,8 +63,11 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 		}
 		_, _, isMode := modeOf(d.ID)
 		_, _, isMerge := pullOf(d.ID)
-		if _, isModel := modelOf(d.ID); isMode || isModel || isMerge || d.Starts != nil {
+		if _, isModel := modelOf(d.ID); isMode || isModel || isMerge || d.Starts != nil || d.Makes != nil {
 			n.Title, n.Text, _ = strings.Cut(lines(d.Question, 1000), "\n")
+		}
+		if d.Makes != nil && strings.HasSuffix(n.Text, "…") { // all of it can be read before the yes
+			n.File = &connect.Attachment{Name: d.Makes.Name + ".md", Text: d.Makes.Text}
 		}
 		if strings.HasPrefix(d.ID, "merge:") {
 			n.Kind, n.Title = "pr_ready", "PR ready for review"

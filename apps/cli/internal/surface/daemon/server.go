@@ -474,6 +474,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/bus/issue", busTool(sv.MakeIssue))
 	mux.HandleFunc("POST /v1/bus/routine", busTool(sv.Routine))
 	mux.HandleFunc("POST /v1/bus/wake", busTool(sv.Wake))
+	mux.HandleFunc("POST /v1/bus/bot", busTool(sv.Bot))
 	mux.HandleFunc("GET /v1/bus/task/{id}", sv.busTaskOutput)
 	mux.HandleFunc("PUT /v1/sessions/{id}/goal", sv.setSessionGoal)
 	mux.HandleFunc("DELETE /v1/sessions/{id}/wakes/{wake}", sv.cancelWake)

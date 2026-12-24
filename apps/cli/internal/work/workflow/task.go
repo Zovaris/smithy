@@ -18,8 +18,9 @@ const TaskPrefix = "task-"
 const taskMinutes = 60
 
 var (
-	prURLRe = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$`)
-	clockRe = regexp.MustCompile(`^([01]?[0-9]|2[0-3]):([0-5][0-9])$`)
+	prURLRe   = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$`)
+	itemURLRe = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(pull|issues|security/dependabot)/[0-9]+$`)
+	clockRe   = regexp.MustCompile(`^([01]?[0-9]|2[0-3]):([0-5][0-9])$`)
 )
 
 // Task is a scheduled task's one agent step: Prompt sent to a new session with Agent, Model and
@@ -334,6 +335,14 @@ func (s Schedule) Words() string {
 		return Words(s.Cron)
 	case s.GitHub != nil && s.GitHub.Event == EventPRMerged:
 		return "when a PR merges in " + s.GitHub.Repo
+	case s.GitHub != nil && s.GitHub.Event == EventPROpened:
+		return "when a pull request is opened"
+	case s.GitHub != nil && s.GitHub.Event == EventPRRed:
+		return "when the checks of a pull request fail"
+	case s.GitHub != nil && s.GitHub.Event == EventIssue:
+		return "when an issue gets the label " + s.GitHub.Label
+	case s.GitHub != nil && s.GitHub.Event == EventDependabot:
+		return "when Dependabot reports a vulnerability"
 	case s.Watch != "":
 		return "when " + s.Watch + " changes"
 	}

@@ -1,3 +1,4 @@
+import { said } from "../../lib/bots";
 import type { ComponentChildren } from "preact";
 import { lazy, memo, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -64,6 +65,7 @@ const Pics = ({ sid, images, quiet }: { sid: string; images: string[]; quiet?: b
     </Suspense>
   ) : null;
 const Mark = lazy(() => import("../../components/marks"));
+const ByItself = lazy(() => import("./byitself"));
 const BotFace = lazy(() => import("../../components/botface"));
 const Av = ({ s }: { s: Sess }) => (
   <div class={"av" + (s.bot ? " bot" : "")} aria-hidden="true">
@@ -143,6 +145,12 @@ type RowProps = {
 // TurnRow is one item of the conversation. It is memoised on its own props, so a streamed token,
 // which changes only the last item, re-renders that row and none of the others in view.
 const TurnRow = memo(function TurnRow({ it, first, bar, took, tps, s, detail, decisions }: RowProps) {
+  if (it.kind === "you" && s.bot && it.by && /^(wake$|routine:|session:)/.test(it.by))
+    return (
+      <Suspense fallback={null}>
+        <ByItself by={it.by} text={it.text} />
+      </Suspense>
+    );
   if (it.kind === "you") {
     const a = splitAttached(it.text);
     return a.images.length ? (
@@ -179,7 +187,7 @@ const TurnRow = memo(function TurnRow({ it, first, bar, took, tps, s, detail, de
         )}
         {it.parts.map((p) =>
           p.kind === "text" ? (
-            textPart(p.text, s.id, s.dir)
+            textPart(s.bot ? said(p.text) : p.text, s.id, s.dir)
           ) : p.kind === "tools" ? (
             <Tools tools={p.tools} detail={detail} sid={s.id} dir={s.dir} />
           ) : decisions[p.id] ? (

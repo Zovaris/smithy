@@ -125,12 +125,30 @@ func Ships(name string) bool {
 	return err == nil
 }
 
+// File is the text of a bot file: the header's keys that have a value, one line each, then the instructions.
+func File(head [][2]string, instructions string) string {
+	s := "---\n"
+	for _, kv := range head {
+		if v := strings.Join(strings.Fields(kv[1]), " "); v != "" {
+			s += kv[0] + ": " + v + "\n"
+		}
+	}
+	return s + "---\n" + strings.TrimSpace(instructions) + "\n"
+}
+
+// Check is the bot that text would be under name, or why it would be none. It writes nothing.
+func Check(name, text string) (Bot, error) {
+	if !ValidName(name) {
+		return Bot{}, fmt.Errorf("bot %q: a name takes up to 32 lowercase letters, digits, - and _", name)
+	}
+	b, err := parse(text)
+	b.Name = name
+	return b, err
+}
+
 // Save writes the file of the bot name, once it reads as one.
 func Save(name, text string) error {
-	if !ValidName(name) {
-		return fmt.Errorf("bot %q: a name takes up to 32 lowercase letters, digits, - and _", name)
-	}
-	if _, err := parse(text); err != nil {
+	if _, err := Check(name, text); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(Dir(), 0o700); err != nil {

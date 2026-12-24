@@ -46,6 +46,9 @@ type RoutineReq struct {
 	Prompt string `json:"prompt,omitempty"`
 	Cron   string `json:"cron,omitempty"`
 	TZ     string `json:"tz,omitempty"`
+	// Event starts it instead of Cron: a GitHub event a schedule takes, with Label for issue_labeled.
+	Event string `json:"event,omitempty"`
+	Label string `json:"label,omitempty"`
 }
 
 // WakeReq is when a chat session comes back to its conversation by itself, for the MCP tool wake. Action is
@@ -66,6 +69,36 @@ type Wake struct {
 	PR   string    `json:"pr,omitempty"`
 	Note string    `json:"note"`
 	Seen string    `json:"seen,omitempty"` // how PR stood when it was last looked at
+}
+
+// BotReq is what a chat session asks about the bots, for the MCP tool bot. Action is list, ask or propose.
+// ask sends Text to the bot Name; for propose the rest is the new bot's file and where it answers: Channel is one
+// there is, NewChannel one to make on App.
+type BotReq struct {
+	Action       string `json:"action"`
+	Name         string `json:"name,omitempty"`
+	Text         string `json:"text,omitempty"`
+	About        string `json:"about,omitempty"`
+	Instructions string `json:"instructions,omitempty"`
+	Autonomy     string `json:"autonomy,omitempty"`
+	Model        string `json:"model,omitempty"`
+	Effort       string `json:"effort,omitempty"`
+	Skills       string `json:"skills,omitempty"`
+	Face         string `json:"face,omitempty"`
+	Channel      string `json:"channel,omitempty"`
+	NewChannel   string `json:"new_channel,omitempty"`
+	App          string `json:"app,omitempty"`
+}
+
+// NewBot is a bot that waits for a person's yes: its file, and the channel it answers in, by key, or the
+// one to make: New, beside the channel Near, for the project Dir.
+type NewBot struct {
+	Name    string `json:"name"`
+	Text    string `json:"text"`
+	Channel string `json:"channel,omitempty"`
+	New     string `json:"new,omitempty"`
+	Near    string `json:"near,omitempty"`
+	Dir     string `json:"dir,omitempty"`
 }
 
 // BusStartReq is what a session asks for when it starts a child session.
@@ -236,6 +269,8 @@ type Decision struct {
 	Outcome   *Outcome   `json:"outcome,omitempty"`
 	// Starts is the routine a yes turns on.
 	Starts *workflow.Schedule `json:"starts,omitempty"`
+	// Makes is the bot a yes creates.
+	Makes *NewBot `json:"makes,omitempty"`
 }
 
 // DirList is GET /v1/fs: the folders inside Dir, hidden ones left out.

@@ -359,7 +359,10 @@ refused.
 
 **Routines.** Ask for something to happen regularly ("every weekday at nine, tell me what merged") and the
 bot proposes a routine: a button shows when it runs, in which time zone, and what it will do. It runs only once
-somebody presses it. Each run is a new session of that bot, with the channel's project and prompt, and what it
+somebody presses it. A bot in auto mode turns it on by itself and tells you, up to five in a channel; from the
+sixth on it asks. A routine can also start when something happens in the repository: a pull request is opened,
+the checks of one fail, an issue gets a label, or Dependabot reports a vulnerability. smithy looks every 15
+minutes, one run takes all that is new, and it is given the addresses and never the titles. Each run is a new session of that bot, with the channel's project and prompt, and what it
 says opens a thread in the channel; write there to go on with it. A run that finds nothing to tell posts
 nothing, by ending with `NO_REPLY`. A run that fails always says so, and three failures in a row turn the
 routine off. The closest two runs may be is 15 minutes, and a routine cannot create or change routines. Ask the
@@ -370,6 +373,23 @@ Automations page list them too, and from a terminal:
 smithy cron add digest --prompt "Tell what merged since yesterday" --when "weekdays at 9:00" \
   --tz America/Bogota --channel talk --as ideas
 ```
+
+**New bots.** Ask for a bot with a job of its own ("make me one that only reviews pull requests, in a channel
+called reviews") and the bot proposes it with a button; it exists only once somebody presses it. smithy can make
+its channel too, on Discord, Slack or Telegram, [with one more permission](settings.md#bots). Ask which bots there
+are to get each one with its channels and routines. A routine cannot propose bots.
+
+**Coming back.** When something ends later, the bot does not wait in its turn or leave it to you: it notes when to
+come back to the conversation, once. That is a time ("tomorrow at nine I look whether it held"), or a pull
+request whose checks end or that somebody reviews, comments on, merges or closes. It comes back with all that was
+said, and posts nothing when there is nothing you need to know. The soonest is 15 minutes, the latest 60 days,
+with five at a time in one conversation. After six in a row without a word from you it stops until you write. The
+Bots page shows them and cancels them; you can also tell the bot.
+
+**Bots that ask each other.** A bot can ask another one when that is the one for it ("have the reviewer look at
+this first"). The question opens a conversation of the other bot that you can read in the web app, and its answer
+goes back to the bot that asked. A question goes through three bots at most and never back to one that is
+waiting, one question gets five answers at most, and a conversation asks eight times an hour.
 
 **What the thread tells by itself.** The context when it passes 50% and 80%, when earlier messages were
 compacted into a summary, a usage limit with the time it ends, and why a turn failed.

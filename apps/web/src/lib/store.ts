@@ -1,6 +1,7 @@
 // The daemon's session events (session_*, decision_*) folded into what the web shows: each
 // session with its status and usage, its conversation as turns, its latest diff, and every
 // decision with the session it belongs to.
+import type { Wake } from "./api.gen";
 import type { Question } from "./api.gen";
 import type { Ev } from "./model";
 import type { Links } from "./links";
@@ -33,6 +34,8 @@ export type Sess = {
   bot?: string;
   channel?: string;
   routine?: string;
+  // When the bot comes back to it by itself.
+  wakes?: Wake[];
 };
 // Cache is a turn's token split (session_cache), for the cache hit rate.
 export type Cache = {
@@ -84,7 +87,7 @@ export type Shell = {
 };
 // seq is the session_message event's: the message a fork starts from.
 export type Item =
-  | { kind: "you"; text: string; at: string; seq?: number }
+  | { kind: "you"; text: string; at: string; seq?: number; by?: string }
   | {
       kind: "agent";
       parts: Part[];
@@ -292,7 +295,8 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         return;
       }
       case "session_archive":
-        if (sess) own("sessions")[id] = { ...sess, archived: d.archived === true };
+      case "session_wakes":
+        if (sess) own("sessions")[id] = { ...sess, ...d };
         return;
       case "session_cut":
         if (sess) own("sessions")[id] = { ...sess, cut_to: str(d.to) };
@@ -358,7 +362,7 @@ export function foldAll(s: Store, evs: Ev[]): Store {
       case "session_message": {
         if (!sess) return;
         const text = str(d.text);
-        if (d.role === "user") items(id).push({ kind: "you", text, at, seq: e.seq });
+        if (d.role === "user") items(id).push({ kind: "you", text, at, seq: e.seq, by: d.by });
         else {
           const turn = agentTurn(id);
           turn.seq = e.seq;

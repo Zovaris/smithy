@@ -2,6 +2,7 @@ package connect
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,7 +27,8 @@ var TelegramAPI = "https://api.telegram.org"
 
 // Telegram is one bot over the Bot API: forum topics and inline-keyboard buttons in each of
 // Channels (supergroups with topics on), and one getUpdates loop for what comes back. Only updates
-// from one of Channels and from a user that channel lists count.
+// from one of Channels and from a user that channel lists count. A channel can also be one topic of a
+// group, "<group>/<topic>": Telegram has no threads inside a topic, so all of it is one conversation.
 type Telegram struct {
 	Base, Token string
 	Channels    []Channel
@@ -185,7 +187,17 @@ func (t *Telegram) Thread(ctx context.Context, channel, title string) (string, e
 	return t.topic(ctx, channel, title)
 }
 
-func (t *Telegram) topic(ctx context.Context, chat, title string) (string, error) {
+// spot is the group of channel, and the topic to write in: thread, else the channel's own.
+func spot(channel, thread string) (chat, topic string) {
+	chat, own, _ := strings.Cut(channel, "/")
+	return chat, cmp.Or(thread, own)
+}
+
+func (t *Telegram) topic(ctx context.Context, channel, title string) (string, error) {
+	chat, own := spot(channel, "")
+	if own != "" {
+		return own, nil
+	}
 	var r struct {
 		ID int64 `json:"message_thread_id"`
 	}
@@ -241,7 +253,8 @@ func render(n Note) string {
 // Send posts n in thread ("" is the chat's main topic) with one button per option. A file
 // goes first, as a document (a caption is too short for a decision), or as text where the bot may not
 // send one.
-func (t *Telegram) Send(ctx context.Context, chat, thread string, n Note, buttons []Button) (string, error) {
+func (t *Telegram) Send(ctx context.Context, channel, thread string, n Note, buttons []Button) (string, error) {
+	chat, thread := spot(channel, thread)
 	if n.File != nil {
 		fields := map[string]string{"chat_id": chat}
 		if thread != "" {
@@ -299,7 +312,8 @@ func (t *Telegram) Send(ctx context.Context, chat, thread string, n Note, button
 }
 
 // Typing shows for 5 s, or until its next message, that the bot is writing.
-func (t *Telegram) Typing(ctx context.Context, chat, thread string) error {
+func (t *Telegram) Typing(ctx context.Context, channel, thread string) error {
+	chat, thread := spot(channel, thread)
 	form := url.Values{"chat_id": {chat}, "action": {"typing"}}
 	if thread != "" {
 		form.Set("message_thread_id", thread)
@@ -322,12 +336,14 @@ func tgKeyboard(buttons []Button) string {
 }
 
 // Buttons replaces message ref's buttons (Telegram has no multi-select: the hub toggles ☐/☑).
-func (t *Telegram) Buttons(ctx context.Context, chat, ref string, buttons []Button) error {
+func (t *Telegram) Buttons(ctx context.Context, channel, ref string, buttons []Button) error {
+	chat, _ := spot(channel, "")
 	return t.call(ctx, "editMessageReplyMarkup", url.Values{"chat_id": {chat}, "message_id": {ref}, "reply_markup": {tgKeyboard(buttons)}}, nil)
 }
 
 // Update replaces the text of message ref and removes its buttons.
-func (t *Telegram) Update(ctx context.Context, chat, ref string, n Note) error {
+func (t *Telegram) Update(ctx context.Context, channel, ref string, n Note) error {
+	chat, _ := spot(channel, "")
 	form := url.Values{"chat_id": {chat}, "message_id": {ref}, "text": {render(n)}, "parse_mode": {"HTML"},
 		"link_preview_options": {`{"is_disabled":true}`}}
 	return t.call(ctx, "editMessageText", form, nil)
@@ -368,6 +384,19 @@ type tgUpdate struct {
 
 func (t *Telegram) allowed(chat string, u tgUser) bool {
 	return !u.IsBot && heard(t.Channels, chat, strconv.FormatInt(u.ID, 10))
+}
+
+// place is where m was written: its topic when that is a channel of its own, else the group.
+func (t *Telegram) place(m *tgMessage) (channel, thread string) {
+	channel = strconv.FormatInt(m.Chat.ID, 10)
+	if !m.IsTopic || m.Thread == 0 {
+		return channel, ""
+	}
+	thread = strconv.FormatInt(m.Thread, 10)
+	if own := channel + "/" + thread; hasChannel(t.Channels, own) {
+		channel = own
+	}
+	return channel, thread
 }
 
 // mention is the bot's @username as msg spells it, "" when it is not mentioned.
@@ -444,24 +473,17 @@ func (t *Telegram) Receive(ctx context.Context) ([]Inbound, error) {
 		case u.Callback != nil:
 			_ = t.call(ctx, "answerCallbackQuery", url.Values{"callback_query_id": {u.Callback.ID}}, nil)
 			if m := u.Callback.Message; m != nil && len(u.Callback.Data) <= 64 {
-				if chat := strconv.FormatInt(m.Chat.ID, 10); t.allowed(chat, u.Callback.From) {
-					in := Inbound{Channel: chat, Button: u.Callback.Data, Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(u.Callback.From.ID, 10), Name: u.Callback.From.Name}
-					if m.IsTopic && m.Thread != 0 {
-						in.Thread = strconv.FormatInt(m.Thread, 10)
-					}
-					out = append(out, in)
+				if ch, thread := t.place(m); t.allowed(ch, u.Callback.From) {
+					out = append(out, Inbound{Channel: ch, Thread: thread, Button: u.Callback.Data, Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(u.Callback.From.ID, 10), Name: u.Callback.From.Name})
 				}
 			}
 		case u.Message != nil:
 			m := u.Message
-			chat := strconv.FormatInt(m.Chat.ID, 10)
-			if m.Text == "" || !t.allowed(chat, m.From) {
+			ch, thread := t.place(m)
+			if m.Text == "" || !t.allowed(ch, m.From) {
 				continue
 			}
-			in := Inbound{Channel: chat, Text: text.Clip(m.Text, 4000), Mention: t.mention(m.Text), Others: t.others(m.Text), Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(m.From.ID, 10), Name: m.From.Name, At: strconv.FormatInt(m.ID, 10)}
-			if m.IsTopic && m.Thread != 0 {
-				in.Thread = strconv.FormatInt(m.Thread, 10)
-			}
+			in := Inbound{Channel: ch, Thread: thread, Text: text.Clip(m.Text, 4000), Mention: t.mention(m.Text), Others: t.others(m.Text), Ref: strconv.FormatInt(m.ID, 10), By: strconv.FormatInt(m.From.ID, 10), Name: m.From.Name, At: strconv.FormatInt(m.ID, 10)}
 			if m.Reply != nil && m.Reply.ID != 0 && m.Reply.ID != m.Thread {
 				in.ReplyTo = strconv.FormatInt(m.Reply.ID, 10)
 			}

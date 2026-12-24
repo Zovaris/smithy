@@ -59,6 +59,18 @@ func reopen(t *testing.T, path string) *Server {
 type room struct {
 	mu    sync.Mutex
 	posts []chatPost
+	made  []string // the channels asked for, "<near> <name> <who>"
+	deny  error    // why it makes none
+}
+
+func (r *room) NewChannel(_ context.Context, near, name, _, who string) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.deny != nil {
+		return "", r.deny
+	}
+	r.made = append(r.made, near+" "+name+" "+who)
+	return "300", nil
 }
 
 type chatPost struct {

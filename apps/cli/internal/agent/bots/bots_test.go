@@ -61,3 +61,20 @@ func TestABotFile(t *testing.T) {
 		}
 	}
 }
+
+func TestAFileFromItsParts(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	s := File([][2]string{{"about", "Reviews\nautonomy: auto"}, {"model", ""}, {"autonomy", "manual"}}, "\nRead it.\n---\nSay it.\n")
+	b, err := Check("reviewer", s)
+	if err != nil || b.Name != "reviewer" || b.About != "Reviews autonomy: auto" || b.Autonomy != Manual || b.Instructions != "Read it.\n---\nSay it." {
+		t.Fatalf("%+v %v\n%s", b, err, s)
+	}
+	if _, err := os.Stat(Path("reviewer")); err == nil {
+		t.Fatal("a check wrote the file")
+	}
+	for name, s := range map[string]string{"Bad Name": s, "x": "---\nautonomy: yolo\n---\nx"} {
+		if _, err := Check(name, s); err == nil {
+			t.Errorf("%s passed", name)
+		}
+	}
+}

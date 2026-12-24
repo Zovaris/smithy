@@ -49,7 +49,7 @@ func busTool[Q any](do func(ctx context.Context, key string, q Q) (string, error
 	}
 }
 
-// Model, Merge, Issue, Routine and Wake are the chat tools for an API session in the daemon itself.
+// Model, Merge, Issue, Routine, Wake and Bot are the chat tools for an API session in the daemon itself.
 func (l localTasker) Model(ctx context.Context, q api.ModelReq) (string, error) {
 	return l.sv.NameModel(ctx, l.key, q)
 }
@@ -68,6 +68,10 @@ func (l localTasker) Routine(ctx context.Context, q api.RoutineReq) (string, err
 
 func (l localTasker) Wake(ctx context.Context, q api.WakeReq) (string, error) {
 	return l.sv.Wake(ctx, l.key, q)
+}
+
+func (l localTasker) Bot(ctx context.Context, q api.BotReq) (string, error) {
+	return l.sv.Bot(ctx, l.key, q)
 }
 
 // MakeIssue is the tool issue: it files an issue in the tracker of the session's project, where it waits
