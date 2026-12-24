@@ -648,7 +648,7 @@
   background: var(--t-text-2);
 }
 .win.warn u {
-  background: var(--t-wait);
+  background: var(--amber);
 }
 .win.bad u {
   background: var(--t-fail);
@@ -2410,7 +2410,7 @@
   background: var(--t-ember);
 }
 .now5 .wait span > i {
-  background: var(--t-wait);
+  background: var(--amber);
 }
 .now5 .ok span > i {
   background: var(--t-ok);

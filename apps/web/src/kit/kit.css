@@ -9,7 +9,12 @@
   --spring: cubic-bezier(.2,.8,.2,1);
   --sb: env(safe-area-inset-bottom,0px);
 }
+:root {
+  /* What waits for you, as a filled shape: amber in both modes, under dark ink. */
+  --amber: var(--t-wait);
+}
 :root[data-mode="light"] {
+  --amber: #eba61c;
   --shadow: 0 18px 50px rgb(0 0 0/.13);
 }
 * {
@@ -217,16 +222,13 @@ svg.i {
   height: 17px;
   border-radius: 9px;
   padding: 0 5px;
-  background: var(--t-wait);
+  background: var(--amber);
   color: #231a02;
   font-size: 12px;
   font-weight: 600;
   display: grid;
   place-items: center;
   line-height: 1;
-}
-:root[data-mode="light"] .pill {
-  color: #fff;
 }
 .app {
   background: var(--t-bg);
@@ -370,7 +372,7 @@ svg.i {
 }
 .tile.ask::after {
   scale: 1;
-  background: var(--t-wait);
+  background: var(--amber);
 }
 .tile.work::after {
   scale: 1;
@@ -1506,14 +1508,11 @@ button.sel > svg {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--t-wait);
+  background: var(--amber);
   color: #231a02;
   display: grid;
   place-items: center;
   box-shadow: 0 0 0 2.5px var(--t-card);
-}
-:root[data-mode="light"] .dec .em2 > i {
-  color: #fff;
 }
 .dec .hd {
   display: flex;
