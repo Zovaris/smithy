@@ -51,9 +51,10 @@ func botModel(b bots.Bot) (agent, model, effort string, err error) {
 // cannot be read asks.
 func mergesItself(name string) bool {
 	b, err := bots.Load(name)
-	if err != nil {
-		return false
-	}
+	return err == nil && merges(b)
+}
+
+func merges(b bots.Bot) bool {
 	if b.Autonomy != "" {
 		return b.Autonomy == bots.Auto
 	}

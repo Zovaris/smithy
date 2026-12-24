@@ -217,7 +217,7 @@ var idShape = map[string]struct {
 	ok   func(string) bool
 	want string
 }{
-	"telegram": {func(s string) bool { return chatIDRe.MatchString(s) }, "the numeric id of a supergroup with topics"},
+	"telegram": {func(s string) bool { return chatIDRe.MatchString(s) }, "the numeric id of a supergroup with topics, or <group>/<topic> for one topic of it"},
 	"slack":    {func(s string) bool { return slackChRe.MatchString(s) }, "a channel id (C… or G…), not a name"},
 	"discord":  {func(s string) bool { return snowflakeRe.MatchString(s) }, "the numeric id of a server text channel"},
 }

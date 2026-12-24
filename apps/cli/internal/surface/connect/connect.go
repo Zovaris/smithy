@@ -867,6 +867,12 @@ func (h *Hub) route(c Connector, in Inbound) Connector {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.load()
+	if topic := in.Channel + "/" + in.Thread; slices.ContainsFunc(h.Conns, func(x Connector) bool {
+		o, ok := x.(*Room)
+		return ok && o.App == r.App && o.ID == topic && o.BotKey() != r.BotKey()
+	}) {
+		return nil // a topic that is another bot's channel, in a group of this one
+	}
 	for _, x := range h.Conns {
 		if o, ok := x.(*Room); ok && o.BotKey() == r.BotKey() &&
 			(in.Channel == o.ID || in.Channel == "" && in.Thread != "" && (h.sessionOf(o.Name(), in.Thread) != "" || o.shared && h.owner(o.place(), in.Thread) != "")) {
