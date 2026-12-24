@@ -43,3 +43,6 @@ autonomy: manual
 ---
 You are … Say who it talks to, what it does when somebody writes, and what it never does.
 `;
+
+// MAIN_BOT is the one that answers where a channel names no other.
+export const MAIN_BOT = "smithy";

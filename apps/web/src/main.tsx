@@ -220,6 +220,7 @@ function Sidebar({
       <nav class="nav" aria-label="Pages">
         {row("decisions")}
         {row("sessions")}
+        {row("bots")}
         {row("stats")}
         <a
           href="#/projects"
