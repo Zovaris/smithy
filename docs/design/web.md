@@ -150,7 +150,7 @@ name chooses one that no other bot has, and you can change it. The 8 older `face
 ## Backgrounds
 
 Home has one of four: Glow (from the colours of the bot you talk to), Painting, Lines, or none. The
-centre stays clean so text reads. In a chat, the forge burns at both sides only while someone works, never behind the text; it can be put
+centre stays clean so text reads. In full screen the forge always burns: calm while nobody works, higher with each one who does. In a chat, it burns at both sides only while someone works, never behind the text; it can be put
 out, and there is a full-screen view of it. All are drawn on the graphics card at 24 frames a second,
 stop when the window is hidden, and stay still with reduced motion.
 

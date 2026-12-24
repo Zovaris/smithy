@@ -248,7 +248,7 @@ func (sv *Server) Ingest(e events.Event, source string) {
 			if e.PR = pr; pr == "" {
 				return
 			}
-			_ = sv.Ask(events.DecisionID(e, ""), fmt.Sprintf("Merge %s (%s/%s)?", line1(pr, 200), line1(e.Batch, 80), line1(e.Item, 80)), []string{"merge", "hold"})
+			_ = sv.Ask(events.DecisionID(e, ""), fmt.Sprintf("Merge %s?\n%s/%s", line1(pr, 200), line1(e.Batch, 80), line1(e.Item, 80)), []string{"merge", "hold"})
 		case "needs_decision":
 			id := events.DecisionID(e, str(card, "decision_key"))
 			if id == "" || str(card, "question") == "" {

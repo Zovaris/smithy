@@ -35,14 +35,15 @@ const blows = (st: Store, w: Sess[]) =>
     return n + (st.convo[s.id]?.length ?? 0) + (last?.kind === "agent" ? last.parts.length : 0);
   }, 0);
 
-function useHeat(st: Store, first?: Sess): Heat {
+// rest is how strong the fire is when nobody works.
+function useHeat(st: Store, first?: Sess, rest = 0.08): Heat {
   const faces = useFaces();
   const w = working(st, first?.id);
   const h = useRef<Heat>({ left: tint(first, faces), right: tint(first, faces), level: 0, steps: 0 });
   Object.assign(h.current, {
     left: tint(w[0] ?? first, faces),
     right: tint(w[1] ?? w[0] ?? first, faces),
-    level: first?.status === "working" ? 1 : w.length ? 0.55 : 0.08,
+    level: first?.status === "working" ? 1 : w.length ? Math.max(0.55, Math.min(1, rest + w.length * 0.2)) : rest,
     steps: blows(st, w),
   });
   return h.current;
@@ -113,7 +114,8 @@ export function CalmView({ live, w }: { live: Live; w: number }) {
 }
 
 function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) {
-  const h = useHeat(live.store);
+  const cold = live.conn === "reconnecting";
+  const h = useHeat(live.store, undefined, cold ? 0.08 : 0.65);
   const mode = useMode();
   const l = working(live.store);
   const all = open(live.store);
@@ -166,7 +168,7 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
         <I n="full" z={17} />
       </button>
       <time>{t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
-      <p>{l.length ? `${l.length} working` : "Nobody is working"}</p>
+      <p>{cold ? "Not connected. Trying again" : l.length ? `${l.length} working` : "Nobody is working"}</p>
       <div class="crew">
         {l.slice(0, 8).map((c) => (
           <a key={c.id} href={"#/s/" + encodeURIComponent(c.id)} onClick={close}>
