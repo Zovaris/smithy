@@ -230,7 +230,7 @@ first, with the file and line. When there is nothing, say so in one line. Change
 | `effort` | as in `agent.effort` | Its effort. |
 | `skills` | installed skills, separated by commas | Linked into its sessions, besides those of `kit.skills`. |
 | `autonomy` | `auto`, `manual` | `auto` merges by itself what it built and turns its own routines on. `manual` asks with a button. Unset, it follows the mode you choose in the chat (`auto.merge`: `main` is auto). |
-| `face` | `chuckle`, `drowsy`, `giddy`, `oops`, `peeking`, `pout`, `smirk`, `wink` | Its face on the Bots page. Unset, its name gives it one that no other bot has while there are any left. |
+| `face` | `shape-color-hair-eyes-mouth-extra` | Its face in the web and desktop app, one word for each part: `round-iris-none-dots-smile-none`. The page where you make a bot shows every part, and a part that does not exist is an error that lists the ones there are. The older names (`chuckle`, `drowsy`, `giddy`, `oops`, `peeking`, `pout`, `smirk`, `wink`) stay valid. Unset, its name gives it one, with a shape and a colour that no other bot has while there are any left. |
 
 **From a chat.** Ask a bot for a new one, or it proposes one when the same kind of work keeps coming up. A
 button shows its name, what it is for, where it answers, whether it merges by itself and how its instructions

@@ -39,7 +39,7 @@ func TestABotFile(t *testing.T) {
 	}
 	for s, want := range map[string]string{
 		"---\nmodell: claude\n---\nx":           `does not know "modell"`,
-		"---\nface: cube\n---\nx":               "face must be one of chuckle",
+		"---\nface: cube\n---\nx":               "face must be shape-color",
 		"---\nabout: x\nno end":                 "no closing ---",
 		"---\njust words\n---\nx":               "is not key: value",
 		"---\nautonomy: yolo\n---\nx":           "auto or manual",

@@ -35,14 +35,11 @@ const MaxInstructions = 20000
 // Bot is one bot. Role (of the roster) or Model says which model it runs on, neither for the default.
 type Bot struct {
 	Name, About, Role, Effort, Autonomy string
-	Face                                string // one of Faces, "" for the one its name gives
+	Face                                string // see FaceParts, "" for the one its name gives
 	Model                               roles.Entry
 	Skills                              []string
 	Instructions                        string
 }
-
-// Faces are the faces a bot can have in the web app, the bloom set of @winkfold/avatars.
-var Faces = strings.Fields("chuckle drowsy giddy oops peeking pout smirk wink")
 
 // own are the bots that come with smithy; a file of the same name in Dir replaces one.
 //
@@ -218,8 +215,8 @@ func (b *Bot) set(k, v string) (err error) {
 		}
 		return err
 	case "face":
-		if !slices.Contains(Faces, v) {
-			return errors.New("face must be one of " + strings.Join(Faces, ", "))
+		if err := checkFace(v); err != nil {
+			return err
 		}
 		b.Face = v
 	case "autonomy":

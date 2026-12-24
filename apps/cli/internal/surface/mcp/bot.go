@@ -20,7 +20,7 @@ func BotTool(connect func() (Chat, error)) Tool {
 			"model":        Str("propose, optional: <agent>:<model>, only when the person named one"),
 			"effort":       Str("propose, optional: only when the person named one"),
 			"skills":       Str("propose, optional: names of skills it works with, separated by commas"),
-			"face":         Str("propose, optional: its face in the web app"),
+			"face":         Str("propose, optional: its face in the web app, as shape-color-hair-eyes-mouth-extra (round-iris-none-dots-smile-none), only when the person described one; a wrong part is answered with the ones there are. Unset, it gets a face no other bot has"),
 			"channel":      Str("propose, optional: the channel it answers in, one that list shows under smithy"),
 			"new_channel":  Str("propose, optional: the name of a channel to make for it, instead of channel"),
 			"app":          Str("propose, with new_channel: discord, slack or telegram, where it is a topic of the group. Unset, the app of this conversation")}, "action"),
@@ -40,7 +40,7 @@ func BotTool(connect func() (Chat, error)) Tool {
 				max  int
 				need bool
 			}{{&q.Name, "name", 40, q.Action != "list"}, {&q.About, "about", 200, add}, {&q.Autonomy, "autonomy", 10, false}, {&q.Model, "model", 200, false},
-				{&q.Effort, "effort", 20, false}, {&q.Skills, "skills", 1000, false}, {&q.Face, "face", 20, false},
+				{&q.Effort, "effort", 20, false}, {&q.Skills, "skills", 1000, false}, {&q.Face, "face", 80, false},
 				{&q.Channel, "channel", 200, false}, {&q.NewChannel, "new_channel", 80, false}, {&q.App, "app", 20, false}} {
 				if *f.to, err = a.Line(f.name, f.max, f.need); err != nil {
 					return "", err
