@@ -1,16 +1,24 @@
-.info {
-  display: grid;
-  gap: 6px;
-  max-height: 60vh;
-  overflow: auto;
+.info h3 {
+  padding: 16px 0 6px;
   font-size: 13px;
+  font-weight: 500;
+  color: var(--t-text-2);
 }
-.info .top2 {
+.info h3:first-child {
+  padding-top: 0;
+}
+.info > div {
   display: flex;
-  gap: 12px;
-  align-items: baseline;
   flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 18px;
+  padding: 6px 0;
+  font-size: 14px;
+  border-top: 1px solid var(--t-line);
 }
-.info .sph-section-header {
-  margin-top: 8px;
+.info code {
+  overflow-wrap: anywhere;
+}
+.info span {
+  color: var(--t-text-2);
 }

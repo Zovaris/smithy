@@ -2,30 +2,26 @@
 // and what opens over it (docs/design/web.md, Layout).
 import type { ComponentType } from "preact";
 import { lazy, Suspense } from "preact/compat";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useHashLocation } from "wouter-preact/use-hash-location";
 import { Boundary, Pending } from "../components/boundary";
 import type { Info } from "../components/info";
 import { Cold } from "./cold";
 import { Bar, Tabs } from "./bar";
 import { Backdrop } from "./backdrop";
-import { Burn } from "./burn";
+import { Burn, CalmView } from "./burn";
 import { SideList } from "./list";
 import { host } from "./host";
-import { I as OldI } from "../components/icons";
-import { Button } from "@zovaris/sephiro/button";
-import "@zovaris/sephiro/css/button.css";
-import { api, currentServer, UNREACHABLE } from "../lib/auth";
-import { get, getJSON } from "../lib/client";
-import type { Report } from "../lib/context";
-import type { Detail } from "../lib/detail";
-import type { Comment } from "../lib/diff";
+import { act, INFO, pane } from "../lib/act";
+import { api } from "../lib/auth";
+import { beside, closeBeside, toggleBeside, useChatState } from "../lib/chatstate";
+import { get } from "../lib/client";
 import type { Tool } from "../lib/jump";
-import { sendMessage, start, stopSession, useLive } from "../lib/live";
+import { start, useLive } from "../lib/live";
 import { pref, setPref } from "../lib/prefs";
 import { go, NAV, type Page, useView } from "../lib/router";
-import { agentName, open, sessionModel, sessions as list } from "../lib/store";
-import { loadAccent, type ThemeName } from "../lib/theme";
+import { open, sessions as list } from "../lib/store";
+import { loadAccent } from "../lib/theme";
 import { magnet } from "../kit/magnet";
 import { depart } from "../kit/move";
 import { settle, Stay } from "../kit/settle";
@@ -56,17 +52,11 @@ const LOAD: Record<Page, () => Promise<{ default: P }>> = {
 };
 const PAGE = Object.fromEntries(Object.entries(LOAD).map(([k, f]) => [k, lazy(f)])) as Record<Page, P>;
 const Palette = lazy(() => import("../components/palette"));
-const Refined = lazy(() => import("../features/chat/refined"));
-const SessionPick = lazy(() => import("../features/chat/sessionpick"));
 const InfoPanel = lazy(() => import("../components/info"));
-const SideTabs = lazy(() => import("../components/sidetabs"));
-const Notices = lazy(() => import("../features/chat/statusbar"));
-const ContextPill = lazy(() => import("../features/chat/statusbar").then((m) => ({ default: m.ContextPill })));
-const ContextView = lazy(() => import("../features/chat/contextview"));
-const SessionTool = lazy(() => import("../features/files/tool"));
-const Conversation = lazy(() => import("../features/chat/conversation").then((m) => ({ default: m.Conversation })));
-const Composer = lazy(() => import("../features/chat/composer").then((m) => ({ default: m.Composer })));
-const Panes = lazy(() => import("../features/split/panes"));
+const SessionTool = lazy(() => import("../features/review/tool"));
+const Talk = lazy(() => import("../features/chat/talk"));
+const Rail = lazy(() => import("../features/beside/beside").then((m) => ({ default: m.Rail })));
+const Side = lazy(() => import("../features/beside/beside").then((m) => ({ default: m.Side })));
 const NewSession = lazy(() => import("../features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
 const FADE = [{ opacity: 1 }, { opacity: 0 }];
@@ -79,30 +69,20 @@ export default function Frame() {
   const [pop, setPop] = useState("");
   const [pal, setPal] = useState(false);
   const [pin, setPin] = useState(() => pref("side", "") === "open");
-  const [railOn, setRailOn] = useState(() => pref("rail", "") === "open");
-  const toggleRail = () => setRailOn((o) => (setPref("rail", o ? "closed" : "open"), !o));
   useEffect(() => setPref("side", pin ? "open" : "closed"), [pin]);
-  const [accent, setAccent] = useState<ThemeName>("steel");
-  const [pick, setPick] = useState(false);
   const [shim, setShim] = useState(0);
-  const [notes, setNotes] = useState<Record<string, Comment[]>>({});
-  const [info, setInfo] = useState<Info | null>(null);
-  const [detail, setDetail] = useState<Detail>("expandable");
-  const [ctxOpen, setCtxOpen] = useState(false);
+  const [info, setInfo] = useState<Info>();
   const [tool, setTool] = useState<Tool | null>(null);
-  // failed is a command whose code could not load (the daemon or the network is gone).
-  const [failed, setFailed] = useState("");
+  useChatState();
   useEffect(() => {
-    if (!failed) return;
-    const t = setTimeout(() => setFailed(""), 8000);
-    return () => clearTimeout(t);
-  }, [failed]);
-  useEffect(() => {
-    const on = (e: Event) => setTool((e as CustomEvent<Tool>).detail);
-    const size = () => setW(innerWidth);
-    addEventListener("smithy:tool", on);
-    addEventListener("resize", size);
-    return () => (removeEventListener("smithy:tool", on), removeEventListener("resize", size));
+    const on: [string, (e: Event) => void][] = [
+      ["smithy:tool", (e) => setTool((e as CustomEvent<Tool>).detail)],
+      [INFO, (e) => setInfo((e as CustomEvent<Info>).detail)],
+      ["smithy:pop", (e) => setPop((e as CustomEvent<string>).detail)],
+      ["resize", () => setW(innerWidth)],
+    ];
+    on.forEach(([k, f]) => addEventListener(k, f));
+    return () => on.forEach(([k, f]) => removeEventListener(k, f));
   }, []);
 
   const ss = list(l.store);
@@ -110,23 +90,13 @@ export default function Frame() {
   const ids = v.name === "session" ? v.id.split("+") : [];
   const sid = ids[f] ?? ids[0] ?? "";
   const s = sid ? l.store.sessions[sid] : undefined;
-  const decs = useMemo(() => Object.fromEntries(l.store.decisions.map((d) => [d.id, d])), [l.store.decisions]);
   const pend = open(l.store);
-  const diff = s ? l.store.diffs[s.id] : undefined;
-  const mine = notes[sid] ?? [];
-  const skills = l.setup?.skills ?? [];
-  const used = l.store.ctx?.[sid]?.used;
-  const [report, setReport] = useState<Report | null | undefined>();
-  useEffect(() => {
-    setReport(undefined);
-    if (sid) getJSON<Report>(`/v1/sessions/${encodeURIComponent(sid)}/context`).then(setReport, () => setReport(null));
-  }, [sid, s?.model, used]);
 
   useEffect(() => {
     start();
     magnet();
     settle();
-    loadAccent(api).then(setAccent, () => {});
+    loadAccent(api).catch(() => {});
     if (!location.hash.replace(/^#\/?/, ""))
       get("/v1/setup")
         .then((x) => !x.chosen && go({ name: "setup" }))
@@ -137,49 +107,28 @@ export default function Frame() {
   }, []);
   useEffect(() => (setPop(""), setPal(false)), [v]);
 
+  const two = ids.length > 1;
   const onAction = (a: string, arg = "") => {
     if (a === "new") go({ name: "new" });
     else if (a === "panel:left") setPin((p) => !p);
-    else if (a === "panel:right") toggleRail();
-    else
-      import("../features/chat/slash")
-        .catch(() => {
-          setFailed("/" + a + " could not load: " + UNREACHABLE + ".");
-          return null;
-        })
-        .then((m) =>
-          m?.run(a, arg, {
-            s,
-            pend,
-            log: l.store.log,
-            detail,
-            setPick,
-            setNote: (m: string) => void (m && import("../lib/notify").then((n) => n.notify(m))),
-            setAccent,
-            setDetail,
-            setInfo,
-            showTend: () => setRailOn(true),
-            shimmer: () => setShim((n) => n + 1),
-            openContext: () => setCtxOpen(true),
-          }),
-        );
+    else if (a === "panel:right") toggleBeside(two);
+    else if (pane.run) pane.run(a, arg);
+    else act(a, arg, { shimmer: () => setShim((n) => n + 1) });
   };
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      const typing = (e.target as HTMLElement).closest?.("input, textarea, select, [contenteditable]");
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") setPal((p) => !p);
       else if (e.altKey && !e.ctrlKey && !e.metaKey) {
         const page = e.shiftKey && NAV.find((x) => (x.key === "-" ? "Minus" : "Digit" + x.key) === e.code);
-        const tile = !e.shiftKey && ids.length < 2 && /^Digit[1-9]$/.test(e.code);
+        const tile = !e.shiftKey && !two && /^Digit[1-9]$/.test(e.code);
         if (e.code === "KeyN") go({ name: "new" });
         else if (e.code === "BracketLeft") setPin((p) => !p);
-        else if (e.code === "BracketRight") toggleRail();
+        else if (e.code === "BracketRight") toggleBeside(two);
         else if (page) go(page.view);
         else if (tile) document.querySelectorAll<HTMLElement>(".dock [data-tile]")[Number(e.code[5]) - 1]?.click();
         else return;
-      } else if (e.key === "/" && !typing) document.querySelector<HTMLElement>(".comp textarea")?.focus();
-      else return;
+      } else return;
       e.preventDefault();
     };
     addEventListener("keydown", on);
@@ -208,158 +157,15 @@ export default function Frame() {
   }, [pend.length, s?.bot, s?.title]);
 
   const cold = l.conn === "reconnecting";
-  const two = ids.length > 1;
-  const rail = !!s && railOn && !two;
+  const rail = !!s && (two ? beside.over : beside.open);
   // The chat moves aside for the panel only as much as it has to.
-  const shift = rail && w >= 1000 ? Math.min(168, Math.max(0, 336 - (w - 752) / 2)) : 0;
+  const shift = rail && !two && w >= 1000 ? Math.min(168, Math.max(0, 336 - (w - 752) / 2)) : 0;
   const side = pin && w >= 1240 && (v.name === "new" || v.name === "session") && !shift && !two;
-  const railBody = s && (
-    <Suspense fallback={null}>
-      <SideTabs
-        store={l.store}
-        s={s}
-        report={report ?? undefined}
-        diff={diff}
-        comments={mine}
-        host={host()}
-        decisions={l.store.decisions}
-        onContext={() => setCtxOpen(true)}
-        onComment={(c) => setNotes({ ...notes, [sid]: [...mine, c] })}
-        onDrop={(c) => setNotes({ ...notes, [sid]: mine.filter((x) => x !== c) })}
-      />
-    </Suspense>
-  );
 
   let center;
   if (v.name === "new")
     center = <NewSession setup={l.setup} recent={ss} host={host()} shimmer={shim} onAction={onAction} />;
-  else if (v.name === "session")
-    center = (
-      <Suspense fallback={null}>
-        <Panes
-          ids={ids}
-          f={f}
-          setF={setF}
-          pane={(id) => {
-            const s = l.store.sessions[id];
-            const mine = notes[id] ?? [];
-            return (
-              s && (
-                <Suspense fallback={null}>
-                  <Conversation
-                    key={s.id}
-                    s={s}
-                    detail={detail}
-                    items={l.store.convo[s.id] ?? []}
-                    decisions={decs}
-                    extra={
-                      <Suspense fallback={null}>
-                        <Refined s={s} items={l.store.convo[s.id]} />
-                      </Suspense>
-                    }
-                  />
-                  <Composer
-                    placeholder={`Reply to ${s.bot || agentName(s.agent)}`}
-                    skills={skills}
-                    paths={l.setup?.paths}
-                    descs={l.setup?.descs}
-                    agent={s.agent}
-                    shimmer={shim}
-                    working={s.status === "working" || s.status === "needs_you"}
-                    asks={l.store.decisions.filter((d) => d.answer == null && d.session === s.id)}
-                    onStop={() =>
-                      stopSession(s.id).catch((x) =>
-                        import("../lib/notify").then((n) => n.notifyError("Could not stop the session", x)),
-                      )
-                    }
-                    onAction={onAction}
-                    onShell={
-                      currentServer()
-                        ? undefined
-                        : async (cmd, bg) => {
-                            await (await import("../lib/actions")).runShell(s.id, cmd, bg);
-                          }
-                    }
-                    onImage={async (f) => (await import("../lib/actions")).uploadImage(f, s.id)}
-                    notice={
-                      <Suspense fallback={null}>
-                        <Notices store={l.store} s={s} />
-                      </Suspense>
-                    }
-                    above={
-                      <>
-                        {!!mine.length && (
-                          <div class="cmts">
-                            <span class="tag">
-                              <OldI n="pen" />
-                              {mine.length} diff comment{mine.length > 1 ? "s" : ""} go with this message
-                            </span>
-                          </div>
-                        )}
-                      </>
-                    }
-                    onSend={async (text) => {
-                      await sendMessage(
-                        s.id,
-                        mine.length ? (await import("../lib/diff")).withComments(text, mine) : text,
-                      );
-                      setNotes({ ...notes, [id]: [] });
-                      return "";
-                    }}
-                    pills={
-                      <>
-                        {(() => {
-                          const chip = (
-                            <Button
-                              variant="quiet"
-                              size="sm"
-                              className="pill"
-                              aria-haspopup="dialog"
-                              title="Model and effort (/model, /effort)"
-                              onClick={() => setPick(!pick)}
-                            >
-                              <span class="pk">
-                                {agentName(s.agent)}
-                                <OldI n="chev" sm />
-                              </span>
-                              <span class="pk hide-s">
-                                {sessionModel(s.agent, s.model) || "default"}
-                                {s.effort && <span class="t3">{s.effort}</span>}
-                                <OldI n="chev" sm />
-                              </span>
-                            </Button>
-                          );
-                          return (
-                            <Suspense fallback={chip}>
-                              <SessionPick
-                                key={s.id}
-                                s={s}
-                                open={pick}
-                                onOpen={setPick}
-                                onTop={() => setShim((n) => n + 1)}
-                                trigger={chip}
-                              />
-                            </Suspense>
-                          );
-                        })()}
-                        <Suspense fallback={null}>
-                          <ContextPill store={l.store} s={s} window={id === sid ? report?.window : undefined} />
-                        </Suspense>
-                        {s.goal && (
-                          <span class="pill" title={s.goal}>
-                            goal {s.goal_state || "on"}
-                          </span>
-                        )}
-                      </>
-                    }
-                  />
-                </Suspense>
-              )
-            );
-          }}
-        />
-      </Suspense>
-    );
+  else if (v.name === "session") center = <Talk ids={ids} f={f} setF={setF} onAction={onAction} />;
   else {
     const Now = PAGE[v.name];
     center = (
@@ -381,7 +187,7 @@ export default function Frame() {
         Skip to content
       </a>
       <Backdrop on={v.name === "new"} w={w} />
-      {s && w >= 1100 && ids.length < 2 && <Burn s={s} w={w} show={!rail} live={l} />}
+      {s && w >= 1100 && !two && <Burn s={s} w={w} show={!rail} live={l} />}
       <Toasts />
       <Bar
         v={v}
@@ -414,28 +220,17 @@ export default function Frame() {
           </Boundary>
         </div>
       </main>
-      {rail && (
-        <Suspense fallback={null}>
-          <aside class="float right" aria-label="Beside the chat">
-            {railBody}
-          </aside>
-        </Suspense>
-      )}
+      <Suspense fallback={null}>
+        {s && !rail && !two && w >= 1000 && <Rail s={s} />}
+        <Side s={s} on={rail} over={two} />
+      </Suspense>
       <Tabs v={v} pending={pend.length} />
-      {ctxOpen && s && (
-        <Suspense fallback={null}>
-          <ContextView
-            c={l.store.ctx?.[s.id]}
-            cache={l.store.cache?.[s.id]}
-            report={report}
-            onClose={() => setCtxOpen(false)}
-          />
-        </Suspense>
-      )}
       {tool && (
-        <Boundary key={tool.kind + ":" + tool.id} what={"/" + tool.kind}>
+        <Boundary key={tool.kind + ":" + tool.id} what="This view">
           <Suspense
-            fallback={<Pending what={tool.kind === "files" ? "Files" : tool.kind === "pr" ? "the PR" : "Commits"} />}
+            fallback={
+              <Pending what={tool.kind === "files" ? "Files" : tool.kind === "pr" ? "The change" : "Commits"} />
+            }
           >
             <SessionTool tool={tool} dir={l.store.sessions[tool.id]?.dir} onClose={() => setTool(tool.back ?? null)} />
           </Suspense>
@@ -443,17 +238,18 @@ export default function Frame() {
       )}
       {info && (
         <Suspense fallback={null}>
-          <InfoPanel info={info} onClose={() => setInfo(null)} />
+          <InfoPanel info={info} onClose={() => setInfo(undefined)} />
         </Suspense>
       )}
-      {failed && (
-        <p class="view-wait now" role="alert">
-          {failed}
-        </p>
-      )}
+      <CalmView live={l} w={w} />
       <Stay on={pal} ms={130} out={FADE}>
         <Suspense fallback={null}>
-          <Palette open={pal} onOpenChange={setPal} onAction={onAction} theme={accent} />
+          <Palette
+            open={pal}
+            onOpenChange={setPal}
+            onAction={onAction}
+            theme={document.documentElement.dataset.accent ?? "steel"}
+          />
         </Suspense>
       </Stay>
     </div>

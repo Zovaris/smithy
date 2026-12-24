@@ -18,14 +18,13 @@ describe("flat design", () => {
     expect(tokens.every((v) => /^var\(--radius(-sm|-lg)?\)$/.test(v))).toBe(true);
   });
   it("keeps hairline rows square, so a divider never curves at its ends", () => {
-    const css = ["./screens/projects.css", "./components/sessionside.css", "./app.css"]
+    const css = ["./screens/projects.css", "./app.css"]
       .map((f) => readFileSync(new URL(f, import.meta.url), "utf8"))
       .join("\n");
     const bad = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
       .filter((m) => /border-(top|bottom):\s*1px/.test(m[2]) && /border-radius:\s*var/.test(m[2]))
       .map((m) => m[1].trim());
     expect(bad).toEqual([]);
-    expect(css).not.toMatch(/\.row2[^{]*\{[^}]*border-radius:\s*var/);
     expect(css).toMatch(/\.pj-row \+ \.pj-row::before \{[^}]*left: 8px; right: 8px;[^}]*border-top: 1px solid/);
   });
   it("never lets a header or toolbar label be selected", () => {
@@ -51,11 +50,6 @@ describe("flat design", () => {
       expect([sel, rule(sel)]).toEqual([sel, expect.stringContaining("height: var(--control-h)")]);
     expect(app).not.toMatch(/--sph-control-density: \.[0-9]/);
     expect(px(rule(".msel input"), "height")).toBe(32);
-  });
-  it("insets the composer's text and its footer controls by the same padding on every side", () => {
-    expect(rule(".composer")).toContain("padding: 8px;");
-    expect(rule(".composer textarea")).toContain("padding: 8px;");
-    expect(readFileSync(new URL("./lib/args.css", import.meta.url), "utf8")).toContain("padding: 8px;");
   });
   it("gives the chat one content width and the pages a wider one past 720px", () => {
     expect(px(rule(":root"), "--w-content")).toBe(1280);

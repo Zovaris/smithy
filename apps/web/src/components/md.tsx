@@ -4,6 +4,8 @@ import { lazy, memo, Suspense } from "preact/compat";
 import { useContext, useRef } from "preact/hooks";
 import { safeHref } from "../lib/href";
 import { mentions } from "../lib/jump";
+import { I } from "../kit/ui";
+import { Snip } from "./snip";
 import "./md.css";
 
 // A runnable block (```bash run) loads its Run / Edit / Dismiss card on first use (ADR 0011).
@@ -83,6 +85,7 @@ export type Block = {
   t: "p" | "ul" | "ol" | "pre" | "h" | "quote" | "hr" | "table";
   lines: string[];
   run?: boolean;
+  lang?: string;
   level?: number;
   rows?: string[][];
   align?: Align[];
@@ -118,7 +121,8 @@ function scan(ls: string[]): Scan {
     if (l.startsWith("```")) {
       const body: string[] = [];
       for (i++; i < ls.length && !ls[i].startsWith("```"); i++) body.push(ls[i]);
-      out.push({ t: "pre", lines: body, run: l.endsWith(" run") || undefined });
+      const lang = l.slice(3).trim().split(/\s/)[0] || undefined;
+      out.push({ t: "pre", lines: body, run: l.endsWith(" run") || undefined, lang });
       continue;
     }
     if (!l.trim()) {
@@ -204,8 +208,8 @@ function item(l: string) {
   const done = c[1] !== " ";
   return (
     <li class="md-task">
-      <span class="md-check" role="img" aria-label={done ? "done" : "not done"}>
-        {done ? "☑" : "☐"}
+      <span class={done ? "md-check on" : "md-check"} role="img" aria-label={done ? "done" : "not done"}>
+        {done && <I n="check" z={12} />}
       </span>
       {inline(c[2])}
     </li>
@@ -220,7 +224,7 @@ export function block(b: Block, sid?: string): ComponentChildren {
           <RunBlock sid={sid} code={b.lines.join("\n")} />
         </Suspense>
       ) : (
-        <pre>{b.lines.join("\n")}</pre>
+        <Snip code={b.lines.join("\n")} lang={b.lang} />
       );
     case "h": {
       const H = `h${Math.min((b.level ?? 1) + 2, 6)}` as "h3";

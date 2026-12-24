@@ -1,6 +1,5 @@
-// The smithy commands the composer and the palette run here, loaded on first use: the TUI's
-// /model, /effort, /goal, /btw, /chill, /fork, /cut, /handoff, /theme, /mode, /ask, /answer, /serve, /set, /unset, /key rm, the panels (/help,
-// /log, /remote, /tend, /links, /sidebar, /context, /files, /pr, /commits) and the ones that open Settings.
+// The smithy commands the composer and the palette run here, loaded on first use. The ones that show a
+// page only go there: PLACE says where.
 import { mention, openCommits, openFiles, openPR } from "../../lib/jump";
 import {
   addLink,
@@ -19,23 +18,22 @@ import type { Info } from "../../components/info";
 import { api, getTarget } from "../../lib/auth";
 import { decide, stopSession } from "../../lib/live";
 import { effortLevels, effortMax, effortOptions } from "../../lib/parity";
-import { AUTOMATIONS, go } from "../../lib/router";
+import { go } from "../../lib/router";
 import type { Dec, Sess } from "../../lib/store";
-import { current, saveAccent, THEMES, toggleTheme, type ThemeName } from "../../lib/theme";
+import { current, saveAccent, THEMES, toggleTheme } from "../../lib/theme";
 import { fails } from "../../lib/notify";
 import { keys } from "../../lib/keys";
 
-type Ctx = {
+export type Ctx = {
   s?: Sess;
   pend: Dec[];
   log: string[];
   detail: Detail;
   setPick: (o: boolean) => void;
   setNote: (n: string) => void;
-  setAccent: (t: ThemeName) => void;
   setDetail: (d: Detail) => void;
   setInfo: (i: Info) => void;
-  showTend: () => void;
+  show: (tab?: string) => void;
   shimmer: () => void;
   openContext: () => void;
 };
@@ -91,7 +89,7 @@ function effort(arg: string, { s, setPick, setNote, shimmer }: Ctx) {
     return;
   }
   const opts = effortLevels();
-  if (!arg) toSettings("agents");
+  if (!arg) toPlace("effort");
   else if (!opts.includes(lvl))
     setNote(
       "effort must be off or one of " + opts.slice(1).join(", ") + " (smithy caps effort at " + effortMax() + ")",
@@ -132,13 +130,52 @@ function goal(arg: string, { s, setNote }: Ctx) {
   );
 }
 
-const toSettings = (part: string) => {
-  go({ name: "setup" });
-  setTimeout(() => document.getElementById("set-" + part)?.scrollIntoView({ block: "start" }), 300);
+/** PLACE is the page, or the part of Settings, each of these commands opens. */
+export const PLACE: Record<string, string> = {
+  new: "new",
+  sessions: "sessions",
+  agents: "agents",
+  bots: "bots",
+  decisions: "decisions",
+  board: "board",
+  plans: "plans",
+  stats: "stats",
+  bench: "bench",
+  memory: "memory",
+  projects: "projects",
+  skills: "skills",
+  import: "import",
+  automations: "automations",
+  workflows: "automations/workflows",
+  run: "automations/workflows",
+  cron: "automations/cron",
+  settings: "settings",
+  config: "settings",
+  set: "settings/advanced",
+  unset: "settings/advanced",
+  setup: "settings/agents",
+  agent: "settings/agents",
+  model: "settings/agents",
+  effort: "settings/agent",
+  welcome: "setup",
+  theme: "settings/appearance",
+  keys: "settings/keys",
+  key: "settings/keys",
+  serve: "settings/serve",
+  auto: "settings/serve",
+  prompt: "settings/serve",
+  channels: "settings/notify",
+  connect: "settings/servers",
+  servers: "settings/servers",
+  storage: "settings/storage",
+  doctor: "settings/doctor",
 };
+// pop opens one of the bar's menus.
+const pop = (which: string) => dispatchEvent(new CustomEvent("smithy:pop", { detail: which }));
+const toPlace = (a: string) => void (location.hash = "#/" + PLACE[a]);
 
 export function run(a: string, arg: string, ctx: Ctx): void {
-  const { s, pend, log, detail, setPick, setNote, setAccent, setDetail, setInfo, showTend } = ctx;
+  const { s, pend, log, detail, setPick, setNote, setDetail, setInfo, show } = ctx;
   const say = (p: Promise<unknown>, ok: string) =>
     p.then(
       () => setNote(ok),
@@ -154,8 +191,7 @@ export function run(a: string, arg: string, ctx: Ctx): void {
   else if (a === "btw") {
     if (!s || !arg) setNote(s ? "usage: /btw <question>" : "open a session first: /btw asks about the open session");
     else import("./btw").then((b) => b.open(s.id, arg));
-  } else if (a === "chill")
-    import("./chill").then((c) => (c.running() ? c.open(s?.id) : setNote("/chill plays while a turn runs")));
+  } else if (a === "chill") dispatchEvent(new CustomEvent("smithy:calm"));
   else if (a === "fork") {
     if (!s) setNote("open a session first: /fork forks the open session");
     else import("./fork").then((f) => f.fork(s.id, 0));
@@ -165,19 +201,19 @@ export function run(a: string, arg: string, ctx: Ctx): void {
   } else if (a === "handoff") {
     if (!s) setNote("open a session first: /handoff writes the open session's handoff");
     else import("./handoff").then((h) => h.run(s.id, arg, setNote));
-  } else if (a === "import") import("../import/importpick").then((i) => i.open(arg.trim()));
-  else if (a === "model") {
+  } else if (a === "compact") {
+    if (!s) setNote("open a session first: /compact sums up the start of the open session");
+    else import("./window").then((w) => w.compact(s.id));
+  } else if (a === "model") {
     if (s) setPick(true);
-    else toSettings("agents");
+    else toPlace(a);
   } else if (a === "theme" && (arg === "light" || arg === "dark" || arg === "toggle")) {
     if (arg !== current()) toggleTheme();
     setNote(current() + " mode");
   } else if (a === "theme" && THEMES.some((t) => t.name === arg)) {
-    const t = arg as ThemeName;
-    setAccent(t);
+    const t = THEMES.find((t) => t.name === arg)!.name;
     say(saveAccent(api, t), "theme " + t);
-  } else if (a === "theme") toSettings("theme");
-  else if (a === "mode") {
+  } else if (a === "mode") {
     const d = nextDetail(detail, arg);
     setDetail(d);
     setNote("transcript: " + d);
@@ -189,34 +225,26 @@ export function run(a: string, arg: string, ctx: Ctx): void {
       lines: ["#DAEMON LOG · " + log.length + " EVENTS", ...(log.length ? log : ["nothing yet"])],
     });
   else if (a === "links" && arg && s) say(addLink(s.id, arg.trim()), "linked " + arg.trim());
-  else if (a === "sidebar") {
-    if (document.querySelector<HTMLElement>(".rail:not(.sheet)")?.offsetParent)
-      setNote("the side panel is beside the chat");
-    else showTend();
-  } else if (a === "tend" || a === "links") {
-    const side = document.querySelector<HTMLElement>(".rail:not(.sheet) #" + a);
-    if (side?.offsetParent) side.scrollIntoView({ block: "start" });
-    else {
-      showTend();
-      setTimeout(() => document.querySelector(".rail.sheet #" + a)?.scrollIntoView({ block: "start" }), 300);
-    }
+  else if (a === "sidebar") show();
+  else if (a === "tend" || a === "tasks" || a === "links") {
+    // What is beside the chat needs one open.
+    if (s) show(a === "links" ? "Links" : "Team");
+    else if (a === "tasks") pop("all");
+    else setNote("open a session first: /" + a + " shows beside it");
   } else if (a === "key" && /^rm\s+\S+$/.test(arg)) {
     const svc = arg.split(/\s+/)[1];
     say(removeKey(svc), "removed the " + svc + " key");
-  } else if (a === "key") toSettings("keys");
-  else if (a === "ask") say(sampleAsk(arg), "a sample question is pinned: answer it here or in Decisions");
+  } else if (a === "ask") say(sampleAsk(arg), "a sample question is pinned: answer it here or in Decisions");
   else if (a === "answer") {
     const d = pend.find((x) => !s || x.session === s.id || !x.session);
     if (!d || !arg) setNote(d ? "usage: /answer <text>" : "no open decision");
     else say(decide(d.id, arg), "answered: " + arg);
   } else if (a === "serve" && (arg === "on" || arg === "off")) say(setServe(arg === "on"), "serve " + arg);
   else if (a === "auto" && (arg === "on" || arg === "off")) say(setAuto(arg === "on"), "auto " + arg);
-  else if (a === "auto") toSettings("serve");
   else if (a === "set" && arg.includes(" ")) {
     const [k, ...v] = arg.split(/\s+/);
     say(setSetting(k, v.join(" ")), "saved " + k);
   } else if (a === "unset" && arg) say(unsetSetting(arg), arg + " is back to its default");
-  else if (a === "set" || a === "unset") toSettings("settings");
   else if (a === "commits") {
     if (s) openCommits(s.id);
     else setNote("open a session first to see its history");
@@ -237,34 +265,7 @@ export function run(a: string, arg: string, ctx: Ctx): void {
     import("./usage")
       .then((u) => u.loadUsage(s?.id))
       .then(setInfo, (e) => setNote("error: " + String((e as Error).message ?? e)));
-  else if (a === "skills" || a === "keys" || a === "doctor" || a === "serve" || a === "prompt" || a === "channels")
-    toSettings(a);
-  else if (a === "connect" || a === "servers") toSettings("servers");
-  else if (a === "agent" || a === "setup") toSettings("agents");
-  else if (a === "welcome") go({ name: "setup" });
-  else if (a === "sessions") go({ name: "new" });
-  else if (a === "agents") go({ name: "usage" });
-  else if (a === "automations") go({ name: AUTOMATIONS });
-  else if (a === "settings" || a === "config") go({ name: "setup" });
-  else if (
-    a === "board" ||
-    a === "decisions" ||
-    a === "bench" ||
-    a === "memory" ||
-    a === "stats" ||
-    a === "plans" ||
-    a === "projects"
-  )
-    go({ name: a });
-  else if (a === "workflows" || a === "cron" || a === "run")
-    location.hash = "#/automations/" + (a === "cron" ? a : "workflows");
-  else if (a === "storage") location.hash = "#/settings/storage";
-  else if (a === "inbox") document.querySelector<HTMLElement>(".inbox .sph-popover__trigger")?.click();
-  else if (a === "tasks") {
-    const t = document.getElementById("tasks");
-    if (t) {
-      t.scrollIntoView({ block: "nearest" });
-      t.focus();
-    } else setNote("no background tasks yet: !&cmd starts one");
-  }
+  else if (a === "inbox") pop("inbox");
+  else if (a === "import" && arg) location.hash = "#/import?to=" + encodeURIComponent(arg.trim());
+  else if (PLACE[a]) toPlace(a);
 }

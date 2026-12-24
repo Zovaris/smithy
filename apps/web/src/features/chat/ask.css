@@ -1,0 +1,121 @@
+/* The question over the composer; .dec, .rich and .ro are in kit/pages.css. */
+.ask-done {
+  display: grid;
+  gap: 2px;
+  padding: 0 4px 12px;
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+.ask-done p {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 24px;
+}
+.ask-done b {
+  font-weight: 500;
+  color: var(--t-text);
+  flex: none;
+  max-width: 50%;
+}
+.ask-n {
+  flex: none;
+  align-self: flex-start;
+  font-size: 13px;
+  color: var(--t-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.ask-code {
+  margin: 12px 0 0;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: var(--t-bg);
+  overflow: auto;
+  max-height: 160px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ask-c em {
+  font-style: normal;
+  color: var(--t-ok-text);
+}
+.ask-c s {
+  text-decoration: none;
+  color: var(--t-fail-text);
+}
+.dec.card .rich > div[role] {
+  max-height: min(340px, 38dvh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dec.card .ro {
+  flex: none;
+}
+.dec.card .ro .tx b {
+  white-space: normal;
+}
+.dec.card .ro .tx .badge {
+  margin-left: 8px;
+}
+.dec.card .hd .tx b {
+  overflow-wrap: anywhere;
+}
+.dec.card .hd a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rich > .ask-pre {
+  display: block;
+  background: var(--t-bg);
+  border-radius: 13px;
+  padding: 13px 15px;
+  overflow: auto;
+  max-height: min(340px, 38dvh);
+  font-size: 13px;
+  line-height: 1.6;
+  scrollbar-width: thin;
+}
+.ask-pre img {
+  max-width: 100%;
+  border-radius: 9px;
+  display: block;
+}
+.ask-pre pre.hl {
+  display: block;
+  padding: 0;
+  background: none;
+  white-space: pre;
+}
+.ask-pre .q-add {
+  background: var(--t-add);
+}
+.ask-pre .q-del {
+  background: var(--t-del);
+}
+.ask-pre :is(.q-com, .q-hunk),
+.ask-pre .noimg {
+  color: var(--t-text-3);
+}
+.ask-pre .q-kw {
+  color: var(--t-ember);
+}
+.ask-pre .q-str {
+  color: var(--t-ok-text);
+}
+.ask-note,
+.ask-err {
+  margin-top: 12px;
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--t-text-2);
+  overflow-wrap: anywhere;
+}
+.ask-err {
+  color: var(--t-fail-text);
+}
+@media (max-width: 720px) {
+  .dec.card .rich > div[role],
+  .rich > .ask-pre {
+    max-height: 30dvh;
+  }
+}

@@ -1,0 +1,17 @@
+.cmd .runb-c {
+  white-space: pre;
+  scrollbar-width: none;
+}
+.cmd .runb {
+  flex: 1;
+  font:
+    13px/1.6 "Geist Mono",
+    ui-monospace,
+    monospace;
+}
+.runb-s {
+  align-self: center;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--t-text-2);
+}

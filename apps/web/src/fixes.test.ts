@@ -4,18 +4,6 @@ const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
-describe("changes chip", () => {
-  it("opens only the Changes in a side drawer on wider windows; the whole-panel sheet is the phone's", () => {
-    const main = read("./main.tsx").replace(/\s+/g, " ");
-    expect(main).toMatch(/className="delta rail-btn" onClick=\{\(\) => setSheet\("rail chg"\)\}/);
-    const css = read("./components/rail.css");
-    expect(css).toMatch(/@media \(min-width: 760px\) \{\s*\.rail\.sheet\.chg \{[^}]*left: auto/);
-    expect(read("./components/sidetabs.css").replace(/\s+/g, " ")).toContain(
-      '@media (min-width: 760px) { .rail.sheet.chg .stabs, .rail.sheet.chg .stab-body > :not([aria-label="Changes"]) { display: none; } }',
-    );
-  });
-});
-
 describe("plan pages", () => {
   it("have a back button and Esc to the level above", () => {
     const plans = read("./screens/plans.tsx");

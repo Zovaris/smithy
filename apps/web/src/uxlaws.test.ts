@@ -72,14 +72,3 @@ describe("usage page", () => {
     expect(t).not.toContain("groupAgents");
   });
 });
-
-describe("/btw pane", () => {
-  it("takes the side panel's column instead of adding a third one", () => {
-    expect(src("./features/chat/btw.css")).toMatch(
-      /min-width: 1280px[^}]*html\.btw-on \.app\.with-rail \{ margin-right: 0; \}[^}]*html\.btw-on \.app\.with-rail > \.rail:not\(\.sheet\) \{ visibility: hidden/s,
-    );
-  });
-  it("offers no Add to session for a failed answer", () => {
-    expect(src("./features/chat/btw.tsx")).toMatch(/\{!it\.err && \(?\s*<Button/);
-  });
-});
