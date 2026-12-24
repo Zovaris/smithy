@@ -733,6 +733,48 @@ type TaskOutput struct {
 	Cut    bool   `json:"cut,omitempty"`
 }
 
+// BotList is GET /v1/bots: the bots of this machine and what each one is doing. Editable is false for a
+// client that may not change them.
+type BotList struct {
+	Bots     []BotInfo `json:"bots"`
+	Dir      string    `json:"dir"`
+	Editable bool      `json:"editable"`
+}
+
+// BotInfo is one bot. Text is its whole file; Ours says it is the one that comes with smithy. State is
+// needs_you, working or idle, or off when the file has the mistake in Error.
+type BotInfo struct {
+	Name     string              `json:"name"`
+	About    string              `json:"about,omitempty"`
+	Path     string              `json:"path"`
+	Ours     bool                `json:"ours"`
+	Text     string              `json:"text"`
+	Error    string              `json:"error,omitempty"`
+	State    string              `json:"state"`
+	Runs     string              `json:"runs,omitempty"` // the agent and model it runs on; "" for the default
+	Effort   string              `json:"effort,omitempty"`
+	Skills   []string            `json:"skills,omitempty"`
+	Merges   string              `json:"merges"` // auto or manual, what counts now
+	Channels []BotChannel        `json:"channels"`
+	Waiting  []Decision          `json:"waiting"`
+	Sessions []Session           `json:"sessions"` // the newest ones
+	Routines []workflow.TaskInfo `json:"routines"`
+}
+
+// BotChannel is a chat channel a bot answers in; Error says why it is off.
+type BotChannel struct {
+	Name  string `json:"name"`
+	App   string `json:"app"`
+	Error string `json:"error,omitempty"`
+}
+
+// BotEdit is PUT /v1/bots/{name}. Was is the text the edit started from, "" for a new bot: a file that
+// changed since is not written over.
+type BotEdit struct {
+	Text string `json:"text"`
+	Was  string `json:"was"`
+}
+
 // CronList is GET /v1/cron: the scheduled tasks, the template gallery and the tasks
 // running now.
 type CronList struct {

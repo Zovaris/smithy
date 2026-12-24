@@ -47,6 +47,7 @@ const (
 	overlayWorkflows // /workflows
 	overlayScheduled // /cron: entries and templates
 	overlayChannels  // /channels: chat channels and bots
+	overlayBots      // /bots: the bots, or one of them
 	overlayConfig    // /config: every setting, grouped and searchable
 	overlayMCP       // /tools and /mcps
 	overlayQueue     // /queue: pending messages
@@ -486,6 +487,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openWorkflows()
 	case "cron":
 		return m.openScheduled()
+	case "bots":
+		return m.openBots()
 	case "run":
 		return m.runWorkflowCmd(arg)
 	case "serve", "set", "unset", "key", "keys", "doctor", "tend", "auto", "channels":
@@ -717,6 +720,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.scheduledKey(msg)
 	case overlayChannels:
 		return m.channelsKey(msg)
+	case overlayBots:
+		return m.botsKey(k)
 	case overlayHelp, overlayInfo:
 		if m.overlay == overlayInfo && m.info.urls != nil {
 			if n, cmd, ok := m.linksKey(k); ok {

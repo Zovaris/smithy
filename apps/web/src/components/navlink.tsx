@@ -10,6 +10,7 @@ export const ICON: Record<NavId, ShellIcon> = {
   stats: "chart",
   usage: "clock",
   bench: "gauge",
+  bots: "bot",
   automations: "bolt",
   memory: "book",
   settings: "gear",

@@ -42,6 +42,7 @@ const PAGE: Record<Page, ComponentType<{ onAction: (a: string) => void }>> = {
   usage: lazy(() => import("./screens/agents")),
   board: lazy(() => import("./screens/board")),
   bench: lazy(() => import("./screens/bench")),
+  bots: lazy(() => import("./screens/bots")),
   automations: lazy(() => import("./screens/automations")),
   memory: lazy(() => import("./screens/memory")),
   setup: lazy(() => import("./screens/setup")),
@@ -359,7 +360,7 @@ function App() {
           e.preventDefault();
           (e.code === "BracketLeft" ? toggleSide : toggleRail)();
         }
-        const p = e.shiftKey && NAV.find((x) => "Digit" + x.key === e.code);
+        const p = e.shiftKey && NAV.find((x) => (x.key === "-" ? "Minus" : "Digit" + x.key) === e.code);
         if (p) {
           e.preventDefault();
           go(p.view);

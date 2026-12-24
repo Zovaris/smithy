@@ -133,6 +133,7 @@ type chatView struct {
 	flowSt       workflowsView      // the open /workflows
 	schedSt      scheduledView      // the open /scheduled
 	chans        channelsView       // the open /channels
+	bots         botsView           // the open /bots
 	opener       func(string) error // opens a URL; nil: the default browser
 	mcp          mcpPanel
 	queue        queuePanel   // /queue state
@@ -835,6 +836,8 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.boardMoved(msg)
 	case workflowsMsg:
 		return m.workflowsLoaded(msg)
+	case botsMsg:
+		return m.botsLoaded(msg), nil
 	case scheduledMsg:
 		return m.scheduledLoaded(msg)
 	case channelsMsg:
@@ -930,6 +933,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.event(msg.Event.Kind, msg.Event.Session, msg.Event.Time, msg.Event.Data)
 			if m.last >= m.heldTo {
 				m.release()
+			}
+			if k := msg.Event.Kind; m.overlay == overlayBots && (k == daemon.KindSessionStarted || k == daemon.KindSessionStatus || k == daemon.KindAsked || k == daemon.KindAnswered || k == daemon.KindWorkflowRun) {
+				return m, tea.Batch(m.wait(), m.drain(), m.loadBots())
 			}
 			if m.overlay == overlayScheduled && msg.Event.Kind == daemon.KindWorkflowRun {
 				return m, tea.Batch(m.wait(), m.drain(), m.loadCron())
@@ -1552,6 +1558,8 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.scheduledBox(out, w, m.height)
 	case overlayChannels:
 		out = m.channelsBox(out, w, m.height)
+	case overlayBots:
+		out = m.botsBox(out, w, m.height)
 	}
 	if len(out) > m.height {
 		out = out[len(out)-m.height:]

@@ -1,0 +1,81 @@
+package daemon
+
+import (
+	"encoding/json"
+	"io"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/bots"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+)
+
+func TestBotsAreListedWithWhatTheyDo(t *testing.T) {
+	sv, c := routineServer(t)
+	answering(sv, "ok")
+	c.say("1", "", "hi")
+	c.see("t1", "ok")
+	run(t, sv, "digest")
+	s := c.session("t1")
+	if err := sv.askDecision(Decision{ID: "ask-1", Question: "Which one?", Options: []string{"a", "b"}, Session: s}); err != nil {
+		t.Fatal(err)
+	}
+	writeBot(t, "broken", "---\nmodle: x\n---\nHi.")
+	srv := httptest.NewServer(sv.Handler())
+	t.Cleanup(srv.Close)
+	call := func(method, path, body string) (api.BotList, int, string) {
+		res := do(t, method, srv.URL+path, body, auth)
+		b, _ := io.ReadAll(res.Body)
+		var l api.BotList
+		_ = json.Unmarshal(b, &l)
+		return l, res.StatusCode, string(b)
+	}
+	l, code, _ := call("GET", "/v1/bots", "")
+	if code != 200 || len(l.Bots) != 3 || l.Bots[0].Name != "smithy" || l.Bots[1].Name != "broken" || l.Bots[2].Name != "ideas" {
+		t.Fatalf("%d %+v", code, l)
+	}
+	if b := l.Bots[0]; b.State != StatusNeedsYou || len(b.Waiting) != 1 || len(b.Sessions) != 2 || b.Sessions[0].Instructions != "" || len(b.Routines) != 1 || len(b.Channels) != 1 || b.Channels[0].Name != "talk" || !b.Ours || b.Merges != "manual" {
+		t.Fatalf("%+v", b)
+	}
+	if b := l.Bots[1]; b.State != "off" || !strings.Contains(b.Error, "modle") {
+		t.Fatalf("%+v", b)
+	}
+	if b := l.Bots[2]; b.State != "idle" || b.About == "" {
+		t.Fatalf("%+v", b)
+	}
+
+	body := func(text, was string) string {
+		b, _ := json.Marshal(api.BotEdit{Text: text, Was: was})
+		return string(b)
+	}
+	if l, code, said := call("PUT", "/v1/bots/ops", body("---\nabout: Watches.\nautonomy: auto\n---\nWatch.", "")); code != 200 || len(l.Bots) != 4 || l.Bots[3].Merges != "auto" {
+		t.Fatalf("%d %s", code, said)
+	}
+	for name, q := range map[string][2]string{
+		"written over":  {"/v1/bots/ops", body("Other.", "")},
+		"a mistake":     {"/v1/bots/new", body("---\nautonomy: maybe\n---\nHi.", "")},
+		"nothing in it": {"/v1/bots/new", body("", "")},
+		"a bad name":    {"/v1/bots/New%2F..", body("Hi.", "")},
+	} {
+		if _, code, said := call("PUT", q[0], q[1]); code/100 != 4 {
+			t.Errorf("%s: %d %s", name, code, said)
+		}
+	}
+	if _, code, _ := call("DELETE", "/v1/bots/ops", ""); code != 200 {
+		t.Errorf("delete: %d", code)
+	}
+	if _, code, _ := call("DELETE", "/v1/bots/smithy", ""); code != 400 {
+		t.Errorf("deleted the one that ships: %d", code)
+	}
+	if err := bots.Save(bots.Main, "Mine."); err != nil {
+		t.Fatal(err)
+	}
+	if _, code, _ := call("DELETE", "/v1/bots/smithy", ""); code != 200 {
+		t.Errorf("back to the one that ships: %d", code)
+	}
+	if _, err := os.Stat(bots.Path(bots.Main)); err == nil {
+		t.Error("the file is still there")
+	}
+}

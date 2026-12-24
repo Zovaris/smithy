@@ -24,6 +24,7 @@ type workflowAPI interface {
 	Schedule(ctx context.Context, name string) (api.ScheduleDetail, error)
 	SetSchedule(ctx context.Context, name string, on bool) (workflow.SchedInfo, error)
 	Cron(ctx context.Context) (api.CronList, error)
+	Bots(ctx context.Context) (api.BotList, error)
 	SaveCron(ctx context.Context, sc workflow.Schedule) (workflow.SchedInfo, error)
 	RunCron(ctx context.Context, name string) error
 	RemoveSchedule(ctx context.Context, name string) error
@@ -336,6 +337,9 @@ func (m chatView) workflowDone(msg workflowDoneMsg) (tea.Model, tea.Cmd) {
 	if m.overlay == overlayScheduled {
 		return m, m.loadCron()
 	}
+	if m.overlay == overlayBots {
+		return m, m.loadBots()
+	}
 	return m, nil
 }
 
@@ -394,6 +398,9 @@ func (m chatView) workflowDetail(msg workflowDetailMsg) (tea.Model, tea.Cmd) {
 	}
 	m.info = infoPanel{title: title, lines: lines, scroll: true}
 	back := overlayWorkflows
+	if m.overlay == overlayBots {
+		back = overlayBots
+	}
 	if m.overlay == overlayScheduled {
 		back = overlayScheduled
 	}

@@ -952,6 +952,13 @@ func (c *Client) Cron(ctx context.Context) (CronList, error) {
 	return l, err
 }
 
+// Bots is GET /v1/bots.
+func (c *Client) Bots(ctx context.Context) (BotList, error) {
+	var l BotList
+	err := c.call(ctx, "GET", "/v1/bots", nil, &l)
+	return l, err
+}
+
 // SaveCron is PUT /v1/cron/{name}: a new or changed task.
 func (c *Client) SaveCron(ctx context.Context, sc workflow.Schedule) (workflow.SchedInfo, error) {
 	var in workflow.SchedInfo

@@ -231,6 +231,9 @@ first, with the file and line. When there is nothing, say so in one line. Change
 | `skills` | installed skills, separated by commas | Linked into its sessions, besides those of `kit.skills`. |
 | `autonomy` | `auto`, `manual` | `auto` merges by itself what it built. `manual` asks with a button. Unset, it follows the mode you choose in the chat (`auto.merge`: `main` is auto). |
 
+The Bots page of the web and desktop app, and `/bots` in the TUI, list them with what each one is doing. The
+page also writes and deletes the files.
+
 The header may be left out. A mistake in it is said in the chat when somebody writes to the bot. A change
 counts for new threads; a running one keeps the instructions it started with, but its skills and autonomy
 are read each time.

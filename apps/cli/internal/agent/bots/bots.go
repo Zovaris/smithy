@@ -3,17 +3,20 @@
 package bots
 
 import (
+	"cmp"
 	"embed"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
@@ -61,22 +64,83 @@ func Load(name string) (Bot, error) {
 	if !ValidName(name) {
 		return Bot{}, fmt.Errorf("bot %q: a name takes up to 32 lowercase letters, digits, - and _", name)
 	}
-	path := filepath.Join(Dir(), name+".md")
-	raw, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		if raw, err = own.ReadFile(name + ".md"); err != nil {
-			return Bot{}, fmt.Errorf("there is no bot %s: write it in %s", name, path)
-		}
-	}
+	raw, _, err := Text(name)
 	if err != nil {
-		return Bot{}, fmt.Errorf("bot %s: %w", name, err)
+		return Bot{}, err
 	}
-	b, err := parse(string(raw))
+	b, err := parse(raw)
 	if err != nil {
 		return Bot{}, fmt.Errorf("bot %s: %w", name, err)
 	}
 	b.Name = name
 	return b, nil
+}
+
+// Path is where the file of the bot name is, or would be.
+func Path(name string) string { return filepath.Join(Dir(), name+".md") }
+
+// Text is the whole file of the bot name; ours reports that it is the one that comes with smithy.
+func Text(name string) (s string, ours bool, err error) {
+	if !ValidName(name) {
+		return "", false, fmt.Errorf("bot %q: a name takes up to 32 lowercase letters, digits, - and _", name)
+	}
+	raw, err := os.ReadFile(Path(name))
+	if errors.Is(err, fs.ErrNotExist) {
+		if raw, err = own.ReadFile(name + ".md"); err != nil {
+			return "", false, fmt.Errorf("there is no bot %s: write it in %s", name, Path(name))
+		}
+		return string(raw), true, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("bot %s: %w", name, err)
+	}
+	return string(raw), false, nil
+}
+
+// Names lists every bot: Main first, then the others by name.
+func Names() []string {
+	var out []string
+	add := func(l []fs.DirEntry) {
+		for _, e := range l {
+			if n, ok := strings.CutSuffix(e.Name(), ".md"); ok && !e.IsDir() && ValidName(n) && n != Main && !slices.Contains(out, n) {
+				out = append(out, n)
+			}
+		}
+	}
+	l, _ := own.ReadDir(".")
+	add(l)
+	l, _ = os.ReadDir(Dir())
+	add(l)
+	slices.Sort(out)
+	return append([]string{Main}, out...)
+}
+
+// Ships reports whether a bot name comes with smithy, replaced or not.
+func Ships(name string) bool {
+	_, err := own.ReadFile(name + ".md")
+	return err == nil
+}
+
+// Save writes the file of the bot name, once it reads as one.
+func Save(name, text string) error {
+	if !ValidName(name) {
+		return fmt.Errorf("bot %q: a name takes up to 32 lowercase letters, digits, - and _", name)
+	}
+	if _, err := parse(text); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(Dir(), 0o700); err != nil {
+		return err
+	}
+	return fsx.WriteAtomic(Path(name), []byte(strings.TrimRight(text, "\n")+"\n"), 0o600)
+}
+
+// Remove deletes your file of the bot name; one that comes with smithy is itself again.
+func Remove(name string) error {
+	if _, ours, err := Text(name); err != nil || ours {
+		return cmp.Or(err, fmt.Errorf("the bot %s comes with smithy: it has no file to delete", name))
+	}
+	return os.Remove(Path(name))
 }
 
 // parse reads a bot file: "key: value" lines between two --- lines, which may be left out, then the
