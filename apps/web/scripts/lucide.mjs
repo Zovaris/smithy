@@ -28,6 +28,7 @@ const CORE = {
   x: "x",
 };
 const REST = {
+  adown: "arrow-down",
   archive: "archive",
   at: "at-sign",
   bell: "bell",

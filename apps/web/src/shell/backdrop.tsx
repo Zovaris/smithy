@@ -67,6 +67,12 @@ export function Backdrop({ on, w }: { on: boolean; w: number }) {
       });
   }, [kind, art]);
   useEffect(() => {
+    // Settings picked another painting: read the choice again.
+    const f = () => setArt(-1);
+    addEventListener("smithy:home-art", f);
+    return () => removeEventListener("smithy:home-art", f);
+  }, []);
+  useEffect(() => {
     const f = (e: Event) => setVis((e as CustomEvent<number>).detail / 100);
     addEventListener(HOME_VIS_EVENT, f);
     return () => removeEventListener(HOME_VIS_EVENT, f);

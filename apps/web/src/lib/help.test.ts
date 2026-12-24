@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { help } from "./settingsparts";
+import { help } from "./settingsnav";
 
 describe("setting help", () => {
   it("says what a switch does when it is on, in one sentence", () => {

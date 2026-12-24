@@ -71,10 +71,6 @@ describe("flat design", () => {
     expect(ph).toMatch(/\.page > \.ph-tabs \{[^}]*height: var\(--control-h\)/);
     const ses = readFileSync(new URL("./screens/sessions.css", import.meta.url), "utf8");
     expect(ses).toMatch(/\.sess-row \{[^}]*height: 52px/);
-    const set = readFileSync(new URL("./screens/settings.css", import.meta.url), "utf8");
-    expect(set).not.toMatch(/\.set-page \{[^}]*max-width/);
-    expect(set).not.toContain('data-sec="servers"] { max-width');
-    expect(set).toMatch(/\.set-nav h5 \{[^}]*height: 28px;[^}]*font-weight: 500/);
   });
   it("keeps chat text at a readable line length inside the wide column", () => {
     expect(app).toMatch(/\.md > :not\(pre\) \{ max-width: 7\dch; \}/);

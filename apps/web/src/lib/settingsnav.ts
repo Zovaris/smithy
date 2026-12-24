@@ -1,117 +1,102 @@
-// doctor, servers) around the config keys grouped by the daemon's `group`, else by key prefix.
+// The Settings pages: which section holds what, where each config key sits, how a key is edited and
+// the words it is described with. No drawing here (screens/settings).
 import { controlOf, type Control, type SettingRow } from "./parity";
 
-// The daemon's groups (config.Groups), in its order; an older daemon without `group` gets Advanced.
-const ORDER = ["Appearance", "Agent", "Models", "Workflow", "Tend", "Serve", "Notify", "Servers", "Advanced"];
-const PANELS = ["Appearance", "Models", "Serve", "Notify", "Servers", "Advanced"];
-
-export const slug = (s: string) => s.toLowerCase().replace(/\W+/g, "-");
-
-export const groupOf = (r: SettingRow) => r.group || "Advanced";
-
-// PANELED are keys a panel already edits (the theme picker, the Serve toggle, the default agent,
-// the session kit, the read-aloud voice, the desktop app's local daemon switch, Storage's worktree switch); they get no
-// second row.
-const PANELED = [
-  "ui.theme",
-  "ui.home_art",
-  "ui.home_art_vis",
-  "ui.transparency",
-  "ui.transparency_level",
-  "ui.voice",
-  "auto.paused",
-  "session.agent",
-  "kit.mcp",
-  "kit.skills",
-  "client.local_daemon",
-  "git.worktree_auto_remove",
+export type Section = { id: string; label: string; group: string; icon: string; about: string };
+const sec = (group: string, id: string, label: string, icon: string, about: string): Section => ({
+  id,
+  label,
+  group,
+  icon,
+  about,
+});
+export const SECTIONS: Section[] = [
+  sec("This device", "appearance", "Appearance", "palette", "How smithy looks on this device."),
+  sec("This device", "servers", "Servers", "server", "The machines where smithy runs, and how to move between them."),
+  sec("Agents and models", "agents", "Agents", "terminal", "The programs that do the work."),
+  sec("Agents and models", "models", "Models", "users", "Which model does what, and who takes over at a limit."),
+  sec("Agents and models", "sessions", "Sessions", "chat", "What a new coding session starts with."),
+  sec("Agents and models", "kit", "Session kit", "spark", "The tools and skills every agent gets."),
+  sec("Agents and models", "keys", "Keys", "key", "Kept on the daemon's machine and never shown in full again."),
+  sec("Automation", "workflow", "Workflow", "board", "How an idea becomes a merged change."),
+  sec("Automation", "tend", "Tend", "pulse", "Smithy watches your open pull requests and fixes what breaks."),
+  sec("Automation", "serve", "Serve", "play", "Work that starts without you."),
+  sec("Connections", "channels", "Channels", "chat", "Where your bots talk on Telegram, Slack and Discord."),
+  sec("Connections", "notifications", "Notifications", "bell", "What smithy tells you about, and where."),
+  sec("Connections", "devices", "Devices", "phone", "Phones and computers that can open this smithy."),
+  sec("System", "advanced", "Advanced", "settings", "Access, safety and how smithy runs."),
+  sec("System", "storage", "Storage", "db", "What smithy keeps on this disk."),
+  sec("System", "doctor", "Doctor", "shield", "Checks that what smithy needs is in place."),
 ];
 
-const own = (r: SettingRow) =>
-  !r.key.startsWith("roles.") && !r.key.startsWith("provider.") && !PANELED.includes(r.key);
+// Older addresses and the TUI's command names for the same pages.
+const ALIAS: Record<string, string> = {
+  harnesses: "kit",
+  skills: "kit",
+  agent: "sessions",
+  notify: "channels",
+  roster: "models",
+  "api-keys": "keys",
+  theme: "appearance",
+  prompt: "serve",
+};
 
-// titleOf is how a row reads: the daemon's label (the TUI's too), else the key.
-export const titleOf = (r: SettingRow) => r.label || r.key;
+// sectionOf is the <id> of #/setup/<id> or #/settings/<id>; "" when the address names none.
+export const sectionOf = (loc: string) => {
+  const id =
+    loc
+      .replace(/^#?\/?/, "")
+      .split("?")[0]
+      .split("/")[1] ?? "";
+  return ALIAS[id] ?? id;
+};
 
-// matchesRow is the settings filter: the label, the key or the meaning, ignoring case.
-export function matchesRow(r: SettingRow, q: string): boolean {
-  const t = q.trim().toLowerCase();
-  return !t || [r.label, r.key, r.meaning].some((x) => x?.toLowerCase().includes(t));
-}
-
-export type ConfigGroup = { id: string; label: string; rows: SettingRow[] };
-
-export function configGroups(rows: SettingRow[]): ConfigGroup[] {
-  const out: ConfigGroup[] = [];
-  for (const r of rows.filter(own)) {
-    const label = groupOf(r);
-    const g = out.find((x) => x.label === label);
-    if (g) g.rows.push(r);
-    else out.push({ id: slug(label), label, rows: [r] });
+// Settings opens on the section last viewed: a bare #/setup reads it from this device; a section
+// named in the link wins and becomes the last.
+const LAST = "smithy.settings.section";
+type Store = Pick<Storage, "getItem" | "setItem">;
+const local = (): Store | null => {
+  try {
+    return localStorage;
+  } catch {
+    return null;
   }
-  const at = (l: string) => (ORDER.includes(l) ? ORDER.indexOf(l) : ORDER.length);
-  return out.sort((a, b) => at(a.label) - at(b.label));
+};
+export function openSection(loc: string, store: Store | null = local()): string {
+  let want = sectionOf(loc);
+  if (!want) {
+    try {
+      want = store?.getItem(LAST) ?? "";
+    } catch {
+      want = "";
+    }
+  }
+  if (!SECTIONS.some((x) => x.id === want)) return "agents";
+  try {
+    store?.setItem(LAST, want);
+  } catch {
+    /* private mode: Settings opens on the first section */
+  }
+  return want;
 }
 
-// A page with many keys shows them under a few labels, Appearance's way. A part's keys are its
-// common rows; its `more` keys are the rarely changed ones, behind the page's one "Show advanced".
-// A key no part names (one a newer daemon adds) sits under More.
-type PartSpec = { label: string; keys: string[]; more?: string[] };
-const PARTS: Record<string, PartSpec[]> = {
-  appearance: [
-    { label: "Window", keys: ["ui.agent_tabs"] },
-    { label: "Motion", keys: ["ui.splash", "ui.reduce_motion"] },
-  ],
-  workflow: [
-    { label: "Task lists", keys: ["tasks.location", "tasks.commit", "tasks.ignore"] },
-    { label: "Branches & worktrees", keys: [], more: ["git.branch", "git.worktree"] },
-    { label: "Batches", keys: ["warden.merge", "warden.cleanup", "warden.max", "warden.mode", "warden.stuck_minutes"] },
-    { label: "Checks", keys: [], more: ["stack.test", "ci.none", "route.domain"] },
+// A section's config keys under its boxes. The common keys show; `more` waits behind "Show advanced".
+// A key no box names (one a newer daemon adds) sits under More in its group's section.
+export type Part = { label: string; keys: string[]; more?: string[] };
+export const PARTS: Record<string, Part[]> = {
+  appearance: [{ label: "Details", keys: ["ui.splash", "ui.voice", "ui.images", "ui.agent_tabs"] }],
+  models: [
+    { label: "By default", keys: ["session.model", "btw.model", "warden.worker_model"], more: ["pool.order"] },
     {
-      label: "Linear",
-      keys: [
-        "board.linear_sync",
-        "linear.team",
-        "linear.project",
-        "linear.milestone",
-        "linear.cycle",
-        "linear.initiative",
-        "linear.states",
-      ],
-      more: ["linear.key_env"],
+      label: "Decision model",
+      keys: ["decide.enabled", "decide.model", "decide.url"],
+      more: ["decide.key_env", "decide.timeout"],
     },
   ],
-  advanced: [
+  sessions: [
     {
-      label: "Daemon",
-      keys: ["daemon.mode", "daemon.linger"],
-      more: ["daemon.port", "daemon.socket"],
-    },
-    {
-      label: "Remote access",
-      keys: [
-        "daemon.listen",
-        "daemon.allow",
-        "remote.tailnet",
-        "remote.tailnet_name",
-        "remote.tailnet_tags",
-        "remote.tailnet_ephemeral",
-        "remote.tailnet_control_url",
-      ],
-    },
-    { label: "Web & security", keys: ["daemon.trusted_proxies", "daemon.origins"] },
-    { label: "GitHub webhooks", keys: ["webhooks.github_forward"], more: ["webhooks.github_events"] },
-    {
-      label: "Guard",
-      keys: ["guard.enabled", "guard.fetch_allow", "guard.fetch_block"],
-      more: ["guard.block", "guard.allow"],
-    },
-    { label: "Usage scripts", keys: [], more: ["usage.interval", "usage.timeout"] },
-  ],
-  agent: [
-    {
-      label: "Effort and limits",
-      keys: ["agent.effort", "agent.permissions", "agent.timeout", "ask.timeout", "agent.code_mode", "session.max"],
+      label: "How it works",
+      keys: ["agent.effort", "agent.permissions", "session.max", "agent.timeout", "ask.timeout", "agent.code_mode"],
     },
     { label: "Goals", keys: ["session.goal_max_turns", "session.goal_max_cost"] },
     {
@@ -128,19 +113,39 @@ const PARTS: Record<string, PartSpec[]> = {
     },
     { label: "Chat", keys: ["shell.background_after", "files.show_sensitive"] },
   ],
-  models: [
-    { label: "Models", keys: ["session.model", "btw.model", "warden.worker_model"], more: ["pool.order"] },
+  workflow: [
+    { label: "Task lists", keys: ["tasks.location", "tasks.commit", "tasks.ignore"] },
+    { label: "Batches", keys: ["warden.merge", "warden.cleanup", "warden.max", "warden.mode", "warden.stuck_minutes"] },
     {
-      label: "Decision model",
-      keys: ["decide.enabled", "decide.model", "decide.url"],
-      more: ["decide.key_env", "decide.timeout"],
+      label: "Linear",
+      keys: [
+        "board.linear_sync",
+        "linear.team",
+        "linear.project",
+        "linear.states",
+        "linear.milestone",
+        "linear.cycle",
+        "linear.initiative",
+      ],
+      more: ["linear.key_env"],
+    },
+    {
+      label: "This repo",
+      keys: ["git.verify_signatures"],
+      more: ["git.branch", "git.worktree", "stack.test", "ci.none", "route.domain"],
+    },
+  ],
+  tend: [
+    {
+      label: "Pull requests",
+      keys: ["tend.daemon", "tend.watch", "tend.label", "tend.offered", "watch.events", "watch.every", "watch.max"],
     },
   ],
   serve: [
+    { label: "Auto", keys: ["auto.enabled", "auto.agent", "auto.model", "auto.merge", "auto.retry_stronger"] },
     {
-      label: "Sources",
+      label: "Where work comes from",
       keys: [
-        "auto.enabled",
         "auto.sources",
         "auto.mode",
         "auto.label",
@@ -151,7 +156,6 @@ const PARTS: Record<string, PartSpec[]> = {
       ],
       more: ["auto.model_prefix", "auto.speed_prefix"],
     },
-    { label: "Workers", keys: ["auto.agent", "auto.model", "auto.merge", "auto.retry_stronger"] },
     {
       label: "Limits",
       keys: ["auto.max_per_day", "auto.max_cost_per_day", "auto.hours", "auto.session_hours"],
@@ -159,126 +163,169 @@ const PARTS: Record<string, PartSpec[]> = {
     },
     { label: "Sandbox", keys: ["auto.sandbox", "auto.sandbox_domains"], more: ["auto.sandbox_weaker_net"] },
   ],
-  notify: [
-    { label: "Alerts", keys: ["notify.kinds", "notify.style", "notify.telegram.chat", "connect.push.kinds"] },
+  notifications: [
     {
-      label: "Telegram",
-      keys: ["connect.telegram.notify", "connect.telegram.chat", "connect.telegram.kinds", "connect.telegram.users"],
+      label: "What they tell you",
+      keys: ["notify.kinds", "notify.style", "notify.telegram.chat", "connect.push.kinds"],
+    },
+  ],
+  channels: ["telegram", "slack", "discord"].map((a) => ({
+    label: a[0].toUpperCase() + a.slice(1) + " alerts",
+    keys: ["channel", "notify", "chat", "kinds", "users"].map((k) => `connect.${a}.${k}`),
+  })),
+  advanced: [
+    {
+      label: "Smithy in the background",
+      keys: ["daemon.mode", "daemon.linger"],
+      more: ["daemon.port", "daemon.socket"],
     },
     {
-      label: "Slack",
+      label: "Remote access",
       keys: [
-        "connect.slack.channel",
-        "connect.slack.notify",
-        "connect.slack.chat",
-        "connect.slack.kinds",
-        "connect.slack.users",
+        "daemon.listen",
+        "daemon.allow",
+        "remote.tailnet",
+        "remote.tailnet_name",
+        "remote.tailnet_tags",
+        "remote.tailnet_ephemeral",
+        "remote.tailnet_control_url",
       ],
     },
+    { label: "Web and security", keys: ["daemon.trusted_proxies", "daemon.origins"] },
+    { label: "GitHub webhooks", keys: ["webhooks.github_forward"], more: ["webhooks.github_events"] },
     {
-      label: "Discord",
-      keys: [
-        "connect.discord.channel",
-        "connect.discord.notify",
-        "connect.discord.chat",
-        "connect.discord.kinds",
-        "connect.discord.users",
-      ],
+      label: "Guard",
+      keys: ["guard.enabled", "guard.fetch_allow", "guard.fetch_block"],
+      more: ["guard.block", "guard.allow"],
     },
+    { label: "Usage scripts", keys: [], more: ["usage.interval", "usage.timeout"] },
   ],
 };
 
-// shown leaves out a deprecated key nobody set and the tailnet node's settings while it is off.
-function shown(r: SettingRow, rows: SettingRow[]): boolean {
-  if (r.key.startsWith("remote.tailnet_")) return rows.find((x) => x.key === "remote.tailnet")?.value === "on";
-  return true;
-}
-
-export type Part = { label: string; rows: SettingRow[]; more: SettingRow[] };
-
-// partsOf is a page's rows under its labels, or undefined for a page shown as one list.
-export function partsOf(id: string, rows: SettingRow[]): Part[] | undefined {
-  const spec = PARTS[id];
-  if (!spec) return undefined;
-  const named = spec.flatMap((p) => [...p.keys, ...(p.more ?? [])]);
-  const pick = (keys: string[]) => rows.filter((r) => keys.includes(r.key) && shown(r, rows));
-  return [
-    ...spec.map((p) => ({ label: p.label, rows: pick(p.keys), more: pick(p.more ?? []) })),
-    { label: "More", rows: rows.filter((r) => !named.includes(r.key)), more: [] },
-  ];
-}
-
-export function appearanceParts(rows: SettingRow[]): { label: string; rows: SettingRow[] }[] {
-  return partsOf("appearance", rows)!.map(({ label, rows }) => ({ label, rows }));
-}
-
-// "Show advanced" is remembered on this device, for every page.
-const ADV = "smithy.settings.advanced";
-export function advancedShown(store: Store | null = local()): boolean {
-  try {
-    return store?.getItem(ADV) === "1";
-  } catch {
-    return false;
-  }
-}
-export function showAdvanced(on: boolean, store: Store | null = local()) {
-  try {
-    store?.setItem(ADV, on ? "1" : "0");
-  } catch {
-    /* private mode: the disclosure starts closed */
-  }
-}
-
-export type Section = { id: string; label: string; group?: string };
-
-// HEADINGS put the sections under a few headings in the side list; a section not named here
-// (a group a newer daemon adds) sits under System.
-const HEADINGS: [string, string[]][] = [
-  ["This device", ["servers"]],
-  ["Agents and models", ["agents", "kit", "harnesses", "keys", "agent", "models"]],
-  ["Interface", ["appearance"]],
-  ["Automation", ["workflow", "tend", "serve"]],
-  ["Connections", ["notify", "devices"]],
-  ["System", ["advanced", "storage", "doctor"]],
+// OWN are keys a panel already edits (the theme tiles, the movement switches, the default agent, the
+// session kit, the desktop app's daemon switch, Storage's worktree switch): no second row.
+const OWN = [
+  "ui.theme",
+  "ui.home_art",
+  "ui.home_art_vis",
+  "ui.transparency",
+  "ui.transparency_level",
+  "ui.reduce_motion",
+  "auto.paused",
+  "session.agent",
+  "kit.mcp",
+  "kit.skills",
+  "client.local_daemon",
+  "git.worktree_auto_remove",
 ];
-const headingOf = (id: string) => HEADINGS.findIndex(([, ids]) => ids.includes(id));
+const GROUPS: Record<string, string> = {
+  Appearance: "appearance",
+  Agent: "sessions",
+  Models: "models",
+  Workflow: "workflow",
+  Tend: "tend",
+  Serve: "serve",
+  Notify: "notifications",
+  Servers: "advanced",
+};
 
-const HEAD: Section[] = [
-  { id: "agents", label: "Agents" },
-  { id: "kit", label: "Session kit" },
-  { id: "harnesses", label: "Harnesses" },
-  { id: "keys", label: "API keys" },
-];
-const TAIL: Section[] = [
-  { id: "devices", label: "Devices" },
-  { id: "storage", label: "Storage" },
-  { id: "doctor", label: "Doctor" },
-];
+const own = (r: SettingRow) => !r.key.startsWith("roles.") && !r.key.startsWith("provider.") && !OWN.includes(r.key);
 
-// NAMES are the side list's words for a daemon group whose own name reads too close to another
-const NAMES: Record<string, string> = { Agent: "Sessions", Models: "Roster" };
+export const groupOf = (r: SettingRow) => r.group || "Advanced";
 
-export function sections(groups: ConfigGroup[]): Section[] {
-  const mid: Section[] = groups.map((g) => ({ id: g.id, label: g.label }));
-  for (const p of PANELS) {
-    if (mid.some((s) => s.id === slug(p))) continue;
-    const i = mid.findIndex((s) => ORDER.indexOf(s.label) > ORDER.indexOf(p) || !ORDER.includes(s.label));
-    mid.splice(i < 0 ? mid.length : i, 0, { id: slug(p), label: p });
-  }
-  const at = (id: string) => (headingOf(id) < 0 ? HEADINGS.length - 1 : headingOf(id));
-  for (const x of mid) x.label = NAMES[x.label] ?? x.label;
-  return [...HEAD, ...mid, ...TAIL]
-    .map((x, i) => ({ ...x, group: HEADINGS[at(x.id)][0], i }))
-    .sort((a, b) => at(a.id) - at(b.id) || a.i - b.i)
-    .map(({ id, label, group }) => ({ id, label, group }));
+// placeOf is where a config key is edited, "" when a panel of its own edits it.
+export function placeOf(r: SettingRow): { sec: string; part: string; more: boolean } | null {
+  if (!own(r)) return null;
+  for (const [s, parts] of Object.entries(PARTS))
+    for (const p of parts) {
+      if (p.keys.includes(r.key)) return { sec: s, part: p.label, more: false };
+      if (p.more?.includes(r.key)) return { sec: s, part: p.label, more: true };
+    }
+  return { sec: GROUPS[groupOf(r)] ?? "advanced", part: "More", more: false };
 }
 
-// sectionOf is the <id> of #/settings/<id> or #/setup/<id>; "" is the first section.
-export const sectionOf = (loc: string) =>
-  loc
-    .replace(/^#?\/?/, "")
-    .split("?")[0]
-    .split("/")[1] ?? "";
+// shown leaves out the tailnet node's settings while the node is off.
+const shown = (r: SettingRow, rows: SettingRow[]) =>
+  !r.key.startsWith("remote.tailnet_") || rows.find((x) => x.key === "remote.tailnet")?.value === "on";
+
+export type Boxed = { label: string; rows: SettingRow[]; more: SettingRow[] };
+
+// partsOf is a section's rows under its boxes, in the order PARTS names them.
+export function partsOf(id: string, rows: SettingRow[]): Boxed[] {
+  const out: Boxed[] = [...(PARTS[id] ?? []), { label: "More", keys: [] }].map((p) => ({
+    label: p.label,
+    rows: [],
+    more: [],
+  }));
+  const spec = PARTS[id] ?? [];
+  for (const r of rows) {
+    const at = placeOf(r);
+    if (at?.sec !== id || !shown(r, rows)) continue;
+    const b = out.find((x) => x.label === at.part)!;
+    (at.more ? b.more : b.rows).push(r);
+  }
+  for (const [i, p] of spec.entries()) {
+    const order = [...p.keys, ...(p.more ?? [])];
+    for (const l of [out[i].rows, out[i].more]) l.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  }
+  return out.filter((x) => x.rows.length || x.more.length);
+}
+
+// titleOf is how a row reads: the daemon's label (the TUI's too), else the key.
+export const titleOf = (r: SettingRow) => r.label || r.key;
+export const rowId = (key: string) => "s-" + key.replace(/\W/g, "-");
+
+// matchesRow is the settings search: the label, the key or the meaning, ignoring case.
+export function matchesRow(r: SettingRow, q: string): boolean {
+  const t = q.trim().toLowerCase();
+  return !t || [r.label, r.key, r.meaning].some((x) => x?.toLowerCase().includes(t));
+}
+
+export type Found = { sec: string; id: string; t: string; d: string; more?: boolean };
+
+// PANELS are the settings that are not one config key each, for the search.
+const found = (sec: string, id: string, t: string, d: string): Found => ({ sec, id, t, d });
+export const PANELS: Found[] = [
+  found("appearance", "set-mode", "Light or dark", "Mode: system, light or dark."),
+  found("appearance", "set-theme", "Colours", "The colour theme, shared with the terminal."),
+  found("appearance", "set-home", "Behind the home", "Background: glow, painting, lines or none."),
+  found("appearance", "set-forge", "The forge", "Fire at both sides of a chat while someone works."),
+  found("appearance", "set-still", "Reduce motion", "No movement, the same states."),
+  found("appearance", "set-glass", "Translucent window", "Transparency in the desktop app."),
+  found("servers", "set-servers", "Servers", "Switch, rename, remove or make a server the default."),
+  found("servers", "set-add-server", "Add a server", "A join string, an address or a machine on your tailnet."),
+  found("servers", "set-local", "Start smithy when the app opens", "Desktop app: the local daemon."),
+  found("agents", "set-agents", "Agents", "Install, set a key and pick the agent new sessions start with."),
+  found("models", "set-roster", "Models in order", "Levels, roles and fallbacks of each model."),
+  found("models", "set-roles", "Roles", "What each role is for and what it may call."),
+  found("models", "set-limits", "Spawn depth and running agents", "Limits of agents inside agents."),
+  found("models", "set-providers", "Your own providers", "Custom OpenAI or Anthropic compatible services."),
+  found("kit", "set-mcp", "smithy MCP server", "Smithy's own tools for every agent."),
+  found("kit", "set-skills", "Skills", "Which skills every agent gets."),
+  found("kit", "set-harnesses", "Installed in each agent", "Install or update smithy skills."),
+  found("keys", "set-keys", "API keys", "Store, replace or remove a key."),
+  found("channels", "set-channels", "Chat channels", "Telegram, Slack and Discord: add, test, who answers."),
+  found("channels", "set-bots", "Channel bots", "Replace or remove a bot's token."),
+  found("notifications", "set-device", "Notify this device", "Browser and desktop notifications."),
+  found("devices", "set-devices", "Paired devices", "Revoke a phone or a computer."),
+  found("devices", "set-pair", "Pair a device", "Full access or read only, with a QR code."),
+  found("advanced", "set-hosts", "Suggested sites", "Sites the guard may let agents open."),
+  found("storage", "set-disk", "Disk use", "Sessions, database, logs and caches."),
+  found("storage", "set-worktrees", "Worktrees", "Delete worktrees, or delete them after the merge."),
+  found("doctor", "set-doctor", "Doctor", "Run the checks again."),
+];
+
+export function search(q: string, rows: SettingRow[]): Found[] {
+  const t = q.trim().toLowerCase();
+  if (!t) return [];
+  const keys = rows.flatMap((r) => {
+    const at = placeOf(r);
+    return at && shown(r, rows) && matchesRow(r, t)
+      ? [{ sec: at.sec, id: rowId(r.key), t: titleOf(r), d: plainHelp(r.key) ?? r.meaning, more: at.more }]
+      : [];
+  });
+  return [...PANELS.filter((x) => (x.t + " " + x.d).toLowerCase().includes(t)), ...keys];
+}
 
 const KINDS = [
   "pr_ready",
@@ -415,7 +462,7 @@ const PLAIN: Record<string, string> = {
   "auto.sandbox_domains": "More sites a sandboxed worker may reach, besides GitHub and the model APIs.",
   "auto.sandbox_weaker_net": "On macOS, lets gh and other Go tools check certificates inside the sandbox.",
   "agent.effort": "How hard every agent smithy starts thinks.",
-  "agent.permissions": "bypass: agents run any command without asking. For a container or machine of their own.",
+  "agent.permissions": "Everything: agents run any command without asking. For a container or machine of their own.",
   "agent.timeout": "Minutes before a headless agent is stopped. 0: no limit.",
   "ask.timeout": "Minutes smithy waits for your answer to a decision before it picks. 0: wait for you.",
   "agent.code_mode": "API agents may also run small sandboxed JavaScript programs.",
@@ -448,47 +495,36 @@ const PLAIN: Record<string, string> = {
 // plainHelp is a setting's help in plain words, or undefined to show the daemon's own text.
 export const plainHelp = (key: string): string | undefined => PLAIN[key];
 
+// help is a row's description. A toggle's config text says what "true" does ("true shows ..."); its
+// row says what the on state does, in one sentence, and the toggle itself shows the default.
+export function help(meaning: string, toggle: boolean): string {
+  if (!toggle) return sentence(meaning);
+  const off = /^false(?: skips |: driven CLIs don't get )(.+?)\s*(?:\(|;|$)/.exec(meaning);
+  if (off) return (meaning.startsWith("false:") ? "Gives driven CLIs " : "Plays ") + off[1] + ".";
+  const on = /^true\s+(.+?)\s*(?:;|$)/.exec(meaning);
+  return on ? on[1][0].toUpperCase() + on[1].slice(1).replace(/\s*\([^)]*\)\s*$/, "") + "." : sentence(meaning);
+}
+
+// sentence writes the daemon's text (lower case, no full stop) as a sentence.
+const sentence = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) + (/[.!?:…)]$/.test(t) ? "" : ".") : t);
+
 // testLine is a "Send test" result line in plain words; the daemon's no-connector error names keys.
 export const testLine = (l: string): string =>
   /no chat connector is set up/i.test(l) ? "No channel is set up yet: add one first." : l;
 
-// Settings opens on the section last viewed (the button, ⌥0, Back and reopen, a relaunch): a bare
-// #/settings reads it from this device; a section named in the link wins and becomes the last.
-// A section not listed yet (its group arrives with the settings) is kept, not overwritten.
-const LAST = "smithy.settings.section";
-type Store = Pick<Storage, "getItem" | "setItem">;
-const local = (): Store | null => {
+// "Show advanced" is remembered on this device, for every page.
+const ADV = "smithy.settings.advanced";
+export function advancedShown(store: Store | null = local()): boolean {
   try {
-    return localStorage;
+    return store?.getItem(ADV) === "1";
   } catch {
-    return null;
+    return false;
   }
-};
-export function openSection(loc: string, nav: Section[], store: Store | null = local()): string {
-  let want = sectionOf(loc);
-  if (!want) {
-    try {
-      want = store?.getItem(LAST) ?? "";
-    } catch {
-      want = "";
-    }
-  }
-  const id = nav.find((x) => x.id === want)?.id;
-  if (!id) return nav.find((x) => x.id === "agents")?.id ?? nav[0]?.id ?? "agents";
-  try {
-    store?.setItem(LAST, id);
-  } catch {
-    /* private mode: Settings opens on the first section */
-  }
-  return id;
 }
-
-/**
- * saveNote is what the settings head says about saving: the Roster keeps an edit only on its Save
- * roster button; other sections with settings, Appearance, Kit and a filter save as you change them.
- */
-export function saveNote(sec: string, q: string, rows: number): string {
-  if (q.trim()) return "Saved as you change it";
-  if (sec === "models") return "Changes keep when you save the roster";
-  return sec === "appearance" || sec === "kit" || rows > 0 ? "Saved as you change it" : "";
+export function showAdvanced(on: boolean, store: Store | null = local()) {
+  try {
+    store?.setItem(ADV, on ? "1" : "0");
+  } catch {
+    /* private mode: the disclosure starts closed */
+  }
 }
