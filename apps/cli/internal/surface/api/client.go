@@ -1052,6 +1052,11 @@ func (b *BusClient) Routine(ctx context.Context, req RoutineReq) (string, error)
 	return b.tool(ctx, "routine", req)
 }
 
+// Wake is POST /v1/bus/wake: when the session comes back to its conversation by itself.
+func (b *BusClient) Wake(ctx context.Context, req WakeReq) (string, error) {
+	return b.tool(ctx, "wake", req)
+}
+
 // TaskRun is POST /v1/bus/task: a background task for this session.
 func (b *BusClient) TaskRun(ctx context.Context, req TaskRunReq) (TaskRunView, error) {
 	var v TaskRunView

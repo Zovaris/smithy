@@ -43,12 +43,13 @@ type Server struct {
 	// Connectors builds the chat connectors from the current config (nil: connect.FromConfig).
 	Connectors func() ([]connect.Connector, error)
 	// Chat, when set, is the running chat hub's channels (ChatRun); nil: a change needs a restart.
-	Chat    *ChatRun
-	pastes  pastes
-	chatBuf map[string]string // a chat session's answer so far, sent when its turn ends
-	st      *store.Store
-	token   string
-	allow   []string
+	Chat       *ChatRun
+	pastes     pastes
+	chatBuf    map[string]string    // a chat session's answer so far, sent when its turn ends
+	pullLooked map[string]time.Time // when WakeDue last read a pull request
+	st         *store.Store
+	token      string
+	allow      []string
 	// AllowFrom, when set, is daemon.allow read now, so smithy remote on applies without a restart.
 	AllowFrom func() []string
 	// ID is this daemon's id (daemon.id), in hello so a client notices another daemon at its URL.
@@ -212,7 +213,7 @@ func (sv *Server) apply(e store.Event) {
 		}
 	case KindSessionLimits:
 		sv.applyLimits(e.Data, e.Time)
-	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
+	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionWakes, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
 		sv.applySession(e)
 	case KindRouted:
 		var r struct{ ID string }
@@ -472,8 +473,10 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/bus/merge", busTool(sv.MergePR))
 	mux.HandleFunc("POST /v1/bus/issue", busTool(sv.MakeIssue))
 	mux.HandleFunc("POST /v1/bus/routine", busTool(sv.Routine))
+	mux.HandleFunc("POST /v1/bus/wake", busTool(sv.Wake))
 	mux.HandleFunc("GET /v1/bus/task/{id}", sv.busTaskOutput)
 	mux.HandleFunc("PUT /v1/sessions/{id}/goal", sv.setSessionGoal)
+	mux.HandleFunc("DELETE /v1/sessions/{id}/wakes/{wake}", sv.cancelWake)
 	mux.HandleFunc("PUT /v1/sessions/{id}/archive", sv.archiveSession)
 	mux.HandleFunc("GET /v1/projects", sv.listProjects)
 	mux.HandleFunc("POST /v1/projects", sv.addProject)

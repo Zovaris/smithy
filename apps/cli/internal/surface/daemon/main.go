@@ -77,6 +77,7 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   POST /v1/sessions/{id}/handoff {"to","path"}: a subagent writes a handoff file (to starts a session on another agent with it)
   PUT  /v1/sessions/{id}/goal    {"goal"}: pin a goal ("" clears); each turn carries it and the
                                  daemon sends the next turn until GOAL MET/BLOCKED or a cap
+  DELETE /v1/sessions/{id}/wakes/{wake}: a bot no longer comes back to that conversation by itself
   PUT  /v1/sessions/{id}/archive {"archived"}: hide it from session lists, or bring it back
   GET  /v1/usage/limits          each agent's plan windows (5 hour, weekly) from every source smithy has
   GET  /v1/migrate/sessions      ?limit=: the newest Claude Code, Codex and OpenCode sessions on this machine
@@ -405,6 +406,7 @@ func foreground(ctx context.Context, o runOpts) int {
 		api.RunTails(tctx, time.Second, &Tail{Path: events.File(), Source: "tail:events"}, &Tail{Path: events.ProxyFile(), Source: ProxySource})
 	})
 	spawn(func() { api.ExpireSecrets(tctx, time.Second) })
+	spawn(func() { api.RunWakes(tctx, time.Minute) })
 	spawn(func() { api.PickUpEvery(tctx, time.Second) })
 	api.Tend = NewTender()
 	api.Tend.Sources = func() []TendRef { return mergeRefs(TendSources(), api.SessionTendRefs()) }

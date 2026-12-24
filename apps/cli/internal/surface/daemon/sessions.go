@@ -116,6 +116,7 @@ type live struct {
 	mail             []Mail
 	sent             []time.Time
 	goalBase         float64
+	woke             int // how many times it came back by itself since a person wrote
 	compaction       compactionRecord
 	compactRequested bool
 	compactWake      chan struct{}
@@ -206,6 +207,10 @@ func (sv *Server) applySession(e store.Event) {
 	case KindSessionGoal:
 		if l := sv.sessions[e.Session]; l != nil {
 			sv.applyGoal(l, e.Data)
+		}
+	case KindSessionWakes:
+		if l := sv.sessions[e.Session]; l != nil {
+			applyWakes(l, e.Data)
 		}
 	case KindSessionArchive:
 		var a struct{ Archived bool }
@@ -678,6 +683,9 @@ func (sv *Server) SendSession(id, msg, by string) error {
 
 func (sv *Server) queueLocked(l *live, msg, by string) error {
 	sv.goalResumeLocked(l, by)
+	if l.woke > 0 && byPerson(by) {
+		_ = sv.setWakesLocked(l, l.s.Wakes, 0)
+	}
 	select {
 	case l.inbox <- msg:
 	default:

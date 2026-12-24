@@ -216,10 +216,12 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 		return
 	}
 	if e.Kind == KindSessionCache { // a turn ended: each message gets its own answer, also when more wait
-		h.Reply(ctx, s, seq, strings.ToValidUTF8(buf[s], ""))
-		delete(buf, s)
 		mine, rest, _ := strings.Cut(buf["asked|"+s], ",")
-		if buf["asked|"+s] = rest; mine != "other" {
+		if mine != "itself" || !quiet(buf[s]) {
+			h.Reply(ctx, s, seq, strings.ToValidUTF8(buf[s], ""))
+		}
+		delete(buf, s)
+		if buf["asked|"+s] = rest; mine != "other" && mine != "itself" {
 			h.Answered(s)
 		}
 		return
@@ -237,10 +239,13 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 		}
 		if d["role"] == "user" { // turns take the messages in this order, some written outside the chat
 			app, _, _ := strings.Cut(d["by"], ":")
-			if connect.AppName(app) != "" {
+			switch {
+			case connect.AppName(app) != "":
 				buf["asked|"+s] += "chat,"
-			} else {
+			case byPerson(d["by"]):
 				buf["asked|"+s] += "other,"
+			default:
+				buf["asked|"+s] += "itself,"
 			}
 		}
 		return
