@@ -22,7 +22,7 @@ describe("memory toolbar", () => {
 
 describe("Fitts targets", () => {
   it("the composer's send and stop are at least 32px", () => {
-    expect(src("./app.css")).toMatch(/:root:root :is\(\.sph-icon-button[^)]*\) \{ width: var\(--control-h\)/);
+    expect(Number(/\s\.send \{[^}]*? height: (\d+)px/.exec(src("./kit/kit.css"))?.[1])).toBeGreaterThanOrEqual(32);
   });
   it("one Stop per session view: the composer's, not a second one in the header", () => {
     expect(src("./main.tsx")).not.toContain(">Stop<Kbd");

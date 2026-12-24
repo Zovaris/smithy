@@ -34,7 +34,7 @@
 }
 /* Md's headings are sized for a chat; a document reads larger. */
 .pl-doc .md .md-h1 {
-  font-size: 18px;
+  font-size: 17px;
 }
 .pl-doc .md .md-h2 {
   font-size: 16px;
