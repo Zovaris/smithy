@@ -64,7 +64,7 @@ func (sv *Server) CompactSession(id string) error {
 		if rf == nil {
 			rf = DefaultRunner
 		}
-		agent, model, dir, instructions := l.s.Agent, l.s.Model, l.s.Dir, l.s.Instructions
+		agent, model, dir, instructions, bot := l.s.Agent, l.s.Model, l.s.Dir, l.s.Instructions, l.s.Bot
 		sv.mu.Unlock()
 		fresh, err := rf(agent, model, dir, filepath.Join(SessionsDir(), id))
 		if err != nil {
@@ -72,7 +72,7 @@ func (sv *Server) CompactSession(id string) error {
 			return nil
 		}
 		sv.setBus(fresh, id)
-		instruct(fresh, instructions)
+		instruct(fresh, instructions, bot)
 		sv.mu.Lock()
 		if l.runner == nil || l.stopped {
 			ctx, cancel := context.WithCancel(sv.ctx())

@@ -1,0 +1,237 @@
+package daemon
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/bots"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
+)
+
+const (
+	aPull = "https://github.com/o/r/pull/7"
+	aHead = "0123456789abcdef0123456789abcdef01234567"
+)
+
+type github struct {
+	v      mergeable
+	why    string
+	none   bool
+	merged []string
+	fail   error
+}
+
+func fakeGitHub(t *testing.T) *github {
+	g := &github{v: mergeable{Title: "Add a page", Head: aHead, Base: "main"}}
+	view, block, merge := pullView, pullBlock, pullMerge
+	t.Cleanup(func() { pullView, pullBlock, pullMerge = view, block, merge })
+	pullView = func(string) (mergeable, error) { return g.v, nil }
+	pullBlock = func(string, string) (string, bool) { return g.why, g.none }
+	pullMerge = func(pr, head string) error { g.merged = append(g.merged, pr+"@"+head); return g.fail }
+	return g
+}
+
+func writeBot(t *testing.T, name, s string) {
+	t.Helper()
+	if err := os.MkdirAll(bots.Dir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bots.Dir(), name+".md"), []byte(s), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func botServer(t *testing.T) (*Server, string) {
+	t.Helper()
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	sv.Runners = func(string, string, string, string) (Runner, error) {
+		return &fakeRunner{fn: func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) { return "ok", nil }}, nil
+	}
+	sv.Route = sv.RouteIntake(nil)
+	return sv, t.TempDir()
+}
+
+func TestABotMergesOnlyWhatIsReady(t *testing.T) {
+	sv, dir := botServer(t)
+	g := fakeGitHub(t)
+	writeBot(t, "auto", "---\nautonomy: auto\nmodel: claude\n---\nBuild.")
+	s, err := sv.ChatStart(connect.Request{Text: "hi", Project: dir, As: "auto"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	merge := func(pr string) (string, error) {
+		return sv.MergePR(context.Background(), sv.BusKey(s), api.MergeReq{PR: pr, Checked: "ran it"})
+	}
+	for _, c := range []struct {
+		name, why string
+		none      bool
+		said      string
+	}{
+		{"red", "checks red: test", false, "Fix that first."},
+		{"running", "pending: checks running", false, "call merge again"},
+		{"closed", "it is merged", false, "it is merged"},
+	} {
+		g.why, g.none = c.why, c.none
+		if said, err := merge(aPull); err != nil || !strings.Contains(said, c.said) || len(g.merged) != 0 {
+			t.Errorf("%s: %q %v %v", c.name, said, err, g.merged)
+		}
+	}
+	g.why, g.none = "pending: no checks yet", true
+	if said, err := merge(aPull); err != nil || !strings.Contains(said, "Merged into main.") || !strings.Contains(said, "no checks") || strings.Join(g.merged, "") != aPull+"@"+aHead {
+		t.Fatalf("no checks: %q %v %v", said, err, g.merged)
+	}
+	g.v.Fork = true
+	if _, err := merge(aPull); err == nil || len(g.merged) != 1 {
+		t.Errorf("a fork: %v %v", err, g.merged)
+	}
+	for _, bad := range []string{"7", "--admin", "https://github.com/o/r/pull/7 --admin", "file:///etc"} {
+		if _, err := merge(bad); err == nil {
+			t.Errorf("%q taken", bad)
+		}
+	}
+	other, err := sv.StartSession("claude", dir, "hi", "local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sv.MergePR(context.Background(), sv.BusKey(other.ID), api.MergeReq{PR: aPull, Checked: "x"}); err == nil {
+		t.Error("a session that is no bot merged")
+	}
+}
+
+func TestAManualBotAsksBeforeItMerges(t *testing.T) {
+	sv, dir := botServer(t)
+	g := fakeGitHub(t)
+	writeBot(t, "careful", "---\nautonomy: manual\n---\nBuild.")
+	if err := config.Set(config.UserFile(), "auto.merge", "main"); err != nil {
+		t.Fatal(err)
+	}
+	s, err := sv.ChatStart(connect.Request{Text: "hi", Project: dir, As: "careful"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask := func() string {
+		t.Helper()
+		if said, err := sv.MergePR(context.Background(), sv.BusKey(s), api.MergeReq{PR: aPull, Checked: "42 tests pass"}); err != nil || !strings.Contains(said, "button") {
+			t.Fatalf("%q %v", said, err)
+		}
+		sv.mu.Lock()
+		defer sv.mu.Unlock()
+		for id, d := range sv.decisions {
+			if strings.HasPrefix(id, "pr:") && d.Outcome == nil {
+				if !strings.Contains(d.Question, "42 tests pass") || !strings.Contains(d.Question, "Its checks passed") {
+					t.Fatalf("question %q", d.Question)
+				}
+				return id
+			}
+		}
+		t.Fatal("nothing asked")
+		return ""
+	}
+	answer := func(id, a string) {
+		t.Helper()
+		if _, err := sv.Answer(id, a, "discord:5"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	said := func(want string) {
+		t.Helper()
+		for range 400 {
+			evs, err := sv.st.Since(0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, e := range evs {
+				if e.Kind == KindSessionNotice && strings.Contains(string(e.Data), want) {
+					return
+				}
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		t.Fatalf("never said %q", want)
+	}
+	answer(ask(), leaveMerge)
+	id := ask()
+	g.v.Head = strings.Repeat("a", 40)
+	answer(id, mergeIt)
+	said("changed since you were asked")
+	id = ask()
+	g.why = "checks red: test"
+	answer(id, mergeIt)
+	said("checks red: test")
+	if len(g.merged) != 0 {
+		t.Fatal(g.merged)
+	}
+	g.why = ""
+	answer(ask(), mergeIt)
+	said("Merged into main.")
+}
+
+func TestABotWithoutAutonomyFollowsTheMode(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	if mergesItself("") {
+		t.Fatal("manual is the default")
+	}
+	if err := config.Set(config.UserFile(), "auto.merge", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if !mergesItself("") || mergesItself("gone") {
+		t.Fatal("auto mode merges, a bot that cannot be read asks")
+	}
+}
+
+func TestAChannelsBotRunsOnItsOwnModel(t *testing.T) {
+	sv, dir := botServer(t)
+	writeBot(t, "kimi", "---\nmodel: opencode:zen/kimi-k3\n---\nBe Kimi.")
+	id, err := sv.ChatStart(connect.Request{Text: "hi", Project: dir, As: "kimi", Prompt: "Be brief."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sv.mu.Lock()
+	s := sv.sessions[id].s
+	sv.mu.Unlock()
+	if s.Bot != "kimi" || s.Agent != "opencode" || s.Model != "zen/kimi-k3" || s.Instructions != "Be Kimi.\n\nBe brief." {
+		t.Fatalf("%+v", s)
+	}
+	for as, want := range map[string]string{"gone": "there is no bot gone", "typo": "does not know"} {
+		writeBot(t, "typo", "---\nrol: x\n---\nx")
+		if _, err := sv.ChatStart(connect.Request{Text: "hi", Project: dir, As: as}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", as, err)
+		}
+	}
+}
+
+func TestGhMergeInABotSessionPointsToTheTool(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	real, sdir := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(real, "gh"), []byte("#!/bin/sh\necho real \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := gatedPath(sdir, real+":/usr/bin:/bin")
+	gh := func(args ...string) (string, error) {
+		c := exec.Command(filepath.Join(sdir, "bin", "gh"), args...)
+		c.Env = []string{"PATH=" + path}
+		b, err := c.CombinedOutput()
+		return string(b), err
+	}
+	for _, a := range [][]string{{"pr", "merge", "7"}, {"pr", "-R", "o/r", "merge", "7"}} {
+		var ee *exec.ExitError
+		if out, err := gh(a...); !errors.As(err, &ee) || !strings.Contains(out, "the tool merge") {
+			t.Errorf("%v: %q %v", a, out, err)
+		}
+	}
+	if out, err := gh("pr", "create", "--title", "a b"); err != nil || out != "real pr create --title a b\n" {
+		t.Errorf("%q %v", out, err)
+	}
+	if got := gatedPath(sdir, "/nowhere"); got != "/nowhere" {
+		t.Error(got)
+	}
+}

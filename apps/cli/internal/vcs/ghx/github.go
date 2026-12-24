@@ -287,10 +287,10 @@ func prNumber(ref string) (string, int, error) {
 	return repo, prs[0].Number, nil
 }
 
-const viewFields = "number,title,url,state,mergeable,reviewDecision,statusCheckRollup,headRefName,baseRefName,headRefOid,isDraft,headRepositoryOwner,comments,reviews,mergeCommit"
+const viewFields = "number,title,url,state,mergeable,reviewDecision,statusCheckRollup,headRefName,baseRefName,headRefOid,isDraft,headRepositoryOwner,comments,reviews,mergeCommit,isCrossRepository"
 
 const viewQuery = `query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){
-  url number title state mergeable reviewDecision isDraft headRefName baseRefName headRefOid mergeCommit{oid}
+  url number title state mergeable reviewDecision isDraft isCrossRepository headRefName baseRefName headRefOid mergeCommit{oid}
   headRepositoryOwner{login} comments{totalCount} reviews{totalCount}
   commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
     __typename ... on CheckRun{name status conclusion startedAt completedAt detailsUrl} ... on StatusContext{context state targetUrl}}}}}}}}}}`
@@ -324,6 +324,7 @@ func PRView(ref string, v any) error {
 						Mergeable           string          `json:"mergeable"`
 						ReviewDecision      *string         `json:"reviewDecision"`
 						IsDraft             bool            `json:"isDraft"`
+						CrossRepository     bool            `json:"isCrossRepository"`
 						HeadRefName         string          `json:"headRefName"`
 						BaseRefName         string          `json:"baseRefName"`
 						HeadRefOid          string          `json:"headRefOid"`
@@ -457,7 +458,10 @@ func PRCreate(base, head, title, bodyFile string, draft bool) (string, error) {
 }
 
 // PRMerge merges a PR with method merge, rebase or squash.
-func PRMerge(ref, method string) error {
+func PRMerge(ref, method string) error { return PRMergeAt(ref, method, "") }
+
+// PRMergeAt is PRMerge of the commit head only: a pull request that moved on since is not merged.
+func PRMergeAt(ref, method, head string) error {
 	if method != "merge" && method != "rebase" && method != "squash" {
 		return fmt.Errorf("merge method must be merge, rebase or squash, not %q", method)
 	}
@@ -465,7 +469,11 @@ func PRMerge(ref, method string) error {
 		return fmt.Errorf("not a pull request: %q", ref)
 	}
 	return via(func() error {
-		_, err := Run("gh", "pr", "merge", ref, "--"+method)
+		args := []string{"pr", "merge", ref, "--" + method}
+		if head != "" {
+			args = append(args, "--match-head-commit", head)
+		}
+		_, err := Run("gh", args...)
 		return err
 	}, func() error {
 		repo, num, err := prNumber(ref)
@@ -476,7 +484,11 @@ func PRMerge(ref, method string) error {
 		if err != nil {
 			return err
 		}
-		return call("PUT", "/repos/"+o+"/"+n+"/pulls/"+strconv.Itoa(num)+"/merge", map[string]string{"merge_method": method}, nil)
+		body := map[string]string{"merge_method": method}
+		if head != "" {
+			body["sha"] = head
+		}
+		return call("PUT", "/repos/"+o+"/"+n+"/pulls/"+strconv.Itoa(num)+"/merge", body, nil)
 	})
 }
 

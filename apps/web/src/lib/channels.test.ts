@@ -82,11 +82,12 @@ describe("the channel form", () => {
       "project",
       "users",
       "kinds",
+      "as",
       "prompt",
     ]);
     expect(fieldsOf(l, change(l, f, { mode: "ideas" }))).not.toContain("prompt");
     const alerts = fieldsOf(l, change(l, f, { mode: "notify" }));
-    for (const k of ["trigger", "project", "prompt"]) expect(alerts).not.toContain(k);
+    for (const k of ["trigger", "project", "as", "prompt"]) expect(alerts).not.toContain(k);
   });
   it("asks for a token only when the bot has none", () => {
     const l = list();
@@ -117,13 +118,15 @@ describe("the channel form", () => {
       token: " xoxb ",
       socket: "xapp",
       users: "U1, U2\nU3",
+      as: "ideas",
       prompt: "hi",
       project: "/code",
     };
     const s = editOf(l, change(l, f, { mode: "notify" }));
     expect(s.bot).toEqual({ token: "xoxb", socket: "xapp" });
     expect(s.edit).toMatchObject({ rev: "r1", at: -1, key: "" });
-    expect(s.edit.channel).toMatchObject({ name: "team", bot: "beta", trigger: "", project: "", prompt: "" });
+    expect(s.edit.channel).toMatchObject({ name: "team", bot: "beta", trigger: "", project: "", as: "", prompt: "" });
+    expect(editOf(l, f).edit.channel.as).toBe("ideas");
     expect(s.edit.channel.users).toEqual(["U1", "U2", "U3"]);
     expect(JSON.stringify(s.edit)).not.toContain("xoxb");
     expect(editOf(l, formOf(l, null)).bot).toBeUndefined();

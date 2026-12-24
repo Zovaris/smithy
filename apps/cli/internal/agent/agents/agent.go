@@ -151,6 +151,9 @@ const ProfileEnv = "SMITHY_AGENT_PROFILE"
 // one of an agent it starts.
 const ChatEnv = "SMITHY_CHAT"
 
+// BotSkillsEnv is the skills of the bot that answers, comma-separated: linked in besides kit.skills.
+const BotSkillsEnv = "SMITHY_BOT_SKILLS"
+
 // WorkerEnv names a warden worker's item (<batch>/<item>); commands only the orchestrator or the
 // user may run (smithy auto report) refuse when it is set.
 const WorkerEnv = "SMITHY_WARDEN_ITEM"
@@ -773,7 +776,7 @@ func withPath(a []string, path string) []string {
 // Env is the worker's environment: base without the parent harness's variables, with
 // WARDEN_HARNESS and the AGENT_* run variables set.
 func Env(base []string, s Spec, o Options) []string {
-	drop := map[string]bool{roles.ProviderEnv: true, ProfileEnv: true, sandbox.SandboxRoleEnv: true, WorkerEnv: true, ChatEnv: true, "WARDEN_HARNESS": true, "AGENT_PROMPT_FILE": true, "AGENT_MODEL": true, "AGENT_READONLY": true, "AGENT_EFFORT": true}
+	drop := map[string]bool{roles.ProviderEnv: true, ProfileEnv: true, sandbox.SandboxRoleEnv: true, WorkerEnv: true, ChatEnv: true, BotSkillsEnv: true, "WARDEN_HARNESS": true, "AGENT_PROMPT_FILE": true, "AGENT_MODEL": true, "AGENT_READONLY": true, "AGENT_EFFORT": true}
 	if len(o.PoolEnv) > 0 {
 		for _, k := range PoolDropEnv {
 			drop[k] = true

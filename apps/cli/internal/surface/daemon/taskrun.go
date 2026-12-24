@@ -399,8 +399,15 @@ func (l localTasker) TaskOutput(_ context.Context, id string) (TaskOut, error) {
 
 // SetTasks gives an API session task_run and task_output.
 func (r *apiRunner) SetTasks(sv *Server, key string) {
+	var chat []mcp.Tool
 	if config.MCPToolAllowed("model") {
-		r.model = mcp.APITools([]mcp.Tool{mcp.ModelTool(func() (mcp.Modeler, error) { return localTasker{sv, key}, nil })})
+		chat = append(chat, mcp.ModelTool(func() (mcp.Modeler, error) { return localTasker{sv, key}, nil }))
+	}
+	if config.MCPToolAllowed("merge") {
+		chat = append(chat, mcp.MergeTool(func() (mcp.Merger, error) { return localTasker{sv, key}, nil }))
+	}
+	if len(chat) > 0 {
+		r.model = mcp.APITools(chat)
 	}
 	if !config.MCPToolAllowed("task_run") {
 		return

@@ -86,3 +86,18 @@ channels of a bot share its one connection, because a bot token has a single rec
   `auto.statuses` or `auto.spec_statuses`, or the opt-in label, outranks it, so a person approves or asks
   for a spec with one move and never has to remove a label. The spec step outranks the opt-in label. A
   board task with no Linear issue has a status only with the spec step on; else the label is removed.
+
+## Amendment: a bot is a file (TK-209, TK-208)
+
+- **What answers in a channel is data too**: `~/.smithy/bots/<name>.md`, named by the channel's `as`. The
+  field `bot` stays what it was, the connection and its token: one token can carry several bots in several
+  channels.
+- **A Markdown file with a short header**, as skills are, instead of a setting: instructions are prose
+  that people edit and share. An unknown key is an error, so a typo never passes for a setting.
+- **The main bot is one of them**, built in and replaceable by a file of the same name. Nothing in the code
+  asks which bot it is; a bot that needed code of its own would mean the design is wrong.
+- **Code keeps the limits**: who is heard (`users`), secrets, and the merge. The bot says a pull request is
+  ready, and the daemon checks it and decides by `autonomy` whether to merge or to ask. It works the same
+  on every harness, because it is an MCP tool and not a permission rule of one of them.
+- **The merge guard is not a wall**: the session has a GitHub token, so only a branch rule on GitHub stops
+  an agent that means to get around it.

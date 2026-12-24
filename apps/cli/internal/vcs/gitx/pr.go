@@ -227,23 +227,35 @@ func prMerge(args []string) int {
 // smithy verify, so no checks, only skipped ones, a required check missing or a push younger
 // than Grace is never green.
 func MergeBlock(ref, cwd string) string {
+	why, _ := mergeBlock(ref, cwd)
+	return why
+}
+
+// MergeBlockUnchecked is MergeBlock for one who merges with a person or a run to answer for it: none
+// is true when all that is missing is a check, because the project has none or ci.none is on.
+func MergeBlockUnchecked(ref, cwd string) (why string, none bool) { return mergeBlock(ref, cwd) }
+
+func mergeBlock(ref, cwd string) (why string, none bool) {
 	var v prView
 	if err := ghx.PRView(ref, &v); err != nil {
-		return err.Error()
+		return err.Error(), false
 	}
 	if jqText(v.State) != "OPEN" {
-		return "it is " + strings.ToLower(jqText(v.State))
+		return "it is " + strings.ToLower(jqText(v.State)), false
 	}
 	head := jqText(v.HeadRefOid)
 	repo := PRRepo(jqText(v.URL))
-	ci := WithNoCI(InGrace(Evaluate(v.StatusCheckRollup, Required(repo, v.BaseRefName)), PushedAt(cwd, v.HeadRefName, head), time.Now()), cwd, head)
+	required, pushed := Required(repo, v.BaseRefName), PushedAt(cwd, v.HeadRefName, head)
+	seen := Evaluate(v.StatusCheckRollup, required)
+	ci := WithNoCI(InGrace(seen, pushed, time.Now()), cwd, head)
+	none = len(required) == 0 && (NoCI() || seen.State == "none" && !pushed.IsZero() && time.Since(pushed) >= Grace)
 	switch {
 	case ci.State == "red":
-		return "checks red: " + strings.Join(ci.Failed, ",")
+		return "checks red: " + strings.Join(ci.Failed, ","), false
 	case !ci.Green():
-		return "pending: " + ci.Why
+		return "pending: " + ci.Why, none
 	}
-	return ""
+	return "", false
 }
 
 // withoutPRHint drops the remote's "Create a pull request" hint block from git push output.

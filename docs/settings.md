@@ -170,10 +170,11 @@ change counts in a few seconds without a restart: open threads and running sessi
 | `users` | list of user ids | Who is heard there. Unset or empty, nobody. |
 | `kinds` | list of `notify.kinds`, `pr_merged`, `ci_red`, `report` | Alerts it gets. Unset, a `notify` channel gets those of `notify.kinds` or, while that is unset too, its default ones plus `pr_merged` and `ci_red`; a chat or ideas channel gets only what its own sessions and ideas send. An idea's questions, plan and result always go to its own thread, and to no other channel. |
 | `prompt` | text, up to 4000 characters | Instructions for the sessions of a `chat` channel, also in the threads of its ideas. It grants no permission. |
+| `as` | name of a [bot file](#bots) | Which bot answers in a `chat` channel. Unset, `smithy`. |
 | `bot` | name, up to 32 lowercase letters, digits, `-` and `_` | Which of the app's bots it uses. Unset, `default`. See [Several bots](#several-bots). |
 
 An entry with a mistake is off and says why in `/channels`; the others keep working. A channel with a
-`project` or a `prompt` always runs on the server that has the bot, whatever `/server` says.
+`project`, a `prompt` or an `as` always runs on the server that has the bot, whatever `/server` says.
 
 ### Several bots
 
@@ -199,6 +200,42 @@ one bot answers:
    has the sender in `users` and whose `trigger` lets it in.
 
 Messages from bots are never heard, smithy's own included, so bots do not answer each other.
+
+### Bots
+
+Who answers in a chat channel is a bot, and a bot is a file: `~/.smithy/bots/<name>.md`, a short header
+and its instructions. The bot `smithy` comes with smithy: it talks, builds what you ask for on a branch,
+shows it and merges it. A file `smithy.md` of yours replaces it. Any other bot needs no code: write its
+file and name it in the channel's `as`.
+
+```markdown
+---
+about: Turns loose ideas into clear issues.
+role: plan
+skills: grill-me
+autonomy: manual
+---
+You help people shape an idea. Ask one question at a time, and write no code.
+```
+
+| Header | Values | Meaning |
+|---|---|---|
+| `about` | text | What it is for. |
+| `model` | `<agent>` or `<agent>:<model>` | What it runs on. Unset, the model of new sessions. |
+| `role` | a role of the [roster](autonomous.md) | Instead of `model`: the cheapest model of the roster with that role. |
+| `effort` | as in `agent.effort` | Its effort. |
+| `skills` | installed skills, separated by commas | Linked into its sessions, besides those of `kit.skills`. |
+| `autonomy` | `auto`, `manual` | `auto` merges by itself what it built. `manual` asks with a button. Unset, it follows the mode you choose in the chat (`auto.merge`: `main` is auto). |
+
+The header may be left out. A mistake in it is said in the chat when somebody writes to the bot. A change
+counts for new threads; a running one keeps the instructions it started with, but its skills and autonomy
+are read each time.
+
+What a bot may not do is in code, not in its file. A merge goes through the tool `merge`: smithy reads the
+pull request on GitHub and refuses it while a check fails or still runs, when it comes from a fork, or when
+it changed after you were asked. A project with no checks at all can be merged, and the question or the
+answer says so. `gh pr merge` in a bot's session is turned away to that tool. This stops a mistake, not an
+agent set on getting around it: for that, protect the branch on GitHub.
 
 ### Channels from older settings
 

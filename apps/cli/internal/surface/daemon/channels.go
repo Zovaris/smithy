@@ -94,7 +94,7 @@ func (sv *Server) channelList(r *http.Request) api.ChannelList {
 		Rev: v.Rev, Editable: r.Header.Get("X-Smithy-Who") == "local", Error: errText(v.Err)}
 	for _, s := range v.Channels {
 		c := api.Channel{Key: s.Key(), At: s.At, Name: text.Clean(s.Name), App: text.Clean(s.App), Bot: text.Clean(s.Bot), Channel: text.Clean(s.ID),
-			Mode: text.Clean(s.Mode), Trigger: text.Clean(s.Trigger), Project: text.Clean(s.Project), Prompt: s.Prompt,
+			Mode: text.Clean(s.Mode), Trigger: text.Clean(s.Trigger), Project: text.Clean(s.Project), Prompt: s.Prompt, As: text.Clean(s.As),
 			Users: append([]string{}, s.Users...), Kinds: append([]string{}, s.Kinds...), From: s.From, Error: text.Clean(s.Err),
 			Locked: s.Locked, Older: s.Older(), Shared: sharedNote(v, s)}
 		if c.Error == "" && sv.Chat != nil {
@@ -166,7 +166,7 @@ func (sv *Server) saveChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	c := q.Channel
 	from, to, err := connect.Save(q.Rev, connect.Target{At: q.At, Key: q.Key}, connect.Channel{Name: c.Name, App: c.App, Bot: c.Bot, ID: strings.TrimSpace(c.Channel),
-		Mode: c.Mode, Trigger: c.Trigger, Project: c.Project, Users: c.Users, Kinds: c.Kinds, Prompt: c.Prompt})
+		Mode: c.Mode, Trigger: c.Trigger, Project: c.Project, Users: c.Users, Kinds: c.Kinds, Prompt: c.Prompt, As: c.As})
 	if err != nil {
 		refuseChange(w, err)
 		return

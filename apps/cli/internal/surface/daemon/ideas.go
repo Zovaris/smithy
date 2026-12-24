@@ -938,6 +938,10 @@ func (sv *Server) RouteIntake(next func(Decision, Outcome) error) func(Decision,
 			sv.answerModel(d, o)
 			return nil
 		}
+		if strings.HasPrefix(d.ID, "pr:") {
+			go sv.answerMerge(d, o)
+			return nil
+		}
 		if id == "" {
 			if next == nil {
 				return nil

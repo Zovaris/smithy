@@ -1026,6 +1026,13 @@ func (b *BusClient) Model(ctx context.Context, req ModelReq) (string, error) {
 	return out.Text, err
 }
 
+// Merge is POST /v1/bus/merge: merges a pull request, or asks the person of this session's chat.
+func (b *BusClient) Merge(ctx context.Context, req MergeReq) (string, error) {
+	var out struct{ Text string }
+	err := b.call(ctx, "POST", "/v1/bus/merge", req, &out)
+	return out.Text, err
+}
+
 // TaskRun is POST /v1/bus/task: a background task for this session.
 func (b *BusClient) TaskRun(ctx context.Context, req TaskRunReq) (TaskRunView, error) {
 	var v TaskRunView

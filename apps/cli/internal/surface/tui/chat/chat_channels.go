@@ -475,7 +475,7 @@ func newChannelForm(v channelsView, c *api.Channel) *channelForm {
 	was := *c
 	f.was = &was
 	for k, s := range map[string]string{"name": c.Name, "app": c.App, "bot": c.Bot, "channel": c.Channel, "mode": c.Mode, "trigger": c.Trigger,
-		"project": c.Project, "users": strings.Join(c.Users, ", "), "prompt": c.Prompt} {
+		"project": c.Project, "users": strings.Join(c.Users, ", "), "prompt": c.Prompt, "as": c.As} {
 		f.v[k] = s
 	}
 	for _, k := range c.Kinds {
@@ -546,13 +546,13 @@ func (f *channelForm) shown(v channelsView) (out []string) {
 	}
 	out = append(out, "users", "kinds")
 	if f.v["mode"] == "chat" {
-		out = append(out, "prompt")
+		out = append(out, "as", "prompt")
 	}
 	return out
 }
 
 var channelLabels = map[string]string{"name": "Name", "app": "App", "bot": "Bot", "botname": "New bot's name", "token": "Bot token", "socket": "App-level token",
-	"channel": "Channel id", "mode": "Mode", "trigger": "Hears", "project": "Project", "users": "User ids", "kinds": "Alerts", "prompt": "Prompt"}
+	"channel": "Channel id", "mode": "Mode", "trigger": "Hears", "project": "Project", "users": "User ids", "kinds": "Alerts", "prompt": "Prompt", "as": "Answers as"}
 
 // The choices of the fields that are cycled, by stored value.
 var channelOpts = map[string][][2]string{
@@ -611,6 +611,8 @@ func (f *channelForm) help(v channelsView, field string) string {
 			return "enter chooses; none chosen sends the usual ones."
 		}
 		return "enter chooses alerts about other work to post there too; none by default."
+	case "as":
+		return "The bot: a file in ~/.smithy/bots, without .md. Empty is smithy itself."
 	case "prompt":
 		return "Instructions for the sessions it starts. It grants no permission."
 	}
@@ -862,7 +864,7 @@ func (m chatView) saveForm() (tea.Model, tea.Cmd) {
 		f.errs = map[string]string{"token": "type the new token"}
 		return m, nil
 	}
-	c := api.Channel{Name: val("name"), App: app, Bot: bot, Channel: val("channel"), Mode: f.v["mode"], Trigger: val("trigger"), Project: val("project"), Prompt: val("prompt"),
+	c := api.Channel{Name: val("name"), App: app, Bot: bot, Channel: val("channel"), Mode: f.v["mode"], Trigger: val("trigger"), Project: val("project"), Prompt: val("prompt"), As: val("as"),
 		Users: strings.FieldsFunc(f.v["users"], func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }), Kinds: f.kindList(*v)}
 	e := api.ChannelEdit{Rev: v.l.Rev, At: -1, Channel: c}
 	if f.was != nil {

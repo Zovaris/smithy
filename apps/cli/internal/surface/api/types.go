@@ -25,6 +25,13 @@ type ModelReq struct {
 	Scope  string `json:"scope"`
 }
 
+// MergeReq is a pull request a chat session wants merged, for the MCP tool merge. Checked is what the
+// session ran on it and what came out, in its own words.
+type MergeReq struct {
+	PR      string `json:"pr"`
+	Checked string `json:"checked"`
+}
+
 // BusStartReq is what a session asks for when it starts a child session.
 type BusStartReq struct {
 	Agent   string `json:"agent"`
@@ -43,6 +50,7 @@ type Channel struct {
 	Name    string   `json:"name"`
 	App     string   `json:"app"`
 	Bot     string   `json:"bot"`
+	As      string   `json:"as,omitempty"` // the bot file it answers as
 	Channel string   `json:"channel"`
 	Mode    string   `json:"mode"`
 	Trigger string   `json:"trigger,omitempty"`
@@ -304,12 +312,14 @@ type Session struct {
 	Effort   string `json:"effort,omitempty"`
 	Dir      string `json:"dir"`
 	// Instructions are the standing ones of a session in a chat, the channel's prompt last.
-	Instructions string    `json:"instructions,omitempty"`
-	Title        string    `json:"title"`
-	Status       string    `json:"status"`
-	Detail       string    `json:"detail,omitempty"`
-	Created      time.Time `json:"created"`
-	Updated      time.Time `json:"updated"`
+	Instructions string `json:"instructions,omitempty"`
+	// Bot is the bot that answers in a chat session.
+	Bot     string    `json:"bot,omitempty"`
+	Title   string    `json:"title"`
+	Status  string    `json:"status"`
+	Detail  string    `json:"detail,omitempty"`
+	Created time.Time `json:"created"`
+	Updated time.Time `json:"updated"`
 	// Active is the last message in the session, you or the agent; its start before one.
 	Active time.Time    `json:"active,omitempty"`
 	Usage  *usage.Usage `json:"usage,omitempty"`
