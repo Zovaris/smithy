@@ -7,14 +7,16 @@ import (
 	"slices"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 )
 
-// APITools offers MCP tools to smithy's API loop with the same validation and output caps.
+// APITools offers MCP tools to smithy's API loop with the same validation and output caps, without
+// the ones the user turned off (mcp.tools.<name>).
 type APITools []Tool
 
 func (t APITools) find(name string) (Tool, bool) {
 	i := slices.IndexFunc(t, func(x Tool) bool { return x.Name == name })
-	if i < 0 {
+	if i < 0 || !config.MCPToolAllowed(name) {
 		return Tool{}, false
 	}
 	return t[i], true
@@ -24,6 +26,9 @@ func (t APITools) find(name string) (Tool, bool) {
 func (t APITools) Specs() []apiloop.ToolSpec {
 	out := make([]apiloop.ToolSpec, 0, len(t))
 	for _, x := range t {
+		if !config.MCPToolAllowed(x.Name) {
+			continue
+		}
 		s, _ := json.Marshal(x.Schema)
 		out = append(out, apiloop.ToolSpec{Name: x.Name, Description: x.Description, Schema: s})
 	}

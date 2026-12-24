@@ -55,6 +55,8 @@ func (sv *Server) changeMCP(w http.ResponseWriter, r *http.Request) {
 		err = config.ChangeMCPServer(change.Name, change.Action, config.MCPServer{Argv: change.Argv, URL: change.URL, Tools: change.Tools, Enabled: change.Enabled})
 	case change.Kind == "tool" && change.Action == "enable" && slices.Contains(mcp.BuiltinNames(), change.Name):
 		err = config.Set(config.UserFile(), "mcp.tools."+change.Name, strconv.FormatBool(change.Enabled))
+	case change.Kind == "tool" && change.Action == "enable" && change.Name == codeModeTool:
+		err = config.Set(config.UserFile(), "agent.code_mode", strconv.FormatBool(change.Enabled))
 	default:
 		writeJSON(w, 400, map[string]string{"error": "unknown MCP setting"})
 		return

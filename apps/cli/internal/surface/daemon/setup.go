@@ -79,12 +79,28 @@ func skillDesc(path string) string {
 			continue
 		}
 		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		if strings.HasPrefix(v, ">") || strings.HasPrefix(v, "|") {
+			v = yamlBlock(head, l)
+		}
 		if i := strings.Index(v, ". "); i > 0 && len(v) > 120 {
 			v = v[:i+1]
 		}
 		return text.Clean(v)
 	}
 	return ""
+}
+
+// yamlBlock is the YAML block under the line at: the indented lines that follow it, as one line.
+func yamlBlock(head, at string) string {
+	_, rest, _ := strings.Cut(head, at+"\n")
+	var out []string
+	for l := range strings.SplitSeq(rest, "\n") {
+		if l != "" && l[0] != ' ' && l[0] != '\t' {
+			break
+		}
+		out = append(out, strings.Fields(l)...)
+	}
+	return strings.Join(out, " ")
 }
 
 // agentModels is GET /v1/agents/{id}/models[?refresh=1]: the models agent id reports, cached
@@ -108,6 +124,9 @@ func (sv *Server) models(ctx context.Context, agent string, refresh bool) models
 
 func (sv *Server) setup(w http.ResponseWriter, r *http.Request) {
 	names, paths := installedSkills()
+	off := agents.SkillsOff()
+	names = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(off, n) })
+	maps.DeleteFunc(paths, func(n, _ string) bool { return slices.Contains(off, n) })
 	s := Setup{Agents: sv.ready(), Skills: names, Paths: paths, Descs: skillDescs(paths), Harnesses: skills.Inventory(layout.UserHome(), os.Getenv), Effort: agents.Effort()}
 	s.Default.Agent, s.Default.Model = sv.Defaults()
 	s.Chosen = s.Default.Agent != ""

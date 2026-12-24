@@ -74,6 +74,9 @@ func (sv *Server) setBus(r Runner, id string) {
 		k := sv.busKeyLocked(id)
 		sv.mu.Unlock()
 		bs.SetBus(id, k)
+		if as, ok := r.(interface{ SetApps(func() bool) }); ok {
+			as.SetApps(func() bool { return sv.hasApps(k) })
+		}
 	}
 	if hs, ok := r.(hookSetter); ok {
 		hs.SetHook(func() ([]string, func()) { return sv.hookEnv(id) })
