@@ -1,108 +1,91 @@
-import "../../components/plain.css";
-// Lifetime: what you have done with smithy, from the events log. Loaded as its own chunk when the
-// Agents page shows it, so the first load stays the same size.
-import { ActivityHeatmap } from "@zovaris/sephiro/activity-heatmap";
-import { MetricTable } from "@zovaris/sephiro/metric-table";
-import { Notice } from "@zovaris/sephiro/notice";
-import { SectionHeader } from "@zovaris/sephiro/section-header";
-import { Loading } from "../../components/loading";
-import "../../components/ledger.css";
-import "@zovaris/sephiro/css/activity-heatmap.css";
-import "@zovaris/sephiro/css/metric-table.css";
-import "@zovaris/sephiro/css/notice.css";
-import "@zovaris/sephiro/css/section-header.css";
+// Lifetime: what you have done with smithy, from the events log. Its own chunk.
+import { useEffect, useState } from "preact/hooks";
+import { Box } from "../../kit/kit";
+import { Read } from "../../components/read";
+import { type Day, kilo, type Life, loadLife, tiles, total } from "./model";
 import "./lifetime.css";
-import { useEffect, useRef, useState } from "preact/hooks";
-import { columns, type Day, kilo, type Life, loadLife, tiles, total, weekRows, weeksFor } from "./model";
 
-// Heat is the day heatmap. The daemon sets each day's level (a quarter of your active days, by
-// tokens), so the level goes in as the count against a max of 4 and the tooltip carries the numbers.
+const day = (iso: string) =>
+  new Date(iso + "T12:00:00").toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long" });
+const said = (d: Day) =>
+  total(d)
+    ? `${day(d.day)}: ${kilo(total(d))} tokens, ${d.sessions ?? 0} sessions, ${d.runs ?? 0} messages, $${(d.cost ?? 0).toFixed(2)}`
+    : `${day(d.day)}: nothing`;
+
+// Heat is a square per day, a column per week; the daemon sets each day's level (a quarter of your
+// active days, by tokens).
 function Heat({ series, weeks }: { series: Day[]; weeks: number }) {
-  const by = new Map(series.map((d) => [d.day, d]));
+  const [at, setAt] = useState(-1);
+  // The series starts on a Sunday, so whole columns are cut off the front.
+  const days = series.slice(Math.max(0, Math.ceil(series.length / 7) - weeks) * 7);
+  const today = new Date();
+  const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const past = days.filter((d) => d.day <= key);
+  const hint = at < 0 ? "Each square is a day. Choose one to read it." : said(past[at]);
   return (
-    <ActivityHeatmap
-      days={series.map((d) => ({ date: d.day, count: d.level ?? 0 }))}
-      weeks={weeks}
-      end={series[series.length - 1]?.day}
-      max={4}
-      label="Tokens per day"
-      labels={{ events: (n) => (n ? `activity level ${n} of 4` : "no activity"), less: "Fewer tokens", more: "More" }}
-      detail={(day) => {
-        const d = by.get(day.date);
-        if (!d || !total(d)) return undefined;
-        return {
-          rows: [
-            { label: "tokens", value: kilo(total(d)), tone: "accent" },
-            { label: "sessions", value: d.sessions ?? 0 },
-            { label: "messages", value: d.runs ?? 0 },
-            { label: "cost", value: "$" + (d.cost ?? 0).toFixed(2) },
-          ],
-        };
-      }}
-    />
+    <>
+      <Read n={past.length} at={at} set={setAt} text={hint} label="Tokens per day" cls="lifetime-heat">
+        <div class="heat" aria-hidden="true">
+          {past.map((d, i) => (
+            <i
+              data-l={d.level ?? 0}
+              class={at === i ? "on" : ""}
+              onPointerEnter={(e) => e.pointerType === "mouse" && setAt(i)}
+              onClick={() => setAt(i)}
+            />
+          ))}
+        </div>
+      </Read>
+      <p class="lifetime-foot">
+        <span>{hint}</span>
+        <span class="lifetime-scale">
+          Fewer tokens
+          <span class="heat" aria-hidden="true">
+            {[0, 1, 2, 3, 4].map((l) => (
+              <i data-l={l} />
+            ))}
+          </span>
+          More
+        </span>
+      </p>
+    </>
   );
 }
 
 export default function Lifetime() {
   const [life, setLife] = useState<Life | null>(null);
   const [err, setErr] = useState("");
-  const [weeks, setWeeks] = useState(53);
-  const box = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(() => innerWidth >= 720);
   useEffect(() => {
     loadLife().then(setLife, (e: Error) => setErr(e.message));
+    const size = () => setWide(innerWidth >= 720);
+    addEventListener("resize", size);
+    return () => removeEventListener("resize", size);
   }, []);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    // The new column count resizes the box itself, so it applies on the next frame: set inside
-    // the callback, WebKit reports a ResizeObserver loop.
-    let f = 0;
-    const ro = new ResizeObserver(([e]) => {
-      cancelAnimationFrame(f);
-      f = requestAnimationFrame(() => setWeeks(weeksFor(e.contentRect.width)));
-    });
-    setWeeks(weeksFor(el.clientWidth));
-    ro.observe(el);
-    return () => (cancelAnimationFrame(f), ro.disconnect());
-  }, [life]);
-  if (err) return <Notice variant="danger">Lifetime usage could not load: {err}</Notice>;
-  if (!life) return <Loading page={false} label="Reading the events log" />;
+  if (err) return <p class="lifetime-note bad">Lifetime usage could not load: {err}</p>;
+  if (!life) return <p class="lifetime-note">Reading the events log…</p>;
   return (
-    <div class="lifetime">
-      <dl class="lg-kpis life-stats">
+    <>
+      <dl class="lifetime-tiles">
         {tiles(life).map((t) => (
-          <div class="lg-kpi">
+          <div>
+            <dd>{t.value}</dd>
             <dt>{t.label}</dt>
-            <dd class="v">{t.value}</dd>
-            {t.hint && <dd class="d">{t.hint}</dd>}
+            {t.hint && <dd class="h">{t.hint}</dd>}
           </div>
         ))}
       </dl>
-      <div>
-        <SectionHeader
-          as="h3"
-          title="Activity"
-          actions={
-            <span class="t3 small">
-              {life.days_used} active days since {life.first ?? "today"}
-            </span>
-          }
-        />
-        <div class="life-heat" ref={box}>
-          <Heat series={life.series} weeks={weeks} />
-          <p class="t3 small">Each level is a quarter of your active days, by tokens.</p>
-        </div>
-      </div>
-      <div>
-        <SectionHeader as="h3" title="Last 7 days" />
-        <MetricTable
-          className="life-week"
-          label="Last 7 days"
-          columns={weeks < 30 ? columns.filter((c) => c.key !== "input" && c.key !== "cache") : columns}
-          rows={weekRows(life.week)}
-          labels={{ name: "Day" }}
-        />
-      </div>
-    </div>
+      <Box
+        t="Every day"
+        r={
+          <span class="t3">
+            {life.days_used} active {life.days_used === 1 ? "day" : "days"} since {life.first ?? "today"}
+          </span>
+        }
+        pad
+      >
+        <Heat series={life.series} weeks={wide ? 53 : 18} />
+      </Box>
+    </>
   );
 }

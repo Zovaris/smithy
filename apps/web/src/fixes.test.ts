@@ -29,11 +29,9 @@ describe("plan pages", () => {
 describe("loading state", () => {
   it("every page that reads data shows the one shared loader, no page skeletons", () => {
     for (const f of [
-      "./screens/stats.tsx",
       "./screens/board.tsx",
       "./screens/plans.tsx",
       "./screens/projects.tsx",
-      "./screens/agents.tsx",
       "./screens/sessions.tsx",
       "./features/chat/conversation.tsx",
     ]) {

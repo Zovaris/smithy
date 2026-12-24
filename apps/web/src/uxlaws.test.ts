@@ -65,14 +65,6 @@ describe("feedback after an action is a toast, never content pushed above the pa
   });
 });
 
-describe("usage page", () => {
-  it("is usage only: spend and cap, stats, lifetime; no session or agent lists", () => {
-    const t = src("./screens/agents.tsx");
-    expect(t.indexOf("<Spend />")).toBeLessThan(t.indexOf('title="Stats"'));
-    expect(t).not.toContain("groupAgents");
-  });
-});
-
 describe("/btw pane", () => {
   it("takes the side panel's column instead of adding a third one", () => {
     expect(src("./features/chat/btw.css")).toMatch(

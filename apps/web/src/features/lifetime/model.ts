@@ -1,5 +1,5 @@
 // The lifetime half of usage: GET /v1/usage/life laid out as tiles, a day heatmap and the last
-// 7 days. Heatmap levels come from the daemon (quarters of active days), not from a max.
+// 7 days (the Usage page). Heatmap levels come from the daemon (quarters of active days), not from a max.
 import { getJSON } from "../../lib/client";
 
 export type Day = {
@@ -51,10 +51,6 @@ export const tiles = (l: Life): Tile[] => [
   { label: "Streak", value: `${l.streak} day${l.streak === 1 ? "" : "s"}`, hint: `longest ${l.longest}` },
   { label: "First used", value: l.first ?? "—" },
 ];
-
-// weeksFor is how many week columns fit a box width pixels wide: 13 px a column after its
-// padding and the weekday labels.
-export const weeksFor = (width: number) => Math.max(8, Math.min(53, Math.floor((width - 72) / 13)));
 
 export const columns = [
   { key: "messages", label: "Messages", numeric: true },

@@ -1,0 +1,88 @@
+.agents {
+  margin-bottom: 26px;
+}
+.agents .head {
+  text-align: start;
+}
+.agents .head > .tx {
+  flex: 1;
+  min-width: 0;
+}
+.agents .head .d {
+  display: block;
+}
+.agents-nil {
+  font-size: 13px;
+  color: var(--t-text-3);
+  padding: 0 10px 12px;
+}
+.agents-bad,
+.agents-fail {
+  color: var(--t-fail-text);
+  font-size: 13px;
+}
+.agents-bad {
+  padding: 8px 10px;
+}
+.agents-cmd {
+  font:
+    12px/1.6 "Geist Mono",
+    monospace;
+  overflow-wrap: anywhere;
+}
+.agents-missing .d {
+  white-space: normal;
+}
+.agents-then {
+  display: block;
+}
+.agents-sign {
+  font-size: 13px;
+  color: var(--t-text-3);
+  margin-top: 12px;
+}
+.agents-models {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 46vh;
+  overflow: auto;
+  margin-top: 10px;
+}
+.agents-models button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  text-align: start;
+  font-size: 14px;
+}
+.agents-models button:hover {
+  background: var(--hover);
+}
+.agents-models button[aria-pressed="true"] {
+  background: var(--sel);
+}
+.agents-models small {
+  display: block;
+  font-size: 12px;
+  color: var(--t-text-3);
+}
+@media (max-width: 720px) {
+  .agents .body {
+    padding-left: 18px;
+  }
+  .agents .body dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .agents .body dt {
+    margin-top: 8px;
+  }
+  .agents .head .need {
+    display: none;
+  }
+}
