@@ -76,6 +76,7 @@ export type ChannelForm = {
   project: string;
   users: string;
   kinds: string[];
+  as: string;
   prompt: string;
 };
 export type FormField = Exclude<keyof ChannelForm, "was">;
@@ -105,6 +106,7 @@ export function formOf(l: ChannelList, c: Channel | null): ChannelForm {
     project: c?.project ?? "",
     users: c?.users.join(", ") ?? "",
     kinds: c?.kinds ?? [],
+    as: c?.as ?? "",
     prompt: c?.prompt ?? "",
   };
 }
@@ -140,6 +142,7 @@ export function fieldsOf(l: ChannelList, f: ChannelForm): FormField[] {
     f.mode !== "notify" && "project",
     "users",
     "kinds",
+    f.mode === "chat" && "as",
     f.mode === "chat" && "prompt",
   ];
   return out.filter((x): x is FormField => !!x);
@@ -175,6 +178,7 @@ export function editOf(l: ChannelList, f: ChannelForm): { bot?: BotTokens; name:
         project: v("project"),
         users: f.users.split(/[\s,]+/).filter(Boolean),
         kinds: f.kinds,
+        as: v("as"),
         prompt: v("prompt"),
       },
     },

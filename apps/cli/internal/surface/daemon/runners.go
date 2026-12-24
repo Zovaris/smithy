@@ -246,6 +246,7 @@ func (s *apiSink) Permission(apiloop.ToolCall, bool, string) {}
 func (s *apiSink) Usage(u usage.Usage) { s.e.Usage(u) }
 
 type cliRunner struct {
+	skills                       []string // of the bot, for agents.BotSkillsEnv
 	exe, agent, model, dir, sdir string
 	effort                       string
 	busID, busKey                string
@@ -264,6 +265,9 @@ type cliRunner struct {
 
 // SetInstructions adds a chat channel's standing instructions to the system prompt.
 func (r *cliRunner) SetInstructions(s string) { r.instr = s }
+
+// SetSkills links the bot's own skills into the turns, besides those of kit.skills.
+func (r *cliRunner) SetSkills(names []string) { r.skills = names }
 
 // SetHook gives PTY turns a status hook: issue returns its env and the call that revokes it.
 func (r *cliRunner) SetHook(issue func() ([]string, func())) { r.hook = issue }
@@ -457,6 +461,9 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 		env = append(env, "SMITHY_SESSION="+r.busID, "SMITHY_SESSION_KEY="+r.busKey)
 		if r.instr != "" {
 			env = append(env, agents.ChatEnv+"=1")
+			if len(r.skills) > 0 {
+				env = append(env, agents.BotSkillsEnv+"="+strings.Join(r.skills, ","))
+			}
 		}
 	}
 	if r.readonly {
@@ -483,7 +490,11 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 	} else if r.agent == "claude" {
 		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --append-system-prompt "+quoteArg(withInstructions(SystemPrompt(r.agent, false), r.instr)))
 	}
-	return append(env, "PATH="+agents.CLIPath(os.Getenv("PATH"), os.Getenv))
+	path := agents.CLIPath(os.Getenv("PATH"), os.Getenv)
+	if r.busKey != "" && r.instr != "" && !r.readonly {
+		path = gatedPath(r.sdir, path)
+	}
+	return append(env, "PATH="+path)
 }
 
 // turnOnce runs one turn: in the harness session the last turn left when that still fits the

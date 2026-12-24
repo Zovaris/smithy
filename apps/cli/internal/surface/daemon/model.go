@@ -285,7 +285,7 @@ func (sv *Server) newRunner(s Session) (Runner, error) {
 	}
 	sv.setBus(r, s.ID)
 	sv.attachRole(r, s.ID, s)
-	instruct(r, s.Instructions)
+	instruct(r, s.Instructions, s.Bot)
 	return r, nil
 }
 

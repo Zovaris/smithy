@@ -62,11 +62,11 @@ type Inbound struct {
 }
 
 // Request is what a message asks a server to do: Text without its tag, By who sent it, and the
-// channel's Project ("" for the default one) and Prompt. An idea has the same shape whatever it
+// channel's Project ("" for the default one), Prompt and bot (As). An idea has the same shape whatever it
 // comes from: its Source ("discord"), the message's URL ("" when it has none) and an ID
 // (IdeaPrefix…) that is the same when the same message comes again. From is the session or idea in
 // whose thread the idea was written ("" for a message in the channel); Text may then be empty.
-type Request struct{ Text, By, Name, Project, Prompt, ID, Source, URL, From string }
+type Request struct{ Text, By, Name, Project, Prompt, As, ID, Source, URL, From string }
 
 // ChatRoot is the thread value that means the chat channel itself (not a thread in it).
 const ChatRoot = "chat:"
@@ -615,9 +615,9 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 	target := h.target(by)
 	if ch.pinned() {
 		target = Local
-		reply.Text += "\nThis channel has its own project or prompt, so it always uses " + Local + "."
+		reply.Text += "\nThis channel has its own project, prompt or bot, so it always uses " + Local + "."
 	}
-	req := Request{By: by, Name: h.people[by], Source: ch.App, Project: ch.Project, Prompt: ch.Prompt}
+	req := Request{By: by, Name: h.people[by], Source: ch.App, Project: ch.Project, Prompt: ch.Prompt, As: ch.As}
 	if hint != "" {
 		key := name + "|hint|" + in.Thread + "|" + h.now().Format(time.DateOnly)
 		if in.Thread == in.Ref { // a message in the channel itself, as Slack gives it

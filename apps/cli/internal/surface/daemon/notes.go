@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/bots"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/notify"
@@ -191,7 +192,7 @@ func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[strin
 	joinThread(h, server, e)
 	chatStatus(ctx, h, server, buf, e)
 	switch {
-	case e.Kind == KindSessionText || e.Kind == KindSessionMessage || e.Kind == KindSessionStatus || e.Kind == KindSessionCache:
+	case e.Kind == KindSessionText || e.Kind == KindSessionMessage || e.Kind == KindSessionStatus || e.Kind == KindSessionCache || e.Kind == KindSessionTool:
 		chatNote(ctx, h, server, buf, e)
 	case e.Kind == KindAnswered:
 		var o Outcome
@@ -225,6 +226,12 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 		return
 	}
 	seq := strconv.FormatInt(e.Seq, 10)
+	if e.Kind == KindSessionTool { // what it says after using a tool is another paragraph
+		if b := strings.TrimRight(buf[s], "\n "); b != "" {
+			buf[s] = b + "\n\n"
+		}
+		return
+	}
 	if e.Kind == KindSessionCache { // a turn ended: each message gets its own answer, also when more wait
 		h.Reply(ctx, s, seq, strings.ToValidUTF8(buf[s], ""))
 		delete(buf, s)
@@ -283,12 +290,20 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 }
 
 // ChatStart starts a session for a message in a chat channel, in the channel's project (else the
-// default one) with the default agent, chat.md and the channel's prompt, and returns its id.
+// default one), as the channel's bot and with the channel's prompt, and returns its id.
 func (sv *Server) ChatStart(q connect.Request) (string, error) {
 	if err := hasFolder(q.Project); err != nil {
 		return "", err
 	}
-	s, err := sv.newSession("", "", "", "", q.Project, q.Text, q.By, chatInstructions(q.Prompt))
+	b, err := bots.Load(q.As)
+	if err != nil {
+		return "", err
+	}
+	agent, model, effort, err := botModel(b)
+	if err != nil {
+		return "", err
+	}
+	s, err := sv.newSessionIn(b.Name, "", "", agent, model, effort, q.Project, q.Text, q.By, chatInstructions(b, q.Prompt))
 	return s.ID, err
 }
 

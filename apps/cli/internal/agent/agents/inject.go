@@ -377,6 +377,11 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 		return nil, nil
 	}
 	useMCP, skillNames := KitChoice()
+	for _, n := range strings.Split(getenv(BotSkillsEnv), ",") {
+		if n != "" && !slices.Contains(skillNames, n) {
+			skillNames = append(skillNames, n)
+		}
+	}
 	var external map[string]config.MCPServer
 	if !o.ReadOnly && (Kind(cli) == "claude" || Kind(cli) == "codex") {
 		var err error

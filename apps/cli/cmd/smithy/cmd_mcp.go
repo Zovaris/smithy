@@ -150,6 +150,12 @@ func registerMcp() {
 							return nil, err
 						}
 						return &api.BusClient{C: a.C, Key: key}, nil
+					}), mcp.MergeTool(func() (mcp.Merger, error) {
+						a, err := daemon.LocalAsker()
+						if err != nil {
+							return nil, err
+						}
+						return &api.BusClient{C: a.C, Key: key}, nil
 					}))
 				}
 			}

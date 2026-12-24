@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/bots"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
@@ -52,6 +53,7 @@ type Channel struct {
 	Users   []string `json:"users,omitempty"`
 	Kinds   []string `json:"kinds,omitempty"`
 	Prompt  string   `json:"prompt,omitempty"`
+	As      string   `json:"as,omitempty"` // the bot file that answers here, bots.Main when empty
 
 	// From is the old setting the channel was read from ("" for an entry of connect.channels).
 	From string `json:"-"`
@@ -101,8 +103,8 @@ func (c Channel) wants(kind string, own bool) bool {
 }
 
 // pinned reports a channel whose sessions run on this server whatever /server says: its project is
-// a folder here, and a saved server would not get its prompt.
-func (c Channel) pinned() bool { return c.Project != "" || c.Prompt != "" }
+// a folder here, and a saved server would not get its prompt or its bot.
+func (c Channel) pinned() bool { return c.Project != "" || c.Prompt != "" || c.As != "" }
 
 // Bot is one token's connection, shared by every channel on it. Channel ids are the app's own; a
 // thread or ref only means something together with its channel.
@@ -229,7 +231,7 @@ var idShape = map[string]struct {
 // check fills c's defaults and says what is wrong with it.
 func (c *Channel) check() error {
 	c.Name, c.Project = strings.TrimSpace(c.Name), strings.TrimSpace(c.Project)
-	c.Prompt = strings.TrimSpace(c.Prompt)
+	c.Prompt, c.As = strings.TrimSpace(c.Prompt), strings.TrimSpace(c.As)
 	if c.Bot == "" {
 		c.Bot = DefaultBot
 	}
@@ -246,9 +248,9 @@ func (c *Channel) check() error {
 	}
 	switch c.Mode {
 	case ModeNotify:
-		for _, f := range [][2]string{{"trigger", c.Trigger}, {"project", c.Project}, {"prompt", c.Prompt}} {
+		for _, f := range [][2]string{{"trigger", c.Trigger}, {"project", c.Project}, {"prompt", c.Prompt}, {"as", c.As}} {
 			if f[1] != "" {
-				return bad(f[0], "a notify channel only sends: trigger, project and prompt are for chat and ideas")
+				return bad(f[0], "a notify channel only sends: trigger, project, prompt and as are for chat and ideas")
 			}
 		}
 	case ModeChat, ModeIdeas:
@@ -261,6 +263,9 @@ func (c *Channel) check() error {
 		if c.Mode == ModeIdeas && c.Prompt != "" {
 			return bad("prompt", "prompt is for chat channels")
 		}
+		if c.Mode == ModeIdeas && c.As != "" {
+			return bad("as", "as is for chat channels")
+		}
 	default:
 		return bad("mode", "mode must be notify, chat or ideas")
 	}
@@ -271,6 +276,9 @@ func (c *Channel) check() error {
 	}
 	if c.Project != "" && !filepath.IsAbs(c.Project) {
 		return bad("project", "project must be a full folder path")
+	}
+	if c.As != "" && !bots.ValidName(c.As) {
+		return bad("as", "as is the name of a bot file: up to 32 lowercase letters, digits, - and _")
 	}
 	if utf8.RuneCountInString(c.Prompt) > MaxPrompt {
 		return bad("prompt", "prompt is over %d characters", MaxPrompt)

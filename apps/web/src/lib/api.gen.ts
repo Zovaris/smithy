@@ -32,6 +32,7 @@ export type Channel = {
   name: string;
   app: string;
   bot: string;
+  as?: string;
   channel: string;
   mode: string;
   trigger?: string;
@@ -472,6 +473,7 @@ export type Session = {
   effort?: string;
   dir: string;
   instructions?: string;
+  bot?: string;
   title: string;
   status: string;
   detail?: string;

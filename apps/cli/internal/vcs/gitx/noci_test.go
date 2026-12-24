@@ -86,3 +86,34 @@ func TestVerifyAndMergeHonourNoCI(t *testing.T) {
 		t.Fatalf("merge with receipt blocked: %q", why)
 	}
 }
+
+func TestOnlyAProjectWithoutChecksMergesUnchecked(t *testing.T) {
+	old := Grace
+	t.Cleanup(func() { Grace = old })
+	for _, c := range []struct {
+		name, rollup string
+		noCI, fresh  bool
+		why          string
+		none         bool
+	}{
+		{"no checks", "", false, false, "no checks yet", true},
+		{"just pushed", "", false, true, "no checks yet", false},
+		{"ci.none", "", true, true, "no passing test receipt", true},
+		{"red", `{"name":"test","status":"COMPLETED","conclusion":"FAILURE"}`, false, false, "checks red: test", false},
+		{"red with ci.none", `{"name":"test","status":"COMPLETED","conclusion":"FAILURE"}`, true, false, "pending", false},
+		{"running", `{"name":"test","status":"IN_PROGRESS"}`, false, false, "checks running", false},
+		{"green", `{"name":"test","status":"COMPLETED","conclusion":"SUCCESS"}`, false, false, "", false},
+	} {
+		dir, head := noCIRepo(t, c.noCI)
+		if Grace = 0; c.fresh {
+			Grace = old
+		}
+		js := `{"url":"u","state":"OPEN","headRefOid":"` + head + `","statusCheckRollup":[` + c.rollup + `]}`
+		bin := t.TempDir()
+		testkit.Exe(filepath.Join(bin, "gh"), "#!/bin/sh\necho '"+js+"'\n")
+		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		if why, none := MergeBlockUnchecked("5", dir); !strings.Contains(why, c.why) || (why == "") != (c.why == "") || none != c.none {
+			t.Errorf("%s: %q unchecked=%v", c.name, why, none)
+		}
+	}
+}

@@ -488,6 +488,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/bus/start", sv.busStart)
 	mux.HandleFunc("POST /v1/bus/task", sv.busTaskRun)
 	mux.HandleFunc("POST /v1/bus/model", sv.busModel)
+	mux.HandleFunc("POST /v1/bus/merge", sv.busMerge)
 	mux.HandleFunc("GET /v1/bus/task/{id}", sv.busTaskOutput)
 	mux.HandleFunc("PUT /v1/sessions/{id}/goal", sv.setSessionGoal)
 	mux.HandleFunc("PUT /v1/sessions/{id}/archive", sv.archiveSession)

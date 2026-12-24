@@ -61,6 +61,37 @@ func TestEachMessageGetsItsOwnAnswer(t *testing.T) {
 	}
 }
 
+func TestTextAfterAToolIsItsOwnParagraph(t *testing.T) {
+	t.Parallel()
+	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	c := &sayRec{}
+	h := &connect.Hub{Conns: []connect.Connector{c}, File: filepath.Join(t.TempDir(), "c.json"), Kinds: inboxKinds,
+		Start: func(connect.Request) (string, error) { return "s-1", nil }}
+	ctx := context.Background()
+	sv.NotesOnce(ctx, h)
+	h.Handle(ctx, c, connect.Inbound{Chat: true, Ref: "m1", Text: "one", By: "5"})
+	sv.Append(KindSessionTool, "s-1", ToolEvent{Name: "Read"})
+	sv.Append(KindSessionText, "s-1", map[string]string{"text": "On it."})
+	sv.Append(KindSessionTool, "s-1", ToolEvent{Name: "Bash"})
+	sv.Append(KindSessionTool, "s-1", ToolEvent{Name: "Bash"})
+	sv.Append(KindSessionText, "s-1", map[string]string{"text": "Done."})
+	sv.Append(KindSessionStatus, "s-1", map[string]string{"status": StatusDone})
+	sv.NotesOnce(ctx, h)
+	if strings.Join(c.texts, "|") != "On it.\n\nDone." {
+		t.Fatalf("%q", c.texts)
+	}
+}
+
+type sayRec struct {
+	chatRec
+	texts []string
+}
+
+func (r *sayRec) Send(ctx context.Context, th string, n connect.Note, b []connect.Button) (string, error) {
+	r.texts = append(r.texts, n.Text)
+	return r.chatRec.Send(ctx, th, n, b)
+}
+
 func TestAskToolTakesAnAnswerInOwnWords(t *testing.T) {
 	t.Parallel()
 	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))

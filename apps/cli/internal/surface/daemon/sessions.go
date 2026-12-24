@@ -443,11 +443,12 @@ func (sv *Server) StartSessionEffort(agent, model, effort, dir, msg, by string) 
 
 // newSession starts a session; instructions are the standing ones of the chat channel it came from.
 func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by, instructions string) (Session, error) {
-	return sv.newSessionIn("", parent, agent, model, effort, dir, msg, by, instructions)
+	return sv.newSessionIn("", "", parent, agent, model, effort, dir, msg, by, instructions)
 }
 
-// newSessionIn is newSession for one that answers in the chat thread of thread, an idea ("": none).
-func (sv *Server) newSessionIn(thread, parent, agent, model, effort, dir, msg, by, instructions string) (Session, error) {
+// newSessionIn is newSession for one that answers as bot ("": none) in the chat thread of thread, an idea
+// ("": none).
+func (sv *Server) newSessionIn(bot, thread, parent, agent, model, effort, dir, msg, by, instructions string) (Session, error) {
 	if len(msg) > MaxMessage {
 		return Session{}, fmt.Errorf("%w: message over %d bytes", errBadRequest, MaxMessage)
 	}
@@ -528,9 +529,9 @@ func (sv *Server) newSessionIn(thread, parent, agent, model, effort, dir, msg, b
 	sv.setBus(r, id)
 	now := time.Now().UTC()
 	title, _, _ := strings.Cut(msg, "\n\n"+factsMark)
-	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Title: titleOf(title), Status: StatusDone, Created: now, Updated: now, Parent: parent, Thread: thread}
+	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Bot: bot, Title: titleOf(title), Status: StatusDone, Created: now, Updated: now, Parent: parent, Thread: thread}
 	sv.attachRole(r, id, s)
-	instruct(r, instructions)
+	instruct(r, instructions, bot)
 	ctx, cancel := context.WithCancel(sv.ctx())
 	l := &live{s: s, runner: r, inbox: make(chan string, MaxQueued), cancel: cancel, done: make(chan struct{}), compactWake: make(chan struct{}, 1)}
 	sv.mu.Lock()

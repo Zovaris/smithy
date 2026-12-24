@@ -502,7 +502,7 @@ function ChannelDrawer({
     setF(change(list, f, p));
     for (const k of Object.keys(p)) no.clear(k);
   };
-  const text = (k: "name" | "botname" | "channel" | "users", label: string, hint?: string, more?: object) => (
+  const text = (k: "name" | "botname" | "channel" | "users" | "as", label: string, hint?: string, more?: object) => (
     <TextField
       id={"chan-" + k}
       label={label}
@@ -664,6 +664,13 @@ function ChannelDrawer({
           message={no.at("kinds")}
           messageType="error"
         />
+        {has("as") &&
+          text(
+            "as",
+            "Answers as",
+            "The bot: the name of a file in ~/.smithy/bots, without .md. Empty is smithy itself.",
+            code,
+          )}
         {has("prompt") && (
           <Field
             label="Prompt"

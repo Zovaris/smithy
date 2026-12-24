@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/bots"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
@@ -179,7 +180,11 @@ func (sv *Server) talk(id, said, by string) error {
 		if err := hasFolder(it.Project); err != nil {
 			return err
 		}
-		s, err := sv.newSessionIn(id, "", p.Agent, p.Model, p.Effort, it.Project, msg, by, chatInstructions(it.Prompt))
+		b, err := bots.Load("")
+		if err != nil {
+			return err
+		}
+		s, err := sv.newSessionIn(b.Name, id, "", p.Agent, p.Model, p.Effort, it.Project, msg, by, chatInstructions(b, it.Prompt))
 		if err != nil {
 			return err
 		}
