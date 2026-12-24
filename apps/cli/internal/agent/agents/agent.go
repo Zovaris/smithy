@@ -1000,6 +1000,9 @@ func run(o Options) int {
 		fmt.Fprintf(os.Stderr, "smithy agent: %s: command not found\n", s.Argv[0])
 		return 127
 	}
+	if !s.ACP && sessionGone(cli, s.Argv[0], o.Resume, o.Cwd, env) {
+		return ExitLost
+	}
 	stdinPath := os.DevNull
 	if s.PromptStdin {
 		stdinPath = pf

@@ -2,10 +2,13 @@ package agents
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/catalog"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
@@ -35,11 +38,28 @@ func resumeArgs(cli, id string) []string {
 		return nil
 	}
 	a, _ := catalog.Lookup(cli)
+	return withID(a.Resume, id)
+}
+
+func withID(args []string, id string) []string {
 	var out []string
-	for _, x := range a.Resume {
+	for _, x := range args {
 		out = append(out, strings.ReplaceAll(x, "{id}", id))
 	}
 	return out
+}
+
+// sessionGone asks a harness that would not say so itself whether it still has session id.
+func sessionGone(cli, bin, id, dir string, env []string) bool {
+	a, _ := catalog.Lookup(Kind(cli))
+	if id == "" || len(a.HasSession) == 0 {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	c := exec.CommandContext(ctx, bin, withID(a.HasSession, id)...)
+	c.Dir, c.Env = dir, env
+	return c.Run() != nil
 }
 
 // SessionFile is where a run with --log leaves the id of the harness's own session.

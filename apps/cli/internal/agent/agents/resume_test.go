@@ -3,11 +3,13 @@ package agents
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/catalog"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func TestResumeArgsForEveryHarnessThatCan(t *testing.T) {
@@ -70,5 +72,32 @@ func TestNoteSession(t *testing.T) {
 		if lost := noteSession(c.cli, log, c.rc); lost != c.lost || ReadSession(log) != c.id {
 			t.Errorf("%s: lost %v, id %q", name, lost, ReadSession(log))
 		}
+	}
+}
+
+func TestAnOpencodeSessionThatIsGoneIsNotContinued(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script")
+	}
+	dir := t.TempDir()
+	ran := filepath.Join(dir, "ran")
+	fake := "#!/bin/sh\nif [ \"$1\" = session ]; then [ \"$4\" = ses_known ]; exit; fi\ntouch '" + ran + "'\necho '{\"type\":\"step_start\",\"sessionID\":\"ses_known\"}'\n"
+	if err := testkit.Exe(filepath.Join(dir, "opencode"), fake); err != nil {
+		t.Fatal(err)
+	}
+	prompt := filepath.Join(dir, "p.md")
+	if err := os.WriteFile(prompt, []byte("hi"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("AGENT_CLI", "opencode")
+	t.Setenv("SMITHY_HOME", dir)
+	t.Setenv("HOME", dir)
+	log := filepath.Join(dir, "a.log")
+	if rc := run(Options{Resume: "ses_gone", Cwd: dir, PromptFile: prompt, Log: log}); rc != ExitLost || isFile(ran) {
+		t.Errorf("gone: exit %d, ran %v", rc, isFile(ran))
+	}
+	if rc := run(Options{Resume: "ses_known", Cwd: dir, PromptFile: prompt, Log: log}); rc != 0 || !isFile(ran) || ReadSession(log) != "ses_known" {
+		t.Errorf("known: exit %d, ran %v", rc, isFile(ran))
 	}
 }

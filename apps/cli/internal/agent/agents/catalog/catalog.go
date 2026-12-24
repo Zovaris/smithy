@@ -23,6 +23,7 @@ type Agent struct {
 	Headless   []string
 	JSONFlag   []string
 	Resume     []string // the arguments that continue one of its sessions, {id} for the session
+	HasSession []string // the arguments that fail when it has no session {id}, for one that opens an empty session instead of saying so
 	SessionKey string   // the field of its JSON output that names the session
 	SessionSum bool     // its cost is the whole session's so far, not the turn's
 	Hooks      string
@@ -45,7 +46,7 @@ var Known = []Agent{
 	{Name: "codex", Rung: RungHeadless, Display: "Codex", Bin: "codex", Install: "npm install -g @openai/codex", Effort: true, Skills: true, Consult: true,
 		Tier: "codex", JSONFlag: []string{"--json"}, Resume: []string{"resume", "{id}"}, SessionKey: "thread_id", Login: []string{"codex", "login"}, PoolEnv: "CODEX_HOME"},
 	{Name: "opencode", Rung: RungACP, Display: "OpenCode", Bin: "opencode", Install: "npm install -g @opencode/cli", Skills: true, Consult: true,
-		Tier: "opencode", Resume: []string{"--session", "{id}"}, SessionKey: "sessionID", ACP: []string{"opencode", "acp"}, Models: []string{"opencode", "models"},
+		Tier: "opencode", Resume: []string{"--session", "{id}"}, HasSession: []string{"session", "export", "--standalone", "{id}"}, SessionKey: "sessionID", ACP: []string{"opencode", "acp"}, Models: []string{"opencode", "models"},
 		Login: []string{"opencode", "auth", "login"}, PoolEnv: "XDG_DATA_HOME"},
 	{Name: "agy", Rung: RungACP, Display: "Antigravity", Bin: "agy", Install: "curl -fsSL https://antigravity.google/cli/install.sh | bash", Skills: true, Consult: true,
 		Tier: "agy", ACP: []string{"agy", "acp"}, Models: []string{"agy", "models"}},
