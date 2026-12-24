@@ -71,7 +71,7 @@ func fixture(t *testing.T) (Roots, string) {
 
 func TestListEveryHarness(t *testing.T) {
 	r, proj := fixture(t)
-	got := List(r, 10)
+	got := List(r, 10, nil)
 	seen := map[string]Session{}
 	for _, s := range got {
 		seen[s.Harness] = s
@@ -168,7 +168,28 @@ func TestHugeAndHostileTranscript(t *testing.T) {
 }
 
 func TestMissingStoresAreEmpty(t *testing.T) {
-	if got := List(Roots{Claude: "/nonexistent/a", Codex: "/nonexistent/b", OpenCode: "/nonexistent/c.db"}, 5); len(got) != 0 {
+	if got := List(Roots{Claude: "/nonexistent/a", Codex: "/nonexistent/b", OpenCode: "/nonexistent/c.db"}, 5, nil); len(got) != 0 {
 		t.Fatalf("%+v", got)
+	}
+}
+
+func TestListLeavesOutSmithysOwnSessionsAndStillFillsTheLimit(t *testing.T) {
+	r, proj := fixture(t)
+	db, err := sql.Open("sqlite", "file:"+r.OpenCode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`INSERT INTO session_v2 VALUES ('ses_own', NULL, '` + proj + `', 'ours', 9999999999999, NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	got := List(r, 1, func(s Session) bool { return s.ID == "ses_own" || s.ID == claudeID })
+	if len(got) != 2 {
+		t.Fatalf("want the codex and the older opencode session, got %+v", got)
+	}
+	for _, s := range got {
+		if s.ID != codexID && s.ID != "ses_abc" {
+			t.Errorf("listed %s", s.ID)
+		}
 	}
 }

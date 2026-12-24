@@ -5,10 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/migrate"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -67,7 +70,22 @@ func (sv *Server) listImportable(w http.ResponseWriter, r *http.Request) {
 	if roots == (migrate.Roots{}) {
 		roots = migrate.DefaultRoots()
 	}
-	writeJSON(w, 200, map[string]any{"sessions": migrate.List(roots, limit)})
+	writeJSON(w, 200, map[string]any{"sessions": migrate.List(roots, limit, startedHere())})
+}
+
+// startedHere reports the harness sessions smithy opened itself, for its own sessions or for auto
+// work: each run leaves its session id next to its log, and a compaction runs in a folder of its own.
+func startedHere() func(migrate.Session) bool {
+	ids := map[string]bool{}
+	for _, pat := range []string{filepath.Join(SessionsDir(), "*", "*"), filepath.Join(auto.SessionsDir(), "*")} {
+		files, _ := filepath.Glob(agents.SessionFile(pat + ".log"))
+		for _, f := range files {
+			ids[agents.ReadSession(strings.TrimSuffix(f, agents.SessionFile("")))] = true
+		}
+	}
+	return func(s migrate.Session) bool {
+		return ids[s.ID] || strings.HasPrefix(filepath.Base(s.Dir), compactDir)
+	}
 }
 
 // importSession is POST /v1/migrate/import {harness?, ref, dir?, to?}.

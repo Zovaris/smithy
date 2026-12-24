@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/migrate"
 )
 
@@ -114,5 +115,27 @@ func TestMigrateCmdListsAndImports(t *testing.T) {
 	}
 	if code := MigrateCmd([]string{"to"}, e); code != 2 {
 		t.Fatal("usage")
+	}
+}
+
+func TestImportListLeavesOutWhatSmithyStarted(t *testing.T) {
+	_, url, _, _ := importTest(t)
+	list := func() string {
+		res := do(t, "GET", url+"/v1/migrate/sessions", "", auth)
+		defer res.Body.Close()
+		var buf bytes.Buffer
+		_, _ = buf.ReadFrom(res.Body)
+		return buf.String()
+	}
+	if !strings.Contains(list(), importID) {
+		t.Fatal("a session of the person's own is not listed")
+	}
+	log := filepath.Join(SessionsDir(), "s-1", "turn-1.log")
+	_ = os.MkdirAll(filepath.Dir(log), 0o755)
+	if err := os.WriteFile(agents.SessionFile(log), []byte(importID+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(list(), importID) {
+		t.Error("a session smithy started is offered for import")
 	}
 }

@@ -1,3 +1,8 @@
 .imp-find .srch {
   flex: 1;
 }
+.imp-to {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
