@@ -1,67 +1,78 @@
-@import "../features/chat/composerpanel.css";
-
-.bot-list {
+/* The bots, and the page that starts a conversation with one. The grid is the kit's .cast. */
+.bots-cast button {
+  justify-content: flex-start;
+}
+.bots-cast b {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 8px;
 }
-.bot-row {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  gap: 4px 14px;
-  align-items: center;
-  padding: 12px;
-  margin: 0 -12px;
-  border-radius: var(--radius);
-  color: var(--t-text);
-  text-decoration: none;
-}
-.bot-row:hover {
-  background: var(--t-hover);
-}
-.bot-t,
-.bot-m {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  font-size: 12px;
+.cast button > .bots-about {
+  font-size: 13px;
   color: var(--t-text-2);
-}
-.bot-t strong {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--t-text);
-}
-.bot-t span {
+  line-height: 1.45;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.bot-m {
-  align-items: flex-end;
-}
-.bot-hi {
+.cast button > .bots-facts {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+  margin-top: 8px;
+  max-width: 100%;
+  font-size: 12px;
+  color: var(--t-text-3);
+}
+.bots-facts > span {
+  display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding-top: 32px;
-  text-align: center;
+  min-width: 0;
+  max-width: 100%;
 }
-.bot-hi h2 {
+.bots-start {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 236px);
+}
+.bots-start .bots-does {
+  margin-top: 16px;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--t-text);
+  text-wrap: balance;
+}
+.bots-start .hello button:disabled {
+  opacity: 0.45;
+}
+.bots-off {
   margin-top: 8px;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 13px;
+  color: var(--t-fail);
+  overflow-wrap: anywhere;
 }
-.bot-hi p {
-  color: var(--t-text-2);
+.bots-comp {
+  position: sticky;
+  bottom: calc(18px + var(--sb, 0px));
+  width: 100%;
+  max-width: 752px;
+  margin: 12px auto 0;
 }
-@media (max-width: 600px) {
-  .bot-row {
-    grid-template-columns: 44px minmax(0, 1fr);
-  }
-  .bot-m {
-    grid-column: 2;
-    align-items: flex-start;
+.bots-comp .ch.pj {
+  display: inline-flex;
+}
+.bots-info {
+  max-width: 640px;
+  margin: 0 auto;
+}
+@media (max-width: 720px) {
+  .bots-cast {
+    grid-template-columns: 1fr 1fr;
   }
 }

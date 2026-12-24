@@ -1,201 +1,201 @@
-import { Button } from "@zovaris/sephiro/button";
-import { IconButton } from "@zovaris/sephiro/icon-button";
-import { Notice } from "@zovaris/sephiro/notice";
-import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/icon-button.css";
-import "@zovaris/sephiro/css/notice.css";
-import type { ComponentChildren } from "preact";
-import { lazy, Suspense } from "preact/compat";
+// What there is to know about a bot, beside a conversation with it or on its page: what waits on you in
+// its other ones, what it does by itself, where it talks and how it works.
 import { useState } from "preact/hooks";
-import { navigate } from "wouter-preact/use-hash-location";
+import { Btn, Face, Grp, I, type Icon, Menu, Row, Switch, Who } from "../kit/kit";
 import {
-  botPath,
+  type BotNow,
   cancelWake,
   comesBack,
+  editBot,
   reloadBots,
   talkPlace,
   talkTitle,
   useBots,
   wakeWhen,
-  type BotNow,
 } from "../lib/bots";
-import { fails } from "../lib/notify";
+import { APP } from "../lib/channels";
+import { fails, tell } from "../lib/notify";
 import { href } from "../lib/router";
 import { ageShort } from "../lib/sesslist";
 import { runTask, setSchedule } from "../lib/workflows";
-import { G } from "./glyphs";
-import { St, split } from "./ui";
-import "./ledger.css";
+import { look } from "../shell/list";
+import { split } from "./ui";
 import "./botabout.css";
 
-const BotEditor = lazy(() => import("./boteditor"));
 const SHOWN = 5;
-
-const Part = ({
-  title,
-  n,
-  act,
-  children,
-}: {
-  title: string;
-  n?: number;
-  act?: ComponentChildren;
-  children: ComponentChildren;
-}) => (
-  <section aria-label={title}>
-    <h3 class="lg-h">
-      {title}
-      {!!n && <span class="n">{n}</span>}
-      <span class="sp" />
-      {act}
-    </h3>
-    {children}
-  </section>
+const Pic = ({ n }: { n: Icon }) => (
+  <span class="ic s">
+    <I n={n} z={16} />
+  </span>
 );
+const talk = (id: string) => href({ name: "session", id });
 
-// BotAbout is what stands beside a conversation with a bot: what waits on you in its other ones, its
-// routines, its conversations wherever they happen, where it answers and how it is set up.
 export default function BotAbout({ b, cur = "" }: { b: BotNow; cur?: string }) {
   const { list } = useBots();
   const [all, setAll] = useState(false);
-  const [edit, setEdit] = useState<import("./boteditor").Edit | null>(null);
   const asks = b.asks.filter((d) => d.session !== cur);
   const wakes = comesBack(b);
   const talks = b.talks.filter((s) => s.id !== cur);
-  const act = (what: string, f: () => Promise<unknown>) => () => void f().then(reloadBots).catch(fails(what));
+  const on = b.routines.filter((r) => r.enabled);
+  const spent = b.talks.reduce((n, s) => n + (s.usage?.cost_usd ?? 0), 0);
+  const act = (what: string, f: () => Promise<unknown>, done?: string) => () =>
+    void f().then(() => (done && tell({ k: "ok", bot: b.name, tile: b.name, t: done }), reloadBots()), fails(what));
+  const pause = act(
+    on.length ? "Could not pause it" : "Could not resume it",
+    () => Promise.all((on.length ? on : b.routines).map((r) => setSchedule(r.name, !on.length))),
+    on.length ? `The routines of ${b.name} are paused` : `The routines of ${b.name} are on again`,
+  );
+  const more: Parameters<typeof Menu>[0]["of"] = [
+    ...(list?.editable ? [["edit", "Edit", () => void (location.hash = editBot(b.name))] as [Icon, string, () => void]] : []),
+    ...(b.routines.length
+      ? [[on.length ? "pause" : "play", on.length ? "Pause its routines" : "Resume its routines", pause] as [Icon, string, () => void]]
+      : []),
+  ];
   const how: [string, string][] = [
-    ["Runs on", [b.runs, b.effort].filter(Boolean).join(", ") || "the default model"],
-    ["Merges", b.merges === "auto" ? "by itself, once the checks pass" : "after you say yes"],
+    ["Runs on", [b.runs, b.effort].filter(Boolean).join(", ") || "The default model"],
+    ["Merges", b.merges === "auto" ? "By itself, once the checks pass" : "After you say yes"],
     ["Skills", b.skills?.join(", ") ?? ""],
-    ["File", b.ours ? "comes with smithy" : b.path],
+    ["File", b.ours ? "Comes with smithy" : b.path.replace(/^\/(Users|home)\/[^/]+/, "~")],
   ];
   return (
-    <div class="bot-about">
-      {b.error && <Notice variant="danger">{b.error}</Notice>}
-      {!!asks.length && (
-        <Part title="Waiting on you" n={asks.length}>
+    <div class="botabout">
+      <div class="who2">
+        <Face n={b.name} z={64} mood={b.state === "working" ? "busy" : b.state === "off" ? "off" : ""} />
+        <div class="tx">
+          <b>{b.name}</b>
+          <span class="d">{b.about}</span>
+        </div>
+        {more.length > 0 && <Menu of={more} label={"More about " + b.name} />}
+      </div>
+      {b.error && (
+        <p class="botabout-err" role="alert">
+          <I n="warn" z={16} />
+          It is off: {b.error}
+        </p>
+      )}
+      <div class="nums">
+        <span>
+          <b>{on.length + wakes.length}</b>coming up
+        </span>
+        <span>
+          <b>{b.talks.length}</b>
+          {b.talks.length === 1 ? "conversation" : "conversations"}
+        </span>
+        <span>
+          <b>${spent.toFixed(2)}</b>spent in them
+        </span>
+      </div>
+      {asks.length > 0 && (
+        <Grp t="Waiting on you">
           {asks.map((d) => (
-            <a class="lg-r" href={href({ name: "session", id: d.session })}>
-              <i class="mk need" />
-              <span class="t">{split(d.question).title}</span>
-            </a>
+            <Row key={d.id} lead={<Pic n="chat" />} t={split(d.question).title.split("\n")[0]} href={talk(d.session)} />
           ))}
-        </Part>
+        </Grp>
       )}
-      {!!wakes.length && (
-        <Part title="Comes back" n={wakes.length}>
-          {wakes.map((w) => (
-            <div class="bot-rt">
-              <a class="t" href={href({ name: "session", id: w.session })}>
-                <b>{w.note}</b>
-                <small>{wakeWhen(w)}</small>
-              </a>
-              <IconButton
-                size="sm"
-                icon={<G n="x" />}
+      <Grp t="Next">
+        {wakes.map((w) => (
+          <Row
+            key={w.id}
+            lead={<Pic n="clock" />}
+            t={w.note}
+            d={"Comes back " + wakeWhen(w)}
+            href={talk(w.session)}
+            right={
+              <Btn
+                s
+                k="g"
+                i="x"
                 label={"Do not come back: " + w.note}
-                title="Do not come back"
-                onClick={act("Could not cancel it", () => cancelWake(w.session, w.id))}
+                on={act("Could not cancel it", () => cancelWake(w.session, w.id), "It will not come back for that")}
               />
-            </div>
-          ))}
-        </Part>
-      )}
-      <Part title="Routines" n={b.routines.length}>
-        {b.routines.map((r) => (
-          <div class={"bot-rt" + (r.enabled ? "" : " off")}>
-            <span class="t">
-              <b>{r.name}</b>
-              <small>
-                {r.enabled ? r.every : "paused"}
-                {r.last && r.last.status !== "ok" ? " · last run " + r.last.status : ""}
-              </small>
-            </span>
-            <IconButton
-              size="sm"
-              icon={<G n="play" />}
-              label={"Run " + r.name + " now"}
-              title="Run now"
-              onClick={act("Could not run it", () => runTask(r.name))}
-            />
-            <Button
-              size="sm"
-              variant="quiet"
-              onClick={act("Could not change it", () => setSchedule(r.name, !r.enabled))}
-              aria-label={(r.enabled ? "Pause " : "Resume ") + r.name}
-            >
-              {r.enabled ? "Pause" : "Resume"}
-            </Button>
-          </div>
+            }
+          />
         ))}
-        {!b.routines.length && <p class="lg-p">None. Ask for one: “every weekday at nine, tell me what merged”.</p>}
-      </Part>
-      <Part title="Conversations" n={talks.length}>
+        {b.routines.map((r) => (
+          <Row
+            key={r.name}
+            lead={<Pic n="cal" />}
+            t={r.name}
+            d={
+              (r.enabled ? r.every : "Paused") +
+              (r.last && r.last.status !== "ok" ? ", the last run " + r.last.status : "")
+            }
+            right={
+              <>
+                <Btn
+                  s
+                  k="g"
+                  i="play"
+                  label={"Run " + r.name + " now"}
+                  on={act("Could not run it", () => runTask(r.name), r.name + " started")}
+                />
+                <Switch
+                  on={r.enabled}
+                  label={r.name}
+                  set={(v) => act("Could not change it", () => setSchedule(r.name, v))()}
+                />
+              </>
+            }
+          />
+        ))}
+        {!wakes.length && !b.routines.length && (
+          <p class="nil">Nothing yet. Ask for it: “every weekday at nine, tell me what merged”.</p>
+        )}
+      </Grp>
+      <Grp t="Conversations">
         {talks.slice(0, all ? undefined : SHOWN).map((s) => (
-          <a class="lg-r" href={href({ name: "session", id: s.id })} title={talkTitle(s)}>
-            <St s={b.asks.some((d) => d.session === s.id) ? "needs_you" : s.status} word="" />
-            <span class="t">{talkTitle(s)}</span>
-            <span class="c">{talkPlace(s, b)}</span>
-            <span class="c">{ageShort(s.updated)}</span>
-          </a>
+          <Row
+            key={s.id}
+            lead={<Who bot={b.name} z={28} state={look(s)} />}
+            t={talkTitle(s)}
+            d={[talkPlace(s, b).replace(/^./, (c) => c.toUpperCase()), asks.some((d) => d.session === s.id) && "needs you", s.status === "failed" && "failed"]
+              .filter(Boolean)
+              .join(", ")}
+            href={talk(s.id)}
+            right={<span class="t3">{ageShort(s.updated)}</span>}
+          />
         ))}
         {talks.length > SHOWN && !all && (
-          <Button size="sm" variant="quiet" onClick={() => setAll(true)}>
-            Show all {talks.length}
-          </Button>
-        )}
-        {!talks.length && <p class="lg-p">{cur ? "Only this one." : "None yet."}</p>}
-      </Part>
-      <Part title="Answers in" act={<a href="#/settings/notify">Channels</a>}>
-        {b.channels.map((c) => (
-          <div class="lg-r">
-            <span class="t">#{c.name}</span>
-            <span class={"c" + (c.error ? " lg-w fail" : "")} title={c.error}>
-              {c.app}
-              {c.error ? ", off" : ""}
-            </span>
+          <div class="foot">
+            <Btn s k="g" on={() => setAll(true)}>
+              Show all {talks.length}
+            </Btn>
           </div>
-        ))}
-        <div class="lg-r">
-          <span class="t">Here</span>
-          <span class="c">always</span>
-        </div>
-      </Part>
-      <Part
-        title="How it works"
-        act={
-          list?.editable && (
-            <button type="button" onClick={() => void import("./boteditor").then((m) => setEdit(m.editOf(b)))}>
-              Edit
-            </button>
-          )
+        )}
+        {!talks.length && <p class="nil">{cur ? "Only this one." : "None yet."}</p>}
+      </Grp>
+      <Grp
+        t="Talks in"
+        r={
+          <a class="btn sm g sq" href="#/settings/channels" aria-label="Channels" title="Channels">
+            <I n="settings" z={15} />
+          </a>
         }
       >
-        <dl>
-          {how
-            .filter(([, v]) => v)
-            .map(([k, v]) => (
-              <div>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-        </dl>
-        <details>
-          <summary>What it is told</summary>
+        {b.channels.map((c) => (
+          <Row
+            key={c.app + c.name}
+            lead={<Pic n={c.error ? "warn" : "hash"} />}
+            t={c.name}
+            d={(APP[c.app] ?? c.app) + (c.error ? ", off: " + c.error : "")}
+          />
+        ))}
+        <Row lead={<Pic n="home" />} t="Here" d="Always" />
+      </Grp>
+      <Grp t="How it works">
+        {how
+          .filter(([, v]) => v)
+          .map(([k, v]) => (
+            <Row key={k} t={k} right={<span class="botabout-v">{v}</span>} />
+          ))}
+        <details class="told">
+          <summary>
+            What it is told
+            <I n="chev" z={14} />
+          </summary>
           <pre>{b.text}</pre>
         </details>
-      </Part>
-      {edit && (
-        <Suspense fallback={null}>
-          <BotEditor
-            e={edit}
-            open
-            onClose={() => setEdit(null)}
-            onSaved={(n) => (setEdit(null), n || navigate(botPath()))}
-          />
-        </Suspense>
-      )}
+      </Grp>
     </div>
   );
 }

@@ -38,7 +38,18 @@ export const short = (d: Dec) =>
   d.options.length <= 3 &&
   d.options.every((o) => o.length <= 22);
 
-export function DecisionRow({ d: whole, sessions }: { d: Dec; sessions: Record<string, Sess> }) {
+/** DecisionRow links a long question to its session; onOpen opens it where it is instead (the Decisions page). */
+export function DecisionRow({
+  d: whole,
+  sessions,
+  open,
+  onOpen,
+}: {
+  d: Dec;
+  sessions: Record<string, Sess>;
+  open?: boolean;
+  onOpen?: () => void;
+}) {
   const d = denyOnly(whole);
   const [busy, setBusy] = useState("");
   const s = sessions[d.session];
@@ -85,6 +96,11 @@ export function DecisionRow({ d: whole, sessions }: { d: Dec; sessions: Record<s
               {option(label(o)).label}
             </Btn>
           ))
+        ) : onOpen ? (
+          <button type="button" class="btn" aria-expanded={open} onClick={onOpen}>
+            <I n={open ? "x" : "list"} z={16} />
+            {open ? "Close" : d.options.length > 1 ? `See the ${d.options.length} options` : "Answer"}
+          </button>
         ) : (
           <a class="btn" href={href}>
             <I n="list" z={16} />

@@ -1,171 +1,265 @@
-import { Button } from "@zovaris/sephiro/button";
-import { Input } from "@zovaris/sephiro/input";
-import { Notice } from "@zovaris/sephiro/notice";
-import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/input.css";
-import "@zovaris/sephiro/css/notice.css";
-import { lazy, Suspense } from "preact/compat";
+// Every bot (#/bots), and the page that starts a conversation with one. #/bots/<name> opens the last
+// conversation you had with it here, or the start of the first; #/bots/<name>/new always starts another.
 import { useEffect, useState } from "preact/hooks";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import BotAbout from "../components/botabout";
-import BotFace from "../components/botface";
 import { Loading } from "../components/loading";
-import { PageHead } from "../components/pagehead";
-import { St } from "../components/ui";
 import { Composer } from "../features/chat/composer";
 import { useProject } from "../features/chat/projectpick";
+import { Badge, Box, Btn, Empty, Face, I, type Icon, Page, Row, Search, Seg, Who } from "../kit/kit";
 import {
   botAt,
   botChat,
-  botFacts,
+  type BotNow,
   botPath,
-  botState,
+  botWakes,
+  editBot,
   newTopic,
   reloadBots,
+  talkPlace,
+  talkTitle,
   useBots,
   useBotsNow,
-  type BotNow,
 } from "../lib/bots";
+import { APP } from "../lib/channels";
 import { startSession, useLive } from "../lib/live";
+import { notifyError } from "../lib/notify";
 import { href } from "../lib/router";
 import { ageShort } from "../lib/sesslist";
+import { look } from "../shell/list";
 import "./bots.css";
 
-const BotEditor = lazy(() => import("../components/boteditor"));
-// From this many bots on, the list has a search.
-const MANY = 8;
+const talk = (id: string) => href({ name: "session", id });
 
-// Bots is every bot (#/bots). A bot opens in the conversation you have with it; #/bots/<name> is that, or
-// the page to start one when there is none yet, as #/bots/<name>/new always is.
 export default function Bots({ onAction }: { onAction: (a: string) => void }) {
   const l = useLive();
   const loc = useHashLocation()[0];
   const name = botAt(loc);
   const { list, error } = useBots();
   const bots = useBotsNow();
-  const [q, setQ] = useState("");
-  const [edit, setEdit] = useState<import("../components/boteditor").Edit | null>(null);
   const bot = bots.find((b) => b.name === name);
   const chat = loc.split("?")[0] === newTopic(name) ? undefined : botChat(bot);
+  const [q, setQ] = useState("");
   useEffect(() => {
-    if (chat) navigate(href({ name: "session", id: chat.id }).slice(1), { replace: true });
+    if (chat) navigate(talk(chat.id).slice(1), { replace: true });
   }, [chat?.id]);
-  const create = () => void import("../components/boteditor").then((m) => setEdit(m.newBot));
-  const wantsNew = loc.endsWith("?new");
+  // The address the list had for a new bot before the page for it.
+  const old = loc.endsWith("?new");
   useEffect(() => {
-    if (wantsNew && list?.editable) create();
-  }, [wantsNew, list?.editable]);
-  if (chat || (name && !l.synced && !bot)) return <Loading label="Opening the conversation" />;
-  const waiting = bots.reduce((n, b) => n + b.asks.length, 0);
+    if (old) navigate("/newbot", { replace: true });
+  }, [old]);
+  if (chat || old || (name && !bot && (!l.synced || (!list && !error)))) return <Loading label="Opening it" />;
+  if (bot) return <Start b={bot} key={bot.name} edit={!!list?.editable} onAction={onAction} />;
+  if (name && !error)
+    return (
+      <Page t="Bots" up="#/bots">
+        <Empty i="bot" t={`There is no bot ${name}`} d="It may have been deleted. Its conversations stay in Sessions.">
+          <a class="btn" href="#/bots">
+            See all of them
+          </a>
+        </Empty>
+      </Page>
+    );
   const text = q.trim().toLowerCase();
   const shown = text ? bots.filter((b) => (b.name + " " + b.about).toLowerCase().includes(text)) : bots;
   return (
-    <section class="page narrow bots-page" aria-label="Bots">
-      <PageHead
-        title="Bots"
-        sub={
-          bot
-            ? ""
-            : waiting
-              ? `${waiting} ${waiting === 1 ? "question waits" : "questions wait"} on you.`
-              : "Pick one to talk to it."
-        }
-        onReload={name ? undefined : reloadBots}
-      >
-        {list?.editable && !bot && (
-          <Button variant="primary" size="sm" onClick={create}>
-            New bot
-          </Button>
-        )}
-      </PageHead>
-      {error && <Notice variant="danger">Could not read the bots: {error}</Notice>}
-      {!list && !error && <Loading page={false} label="Reading the bots" />}
-      {list && name && !bot && (
-        <p class="hint">
-          There is no bot {name}. <a href={"#" + botPath()}>See all of them</a>.
-        </p>
-      )}
-      {!name && bots.length > MANY && (
-        <Input
-          type="search"
-          aria-label="Search bots"
-          placeholder={`Search ${bots.length} bots`}
-          value={q}
-          onInput={(e) => setQ(e.currentTarget.value)}
-          spellcheck={false}
-        />
-      )}
-      {!name && !!list && (
-        <div class="bot-list">
+    <Page
+      t="Bots"
+      tools={
+        <>
+          {bots.length > 3 && <Search v={q} set={setQ} label="Search bots" />}
+          {list?.editable && (
+            <a class="btn p" href={editBot()}>
+              <I n="plus" z={16} />
+              New bot
+            </a>
+          )}
+        </>
+      }
+    >
+      {error ? (
+        <Empty i="warn" t="Could not read the bots" d={error}>
+          <Btn i="turn" on={() => void reloadBots()}>
+            Try again
+          </Btn>
+        </Empty>
+      ) : !list ? (
+        <Loading page={false} label="Reading the bots" />
+      ) : shown.length ? (
+        <div class="cast bots-cast">
           {shown.map((b) => (
-            <Row b={b} key={b.name} />
+            <Card b={b} key={b.name} />
           ))}
-          {!shown.length && <p class="hint">No bot matches “{q.trim()}”.</p>}
         </div>
+      ) : (
+        <Empty i="search" t={`No bot matches “${q.trim()}”`}>
+          <Btn on={() => setQ("")}>Show all</Btn>
+        </Empty>
       )}
-      {bot && <Start b={bot} key={bot.name} onAction={onAction} />}
-      {edit && (
-        <Suspense fallback={null}>
-          <BotEditor
-            e={edit}
-            open
-            onClose={() => (setEdit(null), wantsNew && navigate(botPath(), { replace: true }))}
-            onSaved={(n) => (setEdit(null), navigate(botPath(n)))}
-          />
-        </Suspense>
-      )}
-    </section>
+    </Page>
   );
 }
 
-function Row({ b }: { b: BotNow }) {
-  const st = botState(b);
+const STATE: Record<string, ["wait" | "ember" | "fail", string]> = {
+  needs_you: ["wait", "Needs you"],
+  working: ["ember", "Working"],
+  off: ["fail", "Off"],
+};
+
+function Card({ b }: { b: BotNow }) {
+  const wakes = botWakes(b);
+  const on = b.channels.filter((c) => !c.error);
+  const st = STATE[b.state];
   return (
-    <a class="bot-row" href={"#" + botPath(b.name)}>
-      <BotFace name={b.name} size={44} busy={b.state === "working"} />
-      <span class="bot-t">
-        <strong>{b.name}</strong>
-        <span>{b.error || b.about}</span>
-      </span>
-      <span class="bot-m">
-        {b.state !== "idle" && <St s={st.s} word={st.word} />}
-        <span>{[...botFacts(b), b.last ? ageShort(b.last) : ""].filter(Boolean).join(" · ")}</span>
-      </span>
-    </a>
+    <button type="button" onClick={() => navigate(botPath(b.name))}>
+      <Face n={b.name} z={76} mood={b.state === "working" ? "busy" : b.state === "off" ? "off" : ""} />
+      <b>
+        {b.name}
+        {st && <Badge k={st[0]}>{st[1]}</Badge>}
+      </b>
+      <span class="bots-about">{b.error || b.about}</span>
+      {(on.length > 0 || wakes) && (
+        <span class="bots-facts">
+          {on.map((c) => (
+            <span key={c.app + c.name} title={(APP[c.app] ?? c.app) + ", " + c.name}>
+              <I n="hash" z={13} />
+              <span class="cut">{c.name}</span>
+            </span>
+          ))}
+          {wakes && (
+            <span title={"Works by itself: " + wakes}>
+              <I n="clock" z={13} />
+              <span class="cut">{wakes}</span>
+            </span>
+          )}
+        </span>
+      )}
+    </button>
   );
 }
 
-// Start is a bot you have no conversation with yet, or a new topic with it: who it is, the box to write in,
-// and all there is to know about it.
-function Start({ b, onAction }: { b: BotNow; onAction: (a: string) => void }) {
+const SMITHY: [Icon, string][] = [
+  ["info", "What can you do here?"],
+  ["bot", "Make a bot that reviews my pull requests"],
+  ["clock", "Every weekday at nine, tell me what merged"],
+];
+const FEW = 4;
+// The composer takes a draft when it changes: the same one again has to differ.
+const again = (d: string | undefined, t: string) => (d === t ? t + " " : t);
+
+function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: string) => void }) {
   const l = useLive();
   const project = useProject(l.host);
+  const [tab, setTab] = useState("Talk");
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<string>();
+  const can = !!project.dir && b.state !== "off";
+  const say = async (message: string) => {
+    const s = await startSession({ bot: b.name, dir: project.dir, message });
+    navigate(talk(s.id).slice(1));
+    return "";
+  };
+  // What it is for already: what its routines ask of it, then its skills, else what it says of itself.
+  const asked = b.routines.map((r) => r.task?.prompt.trim() ?? "").filter((t) => t && t.length <= 90 && !t.includes("\n"));
+  const asks: [Icon, string][] =
+    b.name === "smithy"
+      ? SMITHY
+      : [
+          ["info", `What do you do, ${b.name}?`],
+          ...[...new Set(asked)].slice(0, 2).map((t): [Icon, string] => ["clock", t]),
+        ];
+  const tell = (t: string) => {
+    if (busy || !can) return;
+    setBusy(true);
+    say(t).catch((e) => (setBusy(false), notifyError("Could not start it", e)));
+  };
+  const away = b.talks.filter((s) => s.channel && s.channel !== "web" && !s.parent);
+  const apps = [...new Set(away.map((s) => APP[s.channel!.split("/")[0]] ?? s.channel!.split("/")[0]))];
   return (
-    <>
-      <div class="bot-hi">
-        <BotFace name={b.name} size={72} busy={b.state === "working"} />
-        <h2>{b.name}</h2>
-        <p>{b.about}</p>
-      </div>
-      <div class="ns-panel ns-compose">
-        <Composer
-          placeholder={"Message " + b.name}
-          skills={l.setup?.skills ?? []}
-          paths={l.setup?.paths}
-          descs={l.setup?.descs}
-          canSend={!!project.dir && b.state !== "off"}
-          pills={project.pick}
-          onSend={async (message) => {
-            const s = await startSession({ bot: b.name, dir: project.dir, message });
-            navigate(href({ name: "session", id: s.id }).slice(1));
-            return "";
-          }}
-          onAction={onAction}
-        />
-      </div>
-      {project.error && <Notice variant="danger">{project.error}</Notice>}
-      <BotAbout b={b} />
+    <Page
+      t={b.name}
+      up="#/bots"
+      tools={
+        <>
+          <Seg v={tab} of={["Talk", "About"]} set={setTab} />
+          {edit && (
+            <a class="btn" href={editBot(b.name)}>
+              <I n="edit" z={16} />
+              Edit
+            </a>
+          )}
+        </>
+      }
+    >
+      {tab === "About" ? (
+        <div class="bots-info">
+          <BotAbout b={b} />
+        </div>
+      ) : (
+        <div class="bots-start">
+          <div class="hello">
+            <Face
+              n={b.name}
+              z={104}
+              cls="in"
+              mood={b.state === "working" ? "busy" : b.state === "off" ? "off" : ""}
+            />
+            <p class="bots-does">{b.about || "It answers what you write to it."}</p>
+            {b.error && (
+              <p class="bots-off" role="alert">
+                It is off: {b.error}
+              </p>
+            )}
+            <div>
+              {asks.map(([i, t]) => (
+                <button type="button" key={t} disabled={!can || busy} onClick={() => tell(t)}>
+                  <I n={i} z={17} />
+                  {t}
+                </button>
+              ))}
+              {(b.skills ?? []).slice(0, FEW - asks.length).map((k) => (
+                <button type="button" key={k} disabled={!can} onClick={() => setDraft((d) => again(d, `/${k} `))}>
+                  <I n="spark" z={17} />
+                  Use {k}
+                </button>
+              ))}
+            </div>
+          </div>
+          {away.length > 0 && (
+            <Box t={"On " + apps.join(" and ")}>
+              {away.slice(0, FEW).map((s) => (
+                <Row
+                  key={s.id}
+                  lead={<Who bot={b.name} z={30} state={look(s)} />}
+                  t={talkTitle(s)}
+                  d={talkPlace(s, b)}
+                  href={talk(s.id)}
+                  right={<span class="t3">{ageShort(s.active || s.updated)}</span>}
+                />
+              ))}
+            </Box>
+          )}
+          <div class="slot bots-comp">
+            {project.error && (
+              <p class="bots-off" role="alert">
+                Could not read the projects: {project.error}
+              </p>
+            )}
+            <Composer
+              placeholder={project.none ? "Add a project first" : "Write to " + b.name}
+              skills={l.setup?.skills ?? []}
+              paths={l.setup?.paths}
+              descs={l.setup?.descs}
+              draft={draft}
+              canSend={can}
+              pills={project.pick}
+              onSend={say}
+              onAction={onAction}
+            />
+          </div>
+        </div>
+      )}
       {project.sheet}
-    </>
+    </Page>
   );
 }

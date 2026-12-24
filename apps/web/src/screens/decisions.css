@@ -1,61 +1,49 @@
-/* The Decisions page reads at a calmer pace than the inline cards in a session: more room around
-   and between the questions, a step up in text size; controls keep their 32px height. */
-.dec-page {
-  gap: 32px;
-}
-.dec-page .decide {
-  padding: 24px;
-  gap: 16px;
-  font-size: 14px;
-}
-.dec-page .decide h3 {
-  font-size: 16px;
-  line-height: 1.45;
-}
-.dec-page .decide .hd .t3 {
-  font-size: 13px;
-}
-.dec-page .decide pre {
-  font-size: 14px;
-  padding: 12px 16px;
-}
-.dec-more {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.dec-page .sph-section-header {
-  margin-bottom: 8px;
-}
-
-/* Answered decisions: flat rows with hairlines, the question, the answer, then where it came from. */
-.dec-done {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.dec-done li {
-  display: flex;
-  align-items: baseline;
-  gap: 6px 16px;
-  flex-wrap: wrap;
-  padding: 16px 0;
+/* The Decisions page: rows of the kit in its boxes, and the question opened under its row. */
+.box > div:has(> .dec, > .decs-ask, > .decs-key) > * + * {
   border-top: 1px solid var(--t-line);
-  font-size: 14px;
-  line-height: 1.5;
 }
-.dec-done li:first-child {
-  border-top: 0;
+.box .dec.row1 {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 12px 8px;
 }
-.dec-done .q {
-  flex: 1 1 240px;
-  min-width: 0;
+.decs-how {
+  padding: 0 8px 12px 64px;
+  font-size: 13px;
+  color: var(--t-text-2);
   overflow-wrap: anywhere;
 }
-.dec-done .a {
-  font-weight: 500;
+.decs-away {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 22px;
 }
-.dec-done .m {
-  font-size: 13px;
-  color: var(--t-text-3);
+.decs-ask .askp.solo {
+  margin: 0 8px 14px 64px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--sel);
+}
+.decs-ask .askp .mk,
+.decs-ask .askp .from {
+  display: none;
+}
+.decs-ask .askp .qt {
+  margin-left: 0;
+}
+/* The fold clips what hangs out of it: here the preview goes under its options. */
+.decs-ask .askp .peek,
+.decs-ask .askp .peek.up {
+  position: static;
+  width: auto;
+  margin: 0 0 10px;
+}
+@media (max-width: 720px) {
+  .decs-ask .askp.solo {
+    margin-left: 8px;
+  }
+  .decs-how {
+    padding-left: 8px;
+  }
 }
