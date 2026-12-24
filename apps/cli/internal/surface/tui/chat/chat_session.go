@@ -310,6 +310,11 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			m.now(id, "")
 			return true
 		}
+		if d.Role == "user" && d.By == "wake" {
+			m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " came back by itself: " + kit.Clean(d.Text)})
+			m.now(id, "")
+			return true
+		}
 		if d.Role == "user" {
 			c := chatMsg{who: "you", text: kit.Clean(d.Text)}
 			if !m.evAt.IsZero() {

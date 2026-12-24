@@ -46,13 +46,38 @@ type RoutineReq struct {
 	Prompt string `json:"prompt,omitempty"`
 	Cron   string `json:"cron,omitempty"`
 	TZ     string `json:"tz,omitempty"`
+	// Event starts it instead of Cron: a GitHub event a schedule takes, with Label for issue_labeled.
+	Event string `json:"event,omitempty"`
+	Label string `json:"label,omitempty"`
 }
 
-// BotReq is what a chat session asks about the bots, for the MCP tool bot. Action is list or propose; the
-// rest is the new bot's file and where it answers: Channel is one there is, NewChannel one to make on App.
+// WakeReq is when a chat session comes back to its conversation by itself, for the MCP tool wake. Action is
+// set, cancel or list; At is RFC 3339, and with PR it is the latest.
+type WakeReq struct {
+	Action  string `json:"action"`
+	Note    string `json:"note,omitempty"`
+	Minutes int    `json:"minutes,omitempty"`
+	At      string `json:"at,omitempty"`
+	PR      string `json:"pr,omitempty"`
+	ID      string `json:"id,omitempty"`
+}
+
+// Wake is a time a session comes back to its conversation by itself, or sooner when something happens in PR.
+type Wake struct {
+	ID   string    `json:"id"`
+	At   time.Time `json:"at"`
+	PR   string    `json:"pr,omitempty"`
+	Note string    `json:"note"`
+	Seen string    `json:"seen,omitempty"` // how PR stood when it was last looked at
+}
+
+// BotReq is what a chat session asks about the bots, for the MCP tool bot. Action is list, ask or propose.
+// ask sends Text to the bot Name; for propose the rest is the new bot's file and where it answers: Channel is one
+// there is, NewChannel one to make on App.
 type BotReq struct {
 	Action       string `json:"action"`
 	Name         string `json:"name,omitempty"`
+	Text         string `json:"text,omitempty"`
 	About        string `json:"about,omitempty"`
 	Instructions string `json:"instructions,omitempty"`
 	Autonomy     string `json:"autonomy,omitempty"`
@@ -388,6 +413,8 @@ type Session struct {
 	Goal      string `json:"goal,omitempty"`
 	GoalState string `json:"goal_state,omitempty"`
 	GoalTurns int    `json:"goal_turns,omitempty"`
+	// Wakes is when a bot comes back to the conversation by itself.
+	Wakes []Wake `json:"wakes,omitempty"`
 	// Archived sessions stay in the store but leave the session lists until unarchived.
 	Archived bool `json:"archived,omitempty"`
 }

@@ -120,3 +120,17 @@ channels of a bot share its one connection, because a bot token has a single rec
 - **A Telegram topic can be a channel**, `<group>/<topic>`. Telegram has no threads inside a topic, so it is
   one conversation. Opening a topic per conversation, as a group does, would scatter the bot over the group.
 - **A missing permission costs the channel and not the bot**, and is named.
+
+## Amendment: bots that act by themselves
+
+- **A wake is one time, in the same conversation.** The bot goes on with what it knows, where a routine starts
+  anew each run. A wake on a pull request is looked up by the daemon, so waiting costs no tokens.
+- **Auto mode covers routines.** Who lets a bot merge by itself lets it plan its own work; it says what it turned
+  on. From the sixth in a channel on it asks again.
+- **Bots talk inside smithy and not in the channels.** Hearing bots in a channel would let any bot there start
+  work, and two of them could go on without end. A question is a session with a parent, as subagents are, and what
+  comes back is marked as another agent's words.
+- **What ends it is in code**: 15 minutes at least, six wakes in a row without a person, three bots in one line of
+  questions, five answers to one, eight questions an hour. No instruction has to hold for that.
+- **An event gives addresses and no titles.** Anybody can open a pull request, and its title would be the first
+  thing the run reads.

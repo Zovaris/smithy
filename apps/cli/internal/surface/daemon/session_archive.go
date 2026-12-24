@@ -29,6 +29,9 @@ func (sv *Server) SetSessionArchived(id string, archived bool) (Session, error) 
 		return Session{}, err
 	}
 	l.s.Archived = archived
+	if archived && len(l.s.Wakes) > 0 {
+		_ = sv.setWakesLocked(l, nil, l.woke)
+	}
 	if !archived {
 		l.s.Updated = time.Now()
 	}
@@ -56,7 +59,7 @@ func (sv *Server) archiveSession(w http.ResponseWriter, r *http.Request) {
 }
 
 // SweepArchive archives every session idle longer than sessions.auto_archive and returns how many
-// went. A running session, one waiting on a decision and one with a turn in flight stay; a
+// went. A running session, one that comes back by itself, one waiting on a decision and one with a turn in flight stay; a
 // restore counts as activity, so a restored session is not archived again at once.
 func (sv *Server) SweepArchive() int {
 	days, err := config.ArchiveDays(config.Get(config.AutoArchiveKey, "off"))
@@ -68,7 +71,7 @@ func (sv *Server) SweepArchive() int {
 	defer sv.mu.Unlock()
 	var ids []string
 	for id, l := range sv.sessions {
-		if !l.s.Archived && l.s.Status != StatusWorking && l.s.Status != StatusNeedsYou &&
+		if !l.s.Archived && len(l.s.Wakes) == 0 && l.s.Status != StatusWorking && l.s.Status != StatusNeedsYou &&
 			(l.runner == nil || l.stopped) && !lastOf(l.s).IsZero() && lastOf(l.s).Before(cutoff) {
 			ids = append(ids, id)
 		}

@@ -14,6 +14,7 @@ type fakeChat struct {
 	merge api.MergeReq
 	issue api.IssueReq
 	did   api.RoutineReq
+	wake  api.WakeReq
 	bot   api.BotReq
 }
 
@@ -35,6 +36,45 @@ func (f *fakeChat) Routine(_ context.Context, q api.RoutineReq) (string, error) 
 func (f *fakeChat) Bot(_ context.Context, q api.BotReq) (string, error) {
 	f.bot = q
 	return "asked", nil
+}
+
+func (f *fakeChat) Wake(_ context.Context, q api.WakeReq) (string, error) {
+	f.wake = q
+	return "set", nil
+}
+
+func TestWhatABotDoesByItself(t *testing.T) {
+	t.Parallel()
+	f := &fakeChat{}
+	on := map[string]Tool{}
+	for _, tool := range ChatTools(func() (Chat, error) { return f, nil }) {
+		on[tool.Name] = tool
+	}
+	pr := "https://github.com/o/r/pull/7"
+	if out, bad := call(t.Context(), on["wake"], map[string]any{"action": "set", "note": "Merge it", "pr": pr, "minutes": 90.0}); bad || out != "set" || f.wake != (api.WakeReq{Action: "set", Note: "Merge it", PR: pr, Minutes: 90}) {
+		t.Fatalf("%q %+v", out, f.wake)
+	}
+	if out, bad := call(t.Context(), on["routine"], map[string]any{"action": "add", "name": "news", "prompt": "Review it.", "event": "issue_labeled", "label": "bug"}); bad || f.did != (api.RoutineReq{Action: "add", Name: "news", Prompt: "Review it.", Event: "issue_labeled", Label: "bug"}) {
+		t.Fatalf("%q %+v", out, f.did)
+	}
+	if out, bad := call(t.Context(), on["bot"], map[string]any{"action": "ask", "name": "reviewer", "text": "Is it fine?"}); bad || out != "asked" || f.bot.Name != "reviewer" || f.bot.Text != "Is it fine?" {
+		t.Fatalf("%q %+v", out, f.bot)
+	}
+	for name, args := range map[string]struct {
+		tool string
+		args map[string]any
+	}{
+		"no note":            {"wake", map[string]any{"action": "set", "minutes": 20.0}},
+		"no id":              {"wake", map[string]any{"action": "cancel"}},
+		"no question":        {"bot", map[string]any{"action": "ask", "name": "reviewer"}},
+		"neither time":       {"routine", map[string]any{"action": "add", "name": "x", "prompt": "y"}},
+		"both":               {"routine", map[string]any{"action": "add", "name": "x", "prompt": "y", "cron": "0 9 * * *", "tz": "UTC", "event": "pr_red"}},
+		"a clock of nowhere": {"routine", map[string]any{"action": "add", "name": "x", "prompt": "y", "cron": "0 9 * * *"}},
+	} {
+		if out, bad := call(t.Context(), on[args.tool], args.args); !bad {
+			t.Errorf("%s: %q", name, out)
+		}
+	}
 }
 
 func TestChatToolsPassOnWhatTheBotSays(t *testing.T) {

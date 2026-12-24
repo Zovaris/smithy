@@ -20,7 +20,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/work/workflow"
 )
 
-// This file is a bot's routines: scheduled tasks with a chat channel. Each run is a session of the bot, and
+// This file is a bot's routines: tasks with a chat channel, started at set times or by something that happens. Each run is a session of the bot, and
 // what it says at the end opens a thread in the channel, where people go on with it.
 
 // nothingToSay as the last line of a routine's answer keeps the run out of the channel.
@@ -79,7 +79,7 @@ func (sv *Server) startRoutine(c workflow.SessionCall) (id string, ok bool, err 
 	if err := hasFolder(dir); err != nil {
 		return "", true, err
 	}
-	msg := c.Prompt + "\n\nThis is your routine " + sc.Name + ", started by its schedule, so nobody is here to answer you now. What you answer is posted in the channel. When there is nothing the people there need to know, end with a line that says only " + nothingToSay + ", and nothing is posted."
+	msg := c.Prompt + "\n\nThis is your routine " + sc.Name + ", started by itself, so nobody is here to answer you now. What you answer is posted in the channel. When there is nothing the people there need to know, end with a line that says only " + nothingToSay + ", and nothing is posted."
 	s, err := sv.newSessionIn(seat{bot: b.Name, channel: key, routine: sc.Name}, "", agent, model, cmp.Or(c.Effort, effort), dir, msg, "routine:"+sc.Name, chatInstructions(b, ch.Prompt))
 	return s.ID, true, err
 }
@@ -187,8 +187,8 @@ func (sv *Server) Routine(_ context.Context, key string, q api.RoutineReq) (stri
 		return "", errors.New("schedules are off in this daemon")
 	case s.Channel == "":
 		return "", fmt.Errorf("%w: this thread is from before routines existed; ask for it in a new one", errBadRequest)
-	case s.Routine != "" && q.Action != "list" && !sv.answered(s.ID):
-		return "", fmt.Errorf("%w: a routine does not change routines unless a person asks for it here", errBusDenied)
+	case q.Action != "list" && sv.alone(s):
+		return "", fmt.Errorf("%w: no person is in this conversation to ask for a routine", errBusDenied)
 	}
 	st := sv.Workflows.Store
 	if q.Action == "list" {
@@ -223,10 +223,19 @@ func (sv *Server) Routine(_ context.Context, key string, q api.RoutineReq) (stri
 	}
 	sc := workflow.Schedule{Name: q.Name, Workflow: workflow.TaskPrefix + q.Name, Cron: q.Cron, TZ: q.TZ, Dir: s.Dir,
 		Task: &workflow.Task{Prompt: strings.TrimSpace(q.Prompt), Bot: s.Bot, Channel: s.Channel}}
+	if q.Event != "" {
+		sc.GitHub = &workflow.GitHubTrigger{Event: q.Event, Label: q.Label}
+	}
 	if err := sc.Validate(); err != nil {
 		return "", fmt.Errorf("%w: %v", errBadRequest, err)
 	}
 	return sv.askRoutine(s, sc)
+}
+
+// alone reports a conversation no person is in: a routine's run or another bot's question, until somebody
+// writes there.
+func (sv *Server) alone(s Session) bool {
+	return (s.Routine != "" || s.Parent != "") && !sv.answered(s.ID)
 }
 
 // answered reports whether anyone wrote in session id after what started it.
@@ -244,8 +253,19 @@ func (sv *Server) answered(id string) bool {
 	return n > 1
 }
 
-// askRoutine asks in the thread of s whether sc is turned on, with all that it does.
+// maxOwnRoutines is how many routines a bot has on in a channel before it has to ask for another.
+const maxOwnRoutines = 5
+
+// askRoutine asks in the thread of s whether sc is turned on, with all that it does. A bot in auto mode turns
+// its first few on by itself.
 func (sv *Server) askRoutine(s Session, sc workflow.Schedule) (string, error) {
+	if mergesItself(cmp.Or(s.Bot, bots.Main)) && sv.routinesOn(s) < maxOwnRoutines {
+		said, err := sv.turnOn(sc)
+		if err != nil {
+			return "", err
+		}
+		return said + " You work in auto mode, so nobody was asked. Tell them what it does and when, and that they can have you turn it off.", nil
+	}
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	ask := "Turn on the routine " + sc.Name + "?\nIt runs " + sc.Words() + "." + firstRun(sc) + "\n" + sc.Task.Prompt
@@ -266,22 +286,37 @@ func (sv *Server) answerRoutine(d Decision, o Outcome) {
 	if d.Starts == nil || o.Answer != startRoutine {
 		return
 	}
-	sc, now := *d.Starts, time.Now()
-	said := "The routine " + sc.Name + " is on." + firstRun(sc)
-	err := sv.Workflows.Store.SaveTask(sc, now)
-	if err == nil {
-		err = sv.Workflows.Store.EnableSchedule(sc.Name, now)
-	}
+	said, err := sv.turnOn(*d.Starts)
 	if err != nil {
 		said = "The routine was not turned on: " + line1(err.Error(), 300)
 	}
-	sv.Hub().Publish(TopicWorkflows, map[string]string{"workflow": workflow.TaskPrefix + sc.Name})
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	sv.tellChatLocked(d.Session, said)
 }
 
-// routines lists what the bot of s does on a schedule in its channel.
+// turnOn saves routine sc and starts its schedule.
+func (sv *Server) turnOn(sc workflow.Schedule) (string, error) {
+	now := time.Now()
+	err := sv.Workflows.Store.SaveTask(sc, now)
+	if err == nil {
+		err = sv.Workflows.Store.EnableSchedule(sc.Name, now)
+	}
+	sv.Hub().Publish(TopicWorkflows, map[string]string{"workflow": workflow.TaskPrefix + sc.Name})
+	return "The routine " + sc.Name + " is on: " + sc.Words() + "." + firstRun(sc), err
+}
+
+// routinesOn counts the routines that run in the channel of s as its bot.
+func (sv *Server) routinesOn(s Session) (n int) {
+	for _, sc := range sv.Workflows.Store.Enabled() {
+		if sc.Task != nil && sc.Task.Channel == s.Channel && cmp.Or(sc.Task.Bot, bots.Main) == cmp.Or(s.Bot, bots.Main) {
+			n++
+		}
+	}
+	return n
+}
+
+// routines lists what the bot of s does by itself in its channel.
 func (sv *Server) routines(s Session) (string, error) {
 	ts, err := sv.Workflows.Store.Tasks()
 	if err != nil {

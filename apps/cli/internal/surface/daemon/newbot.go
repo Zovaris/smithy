@@ -19,8 +19,8 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
-// This file is the tool bot: a session lists the bots, or proposes a new one with the channel it answers in.
-// Only a person's press creates either.
+// This file is the tool bot: a session lists the bots, asks one of them something, or proposes a new one with
+// the channel it answers in. Only a person's press creates either.
 
 const (
 	createBot = "Create it"
@@ -35,10 +35,12 @@ func (sv *Server) Bot(_ context.Context, key string, q api.BotReq) (string, erro
 		return "", err
 	case q.Action == "list":
 		return sv.botLines(), nil
+	case q.Action == "ask":
+		return sv.askBot(s, q)
 	case q.Action != "propose":
-		return "", fmt.Errorf("%w: action must be list or propose", errBadRequest)
-	case s.Routine != "" && !sv.answered(s.ID):
-		return "", fmt.Errorf("%w: a routine proposes no bots unless a person asks for one here", errBusDenied)
+		return "", fmt.Errorf("%w: action must be list, ask or propose", errBadRequest)
+	case sv.alone(s):
+		return "", fmt.Errorf("%w: no person is in this conversation to propose a bot to", errBusDenied)
 	}
 	m := api.NewBot{Name: q.Name, Dir: s.Dir, Channel: q.Channel, New: q.NewChannel, Text: bots.File([][2]string{{"about", q.About}, {"model", q.Model},
 		{"effort", q.Effort}, {"skills", q.Skills}, {"autonomy", q.Autonomy}, {"face", q.Face}}, q.Instructions)}

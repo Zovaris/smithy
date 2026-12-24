@@ -116,6 +116,8 @@ type live struct {
 	mail             []Mail
 	sent             []time.Time
 	goalBase         float64
+	by               string // who wrote the last message it got
+	woke             int    // how many times it came back by itself since a person wrote
 	compaction       compactionRecord
 	compactRequested bool
 	compactWake      chan struct{}
@@ -206,6 +208,10 @@ func (sv *Server) applySession(e store.Event) {
 	case KindSessionGoal:
 		if l := sv.sessions[e.Session]; l != nil {
 			sv.applyGoal(l, e.Data)
+		}
+	case KindSessionWakes:
+		if l := sv.sessions[e.Session]; l != nil {
+			applyWakes(l, e.Data)
 		}
 	case KindSessionArchive:
 		var a struct{ Archived bool }
@@ -678,6 +684,9 @@ func (sv *Server) SendSession(id, msg, by string) error {
 
 func (sv *Server) queueLocked(l *live, msg, by string) error {
 	sv.goalResumeLocked(l, by)
+	if l.woke > 0 && byPerson(by) {
+		_ = sv.setWakesLocked(l, l.s.Wakes, 0)
+	}
 	select {
 	case l.inbox <- msg:
 	default:
@@ -686,7 +695,7 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 	_, err := sv.appendLocked(KindSessionMessage, l.s.ID, map[string]string{"role": "user", "text": msg, "by": by})
 	if err == nil {
 		l.history = append(l.history, Exchange{"user", msg})
-		l.s.Active = time.Now().UTC()
+		l.s.Active, l.by = time.Now().UTC(), by
 	}
 	sv.setStatusLocked(l.s.ID, StatusWorking, "")
 	return err
@@ -931,12 +940,17 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
 		sv.setStatus(id, StatusDone, "stopped")
 	case err != nil:
 		sv.setStatus(id, StatusFailed, line1(text.Clean(err.Error()), 300))
+		sv.answerBack(id, "I could not answer: "+line1(text.Clean(err.Error()), 300))
 	default:
 		sv.mu.Lock()
-		if len(l.inbox) == 0 && !sv.goalNextLocked(l, reply) {
+		ended := len(l.inbox) == 0 && !sv.goalNextLocked(l, reply)
+		if ended {
 			sv.setStatusLocked(id, StatusDone, "")
 		}
 		sv.mu.Unlock()
+		if ended {
+			sv.answerBack(id, reply)
+		}
 	}
 }
 

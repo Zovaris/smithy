@@ -202,7 +202,7 @@ func TestWhatABotMayNotPropose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sv.Bot(t.Context(), sv.BusKey(s.ID), aBot(func(*api.BotReq) {})); !errors.Is(err, errBusDenied) || !strings.Contains(err.Error(), "unless a person asks") {
+	if _, err := sv.Bot(t.Context(), sv.BusKey(s.ID), aBot(func(*api.BotReq) {})); !errors.Is(err, errBusDenied) || !strings.Contains(err.Error(), "no person is in this conversation") {
 		t.Errorf("a routine proposed a bot: %v", err)
 	}
 	if _, err := sv.Bot(t.Context(), sv.BusKey(s.ID), api.BotReq{Action: "list"}); err != nil {

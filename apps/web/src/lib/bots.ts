@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { BotEdit, BotInfo, BotList } from "./api.gen";
+import type { BotEdit, BotInfo, BotList, Wake } from "./api.gen";
 import { get, send } from "./client";
 import { useLive, watch } from "./live";
 import type { Dec, Sess, Store } from "./store";
@@ -69,14 +69,43 @@ export const sortBots = (l: BotNow[]) =>
 
 /** botChat is where you talk with a bot here: the newest conversation you started in smithy, "New topic" starts another. */
 export const botChat = (b: BotNow | undefined): Sess | undefined =>
-  b?.talks.find((s) => s.channel === "web" && !s.routine && !s.cut_to);
+  b?.talks.find((s) => s.channel === "web" && !s.routine && !s.parent && !s.cut_to);
 
 /** talkPlace is where a conversation of a bot happens. */
 export const talkPlace = (s: Sess, b?: BotInfo) => {
+  if (s.parent) return "asked by a bot";
   if (s.channel === "web" || !s.channel) return "here";
   const app = s.channel.split("/")[0];
   return b?.channels.length === 1 && b.channels[0].app === app ? "#" + b.channels[0].name : app;
 };
+/** comesBack is every time the bot goes back to one of its conversations by itself, the next one first. */
+export const comesBack = (b: BotNow) =>
+  b.talks
+    .flatMap((s) => (s.wakes ?? []).map((w) => ({ ...w, session: s.id })))
+    .sort((x, y) => x.at.localeCompare(y.at));
+export const wakeWhen = (w: Wake, now = new Date()) => {
+  const at = new Date(w.at);
+  const time = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const day =
+    at.toDateString() === now.toDateString()
+      ? "today"
+      : at.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+  return w.pr ? "when #" + w.pr.split("/").pop() + " moves" : day + " " + time;
+};
+export const cancelWake = (session: string, id: string) =>
+  send("DELETE", `/v1/sessions/${encodeURIComponent(session)}/wakes/${encodeURIComponent(id)}`);
+
+/** itself says what wrote a message that no person did, "" for a person's. */
+export function itself(by: string | undefined, sessions: Record<string, Sess>): string {
+  const [kind, rest] = (by ?? "").split(/:(.*)/s);
+  if (kind === "wake") return "Came back by itself";
+  if (kind === "routine") return "Started by its routine " + rest;
+  if (kind === "session") return "From " + (sessions[rest]?.bot || "another session");
+  return "";
+}
+/** said is what a bot answered without the line that keeps it out of a channel. */
+export const said = (text: string) => text.replace(/(^|\n)[ `*.]*NO_REPLY[ `*.]*\s*$/, "") || "Nothing to tell.";
+
 export const talkTitle = (s: Sess) => (s.routine ? "Routine " + s.routine : s.title);
 
 const at = (name: string) => "/v1/bots/" + encodeURIComponent(name);

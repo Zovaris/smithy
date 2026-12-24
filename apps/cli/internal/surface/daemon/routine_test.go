@@ -52,7 +52,7 @@ func TestARoutineIsTurnedOnInTheChatAndPostsThere(t *testing.T) {
 		t.Fatalf("%+v", p.n)
 	}
 	c.press(p, startRoutine, "5")
-	c.see("t1", "The routine digest is on. Next: ")
+	c.see("t1", "The routine digest is on: weekdays at 09:00 (America/Bogota). Next: ")
 	on := sv.Workflows.Store.Enabled()
 	if len(on) != 1 || on[0].Task.Channel != "discord/200" || on[0].TZ != "America/Bogota" {
 		t.Fatalf("%+v", on)
@@ -157,7 +157,7 @@ func TestWhatARoutineMayNotDo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sv.Routine(t.Context(), sv.BusKey(s.ID), aRoutine); !errors.Is(err, errBusDenied) || !strings.Contains(err.Error(), "unless a person asks") {
+	if _, err := sv.Routine(t.Context(), sv.BusKey(s.ID), aRoutine); !errors.Is(err, errBusDenied) || !strings.Contains(err.Error(), "no person is in this conversation") {
 		t.Errorf("a routine made a routine: %v", err)
 	}
 	if err := sv.SendSession(s.ID, "make it Tuesdays", "discord:5"); err != nil {

@@ -8,7 +8,17 @@ import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useState } from "preact/hooks";
 import { navigate } from "wouter-preact/use-hash-location";
-import { botPath, reloadBots, talkPlace, talkTitle, useBots, type BotNow } from "../lib/bots";
+import {
+  botPath,
+  cancelWake,
+  comesBack,
+  reloadBots,
+  talkPlace,
+  talkTitle,
+  useBots,
+  wakeWhen,
+  type BotNow,
+} from "../lib/bots";
 import { fails } from "../lib/notify";
 import { href } from "../lib/router";
 import { ageShort } from "../lib/sesslist";
@@ -50,6 +60,7 @@ export default function BotAbout({ b, cur = "" }: { b: BotNow; cur?: string }) {
   const [all, setAll] = useState(false);
   const [edit, setEdit] = useState<import("./boteditor").Edit | null>(null);
   const asks = b.asks.filter((d) => d.session !== cur);
+  const wakes = comesBack(b);
   const talks = b.talks.filter((s) => s.id !== cur);
   const act = (what: string, f: () => Promise<unknown>) => () => void f().then(reloadBots).catch(fails(what));
   const how: [string, string][] = [
@@ -68,6 +79,25 @@ export default function BotAbout({ b, cur = "" }: { b: BotNow; cur?: string }) {
               <i class="mk need" />
               <span class="t">{split(d.question).title}</span>
             </a>
+          ))}
+        </Part>
+      )}
+      {!!wakes.length && (
+        <Part title="Comes back" n={wakes.length}>
+          {wakes.map((w) => (
+            <div class="bot-rt">
+              <a class="t" href={href({ name: "session", id: w.session })}>
+                <b>{w.note}</b>
+                <small>{wakeWhen(w)}</small>
+              </a>
+              <IconButton
+                size="sm"
+                icon={<G n="x" />}
+                label={"Do not come back: " + w.note}
+                title="Do not come back"
+                onClick={act("Could not cancel it", () => cancelWake(w.session, w.id))}
+              />
+            </div>
           ))}
         </Part>
       )}

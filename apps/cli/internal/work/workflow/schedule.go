@@ -19,6 +19,7 @@ const (
 	EventDependabot = "dependabot_alert"
 	EventPRRed      = "pr_red"
 	EventIssue      = "issue_labeled"
+	EventPROpened   = "pr_opened"
 	// EventPRMerged comes from the daemon's GitHub webhooks (topic gh/<Repo>), never polled.
 	EventPRMerged = "pr_merged"
 )
@@ -42,7 +43,7 @@ type Schedule struct {
 	Task *Task `json:"task,omitempty"`
 }
 
-// GitHubTrigger is a GitHub event: a new Dependabot alert, a PR whose checks turned red, or a
+// GitHubTrigger is a GitHub event: a new Dependabot alert, a new PR, one whose checks turned red, or a
 // new issue with Label.
 type GitHubTrigger struct {
 	Event string `json:"event"`
@@ -129,7 +130,7 @@ func (s Schedule) Validate() error {
 	}
 	if g := s.GitHub; g != nil {
 		switch g.Event {
-		case EventDependabot, EventPRRed:
+		case EventDependabot, EventPRRed, EventPROpened:
 		case EventIssue:
 			if !labelRe.MatchString(g.Label) {
 				return fmt.Errorf("schedule %s: %s needs a label of letters, digits, spaces and . _ : / -", s.Name, EventIssue)
@@ -139,7 +140,7 @@ func (s Schedule) Validate() error {
 				return fmt.Errorf("schedule %s: %s needs a repo as owner/name", s.Name, EventPRMerged)
 			}
 		default:
-			return fmt.Errorf("schedule %s: github event is %s, %s, %s or %s", s.Name, EventDependabot, EventPRRed, EventIssue, EventPRMerged)
+			return fmt.Errorf("schedule %s: github event is %s, %s, %s, %s or %s", s.Name, EventDependabot, EventPROpened, EventPRRed, EventIssue, EventPRMerged)
 		}
 	}
 	if s.Task != nil {

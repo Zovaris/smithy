@@ -199,7 +199,7 @@ one bot answers:
 3. Anything else (`#smithy`, `smithy:` or no tag) goes to the first channel in the list that is on,
    has the sender in `users` and whose `trigger` lets it in.
 
-Messages from bots are never heard, smithy's own included, so bots do not answer each other.
+Messages from bots are never heard, smithy's own included. A bot asks another one [inside smithy](autonomous.md#a-bot-in-a-chat) and not by writing in its channel.
 
 ### Bots
 
@@ -229,7 +229,7 @@ first, with the file and line. When there is nothing, say so in one line. Change
 | `role` | a role of the [roster](autonomous.md) | Instead of `model`: the cheapest model of the roster with that role. |
 | `effort` | as in `agent.effort` | Its effort. |
 | `skills` | installed skills, separated by commas | Linked into its sessions, besides those of `kit.skills`. |
-| `autonomy` | `auto`, `manual` | `auto` merges by itself what it built. `manual` asks with a button. Unset, it follows the mode you choose in the chat (`auto.merge`: `main` is auto). |
+| `autonomy` | `auto`, `manual` | `auto` merges by itself what it built and turns its own routines on. `manual` asks with a button. Unset, it follows the mode you choose in the chat (`auto.merge`: `main` is auto). |
 | `face` | `chuckle`, `drowsy`, `giddy`, `oops`, `peeking`, `pout`, `smirk`, `wink` | Its face on the Bots page. Unset, its name gives it one that no other bot has while there are any left. |
 
 **From a chat.** Ask a bot for a new one, or it proposes one when the same kind of work keeps coming up. A

@@ -88,11 +88,12 @@ Exactly one trigger:
   header `X-Smithy-Hook: <token>` (`smithy cron hook <name>`). The JSON body's fields that the
   workflow declares under `inputs` become its inputs; the response holds the run's `status`,
   `outputs` and `error` (202 when it runs past two minutes).
-- `github`: `{"event": "dependabot_alert"}`, `{"event": "pr_red"}` (a PR's checks failed) or
+- `github`: `{"event": "dependabot_alert"}`, `{"event": "pr_opened"}`, `{"event": "pr_red"}` (a PR's checks failed) or
   `{"event": "issue_labeled", "label": "bug"}`, read with `gh` in `dir` (the workflow's when
   empty) every 5 minutes; or `{"event": "pr_merged", "repo": "owner/name"}`, started by the
   daemon's GitHub webhooks as a PR merges, never polled. The first look only notes what is there; each new item after that
-  starts a run with input `event`, a JSON array of `{id, title, url}`.
+  starts a run with input `event`, a JSON array of `{id, title, url}`. For a task that posts in a chat it looks
+  every 15 minutes, and the prompt gets the addresses.
 - `watch`: a file or folder (no `.git` or `node_modules`, at most 5000 files), looked at every
   minute. The first look only notes it; a change starts a run with input `changed`, the paths one
   per line.

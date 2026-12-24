@@ -47,7 +47,8 @@ func botModel(b bots.Bot) (agent, model, effort string, err error) {
 	return e.Harness, e.CLIModel(), effort, nil
 }
 
-// mergesItself reports whether bot name merges without asking: its autonomy, else auto.merge. A bot that
+// mergesItself reports whether bot name works in auto mode, so it merges and turns its routines on without
+// asking: its autonomy, else auto.merge. A bot that
 // cannot be read asks.
 func mergesItself(name string) bool {
 	b, err := bots.Load(name)
@@ -141,7 +142,7 @@ func (sv *Server) MergePR(_ context.Context, key string, q api.MergeReq) (string
 	}
 	why, seen := blocked(q.PR, v.Head, s.Dir)
 	if why != "" {
-		return "Not merged: " + text.Clean(why) + ". " + map[bool]string{true: "Wait for its checks, then call merge again.", false: "Fix that first."}[strings.HasPrefix(why, "pending")], nil
+		return "Not merged: " + text.Clean(why) + ". " + map[bool]string{true: "Wait for its checks, or come back with the tool wake and this pull request when they take long, then call merge again.", false: "Fix that first."}[strings.HasPrefix(why, "pending")], nil
 	}
 	if !mergesItself(s.Bot) || seen == checksUnread {
 		b := make([]byte, 6)

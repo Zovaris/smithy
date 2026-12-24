@@ -8,11 +8,12 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 )
 
-// BotTool lets a bot propose another one. A person creates it with a button.
+// BotTool lets a bot ask another one, or propose a new one, which a person creates with a button.
 func BotTool(connect func() (Chat, error)) Tool {
-	return Tool{Name: "bot", Description: "The bots here: each has a name, instructions of its own, and maybe a chat channel where it answers. list shows them with their channels and routines. propose asks the person, with a button in this conversation, whether to create a new one: nothing exists until they press it. Tell them what it returned.",
-		Schema: Object(map[string]any{"action": Str("list or propose"),
-			"name":         Str("propose: up to 32 lowercase letters, digits, - and _"),
+	return Tool{Name: "bot", Description: "The bots here: each has a name, instructions of its own, and maybe a chat channel where it answers. list shows them with their channels and routines. ask sends one of them a question or a piece of work when it is the one for it: it works in a conversation of its own, which the person can open, and its answer comes back to you here as a message. propose asks the person, with a button in this conversation, whether to create a new one: nothing exists until they press it. Tell them what it returned.",
+		Schema: Object(map[string]any{"action": Str("list, ask or propose"),
+			"text":         Str("ask: what you want from it, complete in itself: it does not know this conversation"),
+			"name":         Str("ask: the bot. propose: up to 32 lowercase letters, digits, - and _"),
 			"about":        Str("propose: what it is for, in one line"),
 			"instructions": Str("propose: markdown telling it what it does, how, and what it leaves alone. Complete in itself: it does not know this conversation"),
 			"autonomy":     Str("propose, optional: auto merges what it builds by itself, manual asks each time. Unset, it follows smithy's setting"),
@@ -30,12 +31,15 @@ func BotTool(connect func() (Chat, error)) Tool {
 				return "", err
 			}
 			add := q.Action == "propose"
+			if q.Text, err = a.String("text", 8000, q.Action == "ask"); err != nil {
+				return "", err
+			}
 			for _, f := range []struct {
 				to   *string
 				name string
 				max  int
 				need bool
-			}{{&q.Name, "name", 40, add}, {&q.About, "about", 200, add}, {&q.Autonomy, "autonomy", 10, false}, {&q.Model, "model", 200, false},
+			}{{&q.Name, "name", 40, q.Action != "list"}, {&q.About, "about", 200, add}, {&q.Autonomy, "autonomy", 10, false}, {&q.Model, "model", 200, false},
 				{&q.Effort, "effort", 20, false}, {&q.Skills, "skills", 1000, false}, {&q.Face, "face", 20, false},
 				{&q.Channel, "channel", 200, false}, {&q.NewChannel, "new_channel", 80, false}, {&q.App, "app", 20, false}} {
 				if *f.to, err = a.Line(f.name, f.max, f.need); err != nil {

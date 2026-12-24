@@ -582,6 +582,7 @@ export type Session = {
   goal?: string;
   goal_state?: string;
   goal_turns?: number;
+  wakes?: Wake[];
   archived?: boolean;
 };
 
@@ -799,6 +800,14 @@ export type Usage = {
   cost_usd?: number;
   context_tokens?: number;
   gen_ms?: number;
+};
+
+export type Wake = {
+  id: string;
+  at: string;
+  pr?: string;
+  note: string;
+  seen?: string;
 };
 
 // Methods is the live channel's method table: params and result of each call.
