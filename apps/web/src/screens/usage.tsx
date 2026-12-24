@@ -85,9 +85,7 @@ export default function Usage() {
               }}
             />
           )}
-          <Btn i="turn" on={() => setGen(gen + 1)}>
-            Reload
-          </Btn>
+          <Btn k="g" i="turn" label="Reload" on={() => setGen(gen + 1)} />
         </>
       }
     >

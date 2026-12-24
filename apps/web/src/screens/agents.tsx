@@ -117,7 +117,7 @@ export default function Agents() {
               right={
                 <>
                   {r.fix && (
-                    <Btn k="g" i="copy" s label={"Copy the install command for " + title(r)} on={() => copy(r.fix!)} />
+                    <Btn k="g" i="copy" label={"Copy the install command for " + title(r)} on={() => copy(r.fix!)} />
                   )}
                   {r.installable && (
                     <Btn load={busy === "install " + r.name} off={!!busy} on={() => setAsk(r)}>

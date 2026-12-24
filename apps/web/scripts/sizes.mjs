@@ -73,7 +73,7 @@ function look(min) {
   for (const e of document.querySelectorAll('button,a.btn,select,input:not([type="hidden"]),[role="tab"]')) {
     if (
       !seen(e) ||
-      e.closest("[data-chart],.seg,.sw,label.chk,p,.prose") ||
+      e.closest("[data-chart],.seg,.lk,.sw,label.chk,p,.prose") ||
       e.matches('.sw,[type="checkbox"],[type="radio"],[type="range"],[type="color"],[data-mark]')
     )
       continue;

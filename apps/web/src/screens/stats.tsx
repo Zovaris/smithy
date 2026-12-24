@@ -61,15 +61,15 @@ export default function Stats() {
             />
           )}
           <Btn
+            k="g"
             i="turn"
+            label="Reload"
             load={busy}
             on={() => {
               setBusy(true);
               void load().finally(() => setBusy(false));
             }}
-          >
-            Reload
-          </Btn>
+          />
         </>
       }
     >
