@@ -34,8 +34,8 @@ export function status(
 // permission is a decision, and so are a call with a stored key and what a bot asks to confirm.
 export const isAsk = (d: { id: string }) => !confirms(d) && !/^(decide|guard|perm|secret):/.test(d.id);
 
-// confirms is what a bot asks a person to change: the mode, the model or a merge. It takes a button only.
-export const confirms = (d: { id: string }) => /^(mode|model|pr):/.test(d.id);
+// confirms is what a bot asks a person to change: the mode, the model, a merge or a routine. It takes a button only.
+export const confirms = (d: { id: string }) => /^(mode|model|pr|routine):/.test(d.id);
 
 // IDLE_MS is how long the pointer rests before full-screen /chill hides it.
 export const IDLE_MS = 3000;

@@ -155,7 +155,7 @@ func (r *runner) session(ctx context.Context, s Step, sc *scope, res *StepResult
 		prompt += "\n\n" + r.note
 	}
 	res.Input = prompt
-	id, err := r.env.Session(ctx, SessionCall{Dir: r.w.Dir, Agent: s.Agent, Model: s.Model, Effort: s.Effort, Prompt: prompt})
+	id, err := r.env.Session(ctx, SessionCall{Dir: r.w.Dir, Agent: s.Agent, Model: s.Model, Effort: s.Effort, Prompt: prompt, Schedule: r.rec.Schedule})
 	res.Output = id
 	if err != nil || !s.Wait || r.env.SessionWait == nil {
 		return err

@@ -357,6 +357,20 @@ is off, with the `intake` label. It waits there for a person: move it to a statu
 the `auto.label` label (on the board, in place of `intake`). Text that looks like it carries a secret is
 refused.
 
+**Routines.** Ask for something to happen regularly ("every weekday at nine, tell me what merged") and the
+bot proposes a routine: a button shows when it runs, in which time zone, and what it will do. It runs only once
+somebody presses it. Each run is a new session of that bot, with the channel's project and prompt, and what it
+says opens a thread in the channel; write there to go on with it. A run that finds nothing to tell posts
+nothing, by ending with `NO_REPLY`. A run that fails always says so, and three failures in a row turn the
+routine off. The closest two runs may be is 15 minutes, and a routine cannot create or change routines. Ask the
+bot which ones it has, or to stop one. They are [cron entries](workflows.md), so `smithy cron`, `/cron` and the
+Automations page list them too, and from a terminal:
+
+```
+smithy cron add digest --prompt "Tell what merged since yesterday" --when "weekdays at 9:00" \
+  --tz America/Bogota --channel talk --as ideas
+```
+
 **What the thread tells by itself.** The context when it passes 50% and 80%, when earlier messages were
 compacted into a summary, a usage limit with the time it ends, and why a turn failed.
 

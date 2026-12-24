@@ -204,19 +204,22 @@ Messages from bots are never heard, smithy's own included, so bots do not answer
 ### Bots
 
 Who answers in a chat channel is a bot, and a bot is a file: `~/.smithy/bots/<name>.md`, a short header
-and its instructions. The bot `smithy` comes with smithy: it talks, builds what you ask for on a branch,
-shows it and merges it. A file `smithy.md` of yours replaces it. Any other bot needs no code: write its
-file and name it in the channel's `as`.
+and its instructions. Two come with smithy, and a file of yours with the same name replaces one:
+
+- `smithy` talks, builds what you ask for on a branch, shows it and merges it.
+- `ideas` turns a loose idea into clear issues that wait for your approval, and builds nothing. Put it in a
+  channel with `"as": "ideas"`.
+
+Any other bot needs no code: write its file and name it in the channel's `as`. This one only reviews:
 
 ```markdown
 ---
-about: Turns loose ideas into clear issues.
-role: plan
-skills: grill-me
-autonomy: manual
+about: Reviews the pull requests people paste here.
+model: claude:opus
+skills: code-review
 ---
-You help people shape an idea. Ask one question at a time, and write no code. When it is clear, file it
-with the tool issue and say how to approve it.
+You review pull requests. Read the change and the code around it, and say what would break, the worst
+first, with the file and line. When there is nothing, say so in one line. Change nothing yourself.
 ```
 
 | Header | Values | Meaning |

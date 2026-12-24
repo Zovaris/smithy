@@ -148,6 +148,7 @@ export type Decision = {
   session?: string;
   until?: string;
   outcome?: Outcome;
+  starts?: Schedule;
 };
 
 export type EffortRules = {
@@ -168,6 +169,12 @@ export type FileSearch = {
   hidden?: number;
   engine?: string;
   notice?: string;
+};
+
+export type GitHubTrigger = {
+  event: string;
+  label?: string;
+  repo?: string;
 };
 
 export type Handoff = {
@@ -427,6 +434,20 @@ export type Ready = {
   installable?: boolean;
 };
 
+export type Schedule = {
+  name: string;
+  description?: string;
+  workflow: string;
+  cron?: string;
+  tz?: string;
+  webhook?: boolean;
+  github?: GitHubTrigger;
+  watch?: string;
+  dir?: string;
+  inputs?: Record<string, string>;
+  task?: Task;
+};
+
 export type ServiceAuto = {
   enabled: boolean;
   sources: string[];
@@ -473,6 +494,8 @@ export type Session = {
   dir: string;
   instructions?: string;
   bot?: string;
+  channel?: string;
+  routine?: string;
   title: string;
   status: string;
   detail?: string;
@@ -632,6 +655,16 @@ export type SubscribeParams = {
 export type SubscribeResult = {
   epoch: string;
   seq: Record<string, number>;
+};
+
+export type Task = {
+  prompt: string;
+  agent?: string;
+  model?: string;
+  effort?: string;
+  template?: string;
+  channel?: string;
+  bot?: string;
 };
 
 export type TaskBoard = {

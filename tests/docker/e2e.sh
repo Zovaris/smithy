@@ -157,6 +157,21 @@ polls 3
 [ "$(ctl issues | cut -f 1-3)" = "$(printf 'TK-1\tTriage\tintake')" ] || die "issues: $(ctl issues)"
 want_runs talk,talk,make,change,issue
 
+step "a routine: on with a button, and each run answers in a thread of its own"
+ctl say place="$thread" user=$me text="tell me what merged every morning"
+until_ok "the question" said "Turn on the routine digest?"
+in_smithy smithy cron list | grep -q digest && die "the routine is there without a yes"
+ctl press label="Turn it on" user=$me
+until_ok "it is on" said "The routine digest is on."
+in_smithy smithy cron run digest
+until_ok "what it says" posted $chat "Two pull requests merged."
+said "Two pull requests merged." && die "it answered in the thread it was asked for in"
+in_smithy smithy cron add quiet --prompt "Look around" --when "daily at 9:00" --channel smithy
+in_smithy smithy cron run quiet
+until_ok "a quiet run" eval 'in_smithy smithy cron history quiet | grep -q ok'
+polls 2
+ctl posts | grep -q "Nothing new" && die "a run with nothing to tell was posted"
+
 step "approved in Linear, it is built up to its pull request, which stays the person's"
 ctl edit id=TK-1 old="too bright" new="too bright at night"
 ctl move id=TK-1 state=Approved
@@ -165,7 +180,7 @@ until_ok "the issue in review" eval '[ "$(ctl issues | cut -f 2)" = "In Review" 
 [ "$(ctl pulls | tail -n 1 | cut -f 2,4)" = "$(printf 'OPEN\tmain')" ] || die "pull requests: $(ctl pulls)"
 ctl merge n=3
 until_ok "the issue is done" eval '[ "$(ctl issues | cut -f 2)" = Done ]'
-want_runs talk,talk,make,change,issue,build
+want_runs talk,talk,make,change,issue,ask-routine,routine,routine,build
 [ -z "$(ctl unknown)" ] || die "requests the fakes do not know: $(ctl unknown)"
 
 echo; echo "what the fakes saw:"; ctl journal

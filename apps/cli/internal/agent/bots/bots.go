@@ -3,7 +3,7 @@
 package bots
 
 import (
-	_ "embed"
+	"embed"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -17,8 +17,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
-// Main is the bot that answers where a channel names none. It comes with smithy; a file of the same
-// name in Dir replaces it.
+// Main is the bot that answers where a channel names none.
 const Main = "smithy"
 
 // Whether a bot merges what it built by itself or asks. A bot that says neither follows auto.merge.
@@ -38,8 +37,10 @@ type Bot struct {
 	Instructions                        string
 }
 
-//go:embed smithy.md
-var mainBot string
+// own are the bots that come with smithy; a file of the same name in Dir replaces one.
+//
+//go:embed *.md
+var own embed.FS
 
 var (
 	nameRe  = lazyre.Lazy(`^[a-z0-9][a-z0-9_-]{0,31}$`)
@@ -62,14 +63,13 @@ func Load(name string) (Bot, error) {
 	}
 	path := filepath.Join(Dir(), name+".md")
 	raw, err := os.ReadFile(path)
-	switch {
-	case err == nil:
-	case !errors.Is(err, fs.ErrNotExist):
+	if errors.Is(err, fs.ErrNotExist) {
+		if raw, err = own.ReadFile(name + ".md"); err != nil {
+			return Bot{}, fmt.Errorf("there is no bot %s: write it in %s", name, path)
+		}
+	}
+	if err != nil {
 		return Bot{}, fmt.Errorf("bot %s: %w", name, err)
-	case name == Main:
-		raw = []byte(mainBot)
-	default:
-		return Bot{}, fmt.Errorf("there is no bot %s: write it in %s", name, path)
 	}
 	b, err := parse(string(raw))
 	if err != nil {

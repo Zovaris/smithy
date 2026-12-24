@@ -145,6 +145,25 @@ func (c Cron) day(t time.Time) bool {
 	return dom || dow
 }
 
+// MinGap is the least time between two runs of a routine that posts in a chat.
+const MinGap = 15 * time.Minute
+
+// often reports whether two runs ever fall closer than gap.
+func (c Cron) often(gap time.Duration) bool {
+	t := c.Next(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).Add(-time.Minute))
+	for range 200 {
+		n := c.Next(t)
+		if t.IsZero() || n.IsZero() {
+			return false
+		}
+		if n.Sub(t) < gap {
+			return true
+		}
+		t = n
+	}
+	return false
+}
+
 // Next is the first minute strictly after t that the schedule matches, in t's location; the zero
 // time when none falls in the next eight years.
 func (c Cron) Next(t time.Time) time.Time {

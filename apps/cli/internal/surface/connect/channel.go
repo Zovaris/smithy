@@ -68,6 +68,22 @@ type Channel struct {
 // Key is what the hub's state files the channel under: its place, so a rename keeps the threads.
 func (c Channel) Key() string { return c.BotKey() + "/" + c.ID }
 
+// Find is the working chat channel whose key or name is s.
+func Find(s string) (Channel, error) {
+	for _, c := range Read().Channels {
+		if c.Key() == s || strings.EqualFold(c.Name, s) {
+			if c.Err != "" {
+				return c.Channel, fmt.Errorf("channel %s: %s", c.Name, c.Err)
+			}
+			if c.Mode != ModeChat {
+				return c.Channel, fmt.Errorf("channel %s only sends alerts: its mode must be chat", c.Name)
+			}
+			return c.Channel, nil
+		}
+	}
+	return Channel{}, fmt.Errorf("there is no chat channel %s", s)
+}
+
 // BotKey names the channel's bot; see BotKey.
 func (c Channel) BotKey() string { return BotKey(c.App, c.Bot) }
 

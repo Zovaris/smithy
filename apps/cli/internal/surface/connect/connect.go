@@ -61,7 +61,7 @@ type Inbound struct {
 
 // Request is what a message asks a server to do: Text without its tag, By who sent it, and the
 // channel's Project ("" for the default one), Prompt and bot (As).
-type Request struct{ Text, By, Name, Project, Prompt, As string }
+type Request struct{ Text, By, Name, Project, Prompt, As, Channel string }
 
 // ChatRoot is the thread value that means the chat channel itself (not a thread in it).
 const ChatRoot = "chat:"
@@ -591,7 +591,7 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 		target = Local
 		reply.Text += "\nThis channel has its own project, prompt or bot, so it always uses " + Local + "."
 	}
-	req := Request{By: by, Name: h.people[by], Project: ch.Project, Prompt: ch.Prompt, As: ch.As}
+	req := Request{By: by, Name: h.people[by], Project: ch.Project, Prompt: ch.Prompt, As: ch.As, Channel: ch.Key()}
 	place := name + "|" + in.Thread
 	if root { // its thread is still to be made
 		place = name + "|at:" + in.At
@@ -675,6 +675,35 @@ func (h *Hub) bind(name, session, thread string) {
 	}
 	h.st.Threads[name+"|"+session] = thread
 	h.st.Hears[name+"|"+thread] = session
+}
+
+// Open gives session a new thread named title in the channel whose key is channel, as if somebody had
+// started it there: it writes in it and hears it. A session that has one keeps it.
+func (h *Hub) Open(ctx context.Context, channel, session, title string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	st := h.load()
+	for _, c := range h.Conns {
+		name := c.Name()
+		if name != channel {
+			continue
+		}
+		if st.Chats[name+"|"+session] {
+			return nil
+		}
+		if h.refused(c) {
+			return errors.New("its bot is not connected")
+		}
+		thread, err := c.Thread(ctx, session, title)
+		if err != nil {
+			return err
+		}
+		h.own(c, thread)
+		h.bind(name, session, thread)
+		h.save()
+		return nil
+	}
+	return errors.New("there is no chat channel " + channel)
 }
 
 // Typing shows in the chat thread of session that smithy works, on the apps that can. They drop it

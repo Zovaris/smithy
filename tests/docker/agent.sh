@@ -69,6 +69,13 @@ elif [[ $last == *"add a dark mode"* ]]; then
 elif [[ $last == *"write that down"* ]]; then
   note "issue"
   say "$(tool issue '{"title":"Softer colors","body":"the shop is too bright"}')"
+elif [[ $prompt == *"This is your routine"* ]]; then
+  note "routine"
+  if [[ $prompt == *"Tell what merged"* ]]; then say "Two pull requests merged."; else say "Nothing new.
+NO_REPLY"; fi
+elif [[ $last == *"every morning"* ]]; then
+  note "ask-routine"
+  say "$(tool routine '{"action":"add","name":"digest","prompt":"Tell what merged","cron":"0 9 * * *","tz":"America/Bogota"}')"
 elif [[ $last == *"and after that"* ]]; then
   note "talk"
   say "Then a counter in the footer."
