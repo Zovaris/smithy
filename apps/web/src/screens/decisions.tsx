@@ -1,9 +1,9 @@
 // Everything that waits on you, by project, answered in place; then the keys something asks for, and what
 // was answered lately (#/decisions).
 import { useState } from "preact/hooks";
-import AskPanel from "../components/askpanel";
 import { Loading } from "../components/loading";
 import { label, split } from "../components/ui";
+import AskPanel from "../features/chat/ask";
 import { DecisionRow, kindIcon, short } from "../kit/decision";
 import { Box, Btn, Empty, Fold, I, Page, Row, Seg } from "../kit/kit";
 import { option } from "../lib/askview";
@@ -66,7 +66,11 @@ export default function Decisions() {
         )
       )}
       {groups.map(([p, l]) => (
-        <Box key={p} t={p || (groups.length > 1 ? "Bots and tasks" : "Waiting on you")} r={<span class="t3">{l.length}</span>}>
+        <Box
+          key={p}
+          t={p || (groups.length > 1 ? "Bots and tasks" : "Waiting on you")}
+          r={<span class="t3">{l.length}</span>}
+        >
           {l.map((d) => (
             <Ask key={d.id} d={d} sessions={store.sessions} />
           ))}
@@ -111,7 +115,7 @@ function Ask({ d, sessions }: { d: Dec; sessions: Record<string, Sess> }) {
     <div class="decs-ask">
       <DecisionRow d={d} sessions={sessions} open={show} onOpen={() => setShow(!show)} />
       <Fold open={show}>
-        <AskPanel d={d} solo onSkip={() => setShow(false)} />
+        <AskPanel d={d} solo later={() => setShow(false)} />
       </Fold>
     </div>
   );

@@ -15,7 +15,7 @@
   padding: 10px 12px;
   border-radius: 13px;
   background: color-mix(in srgb, var(--t-fail) 12%, transparent);
-  color: var(--t-fail);
+  color: var(--t-fail-text);
   font-size: 13px;
   overflow-wrap: anywhere;
 }

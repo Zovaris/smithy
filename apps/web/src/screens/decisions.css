@@ -19,28 +19,14 @@
   justify-content: center;
   margin: 0 0 22px;
 }
-.decs-ask .askp.solo {
+.decs-ask .dec.solo {
   margin: 0 8px 14px 64px;
-  border: 0;
   border-radius: 14px;
   background: var(--sel);
-}
-.decs-ask .askp .mk,
-.decs-ask .askp .from {
-  display: none;
-}
-.decs-ask .askp .qt {
-  margin-left: 0;
-}
-/* The fold clips what hangs out of it: here the preview goes under its options. */
-.decs-ask .askp .peek,
-.decs-ask .askp .peek.up {
-  position: static;
-  width: auto;
-  margin: 0 0 10px;
+  box-shadow: none;
 }
 @media (max-width: 720px) {
-  .decs-ask .askp.solo {
+  .decs-ask .dec.solo {
     margin-left: 8px;
   }
   .decs-how {

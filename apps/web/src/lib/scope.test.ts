@@ -34,7 +34,12 @@ describe("scope", () => {
 
 describe("byProject", () => {
   it("puts this project first and what bots and tasks ask last", () => {
-    const ss = { a: { dir: "/w/zeta" }, b: { dir: "/w/api/" }, c: { dir: "/w/api", bot: "ideas" }, d: { dir: "/w/web" } };
+    const ss = {
+      a: { dir: "/w/zeta" },
+      b: { dir: "/w/api/" },
+      c: { dir: "/w/api", bot: "ideas" },
+      d: { dir: "/w/web" },
+    };
     const l = ["c", "d", "a", "b", "", "a"].map((session, id) => ({ id, session }));
     const by = byProject(l, ss, "/w/zeta");
     expect(by.map(([p, x]) => [p, x.map((d) => d.id)])).toEqual([

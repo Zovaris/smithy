@@ -128,7 +128,16 @@ describe("a bot as it stands", () => {
   });
   it("says what wakes it: its routine, how many, or when it comes back", () => {
     const b = (enabled: boolean[]) =>
-      botNow(bot({ routines: enabled.map((on) => ({ enabled: on, name: "digest", every: "every day at 9:00" })) as BotInfo["routines"] }), store([]));
+      botNow(
+        bot({
+          routines: enabled.map((on) => ({
+            enabled: on,
+            name: "digest",
+            every: "every day at 9:00",
+          })) as BotInfo["routines"],
+        }),
+        store([]),
+      );
     expect(botWakes(b([]))).toBe("");
     expect(botWakes(b([true, false]))).toBe("every day at 9:00");
     expect(botWakes(b([true, true]))).toBe("2 routines");

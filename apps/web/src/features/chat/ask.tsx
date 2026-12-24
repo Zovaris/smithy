@@ -1,5 +1,6 @@
 // The question over the composer: who asks, what, and its answers. One question at a time; what you
 // type below is an answer too. The composer decides which question shows and brings back the skipped.
+// On Decisions it stands alone (solo), under its row, with a field of its own for what you type.
 import { useEffect, useRef, useState } from "preact/hooks";
 import Preview from "../../components/askpreview";
 import { label, split } from "../../components/ui";
@@ -18,14 +19,15 @@ type P = {
   d: Dec;
   later: () => void;
   // typed hands over what sends the text in the composer as the answer; null when it cannot be one.
-  typed: (send: ((t: string) => void) | null) => void;
+  typed?: (send: ((t: string) => void) | null) => void;
+  solo?: boolean;
 };
 
 /** plain is a question whose answers are only a few short buttons. */
 const plain = (d: Dec) =>
   !d.multi && !hasPreview(d) && d.options.length <= 3 && d.options.every((o) => o.length <= 28 && !option(o).desc);
 
-export default function Ask({ d: whole, later, typed }: P) {
+export default function Ask({ d: whole, later, typed, solo }: P) {
   const { store } = useLive();
   const qs = whole.questions && whole.questions.length > 1 ? whole.questions : null;
   const [at, setAt] = useState(0);
@@ -41,6 +43,7 @@ export default function Ask({ d: whole, later, typed }: P) {
   const [many, setMany] = useState<number[]>([]);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
+  const [own, setOwn] = useState("");
   const root = useRef<HTMLElement>(null);
   const s = store.sessions[whole.session];
   const from = origin(d, store.sessions, whole.session);
@@ -96,16 +99,17 @@ export default function Ask({ d: whole, later, typed }: P) {
     );
 
   useEffect(() => {
-    typed(takesText(whole) ? (t) => void send(t) : null);
-    return () => typed(null);
+    typed?.(takesText(whole) ? (t) => void send(t) : null);
+    return () => typed?.(null);
   });
-  useEffect(() => enter(root.current, 0, 10, 0, 260), []);
+  useEffect(() => (solo ? undefined : enter(root.current, 0, 10, 0, 260)), []);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       const r = root.current;
       if (!r || e.metaKey || e.ctrlKey || e.altKey || r.closest(".panes > section:not(.act)")) return;
-      if (el !== document.body && !r.contains(el)) return;
+      if (!r.contains(el) && (solo || el !== document.body)) return;
+      if (el.closest("input")) return;
       if (document.querySelector("dialog[open], .calm, .review")) return;
       const k = Number(e.key);
       const n = d.options.length;
@@ -127,7 +131,13 @@ export default function Ask({ d: whole, later, typed }: P) {
   const pre = !simple && hasPreview(d) ? d.previews?.[cur]?.trim() : "";
   const under = [d.topic, ...rest.filter((l) => !/^https?:\S+$/.test(l.trim()))].filter(Boolean).join(" · ");
   return (
-    <section ref={root} class="dec card" role="group" aria-label={d.question} data-decision={whole.id}>
+    <section
+      ref={root}
+      class={`dec card ${solo ? "solo" : ""}`}
+      role="group"
+      aria-label={d.question}
+      data-decision={whole.id}
+    >
       {!!at && qs && (
         <div class="ask-done">
           {qs.slice(0, at).map((q, i) => (
@@ -140,12 +150,14 @@ export default function Ask({ d: whole, later, typed }: P) {
         </div>
       )}
       <div class="hd">
-        <span class="em2">
-          <Who bot={s?.bot || (s ? undefined : "smithy")} agent={s?.agent} z={40} />
-          <i>
-            <I n={kindIcon(d)} z={12} />
-          </i>
-        </span>
+        {!solo && (
+          <span class="em2">
+            <Who bot={s?.bot || (s ? undefined : "smithy")} agent={s?.agent} z={40} />
+            <i>
+              <I n={kindIcon(d)} z={12} />
+            </i>
+          </span>
+        )}
         <div class="tx">
           <b>{head}</b>
           {(under || from) && (
@@ -224,28 +236,44 @@ export default function Ask({ d: whole, later, typed }: P) {
           there, or run <code>smithy proxy approve {whole.id.slice(7)}</code>
         </p>
       )}
+      {solo && takesText(whole) && (
+        <form class="ask-own" onSubmit={(e) => (e.preventDefault(), void send(own).then(() => setOwn("")))}>
+          <input
+            aria-label="Your answer"
+            placeholder={opts.length ? "Or answer in your own words" : "Your answer"}
+            value={own}
+            onInput={(e) => setOwn(e.currentTarget.value)}
+          />
+          {own.trim() && (
+            <button type="submit" class="btn" disabled={!!busy}>
+              <I n="up" z={16} />
+              Send
+            </button>
+          )}
+        </form>
+      )}
       <div class="ans">
-        {simple ? (
-          [...d.options]
-            .map((o, i) => ({ o, i }))
-            .sort((a, b) => Number(b.o === main) - Number(a.o === main))
-            .map(({ o, i }) => (
-              <Btn
-                key={at + ":" + i}
-                k={o === main ? "p" : ""}
-                i={answerIcon(o, o === main)}
-                load={busy === o}
-                off={!!busy && busy !== o}
-                on={() => void send(o)}
-              >
-                {opts[i].label}
+        {simple
+          ? [...d.options]
+              .map((o, i) => ({ o, i }))
+              .sort((a, b) => Number(b.o === main) - Number(a.o === main))
+              .map(({ o, i }) => (
+                <Btn
+                  key={at + ":" + i}
+                  k={o === main ? "p" : ""}
+                  i={answerIcon(o, o === main)}
+                  load={busy === o}
+                  off={!!busy && busy !== o}
+                  on={() => void send(o)}
+                >
+                  {opts[i].label}
+                </Btn>
+              ))
+          : !!opts.length && (
+              <Btn k="p" i="check" load={!!busy} off={d.multi && !many.length} on={done}>
+                {d.multi ? `Send ${many.length || ""}`.trim() : "Choose this one"}
               </Btn>
-            ))
-        ) : (
-          <Btn k="p" i="check" load={!!busy} off={d.multi && !many.length} on={done}>
-            {d.multi ? `Send ${many.length || ""}`.trim() : "Choose this one"}
-          </Btn>
-        )}
+            )}
         <Btn k="g" i={qs ? "fwd" : "clock"} off={!!busy} on={skip}>
           {qs ? "Skip this one" : "Later"}
         </Btn>

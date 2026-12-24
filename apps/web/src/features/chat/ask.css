@@ -102,6 +102,19 @@
 .ask-pre .q-str {
   color: var(--t-ok-text);
 }
+.ask-own {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ask-own input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--t-bg);
+}
 .ask-note,
 .ask-err {
   margin-top: 12px;

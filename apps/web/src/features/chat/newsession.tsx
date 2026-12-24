@@ -61,7 +61,8 @@ export function NewSession({
   const known = !!list || !!error;
   const bots = useBotsNow().filter((b) => b.state !== "off");
   const want = useTo();
-  const bot = want === "code" ? undefined : (bots.find((b) => b.name === want) ?? bots.find((b) => b.name === "smithy"));
+  const bot =
+    want === "code" ? undefined : (bots.find((b) => b.name === want) ?? bots.find((b) => b.name === "smithy"));
   const to = known ? (bot?.name ?? "code") : want;
   const chat = botChat(bot);
   // A bot that is gone is not who you write to any more: the background follows the same choice.
@@ -275,7 +276,10 @@ export function NewSession({
                     lead={<Tile n="spark" />}
                     t={STARTERS[k]}
                     d={"/" + k}
-                    on={() => (setPref("to", "code"), setDraft((d) => (d === `/${k} ${STARTERS[k]}` ? d + " " : `/${k} ${STARTERS[k]}`)))}
+                    on={() => (
+                      setPref("to", "code"),
+                      setDraft((d) => (d === `/${k} ${STARTERS[k]}` ? d + " " : `/${k} ${STARTERS[k]}`))
+                    )}
                   />
                 ))}
             </section>

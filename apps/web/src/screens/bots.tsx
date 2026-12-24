@@ -160,7 +160,9 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
     return "";
   };
   // What it is for already: what its routines ask of it, then its skills, else what it says of itself.
-  const asked = b.routines.map((r) => r.task?.prompt.trim() ?? "").filter((t) => t && t.length <= 90 && !t.includes("\n"));
+  const asked = b.routines
+    .map((r) => r.task?.prompt.trim() ?? "")
+    .filter((t) => t && t.length <= 90 && !t.includes("\n"));
   const asks: [Icon, string][] =
     b.name === "smithy"
       ? SMITHY
@@ -198,12 +200,7 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
       ) : (
         <div class="bots-start">
           <div class="hello">
-            <Face
-              n={b.name}
-              z={104}
-              cls="in"
-              mood={b.state === "working" ? "busy" : b.state === "off" ? "off" : ""}
-            />
+            <Face n={b.name} z={104} cls="in" mood={b.state === "working" ? "busy" : b.state === "off" ? "off" : ""} />
             <p class="bots-does">{b.about || "It answers what you write to it."}</p>
             {b.error && (
               <p class="bots-off" role="alert">

@@ -113,7 +113,11 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
   const final = b || written ? text : setHead(text, "face", faceText(face));
   const dirty = b ? final !== was || !!where.at : !!(typed || text);
   const ready =
-    !!name && !wrong && !taken && !!toldOf(final).trim() && (where.at !== "+" || (!!where.channel.trim() && !!where.app));
+    !!name &&
+    !wrong &&
+    !taken &&
+    !!toldOf(final).trim() &&
+    (where.at !== "+" || (!!where.channel.trim() && !!where.app));
   const need = !name
     ? "Give it a name."
     : !toldOf(final).trim()
@@ -150,10 +154,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
       const left = x.bots.find((y) => y.name === b.name);
       navigate(botPath(left?.name));
       void notifyUndo(left ? `${b.name} is as it came` : `${b.name} is deleted`, () =>
-        saveBotFile(b.name, { text: b.text, was: left?.text ?? "" }).then(
-          setBots,
-          fails("Could not bring it back"),
-        ),
+        saveBotFile(b.name, { text: b.text, was: left?.text ?? "" }).then(setBots, fails("Could not bring it back")),
       );
     }, fails("Could not delete it"));
   };
@@ -187,12 +188,20 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
           {b && (!b.ours || b.routines.length > 0) && (
             <Menu
               label={"More about " + b.name}
-              of={[
-                ...(b.routines.length
-                  ? [[on.length ? "pause" : "play", on.length ? "Pause its routines" : "Resume its routines", pause] as const]
-                  : []),
-                ...(b.ours ? [] : [["trash", "Delete its file", () => setDrop(true), true] as const]),
-              ] as unknown as Parameters<typeof Menu>[0]["of"]}
+              of={
+                [
+                  ...(b.routines.length
+                    ? [
+                        [
+                          on.length ? "pause" : "play",
+                          on.length ? "Pause its routines" : "Resume its routines",
+                          pause,
+                        ] as const,
+                      ]
+                    : []),
+                  ...(b.ours ? [] : [["trash", "Delete its file", () => setDrop(true), true] as const]),
+                ] as unknown as Parameters<typeof Menu>[0]["of"]
+              }
             />
           )}
         </>
@@ -351,7 +360,13 @@ function Maker({ p, set }: { p: Parts; set: (p: Parts) => void }) {
       <Seg v={label} of={PART.map((x) => x[1])} set={(t) => setK(PART.find((x) => x[1] === t)![0])} />
       <div class="parts newbot-parts" role="radiogroup" aria-label={label}>
         {KEYS[k].map((x) => (
-          <button type="button" key={k + x} role="radio" aria-checked={p[k] === x} onClick={() => set({ ...p, [k]: x })}>
+          <button
+            type="button"
+            key={k + x}
+            role="radio"
+            aria-checked={p[k] === x}
+            onClick={() => set({ ...p, [k]: x })}
+          >
             <Face n="" parts={{ ...p, [k]: x }} z={52} />
             {x}
           </button>
@@ -432,7 +447,9 @@ function Runs({
               aria-expanded={pop === "model"}
               onClick={() => setPop(pop === "model" ? "" : "model")}
             >
-              <span class="cut">{(!half && run.model) || (cur?.kind === "api" ? "Pick a model" : "Its default model")}</span>
+              <span class="cut">
+                {(!half && run.model) || (cur?.kind === "api" ? "Pick a model" : "Its default model")}
+              </span>
               {effort && <span class="t3">{effort}</span>}
               <I n="chev" z={14} />
             </button>
@@ -444,7 +461,10 @@ function Runs({
                 efforts={efforts}
                 effort={effort}
                 onModel={(m) => {
-                  const v = modelLine(cur ?? ({ name: agent, kind: agent.startsWith("api:") ? "api" : "cli" } as Ready), m);
+                  const v = modelLine(
+                    cur ?? ({ name: agent, kind: agent.startsWith("api:") ? "api" : "cli" } as Ready),
+                    m,
+                  );
                   if (v) (set("model", v), setHalf(""));
                   setPop("");
                 }}

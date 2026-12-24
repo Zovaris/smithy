@@ -12,7 +12,7 @@
 .home-err {
   padding: 8px 18px 0;
   font-size: 13px;
-  color: var(--t-fail);
+  color: var(--t-fail-text);
 }
 .home-slot .ch {
   min-width: 0;

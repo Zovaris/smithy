@@ -1,6 +1,7 @@
 // What stands beside a chat: a rail with its parts, and the panel one of them opens. The parts of a
 // bot are about who it is; those of a session are about the change it makes.
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
+import BotAbout from "../../components/botabout";
 import { Glide, I, type Icon } from "../../kit/kit";
 import { enter } from "../../kit/move";
 import { Stay } from "../../kit/settle";
@@ -12,7 +13,7 @@ import { useLive } from "../../lib/live";
 import type { Sess } from "../../lib/store";
 import { run } from "../../lib/timeline";
 import { useJobs } from "../tasks/tasks";
-import { About, Talks } from "./about";
+import { Talks } from "./about";
 import { Changes } from "./changes";
 import { Context } from "./context";
 import { Links } from "./links";
@@ -138,7 +139,7 @@ function Panel({ s, over }: { s: Sess; over: boolean }) {
         </button>
       </div>
       <div class="ls" ref={box}>
-        {t === "About" && (bot ? <About b={bot} s={s} /> : <p class="nil">This bot is not here any more.</p>)}
+        {t === "About" && (bot ? <BotAbout b={bot} cur={s.id} /> : <p class="nil">This bot is not here any more.</p>)}
         {t === "Talks" && bot && <Talks b={bot} cur={s.id} />}
         {t === "Changes" && <Changes key={s.id} store={store} s={s} />}
         {t === "Steps" && <Steps key={s.id} store={store} s={s} />}

@@ -1,7 +1,6 @@
 // The inbox: what the daemon told you (GET /v1/notices), newest first, with this device's read
 // marks. The daemon's inbox connector keeps the same note that drives the push; a new one here
 // also shows as a toast.
-import type { InboxNotification, InboxNotificationTone } from "@zovaris/sephiro/notification-inbox";
 import { ago } from "./store";
 
 export type Notice = {
@@ -19,7 +18,10 @@ export type Notice = {
 };
 export type NoticeList = { notices: Notice[]; unread: number };
 
-const TONE: Record<string, InboxNotificationTone> = {
+type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
+export type Entry = { id: string; title: string; description?: string; time: string; unread: boolean; tone: Tone };
+
+const TONE: Record<string, Tone> = {
   decision: "warning",
   pr_ready: "accent",
   blocked: "warning",
@@ -34,13 +36,13 @@ const TONE: Record<string, InboxNotificationTone> = {
   spec_failed: "danger",
 };
 
-export const tone = (kind: string): InboxNotificationTone => TONE[kind] ?? "neutral";
+export const tone = (kind: string): Tone => TONE[kind] ?? "neutral";
 
 // tagged reports whether any notice came from a saved server: then every row names its server.
 export const tagged = (ns: Notice[]) => ns.some((n) => !!n.server);
 
 // rows are the notices as the panel's entries.
-export function rows(ns: Notice[], now = Date.now()): InboxNotification[] {
+export function rows(ns: Notice[], now = Date.now()): Entry[] {
   const tag = tagged(ns);
   return ns.map((n) => {
     const where = tag ? (n.server || "this machine") + " · " : "";

@@ -54,7 +54,7 @@
 .bots-off {
   margin-top: 8px;
   font-size: 13px;
-  color: var(--t-fail);
+  color: var(--t-fail-text);
   overflow-wrap: anywhere;
 }
 .bots-comp {

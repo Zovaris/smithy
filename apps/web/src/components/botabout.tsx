@@ -1,5 +1,6 @@
-// What there is to know about a bot, beside a conversation with it or on its page: what waits on you in
-// its other ones, what it does by itself, where it talks and how it works.
+// What there is to know about a bot, beside a conversation with it (cur) or on its page: what waits on you
+// in its other ones, what it does by itself, where it talks and how it works. Beside a conversation the
+// others have a tab of their own.
 import { useState } from "preact/hooks";
 import { Btn, Face, Grp, I, type Icon, Menu, Row, Switch, Who } from "../kit/kit";
 import {
@@ -35,7 +36,7 @@ export default function BotAbout({ b, cur = "" }: { b: BotNow; cur?: string }) {
   const [all, setAll] = useState(false);
   const asks = b.asks.filter((d) => d.session !== cur);
   const wakes = comesBack(b);
-  const talks = b.talks.filter((s) => s.id !== cur);
+  const { talks } = b;
   const on = b.routines.filter((r) => r.enabled);
   const spent = b.talks.reduce((n, s) => n + (s.usage?.cost_usd ?? 0), 0);
   const act = (what: string, f: () => Promise<unknown>, done?: string) => () =>
@@ -46,9 +47,17 @@ export default function BotAbout({ b, cur = "" }: { b: BotNow; cur?: string }) {
     on.length ? `The routines of ${b.name} are paused` : `The routines of ${b.name} are on again`,
   );
   const more: Parameters<typeof Menu>[0]["of"] = [
-    ...(list?.editable ? [["edit", "Edit", () => void (location.hash = editBot(b.name))] as [Icon, string, () => void]] : []),
+    ...(list?.editable
+      ? [["edit", "Edit", () => void (location.hash = editBot(b.name))] as [Icon, string, () => void]]
+      : []),
     ...(b.routines.length
-      ? [[on.length ? "pause" : "play", on.length ? "Pause its routines" : "Resume its routines", pause] as [Icon, string, () => void]]
+      ? [
+          [on.length ? "pause" : "play", on.length ? "Pause its routines" : "Resume its routines", pause] as [
+            Icon,
+            string,
+            () => void,
+          ],
+        ]
       : []),
   ];
   const how: [string, string][] = [
@@ -142,28 +151,34 @@ export default function BotAbout({ b, cur = "" }: { b: BotNow; cur?: string }) {
           <p class="nil">Nothing yet. Ask for it: “every weekday at nine, tell me what merged”.</p>
         )}
       </Grp>
-      <Grp t="Conversations">
-        {talks.slice(0, all ? undefined : SHOWN).map((s) => (
-          <Row
-            key={s.id}
-            lead={<Who bot={b.name} z={28} state={look(s)} />}
-            t={talkTitle(s)}
-            d={[talkPlace(s, b).replace(/^./, (c) => c.toUpperCase()), asks.some((d) => d.session === s.id) && "needs you", s.status === "failed" && "failed"]
-              .filter(Boolean)
-              .join(", ")}
-            href={talk(s.id)}
-            right={<span class="t3">{ageShort(s.updated)}</span>}
-          />
-        ))}
-        {talks.length > SHOWN && !all && (
-          <div class="foot">
-            <Btn s k="g" on={() => setAll(true)}>
-              Show all {talks.length}
-            </Btn>
-          </div>
-        )}
-        {!talks.length && <p class="nil">{cur ? "Only this one." : "None yet."}</p>}
-      </Grp>
+      {!cur && (
+        <Grp t="Conversations">
+          {talks.slice(0, all ? undefined : SHOWN).map((s) => (
+            <Row
+              key={s.id}
+              lead={<Who bot={b.name} z={28} state={look(s)} />}
+              t={talkTitle(s)}
+              d={[
+                talkPlace(s, b).replace(/^./, (c) => c.toUpperCase()),
+                asks.some((d) => d.session === s.id) && "needs you",
+                s.status === "failed" && "failed",
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              href={talk(s.id)}
+              right={<span class="t3">{ageShort(s.updated)}</span>}
+            />
+          ))}
+          {talks.length > SHOWN && !all && (
+            <div class="foot">
+              <Btn s k="g" on={() => setAll(true)}>
+                Show all {talks.length}
+              </Btn>
+            </div>
+          )}
+          {!talks.length && <p class="nil">None yet.</p>}
+        </Grp>
+      )}
       <Grp
         t="Talks in"
         r={

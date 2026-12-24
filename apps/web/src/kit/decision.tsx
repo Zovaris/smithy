@@ -1,5 +1,5 @@
 // A question that waits for you, on one line: who asks, what, and its answers. On a chat it is a
-// panel over the composer (components/askpanel); here it is answered when the answers are short.
+// panel over the composer (features/chat/ask); here it is answered when the answers are short.
 import { useState } from "preact/hooks";
 import { denyOnly, option } from "../lib/askview";
 import { decide } from "../lib/live";
