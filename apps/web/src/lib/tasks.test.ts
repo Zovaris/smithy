@@ -3,6 +3,7 @@ import { latest, type TaskList } from "./tasks";
 
 const l = (dir: string, updated: string, ...st: string[]): TaskList => ({
   dir,
+  project: "/p",
   name: dir,
   updated,
   tasks: st.map((status, i) => ({ file: dir + i, nn: String(i), title: "", status, blockers: [] })),

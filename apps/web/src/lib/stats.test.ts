@@ -74,6 +74,7 @@ describe("tasks", () => {
     lists: [
       {
         dir: "/p/docs/specs/v1",
+        project: "/p",
         name: "v1",
         updated: "",
         tasks: [

@@ -23,7 +23,10 @@ const SETS: [string, string][] = [
 ];
 let box: HTMLElement | null = null,
   item: Element | null = null;
+// An item that leaves the list takes its mark with it.
+const left = new MutationObserver(() => item && !item.isConnected && off());
 const off = () => {
+  left.disconnect();
   const h = box?.querySelector<HTMLElement>(":scope>.hov");
   if (h) {
     h.style.opacity = "0";
@@ -61,6 +64,7 @@ export function magnet() {
 }
 function to(b: HTMLElement, it: HTMLElement) {
   if (b !== box) off();
+  left.observe(b, { childList: true, subtree: true });
   box = b;
   item = it;
   let h = b.querySelector<HTMLElement>(":scope>.hov");
