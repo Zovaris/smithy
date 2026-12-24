@@ -175,9 +175,12 @@ func titleOf(msg string) string {
 	if h, ok := strings.CutPrefix(strings.TrimSpace(msg), "# "); ok {
 		msg, _, _ = strings.Cut(h, "\n")
 	}
-	t := line1(msg, 80)
+	t := text.Clean(msg)
 	if t == "" {
 		return "New session"
+	}
+	if short := line1(t, 80); short != t {
+		return strings.TrimSpace(short) + "…"
 	}
 	return t
 }

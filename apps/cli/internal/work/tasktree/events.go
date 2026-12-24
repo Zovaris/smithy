@@ -18,6 +18,9 @@ const (
 	StatusCancelled = "cancelled"
 )
 
+// RunPrefix starts the id of a run made outside a chat and outside a task: it keeps no conversation.
+const RunPrefix = "h-"
+
 // Start describes a headless agent run for its session_started event.
 type Start struct {
 	ID     string `json:"id"`

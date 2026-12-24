@@ -63,3 +63,19 @@ func TestClaudePartsCountsToolsSkillsAndMemory(t *testing.T) {
 		t.Fatalf("parts %+v", p)
 	}
 }
+
+func TestContextTakesTheModelClaudeReports(t *testing.T) {
+	t.Parallel()
+	c := newClaudeStream()
+	c.line([]byte(`{"type":"system","subtype":"init","model":"claude-opus-5-6"}`), &streamEmit{})
+	r := &cliRunner{init: c.init, dir: t.TempDir()}
+	usual, named := ContextReport{}, ContextReport{Model: "opus"}
+	r.describeContext(&usual)
+	r.describeContext(&named)
+	if usual.Model != "claude-opus-5-6" || named.Model != "opus" {
+		t.Fatalf("usual %q, named %q", usual.Model, named.Model)
+	}
+	if !reportFor(&usual, Session{Agent: "claude"}) || reportFor(&usual, Session{Agent: "claude", Model: "opus"}) {
+		t.Error("a report of the usual model is for the session with no model, and only for that one")
+	}
+}
