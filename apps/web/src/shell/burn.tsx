@@ -1,5 +1,5 @@
 // The forge at both sides of a chat: it burns in the colours of who is working, throws sparks at
-// each step they take, and dies down to embers when nobody is. It can be put out, or fill the screen.
+// each step they take, and burns low when nobody is. It can be put out, or fill the screen.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { forge, type Heat, rgb } from "../kit/bg";
 import { DecisionRow } from "../kit/decision";
@@ -36,14 +36,14 @@ const blows = (st: Store, w: Sess[]) =>
   }, 0);
 
 // rest is how strong the fire is when nobody works.
-function useHeat(st: Store, first?: Sess, rest = 0.08): Heat {
+function useHeat(st: Store, first?: Sess, rest = 0.45): Heat {
   const faces = useFaces();
   const w = working(st, first?.id);
   const h = useRef<Heat>({ left: tint(first, faces), right: tint(first, faces), level: 0, steps: 0 });
   Object.assign(h.current, {
     left: tint(w[0] ?? first, faces),
     right: tint(w[1] ?? w[0] ?? first, faces),
-    level: first?.status === "working" ? 1 : w.length ? Math.max(0.55, Math.min(1, rest + w.length * 0.2)) : rest,
+    level: first?.status === "working" ? 1 : Math.min(1, rest + (w.length ? 0.15 + w.length * 0.1 : 0)),
     steps: blows(st, w),
   });
   return h.current;
@@ -52,7 +52,7 @@ function useHeat(st: Store, first?: Sess, rest = 0.08): Heat {
 export function Burn({ s, w, show, live }: { s: Sess; w: number; show: boolean; live: Live }) {
   const on = useFire();
   const mode = useMode();
-  const h = useHeat(live.store, s);
+  const h = useHeat(live.store, s, live.conn === "reconnecting" ? 0.08 : undefined);
   const w0 = working(live.store).filter((x) => x.id !== s.id);
   return (
     <>
