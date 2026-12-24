@@ -54,6 +54,7 @@ const Tabs = lazy(() => import("./components/tabbar").then((m) => ({ default: m.
 const More = lazy(() => import("./components/tabbar").then((m) => ({ default: m.More })));
 const GateView = lazy(() => import("./components/gate"));
 const SideSessions = lazy(() => import("./components/sidesessions"));
+const SideBots = lazy(() => import("./components/sidebots"));
 const SideTasks = lazy(() => import("./features/tasks/tasks"));
 const SideServers = lazy(() =>
   import("./components/servers").then((m) => ({ default: () => <m.Servers rows={m.useServers()} /> })),
@@ -136,7 +137,7 @@ const openServers = (e: MouseEvent) => {
 
 // The sidebar is the bench's one column (docs/design: Bench and Sheet): the window strip with
 // Search and the sidebar toggle, the server, New session, Decisions, Sessions, Stats and Projects
-// as rows with their counts and keys, More for the other pages, the sessions by project, then Settings.
+// as rows with their counts and keys, More for the other pages, the bots, the sessions by project, then Settings.
 function Sidebar({
   ss,
   v,
@@ -220,7 +221,6 @@ function Sidebar({
       <nav class="nav" aria-label="Pages">
         {row("decisions")}
         {row("sessions")}
-        {row("bots")}
         {row("stats")}
         <a
           href="#/projects"
@@ -236,6 +236,7 @@ function Sidebar({
       </nav>
       <div class="side-list">
         <Suspense fallback={null}>
+          <SideBots cur={cur} />
           <SideSessions ss={ss} cur={cur} host={host()} />
         </Suspense>
         <Suspense fallback={null}>
@@ -432,7 +433,7 @@ function App() {
                     }
                   />
                   <Composer
-                    placeholder={`Reply to ${agentName(s.agent)}`}
+                    placeholder={`Reply to ${s.bot || agentName(s.agent)}`}
                     skills={skills}
                     paths={l.setup?.paths}
                     descs={l.setup?.descs}
@@ -643,11 +644,17 @@ function App() {
               size="sm"
               className="delta rail-btn"
               onClick={() => setSheet("rail chg")}
-              aria-label={`Changes: ${t.add} added, ${t.del} removed`}
+              aria-label={s.bot ? "About " + s.bot : `Changes: ${t.add} added, ${t.del} removed`}
             >
-              <span class="t3">changes</span>
-              <span class="plus">+{t.add}</span>
-              <span class="minus">−{t.del}</span>
+              {s.bot ? (
+                "About"
+              ) : (
+                <>
+                  <span class="t3">changes</span>
+                  <span class="plus">+{t.add}</span>
+                  <span class="minus">−{t.del}</span>
+                </>
+              )}
             </Button>
           )}
           <Suspense fallback={null}>
@@ -681,7 +688,12 @@ function App() {
       </Suspense>
       {v.name !== "session" && (
         <Suspense fallback={null}>
-          <Tabs v={v} pending={pend.length} onSessions={() => setSheet("side")} onMore={() => setSheet("more")} />
+          <Tabs
+            v={s?.bot ? { name: "bots" } : v}
+            pending={pend.length}
+            onSessions={() => setSheet("side")}
+            onMore={() => setSheet("more")}
+          />
         </Suspense>
       )}
       {sheet === "more" && (

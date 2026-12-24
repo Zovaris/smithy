@@ -46,7 +46,7 @@ export default function Automations() {
   };
   const close = () => setShown(-Math.abs(shown));
   return (
-    <section class="page" aria-label="Automations">
+    <section class="page narrow" aria-label="Automations">
       <PageHead
         title="Automations"
         sub="Prompts and workflows that run now or on their own."

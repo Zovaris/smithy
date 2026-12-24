@@ -168,7 +168,7 @@ function ListPage() {
     );
   const n = (p: PlanInfo, s: string) => p.counts[s] ?? 0;
   return (
-    <section class="page pl" aria-label="Plans">
+    <section class="page narrow pl" aria-label="Plans">
       <PageHead
         title="Plans"
         sub={

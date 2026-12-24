@@ -10,6 +10,7 @@ import { short } from "../lib/shellbar";
 import { at, useRows } from "../lib/virtual";
 import { G } from "./glyphs";
 import { I } from "./icons";
+import { useBots } from "../lib/bots";
 import { St } from "./ui";
 import { Loading } from "./loading";
 import "../enter.css";
@@ -22,8 +23,10 @@ const isHead = (e: Entry): e is Head => "head" in e;
 // SideSessions is the sidebar's session list: its heading with the count and the filter, then the
 // projects (most recent first), each a folding heading over its sessions, running ones on top.
 // A row is one line: the square status mark, the title and its age; archive shows at the row's
-// end on hover. The archived ones are a flat list.
-export default function SideSessions({ ss, cur, host }: { ss: Sess[]; cur: string; host: string }) {
+// end on hover. The archived ones are a flat list. A bot's conversations are with the bot, over it.
+export default function SideSessions({ ss: every, cur, host }: { ss: Sess[]; cur: string; host: string }) {
+  const { list } = useBots();
+  const ss = every.filter((s) => !s.bot || !list?.bots.some((b) => b.name === s.bot));
   const [arch, setArch] = useState(false);
   const [q, setQ] = useState("");
   const [find, setFind] = useState(false);

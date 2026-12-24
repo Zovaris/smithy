@@ -30,3 +30,26 @@
 .crumb-sep {
   margin: 0 4px;
 }
+.of-bot {
+  gap: 7px;
+  max-width: none;
+  flex: none;
+  overflow: visible;
+}
+.of-bot a {
+  max-width: 24ch;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t-text);
+  text-decoration: none;
+}
+.new-topic {
+  flex: none;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--t-text-2);
+  text-decoration: none;
+}
+.new-topic:hover {
+  color: var(--t-text);
+}

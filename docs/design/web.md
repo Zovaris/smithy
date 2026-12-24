@@ -138,6 +138,10 @@ hover or keyboard focus, in compact rows in place of the age, always on touch; a
 visible), 112px up so they never cover the composer or its send button. The new-session page lists five recent sessions by
 last activity, this project's first, others with their project name.
 
+Pages that are a list (Bots, Decisions, Sessions, Projects, Plans, Automations, Memory) are `.page.narrow`: one 820px
+column in the middle, and the page head lines up with it, so a row's name and its value stay close. Stats, Usage and
+the Board use the full width.
+
 Content width: one token, `--w-content` (1280px), for the conversation, composer, new session and
 every page (Decisions, Agents, Board, Bench, Settings, Workflows, Schedules), centred with 16px
 gutters. In the chat, prose and your own messages stop at 76ch so lines stay readable; code blocks,
@@ -187,7 +191,8 @@ circles. Every mark has text or an `aria-label`; live updates use a polite live 
 | Surface | Sephiro | States |
 |---|---|---|
 | Settings (`/config`) | `SettingsList`, `Select`, `Toggle`, `SegmentedControl`, `Slider` | one 720px column in the middle of the sheet; the head reads `Settings / <section>`; a group opens with a 12px label and a hairline; a row is its name over one line of help on the left and its control on the right edge (56px at least); edited `•` accent with Reset in a fixed slot left of the control; themes are 32px chips (page, text, accent swatch); the switch is square; Visibility is a row of dots |
-| Home (new session) | `Menu`, `Popover`, `IconButton` | one 720px panel on the background: the composer with its quiet pickers, then Needs you, Recent and Start from a skill (three 32px rows each, a list shows only when it has rows); a painting is named in the bottom-left corner (artist, title, year) beside a button that shows another |
+| Home (new session) | `Menu`, `Popover`, `IconButton` | one 820px column in the middle of the view: a card with "To" (a coding session, the last three bots used, the others in a menu) over the composer and its quiet pickers; under it Waiting on you (three rows, answered there when the choice is between two short options) and Recent (five rows, with the face or mark of who works); Start from a skill only before the first session. A browser has no background; in the desktop app a painting is named in the bottom-left corner (artist, title, year) beside a button that shows another, and the lists get a ground of their own |
+| Bots | `Drawer`, `Input` | the sidebar lists five, over the sessions: the ones that need you, then the ones that work, then the last used; the rest are on `#/bots`, with a search from nine on. A bot opens in your conversation with it; the side panel starts with a tab of its name (routines, other conversations, where it answers, how it works). With no conversation yet, or for a new topic, the page is its face, the composer and those same sections |
 | Palette | `CommandPalette` | open, item focus = focus bg + rail |
 | Usage, doctor, ask | `Dialog` | open, closing; check rows ok / warn / failed |
 | Batch, queue | `TaskBoard` | running spinner, waiting `?`, done, failed |

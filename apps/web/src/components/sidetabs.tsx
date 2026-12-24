@@ -6,6 +6,8 @@ import { cacheRow, kilo, type Report } from "../lib/context";
 import type { Dec, Diff, PR, Sess, Store } from "../lib/store";
 import { safeHref } from "../lib/href";
 import { speed } from "../lib/turnmeta";
+import { useBotsNow } from "../lib/bots";
+import BotAbout from "./botabout";
 import { Changes, Decisions } from "./rail";
 import { SessionSide } from "./sessionside";
 import { Timeline } from "./timeline";
@@ -13,7 +15,7 @@ import AgentsPanel from "./panel";
 import "./ledger.css";
 import "./sidetabs.css";
 
-export type Tab = "changes" | "timeline" | "context";
+export type Tab = "bot" | "changes" | "timeline" | "context";
 
 const CHECK: Record<string, [string, string]> = {
   failing: ["fail", "failed"],
@@ -150,8 +152,8 @@ type Props = {
   decisions: Dec[];
 };
 
-// SideTabs is the side panel of a session in three tabs: Changes (files, PR, the session's numbers),
-// Timeline (the run and its decisions) and Context (the window, family, links, agents and Tend).
+// SideTabs is the side panel of a session in three tabs, after the bot's own in a conversation with one: Changes
+// (files, PR, the session's numbers), Timeline (the run and its decisions) and Context (the window, family, links, agents and Tend).
 export default function SideTabs({
   store,
   s,
@@ -164,10 +166,13 @@ export default function SideTabs({
   onContext,
   decisions,
 }: Props) {
-  const [tab, setPick] = useState<Tab>("changes");
+  const [pick, setPick] = useState<Tab | "">("");
+  const bot = useBotsNow().find((b) => b.name === s.bot);
+  const tab = pick && (pick !== "bot" || bot) ? pick : bot ? "bot" : "changes";
   const files = useMemo(() => parse(diff?.patch ?? "").length, [diff?.patch]);
   const steps = run(store, s).count;
   const tabs: [Tab, string, number][] = [
+    ...(bot ? [["bot", bot.name, 0] as [Tab, string, number]] : []),
     ["changes", "Changes", files],
     ["timeline", "Timeline", steps],
     ["context", "Context", 0],
@@ -190,6 +195,7 @@ export default function SideTabs({
         ))}
       </div>
       <div class="stab-body" id="stab-body" role="tabpanel" aria-labelledby={"stab-" + tab}>
+        {tab === "bot" && bot && <BotAbout b={bot} cur={s.id} key={bot.name} />}
         {tab === "changes" && (
           <>
             <Changes diff={diff} comments={comments} onComment={onComment} onDrop={onDrop} />

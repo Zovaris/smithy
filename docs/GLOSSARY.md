@@ -17,7 +17,7 @@ The same items, in the same order and groups, on both surfaces.
 | Watch | Stats | Stats page | `/stats` (`smithy stats`) | the forge at a glance: Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System, History |
 | Watch | Usage | Usage page | `/usage` | usage only: today's spend and cap, tokens, usage charts, lifetime |
 | Watch | Bench | Bench page | `/bench` (opens the web page) | the agent bench and its runs |
-| Automate | Bots | Bots page (`#/bots`, a bot at `#/bots/<name>`) | `/bots` | who answers in your chat channels: what waits on you, its conversations, its routines and its file |
+| Automate | Bots | sidebar and Bots page (`#/bots`); `#/bots/<name>` opens your conversation with one, `#/bots/<name>/new` starts another topic | `/bots` | who you can talk to here and in your chat channels: what waits on you, its conversations, its routines and its file |
 | Automate | Automations | Automations page (Workflows and Cron tabs) | `/automations` (Automations panel: workflows and cron tabs) | workflows and cron |
 | Automate | Memory | Memory page | `/memory` | what agents remember about you and the project |
 | Configure | Settings | Settings page | `/settings` (`/config`) | every setting; the build version (About) |

@@ -18,7 +18,8 @@ export const ICON: Record<NavId, ShellIcon> = {
 
 // NavLink is one navigation item: its icon and its label, always visible. In the sidebar (side) a
 // row also carries its count (the decisions waiting, in the waiting colour; n for any other) and
-// its key, which shows on hover or focus.
+// its key, which shows on hover or focus; it is marked on its own page only, as the open session or
+// bot and New session have rows of their own there.
 export function NavLink({
   i,
   v,
@@ -37,7 +38,7 @@ export function NavLink({
     <a
       href={href(i.view)}
       onClick={(e) => follow(e, i.view)}
-      aria-current={navActive(i, v) ? "page" : undefined}
+      aria-current={(side ? i.view.name === v.name : navActive(i, v)) ? "page" : undefined}
       aria-keyshortcuts={"Alt+Shift+" + i.key}
     >
       <I n={ICON[i.id]} />

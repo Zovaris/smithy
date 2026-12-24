@@ -232,8 +232,13 @@ first, with the file and line. When there is nothing, say so in one line. Change
 | `autonomy` | `auto`, `manual` | `auto` merges by itself what it built. `manual` asks with a button. Unset, it follows the mode you choose in the chat (`auto.merge`: `main` is auto). |
 | `face` | `chuckle`, `drowsy`, `giddy`, `oops`, `peeking`, `pout`, `smirk`, `wink` | Its face on the Bots page. Unset, its name gives it one that no other bot has while there are any left. |
 
-The Bots page of the web and desktop app, and `/bots` in the TUI, list them with what each one is doing. The
-page also writes and deletes the files.
+The web and desktop app list them in the sidebar and on the Bots page, with what each one is doing, and
+`/bots` does in the TUI. The page also writes and deletes the files.
+
+A bot needs no chat app. In the web and desktop app, pick it in the sidebar, or in "To" on the home screen,
+and write: the conversation goes on until you start a new topic. It has the same tools and rules there as in a
+channel, and a routine you ask for there answers there. Conversations are never copied from one place to
+another: a Discord thread is one, and the conversation in the app is another.
 
 The header may be left out. A mistake in it is said in the chat when somebody writes to the bot. A change
 counts for new threads; a running one keeps the instructions it started with, but its skills and autonomy

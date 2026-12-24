@@ -64,10 +64,11 @@ const Pics = ({ sid, images, quiet }: { sid: string; images: string[]; quiet?: b
     </Suspense>
   ) : null;
 const Mark = lazy(() => import("../../components/marks"));
-const Av = ({ agent }: { agent: string }) => (
-  <div class="av" aria-hidden="true">
-    <Suspense fallback={initials(agent)}>
-      <Mark agent={agent} />
+const BotFace = lazy(() => import("../../components/botface"));
+const Av = ({ s }: { s: Sess }) => (
+  <div class={"av" + (s.bot ? " bot" : "")} aria-hidden="true">
+    <Suspense fallback={s.bot ? null : initials(s.agent)}>
+      {s.bot ? <BotFace name={s.bot} size={26} /> : <Mark agent={s.agent} />}
     </Suspense>
   </div>
 );
@@ -168,11 +169,11 @@ const TurnRow = memo(function TurnRow({ it, first, bar, took, tps, s, detail, de
   const seq = it.seq;
   return (
     <div class="agent">
-      <Av agent={s.agent} />
+      <Av s={s} />
       <div class="body">
         {first && (
           <div class="who">
-            {agentName(s.agent)}{" "}
+            {s.bot || agentName(s.agent)}{" "}
             <span class="mono">{(sessionModel(s.agent, s.model) || "default model") + cost(s)}</span>
           </div>
         )}
@@ -189,7 +190,7 @@ const TurnRow = memo(function TurnRow({ it, first, bar, took, tps, s, detail, de
           <MsgBar
             id={s.id + "@" + it.at}
             text={turnText(it)}
-            who={agentName(s.agent) + " · " + (sessionModel(s.agent, s.model) || "default model")}
+            who={(s.bot || agentName(s.agent)) + " · " + (sessionModel(s.agent, s.model) || "default model")}
             took={took}
             tps={tps}
             at={it.at}
@@ -336,7 +337,7 @@ export function Conversation({
           {extra}
           {s.status === "working" && (
             <div class="agent">
-              <Av agent={s.agent} />
+              <Av s={s} />
               <div class="body">
                 <span class="thinking">
                   <Working

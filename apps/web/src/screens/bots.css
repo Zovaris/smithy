@@ -1,7 +1,5 @@
-.face {
-  display: block;
-  flex: none;
-}
+@import "../features/chat/composerpanel.css";
+
 .bot-list {
   display: flex;
   flex-direction: column;
@@ -11,14 +9,14 @@
   grid-template-columns: 44px minmax(0, 1fr) auto;
   gap: 4px 14px;
   align-items: center;
-  padding: 12px 16px;
-  margin: 0 -16px;
+  padding: 12px;
+  margin: 0 -12px;
   border-radius: var(--radius);
   color: var(--t-text);
   text-decoration: none;
 }
 .bot-row:hover {
-  background: var(--t-raised);
+  background: var(--t-hover);
 }
 .bot-t,
 .bot-m {
@@ -27,12 +25,14 @@
   gap: 2px;
   min-width: 0;
   font-size: 12px;
+  color: var(--t-text-2);
 }
 .bot-t strong {
   font-size: 14px;
   font-weight: 600;
+  color: var(--t-text);
 }
-.bot-t .t3 {
+.bot-t span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -40,74 +40,21 @@
 .bot-m {
   align-items: flex-end;
 }
-.bot-back {
-  align-self: flex-start;
-  margin-bottom: -12px;
-  font-size: 13px;
-}
-.bot-form .hint {
-  padding: 0;
-}
-.bot-asks .askp + .askp {
-  margin-top: 12px;
-}
-.bot-head {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
-  gap: 16px;
+.bot-hi {
+  display: flex;
+  flex-direction: column;
   align-items: center;
+  gap: 4px;
+  padding-top: 32px;
+  text-align: center;
 }
-.bot-head h2 {
+.bot-hi h2 {
+  margin-top: 8px;
   font-size: 18px;
   font-weight: 600;
 }
-.bot-kv {
-  color: var(--t-text);
-  text-decoration: none;
-  flex-wrap: wrap;
-}
-a.bot-kv:hover {
-  background: var(--t-raised);
-}
-.bot-l {
-  flex: 1;
-  min-width: 8rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.bot-facts {
-  margin: 0 0 8px;
-}
-.bot-facts dt {
-  width: 88px;
-  flex: none;
-}
-.bot-facts dd {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.bot-text {
-  margin: 0 0 8px;
-  padding: 12px 16px;
-  font: 12px/1.6 var(--sph-font-mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.bot-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.bot-file {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-}
-.bot-file textarea {
-  font: 12px/1.6 var(--sph-font-mono);
+.bot-hi p {
+  color: var(--t-text-2);
 }
 @media (max-width: 600px) {
   .bot-row {

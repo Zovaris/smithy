@@ -57,9 +57,12 @@ func (sv *Server) startRoutine(c workflow.SessionCall) (id string, ok bool, err 
 	if !ok {
 		return "", false, nil
 	}
-	ch, err := connect.Find(sc.Task.Channel)
-	if err != nil {
-		return "", true, err
+	ch, key := connect.Channel{}, webChannel
+	if sc.Task.Channel != webChannel {
+		if ch, err = connect.Find(sc.Task.Channel); err != nil {
+			return "", true, err
+		}
+		key = ch.Key()
 	}
 	b, err := bots.Load(cmp.Or(sc.Task.Bot, ch.As))
 	if err != nil {
@@ -77,7 +80,7 @@ func (sv *Server) startRoutine(c workflow.SessionCall) (id string, ok bool, err 
 		return "", true, err
 	}
 	msg := c.Prompt + "\n\nThis is your routine " + sc.Name + ", started by its schedule, so nobody is here to answer you now. What you answer is posted in the channel. When there is nothing the people there need to know, end with a line that says only " + nothingToSay + ", and nothing is posted."
-	s, err := sv.newSessionIn(seat{bot: b.Name, channel: ch.Key(), routine: sc.Name}, "", agent, model, cmp.Or(c.Effort, effort), dir, msg, "routine:"+sc.Name, chatInstructions(b, ch.Prompt))
+	s, err := sv.newSessionIn(seat{bot: b.Name, channel: key, routine: sc.Name}, "", agent, model, cmp.Or(c.Effort, effort), dir, msg, "routine:"+sc.Name, chatInstructions(b, ch.Prompt))
 	return s.ID, true, err
 }
 
@@ -108,6 +111,12 @@ func (sv *Server) routineEnded(r workflow.Record) bool {
 		}
 	} else if end.Text = sv.lastAnswer(id); quiet(end.Text) {
 		end.Text = ""
+		_, _ = sv.SetSessionArchived(id, true) // nobody has to read it
+	}
+	if failed && end.Channel == webChannel {
+		sv.mu.Lock()
+		sv.tellChatLocked(id, end.Text)
+		sv.mu.Unlock()
 	}
 	_, _ = sv.Append(KindRoutine, id, end)
 	return true
@@ -150,7 +159,7 @@ func (sv *Server) routineNote(ctx context.Context, h *connect.Hub, buf map[strin
 	case KindRoutine:
 		delete(buf, running)
 		var r routineEnd
-		if json.Unmarshal(e.Data, &r) != nil || r.Text == "" {
+		if json.Unmarshal(e.Data, &r) != nil || r.Text == "" || r.Channel == webChannel {
 			return true
 		}
 		to := cmp.Or(e.Session, "routine/"+r.Routine)

@@ -430,6 +430,9 @@ button,
   display: flex;
   gap: 12px;
 }
+.av.bot {
+  background: none;
+}
 .av {
   flex: none;
   width: 24px;
@@ -1123,7 +1126,10 @@ button.row1:hover {
   background: none;
 }
 
-/* overview pages */
+/* overview pages; a narrow one reads as a list, and its head lines up with it */
+.main:has(> .scroll > .narrow) {
+  --page-max: 820px;
+}
 .page {
   max-width: calc(var(--page-max) + 48px);
   margin: 0 auto;

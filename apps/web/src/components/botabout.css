@@ -1,0 +1,83 @@
+/* What stands beside a conversation with a bot, in the ledger's rows; also under a bot's own page. */
+.bot-about {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  font-size: 13px;
+}
+.bot-about .lg-h button {
+  color: var(--t-text-2);
+}
+.bot-about .lg-h button:hover {
+  color: var(--t-text);
+}
+.bot-about .lg-p {
+  padding: 8px 0;
+  color: var(--t-text-2);
+}
+.bot-about .st {
+  font-size: 0;
+  gap: 0;
+}
+.bot-rt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--t-line);
+}
+.bot-rt:last-child {
+  border-bottom: 0;
+}
+.bot-rt .t {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.4;
+}
+.bot-rt b {
+  font-weight: 500;
+}
+.bot-rt small {
+  font-size: 12px;
+  color: var(--t-text-2);
+}
+.bot-rt.off b {
+  color: var(--t-text-2);
+}
+.bot-about dl {
+  margin: 0;
+}
+.bot-about dl > div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  padding: 7px 0;
+}
+.bot-about dt {
+  color: var(--t-text-2);
+}
+.bot-about dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bot-about summary {
+  padding: 7px 0;
+  color: var(--t-text-2);
+  cursor: pointer;
+}
+.bot-about summary:hover {
+  color: var(--t-text);
+}
+.bot-about pre {
+  max-height: 320px;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--t-raised);
+  font: 12px/1.6 var(--sph-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
