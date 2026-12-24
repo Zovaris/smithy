@@ -133,7 +133,6 @@ func oneBot(t *testing.T, chs string, guild map[string]string) (*Hub, *guildAPI,
 	h := &Hub{Conns: cs, File: filepath.Join(t.TempDir(), "connect.json"), Log: func(l string) { t.Log(l) },
 		Answer: func(id, answer, by string) error { did.add("answer " + id + "=" + answer + " " + by); return nil },
 		Input:  func(s, text, by string) error { did.add("input " + s + "=" + text); return nil },
-		Intake: func(q Request) error { did.add("idea " + q.Text + " in " + q.Project + " " + q.By); return nil },
 		Start: func(q Request) (string, error) {
 			n++
 			did.add("start " + q.Text + " in " + q.Project + " prompt " + q.Prompt)
@@ -163,7 +162,7 @@ func pressed(guild, channel, msg, user, data string) string {
 
 const twoServers = `[
  {"name":"alerts","app":"discord","channel":"100","mode":"notify","users":["5"],"kinds":["decision"]},
- {"name":"ideas","app":"discord","channel":"200","mode":"ideas","users":["5"],"project":"/code/shop"},
+ {"name":"shop","app":"discord","channel":"200","mode":"chat","trigger":"tag","users":["5"],"project":"/code/shop"},
  {"name":"chat a","app":"discord","channel":"301","mode":"chat","users":["5"]},
  {"name":"chat b","app":"discord","channel":"302","mode":"chat","users":["5"],"prompt":"always answer hola"},
  {"name":"chat c","app":"discord","channel":"303","mode":"chat","users":["6"],"project":"/code/c"}
@@ -175,13 +174,13 @@ func TestOneBotServesManyChannelsOnTwoServers(t *testing.T) {
 	g.evs <- said("1", "301", "51", "5", "fix login")
 	g.evs <- said("2", "302", "52", "5", "hello")
 	g.evs <- said("2", "303", "53", "6", "build c")
-	want := []string{"idea dark mode in /code/shop discord:5", "start fix login in  prompt ", "start hello in  prompt always answer hola", "start build c in /code/c prompt "}
+	want := []string{"start dark mode in /code/shop prompt ", "start fix login in  prompt ", "start hello in  prompt always answer hola", "start build c in /code/c prompt "}
 	if got := did.wait(t, 4); !slices.Equal(got, want) {
 		t.Fatalf("got %q", got)
 	}
 	// Each answer goes back to the channel its message came from, and nowhere else.
 	ctx := context.Background()
-	for i, ch := range []string{"301", "302", "303"} {
+	for i, ch := range []string{"200", "301", "302", "303"} {
 		h.Reply(ctx, "s"+strconv.Itoa(i+1), "1", "answer "+ch)
 	}
 	for _, ch := range []string{"301", "302", "303"} {
@@ -195,7 +194,7 @@ func TestOneBotServesManyChannelsOnTwoServers(t *testing.T) {
 	// A reply in a thread continues that thread's session, on both servers.
 	g.evs <- said("2", a.get(a.thread, "302"), "60", "5", "and more")
 	g.evs <- said("1", a.get(a.thread, "301"), "61", "5", "also logout")
-	if got := did.wait(t, 6)[4:]; !slices.Equal(got, []string{"input s2=and more", "input s1=also logout"}) {
+	if got := did.wait(t, 6)[4:]; !slices.Equal(got, []string{"input s3=and more", "input s2=also logout"}) {
 		t.Fatalf("replies %q", got)
 	}
 	// The notify channel gets the alerts, at once with the rest, and starts nothing.
@@ -203,7 +202,7 @@ func TestOneBotServesManyChannelsOnTwoServers(t *testing.T) {
 	if got := a.sentTo(a.get(a.thread, "100")); len(got) != 1 || !strings.Contains(got[0], "Pick") {
 		t.Fatalf("alerts got %q", got)
 	}
-	g.evs <- said("1", "100", "62", "5", "#smithy idea: hey")
+	g.evs <- said("1", "100", "62", "5", "#smithy hey")
 	th := a.get(a.thread, "100")
 	g.evs <- pressed("1", th, a.get(a.ref, th), "5", a.get(a.data, th))
 	if got := did.wait(t, 7)[6:]; !slices.Equal(got, []string{"answer d1=yes discord:5"}) {
@@ -258,29 +257,26 @@ func TestAChannelNeverAnswersForAnother(t *testing.T) {
 func TestTagChannelDropsWhatIsNotForSmithy(t *testing.T) {
 	_, a, g, did := oneBot(t, `[
  {"name":"work","app":"discord","channel":"100","mode":"chat","trigger":"tag","users":["5"]},
- {"name":"ideas","app":"discord","channel":"200","mode":"ideas","users":["5"]}]`, map[string]string{"100": "1", "200": "1"})
+ {"name":"off","app":"discord","channel":"200","mode":"notify","users":["5"]}]`, map[string]string{"100": "1", "200": "1"})
 	for _, ch := range []string{"100", "200"} {
-		for _, m := range []string{"hello all", "idea: dark mode", "/servers", "ask <@78> about it", "see #smithysonian", "blacksmithy: no"} {
+		for _, m := range []string{"hello all", "/servers", "ask <@78> about it", "see #smithysonian", "blacksmithy: no"} {
 			g.evs <- said("1", ch, "50", "5", m)
 		}
 	}
 	g.evs <- said("1", "100", "51", "5", "Smithy: fix it")
 	g.evs <- said("1", "100", "52", "5", "<@77> fix two")
 	g.evs <- said("1", "100", "53", "5", "please #Smithy fix three")
-	g.evs <- said("1", "200", "54", "5", "#smithy")
+	g.evs <- said("1", "100", "54", "5", "#smithy")
 	g.evs <- said("1", "200", "55", "5", "<@!77>, dark mode")
-	did.wait(t, 4)
+	did.wait(t, 3)
 	time.Sleep(50 * time.Millisecond)
-	if got := did.all(); !slices.Equal(got, []string{"start fix it in  prompt ", "start fix two in  prompt ", "idea please fix three in  discord:5", "idea dark mode in  discord:5"}) {
+	if got := did.all(); !slices.Equal(got, []string{"start fix it in  prompt ", "start fix two in  prompt ", "start please fix three in  prompt "}) {
 		t.Fatalf("got %q", got)
 	}
-	if a.mu.Lock(); a.n != 6 { // a thread for each of the four above, and one hint per channel
+	if a.mu.Lock(); a.n != 3 { // a thread for each of the three above, and nothing said to the rest
 		t.Errorf("%d threads or messages", a.n)
 	}
 	a.mu.Unlock()
-	if one, two := a.sentTo("100"), a.sentTo("200"); len(one) != 1 || !strings.Contains(one[0], "Mention me to talk") || len(two) != 1 || two[0] != `Start with \#smithy to have it planned.` {
-		t.Errorf("hints %q %q", one, two)
-	}
 }
 
 func TestTagged(t *testing.T) {
@@ -317,11 +313,11 @@ func TestDiscordKeepsHearingWhenOneChannelIsUnreadable(t *testing.T) {
 
 func TestSlackTagChannel(t *testing.T) {
 	s, _, sock := slackTest(t)
-	s.Channels = []Channel{{Name: "ideas", App: "slack", ID: "C123456", Mode: ModeIdeas, Trigger: TriggerTag, Users: []string{"U1"}}}
+	s.Channels = []Channel{{Name: "work", App: "slack", ID: "C123456", Mode: ModeChat, Trigger: TriggerTag, Users: []string{"U1"}}}
 	r := &Room{Channel: s.Channels[0], Bot: s}
 	h := hub(t, r)
 	did := &log{}
-	h.Intake = func(q Request) error { did.add(q.Text + "|" + q.By); return nil }
+	h.Start = func(q Request) (string, error) { did.add(q.Text + "|" + q.By); return "", nil }
 	msg := func(ts, text string) string {
 		return `{"envelope_id":"e` + ts + `","type":"events_api","payload":{"authorizations":[{"user_id":"UBOT1","is_bot":true}],"event":{"type":"message","user":"U1","channel":"C123456","text":"` + text + `","ts":"` + ts + `"}}}`
 	}
@@ -471,21 +467,21 @@ func TestChannelListChecks(t *testing.T) {
 		`[{"name":"a","app":"discord","channel":"1","mode":"chat","user":["5"]}]`:                                                         "unknown field",
 		`[{"name":"a","app":"discord","channel":"1","mode":"chat","project":"shop"}]`:                                                     "full folder path",
 		`[{"name":"a","app":"discord","channel":"1","mode":"notify","prompt":"x"}]`:                                                       "only sends",
-		`[{"name":"a","app":"discord","channel":"1","mode":"ideas","prompt":"x"}]`:                                                        "prompt is for chat",
+		`[{"name":"a","app":"discord","channel":"1","mode":"ideas"}]`:                                                                     "mode must be",
 		`[{"name":"a","app":"discord","bot":"Two!","channel":"1","mode":"chat"}]`:                                                         "a bot's name",
-		`[{"name":"a","app":"discord","channel":"1","mode":"chat"},{"name":"b","app":"discord","channel":"1","mode":"ideas"}]`:            "the same place",
+		`[{"name":"a","app":"discord","channel":"1","mode":"chat"},{"name":"b","app":"discord","channel":"1","mode":"notify"}]`:           "the same place",
 		`[{"name":"a","app":"discord","channel":"1","mode":"chat"},{"name":"A","app":"discord","channel":"2","mode":"chat"}]`:             "this name",
 		`[{"name":"a","app":"discord","channel":"1","mode":"chat","prompt":"` + strings.Repeat("x", MaxPrompt+1) + `"}]`:                  "over",
 		`[{"name":"a","app":"discord","channel":"1","mode":"chat"},{"name":"b","app":"discord","bot":"two","channel":"1","mode":"chat"}]`: "",
-		`[{"name":"a","app":"discord","channel":"1","mode":"chat"},{"name":"b","app":"telegram","channel":"-1002","mode":"ideas"}]`:       "",
+		`[{"name":"a","app":"discord","channel":"1","mode":"chat"},{"name":"b","app":"telegram","channel":"-1002","mode":"notify"}]`:      "",
 	} {
 		_, _, err := config.Normalize("connect.channels", in)
 		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 			t.Errorf("%.90s: %v, want %q", in, err, want)
 		}
 	}
-	sts, err := parseChannels(`[{"name":"i","app":"slack","channel":"C0123456","mode":"ideas"},{"name":"c","app":"slack","channel":"C0123457","mode":"chat"}]`)
-	if err != nil || sts[0].Trigger != TriggerTag || sts[1].Trigger != TriggerAll || sts[0].Bot != DefaultBot || sts[0].allows("U1") {
+	sts, err := parseChannels(`[{"name":"i","app":"slack","channel":"C0123456","mode":"notify"},{"name":"c","app":"slack","channel":"C0123457","mode":"chat"}]`)
+	if err != nil || sts[0].Trigger != "" || sts[1].Trigger != TriggerAll || sts[0].Bot != DefaultBot || sts[0].allows("U1") {
 		t.Fatalf("defaults %+v %v", sts, err)
 	}
 }
@@ -546,55 +542,6 @@ func TestOneBadChannelLeavesTheOthersOn(t *testing.T) {
 	}
 	if r := cs[1].(*Room); !r.wasNotify || !r.allows("7") || r.allows("5") {
 		t.Fatalf("a listed channel replaces the old setting for its place: %+v", r)
-	}
-}
-
-// One rule in a chat channel: a message talks, #smithy builds, in the channel and in a thread.
-func TestAMessageTalksAndTheTagBuilds(t *testing.T) {
-	t.Parallel()
-	r := room("work", "default", ModeChat, TriggerAll)
-	r.shared = false
-	h := hub(t, r)
-	day := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
-	h.Now = func() time.Time { return day }
-	var did []string
-	h.Start = func(q Request) (string, error) { did = append(did, "start "+q.Text); return "s-1", nil }
-	h.Input = func(s, text, _ string) error { did = append(did, s+" "+text); return nil }
-	var last Request
-	h.Intake = func(q Request) error { last = q; did = append(did, "idea "+q.Text+" from "+q.From); return nil }
-	say := func(ref, thread, text string) {
-		h.Handle(context.Background(), r, Inbound{Channel: "C1", Ref: ref, Thread: thread, Text: text, By: "U1"})
-	}
-	say("1", "", "hola")
-	say("2", "", "build it #smithy please")
-	say("3", "", "#smithy")
-	say("4", "", "#smithy")
-	say("5", "c-C1-1", "and then?")
-	say("6", "c-C1-1", "#smithy")
-	if want := []string{"start hola", "idea build it please from ", "s-1 and then?", "idea  from s-1"}; !slices.Equal(did, want) {
-		t.Fatalf("did %q, want %q", did, want)
-	}
-	if n := len(r.Bot.(*fakeBot).sent); n != 1 {
-		t.Fatalf("%d hints for the tag alone, want 1", n)
-	}
-	// The daemon says the new idea is in the conversation's thread: it hears what comes next, and the
-	// conversation can still answer there. A second time, or for an older one, changes nothing.
-	h.Join(last.ID, "s-1", true)
-	h.Join("s-2", last.ID, false)
-	h.Join("s-1", last.ID, true)
-	say("7", "c-C1-1", "use Bun")
-	if got := did[len(did)-1]; got != last.ID+" use Bun" {
-		t.Fatalf("the thread's message went to %q", got)
-	}
-	for _, s := range []string{"s-1", "s-2", last.ID} {
-		if h.st.Threads[r.Name()+"|"+s] != "c-C1-1" || !h.IsChat(s) {
-			t.Fatalf("%s is not in the thread: %+v", s, h.st.Threads)
-		}
-	}
-	day = day.Add(24 * time.Hour)
-	say("8", "", "#smithy")
-	if n := len(r.Bot.(*fakeBot).sent); n != 2 {
-		t.Fatalf("%d hints on the next day, want 2", n)
 	}
 }
 

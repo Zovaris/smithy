@@ -123,8 +123,6 @@ type live struct {
 	partial          []byte     // the running turn's reply so far (its last btwPartial bytes), for /btw; empty between turns
 	changes          *SessionChanges
 	next             *agents.Pick // the model a person named in the running turn, for the ones after it
-	picked           bool         // a person named the model it runs on in the chat
-	builds           *agents.Pick // the model they named for the idea this conversation becomes
 }
 
 var (
@@ -196,18 +194,13 @@ func (sv *Server) applySession(e store.Event) {
 			sv.lastAgent, sv.lastModel = s.Agent, s.Model
 		}
 	case KindSessionModel:
-		var c struct{ Model, Effort, Agent, Provider, Picked string }
+		var c struct{ Model, Effort, Agent, Provider string }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &c) == nil {
 			l.s.Model, l.s.Effort, l.s.Updated = c.Model, c.Effort, e.Time
 			if c.Agent != "" {
 				l.s.Agent, l.s.Provider = c.Agent, c.Provider
 			}
-			l.context, l.picked = nil, c.Picked != ""
-		}
-	case KindSessionBuilds:
-		var p agents.Pick
-		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &p) == nil {
-			l.builds = &p
+			l.context = nil
 		}
 	case KindSessionGoal:
 		if l := sv.sessions[e.Session]; l != nil {
@@ -443,12 +436,11 @@ func (sv *Server) StartSessionEffort(agent, model, effort, dir, msg, by string) 
 
 // newSession starts a session; instructions are the standing ones of the chat channel it came from.
 func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by, instructions string) (Session, error) {
-	return sv.newSessionIn("", "", parent, agent, model, effort, dir, msg, by, instructions)
+	return sv.newSessionIn("", parent, agent, model, effort, dir, msg, by, instructions)
 }
 
-// newSessionIn is newSession for one that answers as bot ("": none) in the chat thread of thread, an idea
-// ("": none).
-func (sv *Server) newSessionIn(bot, thread, parent, agent, model, effort, dir, msg, by, instructions string) (Session, error) {
+// newSessionIn is newSession for one that answers as bot ("": none).
+func (sv *Server) newSessionIn(bot, parent, agent, model, effort, dir, msg, by, instructions string) (Session, error) {
 	if len(msg) > MaxMessage {
 		return Session{}, fmt.Errorf("%w: message over %d bytes", errBadRequest, MaxMessage)
 	}
@@ -528,8 +520,7 @@ func (sv *Server) newSessionIn(bot, thread, parent, agent, model, effort, dir, m
 	}
 	sv.setBus(r, id)
 	now := time.Now().UTC()
-	title, _, _ := strings.Cut(msg, "\n\n"+factsMark)
-	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Bot: bot, Title: titleOf(title), Status: StatusDone, Created: now, Updated: now, Parent: parent, Thread: thread}
+	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Bot: bot, Title: titleOf(msg), Status: StatusDone, Created: now, Updated: now, Parent: parent}
 	sv.attachRole(r, id, s)
 	instruct(r, instructions, bot)
 	ctx, cancel := context.WithCancel(sv.ctx())

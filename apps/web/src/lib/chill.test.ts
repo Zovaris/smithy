@@ -23,8 +23,7 @@ describe("chill", () => {
   it("tells an ask from a decision", () => {
     expect(isAsk({ id: "ask:k1" })).toBe(true);
     expect(isAsk({ id: "decide:b/i/k" })).toBe(false);
-    expect(isAsk({ id: "ask:idea-1" })).toBe(true);
-    expect(isAsk({ id: "intake:idea-1" })).toBe(false);
+    for (const id of ["mode:auto/k", "model:x/k", "pr:x/k"]) expect(isAsk({ id })).toBe(false);
     expect(isAsk({ id: "secret:0123456789abcdef" })).toBe(false);
   });
 });

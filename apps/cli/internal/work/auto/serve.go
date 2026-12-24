@@ -29,7 +29,6 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/notify"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
-	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
 )
@@ -251,16 +250,8 @@ type Server struct {
 	specBusy atomic.Bool
 	// runSpecAgent runs the spec agent on a prompt and returns its output.
 	runSpecAgent func(ctx context.Context, agent, prompt string) (string, error)
-	// prOutcome reads a pull request's state and review; openPR opens the one of an idea branch.
+	// prOutcome reads a pull request's state and review.
 	prOutcome func(pr string) (state, review string, err error)
-	openPR    func(i *Idea, n int) (string, error)
-	// runShow, pullHead, mergeBlock and merge show a pull request and merge it; showBusy says one is shown.
-	runShow    func(ctx context.Context, p pull, head string) (string, []string, bool, error)
-	pullHead   func(pr string) (state, head string, err error)
-	mergeBlock func(pr, dir string) string
-	merge      func(pr string) error
-	showBusy   atomic.Bool
-	toldDir    string // the last task dir tellUnmerged looked at
 }
 
 // NewServer checks no other serve is running and writes the first heartbeat.
@@ -295,8 +286,7 @@ func NewServer(o ServeOptions, log func(string)) (*Server, error) {
 	sv := &Server{Opt: o, Log: log, mkdr: taskDir, note: notify.New(log),
 		exe: os.Executable, sandboxReady: sandboxReadyFor, grace: 30 * time.Second, capWait: 2 * time.Minute,
 		hb: Heartbeat{PID: os.Getpid(), PIDStart: procStart(os.Getpid()), Started: now(), Agent: o.Agent, Every: s.Every, State: "idle"}}
-	sv.runSpecAgent, sv.prOutcome, sv.openPR = sv.specAgent, prOutcome, sv.openIdeaPR
-	sv.runShow, sv.pullHead, sv.mergeBlock, sv.merge = sv.showAgent, pullHead, gitx.MergeBlock, mergePR
+	sv.runSpecAgent, sv.prOutcome = sv.specAgent, prOutcome
 	sv.adopt()
 	return sv, sv.beat()
 }
@@ -523,9 +513,6 @@ func (sv *Server) Cycle() time.Duration {
 	if openErr != nil {
 		sv.logf("serve: %v", openErr)
 	}
-	if !sv.hb.SessionRunning() {
-		sv.keepUnsaid()
-	}
 	if len(srcs) > 0 {
 		sv.sendReports(srcs)
 		got, err := Poll(s, srcs, logWriter{sv})
@@ -539,11 +526,9 @@ func (sv *Server) Cycle() time.Duration {
 	sv.recordOutcomes()
 	sv.hb.LastCycle = now()
 	sv.adopt()
-	sv.ideaWork(sv.hb.SessionRunning())
 	held := sync.OnceValue(func() bool { return sv.overCap(s) || sv.poolHeld() })
 	if open, _ := InHours(s.Hours, now()); open && !s.Paused {
 		sv.startSpec(s, srcs, held)
-		sv.showWork(held)
 	}
 	switch {
 	case sv.hb.SessionRunning():
@@ -566,7 +551,6 @@ func (sv *Server) Cycle() time.Duration {
 				sv.logf("giving up on %s: orchestrators started nothing %d times; it stays launched", id, MaxRequeues+1)
 				_ = events.Append(events.Event{Kind: "orchestrator_failed", ID: id, Detail: "orchestrators started nothing; gave up"})
 			}
-			sv.tellUnmerged(sv.hb.SessionDir)
 			sv.hb.SessionPID, sv.hb.SessionDir = 0, ""
 		}
 		if held() {
@@ -594,14 +578,7 @@ func (sv *Server) Cycle() time.Duration {
 				sv.capReached(r.Why)
 			}
 		default:
-			var err error
-			if r.Branch != "" {
-				err = startBranch(sv.Opt.Cwd, r.Branch, branchFrom(r.Branch))
-			}
-			if err == nil {
-				err = sv.launch(r.Dir)
-			}
-			if err != nil {
+			if err := sv.launch(r.Dir); err != nil {
 				os.Remove(LockFile())
 				if before != nil {
 					if err := untake(before); err != nil {
@@ -688,7 +665,7 @@ func untake(before []byte) error {
 		if err := json.Unmarshal(before, &old); err != nil {
 			return err
 		}
-		old.Specs, old.SpecRuns, old.Ideas, old.Reports = st.Specs, st.SpecRuns, st.Ideas, st.Reports
+		old.Specs, old.SpecRuns, old.Reports = st.Specs, st.SpecRuns, st.Reports
 		*st = old
 		return nil
 	})

@@ -4,10 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -101,21 +99,13 @@ func blocked(pr, dir string) (why string, unchecked bool) {
 // MergePR is the MCP tool merge of the chat session that holds key. What it returns is for that session
 // to act on or to tell the person.
 func (sv *Server) MergePR(_ context.Context, key string, q api.MergeReq) (string, error) {
-	sv.mu.Lock()
-	l, err := sv.senderLocked(key)
-	var s Session
-	if err == nil {
-		s = l.s
-	}
-	sv.mu.Unlock()
-	if s.Bot == "" && s.Instructions != "" { // a thread from before bots were files
+	s, err := sv.chatSession(key)
+	if s.Bot == "" { // a thread from before bots were files
 		s.Bot = bots.Main
 	}
 	switch {
 	case err != nil:
 		return "", err
-	case s.Bot == "":
-		return "", fmt.Errorf("%w: only a bot in a chat thread merges", errBusDenied)
 	case !mergeRe.MatchString(q.PR):
 		return "", fmt.Errorf("%w: pr must be the full address of a pull request", errBadRequest)
 	}
@@ -203,26 +193,6 @@ func (sv *Server) answerMerge(d Decision, o Outcome) {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	sv.tellChatLocked(d.Session, said)
-}
-
-// busMerge is POST /v1/bus/merge: the tool merge for the session whose key the request holds.
-func (sv *Server) busMerge(w http.ResponseWriter, r *http.Request) {
-	var q api.MergeReq
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&q); err != nil {
-		writeJSON(w, 400, map[string]string{"error": "body must be {\"pr\":…,\"checked\":…}"})
-		return
-	}
-	said, err := sv.MergePR(r.Context(), r.Header.Get(api.BusKeyHeader), q)
-	if err != nil {
-		busErr(w, err)
-		return
-	}
-	writeJSON(w, 200, map[string]string{"text": said})
-}
-
-// Merge is the tool merge for an API session in the daemon itself.
-func (l localTasker) Merge(ctx context.Context, q api.MergeReq) (string, error) {
-	return l.sv.MergePR(ctx, l.key, q)
 }
 
 // gatedPath is path with a gh in front that sends "gh pr merge" to the tool merge, whatever harness the

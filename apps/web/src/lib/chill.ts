@@ -31,8 +31,11 @@ export function status(
 }
 
 // isAsk is an agent's question (it takes a free answer); a warden decision, a guard or a
-// permission is a decision, and so are an idea's plan and a call with a stored key.
-export const isAsk = (d: { id: string }) => !/^(decide|guard|perm|intake|secret):/.test(d.id);
+// permission is a decision, and so are a call with a stored key and what a bot asks to confirm.
+export const isAsk = (d: { id: string }) => !confirms(d) && !/^(decide|guard|perm|secret):/.test(d.id);
+
+// confirms is what a bot asks a person to change: the mode, the model or a merge. It takes a button only.
+export const confirms = (d: { id: string }) => /^(mode|model|pr):/.test(d.id);
 
 // IDLE_MS is how long the pointer rests before full-screen /chill hides it.
 export const IDLE_MS = 3000;

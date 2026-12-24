@@ -12,10 +12,6 @@ import (
 // for the package and point SMITHY_AI at it, so a role's call reaches the httptest server the way
 // it does in a release, where smithy-ai ships beside smithy.
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && os.Args[1] == "agent" {
-		standInAgent(os.Args[2:])
-		return
-	}
 	dir, err := os.MkdirTemp("", "daemon-smithy-ai-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "daemon tests:", err)

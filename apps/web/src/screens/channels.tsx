@@ -157,7 +157,7 @@ export default function Channels({ st, onMsg }: { st: Settings | null; onMsg: (m
             <b>Chat channels</b>
             <span class="t3">
               {list && !list.channels.length
-                ? "None yet. A channel is a place on Telegram, Slack or Discord where smithy posts alerts, chats with you or takes ideas."
+                ? "None yet. A channel is a place on Telegram, Slack or Discord where smithy posts alerts or chats with you."
                 : "Where smithy talks on Telegram, Slack and Discord, and what a message does there."}
             </span>
             {list && !can && <span class="t3">Only the daemon's own machine can change these.</span>}
@@ -444,12 +444,10 @@ function TokenDrawer({
 
 const MODES = [
   { value: "chat", label: "Chat" },
-  { value: "ideas", label: "Ideas" },
   { value: "notify", label: "Alerts only" },
 ];
 const MODE_HINT: Record<string, string> = {
   chat: "A message starts a session, and its thread carries it on.",
-  ideas: "A message becomes a draft task for you to approve.",
   notify: "It posts alerts and starts nothing.",
 };
 const HEARS = [
@@ -687,7 +685,7 @@ function ChannelDrawer({
             It comes from the setting {f.was.from}. Saving makes it an entry of connect.channels, which goes before that
             setting.
             {f.was.app === "telegram" && f.was.mode === "notify"
-              ? " An alerts channel of the list does not take idea: and /server messages."
+              ? " An alerts channel of the list does not take /server messages."
               : ""}
           </Notice>
         )}

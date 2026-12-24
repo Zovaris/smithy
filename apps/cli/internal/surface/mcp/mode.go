@@ -7,10 +7,10 @@ import (
 	"errors"
 )
 
-// ModeTool lets a chat session ask the person there to change how smithy builds. The daemon writes the
+// ModeTool lets a chat session ask the person there who merges what it builds. The daemon writes the
 // question and carries out the answer; the session only names the mode.
 func ModeTool(connect func() (Asker, error)) Tool {
-	return Tool{Name: "mode", Description: "Change how smithy builds ideas, when the person asks for it in the chat. auto: smithy builds what they approve and merges it once its checks pass and it was shown. manual: they merge. It posts a button for them to confirm and returns at once; never use it on your own idea.",
+	return Tool{Name: "mode", Description: "Change who merges what you build, when the person asks for it in the chat. auto: the tool merge merges once the checks pass. manual: it asks them first. It posts a button for them to confirm and returns at once; use it only when they ask.",
 		Schema: Object(map[string]any{"mode": Str("auto or manual")}, "mode"),
 		Call: func(ctx context.Context, a Args) (string, error) {
 			m, err := a.Line("mode", 10, true)

@@ -139,7 +139,6 @@ func TestOldSettingsActAsBefore(t *testing.T) {
 	}
 	var did []string
 	h := &Hub{Conns: cs, File: filepath.Join(t.TempDir(), "c.json"),
-		Intake: func(q Request) error { did = append(did, "idea "+q.Text+q.Project+q.Prompt); return nil },
 		Start: func(q Request) (string, error) {
 			did = append(did, "start "+q.Text+q.Project+q.Prompt)
 			return "s1", nil
@@ -149,13 +148,11 @@ func TestOldSettingsActAsBefore(t *testing.T) {
 		r := rooms[name]
 		h.Handle(ctx, r, Inbound{Channel: r.ID, Thread: thread, Ref: "1", Text: text, By: r.Users[0]})
 	}
-	send("telegram notifications", "", "idea: a")
 	send("telegram notifications", "", "hello")
-	send("discord notifications", "", "idea: b")
-	send("slack notifications", "10.1", "idea: c")
-	send("discord chat", "", "idea: d")
+	send("discord notifications", "", "hello")
+	send("slack notifications", "10.1", "hello")
 	send("discord chat", "", "hello")
-	if want := []string{"idea a", "idea d", "start hello"}; !slices.Equal(did, want) {
+	if want := []string{"start hello"}; !slices.Equal(did, want) {
 		t.Fatalf("got %q", did)
 	}
 	h.Notify(ctx, Note{Key: "1", Kind: "blocked", Session: "b/1", Title: "x"})

@@ -283,7 +283,7 @@ func (m attachView) lines() []string {
 			mark = t.Fg(t.Warn).Render(" ?")
 			q = t.Fg(t.Strong).Bold(!t.Plain)
 		}
-		if isSecret(d.ID) || d.Detail != "" { // read whole before its yes
+		if isSecret(d.ID) { // read whole before its yes
 			for j, l := range strings.Split(ansi.Wrap(d.Question, w-5, ""), "\n") {
 				if j > 0 {
 					mark = "  "

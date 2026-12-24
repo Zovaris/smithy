@@ -43,29 +43,6 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.askp .pt {
-  margin: 0 0 8px 28px;
-  line-height: 20px;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.askp .plan {
-  margin: 0 0 8px 28px;
-}
-.askp .plan summary {
-  width: fit-content;
-  padding: 4px 0;
-  color: var(--t-text-2);
-  cursor: pointer;
-}
-.askp .plan .txt {
-  max-height: 50vh;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 4px 12px;
-  border: 1px solid var(--t-line);
-  border-radius: var(--radius);
-}
 .askp .free {
   display: block;
   width: 100%;

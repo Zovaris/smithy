@@ -21,12 +21,11 @@ import (
 // smithy opened and an answer to a decision count in all of them.
 const (
 	ModeNotify = "notify" // starts nothing
-	ModeChat   = "chat"   // starts a session in a thread of its own; with #smithy it is an idea
-	ModeIdeas  = "ideas"  // goes to Intake, which plans it and asks before it adds anything
+	ModeChat   = "chat"   // starts a session in a thread of its own
 )
 
 // Which messages may start something: every one, or only those that call smithy with #smithy, smithy:
-// or a mention of the bot. In a chat channel #smithy builds, and the other two talk.
+// or a mention of the bot.
 const (
 	TriggerAll = "all"
 	TriggerTag = "tag"
@@ -57,7 +56,7 @@ type Channel struct {
 
 	// From is the old setting the channel was read from ("" for an entry of connect.channels).
 	From string `json:"-"`
-	// alerts: it gets notes about work it did not start. commands: idea: and /server work in it.
+	// alerts: it gets notes about work it did not start. commands: /server works in it.
 	alerts, commands bool
 	// wasNotify and wasChat mark the places connect.<app>.notify and .chat name: state written
 	// under the app's name belongs to them.
@@ -180,27 +179,6 @@ func Tagged(msg, mention string) (string, bool) {
 	return strings.TrimSpace(msg), ok
 }
 
-// hashtag reports whether msg holds #smithy, which asks for a plan and a build wherever it is
-// written, and returns msg without it (and without mention).
-func hashtag(msg, mention string) (string, bool) {
-	if !tagRe.MatchString(msg) {
-		return "", false
-	}
-	msg, _ = Tagged(msg, mention)
-	return msg, true
-}
-
-// hint is what the channel answers, once a day, to a message it leaves alone; "" for none.
-func (c Channel) hint() string {
-	switch {
-	case c.Mode == ModeIdeas:
-		return "Start with #smithy to have it planned."
-	case c.Mode == ModeChat && c.Trigger == TriggerTag:
-		return "Mention me to talk, or start with #smithy to have it planned."
-	}
-	return ""
-}
-
 // Status is a configured channel and why it is off ("" when it can run).
 type Status struct {
 	Channel
@@ -250,24 +228,18 @@ func (c *Channel) check() error {
 	case ModeNotify:
 		for _, f := range [][2]string{{"trigger", c.Trigger}, {"project", c.Project}, {"prompt", c.Prompt}, {"as", c.As}} {
 			if f[1] != "" {
-				return bad(f[0], "a notify channel only sends: trigger, project, prompt and as are for chat and ideas")
+				return bad(f[0], "a notify channel only sends: trigger, project, prompt and as are for chat")
 			}
 		}
-	case ModeChat, ModeIdeas:
+	case ModeChat:
 		if c.Trigger == "" {
-			c.Trigger = map[string]string{ModeChat: TriggerAll, ModeIdeas: TriggerTag}[c.Mode]
+			c.Trigger = TriggerAll
 		}
 		if c.Trigger != TriggerAll && c.Trigger != TriggerTag {
 			return bad("trigger", "trigger must be all or tag")
 		}
-		if c.Mode == ModeIdeas && c.Prompt != "" {
-			return bad("prompt", "prompt is for chat channels")
-		}
-		if c.Mode == ModeIdeas && c.As != "" {
-			return bad("as", "as is for chat channels")
-		}
 	default:
-		return bad("mode", "mode must be notify, chat or ideas")
+		return bad("mode", "mode must be notify or chat")
 	}
 	if rest, ok := strings.CutPrefix(c.Project, "~/"); ok {
 		if h, err := os.UserHomeDir(); err == nil {

@@ -6,7 +6,7 @@
 ## Context and Problem Statement
 
 Each chat app had two fixed places, `connect.<app>.notify` and `connect.<app>.chat`, and what a
-message did depended on which one it was written in. One bot could not serve an ideas channel, three
+message did depended on which one it was written in. One bot could not serve three
 projects and two Discord servers at once, and nothing said which messages were meant for smithy.
 Saved state (threads, pending decisions) was keyed by app, so two channels of one app would have
 shared it.
@@ -22,13 +22,11 @@ channels of a bot share its one connection, because a bot token has a single rec
   it is read, a bad entry turns off only itself and says why in `/channels` and Settings.
 - **User settings only.** The list decides who drives agents and where, so a repo's config cannot
   set it, nor any `connect.telegram|slack|discord.*` key. Only the owner's device may write the list.
-- **Modes** are `notify` (sends, starts nothing), `chat` (a message starts a session in `project`)
-  and `ideas` (a message goes to the same intake as `idea:`, planned in `project`). **Triggers** are
-  `all` and `tag` (`#smithy`, a leading `smithy:`, or a mention of the bot). Ideas defaults to `tag`,
-  chat to `all`. The tag is checked in code before anything else runs, so an untagged message costs
+- **Modes** are `notify` (sends, starts nothing) and `chat` (a message starts a session in `project`).
+  **Triggers** are `all`, the default, and `tag` (`#smithy`, a leading `smithy:`, or a mention of the bot). The tag is checked in code before anything else runs, so an untagged message costs
   nothing. It decides what may *start* work: a reply in a thread smithy opened needs no tag.
 - **`users` is enforced per channel**, and an empty list hears nobody. `kinds` picks a channel's
-  alerts: a notify channel without it takes `notify.kinds`, a chat or ideas channel takes none but
+  alerts: a notify channel without it takes `notify.kinds`, a chat channel takes none but
   those of its own sessions.
 - **`prompt` is text for the model**, added to the system prompt of the channel's sessions and kept
   with the session. It reaches no flag, environment setting or permission rule.
@@ -72,16 +70,13 @@ channels of a bot share its one connection, because a bot token has a single rec
 - **Two endpoints instead of the generic setting one**, whose 4 KB body is too small for a prompt.
   Both take the owner's token only, as the setting does.
 
-## Amendment: ideas become issues (TK-294)
+## Amendment: a bot files issues (TK-294, TK-300)
 
-- **The model proposes, code decides.** The planner prints questions or tasks. The daemon allows one
-  round of at most three questions, and creates nothing without a yes from a user of the channel.
-- **An idea's notes go only to the thread of its message**, whatever the channel's `kinds`, and to no
-  other channel, so a `users` list elsewhere never approves it. The inbox and push get them too.
-- **One tracker, fixed with the plan**: Linear when it has a key and a team, else the board. There is
-  no fallback after the yes; a failing Linear asks to try again.
-- **An id per issue before it is sent.** Linear takes a UUID from the client, stored with the plan. After
-  any error the issue is looked up by it, so a lost answer is found and not repeated.
+- **There is no idea flow.** `idea:` in a chat and a planner behind it (questions, a plan, Approve, a branch
+  per idea) were built and removed before a release: fixed steps and phrases in code, for one use, that no
+  other bot could share. A bot that turns ideas into issues is a file with instructions and the tool `issue`.
+- **The tool holds the key, not the bot.** The daemon creates the issue in the project's tracker: Linear when
+  it has a key and a team, else the board, with no fallback from one to the other.
 - **The `intake` label holds an issue in every source** until a person acts on it. A status of
   `auto.statuses` or `auto.spec_statuses`, or the opt-in label, outranks it, so a person approves or asks
   for a spec with one move and never has to remove a label. The spec step outranks the opt-in label. A

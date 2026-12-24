@@ -144,19 +144,13 @@ func registerMcp() {
 			if !unattended() {
 				tools = append(tools, mcp.ModeTool(askDaemon))
 				if os.Getenv(agents.ChatEnv) != "" {
-					tools = append(tools, mcp.ModelTool(func() (mcp.Modeler, error) {
+					tools = append(tools, mcp.ChatTools(func() (mcp.Chat, error) {
 						a, err := daemon.LocalAsker()
 						if err != nil {
 							return nil, err
 						}
 						return &api.BusClient{C: a.C, Key: key}, nil
-					}), mcp.MergeTool(func() (mcp.Merger, error) {
-						a, err := daemon.LocalAsker()
-						if err != nil {
-							return nil, err
-						}
-						return &api.BusClient{C: a.C, Key: key}, nil
-					}))
+					})...)
 				}
 			}
 			tools = append(tools, mcp.BusTools(os.Getenv("SMITHY_SESSION"), func() (mcp.Bus, error) {

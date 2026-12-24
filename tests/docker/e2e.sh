@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The real image from an idea in Discord to its merged pull request with one yes, re-created twice on
-# the way, a second idea whose issue a person approves in Linear, and a conversation that
-# becomes an idea, blocks, is talked about and tried again. Real: the
+# The real image with a bot in Discord: it talks, builds, asks before a merge, merges by itself in auto
+# mode, and files an issue that a person approves in Linear and smithy builds. The container is re-created
+# in the middle of the conversation. Real: the
 # image, deploy/docker/compose.yaml, the daemon, `smithy agent`, git and gh. Simulated: Discord, Linear
 # and GitHub (apps/cli/internal/x/testkit/fakes) and the agent CLI (agent.sh). It needs Docker and Go,
 # no account and no token; the containers have no way out to the internet.
@@ -57,7 +57,7 @@ recreate() {
 polled() { in_smithy sh -c 'grep -c "\"kind\":\"poll\"" ~/.smithy/events.jsonl' 2>/dev/null || true; }
 polls() { local to=$(( $(polled) + $1 )); until_ok "$1 polls" eval '[ "$(polled)" -ge '"$to"' ]'; }
 
-ideas=1310000000000000123 alerts=1310000000000000456 me=1310000000000000789
+chat=1310000000000000123 alerts=1310000000000000456 me=1310000000000000789
 discord_key=AAAAAAAAAAAAAAAAAAAAAAAA.AbCdEf.bbbbbbbbbbbbbbbbbbbbbbbbbbb
 
 [ -n "${E2E_NO_BUILD:-}" ] || { step "build the image from this checkout"; dc build -q smithy; }
@@ -81,11 +81,12 @@ until_ok "the daemon" in_smithy curl -fsS http://127.0.0.1:7477/v1/hello
 in_smithy smithy config set auto.agent "$E2E_AGENT"
 in_smithy git clone -q https://github.com/acme/shop.git /work/shop
 export SMITHY_REPO=/work/shop
+dc rm -sfv smithy >/dev/null 2>&1 # with the unnamed volume that the new setting no longer uses
 dc up -d >/dev/null 2>&1
 until_ok "the daemon" in_smithy curl -fsS http://127.0.0.1:7477/v1/hello
 printf %s "$discord_key" | in_smithy smithy auth set discord
 in_smithy smithy config set connect.channels '[
-  {"name": "smithy", "app": "discord", "channel": "'$ideas'", "mode": "chat", "project": "/work/shop", "users": ["'$me'"]},
+  {"name": "smithy", "app": "discord", "channel": "'$chat'", "mode": "chat", "project": "/work/shop", "users": ["'$me'"]},
   {"name": "alerts", "app": "discord", "channel": "'$alerts'", "mode": "notify", "users": ["'$me'"]}
 ]'
 in_smithy smithy config set auto.sources linear
@@ -115,112 +116,56 @@ other=(docker run --rm --entrypoint curl "$SMITHY_IMAGE" -H "Host: 127.0.0.1")
 [ "$(code "${other[@]}" "http://$ip:7477/v1/servers")" = 403 ] || die "another address is served"
 docker rm -fv "$E2E_NAME-port" >/dev/null
 
-step "an idea, its thread and its plan"
-ctl say place=$ideas user=666 text="#smithy from a stranger"
-ctl say place=$ideas user=$me text="#smithy dark mode in the shop"
-until_ok "the plan" posted $ideas "plain Node"
-want_runs plan
-ctl say place="$(ctl posts | grep -F "plain Node" | cut -f 2)" user=$me text="why Node?"
-until_ok "the answer" posted $ideas "no framework yet"
-want_runs plan,question
-ctl posts | awk -F'\t' '$1 == $2' | grep . && die "a message outside the idea's thread"
+step "a message opens a conversation in a thread; a stranger is not heard"
+ctl say place=$chat user=666 text="hola from a stranger"
+ctl say place=$chat user=$me text="hola"
+until_ok "an answer" posted $chat "A footer first."
+want_runs talk
+thread=$(ctl posts | grep -F "A footer first." | cut -f 2)
+[ "$thread" != $chat ] || die "the answer is not in a thread"
+said() { ctl posts | awk -F'\t' -v t="$thread" '$2 == t' | grep -qF -- "$1"; } # in the thread
 
-step "re-create the container while the plan waits for its yes"
+step "it goes on after the container is re-created"
 recreate
-polls 3
-[ "$(count 'plain Node')" = 1 ] || die "the plan was posted again"
-[ -z "$(ctl issues)" ] || die "an issue before the yes"
-want_runs plan,question
+ctl say place="$thread" user=666 text="and after that, stranger?"
+ctl say place="$thread" user=$me text="and after that?"
+until_ok "the next answer" said "Then a counter in the footer."
+want_runs talk,talk
 
-step "a reply changes the plan"
-thread=$(ctl posts | grep -F "plain Node" | cut -f 2)
-ctl say place="$thread" user=666 text="use Perl"
-ctl say place="$thread" user=$me text="use Bun"
-until_ok "the new plan" posted $ideas "Bun, as you asked"
-posted $ideas "Missing on this machine: flutter" || die "the missing tool is not named"
-want_runs plan,question,change
-[ "$(ctl files | grep -c 'too bright')" = 4 ] || die "plan.md is not with both plans: $(ctl files)"
+step "manual mode: it builds, and asks before it merges"
+ctl say place="$thread" user=$me text="add a dark mode"
+until_ok "the question" said "Merge"
+until_ok "its pull request" said "https://github.com/acme/shop/pull/1"
+[ "$(ctl pulls | cut -f 2)" = OPEN ] || die "merged without a yes: $(ctl pulls)"
+ctl press label="Merge it" user=666
+polls 1
+[ "$(ctl pulls | cut -f 2)" = OPEN ] || die "a stranger merged it"
+ctl press label="Merge it" user=$me
+until_ok "the merge" eval '[ "$(ctl pulls | cut -f 2)" = MERGED ]'
+until_ok "it is told" said "Merged"
 
-step "Approve: two issues, built one after the other on the idea's branch"
-ctl press label=Approve user=666
-ctl press label=Approve user=$me
-until_ok "the issues" posted $ideas "2 issues created"
-until_ok "the idea's pull request" posted $ideas "https://github.com/acme/shop/pull/3"
-want_runs plan,question,change,build,build
-git -C "$E2E_DIR/git/acme/shop.git" rev-parse -q --verify main:README.md >/dev/null || die "main is gone"
-[ "$(git -C "$E2E_DIR/git/acme/shop.git" ls-tree --name-only main | paste -sd, -)" = README.md ] || die "something reached main without a person"
-branch=$(ctl pulls | awk -F'\t' '$1 == 3 { print $3 }')
-case $branch in idea/*) ;; *) die "pull requests: $(ctl pulls)" ;; esac
-[ "$(ctl pulls | cut -f 2,4 | paste -sd, -)" = "$(printf 'MERGED\t%s,MERGED\t%s,OPEN\tmain' "$branch" "$branch")" ] || die "pull requests: $(ctl pulls)"
-[ "$(git -C "$E2E_DIR/git/acme/shop.git" grep -l "too bright" "$branch" | wc -l | tr -d ' ')" = 2 ] || die "the branch lacks a task"
-
-step "re-create the container while the pull request waits"
-recreate
-polls 3
-until_ok "both issues in review" eval '[ "$(ctl issues | cut -f 2 | paste -sd, -)" = "In Review,In Review" ]'
-want_runs plan,question,change,build,build
-
-step "it is shown, and a person merges it in the thread: both issues are done"
-until_ok "what it does" posted "$ideas" "It stays dark after a reload."
-ctl files | grep -q PNG || die "no screenshot: $(ctl files)"
-ctl press label=Merge user=666
-ctl press label=Merge user=$me
-until_ok "both issues done" eval '[ "$(ctl issues | cut -f 2 | paste -sd, -)" = "Done,Done" ]'
-until_ok "it is told" posted "$ideas" "Merged:"
-[ "$(count 'pull/3')" = 4 ] || die "the pull request was told again" # ready, shown and merged in the thread, ready in the alerts
-
-step "Manual: the issue waits for a person in Linear"
-ctl say place=$ideas user=$me text="#smithy a small fix"
-until_ok "the plan" posted $ideas "Plan: a small fix"
-ctl press label=Manual user=$me
-until_ok "the issue" posted $ideas "To build one, move it to Approved."
-polls 3
-[ "$(ctl issues | tail -n 1 | cut -f 1-3)" = "$(printf 'TK-3\tTriage\tintake')" ] || die "issues: $(ctl issues)"
-want_runs plan,question,change,build,build,plan
-ctl edit id=TK-3 old="too bright one" new="too bright at night"
-ctl move id=TK-3 state=Approved
-until_ok "its pull request" posted $ideas "https://github.com/acme/shop/pull/4"
-until_ok "its alert" posted $alerts "https://github.com/acme/shop/pull/4"
-[ "$(ctl pulls | tail -n 1 | cut -f 4)" = main ] || die "pull requests: $(ctl pulls)"
-git -C "$E2E_DIR/git/acme/shop.git" grep -q "too bright at night" "$(ctl pulls | tail -n 1 | cut -f 3)" || die "the build did not get the edited text"
-
-step "a message talks, and #smithy in its thread plans it"
-ctl say place=$ideas user=$me text="hola, a visit counter?"
-until_ok "an answer" posted $ideas "in the footer is enough"
-talk=$(ctl posts | grep -F "in the footer" | cut -f 2)
-[ "$talk" != $ideas ] || die "the answer is not in a thread"
-ctl say place="$talk" user=$me text="#smithy a counter, a small fix"
-until_ok "its plan" posted $ideas "Plan: a counter"
-[ "$(ctl posts | grep -F "Plan: a counter" | cut -f 2)" = "$talk" ] || die "the plan left the thread"
-ctl press label=Approve user=$me
-until_ok "the block" posted $ideas "bun is not installed"
-[ "$(ctl posts | grep -F "bun is not installed" | cut -f 2 | head -n 1)" = "$talk" ] || die "the block left the thread"
-
-step "blocked: it is talked about, fixed and tried again"
-ctl say place="$talk" user=$me text="como lo arreglamos?"
-until_ok "the session answers" posted $ideas "Install bun in the image"
-ctl press label="Try again" user=666
-in_smithy sh -c 'touch ~/.smithy/bun-is-there'
-ctl press label="Try again" user=$me
-until_ok "it starts again" posted $ideas "TK-4 starts again."
-until_ok "its pull request" posted $ideas "https://github.com/acme/shop/pull/5"
-
-step "after the merge the thread still answers"
-until_ok "it is shown" eval '[ "$(count "It stays dark after a reload.")" = 3 ]'
-ctl merge n=5
-until_ok "the issue is done" eval '[ "$(ctl issues | tail -n 1 | cut -f 2)" = Done ]'
-ctl say place="$talk" user=$me text="thanks, all good"
-until_ok "the session answers" posted $ideas "Glad it works."
-want_runs plan,question,change,build,build,plan,build,talk,plan,build,talk,build,question
-
-step "auto mode: a change is built, shown and merged with no other yes"
+step "auto mode: a change is built and merged with no yes"
 in_smithy smithy config set auto.merge main
-ctl say place="$talk" user=$me text="make it darker"
-until_ok "it starts" posted $ideas "On it:"
-until_ok "it is merged" posted $ideas "Merged: Dark mode"
-until_ok "its issue is done" eval '[ "$(ctl issues | tail -n 1 | cut -f 2)" = Done ]'
-[ "$(ctl pulls | tail -n 1 | cut -f 2,4)" = "$(printf 'MERGED\tmain')" ] || die "pull requests: $(ctl pulls)"
-want_runs plan,question,change,build,build,plan,build,talk,plan,build,talk,build,question,change,build
+ctl say place="$thread" user=$me text="make it darker"
+until_ok "the merge" eval '[ "$(ctl pulls | cut -f 2 | paste -sd, -)" = MERGED,MERGED ]'
+until_ok "the answer" said "https://github.com/acme/shop/pull/2"
+
+step "for later: an issue that waits for a person"
+ctl say place="$thread" user=$me text="write that down for later"
+until_ok "the issue" said "Created TK-1"
+polls 3
+[ "$(ctl issues | cut -f 1-3)" = "$(printf 'TK-1\tTriage\tintake')" ] || die "issues: $(ctl issues)"
+want_runs talk,talk,make,change,issue
+
+step "approved in Linear, it is built up to its pull request, which stays the person's"
+ctl edit id=TK-1 old="too bright" new="too bright at night"
+ctl move id=TK-1 state=Approved
+until_ok "its alert" posted $alerts "https://github.com/acme/shop/pull/3"
+until_ok "the issue in review" eval '[ "$(ctl issues | cut -f 2)" = "In Review" ]'
+[ "$(ctl pulls | tail -n 1 | cut -f 2,4)" = "$(printf 'OPEN\tmain')" ] || die "pull requests: $(ctl pulls)"
+ctl merge n=3
+until_ok "the issue is done" eval '[ "$(ctl issues | cut -f 2)" = Done ]'
+want_runs talk,talk,make,change,issue,build
 [ -z "$(ctl unknown)" ] || die "requests the fakes do not know: $(ctl unknown)"
 
 echo; echo "what the fakes saw:"; ctl journal

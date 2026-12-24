@@ -136,7 +136,7 @@ More options: [docs/install.md](docs/install.md).
 ## Autonomous mode
 
 Label an issue `auto` on GitHub or Linear, or move it to a Linear status you choose, and smithy builds it
-unattended and reports back. It can also [take ideas from chat](docs/autonomous.md#ideas-from-chat) and
+unattended and reports back. It can also [talk and build in a chat](docs/autonomous.md#a-bot-in-a-chat) and
 [write a spec first](docs/autonomous.md#a-spec-first).
 
 ![How autonomous mode works](docs/auto.svg)

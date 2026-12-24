@@ -1,7 +1,7 @@
 # Always-on smithy in Docker, with Discord and Linear
 
-One container runs `smithy daemon` all the time: it takes ideas in Discord, plans them, keeps them as
-issues in Linear, and builds the ones you approve in one repo, up to the pull request. It needs no
+One container runs `smithy daemon` all the time: you talk with it in Discord, it builds what you ask
+for in one repo and merges it or asks you to, and it builds the Linear issues you approve. It needs no
 public port: Discord is an outbound connection and Linear is polled. The image is described in
 [deploy/docker/README.md](../deploy/docker/README.md), with the safe ways to
 [reach it from another machine](../deploy/docker/README.md#from-another-machine); read
@@ -40,9 +40,8 @@ SMITHY_SOURCE=checkout docker compose build
 docker compose up -d
 ```
 
-**Your project's tools.** The image has Node, npm and Bun. When a plan needs another tool, such as Go or
-Python, the plan says "Installs on this machine: go", and Approve installs it with
-[mise](https://mise.jdx.dev) into the `tools` volume. A compiler or a Debian package goes in the image: set
+**Your project's tools.** The image has Node, npm and Bun. Another tool, such as Go or Python, is one
+`mise use -g go` away, for you or for the bot: [mise](https://mise.jdx.dev) keeps it in the `tools` volume. A compiler or a Debian package goes in the image: set
 `APT_TOOLS` or `NPM_TOOLS` in `.env` before the build ([build arguments](../deploy/docker/README.md)).
 
 ## 2. Sign in the agent CLI
@@ -54,7 +53,7 @@ docker compose exec smithy claude auth login          # Claude Code; follow the 
 docker compose exec smithy codex login --device-auth  # Codex
 ```
 
-or `ANTHROPIC_API_KEY` in `.env` for Claude Code. Then name the CLI that plans ideas, writes specs and
+or `ANTHROPIC_API_KEY` in `.env` for Claude Code. Then name the CLI that writes specs and
 builds issues: `docker compose exec smithy smithy config set auto.agent claude` (or `codex`).
 
 ## 3. Clone the repo
@@ -91,7 +90,7 @@ things built, the other gets the news.
    intents stay off) and save, then Reset Token and copy the token.
 2. **The invite.** Copy the Application ID from the **General Information** page into this link, open it
    and pick your server (you need Manage Server there). Its scope is `bot`; the permissions are View
-   Channels, Read Message History, Send Messages, Attach Files (the whole plan of an idea is a file),
+   Channels, Read Message History, Send Messages, Attach Files,
    Create Public Threads, Send Messages in Threads and Add Reactions.
 
    ```
@@ -116,8 +115,8 @@ docker compose exec smithy smithy config set connect.channels '[
 
 Ids go in double quotes. The daemon picks a change up in a few seconds, without a restart. Only the
 `users` of a channel are heard there. To test, run `docker compose exec -it smithy smithy` and type
-`/channels test`: each channel gets a message. `/channels` alone says why one is off. Every field, and a
-channel that only takes ideas: [Chat channels](settings.md#chat-channels).
+`/channels test`: each channel gets a message. `/channels` alone says why one is off. Every field, and
+bots of your own: [Chat channels](settings.md#chat-channels).
 
 ## 5. Linear
 
@@ -132,48 +131,33 @@ docker compose exec smithy smithy config set auto.sources linear
 docker compose exec smithy smithy config set linear.team ENG
 docker compose exec smithy smithy config set auto.statuses Approved
 docker compose exec smithy smithy config set auto.max_cost_per_day 15
-docker compose exec smithy smithy config set auto.merge main     # auto mode; leave it out to press Merge yourself
+docker compose exec smithy smithy config set auto.merge main     # auto mode; leave it out to be asked before each merge
 docker compose exec smithy smithy doctor                # warns about a status the team does not have
 docker compose exec smithy smithy auto on
 ```
 
-## 6. From an idea to a pull request
+## 6. Talk, build, merge
 
-A message in the smithy channel talks: the bot opens a thread and answers there, about the project or
-anything else. `#smithy` builds.
+Write in the smithy channel. The bot opens a thread and answers there, and the thread is one conversation.
 
-1. Write `#smithy dark mode in the shop` in the channel, or `#smithy` in the thread of a conversation to
-   have what you talked about planned. The bot studies the project and posts the plan in the thread: a
-   summary, what it decided and the tasks. `plan.md` next to it has all of it, with the spec of every
-   task. It may ask up to three questions first.
-2. Reply in the thread to ask about the plan or to change it. An answer leaves the plan and its buttons as
-   they are; a change brings a new plan, up to five times.
-3. Press **Approve**. The issues are created in Linear with their specs, in **Approved**, and smithy builds
-   them in order. With **Manual** they are created in Triage or the first backlog status and each is built
-   when you move it to **Approved**. **Cancel** creates nothing.
-4. When a task is blocked, the thread says why. Talk about it there to sort it out, then press **Try
-   again**, or **Stop** to leave it.
-5. When a pull request is ready, smithy runs what it built and shows you: screenshots, requests with their
-   answers, a command's output, whatever fits. In auto mode it merges it once the checks pass; else press
-   **Merge**. Its issues then move to Done, and the tasks that wait for it start.
-6. Not what you wanted? Say it in the thread. smithy builds the change and shows it again, until you like it.
-
-To change the mode, say it in the chat ("work in manual mode") and press the button.
-
-A small idea is one pull request; the plan says how many a larger one gets. The tasks of one pull request
-are merged into a branch `idea/…` as each turns green, so the repo's CI must run on pull requests to that
-branch too (in GitHub Actions, `on: pull_request` with no `branches` filter). A repo without CI needs
-`smithy config set ci.none true`.
+1. Ask it anything about the project, or ask for something: "add a dark mode to the shop". It builds it on
+   a branch, runs the project's checks, opens a pull request and says in the thread what it did and what it
+   ran.
+2. In auto mode it merges the pull request once its checks pass. In manual mode it asks in the thread with a
+   button. To change the mode, say it ("work in manual mode") and press the button.
+3. Not what you wanted? Say it in the thread, and it goes on from there.
+4. To keep something for later, ask for an issue. It waits in Triage or the first backlog status until you
+   move it to **Approved**; then smithy builds it unattended and the alerts channel gets its pull request.
 
 Linear is polled every minute (`auto.every`), so a move takes up to that long to count.
 `docker compose exec smithy smithy auto status` shows the queue, `smithy auto off` stops new work. An issue
-you write yourself is built when you move it to Approved or give it the `auto` label. More:
-[ideas](autonomous.md#ideas-from-chat), and [a spec first](autonomous.md#a-spec-first) for issues written by
-hand.
+you write yourself is built when you move it to Approved or give it the `auto` label. A repo without CI needs
+`smithy config set ci.none true` for those builds. More: [a bot in a chat](autonomous.md#a-bot-in-a-chat),
+and [a spec first](autonomous.md#a-spec-first) for issues written by hand.
 
 **While the container is down** Discord keeps nothing for the bot: write again a message sent then, and
-press again a button that said "This interaction failed". Moves in Linear are not lost. Plans and
-approvals that wait survive a restart and are not posted twice. Each stop posts one "Serve stopped"
+press again a button that said "This interaction failed". Moves in Linear are not lost. Questions
+that wait survive a restart and are not posted twice. Each stop posts one "Serve stopped"
 in the alerts channel once the daemon is back; to leave it out, list the other `kinds` for that channel.
 
 ## Secrets

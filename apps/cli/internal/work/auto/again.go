@@ -74,15 +74,12 @@ func (st *State) requeue(q Queued) {
 	delete(st.Pending, k)
 	delete(st.Requeued, k)
 	delete(st.Retried, k)
-	q.Pressed = false
 	st.Queue = append(st.Queue, q)
 }
 
 // unapprove forgets that issue k waits to start again, as its status no longer asks for it.
 func (st *State) unapprove(k string) {
-	if !st.Pending[k].Pressed {
-		delete(st.Pending, k)
-	}
+	delete(st.Pending, k)
 }
 
 // flushPending queues the issues approved again during a run that has ended since. An issue back
@@ -92,7 +89,7 @@ func (st *State) flushPending(s Settings) []Queued {
 	var out []Queued
 	for k, q := range st.Pending {
 		switch {
-		case len(s.Statuses) == 0 && !q.Pressed || st.queued(q.Source, q.Key):
+		case len(s.Statuses) == 0 || st.queued(q.Source, q.Key):
 			if len(s.SpecStatuses) > 0 && len(s.Statuses) > 0 {
 				st.retext(q.Source, q.Key, q.Title, q.Body)
 			}

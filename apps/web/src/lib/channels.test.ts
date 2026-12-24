@@ -29,9 +29,9 @@ const ch = (more: Partial<Channel>): Channel => ({
 describe("chat channel rows", () => {
   it("says what each mode does, its trigger, project and users", () => {
     expect(channelFacts(ch({}))).toEqual(["Discord", "Alerts only", "hears nobody"]);
-    expect(channelFacts(ch({ mode: "ideas", trigger: "tag", project: "/code/shop", users: ["5"] }))).toEqual([
+    expect(channelFacts(ch({ mode: "chat", trigger: "tag", project: "/code/shop", users: ["5"] }))).toEqual([
       "Discord",
-      "Ideas: a message becomes a plan",
+      "Chat: a message starts a session",
       "only #smithy, smithy: or a mention",
       "in shop",
       "hears 1 person",
@@ -85,7 +85,6 @@ describe("the channel form", () => {
       "as",
       "prompt",
     ]);
-    expect(fieldsOf(l, change(l, f, { mode: "ideas" }))).not.toContain("prompt");
     const alerts = fieldsOf(l, change(l, f, { mode: "notify" }));
     for (const k of ["trigger", "project", "as", "prompt"]) expect(alerts).not.toContain(k);
   });
@@ -105,7 +104,7 @@ describe("the channel form", () => {
     const f = { ...formOf(l, null), bot: NEW_BOT, token: "secret", socket: "s" };
     expect(change(l, f, { app: "telegram" })).toMatchObject({ bot: "default", token: "", socket: "" });
     expect(change(l, f, { name: "x" }).token).toBe("secret");
-    expect(change(l, f, { mode: "ideas" }).trigger).toBe("tag");
+    expect(change(l, f, { mode: "notify" }).trigger).toBe("all");
     expect(botsOf(l, "telegram")).toEqual(["default"]);
   });
   it("sends no hidden field, and the token apart from the channel", () => {
@@ -118,7 +117,7 @@ describe("the channel form", () => {
       token: " xoxb ",
       socket: "xapp",
       users: "U1, U2\nU3",
-      as: "ideas",
+      as: "scout",
       prompt: "hi",
       project: "/code",
     };
@@ -126,7 +125,7 @@ describe("the channel form", () => {
     expect(s.bot).toEqual({ token: "xoxb", socket: "xapp" });
     expect(s.edit).toMatchObject({ rev: "r1", at: -1, key: "" });
     expect(s.edit.channel).toMatchObject({ name: "team", bot: "beta", trigger: "", project: "", as: "", prompt: "" });
-    expect(editOf(l, f).edit.channel.as).toBe("ideas");
+    expect(editOf(l, f).edit.channel.as).toBe("scout");
     expect(s.edit.channel.users).toEqual(["U1", "U2", "U3"]);
     expect(JSON.stringify(s.edit)).not.toContain("xoxb");
     expect(editOf(l, formOf(l, null)).bot).toBeUndefined();

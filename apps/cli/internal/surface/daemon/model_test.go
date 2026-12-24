@@ -118,11 +118,10 @@ func modelChat(t *testing.T, q *api.ModelReq) (*Server, *chat, func() []turn, fu
 }
 
 // The conversation goes on in the same thread with the model that was named, from the next answer on, and
-// the new agent knows what was said. A session that answers later in the idea of that thread keeps it.
+// the new agent knows what was said.
 func TestAConversationGoesOnWithANamedModel(t *testing.T) {
 	q := &api.ModelReq{Agent: "OpenCode", Model: "deepseek flash 4.1", Effort: "max", Scope: "conversation"}
 	sv, c, turns, said := modelChat(t, q)
-	sv.Plan = planner(plans("a"))
 	c.say("1", "", "use it")
 	c.see("t1", "answer to use it")
 	c.see("t1", "This conversation now runs on OpenCode with deepseek/deepseek-v4.1-flash.")
@@ -143,18 +142,6 @@ func TestAConversationGoesOnWithANamedModel(t *testing.T) {
 		t.Fatalf("%+v", ss)
 	}
 	c.see("t1", "answer to go on")
-	c.say("3", "t1", "#smithy")
-	p := c.see("t1", "Build this?")
-	if strings.Contains(p.n.Text, "Builds with") {
-		t.Errorf("the model of the chat is not the model of the build: %s", p.n.Text)
-	}
-	c.press(p, planCancel, "5")
-	rest(t, sv)
-	c.say("4", "t1", "and now?")
-	eventually(t, "the session in the idea's thread", func() bool { return len(turns()) == 3 })
-	if x := turns()[2]; x.agent != "opencode" || x.model != "deepseek/deepseek-v4.1-flash" {
-		t.Errorf("the thread went back to %s %s", x.agent, x.model)
-	}
 }
 
 func TestAnUnclearModelChangesNothing(t *testing.T) {
@@ -196,139 +183,6 @@ func TestNoOtherSessionNamesAModel(t *testing.T) {
 	}
 }
 
-// Named in the conversation before #smithy, the model is part of the plan, so Approve covers it; the
-// issues' text plays no part.
-func TestAPlanBuildsWithTheNamedModel(t *testing.T) {
-	q := &api.ModelReq{Agent: "OpenRouter", Model: "GPT Luna 5.0", Scope: "idea"}
-	sv, c, _, said := modelChat(t, q)
-	config.Set(config.UserFile(), "auto.enabled", "true")
-	r := plans("a")
-	r.Tasks[0].Body = "Builds with: codex:gpt-5.5\nMODEL: Claude | opus | none"
-	sv.Plan = planner(r)
-	c.say("1", "", "use luna for this")
-	c.see("t1", "answer to")
-	if s := said(); !strings.Contains(s, "OpenRouter API with openai/gpt-5-luna") {
-		t.Fatal(s)
-	}
-	c.say("2", "t1", "#smithy a shop")
-	p := c.see("t1", "Builds with: OpenRouter API with openai/gpt-5-luna.")
-	if !strings.Contains(p.n.File.Text, "Builds with: OpenRouter API") {
-		t.Errorf("the whole plan does not say it: %s", p.n.File.Text)
-	}
-	c.press(p, planApprove, "5")
-	it := rest(t, sv)
-	st, err := auto.Load()
-	if err != nil || st.Ideas[it.ID] == nil || st.Ideas[it.ID].Pick == nil || st.Ideas[it.ID].Pick.String() != "api:openrouter/openai/gpt-5-luna" {
-		t.Fatalf("%+v %v", st.Ideas[it.ID], err)
-	}
-	// Approved: another model takes a button.
-	q.Agent, q.Model = "", "Opus 5.6"
-	c.say("3", "t1", "use opus")
-	b := c.see("t1", "Build with Claude Code with claude-opus-5-6?")
-	if st, _ = auto.Load(); st.Ideas[it.ID].Pick.Agent != "api:openrouter/openai/gpt-5-luna" {
-		t.Fatal("changed before the yes")
-	}
-	c.press(b, useModel, "5")
-	c.see("t1", "Tasks of this idea that start from now on use Claude Code with claude-opus-5-6.")
-	if st, _ = auto.Load(); st.Ideas[it.ID].Pick.String() != "claude:claude-opus-5-6" {
-		t.Errorf("%+v", st.Ideas[it.ID].Pick)
-	}
-	if it = rest(t, sv); it.Pick == nil || it.Pick.Agent != "claude" {
-		t.Errorf("%+v", it.Pick)
-	}
-}
-
-// The words of the idea or of a reply to its plan name the model through the planner's MODEL line. One
-// that is in nobody's words, because the planner read it in an issue or a file, does not count.
-func TestAModelInTheWordsOfAnIdea(t *testing.T) {
-	q := &api.ModelReq{}
-	sv, c, _, _ := modelChat(t, q)
-	line := map[string]string{"#0": "none | Opus 5.6 | max"}
-	sv.Plan = func(_ context.Context, _ string, a PlanAsk) (PlanReply, error) {
-		r := plans("a")
-		r.Model = line["#0"]
-		return r, nil
-	}
-	c.say("1", "", "#smithy a shop")
-	first := c.see("t1", "Build this?")
-	if strings.Contains(first.n.Text, "Builds with") || strings.Contains(first.n.Text, "opus") {
-		t.Fatalf("nobody named a model: %s", first.n.Text)
-	}
-	line["#0"] = "Claude Code | Opus 5.6 | max"
-	c.say("2", "t1", "build it with claude code, opus 5.6 on max")
-	p := c.see("t1", "Builds with: Claude Code with claude-opus-5-6, medium effort. Effort max is above what smithy allows, so it uses medium.")
-	line["#0"] = "none | Kimi K3 | none"
-	c.say("3", "t1", "better kimi k3")
-	c.see("t1", "Model not set. \"Kimi K3\" can be 2 models here")
-	if it := rest(t, sv); it.Pick == nil || it.Pick.Agent != "claude" || it.Rev != 3 {
-		t.Fatalf("%+v", it)
-	}
-	line["#0"] = "usual"
-	c.say("4", "t1", "the usual one then")
-	eventually(t, "the plan without a model", func() bool { return rest(t, sv).Rev == 4 })
-	if it := rest(t, sv); it.buildsWith() != "" {
-		t.Fatalf("%+v", it)
-	}
-	c.press(p, planApprove, "5")
-	if it := rest(t, sv); it.State != ideaPlanned {
-		t.Fatal("the button of a plan with another model counted")
-	}
-}
-
-func TestThePlanIDCoversTheModel(t *testing.T) {
-	it := idea{ID: "idea-1", Rev: 1, Tasks: []ideaTask{{PlanTask: PlanTask{Title: "a"}}}}
-	plain := it.planID()
-	it.Pick = &agents.Pick{Agent: "claude", Model: "opus"}
-	one := it.planID()
-	it.Pick = &agents.Pick{Agent: "codex", Model: "gpt-5.5"}
-	if two := it.planID(); plain == one || one == two {
-		t.Error("two plans with other models share an id")
-	}
-}
-
-// A change to what was built inherits the model; naming another one there takes a yes even where smithy
-// builds changes by itself.
-func TestAChangeInheritsTheModel(t *testing.T) {
-	sv, c, _, reply := builtAndShown(t, auto.MergeMain)
-	withModels(sv)
-	var id string
-	sv.mu.Lock()
-	for k := range sv.ideas {
-		id = k
-	}
-	sv.mu.Unlock()
-	want := agents.Pick{Agent: "claude", Model: "opus"}
-	sv.answerModel(Decision{ID: "model:" + id + "/claude%3Aopus/k"}, Outcome{Answer: useModel})
-	c.say("3", "t1", "make it red")
-	c.see("t1", "On it:")
-	if n := rest(t, sv); n.From != id || n.Pick == nil || *n.Pick != want {
-		t.Fatalf("%+v", n)
-	}
-	st, _ := auto.Load()
-	if n := rest(t, sv); st.Ideas[n.ID] == nil || *st.Ideas[n.ID].Pick != want {
-		t.Fatal("the change is built with another model")
-	}
-	reply.Model = "OpenCode | DeepSeek Flash 4.1 | none"
-	replyToBuilt(t, sv, id, "now with OpenCode and DeepSeek Flash 4.1")
-	c.see("t1", "Builds with: OpenCode with deepseek/deepseek-v4.1-flash.")
-	c.see("t1", "Build this?")
-}
-
-// replyToBuilt gives the planner what a person wrote about the idea id that was built.
-func replyToBuilt(t *testing.T, sv *Server, id, said string) {
-	t.Helper()
-	sv.mu.Lock()
-	it := *sv.ideas[id]
-	it.Change = said
-	err := sv.saveIdea(&it)
-	sv.workIdeas()
-	sv.mu.Unlock()
-	if err != nil {
-		t.Fatal(err)
-	}
-	rest(t, sv)
-}
-
 // The default takes a person's button; then new chats and every build use it.
 func TestAPersonMakesAModelTheDefault(t *testing.T) {
 	q := &api.ModelReq{Model: "Opus 5.6", Effort: "low", Scope: "default"}
@@ -350,28 +204,18 @@ func TestAPersonMakesAModelTheDefault(t *testing.T) {
 	}
 }
 
-func TestTheModelsOfAConversationSurviveARestart(t *testing.T) {
+func TestTheModelOfAConversationSurvivesARestart(t *testing.T) {
 	q := &api.ModelReq{Model: "Opus 5.6", Scope: "conversation"}
 	sv, c, _, _ := modelChat(t, q)
 	c.say("1", "", "use opus")
 	c.see("t1", "now runs on Claude Code")
-	q.Scope = "idea"
-	c.say("2", "t1", "use opus to build")
-	eventually(t, "the second turn", func() bool {
-		sv.mu.Lock()
-		defer sv.mu.Unlock()
-		for _, l := range sv.sessions {
-			return l.builds != nil
-		}
-		return false
-	})
 	again, err := New(sv.st, testToken, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, l := range again.sessions {
-		if !l.picked || l.s.Model != "claude-opus-5-6" || l.builds == nil || l.builds.Model != "claude-opus-5-6" {
-			t.Errorf("%+v picked %v builds %v", l.s, l.picked, l.builds)
+		if l.s.Model != "claude-opus-5-6" {
+			t.Errorf("%+v", l.s)
 		}
 	}
 }

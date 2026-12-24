@@ -17,7 +17,7 @@ type AgentChoice struct {
 	Model string `json:"model,omitempty"`
 }
 
-// ModelReq is a model as a person named it, for the MCP tool model. Scope is conversation, idea or default.
+// ModelReq is a model as a person named it, for the MCP tool model. Scope is conversation or default.
 type ModelReq struct {
 	Agent  string `json:"agent,omitempty"`
 	Model  string `json:"model"`
@@ -30,6 +30,12 @@ type ModelReq struct {
 type MergeReq struct {
 	PR      string `json:"pr"`
 	Checked string `json:"checked"`
+}
+
+// IssueReq is an issue a chat session wants filed, for the MCP tool issue.
+type IssueReq struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
 }
 
 // BusStartReq is what a session asks for when it starts a child session.
@@ -192,9 +198,8 @@ type Decision struct {
 	// Questions, when set, makes this a stepped ask of 2 to QuestionsMax questions answered
 	// together; Question, Options, Previews and Topic then mirror the first one.
 	Questions []Question `json:"questions,omitempty"`
-	Multi     bool       `json:"multi,omitempty"`  // several options may be picked; the answer joins them with ", "
-	Other     bool       `json:"other,omitempty"`  // a free-text answer is taken besides the options
-	Detail    string     `json:"detail,omitempty"` // markdown behind the question, e.g. the whole plan of an idea
+	Multi     bool       `json:"multi,omitempty"` // several options may be picked; the answer joins them with ", "
+	Other     bool       `json:"other,omitempty"` // a free-text answer is taken besides the options
 	Asked     time.Time  `json:"asked"`
 	Session   string     `json:"session,omitempty"` // the session that asked; "" for a warden or workflow question
 	Until     time.Time  `json:"until,omitzero"`    // when an unanswered secret: decision is denied
@@ -326,8 +331,6 @@ type Session struct {
 	PRs    []string     `json:"prs,omitempty"`
 	Links  []string     `json:"links,omitempty"`
 	Parent string       `json:"parent,omitempty"`
-	// Thread is the chat idea in whose thread the session answers.
-	Thread string `json:"thread,omitempty"`
 	// ForkOf is the session this one was forked from, at its message ForkAt (that message's
 	// event seq); the fork starts with the conversation up to it.
 	ForkOf string `json:"fork_of,omitempty"`

@@ -2,7 +2,6 @@ package auto
 
 import (
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -60,34 +59,6 @@ func keepReport(srcs []Source, ref, state, pr string) error {
 		}
 		return nil
 	})
-}
-
-// keepUnsaid keeps the ready report that the orchestrator of an idea's task did not make although its card
-// has the pull request: without it the pull request is never shown and its issue never moves.
-func (sv *Server) keepUnsaid() {
-	st, err := Load()
-	if err != nil {
-		return
-	}
-	for _, i := range st.openIdeas() {
-		for k := range i.Issues {
-			l := st.launchOf(&i.Issues[k])
-			if l == nil || l.PR != "" || !l.Ended.IsZero() || slices.ContainsFunc(st.Reports, func(w WaitingReport) bool { return w.Source == l.Source && (w.ID == l.Key || w.ID == l.ID) }) {
-				continue
-			}
-			for _, c := range cardStates(l.Dir) {
-				if (c.id != l.Item && !strings.HasSuffix(c.id, "-"+l.Item)) || c.state != "ready" || c.pr == "" {
-					continue
-				}
-				if err := update(func(st *State) error {
-					st.Reports = append(st.Reports, WaitingReport{Source: l.Source, ID: l.Key, State: "ready", PR: c.pr, At: now()})
-					return nil
-				}); err != nil {
-					sv.logf("serve: report %s: state: %v", l.ID, err)
-				}
-			}
-		}
-	}
 }
 
 // sendReports sends the kept reports in order. One that fails is tried again next cycle, and the

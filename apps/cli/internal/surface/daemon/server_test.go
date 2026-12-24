@@ -186,11 +186,3 @@ func TestState(t *testing.T) {
 		t.Fatalf("%+v", st)
 	}
 }
-
-// serve is the API of a server that has none yet.
-func serve(t *testing.T, sv *Server) string {
-	t.Helper()
-	hs := httptest.NewServer(sv.Handler())
-	t.Cleanup(hs.Close)
-	return hs.URL
-}

@@ -35,7 +35,7 @@ describe("inbox", () => {
     expect(target(n({ kind: "ci_red", decision: undefined }), () => false)).toBeNull();
   });
   it("opens a new issue's link, and only an https one", () => {
-    expect(link(n({ kind: "idea", url: "https://linear.app/acme/issue/TK-1" }))).toBe(
+    expect(link(n({ kind: "pr_ready", url: "https://linear.app/acme/issue/TK-1" }))).toBe(
       "https://linear.app/acme/issue/TK-1",
     );
     expect(link(n({ url: "javascript:alert(1)" }))).toBe("");

@@ -53,7 +53,7 @@ func TestChannelPromptShapesItsSessions(t *testing.T) {
 	if got := last(id); !strings.Contains(got, "hola from shop") {
 		t.Fatalf("reply %q", got)
 	}
-	if filepath.Base(s.Dir) != "shop" || !strings.HasSuffix(s.Instructions, "\n\n"+channelPrompt) || !strings.Contains(s.Instructions, "Only the people here approve") {
+	if filepath.Base(s.Dir) != "shop" || !strings.HasSuffix(s.Instructions, "\n\n"+channelPrompt) || !strings.Contains(s.Instructions, "Never repeat a key") {
 		t.Fatalf("session %+v", s)
 	}
 	// A new runner (after a stop or a daemon restart) still has them, and so does a fork.
@@ -114,26 +114,6 @@ func TestChannelPromptNeverWidensPermissions(t *testing.T) {
 	}
 }
 
-func TestIdeaIsPlannedInTheChannelsProject(t *testing.T) {
-	t.Parallel()
-	sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
-	project := t.TempDir()
-	var dir, idea string
-	sv.Plan = func(_ context.Context, d string, q PlanAsk) (PlanReply, error) {
-		dir, idea = d, q.Idea
-		return PlanReply{Tasks: []PlanTask{{Title: "a"}}}, nil
-	}
-	takeIdea(t, sv, connect.Request{Text: "dark mode", By: "discord:5", Project: project})
-	want, _ := filepath.EvalSymlinks(project)
-	if got, _ := filepath.EvalSymlinks(dir); got != want || idea != "dark mode" {
-		t.Fatalf("planned %q in %q", idea, dir)
-	}
-	dir = ""
-	if it := takeIdea(t, sv, connect.Request{Text: "x", Project: filepath.Join(project, "gone")}); it.State != ideaFailed || dir != "" {
-		t.Fatalf("a missing project must not be planned elsewhere: %+v in %q", it, dir)
-	}
-}
-
 func TestChannelListAndTestOverTheAPI(t *testing.T) {
 	sv, c := settingsClient(t)
 	ctx := context.Background()
@@ -143,7 +123,7 @@ func TestChannelListAndTestOverTheAPI(t *testing.T) {
 	for _, k := range []string{"TELEGRAM_API_KEY", "SLACK_API_KEY", "SLACK_APP_API_KEY", "DISCORD_API_KEY"} {
 		t.Setenv(k, "")
 	}
-	if err := c.SetSetting(ctx, "connect.channels", `[{"name":"client ideas","app":"discord","channel":"500","mode":"ideas","users":["5"],"project":"/code/shop"}]`); err != nil {
+	if err := c.SetSetting(ctx, "connect.channels", `[{"name":"client talk","app":"discord","channel":"500","mode":"chat","users":["5"],"project":"/code/shop"}]`); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SetSetting(ctx, "connect.channels", `[{"name":"x"}]`); err == nil {
@@ -159,7 +139,7 @@ func TestChannelListAndTestOverTheAPI(t *testing.T) {
 	if s := l.Channels[0]; s.Key != "slack/C0123456" || s.From != "connect.slack.notify" || s.Mode != "notify" || !strings.Contains(s.Error, "no bot token") {
 		t.Fatalf("old setting %+v", s)
 	}
-	want := api.Channel{Key: "discord/500", Name: "client ideas", App: "discord", Bot: "default", Channel: "500", Mode: "ideas", Trigger: "tag", Project: "/code/shop"}
+	want := api.Channel{Key: "discord/500", Name: "client talk", App: "discord", Bot: "default", Channel: "500", Mode: "chat", Trigger: "all", Project: "/code/shop"}
 	d := l.Channels[1]
 	if d.Key != want.Key || d.Name != want.Name || d.Bot != want.Bot || d.Mode != want.Mode || d.Trigger != want.Trigger || d.Project != want.Project || !slices.Equal(d.Users, []string{"5"}) {
 		t.Fatalf("listed %+v", d)

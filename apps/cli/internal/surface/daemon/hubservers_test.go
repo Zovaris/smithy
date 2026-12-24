@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -118,17 +117,6 @@ func TestRemoteChatStartsAndRepliesOnItsServer(t *testing.T) {
 	evs, _ := box.st.Since(0)
 	if last := evs[len(evs)-1]; last.Kind != KindInput || last.Session != "b/v1" || !strings.Contains(string(last.Data), "hello") {
 		t.Fatalf("input on box %+v", last)
-	}
-	planned := make(chan string, 1)
-	box.Plan = func(_ context.Context, _ string, q PlanAsk) (PlanReply, error) {
-		planned <- q.Idea
-		return PlanReply{}, errors.New("stub")
-	}
-	if err := b.Intake(connect.Request{Text: "dark mode", By: "chat"}); err != nil {
-		t.Fatal(err)
-	}
-	if got := <-planned; got != "dark mode" {
-		t.Fatalf("planned %q", got)
 	}
 	gone, _ := newTest(t, filepath.Join(t.TempDir(), "gone.db"))
 	gone.Servers = func() ([]RemoteServer, error) {

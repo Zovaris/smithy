@@ -96,7 +96,7 @@ func TestAPlanGoesAsAFileOrAsText(t *testing.T) {
 func TestAnOutdatedButtonSaysSo(t *testing.T) {
 	url, calls := appAPI(t, false)
 	d := &Discord{Token: dTok, API: url}
-	r := &Room{Bot: d, Channel: Channel{Name: "ideas", App: "discord", ID: "200", Mode: ModeIdeas, Users: []string{"5"}}}
+	r := &Room{Bot: d, Channel: Channel{Name: "ideas", App: "discord", ID: "200", Mode: ModeChat, Users: []string{"5"}}}
 	h := &Hub{Conns: []Connector{r}, File: filepath.Join(t.TempDir(), "connect.json"), Log: func(string) {}, Answer: func(id, _, _ string) error { t.Errorf("answered %s", id); return nil }}
 	h.load().Threads[r.Name()+"|idea-1"] = "7"
 	for _, in := range []Inbound{

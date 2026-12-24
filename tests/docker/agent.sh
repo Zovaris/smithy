@@ -1,9 +1,11 @@
 #!/bin/bash
-# Stands in for the agent CLI in e2e.sh, behind the real `smithy agent`: it plans an idea
-# (one task, or two in one pull request), answers a question about it, talks in a chat thread, or plays tend and warden for a build with the real smithy, git and gh. Each run is noted.
+# Stands in for the agent CLI in e2e.sh, behind the real `smithy agent`: it talks in a chat thread, builds
+# and files an issue with the tools smithy gives a bot, or plays tend and warden for an issue's build with
+# the real smithy, git and gh. Each run is noted.
 set -euo pipefail
 case " $* " in *" -p "*|*" exec "*) ;; *) echo "stand-in agent"; exit 0 ;; esac
 prompt=$(cat)
+last=${prompt:(${#prompt} > 40 ? -40 : 0)} # the newest message; the conversation comes before it
 note() { echo "$(date -u +%H:%M:%S) $*" >> "$HOME/.smithy/agent-runs"; }
 # Claude Code prints one JSON result, codex text.
 say() {
@@ -14,89 +16,65 @@ say() {
     printf '%s\n' "$1"
   fi
 }
-spec() {
-  printf '### Problem\nthe shop is too bright %s\n### Scope\na toggle\n### Out of scope\nother themes\n### Acceptance criteria\nit is kept after a reload\n### Technical approach\na class on the root element\n' "$1"
+# tool <name> <json arguments>: a call to smithy's own MCP server, as an agent CLI makes it; prints what it says.
+tool() {
+  SMITHY_CHAT=1 node -e '
+    const p = require("child_process").spawn("smithy", ["mcp"], { stdio: ["pipe", "pipe", "inherit"] });
+    const send = (m) => p.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
+    require("readline").createInterface({ input: p.stdout }).on("line", (l) => {
+      const m = JSON.parse(l);
+      if (m.id === 1) send({ id: 2, method: "tools/call", params: { name: process.argv[1], arguments: JSON.parse(process.argv[2]) } });
+      if (m.id !== 2) return;
+      console.log(m.error ? "error: " + m.error.message : m.result.content.map((c) => c.text).join(""));
+      p.stdin.end();
+    });
+    send({ id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } } });
+  ' "$1" "$2"
 }
-if [[ $prompt =~ SHOW-BEGIN-([0-9a-f]+) ]]; then
-  n=${BASH_REMATCH[1]}
-  smithy receipt run -- true >&2
-  printf 'PNG' > "$SMITHY_SHOW_DIR/files/phone.png"
-  say "SHOW-BEGIN-$n
-It stays dark after a reload.
-SHOW-END-$n"
-elif [[ $prompt =~ PLAN-BEGIN-([0-9a-f]+) ]]; then
-  n=${BASH_REMATCH[1]} stack="plain Node, as nothing says otherwise"
-  if [[ $prompt == *"<<<REPLY"*"why Node"* ]]; then
-    note "question"
-    say "ANSWER: The shop has no framework yet."
-    exit 0
-  elif [[ $prompt == *"<<<REPLY"*"thanks, all good"* ]]; then
-    note "question"
-    say "ANSWER: Glad it works."
-    exit 0
-  elif [[ $prompt == *"<<<REPLY"*"make it darker"* ]]; then note "change"
-  elif [[ $prompt == *"<<<REPLY"*"use Bun"* ]]; then note "change"; stack="Bun, as you asked"; else note "plan"; fi
-  plan="PLAN-BEGIN-$n
-SUMMARY: A dark mode that is kept.
-STACK: $stack
-TOOLS: git, flutter
-TASK-$n 1: Dark mode
-AFTER: none
-PR: 1
-$(spec one)"
-  [[ $prompt == *"a small fix"* || $prompt == *"make it darker"* ]] || plan="$plan
-TASK-$n 2: Remember the choice
-AFTER: 1
-PR: 1
-$(spec two)"
-  say "$plan
-PLAN-END-$n"
-elif [[ $prompt =~ tend\ auto\ once\ ([^\`]+) ]]; then
+# pull <branch> <title>: a change on a branch of its own, pushed, with its pull request; prints the address.
+pull() {
+  local tree="/work/worktrees/$1"
+  git fetch -q origin
+  git worktree add -q -b "$1" "$tree" origin/main
+  echo "$2" > "$tree/$1.md"
+  git -C "$tree" add .
+  git -C "$tree" commit -qm "feat: $2"
+  git -C "$tree" push -q origin "$1"
+  printf '%s.\n' "$2" > /tmp/body.md
+  (cd "$tree" && smithy pr create --base main --title "feat: $2" --body-file /tmp/body.md) | grep -o 'https://[^ ]*/pull/[0-9]*'
+}
+if [[ $prompt =~ tend\ auto\ once\ ([^\`]+) ]]; then
   dir=${BASH_REMATCH[1]}
   note "build"
   task=$(ls "$dir"/*.md | head -n 1)
   ref=$(sed -n 's/^Ref: //p' "$task")
   batch=$(basename "$(smithy batch init "$dir" --repo "$PWD" --mode plain)")
   item=$(basename "$dir")-01
-  base=$(sed -n 's/^Base: //p' "$task")
-  base=${base:-main}
-  sleep 3 # long enough for the test to see it build
   smithy auto report "$ref" started
   smithy cards set "$batch" "$item" state=working
-  if grep -q 'counter' "$task" && [ ! -e "$HOME/.smithy/bun-is-there" ]; then
-    smithy cards set "$batch" "$item" note="bun is not installed" state=blocked
-    smithy auto report "$ref" blocked --needs-person
-    say "auto $ref blocked"
-    exit 0
-  fi
-  branch=$(sed -n 's/.*"branch": "\(.*\)".*/\1/p' "$HOME/.smithy/warden/$batch/batch.json")
-  tree=$(smithy names worktree "$branch")
-  git fetch -q origin # as a worker does
-  git worktree add -q -b "$branch" "$tree" "origin/$base"
-  cp "$task" "$tree/$ref.md"
-  git -C "$tree" add .
-  git -C "$tree" commit -qm "feat: dark mode"
-  git -C "$tree" push -q origin "$branch"
-  printf 'Dark mode.\n' > /tmp/body.md
-  pr=$(cd "$tree" && smithy pr create --base "$base" --title "feat: dark mode" --body-file /tmp/body.md | grep -o 'https://[^ ]*/pull/[0-9]*')
+  grep -q "too bright at night" "$task" # the text as the person left it
+  pr=$(pull "issue-build" "from an issue")
   smithy cards set "$batch" "$item" pr="$pr" state=ready
   smithy auto report "$ref" ready --pr "$pr"
-  if [ "$base" != main ]; then # as warden does where batch.json says merge auto
-    grep -q '"merge": "auto"' "$HOME/.smithy/warden/$batch/batch.json"
-    (cd "$tree" && gh pr merge "$pr" --merge)
-    smithy cards set "$batch" "$item" state=merged
-  fi
   say "auto $ref ready $pr
 done: 1 issue"
-elif [[ $prompt == *"como lo arreglamos"*"bun is not installed"* ]]; then
+elif [[ $last == *"make it darker"* ]]; then
+  note "change"
+  pr=$(pull darker "darker")
+  say "$pr $(tool merge '{"pr":"'"$pr"'","checked":"ran it"}')"
+elif [[ $last == *"add a dark mode"* ]]; then
+  note "make"
+  pr=$(pull dark "dark mode")
+  say "$pr $(tool merge '{"pr":"'"$pr"'","checked":"ran it"}')"
+elif [[ $last == *"write that down"* ]]; then
+  note "issue"
+  say "$(tool issue '{"title":"Softer colors","body":"the shop is too bright"}')"
+elif [[ $last == *"and after that"* ]]; then
   note "talk"
-  say "Install bun in the image, then press Try again."
-elif [[ $prompt == *"thanks, all good"*"its pull request is"*  || $prompt == *"thanks, all good"*": done"* ]]; then
+  say "Then a counter in the footer."
+elif [[ $last == *"hola"* ]]; then
   note "talk"
-  say "Glad it works."
-elif [[ $prompt == *"a visit counter"* ]]; then
-  note "talk"
-  say "A counter in the footer is enough."
+  say "A footer first."
 else
   note "other: ${prompt:0:80}"
   say "ok"
