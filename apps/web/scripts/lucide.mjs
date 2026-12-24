@@ -28,6 +28,7 @@ const CORE = {
   x: "x",
 };
 const REST = {
+  adown: "arrow-down",
   archive: "archive",
   at: "at-sign",
   bell: "bell",
@@ -41,6 +42,7 @@ const REST = {
   commit: "git-commit-horizontal",
   copy: "copy",
   db: "database",
+  dn: "arrow-down",
   down: "download",
   edit: "pencil",
   eye: "eye",

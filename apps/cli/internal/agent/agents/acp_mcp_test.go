@@ -101,3 +101,24 @@ func TestACPMCPServersReadOnlyOmitsExternalServers(t *testing.T) {
 		t.Fatalf("readonly ACP MCP servers = %+v", servers)
 	}
 }
+
+func TestACPMCPServersHaveTheAppsOfTheSession(t *testing.T) {
+	old := KitMCP
+	t.Cleanup(func() { KitMCP = old })
+	KitMCP = []string{"/bin/smithy", "mcp"}
+	t.Setenv("SMITHY_CONFIG", filepath.Join(t.TempDir(), "config.json"))
+	for _, on := range []string{"", "1"} {
+		env := map[string]string{"SMITHY_SESSION_KEY": "k", AppsEnv: on}
+		l, err := ACPMCPServers(Options{}, func(k string) string { return env[k] })
+		if err != nil {
+			t.Fatal(err)
+		}
+		has := false
+		for _, s := range l {
+			has = has || s.Name == AppsServer
+		}
+		if has != (on == "1") {
+			t.Errorf("%q: %+v", on, l)
+		}
+	}
+}

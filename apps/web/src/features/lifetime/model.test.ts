@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Life, tiles, weekRows, weeksFor } from "./model";
+import { type Life, tiles, weekRows } from "./model";
 
 const day = (d: string, n = 0) => ({
   day: d,
@@ -38,10 +38,5 @@ describe("lifetime usage", () => {
   it("sums the week with a total row", () => {
     const r = weekRows(life.week);
     expect(r.at(-1)).toMatchObject({ id: "total", cells: { messages: "2", total: "2.2k" } });
-  });
-  it("fits fewer weeks on narrow screens", () => {
-    expect(weeksFor(1200)).toBe(53);
-    expect(weeksFor(334)).toBe(20);
-    expect(weeksFor(100)).toBe(8);
   });
 });

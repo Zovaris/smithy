@@ -2,13 +2,8 @@
 // (desktop shell, detached PWA) when no server is set yet or the server speaks another API
 // version, and everywhere when the daemon runs another smithy version than this build (lib/version):
 // then it offers the one-click update. Loaded lazily: a working first load never needs it.
-import { Button } from "@zovaris/sephiro/button";
-import { EmptyState } from "@zovaris/sephiro/empty-state";
-import { Input } from "@zovaris/sephiro/input";
-import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/empty-state.css";
-import "@zovaris/sephiro/css/input.css";
 import "./gate.css";
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { getTarget } from "../lib/auth";
 import { desktopShell } from "../lib/servers";
@@ -16,10 +11,26 @@ import { checkBase, daemonUI, saveTarget } from "../lib/target";
 import type { Target } from "../lib/transport";
 import { isLoopback, updateDaemon, updatePlan } from "../lib/update";
 import type { VersionSkew } from "../lib/version";
-import Splash from "./splash";
+import { Btn } from "../kit/kit";
+import { Mark } from "./mark";
 
 // GateAuth is the check that failed: denied, down (error), and in the app build unset or skew.
 export type GateAuth = { state: string; error?: string; target?: Target; app?: string; daemon?: string };
+
+// Card is the one screen of the gate: the mark, what happened, and what to do about it. The strip on
+// top lets the desktop window be dragged where there is no bar.
+const Card = ({ title, children, alert }: { title: string; children: ComponentChildren; alert?: boolean }) => (
+  <main class="gate">
+    <div class="gate-drag" data-tauri-drag-region />
+    <div class="gate-card" role={alert ? "alert" : undefined}>
+      <span class="gate-mark">
+        <Mark />
+      </span>
+      <h1>{title}</h1>
+      {children}
+    </div>
+  </main>
+);
 
 // Version is the blocking screen for a version skew, with the update that fits where the page runs.
 function Version({ skew }: { skew: VersionSkew }) {
@@ -48,37 +59,25 @@ function Version({ skew }: { skew: VersionSkew }) {
     setErr(why);
   };
   return (
-    <div class="gate">
-      <Splash />
-      <EmptyState
-        role="alert"
-        icon={null}
-        title={plan.title}
-        description={
+    <Card title={plan.title} alert>
+      <p>
+        {plan.text}
+        {plan.action === "command" && (
           <>
-            {plan.text}
-            {plan.action === "command" && (
-              <>
-                {" "}
-                <code>{plan.command}</code>
-              </>
-            )}
+            {" "}
+            <code>{plan.command}</code>
           </>
-        }
-        action={
-          <div class="gate-form">
-            <Button onClick={() => void go()} disabled={!!busy}>
-              {busy || plan.label}
-            </Button>
-            {err && (
-              <p class="gate-err" role="alert">
-                {err}
-              </p>
-            )}
-          </div>
-        }
-      />
-    </div>
+        )}
+      </p>
+      <Btn k="p" load={!!busy} off={!!busy} on={() => void go()}>
+        {busy || plan.label}
+      </Btn>
+      {err && (
+        <p class="gate-err" role="alert">
+          {err}
+        </p>
+      )}
+    </Card>
   );
 }
 
@@ -97,27 +96,34 @@ function Connect({ why }: { why: string }) {
   };
   return (
     <form class="gate-form" onSubmit={go}>
-      <Input
-        aria-label="Server"
-        placeholder="https://machine.tailnet.ts.net"
-        value={base}
-        onInput={(e) => setBase(e.currentTarget.value)}
-        spellcheck={false}
-      />
-      <Input
-        aria-label="Token"
-        type="password"
-        placeholder="device token (smithy pair)"
-        value={token}
-        onInput={(e) => setToken(e.currentTarget.value)}
-        spellcheck={false}
-      />
+      <label>
+        Server
+        <input
+          placeholder="https://machine.tailnet.ts.net"
+          value={base}
+          onInput={(e) => setBase(e.currentTarget.value)}
+          spellcheck={false}
+          autoCapitalize="none"
+        />
+      </label>
+      <label>
+        Device token
+        <input
+          type="password"
+          placeholder="From smithy pair"
+          value={token}
+          onInput={(e) => setToken(e.currentTarget.value)}
+          spellcheck={false}
+        />
+      </label>
       {err && (
         <p class="gate-err" role="alert">
           {err}
         </p>
       )}
-      <Button type="submit">Connect</Button>
+      <button type="submit" class="btn p">
+        Connect
+      </button>
     </form>
   );
 }
@@ -129,57 +135,39 @@ export default function Gate({ auth }: { auth: GateAuth }) {
     return <Version skew={{ state: "version", app: auth.app ?? "", daemon: auth.daemon ?? "" }} />;
   if (auth.state === "unset")
     return (
-      <div class="gate">
-        <Splash />
-        <EmptyState
-          icon={null}
-          title="Connect to a server"
-          description={
-            <>
-              A daemon served over https, with <code>daemon.origins</code> listing this page's origin.
-            </>
-          }
-          action={<Connect why={auth.error ?? ""} />}
-        />
-      </div>
+      <Card title="Connect to a server">
+        <p>
+          A daemon served over https, with <code>daemon.origins</code> listing this page's origin.
+        </p>
+        <Connect why={auth.error ?? ""} />
+      </Card>
     );
   if (skew)
     return (
-      <div class="gate">
-        <Splash />
-        <EmptyState
-          role="alert"
-          icon={null}
-          title="This server speaks another version"
-          description={
-            <>
-              This app and the daemon at <code>{skew.base}</code> do not share an API version. Its own page always
-              matches it.
-            </>
-          }
-          action={<Button onClick={() => location.assign(daemonUI(skew))}>Open the server's own UI</Button>}
-        />
-      </div>
+      <Card title="This server speaks another version" alert>
+        <p>
+          This app and the daemon at <code>{skew.base}</code> do not share an API version. Its own page always matches
+          it.
+        </p>
+        <Btn k="p" i="out" on={() => location.assign(daemonUI(skew))}>
+          Open the server's own page
+        </Btn>
+      </Card>
     );
   return (
-    <div class="gate">
-      <Splash />
-      <EmptyState
-        role="alert"
-        icon={null}
-        title={denied ? "Not signed in" : "The daemon did not answer"}
-        description={
-          denied ? (
-            <>
-              Run <code>smithy web</code> and open the link it prints.
-            </>
-          ) : (
-            <>
-              {auth.error}. Is <code>smithy daemon</code> running?
-            </>
-          )
-        }
-      />
-    </div>
+    <Card title={denied ? "Not signed in" : "The daemon did not answer"} alert>
+      <p>
+        {denied ? (
+          <>
+            This page's token is missing or no longer works. Run <code>smithy web</code> and open the link it prints.
+          </>
+        ) : (
+          <>{auth.error?.replace(/^Error: /, "") || "Check that smithy daemon is running."}</>
+        )}
+      </p>
+      <Btn i="turn" on={() => location.reload()}>
+        Try again
+      </Btn>
+    </Card>
   );
 }

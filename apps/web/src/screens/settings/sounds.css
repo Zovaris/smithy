@@ -1,0 +1,11 @@
+.sounds-vol {
+  width: 180px;
+  height: 32px;
+  accent-color: var(--t-ember);
+}
+@media (max-width: 720px) {
+  .sounds-vol {
+    width: 160px;
+    height: 44px;
+  }
+}

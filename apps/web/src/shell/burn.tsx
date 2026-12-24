@@ -8,10 +8,13 @@ import { Btn, I, useFaces, Who } from "../kit/kit";
 import { enter, still } from "../kit/move";
 import { Stay } from "../kit/settle";
 import { useFire } from "../lib/homebg";
-import type { useLive } from "../lib/live";
+import { calmKey, finished, toggleFull } from "../lib/calm";
+import { sendMessage, type useLive } from "../lib/live";
+import { fails } from "../lib/notify";
 import { setPref } from "../lib/prefs";
 import { open, place, type Sess, sessions, type Store } from "../lib/store";
 import { Dots, useMode } from "./backdrop";
+import "./burn.css";
 
 type Live = ReturnType<typeof useLive>;
 const EMBER = ["#FFB56B", "#F2762E", "#C2410C", "#FFD9A8"];
@@ -49,12 +52,6 @@ export function Burn({ s, w, show, live }: { s: Sess; w: number; show: boolean; 
   const on = useFire();
   const mode = useMode();
   const h = useHeat(live.store, s);
-  const [calm, setCalm] = useState(false);
-  useEffect(() => {
-    const open = () => setCalm(true);
-    addEventListener("smithy:calm", open);
-    return () => removeEventListener("smithy:calm", open);
-  }, []);
   const w0 = working(live.store).filter((x) => x.id !== s.id);
   return (
     <>
@@ -88,7 +85,7 @@ export function Burn({ s, w, show, live }: { s: Sess; w: number; show: boolean; 
                 class="ib"
                 aria-label="Full screen"
                 title="Full screen"
-                onClick={() => setCalm(true)}
+                onClick={() => dispatchEvent(new CustomEvent("smithy:calm"))}
               >
                 <I n="full" z={16} />
               </button>
@@ -96,10 +93,22 @@ export function Burn({ s, w, show, live }: { s: Sess; w: number; show: boolean; 
           </div>
         </div>
       )}
-      <Stay on={calm} ms={260} out={[{ opacity: 1 }, { opacity: 0 }]}>
-        <Calm live={live} w={w} close={() => setCalm(false)} />
-      </Stay>
     </>
+  );
+}
+
+/** CalmView waits for smithy:calm, which the forge's button and /chill send from any page. */
+export function CalmView({ live, w }: { live: Live; w: number }) {
+  const [on, set] = useState(false);
+  useEffect(() => {
+    const open = () => set(true);
+    addEventListener("smithy:calm", open);
+    return () => removeEventListener("smithy:calm", open);
+  }, []);
+  return (
+    <Stay on={on} ms={260} out={[{ opacity: 1 }, { opacity: 0 }]}>
+      <Calm live={live} w={w} close={() => set(false)} />
+    </Stay>
   );
 }
 
@@ -111,13 +120,34 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
   const [n, setN] = useState(0);
   const [t, setT] = useState(() => new Date());
   const r = useRef<HTMLDivElement>(null);
+  const ss = live.store.sessions;
+  const was = useRef(ss);
+  const [done, setDone] = useState<string[]>([]);
+  useEffect(() => {
+    const now = finished(was.current, ss).filter((id) => !ss[id].parent);
+    was.current = ss;
+    if (now.length) setDone((l) => [...now, ...l.filter((id) => !now.includes(id))].slice(0, 3));
+  }, [ss]);
+  const full = () => void toggleFull(document.documentElement, document);
   useEffect(() => {
     enter(r.current, 0, 0, 0, 500);
     r.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
     const i = setInterval(() => setT(new Date()), 1000);
-    const k = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const k = (e: KeyboardEvent) => {
+      const typing = !!(e.target as HTMLElement).closest?.("input, textarea");
+      const a = calmKey(e, typing, !!document.fullscreenElement);
+      if (a === "leave") close();
+      else if (a === "full") full();
+      else if (a === "reply") r.current?.querySelector<HTMLInputElement>(".calm-done input")?.focus();
+      else return;
+      e.preventDefault();
+    };
     addEventListener("keydown", k);
-    return () => (clearInterval(i), removeEventListener("keydown", k));
+    return () => {
+      clearInterval(i);
+      removeEventListener("keydown", k);
+      if (document.fullscreenElement) void document.exitFullscreen();
+    };
   }, []);
   const d = all[n % (all.length || 1)];
   return (
@@ -126,6 +156,15 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
       <button type="button" class="ib" aria-label="Close" onClick={close}>
         <I n="x" />
       </button>
+      <button
+        type="button"
+        class="ib calm-full"
+        aria-label="Fill the screen"
+        title="Fill the screen (F)"
+        onClick={full}
+      >
+        <I n="full" z={17} />
+      </button>
       <time>{t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
       <p>{l.length ? `${l.length} working` : "Nobody is working"}</p>
       <div class="crew">
@@ -133,10 +172,13 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
           <a key={c.id} href={"#/s/" + encodeURIComponent(c.id)} onClick={close}>
             <Who bot={c.bot} agent={c.agent} z={92} state="work" />
             <b>{c.bot || c.title}</b>
-            <span>{c.bot ? c.title : place(c)}</span>
+            <span>{c.detail || (c.bot ? c.title : place(c))}</span>
           </a>
         ))}
       </div>
+      {!!done.length && (
+        <div class="calm-done">{done.map((id) => ss[id] && <Done key={id} s={ss[id]} close={close} />)}</div>
+      )}
       {d && (
         <div onClick={(e) => (e.target as HTMLElement).closest("a") && close()}>
           <DecisionRow key={d.id} d={d} sessions={live.store.sessions} />
@@ -152,5 +194,39 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
         </div>
       )}
     </div>
+  );
+}
+
+// Who finished while you were here, with room for the next thing to say to them.
+function Done({ s, close }: { s: Sess; close: () => void }) {
+  const [t, setT] = useState("");
+  const name = s.bot || s.title;
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!t.trim()) return;
+        sendMessage(s.id, t.trim()).then(() => setT(""), fails("Could not send it"));
+      }}
+    >
+      <Who bot={s.bot} agent={s.agent} z={30} />
+      <a class="cut" href={"#/s/" + encodeURIComponent(s.id)} onClick={close}>
+        {name}
+        <span>{s.status === "failed" ? "failed" : "finished"}</span>
+      </a>
+      <input
+        placeholder="Reply"
+        aria-label={"Reply to " + name}
+        value={t}
+        onInput={(e) => setT(e.currentTarget.value)}
+      />
+      <Btn
+        s
+        i="up"
+        label="Send"
+        off={!t.trim()}
+        on={(e) => (e.currentTarget as HTMLElement).closest("form")!.requestSubmit()}
+      />
+    </form>
   );
 }

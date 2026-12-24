@@ -68,41 +68,27 @@ describe("theme contrast", () => {
       }
     expect(low).toEqual([]);
   });
-  // The bench (sidebar, status bar): a hovered row is the ink at 6% over --t-side, the current
-  // one at 10% (app.css --t-hover, --t-sel); New session is --t-card at 70% over it. The words
-  // drawn on those (a label, its count or key, the waiting count) keep 4.5:1; a status there is a
-  // mark, never a coloured word.
-  it.each(themes)("%s keeps 4.5:1 on the bench's hovered and current rows", (_, v) => {
-    const app = readFileSync(new URL("./app.css", import.meta.url), "utf8");
+  // A row under the pointer and the chosen one are the ink at --hover and --sel (kit.css) over the
+  // ground or a card; the words on them keep 4.5:1.
+  it.each(themes)("%s keeps 4.5:1 on hovered and chosen rows", (_, v) => {
+    const kit = readFileSync(new URL("./kit/kit.css", import.meta.url), "utf8");
     const pct = (name: string) =>
-      Number(new RegExp(`${name}: color-mix\\(in srgb, var\\(--t-text\\) (\\d+)%, transparent\\)`).exec(app)![1]) / 100;
-    const over = (top: RGB, p: number, under: RGB) => top.map((x, i) => x * p + under[i] * (1 - p)) as RGB;
-    const side = color(v["--t-side"], v),
-      text = color(v["--t-text"], v);
-    const rows: [string, RGB][] = [
-      ["hover", over(text, pct("--t-hover"), side)],
-      ["current", over(text, pct("--t-sel"), side)],
-      ["new session", over(color(v["--t-card"], v), 0.7, side)],
-    ];
+      Number(new RegExp(`${name}: color-mix\\(in srgb, ?var\\(--t-text\\) (\\d+)%`).exec(kit)![1]) / 100;
+    const text = color(v["--t-text"], v);
     const low: string[] = [];
-    for (const [name, bg] of rows)
-      for (const fg of ["--t-text", "--t-text-2", "--t-wait-text"]) {
-        const r = ratio(color(v[fg], v), bg);
-        if (r < 4.5) low.push(`${fg} on ${name} ${r.toFixed(2)}`);
-      }
+    for (const state of ["--hover", "--sel"])
+      for (const ground of ["--t-bg", "--t-card"])
+        for (const fg of ["--t-text", "--t-text-2", "--t-wait-text"]) {
+          const p = pct(state);
+          const under = color(v[ground], v);
+          const r = ratio(color(v[fg], v), text.map((x, i) => x * p + under[i] * (1 - p)) as RGB);
+          if (r < 4.5) low.push(`${fg} on ${state} over ${ground} ${r.toFixed(2)}`);
+        }
     expect(low).toEqual([]);
   });
   // A filled primary button's label reads at 4.5:1 on it.
   it.each(themes)("%s primary button label clears 4.5:1", (_, v) => {
     expect(ratio(color(v["--t-on-primary"]), color(v["--t-primary"]))).toBeGreaterThanOrEqual(4.5);
-  });
-  // A disabled primary button is the raised fill with --t-text-3 on it (app.css), never a dimmed accent.
-  it("draws a disabled primary button from the raised fill and the third text tier", () => {
-    const app = readFileSync(new URL("./app.css", import.meta.url), "utf8").replace(/\s+/g, " ");
-    expect(app).toMatch(
-      /\[data-variant="primary"\]:disabled \{ opacity: 1; background: var\(--t-raised\); color: var\(--t-text-3\);/,
-    );
-    expect(app).not.toMatch(/sph-kbd \{[^}]*opacity/);
   });
   // A signal that colours a word or a number uses its text-grade token.
   it("colours status words, counts and diff numbers with the text-grade signals", () => {

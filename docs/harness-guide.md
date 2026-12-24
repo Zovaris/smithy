@@ -119,7 +119,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 ## Projects
 
 The project is the folder smithy was opened in, resolved to its git root. The status bar names it
-(the web sidebar too, under New session). Home, `/new` and `tab` list its sessions; the other
+(the web app at its top left). Home, `/new` and `tab` list its sessions; the other
 projects' are folded (`a` in `tab`, or `a` then enter on home, shows every project). A folder with
 no sessions yet works as is: the home says so and lists recent sessions elsewhere.
 

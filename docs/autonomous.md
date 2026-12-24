@@ -271,7 +271,7 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `/v1/setup/kit`, `/v1/setup/skills/install`) and `/v1/servers` need the daemon token, so a device
   cannot change them. `smithy servers` lists saved daemons with their status,
   `smithy servers discover` finds Tailscale peers running smithy, and `/connect` in the chat or
-  the web sidebar switches between them; `--server` / `SMITHY_SERVER` pick one for a run. A pick in
+  the web app's menu at the top left switches between them; `--server` / `SMITHY_SERVER` pick one for a run. A pick in
   `/connect` no longer changes the saved default (`smithy servers use` does); a peer or a typed url
   that needs pairing asks for the code there, and "Enter host" takes a join string. When the server
   bare smithy opens does not answer, it shows why (offline, not paired, another error) and the

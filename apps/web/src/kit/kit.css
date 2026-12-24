@@ -9,7 +9,12 @@
   --spring: cubic-bezier(.2,.8,.2,1);
   --sb: env(safe-area-inset-bottom,0px);
 }
+:root {
+  /* What waits for you, as a filled shape: amber in both modes, under dark ink. */
+  --amber: var(--t-wait);
+}
 :root[data-mode="light"] {
+  --amber: #eba61c;
   --shadow: 0 18px 50px rgb(0 0 0/.13);
 }
 * {
@@ -133,7 +138,7 @@ svg.i {
   height: calc(var(--z) * 0.5px);
 }
 .hx.fail {
-  color: var(--t-fail);
+  color: var(--t-fail-text);
 }
 .ib {
   width: 36px;
@@ -217,16 +222,13 @@ svg.i {
   height: 17px;
   border-radius: 9px;
   padding: 0 5px;
-  background: var(--t-wait);
+  background: var(--amber);
   color: #231a02;
   font-size: 12px;
   font-weight: 600;
   display: grid;
   place-items: center;
   line-height: 1;
-}
-:root[data-mode="light"] .pill {
-  color: #fff;
 }
 .app {
   background: var(--t-bg);
@@ -370,7 +372,7 @@ svg.i {
 }
 .tile.ask::after {
   scale: 1;
-  background: var(--t-wait);
+  background: var(--amber);
 }
 .tile.work::after {
   scale: 1;
@@ -991,7 +993,7 @@ pre {
 }
 .tick.done {
   background: color-mix(in srgb, var(--t-ok) 18%, transparent);
-  color: var(--t-ok);
+  color: var(--t-ok-text);
 }
 .tick i {
   width: 9px;
@@ -1200,6 +1202,17 @@ a.btn.p {
     font-size: 12px;
     color: var(--t-text-3);
   }
+  .seg button {
+    height: 36px;
+    padding: 0 13px;
+  }
+  .tabs a {
+    position: relative;
+  }
+  .tabs .pill {
+    right: calc(50% - 22px);
+    top: 5px;
+  }
   .tabs [aria-current] {
     color: var(--t-text);
   }
@@ -1331,7 +1344,7 @@ a.btn.p {
   cursor: progress;
 }
 .btn.d {
-  color: var(--t-fail);
+  color: var(--t-fail-text);
   background: color-mix(in srgb, var(--t-fail) 13%, transparent);
 }
 .btn.d:hover {
@@ -1379,15 +1392,15 @@ kbd {
 }
 .badge.ok {
   background: color-mix(in srgb, var(--t-ok) 15%, transparent);
-  color: var(--t-ok);
+  color: var(--t-ok-text);
 }
 .badge.wait {
   background: color-mix(in srgb, var(--t-wait) 16%, transparent);
-  color: var(--t-wait);
+  color: var(--t-wait-text);
 }
 .badge.fail {
   background: color-mix(in srgb, var(--t-fail) 15%, transparent);
-  color: var(--t-fail);
+  color: var(--t-fail-text);
 }
 .badge.ember {
   background: color-mix(in srgb, var(--t-ember) 15%, transparent);
@@ -1442,7 +1455,7 @@ button.sel > svg {
 }
 .opt.bad,
 .opt.bad > svg {
-  color: var(--t-fail);
+  color: var(--t-fail-text);
 }
 .none {
   display: flex;
@@ -1499,14 +1512,11 @@ button.sel > svg {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--t-wait);
+  background: var(--amber);
   color: #231a02;
   display: grid;
   place-items: center;
   box-shadow: 0 0 0 2.5px var(--t-card);
-}
-:root[data-mode="light"] .dec .em2 > i {
-  color: #fff;
 }
 .dec .hd {
   display: flex;
@@ -1682,17 +1692,17 @@ button.sel > svg {
   place-items: center;
   flex: none;
   background: color-mix(in srgb, var(--t-ok) 17%, transparent);
-  color: var(--t-ok);
+  color: var(--t-ok-text);
 }
 .fail .ti {
   background: color-mix(in srgb, var(--t-fail) 16%, transparent);
-  color: var(--t-fail);
+  color: var(--t-fail-text);
 }
 .warn .ti,
 .news .ti,
 .ic.warn {
   background: color-mix(in srgb, var(--t-wait) 16%, transparent);
-  color: var(--t-wait);
+  color: var(--t-wait-text);
 }
 .toast .spin {
   width: 20px;
@@ -1889,7 +1899,7 @@ button.sel > svg {
     height 0.2s,
     opacity 0.16s;
 }
-.glide > :not(.mk) {
+.glide > :not(.mk, .hov) {
   position: relative;
 }
 .seg > .mk {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { denyOnly, hasPreview, highlight, joinAnswers, option, pieces, step } from "./askview";
+import { isAsk, denyOnly, hasPreview, highlight, joinAnswers, option, pieces, step } from "./askview";
 import type { Dec } from "./store";
 
 const dec = (o: Partial<Dec>): Dec => ({
@@ -12,6 +12,12 @@ const dec = (o: Partial<Dec>): Dec => ({
 });
 
 describe("askview", () => {
+  it("tells an ask from a decision", () => {
+    expect(isAsk({ id: "ask:k1" })).toBe(true);
+    expect(isAsk({ id: "decide:b/i/k" })).toBe(false);
+    for (const id of ["mode:auto/k", "model:x/k", "pr:x/k", "routine:x/k"]) expect(isAsk({ id })).toBe(false);
+    expect(isAsk({ id: "secret:0123456789abcdef" })).toBe(false);
+  });
   it("splits an option into label, description and the recommended mark", () => {
     expect(option("/home — The new landing page (recommended)")).toEqual({
       label: "/home",

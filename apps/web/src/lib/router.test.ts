@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { AUTOMATIONS_PATH, canonical, tabIn, tabPath } from "./canonical";
 import { AUTOMATIONS, GROUPS, MORE, href, NAV, path, PAGES, route, viewOf } from "./router";
 
 describe("route", () => {
@@ -67,32 +66,18 @@ describe("navigation", () => {
 });
 
 describe("automations", () => {
-  it("is one page with a Workflows and a Cron tab", () => {
-    expect(AUTOMATIONS_PATH).toBe("/automations");
+  it("is one page at every address", () => {
     expect(route("#/automations")).toEqual({ name: "automations" });
     expect(route("#/automations/cron")).toEqual({ name: "automations" });
-    expect(tabIn("/automations")).toBe("workflows");
-    expect(tabIn("/automations/cron")).toBe("cron");
-    expect(tabIn("/automations/nope")).toBe("workflows");
-    expect(tabPath("cron")).toBe("/automations/cron");
-    expect(path({ name: "automations" })).toBe(AUTOMATIONS_PATH);
+    expect(path({ name: "automations" })).toBe("/automations");
     expect(PAGES.filter((p) => ["workflows", "cron", "automations"].includes(p.id)).map((p) => p.label)).toEqual([
       "Automations",
     ]);
   });
-  it("sends the old pages to their tab", () => {
+  it("opens Automations for the old pages", () => {
     expect(route("#/workflows")).toEqual({ name: "automations" });
     expect(route("#/cron")).toEqual({ name: "automations" });
-    expect(tabIn("/cron")).toBe("cron");
-    expect(tabIn("#/workflows")).toBe("workflows");
-    expect(canonical("/cron")).toBe("/automations/cron");
-    expect(canonical("/workflows")).toBe("/automations/workflows");
-    expect(canonical("/automations")).toBe("/automations/workflows");
-    expect(canonical("/automations/cron")).toBeUndefined();
-    expect(canonical("/board")).toBeUndefined();
     expect(route("#/schedules")).toEqual({ name: "automations" });
-    expect(tabIn("#/schedules")).toBe("cron");
-    expect(canonical("/schedules")).toBe("/automations/cron");
   });
   it("never sends an old page to New session", () => {
     const old: Record<string, string> = {

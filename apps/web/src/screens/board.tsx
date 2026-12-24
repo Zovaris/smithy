@@ -1,13 +1,19 @@
-import "../components/plain.css";
-import { PageHead } from "../components/pagehead";
-import { Scope, useScope } from "../components/scope";
-import { current } from "../lib/scope";
-import { Notice } from "@zovaris/sephiro/notice";
-import "@zovaris/sephiro/css/notice.css";
-import { Mk } from "../components/ledger";
 import { lazy, Suspense } from "preact/compat";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Loading } from "../components/loading";
+import { Pick } from "../components/pick";
+import { ProjScope } from "../components/projscope";
+import { useScope } from "../components/scope";
+import { Btn, Empty, Glide, I, type Icon, Menu, Page, Who } from "../kit/kit";
+import { SPRING, still } from "../kit/move";
 import { get } from "../lib/client";
+import { openExternal } from "../lib/href";
+import { prSession } from "../lib/jump";
+import { useLive } from "../lib/live";
+import { fails, tell } from "../lib/notify";
+import { addProject } from "../lib/projects";
+import { go, href } from "../lib/router";
+import { current, setCurrent } from "../lib/scope";
 import {
   blocked,
   COLUMNS,
@@ -20,19 +26,14 @@ import {
   type TaskCard,
   type TaskList,
 } from "../lib/tasks";
-import { Loading } from "../components/loading";
 import "./board.css";
-import { addProject } from "../lib/projects";
-import { go } from "../lib/router";
-import { Empty } from "../components/empty";
-import { openExternal } from "../lib/href";
 
 const FolderPicker = lazy(() => import("../components/folderpicker"));
 const ADD = 'smithy tasks add "<title>"';
 
 type Project = { dir: string; name: string };
 
-// The plan picked last is kept, so the Board opens on it again while it exists.
+// The list picked last is kept, so the Board opens on it again while it exists.
 const KEY = "smithy.board.list";
 const saved = () => {
   try {
@@ -45,106 +46,267 @@ const save = (d: string) => {
   try {
     localStorage.setItem(KEY, d);
   } catch {
-    /* the newest plan opens next time */
+    /* the newest list opens next time */
   }
 };
 
-// MARK is each column's square: todo an outline, doing ember, done green, dropped red.
-const MARK: Record<string, string> = { todo: "idle", doing: "run", done: "done", dropped: "fail" };
-const prNum = (pr?: string) => /\/pull\/(\d+)/.exec(pr ?? "")?.[1];
+// The columns under their names on the page; the file's Status words stay as they are.
+const NAME: Record<string, string> = { todo: "Next", doing: "Now", done: "Done", dropped: "Dropped" };
+const prLink = (t: TaskCard) => {
+  const u = t.pr_url ?? t.pr;
+  return u && /^https?:/.test(u) ? u : "";
+};
+const prName = (t: TaskCard) => {
+  const n = /\/pull\/(\d+)/.exec(prLink(t))?.[1];
+  return n ? "#" + n : (t.pr ?? "");
+};
 
-// Lanes are the list's columns: a square mark, the name and the count over cards (the one bordered
-// block on the page). Drag a card, or Shift and an arrow on it, to move it; Enter opens its PR.
-function Lanes({
+// useFlip moves every card from where it was to where it is now. mark() remembers the places before
+// a change.
+function useFlip() {
+  const box = useRef<HTMLDivElement>(null);
+  const was = useRef(new Map<string, DOMRect>());
+  const focus = useRef("");
+  const cards = () => [...(box.current?.querySelectorAll<HTMLElement>("[data-task]") ?? [])];
+  useLayoutEffect(() => {
+    if (!was.current.size) return;
+    const from = was.current;
+    was.current = new Map();
+    if (focus.current) box.current?.querySelector<HTMLElement>(`[data-task="${CSS.escape(focus.current)}"]`)?.focus();
+    focus.current = "";
+    if (still()) return;
+    for (const e of cards()) {
+      const a = from.get(e.dataset.task!);
+      const b = e.getBoundingClientRect();
+      if (!a || (Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2)) continue;
+      e.animate(
+        [
+          { transform: `translate(${a.x - b.x}px,${a.y - b.y}px)`, zIndex: 3 },
+          { transform: "none", zIndex: 3 },
+        ],
+        { duration: 460, easing: SPRING },
+      );
+    }
+  });
+  const mark = (refocus = "") => {
+    was.current = new Map(cards().map((e) => [e.dataset.task!, e.getBoundingClientRect()]));
+    focus.current = refocus;
+  };
+  return { box, mark };
+}
+
+function Columns({
   list,
+  dropped,
   onMove,
-  onOpen,
 }: {
   list: TaskList;
-  onMove: (t: TaskCard, status: string) => void;
-  onOpen: (t: TaskCard) => void;
+  dropped: boolean;
+  onMove: (t: TaskCard, status: string, undo?: boolean) => Promise<void>;
 }) {
+  const l = useLive();
+  const [drag, setDrag] = useState("");
   const [over, setOver] = useState("");
-  const key = (e: KeyboardEvent, t: TaskCard) => {
-    if (e.key === "Enter") return (e.preventDefault(), onOpen(t));
-    const step = e.shiftKey ? (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0) : 0;
-    const to = step && next(t.status, step);
-    if (!to) return;
-    e.preventDefault();
-    onMove(t, to);
-  };
-  const drop = (e: DragEvent, col: string) => {
-    e.preventDefault();
+  const { box, mark } = useFlip();
+  const of = (c: string) => list.tasks.filter((t) => t.status === c);
+  const move = (t: TaskCard, status: string, refocus = "") => {
+    setDrag("");
     setOver("");
-    const t = list.tasks.find((x) => x.file === e.dataTransfer?.getData("text/plain"));
-    if (t) onMove(t, col);
+    if (status === t.status) return;
+    mark(refocus);
+    void onMove(t, status, true);
   };
+  const open = (t: TaskCard) => prLink(t) && openExternal(prLink(t));
+  // card is what every card shares: it drags, Shift and an arrow move it, Enter opens its PR.
+  const card = (t: TaskCard) => ({
+    key: t.file,
+    "data-task": t.file,
+    draggable: true,
+    tabIndex: 0,
+    onDragStart: (e: DragEvent) => {
+      e.dataTransfer?.setData("text/plain", t.file);
+      setTimeout(() => setDrag(t.file));
+    },
+    onDragEnd: () => (setDrag(""), setOver("")),
+    onClick: (e: MouseEvent) => !(e.target as Element).closest("a,button,.pop") && open(t),
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.target !== e.currentTarget) return;
+      if (e.key === "Enter") return (e.preventDefault(), void open(t));
+      const step = e.shiftKey ? (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0) : 0;
+      const to = step && next(t.status, step);
+      if (!to) return;
+      e.preventDefault();
+      move(t, to, t.file);
+    },
+  });
+  const zone = (c: string, cls: string) => ({
+    class: `zone ${cls} ${over === c && drag ? "over" : ""}`,
+    "aria-label": NAME[c],
+    onDragOver: (e: DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (over !== c) setOver(c);
+    },
+    onDrop: (e: DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const t = list.tasks.find((x) => x.file === e.dataTransfer?.getData("text/plain"));
+      if (t) move(t, c);
+      else setOver("");
+    },
+  });
+  const menu = (t: TaskCard) => (
+    <Menu
+      label={"Move or open task " + t.nn}
+      of={[
+        ...COLUMNS.filter((c) => c.id !== t.status).map(
+          (c) =>
+            [
+              c.id === "doing" ? "play" : c.id === "done" ? "check" : c.id === "dropped" ? "off" : "list",
+              "Move to " + NAME[c.id],
+              () => move(t, c.id),
+            ] as [Icon, string, () => void],
+        ),
+        ...(prLink(t) ? [["out", "Open the pull request", () => void open(t)] as [Icon, string, () => void]] : []),
+      ]}
+    />
+  );
+  const empty = (c: string) => !of(c).length && <p class="nil bo-nil">{COLUMNS.find((x) => x.id === c)!.empty}</p>;
+  const head = (c: string) => (
+    <h2>
+      {NAME[c]}
+      <span>{of(c).length}</span>
+    </h2>
+  );
   return (
     <div
-      class="bd-lanes"
+      class="flow bo-flow"
+      ref={box}
       role="region"
       aria-label={`Tasks in ${list.name}`}
       aria-description="Shift and an arrow key move the card between columns."
     >
-      {COLUMNS.map((c) => {
-        const ts = list.tasks.filter((t) => t.status === c.id);
-        return (
-          <section
-            class={"bd-lane" + (over === c.id ? " over" : "")}
-            key={c.id}
-            aria-label={c.label}
-            onDragOver={(e) => (e.preventDefault(), setOver(c.id))}
-            onDragLeave={() => setOver("")}
-            onDrop={(e) => drop(e, c.id)}
-          >
-            <h3 class="bd-colh">
-              <Mk c={MARK[c.id]} />
-              {c.label}
-              <span class="n">{ts.length}</span>
-            </h3>
-            {ts.map((t) => {
-              const stop = blocked(list, t),
-                n = prNum(t.pr_url ?? t.pr);
-              return (
-                <article
-                  class="bd-card"
-                  key={t.file}
-                  tabIndex={0}
-                  draggable
-                  data-done={c.id === "done" || c.id === "dropped" ? "" : undefined}
-                  onDragStart={(e) => e.dataTransfer?.setData("text/plain", t.file)}
-                  onClick={() => onOpen(t)}
-                  onKeyDown={(e) => key(e, t)}
-                >
-                  <span class="t">{t.title}</span>
-                  <span class="m">
-                    <span class="lg-mono">{t.nn}</span>
-                    {c.id === "doing" && (
-                      <>
-                        <Mk c="run" />
-                        <span class="lg-w run">working</span>
-                      </>
-                    )}
-                    {stop && <span>blocked by {t.blockers.join(", ")}</span>}
-                    {(n || t.pr) && <span class="lg-chip">{n ? "#" + n : "PR"}</span>}
+      <section {...zone("doing", "z-now")}>
+        {head("doing")}
+        <div class="nws">
+          {of("doing").map((t) => {
+            const u = prLink(t);
+            const id = u ? prSession(l.store.changes, u) : undefined;
+            const s = id ? l.store.sessions[id] : undefined;
+            const ask = s?.status === "needs_you";
+            return (
+              <article {...card(t)} class={`nw ${ask ? "ask" : ""} ${drag === t.file ? "lift" : ""}`}>
+                <div class="top">
+                  {s ? (
+                    <Who bot={s.bot} agent={s.agent} z={44} state={s.status === "working" ? "work" : ""} />
+                  ) : (
+                    <span class="ic bo-ic">
+                      <I n="list" />
+                    </span>
+                  )}
+                  <div class="tx">
+                    <b>{t.title}</b>
+                    <span class="d">
+                      {s ? (s.bot ?? s.title) : list.name}, task {t.nn}
+                    </span>
+                  </div>
+                  {menu(t)}
+                </div>
+                <div class="low">
+                  <span class="cut">
+                    {ask
+                      ? "Needs you"
+                      : s?.status === "working"
+                        ? s.detail || "Working"
+                        : u
+                          ? "Pull request " + prName(t)
+                          : "In progress"}
                   </span>
-                </article>
-              );
-            })}
-            {!ts.length && (
-              <div class="bd-empty">
-                <span>{c.empty}</span>
+                  <span class="bo-acts">
+                    {u && (
+                      <Btn k="g" i="pr" on={() => open(t)}>
+                        {prName(t)}
+                      </Btn>
+                    )}
+                    {s && (
+                      <a class={`btn ${ask ? "p" : ""}`} href={href({ name: "session", id: s.id })}>
+                        <I n="chat" z={16} />
+                        {ask ? "Answer" : "Open"}
+                      </a>
+                    )}
+                  </span>
+                </div>
+              </article>
+            );
+          })}
+          {empty("doing")}
+        </div>
+      </section>
+      <section {...zone("todo", "z-next")}>
+        {head("todo")}
+        {of("todo").map((t, i) => {
+          const stop = blocked(list, t);
+          return (
+            <article {...card(t)} class={`nx ${drag === t.file ? "lift" : ""}`}>
+              <i>{i + 1}</i>
+              <div class="tx">
+                <b>{t.title}</b>
+                <span class="d">{stop ? `Waits for task ${t.blockers.join(", ")}` : "Task " + t.nn}</span>
               </div>
-            )}
-          </section>
-        );
-      })}
+              {!stop && (
+                <Btn i="play" on={() => move(t, "doing")}>
+                  Start
+                </Btn>
+              )}
+              {menu(t)}
+            </article>
+          );
+        })}
+        {empty("todo")}
+        {dropped && (
+          <div {...zone("dropped", "bo-dropped")}>
+            <h3>Dropped</h3>
+            {of("dropped").map((t) => (
+              <article {...card(t)} class={`nx gone ${drag === t.file ? "lift" : ""}`}>
+                <i>
+                  <I n="x" z={13} />
+                </i>
+                <div class="tx">
+                  <b>{t.title}</b>
+                  <span class="d">Task {t.nn}</span>
+                </div>
+                <Btn k="g" i="undo" on={() => move(t, "todo")}>
+                  Bring back
+                </Btn>
+                {menu(t)}
+              </article>
+            ))}
+            {empty("dropped")}
+          </div>
+        )}
+      </section>
+      <section {...zone("done", "z-done")}>
+        {head("done")}
+        {of("done").map((t) => (
+          <article {...card(t)} class={`dn ${drag === t.file ? "lift" : ""}`}>
+            <I n="check" z={16} />
+            <div class="tx">
+              <b>{t.title}</b>
+              <span class="d">
+                {t.pr ? `Pull request ${prName(t)}, ` : ""}task {t.nn}
+              </span>
+            </div>
+            {menu(t)}
+          </article>
+        ))}
+        {empty("done")}
+      </section>
     </div>
   );
 }
 
-// Board is a project's local task files (`smithy tasks`) as columns by status. Drag a card, or
-// Shift+Arrow on it, to move it; the move writes the file's Status line through the daemon.
+// Board is a project's local task files (`smithy tasks`) as columns by status. Moving a card
+// writes the file's Status line through the daemon.
 export default function Board() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [all, setAll] = useScope();
@@ -153,6 +315,7 @@ export default function Board() {
   const [list, setList] = useState("");
   const [err, setErr] = useState("");
   const [browse, setBrowse] = useState(false);
+  const [dropped, setDropped] = useState(false);
 
   useEffect(() => {
     get("/v1/projects")
@@ -170,98 +333,119 @@ export default function Board() {
   };
   useEffect(() => void load(), [project, all]);
 
-  const move = async (t: TaskCard, status: string) => {
-    if (!board || !status || status === t.status) return;
-    const before = board;
-    setBoard(moved(board, t.file, status));
+  const move = async (t: TaskCard, status: string, undo?: boolean) => {
     setErr("");
+    setBoard((b) => b && moved(b, t.file, status));
     try {
       await moveTask(t.file, status);
+      if (undo)
+        tell({
+          k: "ok",
+          t: `Task ${t.nn} moved to ${NAME[status]}`,
+          d: t.title,
+          act: ["Undo", () => void move({ ...t, status }, t.status)],
+        });
     } catch (e) {
-      setBoard(before);
-      setErr(`${t.nn} not moved: ${(e as Error).message}`);
+      setBoard((b) => b && moved(b, t.file, t.status));
+      fails(`Task ${t.nn} was not moved`)(e);
     }
   };
 
   const add = async (d: string, def: boolean) => {
     const l = await addProject(d, def);
     setProjects(l.projects ?? []);
+    setCurrent(d);
     setProject(d);
     return "";
   };
 
-  if (!board)
-    return err ? (
-      <section class="page">
-        <p class="t3">{err}</p>
-      </section>
-    ) : (
-      <Loading label="Reading the task files" />
-    );
+  const reload = (
+    <button type="button" class="ib" aria-label="Reload" title="Reload the task files" onClick={() => void load()}>
+      <I n="turn" />
+    </button>
+  );
+  const cur: TaskList | undefined = board?.lists.find((l) => l.dir === list);
+  const lists = [...(board?.lists ?? [])].sort((a, b) => (Date.parse(b.updated) || 0) - (Date.parse(a.updated) || 0));
   const pickList = (d: string) => (setList(d), save(d));
-  const cur: TaskList | undefined = board.lists.find((l) => l.dir === list);
-  const pname = projects.find((p) => p.dir === board.project)?.name ?? board.project.split("/").pop();
+  const pname = board && (projects.find((p) => p.dir === board.project)?.name ?? board.project.split("/").pop());
+  const drops = cur?.tasks.filter((t) => t.status === "dropped").length ?? 0;
   return (
-    <section class="page bd" aria-label="Board">
-      <PageHead
-        title="Board"
-        onReload={() => load()}
-        tabs={
-          board.lists.length > 1
-            ? {
-                label: "Task lists",
-                value: list,
-                onChange: pickList,
-                items: [...board.lists]
-                  .sort((a, b) => (Date.parse(b.updated) || 0) - (Date.parse(a.updated) || 0))
-                  .map((l) => ({ value: l.dir, label: l.name + " " + l.tasks.length })),
-              }
-            : undefined
-        }
-        sub={
-          board.lists.length > 1 && cur
-            ? undefined
-            : all
-              ? `${board.lists.length} task list${board.lists.length === 1 ? "" : "s"} across projects`
-              : !board.project
-                ? "No project yet."
-                : cur
-                  ? `${cur.tasks.length} task${cur.tasks.length === 1 ? "" : "s"} in ${pname} / ${cur.name}`
-                  : `No task files in ${pname}.`
-        }
-      >
-        <Scope all={all} onChange={setAll} />
-      </PageHead>
-      {err && <Notice variant="danger">{err}</Notice>}
-      {!cur ? (
-        <Empty
-          title={board.project ? "No task list here" : "No project yet"}
-          command={ADD}
-          action={board.project ? "Plan it in a session" : "Add project"}
-          onAction={() => (board.project ? go({ name: "new" }) : setBrowse(true))}
-        >
-          The Board shows the Markdown task files <code>smithy tasks</code> reads:{" "}
-          <code>docs/specs/&lt;list&gt;/NN-slug.md</code>, <code>.docs/specs/</code> or{" "}
-          <code>~/.smithy/plans/&lt;repo&gt;/</code>.{" "}
-          {board.project
-            ? "Ask an agent to plan the work, or add the first task from a terminal in the project."
-            : "Add a project, then add its first task from a terminal."}
+    <Page t="Board" tools={reload}>
+      <div class="bar2">
+        <ProjScope all={all} set={setAll} />
+        {lists.length > 1 && lists.length <= 3 ? (
+          <Glide cls="seg bo-lists" label="Task lists">
+            {lists.map((l) => (
+              <button type="button" key={l.dir} aria-pressed={l.dir === list} onClick={() => pickList(l.dir)}>
+                {l.name} {l.tasks.length}
+              </button>
+            ))}
+          </Glide>
+        ) : (
+          lists.length > 1 && (
+            <Pick
+              label="Task list"
+              w={280}
+              v={list}
+              of={lists.map((l) => [l.dir, `${l.name}, ${l.tasks.length}`])}
+              set={pickList}
+            />
+          )
+        )}
+        {cur && lists.length === 1 && (
+          <span class="t3 s13">
+            {pname} / {cur.name}
+          </span>
+        )}
+        <span class="sp" />
+        {cur && (
+          <>
+            <Btn k="g" i={dropped ? "off" : "eye"} on={() => setDropped(!dropped)}>
+              {dropped ? "Hide" : "Show"} dropped {drops}
+            </Btn>
+            <Btn i="plus" on={() => go({ name: "new" })}>
+              Plan in a session
+            </Btn>
+          </>
+        )}
+      </div>
+      {!board && !err && <Loading page={false} label="Reading the task files" />}
+      {err && (
+        <Empty i="warn" t="Could not read the task files" d={err}>
+          <Btn i="turn" on={() => void load()}>
+            Try again
+          </Btn>
         </Empty>
-      ) : (
-        <Lanes
-          list={cur}
-          onMove={move}
-          onOpen={(t) => {
-            const u = t.pr_url ?? t.pr;
-            if (u && /^https?:/.test(u)) openExternal(u);
-          }}
-        />
       )}
+      {board && !err && !cur && (
+        <Empty
+          i="board"
+          t={board.project || all ? "No task list here" : "No project yet"}
+          d={
+            <>
+              The Board shows the task files <code>smithy tasks</code> reads, in <code>docs/specs/</code>,{" "}
+              <code>.docs/specs/</code> or <code>~/.smithy/plans/</code>. Ask an agent to plan the work, or add the
+              first task in a terminal: <code>{ADD}</code>
+            </>
+          }
+        >
+          {board.project || all ? (
+            <Btn k="p" i="plus" on={() => go({ name: "new" })}>
+              Plan it in a session
+            </Btn>
+          ) : (
+            <Btn k="p" i="folder" on={() => setBrowse(true)}>
+              Add a project
+            </Btn>
+          )}
+        </Empty>
+      )}
+      {cur && !err && <Columns key={cur.dir} list={cur} dropped={dropped} onMove={move} />}
       {browse && (
         <Suspense fallback={null}>
           <FolderPicker open={browse} host="this machine" onPick={add} onClose={() => setBrowse(false)} />
         </Suspense>
       )}
-    </section>
+    </Page>
   );
 }

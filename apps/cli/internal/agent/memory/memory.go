@@ -367,6 +367,27 @@ func (s *Store) Reject(id int64) error {
 	return s.setStatus(m, Forgotten, "memory.rejected", Source{User: true})
 }
 
+// Restore takes back a Forget (to Active) or a Reject (to Proposed). Only the user restores.
+func (s *Store) Restore(id int64, to string) error {
+	m, err := s.Get(id)
+	if err != nil {
+		return err
+	}
+	if m.Status != Forgotten || to != Active && to != Proposed {
+		return fmt.Errorf("memory: %d is not forgotten", id)
+	}
+	if to == Active && m.Topic != "" {
+		var n int
+		if err := s.db.QueryRow(`SELECT count(*) FROM memories WHERE scope = ? AND project = ? AND topic_key = ? AND status = 'active'`, m.Scope, m.Project, m.Topic).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return fmt.Errorf("memory: another memory holds the topic %s now", m.Topic)
+		}
+	}
+	return s.setStatus(m, to, "memory.restored", Source{User: true})
+}
+
 // Pin puts an active memory first in every block (pin true) or back in the ranking. Only the user pins.
 func (s *Store) Pin(id int64, pin bool) (Memory, error) {
 	m, err := s.Get(id)

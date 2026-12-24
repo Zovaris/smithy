@@ -64,7 +64,7 @@ describe("memory", () => {
     await expect(x.addMemory({ scope: "user", topic_key: "", body: "", tags: "" })).rejects.toThrow("body is empty");
     vi.doUnmock("./auth");
   });
-  it("formats tags, project names, ages and the header line", () => {
+  it("formats tags, project names, ages and use", () => {
     expect(m.tagList("a, b  c")).toEqual(["a", "b", "c"]);
     expect(m.tagList(undefined)).toEqual([]);
     expect(m.projectName("/Users/x/Codes/skills/")).toBe("skills");
@@ -73,8 +73,7 @@ describe("memory", () => {
     expect(m.ago("2026-12-01T11:59:30Z", now)).toBe("just now");
     expect(m.ago("2026-12-01T09:00:00Z", now)).toBe("3h ago");
     expect(m.ago("2026-11-28T12:00:00Z", now)).toBe("3d ago");
-    expect(m.summary(0, 0, "")).toBe("No memories yet.");
-    expect(m.summary(1, 2, "")).toBe("1 memory. 2 proposed by agents, waiting for you.");
-    expect(m.summary(3, 0, "pnpm")).toBe('3 matches for "pnpm".');
+    expect(m.used({ use_count: 0 }, now)).toBe("Not used yet");
+    expect(m.used({ use_count: 2, last_used_at: "2026-12-01T09:00:00Z" }, now)).toBe("Used 2 times, 3h ago");
   });
 });

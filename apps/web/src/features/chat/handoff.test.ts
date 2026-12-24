@@ -9,11 +9,9 @@ describe("/handoff", () => {
     for (const [, input, to, path] of cases) expect([input, args(input)]).toEqual([input, { to, path }]);
   });
   it("names the file, and the session it continued in", () => {
-    expect(done({ session: "s-1", path: "/w/.smithy/handoffs/a.md" })).toBe(
-      "handoff written: /w/.smithy/handoffs/a.md",
-    );
+    expect(done({ session: "s-1", path: "/w/.smithy/handoffs/a.md" })).toBe("Written down in /w/.smithy/handoffs/a.md");
     expect(done({ session: "s-1", path: "/w/h.md", agent: "claude", model: "haiku", migrated: "s-2" })).toBe(
-      "continued in session s-2 on claude haiku from /w/h.md",
+      "Continued with claude haiku, from h.md",
     );
   });
 });

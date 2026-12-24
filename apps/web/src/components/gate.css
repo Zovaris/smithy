@@ -1,22 +1,78 @@
 .gate {
-  max-width: 520px;
-  margin: 20dvh auto 0;
-  padding: 0 16px;
+  min-height: 100dvh;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  padding: 24px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
+  background: var(--t-bg);
 }
-.gate .sph-empty-state {
-  padding-block: 16px;
+.gate-drag {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 48px;
 }
-.gate .sph-empty-state__icon {
-  display: none;
+.gate-card {
+  width: min(400px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.gate-mark {
+  width: 56px;
+  height: 56px;
+}
+.gate-mark svg {
+  width: 100%;
+  height: 100%;
+}
+.gate h1 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  margin: 0;
+}
+.gate p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--t-text-2);
+  overflow-wrap: anywhere;
+}
+.gate-card > .btn {
+  min-width: 180px;
+  justify-content: center;
 }
 .gate-form {
-  display: grid;
-  gap: 8px;
-  width: min(360px, 100%);
-  margin-inline: auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: start;
 }
-.gate-err {
-  margin: 0;
-  color: var(--sph-color-danger, currentColor);
-  font-size: 13px;
+.gate-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.gate-form input {
+  border: 0;
+  background: var(--t-raised);
+  border-radius: 11px;
+  height: 44px;
+  padding: 0 13px;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  font-weight: 400;
+}
+.gate-form .btn {
+  justify-content: center;
+  height: 44px;
+}
+.gate .gate-err {
+  color: var(--t-fail-text);
 }

@@ -523,3 +523,75 @@ func TestBuildMergesClaudeSystemPrompts(t *testing.T) {
 		t.Fatalf("%d system prompt flags: %v", n, s.Argv)
 	}
 }
+
+func TestInjectLeavesSkillsOut(t *testing.T) {
+	for cli, want := range map[string]struct{ file, text string }{
+		"claude":   {"claude-settings.json", `"skillOverrides":{"foo":"off"}`},
+		"codex":    {"codex-home/config.toml", "[[skills.config]]\nname = \"foo\"\nenabled = false\n"},
+		"opencode": {"opencode/opencode.json", `"permission":{"skill":{"foo":"deny"}}`},
+	} {
+		dir := t.TempDir()
+		in, err := Inject(cli, Kit{SkillsOff: []string{"foo"}}, dir, func(string) string { return "" })
+		if err != nil || slices.Contains(in.Unsupported, "skills-off") {
+			t.Fatalf("%s: %v %v", cli, in.Unsupported, err)
+		}
+		b, err := os.ReadFile(filepath.Join(dir, want.file))
+		got := string(b)
+		if strings.HasSuffix(want.file, ".json") {
+			got = strings.Join(strings.Fields(got), "")
+		}
+		if err != nil || !strings.Contains(got, want.text) {
+			t.Errorf("%s: %s %v", cli, b, err)
+		}
+	}
+	for _, cli := range []string{"pi", "cursor"} {
+		in, err := Inject(cli, Kit{SkillsOff: []string{"foo"}}, t.TempDir(), func(string) string { return "" })
+		if err != nil || !slices.Contains(in.Unsupported, "skills-off") {
+			t.Errorf("%s has to say that it cannot leave a skill out: %v %v", cli, in.Unsupported, err)
+		}
+	}
+}
+
+func TestRunKitDropsSkillsThatAreOffAndAddsApps(t *testing.T) {
+	old := KitMCP
+	t.Cleanup(func() { KitMCP = old })
+	KitMCP = []string{"/bin/smithy", "mcp"}
+	home := t.TempDir()
+	cfg := filepath.Join(home, "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	t.Setenv("HOME", home)
+	t.Setenv("SMITHY_HOME", filepath.Join(home, ".smithy"))
+	sk := filepath.Join(home, ".claude", "skills", "hush")
+	_ = os.MkdirAll(sk, 0o755)
+	_ = os.WriteFile(filepath.Join(sk, "SKILL.md"), []byte("x"), 0o644)
+	_ = config.Set(cfg, "kit.skills", "hush")
+	_ = config.Set(cfg, "kit.skills_off", "hush, bad*name")
+	if off := SkillsOff(); !slices.Equal(off, []string{"hush"}) {
+		t.Fatalf("off: %v", off)
+	}
+	log := filepath.Join(home, "s", "1.log")
+	_ = os.MkdirAll(filepath.Dir(log), 0o755)
+	env := map[string]string{"SMITHY_SESSION": "s-1", "SMITHY_SESSION_KEY": "k1", AppsEnv: "1"}
+	getenv := func(k string) string { return env[k] }
+	read := func(name string) string {
+		b, _ := os.ReadFile(filepath.Join(log+".kit", name))
+		return string(b)
+	}
+	in, err := RunKit("claude", Options{Log: log, Cwd: home}, getenv)
+	if err != nil || in == nil || slices.Contains(in.Args, "--plugin-dir") || !strings.Contains(read("claude-settings.json"), "skillOverrides") {
+		t.Fatalf("a skill that is off was linked in: %+v %v %s", in, err, read("claude-settings.json"))
+	}
+	if m := read("claude-mcp.json"); !strings.Contains(m, `"composio"`) || !strings.Contains(m, `"--apps"`) {
+		t.Fatalf("no apps server: %s", m)
+	}
+	if _, err := RunKit("codex", Options{Log: log, Cwd: home}, getenv); err != nil || !strings.Contains(read("codex-home/config.toml"), "tool_timeout_sec = 660") {
+		t.Fatalf("codex gives up on a call before a person answers: %v %s", err, read("codex-home/config.toml"))
+	}
+	if _, err := RunKit("claude", Options{Log: log, Cwd: home, ReadOnly: true}, getenv); err != nil || strings.Contains(read("claude-mcp.json"), "composio") {
+		t.Fatalf("a read-only run has apps: %v %s", err, read("claude-mcp.json"))
+	}
+	delete(env, AppsEnv)
+	if _, err := RunKit("claude", Options{Log: log, Cwd: home}, getenv); err != nil || strings.Contains(read("claude-mcp.json"), "composio") {
+		t.Fatalf("a session without apps has their server: %v %s", err, read("claude-mcp.json"))
+	}
+}

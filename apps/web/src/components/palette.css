@@ -1,0 +1,20 @@
+.palh {
+  margin-left: auto;
+  max-width: 46%;
+  color: var(--t-text-3);
+  font-size: 13px;
+}
+.palh + kbd {
+  margin-left: 0;
+}
+.pal .ls button > .cut:first-of-type {
+  flex: 0 1 auto;
+}
+.pal .ls kbd {
+  margin-left: auto;
+}
+@media (hover: none) {
+  .pal .ls kbd {
+    display: none;
+  }
+}

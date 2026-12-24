@@ -247,6 +247,7 @@ func (sv *Server) applySession(e store.Event) {
 	case KindSessionTool:
 		var t ToolEvent
 		if json.Unmarshal(e.Data, &t) == nil {
+			sv.uses.add(t, e.Time)
 			sv.notePRsLocked(e.Session, t)
 		}
 	case KindSessionLink, KindSessionLinks, KindSessionUnlink:
@@ -1075,6 +1076,7 @@ func (e *emitter) Tool(t ToolEvent) {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	if _, err := sv.appendLocked(KindSessionTool, e.id, t); err == nil {
+		sv.uses.add(t, time.Now())
 		sv.notePRsLocked(e.id, t)
 		sv.kickChanges(e.id)
 	}
@@ -1131,7 +1133,7 @@ func (e *emitter) Ask(ctx context.Context, question string, options []string) (s
 	sv.decisions[id] = &d
 	sv.setStatusLocked(e.id, StatusNeedsYou, d.Question)
 	sv.mu.Unlock()
-	defer sv.setStatus(e.id, StatusWorking, "")
+	defer sv.backToWork(e.id)
 	ctx, cancel := context.WithTimeout(ctx, permitWait)
 	defer cancel()
 	for {
@@ -1151,6 +1153,16 @@ func (e *emitter) Ask(ctx context.Context, question string, options []string) (s
 			return "", ctx.Err()
 		case <-wake:
 		}
+	}
+}
+
+// backToWork takes a session back to work after a question. A turn that ended while the question was open
+// left another status, which stays.
+func (sv *Server) backToWork(id string) {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	if l := sv.sessions[id]; l != nil && l.s.Status == StatusNeedsYou {
+		sv.setStatusLocked(id, StatusWorking, "")
 	}
 }
 
