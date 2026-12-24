@@ -2,7 +2,8 @@
 // --control-h (32px) tall, at 1440 and 390 wide, and every button, tab and segment (allowlisted
 // ones too) has the same font weight: no button is bold. Runs against a live daemon (apps/web/scripts/sizes.sh
 // starts `smithy daemon --demo` with a project and sessions) and exits 1 on any other height.
-// It also checks one page width: at 1920 every page's column and head title share one left edge and width.
+// It also checks two page widths, lists and the rest: at 1920 every page's column stands in the middle, as wide as
+// the others of its kind, with the head title on its left edge.
 // Waits on selectors, never networkidle: the event stream keeps the network busy.
 // SIZES_WIDTHS=1440,390 walks only those windows. SIZES_BROWSER=webkit (or firefox) runs it in that engine instead of chromium; an uncaught page
 // error fails the check in any engine.
@@ -377,8 +378,9 @@ try {
     }
     await page.close();
   }
-  // One page width: at 1920 wide every page's content column (the .page box inside its padding)
-  // and its head title start at the same left edge and have the same width, ±1px.
+  // Two page widths, lists (.narrow) and the rest: at 1920 wide every page's content column (the .page box
+  // inside its padding) is in the middle of the sheet and as wide as the others of its kind, and its head
+  // title starts at the same left edge, ±1px.
   {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, colorScheme: "dark" });
     await page.goto(url, { waitUntil: "domcontentloaded" });
@@ -386,6 +388,7 @@ try {
     for (const [hash, wait] of [
       ["#/sessions", ".sess-page"],
       ["#/decisions", "main .page"],
+      ["#/bots", "main .page"],
       ["#/board", "main .page"],
       ["#/stats", "main .fg"],
       ["#/usage", "main .page"],
@@ -412,18 +415,28 @@ try {
           const left = r.left + parseFloat(cs.paddingLeft),
             width = r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
           const h = document.querySelector(".head h1").getBoundingClientRect().left;
-          return { left: Math.round(left), width: Math.round(width), head: Math.round(h) };
+          const m = document.querySelector(".main").getBoundingClientRect();
+          return {
+            kind: p.classList.contains("narrow") ? "list" : "full",
+            left: Math.round(left),
+            width: Math.round(width),
+            head: Math.round(h),
+            off: Math.round(left + width / 2 - m.left - m.width / 2),
+          };
         }),
       ]);
     }
-    const [h0, c0] = cols[0];
-    for (const [hash, c] of cols) {
-      if (Math.abs(c.left - c0.left) > 1 || Math.abs(c.width - c0.width) > 1 || Math.abs(c.head - c.left) > 1)
-        failures.push(
-          `width ${hash}@1920: column ${c.left}+${c.width}, title at ${c.head}; ${h0} is ${c0.left}+${c0.width}`,
-        );
+    for (const kind of ["list", "full"]) {
+      const same = cols.filter(([, c]) => c.kind === kind);
+      const [h0, c0] = same[0];
+      for (const [hash, c] of same) {
+        if (Math.abs(c.width - c0.width) > 1 || Math.abs(c.off) > 1 || Math.abs(c.head - c.left) > 1)
+          failures.push(
+            `width ${hash}@1920: column ${c.left}+${c.width}, ${c.off} off the middle, title at ${c.head}; ${h0} is ${c0.width} wide`,
+          );
+      }
+      console.log(`${kind} pages at 1920: ${c0.left}+${c0.width} on ${same.length}`);
     }
-    console.log(`page column at 1920: ${c0.left}+${c0.width} on ${cols.length} pages`);
     await page.close();
   }
 } finally {

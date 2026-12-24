@@ -7,6 +7,7 @@
   font-size: 13px;
 }
 .bot-about .lg-h button {
+  height: var(--control-h);
   color: var(--t-text-2);
 }
 .bot-about .lg-h button:hover {
