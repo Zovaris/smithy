@@ -527,7 +527,7 @@ machine, with a fine-grained, repo-scoped GitHub token and a test or least-privi
   |---|---|
   | Claude Code | smithy's allow-list: explicit git/gh subcommands, the usual test, lint and build commands (`go test`, `node --test`, `npm run`, `cargo test`, `pytest`, `make test`…) installs from a lockfile (`npm ci`) and `smithy deps add` for the packages an approved plan names; config edits, credential and network commands, and secret files denied |
   | Codex | its workspace-write sandbox, network on (push needs it), approvals off; `auto.sandbox native` turns its network off |
-  | OpenCode | smithy's allow-list as `OPENCODE_PERMISSION` rules: bash allow-list, web fetch and outside directories denied, secret files denied for read and edit (also for `--readonly` runs such as the intake planner) |
+  | OpenCode | smithy's allow-list as permission rules (`OPENCODE_CONFIG_CONTENT`, and `OPENCODE_PERMISSION` for OpenCode 1): bash allow-list, web fetch and outside directories denied, secret files denied for read and edit (also for `--readonly` runs such as the intake planner) |
   | Any CLI over ACP (`AGENT_PROTOCOL=acp`) | each permission request goes through the same allow-list: a command must match an allowed rule and no denied one (no `;`, `&&`, pipes, redirects or `$`), edits stay inside the worktree and off denied paths, reads off secret paths; fetch, delete, move and anything smithy can't classify are rejected |
   | Others (agy, copilot, grok, pi, cursor, dsh, qwen, freehand) | their own headless mode, no smithy allow-list |
 

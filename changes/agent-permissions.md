@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- OpenCode 2 ignored the rules smithy gives unattended and read-only runs, so it could run any command and read secret files. It gets them now in the form it reads.
 - The OpenCode login and sessions are kept when the Docker container is re-created.
 
 ### Details

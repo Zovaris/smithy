@@ -95,7 +95,8 @@ func opencodeEnv(s Spec, o Options) []string {
 	}
 	home := layout.UserHome()
 	if p := OpenCodePermission(o, home); p != "" {
-		return []string{"OPENCODE_PERMISSION=" + p}
+		// OpenCode 1 reads the first, OpenCode 2 only the second
+		return []string{"OPENCODE_PERMISSION=" + p, `OPENCODE_CONFIG_CONTENT={"permission":` + p + "}"}
 	}
 	return nil
 }
