@@ -110,7 +110,7 @@ func TestReactCallsOfEachApp(t *testing.T) {
 	if err := d.React(ctx, "500", "700/901", MarkWorking, MarkDone); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(calls, "|"); got != "PUT /channels/700/messages/901/reactions/✅/@me |DELETE /channels/700/messages/901/reactions/🔨/@me " {
+	if got := strings.Join(calls, "|"); got != "PUT /channels/700/messages/901/reactions/✅/@me |DELETE /channels/700/messages/901/reactions/🔵/@me " {
 		t.Fatal(got)
 	}
 	calls = nil
@@ -118,7 +118,7 @@ func TestReactCallsOfEachApp(t *testing.T) {
 	if err := s.React(ctx, "C1", "10.1", MarkNone, MarkQueued); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(calls, "|"); got != `POST /reactions.add {"channel":"C1","name":"hourglass_flowing_sand","timestamp":"10.1"}` {
+	if got := strings.Join(calls, "|"); got != `POST /reactions.add {"channel":"C1","name":"white_circle","timestamp":"10.1"}` {
 		t.Fatal(got)
 	}
 }

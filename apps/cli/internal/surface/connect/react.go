@@ -167,7 +167,7 @@ func (h *Hub) Unanswered(session string, m Mark, all bool) {
 	h.save()
 }
 
-var discordMark = map[Mark]string{MarkQueued: "⏳", MarkWorking: "🔨", MarkDone: "✅", MarkFailed: "❌"}
+var discordMark = map[Mark]string{MarkQueued: "⚪", MarkWorking: "🔵", MarkDone: "✅", MarkFailed: "🔴"}
 
 // React needs the permission Add Reactions, which a server gives everyone unless it is taken away.
 func (d *Discord) React(ctx context.Context, _, at string, was, now Mark) error {
@@ -187,7 +187,7 @@ func (d *Discord) React(ctx context.Context, _, at string, was, now Mark) error 
 	return do("DELETE", was)
 }
 
-var slackMark = map[Mark]string{MarkQueued: "hourglass_flowing_sand", MarkWorking: "hammer", MarkDone: "white_check_mark", MarkFailed: "x"}
+var slackMark = map[Mark]string{MarkQueued: "white_circle", MarkWorking: "large_blue_circle", MarkDone: "white_check_mark", MarkFailed: "red_circle"}
 
 // React needs the scope reactions:write.
 func (s *Slack) React(ctx context.Context, channel, at string, was, now Mark) error {
@@ -207,7 +207,7 @@ func (s *Slack) React(ctx context.Context, channel, at string, was, now Mark) er
 	return do("reactions.remove", was)
 }
 
-// Telegram lets bots react only with the emoji of its own list, which has no hammer and no check mark.
+// Telegram lets bots react only with the emoji of its own list, which has no circles and no check mark.
 var telegramMark = map[Mark]string{MarkQueued: "👀", MarkWorking: "✍", MarkDone: "👍", MarkFailed: "👎"}
 
 // React replaces the bot's reaction: Telegram keeps one per message.
