@@ -48,6 +48,9 @@
 .bot-form .hint {
   padding: 0;
 }
+.bot-asks .askp + .askp {
+  margin-top: 12px;
+}
 .bot-head {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr) auto;
